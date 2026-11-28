@@ -195,8 +195,10 @@ export function narrowDb(db, { loserId, barcodeCodes, note, extraUpdates = null 
       // the root is db.ref() with no argument.
       if (p !== "") return db.ref(p);
       const real = db.ref();
+      // Only update() is offered on the root: performMerge calls nothing else
+      // there, and an Admin SDK Reference keeps its methods on the prototype,
+      // so spreading it would copy none (Sonnet review, #1031).
       return {
-        ...real,
         async update(updates) {
           const withNote = { ...updates };
           for (const [k, v] of Object.entries(updates)) {
