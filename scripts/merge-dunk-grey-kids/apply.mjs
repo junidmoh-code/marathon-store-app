@@ -27,7 +27,7 @@ const { performMerge } = createRequire(import.meta.url)("../../functions/lib/pro
 export const ACTOR = { uid: "system:merge-duplicate-845013-100", email: null };
 
 /** Re-read only what the merge touched and compare with the plan. */
-export async function verify(db, { plan, locs, barcodeCodes, barcodeScan = null, repointed = [] }) {
+export async function verify(db, { plan, locs, barcodeCodes, barcodeScan = null, repointed = [], expectedTotal = plan.totals.combinedBefore }) {
   const val = async (p) => (await db.ref(p).once("value")).val();
   const problems = [];
   const after = {};
@@ -62,8 +62,12 @@ export async function verify(db, { plan, locs, barcodeCodes, barcodeScan = null,
     if (Object.keys(n).length) originalByLoc[loc] = t;
     originalTotal += t;
   }
-  if (originalTotal !== plan.totals.combinedBefore) problems.push(`the original holds ${originalTotal} in all, expected ${plan.totals.combinedBefore}`);
-  return { ok: problems.length === 0, problems, after, originalByLoc, originalTotal };
+  // The original keeps selling while this runs, so its total is compared with
+  // its own count read just before the merge plus the units moved in, and a
+  // difference is reported as something to look at (a sale or transfer during
+  // the run), not as a failed merge (Sonnet review, a87dae26).
+  const totalNote = originalTotal === expectedTotal ? null : `the original holds ${originalTotal} in all, expected ${expectedTotal}: check its movements during the run`;
+  return { ok: problems.length === 0, problems, totalNote, after, originalByLoc, originalTotal, expectedTotal };
 }
 
 async function openRequestsOn(db, pid) {
@@ -107,6 +111,13 @@ export async function run(db, { apply, nowMs, repointRequests = false, log = con
     return requestRepointPaths(planned, { atMs: nowMs, by: ACTOR.uid, mergeId });
   };
   const barcodeCodes = Object.keys(inv.refs.barcodeRows || {});
+  const locs = Object.keys((await db.ref("locations").once("value")).val() || {});
+  const originalTotalNow = async () => {
+    let t = 0;
+    for (const loc of locs) for (const c of Object.values(sizeCells((await db.ref(`stock/${loc}/${KEEP_ID}`).once("value")).val()))) t += typeof c.qty === "number" ? c.qty : 0;
+    return t;
+  };
+  const originalBeforeMerge = await originalTotalNow();
   let res;
   try {
     res = await performMerge(narrowDb(db, { loserId: REMOVE_ID, barcodeCodes, note: MERGE_NOTE, extraUpdates, beforeCommit }), {
@@ -119,14 +130,21 @@ export async function run(db, { apply, nowMs, repointRequests = false, log = con
   // (the scan skips merged products from now on): re-point it the same way.
   let lateRepointed = [];
   if (repointRequests) {
-    const late = await openRequestsOn(db, REMOVE_ID);
-    if (late.length) {
-      await db.ref().update(requestRepointPaths(late.map((id) => ({ id })), { atMs: nowMs, by: ACTOR.uid, mergeId: res.mergeId }));
-      lateRepointed = late;
+    let late = [];
+    try {
+      late = await openRequestsOn(db, REMOVE_ID);
+      if (late.length) {
+        await db.ref().update(requestRepointPaths(late.map((id) => ({ id })), { atMs: nowMs, by: ACTOR.uid, mergeId: res.mergeId }));
+        lateRepointed = late;
+      }
+    } catch (err) {
+      // The merge has committed; say which requests still need moving.
+      lateRepointed = [];
+      res.sweepError = `Late-request sweep failed (${String(err && err.message || err)}); still on the duplicate: ${late.join(", ") || "unknown"}`;
     }
   }
-  const locs = Object.keys((await db.ref("locations").once("value")).val() || {});
-  const check = await verify(db, { plan: out.plan, locs, barcodeCodes, barcodeScan: inv.refs.barcodeScan, repointed: [...plannedIds, ...lateRepointed] });
+  const moved = (res.moved || []).reduce((a, m) => a + (Number(m.qty) || 0), 0);
+  const check = await verify(db, { plan: out.plan, locs, barcodeCodes, barcodeScan: inv.refs.barcodeScan, repointed: [...plannedIds, ...lateRepointed], expectedTotal: originalBeforeMerge + moved });
   return { applied: true, result: res, repointed: plannedIds, lateRepointed, verify: check, plan: out.plan };
 }
 
@@ -139,5 +157,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const serverNowMs = () => Date.now() + offset;
   const r = await run(db, { apply: process.argv.includes("--apply"), repointRequests: process.argv.includes("--repoint-requests"), nowMs: serverNowMs() });
   console.log(JSON.stringify({ applied: r.applied, refused: r.refused, result: r.result, repointed: r.repointed, lateRepointed: r.lateRepointed, verify: r.verify }, null, 2));
-  process.exit(r.refused || (r.verify && !r.verify.ok) ? 1 : 0);
+  process.exit(r.refused || (r.verify && !r.verify.ok) ? 1 : 0); // totalNote is printed in verify, not an exit failure
 }

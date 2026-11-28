@@ -268,5 +268,18 @@ describe("apply with --repoint-requests (Junid, 28 Nov 2026)", () => {
     expect(r.applied).toBe(true);
     expect(db.state.root.barcodes["00040290"].productId).toBe(KEEP_ID);
   });
+
+  it("a sale on the original during the run is reported as a note, not a failed merge", async () => {
+    const db = makeFakeDb(base({ refill_requests: reqs() }));
+    const selling = { ref(p = "") {
+      const real = db.ref(p);
+      if (p !== `products/${REMOVE_ID}/mergedInto`) return real;
+      return { ...real, async once(e) { db.state.root.stock.hub1[KEEP_ID][24].qty -= 1; return real.once(e); } };
+    } };
+    const r = await run(selling, { apply: true, repointRequests: true, nowMs: NOW, log: () => {} });
+    expect(r.verify.ok).toBe(true);
+    expect(r.verify).toMatchObject({ originalTotal: 21, expectedTotal: 22 });
+    expect(r.verify.totalNote).toMatch(/holds 21 in all, expected 22/);
+  });
 });
 
