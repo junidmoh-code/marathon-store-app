@@ -334,5 +334,17 @@ describe("apply with --repoint-requests (Junid, 28 Nov 2026)", () => {
     expect(db.state.root.refill_requests.l2.productId).toBe(REMOVE_ID);
     expect(r.verify.ok).toBe(false); // l2 still names the duplicate: the operator must look
   });
+
+  it("never asks for db.ref(\"\") — the Admin SDK refuses an empty path (live run, 28 Nov 2026)", async () => {
+    const db = makeFakeDb(base({ refill_requests: reqs() }));
+    const strict = { ref(...a) {
+      if (a.length && a[0] === "") throw new Error('child failed: path argument was an invalid path = "".');
+      return db.ref(...a);
+    } };
+    const r = await run(strict, { apply: true, repointRequests: true, nowMs: NOW, log: () => {} });
+    expect(r.refused).toBeUndefined();
+    expect(r.applied).toBe(true);
+    expect(r.verify.ok).toBe(true);
+  });
 });
 
