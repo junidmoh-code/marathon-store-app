@@ -47,7 +47,7 @@ Both products use the same labels 24–35, so they map **1:1**. No unmapped size
 | Reference | Found | What the merge does with it |
 |---|---|---|
 | **Open refill requests** | **21 open**, none partly sent | Nothing: the merge does not touch requests. See below. |
-| Barcodes (`/barcodes`) | 12 rows, 00040275–00040286 (sizes 24–35) | The merge repoints all 12 to the original, so stuck-on labels keep scanning. |
+| Barcodes (`/barcodes`) | 12 rows, 00040275–00040286 (sizes 24–35). Found by reading every code the product names (its size map; its base `barcode` 00040274 has no row; no `printedBarcode`) **and** a narrow key range around them (00040214–00040346), because `/barcodes` has no productId index and a printed label's row can be missing from the product's map. No other row in that range names the duplicate. A row far outside the range would not be found. | The merge repoints these rows to the original, so stuck-on labels keep scanning; the apply re-reads the same range afterwards. |
 | Style-code claims | none | — |
 | Duplicate-pair row | none | — |
 | Display register slots | none at any location | — |
@@ -56,7 +56,7 @@ Both products use the same labels 24–35, so they map **1:1**. No unmapped size
 | Attention lists | none | — |
 | Shopify / website listing (`/shopify_publish`) | none | — |
 | Online shelf holds | none | — |
-| Laybys, sales, customer orders | none: the duplicate has never had a sale or any movement apart from receiving | — |
+| Sales, laybys, customer orders | **Ledger:** the duplicate has no `sold`, layby or reservation movement, only its 12 receives. **`/orders` and `/laybys` themselves were not queried** (no productId index; a whole read is not allowed), so a stored order line naming it is not ruled out. | Any such line keeps working: the duplicate's record stays, with a `mergedInto` pointer, and order and stock readers follow it (`src/utils/orderCustomer.js`, `src/components/stock/hubCleanupStore.js`). |
 | Carts | not stored in the database (assistant cart lines are not saved) | — |
 | `product_attributes` | yes (what the shoe looks like) | Left in place: it describes a hidden record and does nothing. |
 | `label_aliases` | not checked: no productId index, and alias lookups follow the merge pointer | — |

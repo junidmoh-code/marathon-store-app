@@ -14,7 +14,7 @@ import { buildPlan, blockers } from "./core.mjs";
 
 const { countedCellKeys } = createRequire(import.meta.url)("../../functions/lib/merge-disposition.cjs");
 
-export function planFrom(inv) {
+export function planFrom(inv, { repointRequests = false } = {}) {
   // The merge's own reading of the count records (countedCellKeys), fed only
   // the records of the two products at each location the duplicate holds.
   const countedByLoc = {};
@@ -22,7 +22,7 @@ export function planFrom(inv) {
     countedByLoc[loc] = countedCellKeys(Object.fromEntries(recs.map((r) => [r.key, r.rec])));
   }
   const plan = buildPlan({ keepStock: inv.raw.keepStock, removeStock: inv.raw.removeStock, countedByLoc, sizeMap: inv.sizeMap });
-  const block = blockers({ problems: inv.sameProductProblems, plan, refs: inv.refs });
+  const block = blockers({ problems: inv.sameProductProblems, plan, refs: inv.refs, repointRequests });
   return { plan, blockers: block, safeToApply: block.length === 0 };
 }
 

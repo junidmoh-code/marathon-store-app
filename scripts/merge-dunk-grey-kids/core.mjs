@@ -22,10 +22,13 @@
 //     this merge. The movement's `reason` stays "product_merge" — other code
 //     matches that exact string (scripts/repair-fulfil-credit-gap.mjs).
 //
-// KNOWN LIMITS of narrowDb, both accepted for THIS pair (Sonnet review, #1029):
-//   • /barcodes has no productId index, so a /barcodes row owned by the
-//     duplicate but absent from its own `barcodes` map would be missed. Its
-//     12 rows (00040275–00040286) all match its map, read one by one.
+// KNOWN LIMITS of narrowDb (Sonnet review and CodeRabbit, #1029):
+//   • /barcodes has no productId index. The rows handed to performMerge are
+//     every code the duplicate names (size map, `barcode`, `printedBarcode`)
+//     plus every row naming it in a narrow key range around those codes
+//     (barcodeScanRange): codes are issued in sequence, so a printed label's
+//     row sits next to the others. A row naming the duplicate far outside that
+//     range would still be missed; verify re-reads the same range afterwards.
 //   • style_code_index sibling entries naming the duplicate are not found by
 //     the productId query. The duplicate has no style code (sameProductProblems
 //     refuses one), and siblings are only added between products that share a
@@ -132,14 +135,24 @@ export function buildPlan({ keepStock, removeStock, countedByLoc, sizeMap }) {
  * must be resolved first, or the merge would leave live work pointing at a
  * hidden record. Each blocker is a sentence for the report.
  */
-export function blockers({ problems, plan, refs }) {
+export function blockers({ problems, plan, refs, repointRequests = false }) {
   const out = [...(problems || [])];
   if (plan.unmappedHeld.length) out.push(`Sizes on the duplicate with no certain match on the original: ${plan.unmappedHeld.map((u) => `${u.loc} ${u.size}×${u.qty}`).join(", ")}.`);
   if (plan.countedRemovals.length) out.push(`The merge would write off ${plan.countedRemovals.length} cell(s) as already counted under the original, so the combined total would drop.`);
   if (plan.negatives.length) out.push(`The duplicate has negative cells: ${plan.negatives.map((n) => `${n.loc} ${n.size}=${n.duplicateQty}`).join(", ")}.`);
   if (!plan.totalsUnchanged) out.push("The combined total of the two products would change.");
   const r = refs || {};
-  if (r.openRequests?.length) out.push(`${r.openRequests.length} open refill request(s) name the duplicate. The Refill Queue sends with the request's own product id, so after the merge each would try to send from the duplicate's Central cell, which the merge deletes. Re-pointing or cancelling them is a refill-request change: Junid decides (CLAUDE.md).`);
+  if (r.openRequests?.length && !repointRequests) out.push(`${r.openRequests.length} open refill request(s) name the duplicate. The Refill Queue sends with the request's own product id, so after the merge each would try to send from the duplicate's Central cell, which the merge deletes. Re-pointing or cancelling them is a refill-request change: Junid decides (CLAUDE.md).`);
+  if (r.openRequests?.length && repointRequests) {
+    // Re-pointing (Junid asked, 28 Nov 2026) changes only the product id: it is
+    // safe only for a request nothing has been sent against yet, in a size the
+    // original carries under the same label.
+    const mapped = new Set((refs.sizeMapPairs || []).map((p) => p.from));
+    const partly = r.openRequests.filter((q) => Number(q.sentQty) > 0);
+    const odd = r.openRequests.filter((q) => !mapped.has(String(q.size)));
+    if (partly.length) out.push(`${partly.length} open request(s) on the duplicate are partly sent: not re-pointed automatically.`);
+    if (odd.length) out.push(`${odd.length} open request(s) on the duplicate are in a size the original does not carry: ${odd.map((q) => q.size).join(", ")}.`);
+  }
   if (r.displayRegister?.length) out.push(`${r.displayRegister.length} display-register slot(s) name the duplicate.`);
   if (r.countedRecords?.length) out.push(`${r.countedRecords.length} hub-count record(s) name the duplicate.`);
   if (r.shopifyPublish) out.push("The duplicate has a Shopify publish record.");
@@ -157,7 +170,7 @@ export function blockers({ problems, plan, refs }) {
  * duplicate that is NOT on its map would be missed, so the caller reads each
  * mapped row first and the investigation states the gap.
  */
-export function narrowDb(db, { loserId, barcodeCodes, note }) {
+export function narrowDb(db, { loserId, barcodeCodes, note, extraUpdates = null, beforeCommit = null }) {
   const snap = (v) => ({ val: () => (v === undefined ? null : v), exists: () => v != null });
   const once = async (q) => (typeof q.get === "function" ? q.get() : q.once("value"));
   return {
@@ -187,9 +200,52 @@ export function narrowDb(db, { loserId, barcodeCodes, note }) {
           for (const [k, v] of Object.entries(updates)) {
             if (k.startsWith("stock_movements/merge_") && v && typeof v === "object") withNote[k] = { ...v, note };
           }
+          // The request re-point rides in the merge's own single update, so the
+          // stock move and the re-point land together or not at all. The fence
+          // re-reads each request by key right before; it throws to abort.
+          if (beforeCommit) await beforeCommit();
+          if (extraUpdates) Object.assign(withNote, typeof extraUpdates === "function" ? extraUpdates(updates) : extraUpdates);
           return real.update(withNote);
         },
       };
     },
   };
+}
+
+/**
+ * Root-update paths that re-point open refill requests from the duplicate to
+ * the original. Only the product id changes; qty, size, requesting location,
+ * source and status stay as they are. Each request keeps a record of the move
+ * (`repointedFrom`) and gains a stamp in the app's own stamp shape
+ * (src/device/deviceStamp.js), so the Refill Queue history shows it.
+ */
+export function requestRepointPaths(requests, { atMs, by, mergeId = null }) {
+  const out = {};
+  const stamp = { deviceId: "system-merge", personName: "System (duplicate merge)", atMs, action: "merge-repoint" };
+  for (const q of requests) {
+    out[`refill_requests/${q.id}/productId`] = KEEP_ID;
+    out[`refill_requests/${q.id}/repointedFrom`] = { productId: REMOVE_ID, atMs, by, mergeId, note: MERGE_NOTE };
+    out[`refill_requests/${q.id}/stamps/${atMs}_system-m`] = stamp;
+  }
+  return out;
+}
+
+/**
+ * The /barcodes keys to look through for rows naming the duplicate. /barcodes
+ * has no productId index and may not be read whole, so: every code the product
+ * names (its size map, `barcode`, `printedBarcode`), plus a narrow key range
+ * around them, because codes are issued in sequence and a printed label can
+ * own a row that is missing from the product's own map (CodeRabbit, #1029).
+ */
+export function barcodeScanRange(product, pad = 60) {
+  const named = new Set();
+  for (const c of Object.values(product?.barcodes || {})) if (c) named.add(String(c));
+  for (const f of ["barcode", "printedBarcode"]) if (product?.[f]) named.add(String(product[f]));
+  const numeric = [...named].filter((c) => /^\d+$/.test(c));
+  if (!numeric.length) return { named: [...named], range: null };
+  const width = Math.max(...numeric.map((c) => c.length));
+  const nums = numeric.map(Number);
+  const lo = Math.max(0, Math.min(...nums) - pad);
+  const hi = Math.max(...nums) + pad;
+  return { named: [...named], range: { from: String(lo).padStart(width, "0"), to: String(hi).padStart(width, "0") } };
 }

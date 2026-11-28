@@ -11,7 +11,7 @@
 import { writeFileSync } from "fs";
 import { createRequire } from "module";
 import { adminRequire } from "../adminRequire.mjs";
-import { KEEP_ID, REMOVE_ID, KEEP_STYLE_NORMALISED, mapSizes, sameProductProblems, sizeCells } from "./core.mjs";
+import { KEEP_ID, REMOVE_ID, KEEP_STYLE_NORMALISED, mapSizes, sameProductProblems, sizeCells, barcodeScanRange } from "./core.mjs";
 
 const { COUNT_SESSIONS_PATH, COUNTED_PATH } = createRequire(import.meta.url)("../../functions/lib/merge-disposition.cjs");
 
@@ -53,9 +53,18 @@ export async function investigate(db, { sales: withSales = true } = {}) {
   }
 
   // References to the duplicate.
-  const barcodeCodes = Object.values(remove?.barcodes || {}).filter(Boolean);
+  // Every /barcodes row naming the duplicate: the codes it names, read by key,
+  // plus a narrow key range around them (barcodeScanRange) for a printed label
+  // whose row is missing from its own map. Never the whole node.
+  const scan = barcodeScanRange(remove);
   const barcodeRows = {};
-  for (const code of barcodeCodes) barcodeRows[code] = await val(`barcodes/${code}`);
+  for (const code of scan.named) { const row = await val(`barcodes/${code}`); if (row && row.productId === REMOVE_ID) barcodeRows[code] = row; }
+  let barcodeScan = null;
+  if (scan.range) {
+    const hits = (await db.ref("barcodes").orderByKey().startAt(scan.range.from).endAt(scan.range.to).once("value")).val() || {};
+    for (const [code, row] of Object.entries(hits)) if (row && row.productId === REMOVE_ID && code >= scan.range.from && code <= scan.range.to) barcodeRows[code] = row;
+    barcodeScan = { ...scan.range, rowsRead: Object.keys(hits).length };
+  }
   const openRequests = Object.entries((await db.ref("refill_requests").orderByChild("productId").equalTo(REMOVE_ID).once("value")).val() || {})
     .filter(([, r]) => r && r.status === "open")
     .map(([id, r]) => ({ id, requestingLocation: r.requestingLocation, size: r.size, qty: r.qty, sentQty: r.sentQty || 0, createdAt: r.createdAt, via: r.createdFrom?.via || null, by: Object.values(r.stamps || {})[0]?.personName || null }));
@@ -92,9 +101,10 @@ export async function investigate(db, { sales: withSales = true } = {}) {
   const openPairs = (await db.ref("duplicate_candidates").orderByChild("status").equalTo("open").once("value")).val() || {};
   const openDuplicatePairsOther = Object.keys(openPairs).filter((k) => k.includes(REMOVE_ID) && k !== pairId);
 
+  const sizeMap = mapSizes(remove?.sizes, keep?.sizes);
   const refs = {
     openRequests, displayRegister, countedRecords, targets, attention, openDuplicatePairsOther,
-    barcodeRows,
+    barcodeRows, barcodeScan, sizeMapPairs: sizeMap.pairs,
     styleCodeClaims: removeClaims ? Object.keys(removeClaims) : [],
     duplicatePairRow: pairRow || null,
     shopifyPublish: await val(`shopify_publish/${REMOVE_ID}`),
@@ -114,7 +124,7 @@ export async function investigate(db, { sales: withSales = true } = {}) {
     keep: { id: KEEP_ID, ...brief(keep), claim, sales: sales[KEEP_ID], openRequests: keepOpenRequests },
     remove: { id: REMOVE_ID, ...brief(remove), sales: sales[REMOVE_ID], movements: removeMovements },
     sameProductProblems: sameProductProblems(keep, remove),
-    sizeMap: mapSizes(remove?.sizes, keep?.sizes),
+    sizeMap,
     stock: { keep: cells(keepStock), remove: cells(removeStock) },
     raw: { keepStock, removeStock },
     countedByLoc,

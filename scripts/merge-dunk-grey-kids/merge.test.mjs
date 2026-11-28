@@ -140,7 +140,7 @@ describe("apply", () => {
     const before = JSON.stringify(db.state.root.stock);
     const r = await run(racing, { apply: true, nowMs: NOW, log: () => {} });
     expect(r.applied).toBe(false);
-    expect(r.refused.join(" ")).toMatch(/opened during preparation/);
+    expect(r.refused.join(" ")).toMatch(/changed during preparation \(1 open, 0 planned\)/);
     expect(JSON.stringify(db.state.root.stock)).toBe(before);
   });
 
@@ -198,3 +198,75 @@ describe("apply", () => {
     expect((await nd.ref("style_code_index").get()).val()).toBeNull();
   });
 });
+
+describe("apply with --repoint-requests (Junid, 28 Nov 2026)", () => {
+  const reqs = () => ({
+    r1: { productId: REMOVE_ID, status: "open", size: "24", qty: 3, requestingLocation: "hub3", stamps: { a: { action: "raise", personName: "Jafer" } } },
+    r2: { productId: REMOVE_ID, status: "open", size: "31", qty: 1, requestingLocation: "hub1" },
+    done: { productId: REMOVE_ID, status: "fulfilled", size: "25", qty: 1, requestingLocation: "hub3" },
+  });
+
+  it("moves the open requests to the original in the merge's own update, and nothing else about them", async () => {
+    const db = makeFakeDb(base({ refill_requests: reqs() }));
+    const r = await run(db, { apply: true, repointRequests: true, nowMs: NOW, log: () => {} });
+    expect(r.applied).toBe(true);
+    expect(r.verify).toMatchObject({ ok: true, problems: [], originalTotal: 22 });
+    expect(r.repointed).toEqual(["r1", "r2"]);
+    const rr = db.state.root.refill_requests;
+    expect(rr.r1).toMatchObject({ productId: KEEP_ID, status: "open", size: "24", qty: 3, requestingLocation: "hub3" });
+    expect(rr.r1.repointedFrom).toMatchObject({ productId: REMOVE_ID, atMs: NOW, mergeId: r.result.mergeId, note: MERGE_NOTE });
+    expect(Object.values(rr.r1.stamps).map((x) => x.action)).toEqual(["raise", "merge-repoint"]);
+    expect(rr.done.productId).toBe(REMOVE_ID); // closed history is left alone
+    // The pairs they ask for now sit in the original's Central cells.
+    expect(db.state.root.stock.central[KEEP_ID][24].qty).toBe(3);
+  });
+
+  it("without the flag, the same open requests still refuse the merge", async () => {
+    const db = makeFakeDb(base({ refill_requests: reqs() }));
+    const before = JSON.stringify(db.state.root);
+    expect((await run(db, { apply: true, nowMs: NOW, log: () => {} })).applied).toBe(false);
+    expect(JSON.stringify(db.state.root)).toBe(before);
+  });
+
+  it("a partly sent request is never re-pointed automatically", async () => {
+    const w = base({ refill_requests: { r1: { productId: REMOVE_ID, status: "open", size: "24", qty: 3, sentQty: 1 } } });
+    const db = makeFakeDb(w);
+    const r = await run(db, { apply: true, repointRequests: true, nowMs: NOW, log: () => {} });
+    expect(r.applied).toBe(false);
+    expect(r.refused.join(" ")).toMatch(/partly sent/);
+  });
+
+  it("a request sent while the merge is prepared aborts the whole merge: no stock moves, no request moves", async () => {
+    const db = makeFakeDb(base({ refill_requests: reqs() }));
+    const keyReads = {};
+    const racing = { ref(p = "") {
+      const real = db.ref(p);
+      if (!/^refill_requests\/r\d$/.test(p)) return real;
+      return { ...real, async once(e) {
+        keyReads[p] = (keyReads[p] || 0) + 1;
+        if (p === "refill_requests/r2") db.state.root.refill_requests.r2.sentQty = 1;
+        return real.once(e);
+      } };
+    } };
+    const before = JSON.stringify(db.state.root.stock);
+    const r = await run(racing, { apply: true, repointRequests: true, nowMs: NOW, log: () => {} });
+    expect(r.applied).toBe(false);
+    expect(r.refused.join(" ")).toMatch(/r2 changed/);
+    expect(JSON.stringify(db.state.root.stock)).toBe(before);
+    expect(db.state.root.refill_requests.r1.productId).toBe(REMOVE_ID);
+    expect(db.state.root.products[REMOVE_ID].mergedInto).toBeUndefined();
+  });
+
+  it("finds a printed-label barcode row missing from the duplicate's own map, and repoints it", async () => {
+    const w = base();
+    w.barcodes["00040290"] = { productId: REMOVE_ID, size: "25" };   // printed label, not in the map
+    w.barcodes["00099999"] = { productId: REMOVE_ID, size: "26" };   // far outside the range: not read
+    const inv = await investigate(ranged(makeFakeDb(w)));
+    expect(Object.keys(inv.refs.barcodeRows).sort()).toEqual(["00040275", "00040282", "00040290"]);
+    const db = makeFakeDb(w);
+    const r = await run(db, { apply: true, nowMs: NOW, log: () => {} });
+    expect(r.applied).toBe(true);
+    expect(db.state.root.barcodes["00040290"].productId).toBe(KEEP_ID);
+  });
+});
+
