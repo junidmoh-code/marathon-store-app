@@ -46,7 +46,7 @@ Both products use the same labels 24–35, so they map **1:1**. No unmapped size
 
 | Reference | Found | What the merge does with it |
 |---|---|---|
-| **Open refill requests** | **21 open**, none partly sent | Nothing: the merge does not touch requests. See below. |
+| **Open refill requests** | **21 open**, none partly sent | The merge itself does not touch requests, so by default `apply.mjs` **refuses** while any are open. With `--repoint-requests` (Junid asked, 28 Nov 2026) the 21 move to the original, product id only, in the same atomic update as the stock. See below. |
 | Barcodes (`/barcodes`) | 12 rows, 00040275–00040286 (sizes 24–35). Found by reading every code the product names (its size map; its base `barcode` 00040274 has no row; no `printedBarcode`) **and** a narrow key range around them (00040214–00040346), because `/barcodes` has no productId index and a printed label's row can be missing from the product's map. No other row in that range names the duplicate. A row far outside the range would not be found. | The merge repoints these rows to the original, so stuck-on labels keep scanning; the apply re-reads the same range afterwards. |
 | Style-code claims | none | — |
 | Duplicate-pair row | none | — |
@@ -73,9 +73,13 @@ Central box out to the hubs:
 Together that is exactly the duplicate's 50 pairs at Central, size by size.
 
 The Refill Queue sends with the request's own product id
-(`RefillQueue.jsx`: `transfer_out … productId: r.productId`). If the merge ran now,
-the duplicate's Central cells would be deleted, and these 21 tasks would point at
-a hidden product that has no stock left to send.
+(`RefillQueue.jsx`: `transfer_out … productId: r.productId`). A plain merge would
+delete the duplicate's Central cells and leave these 21 tasks pointing at a
+hidden product with no stock left to send, which is why it refuses by default.
+With `--repoint-requests` each request's product id becomes the original's in
+the merge's own update. Its qty, size, hub and status stay the same, and it gains
+`repointedFrom` and a stamp. The pairs it asks for are then in the original's
+Central cells, so Central sends them as before.
 
 Separately, the **original** has 2 open requests of its own from the scan
 (Hub 1: size 32×1 at 07:00 and 31×2 at 12:00 today).

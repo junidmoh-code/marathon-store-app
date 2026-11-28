@@ -281,5 +281,58 @@ describe("apply with --repoint-requests (Junid, 28 Nov 2026)", () => {
     expect(r.verify).toMatchObject({ originalTotal: 21, expectedTotal: 22 });
     expect(r.verify.totalNote).toMatch(/holds 21 in all, expected 22/);
   });
+
+  it("no request read lands between the merge's stock fences and its commit", async () => {
+    const db = makeFakeDb(base({ refill_requests: reqs() }));
+    const log = [];
+    const watched = { ref(p = "") {
+      const real = db.ref(p);
+      const wrap = { ...real, async once(e) { log.push(`read ${p}`); return real.once(e); }, async get() { log.push(`read ${p}`); return real.get ? real.get() : real.once("value"); } };
+      if (p === "") wrap.update = async (u) => { log.push("commit"); return real.update(u); };
+      return wrap;
+    } };
+    const r = await run(watched, { apply: true, repointRequests: true, nowMs: NOW, log: () => {} });
+    expect(r.applied).toBe(true);
+    const commit = log.indexOf("commit");
+    const lastRequestRead = log.slice(0, commit).map((x, i) => [x, i]).filter(([x]) => x.startsWith("read refill_requests/")).pop()[1];
+    const lastStockRead = log.slice(0, commit).map((x, i) => [x, i]).filter(([x]) => x.startsWith("read stock/")).pop()[1];
+    expect(lastRequestRead).toBeLessThan(lastStockRead);
+  });
+
+  it("a sale on a transferred cell after the commit is a note, not a failure", async () => {
+    const db = makeFakeDb(base({ refill_requests: reqs() }));
+    const selling = { ref(p = "") {
+      const real = db.ref(p);
+      if (p !== `stock/central/${KEEP_ID}/31`) return real;
+      return { ...real, async once(e) { if (db.state.root.products[REMOVE_ID].mergedInto) db.state.root.stock.central[KEEP_ID][31].qty = 5; return real.once(e); } };
+    } };
+    const r = await run(selling, { apply: true, repointRequests: true, nowMs: NOW, log: () => {} });
+    expect(r.verify.ok).toBe(true);
+    expect(r.verify.notes.join(" ")).toMatch(/central 31: original holds 5, plan said 6/);
+  });
+
+  it("the post-commit sweep moves a clean late request and leaves a partly sent one", async () => {
+    const db = makeFakeDb(base({ refill_requests: reqs() }));
+    const late = { ref(p = "") {
+      const real = db.ref(p);
+      if (p !== "") return real;
+      return { ...real, async update(u) {
+        const out = await real.update(u);
+        if (Object.keys(u).some((k) => k.startsWith("product_merges/"))) {
+          Object.assign(db.state.root.refill_requests, {
+            l1: { productId: REMOVE_ID, status: "open", size: "25", qty: 1 },
+            l2: { productId: REMOVE_ID, status: "open", size: "26", qty: 2, sentQty: 1 },
+          });
+        }
+        return out;
+      } };
+    } };
+    const r = await run(late, { apply: true, repointRequests: true, nowMs: NOW, log: () => {} });
+    expect(r.lateRepointed).toEqual(["l1"]);
+    expect(r.lateLeft).toEqual(["l2"]);
+    expect(db.state.root.refill_requests.l1.productId).toBe(KEEP_ID);
+    expect(db.state.root.refill_requests.l2.productId).toBe(REMOVE_ID);
+    expect(r.verify.ok).toBe(false); // l2 still names the duplicate: the operator must look
+  });
 });
 

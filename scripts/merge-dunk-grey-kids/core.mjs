@@ -170,7 +170,7 @@ export function blockers({ problems, plan, refs, repointRequests = false }) {
  * duplicate that is NOT on its map would be missed, so the caller reads each
  * mapped row first and the investigation states the gap.
  */
-export function narrowDb(db, { loserId, barcodeCodes, note, extraUpdates = null, beforeCommit = null }) {
+export function narrowDb(db, { loserId, barcodeCodes, note, extraUpdates = null }) {
   const snap = (v) => ({ val: () => (v === undefined ? null : v), exists: () => v != null });
   const once = async (q) => (typeof q.get === "function" ? q.get() : q.once("value"));
   return {
@@ -201,9 +201,9 @@ export function narrowDb(db, { loserId, barcodeCodes, note, extraUpdates = null,
             if (k.startsWith("stock_movements/merge_") && v && typeof v === "object") withNote[k] = { ...v, note };
           }
           // The request re-point rides in the merge's own single update, so the
-          // stock move and the re-point land together or not at all. The fence
-          // re-reads each request by key right before; it throws to abort.
-          if (beforeCommit) await beforeCommit();
+          // stock move and the re-point land together or not at all. No read
+          // happens here: the merge's stock fences stay the last reads before
+          // the write (the request fence runs before the merge starts).
           if (extraUpdates) Object.assign(withNote, typeof extraUpdates === "function" ? extraUpdates(updates) : extraUpdates);
           return real.update(withNote);
         },
