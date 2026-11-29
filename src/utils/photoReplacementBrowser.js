@@ -10,7 +10,7 @@ import { serverNowMs } from "./serverTime";
 import { loadImageFile, encodeCompressed, APP_PHOTO_MAX_DIM, APP_PHOTO_MAX_BYTES } from "./productPhotoEncode";
 import { productPhotoObjectPath } from "./productPhotoPaths";
 import { writeProductThumb } from "./productThumb";
-import { setPrimaryPhotoInApp } from "./primaryPhotoBrowser";
+import { setPrimaryPhotoInApp, browserSetPrimaryDeps } from "./primaryPhotoBrowser";
 import { uploadPhotoMaster } from "./photoMasterBrowser";
 import { replaceProductPhoto, keepProductPhoto } from "./photoReplacementActions";
 import { PHOTO_HISTORY_KEY } from "./primaryPhoto";
@@ -38,6 +38,7 @@ export const browserPhotoReplacementDeps = {
     await uploadBytes(r, blob, { contentType: "image/jpeg", cacheControl: "public, max-age=604800" });
     return `${await getDownloadURL(r)}&v=${Date.now()}`;
   },
+  rebuildThumbFromUrl: (pid, url) => browserSetPrimaryDeps.rebuildThumb(pid, url),
   writeThumb: (pid, blob) => writeProductThumb(pid, blob, { upload: uploadThumbObject, remove: removeThumbObject }),
   readFresh: async (pid) => {
     const vals = await Promise.all(FRESH_KEYS.map((k) => get(ref(database, `products/${pid}/${k}`)).then((s) => s.val())));

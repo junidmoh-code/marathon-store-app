@@ -12,6 +12,7 @@
 //   photoPath(pid)       → products/{pid}/photo.jpg
 //   uploadDisplay(path, blob) → the new photoUrl (versioned)
 //   writeThumb(pid, blob) → { ok }
+//   rebuildThumbFromUrl(pid, url) → { ok }   (recovery: the photo that stays)
 //   readFresh(pid)       → the product's photo children as stored now
 //   writeProduct(pid, patch) → update() of child keys
 import { canKeepCurrentPhoto, isPhotoReplaced, photoReplacedValue, PHOTO_REPLACEMENT_SOURCE, PHOTO_REPLACED_KEY } from "./photoReplacement.js";
@@ -48,14 +49,15 @@ export async function replaceProductPhoto(product, file, { uid }, deps) {
   const replaced = photoReplacedValue({ at, by: uid, how: "replaced" });
   if (!replaced) return { ok: false, message: "The server clock could not be read — nothing was changed." };
   const path = deps.photoPath(pid);
+  let producedUrl = null;
 
   const res = await deps.setPrimary(pid, {
     product,
     overwrites: path,
     source: PHOTO_REPLACEMENT_SOURCE,
     by: uid,
-    historyExtra: masterHistoryExtra(product),
-    produce: () => deps.uploadDisplay(path, display),
+    historyExtra: masterHistoryExtra,   // from the re-read record (setPrimaryPhoto)
+    produce: async () => (producedUrl = await deps.uploadDisplay(path, display)),
     // photoSourceUrl: the old ≤2400px copy is of the OLD photo — cleared, as
     // the edit re-shoot does, so nothing generates from a picture that is gone.
     extra: (next) => ({
@@ -64,7 +66,14 @@ export async function replaceProductPhoto(product, file, { uid }, deps) {
       photoMaster: master.record(next),
       [PHOTO_REPLACED_KEY]: replaced,
     }),
-  }, { rebuildThumb: () => deps.writeThumb(pid, display) });
+  }, {
+    // Forward: the thumbnail from the local display copy. Recovery (the write
+    // failed): setPrimaryPhoto asks for the thumbnail of the photo that stays
+    // — rebuilt from that URL, never the new picture again.
+    rebuildThumb: (id, url) => (url && url === producedUrl
+      ? deps.writeThumb(pid, display)
+      : deps.rebuildThumbFromUrl(pid, url)),
+  });
   if (!res?.ok) return { ok: false, message: res?.message || "The photo could not be changed." };
   if (!res.changed) return { ok: false, message: "The photo did not change — take it again." };
   return { ok: true, patch: res.patch };

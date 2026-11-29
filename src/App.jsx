@@ -7935,7 +7935,7 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
           const master = await uploadPhotoMasterBestEffort(product.id, file, { by: auth.currentUser?.uid || null });
           const res = await setPrimaryPhotoInApp(product.id, {
             product, overwrites: productPhotoObjectPath(product.id), source: "edit",
-            historyExtra: masterHistoryExtra(product),
+            historyExtra: masterHistoryExtra,
             by: auth.currentUser?.uid || null,
             // Bounded cache (NOT immutable): photo.jpg is overwritten in place on
             // a re-shoot, so cap staleness at 7 days instead of a year.
@@ -7946,7 +7946,7 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
               // (mirror marker, Meta-ready trigger, Shopify follow all see it).
               return `${await getDownloadURL(sRef)}&v=${Date.now()}`;
             },
-            extra: (next) => ({ photoUpdatedAt: serverNowMs(), photoSourceUrl: null, ...(master && next ? { photoMaster: master.record(next) } : {}) }),
+            extra: (next) => ({ photoUpdatedAt: serverNowMs(), photoSourceUrl: null, photoMaster: master && next ? master.record(next) : null }),
           }, { rebuildThumb: async () => await writeProductThumb(product.id, blob, { upload: uploadThumbObject, remove: removeThumbObject }) });
           if (!res.ok) throw new Error(res.message);
         } catch (err) {

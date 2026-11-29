@@ -99,7 +99,7 @@ describe("replace — one update, through the real setPrimaryPhoto", () => {
     const order = [];
     const legs = {
       now: () => 1796000000000,
-      readProduct: async () => ({ photoUrl: db.photoUrl ?? null, photo: db.photo ?? null, photoHistory: db.photoHistory ?? null }),
+      readProduct: async () => ({ photoUrl: db.photoUrl ?? null, photo: db.photo ?? null, photoHistory: db.photoHistory ?? null, photoMaster: db.photoMaster ?? null }),
       archiveObject: async (pid, path, at) => { order.push("archive"); return `${U}${pid}%2Fhistory%2F${at}.jpg?alt=media`; },
       removeThumb: async () => {},
       writeProduct: async (pid, patch) => { order.push("write"); writes.push(patch); db = rtdbUpdate(db, patch); },
@@ -112,6 +112,7 @@ describe("replace — one update, through the real setPrimaryPhoto", () => {
       photoPath: (pid) => `products/${pid}/photo.jpg`,
       uploadDisplay: async () => { order.push("display"); return photo("p1", "NEW") + "&v=9"; },
       writeThumb: async () => { order.push("thumb"); return { ok: true }; },
+      rebuildThumbFromUrl: async (pid, u) => { order.push(`thumbFrom:${u}`); return { ok: true }; },
       ...over,
     };
     return { deps, writes, order, get db() { return db; } };
@@ -138,6 +139,29 @@ describe("replace — one update, through the real setPrimaryPhoto", () => {
     expect(hist[0].url).toContain("history");                  // the old file was archived, never deleted
     // …and it has left the queue
     expect(photoReplacementQueue([db])).toEqual([]);
+  });
+
+  it("the history entry names the master of the photo it ACTUALLY replaced (re-read, not the screen's copy)", async () => {
+    const snapshot = { ...prod, photoMaster: undefined };          // the screen drew it before the master landed
+    const h = harness(prod);
+    expect((await replaceProductPhoto(snapshot, { size: 1 }, { uid: "iphone" }, { ...h.deps, readFresh: undefined })).ok).toBe(true);
+    expect(Object.values(h.db.photoHistory)[0].master).toBe("products/p1/master/1.jpg");
+  });
+
+  it("a failed write puts back the thumbnail OF THE PHOTO THAT STAYS, not the new one", async () => {
+    let calls = 0;
+    const h = harness(prod);
+    const failing = { ...h.deps, setPrimary: (pid, args, l) => setPrimaryPhoto(pid, args, {
+      now: () => 1796000000000, readProduct: async () => ({ photoUrl: prod.photoUrl, photo: null, photoHistory: null, photoMaster: prod.photoMaster }),
+      archiveObject: async (p2, path, at) => `${U}${p2}%2Fhistory%2F${at}.jpg?alt=media`,
+      removeThumb: async () => {}, writeProduct: async () => { calls++; throw new Error("offline"); }, ...l }) };
+    const r = await replaceProductPhoto(prod, { size: 1 }, { uid: "iphone" }, failing);
+    expect(r.ok).toBe(false);
+    expect(calls).toBe(2);
+    const restore = h.order.filter((x) => x.startsWith("thumbFrom:"));
+    expect(restore).toHaveLength(1);
+    expect(restore[0]).toContain("history");                       // the archived old photo
+    expect(h.order.filter((x) => x === "thumb")).toHaveLength(1);  // the new picture written once, forward only
   });
 
   it("no master → nothing changes at all", async () => {

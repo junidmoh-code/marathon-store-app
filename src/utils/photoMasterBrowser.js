@@ -26,7 +26,8 @@ export async function uploadPhotoMaster(pid, file, { by = null } = {}, deps = {}
   const d = { ...browserMasterDeps, now: serverNowMs, upload: (path, blob, meta) => uploadBytes(storageRef(storage, path), blob, meta), ...deps };
   const prepared = await prepareMaster(file, d);
   const at = Math.round(Number(await d.now()));
-  const path = photoMasterPath(pid, at, prepared.ext);
+  const nonce = typeof d.nonce === "function" ? d.nonce() : Math.random().toString(36).slice(2, 8);
+  const path = photoMasterPath(pid, at, prepared.ext, nonce);
   if (!path) throw new Error("The photo's storage place could not be worked out.");
   await d.upload(path, prepared.blob, {
     contentType: prepared.contentType,

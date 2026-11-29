@@ -46,7 +46,8 @@ async function fresh(pid, product, deps) {
   if (typeof deps.readProduct !== "function") return product || {};
   try {
     const f = await deps.readProduct(pid);
-    return f ? { ...product, photoUrl: f.photoUrl ?? null, photo: f.photo ?? product?.photo ?? null, photoHistory: f.photoHistory ?? null } : product || {};
+    return f ? { ...product, photoUrl: f.photoUrl ?? null, photo: f.photo ?? product?.photo ?? null, photoHistory: f.photoHistory ?? null,
+                 ...("photoMaster" in f ? { photoMaster: f.photoMaster ?? null } : {}) } : product || {};
   } catch { return product || {}; }
 }
 
@@ -65,7 +66,9 @@ async function restoreThumb(pid, url, deps) {
  *   source, by, extra    see primaryPhotoPatch; `extra` may also be a
  *                        function (newUrl) → keys, for keys that name the
  *                        URL produce() returned (photoMaster.forUrl)
- *   historyExtra         see primaryPhotoPatch
+ *   historyExtra         see primaryPhotoPatch; may be a function of the
+ *                        RE-READ record (cur) → fields, so the outgoing
+ *                        photo's master comes from the same read as its URL
  * }
  * → { ok, changed, reason?, patch?, message? }
  */
@@ -95,7 +98,8 @@ export async function setPrimaryPhoto(pid, { product, newUrl, produce = null, ov
     }
   }
   const extraKeys = typeof extra === "function" ? (extra(next) || {}) : extra;
-  const base = primaryPhotoPatch(pid, cur, next, { at, by, source, archived, extra: extraKeys, historyExtra });
+  const histKeys = typeof historyExtra === "function" ? (historyExtra(cur) || null) : historyExtra;
+  const base = primaryPhotoPatch(pid, cur, next, { at, by, source, archived, extra: extraKeys, historyExtra: histKeys });
   if (!base) return { ok: true, changed: false, reason: "no-change" };
   const patch = { ...repoint, ...base };
 

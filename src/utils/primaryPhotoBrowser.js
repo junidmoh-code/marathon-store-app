@@ -21,11 +21,12 @@ const removeThumbObject = (path) => deleteObject(storageRef(storage, path));
 
 export const browserSetPrimaryDeps = {
   now: serverNowMs,
-  // Three child reads — never the whole record.
+  // Four child reads — never the whole record. photoMaster rides along so a
+  // swap's history entry names the master of the photo it actually replaced.
   readProduct: async (pid) => {
-    const [photoUrl, photo, photoHistory] = await Promise.all(["photoUrl", "photo", PHOTO_HISTORY_KEY]
+    const [photoUrl, photo, photoHistory, photoMaster] = await Promise.all(["photoUrl", "photo", PHOTO_HISTORY_KEY, "photoMaster"]
       .map((k) => get(ref(database, `products/${pid}/${k}`)).then((s) => s.val())));
-    return { photoUrl, photo, photoHistory };
+    return { photoUrl, photo, photoHistory, photoMaster };
   },
   md5Of: async (url) => {
     const path = storagePathOfUrl(url);

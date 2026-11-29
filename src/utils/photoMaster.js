@@ -13,7 +13,7 @@
 //     The ONE exception is HEIC/HEIF: converted to a q0.95 JPEG at its full
 //     pixel size (no resize hint) — and only when the file IS one.
 //
-// WHERE: products/{pid}/master/{at}.{ext}  (at = serverNowMs at upload)
+// WHERE: products/{pid}/master/{at}-{nonce}.{ext}  (at = serverNowMs at upload)
 //   Unique per upload and never overwritten, so it is cached immutable and a
 //   later re-shoot can never destroy an earlier master. products/** is the
 //   Storage prefix staff may already write (live rules, 29 Nov) — no rule.
@@ -39,15 +39,22 @@ export const MASTER_HEIC_JPEG_QUALITY = 0.95;
 const PID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** products/{pid}/master/{at}.{ext} — or null for a bad id / stamp. */
-export function photoMasterPath(pid, at, ext = "jpg") {
+// `nonce` makes two uploads in the same millisecond for the same product two
+// objects (CodeRabbit #1034); `at` stays first so the folder lists in order.
+export function photoMasterPath(pid, at, ext = "jpg", nonce = "") {
   if (!PID_RE.test(String(pid ?? ""))) return null;
   if (!(Number.isFinite(at) && at > 0)) return null;
   const e = /^[a-z0-9]{1,5}$/.test(String(ext)) ? ext : "jpg";
-  return `products/${pid}/${MASTER_DIR}/${Math.round(at)}.${e}`;
+  const n = /^[a-z0-9]{1,16}$/.test(String(nonce)) ? `-${nonce}` : "";
+  return `products/${pid}/${MASTER_DIR}/${Math.round(at)}${n}.${e}`;
 }
 
 const ascii = (b, i, n) => String.fromCharCode(...b.slice(i, i + n));
-const HEIF_BRANDS = /^(heic|heix|heim|heis|hevc|hevx|hevm|hevs|mif1|msf1|mif2)$/;
+// HEVC-coded HEIF only. mif1/msf1 are GENERIC (AVIF files carry them too),
+// so they never decide on their own, and any avif/avis brand means AVIF —
+// kept as given, never sent to the HEIC converter (CodeRabbit #1034).
+const HEIF_BRANDS = /^(heic|heix|heim|heis|hevc|hevx|hevm|hevs)$/;
+const AVIF_BRANDS = /^(avif|avis)$/;
 
 /**
  * What the file IS, from its own first bytes (never the name or type — iOS
@@ -60,13 +67,11 @@ export function masterFormat(head, file = null) {
   if (b.length >= 8 && b[0] === 0x89 && ascii(b, 1, 3) === "PNG") return { kind: "png", ext: "png", contentType: "image/png" };
   if (b.length >= 12 && ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 4) === "WEBP") return { kind: "webp", ext: "webp", contentType: "image/webp" };
   if (b.length >= 12 && ascii(b, 4, 4) === "ftyp") {
-    const major = ascii(b, 8, 4);
-    if (HEIF_BRANDS.test(major)) return { kind: "heif", ext: "jpg", contentType: "image/jpeg" };
-    // compatible brands, for files whose major brand is generic
     const boxLen = (b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]) >>> 0;
-    for (let i = 16; i + 4 <= Math.min(boxLen, b.length); i += 4) {
-      if (HEIF_BRANDS.test(ascii(b, i, 4))) return { kind: "heif", ext: "jpg", contentType: "image/jpeg" };
-    }
+    const brands = [ascii(b, 8, 4)];
+    for (let i = 16; i + 4 <= Math.min(boxLen, b.length); i += 4) brands.push(ascii(b, i, 4));
+    if (brands.some((x) => AVIF_BRANDS.test(x))) return { kind: "other", ext: "avif", contentType: "image/avif" };
+    if (brands.some((x) => HEIF_BRANDS.test(x))) return { kind: "heif", ext: "jpg", contentType: "image/jpeg" };
   }
   // Anything else (AVIF, DNG, JPEG-XL …) is kept exactly as given.
   const type = String(file?.type || "");

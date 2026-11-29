@@ -79,6 +79,20 @@ describe("prepareMaster — the never-resize guarantee", () => {
     expect(m.contentType).toBe("image/jpeg");
   });
 
+  it("AVIF carrying the generic mif1 brand is kept as given — never sent to the HEIC converter", async () => {
+    const avifHead = new Uint8Array([0, 0, 0, 28, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66, 0, 0, 0, 0,
+      0x6d, 0x69, 0x66, 0x31, 0x61, 0x76, 0x69, 0x66, 0x6d, 0x69, 0x61, 0x66]); // avif / mif1 avif miaf
+    const generic = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x69, 0x66, 0x31, 0, 0, 0, 0, 0x6d, 0x69, 0x66, 0x31, 0x61, 0x76, 0x69, 0x66]); // mif1 major, avif compatible
+    for (const head of [avifHead, generic]) {
+      const f = new File([head, new Uint8Array(100)], "x.avif", { type: "image/avif" });
+      const heicToJpeg = vi.fn();
+      const m = await prepareMaster(f, { heicToJpeg });
+      expect(heicToJpeg).not.toHaveBeenCalled();
+      expect(m.blob).toBe(f);
+      expect(m.contentType).toBe("image/avif");
+    }
+  });
+
   it("HEIC with no converter fails loudly instead of storing something else", async () => {
     const heic = new File([new Uint8Array([0, 0, 0, 16, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63, 0, 0, 0, 0])], "x.heic");
     await expect(prepareMaster(heic, {})).rejects.toThrow();
@@ -89,8 +103,8 @@ describe("the browser upload sends the master untouched", () => {
   it("uploads the camera file itself to products/{pid}/master/{at}.jpg, immutable", async () => {
     const file = await cameraJpeg(4032, 3024, 1);
     const upload = vi.fn(async () => {});
-    const r = await uploadPhotoMaster("p1795873880324", file, { by: "uid1" }, { now: () => 1796000000000, upload, pixelSize });
-    expect(r.path).toBe("products/p1795873880324/master/1796000000000.jpg");
+    const r = await uploadPhotoMaster("p1795873880324", file, { by: "uid1" }, { now: () => 1796000000000, upload, pixelSize, nonce: () => "k3x9qa" });
+    expect(r.path).toBe("products/p1795873880324/master/1796000000000-k3x9qa.jpg");
     expect(upload).toHaveBeenCalledTimes(1);
     const [path, blob, meta] = upload.mock.calls[0];
     expect(path).toBe(r.path);
@@ -118,6 +132,8 @@ describe("helpers", () => {
     expect(photoMasterPath("../x", 10)).toBe(null);
     expect(photoMasterPath("p1", 0)).toBe(null);
     expect(photoMasterPath("p1", 10, "../")).toBe("products/p1/master/10.jpg");
+    expect(photoMasterPath("p1", 10, "jpg", "ab12")).toBe("products/p1/master/10-ab12.jpg");
+    expect(photoMasterPath("p1", 10, "jpg", "../x")).toBe("products/p1/master/10.jpg");
   });
   it("masterFormat sniffs bytes", () => {
     expect(masterFormat(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])).kind).toBe("jpeg");
