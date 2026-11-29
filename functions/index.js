@@ -3153,7 +3153,7 @@ exports.generateProductPhotos = onCall(
           // A garment (Junid, 29 Nov 2026): the STEAM first, the kit's prompt, then only what stays — no condition clause.
           const basePrompt = kit ? (garment ? `${kit.prompt} ${cat.GARMENT_KEEP}` : kit.prompt) : null;
           // name-aware + optional per-run fix note; house swaps in the template's locked prompt
-          const composeWith = (n) => buildPhotoPrompt(p.name, n, basePrompt || PHOTO_PROMPT, garment ? { garmentSteam: cat.GARMENT_STEAM } : {});
+          const composeWith = (n) => buildPhotoPrompt(p.name, n, basePrompt || PHOTO_PROMPT, garment ? { garmentFirst: cat.GARMENT_FIDELITY } : {});
           const prompt = composeWith(note);
           // Sneaker house shots include the product's own box photo when one is
           // saved (photoBoxUrl). Best-effort: a broken box URL downgrades to the

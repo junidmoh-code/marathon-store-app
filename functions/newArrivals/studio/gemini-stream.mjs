@@ -23,8 +23,9 @@ export function thinkingRejected(e) {
 }
 
 /** The request body. Pure — pinned by the baseline test. */
-export function requestBody(parts, imageConfig, { includeThoughts = true } = {}) {
-  const base = { responseModalities: ["IMAGE", "TEXT"], imageConfig };
+// temperature (29 Nov 2026): set only when generation.json names one — lower = less invention.
+export function requestBody(parts, imageConfig, { includeThoughts = true, temperature = null } = {}) {
+  const base = { responseModalities: ["IMAGE", "TEXT"], imageConfig, ...(Number.isFinite(temperature) ? { temperature } : {}) };
   return { contents: [{ parts }], generationConfig: includeThoughts ? { ...base, thinkingConfig: { ...THINKING_CONFIG } } : base };
 }
 
@@ -137,7 +138,7 @@ export async function streamImage(model, parts, imageConfig, opts = {}) {
   const { apiKey, fetchImpl = fetch, timeoutMs = IMAGE_TIMEOUT_MS, onEvent = null } = opts;
   if (!apiKey) throw new Error("no Gemini key");
   const withThoughts = opts.includeThoughts !== false;
-  let body = requestBody(parts, imageConfig, { includeThoughts: withThoughts });
+  let body = requestBody(parts, imageConfig, { includeThoughts: withThoughts, temperature: opts.temperature ?? null });
   let thoughtsUnsupported = null;
   const t0 = Date.now();
   let state;
@@ -151,7 +152,7 @@ export async function streamImage(model, parts, imageConfig, opts = {}) {
     }
     if (!withThoughts || !thinkingRejected(e)) throw e;
     thoughtsUnsupported = String(e.message).slice(0, 300);
-    body = requestBody(parts, imageConfig, { includeThoughts: false });
+    body = requestBody(parts, imageConfig, { includeThoughts: false, temperature: opts.temperature ?? null });
     // The retry gets only what is left of the budget, so the two together stay inside the callable's 540 s.
     const left = Math.max(30_000, timeoutMs - (Date.now() - t0));
     try { state = await once(model, body, { apiKey, fetchImpl, timeoutMs: left, onEvent }); }
