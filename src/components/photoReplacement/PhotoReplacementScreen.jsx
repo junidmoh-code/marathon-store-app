@@ -47,8 +47,14 @@ function useName(uid, nameOf) {
 // Finished this session, kept across leaving and reopening the card, so a
 // product cannot reappear (and be done twice) before the mirror delivers its
 // photoReplaced (Sonnet review #1034).
-const sessionDone = new Set();
-export const _resetSessionDoneForTests = () => sessionDone.clear();
+// Per person: on a shared phone the next account starts from the catalogue.
+const sessionDoneByUid = new Map();
+const sessionDoneFor = (uid) => {
+  const k = uid || "";
+  if (!sessionDoneByUid.has(k)) sessionDoneByUid.set(k, new Set());
+  return sessionDoneByUid.get(k);
+};
+export const _resetSessionDoneForTests = () => sessionDoneByUid.clear();
 
 const big = { width: "100%", minHeight: 64, borderRadius: 16, fontSize: "1.1rem", fontWeight: 800, cursor: "pointer", fontFamily: FONT };
 
@@ -60,7 +66,7 @@ const big = { width: "100%", minHeight: 64, borderRadius: 16, fontSize: "1.1rem"
  *   onExit
  */
 export default function PhotoReplacementScreen({ products, uid, actions, onExit }) {
-  const [doneLocal, setDoneLocal] = useState(() => new Set(sessionDone));
+  const [doneLocal, setDoneLocal] = useState(() => new Set(sessionDoneFor(uid)));
   // The product the camera / library was opened FOR. The camera can stay open
   // for a while; if the list shifts meanwhile, the photo still goes to this
   // product — never to whichever one happens to be first by then.
@@ -91,7 +97,7 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
   const upNext = queue.filter((p) => p !== current).slice(0, 6);
 
   const finished = (p, text) => {
-    sessionDone.add(p.id);
+    sessionDoneFor(uid).add(p.id);
     setDoneLocal((s) => new Set(s).add(p.id));
     setSkipped((s) => s.filter((id) => id !== p.id));
     setPickedId(null);
@@ -106,7 +112,7 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
     targetRef.current = null;
     if (!file || busy || !targetId) return;
     const p = queue.find((x) => x.id === targetId);
-    if (!p) { setError("That product was finished on another phone while the camera was open — nothing was saved."); return; }
+    if (!p) { setError("That product is no longer in the list (it was finished while the camera was open) — nothing was saved."); return; }
     setBusy("replace"); setError(null);
     try {
       const r = await actions.replace(p, file, { uid });

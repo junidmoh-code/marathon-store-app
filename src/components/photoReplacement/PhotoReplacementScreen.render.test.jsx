@@ -106,7 +106,7 @@ describe("PhotoReplacementScreen", () => {
     expect(nameShown(tr)).toBe("Dunk grey");
     await act(async () => { byId(tr, "pr-camera-input").props.onChange({ target: { files: [{ size: 1 }], value: "" } }); });
     expect(actions.replace).not.toHaveBeenCalled();                             // never written onto B
-    expect(JSON.stringify(tr.toJSON())).toContain("finished on another phone");
+    expect(JSON.stringify(tr.toJSON())).toContain("no longer in the list");
   });
 
   it("a finished product does not come back when the card is reopened before the mirror catches up", async () => {
@@ -117,5 +117,14 @@ describe("PhotoReplacementScreen", () => {
     const again = await mount({ products: [A, B] });                             // catalogue still says A is not done
     expect(nameShown(again.tr)).toBe("Dunk grey");
     expect(text(again.tr, "pr-counts")).toContain("1 to go");
+  });
+
+  it("the session's finished list is per person — the next account on a shared phone starts from the catalogue", async () => {
+    const first = await mount({ products: [A, B] });
+    await act(async () => { byId(first.tr, "pr-camera").props.onClick(); });
+    await act(async () => { byId(first.tr, "pr-camera-input").props.onChange({ target: { files: [{ size: 1 }], value: "" } }); });
+    await act(async () => { first.tr.unmount(); });
+    const other = await mount({ products: [A, B], uid: "someone-else" });
+    expect(nameShown(other.tr)).toBe("Air Max 90 white");
   });
 });

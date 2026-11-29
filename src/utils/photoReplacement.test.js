@@ -112,7 +112,6 @@ describe("replace — one update, through the real setPrimaryPhoto", () => {
       photoPath: (pid) => `products/${pid}/photo.jpg`,
       uploadDisplay: async () => { order.push("display"); return photo("p1", "NEW") + "&v=9"; },
       writeThumb: async () => { order.push("thumb"); return { ok: true }; },
-      rebuildThumbFromUrl: async (pid, u) => { order.push(`thumbFrom:${u}`); return { ok: true }; },
       ...over,
     };
     return { deps, writes, order, get db() { return db; } };
@@ -154,7 +153,8 @@ describe("replace — one update, through the real setPrimaryPhoto", () => {
     const failing = { ...h.deps, setPrimary: (pid, args, l) => setPrimaryPhoto(pid, args, {
       now: () => 1796000000000, readProduct: async () => ({ photoUrl: prod.photoUrl, photo: null, photoHistory: null, photoMaster: prod.photoMaster }),
       archiveObject: async (p2, path, at) => `${U}${p2}%2Fhistory%2F${at}.jpg?alt=media`,
-      removeThumb: async () => {}, writeProduct: async () => { calls++; throw new Error("offline"); }, ...l }) };
+      removeThumb: async () => {}, writeProduct: async () => { calls++; throw new Error("offline"); },
+      rebuildThumbFromUrl: async (p2, u) => { h.order.push(`thumbFrom:${u}`); return { ok: true }; }, ...l }) };
     const r = await replaceProductPhoto(prod, { size: 1 }, { uid: "iphone" }, failing);
     expect(r.ok).toBe(false);
     expect(calls).toBe(2);
@@ -187,6 +187,16 @@ describe("replace — one update, through the real setPrimaryPhoto", () => {
     const r = await replaceProductPhoto(prod, { size: 1 }, { uid: "iphone" }, h.deps);
     expect(r).toMatchObject({ ok: false, already: true });
     expect(h.order).toEqual([]);
+  });
+
+  it("re-checks AFTER the slow master upload: done elsewhere meanwhile → refused before any photo write", async () => {
+    let reads = 0;
+    const h = harness(prod, { readFresh: async () => (++reads === 1 ? { photoUrl: prod.photoUrl, photoReplaced: null }
+                                                                      : { photoUrl: prod.photoUrl, photoReplaced: { at: 9, by: "other", how: "replaced" } }) });
+    const r = await replaceProductPhoto(prod, { size: 1 }, { uid: "iphone" }, h.deps);
+    expect(r).toMatchObject({ ok: false, already: true });
+    expect(h.order).toEqual(["encode", "master"]);
+    expect(h.writes).toHaveLength(0);
   });
 
   it("refuses when the photo moved since the screen drew it", async () => {

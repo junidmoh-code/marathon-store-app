@@ -43,6 +43,12 @@ export const browserSetPrimaryDeps = {
     await uploadBytes(dest, blob, { contentType: blob.type || "image/jpeg", cacheControl: "public, max-age=31536000, immutable" });
     return getDownloadURL(dest);
   },
+  // Recovery after a failed write: always from the URL (see setPrimaryPhoto).
+  rebuildThumbFromUrl: (pid, url) => writeApprovedThumbFromUrl(pid, url, {
+    download: (u) => getBlob(storageRef(storage, u)),
+    upload: uploadThumbObject,
+    remove: removeThumbObject,
+  }),
   rebuildThumb: (pid, url) => writeApprovedThumbFromUrl(pid, url, {
     download: (u) => getBlob(storageRef(storage, u)),
     upload: uploadThumbObject,

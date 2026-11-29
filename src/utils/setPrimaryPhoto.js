@@ -51,8 +51,13 @@ async function fresh(pid, product, deps) {
   } catch { return product || {}; }
 }
 
+// Recovery rebuilds the thumbnail of the photo that STAYS, from its URL.
+// rebuildThumbFromUrl when given: callers override rebuildThumb with a
+// local-blob writer for the forward step (the new picture), and that writer
+// must never be the one that "restores" (#1034 review).
 async function restoreThumb(pid, url, deps) {
-  if (url) { try { if ((await deps.rebuildThumb(pid, url))?.ok) return; } catch { /* fall through */ } }
+  const fromUrl = typeof deps.rebuildThumbFromUrl === "function" ? deps.rebuildThumbFromUrl : deps.rebuildThumb;
+  if (url) { try { if ((await fromUrl(pid, url))?.ok) return; } catch { /* fall through */ } }
   if (typeof deps.removeThumb === "function") { try { await deps.removeThumb(pid); } catch { /* best-effort */ } }
 }
 
