@@ -134,3 +134,13 @@ describe("setPrimaryPhoto — the one write", () => {
     expect(w.rec.photoHistory[5000].url).toBe(SHOP);
   });
 });
+
+describe("historyExtra (Photo Replacement, 29 Nov 2026)", () => {
+  it("rides on the history entry and cannot override its own fields", () => {
+    const p = primaryPhotoPatch("p1", { photoUrl: "https://old" }, "https://new", {
+      at: 10, by: "u", source: "photo_replacement",
+      historyExtra: { master: "products/p1/master/1.jpg", url: "HIJACK", replacedWith: "HIJACK" },
+    });
+    expect(p["photoHistory/10"]).toEqual({ master: "products/p1/master/1.jpg", url: "https://old", at: 10, by: "u", source: "photo_replacement", replacedWith: "https://new" });
+  });
+});
