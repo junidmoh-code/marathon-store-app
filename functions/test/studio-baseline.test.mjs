@@ -147,16 +147,18 @@ test("EVERY GARMENT — T-shirts and polos too — gets the garment finish befor
   assert.deepEqual(studioPrompt({ kind: "twopiece", categoryKey: "tracksuits", productName: "Set", conditionClause: CONDITION_CLAUSE, placement: placementText("twopiece", spec.twopiece), layers: gen.layers }).layers, ["garmentFinish"]);
   assert.deepEqual(layersFor({ kind: "footwear", categoryKey: "sneakers", layers: { garmentFinish: true } }), []);
   // Junid's five points, each said.
-  assert.match(GARMENT_FINISH_LAYER, /FRESHLY STEAMED: the garment has just been steamed — every wrinkle, crease, fold line/);
-  assert.match(GARMENT_FINISH_LAYER, /piqué, rib or weave texture is sharp/);
-  assert.match(GARMENT_FINISH_LAYER, /perfectly straight, centred and symmetrical on a straight hanger/);
-  assert.match(GARMENT_FINISH_LAYER, /waistband straight and level across the hanger, both legs\s+falling straight down, parallel/);
-  assert.match(GARMENT_FINISH_LAYER, /smooth, natural drape/);
-  assert.match(GARMENT_FINISH_LAYER, /collar lies flat with sharp, even edges/);
-  // THE FIDELITY LOCK (29 Nov 2026) comes first and names every detail that must not change.
-  assert.ok(GARMENT_FINISH_LAYER.indexOf("FIDELITY LOCK") < GARMENT_FINISH_LAYER.indexOf("FRESHLY STEAMED"));
-  for (const w of ["exact colour", "texture", "stitching", "pocket", "drawstrings", "waistband clips", "hardware", "logo", "length", "cut"]) assert.ok(GARMENT_FINISH_LAYER.includes(w), w);
-  assert.match(GARMENT_FINISH_LAYER, /worse than a creased one/);
+  assert.match(GARMENT_FINISH_LAYER, /remove the random wrinkles, creases, fold lines and crumpling/);
+  // Junid, 29 Nov 2026: KEEP the lines the garment is made with.
+  for (const w of ["sewn pleats", "pressed crease down the front of a trouser leg", "seams", "hems", "stitching", "natural texture"]) assert.ok(GARMENT_FINISH_LAYER.includes(w), w);
+  assert.match(GARMENT_FINISH_LAYER, /hangs straight, centred and symmetrical on a straight hanger/);
+  assert.match(GARMENT_FINISH_LAYER, /waistband straight and level across the hanger, both legs falling straight down, parallel/);
+  // THE FIDELITY LOCK comes first: no detail added or removed; drawstrings and straps as in the original.
+  assert.ok(GARMENT_FINISH_LAYER.indexOf("FIDELITY LOCK") < GARMENT_FINISH_LAYER.indexOf("RANDOM WRINKLES ONLY"));
+  assert.match(GARMENT_FINISH_LAYER, /NEVER add or remove any detail/);
+  for (const w of ["pocket", "strap", "logo", "print", "button", "hardware"]) assert.ok(GARMENT_FINISH_LAYER.includes(w), w);
+  assert.match(GARMENT_FINISH_LAYER, /tied stays tied/);
+  // Colour shifts are acceptable (Junid): no colour lock in the finish.
+  assert.doesNotMatch(GARMENT_FINISH_LAYER, /exact colour/i);
   assert.match(GARMENT_FINISH_LAYER, /fills the whole frame with the house background\s+from edge to edge/);
   assert.match(GARMENT_FINISH_LAYER, /never a white or light card, panel, border, margin, letterbox/);
   assert.match(GARMENT_FINISH_LAYER, /never a rectangle, frame line, box, dashed or guide line/);
