@@ -588,3 +588,11 @@ describe("How Gemini did it + the per-item method (3 Oct)", () => {
   });
 
 });
+
+describe("the fidelity gate's rejection on the card (29 Nov 2026)", () => {
+  it("says AI photo rejected with the reason, not 'last photo failed'", () => {
+    const item = { status: "ready", lastAttempt: { failed: true, aiRejected: true, reason: "AI photo rejected — a slim leg, not wide; the app photo is used" } };
+    expect(view.statusLine(item)).toBe("AI photo rejected — a slim leg, not wide; the app photo is used");
+    expect(view.statusLine({ status: "new", lastAttempt: { failed: true, reason: "busy" } })).toBe("Last photo failed: busy");
+  });
+});

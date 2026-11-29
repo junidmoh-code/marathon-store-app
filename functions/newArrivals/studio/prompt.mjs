@@ -7,11 +7,11 @@
 // sent (composePrompt in marathon-group-poster).
 import { baselinePrompt, BASELINE_TEXT } from "./baseline-prompts.mjs";
 import { PACKAGING_LAYER } from "./compose.mjs";
-import { GARMENT_FINISH, GARMENT_STEAM, GARMENT_KEEP } from "../../lib/style-kit-catalogue.mjs";
+import { GARMENT_FINISH, GARMENT_FIDELITY, GARMENT_KEEP } from "../../lib/style-kit-catalogue.mjs";
 
 export const PROMPT_VERSION = "studio-2026-10-04.1";
-/** The garment prompt's own version (29 Nov 2026: steam first) — so a photo says which prompt made it. */
-export const GARMENT_PROMPT_VERSION = "studio-2026-11-29.steam";
+/** The garment prompt's own version (29 Nov 2026: fidelity first) — so a photo says which prompt made it. */
+export const GARMENT_PROMPT_VERSION = "studio-2026-11-29.fidelity";
 
 // T-shirts already come out right on the bare baseline (Junid, 4 Oct): they —
 // and the other printed jersey tops cut like them — get no clothing layer at
@@ -110,7 +110,7 @@ export function garmentPrompt({ kind, productName, placement }) {
   const k = kind === "apparel" ? "single" : kind;
   if (!BASELINE_TEXT.COMPOSE[k]) throw new Error(`unknown product kind ${kind}`);
   return [
-    GARMENT_STEAM,
+    GARMENT_FIDELITY,
     BASELINE_TEXT.COMPOSE[k].join(" "),
     `This product is: ${String(productName || "").slice(0, 160)}.`,
     placement || "",

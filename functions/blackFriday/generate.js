@@ -204,7 +204,7 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
     costZar: Number.isFinite(cost.zar) ? cost.zar : null, costEstimated: !!cost.estimated,
     ...(final || {}), ...(res.note ? { note: res.note } : {}),
     ...(source ? { fromSrc: source.id, fromSrcKind: source.src } : {}),
-    ...(res.styleKit ? { styleKit: res.styleKit } : {}), ...(res.drift ? { drift: res.drift } : {}), ...(res.driftFallback ? { driftFallback: res.driftFallback } : {}),
+    ...(res.styleKit ? { styleKit: res.styleKit } : {}), ...(res.drift ? { drift: res.drift } : {}), ...(res.fidelity ? { fidelity: res.fidelity } : {}), ...(res.driftFallback ? { driftFallback: res.driftFallback } : {}),
   };
   for (const [k, v] of Object.entries(gen)) if (v === null || v === undefined) delete gen[k];
   const ref = db.ref(`${core.ROOT}/photos/${pid}`);

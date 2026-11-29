@@ -491,9 +491,9 @@ test("a hoodie's prompt carries the garment finish; the record names the layers 
   const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
   const gen = (await itemOf(w.db)).generations[out.genId];
   assert.deepEqual(gen.layers, { garmentFinish: true });
-  assert.equal(gen.promptVersion, "baseline-2026-10-02+garmentFinish (studio-2026-11-29.steam)");
+  assert.equal(gen.promptVersion, "baseline-2026-10-02+garmentFinish (studio-2026-11-29.fidelity)");
   const call = w.calls.find((c) => c[0] === "image");
-  assert.match(call[3][0].text, /^THE MAIN JOB — STEAM THE GARMENT/);
+  assert.match(call[3][0].text, /^THE FIRST RULE — THE SAME GARMENT/);
   const log = (await w.db.ref(`${core.GENLOG}/${out.code}`).once()).val();
   assert.ok(log.measurements && log.measurements.noise && log.measurements.background, "numbers for the weekly report");
   assert.ok(gen.measurements);
@@ -505,7 +505,7 @@ test("a t-shirt (and a golf polo) gets the garment finish too since 21 Nov 2026 
     const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
     const gen = (await itemOf(w.db)).generations[out.genId];
     assert.deepEqual(gen.layers, { garmentFinish: true });
-    assert.match(w.calls.find((c) => c[0] === "image")[3][0].text, /^THE MAIN JOB — STEAM THE GARMENT/);
+    assert.match(w.calls.find((c) => c[0] === "image")[3][0].text, /^THE FIRST RULE — THE SAME GARMENT/);
   }
 });
 
@@ -714,12 +714,12 @@ test("OpenAI's errors are said in the same plain way: declined, out of credit, a
 test("OpenAI gets the SAME garment finish on a hoodie and the SAME box rule + shoe references on a sneaker — and its request puts the real product first", async () => {
   const { toPromptAndImages } = await import("../newArrivals/studio/openai-image.mjs");
   const { footwearBoxLayer, FOOTWEAR_POSE_LAYER } = await import("../newArrivals/studio/prompt.mjs");
-  const { GARMENT_STEAM } = await import("../lib/style-kit-catalogue.mjs");
+  const { GARMENT_FIDELITY } = await import("../lib/style-kit-catalogue.mjs");
   // Clothing: the garment finish, word for word, in the prompt OpenAI is sent.
   const h = await world();
   const ho = await studio.studioGenerate(h.db, { pid: PID, provider: "openai" }, "junid", h.deps);
   const hParts = h.calls.find((c) => c[0] === "image")[3];
-  assert.ok(toPromptAndImages(hParts).prompt.includes(GARMENT_STEAM));
+  assert.ok(toPromptAndImages(hParts).prompt.includes(GARMENT_FIDELITY));
   assert.deepEqual((await itemOf(h.db)).generations[ho.genId].layers, { garmentFinish: true });
   // Footwear: no box photo of its own → the brand's library box, never an invented one; the reference photo goes too.
   const s = await world({ product: { name: "Nike Air", categoryKey: "sneakers", brand: "Nike" }, item: { categoryKey: "sneakers" } });
@@ -865,4 +865,115 @@ test("source rule: an AI-made photo from ANY generator is never the original (Ne
     assert.equal(sp.currentSourceUrl(PID, { photoUrl: fb(ai) }, null), null, "no original left → no source (refused), never the AI photo");
   }
   assert.equal(sp.isAiMadePhoto(STAFF), false);
+});
+
+// ── THE FIDELITY GATE (Junid, 29 Nov 2026, third brief) ─────────────────────
+// Every photo is checked against its source; failed → ONE retry told the reason; failed again → "AI photo
+// rejected": nothing is kept and the item shows the app photo. A check that cannot run is never a pass.
+function fidelity(answers) {
+  const seen = [];
+  return { seen, fidelityCheck: async (orig, gen, opts) => { seen.push(opts); const a = answers.shift(); return a === null ? { checked: false, pass: false, reason: "down" } : a === "pass" ? { checked: true, pass: true, failed: [], reason: "" } : { checked: true, pass: false, failed: a, reason: `changed ${a.join("+")}` }; } };
+}
+const imgCalls = (w) => w.calls.filter((c) => c[0] === "image");
+const lastTexts = (w) => imgCalls(w).at(-1)[3].filter((p) => p.text).map((p) => p.text);
+
+test("fidelity gate: a photo that passes lands as made — ONE image call, the verdict on the record", async () => {
+  const w = await world();
+  const f = fidelity(["pass"]);
+  w.deps.kit = { fidelityCheck: f.fidelityCheck };
+  const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
+  assert.equal(imgCalls(w).length, 1);
+  assert.deepEqual(f.seen, [{ name: "Grey Fleece Hoodie" }], "the check is told the product's name");
+  const item = await itemOf(w.db);
+  assert.equal(item.currentGen, out.genId); assert.ok(item.generatedUrl);
+  assert.equal(item.generations[out.genId].fidelity.verdict, "pass");
+});
+
+test("fidelity gate: failed once → ONE retry told the reason; the retry lands when it passes; both images booked", async () => {
+  const w = await world();
+  const f = fidelity([["silhouette", "pockets"], "pass"]);
+  w.deps.kit = { fidelityCheck: f.fidelityCheck };
+  const spends = [];
+  const ref = w.db.ref.bind(w.db);
+  w.db.ref = (path) => { const r = ref(path); if (path === core.ROOT) { const up = r.update.bind(r); r.update = (v) => { if (v["stats/totalSpentZar"]) spends.push(v["stats/totalSpentZar"][".sv"].increment); return up(v); }; } return r; };
+  const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
+  assert.equal(imgCalls(w).length, 2, "one retry, never more");
+  const fix = lastTexts(w).find((t) => t.startsWith("FIX FROM THE LAST ATTEMPT"));
+  assert.match(fix, /rejected as a DIFFERENT item \(changed silhouette\+pockets\)/); assert.match(fix, /CUT AND SILHOUETTE/); assert.match(fix, /POCKETS/);
+  const gen = (await itemOf(w.db)).generations[out.genId];
+  assert.equal(gen.fidelity.verdict, "pass"); assert.equal(gen.fidelity.retried, true);
+  // Booked in ONE total with the kept photo: twice one image's cost (the same usage each call in this world).
+  const one = await world(); one.deps.kit = { fidelityCheck: fidelity(["pass"]).fidelityCheck };
+  const oneSpends = []; const ref1 = one.db.ref.bind(one.db);
+  one.db.ref = (path) => { const r = ref1(path); if (path === core.ROOT) { const up = r.update.bind(r); r.update = (v) => { if (v["stats/totalSpentZar"]) oneSpends.push(v["stats/totalSpentZar"][".sv"].increment); return up(v); }; } return r; };
+  await studio.studioGenerate(one.db, { pid: PID }, "junid", one.deps);
+  assert.equal(spends.length, 1); assert.ok(Math.abs(spends[0] - 2 * oneSpends[0]) < 1e-6, "the rejected image and the kept one are both counted");
+});
+
+test("fidelity gate: failed twice → AI photo rejected: nothing kept, the item falls back to the APP photo", async () => {
+  // The item already shows an older AI photo: after the rejection it shows the app photo instead.
+  const w = await world({ item: { status: "ready", generatedUrl: "https://firebasestorage.googleapis.com/v0/b/b/o/old.jpg", currentGen: "gOld", generations: { gOld: { url: "https://firebasestorage.googleapis.com/v0/b/b/o/old.jpg", at: 1 } } } });
+  const f = fidelity([["silhouette"], ["details"]]);
+  w.deps.kit = { fidelityCheck: f.fidelityCheck };
+  await assert.rejects(studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps), /AI photo rejected — changed details; the app photo is used/);
+  assert.equal(imgCalls(w).length, 2, "never a third call");
+  const item = await itemOf(w.db);
+  assert.equal(item.generatedUrl, undefined, "the AI photo is no longer shown or approvable");
+  assert.equal(item.currentGen, undefined);
+  assert.deepEqual(Object.keys(item.generations), ["gOld"], "no rejected image is added; history kept");
+  assert.equal(item.lastAttempt.aiRejected, true); assert.match(item.lastAttempt.reason, /^AI photo rejected/);
+  assert.equal(item.lastAttempt.fidelity.attempts.length, 2);
+  assert.equal(item.generateRequest, undefined, "the claim is released");
+});
+
+test("fidelity gate: a check that cannot run (twice) is never a pass — rejected at once, no second photo paid for", async () => {
+  const w = await world();
+  const f = fidelity([null, null]);
+  w.deps.kit = { fidelityCheck: f.fidelityCheck };
+  await assert.rejects(studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps), /AI photo rejected — it could not be checked automatically/);
+  assert.equal(imgCalls(w).length, 1); assert.equal(f.seen.length, 2, "the check itself is tried twice");
+  assert.equal((await itemOf(w.db)).lastAttempt.aiRejected, true);
+});
+
+test("the configured temperature (0.5) reaches Gemini's request body; unset leaves the model default", async () => {
+  const { requestBody } = await import("../newArrivals/studio/gemini-stream.mjs");
+  assert.equal(requestBody([], { aspectRatio: "3:4" }, { temperature: 0.5 }).generationConfig.temperature, 0.5);
+  assert.equal("temperature" in requestBody([], { aspectRatio: "3:4" }).generationConfig, false);
+  const w = await world();
+  let opts = null;
+  const image = w.deps.image;
+  w.deps.image = async (m, parts, cfg, o) => { opts = o; return image(m, parts, cfg, o); };
+  await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
+  assert.equal(opts.temperature, 0.5);
+});
+
+test("fidelity gate: a rejected READY item goes back to the New lane, index moved — never 'ready' with no photo", async () => {
+  const w = await world({ item: { status: "ready", generatedUrl: "https://firebasestorage.googleapis.com/v0/b/b/o/old.jpg", currentGen: "gOld", generations: { gOld: { url: "https://firebasestorage.googleapis.com/v0/b/b/o/old.jpg", at: 1 } } } });
+  w.deps.kit = { fidelityCheck: fidelity([["silhouette"], ["silhouette"]]).fidelityCheck };
+  await assert.rejects(studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps), /AI photo rejected/);
+  const item = await itemOf(w.db);
+  assert.equal(item.status, "new");
+  assert.equal((await w.db.ref(`${core.ROOT}/by_status/ready/${PID}`).once()).val(), null);
+  assert.ok((await w.db.ref(`${core.ROOT}/by_status/new/${PID}`).once()).val() !== null);
+});
+
+test("fidelity gate: the retry failing for another reason (credit, pause, busy) is said as itself — not 'AI photo rejected' — and the first image is still booked", async () => {
+  const w = await world();
+  w.deps.kit = { fidelityCheck: fidelity([["details"]]).fidelityCheck };
+  let n = 0;
+  const image = w.deps.image;
+  w.deps.image = async (...a) => { n++; if (n === 2) { const e = new Error("credit"); e.status = 402; throw e; } return image(...a); };
+  const spends = [];
+  const ref = w.db.ref.bind(w.db);
+  w.db.ref = (path) => { const r = ref(path); if (path === core.ROOT) { const up = r.update.bind(r); r.update = (v) => { if (v["stats/totalSpentZar"]) spends.push(v["stats/totalSpentZar"][".sv"].increment); return up(v); }; } return r; };
+  await assert.rejects(studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps), (e) => { assert.doesNotMatch(e.message, /AI photo rejected/); assert.match(e.message, /credit has run out/); return true; });
+  assert.ok(spends.length >= 1 && spends[0] > 0, "the first (rejected) image is booked");
+});
+
+test("production wires the fidelity check: studioKitDeps (what kit:true gives both callers) includes fidelityCheck", async () => {
+  const { studioKitDeps } = await import("../newArrivals/studio/kit.mjs");
+  const d = studioKitDeps({ db: {}, apiKey: "k", fetchBytes: async () => ({}) });
+  assert.equal(typeof d.fidelityCheck, "function");
+  const src = require("node:fs").readFileSync(require.resolve("../newArrivals/studio.js"), "utf8") + require("node:fs").readFileSync(require.resolve("../blackFriday/generate.js"), "utf8");
+  assert.equal((src.match(/kit: true \}, emit\)/g) || []).length, 2, "both production handlers pass kit: true");
 });

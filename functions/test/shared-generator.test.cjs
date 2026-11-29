@@ -188,7 +188,7 @@ test("NO GENERATE PATH HAS ITS OWN MODEL, PROMPT, SIZE OR FINISHING: both callab
 const failedZar = (snap) => { const v = snap.val(); return typeof v === "number" ? v : Number(v?.[".sv"]?.increment ?? v?.increment ?? 0); };
 // ── THE ORIGINAL GIVEN BACK: refused, no automatic retry (29 Nov 2026); the cut-out input is a manual choice ─────
 const cutoutPng = () => sharp({ create: { width: 200, height: 260, channels: 4, background: { r: 20, g: 30, b: 120, alpha: 1 } } }).extend({ top: 20, bottom: 20, left: 20, right: 20, background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-async function echoWorld(card, { echoTimes = 1, input } = {}) {
+async function echoWorld(card, { echoTimes = 1, input, kit = null } = {}) {
   const s = await shared();
   const product = { name: "Ajax away soccer jersey", categoryKey: "t-shirts" };
   const calls = [], uploads = [], cut = [];
@@ -202,7 +202,7 @@ async function echoWorld(card, { echoTimes = 1, input } = {}) {
   };
   const cutout = async (buf) => { cut.push(buf.length); return { png: await cutoutPng(), method: "test" }; };
   let clock = 1_791_100_000_000;
-  const common = { now: () => (clock += 1000), bucket: { name: "b", file: (p) => ({ save: async (buf) => { uploads.push({ path: p, buf }); } }) }, fetchBytes: async () => ({ buffer: s.source }), assets: assetsFor(s), fx: async () => ({ rate: 18 }), image, cutout };
+  const common = { now: () => (clock += 1000), bucket: { name: "b", file: (p) => ({ save: async (buf) => { uploads.push({ path: p, buf }); } }) }, fetchBytes: async () => ({ buffer: s.source }), assets: assetsFor(s), fx: async () => ({ rate: 18 }), image, cutout, ...(kit ? { kit } : {}) };
   let db, run;
   if (card === "na") {
     db = makeFakeDb({ products: { [PID]: { photoUrl: "https://x/orig.jpg", stockPrice: 300, ...product } }, new_arrivals: { genSeq: 1, items: { [PID]: { pid: PID, status: "new", enqueuedAt: 5, statusAt: 5, name: product.name, categoryKey: product.categoryKey } }, by_status: { new: { [PID]: 5 } } } });
@@ -257,4 +257,13 @@ test("CLEAN CUT-OUT: a fence tail under the hem is cut, a pale panel and an encl
   // A see-through shirt from top to bottom (the Tottenham case): the 'tail' would be most of it — never cut.
   const pale = await make((x, y) => (x < 20 || x > 80 || y < 10 || y > 189 ? 0 : y < 20 ? 255 : 200));
   assert.ok((await alphaRows(await cleanCutout(pale))).h >= 178);
+});
+
+test("FIDELITY GATE on Black Friday's Generate: failed twice → AI photo rejected, nothing stored, never approvable", async () => {
+  const fails = { fidelityCheck: async () => ({ checked: true, pass: false, failed: ["silhouette"], reason: "a slim leg, not wide" }) };
+  const w = await echoWorld("bf", { echoTimes: 0, kit: fails });
+  await assert.rejects(w.run(), /AI photo rejected — a slim leg, not wide; the app photo is used/);
+  assert.equal(w.calls.length, 2, "one retry");
+  const ph = (await w.db.ref(`bf_campaign_2026/photos/${PID}`).once("value")).val() || {};
+  assert.ok(!ph.gens || !Object.keys(ph.gens).length, "no rejected image is offered");
 });
