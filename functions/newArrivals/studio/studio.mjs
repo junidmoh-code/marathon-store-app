@@ -17,7 +17,7 @@ import { objectiveMeasurements } from "./measure.mjs";
 import { correctFootwear } from "./correct.mjs";
 import sourcePhoto from "../sourcePhoto.cjs";
 import staging from "./staging.cjs";
-import { isGarment, garmentFixNote, GARMENT_FINISH } from "../../lib/style-kit-catalogue.mjs";
+import { isGarment, GARMENT_FINISH } from "../../lib/style-kit-catalogue.mjs";
 
 export const METHODS = Object.freeze(["full", "split"]);
 export const PROVIDERS = Object.freeze(["gemini", "openai"]);
@@ -50,7 +50,10 @@ export function sourceFresh(product) {
  * product now, never a copy pinned on the item, never a generated photo. Pure.
  */
 export function originalUrlOf(item, product) {
-  return (sourceFresh(product) && product.photoSourceUrl) || sourcePhoto.currentSourceUrl(item?.pid, product, item);
+  // EVERY generation and regeneration starts from the ORIGINAL photo (Junid, 29 Nov 2026) — never an AI photo,
+  // whichever generator made it (sourcePhoto.isAiMadePhoto), and never the item's last generation.
+  const hiRes = sourceFresh(product) && product.photoSourceUrl && !sourcePhoto.isAiMadePhoto(product.photoSourceUrl) ? product.photoSourceUrl : null;
+  return hiRes || sourcePhoto.currentSourceUrl(item?.pid, product, item);
 }
 
 // What the extra example photos are — and are not — to the model.
@@ -306,131 +309,24 @@ export async function generate({ item, product, genId, method = "full", provider
     try { const k = await deps.styleKitFor(product || { categoryKey: item.categoryKey, name: item.name }, item.pid); if (k?.dedicated && k.refs?.length) kit = k; }
     catch (e) { deps.log?.(`the Style Kit could not be read (${String(e.message).slice(0, 80)}) — using the house look`); }
   }
-  // THE GARMENT CHECK (Junid, 21 Nov 2026): clothing is checked for finish as well as drift, and its retry is told the fix.
-  // (A product made through a staging `look` gets no garment finish, so it is never judged as a garment either.)
-  // A kit in the clothing family (a category Junid re-routed there included) gets the finish, so it gets the check.
-  const garment = kit ? (kit.promptFamily === "clothing" || isGarment(product || { categoryKey: item.categoryKey }))
-    : isGarment(product || { categoryKey: item.categoryKey }) && !(look && staging.hasStaging(look));
-  // (The retry's drafts get their own names: the first attempt's are already stored and Storage never overwrites.)
-  const runAs = (inp, gid, fix = null) => (kit
-    ? generateKit({ item, product, genId: gid, kit, input: inp, placeNote, secondRef, fix, garment, deps, emit })
+  // NO AUTOMATIC CHECK, NO AUTOMATIC RETRY (Junid, 29 Nov 2026): one tap = one image call, and JUNID approves
+  // every photo himself on the card. The drift guard / garment check (20–21 Nov) and the echo retry are gone:
+  // when a check failed twice, the guard stored the product cut out of its 480×640 staff photo on WHITE — the
+  // "small garment on a white card, jagged edges" of 28 Nov (docs/new-arrivals-photo-faults.md). A cut-out is
+  // never stored as a photo. A model that hands back the staff photo is still refused (never shown as a photo).
+  // (input "cutout" stays a MANUAL choice — Black Friday's — and is only ever sent TO the model.)
+  const res = kit
+    // (A kit in the clothing family, or a garment routed to another kit, gets the garment finish.)
+    ? await generateKit({ item, product, genId, kit, input, placeNote, secondRef, garment: isGarment(product || { categoryKey: item.categoryKey }), deps, emit })
     : look && staging.hasStaging(look)
-      ? generateOther({ item, product, genId: gid, kind: look, input: inp, placeNote, deps, emit })
-      : generateOne({ item, product, genId: gid, method, provider, input: inp, placeNote, secondRef, fix, deps, emit }));
-  // THE ORIGINAL GIVEN BACK (Junid, 20 Nov 2026): when the model hands back the staff photo, the input is cleaned
-  // — the product cut out of the staff photo (background removal) and put on plain white — and the SAME request
-  // (prompt, plate, model, size) is made ONCE more with that cut-out in place of the raw photo. Never more than once.
-  const attempt = async (gid, fix = null) => {
-    try { return await runAs(input, gid, fix); }
-    catch (e) {
-      if (!e.echo || input === "cutout" || !deps.cutout) throw e;
-      try { emit({ type: "status", text: "It gave back the original photo — cleaning the photo and trying once more…" }); } catch { /* view only */ }
-      let res;
-      try { res = await runAs("cutout", `${gid}-cutout`, fix); }
-      catch (e2) {
-        // No clean cut-out could be made: the first answer's refusal stands, and the card is told why.
-        if (e2.noCutout) { e.cutoutFailed = true; throw e; }
-        e2.wastedUsages = [e.usage || null, ...(e2.wastedUsages || [])]; throw e2;
-      }
-      return { ...res, echoFallback: { firstDiff: e.diff ?? null }, wastedUsages: [e.usage || null] };
-    }
-  };
-  const startedMs = Date.now();
-  const first = withKit(await attempt(genId), kit);
-  // (Split places the product by code from Gemini's cut-out — nothing for the check to judge against a scene.)
-  if (first?.method === "split") return first;
-  return driftGuard({ first, again: async (fix) => withKit(await attempt(`${genId}-drift`, fix), kit), item, product, garment, deps, emit, startedMs });
+      ? await generateOther({ item, product, genId, kind: look, input, placeNote, deps, emit })
+      : await generateOne({ item, product, genId, method, provider, input, placeNote, secondRef, deps, emit });
+  return withKit(res, kit);
 }
 
 /** Stamp which Style Kit made the photo on its result (and so on the record). Pure. */
 function withKit(res, kit) {
   return kit ? { ...res, styleKit: { kit: kit.kit, label: kit.label, refs: kit.refIds?.length ?? kit.refs.length } } : res;
-}
-
-// ── THE DRIFT GUARD (Junid, 20 Nov 2026) ────────────────────────────────────
-// Every generated photo is compared with the ORIGINAL staff photo. Drifted (a different colour, logo, shape or
-// product) → ONE more generation; drifted again → the product cut out of its own photo, on white. The check
-// that cannot run is never a drift; the guard can never lose a photo that was made.
-export const DRIFT_NOTE = "The generated photo changed the product twice, so this is the product cut out of its own photo — tap Regenerate to try again.";
-export const GARMENT_QC_NOTE = "The generated photo failed the quality check twice (lines, wrinkles, a crooked hang or the wrong colour), so this is the product cut out of its own photo — tap Regenerate to try again.";
-/** The garment check failed twice and no clean cut-out could be made: the failed photo is NEVER kept as the photo. */
-export const GARMENT_QC_REFUSAL = "the photo failed the quality check twice and the product could not be cut out cleanly — tap Generate to try again";
-// The callables run for at most 540 s: a retry is only started while there is clearly time for it.
-export const DRIFT_RETRY_BUDGET_MS = 240_000;
-export async function driftGuard({ first, again, item, product, garment = false, deps, emit = () => {}, startedMs = Date.now(), clockMs = () => Date.now() }) {
-  if (!deps.driftCheck || !first?.generated?.url) return first;
-  const say = (text) => { try { emit({ type: "status", text }); } catch { /* view only */ } };
-  let raw;
-  try { raw = (await deps.fetchBytes(originalUrlOf(item, product))).buffer; } catch { return first; }
-  const check = async (res) => {
-    try { return await deps.driftCheck(raw, (await deps.fetchBytes(res.generated.url)).buffer, ...(garment ? [{ garment: true }] : [])); }
-    catch (e) { return { checked: false, drift: false, issues: String(e.message || e).slice(0, 80) }; }
-  };
-  const tag = (d) => (d.checked ? (d.drift ? "drifted" : "same") : "unchecked");
-  say(garment ? "Checking the garment: same product, colour, no lines, no wrinkles, hanging straight…" : "Checking the product against the original photo…");
-  const d1 = await check(first);
-  const faultsOf = (d) => (garment && Array.isArray(d.faults) ? { faults: d.faults } : {});
-  if (!d1.drift) return { ...first, drift: { first: tag(d1), ...(garment ? { check: "garment" } : {}) } };
-  deps.log?.(`the photo ${garment ? `failed the garment check [${(d1.faults || []).join(", ")}]` : "drifted from the original"} (${d1.issues}) — trying once more`);
-  // The retry is told exactly what to fix.
-  const fix = garment ? { note: garmentFixNote(d1.faults) } : null;
-  // Every image paid for along the way, so the caller books all of them and nothing twice.
-  const paid = [...(first.wastedUsages || []), first.usage || null];
-  let second = null, retry = "skipped";
-  if (clockMs() - startedMs < DRIFT_RETRY_BUDGET_MS) {
-    say(garment ? "The photo failed the quality check — trying once more with the fix…" : "The product changed in the photo — trying once more…");
-    try { second = await again(fix); retry = "made"; }
-    catch (e) {
-      // The retry failed outright: anything it was charged is still booked, then the cut-out.
-      paid.push(...(e.wastedUsages || []), ...(e.paid || e.echo ? [e.usage || null] : []));
-      retry = "failed"; deps.log?.(`the drift retry failed (${String(e.message).slice(0, 80)})`);
-    }
-  } else deps.log?.("no time left for a drift retry — using the cut-out");
-  if (second) {
-    const d2 = await check(second);
-    if (!d2.drift) return { ...second, drift: { first: "drifted", issues: d1.issues || "", ...faultsOf(d1), retry: tag(d2), ...(garment ? { check: "garment" } : {}) }, wastedUsages: [...paid, ...(second.wastedUsages || [])] };
-    d1.retryIssues = d2.issues || "";
-    if (garment) d1.retryFaults = d2.faults || [];
-    paid.push(...(second.wastedUsages || []), second.usage || null);
-  }
-  const driftRec = { first: "drifted", issues: d1.issues || "", ...faultsOf(d1), retry: second ? "drifted" : retry, ...(d1.retryIssues ? { retryIssues: d1.retryIssues } : {}),
-    ...(d1.retryFaults ? { retryFaults: d1.retryFaults } : {}), ...(garment ? { check: "garment" } : {}) };
-  // The LAST paid image is this result's own cost; the rest are wasted — the total booked is exactly what was paid.
-  const ownUsage = paid.length ? paid[paid.length - 1] : null;
-  const wastedUsages = paid.slice(0, -1);
-  const base = second || first;
-  say(garment ? "It failed the quality check again — using the product cut out of its own photo…" : "It changed the product again — using the product cut out of its own photo…");
-  try {
-    const up = await cutoutResult({ raw, item, deps });
-    const out = { ...base, generated: up, usage: ownUsage, driftFallback: "cutout", note: garment ? GARMENT_QC_NOTE : DRIFT_NOTE, draftFiles: [], drift: driftRec, wastedUsages };
-    delete out.uncorrected; delete out.corrected; // the cut-out is not a corrected generation
-    return out;
-  } catch (e) {
-    // No clean cut-out: keep the generated photo (it was paid for) and say plainly that it drifted.
-    deps.log?.(`no cut-out for the drift fallback (${String(e.message).slice(0, 80)})`);
-    // A garment that failed the check twice is NEVER kept as the photo (Junid, 21 Nov 2026: never post a failed
-    // image). Every image paid for is booked by the caller as wasted.
-    if (garment) {
-      const r = new StudioRefusal(GARMENT_QC_REFUSAL);
-      r.wastedUsages = paid; r.usage = null; r.drift = driftRec;
-      throw r;
-    }
-    return { ...base, usage: ownUsage, drift: { ...driftRec, fallback: "no-cutout" }, wastedUsages,
-      note: "The check says this photo may not match the real product (colour, logo or shape) and no clean cut-out could be made — check it by eye." };
-  }
-}
-
-/** The product cut out of the staff photo, on white, at full resolution — stored like any generated photo. */
-async function cutoutResult({ raw, item, deps }) {
-  if (!deps.cutout) throw new Error("no cut-out tool");
-  const c = await deps.cutout(raw);
-  if (!c?.png) throw new Error("the product could not be cut out cleanly");
-  const solid = await cleanCutout(c.png);
-  const m = await sharp(solid).metadata();
-  const pad = Math.round(Math.max(m.width, m.height) * 0.08);
-  const out = await sharp(solid).flatten({ background: "#ffffff" }).extend({ top: pad, bottom: pad, left: pad, right: pad, background: "#ffffff" })
-    .jpeg({ quality: 92, chromaSubsampling: "4:4:4" }).toBuffer();
-  return withRetries(() => deps.upload(`products/${item.pid}/new_arrivals/gen_${deps.now()}.jpg`, out, "image/jpeg"));
 }
 
 /**
