@@ -18,8 +18,8 @@ import { PHOTO_HISTORY_KEY } from "./primaryPhoto";
 const uploadThumbObject = (path, blob, metadata) => uploadBytes(storageRef(storage, path), blob, metadata);
 const removeThumbObject = (path) => deleteObject(storageRef(storage, path));
 
-// The photo children "Use this one" re-checks — six small child reads, never the record.
-const FRESH_KEYS = ["photoUrl", "photo", "photoMaster", PHOTO_HISTORY_KEY, "photoSource", "createdBy"];
+// The photo children "Use this one" re-checks — seven small child reads, never the record.
+const FRESH_KEYS = ["photoUrl", "photo", "photoMaster", PHOTO_HISTORY_KEY, "photoSource", "createdBy", "photoReplaced"];
 
 export const browserPhotoReplacementDeps = {
   encodeDisplay: async (file) => {

@@ -14,8 +14,9 @@
 //   writeThumb(pid, blob) → { ok }
 //   readFresh(pid)       → the product's photo children as stored now
 //   writeProduct(pid, patch) → update() of child keys
-import { canKeepCurrentPhoto, photoReplacedValue, PHOTO_REPLACEMENT_SOURCE, PHOTO_REPLACED_KEY } from "./photoReplacement.js";
+import { canKeepCurrentPhoto, isPhotoReplaced, photoReplacedValue, PHOTO_REPLACEMENT_SOURCE, PHOTO_REPLACED_KEY } from "./photoReplacement.js";
 import { masterHistoryExtra } from "./photoMaster.js";
+import { primaryPhotoUrl } from "./primaryPhoto.js";
 
 const msg = (e) => String(e?.message || e || "unknown error");
 
@@ -23,6 +24,17 @@ export async function replaceProductPhoto(product, file, { uid }, deps) {
   const pid = product?.id;
   if (!pid || !file) return { ok: false, message: "No product or no photo." };
   if (!uid) return { ok: false, message: "Sign in again — nobody is signed in on this phone." };
+
+  // Two devices on one product (Sonnet review #1034): re-read before anything
+  // uploads. Already done elsewhere, or the photo moved since this screen
+  // drew it → refuse; the person looks again instead of overwriting.
+  if (typeof deps.readFresh === "function") {
+    let fresh;
+    try { fresh = { ...product, ...(await deps.readFresh(pid)) }; }
+    catch (e) { return { ok: false, message: `Could not check the product (${msg(e)}). Try again.` }; }
+    if (isPhotoReplaced(fresh)) return { ok: false, already: true, message: "Someone already did this product on another phone." };
+    if (primaryPhotoUrl(fresh) !== primaryPhotoUrl(product)) return { ok: false, message: "This product's photo just changed — look at it again before replacing." };
+  }
 
   let display;
   try { display = await deps.encodeDisplay(file); }
@@ -64,6 +76,7 @@ export async function keepProductPhoto(product, { uid }, deps) {
   let fresh;
   try { fresh = { ...product, ...(await deps.readFresh(pid)) }; }
   catch (e) { return { ok: false, message: `Could not check the photo (${msg(e)}).` }; }
+  if (isPhotoReplaced(fresh)) return { ok: false, already: true, message: "Someone already did this product on another phone." };
   if (!canKeepCurrentPhoto(fresh, uid)) {
     return { ok: false, message: "This photo has changed or has no full-resolution original — take a new one." };
   }

@@ -1,13 +1,13 @@
 // The screen: what the iPhone holder sees, and that finished products leave.
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("../shared/PrimaryPhoto", () => ({
   PrimaryPhoto: ({ product, fallback, alt }) => (product?.photoUrl ? <img data-photo={product.photoUrl} alt={alt} /> : fallback),
 }));
 
-import PhotoReplacementScreen from "./PhotoReplacementScreen.jsx";
+import PhotoReplacementScreen, { _resetSessionDoneForTests } from "./PhotoReplacementScreen.jsx";
 import { PHOTO_REPLACEMENT_GO_LIVE_MS as LIVE } from "../../utils/photoReplacement";
 
 const url = (id) => `https://x/products%2F${id}%2Fphoto.jpg?v=1`;
@@ -30,6 +30,7 @@ async function mount(props) {
 }
 
 describe("PhotoReplacementScreen", () => {
+  beforeEach(() => _resetSessionDoneForTests());
   it("shows the first new product big, with sizes and who added it — never the old catalogue", async () => {
     const { tr } = await mount({ products: [OLD, B, A] });
     expect(nameShown(tr)).toBe("Air Max 90 white");
@@ -61,6 +62,7 @@ describe("PhotoReplacementScreen", () => {
   it("a taken photo replaces it, the product leaves, the next one shows, done counts go up", async () => {
     const { tr, actions } = await mount({ products: [A, B] });
     const file = { name: "IMG.JPG", size: 3e6 };
+    await act(async () => { byId(tr, "pr-camera").props.onClick(); });
     await act(async () => { byId(tr, "pr-camera-input").props.onChange({ target: { files: [file], value: "x" } }); });
     expect(actions.replace).toHaveBeenCalledWith(A, file, { uid: "me" });
     expect(nameShown(tr)).toBe("Dunk grey");
@@ -79,6 +81,7 @@ describe("PhotoReplacementScreen", () => {
 
   it("a failed save keeps the product and says why", async () => {
     const { tr } = await mount({ products: [A, B], actions: { replace: vi.fn(async () => ({ ok: false, message: "The full-resolution photo could not be saved" })) } });
+    await act(async () => { byId(tr, "pr-camera").props.onClick(); });
     await act(async () => { byId(tr, "pr-camera-input").props.onChange({ target: { files: [{ size: 1 }], value: "" } }); });
     expect(nameShown(tr)).toBe("Air Max 90 white");
     expect(JSON.stringify(tr.toJSON())).toContain("could not be saved");
@@ -93,5 +96,26 @@ describe("PhotoReplacementScreen", () => {
   it("an empty queue says so", async () => {
     const { tr } = await mount({ products: [OLD, { ...A, photoReplaced: { at: LIVE + 9, by: "x", how: "replaced" } }] });
     expect(byId(tr, "pr-empty")).not.toBe(null);
+  });
+
+  it("the photo goes to the product the camera was opened FOR, even if the list shifted meanwhile", async () => {
+    const { tr, actions } = await mount({ products: [A, B] });
+    await act(async () => { byId(tr, "pr-camera").props.onClick(); });          // camera opened for A
+    await act(async () => { tr.update(<PhotoReplacementScreen uid="me" onExit={() => {}} actions={actions}
+      products={[{ ...A, photoReplaced: { at: LIVE + 3, by: "other", how: "replaced" } }, B]} />); }); // A done elsewhere
+    expect(nameShown(tr)).toBe("Dunk grey");
+    await act(async () => { byId(tr, "pr-camera-input").props.onChange({ target: { files: [{ size: 1 }], value: "" } }); });
+    expect(actions.replace).not.toHaveBeenCalled();                             // never written onto B
+    expect(JSON.stringify(tr.toJSON())).toContain("finished on another phone");
+  });
+
+  it("a finished product does not come back when the card is reopened before the mirror catches up", async () => {
+    const first = await mount({ products: [A, B] });
+    await act(async () => { byId(first.tr, "pr-camera").props.onClick(); });
+    await act(async () => { byId(first.tr, "pr-camera-input").props.onChange({ target: { files: [{ size: 1 }], value: "" } }); });
+    await act(async () => { first.tr.unmount(); });
+    const again = await mount({ products: [A, B] });                             // catalogue still says A is not done
+    expect(nameShown(again.tr)).toBe("Dunk grey");
+    expect(text(again.tr, "pr-counts")).toContain("1 to go");
   });
 });

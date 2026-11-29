@@ -158,6 +158,19 @@ describe("replace — one update, through the real setPrimaryPhoto", () => {
     expect(h.db.photoReplaced.how).toBe("replaced");
   });
 
+  it("refuses, uploading nothing, when another phone already did it", async () => {
+    const h = harness(prod, { readFresh: async () => ({ photoUrl: prod.photoUrl, photoReplaced: { at: 5, by: "other", how: "replaced" } }) });
+    const r = await replaceProductPhoto(prod, { size: 1 }, { uid: "iphone" }, h.deps);
+    expect(r).toMatchObject({ ok: false, already: true });
+    expect(h.order).toEqual([]);
+  });
+
+  it("refuses when the photo moved since the screen drew it", async () => {
+    const h = harness(prod, { readFresh: async () => ({ photoUrl: "https://moved", photoReplaced: null }) });
+    expect((await replaceProductPhoto(prod, { size: 1 }, { uid: "iphone" }, h.deps)).ok).toBe(false);
+    expect(h.order).toEqual([]);
+  });
+
   it("refuses without a signed-in person", async () => {
     const h = harness(prod);
     expect((await replaceProductPhoto(prod, { size: 1 }, { uid: null }, h.deps)).ok).toBe(false);
@@ -180,6 +193,11 @@ describe("keep (Use this one)", () => {
   it("refuses when the photo moved since the screen drew it", async () => {
     const h = mk({ photoUrl: "https://changed", photoMaster: mine.photoMaster });
     expect((await keepProductPhoto(mine, { uid: "me" }, h.deps)).ok).toBe(false);
+    expect(h.writes).toEqual([]);
+  });
+  it("refuses when another phone already marked it", async () => {
+    const h = mk({ photoUrl: url, photoMaster: mine.photoMaster, photoReplaced: { at: 3, by: "other", how: "replaced" } });
+    expect(await keepProductPhoto(mine, { uid: "me" }, h.deps)).toMatchObject({ ok: false, already: true });
     expect(h.writes).toEqual([]);
   });
   it("refuses someone else's photo", async () => {

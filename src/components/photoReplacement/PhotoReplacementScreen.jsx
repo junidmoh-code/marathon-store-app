@@ -44,6 +44,12 @@ function useName(uid, nameOf) {
   return name;
 }
 
+// Finished this session, kept across leaving and reopening the card, so a
+// product cannot reappear (and be done twice) before the mirror delivers its
+// photoReplaced (Sonnet review #1034).
+const sessionDone = new Set();
+export const _resetSessionDoneForTests = () => sessionDone.clear();
+
 const big = { width: "100%", minHeight: 64, borderRadius: 16, fontSize: "1.1rem", fontWeight: 800, cursor: "pointer", fontFamily: FONT };
 
 /**
@@ -54,7 +60,11 @@ const big = { width: "100%", minHeight: 64, borderRadius: 16, fontSize: "1.1rem"
  *   onExit
  */
 export default function PhotoReplacementScreen({ products, uid, actions, onExit }) {
-  const [doneLocal, setDoneLocal] = useState(() => new Set());
+  const [doneLocal, setDoneLocal] = useState(() => new Set(sessionDone));
+  // The product the camera / library was opened FOR. The camera can stay open
+  // for a while; if the list shifts meanwhile, the photo still goes to this
+  // product — never to whichever one happens to be first by then.
+  const targetRef = useRef(null);
   const [skipped, setSkipped] = useState([]);
   const [pickedId, setPickedId] = useState(null);
   const [busy, setBusy] = useState(null);       // "replace" | "keep" | null
@@ -81,6 +91,7 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
   const upNext = queue.filter((p) => p !== current).slice(0, 6);
 
   const finished = (p, text) => {
+    sessionDone.add(p.id);
     setDoneLocal((s) => new Set(s).add(p.id));
     setSkipped((s) => s.filter((id) => id !== p.id));
     setPickedId(null);
@@ -91,12 +102,16 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
   const onFile = async (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = "";            // the same photo picked twice must still fire
-    if (!file || !current || busy) return;
-    const p = current;
+    const targetId = targetRef.current;
+    targetRef.current = null;
+    if (!file || busy || !targetId) return;
+    const p = queue.find((x) => x.id === targetId);
+    if (!p) { setError("That product was finished on another phone while the camera was open — nothing was saved."); return; }
     setBusy("replace"); setError(null);
     try {
       const r = await actions.replace(p, file, { uid });
       if (r?.ok) finished(p, `✓ ${p.name || "Product"} — new photo saved`);
+      else if (r?.already) { finished(p, `${p.name || "Product"} was already done on another phone`); }
       else setError(r?.message || "The photo could not be saved. Try again.");
     } catch (err) {
       setError(String(err?.message || err));
@@ -110,6 +125,7 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
     try {
       const r = await actions.keep(p, { uid });
       if (r?.ok) finished(p, `✓ ${p.name || "Product"} — photo kept`);
+      else if (r?.already) { finished(p, `${p.name || "Product"} was already done on another phone`); }
       else setError(r?.message || "Could not save. Try again.");
     } catch (err) {
       setError(String(err?.message || err));
@@ -193,12 +209,12 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
                 <button type="button" data-testid="pr-keep" disabled={!!busy} onClick={onKeep}
                   style={{ ...bGreen, ...big }}>✓ Use this one</button>
               )}
-              <button type="button" data-testid="pr-camera" disabled={!!busy} onClick={() => cameraRef.current && cameraRef.current.click()}
+              <button type="button" data-testid="pr-camera" disabled={!!busy} onClick={() => { targetRef.current = current.id; if (cameraRef.current) cameraRef.current.click(); }}
                 style={{ ...big, background: BLUE, border: "none", color: "#fff" }}>
                 📷 {canKeep ? "Replace" : current && reason === "no-photo" ? "Take photo" : "Take new photo"}
               </button>
               <div style={{ display: "flex", gap: 10 }}>
-                <button type="button" data-testid="pr-library" disabled={!!busy} onClick={() => libraryRef.current && libraryRef.current.click()}
+                <button type="button" data-testid="pr-library" disabled={!!busy} onClick={() => { targetRef.current = current.id; if (libraryRef.current) libraryRef.current.click(); }}
                   style={{ ...bGray, flex: 1, minHeight: 48 }}>Choose from library</button>
                 <button type="button" data-testid="pr-skip" disabled={!!busy || queue.length < 2} onClick={skip}
                   style={{ ...bGray, flex: 1, minHeight: 48 }}>Skip for now</button>
