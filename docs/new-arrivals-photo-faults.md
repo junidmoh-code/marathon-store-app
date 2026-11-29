@@ -101,3 +101,57 @@ same test fails on the old rule.
 Nothing was re-run. The items are as they were, and Junid regenerates the ones he wants. The two white-card
 items (Rendition pants black 9994#, Renato pants pink 2375#) still show their stored cut-out until he
 regenerates them or taps Use current photo.
+
+## 5. The steam still did not work (29 Nov 2026, afternoon)
+
+Junid: *"Renato pants brown 9160#" — the AI photo shows the garment pixel-identical to the staff photo, every
+wrinkle in place; only the background changed.*
+
+**Which of the three possible causes:**
+
+1. **Made before the deploy: yes, for the photo he saw.** 9160#'s card photo (G-0309) was made at 09:13 SAST.
+   The new prompt went live at 10:06 SAST (`newarrivalsstudio-00013`, `generateproductphotos-00021`), and
+   nothing was generated for it afterwards. The deployed source archive was downloaded and checked: it carries
+   the new text and no automatic check.
+2. **A step pasting the original cut-out: no.** No step in the garment path pastes anything. The plate lock
+   is footwear-only and switched off, and the Split method is not used. Gemini's own image is stored after
+   one resize to the master.
+3. **The prompt: yes, and this is the real fault.** With the deployed prompt (v0) re-run on 9160# from its
+   original photo, Gemini still reproduced every knee crease. For 2672-1# it handed back the staff photo itself
+   (difference 3.9, refused as an echo). Three things made it copy:
+   - the locked baseline's *"NEVER CHANGE … materials and textures … exactly as in the photo"*;
+   - the condition clause's *"creasing worn in … a permanent knee break … if you cannot tell which, KEEP IT"*;
+   - the steam text sitting mid-prompt as one layer among many.
+
+   The staff photos are shot on the same fence as the plate, so copying the photo looks like "done" to Gemini.
+
+**Fix:**
+
+- **Steam first.** For a garment the prompt now opens with `GARMENT_STEAM` ("The garment must look freshly
+  steamed and pressed: every visible wrinkle, crumple and crease from handling is removed and the fabric is
+  smooth", never copy the photo's creases, never return the photo).
+- Then the composition and placement, then `GARMENT_KEEP`. It lists only Junid's protections (sewn pleats,
+  seams, hems, pockets, drawstrings, straps, logos, hardware; nothing added), plus full frame and light.
+- The NEVER CHANGE paragraph and the condition clause are **not sent for garments**. Footwear is unchanged.
+- **The garment is sent as its cut-out on white.** This is an input only, and the photo is always Gemini's own
+  rendering. With the staff photo as input, Gemini echoed it in 4 of 11 runs; with the cut-out, in 0 of 18. If
+  no clean cut-out can be made, the staff photo is sent; it is never a second call. The cut-out's place note no
+  longer says "this exact garment" (that wording made Gemini copy the cut-out's creases).
+- The same steam-first, no-condition-clause garment prompt is used by Style Kit clothing kits and by the
+  Shopify publisher (`generateProductPhotos`).
+
+**Development testing (one Gemini call per photo, from each product's original; never written to the card):**
+
+| Product | Old prompt (v0, live until today) | Final prompt (6 runs over 2 rounds) |
+|---|---|---|
+| Renato pants red/brown 9160# | every crease copied | 1 fully steamed with every detail kept; 1 fully steamed but the knee-panel seams dropped; 1 steamed with invented pressed creases; 2 smoother, but knee crumples remain |
+| Renato pants black 2672-1# | handed back the staff photo | 3 of 3 clearly smoother, legs straight; 1 fully clean; drawstrings and logo kept |
+| Original pants grey 9864# | mostly copied | 2 of 2 smooth and straight, drawstrings and pockets kept |
+
+Wording tried and dropped:
+- Naming the knee area ("a seam across the knee") drew Gemini's attention there: 3 of 3 runs on 9160# kept
+  the knee crumples.
+- A shorter "keep" sentence lost details: 9864# lost its drawstring and pockets, and 9160# got an elastic waist.
+
+The final wording is the best balance measured. One tap is still one Gemini call, and a heavily creased
+cotton like 9160# can still need a second tap of Regenerate.

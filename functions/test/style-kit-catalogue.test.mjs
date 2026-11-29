@@ -150,7 +150,7 @@ test("a product that falls through to the house default keeps the restored reque
 });
 
 // ── THE GARMENT FINISH + CHECK (Junid, 21 Nov 2026) ─────────────────────────
-import { isGarment, parseGarmentAnswer, garmentFixNote, GARMENT_FINISH, GARMENT_CHECK_PROMPT, GARMENT_FAULTS } from "../lib/style-kit-catalogue.mjs";
+import { isGarment, parseGarmentAnswer, garmentFixNote, GARMENT_FINISH, GARMENT_STEAM, GARMENT_KEEP, GARMENT_CHECK_PROMPT, GARMENT_FAULTS } from "../lib/style-kit-catalogue.mjs";
 import { checkDrift } from "../lib/style-kit-drift.mjs";
 
 test("garments: clothing by category, product type or catalogue key; never footwear or accessories", () => {
@@ -187,7 +187,7 @@ test("the check sends the garment prompt for a garment, the drift prompt otherwi
   assert.equal(d.drift, false); assert.equal(d.faults, undefined); assert.notEqual(sent[1], GARMENT_CHECK_PROMPT);
 });
 
-test("a clothing Style Kit photo carries the garment finish before the condition clause — ONE call, never checked or retried (29 Nov 2026)", async () => {
+test("a clothing Style Kit photo opens with the STEAM, then the kit prompt, then what stays — no condition clause; ONE call, never checked (29 Nov 2026)", async () => {
   const src = await sharp({ create: { width: 600, height: 800, channels: 3, background: { r: 100, g: 60, b: 30 } } }).jpeg().toBuffer();
   const answer = await sharp({ create: { width: 1600, height: 1600, channels: 3, background: { r: 230, g: 230, b: 225 } } }).composite([{ input: await sharp({ create: { width: 500, height: 500, channels: 3, background: { r: 100, g: 60, b: 30 } } }).png().toBuffer(), left: 550, top: 550 }]).jpeg().toBuffer();
   const refBuf = await sharp({ create: { width: 1000, height: 1000, channels: 3, background: { r: 90, g: 90, b: 90 } } }).jpeg().toBuffer();
@@ -205,7 +205,10 @@ test("a clothing Style Kit photo carries the garment finish before the condition
   const res = await generate({ item: { pid: "p9", categoryKey: "soccer-jerseys", name: "Ajax away" }, product: { photoUrl: "https://firebasestorage.googleapis.com/o.jpg", categoryKey: "soccer-jerseys", name: "Ajax away" }, genId: "g1", deps });
   assert.equal(calls.length, 1); assert.equal(checked, 0);
   const first = calls[0].parts[0].text;
-  assert.ok(first.includes(GARMENT_FINISH)); assert.ok(first.indexOf(GARMENT_FINISH) < first.indexOf("CONDITION."));
+  assert.ok(first.startsWith(GARMENT_STEAM));
+  assert.ok(first.includes("JERSEY KIT PROMPT"), "the kit's own prompt is sent");
+  assert.ok(first.indexOf("JERSEY KIT PROMPT") < first.indexOf(GARMENT_KEEP));
+  assert.ok(!first.includes("CONDITION."), "no condition clause for a garment");
   assert.equal(res.drift, undefined); assert.equal(res.driftFallback, undefined);
 });
 
@@ -221,7 +224,7 @@ test("a garment routed to a non-clothing kit still gets the garment finish", asy
     styleKitFor: async () => ({ kit: "caps", label: "Caps", dedicated: true, prompt: "P", promptFamily: "generic", refs: [refBuf], refIds: ["a"] }),
   };
   await generate({ item: { pid: "p" }, product: { categoryKey: "hoodies", name: "Hoodie", photoUrl: "https://firebasestorage.googleapis.com/o.jpg" }, genId: "g", deps });
-  assert.ok(calls[0][0].text.includes(GARMENT_FINISH));
+  assert.ok(calls[0][0].text.startsWith(GARMENT_STEAM));
 });
 
 test("the garment check keeps the condition rule: worn-in creasing is not a fault; packing/fold/hanger creases are", () => {
@@ -258,4 +261,13 @@ test("Style Kit path: 3 regenerations in a row send the ORIGINAL photo — never
   assert.equal(sent.length, 4);
   for (const s of sent) assert.equal(s, want);
   assert.ok(fetched.every((u) => u === STAFF), fetched.join(", "));
+});
+
+test("the Shopify publisher's garment prompt: STEAM first, no condition clause; every other product unchanged (29 Nov 2026)", async () => {
+  const { createRequire } = await import("node:module");
+  const { buildPhotoPrompt, CONDITION_CLAUSE } = createRequire(import.meta.url)("../lib/photo-prompt.cjs");
+  const g = buildPhotoPrompt("Pants", "", `KIT ${GARMENT_KEEP}`, { garmentSteam: GARMENT_STEAM });
+  assert.ok(g.startsWith(GARMENT_STEAM)); assert.ok(!g.includes(CONDITION_CLAUSE)); assert.ok(g.includes(GARMENT_KEEP));
+  const s = buildPhotoPrompt("Shoe", "", "KIT");
+  assert.ok(s.endsWith(CONDITION_CLAUSE));
 });

@@ -69,9 +69,9 @@
       "requestedBy": "Junid",
       "requestedAt": "2026-11-21",
       "replaces": "steam (steam told the model never to straighten or level the garment, and skipped T-shirts/polos/jerseys)",
-      "layerTextSha256": "33f86e058071dbe4193da7c10705cee8ea643b5e78a69c5d8fb5ea153b101460",
+      "layerTextSha256": "433c8d8077a638a32fe97811090dc74467fe15cafefef39fb3f94fb6a910f82f",
       "revisedAt": "2026-11-29",
-      "revision": "Junid's 29 Nov brief (28 Nov uploads creased and crooked): remove RANDOM wrinkles and creases only; KEEP sewn pleats, pressed leg creases, seams, hems, stitching and natural texture; straight and symmetrical on the hanger (trousers too: waistband level, legs parallel, hems level); never add or remove a detail (pockets, straps, logos, hardware, buttons, prints); drawstrings and straps hang as in the original (tied stays tied); colour shifts acceptable (no colour lock); full frame on the house background, never a card, border, letterbox or pasted cut-out.",
+      "revision": "Junid's second 29 Nov brief (9160# came back with every crease copied): STEAMING IS THE PRIMARY INSTRUCTION — for a garment the prompt opens with GARMENT_STEAM (freshly steamed and pressed, every visible wrinkle, crumple and crease from handling removed, fabric smooth; never copy the photo's creases; never return the photo), then the composition and placement, then GARMENT_KEEP (only: sewn pleats, seams, hems, pockets, drawstrings, straps, logos and hardware stay; nothing added; full frame; light). The baseline NEVER CHANGE paragraph and the condition clause are not sent for garments (they made Gemini copy creases). The garment is sent as its cut-out on white (input only). Proven on 9160#, 2672-1#, 9864# (docs/new-arrivals-photo-faults.md).",
       "provisional": true,
       "status": "REQUESTED in Junid's brief of 21 Nov 2026 (points 1-5 are his; the wording is the developer's). Switched on at his instruction; proof before/after photos shown to him in the PR. To be confirmed or adjusted on his look at them."
     }
