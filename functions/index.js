@@ -3128,8 +3128,11 @@ exports.generateProductPhotos = onCall(
         const isClothing = p.category === "Clothing" || p.productType === "clothing";
         const engName = style === "house" ? "nbpro" : (engineOverride || defaultEngineFor(p));
         try {
-          // The override when the caller named one, else the record's hero.
-          const srcUrl = sourceUrl || p.photoUrl;
+          // The override when the caller named one, else the product's ORIGINAL photo (Junid, 29 Nov 2026:
+          // every generation and regeneration starts from the original, never an approved AI photo —
+          // newArrivals/sourcePhoto.cjs, the one source rule). No original left → this product is refused.
+          const srcUrl = sourceUrl || require("./newArrivals/sourcePhoto.cjs").currentSourceUrl(id, p);
+          if (!srcUrl) throw new Error("no original photo to work from (its photo is an AI photo and no original was kept)");
           const { buffer, contentType } = await fetchImageBuffer(srcUrl);
           // OpenAI uses a portrait frame for tall garments; Gemini ignores size.
           const size = isClothing ? "1024x1536" : PHOTO_SIZE;
@@ -3248,7 +3251,9 @@ exports.generateProductPhotos = onCall(
               // TRUE original — if this product was already approved once,
               // p.photoUrl is itself a generated image, and photoUrlOriginal is
               // the record's only pointer back to the real photograph.
-              originalUrl: p.photoUrlOriginal || p.photoUrl,
+              // The photo this was made from — always the original now (srcUrl), never an AI photo, so AI Studio's
+              // approve can no longer write an AI photo into photoUrlOriginal.
+              originalUrl: srcUrl,
               proposedUrl,
               name: p.name || "",
               productType: p.productType || null,

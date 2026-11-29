@@ -220,6 +220,8 @@ for (const card of ["na", "bf"]) {
     assert.equal(w.calls.length, 1, "one tap = one image call");
     assert.equal(w.cut.length, 0, "never cut out");
     assert.equal(w.uploads.filter((u) => /\/gen_\d+\.jpg$/.test(u.path)).length, 0, "the echo was never stored");
+    if (card === "bf") assert.ok(failedZar(await w.db.ref("bf_campaign_2026/stats/failedZar").once("value")) > 3, "the refused image's real cost is booked once");
+    else assert.ok(Number((await w.db.ref("new_arrivals/stats/totalSpentZar").once("value")).val()?.[".sv"]?.increment ?? (await w.db.ref("new_arrivals/stats/totalSpentZar").once("value")).val()) > 3, "the refused image's real cost is booked");
   });
 }
 

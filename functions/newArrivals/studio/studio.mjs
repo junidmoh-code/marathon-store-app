@@ -77,7 +77,7 @@ const draftJpeg = (buf) => sharp(buf).rotate().resize(1280, 1280, { fit: "inside
  * emit({ type, … }) — progress for the card; never throws.
  * → { generated, kind, method, promptVersion, layersUsed, box, trace, draftFiles, usage }
  */
-export async function generateOne({ item, product, genId, method = "full", provider = "gemini", input = "photo", placeNote = false, secondRef = null, fix = null, deps, emit = () => {} }) {
+export async function generateOne({ item, product, genId, method = "full", provider = "gemini", input = "photo", placeNote = false, secondRef = null, deps, emit = () => {} }) {
   // The engine: its model and its name for the card's progress line. Everything else is the same for both.
   const model = provider === "openai" ? deps.generation.openaiModel : deps.generation.imageModel;
   const engine = PROVIDER_NAME[provider] || "Gemini";
@@ -165,10 +165,8 @@ export async function generateOne({ item, product, genId, method = "full", provi
   ]);
   // THE 2 OCT BASELINE REQUEST, exactly: the prompt, plate, reference, layout
   // diagram, then the product photo (and box).
-  const fixText = fix?.note || null;
   const parts = [
     textPart(prompt.text),
-    ...(fixText ? [textPart(fixText)] : []),
     textPart("BACKGROUND PLATE — use exactly:"), imagePart(plateJ),
     ...(refJ ? [textPart("REFERENCE — the target composition and look:"), imagePart(refJ)] : []),
     ...(examples.length ? [textPart(EXAMPLES_LABEL), ...examples.map((e) => imagePart(e.forModel))] : []),
@@ -284,7 +282,7 @@ export async function generateOne({ item, product, genId, method = "full", provi
       thoughts: gen.thoughts ?? null, thoughtImages: gen.thoughtImages || 0, thoughtsUnsupported: gen.thoughtsUnsupported || null,
       draftFiles: kept, resolution: gm.width ? { width: gm.width, height: gm.height } : null,
       ...(gen.cutShort ? { streamCutShort: gen.cutShort } : {}), ...(finishNote ? { finishNote } : {}), ...(boxNote ? { boxNote } : {}),
-      ...(correction ? { correction } : {}), ...(noDiagram ? { noLayoutDiagram: true } : {}), ...(fixText ? { qualityFix: { note: fixText } } : {}),
+      ...(correction ? { correction } : {}), ...(noDiagram ? { noLayoutDiagram: true } : {}),
     },
   };
 }
@@ -336,7 +334,7 @@ function withKit(res, kit) {
  * model, size and finishing (toMaster: full resolution, JPEG q92) as every other shared generation.
  */
 export const KIT_REFS_LABEL = "STYLE REFERENCES — copy ONLY the scene, backdrop, camera angle, lighting and framing from these. The products in them are DIFFERENT items: never copy their design, colour, logo or shape. The product in the result comes only from the PRODUCT photo above:";
-export async function generateKit({ item, product, genId, kit, input = "photo", placeNote = false, secondRef = null, fix = null, garment = false, deps, emit = () => {} }) {
+export async function generateKit({ item, product, genId, kit, input = "photo", placeNote = false, secondRef = null, garment = false, deps, emit = () => {} }) {
   const say = (ev) => { try { emit(ev); } catch { /* the card's view never affects the generation */ } };
   const { generation } = deps;
   const model = generation.imageModel;
@@ -352,10 +350,10 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   const refsJ = await Promise.all(kit.refs.map((b) => forModel(b)));
   const ref2 = await secondRefFor({ deps, secondRef }); // a clean catalogue photo of THIS item, for detail only
   const name = product?.name || item.name || "";
-  // A garment (Junid, 21 Nov 2026) gets the garment finish after the kit's prompt, and a retry its fix — before the
-  // condition clause, which still overrides everything.
+  // A garment (Junid, 21 Nov 2026) gets the garment finish after the kit's prompt — before the condition clause,
+  // which still overrides everything.
   const garmentKit = garment || kit.promptFamily === "clothing";
-  const promptText = [kit.prompt, name ? `The product is: ${name}.` : "", garmentKit ? GARMENT_FINISH : "", fix?.note || "", deps.conditionClause].filter(Boolean).join("\n\n");
+  const promptText = [kit.prompt, name ? `The product is: ${name}.` : "", garmentKit ? GARMENT_FINISH : "", deps.conditionClause].filter(Boolean).join("\n\n");
   const parts = [
     textPart(promptText),
     ...(placeNote ? [textPart("The PRODUCT photo below is a cut-out on plain white, NOT a finished photo: place this exact item in the reference scene.")] : []),

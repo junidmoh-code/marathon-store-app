@@ -228,3 +228,34 @@ test("the garment check keeps the condition rule: worn-in creasing is not a faul
   assert.match(GARMENT_CHECK_PROMPT, /WORN INTO the fabric by use/);
   assert.match(GARMENT_CHECK_PROMPT, /packing creases, fold lines and hanger creases are ALWAYS faults/);
 });
+
+test("Style Kit path: 3 regenerations in a row send the ORIGINAL photo — never the product's AI photo (29 Nov 2026)", async () => {
+  const crypto = await import("node:crypto");
+  const { forModel } = await import("../newArrivals/studio/compose.mjs");
+  const fb = (path) => `https://firebasestorage.googleapis.com/v0/b/b/o/${encodeURIComponent(path)}?alt=media&token=t`;
+  const STAFF = fb("products/p7/photo.jpg");
+  const orig = await sharp({ create: { width: 600, height: 800, channels: 3, background: { r: 100, g: 60, b: 30 } } }).jpeg().toBuffer();
+  const ai = await sharp({ create: { width: 600, height: 800, channels: 3, background: { r: 10, g: 60, b: 200 } } }).jpeg().toBuffer();
+  const answer = await sharp({ create: { width: 1600, height: 1600, channels: 3, background: "#5a5a5a" } }).jpeg().toBuffer();
+  const refBuf = await sharp({ create: { width: 1000, height: 1000, channels: 3, background: "#5a5a5a" } }).jpeg().toBuffer();
+  const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
+  const want = sha((await forModel(orig)).toString("base64"));
+  const fetched = [], sent = [];
+  const deps = {
+    generation: { imageModel: "m", imageSize: "4K", layers: {} }, conditionClause: "C.",
+    fetchBytes: async (url) => { fetched.push(url); return { buffer: url === STAFF ? orig : ai }; },
+    image: async (m, parts) => { const d = parts.filter((p) => !p.text)[0]; sent.push(sha(d.inline_data?.data || d.inlineData?.data)); return { buffer: answer, mime: "image/jpeg", usage: null }; },
+    upload: async (p) => ({ path: p, url: fb(p) }), now: () => Date.now(),
+    styleKitFor: async () => ({ kit: "caps", label: "Caps", dedicated: true, prompt: "P", promptFamily: "generic", refs: [refBuf], refIds: ["a"] }),
+  };
+  const states = [
+    { photoUrl: STAFF },
+    { photoUrl: fb("products/p7/new_arrivals/gen_1.jpg"), photoUrlOriginal: STAFF },
+    { photoUrl: fb("products/p7/photo_proposal_x.jpg"), photoUrlOriginal: STAFF },
+    { photoUrl: fb("products/p7/shopify/1.jpg"), photoUrlOriginal: fb("products/p7/photo_proposal_x.jpg"), photoSourceUrl: fb("products/p7/shopify/2.jpg") },
+  ];
+  for (const st of states) await generate({ item: { pid: "p7", originalUrl: STAFF }, product: { categoryKey: "caps-beanies", name: "Cap", ...st }, genId: `g${sent.length}`, deps });
+  assert.equal(sent.length, 4);
+  for (const s of sent) assert.equal(s, want);
+  assert.ok(fetched.every((u) => u === STAFF), fetched.join(", "));
+});
