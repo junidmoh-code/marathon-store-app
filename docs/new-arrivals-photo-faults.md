@@ -84,6 +84,13 @@ today**, so no live photo was affected. The path was open, though.
 photo_proposal_). `currentSourceUrl` and `originalUrlOf` never return such a photo. With no true original
 left, the tap is refused ("the product has no photo to work from") instead of working from an AI image.
 
+**The same bug, live, in AI Studio:** `generateProductPhotos` (`functions/index.js`, the AI Studio / Shopify
+publisher callable) generated from `sourceUrl || p.photoUrl`. When it had no named source, an approved AI photo
+became Gemini's input. It now uses the same source rule and refuses a product with no original left. Its
+proposal records that original as `originalUrl`, so approving can no longer write an AI photo into
+`photoUrlOriginal`. Its own automatic check and cut-out fallback are unchanged: that publisher is a separate
+pipeline that the 20 Nov brief keeps untouched.
+
 **Proof:** a test (functions/test/studio.test.cjs) makes 3 regenerations in a row. Between taps, the product
 photo moves to the New Arrivals approval and then to an AI Studio photo with no original kept. Every image call
 sends the original photo's exact bytes (sha256), and nothing but the original is ever read as a source. The
