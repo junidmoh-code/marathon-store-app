@@ -112,6 +112,9 @@ function mirrorPick(pid, item, facts, cur, { inWindow = false } = {}) {
   return undefined;
 }
 
+// THE FIDELITY GATE (29 Nov 2026): a failure that was the gate rejecting the AI photo says so on the card.
+const withAiRejected = (f) => (f ? { ...f, aiRejected: /^AI photo rejected/.test(f.reason) } : null);
+
 /**
  * One New Arrivals row as the Black Friday card shows it (the same shape as
  * core.viewItem). base: the build's row (items/main|under) or one made live;
@@ -144,7 +147,7 @@ function viewNaRow(pid, base, na, { nowMs = Date.now(), uploadedAt = null, photo
       generatedUrl: aiId ? photo.gens[aiId].url : null, generations: Object.values(photo.gens).filter((g) => g && g.url && !bfCore.isSourceGen(g)).length,
       generating: !!(photo.generating && nowMs - Number(photo.generating.at) < bfCore.CLAIM_MS),
       styleApproved: true, canGenerate: true,
-      failed: photo.failed && photo.failed.at ? { at: photo.failed.at, reason: String(photo.failed.reason || "") } : null,
+      failed: withAiRejected(photo.failed && photo.failed.at ? { at: photo.failed.at, reason: String(photo.failed.reason || "") } : null),
       tab: "newArrivals", changedSinceApproval: false, posted: null,
       uploadedAt: uploadedAt || uploadedAtOf(pid), ...layer,
     };
@@ -160,8 +163,8 @@ function viewNaRow(pid, base, na, { nowMs = Date.now(), uploadedAt = null, photo
     shownFrom: gen ? "na" : "app",
     generating: bfGenerating || !!(na && naCore.requestPending(na, nowMs) && na.generateRequest && na.generateRequest.studio === true),
     styleApproved: true, canGenerate: true,
-    failed: photo && photo.failed && photo.failed.at && !layer.naStudio ? { at: photo.failed.at, reason: String(photo.failed.reason || "") }
-      : na && na.lastAttempt && na.lastAttempt.failed && !na.currentGen ? { at: na.lastAttempt.at || null, reason: String(na.lastAttempt.reason || "") } : null,
+    failed: withAiRejected(photo && photo.failed && photo.failed.at && !layer.naStudio ? { at: photo.failed.at, reason: String(photo.failed.reason || "") }
+      : na && na.lastAttempt && na.lastAttempt.failed && !na.currentGen ? { at: na.lastAttempt.at || null, reason: String(na.lastAttempt.reason || "") } : null),
     tab: "newArrivals", changedSinceApproval: false, posted: null,
     uploadedAt: uploadedAt || uploadedAtOf(pid), ...layer,
   };

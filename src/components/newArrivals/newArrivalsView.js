@@ -315,6 +315,8 @@ export function statusLine(item) {
     if (isGenerating(item)) return "Generating…";
     if (hasPhoto(item)) return "Photo ready — approve";
     // A failed generation is never retried on its own — the card says so and waits for a tap.
+    // The fidelity gate rejected the AI photo (29 Nov 2026): the card shows the app photo and says why.
+    if (item?.lastAttempt?.failed === true && item.lastAttempt.aiRejected) return item.lastAttempt.reason || "AI photo rejected — the app photo is used";
     if (item?.lastAttempt?.failed === true) return `Last photo failed: ${item.lastAttempt.reason || "tap Generate again"}`;
     return "Waiting — tap Generate when you want its photo";
   }
