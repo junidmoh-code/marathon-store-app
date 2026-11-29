@@ -104,7 +104,8 @@ export async function generateOne({ item, product, genId, method = "full", provi
   const src = await sourceFor({ deps, originalUrl, input: inputAsked, say, preferCutout: garmentInput });
   const { raw, orig } = src;
   const input = src.cutout ? "cutout" : inputAsked;
-  const placeNote = placeAsked || !!src.cutout;
+  // Only the AUTOMATIC garment cut-out adds the place note on its own; any other cut-out needs placeNote asked.
+  const placeNote = placeAsked || (garmentInput && !!src.cutout);
   const ref2 = await secondRefFor({ deps, secondRef });
 
   // The box (footwear): its own box photo, else the brand's library box, else none.

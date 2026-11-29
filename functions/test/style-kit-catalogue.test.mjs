@@ -205,7 +205,9 @@ test("a clothing Style Kit photo opens with the STEAM, then the kit prompt, then
   const res = await generate({ item: { pid: "p9", categoryKey: "soccer-jerseys", name: "Ajax away" }, product: { photoUrl: "https://firebasestorage.googleapis.com/o.jpg", categoryKey: "soccer-jerseys", name: "Ajax away" }, genId: "g1", deps });
   assert.equal(calls.length, 1); assert.equal(checked, 0);
   const first = calls[0].parts[0].text;
-  assert.ok(first.startsWith(GARMENT_STEAM)); assert.ok(first.indexOf("JERSEY KIT PROMPT") < first.indexOf(GARMENT_KEEP));
+  assert.ok(first.startsWith(GARMENT_STEAM));
+  assert.ok(first.includes("JERSEY KIT PROMPT"), "the kit's own prompt is sent");
+  assert.ok(first.indexOf("JERSEY KIT PROMPT") < first.indexOf(GARMENT_KEEP));
   assert.ok(!first.includes("CONDITION."), "no condition clause for a garment");
   assert.equal(res.drift, undefined); assert.equal(res.driftFallback, undefined);
 });
