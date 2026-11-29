@@ -259,11 +259,13 @@ test("CLEAN CUT-OUT: a fence tail under the hem is cut, a pale panel and an encl
   assert.ok((await alphaRows(await cleanCutout(pale))).h >= 178);
 });
 
-test("FIDELITY GATE on Black Friday's Generate: failed twice → AI photo rejected, nothing stored, never approvable", async () => {
-  const fails = { fidelityCheck: async () => ({ checked: true, pass: false, failed: ["silhouette"], reason: "a slim leg, not wide" }) };
+test("Black Friday's Generate: no automatic check — ONE image call, the photo is stored even if a failing check is wired (29 Nov 2026 evening)", async () => {
+  let checks = 0;
+  const fails = { fidelityCheck: async () => { checks++; return { checked: true, pass: false, failed: ["silhouette"], reason: "a slim leg, not wide" }; } };
   const w = await echoWorld("bf", { echoTimes: 0, kit: fails });
-  await assert.rejects(w.run(), /AI photo rejected — a slim leg, not wide; the app photo is used/);
-  assert.equal(w.calls.length, 2, "one retry");
+  await w.run();
+  assert.equal(w.calls.length, 1, "one tap = one Gemini call");
+  assert.equal(checks, 0);
   const ph = (await w.db.ref(`bf_campaign_2026/photos/${PID}`).once("value")).val() || {};
-  assert.ok(!ph.gens || !Object.keys(ph.gens).length, "no rejected image is offered");
+  assert.equal(Object.keys(ph.gens || {}).length, 1, "the photo is offered for Junid's approval");
 });

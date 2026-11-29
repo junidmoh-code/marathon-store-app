@@ -135,30 +135,30 @@ test("the layers in force are exactly the signed-off ones, each with its approva
   assert.equal(gen.defaultMethod, "full");
 });
 
-test("EVERY GARMENT gets the garment prompt: THE SAME GARMENT first, the four allowed changes, then the frame (Junid, 29 Nov 2026)", async () => {
+test("EVERY GARMENT gets the garment prompt: STEAM FIRST, then composition and placement, then only what stays (Junid, 29 Nov 2026)", async () => {
   const { garmentPrompt, GARMENT_STUDIO, GARMENT_PROMPT_VERSION } = await import("../newArrivals/studio/prompt.mjs");
-  const { GARMENT_FIDELITY, GARMENT_KEEP } = await import("../lib/style-kit-catalogue.mjs");
+  const { GARMENT_STEAM, GARMENT_KEEP } = await import("../lib/style-kit-catalogue.mjs");
   for (const key of ["t-shirts", "golf-t-shirts", "hoodies", "soccer-jerseys", "basketball-vests", "pants", null]) {
-    const args = { kind: "single", productName: "Renato pants brown 9160#", conditionClause: CONDITION_CLAUSE, placement: placementText("single", spec.single) };
+    const args = { kind: "single", productName: "Brown Knit Polo", conditionClause: CONDITION_CLAUSE, placement: placementText("single", spec.single) };
     const out = studioPrompt({ ...args, categoryKey: key, layers: gen.layers });
     assert.deepEqual(out.layers, ["garmentFinish"], `${key}: the garment prompt`);
     assert.equal(out.version, GARMENT_PROMPT_VERSION);
     assert.equal(out.text, garmentPrompt(args));
-    assert.ok(out.text.startsWith(GARMENT_FIDELITY), "fidelity is the FIRST instruction");
+    assert.ok(out.text.startsWith(GARMENT_STEAM), "steaming is the FIRST instruction");
     assert.ok(out.text.indexOf(GARMENT_KEEP) > out.text.indexOf("PLACEMENT"));
     assert.ok(out.text.endsWith(GARMENT_STUDIO));
-    assert.doesNotMatch(out.text, /light touch|minimal change/i);
+    // What made Gemini copy the creases is not sent for a garment.
+    assert.ok(!out.text.includes("NEVER CHANGE THE PRODUCT")); assert.ok(!out.text.includes(CONDITION_CLAUSE));
+    assert.doesNotMatch(out.text, /light touch|minimal change|if you cannot tell which/i);
   }
   assert.deepEqual(studioPrompt({ kind: "twopiece", categoryKey: "tracksuits", productName: "Set", conditionClause: CONDITION_CLAUSE, placement: placementText("twopiece", spec.twopiece), layers: gen.layers }).layers, ["garmentFinish"]);
   assert.deepEqual(layersFor({ kind: "footwear", categoryKey: "sneakers", layers: { garmentFinish: true } }), []);
-  // Junid's rule, each part said: the same garment; only four things may change.
-  assert.match(GARMENT_FIDELITY, /^THE FIRST RULE — THE SAME GARMENT/);
-  for (const w of ["cut and silhouette", "a wide leg stays wide", "width, length and proportions", "pockets", "button-flap pocket stays a button-flap", "closures", "drawstrings", "seams", "logos", "prints", "hardware", "colour family and shade", "never an added detail"]) assert.ok(GARMENT_FIDELITY.includes(w), w);
-  assert.match(GARMENT_FIDELITY, /ONLY FOUR THINGS MAY CHANGE: \(1\) the background.*\(2\) the lighting.*\(3\) steaming.*\(4\) the hang/);
+  // Junid's words, and only his protections.
+  assert.match(GARMENT_STEAM, /The garment must look freshly steamed and pressed: every visible wrinkle,\s+crumple and crease from handling is removed and the fabric is smooth\./);
+  assert.match(GARMENT_STEAM, /straight and symmetrical on the hanger/);
+  for (const w of ["sewn pleats", "seams", "hems", "pockets", "drawstrings", "straps", "logos", "hardware", "nothing is added"]) assert.ok(GARMENT_KEEP.includes(w), w);
   assert.match(GARMENT_KEEP, /never a white or\s+light card, border, letterbox/);
-  assert.equal(GARMENT_FINISH_LAYER, `${GARMENT_FIDELITY} ${GARMENT_KEEP}`);
-  // Lower creativity (Junid): the configured temperature reaches the image request.
-  assert.equal(gen.temperature, 0.5);
+  assert.equal(GARMENT_FINISH_LAYER, `${GARMENT_STEAM} ${GARMENT_KEEP}`);
 });
 
 test("with garmentFinish off, the old steam layer behaves exactly as signed off on 4 Oct (tees bare, hoodies steamed)", () => {

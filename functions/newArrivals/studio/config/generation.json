@@ -2,8 +2,6 @@
   "note": "LOCKED GENERATION SETUP. Baseline = the exact 2 Oct (c16080e) model, request and prompt that made the cream knit vest. A layer adds ONE paragraph before the baseline's studio brief (studio/prompt.mjs) and is switched on here only with Junid's sign-off recorded in baseline.lock.json. Never a cheaper or fallback image model.",
   "imageModel": "gemini-3-pro-image",
   "imageSize": "4K",
-  "temperature": 0.5,
-  "temperatureNote": "Junid, 29 Nov 2026 (third brief): lower creativity so Gemini does not invent a different garment. Tested on Renato pants brown/red 9160# — no loss of quality at 0.5. Gemini only.",
   "layers": {
     "boxRules": false,
     "reshootBrief": false,

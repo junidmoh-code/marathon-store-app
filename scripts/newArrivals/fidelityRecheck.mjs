@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ─── NEW ARRIVALS — RE-CHECK EVERY PENDING AI PHOTO (Junid, 29 Nov 2026) ─────
-// Runs the fidelity gate's check (lib/style-kit-drift.mjs checkFidelity — the same call every new photo now
-// gets) over every New Arrivals AI photo still waiting for approval: items in the New lanes (new, ready,
+// MANUAL ONLY. Runs the fidelity check (lib/style-kit-drift.mjs checkFidelity — no longer run on generation,
+// docs/steam-live-path.md) over every New Arrivals AI photo still waiting for approval: items in the New lanes (new, ready,
 // rejected) whose card shows an AI photo. A photo that FAILS is rejected exactly as the gate rejects one:
 // the item's AI photo pointers are cleared (it shows the app photo), its lastAttempt says "AI photo rejected"
 // with the reason, and the generation itself is marked. The New Arrivals item IS the Black Friday card's

@@ -44,9 +44,10 @@ export async function checkDrift({ original, generated }, { apiKey, sharp, fetch
 }
 
 /**
- * THE FIDELITY GATE'S CHECK (Junid, 29 Nov 2026): source vs generated → a fixed JSON verdict.
+ * THE FIDELITY CHECK (29 Nov 2026): source vs generated → a fixed JSON verdict. MANUAL ONLY since 29 Nov evening
+ * (scripts/newArrivals/fidelityRecheck.mjs) — never run on generation (docs/steam-live-path.md).
  * → { checked, pass, fields, failed, reason, usage }. checked:false when the call could not be made or read —
- * the GATE decides what that means (it is NOT a pass: automated or not at all).
+ * the caller decides what that means (it is NOT a pass).
  */
 export async function checkFidelity({ original, generated }, { apiKey, sharp, fetchImpl = fetch, model = FIDELITY_MODEL, timeoutMs = 45_000, name = "" } = {}) {
   if (!apiKey || !original || !generated) return { checked: false, pass: false, reason: "no key or photo for the check", usage: null };
