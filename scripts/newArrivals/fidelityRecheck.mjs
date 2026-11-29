@@ -30,7 +30,9 @@ const { checkFidelity } = await import(path.join(FN, "lib/style-kit-drift.mjs"))
 const args = process.argv.slice(2);
 const APPLY = args.includes("--apply");
 const arg = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
-const LEDGER = arg("--ledger") || `fidelity-recheck-${new Date().toISOString().slice(0, 10)}.json`;
+const LEDGER = arg("--ledger") || `fidelity-recheck-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+// A rollback ledger is never overwritten: an earlier run's is the only record of what it changed.
+if (fs.existsSync(LEDGER)) { console.error(`${LEDGER} already exists — choose another --ledger`); process.exit(1); }
 const ONLY = arg("--only") ? new Set(arg("--only").split(",")) : null;
 const apiKey = process.env.GEMINI_API_KEY;
 if (!apiKey) { console.error("GEMINI_API_KEY is not set"); process.exit(1); }
@@ -144,6 +146,8 @@ const ledger = { at: new Date().toISOString(), apply: APPLY, results: [] };
 for (const x of failed) {
   const old = {};
   for (const k of [...AI_PHOTO_FIELDS, "lastAttempt"]) old[k] = await val(`${ROOT}/items/${x.pid}/${k}`);
+  // The generation's own verdict is replaced too: keep what it was (null = absent).
+  if (x.currentGen) old.generationFidelity = { genId: x.currentGen, value: await val(`${ROOT}/items/${x.pid}/generations/${x.currentGen}/fidelity`) };
   ledger.results.push({ pid: x.pid, name: x.name, check: x.check, old });
 }
 fs.writeFileSync(LEDGER, JSON.stringify(ledger, null, 1));

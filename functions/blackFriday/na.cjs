@@ -113,7 +113,7 @@ function mirrorPick(pid, item, facts, cur, { inWindow = false } = {}) {
 }
 
 // THE FIDELITY GATE (29 Nov 2026): a failure that was the gate rejecting the AI photo says so on the card.
-const withAiRejected = (f) => (f ? { ...f, aiRejected: /^AI photo rejected/.test(f.reason) } : null);
+const withAiRejected = (f) => (f ? { ...f, ...(/^AI photo rejected/.test(f.reason) ? { aiRejected: true } : {}) } : null);
 
 /**
  * One New Arrivals row as the Black Friday card shows it (the same shape as

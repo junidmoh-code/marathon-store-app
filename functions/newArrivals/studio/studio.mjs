@@ -365,13 +365,14 @@ export async function fidelityGate({ first, again, item, product, deps, emit = (
   if (!deps.fidelityCheck) { deps.log?.("NO FIDELITY CHECK WIRED — the photo is unchecked"); return first; }
   const say = (text) => { try { emit({ type: "status", text }); } catch { /* view only */ } };
   const name = product?.name || item?.name || "";
+  // Reads are retried before a photo is ever rejected for them (a blip is not a verdict).
   let raw = null;
-  try { raw = (await deps.fetchBytes(originalUrlOf(item, product))).buffer; } catch { raw = null; }
+  try { raw = (await withRetries(() => deps.fetchBytes(originalUrlOf(item, product)), { tries: 3 })).buffer; } catch { raw = null; }
   // One check; a check that could not run is tried once more before it counts.
   const check = async (res) => {
     if (!raw) return { checked: false, pass: false, reason: "the source photo could not be read for the check" };
     let gen;
-    try { gen = (await deps.fetchBytes(res.generated.url)).buffer; } catch { return { checked: false, pass: false, reason: "the new photo could not be read back for the check" }; }
+    try { gen = (await withRetries(() => deps.fetchBytes(res.generated.url), { tries: 3 })).buffer; } catch { return { checked: false, pass: false, reason: "the new photo could not be read back for the check" }; }
     for (let k = 0; k < 2; k++) {
       let c;
       try { c = await deps.fidelityCheck(raw, gen, { name }); } catch (e) { c = { checked: false, pass: false, reason: String(e?.message || e).slice(0, 80) }; }
