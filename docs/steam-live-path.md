@@ -68,3 +68,45 @@ per-item `method`/`provider`, so it ran Full, Gemini.
 `scripts/newArrivals/fidelityRecheck.mjs`. The group poster's old generate queue is not loaded in launchd (the
 studio claim takes such requests over), and `marathon-photo-studio` / `marathon-photo-service` never touch
 `new_arrivals`.
+
+## 3. The fix (PR #1038)
+
+- **The steam-first garment prompt is back, word for word as merged in #1036.** `GARMENT_STEAM` comes first,
+  then the composition and placement, then `GARMENT_KEEP` (sewn pleats, seams, hems, pockets, drawstrings,
+  straps, logos and hardware stay; nothing added; full frame; light). The #1036 garment photo label and cut-out
+  place note are restored with it. The Style Kit clothing kits and the Shopify publisher get the same text.
+- **One tap = one Gemini call from the original photo.** `studio.generate` no longer runs the fidelity check or
+  its retry, and `studioKitDeps` no longer wires a check into generation. The check stays only for the manual
+  `scripts/newArrivals/fidelityRecheck.mjs`.
+- **No temperature** (Gemini's default, as in the steam tests).
+- Deployed by name: `newArrivalsStudio` (revision `00016`, 19:31 SAST), `bfGenerate`, `generateProductPhotos`.
+  The deployed source was downloaded again and matches the branch file for file.
+- `~/msa-runtime` never generates photos, and no launchd job or process runs from it any more. It was moved to
+  main after the merge, so nothing needed restarting.
+
+## 4. Proof on the live card (29 Nov 2026, 19:33–19:35 SAST)
+
+Three regenerates went through the card's own endpoint, one tap each. These were the only Gemini calls made for
+the proof. Every record says `studio-2026-11-29.steam`, a request with no temperature, `retries: 0`, and the
+garment cut out of the product's original `source_photo.jpg` as input. The stream showed no check step.
+
+Each panel shows: original staff photo | the photo the card showed before | the new live photo.
+
+**Renato pants brown 9160#: G-0322** (before = G-0321, the trace above)
+![](steam-live-path/9160-orig-before-after.jpg)
+Fully steamed: every crease and knee crumple is gone, it hangs straight, and the button-flap pockets and
+drawstring are kept. The colour is lighter (an acceptable shift). Two details drifted, so Junid should check
+them: a centre-front fly line was added, and the knee-panel seams are gone.
+
+**Renato pants black 2672-1#: G-0323** (before = G-0310, 28 Nov batch)
+![](steam-live-path/2672-orig-before-after.jpg)
+Clearly smoother than before: the big leg folds are gone and the legs hang straight. Light creasing is left
+low on the legs. The drawstrings, their tips and the chest logo are kept.
+
+**Original pants grey 9864#: G-0324** (before = G-0303, 28 Nov batch)
+![](steam-live-path/9864-orig-before-after.jpg)
+Smooth and straight, with the drawstring belt and pockets kept. The faint knee seam is softened.
+
+The steam now runs on the live card. Gemini still varies from tap to tap (see
+docs/new-arrivals-photo-faults.md §5), so a detail can drift. Junid approves each photo, and another tap of
+Regenerate makes a fresh attempt from the original.
