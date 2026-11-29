@@ -77,7 +77,9 @@ studio claim takes such requests over), and `marathon-photo-studio` / `marathon-
   place note are restored with it. The Style Kit clothing kits and the Shopify publisher get the same text.
 - **One tap = one Gemini call from the original photo.** `studio.generate` no longer runs the fidelity check or
   its retry, and `studioKitDeps` no longer wires a check into generation. The check stays only for the manual
-  `scripts/newArrivals/fidelityRecheck.mjs`.
+  `scripts/newArrivals/fidelityRecheck.mjs`. (One image call, `deps.image`, per tap. At transport level
+  `streamImage` resends that same request once, without the thoughts setting, only if Gemini rejects that
+  setting. That is an API-error fallback, not a quality retry, and it has been there since before this change.)
 - **No temperature** (Gemini's default, as in the steam tests).
 - Deployed by name: `newArrivalsStudio` (revision `00016`, 19:31 SAST), `bfGenerate`, `generateProductPhotos`.
   The deployed source was downloaded again and matches the branch file for file.
