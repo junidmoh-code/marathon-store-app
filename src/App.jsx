@@ -23,6 +23,12 @@ import { dataURLToBlob, loadImageFile, encodeCompressed, prepareProductPhoto } f
 import { guideFor, missingPhotoSteps } from "./components/admin/photoGuides.js";
 import { writeProductThumb, writeApprovedThumbFromUrl } from "./utils/productThumb";
 import { setPrimaryPhotoInApp, undoPrimaryPhotoInApp } from "./utils/primaryPhotoBrowser";
+import { uploadPhotoMasterBestEffort } from "./utils/photoMasterBrowser";
+import { masterHistoryExtra } from "./utils/photoMaster";
+import PhotoReplacementScreen from "./components/photoReplacement/PhotoReplacementScreen";
+import { photoReplacementQueue } from "./utils/photoReplacement";
+import { replaceProductPhotoInApp, keepProductPhotoInApp, staffName } from "./utils/photoReplacementBrowser";
+const photoReplacementActions = { replace: replaceProductPhotoInApp, keep: keepProductPhotoInApp, nameOf: staffName };
 import { undoTarget } from "./utils/primaryPhoto";
 import { setServerTimeOffsetMs, serverNowMs, serverNowIso, saDateString, saHour } from "./utils/serverTime";
 import { getTodayKey, getNextOrderNumber, getNextRefillNumber } from "./utils/orderCounter";
@@ -3146,6 +3152,13 @@ function CustomerDrillModal({ drill, detail, onClose, fmt }) {
 // ─── ROLE SELECTOR ────────────────────────────────────────────────────────────
 // ── Role icon SVGs (match HTML design exactly) ─────────────────────────────
 const RoleIcons = {
+  photo_replacement: (
+    // A camera — the card re-photographs new products.
+    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/>
+      <circle cx="12" cy="13" r="3.5"/>
+    </svg>
+  ),
   stock_audit: (
     <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
       <path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/><path d="M9 11l3 3 7-7"/>
@@ -3702,6 +3715,8 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
   // Same identity as Social/Shopify: super-admin or stockRole admin, matching
   // the console write rule on /settings/tvAd.
   const tvAdVisible = isSuperAdmin || homePerm?.stockRole === "admin";
+  // Photo Replacement's to-do count, from the catalogue already held (no read).
+  const photoQueueCount = useMemo(() => photoReplacementQueue(products).length, [products]);
 
   // Shared, permission-gated role data — rendered as a desktop tile grid or the
   // mobile RoleCard list.
@@ -3722,6 +3737,12 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       // gone. Restoring it is this one line.
       { key:"barcodes", icon:RoleIcons.barcodes, name:"Barcodes", desc:"Print product barcodes", onClick:()=>onSelect(ROLES.BARCODES) },
       { key:"label_print", icon:RoleIcons.label_print, name:"Print Labels", desc:"Product labels · name, price, barcode", onClick:()=>onSelect(ROLES.LABEL_PRINT) },
+      // Photo Replacement (Junid, 29 Nov 2026) — re-photograph every new product
+      // with a good camera; the photo changes everywhere and a full-resolution
+      // master is kept. UNGATED, like Stock Audit: every signed-in staff member
+      // sees it (the live rules let any staff account write /products children
+      // and products/** in Storage). In the MIDDLE of the grid on purpose.
+      { key:"photo_replacement", icon:RoleIcons.photo_replacement, name:"Photo Replacement", desc:"Re-photograph new products", badge: photoQueueCount || undefined, onClick:()=>(window.location.hash = "#photo-replacement") },
       // Stock Audit — the two daily shelf-walk lists. UNGATED, beside the other
       // two tiles everyone already has: it is a list of shelves to look at, and
       // the people who walk them are not the people with stock permissions.
@@ -6497,7 +6518,7 @@ function AdminView({ products, orders, onExit }) {
   // See photoGuides.js and handleGuidedPhoto below.
   // sku + barcode are NOT in form state — they auto-generate at save time via
   // reserveNextSkuAndBarcode() so the sequence stays tight and gap-free.
-  const [form, setForm] = useState({ name:"", categoryKey:"", sizeRun:[], photo:"", photoUrl:null, photoBlob:null, photoSourceBlob:null, hubs:["hub1"], stockPrice:"", retailPrice:"", hasShoeBoxOption:true, printedBarcode:null, printedBarcodeAuto:false });
+  const [form, setForm] = useState({ name:"", categoryKey:"", sizeRun:[], photo:"", photoUrl:null, photoBlob:null, photoSourceBlob:null, photoMasterFile:null, hubs:["hub1"], stockPrice:"", retailPrice:"", hasShoeBoxOption:true, printedBarcode:null, printedBarcodeAuto:false });
   const [shoeboxTouched, setShoeboxTouched] = useState(false);
   // ── STYLE CODE INTAKE (step 1) ──────────────────────────────────────────
   // While null, "Add Product" shows the style-code gate instead of the create
@@ -6796,6 +6817,13 @@ function AdminView({ products, orders, onExit }) {
       const id = "p" + serverNowMs();
       let photoUrl = form.photoUrl; // may be null or a preview data-URL
 
+      // THE MASTER (photoMaster.js): the camera file at full resolution, beside
+      // the display copy below. Started first so it uploads alongside it;
+      // best-effort — a failed master never blocks a sale-floor save (the
+      // product then stays in the Photo Replacement queue, which retakes it).
+      const masterUpload = (form.photoBlob && form.photoMasterFile)
+        ? uploadPhotoMasterBestEffort(id, form.photoMasterFile, { by: auth.currentUser?.uid ?? null })
+        : null;
       if (form.photoBlob) {
         // Upload compressed image to Firebase Storage; store only the HTTPS URL in RTDB.
         const sRef = storageRef(storage, productPhotoObjectPath(id));
@@ -6951,6 +6979,9 @@ function AdminView({ products, orders, onExit }) {
       // The AI source copies uploaded above. Set only when present — the
       // record never carries a null for a photo it was not given.
       if (photoSourceUrl) newProduct.photoSourceUrl = photoSourceUrl;
+      // The full-resolution master of THIS photo (forUrl ties it to photoUrl).
+      const master = masterUpload ? await masterUpload : null;
+      if (master && photoUrl && /^https:/.test(photoUrl)) newProduct.photoMaster = master.record(photoUrl);
       // ── STYLE CODE PROVENANCE ───────────────────────────────────────────
       // Where the suggested data came from and who accepted it. Recorded so a
       // wrong catalogue match can be traced back later — "who confirmed this,
@@ -7218,7 +7249,7 @@ function AdminView({ products, orders, onExit }) {
 
       // Any photo still being prepared belongs to the product just saved.
       photoPrepSeq.current.photo += 1;
-      setForm({ name:"", categoryKey:"", sizeRun:[], photo:"", photoUrl:null, photoBlob:null, photoSourceBlob:null, hubs:["hub1"], stockPrice:"", retailPrice:"", hasShoeBoxOption:true, printedBarcode:null, printedBarcodeAuto:false });
+      setForm({ name:"", categoryKey:"", sizeRun:[], photo:"", photoUrl:null, photoBlob:null, photoSourceBlob:null, photoMasterFile:null, hubs:["hub1"], stockPrice:"", retailPrice:"", hasShoeBoxOption:true, printedBarcode:null, printedBarcodeAuto:false });
       setShoeboxTouched(false);
       setRecvQtys({});
       setSaveAttempted(false);
@@ -7338,7 +7369,9 @@ function AdminView({ products, orders, onExit }) {
     if (!file) return;
     const seq = ++photoPrepSeq.current.photo;
     prepareProductPhoto(file)
-      .then((p) => { if (seq === photoPrepSeq.current.photo) setForm(f => ({ ...f, photoUrl: p.photoUrl, photoBlob: p.photoBlob, photoSourceBlob: p.photoSourceBlob })); })
+      // photoMasterFile: the camera's own file, kept whole — uploaded at save as
+      // the full-resolution master (photoMaster.js). Never drawn, never resized.
+      .then((p) => { if (seq === photoPrepSeq.current.photo) setForm(f => ({ ...f, photoUrl: p.photoUrl, photoBlob: p.photoBlob, photoSourceBlob: p.photoSourceBlob, photoMasterFile: file })); })
       .catch((err) => { if (seq !== photoPrepSeq.current.photo) return; console.warn("product photo prepare failed:", err); alert(err?.message || "Could not read that photo. Try another one."); });
   };
   const handleImageUpload = e => applyProductPhotoFile(e.target.files[0]);
@@ -7897,8 +7930,12 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
           // a new upload, so approve() deliberately leaves it alone.
           // A replaced photo makes the hi-res upload copy stale: clear it so the
           // New Arrivals pipeline generates from the photo the product now shows.
+          // The full-resolution master of the new photo (photoMaster.js) —
+          // best-effort here, as on the Add Product form.
+          const master = await uploadPhotoMasterBestEffort(product.id, file, { by: auth.currentUser?.uid || null });
           const res = await setPrimaryPhotoInApp(product.id, {
             product, overwrites: productPhotoObjectPath(product.id), source: "edit",
+            historyExtra: masterHistoryExtra,
             by: auth.currentUser?.uid || null,
             // Bounded cache (NOT immutable): photo.jpg is overwritten in place on
             // a re-shoot, so cap staleness at 7 days instead of a year.
@@ -7909,7 +7946,7 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
               // (mirror marker, Meta-ready trigger, Shopify follow all see it).
               return `${await getDownloadURL(sRef)}&v=${Date.now()}`;
             },
-            extra: { photoUpdatedAt: serverNowMs(), photoSourceUrl: null },
+            extra: (next) => ({ photoUpdatedAt: serverNowMs(), photoSourceUrl: null, photoMaster: master && next ? master.record(next) : null }),
           }, { rebuildThumb: async () => await writeProductThumb(product.id, blob, { upload: uploadThumbObject, remove: removeThumbObject }) });
           if (!res.ok) throw new Error(res.message);
         } catch (err) {
@@ -21598,6 +21635,8 @@ function AppInner() {
   // /#bf-sale-list[/<location>] — the staff re-tag list of what is on sale (any signed-in staff).
   const wantBfCandidates = hash === "#bf-candidates" || hash === "#bf-candidates/";
   const wantBfSaleList = hash === "#bf-sale-list" || hash.startsWith("#bf-sale-list/");
+  // /#photo-replacement — the Photo Replacement card (any signed-in staff).
+  const wantPhotoReplacement = hash === "#photo-replacement" || hash === "#photo-replacement/";
   // /#concrete-products — the TEMPORARY Concrete Products card (temporaryCards.js).
   const wantConcreteProducts = CONCRETE_PRODUCTS_CARD && (hash === "#concrete-products" || hash === "#concrete-products/");
   // /#admin/network — NETWORK. Recognises the HASH only and grants nothing;
@@ -21925,6 +21964,10 @@ function AppInner() {
   } else if (wantBfCandidates) {
     view = isSuperAdmin
       ? <BfCandidatesScreen api={bfCandidatesApi} onExit={() => (window.location.hash = "")} />
+      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+  } else if (wantPhotoReplacement) {
+    view = authUser
+      ? <PhotoReplacementScreen products={products} uid={authUser.uid} actions={photoReplacementActions} onExit={() => (window.location.hash = "")} />
       : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
   } else if (wantBfSaleList) {
     view = authUser

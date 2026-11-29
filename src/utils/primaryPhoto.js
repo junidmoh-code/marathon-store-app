@@ -95,8 +95,11 @@ export function photoHistoryEntries(p) {
  *             the caller moved it before overwriting its object (a re-shoot
  *             over photo.jpg); defaults to the current URL
  *   extra     more child keys written in the same update (photoUpdatedAt …)
+ *   historyExtra  more fields on the history entry itself (e.g. `master`: the
+ *             replaced photo's full-resolution master path, photoMaster.js).
+ *             Cannot override url/at/by/source/replacedWith.
  */
-export function primaryPhotoPatch(pid, product, newUrl, { at, by = null, source, archived = null, extra = {} } = {}) {
+export function primaryPhotoPatch(pid, product, newUrl, { at, by = null, source, archived = null, extra = {}, historyExtra = null } = {}) {
   if (!PID_RE.test(String(pid ?? ""))) return null;
   if (!(Number.isFinite(at) && at > 0)) return null;
   const next = typeof newUrl === "string" && newUrl ? newUrl : null;
@@ -106,6 +109,7 @@ export function primaryPhotoPatch(pid, product, newUrl, { at, by = null, source,
   const was = archived || current;
   if (was) {
     patch[`${PHOTO_HISTORY_KEY}/${at}`] = {
+      ...(historyExtra && typeof historyExtra === "object" ? historyExtra : {}),
       url: was, at, by: by ?? null, source: String(source || "edit"), replacedWith: next,
     };
   }

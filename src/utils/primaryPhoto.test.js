@@ -134,3 +134,31 @@ describe("setPrimaryPhoto — the one write", () => {
     expect(w.rec.photoHistory[5000].url).toBe(SHOP);
   });
 });
+
+describe("historyExtra (Photo Replacement, 29 Nov 2026)", () => {
+  it("rides on the history entry and cannot override its own fields", () => {
+    const p = primaryPhotoPatch("p1", { photoUrl: "https://old" }, "https://new", {
+      at: 10, by: "u", source: "photo_replacement",
+      historyExtra: { master: "products/p1/master/1.jpg", url: "HIJACK", replacedWith: "HIJACK" },
+    });
+    expect(p["photoHistory/10"]).toEqual({ master: "products/p1/master/1.jpg", url: "https://old", at: 10, by: "u", source: "photo_replacement", replacedWith: "https://new" });
+  });
+});
+
+describe("thumbnail recovery honours the URL (#1034)", () => {
+  it("a caller's local-blob rebuildThumb is used forward only; recovery rebuilds the photo that stays from its URL", async () => {
+    const calls = [];
+    const res = await setPrimaryPhoto("p1", {
+      product: { photoUrl: "https://firebasestorage.googleapis.com/v0/b/b/o/products%2Fp1%2Fold.jpg?alt=media" },
+      newUrl: "https://firebasestorage.googleapis.com/v0/b/b/o/products%2Fp1%2Fnew.jpg?alt=media", source: "edit",
+    }, {
+      now: () => 50,
+      rebuildThumb: async () => { calls.push("forward-blob"); return { ok: true }; },
+      rebuildThumbFromUrl: async (pid, url) => { calls.push(`from:${url.includes("old") ? "old" : "other"}`); return { ok: true }; },
+      removeThumb: async () => { calls.push("remove"); },
+      writeProduct: async () => { throw new Error("offline"); },
+    });
+    expect(res.ok).toBe(false);
+    expect(calls).toEqual(["forward-blob", "from:old"]);
+  });
+});

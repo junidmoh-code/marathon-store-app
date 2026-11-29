@@ -46,12 +46,18 @@ async function fresh(pid, product, deps) {
   if (typeof deps.readProduct !== "function") return product || {};
   try {
     const f = await deps.readProduct(pid);
-    return f ? { ...product, photoUrl: f.photoUrl ?? null, photo: f.photo ?? product?.photo ?? null, photoHistory: f.photoHistory ?? null } : product || {};
+    return f ? { ...product, photoUrl: f.photoUrl ?? null, photo: f.photo ?? product?.photo ?? null, photoHistory: f.photoHistory ?? null,
+                 ...("photoMaster" in f ? { photoMaster: f.photoMaster ?? null } : {}) } : product || {};
   } catch { return product || {}; }
 }
 
+// Recovery rebuilds the thumbnail of the photo that STAYS, from its URL.
+// rebuildThumbFromUrl when given: callers override rebuildThumb with a
+// local-blob writer for the forward step (the new picture), and that writer
+// must never be the one that "restores" (#1034 review).
 async function restoreThumb(pid, url, deps) {
-  if (url) { try { if ((await deps.rebuildThumb(pid, url))?.ok) return; } catch { /* fall through */ } }
+  const fromUrl = typeof deps.rebuildThumbFromUrl === "function" ? deps.rebuildThumbFromUrl : deps.rebuildThumb;
+  if (url) { try { if ((await fromUrl(pid, url))?.ok) return; } catch { /* fall through */ } }
   if (typeof deps.removeThumb === "function") { try { await deps.removeThumb(pid); } catch { /* best-effort */ } }
 }
 
@@ -62,11 +68,16 @@ async function restoreThumb(pid, url, deps) {
  *                        async step that uploads it and returns its URL
  *   overwrites,          the Storage path produce() writes over (a re-shoot:
  *                        products/{pid}/photo.jpg) — copied out first
- *   source, by, extra    see primaryPhotoPatch
+ *   source, by, extra    see primaryPhotoPatch; `extra` may also be a
+ *                        function (newUrl) → keys, for keys that name the
+ *                        URL produce() returned (photoMaster.forUrl)
+ *   historyExtra         see primaryPhotoPatch; may be a function of the
+ *                        RE-READ record (cur) → fields, so the outgoing
+ *                        photo's master comes from the same read as its URL
  * }
  * → { ok, changed, reason?, patch?, message? }
  */
-export async function setPrimaryPhoto(pid, { product, newUrl, produce = null, overwrites = null, source, by = null, extra = {} }, deps) {
+export async function setPrimaryPhoto(pid, { product, newUrl, produce = null, overwrites = null, source, by = null, extra = {}, historyExtra = null }, deps) {
   const at = await nowOf(deps);
   if (!at) return { ok: false, changed: false, message: "The server clock could not be read — nothing was changed." };
   const cur = await fresh(pid, product, deps);
@@ -91,7 +102,9 @@ export async function setPrimaryPhoto(pid, { product, newUrl, produce = null, ov
       return { ok: false, changed: false, message: `The new photo could not be saved (${String(e?.message || e)}).` };
     }
   }
-  const base = primaryPhotoPatch(pid, cur, next, { at, by, source, archived, extra });
+  const extraKeys = typeof extra === "function" ? (extra(next) || {}) : extra;
+  const histKeys = typeof historyExtra === "function" ? (historyExtra(cur) || null) : historyExtra;
+  const base = primaryPhotoPatch(pid, cur, next, { at, by, source, archived, extra: extraKeys, historyExtra: histKeys });
   if (!base) return { ok: true, changed: false, reason: "no-change" };
   const patch = { ...repoint, ...base };
 
