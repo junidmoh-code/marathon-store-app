@@ -50,6 +50,39 @@ async function bytes(url) {
   return Buffer.from(await r.arrayBuffer());
 }
 
+// --repair-lanes: an item already rejected (no AI photo, lastAttempt.aiRejected) that still sits in "ready" or
+// "rejected" goes back to "new", with its index — the gate itself now does this on every rejection.
+if (args.includes("--repair-lanes")) {
+  let moved = 0;
+  for (const lane of ["ready", "rejected"]) {
+    let after = null;
+    for (;;) {
+      let q = db.ref(`${ROOT}/by_status/${lane}`).orderByKey();
+      if (after) q = q.startAfter(after);
+      const page = Object.keys((await q.limitToFirst(500).once("value")).val() || {});
+      for (const pid of page) {
+        const [rej, url, status] = await Promise.all([val(`${ROOT}/items/${pid}/lastAttempt/aiRejected`), val(`${ROOT}/items/${pid}/generatedUrl`), val(`${ROOT}/items/${pid}/status`)]);
+        if (rej !== true || url || status !== lane) continue;
+        if (!APPLY) { console.log(`would move ${pid} ${lane} → new`); moved++; continue; }
+        const res = await db.ref(`${ROOT}/items/${pid}`).transaction((cur) => {
+          if (cur === null) return null;
+          if (cur.status !== lane || cur.generatedUrl || !cur.lastAttempt || cur.lastAttempt.aiRejected !== true || cur.generateRequest) return undefined;
+          return { ...cur, status: "new", statusAt: admin.database.ServerValue.TIMESTAMP };
+        });
+        const after2 = res.committed && res.snapshot.val();
+        if (after2 && after2.status === "new") {
+          await db.ref(ROOT).update({ [`by_status/${lane}/${pid}`]: null, [`by_status/new/${pid}`]: Number(after2.enqueuedAt) || 0 });
+          moved++; console.log(`moved ${pid} ${lane} → new`);
+        }
+      }
+      if (page.length < 500) break;
+      after = page[page.length - 1];
+    }
+  }
+  console.log(`${APPLY ? "moved" : "would move"} ${moved}`);
+  process.exit(0);
+}
+
 // 1. Every pid in the New lanes, in pages by key.
 const pids = [];
 for (const lane of LANES) {

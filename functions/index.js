@@ -3150,7 +3150,7 @@ exports.generateProductPhotos = onCall(
           // THE GARMENT FINISH + CHECK (Junid, 21 Nov 2026): clothing gets the garment finish after its kit's prompt,
           // and the drift check also judges lines, wrinkles, tilt and colour; its retry is told the fix.
           const garment = !!(kit && cat && (kit.promptFamily === "clothing" || cat.isGarment(p)));
-          // A garment (Junid, 29 Nov 2026): the STEAM first, the kit's prompt, then only what stays — no condition clause.
+          // A garment (Junid, 29 Nov 2026): THE SAME GARMENT first, the kit's prompt, then the frame — no condition clause.
           const basePrompt = kit ? (garment ? `${kit.prompt} ${cat.GARMENT_KEEP}` : kit.prompt) : null;
           // name-aware + optional per-run fix note; house swaps in the template's locked prompt
           const composeWith = (n) => buildPhotoPrompt(p.name, n, basePrompt || PHOTO_PROMPT, garment ? { garmentFirst: cat.GARMENT_FIDELITY } : {});

@@ -200,6 +200,7 @@ export async function generateOne({ item, product, genId, method = "full", provi
   const gen = await deps.image(model, parts, imageConfig, {
     // generation.temperature (29 Nov 2026): Gemini only; unset = the model's default.
     ...(provider !== "openai" && Number.isFinite(generation.temperature) ? { temperature: generation.temperature } : {}),
+    ...(Number.isFinite(fix?.timeoutMs) ? { timeoutMs: fix.timeoutMs } : {}),
     onEvent: (ev) => {
       if (ev.type === "thought") say({ type: "thought", text: ev.text });
       // A draft is shown as soon as it is stored; a failed upload never costs the photo.
@@ -332,7 +333,7 @@ export async function generate({ item, product, genId, method = "full", provider
     // (A kit in the clothing family, or a garment routed to another kit, gets the garment wording.)
     ? generateKit({ item, product, genId: fix ? `${genId}-fix` : genId, kit, input, placeNote, secondRef, garment: isGarment(product || { categoryKey: item.categoryKey }), fix, deps, emit })
     : look && staging.hasStaging(look)
-      ? generateOther({ item, product, genId: fix ? `${genId}-fix` : genId, kind: look, input, placeNote, deps, emit })
+      ? generateOther({ item, product, genId: fix ? `${genId}-fix` : genId, kind: look, input, placeNote, fix, deps, emit })
       : generateOne({ item, product, genId: fix ? `${genId}-fix` : genId, method, provider, input, placeNote, secondRef, fix, deps, emit }));
   const startedMs = Date.now();
   const first = withKit(await run(), kit);
@@ -343,7 +344,12 @@ export async function generate({ item, product, genId, method = "full", provider
 // ── THE FIDELITY GATE ───────────────────────────────────────────────────────
 export const AI_REJECTED = "AI photo rejected";
 // The callables run for at most 540 s: the retry is only started while there is clearly time for it to finish.
-export const FIDELITY_RETRY_BUDGET_MS = 300_000;
+// The retry is started only with at least FIDELITY_RETRY_MIN_MS left before the 540 s limit (less a margin for
+// its check and the landing), and its image call is held to what is left.
+export const CALLABLE_LIMIT_MS = 540_000;
+export const FIDELITY_TAIL_MS = 90_000;
+export const FIDELITY_RETRY_MIN_MS = 120_000;
+export const FIDELITY_RETRY_BUDGET_MS = CALLABLE_LIMIT_MS - FIDELITY_TAIL_MS - FIDELITY_RETRY_MIN_MS;
 /** Every attempt failed (or could not be checked): nothing is kept; the item uses the app photo. */
 export function aiRejection(reason, { paid = [], fidelity = null } = {}) {
   const r = new StudioRefusal(`${AI_REJECTED} — ${reason}; the app photo is used`);
@@ -354,8 +360,9 @@ const shortCheck = (c) => JSON.parse(JSON.stringify({ checked: !!c.checked, pass
 
 export async function fidelityGate({ first, again, item, product, deps, emit = () => {}, startedMs = Date.now(), clockMs = () => Date.now() }) {
   if (!first?.generated?.url) return first;
-  // No check wired (a unit test of the generator alone): the photo is returned as made. Production always wires it.
-  if (!deps.fidelityCheck) return first;
+  // No check wired: only a unit test of the generator alone. Both production callers pass kit:true, which wires
+  // it (studioKitDeps) — test/studio.test.cjs pins that — and say so in the log if it is ever missing.
+  if (!deps.fidelityCheck) { deps.log?.("NO FIDELITY CHECK WIRED — the photo is unchecked"); return first; }
   const say = (text) => { try { emit({ type: "status", text }); } catch { /* view only */ } };
   const name = product?.name || item?.name || "";
   let raw = null;
@@ -383,8 +390,12 @@ export async function fidelityGate({ first, again, item, product, deps, emit = (
   if (clockMs() - startedMs >= FIDELITY_RETRY_BUDGET_MS) throw aiRejection(c1.reason || "it changed the product", { paid, fidelity: { verdict: "rejected", attempts, retry: "no time" } });
   say("It changed the product — making it once more, told what to keep…");
   let second;
-  try { second = await again({ note: fidelityFixNote(c1) }); }
+  const timeoutMs = CALLABLE_LIMIT_MS - FIDELITY_TAIL_MS - (clockMs() - startedMs);
+  try { second = await again({ note: fidelityFixNote(c1), timeoutMs }); }
   catch (e) {
+    // A refusal or the original handed back: the product is still not shown right → rejected. Anything else (credit
+    // run out, the pause switch, the service busy) is said as itself, with every image already paid for booked.
+    if (!(e.studioRefusal || e.echo)) { e.wastedUsages = [...paid, ...(e.wastedUsages || [])]; throw e; }
     paid.push(...(e.wastedUsages || []), ...(e.paid || e.echo ? [e.usage || null] : []));
     attempts.push({ error: String(e?.message || e).slice(0, 120) });
     throw aiRejection(c1.reason || "it changed the product", { paid, fidelity: { verdict: "rejected", attempts } });
@@ -428,7 +439,7 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   // A garment (Junid, 21 Nov 2026) gets the garment finish after the kit's prompt — before the condition clause,
   // which still overrides everything.
   const garmentKit = garment || kit.promptFamily === "clothing";
-  // A garment: the steam FIRST, then the kit's prompt, then what stays — no condition clause (29 Nov 2026, see prompt.mjs).
+  // A garment: THE SAME GARMENT first, then the kit's prompt, then the frame — no condition clause (29 Nov 2026, see prompt.mjs).
   const promptText = (garmentKit
     ? [GARMENT_FIDELITY, kit.prompt, name ? `The product is: ${name}.` : "", GARMENT_KEEP, fix?.note || ""]
     : [kit.prompt, name ? `The product is: ${name}.` : "", fix?.note || "", deps.conditionClause]).filter(Boolean).join("\n\n");
@@ -444,7 +455,7 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   const frame = rm.width && rm.height ? { width: rm.width, height: rm.height } : { width: 1, height: 1 };
   const imageConfig = { aspectRatio: closestAspect(frame.width, frame.height), imageSize: generation.imageSize };
   say({ type: "status", text: "Gemini is working…" });
-  const gen = await deps.image(model, parts, imageConfig, { ...(Number.isFinite(generation.temperature) ? { temperature: generation.temperature } : {}), onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });
+  const gen = await deps.image(model, parts, imageConfig, { ...(Number.isFinite(generation.temperature) ? { temperature: generation.temperature } : {}), ...(Number.isFinite(fix?.timeoutMs) ? { timeoutMs: fix.timeoutMs } : {}), onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });
   await refuseEcho({ out: gen.buffer, raw, sent: orig, plate: null, usage: gen.usage });
   say({ type: "status", text: "Finishing the photo…" });
   let generated, gm = {};
@@ -558,7 +569,7 @@ async function secondRefFor({ deps, secondRef }) {
  * A kind with no New Arrivals plate: one image call with Junid's plate, the product photo (and, for perfume,
  * its box). deps as for generateOne, plus loadPlateFile(file) → { buffer, width, height, file, forModel }.
  */
-export async function generateOther({ item, product, genId, kind, input = "photo", placeNote = false, deps, emit = () => {} }) {
+export async function generateOther({ item, product, genId, kind, input = "photo", placeNote = false, fix = null, deps, emit = () => {} }) {
   const say = (ev) => { try { emit(ev); } catch { /* the card's view never affects the generation */ } };
   const { generation } = deps;
   const model = generation.imageModel;
@@ -572,10 +583,10 @@ export async function generateOther({ item, product, genId, kind, input = "photo
   if (kind === "perfume" && product?.photoBoxUrl) { try { box = await forModel((await deps.fetchBytes(product.photoBoxUrl)).buffer); } catch { box = null; } }
   const promptText = staging.promptFor(kind, { hasBox: !!box, conditionClause: deps.conditionClause });
   const plateJ = plate.forModel || await forModel(plate.buffer);
-  const parts = [textPart(promptText), imagePart(plateJ), ...(placeNote ? [textPart(PLACE_NOTE)] : []), imagePart(orig), ...(box ? [imagePart(box)] : [])];
+  const parts = [textPart(promptText), ...(fix?.note ? [textPart(fix.note)] : []), imagePart(plateJ), ...(placeNote ? [textPart(PLACE_NOTE)] : []), imagePart(orig), ...(box ? [imagePart(box)] : [])];
   const imageConfig = { aspectRatio: closestAspect(plate.width, plate.height), imageSize: generation.imageSize };
   say({ type: "status", text: "Gemini is working…" });
-  const gen = await deps.image(model, parts, imageConfig, { ...(Number.isFinite(generation.temperature) ? { temperature: generation.temperature } : {}), onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });
+  const gen = await deps.image(model, parts, imageConfig, { ...(Number.isFinite(generation.temperature) ? { temperature: generation.temperature } : {}), ...(Number.isFinite(fix?.timeoutMs) ? { timeoutMs: fix.timeoutMs } : {}), onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });
   await refuseEcho({ out: gen.buffer, raw, sent: orig, plate, usage: gen.usage });
   say({ type: "status", text: "Finishing the photo…" });
   let generated, gm = {};

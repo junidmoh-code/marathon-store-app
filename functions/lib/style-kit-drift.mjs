@@ -3,7 +3,7 @@
 // "is this the same product?". The decision text lives in style-kit-catalogue.mjs
 // (DRIFT_PROMPT / parseDriftAnswer, pure and tested); this file only sends it.
 //
-// FAIL-OPEN BY DESIGN: if the check itself cannot run (network, quota, an
+// checkDrift is FAIL-OPEN BY DESIGN (the Shopify publisher): if the check itself cannot run (network, quota, an
 // unreadable answer) the photo is NOT treated as drifted — the check never
 // costs Junid a second paid generation on a guess. `checked:false` says so.
 import { DRIFT_MODEL, DRIFT_PROMPT, parseDriftAnswer, GARMENT_CHECK_PROMPT, parseGarmentAnswer, FIDELITY_MODEL, FIDELITY_CHECK_PROMPT, parseFidelityAnswer } from "./style-kit-catalogue.mjs";

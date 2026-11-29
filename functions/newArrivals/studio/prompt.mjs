@@ -10,7 +10,7 @@ import { PACKAGING_LAYER } from "./compose.mjs";
 import { GARMENT_FINISH, GARMENT_FIDELITY, GARMENT_KEEP } from "../../lib/style-kit-catalogue.mjs";
 
 export const PROMPT_VERSION = "studio-2026-10-04.1";
-/** The garment prompt's own version (29 Nov 2026: steam first) — so a photo says which prompt made it. */
+/** The garment prompt's own version (29 Nov 2026: fidelity first) — so a photo says which prompt made it. */
 export const GARMENT_PROMPT_VERSION = "studio-2026-11-29.fidelity";
 
 // T-shirts already come out right on the bare baseline (Junid, 4 Oct): they —

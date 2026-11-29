@@ -7,8 +7,8 @@
 // TWO ENGINES, one interface: Gemini (the default) or OpenAI's gpt-image-1,
 // picked per item on the card. Same prompt, same process; never blended.
 //
-// EVERYTHING IS MANUAL (Junid, 4 Oct): an image model is called here and only here,
-// once per tap. No checker, no verdict, no retry, no automatic anything.
+// One tap = one generation, then THE FIDELITY GATE (Junid, 29 Nov 2026): one check against the source; a failed
+// photo gets ONE automatic retry; failed again → "AI photo rejected", the app photo is used.
 //
 // The generation code is studio/*.mjs (ES modules, loaded on first use). The
 // plates and references are Junid's own photos, read from Storage
@@ -205,16 +205,27 @@ const AI_PHOTO_FIELDS = Object.freeze(["generatedUrl", "generatedPath", "current
 /** Give the item back: this run's request cleared, a plain note left. Never throws. */
 // aiRejected (the fidelity gate, 29 Nov 2026): the item falls back to the APP photo — its AI photo pointers are
 // cleared (its generation history is kept) — and is marked "AI photo rejected" with the reason.
+// A rejected item goes back to the NEW lane (with its index): a "ready" item with no photo would show as a photo
+// waiting for approval that Approve refuses.
 async function release(db, pid, claimAt, nowMs, reason, { aiRejected = false, fidelity = null } = {}) {
   try {
-    await db.ref(`${core.ITEMS}/${pid}`).transaction((cur) => {
+    let from = null;
+    const res = await db.ref(`${core.ITEMS}/${pid}`).transaction((cur) => {
       if (!cur) return null;
       if (!cur.generateRequest || cur.generateRequest.at !== claimAt) return undefined;
       const next = { ...cur, lastAttempt: { at: nowMs, failed: true, reason, ...(aiRejected ? { aiRejected: true, ...(fidelity ? { fidelity: JSON.parse(JSON.stringify(fidelity)) } : {}) } : {}) } };
-      if (aiRejected) for (const k of AI_PHOTO_FIELDS) delete next[k];
+      from = cur.status;
+      if (aiRejected) {
+        for (const k of AI_PHOTO_FIELDS) delete next[k];
+        if (cur.status !== "new" && core.SELECT_LANES.includes(cur.status)) { next.status = "new"; next.statusAt = nowMs; }
+      }
       delete next.generateRequest;
       return next;
     });
+    const after = res && res.committed && res.snapshot && res.snapshot.val();
+    if (aiRejected && after && from && after.status === "new" && from !== "new") {
+      await db.ref(core.ROOT).update(core.indexMove(pid, from, "new", after.enqueuedAt));
+    }
   } catch (e) { console.error(`newArrivalsStudio: ${pid} not released — ${e.message}`); }
 }
 

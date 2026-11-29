@@ -946,3 +946,34 @@ test("the configured temperature (0.5) reaches Gemini's request body; unset leav
   await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
   assert.equal(opts.temperature, 0.5);
 });
+
+test("fidelity gate: a rejected READY item goes back to the New lane, index moved — never 'ready' with no photo", async () => {
+  const w = await world({ item: { status: "ready", generatedUrl: "https://firebasestorage.googleapis.com/v0/b/b/o/old.jpg", currentGen: "gOld", generations: { gOld: { url: "https://firebasestorage.googleapis.com/v0/b/b/o/old.jpg", at: 1 } } } });
+  w.deps.kit = { fidelityCheck: fidelity([["silhouette"], ["silhouette"]]).fidelityCheck };
+  await assert.rejects(studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps), /AI photo rejected/);
+  const item = await itemOf(w.db);
+  assert.equal(item.status, "new");
+  assert.equal((await w.db.ref(`${core.ROOT}/by_status/ready/${PID}`).once()).val(), null);
+  assert.ok((await w.db.ref(`${core.ROOT}/by_status/new/${PID}`).once()).val() !== null);
+});
+
+test("fidelity gate: the retry failing for another reason (credit, pause, busy) is said as itself — not 'AI photo rejected' — and the first image is still booked", async () => {
+  const w = await world();
+  w.deps.kit = { fidelityCheck: fidelity([["details"]]).fidelityCheck };
+  let n = 0;
+  const image = w.deps.image;
+  w.deps.image = async (...a) => { n++; if (n === 2) { const e = new Error("credit"); e.status = 402; throw e; } return image(...a); };
+  const spends = [];
+  const ref = w.db.ref.bind(w.db);
+  w.db.ref = (path) => { const r = ref(path); if (path === core.ROOT) { const up = r.update.bind(r); r.update = (v) => { if (v["stats/totalSpentZar"]) spends.push(v["stats/totalSpentZar"][".sv"].increment); return up(v); }; } return r; };
+  await assert.rejects(studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps), (e) => { assert.doesNotMatch(e.message, /AI photo rejected/); assert.match(e.message, /credit has run out/); return true; });
+  assert.ok(spends.length >= 1 && spends[0] > 0, "the first (rejected) image is booked");
+});
+
+test("production wires the fidelity check: studioKitDeps (what kit:true gives both callers) includes fidelityCheck", async () => {
+  const { studioKitDeps } = await import("../newArrivals/studio/kit.mjs");
+  const d = studioKitDeps({ db: {}, apiKey: "k", fetchBytes: async () => ({}) });
+  assert.equal(typeof d.fidelityCheck, "function");
+  const src = require("node:fs").readFileSync(require.resolve("../newArrivals/studio.js"), "utf8") + require("node:fs").readFileSync(require.resolve("../blackFriday/generate.js"), "utf8");
+  assert.equal((src.match(/kit: true \}, emit\)/g) || []).length, 2, "both production handlers pass kit: true");
+});

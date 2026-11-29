@@ -130,7 +130,8 @@ function viewItem(pid, it, { pick = null, photo = null, posted = null, styles = 
     // Kept for older screens only: Generate is offered on EVERY product whatever its kind (Junid, 20 Nov 2026).
     styleApproved: ESTABLISHED_STYLES.includes(kind) || !!(styles[kind] && styles[kind].approvedAt), canGenerate: true,
     // The last Generate failed (photos/{pid}/failed, set by bfGenerate; the next success clears it).
-    failed: photo && photo.failed && photo.failed.at ? { at: photo.failed.at, reason: String(photo.failed.reason || "") } : null,
+    // aiRejected (29 Nov 2026): the fidelity gate rejected the AI photo — the card says so.
+    failed: photo && photo.failed && photo.failed.at ? { at: photo.failed.at, reason: String(photo.failed.reason || ""), aiRejected: /^AI photo rejected/.test(String(photo.failed.reason || "")) } : null,
     tab: approved ? "approved" : "review",
     changedSinceApproval: !!pick && pick.state === "approved" && !approved,
     posted: approved && postedFor(pick, posted) ? (posted.at || true) : null,

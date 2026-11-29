@@ -64,6 +64,7 @@ export async function splitGenerate(ctx) {
   const draftFiles = [];
   const draftJobs = [];
   const gen = await deps.image(ctx.model || generation.imageModel, parts, imageConfig, {
+    ...(ctx.provider !== "openai" && Number.isFinite(generation.temperature) ? { temperature: generation.temperature } : {}),
     onEvent: (ev) => {
       if (ev.type === "thought") say({ type: "thought", text: ev.text });
       if (ev.type === "draft") draftJobs.push(keepDraft({ deps, pid: item.pid, genId, n: ev.n, draft: ev.draft, draftFiles, say }));
