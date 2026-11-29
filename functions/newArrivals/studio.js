@@ -325,7 +325,7 @@ async function studioGenerate(db, { pid, method, provider }, uid, deps, emit = (
   } catch (e) {
     // What Junid is told is one of a few fixed sentences; the detail goes to the log only.
     const status = Number(e.status) || 0;
-    const reason = e.echo ? (e.cutoutFailed ? "it gave back the original photo, and the product could not be cut out cleanly to try again — tap Generate to try again" : "it gave back the original photo, even from the cleaned cut-out — tap Generate to try again")
+    const reason = e.echo ? "it gave back the original photo, so nothing was kept — tap Generate to try again"
       : e.paid ? "the photo was made but could not be stored — it was charged; tap Generate to make another"
       : e.studioRefusal ? e.message
       : e.refusal ? `${who} declined to make this photo`

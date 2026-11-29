@@ -42,10 +42,22 @@ function isStaffPhoto(pid, url) {
 function currentSourceUrl(pid, product, item = null) {
   const p = product || {};
   if (isStaffPhoto(pid, p.photoUrl)) return String(p.photoUrl);
-  if (p.photoUrlOriginal && !isGeneratedPhoto(p.photoUrlOriginal)) return String(p.photoUrlOriginal);
-  // An older record's photo, stored elsewhere — but NEVER a generated photo: that is not a source.
-  if (p.photoUrl && !isGeneratedPhoto(p.photoUrl)) return String(p.photoUrl);
-  return item && item.originalUrl && !isGeneratedPhoto(item.originalUrl) ? String(item.originalUrl) : null;
+  if (p.photoUrlOriginal && !isAiMadePhoto(p.photoUrlOriginal)) return String(p.photoUrlOriginal);
+  // An older record's photo, stored elsewhere — but NEVER an AI-made photo: that is not a source.
+  if (p.photoUrl && !isAiMadePhoto(p.photoUrl)) return String(p.photoUrl);
+  return item && item.originalUrl && !isAiMadePhoto(item.originalUrl) ? String(item.originalUrl) : null;
+}
+
+/**
+ * Is this URL a photo an AI made, by ANY of the app's generators? (Junid, 29 Nov 2026: Regenerate always starts
+ * from the ORIGINAL photo, never a previous AI generation.) Until 29 Nov only New Arrivals' own folder was known
+ * here, so a product whose photo had been replaced by an approved AI Studio photo (products/{pid}/photo_proposal_…)
+ * or a Shopify publishing photo (products/{pid}/shopify/…), with no photoUrlOriginal kept, would have been
+ * regenerated FROM that AI photo. Pure.
+ */
+function isAiMadePhoto(url) {
+  const p = objectPath(url);
+  return !!p && (/^products\/[^/]+\/(new_arrivals|shopify)\//.test(p) || /^products\/[^/]+\/photo_proposal_/.test(p));
 }
 
 /** Is this URL one of the New Arrivals GENERATED photos (products/{pid}/new_arrivals/…)? Pure. */
@@ -72,4 +84,4 @@ function generationIsStale(gen, { sourceUrl = null, photoUpdatedAt = null } = {}
   return at > 0 && changed > at + CLOCK_SLACK_MS;
 }
 
-module.exports = { CLOCK_SLACK_MS, objectPath, isStaffPhoto, isGeneratedPhoto, currentSourceUrl, generationIsStale };
+module.exports = { CLOCK_SLACK_MS, objectPath, isStaffPhoto, isGeneratedPhoto, isAiMadePhoto, currentSourceUrl, generationIsStale };

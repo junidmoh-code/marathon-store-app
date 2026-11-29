@@ -185,7 +185,7 @@ test("NO GENERATE PATH HAS ITS OWN MODEL, PROMPT, SIZE OR FINISHING: both callab
 
 // The fake RTDB stores a ServerValue.increment as its sentinel: read its amount.
 const failedZar = (snap) => { const v = snap.val(); return typeof v === "number" ? v : Number(v?.[".sv"]?.increment ?? v?.increment ?? 0); };
-// ── THE ORIGINAL GIVEN BACK → ONE RETRY WITH THE CLEANED CUT-OUT (Junid, 20 Nov 2026) ─────
+// ── THE ORIGINAL GIVEN BACK: refused, no automatic retry (29 Nov 2026); the cut-out input is a manual choice ─────
 const cutoutPng = () => sharp({ create: { width: 200, height: 260, channels: 4, background: { r: 20, g: 30, b: 120, alpha: 1 } } }).extend({ top: 20, bottom: 20, left: 20, right: 20, background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
 async function echoWorld(card, { echoTimes = 1, input } = {}) {
   const s = await shared();
@@ -214,37 +214,16 @@ async function echoWorld(card, { echoTimes = 1, input } = {}) {
 }
 
 for (const card of ["na", "bf"]) {
-  test(`ORIGINAL GIVEN BACK (${card === "na" ? "New Arrivals" : "Black Friday"}): refused unstored, then ONE retry with the cut-out on white — same prompt, plate, model and size`, async () => {
+  test(`ORIGINAL GIVEN BACK (${card === "na" ? "New Arrivals" : "Black Friday"}): refused, nothing stored, NO automatic retry (Junid, 29 Nov 2026)`, async () => {
     const w = await echoWorld(card);
-    await w.run();
-    assert.equal(w.calls.length, 2, "exactly one retry");
-    assert.equal(w.cut.length, 1, "the staff photo was cut out once");
-    assert.deepEqual(w.calls[1].texts, w.calls[0].texts, "the same prompt, word for word");
-    assert.deepEqual(w.calls[1].imageConfig, w.calls[0].imageConfig);
-    assert.equal(w.calls[1].model, w.calls[0].model);
-    const last = w.calls[0].images.length - 1;
-    assert.deepEqual(w.calls[1].images.slice(0, last), w.calls[0].images.slice(0, last), "the same plate (and diagram)");
-    assert.notEqual(w.calls[1].images[last], w.calls[0].images[last], "the cut-out goes in place of the raw staff photo");
-    const masters = w.uploads.filter((u) => /\/gen_\d+\.jpg$/.test(u.path));
-    assert.equal(masters.length, 1, "the echo was never stored");
-    assert.equal(sha(masters[0].buf), sha(await (await import("../newArrivals/studio/compose.mjs")).toMaster(w.s.answer, w.s.plate)));
-    if (card === "bf") {
-      const ph = (await w.db.ref(`bf_campaign_2026/photos/${PID}`).once("value")).val();
-      assert.equal(ph.gens[ph.genId].input, "cutout");
-      assert.equal(ph.gens[ph.genId].echoFallback, true);
-      assert.equal(ph.failed, undefined);
-      assert.ok(failedZar(await w.db.ref("bf_campaign_2026/stats/failedZar").once("value")) > 3, "the refused image's real cost is kept apart");
-    }
+    await assert.rejects(w.run(), card === "na" ? /gave back the original photo, so nothing was kept/ : /Failed, tap to retry/);
+    assert.equal(w.calls.length, 1, "one tap = one image call");
+    assert.equal(w.cut.length, 0, "never cut out");
+    assert.equal(w.uploads.filter((u) => /\/gen_\d+\.jpg$/.test(u.path)).length, 0, "the echo was never stored");
+    if (card === "bf") assert.ok(failedZar(await w.db.ref("bf_campaign_2026/stats/failedZar").once("value")) > 3, "the refused image's real cost is booked once");
+    else assert.ok(Number((await w.db.ref("new_arrivals/stats/totalSpentZar").once("value")).val()?.[".sv"]?.increment ?? (await w.db.ref("new_arrivals/stats/totalSpentZar").once("value")).val()) > 3, "the refused image's real cost is booked");
   });
 }
-
-test("ORIGINAL GIVEN BACK TWICE: 'Failed, tap to retry', nothing stored, never a third call; both images' cost kept apart", async () => {
-  const w = await echoWorld("bf", { echoTimes: 2 });
-  await assert.rejects(w.run(), /Failed, tap to retry/);
-  assert.equal(w.calls.length, 2);
-  assert.equal(w.uploads.filter((u) => /\/gen_\d+\.jpg$/.test(u.path)).length, 0);
-  assert.ok(failedZar(await w.db.ref("bf_campaign_2026/stats/failedZar").once("value")) > 3, "kept apart (the fake keeps only the last increment)");
-});
 
 test("CLEANED INPUT ON REQUEST (Junid, jerseys): the raw staff photo is never sent; the place-it note goes before the cut-out; same prompt otherwise", async () => {
   const w = await echoWorld("bf", { echoTimes: 0, input: "cutout" });

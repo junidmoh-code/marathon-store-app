@@ -7,7 +7,7 @@ import {
   BUILTIN_KITS, CATEGORY_KIT, kitChain, resolveKit, coveringKit, kitCounts, kitDefs, defaultTemplate, defaultCategoryKit,
   promptFor, HOUSE_PROMPT_GENERIC, HOUSE_PROMPT_SNEAKER, HOUSE_PROMPT_CLOTHING, parseDriftAnswer, slugKitKey, enabledRefs,
 } from "../lib/style-kit-catalogue.mjs";
-import { driftGuard, generate, KIT_REFS_LABEL, DRIFT_NOTE } from "../newArrivals/studio/studio.mjs";
+import { generate, KIT_REFS_LABEL } from "../newArrivals/studio/studio.mjs";
 
 const ref = (n, extra = {}) => ({ url: `https://firebasestorage.googleapis.com/r${n}.jpg`, enabled: true, addedAt: n, ...extra });
 const withRefs = (...n) => ({ refs: Object.fromEntries(n.map((i) => [`r${i}`, ref(i)])) });
@@ -113,72 +113,6 @@ test("drift answer: only an explicit verdict counts; anything unreadable is unch
   assert.equal(parseDriftAnswer('{"verdict":"unsure"}'), null);
 });
 
-// ── the drift guard ────────────────────────────────────────────────────────
-const png = (c) => sharp({ create: { width: 120, height: 160, channels: 4, background: c } }).extend({ top: 10, bottom: 10, left: 10, right: 10, background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-function guardWorld(verdicts) {
-  const uploads = [], checks = [];
-  let clock = 1000;
-  const deps = {
-    now: () => (clock += 1),
-    fetchBytes: async (url) => ({ buffer: Buffer.from(url) }),
-    driftCheck: async (orig, gen) => { checks.push(String(gen)); const v = verdicts.shift(); return v === "x" ? { checked: false, drift: false, issues: "down" } : { checked: true, drift: v === "drift", issues: v === "drift" ? "colour changed" : "" }; },
-    cutout: async () => ({ png: await png({ r: 200, g: 10, b: 10, alpha: 1 }) }),
-    upload: async (p) => { uploads.push(p); return { path: p, url: `https://u/${p}` }; },
-  };
-  const item = { pid: "p1" }, product = { photoUrl: "https://firebasestorage.googleapis.com/orig.jpg" };
-  const res = (n) => ({ generated: { url: `https://gen/${n}` }, usage: { n }, kind: "kit-caps" });
-  return { deps, uploads, checks, item, product, res };
-}
-
-test("drift guard: same → the first photo, stamped", async () => {
-  const w = guardWorld(["same"]);
-  let again = 0;
-  const r = await driftGuard({ first: w.res(1), again: async () => { again++; return w.res(2); }, item: w.item, product: w.product, deps: w.deps });
-  assert.equal(r.generated.url, "https://gen/1"); assert.equal(again, 0); assert.deepEqual(r.drift, { first: "same" });
-});
-
-test("drift guard: drifted → ONE retry; the retry is kept when it matches; the first image counts as wasted", async () => {
-  const w = guardWorld(["drift", "same"]);
-  let again = 0;
-  const r = await driftGuard({ first: w.res(1), again: async () => { again++; return w.res(2); }, item: w.item, product: w.product, deps: w.deps });
-  assert.equal(again, 1); assert.equal(r.generated.url, "https://gen/2");
-  assert.equal(r.drift.first, "drifted"); assert.equal(r.drift.retry, "same");
-  assert.deepEqual(r.wastedUsages, [{ n: 1 }]);
-});
-
-test("drift guard: drifted twice → the product cut out of its own photo, both images wasted, never a third generation", async () => {
-  const w = guardWorld(["drift", "drift"]);
-  let again = 0;
-  const r = await driftGuard({ first: w.res(1), again: async () => { again++; return w.res(2); }, item: w.item, product: w.product, deps: w.deps });
-  assert.equal(again, 1);
-  assert.equal(r.driftFallback, "cutout"); assert.equal(r.note, DRIFT_NOTE);
-  assert.match(r.generated.path, /^products\/p1\/new_arrivals\/gen_\d+\.jpg$/);
-  // Booked exactly once each: the last image as the result's own cost, the first as wasted — no phantom estimate.
-  assert.deepEqual(r.usage, { n: 2 }); assert.deepEqual(r.wastedUsages, [{ n: 1 }]);
-});
-
-test("drift guard: a retry that fails after being charged is still booked, and the cut-out is used", async () => {
-  const w = guardWorld(["drift"]);
-  const r = await driftGuard({ first: w.res(1), again: async () => { const e = new Error("stored failed"); e.paid = true; e.usage = { n: 2 }; throw e; }, item: w.item, product: w.product, deps: w.deps });
-  assert.equal(r.driftFallback, "cutout"); assert.equal(r.drift.retry, "failed");
-  assert.deepEqual(r.usage, { n: 2 }); assert.deepEqual(r.wastedUsages, [{ n: 1 }]);
-});
-
-test("drift guard: with no time left for a retry, it goes straight to the cut-out", async () => {
-  const w = guardWorld(["drift"]);
-  let again = 0;
-  const r = await driftGuard({ first: w.res(1), again: async () => { again++; return w.res(2); }, item: w.item, product: w.product, deps: w.deps, startedMs: 0, clockMs: () => 600_000 });
-  assert.equal(again, 0); assert.equal(r.driftFallback, "cutout"); assert.equal(r.drift.retry, "skipped");
-  assert.deepEqual(r.usage, { n: 1 }); assert.deepEqual(r.wastedUsages, []);
-});
-
-test("drift guard: a check that cannot run is never a drift — no retry, no extra spend", async () => {
-  const w = guardWorld(["x"]);
-  let again = 0;
-  const r = await driftGuard({ first: w.res(1), again: async () => { again++; return w.res(2); }, item: w.item, product: w.product, deps: w.deps });
-  assert.equal(again, 0); assert.equal(r.generated.url, "https://gen/1"); assert.equal(r.drift.first, "unchecked");
-});
-
 // ── the kit path of the shared generator ───────────────────────────────────
 test("a product with its own filled kit is generated from the kit: prompt, product, refs labelled scene-only; same model and size", async () => {
   const src = await sharp({ create: { width: 600, height: 800, channels: 3, background: { r: 30, g: 60, b: 160 } } }).jpeg().toBuffer();
@@ -253,65 +187,75 @@ test("the check sends the garment prompt for a garment, the drift prompt otherwi
   assert.equal(d.drift, false); assert.equal(d.faults, undefined); assert.notEqual(sent[1], GARMENT_CHECK_PROMPT);
 });
 
-test("a clothing Style Kit photo carries the garment finish before the condition clause, and its retry the fix", async () => {
+test("a clothing Style Kit photo carries the garment finish before the condition clause — ONE call, never checked or retried (29 Nov 2026)", async () => {
   const src = await sharp({ create: { width: 600, height: 800, channels: 3, background: { r: 100, g: 60, b: 30 } } }).jpeg().toBuffer();
   const answer = await sharp({ create: { width: 1600, height: 1600, channels: 3, background: { r: 230, g: 230, b: 225 } } }).composite([{ input: await sharp({ create: { width: 500, height: 500, channels: 3, background: { r: 100, g: 60, b: 30 } } }).png().toBuffer(), left: 550, top: 550 }]).jpeg().toBuffer();
   const refBuf = await sharp({ create: { width: 1000, height: 1000, channels: 3, background: { r: 90, g: 90, b: 90 } } }).jpeg().toBuffer();
-  const calls = [], checks = [["wrinkles"], []];
+  const calls = [];
+  let checked = 0;
   const deps = {
     generation: { imageModel: "gemini-3-pro-image", imageSize: "4K", layers: {} }, conditionClause: "CONDITION.",
     fetchBytes: async () => ({ buffer: src }),
-    image: async (model, parts, imageConfig) => { calls.push({ parts }); return { buffer: answer, mime: "image/jpeg", usage: { n: calls.length } }; },
+    image: async (model, parts) => { calls.push({ parts }); return { buffer: answer, mime: "image/jpeg", usage: { n: calls.length } }; },
     upload: async (p) => ({ path: p, url: `https://firebasestorage.googleapis.com/${p}` }),
     now: () => 42 + calls.length,
     styleKitFor: async () => ({ kit: "jerseys", label: "Jerseys", dedicated: true, prompt: "JERSEY KIT PROMPT", promptFamily: "clothing", refs: [refBuf], refIds: ["a"] }),
-    driftCheck: async (o, g, opts) => { assert.deepEqual(opts, { garment: true }); const f = checks.shift(); return { checked: true, drift: f.length > 0, faults: f, issues: "" }; },
+    driftCheck: async () => { checked++; return { checked: true, drift: true, faults: ["wrinkles"], issues: "" }; },
   };
   const res = await generate({ item: { pid: "p9", categoryKey: "soccer-jerseys", name: "Ajax away" }, product: { photoUrl: "https://firebasestorage.googleapis.com/o.jpg", categoryKey: "soccer-jerseys", name: "Ajax away" }, genId: "g1", deps });
-  assert.equal(calls.length, 2);
-  const first = calls[0].parts[0].text, second = calls[1].parts[0].text;
+  assert.equal(calls.length, 1); assert.equal(checked, 0);
+  const first = calls[0].parts[0].text;
   assert.ok(first.includes(GARMENT_FINISH)); assert.ok(first.indexOf(GARMENT_FINISH) < first.indexOf("CONDITION."));
-  assert.doesNotMatch(first, /FIX FROM THE LAST ATTEMPT/);
-  assert.match(second, /FIX FROM THE LAST ATTEMPT.*LEFT WRINKLED/); assert.ok(second.endsWith("CONDITION."));
-  assert.deepEqual(res.drift.faults, ["wrinkles"]); assert.equal(res.drift.retry, "same");
+  assert.equal(res.drift, undefined); assert.equal(res.driftFallback, undefined);
 });
 
-test("a product made through a staging look is never checked as a garment (it got no garment finish)", async () => {
-  const src = await sharp({ create: { width: 600, height: 800, channels: 3, background: { r: 30, g: 60, b: 160 } } }).jpeg().toBuffer();
-  const plate = { buffer: await sharp({ create: { width: 543, height: 724, channels: 3, background: "#888" } }).jpeg().toBuffer(), width: 543, height: 724 };
-  const answer = await sharp({ create: { width: 1086, height: 1448, channels: 3, background: "#777" } }).jpeg().toBuffer();
-  const seen = [];
-  const deps = {
-    generation: { imageModel: "m", imageSize: "4K", layers: {} }, conditionClause: "C.",
-    fetchBytes: async () => ({ buffer: src }), loadPlateFile: async () => plate,
-    image: async () => ({ buffer: answer, mime: "image/jpeg", usage: null }),
-    upload: async (p) => ({ path: p, url: `https://firebasestorage.googleapis.com/${p}` }), now: () => 7,
-    driftCheck: async (o, g, opts) => { seen.push(opts || {}); return { checked: true, drift: false, issues: "" }; },
-  };
-  // A top-category "Clothing" product with no catalogue key, sent through the bags staging by its caller.
-  const r = await generate({ item: { pid: "p" }, product: { category: "Clothing", name: "Tote", photoUrl: "https://firebasestorage.googleapis.com/o.jpg" }, genId: "g", look: "bags", deps });
-  assert.equal(r.look, "bags");
-  assert.deepEqual(seen, [{}], "the plain drift check, not the garment one");
-  assert.equal(r.drift.check, undefined);
-});
-
-test("a category re-routed to a clothing-family kit gets the garment check as well as the finish", async () => {
+test("a garment routed to a non-clothing kit still gets the garment finish", async () => {
   const src = await sharp({ create: { width: 600, height: 800, channels: 3, background: { r: 100, g: 60, b: 30 } } }).jpeg().toBuffer();
-  const answer = await sharp({ create: { width: 1600, height: 1600, channels: 3, background: { r: 230, g: 230, b: 225 } } }).composite([{ input: await sharp({ create: { width: 500, height: 500, channels: 3, background: { r: 100, g: 60, b: 30 } } }).png().toBuffer(), left: 550, top: 550 }]).jpeg().toBuffer();
+  const answer = await sharp({ create: { width: 1600, height: 1600, channels: 3, background: "#5a5a5a" } }).jpeg().toBuffer();
   const refBuf = await sharp({ create: { width: 1000, height: 1000, channels: 3, background: "#5a5a5a" } }).jpeg().toBuffer();
-  const seen = [];
+  const calls = [];
   const deps = {
     generation: { imageModel: "m", imageSize: "4K", layers: {} }, conditionClause: "C.",
-    fetchBytes: async () => ({ buffer: src }), image: async () => ({ buffer: answer, mime: "image/jpeg", usage: null }),
+    fetchBytes: async () => ({ buffer: src }), image: async (m, parts) => { calls.push(parts); return { buffer: answer, mime: "image/jpeg", usage: null }; },
     upload: async (p) => ({ path: p, url: `https://firebasestorage.googleapis.com/${p}` }), now: () => 9,
-    styleKitFor: async () => ({ kit: "scarves", label: "Scarves", dedicated: true, prompt: "P", promptFamily: "clothing", refs: [refBuf], refIds: ["a"] }),
-    driftCheck: async (o, g, opts) => { seen.push(opts || {}); return { checked: true, drift: false, issues: "" }; },
+    styleKitFor: async () => ({ kit: "caps", label: "Caps", dedicated: true, prompt: "P", promptFamily: "generic", refs: [refBuf], refIds: ["a"] }),
   };
-  await generate({ item: { pid: "p" }, product: { categoryKey: "scarves", name: "Scarf", photoUrl: "https://firebasestorage.googleapis.com/o.jpg" }, genId: "g", deps });
-  assert.deepEqual(seen, [{ garment: true }]);
+  await generate({ item: { pid: "p" }, product: { categoryKey: "hoodies", name: "Hoodie", photoUrl: "https://firebasestorage.googleapis.com/o.jpg" }, genId: "g", deps });
+  assert.ok(calls[0][0].text.includes(GARMENT_FINISH));
 });
 
 test("the garment check keeps the condition rule: worn-in creasing is not a fault; packing/fold/hanger creases are", () => {
   assert.match(GARMENT_CHECK_PROMPT, /WORN INTO the fabric by use/);
   assert.match(GARMENT_CHECK_PROMPT, /packing creases, fold lines and hanger creases are ALWAYS faults/);
+});
+
+test("Style Kit path: 3 regenerations in a row send the ORIGINAL photo — never the product's AI photo (29 Nov 2026)", async () => {
+  const crypto = await import("node:crypto");
+  const { forModel } = await import("../newArrivals/studio/compose.mjs");
+  const fb = (path) => `https://firebasestorage.googleapis.com/v0/b/b/o/${encodeURIComponent(path)}?alt=media&token=t`;
+  const STAFF = fb("products/p7/photo.jpg");
+  const orig = await sharp({ create: { width: 600, height: 800, channels: 3, background: { r: 100, g: 60, b: 30 } } }).jpeg().toBuffer();
+  const ai = await sharp({ create: { width: 600, height: 800, channels: 3, background: { r: 10, g: 60, b: 200 } } }).jpeg().toBuffer();
+  const answer = await sharp({ create: { width: 1600, height: 1600, channels: 3, background: "#5a5a5a" } }).jpeg().toBuffer();
+  const refBuf = await sharp({ create: { width: 1000, height: 1000, channels: 3, background: "#5a5a5a" } }).jpeg().toBuffer();
+  const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
+  const want = sha((await forModel(orig)).toString("base64"));
+  const fetched = [], sent = [];
+  const deps = {
+    generation: { imageModel: "m", imageSize: "4K", layers: {} }, conditionClause: "C.",
+    fetchBytes: async (url) => { fetched.push(url); return { buffer: url === STAFF ? orig : ai }; },
+    image: async (m, parts) => { const d = parts.filter((p) => !p.text)[0]; sent.push(sha(d.inline_data?.data || d.inlineData?.data)); return { buffer: answer, mime: "image/jpeg", usage: null }; },
+    upload: async (p) => ({ path: p, url: fb(p) }), now: () => Date.now(),
+    styleKitFor: async () => ({ kit: "caps", label: "Caps", dedicated: true, prompt: "P", promptFamily: "generic", refs: [refBuf], refIds: ["a"] }),
+  };
+  const states = [
+    { photoUrl: STAFF },
+    { photoUrl: fb("products/p7/new_arrivals/gen_1.jpg"), photoUrlOriginal: STAFF },
+    { photoUrl: fb("products/p7/photo_proposal_x.jpg"), photoUrlOriginal: STAFF },
+    { photoUrl: fb("products/p7/shopify/1.jpg"), photoUrlOriginal: fb("products/p7/photo_proposal_x.jpg"), photoSourceUrl: fb("products/p7/shopify/2.jpg") },
+  ];
+  for (const st of states) await generate({ item: { pid: "p7", originalUrl: STAFF }, product: { categoryKey: "caps-beanies", name: "Cap", ...st }, genId: `g${sent.length}`, deps });
+  assert.equal(sent.length, 4);
+  for (const s of sent) assert.equal(s, want);
+  assert.ok(fetched.every((u) => u === STAFF), fetched.join(", "));
 });
