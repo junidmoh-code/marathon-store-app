@@ -58,7 +58,9 @@ describe("with a camera stream", () => {
   it("requests the rear camera and draws the outline over the video, with the copy", async () => {
     setNavigator({ mediaDevices: { getUserMedia } });
     const tr = await mount(<GuidedPhotoCamera step={SHOE_STEP} onCapture={vi.fn()} onFallback={vi.fn()} onClose={vi.fn()} />);
-    expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: "environment" } });
+    // The SENSOR's size, as an ideal (29 Nov: with no size asked for, every
+    // product photo was a 480×640 video frame).
+    expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: "environment", width: { ideal: 4032 }, height: { ideal: 3024 } } });
     const svg = tr.root.find((n) => n.type === "svg" && n.props["data-testid"] === "photo-guide-overlay");
     expect(svg.props.style.pointerEvents).toBe("none");
     expect(svg.props.style.position).toBe("absolute");

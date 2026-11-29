@@ -62,11 +62,14 @@ async function restoreThumb(pid, url, deps) {
  *                        async step that uploads it and returns its URL
  *   overwrites,          the Storage path produce() writes over (a re-shoot:
  *                        products/{pid}/photo.jpg) — copied out first
- *   source, by, extra    see primaryPhotoPatch
+ *   source, by, extra    see primaryPhotoPatch; `extra` may also be a
+ *                        function (newUrl) → keys, for keys that name the
+ *                        URL produce() returned (photoMaster.forUrl)
+ *   historyExtra         see primaryPhotoPatch
  * }
  * → { ok, changed, reason?, patch?, message? }
  */
-export async function setPrimaryPhoto(pid, { product, newUrl, produce = null, overwrites = null, source, by = null, extra = {} }, deps) {
+export async function setPrimaryPhoto(pid, { product, newUrl, produce = null, overwrites = null, source, by = null, extra = {}, historyExtra = null }, deps) {
   const at = await nowOf(deps);
   if (!at) return { ok: false, changed: false, message: "The server clock could not be read — nothing was changed." };
   const cur = await fresh(pid, product, deps);
@@ -91,7 +94,8 @@ export async function setPrimaryPhoto(pid, { product, newUrl, produce = null, ov
       return { ok: false, changed: false, message: `The new photo could not be saved (${String(e?.message || e)}).` };
     }
   }
-  const base = primaryPhotoPatch(pid, cur, next, { at, by, source, archived, extra });
+  const extraKeys = typeof extra === "function" ? (extra(next) || {}) : extra;
+  const base = primaryPhotoPatch(pid, cur, next, { at, by, source, archived, extra: extraKeys, historyExtra });
   if (!base) return { ok: true, changed: false, reason: "no-change" };
   const patch = { ...repoint, ...base };
 
