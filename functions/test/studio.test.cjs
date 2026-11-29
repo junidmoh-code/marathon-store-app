@@ -34,6 +34,8 @@ async function world({ item = {}, product = {} } = {}) {
       file: (p) => ({ save: async (buf, opts) => { (p.endsWith(".json") ? saved : uploads).push({ path: p, bytes: buf.length, opts }); } }),
     },
     fetchBytes: async (url) => { calls.push(["fetch", url]); return { buffer: await jpeg(400, 500, "#a52") }; },
+    // No matte in the tests unless one asks for it: a garment's cut-out input then falls back to the staff photo.
+    cutout: async () => null,
     assets: {
       loadPlate: async () => plate,
       loadReference: async () => null,
@@ -489,9 +491,9 @@ test("a hoodie's prompt carries the garment finish; the record names the layers 
   const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
   const gen = (await itemOf(w.db)).generations[out.genId];
   assert.deepEqual(gen.layers, { garmentFinish: true });
-  assert.equal(gen.promptVersion, "baseline-2026-10-02+garmentFinish (studio-2026-10-04.1)");
+  assert.equal(gen.promptVersion, "baseline-2026-10-02+garmentFinish (studio-2026-11-29.steam)");
   const call = w.calls.find((c) => c[0] === "image");
-  assert.match(call[3][0].text, /RANDOM WRINKLES ONLY/);
+  assert.match(call[3][0].text, /^THE MAIN JOB — STEAM THE GARMENT/);
   const log = (await w.db.ref(`${core.GENLOG}/${out.code}`).once()).val();
   assert.ok(log.measurements && log.measurements.noise && log.measurements.background, "numbers for the weekly report");
   assert.ok(gen.measurements);
@@ -503,7 +505,7 @@ test("a t-shirt (and a golf polo) gets the garment finish too since 21 Nov 2026 
     const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
     const gen = (await itemOf(w.db)).generations[out.genId];
     assert.deepEqual(gen.layers, { garmentFinish: true });
-    assert.match(w.calls.find((c) => c[0] === "image")[3][0].text, /GARMENT FINISH/);
+    assert.match(w.calls.find((c) => c[0] === "image")[3][0].text, /^THE MAIN JOB — STEAM THE GARMENT/);
   }
 });
 
@@ -711,12 +713,13 @@ test("OpenAI's errors are said in the same plain way: declined, out of credit, a
 
 test("OpenAI gets the SAME garment finish on a hoodie and the SAME box rule + shoe references on a sneaker — and its request puts the real product first", async () => {
   const { toPromptAndImages } = await import("../newArrivals/studio/openai-image.mjs");
-  const { GARMENT_FINISH_LAYER, footwearBoxLayer, FOOTWEAR_POSE_LAYER } = await import("../newArrivals/studio/prompt.mjs");
+  const { footwearBoxLayer, FOOTWEAR_POSE_LAYER } = await import("../newArrivals/studio/prompt.mjs");
+  const { GARMENT_STEAM } = await import("../lib/style-kit-catalogue.mjs");
   // Clothing: the garment finish, word for word, in the prompt OpenAI is sent.
   const h = await world();
   const ho = await studio.studioGenerate(h.db, { pid: PID, provider: "openai" }, "junid", h.deps);
   const hParts = h.calls.find((c) => c[0] === "image")[3];
-  assert.ok(toPromptAndImages(hParts).prompt.includes(GARMENT_FINISH_LAYER));
+  assert.ok(toPromptAndImages(hParts).prompt.includes(GARMENT_STEAM));
   assert.deepEqual((await itemOf(h.db)).generations[ho.genId].layers, { garmentFinish: true });
   // Footwear: no box photo of its own → the brand's library box, never an invented one; the reference photo goes too.
   const s = await world({ product: { name: "Nike Air", categoryKey: "sneakers", brand: "Nike" }, item: { categoryKey: "sneakers" } });
@@ -784,7 +787,7 @@ test("no automatic check or retry: a garment is ONE image call and lands as made
   w.deps.cutout = async () => { cut++; return null; };
   const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
   assert.equal(w.calls.filter((c) => c[0] === "image").length, 1);
-  assert.equal(checked, 0, "never checked"); assert.equal(cut, 0, "never cut out");
+  assert.equal(checked, 0, "never checked"); assert.equal(cut, 1, "the cut-out is tried once, as the INPUT only");
   const gen = (await itemOf(w.db)).generations[out.genId];
   assert.match(decodeURIComponent(gen.url), /\/new_arrivals\/gen_\d+\.jpg/);
   assert.equal(gen.driftFallback, undefined);
@@ -819,6 +822,9 @@ test("3 regenerations in a row all send the ORIGINAL photo's bytes — even afte
   const fetched = [];
   // The original answers with its own bytes; ANY other photo (a generation, an AI Studio photo) with different ones.
   w.deps.fetchBytes = async (url) => { fetched.push(url); return { buffer: url === STAFF ? origBytes : aiBytes }; };
+  // A garment is cut out first (29 Nov 2026): the cut-out must be made from the ORIGINAL's bytes every time.
+  const cutFrom = [];
+  w.deps.cutout = async (buf) => { cutFrom.push(buf); return null; };
   const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
   const want = sha(Buffer.from((await forModel(origBytes)).toString("base64")));
   const sentSource = (call) => {
@@ -844,6 +850,8 @@ test("3 regenerations in a row all send the ORIGINAL photo's bytes — even afte
   assert.equal(sentSource(imgCalls[0]), want);
   // Never fetched as a source: a generated photo or the AI Studio photo (the generator reads only the original).
   assert.ok(fetched.every((u) => u === STAFF), `only the original was read: ${fetched.filter((u) => u !== STAFF).join(", ")}`);
+  assert.equal(cutFrom.length, 4, "every tap cut out the garment");
+  assert.ok(cutFrom.every((b) => b.equals(origBytes)), "always from the original photo's bytes");
 });
 
 test("source rule: an AI-made photo from ANY generator is never the original (New Arrivals, Shopify publisher, AI Studio)", () => {

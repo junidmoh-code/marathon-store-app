@@ -17,7 +17,7 @@ import { objectiveMeasurements } from "./measure.mjs";
 import { correctFootwear } from "./correct.mjs";
 import sourcePhoto from "../sourcePhoto.cjs";
 import staging from "./staging.cjs";
-import { isGarment, GARMENT_FINISH } from "../../lib/style-kit-catalogue.mjs";
+import { isGarment, GARMENT_STEAM, GARMENT_KEEP } from "../../lib/style-kit-catalogue.mjs";
 
 export const METHODS = Object.freeze(["full", "split"]);
 export const PROVIDERS = Object.freeze(["gemini", "openai"]);
@@ -60,6 +60,9 @@ export function originalUrlOf(item, product) {
 export const EXAMPLES_LABEL = "MORE EXAMPLES OF THE SAME COMPOSITION — finished photos of OTHER products on this same backdrop: one shoe side-on on the white pedestal, toe to the right. Take nothing from them but the layout: the shoe in the result comes only from the SHOE PHOTO, and a box only as THE BOX rule above says — never a shoe, box or logo copied from these examples:";
 
 /** A plain-words refusal: nothing was generated, nothing was paid. */
+// The garment photo's label (29 Nov 2026): what to take from it — and what not.
+export const GARMENT_PHOTO_LABEL = "GARMENT PHOTO — the real garment, CREASED FROM HANDLING: take its design, colour and details from it, NEVER its wrinkles, folds or creases:";
+
 export class StudioRefusal extends Error {
   constructor(message) { super(message); this.studioRefusal = true; }
 }
@@ -77,7 +80,7 @@ const draftJpeg = (buf) => sharp(buf).rotate().resize(1280, 1280, { fit: "inside
  * emit({ type, … }) — progress for the card; never throws.
  * → { generated, kind, method, promptVersion, layersUsed, box, trace, draftFiles, usage }
  */
-export async function generateOne({ item, product, genId, method = "full", provider = "gemini", input = "photo", placeNote = false, secondRef = null, deps, emit = () => {} }) {
+export async function generateOne({ item, product, genId, method = "full", provider = "gemini", input: inputAsked = "photo", placeNote: placeAsked = false, secondRef = null, deps, emit = () => {} }) {
   // The engine: its model and its name for the card's progress line. Everything else is the same for both.
   const model = provider === "openai" ? deps.generation.openaiModel : deps.generation.imageModel;
   const engine = PROVIDER_NAME[provider] || "Gemini";
@@ -93,7 +96,15 @@ export async function generateOne({ item, product, genId, method = "full", provi
   const layers = generation.layers || {};
 
   say({ type: "status", text: "Reading the original photo…" });
-  const { raw, orig } = await sourceFor({ deps, originalUrl, input, say });
+  // A GARMENT is sent as its cut-out on plain white (Junid, 29 Nov 2026): from the staff photo — taken on the
+  // same fence as the plate — Gemini handed the photo back unchanged in 4 of 11 test runs, or copied its creases;
+  // from the cut-out, in none of 18. The cut-out is ONLY the input: the photo is always Gemini's own rendering.
+  // No clean cut-out → the staff photo, as before (never a second model call).
+  const garmentInput = kind !== "footwear" && !!layers.garmentFinish && method !== "split";
+  const src = await sourceFor({ deps, originalUrl, input: inputAsked, say, preferCutout: garmentInput });
+  const { raw, orig } = src;
+  const input = src.cutout ? "cutout" : inputAsked;
+  const placeNote = placeAsked || !!src.cutout;
   const ref2 = await secondRefFor({ deps, secondRef });
 
   // The box (footwear): its own box photo, else the brand's library box, else none.
@@ -172,8 +183,8 @@ export async function generateOne({ item, product, genId, method = "full", provi
     ...(examples.length ? [textPart(EXAMPLES_LABEL), ...examples.map((e) => imagePart(e.forModel))] : []),
     ...(noDiagram ? [textPart(NO_DIAGRAM_NOTE)] : []),
     ...(guideJ ? [textPart("LAYOUT DIAGRAM — NOT part of the photo: the dashed box(es) on this grey diagram show where and how large the product goes on the canvas. Never draw boxes, outlines, labels or grey into the result. FIDELITY COMES FIRST: never change the product in any way to make it fit the box — only move it and scale it uniformly:"), imagePart(guideJ)] : []),
-    ...(placeNote ? [textPart(PLACE_NOTE)] : []),
-    textPart(kind === "footwear" ? "SHOE PHOTO — the real shoe:" : "GARMENT PHOTO — the real garment(s):"), imagePart(orig),
+    ...(placeNote ? [textPart(kind !== "footwear" && layers.garmentFinish ? GARMENT_PLACE_NOTE : PLACE_NOTE)] : []),
+    textPart(kind === "footwear" ? "SHOE PHOTO — the real shoe:" : GARMENT_PHOTO_LABEL), imagePart(orig),
     ...(ref2 ? [textPart(SECOND_REF_LABEL), imagePart(ref2)] : []),
     ...(box ? [textPart(boxMode === "own" ? "BOX PHOTO — this shoe's own box:" : "BOX PHOTO — a box of this shoe's brand:"), imagePart(box)] : []),
   ];
@@ -353,7 +364,10 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   // A garment (Junid, 21 Nov 2026) gets the garment finish after the kit's prompt — before the condition clause,
   // which still overrides everything.
   const garmentKit = garment || kit.promptFamily === "clothing";
-  const promptText = [kit.prompt, name ? `The product is: ${name}.` : "", garmentKit ? GARMENT_FINISH : "", deps.conditionClause].filter(Boolean).join("\n\n");
+  // A garment: the steam FIRST, then the kit's prompt, then what stays — no condition clause (29 Nov 2026, see prompt.mjs).
+  const promptText = (garmentKit
+    ? [GARMENT_STEAM, kit.prompt, name ? `The product is: ${name}.` : "", GARMENT_KEEP]
+    : [kit.prompt, name ? `The product is: ${name}.` : "", deps.conditionClause]).filter(Boolean).join("\n\n");
   const parts = [
     textPart(promptText),
     ...(placeNote ? [textPart("The PRODUCT photo below is a cut-out on plain white, NOT a finished photo: place this exact item in the reference scene.")] : []),
@@ -388,6 +402,9 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
 
 // ── THE CLEANED INPUT AND THE ECHO CHECK (20 Nov 2026) ──────────────────────
 export const PLACE_NOTE = "PLACE IT ON THE BACKDROP: the GARMENT PHOTO below is a cut-out on plain white, NOT a finished photo. Hang this exact garment on the fence of the BACKGROUND PLATE as the brief above says — the result is the plate with the garment on it, never the cut-out on white and never the photo it was cut from.";
+// For a garment (29 Nov 2026): the cut-out is the garment's DESIGN, not its fabric as photographed — "this exact
+// garment" made Gemini copy the cut-out's creases.
+export const GARMENT_PLACE_NOTE = "PLACE IT ON THE BACKDROP: the GARMENT PHOTO below is a cut-out on plain white, NOT a finished photo. It shows the garment's design, colour, seams and details — but its fabric is CREASED FROM HANDLING. Hang this garment on the fence of the BACKGROUND PLATE STEAMED, as THE MAIN JOB above says: the same garment and every seam, pocket, drawstring and detail, with the fabric re-rendered smooth. Never the cut-out on white, never its creases, never the photo it was cut from.";
 export const NO_DIAGRAM_NOTE = "NO LAYOUT DIAGRAM is sent for a garment: place it by the PLACEMENT percentages above alone. The result holds only the BACKGROUND PLATE and the garment — never a rectangle, frame, border, box, dashed or guide line, or any text.";
 export const SECOND_REF_LABEL = "SECOND REFERENCE — a clean catalogue photo of this exact item (the same club, season and colourway). Use it ONLY to read detail the GARMENT PHOTO shows unclearly (badges, sponsor, trims); the result must be the item in the GARMENT PHOTO — never a different version:";
 export const ECHO_DIFF = 12;        // 64x64 grey mean difference: under this, the output is the input picture
@@ -418,11 +435,14 @@ export async function refuseEcho({ out, raw, sent, plate, usage }) {
 }
 
 /** The product photo to send: the staff photo, or (input "cutout") the product cut out of it on plain white. */
-export async function sourceFor({ deps, originalUrl, input, say = () => {} }) {
+// preferCutout: the cut-out when one can be made cleanly, else the staff photo (a garment's default, 29 Nov 2026).
+export async function sourceFor({ deps, originalUrl, input, say = () => {}, preferCutout = false }) {
   const raw = (await deps.fetchBytes(originalUrl)).buffer;
-  if (input !== "cutout") return { raw, orig: await forModel(raw) };
+  const wantCutout = input === "cutout" || (preferCutout && input === "photo" && !!deps.cutout);
+  if (!wantCutout) return { raw, orig: await forModel(raw) };
   say({ type: "status", text: "Cutting the product out of the photo…" });
   const c = deps.cutout ? await deps.cutout(raw).catch(() => null) : null;
+  if (!c?.png && input !== "cutout") { deps.log?.("no clean cut-out — sending the staff photo"); return { raw, orig: await forModel(raw) }; }
   if (!c?.png) { const e = new StudioRefusal("the product could not be cut out of its photo cleanly"); e.noCutout = true; throw e; }
   const solid = await cleanCutout(c.png);
   const m = await sharp(solid).metadata();

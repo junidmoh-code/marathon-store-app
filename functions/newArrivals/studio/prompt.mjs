@@ -7,9 +7,11 @@
 // sent (composePrompt in marathon-group-poster).
 import { baselinePrompt, BASELINE_TEXT } from "./baseline-prompts.mjs";
 import { PACKAGING_LAYER } from "./compose.mjs";
-import { GARMENT_FINISH } from "../../lib/style-kit-catalogue.mjs";
+import { GARMENT_FINISH, GARMENT_STEAM, GARMENT_KEEP } from "../../lib/style-kit-catalogue.mjs";
 
 export const PROMPT_VERSION = "studio-2026-10-04.1";
+/** The garment prompt's own version (29 Nov 2026: steam first) — so a photo says which prompt made it. */
+export const GARMENT_PROMPT_VERSION = "studio-2026-11-29.steam";
 
 // T-shirts already come out right on the bare baseline (Junid, 4 Oct): they —
 // and the other printed jersey tops cut like them — get no clothing layer at
@@ -93,9 +95,36 @@ export function layersFor({ kind, categoryKey = null, layers = {}, boxMode = "no
  * The full-method prompt. Pure.
  * → { text, layers: [names used], version }
  */
+// THE GARMENT PROMPT (Junid, 29 Nov 2026, second brief): for a garment, STEAMING is the primary instruction —
+// the FIRST paragraph — and the only protections are the ones he named (GARMENT_KEEP). The baseline's
+// NEVER CHANGE paragraph ("materials and textures … exactly as in the photo") and the condition clause
+// ("creasing worn in … a knee break … if you cannot tell which, KEEP IT") are NOT sent for a garment: they made
+// Gemini copy the staff photo's creases (28 Nov: 9160#'s knee creases reproduced exactly) or hand back the
+// staff photo itself (2672-1#). Footwear keeps the locked baseline unchanged.
+export const GARMENT_STUDIO = [
+  "STUDIO QUALITY: soft studio light like the plate, tack-sharp focus, clean natural edges, true-to-life colour.",
+  "Remove what is merely ON the photo: dust, lint, stray threads, staff fingers and hands, price tags and swing tags,",
+  "and any bleed of the original background.",
+].join(" ");
+export function garmentPrompt({ kind, productName, placement }) {
+  const k = kind === "apparel" ? "single" : kind;
+  if (!BASELINE_TEXT.COMPOSE[k]) throw new Error(`unknown product kind ${kind}`);
+  return [
+    GARMENT_STEAM,
+    BASELINE_TEXT.COMPOSE[k].join(" "),
+    `This product is: ${String(productName || "").slice(0, 160)}.`,
+    placement || "",
+    GARMENT_KEEP,
+    GARMENT_STUDIO,
+  ].filter(Boolean).join("\n\n");
+}
+
 export function studioPrompt({ kind, categoryKey = null, productName, conditionClause, placement, layers = {}, boxMode = "none" }) {
-  const base = baselinePrompt({ kind, productName, conditionClause, placement });
   const used = layersFor({ kind, categoryKey, layers, boxMode });
+  if (used.length === 1 && used[0].name === "garmentFinish") {
+    return { text: garmentPrompt({ kind, productName, placement }), layers: ["garmentFinish"], version: GARMENT_PROMPT_VERSION };
+  }
+  const base = baselinePrompt({ kind, productName, conditionClause, placement });
   if (!used.length) return { text: base, layers: [], version: PROMPT_VERSION };
   const at = base.indexOf(BASELINE_TEXT.ENHANCE);
   const text = `${base.slice(0, at)}${used.map((l) => `${l.text}\n\n`).join("")}${base.slice(at)}`;

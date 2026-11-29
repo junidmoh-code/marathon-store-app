@@ -135,37 +135,30 @@ test("the layers in force are exactly the signed-off ones, each with its approva
   assert.equal(gen.defaultMethod, "full");
 });
 
-test("EVERY GARMENT — T-shirts and polos too — gets the garment finish before the studio brief; nothing else of the baseline moves (Junid, 21 Nov 2026)", () => {
-  for (const key of ["t-shirts", "golf-t-shirts", "hoodies", "soccer-jerseys", "basketball-vests", null]) {
+test("EVERY GARMENT gets the garment prompt: STEAM FIRST, then composition and placement, then only what stays (Junid, 29 Nov 2026)", async () => {
+  const { garmentPrompt, GARMENT_STUDIO, GARMENT_PROMPT_VERSION } = await import("../newArrivals/studio/prompt.mjs");
+  const { GARMENT_STEAM, GARMENT_KEEP } = await import("../lib/style-kit-catalogue.mjs");
+  for (const key of ["t-shirts", "golf-t-shirts", "hoodies", "soccer-jerseys", "basketball-vests", "pants", null]) {
     const args = { kind: "single", productName: "Brown Knit Polo", conditionClause: CONDITION_CLAUSE, placement: placementText("single", spec.single) };
     const out = studioPrompt({ ...args, categoryKey: key, layers: gen.layers });
-    assert.deepEqual(out.layers, ["garmentFinish"], `${key}: the garment finish`);
-    assert.equal(out.text.replace(`${GARMENT_FINISH_LAYER}\n\n`, ""), baselinePrompt(args));
-    assert.ok(out.text.indexOf("GARMENT FINISH") < out.text.indexOf("STUDIO QUALITY"));
+    assert.deepEqual(out.layers, ["garmentFinish"], `${key}: the garment prompt`);
+    assert.equal(out.version, GARMENT_PROMPT_VERSION);
+    assert.equal(out.text, garmentPrompt(args));
+    assert.ok(out.text.startsWith(GARMENT_STEAM), "steaming is the FIRST instruction");
+    assert.ok(out.text.indexOf(GARMENT_KEEP) > out.text.indexOf("PLACEMENT"));
+    assert.ok(out.text.endsWith(GARMENT_STUDIO));
+    // What made Gemini copy the creases is not sent for a garment.
+    assert.ok(!out.text.includes("NEVER CHANGE THE PRODUCT")); assert.ok(!out.text.includes(CONDITION_CLAUSE));
+    assert.doesNotMatch(out.text, /light touch|minimal change|if you cannot tell which/i);
   }
-  // A two-piece set gets it too; footwear never.
   assert.deepEqual(studioPrompt({ kind: "twopiece", categoryKey: "tracksuits", productName: "Set", conditionClause: CONDITION_CLAUSE, placement: placementText("twopiece", spec.twopiece), layers: gen.layers }).layers, ["garmentFinish"]);
   assert.deepEqual(layersFor({ kind: "footwear", categoryKey: "sneakers", layers: { garmentFinish: true } }), []);
-  // Junid's five points, each said.
-  assert.match(GARMENT_FINISH_LAYER, /remove the random wrinkles, creases, fold lines and crumpling/);
-  // Junid, 29 Nov 2026: KEEP the lines the garment is made with.
-  for (const w of ["sewn pleats", "pressed crease down the front of a trouser leg", "seams", "hems", "stitching", "natural texture"]) assert.ok(GARMENT_FINISH_LAYER.includes(w), w);
-  assert.match(GARMENT_FINISH_LAYER, /hangs straight, centred and symmetrical on a straight hanger/);
-  assert.match(GARMENT_FINISH_LAYER, /waistband straight and level across the hanger, both legs falling straight down, parallel/);
-  // THE FIDELITY LOCK comes first: no detail added or removed; drawstrings and straps as in the original.
-  assert.ok(GARMENT_FINISH_LAYER.indexOf("FIDELITY LOCK") < GARMENT_FINISH_LAYER.indexOf("RANDOM WRINKLES ONLY"));
-  assert.match(GARMENT_FINISH_LAYER, /NEVER add or remove any detail/);
-  for (const w of ["pocket", "strap", "logo", "print", "button", "hardware"]) assert.ok(GARMENT_FINISH_LAYER.includes(w), w);
-  assert.match(GARMENT_FINISH_LAYER, /tied stays tied/);
-  // Colour shifts are acceptable (Junid): no colour lock in the finish.
-  assert.doesNotMatch(GARMENT_FINISH_LAYER, /exact colour/i);
-  assert.match(GARMENT_FINISH_LAYER, /fills the whole frame with the house background\s+from edge to edge/);
-  assert.match(GARMENT_FINISH_LAYER, /never a white or light card, panel, border, margin, letterbox/);
-  assert.match(GARMENT_FINISH_LAYER, /never a rectangle, frame line, box, dashed or guide line/);
-  assert.match(GARMENT_FINISH_LAYER, /subtle, soft shadow of the garment on the wall/);
-  // The condition rule still comes last and still overrides it (worn-in creases stay).
-  const out = studioPrompt({ kind: "single", categoryKey: "golf-t-shirts", productName: "P", conditionClause: CONDITION_CLAUSE, placement: "", layers: gen.layers });
-  assert.ok(out.text.endsWith(CONDITION_CLAUSE));
+  // Junid's words, and only his protections.
+  assert.match(GARMENT_STEAM, /The garment must look freshly steamed and pressed: every visible wrinkle,\s+crumple and crease from handling is removed and the fabric is smooth\./);
+  assert.match(GARMENT_STEAM, /straight and symmetrical on the hanger/);
+  for (const w of ["sewn pleats", "seams", "hems", "pockets", "drawstrings", "straps", "logos", "hardware", "nothing is added"]) assert.ok(GARMENT_KEEP.includes(w), w);
+  assert.match(GARMENT_KEEP, /never a white or\s+light card, border, letterbox/);
+  assert.equal(GARMENT_FINISH_LAYER, `${GARMENT_STEAM} ${GARMENT_KEEP}`);
 });
 
 test("with garmentFinish off, the old steam layer behaves exactly as signed off on 4 Oct (tees bare, hoodies steamed)", () => {
@@ -219,10 +212,10 @@ test("the example photos are for the layout only; a product is never shown an ex
   }
 });
 
-test("NEVER CHANGE the product is in every prompt — full and split — whatever the layers", () => {
+test("NEVER CHANGE the product is in every footwear prompt and every split prompt (garments: the garment prompt, 29 Nov 2026)", () => {
   const never = /NEVER CHANGE THE PRODUCT: its shape, silhouette, proportions, colourway, materials and textures, logos, text,\s+stitching layout/;
   for (const [kind, categoryKey] of [["footwear", "sneakers"], ["single", "hoodies"], ["single", "t-shirts"], ["twopiece", "tracksuits"]]) {
-    assert.match(studioPrompt({ kind, categoryKey, productName: "X", conditionClause: CONDITION_CLAUSE, placement: placementText(kind, spec[kind]), layers: gen.layers, boxMode: "library" }).text, never);
+    if (kind === "footwear") assert.match(studioPrompt({ kind, categoryKey, productName: "X", conditionClause: CONDITION_CLAUSE, placement: placementText(kind, spec[kind]), layers: gen.layers, boxMode: "library" }).text, never);
     assert.match(productOnlyPrompt({ kind, productName: "X", conditionClause: CONDITION_CLAUSE }), never);
   }
 });

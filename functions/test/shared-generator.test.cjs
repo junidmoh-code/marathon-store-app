@@ -137,9 +137,10 @@ test("THE LAST-GOOD PROMPTS are rebuilt byte for byte (G-0101 footwear, G-0119 c
     const now = studioPrompt({ kind, categoryKey, productName, boxMode, conditionClause: CONDITION_CLAUSE, placement: placementText(kind, spec[kind]), layers: generation.layers });
     if (kind === "footwear") assert.equal(now.text, g.promptText, `${g.code}: footwear is untouched by the garment finish`);
     else {
-      const { GARMENT_FINISH_LAYER } = await import("../newArrivals/studio/prompt.mjs");
+      // A garment now gets the garment prompt (steam first — Junid, 29 Nov 2026); the 4 Oct one is rebuilt above.
+      const { garmentPrompt } = await import("../newArrivals/studio/prompt.mjs");
       assert.deepEqual(now.layers, ["garmentFinish"]);
-      assert.equal(now.text.replace(`${GARMENT_FINISH_LAYER}\n\n`, ""), g.promptText, `${g.code}: only the garment finish was added`);
+      assert.equal(now.text, garmentPrompt({ kind, productName, placement: placementText(kind, spec[kind]) }), `${g.code}: the garment prompt`);
     }
     assert.equal(`${p.version}`, g.promptVersion.match(/\((.*)\)$/)[1]);
     assert.equal(g.model, generation.imageModel, `${g.code}: the same model`);
@@ -218,25 +219,27 @@ for (const card of ["na", "bf"]) {
     const w = await echoWorld(card);
     await assert.rejects(w.run(), card === "na" ? /gave back the original photo, so nothing was kept/ : /Failed, tap to retry/);
     assert.equal(w.calls.length, 1, "one tap = one image call");
-    assert.equal(w.cut.length, 0, "never cut out");
+    assert.equal(w.cut.length, 1, "a garment's cut-out is made once — as the INPUT only (29 Nov 2026)");
     assert.equal(w.uploads.filter((u) => /\/gen_\d+\.jpg$/.test(u.path)).length, 0, "the echo was never stored");
     if (card === "bf") assert.ok(failedZar(await w.db.ref("bf_campaign_2026/stats/failedZar").once("value")) > 3, "the refused image's real cost is booked once");
     else assert.ok(Number((await w.db.ref("new_arrivals/stats/totalSpentZar").once("value")).val()?.[".sv"]?.increment ?? (await w.db.ref("new_arrivals/stats/totalSpentZar").once("value")).val()) > 3, "the refused image's real cost is booked");
   });
 }
 
-test("CLEANED INPUT ON REQUEST (Junid, jerseys): the raw staff photo is never sent; the place-it note goes before the cut-out; same prompt otherwise", async () => {
-  const w = await echoWorld("bf", { echoTimes: 0, input: "cutout" });
-  await w.run();
-  assert.equal(w.calls.length, 1);
-  assert.equal(w.cut.length, 1);
-  const { PLACE_NOTE } = await import("../newArrivals/studio/studio.mjs");
-  const i = w.calls[0].texts.indexOf(PLACE_NOTE);
-  assert.ok(i > 0 && w.calls[0].texts[i + 1].startsWith("GARMENT PHOTO"));
+test("A GARMENT IS SENT AS ITS CUT-OUT by default (29 Nov 2026): the garment place note before it; asking for the cut-out changes nothing", async () => {
+  const { GARMENT_PLACE_NOTE } = await import("../newArrivals/studio/studio.mjs");
   const plain = await echoWorld("bf", { echoTimes: 0 });
   await plain.run();
-  assert.deepEqual(w.calls[0].texts.filter((t) => t !== PLACE_NOTE), plain.calls[0].texts, "the New Arrivals prompt otherwise unchanged");
-  assert.notEqual(w.calls[0].images.at(-1), plain.calls[0].images.at(-1), "the cut-out, not the staff photo");
+  assert.equal(plain.calls.length, 1, "one image call");
+  assert.equal(plain.cut.length, 1, "cut out once, as the input");
+  const i = plain.calls[0].texts.indexOf(GARMENT_PLACE_NOTE);
+  assert.ok(i > 0 && plain.calls[0].texts[i + 1].startsWith("GARMENT PHOTO"), "the place note goes right before the garment photo");
+  const asked = await echoWorld("bf", { echoTimes: 0, input: "cutout" });
+  await asked.run();
+  assert.deepEqual(asked.calls[0].texts, plain.calls[0].texts);
+  assert.equal(asked.calls[0].images.at(-1), plain.calls[0].images.at(-1), "the same cut-out");
+  const ph = (await plain.db.ref(`bf_campaign_2026/photos/${PID}`).once("value")).val();
+  assert.equal(ph.gens[ph.genId].input, "cutout", "the record says what was sent");
 });
 
 test("CLEAN CUT-OUT: a fence tail under the hem is cut, a pale panel and an enclosed hole come back solid; a long see-through shirt is never cut", async () => {

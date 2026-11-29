@@ -371,35 +371,32 @@ export function isGarment(product) {
   return p.category === "Clothing" || p.productType === "clothing";
 }
 
-export const GARMENT_FINISH = [
-  "GARMENT FINISH — this must look like a premium brand's own studio photograph of its clothing, nothing less.",
-  "0. FIDELITY LOCK, ABOVE EVERY POINT BELOW: steaming may ONLY remove random wrinkles and creases and straighten",
-  "the hang — nothing else about the garment may change. NEVER add or remove any detail: every pocket, strap,",
-  "logo, label, print, button, zip, buckle, ring, waistband clip and other piece of hardware stays exactly as in",
-  "the product photo — the same number, shape and position. Drawstrings and straps hang exactly as they do in the",
-  "product photo: tied stays tied, loose stays loose, never re-tied, removed or added. The length and the cut stay",
-  "the same.",
-  "1. STEAMED — RANDOM WRINKLES ONLY: remove the random wrinkles, creases, fold lines and crumpling left by",
-  "packing, storage or the hanger, so the fabric falls in a smooth, natural drape. These are HANDLING, never wear",
-  "— the condition rule below lets them go, so they MUST go; never copy them from the product photo. KEEP every",
-  "line the garment is MADE with: sewn pleats, the pressed crease down the front of a trouser leg, seams, hems,",
-  "darts, panel lines, stitching and the fabric's natural texture (knit, fleece, piqué, rib or weave, sharp and",
-  "clearly visible). Never shiny, plastic or ironed flat.",
-  "2. THE HANG: the garment hangs straight, centred and symmetrical on a straight hanger, its centre line",
-  "vertical. Tops: shoulders level and symmetrical, both sleeves falling evenly, the hem level. Trousers, shorts",
-  "and skirts: the waistband straight and level across the hanger, both legs falling straight down, parallel and",
-  "the same length, the hems level. Never twisted, leaning, tilted, skewed, bunched or off-centre.",
-  "3. DETAILS CRISP: a collar lies flat with even edges and matching points; a placket is straight and vertical;",
-  "pockets lie flat.",
-  "4. FULL FRAME, NO ARTEFACTS: the result is ONE photograph that fills the whole frame with the house background",
-  "from edge to edge, the garment hanging in it — never a white or light card, panel, border, margin, letterbox,",
-  "vignette or a cut-out pasted onto a background, and never a rectangle, frame line, box, dashed or guide line,",
-  "grid, label or text taken from the layout diagram, the references or any other input image. The other images",
-  "set the scene only.",
-  "5. LIGHT: soft studio light with gentle depth and a subtle, soft shadow of the garment on the wall behind it,",
-  "matching the house-style Marathon wall's lighting and colour grade; the garment's edges are natural and soft,",
-  "lit by the same light as the wall.",
+// THE STEAM (Junid, 29 Nov 2026, second brief): steaming is the PRIMARY instruction for every garment — the
+// first paragraph of the prompt, not a footnote. The 28 Nov photos copied the staff photo's creases because the
+// old wording ("keep … textures exactly", "if unsure, keep it") told the model to copy the fabric as photographed.
+export const GARMENT_STEAM = [
+  "THE MAIN JOB — STEAM THE GARMENT. The garment must look freshly steamed and pressed: every visible wrinkle,",
+  "crumple and crease from handling is removed and the fabric is smooth. The GARMENT PHOTO shows the garment",
+  "creased from being packed, folded and hung — those creases are NOT part of the garment. Do NOT copy the fabric",
+  "as it is photographed: redraw every panel of it smooth and flat, the way it looks straight off a professional",
+  "steamer — no folds, no crumpling, no bunching, no diagonal pull lines, no creases across the legs, knees,",
+  "sleeves or body. The garment hangs straight and symmetrical on the hanger: waistband or shoulders level, legs",
+  "or sleeves falling straight down and parallel, hems level. A result whose fabric still shows the creases of",
+  "the GARMENT PHOTO is a failure — and so is returning the GARMENT PHOTO itself or a lightly edited copy of it:",
+  "the result is a NEW photograph, the garment re-rendered steamed on the BACKGROUND PLATE.",
 ].join(" ");
+export const GARMENT_KEEP = [
+  "WHAT STAYS: sewn pleats, seams, hems, pockets, drawstrings, straps, logos and hardware stay as they are on the",
+  "garment, in the same place; nothing is added. Everything else about the fabric is steamed smooth. A seam (a",
+  "knee panel seam across the leg, a side seam) stays as ONE clean, straight stitched line with smooth, flat",
+  "fabric right up to it on both sides: any crumpling, puckering or folds beside a seam, at the knees or at the",
+  "hem are handling creases and are steamed out.",
+  "FULL FRAME: one photograph filling the whole frame with the house background edge to edge — never a white or",
+  "light card, border, letterbox or a cut-out pasted onto a background, and no rectangle, guide line or text.",
+  "LIGHT: soft studio light matching the house-style Marathon wall, with a subtle soft shadow of the garment on the wall.",
+].join(" ");
+/** For a single-paragraph slot (Style Kit clothing kits, the Shopify publisher): the steam first, then what stays. */
+export const GARMENT_FINISH = `${GARMENT_STEAM} ${GARMENT_KEEP}`;
 
 // The faults the check may name. "product" and "colour" are the drift check's; the rest are Junid's 21 Nov list.
 export const GARMENT_FAULTS = Object.freeze(["product", "colour", "lines", "wrinkles", "tilt"]);
