@@ -13,7 +13,8 @@
 // Afterwards only the touched cells and the two products' nodes are re-read.
 //
 //   node scripts/af1-central-count/apply.mjs            # dry run
-//   node scripts/af1-central-count/apply.mjs --apply
+//   node scripts/af1-central-count/apply.mjs --apply --expect-branch c --expect-gap 106
+//        (the branch and gap the dry run printed; any drift refuses)
 import { createRequire } from "module";
 import { adminRequire } from "../adminRequire.mjs";
 import {
@@ -25,7 +26,7 @@ const require = createRequire(import.meta.url);
 const { applyMovementAdmin } = require("../../functions/lib/admin-movement.cjs");
 export const ACTOR = "system:af1-correction-20261129";
 const COUNT_ROOT = "settings/hubSneakerCount";
-const KEY_END = "";
+const KEY_END = "\uf8ff";   // visible escape: the highest BMP private-use char, for prefix ranges
 
 const val = async (db, p) => (await db.ref(p).once("value")).val();
 
@@ -68,13 +69,30 @@ export function printPlan(plan, card, log = console.log) {
   log(plan.problems.length ? `PROBLEMS — will not apply:\n${plan.problems.map((p) => `  • ${p}`).join("\n")}` : "No problems.");
 }
 
-/** A pair whose Yellow Logo leg landed on an earlier run but whose White leg did not. */
+/**
+ * A pair interrupted on an earlier run. Two cases, both finished with the SAME
+ * ids so nothing is applied twice:
+ *   • the Yellow Logo cell carries this run's debit id (relMv / lastRelMv) but
+ *     its ledger row was never written (a crash between the cell transaction
+ *     and the row): re-calling the writer with that id takes its resume path,
+ *     which writes the row from the cell's own relBefore;
+ *   • the debit row exists but the White credit does not.
+ * The credit quantity always comes from the debit row (Sonnet review, #1033).
+ */
 async function finishHalfDonePairs(db, state, { nowIso, log }) {
   const done = [];
   for (const [loc, { yl }] of Object.entries(state.stock)) {
-    for (const sizeKey of Object.keys(cells(yl))) {
+    for (const [sizeKey, cell] of Object.entries(cells(yl))) {
       const ids = moveIds(loc, sizeKey);
-      const debit = await val(db, `stock_movements/${ids.debit}`);
+      let debit = await val(db, `stock_movements/${ids.debit}`);
+      if (!debit && (cell.relMv === ids.debit || cell.lastRelMv === ids.debit)) {
+        const q = Number(cell.relBefore) - Number(cell.qty);
+        if (!(q > 0)) throw new Error(`half-done debit ${ids.debit}: cannot tell its quantity (relBefore ${cell.relBefore}, qty ${cell.qty})`);
+        const r = await applyMovementAdmin(db, { type: "adjustment", from: loc, productId: YL, size: sizeKey.replace(/_/g, "."), sizeKey, qty: q, movementId: ids.debit, actor: ACTOR, reason: REASON_MOVE, link: { pairedWith: ids.credit } }, { nowIso });
+        if (!r.ok) throw new Error(`could not finish the Yellow Logo leg ${ids.debit}: ${r.reason}`);
+        debit = await val(db, `stock_movements/${ids.debit}`);
+        log(`finished the ledger row of half-done debit ${loc} ${debit.size} −${debit.qty}`);
+      }
       if (!debit || (await val(db, `stock_movements/${ids.credit}`))) continue;
       const r = await applyMovementAdmin(db, { type: "adjustment", to: loc, productId: WHITE, size: debit.size, qty: debit.qty, movementId: ids.credit, actor: ACTOR, reason: REASON_MOVE, link: { pairedWith: ids.debit } }, { nowIso });
       if (!r.ok) throw new Error(`could not finish the White leg ${ids.credit}: ${r.reason}`);
@@ -85,7 +103,7 @@ async function finishHalfDonePairs(db, state, { nowIso, log }) {
   return done;
 }
 
-export async function run(db, { apply, nowIso, log = console.log }) {
+export async function run(db, { apply, nowIso, expect = null, log = console.log }) {
   let state = await readState(db);
   if (apply) {
     const finished = await finishHalfDonePairs(db, state, { nowIso, log });
@@ -96,6 +114,12 @@ export async function run(db, { apply, nowIso, log = console.log }) {
   printPlan(plan, card, log);
   if (plan.problems.length) return { applied: false, refused: plan.problems, plan };
   if (!apply) return { applied: false, dryRun: true, plan, card };
+  // The branch is decided on LIVE Central stock, which refills draw from all
+  // day. The apply must name the branch and gap the dry run printed; any drift
+  // refuses, so (c) never silently becomes (a) or (b) (Sonnet review, #1033).
+  if (!expect || expect.branch !== plan.central.branch || Number(expect.gap) !== plan.central.gap) {
+    return { applied: false, refused: [`Central has moved since the dry run: now branch (${plan.central.branch}), gap ${plan.central.gap}; the apply named branch (${expect?.branch ?? "?"}), gap ${expect?.gap ?? "?"}. Re-run the dry run.`], plan };
+  }
 
   const written = [];
   const stop = (why) => ({ applied: "partial", stoppedAt: why, written, plan });
@@ -123,20 +147,37 @@ export async function run(db, { apply, nowIso, log = console.log }) {
     for (const [k, rec] of Object.entries(fresh.records)) {
       if (!rec || rec.staleAt) continue;
       const m = plan.moves.find((x) => x.loc === "central" && k.endsWith(`::${x.sizeKey}`));
+      if (!m) continue;   // only a cell this run changed
       const base = `${COUNT_ROOT}/counted/central/${fresh.session.sessionId}/${k}`;
       upd[`${base}/staleAt`] = nowIso;
-      upd[`${base}/staleDelta`] = m ? (k.startsWith(`${WHITE}::`) ? m.qty : -m.qty) : 0;
-      upd[`${base}/staleMovementId`] = m ? (k.startsWith(`${WHITE}::`) ? m.credit : m.debit) : null;
+      upd[`${base}/staleDelta`] = k.startsWith(`${WHITE}::`) ? m.qty : -m.qty;
+      upd[`${base}/staleMovementId`] = k.startsWith(`${WHITE}::`) ? m.credit : m.debit;
       staled.push(k);
     }
     if (staled.length) await db.ref().update(upd);
   }
-  const check = await verify(db, { plan, before: state });
+  const check = await verify(db, { plan, before: state, startedIso: nowIso });
   return { applied: true, written, staled, verify: check, plan, card: await countCard(db) };
 }
 
+/** Net network effect of non-run ledger rows on the two products since `sinceIso` (ts index, minutes wide). */
+async function staffDelta(db, sinceIso) {
+  const rows = (await db.ref("stock_movements").orderByChild("ts").startAt(sinceIso).once("value")).val() || {};
+  let delta = 0, n = 0;
+  for (const [id, m] of Object.entries(rows)) {
+    if (!m || (m.productId !== YL && m.productId !== WHITE) || id.startsWith("af1fix20261129_") || !(m.ts >= sinceIso)) continue;
+    const q = Number(m.qty) || 0;
+    n += 1;
+    if (m.type === "sold" || m.type === "write_off" || m.type === "refusal_writeoff" || m.type === "web_not_found") delta -= q;
+    else if (m.type === "received" || m.type === "return" || m.type === "web_found") delta += q;
+    else if (m.type === "adjustment") delta += m.to ? q : -q;
+    // transfers stay inside the network (in_transit is a location here)
+  }
+  return { delta, rows: n };
+}
+
 /** Re-read only the touched cells, then the two products' nodes for the totals. */
-export async function verify(db, { plan, before }) {
+export async function verify(db, { plan, before, startedIso }) {
   const problems = [], notes = [];
   const cellQty = async (loc, pid, k) => { const c = await val(db, `stock/${loc}/${pid}/${k}`); return c && typeof c.qty === "number" ? c.qty : 0; };
   for (const m of plan.moves) {
@@ -157,8 +198,14 @@ export async function verify(db, { plan, before }) {
   let after = 0;
   for (const loc of Object.keys(before.stock)) after += total(await val(db, `stock/${loc}/${YL}`)) + total(await val(db, `stock/${loc}/${WHITE}`));
   const change = after - plan.totals.before;
-  if (change !== plan.totals.change) notes.push(`network total changed by ${change}, planned ${plan.totals.change}: the difference is sales/moves by staff during the run`);
-  return { ok: problems.length === 0, problems, notes, networkBefore: plan.totals.before, networkAfter: after, change, centralWhite: total(await val(db, `stock/central/${WHITE}`)), centralYl: yCentral };
+  // Staff keep trading during the run: every other ledger row on the two
+  // products since the run began explains part of the change. Whatever is
+  // left unexplained is a real problem (a missing or doubled leg).
+  const staff = await staffDelta(db, startedIso);
+  const unexplained = change - plan.totals.change - staff.delta;
+  if (staff.rows) notes.push(`${staff.rows} staff movement(s) on the two products during the run (net ${staff.delta})`);
+  if (unexplained !== 0) problems.push(`network total changed by ${change}; planned ${plan.totals.change}, staff ${staff.delta}: ${unexplained} unexplained`);
+  return { ok: problems.length === 0, problems, notes, networkBefore: plan.totals.before, networkAfter: after, change, unexplained, centralWhite: total(await val(db, `stock/central/${WHITE}`)), centralYl: yCentral };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -168,7 +215,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const db = admin.database();
   const offset = (await val(db, ".info/serverTimeOffset")) || 0;
   const nowIso = new Date(Date.now() + offset).toISOString();
-  const r = await run(db, { apply: process.argv.includes("--apply"), nowIso });
+  const arg = (k) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : undefined; };
+  const expect = arg("--expect-branch") ? { branch: arg("--expect-branch"), gap: Number(arg("--expect-gap")) } : null;
+  const r = await run(db, { apply: process.argv.includes("--apply"), nowIso, expect });
   console.log(JSON.stringify({ applied: r.applied, refused: r.refused, stoppedAt: r.stoppedAt, written: r.written?.length, verify: r.verify }, null, 2));
   process.exit(r.refused || r.stoppedAt || (r.verify && !r.verify.ok) ? 1 : 0);
 }

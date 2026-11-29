@@ -7,6 +7,7 @@ import { run, readState } from "./apply.mjs";
 const require = createRequire(import.meta.url);
 const { makeFakeDb } = require("../../functions/test/helpers/fake-rtdb.cjs");
 const NOW = "2026-11-29T08:00:00.000Z";
+const EXPECT = { branch: "c", gap: 75 - 121 };   // the dry run of world()
 const c = (qty, v = 1) => ({ qty, v, mv: "m0", lastType: "received" });
 
 // A small network shaped like the live one: Central holds Yellow Logo that is
@@ -62,7 +63,7 @@ describe("apply", () => {
   it("moves Yellow Logo onto White everywhere, keeps the 3 genuine pairs, reverses the 16, total −16", async () => {
     const db = makeFakeDb(world());
     const before = sumAll(db);
-    const r = await run(db, { apply: true, nowIso: NOW, log: () => {} });
+    const r = await run(db, { apply: true, nowIso: NOW, expect: EXPECT, log: () => {} });
     expect(r.applied).toBe(true);
     expect(r.verify).toMatchObject({ ok: true, problems: [], notes: [], centralYl: 0, change: -16 });
     expect(sumAll(db)).toBe(before - 16);
@@ -84,9 +85,9 @@ describe("apply", () => {
 
   it("a rerun writes nothing more (idempotent ids, plan now empty)", async () => {
     const db = makeFakeDb(world());
-    await run(db, { apply: true, nowIso: NOW, log: () => {} });
+    await run(db, { apply: true, nowIso: NOW, expect: EXPECT, log: () => {} });
     const snap = JSON.stringify(db.state.root.stock);
-    const r2 = await run(db, { apply: true, nowIso: NOW, log: () => {} });
+    const r2 = await run(db, { apply: true, nowIso: NOW, expect: EXPECT, log: () => {} });
     expect(r2.applied).toBe(true);
     expect(r2.written).toEqual([]);
     expect(JSON.stringify(db.state.root.stock)).toBe(snap);
@@ -99,7 +100,7 @@ describe("apply", () => {
     await applyMovementAdmin(db, { type: "adjustment", from: "central", productId: YL, size: "3", qty: 9, movementId: "af1fix20261129_yl_central_3", actor: "x", reason: "t", expectQty: 9 }, { nowIso: NOW });
     const before = sumAll(db);
     expect(before).toBe(sumAll(makeFakeDb(world())) - 9);
-    const r = await run(db, { apply: true, nowIso: NOW, log: () => {} });
+    const r = await run(db, { apply: true, nowIso: NOW, expect: EXPECT, log: () => {} });
     expect(r.applied).toBe(true);
     expect(q(db, "central", WHITE, "3")).toBe(20);   // 11 + the 9 from the half-done pair
     expect(r.verify).toMatchObject({ ok: true, change: -16 });
@@ -113,7 +114,7 @@ describe("apply", () => {
       if (a[0] !== `stock/central/${YL}/6`) return real;
       return { ...real, transaction: (fn) => { db.state.root.stock.central[YL][6].qty = 34; return real.transaction(fn); }, once: real.once.bind(real) };
     } };
-    const r = await run(racing, { apply: true, nowIso: NOW, log: () => {} });
+    const r = await run(racing, { apply: true, nowIso: NOW, expect: EXPECT, log: () => {} });
     expect(r.applied).toBe("partial");
     expect(r.stoppedAt).toMatch(/Yellow Logo central 6/);
   });
@@ -129,7 +130,7 @@ describe("apply", () => {
     const w = world();
     w.settings.hubSneakerCount.counted = { central: { s1: { [`${WHITE}::3`]: { actual: 11, at: 1 } } } };
     const db = makeFakeDb(w);
-    const r = await run(db, { apply: true, nowIso: NOW, log: () => {} });
+    const r = await run(db, { apply: true, nowIso: NOW, expect: EXPECT, log: () => {} });
     expect(r.staled).toEqual([`${WHITE}::3`]);
     expect(db.state.root.settings.hubSneakerCount.counted.central.s1[`${WHITE}::3`]).toMatchObject({ staleAt: NOW, staleDelta: 9 });
   });
@@ -139,8 +140,93 @@ describe("apply", () => {
     w.stock_movements[POS2_ADD_IDS[3]].productId = YL;
     const db = makeFakeDb(w);
     const snap = JSON.stringify(db.state.root);
-    const r = await run(db, { apply: true, nowIso: NOW, log: () => {} });
+    const r = await run(db, { apply: true, nowIso: NOW, expect: EXPECT, log: () => {} });
     expect(r.applied).toBe(false);
     expect(JSON.stringify(db.state.root)).toBe(snap);
   });
+
+  it("refuses when Central moved since the dry run (branch or gap differs)", async () => {
+    const db = makeFakeDb(world());
+    const snap = JSON.stringify(db.state.root);
+    const r = await run(db, { apply: true, nowIso: NOW, expect: { branch: "c", gap: -45 }, log: () => {} });
+    expect(r.applied).toBe(false);
+    expect(r.refused.join(" ")).toMatch(/moved since the dry run/);
+    expect(JSON.stringify(db.state.root)).toBe(snap);
+    expect((await run(db, { apply: true, nowIso: NOW, log: () => {} })).applied).toBe(false);   // no expectation named
+  });
+
+  it("finishes a debit whose cell landed but whose ledger row did not (crash in the writer)", async () => {
+    const w = world();
+    // The writer's own in-flight stamp: cell already debited 35 → 0, row missing.
+    w.stock.central[YL][6] = { qty: 0, v: 2, mv: "af1fix20261129_yl_central_6", relMv: "af1fix20261129_yl_central_6", relBefore: 35, lastType: "adjustment" };
+    const db = makeFakeDb(w);
+    // The dry run in this state sees the 35 missing from Central.
+    expect((await run(db, { apply: false, nowIso: NOW, log: () => {} })).plan.central.gap).toBe(75 - 35 - 121);
+    // The apply first finishes the half-done pair (35 back onto White), then
+    // the Central figure no longer matches that dry run, so it stops there.
+    const r1 = await run(db, { apply: true, nowIso: NOW, expect: { branch: "c", gap: 75 - 35 - 121 }, log: () => {} });
+    expect(r1.applied).toBe(false);
+    expect(q(db, "central", WHITE, "6")).toBe(35);
+    // A fresh dry run shows the true figure, and the apply then completes.
+    expect((await run(db, { apply: false, nowIso: NOW, log: () => {} })).plan.central.gap).toBe(75 - 121);
+    const r = await run(db, { apply: true, nowIso: NOW, expect: EXPECT, log: () => {} });
+    expect(r.applied).toBe(true);
+    expect(db.state.root.stock_movements.af1fix20261129_yl_central_6).toMatchObject({ qty: 35, from: "central", productId: YL });
+    expect(q(db, "central", WHITE, "6")).toBe(35);
+    expect(sumAll(db)).toBe(sumAll(makeFakeDb(world())) - 16);
+  });
+
+  it("a staff sale during the run is explained; verify stays ok", async () => {
+    const db = makeFakeDb(world());
+    let sold = false;
+    const selling = { ref(...a) {
+      const real = db.ref(...a);
+      if (a[0] !== "locations" || sold) return real;
+      return { ...real, once: async (e) => {
+        if (db.state.root.stock_movements.af1fix20261129_white_central_3 && !sold) {
+          sold = true;
+          db.state.root.stock.hub1[WHITE][4].qty -= 1;
+          db.state.root.stock_movements.sale1 = { type: "sold", productId: WHITE, from: "hub1", size: "4", qty: 1, ts: "2026-11-29T08:00:01.000Z" };
+        }
+        return real.once(e);
+      } };
+    } };
+    // trigger the sale between apply and verify by reading locations again
+    const r = await run(selling, { apply: true, nowIso: NOW, expect: EXPECT, log: () => {} });
+    await selling.ref("locations").once("value");
+    const { verify } = await import("./apply.mjs");
+    const v = await verify(db, { plan: r.plan, before: await (await import("./apply.mjs")).readState(makeFakeDb(world())), startedIso: NOW });
+    expect(v.unexplained).toBe(0);
+    expect(v.ok).toBe(true);
+  });
+
+  it("the count-card prefix read uses a real key range", async () => {
+    const w = world();
+    w.settings.hubSneakerCount.counted = { central: { s1: { [`${WHITE}::3`]: { actual: 11, at: 1 }, [`${WHITE}::10`]: { actual: 20, at: 1 }, ["p1777979694048::3"]: { actual: 1, at: 1 } } } };
+    const db = makeFakeDb(w);
+    const ranged = { ref(...a) {
+      const real = db.ref(...a);
+      return { ...real, orderByKey() {
+        const r = {};
+        const qy = { startAt(k) { r.s = k; return qy; }, endAt(k) { r.e = k; return qy; }, async once() {
+          const v = (await real.once()).val() || {};
+          const hit = Object.entries(v).filter(([k]) => k >= r.s && k <= r.e);
+          return { val: () => (hit.length ? Object.fromEntries(hit) : null) };
+        } };
+        return qy;
+      } };
+    } };
+    const { countCard } = await import("./apply.mjs");
+    expect(Object.keys((await countCard(ranged)).records).sort()).toEqual([`${WHITE}::10`, `${WHITE}::3`]);
+  });
+
+  it("only a cell this run changed is staled on the count card", async () => {
+    const w = world();
+    w.settings.hubSneakerCount.counted = { central: { s1: { [`${WHITE}::10`]: { actual: 20, at: 1 } } } };
+    const db = makeFakeDb(w);
+    const r = await run(db, { apply: true, nowIso: NOW, expect: EXPECT, log: () => {} });
+    expect(r.staled).toEqual([]);
+    expect(db.state.root.settings.hubSneakerCount.counted.central.s1[`${WHITE}::10`].staleAt).toBeUndefined();
+  });
 });
+
