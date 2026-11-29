@@ -199,13 +199,19 @@ async function claim(db, pid, uid, nowMs) {
   return { item, prev };
 }
 
+// The item's AI photo — what the card shows and Approve approves. A rejected AI photo clears exactly these.
+const AI_PHOTO_FIELDS = Object.freeze(["generatedUrl", "generatedPath", "currentGen", "plateId", "boxInOriginal", "boxUsed"]);
+
 /** Give the item back: this run's request cleared, a plain note left. Never throws. */
-async function release(db, pid, claimAt, nowMs, reason) {
+// aiRejected (the fidelity gate, 29 Nov 2026): the item falls back to the APP photo — its AI photo pointers are
+// cleared (its generation history is kept) — and is marked "AI photo rejected" with the reason.
+async function release(db, pid, claimAt, nowMs, reason, { aiRejected = false, fidelity = null } = {}) {
   try {
     await db.ref(`${core.ITEMS}/${pid}`).transaction((cur) => {
       if (!cur) return null;
       if (!cur.generateRequest || cur.generateRequest.at !== claimAt) return undefined;
-      const next = { ...cur, lastAttempt: { at: nowMs, failed: true, reason } };
+      const next = { ...cur, lastAttempt: { at: nowMs, failed: true, reason, ...(aiRejected ? { aiRejected: true, ...(fidelity ? { fidelity: JSON.parse(JSON.stringify(fidelity)) } : {}) } : {}) } };
+      if (aiRejected) for (const k of AI_PHOTO_FIELDS) delete next[k];
       delete next.generateRequest;
       return next;
     });
@@ -334,7 +340,7 @@ async function studioGenerate(db, { pid, method, provider }, uid, deps, emit = (
       : status === 429 || status === 503 ? "the photo service is busy — tap Generate again"
       : status === 504 ? `${who} took too long and the connection was closed — it may still have been charged; tap Generate to try again`
       : "the photo could not be made — tap Generate again";
-    await release(db, pid, t0, now(), reason);
+    await release(db, pid, t0, now(), reason, { aiRejected: !!e.aiRejected, fidelity: e.fidelity || null });
     console.error(`newArrivalsStudio: ${pid} failed${e.paid ? " AFTER the image was made" : ""} — ${e.message}`);
     // What the call cost is counted in the spend even though no photo landed:
     // the whole image when it was made and lost (paid), else its prompt tokens.

@@ -110,6 +110,8 @@ export function generationEntry(res, { at, cost, model, reason, code = null, dra
     // The Style Kit that drove it (Catalogue, 20 Nov 2026), the drift check's answer, and the cut-out fallback.
     ...(res.styleKit ? { styleKit: res.styleKit } : {}),
     ...(res.drift ? { drift: res.drift } : {}),
+    // The fidelity gate's verdict (29 Nov 2026): pass, whether it took the one retry, and each attempt's check.
+    ...(res.fidelity ? { fidelity: res.fidelity } : {}),
     ...(res.driftFallback ? { driftFallback: res.driftFallback } : {}),
     // Footwear: placed on the fixed plate by code (true) or kept as Gemini made it (false); Gemini's own photo beside it.
     ...(res.corrected !== undefined ? { corrected: !!res.corrected } : {}),

@@ -6,7 +6,7 @@
 // FAIL-OPEN BY DESIGN: if the check itself cannot run (network, quota, an
 // unreadable answer) the photo is NOT treated as drifted — the check never
 // costs Junid a second paid generation on a guess. `checked:false` says so.
-import { DRIFT_MODEL, DRIFT_PROMPT, parseDriftAnswer, GARMENT_CHECK_PROMPT, parseGarmentAnswer } from "./style-kit-catalogue.mjs";
+import { DRIFT_MODEL, DRIFT_PROMPT, parseDriftAnswer, GARMENT_CHECK_PROMPT, parseGarmentAnswer, FIDELITY_MODEL, FIDELITY_CHECK_PROMPT, parseFidelityAnswer } from "./style-kit-catalogue.mjs";
 
 const small = async (sharp, buf) => sharp(buf).rotate().resize(768, 768, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer();
 
@@ -40,5 +40,37 @@ export async function checkDrift({ original, generated }, { apiKey, sharp, fetch
     return { checked: true, drift: v.drift, issues: v.issues, usage: j?.usageMetadata || null, ...(garment ? { faults: v.faults } : {}) };
   } catch (e) {
     return { checked: false, drift: false, issues: `drift check failed (${String(e?.message || e).slice(0, 80)})`, usage: null };
+  }
+}
+
+/**
+ * THE FIDELITY GATE'S CHECK (Junid, 29 Nov 2026): source vs generated → a fixed JSON verdict.
+ * → { checked, pass, fields, failed, reason, usage }. checked:false when the call could not be made or read —
+ * the GATE decides what that means (it is NOT a pass: automated or not at all).
+ */
+export async function checkFidelity({ original, generated }, { apiKey, sharp, fetchImpl = fetch, model = FIDELITY_MODEL, timeoutMs = 45_000, name = "" } = {}) {
+  if (!apiKey || !original || !generated) return { checked: false, pass: false, reason: "no key or photo for the check", usage: null };
+  try {
+    const [a, b] = await Promise.all([small(sharp, original), small(sharp, generated)]);
+    const body = {
+      contents: [{ parts: [
+        { text: FIDELITY_CHECK_PROMPT },
+        ...(name ? [{ text: `The item is sold as: ${String(name).slice(0, 120)}.` }] : []),
+        { text: "IMAGE 1 — the real item:" }, { inline_data: { mime_type: "image/jpeg", data: a.toString("base64") } },
+        { text: "IMAGE 2 — the AI studio photo:" }, { inline_data: { mime_type: "image/jpeg", data: b.toString("base64") } },
+      ] }],
+      generationConfig: { responseMimeType: "application/json", temperature: 0, thinkingConfig: { thinkingBudget: 0 } },
+    };
+    const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) return { checked: false, pass: false, reason: `fidelity check HTTP ${res.status}`, usage: null };
+    const j = await res.json();
+    const v = parseFidelityAnswer((j?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join(""));
+    if (!v) return { checked: false, pass: false, reason: "fidelity check answer unreadable", usage: j?.usageMetadata || null };
+    return { checked: true, ...v, usage: j?.usageMetadata || null };
+  } catch (e) {
+    return { checked: false, pass: false, reason: `fidelity check failed (${String(e?.message || e).slice(0, 80)})`, usage: null };
   }
 }
