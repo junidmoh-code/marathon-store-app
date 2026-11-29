@@ -491,7 +491,7 @@ test("a hoodie's prompt carries the garment finish; the record names the layers 
   assert.deepEqual(gen.layers, { garmentFinish: true });
   assert.equal(gen.promptVersion, "baseline-2026-10-02+garmentFinish (studio-2026-10-04.1)");
   const call = w.calls.find((c) => c[0] === "image");
-  assert.match(call[3][0].text, /FRESHLY STEAMED AND PRESSED/);
+  assert.match(call[3][0].text, /FRESHLY STEAMED:/);
   const log = (await w.db.ref(`${core.GENLOG}/${out.code}`).once()).val();
   assert.ok(log.measurements && log.measurements.noise && log.measurements.background, "numbers for the weekly report");
   assert.ok(gen.measurements);
