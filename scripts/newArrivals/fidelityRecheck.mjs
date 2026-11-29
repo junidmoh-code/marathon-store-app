@@ -121,7 +121,8 @@ let rejected = 0;
 for (const x of failed) {
   const reason = `AI photo rejected — ${x.check.reason || "it changed the product"}; the app photo is used`;
   const res = await db.ref(`${ROOT}/items/${x.pid}`).transaction((cur) => {
-    if (!cur) return undefined;
+    // The first call can see an empty local cache: returning it unchanged lets the transaction retry with the server's copy.
+    if (cur === null) return null;
     // Only the photo that was checked, still waiting for approval, with no generation running.
     if (cur.generatedUrl !== x.generatedUrl || !LANES.includes(cur.status) || cur.generateRequest) return undefined;
     const next = { ...cur };
