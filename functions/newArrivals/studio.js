@@ -7,8 +7,8 @@
 // TWO ENGINES, one interface: Gemini (the default) or OpenAI's gpt-image-1,
 // picked per item on the card. Same prompt, same process; never blended.
 //
-// One tap = one generation, then THE FIDELITY GATE (Junid, 29 Nov 2026): one check against the source; a failed
-// photo gets ONE automatic retry; failed again → "AI photo rejected", the app photo is used.
+// One tap = ONE Gemini call from the ORIGINAL photo, no automatic check, no automatic retry: Junid approves every
+// photo himself (29 Nov 2026 evening — #1037's fidelity gate is off the generation path, docs/steam-live-path.md).
 //
 // The generation code is studio/*.mjs (ES modules, loaded on first use). The
 // plates and references are Junid's own photos, read from Storage
@@ -203,7 +203,8 @@ async function claim(db, pid, uid, nowMs) {
 const AI_PHOTO_FIELDS = Object.freeze(["generatedUrl", "generatedPath", "currentGen", "plateId", "boxInOriginal", "boxUsed"]);
 
 /** Give the item back: this run's request cleared, a plain note left. Never throws. */
-// aiRejected (the fidelity gate, 29 Nov 2026): the item falls back to the APP photo — its AI photo pointers are
+// aiRejected (#1037's fidelity gate — NOTHING raises it on generation since 29 Nov 2026 evening, see
+// docs/steam-live-path.md; the branch is left inert): the item falls back to the APP photo — its AI photo pointers are
 // cleared (its generation history is kept) — and is marked "AI photo rejected" with the reason.
 // A rejected item goes back to the NEW lane (with its index): a "ready" item with no photo would show as a photo
 // waiting for approval that Approve refuses.

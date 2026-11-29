@@ -371,32 +371,36 @@ export function isGarment(product) {
   return p.category === "Clothing" || p.productType === "clothing";
 }
 
-// THE GARMENT PROMPT — FIDELITY FIRST (Junid, 29 Nov 2026, third brief). The steam-first wording of the morning
-// (no "never change the product") let Gemini replace "Renato pants brown 9160#" — a wide-leg khaki trouser with
-// button-flap pockets — with a slim, tapered cream trouser with slash pockets. Now the FIRST and governing rule is
-// that it is the SAME garment; steaming and hanging straight are two of the four things allowed to change.
-export const GARMENT_FIDELITY = [
-  "THE FIRST RULE — THE SAME GARMENT. The result shows exactly the garment in the GARMENT PHOTO, as a customer",
-  "would recognise it on the rail: the identical cut and silhouette (a wide leg stays wide, a straight leg",
-  "straight, a tapered leg tapered; a boxy top stays boxy), the identical width, length and proportions, the",
-  "identical waistband, pockets (the same number, type and position — a button-flap pocket stays a button-flap",
-  "pocket, a slash pocket a slash pocket), closures (fly, buttons, zips, snaps), drawstrings and their tips, seams,",
-  "panels, hems, logos, prints, labels and hardware. The colour is matched to the GARMENT PHOTO: the same colour",
-  "family and shade (a slight change of tone from the studio light is acceptable, a different colour is not).",
-  "Never a different, smarter, slimmer or more generic garment, and never an added detail — no pressed centre",
-  "crease, pocket, trim or seam the garment does not have.",
-  "ONLY FOUR THINGS MAY CHANGE: (1) the background — the BACKGROUND PLATE; (2) the lighting — soft studio light;",
-  "(3) steaming — the wrinkles, crumples and creases from packing and handling are removed so the fabric is",
-  "smooth; (4) the hang — straight and symmetrical on the hanger, waistband or shoulders level, legs or sleeves",
-  "falling straight. The result is a new photograph on the BACKGROUND PLATE, never the GARMENT PHOTO itself.",
+// THE STEAM (Junid, 29 Nov 2026, second brief): steaming is the PRIMARY instruction for every garment — the
+// first paragraph of the prompt, not a footnote. The 28 Nov photos copied the staff photo's creases because the
+// old wording ("keep … textures exactly", "if unsure, keep it") told the model to copy the fabric as photographed.
+// Restored 29 Nov 2026 evening (docs/steam-live-path.md): #1037 had replaced it with a "fidelity first" paragraph
+// ("reproduce … exactly"), and the live regenerates copied every crease again. Junid's rule stands: wrinkles and
+// handling creases removed; sewn pleats, seams, hems, pockets, drawstrings, straps, logos, hardware kept; nothing
+// added; colour shifts acceptable.
+export const GARMENT_STEAM = [
+  "THE MAIN JOB — STEAM THE GARMENT. The garment must look freshly steamed and pressed: every visible wrinkle,",
+  "crumple and crease from handling is removed and the fabric is smooth. The GARMENT PHOTO shows the garment",
+  "creased from being packed, folded and hung — those creases are NOT part of the garment. Do NOT copy the fabric",
+  "as it is photographed: redraw every panel of it smooth and flat, the way it looks straight off a professional",
+  "steamer — no folds, no crumpling, no bunching, no diagonal pull lines, no creases across the legs, knees,",
+  "sleeves or body. The garment hangs straight and symmetrical on the hanger: waistband or shoulders level, legs",
+  "or sleeves falling straight down and parallel, hems level. A result whose fabric still shows the creases of",
+  "the GARMENT PHOTO is a failure — and so is returning the GARMENT PHOTO itself or a lightly edited copy of it:",
+  "the result is a NEW photograph, the garment re-rendered steamed on the BACKGROUND PLATE.",
 ].join(" ");
 export const GARMENT_KEEP = [
+  "WHAT STAYS: sewn pleats, seams, hems, pockets, drawstrings, straps, logos and hardware stay as they are on the",
+  "garment, in the same place; nothing is added. Everything else about the fabric is steamed smooth. A seam (a",
+  "knee panel seam across the leg, a side seam) stays as ONE clean, straight stitched line with smooth, flat",
+  "fabric right up to it on both sides: any crumpling, puckering or folds beside a seam, at the knees or at the",
+  "hem are handling creases and are steamed out.",
   "FULL FRAME: one photograph filling the whole frame with the house background edge to edge — never a white or",
   "light card, border, letterbox or a cut-out pasted onto a background, and no rectangle, guide line or text.",
   "LIGHT: soft studio light matching the house-style Marathon wall, with a subtle soft shadow of the garment on the wall.",
 ].join(" ");
-/** For a single-paragraph slot (Style Kit clothing kits, the Shopify publisher): fidelity first, then the frame. */
-export const GARMENT_FINISH = `${GARMENT_FIDELITY} ${GARMENT_KEEP}`;
+/** For a single-paragraph slot (Style Kit clothing kits, the Shopify publisher): the steam first, then what stays. */
+export const GARMENT_FINISH = `${GARMENT_STEAM} ${GARMENT_KEEP}`;
 
 // The faults the check may name. "product" and "colour" are the drift check's; the rest are Junid's 21 Nov list.
 export const GARMENT_FAULTS = Object.freeze(["product", "colour", "lines", "wrinkles", "tilt"]);
@@ -453,11 +457,10 @@ export function garmentFixNote(faults) {
   return `FIX FROM THE LAST ATTEMPT (it failed the quality check): ${fs.map((f) => FIX_TEXT[f]).join("; ")}.`;
 }
 
-// ── THE FIDELITY GATE (Junid, 29 Nov 2026, third brief) ─────────────────────
-// After every generated photo, ONE cheap vision call compares the source photo with the result and answers in
-// fixed JSON. Allowed: background, lighting, steaming (wrinkles gone), hanging straight, a slight tone shift.
-// Anything else is a fail. Failed → one more generation told the reason → failed again → "AI photo rejected",
-// the app photo is used and the bad image is never shown as approvable.
+// ── THE FIDELITY CHECK (29 Nov 2026) — MANUAL TOOL ONLY ──────────────────────
+// One cheap vision call compares the source photo with a result and answers in fixed JSON. It is NOT run on
+// generation any more (docs/steam-live-path.md: one tap = one Gemini call, Junid approves by hand); only the
+// manual scripts/newArrivals/fidelityRecheck.mjs uses it.
 export const FIDELITY_MODEL = "gemini-3.7-flash";
 export const FIDELITY_FIELDS = Object.freeze(["silhouette", "pockets", "closures", "details", "colourFamily"]);
 export const FIDELITY_CHECK_PROMPT = [
@@ -499,18 +502,4 @@ export function parseFidelityAnswer(text) {
   const verdict = val(j.verdict);
   const pass = failed.length === 0 && verdict !== false;
   return { pass, fields, failed: pass ? [] : (failed.length ? failed : ["details"]), reason: String(j.reason || "").slice(0, 240) };
-}
-
-const FIDELITY_FIX_WORDS = Object.freeze({
-  silhouette: "the CUT AND SILHOUETTE changed — keep the exact fit, leg/sleeve width, length and proportions of the GARMENT PHOTO",
-  pockets: "the POCKETS changed — the same number, type and position of pockets as the GARMENT PHOTO",
-  closures: "the CLOSURES changed — the same waistband, fly, buttons, zips and drawstrings as the GARMENT PHOTO, none added or removed",
-  details: "the DETAILS changed — the same seams, panels, hems, logos, prints and hardware as the GARMENT PHOTO, and nothing added (no pressed crease, pocket, seam or trim it does not have)",
-  colourFamily: "the COLOUR changed — match the colour family and shade of the GARMENT PHOTO",
-});
-/** The note the one retry is given: the check's reason and the fields that failed. Pure. */
-export function fidelityFixNote(check) {
-  if (!check || check.pass) return null;
-  const parts = (check.failed || []).map((f) => FIDELITY_FIX_WORDS[f]).filter(Boolean);
-  return `FIX FROM THE LAST ATTEMPT — it was rejected as a DIFFERENT item${check.reason ? ` (${check.reason})` : ""}: ${parts.join("; ")}. This time it is exactly the garment in the GARMENT PHOTO.`;
 }

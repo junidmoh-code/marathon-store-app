@@ -11,7 +11,7 @@
 // Both callers spread studioKitDeps(...) into the deps they already pass.
 import sharp from "sharp";
 import { resolveKit, MAX_REFS_SENT } from "../../lib/style-kit-catalogue.mjs";
-import { checkDrift, checkFidelity } from "../../lib/style-kit-drift.mjs";
+import { checkDrift } from "../../lib/style-kit-drift.mjs";
 
 export const STYLE_KIT_PATH = "aiAssistant/styleKit";
 
@@ -27,7 +27,5 @@ export function studioKitDeps({ db, apiKey, fetchBytes, log = () => {} }) {
     },
     // { garment: true } — a clothing item: the same call also checks lines, wrinkles, tilt and colour (21 Nov 2026).
     driftCheck: (original, generated, { garment = false } = {}) => checkDrift({ original, generated }, { apiKey, sharp, garment }),
-    // THE FIDELITY GATE (29 Nov 2026): source vs generated, a fixed JSON verdict (studio.fidelityGate decides).
-    fidelityCheck: (original, generated, { name = "" } = {}) => checkFidelity({ original, generated }, { apiKey, sharp, name }),
   };
 }
