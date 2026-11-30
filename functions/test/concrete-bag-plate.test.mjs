@@ -291,7 +291,7 @@ test("test: clothing sample from the campaign; paused generation refuses; a name
   assert.deepEqual(Object.keys(db.state.root.products.t1).sort(), ["categoryKey", "name", "photoUrl"]);
 });
 
-test("greyMatte: an enclosed gap a little brighter than the edges (a bag's handle loop) is background; a small silver badge stays", async () => {
+test("greyMatte range (standing products only): an enclosed gap a little brighter than the edges (a bag's handle loop) is background; a small silver badge stays", async () => {
   const sharp = (await import("sharp")).default;
   const cu = await import("../newArrivals/studio/cutout.mjs");
   const W = 400, H = 400, ch = 3, px = Buffer.alloc(W * H * ch);
@@ -308,7 +308,9 @@ test("greyMatte: an enclosed gap a little brighter than the edges (a bag's handl
   paint(150, 80, 250, 95, [80, 82, 60]);     // handle top: the loop encloses (165..235, 95..200)
   paint(190, 250, 210, 262, [232, 232, 236]); // a small silver badge on the body
   const png = await sharp(px, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
-  const { data } = await sharp(await cu.greyMatte(png)).raw().toBuffer({ resolveWithObject: true });
+  const { data } = await sharp(await cu.greyMatte(png, { range: true })).raw().toBuffer({ resolveWithObject: true });
+  const plain = (await sharp(await cu.greyMatte(png)).raw().toBuffer({ resolveWithObject: true })).data;
+  assert.equal(plain[(150 * W + 200) * 4 + 3], 255, "without range (shoes, garments, sets) the old tight rule: the brighter gap is kept");
   const a = (x, y) => data[(y * W + x) * 4 + 3];
   assert.ok(a(200, 150) <= 96, "the handle gap is background");
   assert.equal(a(200, 300), 255, "the body stays");

@@ -157,7 +157,7 @@ export function toeDirection(piece) {
  * Grey enclosed by the product (`hole`) is removed in a second pass.
  * → RGBA PNG of the same size.
  */
-export async function greyMatte(buf, { step = 5, wide = 80, chroma = 14, hole = 7 } = {}) {
+export async function greyMatte(buf, { step = 5, wide = 80, chroma = 14, hole = 7, range = false } = {}) {
   const { data, info } = await sharp(buf).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const w = info.width, h = info.height, ch = info.channels;
   const bg = borderColour(data, w, h, ch);
@@ -204,7 +204,8 @@ export async function greyMatte(buf, { step = 5, wide = 80, chroma = 14, hole = 
   const lo = hist.map((hc) => (nb ? pct(hc, 0.01) - hole : bg[0] - hole)), hi = hist.map((hc) => (nb ? pct(hc, 0.99) + hole : bg[0] + hole));
   const inRange = (i) => { const o = i * ch; for (let c = 0; c < 3; c++) if (data[o + c] < lo[c] || data[o + c] > hi[c]) return false; return true; };
   const tight = (i) => off(i) <= hole;
-  const isHole = (i) => !background[i] && (tight(i) || (nb > 0 && inRange(i))) && near(i);
+  // Opt-in (`range`, Concrete's standing products only): a white sneaker or garment on light grey keeps the tight rule.
+  const isHole = (i) => !background[i] && (tight(i) || (range && nb > 0 && inRange(i))) && near(i);
   // A patch found only through the wider range must be a real gap (a handle loop), never a silver logo or badge.
   const rangeMin = Math.max(holeMin, Math.round(w * h * 0.004));
   for (let start = 0; start < w * h; start++) {
