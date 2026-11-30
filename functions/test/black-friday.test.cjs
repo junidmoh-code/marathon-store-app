@@ -574,3 +574,26 @@ test("the card row carries the house style of the shown AI photo (Junid, 30 Nov 
   assert.equal(core.houseStyleOf({ src: "upload" }), null);
   assert.equal(core.houseStyleOf(null), null);
 });
+
+test("Scheduling tab: max per window writes only brain/control/albumSize, 5–30; the brain view shows it", async () => {
+  const db = makeFakeDb();
+  await db.ref("bf_campaign_2026/brain/view").set({ at: 1, posted: 3 });
+  assert.equal((await _internals.brainView(db)).albumMax, null);
+  await assert.rejects(_internals.brainAlbumMax(db, 4, "u", 10), /Between 5 and 30/);
+  await assert.rejects(_internals.brainAlbumMax(db, 31, "u", 10), /Between 5 and 30/);
+  await assert.rejects(_internals.brainAlbumMax(db, 12.5, "u", 10), /Between 5 and 30/);
+  await _internals.brainAlbumMax(db, 20, "u", 10);
+  const c = (await db.ref("bf_campaign_2026/brain/control/albumSize").once("value")).val();
+  assert.deepEqual({ max: c.max, from: c.from, by: c.by }, { max: 20, from: 30, by: "u" });
+  assert.equal((await _internals.brainView(db)).albumMax, 20);
+});
+
+test("Posted rows carry the groups their last album reached — one read per album", async () => {
+  const db = makeFakeDb();
+  await db.ref("bf_campaign_2026/brain/albums/A1/groups").set([{ name: "Marathon Club 1", ok: true }, { name: "Marathon Club 2", ok: false }, { name: "Marathon Club 3", ok: true }]);
+  const v = { posted: [{ pid: "p1" }, { pid: "p2" }, { pid: "p3" }] };
+  await _internals.withPostedGroups(db, v, { p1: { album: "A1" }, p2: { album: "A1" }, p3: { at: 5 } });
+  assert.deepEqual(v.posted[0].postedGroups, ["Marathon Club 1", "Marathon Club 3"]);
+  assert.equal(v.posted[1].postedGroupsN, 2);
+  assert.equal(v.posted[2].postedGroups, undefined); // no album recorded: nothing invented
+});
