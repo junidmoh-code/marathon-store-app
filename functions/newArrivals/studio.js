@@ -49,6 +49,8 @@ const mods = () => (modsP ||= Promise.all([
   .catch((e) => { modsP = null; throw e; }));
 
 const val = async (db, path) => (await db.ref(path).once("value")).val();
+// Concrete's APPROVED fixed plate (studio/concrete.mjs), or null.
+const loadConcretePlate = async (db, bucket, which) => (await import("./studio/concrete.mjs")).loadApprovedPlate(db, bucket, which);
 const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
 
 // THE CLEANED INPUT (20 Nov 2026): the product cut out of its staff photo (the background-removal matte the
@@ -286,7 +288,7 @@ const atModelCall = (db, image) => async (...args) => {
   return image(...args);
 };
 
-async function studioGenerate(db, { pid, method, provider }, uid, deps, emit = () => {}) {
+async function studioGenerate(db, { pid, method, provider, style = "marathon" }, uid, deps, emit = () => {}) {
   // THE PAUSE SWITCH (Junid, 8 Oct): while generation is paused no image model is called, whoever taps.
   if (await pauseSwitch.isPaused(db, "generation")) throw new HttpsError("failed-precondition", pauseSwitch.PAUSED_MESSAGE);
   if (!core.PID_RE.test(String(pid || ""))) throw new HttpsError("invalid-argument", "Not a product id.");
@@ -313,9 +315,12 @@ async function studioGenerate(db, { pid, method, provider }, uid, deps, emit = (
     // THE ONE SHARED GENERATOR (20 Nov 2026): the same function Black Friday's Generate calls.
     res = await studio.generate({
       item: { ...item, pid }, product, genId, method: how, provider: engine, emit,
+      // Marathon (the house style as it is) or Concrete (the fixed Concrete plate — studio/concrete.mjs).
+      style: style === "concrete" ? "concrete" : "marathon",
       deps: {
         fetchBytes: deps.fetchBytes || fetchBytes,
         loadPlate: (kind) => loadRoleFile(bucket, compose.ROLES[kind].plate, compose.forModel),
+        loadConcretePlate: deps.loadConcretePlate || ((which) => loadConcretePlate(db, bucket, which)),
         loadReference: (kind) => (compose.ROLES[kind].reference ? loadRoleFile(bucket, compose.ROLES[kind].reference, compose.forModel) : null),
         libraryBox: (key) => libraryBox(bucket, key),
         loadExamples: (kind, { brand = null } = {}) => loadExamples(bucket, compose.forModel, brand),
@@ -450,7 +455,7 @@ const newArrivalsStudio = onCall(
     await na._internals.assertNewArrivalsAccess(request);
     const emit = request.acceptsStreaming && response ? (ev) => { response.sendChunk(ev); } : () => {};
     const d = request.data || {};
-    return studioGenerate(admin.database(), { pid: d.pid, method: d.method, provider: d.provider }, request.auth?.uid,
+    return studioGenerate(admin.database(), { pid: d.pid, method: d.method, provider: d.provider, style: d.style === "concrete" ? "concrete" : "marathon" }, request.auth?.uid,
       { bucket: admin.storage().bucket(BUCKET), apiKey: geminiApiKey.value(), openaiKey: openaiApiKey.value(), kit: true }, emit);
   },
 );
@@ -461,5 +466,5 @@ module.exports = {
   _internals: { exampleFiles, studioGenerate, claim, release, landed, usdZarToday, uploadImmutable, fetchBytes, mods },
   // The engine's pieces, shared with Black Friday's generator (functions/blackFriday/generate.js):
   // the same plates, references, brand boxes, prompt config, rate and pause switch — one house look.
-  engine: { mods, cutout: cutoutForStudio, fetchBytes, uploadImmutable, usdZarToday, atModelCall, loadRoleFile, loadExamples, libraryBox, generation, spec, prices, CONDITION_CLAUSE, BUCKET },
+  engine: { mods, loadConcretePlate, cutout: cutoutForStudio, fetchBytes, uploadImmutable, usdZarToday, atModelCall, loadRoleFile, loadExamples, libraryBox, generation, spec, prices, CONDITION_CLAUSE, BUCKET },
 };

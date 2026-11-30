@@ -18,6 +18,7 @@ import { correctFootwear } from "./correct.mjs";
 import sourcePhoto from "../sourcePhoto.cjs";
 import staging from "./staging.cjs";
 import { isGarment, GARMENT_STEAM, GARMENT_KEEP } from "../../lib/style-kit-catalogue.mjs";
+import { concreteGenerate, styleOf } from "./concrete.mjs";
 
 export const METHODS = Object.freeze(["full", "split"]);
 export const PROVIDERS = Object.freeze(["gemini", "openai"]);
@@ -311,7 +312,10 @@ export const SHARED_FINISH = "master-jpeg-q92";
 
 /** One photo for one product, whatever the card. `look`: a staging kind (staging.cjs) for a product with no
  *  New Arrivals plate; omitted, the product's own category decides (footwear / clothing → generateOne). */
-export async function generate({ item, product, genId, method = "full", provider = "gemini", look = null, input = "photo", placeNote = false, secondRef = null, deps, emit = () => {} }) {
+export async function generate({ item, product, genId, method = "full", provider = "gemini", look = null, input = "photo", placeNote = false, secondRef = null, style = "marathon", deps, emit = () => {} }) {
+  // CONCRETE (Junid, 30 Nov 2026): the fixed Concrete plate — Gemini only steams the garment onto white, code hangs
+  // it on the approved plate (concrete.mjs). Marathon (the default) is everything below, exactly as it was.
+  if (styleOf(style) === "concrete") return concreteGenerate({ item, product, genId, deps, emit });
   // THE STYLE KIT CATALOGUE (Junid, 20 Nov 2026): the kit for this product's catalogue category. A dedicated
   // kit with enabled reference photos (Caps, Perfumes, Bags, a sub-category …) drives the photo (generateKit);
   // a product that falls through to the house-style default keeps the request below, unchanged.

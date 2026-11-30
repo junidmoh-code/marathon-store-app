@@ -52,6 +52,8 @@
 /** The `style` values generateProductPhotos understands. */
 export const STYLE_WHITE = "white";
 export const STYLE_HOUSE = "house";
+/** The Concrete look (Junid, 30 Nov 2026): the fixed Concrete plate — not a preset, the LOOK chooser's other side. */
+export const STYLE_CONCRETE = "concrete";
 
 /**
  * The two presets, in the order they are offered. `costUSD` is the per-image
@@ -219,8 +221,10 @@ export function sanitiseNote(note) {
  * product on purpose, and the "skip anything already done" filter exists for
  * the unattended catalogue sweep, not for a deliberate tap.
  */
-export function buildGenerateRequest({ productId, style = STYLE_WHITE, note = "", engine = "auto", quality = "medium", sourceUrl = null }) {
+export function buildGenerateRequest({ productId, style = STYLE_WHITE, note = "", engine = "auto", quality = "medium", sourceUrl = null, look = "marathon" }) {
   if (!productId) throw new Error("buildGenerateRequest needs a productId");
+  // CONCRETE: one fixed path (the steam prompt + the approved plate) — no preset, engine or note applies.
+  if (look === STYLE_CONCRETE) return { productIds: [productId], reprocess: true, quality, style: STYLE_CONCRETE, ...(sourceUrl ? { sourceUrl } : {}) };
   const clean = sanitiseNote(note);
   const houseStyle = style === STYLE_HOUSE;
   return {

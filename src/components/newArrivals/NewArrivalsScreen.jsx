@@ -37,6 +37,8 @@
 // Firebase import and renders in tests with a fake api.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FONT, BG, GLASS, BLUE_L, GREEN, GRAY, bGreen, bGray, bBlue, tabOn, tabOff } from "../stock/ui";
+import LookChooser from "../shared/LookChooser";
+import { readLook } from "../../utils/genLook";
 import {
   TABS, REJECT_CHIPS, priceText, sizesText, statusLine, destinationLines, actionsFor, whenText,
   shopifyNameLine, needsStockPrice, PRICE_TABS, priceField, changedPrices, UNDO_MS, generationsOf, costText, totalCostText, spentText, canPick, currentGenId, stockText,
@@ -817,7 +819,8 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
       // The list is re-read AFTER the card has left its "generating" state (never during).
       let reread = false;
       try {
-        const res = await api.generate(pid, { method, provider, onEvent: (ev) => { if (alive.current) setLive((l) => (l[pid] ? { ...l, [pid]: foldLive(l[pid], ev) } : l)); } });
+        // The LOOK chosen on screen at the tap (Marathon | Concrete — src/utils/genLook.js).
+        const res = await api.generate(pid, { method, provider, look: readLook(), onEvent: (ev) => { if (alive.current) setLive((l) => (l[pid] ? { ...l, [pid]: foldLive(l[pid], ev) } : l)); } });
         if (!alive.current) return;
         if (res?.addedOnly) {
           // The item had moved on while its photo was made (skipped or approved elsewhere).
@@ -900,6 +903,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
             })}
           </div>
         )}
+        <LookChooser style={{ marginBottom: 10 }} />
         <div role="tablist" style={{ display: "flex", gap: 8, marginBottom: 12 }}>
           {TABS.map((t) => (
             <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} style={{ ...(tab === t.key ? tabOn : tabOff), flex: 1, minHeight: 40, padding: "0 14px" }}>

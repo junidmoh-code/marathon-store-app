@@ -24,6 +24,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } from "../../update/updateChecker";
 import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor } from "./cardState";
 import { serverNowMs } from "../../utils/serverTime";
+import LookChooser from "../shared/LookChooser";
+import { useGenLook } from "../../utils/genLook";
 import { FONT, BG, GLASS, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue } from "../stock/ui";
 
 const KIND = { sneakers: "Sneakers", clothing: "Clothing", headwear: "Caps & beanies", perfume: "Perfume", bags: "Bags", belts: "Belts", sunglasses: "Sunglasses", watches: "Watches", jewellery: "Chains & bracelets", accessories: "Accessories" };
@@ -540,6 +542,8 @@ export default function BlackFridayScreen({ api, onExit }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
   const [gens, setGens] = useState({});
+  // The LOOK every Generate here uses: Marathon (as it is) or Concrete (the fixed Concrete plate).
+  const [look] = useGenLook();
   const [showRejected, setShowRejected] = useState(false);
   const [selectMode, setSelectMode] = useState(!!su.selectMode);
   // notEdit: selections the card made itself (the first empty one, ticks put back, the server's copy, rows
@@ -925,7 +929,7 @@ export default function BlackFridayScreen({ api, onExit }) {
     // Every other row (any kind, or one with his own photo / a Black Friday photo): Black Friday's Generate —
     // the same shared generator. r.naStudio is set by the server.
     const make = r.tab === "newArrivals" && r.naStudio && api.generateNa ? (pid, _s, o) => api.generateNa(pid, o) : api.generate;
-    try { await make(r.pid, r.section, { onEvent: (ev) => { if (ev && ev.text) setGens((x) => ({ ...x, [r.pid]: String(ev.text).slice(0, 80) })); } }); }
+    try { await make(r.pid, r.section, { look, onEvent: (ev) => { if (ev && ev.text) setGens((x) => ({ ...x, [r.pid]: String(ev.text).slice(0, 80) })); } }); }
     catch (e) { setNote(`${r.name}: ${e?.message || String(e)}`); }
     setGens((x) => { const n = { ...x }; delete n[r.pid]; return n; });
     loadFull(); if (showUnder) loadUnder();
@@ -1080,6 +1084,7 @@ export default function BlackFridayScreen({ api, onExit }) {
               <div data-testid="totals" style={{ fontSize: 13, color: "#dfe7ff", flex: 1 }}>To review {t.review} · Approved {t.approved} · AI spend {rand(t.spentZar)}{d.cached && <span data-testid="updating" style={{ color: GRAY, fontSize: 11 }}> · updating…</span>}</div>
               <button data-testid="select-toggle" aria-pressed={selectMode} onClick={() => { setSelectMode(!selectMode); clearSel(); }} style={{ ...(selectMode ? bBlue : bGray), padding: "6px 12px", fontSize: 12 }}>{selectMode ? "Done" : "Select"}</button>
             </div>
+            <LookChooser style={{ marginBottom: 10 }} />
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
               <button data-testid="tab-new" aria-pressed={tab === "newArrivals"} onClick={() => { setTab("newArrivals"); clearSel(); }} style={{ ...(tab === "newArrivals" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>New Arrivals ({nNew})</button>
               <button data-testid="tab-review" aria-pressed={tab === "review"} onClick={() => { setTab("review"); clearSel(); }} style={{ ...(tab === "review" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>To review ({nReview})</button>

@@ -36,6 +36,8 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
 import { FONT, GRAY, RED, AMBER, BLUE_L, GREEN, bBlue, bGray, bGreen, tabOn, tabOff, input as inputStyle } from "../stock/ui";
 import { uploadPublishPhoto } from "./photoTools";
+import LookChooser from "../shared/LookChooser";
+import { useGenLook, LOOK_CONCRETE } from "../../utils/genLook";
 import { sha256OfBlob } from "./sha256";
 import { APP_STORAGE_PREFIX } from "./shopifyPublishStore";
 import { MAX_PUBLISH_PHOTOS } from "./publishShared";
@@ -84,6 +86,9 @@ const inFlight = new Set();
 export default function AiStudioCard({ product, node = null, sourceUrl, photoCount = 0, isPrimary = false, busy = false, onReplace, onAdd }) {
   const [open, setOpen] = useState(false);
   const [style, setStyle] = useState(PHOTO_PRESETS[0].key);
+  // The LOOK (Marathon | Concrete), shared with the Black Friday and New Arrivals cards.
+  const [look] = useGenLook();
+  const concrete = look === LOOK_CONCRETE;
   const [engine, setEngine] = useState("auto");
   const [note, setNote] = useState("");
   const [generating, setGenerating] = useState(false);
@@ -171,7 +176,7 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
     setGenerating(true); setErr(null); setMsg(null);
     try {
       const res = await generateCall(buildGenerateRequest({
-        productId: product.id, style, engine, note, sourceUrl,
+        productId: product.id, style, engine, note, sourceUrl, look,
       }));
       const out = readGenerateResult(res?.data, product.id);
       if (!out.ok) { setErr(out.problem); return; }
@@ -286,6 +291,14 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
           style={{ ...tabOff, padding: "3px 10px", fontSize: "0.72rem" }}>×</button>
       </div>
 
+      <LookChooser disabled={busy || generating || saving} style={{ marginBottom: 11 }} />
+      {concrete && (
+        <div style={{ fontSize: 10.5, color: GRAY, marginBottom: 11, lineHeight: 1.5 }}>
+          Gemini steams the garment on white (about R4 an image, 4K), then it is hung on Concrete's approved fixed
+          plate — the background is never generated. Clothing only. Make and approve the plates on Concrete → House Style.
+        </div>
+      )}
+      {!concrete && (<>
       <div style={SECTION_LABEL}>Preset</div>
       <div style={{ display: "flex", gap: 6, margin: "6px 0 3px" }}>
         {PHOTO_PRESETS.map((p) => chip(p.label, style === p.key, () => setStyle(p.key), p.key))}
@@ -345,6 +358,7 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
       <div style={{ fontSize: 9.5, color: GRAY, marginTop: 3 }}>
         {sanitiseNote(note).length}/{NOTE_MAX} · goes to the image model only — never to Shopify
       </div>
+      </>)}
 
       {showWearCheck && (
         <div style={{ marginTop: 11, padding: "9px 11px", borderRadius: 10,
@@ -360,7 +374,7 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
       <button type="button" disabled={busy || generating || saving} onClick={generate}
         style={{ ...bBlue, padding: "9px 14px", fontSize: "0.76rem", marginTop: 11,
                  opacity: generating ? 0.55 : 1, cursor: generating ? "wait" : "pointer" }}>
-        {generating ? "Generating… (this takes a while)" : `✦ Regenerate — ${preset.label.toLowerCase()} (${price})`}
+        {generating ? "Generating… (this takes a while)" : concrete ? "✦ Regenerate — Concrete plate (~R4)" : `✦ Regenerate — ${preset.label.toLowerCase()} (${price})`}
       </button>
 
       {candidate && (
