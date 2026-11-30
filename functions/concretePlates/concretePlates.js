@@ -95,7 +95,9 @@ async function pickSample(db, c, which, originalUrlOf) {
   const want = which === "bag" ? (k) => STANDING_KINDS.indexOf(k) : (k) => (k === "clothing" ? 0 : -1);
   const ranked = rows.filter((r) => r.photo && want(r.kind) >= 0 && /^[A-Za-z0-9_-]{1,64}$/.test(r.pid))
     .sort((a, b) => want(a.kind) - want(b.kind) || b.qty - a.qty || (a.pid < b.pid ? -1 : 1));
-  for (const r of ranked.slice(0, SAMPLE_MAX_READS)) {
+  // A set is rarer than a single garment: the set plate looks further (architect review), every read one product.
+  const reads = which === "set" ? SAMPLE_MAX_READS * 4 : SAMPLE_MAX_READS;
+  for (const r of ranked.slice(0, reads)) {
     const product = (await db.ref(`products/${r.pid}`).once("value")).val();
     if (!product) continue;
     const route = c.concretePlateFor(product);

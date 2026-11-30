@@ -43,7 +43,8 @@ export async function makeAndTest({ which, refPath = null, image = null, say = (
   say(`${label} is made. Now one test photo on it for a sample product — about a minute (one more Gemini call).`);
   try {
     const t = await call({ action: "test", which, version });
-    return { plate: t.plate || made.plate, test: t.test || null, testError: t.ok === false ? `${t.error}${t.costZar ? ` (charged ${zar(t.costZar)})` : ""}` : null };
+    const lost = t.ok !== false && t.kept === false ? "the plate changed (approved, remade or discarded) while the test ran, so the test photo was not kept" : null;
+    return { plate: t.plate || made.plate, test: t.test || null, testError: t.ok === false ? `${t.error}${t.costZar ? ` (charged ${zar(t.costZar)})` : ""}` : lost };
   } catch (e) {
     return { plate: made.plate, test: null, testError: String(e?.message || e) };
   }
@@ -201,7 +202,9 @@ export default function ConcretePlates({ reloadKey = 0, only = null, onRefsChang
       } else if (action === "test") {
         setMsg("Making one test photo on the new plate — about a minute (one Gemini call).");
         const t = await call({ action: "test", which, version });
-        setMsg(t.ok === false ? `The test photo failed — ${t.error}${t.costZar ? ` (charged ${zar(t.costZar)})` : ""}.` : `The test photo is ready${t.test?.costZar ? ` (${zar(t.test.costZar)})` : ""}.`);
+        setMsg(t.ok === false ? `The test photo failed — ${t.error}${t.costZar ? ` (charged ${zar(t.costZar)})` : ""}.`
+          : t.kept === false ? "The plate changed (approved, remade or discarded) while the test ran, so the test photo was not kept."
+          : `The test photo is ready${t.test?.costZar ? ` (${zar(t.test.costZar)})` : ""}.`);
       } else {
         await call({ action, which, ...(version ? { version } : {}) });
         setMsg(action === "approve" ? "Approved — every Concrete photo of this kind uses it from now on." : "Discarded.");
