@@ -130,6 +130,9 @@ function orderDeleteTxn(cur) {
     for (const t of targets) {
       // A Solve may have landed since the read: re-check placement fresh.
       if (await placed(t.dest, t.pid, true)) { results.push({ ...t, outcome: "kept — placed meanwhile" }); continue; }
+      let shopPlaced = false;
+      for (const d of t.forDests) if (await placed(d, t.pid, true)) { shopPlaced = true; break; }
+      if (shopPlaced) { results.push({ ...t, outcome: "kept — a shop it is raised for was placed meanwhile" }); continue; }
       const lockPath = `refill_engine/open/${t.dest}/${t.pid}/${t.sizeKey}`;
       const lock = await once(lockPath);
       const ours = lock && lock.refillId === t.id;
@@ -146,7 +149,13 @@ function orderDeleteTxn(cur) {
       const res = await db.ref(`refill_requests/${t.id}`).transaction((cur) => closeRequestTxn(cur, c, nowIso));
       const after = res.snapshot.val();
       if (!res.committed || after?.cancelReason !== CANCEL_REASON) { results.push({ ...t, outcome: `kept — ${after?.status || "gone"}${after?.picking ? " (being picked)" : ""}` }); continue; }
-      if (ours) await db.ref(lockPath).transaction((cur) => (cur && cur.refillId === t.id ? null : undefined));
+      // Cold-null safe (the #199 lesson): the first callback can see null with
+      // the lock present; the pre-read stands in for it, and a real mismatch
+      // re-runs the callback with the server value.
+      if (ours) {
+        const preLock = await once(lockPath);
+        await db.ref(lockPath).transaction((raw) => { const cur = raw === null ? preLock : raw; return cur && cur.refillId === t.id ? null : (raw === null ? null : undefined); });
+      }
       results.push({ ...t, outcome: "withdrawn", orderRemoved: ours && lock.orderId ? lock.orderId : null });
     }
     // Re-read every target and confirm.

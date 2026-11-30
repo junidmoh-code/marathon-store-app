@@ -96,7 +96,11 @@ async function readWindow(db, startKey, endKey, pageSize = 500) {
       if (cur.qty !== 0 || cur.mv !== revId) return undefined;   // touched since the reversal — keep it
       return null;
     });
-    await db.ref(`refill_engine/open/hub2/${pid}/${key}`).transaction((cur) => (cur && cur.refillId === id ? null : undefined));
+    // Cold-null safe (the #199 lesson): a pre-read stands in for the first
+    // null callback; a lock naming another request is kept.
+    const lockPath = `refill_engine/open/hub2/${pid}/${key}`;
+    const preLock = await once(lockPath);
+    await db.ref(lockPath).transaction((raw) => { const cur = raw === null ? preLock : raw; return cur && cur.refillId === id ? null : (raw === null ? null : undefined); });
     await db.ref(`refill_requests/${id}`).transaction((cur) => {
       if (cur === null) return null;
       if (cur.status !== "fulfilled" || cur.reversal) return undefined;
@@ -110,22 +114,52 @@ async function readWindow(db, startKey, endKey, pageSize = 500) {
   // judge on a re-run — its cell now carries the reversal's id — and leave the
   // zero cell that reads "placed". A line whose rrfrev_ movement exists and
   // whose request carries no reversal record is finished here instead.
+  // Two half-finished shapes, both resumed with the SAME movement id:
+  //   • the ledger row exists (the movement completed) — finish the follow-up;
+  //   • no ledger row, but Hub 2's cell carries the reversal id (relMv / mv):
+  //     the debit leg landed and the credit leg or the row did not —
+  //     applyMovementAdmin resumes legs by that stamp, then the follow-up.
   const resumable = [];
+  const resumedIds = new Set();
   for (const [id, rr] of Object.entries(rows)) {
-    if (!rr || rr.status !== "fulfilled" || rr.requestingLocation !== "hub2" || rr.reversal) continue;
+    if (!rr || rr.status !== "fulfilled" || rr.requestingLocation !== "hub2" || rr.reversal || !rr.productId) continue;
     const revId = `rrfrev_${id}`;
     const mv = await once(`stock_movements/${revId}`);
-    if (!mv || mv.reason !== REVERSAL_REASON) continue;
-    resumable.push({ id, pid: rr.productId, key: stockCellKey(mv.size), revId, qty: Number(mv.qty) || 0, name: (await once(`products/${rr.productId}/name`)) || rr.productId });
+    if (mv && mv.reason === REVERSAL_REASON) {
+      resumable.push({ id, pid: rr.productId, key: stockCellKey(mv.size), revId, qty: Number(mv.qty) || 0, size: mv.size, inFlight: false, name: (await once(`products/${rr.productId}/name`)) || rr.productId });
+      continue;
+    }
+    const fulfil = rr.fulfilledBy?.movementId ? await once(`stock_movements/${rr.fulfilledBy.movementId}`) : null;
+    if (!fulfil) continue;
+    const key = stockCellKey(fulfil.size);
+    const c = await once(`stock/hub2/${rr.productId}/${key}`);
+    if (c && (c.relMv === revId || c.mv === revId || c.lastRelMv === revId)) {
+      resumable.push({ id, pid: rr.productId, key, revId, qty: Number(fulfil.qty) || 0, size: fulfil.size, inFlight: true, mvIdOrig: rr.fulfilledBy.movementId, name: (await once(`products/${rr.productId}/name`)) || rr.productId });
+    }
   }
   if (resumable.length) {
-    console.log(`\nreversals to RESUME (movement landed, follow-up not finished): ${resumable.length}`);
-    for (const r of resumable) console.log(`  ${r.id} | ${r.name} ×${r.qty} | ${r.revId}`);
-    if (EXECUTE) for (const r of resumable) console.log(`  ${r.id} resumed — Hub 2 cell cleared: ${await finish({ ...r, nowIso: new Date().toISOString() })}`);
+    console.log(`\nreversals to RESUME (started, not finished): ${resumable.length}`);
+    for (const r of resumable) console.log(`  ${r.id} | ${r.name} ×${r.qty} | ${r.revId}${r.inFlight ? " (movement in flight)" : ""}`);
+    if (EXECUTE) {
+      for (const r of resumable) {
+        const nowIso = new Date().toISOString();
+        if (r.inFlight) {
+          const res = await applyMovementAdmin(db, {
+            type: "transfer_out", productId: r.pid, size: r.size, qty: r.qty, from: "hub2", to: "central",
+            reason: REVERSAL_REASON, movementId: r.revId, actor: ACTOR, actorRole: "admin", link: { refillId: r.id, reversalOf: r.mvIdOrig },
+          }, { nowIso });
+          if (!res.ok) { console.log(`  ${r.id} resume refused: ${res.reason}`); continue; }
+        }
+        console.log(`  ${r.id} resumed — Hub 2 cell cleared: ${await finish({ ...r, nowIso })}`);
+        resumedIds.add(r.id);
+      }
+    }
   }
 
   const lines = [];
+  const resumableIds = new Set(resumable.map((r) => r.id));
   for (const [id, rr] of Object.entries(rows)) {
+    if (resumableIds.has(id)) continue;
     if (!rr || rr.status !== "fulfilled" || rr.requestingLocation !== "hub2" || rr.createdFrom?.engine !== true) continue;
     if ((rr.createdFrom?.source || rr.source) !== "central" || !rr.productId) continue;
     const product = await once(`products/${rr.productId}`);
@@ -187,11 +221,13 @@ async function readWindow(db, startKey, endKey, pageSize = 500) {
     const done = EXECUTE ? results.filter((r) => r.outcome === "reversed") : todo;
     const left = EXECUTE ? results.filter((r) => r.outcome !== "reversed").concat(lines.filter((l) => !l.ok)) : lines.filter((l) => !l.ok);
     const md = [
-      `# Bags sent to Hub 2 without a Solve — reversed in the app`,
+      EXECUTE ? `# Bags sent to Hub 2 without a Solve — reversed in the app` : `# DRY RUN — bags sent to Hub 2 without a Solve, to be reversed (nothing changed yet)`,
       ``,
       `Prepared ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC for Central. Junid's rule (30 Nov 2026): a new product goes to a location only when Junid Solves it there.`,
       ``,
-      `These Central → Hub 2 refills were raised automatically for new bags nobody Solved to Hub 2, and were sent on 30 Nov. In the app the units are **back at Central** and Hub 2 no longer shows these bags. The physical bags may still be at Hub 2: either bring them back to Central, or tell Junid if they should stay (he will Solve them to Hub 2 and the app will match).`,
+      EXECUTE
+        ? `These Central → Hub 2 refills were raised automatically for new bags nobody Solved to Hub 2, and were sent on 30 Nov. In the app the units are **back at Central** and Hub 2 no longer shows these bags. The physical bags may still be at Hub 2: either bring them back to Central, or tell Junid if they should stay (he will Solve them to Hub 2 and the app will match).`
+        : `These Central → Hub 2 refills were raised automatically for new bags nobody Solved to Hub 2, and were sent on 30 Nov. **This is a preview: the app has not been changed.** When the reversal runs, the units will be put back at Central in the app and Hub 2 will stop showing these bags.`,
       ``,
       `| # | Product | Size | Qty | Sent | Original request |`,
       `|---|---|---|---|---|---|`,

@@ -13,7 +13,7 @@
 //   node scripts/audit/concrete-division-dump.mjs <snapshot.json>
 //   node scripts/audit/new-product-never-auto-dry-run.mjs <snapshot.json> --old <dir>
 import { readFileSync } from "fs";
-import { dirname, join } from "path";
+import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 import { createRequire } from "module";
 
@@ -22,11 +22,11 @@ const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 const OLD = argv.includes("--old") ? argv[argv.indexOf("--old") + 1] : null;
 if (!argv[0] || !OLD) { console.error("usage: new-product-never-auto-dry-run.mjs <snapshot.json> --old <dir>"); process.exit(2); }
-const load = (root) => ({
+const load = (root0) => { const root = resolve(root0); return ({
   engine: require(join(root, "functions/lib/refill-engine.cjs")),
   reg: require(join(root, "functions/lib/network-registry.cjs")),
   dv: require(join(root, "functions/lib/concrete-division.cjs")),
-});
+}); };
 const NEW = load(ROOT), OLDL = load(OLD);
 const d = JSON.parse(readFileSync(argv[0], "utf8"));
 const movements = Object.values(d.movements || {});
@@ -42,7 +42,9 @@ const run = (L) => {
 };
 // "Placed" = the location holds a cell for the product in the RAW stock (any
 // trust state) — the engine's own carriage test (storeCarries), unmasked.
-const placed = (loc, pid) => !!d.stock?.[loc]?.[pid] && Object.keys(d.stock[loc][pid]).length > 0;
+// A division seat counts too, as in the engine's placedAt.
+const placed = (loc, pid) => (!!d.stock?.[loc]?.[pid] && Object.keys(d.stock[loc][pid]).length > 0)
+  || (!!d.seats?.[loc]?.[pid] && typeof d.seats[loc][pid] === "object");
 const cat = (pid) => NEW.engine.policyCategoryKey(d.products?.[pid]) || "(none)";
 const keyOf = (i) => `${i.dest}|${i.productId}|${i.sizeKey}`;
 
