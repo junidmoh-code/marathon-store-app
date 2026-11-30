@@ -6976,7 +6976,7 @@ exports.insightsRollupSweep = onSchedule(
   // 360 px list thumbnails for the card (iOS kept throwing the card away for memory, 21 Nov 2026).
   exports.bfThumb = require("./blackFriday/thumbs.js").bfThumb;
   // The card's precomputed list, kept up to date on every change (fast open on his iPhone, 21 Nov 2026).
-  //   firebase deploy --only functions:bfCardIndexPick,functions:bfCardIndexPhoto,functions:bfCardIndexItem,functions:bfCardIndexRepost,functions:bfCardIndexSent,functions:bfCardIndexPosted,functions:bfCardIndexNa,functions:bfCardIndexTick
+  //   firebase deploy --only functions:bfCardIndexPick,functions:bfCardIndexPhoto,functions:bfCardIndexItem,functions:bfCardIndexRepost,functions:bfCardIndexSent,functions:bfCardIndexPosted,functions:bfCardIndexNa,functions:bfCardIndexWeb,functions:bfCardIndexSending,functions:bfCardIndexSale,functions:bfCardIndexTick
   const ci = require("./blackFriday/cardIndex.js");
   exports.bfCardIndexPick = ci.bfCardIndexPick;
   exports.bfCardIndexPhoto = ci.bfCardIndexPhoto;
@@ -6986,6 +6986,9 @@ exports.insightsRollupSweep = onSchedule(
   exports.bfCardIndexPosted = ci.bfCardIndexPosted;
   exports.bfCardIndexNa = ci.bfCardIndexNa;
   exports.bfCardIndexWeb = ci.bfCardIndexWeb;
+  // The Posted tab (Junid, 30 Nov 2026): a send starting and the sale's posted record move a row Approved → Posted.
+  exports.bfCardIndexSending = ci.bfCardIndexSending;
+  exports.bfCardIndexSale = ci.bfCardIndexSale;
   exports.bfCardIndexTick = ci.bfCardIndexTick;
   // Approve = publish on the website first (Junid, 20 Nov 2026): every approval is queued for the
   // existing Shopify publisher (the Mac mini's bf-web runner).  firebase deploy --only functions:bfWebQueue,functions:bfCardIndexWeb

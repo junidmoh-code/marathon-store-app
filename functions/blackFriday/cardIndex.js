@@ -7,21 +7,23 @@
 //   cardIndex/main/head          JSON { at, pageSize, counts, first: { tab: [page 0] },
 //                                       totals, rejected, styles, schedule, plan,
 //                                       postingPaused, meta }
-//   cardIndex/main/pages/{tab}/{i}  JSON { at, rows: [PAGE rows] }   (tab: newArrivals|review|approved)
+//   cardIndex/main/pages/{tab}/{i}  JSON { at, rows: [PAGE rows] }   (tab: newArrivals|review|approved|posted)
 //   cardIndex/main/at            when the list was computed (the build's start)
+//   cardIndex/main/v             the list's format (FORMAT): an older one is rebuilt on the next open or tick
 //   cardIndex/dirtyAt            the last change seen in the campaign's data
 //   cardIndex/lease              { until } — one rebuild at a time
 // KEPT UP TO DATE BY THE SERVER: a write to picks/{pid}, photos/{pid},
-// items/{section}/{pid}, repost/{pid}, brain/sent/{pid}, posted/{pid}, web/{pid} or a New
-// Arrivals status marks the list dirty and rebuilds it once the burst settles
+// items/{section}/{pid}, repost/{pid}, brain/sent/{pid}, brain/sending/{pid}, posted/{pid}, web/{pid},
+// bf_sales_2026/posted/{pid} or a New Arrivals status marks the list dirty and rebuilds it once the burst settles
 // (one at a time; changes that land during a rebuild get one more rebuild).
 // Every 10 minutes bfCardIndexTick rebuilds a dirty list, or any list older than
 // 30 minutes (what no trigger watches; a lost trigger).
+// POSTED TAB (Junid, 30 Nov 2026): an approval the posting brain already posted is under Posted, not Approved.
 // The rows are EXACTLY the rows bfCampaignList computes (list() in
 // blackFriday.js) — this file reads nothing new and changes no campaign data:
 // no generation, captions, posting, approvals or Signal Studio.
 // Deploy BY NAME:
-//   firebase deploy --only functions:bfCampaignList,functions:bfCardIndexPick,functions:bfCardIndexPhoto,functions:bfCardIndexItem,functions:bfCardIndexRepost,functions:bfCardIndexSent,functions:bfCardIndexPosted,functions:bfCardIndexNa,functions:bfCardIndexWeb,functions:bfCardIndexTick
+//   firebase deploy --only functions:bfCampaignList,functions:bfCardIndexPick,functions:bfCardIndexPhoto,functions:bfCardIndexItem,functions:bfCardIndexRepost,functions:bfCardIndexSent,functions:bfCardIndexPosted,functions:bfCardIndexNa,functions:bfCardIndexWeb,functions:bfCardIndexSending,functions:bfCardIndexSale,functions:bfCardIndexTick
 "use strict";
 
 const { onValueWritten } = require("firebase-functions/v2/database");
@@ -34,7 +36,9 @@ if (!admin.apps.length) {
 }
 
 const IDX = `${core.ROOT}/cardIndex`;
-const TABS = Object.freeze(["newArrivals", "review", "approved"]);
+const TABS = Object.freeze(["newArrivals", "review", "approved", "posted"]);
+// The stored list's format: 2 = with the Posted tab. A list stored in an older format is rebuilt (readHead, the tick).
+const FORMAT = 2;
 const PAGE = 25;            // rows per page; page 0 of every tab rides in the head (the first screen)
 const PAGES_MAX = 8;        // pages per request
 const LEASE_MS = 120_000;   // a rebuild that died frees the lease after this
@@ -58,8 +62,8 @@ function approvedInBlocks(rows) {
 
 /** One list view (list("main")) → { head, pages: { tab: [json] }, at }. Pure. */
 function splitView(v, at) {
-  const lists = { newArrivals: v.newArrivals || [], review: v.review || [], approved: approvedInBlocks(v.approved) };
-  const review = lists.review, approved = lists.approved;
+  const lists = { newArrivals: v.newArrivals || [], review: v.review || [], approved: approvedInBlocks(v.approved), posted: approvedInBlocks(v.posted) };
+  const review = lists.review, approved = lists.approved, posted = lists.posted;
   const counts = {
     newArrivals: lists.newArrivals.length,
     review: review.length,
@@ -69,6 +73,10 @@ function splitView(v, at) {
     apprNoPrice: approved.filter((r) => r.noPrice).length,
     apprNa: approved.filter((r) => r.na && !r.noPrice).length,
     apprNormal: approved.filter((r) => !r.na && !r.noPrice).length,
+    posted: posted.length,
+    postNoPrice: posted.filter((r) => r.noPrice).length,
+    postNa: posted.filter((r) => r.na && !r.noPrice).length,
+    postNormal: posted.filter((r) => !r.na && !r.noPrice).length,
   };
   const pages = {};
   for (const tab of TABS) {
@@ -76,7 +84,7 @@ function splitView(v, at) {
     for (let i = 0; i * PAGE < lists[tab].length; i++) pages[tab].push(JSON.stringify({ at, rows: lists[tab].slice(i * PAGE, (i + 1) * PAGE) }));
   }
   const head = {
-    at, pageSize: PAGE, counts,
+    at, v: FORMAT, pageSize: PAGE, counts,
     first: Object.fromEntries(TABS.map((t) => [t, lists[t].slice(0, PAGE)])),
     section: "main", totals: v.totals || {}, rejected: v.rejected || [], styles: v.styles || {}, schedule: v.schedule || null,
     plan: v.plan || [], postingPaused: !!v.postingPaused, meta: v.meta || {},
@@ -90,7 +98,7 @@ async function build(db, nowMs) {
   const v = await list(db, "main", nowMs);
   const s = splitView(v, nowMs);
   const pages = Object.fromEntries(TABS.map((t) => [t, s.pages[t].length ? Object.fromEntries(s.pages[t].map((p, i) => [String(i), p])) : null]));
-  await db.ref(`${IDX}/main`).set({ at: nowMs, head: s.head, pages });
+  await db.ref(`${IDX}/main`).set({ at: nowMs, v: FORMAT, head: s.head, pages });
   return nowMs;
 }
 
@@ -149,11 +157,17 @@ async function changed(db, nowMs = Date.now(), opts = {}) {
 async function readHead(db) {
   let [head, dirtyAt] = await Promise.all([val(db, `${IDX}/main/head`), val(db, `${IDX}/dirtyAt`)]);
   let h = parse(head);
-  if (!h) {
+  // A list stored before the Posted tab (or none): made now, in this format.
+  if (!h || h.v !== FORMAT) {
     await refresh(db, { force: true });
-    [head, dirtyAt] = await Promise.all([val(db, `${IDX}/main/head`), val(db, `${IDX}/dirtyAt`)]);
-    h = parse(head);
-    if (!h) throw new Error("the card's list is being made — try again in a moment");
+    // Another rebuild may hold the lease (the deploy's first minutes): wait for it a little before saying so.
+    for (let i = 0; i < 6; i++) {
+      [head, dirtyAt] = await Promise.all([val(db, `${IDX}/main/head`), val(db, `${IDX}/dirtyAt`)]);
+      h = parse(head);
+      if (h && h.v === FORMAT) break;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    if (!h || h.v !== FORMAT) throw new Error("the card's list is being made — try again in a moment");
   }
   return { ...h, dirty: isDirty(h.at, dirtyAt) };
 }
@@ -195,15 +209,18 @@ const bfCardIndexPosted = onChange(`/${core.ROOT}/posted/{pid}`);
 const bfCardIndexNa = onChange("/new_arrivals/items/{pid}/status");
 // The website status on each approved row (the Mac mini's runner writes web/{pid} only when it changes).
 const bfCardIndexWeb = onChange(`/${core.ROOT}/web/{pid}`);
+// Posted vs Approved (Junid, 30 Nov 2026): a send starting (its markers) and the SALE's posted record move a row.
+const bfCardIndexSending = onChange(`/${core.ROOT}/brain/sending/{pid}`);
+const bfCardIndexSale = onChange("/bf_sales_2026/posted/{pid}");
 const bfCardIndexTick = onSchedule({ schedule: "every 10 minutes", region: "europe-west1", memory: "512MiB", timeoutSeconds: 300, retryCount: 0 }, async () => {
   const db = admin.database();
-  const [at, dirtyAt] = await Promise.all([val(db, `${IDX}/main/at`), val(db, `${IDX}/dirtyAt`)]);
-  const old = !at || Date.now() - Number(at) > STALE_MS;
+  const [at, dirtyAt, v] = await Promise.all([val(db, `${IDX}/main/at`), val(db, `${IDX}/dirtyAt`), val(db, `${IDX}/main/v`)]);
+  const old = !at || Date.now() - Number(at) > STALE_MS || Number(v) !== FORMAT;
   if (old || isDirty(at, dirtyAt)) await refresh(db, { force: old });
 });
 
 module.exports = {
-  bfCardIndexPick, bfCardIndexPhoto, bfCardIndexItem, bfCardIndexRepost, bfCardIndexSent, bfCardIndexPosted, bfCardIndexNa, bfCardIndexWeb, bfCardIndexTick,
+  bfCardIndexPick, bfCardIndexPhoto, bfCardIndexItem, bfCardIndexRepost, bfCardIndexSent, bfCardIndexPosted, bfCardIndexNa, bfCardIndexWeb, bfCardIndexSending, bfCardIndexSale, bfCardIndexTick,
   readHead, readPages,
-  _internals: { isDirty, SKEW_MS, eventMs, splitView, approvedInBlocks, build, refresh, changed, takeLease, freeLease, readHead, readPages, PAGE, PAGES_MAX, TABS, IDX },
+  _internals: { isDirty, SKEW_MS, eventMs, splitView, approvedInBlocks, build, refresh, changed, takeLease, freeLease, readHead, readPages, PAGE, PAGES_MAX, TABS, IDX, FORMAT },
 };

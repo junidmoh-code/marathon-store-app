@@ -35,7 +35,7 @@ test("MAIN: one row per product, every 30+ product first in one block, then 13�
   const v = await _internals.list(seed());
   assert.deepEqual(v.review.map((r) => [r.pid, r.qty, r.big]), [["a", 45, true], ["b", 31, true], ["c", 20, false], ["d", 13, false]]);
   assert.equal(v.approved.length, 0);
-  assert.deepEqual(v.totals, { review: 4, underReview: 2, approved: 0, rejected: 0, spentZar: 0, noPriceApproved: 0, newArrivals: 0, approvedNa: 0, approvedNormal: 0 });
+  assert.deepEqual(v.totals, { review: 4, underReview: 2, approved: 0, rejected: 0, spentZar: 0, noPriceApproved: 0, posted: 0, newArrivals: 0, approvedNa: 0, approvedNormal: 0 });
   assert.equal(v.meta.paperBags, 53);
   assert.equal(v.schedule, null);
   assert.equal(JSON.stringify(v).includes("retail"), false);
@@ -64,7 +64,7 @@ test("Approve moves a product to Approved; Reject removes it from the list; reje
   assert.deepEqual(v.review.map((x) => x.pid), ["a", "b"]);
   assert.deepEqual(v.approved.map((x) => x.pid), ["c"]);
   assert.deepEqual(v.rejected.map((x) => [x.pid, x.name]), [["d", "Hoodie D"]]);
-  assert.deepEqual(v.totals, { review: 2, underReview: 2, approved: 1, rejected: 1, spentZar: 0, noPriceApproved: 0, newArrivals: 0, approvedNa: 0, approvedNormal: 1 });
+  assert.deepEqual(v.totals, { review: 2, underReview: 2, approved: 1, rejected: 1, spentZar: 0, noPriceApproved: 0, posted: 0, newArrivals: 0, approvedNa: 0, approvedNormal: 1 });
   await tap(db, { action: "reset", pid: "d" }, 7000);
   v = await _internals.list(db);
   assert.ok(v.review.some((x) => x.pid === "d"), "undo brings it back to To review");
@@ -125,7 +125,7 @@ test("counts include only products in the campaign now (idx); under-13 approvals
   await db.ref("bf_campaign_2026/items/main/a").remove();
   await db.ref("bf_campaign_2026/meta/main").set(3);
   const v = await _internals.list(db);
-  assert.deepEqual(v.totals, { review: 3, underReview: 1, approved: 1, rejected: 0, spentZar: 0, noPriceApproved: 0, newArrivals: 0, approvedNa: 0, approvedNormal: 1 });
+  assert.deepEqual(v.totals, { review: 3, underReview: 1, approved: 1, rejected: 0, spentZar: 0, noPriceApproved: 0, posted: 0, newArrivals: 0, approvedNa: 0, approvedNormal: 1 });
   assert.deepEqual(v.rejected, [], "no ghost in Rejected (n)");
   assert.deepEqual(v.approved.map((x) => x.pid), ["u"], "the under-13 approval is on the Approved tab");
   assert.ok(!v.review.some((x) => x.pid === "u"));
@@ -513,4 +513,54 @@ test("an approval stores the tab it was made from: New Arrivals only inside the 
   assert.equal(sourceFor(`p${now - 86400_000}`, "new", now), "new_arrivals");
   assert.equal(sourceFor(`p${now - 25 * 86400_000}`, "new", now), "normal", "older than 20 days: shown in To review");
   assert.equal(sourceFor(`p${now - 86400_000}`, null, now), "normal", "not a New Arrival");
+});
+
+// ── POSTED TAB (Junid, 30 Nov 2026): "remove every item already posted to the groups from the Approved list
+// now (move it to Posted; nothing is deleted)". The rule is the posting brain's own (postedBefore): ──────────
+test("POSTED rule (pure): brain/sent n, posted/{pid}, a sale post or a send in flight = Posted; a Repost not yet sent = Approved", () => {
+  const it = it_("Tee A", 300, 45);
+  const pk = { state: "approved", sig: "current", shown: it.photo, at: 100, price: 300, kind: "clothing" };
+  const tab = (o = {}) => core.viewItem("a", it, { pick: pk, ...o }).tab;
+  assert.equal(tab(), "approved", "never posted: Approved");
+  assert.equal(tab({ sent: { n: 1, last: 500 } }), "posted", "brain/sent n > 0");
+  assert.equal(tab({ sent: { n: 0 } }), "approved", "n 0 is not a post");
+  assert.equal(tab({ posted: { at: 500, approvedAt: 1 } }), "posted", "posted/{pid} (older engines), even for an earlier approval");
+  assert.equal(tab({ sale: { at: 500, album: "SALE-R200-1" } }), "posted", "bf_sales_2026/posted/{pid}: a sale post counts");
+  assert.equal(tab({ sending: { album: "R300-clothing-1", at: 500 } }), "posted", "a normal send in flight (or whose record never landed)");
+  assert.equal(tab({ sending: { album: "SALE-1", at: 500, sale: true } }), "approved", "a SALE send marker does not stop a normal post");
+  assert.equal(tab({ sent: { n: 2, last: 500 }, repost: { at: 600 } }), "approved", "Repost queued, not sent yet: waiting to post");
+  assert.equal(tab({ sent: { n: 2, last: 700 }, repost: { at: 600 } }), "posted", "Repost already sent: back in Posted");
+  assert.equal(tab({ sale: { at: 700 }, repost: { at: 600 } }), "posted", "a sale post after the Repost covers it");
+  assert.equal(tab({ sending: { album: "x", at: 700 }, repost: { at: 600 } }), "posted", "a Repost sending now");
+  assert.equal(core.viewItem("a", it, { pick: null, sent: { n: 1, last: 5 } }).tab, "review", "not approved: To review, whatever its record");
+  const row = core.viewItem("a", it, { pick: pk, sale: { at: 500 } });
+  assert.deepEqual([row.postedN, row.postedLast, row.repostQueued, row.postedBrain, row.sendingAt], [1, 500, false, true, null], "a sale post shows 'Posted 1× · last'");
+});
+
+test("POSTED tab in list(): posted / sale-posted / sending → Posted; repost queued and never posted → Approved; counts; nothing written", async () => {
+  const db = makeFakeDb({
+    bf_campaign_2026: {
+      meta: { builtAt: 1, main: 5 },
+      items: { main: { a: it_("Tee A", 300, 45), b: it_("Shoe B", 300, 31, "sneakers"), c: it_("Cap C", 150, 20, "headwear"), d: it_("Hoodie D", 450, 13), e: it_("Jacket E", 500, 14) } },
+      brain: { sent: { a: { n: 2, last: 900, album: "R300-clothing-1" }, b: { n: 1, last: 800 } }, sending: { e: { album: "R500-clothing-1", at: 950 } } },
+      repost: { b: { at: 1000, by: "junid" } },
+    },
+    bf_sales_2026: { posted: { c: { at: 700, album: "SALE-R100-headwear-1" } } },
+  });
+  for (const pid of ["a", "b", "c", "d", "e"]) await tap(db, { action: "approve", pid }, 50);
+  const before = JSON.stringify(await db.ref("/").once("value").then((s) => s.val()));
+  const v = await _internals.list(db);
+  assert.deepEqual(v.posted.map((r) => r.pid).sort(), ["a", "c", "e"], "brain/sent, the sale post and the send in flight");
+  assert.deepEqual(v.approved.map((r) => r.pid).sort(), ["b", "d"], "Repost queued (b) and never posted (d) stay in Approved");
+  assert.ok(v.posted.every((r) => r.tab === "posted"));
+  assert.deepEqual(v.posted.filter((r) => r.pid !== "e").map((r) => [r.pid, r.postedN]).sort(), [["a", 2], ["c", 1]]);
+  assert.equal(v.posted.find((r) => r.pid === "e").sendingAt, 950, "being sent: the card says so");
+  assert.equal(v.approved.find((r) => r.pid === "b").repostQueued, true);
+  assert.equal(v.totals.posted, 3);
+  assert.equal(v.totals.approved, 2);
+  assert.equal(v.totals.approvedNormal, 2);
+  assert.equal(JSON.stringify(await db.ref("/").once("value").then((s) => s.val())), before, "the card only reads");
+  // A tap's own row (patched in place on the card) follows the same rule.
+  const r = await tap(db, { action: "approve", pid: "c" }, 60);
+  assert.equal(r.row.tab, "posted");
 });
