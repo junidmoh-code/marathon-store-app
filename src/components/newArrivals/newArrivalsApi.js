@@ -7,10 +7,13 @@ import { ref, get } from "firebase/database";
 import { saveProductPrices } from "../admin/productPriceSave";
 import { streamCallable } from "./studioStream";
 import { styleField } from "../../utils/genLook";
+import { concretePlateStatus } from "../../utils/concretePlateStatus";
 
 const call = (name) => async (data) => (await httpsCallable(functions, name)(data)).data;
 
 export const newArrivalsApi = {
+  // The Concrete plates' readiness for the house-style chooser (LookAsk).
+  plateStatus: concretePlateStatus,
   // One page of a tab (New or Done), within one group (Sneakers / Clothing)
   // on New — ordered photo ready → generating → no photo yet by the server:
   // { items, total, nextCursor, tabCounts, groupCounts, stats, defaultMethod }.

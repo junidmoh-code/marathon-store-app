@@ -427,6 +427,7 @@ test("ONE BRAIN: footwear and clothing call New Arrivals' generator with its own
   assert.doesNotMatch(image[0][3], /Black Friday/, "New Arrivals' own prompt, not a Black Friday one");
   const ph = (await w.db.ref(`${core.ROOT}/photos/a`).once("value")).val();
   assert.equal(ph.gens[ph.genId].pipeline, "shared");
+  assert.equal(ph.gens[ph.genId].houseStyle, "marathon"); // the house style is saved on every photo (30 Nov 2026)
   assert.equal(ph.gens[ph.genId].finish, "master-jpeg-q92");
   assert.equal(ph.gens[ph.genId].model, NA_GENERATION.imageModel);
 });
@@ -563,4 +564,13 @@ test("POSTED tab in list(): posted / sale-posted / sending → Posted; repost qu
   // A tap's own row (patched in place on the card) follows the same rule.
   const r = await tap(db, { action: "approve", pid: "c" }, 60);
   assert.equal(r.row.tab, "posted");
+});
+
+test("the card row carries the house style of the shown AI photo (Junid, 30 Nov 2026)", () => {
+  const core = require("../blackFriday/core.cjs");
+  assert.equal(core.houseStyleOf({ houseStyle: "concrete" }), "concrete");
+  assert.equal(core.houseStyleOf({ style: "concrete", pipeline: "shared" }), "concrete");
+  assert.equal(core.houseStyleOf({ pipeline: "shared" }), "marathon"); // every shared photo before 30 Nov was Marathon
+  assert.equal(core.houseStyleOf({ src: "upload" }), null);
+  assert.equal(core.houseStyleOf(null), null);
 });

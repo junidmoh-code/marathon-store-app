@@ -5,6 +5,8 @@ import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import BlackFridayScreen, { rowActions, shownId, webLabel, applyRow, countKeys, fromHead, isApprovedTab } from "./BlackFridayScreen";
 import { isUpdateBusy } from "../../update/updateChecker";
+// Every Generate asks Marathon or Concrete first (src/components/shared/LookAsk.jsx).
+const pickLook = (r, look = "marathon") => act(async () => { r.root.findByProps({ "data-testid": `look-ask-${look}` }).props.onClick(); });
 
 const row = (pid, qty, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qty, sizes: "M-XL", kind: "clothing", big: qty >= 30, na: false, photo: `https://x/${pid}.jpg`, shown: `https://x/${pid}.jpg`,
   use: "current", genId: null, generatedUrl: null, generations: 0, generating: false, styleApproved: true, tab: "review", changedSinceApproval: false, posted: null, ...over });
@@ -188,6 +190,7 @@ describe("Black Friday card v3", () => {
     expect(has(r, "look-c")).toBe(false);
     expect(text(byId(r, "generate-c"))).toBe("Generate");
     await act(async () => { byId(r, "generate-c").props.onClick(); });
+    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await flush();
     expect(api.generate).toHaveBeenCalledWith("c", "main", expect.anything());
   });
@@ -235,6 +238,7 @@ describe("Black Friday card v3", () => {
     await act(async () => { byId(r, "row-a").props.onClick(); });
     await act(async () => { byId(r, "row-c").props.onClick(); });
     await act(async () => { byId(r, "bulk-generate").props.onClick(); });
+    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await flush(); await flush();
     expect(api.generate.mock.calls.map((c) => c[0]).sort()).toEqual(["a", "c"]);
   });
@@ -255,6 +259,7 @@ describe("Black Friday card v3", () => {
     expect(img.props.style.WebkitTouchCallout).toBe("none");
     await act(async () => { byId(r, "row-c").props.onContextMenu({ preventDefault() {} }); });
     await act(async () => { byId(r, "quick-generate").props.onClick(); });
+    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await flush();
     expect(api.generate).toHaveBeenCalledWith("c", "main", expect.any(Object));
   });
@@ -312,6 +317,7 @@ describe("Black Friday card v3", () => {
     const r = await mount(api);
     expect(text(byId(r, "failed-a"))).toBe("Failed, tap to retry");
     await act(async () => { byId(r, "failed-a").props.onClick({ stopPropagation() {} }); });
+    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await flush();
     expect(api.generate).toHaveBeenCalledWith("a", "main", expect.any(Object));
   });
@@ -412,10 +418,12 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     const g = api();
     const r2 = await mount(g);
     await act(async () => { byId(r2, "generate-n1").props.onClick(); });
+    await pickLook(r2); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await flush();
     expect(g.generateNa).toHaveBeenCalledWith("n1", expect.anything());
     expect(g.generate).not.toHaveBeenCalled();
     await act(async () => { byId(r2, "generate-n2").props.onClick(); });
+    await pickLook(r2); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await flush();
     expect(g.generate).toHaveBeenCalledWith("n2", "main", expect.anything());
     expect(rowActions(naRow("x"))).toMatchObject({ approve: true, useCurrent: true, useCurrentPrimary: true, backToReview: false });
@@ -664,5 +672,61 @@ describe("Black Friday card: the Posted tab (Junid, 30 Nov 2026)", () => {
     expect(isApprovedTab("posted") && isApprovedTab("approved") && !isApprovedTab("review")).toBe(true);
     expect(webLabel(row("a", 20, { tab: "posted", web: { s: "live" } })).text).toBe("On website ✓");
     expect(rowActions(row("a", 20, { tab: "posted" }))).toMatchObject({ approve: false, backToReview: true });
+  });
+});
+
+describe("Black Friday card: Marathon | Concrete asked at every Generate (Junid, 30 Nov 2026)", () => {
+  it("a single Generate asks first; Cancel generates nothing; Concrete is sent when picked", async () => {
+    const api = fakeApi();
+    const r = await mount(api);
+    await act(async () => { byId(r, "generate-a").props.onClick(); });
+    expect(has(r, "look-ask")).toBe(true);
+    expect(byId(r, "look-ask-marathon").props["aria-pressed"]).toBe(true); // a Marathon product starts on Marathon
+    await act(async () => { byId(r, "look-ask-cancel").props.onClick(); });
+    await flush();
+    expect(api.generate).not.toHaveBeenCalled();
+    await act(async () => { byId(r, "generate-a").props.onClick(); });
+    await pickLook(r, "concrete");
+    await flush();
+    expect(api.generate).toHaveBeenCalledTimes(1);
+    expect(api.generate.mock.calls[0][2]).toEqual(expect.objectContaining({ look: "concrete" }));
+  });
+  it("a Concrete-division row starts on Concrete", async () => {
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("k", 40, { division: "concrete" })] })) });
+    const r = await mount(api);
+    await act(async () => { byId(r, "generate-k").props.onClick(); });
+    expect(byId(r, "look-ask-concrete").props["aria-pressed"]).toBe(true);
+  });
+  it("bulk Generate asks ONCE for the batch and sends that look for every product", async () => {
+    const api = fakeApi();
+    const r = await mount(api);
+    await act(async () => { byId(r, "select-toggle").props.onClick(); });
+    await act(async () => { byId(r, "row-a").props.onClick(); });
+    await act(async () => { byId(r, "row-b").props.onClick(); });
+    await act(async () => { byId(r, "bulk-generate").props.onClick(); });
+    expect(text(byId(r, "look-ask"))).toMatch(/for 2 photos/);
+    await pickLook(r, "concrete");
+    await flush(); await flush();
+    expect(has(r, "look-ask")).toBe(false); // never asked a second time
+    expect(api.generate.mock.calls.map((c) => [c[0], c[2].look]).sort()).toEqual([["a", "concrete"], ["b", "concrete"]]);
+  });
+  it("nothing generates on open, refresh or tab change — only a tap", async () => {
+    const api = fakeApi();
+    const r = await mount(api);
+    await act(async () => { byId(r, "refresh").props.onClick(); });
+    await act(async () => { byId(r, "tab-approved").props.onClick(); });
+    await act(async () => { byId(r, "tab-review").props.onClick(); });
+    await flush();
+    expect(api.generate).not.toHaveBeenCalled();
+    expect(has(r, "look-ask")).toBe(false);
+  });
+  it("the row shows the house style its AI photo was made in", async () => {
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("h", 40, { use: "generated", generations: 1, shownFrom: "ai", houseStyle: "concrete" })] })) });
+    const r = await mount(api);
+    expect(text(byId(r, "house-h"))).toBe("Concrete");
+  });
+  it("links to House Styles", async () => {
+    const r = await mount(fakeApi());
+    expect(byId(r, "house-styles-link").props.href).toBe("#house-styles");
   });
 });

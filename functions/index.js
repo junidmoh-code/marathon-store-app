@@ -3152,7 +3152,7 @@ exports.generateProductPhotos = onCall(
               await db.ref(`${PHOTO_PROPOSALS_PATH}/${id}`).set({
                 originalUrl: srcUrlC, proposedUrl: made.url, name: p.name || "", productType: p.productType || null,
                 engine: engName, costUSD: +made.usd.toFixed(6), status: "pending", at: Date.now(), by: request.auth.uid,
-                style: "concrete", plate: made.res.plate, plateVersion: made.res.plateVersion || null,
+                style: "concrete", houseStyle: "concrete", plate: made.res.plate, plateVersion: made.res.plateVersion || null,
               });
             }
             processed++;
@@ -3287,6 +3287,8 @@ exports.generateProductPhotos = onCall(
               // approve can no longer write an AI photo into photoUrlOriginal.
               originalUrl: srcUrl,
               proposedUrl,
+              // The house style (Junid, 30 Nov 2026): this branch is Marathon's (white or house scene).
+              houseStyle: "marathon",
               name: p.name || "",
               productType: p.productType || null,
               engine: engName,                 // which engine made THIS proposal

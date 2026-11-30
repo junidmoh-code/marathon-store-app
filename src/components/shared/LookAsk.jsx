@@ -1,0 +1,83 @@
+// ── THE HOUSE STYLE CHOOSER, AT THE TAP (Junid, 30 Nov 2026) ──────────────────
+// Every Generate / Regenerate opens this small sheet: "Marathon" / "Concrete". It opens on the product's division
+// (defaultLookFor) — Junid always picks. A bulk Generate asks once for the batch. Cancel = nothing is generated.
+// If the Concrete plates are not made yet, Concrete says "Upload Concrete references first" and links House Styles.
+//
+//   const { ask, sheet } = useLookAsk({ plateStatus });   // plateStatus(): Promise<{ready,single,set}|null>
+//   const look = await ask({ defaultLook, count });        // "marathon" | "concrete" | null (cancelled)
+//   … render {sheet} once in the screen.
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { LOOKS, LOOK_LABEL, LOOK_HINT, lookOf } from "../../utils/genLook";
+
+export function LookSheet({ defaultLook, count = 1, name = null, plateStatus = null, onPick }) {
+  const [plates, setPlates] = useState(undefined); // undefined = checking, null = unknown
+  const [pick, setPick] = useState(lookOf(defaultLook));
+  useEffect(() => {
+    let alive = true;
+    if (typeof plateStatus !== "function") { setPlates(null); return undefined; }
+    Promise.resolve().then(plateStatus).then((p) => { if (alive) setPlates(p || null); }, () => { if (alive) setPlates(null); });
+    return () => { alive = false; };
+  }, [plateStatus]);
+  const concreteBlocked = !!plates && plates.ready === false;
+  useEffect(() => { if (concreteBlocked && pick === "concrete") setPick("marathon"); }, [concreteBlocked, pick]);
+  return (
+    <div data-testid="look-ask" role="dialog" aria-label="Choose the house style" onClick={() => onPick(null)}
+      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 90 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "#151924", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
+        <div style={{ fontSize: 15, fontWeight: 800 }}>House style{count > 1 ? ` for ${count} photos` : ""}</div>
+        {name && count <= 1 && <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>}
+        <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
+          {LOOKS.map((l) => {
+            const blocked = l === "concrete" && concreteBlocked;
+            const on = pick === l;
+            return (
+              <button key={l} type="button" data-testid={`look-ask-${l}`} aria-pressed={on} disabled={blocked}
+                onClick={() => onPick(l)}
+                style={{ flex: 1, minHeight: 64, borderRadius: 12, cursor: blocked ? "default" : "pointer", fontWeight: 800, fontSize: 16,
+                  border: on ? "2px solid #4A7FFF" : "1px solid rgba(255,255,255,.18)",
+                  background: blocked ? "rgba(255,255,255,.03)" : on ? (l === "concrete" ? "#E5E5E5" : "#4A7FFF") : "rgba(255,255,255,.06)",
+                  color: blocked ? "rgba(255,255,255,.35)" : on ? (l === "concrete" ? "#000" : "#fff") : "#fff" }}>
+                {LOOK_LABEL[l]}
+                <span style={{ display: "block", fontSize: 10.5, fontWeight: 600, opacity: 0.75 }}>{blocked ? "Upload Concrete references first" : LOOK_HINT[l]}</span>
+              </button>
+            );
+          })}
+        </div>
+        {concreteBlocked && (
+          <div data-testid="look-ask-no-plates" style={{ fontSize: 12, color: "#FBBF24", marginTop: 8 }}>
+            Concrete has no approved plate yet. <a href="#house-styles/concrete" style={{ color: "#8FB0FF" }}>Upload Concrete references first</a> on House Styles.
+          </div>
+        )}
+        {plates && plates.ready && (!plates.single || !plates.set) && (
+          <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.6)", marginTop: 8 }}>
+            {plates.single ? "PLATE-SET is not approved yet — two-piece sets are refused in Concrete." : "PLATE-SINGLE is not approved yet — one-piece items are refused in Concrete."}
+          </div>
+        )}
+        <div style={{ fontSize: 11, color: "rgba(255,255,255,.45)", marginTop: 8 }}>Starts on the product's division ({LOOK_LABEL[lookOf(defaultLook)]}). Regenerate always starts from the original photo.</div>
+        <button type="button" data-testid="look-ask-cancel" onClick={() => onPick(null)} style={{ marginTop: 10, width: "100%", background: "transparent", color: "rgba(255,255,255,.7)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 10, padding: "8px 12px", fontWeight: 700, cursor: "pointer" }}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+/** { ask, sheet }: ask({ defaultLook, count, name }) → Promise<"marathon" | "concrete" | null>. */
+export function useLookAsk({ plateStatus = null } = {}) {
+  const [req, setReq] = useState(null);
+  const reqRef = useRef(null);
+  const ask = useCallback((opts = {}) => new Promise((resolve) => {
+    if (reqRef.current) reqRef.current.resolve(null); // a second ask replaces the first (the first is cancelled)
+    const r = { defaultLook: lookOf(opts.defaultLook), count: Number(opts.count) || 1, name: opts.name || null, resolve };
+    reqRef.current = r;
+    setReq(r);
+  }), []);
+  const onPick = useCallback((v) => {
+    const r = reqRef.current;
+    reqRef.current = null;
+    setReq(null);
+    if (r) r.resolve(v ? lookOf(v) : null);
+  }, []);
+  // Leaving the screen with the sheet open: nothing is generated.
+  useEffect(() => () => { if (reqRef.current) { reqRef.current.resolve(null); reqRef.current = null; } }, []);
+  const sheet = req ? <LookSheet defaultLook={req.defaultLook} count={req.count} name={req.name} plateStatus={plateStatus} onPick={onPick} /> : null;
+  return { ask, sheet };
+}

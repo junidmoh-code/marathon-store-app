@@ -77,6 +77,9 @@ import NewArrivalsScreen from "./components/newArrivals/NewArrivalsScreen";
 import { newArrivalsApi } from "./components/newArrivals/newArrivalsApi";
 import BlackFridayScreen from "./components/blackFriday/BlackFridayScreen";
 import HouseStylesPage from "./components/houseStyles/HouseStylesPage";
+import { useLookAsk } from "./components/shared/LookAsk";
+import { defaultLookFor, defaultLookForAll, LOOK_LABEL } from "./utils/genLook";
+import { concretePlateStatus } from "./utils/concretePlateStatus";
 import { blackFridayApi } from "./components/blackFriday/blackFridayApi";
 import BfCandidatesScreen from "./components/bfCandidates/BfCandidatesScreen";
 import BfSaleStoreList from "./components/bfCandidates/BfSaleStoreList";
@@ -4256,6 +4259,9 @@ function AdminReviewPhotosTab({ products = [] }) {
   const [style, setStyle] = useState("white");
   const house = style === "house";
   const styleArg = house ? { style: "house" } : {};
+  // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026): Marathon (the white / house choice above) or Concrete
+  // (the fixed plate). A batch asks once.
+  const { ask: askLook, sheet: lookSheet } = useLookAsk({ plateStatus: concretePlateStatus });
   const [runBusy, setRunBusy] = useState(false);
   const [runMsg, setRunMsg]   = useState(null);
   const [lightbox, setLightbox] = useState(null);
@@ -4335,9 +4341,15 @@ function AdminReviewPhotosTab({ products = [] }) {
   const generateSelected = async () => {
     const ids = [...selectedIds];
     if (!ids.length) return;
-    setRunBusy(true); setRunMsg(`Generating ${ids.length} selected${house ? " in house style" : ""} at ${quality}… (slow — image generation)`);
+    const byId = new Map((products || []).map((p) => [p && p.id, p]));
+    const look = await askLook({ defaultLook: defaultLookForAll(ids.map((id) => byId.get(id) || {})), count: ids.length });
+    if (!look) return;
+    const concrete = look === "concrete";
+    setRunBusy(true); setRunMsg(`Generating ${ids.length} selected — ${LOOK_LABEL[look]}${!concrete && house ? " house style" : ""} at ${quality}… (slow — image generation)`);
     try {
-      const res = await httpsCallable(functions, "generateProductPhotos")({ productIds: ids, reprocess: true, quality, ...engineArg, ...styleArg });
+      const res = await httpsCallable(functions, "generateProductPhotos")(concrete
+        ? { productIds: ids, reprocess: true, quality, style: "concrete" }
+        : { productIds: ids, reprocess: true, quality, ...engineArg, ...styleArg });
       const d = res?.data || {};
       setRunMsg(`Done — ${d.processed} generated, ${d.failed} failed (≈ $${Number(d.estCostUSD || 0).toFixed(4)} est)${costByEngineStr(d.costByEngine)}${photoFailureSuffix(d.failures)}.`);
       setSelectedIds(new Set()); setPicking(false);
@@ -4465,10 +4477,13 @@ function AdminReviewPhotosTab({ products = [] }) {
   // Re-shoot THIS one product. opts from the Regenerate popup: { note, engine }.
   // The popup's choices win; "auto"/empty fall back to the studio-level engine.
   const regenerate = async (row, opts = {}) => {
+    const prod = (products || []).find((p) => p && p.id === row.id) || row;
+    const look = await askLook({ defaultLook: defaultLookFor(prod), name: row.name || row.id });
+    if (!look) return;
     setRegenIds(s => new Set(s).add(row.id));
     const note = String(opts.note || "").trim();
     const engine = opts.engine;
-    setRunMsg(`Regenerating “${row.name || row.id}”${house ? " in house style" : ""} at ${quality}${!house && engine && engine !== "auto" ? ` via ${engine}` : ""}${note ? ` — “${note}”` : ""}…`);
+    setRunMsg(`Regenerating “${row.name || row.id}” — ${LOOK_LABEL[look]}${look !== "concrete" && house ? " house style" : ""} at ${quality}${!house && engine && engine !== "auto" ? ` via ${engine}` : ""}${note ? ` — “${note}”` : ""}…`);
     try {
       // The SAME request shape the Shopify product page sends (aiStudioCore) —
       // one builder, so a change to how the function is called can never reach
@@ -4480,6 +4495,7 @@ function AdminReviewPhotosTab({ products = [] }) {
         note,
         engine: (engine === "gemini" || engine === "openai") ? engine : (engineArg.engine || "auto"),
         quality,
+        look,
       }));
       const d = res?.data || {};
       setRunMsg(d.processed ? `Regenerated “${row.name || row.id}” (${quality}, ≈ $${Number(d.estCostUSD || 0).toFixed(4)})${costByEngineStr(d.costByEngine)}.` : `Regenerate failed for “${row.name || row.id}”${photoFailureSuffix(d.failures)}.`);
@@ -4495,6 +4511,7 @@ function AdminReviewPhotosTab({ products = [] }) {
         <span style={{ fontSize:18, fontWeight:700, color:"#fff", letterSpacing:-.2 }}>AI Photo Studio</span>
         <span style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.12)", color:"rgba(255,255,255,.6)", fontSize:11.5, fontWeight:600, padding:"3px 10px", borderRadius:999 }}>{pending.length} to review</span>
       </div>
+      {lookSheet}
       <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:10 }}>
         <span style={{ fontSize:12, color:"rgba(255,255,255,.6)" }}>Quality</span>
         <select value={quality} onChange={e => setQuality(e.target.value)} title="OpenAI image quality (cost rises with quality; Gemini ignores it)"
@@ -4683,6 +4700,11 @@ function AdminReviewPhotosTab({ products = [] }) {
                   <span title={`House style · ${row.template || "?"} template · ${row.refsUsed ?? 0} reference${row.refsUsed === 1 ? "" : "s"}`}
                         style={{ background:"rgba(167,139,250,.18)", border:"1px solid rgba(167,139,250,.45)", color:"#C4B5FD", fontSize:10, fontWeight:800, padding:"2px 8px", borderRadius:999, flexShrink:0 }}>
                     ⌗ HOUSE
+                  </span>
+                )}
+                {(row.houseStyle || row.style === "concrete") && (
+                  <span data-testid={`house-${row.id}`} style={{ background: (row.houseStyle || row.style) === "concrete" ? "#E5E5E5" : "rgba(74,127,255,.25)", color: (row.houseStyle || row.style) === "concrete" ? "#000" : "#9DBCFF", fontSize:10, fontWeight:800, padding:"2px 8px", borderRadius:999, flexShrink:0 }}>
+                    {(row.houseStyle || row.style) === "concrete" ? "Concrete" : "Marathon"}
                   </span>
                 )}
                 {row.engine && (

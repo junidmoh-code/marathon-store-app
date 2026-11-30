@@ -144,6 +144,7 @@ function viewNaRow(pid, base, na, { nowMs = Date.now(), uploadedAt = null, photo
       big: (Number(base.qty) || 0) >= 30, na: true, src: "na",
       photo: base.photo || null, shown: bf.url, use: "generated", genId: bfSig, sig: bfSig,
       shownFrom: bfCore.isSourceGen(bf) ? bf.src : "ai",
+      houseStyle: bfCore.isSourceGen(bf) ? null : bfCore.houseStyleOf(bf),
       generatedUrl: aiId ? photo.gens[aiId].url : null, generations: Object.values(photo.gens).filter((g) => g && g.url && !bfCore.isSourceGen(g)).length,
       generating: !!(photo.generating && nowMs - Number(photo.generating.at) < bfCore.CLAIM_MS),
       styleApproved: true, canGenerate: true,

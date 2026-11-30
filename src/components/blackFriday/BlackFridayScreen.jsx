@@ -25,8 +25,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } from "../../update/updateChecker";
 import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor } from "./cardState";
 import { serverNowMs } from "../../utils/serverTime";
-import LookChooser from "../shared/LookChooser";
-import { useGenLook } from "../../utils/genLook";
+import { useLookAsk } from "../shared/LookAsk";
+import { defaultLookFor, defaultLookForAll, LOOK_LABEL } from "../../utils/genLook";
 import { FONT, BG, GLASS, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue } from "../stock/ui";
 
 const KIND = { sneakers: "Sneakers", clothing: "Clothing", headwear: "Caps & beanies", perfume: "Perfume", bags: "Bags", belts: "Belts", sunglasses: "Sunglasses", watches: "Watches", jewellery: "Chains & bracelets", accessories: "Accessories" };
@@ -261,6 +261,8 @@ function Row({ r, busy, gen, on, selectMode, selected }) {
           onError={(e) => { if (e.currentTarget.src !== r.shown) e.currentTarget.src = r.shown; }}
           style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", pointerEvents: "none", ...NO_CALLOUT }} />}
         {r.use === "generated" && <span data-testid={`badge-${r.pid}`} style={{ position: "absolute", top: 3, right: 3, background: SOURCE_BADGE[r.shownFrom] ? AMBER : BLUE_L, color: "#000", borderRadius: 5, padding: "0 4px", fontSize: 9, fontWeight: 700 }}>{SOURCE_BADGE[r.shownFrom] || "AI"}</span>}
+        {/* The house style the shown AI photo was made in (Junid, 30 Nov 2026). */}
+        {r.houseStyle && r.use === "generated" && <span data-testid={`house-${r.pid}`} style={{ position: "absolute", bottom: 3, right: 3, background: r.houseStyle === "concrete" ? "#E5E5E5" : BLUE_L, color: "#000", borderRadius: 5, padding: "0 4px", fontSize: 9, fontWeight: 700 }}>{LOOK_LABEL[r.houseStyle] || r.houseStyle}</span>}
         {(r.gallery || []).length > 1 && <span style={{ position: "absolute", bottom: 3, left: 3, background: "rgba(0,0,0,.65)", color: "#fff", borderRadius: 5, padding: "0 4px", fontSize: 9 }}>{r.gallery.length} photos</span>}
         {gen && <div data-testid={`gen-${r.pid}`} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.7)", display: "flex", alignItems: "center", justifyContent: "center", padding: 4, fontSize: 10, textAlign: "center" }}>{gen}</div>}
       </button>
@@ -563,8 +565,8 @@ export default function BlackFridayScreen({ api, onExit }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
   const [gens, setGens] = useState({});
-  // The LOOK every Generate here uses: Marathon (as it is) or Concrete (the fixed Concrete plate).
-  const [look] = useGenLook();
+  // THE HOUSE STYLE, ASKED AT EVERY TAP (Junid, 30 Nov 2026): Marathon (as it is) or Concrete (the fixed plate).
+  const { ask: askLook, sheet: lookSheet } = useLookAsk({ plateStatus: api.plateStatus });
   const [showRejected, setShowRejected] = useState(false);
   const [selectMode, setSelectMode] = useState(!!su.selectMode);
   // notEdit: selections the card made itself (the first empty one, ticks put back, the server's copy, rows
@@ -945,7 +947,10 @@ export default function BlackFridayScreen({ api, onExit }) {
   }, [main]); // eslint-disable-line react-hooks/exhaustive-deps
   // Leaving the card (←) with a tick not yet sent: sent now.
   useEffect(() => () => { flushSel(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const generate = async (r) => {
+  // look: chosen once for a bulk batch; a single tap (row button, Failed-retry, long-press sheet) asks here.
+  const generate = async (r, chosen) => {
+    const look = chosen || (await askLook({ defaultLook: defaultLookFor(r), name: r.name }));
+    if (!look) { setGens((x) => { if (x[r.pid] !== "Queued…") return x; const n = { ...x }; delete n[r.pid]; return n; }); return; }
     setGens((x) => ({ ...x, [r.pid]: "Starting…" }));
     // A New Arrival's photo is made by New Arrivals' own studio, on the New Arrivals item.
     // Every other row (any kind, or one with his own photo / a Black Friday photo): Black Friday's Generate —
@@ -1059,9 +1064,13 @@ export default function BlackFridayScreen({ api, onExit }) {
   const bulkGenerate = async () => {
     // Never the same product twice: skip any already queued or being made.
     const queue = picked.filter((r) => !gens[r.pid] && !r.generating);
+    if (!queue.length) return;
+    // One question for the whole batch.
+    const look = await askLook({ defaultLook: defaultLookForAll(queue), count: queue.length });
+    if (!look) return;
     clearSel();
     setGens((g) => ({ ...g, ...Object.fromEntries(queue.map((r) => [r.pid, "Queued…"])) }));
-    const worker = async () => { while (queue.length) { await generate(queue.shift()); } };
+    const worker = async () => { while (queue.length) { await generate(queue.shift(), look); } };
     await Promise.all([worker(), worker()]);
   };
 
@@ -1111,7 +1120,6 @@ export default function BlackFridayScreen({ api, onExit }) {
               <div data-testid="totals" style={{ fontSize: 13, color: "#dfe7ff", flex: 1 }}>To review {t.review} · Approved {t.approved}{t.posted != null ? ` · Posted ${t.posted}` : ""} · AI spend {rand(t.spentZar)}{d.cached && <span data-testid="updating" style={{ color: GRAY, fontSize: 11 }}> · updating…</span>}</div>
               <button data-testid="select-toggle" aria-pressed={selectMode} onClick={() => { setSelectMode(!selectMode); clearSel(); }} style={{ ...(selectMode ? bBlue : bGray), padding: "6px 12px", fontSize: 12 }}>{selectMode ? "Done" : "Select"}</button>
             </div>
-            <LookChooser style={{ marginBottom: 10 }} />
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
               <button data-testid="tab-new" aria-pressed={tab === "newArrivals"} onClick={() => { setTab("newArrivals"); clearSel(); }} style={{ ...(tab === "newArrivals" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>New Arrivals ({nNew})</button>
               <button data-testid="tab-review" aria-pressed={tab === "review"} onClick={() => { setTab("review"); clearSel(); }} style={{ ...(tab === "review" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>To review ({nReview})</button>
@@ -1172,6 +1180,7 @@ export default function BlackFridayScreen({ api, onExit }) {
           </div>
         </div>
       )}
+      {lookSheet}
       <input ref={fileRef} data-testid="replace-input" type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => uploadPicked(e.target.files && e.target.files[0])} />
       {viewer && <PhotoViewer r={viewer} busy={busy} onUse={useFromViewer} onClose={() => setViewer(null)} onPlace={(id) => { viewerAt.current = id; savePlace(); }} />}
       {find && <FindOnline r={find.r} state={find} onPick={pickOnline} onClose={() => setFind(null)} />}

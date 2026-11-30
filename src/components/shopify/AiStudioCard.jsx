@@ -36,8 +36,9 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
 import { FONT, GRAY, RED, AMBER, BLUE_L, GREEN, bBlue, bGray, bGreen, tabOn, tabOff, input as inputStyle } from "../stock/ui";
 import { uploadPublishPhoto } from "./photoTools";
-import LookChooser from "../shared/LookChooser";
-import { useGenLook, LOOK_CONCRETE } from "../../utils/genLook";
+import { useLookAsk } from "../shared/LookAsk";
+import { defaultLookFor, LOOK_LABEL } from "../../utils/genLook";
+import { concretePlateStatus } from "../../utils/concretePlateStatus";
 import { sha256OfBlob } from "./sha256";
 import { APP_STORAGE_PREFIX } from "./shopifyPublishStore";
 import { MAX_PUBLISH_PHOTOS } from "./publishShared";
@@ -86,9 +87,9 @@ const inFlight = new Set();
 export default function AiStudioCard({ product, node = null, sourceUrl, photoCount = 0, isPrimary = false, busy = false, onReplace, onAdd }) {
   const [open, setOpen] = useState(false);
   const [style, setStyle] = useState(PHOTO_PRESETS[0].key);
-  // The LOOK (Marathon | Concrete), shared with the Black Friday and New Arrivals cards.
-  const [look] = useGenLook();
-  const concrete = look === LOOK_CONCRETE;
+  // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026): Marathon (the presets below) or Concrete (the fixed plate).
+  const { ask: askLook, sheet: lookSheet } = useLookAsk({ plateStatus: concretePlateStatus });
+  const [lastLook, setLastLook] = useState(null);
   const [engine, setEngine] = useState("auto");
   const [note, setNote] = useState("");
   const [generating, setGenerating] = useState(false);
@@ -171,6 +172,9 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
       setErr("A re-shoot for this product is already running — wait for it rather than paying for a second one.");
       return;
     }
+    const look = await askLook({ defaultLook: defaultLookFor(product), name: product.name });
+    if (!look || runningRef.current || inFlight.has(product.id)) return;
+    setLastLook(look);
     runningRef.current = true;
     inFlight.add(product.id);
     setGenerating(true); setErr(null); setMsg(null);
@@ -194,8 +198,8 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
           : "This deployed build of generateProductPhotos is older than the app: it ignores which photo was picked and re-shot the product's main photo instead. Nothing here has changed. Deploy functions:generateProductPhotos, then try again.");
         return;
       }
-      setCandidate({ proposedUrl: out.proposedUrl, sourceUrl, engine: out.engine, costUSD: out.costUSD });
-      setMsg(`Generated${out.engine ? ` on ${out.engine}` : ""} — about $${out.costUSD.toFixed(4)}${out.costLine}. Nothing has changed yet.`);
+      setCandidate({ proposedUrl: out.proposedUrl, sourceUrl, engine: out.engine, costUSD: out.costUSD, houseStyle: look });
+      setMsg(`${LOOK_LABEL[look]} · Generated${out.engine ? ` on ${out.engine}` : ""} — about $${out.costUSD.toFixed(4)}${out.costLine}. Nothing has changed yet.`);
     } catch (e) {
       const m = String(e?.message || e);
       setErr(/internal|not-found/i.test(m)
@@ -291,14 +295,10 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
           style={{ ...tabOff, padding: "3px 10px", fontSize: "0.72rem" }}>×</button>
       </div>
 
-      <LookChooser disabled={busy || generating || saving} style={{ marginBottom: 11 }} />
-      {concrete && (
-        <div style={{ fontSize: 10.5, color: GRAY, marginBottom: 11, lineHeight: 1.5 }}>
-          Gemini steams the garment on white (about R4 an image, 4K), then it is hung on Concrete's approved fixed
-          plate — the background is never generated. Clothing only. Make and approve the plates on Concrete → House Style.
-        </div>
-      )}
-      {!concrete && (<>
+      <div style={{ fontSize: 10.5, color: GRAY, marginBottom: 11, lineHeight: 1.5 }}>
+        Regenerate asks Marathon or Concrete. Marathon uses the preset below; Concrete hangs the steamed garment on
+        Concrete's approved fixed plate (about R4, clothing only) — the background is never generated.
+      </div>
       <div style={SECTION_LABEL}>Preset</div>
       <div style={{ display: "flex", gap: 6, margin: "6px 0 3px" }}>
         {PHOTO_PRESETS.map((p) => chip(p.label, style === p.key, () => setStyle(p.key), p.key))}
@@ -358,7 +358,6 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
       <div style={{ fontSize: 9.5, color: GRAY, marginTop: 3 }}>
         {sanitiseNote(note).length}/{NOTE_MAX} · goes to the image model only — never to Shopify
       </div>
-      </>)}
 
       {showWearCheck && (
         <div style={{ marginTop: 11, padding: "9px 11px", borderRadius: 10,
@@ -374,8 +373,10 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
       <button type="button" disabled={busy || generating || saving} onClick={generate}
         style={{ ...bBlue, padding: "9px 14px", fontSize: "0.76rem", marginTop: 11,
                  opacity: generating ? 0.55 : 1, cursor: generating ? "wait" : "pointer" }}>
-        {generating ? "Generating… (this takes a while)" : concrete ? "✦ Regenerate — Concrete plate (~R4)" : `✦ Regenerate — ${preset.label.toLowerCase()} (${price})`}
+        {generating ? `Generating${lastLook ? ` — ${LOOK_LABEL[lastLook]}` : ""}… (this takes a while)` : `✦ Regenerate — Marathon ${preset.label.toLowerCase()} (${price}) or Concrete`}
       </button>
+
+      {lookSheet}
 
       {candidate && (
         <div style={{ marginTop: 12 }}>

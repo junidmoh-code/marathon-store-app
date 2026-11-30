@@ -37,8 +37,8 @@
 // Firebase import and renders in tests with a fake api.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FONT, BG, GLASS, BLUE_L, GREEN, GRAY, bGreen, bGray, bBlue, tabOn, tabOff } from "../stock/ui";
-import LookChooser from "../shared/LookChooser";
-import { readLook } from "../../utils/genLook";
+import { useLookAsk } from "../shared/LookAsk";
+import { defaultLookFor } from "../../utils/genLook";
 import {
   TABS, REJECT_CHIPS, priceText, sizesText, statusLine, destinationLines, actionsFor, whenText,
   shopifyNameLine, needsStockPrice, PRICE_TABS, priceField, changedPrices, UNDO_MS, generationsOf, costText, totalCostText, spentText, canPick, currentGenId, stockText,
@@ -416,6 +416,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
   const [live, setLive] = useState({});       // pid → { status, thoughts, drafts, startedAt }
   const [toasts, setToasts] = useState([]);   // [{ id, text }] — newest last
   const [undo, setUndo] = useState(null);     // { entries: [entry], text }
+  const { ask: askLook, sheet: lookSheet } = useLookAsk({ plateStatus: api.plateStatus });
 
   const onStepGroup = (dir) => {
     const next = stepGroup(group, dir);
@@ -804,10 +805,13 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
       say(null, `Not changed — ${reason(e)}`);
     } finally { setPauseBusy(null); }
   };
-  h.onGenerate = (item) => {
+  h.onGenerate = async (item) => {
     if (h.generationPaused) { say(item, "Paused — New Arrivals generation is switched off."); return; }
     const pid = item.pid;
     if (liveRef.current[pid] || isGenerating(item)) return;
+    // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026): Marathon or Concrete; Cancel = nothing generated.
+    const look = await askLook({ defaultLook: defaultLookFor(item), name: item.name });
+    if (!look || !alive.current || liveRef.current[pid]) return;
     taps.current += 1;
     liveRef.current = { ...liveRef.current, [pid]: liveStart(Date.now(), item.provider === "openai" ? "OpenAI" : "Gemini") };
     setLive(liveRef.current);
@@ -819,8 +823,8 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
       // The list is re-read AFTER the card has left its "generating" state (never during).
       let reread = false;
       try {
-        // The LOOK chosen on screen at the tap (Marathon | Concrete — src/utils/genLook.js).
-        const res = await api.generate(pid, { method, provider, look: readLook(), onEvent: (ev) => { if (alive.current) setLive((l) => (l[pid] ? { ...l, [pid]: foldLive(l[pid], ev) } : l)); } });
+        // The house style chosen at the tap (Marathon | Concrete — src/components/shared/LookAsk.jsx).
+        const res = await api.generate(pid, { method, provider, look, onEvent: (ev) => { if (alive.current) setLive((l) => (l[pid] ? { ...l, [pid]: foldLive(l[pid], ev) } : l)); } });
         if (!alive.current) return;
         if (res?.addedOnly) {
           // The item had moved on while its photo was made (skipped or approved elsewhere).
@@ -903,7 +907,6 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
             })}
           </div>
         )}
-        <LookChooser style={{ marginBottom: 10 }} />
         <div role="tablist" style={{ display: "flex", gap: 8, marginBottom: 12 }}>
           {TABS.map((t) => (
             <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} style={{ ...(tab === t.key ? tabOn : tabOff), flex: 1, minHeight: 40, padding: "0 14px" }}>
@@ -958,6 +961,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
           )}
         </div>
       )}
+      {lookSheet}
     </div>
   );
 }

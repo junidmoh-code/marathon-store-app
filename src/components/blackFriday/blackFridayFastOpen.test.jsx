@@ -242,6 +242,7 @@ describe("fast open: the card", () => {
     await flush();
     // Generate gets the product's real row (its section), not the bare placeholder.
     await act(async () => { byId(r, "bulk-generate").props.onClick(); });
+    await act(async () => { r.root.findByProps({ "data-testid": "look-ask-marathon" }).props.onClick(); }); // asked once for the batch (30 Nov 2026)
     await flush();
     expect(api.generate).toHaveBeenCalledWith("p40", "main", expect.anything());
   });
