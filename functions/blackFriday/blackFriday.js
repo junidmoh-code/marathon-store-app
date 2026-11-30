@@ -31,6 +31,9 @@ if (!admin.apps.length) {
 // invoker "public": a callable's Cloud Run service must allow allUsers to invoke (auth is checked in code).
 const callableOpts = { region: "europe-west1", memory: "512MiB", timeoutSeconds: 300, invoker: "public" };
 const POSTING_PAUSE = "new_arrivals/pause/posting/paused";
+// The Black Friday SALE's posted record (the poster's bf_sales_2026/posted/{pid}): a sale-posted product counts as
+// posted for normal posting too, so the card lists it under Posted (Junid, 30 Nov 2026).
+const SALE_POSTED = "bf_sales_2026/posted";
 
 function assertJunid(request) {
   if (!isSuperAdminToken(request.auth && request.auth.token)) throw new HttpsError("permission-denied", "The Black Friday card is Junid's.");
@@ -53,13 +56,15 @@ async function ledger(db, pid, pick) {
 /** One section, read narrowly: that section's products and the small decision nodes (never `decisions`). */
 async function list(db, section = "main", nowMs = Date.now()) {
   if (!core.SECTIONS.includes(section)) throw new HttpsError("invalid-argument", "main or under.");
-  const parts = ["meta", `items/${section}`, "picks", "photos", "posted", "styles", "stats", "schedule", "idx", "brain/sent", "repost", "web"];
-  const [vals, paused, lanes] = await Promise.all([
+  // brain/sending: only the markers of an album being sent right now (cleared with its record) — a handful at most.
+  const parts = ["meta", `items/${section}`, "picks", "photos", "posted", "styles", "stats", "schedule", "idx", "brain/sent", "repost", "web", "brain/sending"];
+  const [vals, paused, lanes, salePosted] = await Promise.all([
     Promise.all(parts.map((p) => val(db, `${core.ROOT}/${p}`))),
     val(db, POSTING_PAUSE).catch(() => null),
     naLib.windowLanes(db, nowMs),
+    val(db, SALE_POSTED),
   ]);
-  const node = { meta: vals[0], items: { [section]: vals[1] }, picks: vals[2], photos: vals[3], posted: vals[4], styles: vals[5], stats: vals[6], schedule: vals[7], idx: vals[8], brain: { sent: vals[9] }, repost: vals[10], web: vals[11] };
+  const node = { meta: vals[0], items: { [section]: vals[1] }, picks: vals[2], photos: vals[3], posted: vals[4], styles: vals[5], stats: vals[6], schedule: vals[7], idx: vals[8], brain: { sent: vals[9], sending: vals[12] }, repost: vals[10], web: vals[11], salePosted };
   const picks = node.picks || {};
   const naSet = new Set(lanes.keys());
   // The Approved tab shows EVERY approval: on the main view, approvals with no main row (under-13, or a
@@ -134,8 +139,9 @@ async function naRowAfter(db, pid, pick, nowMs) {
   if (pick && pick.state === "approved") {
     const built = (await val(db, `${core.ROOT}/items/main/${pid}`)) || (await val(db, `${core.ROOT}/items/under/${pid}`));
     const it = built || { name: pick.name, price: pick.price, kind: pick.kind, sizes: pick.sizes, photo: pick.shown, qty: 0 };
-    const [sent, repost, web] = await Promise.all([val(db, `${core.ROOT}/brain/sent/${pid}`), val(db, `${core.ROOT}/repost/${pid}`), val(db, `${core.ROOT}/web/${pid}`)]);
-    return core.viewItem(pid, it, { pick, photo: null, nowMs, sent, repost, na: true, web });
+    const [sent, repost, web, posted, sale, sending] = await Promise.all([val(db, `${core.ROOT}/brain/sent/${pid}`), val(db, `${core.ROOT}/repost/${pid}`), val(db, `${core.ROOT}/web/${pid}`),
+      val(db, `${core.ROOT}/posted/${pid}`), val(db, `${SALE_POSTED}/${pid}`), val(db, `${core.ROOT}/brain/sending/${pid}`)]);
+    return core.viewItem(pid, it, { pick, photo: null, nowMs, sent, repost, na: true, web, posted, sale, sending });
   }
   if (pick && pick.state === "rejected") return null;
   const built = (await val(db, `${core.ROOT}/items/main/${pid}`)) || (await val(db, `${core.ROOT}/items/under/${pid}`));
@@ -247,14 +253,17 @@ async function tap(db, { action, pid, section, use, genId, sig, app = false, app
     await log(db, { at: nowMs, by: uid || null, action, pid, ...(use ? { use } : {}), ...(genId ? { genId } : {}) });
     await replan(db, nowMs);
   }
-  const [pick, photo, posted, styles, sent, repost, web] = await Promise.all([`picks/${pid}`, `photos/${pid}`, `posted/${pid}`, "styles", `brain/sent/${pid}`, `repost/${pid}`, `web/${pid}`].map((p) => val(db, `${core.ROOT}/${p}`)));
+  const [[pick, photo, posted, styles, sent, repost, web, sending], sale] = await Promise.all([
+    Promise.all([`picks/${pid}`, `photos/${pid}`, `posted/${pid}`, "styles", `brain/sent/${pid}`, `repost/${pid}`, `web/${pid}`, `brain/sending/${pid}`].map((p) => val(db, `${core.ROOT}/${p}`))),
+    val(db, `${SALE_POSTED}/${pid}`),
+  ]);
   const undo = (action === "approve" || action === "reject" || approvedToo) && !out.noop ? { [pid]: { prev: out.base || null, expectAt: nowMs } } : null;
   // A New Arrival still waiting (no Black Friday decision): its row is the New Arrivals row, with the photo layer.
   if (naNow && naCore.NEW_LANES.includes(naNow) && !(pick && pick.state)) {
     const f = await naLib.naFields(db, pid);
     return { ok: true, pid, noop: !!out.noop, rejected: false, undo, row: naLib.viewNaRow(pid, item, f, { nowMs, photo }) };
   }
-  return { ok: true, pid, noop: !!out.noop, rejected: core.isRejected(pick), undo, row: item ? core.viewItem(pid, item, { pick, photo, posted, styles: styles || {}, nowMs, sent, repost, na: !!naNow, web }) : null };
+  return { ok: true, pid, noop: !!out.noop, rejected: core.isRejected(pick), undo, row: item ? core.viewItem(pid, item, { pick, photo, posted, styles: styles || {}, nowMs, sent, repost, na: !!naNow, web, sale, sending }) : null };
 }
 
 /**

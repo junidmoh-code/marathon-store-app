@@ -129,17 +129,26 @@ test("Multi-select Approve routes New Arrivals through New Arrivals and the rest
   assert.ok(await read(db, "bf_campaign_2026/approvals/a"), "every approval is recorded");
 });
 
-test("Posted products stay in Approved as 'Posted n× · last'; Repost queues them for the next slot (nothing reposts by itself)", async () => {
+test("Posted products move to Posted as 'Posted n× · last' (Junid, 30 Nov); Repost puts them back in Approved until they post again", async () => {
   const db = world();
   await tap(db, { action: "approve", pid: "a", sig: "current" });
   await db.ref("bf_campaign_2026/brain/sent/a").set({ n: 2, last: NOW - 1000 });
-  let row = (await list(db)).approved.find((x) => x.pid === "a");
-  assert.deepEqual([row.postedN, row.postedLast, row.repostQueued], [2, NOW - 1000, false]);
+  let v = await list(db);
+  assert.equal(v.approved.find((x) => x.pid === "a"), undefined, "no longer in Approved");
+  let row = v.posted.find((x) => x.pid === "a");
+  assert.deepEqual([row.tab, row.postedN, row.postedLast, row.repostQueued], ["posted", 2, NOW - 1000, false]);
   const r = await bf.repost(db, ["a", NEW1], "junid", NOW);
   assert.deepEqual(r.done, ["a"]);
   assert.deepEqual(r.refused.map((x) => x.pid), [NEW1], "only approved products");
-  row = (await list(db)).approved.find((x) => x.pid === "a");
-  assert.equal(row.repostQueued, true);
+  v = await list(db);
+  row = v.approved.find((x) => x.pid === "a");
+  assert.deepEqual([row.tab, row.repostQueued, row.postedN], ["approved", true, 2], "waiting to post again: in Approved");
+  assert.equal(v.posted.find((x) => x.pid === "a"), undefined);
+  // It posts again: back in Posted.
+  await db.ref("bf_campaign_2026/brain/sent/a").set({ n: 3, last: NOW + 1000 });
+  v = await list(db);
+  assert.deepEqual(v.posted.find((x) => x.pid === "a") && [v.posted.find((x) => x.pid === "a").postedN, v.posted.find((x) => x.pid === "a").repostQueued], [3, false]);
+  assert.equal(await read(db, "bf_campaign_2026/picks/a/state"), "approved", "nothing in the database is changed");
 });
 
 test("mirrorPick is pure: approved / skipped / back to new, and a Black Friday approval of its own is never taken back", () => {
