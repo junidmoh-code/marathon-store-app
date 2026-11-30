@@ -178,7 +178,7 @@ describe("Black Friday card v3", () => {
     expect(has(r, "look-c")).toBe(false);
     expect(text(byId(r, "generate-c"))).toBe("Generate");
     await act(async () => { byId(r, "generate-c").props.onClick(); });
-    expect(has(r, "look-ask")).toBe(false); // a cap is not clothing: Marathon straight away, no chooser
+    await pickLook(r); // a cap can be Concrete (the plinth plate): asked
     await flush();
     expect(api.generate).toHaveBeenCalledWith("c", "main", expect.anything());
   });
@@ -247,7 +247,7 @@ describe("Black Friday card v3", () => {
     expect(img.props.style.WebkitTouchCallout).toBe("none");
     await act(async () => { byId(r, "row-c").props.onContextMenu({ preventDefault() {} }); });
     await act(async () => { byId(r, "quick-generate").props.onClick(); });
-    expect(has(r, "look-ask")).toBe(false); // a cap is not clothing: Marathon straight away, no chooser
+    await pickLook(r); // a cap can be Concrete (the plinth plate): asked
     await flush();
     expect(api.generate).toHaveBeenCalledWith("c", "main", expect.any(Object));
   });
@@ -411,7 +411,7 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     expect(g.generateNa).toHaveBeenCalledWith("n1", expect.anything());
     expect(g.generate).not.toHaveBeenCalled();
     await act(async () => { byId(r2, "generate-n2").props.onClick(); });
-    expect(has(r2, "look-ask")).toBe(false); // a cap is not clothing: Marathon straight away, no chooser
+    await pickLook(r2); // a cap can be Concrete (the plinth plate): asked
     await flush();
     expect(g.generate).toHaveBeenCalledWith("n2", "main", expect.anything());
     expect(rowActions(naRow("x"))).toMatchObject({ approve: true, useCurrent: true, useCurrentPrimary: true, backToReview: false });
@@ -734,16 +734,16 @@ describe("Black Friday card: per-product house style (Junid, 30 Nov 2026, second
     await pickLook(r, "marathon"); await flush();
     expect(api.generate.mock.calls[1][2].look).toBe("marathon");
   });
-  it("a non-clothing product is made in Marathon straight away, and the card says so", async () => {
+  it("footwear (no Concrete plate) is made in Marathon straight away, and the card says so", async () => {
     const api = fakeApi({ list: vi.fn(async () => view({ review: [row("s", 40, { kind: "sneakers" })] })) });
     const r = await mount(api);
     await act(async () => { byId(r, "generate-s").props.onClick(); });
     await flush();
     expect(has(r, "look-ask")).toBe(false);
     expect(api.generate.mock.calls[0][2].look).toBe("marathon");
-    expect(text(byId(r, "note"))).toContain("Concrete is for clothing only — made in Marathon");
+    expect(text(byId(r, "note"))).toContain("Concrete has no plate for this kind (footwear) — made in Marathon");
   });
-  it("bulk: one question for the batch; Concrete for the clothing, Marathon for the rest", async () => {
+  it("bulk: one question for the batch; Concrete where a plate exists, Marathon for footwear", async () => {
     const api = fakeApi({ list: vi.fn(async () => view({ review: [row("a", 45), row("b", 31), row("s", 30, { kind: "sneakers" })] })) });
     const r = await mount(api);
     await act(async () => { byId(r, "select-toggle").props.onClick(); });

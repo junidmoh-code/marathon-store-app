@@ -122,11 +122,11 @@ export function lastHouseOf(item) {
 }
 
 /** Said when a non-clothing product is made in Marathon without asking. */
-export const MARATHON_ONLY_NOTE = "Concrete is for clothing and bags only — made in Marathon";
+export const MARATHON_ONLY_NOTE = "Concrete has no plate for this kind (footwear) — made in Marathon";
 
 /**
- * Can this product be made in Concrete? Garments (PLATE-SINGLE / PLATE-SET) and bags (PLATE-BAG); footwear and
- * everything else is Marathon. The plate it needs decides (concretePlateNeed); with no catalogue key, the garment
+ * Can this product be made in Concrete? Garments (PLATE-SINGLE / PLATE-SET) and bags, caps and accessories (PLATE-BAG,
+ * the plinth); footwear has no Concrete plate, so it is Marathon. The plate it needs decides (concretePlateNeed); with no catalogue key, the garment
  * rule (isClothingProduct). Pure.
  */
 export function concreteCapable(p) {
@@ -141,7 +141,7 @@ export function plainFailure(reason) {
   const r = String(reason || "").replace(/^No photo — /, "").trim();
   if (!r) return "the photo could not be made (no reason was recorded)";
   if (/PLATE-(SINGLE|SET) is not approved yet|no approved plate/i.test(r)) return "Concrete has no background plate yet — upload the Concrete reference photos on House Styles and approve the plates";
-  if (/has no Concrete plate|clothing plates only/i.test(r)) return "Concrete is for clothing only — choose Marathon for this product";
+  if (/has no Concrete plate|clothing plates only/i.test(r)) return "Concrete has no plate for this kind of product — choose Marathon for it";
   if (/prepaid credit has run out|402/i.test(r)) return "the Gemini credit has run out — top it up, then tap again";
   if (/busy|429|503|overloaded/i.test(r)) return "the photo service was busy — tap again";
   if (/paused/i.test(r)) return "generation is paused on the New Arrivals card";
