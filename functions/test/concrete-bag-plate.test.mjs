@@ -290,3 +290,30 @@ test("test: clothing sample from the campaign; paused generation refuses; a name
   assert.ok(!db.state.root.products.t1.gens && !db.state.root.products.t1.photoUrlOriginal, "the product is untouched");
   assert.deepEqual(Object.keys(db.state.root.products.t1).sort(), ["categoryKey", "name", "photoUrl"]);
 });
+
+test("greyMatte range (standing products only): an enclosed gap a little brighter than the edges (a bag's handle loop) is background; a small silver badge stays", async () => {
+  const sharp = (await import("sharp")).default;
+  const cu = await import("../newArrivals/studio/cutout.mjs");
+  const W = 400, H = 400, ch = 3, px = Buffer.alloc(W * H * ch);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const o = (y * W + x) * ch;
+    // Light grey, brighter towards the middle (218 at the edges → 238 in the centre), as Gemini lights it.
+    const d = Math.hypot(x - W / 2, y - H / 2) / (W / 2), g = Math.round(238 - 20 * Math.min(1, d));
+    px[o] = g; px[o + 1] = g; px[o + 2] = g + 3;
+  }
+  const paint = (x0, y0, x1, y1, rgb) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const o = (y * W + x) * ch; px[o] = rgb[0]; px[o + 1] = rgb[1]; px[o + 2] = rgb[2]; } };
+  paint(100, 200, 300, 330, [80, 82, 60]);   // the bag body (olive)
+  paint(150, 80, 165, 200, [80, 82, 60]);    // left handle
+  paint(235, 80, 250, 200, [80, 82, 60]);    // right handle
+  paint(150, 80, 250, 95, [80, 82, 60]);     // handle top: the loop encloses (165..235, 95..200)
+  paint(190, 250, 210, 262, [232, 232, 236]); // a small silver badge on the body
+  const png = await sharp(px, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+  const { data } = await sharp(await cu.greyMatte(png, { range: true })).raw().toBuffer({ resolveWithObject: true });
+  const plain = (await sharp(await cu.greyMatte(png)).raw().toBuffer({ resolveWithObject: true })).data;
+  assert.equal(plain[(150 * W + 200) * 4 + 3], 255, "without range (shoes, garments, sets) the old tight rule: the brighter gap is kept");
+  const a = (x, y) => data[(y * W + x) * 4 + 3];
+  assert.ok(a(200, 150) <= 96, "the handle gap is background");
+  assert.equal(a(200, 300), 255, "the body stays");
+  assert.equal(a(200, 256), 255, "the badge stays (too small to be a gap)");
+  assert.ok(a(5, 5) <= 96, "the edge background");
+});

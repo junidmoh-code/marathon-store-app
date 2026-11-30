@@ -157,7 +157,7 @@ export function toeDirection(piece) {
  * Grey enclosed by the product (`hole`) is removed in a second pass.
  * → RGBA PNG of the same size.
  */
-export async function greyMatte(buf, { step = 5, wide = 80, chroma = 14, hole = 7 } = {}) {
+export async function greyMatte(buf, { step = 5, wide = 80, chroma = 14, hole = 7, range = false } = {}) {
   const { data, info } = await sharp(buf).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const w = info.width, h = info.height, ch = info.channels;
   const bg = borderColour(data, w, h, ch);
@@ -194,20 +194,34 @@ export async function greyMatte(buf, { step = 5, wide = 80, chroma = 14, hole = 
   // speck of the product, is background too.
   const holeMin = Math.max(150, Math.round(w * h * 0.0002));
   const seen = new Uint8Array(w * h);
-  const isHole = (i) => !background[i] && off(i) <= hole && near(i);
+  // The background's own colour RANGE, as the edge flood found it (Gemini lights the middle of its grey a little
+  // brighter than the edges: a bag's handle gap, 30 Nov 2026, was ~19 levels off the edge colour). A pixel inside
+  // that range (1st–99th percentile per channel, plus `hole`) with the background's colour cast is background-like.
+  const hist = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+  let nb = 0;
+  for (let i = 0; i < w * h; i += 3) if (background[i]) { const o = i * ch; hist[0][data[o]]++; hist[1][data[o + 1]]++; hist[2][data[o + 2]]++; nb++; }
+  const pct = (hc, q) => { let t = 0; const lim = q * nb; for (let v = 0; v < 256; v++) { t += hc[v]; if (t >= lim) return v; } return 255; };
+  const lo = hist.map((hc) => (nb ? pct(hc, 0.01) - hole : bg[0] - hole)), hi = hist.map((hc) => (nb ? pct(hc, 0.99) + hole : bg[0] + hole));
+  const inRange = (i) => { const o = i * ch; for (let c = 0; c < 3; c++) if (data[o + c] < lo[c] || data[o + c] > hi[c]) return false; return true; };
+  const tight = (i) => off(i) <= hole;
+  // Opt-in (`range`, Concrete's standing products only): a white sneaker or garment on light grey keeps the tight rule.
+  const isHole = (i) => !background[i] && (tight(i) || (range && nb > 0 && inRange(i))) && near(i);
+  // A patch found only through the wider range must be a real gap (a handle loop), never a silver logo or badge.
+  const rangeMin = Math.max(holeMin, Math.round(w * h * 0.004));
   for (let start = 0; start < w * h; start++) {
     if (seen[start] || !isHole(start)) continue;
     let n = 0; top = 0;
     stack[top++] = start; seen[start] = 1;
     const members = [];
+    let loose = 0;
     while (top > 0) {
       const i = stack[--top], x = i % w, y = (i - x) / w;
-      members.push(i); n += 1;
+      members.push(i); n += 1; if (!tight(i)) loose++;
       for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) {
         if (j >= 0 && !seen[j] && isHole(j)) { seen[j] = 1; stack[top++] = j; }
       }
     }
-    if (n >= holeMin) for (const i of members) background[i] = 1;
+    if (n >= (loose ? rangeMin : holeMin)) for (const i of members) background[i] = 1;
   }
   // A one-pixel soft edge: the alpha is blurred slightly, then never raised above solid.
   const alpha = Buffer.alloc(w * h);

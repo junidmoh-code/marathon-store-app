@@ -283,7 +283,8 @@ export async function concreteGenerate({ item, product, genId, deps, emit = () =
     // that finds no clean garment (a white garment on the white), the background-removal matte's own cut-out is
     // used instead (it is cropped and at most 2048 px, so it is split into pieces as it is — never stretched back
     // over the frame).
-    let cut = await cutOut(gen.buffer, { pieces, matte: greyMatte }).catch(() => null);
+    // A standing product (a bag): enclosed gaps in the background's own colour range go too (its handle loop).
+    let cut = await cutOut(gen.buffer, { pieces, matte: stand ? (b) => greyMatte(b, { range: true }) : greyMatte }).catch(() => null);
     if ((!cut || cutProblem(cut) || cut.pieces.length < pieces) && deps.cutout) {
       try {
         const m = await deps.cutout(gen.buffer);
