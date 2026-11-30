@@ -137,6 +137,30 @@ describe("Black Friday card v3", () => {
     expect(text(byId(r, "brain-counts"))).not.toContain("Friday");
   });
 
+  it("same day (Junid 30 Nov): no 120 target, no category plan, the finish time, slots not movable", async () => {
+    const brain = {
+      plan: "daily", target: 45, todayCategory: "all", paused: false, approved: 633, posted: 125, remaining: 15, reserved: 0, newArrivals: 3, todayPhotos: 30, cap: 1500, overrides: {},
+      sameDay: { pending: 15, albums: 2, finishAt: "16:40", lateNote: null },
+      days: { "2026-11-30": [{ day: "2026-11-30", i: 1, at: "16:40", size: 15, byKind: { clothing: 15 }, why: "all of today's approvals", status: "planned" }] }, hours: [],
+    };
+    const api = fakeApi({ list: vi.fn(async () => view({ brain })), brainSlot: vi.fn(async () => ({ ok: true })) });
+    const r = await mount(api);
+    await act(async () => { byId(r, "tab-approved").props.onClick(); });
+    expect(text(byId(r, "brain-plan"))).toContain("everything approved posts the same day, 08:00–20:00 · 15 to go, expected finish 16:40");
+    expect(text(byId(r, "brain-plan"))).not.toContain("120");
+    expect(text(byId(r, "brain-counts"))).toContain("Today 30/45 photos");
+    expect(text(byId(r, "brain-counts"))).not.toContain("120");
+    expect(has(r, "brain-dayplan")).toBe(false);
+    expect(byId(r, "slot-2026-11-30|1").props.onClick).toBeUndefined();
+    // Nothing waiting: never "0/120".
+    const idle = { ...brain, target: 30, sameDay: { pending: 0, albums: 0, finishAt: "–" } };
+    const api2 = fakeApi({ list: vi.fn(async () => view({ brain: idle })) });
+    const r2 = await mount(api2);
+    await act(async () => { byId(r2, "tab-approved").props.onClick(); });
+    expect(text(byId(r2, "brain-plan"))).toContain("nothing waiting");
+    expect(text(byId(r2, "brain-counts"))).toContain("Today 30/30 photos");
+  });
+
   it("the posting brain's plan on the Approved tab: slots per kind, counts, Best times chart, Pause, a slot moved", async () => {
     const brain = {
       paused: false, approved: 632, posted: 80, remaining: 552, reserved: 94, newArrivals: 15, todayPhotos: 80, cap: 400, overrides: {},
