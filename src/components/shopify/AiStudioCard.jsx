@@ -297,7 +297,8 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
 
       <div style={{ fontSize: 10.5, color: GRAY, marginBottom: 11, lineHeight: 1.5 }}>
         Regenerate asks Marathon or Concrete. Marathon uses the preset below; Concrete hangs the steamed garment on
-        Concrete's approved fixed plate (about R4, clothing only) — the background is never generated.
+        Concrete's approved fixed plate (about R4, clothing only) — the background is never generated. Concrete ignores the
+        note and the fix chips below.
       </div>
       <div style={SECTION_LABEL}>Preset</div>
       <div style={{ display: "flex", gap: 6, margin: "6px 0 3px" }}>

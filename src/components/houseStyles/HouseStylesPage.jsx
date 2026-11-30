@@ -66,8 +66,8 @@ function Slot({ house, group, slot, busy, setBusy, onChanged, onMakePlate }) {
       {msg && <div style={{ fontSize: 12, color: "rgba(255,255,255,.75)", marginTop: 6 }}>{msg}</div>}
       {slot.refs.length > 0 && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))", gap: 6, marginTop: 8 }}>
-          {slot.refs.map((r) => (
-            <button key={r.id} type="button" onClick={() => setView(r)} style={{ padding: 0, border: 0, background: "#111", borderRadius: 8, overflow: "hidden", aspectRatio: "3/4", cursor: "pointer" }}>
+          {slot.refs.map((r, i) => (
+            <button key={r.id} type="button" aria-label={`Open ${GROUP_LABEL[group]} reference ${i + 1}`} onClick={() => setView(r)} style={{ padding: 0, border: 0, background: "#111", borderRadius: 8, overflow: "hidden", aspectRatio: "3/4", cursor: "pointer" }}>
               <img src={r.url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
             </button>
           ))}
@@ -138,7 +138,7 @@ export default function HouseStylesPage({ onExit }) {
         {error && <div style={{ color: "#F87171", fontSize: 13 }}>{error} <button style={btn(false)} onClick={load}>Retry</button></div>}
         {!data && !error && <div style={{ color: "rgba(255,255,255,.5)" }}>Loading…</div>}
         {data && groups.map((g) => (
-          <React.Fragment key={g}>
+          <React.Fragment key={`${house}-${g}`}>
             <Slot house={house} group={g} slot={data.styles[house][g]} busy={busy} setBusy={setBusy} onChanged={load} onMakePlate={(which, ref) => setConfirm({ which, ref })} />
             {house === "concrete" && g === "clothing" && (
               <div style={box} data-testid="house-plates">

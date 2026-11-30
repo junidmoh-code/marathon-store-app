@@ -137,6 +137,8 @@ function viewNaRow(pid, base, na, { nowMs = Date.now(), uploadedAt = null, photo
     // Which generator a Generate tap goes to: New Arrivals' studio (footwear/clothing, no Black Friday photo
     // chosen), else Black Friday's — both are the one shared generator.
     naStudio: naCanGenerate(kind) && !bf && !source,
+    // The product's division, for the house-style chooser's starting choice (same rule as core.viewItem).
+    ...(base.concreteProduct === true || (base.concreteProduct === undefined && base.listOnConcrete === true) ? { concrete: true } : {}),
   };
   if (bf) {
     return {

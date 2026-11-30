@@ -532,16 +532,14 @@ describe("Black Friday card: Junid's own photo, Find online, R0 guard (Junid, 20
     expect(has(r, "find")).toBe(false);
   });
 
-  it("Approved tab: 'Use this photo' in the viewer approves the picked photo in the same tap", async () => {
+  it("Approved tab: the viewer only shows the photos — photo changes happen in To review (Junid, 30 Nov 2026)", async () => {
     const a = fakeApi({ list: vi.fn(async () => view({ approved: [withSrc({ tab: "approved", genId: AI, sig: AI, shownFrom: "ai", gallery: [{ id: "app", url: "u0", label: "App photo" }, { id: SRC, url: "u1", label: "Your photo" }, { id: AI, url: "u2", label: "AI" }] })] })) });
     const r = await mount(a);
     await act(async () => { byId(r, "tab-approved").props.onClick(); });
     await act(async () => { byId(r, "thumb-s").props.onClick({ stopPropagation() {} }); });
     await act(async () => { byId(r, "viewer-prev").props.onClick(); });
-    expect(text(byId(r, "viewer-use"))).toBe("Use this photo (approves it)");
-    await act(async () => { byId(r, "viewer-use").props.onClick(); });
-    await flush();
-    expect(a.use).toHaveBeenCalledWith("s", "generated", SRC, "main", { approve: true });
+    expect(has(r, "viewer-use")).toBe(false);
+    expect(a.use).not.toHaveBeenCalled();
   });
 
   it("shownId names the photo a row shows", () => {

@@ -28,7 +28,9 @@ export function LookSheet({ defaultLook, count = 1, name = null, plateStatus = n
         {name && count <= 1 && <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>}
         <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
           {LOOKS.map((l) => {
-            const blocked = l === "concrete" && concreteBlocked;
+            // Concrete waits for the plate check (undefined = still checking), so a quick tap never skips the no-plate notice.
+            const checking = l === "concrete" && plates === undefined;
+            const blocked = l === "concrete" && (concreteBlocked || checking);
             const on = pick === l;
             return (
               <button key={l} type="button" data-testid={`look-ask-${l}`} aria-pressed={on} disabled={blocked}
@@ -38,7 +40,7 @@ export function LookSheet({ defaultLook, count = 1, name = null, plateStatus = n
                   background: blocked ? "rgba(255,255,255,.03)" : on ? (l === "concrete" ? "#E5E5E5" : "#4A7FFF") : "rgba(255,255,255,.06)",
                   color: blocked ? "rgba(255,255,255,.35)" : on ? (l === "concrete" ? "#000" : "#fff") : "#fff" }}>
                 {LOOK_LABEL[l]}
-                <span style={{ display: "block", fontSize: 10.5, fontWeight: 600, opacity: 0.75 }}>{blocked ? "Upload Concrete references first" : LOOK_HINT[l]}</span>
+                <span style={{ display: "block", fontSize: 10.5, fontWeight: 600, opacity: 0.75 }}>{checking ? "Checking the plates…" : blocked ? "Upload Concrete references first" : LOOK_HINT[l]}</span>
               </button>
             );
           })}
@@ -64,9 +66,10 @@ export function LookSheet({ defaultLook, count = 1, name = null, plateStatus = n
 export function useLookAsk({ plateStatus = null } = {}) {
   const [req, setReq] = useState(null);
   const reqRef = useRef(null);
+  const seq = useRef(0);
   const ask = useCallback((opts = {}) => new Promise((resolve) => {
     if (reqRef.current) reqRef.current.resolve(null); // a second ask replaces the first (the first is cancelled)
-    const r = { defaultLook: lookOf(opts.defaultLook), count: Number(opts.count) || 1, name: opts.name || null, resolve };
+    const r = { id: (seq.current += 1), defaultLook: lookOf(opts.defaultLook), count: Number(opts.count) || 1, name: opts.name || null, resolve };
     reqRef.current = r;
     setReq(r);
   }), []);
@@ -78,6 +81,7 @@ export function useLookAsk({ plateStatus = null } = {}) {
   }, []);
   // Leaving the screen with the sheet open: nothing is generated.
   useEffect(() => () => { if (reqRef.current) { reqRef.current.resolve(null); reqRef.current = null; } }, []);
-  const sheet = req ? <LookSheet defaultLook={req.defaultLook} count={req.count} name={req.name} plateStatus={plateStatus} onPick={onPick} /> : null;
+  // keyed per request: a request that replaces another opens fresh, on its own default.
+  const sheet = req ? <LookSheet key={req.id} defaultLook={req.defaultLook} count={req.count} name={req.name} plateStatus={plateStatus} onPick={onPick} /> : null;
   return { ask, sheet };
 }

@@ -134,7 +134,8 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null }) {
   const g = items[i] || null;
   const na = r.tab === "newArrivals";
   // What "Use this photo" does for the photo on screen (null = nothing to do).
-  const use = !g || g.id === showing ? null
+  // Approved = Select and Remove only (30 Nov 2026): the viewer only shows the photos there.
+  const use = !g || g.id === showing || r.tab === "approved" ? null
     : g.id === "app" && na ? { label: r.noPrice ? null : "Approve with this photo", kind: "naApp" }
     : g.id === "na" ? (na ? { label: "Use this photo", kind: "naBack" } : null)
     : { label: isApprovedTab(r.tab) ? "Use this photo (approves it)" : "Use this photo", kind: g.id === "app" ? "app" : "gen" };

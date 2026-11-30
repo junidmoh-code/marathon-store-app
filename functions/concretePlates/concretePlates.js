@@ -105,7 +105,11 @@ async function concretePlates(db, data, uid, deps) {
       const { REF_PATH_RE } = require("../houseStyles/houseStyles.js");
       const rp = String(data.refPath);
       if (!REF_PATH_RE.test(rp) || !rp.startsWith("houseStyles/concrete/clothing/")) throw new HttpsError("invalid-argument", "Pick one of the Concrete Clothing reference photos.");
-      [refBuf] = await bucket.file(rp).download().catch(() => { throw new HttpsError("not-found", "That reference photo is gone — upload it again."); });
+      [refBuf] = await bucket.file(rp).download().catch((err) => {
+        // Only a missing object is "gone"; a passing Storage error goes to the handler below (it says tap again).
+        if (Number(err && err.code) === 404) throw new HttpsError("not-found", "That reference photo is gone — upload it again.");
+        throw err;
+      });
       refBuf = await sharp(refBuf).rotate().jpeg({ quality: 95 }).toBuffer();
       const up = await e.uploadImmutable(bucket, `${c.PLATE_STORAGE}/${which}/source-${t0}.jpg`, refBuf, "image/jpeg");
       sourcePath = up.path; sourceUrl = up.url;

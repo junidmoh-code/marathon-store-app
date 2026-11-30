@@ -99,7 +99,8 @@ async function houseStyles(db, data, uid, deps) {
       metadata: { contentType: "image/jpeg", cacheControl: "public, max-age=31536000, immutable", metadata: { firebaseStorageDownloadTokens: token } },
     });
     const rec = { url: downloadUrl(deps.bucket.name, path, token), path, addedAt: at, by: uid || null, w: m2.width || null, h: m2.height || null };
-    await slotRef.child(`refs/${id}`).set(rec);
+    try { await slotRef.child(`refs/${id}`).set(rec); }
+    catch (err) { await deps.bucket.file(path).delete().catch(() => {}); throw err; } // never an untracked file
     return { ok: true, house, group, ref: { id, ...rec } };
   }
 
@@ -108,9 +109,12 @@ async function houseStyles(db, data, uid, deps) {
     if (!ID_RE.test(id)) throw new HttpsError("invalid-argument", "Which photo?");
     const rec = (await slotRef.child(`refs/${id}`).once("value")).val();
     if (!rec) return { ok: true, house, group, id, gone: true };
+    // The file first (already gone counts as done), then the record — a failed delete keeps the record, so a retry
+    // tries again. A plate already made from it keeps its own copy (concretePlates stores source-<ts>.jpg).
+    if (rec.path && REF_PATH_RE.test(rec.path)) {
+      await deps.bucket.file(rec.path).delete().catch((err) => { if (Number(err && err.code) !== 404) throw new HttpsError("unavailable", "The photo could not be deleted — tap Delete again."); });
+    }
     await slotRef.child(`refs/${id}`).remove();
-    // The file goes too. A plate already made from it keeps its own copy (concretePlates stores source-<ts>.jpg).
-    if (rec.path && REF_PATH_RE.test(rec.path)) await deps.bucket.file(rec.path).delete().catch(() => {});
     return { ok: true, house, group, id };
   }
   throw new HttpsError("invalid-argument", "action is get, add, delete or note.");
