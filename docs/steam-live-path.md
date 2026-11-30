@@ -285,4 +285,10 @@ hanger (the matte drops it), so Gemini has no hanger to copy. The shipped prompt
   baseline's `placementText` is unchanged.
 - **The cut-out** drops the display stand's dark, narrow pole under the hem (whole rows only; nothing is
   scaled).
+- Review fixes (#1042): the pole rule counts a pale garment's half-transparent panels, so a white hem is never
+  taken for a pole. Item 2 says "add or remove no product detail" rather than "nothing", so it doesn't clash with
+  removing lint and tags. The Style Kit and publisher tail is unnumbered and names no hanger, because there the
+  kit's references decide the hanger.
+- The garment's size is no longer anchored ("as large as possible" is gone, by Junid's "leave natural space"),
+  so its scale in the frame can vary a little from item to item.
 - One tap is still one Gemini call from the original photo, with no check and no retry. Junid approves by hand.
