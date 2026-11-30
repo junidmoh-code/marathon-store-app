@@ -57,6 +57,10 @@ async function main() {
       storageBucket: "marathon-club.firebasestorage.app",
     });
   }
+  try { await run(admin, apply); } finally { await admin.app().delete(); } // never leave the socket open (a dry run used to hang)
+}
+
+async function run(admin, apply) {
   const db = admin.database();
   const bucket = admin.storage().bucket();
   const [photosSnap, defaultSnap] = await Promise.all([
@@ -85,7 +89,6 @@ async function main() {
   }
   await db.ref(CONCRETE_NODE).update(plan);
   console.log("Done: the clean plate is the first Concrete TV photo.");
-  await admin.app().delete();
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
