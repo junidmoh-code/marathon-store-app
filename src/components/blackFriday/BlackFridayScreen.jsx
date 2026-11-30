@@ -1,11 +1,12 @@
 // ─── BLACK FRIDAY 2026 — Junid's card (v3, 19 Nov evening) ───────────────────
-// One row per product. Three tabs: New Arrivals, To review and Approved.
+// One row per product. Four tabs: New Arrivals, To review, Approved and Posted.
 // NEW ARRIVALS (20 Nov) = the New Arrivals queue itself (past 20 days, any
 // quantity, no paper bags): its taps are New Arrivals' own approvals, so
 // approving here or on the New Arrivals card is ONE approval; its photos are
-// made by New Arrivals' own studio. Approved splits New Arrivals / Normal and
-// keeps every product after posting ("Posted n× · last …"); Repost queues the
-// ticked ones for the next slot — nothing reposts by itself. MAIN = 13 or more on
+// made by New Arrivals' own studio. Approved splits New Arrivals / Normal; once
+// the posting brain has posted a product it moves to Posted (30 Nov 2026, still
+// "Posted n× · last …", nothing deleted); Repost queues the ticked ones for the
+// next slot (back in Approved until it goes out) — nothing reposts by itself. MAIN = 13 or more on
 // hand: every 30+ product first (with "Approve all 30+"), then 13–29. "Show
 // under 13" adds the rest. Per product: Approve, Reject, Use current photo,
 // Generate / Regenerate. Reject removes it (and it stays rejected); undo from
@@ -48,6 +49,9 @@ const SOON_TRIES = 6;        // after a tap: re-check the server's list this man
 const rand = (n) => `R${(Number(n) || 0).toFixed(2)}`;
 const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number(p).toFixed(2)}`);
 
+/** Approved or Posted: an approved product (Posted = approved and already posted by the brain). Pure. */
+export const isApprovedTab = (tab) => tab === "approved" || tab === "posted";
+
 /**
  * Which buttons a product offers. Pure.
  * Approve is never greyed out on a generated photo (only while one is being made).
@@ -85,7 +89,7 @@ export function rowActions(r) {
 /** The id of the photo the row shows, as the photo viewer names them ("app", "na", or a photo id). Pure. */
 export function shownId(r) {
   if (r.tab === "newArrivals" && !r.bfPhoto) return r.generatedUrl ? "na" : "app";
-  if (r.src === "na" && r.tab === "approved") return r.shown === r.photo ? "app" : "na";
+  if (r.src === "na" && isApprovedTab(r.tab)) return r.shown === r.photo ? "app" : "na";
   return r.use === "generated" && r.sig && r.sig !== "current" ? r.sig : "app";
 }
 
@@ -125,7 +129,7 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null }) {
   const use = !g || g.id === showing ? null
     : g.id === "app" && na ? { label: r.noPrice ? null : "Approve with this photo", kind: "naApp" }
     : g.id === "na" ? (na ? { label: "Use this photo", kind: "naBack" } : null)
-    : { label: r.tab === "approved" ? "Use this photo (approves it)" : "Use this photo", kind: g.id === "app" ? "app" : "gen" };
+    : { label: isApprovedTab(r.tab) ? "Use this photo (approves it)" : "Use this photo", kind: g.id === "app" ? "app" : "gen" };
   return (
     <div data-testid="viewer" onClick={onClose} style={{ position: "fixed", inset: 0, background: "#000", zIndex: 60, display: "flex", flexDirection: "column" }}>
       <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", alignItems: "center", gap: 8, padding: "calc(10px + env(safe-area-inset-top)) 12px 8px" }}>
@@ -228,7 +232,7 @@ export function useLongPress(onLong) {
  * → { text, color } | null (not approved). Pure.
  */
 export function webLabel(r) {
-  if (!r || r.tab !== "approved") return null;
+  if (!r || !isApprovedTab(r.tab)) return null;
   const w = r.web || { s: "pub" };
   if (w.s === "live") return { text: "On website ✓", color: GREEN };
   if (w.s === "fail" || w.s === "oos") return { text: `Website failed: ${w.why || (w.s === "oos" ? "out of stock" : "no reason given")}`, color: RED };
@@ -266,7 +270,8 @@ function Row({ r, busy, gen, on, selectMode, selected }) {
         {r.changedSinceApproval && <div style={{ fontSize: 11, color: AMBER }}>Photo changed — approve again</div>}
         {r.failed && !gen && !r.generating && <button data-testid={`failed-${r.pid}`} onClick={(e) => { e.stopPropagation(); on.generate(r); }} title={r.failed.reason} style={{ background: "none", border: "none", padding: 0, color: RED, fontSize: 11, textAlign: "left", cursor: "pointer", textDecoration: "underline" }}>{r.failed.aiRejected ? "AI photo rejected — app photo used · tap to retry" : "Failed, tap to retry"}</button>}
         {r.postedN > 0 ? <div data-testid={`posted-${r.pid}`} style={{ fontSize: 11, color: GREEN }}>Posted {r.postedN}× · last {dayLabel(r.postedLast)}</div>
-          : r.posted ? <div style={{ fontSize: 11, color: GREEN }}>Posted</div> : null}
+          : r.posted ? <div style={{ fontSize: 11, color: GREEN }}>Posted</div>
+          : r.sendingAt ? <div data-testid={`sending-${r.pid}`} style={{ fontSize: 11, color: GREEN }}>Being sent to the groups</div> : null}
         {web && <div data-testid={`web-${r.pid}`} title={web.text} style={{ fontSize: 11, color: web.color, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{web.text}</div>}
         {r.repostQueued && <div data-testid={`repost-queued-${r.pid}`} style={{ fontSize: 11, color: BLUE_L }}>Repost queued for the next slot</div>}
         {!selectMode && <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }} onClick={(e) => e.stopPropagation()}>
@@ -310,8 +315,12 @@ export function visibleRange(offsets, n, from, to) {
 // The card opens on the server's precomputed list (bfCampaignList view "head"): the counts and the first
 // page of every tab. The rest of a tab comes in pages as he scrolls (view "pages"). d.counts = the server's
 // counts, d.pages = pages loaded per tab, d.indexAt = the list's version, d.full = every row is here.
-export const TABS3 = Object.freeze(["newArrivals", "review", "approved"]);
+// POSTED (Junid, 30 Nov 2026): an approved product the posting brain already posted is listed under Posted, not
+// Approved (nothing is deleted: it keeps its "Posted n×" line, and Repost moves it back to Approved until it posts).
+export const TABS3 = Object.freeze(["newArrivals", "review", "approved", "posted"]);
 export const rowsOf = (d, tab) => ((d && d[tab]) || []);
+/** Every row on the card, across all tabs. Pure. */
+export const allRowsOf = (d) => TABS3.flatMap((tb) => rowsOf(d, tb));
 /** Every row of this tab is on the card. Pure. */
 export function isComplete(d, tab) {
   if (!d) return false;
@@ -321,7 +330,7 @@ export function isComplete(d, tab) {
 /** The card's model from the server's head. Pure. */
 export function fromHead(h) {
   const { first = {}, at, ...rest } = h || {};
-  return { ...rest, at, indexAt: at, newArrivals: first.newArrivals || [], review: first.review || [], approved: first.approved || [], pages: { newArrivals: 1, review: 1, approved: 1 }, ends: {} };
+  return { ...rest, at, indexAt: at, newArrivals: first.newArrivals || [], review: first.review || [], approved: first.approved || [], posted: first.posted || [], pages: { newArrivals: 1, review: 1, approved: 1, posted: 1 }, ends: {} };
 }
 /**
  * More rows of one tab (res = { tab, from, at, pages, n }) added to the card's model. Pure.
@@ -339,11 +348,12 @@ export function addPages(d, res) {
   const ended = (res.pages || []).length < (Number(res.n) || 1);
   return { ...d, [tab]: [...rowsOf(d, tab), ...add], pages: { ...d.pages, [tab]: res.from + (res.pages || []).length }, ends: { ...(d.ends || {}), ...(ended ? { [tab]: true } : {}) } };
 }
-/** The count a row adds to: its tab's and its block's ("big", "mid", "apprNoPrice", "apprNa", "apprNormal"). Pure. */
+/** The count a row adds to: its tab's and its block's ("big", "mid", "apprNoPrice", "apprNa", "apprNormal", "postNoPrice", …). Pure. */
 export function countKeys(r) {
   if (!r || !TABS3.includes(r.tab)) return [];
   if (r.tab === "review") return ["review", r.big ? "big" : "mid"];
   if (r.tab === "approved") return ["approved", r.noPrice ? "apprNoPrice" : r.na ? "apprNa" : "apprNormal"];
+  if (r.tab === "posted") return ["posted", r.noPrice ? "postNoPrice" : r.na ? "postNa" : "postNormal"];
   return ["newArrivals"];
 }
 /** Counts after a row left (old) and arrived as (row). Pure. */
@@ -363,14 +373,14 @@ export function moveCounts(counts, old, row) {
 export function applyRow(d, pid, row, rejected, { always = false } = {}) {
   if (!d) return d;
   const nas = d.newArrivals || [];
-  const old = [...nas, ...(d.review || []), ...(d.approved || [])].find((x) => x.pid === pid);
+  const old = allRowsOf(d).find((x) => x.pid === pid);
   if (!old && !always) return d;
   const rest = (list) => (list || []).filter((x) => x.pid !== pid);
-  const review = rest(d.review), approved = rest(d.approved), newArrivals = rest(nas);
-  if (!rejected && row) (row.tab === "approved" ? approved : row.tab === "newArrivals" ? newArrivals : review).push(row);
+  const review = rest(d.review), approved = rest(d.approved), posted = rest(d.posted), newArrivals = rest(nas);
+  if (!rejected && row) (row.tab === "approved" ? approved : row.tab === "posted" ? posted : row.tab === "newArrivals" ? newArrivals : review).push(row);
   const order = (l) => l.sort((x, y) => (Number(y.big) - Number(x.big)) || (y.qty - x.qty) || String(x.name).localeCompare(String(y.name)));
   newArrivals.sort((x, y) => (y.uploadedAt || 0) - (x.uploadedAt || 0));
-  return { ...d, newArrivals, review: order(review), approved: order(approved), ...(d.counts && old ? { counts: moveCounts(d.counts, old, rejected ? null : row) } : {}) };
+  return { ...d, newArrivals, review: order(review), approved: order(approved), posted: order(posted), ...(d.counts && old ? { counts: moveCounts(d.counts, old, rejected ? null : row) } : {}) };
 }
 const PATCH_SKEW_MS = 2000;
 /**
@@ -697,7 +707,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // A refresh, crash or deploy never loses the ticks: the saved selection comes back on load.
   const tickRows = (d, sigs) => {
-    const rows = new Map([...(d.newArrivals || []), ...(d.review || []), ...(d.approved || [])].map((r) => [r.pid, { ...r, section: "main" }]));
+    const rows = new Map(allRowsOf(d).map((r) => [r.pid, { ...r, section: "main" }]));
     const m = new Map();
     for (const [pid, sig] of Object.entries(sigs)) m.set(pid, { ...(rows.get(pid) || { pid, name: pid }), sig });
     return m;
@@ -727,7 +737,8 @@ export default function BlackFridayScreen({ api, onExit }) {
       // is coming back to the exact tab he was on.
       const naPids = new Set((main.newArrivals || []).map((r) => r.pid));
       const allNa = [...m.keys()].every((pid) => naPids.has(pid));
-      if (!su.tab) setTab(allNa ? "newArrivals" : (main.approved || []).some((r) => m.has(r.pid)) && ![...m.keys()].some((pid) => (main.review || []).some((r) => r.pid === pid) || naPids.has(pid)) ? "approved" : "review");
+      const onlyIn = (tb) => (main[tb] || []).some((r) => m.has(r.pid)) && ![...m.keys()].some((pid) => (main.review || []).some((r) => r.pid === pid) || naPids.has(pid));
+      if (!su.tab) setTab(allNa ? "newArrivals" : onlyIn("approved") ? "approved" : onlyIn("posted") ? "posted" : "review");
       if (pickedSel.label) { setSelLabel(pickedSel.label); if (!savedUi.current) setOnlySel(true); }
       else if (!savedUi.current) setNote(`${m.size} selected — your selection was kept`);
       return;
@@ -847,7 +858,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   useEffect(() => {
     // With "Show under 13" open the page is only full height once that list is here.
     if (placeBack.current || !main || !savedUi.current || (su.showUnder && !under)) return;
-    const all = [...(main.newArrivals || []), ...(main.review || []), ...(main.approved || [])].map((r) => ({ ...r, section: "main" }))
+    const all = allRowsOf(main).map((r) => ({ ...r, section: "main" }))
       .concat(((under && under.review) || []).map((r) => ({ ...r, section: "under" })));
     // The row (or open photo) he was on is further down than the rows loaded so far: load that tab first.
     const need = [su.anchor && su.anchor.pid, su.viewer && su.viewer.pid].filter(Boolean);
@@ -906,7 +917,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   // Ticks put back before their rows were loaded are filled in as the rows arrive (Generate needs the row).
   useEffect(() => {
     if (!main || !selected.size) return;
-    const rows = new Map([...(main.newArrivals || []), ...(main.review || []), ...(main.approved || [])].map((r) => [r.pid, r]));
+    const rows = new Map(allRowsOf(main).map((r) => [r.pid, r]));
     let changed = false;
     const m = new Map();
     for (const [pid, r] of selected) {
@@ -981,7 +992,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   };
   const useFromViewer = (r, g, kind) => {
     setViewer(null);
-    const approved = r.tab === "approved";
+    const approved = isApprovedTab(r.tab);
     const undoOf = (text) => (x) => (x && x.undo ? { text, reverse: undoWith(x.undo) } : null);
     if (kind === "naApp") return run(async () => { if (r.bfPhoto || r.srcId) { const u = await api.use(r.pid, "current", null, r.section, { app: true }); if (u && u.ok === false) return u; } return api.approve(r.pid, r.section, "current"); }, { undo: undoOf(`Approved ${r.name} (app photo)`) });
     if (kind === "naBack") return run(() => api.use(r.pid, "current", null, r.section, { app: true }));
@@ -1041,7 +1052,7 @@ export default function BlackFridayScreen({ api, onExit }) {
 
   const d = main;
   const t = d?.totals || {};
-  const allMain = d ? (tab === "newArrivals" ? (d.newArrivals || []) : tab === "review" ? d.review : d.approved).map(sec("main")) : [];
+  const allMain = d ? rowsOf(d, tab).map(sec("main")) : [];
   // The recovered selection on its own: only its rows, so mistakes are easy to untick.
   const mainRows = onlySel && selLabel && selected.size ? allMain.filter((r) => selected.has(r.pid)) : allMain;
   // The Approved tab comes from the main view, which already carries every under-13 approval.
@@ -1051,10 +1062,14 @@ export default function BlackFridayScreen({ api, onExit }) {
   // Approved with no price: held back from posting, listed on their own (Junid, 20 Nov).
   const apprNoPrice = tab === "approved" ? mainRows.filter((r) => r.noPrice) : [];
   const apprNa = tab === "approved" ? mainRows.filter((r) => r.na && !r.noPrice) : [], apprNormal = tab === "approved" ? mainRows.filter((r) => !r.na && !r.noPrice) : [];
+  // Posted: approved products the brain already posted, in the same blocks (Junid, 30 Nov 2026).
+  const postNoPrice = tab === "posted" ? mainRows.filter((r) => r.noPrice) : [];
+  const postNa = tab === "posted" ? mainRows.filter((r) => r.na && !r.noPrice) : [], postNormal = tab === "posted" ? mainRows.filter((r) => !r.na && !r.noPrice) : [];
   const cn = (d && d.counts) || null;
   const bigToReview = d ? (cn && !isComplete(d, "review") ? cn.big : d.review.filter((r) => r.big).length) : 0;
   const nReview = t.review ?? 0;
   const nApproved = cn ? cn.approved : (d?.approved.length || 0);
+  const nPosted = cn ? (Number(cn.posted) || 0) : ((d && d.posted) || []).length;
   const nNew = t.newArrivals ?? (cn ? cn.newArrivals : (d?.newArrivals || []).length);
   const shared = { busy, gens, on, selectMode, selected, heights: heights.current };
   // The block counts are the server's while a tab is still loading (never on a selection shown on its own).
@@ -1077,13 +1092,14 @@ export default function BlackFridayScreen({ api, onExit }) {
         {d && (
           <>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-              <div data-testid="totals" style={{ fontSize: 13, color: "#dfe7ff", flex: 1 }}>To review {t.review} · Approved {t.approved} · AI spend {rand(t.spentZar)}{d.cached && <span data-testid="updating" style={{ color: GRAY, fontSize: 11 }}> · updating…</span>}</div>
+              <div data-testid="totals" style={{ fontSize: 13, color: "#dfe7ff", flex: 1 }}>To review {t.review} · Approved {t.approved}{t.posted != null ? ` · Posted ${t.posted}` : ""} · AI spend {rand(t.spentZar)}{d.cached && <span data-testid="updating" style={{ color: GRAY, fontSize: 11 }}> · updating…</span>}</div>
               <button data-testid="select-toggle" aria-pressed={selectMode} onClick={() => { setSelectMode(!selectMode); clearSel(); }} style={{ ...(selectMode ? bBlue : bGray), padding: "6px 12px", fontSize: 12 }}>{selectMode ? "Done" : "Select"}</button>
             </div>
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
               <button data-testid="tab-new" aria-pressed={tab === "newArrivals"} onClick={() => { setTab("newArrivals"); clearSel(); }} style={{ ...(tab === "newArrivals" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>New Arrivals ({nNew})</button>
               <button data-testid="tab-review" aria-pressed={tab === "review"} onClick={() => { setTab("review"); clearSel(); }} style={{ ...(tab === "review" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>To review ({nReview})</button>
               <button data-testid="tab-approved" aria-pressed={tab === "approved"} onClick={() => { setTab("approved"); clearSel(); }} style={{ ...(tab === "approved" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Approved ({nApproved})</button>
+              <button data-testid="tab-posted" aria-pressed={tab === "posted"} onClick={() => { setTab("posted"); clearSel(); }} style={{ ...(tab === "posted" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Posted ({nPosted})</button>
             </div>
             {selLabel && selected.size > 0 && (tab === "review" || tab === "newArrivals") && (
               <div data-testid="recovered" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10, padding: "8px 10px", borderRadius: 10, background: "rgba(74,127,255,.14)", border: `1px solid ${BLUE_L}` }}>
@@ -1104,6 +1120,11 @@ export default function BlackFridayScreen({ api, onExit }) {
             <Block testid="block-noprice" title="No price — not posting until a price is set (then Back to review and approve again)" rows={apprNoPrice} total={tot("apprNoPrice")} {...shared} />
             <Block testid="block-appr-na" title="New Arrivals" rows={apprNa} total={tot("apprNa")} {...shared} />
             <Block testid="block-appr-normal" title="Normal" rows={apprNormal} total={tot("apprNormal")} {...shared} />
+            {tab === "posted" && <div data-testid="posted-split" style={{ fontSize: 12, color: "#dfe7ff", margin: "0 0 8px" }}>Already posted to the groups — never posted again unless you tick it and tap Repost (it moves back to Approved until it goes out).</div>}
+            {tab === "posted" && mainRows.length === 0 && tabDone && <div data-testid="posted-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>Nothing posted yet.</div>}
+            <Block testid="block-post-noprice" title="No price" rows={postNoPrice} total={tot("postNoPrice")} {...shared} />
+            <Block testid="block-post-na" title="New Arrivals" rows={postNa} total={tot("postNa")} {...shared} />
+            <Block testid="block-post-normal" title="Normal" rows={postNormal} total={tot("postNormal")} {...shared} />
             <Block testid="block-big" title="30+ on hand" rows={big} total={tot("big")} {...shared}>
               {tab === "review" && bigToReview > 0 && <button data-testid="approve-big" disabled={busy} onClick={async () => { if (!(await ensureAll("review"))) { setNote("Not every 30+ product could be loaded — nothing approved. Tap again."); return; } const dd = mainRef.current || d; run(() => api.approveBig(Object.fromEntries(dd.review.filter((x) => x.big).map((x) => [x.pid, sigOfRow(x)]))), { reload: true, undo: (x) => (x && x.pids && x.pids.length ? { text: `Approved ${x.pids.length} with 30+`, reverse: undoWith(x.undo || {}) } : null) }); }} style={{ ...bGreen, padding: "6px 10px", fontSize: 12 }}>Approve all 30+ ({bigToReview})</button>}
             </Block>
@@ -1149,7 +1170,7 @@ export default function BlackFridayScreen({ api, onExit }) {
       {selectMode && selected.size > 0 && (
         <div data-testid="select-bar" style={{ position: "fixed", left: 0, right: 0, bottom: 0, height: `calc(${BAR_H}px + env(safe-area-inset-bottom))`, boxSizing: "border-box", background: "#11151f", borderTop: "1px solid rgba(255,255,255,.1)", display: "flex", alignItems: "center", gap: 6, padding: "0 12px", paddingBottom: "env(safe-area-inset-bottom)", zIndex: 30 }}>
           <div data-testid="select-count" style={{ fontSize: 13, fontWeight: 700, flex: 1 }}>{progress || `${selected.size} selected`}{!progress && !selSaved && <span data-testid="sel-saving" style={{ display: "block", fontSize: 10, fontWeight: 400, color: GRAY }}>saving…</span>}</div>
-          {tab === "approved"
+          {isApprovedTab(tab)
             ? <button data-testid="bulk-repost" disabled={busy} onClick={bulkRepost} style={{ ...bGreen, padding: "8px 10px", fontSize: 12 }}>Repost</button>
             : <button data-testid="bulk-approve" disabled={busy} onClick={bulkApprove} style={{ ...bGreen, padding: "8px 10px", fontSize: 12 }}>{selLabel ? "Approve all" : "Approve"}</button>}
           {<button data-testid="bulk-generate" disabled={busy || !picked.some((r) => !gens[r.pid] && !r.generating)} onClick={bulkGenerate} style={{ ...bBlue, padding: "8px 10px", fontSize: 12 }}>Generate</button>}

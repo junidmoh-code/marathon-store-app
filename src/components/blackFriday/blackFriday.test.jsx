@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import BlackFridayScreen, { rowActions, shownId, webLabel } from "./BlackFridayScreen";
+import BlackFridayScreen, { rowActions, shownId, webLabel, applyRow, countKeys, fromHead, isApprovedTab } from "./BlackFridayScreen";
 import { isUpdateBusy } from "../../update/updateChecker";
 
 const row = (pid, qty, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qty, sizes: "M-XL", kind: "clothing", big: qty >= 30, na: false, photo: `https://x/${pid}.jpg`, shown: `https://x/${pid}.jpg`,
@@ -357,14 +357,17 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
   const naRow = (pid, over = {}) => row(pid, 4, { tab: "newArrivals", na: true, src: "na", uploadedAt: UP, canGenerate: true, ...over });
   const naView = () => view({
     newArrivals: [naRow("n1", { naStudio: true }), naRow("n2", { kind: "headwear", naStudio: false }), naRow("n3", { use: "generated", generatedUrl: "https://x/g.jpg", genId: "g1795100000000", sig: "g1795100000000", generations: 1 })],
-    approved: [row("d", 15, { tab: "approved", na: true, postedN: 2, postedLast: UP }), row("e", 40, { tab: "approved" })],
-    totals: { review: 3, approved: 2, rejected: 0, spentZar: 0, newArrivals: 3, approvedNa: 1, approvedNormal: 1 },
+    approved: [row("f", 15, { tab: "approved", na: true, postedN: 1, postedLast: UP, repostQueued: true }), row("e", 40, { tab: "approved" })],
+    posted: [row("d", 15, { tab: "posted", na: true, postedN: 2, postedLast: UP }), row("s", 20, { tab: "posted", postedN: 1, postedLast: UP }), row("x", 22, { tab: "posted", sendingAt: UP })],
+    totals: { review: 3, approved: 2, posted: 3, rejected: 0, spentZar: 0, newArrivals: 3, approvedNa: 1, approvedNormal: 1 },
   });
   const api = (over = {}) => fakeApi({ list: vi.fn(async () => naView()), generateNa: vi.fn(async () => ({ ok: true })), repost: vi.fn(async (pids) => ({ ok: true, done: pids, refused: [] })), selSave: vi.fn(async () => ({ ok: true })), ...over });
 
-  it("opens on New Arrivals (three tabs with counts); each row shows its upload date; a new 13+ product is not in To review", async () => {
+  it("opens on New Arrivals (four tabs with counts); each row shows its upload date; a new 13+ product is not in To review", async () => {
     const r = await mount(api());
     expect(text(byId(r, "tab-new"))).toBe("New Arrivals (3)");
+    expect(text(byId(r, "tab-approved"))).toBe("Approved (2)");
+    expect(text(byId(r, "tab-posted"))).toBe("Posted (3)");
     expect(byId(r, "tab-new").props["aria-pressed"]).toBe(true);
     expect(text(byId(r, "block-na"))).toContain("(3)");
     expect(text(byId(r, "uploaded-n1"))).toMatch(/^Uploaded 18 Nov/);
@@ -394,14 +397,26 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     expect(rowActions(naRow("x"))).toMatchObject({ approve: true, useCurrent: true, useCurrentPrimary: true, backToReview: false });
   });
 
-  it("Approved shows New Arrivals and Normal with counts; a posted product stays with 'Posted 2× · last'; multi-select Repost queues it", async () => {
+  it("Approved holds only products waiting to post (a Repost queued stays there); a posted product is under Posted with 'Posted 2× · last' (Junid, 30 Nov); multi-select Repost queues it", async () => {
     const a = api();
     const r = await mount(a);
     await act(async () => { byId(r, "tab-approved").props.onClick(); });
     expect(text(byId(r, "approved-split"))).toContain("New Arrivals 1 · Normal 1");
     expect(text(byId(r, "block-appr-na"))).toContain("New Arrivals (1)");
     expect(text(byId(r, "block-appr-normal"))).toContain("Normal (1)");
+    expect(has(r, "row-d")).toBe(false);
+    expect(has(r, "row-f")).toBe(true);
+    expect(has(r, "repost-queued-f")).toBe(true);
+    await act(async () => { byId(r, "tab-posted").props.onClick(); });
+    expect(byId(r, "tab-posted").props["aria-pressed"]).toBe(true);
+    expect(has(r, "row-e")).toBe(false);
+    expect(has(r, "row-f")).toBe(false);
+    expect(text(byId(r, "block-post-na"))).toContain("New Arrivals (1)");
+    expect(text(byId(r, "block-post-normal"))).toContain("Normal (2)");
     expect(text(byId(r, "posted-d"))).toMatch(/^Posted 2× · last 18 Nov/);
+    expect(text(byId(r, "sending-x"))).toBe("Being sent to the groups");
+    expect(has(r, "back-d")).toBe(true);
+    expect(text(byId(r, "totals"))).toContain("Approved 2 · Posted 3");
     await act(async () => { byId(r, "select-toggle").props.onClick(); });
     await act(async () => { byId(r, "row-d").props.onClick(); });
     expect(has(r, "bulk-approve")).toBe(false);
@@ -597,5 +612,28 @@ describe("Black Friday card: the website status on every approved row (Junid, 20
     expect(text(byId(r, "web-e"))).toBe("Website failed: the website name is taken");
     expect(text(byId(r, "web-f"))).toBe("Publishing…");
     expect(has(r, "web-a")).toBe(false);
+  });
+});
+
+describe("Black Friday card: the Posted tab (Junid, 30 Nov 2026)", () => {
+  it("a row moves between Approved and Posted with its counts; never posted stays in Approved; the head carries Posted", () => {
+    const d = fromHead({ at: 5, first: { review: [], approved: [row("a", 20, { tab: "approved" }), row("b", 20, { tab: "approved" })], posted: [] }, counts: { approved: 2, apprNormal: 2, posted: 0 }, totals: {} });
+    expect(d.posted).toEqual([]);
+    expect(d.pages.posted).toBe(1);
+    expect(countKeys(row("p", 20, { tab: "posted", na: true }))).toEqual(["posted", "postNa"]);
+    expect(countKeys(row("p", 20, { tab: "posted", noPrice: true }))).toEqual(["posted", "postNoPrice"]);
+    // posted → Posted
+    let n = applyRow(d, "a", row("a", 20, { tab: "posted", postedN: 1 }), false);
+    expect(n.approved.map((r) => r.pid)).toEqual(["b"]);
+    expect(n.posted.map((r) => r.pid)).toEqual(["a"]);
+    expect([n.counts.approved, n.counts.apprNormal, n.counts.posted, n.counts.postNormal]).toEqual([1, 1, 1, 1]);
+    // a Repost queued → back in Approved
+    n = applyRow(n, "a", row("a", 20, { tab: "approved", postedN: 1, repostQueued: true }), false);
+    expect(n.approved.map((r) => r.pid).sort()).toEqual(["a", "b"]);
+    expect(n.posted).toEqual([]);
+    expect([n.counts.approved, n.counts.posted]).toEqual([2, 0]);
+    expect(isApprovedTab("posted") && isApprovedTab("approved") && !isApprovedTab("review")).toBe(true);
+    expect(webLabel(row("a", 20, { tab: "posted", web: { s: "live" } })).text).toBe("On website ✓");
+    expect(rowActions(row("a", 20, { tab: "posted" }))).toMatchObject({ approve: false, backToReview: true });
   });
 });
