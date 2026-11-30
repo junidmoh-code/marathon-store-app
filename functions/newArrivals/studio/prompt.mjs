@@ -110,10 +110,11 @@ export const GARMENT_STUDIO = [
   "and any bleed of the original background.",
 ].join(" ");
 // The garment's own compose sentence (30 Nov 2026): the baseline's "filling the LAYOUT DIAGRAM's box" told Gemini
-// to enlarge the garment to fill a box — and no diagram is sent for a garment. Same plate, hanger and framing.
+// to enlarge the garment to fill a box — and no diagram is sent for a garment. Same plate and framing; the hanger
+// is named (the house's light wooden one) because a cut-out can lose the staff photo's hanger (pink 2375#: black).
 export const GARMENT_COMPOSE_SINGLE = [
   "Make ONE professional studio product photograph by hanging the real garment from the GARMENT PHOTO on the",
-  "fence of the BACKGROUND PLATE: on a hanger, front facing, full length, centred, as described in the PLACEMENT below.",
+  "fence of the BACKGROUND PLATE: on a light natural-wood hanger, front facing, full length, centred, as described in the PLACEMENT below.",
   "Use the plate as the background EXACTLY — same fence, zoom and lighting; add nothing else. One garment only.",
   "Never mirror or flip the garment: all print and text reads correctly.",
 ].join(" ");

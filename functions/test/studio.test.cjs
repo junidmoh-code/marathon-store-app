@@ -491,9 +491,9 @@ test("a hoodie's prompt carries the garment finish; the record names the layers 
   const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
   const gen = (await itemOf(w.db)).generations[out.genId];
   assert.deepEqual(gen.layers, { garmentFinish: true });
-  assert.equal(gen.promptVersion, "baseline-2026-10-02+garmentFinish (studio-2026-11-30.house)");
+  assert.equal(gen.promptVersion, "baseline-2026-10-02+garmentFinish (studio-2026-11-30.master)");
   const call = w.calls.find((c) => c[0] === "image");
-  assert.match(call[3][0].text, /^THE MAIN JOB — STEAM THE GARMENT/);
+  assert.match(call[3][0].text, /^Make the clothing look professionally steamed/);
   const log = (await w.db.ref(`${core.GENLOG}/${out.code}`).once()).val();
   assert.ok(log.measurements && log.measurements.noise && log.measurements.background, "numbers for the weekly report");
   assert.ok(gen.measurements);
@@ -505,7 +505,7 @@ test("a t-shirt (and a golf polo) gets the garment finish too since 21 Nov 2026 
     const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
     const gen = (await itemOf(w.db)).generations[out.genId];
     assert.deepEqual(gen.layers, { garmentFinish: true });
-    assert.match(w.calls.find((c) => c[0] === "image")[3][0].text, /^THE MAIN JOB — STEAM THE GARMENT/);
+    assert.match(w.calls.find((c) => c[0] === "image")[3][0].text, /^Make the clothing look professionally steamed/);
   }
 });
 

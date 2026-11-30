@@ -436,7 +436,7 @@ const MASTER_STEAM = [
 ].join(" ");
 export const MASTER_PRESENTATION_HEAD = "3. Presentation — the house look:";
 const MASTER_RESULT = "4. Result: the exact same physical product after professional steaming, photorealistic, suitable for a premium online store.";
-const MASTER_KEEP = [`${MASTER_PRESENTATION_HEAD} hanging naturally on the hanger. ${FULL_FRAME} ${LIGHT}`, MASTER_RESULT].join(" ");
+const MASTER_KEEP = [`${MASTER_PRESENTATION_HEAD} hanging naturally on a light natural-wood hanger. ${FULL_FRAME} ${LIGHT}`, MASTER_RESULT].join(" ");
 
 /** The two candidates (30 Nov 2026 bake-off). steam = what goes FIRST; keep = what closes the prompt. */
 export const GARMENT_PROMPTS = Object.freeze({
@@ -444,7 +444,9 @@ export const GARMENT_PROMPTS = Object.freeze({
   master: Object.freeze({ steam: MASTER_STEAM, keep: MASTER_KEEP, fullFrame: FULL_FRAME, light: LIGHT, result: MASTER_RESULT }),
 });
 /** The live garment prompt — the Style Kit clothing kits and the Shopify publisher send the same words. */
-export const GARMENT_PROMPT_LIVE = "house";
+// The bake-off on the live card (30 Nov 2026, docs/steam-live-path.md §7): master steamed smoother and kept every
+// detail (pink 2375#'s leopard print, green 9160#'s button-flap pockets); house lost the print and left 9160# creased.
+export const GARMENT_PROMPT_LIVE = "master";
 export const GARMENT_STEAM = GARMENT_PROMPTS[GARMENT_PROMPT_LIVE].steam;
 export const GARMENT_KEEP = GARMENT_PROMPTS[GARMENT_PROMPT_LIVE].keep;
 /** For a single-paragraph slot (Style Kit clothing kits, the Shopify publisher): the steam first, then what stays. */

@@ -152,8 +152,9 @@ test("EVERY GARMENT gets the garment prompt: STEAM FIRST, then composition and p
   }
   assert.deepEqual(studioPrompt({ kind: "twopiece", categoryKey: "tracksuits", productName: "Set", conditionClause: CONDITION_CLAUSE, placement: placementText("twopiece", spec.twopiece), layers: gen.layers }).layers, ["garmentFinish"]);
   assert.deepEqual(layersFor({ kind: "footwear", categoryKey: "sneakers", layers: { garmentFinish: true } }), []);
-  assert.match(GARMENT_STEAM, /The garment must look freshly steamed and pressed: every visible wrinkle,\s+crumple and crease from handling is removed and the fabric is smooth\./);
-  for (const w of ["sewn pleats", "seams", "hems", "pockets", "drawstrings", "straps", "logos", "hardware", "nothing is added"]) assert.ok(GARMENT_KEEP.includes(w), w);
+  // The live garment prompt is Junid's master prompt (the 30 Nov bake-off).
+  assert.ok(GARMENT_STEAM.startsWith("Make the clothing look professionally steamed, as if just prepared for a premium clothing store catalogue."));
+  for (const w of ["seams", "hems", "pockets", "drawstrings", "logos", "Add or remove nothing"]) assert.ok(GARMENT_STEAM.includes(w), w);
   assert.match(GARMENT_KEEP, /never a white or\s+light card, border, letterbox/);
   assert.equal(GARMENT_FINISH_LAYER, `${GARMENT_STEAM} ${GARMENT_KEEP}`);
 });
