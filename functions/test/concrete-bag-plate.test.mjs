@@ -63,15 +63,18 @@ test("platePrompt('bag'): the same photograph with the bag and its tag removed, 
   assert.match(c.platePrompt("set"), /both wooden hangers/);
 });
 
-test("the product prompt: PRODUCT_CLEAN — the exact product, cleaned, upright, on pure white; never the garment steam prompt", () => {
+test("the product prompt: PRODUCT_CLEAN — the split method's proven wording: upright on plain light grey, tack-sharp, never changed; never the garment steam prompt", async () => {
+  const sp = await import("../newArrivals/studio/split-prompts.mjs");
   const p = c.concretePrompt("bag", "Gucci crossbody");
   assert.ok(p.startsWith(c.PRODUCT_CLEAN));
-  assert.match(p, /shape, proportions, colour, material/);
-  assert.match(p, /logo/); assert.match(p, /straps/); assert.match(p, /hardware/);
-  assert.match(p, /front view, upright, standing as it would on a shelf/);
-  assert.match(p, /pure white \(#FFFFFF\)/);
-  assert.match(p, /Gucci crossbody/);
-  assert.match(p, /the exact same physical product, cleaned, photorealistic/);
+  assert.ok(p.includes(sp.STUDIO_GREY), "plain light-grey studio background (code cuts it out)");
+  assert.match(p, /standing upright on its base as it would on a shelf/);
+  assert.match(p, /never hanging/);
+  assert.match(p, /Never mirror or flip/);
+  assert.match(p, /tack-sharp focus/);
+  assert.match(p, /bleed of the original\s+background/);
+  assert.match(p, /This product is: Gucci crossbody\./);
+  assert.ok(!p.includes(c.concretePrompt("single").split("\n\n")[0]), "never the garment steam prompt");
   assert.equal(c.ASPECT.bag, "1:1");
 });
 

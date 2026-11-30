@@ -16,6 +16,10 @@
 // No automatic check, no retry: Junid approves every photo himself, exactly as for Marathon photos.
 import sharp from "sharp";
 import { GARMENT_STEAM } from "../../lib/style-kit-catalogue.mjs";
+import { STUDIO_GREY, SPLIT_TEXT } from "./split-prompts.mjs";
+import { BASELINE_TEXT } from "./baseline-prompts.mjs";
+import photoPrompt from "../../lib/photo-prompt.cjs";
+const { CONDITION_CLAUSE } = photoPrompt;
 import { kindFor, UNKNOWN_FRAMING, inputOf } from "./compose.mjs";
 import { cutOut, greyMatte } from "./cutout.mjs";
 import { composeOnPlate, trimPng } from "./place.mjs";
@@ -199,18 +203,21 @@ export const WHITE_RESULT = "4. Result: the exact same physical product after pr
 export const CONCRETE_PHOTO_LABEL = "GARMENT PHOTO — the real garment, CREASED FROM HANDLING: take its design, colour, fit, proportions and details from it, NEVER its wrinkles, folds or creases:";
 
 // A product that STANDS (PLATE-BAG: bags, caps, beanies, accessories): cleaned onto white, in the garment prompt's style.
+// Built on the Marathon split method's proven product-only wording (split-prompts.mjs: plain light-grey studio
+// background, ENHANCE's tack-sharp studio brief, the locked NEVER CHANGE and the condition clause). Live test
+// 30 Nov 2026: a "clean onto white" brief returned the bag blurred, with the shop's mesh wall ghosted behind it;
+// this wording returned it sharp on clean grey, which code cuts out exactly as the garment's white.
 export const PRODUCT_CLEAN = [
-  "PRODUCT CLEAN-UP — reproduce this exact product as a professional studio product photo.",
-  "1. The product: keep it EXACTLY as it is — the same shape, proportions, colour, material and texture, every logo, print, stitch, zip, buckle, clasp and piece of hardware, its straps and handles. Never redesign, simplify, recolour or add anything.",
-  "2. Clean it: remove dust, lint, marks, fingerprints, creases from handling and any shop tag or sticker that is not part of the product. Bags filled out to their natural shape; caps with their natural crown shape.",
-  "3. Presentation: the product alone, front view, upright, standing as it would on a shelf, the whole product visible (straps and handles included, resting naturally), centred on a plain pure white (#FFFFFF) background with white space all round it. Nothing else in the picture: no stand, hanger, hook, mannequin, person, hand, wall, floor, plinth, props, shadow or text.",
-].join("\n");
-export const PRODUCT_RESULT = "4. Result: the exact same physical product, cleaned, photorealistic.";
-export const PRODUCT_PHOTO_LABEL = "PRODUCT PHOTO — the real product: take its design, colour, shape, materials and details from it, never its dust, marks or creases:";
+  "Make ONE professional studio product photograph of the real product from the PRODUCT PHOTO, alone on a",
+  `${STUDIO_GREY}: standing upright on its base as it would on a shelf, front facing, the whole product visible (a bag with its base level and its handles or strap up, resting naturally; never hanging).`,
+  "One product only. Never mirror or flip it: every logo and letter reads exactly as in the photo.",
+  "Nothing else in the picture: no hook, hanger, stand, wall, rail, mesh, shelf, floor, props, hands or other objects.",
+].join(" ");
+export const PRODUCT_PHOTO_LABEL = "PRODUCT PHOTO — the real product:";
 
 /** The one prompt: the live steam prompt word for word, then where the garment goes (a standing product: PRODUCT_CLEAN). Pure. */
 export function concretePrompt(which, productName = "") {
-  if (PLATES[which]?.stand) return [PRODUCT_CLEAN, productName ? `The product is: ${productName}.` : "", PRODUCT_RESULT].filter(Boolean).join("\n\n");
+  if (PLATES[which]?.stand) return [PRODUCT_CLEAN, productName ? `This product is: ${String(productName).slice(0, 160)}.` : "", SPLIT_TEXT.ENHANCE, BASELINE_TEXT.NEVER_CHANGE, CONDITION_CLAUSE].filter(Boolean).join("\n\n");
   return [GARMENT_STEAM, WHITE_PRESENTATION[which], productName ? `The product is: ${productName}.` : "", WHITE_RESULT].filter(Boolean).join("\n\n");
 }
 export const ASPECT = Object.freeze({ single: "3:4", set: "4:3", bag: "1:1" });
@@ -250,7 +257,9 @@ export async function concreteGenerate({ item, product, genId, deps, emit = () =
 
   say({ type: "status", text: "Reading the original photo… (Concrete)" });
   // The garment as its cut-out on plain white, as the Marathon garment path sends it; the staff photo if none.
-  const src = await sourceFor({ deps, originalUrl, input: "photo", say, preferCutout: true });
+  // A garment goes as its cut-out on white (as the Marathon garment path sends it); a standing product as the staff
+  // photo itself (live test 30 Nov: the matte of a bag on the mesh wall made Gemini return a blur).
+  const src = await sourceFor({ deps, originalUrl, input: "photo", say, preferCutout: !stand });
   const promptText = concretePrompt(which, product?.name || item.name || "");
   const parts = [textPart(promptText), textPart(stand ? PRODUCT_PHOTO_LABEL : CONCRETE_PHOTO_LABEL), imagePart(src.orig)];
   const imageConfig = { aspectRatio: aspectOf(which), imageSize: generation.imageSize };
