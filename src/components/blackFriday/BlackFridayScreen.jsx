@@ -270,14 +270,15 @@ function Row({ r, busy, gen, on, selectMode, selected }) {
         {r.changedSinceApproval && <div style={{ fontSize: 11, color: AMBER }}>Photo changed — approve again</div>}
         {r.failed && !gen && !r.generating && <button data-testid={`failed-${r.pid}`} onClick={(e) => { e.stopPropagation(); on.generate(r); }} title={r.failed.reason} style={{ background: "none", border: "none", padding: 0, color: RED, fontSize: 11, textAlign: "left", cursor: "pointer", textDecoration: "underline" }}>{r.failed.aiRejected ? "AI photo rejected — app photo used · tap to retry" : "Failed, tap to retry"}</button>}
         {r.postedN > 0 ? <div data-testid={`posted-${r.pid}`} style={{ fontSize: 11, color: GREEN }}>Posted {r.postedN}× · last {dayLabel(r.postedLast)}</div>
-          : r.posted ? <div style={{ fontSize: 11, color: GREEN }}>Posted</div>
-          // A send marker older than 30 minutes is not a send in progress: delivery was never confirmed (the poster keeps
-          // the marker so it never reposts on its own) — said as such, with Repost the way to send it again.
-          : r.sendingAt ? (serverNowMs() - Number(r.sendingAt) > SENDING_STALE_MS
+          : r.posted ? <div style={{ fontSize: 11, color: GREEN }}>Posted</div> : null}
+        {/* The send in flight, beside the history (a Repost being sent keeps its "Posted n×" line). */}
+        {/* A send marker older than 30 minutes is not a send in progress: delivery was never confirmed (the poster keeps
+            the marker so it never reposts on its own) — said as such, with Repost the way to send it again. */}
+        {r.sendingAt ? (serverNowMs() - Number(r.sendingAt) > SENDING_STALE_MS
             ? <div data-testid={`sending-${r.pid}`} style={{ fontSize: 11, color: AMBER }}>Delivery not confirmed since {new Date(Number(r.sendingAt)).toLocaleString("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · Repost to send again</div>
             : <div data-testid={`sending-${r.pid}`} style={{ fontSize: 11, color: GREEN }}>Being sent to the groups</div>) : null}
         {web && <div data-testid={`web-${r.pid}`} title={web.text} style={{ fontSize: 11, color: web.color, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{web.text}</div>}
-        {r.repostQueued && <div data-testid={`repost-queued-${r.pid}`} style={{ fontSize: 11, color: BLUE_L }}>Repost queued for the next slot</div>}
+        {r.repostQueued && <div data-testid={`repost-queued-${r.pid}`} style={{ fontSize: 11, color: BLUE_L }}>Repost queued — posts today</div>}
         {!selectMode && <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }} onClick={(e) => e.stopPropagation()}>
           {a.approve && <button data-testid={`approve-${r.pid}`} disabled={busy || a.approveDisabled} onClick={() => on.approve(r)} style={{ ...bGreen, padding: "4px 10px", fontSize: 11, minHeight: 28 }}>Approve</button>}
           {a.noPrice && <span data-testid={`noprice-${r.pid}`} style={{ alignSelf: "center", color: AMBER, fontSize: 11, fontWeight: 700, padding: "0 4px" }}>No price, set price first</span>}

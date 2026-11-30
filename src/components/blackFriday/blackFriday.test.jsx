@@ -382,7 +382,7 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
   const naView = () => view({
     newArrivals: [naRow("n1", { naStudio: true }), naRow("n2", { kind: "headwear", naStudio: false }), naRow("n3", { use: "generated", generatedUrl: "https://x/g.jpg", genId: "g1795100000000", sig: "g1795100000000", generations: 1 })],
     approved: [row("f", 15, { tab: "approved", na: true, postedN: 1, postedLast: UP, repostQueued: true }), row("e", 40, { tab: "approved" })],
-    posted: [row("d", 15, { tab: "posted", na: true, postedN: 2, postedLast: UP }), row("s", 20, { tab: "posted", postedN: 1, postedLast: UP }), row("x", 22, { tab: "posted", sendingAt: Date.now() - 60_000 }), row("y", 23, { tab: "posted", sendingAt: UP })],
+    posted: [row("d", 15, { tab: "posted", na: true, postedN: 2, postedLast: UP }), row("s", 20, { tab: "posted", postedN: 1, postedLast: UP, sendingAt: Date.now() - 60_000 }), row("x", 22, { tab: "posted", sendingAt: Date.now() - 60_000 }), row("y", 23, { tab: "posted", sendingAt: UP })],
     totals: { review: 3, approved: 2, posted: 4, rejected: 0, spentZar: 0, newArrivals: 3, approvedNa: 1, approvedNormal: 1 },
   });
   const api = (over = {}) => fakeApi({ list: vi.fn(async () => naView()), generateNa: vi.fn(async () => ({ ok: true })), repost: vi.fn(async (pids) => ({ ok: true, done: pids, refused: [] })), selSave: vi.fn(async () => ({ ok: true })), ...over });
@@ -439,6 +439,9 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     expect(text(byId(r, "block-post-normal"))).toContain("Normal (3)");
     expect(text(byId(r, "posted-d"))).toMatch(/^Posted 2× · last 18 Nov/);
     expect(text(byId(r, "sending-x"))).toBe("Being sent to the groups");
+    // A Repost being sent keeps its history line beside the in-flight label (CodeRabbit #1044).
+    expect(text(byId(r, "posted-s"))).toMatch(/^Posted 1×/);
+    expect(text(byId(r, "sending-s"))).toBe("Being sent to the groups");
     // An old marker is a delivery never confirmed — not "being sent" forever.
     expect(text(byId(r, "sending-y"))).toMatch(/^Delivery not confirmed since .* · Repost to send again$/);
     expect(has(r, "back-d")).toBe(true);
