@@ -37,9 +37,11 @@ const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? proce
 const RUNS = {
   "30nov": { iso: "2026-11-30T07:25:00.000Z", tag: "20261130", reason: "Physical count by Junid 30 Nov" },   // 09:25 SAST (superseded for Central)
   "29nov": { iso: "2026-11-29T09:09:00.000Z", tag: "20261129", reason: "Physical count by Junid 29 Nov 11:09 (correction)" },   // 11:09 SAST
+  // Hub 3, 30 Nov 10:15 SAST, counted in UK sizes; sizes not listed are 0.
+  "30nov-hub3": { iso: "2026-11-30T08:15:00.000Z", tag: "20261130h3", reason: "Physical count by Junid 30 Nov 10:15" },
 };
 const RUN = RUNS[arg("--count", "30nov")];
-if (!RUN) throw new Error("--count must be 29nov or 30nov");
+if (!RUN) throw new Error(`--count must be one of ${Object.keys(RUNS).join(", ")}`);
 const COUNT_ISO = RUN.iso;
 const REASON = RUN.reason;
 const ACTOR = `system:af1-set-count-${RUN.tag}`;
@@ -52,6 +54,11 @@ const COUNTS = {
   },
   "29nov": {
     central: { [WHITE]: { 36: 21, 37: 15, 38: 24, 39: 9, 40: 9, 41: 8, 42: 8, 43: 0, 44: 23, 45: 4 }, [YL]: "zero" },   // 121
+  },
+  // Junid's 4.5 × 1: White has no 4.5 cell at Hub 3 (nor in its size list), so
+  // that pair is on 5, as he said. Total 35.
+  "30nov-hub3": {
+    hub3: { [WHITE]: { uk: { 3: 6, 4: 8, 5: 1, "5.5": 4, 7: 2, 8: 1, 10: 8, 11: 5 } }, [YL]: "zero" },
   },
 };
 const COUNT = Object.fromEntries(Object.entries(COUNTS[arg("--count", "30nov")]).filter(([loc]) => !ONLY || loc === ONLY));
@@ -106,6 +113,12 @@ for (const [loc, byPid] of Object.entries(COUNT)) {
     const cur = cellsOf(await val(`stock/${loc}/${pid}`));
     const targets = {};
     if (counted === "zero") for (const k of Object.keys(cur)) targets[k] = 0;
+    else if (counted.uk) {
+      // UK sizes as counted; every other existing cell was counted at 0.
+      for (const k of Object.keys(cur)) targets[k] = 0;
+      for (const [uk, n] of Object.entries(counted.uk)) targets[key(uk)] = n;
+      for (const k of Object.keys(targets)) { const c = `${loc}/${k}`; targets[k] = { counted: targets[k], out: (sold[c] || 0) + (out[c] || 0), in: inn[c] || 0 }; }
+    }
     else for (const [eu, n] of Object.entries(counted)) { const k = key(EU_TO_CELL[eu]); const c = `${loc}/${k}`; targets[k] = { counted: n, out: (sold[c] || 0) + (out[c] || 0), in: inn[c] || 0 }; }
     for (const [k, t] of Object.entries(targets)) {
       const before = cur[k] ?? 0;
