@@ -90,6 +90,8 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
   // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026): Marathon (the presets below) or Concrete (the fixed plate).
   const { ask: askLook, sheet: lookSheet } = useLookAsk({ plateStatus: concretePlateStatus });
   const [lastLook, setLastLook] = useState(null);
+  // The last house belongs to THIS product: a card reused for another product starts fresh.
+  useEffect(() => { setLastLook(null); }, [product?.id]);
   const [engine, setEngine] = useState("auto");
   const [note, setNote] = useState("");
   const [generating, setGenerating] = useState(false);

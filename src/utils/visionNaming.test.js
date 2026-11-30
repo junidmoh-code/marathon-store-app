@@ -262,7 +262,7 @@ describe("a distinct name when the web address is taken (30 Nov 2026)", () => {
     const n = distinctNameNote("Striped-trim mesh basketball shorts with side panels", { colours: ["black", "white", "green"] });
     expect(n).toContain('"Striped-trim mesh basketball shorts with side panels" is ALREADY USED');
     expect(n).toContain("black, white, green");
-    expect(n).toMatch(/Never invent a detail, never add a number or a serial, never add a brand, team/);
+    expect(n).toMatch(/Never invent a detail, never add a made-up number or a serial, never add a brand, team/);
   });
   it("distinct means a different web address", () => {
     const c = { taken: "Striped-trim mesh basketball shorts with side panels", blockedHandle: "striped-trim-mesh-basketball-shorts-with-side-panels" };

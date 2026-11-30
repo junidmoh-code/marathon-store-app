@@ -949,7 +949,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   const generate = async (r, chosen) => {
     // Concrete is clothing only: anything else is made in Marathon straight away, and the card says so.
     const clothing = concreteCapable(r);
-    if (!clothing) setNote(`${r.name}: ${MARATHON_ONLY_NOTE}.`);
+    if (!clothing && !chosen) setNote(`${r.name}: ${MARATHON_ONLY_NOTE}.`);
     // Regenerate starts on the house the product last used; a first Generate on its division.
     const look = !clothing ? "marathon" : chosen || (await askLook({ defaultLook: startLookFor(r), name: r.name, need: concretePlateNeed(r) }));
     if (!look) { setGens((x) => { if (x[r.pid] !== "Queued…") return x; const n = { ...x }; delete n[r.pid]; return n; }); return; }
@@ -1073,6 +1073,7 @@ export default function BlackFridayScreen({ api, onExit }) {
     const clothes = queue.filter(concreteCapable);
     const look = clothes.length ? await askLook({ defaultLook: clothes.every((x) => startLookFor(x) === "concrete") ? "concrete" : defaultLookForAll(clothes), count: queue.length }) : "marathon";
     if (!look) return;
+    if (look === "concrete" && clothes.length < queue.length) setNote(`${queue.length - clothes.length} not clothing: ${MARATHON_ONLY_NOTE}.`);
     clearSel();
     setGens((g) => ({ ...g, ...Object.fromEntries(queue.map((r) => [r.pid, "Queued…"])) }));
     const worker = async () => { while (queue.length) { const x = queue.shift(); await generate(x, concreteCapable(x) ? look : "marathon"); } };

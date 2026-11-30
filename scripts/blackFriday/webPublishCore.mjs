@@ -185,7 +185,7 @@ export async function publishOne(pid, deps, { web = null } = {}) {
   // photo; doing them twice would leave its photo step refused ("listing is ON") for ever.
   const naStatus = await val(db, `new_arrivals/items/${pid}/status`);
   if (NA_CHAIN_STATUSES.includes(naStatus)) {
-    const [stuck, renames] = await Promise.all([val(db, `new_arrivals/items/${pid}/chain/stuck`), val(db, `new_arrivals/items/${pid}/chain/renames`)]);
+    const [stuck, renames] = await Promise.all([val(db, `new_arrivals/items/${pid}/chain/stuck`), val(db, `new_arrivals/items/${pid}/renames`)]);
     // A name made distinct after a taken web address: the card says old → new (Junid, 30 Nov 2026).
     const last = renames ? Object.values(renames).sort((a, b) => (Number(a?.at) || 0) - (Number(b?.at) || 0)).pop() : null;
     const renamed = last && last.from && last.to ? `renamed "${last.from}" → "${last.to}" (the old name was taken)` : null;

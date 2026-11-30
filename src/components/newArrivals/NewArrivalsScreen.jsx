@@ -38,7 +38,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FONT, BG, GLASS, BLUE_L, GREEN, GRAY, bGreen, bGray, bBlue, tabOn, tabOff } from "../stock/ui";
 import { useLookAsk } from "../shared/LookAsk";
-import { startLookFor, concreteCapable, MARATHON_ONLY_NOTE, concretePlateNeed } from "../../utils/genLook";
+import { startLookFor, concreteCapable, lastHouseOf, MARATHON_ONLY_NOTE, concretePlateNeed } from "../../utils/genLook";
 import {
   TABS, REJECT_CHIPS, priceText, sizesText, statusLine, destinationLines, actionsFor, whenText,
   shopifyNameLine, needsStockPrice, PRICE_TABS, priceField, changedPrices, UNDO_MS, generationsOf, costText, totalCostText, spentText, canPick, currentGenId, stockText,
@@ -813,7 +813,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
     // Concrete is clothing only: anything else goes straight to Marathon, and the card says so.
     const clothing = concreteCapable(item);
     if (!clothing) say(item, `${MARATHON_ONLY_NOTE}.`);
-    const look = clothing ? await askLook({ defaultLook: startLookFor(item), name: item.name, need: concretePlateNeed(item) }) : "marathon";
+    const look = clothing ? await askLook({ defaultLook: startLookFor({ ...item, houseStyle: lastHouseOf(item) }), name: item.name, need: concretePlateNeed(item) }) : "marathon";
     if (!look || !alive.current || liveRef.current[pid]) return;
     taps.current += 1;
     liveRef.current = { ...liveRef.current, [pid]: liveStart(Date.now(), item.provider === "openai" ? "OpenAI" : "Gemini") };

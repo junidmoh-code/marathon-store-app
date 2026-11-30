@@ -5,6 +5,7 @@
 // other product → Marathon); Junid always picks. A bulk Generate asks once for the whole batch. Nothing is
 // remembered between taps. The chooser itself is src/components/shared/LookAsk.jsx.
 import { isConcreteProduct } from "./concreteListing.js";
+import { isGarment } from "../../functions/lib/style-kit-catalogue.mjs";
 
 export const LOOK_MARATHON = "marathon";
 export const LOOK_CONCRETE = "concrete";
@@ -98,14 +99,27 @@ export function concreteBlockFor(readiness, need) {
  * item carries `division` ("clothing" | "footwear"); a product record carries `category` / `productType`. Pure.
  */
 export function isClothingProduct(p) {
-  if (!p || typeof p !== "object") return false;
-  if (typeof p.kind === "string" && p.kind) return p.kind === "clothing";
-  if (p.division === "clothing" || p.division === "footwear") return p.division === "clothing";
-  return p.category === "Clothing" || p.productType === "clothing";
+  if (!p || typeof p !== "object") return true; // unknown: ask (the server refuses a non-garment in plain words)
+  // A New Arrivals item carries the product summary (with its categoryKey) under `product`.
+  const src = p.product && typeof p.product === "object" ? { ...p.product, ...p, categoryKey: p.categoryKey || p.product.categoryKey } : p;
+  // The generator's own rule (style-kit-catalogue isGarment): the catalogue key decides, else the top category.
+  if (src.categoryKey || src.category || src.productType) return isGarment(src);
+  // A Black Friday row: its kind.
+  if (typeof src.kind === "string" && src.kind) return src.kind === "clothing";
+  return true; // nothing known: ask
 }
 
 /** The chooser's starting choice: the house the product's last photo was made in, else its division. Pure. */
 export const startLookFor = (p) => (p && (p.houseStyle === LOOK_CONCRETE || p.houseStyle === LOOK_MARATHON) ? p.houseStyle : defaultLookFor(p));
+
+/** The house of a New Arrivals item's shown generation (its last one), or null. Pure. */
+export function lastHouseOf(item) {
+  const g = item && item.generations && typeof item.generations === "object" ? item.generations : null;
+  if (!g) return null;
+  const list = Object.entries(g).filter(([, v]) => v && typeof v === "object").map(([id, v]) => ({ id, ...v }));
+  const cur = list.find((x) => x.id === item.currentGen) || list.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0))[0];
+  return cur ? houseStyleOf(cur) : null;
+}
 
 /** Said when a non-clothing product is made in Marathon without asking. */
 export const MARATHON_ONLY_NOTE = "Concrete is for clothing and bags only — made in Marathon";

@@ -4352,10 +4352,12 @@ function AdminReviewPhotosTab({ products = [] }) {
     setRunBusy(true); setRunMsg(`Generating ${ids.length} selected — ${concreteIds.length ? `Concrete ${concreteIds.length}` : ""}${concreteIds.length && marathonIds.length ? ", " : ""}${marathonIds.length ? `Marathon ${marathonIds.length}${house ? " house style" : ""}` : ""} at ${quality}… (slow — image generation)${concrete && marathonIds.length ? ` · ${MARATHON_ONLY_NOTE} for the non-clothing ones` : ""}`);
     try {
       const call = httpsCallable(functions, "generateProductPhotos");
-      const parts = await Promise.all([
+      // Each house's batch reports on its own: one failing never hides the other's (paid) results.
+      const settled = await Promise.allSettled([
         concreteIds.length ? call({ productIds: concreteIds, reprocess: true, quality, style: "concrete" }) : null,
         marathonIds.length ? call({ productIds: marathonIds, reprocess: true, quality, ...engineArg, ...styleArg }) : null,
       ]);
+      const parts = settled.map((x, i) => (x.status === "fulfilled" ? x.value : { data: { processed: 0, failed: (i === 0 ? concreteIds : marathonIds).length, failures: [{ id: "batch", reason: `${i === 0 ? "Concrete" : "Marathon"} batch: ${String(x.reason?.message || x.reason)}` }] } }));
       const sum = (k) => parts.reduce((n, p) => n + (Number(p?.data?.[k]) || 0), 0);
       const res = { data: { processed: sum("processed"), failed: sum("failed"), estCostUSD: sum("estCostUSD"), costByEngine: Object.assign({}, ...parts.map((p) => p?.data?.costByEngine || {})), failures: parts.flatMap((p) => p?.data?.failures || []) } };
       const d = res?.data || {};

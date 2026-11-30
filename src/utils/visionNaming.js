@@ -376,12 +376,11 @@ export function realDistinguishers(product) {
 export function distinctNameNote(taken, details = {}) {
   const real = [
     details.colours && details.colours.length ? `the colours in the stock record: ${details.colours.join(", ")}` : null,
-    details.styleSuffix ? `the style-code suffix "${details.styleSuffix}"` : null,
   ].filter(Boolean);
   return `The listing name "${String(taken || "").trim()}" is ALREADY USED by another product on the shop, so this product needs a different "publicName". `
     + "Keep the same plain description, and add the next real detail that tells this item apart — its colourway, material, print, fit or style — "
     + `taken ONLY from what the photo clearly shows${real.length ? ` or from ${real.join(" and ")}` : ""}. `
-    + "Never invent a detail, never add a number or a serial, never add a brand, team, league, player or model name. The new name must not be the same as the taken one. Return the same strict JSON object.";
+    + "Never invent a detail, never add a made-up number or a serial, never add a brand, team, league, player or model name. The new name must not be the same as the taken one. Return the same strict JSON object.";
 }
 
 /** Is the new name really different from the taken one (its web address too)? Pure. handleOf: name → slug. */
@@ -395,5 +394,5 @@ export function isDistinctName(name, { taken, blockedHandle }, handleOf) {
 }
 
 /** Was this node refused because its web address is taken? Pure. */
-export const isHandleCollision = (node) => !!node && String(node.state || "") === "blocked" && !!node.blockedHandle
+export const isHandleCollision = (node) => !!node && String(node.state || "") === "blocked"
   && /already (belongs to|taken by) another listing|already carries this exact title/i.test(String(node.blockedReason || ""));

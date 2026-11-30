@@ -6,7 +6,7 @@ import TestRenderer, { act } from "react-test-renderer";
 import BlackFridayScreen, { rowActions, shownId, webLabel, applyRow, countKeys, fromHead, isApprovedTab } from "./BlackFridayScreen";
 import { isUpdateBusy } from "../../update/updateChecker";
 // Every Generate asks Marathon or Concrete first (src/components/shared/LookAsk.jsx).
-const pickLook = (r, look = "marathon") => act(async () => { const b = r.root.findAllByProps({ "data-testid": `look-ask-${look}` }); if (b.length) b[0].props.onClick(); });
+const pickLook = (r, look = "marathon") => act(async () => { r.root.findByProps({ "data-testid": `look-ask-${look}` }).props.onClick(); });
 
 const row = (pid, qty, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qty, sizes: "M-XL", kind: "clothing", big: qty >= 30, na: false, photo: `https://x/${pid}.jpg`, shown: `https://x/${pid}.jpg`,
   use: "current", genId: null, generatedUrl: null, generations: 0, generating: false, styleApproved: true, tab: "review", changedSinceApproval: false, posted: null, ...over });
@@ -178,7 +178,7 @@ describe("Black Friday card v3", () => {
     expect(has(r, "look-c")).toBe(false);
     expect(text(byId(r, "generate-c"))).toBe("Generate");
     await act(async () => { byId(r, "generate-c").props.onClick(); });
-    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
+    expect(has(r, "look-ask")).toBe(false); // a cap is not clothing: Marathon straight away, no chooser
     await flush();
     expect(api.generate).toHaveBeenCalledWith("c", "main", expect.anything());
   });
@@ -247,7 +247,7 @@ describe("Black Friday card v3", () => {
     expect(img.props.style.WebkitTouchCallout).toBe("none");
     await act(async () => { byId(r, "row-c").props.onContextMenu({ preventDefault() {} }); });
     await act(async () => { byId(r, "quick-generate").props.onClick(); });
-    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
+    expect(has(r, "look-ask")).toBe(false); // a cap is not clothing: Marathon straight away, no chooser
     await flush();
     expect(api.generate).toHaveBeenCalledWith("c", "main", expect.any(Object));
   });
@@ -411,7 +411,7 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     expect(g.generateNa).toHaveBeenCalledWith("n1", expect.anything());
     expect(g.generate).not.toHaveBeenCalled();
     await act(async () => { byId(r2, "generate-n2").props.onClick(); });
-    await pickLook(r2); // the house style, asked at the tap (Junid, 30 Nov 2026)
+    expect(has(r2, "look-ask")).toBe(false); // a cap is not clothing: Marathon straight away, no chooser
     await flush();
     expect(g.generate).toHaveBeenCalledWith("n2", "main", expect.anything());
     expect(rowActions(naRow("x"))).toMatchObject({ approve: true, useCurrent: true, useCurrentPrimary: true, backToReview: false });

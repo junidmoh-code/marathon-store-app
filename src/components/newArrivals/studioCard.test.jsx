@@ -10,7 +10,7 @@ import { REJECT_CHIPS } from "./newArrivalsView";
 import { AMBER, RED } from "../stock/ui";
 import { streamCallable, sseSplit } from "./studioStream";
 // Every Generate asks Marathon or Concrete first (src/components/shared/LookAsk.jsx).
-const pickLook = (tree, look = "marathon") => act(async () => { const b = tree.root.findAllByProps({ "data-testid": `look-ask-${look}` }); if (b.length) b[0].props.onClick(); });
+const pickLook = (tree, look = "marathon") => act(async () => { tree.root.findByProps({ "data-testid": `look-ask-${look}` }).props.onClick(); });
 
 const P = (i) => `p17899999${String(i).padStart(5, "0")}`;
 const GEN = (id, at, over = {}) => ({ url: `https://x/${id}.jpg`, path: `p/${id}.jpg`, at, code: `G-00${at}`, costZar: 2.5, method: "full", ...over });

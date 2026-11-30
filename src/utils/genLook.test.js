@@ -60,16 +60,19 @@ describe("the Marathon | Concrete look", () => {
   });
 });
 
-import { isClothingProduct, startLookFor, plainFailure } from "./genLook";
+import { isClothingProduct, startLookFor, plainFailure, lastHouseOf } from "./genLook";
 describe("per-product house style helpers", () => {
-  it("clothing only for Concrete", () => {
+  it("clothing only for Concrete — the generator's own garment rule", () => {
     expect(isClothingProduct({ kind: "clothing" })).toBe(true);
     expect(isClothingProduct({ kind: "sneakers" })).toBe(false);
-    expect(isClothingProduct({ division: "clothing" })).toBe(true);
-    expect(isClothingProduct({ division: "footwear" })).toBe(false);
+    expect(isClothingProduct({ categoryKey: "shorts" })).toBe(true);
+    expect(isClothingProduct({ categoryKey: "tracksuits" })).toBe(true);
+    expect(isClothingProduct({ categoryKey: "caps", category: "Clothing" })).toBe(false); // a cap filed under Clothing
+    expect(isClothingProduct({ division: "clothing", product: { categoryKey: "bags" } })).toBe(false); // NA item: its product decides
     expect(isClothingProduct({ category: "Clothing" })).toBe(true);
     expect(isClothingProduct({ category: "Footwear" })).toBe(false);
-    expect(isClothingProduct(null)).toBe(false);
+    expect(isClothingProduct(null)).toBe(true); // unknown: ask
+    expect(isClothingProduct({ name: "x" })).toBe(true);
   });
   it("starts on the last house used, else the division", () => {
     expect(startLookFor({ houseStyle: "concrete" })).toBe("concrete");
@@ -81,5 +84,10 @@ describe("per-product house style helpers", () => {
     expect(plainFailure("No photo — the photo service is busy — tap again")).toBe("the photo service was busy — tap again");
     expect(plainFailure("")).toMatch(/no reason/);
     expect(plainFailure("this category has no Concrete plate (one-piece clothing and sets only)")).toMatch(/clothing only/);
+  });
+  it("New Arrivals: the shown generation's house", () => {
+    expect(lastHouseOf({ currentGen: "g1", generations: { g1: { houseStyle: "concrete", at: 1 }, g2: { houseStyle: "marathon", at: 2 } } })).toBe("concrete");
+    expect(lastHouseOf({ generations: { g1: { houseStyle: "concrete", at: 1 }, g2: { style: "concrete", at: 2 } } })).toBe("concrete");
+    expect(lastHouseOf({})).toBe(null);
   });
 });
