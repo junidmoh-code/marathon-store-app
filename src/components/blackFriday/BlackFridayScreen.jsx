@@ -278,7 +278,7 @@ function Row({ r, busy, gen, on, selectMode, selected }) {
         {r.uploadedAt && <div data-testid={`uploaded-${r.pid}`} style={{ fontSize: 11, color: GRAY }}>Uploaded {dayLabel(r.uploadedAt)}</div>}
         <div style={{ fontSize: 11, color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.sizes}</div>
         {r.changedSinceApproval && <div style={{ fontSize: 11, color: AMBER }}>Photo changed — approve again</div>}
-        {r.failed && !gen && !r.generating && <button data-testid={`failed-${r.pid}`} onClick={(e) => { e.stopPropagation(); on.generate(r); }} title={r.failed.reason} style={{ background: "none", border: "none", padding: 0, color: RED, fontSize: 11, textAlign: "left", cursor: "pointer", textDecoration: "underline" }}>{r.failed.aiRejected ? "AI photo rejected — app photo used · tap to retry" : "Failed, tap to retry"}</button>}
+        {r.failed && !gen && !r.generating && r.tab !== "approved" && <button data-testid={`failed-${r.pid}`} onClick={(e) => { e.stopPropagation(); on.generate(r); }} title={r.failed.reason} style={{ background: "none", border: "none", padding: 0, color: RED, fontSize: 11, textAlign: "left", cursor: "pointer", textDecoration: "underline" }}>{r.failed.aiRejected ? "AI photo rejected — app photo used · tap to retry" : "Failed, tap to retry"}</button>}
         {r.postedN > 0 ? <div data-testid={`posted-${r.pid}`} style={{ fontSize: 11, color: GREEN }}>Posted {r.postedN}× · last {dayLabel(r.postedLast)}{r.postedGroupsN ? ` · ${r.postedGroupsN} group${r.postedGroupsN === 1 ? "" : "s"}` : ""}{Array.isArray(r.postedGroups) && r.postedGroups.length ? <span data-testid={`posted-groups-${r.pid}`} style={{ display: "block", color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.postedGroups.join(", ")}</span> : null}</div>
           : r.posted ? <div style={{ fontSize: 11, color: GREEN }}>Posted</div> : null}
         {/* The send in flight, beside the history (a Repost being sent keeps its "Posted n×" line). */}
@@ -1175,7 +1175,7 @@ export default function BlackFridayScreen({ api, onExit }) {
           <div onClick={(e) => e.stopPropagation()} style={{ ...GLASS, background: "#151924", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}>
             <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{quick.name}</div>
             <div style={{ display: "flex", gap: 10 }}>
-              {<button data-testid="quick-generate" disabled={!!gens[quick.pid] || quick.generating} onClick={() => { const r = quick; setQuick(null); generate(r); }} style={{ ...bBlue, flex: 1, minHeight: 56, fontSize: 16 }}>{quick.generations ? "Regenerate" : "Generate"}</button>}
+              {quick.tab !== "approved" && <button data-testid="quick-generate" disabled={!!gens[quick.pid] || quick.generating} onClick={() => { const r = quick; setQuick(null); generate(r); }} style={{ ...bBlue, flex: 1, minHeight: 56, fontSize: 16 }}>{quick.generations ? "Regenerate" : "Generate"}</button>}
               {(quick.tab === "review" || quick.tab === "newArrivals") && !quick.noPrice && <button data-testid="quick-approve" disabled={busy || quick.generating} onClick={() => { const r = quick; setQuick(null); on.approve(r); }} style={{ ...bGreen, flex: 1, minHeight: 56, fontSize: 16 }}>Approve</button>}
             </div>
           </div>

@@ -386,7 +386,7 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
               <img src={candidate.sourceUrl} alt="" style={{ width: "100%", borderRadius: 9, background: "rgba(255,255,255,.08)" }} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ ...SECTION_LABEL, fontSize: 9.5, marginBottom: 3, color: BLUE_L }}>Generated</div>
+              <div style={{ ...SECTION_LABEL, fontSize: 9.5, marginBottom: 3, color: BLUE_L }}>Generated{candidate.houseStyle ? <span data-testid="candidate-house"> · {LOOK_LABEL[candidate.houseStyle]}</span> : null}</div>
               <img src={candidate.proposedUrl} alt="" style={{ width: "100%", borderRadius: 9, background: "rgba(255,255,255,.08)" }} />
             </div>
           </div>

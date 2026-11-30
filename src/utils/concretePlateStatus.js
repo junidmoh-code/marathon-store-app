@@ -6,6 +6,8 @@ import { functions } from "../firebase";
 import { plateReadiness } from "./genLook";
 
 let cache = null; // { at, p }
+/** Forget the cached readiness (after a plate is made, approved or discarded). */
+export function resetPlateStatus() { cache = null; }
 export function concretePlateStatus() {
   if (cache && Date.now() - cache.at < 60000) return cache.p;
   const p = httpsCallable(functions, "concretePlates", { timeout: 20000 })({ action: "get" })

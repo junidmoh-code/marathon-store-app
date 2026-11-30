@@ -493,9 +493,8 @@ async function brainView(db) {
 async function brainAlbumMax(db, max, uid, nowMs) {
   const n = Number(max);
   if (!Number.isInteger(n) || n < 5 || n > 30) throw new HttpsError("invalid-argument", "Between 5 and 30 photos.");
-  const ref = db.ref(`${core.ROOT}/brain/control/albumSize`);
-  const cur = (await ref.once("value")).val();
-  await ref.set({ max: n, at: nowMs, from: cur && Number(cur.max) > 0 ? Number(cur.max) : 30, why: "set on the card", by: uid || "card" });
+  // A transaction that keeps any other field the brain stores there, and never loses a step-down landing meanwhile.
+  await db.ref(`${core.ROOT}/brain/control/albumSize`).transaction((cur) => ({ ...(cur || {}), max: n, at: nowMs, from: cur && Number(cur.max) > 0 ? Number(cur.max) : 30, why: "set on the card", by: uid || "card" }));
   await log(db, { at: nowMs, by: uid || null, action: "brainAlbumMax", max: n });
   return { ok: true, albumMax: n };
 }

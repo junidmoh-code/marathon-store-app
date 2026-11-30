@@ -130,6 +130,8 @@ function viewItem(pid, it, { pick = null, photo = null, posted = null, styles = 
     shownFrom: naPick ? "na" : gen ? (isSourceGen(gen) ? gen.src : "ai") : "app",
     // The house style the shown AI photo was made in (Junid, 30 Nov 2026): houseStyle, else the older Concrete mark.
     houseStyle: gen && !isSourceGen(gen) ? houseStyleOf(gen) : null,
+    // The product's division, for the house-style chooser's starting choice (Concrete-only products → Concrete).
+    ...(it.concreteProduct === true || (it.concreteProduct === undefined && it.listOnConcrete === true) ? { concrete: true } : {}),
     gallery: galleryOf(it.photo || null, photo, { extra: naPick && pick.shown && pick.shown !== it.photo ? [{ id: "na", url: pick.shown, label: "Approved in New Arrivals" }] : [] }),
     noPrice: !hasPrice(postPrice),
     generating: !!(photo && photo.generating && nowMs - Number(photo.generating.at) < sched.CLAIM_MS),

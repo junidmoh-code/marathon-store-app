@@ -8,6 +8,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
+import { resetPlateStatus } from "../../utils/concretePlateStatus";
 
 const call = (data) => httpsCallable(functions, "concretePlates", { timeout: 540000 })(data).then((r) => r.data);
 const box = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 14, padding: 12 };
@@ -121,6 +122,7 @@ export default function ConcretePlates({ reloadKey = 0 }) {
       await call(data);
       setMsg(action === "approve" ? "Approved — every Concrete photo of this kind uses it from now on." : action === "discard" ? "Discarded." : "The new plate is ready — check it, then Approve plate.");
     } catch (e) { setMsg(String(e?.message || e)); }
+    resetPlateStatus(); // the chooser sees the new state at once
     setBusy(null); load();
   };
   return (

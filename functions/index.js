@@ -6683,6 +6683,17 @@ exports.socialHealthScan = onSchedule(
     const nowMs = Date.now();
     const saDate = saDateForUsage(nowMs);
 
+    // GENERATION IS NEVER AUTOMATIC (Junid, 30 Nov 2026): with the social engines off by his decision there is
+    // nothing owed, so the day is recorded as switched off — never an outage, never a page.
+    if (!AUTO_IMAGE_GENERATION) {
+      await db.ref(`social_health/days/${saDate}`).update({
+        checkedAt: nowMs, ok: true, severity: "off", outage: false,
+        reasons: ["the social autopilot is switched off by Junid (30 Nov 2026): images are made only on his tap"], counts: null, still: null,
+      });
+      console.log(`socialHealthScan ${saDate}: off by policy (AUTO_IMAGE_GENERATION=false)`);
+      return;
+    }
+
     // The still's last five days, by key: today's record plus enough history
     // to find the previous lookbook day. Bounded.
     const stillFrom = saDateForUsage(nowMs - 4 * DAY_MS);
