@@ -206,6 +206,8 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
     pipeline: "shared", finish: studio.SHARED_FINISH, ...(res.look ? { look: res.look } : {}),
     // Which look made it (Concrete: the fixed plate and its version).
     ...(res.style === "concrete" ? { style: "concrete", plate: res.plate, plateVersion: res.plateVersion || null } : {}),
+    // The house style, on every photo (Junid, 30 Nov 2026) — the card's small Marathon / Concrete label.
+    houseStyle: res.style === "concrete" ? "concrete" : "marathon",
     input: res.input || "photo", ...(res.echoFallback ? { echoFallback: true } : {}), ...(res.placeNote ? { placeNote: true } : {}), ...(res.secondRef ? { secondRef: res.secondRef } : {}),
     costZar: Number.isFinite(cost.zar) ? cost.zar : null, costEstimated: !!cost.estimated,
     ...(final || {}), ...(res.note ? { note: res.note } : {}),

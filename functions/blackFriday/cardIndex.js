@@ -37,8 +37,9 @@ if (!admin.apps.length) {
 
 const IDX = `${core.ROOT}/cardIndex`;
 const TABS = Object.freeze(["newArrivals", "review", "approved", "posted"]);
-// The stored list's format: 2 = with the Posted tab. A list stored in an older format is rebuilt (readHead, the tick).
-const FORMAT = 2;
+// The stored list's format: 2 = with the Posted tab; 3 = rows carry houseStyle and the Posted groups (30 Nov 2026).
+// A list stored in an older format is rebuilt (readHead, the tick).
+const FORMAT = 3;
 const PAGE = 25;            // rows per page; page 0 of every tab rides in the head (the first screen)
 const PAGES_MAX = 8;        // pages per request
 const LEASE_MS = 120_000;   // a rebuild that died frees the lease after this

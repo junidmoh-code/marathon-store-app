@@ -104,6 +104,8 @@ export function generationEntry(res, { at, cost, model, reason, code = null, dra
     provider: res.provider === "openai" ? "openai" : "gemini",
     // The look (Concrete: the fixed plate and its version); absent = Marathon.
     ...(res.style === "concrete" ? { style: "concrete", concretePlate: res.plate || null, plateVersion: res.plateVersion || null } : {}),
+    // The house style, on every photo (Junid, 30 Nov 2026).
+    houseStyle: res.style === "concrete" ? "concrete" : "marathon",
     ...(method === "split" ? (res.packaging ? { packaging: res.packaging } : {}) : { layers: Object.fromEntries((res.layersUsed || []).map((k) => [k, true])) }),
     how: { code: code || null, draftCount: Number(draftCount) || 0 },
     plate: res.kind ? `junid-${res.kind}` : null, kind: res.kind || null,

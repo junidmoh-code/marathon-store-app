@@ -101,6 +101,9 @@ const isRejected = (pick) => !!pick && pick.state === "rejected";
 /** Posted for THIS approval (a re-approval posts again). Pure. */
 const postedFor = (pick, posted) => !!posted && !!pick && posted.approvedAt === pick.at;
 
+/** The house style a saved photo was made in: "marathon" | "concrete" | null (unknown). Pure. */
+const houseStyleOf = (g) => (!g ? null : g.houseStyle === "concrete" || g.houseStyle === "marathon" ? g.houseStyle : g.style === "concrete" ? "concrete" : g.pipeline === "shared" ? "marathon" : null);
+
 /** One product row as the card shows it. Pure. */
 function viewItem(pid, it, { pick = null, photo = null, posted = null, styles = {}, nowMs = Date.now(), sent = null, repost = null, na = false, web = null, sale = null, sending = null } = {}) {
   const naPick = !!pick && pick.src === "na";
@@ -125,6 +128,10 @@ function viewItem(pid, it, { pick = null, photo = null, posted = null, styles = 
     // His own photo (Replace photo / Find online): what Generate starts from; shownFrom says what the row shows.
     srcId: source ? source.id : null, srcUrl: source ? source.url : null, srcFrom: source ? source.src : null,
     shownFrom: naPick ? "na" : gen ? (isSourceGen(gen) ? gen.src : "ai") : "app",
+    // The house style the shown AI photo was made in (Junid, 30 Nov 2026): houseStyle, else the older Concrete mark.
+    houseStyle: gen && !isSourceGen(gen) ? houseStyleOf(gen) : null,
+    // The product's division, for the house-style chooser's starting choice (Concrete-only products → Concrete).
+    ...(it.concreteProduct === true || (it.concreteProduct === undefined && it.listOnConcrete === true) ? { concrete: true } : {}),
     gallery: galleryOf(it.photo || null, photo, { extra: naPick && pick.shown && pick.shown !== it.photo ? [{ id: "na", url: pick.shown, label: "Approved in New Arrivals" }] : [] }),
     noPrice: !hasPrice(postPrice),
     generating: !!(photo && photo.generating && nowMs - Number(photo.generating.at) < sched.CLAIM_MS),
@@ -426,7 +433,7 @@ function planAlbums(albums, schedule, nowMs, prevPlan = null, posted = {}) {
 module.exports = {
   ROOT, PID_RE, GEN_RE, SIG_OK, KIND_RE, SECTIONS, BIG_QTY, ALBUM_MAX, CAPTION_MAX, ESTABLISHED_STYLES, KIND_LABEL,
   priceLabel, priceKey, captionPreview, sigOf, isApproved, isRejected, postedFor,
-  hasPrice, NO_PRICE, isSourceGen, latestAiId, sourceOf, galleryOf, addSourceMutator,
+  hasPrice, NO_PRICE, isSourceGen, latestAiId, sourceOf, galleryOf, addSourceMutator, houseStyleOf,
   viewItem, webOf, postingOf, orderRows, viewSection, totalsOf, planView, approvalRecord,
   approveMutator, rejectMutator, resetMutator, restoreMutator, useMutator, withRev,
   toPost, albumsOf, planAlbums, fnv,

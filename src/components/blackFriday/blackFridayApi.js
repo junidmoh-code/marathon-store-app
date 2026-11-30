@@ -5,6 +5,7 @@ import { httpsCallable } from "firebase/functions";
 import { functions, auth, app } from "../../firebase";
 import { streamCallable } from "../newArrivals/studioStream";
 import { styleField } from "../../utils/genLook";
+import { concretePlateStatus } from "../../utils/concretePlateStatus";
 
 const call = (name, opts) => async (data) => (await httpsCallable(functions, name, opts)(data)).data;
 // A full-resolution photo over a phone connection, or a web search: up to 3 minutes.
@@ -13,6 +14,8 @@ const set = call("bfCampaignSet");
 
 const THUMB_HOST = "firebasestorage.googleapis.com";
 export const blackFridayApi = {
+  // The Concrete plates' readiness for the house-style chooser (LookAsk).
+  plateStatus: concretePlateStatus,
   // The list's small photo (bfThumb: a 360 px WebP made once and kept); the full photo only when opened.
   // Anything that is not a product photo in the app's storage is shown as it is.
   thumb: (url) => {
@@ -59,6 +62,8 @@ export const blackFridayApi = {
   brainPause: (paused) => set({ action: "brainPause", paused: paused === true }),
   brainSlot: (day, i, at) => set({ action: "brainSlot", day, i, at: at || null }),
   brainDayCat: (day, cat) => set({ action: "brainDayCat", day, cat: cat || null }),
+  // Scheduling tab: the most photos in one album / posting window (5–30).
+  brainAlbumMax: (max) => set({ action: "brainAlbumMax", max }),
   // Repost: approved products go to the next slot again ({ pids }). Nothing reposts by itself.
   repost: (pids) => set({ action: "repost", pids }),
   // A New Arrival's photo is made by New Arrivals' own studio (the same generator, the same item the

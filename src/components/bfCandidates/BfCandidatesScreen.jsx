@@ -23,6 +23,8 @@
 // IN-STORE ONLY: the website keeps its normal price.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { photoToBase64 } from "../blackFriday/BlackFridayScreen";
+import { useLookAsk } from "../shared/LookAsk";
+import { defaultLookFor } from "../../utils/genLook";
 import { FONT, BG, GLASS, GLASS_SOLID, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue, bRed, tabOn, tabOff, input } from "../stock/ui";
 
 const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number(p).toFixed(2)}`);
@@ -181,6 +183,7 @@ function Sheet({ title, children, onClose }) {
 }
 
 export default function BfCandidatesScreen({ api, onExit }) {
+  const { ask: askLook, sheet: lookSheet } = useLookAsk({ plateStatus: api.plateStatus });
   const [tab, setTab] = useState("clothing");
   const [cutoff, setCutoff] = useState("july");   // "In store since": the stock on hand arrived by the end of that month
   const [newEnd, setNewEnd] = useState("");       // only once the default end has passed: the end Junid picks for new sales
@@ -409,10 +412,17 @@ export default function BfCandidatesScreen({ api, onExit }) {
   const jobsNow = useRef(new Set()); // one job per product, however it was started
   const generate = async (r, resume = null) => {
     if (jobsNow.current.has(r.pid)) return;
+    // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026). A card opened again (resume) never starts a photo,
+    // so it never asks.
+    let look = null;
+    if (!resume) {
+      look = await askLook({ defaultLook: defaultLookFor(r), name: r.name });
+      if (!look || jobsNow.current.has(r.pid)) return;
+    }
     jobsNow.current.add(r.pid);
-    try { await generateOnce(r, resume); } finally { jobsNow.current.delete(r.pid); if (resume) refresh(); }
+    try { await generateOnce(r, resume, look); } finally { jobsNow.current.delete(r.pid); if (resume) refresh(); }
   };
-  const generateOnce = (r, resume) => {
+  const generateOnce = (r, resume, look = null) => {
     const prior = resume || (failed[r.pid] && failed[r.pid].since) || null;
     let since = prior;
     return photoJob(r, prior ? "Checking for the photo…" : "Starting…", async () => {
@@ -431,7 +441,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
         if (fresh) since = (await api.photoMark(r.pid)).since;
         jobSet(who, r.pid, { since, name: r.name });
         setMaking((m) => (m[r.pid] ? { ...m, [r.pid]: fresh ? "Generating…" : "Still generating…" } : m));
-        const l = await landing(r, since, fresh ? () => api.generate(r.pid, { onEvent: (ev) => { if (ev && ev.text) setMaking((m) => (m[r.pid] ? { ...m, [r.pid]: String(ev.text).slice(0, 80) } : m)); } }) : null);
+        const l = await landing(r, since, fresh ? () => api.generate(r.pid, { look, onEvent: (ev) => { if (ev && ev.text) setMaking((m) => (m[r.pid] ? { ...m, [r.pid]: String(ev.text).slice(0, 80) } : m)); } }) : null);
         patchPhoto(r.pid, l.photo, "generated");
         jobSet(who, r.pid, null);
       } catch (e) { fail(r, since, e); }
@@ -575,6 +585,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
         </Sheet>
       )}
       {toast && <div role="status" style={{ position: "fixed", left: 14, right: 14, bottom: selecting ? 130 : 20, zIndex: 60, ...GLASS_SOLID, borderRadius: 14, padding: "12px 14px", fontSize: "0.86rem", color: "#fff" }}>{toast}</div>}
+      {lookSheet}
     </div>
   );
 }

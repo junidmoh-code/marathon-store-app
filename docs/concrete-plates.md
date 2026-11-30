@@ -60,14 +60,26 @@ previous approved plate is kept under `previous`.
 - Only one make runs at a time per plate, so a double tap never pays twice. The generation pause switch is
   respected.
 
-## The LOOK chooser: Marathon | Concrete
+## The house style chooser: Marathon | Concrete (asked at every tap)
 
-**Where it appears.** Every place a product photo is generated has the same switch:
-- the Black Friday card (above the tabs: Generate and Regenerate on every tab, New Arrivals rows included);
-- the Shopify Publisher's AI Studio;
-- the New Arrivals card.
+Every Generate / Regenerate opens a small sheet, "Marathon" / "Concrete" (`src/components/shared/LookAsk.jsx`):
+- the Black Friday card: the row button, Failed-retry, the long-press sheet, and bulk Generate (asked once per batch);
+- the New Arrivals card; AI Studio on the Shopify product page; the Shopify Publisher's AI Photo Studio (batch and
+  Regenerate); the BF Candidates card.
 
-The switch lasts for the app session (it opens on Marathon every time) and is shared by all three (`src/utils/genLook.js`).
+It opens on the product's division (`defaultLookFor`: Concrete-only products → Concrete, all others → Marathon);
+Junid always picks, and Cancel generates nothing. Nothing is remembered between taps. With no approved plate the
+Concrete button says "Upload Concrete references first" and links to House Styles (`#house-styles/concrete`).
+Every photo is saved with `houseStyle` ("marathon" | "concrete"), shown as a small label on the card.
+
+## House Styles page (`#house-styles`, owners only)
+
+Per house (Marathon, Concrete) and group (Clothing now; Bags, Caps, Accessories, Footwear for later): upload,
+view, delete reference photos and a short scene note. Storage `houseStyles/<house>/<group>/`, records in
+`/config/house_styles`, all through the `houseStyles` callable (Admin SDK, no rule). Marathon's photos are kept for
+reference only — the Marathon generator is unchanged. On Concrete › Clothing, open a photo and tap
+"Make PLATE-SINGLE / PLATE-SET from this" (`concretePlates` make with `refPath`); both plates show below with
+Approve / Remake plate.
 
 **Marathon** is the house style exactly as it is now. The request is byte for byte what it was: no `style`
 field is sent.

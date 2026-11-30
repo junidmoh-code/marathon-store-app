@@ -1,8 +1,8 @@
 // GENERATION ONLY ON JUNID'S TAP (3 Oct) for the photo studio. Pins the
 // switches in the source so an automatic path cannot come back unnoticed.
-// The SOCIAL autopilot is the exception: back to default ON on 7 Oct (owner
-// brief, "automated or not at all" — docs/SOCIAL-OUTAGE-2026-10-04.md), and
-// pinned ON here so a refactor cannot quietly switch it off again.
+// The SOCIAL autopilot was the exception (default ON from 7 Oct). Junid, 30 Nov 2026: "Generation is never
+// automatic … Gemini runs only when Junid taps Generate or Regenerate." It is now OFF in code, pinned here, and
+// each scheduled engine still returns on the flag before any work.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -11,8 +11,16 @@ const core = require("../newArrivals/core.cjs");
 
 const src = fs.readFileSync(path.join(__dirname, "..", "index.js"), "utf8");
 
-test("the daily social autopilot is ON unless explicitly switched off", () => {
-  assert.match(src, /const SOCIAL_AUTOPILOT_ENABLED = process\.env\.SOCIAL_AUTOPILOT_ENABLED !== "false";/);
+test("the social autopilot is OFF in code (no image without a tap — Junid, 30 Nov 2026)", () => {
+  assert.match(src, /const AUTO_IMAGE_GENERATION = false;/);
+  assert.match(src, /const SOCIAL_AUTOPILOT_ENABLED = AUTO_IMAGE_GENERATION && process\.env\.SOCIAL_AUTOPILOT_ENABLED !== "false";/);
+  // The still and the retry engines return on the same flag first.
+  for (const [name, guardRe] of [["socialStillAutopilot", /if \(!SOCIAL_AUTOPILOT_ENABLED\) \{ console\.log\("socialStillAutopilot: disabled/], ["socialAutopilotRetry", /if \(!SOCIAL_AUTOPILOT_ENABLED\) return;/]]) {
+    const at = src.indexOf(`exports.${name} = onSchedule(`);
+    assert.ok(at > 0, name);
+    const body = src.slice(src.indexOf("async () => {", at), src.indexOf("async () => {", at) + 400);
+    assert.match(body, guardRe, `${name} returns on the flag first`);
+  }
   // The scheduled callback returns on the flag BEFORE any database or generation work.
   const i = src.indexOf("exports.socialDailyAutopilot = onSchedule(");
   assert.ok(i > 0);

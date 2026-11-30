@@ -9,6 +9,8 @@ import * as view from "./newArrivalsView";
 import { REJECT_CHIPS } from "./newArrivalsView";
 import { AMBER, RED } from "../stock/ui";
 import { streamCallable, sseSplit } from "./studioStream";
+// Every Generate asks Marathon or Concrete first (src/components/shared/LookAsk.jsx).
+const pickLook = (tree, look = "marathon") => act(async () => { tree.root.findByProps({ "data-testid": `look-ask-${look}` }).props.onClick(); });
 
 const P = (i) => `p17899999${String(i).padStart(5, "0")}`;
 const GEN = (id, at, over = {}) => ({ url: `https://x/${id}.jpg`, path: `p/${id}.jpg`, at, code: `G-00${at}`, costZar: 2.5, method: "full", ...over });
@@ -127,6 +129,7 @@ describe("Generate: live on the card", () => {
     const api = fakeApi([bare(1), bare(2)], { generate: vi.fn((pid, opts) => { onEvent = opts.onEvent; return d.promise; }) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     // No choice of its own: no method is sent — the function uses its default, Full Gemini.
     expect(api.generate).toHaveBeenCalledWith(P(1), expect.objectContaining({ method: null }));
     let c = card(tree, P(1));
@@ -159,7 +162,9 @@ describe("Generate: live on the card", () => {
     const api = fakeApi([bare(1), bare(2)], { generate: vi.fn(() => new Promise(() => {})) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await tap(btn(card(tree, P(2)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     expect(api.generate).toHaveBeenCalledTimes(2);
     expect(byId(tree.root, "live-tile")).toHaveLength(2);
     await act(async () => { card(tree, P(1)).findAll((n) => n.type === "button").find((b) => label(b) === "Generating…").props.onClick(); });
@@ -170,6 +175,7 @@ describe("Generate: live on the card", () => {
     const api = fakeApi([withPhoto(1)], { generate: vi.fn(async () => { throw refusal("No photo — the photo service is busy — tap Generate again.", "UNAVAILABLE"); }) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Regenerate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await settle(() => {});
     expect(lastToast(tree)).toBe("Item 1: No photo — the photo service is busy — tap Generate again.");
     const c = card(tree, P(1));
@@ -198,6 +204,7 @@ describe("Generate: live on the card", () => {
     expect(api.method).toHaveBeenLastCalledWith(P(1), null, "openai");
     await settle(() => {});
     await tap(btn(card(tree, P(1)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     expect(api.generate).toHaveBeenCalledWith(P(1), expect.objectContaining({ method: "full", provider: "openai" }));
   });
 
@@ -214,6 +221,7 @@ describe("Generate: live on the card", () => {
     const api = fakeApi([bare(1)], { generate: vi.fn(() => new Promise(() => {})) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     expect(api.generate).toHaveBeenCalledWith(P(1), expect.objectContaining({ method: null, provider: null }));
   });
 
@@ -700,12 +708,14 @@ describe("taps that overlap, answers that never come, lists that change", () => 
     const api = fakeApi([bare(1)], { generate: vi.fn(async () => { throw refusal("Can't generate — it is skipped, not on the New tab.", "FAILED_PRECONDITION"); }) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await settle(() => {}); await settle(() => {});
     expect(lastToast(tree)).toBe("Item 1: Can't generate — it is skipped, not on the New tab.");
     expect(api.list).toHaveBeenCalledTimes(2);
     const busy = fakeApi([bare(1)], { generate: vi.fn(async () => { throw refusal("No photo — the photo service is busy — tap Generate again.", "UNAVAILABLE"); }) });
     const tree2 = await render(busy);
     await tap(btn(card(tree2, P(1)), "Generate"));
+    await pickLook(tree2); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await settle(() => {}); await settle(() => {});
     expect(busy.list).toHaveBeenCalledTimes(1);
   });
@@ -747,6 +757,7 @@ describe("taps that overlap, answers that never come, lists that change", () => 
     const api = fakeApi([withPhoto(1)], { generate: vi.fn(() => new Promise(() => {})) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Regenerate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await act(async () => { input(tree, P(1), "Retail price (R)").props.onChange({ target: { value: "450" } }); });
     await tap(btn(card(tree, P(1)), "Save"));
     await settle(() => {});
@@ -758,6 +769,7 @@ describe("taps that overlap, answers that never come, lists that change", () => 
     const api = fakeApi([withPhoto(1)], { generate: vi.fn(() => new Promise(() => {})) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Regenerate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     const strip = byId(card(tree, P(1)), "earlier-generations")[0];
     expect(strip.findAll((n) => n.type === "img").map((i) => i.props.src)).toEqual(["https://x/g2.jpg", "https://x/g1.jpg"]);
     expect(byId(strip, "love").every((b) => b.props.disabled)).toBe(true);
@@ -770,6 +782,7 @@ describe("taps that overlap, answers that never come, lists that change", () => 
     const api = fakeApi([bare(1)], { generate: vi.fn(async (pid) => ({ ok: true, pid, addedOnly: true, item: { pid, status: "skipped" } })) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await settle(() => {}); await settle(() => {});
     expect(text(tree)).toContain("Item 1: The photo was made, but this item had moved on — it is kept in its history.");
     expect(api.list).toHaveBeenCalledTimes(2);
@@ -779,6 +792,7 @@ describe("taps that overlap, answers that never come, lists that change", () => 
     const api = fakeApi([bare(1)], { generate: vi.fn(async () => { throw new TypeError("Load failed"); }) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await settle(() => {}); await settle(() => {});
     expect(text(tree)).toContain("Item 1: The connection dropped while the photo was being made — it may still arrive. The list is being refreshed.");
     expect(api.list).toHaveBeenCalledTimes(2);
@@ -799,6 +813,7 @@ describe("taps that overlap, answers that never come, lists that change", () => 
     await act(async () => { input(tree, P(1), "Stock price (R)").props.onChange({ target: { value: "" } }); });
     expect(btn(card(tree, P(1)), "Save").props.disabled).toBe(true);
     await tap(btn(card(tree, P(1)), "Regenerate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     expect(api.generate).toHaveBeenCalledWith(P(1), expect.objectContaining({ method: "split" }));
   });
 
@@ -1091,6 +1106,7 @@ describe("the Original shown is the product's current photo — never the item's
     await settle(() => {});
     expect(originalSrc(tree, P(1))).toBe(NEW);
     await tap(btn(card(tree, P(1)), "Regenerate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await settle(() => {}); await settle(() => {});
     expect(originalSrc(tree, P(1))).toBe(NEW);
     expect(byId(card(tree, P(1)), "main-photo")[0].findAll((n) => n.type === "img")[0].props.src).toBe("https://x/g9.jpg");

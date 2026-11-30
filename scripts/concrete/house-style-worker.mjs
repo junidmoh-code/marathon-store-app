@@ -154,16 +154,16 @@ if (sampleArg) {
   process.exit(0);
 }
 
-// A row left "running" by a worker that died (crash, kill, restart) is put back
-// in the queue after 10 minutes — through afterFailure, so it counts as an
-// attempt and a job that keeps dying ends flagged instead of billing forever.
+// A row left "running" by a worker that died (crash, kill, restart) is flagged
+// failed after 10 minutes (afterFailure) — never re-queued by itself: generation
+// is never automatic (Junid, 30 Nov 2026); Regenerate is his tap.
 try {
   const running = (await db.ref(HOUSE_STYLE_JOBS_PATH).orderByChild("status").equalTo(STATUS.RUNNING).get()).val() || {};
   const now = await serverNow();
   for (const [pid, job] of Object.entries(running)) {
     if (!isStaleRunning(job, now)) continue;
     await db.ref(`${HOUSE_STYLE_JOBS_PATH}/${pid}`).transaction((cur) => (cur === null ? null : isStaleRunning(cur, now) ? { ...cur, ...afterFailure(cur, "the worker stopped mid-generation", now) } : undefined));
-    log(`↻ ${pid}: stale "running" row reclaimed`);
+    log(`✗ ${pid}: stale "running" row flagged failed (no automatic retry)`);
   }
 } catch (e) { if (!/index not defined/i.test(String(e?.message || e))) log(`⚠ stale-row check: ${String(e?.message || e)}`); }
 

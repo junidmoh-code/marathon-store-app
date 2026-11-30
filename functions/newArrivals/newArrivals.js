@@ -890,6 +890,8 @@ async function listLive(db, tabAsked, { cursor = null, limit, group = null, nowM
       ...core.cardItem(item), ...core.sourceFields(pid, item, d.raw),
       product: d.summary, availableSizes: d.stock.availableSizes, totalUnits: d.stock.totalUnits, stockKnown: d.stock.stockKnown,
       uploadedAt: up.at, uploadedFrom: up.from, division: d.raw ? core.divisionOf(d.raw) : null,
+      // The house the product belongs to, for the house-style chooser's starting choice (Junid, 30 Nov 2026).
+      ...(d.raw && (d.raw.concreteProduct === true || (d.raw.concreteProduct === undefined && d.raw.listOnConcrete === true)) ? { concrete: true } : {}),
     };
   })).filter(Boolean);
 

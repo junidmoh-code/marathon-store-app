@@ -66,7 +66,13 @@ const INSTANT_SEND_ENABLED   = process.env.INSTANT_SEND_ENABLED !== "false";
 // redeploy of functions:socialDailyAutopilot and functions:socialHealthScan
 // (the watchdog reads this same flag, so an engine switched off says so in
 // its alarm rather than as "no record of running").
-const SOCIAL_AUTOPILOT_ENABLED = process.env.SOCIAL_AUTOPILOT_ENABLED !== "false";
+// GENERATION IS NEVER AUTOMATIC (Junid, 30 Nov 2026): "Gemini runs only when Junid taps Generate or Regenerate."
+// The three scheduled social engines (socialDailyAutopilot 06:00, socialStillAutopilot 07:00 and its lookbook
+// clean product shots, socialAutopilotRetry) all make images with no tap, so they are OFF in code — an env value
+// can no longer switch them back on. Turning them on again is Junid's call: set this to true and redeploy those
+// three functions and socialHealthScan by name.
+const AUTO_IMAGE_GENERATION = false;
+const SOCIAL_AUTOPILOT_ENABLED = AUTO_IMAGE_GENERATION && process.env.SOCIAL_AUTOPILOT_ENABLED !== "false";
 
 // Normalise a South African number to E.164: +27XXXXXXXXX. Returns null when
 // the input is not a recognisable SA mobile or a "+"-prefixed international
@@ -3146,7 +3152,7 @@ exports.generateProductPhotos = onCall(
               await db.ref(`${PHOTO_PROPOSALS_PATH}/${id}`).set({
                 originalUrl: srcUrlC, proposedUrl: made.url, name: p.name || "", productType: p.productType || null,
                 engine: engName, costUSD: +made.usd.toFixed(6), status: "pending", at: Date.now(), by: request.auth.uid,
-                style: "concrete", plate: made.res.plate, plateVersion: made.res.plateVersion || null,
+                style: "concrete", houseStyle: "concrete", plate: made.res.plate, plateVersion: made.res.plateVersion || null,
               });
             }
             processed++;
@@ -3281,6 +3287,8 @@ exports.generateProductPhotos = onCall(
               // approve can no longer write an AI photo into photoUrlOriginal.
               originalUrl: srcUrl,
               proposedUrl,
+              // The house style (Junid, 30 Nov 2026): this branch is Marathon's (white or house scene).
+              houseStyle: "marathon",
               name: p.name || "",
               productType: p.productType || null,
               engine: engName,                 // which engine made THIS proposal
@@ -6675,6 +6683,17 @@ exports.socialHealthScan = onSchedule(
     const nowMs = Date.now();
     const saDate = saDateForUsage(nowMs);
 
+    // GENERATION IS NEVER AUTOMATIC (Junid, 30 Nov 2026): with the social engines off by his decision there is
+    // nothing owed, so the day is recorded as switched off — never an outage, never a page.
+    if (!AUTO_IMAGE_GENERATION) {
+      await db.ref(`social_health/days/${saDate}`).update({
+        checkedAt: nowMs, ok: true, severity: "off", outage: false,
+        reasons: ["the social autopilot is switched off by Junid (30 Nov 2026): images are made only on his tap"], counts: null, still: null,
+      });
+      console.log(`socialHealthScan ${saDate}: off by policy (AUTO_IMAGE_GENERATION=false)`);
+      return;
+    }
+
     // The still's last five days, by key: today's record plus enough history
     // to find the previous lookbook day. Bounded.
     const stillFrom = saDateForUsage(nowMs - 4 * DAY_MS);
@@ -7000,6 +7019,11 @@ exports.insightsRollupSweep = onSchedule(
 // approved plate with the steamed garment hung on it by code (newArrivals/studio/concrete.mjs).
 //   firebase deploy --only functions:concretePlates
 exports.concretePlates = require("./concretePlates/concretePlates.js").concretePlates;
+
+// ─── HOUSE STYLES (Junid, 30 Nov 2026) — reference photos per house (Marathon, Concrete) and category group ─
+// Owner-only; Storage houseStyles/<house>/<group>/ and /config/house_styles via the Admin SDK (no rule needed).
+//   firebase deploy --only functions:houseStyles
+exports.houseStyles = require("./houseStyles/houseStyles.js").houseStyles;
 
 // ── BF CANDIDATES: stock that isn't moving, and the in-store Black Friday sale (Junid, 23 Nov 2026) ──
 // One sale price per product on its own node (bf_sales_2026); the till reads products/{pid}/bfSale.
