@@ -66,7 +66,13 @@ const INSTANT_SEND_ENABLED   = process.env.INSTANT_SEND_ENABLED !== "false";
 // redeploy of functions:socialDailyAutopilot and functions:socialHealthScan
 // (the watchdog reads this same flag, so an engine switched off says so in
 // its alarm rather than as "no record of running").
-const SOCIAL_AUTOPILOT_ENABLED = process.env.SOCIAL_AUTOPILOT_ENABLED !== "false";
+// GENERATION IS NEVER AUTOMATIC (Junid, 30 Nov 2026): "Gemini runs only when Junid taps Generate or Regenerate."
+// The three scheduled social engines (socialDailyAutopilot 06:00, socialStillAutopilot 07:00 and its lookbook
+// clean product shots, socialAutopilotRetry) all make images with no tap, so they are OFF in code — an env value
+// can no longer switch them back on. Turning them on again is Junid's call: set this to true and redeploy those
+// three functions and socialHealthScan by name.
+const AUTO_IMAGE_GENERATION = false;
+const SOCIAL_AUTOPILOT_ENABLED = AUTO_IMAGE_GENERATION && process.env.SOCIAL_AUTOPILOT_ENABLED !== "false";
 
 // Normalise a South African number to E.164: +27XXXXXXXXX. Returns null when
 // the input is not a recognisable SA mobile or a "+"-prefixed international
