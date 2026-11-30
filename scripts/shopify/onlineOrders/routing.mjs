@@ -137,11 +137,14 @@ export function shelfRisk({ free, stampMs = null, rejectedAt = null, nowMs, rule
 export function chainOrder(isFootwear, risk = {}, { central = true } = {}) {
   const chain = routeFor(isFootwear).filter((s) => central || s.locationId !== CENTRAL);
   const near = chain.filter((s) => s.locationId !== CENTRAL);
-  return [
-    ...near.filter((s) => !risk?.[s.locationId]?.risky).map((s) => ({ ...s, pass: "trusted" })),
-    ...near.filter((s) => risk?.[s.locationId]?.risky).map((s) => ({ ...s, pass: "risky" })),
-    ...chain.filter((s) => s.locationId === CENTRAL).map((s) => ({ ...s, pass: "central" })),
+  const walk = (list) => [
+    ...list.filter((s) => !risk?.[s.locationId]?.risky).map((s) => ({ ...s, pass: "trusted" })),
+    ...list.filter((s) => risk?.[s.locationId]?.risky).map((s) => ({ ...s, pass: "risky" })),
   ];
+  // FOOTWEAR: THE HUBS FIRST, ALWAYS (Junid, 1 Dec 2026: "Hubs are still tried first"). Every hub, trusted then doubtful,
+  // before any shop's strip; the shops then trusted before doubtful (architect review of PR #1052, 2).
+  const tiers = isFootwear ? [near.filter((s) => s.status === "pick"), near.filter((s) => s.status !== "pick")] : [near];
+  return [...tiers.flatMap(walk), ...chain.filter((s) => s.locationId === CENTRAL).map((s) => ({ ...s, pass: "central" }))];
 }
 
 /**

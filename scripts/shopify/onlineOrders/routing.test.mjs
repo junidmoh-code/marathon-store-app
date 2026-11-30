@@ -208,7 +208,11 @@ describe("the most trustworthy place first (Junid, 24 Nov 2026)", () => {
   });
   it("a doubtful shelf comes before Central (its rejection moves the line on at once); Central says it is the last stop", () => {
     const risk = { hub1: { risky: true, why: ["one piece"] } };
-    expect(chainOrder(true, risk).map((s) => `${s.locationId}:${s.pass}`)).toEqual(["hub2:trusted", "hub3:trusted", "marathon-pe:trusted", "trophy:trusted", "concrete:trusted", "marathon-pine:trusted", "hub1:risky", "central:central"]);
+    expect(chainOrder(true, risk).map((s) => `${s.locationId}:${s.pass}`)).toEqual(["hub2:trusted", "hub3:trusted", "hub1:risky", "marathon-pe:trusted", "trophy:trusted", "concrete:trusted", "marathon-pine:trusted", "central:central"]);
+    // A doubtful hub still comes before a trusted shop pair (hubs first, 1 Dec 2026).
+    expect(routeLine({ qty: 1, isFootwear: true, available: { hub1: 1, trophy: 2 }, risk })).toEqual([pick("hub1")]);
+    // Clothing keeps one walk: trusted anywhere first.
+    expect(chainOrder(false, { "marathon-pe": { risky: true } }).map((s) => s.locationId).slice(0, 2)).toEqual(["trophy", "hub2"]);
     const pieces = routeLineWhy({ qty: 2, isFootwear: true, available: { hub1: 1, central: 4 }, risk });
     expect(bare(pieces)).toEqual([pick("hub1"), display("central")]);
     expect(pieces[1].why).toMatch(/^last stop/);
