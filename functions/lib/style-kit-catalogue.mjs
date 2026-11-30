@@ -432,11 +432,13 @@ const MASTER_STEAM = [
   "and material. Keep natural shadows and subtle contours so it looks real, never plastic, flat or painted.",
   "2. Preserve every product detail: exact shape, silhouette and proportions; original colour, shade and wash; all",
   "stitching, seams, hems, pockets, zippers, buttons, drawstrings, elastic waistbands, logos, prints and embroidery;",
-  `same fit, length, width and construction. Add or remove nothing. ${GARMENT_FIT} ${GARMENT_POCKETS} ${GARMENT_PROPORTIONS}`,
+  `same fit, length, width and construction. Add or remove no product detail. ${GARMENT_FIT} ${GARMENT_POCKETS} ${GARMENT_PROPORTIONS}`,
 ].join(" ");
 export const MASTER_PRESENTATION_HEAD = "3. Presentation — the house look:";
 const MASTER_RESULT = "4. Result: the exact same physical product after professional steaming, photorealistic, suitable for a premium online store.";
-const MASTER_KEEP = [`${MASTER_PRESENTATION_HEAD} hanging naturally on a light natural-wood hanger. ${FULL_FRAME} ${LIGHT}`, MASTER_RESULT].join(" ");
+// The Style Kit kits and the Shopify publisher put their own scene prompt between the steam and this tail, and the
+// kit's references decide the hanger — so their tail is unnumbered and names no hanger (Sonnet review, #1042).
+const MASTER_KEEP = [FULL_FRAME, LIGHT, MASTER_RESULT.replace(/^4\. Result: /, "RESULT: ")].join(" ");
 
 /** The two candidates (30 Nov 2026 bake-off). steam = what goes FIRST; keep = what closes the prompt. */
 export const GARMENT_PROMPTS = Object.freeze({

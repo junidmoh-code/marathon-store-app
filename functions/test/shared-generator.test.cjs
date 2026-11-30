@@ -125,7 +125,7 @@ test("SAME SIZE AND FINISHING for a kind with no New Arrivals plate (caps, perfu
 
 test("THE LAST-GOOD PROMPTS are rebuilt byte for byte (G-0101 footwear, G-0119 clothing — 4 Oct 2026)", async () => {
   const { studioPrompt } = await import("../newArrivals/studio/prompt.mjs");
-  const { placementText } = await import("../newArrivals/studio/compose.mjs");
+  const { placementText, garmentPlacementText } = await import("../newArrivals/studio/compose.mjs");
   for (const g of [lastGood.g0101, lastGood.g0119]) {
     const { kind, categoryKey, productName, boxMode } = g.args;
     // THE GARMENT FINISH (Junid, 21 Nov 2026) is the one paragraph added to clothing since: with it switched off
@@ -140,7 +140,8 @@ test("THE LAST-GOOD PROMPTS are rebuilt byte for byte (G-0101 footwear, G-0119 c
       // A garment now gets the garment prompt (steam first — Junid, 29 Nov 2026); the 4 Oct one is rebuilt above.
       const { garmentPrompt } = await import("../newArrivals/studio/prompt.mjs");
       assert.deepEqual(now.layers, ["garmentFinish"]);
-      assert.equal(now.text, garmentPrompt({ kind, productName, placement: placementText(kind, spec[kind]) }), `${g.code}: the garment prompt`);
+      assert.equal(studioPrompt({ kind, categoryKey, productName, boxMode, conditionClause: CONDITION_CLAUSE, placement: placementText(kind, spec[kind]), garmentPlacement: garmentPlacementText(kind, spec[kind]), layers: generation.layers, garmentPromptVariant: generation.garmentPrompt }).text,
+        garmentPrompt({ kind, productName, placement: garmentPlacementText(kind, spec[kind]), variant: generation.garmentPrompt }), `${g.code}: the garment prompt`);
     }
     assert.equal(`${p.version}`, g.promptVersion.match(/\((.*)\)$/)[1]);
     assert.equal(g.model, generation.imageModel, `${g.code}: the same model`);
@@ -274,6 +275,9 @@ test("CLEAN CUT-OUT: the display stand's dark pole under the hem is cut (30 Nov 
   // A pole longer than a quarter of the cut-out is not trusted as a pole: kept.
   const longPole = await make((x, y) => (x >= 10 && x < 90 && y < 100 ? [120, 120, 125, 255] : x >= 47 && x < 53 && y >= 100 && y < 190 ? [15, 15, 18, 255] : [0, 0, 0, 0]));
   assert.equal((await size(await cleanCutout(longPole))).h, 190);
+  // A pale garment whose hem band is only half opaque (alpha 90) is never taken for a pole.
+  const paleHem = await make((x, y) => (x >= 10 && x < 90 && y < 150 ? [240, 240, 235, 255] : x >= 10 && x < 90 && y < 185 ? [240, 240, 235, 90] : [0, 0, 0, 0]));
+  assert.ok((await size(await cleanCutout(paleHem))).h >= 180);
 });
 
 test("Black Friday's Generate: no automatic check — ONE image call, the photo is stored even if a failing check is wired (29 Nov 2026 evening)", async () => {

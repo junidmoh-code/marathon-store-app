@@ -69,7 +69,7 @@
       "requestedBy": "Junid",
       "requestedAt": "2026-11-21",
       "replaces": "steam (steam told the model never to straighten or level the garment, and skipped T-shirts/polos/jerseys)",
-      "layerTextSha256": "06ed00aabfa5d366e82c5198900c9ff37d1e8beb0a6b73f1ae3f37496640d00c",
+      "layerTextSha256": "6717f37bb9924b82227f04e9a34c51f666ddde8e1745394f7f1b088545c2e6ec",
       "revisedAt": "2026-11-29",
       "revision": "Junid's second 29 Nov brief (9160# came back with every crease copied): STEAMING IS THE PRIMARY INSTRUCTION — for a garment the prompt opens with GARMENT_STEAM (freshly steamed and pressed, every visible wrinkle, crumple and crease from handling removed, fabric smooth; never copy the photo's creases; never return the photo), then the composition and placement, then GARMENT_KEEP (only: sewn pleats, seams, hems, pockets, drawstrings, straps, logos and hardware stay; nothing added; full frame; light). The baseline NEVER CHANGE paragraph and the condition clause are not sent for garments (they made Gemini copy creases). The garment is sent as its cut-out on white (input only). Proven on 9160#, 2672-1#, 9864# (docs/new-arrivals-photo-faults.md). Restored 29 Nov 2026 evening after #1037 had replaced it with a fidelity-first paragraph, temperature 0.5 and an automatic check + retry: the live regenerates copied every crease again (docs/steam-live-path.md). No temperature is set; one tap = one Gemini call.",
       "provisional": true,

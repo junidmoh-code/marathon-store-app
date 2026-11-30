@@ -476,14 +476,17 @@ export async function cleanCutout(png, { lift = 3, floor = 0.06 } = {}) {
   // solid, so the tail rule above keeps it — and it hangs below the garment like a strap, adding false length
   // (9864#, 2672-1#). Rows at the bottom that are all NARROW (under 15% of the widest row) and DARK are cut, when
   // they are no more than a quarter of the height. Whole rows only: nothing is scaled.
-  const ext = (yy) => { let l = -1, r = -1; for (let x = 0; x < w; x++) if (data[(yy * w + x) * 4 + 3] > 128) { if (l < 0) l = x; r = x; } return l < 0 ? 0 : r - l + 1; };
-  const widest = Math.max(1, ...Array.from({ length: h }, (_, yy) => ext(yy)));
+  // (Alpha > 40, as rowMean counts a pale garment's panels — so a white hem band is never taken for a pole; the
+  // widest row is looked for above the tail already cut; no counted pixels means no cut.)
+  const ext = (yy) => { let l = -1, r = -1; for (let x = 0; x < w; x++) if (data[(yy * w + x) * 4 + 3] > 40) { if (l < 0) l = x; r = x; } return l < 0 ? 0 : r - l + 1; };
+  let widest = 1;
+  for (let yy = 0; yy < cut; yy++) widest = Math.max(widest, ext(yy));
   let pole = cut;
   while (pole > 0 && ext(pole - 1) < 0.15 * widest) pole--;
   if (pole < cut && cut - pole <= 0.25 * h && pole > 0) {
     let lum = 0, n = 0;
-    for (let yy = pole; yy < cut; yy++) for (let x = 0; x < w; x++) { const o = (yy * w + x) * 4; if (data[o + 3] > 128) { lum += 0.299 * data[o] + 0.587 * data[o + 1] + 0.114 * data[o + 2]; n++; } }
-    if (!n || lum / n < 70) cut = pole;
+    for (let yy = pole; yy < cut; yy++) for (let x = 0; x < w; x++) { const o = (yy * w + x) * 4; if (data[o + 3] > 40) { lum += 0.299 * data[o] + 0.587 * data[o + 1] + 0.114 * data[o + 2]; n++; } }
+    if (n > 0 && lum / n < 70) cut = pole;
   }
   const a = new Float32Array(N);
   for (let i = 0; i < N; i++) a[i] = i >= cut * w ? 0 : Math.min(1, (data[i * 4 + 3] / 255) * lift);
