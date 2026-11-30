@@ -102,7 +102,7 @@ const isRejected = (pick) => !!pick && pick.state === "rejected";
 const postedFor = (pick, posted) => !!posted && !!pick && posted.approvedAt === pick.at;
 
 /** One product row as the card shows it. Pure. */
-function viewItem(pid, it, { pick = null, photo = null, posted = null, styles = {}, nowMs = Date.now(), sent = null, repost = null, na = false, web = null } = {}) {
+function viewItem(pid, it, { pick = null, photo = null, posted = null, styles = {}, nowMs = Date.now(), sent = null, repost = null, na = false, web = null, sale = null, sending = null } = {}) {
   const naPick = !!pick && pick.src === "na";
   const sig = naPick ? "na" : sigOf(photo);
   const gen = sig !== "current" && !naPick ? photo.gens[sig] : null;
@@ -113,6 +113,7 @@ function viewItem(pid, it, { pick = null, photo = null, posted = null, styles = 
   const kind = it.kind || "clothing";
   // The price that posts: the approved price (as the poster reads it), else the build's stock price.
   const postPrice = pick && pick.state === "approved" ? (pick.price ?? it.price) : it.price;
+  const posting = postingOf(sent, repost, posted, { sale, sending });
   return {
     pid, name: it.name || pid, price: it.price, qty: Number(it.qty) || 0, sizes: it.sizes || "", kind,
     // An approval carries its source (the tab Junid approved it from): that decides New Arrivals vs Normal.
@@ -132,11 +133,13 @@ function viewItem(pid, it, { pick = null, photo = null, posted = null, styles = 
     // The last Generate failed (photos/{pid}/failed, set by bfGenerate; the next success clears it).
     // aiRejected (29 Nov 2026): the fidelity gate rejected the AI photo — the card says so.
     failed: photo && photo.failed && photo.failed.at ? { at: photo.failed.at, reason: String(photo.failed.reason || ""), ...(/^AI photo rejected/.test(String(photo.failed.reason || "")) ? { aiRejected: true } : {}) } : null,
-    tab: approved ? "approved" : "review",
+    // POSTED TAB (Junid, 30 Nov 2026): an approval the posting brain already counts as posted (it will not post it
+    // again) is listed under Posted, not Approved; a Repost not yet sent keeps it in Approved (it is waiting to post).
+    tab: approved ? (posting.postedBrain && !posting.repostQueued ? "posted" : "approved") : "review",
     changedSinceApproval: !!pick && pick.state === "approved" && !approved,
     posted: approved && postedFor(pick, posted) ? (posted.at || true) : null,
     // The permanent posting record (the brain's brain/sent/{pid}): how many times and when last; a Repost queued since.
-    ...postingOf(sent, repost, posted),
+    ...posting,
     // On the website (Junid, 20 Nov 2026: published there before it posts) — approved rows only.
     web: approved ? webOf(web, pick) : null,
   };
@@ -153,13 +156,27 @@ function webOf(web, pick = null) {
   const why = web && web.why && s === web.s && s !== "live" ? String(web.why).slice(0, 160) : null;
   return why ? { s, why } : { s };
 }
-/** "Posted n× · last <date>" and a Repost waiting for the next slot. Pure. */
-function postingOf(sent, repost, posted) {
+/**
+ * "Posted n× · last <date>", a Repost waiting for the next slot, and whether the posting brain counts the
+ * product as posted (postedBrain) — the same record as the brain's normal-post check (marathon-group-poster
+ * src/bf/brain.mjs postedBefore / postEligibility):
+ *   sent     brain/sent/{pid}            n > 0
+ *   posted   posted/{pid}                at > 0 (older engines wrote only this)
+ *   sale     bf_sales_2026/posted/{pid}  at > 0 (a sale post counts as posted for normal posting)
+ *   sending  brain/sending/{pid}         a normal album being sent now, or whose record never landed
+ * (history/{pid} is written in the same update as posted/{pid} and brain/sent/{pid}, so it adds nothing.)
+ * repostQueued: repost/{pid}.at is after the last post (and after a send in flight) — the brain posts it again. Pure.
+ */
+function postingOf(sent, repost, posted, { sale = null, sending = null } = {}) {
   const n = Number(sent && sent.n) || 0;
-  const last = Number(sent && sent.last) || (posted && Number(posted.at)) || null;
+  const campAt = Number(posted && posted.at) || 0;
+  const saleAt = Number(sale && sale.at) || 0;
+  const sendAt = sending && !sending.sale ? Number(sending.at) || 0 : 0;
+  const last = Math.max(Number(sent && sent.last) || 0, campAt, saleAt) || null;
   const postedN = n || (last ? 1 : 0);
-  const queued = !!(repost && Number(repost.at) > 0 && (!last || Number(repost.at) > last));
-  return { postedN, postedLast: postedN ? last : null, repostQueued: queued };
+  const queued = !!(repost && Number(repost.at) > 0 && Number(repost.at) > Math.max(last || 0, sendAt));
+  const postedBrain = n > 0 || campAt > 0 || saleAt > 0 || sendAt > 0;
+  return { postedN, postedLast: postedN ? last : null, repostQueued: queued, postedBrain, sendingAt: sendAt || null };
 }
 
 /** MAIN order: every 30+ product first (one block, highest first), then 13–29 (highest first). UNDER: highest first. Pure. */
@@ -177,12 +194,13 @@ function viewSection(node, section = "main", { postingPaused = false, nowMs = Da
   // uploaded after the build) — so the Approved tab always shows every approval.
   const items = { ...extraApproved, ...(((n.items || {})[section]) || {}) };
   const picks = n.picks || {}, photos = n.photos || {}, posted = n.posted || {}, styles = n.styles || {};
-  const sent = (n.brain && n.brain.sent) || {}, reposts = n.repost || {}, webs = n.web || {};
+  const sent = (n.brain && n.brain.sent) || {}, sending = (n.brain && n.brain.sending) || {}, reposts = n.repost || {}, webs = n.web || {};
+  const sales = n.salePosted || {};
   const isNa = (pid) => !!(naSet && naSet.has(pid));
   const rows = [];
   for (const [pid, it] of Object.entries(items)) {
     if (!it || isRejected(picks[pid])) continue;
-    const row = viewItem(pid, it, { pick: picks[pid], photo: photos[pid], posted: posted[pid], styles, nowMs, sent: sent[pid], repost: reposts[pid], na: isNa(pid), web: webs[pid] });
+    const row = viewItem(pid, it, { pick: picks[pid], photo: photos[pid], posted: posted[pid], styles, nowMs, sent: sent[pid], repost: reposts[pid], na: isNa(pid), web: webs[pid], sale: sales[pid], sending: sending[pid] });
     // A product that is both new and 13+ is reviewed ONLY on the New Arrivals tab.
     if (row.tab === "review" && isNa(pid)) continue;
     rows.push(row);
@@ -195,10 +213,11 @@ function viewSection(node, section = "main", { postingPaused = false, nowMs = Da
     .sort((a, b) => (b.at || 0) - (a.at || 0));
   const review = ordered.filter((r) => r.tab === "review" && !extraApproved[r.pid]);
   const approved = ordered.filter((r) => r.tab === "approved");
+  const postedRows = ordered.filter((r) => r.tab === "posted");
   const totals = totalsOf(n, picks, photos);
   // Approved with no price: held back from posting (the poster skips them too) and listed for Junid.
   totals.noPriceApproved = approved.filter((r) => r.noPrice).length;
-  if (section === "main") { totals.review = review.length; totals.approved = approved.length; }
+  if (section === "main") { totals.review = review.length; totals.approved = approved.length; totals.posted = postedRows.length; }
   totals.newArrivals = naRows.length;
   totals.approvedNa = approved.filter((r) => r.na).length;
   totals.approvedNormal = approved.length - totals.approvedNa;
@@ -207,6 +226,8 @@ function viewSection(node, section = "main", { postingPaused = false, nowMs = Da
     newArrivals: naRows,
     review,
     approved,
+    // Approved products the brain already posted (Junid, 30 Nov 2026): listed apart, nothing deleted.
+    posted: postedRows,
     totals,
     rejected,
     styles: Object.fromEntries(Object.entries(styles).map(([k, v]) => [k, !!(v && v.approvedAt)])),
