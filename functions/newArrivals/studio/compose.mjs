@@ -108,6 +108,25 @@ export function placementText(kind, spec) {
   return "";
 }
 
+/**
+ * The PLACEMENT for the garment prompt (30 Nov 2026, docs/steam-live-path.md Part 2). placementText's garment
+ * wording ("as large as possible, touching the box's sides or its bottom", "the box in the LAYOUT DIAGRAM" — none is
+ * sent for a garment) made Gemini enlarge and lengthen the garment to fill the frame. The same framing box, now a
+ * limit: the garment at its own proportions inside it, natural space left around it. (placementText stays as it is:
+ * the locked baseline still sends it.) Pure.
+ */
+export function garmentPlacementText(kind, spec) {
+  if (kind === "footwear" || !spec?.garment) return placementText(kind, spec || {});
+  const pc = (x) => `${Math.round(x * 1000) / 10}%`;
+  return [
+    `PLACEMENT (fractions of the canvas, measured from the reference): the garment hangs from the fence on a hanger,`,
+    `the ${kind === "twopiece" ? "set (both pieces together)" : "garment"} centred at x=${pc(spec.garment.centreX)}, inside the framing box`,
+    `x ${pc(spec.garment.left)}–${pc(spec.garment.right)}, y ${pc(spec.garment.topY)}–${pc(spec.garment.hemY)} (the garment's own top near y ${pc(spec.garment.topY)}; the hanger hook sits above it), never outside it.`,
+    `Scale it UNIFORMLY at its own proportions — never stretched, lengthened or narrowed to fill the box; natural space is left around it.`,
+    `Front facing, full length, hanging naturally${kind === "twopiece" ? "; the two pieces side by side exactly as in the REFERENCE" : ""}.`,
+  ].join(" ");
+}
+
 /** The LAYOUT DIAGRAM for the generator: a neutral grey canvas of the plate's
  *  size with the target box(es) outlined in black. Deliberately NOT drawn over
  *  the plate — a coloured overlay bled into the generated fence (2 Oct). */

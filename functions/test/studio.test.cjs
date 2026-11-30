@@ -491,7 +491,7 @@ test("a hoodie's prompt carries the garment finish; the record names the layers 
   const out = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps);
   const gen = (await itemOf(w.db)).generations[out.genId];
   assert.deepEqual(gen.layers, { garmentFinish: true });
-  assert.equal(gen.promptVersion, "baseline-2026-10-02+garmentFinish (studio-2026-11-29.steam)");
+  assert.equal(gen.promptVersion, "baseline-2026-10-02+garmentFinish (studio-2026-11-30.house)");
   const call = w.calls.find((c) => c[0] === "image");
   assert.match(call[3][0].text, /^THE MAIN JOB — STEAM THE GARMENT/);
   const log = (await w.db.ref(`${core.GENLOG}/${out.code}`).once()).val();

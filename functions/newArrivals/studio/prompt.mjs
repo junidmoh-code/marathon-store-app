@@ -7,11 +7,14 @@
 // sent (composePrompt in marathon-group-poster).
 import { baselinePrompt, BASELINE_TEXT } from "./baseline-prompts.mjs";
 import { PACKAGING_LAYER } from "./compose.mjs";
-import { GARMENT_FINISH, GARMENT_STEAM, GARMENT_KEEP } from "../../lib/style-kit-catalogue.mjs";
+import { GARMENT_FINISH, GARMENT_PROMPTS, GARMENT_PROMPT_LIVE, MASTER_PRESENTATION_HEAD } from "../../lib/style-kit-catalogue.mjs";
 
 export const PROMPT_VERSION = "studio-2026-10-04.1";
-/** The garment prompt's own version (29 Nov 2026: steam first) — so a photo says which prompt made it. */
-export const GARMENT_PROMPT_VERSION = "studio-2026-11-29.steam";
+/** The garment prompt's own version — so a photo says which prompt made it (30 Nov 2026: fit, pockets, proportions). */
+export const GARMENT_PROMPT_VERSIONS = Object.freeze({ house: "studio-2026-11-30.house", master: "studio-2026-11-30.master" });
+export const GARMENT_PROMPT_VERSION = GARMENT_PROMPT_VERSIONS[GARMENT_PROMPT_LIVE];
+/** The candidate a request asks for (config/generation.json garmentPrompt); anything else → the live one. Pure. */
+export const garmentVariant = (v) => (Object.prototype.hasOwnProperty.call(GARMENT_PROMPTS, v) ? v : GARMENT_PROMPT_LIVE);
 
 // T-shirts already come out right on the bare baseline (Junid, 4 Oct): they —
 // and the other printed jersey tops cut like them — get no clothing layer at
@@ -106,23 +109,33 @@ export const GARMENT_STUDIO = [
   "Remove what is merely ON the photo: dust, lint, stray threads, staff fingers and hands, price tags and swing tags,",
   "and any bleed of the original background.",
 ].join(" ");
-export function garmentPrompt({ kind, productName, placement }) {
+// The garment's own compose sentence (30 Nov 2026): the baseline's "filling the LAYOUT DIAGRAM's box" told Gemini
+// to enlarge the garment to fill a box — and no diagram is sent for a garment. Same plate, hanger and framing.
+export const GARMENT_COMPOSE_SINGLE = [
+  "Make ONE professional studio product photograph by hanging the real garment from the GARMENT PHOTO on the",
+  "fence of the BACKGROUND PLATE: on a hanger, front facing, full length, centred, as described in the PLACEMENT below.",
+  "Use the plate as the background EXACTLY — same fence, zoom and lighting; add nothing else. One garment only.",
+  "Never mirror or flip the garment: all print and text reads correctly.",
+].join(" ");
+export function garmentPrompt({ kind, productName, placement, variant = GARMENT_PROMPT_LIVE }) {
   const k = kind === "apparel" ? "single" : kind;
   if (!BASELINE_TEXT.COMPOSE[k]) throw new Error(`unknown product kind ${kind}`);
-  return [
-    GARMENT_STEAM,
-    BASELINE_TEXT.COMPOSE[k].join(" "),
-    `This product is: ${String(productName || "").slice(0, 160)}.`,
-    placement || "",
-    GARMENT_KEEP,
-    GARMENT_STUDIO,
-  ].filter(Boolean).join("\n\n");
+  const v = GARMENT_PROMPTS[garmentVariant(variant)];
+  const compose = k === "single" ? GARMENT_COMPOSE_SINGLE : BASELINE_TEXT.COMPOSE[k].join(" ");
+  const name = `This product is: ${String(productName || "").slice(0, 160)}.`;
+  if (v.result) {
+    // Junid's master prompt: 1 fabric, 2 details, 3 the house presentation (compose + PLACEMENT), 4 the result.
+    return [v.steam, `${MASTER_PRESENTATION_HEAD} ${compose}`, name, placement || "", `${v.fullFrame} ${v.light}`, GARMENT_STUDIO, v.result]
+      .filter(Boolean).join("\n\n");
+  }
+  return [v.steam, compose, name, placement || "", v.keep, GARMENT_STUDIO].filter(Boolean).join("\n\n");
 }
 
-export function studioPrompt({ kind, categoryKey = null, productName, conditionClause, placement, layers = {}, boxMode = "none" }) {
+export function studioPrompt({ kind, categoryKey = null, productName, conditionClause, placement, layers = {}, boxMode = "none", garmentPromptVariant = null, garmentPlacement = null }) {
   const used = layersFor({ kind, categoryKey, layers, boxMode });
   if (used.length === 1 && used[0].name === "garmentFinish") {
-    return { text: garmentPrompt({ kind, productName, placement }), layers: ["garmentFinish"], version: GARMENT_PROMPT_VERSION };
+    const variant = garmentVariant(garmentPromptVariant);
+    return { text: garmentPrompt({ kind, productName, placement: garmentPlacement || placement, variant }), layers: ["garmentFinish"], version: GARMENT_PROMPT_VERSIONS[variant] };
   }
   const base = baselinePrompt({ kind, productName, conditionClause, placement });
   if (!used.length) return { text: base, layers: [], version: PROMPT_VERSION };

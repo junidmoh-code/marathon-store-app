@@ -259,6 +259,23 @@ test("CLEAN CUT-OUT: a fence tail under the hem is cut, a pale panel and an encl
   assert.ok((await alphaRows(await cleanCutout(pale))).h >= 178);
 });
 
+test("CLEAN CUT-OUT: the display stand's dark pole under the hem is cut (30 Nov 2026); a light narrow strap and a wide garment are kept, and nothing is scaled", async () => {
+  const { cleanCutout } = await import("../newArrivals/studio/studio.mjs");
+  const W = 100, H = 200;
+  const make = (pix) => { const b = Buffer.alloc(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; const [r, g, bl, a] = pix(x, y); b[i] = r; b[i + 1] = g; b[i + 2] = bl; b[i + 3] = a; } return sharp(b, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer(); };
+  const size = async (png) => { const m = await sharp(png).metadata(); return { w: m.width, h: m.height }; };
+  // Grey pants (rows 0-149, 80 wide) and a black solid pole (rows 150-189, 6 wide) under them: the 9864# case.
+  const pants = (x, y) => (x >= 10 && x < 90 && y < 150 ? [120, 120, 125, 255] : null);
+  const withPole = await make((x, y) => pants(x, y) || (x >= 47 && x < 53 && y >= 150 && y < 190 ? [15, 15, 18, 255] : [0, 0, 0, 0]));
+  assert.deepEqual(await size(await cleanCutout(withPole)), { w: 80, h: 150 }, "the pole is gone, the pants keep their width and length");
+  // A LIGHT narrow strap hanging under the hem is the product: kept.
+  const withStrap = await make((x, y) => pants(x, y) || (x >= 47 && x < 53 && y >= 150 && y < 190 ? [230, 220, 200, 255] : [0, 0, 0, 0]));
+  assert.equal((await size(await cleanCutout(withStrap))).h, 190);
+  // A pole longer than a quarter of the cut-out is not trusted as a pole: kept.
+  const longPole = await make((x, y) => (x >= 10 && x < 90 && y < 100 ? [120, 120, 125, 255] : x >= 47 && x < 53 && y >= 100 && y < 190 ? [15, 15, 18, 255] : [0, 0, 0, 0]));
+  assert.equal((await size(await cleanCutout(longPole))).h, 190);
+});
+
 test("Black Friday's Generate: no automatic check — ONE image call, the photo is stored even if a failing check is wired (29 Nov 2026 evening)", async () => {
   let checks = 0;
   const fails = { fidelityCheck: async () => { checks++; return { checked: true, pass: false, failed: ["silhouette"], reason: "a slim leg, not wide" }; } };

@@ -69,11 +69,13 @@
       "requestedBy": "Junid",
       "requestedAt": "2026-11-21",
       "replaces": "steam (steam told the model never to straighten or level the garment, and skipped T-shirts/polos/jerseys)",
-      "layerTextSha256": "433c8d8077a638a32fe97811090dc74467fe15cafefef39fb3f94fb6a910f82f",
+      "layerTextSha256": "a1f6775b93cd570b079416cb03c89f111b89a29de59f2cda9226c7ce67ad7e1f",
       "revisedAt": "2026-11-29",
       "revision": "Junid's second 29 Nov brief (9160# came back with every crease copied): STEAMING IS THE PRIMARY INSTRUCTION — for a garment the prompt opens with GARMENT_STEAM (freshly steamed and pressed, every visible wrinkle, crumple and crease from handling removed, fabric smooth; never copy the photo's creases; never return the photo), then the composition and placement, then GARMENT_KEEP (only: sewn pleats, seams, hems, pockets, drawstrings, straps, logos and hardware stay; nothing added; full frame; light). The baseline NEVER CHANGE paragraph and the condition clause are not sent for garments (they made Gemini copy creases). The garment is sent as its cut-out on white (input only). Proven on 9160#, 2672-1#, 9864# (docs/new-arrivals-photo-faults.md). Restored 29 Nov 2026 evening after #1037 had replaced it with a fidelity-first paragraph, temperature 0.5 and an automatic check + retry: the live regenerates copied every crease again (docs/steam-live-path.md). No temperature is set; one tap = one Gemini call.",
       "provisional": true,
-      "status": "REQUESTED in Junid's brief of 21 Nov 2026 (points 1-5 are his; the wording is the developer's). Switched on at his instruction; proof before/after photos shown to him in the PR. To be confirmed or adjusted on his look at them."
+      "status": "REQUESTED in Junid's brief of 21 Nov 2026 (points 1-5 are his; the wording is the developer's). Switched on at his instruction; proof before/after photos shown to him in the PR. To be confirmed or adjusted on his look at them.",
+      "revisedAgainAt": "2026-11-30",
+      "revisionAgain": "Junid's 30 Nov brief (docs/steam-live-path.md Part 2): the baggy 9160# came back slim and straight-cut, the green 9160#'s button-flap pockets as slanted pockets, the wide short pink 2375# long and narrow. 'Hangs straight and symmetrical … legs parallel' replaced by 'hanging naturally on the hanger'; his fit and volume, pocket (type, shape, position) and proportion sentences added word for word; the garment's PLACEMENT no longer says 'as large as possible, touching the box' or names a LAYOUT DIAGRAM. Two candidates (house = steam-first, master = Junid's master prompt adapted) chosen by config/generation.json garmentPrompt; the bake-off on the live card picks the live one."
     }
   },
   "layersChangedAt": "2026-10-04",
