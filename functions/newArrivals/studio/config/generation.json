@@ -14,6 +14,8 @@
     "footwearExamples": false,
     "garmentFinish": true
   },
+  "garmentPrompt": "master",
+  "garmentPromptNote": "THE GARMENT PROMPT (Junid, 30 Nov 2026): which candidate the card sends for a garment — \"house\" (the steam-first prompt with the fit, pocket and proportion rules) or \"master\" (Junid's master prompt, adapted). Missing or unknown = the live one in lib/style-kit-catalogue.mjs (GARMENT_PROMPT_LIVE).",
   "defaultMethod": "full",
   "methodNote": "THE METHOD (Junid, 3 Oct): \"full\" = the locked baseline (Gemini composes the product onto the plate); \"split\" = Gemini makes the product only on light grey, code cuts it out and places it on the plate at the spec position. An item may override with new_arrivals/items/{pid}/method. Stays \"full\" until Junid chooses split.",
   "approvedBy": "Junid",

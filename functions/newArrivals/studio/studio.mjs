@@ -8,7 +8,7 @@
 // no network, no Storage and no key.
 import sharp from "sharp";
 import {
-  kindFor, UNKNOWN_FRAMING, brandKey, placementText, layoutGuideImage, genFrameOf,
+  kindFor, UNKNOWN_FRAMING, brandKey, placementText, garmentPlacementText, layoutGuideImage, genFrameOf,
   RATIOS, closestAspect, toMaster, forModel, inputOf,
 } from "./compose.mjs";
 import { studioPrompt, setupName } from "./prompt.mjs";
@@ -61,7 +61,7 @@ export const EXAMPLES_LABEL = "MORE EXAMPLES OF THE SAME COMPOSITION — finishe
 
 /** A plain-words refusal: nothing was generated, nothing was paid. */
 // The garment photo's label (29 Nov 2026): what to take from it — and what not.
-export const GARMENT_PHOTO_LABEL = "GARMENT PHOTO — the real garment, CREASED FROM HANDLING: take its design, colour and details from it, NEVER its wrinkles, folds or creases:";
+export const GARMENT_PHOTO_LABEL = "GARMENT PHOTO — the real garment, CREASED FROM HANDLING: take its design, colour, fit, proportions and details from it, NEVER its wrinkles, folds or creases:";
 
 export class StudioRefusal extends Error {
   constructor(message) { super(message); this.studioRefusal = true; }
@@ -148,7 +148,8 @@ export async function generateOne({ item, product, genId, method = "full", provi
   // (The box rule may still mount the box standing in the shoe photo: the prompt says where — on the middle rail.)
   const effSpec = kind === "footwear" && boxMode === "none" ? { ...spec, box: undefined } : spec;
   const prompt = studioPrompt({ kind, categoryKey, productName: product?.name || item.name, conditionClause: deps.conditionClause,
-    placement: placementText(kind, effSpec), layers, boxMode });
+    placement: placementText(kind, effSpec), garmentPlacement: garmentPlacementText(kind, effSpec), layers, boxMode,
+    garmentPromptVariant: generation.garmentPrompt || null });
   const plateJ = plate.forModel || await forModel(plate.buffer);
   const refJ = ref ? (ref.forModel || await forModel(ref.buffer)) : null;
   // The frame asked for: the engine's nearest supported ratio (gpt-image-1 makes 2:3, 3:2 or 1:1 only); the
@@ -405,7 +406,7 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
 export const PLACE_NOTE = "PLACE IT ON THE BACKDROP: the GARMENT PHOTO below is a cut-out on plain white, NOT a finished photo. Hang this exact garment on the fence of the BACKGROUND PLATE as the brief above says — the result is the plate with the garment on it, never the cut-out on white and never the photo it was cut from.";
 // For a garment (29 Nov 2026): the cut-out is the garment's DESIGN, not its fabric as photographed — "this exact
 // garment" made Gemini copy the cut-out's creases.
-export const GARMENT_PLACE_NOTE = "PLACE IT ON THE BACKDROP: the GARMENT PHOTO below is a cut-out on plain white, NOT a finished photo. It shows the garment's design, colour, seams and details — but its fabric is CREASED FROM HANDLING. Hang this garment on the fence of the BACKGROUND PLATE STEAMED, as THE MAIN JOB above says: the same garment and every seam, pocket, drawstring and detail, with the fabric re-rendered smooth. Never the cut-out on white, never its creases, never the photo it was cut from.";
+export const GARMENT_PLACE_NOTE = "PLACE IT ON THE BACKDROP: the GARMENT PHOTO below is a cut-out on plain white, NOT a finished photo. It shows the garment's design, colour, fit, seams and details — but its fabric is CREASED FROM HANDLING. Hang this garment on the fence of the BACKGROUND PLATE professionally steamed, as the brief above says: the same garment — the same fit, width and proportions, and every seam, pocket, flap, button, drawstring and detail of the same type, shape and position — with only the fabric's creases smoothed. Never the cut-out on white, never its creases, never the photo it was cut from.";
 export const NO_DIAGRAM_NOTE = "NO LAYOUT DIAGRAM is sent for a garment: place it by the PLACEMENT percentages above alone. The result holds only the BACKGROUND PLATE and the garment — never a rectangle, frame, border, box, dashed or guide line, or any text.";
 export const SECOND_REF_LABEL = "SECOND REFERENCE — a clean catalogue photo of this exact item (the same club, season and colourway). Use it ONLY to read detail the GARMENT PHOTO shows unclearly (badges, sponsor, trims); the result must be the item in the GARMENT PHOTO — never a different version:";
 export const ECHO_DIFF = 12;        // 64x64 grey mean difference: under this, the output is the input picture
@@ -470,6 +471,22 @@ export async function cleanCutout(png, { lift = 3, floor = 0.06 } = {}) {
   if (y >= 0 && h - 1 - y >= 0.04 * h && h - 1 - y <= 0.2 * h) {
     const tail = means.slice(y + 1).filter((m) => m !== null);
     if (tail.length && tail.reduce((t, m) => t + m, 0) / tail.length < 90) cut = y + 1;
+  }
+  // THE STAND POLE (30 Nov 2026, docs/steam-live-path.md Part 2): the display stand's black pole under the hem is
+  // solid, so the tail rule above keeps it — and it hangs below the garment like a strap, adding false length
+  // (9864#, 2672-1#). Rows at the bottom that are all NARROW (under 15% of the widest row) and DARK are cut, when
+  // they are no more than a quarter of the height. Whole rows only: nothing is scaled.
+  // (Alpha > 40, as rowMean counts a pale garment's panels — so a white hem band is never taken for a pole; the
+  // widest row is looked for above the tail already cut; no counted pixels means no cut.)
+  const ext = (yy) => { let l = -1, r = -1; for (let x = 0; x < w; x++) if (data[(yy * w + x) * 4 + 3] > 40) { if (l < 0) l = x; r = x; } return l < 0 ? 0 : r - l + 1; };
+  let widest = 1;
+  for (let yy = 0; yy < cut; yy++) widest = Math.max(widest, ext(yy));
+  let pole = cut;
+  while (pole > 0 && ext(pole - 1) < 0.15 * widest) pole--;
+  if (pole < cut && cut - pole <= 0.25 * h && pole > 0) {
+    let lum = 0, n = 0;
+    for (let yy = pole; yy < cut; yy++) for (let x = 0; x < w; x++) { const o = (yy * w + x) * 4; if (data[o + 3] > 40) { lum += 0.299 * data[o] + 0.587 * data[o + 1] + 0.114 * data[o + 2]; n++; } }
+    if (n > 0 && lum / n < 70) cut = pole;
   }
   const a = new Float32Array(N);
   for (let i = 0; i < N; i++) a[i] = i >= cut * w ? 0 : Math.min(1, (data[i * 4 + 3] / 255) * lift);
