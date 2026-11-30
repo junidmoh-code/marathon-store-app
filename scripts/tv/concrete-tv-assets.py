@@ -8,6 +8,7 @@ generation service. Run from the repo root:
 
 Writes
   public/tv/concrete/plate-3840.jpg     clean background plate, 3840x2160 (16:9)
+  public/tv/concrete/plate-thumb.jpg    its 320x180 Workshop thumbnail
   public/tv/concrete/logo-c.png         the metallic C, transparent PNG
   src/components/tv/concreteWordmark.js the CONCRETE wordmark traced to SVG paths
   docs/tv-concrete/before-after-*.png   crops for the PR (mockup | clean plate)
@@ -231,6 +232,9 @@ def main(src):
     os.makedirs(docs, exist_ok=True)
     cv2.imwrite(os.path.join(pub, "plate-3840.jpg"), plate,
                 [cv2.IMWRITE_JPEG_QUALITY, 90, cv2.IMWRITE_JPEG_PROGRESSIVE, 1, cv2.IMWRITE_JPEG_OPTIMIZE, 1])
+    # The Workshop grid's 320 px thumbnail (the first Concrete photo).
+    cv2.imwrite(os.path.join(pub, "plate-thumb.jpg"), cv2.resize(plate, (320, 180), interpolation=cv2.INTER_AREA),
+                [cv2.IMWRITE_JPEG_QUALITY, 82])
 
     # The C: light over the clean background (additive), un-multiplied to RGBA.
     lx0, ly0, lx1, ly1 = LOGO_BOX
