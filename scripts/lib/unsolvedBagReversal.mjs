@@ -24,7 +24,8 @@ export function judgeReversalLine({ rr, movement, hub2Node, hub2Target, hub2Seat
   const key = stockCellKey(movement.size);
   if (cells.length !== 1 || cells[0][0] !== key) return { ok: false, why: `Hub 2 holds ${cells.length} cell(s) for it — placed before or since` };
   const c = cells[0][1];
-  if (c.mv !== mvId || c.v !== 0) return { ok: false, why: `Hub 2's cell changed after the refill (mv ${c.mv}, v ${c.v}) — a sale, move or count; left as it is` };
+  if (c.mv !== mvId) return { ok: false, why: `Hub 2's cell changed after the refill (now ${c.mv}) — a sale, move or count; left as it is` };
+  if (c.v !== 0) return { ok: false, why: `Hub 2 held this bag before the refill (its cell has ${c.v} earlier write${c.v === 1 ? "" : "s"}, e.g. a Solve seed) — a genuine refill, kept` };
   if (c.qty !== qty) return { ok: false, why: `Hub 2 holds ${c.qty}, the refill put ${qty} — reversal would not return it exactly` };
   return { ok: true, qty, mvId, key, centralBefore: movement.before?.central ?? null };
 }

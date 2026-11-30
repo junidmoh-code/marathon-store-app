@@ -82,7 +82,7 @@ function orderDeleteTxn(cur) {
   const db = admin.database();
   const once = async (p) => (await db.ref(p).once("value")).val();
   const nowMs = Date.now();
-  const rows = await readWindow(db, pushKeyFloor(nowMs - DAYS * 86400e3), "-");
+  const rows = await readWindow(db, pushKeyFloor(nowMs - DAYS * 86400e3), "-\uf8ff");
 
   const placedCache = new Map();
   const placed = async (loc, pid, fresh = false) => {
@@ -133,6 +133,11 @@ function orderDeleteTxn(cur) {
       const lockPath = `refill_engine/open/${t.dest}/${t.pid}/${t.sizeKey}`;
       const lock = await once(lockPath);
       const ours = lock && lock.refillId === t.id;
+      // A picker's claim keeps the order AND the request — the engine's own
+      // backstop (refill-scan.cjs requestClaimed), read fresh; unreadable = claimed.
+      let claimed = true;
+      try { claimed = pickInProgress({ picking: await once(`refill_requests/${t.id}/picking`) }); } catch { claimed = true; }
+      if (claimed) { results.push({ ...t, outcome: "kept — being picked" }); continue; }
       if (ours && lock.orderId) {
         const res = await db.ref(`orders/${lock.orderId}`).transaction(orderDeleteTxn);
         if (!res.committed) { results.push({ ...t, outcome: `kept — order ${lock.orderId} was touched` }); continue; }

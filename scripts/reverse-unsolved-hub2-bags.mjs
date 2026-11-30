@@ -86,7 +86,44 @@ async function readWindow(db, startKey, endKey, pageSize = 500) {
   admin.initializeApp({ credential: admin.credential.applicationDefault(), databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
   const db = admin.database();
   const once = async (p) => (await db.ref(p).once("value")).val();
-  const rows = await readWindow(db, pushKeyFloor(Date.parse(SINCE)), "-");
+  const rows = await readWindow(db, pushKeyFloor(Date.parse(SINCE)), "-\uf8ff");
+  // The reversal's three follow-up steps, shared by a fresh line and a resumed one.
+  const finish = async ({ id, pid, key, revId, qty, nowIso }) => {
+    const pre = await once(`stock/hub2/${pid}/${key}`);
+    const cleared = await db.ref(`stock/hub2/${pid}/${key}`).transaction((raw) => {
+      const cur = raw === null ? pre : raw;
+      if (!cur) return null;
+      if (cur.qty !== 0 || cur.mv !== revId) return undefined;   // touched since the reversal — keep it
+      return null;
+    });
+    await db.ref(`refill_engine/open/hub2/${pid}/${key}`).transaction((cur) => (cur && cur.refillId === id ? null : undefined));
+    await db.ref(`refill_requests/${id}`).transaction((cur) => {
+      if (cur === null) return null;
+      if (cur.status !== "fulfilled" || cur.reversal) return undefined;
+      return { ...cur, reversal: { movementId: revId, qty, at: nowIso, reason: REVERSAL_REASON, by: ACTOR } };
+    });
+    return cleared.committed && cleared.snapshot.val() === null;
+  };
+
+  // RESUME (Sonnet review, #1043): a reversal whose movement landed but whose
+  // follow-up steps did not (a crash, a refused cell delete) would fail the
+  // judge on a re-run — its cell now carries the reversal's id — and leave the
+  // zero cell that reads "placed". A line whose rrfrev_ movement exists and
+  // whose request carries no reversal record is finished here instead.
+  const resumable = [];
+  for (const [id, rr] of Object.entries(rows)) {
+    if (!rr || rr.status !== "fulfilled" || rr.requestingLocation !== "hub2" || rr.reversal) continue;
+    const revId = `rrfrev_${id}`;
+    const mv = await once(`stock_movements/${revId}`);
+    if (!mv || mv.reason !== REVERSAL_REASON) continue;
+    resumable.push({ id, pid: rr.productId, key: stockCellKey(mv.size), revId, qty: Number(mv.qty) || 0, name: (await once(`products/${rr.productId}/name`)) || rr.productId });
+  }
+  if (resumable.length) {
+    console.log(`\nreversals to RESUME (movement landed, follow-up not finished): ${resumable.length}`);
+    for (const r of resumable) console.log(`  ${r.id} | ${r.name} ×${r.qty} | ${r.revId}`);
+    if (EXECUTE) for (const r of resumable) console.log(`  ${r.id} resumed — Hub 2 cell cleared: ${await finish({ ...r, nowIso: new Date().toISOString() })}`);
+  }
+
   const lines = [];
   for (const [id, rr] of Object.entries(rows)) {
     if (!rr || rr.status !== "fulfilled" || rr.requestingLocation !== "hub2" || rr.createdFrom?.engine !== true) continue;
@@ -126,24 +163,11 @@ async function readWindow(db, startKey, endKey, pageSize = 500) {
         link: { refillId: l.id, reversalOf: l.mvId },
       }, { nowIso });
       if (!res.ok) { results.push({ ...l, outcome: `skipped — movement refused: ${res.reason}${res.available != null ? ` (Hub 2 holds ${res.available})` : ""}` }); continue; }
-      // Hub 2 must read NOT PLACED: remove the one cell this refill created,
-      // only while it is 0 and last written by this reversal.
-      const cellRef = db.ref(`stock/hub2/${l.pid}/${v.key}`);
-      const pre = await once(`stock/hub2/${l.pid}/${v.key}`);
-      const cleared = await cellRef.transaction((raw) => {
-        const cur = raw === null ? pre : raw;
-        if (!cur) return null;
-        if (cur.qty !== 0 || cur.mv !== revId) return undefined;
-        return null;
-      });
-      const lockPath = `refill_engine/open/hub2/${l.pid}/${v.key}`;
-      await db.ref(lockPath).transaction((cur) => (cur && cur.refillId === l.id ? null : undefined));
-      await db.ref(`refill_requests/${l.id}`).transaction((cur) => {
-        if (cur === null) return null;
-        if (cur.status !== "fulfilled" || cur.reversal) return undefined;
-        return { ...cur, reversal: { movementId: revId, qty: v.qty, at: nowIso, reason: REVERSAL_REASON, by: ACTOR } };
-      });
-      results.push({ ...l, outcome: "reversed", revId, cellCleared: cleared.committed && cleared.snapshot.val() === null });
+      // Hub 2 must read NOT PLACED: remove the one cell this refill created
+      // (only while 0 and last written by this reversal), release the lock,
+      // stamp the request.
+      const cleared = await finish({ id: l.id, pid: l.pid, key: v.key, revId, qty: v.qty, nowIso });
+      results.push({ ...l, outcome: "reversed", revId, cellCleared: cleared });
     }
     console.log(`\n## after — re-read`);
     for (const r of results) {
