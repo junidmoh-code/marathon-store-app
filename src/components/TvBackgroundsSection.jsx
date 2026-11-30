@@ -80,12 +80,17 @@ const smallBtn = { padding: "6px 8px", borderRadius: 6, fontSize: 12, fontWeight
 
 export default function TvBackgroundsSection() {
   const [division, setDivision] = useState("marathon");
+  // An upload in progress pins the switch: switching would remount the list
+  // and hide the progress while the upload carried on.
+  const [busy, setBusy] = useState(false);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div role="group" aria-label="Which TV" style={{ display: "flex", gap: 8 }}>
         {["marathon", "concrete"].map((d) => (
           <button key={d} type="button" onClick={() => setDivision(d)} aria-pressed={division === d}
+            disabled={busy && division !== d} title={busy && division !== d ? "Wait for the upload to finish" : undefined}
             style={{
+              opacity: busy && division !== d ? 0.4 : 1,
               flex: 1, padding: "10px 12px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: 14,
               letterSpacing: d === "concrete" ? 2 : 0.3,
               border: division === d ? "1px solid rgba(255,255,255,0.7)" : "1px solid rgba(255,255,255,0.15)",
@@ -95,16 +100,17 @@ export default function TvBackgroundsSection() {
       </div>
       {/* key: a switch remounts the list, so nothing (a pending "Sure?", a day
           filter, a half-typed timer) carries over from the other division. */}
-      <DivisionBackgrounds key={division} division={division} />
+      <DivisionBackgrounds key={division} division={division} onBusy={setBusy} />
     </div>
   );
 }
 
-function DivisionBackgrounds({ division }) {
+function DivisionBackgrounds({ division, onBusy }) {
   const io = useMemo(() => makeTvBackgroundsIo(division), [division]);
   const dir = tvBackgroundsStorageDir(division);
   const cfg = useTvBackgrounds(division);
   const [uploading, setUploading] = useState("");
+  useEffect(() => { onBusy?.(!!uploading); }, [uploading, onBusy]);
   const [confirmId, setConfirmId] = useState("");
   const [error, setError] = useState("");
   const [minInput, setMinInput] = useState("");

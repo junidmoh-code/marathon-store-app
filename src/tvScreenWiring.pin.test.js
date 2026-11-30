@@ -44,7 +44,7 @@ test("useTvOrders bounds /orders by the shared range, on BOTH of its sources", (
 });
 
 test("TvWithAutoCollect passes live specials into the board", () => {
-  expect(app).toContain("const specials = useSpecials();");
+  expect(app).toContain('const specials = useSpecials(boardDivision !== "concrete");');
   expect(app).toMatch(/<TvDisplayMockup orders=\{filteredOrders\} specials=\{specials\}/);
 });
 

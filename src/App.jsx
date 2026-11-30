@@ -22582,7 +22582,9 @@ function TvWithAutoCollect({ orders: ordersRaw, onExit, section = null }) {
   // Live specials for the advertising band (fail-open inside the hook: an
   // unreadable /specials just leaves the rail off). Subscribed here so BOTH
   // TV mounts (#tv kiosk and the in-app DISPLAY role) carry the ads.
-  const specials = useSpecials();
+  // The Concrete board draws no Marathon specials, so it does not read them.
+  const boardDivision = tvDivisionForSection(section);
+  const specials = useSpecials(boardDivision !== "concrete");
 
   // ── NO SELF-RELOAD ON THE TV ────────────────────────────────────────────────
   // This board used to poll index.html every 60 s and reload the page
@@ -22657,7 +22659,7 @@ function TvWithAutoCollect({ orders: ordersRaw, onExit, section = null }) {
 
   return (
     <>
-      <TvDisplayMockup orders={filteredOrders} specials={specials} onExit={onExit} feed={boardFeed} division={tvDivisionForSection(section)} />
+      <TvDisplayMockup orders={filteredOrders} specials={specials} onExit={onExit} feed={boardFeed} division={boardDivision} />
       {/* Corner hint, ONLY when the browser really blocked audio and never on a
           ?kiosk=1 launch. Any touch anywhere re-arms (tvVoiceKeeper); the hint
           dismisses itself after a minute. There is no mute toggle. */}

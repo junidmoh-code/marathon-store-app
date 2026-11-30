@@ -27,6 +27,7 @@ const F = {
   orders:   new URL("../src/utils/tvBoardOrders.js", import.meta.url),
   app:      new URL("../src/App.jsx", import.meta.url),
   rows:     new URL("../src/components/tv/queueBoardRows.js", import.meta.url),
+  cache:    new URL("../src/components/tv/tvBackgroundCache.js", import.meta.url),
 };
 requireCleanTree(Object.values(F));
 
@@ -38,6 +39,8 @@ const TESTS = [
   "src/tvScreenWiring.pin.test.js",
   "src/components/TvDisplayMockup.render.test.jsx",
   "src/components/TvDisplayMockup.marathonUnchanged.test.jsx",
+  "src/components/tv/boardShared.background.test.jsx",
+  "src/components/tv/tvBackgroundCache.test.js",
 ];
 
 const originals = new Map(Object.values(F).map((u) => [u, readFileSync(u, "utf8")]));
@@ -76,6 +79,15 @@ const MUTATIONS = [
   ["the look ignores the division: every board is Marathon's", F.marathon,
     'return division === "concrete" ? <ConcreteBoard {...props} /> : <MarathonBoard {...props} />;',
     "return <MarathonBoard {...props} />;"],
+  ["a division's prune sweeps the other division's cached photos", F.cache,
+    "if (!keep.has(u) && owns(u)) {",
+    "if (!keep.has(u)) {"],
+  ["the board claims every cached photo as its own", F.shared,
+    "const owns = (u) => photoUrlBelongsTo(division, u);",
+    "const owns = () => true;"],
+  ["the board prefetches today's whole pool again", F.shared,
+    'const wantKey = [picked?.url, next?.url].filter(Boolean).join("\n");',
+    'const wantKey = cfg ? cfg.photos.map((p) => p.url).join("\n") : "";'],
   // ── website orders on no TV board ──
   ["the exclusion is dropped from the board filter", F.orders,
     "    && !isWebsiteOrder(o)\n",

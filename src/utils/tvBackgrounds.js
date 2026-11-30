@@ -45,6 +45,13 @@ const DIVISION = Object.freeze({
 export const tvBackgroundsPath = (division) => DIVISION[tvDivisionOf(division)].path;
 export const tvBackgroundsStorageDir = (division) => DIVISION[tvDivisionOf(division)].storageDir;
 export const tvBackgroundMaxEdge = (division) => DIVISION[tvDivisionOf(division)].maxEdge;
+// Is this photo URL one of `division`'s? Concrete's photos live in their own
+// Storage folder (a download URL carries the path, encoded); every other URL is
+// Marathon's, as it always was. Used so one division never prunes the other's
+// cached photos.
+const CONCRETE_URL_MARK = encodeURIComponent(`${TV_BACKGROUNDS_STORAGE_DIR}/concrete/`);
+export const isConcretePhotoUrl = (url) => typeof url === "string" && url.includes(CONCRETE_URL_MARK);
+export const photoUrlBelongsTo = (division, url) => (tvDivisionOf(division) === "concrete") === isConcretePhotoUrl(url);
 export const DEFAULT_ROTATE_SECONDS = 5 * 60;
 export const MIN_ROTATE_SECONDS = 10;
 export const TV_BG_MAX_EDGE = 1920;   // full photo, long edge

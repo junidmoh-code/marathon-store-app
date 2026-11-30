@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { onValue, ref } from "firebase/database";
 import { database } from "../../firebase";
 import { serverNowMs } from "../../utils/serverTime";
-import { useTvBackgrounds, pickTvBackground, nextTvBackground } from "../../utils/tvBackgrounds";
+import { useTvBackgrounds, pickTvBackground, nextTvBackground, photoUrlBelongsTo } from "../../utils/tvBackgrounds";
 import { tvBackgroundCache } from "./tvBackgroundCache";
 
 export const STAGE_W = 1920;
@@ -85,7 +85,8 @@ export function useRtdbConnected() {
 // Only the photo on screen and the NEXT one are downloaded (into Cache
 // Storage, tvBackgroundCache), and from there drawn: rotating never
 // re-downloads a photo the TV already holds, and a big library is never pulled
-// down in one go. Photos removed in the Workshop are dropped from the cache.
+// down in one go. Photos removed from THIS division's list are dropped from
+// the cache; the other division's cached photos are never touched.
 // The only listener is the division's small metadata node.
 export function useBoardBackground(division, fallback) {
   const cfg = useTvBackgrounds(division);
@@ -104,8 +105,9 @@ export function useBoardBackground(division, fallback) {
     if (!cfg || cfg.readFailed) return; // an unreadable node must not empty the cache
     const cache = tvBackgroundCache();
     const want = wantKey ? wantKey.split("\n") : [];
-    cache.prune(allKey ? allKey.split("\n") : []).catch(() => {}).then(() => cache.prefetch(want));
-  }, [wantKey, allKey, cfg?.readFailed]); // eslint-disable-line react-hooks/exhaustive-deps
+    const owns = (u) => photoUrlBelongsTo(division, u); // never the other division's photos
+    cache.prune(allKey ? allKey.split("\n") : [], owns).catch(() => {}).then(() => cache.prefetch(want));
+  }, [wantKey, allKey, cfg?.readFailed, division]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [drawn, setDrawn] = useState(null); // { url, src } — src is the cached blob: URL
   const pickedUrl = picked?.url || "";
