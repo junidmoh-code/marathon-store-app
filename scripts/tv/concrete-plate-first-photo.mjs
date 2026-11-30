@@ -42,9 +42,14 @@ export function planFirstPhoto(current, { id, url, path, thumbUrl, thumbPath }) 
     updatedAt: SERVER_NOW,
     updatedBy: "concrete-plate-first-photo",
   };
-  // Show it at once — but never take the default from a photo Junid chose.
-  if (!current?.defaultId) update.defaultId = id;
+  // defaultId is NOT in this update: it is claimed by a transaction after the
+  // write (claimDefault), so a default Junid sets in between is never overwritten.
   return update;
+}
+
+/** Transaction body for `${CONCRETE_NODE}/defaultId`: take it only if empty. */
+export function claimDefault(id) {
+  return (cur) => (cur ? undefined : id); // undefined aborts: leave his choice
 }
 
 async function main() {
@@ -79,6 +84,7 @@ async function run(admin, apply) {
   console.log(`Concrete list has ${Object.keys(current.photos).length} photo(s); default "${current.defaultId}".`);
   console.log(`Would upload ${path} and ${thumbPath}, then update ${CONCRETE_NODE}:`);
   console.log(JSON.stringify(plan, null, 2));
+  console.log(`…then set defaultId to ${id} only if it is still empty (transaction).`);
   if (!apply) { console.log("Dry run. Re-run with --apply to write."); return; }
   const root = fileURLToPath(new URL("../../public/tv/concrete/", import.meta.url));
   for (const [p, file, token] of [[path, "plate-3840.jpg", fullToken], [thumbPath, "plate-thumb.jpg", thumbToken]]) {
@@ -88,6 +94,8 @@ async function run(admin, apply) {
     });
   }
   await db.ref(CONCRETE_NODE).update(plan);
+  const claimed = await db.ref(`${CONCRETE_NODE}/defaultId`).transaction(claimDefault(id));
+  console.log(claimed.committed ? "It is the Concrete default." : "Kept the default already chosen.");
   console.log("Done: the clean plate is the first Concrete TV photo.");
 }
 

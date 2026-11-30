@@ -29,7 +29,9 @@ const F = {
   rows:     new URL("../src/components/tv/queueBoardRows.js", import.meta.url),
   cache:    new URL("../src/components/tv/tvBackgroundCache.js", import.meta.url),
 };
-requireCleanTree(Object.values(F));
+// Filesystem paths, not URL objects: a URL stringifies to "file:///…", a
+// pathspec git matches against nothing — the check would pass vacuously.
+requireCleanTree(Object.values(F).map((u) => fileURLToPath(u)));
 
 const TESTS = [
   "src/components/tv/ConcreteBoard.render.test.jsx",
@@ -122,11 +124,22 @@ const MUTATIONS = [
     "    day: \"numeric\", month: \"numeric\", year: \"numeric\", timeZone: \"UTC\",\n  }).formatToParts(new Date(ms));\n  const num"],
 ];
 
+// true = green, false = tests FAILED (a kill). Anything else — a timeout, a
+// signal, vitest unable to start, a crash before any test ran — is NOT a
+// kill: the proof aborts with the diagnostics, so it can never report a
+// mutation "killed" because the runner fell over.
 function suitePasses() {
   try {
-    execFileSync("npx", ["vitest", "run", ...TESTS], { cwd: ROOT, stdio: "pipe", timeout: 180_000 });
+    execFileSync("npx", ["vitest", "run", ...TESTS], { cwd: ROOT, stdio: "pipe", timeout: 180_000, encoding: "utf8" });
     return true;
-  } catch { return false; }
+  } catch (e) {
+    const out = `${e.stdout || ""}\n${e.stderr || ""}`;
+    if (e.status === 1 && !e.signal && /Tests\s+\d+ failed/.test(out)) return false;
+    console.error(`ABORT: the test run did not finish (status ${e.status}, signal ${e.signal || "none"}${e.code ? `, ${e.code}` : ""}).`);
+    console.error(out.slice(-4000));
+    restore();
+    process.exit(2);
+  }
 }
 
 if (!suitePasses()) { console.error("BASELINE IS RED — fix the suite before proving it."); process.exit(1); }

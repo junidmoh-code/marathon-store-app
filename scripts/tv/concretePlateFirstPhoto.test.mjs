@@ -4,7 +4,7 @@
 // update, server timestamps resolved on write, and empty arrays / objects
 // deleted (RTDB never stores an empty child).
 import { describe, it, expect } from "vitest";
-import { planFirstPhoto, CONCRETE_NODE, SEED_MARK } from "./concrete-plate-first-photo.mjs";
+import { planFirstPhoto, claimDefault, CONCRETE_NODE, SEED_MARK } from "./concrete-plate-first-photo.mjs";
 
 function fakeDb(initial) {
   const root = JSON.parse(JSON.stringify(initial || {}));
@@ -40,6 +40,8 @@ describe("planFirstPhoto", () => {
     const before = JSON.stringify(db.get("settings/tvBackgrounds"));
     const plan = planFirstPhoto({ photos: db.get(`${CONCRETE_NODE}/photos`) || {}, defaultId: "" }, asset("c1"));
     db.update(CONCRETE_NODE, plan);
+    expect(plan).not.toHaveProperty("defaultId");                              // claimed separately
+    db.update(CONCRETE_NODE, { defaultId: claimDefault("c1")(db.get(`${CONCRETE_NODE}/defaultId`) ?? null) });
     const c = db.get(CONCRETE_NODE);
     expect(c.defaultId).toBe("c1");
     expect(c.photos.c1).toMatchObject({ order: 0, enabled: true, seed: SEED_MARK, uploadedAt: 1764500000000, path: "products/tv-backgrounds/concrete/c1.jpg" });
@@ -56,6 +58,10 @@ describe("planFirstPhoto", () => {
     const plan = planFirstPhoto({ photos: db.get(`${CONCRETE_NODE}/photos`), defaultId: db.get(`${CONCRETE_NODE}/defaultId`) }, asset("c1"));
     expect(plan).not.toHaveProperty("defaultId");
     db.update(CONCRETE_NODE, plan);
+    // the default claim aborts on a set default — even one set after the read
+    expect(claimDefault("c1")("j1")).toBeUndefined();
+    expect(claimDefault("c1")("")).toBe("c1");
+    expect(claimDefault("c1")(null)).toBe("c1");
     expect(db.get(`${CONCRETE_NODE}/defaultId`)).toBe("j1");
     expect(Object.keys(db.get(`${CONCRETE_NODE}/photos`)).sort()).toEqual(["c1", "j1"]);
   });
