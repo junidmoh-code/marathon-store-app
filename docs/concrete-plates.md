@@ -55,7 +55,8 @@ previous approved plate is kept under `previous`.
 - `/config/concrete_plates/{single|set}` = `{ approved, draft, previous, making }`. It is written only by the
   `concretePlates` callable through the Admin SDK, so **no database rule is needed** and
   `database.rules.json` is untouched.
-- Making or approving a plate: Junid or Jafer (verified email), or a stockRole admin.
+- Making, approving or discarding a plate: the owners only (Junid / Jafer, verified email — `lib/super-admins.cjs`).
+- Approve names the plate version Junid looked at: a remake that finished meanwhile is never approved unseen.
 - Only one make runs at a time per plate, so a double tap never pays twice. The generation pause switch is
   respected.
 
@@ -66,7 +67,7 @@ previous approved plate is kept under `previous`.
 - the Shopify Publisher's AI Studio;
 - the New Arrivals card.
 
-The switch is remembered on the device and shared by all three (`src/utils/genLook.js`).
+The switch lasts for the app session (it opens on Marathon every time) and is shared by all three (`src/utils/genLook.js`).
 
 **Marathon** is the house style exactly as it is now. The request is byte for byte what it was: no `style`
 field is sent.
@@ -85,6 +86,8 @@ The older Concrete House Style worker on the same page (full AI photos on white)
 ```
 firebase deploy --only functions:concretePlates,functions:newArrivalsStudio,functions:bfGenerate,functions:generateProductPhotos
 ```
+
+**Order: functions first, then hosting.** An app that sends `style: "concrete"` to an older function gets a Marathon photo (the old functions ignore the field). Every Concrete result is stored with `style: "concrete"`, its plate and the plate version.
 
 **Hosting:** the app (House Style page and the choosers).
 

@@ -57,7 +57,7 @@ function currentSourceUrl(pid, product, item = null) {
  */
 function isAiMadePhoto(url) {
   const p = objectPath(url);
-  return !!p && (/^products\/[^/]+\/(new_arrivals|shopify)\//.test(p) || /^products\/[^/]+\/photo_proposal_/.test(p));
+  return !!p && (/^products\/[^/]+\/(new_arrivals|shopify|concrete)\//.test(p) || /^products\/[^/]+\/photo_proposal_/.test(p));
 }
 
 /** Is this URL one of the New Arrivals GENERATED photos (products/{pid}/new_arrivals/…)? Pure. */

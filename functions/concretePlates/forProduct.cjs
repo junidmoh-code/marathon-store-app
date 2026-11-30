@@ -25,7 +25,8 @@ async function concreteForProduct({ db, bucket, apiKey, pid, product, sourceUrl 
     });
     return { url: res.generated.url, usd: await costOf(res.usage, res.model), res };
   } catch (err) {
-    if (err && err.paid) err.costUSD = await costOf(err.usage, e.generation.imageModel).catch(() => 0);
+    // Paid: the image was made (the cut-out or the plate step failed), or the model handed back the staff photo.
+    if (err && (err.paid || err.echo)) err.costUSD = await costOf(err.usage, e.generation.imageModel).catch(() => 0);
     throw err;
   }
 }

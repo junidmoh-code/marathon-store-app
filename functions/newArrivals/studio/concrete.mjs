@@ -162,9 +162,11 @@ export function composeSpec(which, spec) {
  */
 export async function concreteGenerate({ item, product, genId, deps, emit = () => {} }) {
   const say = (ev) => { try { emit(ev); } catch { /* the card's view never affects the generation */ } };
-  let kind = kindFor(product || { categoryKey: item.categoryKey });
-  if (kind === UNKNOWN_FRAMING) kind = "single";
-  if (kind !== "single" && kind !== "twopiece") throw new StudioRefusal("Concrete has clothing plates only — choose Marathon for this product");
+  const kind = kindFor(product || { categoryKey: item.categoryKey });
+  // A garment with no category cannot be told a set from a single item — a set hung as one piece would merge.
+  if (kind === UNKNOWN_FRAMING) throw new StudioRefusal("set this product's category first — Concrete needs to know if it is one piece or a set");
+  if (kind === "footwear") throw new StudioRefusal("Concrete has clothing plates only — choose Marathon for this product");
+  if (kind !== "single" && kind !== "twopiece") throw new StudioRefusal("this category has no Concrete plate (one-piece clothing and sets only) — choose Marathon for this product");
   const which = plateFor(kind);
   if (!deps.loadConcretePlate) throw new StudioRefusal("the Concrete plates are not installed");
   const plate = await deps.loadConcretePlate(which);
@@ -228,6 +230,7 @@ export async function concreteGenerate({ item, product, genId, deps, emit = () =
     generated = await withRetries(() => deps.upload(`products/${item.pid}/new_arrivals/gen_${stamp}.jpg`, composed.buffer, "image/jpeg"));
   } catch (e) {
     e.paid = true;
+    e.concrete = true; // the card says what went wrong in these words (a cut-out that failed, not "could not be stored")
     e.usage = gen.usage || null;
     if (!e.studioRefusal && !/could not be cut out/.test(e.message)) e.message = `the Concrete photo could not be finished — ${e.message}`;
     throw e;

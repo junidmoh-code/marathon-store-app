@@ -73,8 +73,8 @@ function PlateCard({ which, p, busy, onAct }) {
         </div>
       )}
       <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
-        {p.draft && <button style={btn(true)} disabled={!!busy} onClick={() => onAct({ action: "approve", which })}>Approve plate</button>}
-        {p.draft && <button style={btn(false)} disabled={!!busy} onClick={() => onAct({ action: "discard", which })}>Discard</button>}
+        {p.draft && <button style={btn(true)} disabled={!!busy} onClick={() => onAct({ action: "approve", which, version: p.draft.version })}>Approve plate</button>}
+        {p.draft && <button style={btn(false)} disabled={!!busy} onClick={() => onAct({ action: "discard", which, version: p.draft.version })}>Discard</button>}
         <button style={btn(!p.approved && !p.draft)} disabled={!!busy || making} onClick={() => fileRef.current?.click()}>{hasSource ? "New reference photo…" : "Add reference photo → make plate"}</button>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setConfirm({ file: f }); }} />
         {hasSource && <button style={btn(false)} disabled={!!busy || making} data-testid={`remake-${which}`} onClick={() => setConfirm({ remake: true })}>Remake plate</button>}
@@ -106,10 +106,10 @@ export default function ConcretePlates() {
     catch (e) { setMsg(`The plates could not be read — ${e?.message || e}`); }
   }, []);
   useEffect(() => { load(); }, [load]);
-  const act = async ({ action, which, file }) => {
+  const act = async ({ action, which, file, version = null }) => {
     setBusy(which); setMsg(action === "make" ? "Making the plate — about a minute. You can leave this page; it waits here for approval." : null);
     try {
-      const data = { action, which };
+      const data = { action, which, ...(version ? { version } : {}) };
       if (file) data.image = await fileToJpegBase64(file);
       await call(data);
       setMsg(action === "approve" ? "Approved — every Concrete photo of this kind uses it from now on." : action === "discard" ? "Discarded." : "The new plate is ready — check it, then Approve plate.");

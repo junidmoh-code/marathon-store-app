@@ -2,7 +2,8 @@
 // Every place a product photo is generated (the Black Friday card, the Shopify Publisher's AI Studio, the New
 // Arrivals card) asks which look: Marathon — the house style exactly as it is — or Concrete — the fixed Concrete
 // plate (the garment steamed by Gemini on white, then hung on the approved plate by code; clothing only).
-// The choice is remembered on the device, shared by all three places.
+// The choice lasts for this session of the app (sessionStorage), shared by all three places: a Concrete choice never
+// carries over to another day or another person's tap — the app opens on Marathon.
 import { useCallback, useEffect, useState } from "react";
 
 export const LOOK_MARATHON = "marathon";
@@ -20,10 +21,10 @@ const EVT = "marathon-gen-look";
 export const lookOf = (v) => (v === LOOK_CONCRETE ? LOOK_CONCRETE : LOOK_MARATHON);
 
 export function readLook() {
-  try { return lookOf(localStorage.getItem(LOOK_KEY)); } catch { return LOOK_MARATHON; }
+  try { return lookOf(sessionStorage.getItem(LOOK_KEY)); } catch { return LOOK_MARATHON; }
 }
 
-/** [look, setLook] — remembered on the device and kept in step across every chooser on screen. */
+/** [look, setLook] — kept for the session and in step across every chooser on screen. */
 export function useGenLook() {
   const [look, setState] = useState(readLook);
   useEffect(() => {
@@ -35,7 +36,7 @@ export function useGenLook() {
   }, []);
   const setLook = useCallback((v) => {
     const l = lookOf(v);
-    try { localStorage.setItem(LOOK_KEY, l); } catch { /* storage off: this screen only */ }
+    try { sessionStorage.setItem(LOOK_KEY, l); } catch { /* storage off: this screen only */ }
     setState(l);
     try { if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") window.dispatchEvent(new Event(EVT)); } catch { /* old browser */ }
   }, []);

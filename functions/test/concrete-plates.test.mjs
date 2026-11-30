@@ -169,13 +169,14 @@ test("concretePlates: make → waits for approval; approve → in use (previous 
   assert.equal(made.plate.draft.specSource, "measured");
   const rec = db.state.root.config.concrete_plates.single;
   assert.ok(files[rec.draft.path] && files[rec.draft.sourcePath], "plate and source stored");
-  const ok = await _internals.concretePlates(db, { action: "approve", which: "single" }, "u1", deps);
+  await assert.rejects(_internals.concretePlates(db, { action: "approve", which: "single", version: "v0" }, "u1", deps), /changed since you looked/);
+  const ok = await _internals.concretePlates(db, { action: "approve", which: "single", version: made.plate.draft.version }, "u1", deps);
   assert.ok(ok.plate.approved && !ok.plate.draft);
   // Remake from the same photo: a new draft; the approved plate stays in use until approved again.
   await _internals.concretePlates(db, { action: "make", which: "single" }, "u1", deps);
   assert.equal(geminiCalls, 2);
   const v1 = db.state.root.config.concrete_plates.single.approved.version;
-  await _internals.concretePlates(db, { action: "approve", which: "single" }, "u1", deps);
+  await _internals.concretePlates(db, { action: "approve", which: "single", version: db.state.root.config.concrete_plates.single.draft.version }, "u1", deps);
   const after = db.state.root.config.concrete_plates.single;
   assert.notEqual(after.approved.version, v1); assert.equal(after.previous.version, v1);
   await assert.rejects(_internals.concretePlates(db, { action: "discard", which: "single" }, "u1", deps), /no new plate waiting/);
@@ -194,4 +195,21 @@ test("concretePlates: a failed make releases the lock", async () => {
   const deps = { bucket, now: () => 5_000_000, image: async () => { const e = new Error("busy"); e.status = 503; throw e; }, fx: async () => ({ rate: 18 }) };
   await assert.rejects(_internals.concretePlates(db, { action: "make", which: "set", image: ref.toString("base64") }, "u1", deps), /busy/);
   assert.equal(db.state.root.config?.concrete_plates?.set?.making ?? null, null);
+});
+
+test("concretePlates: only the owners (verified Junid / Jafer) — not an admin, not anonymous", async () => {
+  const { _internals } = require("../concretePlates/concretePlates.js");
+  const db = makeFakeDb({ users: { a1: { stockRole: "admin" } } });
+  const req = (token) => ({ auth: { uid: "a1", token } });
+  await _internals.assertPlateAccess(db, req({ email: "gunidmoh@gmail.com", email_verified: true }));
+  await assert.rejects(_internals.assertPlateAccess(db, req({ email: "staff@x.com", email_verified: true })), /Only Junid/);
+  await assert.rejects(_internals.assertPlateAccess(db, req({ email: "gunidmoh@gmail.com", email_verified: false })), /Only Junid/);
+  await assert.rejects(_internals.assertPlateAccess(db, req({ firebase: { sign_in_provider: "anonymous" } })), /Sign in/);
+});
+
+test("Concrete refuses a garment with no category (set or single unknown) and a category with no plate", async () => {
+  const { deps, calls } = await (async () => { const plateBuf = await texturedPlate(); return { deps: { loadConcretePlate: async () => ({ buffer: plateBuf, spec: c.defaultSpec("single") }), image: async () => { throw new Error("no"); } }, calls: [] }; })();
+  await assert.rejects(c.concreteGenerate({ item: { pid: "p" }, product: { category: "Clothing", photoUrl: STAFF }, genId: "g", deps }), /category first/);
+  await assert.rejects(c.concreteGenerate({ item: { pid: "p" }, product: { categoryKey: "bags", photoUrl: STAFF }, genId: "g", deps }), /no Concrete plate/);
+  assert.equal(calls.length, 0);
 });

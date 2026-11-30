@@ -3030,7 +3030,7 @@ exports.generateProductPhotos = onCall(
   {
     region: "europe-west1",
     secrets: [openaiApiKey, geminiApiKey],
-    memory: "1GiB",
+    memory: "2GiB", // the Concrete look runs the background-removal matte (studio.js: ~2 GiB with a 4K photo)
     timeoutSeconds: 540,
   },
   async (request) => {

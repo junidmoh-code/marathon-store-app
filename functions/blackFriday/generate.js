@@ -174,6 +174,7 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
   } catch (err) {
     const status = Number(err.status) || 0;
     const reason = err.echo ? "Failed, tap to retry — the model gave back the original photo, so nothing was kept"
+      : err.paid && err.concrete ? `${err.message} — it was charged; tap Generate to make another`
       : err.paid ? "the photo was made but could not be stored — it was charged; tap Generate to make another"
       : err.studioRefusal ? err.message
       : err.refusal ? "Gemini declined to make this photo"
@@ -203,6 +204,8 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
   const gen = {
     url: res.generated.url, path: res.generated.path || null, at, model, imageSize: e.generation.imageSize, kind,
     pipeline: "shared", finish: studio.SHARED_FINISH, ...(res.look ? { look: res.look } : {}),
+    // Which look made it (Concrete: the fixed plate and its version).
+    ...(res.style === "concrete" ? { style: "concrete", plate: res.plate, plateVersion: res.plateVersion || null } : {}),
     input: res.input || "photo", ...(res.echoFallback ? { echoFallback: true } : {}), ...(res.placeNote ? { placeNote: true } : {}), ...(res.secondRef ? { secondRef: res.secondRef } : {}),
     costZar: Number.isFinite(cost.zar) ? cost.zar : null, costEstimated: !!cost.estimated,
     ...(final || {}), ...(res.note ? { note: res.note } : {}),

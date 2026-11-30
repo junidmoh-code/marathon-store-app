@@ -16,9 +16,9 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 const pauseSwitch = require("../newArrivals/pause.cjs");
+const { isSuperAdminToken } = require("../lib/super-admins.cjs");
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
-const OWNER_EMAILS = Object.freeze(["gunidmoh@gmail.com", "jafermohammed340@gmail.com"]);
 const MAKING_STALE_MS = 10 * 60 * 1000;
 const MAX_UPLOAD_BYTES = 9 * 1024 * 1024;
 
@@ -27,14 +27,12 @@ const engine = () => (engineP ||= Promise.resolve().then(() => require("../newAr
 let concreteP = null;
 const concreteMod = () => (concreteP ||= import("../newArrivals/studio/concrete.mjs"));
 
-/** Junid / Jafer (verified email) or a stockRole admin. */
+/** The owners only (Junid / Jafer — lib/super-admins.cjs): a plate costs a Gemini call and drives every Concrete photo. */
 async function assertPlateAccess(db, request) {
   const t = request.auth && request.auth.token;
   if (!t || (t.firebase && t.firebase.sign_in_provider === "anonymous")) throw new HttpsError("unauthenticated", "Sign in first.");
-  if (t.email_verified === true && OWNER_EMAILS.includes(String(t.email || "").toLowerCase())) return;
-  const role = (await db.ref(`users/${request.auth.uid}/stockRole`).once("value")).val();
-  if (role === "admin") return;
-  throw new HttpsError("permission-denied", "Only Junid (or an admin) can make or approve the Concrete plates.");
+  if (isSuperAdminToken(t)) return;
+  throw new HttpsError("permission-denied", "Only Junid can make or approve the Concrete plates.");
 }
 
 /** The page's view of one plate record (no internals). Pure. */
@@ -62,11 +60,15 @@ async function concretePlates(db, data, uid, deps) {
   const now = deps.now || (() => Date.now());
 
   if (action === "approve" || action === "discard") {
+    // The plate Junid looked at: a remake that finished meanwhile (or another tab) must never be approved unseen.
+    const seen = data && data.version ? String(data.version) : null;
+    if (action === "approve" && !seen) throw new HttpsError("invalid-argument", "Which plate? (version)");
     const out = {};
     const res = await ref.transaction((cur) => {
       out.why = null;
       if (cur === null) return null; // the optimistic first pass: never abort on it
       if (!cur.draft) { out.why = "there is no new plate waiting"; return undefined; }
+      if (seen && cur.draft.version !== seen) { out.why = "the new plate changed since you looked — look at it again"; return undefined; }
       if (action === "discard") return { ...cur, draft: null };
       return { ...cur, previous: cur.approved || cur.previous || null, approved: { ...cur.draft, approvedAt: now(), approvedBy: uid || null }, draft: null };
     });
@@ -129,7 +131,9 @@ async function concretePlates(db, data, uid, deps) {
       version: `v${t0}`, madeAt: now(), madeBy: uid || null, model, promptVersion: c.PLATE_PROMPT_VERSION,
       costZar: Number.isFinite(cost.zar) ? Math.round(cost.zar * 100) / 100 : null,
     };
-    const fin = await ref.transaction((x) => ({ ...(x || {}), draft, making: null }));
+    // Only while this make still holds the lock: a make that outlived the stale window never overwrites a newer one.
+    const fin = await ref.transaction((x) => (x === null ? { draft, making: null } : x.making && x.making.at === t0 ? { ...x, draft, making: null } : undefined));
+    if (!fin.committed) throw new HttpsError("aborted", "Another plate was started meanwhile — this one was not kept.");
     return { ok: true, which, plate: viewOf(fin.snapshot.val()) };
   } catch (err) {
     await release();
@@ -153,4 +157,4 @@ const concretePlatesFn = onCall(
   },
 );
 
-module.exports = { concretePlates: concretePlatesFn, _internals: { concretePlates, viewOf, assertPlateAccess, OWNER_EMAILS } };
+module.exports = { concretePlates: concretePlatesFn, _internals: { concretePlates, viewOf, assertPlateAccess } };

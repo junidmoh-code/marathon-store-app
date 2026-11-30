@@ -102,6 +102,8 @@ export function generationEntry(res, { at, cost, model, reason, code = null, dra
     method,
     // Which engine made it: "gemini" or "openai" (older generations have none: Gemini).
     provider: res.provider === "openai" ? "openai" : "gemini",
+    // The look (Concrete: the fixed plate and its version); absent = Marathon.
+    ...(res.style === "concrete" ? { style: "concrete", concretePlate: res.plate || null, plateVersion: res.plateVersion || null } : {}),
     ...(method === "split" ? (res.packaging ? { packaging: res.packaging } : {}) : { layers: Object.fromEntries((res.layersUsed || []).map((k) => [k, true])) }),
     how: { code: code || null, draftCount: Number(draftCount) || 0 },
     plate: res.kind ? `junid-${res.kind}` : null, kind: res.kind || null,

@@ -305,7 +305,8 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon" },
   const how = studio.methodFor(item, { asked: method || null, defaultMethod: generation.defaultMethod });
   // THE ENGINE: Gemini (the default) or OpenAI's gpt-image-1 — the tap's choice, else the item's.
   // One photo, one engine: the same prompt and process go to whichever was picked.
-  const engine = studio.providerFor(item, { asked: provider || null, defaultProvider: generation.defaultProvider });
+  // A Concrete photo is always Gemini (its steam call and model are fixed), whatever engine the item chose.
+  const engine = style === "concrete" ? "gemini" : studio.providerFor(item, { asked: provider || null, defaultProvider: generation.defaultProvider });
   const model = engine === "openai" ? generation.openaiModel : generation.imageModel;
   const who = core.PROVIDER_LABEL[engine];
   const bucket = deps.bucket;
@@ -349,6 +350,7 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon" },
     // What Junid is told is one of a few fixed sentences; the detail goes to the log only.
     const status = Number(e.status) || 0;
     const reason = e.echo ? "it gave back the original photo, so nothing was kept — tap Generate to try again"
+      : e.paid && e.concrete ? `${e.message} — it was charged; tap Generate to make another`
       : e.paid ? "the photo was made but could not be stored — it was charged; tap Generate to make another"
       : e.studioRefusal ? e.message
       : e.refusal ? `${who} declined to make this photo`
