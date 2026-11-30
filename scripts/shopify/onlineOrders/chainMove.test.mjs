@@ -147,7 +147,7 @@ describe("a hub's Out of Stock moves the line on in the same tick", () => {
     const l = line(f);
     expect(l.source).toMatchObject({ status: "no_stock", locationId: "hub1", failedAt: NOW - 30e3 }); // the hub's own time
     expect(l.chain).toMatchObject({ gen: 0, rid: chainKey(0, 0), at: NOW, result: "nowhere" });
-    expect(l.chain.why).toMatch(/Hub 1: skipped, Hub 2: 0 free, Hub 3: 0 free, Central: 0 free/);
+    expect(l.chain.why).toMatch(/Hub 1: skipped, Hub 2: 0 free, Hub 3: 0 free, Marathon PE: 0 free, Trophy: 0 free, Concrete: 0 free, Marathon Pine: 0 free, Central: 0 free/);
     const from = f.writes.length;
     await runOrdersPoll(deps(f, [], NOW + 120e3));
     expect(f.writes.slice(from).filter(([, p]) => /agentRepicks|\/chain/.test(String(p)))).toEqual([]);

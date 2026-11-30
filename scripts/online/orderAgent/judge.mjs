@@ -22,6 +22,7 @@
 //   5 unavailable    nowhere on the route and nothing at Central → alternatives_now (unless Jamie already has it).
 // Never: a stock or refill request created, changed or cancelled; a policy value; a stock movement.
 import { tradingHoursBetween } from "./hours.mjs";
+import { routeFor } from "../../shopify/onlineOrders/routing.mjs";
 import { isReturnOnlyOrder, isReturnOnlyLine } from "../../../src/utils/onlineOrders.js";
 
 export const PACKING_STORE = "marathon-pe";
@@ -142,8 +143,10 @@ export function repickAllowed(line, facts) {
   }
   return { ok: true };
 }
+// The router's own chain (routing.mjs routeFor; shop strips for footwear since 1 Dec 2026), never a copy of it: a copy
+// kept footwear hub-only here and would send a shop-only pair to "alternatives now" (architect review of PR #1052, 1).
 const firstFree = (free, exclude, isFootwear, qty) => {
-  const route = isFootwear ? ["hub1", "hub2", "hub3"] : ["marathon-pe", "trophy", "hub2", "concrete", "marathon-pine"];
+  const route = routeFor(isFootwear).map((s) => s.locationId).filter((l) => l !== "central");
   return route.find((loc) => !exclude.includes(loc) && num(free?.[loc]) >= qty) || null;
 };
 
