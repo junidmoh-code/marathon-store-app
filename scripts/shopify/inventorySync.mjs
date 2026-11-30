@@ -43,7 +43,7 @@ import {
   ONLINE_EXCLUDED_LOCATIONS,
 } from "./inventory.mjs";
 import { ONLINE_RESERVATIONS_PATH, heldUnits } from "../../src/utils/onlineOrders.js";
-import { pickableTree, routableTree, readFootwear, readCellHolds, readPickableRules, readPipeline, loneCells, heldCells } from "./pickableStock.mjs";
+import { pickableTree, routableFor, readCellHolds, readPickableRules, readPipeline, loneCells, heldCells } from "./pickableStock.mjs";
 import { productIsFootwear } from "../../src/utils/footwearLine.js";
 
 // The node the trigger writes to and this sweep drains.
@@ -113,8 +113,7 @@ export async function desiredFor(db, pid, locNames = null) {
   const pickRules = await readPickableRules(get);
   const { tree: held, hidden: heldHidden } = pickableTree(tree, pid, await readCellHolds(get, pid), pickRules, Date.now(), await readPipeline(get, pid, pickRules));
   // Only shelves the order router can send a line to (pickableStock.mjs routableTree, 30 Nov 2026).
-  const footwear = pickRules.routableOnly ? await readFootwear(get, pid, productIsFootwear) : null;
-  const { tree: pickable, hidden: offRoute } = routableTree(held, pid, footwear, pickRules);
+  const { tree: pickable, hidden: offRoute } = await routableFor(get, held, pid, pickRules, productIsFootwear);
   const hidden = [...heldHidden, ...offRoute];
   // `singles`: this product's lone pieces at shops and hubs, from the cells just read (no extra read) — the nightly
   // sweep hands them to the daily shelf-check list (scripts/online/shelf-checks.mjs).

@@ -118,10 +118,11 @@ export const OTHER_ROUTE_LOCATIONS = Object.freeze(["marathon-pe", "trophy", "hu
  * One product's stock tree without the cells no route picks from. PURE.
  * → { tree, hidden: [{ loc, sizeKey, qty, why: "unroutable" }] }; `tree` is the input itself when nothing is hidden.
  */
-export function routableTree(tree, pid, footwear, rules = rulesFrom(null)) {
+export function routableTree(tree, pid, footwear, rules = rulesFrom(null), { centralOff = false } = {}) {
   const hidden = [];
   if (!tree || !rules?.routableOnly || (footwear !== true && footwear !== false)) return { tree, hidden };
-  const allowed = new Set(footwear ? FOOTWEAR_ROUTE_LOCATIONS : OTHER_ROUTE_LOCATIONS);
+  // Central is a route step only while the router may use it (/config/onlineOrders/routing/centralOff, routing.mjs).
+  const allowed = new Set((footwear ? FOOTWEAR_ROUTE_LOCATIONS : OTHER_ROUTE_LOCATIONS).filter((l) => !(centralOff && l === "central")));
   const out = {};
   for (const [loc, perProduct] of Object.entries(tree)) {
     const cells = perProduct?.[pid];
@@ -135,6 +136,33 @@ export function routableTree(tree, pid, footwear, rules = rulesFrom(null)) {
     out[loc] = { ...perProduct, [pid]: next };
   }
   return hidden.length ? { tree: out, hidden } : { tree, hidden };
+}
+
+export const CENTRAL_OFF_PATH = "config/onlineOrders/routing/centralOff";
+let centralOffCache = null; // { at, off } — read at most once a minute per process, like the rules
+/** The router's Central switch; unreadable → false (Central counted, today's behaviour). */
+export async function readCentralOff(get, nowMs = Date.now()) {
+  if (centralOffCache && nowMs - centralOffCache.at < 60e3) return centralOffCache.off;
+  let off = false;
+  try {
+    off = (await get(CENTRAL_OFF_PATH)) === true;
+  } catch {
+    off = false;
+  }
+  centralOffCache = { at: nowMs, off };
+  return off;
+}
+export function forgetCentralOff() { centralOffCache = null; }
+
+/**
+ * THE ONE PLACE both website push paths (inventorySync.mjs desiredFor and reconcile.mjs's publish/relist) leave out the
+ * shelves no route picks, so the two can never disagree (architect review of PR #1048, 1).
+ * → { tree, hidden }
+ */
+export async function routableFor(get, tree, pid, rules, isFootwear, nowMs = Date.now()) {
+  if (!rules?.routableOnly) return { tree, hidden: [] };
+  const [footwear, centralOff] = await Promise.all([readFootwear(get, pid, isFootwear), readCentralOff(get, nowMs)]);
+  return routableTree(tree, pid, footwear, rules, { centralOff });
 }
 
 /** Is the product footwear? Two tiny exact reads (categoryKey, category); a failed read → null (fail open). */

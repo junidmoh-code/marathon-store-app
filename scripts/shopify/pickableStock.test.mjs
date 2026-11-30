@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   CELL_HOLDS_PATH, PICKABLE_CONFIG_PATH, cellQty, cellStampMs, holdStands, rulesFrom, pickableTree, cellHeld, holdRow, oldSingleSizes, OLD_SINGLE_DEFAULT, SHOP_LOCATIONS, PIPELINE_UNKNOWN, readPipeline,
-  readPickableRules, readCellHolds, forgetPickableRules, routableTree, readFootwear, FOOTWEAR_ROUTE_LOCATIONS, OTHER_ROUTE_LOCATIONS,
+  readPickableRules, readCellHolds, forgetPickableRules, routableTree, readFootwear, FOOTWEAR_ROUTE_LOCATIONS, OTHER_ROUTE_LOCATIONS, routableFor, forgetCentralOff, CENTRAL_OFF_PATH,
 } from "./pickableStock.mjs";
 import { routeFor } from "./onlineOrders/routing.mjs";
 import { networkTotals } from "./inventory.mjs";
@@ -256,6 +256,16 @@ describe("routableTree — only shelves a route can pick (30 Nov 2026)", () => {
     const { tree: out } = routableTree(t, "P", true);
     expect(t["marathon-pe"].P[7].qty).toBe(1);
     expect(out["marathon-pe"].P[7].updatedAt).toBe(t["marathon-pe"].P[7].updatedAt);
+  });
+  it("Central follows the router's switch: centralOff → Central not counted either", async () => {
+    const { tree: out } = routableTree(tree(), "P", true, rulesFrom(null), { centralOff: true });
+    expect(networkTotals(out, "P", ["7", "8"])).toEqual({ 7: 1, 8: 3 });
+    forgetCentralOff();
+    const get = async (p) => (p === CENTRAL_OFF_PATH ? true : p.endsWith("category") ? "Footwear" : null);
+    const r = await routableFor(get, tree(), "P", rulesFrom(null), (x) => x.category === "Footwear", 1);
+    expect(networkTotals(r.tree, "P", ["7", "8"])).toEqual({ 7: 1, 8: 3 });
+    forgetCentralOff();
+    expect((await routableFor(get, tree(), "P", rulesFrom({ unroutableOff: true }), () => true, 2)).tree).toEqual(tree());
   });
   it("readFootwear: two exact reads; nothing on record or a failed read → null", async () => {
     const isF = (p) => p.categoryKey === "footwear" || p.category === "Footwear";
