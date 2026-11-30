@@ -171,11 +171,11 @@ function locationPolicyFor(config, categoryKey, dest) {
     sizes: null, carriedOnly: carriedOnlyOf(loc), source: eff.source, groupKey: eff.groupKey };
 }
 
-// policy-resolve.cjs carriedOnlyOf — present-and-not-false gates; absent or
-// explicit false is unscoped (garbled leans toward the fewer-products side).
+// policy-resolve.cjs carriedOnlyOf — EVERY leg is carried-only since Junid's
+// 30 Nov 2026 rule (a new product is never requested automatically anywhere;
+// it goes where it is Solved). The stored flag no longer widens anything.
 function carriedOnlyOf(locEntry) {
-  return isObj(locEntry)
-    && locEntry.carriedOnly !== undefined && locEntry.carriedOnly !== false;
+  return isObj(locEntry);
 }
 
 // refill-engine.cjs:405 — including the carriedOnly carriage-scope gate: an
@@ -324,6 +324,10 @@ export function resolveTarget({ targets, config, products, stock, network }, des
   if (concreteDivisionPolicy(config) && hub3Refuses(dest, products?.[pid])) return null;
   const explicit = targets?.[dest]?.[pid]?.[engineSizeKey(size)];
   if (explicit && typeof explicit.target === "number") {
+    // refill-engine.cjs placedAt (Junid, 30 Nov 2026): a positive row arms
+    // only a product the location holds a cell for. This screen reads raw
+    // stock and has no seats node, so the cell alone answers. A 0 row is a stop.
+    if (num(explicit.target) > 0 && !storeCarries(stock, dest, pid)) return null;
     const rp = explicit.reorderPoint;
     return {
       target: num(explicit.target),
@@ -358,6 +362,8 @@ export function resolveTarget({ targets, config, products, stock, network }, des
     const cfNet = network || SEED_REGISTRY;
     const cfN = centralFedPerSize(config, cfNet, dest);
     if (cfN !== null && centralFedIsClothing(products?.[pid]) && autoRouteAllowed(cfNet, "central", dest)) {
+      // Carried products only, as the engine (Junid, 30 Nov 2026).
+      if (!storeCarries(stock, dest, pid)) return null;
       const key = size === null || size === undefined || String(size).trim() === "" ? "_" : String(size);
       return centralFedSizes(products[pid]).includes(key) ? centralFedTarget(cfN) : null;
     }

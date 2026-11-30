@@ -9,6 +9,12 @@
 // Hub 3 / shop policy, seats, open Section 1 work). Whatever that division does,
 // the Marathon slice of the plan must not move — the division pulls on Central
 // through the same gate, but only ever after Marathon's destinations were dealt.
+// RE-RECORDED 30 Nov 2026 (Junid: a new product is never requested
+// automatically — every category-policy leg carried-only, an explicit row arms
+// only a placed product). Replayed old-vs-new uncapped before re-recording:
+// every dropped intent was for a product with no cell at that destination;
+// the only additions were Hub 2 pass-through legs FOR a placed shop and, under
+// the cap, placed products the freed room let in. No placed product lost one.
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");

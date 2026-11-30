@@ -64,7 +64,14 @@ const networkRegistry = require("./network-registry.cjs");
 // shelf is written to zero; and the reverse, when the piece turns up after all.
 // Each is ONE cell and one unit, a movement type of its own so the ledger says
 // what happened; the cell says "adjustment" (see cellLastType).
-const ADMITTED_TYPES = new Set(["transfer_in", "adjustment", "refusal_writeoff", "return", "web_not_found", "web_found"]);
+//
+// transfer_out (Junid, 30 Nov 2026 — scripts/reverse-unsolved-hub2-bags.mjs):
+// the reversal of a Central → Hub 2 refill for a new bag nobody Solved to
+// Hub 2 sends the units back the way they came — Hub 2 −qty, Central +qty —
+// the server twin of the client's undo shape (clothing_cr_undo is a
+// transfer_out back to the hub). The client writer's transfer_out moves
+// exactly transfer_in's two legs, so this one does too.
+const ADMITTED_TYPES = new Set(["transfer_in", "transfer_out", "adjustment", "refusal_writeoff", "return", "web_not_found", "web_found"]);
 
 const emptyLink = (link) => ({ orderId: null, transferId: null, refillId: null, saleId: null, deviceId: null, ...(link || {}) });
 const read = async (db, path) => (await db.ref(path).once("value")).val();
@@ -100,6 +107,7 @@ function cellDeltas(m) {
   const qty = Number(m.qty);
   switch (m.type) {
     // negative leg FIRST — see the header
+    case "transfer_out":
     case "transfer_in": return m.from && m.to ? [{ loc: m.from, delta: -qty }, { loc: m.to, delta: +qty }] : null;
     case "adjustment": return m.to ? [{ loc: m.to, delta: +qty }] : (m.from ? [{ loc: m.from, delta: -qty }] : null);
     case "refusal_writeoff": return m.from && !m.to ? [{ loc: m.from, delta: -qty }] : null;

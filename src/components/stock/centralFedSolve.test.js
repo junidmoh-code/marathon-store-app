@@ -82,10 +82,15 @@ describe("the DIRECT first batch", () => {
 });
 
 describe("targets: N of every declared size at Concrete", () => {
-  const ctx = (config, network) => ({ targets: {}, config, products: { tee: TEE, shoe: SHOE }, stock: {}, network });
+  // Placed at Concrete (a cell) — central-fed answers only for a carried
+  // product since 30 Nov 2026 (Junid: a new product is never requested
+  // automatically). The uncarried case is pinned below.
+  const PLACED = { concrete: { tee: { M: { qty: 0 } }, shoe: { 8: { qty: 0 } } }, "marathon-pine": { tee: { M: { qty: 0 } } } };
+  const ctx = (config, network) => ({ targets: {}, config, products: { tee: TEE, shoe: SHOE }, stock: PLACED, network });
   it("with the registry and the setting: 4 for every declared size, nothing for an undeclared one", () => {
     for (const sz of TEE.sizes) expect(resolveTarget(ctx(ON, NET), "concrete", "tee", sz)).toMatchObject({ target: 4, minQty: 3, source: "central_fed" });
     expect(resolveTarget(ctx(ON, NET), "concrete", "tee", "XS")).toBe(null);
+    expect(resolveTarget({ ...ctx(ON, NET), stock: {} }, "concrete", "tee", "M")).toBe(null);
   });
   it("without the setting: unchanged; Pine and sneakers unaffected (with no registry the SEED answers — every caller agrees with the engine)", () => {
     expect(resolveTarget(ctx(ON, undefined), "concrete", "tee", "M")?.source).toBe("central_fed");
@@ -153,7 +158,7 @@ describe("Source: Central's \"no\" to a DIRECT first batch", () => {
 });
 
 describe("resolveTarget agrees with the engine in every caller (review fix)", () => {
-  const ctx = (extra = {}) => ({ targets: {}, config: ON, products: { tee: TEE }, stock: {}, ...extra });
+  const ctx = (extra = {}) => ({ targets: {}, config: ON, products: { tee: TEE }, stock: { concrete: { tee: { M: { qty: 0 } } } }, ...extra });
   it("with NO registry handed in, the seed answers: Concrete clothing is N per declared size", () => {
     expect(resolveTarget(ctx(), "concrete", "tee", "M")).toMatchObject({ target: 4, source: "central_fed" });
   });

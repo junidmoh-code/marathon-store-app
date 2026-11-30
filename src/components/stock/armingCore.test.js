@@ -195,12 +195,12 @@ describe("the NOT SEATED flag", () => {
   // An UNSCOPED leg — no carriedOnly — arms a hub that holds no cell at all.
   const unscoped = cfg({ hub1: sizeLeg(["8", "9"]), hub2: sizeLeg(["8", "9"]) });
 
-  it("flags a hub the engine arms with nothing on the shelf", () => {
+  it("can no longer fire: since 30 Nov 2026 an unscoped leg arms nothing at a hub with nothing on the shelf (Junid: a new product is never requested automatically)", () => {
     const c = ctxOf({ config: unscoped, stock: { trophy: { p1: { 8: cell(4) } } } });
     const h1 = hubArming(c, HUB1, "p1");
-    expect(h1.armed).toBe(true);
+    expect(h1.armed).toBe(false);
     expect(h1.hasCell).toBe(false);
-    expect(flagsFor(h1, hubArming(c, HUB2, "p1"))).toContain(FLAG.NOT_SEATED);
+    expect(flagsFor(h1, hubArming(c, HUB2, "p1"))).not.toContain(FLAG.NOT_SEATED);
   });
 
   it("does not flag a hub that carries the line and is merely sold out", () => {
