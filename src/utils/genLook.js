@@ -92,3 +92,44 @@ export function concreteBlockFor(readiness, need) {
   const what = need === "bag" ? "the bag on the plinth photo on House Styles › Concrete › Bags" : need === "set" ? "the black tracksuit photo on House Styles › Concrete › Clothing" : "the pink pants photo on House Styles › Concrete › Clothing";
   return `${PLATE_LABEL[need]} is not approved yet — upload ${what}, then approve the plate.`;
 }
+
+/**
+ * Concrete is clothing only (its plates are garment plates). A Black Friday row carries `kind`; a New Arrivals
+ * item carries `division` ("clothing" | "footwear"); a product record carries `category` / `productType`. Pure.
+ */
+export function isClothingProduct(p) {
+  if (!p || typeof p !== "object") return false;
+  if (typeof p.kind === "string" && p.kind) return p.kind === "clothing";
+  if (p.division === "clothing" || p.division === "footwear") return p.division === "clothing";
+  return p.category === "Clothing" || p.productType === "clothing";
+}
+
+/** The chooser's starting choice: the house the product's last photo was made in, else its division. Pure. */
+export const startLookFor = (p) => (p && (p.houseStyle === LOOK_CONCRETE || p.houseStyle === LOOK_MARATHON) ? p.houseStyle : defaultLookFor(p));
+
+/** Said when a non-clothing product is made in Marathon without asking. */
+export const MARATHON_ONLY_NOTE = "Concrete is for clothing and bags only — made in Marathon";
+
+/**
+ * Can this product be made in Concrete? Garments (PLATE-SINGLE / PLATE-SET) and bags (PLATE-BAG); footwear and
+ * everything else is Marathon. The plate it needs decides (concretePlateNeed); with no catalogue key, the garment
+ * rule (isClothingProduct). Pure.
+ */
+export function concreteCapable(p) {
+  const need = concretePlateNeed(p && p.product && typeof p.product === "object" ? { ...p.product, ...p, categoryKey: p.categoryKey || p.product.categoryKey } : p);
+  if (need === "single" || need === "set" || need === "bag") return true;
+  if (need === "footwear") return false;
+  return isClothingProduct(p);
+}
+
+/** A generation failure in plain words for the card (never just "failed"). Pure. */
+export function plainFailure(reason) {
+  const r = String(reason || "").replace(/^No photo — /, "").trim();
+  if (!r) return "the photo could not be made (no reason was recorded)";
+  if (/PLATE-(SINGLE|SET) is not approved yet|no approved plate/i.test(r)) return "Concrete has no background plate yet — upload the Concrete reference photos on House Styles and approve the plates";
+  if (/has no Concrete plate|clothing plates only/i.test(r)) return "Concrete is for clothing only — choose Marathon for this product";
+  if (/prepaid credit has run out|402/i.test(r)) return "the Gemini credit has run out — top it up, then tap again";
+  if (/busy|429|503|overloaded/i.test(r)) return "the photo service was busy — tap again";
+  if (/paused/i.test(r)) return "generation is paused on the New Arrivals card";
+  return r.length > 160 ? `${r.slice(0, 157)}…` : r;
+}

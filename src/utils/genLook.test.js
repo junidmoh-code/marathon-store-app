@@ -59,3 +59,27 @@ describe("the Marathon | Concrete look", () => {
     expect(buildGenerateRequest({ productId: "p1" })).toEqual(buildGenerateRequest({ productId: "p1", look: "marathon" }));
   });
 });
+
+import { isClothingProduct, startLookFor, plainFailure } from "./genLook";
+describe("per-product house style helpers", () => {
+  it("clothing only for Concrete", () => {
+    expect(isClothingProduct({ kind: "clothing" })).toBe(true);
+    expect(isClothingProduct({ kind: "sneakers" })).toBe(false);
+    expect(isClothingProduct({ division: "clothing" })).toBe(true);
+    expect(isClothingProduct({ division: "footwear" })).toBe(false);
+    expect(isClothingProduct({ category: "Clothing" })).toBe(true);
+    expect(isClothingProduct({ category: "Footwear" })).toBe(false);
+    expect(isClothingProduct(null)).toBe(false);
+  });
+  it("starts on the last house used, else the division", () => {
+    expect(startLookFor({ houseStyle: "concrete" })).toBe("concrete");
+    expect(startLookFor({ houseStyle: "marathon", concreteProduct: true })).toBe("marathon");
+    expect(startLookFor({ concreteProduct: true })).toBe("concrete");
+    expect(startLookFor({})).toBe("marathon");
+  });
+  it("plain failure words", () => {
+    expect(plainFailure("No photo — the photo service is busy — tap again")).toBe("the photo service was busy — tap again");
+    expect(plainFailure("")).toMatch(/no reason/);
+    expect(plainFailure("this category has no Concrete plate (one-piece clothing and sets only)")).toMatch(/clothing only/);
+  });
+});

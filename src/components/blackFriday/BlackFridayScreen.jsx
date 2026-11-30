@@ -26,7 +26,7 @@ import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } fr
 import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor } from "./cardState";
 import { serverNowMs } from "../../utils/serverTime";
 import { useLookAsk } from "../shared/LookAsk";
-import { defaultLookFor, concretePlateNeed, defaultLookForAll, LOOK_LABEL } from "../../utils/genLook";
+import { startLookFor, defaultLookForAll, concreteCapable, MARATHON_ONLY_NOTE, plainFailure, LOOK_LABEL, concretePlateNeed } from "../../utils/genLook";
 import { FONT, BG, GLASS, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue } from "../stock/ui";
 
 // THE CARD STAYS ALIVE ON JUNID'S IPHONE (21 Nov 2026). iOS throws away a background tab that holds too much
@@ -279,7 +279,7 @@ function Row({ r, busy, gen, on, selectMode, selected }) {
         {r.uploadedAt && <div data-testid={`uploaded-${r.pid}`} style={{ fontSize: 11, color: GRAY }}>Uploaded {dayLabel(r.uploadedAt)}</div>}
         <div style={{ fontSize: 11, color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.sizes}</div>
         {r.changedSinceApproval && <div style={{ fontSize: 11, color: AMBER }}>Photo changed — approve again</div>}
-        {r.failed && !gen && !r.generating && r.tab !== "approved" && <button data-testid={`failed-${r.pid}`} onClick={(e) => { e.stopPropagation(); on.generate(r); }} title={r.failed.reason} style={{ background: "none", border: "none", padding: 0, color: RED, fontSize: 11, textAlign: "left", cursor: "pointer", textDecoration: "underline" }}>{r.failed.aiRejected ? "AI photo rejected — app photo used · tap to retry" : "Failed, tap to retry"}</button>}
+        {r.failed && !gen && !r.generating && r.tab !== "approved" && <button data-testid={`failed-${r.pid}`} onClick={(e) => { e.stopPropagation(); on.generate(r); }} title={r.failed.reason} style={{ background: "none", border: "none", padding: 0, color: RED, fontSize: 11, textAlign: "left", cursor: "pointer", textDecoration: "underline" }}>{r.failed.aiRejected ? "AI photo rejected — app photo used · tap to retry" : `Failed: ${plainFailure(r.failed.reason)} · tap to retry`}</button>}
         {r.postedN > 0 ? <div data-testid={`posted-${r.pid}`} style={{ fontSize: 11, color: GREEN }}>Posted {r.postedN}× · last {dayLabel(r.postedLast)}{r.postedGroupsN ? ` · ${r.postedGroupsN} group${r.postedGroupsN === 1 ? "" : "s"}` : ""}{Array.isArray(r.postedGroups) && r.postedGroups.length ? <span data-testid={`posted-groups-${r.pid}`} style={{ display: "block", color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.postedGroups.join(", ")}</span> : null}</div>
           : r.posted ? <div style={{ fontSize: 11, color: GREEN }}>Posted</div> : null}
         {/* The send in flight, beside the history (a Repost being sent keeps its "Posted n×" line). */}
@@ -947,7 +947,11 @@ export default function BlackFridayScreen({ api, onExit }) {
   useEffect(() => () => { flushSel(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // look: chosen once for a bulk batch; a single tap (row button, Failed-retry, long-press sheet) asks here.
   const generate = async (r, chosen) => {
-    const look = chosen || (await askLook({ defaultLook: defaultLookFor(r), name: r.name, need: concretePlateNeed(r) }));
+    // Concrete is clothing only: anything else is made in Marathon straight away, and the card says so.
+    const clothing = concreteCapable(r);
+    if (!clothing) setNote(`${r.name}: ${MARATHON_ONLY_NOTE}.`);
+    // Regenerate starts on the house the product last used; a first Generate on its division.
+    const look = !clothing ? "marathon" : chosen || (await askLook({ defaultLook: startLookFor(r), name: r.name, need: concretePlateNeed(r) }));
     if (!look) { setGens((x) => { if (x[r.pid] !== "Queued…") return x; const n = { ...x }; delete n[r.pid]; return n; }); return; }
     setGens((x) => ({ ...x, [r.pid]: "Starting…" }));
     // A New Arrival's photo is made by New Arrivals' own studio, on the New Arrivals item.
@@ -1065,12 +1069,13 @@ export default function BlackFridayScreen({ api, onExit }) {
     // Never the same product twice: skip any already queued or being made.
     const queue = picked.filter((r) => !gens[r.pid] && !r.generating);
     if (!queue.length) return;
-    // One question for the whole batch.
-    const look = await askLook({ defaultLook: defaultLookForAll(queue), count: queue.length });
+    // One question for the whole batch (none when nothing in it is clothing: all Marathon).
+    const clothes = queue.filter(concreteCapable);
+    const look = clothes.length ? await askLook({ defaultLook: clothes.every((x) => startLookFor(x) === "concrete") ? "concrete" : defaultLookForAll(clothes), count: queue.length }) : "marathon";
     if (!look) return;
     clearSel();
     setGens((g) => ({ ...g, ...Object.fromEntries(queue.map((r) => [r.pid, "Queued…"])) }));
-    const worker = async () => { while (queue.length) { await generate(queue.shift(), look); } };
+    const worker = async () => { while (queue.length) { const x = queue.shift(); await generate(x, concreteCapable(x) ? look : "marathon"); } };
     await Promise.all([worker(), worker()]);
   };
 

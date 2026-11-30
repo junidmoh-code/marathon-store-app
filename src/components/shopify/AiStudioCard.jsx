@@ -37,7 +37,7 @@ import { functions } from "../../firebase";
 import { FONT, GRAY, RED, AMBER, BLUE_L, GREEN, bBlue, bGray, bGreen, tabOn, tabOff, input as inputStyle } from "../stock/ui";
 import { uploadPublishPhoto } from "./photoTools";
 import { useLookAsk } from "../shared/LookAsk";
-import { defaultLookFor, concretePlateNeed, LOOK_LABEL } from "../../utils/genLook";
+import { startLookFor, concreteCapable, MARATHON_ONLY_NOTE, LOOK_LABEL, concretePlateNeed } from "../../utils/genLook";
 import { concretePlateStatus } from "../../utils/concretePlateStatus";
 import { sha256OfBlob } from "./sha256";
 import { APP_STORAGE_PREFIX } from "./shopifyPublishStore";
@@ -172,7 +172,9 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
       setErr("A re-shoot for this product is already running — wait for it rather than paying for a second one.");
       return;
     }
-    const look = await askLook({ defaultLook: defaultLookFor(product), name: product.name, need: concretePlateNeed(product) });
+    const clothing = concreteCapable(product);
+    const look = clothing ? await askLook({ defaultLook: startLookFor(lastLook ? { ...product, houseStyle: lastLook } : product), name: product.name, need: concretePlateNeed(product) }) : "marathon";
+    if (!clothing) setMsg(`${MARATHON_ONLY_NOTE}.`);
     if (!look || runningRef.current || inFlight.has(product.id)) return;
     setLastLook(look);
     runningRef.current = true;

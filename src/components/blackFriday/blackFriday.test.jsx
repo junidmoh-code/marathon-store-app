@@ -6,7 +6,7 @@ import TestRenderer, { act } from "react-test-renderer";
 import BlackFridayScreen, { rowActions, shownId, webLabel, applyRow, countKeys, fromHead, isApprovedTab } from "./BlackFridayScreen";
 import { isUpdateBusy } from "../../update/updateChecker";
 // Every Generate asks Marathon or Concrete first (src/components/shared/LookAsk.jsx).
-const pickLook = (r, look = "marathon") => act(async () => { r.root.findByProps({ "data-testid": `look-ask-${look}` }).props.onClick(); });
+const pickLook = (r, look = "marathon") => act(async () => { const b = r.root.findAllByProps({ "data-testid": `look-ask-${look}` }); if (b.length) b[0].props.onClick(); });
 
 const row = (pid, qty, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qty, sizes: "M-XL", kind: "clothing", big: qty >= 30, na: false, photo: `https://x/${pid}.jpg`, shown: `https://x/${pid}.jpg`,
   use: "current", genId: null, generatedUrl: null, generations: 0, generating: false, styleApproved: true, tab: "review", changedSinceApproval: false, posted: null, ...over });
@@ -303,7 +303,7 @@ describe("Black Friday card v3", () => {
   it("a failed generation says 'Failed, tap to retry', and the tap generates again", async () => {
     const api = fakeApi({ list: vi.fn(async () => view({ review: [row("a", 45, { failed: { at: 1, reason: "echo" } })] })) });
     const r = await mount(api);
-    expect(text(byId(r, "failed-a"))).toBe("Failed, tap to retry");
+    expect(text(byId(r, "failed-a"))).toMatch(/^Failed: .* · tap to retry$/);
     await act(async () => { byId(r, "failed-a").props.onClick({ stopPropagation() {} }); });
     await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await flush();
@@ -714,5 +714,60 @@ describe("Black Friday card: Marathon | Concrete asked at every Generate (Junid,
   it("links to House Styles", async () => {
     const r = await mount(fakeApi());
     expect(byId(r, "house-styles-link").props.href).toBe("#house-styles");
+  });
+});
+
+describe("Black Friday card: per-product house style (Junid, 30 Nov 2026, second brief)", () => {
+  it("no LOOK switch at the top", async () => {
+    const r = await mount(fakeApi());
+    expect(has(r, "look-chooser")).toBe(false);
+  });
+  it("Regenerate starts on the house the product last used (Concrete), a first Generate on its division (Marathon)", async () => {
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("g", 40, { generations: 1, use: "generated", shownFrom: "ai", houseStyle: "concrete" }), row("h", 40)] })) });
+    const r = await mount(api);
+    await act(async () => { byId(r, "generate-g").props.onClick(); });
+    expect(byId(r, "look-ask-concrete").props["aria-pressed"]).toBe(true);
+    await pickLook(r, "concrete"); await flush();
+    expect(api.generate.mock.calls[0][2].look).toBe("concrete");
+    await act(async () => { byId(r, "generate-h").props.onClick(); });
+    expect(byId(r, "look-ask-marathon").props["aria-pressed"]).toBe(true);
+    await pickLook(r, "marathon"); await flush();
+    expect(api.generate.mock.calls[1][2].look).toBe("marathon");
+  });
+  it("a non-clothing product is made in Marathon straight away, and the card says so", async () => {
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("s", 40, { kind: "sneakers" })] })) });
+    const r = await mount(api);
+    await act(async () => { byId(r, "generate-s").props.onClick(); });
+    await flush();
+    expect(has(r, "look-ask")).toBe(false);
+    expect(api.generate.mock.calls[0][2].look).toBe("marathon");
+    expect(text(byId(r, "note"))).toContain("Concrete is for clothing only — made in Marathon");
+  });
+  it("bulk: one question for the batch; Concrete for the clothing, Marathon for the rest", async () => {
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("a", 45), row("b", 31), row("s", 30, { kind: "sneakers" })] })) });
+    const r = await mount(api);
+    await act(async () => { byId(r, "select-toggle").props.onClick(); });
+    for (const p of ["a", "b", "s"]) await act(async () => { byId(r, `row-${p}`).props.onClick(); });
+    await act(async () => { byId(r, "bulk-generate").props.onClick(); });
+    expect(text(byId(r, "look-ask"))).toMatch(/for 3 photos/);
+    await pickLook(r, "concrete");
+    await flush(); await flush(); await flush();
+    expect(Object.fromEntries(api.generate.mock.calls.map((c) => [c[0], c[2].look]))).toEqual({ a: "concrete", b: "concrete", s: "marathon" });
+  });
+  it("bulk Marathon: every product Marathon, asked once", async () => {
+    const api = fakeApi();
+    const r = await mount(api);
+    await act(async () => { byId(r, "select-toggle").props.onClick(); });
+    await act(async () => { byId(r, "row-a").props.onClick(); });
+    await act(async () => { byId(r, "row-b").props.onClick(); });
+    await act(async () => { byId(r, "bulk-generate").props.onClick(); });
+    await pickLook(r, "marathon");
+    await flush(); await flush();
+    expect(api.generate.mock.calls.map((c) => c[2].look)).toEqual(["marathon", "marathon"]);
+  });
+  it("a failure says why in plain words", async () => {
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("f", 40, { failed: { at: 1, reason: "Concrete's PLATE-SINGLE is not approved yet — make and approve it on House Style" } })] })) });
+    const r = await mount(api);
+    expect(text(byId(r, "failed-f"))).toBe("Failed: Concrete has no background plate yet — upload the Concrete reference photos on House Styles and approve the plates · tap to retry");
   });
 });
