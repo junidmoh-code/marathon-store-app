@@ -165,7 +165,7 @@ export function routeLine({ qty, isFootwear, available = {}, risk = {}, central 
   for (const step of order) {
     const take = Math.min(remaining, units(available[step.locationId]));
     if (take > 0) {
-      pieces.push({ qty: take, locationId: step.locationId, status: step.status, why: whyHere(step, first, risk) });
+      pieces.push({ qty: take, locationId: step.locationId, status: step.status, why: whyHere(step, first, risk, available) });
       remaining -= take;
     }
     if (remaining === 0) return pieces;
@@ -174,10 +174,15 @@ export function routeLine({ qty, isFootwear, available = {}, risk = {}, central 
   return pieces;
 }
 
-function whyHere(step, first, risk) {
+function whyHere(step, first, risk, available = {}) {
   const notes = (loc) => (risk?.[loc]?.why || []).join(", ");
   if (step.pass === "central") return "last stop: no shop or hub on the chain shows it";
-  if (step.pass === "risky") return `only place on the chain with it; its count is doubtful (${notes(step.locationId)})`;
+  // "Only place" only when it is: a doubtful hub asked before a shop that also shows the pair (footwear: hubs first,
+  // 1 Dec 2026) says so instead (CodeRabbit on PR #1052).
+  if (step.pass === "risky") {
+    const elsewhere = Object.entries(available || {}).some(([loc, n]) => loc !== step.locationId && loc !== CENTRAL && units(n) > 0);
+    return elsewhere ? `${step.status === "pick" ? "a hub, asked before the shops' strips" : "first of the doubtful shelves on the chain"}; its count is doubtful (${notes(step.locationId)})` : `only place on the chain with it; its count is doubtful (${notes(step.locationId)})`;
+  }
   if (first && first.locationId !== step.locationId && risk?.[first.locationId]?.risky) return `trusted shelf, ahead of ${first.locationId} (${notes(first.locationId)})`;
   return "first on the chain with it";
 }
