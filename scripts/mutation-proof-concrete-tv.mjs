@@ -130,10 +130,14 @@ const MUTATIONS = [
 // mutation "killed" because the runner fell over.
 function suitePasses() {
   try {
-    execFileSync("npx", ["vitest", "run", ...TESTS], { cwd: ROOT, stdio: "pipe", timeout: 180_000, encoding: "utf8" });
+    execFileSync("npx", ["vitest", "run", ...TESTS], {
+      cwd: ROOT, stdio: "pipe", timeout: 180_000, encoding: "utf8",
+      env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },
+    });
     return true;
   } catch (e) {
-    const out = `${e.stdout || ""}\n${e.stderr || ""}`;
+    // ANSI colour stripped too, in case the environment forces it on.
+    const out = `${e.stdout || ""}\n${e.stderr || ""}`.replace(/\x1b\[[0-9;]*m/g, "");
     if (e.status === 1 && !e.signal && /Tests\s+\d+ failed/.test(out)) return false;
     console.error(`ABORT: the test run did not finish (status ${e.status}, signal ${e.signal || "none"}${e.code ? `, ${e.code}` : ""}).`);
     console.error(out.slice(-4000));

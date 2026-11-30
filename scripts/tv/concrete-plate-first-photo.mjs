@@ -47,6 +47,12 @@ export function planFirstPhoto(current, { id, url, path, thumbUrl, thumbPath }) 
   return update;
 }
 
+/** The id of the plate record an earlier run wrote, or null. */
+export function seededPhotoId(photos) {
+  const hit = Object.entries(photos && typeof photos === "object" ? photos : {}).find(([, p]) => p && p.seed === SEED_MARK);
+  return hit ? hit[0] : null;
+}
+
 /** Transaction body for `${CONCRETE_NODE}/defaultId`: take it only if empty. */
 export function claimDefault(id) {
   return (cur) => (cur ? undefined : id); // undefined aborts: leave his choice
@@ -80,7 +86,18 @@ async function run(admin, apply) {
   const fullToken = randomUUID();
   const thumbToken = randomUUID();
   const plan = planFirstPhoto(current, { id, url: urlFor(path, fullToken), path, thumbUrl: urlFor(thumbPath, thumbToken), thumbPath });
-  if (!plan) { console.log("The Concrete plate is already in the Concrete list — nothing to do."); return; }
+  if (!plan) {
+    // Already written. An earlier run may have stopped between the write and
+    // the default claim: finish that (it still never replaces a chosen default).
+    const seeded = seededPhotoId(current.photos);
+    if (!current.defaultId && seeded && apply) {
+      const claimed = await db.ref(`${CONCRETE_NODE}/defaultId`).transaction(claimDefault(seeded));
+      console.log(claimed.committed ? "The plate was already there; it is now the Concrete default." : "The plate was already there; kept the default already chosen.");
+    } else {
+      console.log(`The Concrete plate is already in the Concrete list${!current.defaultId && seeded ? " (re-run with --apply to make it the default)" : ""} — nothing to do.`);
+    }
+    return;
+  }
   console.log(`Concrete list has ${Object.keys(current.photos).length} photo(s); default "${current.defaultId}".`);
   console.log(`Would upload ${path} and ${thumbPath}, then update ${CONCRETE_NODE}:`);
   console.log(JSON.stringify(plan, null, 2));

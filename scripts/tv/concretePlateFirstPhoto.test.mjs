@@ -4,7 +4,7 @@
 // update, server timestamps resolved on write, and empty arrays / objects
 // deleted (RTDB never stores an empty child).
 import { describe, it, expect } from "vitest";
-import { planFirstPhoto, claimDefault, CONCRETE_NODE, SEED_MARK } from "./concrete-plate-first-photo.mjs";
+import { planFirstPhoto, claimDefault, seededPhotoId, CONCRETE_NODE, SEED_MARK } from "./concrete-plate-first-photo.mjs";
 
 function fakeDb(initial) {
   const root = JSON.parse(JSON.stringify(initial || {}));
@@ -64,6 +64,15 @@ describe("planFirstPhoto", () => {
     expect(claimDefault("c1")(null)).toBe("c1");
     expect(db.get(`${CONCRETE_NODE}/defaultId`)).toBe("j1");
     expect(Object.keys(db.get(`${CONCRETE_NODE}/photos`)).sort()).toEqual(["c1", "j1"]);
+  });
+  it("a re-run after an interrupted default claim can find the plate to finish it", () => {
+    const db = fakeDb({});
+    db.update(CONCRETE_NODE, planFirstPhoto({}, asset("c1")));        // written, claim never ran
+    const photos = db.get(`${CONCRETE_NODE}/photos`);
+    expect(planFirstPhoto({ photos, defaultId: "" }, asset("c2"))).toBeNull();
+    expect(seededPhotoId(photos)).toBe("c1");
+    expect(claimDefault("c1")(db.get(`${CONCRETE_NODE}/defaultId`) ?? null)).toBe("c1");
+    expect(seededPhotoId({ j1: { url: "u" } })).toBeNull();
   });
   it("the fake really drops empty children, like RTDB", () => {
     const db = fakeDb({});
