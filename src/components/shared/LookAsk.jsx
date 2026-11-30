@@ -2,14 +2,16 @@
 // Every Generate / Regenerate opens this small sheet: "Marathon" / "Concrete". It opens on the product's division
 // (defaultLookFor) — Junid always picks. A bulk Generate asks once for the batch. Cancel = nothing is generated.
 // If the Concrete plates are not made yet, Concrete says "Upload Concrete references first" and links House Styles.
+// One product (`need`: concretePlateNeed — "single" | "set" | "bag" | "footwear"): Concrete is blocked when the plate
+// it needs is not approved (e.g. a bag with no PLATE-BAG), saying what is missing.
 //
-//   const { ask, sheet } = useLookAsk({ plateStatus });   // plateStatus(): Promise<{ready,single,set}|null>
-//   const look = await ask({ defaultLook, count });        // "marathon" | "concrete" | null (cancelled)
+//   const { ask, sheet } = useLookAsk({ plateStatus });   // plateStatus(): Promise<{ready,single,set,bag}|null>
+//   const look = await ask({ defaultLook, count, need });  // "marathon" | "concrete" | null (cancelled)
 //   … render {sheet} once in the screen.
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { LOOKS, LOOK_LABEL, LOOK_HINT, lookOf } from "../../utils/genLook";
+import { LOOKS, LOOK_LABEL, LOOK_HINT, lookOf, concreteBlockFor, PLATE_LABEL } from "../../utils/genLook";
 
-export function LookSheet({ defaultLook, count = 1, name = null, plateStatus = null, onPick }) {
+export function LookSheet({ defaultLook, count = 1, name = null, need = null, plateStatus = null, onPick }) {
   const [plates, setPlates] = useState(undefined); // undefined = checking, null = unknown
   const [pick, setPick] = useState(lookOf(defaultLook));
   useEffect(() => {
@@ -18,7 +20,10 @@ export function LookSheet({ defaultLook, count = 1, name = null, plateStatus = n
     Promise.resolve().then(plateStatus).then((p) => { if (alive) setPlates(p || null); }, () => { if (alive) setPlates(null); });
     return () => { alive = false; };
   }, [plateStatus]);
-  const concreteBlocked = !!plates && plates.ready === false;
+  const noPlates = !!plates && plates.ready === false;
+  // This product's own plate (one product only): missing → Concrete is blocked with what is missing.
+  const needBlock = count <= 1 && !noPlates ? concreteBlockFor(plates, need) : null;
+  const concreteBlocked = noPlates || !!needBlock;
   useEffect(() => { if (concreteBlocked && pick === "concrete") setPick("marathon"); }, [concreteBlocked, pick]);
   return (
     <div data-testid="look-ask" role="dialog" aria-label="Choose the house style" onClick={() => onPick(null)}
@@ -40,19 +45,24 @@ export function LookSheet({ defaultLook, count = 1, name = null, plateStatus = n
                   background: blocked ? "rgba(255,255,255,.03)" : on ? (l === "concrete" ? "#E5E5E5" : "#4A7FFF") : "rgba(255,255,255,.06)",
                   color: blocked ? "rgba(255,255,255,.35)" : on ? (l === "concrete" ? "#000" : "#fff") : "#fff" }}>
                 {LOOK_LABEL[l]}
-                <span style={{ display: "block", fontSize: 10.5, fontWeight: 600, opacity: 0.75 }}>{checking ? "Checking the plates…" : blocked ? "Upload Concrete references first" : LOOK_HINT[l]}</span>
+                <span style={{ display: "block", fontSize: 10.5, fontWeight: 600, opacity: 0.75 }}>{checking ? "Checking the plates…" : blocked ? (needBlock && need === "footwear" ? "No footwear plate" : needBlock ? `${PLATE_LABEL[need]} not approved yet` : "Upload Concrete references first") : LOOK_HINT[l]}</span>
               </button>
             );
           })}
         </div>
-        {concreteBlocked && (
+        {noPlates && (
           <div data-testid="look-ask-no-plates" style={{ fontSize: 12, color: "#FBBF24", marginTop: 8 }}>
             Concrete has no approved plate yet. <a href="#house-styles/concrete" style={{ color: "#8FB0FF" }}>Upload Concrete references first</a> on House Styles.
           </div>
         )}
-        {plates && plates.ready && (!plates.single || !plates.set) && (
+        {needBlock && (
+          <div data-testid="look-ask-plate-missing" style={{ fontSize: 12, color: "#FBBF24", marginTop: 8 }}>
+            {needBlock}{need !== "footwear" && <> <a href="#house-styles/concrete" style={{ color: "#8FB0FF" }}>Open House Styles</a></>}
+          </div>
+        )}
+        {plates && plates.ready && !needBlock && (!plates.single || !plates.set || !plates.bag) && (
           <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.6)", marginTop: 8 }}>
-            {plates.single ? "PLATE-SET is not approved yet — two-piece sets are refused in Concrete." : "PLATE-SINGLE is not approved yet — one-piece items are refused in Concrete."}
+            {[!plates.single && "PLATE-SINGLE (one-piece items)", !plates.set && "PLATE-SET (two-piece sets)", !plates.bag && "PLATE-BAG (bags, caps, accessories)"].filter(Boolean).join(", ")} not approved yet — those are refused in Concrete.
           </div>
         )}
         <div style={{ fontSize: 11, color: "rgba(255,255,255,.45)", marginTop: 8 }}>Starts on the product's division ({LOOK_LABEL[lookOf(defaultLook)]}). Regenerate always starts from the original photo.</div>
@@ -62,14 +72,14 @@ export function LookSheet({ defaultLook, count = 1, name = null, plateStatus = n
   );
 }
 
-/** { ask, sheet }: ask({ defaultLook, count, name }) → Promise<"marathon" | "concrete" | null>. */
+/** { ask, sheet }: ask({ defaultLook, count, name, need }) → Promise<"marathon" | "concrete" | null>. */
 export function useLookAsk({ plateStatus = null } = {}) {
   const [req, setReq] = useState(null);
   const reqRef = useRef(null);
   const seq = useRef(0);
   const ask = useCallback((opts = {}) => new Promise((resolve) => {
     if (reqRef.current) reqRef.current.resolve(null); // a second ask replaces the first (the first is cancelled)
-    const r = { id: (seq.current += 1), defaultLook: lookOf(opts.defaultLook), count: Number(opts.count) || 1, name: opts.name || null, resolve };
+    const r = { id: (seq.current += 1), defaultLook: lookOf(opts.defaultLook), count: Number(opts.count) || 1, name: opts.name || null, need: opts.need || null, resolve };
     reqRef.current = r;
     setReq(r);
   }), []);
@@ -82,6 +92,6 @@ export function useLookAsk({ plateStatus = null } = {}) {
   // Leaving the screen with the sheet open: nothing is generated.
   useEffect(() => () => { if (reqRef.current) { reqRef.current.resolve(null); reqRef.current = null; } }, []);
   // keyed per request: a request that replaces another opens fresh, on its own default.
-  const sheet = req ? <LookSheet key={req.id} defaultLook={req.defaultLook} count={req.count} name={req.name} plateStatus={plateStatus} onPick={onPick} /> : null;
+  const sheet = req ? <LookSheet key={req.id} defaultLook={req.defaultLook} count={req.count} name={req.name} need={req.need} plateStatus={plateStatus} onPick={onPick} /> : null;
   return { ask, sheet };
 }

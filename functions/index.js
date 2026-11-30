@@ -3056,7 +3056,8 @@ exports.generateProductPhotos = onCall(
     // Banana Pro, engine override ignored). Anything else = the classic white-bg
     // pipeline, byte-for-byte unchanged.
     // style:"concrete" (Junid, 30 Nov 2026) = the fixed Concrete plate: Gemini steams the garment onto white and
-    // code hangs it on the approved plate (concretePlates/forProduct.cjs) — clothing only.
+    // code hangs it on the approved plate (concretePlates/forProduct.cjs) — clothing; bags, caps and accessories are
+    // cleaned onto white and stood on PLATE-BAG's plinth (newArrivals/studio/concrete.mjs).
     const style = data.style === "house" ? "house" : data.style === "concrete" ? "concrete" : "white";
     // Optional per-run instruction (the studio "regenerate note" / fix chips) — a
     // short, sanitised hint appended to the prompt so the engine knows what to fix.

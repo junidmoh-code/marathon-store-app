@@ -34,16 +34,69 @@ export const CONCRETE_VERSION = "concrete-plate-2026-11-30.1";
 export const PLATE_PROMPT_VERSION = "concrete-plate-make-2026-11-30.1";
 
 export const PLATES = Object.freeze({
-  single: { label: "PLATE-SINGLE", what: "the single vertical post with one wooden hanger", pieces: 1, from: "the pink pants photo" },
-  set: { label: "PLATE-SET", what: "the T-bar with two wooden hangers", pieces: 2, from: "the black tracksuit photo" },
+  single: { label: "PLATE-SINGLE", what: "the single vertical post with one wooden hanger", pieces: 1, from: "the pink pants photo", groups: ["clothing"] },
+  set: { label: "PLATE-SET", what: "the T-bar with two wooden hangers", pieces: 2, from: "the black tracksuit photo", groups: ["clothing"] },
+  // PLATE-BAG (Junid, 30 Nov 2026): the bag stands centred on a raw concrete cube plinth in front of the same grey
+  // concrete wall. Caps, beanies and every other accessory stand on it too until their own plate exists.
+  bag: { label: "PLATE-BAG", what: "the raw concrete cube plinth in front of the grey concrete wall", pieces: 1, from: "the bag on the plinth photo", stand: true, groups: ["bags", "caps", "accessories"] },
+  // A future own plate for a group is one more entry here, e.g.
+  //   caps: { label: "PLATE-CAPS", …, pieces: 1, stand: true, groups: ["caps"] }
+  // and the products of that group use it as soon as it is approved (plateCandidates), else PLATE-BAG.
 });
 export const PLATE_KEYS = Object.freeze(Object.keys(PLATES));
 /** The plate for a framing kind: a two-piece set → "set", everything else → "single". Pure. */
 export const plateFor = (kind) => (kind === "twopiece" ? "set" : "single");
 
+// ── WHICH PLATE A PRODUCT STANDS ON ─────────────────────────────────────────
+// The app's accessory category keys (src/utils/productTaxonomy.js; visors, wallets and "accessories" kept for the
+// records that carry them) → the House Styles group whose plate they would have of their own.
+export const STANDING_GROUP = Object.freeze({
+  bags: "bags",
+  "caps-beanies": "caps", "fitted-caps": "caps", visors: "caps",
+  sunglasses: "accessories", belts: "accessories", wallets: "accessories", perfumes: "accessories", watches: "accessories",
+  "chains-bracelets": "accessories", gloves: "accessories", accessories: "accessories",
+});
+export const STANDING_KEYS = Object.freeze(Object.keys(STANDING_GROUP));
+// The plate a group would use of its own (only bags' exists today), else PLATE-BAG.
+const OWN_PLATE = Object.freeze({ bags: "bag", caps: "caps", accessories: "accessories" });
+
+/**
+ * The Concrete plate for a product: "single" | "set" | "bag", or a refusal { refused: "footwear" | "unknown" | "none",
+ * message } (nothing is generated). Clothing as before; accessories stand on PLATE-BAG. Pure.
+ */
+export function concretePlateFor(product) {
+  const key = String(product?.categoryKey || "").trim();
+  if (key && STANDING_GROUP[key]) return "bag";
+  const kind = kindFor(product || {});
+  if (kind === "single") return "single";
+  if (kind === "twopiece") return "set";
+  if (kind === UNKNOWN_FRAMING) return { refused: "unknown", message: "set this product's category first — Concrete needs to know if it is one piece or a set" };
+  if (kind === "footwear") return { refused: "footwear", message: "Concrete has no footwear plate — choose Marathon for this product" };
+  return { refused: "none", message: "this category has no Concrete plate (clothing, bags, caps and accessories only) — choose Marathon for this product" };
+}
+/** The House Styles group of a standing product ("bags" | "caps" | "accessories"), or null. Pure. */
+export const standingGroupFor = (product) => STANDING_GROUP[String(product?.categoryKey || "").trim()] || null;
+/**
+ * The plates to try, in order, for a product routed to `which`: a standing product's own group plate first (when
+ * that plate exists in PLATES), then PLATE-BAG. Clothing: just its plate. Pure.
+ */
+export function plateCandidates(which, product) {
+  if (which !== "bag") return [which];
+  const own = OWN_PLATE[standingGroupFor(product)];
+  return own && own !== "bag" && PLATES[own] ? [own, "bag"] : ["bag"];
+}
+
 // ── MAKING A PLATE (one Gemini call, once) ───────────────────────────────────
 export function platePrompt(which) {
   const p = PLATES[which];
+  if (p.stand) {
+    return [
+      `This is a photograph of a bag (a product) standing on a display plinth: ${p.what}. Make the SAME photograph with the bag removed — the empty plinth.`,
+      `Remove the bag completely, with its straps, handles, tag, label and anything else that belongs to it, and its shadow on the plinth. Keep the plinth exactly as it is: the same position, size, angle, edges, colour and concrete texture, its top empty and flat.`,
+      `Where the bag was, continue the empty plinth top and the concrete wall behind it naturally — the same texture, light and shadows as around it.`,
+      `Change nothing else: the same camera position, framing, crop, perspective, lighting, colours and grain. Nothing new: no new objects, no people, no text, no border.`,
+    ].join(" ");
+  }
   const hangers = which === "set" ? "both wooden hangers" : "the wooden hanger";
   return [
     `This is a photograph of clothing hanging on a display stand: ${p.what}. Make the SAME photograph with the clothing removed — the empty stand.`,
@@ -76,6 +129,8 @@ export function defaultSpec(which) {
       ],
     };
   }
+  // The bag photo (1189×1323): the bag centred above the plinth, whose top is at about 69% of the height.
+  if (which === "bag") return { box: { left: 0.27, right: 0.73, top: 0.33, bottom: 0.69 } };
   return { box: { left: 0.24, right: 0.76, top: 0.14, bottom: 0.9 } };
 }
 
@@ -83,6 +138,7 @@ export function defaultSpec(which) {
  * WHERE THE GARMENT HUNG: the reference photo and its plate are the same photograph with and without the clothing,
  * so the clothing is where they differ. → { spec, source: "measured" | "default", boxes } (fractions of the plate).
  * The garment box's TOP is where the reference garment met its hanger: a new garment is hung from there.
+ * PLATE-BAG: the box is where the bag stood, and its BOTTOM is the plinth top — a new product stands there.
  */
 export async function measureSpec(refBuf, plate, which, { W = 192 } = {}) {
   const H = Math.max(8, Math.round((W * plate.height) / plate.width));
@@ -120,7 +176,10 @@ export async function measureSpec(refBuf, plate, which, { W = 192 } = {}) {
   const big = comps.filter((c) => c.area >= 0.02 * N).sort((p, q) => q.area - p.area).slice(0, n).sort((p, q) => p.l - q.l);
   const fr = (c) => ({ left: c.l / W, right: (c.r + 1) / W, top: c.t / H, bottom: (c.b + 1) / H });
   const boxes = big.map(fr);
-  const sane = (bx) => bx.right - bx.left >= 0.12 && bx.bottom - bx.top >= 0.25 && bx.right - bx.left <= 0.95;
+  const sane = PLATES[which].stand
+    // A standing product: a real size, above the bottom of the frame (the plinth is below it), not the whole frame.
+    ? (bx) => bx.right - bx.left >= 0.1 && bx.bottom - bx.top >= 0.1 && bx.right - bx.left <= 0.9 && bx.bottom - bx.top <= 0.85 && bx.bottom <= 0.95 && bx.bottom >= 0.3
+    : (bx) => bx.right - bx.left >= 0.12 && bx.bottom - bx.top >= 0.25 && bx.right - bx.left <= 0.95;
   if (boxes.length !== n || !boxes.every(sane)) return { spec: defaultSpec(which), source: "default", boxes };
   const r3 = (x) => Math.round(x * 1000) / 1000;
   if (which === "set") {
@@ -139,11 +198,23 @@ export const WHITE_PRESENTATION = Object.freeze({
 export const WHITE_RESULT = "4. Result: the exact same physical product after professional steaming, photorealistic.";
 export const CONCRETE_PHOTO_LABEL = "GARMENT PHOTO — the real garment, CREASED FROM HANDLING: take its design, colour, fit, proportions and details from it, NEVER its wrinkles, folds or creases:";
 
-/** The one prompt: the live steam prompt word for word, then where the garment goes. Pure. */
+// A product that STANDS (PLATE-BAG: bags, caps, beanies, accessories): cleaned onto white, in the garment prompt's style.
+export const PRODUCT_CLEAN = [
+  "PRODUCT CLEAN-UP — reproduce this exact product as a professional studio product photo.",
+  "1. The product: keep it EXACTLY as it is — the same shape, proportions, colour, material and texture, every logo, print, stitch, zip, buckle, clasp and piece of hardware, its straps and handles. Never redesign, simplify, recolour or add anything.",
+  "2. Clean it: remove dust, lint, marks, fingerprints, creases from handling and any shop tag or sticker that is not part of the product. Bags filled out to their natural shape; caps with their natural crown shape.",
+  "3. Presentation: the product alone, front view, upright, standing as it would on a shelf, the whole product visible (straps and handles included, resting naturally), centred on a plain pure white (#FFFFFF) background with white space all round it. Nothing else in the picture: no stand, hanger, hook, mannequin, person, hand, wall, floor, plinth, props, shadow or text.",
+].join("\n");
+export const PRODUCT_RESULT = "4. Result: the exact same physical product, cleaned, photorealistic.";
+export const PRODUCT_PHOTO_LABEL = "PRODUCT PHOTO — the real product: take its design, colour, shape, materials and details from it, never its dust, marks or creases:";
+
+/** The one prompt: the live steam prompt word for word, then where the garment goes (a standing product: PRODUCT_CLEAN). Pure. */
 export function concretePrompt(which, productName = "") {
+  if (PLATES[which]?.stand) return [PRODUCT_CLEAN, productName ? `The product is: ${productName}.` : "", PRODUCT_RESULT].filter(Boolean).join("\n\n");
   return [GARMENT_STEAM, WHITE_PRESENTATION[which], productName ? `The product is: ${productName}.` : "", WHITE_RESULT].filter(Boolean).join("\n\n");
 }
-export const ASPECT = Object.freeze({ single: "3:4", set: "4:3" });
+export const ASPECT = Object.freeze({ single: "3:4", set: "4:3", bag: "1:1" });
+const aspectOf = (which) => ASPECT[which] || (PLATES[which]?.stand ? "1:1" : "3:4");
 
 /** Plate spec → the shape composeOnPlate places by (single: box; set: two item boxes). Pure. */
 export function composeSpec(which, spec) {
@@ -162,15 +233,16 @@ export function composeSpec(which, spec) {
  */
 export async function concreteGenerate({ item, product, genId, deps, emit = () => {} }) {
   const say = (ev) => { try { emit(ev); } catch { /* the card's view never affects the generation */ } };
-  const kind = kindFor(product || { categoryKey: item.categoryKey });
-  // A garment with no category cannot be told a set from a single item — a set hung as one piece would merge.
-  if (kind === UNKNOWN_FRAMING) throw new StudioRefusal("set this product's category first — Concrete needs to know if it is one piece or a set");
-  if (kind === "footwear") throw new StudioRefusal("Concrete has clothing plates only — choose Marathon for this product");
-  if (kind !== "single" && kind !== "twopiece") throw new StudioRefusal("this category has no Concrete plate (one-piece clothing and sets only) — choose Marathon for this product");
-  const which = plateFor(kind);
+  const prod = product || { categoryKey: item.categoryKey };
+  const route = concretePlateFor(prod);
+  if (typeof route !== "string") throw new StudioRefusal(route.message);
+  const stand = route === "bag";
+  const kind = stand ? "standing" : kindFor(prod);
   if (!deps.loadConcretePlate) throw new StudioRefusal("the Concrete plates are not installed");
-  const plate = await deps.loadConcretePlate(which);
-  if (!plate?.buffer) throw new StudioRefusal(`Concrete's ${PLATES[which].label} is not approved yet — make and approve it on House Style (Shopify → Concrete → House Style)`);
+  // A standing product: its own group's plate when one is approved, else PLATE-BAG.
+  let which = route, plate = null;
+  for (const w of plateCandidates(route, prod)) { plate = await deps.loadConcretePlate(w); if (plate?.buffer) { which = w; break; } }
+  if (!plate?.buffer) throw new StudioRefusal(`Concrete's ${PLATES[route].label} is not approved yet — make and approve it on House Styles (#house-styles/concrete${stand ? ", Bags" : ""})`);
   const originalUrl = originalUrlOf(item, product);
   if (!originalUrl) throw new StudioRefusal("the product has no photo to work from");
   const { generation } = deps;
@@ -180,11 +252,11 @@ export async function concreteGenerate({ item, product, genId, deps, emit = () =
   // The garment as its cut-out on plain white, as the Marathon garment path sends it; the staff photo if none.
   const src = await sourceFor({ deps, originalUrl, input: "photo", say, preferCutout: true });
   const promptText = concretePrompt(which, product?.name || item.name || "");
-  const parts = [textPart(promptText), textPart(CONCRETE_PHOTO_LABEL), imagePart(src.orig)];
-  const imageConfig = { aspectRatio: ASPECT[which], imageSize: generation.imageSize };
+  const parts = [textPart(promptText), textPart(stand ? PRODUCT_PHOTO_LABEL : CONCRETE_PHOTO_LABEL), imagePart(src.orig)];
+  const imageConfig = { aspectRatio: aspectOf(which), imageSize: generation.imageSize };
   const inputs = [await inputOf("source", src.orig, { url: originalUrl }), await inputOf("plate", plate.buffer, { url: plate.url || null })];
 
-  say({ type: "status", text: "Gemini is steaming the garment…" });
+  say({ type: "status", text: stand ? "Gemini is cleaning the product…" : "Gemini is steaming the garment…" });
   const gen = await deps.image(model, parts, imageConfig, { onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });
   // The staff photo handed back is never a photo (the cut-out on white is close to a good answer by design, so
   // only the staff photo is compared).
@@ -192,7 +264,7 @@ export async function concreteGenerate({ item, product, genId, deps, emit = () =
 
   // ── THE PHOTO IS PAID FOR: a failure below is marked `paid` for the caller. Gemini's white photo is never
   // stored as the product photo — a Concrete photo is the plate with the garment on it, or nothing.
-  say({ type: "status", text: "Hanging it on the Concrete plate…" });
+  say({ type: "status", text: stand ? "Standing it on the Concrete plinth…" : "Hanging it on the Concrete plate…" });
   let generated, composed, white = null;
   try {
     const gm = await sharp(gen.buffer).metadata().catch(() => ({}));
@@ -214,18 +286,19 @@ export async function concreteGenerate({ item, product, genId, deps, emit = () =
         }
       } catch { /* the flood's answer stands */ }
     }
-    if (!cut) throw new Error("the steamed garment could not be cut out — the cut-out failed");
+    const what = stand ? "the cleaned product" : "the steamed garment";
+    if (!cut) throw new Error(`${what} could not be cut out — the cut-out failed`);
     const why = (cut.method !== "matte" && cutProblem(cut)) || (cut.pieces.length < pieces ? "the top and the bottom came back touching, so they could not be hung apart" : null);
-    if (why) throw new Error(`the steamed garment could not be cut out — ${why}`);
+    if (why) throw new Error(`${what} could not be cut out — ${why}`);
     // Left to right = top, bottom (the prompt's order); each cropped to its solid outline.
     const ordered = [...cut.pieces].sort((p, q) => p.left - q.left);
     const pngs = await Promise.all(ordered.map(trimPng));
     composed = await composeOnPlate({
-      kind: which === "set" ? "twopiece" : "single", plate: { buffer: plate.buffer }, spec: composeSpec(which, plate.spec),
-      parts: which === "set" ? { pieces: pngs } : { garment: pngs[0] }, jpegQuality: 95,
+      kind: stand ? "standing" : which === "set" ? "twopiece" : "single", plate: { buffer: plate.buffer }, spec: composeSpec(which, plate.spec),
+      parts: which === "set" ? { pieces: pngs } : stand ? { product: pngs[0] } : { garment: pngs[0] }, jpegQuality: 95,
     });
     const stamp = deps.now();
-    // Gemini's own steamed garment on white is kept beside it (a thumbnail for the record), never as the photo.
+    // Gemini's own steamed garment (cleaned product) on white is kept beside it (a thumbnail for the record), never as the photo.
     try { white = await withRetries(() => deps.upload(`products/${item.pid}/new_arrivals/gen_${stamp}-steamed-white.jpg`, gen.buffer, gen.mime || "image/png")); } catch { white = null; }
     generated = await withRetries(() => deps.upload(`products/${item.pid}/new_arrivals/gen_${stamp}.jpg`, composed.buffer, "image/jpeg"));
   } catch (e) {

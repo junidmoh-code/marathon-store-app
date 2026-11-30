@@ -24,7 +24,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { photoToBase64 } from "../blackFriday/BlackFridayScreen";
 import { useLookAsk } from "../shared/LookAsk";
-import { defaultLookFor } from "../../utils/genLook";
+import { defaultLookFor, concretePlateNeed } from "../../utils/genLook";
 import { FONT, BG, GLASS, GLASS_SOLID, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue, bRed, tabOn, tabOff, input } from "../stock/ui";
 
 const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number(p).toFixed(2)}`);
@@ -416,7 +416,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
     // so it never asks.
     let look = null;
     if (!resume) {
-      look = await askLook({ defaultLook: defaultLookFor(r), name: r.name });
+      look = await askLook({ defaultLook: defaultLookFor(r), name: r.name, need: concretePlateNeed(r) });
       if (!look || jobsNow.current.has(r.pid)) return;
     }
     jobsNow.current.add(r.pid);

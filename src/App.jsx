@@ -78,7 +78,7 @@ import { newArrivalsApi } from "./components/newArrivals/newArrivalsApi";
 import BlackFridayScreen from "./components/blackFriday/BlackFridayScreen";
 import HouseStylesPage from "./components/houseStyles/HouseStylesPage";
 import { useLookAsk } from "./components/shared/LookAsk";
-import { defaultLookFor, defaultLookForAll, LOOK_LABEL } from "./utils/genLook";
+import { defaultLookFor, concretePlateNeed, defaultLookForAll, LOOK_LABEL } from "./utils/genLook";
 import { concretePlateStatus } from "./utils/concretePlateStatus";
 import { blackFridayApi } from "./components/blackFriday/blackFridayApi";
 import BfCandidatesScreen from "./components/bfCandidates/BfCandidatesScreen";
@@ -4478,7 +4478,7 @@ function AdminReviewPhotosTab({ products = [] }) {
   // The popup's choices win; "auto"/empty fall back to the studio-level engine.
   const regenerate = async (row, opts = {}) => {
     const prod = (products || []).find((p) => p && p.id === row.id) || row;
-    const look = await askLook({ defaultLook: defaultLookFor(prod), name: row.name || row.id });
+    const look = await askLook({ defaultLook: defaultLookFor(prod), name: row.name || row.id, need: concretePlateNeed(prod) });
     if (!look) return;
     setRegenIds(s => new Set(s).add(row.id));
     const note = String(opts.note || "").trim();

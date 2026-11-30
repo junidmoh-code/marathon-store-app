@@ -38,7 +38,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FONT, BG, GLASS, BLUE_L, GREEN, GRAY, bGreen, bGray, bBlue, tabOn, tabOff } from "../stock/ui";
 import { useLookAsk } from "../shared/LookAsk";
-import { defaultLookFor } from "../../utils/genLook";
+import { defaultLookFor, concretePlateNeed } from "../../utils/genLook";
 import {
   TABS, REJECT_CHIPS, priceText, sizesText, statusLine, destinationLines, actionsFor, whenText,
   shopifyNameLine, needsStockPrice, PRICE_TABS, priceField, changedPrices, UNDO_MS, generationsOf, costText, totalCostText, spentText, canPick, currentGenId, stockText,
@@ -810,7 +810,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
     const pid = item.pid;
     if (liveRef.current[pid] || isGenerating(item)) return;
     // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026): Marathon or Concrete; Cancel = nothing generated.
-    const look = await askLook({ defaultLook: defaultLookFor(item), name: item.name });
+    const look = await askLook({ defaultLook: defaultLookFor(item), name: item.name, need: concretePlateNeed(item) });
     if (!look || !alive.current || liveRef.current[pid]) return;
     taps.current += 1;
     liveRef.current = { ...liveRef.current, [pid]: liveStart(Date.now(), item.provider === "openai" ? "OpenAI" : "Gemini") };

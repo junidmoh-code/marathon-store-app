@@ -1,7 +1,7 @@
 // ── A CONCRETE PHOTO FOR THE SHOPIFY PUBLISHER'S AI STUDIO (Junid, 30 Nov 2026) ──
 // generateProductPhotos with style "concrete": the same Concrete engine the New Arrivals and Black Friday cards use
-// (newArrivals/studio/concrete.mjs) — one Gemini call that steams the garment onto white, then code hangs it on the
-// APPROVED Concrete plate. Files go to products/{pid}/concrete/. → { url, usd, res }; a failure after the image was
+// (newArrivals/studio/concrete.mjs) — one Gemini call that steams the garment (or cleans the bag / accessory) onto
+// white, then code hangs it on (or stands it on) the APPROVED Concrete plate. Files go to products/{pid}/concrete/. → { url, usd, res }; a failure after the image was
 // made carries err.costUSD (it was paid for).
 async function concreteForProduct({ db, bucket, apiKey, pid, product, sourceUrl = null, now = Date.now }) {
   const e = require("../newArrivals/studio.js").engine;

@@ -26,7 +26,7 @@ import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } fr
 import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor } from "./cardState";
 import { serverNowMs } from "../../utils/serverTime";
 import { useLookAsk } from "../shared/LookAsk";
-import { defaultLookFor, defaultLookForAll, LOOK_LABEL } from "../../utils/genLook";
+import { defaultLookFor, concretePlateNeed, defaultLookForAll, LOOK_LABEL } from "../../utils/genLook";
 import { FONT, BG, GLASS, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue } from "../stock/ui";
 
 // THE CARD STAYS ALIVE ON JUNID'S IPHONE (21 Nov 2026). iOS throws away a background tab that holds too much
@@ -947,7 +947,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   useEffect(() => () => { flushSel(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // look: chosen once for a bulk batch; a single tap (row button, Failed-retry, long-press sheet) asks here.
   const generate = async (r, chosen) => {
-    const look = chosen || (await askLook({ defaultLook: defaultLookFor(r), name: r.name }));
+    const look = chosen || (await askLook({ defaultLook: defaultLookFor(r), name: r.name, need: concretePlateNeed(r) }));
     if (!look) { setGens((x) => { if (x[r.pid] !== "Queued…") return x; const n = { ...x }; delete n[r.pid]; return n; }); return; }
     setGens((x) => ({ ...x, [r.pid]: "Starting…" }));
     // A New Arrival's photo is made by New Arrivals' own studio, on the New Arrivals item.
