@@ -186,7 +186,8 @@ import { shownEntry, pickedEntry, ALTERNATIVES_LOG_PATH } from "./components/sto
 import { input as stockInput } from "./components/stock/ui";
 import { sellableLocations, labelFor, transferTargets, warehouseLocations, withSeedGaps } from "./components/stock/locations";
 import { useNetwork } from "./utils/useNetwork";
-import { TV_ORDER_KEY_START, TV_ORDER_KEY_END, TV_ONLINE_ORDER_KEY_RANGES, keyInTvOnlineOrdersRange, tvRowsOf } from "./utils/tvOrdersRange";
+import { TV_ORDER_KEY_START, TV_ORDER_KEY_END } from "./utils/tvOrdersRange";
+import { tvBoardOrders, tvDivisionForSection } from "./utils/tvBoardOrders";
 import { listenerRetryDelay, subscribeRangesWithRetry } from "./utils/listenerRetry";
 import { feedAnswered, REFUSED_SHOW_MS } from "./components/tv/boardHealth";
 import { currentNetwork } from "./utils/networkStore";
@@ -1269,16 +1270,20 @@ function useTvOrders() {
     // src/utils/tvOrdersRange.js for why the range is what it is.
     const inRange = {};
     for (const [key, value] of Object.entries(data)) {
-      if ((key >= TV_ORDER_KEY_START && key <= TV_ORDER_KEY_END) || keyInTvOnlineOrdersRange(key)) inRange[key] = value;
+      // Numeric keys only: website orders (code keys) are on no TV board since
+      // 30 Nov 2026 (utils/tvBoardOrders.js), so the kiosk no longer reads them.
+      if (key >= TV_ORDER_KEY_START && key <= TV_ORDER_KEY_END) inRange[key] = value;
     }
     setOrders(Object.assign(shapeTvOrders(Object.keys(inRange).length ? inRange : null), { answered: true }));
   }, [live, mirrored.settled, mirrored.value, shapeTvOrders]);
 
   useEffect(() => {
     if (!authReady || !live) return undefined;
-    // The numeric range, plus the two website-order code ranges
-    // (tvOrdersRange.js) — merged into one list. Each is a key range: no index.
-    const ranges = [[TV_ORDER_KEY_START, TV_ORDER_KEY_END], ...TV_ONLINE_ORDER_KEY_RANGES];
+    // The numeric range only — a key range, no index. The two website-order
+    // code ranges it used to read too are gone: website orders are on no TV
+    // board since 30 Nov 2026 (utils/tvBoardOrders.js), so not downloading
+    // them is the first half of that rule; tvBoardOrders is the second.
+    const ranges = [[TV_ORDER_KEY_START, TV_ORDER_KEY_END]];
     // Each range has its own listener and its own retry (utils/listenerRetry.js):
     // a refused range never tears down or re-downloads one that is answering,
     // and its last rows stay on screen while it is retried.
@@ -1286,7 +1291,7 @@ function useTvOrders() {
       ranges,
       open: ([a, b], i, onSnap, onErr) => onValue(
         query(ref(database, "orders"), orderByKey(), startAt(a), endAt(b)),
-        (snap) => onSnap(i === 0 ? (snap.val() || {}) : tvRowsOf(snap.val())), // codes only — never a prefixed store's "P001"
+        (snap) => onSnap(snap.val() || {}),
         onErr,
       ),
       // A range answering while another is refused is a working board with
@@ -22288,11 +22293,13 @@ function TvWithAutoCollect({ orders: ordersRaw, onExit, section = null }) {
     const id = setInterval(() => setRevealClock(serverNowMs()), 10 * 1000);
     return () => clearInterval(id);
   }, []);
-  // Each board shows its own division's orders only (Junid, 9 Nov 2026).
+  // Each board shows its own division's orders only (Junid, 9 Nov 2026), and
+  // no website order at all (Junid, 30 Nov 2026) — utils/tvBoardOrders.js.
+  // Everything downstream (columns, timers, the pickup voice) reads `orders`,
+  // so a website order is neither shown nor spoken.
   const { registry: boardNetwork } = useNetwork();
   const orders = useMemo(
-    () => (ordersRaw || [])
-      .filter(o => o && o.customerName !== "Shop Refill" && boardShowsOrder(boardNetwork, section, o))
+    () => tvBoardOrders(ordersRaw, boardNetwork, section)
       .map(o => holdHub2Ready(o, revealClock)),      // hold Hub 2 "Ready" until its reveal instant
     [ordersRaw, revealClock, boardNetwork, section]
   );
@@ -22575,7 +22582,9 @@ function TvWithAutoCollect({ orders: ordersRaw, onExit, section = null }) {
   // Live specials for the advertising band (fail-open inside the hook: an
   // unreadable /specials just leaves the rail off). Subscribed here so BOTH
   // TV mounts (#tv kiosk and the in-app DISPLAY role) carry the ads.
-  const specials = useSpecials();
+  // The Concrete board draws no Marathon specials, so it does not read them.
+  const boardDivision = tvDivisionForSection(section);
+  const specials = useSpecials(boardDivision !== "concrete");
 
   // ── NO SELF-RELOAD ON THE TV ────────────────────────────────────────────────
   // This board used to poll index.html every 60 s and reload the page
@@ -22650,7 +22659,7 @@ function TvWithAutoCollect({ orders: ordersRaw, onExit, section = null }) {
 
   return (
     <>
-      <TvDisplayMockup orders={filteredOrders} specials={specials} onExit={onExit} feed={boardFeed} />
+      <TvDisplayMockup orders={filteredOrders} specials={specials} onExit={onExit} feed={boardFeed} division={boardDivision} />
       {/* Corner hint, ONLY when the browser really blocked audio and never on a
           ?kiosk=1 launch. Any touch anywhere re-arms (tvVoiceKeeper); the hint
           dismisses itself after a minute. There is no mute toggle. */}

@@ -62,6 +62,22 @@ export function dateText(ms) {
   return `${get("weekday")} ${Number(get("day"))} ${month} ${get("year")}`.toUpperCase();
 }
 
+// "SUN 29 NOV 2026" in SAST — the Concrete board's date line. The weekday is
+// worked out from the SAST calendar date (not ICU's short weekday name, which
+// differs between engines), so it is the store's day whatever the TV's zone.
+const WEEKDAYS_SHORT = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+export function shortDateText(ms) {
+  if (!Number.isFinite(ms)) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: BOARD_TZ, day: "numeric", month: "numeric", year: "numeric",
+  }).formatToParts(new Date(ms));
+  const num = (t) => Number(parts.find((p) => p.type === t)?.value);
+  const y = num("year"), m = num("month"), d = num("day");
+  if (![y, m, d].every(Number.isFinite)) return "";
+  const weekday = WEEKDAYS_SHORT[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${weekday} ${d} ${MONTHS[m - 1]} ${y}`;
+}
+
 // "just now" · "4m ago" · "2h ago". A stamp a little in the future (device clock
 // skew) reads as "just now", never as a negative age.
 export function agoText(ts, nowMs) {

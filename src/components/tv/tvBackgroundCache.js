@@ -101,15 +101,19 @@ export function createTvBackgroundCache({
     }
   }
 
-  /** Drop cached photos that are no longer in the Workshop at all. */
-  async function prune(keepUrls) {
+  /**
+   * Drop cached photos that are no longer in the Workshop at all. `owns(url)`
+   * limits the sweep to one division's photos, so a device that shows both
+   * boards never throws away the other division's cache (default: all).
+   */
+  async function prune(keepUrls, owns = () => true) {
     const cache = await open();
     if (!cache?.keys) return [];
     const keep = new Set(keepUrls || []);
     const gone = [];
     for (const req of await cache.keys()) {
       const u = typeof req === "string" ? req : req.url;
-      if (!keep.has(u)) { gone.push(u); await cache.delete(req); }
+      if (!keep.has(u) && owns(u)) { gone.push(u); await cache.delete(req); }
     }
     return gone;
   }

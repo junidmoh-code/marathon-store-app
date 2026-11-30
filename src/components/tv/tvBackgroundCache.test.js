@@ -62,6 +62,21 @@ describe("tvBackgroundCache", () => {
     expect([...cacheStorage.stores.get(TV_BG_CACHE_NAME).keys()]).toEqual(["a", "c"]);
   });
 
+  it("a division prunes only its own photos, never the other division's", async () => {
+    const { cache, cacheStorage } = setup();
+    const M = "https://f/o/products%2Ftv-backgrounds%2Fm1.jpg";
+    const C = "https://f/o/products%2Ftv-backgrounds%2Fconcrete%2Fc1.jpg";
+    const { photoUrlBelongsTo } = await import("../../utils/tvBackgrounds");
+    await cache.prefetch([M, C]);
+    // the Concrete board, whose list no longer has c1 and never had m1
+    expect(await cache.prune([], (u) => photoUrlBelongsTo("concrete", u))).toEqual([C]);
+    expect([...cacheStorage.stores.get(TV_BG_CACHE_NAME).keys()]).toEqual([M]);
+    // and the Marathon board leaves a Concrete photo alone
+    await cache.prefetch([C]);
+    expect(await cache.prune([], (u) => photoUrlBelongsTo("marathon", u))).toEqual([M]);
+    expect([...cacheStorage.stores.get(TV_BG_CACHE_NAME).keys()]).toEqual([C]);
+  });
+
   it("fails open: no Cache Storage, or a refused download, draws the plain URL", async () => {
     const none = createTvBackgroundCache({ cacheStorage: null, fetchFn: vi.fn(), urlApi: null });
     expect(await none.resolve("https://x/a.jpg")).toBe("https://x/a.jpg");

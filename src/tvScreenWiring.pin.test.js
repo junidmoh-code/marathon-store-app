@@ -27,14 +27,16 @@ test("useTvOrders bounds /orders by the shared range, on BOTH of its sources", (
   // comparison, which is what the server query does.
   const hook = app.match(/function useTvOrders\(\) \{[\s\S]{0,4500}?\n\}/);
   expect(hook, "useTvOrders should exist").toBeTruthy();
-  // The live path: the numeric range plus the website-order code ranges.
+  // The live path: the numeric range ONLY. Website orders are on no TV board
+  // since 30 Nov 2026, so the kiosk no longer downloads the code ranges.
   expect(hook[0]).toContain('ref(database, "orders")');
   expect(hook[0]).toContain("orderByKey()");
-  expect(hook[0]).toContain("[[TV_ORDER_KEY_START, TV_ORDER_KEY_END], ...TV_ONLINE_ORDER_KEY_RANGES]");
+  expect(hook[0]).toContain("const ranges = [[TV_ORDER_KEY_START, TV_ORDER_KEY_END]];");
+  expect(hook[0]).not.toContain("TV_ONLINE_ORDER_KEY_RANGES");
   expect(hook[0]).toContain("startAt(a), endAt(b)");
-  expect(hook[0]).toContain("tvRowsOf(snap.val())");
-  // The mirrored path, bounded by the same constants and the same code test.
-  expect(hook[0]).toContain("(key >= TV_ORDER_KEY_START && key <= TV_ORDER_KEY_END) || keyInTvOnlineOrdersRange(key)");
+  // The mirrored path, bounded by the same constants.
+  expect(hook[0]).toContain("if (key >= TV_ORDER_KEY_START && key <= TV_ORDER_KEY_END) inRange[key] = value;");
+  expect(hook[0]).not.toContain("keyInTvOnlineOrdersRange");
   // And both end in the SAME shaping function — defined once, called from
   // each path — so the rows the kiosk renders cannot differ by source.
   expect(hook[0]).toContain("const shapeTvOrders = useCallback(");
@@ -42,7 +44,7 @@ test("useTvOrders bounds /orders by the shared range, on BOTH of its sources", (
 });
 
 test("TvWithAutoCollect passes live specials into the board", () => {
-  expect(app).toContain("const specials = useSpecials();");
+  expect(app).toContain('const specials = useSpecials(boardDivision !== "concrete");');
   expect(app).toMatch(/<TvDisplayMockup orders=\{filteredOrders\} specials=\{specials\}/);
 });
 
