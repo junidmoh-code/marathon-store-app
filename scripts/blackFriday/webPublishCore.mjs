@@ -185,10 +185,13 @@ export async function publishOne(pid, deps, { web = null } = {}) {
   // photo; doing them twice would leave its photo step refused ("listing is ON") for ever.
   const naStatus = await val(db, `new_arrivals/items/${pid}/status`);
   if (NA_CHAIN_STATUSES.includes(naStatus)) {
-    const stuck = await val(db, `new_arrivals/items/${pid}/chain/stuck`);
+    const [stuck, renames] = await Promise.all([val(db, `new_arrivals/items/${pid}/chain/stuck`), val(db, `new_arrivals/items/${pid}/chain/renames`)]);
+    // A name made distinct after a taken web address: the card says old → new (Junid, 30 Nov 2026).
+    const last = renames ? Object.values(renames).sort((a, b) => (Number(a?.at) || 0) - (Number(b?.at) || 0)).pop() : null;
+    const renamed = last && last.from && last.to ? `renamed "${last.from}" → "${last.to}" (the old name was taken)` : null;
     return stuck && stuck.reason
-      ? { pid, outcome: "failed", why: `New Arrivals: ${String(stuck.reason)}`, na: true }
-      : { pid, outcome: "pending", why: "New Arrivals is publishing it", na: true };
+      ? { pid, outcome: "failed", why: `New Arrivals: ${String(stuck.reason)}${renamed ? ` · ${renamed}` : ""}`, na: true }
+      : { pid, outcome: "pending", why: renamed ? `New Arrivals is publishing it · ${renamed}` : "New Arrivals is publishing it", na: true };
   }
 
   const blocked = normalizedState(node) === "blocked" ? String(node?.blockedReason || "refused, no reason recorded") : null;

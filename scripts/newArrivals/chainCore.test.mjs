@@ -284,3 +284,58 @@ describe("the original kept at approval is the product's current photo — never
     expect(p.photoUrlOriginal).toBe(staff("first"));
   });
 });
+
+describe("a taken web address fixes itself (Junid, 30 Nov 2026)", () => {
+  const block = (db, handle, title) => db.ref(`shopify_publish/${PID}`).update({ state: "blocked", desiredState: "off", blockedHandle: handle,
+    blockedReason: `the web address this name would use ("${handle}") already belongs to another listing on the shop: "${title}" — it is on sale on the storefront right now. A new name has been asked for automatically.` });
+  // The namer answering the request: a new pending proposal, and the item's naming done (as naming.mjs writes).
+  const named = async (db, name, at) => {
+    await db.ref(`shopify_publish/${PID}/nameProposal`).set({ status: "pending", name, proposedAt: at, source: "vision" });
+    await db.ref(`new_arrivals/items/${PID}`).update({ suggestedName: name, nameProposedAt: at, naming: { status: "done", at } });
+  };
+  it("asks the namer for a distinct name, applies it, logs old → new and publishes again (no second claim needed)", async () => {
+    const db = world();
+    let claims = 0;
+    const { d } = deps(db, { claimPublish: () => (++claims === 1) });
+    await advance(PID, d);
+    await block(db, "low-top-football-boot-in-lilac", "Low-top football boot in lilac");
+    const r = await advance(PID, d);
+    expect(r).toMatchObject({ outcome: "waiting", step: "name-pending", renaming: true });
+    const it = await read(db, `new_arrivals/items/${PID}`);
+    expect(it.naming).toMatchObject({ status: "pending", distinct: true });
+    expect(it.chain.renameAsk).toMatchObject({ from: "Low-top football boot in lilac", n: 1 });
+    expect(it.chain.stuck == null).toBe(true);
+    expect((await read(db, `shopify_publish/${PID}`)).nameRerunRequestedAt).toBeGreaterThan(0);
+    // While the namer works, nothing moves.
+    expect(await advance(PID, d)).toMatchObject({ outcome: "waiting", step: "name-pending" });
+    await named(db, "Low-top football boot in lilac and white", 333);
+    const r2 = await advance(PID, d);
+    expect(r2).toEqual({ pid: PID, outcome: "waiting", step: "shopify" });
+    const n = await read(db, `shopify_publish/${PID}`);
+    expect(n.cleanName).toBe("Low-top football boot in lilac and white");
+    expect(n.desiredState).toBe("on");
+    expect(n.state).not.toBe("blocked");
+    const log = Object.values((await read(db, `new_arrivals/items/${PID}/chain/renames`)) || {});
+    expect(log).toEqual([expect.objectContaining({ from: "Low-top football boot in lilac", to: "Low-top football boot in lilac and white" })]);
+    expect(await read(db, `products/${PID}/styleCodeNormalised`)).toBe(null); // the product record's codes are never touched
+  });
+  it("after two new names still taken: the plain reason stays on the card", async () => {
+    const db = world();
+    const { d } = deps(db);
+    await advance(PID, d);
+    await block(db, "a", "A");
+    await advance(PID, d);
+    await named(db, "Boot in lilac and white", 333);
+    await advance(PID, d);
+    await block(db, "b", "B");
+    await advance(PID, d);
+    await named(db, "Boot in lilac with gum sole", 444);
+    await advance(PID, d);
+    await block(db, "c", "C");
+    const r = await advance(PID, d);
+    expect(r).toMatchObject({ outcome: "stuck", step: "shopify" });
+    expect(r.reason).toMatch(/^the web address is still taken after 2 new names — the web address this name would use \("c"\) already belongs to another listing on the shop: "C"/);
+    expect(r.reason).not.toMatch(/A new name has been asked for/);
+    expect(Object.keys((await read(db, `new_arrivals/items/${PID}/chain/renames`)) || {})).toHaveLength(2);
+  });
+});

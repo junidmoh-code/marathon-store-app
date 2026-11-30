@@ -250,3 +250,29 @@ describe("the prompt and the validator must agree", () => {
     expect(validateVisionName("Brushed suede low-top in sand").ok).toBe(false);
   });
 });
+
+import { realDistinguishers, distinctNameNote, isDistinctName, isHandleCollision } from "./visionNaming.js";
+import { handleFromName } from "./shopifyHandle.js";
+describe("a distinct name when the web address is taken (30 Nov 2026)", () => {
+  it("real details only: the staff-typed colours and the style-code suffix (read, never changed)", () => {
+    expect(realDistinguishers({ name: "Mitchell Boston Celtics short black white and green" })).toEqual({ colours: ["black", "white", "green"], styleSuffix: null });
+    expect(realDistinguishers({ name: "Tee gray", styleCodeNormalised: "DD1391100" })).toEqual({ colours: ["grey"], styleSuffix: "100" });
+  });
+  it("the note names the taken name and forbids invented details, numbers and brands", () => {
+    const n = distinctNameNote("Striped-trim mesh basketball shorts with side panels", { colours: ["black", "white", "green"] });
+    expect(n).toContain('"Striped-trim mesh basketball shorts with side panels" is ALREADY USED');
+    expect(n).toContain("black, white, green");
+    expect(n).toMatch(/Never invent a detail, never add a number or a serial, never add a brand, team/);
+  });
+  it("distinct means a different web address", () => {
+    const c = { taken: "Striped-trim mesh basketball shorts with side panels", blockedHandle: "striped-trim-mesh-basketball-shorts-with-side-panels" };
+    expect(isDistinctName("Striped-Trim Mesh Basketball Shorts With Side Panels", c, handleFromName)).toBe(false);
+    expect(isDistinctName("Black and green striped-trim mesh basketball shorts", c, handleFromName)).toBe(true);
+    expect(isDistinctName("", c, handleFromName)).toBe(false);
+  });
+  it("only a taken-address refusal counts", () => {
+    expect(isHandleCollision({ state: "blocked", blockedHandle: "x", blockedReason: 'the web address this name would use ("x") already belongs to another listing on the shop: "X"' })).toBe(true);
+    expect(isHandleCollision({ state: "blocked", blockedHandle: "x", blockedReason: "catalogue sizes with no Shopify variant" })).toBe(false);
+    expect(isHandleCollision({ state: "live", blockedHandle: "x", blockedReason: "already belongs to another listing" })).toBe(false);
+  });
+});

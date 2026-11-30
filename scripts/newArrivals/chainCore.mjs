@@ -23,6 +23,13 @@ import { writeApprovedThumbFromUrl, writeProductThumb } from "../../src/utils/pr
 import { productPhotoThumbPath } from "../../src/utils/productPhotoPaths.js";
 import sourcePhoto from "../../functions/newArrivals/sourcePhoto.cjs";
 import { setShopifyPrimaryPhoto } from "../../src/components/shopify/primaryPhotoCore.js";
+import { isHandleCollision } from "../../src/utils/visionNaming.js";
+
+// A TAKEN WEB ADDRESS FIXES ITSELF (Junid, 30 Nov 2026): when the reconciler refuses the name because its web
+// address already belongs to another listing, the chain asks the store's namer (vision-name.mjs, told which name
+// is taken) for a distinct name, applies it and publishes again — at most this many times; then the plain
+// reason stays on the card. Every rename is logged on the item (chain/renames: { from, to, at }).
+export const MAX_RENAMES = 2;
 
 export const EXCELLENT = CONDITIONS[0];
 export const DUPLICATE = "duplicate name — needs a distinct name";
@@ -202,6 +209,14 @@ export async function advance(pid, deps) {
       node = n;
     } else node = res.node;
     await stampStep("name", { name: node.cleanName });
+    // A rename asked for after a taken web address: logged old → new on the item (the card shows it).
+    if (item.chain?.renameAsk) {
+      const at = await deps.now();
+      await db.ref(`${ITEMS}/${pid}/chain/renames/${at}`).set({ from: item.chain.renameAsk.from || null, to: node.cleanName || null, at });
+      await db.ref(`${ITEMS}/${pid}/chain/renameAsk`).set(null);
+      log(`${pid}: renamed "${item.chain.renameAsk.from}" → "${node.cleanName}" (the old web address was taken)`);
+      chain.renamed = true;
+    }
   }
 
   // (c) condition Excellent
@@ -226,7 +241,10 @@ export async function advance(pid, deps) {
       return { pid, outcome: "waiting", step: "retail-price" };
     }
     if (item.chain?.waiting) await db.ref(`${ITEMS}/${pid}/chain/waiting`).set(null);
-    if (deps.claimPublish && !deps.claimPublish(pid)) {
+    // After a rename the publish is claimed already (that first publish was refused): publish the new name.
+    // The mutator itself refuses a listing that is already on, so this can never double-publish.
+    const afterRename = !!chain.renamed || Object.keys(item.chain?.renames || {}).length > 0;
+    if (!afterRename && deps.claimPublish && !deps.claimPublish(pid)) {
       // Claimed by an earlier run that died before stamping. Only proceed if
       // the intent is visibly there; otherwise stop rather than risk a double.
       node = (await db.ref(`shopify_publish/${pid}`).once("value")).val();
@@ -257,6 +275,22 @@ export async function advance(pid, deps) {
       "destinations": { ...(item.destinations || {}), shopify: { at, title: node.cleanName || null, adminUrl: node.adminUrl || null } },
     }, await deps.now());
     return { pid, outcome: "done" };
+  }
+  if (node?.state === "blocked" && isHandleCollision(node)) {
+    const done = Object.keys(item.chain?.renames || {}).length + (chain.renamed ? 1 : 0);
+    if (done < MAX_RENAMES) {
+      // Ask the namer for a distinct name and go round again: name → Excellent → publish → reconciler.
+      const now = await deps.now();
+      await db.ref(`shopify_publish/${pid}`).update({ nameRerunRequestedAt: now, nameRerunReason: "the web address of this name is taken — a distinct name is needed" });
+      await db.ref(`${ITEMS}/${pid}`).update({
+        naming: { status: "pending", since: now, tries: 0, overloads: 0, distinct: true },
+        "chain/renameAsk": { from: node.cleanName || null, n: done + 1, at: now },
+        "chain/name": null, "chain/condition": null, "chain/publish": null, "chain/stuck": null,
+      });
+      log(`${pid}: the web address of "${node.cleanName}" is taken — a distinct name was asked for (${done + 1} of ${MAX_RENAMES})`);
+      return { pid, outcome: "waiting", step: "name-pending", renaming: true };
+    }
+    return reject("shopify", `the web address is still taken after ${MAX_RENAMES} new names — ${String(node.blockedReason || "").replace(/ A new name has been asked for automatically.*$/, "").slice(0, 220)}`);
   }
   if (node?.state === "blocked") return reject("shopify", blockedReasonText(node.blockedReason));
   return { pid, outcome: "waiting", step: "shopify" };
