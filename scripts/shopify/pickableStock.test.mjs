@@ -208,12 +208,16 @@ describe("desiredFor — what the website is told", () => {
     expect(r.totals).toEqual({ 8: 2, 9: 1 });
     expect(r.hidden).toEqual([{ loc: "hub1", sizeKey: "8", qty: 1, why: "shop_not_found", at: T }]);
   });
-  it("a sneaker on a shop floor is not counted for the website (30 Nov 2026)", async () => {
+  it("a sneaker on a shop floor counts again once it has a route (1 Dec 2026); Hub 1 clothing still does not", async () => {
     const st = store({ products: { P: { category: "Footwear" } } });
     st.stock["marathon-pe"] = { P: { 9: cell(1, T) } };
     const r = await desiredFor(db(st), "P", ["hub1", "central", "marathon-pe"]);
-    expect(r.totals).toEqual({ 8: 3, 9: 1 });
-    expect(r.hidden).toContainEqual({ loc: "marathon-pe", sizeKey: "9", qty: 1, why: "unroutable" });
+    expect(r.totals).toEqual({ 8: 3, 9: 2 });
+    expect(r.hidden.filter((h) => h.why === "unroutable")).toEqual([]);
+    forgetPickableRules();
+    const tee = store({ products: { P: { category: "Clothing" } } });
+    const r2 = await desiredFor(db(tee), "P", ["hub1", "central"]);
+    expect(r2.totals).toEqual({ 8: 2, 9: 0 });
   });
   it("no hold, or the switch off: exactly the count as before", async () => {
     expect((await desiredFor(db(store()), "P", ["hub1", "central"])).totals).toEqual({ 8: 3, 9: 1 });
@@ -235,10 +239,12 @@ describe("routableTree — only shelves a route can pick (30 Nov 2026)", () => {
     expect(FOOTWEAR_ROUTE_LOCATIONS).toEqual(routeFor(true).map((s) => s.locationId));
     expect(OTHER_ROUTE_LOCATIONS).toEqual(routeFor(false).map((s) => s.locationId));
   });
-  it("footwear: shop-floor pieces leave the website count; hubs and Central stay", () => {
-    const { tree: out, hidden } = routableTree(tree(), "P", true);
-    expect(networkTotals(out, "P", ["7", "8"])).toEqual({ 7: 1, 8: 4 });
-    expect(hidden).toEqual([{ loc: "marathon-pe", sizeKey: "7", qty: 1, why: "unroutable" }, { loc: "concrete", sizeKey: "7", qty: 2, why: "unroutable" }]);
+  it("footwear: every hub and shop counts now that shops have a route (1 Dec 2026); nothing hidden", () => {
+    const t = tree();
+    const { tree: out, hidden } = routableTree(t, "P", true);
+    expect(networkTotals(out, "P", ["7", "8"])).toEqual({ 7: 4, 8: 4 });
+    expect(hidden).toEqual([]);
+    expect(out).toBe(t);
   });
   it("clothing: Hub 1 and Hub 3 leave the count; shops, Hub 2 and Central stay", () => {
     const { tree: out, hidden } = routableTree(tree(), "P", false);
@@ -259,11 +265,11 @@ describe("routableTree — only shelves a route can pick (30 Nov 2026)", () => {
   });
   it("Central follows the router's switch: centralOff → Central not counted either", async () => {
     const { tree: out } = routableTree(tree(), "P", true, rulesFrom(null), { centralOff: true });
-    expect(networkTotals(out, "P", ["7", "8"])).toEqual({ 7: 1, 8: 3 });
+    expect(networkTotals(out, "P", ["7", "8"])).toEqual({ 7: 4, 8: 3 });
     forgetCentralOff();
     const get = async (p) => (p === CENTRAL_OFF_PATH ? true : p.endsWith("category") ? "Footwear" : null);
     const r = await routableFor(get, tree(), "P", rulesFrom(null), (x) => x.category === "Footwear", 1);
-    expect(networkTotals(r.tree, "P", ["7", "8"])).toEqual({ 7: 1, 8: 3 });
+    expect(networkTotals(r.tree, "P", ["7", "8"])).toEqual({ 7: 4, 8: 3 });
     forgetCentralOff();
     expect((await routableFor(get, tree(), "P", rulesFrom({ unroutableOff: true }), () => true, 2)).tree).toEqual(tree());
   });

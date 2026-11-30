@@ -9,6 +9,7 @@
 // so a place that has the piece NOW beats Central):
 //
 //   footwear / slides → hub1, hub2, hub3                            "pick"
+//                     → then marathon-pe, trophy, concrete, marathon-pine  "display" (the shop's website strip; 1 Dec 2026)
 //                     → then central                                "display" (the Source strip)
 //   anything else     → marathon-pe, then trophy                    "display"
 //                     → then hub2                                   "pick" (a hub order, three-letter code)
@@ -31,7 +32,7 @@
 // next morning stock run and is deducted from Central's count at packing, like
 // every other line. Switch: /config/onlineOrders/routing/centralOff = true.
 //
-// Shops hold no sneaker stock, so footwear never routes to a shop. Hub 3 gets a
+// Footwear routes to a shop only after the three hubs (1 Dec 2026; before that "shops hold no sneaker stock"). Hub 3 gets a
 // hub order exactly like Hub 1 / Hub 2 (customer "Shopify", three-letter code,
 // delivered to shipping); Concrete and Pine get a website-strip entry exactly
 // like Marathon PE / Trophy (staff pull it and hand it to shipping).
@@ -47,10 +48,19 @@
 
 export const CENTRAL = "central";
 
+// SHOP-FLOOR SNEAKERS (Junid's rule of 12 Nov 2026, built 1 Dec 2026: "any stock anywhere is sellable on the website and
+// every location needs a route to shipping. Sneakers at Marathon PE, Trophy, Pine and Concrete go on that shop's existing
+// website strip in Display Checks, staff pull the pair, it goes to packing, and stock deducts when packing is confirmed.
+// Hubs are still tried first."). After the three hubs, the shops' strips in the clothing chain's order, then Central. A
+// shop pair is a "display" step exactly like a T-shirt there: the same strip entry, the same Handed over, the same Pack.
 export const FOOTWEAR_ROUTE = Object.freeze([
   Object.freeze({ locationId: "hub1", status: "pick" }),
   Object.freeze({ locationId: "hub2", status: "pick" }),
   Object.freeze({ locationId: "hub3", status: "pick" }),
+  Object.freeze({ locationId: "marathon-pe", status: "display" }),
+  Object.freeze({ locationId: "trophy", status: "display" }),
+  Object.freeze({ locationId: "concrete", status: "display" }),
+  Object.freeze({ locationId: "marathon-pine", status: "display" }),
   Object.freeze({ locationId: CENTRAL, status: "display" }),
 ]);
 

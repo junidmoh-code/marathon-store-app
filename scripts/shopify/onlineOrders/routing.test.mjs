@@ -17,8 +17,10 @@ describe("routeLine — footwear and slides", () => {
   it("hub2 when hub1 does not", () => {
     expect(routeLine({ qty: 1, isFootwear: true, available: { hub1: 0, hub2: 2 } })).toEqual([pick("hub2")]);
   });
-  it("never a shop, even when a shop shows units", () => {
-    expect(routeLine({ qty: 1, isFootwear: true, available: { "marathon-pe": 3, trophy: 3 } })).toEqual([none()]);
+  it("a shop pair goes on that shop's strip, but only after the hubs (Junid's rule of 12 Nov, built 1 Dec 2026)", () => {
+    expect(routeLine({ qty: 1, isFootwear: true, available: { "marathon-pe": 3, trophy: 3 } })).toEqual([display("marathon-pe")]);
+    expect(routeLine({ qty: 1, isFootwear: true, available: { "marathon-pe": 3, hub3: 1 } })).toEqual([pick("hub3")]);
+    expect(routeLine({ qty: 2, isFootwear: true, available: { hub2: 1, trophy: 1 } })).toEqual([pick("hub2"), display("trophy")]);
   });
   it("no_stock when neither hub has it", () => {
     expect(routeLine({ qty: 1, isFootwear: true, available: {} })).toEqual([none()]);
@@ -127,8 +129,9 @@ describe("routeLine — the Concrete division after Marathon (12 Nov 2026)", () 
   it("sneakers: Marathon wins — Hub 1 before Hub 3 even when Hub 3 has more", () => {
     expect(routeLine({ qty: 1, isFootwear: true, available: { hub1: 1, hub3: 9 } })).toEqual([pick("hub1")]);
   });
-  it("sneakers never go to the Concrete or Pine shop", () => {
-    expect(routeLine({ qty: 1, isFootwear: true, available: { concrete: 5, "marathon-pine": 5 } })).toEqual([none()]);
+  it("sneakers at Concrete or Pine go on that shop's strip, Concrete first (1 Dec 2026)", () => {
+    expect(routeLine({ qty: 1, isFootwear: true, available: { concrete: 5, "marathon-pine": 5 } })).toEqual([display("concrete")]);
+    expect(routeLine({ qty: 1, isFootwear: true, available: { "marathon-pine": 2, central: 3 } })).toEqual([display("marathon-pine")]);
   });
   it("clothing: Concrete after PE, Trophy and Hub 2 — a strip entry (display)", () => {
     expect(routeLine({ qty: 1, isFootwear: false, available: { concrete: 1, "marathon-pine": 1 } })).toEqual([display("concrete")]);
@@ -205,7 +208,7 @@ describe("the most trustworthy place first (Junid, 24 Nov 2026)", () => {
   });
   it("a doubtful shelf comes before Central (its rejection moves the line on at once); Central says it is the last stop", () => {
     const risk = { hub1: { risky: true, why: ["one piece"] } };
-    expect(chainOrder(true, risk).map((s) => `${s.locationId}:${s.pass}`)).toEqual(["hub2:trusted", "hub3:trusted", "hub1:risky", "central:central"]);
+    expect(chainOrder(true, risk).map((s) => `${s.locationId}:${s.pass}`)).toEqual(["hub2:trusted", "hub3:trusted", "marathon-pe:trusted", "trophy:trusted", "concrete:trusted", "marathon-pine:trusted", "hub1:risky", "central:central"]);
     const pieces = routeLineWhy({ qty: 2, isFootwear: true, available: { hub1: 1, central: 4 }, risk });
     expect(bare(pieces)).toEqual([pick("hub1"), display("central")]);
     expect(pieces[1].why).toMatch(/^last stop/);

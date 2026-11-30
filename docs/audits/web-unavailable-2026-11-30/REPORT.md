@@ -59,3 +59,7 @@ A line can show more than one pattern. The full list is in `unavailable-lines.cs
 ## Data
 
 Read once, from paged and indexed queries only (`scripts/audit/web-unavailable/collect.mjs`): 41 MB in total (online orders 6.8 MB, stock movements by day 22 MB, display checks 6.1 MB, hub orders 1.8 MB, the rest small). No database writes.
+
+## 1 December 2026: shop-floor sneakers get a route instead
+
+Junid's rule of 12 Nov: every location needs a route to shipping. Footwear now walks Hub 1, Hub 2 and Hub 3 first, then the shops' website strips (Marathon PE, Trophy, Concrete, Pine), then Central (`routing.mjs` FOOTWEAR_ROUTE). `routableTree` follows the router, so shop-floor sneaker sizes count on the website again: the 30 Nov hiding is undone by the route itself. A dry run of the live router on one real pair held only on each shop's floor routed each one to that shop's strip: Marathon PE (p1778144748126, size 9), Trophy (p1778241262109, size 6), Concrete (p1779610187496, size 6), Pine (p1781644631022, size 7). Stock still deducts at Pack from the routed location; refills, targets and requests are untouched.

@@ -111,7 +111,7 @@ export function rulesFrom(config) {
 //   footwear = the catalogue says so (src/utils/footwearLine.js productIsFootwear), passed in by the caller; null (the
 //              product could not be read) → nothing is left out (today's behaviour, fail open).
 // Kill switch: /config/onlineOrders/pickable/unroutableOff = true.
-export const FOOTWEAR_ROUTE_LOCATIONS = Object.freeze(["hub1", "hub2", "hub3", "central"]);
+export const FOOTWEAR_ROUTE_LOCATIONS = Object.freeze(["hub1", "hub2", "hub3", "marathon-pe", "trophy", "concrete", "marathon-pine", "central"]); // shops since 1 Dec 2026 (routing.mjs)
 export const OTHER_ROUTE_LOCATIONS = Object.freeze(["marathon-pe", "trophy", "hub2", "concrete", "marathon-pine", "central"]);
 
 /**
