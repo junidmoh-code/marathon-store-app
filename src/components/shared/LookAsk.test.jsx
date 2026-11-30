@@ -59,6 +59,16 @@ describe("the house-style chooser", () => {
     expect(link.props.href).toBe("#house-styles/concrete");
     expect(byId(r, "look-ask-marathon").props["aria-pressed"]).toBe(true); // falls back to Marathon
   });
+  it("a bag with no approved PLATE-BAG: Concrete is blocked and says what is missing; with one it is allowed", async () => {
+    const { r, ask } = await mount(vi.fn(async () => ({ ready: true, single: true, set: true, bag: false })));
+    await act(async () => { ask()({ defaultLook: "concrete", need: "bag" }); });
+    expect(byId(r, "look-ask-concrete").props.disabled).toBe(true);
+    expect(text(byId(r, "look-ask-plate-missing"))).toMatch(/PLATE-BAG is not approved yet/);
+    const ok = await mount(vi.fn(async () => ({ ready: true, single: false, set: false, bag: true })));
+    await act(async () => { ok.ask()({ defaultLook: "concrete", need: "bag" }); });
+    expect(byId(ok.r, "look-ask-concrete").props.disabled).toBe(false);
+    expect(byId(ok.r, "look-ask-concrete").props["aria-pressed"]).toBe(true);
+  });
   it("plates unknown (not an owner): Concrete stays open; the server refuses if there is no plate", async () => {
     const { r, ask } = await mount(vi.fn(async () => null));
     await act(async () => { ask()({ defaultLook: "concrete" }); });

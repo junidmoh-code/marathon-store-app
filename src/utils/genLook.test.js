@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { lookOf, styleField, defaultLookFor, defaultLookForAll, houseStyleOf, plateReadiness } from "./genLook";
+import { lookOf, styleField, defaultLookFor, defaultLookForAll, houseStyleOf, plateReadiness, concretePlateNeed, concreteBlockFor } from "./genLook";
 import { buildGenerateRequest, STYLE_HOUSE } from "../components/shopify/aiStudioCore";
 
 describe("the Marathon | Concrete look", () => {
@@ -31,8 +31,25 @@ describe("the Marathon | Concrete look", () => {
   });
   it("plates: ready when either is approved; unknown stays null", () => {
     expect(plateReadiness(null)).toBe(null);
-    expect(plateReadiness({ single: { approved: null }, set: { approved: null } })).toEqual({ ready: false, single: false, set: false });
-    expect(plateReadiness({ single: { approved: { url: "u" } }, set: {} })).toEqual({ ready: true, single: true, set: false });
+    expect(plateReadiness({ single: { approved: null }, set: { approved: null } })).toEqual({ ready: false, single: false, set: false, bag: false });
+    expect(plateReadiness({ single: { approved: { url: "u" } }, set: {} })).toEqual({ ready: true, single: true, set: false, bag: false });
+    expect(plateReadiness({ bag: { approved: { url: "u" } } })).toEqual({ ready: true, single: false, set: false, bag: true });
+  });
+  it("the plate a product needs, and why Concrete is blocked for it", () => {
+    expect(concretePlateNeed({ categoryKey: "bags" })).toBe("bag");
+    expect(concretePlateNeed({ categoryKey: "caps-beanies" })).toBe("bag");
+    expect(concretePlateNeed({ kind: "headwear" })).toBe("bag");
+    expect(concretePlateNeed({ categoryKey: "pants" })).toBe("single");
+    expect(concretePlateNeed({ categoryKey: "tracksuits" })).toBe("set");
+    expect(concretePlateNeed({ categoryKey: "sneakers" })).toBe("footwear");
+    expect(concretePlateNeed({ kind: "clothing" })).toBe(null);
+    const r = { ready: true, single: true, set: false, bag: false };
+    expect(concreteBlockFor(r, "bag")).toMatch(/PLATE-BAG is not approved yet/);
+    expect(concreteBlockFor({ ...r, bag: true }, "bag")).toBe(null);
+    expect(concreteBlockFor(r, "single")).toBe(null);
+    expect(concreteBlockFor(r, "footwear")).toMatch(/no footwear plate/);
+    expect(concreteBlockFor(null, "bag")).toBe(null);
+    expect(concreteBlockFor(r, null)).toBe(null);
   });
   it("AI Studio: Concrete sends style concrete with no preset, engine or note; Marathon is as before", () => {
     const c = buildGenerateRequest({ productId: "p1", style: STYLE_HOUSE, engine: "gemini", note: "make it red", look: "concrete", sourceUrl: "https://x" });

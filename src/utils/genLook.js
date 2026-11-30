@@ -12,7 +12,7 @@ export const LOOKS = Object.freeze([LOOK_MARATHON, LOOK_CONCRETE]);
 export const LOOK_LABEL = Object.freeze({ marathon: "Marathon", concrete: "Concrete" });
 export const LOOK_HINT = Object.freeze({
   marathon: "Marathon house style, as it is now",
-  concrete: "Concrete fixed plate — only the garment changes (clothing only)",
+  concrete: "Concrete fixed plate — only the product changes (clothing, bags, caps, accessories)",
 });
 
 /** A stored value → a look ("marathon" unless it is exactly "concrete"). Pure. */
@@ -44,12 +44,51 @@ export const houseStyleOf = (gen) => {
 };
 
 /**
- * The plates' readiness as the chooser shows it: { ready, single, set } from a concretePlates "get" answer, or
+ * The plates' readiness as the chooser shows it: { ready, single, set, bag } from a concretePlates "get" answer, or
  * null when unknown (not an owner, offline). Pure.
  */
 export function plateReadiness(plates) {
   if (!plates || typeof plates !== "object") return null;
   const single = !!(plates.single && plates.single.approved);
   const set = !!(plates.set && plates.set.approved);
-  return { ready: single || set, single, set };
+  const bag = !!(plates.bag && plates.bag.approved);
+  return { ready: single || set || bag, single, set, bag };
+}
+
+export const PLATE_LABEL = Object.freeze({ single: "PLATE-SINGLE", set: "PLATE-SET", bag: "PLATE-BAG" });
+// The server's routing (functions/newArrivals/studio/concrete.mjs concretePlateFor), for the chooser's notice only —
+// the server decides. Accessory category keys and the Black Friday build's kinds → PLATE-BAG.
+const BAG_KEYS = new Set(["bags", "caps-beanies", "fitted-caps", "visors", "sunglasses", "belts", "wallets", "perfumes", "watches", "chains-bracelets", "gloves", "accessories"]);
+const BAG_KINDS = new Set(["bags", "headwear", "perfume", "belts", "sunglasses", "watches", "jewellery", "accessories"]);
+const SET_KEYS = new Set(["tracksuits"]);
+const SINGLE_KEYS = new Set(["t-shirts", "golf-t-shirts", "hoodies", "sweaters", "jackets", "pants", "jeans", "shorts", "cargo-pants", "basketball-vests", "baseball-shirts", "soccer-jerseys", "dresses", "underwear"]);
+const FOOTWEAR_KEYS = new Set(["sneakers", "running-shoes", "boots", "soccer-boots", "slides", "loafers", "kids-shoes", "designer-shoes", "sandals"]);
+
+/**
+ * The Concrete plate a product needs: "single" | "set" | "bag" | "footwear" (refused) | null (cannot tell here — the
+ * server decides). From its categoryKey, else a Black Friday row's kind. Pure.
+ */
+export function concretePlateNeed(product) {
+  if (!product || typeof product !== "object") return null;
+  const key = String(product.categoryKey || "").trim();
+  if (BAG_KEYS.has(key)) return "bag";
+  if (SET_KEYS.has(key)) return "set";
+  if (SINGLE_KEYS.has(key)) return "single";
+  if (FOOTWEAR_KEYS.has(key)) return "footwear";
+  const kind = String(product.kind || "").trim();
+  if (BAG_KINDS.has(kind)) return "bag";
+  if (kind === "sneakers" || product.category === "Footwear") return "footwear";
+  return null;
+}
+
+/**
+ * Why Concrete cannot be chosen for this product, or null: footwear has no plate; a plate the product needs is not
+ * approved. Unknown readiness or need → null (the server refuses in plain words if it must). Pure.
+ */
+export function concreteBlockFor(readiness, need) {
+  if (need === "footwear") return "Concrete has no footwear plate — choose Marathon.";
+  if (!readiness || !need || !PLATE_LABEL[need]) return null;
+  if (readiness[need]) return null;
+  const what = need === "bag" ? "the bag on the plinth photo on House Styles › Concrete › Bags" : need === "set" ? "the black tracksuit photo on House Styles › Concrete › Clothing" : "the pink pants photo on House Styles › Concrete › Clothing";
+  return `${PLATE_LABEL[need]} is not approved yet — upload ${what}, then approve the plate.`;
 }
