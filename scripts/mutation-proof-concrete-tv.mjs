@@ -86,8 +86,8 @@ const MUTATIONS = [
     "const owns = (u) => photoUrlBelongsTo(division, u);",
     "const owns = () => true;"],
   ["the board prefetches today's whole pool again", F.shared,
-    'const wantKey = [picked?.url, next?.url].filter(Boolean).join("\n");',
-    'const wantKey = cfg ? cfg.photos.map((p) => p.url).join("\n") : "";'],
+    'const wantKey = [picked?.url, next?.url].filter(Boolean).join("\\n");',
+    'const wantKey = cfg ? cfg.photos.map((p) => p.url).join("\\n") : "";'],
   // ── website orders on no TV board ──
   ["the exclusion is dropped from the board filter", F.orders,
     "    && !isWebsiteOrder(o)\n",
