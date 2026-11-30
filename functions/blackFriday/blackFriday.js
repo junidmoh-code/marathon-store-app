@@ -53,6 +53,24 @@ async function ledger(db, pid, pick) {
   await ref.set(r);
 }
 
+// POSTED: WHEN AND TO WHICH GROUPS (Junid, 30 Nov 2026). Each Posted row carries the groups its last campaign album
+// reached — read per album (brain/albums/{key}/groups, written by the posting brain), never a whole node; one read
+// per album, so ~30 products cost one read. Read only; nothing about posting changes.
+async function withPostedGroups(db, v, posted) {
+  const rows = (v && Array.isArray(v.posted) ? v.posted : []);
+  const keyOf = (pid) => { const k = posted[pid] && posted[pid].album; return typeof k === "string" && /^[A-Za-z0-9_-]{1,120}$/.test(k) ? k : null; };
+  const keys = [...new Set(rows.map((r) => keyOf(r.pid)).filter(Boolean))];
+  const names = new Map();
+  for (let i = 0; i < keys.length; i += 20) {
+    await Promise.all(keys.slice(i, i + 20).map(async (k) => {
+      const g = await val(db, `${core.ROOT}/brain/albums/${k}/groups`).catch(() => null);
+      const list = Array.isArray(g) ? g : g && typeof g === "object" ? Object.values(g) : [];
+      names.set(k, list.filter((x) => x && x.ok).map((x) => String(x.name || x.jid || "").slice(0, 60)).filter(Boolean));
+    }));
+  }
+  for (const r of rows) { const k = keyOf(r.pid); if (k && names.has(k)) { r.postedGroups = names.get(k).slice(0, 12); r.postedGroupsN = names.get(k).length; } }
+}
+
 /** One section, read narrowly: that section's products and the small decision nodes (never `decisions`). */
 async function list(db, section = "main", nowMs = Date.now()) {
   if (!core.SECTIONS.includes(section)) throw new HttpsError("invalid-argument", "main or under.");
@@ -79,7 +97,9 @@ async function list(db, section = "main", nowMs = Date.now()) {
     });
     naRows = await naLib.naTab(db, { lanes, items: { main: node.items.main || {} }, picks, photos: node.photos || {}, nowMs, na: naMod(), underRow: (pid) => val(db, `${core.ROOT}/items/under/${pid}`) });
   }
-  return core.viewSection(node, section, { postingPaused: paused === true, extraApproved, naSet, naRows, nowMs });
+  const v = core.viewSection(node, section, { postingPaused: paused === true, extraApproved, naSet, naRows, nowMs });
+  await withPostedGroups(db, v, node.posted || {});
+  return v;
 }
 
 // ── New Arrivals: their taps go through New Arrivals' own moves; the pick mirrors the item ──
@@ -462,7 +482,22 @@ async function clearSchedule(db, uid, nowMs) {
 // brain/control: the Pause switch and a slot time Junid moves.
 async function brainView(db) {
   const [view, control] = await Promise.all([val(db, `${core.ROOT}/brain/view`), val(db, `${core.ROOT}/brain/control`)]);
-  return view ? { ...view, paused: !!(control && control.paused), overrides: (control && control.slots) || {} } : null;
+  // albumMax: the photos-per-album ceiling in force (control/albumSize/max, which the brain also steps down by
+  // itself on trouble); null = the brain's own 30. Shown and set on the card's Scheduling tab.
+  const albumMax = control && control.albumSize && Number(control.albumSize.max) > 0 ? Number(control.albumSize.max) : null;
+  return view ? { ...view, paused: !!(control && control.paused), overrides: (control && control.slots) || {}, albumMax } : null;
+}
+// SCHEDULING TAB (Junid, 30 Nov 2026): the most photos in one album (one posting window), 5–30. Writes only
+// brain/control/albumSize, the setting the posting brain already reads (marathon-group-poster bin/bf-brain.mjs
+// albumMaxNow) — no posting code changes.
+async function brainAlbumMax(db, max, uid, nowMs) {
+  const n = Number(max);
+  if (!Number.isInteger(n) || n < 5 || n > 30) throw new HttpsError("invalid-argument", "Between 5 and 30 photos.");
+  const ref = db.ref(`${core.ROOT}/brain/control/albumSize`);
+  const cur = (await ref.once("value")).val();
+  await ref.set({ max: n, at: nowMs, from: cur && Number(cur.max) > 0 ? Number(cur.max) : 30, why: "set on the card", by: uid || "card" });
+  await log(db, { at: nowMs, by: uid || null, action: "brainAlbumMax", max: n });
+  return { ok: true, albumMax: n };
 }
 async function brainPause(db, paused, uid, nowMs) {
   await db.ref(`${core.ROOT}/brain/control`).update({ paused: paused === true, pausedAt: nowMs, pausedBy: uid || null });
@@ -526,6 +561,7 @@ const bfCampaignSet = onCall(callableOpts, async (request) => {
   const now = Date.now();
   if (d.action === "brainPause") return brainPause(db, d.paused, uid, now);
   if (d.action === "brainDayCat") return brainDayCat(db, { day: d.day, cat: d.cat === undefined ? null : d.cat }, uid, now);
+  if (d.action === "brainAlbumMax") return brainAlbumMax(db, d.max, uid, now);
   if (d.action === "brainSlot") return brainSlot(db, { day: d.day, i: d.i, at: d.at === undefined ? null : d.at }, uid, now);
   if (d.action === "schedule") return schedule(db, d.schedule, { confirm: d.confirm === true }, uid, now);
   if (d.action === "clearSchedule") return clearSchedule(db, uid, now);
@@ -554,4 +590,4 @@ const bfNaMirror = onValueWritten(
   },
 );
 
-module.exports = { bfCampaignList, bfCampaignSet, bfNaMirror, _internals: { sourceFor, bfPhotoSig, findItem, repost, naTap, naStatus, ledger, brainView, brainPause, brainSlot, brainDayCat, list, tap, saveSelection, loadSelection, approveBig, many, restore, approveStyle, schedule, clearSchedule, replan, revTransaction, assertJunid } };
+module.exports = { bfCampaignList, bfCampaignSet, bfNaMirror, _internals: { sourceFor, bfPhotoSig, findItem, repost, naTap, naStatus, ledger, brainView, brainPause, brainSlot, brainDayCat, brainAlbumMax, withPostedGroups, list, tap, saveSelection, loadSelection, approveBig, many, restore, approveStyle, schedule, clearSchedule, replan, revTransaction, assertJunid } };

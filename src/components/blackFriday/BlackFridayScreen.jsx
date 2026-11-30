@@ -29,7 +29,6 @@ import { useLookAsk } from "../shared/LookAsk";
 import { defaultLookFor, defaultLookForAll, LOOK_LABEL } from "../../utils/genLook";
 import { FONT, BG, GLASS, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue } from "../stock/ui";
 
-const KIND = { sneakers: "Sneakers", clothing: "Clothing", headwear: "Caps & beanies", perfume: "Perfume", bags: "Bags", belts: "Belts", sunglasses: "Sunglasses", watches: "Watches", jewellery: "Chains & bracelets", accessories: "Accessories" };
 // THE CARD STAYS ALIVE ON JUNID'S IPHONE (21 Nov 2026). iOS throws away a background tab that holds too much
 // memory, and the card held 1,400+ rows with full-size photos. Now: only the rows on screen are drawn
 // (EST_ROW until measured, OVERSCAN above and below), the list shows 360 px thumbnails (api.thumb), the full
@@ -61,6 +60,11 @@ export const isApprovedTab = (tab) => tab === "approved" || tab === "posted";
  * safe default, with Generate still there.
  */
 export function rowActions(r) {
+  // APPROVED = PHOTOS WITH SELECT AND REMOVE ONLY (Junid, 30 Nov 2026): Remove sends it back to To review (nothing is
+  // posted, nothing deleted). Photo changes happen in To review; the Posted tab keeps its own buttons.
+  if (r.tab === "approved") {
+    return { approve: false, approveDisabled: false, noPrice: !!r.noPrice, reject: false, backToReview: false, remove: true, useCurrent: false, useCurrentPrimary: false, useAi: false, generate: false, regenerate: false, replace: false, findOnline: false };
+  }
   const na = r.tab === "newArrivals";
   const review = r.tab === "review" || na;
   const noPrice = !!r.noPrice;
@@ -85,6 +89,8 @@ export function rowActions(r) {
     regenerate: r.generations > 0,
     replace: true,
     findOnline: true,
+    // Posted: Repost puts it back in the queue (back to Approved until it goes out). Nothing reposts by itself.
+    repost: r.tab === "posted" && !r.repostQueued,
   };
 }
 
@@ -273,7 +279,7 @@ function Row({ r, busy, gen, on, selectMode, selected }) {
         <div style={{ fontSize: 11, color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.sizes}</div>
         {r.changedSinceApproval && <div style={{ fontSize: 11, color: AMBER }}>Photo changed — approve again</div>}
         {r.failed && !gen && !r.generating && <button data-testid={`failed-${r.pid}`} onClick={(e) => { e.stopPropagation(); on.generate(r); }} title={r.failed.reason} style={{ background: "none", border: "none", padding: 0, color: RED, fontSize: 11, textAlign: "left", cursor: "pointer", textDecoration: "underline" }}>{r.failed.aiRejected ? "AI photo rejected — app photo used · tap to retry" : "Failed, tap to retry"}</button>}
-        {r.postedN > 0 ? <div data-testid={`posted-${r.pid}`} style={{ fontSize: 11, color: GREEN }}>Posted {r.postedN}× · last {dayLabel(r.postedLast)}</div>
+        {r.postedN > 0 ? <div data-testid={`posted-${r.pid}`} style={{ fontSize: 11, color: GREEN }}>Posted {r.postedN}× · last {dayLabel(r.postedLast)}{r.postedGroupsN ? ` · ${r.postedGroupsN} group${r.postedGroupsN === 1 ? "" : "s"}` : ""}{Array.isArray(r.postedGroups) && r.postedGroups.length ? <span data-testid={`posted-groups-${r.pid}`} style={{ display: "block", color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.postedGroups.join(", ")}</span> : null}</div>
           : r.posted ? <div style={{ fontSize: 11, color: GREEN }}>Posted</div> : null}
         {/* The send in flight, beside the history (a Repost being sent keeps its "Posted n×" line). */}
         {/* A send marker older than 30 minutes is not a send in progress: delivery was never confirmed (the poster keeps
@@ -287,7 +293,9 @@ function Row({ r, busy, gen, on, selectMode, selected }) {
           {a.approve && <button data-testid={`approve-${r.pid}`} disabled={busy || a.approveDisabled} onClick={() => on.approve(r)} style={{ ...bGreen, padding: "4px 10px", fontSize: 11, minHeight: 28 }}>Approve</button>}
           {a.noPrice && <span data-testid={`noprice-${r.pid}`} style={{ alignSelf: "center", color: AMBER, fontSize: 11, fontWeight: 700, padding: "0 4px" }}>No price, set price first</span>}
           {a.backToReview && <button data-testid={`back-${r.pid}`} disabled={busy} onClick={() => on.reset(r)} style={sm}>Back to review</button>}
-          <button data-testid={`reject-${r.pid}`} disabled={busy} onClick={() => on.reject(r)} style={{ ...sm, color: RED }}>Reject</button>
+          {a.repost && <button data-testid={`repost-${r.pid}`} disabled={busy} onClick={() => on.repost(r)} style={{ ...bGreen, padding: "4px 10px", fontSize: 11, minHeight: 28 }}>Repost</button>}
+          {a.remove && <button data-testid={`remove-${r.pid}`} disabled={busy} onClick={() => on.reset(r)} title="Back to To review — it is not posted" style={sm}>Remove</button>}
+          {a.reject && <button data-testid={`reject-${r.pid}`} disabled={busy} onClick={() => on.reject(r)} style={{ ...sm, color: RED }}>Reject</button>}
           {a.useCurrent && <button data-testid={`use-current-${r.pid}`} disabled={busy} onClick={() => on.use(r, "current")} style={a.useCurrentPrimary ? { ...bBlue, padding: "4px 8px", fontSize: 11, minHeight: 28 } : sm}>Use current photo</button>}
           {a.useAi && <button data-testid={`use-ai-${r.pid}`} disabled={busy} onClick={() => on.use(r, "generated")} style={sm}>Use AI photo</button>}
           {(a.generate || a.regenerate) && <button data-testid={`generate-${r.pid}`} disabled={!!gen || r.generating} onClick={() => on.generate(r)} style={a.generate ? { ...bBlue, padding: "4px 8px", fontSize: 11, minHeight: 28 } : sm}>{a.regenerate ? "Regenerate" : "Generate"}{r.srcId ? " from your photo" : ""}</button>}
@@ -472,73 +480,61 @@ function Block({ title, rows, testid, children, heights, total = null, ...rest }
 }
 
 
-const pct = (x) => (x === null || x === undefined ? "–" : `${Math.round(x * 100)}%`);
-/** The posting brain: today's slots and the next days, posted / remaining, the Best times chart, Pause. */
-export function BrainPanel({ brain, api, busy, run }) {
+/**
+ * THE SCHEDULING TAB (Junid, 30 Nov 2026), opened from the Approved tab: posting on/off, the posting times, and the
+ * most photos per album (one posting window). It reads the posting brain's existing settings (brain/view and
+ * brain/control) and writes only those controls — Pause, a slot time, the album size. Same day: everything
+ * approved is posted the same day.
+ */
+export function SchedulingPanel({ brain, api, busy, run, onClose }) {
   const [editing, setEditing] = useState(null); // "day|i"
-  if (!brain) return <div data-testid="brain" style={{ ...GLASS, padding: 12, marginBottom: 12, fontSize: 12, color: GRAY }}>The posting brain has not reported yet.</div>;
-  const days = Object.entries(brain.days || {});
-  const hours = brain.hours || [];
-  const maxScore = Math.max(0.01, ...hours.map((h) => h.score || 0));
+  const [maxDraft, setMaxDraft] = useState("");
+  const days = Object.entries((brain && brain.days) || {});
+  const today = days[0] || null;
+  const albumMax = brain && Number(brain.albumMax) > 0 ? Number(brain.albumMax) : 30;
+  const on = !!brain && !brain.paused;
   return (
-    <div data-testid="brain" style={{ ...GLASS, padding: 12, marginBottom: 12, fontSize: 13 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-        <div style={{ flex: 1, fontWeight: 800 }}>{brain.sameDay ? <>Same day<span data-testid="brain-plan" style={{ fontWeight: 600, color: GRAY, fontSize: 12 }}> · everything approved posts the same day, 08:00–20:00{brain.sameDay.pending ? ` · ${brain.sameDay.pending} to go, expected finish ${brain.sameDay.finishAt}` : " · nothing waiting"}</span></> : brain.plan === "daily" ? "Daily plan" : "Posting plan"}{!brain.sameDay && brain.plan === "daily" && <span data-testid="brain-plan" style={{ fontWeight: 600, color: GRAY, fontSize: 12 }}> · {brain.dayPlan ? "one category a day, " : ""}{brain.target || 120} photos a day, 08:00–20:00, ongoing until Pause{brain.rotating ? " · rotating" : ""}</span>} {brain.paused && <span data-testid="brain-paused" style={{ color: AMBER, fontWeight: 700 }}>· paused</span>}</div>
-        <button data-testid="brain-pause" disabled={busy} onClick={() => run(() => api.brainPause(!brain.paused), { reload: true })} style={{ ...(brain.paused ? bGreen : bGray), padding: "6px 12px", fontSize: 12, color: brain.paused ? undefined : AMBER }}>{brain.paused ? "Resume" : "Pause"}</button>
+    <div data-testid="scheduling" style={{ ...GLASS, padding: 12, marginBottom: 12, fontSize: 13 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+        <button data-testid="scheduling-close" onClick={onClose} style={{ ...bGray, padding: "4px 10px", fontSize: 12 }} aria-label="Back to Approved">← Approved</button>
+        <div style={{ flex: 1, fontWeight: 800 }}>Scheduling</div>
       </div>
-      <div data-testid="brain-counts" style={{ fontSize: 12, color: "#dfe7ff", marginBottom: 8 }}>Posted {brain.posted} · Remaining {brain.remaining}{brain.plan === "daily" ? null : <> · Held for Friday {brain.reserved}</>} · New Arrivals {brain.newArrivals} · Today {brain.todayPhotos}/{brain.sameDay ? (brain.target ?? brain.todayPhotos) : brain.plan === "daily" ? (brain.target || 120) : brain.cap} photos{brain.sameDay ? "" : brain.plan === "daily" ? ` (safety ceiling ${brain.cap})` : ""}</div>
-      {brain.sameDay?.lateNote && <div data-testid="brain-late" style={{ fontSize: 12, color: AMBER, marginBottom: 8 }}>{brain.sameDay.lateNote}</div>}
-      {Array.isArray(brain.dayPlan) && brain.dayPlan.length > 0 && (
-        <div data-testid="brain-dayplan" style={{ marginBottom: 10 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 2 }}>Category plan <span style={{ fontWeight: 400, color: GRAY, fontSize: 11 }}>· one category a day; same price = one album</span></div>
-          {brain.dayPlan.map((d, k) => (
-            <div key={d.day} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, padding: "2px 0" }}>
-              <div style={{ width: 88, color: k === 0 ? "#fff" : GRAY }}>{k === 0 ? "Today" : d.day}</div>
-              <select data-testid={`daycat-${d.day}`} disabled={busy} value={d.cat || ""} onChange={(e) => run(() => api.brainDayCat(d.day, e.target.value || null), { reload: true })} style={{ flex: 1, maxWidth: 200, fontSize: 12 }}>
-                {(brain.categories || [{ cat: d.cat, label: d.label }]).map((c) => <option key={c.cat} value={c.cat}>{c.label}{c.approved ? ` (${c.approved})` : ""}</option>)}
-              </select>
-              {d.set ? <button data-testid={`daycat-reset-${d.day}`} disabled={busy} onClick={() => run(() => api.brainDayCat(d.day, null), { reload: true })} style={{ background: "none", border: "none", color: BLUE_L, padding: 0, fontSize: 10, cursor: "pointer" }}>back to the rotation</button> : <span style={{ fontSize: 10, color: GRAY }}>rotation</span>}
+      {!brain ? <div style={{ color: GRAY, fontSize: 12 }}>The posting brain has not reported yet.</div> : (
+        <>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+            <div style={{ flex: 1 }}>Posting <b data-testid="scheduling-state" style={{ color: on ? GREEN : AMBER }}>{on ? "ON" : "OFF"}</b>
+              <div style={{ fontSize: 11, color: GRAY }}>{brain.sameDay ? `Everything you approve is posted the same day, 08:00–20:00${brain.sameDay.pending ? ` · ${brain.sameDay.pending} to go, expected finish ${brain.sameDay.finishAt}` : " · nothing waiting"}.` : "Posts approved photos 08:00–20:00."}</div>
             </div>
-          ))}
-        </div>
+            <button data-testid="scheduling-toggle" role="switch" aria-checked={on} disabled={busy} onClick={() => run(() => api.brainPause(on), { reload: true })} style={{ ...(on ? bGray : bGreen), padding: "6px 12px", fontSize: 12, color: on ? AMBER : undefined }}>{on ? "Turn off" : "Turn on"}</button>
+          </div>
+          <div style={{ fontSize: 12, color: "#dfe7ff", marginBottom: 10 }}>Today: posted {brain.posted ?? 0} · remaining {brain.remaining ?? 0} · {brain.todayPhotos ?? 0} photos</div>
+          <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Posting times{brain.sameDay ? <span style={{ fontWeight: 400, color: GRAY }}> · set by the same-day pace</span> : null}</div>
+          {!today || !today[1] || !today[1].length ? <div data-testid="scheduling-no-times" style={{ fontSize: 12, color: GRAY, marginBottom: 10 }}>No posting windows left today.</div> : (
+            <div data-testid="scheduling-times" style={{ marginBottom: 10 }}>
+              {today[1].map((sl) => {
+                const k = `${today[0]}|${sl.i}`;
+                return (
+                  <div key={k} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, padding: "3px 0", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
+                    {editing === k
+                      ? <input data-testid={`sched-time-${k}`} type="time" min="08:00" max="19:45" step="900" defaultValue={sl.at} onBlur={(e) => { setEditing(null); if (e.target.value && e.target.value !== sl.at) run(() => api.brainSlot(today[0], sl.i, e.target.value), { reload: true }); }} style={{ width: 92 }} autoFocus />
+                      : brain.sameDay
+                        ? <span data-testid={`sched-slot-${k}`} style={{ ...bGray, padding: "2px 8px", fontSize: 12, minWidth: 64, display: "inline-block", textAlign: "center", opacity: 0.8 }}>{sl.at}</span>
+                        : <button data-testid={`sched-slot-${k}`} disabled={busy || sl.status === "done"} onClick={() => setEditing(k)} title="Move this posting time" style={{ ...bGray, padding: "2px 8px", fontSize: 12, minWidth: 64 }}>{sl.at}</button>}
+                    <div style={{ flex: 1 }}>{sl.size} photos{sl.status === "done" ? " ✓ sent" : ""}</div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Max per window</div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12 }}>
+            <span data-testid="scheduling-max">{albumMax} photos per album</span>
+            <input data-testid="scheduling-max-input" type="number" min={5} max={30} step={1} inputMode="numeric" placeholder={String(albumMax)} value={maxDraft} onChange={(e) => setMaxDraft(e.target.value)} style={{ width: 64, fontSize: 12 }} />
+            <button data-testid="scheduling-max-save" disabled={busy || !maxDraft || Number(maxDraft) === albumMax || !(Number(maxDraft) >= 5 && Number(maxDraft) <= 30)} onClick={() => { const n = Math.round(Number(maxDraft)); setMaxDraft(""); run(() => api.brainAlbumMax(n), { reload: true }); }} style={{ ...bGray, padding: "4px 10px", fontSize: 12 }}>Save</button>
+          </div>
+          <div style={{ fontSize: 10.5, color: GRAY, marginTop: 4 }}>5–30. The poster also lowers it by itself if a big album has trouble sending.</div>
+        </>
       )}
-      {days.map(([day, slots], di) => (
-        <div key={day} data-testid={`brain-day-${day}`} style={{ marginBottom: 8 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: di === 0 ? "#fff" : GRAY }}>{di === 0 ? "Today / next" : day}</div>
-          {slots.map((sl) => {
-            const k = `${day}|${sl.i}`;
-            return (
-              <div key={k} style={{ display: "flex", gap: 8, alignItems: "baseline", fontSize: 12, padding: "3px 0", borderBottom: "1px solid rgba(255,255,255,.06)" }}>
-                {editing === k
-                  ? <input data-testid={`slot-time-${k}`} type="time" min="08:00" max="19:45" step="900" defaultValue={sl.at} onBlur={(e) => { setEditing(null); if (e.target.value && e.target.value !== sl.at) run(() => api.brainSlot(day, sl.i, e.target.value), { reload: true }); }} style={{ width: 92 }} autoFocus />
-                  : brain.sameDay
-                    // Same day: no slots to move — the time shown is the expected finish (or "sent").
-                    ? <span data-testid={`slot-${k}`} style={{ ...bGray, padding: "2px 8px", fontSize: 12, minWidth: 64, display: "inline-block", textAlign: "center", opacity: 0.8 }}>{sl.at}</span>
-                    : <button data-testid={`slot-${k}`} disabled={busy || sl.status === "done"} onClick={() => setEditing(k)} title="Move this slot" style={{ ...bGray, padding: "2px 8px", fontSize: 12, minWidth: 64 }}>{sl.at}</button>}
-                <div style={{ flex: 1 }}>
-                  <b>{sl.size}</b> photos{sl.status === "done" ? " ✓" : ""} — {Object.entries(sl.byKind || {}).map(([kk, n]) => `${KIND[kk] || kk} ${n}`).join(", ") || "nothing left"}
-                  <div style={{ fontSize: 10, color: GRAY }}>{sl.why}{(brain.overrides?.[day] || {})[sl.i] ? <> · <button onClick={() => run(() => api.brainSlot(day, sl.i, null), { reload: true })} style={{ background: "none", border: "none", color: BLUE_L, padding: 0, fontSize: 10, cursor: "pointer" }}>back to the brain's time</button></> : null}</div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      ))}
-      <div style={{ fontSize: 12, fontWeight: 700, margin: "10px 0 4px" }}>Best times</div>
-      {hours.length === 0
-        ? <div data-testid="best-times-empty" style={{ fontSize: 11, color: GRAY }}>Read receipts come in after the first posts; the chart fills as they do.</div>
-        : <div data-testid="best-times" role="img" aria-label="Read speed and replies by hour of day">
-          {hours.map((h) => (
-            <div key={h.hour} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, margin: "2px 0" }}>
-              <div style={{ width: 40, color: GRAY }}>{String(h.hour).padStart(2, "0")}:00</div>
-              <div style={{ flex: 1, background: "rgba(255,255,255,.06)", borderRadius: 4, height: 12 }}>
-                <div style={{ width: `${Math.round(((h.score || 0) / maxScore) * 100)}%`, background: BLUE_L, height: 12, borderRadius: 4 }} />
-              </div>
-              <div style={{ width: 150, textAlign: "right" }}>{pct(h.r60)} in 1 h · {h.medianMin ?? "–"} min · {(h.answersPer100 || 0).toFixed(1)}/100</div>
-            </div>
-          ))}
-          <div style={{ fontSize: 10, color: GRAY, marginTop: 2 }}>Bar = read speed and replies. % of members who read within 1 h (receipts off left out) · median minutes to read · replies + reactions per 100 members.</div>
-        </div>}
     </div>
   );
 }
@@ -565,6 +561,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
   const [gens, setGens] = useState({});
+  const [sched, setSched] = useState(false); // the Scheduling tab (from the Approved tab)
   // THE HOUSE STYLE, ASKED AT EVERY TAP (Junid, 30 Nov 2026): Marathon (as it is) or Concrete (the fixed plate).
   const { ask: askLook, sheet: lookSheet } = useLookAsk({ plateStatus: api.plateStatus });
   const [showRejected, setShowRejected] = useState(false);
@@ -966,6 +963,7 @@ export default function BlackFridayScreen({ api, onExit }) {
     approve: (r) => run(() => api.approve(r.pid, r.section, sigOfRow(r)), { undo: (x) => (x && x.undo ? { text: `Approved ${r.name}`, reverse: undoWith(x.undo) } : null) }),
     reject: (r) => run(() => api.reject(r.pid, r.section), { undo: (x) => (x && x.undo ? { text: `Rejected ${r.name}`, reverse: undoWith(x.undo) } : null) }),
     reset: (r) => run(() => api.reset(r.pid)),
+    repost: (r) => run(() => api.repost([r.pid]), { reload: true }),
     use: (r, use) => {
       // With his own photo on the card, "Use current photo" is THAT photo (= the replaced one); on a New Arrival it approves it.
       if (use === "current" && r.srcId && r.sig !== r.srcId) {
@@ -1059,6 +1057,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   };
   const bulkApprove = () => bulk({ ing: "Approving", ed: "Approved", button: "Approve", call: (part) => api.approveMany(Object.fromEntries(part.map((r) => [r.pid, sigOfRow(r)]))) });
   const bulkRepost = () => bulk({ ing: "Queuing", ed: "Queued for repost", button: "Repost", call: (part) => api.repost(part.map((r) => r.pid)).then((r) => (r && r.ok ? { ...r, undo: {} } : r)) });
+  const bulkRemove = () => bulk({ ing: "Removing", ed: "Back to To review", button: "Remove", call: (part) => api.resetMany(part.map((r) => r.pid)) });
   const bulkReject = () => bulk({ ing: "Rejecting", ed: "Rejected", button: "Reject", call: (part) => api.rejectMany(part.map((r) => r.pid)) });
   // Generate for every selected product: queued, two at a time; AI spend updates as each lands.
   const bulkGenerate = async () => {
@@ -1078,7 +1077,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   const t = d?.totals || {};
   const allMain = d ? rowsOf(d, tab).map(sec("main")) : [];
   // The recovered selection on its own: only its rows, so mistakes are easy to untick.
-  const mainRows = onlySel && selLabel && selected.size ? allMain.filter((r) => selected.has(r.pid)) : allMain;
+  const mainRows = sched ? [] : onlySel && selLabel && selected.size ? allMain.filter((r) => selected.has(r.pid)) : allMain;
   // The Approved tab comes from the main view, which already carries every under-13 approval.
   const underRows = showUnder && under && tab === "review" ? under.review.map(sec("under")) : [];
   const big = tab === "review" ? mainRows.filter((r) => r.big) : [], mid = tab === "review" ? mainRows.filter((r) => !r.big) : [];
@@ -1121,10 +1120,10 @@ export default function BlackFridayScreen({ api, onExit }) {
               <button data-testid="select-toggle" aria-pressed={selectMode} onClick={() => { setSelectMode(!selectMode); clearSel(); }} style={{ ...(selectMode ? bBlue : bGray), padding: "6px 12px", fontSize: 12 }}>{selectMode ? "Done" : "Select"}</button>
             </div>
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
-              <button data-testid="tab-new" aria-pressed={tab === "newArrivals"} onClick={() => { setTab("newArrivals"); clearSel(); }} style={{ ...(tab === "newArrivals" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>New Arrivals ({nNew})</button>
-              <button data-testid="tab-review" aria-pressed={tab === "review"} onClick={() => { setTab("review"); clearSel(); }} style={{ ...(tab === "review" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>To review ({nReview})</button>
-              <button data-testid="tab-approved" aria-pressed={tab === "approved"} onClick={() => { setTab("approved"); clearSel(); }} style={{ ...(tab === "approved" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Approved ({nApproved})</button>
-              <button data-testid="tab-posted" aria-pressed={tab === "posted"} onClick={() => { setTab("posted"); clearSel(); }} style={{ ...(tab === "posted" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Posted ({nPosted})</button>
+              <button data-testid="tab-new" aria-pressed={tab === "newArrivals"} onClick={() => { setTab("newArrivals"); setSched(false); clearSel(); }} style={{ ...(tab === "newArrivals" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>New Arrivals ({nNew})</button>
+              <button data-testid="tab-review" aria-pressed={tab === "review"} onClick={() => { setTab("review"); setSched(false); clearSel(); }} style={{ ...(tab === "review" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>To review ({nReview})</button>
+              <button data-testid="tab-approved" aria-pressed={tab === "approved"} onClick={() => { setTab("approved"); setSched(false); clearSel(); }} style={{ ...(tab === "approved" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Approved ({nApproved})</button>
+              <button data-testid="tab-posted" aria-pressed={tab === "posted"} onClick={() => { setTab("posted"); setSched(false); clearSel(); }} style={{ ...(tab === "posted" ? bBlue : bGray), flex: 1, padding: "8px 4px", fontSize: 13 }}>Posted ({nPosted})</button>
             </div>
             {selLabel && selected.size > 0 && (tab === "review" || tab === "newArrivals") && (
               <div data-testid="recovered" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10, padding: "8px 10px", borderRadius: 10, background: "rgba(74,127,255,.14)", border: `1px solid ${BLUE_L}` }}>
@@ -1133,15 +1132,17 @@ export default function BlackFridayScreen({ api, onExit }) {
               </div>
             )}
             {note && <div data-testid="note" style={{ color: AMBER, fontSize: 12, marginBottom: 10 }}>{note}</div>}
-            {tab === "approved" && (
-              <div style={{ marginBottom: 10 }}>
-                {/* The posting brain replaced the old schedule (19 Nov night): it posts approved products 3 times a day by itself. */}
-                <BrainPanel brain={d.brain} api={api} busy={busy} run={run} />
+            {tab === "approved" && !sched && (
+              // APPROVED CLEANUP (Junid, 30 Nov 2026): no daily plan, category rotation or time slots here — one
+              // Scheduling button opens its own simple tab. Everything approved is posted the same day.
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                <div style={{ flex: 1, fontSize: 12, color: "#dfe7ff" }}>Everything you approve is posted the same day{d.brain && d.brain.paused ? <b style={{ color: AMBER }}> · posting is OFF</b> : null}.</div>
+                <button data-testid="scheduling-open" onClick={() => setSched(true)} style={{ ...bGray, padding: "6px 12px", fontSize: 12 }}>Scheduling</button>
               </div>
             )}
+            {sched && <SchedulingPanel brain={d.brain} api={api} busy={busy} run={run} onClose={() => setSched(false)} />}
             {tab === "newArrivals" && naRows.length === 0 && <div data-testid="na-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>No New Arrivals waiting — everything uploaded in the past 20 days has been approved or rejected.</div>}
             <Block testid="block-na" title="New Arrivals · past 20 days, newest first" rows={naRows} total={tot("newArrivals")} {...shared} />
-            {tab === "approved" && <div data-testid="approved-split" style={{ fontSize: 12, color: "#dfe7ff", margin: "0 0 8px" }}>New Arrivals {apprNa.length} · Normal {apprNormal.length} — every slot posts approved New Arrivals first.</div>}
             <Block testid="block-noprice" title="No price — not posting until a price is set (then Back to review and approve again)" rows={apprNoPrice} total={tot("apprNoPrice")} {...shared} />
             <Block testid="block-appr-na" title="New Arrivals" rows={apprNa} total={tot("apprNa")} {...shared} />
             <Block testid="block-appr-normal" title="Normal" rows={apprNormal} total={tot("apprNormal")} {...shared} />
@@ -1196,11 +1197,16 @@ export default function BlackFridayScreen({ api, onExit }) {
       {selectMode && selected.size > 0 && (
         <div data-testid="select-bar" style={{ position: "fixed", left: 0, right: 0, bottom: 0, height: `calc(${BAR_H}px + env(safe-area-inset-bottom))`, boxSizing: "border-box", background: "#11151f", borderTop: "1px solid rgba(255,255,255,.1)", display: "flex", alignItems: "center", gap: 6, padding: "0 12px", paddingBottom: "env(safe-area-inset-bottom)", zIndex: 30 }}>
           <div data-testid="select-count" style={{ fontSize: 13, fontWeight: 700, flex: 1 }}>{progress || `${selected.size} selected`}{!progress && !selSaved && <span data-testid="sel-saving" style={{ display: "block", fontSize: 10, fontWeight: 400, color: GRAY }}>saving…</span>}</div>
-          {isApprovedTab(tab)
-            ? <button data-testid="bulk-repost" disabled={busy} onClick={bulkRepost} style={{ ...bGreen, padding: "8px 10px", fontSize: 12 }}>Repost</button>
-            : <button data-testid="bulk-approve" disabled={busy} onClick={bulkApprove} style={{ ...bGreen, padding: "8px 10px", fontSize: 12 }}>{selLabel ? "Approve all" : "Approve"}</button>}
-          {<button data-testid="bulk-generate" disabled={busy || !picked.some((r) => !gens[r.pid] && !r.generating)} onClick={bulkGenerate} style={{ ...bBlue, padding: "8px 10px", fontSize: 12 }}>Generate</button>}
-          <button data-testid="bulk-reject" disabled={busy} onClick={bulkReject} style={{ ...bGray, padding: "8px 10px", fontSize: 12, color: RED }}>Reject</button>
+          {tab === "approved"
+            // Approved: Remove only (back to To review).
+            ? <button data-testid="bulk-remove" disabled={busy} onClick={bulkRemove} style={{ ...bGray, padding: "8px 10px", fontSize: 12 }}>Remove</button>
+            : <>
+              {tab === "posted"
+                ? <button data-testid="bulk-repost" disabled={busy} onClick={bulkRepost} style={{ ...bGreen, padding: "8px 10px", fontSize: 12 }}>Repost</button>
+                : <button data-testid="bulk-approve" disabled={busy} onClick={bulkApprove} style={{ ...bGreen, padding: "8px 10px", fontSize: 12 }}>{selLabel ? "Approve all" : "Approve"}</button>}
+              <button data-testid="bulk-generate" disabled={busy || !picked.some((r) => !gens[r.pid] && !r.generating)} onClick={bulkGenerate} style={{ ...bBlue, padding: "8px 10px", fontSize: 12 }}>Generate</button>
+              <button data-testid="bulk-reject" disabled={busy} onClick={bulkReject} style={{ ...bGray, padding: "8px 10px", fontSize: 12, color: RED }}>Reject</button>
+            </>}
           <button data-testid="bulk-clear" onClick={clearSel} style={{ ...bGray, padding: "8px 10px", fontSize: 12 }}>Clear</button>
         </div>
       )}
