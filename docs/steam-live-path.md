@@ -207,3 +207,82 @@ The overall outline ratio held within about 10% (the green even came back wider)
 inside the outline**. The pink's waist narrowed from 0.354 to 0.306 of its length (−14%). The legs became
 straight tubes with a gap between them, where the originals have full, baggy legs. And the garment fills
 three-quarters of the frame's height, so it reads as long. These are what the prompt fixes target.
+
+## 7. The bake-off on the live card (30 Nov, 12:28–12:34 SAST): 6 Gemini calls
+
+Both candidates had the fit, pocket and proportion rules and the new garment placement (§8). Each ran on the
+real path: `newArrivalsStudio` was deployed by name with `garmentPrompt: "house"`, 3 regenerates were made
+through the card's endpoint, then the same with `"master"`. Every record says the right prompt version
+(`studio-2026-11-30.house` / `.master`), `retries: 0`, and the cut-out of the original `source_photo.jpg` as
+input. The products were brown 9160# (the trace), green 9160# (fit and pockets) and pink 2375# (proportions).
+That is within the 6-call limit, so 2672-1# and 9864# were left out.
+
+- **house**: the 29 Nov steam-first prompt, now with "hanging naturally" and Junid's three rules.
+- **master**: Junid's master prompt (1 fabric, 2 details, 3 the house presentation, 4 the result) with the same rules.
+
+Each panel shows: original | what the card showed before | **house** | **master**.
+
+**Brown 9160#** (before = G-0330, the trace): house G-0333, master G-0336
+![](steam-live-path/30nov-bake-brown.jpg)
+
+**Green 9160#** (before = G-0326, Junid's): house G-0331, master G-0334
+![](steam-live-path/30nov-bake-green.jpg)
+
+**Pink 2375#** (before = G-0316, 29 Nov): house G-0332, master G-0335
+![](steam-live-path/30nov-bake-pink.jpg)
+
+**Pockets, close up** (original | before | house | master):
+![](steam-live-path/30nov-pockets-green.jpg)
+![](steam-live-path/30nov-pockets-brown.jpg)
+
+**Width:length** (garment only, waistband to hem; the measure is described in §6). "Waist" is the waistband's
+width as a share of the length:
+
+| Product | | Original | Before | house | master |
+|---|---|---|---|---|---|
+| Brown 9160# | width:length | 0.510 | 0.522 | **0.508** | 0.634 |
+| | waist | 0.421 | 0.412 | 0.419 | 0.423 |
+| Green 9160# | width:length | 0.470 | 0.517 | **0.460** | **0.460** |
+| | waist | 0.411 | 0.405 | 0.401 | 0.402 |
+| Pink 2375# | width:length | 0.432 | 0.425 | **0.425** | 0.498 |
+| | waist | 0.354 | 0.306 | 0.346 | 0.367 |
+
+(Brown master's top edge is measured just under its waistband, which inflates its ratio by about 5%. Its real
+figure is nearer 0.60.)
+
+**Verdict, garment by garment:**
+
+| | house | master |
+|---|---|---|
+| Brown: creases | ✗ knee and shin crumples still there | ✓ smooth, steamed |
+| Brown: fit / pockets | ✓ wide; flap pockets with buttons | ✓ wide; flap pockets with buttons. ✗ added belt loops, a front button and an elastic-look waistband |
+| Green: creases | ~ smoother, knee seams still puckered | ~ smoother, crinkle texture and knee puckers remain |
+| Green: fit / pockets | ✓ wide. ✗ the left flap pocket drawn slanted | ✓ wide; **both buttoned flap pockets right** |
+| Pink: creases | ✓ smooth | ✓ smooth |
+| Pink: details | ✗✗ **the leopard print is gone**: solid pink | ✓ print, cargo pockets, D-rings, knee tucks all kept |
+| Proportions | ✓ within 2% on all three | green exact; brown and pink came out **wider and shorter** (+15–20%), the opposite of the old stretch |
+
+**Winner: master.** Junid asked for the prompt that removes creases best while keeping every detail. Master
+steamed brown and pink smooth where house left brown creased. And master kept every detail that decides a
+sale, while house lost the pink's whole print and reshaped a green pocket. House's one clear win is
+proportions. Neither candidate stretched anything long and narrow any more. Master's brown and pink came out
+somewhat wider than the originals, so Junid should look at the width when he approves. Master also added
+belt loops and a front button to the brown pair, which Junid rejects on sight.
+
+**The hanger.** In both pink results the hanger came out black. The pink cut-out loses the staff photo's
+hanger (the matte drops it), so Gemini has no hanger to copy. The shipped prompt now names the house hanger:
+"a light natural-wood hanger". That one phrase is the only wording not tested in the bake-off, because the
+6-call limit was used up.
+
+## 8. What shipped
+
+- **The live garment prompt is master** (`GARMENT_PROMPT_LIVE = "master"`, generation.json
+  `garmentPrompt: "master"`). The Style Kit clothing kits and the Shopify publisher send the same words. The
+  house candidate stays in code, so switching back is a one-word config change plus a deploy.
+- **The garment PLACEMENT** (`garmentPlacementText`, both candidates) keeps the same framing box, now as a
+  limit. The garment is scaled uniformly at its own proportions, with natural space around it. Gone: "as large
+  as possible, touching the box", the LAYOUT DIAGRAM that is never sent, and "hanging straight". The locked
+  baseline's `placementText` is unchanged.
+- **The cut-out** drops the display stand's dark, narrow pole under the hem (whole rows only; nothing is
+  scaled).
+- One tap is still one Gemini call from the original photo, with no check and no retry. Junid approves by hand.
