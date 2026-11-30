@@ -4,6 +4,7 @@
 import { httpsCallable } from "firebase/functions";
 import { functions, auth, app } from "../../firebase";
 import { streamCallable } from "../newArrivals/studioStream";
+import { styleField } from "../../utils/genLook";
 
 const call = (name, opts) => async (data) => (await httpsCallable(functions, name, opts)(data)).data;
 // A full-resolution photo over a phone connection, or a web search: up to 3 minutes.
@@ -62,16 +63,16 @@ export const blackFridayApi = {
   repost: (pids) => set({ action: "repost", pids }),
   // A New Arrival's photo is made by New Arrivals' own studio (the same generator, the same item the
   // New Arrivals card shows) — so its photo and its approval are one.
-  generateNa: (pid, { onEvent = null } = {}) => streamCallable({
+  generateNa: (pid, { onEvent = null, look = null } = {}) => streamCallable({
     url: `https://europe-west1-${app.options.projectId}.cloudfunctions.net/newArrivalsStudio`,
-    data: { pid },
+    data: { pid, ...styleField(look) },
     getToken: () => auth.currentUser?.getIdToken(),
     onChunk: onEvent,
   }),
   // One AI photo (streams { type: "status" | "thought" } while it works).
-  generate: (pid, section, { onEvent = null } = {}) => streamCallable({
+  generate: (pid, section, { onEvent = null, look = null } = {}) => streamCallable({
     url: `https://europe-west1-${app.options.projectId}.cloudfunctions.net/bfGenerate`,
-    data: { pid, section },
+    data: { pid, section, ...styleField(look) },
     getToken: () => auth.currentUser?.getIdToken(),
     onChunk: onEvent,
   }),

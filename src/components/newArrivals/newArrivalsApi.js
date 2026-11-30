@@ -6,6 +6,7 @@ import { functions, database, auth, app } from "../../firebase";
 import { ref, get } from "firebase/database";
 import { saveProductPrices } from "../admin/productPriceSave";
 import { streamCallable } from "./studioStream";
+import { styleField } from "../../utils/genLook";
 
 const call = (name) => async (data) => (await httpsCallable(functions, name)(data)).data;
 
@@ -23,9 +24,9 @@ export const newArrivalsApi = {
   // calls Gemini directly and answers while it works: onEvent gets
   // { type: "status" | "thought" | "draft", … }; resolves with
   // { ok, pid, genId, code, seconds, costZar, costEstimated, item }.
-  generate: (pid, { method = null, provider = null, onEvent = null } = {}) => streamCallable({
+  generate: (pid, { method = null, provider = null, onEvent = null, look = null } = {}) => streamCallable({
     url: `https://europe-west1-${app.options.projectId}.cloudfunctions.net/newArrivalsStudio`,
-    data: { pid, ...(method === "full" || method === "split" ? { method } : {}), ...(provider === "openai" || provider === "gemini" ? { provider } : {}) },
+    data: { pid, ...styleField(look), ...(method === "full" || method === "split" ? { method } : {}), ...(provider === "openai" || provider === "gemini" ? { provider } : {}) },
     getToken: () => auth.currentUser?.getIdToken(),
     onChunk: onEvent,
   }),

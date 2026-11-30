@@ -178,7 +178,7 @@ const sizeOf = async (png) => { const m = await sharp(png).metadata(); return { 
  *   parts: footwear { shoe: png, box?: png } · single { garment: png } · twopiece { pieces: [png, png] } or { garment: png }
  * → { buffer (JPEG at the plate's own resolution), placed (fractions), deviations, productBox, boxBox }
  */
-export async function composeOnPlate({ kind, plate, spec, parts, packagingAt = "behind", lossless = false }) {
+export async function composeOnPlate({ kind, plate, spec, parts, packagingAt = "behind", lossless = false, jpegQuality = 93 }) {
   const pm = await sharp(plate.buffer).metadata();
   const canvas = { width: pm.width, height: pm.height };
   const layers = [], shadows = [], placed = {};
@@ -222,8 +222,8 @@ export async function composeOnPlate({ kind, plate, spec, parts, packagingAt = "
   }
   const composed = sharp(plate.buffer).removeAlpha()
     .composite([...shadows.map((input) => ({ input, left: 0, top: 0 })), ...layers]);
-  // lossless (Black Friday): PNG, never recompressed. New Arrivals: JPEG q93, as always.
-  const buffer = await (lossless ? composed.png() : composed.jpeg({ quality: 93 })).toBuffer();
+  // lossless (Black Friday): PNG, never recompressed. New Arrivals: JPEG q93, as always (Concrete: q95, 4:4:4).
+  const buffer = await (lossless ? composed.png() : composed.jpeg(jpegQuality === 93 ? { quality: 93 } : { quality: jpegQuality, chromaSubsampling: "4:4:4" })).toBuffer();
   const productBox = placed.shoe || placed.garment || (placed.pieces && unionRect(placed.pieces));
   return { buffer, canvas, placed, deviations: placementDeviations(kind, placed, spec), productBox, boxBox: placed.box || placed.packaging || null };
 }

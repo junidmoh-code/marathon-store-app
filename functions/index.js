@@ -3030,7 +3030,7 @@ exports.generateProductPhotos = onCall(
   {
     region: "europe-west1",
     secrets: [openaiApiKey, geminiApiKey],
-    memory: "1GiB",
+    memory: "2GiB", // the Concrete look runs the background-removal matte (studio.js: ~2 GiB with a 4K photo)
     timeoutSeconds: 540,
   },
   async (request) => {
@@ -3049,7 +3049,9 @@ exports.generateProductPhotos = onCall(
     // style:"house" = Marathon house-style scene (Style Kit references + Nano
     // Banana Pro, engine override ignored). Anything else = the classic white-bg
     // pipeline, byte-for-byte unchanged.
-    const style = data.style === "house" ? "house" : "white";
+    // style:"concrete" (Junid, 30 Nov 2026) = the fixed Concrete plate: Gemini steams the garment onto white and
+    // code hangs it on the approved plate (concretePlates/forProduct.cjs) — clothing only.
+    const style = data.style === "house" ? "house" : data.style === "concrete" ? "concrete" : "white";
     // Optional per-run instruction (the studio "regenerate note" / fix chips) — a
     // short, sanitised hint appended to the prompt so the engine knows what to fix.
     const note = typeof data.note === "string"
@@ -3126,8 +3128,31 @@ exports.generateProductPhotos = onCall(
         const id = ids[cursor++];
         const p = products[id];
         const isClothing = p.category === "Clothing" || p.productType === "clothing";
-        const engName = style === "house" ? "nbpro" : (engineOverride || defaultEngineFor(p));
+        const engName = style === "house" || style === "concrete" ? "nbpro" : (engineOverride || defaultEngineFor(p));
         try {
+          if (style === "concrete") {
+            const srcUrlC = sourceUrl || require("./newArrivals/sourcePhoto.cjs").currentSourceUrl(id, p);
+            if (!srcUrlC) throw new Error("no original photo to work from (its photo is an AI photo and no original was kept)");
+            let made;
+            try {
+              made = await require("./concretePlates/forProduct.cjs").concreteForProduct({ db, bucket: admin.storage().bucket(STORAGE_BUCKET), apiKey: geminiApiKey.value(), pid: id, product: p, sourceUrl });
+            } catch (err) {
+              if (err && err.costUSD) { estCostUSD += err.costUSD; costByEngine.nbpro = +(costByEngine.nbpro + err.costUSD).toFixed(6); }
+              throw err;
+            }
+            estCostUSD += made.usd;
+            costByEngine.nbpro = +(costByEngine.nbpro + made.usd).toFixed(6);
+            if (mayRecordProposal(sourceUrl)) {
+              await db.ref(`${PHOTO_PROPOSALS_PATH}/${id}`).set({
+                originalUrl: srcUrlC, proposedUrl: made.url, name: p.name || "", productType: p.productType || null,
+                engine: engName, costUSD: +made.usd.toFixed(6), status: "pending", at: Date.now(), by: request.auth.uid,
+                style: "concrete", plate: made.res.plate, plateVersion: made.res.plateVersion || null,
+              });
+            }
+            processed++;
+            if (sample.length < 20) sample.push({ id, name: p.name || "", proposedUrl: made.url, engine: engName, sourceUrl: srcUrlC, style: "concrete" });
+            continue;
+          }
           // The override when the caller named one, else the product's ORIGINAL photo (Junid, 29 Nov 2026:
           // every generation and regeneration starts from the original, never an approved AI photo —
           // newArrivals/sourcePhoto.cjs, the one source rule). No original left → this product is refused.
@@ -6969,6 +6994,12 @@ exports.insightsRollupSweep = onSchedule(
   // existing Shopify publisher (the Mac mini's bf-web runner).  firebase deploy --only functions:bfWebQueue,functions:bfCardIndexWeb
   exports.bfWebQueue = require("./blackFriday/webQueue.js").bfWebQueue;
 }
+
+// ─── CONCRETE PLATES (Junid, 30 Nov 2026) — the two fixed Concrete backgrounds ─
+// Made once from his reference photos (one Gemini call each), approved on House Style; every Concrete photo is the
+// approved plate with the steamed garment hung on it by code (newArrivals/studio/concrete.mjs).
+//   firebase deploy --only functions:concretePlates
+exports.concretePlates = require("./concretePlates/concretePlates.js").concretePlates;
 
 // ── BF CANDIDATES: stock that isn't moving, and the in-store Black Friday sale (Junid, 23 Nov 2026) ──
 // One sale price per product on its own node (bf_sales_2026); the till reads products/{pid}/bfSale.

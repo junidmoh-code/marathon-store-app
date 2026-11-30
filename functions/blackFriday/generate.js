@@ -93,7 +93,7 @@ function landed(base, { genId, gen, claimAt, keepChoice = false }) {
  * deps (injectable for tests): { bucket, apiKey, now(), engine?, image?, fetchBytes?, assets?, correct?, sharp?, fx? }
  * → { ok, pid, genId, kind, costZar, width, height, mime }
  */
-async function bfGenerate(db, { pid, section, input = "photo", place = false, secondRefUrl = null }, uid, deps, emit = () => {}) {
+async function bfGenerate(db, { pid, section, input = "photo", place = false, secondRefUrl = null, style = "marathon" }, uid, deps, emit = () => {}) {
   if (!["photo", "cutout"].includes(input)) throw new HttpsError("invalid-argument", "input is photo or cutout.");
   if (await pauseSwitch.isPaused(db, "generation")) throw new HttpsError("failed-precondition", "Paused — generation is switched off on the New Arrivals card.");
   if (!core.PID_RE.test(String(pid || ""))) throw new HttpsError("invalid-argument", "Not a product id.");
@@ -149,10 +149,13 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
     };
     res = await studio.generate({
       item: { pid, categoryKey: asProduct.categoryKey || null, name: product.name || null }, product: asProduct, genId, method: "full", provider: "gemini",
+      // Marathon (the house style as it is) or Concrete (the fixed Concrete plate, clothing only).
+      style: style === "concrete" ? "concrete" : "marathon",
       look: established ? null : kind, input, placeNote: place === true, secondRef: secondRefUrl ? { url: String(secondRefUrl) } : null, emit,
       deps: {
         fetchBytes: deps.fetchBytes || e.fetchBytes,
         loadPlate: (k) => e.loadRoleFile(bucket, compose.ROLES[k].plate, compose.forModel),
+        loadConcretePlate: deps.loadConcretePlate || ((which) => e.loadConcretePlate(db, bucket, which)),
         loadReference: (k) => (compose.ROLES[k].reference ? e.loadRoleFile(bucket, compose.ROLES[k].reference, compose.forModel) : null),
         loadPlateFile: (file) => e.loadRoleFile(bucket, file, compose.forModel),
         libraryBox: (k) => e.libraryBox(bucket, k),
@@ -171,6 +174,7 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
   } catch (err) {
     const status = Number(err.status) || 0;
     const reason = err.echo ? "Failed, tap to retry — the model gave back the original photo, so nothing was kept"
+      : err.paid && err.concrete ? `${err.message} — it was charged; tap Generate to make another`
       : err.paid ? "the photo was made but could not be stored — it was charged; tap Generate to make another"
       : err.studioRefusal ? err.message
       : err.refusal ? "Gemini declined to make this photo"
@@ -200,6 +204,8 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
   const gen = {
     url: res.generated.url, path: res.generated.path || null, at, model, imageSize: e.generation.imageSize, kind,
     pipeline: "shared", finish: studio.SHARED_FINISH, ...(res.look ? { look: res.look } : {}),
+    // Which look made it (Concrete: the fixed plate and its version).
+    ...(res.style === "concrete" ? { style: "concrete", plate: res.plate, plateVersion: res.plateVersion || null } : {}),
     input: res.input || "photo", ...(res.echoFallback ? { echoFallback: true } : {}), ...(res.placeNote ? { placeNote: true } : {}), ...(res.secondRef ? { secondRef: res.secondRef } : {}),
     costZar: Number.isFinite(cost.zar) ? cost.zar : null, costEstimated: !!cost.estimated,
     ...(final || {}), ...(res.note ? { note: res.note } : {}),
@@ -237,7 +243,7 @@ const bfGenerateFn = onCall(
     const emit = request.acceptsStreaming && response ? (ev) => { response.sendChunk(ev); } : () => {};
     const d = request.data || {};
     const e = await engine();
-    return bfGenerate(admin.database(), { pid: d.pid, section: d.section, input: d.input === "cutout" ? "cutout" : "photo", place: d.place === true, secondRefUrl: typeof d.secondRefUrl === "string" ? d.secondRefUrl : null }, request.auth.uid,
+    return bfGenerate(admin.database(), { pid: d.pid, section: d.section, input: d.input === "cutout" ? "cutout" : "photo", place: d.place === true, secondRefUrl: typeof d.secondRefUrl === "string" ? d.secondRefUrl : null, style: d.style === "concrete" ? "concrete" : "marathon" }, request.auth.uid,
       { bucket: admin.storage().bucket(e.BUCKET), apiKey: geminiApiKey.value(), naRow: (pid) => naRow(admin.database(), pid), kit: true }, emit);
   },
 );
