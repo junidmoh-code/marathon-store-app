@@ -106,6 +106,13 @@ export default function ConcretePlates() {
     catch (e) { setMsg(`The plates could not be read — ${e?.message || e}`); }
   }, []);
   useEffect(() => { load(); }, [load]);
+  // While a plate is being made (this page reopened mid-make, or another device), look again every 10 s until it lands.
+  const anyMaking = !!plates && Object.values(plates).some((p) => p && p.making);
+  useEffect(() => {
+    if (!anyMaking || busy) return undefined;
+    const t = setInterval(load, 10000);
+    return () => clearInterval(t);
+  }, [anyMaking, busy, load]);
   const act = async ({ action, which, file, version = null }) => {
     setBusy(which); setMsg(action === "make" ? "Making the plate — about a minute. You can leave this page; it waits here for approval." : null);
     try {

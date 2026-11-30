@@ -20,8 +20,10 @@ const EVT = "marathon-gen-look";
 /** A stored value → a look ("marathon" unless it is exactly "concrete"). Pure. */
 export const lookOf = (v) => (v === LOOK_CONCRETE ? LOOK_CONCRETE : LOOK_MARATHON);
 
+// The choice in memory too: with storage off (private mode) the session still keeps it.
+let memLook = LOOK_MARATHON;
 export function readLook() {
-  try { return lookOf(sessionStorage.getItem(LOOK_KEY)); } catch { return LOOK_MARATHON; }
+  try { const v = sessionStorage.getItem(LOOK_KEY); return v === null ? memLook : lookOf(v); } catch { return memLook; }
 }
 
 /** [look, setLook] — kept for the session and in step across every chooser on screen. */
@@ -36,7 +38,8 @@ export function useGenLook() {
   }, []);
   const setLook = useCallback((v) => {
     const l = lookOf(v);
-    try { sessionStorage.setItem(LOOK_KEY, l); } catch { /* storage off: this screen only */ }
+    memLook = l;
+    try { sessionStorage.setItem(LOOK_KEY, l); } catch { try { sessionStorage.removeItem(LOOK_KEY); } catch { /* storage off: memory only */ } }
     setState(l);
     try { if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") window.dispatchEvent(new Event(EVT)); } catch { /* old browser */ }
   }, []);

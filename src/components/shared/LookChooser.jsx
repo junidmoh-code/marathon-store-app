@@ -7,9 +7,9 @@ export default function LookChooser({ compact = false, disabled = false, style =
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", ...(style || {}) }} data-testid="look-chooser">
       {!compact && <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".08em", color: "rgba(255,255,255,.55)" }}>LOOK</span>}
-      <div role="radiogroup" aria-label="Photo look" style={{ display: "inline-flex", border: "1px solid rgba(255,255,255,.16)", borderRadius: 9, overflow: "hidden" }}>
+      <div role="group" aria-label="Photo look" style={{ display: "inline-flex", border: "1px solid rgba(255,255,255,.16)", borderRadius: 9, overflow: "hidden" }}>
         {LOOKS.map((l) => (
-          <button key={l} type="button" role="radio" aria-checked={look === l} disabled={disabled} data-testid={`look-${l}`}
+          <button key={l} type="button" aria-pressed={look === l} disabled={disabled} data-testid={`look-${l}`}
             onClick={() => setLook(l)} title={LOOK_HINT[l]}
             style={{ padding: compact ? "4px 9px" : "6px 12px", fontSize: compact ? 11 : 12, fontWeight: 800, border: 0, cursor: disabled ? "default" : "pointer",
               background: look === l ? (l === "concrete" ? "#E5E5E5" : "#4A7FFF") : "transparent",
