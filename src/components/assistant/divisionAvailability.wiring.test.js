@@ -67,8 +67,8 @@ describe("a Pine or Concrete item the shop holds", () => {
 });
 
 describe("each TV board reads its own division", () => {
-  it("TvWithAutoCollect filters every board, kiosk and in-app, through boardShowsOrder", () => {
-    expect(between("function TvWithAutoCollect(", "const orderKey =")).toContain("boardShowsOrder(boardNetwork, section, o)");
+  it("TvWithAutoCollect filters every board, kiosk and in-app, through tvBoardOrders (boardShowsOrder + no website orders)", () => {
+    expect(between("function TvWithAutoCollect(", "const orderKey =")).toContain("tvBoardOrders(ordersRaw, boardNetwork, section)");
     expect(APP).toContain('<TvWithAutoCollect orders={orders} section={2}');
     expect(APP).toContain("section={tvSectionForShop(orderNetwork, myShop)}");
   });
