@@ -1099,6 +1099,7 @@ export default function BlackFridayScreen({ api, onExit }) {
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
           <button onClick={onExit} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Back">←</button>
           <div style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>Black Friday 🔥</div>
+          <a data-testid="house-styles-link" href="#house-styles" style={{ ...bGray, minHeight: 40, padding: "0 12px", display: "inline-flex", alignItems: "center", fontSize: 12, fontWeight: 700, color: "#fff", textDecoration: "none" }}>House Styles</a>
           <button data-testid="refresh" disabled={busy} onClick={() => { loadFull(); if (showUnder) loadUnder(); }} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Refresh">↻</button>
         </div>
         {updateReady && <button data-testid="update-ready" onClick={refreshForUpdate} style={{ ...bGray, width: "100%", margin: "0 0 8px", padding: "6px 10px", fontSize: 12, color: BLUE_L, fontWeight: 700 }}>Update ready, tap to refresh — you come back to this exact spot</button>}

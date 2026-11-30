@@ -45,7 +45,8 @@ function viewOf(rec) {
 
 /**
  * deps (injectable): { bucket, apiKey, now(), image?(model, parts, cfg, opts), fx? }
- * data: { action: "get" | "make" | "approve" | "discard", which: "single" | "set", image?: base64 JPEG/PNG (make, a new photo) }
+ * data: { action: "get" | "make" | "approve" | "discard", which: "single" | "set", image?: base64 JPEG/PNG (make, a new photo),
+ *         refPath?: a houseStyles/concrete/clothing/… photo (make, from the House Styles page) }
  */
 async function concretePlates(db, data, uid, deps) {
   const c = await concreteMod();
@@ -98,7 +99,17 @@ async function concretePlates(db, data, uid, deps) {
     const bucket = deps.bucket;
     // The reference photo: a new one from the page, else the one this plate was last made from (Remake).
     let refBuf, sourcePath, sourceUrl;
-    if (data.image) {
+    if (data.refPath) {
+      // A Concrete Clothing reference photo from the House Styles page (houseStyles callable): copied beside the
+      // plate as its source, so deleting it from House Styles never breaks Remake.
+      const { REF_PATH_RE } = require("../houseStyles/houseStyles.js");
+      const rp = String(data.refPath);
+      if (!REF_PATH_RE.test(rp) || !rp.startsWith("houseStyles/concrete/clothing/")) throw new HttpsError("invalid-argument", "Pick one of the Concrete Clothing reference photos.");
+      [refBuf] = await bucket.file(rp).download().catch(() => { throw new HttpsError("not-found", "That reference photo is gone — upload it again."); });
+      refBuf = await sharp(refBuf).rotate().jpeg({ quality: 95 }).toBuffer();
+      const up = await e.uploadImmutable(bucket, `${c.PLATE_STORAGE}/${which}/source-${t0}.jpg`, refBuf, "image/jpeg");
+      sourcePath = up.path; sourceUrl = up.url;
+    } else if (data.image) {
       const b64 = String(data.image).replace(/^data:[^,]*,/, "");
       refBuf = Buffer.from(b64, "base64");
       if (!refBuf.length || refBuf.length > MAX_UPLOAD_BYTES) throw new HttpsError("invalid-argument", "The photo must be a JPEG or PNG under 9 MB.");

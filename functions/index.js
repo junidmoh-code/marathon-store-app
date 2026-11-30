@@ -7001,6 +7001,11 @@ exports.insightsRollupSweep = onSchedule(
 //   firebase deploy --only functions:concretePlates
 exports.concretePlates = require("./concretePlates/concretePlates.js").concretePlates;
 
+// ─── HOUSE STYLES (Junid, 30 Nov 2026) — reference photos per house (Marathon, Concrete) and category group ─
+// Owner-only; Storage houseStyles/<house>/<group>/ and /config/house_styles via the Admin SDK (no rule needed).
+//   firebase deploy --only functions:houseStyles
+exports.houseStyles = require("./houseStyles/houseStyles.js").houseStyles;
+
 // ── BF CANDIDATES: stock that isn't moving, and the in-store Black Friday sale (Junid, 23 Nov 2026) ──
 // One sale price per product on its own node (bf_sales_2026); the till reads products/{pid}/bfSale.
 // Base prices are never written; nothing here touches Shopify. See functions/bfCandidates/.

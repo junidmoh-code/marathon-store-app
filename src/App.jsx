@@ -76,6 +76,7 @@ import { usePrefetchSlipTerminals } from "./components/cardrecon/slipTerminals";
 import NewArrivalsScreen from "./components/newArrivals/NewArrivalsScreen";
 import { newArrivalsApi } from "./components/newArrivals/newArrivalsApi";
 import BlackFridayScreen from "./components/blackFriday/BlackFridayScreen";
+import HouseStylesPage from "./components/houseStyles/HouseStylesPage";
 import { blackFridayApi } from "./components/blackFriday/blackFridayApi";
 import BfCandidatesScreen from "./components/bfCandidates/BfCandidatesScreen";
 import BfSaleStoreList from "./components/bfCandidates/BfSaleStoreList";
@@ -21636,6 +21637,9 @@ function AppInner() {
   // /#black-friday — the Black Friday 2026 card. Recognises the hash only; the
   // mount below gates (super admin), and the callables are what actually refuse.
   const wantBlackFriday = hash === "#black-friday" || hash === "#black-friday/";
+  // /#house-styles[/concrete] — House Styles (Junid, 30 Nov 2026): Marathon and Concrete reference photos per
+  // category group, and the Concrete plates. Super admin; the houseStyles / concretePlates callables refuse anyone else.
+  const wantHouseStyles = hash === "#house-styles" || hash.startsWith("#house-styles/");
   // /#bf-candidates — the BF Candidates card (super admin; the bfSale* callables are what refuse).
   // /#bf-sale-list[/<location>] — the staff re-tag list of what is on sale (any signed-in staff).
   const wantBfCandidates = hash === "#bf-candidates" || hash === "#bf-candidates/";
@@ -21977,6 +21981,10 @@ function AppInner() {
   } else if (wantBfSaleList) {
     view = authUser
       ? <BfSaleStoreList api={bfCandidatesApi} store={decodeURIComponent(hash.split("/")[1] || "") || null} onExit={() => (window.location.hash = "")} />
+      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+  } else if (wantHouseStyles) {
+    view = isSuperAdmin
+      ? <HouseStylesPage onExit={() => (window.location.hash = "#black-friday")} />
       : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
   } else if (wantBlackFriday) {
     view = isSuperAdmin

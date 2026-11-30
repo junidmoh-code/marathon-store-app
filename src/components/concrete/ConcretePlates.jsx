@@ -15,7 +15,7 @@ const btn = (primary) => ({ background: primary ? "#E5E5E5" : "rgba(255,255,255,
 const PLATE_COST = "about R4 (one Gemini call)";
 
 /** A photo file → base64 JPEG, longest edge ≤ 3072 (EXIF orientation applied by the browser). */
-async function fileToJpegBase64(file, edge = 3072) {
+export async function fileToJpegBase64(file, edge = 3072) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("That file could not be read as a photo.")); i.src = url; });
@@ -97,7 +97,7 @@ function PlateCard({ which, p, busy, onAct }) {
   );
 }
 
-export default function ConcretePlates() {
+export default function ConcretePlates({ reloadKey = 0 }) {
   const [plates, setPlates] = useState(null);
   const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -105,7 +105,7 @@ export default function ConcretePlates() {
     try { const r = await call({ action: "get" }); setPlates(r.plates); }
     catch (e) { setMsg(`The plates could not be read — ${e?.message || e}`); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, reloadKey]);
   // While a plate is being made (this page reopened mid-make, or another device), look again every 10 s until it lands.
   const anyMaking = !!plates && Object.values(plates).some((p) => p && p.making);
   useEffect(() => {
@@ -129,7 +129,7 @@ export default function ConcretePlates() {
         <b style={{ fontSize: 13 }}>Concrete plates — the fixed backgrounds</b>
         <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.55)", marginTop: 2 }}>
           The background is never generated: every Concrete photo is the approved plate, unchanged, with the steamed garment hung on its hanger
-          (one-piece items on PLATE-SINGLE; sets on PLATE-SET, the top on the left hanger and the bottom on the right). Choose Concrete with the LOOK switch on the Black Friday card, the New Arrivals card or AI Studio.
+          (one-piece items on PLATE-SINGLE; sets on PLATE-SET, the top on the left hanger and the bottom on the right). Every Generate asks Marathon or Concrete.
         </div>
       </div>
       {msg && <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.8)" }}>{msg}</div>}
