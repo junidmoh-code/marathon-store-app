@@ -53,15 +53,25 @@ test("every clothing cell in the live snapshot resolves to exactly what it did",
       }
     }
   }
+  // A NEW PRODUCT IS NEVER REQUESTED AUTOMATICALLY (Junid, 30 Nov 2026): a
+  // cell at a destination that holds NO cell for the product — never Solved
+  // or moved there — no longer resolves (37 of the 520: 27 stale explicit
+  // rows and 10 category-map cells at Hub 2 / Trophy). Every PLACED cell must
+  // resolve exactly as it did live; the unplaced ones must resolve nothing.
+  const placed = (key) => { const [dest, pid] = key.split("|"); return !!fx.stock?.[dest]?.[pid] && Object.keys(fx.stock[dest][pid]).length > 0; };
+  const expected = Object.fromEntries(Object.entries(fx.expected).filter(([key]) => placed(key)));
+  const unplaced = Object.keys(fx.expected).filter((key) => !placed(key));
+  assert.equal(unplaced.length, 37, "the unplaced set the 30 Nov rule removes");
+  for (const key of unplaced) assert.equal(got[key], undefined, `${key} is not placed there and must arm nothing`);
   // Same set of cells: a cell that stopped resolving is as much a change as one
   // that resolves differently, and a NEW cell resolving is the one this pass is
   // most at risk of — a per-size map speaking where nothing spoke before.
-  assert.deepStrictEqual(Object.keys(got).sort(), Object.keys(fx.expected).sort(),
+  assert.deepStrictEqual(Object.keys(got).sort(), Object.keys(expected).sort(),
     "the set of clothing cells that resolve has changed");
-  for (const key of Object.keys(fx.expected)) {
-    assert.deepStrictEqual(got[key], fx.expected[key], `${key} resolves differently than it did live`);
+  for (const key of Object.keys(expected)) {
+    assert.deepStrictEqual(got[key], expected[key], `${key} resolves differently than it did live`);
   }
-  assert.ok(Object.keys(fx.expected).length > 400, "the fixture lost its coverage");
+  assert.ok(Object.keys(expected).length > 400, "the fixture lost its coverage");
 });
 
 test("the snapshot covers every resolution source the estate actually uses", () => {

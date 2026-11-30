@@ -294,9 +294,14 @@ describe("no size the engine arms is left uncovered", () => {
   it("the concrete case that was live: a one-size category policy on a perfume", () => {
     const products = { p9: { id: "p9", name: "Eau", sizes: ["S", "M"], categoryKey: "perfumes" } };
     const config = { categoryPolicy: { perfumes: { trophy: { target: 4, minQty: 2 } } } };
-    const ctx = { products, stock: {}, targets: {}, config };
-    // The engine arms the no-size cell at trophy, with no cell and no row.
+    // Placed at Trophy (a cell for another size): since 30 Nov 2026 every leg
+    // is carried-only (Junid: a new product is never requested automatically).
+    const ctx = { products, stock: { trophy: { p9: { S: { qty: 0 } } } }, targets: {}, config };
+    // The engine arms the no-size cell at trophy, with no row.
     expect(engine.resolveTarget(ctx, "trophy", "p9", "").target).toBe(4);
+    // …and nothing at all where Trophy holds no cell for it.
+    expect(engine.resolveTarget({ ...ctx, stock: {} }, "trophy", "p9", "")).toBe(null);
+    expect(seatingAt({ ...ctx, stock: {} }, "trophy", "p9").seated).toBe(false);
     expect(seatingSizes(ctx, "trophy", "p9")).toContain("_");
     expect(seatingAt(ctx, "trophy", "p9").seated).toBe(true);
     expect(seatingAt(ctx, "trophy", "p9").reason).toBe(SEAT_REASON.CATEGORY_POLICY);
@@ -305,7 +310,7 @@ describe("no size the engine arms is left uncovered", () => {
   it("a product declaring NO sizes can still be switched off", () => {
     const products = { p9: { id: "p9", name: "Eau", categoryKey: "perfumes" } };
     const config = { categoryPolicy: { perfumes: { trophy: { target: 4, minQty: 2 } } } };
-    const ctx = { products, stock: {}, targets: {}, config };
+    const ctx = { products, stock: { trophy: { p9: { _: { qty: 0 } } } }, targets: {}, config };
     // Used to be [] — nothing to write, so the location could not be turned off.
     expect(seatingSizes(ctx, "trophy", "p9")).toEqual(["_"]);
   });
@@ -314,5 +319,27 @@ describe("no size the engine arms is left uncovered", () => {
     const products = { p9: { id: "p9", name: "Cap", sizes: ["S", "M"], categoryKey: "caps-beanies" } };
     const config = { categoryPolicy: { "caps-beanies": { perSize: true, trophy: { target: 2, minQty: 1 } } } };
     expect(seatingSizes({ products, stock: {}, targets: {}, config }, "trophy", "p9")).not.toContain("_");
+  });
+});
+
+// ── A NEW PRODUCT IS NEVER REQUESTED AUTOMATICALLY (Junid, 30 Nov 2026) ──────
+describe("the mirror agrees with the engine: nothing arms a product the location holds no cell for", () => {
+  const products = { b: { id: "b", name: "Alo bag", categoryKey: "bags", productType: "clothing", sizes: ["_"] } };
+  const config = { categoryPolicy: { bags: { hub2: { target: 4, minQty: 2 } } } };
+  it("an unscoped category leg: nothing without a cell, the numbers with one — both sides", () => {
+    for (const stock of [{}, { hub2: { b: { _: { qty: 0 } } } }]) {
+      const ctx = { products, stock, targets: {}, config };
+      expect(resolveTarget(ctx, "hub2", "b", "_")).toEqual(engine.resolveTarget(ctx, "hub2", "b", "_"));
+    }
+    expect(resolveTarget({ products, stock: {}, targets: {}, config }, "hub2", "b", "_")).toBe(null);
+  });
+  it("a positive explicit row arms only a placed product; a 0 row still stops — both sides", () => {
+    for (const target of [3, 0]) {
+      for (const stock of [{}, { hub2: { b: { _: { qty: 0 } } } }]) {
+        const ctx = { products, stock, targets: { hub2: { b: { _: { target, minQty: 0 } } } }, config: {} };
+        expect(resolveTarget(ctx, "hub2", "b", "_")).toEqual(engine.resolveTarget(ctx, "hub2", "b", "_"));
+      }
+    }
+    expect(resolveTarget({ products, stock: {}, targets: { hub2: { b: { _: { target: 3, minQty: 1 } } } }, config: {} }, "hub2", "b", "_")).toBe(null);
   });
 });

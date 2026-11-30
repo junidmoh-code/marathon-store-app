@@ -275,8 +275,12 @@ describe("armedLocations agrees with the ENGINE, shape for shape", () => {
     const disagreed = [];
     for (const entry of SHAPES) {
       const mine = armedLocations(entry);
+      // The product is CARRIED at both (a cell): since 30 Nov 2026 every leg is
+      // carried-only, so carriage is the precondition and the SHAPE is the
+      // question this differential asks.
+      const carried = { hub2: { p1: { S: { qty: 0 } } }, trophy: { p1: { S: { qty: 0 } } } };
       const theirs = ["hub2", "trophy"].filter((loc) =>
-        categoryPolicyEntry({ categoryPolicy: { cat: entry } }, products, {}, "p1", loc) !== null);
+        categoryPolicyEntry({ categoryPolicy: { cat: entry } }, products, carried, "p1", loc) !== null);
       if (JSON.stringify(mine) !== JSON.stringify(theirs)) {
         disagreed.push({ entry, card: mine, engine: theirs });
       }

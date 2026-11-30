@@ -355,10 +355,13 @@ describe("the residue settles itself", () => {
 
 // ── THE BADGES ──────────────────────────────────────────────────────────────
 describe("the flags that are not a place", () => {
-  it("marks a hub armed with nothing on the shelf", async () => {
+  it("a hub with nothing on the shelf is no longer armed at all (Junid, 30 Nov 2026: a new product is never requested automatically)", async () => {
     const tree = await renderTab();
     await act(async () => { chip(tree, "Hub 2").props.onClick(); });
-    expect(innerText(rowFor(tree, "Unseated Bag"))).toContain("Not seated");
+    expect(rowFor(tree, "Unseated Bag")).toBeUndefined();
+    await act(async () => { chip(tree, "Nowhere").props.onClick(); });
+    expect(rowFor(tree, "Unseated Bag")).toBeDefined();
+    expect(innerText(rowFor(tree, "Unseated Bag"))).not.toContain("Not seated");
   });
 
   it("marks a product a target:0 row switched off", async () => {

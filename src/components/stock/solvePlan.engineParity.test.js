@@ -22,8 +22,13 @@ const GROUPED = { armed: true, label: "Headwear", memberCategoryKeys: ["bucket-h
 const config = (over = {}) => ({ enabled: true, ruleBasedTargets: true, categoryPolicy: { "caps-beanies": CAPS, broken: "garbage" }, policyGroups: { headwear: GROUPED }, ...over });
 const LOCS = ["hub2", "marathon-pe", "trophy"];
 
+// The mirror answers "would the engine refill what I am about to SEED?", so the
+// engine is asked with the Solve's seed in place: since 30 Nov 2026 (Junid: a
+// new product is never requested automatically) every category-policy leg is
+// carried-only, and the seed is what makes the product carried there.
 const engineAt = (cfg, product, loc, size) => {
-  const r = engine.resolveTarget({ targets: {}, config: cfg, products: { p: product }, stock: {} }, loc, "p", size);
+  const seeded = { [loc]: { p: { [engine.encodeSizeKey(size) || "_"]: { qty: 0, v: 0, mv: "seed" } } } };
+  const r = engine.resolveTarget({ targets: {}, config: cfg, products: { p: product }, stock: seeded }, loc, "p", size);
   return r && r.source === "category_policy" ? r.target : null;
 };
 const mirrorAt = (cfg, product, loc, size) => {

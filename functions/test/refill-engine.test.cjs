@@ -1891,8 +1891,12 @@ const catCtx = (over = {}) => ({
   targets: {}, config: CAT_CONFIG, products: CAT_PRODUCTS,
   stock: {
     central: { scent1: { _: cell(48) }, fitted1: { M: cell(0) } },
-    hub2: { fitted1: { M: cell(3), S: cell(1) } },
-    "marathon-pe": { capLegacy: { M: cell(0) }, fitted1: { S: cell(2), M: cell(1) } },
+    // scent1 / beanie1 hold a qty-0 cell at the mapped legs — what a Solve's
+    // seed leaves. Since 30 Nov 2026 (Junid: a new product is never requested
+    // automatically) every leg is carried-only, so the map's numbers reach a
+    // product only where it is placed; the uncarried case is pinned below.
+    hub2: { fitted1: { M: cell(3), S: cell(1) }, scent1: { _: cell(0) } },
+    "marathon-pe": { capLegacy: { M: cell(0) }, fitted1: { S: cell(2), M: cell(1) }, scent1: { _: cell(0) }, beanie1: { _: cell(0) } },
     trophy: {},
   },
   ...over,
@@ -1906,6 +1910,18 @@ test("category policy: a row-less perfume resolves the map at both mapped legs �
     { target: 10, minQty: 5, reorderPoint: 5, source: "category_policy" });
   // Decision 5: a location the entry does not name gets NOTHING.
   assert.equal(resolveTarget(ctx, "trophy", "scent1", "_"), null);
+});
+
+test("category policy (Junid, 30 Nov 2026): a mapped product with NO cell at a leg resolves NOTHING there — unscoped or not", () => {
+  const bare = catCtx();
+  delete bare.stock.hub2.scent1;
+  // No carriedOnly flag on CAT_CONFIG's legs: the stored flag no longer widens.
+  assert.equal(resolveTarget(bare, "hub2", "scent1", "_"), null);
+  // …nor does an explicit carriedOnly: false.
+  const widened = { ...CAT_CONFIG, categoryPolicy: { ...CAT_CONFIG.categoryPolicy, perfumes: { hub2: { target: 10, minQty: 5, carriedOnly: false } } } };
+  assert.equal(resolveTarget({ ...bare, config: widened }, "hub2", "scent1", "_"), null);
+  // The same leg still answers where the product IS placed.
+  assert.equal(resolveTarget(catCtx(), "hub2", "scent1", "_").target, 10);
 });
 
 test("category policy: an explicit row still WINS — the map never overrides it", () => {
@@ -1994,11 +2010,21 @@ test("category policy: unmapped clothing and footwear resolve BYTE-FOR-BYTE as w
   }
 });
 
-test("category policy END TO END: a stranded perfume raises the central→hub2 leg with NO row and NO cell", () => {
+test("category policy END TO END (Junid, 30 Nov 2026): a stranded perfume with NO cell anywhere raises NOTHING — no Solve, no request", () => {
   const plan = computeRefillPlan({
     nowMs: NOW, config: CAT_CONFIG, products: CAT_PRODUCTS,
     targets: {},
     stock: { central: { scent1: { _: cell(48) } }, hub2: {}, "marathon-pe": {}, trophy: {} },
+    openIndex: {}, refillRequests: {}, orders: {}, movements: [],
+  });
+  assert.equal(plan.intents.filter((x) => x.productId === "scent1").length, 0);
+});
+
+test("category policy END TO END: once Solved (a qty-0 seed at Hub 2 and the shop) the central→hub2 leg fires with NO row", () => {
+  const plan = computeRefillPlan({
+    nowMs: NOW, config: CAT_CONFIG, products: CAT_PRODUCTS,
+    targets: {},
+    stock: { central: { scent1: { _: cell(48) } }, hub2: { scent1: { _: cell(0) } }, "marathon-pe": { scent1: { _: cell(0) } }, trophy: {} },
     openIndex: {}, refillRequests: {}, orders: {}, movements: [],
   });
   const i = plan.intents.find((x) => x.dest === "hub2" && x.productId === "scent1");
@@ -2080,7 +2106,8 @@ test("category policy per-size mode REFUSES the '_' sentinel — a data error fa
   // A per-size product declaring one-size is a record error; answering for it
   // would put a one-size target on a sized product. (CodeRabbit, PR #352.)
   const products = { ...CAT_PRODUCTS, fittedOdd: { name: "Odd fitted", productType: "clothing", categoryKey: "fitted-caps", sizes: ["_", "M"] } };
-  const ctx = { targets: {}, config: CAT_CONFIG, products, stock: { central: { fittedOdd: { _: cell(4), M: cell(2) } }, hub2: {}, "marathon-pe": {}, trophy: {} } };
+  // Placed at Marathon PE (a cell) — every leg is carried-only since 30 Nov 2026.
+  const ctx = { targets: {}, config: CAT_CONFIG, products, stock: { central: { fittedOdd: { _: cell(4), M: cell(2) } }, hub2: {}, "marathon-pe": { fittedOdd: { M: cell(0) } }, trophy: {} } };
   assert.equal(resolveTarget(ctx, "marathon-pe", "fittedOdd", "_"), null);
   // …while its real letter size still resolves the map.
   assert.equal(resolveTarget(ctx, "marathon-pe", "fittedOdd", "M").target, 2);

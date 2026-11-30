@@ -58,6 +58,10 @@ test("Marathon's slice is untouched by the division's release", () => {
   w.products.mp = { id: "mp", name: "Hoodie", category: "Clothing", categoryKey: "hoodies", productType: "clothing", sizes: ["S", "M", "L"] };
   w.stock.central.mp = { S: counted(9), M: counted(9), L: counted(9) };
   w.stock.hub2.mp = { S: counted(0), M: counted(0), L: counted(0) };
+  // Marathon PE keeps the perfume it is PLACED with (a cell) — every
+  // category-policy leg is carried-only since 30 Nov 2026 — so Marathon has
+  // real work for the division's release to leave alone.
+  w.stock["marathon-pe"].pf = { _: counted(0) };
   const slice = (p) => p.intents.filter((i) => ["hub1", "hub2", "marathon-pe", "trophy"].includes(i.dest)).map((i) => JSON.stringify(i)).sort();
   const without = plan({ ...w, stock: { ...w.stock, concrete: {}, "marathon-pine": {} }, seats: {} });
   assert.ok(slice(without).length > 0);

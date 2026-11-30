@@ -60,8 +60,12 @@ test("ROUTING: Concrete clothing ← Central; Concrete sneakers ← Hub 3; Pine 
 });
 
 test("TARGET: N for every declared size, above the templated runs; nothing for an undeclared size", () => {
-  const ctx = { targets: {}, config: cfgWith(4), products: FIXTURE.products, stock: {}, network: SEED };
+  // Concrete holds a cell for TEE (placed) — central-fed answers only for a
+  // carried product since 30 Nov 2026 (Junid: a new product is never requested
+  // automatically); the uncarried case resolves nothing.
+  const ctx = { targets: {}, config: cfgWith(4), products: FIXTURE.products, stock: { concrete: { [TEE]: { M: trusted(0) } } }, network: SEED };
   for (const s of FIXTURE.products[TEE].sizes) assert.deepEqual(resolveTarget(ctx, "concrete", TEE, s), { target: 4, minQty: 3, reorderPoint: null, source: "central_fed" }, s);
+  assert.equal(resolveTarget({ ...ctx, stock: {} }, "concrete", TEE, "M"), null);
   assert.equal(resolveTarget(ctx, "concrete", TEE, "9"), null);
   // Pine unchanged
   assert.notEqual(resolveTarget(ctx, "marathon-pine", TEE, "M")?.source, "central_fed");
@@ -176,7 +180,8 @@ test("REVIEW: resolveTarget with NO registry answers from the seed (every caller
   const config = { ...clone(FIXTURE.config), centralFedClothing: { concrete: 4 } };
   const pid = Object.values(FIXTURE.products).find((p) => p.productType === "clothing" && !p.deactivated).id;
   const size = FIXTURE.products[pid].sizes[0];
-  const t = resolveTarget({ targets: {}, config, products: FIXTURE.products, stock: {} }, "concrete", pid, size);
+  const placed = { concrete: { [pid]: { [String(size).replace(/\./g, "_") || "_"]: { qty: 0 } } } };
+  const t = resolveTarget({ targets: {}, config, products: FIXTURE.products, stock: placed }, "concrete", pid, size);
   assert.equal(t && t.source, "central_fed");
   assert.equal(t.target, 4);
 });

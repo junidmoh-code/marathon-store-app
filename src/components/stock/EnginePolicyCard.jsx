@@ -445,21 +445,6 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
     setDraft((d) => { const n = { ...d }; delete n[loc]; return n; });
   };
 
-  // Toggle a leg's carriage scope. `carriedOnly: true` rides on the draft row
-  // (either shape) and policyFromDraft writes it into the location entry;
-  // clearing it DELETES the key rather than writing false, so an unscoped
-  // entry keeps yesterday's byte shape exactly.
-  const setCarriedOnly = (loc, v) => {
-    setPreview(null);
-    setDraft((d) => {
-      const row = d[loc];
-      if (!row) return d;
-      const next = { ...row };
-      if (v) next.carriedOnly = true; else delete next.carriedOnly;
-      return { ...d, [loc]: next };
-    });
-  };
-
   // Switch one leg between "one number for the whole shop" and "a number per
   // size". Only offered where the category is per-size AND has a derived run —
   // a run that cannot be derived is a STOP, not a guessed list.
@@ -966,7 +951,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
             scan={scan} saveable={saveable} panel={panel} rows={rows} rowsMeta={rowsMeta} rowDraft={rowDraft}
             onField={setField} onArm={armStore} onDrop={dropStore} onQuickFill={quickFill} onSetAll={setAllSizes}
             groupable={groupable} onAddMember={addMember} onRemoveMember={removeMember} onToggleArmed={toggleArmed}
-            onSwitchShape={switchShape} onScope={setCarriedOnly} onPreview={runPreview} onSave={save} onBack={closeCategory}
+            onSwitchShape={switchShape} onPreview={runPreview} onSave={save} onBack={closeCategory}
             onPanel={setPanel} onOpenRows={(loc) => openRows(open.key, loc || null)} onRowField={(id, f, v) =>
               setRowDraft((d) => ({ ...d, [id]: { ...(d[id] || rowSeed(rows, id)), [f]: v } }))}
             onSaveRows={saveRows} onRevert={revert}
@@ -1226,7 +1211,7 @@ function CategoryDetail({
   category: c, parent, destinations, draft, errors, census, banner, preview, keyNow, busy, scan,
   saveable, panel, rows, rowsMeta, rowDraft, onField, onArm, onDrop, onQuickFill, onSetAll, onSwitchShape,
   groupable, onAddMember, onRemoveMember, onToggleArmed,
-  onScope, onPreview, onSave, onBack, onPanel, onOpenRows, onRowField, onSaveRows, onRevert, onOpenMember,
+  onPreview, onSave, onBack, onPanel, onOpenRows, onRowField, onSaveRows, onRevert, onOpenMember,
 }) {
   const armed = c.armedEffective || [];
   // The links that are on (policyFollow.js): { "marathon-pine": "trophy" }.
@@ -1311,7 +1296,7 @@ function CategoryDetail({
           <LocationBoxes linkedTo={linkedTo}
             category={c} rows={locRows} draft={draft} errors={errors}
             onField={onField} onArm={onArm} onDrop={onDrop}
-            onQuickFill={onQuickFill} onSetAll={onSetAll} onSwitchShape={onSwitchShape} onScope={onScope}
+            onQuickFill={onQuickFill} onSetAll={onSetAll} onSwitchShape={onSwitchShape}
           />
 
           {banner.length > 0 && (
@@ -1471,7 +1456,7 @@ function NumInputs({ row, err, onChange, ariaPrefix, small = false }) {
   );
 }
 
-function LocationBoxes({ category: c, rows, draft, errors, onField, onArm, onDrop, onQuickFill, onSetAll, onSwitchShape, onScope, linkedTo = null }) {
+function LocationBoxes({ category: c, rows, draft, errors, onField, onArm, onDrop, onQuickFill, onSetAll, onSwitchShape, linkedTo = null }) {
   const sizeRun = c.sizeRun || [];
   // NOT `c.perSize && …`. The stored flag is what made this screen unable to
   // arm soccer jerseys per size at all; the category's own run is the condition
@@ -1502,30 +1487,15 @@ function LocationBoxes({ category: c, rows, draft, errors, onField, onArm, onDro
                 )}
               </div>
               <div className="ep-box-actions">
-                {/* Carriage scope (2026-08-25). "Carried only" = this leg speaks
-                    ONLY for products the location already holds a stock cell
-                    for; "All products" = the map's standing promise (the whole
-                    category is armed here, carriage or not). The engine is what
-                    enforces it — categoryPolicyEntry's carriedOnly gate. */}
-                {/* A LEG BEING ARMED FOR THE FIRST TIME CANNOT BE WIDENED HERE.
-                    The server writes every new leg carried-only whatever this
-                    screen sends (gateNewLegsToSeated), so offering the toggle
-                    would be offering something that does not happen. It shows
-                    as a plain, un-tappable chip saying what the leg will do.
-                    An ALREADY-ARMED leg keeps the toggle: widening is a second,
-                    deliberate edit against a policy whose effect is visible. */}
-                {inDraft && r.armed && ownNumbers(c) && (
-                  // Kids Shoes is carried-only by rule — said, not offered.
-                  <span data-scope-fixed style={{ ...bGray, ...smallBtn, cursor: "default" }}>Carried only</span>
-                )}
-                {inDraft && r.armed && !ownNumbers(c) && (
-                  <button onClick={() => onScope(r.loc, !row.carriedOnly)}
-                    title={row.carriedOnly
-                      ? "Only products this location already stocks get these numbers. Tap for every product in the category."
-                      : "Every product in the category gets these numbers here. Tap to limit it to products this location already stocks."}
-                    style={{ ...(row.carriedOnly ? bGray : bGhost), ...smallBtn }}>
-                    {row.carriedOnly ? "Carried only" : "All products"}
-                  </button>
+                {/* Carriage scope. SINCE 30 NOV 2026 EVERY LEG IS CARRIED-ONLY
+                    (Junid: a new product is never requested automatically,
+                    anywhere — it goes where it is Solved; policy-resolve.cjs
+                    carriedOnlyOf). The engine no longer reads the stored flag,
+                    so there is nothing to toggle: the chip says what the leg
+                    does. */}
+                {inDraft && r.armed && (
+                  <span data-scope-fixed title="These numbers reach only the products this location already stocks. A new product gets them once it is Solved here."
+                    style={{ ...bGray, ...smallBtn, cursor: "default" }}>Carried only</span>
                 )}
                 {inDraft && !r.armed && (
                   <span title={`Arming sets how many to keep, not where to keep it. These numbers reach the ${r.productsCarried} product${r.productsCarried === 1 ? "" : "s"} ${locLabel(r.loc)} already stocks in this category — including any that have sold out — and no others.`}

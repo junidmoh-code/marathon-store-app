@@ -429,8 +429,9 @@ function subcategoryRun(config, products, pid, dest) {
 // all identically — a consumer that bypassed it would re-open the exact flood
 // the flag exists to close (a per-size sneaker policy at Hub 1 without it arms
 // ~1,245 products; scoped, ~260). `stock` joins the signature for that reason.
-// Absent flag = the map's standing promise, unchanged: the category is the
-// arming act, carriage or not (the perfume case above).
+// SINCE 30 NOV 2026 EVERY LEG IS CARRIED-ONLY (policy-resolve.cjs
+// carriedOnlyOf, Junid: a new product is never requested automatically,
+// anywhere — it goes where it is Solved). The stored flag no longer widens.
 // ═══ THE CATEGORY KEY THE POLICY RESOLVES THROUGH (2026-09-15) ═══════════════
 // The catalogue's own rule, mirrored from src/utils/productTaxonomy.js
 // effectiveCategoryKey: an assigned categoryKey wins; a record with NO key
@@ -571,6 +572,25 @@ function followCarries({ config, products, division }, stock, dest, pid, size) {
   return storeCarries(stock, dest, pid);
 }
 
+// ═══ PLACED — the arming precondition for an explicit row (Junid, 30 Nov 2026) ═
+// "A new product is never requested automatically, anywhere. It goes to a
+// location only when it is Solved there; after that the engine keeps it
+// topped up." Placed = the location holds a cell for it in the view the plan
+// reads — the engine's one carriage test, storeCarries — or a division seat
+// names it there. A Solve seeds a cell (or a seat); a real movement leaves
+// one; nothing else does. Every rule-based branch below already demands
+// carriage; this gives an explicit /stock_targets row the same precondition,
+// so a stale seed-script row (638 at Hub 2 for products it holds no cell for,
+// census 30 Nov) can never arm a product the moment Central receives it.
+// (At a "solved products only" location the view is trust-masked; an
+// untrusted cell there already neither arms nor holds a request — the deficit
+// loop and the reconcile both skip it — so the view is the right one to ask.)
+function placedAt(division, stock, dest, pid) {
+  if (storeCarries(stock, dest, pid)) return true;
+  const seat = division?.seats?.[dest]?.[pid];
+  return !!seat && typeof seat === "object";
+}
+
 function resolveTarget({ targets, config, products, stock: baseStock, network, division, stockFor }, dest, pid, size) {
   // Hub 3's seated sneakers are read from the plan's seated view (see
   // computeRefillPlan); every other destination reads the one stock view.
@@ -584,6 +604,9 @@ function resolveTarget({ targets, config, products, stock: baseStock, network, d
   if (divisionNeverKeeps(dest, products?.[pid]) || (division && hub3Refuses(dest, products?.[pid]))) return null;
   const explicit = targets?.[dest]?.[pid]?.[encodeSizeKey(size)];
   if (explicit && typeof explicit.target === "number") {
+    // A positive row arms only a PLACED product (see placedAt). A 0 row is a
+    // stop and stays one, placed or not.
+    if (num(explicit.target) > 0 && !placedAt(division, stock, dest, pid)) return null;
     const rp = explicit.reorderPoint;
     return {
       target: num(explicit.target),
@@ -637,6 +660,11 @@ function resolveTarget({ targets, config, products, stock: baseStock, network, d
     const cfNet = network || networkRegistry.SEED_REGISTRY;
     const cfN = centralFedPerSize(config, cfNet, dest);
     if (cfN !== null && centralFedIsClothing(products?.[pid]) && networkRegistry.autoRouteAllowed(cfNet, "central", dest)) {
+      // Only what the store already holds a cell for (Junid, 30 Nov 2026: a
+      // new product is never requested automatically — it goes where it is
+      // Solved). managedPids already walked only carried products; this makes
+      // the resolver say the same to every other caller.
+      if (!storeCarries(stock, dest, pid)) return null;
       const key = size === null || size === undefined || String(size).trim() === "" ? "_" : String(size);
       return centralFedSizes(products[pid]).includes(key) ? centralFedTarget(cfN) : null;
     }
@@ -1654,14 +1682,12 @@ function computeRefillPlan(snapshot) {
     const ruleOn = ruleTargetsEnabled(config, dest);
     const footOn = footwearTargetsEnabled(config, dest);
     // CATEGORY POLICY (2026-08-13): a mapped category's products are managed at
-    // the mapped locations UNCONDITIONALLY — no carriage gate, exactly like
-    // explicit-target keys, because the category IS the owner's arming act. A
-    // stranded perfume with no cell anywhere must still resolve its buffer
-    // target at hub2 or the standing policy would only govern products someone
-    // had already introduced by hand — the per-product step it abolishes. The
-    // map is empty in production until the owner writes it, so this admits
-    // nothing by default; and it survives the kill switches below by the same
-    // reasoning resolveTarget's branch order does.
+    // the mapped locations, surviving the kill switches below by the same
+    // reasoning resolveTarget's branch order does. SINCE 30 NOV 2026 (Junid: a
+    // new product is never requested automatically, anywhere) every leg is
+    // carried-only — categoryPolicyEntry answers only for a product this
+    // location holds a cell for, so the category says HOW MANY, a Solve (or a
+    // real movement) says WHERE.
     const catOn = config?.categoryPolicy && typeof config.categoryPolicy === "object";
     if (!ruleOn && !footOn && !catOn) return out;
     for (const [pid, p] of Object.entries(products || {})) {

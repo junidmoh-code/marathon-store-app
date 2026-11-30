@@ -160,14 +160,21 @@ test("an explicit target:0 seating switch-off still outranks the policy", async 
   assert.equal(readAt(db.state.root, "stock_targets/hub1/s_both/6").source, "seating_off");
 });
 
-test("an explicit POSITIVE row still arms a product the gate would skip", async () => {
-  // The owner's own row on an unseated product outranks the map, so the gate
-  // sits strictly below it and cannot silence a hand-made decision.
+test("an explicit POSITIVE row arms only a PLACED product (Junid, 30 Nov 2026)", async () => {
+  // "A new product is never requested automatically, anywhere": a row on a
+  // product the location holds no cell for arms nothing (refill-engine.cjs
+  // placedAt). Once the product is placed there, the row wins as it always did.
   const db = makeFakeDb(world({
     stock_targets: { hub2: { s_none: { 6: { target: 2, minQty: 1, source: "policy_target" } } } },
   }));
   await call(db, SLIDES_ARM);
-  const t = armedAt(db, "hub2", "s_none", "6");
+  assert.equal(armedAt(db, "hub2", "s_none", "6"), null);
+  const placed = makeFakeDb(world({
+    stock_targets: { hub2: { s_none: { 6: { target: 2, minQty: 1, source: "policy_target" } } } },
+    stock: { hub2: { s_none: { 6: { qty: 0, v: 0, mv: "seed", lastType: "count" } } } },
+  }));
+  await call(placed, SLIDES_ARM);
+  const t = armedAt(placed, "hub2", "s_none", "6");
   assert.equal(t.source, "explicit");
   assert.equal(t.target, 2);
 });
@@ -230,7 +237,7 @@ test("an explicit carriedOnly:false on a NEW leg is overridden — no opt-out", 
   assert.equal(armedAt(db, "hub1", "s_none", "6"), null);
 });
 
-test("…and once the leg EXISTS, widening it is allowed", async () => {
+test("…and once the leg EXISTS, a stored carriedOnly:false is kept but widens NOTHING (Junid, 30 Nov 2026)", async () => {
   const db = makeFakeDb(world());
   await call(db, SLIDES_ARM);
   const res = await call(db, {
@@ -243,7 +250,8 @@ test("…and once the leg EXISTS, widening it is allowed", async () => {
   assert.equal(res.ok, true);
   assert.equal(policyAt(db, "slides").hub1.carriedOnly, false);
   assert.deepEqual(res.seatedOnlyLocations, []);
-  assert.equal(armedAt(db, "hub1", "s_none", "6").target, 3);
+  // Every leg is carried-only since 30 Nov 2026: the unseated product stays unarmed.
+  assert.equal(armedAt(db, "hub1", "s_none", "6"), null);
 });
 
 test("un-arming is not an arming — policy:null still deletes the entry", async () => {

@@ -248,7 +248,14 @@ test("ENGINE: a category policy that names Hub 2 and Marathon PE governs Hub 3 a
   const perfume = Object.keys(FIXTURE.products).find((id) => FIXTURE.products[id].categoryKey === "perfumes");
   const entry = FIXTURE.config.categoryPolicy.perfumes;
   const tpl = withPolicyTemplates(snap.config, allLive);
-  const ctx = { targets: snap.targets, config: tpl, products: snap.products, stock: snap.stock };
+  // The perfume is PLACED (a qty-0 seed cell) at every location and template
+  // compared — every category-policy leg is carried-only since 30 Nov 2026,
+  // so the template's numbers reach a product only where it holds a cell.
+  const stock = clone(snap.stock);
+  for (const l of new Set([...Object.keys(LIKE), ...Object.values(LIKE)])) {
+    stock[l] = { ...(stock[l] || {}), [perfume]: { _: { qty: 0, v: 0, mv: "seed", lastType: "count", state: "live" } } };
+  }
+  const ctx = { targets: snap.targets, config: tpl, products: snap.products, stock };
   for (const [loc, like] of Object.entries(LIKE)) {
     // Concrete never keeps perfume (Junid, 10 Nov 2026), whatever its template says.
     const want = loc === "concrete" ? null : entry[like] ? resolveTarget({ ...ctx, targets: {} }, like, perfume, "") : null;

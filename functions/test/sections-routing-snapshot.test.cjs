@@ -12,6 +12,12 @@
 //
 // Regenerating (only from an untouched checkout of the pre-sections commit):
 //   SECTIONS_SNAPSHOT_WRITE=1 node --test test/sections-routing-snapshot.test.cjs
+// RE-RECORDED 30 Nov 2026 (Junid: a new product is never requested
+// automatically — every category-policy leg carried-only, an explicit row arms
+// only a placed product). Replayed old-vs-new uncapped before re-recording:
+// every dropped intent was for a product with no cell at that destination;
+// the only additions were Hub 2 pass-through legs FOR a placed shop and, under
+// the cap, placed products the freed room let in. No placed product lost one.
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
