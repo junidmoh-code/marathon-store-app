@@ -78,7 +78,7 @@ import { newArrivalsApi } from "./components/newArrivals/newArrivalsApi";
 import BlackFridayScreen from "./components/blackFriday/BlackFridayScreen";
 import HouseStylesPage from "./components/houseStyles/HouseStylesPage";
 import { useLookAsk } from "./components/shared/LookAsk";
-import { defaultLookFor, concretePlateNeed, defaultLookForAll, LOOK_LABEL } from "./utils/genLook";
+import { startLookFor, defaultLookForAll, concreteCapable, MARATHON_ONLY_NOTE, LOOK_LABEL, concretePlateNeed } from "./utils/genLook";
 import { concretePlateStatus } from "./utils/concretePlateStatus";
 import { blackFridayApi } from "./components/blackFriday/blackFridayApi";
 import BfCandidatesScreen from "./components/bfCandidates/BfCandidatesScreen";
@@ -4342,14 +4342,24 @@ function AdminReviewPhotosTab({ products = [] }) {
     const ids = [...selectedIds];
     if (!ids.length) return;
     const byId = new Map((products || []).map((p) => [p && p.id, p]));
-    const look = await askLook({ defaultLook: defaultLookForAll(ids.map((id) => byId.get(id) || {})), count: ids.length });
+    // Concrete is clothing only: one question for the batch when it has clothing; the rest go to Marathon.
+    const clothIds = ids.filter((id) => concreteCapable(byId.get(id)));
+    const look = clothIds.length ? await askLook({ defaultLook: defaultLookForAll(clothIds.map((id) => byId.get(id) || {})), count: ids.length }) : "marathon";
     if (!look) return;
     const concrete = look === "concrete";
-    setRunBusy(true); setRunMsg(`Generating ${ids.length} selected — ${LOOK_LABEL[look]}${!concrete && house ? " house style" : ""} at ${quality}… (slow — image generation)`);
+    const concreteIds = concrete ? clothIds : [];
+    const marathonIds = ids.filter((id) => !concreteIds.includes(id));
+    setRunBusy(true); setRunMsg(`Generating ${ids.length} selected — ${concreteIds.length ? `Concrete ${concreteIds.length}` : ""}${concreteIds.length && marathonIds.length ? ", " : ""}${marathonIds.length ? `Marathon ${marathonIds.length}${house ? " house style" : ""}` : ""} at ${quality}… (slow — image generation)${concrete && marathonIds.length ? ` · ${MARATHON_ONLY_NOTE} for the non-clothing ones` : ""}`);
     try {
-      const res = await httpsCallable(functions, "generateProductPhotos")(concrete
-        ? { productIds: ids, reprocess: true, quality, style: "concrete" }
-        : { productIds: ids, reprocess: true, quality, ...engineArg, ...styleArg });
+      const call = httpsCallable(functions, "generateProductPhotos");
+      // Each house's batch reports on its own: one failing never hides the other's (paid) results.
+      const settled = await Promise.allSettled([
+        concreteIds.length ? call({ productIds: concreteIds, reprocess: true, quality, style: "concrete" }) : null,
+        marathonIds.length ? call({ productIds: marathonIds, reprocess: true, quality, ...engineArg, ...styleArg }) : null,
+      ]);
+      const parts = settled.map((x, i) => (x.status === "fulfilled" ? x.value : { data: { processed: 0, failed: (i === 0 ? concreteIds : marathonIds).length, failures: [{ id: "batch", reason: `${i === 0 ? "Concrete" : "Marathon"} batch: ${String(x.reason?.message || x.reason)}` }] } }));
+      const sum = (k) => parts.reduce((n, p) => n + (Number(p?.data?.[k]) || 0), 0);
+      const res = { data: { processed: sum("processed"), failed: sum("failed"), estCostUSD: sum("estCostUSD"), costByEngine: Object.assign({}, ...parts.map((p) => p?.data?.costByEngine || {})), failures: parts.flatMap((p) => p?.data?.failures || []) } };
       const d = res?.data || {};
       setRunMsg(`Done — ${d.processed} generated, ${d.failed} failed (≈ $${Number(d.estCostUSD || 0).toFixed(4)} est)${costByEngineStr(d.costByEngine)}${photoFailureSuffix(d.failures)}.`);
       setSelectedIds(new Set()); setPicking(false);
@@ -4478,8 +4488,11 @@ function AdminReviewPhotosTab({ products = [] }) {
   // The popup's choices win; "auto"/empty fall back to the studio-level engine.
   const regenerate = async (row, opts = {}) => {
     const prod = (products || []).find((p) => p && p.id === row.id) || row;
-    const look = await askLook({ defaultLook: defaultLookFor(prod), name: row.name || row.id, need: concretePlateNeed(prod) });
+    // Regenerate starts on the house this proposal was made in; non-clothing goes straight to Marathon.
+    const clothing = concreteCapable(prod);
+    const look = clothing ? await askLook({ defaultLook: startLookFor({ ...prod, houseStyle: row.houseStyle || (row.style === "concrete" ? "concrete" : null) }), name: row.name || row.id, need: concretePlateNeed(prod) }) : "marathon";
     if (!look) return;
+    if (!clothing) setRunMsg(`“${row.name || row.id}”: ${MARATHON_ONLY_NOTE}.`);
     setRegenIds(s => new Set(s).add(row.id));
     const note = String(opts.note || "").trim();
     const engine = opts.engine;

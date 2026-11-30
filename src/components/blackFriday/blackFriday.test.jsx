@@ -178,7 +178,7 @@ describe("Black Friday card v3", () => {
     expect(has(r, "look-c")).toBe(false);
     expect(text(byId(r, "generate-c"))).toBe("Generate");
     await act(async () => { byId(r, "generate-c").props.onClick(); });
-    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
+    await pickLook(r); // a cap can be Concrete (the plinth plate): asked
     await flush();
     expect(api.generate).toHaveBeenCalledWith("c", "main", expect.anything());
   });
@@ -247,7 +247,7 @@ describe("Black Friday card v3", () => {
     expect(img.props.style.WebkitTouchCallout).toBe("none");
     await act(async () => { byId(r, "row-c").props.onContextMenu({ preventDefault() {} }); });
     await act(async () => { byId(r, "quick-generate").props.onClick(); });
-    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
+    await pickLook(r); // a cap can be Concrete (the plinth plate): asked
     await flush();
     expect(api.generate).toHaveBeenCalledWith("c", "main", expect.any(Object));
   });
@@ -303,7 +303,7 @@ describe("Black Friday card v3", () => {
   it("a failed generation says 'Failed, tap to retry', and the tap generates again", async () => {
     const api = fakeApi({ list: vi.fn(async () => view({ review: [row("a", 45, { failed: { at: 1, reason: "echo" } })] })) });
     const r = await mount(api);
-    expect(text(byId(r, "failed-a"))).toBe("Failed, tap to retry");
+    expect(text(byId(r, "failed-a"))).toMatch(/^Failed: .* · tap to retry$/);
     await act(async () => { byId(r, "failed-a").props.onClick({ stopPropagation() {} }); });
     await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await flush();
@@ -411,7 +411,7 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     expect(g.generateNa).toHaveBeenCalledWith("n1", expect.anything());
     expect(g.generate).not.toHaveBeenCalled();
     await act(async () => { byId(r2, "generate-n2").props.onClick(); });
-    await pickLook(r2); // the house style, asked at the tap (Junid, 30 Nov 2026)
+    await pickLook(r2); // a cap can be Concrete (the plinth plate): asked
     await flush();
     expect(g.generate).toHaveBeenCalledWith("n2", "main", expect.anything());
     expect(rowActions(naRow("x"))).toMatchObject({ approve: true, useCurrent: true, useCurrentPrimary: true, backToReview: false });
@@ -714,5 +714,60 @@ describe("Black Friday card: Marathon | Concrete asked at every Generate (Junid,
   it("links to House Styles", async () => {
     const r = await mount(fakeApi());
     expect(byId(r, "house-styles-link").props.href).toBe("#house-styles");
+  });
+});
+
+describe("Black Friday card: per-product house style (Junid, 30 Nov 2026, second brief)", () => {
+  it("no LOOK switch at the top", async () => {
+    const r = await mount(fakeApi());
+    expect(has(r, "look-chooser")).toBe(false);
+  });
+  it("Regenerate starts on the house the product last used (Concrete), a first Generate on its division (Marathon)", async () => {
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("g", 40, { generations: 1, use: "generated", shownFrom: "ai", houseStyle: "concrete" }), row("h", 40)] })) });
+    const r = await mount(api);
+    await act(async () => { byId(r, "generate-g").props.onClick(); });
+    expect(byId(r, "look-ask-concrete").props["aria-pressed"]).toBe(true);
+    await pickLook(r, "concrete"); await flush();
+    expect(api.generate.mock.calls[0][2].look).toBe("concrete");
+    await act(async () => { byId(r, "generate-h").props.onClick(); });
+    expect(byId(r, "look-ask-marathon").props["aria-pressed"]).toBe(true);
+    await pickLook(r, "marathon"); await flush();
+    expect(api.generate.mock.calls[1][2].look).toBe("marathon");
+  });
+  it("footwear (no Concrete plate) is made in Marathon straight away, and the card says so", async () => {
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("s", 40, { kind: "sneakers" })] })) });
+    const r = await mount(api);
+    await act(async () => { byId(r, "generate-s").props.onClick(); });
+    await flush();
+    expect(has(r, "look-ask")).toBe(false);
+    expect(api.generate.mock.calls[0][2].look).toBe("marathon");
+    expect(text(byId(r, "note"))).toContain("Concrete has no plate for this kind (footwear) — made in Marathon");
+  });
+  it("bulk: one question for the batch; Concrete where a plate exists, Marathon for footwear", async () => {
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("a", 45), row("b", 31), row("s", 30, { kind: "sneakers" })] })) });
+    const r = await mount(api);
+    await act(async () => { byId(r, "select-toggle").props.onClick(); });
+    for (const p of ["a", "b", "s"]) await act(async () => { byId(r, `row-${p}`).props.onClick(); });
+    await act(async () => { byId(r, "bulk-generate").props.onClick(); });
+    expect(text(byId(r, "look-ask"))).toMatch(/for 3 photos/);
+    await pickLook(r, "concrete");
+    await flush(); await flush(); await flush();
+    expect(Object.fromEntries(api.generate.mock.calls.map((c) => [c[0], c[2].look]))).toEqual({ a: "concrete", b: "concrete", s: "marathon" });
+  });
+  it("bulk Marathon: every product Marathon, asked once", async () => {
+    const api = fakeApi();
+    const r = await mount(api);
+    await act(async () => { byId(r, "select-toggle").props.onClick(); });
+    await act(async () => { byId(r, "row-a").props.onClick(); });
+    await act(async () => { byId(r, "row-b").props.onClick(); });
+    await act(async () => { byId(r, "bulk-generate").props.onClick(); });
+    await pickLook(r, "marathon");
+    await flush(); await flush();
+    expect(api.generate.mock.calls.map((c) => c[2].look)).toEqual(["marathon", "marathon"]);
+  });
+  it("a failure says why in plain words", async () => {
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("f", 40, { failed: { at: 1, reason: "Concrete's PLATE-SINGLE is not approved yet — make and approve it on House Style" } })] })) });
+    const r = await mount(api);
+    expect(text(byId(r, "failed-f"))).toBe("Failed: Concrete has no background plate yet — upload the Concrete reference photos on House Styles and approve the plates · tap to retry");
   });
 });

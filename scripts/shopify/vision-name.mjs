@@ -50,6 +50,8 @@ import {
 import { ATTRIBUTE_NAME_SOURCE } from "../../src/utils/productAttributes.js";
 import { readMapPaged } from "../lib/rtdbPaged.mjs";
 import { callVision } from "./visionCall.mjs";
+import { realDistinguishers, distinctNameNote, isDistinctName, isHandleCollision } from "../../src/utils/visionNaming.js";
+import { handleFromName } from "../../src/utils/shopifyHandle.js";
 
 const MODEL = visionModel(process.env);
 
@@ -220,7 +222,11 @@ for (const [i, { pid, product, node, photo }] of work.entries()) {
     assertSafeSegment(pid, "productId");
     // ── attempt 1 ──
     const shapeHint = leadShapeHint(i);
-    let raw = await callGemini(photo, null, shapeHint);
+    // THE WEB ADDRESS IS TAKEN (Junid, 30 Nov 2026): the namer is told which name is taken and the real
+    // details it may add; the answer must really differ (its web address too).
+    const collision = isHandleCollision(node) ? { taken: node.cleanName || null, blockedHandle: node.blockedHandle } : null;
+    const distinctNote = collision ? distinctNameNote(collision.taken, realDistinguishers(product)) : null;
+    let raw = await callGemini(photo, distinctNote, shapeHint);
     spent += 1;
     let parsed = parseVisionResponse(raw);
     if (!parsed.ok) { results.push({ pid, status: "unusable", detail: parsed.error }); continue; }
@@ -230,7 +236,7 @@ for (const [i, { pid, product, node, photo }] of work.entries()) {
     // ── ONE regeneration, naming the offending term. Then refuse. ──
     if (!verdict.ok) {
       const first = parsed.publicName;
-      raw = await callGemini(photo, regenerationNote(verdict.triggers), shapeHint);
+      raw = await callGemini(photo, [distinctNote, regenerationNote(verdict.triggers)].filter(Boolean).join("\n\n"), shapeHint);
       spent += 1;
       attempts = 2;
       const retry = parseVisionResponse(raw);
@@ -253,6 +259,25 @@ for (const [i, { pid, product, node, photo }] of work.entries()) {
         results.push({ pid, status: "unusable", detail: `retry ${retry.error}` });
         continue;
       }
+    }
+
+    // A collision answer that came back as the taken name (or its web address): one more try, then refuse.
+    if (collision && !isDistinctName(parsed.publicName, collision, handleFromName)) {
+      raw = await callGemini(photo, `${distinctNote}\n\nYour last answer "${parsed.publicName}" was still the taken name — it MUST differ.`, shapeHint);
+      spent += 1;
+      attempts += 1;
+      const again = parseVisionResponse(raw);
+      const againOk = again.ok && validateVisionName(again.publicName).ok && isDistinctName(again.publicName, collision, handleFromName);
+      if (!againOk) {
+        await writeProposal(pid, buildNameProposal({
+          publicName: again.ok ? again.publicName : parsed.publicName, identity: parsed.identity, previousName,
+          model: MODEL, at: Date.now(), attempts,
+          refusedFor: `no distinct name could be found — the namer kept giving the taken name "${collision.taken}"`,
+        }), parsed.identity, product, node);
+        results.push({ pid, status: "refused", detail: "no distinct name" });
+        continue;
+      }
+      parsed = again;
     }
 
     await writeProposal(pid, buildNameProposal({
