@@ -85,6 +85,10 @@ async function readWindow(db, startKey, endKey, pageSize = 500) {
   // outside the push-key range: read that prefix too, then window by createdAt.
   const web = fromWin ? {} : await readWindow(db, "web_", "web_\uf8ff");
   for (const [k, r] of Object.entries(web)) if (r && Date.parse(r.createdAt || 0) >= fromMs) rows[k] = r;
+  // Shadow previews (refill-scan.cjs shadowSyncUpdates, keyed SHDWrr-…) are
+  // rewritten every scan: read the prefix as it stands now (Sonnet, #1041).
+  const shadow = fromWin ? {} : await readWindow(db, "SHDWrr-", "SHDWrr-\uf8ff");
+  for (const [k, r] of Object.entries(shadow)) if (r) rows[k] = r;
   const total = Object.keys(rows).length;
   if (opt("--save-window")) writeFileSync(opt("--save-window"), JSON.stringify(rows));
 
