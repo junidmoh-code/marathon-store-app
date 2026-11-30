@@ -382,8 +382,8 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
   const naView = () => view({
     newArrivals: [naRow("n1", { naStudio: true }), naRow("n2", { kind: "headwear", naStudio: false }), naRow("n3", { use: "generated", generatedUrl: "https://x/g.jpg", genId: "g1795100000000", sig: "g1795100000000", generations: 1 })],
     approved: [row("f", 15, { tab: "approved", na: true, postedN: 1, postedLast: UP, repostQueued: true }), row("e", 40, { tab: "approved" })],
-    posted: [row("d", 15, { tab: "posted", na: true, postedN: 2, postedLast: UP }), row("s", 20, { tab: "posted", postedN: 1, postedLast: UP }), row("x", 22, { tab: "posted", sendingAt: UP })],
-    totals: { review: 3, approved: 2, posted: 3, rejected: 0, spentZar: 0, newArrivals: 3, approvedNa: 1, approvedNormal: 1 },
+    posted: [row("d", 15, { tab: "posted", na: true, postedN: 2, postedLast: UP }), row("s", 20, { tab: "posted", postedN: 1, postedLast: UP }), row("x", 22, { tab: "posted", sendingAt: Date.now() - 60_000 }), row("y", 23, { tab: "posted", sendingAt: UP })],
+    totals: { review: 3, approved: 2, posted: 4, rejected: 0, spentZar: 0, newArrivals: 3, approvedNa: 1, approvedNormal: 1 },
   });
   const api = (over = {}) => fakeApi({ list: vi.fn(async () => naView()), generateNa: vi.fn(async () => ({ ok: true })), repost: vi.fn(async (pids) => ({ ok: true, done: pids, refused: [] })), selSave: vi.fn(async () => ({ ok: true })), ...over });
 
@@ -391,7 +391,7 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     const r = await mount(api());
     expect(text(byId(r, "tab-new"))).toBe("New Arrivals (3)");
     expect(text(byId(r, "tab-approved"))).toBe("Approved (2)");
-    expect(text(byId(r, "tab-posted"))).toBe("Posted (3)");
+    expect(text(byId(r, "tab-posted"))).toBe("Posted (4)");
     expect(byId(r, "tab-new").props["aria-pressed"]).toBe(true);
     expect(text(byId(r, "block-na"))).toContain("(3)");
     expect(text(byId(r, "uploaded-n1"))).toMatch(/^Uploaded 18 Nov/);
@@ -436,11 +436,13 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     expect(has(r, "row-e")).toBe(false);
     expect(has(r, "row-f")).toBe(false);
     expect(text(byId(r, "block-post-na"))).toContain("New Arrivals (1)");
-    expect(text(byId(r, "block-post-normal"))).toContain("Normal (2)");
+    expect(text(byId(r, "block-post-normal"))).toContain("Normal (3)");
     expect(text(byId(r, "posted-d"))).toMatch(/^Posted 2× · last 18 Nov/);
     expect(text(byId(r, "sending-x"))).toBe("Being sent to the groups");
+    // An old marker is a delivery never confirmed — not "being sent" forever.
+    expect(text(byId(r, "sending-y"))).toMatch(/^Delivery not confirmed since .* · Repost to send again$/);
     expect(has(r, "back-d")).toBe(true);
-    expect(text(byId(r, "totals"))).toContain("Approved 2 · Posted 3");
+    expect(text(byId(r, "totals"))).toContain("Approved 2 · Posted 4");
     await act(async () => { byId(r, "select-toggle").props.onClick(); });
     await act(async () => { byId(r, "row-d").props.onClick(); });
     expect(has(r, "bulk-approve")).toBe(false);

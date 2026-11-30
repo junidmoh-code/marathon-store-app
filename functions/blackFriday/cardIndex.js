@@ -160,8 +160,13 @@ async function readHead(db) {
   // A list stored before the Posted tab (or none): made now, in this format.
   if (!h || h.v !== FORMAT) {
     await refresh(db, { force: true });
-    [head, dirtyAt] = await Promise.all([val(db, `${IDX}/main/head`), val(db, `${IDX}/dirtyAt`)]);
-    h = parse(head);
+    // Another rebuild may hold the lease (the deploy's first minutes): wait for it a little before saying so.
+    for (let i = 0; i < 6; i++) {
+      [head, dirtyAt] = await Promise.all([val(db, `${IDX}/main/head`), val(db, `${IDX}/dirtyAt`)]);
+      h = parse(head);
+      if (h && h.v === FORMAT) break;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
     if (!h || h.v !== FORMAT) throw new Error("the card's list is being made — try again in a moment");
   }
   return { ...h, dirty: isDirty(h.at, dirtyAt) };

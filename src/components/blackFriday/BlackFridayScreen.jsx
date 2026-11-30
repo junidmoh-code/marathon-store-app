@@ -271,7 +271,11 @@ function Row({ r, busy, gen, on, selectMode, selected }) {
         {r.failed && !gen && !r.generating && <button data-testid={`failed-${r.pid}`} onClick={(e) => { e.stopPropagation(); on.generate(r); }} title={r.failed.reason} style={{ background: "none", border: "none", padding: 0, color: RED, fontSize: 11, textAlign: "left", cursor: "pointer", textDecoration: "underline" }}>{r.failed.aiRejected ? "AI photo rejected — app photo used · tap to retry" : "Failed, tap to retry"}</button>}
         {r.postedN > 0 ? <div data-testid={`posted-${r.pid}`} style={{ fontSize: 11, color: GREEN }}>Posted {r.postedN}× · last {dayLabel(r.postedLast)}</div>
           : r.posted ? <div style={{ fontSize: 11, color: GREEN }}>Posted</div>
-          : r.sendingAt ? <div data-testid={`sending-${r.pid}`} style={{ fontSize: 11, color: GREEN }}>Being sent to the groups</div> : null}
+          // A send marker older than 30 minutes is not a send in progress: delivery was never confirmed (the poster keeps
+          // the marker so it never reposts on its own) — said as such, with Repost the way to send it again.
+          : r.sendingAt ? (serverNowMs() - Number(r.sendingAt) > SENDING_STALE_MS
+            ? <div data-testid={`sending-${r.pid}`} style={{ fontSize: 11, color: AMBER }}>Delivery not confirmed since {new Date(Number(r.sendingAt)).toLocaleString("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · Repost to send again</div>
+            : <div data-testid={`sending-${r.pid}`} style={{ fontSize: 11, color: GREEN }}>Being sent to the groups</div>) : null}
         {web && <div data-testid={`web-${r.pid}`} title={web.text} style={{ fontSize: 11, color: web.color, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{web.text}</div>}
         {r.repostQueued && <div data-testid={`repost-queued-${r.pid}`} style={{ fontSize: 11, color: BLUE_L }}>Repost queued for the next slot</div>}
         {!selectMode && <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }} onClick={(e) => e.stopPropagation()}>
@@ -317,6 +321,8 @@ export function visibleRange(offsets, n, from, to) {
 // counts, d.pages = pages loaded per tab, d.indexAt = the list's version, d.full = every row is here.
 // POSTED (Junid, 30 Nov 2026): an approved product the posting brain already posted is listed under Posted, not
 // Approved (nothing is deleted: it keeps its "Posted n×" line, and Repost moves it back to Approved until it posts).
+// A "being sent" marker older than this is a delivery the poster could not confirm, not a send in progress.
+export const SENDING_STALE_MS = 30 * 60 * 1000;
 export const TABS3 = Object.freeze(["newArrivals", "review", "approved", "posted"]);
 export const rowsOf = (d, tab) => ((d && d[tab]) || []);
 /** Every row on the card, across all tabs. Pure. */
