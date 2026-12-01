@@ -66,6 +66,7 @@ async function runNewArrivals(product, s) {
     assets: assetsFor(s),
     fx: async () => ({ rate: 18 }),
     image: recorder(calls, s.answer),
+    outline: null, // the frame headroom's outline model is not run here (lib/frame-headroom.mjs has its own tests)
   });
   return { calls, master: uploads.find((u) => /\/gen_\d+\.(jpg|png)$/.test(u.path)) };
 }
@@ -84,6 +85,7 @@ async function runBlackFriday(product, kind, s) {
     assets: assetsFor(s),
     fx: async () => ({ rate: 18 }),
     image: recorder(calls, s.answer),
+    outline: null, // the frame headroom's outline model is not run here (lib/frame-headroom.mjs has its own tests)
   });
   return { calls, master: uploads.find((u) => /\/gen_\d+\.(jpg|png)$/.test(u.path)) };
 }
@@ -119,8 +121,8 @@ test("SAME SIZE AND FINISHING for a kind with no New Arrivals plate (caps, perfu
   const b = await runBlackFriday({ name: "Cap C", categoryKey: "caps-beanies" }, "headwear", s);
   assert.equal(b.calls[0].model, generation.imageModel);
   assert.equal(b.calls[0].imageConfig.imageSize, generation.imageSize);
-  const { toMaster } = await import("../newArrivals/studio/compose.mjs");
-  assert.equal(sha(b.master.buf), sha(await toMaster(s.answer, s.plate)), "the one finishing step");
+  const { toFramedMaster } = await import("../newArrivals/studio/compose.mjs");
+  assert.equal(sha(b.master.buf), sha((await toFramedMaster(s.answer, s.plate)).buffer), "the one finishing step (+ the frame finish, 1 Dec 2026)");
 });
 
 test("THE LAST-GOOD PROMPTS are rebuilt byte for byte (G-0101 footwear, G-0119 clothing — 4 Oct 2026)", async () => {
@@ -180,8 +182,11 @@ test("NO GENERATE PATH HAS ITS OWN MODEL, PROMPT, SIZE OR FINISHING: both callab
   const studioSrc = read("newArrivals/studio/studio.mjs");
   assert.doesNotMatch(studioSrc, /imageSize\s*:\s*["'`]/, "the shared generator takes its size from generation.json");
   assert.doesNotMatch(studioSrc, /deps\.finish|deps\.lossless|toCanvas\(/, "no caller-supplied or plate-sized finishing");
-  // generateOne, generateOther and (Style Kit Catalogue, 20 Nov 2026) generateKit: the same finishing, the same size.
-  assert.equal((studioSrc.match(/await toMaster\(/g) || []).length, 3, "generateOne, generateOther and generateKit all finish with toMaster");
+  // generateOne, generateOther and (Style Kit Catalogue, 20 Nov 2026) generateKit: the same finishing, the same size —
+  // since 1 Dec 2026 toFramedMaster (toMaster's crop + the frame headroom and crisp finish, lib/frame-headroom.mjs).
+  assert.equal((studioSrc.match(/await toFramedMaster\(/g) || []).length, 3, "generateOne, generateOther and generateKit all finish with toFramedMaster");
+  assert.equal((studioSrc.match(/await toMaster\(/g) || []).length, 0, "none skips the frame finish");
+  assert.equal((studioSrc.match(/textPart\(framing\)/g) || []).length, 3, "generateOne, generateOther and generateKit all send the frame + crisp lines");
   assert.equal((studioSrc.match(/imageSize: generation\.imageSize/g) || []).length, 3, "generateOne, generateOther and generateKit all ask generation.imageSize");
 });
 

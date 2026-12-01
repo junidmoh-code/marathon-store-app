@@ -9,8 +9,9 @@
 import sharp from "sharp";
 import {
   kindFor, UNKNOWN_FRAMING, brandKey, placementText, garmentPlacementText, layoutGuideImage, genFrameOf,
-  RATIOS, closestAspect, toMaster, forModel, inputOf,
+  RATIOS, closestAspect, toMaster, toFramedMaster, forModel, inputOf,
 } from "./compose.mjs";
+import { headroomPromptLine, CRISP_PROMPT_LINE, fitSpecToHeadroom } from "../../lib/frame-headroom.mjs";
 import { studioPrompt, setupName } from "./prompt.mjs";
 import { imagePart, textPart } from "./gemini-stream.mjs";
 import { objectiveMeasurements } from "./measure.mjs";
@@ -23,6 +24,14 @@ import { concreteGenerate, styleOf } from "./concrete.mjs";
 export const METHODS = Object.freeze(["full", "split"]);
 export const PROVIDERS = Object.freeze(["gemini", "openai"]);
 const PROVIDER_NAME = { gemini: "Gemini", openai: "OpenAI" };
+
+/**
+ * THE FRAME + CRISP LINES (Junid, 1 Dec 2026), sent as their own text right after the prompt on every shared
+ * generation: leave the bottom of the photo clear for the WhatsApp group frame (the share for this photo's shape,
+ * frame-headroom.mjs), and come out sharp. Composition and finish only — the product, steam and fit wording are
+ * not touched. Pure.
+ */
+export const framingNote = (w, h) => [headroomPromptLine(w, h), CRISP_PROMPT_LINE].filter(Boolean).join(" ");
 
 /** The engine for this generation: the tap's choice, else the item's, else the default (Gemini). Pure. */
 export function providerFor(item, { asked = null, defaultProvider = "gemini" } = {}) {
@@ -147,7 +156,9 @@ export async function generateOne({ item, product, genId, method = "full", provi
   if (!spec) throw new Error(`no layout spec for ${kind}`);
   // With no box, the box leaves the spec too: nothing is placed on the rail.
   // (The box rule may still mount the box standing in the shoe photo: the prompt says where — on the middle rail.)
-  const effSpec = kind === "footwear" && boxMode === "none" ? { ...spec, box: undefined } : spec;
+  // FRAME HEADROOM (1 Dec 2026): a garment's placement box is fitted above the frame's safe line (scaled uniformly
+  // about the hanger, so it only gets smaller) — the placement Gemini is told never sends the hem into the size row.
+  const effSpec = kind === "footwear" && boxMode === "none" ? { ...spec, box: undefined } : kind === "footwear" ? spec : fitSpecToHeadroom(spec, plate.width, plate.height);
   const prompt = studioPrompt({ kind, categoryKey, productName: product?.name || item.name, conditionClause: deps.conditionClause,
     placement: placementText(kind, effSpec), garmentPlacement: garmentPlacementText(kind, effSpec), layers, boxMode,
     garmentPromptVariant: generation.garmentPrompt || null });
@@ -179,8 +190,9 @@ export async function generateOne({ item, product, genId, method = "full", provi
   ]);
   // THE 2 OCT BASELINE REQUEST, exactly: the prompt, plate, reference, layout
   // diagram, then the product photo (and box).
+  const framing = framingNote(plate.width, plate.height);
   const parts = [
-    textPart(prompt.text),
+    textPart(prompt.text), textPart(framing),
     textPart("BACKGROUND PLATE — use exactly:"), imagePart(plateJ),
     ...(refJ ? [textPart("REFERENCE — the target composition and look:"), imagePart(refJ)] : []),
     ...(examples.length ? [textPart(EXAMPLES_LABEL), ...examples.map((e) => imagePart(e.forModel))] : []),
@@ -211,14 +223,16 @@ export async function generateOne({ item, product, genId, method = "full", provi
   // retried, and if the finishing step itself fails the photo is kept exactly
   // as Gemini made it. A failure below is marked `paid` for the caller.
   say({ type: "status", text: "Finishing the photo…" });
-  let generated, gm = {}, finishNote = null, measured = gen.buffer, uncorrected = null, correction = null, note = null, placedSpec = null;
+  let generated, gm = {}, finishNote = null, measured = gen.buffer, uncorrected = null, correction = null, note = null, placedSpec = null, headroom = null;
   try {
     gm = await sharp(gen.buffer).metadata().catch(() => ({}));
     // An answer that is not a readable image is not a photo: it is never stored or shown as one.
     if (!gm.width || !gm.height) throw new Error("the image model's answer was not a readable image");
     let out, mime = "image/jpeg";
     // THE ONE FINISHING STEP (20 Nov 2026): the master at the model's full resolution, JPEG q92 — for every caller.
-    try { out = await toMaster(gen.buffer, plate); }
+    // + THE FRAME FINISH (1 Dec 2026): the product kept out of the frame's bottom safe area (background extended
+    // locally when it reaches in) and the shared crisp enhancement, in the same one JPEG.
+    try { ({ buffer: out, headroom } = await toFramedMaster(gen.buffer, plate, { outline: deps.outline || null, plate: plate.buffer, log: (m) => deps.log?.(m) })); }
     catch (e) { out = gen.buffer; mime = gen.mime || "image/png"; finishNote = `kept as ${engine} made it — the finishing step failed (${String(e.message).slice(0, 80)})`; }
     measured = out;
     const stamp = deps.now();
@@ -289,9 +303,9 @@ export async function generateOne({ item, product, genId, method = "full", provi
     sourceUrl: sourcePhoto.currentSourceUrl(item.pid, product, item),
     promptVersion: `${setupName(layersUsed)} (${prompt.version})`, layersUsed,
     box: kind === "footwear" ? { mode: boxMode, brand, source: boxSource } : null,
-    draftFiles: kept, usage: gen.usage || null, measurements,
+    draftFiles: kept, usage: gen.usage || null, measurements, ...(headroom ? { frameHeadroom: headroom } : {}),
     trace: {
-      promptText: prompt.text, inputs, layers: Object.fromEntries(layersUsed.map((k) => [k, true])),
+      promptText: prompt.text, framingText: framing, inputs, layers: Object.fromEntries(layersUsed.map((k) => [k, true])),
       request: gen.request || null, usage: gen.usage || null, requestMs: gen.requestMs ?? null,
       thoughts: gen.thoughts ?? null, thoughtImages: gen.thoughtImages || 0, thoughtsUnsupported: gen.thoughtsUnsupported || null,
       draftFiles: kept, resolution: gm.width ? { width: gm.width, height: gm.height } : null,
@@ -374,27 +388,30 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   const promptText = (garmentKit
     ? [GARMENT_STEAM, kit.prompt, name ? `The product is: ${name}.` : "", GARMENT_KEEP]
     : [kit.prompt, name ? `The product is: ${name}.` : "", deps.conditionClause]).filter(Boolean).join("\n\n");
+  const rm = await sharp(kit.refs[0]).metadata().catch(() => ({}));
+  const frame = rm.width && rm.height ? { width: rm.width, height: rm.height } : { width: 1, height: 1 };
+  const imageConfig = { aspectRatio: closestAspect(frame.width, frame.height), imageSize: generation.imageSize };
+  const framing = framingNote(RATIOS[imageConfig.aspectRatio] * 1000, 1000);
   const parts = [
-    textPart(promptText),
+    textPart(promptText), textPart(framing),
     ...(placeNote ? [textPart("The PRODUCT photo below is a cut-out on plain white, NOT a finished photo: place this exact item in the reference scene.")] : []),
     textPart("PRODUCT — the real item to photograph:"), imagePart(orig),
     ...(ref2 ? [textPart(SECOND_REF_LABEL), imagePart(ref2)] : []),
     ...(box ? [textPart("PRODUCT'S BOX — reproduce this exact box:"), imagePart(box)] : []),
     textPart(KIT_REFS_LABEL), ...refsJ.map((r) => imagePart(r)),
   ];
-  const rm = await sharp(kit.refs[0]).metadata().catch(() => ({}));
-  const frame = rm.width && rm.height ? { width: rm.width, height: rm.height } : { width: 1, height: 1 };
-  const imageConfig = { aspectRatio: closestAspect(frame.width, frame.height), imageSize: generation.imageSize };
   say({ type: "status", text: "Gemini is working…" });
   const gen = await deps.image(model, parts, imageConfig, { onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });
   await refuseEcho({ out: gen.buffer, raw, sent: orig, plate: null, usage: gen.usage });
   say({ type: "status", text: "Finishing the photo…" });
-  let generated, gm = {};
+  let generated, gm = {}, headroom = null;
   try {
     gm = await sharp(gen.buffer).metadata().catch(() => ({}));
     if (!gm.width || !gm.height) throw new Error("the image model's answer was not a readable image");
-    // THE ONE FINISHING STEP: full resolution, JPEG q92, cropped (never stretched) to the asked frame.
-    const out = await toMaster(gen.buffer, { width: RATIOS[imageConfig.aspectRatio] * 1000, height: 1000 });
+    // THE ONE FINISHING STEP: full resolution, JPEG q92, cropped (never stretched) to the asked frame — with the frame
+    // finish (headroom + crisp). No plate here: the outline alone is judged (a stand to the bottom edge is not).
+    const fin = await toFramedMaster(gen.buffer, { width: RATIOS[imageConfig.aspectRatio] * 1000, height: 1000 }, { outline: deps.outline || null, log: (m) => deps.log?.(m) });
+    const out = fin.buffer; headroom = fin.headroom;
     const stamp = deps.now();
     generated = await withRetries(() => deps.upload(`products/${item.pid}/new_arrivals/gen_${stamp}.jpg`, out, "image/jpeg"));
   } catch (e) { e.paid = true; e.usage = gen.usage || null; throw e; }
@@ -402,7 +419,8 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
     generated, kind: `kit-${kit.kit}`, method: "full", provider: "gemini", model, input,
     sourceUrl: sourcePhoto.currentSourceUrl(item.pid, product, item),
     promptVersion: `stylekit-${kit.kit}`, layersUsed: [], box: box ? { mode: "own", brand: null, source: "own" } : null, draftFiles: [], usage: gen.usage || null, measurements: null,
-    trace: { promptText, request: gen.request || null, usage: gen.usage || null, requestMs: gen.requestMs ?? null, resolution: gm.width ? { width: gm.width, height: gm.height } : null, styleKit: { kit: kit.kit, refIds: kit.refIds || [] } },
+    ...(headroom ? { frameHeadroom: headroom } : {}),
+    trace: { promptText, framingText: framing, request: gen.request || null, usage: gen.usage || null, requestMs: gen.requestMs ?? null, resolution: gm.width ? { width: gm.width, height: gm.height } : null, styleKit: { kit: kit.kit, refIds: kit.refIds || [] } },
   };
 }
 
@@ -530,17 +548,19 @@ export async function generateOther({ item, product, genId, kind, input = "photo
   if (kind === "perfume" && product?.photoBoxUrl) { try { box = await forModel((await deps.fetchBytes(product.photoBoxUrl)).buffer); } catch { box = null; } }
   const promptText = staging.promptFor(kind, { hasBox: !!box, conditionClause: deps.conditionClause });
   const plateJ = plate.forModel || await forModel(plate.buffer);
-  const parts = [textPart(promptText), imagePart(plateJ), ...(placeNote ? [textPart(PLACE_NOTE)] : []), imagePart(orig), ...(box ? [imagePart(box)] : [])];
+  const framing = framingNote(plate.width, plate.height);
+  const parts = [textPart(promptText), textPart(framing), imagePart(plateJ), ...(placeNote ? [textPart(PLACE_NOTE)] : []), imagePart(orig), ...(box ? [imagePart(box)] : [])];
   const imageConfig = { aspectRatio: closestAspect(plate.width, plate.height), imageSize: generation.imageSize };
   say({ type: "status", text: "Gemini is working…" });
   const gen = await deps.image(model, parts, imageConfig, { onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });
   await refuseEcho({ out: gen.buffer, raw, sent: orig, plate, usage: gen.usage });
   say({ type: "status", text: "Finishing the photo…" });
-  let generated, gm = {};
+  let generated, gm = {}, headroom = null;
   try {
     gm = await sharp(gen.buffer).metadata().catch(() => ({}));
     if (!gm.width || !gm.height) throw new Error("the image model's answer was not a readable image");
-    const out = await toMaster(gen.buffer, plate);
+    const fin = await toFramedMaster(gen.buffer, plate, { outline: deps.outline || null, plate: plate.buffer, log: (m) => deps.log?.(m) });
+    const out = fin.buffer; headroom = fin.headroom;
     const stamp = deps.now();
     generated = await withRetries(() => deps.upload(`products/${item.pid}/new_arrivals/gen_${stamp}.jpg`, out, "image/jpeg"));
   } catch (e) { e.paid = true; e.usage = gen.usage || null; throw e; }
@@ -548,7 +568,8 @@ export async function generateOther({ item, product, genId, kind, input = "photo
     generated, kind, look: kind, plateFile: st.plate, method: "full", provider: "gemini", model, input,
     sourceUrl: sourcePhoto.currentSourceUrl(item.pid, product, item),
     promptVersion: `staging-${kind}`, layersUsed: [], box: null, draftFiles: [], usage: gen.usage || null, measurements: null,
-    trace: { promptText, request: gen.request || null, usage: gen.usage || null, requestMs: gen.requestMs ?? null, resolution: gm.width ? { width: gm.width, height: gm.height } : null },
+    ...(headroom ? { frameHeadroom: headroom } : {}),
+    trace: { promptText, framingText: framing, request: gen.request || null, usage: gen.usage || null, requestMs: gen.requestMs ?? null, resolution: gm.width ? { width: gm.width, height: gm.height } : null },
   };
 }
 
