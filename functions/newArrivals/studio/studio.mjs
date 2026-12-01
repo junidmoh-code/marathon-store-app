@@ -257,6 +257,9 @@ export async function generateOne({ item, product, genId, method = "full", provi
         catch { /* the corrected photo is still shown; the record says the thumbnail is missing */ }
         out = fixed.buffer; measured = out;
         mime = "image/jpeg";
+        // The corrected photo gets the same frame finish (headroom + crisp) as any other (CodeRabbit, PR #1053).
+        try { ({ buffer: out, headroom } = await toFramedMaster(fixed.buffer, plate, { outline: deps.outline || null, plate: plate.buffer, log: (m) => deps.log?.(m) })); measured = out; }
+        catch { headroom = { checked: false, why: "the corrected photo could not be finished" }; }
         if (fixed.fittedSpec) placedSpec = fixed.fittedSpec;
         correction = { applied: true, ...(uncorrected ? {} : { thumbnailMissing: true }), version: fixed.version, how: fixed.how, found: fixed.found, placed: fixed.placed, deviations: fixed.deviations || null, ...(fixed.fitted ? { fitted: fixed.fitted } : {}) };
         // Gemini was given a box but none could be found in its photo: the corrected photo has no box — said, never silent.

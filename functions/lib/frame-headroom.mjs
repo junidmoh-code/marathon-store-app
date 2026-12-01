@@ -122,7 +122,19 @@ export function productBox(mask, threshold = 128) {
     for (let x = 0; x < w; x++) if (data[y * w + x] >= threshold) { n++; if (l < 0) l = x; r = x; }
     if (n >= minRun) { if (top < 0) top = y; bottom = y; if (l < left) left = l; if (r > right) right = r; }
   }
-  return bottom < 0 ? null : { top, bottom, left, right };
+  if (bottom < 0) return null;
+  // A thin part hanging from the product (a strap, a drawstring) still counts: rows below the last solid one are
+  // followed down while they touch the row above (specks on their own are still ignored).
+  for (let y = bottom + 1; y < h; y++) {
+    let touch = false;
+    for (let x = 0; x < w && !touch; x++) {
+      if (data[y * w + x] < threshold) continue;
+      for (let dx = -1; dx <= 1 && !touch; dx++) { const xx = x + dx; if (xx >= 0 && xx < w && data[(y - 1) * w + xx] >= threshold) touch = true; }
+    }
+    if (!touch) break;
+    bottom = y;
+  }
+  return { top, bottom, left, right };
 }
 
 /** A mask box scaled to a W×H image (its own fractions × W, H). Pure. */
@@ -183,6 +195,7 @@ export async function extendForHeadroom(input, W, H, box, { line = safeBottomFor
     const { data: row } = await src.clone().extract({ left: 0, top: H - 1, width: W, height: 1 }).raw().toBuffer({ resolveWithObject: true });
     const a = Math.max(0, box.left - near), b = Math.min(W - 1, box.right + near);
     const L = a > 0 ? a - 1 : null, R = b < W - 1 ? b + 1 : null;
+    if (L == null && R == null) return { buffer: null, added: 0, before: lowest / H, after: lowest / H, why: "no background under or beside the product — not extended here" };
     for (let x = a; x <= b; x++) for (let c = 0; c < 3; c++) {
       const lv = L == null ? null : row[L * 3 + c], rv = R == null ? null : row[R * 3 + c];
       row[x * 3 + c] = lv == null ? rv : rv == null ? lv : Math.round(lv + ((rv - lv) * (x - a + 1)) / (b - a + 2));

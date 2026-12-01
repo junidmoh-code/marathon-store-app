@@ -12,7 +12,7 @@ import {
 } from "../lib/frame-headroom.mjs";
 
 // Change this only together with FRAME_HEADROOM_SHA256 in marathon-photo-service test/frame-headroom.test.ts.
-const FRAME_HEADROOM_SHA256 = "4ebb2ad23d2132eb7b79aae15d38b9255935b9a9617612588d472fd28936d13d";
+const FRAME_HEADROOM_SHA256 = "7578c85fb56f7350499ace0261ce2ddef8df80860bc6ba578c3e83b6c050a71f";
 
 test("the shared file is byte for byte the one the frame renderer pins", () => {
   const sha = crypto.createHash("sha256").update(fs.readFileSync(new URL("../lib/frame-headroom.mjs", import.meta.url))).digest("hex");
@@ -187,4 +187,12 @@ test("with no plate, an outline that ends in a wide slab (a plinth) is not judge
   const g = new Uint8Array(W * H); for (let y = 40; y < 170; y++) for (let x = 35; x < 65; x++) g[y * W + x] = 255;
   const m2 = { data: g, width: W, height: H };
   assert.equal(standAtBottom(m2, productBox(m2)), false, "a hanging garment is judged");
+});
+
+test("productBox follows a thin strap hanging from the product; a lone speck below is still ignored", () => {
+  const W = 384, H = 512, data = new Uint8Array(W * H);
+  for (let y = 100; y < 391; y++) for (let x = 150; x < 250; x++) data[y * W + x] = 255; // the body to row 390
+  for (let y = 391; y < 471; y++) data[y * W + 200] = data[y * W + 201] = 255;          // a 2 px strap to row 470
+  data[500 * W + 10] = data[500 * W + 11] = 255;                                         // a speck
+  assert.equal(productBox({ data, width: W, height: H }).bottom, 470);
 });

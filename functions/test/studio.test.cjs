@@ -581,9 +581,11 @@ test("a footwear photo is CORRECTED: the photo shown is the one placed on the fi
   const main = w.uploads.find((u) => /gen_\d+\.jpg$/.test(u.path)), before = w.uploads.find((u) => /-uncorrected\.jpg$/.test(u.path));
   assert.ok(main && before, w.uploads.map((u) => u.path).join(" "));
   assert.equal(gen.path, main.path);
-  // The corrected bytes are what was stored as the photo; Gemini's own went beside it.
-  assert.equal(main.bytes, fixedJpeg.length);
-  assert.notEqual(before.bytes, fixedJpeg.length);
+  // The corrected photo, after the frame finish (1 Dec 2026), is what was stored; Gemini's own went beside it.
+  const { toFramedMaster } = await import("../newArrivals/studio/compose.mjs");
+  const plateNow = await w.deps.assets.loadPlate("footwear");
+  assert.equal(main.bytes, (await toFramedMaster(fixedJpeg, plateNow)).buffer.length);
+  assert.notEqual(before.bytes, main.bytes);
   const log = (await w.db.ref(`${core.GENLOG}/${out.code}/correction`).once()).val();
   assert.equal(log.applied, true); assert.equal(log.how, "against the plate");
 });

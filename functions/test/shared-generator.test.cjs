@@ -184,7 +184,7 @@ test("NO GENERATE PATH HAS ITS OWN MODEL, PROMPT, SIZE OR FINISHING: both callab
   assert.doesNotMatch(studioSrc, /deps\.finish|deps\.lossless|toCanvas\(/, "no caller-supplied or plate-sized finishing");
   // generateOne, generateOther and (Style Kit Catalogue, 20 Nov 2026) generateKit: the same finishing, the same size —
   // since 1 Dec 2026 toFramedMaster (toMaster's crop + the frame headroom and crisp finish, lib/frame-headroom.mjs).
-  assert.equal((studioSrc.match(/await toFramedMaster\(/g) || []).length, 3, "generateOne, generateOther and generateKit all finish with toFramedMaster");
+  assert.equal((studioSrc.match(/await toFramedMaster\(/g) || []).length, 4, "generateOne (+ its footwear correction), generateOther and generateKit all finish with toFramedMaster");
   assert.equal((studioSrc.match(/await toMaster\(/g) || []).length, 0, "none skips the frame finish");
   assert.equal((studioSrc.match(/textPart\(framing\)/g) || []).length, 3, "generateOne, generateOther and generateKit all send the frame + crisp lines");
   assert.equal((studioSrc.match(/imageSize: generation\.imageSize/g) || []).length, 3, "generateOne, generateOther and generateKit all ask generation.imageSize");
