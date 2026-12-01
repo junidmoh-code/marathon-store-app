@@ -8,11 +8,11 @@ import crypto from "node:crypto";
 import sharp from "sharp";
 import {
   FRAME_SAFE_BOTTOM, FRAME_REFS, safeBottomFor, headroomPromptLine, CRISP_PROMPT_LINE, crisp, isCrisp, productBox,
-  extendForHeadroom, finishForFrame, fitSpecToHeadroom, fitBoxToHeadroom, productOnly,
+  extendForHeadroom, finishForFrame, fitSpecToHeadroom, fitBoxToHeadroom, productOnly, standAtBottom,
 } from "../lib/frame-headroom.mjs";
 
 // Change this only together with FRAME_HEADROOM_SHA256 in marathon-photo-service test/frame-headroom.test.ts.
-const FRAME_HEADROOM_SHA256 = "18ee2a727fefff2c82ce123cbf882e4ed53258797d90a082fc3cffdd725995e9";
+const FRAME_HEADROOM_SHA256 = "4ebb2ad23d2132eb7b79aae15d38b9255935b9a9617612588d472fd28936d13d";
 
 test("the shared file is byte for byte the one the frame renderer pins", () => {
   const sha = crypto.createHash("sha256").update(fs.readFileSync(new URL("../lib/frame-headroom.mjs", import.meta.url))).digest("hex");
@@ -148,4 +148,43 @@ test("crisp never pulls a lone product on white to black: the black point is bou
   assert.ok(Math.abs(r - 200) <= 20 && g <= 40 && Math.abs(b - 120) <= 20, `magenta 200,40,120 stays magenta: ${r},${g},${b}`);
   const w = ((50 * 900) + 50) * info.channels;
   assert.ok(data[w] >= 250 && data[w + 1] >= 250 && data[w + 2] >= 250, "the white stays white");
+});
+
+test("the fix never copies product pixels: a product touching the bottom gets a floor made from the background either side", async () => {
+  const W = 600, H = 800;
+  const img = await scene(W, H, 300, 800); // blue product down to the last row
+  const box = productBox(await blueMask(img));
+  assert.equal(box.bottom, H - 1);
+  const ext = await extendForHeadroom(img, W, H, box);
+  assert.ok(ext.buffer);
+  const after = productBox(await blueMask(ext.buffer));
+  const below = await blueMask(await sharp(ext.buffer).extract({ left: 0, top: after.bottom + 3, width: W, height: H - after.bottom - 3 }).png().toBuffer());
+  assert.equal(below.data.reduce((n, v) => n + (v ? 1 : 0), 0), 0, "no blue streak under the product");
+});
+
+test("a product filling the width is not extended (said); one near a side gets its columns on the clear side", async () => {
+  const W = 600, H = 800;
+  const wide = await extendForHeadroom(await scene(W, H, 200, 760), W, H, { top: 200, bottom: 759, left: 0, right: W - 1 });
+  assert.ok(wide.buffer); assert.equal(wide.sides, "from the wall above", "near both sides: the side columns come from the wall above it");
+  const wm = productBox(await blueMask(wide.buffer));
+  assert.ok((wm.bottom + 1) / H <= 0.78);
+  const full = await extendForHeadroom(await scene(W, H, 0, 760), W, H, { top: 0, bottom: 759, left: 0, right: W - 1 });
+  assert.equal(full.buffer, null); assert.match(full.why, /fills the width and the height/);
+  const img = await sharp({ create: { width: W, height: H, channels: 3, background: { r: 150, g: 150, b: 150 } } })
+    .composite([{ input: { create: { width: 300, height: 560, channels: 3, background: { r: 10, g: 40, b: 220 } } }, left: 0, top: 200 }]).png().toBuffer();
+  const side = await extendForHeadroom(img, W, H, { top: 200, bottom: 759, left: 0, right: 299 });
+  assert.equal(side.sides, "right");
+  const m = await blueMask(side.buffer), b = productBox(m);
+  assert.equal(b.left, 0, "the product still starts at the left edge (nothing mirrored in front of it)");
+});
+
+test("with no plate, an outline that ends in a wide slab (a plinth) is not judged", async () => {
+  const W = 100, H = 200, data = new Uint8Array(W * H);
+  for (let y = 40; y < 140; y++) for (let x = 35; x < 65; x++) data[y * W + x] = 255; // the product
+  for (let y = 140; y < 170; y++) for (let x = 10; x < 90; x++) data[y * W + x] = 255; // the plinth
+  const m = { data, width: W, height: H };
+  assert.equal(standAtBottom(m, productBox(m)), true);
+  const g = new Uint8Array(W * H); for (let y = 40; y < 170; y++) for (let x = 35; x < 65; x++) g[y * W + x] = 255;
+  const m2 = { data: g, width: W, height: H };
+  assert.equal(standAtBottom(m2, productBox(m2)), false, "a hanging garment is judged");
 });

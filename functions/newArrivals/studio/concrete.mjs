@@ -27,7 +27,7 @@ import { imagePart, textPart } from "./gemini-stream.mjs";
 import { cutProblem } from "./split.mjs";
 import { sourceFor, refuseEcho, withRetries, originalUrlOf, StudioRefusal } from "./studio.mjs";
 import sourcePhoto from "../sourcePhoto.cjs";
-import { CRISP_PROMPT_LINE, CRISP_EXIF, crisp, fitBoxToHeadroom, extendForHeadroom, safeBottomFor } from "../../lib/frame-headroom.mjs";
+import { CRISP_PROMPT_LINE, CRISP_EXIF, crisp, fitBoxToHeadroom, safeBottomFor } from "../../lib/frame-headroom.mjs";
 
 export const STYLES = Object.freeze(["marathon", "concrete"]);
 /** "concrete" or "marathon" (anything else, or nothing, is Marathon — the house style as it is now). Pure. */
@@ -294,14 +294,10 @@ export async function concreteGenerate({ item, product, genId, deps, emit = () =
     // used instead (it is cropped and at most 2048 px, so it is split into pieces as it is — never stretched back
     // over the frame).
     // A standing product (a bag): enclosed gaps in the background's own colour range go too (its handle loop).
-    // CRISP (Junid, 1 Dec 2026): the shared enhancement on Gemini's garment/product photo BEFORE it is cut out, so
-    // only the product is enhanced — every background pixel stays the approved plate's own (30 Nov rule).
-    let sharpGen = gen.buffer;
-    try { sharpGen = await (await crisp(gen.buffer, gm.width, gm.height)).png().toBuffer(); } catch { sharpGen = gen.buffer; }
-    let cut = await cutOut(sharpGen, { pieces, matte: stand ? (b) => greyMatte(b, { range: true }) : greyMatte }).catch(() => null);
+    let cut = await cutOut(gen.buffer, { pieces, matte: stand ? (b) => greyMatte(b, { range: true }) : greyMatte }).catch(() => null);
     if ((!cut || cutProblem(cut) || cut.pieces.length < pieces) && deps.cutout) {
       try {
-        const m = await deps.cutout(sharpGen);
+        const m = await deps.cutout(gen.buffer);
         if (m?.png) {
           const flat = await sharp(m.png).flatten({ background: "#ffffff" }).png().toBuffer();
           const alt = await cutOut(flat, { pieces, matte: async () => m.png });
@@ -322,20 +318,30 @@ export async function concreteGenerate({ item, product, genId, deps, emit = () =
       kind: stand ? "standing" : which === "set" ? "twopiece" : "single", plate: { buffer: plate.buffer }, spec: composeSpec(which, plate.spec, pm.width, pm.height),
       parts: which === "set" ? { pieces: pngs } : stand ? { product: pngs[0] } : { garment: pngs[0] }, lossless: true,
     });
-    // FRAME HEADROOM (1 Dec 2026): where code put the product is known exactly. A hanging garment is already held
-    // above the safe line (composeSpec); a standing product on a low plinth gets the plate's own background extended
-    // below and is scaled back uniformly (never regenerated). Then one JPEG q95 4:4:4, as before, marked crisp so the
-    // frame does not enhance the plate a second time.
+    // FRAME HEADROOM (1 Dec 2026): where code put the product is known exactly. A hanging garment is held above the
+    // safe line by composeSpec. The plate is never resampled or extended (30 Nov: every background pixel is the
+    // plate's own): a standing product whose plinth top is below the line is recorded and left to the frame.
     const line = safeBottomFor(pm.width, pm.height), pb = composed.productBox;
     headroom = { checked: !!pb, from: "placed", line: Math.round(line * 1000) / 1000, bottom: pb ? pb.bottom : null, fixed: false, added: 0 };
+    if (pb && pb.bottom > line) { headroom.why = "the product stands below the line on this plate — the plate is never extended; the frame makes room"; deps.log?.(`frame headroom: ${headroom.why} (${(pb.bottom * 100).toFixed(1)}%)`); }
+    // CRISP (1 Dec 2026), on the product only: the shared enhancement is computed on the whole photo, and kept only
+    // where the photo differs from the plate (the garment and its soft shadow) — the plate's own pixels stay its own.
     let finalPng = composed.buffer;
-    if (pb && line < 1) {
-      try {
-        const box = { top: Math.floor(pb.top * pm.height), bottom: Math.min(pm.height - 1, Math.ceil(pb.bottom * pm.height) - 1), left: Math.floor(pb.left * pm.width), right: Math.min(pm.width - 1, Math.ceil(pb.right * pm.width) - 1) };
-        const ext = await extendForHeadroom(composed.buffer, pm.width, pm.height, box, { line });
-        if (ext.buffer) { finalPng = ext.buffer; Object.assign(headroom, { fixed: true, added: ext.added, after: Math.round(ext.after * 1000) / 1000 }); deps.log?.(`frame headroom: the placed product reached ${(pb.bottom * 100).toFixed(1)}% — the plate's background extended ${ext.added} rows`); }
-      } catch (e) { headroom.why = `the extension failed (${String(e?.message ?? e).slice(0, 80)})`; }
-    }
+    try {
+      const [c, p0, k] = await Promise.all([
+        sharp(composed.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true }),
+        sharp(plate.buffer).removeAlpha().raw().toBuffer(),
+        (await crisp(composed.buffer, pm.width, pm.height)).removeAlpha().raw().toBuffer(),
+      ]);
+      const out = Buffer.from(c.data);
+      if (p0.length === out.length && k.length === out.length) {
+        for (let i = 0; i < out.length; i += 3) {
+          if (Math.abs(out[i] - p0[i]) + Math.abs(out[i + 1] - p0[i + 1]) + Math.abs(out[i + 2] - p0[i + 2]) > 6) { out[i] = k[i]; out[i + 1] = k[i + 1]; out[i + 2] = k[i + 2]; }
+        }
+        finalPng = await sharp(out, { raw: { width: c.info.width, height: c.info.height, channels: 3 } }).png({ compressionLevel: 1 }).toBuffer();
+        headroom.crisp = "product";
+      }
+    } catch (e) { headroom.crisp = `skipped (${String(e?.message ?? e).slice(0, 60)})`; }
     composed = { ...composed, buffer: await sharp(finalPng).withExif(CRISP_EXIF).jpeg({ quality: 95, chromaSubsampling: "4:4:4" }).toBuffer() };
     const stamp = deps.now();
     // Gemini's own steamed garment (cleaned product) on white is kept beside it (a thumbnail for the record), never as the photo.

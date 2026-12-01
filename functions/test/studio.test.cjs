@@ -454,9 +454,9 @@ test("Split on a tap: Gemini makes the product only, code places it; the record 
   assert.equal(gen.method, "split");
   assert.match(gen.promptVersion, /^split-product-.* \(split\)$/);
   assert.equal(gen.note, undefined);
-  // No plate, reference or diagram is sent to Gemini in the split method.
+  // No plate, reference or diagram is sent to Gemini in the split method (the prompt, the crisp line, the photo).
   const call = w.calls.find((c) => c[0] === "image");
-  assert.equal(call[3].length, 3);
+  assert.equal(call[3].length, 4);
   const log = (await w.db.ref(`${core.GENLOG}/${out.code}`).once()).val();
   assert.equal(log.method, "split");
   assert.match(log.split.productImage.path, /-product\.jpg$/);
