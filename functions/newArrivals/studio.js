@@ -57,6 +57,7 @@ const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
 // lookbook already uses), for the shared generator's one retry after the model gave back the original photo.
 // Loaded lazily: only a generation that needs it pays for the matte model.
 // One matte at a time per instance: the ONNX model is large, and it runs right after a 4K photo (2 GiB, concurrency 3).
+const { outlineMask } = require("../lib/product-outline.cjs");
 let cutoutQueue = Promise.resolve();
 const cutoutForStudio = (buf) => {
   const run = cutoutQueue.then(() => require("../lib/lookbook-render.cjs").cutout(buf, { edge: 2048 }));
@@ -344,6 +345,8 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon" },
         split: split.splitGenerate,
         cutout: deps.cutout || cutoutForStudio,
         ...(deps.matte ? { matte: deps.matte } : {}),
+        // The product's outline for the frame headroom check (lib/product-outline.cjs; a test may pass its own or null).
+        outline: "outline" in deps ? deps.outline : outlineMask,
       },
     });
   } catch (e) {
@@ -468,5 +471,5 @@ module.exports = {
   _internals: { exampleFiles, studioGenerate, claim, release, landed, usdZarToday, uploadImmutable, fetchBytes, mods },
   // The engine's pieces, shared with Black Friday's generator (functions/blackFriday/generate.js):
   // the same plates, references, brand boxes, prompt config, rate and pause switch — one house look.
-  engine: { mods, loadConcretePlate, cutout: cutoutForStudio, fetchBytes, uploadImmutable, usdZarToday, atModelCall, loadRoleFile, loadExamples, libraryBox, generation, spec, prices, CONDITION_CLAUSE, BUCKET },
+  engine: { mods, loadConcretePlate, cutout: cutoutForStudio, outline: outlineMask, fetchBytes, uploadImmutable, usdZarToday, atModelCall, loadRoleFile, loadExamples, libraryBox, generation, spec, prices, CONDITION_CLAUSE, BUCKET },
 };

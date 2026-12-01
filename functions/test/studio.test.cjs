@@ -36,6 +36,7 @@ async function world({ item = {}, product = {} } = {}) {
     fetchBytes: async (url) => { calls.push(["fetch", url]); return { buffer: await jpeg(400, 500, "#a52") }; },
     // No matte in the tests unless one asks for it: a garment's cut-out input then falls back to the staff photo.
     cutout: async () => null,
+    outline: null, // the frame headroom's outline model is not run in these tests
     assets: {
       loadPlate: async () => plate,
       loadReference: async () => null,
@@ -453,9 +454,9 @@ test("Split on a tap: Gemini makes the product only, code places it; the record 
   assert.equal(gen.method, "split");
   assert.match(gen.promptVersion, /^split-product-.* \(split\)$/);
   assert.equal(gen.note, undefined);
-  // No plate, reference or diagram is sent to Gemini in the split method.
+  // No plate, reference or diagram is sent to Gemini in the split method (the prompt, the crisp line, the photo).
   const call = w.calls.find((c) => c[0] === "image");
-  assert.equal(call[3].length, 3);
+  assert.equal(call[3].length, 4);
   const log = (await w.db.ref(`${core.GENLOG}/${out.code}`).once()).val();
   assert.equal(log.method, "split");
   assert.match(log.split.productImage.path, /-product\.jpg$/);
@@ -523,7 +524,10 @@ test("a sneaker with no box photo: the brand's library box and two example photo
   const parts = w.calls.find((c) => c[0] === "image")[3];
   const labels = parts.filter((p) => p.text).map((p) => p.text.split(" — ")[0]);
   // The example photos are switched off (4 Oct live test: the request got no answer in 5 minutes with them).
-  assert.deepEqual(labels.slice(1), ["BACKGROUND PLATE", "REFERENCE", "LAYOUT DIAGRAM", "SHOE PHOTO", "BOX PHOTO"]);
+  assert.deepEqual(labels.slice(2), ["BACKGROUND PLATE", "REFERENCE", "LAYOUT DIAGRAM", "SHOE PHOTO", "BOX PHOTO"]);
+  // The frame + crisp lines (1 Dec 2026), their own text right after the prompt: a 3:4 plate keeps its bottom ~22% clear.
+  assert.match(parts[1].text, /^Frame the product slightly higher and a little smaller in the shot, leaving clear empty floor\/background across the bottom ~22% of the image\./);
+  assert.match(parts[1].text, /Sharp, high-detail commercial studio photo/);
   assert.match(parts[0].text, /the sentence above calling it "this product's own box" does not apply/);
   assert.match(parts.find((p) => p.text && p.text.startsWith("BOX PHOTO")).text, /a box of this shoe's brand/);
   assert.match(parts[0].text, /Only if the SHOE PHOTO shows no box, use the brand's box/);
@@ -577,9 +581,11 @@ test("a footwear photo is CORRECTED: the photo shown is the one placed on the fi
   const main = w.uploads.find((u) => /gen_\d+\.jpg$/.test(u.path)), before = w.uploads.find((u) => /-uncorrected\.jpg$/.test(u.path));
   assert.ok(main && before, w.uploads.map((u) => u.path).join(" "));
   assert.equal(gen.path, main.path);
-  // The corrected bytes are what was stored as the photo; Gemini's own went beside it.
-  assert.equal(main.bytes, fixedJpeg.length);
-  assert.notEqual(before.bytes, fixedJpeg.length);
+  // The corrected photo, after the frame finish (1 Dec 2026), is what was stored; Gemini's own went beside it.
+  const { toFramedMaster } = await import("../newArrivals/studio/compose.mjs");
+  const plateNow = await w.deps.assets.loadPlate("footwear");
+  assert.equal(main.bytes, (await toFramedMaster(fixedJpeg, plateNow)).buffer.length);
+  assert.notEqual(before.bytes, main.bytes);
   const log = (await w.db.ref(`${core.GENLOG}/${out.code}/correction`).once()).val();
   assert.equal(log.applied, true); assert.equal(log.how, "against the plate");
 });

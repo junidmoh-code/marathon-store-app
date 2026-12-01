@@ -15,6 +15,7 @@ import { cutOut, toeDirection, CUTOUT_METHOD } from "./cutout.mjs";
 import { classifyFootwear, composeOnPlate, unionPieces, trimPng, fitShoe } from "./place.mjs";
 export { fitShoe };
 import { inputOf } from "./compose.mjs";
+import { CRISP_PROMPT_LINE, fitSpecToHeadroom, finishForFrame } from "../../lib/frame-headroom.mjs";
 import { imagePart, textPart } from "./gemini-stream.mjs";
 import { withRetries, keepDraft, expectedBox, SOURCE_BOX } from "./studio.mjs";
 import { objectiveMeasurements } from "./measure.mjs";
@@ -46,14 +47,16 @@ export async function splitGenerate(ctx) {
   const provider = ctx.provider || "gemini", engine = ctx.engine || "Gemini";
   const { generation } = deps;
   const plate = await deps.loadPlate(kind);
-  const spec = deps.spec?.[kind];
-  if (!spec) throw new Error(`no layout spec for ${kind}`);
+  const spec0 = deps.spec?.[kind];
+  if (!spec0) throw new Error(`no layout spec for ${kind}`);
+  // FRAME HEADROOM (1 Dec 2026): code places a garment in its box — the box is held above the frame's safe line.
+  const spec = kind === "footwear" ? spec0 : fitSpecToHeadroom(spec0, plate.width, plate.height);
   const prompt = productOnlyPrompt({ kind, productName: product?.name || item.name, conditionClause: deps.conditionClause });
   // Only the shoe's OWN box photo is shown to Gemini; a brand-library box is
   // already a clean cut-out and is placed by code, never redrawn.
   const ownBox = boxMode === "own" ? box : null;
   const parts = [
-    textPart(prompt),
+    textPart(prompt), textPart(CRISP_PROMPT_LINE), // the crisp line (1 Dec 2026); code does the composition here
     textPart(kind === "footwear" ? "SHOE PHOTO — the real shoe:" : "GARMENT PHOTO — the real garment(s):"), imagePart(orig),
     ...(ownBox ? [textPart("BOX PHOTO — this shoe's own box:"), imagePart(ownBox)] : []),
   ];
@@ -84,7 +87,13 @@ export async function splitGenerate(ctx) {
     generated = productImage;
     say({ type: "status", text: "Placing it on your backdrop…" });
     try {
-      const placed = await place({ kind, gen, plate, spec, boxMode, ctx, split });
+      let placed = await place({ kind, gen, plate, spec, boxMode, ctx, split });
+      // THE FRAME FINISH (1 Dec 2026): checked against the safe line (outline minus the plate) and made crisp, as
+      // every other generation. A failure keeps the placed photo as it was.
+      if (placed) {
+        try { const fin = await finishForFrame(placed, { outline: deps.outline || null, plate: plate.buffer, quality: 93, log: (m) => deps.log?.(m) }); placed = fin.buffer; split.frameHeadroom = fin.headroom; }
+        catch (e) { split.frameHeadroom = { checked: false, why: `the finish failed (${String(e?.message ?? e).slice(0, 80)})` }; }
+      }
       if (placed) generated = await withRetries(() => deps.upload(`products/${item.pid}/new_arrivals/gen_${stamp}.jpg`, placed, "image/jpeg"));
       if (placed) measuredBuf = placed;
     } catch (e) {
@@ -120,7 +129,7 @@ export async function splitGenerate(ctx) {
     // What Junid needs to know when the product could not be placed: the photo shown is Gemini's own, on grey.
     ...(split.notPlaced ? { note: `Split could not place this one — ${split.notPlaced}. The photo shown is ${engine}'s own, on grey; try Full ${engine} for this item.` } : {}),
     box: kind === "footwear" ? { mode: split.box === "own" ? "own" : libraryPlaced ? "library" : "none", brand, source: split.box || null } : null,
-    draftFiles: kept, usage: gen.usage || null, measurements,
+    draftFiles: kept, usage: gen.usage || null, measurements, ...(split.frameHeadroom ? { frameHeadroom: split.frameHeadroom } : {}),
     trace: {
       promptText: prompt, inputs, layers: {}, split: (({ fittedSpec, ...kept }) => kept)(split),
       request: gen.request || null, usage: gen.usage || null, requestMs: gen.requestMs ?? null,

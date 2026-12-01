@@ -2864,15 +2864,46 @@ const DARK_SLOPE = 1.10, DARK_INTERCEPT = -24;
 // Place an (already-cropped) product image CENTRED on a uniform white square at the
 // fixed fill ratio + run the dark-strengthen pass. Every catalogue image goes
 // through this, so they all share the SAME canvas size, scale and margin → an even grid.
+// FRAME HEADROOM (Junid, 1 Dec 2026): the product's lowest point stays above the WhatsApp group frame's safe line
+// (lib/frame-headroom.mjs — for a square, 87.3% of the height): the fill box keeps its top margin and its width,
+// and its bottom is held at the line, the product centred in what is left. Every catalogue image gets the same box,
+// so the grid stays even. → { buffer (PNG, before the finish), placed (fractions) }
 async function placeOnWhiteSquare(sharp, innerBuffer) {
   const white = { r: 255, g: 255, b: 255 };
+  const { safeBottomFor } = await import("./lib/frame-headroom.mjs");
   const box = Math.round(CATALOGUE_CANVAS * CATALOGUE_FILL);
-  const fit = await sharp(innerBuffer).resize(box, box, { fit: "inside", withoutEnlargement: false }).toBuffer({ resolveWithObject: true });
-  return sharp({ create: { width: CATALOGUE_CANVAS, height: CATALOGUE_CANVAS, channels: 3, background: white } })
-    .composite([{ input: fit.data, left: Math.round((CATALOGUE_CANVAS - fit.info.width) / 2), top: Math.round((CATALOGUE_CANVAS - fit.info.height) / 2) }])
+  const top0 = Math.round((CATALOGUE_CANVAS - box) / 2);
+  const bottomMax = Math.floor(safeBottomFor(CATALOGUE_CANVAS, CATALOGUE_CANVAS) * CATALOGUE_CANVAS) - Math.round(CATALOGUE_CANVAS * 0.005);
+  const boxH = Math.min(box, bottomMax - top0);
+  const fit = await sharp(innerBuffer).resize(box, boxH, { fit: "inside", withoutEnlargement: false }).toBuffer({ resolveWithObject: true });
+  const left = Math.round((CATALOGUE_CANVAS - fit.info.width) / 2), top = top0 + Math.round((boxH - fit.info.height) / 2);
+  const buffer = await sharp({ create: { width: CATALOGUE_CANVAS, height: CATALOGUE_CANVAS, channels: 3, background: white } })
+    .composite([{ input: fit.data, left, top }])
     .linear(DARK_SLOPE, DARK_INTERCEPT)
-    .jpeg({ quality: 92, chromaSubsampling: "4:4:4" })
+    .png({ compressionLevel: 1 })
     .toBuffer();
+  const C = CATALOGUE_CANVAS;
+  return { buffer, placed: { left: left / C, top: top / C, right: (left + fit.info.width) / C, bottom: (top + fit.info.height) / C } };
+}
+
+// THE FRAME FINISH (Junid, 1 Dec 2026) on every publisher photo: the product kept out of the WhatsApp frame's bottom
+// safe area (the background extended locally when it reaches in — never a second model call) and the shared crisp
+// enhancement (lib/frame-headroom.mjs, the same function the frame renderer runs), one JPEG q92 4:4:4.
+// placed: where code put the product (white); else the product's outline is looked for (house). Best-effort: a
+// failure keeps the photo as it was.
+async function frameFinishPublisher(buffer, { placed = null, outline = false } = {}) {
+  try {
+    const { finishForFrame } = await import("./lib/frame-headroom.mjs");
+    const fin = await finishForFrame(buffer, {
+      placed, outline: outline ? require("./lib/product-outline.cjs").outlineMask : null, quality: 92,
+      log: (m) => console.log(`generateProductPhotos: ${m}`),
+    });
+    return { buffer: fin.buffer, mime: "image/jpeg", headroom: fin.headroom };
+  } catch (e) {
+    console.warn("frame finish failed, photo kept as it was:", e && e.message);
+    const sharp = require("sharp");
+    return { buffer: await sharp(buffer).jpeg({ quality: 92, chromaSubsampling: "4:4:4" }).toBuffer(), mime: "image/jpeg", headroom: { checked: false, why: "the finish failed" } };
+  }
 }
 
 async function normalizeForCatalogue(buffer, fallbackMime) {
@@ -2892,8 +2923,8 @@ async function normalizeForCatalogue(buffer, fallbackMime) {
   //    1024×1536 passthrough was what made it look uneven and wasted generations).
   try {
     const src = inner || await sharp(buffer).flatten({ background: white }).toBuffer();
-    const out = await placeOnWhiteSquare(sharp, src);
-    return { buffer: out, mime: "image/jpeg" };
+    const sq = await placeOnWhiteSquare(sharp, src);
+    return frameFinishPublisher(sq.buffer, { placed: sq.placed });
   } catch (e) {
     console.warn("normalizeForCatalogue failed, using raw output:", e && e.message);
     return { buffer, mime: fallbackMime || "image/jpeg" };
@@ -2909,9 +2940,9 @@ async function normalizeHouseStyle(buffer, fallbackMime) {
     const sharp = require("sharp");
     const out = await sharp(buffer)
       .resize(CATALOGUE_CANVAS, CATALOGUE_CANVAS, { fit: "inside", withoutEnlargement: true })
-      .jpeg({ quality: 92, chromaSubsampling: "4:4:4" })
+      .png({ compressionLevel: 1 })
       .toBuffer();
-    return { buffer: out, mime: "image/jpeg" };
+    return frameFinishPublisher(out, { outline: true });
   } catch (e) {
     console.warn("normalizeHouseStyle failed, using raw output:", e && e.message);
     return { buffer, mime: fallbackMime || "image/jpeg" };
@@ -3122,6 +3153,7 @@ exports.generateProductPhotos = onCall(
     const kitFor = style === "house" ? await makeKitResolver(db) : null;
     const drift = style === "house" ? await styleKitDrift() : null;
     const cat = style === "house" ? await styleKitCatalogue() : null;
+    const fh = await import("./lib/frame-headroom.mjs"); // the frame + crisp lines (1 Dec 2026)
     const sharpLib = style === "house" ? require("sharp") : null;
 
     let processed = 0, failed = 0, estCostUSD = 0;
@@ -3185,7 +3217,10 @@ exports.generateProductPhotos = onCall(
           // A garment (Junid, 29 Nov 2026): the STEAM first, the kit's prompt, then only what stays — no condition clause.
           const basePrompt = kit ? (garment ? `${kit.prompt} ${cat.GARMENT_KEEP}` : kit.prompt) : null;
           // name-aware + optional per-run fix note; house swaps in the template's locked prompt
-          const composeWith = (n) => buildPhotoPrompt(p.name, n, basePrompt || PHOTO_PROMPT, garment ? { garmentSteam: cat.GARMENT_STEAM } : {});
+          // + THE FRAME + CRISP LINES (Junid, 1 Dec 2026) on a Gemini engine: the house scene (square) leaves its bottom
+          // clear for the WhatsApp group frame; white is placed by code, so it gets the crisp line only.
+          const framing = engName === "openai" ? "" : [kit ? fh.headroomPromptLine(1, 1) : "", fh.CRISP_PROMPT_LINE].filter(Boolean).join(" ");
+          const composeWith = (n) => [buildPhotoPrompt(p.name, n, basePrompt || PHOTO_PROMPT, garment ? { garmentSteam: cat.GARMENT_STEAM } : {}), framing].filter(Boolean).join("\n\n");
           const prompt = composeWith(note);
           // Sneaker house shots include the product's own box photo when one is
           // saved (photoBoxUrl). Best-effort: a broken box URL downgrades to the

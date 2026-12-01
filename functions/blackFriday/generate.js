@@ -166,6 +166,8 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
         ...(deps.correct ? { correct: deps.correct } : {}),
         image: e.atModelCall(db, deps.image || ((m, p, c, o) => gemini.streamImage(m, p, c, { ...o, apiKey: deps.apiKey }))),
         cutout: deps.cutout || e.cutout,
+        // The product's outline for the frame headroom check (a test may pass its own or null).
+        outline: "outline" in deps ? deps.outline : e.outline,
         upload, now, log: (m) => console.warn(`bfGenerate: ${pid} — ${m}`),
         // The Style Kit Catalogue + the drift check (studio/kit.mjs) — the same two deps New Arrivals passes.
         ...(deps.kit === true ? mods.kit.studioKitDeps({ db, apiKey: deps.apiKey, fetchBytes: deps.fetchBytes || e.fetchBytes, log: (m) => console.warn(`bfGenerate: ${pid} — ${m}`) }) : (deps.kit || {})),

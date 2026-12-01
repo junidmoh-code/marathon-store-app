@@ -110,8 +110,9 @@ test("split, one garment: ONE call for the product alone (no plate sent); the pl
   assert.equal(calls.length, 1);
   assert.equal(calls[0].model, "gemini-3-pro-image");
   assert.deepEqual(calls[0].imageConfig, { aspectRatio: "3:4", imageSize: "2K" });
-  // The prompt, the garment photo label and the garment photo — nothing of the plate.
-  assert.equal(calls[0].parts.length, 3);
+  // The prompt, the crisp line (1 Dec 2026), the garment photo label and the garment photo — nothing of the plate.
+  assert.equal(calls[0].parts.length, 4);
+  assert.match(calls[0].parts[1].text, /^Sharp, high-detail commercial studio photo/);
   assert.match(calls[0].parts[0].text, /light-grey studio background/);
   assert.equal(res.method, "split");
   assert.equal(res.promptVersion, `${SPLIT_PROMPT_VERSION} (split)`);
@@ -127,7 +128,7 @@ test("split, one garment: ONE call for the product alone (no plate sent); the pl
 test("split, a shoe with no box in the photo: the brand's library box is placed by code on the rail — never sent to Gemini", async () => {
   const lib = await sharp({ create: { width: 400, height: 260, channels: 4, background: "#e85d04" } }).png().toBuffer();
   const { res, calls } = await run({ kind: "footwear", image: await shoeOnGrey(), libraryBoxPng: lib, product: { brand: "Nike" } });
-  assert.equal(calls[0].parts.length, 3, "only the prompt and the shoe photo");
+  assert.equal(calls[0].parts.length, 4, "only the prompt (+ the crisp line) and the shoe photo");
   assert.equal(res.box.mode, "library");
   assert.ok(res.trace.split.placed.box, "the box is on the rail");
   assert.equal(res.trace.split.toe, "right");
@@ -136,8 +137,8 @@ test("split, a shoe with no box in the photo: the brand's library box is placed 
 test("split, a shoe with its own box photo: Gemini is shown the box and keeps it; code puts it on the rail", async () => {
   const boxPhoto = await sharp({ create: { width: 200, height: 200, channels: 3, background: "#e08a1e" } }).jpeg().toBuffer();
   const { res, calls } = await run({ kind: "footwear", image: await shoeOnGrey({ box: true }), boxMode: "own", box: boxPhoto });
-  assert.equal(calls[0].parts.length, 5);
-  assert.equal(calls[0].parts[3].text, "BOX PHOTO — this shoe's own box:");
+  assert.equal(calls[0].parts.length, 6);
+  assert.equal(calls[0].parts[4].text, "BOX PHOTO — this shoe's own box:");
   assert.equal(res.box.mode, "own");
   assert.equal(res.packaging, "kept");
 });

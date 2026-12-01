@@ -27,6 +27,7 @@ import { imagePart, textPart } from "./gemini-stream.mjs";
 import { cutProblem } from "./split.mjs";
 import { sourceFor, refuseEcho, withRetries, originalUrlOf, StudioRefusal } from "./studio.mjs";
 import sourcePhoto from "../sourcePhoto.cjs";
+import { CRISP_PROMPT_LINE, CRISP_EXIF, crisp, fitBoxToHeadroom, safeBottomFor } from "../../lib/frame-headroom.mjs";
 
 export const STYLES = Object.freeze(["marathon", "concrete"]);
 /** "concrete" or "marathon" (anything else, or nothing, is Marathon — the house style as it is now). Pure. */
@@ -223,11 +224,18 @@ export function concretePrompt(which, productName = "") {
 export const ASPECT = Object.freeze({ single: "3:4", set: "4:3", bag: "1:1" });
 const aspectOf = (which) => ASPECT[which] || (PLATES[which]?.stand ? "1:1" : "3:4");
 
-/** Plate spec → the shape composeOnPlate places by (single: box; set: two item boxes). Pure. */
-export function composeSpec(which, spec) {
-  if (which !== "set") return { box: spec.box };
+/**
+ * Plate spec → the shape composeOnPlate places by (single: box; set: two item boxes). Pure.
+ * FRAME HEADROOM (Junid, 1 Dec 2026): with the plate's size (w×h), every HANGING box is held above the WhatsApp
+ * frame's safe line (frame-headroom.mjs), scaled about its top centre — the garment hangs from the same hanger and
+ * only gets smaller, never stretched. A standing product's box is not moved (its bottom is the plinth top).
+ */
+export function composeSpec(which, spec, w = 0, h = 0) {
+  const hang = w > 0 && h > 0 && !PLATES[which]?.stand;
+  const fit = (b) => (hang ? fitBoxToHeadroom(b, w, h) : b);
+  if (which !== "set") return { box: fit(spec.box) };
   // (The set's overall box — the two hang boxes together — is what composeOnPlate logs the placement against.)
-  const it = spec.items;
+  const it = spec.items.map(fit);
   return { items: it, box: { left: Math.min(it[0].left, it[1].left), right: Math.max(it[0].right, it[1].right), top: Math.min(it[0].top, it[1].top), bottom: Math.max(it[0].bottom, it[1].bottom) } };
 }
 
@@ -261,7 +269,9 @@ export async function concreteGenerate({ item, product, genId, deps, emit = () =
   // photo itself (live test 30 Nov: the matte of a bag on the mesh wall made Gemini return a blur).
   const src = await sourceFor({ deps, originalUrl, input: "photo", say, preferCutout: !stand });
   const promptText = concretePrompt(which, product?.name || item.name || "");
-  const parts = [textPart(promptText), textPart(stand ? PRODUCT_PHOTO_LABEL : CONCRETE_PHOTO_LABEL), imagePart(src.orig)];
+  // The crisp line (Junid, 1 Dec 2026) as its own text — the steam prompt above stays word for word. (No headroom
+  // line: code places the product on the plate, held above the frame's safe line by composeSpec.)
+  const parts = [textPart(promptText), textPart(CRISP_PROMPT_LINE), textPart(stand ? PRODUCT_PHOTO_LABEL : CONCRETE_PHOTO_LABEL), imagePart(src.orig)];
   const imageConfig = { aspectRatio: aspectOf(which), imageSize: generation.imageSize };
   const inputs = [await inputOf("source", src.orig, { url: originalUrl }), await inputOf("plate", plate.buffer, { url: plate.url || null })];
 
@@ -274,7 +284,7 @@ export async function concreteGenerate({ item, product, genId, deps, emit = () =
   // ── THE PHOTO IS PAID FOR: a failure below is marked `paid` for the caller. Gemini's white photo is never
   // stored as the product photo — a Concrete photo is the plate with the garment on it, or nothing.
   say({ type: "status", text: stand ? "Standing it on the Concrete plinth…" : "Hanging it on the Concrete plate…" });
-  let generated, composed, white = null;
+  let generated, composed, white = null, headroom = null;
   try {
     const gm = await sharp(gen.buffer).metadata().catch(() => ({}));
     if (!gm.width || !gm.height) throw new Error("the image model's answer was not a readable image");
@@ -303,10 +313,36 @@ export async function concreteGenerate({ item, product, genId, deps, emit = () =
     // Left to right = top, bottom (the prompt's order); each cropped to its solid outline.
     const ordered = [...cut.pieces].sort((p, q) => p.left - q.left);
     const pngs = await Promise.all(ordered.map(trimPng));
+    const pm = await sharp(plate.buffer).metadata();
     composed = await composeOnPlate({
-      kind: stand ? "standing" : which === "set" ? "twopiece" : "single", plate: { buffer: plate.buffer }, spec: composeSpec(which, plate.spec),
-      parts: which === "set" ? { pieces: pngs } : stand ? { product: pngs[0] } : { garment: pngs[0] }, jpegQuality: 95,
+      kind: stand ? "standing" : which === "set" ? "twopiece" : "single", plate: { buffer: plate.buffer }, spec: composeSpec(which, plate.spec, pm.width, pm.height),
+      parts: which === "set" ? { pieces: pngs } : stand ? { product: pngs[0] } : { garment: pngs[0] }, lossless: true,
     });
+    // FRAME HEADROOM (1 Dec 2026): where code put the product is known exactly. A hanging garment is held above the
+    // safe line by composeSpec. The plate is never resampled or extended (30 Nov: every background pixel is the
+    // plate's own): a standing product whose plinth top is below the line is recorded and left to the frame.
+    const line = safeBottomFor(pm.width, pm.height), pb = composed.productBox;
+    headroom = { checked: !!pb, from: "placed", line: Math.round(line * 1000) / 1000, bottom: pb ? pb.bottom : null, fixed: false, added: 0 };
+    if (pb && pb.bottom > line) { headroom.why = "the product stands below the line on this plate — the plate is never extended; the frame makes room"; deps.log?.(`frame headroom: ${headroom.why} (${(pb.bottom * 100).toFixed(1)}%)`); }
+    // CRISP (1 Dec 2026), on the product only: the shared enhancement is computed on the whole photo, and kept only
+    // where the photo differs from the plate (the garment and its soft shadow) — the plate's own pixels stay its own.
+    let finalPng = composed.buffer;
+    try {
+      const [c, p0, k] = await Promise.all([
+        sharp(composed.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true }),
+        sharp(plate.buffer).removeAlpha().raw().toBuffer(),
+        (await crisp(composed.buffer, pm.width, pm.height)).removeAlpha().raw().toBuffer(),
+      ]);
+      const out = Buffer.from(c.data);
+      if (p0.length === out.length && k.length === out.length) {
+        for (let i = 0; i < out.length; i += 3) {
+          if (Math.abs(out[i] - p0[i]) + Math.abs(out[i + 1] - p0[i + 1]) + Math.abs(out[i + 2] - p0[i + 2]) > 6) { out[i] = k[i]; out[i + 1] = k[i + 1]; out[i + 2] = k[i + 2]; }
+        }
+        finalPng = await sharp(out, { raw: { width: c.info.width, height: c.info.height, channels: 3 } }).png({ compressionLevel: 1 }).toBuffer();
+        headroom.crisp = "product";
+      }
+    } catch (e) { headroom.crisp = `skipped (${String(e?.message ?? e).slice(0, 60)})`; }
+    composed = { ...composed, buffer: await sharp(finalPng).withExif(CRISP_EXIF).jpeg({ quality: 95, chromaSubsampling: "4:4:4" }).toBuffer() };
     const stamp = deps.now();
     // Gemini's own steamed garment (cleaned product) on white is kept beside it (a thumbnail for the record), never as the photo.
     try { white = await withRetries(() => deps.upload(`products/${item.pid}/new_arrivals/gen_${stamp}-steamed-white.jpg`, gen.buffer, gen.mime || "image/png")); } catch { white = null; }
@@ -324,9 +360,9 @@ export async function concreteGenerate({ item, product, genId, deps, emit = () =
     ...(white ? { uncorrected: { url: white.url, path: white.path || null } } : {}),
     sourceUrl: sourcePhoto.currentSourceUrl(item.pid, product, item),
     promptVersion: CONCRETE_VERSION, layersUsed: [], box: null, draftFiles: [], usage: gen.usage || null, measurements: null,
-    placed: composed.placed,
+    placed: composed.placed, ...(headroom ? { frameHeadroom: headroom } : {}),
     trace: {
-      promptText, inputs, request: gen.request || null, usage: gen.usage || null, requestMs: gen.requestMs ?? null,
+      promptText, framingText: CRISP_PROMPT_LINE, inputs, request: gen.request || null, usage: gen.usage || null, requestMs: gen.requestMs ?? null,
       thoughts: gen.thoughts ?? null, concrete: { plate: which, plateVersion: plate.version || null, placed: composed.placed, specSource: plate.specSource || null },
     },
   };
