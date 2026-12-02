@@ -12,9 +12,10 @@
 //
 // A failed stage throws the stage's own error, carrying what the chain made so far (`stageSteps`) — the caller
 // gives the item back; nothing lands, so a failed chain can never become the product's photo.
-import { runStages, enabledStages, pipelineSummary, STAGE_GEMINI, STAGE_LABEL, PHOTOROOM_STAGES } from "../../lib/photo-stages.mjs";
+import { runStages, enabledStages, pipelineSummary, STAGE_GEMINI, STAGE_LABEL, STAGE_SHORT, PHOTOROOM_STAGES } from "../../lib/photo-stages.mjs";
 import { originalUrlOf, StudioRefusal } from "./studio.mjs";
 import sourcePhoto from "../sourcePhoto.cjs";
+import photoroom from "../../lib/photoroom.cjs";
 
 /** A stage's own error message, short, for the card and the log. Pure. */
 export const stageWhy = (e) => String((e && (e.plain || e.message)) || e || "no reason was given").replace(/\s+/g, " ").trim().slice(0, 200);
@@ -108,4 +109,39 @@ export async function generateStaged({ pipeline, args, generate, runners = null 
     stages: steps, pipeline: pipelineSummary(pipeline),
   };
   return { res, order: out.order, steps, gemini };
+}
+
+// ── cost and the run log ─────────────────────────────────────────────────────
+const { CALL_USD } = photoroom; // roughly, per Photoroom call that returned a photo (Junid's figure)
+/** What `n` Photoroom calls cost, roughly. Pure. → { usd, zar } */
+export function photoroomCost(n, fx, prices) {
+  const calls = Math.max(0, Number(n) || 0);
+  const rate = Number(fx?.rate) > 0 ? Number(fx.rate) : Number(prices?.usdToZar) || 0;
+  const usd = Math.round(calls * CALL_USD * 1000) / 1000;
+  return { usd, zar: Math.round(usd * rate * 100) / 100 };
+}
+
+/** The South African day ("2026-12-02") of a moment: the run log's first key. Pure. */
+export const saDay = (ms) => new Date(Number(ms) + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+/**
+ * One pipeline run as its log row — the stages and their order, each stage's duration and outcome, and the
+ * Photoroom call count for cost. Kept at new_arrivals/stageRuns/{day}/{pid}_{genId}: keyed by day then run, so it
+ * is only ever read one day or one run at a time. Pure. → { day, id, row }
+ */
+export function stageRunRow({ at, pid, genId, uid = null, order = [], steps = [], ok, totalMs = 0, counter = null }) {
+  const calls = Math.max(0, Number(counter?.calls) || 0), made = Math.max(0, Number(counter?.ok) || 0);
+  const failed = steps.find((s) => !s.ok) || null;
+  return {
+    day: saDay(at), id: `${pid}_${genId}`,
+    row: JSON.parse(JSON.stringify({
+      at, pid, genId, by: uid || "unknown", ok: ok === true,
+      order, summary: order.map((s) => STAGE_SHORT[s] || s).join(" → "),
+      stages: steps.map((s) => ({ stage: s.stage, ok: s.ok === true, ms: Number(s.ms) || 0, ...(s.ok ? {} : { error: s.error || "failed" }) })),
+      ...(failed ? { failedStage: failed.stage } : {}),
+      totalMs: Math.max(0, Number(totalMs) || 0),
+      // Every HTTP attempt (a retry counts), how many returned a photo, and the rough cost of those.
+      photoroomCalls: calls, photoroomMade: made, photoroomEstUsd: Math.round(made * CALL_USD * 100) / 100,
+    })),
+  };
 }

@@ -106,6 +106,8 @@ export function generationEntry(res, { at, cost, model, reason, code = null, dra
     // THE STAGE PIPELINE: every stage's photo, in the order run (the last is this generation's photo), and the order
     // in words. Absent on a Gemini-alone photo — its record is as it always was.
     ...(Array.isArray(res.stages) && res.stages.length ? { stages: res.stages, pipeline: res.pipeline || null } : {}),
+    // How many Photoroom calls returned a photo for it (≈ $0.10 each, inside costUsd / costZar).
+    ...(Number(res.photoroomCalls) > 0 ? { photoroomCalls: Number(res.photoroomCalls) } : {}),
     // The look (Concrete: the fixed plate and its version); absent = Marathon.
     ...(res.style === "concrete" ? { style: "concrete", concretePlate: res.plate || null, plateVersion: res.plateVersion || null } : {}),
     // The house style, on every photo (Junid, 30 Nov 2026).
