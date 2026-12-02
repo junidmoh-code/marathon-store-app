@@ -8,11 +8,11 @@ import crypto from "node:crypto";
 import sharp from "sharp";
 import {
   FRAME_SAFE_BOTTOM, FRAME_REFS, safeBottomFor, headroomPromptLine, CRISP_PROMPT_LINE, crisp, isCrisp, productBox,
-  extendForHeadroom, finishForFrame, fitSpecToHeadroom, fitBoxToHeadroom, productOnly, standAtBottom,
+  extendForHeadroom, finishForFrame, fitSpecToHeadroom, fitBoxToHeadroom, productOnly, standAtBottom, CLAHE_MAX_W,
 } from "../lib/frame-headroom.mjs";
 
 // Change this only together with FRAME_HEADROOM_SHA256 in marathon-photo-service test/frame-headroom.test.ts.
-const FRAME_HEADROOM_SHA256 = "7578c85fb56f7350499ace0261ce2ddef8df80860bc6ba578c3e83b6c050a71f";
+const FRAME_HEADROOM_SHA256 = "0d3ca41dabc2ed507c91bc54e2e2fcb141799c1780ed4a8accaf3f7ce566088d";
 
 test("the shared file is byte for byte the one the frame renderer pins", () => {
   const sha = crypto.createHash("sha256").update(fs.readFileSync(new URL("../lib/frame-headroom.mjs", import.meta.url))).digest("hex");
@@ -195,4 +195,36 @@ test("productBox follows a thin strap hanging from the product; a lone speck bel
   for (let y = 391; y < 471; y++) data[y * W + 200] = data[y * W + 201] = 255;          // a 2 px strap to row 470
   data[500 * W + 10] = data[500 * W + 11] = 255;                                         // a speck
   assert.equal(productBox({ data, width: W, height: H }).bottom, 470);
+});
+
+// 2 Dec 2026: every Generate stalled at "Finishing the photo…". CLAHE on Gemini's 4K photo (3584×4800) took 8–9
+// minutes on the function's two CPUs and changed no pixel at all (measured on real generated photos).
+test("crisp at Gemini's 4K size: no CLAHE past 2K wide, done in seconds, same size; at or under 2K exactly as before", async () => {
+  assert.equal(CLAHE_MAX_W, 2048);
+  const noise = (w, h) => sharp({ create: { width: w, height: h, channels: 3, background: "#8a7a6a", noise: { type: "gaussian", mean: 128, sigma: 30 } } }).png({ compressionLevel: 1 }).toBuffer();
+  const big = await noise(3584, 4800);
+  const t = Date.now();
+  const out = await (await crisp(big, 3584, 4800)).jpeg({ quality: 92 }).toBuffer();
+  const took = Date.now() - t;
+  const m = await sharp(out).metadata();
+  assert.deepEqual([m.width, m.height], [3584, 4800]);
+  assert.ok(took < 30_000, `crisp on a 4K photo took ${took} ms (with CLAHE it is over a minute on a fast machine)`);
+  // Under the limit the operations are unchanged: the same bytes as the pipeline written out with CLAHE.
+  const small = await noise(600, 800);
+  const { lo, hi } = await (await import("../lib/frame-headroom.mjs")).crispLevels(small);
+  const k = 255 / Math.max(1, hi - lo);
+  const want = await sharp(small).clahe({ width: 75, height: 100, maxSlope: 2 }).linear(1.06 * k, -1.06 * k * lo - 9).modulate({ saturation: 1.08 }).sharpen({ sigma: 0.9, m1: 0.5, m2: 1.4, x1: 2, y2: 8, y3: 16 }).raw().toBuffer();
+  const got = await (await crisp(small, 600, 800)).raw().toBuffer();
+  assert.ok(want.equals(got), "crisp under 2K wide changed");
+});
+
+test("the frame finish is time-limited: past the limit the plain master is kept and the reason is recorded", async () => {
+  const { toFramedMaster } = await import("../newArrivals/studio/compose.mjs");
+  const photo = await sharp({ create: { width: 300, height: 400, channels: 3, background: "#777" } }).png().toBuffer();
+  const logs = [];
+  const r = await toFramedMaster(photo, { width: 3, height: 4 }, { limitMs: 50, finish: () => new Promise(() => {}), log: (m) => logs.push(m) });
+  const m = await sharp(r.buffer).metadata();
+  assert.equal(m.format, "jpeg");
+  assert.match(r.headroom.why, /took more than/);
+  assert.ok(logs.some((l) => /plain master is kept/.test(l)));
 });
