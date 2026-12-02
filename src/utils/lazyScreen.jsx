@@ -46,6 +46,14 @@ export function retryingLoader(loader, waits = RETRY_WAITS_MS, sleep = wait) {
   };
 }
 
+// What each browser says when the FILE could not be fetched (Chrome, Firefox,
+// Safari, and Vite's own preload helper), or the phone is simply offline.
+const FETCH_FAILED = /dynamically imported module|Importing a module script failed|Unable to preload|Failed to fetch|Load failed|NetworkError/i;
+export function isFetchFailure(err, nav = typeof navigator !== "undefined" ? navigator : null) {
+  if (nav && nav.onLine === false) return true;
+  return FETCH_FAILED.test(String((err && err.message) || err || ""));
+}
+
 const box = { padding: "28px 18px", textAlign: "center", color: "rgba(233,238,255,.6)", fontFamily: "'Inter', -apple-system, sans-serif", fontSize: 14 };
 
 class LoadBoundary extends Component {
@@ -80,6 +88,9 @@ export function lazyScreen(loader, name = "screen") {
   loaders.push(load);
   // Marks a failed FETCH, so the boundary can tell it from a crash inside the screen.
   const loadMarked = () => load().catch((cause) => {
+    // A module that was fetched and then threw while starting up is a bug in
+    // the screen, not a weak line: it goes up unchanged.
+    if (!isFetchFailure(cause)) throw cause;
     const err = new Error(`screen "${name}" could not be loaded`);
     err.lazyLoadFailure = true; err.cause = cause;
     throw err;

@@ -195,7 +195,11 @@ export function createOutbox({
     /** Hand a rejected (or not yet sent) draft back to the form, and forget it here. */
     takeBack(key) {
       const d = find(key);
-      if (!d || busy.has(key) || d.status === CREATED || d.status === DONE) return null;
+      // Only a REJECTED draft comes back. One still being tried may already
+      // hold its id, barcode and style-code claims on the server under this
+      // key; saving it again under a new key would strand them (CodeRabbit,
+      // #1055). It keeps trying under its own key instead.
+      if (!d || busy.has(key) || d.status !== REJECTED) return null;
       drafts = drafts.filter((x) => x !== d);
       store.remove(key).catch(() => {});
       publish(); schedule();

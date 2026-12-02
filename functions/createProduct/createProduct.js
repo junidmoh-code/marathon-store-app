@@ -203,6 +203,13 @@ async function handleCreateProduct(request, deps) {
         return undefined;
       });
       if (owner !== plan.product.id) plan.result.warnings.push({ kind: "style_code_taken", code: plan.product.styleCodeNormalised, productId: owner });
+    } else if (claim) {
+      // No claim is written for this caller — but they are still told when
+      // the code is another product's, as the form's own read told them (it
+      // is what records their "different colourway" answer).
+      const cur = await db.ref(claim.path).once("value").then(val);
+      const owner = cur && typeof cur.productId === "string" ? cur.productId : null;
+      if (owner && owner !== plan.product.id) plan.result.warnings.push({ kind: "style_code_taken", code: plan.product.styleCodeNormalised, productId: owner });
     }
 
     await db.ref().update({

@@ -1226,7 +1226,11 @@ function cleanCreatePayload(raw) {
       if (typeof k !== "string" || k.length > 24) continue;
       if (typeof v !== "string" && typeof v !== "number") continue;
       const sv = String(v).trim();
-      recvQtys[k] = /^\d{1,15}$/.test(sv) ? String(Math.min(Number(sv), 99999999)) : sv.slice(0, 8);
+      if (/^\d+$/.test(sv)) {
+        const digits = sv.replace(/^0+(?=\d)/, "");
+        if (digits.length > 8) return reject("invalid-argument", "That quantity is too large. Check the numbers and save again.");
+        recvQtys[k] = digits;
+      } else recvQtys[k] = sv.slice(0, 8);
     }
   }
   const i = p.intake && typeof p.intake === "object" ? p.intake : null;

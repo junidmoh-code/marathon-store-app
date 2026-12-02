@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import { lazyScreen, retryingLoader, preloadLazyScreens, lineTooWeakToPreload } from "./lazyScreen.jsx";
+import { lazyScreen, retryingLoader, preloadLazyScreens, lineTooWeakToPreload, isFetchFailure } from "./lazyScreen.jsx";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const Hello = ({ who }) => <div>hello {who}</div>;
@@ -112,5 +112,28 @@ describe("lazyScreen", () => {
     expect(lineTooWeakToPreload({ connection: { effectiveType: "slow-2g" } })).toBe(true);
     expect(lineTooWeakToPreload({ connection: { effectiveType: "3g" } })).toBe(false);
     expect(lineTooWeakToPreload({})).toBe(false);          // iPhones do not say: fetch
+  });
+
+  it("a screen whose file ARRIVED and then threw while starting up is a crash too, not a weak line", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const Screen = lazyScreen(async () => { throw new ReferenceError("x is not defined"); }, "BadInit");
+    class Outer extends React.Component {
+      constructor(p) { super(p); this.state = { err: null }; }
+      static getDerivedStateFromError(err) { return { err }; }
+      render() { return this.state.err ? <p>outer caught: {this.state.err.message}</p> : this.props.children; }
+    }
+    vi.useFakeTimers();
+    let r;
+    await act(async () => { r = TestRenderer.create(<Outer><Screen /></Outer>); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    vi.useRealTimers();
+    await settle();
+    expect(text(r)).toContain("x is not defined");
+    expect(text(r)).not.toContain("could not be loaded");
+    expect(isFetchFailure(new TypeError("Failed to fetch dynamically imported module: https://x/a.js"), {})).toBe(true);
+    expect(isFetchFailure(new TypeError("Importing a module script failed."), {})).toBe(true);
+    expect(isFetchFailure(new Error("anything"), { onLine: false })).toBe(true);
+    expect(isFetchFailure(new ReferenceError("x is not defined"), { onLine: true })).toBe(false);
+    quiet.mockRestore();
   });
 });

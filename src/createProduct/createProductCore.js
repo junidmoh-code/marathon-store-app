@@ -82,10 +82,15 @@ export function cleanCreatePayload(raw) {
     for (const [k, v] of Object.entries(p.recvQtys)) {
       if (typeof k !== "string" || k.length > 24) continue;
       if (typeof v !== "string" && typeof v !== "number") continue;
-      // A whole number keeps its VALUE however it was typed ("000000005" is 5,
-      // not "00000000"); anything else is left for receiveEntries to refuse.
+      // A whole number keeps its VALUE however it was typed ("000000005" is
+      // 5); anything else is left for receiveEntries to refuse.
       const sv = String(v).trim();
-      recvQtys[k] = /^\d{1,15}$/.test(sv) ? String(Math.min(Number(sv), 99999999)) : sv.slice(0, 8);
+      if (/^\d+$/.test(sv)) {
+        const digits = sv.replace(/^0+(?=\d)/, "");
+        // Never a different number from the one typed: too big is refused.
+        if (digits.length > 8) return reject("invalid-argument", "That quantity is too large. Check the numbers and save again.");
+        recvQtys[k] = digits;
+      } else recvQtys[k] = sv.slice(0, 8);
     }
   }
   const i = p.intake && typeof p.intake === "object" ? p.intake : null;

@@ -315,7 +315,7 @@ test("a label-read time from the future is brought back to now", async () => {
   const db = makeFakeDb(world());
   await call(db, payload({ intake: { styleCode: "AB1234-001", styleCodeSource: "label", styleCodeFetchedAt: NOW + 9e9 } }));
   const p = db.state.root.products[PID];
-  if (p.styleCodeFetchedAt != null) assert.ok(p.styleCodeFetchedAt <= NOW);
+  assert.equal(p.styleCodeFetchedAt, NOW);
 });
 
 test("two products saved in the same moment with the SAME printed barcode: one gets it, the other gets a shop code and is told", async () => {
@@ -349,5 +349,22 @@ test("no stockRole: no style-code claim either — the rules would have refused 
 test("a quantity typed with leading zeros keeps its value", async () => {
   const db = makeFakeDb(world());
   await call(db, payload({ recvQtys: { 5: "000000005" } }));
+  assert.equal(db.state.root.stock.central[PID]["5"].qty, 5);
+});
+
+test("no stockRole, and the style code is another product's: no claim is written, but they are told whose it is", async () => {
+  const theirs = { productId: "other", claimedAt: 5, claimedBy: "u9" };
+  const db = makeFakeDb(world({ style_code_index: { CW2288111: theirs } }));
+  const res = await call(db, payload({ intake: { styleCode: "CW2288-111", styleCodeSource: "label", styleCodeFetchedAt: NOW - 5 } }), "nostock");
+  assert.deepEqual(db.state.root.style_code_index.CW2288111, theirs);
+  assert.equal(res.warnings.some((w) => w.kind === "style_code_taken" && w.productId === "other"), true);
+});
+
+test("a quantity too large to be real is refused, never changed to another number", async () => {
+  const db = makeFakeDb(world());
+  await rejects(call(db, payload({ recvQtys: { 5: "150000000" } })), "invalid-argument");
+  await rejects(call(db, payload({ recvQtys: { 5: "0000000000000005000000000" } })), "invalid-argument");
+  assert.equal(db.state.root.products, undefined);
+  await call(db, payload({ recvQtys: { 5: "0000000000000005" } }));
   assert.equal(db.state.root.stock.central[PID]["5"].qty, 5);
 });
