@@ -420,7 +420,8 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
         cutout: deps.cutout || cutoutForStudio,
         ...(deps.matte ? { matte: deps.matte } : {}),
         // The product's outline for the frame headroom check (lib/product-outline.cjs; a test may pass its own or null).
-        outline: "outline" in deps ? deps.outline : outlineMask,
+        // (Time-limited, 2 Dec 2026: an outline that never answers must not hold the paid photo — the plain master is kept.)
+        outline: "outline" in deps ? deps.outline : withinMs(outlineMask, OUTLINE_LIMIT_MS, "the product outline"),
       } },
     });
     res = ran.res;
@@ -570,6 +571,14 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
 
 // What one run may take in all: under the function's 540 s, leaving time to store, record and answer.
 const RUN_BUDGET_MS = 500_000;
+// How long the product-outline model may take on one photo before the frame finish goes on without it.
+const OUTLINE_LIMIT_MS = 60_000;
+/** fn, but its answer is awaited for at most `ms` (then it throws — the caller's own fallback takes over). */
+const withinMs = (fn, ms, what) => (...args) => {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} did not answer within ${Math.round(ms / 1000)}s`)), ms); });
+  return Promise.race([Promise.resolve().then(() => fn(...args)), late]).finally(() => clearTimeout(timer));
+};
 const GEMINI_MIN_MS = 90_000;
 
 /** Photoroom's key, or "" when the secret cannot be read (Gemini alone must work whatever its state). */
