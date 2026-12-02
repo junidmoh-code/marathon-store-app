@@ -84,6 +84,12 @@ export default function KeepAlivePanes({ activeKey, max = DEFAULT_MAX_PANES, idl
     if (adopted !== key) startTransition(() => setAdopted(key));
   }, [adopted, key]);
 
+  // True only between the commit that shows a kept pane and the one that
+  // hands it this render's children.
+  const staleRef = useRef(false);
+  staleRef.current = showKept;
+  const swallowWhileStale = useRef((e) => { if (staleRef.current) { e.stopPropagation(); e.preventDefault(); } }).current;
+
   // Written during render, deliberately: the map is this component's memo of
   // what it was last handed, the write is idempotent for a given render, and a
   // render React discards leaves behind only children it would have been
@@ -156,11 +162,14 @@ export default function KeepAlivePanes({ activeKey, max = DEFAULT_MAX_PANES, idl
         // display:contents — the showing pane's children lay out exactly as
         // if this wrapper were not here (the parent is a flex column with a
         // gap; a box would become one flex item and swallow the gap).
-        // pointer-events: for the instant a returning pane still has the
-        // props it was left with, a tap on it is ignored rather than run
-        // against a callback from before it was hidden.
+        // The capture handlers: for the instant a returning pane still has
+        // the props it was left with, a tap or key on it is swallowed rather
+        // than run against a callback from before it was hidden. (An event
+        // guard, not pointer-events: a style change here restyles every row
+        // in the section — 80 ms on a phone, measured.)
         <div key={k} data-keep-alive-pane={k} hidden={k !== key}
-             style={{ display: k === key ? "contents" : "none", pointerEvents: k === key && showKept ? "none" : undefined }}>
+             onClickCapture={swallowWhileStale} onKeyDownCapture={swallowWhileStale}
+             style={{ display: k === key ? "contents" : "none" }}>
           {kids}
         </div>
       ))}
