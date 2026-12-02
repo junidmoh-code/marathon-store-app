@@ -85,6 +85,11 @@ try {
   }
 } catch { /* no storage — no harness */ }
 
+// Screens that are fetched on first use (utils/lazyScreen.jsx) are fetched in
+// the background once the first screen is up, so opening one never waits on
+// the network — and still works after a deploy has replaced the files.
+import("./utils/lazyScreen.jsx").then((m) => m.schedulePreloadLazyScreens()).catch(() => {});
+
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <MirrorGate auth={auth} storage={storage}>
