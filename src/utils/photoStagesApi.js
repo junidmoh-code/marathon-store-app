@@ -1,0 +1,43 @@
+// ── THE PHOTO STAGE PIPELINE: what the sheet reads and keeps (Junid, 2 Dec 2026) ──
+// The sheet (src/components/shared/StageAsk.jsx) opens as Junid left it: his last toggles and order are kept on
+// this device at once (localStorage, per person) and on the server (functions/newArrivals/stagesConfig.js —
+// newArrivalsStages), which also says whether Photoroom is connected. The Photoroom key itself is never here: the
+// app only ever learns "connected: true | false".
+import { httpsCallable } from "firebase/functions";
+import { functions, auth } from "../firebase";
+import { normalizePipeline } from "../../functions/lib/photo-stages.mjs";
+
+const keyFor = (uid) => `mc.photoStages.${uid || "anon"}`;
+const uidNow = () => { try { return auth.currentUser?.uid || null; } catch { return null; } };
+const STATUS_FRESH_MS = 60_000;
+
+/** The api over injectable parts (tests pass their own). */
+export function makePhotoStagesApi({ call, uid = uidNow, storage = () => (typeof localStorage !== "undefined" ? localStorage : null), now = () => Date.now() }) {
+  let cached = null; // { at, uid, promise }
+  return {
+    /** This person's last pipeline on this device, or null. */
+    local() {
+      try { const raw = storage()?.getItem(keyFor(uid())); return raw ? normalizePipeline(JSON.parse(raw)) : null; } catch { return null; }
+    },
+    /** → { connected, config | null }. Never throws: an unreachable server reads as "not connected". Asked at most once a minute. */
+    status() {
+      const who = uid();
+      if (cached && cached.uid === who && now() - cached.at < STATUS_FRESH_MS) return cached.promise;
+      const promise = Promise.resolve().then(() => call({ action: "get" })).then(
+        (d) => ({ connected: d?.connected === true, config: d?.config && d.source !== "builtin" ? normalizePipeline(d.config) : null }),
+        () => { cached = null; return { connected: false, config: null, unknown: true }; },
+      );
+      cached = { at: now(), uid: who, promise };
+      return promise;
+    },
+    /** Keep the pipeline as he left it: on this device now, on the server in the background. Never throws. */
+    save(config) {
+      const clean = normalizePipeline(config);
+      try { storage()?.setItem(keyFor(uid()), JSON.stringify(clean)); } catch { /* private mode: the server copy remains */ }
+      Promise.resolve().then(() => call({ action: "set", config: clean })).catch(() => {});
+      return clean;
+    },
+  };
+}
+
+export const photoStagesApi = makePhotoStagesApi({ call: async (data) => (await httpsCallable(functions, "newArrivalsStages")(data)).data });

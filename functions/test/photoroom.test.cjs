@@ -283,3 +283,20 @@ test("the sheet's config: 'connected' follows the key; a person's last toggles a
   await assert.rejects(cfg.stagesConfig(db, { action: "get" }, "", {}), /Sign in/);
   await assert.rejects(cfg.stagesConfig(db, { action: "wipe" }, "uidA", {}), /get or set/);
 });
+
+test("a chain shares one time limit: a Photoroom stage fits its two attempts in what is left, and is not started with none", async () => {
+  const { photoroomRunners, STAGE_MIN_MS } = await import("../newArrivals/studio/photoroom-stages.mjs");
+  const src = await jpeg(300, 400, "#a52");
+  const ctx = { inputBuffer: async () => src, store: async (i, stage) => ({ url: `https://x/${stage}.jpg`, path: `${stage}.jpg` }) };
+  const timeouts = [];
+  const net = (left) => ({ msLeft: () => left, ...noWait, fetchImpl: async (url, init) => { timeouts.push(init.signal); return new Response(await png(30, 40, { r: 1, g: 2, b: 3 }), { status: 200 }); } });
+  // Plenty of time: the stage runs.
+  const ok = await photoroomRunners({ apiKey: KEY, ...net(400_000) })(ctx).ironing({ input: null, index: 0 });
+  assert.equal(ok.url, "https://x/ironing.jpg");
+  // None left: it is not started, and says why.
+  const sent = timeouts.length;
+  await assert.rejects(photoroomRunners({ apiKey: KEY, ...net(STAGE_MIN_MS - 1) })(ctx).ghost({ input: null, index: 1 }), (e) => /took too long/.test(e.plain));
+  assert.equal(timeouts.length, sent, "nothing was sent");
+  // No key: no runners at all.
+  assert.equal(photoroomRunners({ apiKey: "unset" }), null);
+});

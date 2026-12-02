@@ -169,7 +169,9 @@ test("NO GENERATE PATH HAS ITS OWN MODEL, PROMPT, SIZE OR FINISHING: both callab
   const bfSrc = read("blackFriday/generate.js");
   const naSrc = read("newArrivals/studio.js");
   for (const [name, src] of [["blackFriday/generate.js", bfSrc], ["newArrivals/studio.js", naSrc]]) {
-    assert.match(src, /studio\.generate\(\{/, `${name} calls the shared generator`);
+    // New Arrivals runs it as the Gemini stage of the photo pipeline (2 Dec 2026): it hands studio.generate itself
+    // to the stage runner (studio/stages.mjs), which calls exactly the function it was given.
+    assert.match(src, name === "newArrivals/studio.js" ? /generate: studio\.generate\b/ : /studio\.generate\(\{/, `${name} calls the shared generator`);
     assert.doesNotMatch(src, /studio\.generateOne\(|generateOther\(/, `${name} never bypasses studio.generate`);
     assert.doesNotMatch(src, /imageSize\s*:\s*["'`]|["'`][124]K["'`]/, `${name} names no image size of its own`);
     const code = src.split("\n").map((l) => l.replace(/(^|\s)\/\/.*$/, "")).join("\n"); // comments may name an engine
@@ -177,6 +179,10 @@ test("NO GENERATE PATH HAS ITS OWN MODEL, PROMPT, SIZE OR FINISHING: both callab
     assert.doesNotMatch(src, /\.jpeg\(|\.png\(|\.webp\(|toCanvas|toMaster|deps\.finish|finish: async/, `${name} has no finishing step of its own`);
   }
   assert.doesNotMatch(bfSrc, /promptFor\(|textPart\(|imagePart\(/, "Black Friday builds no prompt of its own");
+  // The stage runner calls the generator it is handed and nothing else of Gemini's: no model, size, prompt or finishing.
+  const stagesSrc = read("newArrivals/studio/stages.mjs");
+  assert.match(stagesSrc, /await generate\(\{ \.\.\.args,/, "the Gemini stage is the shared generator, with the tap's own arguments");
+  assert.doesNotMatch(stagesSrc, /generateOne\(|generateOther\(|generateKit\(|imageSize|textPart\(|imagePart\(|\.jpeg\(|\.png\(|toMaster|sharp/, "the stage runner has no model, prompt, size or finishing of its own");
   assert.match(bfSrc, /generation: e\.generation/);
   assert.match(naSrc, /generation: deps\.generation \|\| generation/);
   const studioSrc = read("newArrivals/studio/studio.mjs");

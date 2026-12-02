@@ -318,7 +318,10 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
   style = stageLib.geminiStyleOf(pipeline);
   // The Photoroom stages' runners (null with no usable key) and this run's call count (the cost log).
   const prCount = { calls: 0, ok: 0 };
-  const stageRunners = deps.stageRunners || prStages.photoroomRunners({ apiKey: deps.photoroomKey, counter: prCount, ...(deps.photoroomNet || {}) });
+  // A CHAIN SHARES THE FUNCTION'S ONE TIME LIMIT (540 s): each later stage is given what is left (the real clock).
+  const runUntil = Date.now() + RUN_BUDGET_MS;
+  const msLeft = () => runUntil - Date.now();
+  const stageRunners = deps.stageRunners || prStages.photoroomRunners({ apiKey: deps.photoroomKey, counter: prCount, msLeft, ...(deps.photoroomNet || {}) });
   // Photoroom asked for but not connected: refused here, before anything is claimed or any model is called.
   if (stageLib.usesPhotoroom(pipeline) && !stageRunners) throw new HttpsError("failed-precondition", "Can't generate — Photoroom is not connected. Switch the Photoroom stages off, or add its key.");
   const now = deps.now || (() => Date.now());
@@ -360,7 +363,8 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
         // prepared stops the call that would have followed.
         image: atModelCall(db, deps.image || (engine === "openai"
           ? (m, parts, imageConfig, opts) => openai.openaiImage(m, parts, imageConfig, { ...opts, apiKey: deps.openaiKey })
-          : (m, parts, imageConfig, opts) => gemini.streamImage(m, parts, imageConfig, { ...opts, apiKey: deps.apiKey }))),
+          // (In a chain Gemini's own time limit is what the run has left; alone it is as it always was.)
+          : (m, parts, imageConfig, opts) => gemini.streamImage(m, parts, imageConfig, { ...opts, apiKey: deps.apiKey, ...(staged ? { timeoutMs: Math.max(60_000, Math.min(gemini.IMAGE_TIMEOUT_MS, msLeft() - 15_000)) } : {}) }))),
         upload: (p, buf, mime) => uploadImmutable(bucket, p, buf, mime),
         now,
         log: (m) => console.warn(`newArrivalsStudio: ${pid} — ${m}`),
@@ -507,6 +511,9 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
     item: { ...core.cardItem(final), ...core.sourceFields(pid, final, liveProduct) },
   };
 }
+
+// What one run may take in all: under the function's 540 s, leaving time to store, record and answer.
+const RUN_BUDGET_MS = 500_000;
 
 /** Photoroom's key, or "" when the secret cannot be read (Gemini alone must work whatever its state). */
 const photoroomKeyValue = () => { try { return String(photoroomApiKey.value() || ""); } catch { return ""; } };

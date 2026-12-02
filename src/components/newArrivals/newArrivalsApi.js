@@ -8,12 +8,15 @@ import { saveProductPrices } from "../admin/productPriceSave";
 import { streamCallable } from "./studioStream";
 import { styleField } from "../../utils/genLook";
 import { concretePlateStatus } from "../../utils/concretePlateStatus";
+import { photoStagesApi } from "../../utils/photoStagesApi";
 
 const call = (name) => async (data) => (await httpsCallable(functions, name)(data)).data;
 
 export const newArrivalsApi = {
   // The Concrete plates' readiness for the house-style chooser (LookAsk).
   plateStatus: concretePlateStatus,
+  // THE STAGE SHEET (StageAsk): is Photoroom connected, and the last toggles and order — { local(), status(), save(config) }.
+  stages: photoStagesApi,
   // One page of a tab (New or Done), within one group (Sneakers / Clothing)
   // on New — ordered photo ready → generating → no photo yet by the server:
   // { items, total, nextCursor, tabCounts, groupCounts, stats, defaultMethod }.
@@ -27,9 +30,11 @@ export const newArrivalsApi = {
   // calls Gemini directly and answers while it works: onEvent gets
   // { type: "status" | "thought" | "draft", … }; resolves with
   // { ok, pid, genId, code, seconds, costZar, costEstimated, item }.
-  generate: (pid, { method = null, provider = null, onEvent = null, look = null } = {}) => streamCallable({
+  // `pipeline`: the stages switched on, in order ({ v, stages: [{ stage, enabled, options }] } — the stage sheet's
+  // value). With none it is Gemini alone, as before. A chain also streams { type: "stage", stage, url } per stage.
+  generate: (pid, { method = null, provider = null, onEvent = null, look = null, pipeline = null } = {}) => streamCallable({
     url: `https://europe-west1-${app.options.projectId}.cloudfunctions.net/newArrivalsStudio`,
-    data: { pid, ...styleField(look), ...(method === "full" || method === "split" ? { method } : {}), ...(provider === "openai" || provider === "gemini" ? { provider } : {}) },
+    data: { pid, ...styleField(look), ...(pipeline ? { pipeline } : {}), ...(method === "full" || method === "split" ? { method } : {}), ...(provider === "openai" || provider === "gemini" ? { provider } : {}) },
     getToken: () => auth.currentUser?.getIdToken(),
     onChunk: onEvent,
   }),

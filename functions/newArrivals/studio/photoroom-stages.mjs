@@ -31,14 +31,20 @@ export async function fromPhotoroom(buffer) {
  * The two stages' runners, for generateStaged({ runners }). `counter` ({ calls, ok }) counts every Photoroom call
  * of the run (the cost log). With no usable key there are no runners: the pipeline refuses a Photoroom stage in
  * plain words before anything is made.
- *   { apiKey, counter, fetchImpl?, timeoutMs?, retryWaitMs?, sleep? }
+ *   { apiKey, counter, msLeft?, fetchImpl?, timeoutMs?, retryWaitMs?, sleep? }
+ *   msLeft(): how long the whole run still has (the function's own time limit). A stage's two attempts are made to
+ *   fit inside it; with no time left the stage fails in plain words rather than being cut off mid-call.
  */
-export function photoroomRunners({ apiKey, counter = null, ...net }) {
+export const STAGE_MIN_MS = 20_000;
+export function photoroomRunners({ apiKey, counter = null, msLeft = null, ...net }) {
   if (!photoroom.isConnected(apiKey)) return null;
   return (ctx) => {
     const stage = (id, call) => async ({ input, index }) => {
       const sent = await forPhotoroom(await ctx.inputBuffer(input));
-      const answer = await call({ apiKey, counter, buffer: sent.buffer, width: sent.width, height: sent.height, ...net });
+      const left = typeof msLeft === "function" ? Number(msLeft()) : Infinity;
+      if (left < STAGE_MIN_MS) { const e = new Error("no time left for this stage"); e.plain = "the stages before it took too long, so this one was not started — tap Generate again"; throw e; }
+      const fit = Number.isFinite(left) ? { timeoutMs: Math.min(net.timeoutMs || photoroom.TIMEOUT_MS, Math.floor((left - 10_000) / 2)) } : {};
+      const answer = await call({ apiKey, counter, buffer: sent.buffer, width: sent.width, height: sent.height, ...net, ...fit });
       let kept;
       // Photoroom was paid for this photo: an answer that cannot be read or stored is said so.
       try { kept = await fromPhotoroom(answer.buffer); }
