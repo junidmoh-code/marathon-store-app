@@ -53,8 +53,12 @@ function Row({ d, onFix, onReceived }) {
         </div>
         <span style={pill(status[1], status[2])}>{status[0]}</span>
       </div>
-      {d.unsaved && d.status === QUEUED && (
-        <div style={{ fontSize: 12, color: "#FBBF24", marginTop: 6 }}>This phone could not keep a copy. Keep the app open until it says Saved.</div>
+      {d.unsaved && d.status !== DONE && (
+        <div style={{ fontSize: 12, color: "#FBBF24", marginTop: 6 }}>
+          {d.status === QUEUED ? "This phone could not keep a copy. Keep the app open until it says Saved."
+            : d.status === CREATED ? "This phone could not keep a copy. Keep the app open until the photo has gone."
+            : "This phone could not keep a copy. Tap Fix before closing the app, or what was typed is lost."}
+        </div>
       )}
       {waiting && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>

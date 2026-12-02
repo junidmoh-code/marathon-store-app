@@ -26,6 +26,7 @@ const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split("?")[0]);
   if (url === "/__seed.json") { res.setHeader("content-type", "application/json"); createReadStream(SEED).pipe(res); return; }
   let file = path.join(DIST, url);
+  if (!path.resolve(file).startsWith(path.resolve(DIST) + path.sep)) file = path.join(DIST, "index.html");   // never outside DIST
   if (!existsSync(file) || statSync(file).isDirectory()) file = path.join(DIST, "index.html");
   const ext = path.extname(file);
   res.setHeader("content-type", TYPES[ext] || "application/octet-stream");

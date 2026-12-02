@@ -52,7 +52,6 @@ function scrollerOf(node) {
   }
   return null;   // the window
 }
-const readScroll = (scroller) => (scroller ? scroller.scrollTop : (typeof window !== "undefined" ? window.scrollY || 0 : 0));
 const writeScroll = (scroller, y) => {
   if (scroller) scroller.scrollTop = y;
   else if (typeof window !== "undefined" && typeof window.scrollTo === "function") window.scrollTo(0, y);
@@ -121,13 +120,22 @@ export default function KeepAlivePanes({ activeKey, max = DEFAULT_MAX_PANES, idl
   // remembered is what the person saw — never a value the browser clamped
   // while the sections swapped (a clamp fires its scroll event after the
   // commit, by which time `shownRef` already names the arriving key).
+  // ONE listener on the document, in the capture phase (scroll does not
+  // bubble): whichever ancestor turns out to scroll — the window on a phone, a
+  // workspace pane on a desktop, and that can change as content loads — its
+  // event is seen. Scrollers INSIDE a section do not contain the marker and
+  // are ignored (CodeRabbit, #1055).
   useLayoutEffect(() => {
-    const scroller = scrollerOf(markerRef.current);
-    const target = scroller || (typeof window !== "undefined" ? window : null);
-    if (!target || typeof target.addEventListener !== "function") return undefined;
-    const onScroll = () => { if (shownRef.current === key) scrollRef.current.set(key, readScroll(scroller)); };
-    target.addEventListener("scroll", onScroll, { passive: true });
-    return () => target.removeEventListener("scroll", onScroll);
+    if (typeof document === "undefined" || typeof document.addEventListener !== "function") return undefined;
+    const onScroll = (e) => {
+      if (shownRef.current !== key) return;
+      const t = e.target;
+      const page = t === document || t === document.documentElement || t === document.body;
+      if (!page && !(t && typeof t.contains === "function" && t.contains(markerRef.current))) return;
+      scrollRef.current.set(key, page ? (window.scrollY || 0) : t.scrollTop);
+    };
+    document.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    return () => document.removeEventListener("scroll", onScroll, { capture: true });
   }, [key]);
 
   // Arriving at a section: put its offset back, before paint, so it never

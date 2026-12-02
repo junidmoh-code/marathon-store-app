@@ -6778,6 +6778,11 @@ function AdminView({ products, orders, onExit }) {
   useEffect(() => { startProductOutbox(); }, []);
   // A refused draft goes back into the form with every field it had.
   const fixDraft = (key) => {
+    // The form may hold ANOTHER product, half typed and saved nowhere: ask
+    // before putting this one over it. Cancel changes nothing — the rejected
+    // draft stays in the list (CodeRabbit, #1055).
+    const typing = showAdd && (String(form.name || "").trim() || form.photoBlob || form.photoUrl || Object.values(recvQtys || {}).some((q) => String(q ?? "").trim()));
+    if (typing && !window.confirm("The form has a product you have not saved yet.\n\nPut this one in the form instead? What is typed there now will be lost.")) return;
     const d = productOutbox.takeBack(key);
     if (!d || !d.extras) return;
     const f = { ...d.extras.form };

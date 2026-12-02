@@ -72,7 +72,9 @@ export const HOLD_MS = 5 * 60 * 1000;
 /**
  * Can the local copy answer for this path right now? "yes", "no" or "unknown".
  *
- * Deliberately asked fresh on every read rather than cached: a leg goes
+ * Asked fresh by every store when it opens, when its leg or the serving
+ * decision moves, and when a held answer is handed to a new reader — never
+ * cached on its own: a leg goes
  * unusable the moment the census marks it drifted or a swap refuses, and a
  * cached "yes" over that is a screen serving a copy the mirror has already
  * disowned.
@@ -99,6 +101,9 @@ export async function mirrorVerdict(path) {
  * moves this path's leg (and only this leg) or the serving decision changes.
  * Calls `onAnswer` with PENDING-shaped answers; returns its close function.
  */
+// path → "ask again now", for the one open source of that path's store.
+const reaskers = new Map();
+
 export function openMirroredPath(path, onAnswer, {
   setTimeoutFn = setTimeout,
   clearTimeoutFn = clearTimeout,
@@ -176,9 +181,11 @@ export function openMirroredPath(path, onAnswer, {
   });
 
   ask();
+  reaskers.set(path, () => { unknownTries = 0; ask(); });
 
   return () => {
     closed = true;
+    if (reaskers.get(path)) reaskers.delete(path);
     clearRetry();
     unsubMirror();
     unsubServing();
@@ -221,14 +228,31 @@ export function mirroredPathStore(path) {
     });
     store = {
       ...core,
+      // A held "cannot answer" that nobody is reading is reported as PENDING:
+      // the first render of a screen mounting now must not see it and open a
+      // whole-node live read for the one commit before retain() below asks
+      // afresh (CodeRabbit, #1055).
+      getSnapshot() {
+        const snap = core.getSnapshot();
+        return snap.verdict === "fallback" && core._state().consumers === 0 ? PENDING : snap;
+      },
       retain() {
         // A HELD "cannot answer" is not an answer worth keeping. With nobody
         // reading, the store may be sitting on a FALLBACK from minutes ago;
         // the screen mounting now is owed a fresh ask (it gets PENDING, then
         // the truth), exactly as it was before answers were shared. A held
         // ANSWER is the whole point and is handed over as it stands.
-        if (core._state().consumers === 0 && core.getSnapshot().verdict === "fallback") core.destroy();
+        const idle = core._state().consumers === 0;
+        const held = core.getSnapshot().verdict;
+        if (idle && held === "fallback") core.destroy();
         core.retain();
+        // A held ANSWER is handed over at once — and checked behind it: a leg
+        // the census has refused since it was read fires no signal until the
+        // next serving refresh, and a refused copy must not be shown that
+        // long. The check is the small health read, never the node.
+        if (idle && held === "mirror") {
+          mirrorVerdict(path).then((v) => { if (v === "no") { const again = reaskers.get(path); if (again) again(); } }).catch(() => {});
+        }
       },
     };
     stores.set(path, store);

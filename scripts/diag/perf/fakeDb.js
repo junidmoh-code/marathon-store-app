@@ -193,7 +193,8 @@ let n = 0;
 export function push(r, value) {
   const k = `-P${Date.now().toString(36)}${(n++).toString(36).padStart(4, "0")}`;
   const out = ref(null, `${r.path}/${k}`);
-  if (value !== undefined) { const p = set(out, value); out.then = (a, b) => p.then(() => out).then(a, b); }
+  // Resolves with a plain copy, not `out` itself: a thenable that resolves to itself never settles.
+  if (value !== undefined) { const p = set(out, value); const plain = { ...out }; out.then = (a, b) => p.then(() => plain).then(a, b); }
   return out;
 }
 export function runTransaction(r, fn) {

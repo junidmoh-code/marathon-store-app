@@ -223,6 +223,9 @@ describe("the copy is held for a while, then given back", () => {
     await flush();
     expect(mirroredPathStore("refill_requests").getSnapshot().verdict).toBe("fallback");
     await act(async () => { r.unmount(); });
+    // with nobody reading, the held "cannot answer" is not what a first render sees
+    expect(mirroredPathStore("refill_requests").getSnapshot()).toMatchObject({ settled: false });
+    expect(mirroredPathStore("refill_requests").getSnapshot().verdict).not.toBe("fallback");
     verdict = "yes";
     renders.length = 0;
     await act(async () => { r = TestRenderer.create(<Screen />); });

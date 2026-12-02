@@ -81,7 +81,11 @@ export function cleanCreatePayload(raw) {
   if (p.recvQtys && typeof p.recvQtys === "object") {
     for (const [k, v] of Object.entries(p.recvQtys)) {
       if (typeof k !== "string" || k.length > 24) continue;
-      if (typeof v === "string" || typeof v === "number") recvQtys[k] = String(v).slice(0, 8);
+      if (typeof v !== "string" && typeof v !== "number") continue;
+      // A whole number keeps its VALUE however it was typed ("000000005" is 5,
+      // not "00000000"); anything else is left for receiveEntries to refuse.
+      const sv = String(v).trim();
+      recvQtys[k] = /^\d{1,15}$/.test(sv) ? String(Math.min(Number(sv), 99999999)) : sv.slice(0, 8);
     }
   }
   const i = p.intake && typeof p.intake === "object" ? p.intake : null;

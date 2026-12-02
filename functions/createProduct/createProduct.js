@@ -139,31 +139,63 @@ async function handleCreateProduct(request, deps) {
       throw new HttpsError("failed-precondition", "That category is no longer available. Pick a category again.");
     }
 
-    // Counters: reuse what an interrupted attempt of this key already took.
     let reserved = record && record.reserved ? { sizeCodes: [], ...record.reserved } : null;
-    const need = core.sizeCodesNeeded(planArgs);
-    if (!reserved || reserved.sizeCodes.length < need) {
-      let out = null;
-      const txn = await db.ref("products_meta").transaction((cur) => {
-        out = core.reserveCounters(cur, need);
-        return out.error ? undefined : out.meta;
-      });
-      // Only a counter that has truly run out needs a person. Anything else
-      // is tried again (a 429 from the platform is "resource-exhausted" too,
-      // which is why the phone looks at details.kind, not the code).
-      if (out && out.error) throw new HttpsError("resource-exhausted", out.error, { kind: "counters-exhausted" });
-      if (!txn.committed || !out) throw new HttpsError("unavailable", "SKU/barcode reservation did not go through. It will be tried again.");
-      reserved = { sku: out.sku, barcode: out.barcode, sizeCodes: out.sizeCodes };
-      await keyRef.child("reserved").set(reserved);
-    }
+    let plan = null;
+    for (let pass = 0; ; pass += 1) {
+      // Counters: reuse what an interrupted attempt of this key already took.
+      const need = core.sizeCodesNeeded(planArgs);
+      if (!reserved || reserved.sizeCodes.length < need) {
+        let out = null;
+        const txn = await db.ref("products_meta").transaction((cur) => {
+          out = core.reserveCounters(cur, need);
+          return out.error ? undefined : out.meta;
+        });
+        // Only a counter that has truly run out needs a person. Anything else
+        // is tried again (a 429 from the platform is "resource-exhausted" too,
+        // which is why the phone looks at details.kind, not the code).
+        if (out && out.error) throw new HttpsError("resource-exhausted", out.error, { kind: "counters-exhausted" });
+        if (!txn.committed || !out) throw new HttpsError("unavailable", "SKU/barcode reservation did not go through. It will be tried again.");
+        reserved = { sku: out.sku, barcode: out.barcode, sizeCodes: out.sizeCodes };
+        await keyRef.child("reserved").set(reserved);
+      }
 
-    const plan = core.buildCreatePlan({ ...planArgs, reserved });
-    if (!plan.ok) throw new HttpsError(plan.code === "needs-size-codes" ? "internal" : plan.code, plan.message || "The product could not be planned. Nothing was saved.");
+      plan = core.buildCreatePlan({ ...planArgs, reserved });
+      if (!plan.ok) throw new HttpsError(plan.code === "needs-size-codes" ? "internal" : plan.code, plan.message || "The product could not be planned. Nothing was saved.");
+
+      // A printed barcode is CLAIMED, one transaction per code, before the
+      // write: two products saved in the same moment with the same printed
+      // code both read it as free above, and the later write would have taken
+      // it from the earlier product (CodeRabbit, #1055). Whoever loses plans
+      // again and gets shop codes, exactly as if it had read the owner.
+      const wanted = printedCodes.filter((c) => plan.updates[`barcodes/${c}`]);
+      if (!wanted.length) break;
+      const owners = [];
+      for (const c of wanted) {
+        const res = await db.ref(`barcodes/${c}`).transaction((cur) => (cur === null ? plan.updates[`barcodes/${c}`] : undefined));
+        const v = res && res.snapshot ? res.snapshot.val() : null;
+        owners.push({ code: c, productId: v && typeof v.productId === "string" ? v.productId : null, size: v && v.size != null ? v.size : null });
+      }
+      if (owners.every((o) => o.productId === plan.product.id)) break;
+      // Lost at least one: give back what was won, and plan again on the truth.
+      for (const o of owners) {
+        if (o.productId === plan.product.id) await db.ref(`barcodes/${o.code}`).transaction((cur) => (cur && cur.productId === plan.product.id ? null : undefined)).catch(() => {});
+      }
+      if (pass >= 2) throw new HttpsError("unavailable", "That barcode is being claimed by another save right now. It will be tried again.");
+      const fresh = await Promise.all(printedCodes.map((c) => db.ref(`barcodes/${c}`).once("value").then(val)));
+      planArgs.printedOwners = printedCodes.map((code, i) => ({
+        code,
+        productId: fresh[i] && typeof fresh[i].productId === "string" ? fresh[i].productId : null,
+        size: fresh[i] && fresh[i].size != null ? fresh[i].size : null,
+      }));
+    }
 
     // The style code: create-once, exactly as the form's claim. Someone
     // else's claim is reported, not fatal — the form saved the product too.
     const claim = core.styleCodeClaimFor(plan.product, caller.uid, now);
-    if (claim) {
+    // Only for a caller the database rules would let claim one (stockRole):
+    // the form's claim was refused for anyone else, and the admin SDK must
+    // not hand out what the rules withhold (CodeRabbit, #1055).
+    if (claim && caller.canStock) {
       let owner = null;
       await db.ref(claim.path).transaction((cur) => {
         if (cur === null) { owner = plan.product.id; return claim.claim; }

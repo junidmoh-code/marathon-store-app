@@ -9,7 +9,9 @@
 // "not found" (not deployed, or removed): the draft that found out goes red
 // with one tap to put it back in the form, and the form then saves the old
 // way. A developer can force it either way on one browser:
-//     localStorage.setItem("mc.serverCreateProduct", "0" | "1")
+//     localStorage.setItem("mc.serverCreateProduct", "1")   // on
+//     localStorage.setItem("mc.serverCreateProduct", "0")   // off (the old save)
+//     localStorage.removeItem("mc.serverCreateProduct")     // the default below
 export const SERVER_CREATE_PRODUCT_DEFAULT = false;
 
 let missing = false;

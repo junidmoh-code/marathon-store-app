@@ -317,3 +317,37 @@ test("a label-read time from the future is brought back to now", async () => {
   const p = db.state.root.products[PID];
   if (p.styleCodeFetchedAt != null) assert.ok(p.styleCodeFetchedAt <= NOW);
 });
+
+test("two products saved in the same moment with the SAME printed barcode: one gets it, the other gets a shop code and is told", async () => {
+  const db = makeFakeDb(world());
+  const perfume = (name) => ({ name, categoryKey: "perfumes", sizeRun: [], photo: "", hubs: ["hub2"], stockPrice: "", retailPrice: "1200", hasShoeBoxOption: false, printedBarcode: "3348901250146" });
+  const PID2 = "p1796205600777";
+  const [a, b] = await Promise.all([
+    call(db, payload({ form: perfume("Sauvage A"), recvQtys: { _: "1" } })),
+    call(db, payload({ key: "k_yyyyyyyyyyyyyyyyyyyy", productId: PID2, form: perfume("Sauvage B"), recvQtys: { _: "1" } })),
+  ]);
+  const root = db.state.root;
+  const owner = root.barcodes["3348901250146"].productId;
+  assert.ok(owner === PID || owner === PID2);
+  const [win, lose] = owner === PID ? [a, b] : [b, a];
+  const loserId = owner === PID ? PID2 : PID;
+  assert.equal(win.printedBarcode, "3348901250146");
+  assert.equal(root.products[owner].printedBarcode, "3348901250146");
+  assert.equal(root.products[loserId].printedBarcode, undefined);
+  assert.equal(lose.warnings.some((w) => w.kind === "printed_barcode_not_attached" && w.otherProductId === owner), true);
+  const shop = root.products[loserId].barcodes._;
+  assert.equal(root.barcodes[shop].productId, loserId);          // and it still has a barcode that scans
+});
+
+test("no stockRole: no style-code claim either — the rules would have refused the form's", async () => {
+  const db = makeFakeDb(world());
+  await call(db, payload({ intake: { styleCode: "CW2288-111", styleCodeSource: "label", styleCodeFetchedAt: NOW - 5 } }), "nostock");
+  assert.equal(db.state.root.style_code_index, undefined);
+  assert.equal(db.state.root.products[PID].styleCodeNormalised, "CW2288111");
+});
+
+test("a quantity typed with leading zeros keeps its value", async () => {
+  const db = makeFakeDb(world());
+  await call(db, payload({ recvQtys: { 5: "000000005" } }));
+  assert.equal(db.state.root.stock.central[PID]["5"].qty, 5);
+});
