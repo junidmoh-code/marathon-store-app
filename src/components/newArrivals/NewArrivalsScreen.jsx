@@ -857,7 +857,11 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
         // The house style chosen at the tap (Marathon | Concrete — src/components/shared/LookAsk.jsx).
         const res = await api.generate(pid, { method, provider, look, pipeline, onEvent: (ev) => { if (alive.current) setLive((l) => (l[pid] ? { ...l, [pid]: foldLive(l[pid], ev) } : l)); } });
         if (!alive.current) return;
-        if (res?.addedOnly) {
+        // A server older than the stage pipeline ignores it and runs Gemini alone: never let that pass as the chain.
+        const asked = pipeline.stages.filter((s) => s.enabled).map((s) => s.stage);
+        const chainIgnored = !Array.isArray(res?.ran) && !(asked.length === 1 && asked[0] === "gemini");
+        if (chainIgnored) { say(item, "Only Gemini ran — the photo service has not been updated for stages yet. The stages you chose were NOT applied."); reread = true; }
+        else if (res?.addedOnly) {
           // The item had moved on while its photo was made (skipped or approved elsewhere).
           say(item, "The photo was made, but this item had moved on — it is kept in its history.");
           reread = true;

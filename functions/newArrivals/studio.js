@@ -364,7 +364,11 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
         image: atModelCall(db, deps.image || (engine === "openai"
           ? (m, parts, imageConfig, opts) => openai.openaiImage(m, parts, imageConfig, { ...opts, apiKey: deps.openaiKey })
           // (In a chain Gemini's own time limit is what the run has left; alone it is as it always was.)
-          : (m, parts, imageConfig, opts) => gemini.streamImage(m, parts, imageConfig, { ...opts, apiKey: deps.apiKey, ...(staged ? { timeoutMs: Math.max(60_000, Math.min(gemini.IMAGE_TIMEOUT_MS, msLeft() - 15_000)) } : {}) }))),
+          : (m, parts, imageConfig, opts) => {
+            // Too little of the run left for Gemini (the stages before it took too long): not started, said plainly.
+            if (staged && msLeft() < GEMINI_MIN_MS) { const e = new Error("the stages before it took too long, so Gemini was not started — tap Generate again"); e.studioRefusal = true; throw e; }
+            return gemini.streamImage(m, parts, imageConfig, { ...opts, apiKey: deps.apiKey, ...(staged ? { timeoutMs: Math.min(gemini.IMAGE_TIMEOUT_MS, msLeft() - 15_000) } : {}) });
+          })),
         upload: (p, buf, mime) => uploadImmutable(bucket, p, buf, mime),
         now,
         log: (m) => console.warn(`newArrivalsStudio: ${pid} — ${m}`),
@@ -505,6 +509,9 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
   // The product's photo as it is NOW (it may have been replaced while the photo was being made).
   const liveProduct = await val(db, `products/${pid}`).catch(() => product) || product;
   return {
+    // The stages that ran, in order — the card checks it against what it asked for (a server older than the stage
+    // pipeline answers without it and would have run Gemini alone).
+    ran: ran.order,
     ok: true, pid, genId, code, seconds: Math.round((now() - t0) / 100) / 10, costZar: cost.zar, costEstimated: cost.estimated,
     // Not this run's item any more (skipped, or Junid moved on): the photo was added to it, nothing else changed.
     ...(out.mine ? {} : { addedOnly: true }),
@@ -514,6 +521,7 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
 
 // What one run may take in all: under the function's 540 s, leaving time to store, record and answer.
 const RUN_BUDGET_MS = 500_000;
+const GEMINI_MIN_MS = 90_000;
 
 /** Photoroom's key, or "" when the secret cannot be read (Gemini alone must work whatever its state). */
 const photoroomKeyValue = () => { try { return String(photoroomApiKey.value() || ""); } catch { return ""; } };

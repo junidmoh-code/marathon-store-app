@@ -91,8 +91,9 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
 
   const go = () => {
     if (!canGo) return;
-    // Kept as he left it — the toggles and the order; the house style is the product's own each time.
-    try { stagesApi?.save?.(run); } catch { /* keeping it never blocks the photo */ }
+    // Kept as he left it — HIS toggles and order (not what could run just now: a moment with Photoroom unreachable
+    // must not wipe his Photoroom rows). The house style is the product's own each time, so it is not kept.
+    try { stagesApi?.save?.(config); } catch { /* keeping it never blocks the photo */ }
     onDone({ look: style, pipeline: run });
   };
 

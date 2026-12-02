@@ -300,3 +300,7 @@ test("a chain shares one time limit: a Photoroom stage fits its two attempts in 
   // No key: no runners at all.
   assert.equal(photoroomRunners({ apiKey: "unset" }), null);
 });
+
+test("a placeholder anywhere in the value is not a key (review, PR #1056)", () => {
+  for (const k of ["photoroom-placeholder", "PLACEHOLDER_NOT_SET_YET", "key-not-set-000000000", "changeme-changeme-123"]) assert.equal(photoroom.isConnected(k), false, k);
+});

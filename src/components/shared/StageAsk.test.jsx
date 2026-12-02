@@ -260,3 +260,13 @@ describe("effectivePipeline", () => {
     expect(normalizePipeline(effectivePipeline(p, { connected: true, style: "concrete" })).stages[1].options).toEqual({ style: "concrete" });
   });
 });
+
+describe("review fixes (PR #1056)", () => {
+  it("a run while Photoroom reads as not connected does not wipe his remembered Photoroom rows", async () => {
+    const mine = order(["ironing", "gemini", "ghost"]);
+    const { r, api, got } = await open({ api: fakeApi({ connected: false, local: mine }) });
+    await tap(r, "stage-go");
+    expect(enabledStages(got().pipeline).map((s) => s.stage)).toEqual(["gemini"]); // what ran
+    expect(enabledStages(api.saved[0]).map((s) => s.stage)).toEqual(["ironing", "gemini", "ghost"]); // what is kept
+  });
+});

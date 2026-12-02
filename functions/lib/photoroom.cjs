@@ -28,7 +28,8 @@ const RETRY_WAIT_MS = 1_500;
 const CALL_USD = 0.10;
 
 // A value that is plainly not a key (the placeholder the secret is created with before Junid has the real one).
-const PLACEHOLDER = /^(unset|not[-_ ]?set|none|null|undefined|placeholder|changeme|change[-_ ]me|todo|tbd|x+)$/i;
+// (Sonnet review, PR #1056: matched anywhere in the value, so "photoroom-placeholder" is not taken for a key.)
+const PLACEHOLDER = /^(none|null|undefined|todo|tbd|x+)$|unset|not[-_ ]?set|placeholder|change[-_ ]?me/i;
 /** Is this a usable Photoroom key? (Present, not a placeholder, long enough to be one.) Pure. */
 function isConnected(key) {
   const k = typeof key === "string" ? key.trim() : "";

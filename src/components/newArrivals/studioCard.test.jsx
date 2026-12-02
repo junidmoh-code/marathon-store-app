@@ -1345,3 +1345,16 @@ describe("the stage pipeline on the New Arrivals card", () => {
     expect(view.madeTag({ provider: "photoroom", method: "full" })).toBe("Photoroom");
   });
 });
+
+describe("review fixes (PR #1056)", () => {
+  it("a server that ignored the chain (older than the pipeline) is said so — never passed off as the chain", async () => {
+    const stages = { local: () => null, status: vi.fn(async () => ({ connected: true, config: null })), save: vi.fn((c) => c) };
+    const api = fakeApi([bare(1)], { stages }); // the fake answers with no `ran`
+    const tree = await render(api);
+    await tap(btn(card(tree, P(1)), "Generate"));
+    await tap(byId(tree.root, "stage-toggle-ironing")[0]);
+    await pickLook(tree);
+    await act(async () => {});
+    expect(JSON.stringify(tree.toJSON())).toContain("Only Gemini ran");
+  });
+});
