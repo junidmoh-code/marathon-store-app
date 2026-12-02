@@ -1,0 +1,111 @@
+// ─── THE PHOTO STAGE PIPELINE — on the server (Junid, 2 Dec 2026) ────────────
+// One Generate = the stages Junid switched on, in his order (lib/photo-stages.mjs). This file wraps the ONE shared
+// generator (studio.generate — Gemini, the house style) as a stage, runs the chain, stores every stage's photo and
+// hands back a result shaped exactly like studio.generate's, so everything after it (the claim, the landing, the
+// record, the card) is the code that was already there.
+//
+// GEMINI ALONE IS TODAY'S GENERATE, UNCHANGED: one enabled stage, Gemini → studio.generate is called with the same
+// arguments and its own result is returned as it is (no `stages` on the record, no extra file, no extra call).
+//
+// A stage that is not first works from the photo the stage before it made: Gemini reads "the original photo"
+// through deps.fetchBytes, so that one address is answered with the previous stage's photo instead.
+//
+// A failed stage throws the stage's own error, carrying what the chain made so far (`stageSteps`) — the caller
+// gives the item back; nothing lands, so a failed chain can never become the product's photo.
+import { runStages, enabledStages, pipelineSummary, STAGE_GEMINI, STAGE_LABEL, PHOTOROOM_STAGES } from "../../lib/photo-stages.mjs";
+import { originalUrlOf, StudioRefusal } from "./studio.mjs";
+import sourcePhoto from "../sourcePhoto.cjs";
+
+/** A stage's own error message, short, for the card and the log. Pure. */
+export const stageWhy = (e) => String((e && (e.plain || e.message)) || e || "no reason was given").replace(/\s+/g, " ").trim().slice(0, 200);
+
+/** The steps as they are stored and shown: no bytes, no error objects. Pure. */
+export function publicSteps(steps) {
+  return (steps || []).map((s) => ({
+    stage: s.stage, ok: s.ok === true, ms: Number(s.ms) || 0,
+    ...(s.output?.url ? { url: s.output.url } : {}), ...(s.output?.path ? { path: s.output.path } : {}),
+    ...(s.ok ? {} : { error: stageWhy(s.error) }),
+  }));
+}
+
+/**
+ * Run one Generate as a chain of stages.
+ *   pipeline   any value normalizePipeline takes (the sheet's config)
+ *   args       studio.generate's own arguments WITHOUT `style` ({ item, product, genId, method, provider, deps, emit, … })
+ *   generate   studio.generate
+ *   runners    (ctx) → { ironing?, ghost? }: the Photoroom stages (newArrivals/studio/photoroom-stages.mjs);
+ *              ctx = { args, originalUrl, inputBuffer(input), store(index, stage, buffer) → { url, path } }
+ * → { res, order, steps, gemini }   res: as studio.generate returns it, `generated` being the LAST stage's photo;
+ *                                   gemini: Gemini's own result when it ran (its usage is what was billed), else null.
+ * Throws the failing stage's error with { stage: { stage, index, total }, stageSteps, stageOrder, stageGemini }.
+ */
+export async function generateStaged({ pipeline, args, generate, runners = null }) {
+  const on = enabledStages(pipeline);
+  if (!on.length) throw new StudioRefusal("no stage is switched on — turn on at least one");
+  const { item, product, genId, deps } = args;
+  const say = (ev) => { try { args.emit?.(ev); } catch { /* the card's view never affects the generation */ } };
+  const many = on.length > 1;
+  const originalUrl = originalUrlOf(item, product);
+
+  /** The bytes a stage works from: the stage before it, else the product's own photo. */
+  const inputBuffer = async (input) => {
+    if (input?.buffer) return input.buffer;
+    if (input?.url) return (await deps.fetchBytes(input.url)).buffer;
+    if (!originalUrl) throw new StudioRefusal("the product has no photo to work from");
+    return (await deps.fetchBytes(originalUrl)).buffer;
+  };
+  /** Keep one stage's photo beside the generation. → { url, path } */
+  const store = (index, stage, buffer) => deps.upload(`products/${item.pid}/new_arrivals/${genId}-s${index + 1}-${stage}.jpg`, buffer, "image/jpeg");
+
+  const run = {
+    [STAGE_GEMINI]: async ({ input, options, index, total }) => {
+      const feeds = index < total - 1; // a later stage needs this photo's bytes
+      const kept = new Map();
+      const stageDeps = {
+        ...deps,
+        // Not first: "the original photo" is the photo the stage before made (everything else is read as before).
+        ...(input ? { fetchBytes: async (url) => (url === originalUrl ? { buffer: await inputBuffer(input) } : deps.fetchBytes(url)) } : {}),
+        ...(feeds ? { upload: async (p, buf, mime) => { const r = await deps.upload(p, buf, mime); if (r?.url) kept.set(r.url, buf); return r; } } : {}),
+      };
+      const res = await generate({ ...args, style: options.style === "concrete" ? "concrete" : "marathon", deps: stageDeps });
+      return { res, url: res.generated.url, path: res.generated.path || null, buffer: kept.get(res.generated.url) || null };
+    },
+    ...(runners ? runners({ args, originalUrl, inputBuffer, store }) : {}),
+  };
+  // A Photoroom stage with no runner: its key is not set.
+  for (const s of on) {
+    if (PHOTOROOM_STAGES.includes(s.stage) && typeof run[s.stage] !== "function") throw new StudioRefusal("Photoroom is not connected — switch the Photoroom stages off, or add its key");
+  }
+
+  const out = await runStages({
+    stages: pipeline, run, now: deps.now,
+    onStep: (ev) => {
+      if (!many) return;
+      if (ev.phase === "start") say({ type: "status", text: `Stage ${ev.index + 1} of ${ev.total} — ${STAGE_LABEL[ev.stage]}…` });
+      if (ev.phase === "done" && ev.step.output?.url) say({ type: "stage", index: ev.index, total: ev.total, stage: ev.stage, url: ev.step.output.url });
+    },
+  });
+  const steps = publicSteps(out.steps);
+  const gemini = out.steps.find((s) => s.ok && s.stage === STAGE_GEMINI)?.output.res || null;
+  if (!out.ok) {
+    const e = out.failed.error instanceof Error ? out.failed.error : new Error(stageWhy(out.failed.error));
+    e.stage = { stage: out.failed.stage, index: out.failed.index, total: on.length };
+    e.stageSteps = steps; e.stageOrder = out.order; e.stageGemini = gemini;
+    throw e;
+  }
+  // Gemini alone: its own result, as it always was.
+  if (!many && gemini) return { res: gemini, order: out.order, steps, gemini };
+  const last = out.final;
+  const base = gemini || {
+    // No Gemini in the chain: Photoroom's photo, recorded with what the record needs.
+    kind: "photoroom", method: "full", provider: "photoroom", model: null, input: "photo",
+    sourceUrl: sourcePhoto.currentSourceUrl(item.pid, product, item),
+    promptVersion: "photoroom-stages", layersUsed: [], box: null, draftFiles: [], usage: null, measurements: null, trace: {},
+  };
+  const res = {
+    ...base,
+    generated: { url: last.url, path: last.path || null },
+    stages: steps, pipeline: pipelineSummary(pipeline),
+  };
+  return { res, order: out.order, steps, gemini };
+}

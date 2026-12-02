@@ -44,8 +44,8 @@ const examplesLock = require("./studio/config/examples.lock.json");
 let modsP = null;
 const mods = () => (modsP ||= Promise.all([
   import("./studio/studio.mjs"), import("./studio/gemini-stream.mjs"), import("./studio/record.mjs"), import("./studio/compose.mjs"), import("./studio/split.mjs"), import("./studio/openai-image.mjs"),
-  import("./studio/kit.mjs"),
-]).then(([studio, gemini, record, compose, split, openai, kit]) => ({ studio, gemini, record, compose, split, openai, kit }))
+  import("./studio/kit.mjs"), import("./studio/stages.mjs"), import("../lib/photo-stages.mjs"),
+]).then(([studio, gemini, record, compose, split, openai, kit, stages, stageLib]) => ({ studio, gemini, record, compose, split, openai, kit, stages, stageLib }))
   .catch((e) => { modsP = null; throw e; }));
 
 const val = async (db, path) => (await db.ref(path).once("value")).val();
@@ -211,13 +211,15 @@ const AI_PHOTO_FIELDS = Object.freeze(["generatedUrl", "generatedPath", "current
 // cleared (its generation history is kept) — and is marked "AI photo rejected" with the reason.
 // A rejected item goes back to the NEW lane (with its index): a "ready" item with no photo would show as a photo
 // waiting for approval that Approve refuses.
-async function release(db, pid, claimAt, nowMs, reason, { aiRejected = false, fidelity = null } = {}) {
+// stages (the stage pipeline, 2 Dec 2026): what a chain that failed half-way had made — kept on the failed attempt so
+// the card can still show those photos. They are never the item's photo.
+async function release(db, pid, claimAt, nowMs, reason, { aiRejected = false, fidelity = null, stages = null } = {}) {
   try {
     let from = null;
     const res = await db.ref(`${core.ITEMS}/${pid}`).transaction((cur) => {
       if (!cur) return null;
       if (!cur.generateRequest || cur.generateRequest.at !== claimAt) return undefined;
-      const next = { ...cur, lastAttempt: { at: nowMs, failed: true, reason, ...(aiRejected ? { aiRejected: true, ...(fidelity ? { fidelity: JSON.parse(JSON.stringify(fidelity)) } : {}) } : {}) } };
+      const next = { ...cur, lastAttempt: { at: nowMs, failed: true, reason, ...(Array.isArray(stages) && stages.some((x) => x && x.url) ? { stages: JSON.parse(JSON.stringify(stages)) } : {}), ...(aiRejected ? { aiRejected: true, ...(fidelity ? { fidelity: JSON.parse(JSON.stringify(fidelity)) } : {}) } : {}) } };
       from = cur.status;
       if (aiRejected) {
         for (const k of AI_PHOTO_FIELDS) delete next[k];
@@ -289,14 +291,22 @@ const atModelCall = (db, image) => async (...args) => {
   return image(...args);
 };
 
-async function studioGenerate(db, { pid, method, provider, style = "marathon" }, uid, deps, emit = () => {}) {
+async function studioGenerate(db, { pid, method, provider, style = "marathon", pipeline: pipelineAsked = null }, uid, deps, emit = () => {}) {
   // THE PAUSE SWITCH (Junid, 8 Oct): while generation is paused no image model is called, whoever taps.
   if (await pauseSwitch.isPaused(db, "generation")) throw new HttpsError("failed-precondition", pauseSwitch.PAUSED_MESSAGE);
   if (!core.PID_RE.test(String(pid || ""))) throw new HttpsError("invalid-argument", "Not a product id.");
   if (method !== undefined && method !== null && !core.METHODS.includes(method)) throw new HttpsError("invalid-argument", "Method is full or split.");
   if (provider !== undefined && provider !== null && !core.PROVIDERS.includes(provider)) throw new HttpsError("invalid-argument", "Provider is gemini or openai.");
   pid = String(pid);
-  const { studio, gemini, record, compose, split, openai, kit: kitMod } = await mods();
+  const { studio, gemini, record, compose, split, openai, kit: kitMod, stages: stageRun, stageLib } = await mods();
+  // THE STAGE PIPELINE (Junid, 2 Dec 2026 — lib/photo-stages.mjs): the stages switched on, in his order. With none
+  // sent (an older card) it is Gemini alone in the asked house style — today's Generate, unchanged.
+  const pipeline = pipelineAsked ? stageLib.normalizePipeline(pipelineAsked) : stageLib.geminiOnly(style === "concrete" ? "concrete" : "marathon");
+  const order = stageLib.enabledStages(pipeline).map((x) => x.stage);
+  if (!order.length) throw new HttpsError("invalid-argument", "Can't generate — no stage is switched on. Turn on at least one.");
+  const hasGemini = order.includes(stageLib.STAGE_GEMINI);
+  const staged = order.length > 1 || !hasGemini;
+  style = stageLib.geminiStyleOf(pipeline);
   const now = deps.now || (() => Date.now());
   const t0 = now();
   const product = await val(db, `products/${pid}`);
@@ -312,13 +322,14 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon" },
   const who = core.PROVIDER_LABEL[engine];
   const bucket = deps.bucket;
   const fxOf = (at) => (deps.fx ? deps.fx(at) : usdZarToday(db, at)).catch(() => ({ rate: prices.usdToZar, fallback: true }));
-  let res;
+  let res, ran = null;
   try {
-    // THE ONE SHARED GENERATOR (20 Nov 2026): the same function Black Friday's Generate calls.
-    res = await studio.generate({
-      item: { ...item, pid }, product, genId, method: how, provider: engine, emit,
-      // Marathon (the house style as it is) or Concrete (the fixed Concrete plate — studio/concrete.mjs).
-      style: style === "concrete" ? "concrete" : "marathon",
+    // THE ONE SHARED GENERATOR (20 Nov 2026): the same function Black Friday's Generate calls — run as the Gemini
+    // stage of the pipeline (studio/stages.mjs). Gemini alone = one call to it, its result returned as it is.
+    // Its house style — Marathon (as it is) or Concrete (the fixed plate, studio/concrete.mjs) — is the Gemini row's.
+    ran = await stageRun.generateStaged({
+      pipeline, generate: studio.generate, runners: deps.stageRunners || null,
+      args: { item: { ...item, pid }, product, genId, method: how, provider: engine, emit,
       deps: {
         fetchBytes: deps.fetchBytes || fetchBytes,
         loadPlate: (kind) => loadRoleFile(bucket, compose.ROLES[kind].plate, compose.forModel),
@@ -347,12 +358,13 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon" },
         ...(deps.matte ? { matte: deps.matte } : {}),
         // The product's outline for the frame headroom check (lib/product-outline.cjs; a test may pass its own or null).
         outline: "outline" in deps ? deps.outline : outlineMask,
-      },
+      } },
     });
+    res = ran.res;
   } catch (e) {
     // What Junid is told is one of a few fixed sentences; the detail goes to the log only.
     const status = Number(e.status) || 0;
-    const reason = e.echo ? "it gave back the original photo, so nothing was kept — tap Generate to try again"
+    const base = e.echo ? "it gave back the original photo, so nothing was kept — tap Generate to try again"
       : e.paid && e.concrete ? `${e.message} — it was charged; tap Generate to make another`
       : e.paid ? "the photo was made but could not be stored — it was charged; tap Generate to make another"
       : e.studioRefusal ? e.message
@@ -362,7 +374,12 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon" },
       : status === 429 || status === 503 ? "the photo service is busy — tap Generate again"
       : status === 504 ? `${who} took too long and the connection was closed — it may still have been charged; tap Generate to try again`
       : "the photo could not be made — tap Generate again";
-    await release(db, pid, t0, now(), reason, { aiRejected: !!e.aiRejected, fidelity: e.fidelity || null });
+    // A chain: which stage failed, in plain words ("Ghost mannequin failed: …"). Gemini alone: the sentence as it was.
+    const failedStage = e.stage ? e.stage.stage : null;
+    const reason = staged && failedStage
+      ? stageLib.stageFailureText(failedStage, failedStage === stageLib.STAGE_GEMINI ? base : stageRun.stageWhy(e))
+      : staged && e.studioRefusal ? e.message : base;
+    await release(db, pid, t0, now(), reason, { aiRejected: !!e.aiRejected, fidelity: e.fidelity || null, stages: staged ? e.stageSteps || null : null });
     console.error(`newArrivalsStudio: ${pid} failed${e.paid ? " AFTER the image was made" : ""} — ${e.message}`);
     // What the call cost is counted in the spend even though no photo landed:
     // the whole image when it was made and lost (paid), else its prompt tokens.
@@ -375,19 +392,31 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon" },
       const lost = e.paid ? record.generationCost({ model, usage: e.usage, prices, fx, imageSize: (deps.generation || generation).imageSize }) : null;
       await addSpend(db, lost ? lost.zar : record.failedCallZar({ model, usage: e.usage, prices, fx }), { estimated: !!lost?.estimated });
     }
-    throw new HttpsError(e.studioRefusal ? "failed-precondition" : status === 402 ? "resource-exhausted" : status === 429 || status === 503 ? "unavailable" : "internal", `No photo — ${reason}.`);
+    // A LATER stage failed after Gemini had made (and been paid for) its photo: that photo is counted in the spend.
+    if (e.stageGemini) {
+      const fx = await fxOf(now());
+      for (const u of [e.stageGemini.usage, ...(e.stageGemini.wastedUsages || [])]) {
+        const c = record.generationCost({ model, usage: u, prices, fx, imageSize: (deps.generation || generation).imageSize });
+        await addSpend(db, c.zar, { estimated: c.estimated });
+      }
+    }
+    throw new HttpsError(e.studioRefusal ? "failed-precondition" : staged && failedStage && failedStage !== stageLib.STAGE_GEMINI ? "internal" : status === 402 ? "resource-exhausted" : status === 429 || status === 503 ? "unavailable" : "internal", `No photo — ${reason}.`);
   }
 
   // The photo exists, is stored and is paid for: from here every step is retried.
   const at = now();
-  const cost = record.generationCost({ model, usage: res.usage, prices, fx: await fxOf(at), imageSize: (deps.generation || generation).imageSize });
+  // Gemini's own cost (real when it reported usage). A chain with no Gemini stage made no Gemini call: nothing of its.
+  const fxAt = await fxOf(at);
+  const cost = hasGemini
+    ? record.generationCost({ model, usage: res.usage, prices, fx: fxAt, imageSize: (deps.generation || generation).imageSize })
+    : { usd: 0, zar: 0, usdZar: Number(fxAt?.rate) > 0 ? Number(fxAt.rate) : prices.usdToZar, estimated: false };
   let code = null;
   try {
     const seq = await studio.withRetries(() => db.ref(record.GENSEQ).transaction((cur) => (Number(cur) || 0) + 1));
     if (seq && seq.committed) code = record.formatCode(Number(seq.snapshot.val()));
   } catch (e) { console.error(`newArrivalsStudio: ${pid} has no code — ${e.message}`); }
   const reason = item.generateRequest.regenerate ? "regenerate" : "requested";
-  const gen = record.generationEntry(res, { at, cost, model, reason, code, draftCount: res.draftFiles.length });
+  const gen = record.generationEntry(res, { at, cost, model: hasGemini ? model : null, reason, code, draftCount: res.draftFiles.length });
 
   // `from` is the lane the item was claimed in: a retried landing (the first
   // try committed but its answer was lost) must still move the index from there.
@@ -460,7 +489,7 @@ const newArrivalsStudio = onCall(
     await na._internals.assertNewArrivalsAccess(request);
     const emit = request.acceptsStreaming && response ? (ev) => { response.sendChunk(ev); } : () => {};
     const d = request.data || {};
-    return studioGenerate(admin.database(), { pid: d.pid, method: d.method, provider: d.provider, style: d.style === "concrete" ? "concrete" : "marathon" }, request.auth?.uid,
+    return studioGenerate(admin.database(), { pid: d.pid, method: d.method, provider: d.provider, style: d.style === "concrete" ? "concrete" : "marathon", pipeline: d.pipeline && typeof d.pipeline === "object" ? d.pipeline : null }, request.auth?.uid,
       { bucket: admin.storage().bucket(BUCKET), apiKey: geminiApiKey.value(), openaiKey: openaiApiKey.value(), kit: true }, emit);
   },
 );
