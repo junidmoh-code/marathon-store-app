@@ -37,16 +37,15 @@
 // Firebase import and renders in tests with a fake api.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FONT, BG, GLASS, BLUE_L, GREEN, GRAY, bGreen, bGray, bBlue, tabOn, tabOff } from "../stock/ui";
-import { useStageAsk } from "../shared/StageAsk";
-import { startLookFor, concreteCapable, lastHouseOf, concretePlateNeed } from "../../utils/genLook";
-import { STAGE_SHORT, TRIAL_BADGE } from "../../../functions/lib/photo-stages.mjs";
+import { useLookAsk } from "../shared/LookAsk";
+import { startLookFor, concreteCapable, lastHouseOf, MARATHON_ONLY_NOTE, concretePlateNeed } from "../../utils/genLook";
 import {
   TABS, REJECT_CHIPS, priceText, sizesText, statusLine, destinationLines, actionsFor, whenText,
   shopifyNameLine, needsStockPrice, PRICE_TABS, priceField, changedPrices, UNDO_MS, generationsOf, costText, totalCostText, spentText, canPick, currentGenId, stockText,
   isGroupTab, groupLabel, stepGroup, rememberedGroup, rememberGroup, genCode, canLove, isLoved,
   normalizeTab, canHow, THOUGHTS_LABEL, HOW_NONE_TEXT, methodMadeText, METHOD_TABS, METHOD_CHOICES, effectiveChoice, choiceToSet, afterChoice, madeTag, howLabel,
   foldLive, liveStart, afterPick, afterPrices, afterLove, withoutItem, withItemBack, isGenerating, uploadedText, planLine,
-  revertPick, revertLove, revertPrices, revertMethod, afterGenerated, named, sourceUrlOf, stageStripOf, failedStagesOf, isTrial,
+  revertPick, revertLove, revertPrices, revertMethod, afterGenerated, named, sourceUrlOf,
 } from "./newArrivalsView";
 
 const REFRESH_MS = 60_000;   // the quiet refresh of everything on screen
@@ -76,25 +75,6 @@ function Tile({ url, label, children = null, testid = null }) {
       </div>
       <figcaption style={{ color: GRAY, fontSize: 11, marginTop: 4, textAlign: "center" }}>{label}</figcaption>
     </figure>
-  );
-}
-
-// THE STAGE PIPELINE (Junid, 2 Dec 2026): every stage's photo of a chain, in order, as a small strip to swipe through
-// — each labelled by its stage, so two orders can be compared. `photos`: [{ stage, url, final? }].
-function StageStrip({ photos, testid, caption = null }) {
-  if (!photos || !photos.length) return null;
-  return (
-    <div data-testid={testid} style={{ marginTop: 8 }}>
-      {caption && <div style={{ color: GRAY, fontSize: 11, marginBottom: 4 }}>{caption}</div>}
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", scrollSnapType: "x mandatory", WebkitOverflowScrolling: "touch", paddingBottom: 2 }}>
-        {photos.map((s, i) => (
-          <a key={`${s.stage}-${i}`} data-stage={s.stage} href={s.url} target="_blank" rel="noreferrer" style={{ flex: "0 0 84px", scrollSnapAlign: "start", textDecoration: "none" }}>
-            <img src={s.url} alt={`After ${STAGE_SHORT[s.stage] || s.stage}`} loading="lazy" style={{ width: 84, height: 112, objectFit: "cover", borderRadius: 10, display: "block", background: "#111", border: s.final ? "2px solid #4A7FFF" : "2px solid transparent", boxSizing: "border-box" }} />
-            <div style={{ color: s.final ? INK : GRAY, fontSize: 10.5, fontWeight: s.final ? 700 : 500, marginTop: 3, textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{i + 1}. {STAGE_SHORT[s.stage] || s.stage}{s.final ? " · final" : ""}</div>
-          </a>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -212,10 +192,7 @@ function PriceFields({ item, onSavePrices, needNote }) {
 // The original beside the current photo (or the live generation), then a strip
 // of every earlier generation: its G-code, ❤, "Use this one", "How Gemini did it".
 function Photos({ item, tab, stats, live, busy, h }) {
-  // TRIAL photos (the sandbox key) have their own place below — never the main photo, never among the usable ones.
-  const all = generationsOf(item);
-  const trials = all.filter((g) => isTrial(g) && g.url);
-  const gens = all.filter((g) => !isTrial(g));
+  const gens = generationsOf(item);
   const [howOpen, setHowOpen] = useState(null);
   const toggleHow = (genId) => setHowOpen((cur) => (cur === genId ? null : genId));
   const mainId = currentGenId(item);
@@ -226,7 +203,6 @@ function Photos({ item, tab, stats, live, busy, h }) {
   const strip = live ? gens : gens.filter((g) => g !== main);
   const howGen = howOpen ? gens.find((g) => g.genId === howOpen) : null;
   const total = totalCostText(item, stats);
-  const failedStages = failedStagesOf(item);
   const how = (g, wide) => h.loadHow && canHow(g) && (
     <button data-testid="how-toggle" aria-expanded={howOpen === g.genId} onClick={() => toggleHow(g.genId)} style={{ ...mini, ...(wide ? { width: "100%", marginTop: 4, fontSize: 11 } : {}) }}>
       {howOpen === g.genId ? "Hide" : howLabel(g)}
@@ -240,12 +216,6 @@ function Photos({ item, tab, stats, live, busy, h }) {
         {live ? <LiveTile live={live} /> : <Tile testid="main-photo" url={mainUrl} label={tab !== "new" ? (item.useCurrentPhoto ? "Approved — app photo" : "Approved photo") : main ? "Current photo" : mainUrl ? "Photo" : "No photo yet"} />}
       </div>
       {live && <LiveThoughts live={live} />}
-      {/* A chain at work: the stages finished so far. */}
-      {live && <StageStrip testid="live-stages" photos={live.stages} caption="Stages so far" />}
-      {/* The chain that made this photo: each stage's photo, the last one being the photo itself. */}
-      {!live && main && <StageStrip testid="gen-stages" photos={stageStripOf(main)} caption={main.pipeline ? `Stages: ${main.pipeline}` : "Stages"} />}
-      {/* A chain that failed half-way: what it had made, still there to look at. Never the item's photo. */}
-      {!live && tab === "new" && failedStages && <StageStrip testid="failed-stages" photos={failedStages.photos} caption={`${failedStages.trial ? `${TRIAL_BADGE} · ` : ""}${failedStages.reason} — made before that:`} />}
       {!live && main && (
         <div data-testid="main-meta" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
           <GenCode gen={main} />
@@ -292,28 +262,7 @@ function Photos({ item, tab, stats, live, busy, h }) {
         </div>
       )}
       {howGen && (howGen !== main || live) && <HowPanel pid={item.pid} gen={howGen} loadHow={h.loadHow} />}
-      {/* TRIAL RESULTS: for judging only. Shown with the badge and every stage's photo; the accept action is disabled. */}
-      {trials.length > 0 && (
-        <div data-testid="trial-results" style={{ marginTop: 10, padding: 10, borderRadius: 12, border: "1px solid rgba(251,191,36,.5)", background: "rgba(251,191,36,.06)" }}>
-          {trials.map((g, k) => (
-            <div key={g.genId} data-testid="trial-result" data-gen={g.genId} style={{ marginTop: k ? 12 : 0 }}>
-              <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                <a href={g.url} target="_blank" rel="noreferrer" style={{ flex: "0 0 112px", position: "relative", display: "block" }}>
-                  <img src={g.url} alt="Trial photo — not for use" loading="lazy" style={{ width: 112, height: 149, objectFit: "cover", borderRadius: 10, display: "block", background: "#111" }} />
-                </a>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div data-testid="trial-badge" style={{ display: "inline-block", background: "#FBBF24", color: "#000", fontSize: 11, fontWeight: 800, letterSpacing: 0.3, padding: "3px 8px", borderRadius: 6 }}>{TRIAL_BADGE}</div>
-                  <div style={{ color: INK, fontSize: 12, fontWeight: 700, marginTop: 6 }}>{g.pipeline || "Photoroom"}</div>
-                  <div style={{ color: GRAY, fontSize: 11, marginTop: 2 }}>{[genCode(g), whenText(g.at)].filter(Boolean).join(" · ")}</div>
-                  <button type="button" data-testid="trial-use" disabled aria-disabled="true" style={{ ...bGray, width: "100%", minHeight: 40, padding: "0 6px", fontSize: 12, marginTop: 8, opacity: 0.45, cursor: "default" }}>Can't be used — trial</button>
-                </div>
-              </div>
-              <StageStrip testid="trial-stages" photos={stageStripOf(g, { single: true })} caption="Every stage" />
-            </div>
-          ))}
-        </div>
-      )}
-      {all.length > 1 && total && <div data-testid="gen-total" style={{ color: GRAY, fontSize: 11, marginTop: 6 }}>{all.length} photos · {total}</div>}
+      {gens.length > 1 && total && <div data-testid="gen-total" style={{ color: GRAY, fontSize: 11, marginTop: 6 }}>{gens.length} photos · {total}</div>}
     </>
   );
 }
@@ -467,8 +416,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
   const [live, setLive] = useState({});       // pid → { status, thoughts, drafts, startedAt }
   const [toasts, setToasts] = useState([]);   // [{ id, text }] — newest last
   const [undo, setUndo] = useState(null);     // { entries: [entry], text }
-  // THE STAGE SHEET (Junid, 2 Dec 2026): the stages to run and their order, with the house style inside its Gemini row.
-  const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: api.plateStatus, stagesApi: api.stages || null });
+  const { ask: askLook, sheet: lookSheet } = useLookAsk({ plateStatus: api.plateStatus });
 
   const onStepGroup = (dir) => {
     const next = stepGroup(group, dir);
@@ -861,12 +809,12 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
     if (h.generationPaused) { say(item, "Paused — New Arrivals generation is switched off."); return; }
     const pid = item.pid;
     if (liveRef.current[pid] || isGenerating(item)) return;
-    // THE STAGES, ASKED AT THE TAP (Junid, 2 Dec 2026): which of Gemini / Ironing / Ghost Mannequin run, in what
-    // order — and, in the Gemini row, the house style (Marathon or Concrete, as it was asked before). Cancel = nothing
-    // generated. Concrete is offered only for a product that has a Concrete plate (footwear has none: Marathon).
-    const picked = await askStages({ defaultLook: startLookFor({ ...item, houseStyle: lastHouseOf(item) }), name: item.name, need: concretePlateNeed(item), concrete: concreteCapable(item) });
-    if (!picked || !alive.current || liveRef.current[pid]) return;
-    const { look, pipeline } = picked;
+    // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026): Marathon or Concrete; Cancel = nothing generated.
+    // Concrete is clothing only: anything else goes straight to Marathon, and the card says so.
+    const clothing = concreteCapable(item);
+    if (!clothing) say(item, `${MARATHON_ONLY_NOTE}.`);
+    const look = clothing ? await askLook({ defaultLook: startLookFor({ ...item, houseStyle: lastHouseOf(item) }), name: item.name, need: concretePlateNeed(item) }) : "marathon";
+    if (!look || !alive.current || liveRef.current[pid]) return;
     taps.current += 1;
     liveRef.current = { ...liveRef.current, [pid]: liveStart(Date.now(), item.provider === "openai" ? "OpenAI" : "Gemini") };
     setLive(liveRef.current);
@@ -879,19 +827,9 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
       let reread = false;
       try {
         // The house style chosen at the tap (Marathon | Concrete — src/components/shared/LookAsk.jsx).
-        const res = await api.generate(pid, { method, provider, look, pipeline, onEvent: (ev) => { if (alive.current) setLive((l) => (l[pid] ? { ...l, [pid]: foldLive(l[pid], ev) } : l)); } });
+        const res = await api.generate(pid, { method, provider, look, onEvent: (ev) => { if (alive.current) setLive((l) => (l[pid] ? { ...l, [pid]: foldLive(l[pid], ev) } : l)); } });
         if (!alive.current) return;
-        // A server older than the stage pipeline ignores it and runs Gemini alone: never let that pass as the chain.
-        const asked = pipeline.stages.filter((s) => s.enabled).map((s) => s.stage);
-        const chainIgnored = !Array.isArray(res?.ran) && !(asked.length === 1 && asked[0] === "gemini");
-        if (chainIgnored) { say(item, "Only Gemini ran — the photo service has not been updated for stages yet. The stages you chose were NOT applied."); reread = true; }
-        else if (res?.trial) {
-          // A TRIAL photo: kept beside the item to judge; the item's own photo is untouched.
-          if (res.item) setData((d) => ({ ...d, items: (d.items || []).map((i) => (i.pid === pid ? { ...i, ...res.item } : i)) }));
-          say(item, `Trial photo made in ${Math.round(Number(res.seconds) || 0)}s — for judging only (Photoroom's watermark). It can't be used; this item's photo is unchanged.`);
-          reread = true;
-        }
-        else if (res?.addedOnly) {
+        if (res?.addedOnly) {
           // The item had moved on while its photo was made (skipped or approved elsewhere).
           say(item, "The photo was made, but this item had moved on — it is kept in its history.");
           reread = true;

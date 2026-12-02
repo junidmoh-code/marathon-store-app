@@ -101,16 +101,7 @@ export function generationEntry(res, { at, cost, model, reason, code = null, dra
     promptVersion: res.promptVersion,
     method,
     // Which engine made it: "gemini" or "openai" (older generations have none: Gemini).
-    // "photoroom": a chain with no Gemini stage (the stage pipeline, 2 Dec 2026).
-    provider: res.provider === "openai" ? "openai" : res.provider === "photoroom" ? "photoroom" : "gemini",
-    // THE STAGE PIPELINE: every stage's photo, in the order run (the last is this generation's photo), and the order
-    // in words. Absent on a Gemini-alone photo — its record is as it always was.
-    ...(Array.isArray(res.stages) && res.stages.length ? { stages: res.stages, pipeline: res.pipeline || null } : {}),
-    // How many Photoroom calls returned a photo for it (≈ $0.10 each, inside costUsd / costZar).
-    ...(Number(res.photoroomCalls) > 0 ? { photoroomCalls: Number(res.photoroomCalls) } : {}),
-    // TRIAL (the sandbox key, watermarked): for judging only — it can never be approved, picked or posted.
-    ...(res.trial ? { trial: true } : {}), ...(res.photoroomMode ? { photoroomMode: res.photoroomMode } : {}),
-    ...(res.watermarkNote ? { watermarkNote: true } : {}),
+    provider: res.provider === "openai" ? "openai" : "gemini",
     // The look (Concrete: the fixed plate and its version); absent = Marathon.
     ...(res.style === "concrete" ? { style: "concrete", concretePlate: res.plate || null, plateVersion: res.plateVersion || null } : {}),
     // The house style, on every photo (Junid, 30 Nov 2026).

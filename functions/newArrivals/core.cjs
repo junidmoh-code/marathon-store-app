@@ -443,14 +443,6 @@ function currentGenUrl(item) {
   return g && typeof g === "object" && g.url ? String(g.url) : null;
 }
 
-// TRIAL PHOTOS ARE NEVER USED (Junid, 2 Dec 2026): a generation made with Photoroom's SANDBOX key is watermarked —
-// for judging only. It is tagged `trial: true` and can not be picked, approved, loved or posted, on any path.
-const TRIAL_REFUSAL = "it is a TRIAL photo (Photoroom's sandbox key) — not for use";
-/** Is this generation a TRIAL one? Pure. */
-const isTrialGen = (gen) => !!gen && typeof gen === "object" && gen.trial === true;
-/** The item's main photo is a TRIAL one (it never should be — checked all the same). Pure. */
-const mainIsTrial = (item) => !!item && isTrialGen(item.currentGen && item.generations && item.generations[item.currentGen]);
-
 /** Why `genId` cannot be picked on `item`, or null. Pure. */
 function selectRefusal(item, genId, nowMs = NaN) {
   if (!item) return "not in the New Arrivals queue";
@@ -459,7 +451,6 @@ function selectRefusal(item, genId, nowMs = NaN) {
   const gen = item.generations && item.generations[genId];
   if (!gen || typeof gen !== "object") return "that generation is not on this item";
   if (!gen.url) return "that generation has no photo";
-  if (isTrialGen(gen)) return TRIAL_REFUSAL;
   return null;
 }
 
@@ -493,7 +484,6 @@ function loveRefusal(item, genId) {
   const gen = item.generations && item.generations[genId];
   if (!gen || typeof gen !== "object") return "that generation is not on this item";
   if (!gen.url) return "that generation has no photo";
-  if (isTrialGen(gen)) return TRIAL_REFUSAL;
   return null;
 }
 
@@ -738,7 +728,6 @@ module.exports = {
   FILTER_CLASSES, filterClassOf, normalizeFilter, GROUPS, GROUP_TABS, groupOf, normalizeGroup, stockSummary, matchesFilter,
   REJECT_CHIPS, DECISION_ACTIONS, decisionRecord, keyCmp,
   SELECT_LANES, GEN_ID_RE, selectRefusal, selectFields,
-  TRIAL_REFUSAL, isTrialGen, mainIsTrial,
   loveRefusal, lovedItem, CARD_GEN_OMIT, cardItem, sourceFields, staleGeneration,
   GENLOG, THOUGHTS_LABEL, CODE_RE, howView, METHODS, PROVIDERS, PROVIDER_LABEL, methodRefusal,
 };

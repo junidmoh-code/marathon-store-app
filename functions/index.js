@@ -7020,9 +7020,6 @@ exports.insightsRollupSweep = onSchedule(
   // The photo studio: ONE streaming callable that calls Gemini directly on Junid's tap.
   //   firebase deploy --only functions:newArrivalsStudio
   exports.newArrivalsStudio = require("./newArrivals/studio.js").newArrivalsStudio;
-  // The photo stage pipeline's sheet (2 Dec 2026): is Photoroom connected, and this person's last toggles and order.
-  //   firebase deploy --only functions:newArrivalsStages
-  exports.newArrivalsStages = require("./newArrivals/stagesConfig.js").newArrivalsStages;
 }
 
 // ─── BLACK FRIDAY 2026 — Junid's approve card (the Mac mini posts) ──────────
