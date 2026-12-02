@@ -77,6 +77,14 @@ startUpdateChecker();
 // app is exactly what it was. With it on, the device is asked ONCE for a tap
 // on Download and the copy comes down behind a working app — nothing here ever
 // holds the screen. See docs/store-offline-mirror.md.
+// Dev-only timing harness (src/dev/perfMarks.js): fetched only on the dev
+// server or when a developer has set localStorage mc.perf=1 in this browser.
+try {
+  if (import.meta.env.DEV || window.localStorage.getItem("mc.perf") === "1") {
+    import("./dev/perfMarks.js").then((m) => m.installPerfMarks()).catch(() => {});
+  }
+} catch { /* no storage — no harness */ }
+
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <MirrorGate auth={auth} storage={storage}>
