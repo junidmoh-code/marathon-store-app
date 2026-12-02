@@ -1,0 +1,130 @@
+// ─── A SECTION YOU LEAVE IS HIDDEN, NOT THROWN AWAY ──────────────────────────
+//
+// A tab strip that renders `{tab === "a" && <A/>}{tab === "b" && <B/>}`
+// UNMOUNTS A the moment B is chosen: every open card, every checked row, the
+// scroll position and every data hook in A is destroyed, and coming back
+// builds it all again. That was the Source complaint (Junid, 1 Dec 2026):
+// "go to the Hub 1 section, come back: it loads again from scratch".
+//
+// This keeps each section that has been shown mounted and merely HIDES it.
+// Wrap the existing conditional children, untouched, and say which key is
+// showing:
+//
+//     <KeepAlivePanes activeKey={tab}>
+//       {tab === "a" && <A />}
+//       {tab === "b" && <B />}
+//     </KeepAlivePanes>
+//
+// HOW. The children it is given are whatever the parent rendered for the
+// ACTIVE key. It remembers the last children it saw for each key, and renders
+// every remembered key: the active one with this render's children, the others
+// with the children they had when they were last active. React sees the same
+// element objects for a hidden pane on every render and so does not re-render
+// it from the parent at all — its own hooks (its data stores) still update it
+// in place, which is exactly why it is current the instant it is shown.
+//
+// A hidden pane's PROPS are therefore frozen at the moment it was left. That
+// is safe precisely because it is hidden: nothing in it can be tapped, and it
+// receives the parent's current props in the same render that shows it again.
+//
+// MEMORY. At most `max` panes are kept; the one shown longest ago is dropped
+// (and unmounts normally). Phones have little memory.
+//
+// SCROLL. Sections share one scroller (the window on a phone, the workspace
+// pane on a desktop), so each key's scroll offset is remembered when it is
+// left and put back when it returns.
+
+import React, { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
+
+export const DEFAULT_MAX_PANES = 4;
+
+// The nearest ancestor that actually scrolls, else the window.
+function scrollerOf(node) {
+  let el = node ? node.parentElement : null;
+  while (el && el !== document.body && el !== document.documentElement) {
+    const oy = typeof getComputedStyle === "function" ? getComputedStyle(el).overflowY : "";
+    if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight) return el;
+    el = el.parentElement;
+  }
+  return null;   // the window
+}
+const readScroll = (scroller) => (scroller ? scroller.scrollTop : (typeof window !== "undefined" ? window.scrollY || 0 : 0));
+const writeScroll = (scroller, y) => {
+  if (scroller) scroller.scrollTop = y;
+  else if (typeof window !== "undefined" && typeof window.scrollTo === "function") window.scrollTo(0, y);
+};
+
+export default function KeepAlivePanes({ activeKey, max = DEFAULT_MAX_PANES, children }) {
+  // key → the children last rendered for it. Insertion order = least recently
+  // shown first, so the first key is the one to drop.
+  const panesRef = useRef(new Map());
+  const scrollRef = useRef(new Map());   // key → offset it was last seen at
+  const shownRef = useRef(null);         // the key the last COMMIT showed
+  const markerRef = useRef(null);
+
+  const key = activeKey == null ? "" : String(activeKey);
+  const panes = panesRef.current;
+
+  // ── COMING BACK IS A SHOW FIRST, AND AN UPDATE SECOND ─────────────────────
+  // Handing a returning section this render's children makes React render the
+  // whole section again before anything is painted — on a phone, the very wait
+  // this component exists to remove. So the render that SHOWS a kept section
+  // re-uses the children it already has (React skips it entirely; the browser
+  // only un-hides it), and the parent's current children are adopted straight
+  // after, in a transition that never blocks a tap. The section's own data
+  // hooks kept it current while it was hidden, so what is shown for that one
+  // frame is stale only in what the parent passes down.
+  const [adopted, setAdopted] = useState(key);
+  const kept = panes.get(key);
+  const showKept = adopted !== key && kept !== undefined;
+  useEffect(() => {
+    if (adopted !== key) startTransition(() => setAdopted(key));
+  }, [adopted, key]);
+
+  // Written during render, deliberately: the map is this component's memo of
+  // what it was last handed, the write is idempotent for a given render, and a
+  // render React discards leaves behind only children it would have been
+  // given again on the retry.
+  panes.delete(key);
+  panes.set(key, showKept ? kept : React.Children.toArray(children));
+  while (panes.size > Math.max(1, max)) panes.delete(panes.keys().next().value);
+
+  // Each key's offset is tracked while it is the one showing, so what is
+  // remembered is what the person saw — never a value the browser clamped
+  // while the sections swapped (a clamp fires its scroll event after the
+  // commit, by which time `shownRef` already names the arriving key).
+  useLayoutEffect(() => {
+    const scroller = scrollerOf(markerRef.current);
+    const target = scroller || (typeof window !== "undefined" ? window : null);
+    if (!target || typeof target.addEventListener !== "function") return undefined;
+    const onScroll = () => { if (shownRef.current === key) scrollRef.current.set(key, readScroll(scroller)); };
+    target.addEventListener("scroll", onScroll, { passive: true });
+    return () => target.removeEventListener("scroll", onScroll);
+  }, [key]);
+
+  // Arriving at a section: put its offset back, before paint, so it never
+  // flashes at the offset of the section just left. The first section shown
+  // is left wherever the page already is.
+  useLayoutEffect(() => {
+    const prev = shownRef.current;
+    if (prev === key) return;
+    shownRef.current = key;
+    if (prev !== null) writeScroll(scrollerOf(markerRef.current), scrollRef.current.get(key) || 0);
+    for (const k of [...scrollRef.current.keys()]) if (!panes.has(k)) scrollRef.current.delete(k);
+  });
+
+  return (
+    <>
+      <span ref={markerRef} hidden data-keep-alive-marker="" />
+      {[...panes.entries()].map(([k, kids]) => (
+        // display:contents — the showing pane's children lay out exactly as
+        // if this wrapper were not here (the parent is a flex column with a
+        // gap; a box would become one flex item and swallow the gap).
+        <div key={k} data-keep-alive-pane={k} hidden={k !== key}
+             style={{ display: k === key ? "contents" : "none" }}>
+          {kids}
+        </div>
+      ))}
+    </>
+  );
+}

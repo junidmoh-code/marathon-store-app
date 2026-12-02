@@ -39,6 +39,7 @@ import { MirrorDot } from "./offline/MirrorDot.jsx";
 import { ResumeUpdatingMarker } from "./offline/ResumeUpdatingMarker.jsx";
 import { MirroredImg } from "./offline/MirroredImg.jsx";
 import { PrimaryPhoto } from "./components/shared/PrimaryPhoto.jsx";
+import KeepAlivePanes from "./components/shared/KeepAlivePanes.jsx";
 import { notePendingUpdate } from "./offline/pendingWrites";
 import { InsightsLogProvider } from "./insights/InsightsLogProvider";
 import { recentDaysStartKey } from "./insights/insightsLogRange";
@@ -18128,6 +18129,11 @@ function SourceView({ onExit, orders, returnsLog, products }) {
             website line's chain. The same strip as a shop's Display Checks — pull the piece, tap Found or
             Not found; a found piece goes on the next morning stock run. Shown above every tab. */}
         {/* SHELF CHECK card removed (Junid, 26 Nov 2026). */}
+        {/* EVERY SECTION VISITED STAYS MOUNTED, HIDDEN (Junid, 1 Dec 2026 — "go to the Hub 1 section, come
+            back: it loads again from scratch"). The lines inside are unchanged; KeepAlivePanes keeps the
+            section you leave, with its open cards, its line toggle and its scroll, and shows it again at
+            once (components/shared/KeepAlivePanes.jsx). */}
+        <KeepAlivePanes activeKey={tab}>
         {tab==="hub1refill" && hubTabContent("hub1")}
         {tab==="clothing" && hubTabContent("hub2")}
         {/* Shop tabs — first-batch requests from Central (request rows only). */}
@@ -18141,6 +18147,7 @@ function SourceView({ onExit, orders, returnsLog, products }) {
         {/* Refill History (2026-08-07, redone 2026-08-08). Every outcome, both
             hubs and the shops, over a chosen date range. */}
         {tab==="refillhistory" && <RefillHistory products={products} />}
+        </KeepAlivePanes>
     </>
   );
 
