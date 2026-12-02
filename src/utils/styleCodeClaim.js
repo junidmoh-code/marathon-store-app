@@ -41,22 +41,11 @@ import { ref, get, set } from "firebase/database";
 import { database } from "../firebase";
 import { normaliseStyleCode } from "./styleCode";
 
-export const STYLE_CODE_INDEX_PATH = "style_code_index";
-
-/** Outcome kinds — exhaustive, so callers can switch without a default case. */
-export const CLAIM_OK = "claimed";
-export const CLAIM_TAKEN = "taken";
-export const CLAIM_FAILED = "failed";
-
-/**
- * EXACTLY the three permitted fields, built one at a time.
- * `claimedBy` must equal auth.uid or the rules reject the write.
- */
-export function buildClaim({ productId, uid, nowMs }) {
-  const claim = { productId: String(productId), claimedAt: Number(nowMs) };
-  if (uid) claim.claimedBy = String(uid);
-  return claim;
-}
+// The path, the outcome kinds and the claim's three fields live in
+// styleCodeClaimCore.js (no firebase), so the server-side save builds the very
+// same claim. Re-exported here for every existing caller.
+import { STYLE_CODE_INDEX_PATH, CLAIM_OK, CLAIM_TAKEN, CLAIM_FAILED, buildClaim } from "./styleCodeClaimCore.js";
+export { STYLE_CODE_INDEX_PATH, CLAIM_OK, CLAIM_TAKEN, CLAIM_FAILED, buildClaim };
 
 /**
  * The save order, as one unit so it can be proven. The product is written first

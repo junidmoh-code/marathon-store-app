@@ -40,6 +40,9 @@ import { ResumeUpdatingMarker } from "./offline/ResumeUpdatingMarker.jsx";
 import { MirroredImg } from "./offline/MirroredImg.jsx";
 import { PrimaryPhoto } from "./components/shared/PrimaryPhoto.jsx";
 import KeepAlivePanes from "./components/shared/KeepAlivePanes.jsx";
+import SavingProductsList from "./createProduct/SavingProductsList.jsx";
+import { acceptProductDraft, startProductOutbox, outbox as productOutbox } from "./createProduct/outboxBrowser";
+import { serverCreateProductOn } from "./createProduct/flag";
 import { notePendingUpdate } from "./offline/pendingWrites";
 import { InsightsLogProvider } from "./insights/InsightsLogProvider";
 import { recentDaysStartKey } from "./insights/insightsLogRange";
@@ -6744,6 +6747,72 @@ function AdminView({ products, orders, onExit }) {
   const addProductRef = useRef();
   const addProductGuard = useRef(null);
   if (!addProductGuard.current) addProductGuard.current = onceAtATime((...a) => addProductRef.current(...a));
+  // The form, emptied for the next product. One function: the save below and
+  // the hand-off to the outbox must leave the form in the very same state.
+  const resetAddProductForm = () => {
+    // Any photo still being prepared belongs to the product just saved.
+    photoPrepSeq.current.photo += 1;
+    setForm({ name:"", categoryKey:"", sizeRun:[], photo:"", photoUrl:null, photoBlob:null, photoSourceBlob:null, photoMasterFile:null, hubs:["hub1"], stockPrice:"", retailPrice:"", hasShoeBoxOption:true, printedBarcode:null, printedBarcodeAuto:false });
+    setShoeboxTouched(false);
+    setRecvQtys({});
+    setSaveAttempted(false);
+    setIntake(null);
+    setCategoryChosen(false); // next Add Product starts at "what is it?" again
+    // Keep the receiving location — an admin loading a delivery adds several
+    // products into the SAME location in a row; re-picking it each time was
+    // pure friction and a mis-pick risk.
+    setShowAdd(false);
+  };
+  // Drafts THIS screen handed to the outbox (so their stock follow-up is
+  // offered here, once, the way the old save offered it).
+  const acceptedDraftKeys = useRef(new Set());
+  useEffect(() => { startProductOutbox(); }, []);
+  // A refused draft goes back into the form with every field it had.
+  const fixDraft = (key) => {
+    const d = productOutbox.takeBack(key);
+    if (!d || !d.extras) return;
+    const f = { ...d.extras.form };
+    // A preview made in an earlier visit points at nothing now: make it again.
+    if (f.photoBlob && (!f.photoUrl || /^blob:/.test(f.photoUrl))) { try { f.photoUrl = URL.createObjectURL(f.photoBlob); } catch { f.photoUrl = null; } }
+    photoPrepSeq.current.photo += 1;
+    setForm(f);
+    setRecvQtys(d.extras.recvQtys || {});
+    if (d.extras.recvLoc) setRecvLoc(d.extras.recvLoc);
+    setIntake(d.extras.intake || null);
+    setSaveAttempted(false);
+    setCategoryChosen(true);
+    setShowAdd(true);
+    try { window.scrollTo({ top: 0 }); } catch { /* no window */ }
+  };
+  // Stock that arrived with a new product: the same two follow-ups the old
+  // save opened (distribute from Central; print labels), from the saved row.
+  const openReceivedFollowUp = (d) => {
+    const r = d && d.result;
+    if (!r || !r.received || !r.received.length) return;
+    const product = products.find((x) => x.id === r.productId) || { id: r.productId, name: r.name, sizes: r.sizes, photoUrl: null };
+    setLastReceived({ productId: r.productId, productName: r.name, photoUrl: product.photoUrl ?? null, items: r.received });
+    setDistribUsesPrintedBarcode(!!r.printedBarcode);
+    if (r.recvLoc === "central") setDistribProduct(product);
+    else if (!r.printedBarcode) setPrintOpen(true);
+  };
+  const openReceivedRef = useRef(openReceivedFollowUp);
+  useLayoutEffect(() => { openReceivedRef.current = openReceivedFollowUp; });
+  // …and opened by itself, as before, when the product lands while nobody is
+  // in the middle of adding the next one.
+  const formBusyRef = useRef(false);
+  useLayoutEffect(() => { formBusyRef.current = showAdd || !!distribProduct || printOpen; });
+  useEffect(() => productOutbox.subscribe(() => {
+    for (const d of productOutbox.getSnapshot()) {
+      if (!d.result || !acceptedDraftKeys.current.has(d.key)) continue;
+      acceptedDraftKeys.current.delete(d.key);
+      if (!formBusyRef.current && d.result.received && d.result.received.length) openReceivedRef.current(d);
+    }
+  }), []);
+  const fixDraftRef = useRef(fixDraft);
+  useLayoutEffect(() => { fixDraftRef.current = fixDraft; });
+  const onFixDraft = useCallback((key) => fixDraftRef.current(key), []);
+  const onDraftReceived = useCallback((d) => openReceivedRef.current(d), []);
+
   const addProduct = addProductGuard.current;
   const addProductOnce = async () => {
     setSaveAttempted(true);
@@ -6853,6 +6922,20 @@ function AdminView({ products, orders, onExit }) {
         }),
         by: auth.currentUser?.uid ?? null,
       });
+    }
+    // ── THE SERVER FINISHES IT (Junid, 1 Dec 2026) ─────────────────────────
+    // With the switch on, the product is handed to the outbox — kept on this
+    // device, sent to the createProduct function in the background, retried
+    // until it lands — and the form is free NOW. Everything above (the
+    // checks, the duplicate question) has already run exactly as before. With
+    // the switch off, or when the function is not there, the save below runs
+    // unchanged. See src/createProduct/.
+    if (serverCreateProductOn()) {
+      const accepted = acceptProductDraft({ form, recvQtys, recvLoc, intake, needsSources: photoGuide?.kind === "footwear" });
+      if (!accepted.ok) { alert(accepted.message); return; }
+      acceptedDraftKeys.current.add(accepted.key);
+      resetAddProductForm();
+      return;
     }
     setSaving(true);
     try {
@@ -7289,18 +7372,7 @@ function AdminView({ products, orders, onExit }) {
         console.warn("opening-stock receive failed:", recErr);
       }
 
-      // Any photo still being prepared belongs to the product just saved.
-      photoPrepSeq.current.photo += 1;
-      setForm({ name:"", categoryKey:"", sizeRun:[], photo:"", photoUrl:null, photoBlob:null, photoSourceBlob:null, photoMasterFile:null, hubs:["hub1"], stockPrice:"", retailPrice:"", hasShoeBoxOption:true, printedBarcode:null, printedBarcodeAuto:false });
-      setShoeboxTouched(false);
-      setRecvQtys({});
-      setSaveAttempted(false);
-      setIntake(null);
-      setCategoryChosen(false); // next Add Product starts at "what is it?" again
-      // Keep the receiving location — an admin loading a delivery adds several
-      // products into the SAME location in a row; re-picking it each time was
-      // pure friction and a mis-pick risk.
-      setShowAdd(false);
+      resetAddProductForm();
     } catch (err) {
       console.error("addProduct failed:", err);
       // Never the bare "please try again" — that swallowed the real error and
@@ -7381,6 +7453,18 @@ function AdminView({ products, orders, onExit }) {
       return true;
     });
   }, [products, productSearch, typeFilter]);
+
+  // THE LIST'S ROWS, BUILT ONCE PER LIST — not once per keystroke. Every tap
+  // and letter in the Add Product form is state on this component, and the
+  // list under the form is every product in the tab (1,000+): rebuilding it
+  // each time was the lag on picking a category (measured 2 Dec 2026: ~90 ms
+  // of script per tap at 4x CPU, almost all of it these rows). The same
+  // elements are handed back until the list itself changes, so React skips
+  // them outright.
+  const productRows = useMemo(
+    () => filteredProducts.map(p => <AdminProductRow key={p.id} product={p} />),
+    [filteredProducts],
+  );
 
   // Category tabs above the list: the four real top-levels (from TOP_CATEGORIES,
   // so a future category appears automatically), plus an "Uncategorized" tab that
@@ -7637,6 +7721,9 @@ function AdminView({ products, orders, onExit }) {
         })}
       </div>
 
+      {/* Products the form has handed over and the server is finishing. */}
+      <SavingProductsList onFix={onFixDraft} onReceived={onDraftReceived} />
+
       {/* PRODUCT SEARCH BAR (Phase 12A) */}
       <div style={{ marginBottom:14 }}>
         <input
@@ -7657,7 +7744,7 @@ function AdminView({ products, orders, onExit }) {
           </div>
         )}
         <div style={isWide ? { display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(320px, 1fr))", gap:10, alignItems:"start" } : undefined}>
-          {filteredProducts.map(p => <AdminProductRow key={p.id} product={p} />)}
+          {productRows}
         </div>
       </div>
       <div style={{ height:20 }}/>

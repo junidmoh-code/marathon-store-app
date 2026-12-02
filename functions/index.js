@@ -4438,6 +4438,14 @@ exports.setProductType = require("./productType/setProductType.js").setProductTy
 //   firebase deploy --only functions:setProductName
 exports.setProductName = require("./productType/setProductName.js").setProductName;
 
+// ─── ADD PRODUCT, FINISHED ON THE SERVER — createProduct ─────────────────────
+// The phone sends one small payload and is free at once; this reserves the
+// SKU and barcodes, builds the record with the form's own builder, and writes
+// the product, its barcodes and its opening stock in one atomic update.
+// Idempotent on the phone's key. See functions/createProduct/createProduct.js.
+//   firebase deploy --only functions:createProduct
+exports.createProduct = require("./createProduct/createProduct.js").createProduct;
+
 // ─── SHOPIFY PUBLISHING — mediaHashClaim (the wrong-photo guard) ─────────────
 // Every new publishing photo/video is hashed on the phone and claimed here
 // before upload; an exact file already on a DIFFERENT product is refused and
