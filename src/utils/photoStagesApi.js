@@ -48,7 +48,9 @@ export function makePhotoStagesApi({ call, uid = uidNow, storage = () => (typeof
       try { storage()?.setItem(keyFor(uid()), JSON.stringify(clean)); } catch { /* private mode: the server copy remains */ }
       // What the server said before this save is out of date now (and again once the save has landed).
       cached = null;
-      saving = saving.then(() => call({ action: "set", config: clean })).catch(() => {}).then(() => { cached = null; });
+      // (Sent only while the SAME person is signed in: a save that waited is never written to the next account.)
+      const owner = uid();
+      saving = saving.then(() => (uid() === owner ? call({ action: "set", config: clean }) : null)).catch(() => {}).then(() => { cached = null; });
       return clean;
     },
   };

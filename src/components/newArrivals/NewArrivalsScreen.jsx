@@ -313,7 +313,7 @@ function Photos({ item, tab, stats, live, busy, h }) {
           ))}
         </div>
       )}
-      {gens.length > 1 && total && <div data-testid="gen-total" style={{ color: GRAY, fontSize: 11, marginTop: 6 }}>{gens.length} photos · {total}</div>}
+      {all.length > 1 && total && <div data-testid="gen-total" style={{ color: GRAY, fontSize: 11, marginTop: 6 }}>{all.length} photos · {total}</div>}
     </>
   );
 }

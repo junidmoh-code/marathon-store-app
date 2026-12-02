@@ -364,3 +364,15 @@ describe("review fixes (CodeRabbit, PR #1056)", () => {
     expect(gets).toBe(2); // asked afresh after the save
   });
 });
+
+it("a save that waited is never written to the next signed-in account (CodeRabbit, PR #1056)", async () => {
+  const sets = []; let who = "u1"; let release;
+  const api = makePhotoStagesApi({ call: async (d) => { if (d.action === "set") { sets.push(who); if (sets.length === 1) await new Promise((res) => { release = res; }); } return {}; }, uid: () => who, storage: () => null });
+  api.save(order(["gemini", "ironing", "ghost"]));
+  api.save(order(["ghost", "gemini", "ironing"]));
+  await act(async () => {});
+  who = "u2";
+  release();
+  await act(async () => {}); await act(async () => {});
+  expect(sets).toEqual(["u1"]);
+});
