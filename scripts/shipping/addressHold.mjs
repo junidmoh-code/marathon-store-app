@@ -24,6 +24,11 @@
 //                   --as-is confirms the address exactly as it stands) clears the hold and hands a packed order back to
 //                   the ship step (the POS Retry). Jamie's brain can run the same command once the customer answers.
 //
+//   the POS          Online Orders → a "Packed, courier not booked: address check" order → Confirm address (Junid and
+//                    the online packer, Yusuf): the POS callable onlineAddressConfirm checks who is asking and queues
+//                    shipping_recon/addressConfirmRequests/<key>; the fast-ship listener on the Mac mini applies it
+//                    through confirmAddress() below (addressConfirmRequests.mjs), so the POS and the CLI are ONE path.
+//
 //   node scripts/shipping/addressHold.mjs --status <key>      what the gate says about one order (read only)
 //   node scripts/shipping/addressHold.mjs --scan [--days 5]   every booking of the last N days the gate would
 //                                                             have held (read only; today's wrong-booking audit)
@@ -125,7 +130,7 @@ export function askText(order, hold, key = "") {
 export function junidText(order, hold, key) {
   const n = orderNo(order, key);
   const what = hold.state !== "asking" ? "A person needs to look (no customer message)." : hold.askError ? `The customer was NOT asked (${hold.askError}): call or email them.` : "Customer asked on WhatsApp which is right.";
-  return `${n}: Courier Guy NOT booked, address held: ${hold.why}. ${what} Fix: node scripts/shipping/addressHold.mjs --confirm ${key} --zip <code> (or --as-is).`;
+  return `${n}: Courier Guy NOT booked, address held: ${hold.why}. ${what} Fix on the POS: Online Orders → open ${n} → Confirm address (Book as written, or fix the code/town).`;
 }
 
 /** Queue one WhatsApp through Jamie. → the outbox id (number) | null. */
@@ -154,6 +159,19 @@ export function holdLine(text, ref, { append = appendQuietHeld } = {}) {
 export const MAX_ASK_REFUSALS = 3;
 
 /**
+ * A transaction that survives the cold-null trap (the POS functions' txn, onlineLineUnavailable.js): the SDK runs the
+ * update function first on its LOCAL cache, which is null for a path no listener holds, and an update function that
+ * returns undefined on that null ABORTS without ever asking the server. That is why the sweep below never asked about
+ * a hold raised after the process started (2 Dec 2026: #2778, #2784 and #2823 looped "not asked yet" every 5 minutes for
+ * a day; the 29 Nov holds only went out on a restart). The node is read first and a null is judged against that read;
+ * the server then re-runs the function with the real value if it differs. → the transaction result
+ */
+export async function freshTransaction(ref, decide) {
+  const pre = (await ref.get()).val();
+  return ref.transaction((raw) => decide(raw === null ? pre : raw));
+}
+
+/**
  * Every open hold not yet asked: the customer's ONE WhatsApp and Junid's ONE line. askedAt is claimed in a transaction
  * BEFORE the send (a crash can lose a question, never send it twice); a refused send releases it for the next pass.
  * → [{ key, asked, outboxId, junid }]
@@ -172,7 +190,7 @@ export async function sweepAddressHolds({ db, queue = jimmyQueue(), holdForJunid
       const holdRef = db.ref(`online_orders/${key}/shipping/addressHold`);
       // 1. The customer's ONE question (asking holds only), claimed before the send.
       if (hold.state === "asking" && !hold.askedAt && !hold.askError?.startsWith?.("no customer phone")) {
-        const claim = await holdRef.transaction((cur) => (cur && cur.sig === hold.sig && !cur.askedAt ? { ...cur, askedAt: at } : undefined));
+        const claim = await freshTransaction(holdRef, (cur) => (cur && cur.sig === hold.sig && !cur.askedAt ? { ...cur, askedAt: at } : undefined));
         if (claim?.committed) {
           const phone = str(order?.customer?.phone || order?.shipping?.address?.phone || order?.exchange?.contactPhone);
           const text = askText(order, hold, key);
@@ -195,7 +213,7 @@ export async function sweepAddressHolds({ db, queue = jimmyQueue(), holdForJunid
       // 2. Junid's ONE line (once the question went, or could not), retried until it is queued.
       const fresh = (await holdRef.get()).val() ?? hold;
       if (!fresh.junidAt && (fresh.state !== "asking" || fresh.askedAt)) {
-        const claim = await holdRef.transaction((cur) => (cur && cur.sig === hold.sig && !cur.junidAt ? { ...cur, junidAt: at } : undefined));
+        const claim = await freshTransaction(holdRef, (cur) => (cur && cur.sig === hold.sig && !cur.junidAt ? { ...cur, junidAt: at } : undefined));
         if (claim?.committed) {
           const line = junidText(order, fresh, key);
           // JUNID'S QUIET RULE (26 Nov 2026): held for Fable's daily review, not queued to Junid's WhatsApp.

@@ -39,9 +39,21 @@ const FAIR_KM = 80;
 
 const str = (v) => String(v ?? "").trim();
 
-/** Lower case, no accents, letters and digits only, single spaces. Pure. */
+// Unicode "small capital" letters (ᴋᴇᴍᴘᴛᴏɴ ᴘᴀʀᴋ, #2784, 1 Dec 2026): phone keyboards and "fancy text" apps type them, and
+// Unicode gives them NO compatibility mapping (NFKC/NFKD leave ᴋ as ᴋ), so they need their own map to plain letters.
+const SMALL_CAPS = Object.freeze({
+  "ᴀ": "a", "ʙ": "b", "ᴄ": "c", "ᴅ": "d", "ᴇ": "e", "ꜰ": "f", "ɢ": "g", "ʜ": "h", "ɪ": "i", "ᴊ": "j", "ᴋ": "k", "ʟ": "l", "ᴍ": "m",
+  "ɴ": "n", "ᴏ": "o", "ᴘ": "p", "ǫ": "q", "ʀ": "r", "ꜱ": "s", "ᴛ": "t", "ᴜ": "u", "ᴠ": "v", "ᴡ": "w", "ʏ": "y", "ᴢ": "z",
+});
+const SMALL_CAPS_RE = new RegExp(`[${Object.keys(SMALL_CAPS).join("")}]`, "gu");
+
+/**
+ * Lower case, no accents, letters and digits only, single spaces. Pure.
+ * NFKC first folds compatibility forms (full-width Ｋｅｍｐｔｏｎ, 𝐊𝐞𝐦𝐩𝐭𝐨𝐧 mathematical letters, ligatures) to plain ones;
+ * the small-caps map covers the letters NFKC leaves alone; NFKD then splits accents off so they can be dropped.
+ */
 export function norm(s) {
-  return str(s).normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ").replace(/['’`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  return str(s).normalize("NFKC").replace(SMALL_CAPS_RE, (c) => SMALL_CAPS[c]).normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ").replace(/['’`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 // Words that name no place on their own (a street line is full of them).
@@ -70,6 +82,10 @@ export const ALIASES = {
   "buffalo city": ["east london"], mangaung: ["bloemfontein"], bloem: ["bloemfontein"], emfuleni: ["vereeniging", "vanderbijlpark"],
   kwadukuza: ["stanger"], "city of cape town": ["cape town"], cpt: ["cape town"], polokwane: ["pietersburg"], mokopane: ["potgietersrus"],
   "bela bela": ["warmbaths"], modimolle: ["nylstroom"], musina: ["messina"], lephalale: ["ellisras"], mookgophong: ["naboomspruit"],
+  // A TOWNSHIP over the Post Office towns it is made of (#2823, 1 Dec 2026: "205b Njongo Street, Zola 3, Soweto, 1868"
+  // was held although Zola is Soweto: the Post Office files Zola/Zondi under the town KwaXuma, never "Soweto"). Lenasia,
+  // Eldorado Park, Ennerdale and Orange Farm share the 18xx codes but are not Soweto, so they are not listed.
+  soweto: ["soweto", "kwaxuma", "orlando", "dobsonville", "pimville", "tshiawelo", "protea glen", "meadowlands", "diepkloof", "naledi", "dube"],
 };
 
 let INDEX = null;
@@ -111,11 +127,35 @@ export function index() {
     }
   }
   const codePts = new Map(); // code → [{lat,lng}]
+  // Hand-checked corrections (data/sa-code-point-fixes.tsv): a code whose GeoNames point is a namesake far away (1868
+  // Zola/Zondi, Soweto, was put near Pretoria North; 2770 Delareyville near Zeerust; 2420 at Standerton). A fixed code's
+  // GeoNames points are dropped and the corrected one used instead (its place names are still read).
+  const fixed = new Map();
+  for (const [code, lat, lng] of tsv("sa-code-point-fixes.tsv")) {
+    const p = { lat: Number(lat), lng: Number(lng) };
+    if (/^\d{4}$/.test(code) && Number.isFinite(p.lat) && Number.isFinite(p.lng)) fixed.set(code, p);
+  }
+  for (const [code, p] of fixed) codePts.set(code, [p]);
   for (const [code, name, lat, lng] of tsv("sa-postcode-points.tsv")) {
     const p = { lat: Number(lat), lng: Number(lng) };
     if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) continue;
-    let a = codePts.get(code); if (!a) codePts.set(code, (a = [])); a.push(p);
+    if (!fixed.has(code)) { let a = codePts.get(code); if (!a) codePts.set(code, (a = [])); a.push(p); }
     for (const f of nameForms(name)) { addTo(codeNames, code, f); addTo(nameCodes, f, code); }
+  }
+  // Places neither table knows, or knows at the wrong point (data/sa-places-extra.tsv, each row sourced): their own map
+  // point, and the code(s) they are officially filed under when that is certain (Thaba-Kgwali is Grootvlei's official
+  // name, 2420). A place with a point but no code is judged by distance alone, like any other "near" place.
+  const placePoints = new Map(); // form → [{lat,lng}]
+  for (const [names, codes, lat, lng] of tsv("sa-places-extra.tsv")) {
+    const p = { lat: Number(lat), lng: Number(lng) };
+    const cs = str(codes).split(",").map(str).filter((c) => /^\d{4}$/.test(c));
+    for (const nm of str(names).split("|")) {
+      for (const f of nameForms(nm)) {
+        if (!nameCodes.has(f)) nameCodes.set(f, new Set());
+        for (const c of cs) { addTo(codeNames, c, f); addTo(nameCodes, f, c); }
+        if (Number.isFinite(p.lat) && Number.isFinite(p.lng)) { let a = placePoints.get(f); if (!a) placePoints.set(f, (a = [])); a.push(p); }
+      }
+    }
   }
   // Metro / new names: the codes of every town they cover.
   // Only the codes the Post Office files under that TOWN: a suburb elsewhere that shares the name (a "Kloof" or a
@@ -155,7 +195,7 @@ export function index() {
     for (const t of codeTowns.get(code) ?? []) for (const c of townCodes.get(norm(t)) ?? []) if (c !== code && c.slice(0, 2) === code.slice(0, 2) && own.has(c)) near.push(...codePoint.get(c));
     if (near.length) codePoint.set(code, [medianPoint(near)]);
   }
-  INDEX = { codeNames, nameCodes, codeBases, codeTowns, codePoint };
+  INDEX = { codeNames, nameCodes, codeBases, codeTowns, codePoint, placePoints };
   return INDEX;
 }
 
@@ -235,7 +275,7 @@ export function codesOf(form, limit = 3) {
  *   | { ok: false, kind: "bad_code" | "unknown_code" | "mismatch" | "unmatched" | "province", why, code, zipSays, addressSays }
  */
 export function checkAddress(address) {
-  const { codeNames, codePoint, nameCodes } = index();
+  const { codeNames, codePoint, nameCodes, placePoints } = index();
   const p = addressParts(address);
   const code = postalCode(p.code);
   const typedArea = [p.suburb, p.city].filter(Boolean).join(", ") || p.street;
@@ -250,7 +290,8 @@ export function checkAddress(address) {
     const codes = nameCodes.get(m.form) ?? new Set();
     if (codes.has(code)) return { ...m, how: "listed", km: 0 };
     let best = null;
-    for (const z of Z) for (const c of codes) for (const q of codePoint.get(c) ?? []) { const d = kmBetween(z, q); if (!best || d < best.km) best = { km: d, point: q }; }
+    const pts = [...[...codes].flatMap((c) => codePoint.get(c) ?? []), ...(placePoints.get(m.form) ?? [])];
+    for (const z of Z) for (const q of pts) { const d = kmBetween(z, q); if (!best || d < best.km) best = { km: d, point: q }; }
     return { ...m, how: best && best.km <= NEAR_KM ? "near" : "far", km: best ? Math.round(best.km) : null, point: best?.point ?? null };
   };
   const subJ = placesIn(p.suburb).map(judge);

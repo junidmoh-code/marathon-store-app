@@ -109,6 +109,44 @@ describe("the ONE question and Junid's line", () => {
   });
 });
 
+// The Admin SDK runs a transaction's update function FIRST on its local cache, which is null for a path no listener
+// holds; an update function that returns undefined there aborts without asking the server. fakeDb hands the function
+// the real value, so this wrapper adds the SDK's first null guess (2 Dec 2026: the sweep never asked #2778/#2784/#2823).
+const coldDb = (db) => ({
+  ...db,
+  ref: (path) => {
+    const r = db.ref(path);
+    return { ...r, transaction: async (fn) => (fn(null) === undefined ? { committed: false, snapshot: { val: () => null } } : r.transaction(fn)) };
+  },
+});
+
+describe("the sweep under a cold cache (2 Dec 2026)", () => {
+  it("a hold raised after the process started is still asked about, once, and Junid's line still held, once", async () => {
+    const g = addressGate(ORDER());
+    const inner = fakeDb({ online_orders: { 19024021749909: ORDER({ addressHold: { ...g.hold, at: 1 } }) }, shipping_recon: { addressHolds: { 19024021749909: { at: 1, state: "asking" } } } });
+    const db = coldDb(inner);
+    const sent = [];
+    const held = [];
+    const queue = async (args) => { sent.push(args); return 200 + sent.length; };
+    const holdForJunid = async (text) => { held.push(text); return 0; };
+    const out = await sweepAddressHolds({ db, queue, holdForJunid, now: () => 5 });
+    expect(out).toEqual([{ key: "19024021749909", asked: true, outboxId: 201, junid: true }]);
+    expect(inner.root.online_orders["19024021749909"].shipping.addressHold).toMatchObject({ askedAt: 5, junidAt: 5 });
+    await sweepAddressHolds({ db, queue, holdForJunid, now: () => 9 });
+    expect(sent).toHaveLength(1);
+    expect(held).toHaveLength(1);
+  });
+
+  it("Junid's line points at the POS Confirm address, not a CLI", async () => {
+    const g = addressGate(ORDER());
+    const db = fakeDb({ online_orders: { 19024021749909: ORDER({ addressHold: { ...g.hold, at: 1 } }) }, shipping_recon: { addressHolds: { 19024021749909: { at: 1 } } } });
+    const held = [];
+    await sweepAddressHolds({ db, queue: async () => 7, holdForJunid: async (t) => { held.push(t); return 0; }, now: () => 5 });
+    expect(held[0]).toMatch(/Fix on the POS: Online Orders → open #2316 → Confirm address/);
+    expect(held[0]).not.toMatch(/node scripts/);
+  });
+});
+
 describe("the answer: confirmAddress", () => {
   it("--zip 4031 fixes the address, clears the hold and hands the packed order back to the ship step", async () => {
     const g = addressGate(ORDER());

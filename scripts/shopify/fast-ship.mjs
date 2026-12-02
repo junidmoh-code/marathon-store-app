@@ -33,6 +33,7 @@ import { ONLINE_ORDERS_PATH, ORDER_STATUS } from "../../src/utils/onlineOrders.j
 import { createCourierClient } from "../shipping/courier-client.mjs";
 import { sweepUnknownBookings } from "../shipping/unknownBooking.mjs";
 import { sweepAddressHolds } from "../shipping/addressHold.mjs";
+import { applyConfirmRequest, listenForConfirmRequests } from "../shipping/addressConfirmRequests.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LOG_DIR = join(resolve(HERE, "../.."), "logs");
@@ -112,12 +113,21 @@ if (BENCH) {
   };
   setTimeout(sweepHolds, 45_000);
   setInterval(sweepHolds, 5 * 60_000);
+  // CONFIRM ADDRESS FROM THE POS (Junid, 2 Dec 2026): Junid or the online packer taps "Book as written" / "Fix the
+  // code/town" on a held order; the POS callable queues it and THIS applies it through confirmAddress() (the CLI's own
+  // path). A packed order handed back goes pending and the listener above books it — no CLI, no restart.
+  const stopConfirms = listenForConfirmRequests(liveDb, (key) => applyConfirmRequest(liveDb, key, { log, now: () => Date.now() }), {
+    log,
+    onCancel: (err) => { log(`✗ address-confirm listener cancelled (${String(err?.message || err).slice(0, 200)}) — exiting; launchd restarts it`); process.exit(1); },
+  });
+  log("address-confirm listener on (shipping_recon/addressConfirmRequests)");
   let stopping = false;
   for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.on(sig, async () => {
       if (stopping) return;
       stopping = true;
       stop();
+      stopConfirms();
       // Let an order already being shipped finish (a booking half-recorded is the one thing worth waiting for).
       const t = setTimeout(() => process.exit(0), 45_000);
       t.unref?.();
