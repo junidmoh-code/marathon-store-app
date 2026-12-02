@@ -1,7 +1,8 @@
 // The address gate's order side (Junid, 24 Nov 2026): the gate in bookShipment, the hold, the ONE question, the answer.
 import { describe, it, expect } from "vitest";
 import { bookShipment } from "./bookShipment.mjs";
-import { addressGate, lockerGate, askText, sweepAddressHolds, confirmAddress } from "./addressHold.mjs";
+import { addressGate, lockerGate, askText, sweepAddressHolds, confirmAddress, confirmedFor } from "./addressHold.mjs";
+import { legacyFingerprint, addressFingerprint } from "./addressCheck.mjs";
 import { fakeDb } from "./fakeDb.testutil.mjs";
 
 const BAD = { name: "Mpilo Ndwandwe", address1: "BB 1112 Zibhebhu Avenue", address2: "Umlazi", city: "Umlazi BB, eThekwini", province: "KwaZulu-Natal", zip: "1475", country: "South Africa", phone: "0682705674" };
@@ -183,5 +184,14 @@ describe("the answer: confirmAddress", () => {
     const ok = await confirmAddress(db, "19024021749909", { asIs: true, now: 3 });
     expect(ok).toMatchObject({ ok: true, cleared: false });
     expect(addressGate(db.root.online_orders["19024021749909"])).toBeNull();
+  });
+});
+
+describe("a confirmation signed before the small-caps map (2 Dec 2026)", () => {
+  it("still counts for the same small-caps address", () => {
+    const a = { address1: "ɴᴏ 23 ʙᴀꜰᴀᴅɪ ꜱᴛʀᴇᴇᴛ", address2: "ʜᴏᴜꜱᴇ", city: "ᴋᴇᴍᴘᴛᴏɴᴘᴀʀᴋ", province: "Gauteng", zip: "1619" };
+    expect(legacyFingerprint(a)).not.toBe(addressFingerprint(a));
+    expect(confirmedFor({ shipping: { address: a, addressHold: { state: "confirmed", sig: legacyFingerprint(a) } } })).toBe(true);
+    expect(confirmedFor({ shipping: { address: { ...a, zip: "4001" }, addressHold: { state: "confirmed", sig: legacyFingerprint(a) } } })).toBe(false);
   });
 });

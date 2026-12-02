@@ -22,6 +22,8 @@ import { assertSafeSegment } from "../../src/utils/sizeKey.js";
 export const REQUESTS = "shipping_recon/addressConfirmRequests";
 export const CLAIM_STALE_MS = 2 * 60_000;
 export const MAX_TRIES = 3;
+export const APPLY_TIMEOUT_MS = 60_000;
+export const HOLD_PREFIX = "address check: ";
 const str = (v) => String(v ?? "").trim();
 const FIELD_MAX = 80;
 
@@ -69,29 +71,41 @@ export async function applyConfirmRequest(db, key, { now = () => Date.now(), log
   const tx = await freshTransaction(reqRef, (cur) => {
     if (!cur || typeof cur !== "object") return undefined;
     if (cur.state === "applying" && at - (Number(cur.claimedAt) || 0) < CLAIM_STALE_MS) return undefined;
+    // Claimed MAX_TRIES times already (a process that died mid-apply each time): taken once more only to give up.
     claimed = { ...cur, state: "applying", claimedAt: at, tries: (Number(cur.tries) || 0) + 1 };
     return claimed;
   });
   if (!tx?.committed) return { key, state: "skipped", why: "already being applied, or gone" };
   const req = tx.snapshot?.val?.() ?? claimed;
   // No order under that key: the request is dropped, and nothing is written under online_orders (never a stray node).
-  if ((await db.ref(`online_orders/${key}/status`).get()).val() == null) {
+  const status = (await db.ref(`online_orders/${key}/status`).get()).val();
+  if (status == null) {
     await reqRef.remove();
     log(`  ✎ ${key}: address confirm dropped — no such order`);
     return { key, state: "refused", why: "no such order" };
   }
   const orderRef = db.ref(`online_orders/${key}/shipping/addressConfirm`);
-  const read = readRequest(req);
-  if (read.why) {
-    const out = outcomeOf({ ok: false, why: read.why }, req, at);
-    await orderRef.set(out);
+  const refuse = async (why) => {
+    await orderRef.set(outcomeOf({ ok: false, why }, req, at));
     await reqRef.remove();
-    log(`  ✎ ${key}: address confirm refused — ${read.why}`);
-    return { key, state: "refused", why: read.why };
-  }
+    log(`  ✎ ${key}: address confirm refused — ${why}`);
+    return { key, state: "refused", why };
+  };
+  // Still waiting on the address check NOW (architect review, #1054): a request that sat while the order was booked or
+  // moved on never rewrites the address of an order that is no longer held.
+  const [fulfilState, courierError] = await Promise.all([db.ref(`online_orders/${key}/fulfilState`).get(), db.ref(`online_orders/${key}/courierError`).get()]).then((s) => s.map((x) => x.val()));
+  if (!(status === "packed" && fulfilState === "courier_failed" && String(courierError ?? "").startsWith(HOLD_PREFIX))) return refuse("this order is not waiting on the address check any more");
+  if ((Number(req.tries) || 0) > MAX_TRIES) return refuse(`could not be applied after ${MAX_TRIES} tries; try again or tell Junid`);
+  const read = readRequest(req);
+  if (read.why) return refuse(read.why);
   let res;
   try {
-    res = await confirm(db, key, { ...read.opts, now: at });
+    // A hung database call never freezes the queue behind it: it fails like any other error after APPLY_TIMEOUT_MS.
+    let timer;
+    res = await Promise.race([
+      confirm(db, key, { ...read.opts, now: at }),
+      new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(`no answer in ${APPLY_TIMEOUT_MS / 1000} s`)), APPLY_TIMEOUT_MS); timer.unref?.(); }),
+    ]).finally(() => clearTimeout(timer));
   } catch (e) {
     const why = String(e?.message || e).slice(0, 200);
     if ((Number(req.tries) || 0) >= MAX_TRIES) {

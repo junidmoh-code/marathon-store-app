@@ -87,6 +87,21 @@ describe("applyConfirmRequest", () => {
     expect(db.root.shipping_recon.addressConfirmRequests?.["123"] ?? null).toBeNull();
   });
 
+  it("an order that moved on while the request waited is never rewritten (re-checked at apply time)", async () => {
+    const db = dbWith({ asIs: false, city: "Ngwaritsi", by: "junid", state: "queued" }, { ...held(), fulfilState: "done", courierError: null });
+    expect((await applyConfirmRequest(db, KEY, { now: () => 5 })).state).toBe("refused");
+    expect(order(db).shipping.address.city).toBe("Polokwane");
+    expect(order(db).shipping.addressConfirm).toMatchObject({ state: "refused", why: expect.stringMatching(/not waiting on the address check/) });
+  });
+
+  it("a request claimed more than MAX_TRIES times (a process dying mid-apply) is given up at the claim, never applied again", async () => {
+    let calls = 0;
+    const db = dbWith({ asIs: true, by: "junid", state: "applying", claimedAt: 0, tries: MAX_TRIES });
+    expect((await applyConfirmRequest(db, KEY, { now: () => CLAIM_STALE_MS + 1, confirm: async () => { calls++; return { ok: true }; } })).state).toBe("refused");
+    expect(calls).toBe(0);
+    expect(db.root.shipping_recon.addressConfirmRequests?.[KEY] ?? null).toBeNull();
+  });
+
   it("an unsafe key is never read or written", async () => {
     const db = fakeDb({});
     expect((await applyConfirmRequest(db, "../users", {})).state).toBe("skipped");

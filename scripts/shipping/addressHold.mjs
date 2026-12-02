@@ -37,7 +37,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { checkAddress, checkLockerArea, addressFingerprint, addressParts, LOCKER_AREA_KM } from "./addressCheck.mjs";
+import { checkAddress, checkLockerArea, addressFingerprint, legacyFingerprint, addressParts, LOCKER_AREA_KM } from "./addressCheck.mjs";
 import { assertSafeSegment } from "../../src/utils/sizeKey.js";
 import { appendQuietHeld } from "../lib/quietHeld.mjs";
 
@@ -51,7 +51,8 @@ const orderNo = (order, key) => str(order?.orderNumber ? `#${order.orderNumber}`
 /** A confirmation for THIS exact address (a person or the customer said it is right as it stands)? Pure. */
 export function confirmedFor(order) {
   const h = order?.shipping?.addressHold;
-  return !!h && h.state === "confirmed" && h.sig === addressFingerprint(rawAddress(order));
+  // A confirmation signed before the small-caps map (2 Dec 2026) is still that same address.
+  return !!h && h.state === "confirmed" && (h.sig === addressFingerprint(rawAddress(order)) || h.sig === legacyFingerprint(rawAddress(order)));
 }
 
 /**

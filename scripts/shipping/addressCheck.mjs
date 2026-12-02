@@ -43,7 +43,7 @@ const str = (v) => String(v ?? "").trim();
 // Unicode gives them NO compatibility mapping (NFKC/NFKD leave ᴋ as ᴋ), so they need their own map to plain letters.
 const SMALL_CAPS = Object.freeze({
   "ᴀ": "a", "ʙ": "b", "ᴄ": "c", "ᴅ": "d", "ᴇ": "e", "ꜰ": "f", "ɢ": "g", "ʜ": "h", "ɪ": "i", "ᴊ": "j", "ᴋ": "k", "ʟ": "l", "ᴍ": "m",
-  "ɴ": "n", "ᴏ": "o", "ᴘ": "p", "ǫ": "q", "ʀ": "r", "ꜱ": "s", "ᴛ": "t", "ᴜ": "u", "ᴠ": "v", "ᴡ": "w", "ʏ": "y", "ᴢ": "z",
+  "ɴ": "n", "ᴏ": "o", "ᴘ": "p", "ꞯ": "q", "ʀ": "r", "ꜱ": "s", "ᴛ": "t", "ᴜ": "u", "ᴠ": "v", "ᴡ": "w", "ʏ": "y", "ᴢ": "z",
 });
 const SMALL_CAPS_RE = new RegExp(`[${Object.keys(SMALL_CAPS).join("")}]`, "gu");
 
@@ -414,4 +414,11 @@ export function checkLockerArea(locker, check, { maxKm = LOCKER_AREA_KM } = {}) 
 export function addressFingerprint(address) {
   const p = addressParts(address);
   return [p.street, p.suburb, p.city, p.zone, postalCode(p.code) || p.code].map(norm).join("|");
+}
+
+/** The fingerprint as it was written before 2 Dec 2026 (no small-caps map): a hold confirmed then still counts. Pure. */
+export function legacyFingerprint(address) {
+  const old = (s) => str(s).normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ").replace(/['’`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const p = addressParts(address);
+  return [p.street, p.suburb, p.city, p.zone, postalCode(p.code) || p.code].map(old).join("|");
 }
