@@ -8,11 +8,11 @@ import crypto from "node:crypto";
 import sharp from "sharp";
 import {
   FRAME_SAFE_BOTTOM, FRAME_REFS, safeBottomFor, headroomPromptLine, CRISP_PROMPT_LINE, crisp, isCrisp, productBox,
-  extendForHeadroom, finishForFrame, fitSpecToHeadroom, fitBoxToHeadroom, productOnly, standAtBottom, CLAHE_MAX_W,
+  extendForHeadroom, finishForFrame, fitSpecToHeadroom, fitBoxToHeadroom, productOnly, standAtBottom, CLAHE_MAX_PIXELS,
 } from "../lib/frame-headroom.mjs";
 
 // Change this only together with FRAME_HEADROOM_SHA256 in marathon-photo-service test/frame-headroom.test.ts.
-const FRAME_HEADROOM_SHA256 = "0d3ca41dabc2ed507c91bc54e2e2fcb141799c1780ed4a8accaf3f7ce566088d";
+const FRAME_HEADROOM_SHA256 = "be59fcea2fa12421c582d25d9c26132e417aaf7902dffe07ba2d459af04ce88f";
 
 test("the shared file is byte for byte the one the frame renderer pins", () => {
   const sha = crypto.createHash("sha256").update(fs.readFileSync(new URL("../lib/frame-headroom.mjs", import.meta.url))).digest("hex");
@@ -200,7 +200,7 @@ test("productBox follows a thin strap hanging from the product; a lone speck bel
 // 2 Dec 2026: every Generate stalled at "Finishing the photo…". CLAHE on Gemini's 4K photo (3584×4800) took 8–9
 // minutes on the function's two CPUs and changed no pixel at all (measured on real generated photos).
 test("crisp at Gemini's 4K size: no CLAHE past 2K wide, done in seconds, same size; at or under 2K exactly as before", async () => {
-  assert.equal(CLAHE_MAX_W, 2048);
+  assert.equal(CLAHE_MAX_PIXELS, 2048 * 2731);
   const noise = (w, h) => sharp({ create: { width: w, height: h, channels: 3, background: "#8a7a6a", noise: { type: "gaussian", mean: 128, sigma: 30 } } }).png({ compressionLevel: 1 }).toBuffer();
   const big = await noise(3584, 4800);
   const t = Date.now();
@@ -208,7 +208,12 @@ test("crisp at Gemini's 4K size: no CLAHE past 2K wide, done in seconds, same si
   const took = Date.now() - t;
   const m = await sharp(out).metadata();
   assert.deepEqual([m.width, m.height], [3584, 4800]);
-  assert.ok(took < 30_000, `crisp on a 4K photo took ${took} ms (with CLAHE it is over a minute on a fast machine)`);
+  assert.ok(took < 15_000, `crisp on a 4K photo took ${took} ms (with CLAHE it is 30 s on eight cores, over a minute on two)`);
+  // A landscape photo of the same pixel count is treated the same (the limit is pixels, not width).
+  const wide = await noise(4800, 3584);
+  const t2 = Date.now();
+  await (await crisp(wide, 4800, 3584)).jpeg({ quality: 92 }).toBuffer();
+  assert.ok(Date.now() - t2 < 15_000, "a 4K landscape photo still took CLAHE");
   // Under the limit the operations are unchanged: the same bytes as the pipeline written out with CLAHE.
   const small = await noise(600, 800);
   const { lo, hi } = await (await import("../lib/frame-headroom.mjs")).crispLevels(small);

@@ -83,8 +83,8 @@ export async function crispLevels(input) {
   const lo = Math.min(at(CRISP_LEVELS.lowPct), CRISP_LEVELS.maxLow), hi = Math.max(at(CRISP_LEVELS.highPct), CRISP_LEVELS.minHigh);
   return { lo, hi };
 }
-/** The widest photo that still gets CLAHE (see crisp). */
-export const CLAHE_MAX_W = 2048;
+/** The largest photo, in pixels, that still gets CLAHE (see crisp): 2048×2731, a 2K photo at 3:4. */
+export const CLAHE_MAX_PIXELS = 2048 * 2731;
 /** The crisp operations on an image (buffer) of W×H → a sharp pipeline (the caller picks the output). */
 export async function crisp(input, W, H) {
   const { lo, hi } = await crispLevels(input);
@@ -94,8 +94,8 @@ export async function crisp(input, W, H) {
   // the image, CLAHE changes fewer and fewer pixels as the photo grows (at most 1 level at 1792 wide) and at
   // Gemini's 4K (3584×4800) it changes NONE — while taking over a minute on a fast machine and 8–9 minutes on the
   // function's two CPUs, so every Generate ran into the 9-minute limit at "Finishing the photo…". Past
-  // CLAHE_MAX_W it is left out: the same pixels, without the wait. At or under it, exactly as before.
-  const img = W > CLAHE_MAX_W ? sharp(input) : sharp(input).clahe({ width: Math.max(32, Math.round(W / 8)), height: Math.max(32, Math.round(H / 8)), maxSlope: 2 });
+  // CLAHE_MAX_PIXELS (its cost grows with the pixel count) it is left out: the same pixels, without the wait. At or under it, exactly as before.
+  const img = W * H > CLAHE_MAX_PIXELS ? sharp(input) : sharp(input).clahe({ width: Math.max(32, Math.round(W / 8)), height: Math.max(32, Math.round(H / 8)), maxSlope: 2 });
   return img
     .linear(1.06 * k, -1.06 * k * lo - 9)
     .modulate({ saturation: 1.08 })
