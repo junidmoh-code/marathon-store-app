@@ -86,8 +86,11 @@ export default function KeepAlivePanes({ activeKey, max = DEFAULT_MAX_PANES, idl
 
   // True only between the commit that shows a kept pane and the one that
   // hands it this render's children.
+  // Set in a layout effect, so only a COMMITTED render moves it: the adoption
+  // render is a transition React may start and pause, and a paused render
+  // must not lower the guard while the old children are still on screen.
   const staleRef = useRef(false);
-  staleRef.current = showKept;
+  useLayoutEffect(() => { staleRef.current = showKept; }, [showKept]);
   const swallowWhileStale = useRef((e) => { if (staleRef.current) { e.stopPropagation(); e.preventDefault(); } }).current;
 
   // Written during render, deliberately: the map is this component's memo of
