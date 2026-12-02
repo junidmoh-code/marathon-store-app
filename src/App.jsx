@@ -43,6 +43,7 @@ import KeepAlivePanes from "./components/shared/KeepAlivePanes.jsx";
 import SavingProductsList from "./createProduct/SavingProductsList.jsx";
 import { acceptProductDraft, startProductOutbox, outbox as productOutbox } from "./createProduct/outboxBrowser";
 import { serverCreateProductOn } from "./createProduct/flag";
+import { lazyScreen } from "./utils/lazyScreen.jsx";
 import { notePendingUpdate } from "./offline/pendingWrites";
 import { InsightsLogProvider } from "./insights/InsightsLogProvider";
 import { recentDaysStartKey } from "./insights/insightsLogRange";
@@ -73,26 +74,20 @@ import { formatSize } from "./utils/sizeLabel";
 import { SizeTag } from "./components/SizeTag";
 import UserManagement from "./components/UserManagement";
 import EnginePolicyCard from "./components/stock/EnginePolicyCard";
-import CardReconScreen from "./components/cardrecon/CardReconScreen";
 import CardSlipScreen from "./components/cardrecon/CardSlipScreen";
 import { hasSlipScope } from "./components/cardrecon/slipScope";
 import { usePrefetchSlipTerminals } from "./components/cardrecon/slipTerminals";
-import NewArrivalsScreen from "./components/newArrivals/NewArrivalsScreen";
 import { newArrivalsApi } from "./components/newArrivals/newArrivalsApi";
-import BlackFridayScreen from "./components/blackFriday/BlackFridayScreen";
-import HouseStylesPage from "./components/houseStyles/HouseStylesPage";
 import { useLookAsk } from "./components/shared/LookAsk";
 import { startLookFor, defaultLookForAll, concreteCapable, MARATHON_ONLY_NOTE, LOOK_LABEL, concretePlateNeed } from "./utils/genLook";
 import { concretePlateStatus } from "./utils/concretePlateStatus";
 import { blackFridayApi } from "./components/blackFriday/blackFridayApi";
-import BfCandidatesScreen from "./components/bfCandidates/BfCandidatesScreen";
 import BfSaleStoreList from "./components/bfCandidates/BfSaleStoreList";
 import { bfCandidatesApi } from "./components/bfCandidates/bfCandidatesApi";
 import { enginePolicyVisibleForViewer } from "./config/enginePolicy";
 import TvDisplayMockup from "./components/TvDisplayMockup";
 import { createVoiceKeeper, isKioskLaunch, readVoiceArmed, shouldShowVoiceHint, voiceWanted } from "./components/tv/tvVoiceKeeper";
 import { useSpecials } from "./components/TvSpecialsRail";
-import LabelPrintView from "./components/LabelPrintView";
 import AppErrorBoundary from "./AppErrorBoundary";
 import DisplayChecks from "./pages/DisplayChecks";
 import { displayChecksVisibleForViewer, primeDisplayCheckSwitches } from "./config/displayChecks";
@@ -103,7 +98,6 @@ import StockView from "./components/stock/StockView";
 import IdentityLine from "./components/shared/IdentityLine.jsx";
 import { identityFor } from "./utils/labelIdentity";
 import { useLabelIdentity } from "./utils/labelIdentityStore";
-import HubCleanup from "./components/stock/HubCleanup";
 import HubCleanupCard from "./components/stock/HubCleanupCard";
 import { hubSneakerCountVisibleForViewer } from "./config/hubSneakerCount";
 // COUNT-INTEGRITY (owner spec 2026-08-12) — the display SLOT: which size is on
@@ -125,7 +119,6 @@ import { stockAuditVisibleForViewer } from "./config/stockAudit";
 import DisplayRegistrationView from "./components/stock/DisplayRegistrationView";
 import { useShopifyAwaitingCount } from "./components/shopify/ShopifyPublishView";
 import ShopifyPublishTabs from "./components/shopify/ShopifyPublishTabs";
-import SocialView from "./components/social/SocialView";
 import TvAdSettingsCard from "./components/TvAdSettingsCard";
 import { isCardHidden, isRoleHidden } from "./components/hiddenCards";
 // The photo regenerator's vocabulary and call-shaping, shared with the same
@@ -164,7 +157,6 @@ import MissingProductsScreen from "./components/stock/MissingProductsScreen";
 import { isMissingProductsHash } from "./utils/missingProductsRoute";
 import NetworkTotals from "./components/stock/NetworkTotals";
 import AttentionView from "./components/stock/AttentionView";
-import MarketingView from "./components/stock/MarketingView";
 import { hasStockAccess } from "./components/stock/stockAccess";
 import AssistantLabelFinder from "./components/assistant/AssistantLabelFinder";
 import OrderLinesPanel from "./components/assistant/OrderLinesPanel.jsx";
@@ -182,7 +174,6 @@ import { answerStyleCodeSibling, recordLabelCodes } from "./components/stock/hub
 import { extractDominantColours } from "./utils/dominantColours";
 import { displaySendNeedsSize } from "./utils/displaySend";
 import { sendFlowInit, sendFlowReduce, sendConfirmCopy, sentBannerCopy } from "./utils/sendConfirm";
-import BarcodeCatalog from "./components/stock/BarcodeCatalog";
 import { applyMovement, setCellState } from "./components/stock/applyMovement";
 import { fetchCentralAvailability, tomorrowTapOutcome, centralFedRow } from "./components/stock/tomorrowGate";
 import { readyPromisedByCell, cellAvailability, cellBlockInfo, isFootwearProduct, promisedKey, availableUnits, gatedSneakerHub, resolveSneakerSourcing, resolveSneakerSourcingHub, allocateSneakerCart, GATED_SNEAKER_HUBS, DISPLAY_PAIR_HUB } from "./components/stock/availabilityCore";
@@ -1922,7 +1913,10 @@ function useClothingOos() {
 
   useEffect(() => {
     if (!authReady || !live) return undefined;
-    const unsub = onValue(ref(database, "clothing_sold_refills"), snap => {
+    // One shared listener for the path (utils/sharedLiveRead): the Source
+    // screen and the Home badge read the same node, and a tab change no
+    // longer opens it again.
+    const unsub = subscribeLivePath("clothing_sold_refills", snap => {
       applyClothingOos(snap.val() || {});
     });
     return () => unsub();
@@ -5682,6 +5676,21 @@ import {
   slugKitKey as skSlugKitKey, categoryKitOf as skCategoryKitOf, coveringKit as skCoveringKit,
   CATEGORY_KIT as SK_CATEGORY_KIT, BASE_KITS as skBaseKits, MAX_REFS_SENT as SK_MAX_REFS_SENT,
 } from "../functions/lib/style-kit-catalogue.mjs";
+
+// ── SCREENS FETCHED WHEN FIRST OPENED (utils/lazyScreen.jsx) ─────────────────
+// Whole screens that most phones never open in a day. Each is its own file
+// now, fetched on first use and pre-fetched in the background after start —
+// so the Home screen no longer waits on them, and neither does a deploy.
+const CardReconScreen = lazyScreen(() => import("./components/cardrecon/CardReconScreen"), "CardReconScreen");
+const NewArrivalsScreen = lazyScreen(() => import("./components/newArrivals/NewArrivalsScreen"), "NewArrivalsScreen");
+const BlackFridayScreen = lazyScreen(() => import("./components/blackFriday/BlackFridayScreen"), "BlackFridayScreen");
+const HouseStylesPage = lazyScreen(() => import("./components/houseStyles/HouseStylesPage"), "HouseStylesPage");
+const BfCandidatesScreen = lazyScreen(() => import("./components/bfCandidates/BfCandidatesScreen"), "BfCandidatesScreen");
+const LabelPrintView = lazyScreen(() => import("./components/LabelPrintView"), "LabelPrintView");
+const HubCleanup = lazyScreen(() => import("./components/stock/HubCleanup"), "HubCleanup");
+const SocialView = lazyScreen(() => import("./components/social/SocialView"), "SocialView");
+const MarketingView = lazyScreen(() => import("./components/stock/MarketingView"), "MarketingView");
+const BarcodeCatalog = lazyScreen(() => import("./components/stock/BarcodeCatalog"), "BarcodeCatalog");
 
 // Missing-Prices category chips: All + the real top-levels (so a new category
 // appears automatically) + an Uncategorized catch-all. Keys match typeOf()

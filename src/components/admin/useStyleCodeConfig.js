@@ -15,8 +15,7 @@
 // front of someone and then take it away.
 
 import { useEffect, useState } from "react";
-import { ref, onValue } from "firebase/database";
-import { database } from "../../firebase";
+import { subscribeLivePath } from "../../utils/sharedLiveRead";
 import { DEFAULT_ENFORCED_CATEGORIES } from "../../config/styleCode";
 import { readEnforcedCategories } from "./styleCodeGateLogic";
 
@@ -31,8 +30,9 @@ export function useStyleCodeConfig() {
 
   useEffect(() => {
     let alive = true;
-    const off = onValue(
-      ref(database, STYLE_CODE_CONFIG_PATH),
+    // One shared listener for this small config node (utils/sharedLiveRead).
+    const off = subscribeLivePath(
+      STYLE_CODE_CONFIG_PATH,
       (snap) => {
         if (!alive) return;
         const val = snap.exists() ? snap.val() : null;
