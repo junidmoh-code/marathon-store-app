@@ -14,6 +14,7 @@ const STATUS_FRESH_MS = 60_000;
 /** The api over injectable parts (tests pass their own). */
 export function makePhotoStagesApi({ call, uid = uidNow, storage = () => (typeof localStorage !== "undefined" ? localStorage : null), now = () => Date.now() }) {
   let cached = null; // { at, uid, promise }
+  let saving = Promise.resolve(); // saves go to the server ONE at a time, in the order he made them
   return {
     /** This person's last pipeline on this device, or null. */
     local() {
@@ -45,7 +46,9 @@ export function makePhotoStagesApi({ call, uid = uidNow, storage = () => (typeof
     save(config) {
       const clean = normalizePipeline(config);
       try { storage()?.setItem(keyFor(uid()), JSON.stringify(clean)); } catch { /* private mode: the server copy remains */ }
-      Promise.resolve().then(() => call({ action: "set", config: clean })).catch(() => {});
+      // What the server said before this save is out of date now (and again once the save has landed).
+      cached = null;
+      saving = saving.then(() => call({ action: "set", config: clean })).catch(() => {}).then(() => { cached = null; });
       return clean;
     },
   };

@@ -359,7 +359,7 @@ test("TRIAL: Ironing → Gemini on the sandbox key — Gemini is told to remove 
   assert.deepEqual((await w.db.ref("new_arrivals/by_status").once()).val(), { new: { [PID]: 5 } });
   // The sandbox is free: only Gemini's cost; the month's trial count went up by one; the log row says TRIAL.
   assert.equal(out.costZar, 2.75);
-  assert.equal(count((await w.db.ref("new_arrivals/stageUsage/2026-10/trial").once()).val() ?? (Object.values((await w.db.ref("new_arrivals/stageUsage").once()).val())[0].trial)), 1);
+  assert.equal(count((await w.db.ref("new_arrivals/stageUsage/2026-10/trial").once()).val()), 1); // NOW is in October 2026 (SA time)
   const [, row] = (await logOf(w.db))[0];
   assert.equal(row.trial, true);
   assert.equal(row.photoroomMode, "trial");
@@ -418,4 +418,33 @@ test("LIVE: the live key is used, no watermark instruction, the photo lands and 
   const so = await studio.studioGenerate(s.db, { pid: PID, pipeline: pipe(["ironing", "gemini", "ghost"], ["gemini", "ghost"], "live") }, "junid", s.deps);
   assert.equal(so.trial, true);
   assert.equal("currentGen" in (await itemOf(s.db)), false);
+  // …and it counts against the SANDBOX allowance, not Live's.
+  assert.deepEqual(Object.keys((await s.db.ref("new_arrivals/stageUsage/2026-10").once()).val()), ["trial"]);
+  // A PAID key in the Trial slot is not a trial: refused, nothing sent, nothing spent.
+  const p = await world({ keys: { trial: KEY }, answers: [] });
+  await assert.rejects(studio.studioGenerate(p.db, { pid: PID, pipeline: pipe(["ironing", "gemini", "ghost"], ["ghost"], "trial") }, "junid", p.deps), /Photoroom Trial is not connected/);
+  assert.equal(p.seen.length, 0);
+  assert.equal((await cfg.stagesConfig(p.db, {}, "u", { photoroomKeys: { trial: KEY } })).modes.trial, false);
+});
+
+test("the pause switch stops a Photoroom call before the photo is sent", async () => {
+  const pause = require("../newArrivals/pause.cjs");
+  const w = await world({ keys: { live: KEY }, answers: [await png(800, 1000, { r: 0, g: 170, b: 0 })] });
+  // Paused while Gemini was drawing (after the run began): the Ironing call is never made.
+  const image = w.deps.image;
+  w.deps.image = async (...a) => { const r = await image(...a); await w.db.ref(`${pause.PAUSE}/generation`).set({ paused: true }); return r; };
+  await assert.rejects(studio.studioGenerate(w.db, { pid: PID, pipeline: pipe(["gemini", "ironing", "ghost"], ["ghost"]) }, "junid", w.deps), /Ironing failed: generation was paused/);
+  assert.equal(w.images(), 1);
+  assert.equal(w.seen.length, 0);
+});
+
+test("beforeAttempt is asked before every attempt; a body that drops mid-read is retried", async () => {
+  let asked = 0, n = 0;
+  const good = await png(10, 10, { r: 1, g: 2, b: 3 });
+  const fetchImpl = async () => { n++; return n === 1 ? { ok: true, status: 200, headers: { get: () => "image/png" }, arrayBuffer: async () => { throw new Error("terminated"); } } : new Response(good, { status: 200, headers: { "content-type": "image/png" } }); };
+  const out = await photoroom.ironing({ apiKey: KEY, buffer: await jpeg(10, 10, "#fff"), fetchImpl, ...noWait, beforeAttempt: async () => { asked++; } });
+  assert.equal(out.attempts, 2);
+  assert.equal(asked, 2);
+  await assert.rejects(photoroom.ironing({ apiKey: KEY, buffer: await jpeg(10, 10, "#fff"), fetchImpl, ...noWait, beforeAttempt: async () => { throw new Error("paused"); } }), /paused/);
+  assert.equal(n, 2); // nothing more was sent
 });

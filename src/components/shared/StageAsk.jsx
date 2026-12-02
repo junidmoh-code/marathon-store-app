@@ -95,7 +95,27 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
   useEffect(() => { if (concreteBlocked && style === "concrete") setStyle("marathon"); }, [concreteBlocked, style]);
 
   const connected = status ? status.connected : undefined;
-  const change = (next) => { touched.current = true; setConfig(next); };
+  // A new device (nothing kept here yet): his saved layout is on its way — the rows wait for it rather than let a
+  // tap on the starting layout overwrite what he saved.
+  const loadingPrefs = !local && status === undefined;
+  const change = (next) => { if (loadingPrefs) return; touched.current = true; setConfig(next); };
+
+  // A MODAL sheet for the keyboard too: focus moves in on open and stays in, Escape closes, focus goes back after.
+  const panel = useRef(null);
+  useEffect(() => {
+    const before = typeof document !== "undefined" ? document.activeElement : null;
+    try { panel.current?.focus?.(); } catch { /* no focus to move */ }
+    return () => { try { before?.focus?.(); } catch { /* it has gone */ } };
+  }, []);
+  const onKeyDown = (e) => {
+    if (e.key === "Escape") { e.stopPropagation(); onDone(null); return; }
+    if (e.key !== "Tab" || !panel.current?.querySelectorAll) return;
+    const els = [...panel.current.querySelectorAll("button:not([disabled]), a[href]")];
+    if (!els.length) { e.preventDefault(); return; }
+    const first = els[0], last = els[els.length - 1], at = document.activeElement;
+    if (e.shiftKey && (at === first || at === panel.current)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+  };
   const rows = config.stages;
   const isOn = (s) => s.enabled && (!PHOTOROOM_STAGES.includes(s.stage) || connected === true);
   const modes = status ? status.modes : null;
@@ -108,7 +128,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
   const count = enabledStages(run).length;
   // Photoroom switched on but its answer not in yet: wait for it rather than silently dropping those stages.
   const waiting = connected === undefined && rows.some((s) => s.enabled && PHOTOROOM_STAGES.includes(s.stage));
-  const canGo = count > 0 && !waiting && !(checkingPlates && style === "concrete");
+  const canGo = count > 0 && !waiting && !loadingPrefs && !(checkingPlates && style === "concrete");
 
   const go = () => {
     if (!canGo) return;
@@ -128,9 +148,9 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
   const endDrag = () => setDragging(null);
 
   return (
-    <div data-testid="stage-ask" role="dialog" aria-label="Photo stages" onClick={() => onDone(null)}
+    <div data-testid="stage-ask" role="dialog" aria-modal="true" aria-label="Photo stages" onClick={() => onDone(null)} onKeyDown={onKeyDown}
       style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 90 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: "#151924", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
+      <div ref={panel} tabIndex={-1} onClick={(e) => e.stopPropagation()} style={{ outline: "none", background: "#151924", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
           <div style={{ fontSize: 15, fontWeight: 800, flex: "0 0 auto" }}>Photo stages</div>
           {name && <div style={{ fontSize: 12, color: DIM, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{name}</div>}
@@ -221,7 +241,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
         <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
           <button type="button" data-testid="stage-cancel" onClick={() => onDone(null)} style={{ flex: "0 0 auto", background: "transparent", color: "rgba(255,255,255,.7)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 12, padding: "0 16px", minHeight: 48, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
           <button type="button" data-testid="stage-go" disabled={!canGo} onClick={go} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "none", fontSize: 16, fontWeight: 800, cursor: canGo ? "pointer" : "default", background: canGo ? BLUE : "rgba(255,255,255,.08)", color: canGo ? "#fff" : "rgba(255,255,255,.4)" }}>
-            {waiting ? "Checking Photoroom…" : "Generate"}
+            {waiting || loadingPrefs ? "Checking Photoroom…" : "Generate"}
           </button>
         </div>
       </div>

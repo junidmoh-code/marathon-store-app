@@ -616,5 +616,6 @@ export function failedStagesOf(item) {
   if (!photos.length) return null;
   const g = item.generations && item.currentGen ? item.generations[item.currentGen] : null;
   if (g && Number(g.at) > Number(la.at)) return null;
-  return { reason: String(la.reason || "a stage failed"), photos };
+  // (A run on the sandbox key: its photos are watermarked — TRIAL, said so.)
+  return { reason: String(la.reason || "a stage failed"), photos, trial: la.trial === true };
 }

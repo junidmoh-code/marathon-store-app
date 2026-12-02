@@ -36,7 +36,7 @@ export async function fromPhotoroom(buffer) {
  *   fit inside it; with no time left the stage fails in plain words rather than being cut off mid-call.
  */
 export const STAGE_MIN_MS = 20_000;
-export function photoroomRunners({ apiKey, counter = null, msLeft = null, watermarked = false, ...net }) {
+export function photoroomRunners({ apiKey, counter = null, msLeft = null, watermarked = false, beforeCall = null, ...net }) {
   if (!photoroom.isConnected(apiKey)) return null;
   return (ctx) => {
     const stage = (id, call) => async ({ input, index }) => {
@@ -44,7 +44,7 @@ export function photoroomRunners({ apiKey, counter = null, msLeft = null, waterm
       const left = typeof msLeft === "function" ? Number(msLeft()) : Infinity;
       if (left < STAGE_MIN_MS) { const e = new Error("no time left for this stage"); e.plain = "the stages before it took too long, so this one was not started — tap Generate again"; throw e; }
       const fit = Number.isFinite(left) ? { timeoutMs: Math.min(net.timeoutMs || photoroom.TIMEOUT_MS, Math.floor((left - 10_000) / 2)) } : {};
-      const answer = await call({ apiKey, counter, buffer: sent.buffer, width: sent.width, height: sent.height, ...net, ...fit });
+      const answer = await call({ apiKey, counter, buffer: sent.buffer, width: sent.width, height: sent.height, beforeAttempt: beforeCall, ...net, ...fit });
       let kept;
       // Photoroom was paid for this photo: an answer that cannot be read or stored is said so.
       try { kept = await fromPhotoroom(answer.buffer); }

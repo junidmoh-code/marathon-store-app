@@ -245,7 +245,7 @@ function Photos({ item, tab, stats, live, busy, h }) {
       {/* The chain that made this photo: each stage's photo, the last one being the photo itself. */}
       {!live && main && <StageStrip testid="gen-stages" photos={stageStripOf(main)} caption={main.pipeline ? `Stages: ${main.pipeline}` : "Stages"} />}
       {/* A chain that failed half-way: what it had made, still there to look at. Never the item's photo. */}
-      {!live && tab === "new" && failedStages && <StageStrip testid="failed-stages" photos={failedStages.photos} caption={`${failedStages.reason} — made before that:`} />}
+      {!live && tab === "new" && failedStages && <StageStrip testid="failed-stages" photos={failedStages.photos} caption={`${failedStages.trial ? `${TRIAL_BADGE} · ` : ""}${failedStages.reason} — made before that:`} />}
       {!live && main && (
         <div data-testid="main-meta" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
           <GenCode gen={main} />

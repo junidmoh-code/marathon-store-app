@@ -102,12 +102,15 @@ async function errorDetail(res) {
 async function photoroomEdit({
   apiKey, buffer, fields = {}, headers = {}, filename = "photo.jpg", mime = "image/jpeg",
   timeoutMs = TIMEOUT_MS, retryWaitMs = RETRY_WAIT_MS, fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), counter = null,
+  beforeAttempt = null,
 }) {
   if (!isConnected(apiKey)) throw new PhotoroomError("Photoroom is not connected", { plain: "Photoroom is not connected — its key is not set" });
   if (!Buffer.isBuffer(buffer) || !buffer.length) throw new PhotoroomError("no photo to send to Photoroom");
   let last = null;
   for (let attempt = 1; attempt <= 2; attempt++) {
     if (attempt > 1) await sleep(retryWaitMs);
+    // Asked before EVERY attempt (the pause switch): it throws to stop the photo being sent at all.
+    if (typeof beforeAttempt === "function") await beforeAttempt(attempt);
     if (counter) counter.calls = (Number(counter.calls) || 0) + 1;
     let res;
     try {
@@ -128,7 +131,10 @@ async function photoroomEdit({
       continue;
     }
     if (res.ok) {
-      const out = Buffer.from(await res.arrayBuffer());
+      // The answer's body can still drop mid-read: that is a network failure like any other, and is tried once more.
+      let out;
+      try { out = Buffer.from(await res.arrayBuffer()); }
+      catch (e) { last = new PhotoroomError(`Photoroom's answer was cut off: ${String(e && e.message).slice(0, 120)}`, { network: true, plain: "Photoroom's answer was cut off, twice — tap Generate again" }); continue; }
       if (!out.length) { last = new PhotoroomError("Photoroom answered with an empty photo", { status: res.status }); continue; }
       if (counter) counter.ok = (Number(counter.ok) || 0) + 1;
       return { buffer: out, mime: res.headers?.get?.("content-type") || "image/png", attempts: attempt };

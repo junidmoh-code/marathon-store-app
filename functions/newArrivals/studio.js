@@ -219,13 +219,13 @@ const AI_PHOTO_FIELDS = Object.freeze(["generatedUrl", "generatedPath", "current
 // waiting for approval that Approve refuses.
 // stages (the stage pipeline, 2 Dec 2026): what a chain that failed half-way had made — kept on the failed attempt so
 // the card can still show those photos. They are never the item's photo.
-async function release(db, pid, claimAt, nowMs, reason, { aiRejected = false, fidelity = null, stages = null } = {}) {
+async function release(db, pid, claimAt, nowMs, reason, { aiRejected = false, fidelity = null, stages = null, trial = false } = {}) {
   try {
     let from = null;
     const res = await db.ref(`${core.ITEMS}/${pid}`).transaction((cur) => {
       if (!cur) return null;
       if (!cur.generateRequest || cur.generateRequest.at !== claimAt) return undefined;
-      const next = { ...cur, lastAttempt: { at: nowMs, failed: true, reason, ...(Array.isArray(stages) && stages.some((x) => x && x.url) ? { stages: JSON.parse(JSON.stringify(stages)) } : {}), ...(aiRejected ? { aiRejected: true, ...(fidelity ? { fidelity: JSON.parse(JSON.stringify(fidelity)) } : {}) } : {}) } };
+      const next = { ...cur, lastAttempt: { at: nowMs, failed: true, reason, ...(Array.isArray(stages) && stages.some((x) => x && x.url) ? { stages: JSON.parse(JSON.stringify(stages)), ...(trial ? { trial: true } : {}) } : {}), ...(aiRejected ? { aiRejected: true, ...(fidelity ? { fidelity: JSON.parse(JSON.stringify(fidelity)) } : {}) } : {}) } };
       from = cur.status;
       if (aiRejected) {
         for (const k of AI_PHOTO_FIELDS) delete next[k];
@@ -349,16 +349,22 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
   // surprise, Trial must not be passed off as usable).
   const prMode = stageLib.modeOf(pipeline);
   const prKeys = deps.photoroomKeys || {};
-  const prKey = prMode === stageLib.MODE_LIVE ? prKeys.live : prKeys.trial;
+  // (The Trial slot only ever holds a SANDBOX key: a paid key put there by mistake is "not connected", so a
+  // "free trial" can never quietly spend Photoroom credit.)
+  const prKey = prMode === stageLib.MODE_LIVE ? prKeys.live : photoroom.isSandboxKey(prKeys.trial) ? prKeys.trial : "";
   const usesPr = stageLib.usesPhotoroom(pipeline);
   // A sandbox key watermarks whichever slot it sits in.
   const sandbox = usesPr && (prMode === stageLib.MODE_TRIAL || photoroom.isSandboxKey(prKey));
+  // Which allowance the calls count against: the KEY's kind, whatever the slot is called.
+  const usedAs = sandbox ? stageLib.MODE_TRIAL : stageLib.MODE_LIVE;
+  // THE PAUSE SWITCH holds for Photoroom too: asked before every call (and its retry), like every model call.
+  const beforeCall = async () => { if (await pauseSwitch.isPaused(db, "generation")) { const e = new Error("generation is paused"); e.plain = "generation was paused, so this stage was not sent"; throw e; } };
   // TRIAL: this run used the sandbox key — its photos are for judging only and can never be used.
   const trial = sandbox;
-  const stageRunners = deps.stageRunners || prStages.photoroomRunners({ apiKey: prKey, counter: prCount, msLeft, watermarked: sandbox, ...(deps.photoroomNet || {}) });
+  const stageRunners = deps.stageRunners || prStages.photoroomRunners({ apiKey: prKey, counter: prCount, msLeft, watermarked: sandbox, beforeCall, ...(deps.photoroomNet || {}) });
   // Photoroom asked for but not connected: refused here, before anything is claimed or any model is called.
   if (usesPr && !stageRunners) throw new HttpsError("failed-precondition", `Can't generate — Photoroom ${stageLib.MODE_LABEL[prMode]} is not connected. Switch the Photoroom stages off, or add its key.`);
-  const usedLog = { mode: prMode, trial, sandbox };
+  const usedLog = { mode: usedAs, trial, sandbox };
   const now = deps.now || (() => Date.now());
   const t0 = now();
   const product = await val(db, `products/${pid}`);
@@ -436,7 +442,7 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
     const reason = staged && failedStage
       ? stageLib.stageFailureText(failedStage, failedStage === stageLib.STAGE_GEMINI ? base : stageRun.stageWhy(e))
       : staged && e.studioRefusal ? e.message : base;
-    await release(db, pid, t0, now(), reason, { aiRejected: !!e.aiRejected, fidelity: e.fidelity || null, stages: staged ? e.stageSteps || null : null });
+    await release(db, pid, t0, now(), reason, { aiRejected: !!e.aiRejected, fidelity: e.fidelity || null, stages: staged ? e.stageSteps || null : null, trial });
     console.error(`newArrivalsStudio: ${pid} failed${e.paid ? " AFTER the image was made" : ""} — ${e.message}`);
     // What the call cost is counted in the spend even though no photo landed:
     // the whole image when it was made and lost (paid), else its prompt tokens.
@@ -453,7 +459,7 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
     // (The sandbox key is free: nothing of it is added to the spend.)
     if (prCount.ok > 0 && !sandbox) await addSpend(db, stageRun.photoroomCost(prCount.ok, await fxOf(now()), prices).zar, { estimated: true });
     if (e.stageSteps) await logStageRun(db, stageRun.stageRunRow({ at: now(), pid, genId, uid, order: e.stageOrder || order, steps: e.stageSteps, ok: false, totalMs: now() - t0, counter: prCount, ...usedLog }));
-    await countPhotoroom(db, now(), prMode, prCount.ok);
+    await countPhotoroom(db, now(), usedAs, prCount.ok);
     // A LATER stage failed after Gemini had made (and been paid for) its photo: that photo is counted in the spend.
     if (e.stageGemini) {
       const fx = await fxOf(now());
@@ -474,7 +480,7 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
     : { usd: 0, zar: 0, usdZar: Number(fxAt?.rate) > 0 ? Number(fxAt.rate) : prices.usdToZar, estimated: false };
   // Photoroom's part: each call that returned a photo, at its rough list price — an estimate, marked as one.
   if (trial) { res.trial = true; }
-  if (usesPr) res.photoroomMode = prMode;
+  if (usesPr) res.photoroomMode = usedAs;
   if (prCount.ok > 0 && sandbox) res.photoroomCalls = prCount.ok; // free: counted, not costed
   if (prCount.ok > 0 && !sandbox) {
     const pr = stageRun.photoroomCost(prCount.ok, fxAt, prices);
@@ -484,7 +490,7 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
     res.photoroomCalls = prCount.ok;
   }
   await logStageRun(db, stageRun.stageRunRow({ at, pid, genId, uid, order: ran.order, steps: ran.steps, ok: true, totalMs: at - t0, counter: prCount, ...usedLog }));
-  await countPhotoroom(db, at, prMode, prCount.ok);
+  await countPhotoroom(db, at, usedAs, prCount.ok);
   let code = null;
   try {
     const seq = await studio.withRetries(() => db.ref(record.GENSEQ).transaction((cur) => (Number(cur) || 0) + 1));

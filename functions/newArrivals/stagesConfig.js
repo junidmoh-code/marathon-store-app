@@ -39,7 +39,8 @@ async function stagesConfig(db, { action, config } = {}, uid, { photoroomKeys = 
   const { normalizePipeline, STARTING_PIPELINE, TRIAL_MONTHLY_LIMIT } = await import("../lib/photo-stages.mjs");
   const { saMonth } = await import("./studio/stages.mjs");
   if (!UID_RE.test(String(uid || ""))) throw new HttpsError("permission-denied", "Sign in required.");
-  const modes = { trial: photoroom.isConnected(photoroomKeys.trial), live: photoroom.isConnected(photoroomKeys.live) };
+  // (Trial = a SANDBOX key only: a paid key in that slot is not offered as a free trial.)
+  const modes = { trial: photoroom.isConnected(photoroomKeys.trial) && photoroom.isSandboxKey(photoroomKeys.trial), live: photoroom.isConnected(photoroomKeys.live) };
   const connected = modes.trial || modes.live;
   if (action === "set") {
     if (!config || typeof config !== "object") throw new HttpsError("invalid-argument", "No stage settings given.");

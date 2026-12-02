@@ -327,3 +327,40 @@ describe("Trial / Live — Photoroom's two keys (Junid's addendum, 2 Dec 2026)",
     expect(t).toMatch(/Live 4/);
   });
 });
+
+describe("review fixes (CodeRabbit, PR #1056)", () => {
+  it("a new device waits for his saved layout: a tap before it arrives changes nothing and Generate waits", async () => {
+    let answer;
+    const api = { saved: [], local: () => null, status: () => new Promise((res) => { answer = res; }), save(c) { this.saved.push(c); return c; } };
+    const { r, got } = await open({ api });
+    await tap(r, "stage-toggle-ghost");
+    await tap(r, "stage-go");
+    expect(got()).toBe("unset"); // nothing generated, nothing saved over his layout
+    expect(api.saved).toHaveLength(0);
+    await act(async () => { answer({ connected: true, modes: both(true), config: order(["ghost", "gemini", "ironing"], ["ironing"]) }); });
+    expect(rowsOf(r)).toEqual(["ghost", "gemini", "ironing"]);
+  });
+  it("Escape closes the sheet (nothing generated)", async () => {
+    const { r, got } = await open();
+    await act(async () => { byId(r, "stage-ask").props.onKeyDown({ key: "Escape", stopPropagation() {} }); });
+    expect(got()).toBe(null);
+    expect(byId.length && has(r, "stage-ask")).toBe(false);
+  });
+  it("saves reach the server one at a time, in order, and a save drops the cached answer", async () => {
+    const sets = []; let gets = 0; let release;
+    const api = makePhotoStagesApi({
+      call: async (d) => { if (d.action === "set") { sets.push(d.config.mode); if (sets.length === 1) await new Promise((res) => { release = res; }); return {}; } gets++; return { connected: true, modes: both(true), config: null }; },
+      uid: () => "u1", storage: () => null, now: () => 0,
+    });
+    await api.status();
+    api.save(order(["gemini", "ironing", "ghost"], [], "trial"));
+    api.save(order(["gemini", "ironing", "ghost"], [], "live"));
+    await act(async () => {});
+    expect(sets).toEqual(["trial"]); // the second waits for the first
+    release();
+    await act(async () => {}); await act(async () => {});
+    expect(sets).toEqual(["trial", "live"]);
+    await api.status();
+    expect(gets).toBe(2); // asked afresh after the save
+  });
+});
