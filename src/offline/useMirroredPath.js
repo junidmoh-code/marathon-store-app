@@ -23,76 +23,29 @@
 // global counter would re-read /insights_log's 112,968 rows every time an
 // order changed.
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { offlineMirrorEnabled } from "./killSwitch";
-import { getMirrorDbHandle } from "./mirrorDbHandle";
-import { legFor, readMirroredPath, MISS } from "./localReads";
-import { legVerdict } from "./health";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { legFor } from "./localReads";
 import { subscribeMirror, versionKey } from "./mirrorSignal";
 import { isLegServing, subscribeServing, servingKeyFor } from "./serving";
+import { mirroredPathStore, mirrorVerdict, PENDING, FALLBACK, UNKNOWN_RETRY_MS } from "./mirroredPathStores";
 
-// `verdict` is what a CALLER acts on, and it has three values because the
-// decision it drives — "may I skip the live subscription?" — has three
-// answers. Conflating "not yet" with "no" costs a whole-node download on every
-// first render; conflating it with "yes" leaves a screen blank while a device
-// that cannot serve locally waits for an answer that will never come.
-//
-//   "pending"   the local copy is expected to answer, but has not yet.
-//   "mirror"    it has. `value` is what the server would have returned.
-//   "fallback"  it cannot. Open the live read.
-const PENDING = Object.freeze({ value: null, settled: false, error: false, verdict: "pending" });
-const FALLBACK = Object.freeze({ value: null, settled: false, error: false, verdict: "fallback" });
-
-/**
- * Can the local copy answer for this path right now? "yes", "no" or "unknown".
- *
- * Deliberately asked fresh on every read rather than cached: a leg goes
- * unusable the moment the census marks it drifted or a swap refuses, and a
- * cached "yes" over that is a screen serving a copy the mirror has already
- * disowned.
- *
- * "unknown" — the question could not be put (health.js legVerdict). It is NOT
- * "no": a phone whose IndexedDB handle died in its pocket still holds every
- * row, and treating that as "no" opened a whole-node live read on every
- * mounted screen, every wake (cost watch, 22 Sep 2026).
- */
-export async function mirrorVerdict(path) {
-  if (!offlineMirrorEnabled()) return "no";
-  const match = legFor(path);
-  if (!match) return "no";
-  try {
-    const db = await getMirrorDbHandle();
-    return await legVerdict(db, match.leg.name);
-  } catch {
-    return "unknown";
-  }
-}
+// The verdicts, the "could not ask" retry and the read itself live in
+// mirroredPathStores.js since 2 Dec 2026 — ONE shared, ref-counted store per
+// path, so a screen that mounts finds the answer already there. Re-exported
+// because callers and tests import them from here.
+export { mirrorVerdict, UNKNOWN_RETRY_MS };
 
 /** The yes/no form, for callers that only need to know "may I read it now". */
 export async function mirrorCanAnswer(path) {
   return (await mirrorVerdict(path)) === "yes";
 }
 
-// ── HOW LONG "I COULD NOT ASK" IS GIVEN ─────────────────────────────────────
-//
-// A check or a local read that fails is asked again after each of these
-// delays. While it is being asked, a screen that already had a local answer
-// for this path KEEPS it — the same thing a live onValue does between
-// snapshots. When they are used up, the path falls back to its live read, so
-// a device whose database has genuinely gone never sits on a copy it cannot
-// check: ~4.5 seconds, then live.
-export const UNKNOWN_RETRY_MS = Object.freeze([250, 1000, 3000]);
+const noSubscribe = () => () => {};
+const pendingSnapshot = () => PENDING;
 
 export function useMirroredPath(path, enabled = true) {
   const legName = useMemo(() => (path ? legFor(path)?.leg?.name ?? null : null), [path]);
   const legs = useMemo(() => (legName ? [legName] : []), [legName]);
-
-  // Re-read when the feed moves THIS leg, and not when it moves any other.
-  const version = useSyncExternalStore(
-    subscribeMirror,
-    () => versionKey(legs),
-    () => versionKey(legs),
-  );
 
   // The SYNCHRONOUS hint — see serving.js. This is what makes the first render
   // able to decide without paying for a whole-node subscription it is about to
@@ -102,93 +55,35 @@ export function useMirroredPath(path, enabled = true) {
     () => servingKeyFor(legs),
     () => servingKeyFor(legs),
   );
-  const expectMirror = !!legName && enabled && isLegServing(legName);
+  void servingHint;
+  const expectMirror = !!path && !!legName && enabled && isLegServing(legName);
 
-  // The state carries the PATH it answers for AND the decision it was made
-  // under (`mirror`: was this device expected to serve it locally). A render
-  // for a new path must never be handed the previous path's rows — and a
-  // render whose decision has changed must never be handed an answer made
-  // under the old one. Without the second tag, the render in which `enabled`
-  // first became true (auth restored) returned the FALLBACK computed while it
-  // was false, and every caller opened its whole-node live read for that one
-  // render before the effect below could correct it.
-  const [state, setState] = useState(() => ({
-    path, mirror: expectMirror, answer: expectMirror ? PENDING : FALLBACK,
-  }));
-  // Consecutive "could not ask" answers for this path, and the retry they
-  // schedule. A number in state so a retry is an ordinary re-run of the
-  // effect below, through the one tested path.
-  const [unknownTries, setUnknownTries] = useState(0);
-  const liveRef = useRef(0);
-
+  // ── THE ANSWER LIVES IN THE PATH'S SHARED STORE, NOT IN THIS HOOK ─────────
+  //
+  // The store is keyed by the path, so a render for a new path can never be
+  // handed the previous path's rows; and it is only consulted while this
+  // device is expected to serve the path locally, so a render whose decision
+  // has changed (auth restored, the kill switch) is never handed an answer
+  // made under the old one — it gets FALLBACK or PENDING by the line below,
+  // on that very render.
+  //
+  // What the store adds is that the answer OUTLIVES this component. A screen
+  // that mounts while another reader has the path open — or within the hold
+  // after the last one left — reads the answer here, on its first render,
+  // with no pending frame and no rebuild from IndexedDB.
+  const store = expectMirror ? mirroredPathStore(path) : null;
+  const answer = useSyncExternalStore(
+    store ? store.subscribe : noSubscribe,
+    store ? store.getSnapshot : pendingSnapshot,
+    store ? store.getSnapshot : pendingSnapshot,
+  );
   useEffect(() => {
-    if (!enabled || !path || !legName || !expectMirror) {
-      setState({ path, mirror: false, answer: FALLBACK });
-      setUnknownTries(0);
-      return undefined;
-    }
-    let cancelled = false;
-    let retryTimer = null;
-    const token = (liveRef.current += 1);
-    const current = () => !cancelled && token === liveRef.current;
-    // ── A RE-READ KEEPS THE ANSWER IT IS REPLACING ──────────────────────────
-    //
-    // This effect re-runs on every version bump — every change-feed pass that
-    // applied anything, several a minute on a trading day. It used to reset to
-    // PENDING here, and PENDING's value is null, so for the length of the
-    // IndexedDB rebuild every screen reading this path was told the node was
-    // EMPTY. On the refill screens that was the whole list of requests
-    // vanishing and coming back every few seconds, with staff unable to fulfil
-    // a line that kept disappearing under them (21 Sep 2026). The rows had
-    // not changed at all; the order that moved was somebody else's.
-    //
-    // A local copy that has answered for THIS path keeps showing that answer
-    // until the new one lands, exactly as a live onValue keeps its last
-    // snapshot until the next. Only a first read — or a new path — is pending.
-    setState((prev) => (
-      prev.path === path && prev.mirror && prev.answer.verdict === "mirror"
-        ? prev
-        : { path, mirror: true, answer: PENDING }
-    ));
-    // Could not ask. Keep what is on screen (the setState above already did)
-    // and ask again; when the retries are spent, go live.
-    const couldNotAsk = (err) => {
-      if (!current()) return;
-      if (unknownTries < UNKNOWN_RETRY_MS.length) {
-        retryTimer = setTimeout(() => { if (current()) setUnknownTries((n) => n + 1); }, UNKNOWN_RETRY_MS[unknownTries]);
-        return;
-      }
-      if (err) console.warn(`offline mirror: local read of /${path} failed:`, err);
-      setState({ path, mirror: true, answer: FALLBACK });
-    };
-    (async () => {
-      const verdict = await mirrorVerdict(path);
-      if (!current()) return;
-      if (verdict === "unknown") { couldNotAsk(null); return; }
-      if (verdict !== "yes") {
-        // Not a failure and not an empty node — a FACT: the hint was stale or
-        // the leg has gone unusable since. The caller opens its live read now.
-        setState({ path, mirror: true, answer: FALLBACK });
-        return;
-      }
-      try {
-        const db = await getMirrorDbHandle();
-        const value = await readMirroredPath(db, path);
-        if (!current()) return;
-        if (value === MISS) { setState({ path, mirror: true, answer: FALLBACK }); return; }
-        setUnknownTries(0);
-        setState({ path, mirror: true, answer: { value, settled: true, error: false, verdict: "mirror" } });
-      } catch (err) {
-        // A local read that FAILED is not an empty node, and must not be shown
-        // as one. Asked again first; falling back is the honest answer after.
-        couldNotAsk(err);
-      }
-    })();
-    return () => { cancelled = true; if (retryTimer) clearTimeout(retryTimer); };
-  }, [path, enabled, legName, version, expectMirror, servingHint, unknownTries]);
+    if (!store) return undefined;
+    store.retain();
+    return () => store.release();
+  }, [store]);
 
-  if (state.path === path && state.mirror === expectMirror) return state.answer;
-  return expectMirror ? PENDING : FALLBACK;
+  return expectMirror ? answer : FALLBACK;
 }
 
 /**

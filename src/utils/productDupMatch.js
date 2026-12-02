@@ -277,10 +277,37 @@ function signalWords(tokens) {
  * a suggestion the operator cannot account for is a suggestion they will
  * dismiss without reading.
  */
+// ── WHAT A PRODUCT'S OWN RECORD SAYS, WORKED OUT ONCE PER RECORD ─────────────
+// Scoring one typed name against the catalogue asked every product for its
+// tokens again, and re-tokenised the typed text once per product: ~95 ms of a
+// phone's Save tap for 3,000 products (measured 2 Dec 2026), and the same on
+// every letter in the duplicate panel. A product record is replaced, never
+// edited in place, when it changes — so its tokens are remembered against the
+// OBJECT (a WeakMap: they go when the record does) and a changed product is a
+// new object that is worked out afresh. Same functions, same answers.
+const productSide = new WeakMap();
+function productSideOf(product) {
+  let side = productSide.get(product);
+  if (!side) {
+    side = { codes: productCodeTokens(product), words: signalWords(extractTokens(product.name)) };
+    productSide.set(product, side);
+  }
+  return side;
+}
+let lastTyped = { raw: undefined, tokens: null, words: null };
+function typedSideOf(typed) {
+  if (lastTyped.tokens && lastTyped.raw === typed) return lastTyped;
+  const tokens = extractTokens(typed);
+  lastTyped = { raw: typed, tokens, words: signalWords(tokens) };
+  return lastTyped;
+}
+
 export function scoreCandidate(typed, product) {
   if (!product || typeof product !== "object" || !product.id) return null;
-  const t = extractTokens(typed);
-  const p = productCodeTokens(product);
+  const typedSide = typedSideOf(typed);
+  const t = typedSide.tokens;
+  const side = productSideOf(product);
+  const p = side.codes;
 
   // ── TIER 1: the same code. Identity, not similarity. ──
   for (const code of t.codes) {
@@ -314,8 +341,8 @@ export function scoreCandidate(typed, product) {
   }
 
   // ── TIER 3: word overlap, floored. ──
-  const tw = signalWords(t);
-  const pw = signalWords(extractTokens(product.name));
+  const tw = typedSide.words;
+  const pw = side.words;
   // NO SEPARATE EMPTY-SIDE GUARD. An empty side shares nothing, and
   // FUZZY_MIN_SHARED already refuses a share of fewer than two — a `!tw.length`
   // check here would be unreachable, and an unreachable guard is one no test can
