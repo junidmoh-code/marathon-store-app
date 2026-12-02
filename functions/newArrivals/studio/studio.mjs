@@ -223,9 +223,13 @@ export async function generateOne({ item, product, genId, method = "full", provi
   // retried, and if the finishing step itself fails the photo is kept exactly
   // as Gemini made it. A failure below is marked `paid` for the caller.
   say({ type: "status", text: "Finishing the photo…" });
+  // Each finishing step is named in the log as it starts (2 Dec 2026: a run stalled here with nothing to say where).
+  const step = (m) => deps.log?.(`finishing — ${m}`);
+  step(`the model's photo is in (${gen.buffer.length} bytes)`);
   let generated, gm = {}, finishNote = null, measured = gen.buffer, uncorrected = null, correction = null, note = null, placedSpec = null, headroom = null;
   try {
     gm = await sharp(gen.buffer).metadata().catch(() => ({}));
+    step(`frame finish (${gm.width}x${gm.height} ${gm.format})`);
     // An answer that is not a readable image is not a photo: it is never stored or shown as one.
     if (!gm.width || !gm.height) throw new Error("the image model's answer was not a readable image");
     let out, mime = "image/jpeg";
@@ -274,7 +278,9 @@ export async function generateOne({ item, product, genId, method = "full", provi
       }
     }
     try {
+      step(`storing the photo (${out.length} bytes)`);
       generated = await withRetries(() => deps.upload(`products/${item.pid}/new_arrivals/gen_${stamp}.${mime === "image/jpeg" ? "jpg" : "png"}`, out, mime));
+      step("stored");
     } catch (e) {
       // The corrected photo could not be stored, but Gemini's own already was: that one is shown, and it is said.
       if (!uncorrected) throw e;
@@ -292,8 +298,10 @@ export async function generateOne({ item, product, genId, method = "full", provi
   // looked for where the layout puts it. Never a reason to lose the photo.
   let measurements = null;
   try {
+    step("measuring");
     measurements = await objectiveMeasurements({ kind, out: measured, outBox: expectedBox(kind, placedSpec || effSpec, correction?.placed?.shoe || null), exclude: [], plate: plate.buffer, src: orig, srcBox: SOURCE_BOX, checker: null });
   } catch { /* no numbers for this one */ }
+  step("done");
   // The final image is never also listed as a draft.
   const finalData = gen.buffer.toString("base64");
   const kept = draftFiles.filter((d) => d.data !== finalData).sort((a, b) => a.n - b.n).map(({ url, path }) => ({ url, path }));

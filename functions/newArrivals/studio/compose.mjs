@@ -199,14 +199,19 @@ export async function toMaster(buf, { width, height }) {
  * photo was made on (tells the stand from the product). If the finish fails, toMaster's own master is returned —
  * the paid photo is never lost. → { buffer, headroom }
  */
-export async function toFramedMaster(buf, { width, height }, { outline = null, plate = null, log = () => {} } = {}) {
+// How long the whole frame finish may take on one photo (2 Dec 2026: at Gemini's 4K it once took 8–9 minutes and
+// every Generate ran into the function's limit). Past it the plain master is kept and the reason is recorded.
+export const FRAME_FINISH_LIMIT_MS = 90_000;
+export async function toFramedMaster(buf, { width, height }, { outline = null, plate = null, log = () => {}, limitMs = FRAME_FINISH_LIMIT_MS, finish = finishForFrame } = {}) {
   const m = await sharp(buf).metadata();
   const r = width / height;
   let w = m.width, h = Math.round(m.width / r);
   if (h > m.height) { h = m.height; w = Math.round(m.height * r); }
   try {
     const cut = await sharp(buf).resize(w, h, { fit: "cover", position: "centre" }).removeAlpha().png({ compressionLevel: 1 }).toBuffer();
-    const done = await finishForFrame(cut, { outline, plate, quality: MASTER_JPEG_QUALITY, log });
+    let timer;
+    const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`the frame finish took more than ${Math.round(limitMs / 1000)}s`)), limitMs); });
+    const done = await Promise.race([finish(cut, { outline, plate, quality: MASTER_JPEG_QUALITY, log }), late]).finally(() => clearTimeout(timer));
     return { buffer: done.buffer, headroom: done.headroom };
   } catch (e) {
     log(`frame finish failed (${String(e?.message ?? e).slice(0, 100)}) — the plain master is kept`);
