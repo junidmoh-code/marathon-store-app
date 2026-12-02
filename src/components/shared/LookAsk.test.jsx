@@ -88,9 +88,10 @@ describe("the chooser is on every Generate entry point", () => {
   for (const f of ENTRY_POINTS) {
     it(f, () => {
       const src = readFileSync(resolve(process.cwd(), f), "utf8");
-      expect(src).toMatch(/useLookAsk\(/);
+      // New Arrivals asks with the stage sheet (StageAsk — the house style is inside its Gemini row, 2 Dec 2026).
+      expect(src).toMatch(/useLookAsk\(|useStageAsk\(/);
       expect(src).toMatch(/\{lookSheet\}/);
-      expect(src).toMatch(/askLook\(/);
+      expect(src).toMatch(/askLook\(|askStages\(/);
     });
   }
   it("no screen keeps the old session-wide switch", () => {
