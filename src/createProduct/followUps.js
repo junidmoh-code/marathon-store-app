@@ -34,7 +34,12 @@ export async function runFollowUps(draft, deps) {
 
   if (!follow.photo) {
     const patch = {};
-    if (form.photoBlob) {
+    // A product that got a photo some other way (another tab finishing this
+    // same draft, a re-shoot) keeps it: nothing is uploaded over its file.
+    const already = form.photoBlob && !follow.photoUrl ? await deps.readPhotoUrl(pid) : null;
+    if (already) {
+      notes.push("This product already had a photo, so the one taken on the form was not put over it.");
+    } else if (form.photoBlob) {
       const master = form.photoMasterFile ? deps.uploadMaster(pid, form.photoMasterFile).catch(() => null) : null;
       const photoUrl = follow.photoUrl || await deps.uploadPhoto(productPhotoObjectPath(pid), form.photoBlob, { contentType: "image/jpeg", cacheControl: "public, max-age=604800" });
       follow.photoUrl = photoUrl;

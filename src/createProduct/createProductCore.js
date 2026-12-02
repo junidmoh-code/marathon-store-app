@@ -86,7 +86,7 @@ export function cleanCreatePayload(raw) {
   }
   const i = p.intake && typeof p.intake === "object" ? p.intake : null;
   const exempt = i && i.exempt && typeof i.exempt === "object" && typeof i.exempt.reason === "string" && i.exempt.reason
-    ? { reason: i.exempt.reason.slice(0, 80), at: finiteOrNull(i.exempt.at) } : null;
+    ? { reason: i.exempt.reason.slice(0, 80) } : null;   // its time is the server's, never the payload's
   const by = p.by && typeof p.by === "object" ? p.by : {};
   const stamp = {
     deviceId: str(by.deviceId, 64),
@@ -170,7 +170,7 @@ export function buildProductRecord({ taxonomy, payload, uid, nowMs }) {
     printedBarcode: form.printedBarcode || null,
     dominantColours: null,
     // The exemption is stamped with the CALLER's uid, never one from the payload.
-    exempt: intake && intake.exempt ? { reason: intake.exempt.reason, by: uid, at: intake.exempt.at ?? nowMs } : null,
+    exempt: intake && intake.exempt ? { reason: intake.exempt.reason, by: uid, at: nowMs } : null,
     photoUploaded: false,
     photoUpdatedAt: null,
   });
@@ -180,6 +180,8 @@ export function buildProductRecord({ taxonomy, payload, uid, nowMs }) {
   product.createdBy = { uid, deviceId: payload.by.deviceId ?? null, at: nowMs };
   product.newArrivalAt = nowMs;
   stampStyleCodeProvenance(product, intake, uid);
+  // When the label was read is the phone's to say, but never later than now.
+  if (typeof product.styleCodeFetchedAt === "number" && product.styleCodeFetchedAt > nowMs) product.styleCodeFetchedAt = nowMs;
   return { product, printedCode };
 }
 

@@ -28,7 +28,10 @@
 // receives the parent's current props in the same render that shows it again.
 //
 // MEMORY. At most `max` panes are kept; the one shown longest ago is dropped
-// (and unmounts normally). Phones have little memory.
+// (and unmounts normally). A pane nobody has come back to for `idleMs` (five
+// minutes) is dropped too: a mounted pane keeps its data stores and listeners
+// held, and the grace period those stores have only starts once it unmounts
+// (Sonnet review, #1055). Phones have little memory.
 //
 // SCROLL. Sections share one scroller (the window on a phone, the workspace
 // pane on a desktop), so each key's scroll offset is remembered when it is
@@ -37,6 +40,7 @@
 import React, { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export const DEFAULT_MAX_PANES = 4;
+export const DEFAULT_IDLE_MS = 5 * 60 * 1000;
 
 // The nearest ancestor that actually scrolls, else the window.
 function scrollerOf(node) {
@@ -54,7 +58,7 @@ const writeScroll = (scroller, y) => {
   else if (typeof window !== "undefined" && typeof window.scrollTo === "function") window.scrollTo(0, y);
 };
 
-export default function KeepAlivePanes({ activeKey, max = DEFAULT_MAX_PANES, children }) {
+export default function KeepAlivePanes({ activeKey, max = DEFAULT_MAX_PANES, idleMs = DEFAULT_IDLE_MS, children }) {
   // key → the children last rendered for it. Insertion order = least recently
   // shown first, so the first key is the one to drop.
   const panesRef = useRef(new Map());
@@ -89,6 +93,30 @@ export default function KeepAlivePanes({ activeKey, max = DEFAULT_MAX_PANES, chi
   panes.set(key, showKept ? kept : React.Children.toArray(children));
   while (panes.size > Math.max(1, max)) panes.delete(panes.keys().next().value);
 
+  // ── A SECTION LEFT ALONE IS LET GO ────────────────────────────────────────
+  // leftAt: key → when it was last the one showing. One timer, for the pane
+  // that has been hidden longest; when it fires, every pane hidden for idleMs
+  // is forgotten and this component renders once more, which unmounts them.
+  const leftAtRef = useRef(new Map());
+  const [, forget] = useState(0);
+  useEffect(() => {
+    const leftAt = leftAtRef.current;
+    leftAt.delete(key);
+    for (const k of [...leftAt.keys()]) if (!panes.has(k)) leftAt.delete(k);
+    for (const k of panes.keys()) if (k !== key && !leftAt.has(k)) leftAt.set(k, Date.now());
+    if (!(idleMs > 0) || leftAt.size === 0) return undefined;
+    const due = Math.min(...leftAt.values()) + idleMs;
+    const timer = setTimeout(() => {
+      const now = Date.now();
+      let dropped = false;
+      for (const [k, at] of [...leftAt]) {
+        if (now - at >= idleMs && k !== shownRef.current) { leftAt.delete(k); panes.delete(k); dropped = true; }
+      }
+      if (dropped) forget((n) => n + 1);
+    }, Math.max(0, due - Date.now()));
+    return () => clearTimeout(timer);
+  });
+
   // Each key's offset is tracked while it is the one showing, so what is
   // remembered is what the person saw — never a value the browser clamped
   // while the sections swapped (a clamp fires its scroll event after the
@@ -120,8 +148,11 @@ export default function KeepAlivePanes({ activeKey, max = DEFAULT_MAX_PANES, chi
         // display:contents — the showing pane's children lay out exactly as
         // if this wrapper were not here (the parent is a flex column with a
         // gap; a box would become one flex item and swallow the gap).
+        // pointer-events: for the instant a returning pane still has the
+        // props it was left with, a tap on it is ignored rather than run
+        // against a callback from before it was hidden.
         <div key={k} data-keep-alive-pane={k} hidden={k !== key}
-             style={{ display: k === key ? "contents" : "none" }}>
+             style={{ display: k === key ? "contents" : "none", pointerEvents: k === key && showKept ? "none" : undefined }}>
           {kids}
         </div>
       ))}

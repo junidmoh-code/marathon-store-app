@@ -50,7 +50,12 @@ const newKey = () => {
 };
 
 let callable = null;
-const send = async (payload) => {
+const send = async (payload, forUid) => {
+  // The call carries whoever is signed in NOW. If that is no longer the person
+  // whose draft this is (an account switch between the queue and the send),
+  // nothing is sent: the draft stays with its owner (Sonnet review, #1055).
+  const me = auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser.uid : null;
+  if (forUid && me !== forUid) { const e = new Error("signed-in account changed"); e.code = "aborted"; throw e; }
   if (!callable) callable = httpsCallable(functions, "createProduct", { timeout: 70000 });
   return (await callable(payload)).data;
 };

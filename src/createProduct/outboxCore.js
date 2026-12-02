@@ -31,12 +31,15 @@ export const DONE_LINGER_MS = 10 * 60 * 1000;   // a finished row stays visible 
 
 // What a failed send means. `retry` is the default on purpose: a failure this
 // does not recognise must never be the reason a product is dropped.
-const PERSON_CODES = new Set(["invalid-argument", "permission-denied", "failed-precondition", "resource-exhausted", "out-of-range"]);
+const PERSON_CODES = new Set(["invalid-argument", "permission-denied", "failed-precondition", "out-of-range"]);
 const MISSING_CODES = new Set(["not-found", "unimplemented"]);
 export function classifySendError(err) {
   const code = String((err && err.code) || "").replace(/^functions\//, "");
   if (code === "already-exists" && err && err.details && err.details.kind === "id-taken") return "new-id";
   if (MISSING_CODES.has(code)) return "feature-missing";
+  // "resource-exhausted" is also what a busy platform answers (HTTP 429): only
+  // the function's own "the counters have run out" needs a person.
+  if (code === "resource-exhausted") return err && err.details && err.details.kind === "counters-exhausted" ? "reject" : "retry";
   if (PERSON_CODES.has(code)) return "reject";
   return "retry";
 }
@@ -82,7 +85,7 @@ export function createOutbox({
 
   async function runSend(d, gen) {
     try {
-      const result = await send(d.payload);
+      const result = await send(d.payload, d.uid);
       if (gen !== generation) return;
       d.status = CREATED; d.result = result; d.error = null; d.attempts = 0; d.nextAt = 0; d.createdAt = now();
     } catch (err) {

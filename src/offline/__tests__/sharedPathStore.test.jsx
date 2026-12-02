@@ -323,4 +323,27 @@ describe("a section left is kept, with its own state", () => {
     expect(after.sort()).toEqual(["a", "b"]);
     r.unmount();
   });
+
+  it("a section nobody has come back to for five minutes is let go, and its data store with it; the one showing never is", async () => {
+    function Two() {
+      const [tab, set] = useState("a"); setTab = set;
+      return (
+        <KeepAlivePanes activeKey={tab} idleMs={5 * 60 * 1000}>
+          {tab === "a" && <Section name="a" shelf="hub1" />}
+          {tab === "b" && <Section name="b" shelf="hub1" />}
+        </KeepAlivePanes>
+      );
+    }
+    const paneKeys = (r) => r.root.findAll((n) => n.props["data-keep-alive-pane"] != null).map((n) => n.props["data-keep-alive-pane"]).sort();
+    let r; await act(async () => { r = TestRenderer.create(<Two />); });
+    await act(async () => { setTab("b"); });
+    expect(paneKeys(r)).toEqual(["a", "b"]);
+    await act(async () => { vi.advanceTimersByTime(4 * 60 * 1000); });
+    expect(paneKeys(r)).toEqual(["a", "b"]);                       // not yet
+    await act(async () => { vi.advanceTimersByTime(61 * 1000); });
+    expect(paneKeys(r)).toEqual(["b"]);                            // a is unmounted; b, showing, stays
+    await act(async () => { vi.advanceTimersByTime(60 * 60 * 1000); });
+    expect(paneKeys(r)).toEqual(["b"]);
+    r.unmount();
+  });
 });

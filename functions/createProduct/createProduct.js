@@ -47,6 +47,7 @@ if (!admin.apps.length) {
 }
 
 const PERMISSION = "product_admin";          // ROLE_TO_PERMISSION[ROLES.ADMIN] in src/App.jsx
+const ID_CLAIMS_ROOT = "product_create_ids";  // {productId: key} — admin-only, like the key records
 const LOCK_MS = 90 * 1000;                   // longer than the function may run
 const val = (snap) => snap.val();
 
@@ -115,6 +116,16 @@ async function handleCreateProduct(request, deps) {
       await keyRef.remove().catch(() => {});
       throw new HttpsError("already-exists", "That product id is already in use.", { kind: "id-taken" });
     }
+    // The id is CLAIMED, not just looked at: two phones on different keys that
+    // picked the same millisecond would both have read "free" above and the
+    // second write would have landed on top of the first product (Sonnet
+    // review, #1055). One transaction decides who has it.
+    const idClaim = await db.ref(`${ID_CLAIMS_ROOT}/${payload.productId}`).transaction((cur) => (cur === null ? payload.key : undefined));
+    const idOwner = idClaim && idClaim.snapshot ? idClaim.snapshot.val() : null;
+    if (idOwner !== payload.key) {
+      await keyRef.remove().catch(() => {});
+      throw new HttpsError("already-exists", "That product id is already in use.", { kind: "id-taken" });
+    }
     const printedOwners = printedCodes.length ? printedCodes.map((code, i) => ({
       code,
       productId: ownerSnaps[i] && typeof ownerSnaps[i].productId === "string" ? ownerSnaps[i].productId : null,
@@ -137,9 +148,11 @@ async function handleCreateProduct(request, deps) {
         out = core.reserveCounters(cur, need);
         return out.error ? undefined : out.meta;
       });
-      if (!txn.committed || !out || out.error) {
-        throw new HttpsError("resource-exhausted", (out && out.error) || "SKU/barcode reservation aborted.");
-      }
+      // Only a counter that has truly run out needs a person. Anything else
+      // is tried again (a 429 from the platform is "resource-exhausted" too,
+      // which is why the phone looks at details.kind, not the code).
+      if (out && out.error) throw new HttpsError("resource-exhausted", out.error, { kind: "counters-exhausted" });
+      if (!txn.committed || !out) throw new HttpsError("unavailable", "SKU/barcode reservation did not go through. It will be tried again.");
       reserved = { sku: out.sku, barcode: out.barcode, sizeCodes: out.sizeCodes };
       await keyRef.child("reserved").set(reserved);
     }

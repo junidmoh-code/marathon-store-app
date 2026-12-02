@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import { lazyScreen, retryingLoader, preloadLazyScreens } from "./lazyScreen.jsx";
+import { lazyScreen, retryingLoader, preloadLazyScreens, lineTooWeakToPreload } from "./lazyScreen.jsx";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const Hello = ({ who }) => <div>hello {who}</div>;
@@ -87,5 +87,30 @@ describe("lazyScreen", () => {
     await p;
     vi.useRealTimers();
     expect(good).toHaveBeenCalled();
+  });
+
+  it("a screen that LOADED and then crashed is not called a loading failure: the error goes on up", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const Boom = () => { throw new Error("bug inside the screen"); };
+    const Screen = lazyScreen(async () => ({ default: Boom }), "Boom");
+    class Outer extends React.Component {
+      constructor(p) { super(p); this.state = { err: null }; }
+      static getDerivedStateFromError(err) { return { err }; }
+      render() { return this.state.err ? <p>outer caught: {this.state.err.message}</p> : this.props.children; }
+    }
+    let r;
+    await act(async () => { r = TestRenderer.create(<Outer><Screen /></Outer>); });
+    await settle();
+    expect(text(r)).toContain("bug inside the screen");
+    expect(text(r)).not.toContain("could not be loaded");
+    quiet.mockRestore();
+  });
+
+  it("the background fetch stays off Data Saver and 2G", () => {
+    expect(lineTooWeakToPreload({ connection: { saveData: true, effectiveType: "4g" } })).toBe(true);
+    expect(lineTooWeakToPreload({ connection: { effectiveType: "2g" } })).toBe(true);
+    expect(lineTooWeakToPreload({ connection: { effectiveType: "slow-2g" } })).toBe(true);
+    expect(lineTooWeakToPreload({ connection: { effectiveType: "3g" } })).toBe(false);
+    expect(lineTooWeakToPreload({})).toBe(false);          // iPhones do not say: fetch
   });
 });

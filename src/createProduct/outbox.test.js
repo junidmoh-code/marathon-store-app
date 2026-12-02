@@ -108,6 +108,10 @@ describe("a failed save keeps the data and retries by itself", () => {
     expect(classifySendError(err("unauthenticated"))).toBe("retry");
     expect(classifySendError(err("aborted"))).toBe("retry");
     expect(classifySendError(err("permission-denied"))).toBe("reject");
+    // a busy platform (HTTP 429) is "resource-exhausted" too: retried. Only the
+    // function's own "the counters have run out" needs a person.
+    expect(classifySendError(err("resource-exhausted"))).toBe("retry");
+    expect(classifySendError(err("resource-exhausted", "x", { kind: "counters-exhausted" }))).toBe("reject");
     expect(classifySendError(err("not-found"))).toBe("feature-missing");
     expect(classifySendError(err("already-exists", "x", { kind: "id-taken" }))).toBe("new-id");
   });
@@ -274,6 +278,7 @@ describe("after the product exists", () => {
     const d = deps({ readPhotoUrl: vi.fn(async () => "https://x/existing.jpg") });
     const out = await runFollowUps(created({ form: { photoBlob: new Blob(["x"]) } }), d);
     expect(d.patchProduct).not.toHaveBeenCalled();
+    expect(d.uploadPhoto).not.toHaveBeenCalled();        // nor is its stored file written over
     expect(out.notes[0]).toMatch(/already had a photo/);
   });
 

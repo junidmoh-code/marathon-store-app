@@ -102,7 +102,8 @@ test("one call makes the whole product: record, counters, barcodes, identity, st
   assert.deepEqual(res.seeded, ["6"]);
   assert.deepEqual(res.warnings, []);
   // Nothing outside the product's own nodes was written — no request, no policy, no target.
-  assert.deepEqual(Object.keys(root).sort(), ["barcodes", "locations", "product_create_keys", "product_identity", "products", "products_meta", "stock", "stock_movements", "users"]);
+  assert.deepEqual(Object.keys(root).sort(), ["barcodes", "locations", "product_create_ids", "product_create_keys", "product_identity", "products", "products_meta", "stock", "stock_movements", "users"]);
+  assert.deepEqual(root.product_create_ids, { [PID]: KEY });      // the id is claimed by this save's key
 });
 
 test("IDEMPOTENT: the same key twice is one product and the same answer", async () => {
@@ -252,7 +253,7 @@ test("an exemption is stamped with the caller, never a uid from the phone", asyn
   const db = makeFakeDb(world());
   await call(db, payload({ intake: { exempt: { reason: "no_label", by: "someone-else", at: 123 } } }));
   const p = db.state.root.products[PID];
-  assert.deepEqual([p.styleCodeExempt, p.styleCodeExemptReason, p.styleCodeExemptBy, p.styleCodeExemptAt], [true, "no_label", "admin1", 123]);
+  assert.deepEqual([p.styleCodeExempt, p.styleCodeExemptReason, p.styleCodeExemptBy, p.styleCodeExemptAt], [true, "no_label", "admin1", NOW]);   // the time is the server's too
 });
 
 test("a product id already in use is refused untouched, and the key is free to try another id", async () => {
@@ -281,7 +282,38 @@ test("bad input is rejected before anything is reserved", async () => {
 
 test("exhausted counters refuse the save instead of wrapping", async () => {
   const db = makeFakeDb(world({ products_meta: { lastSku: 9999, lastBarcode: 5 } }));
-  await rejects(call(db, payload()), "resource-exhausted");
+  await assert.rejects(call(db, payload()), (e) => e.code === "resource-exhausted" && e.details && e.details.kind === "counters-exhausted");
   assert.equal(db.state.root.products, undefined);
   assert.deepEqual(db.state.root.products_meta, { lastSku: 9999, lastBarcode: 5 });
+});
+
+test("two phones, two keys, the SAME product id at the same moment: one product, the other is told to pick another id", async () => {
+  const db = makeFakeDb(world());
+  const KEY2 = "k_zzzzzzzzzzzzzzzzzzzz";
+  const [a, b] = await Promise.allSettled([
+    call(db, payload({ form: { ...payload().form, name: "First" } })),
+    call(db, payload({ key: KEY2, form: { ...payload().form, name: "Second" } }), "admin1"),
+  ]);
+  const won = [a, b].filter((r) => r.status === "fulfilled");
+  const lost = [a, b].filter((r) => r.status === "rejected");
+  assert.equal(won.length, 1);
+  assert.equal(lost.length, 1);
+  assert.equal(lost[0].reason.code, "already-exists");
+  assert.equal(lost[0].reason.details.kind, "id-taken");
+  // exactly one SKU was taken, and the product standing is the winner's, whole
+  assert.equal(db.state.root.products_meta.lastSku, 3001);
+  assert.equal(Object.keys(db.state.root.products).length, 1);
+  assert.equal(db.state.root.products[PID].sku, won[0].value.sku);
+  // the loser's key is free: it lands under a new id as a second product
+  const loserKey = a.status === "rejected" ? KEY : KEY2;
+  const again = await call(db, payload({ key: loserKey, productId: "p1796205600009" }));
+  assert.equal(again.productId, "p1796205600009");
+  assert.equal(Object.keys(db.state.root.products).length, 2);
+});
+
+test("a label-read time from the future is brought back to now", async () => {
+  const db = makeFakeDb(world());
+  await call(db, payload({ intake: { styleCode: "AB1234-001", styleCodeSource: "label", styleCodeFetchedAt: NOW + 9e9 } }));
+  const p = db.state.root.products[PID];
+  if (p.styleCodeFetchedAt != null) assert.ok(p.styleCodeFetchedAt <= NOW);
 });

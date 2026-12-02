@@ -49,10 +49,14 @@ export function retryingLoader(loader, waits = RETRY_WAITS_MS, sleep = wait) {
 const box = { padding: "28px 18px", textAlign: "center", color: "rgba(233,238,255,.6)", fontFamily: "'Inter', -apple-system, sans-serif", fontSize: 14 };
 
 class LoadBoundary extends Component {
-  constructor(props) { super(props); this.state = { failed: false }; }
-  static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch(err) { console.warn(`screen "${this.props.name}" could not be loaded:`, err); }
+  constructor(props) { super(props); this.state = { failed: false, crash: null }; }
+  // ONLY a screen that could not be FETCHED is handled here. A screen that
+  // loaded and then threw is a bug, and goes on up to the app's own error
+  // boundary exactly as it did before it was lazy (Sonnet review, #1055).
+  static getDerivedStateFromError(err) { return err && err.lazyLoadFailure ? { failed: true } : { crash: err || new Error("screen crashed") }; }
+  componentDidCatch(err) { if (err && err.lazyLoadFailure) console.warn(`screen "${this.props.name}" could not be loaded:`, err.cause || err); }
   render() {
+    if (this.state.crash) throw this.state.crash;
     if (!this.state.failed) return this.props.children;
     return (
       <div role="alert" data-lazy-screen-failed={this.props.name} style={box}>
@@ -74,11 +78,17 @@ class LoadBoundary extends Component {
 export function lazyScreen(loader, name = "screen") {
   const load = retryingLoader(loader);
   loaders.push(load);
+  // Marks a failed FETCH, so the boundary can tell it from a crash inside the screen.
+  const loadMarked = () => load().catch((cause) => {
+    const err = new Error(`screen "${name}" could not be loaded`);
+    err.lazyLoadFailure = true; err.cause = cause;
+    throw err;
+  });
   function LazyScreen(props) {
     // A failed React.lazy stays failed for ever; "Try again" makes a new one.
-    const [Inner, setInner] = useState(() => lazy(load));
+    const [Inner, setInner] = useState(() => lazy(loadMarked));
     return (
-      <LoadBoundary name={name} onRetry={() => setInner(() => lazy(load))}>
+      <LoadBoundary name={name} onRetry={() => setInner(() => lazy(loadMarked))}>
         <Suspense fallback={<div data-lazy-screen-loading={name} style={box}>Loading…</div>}>
           <Inner {...props} />
         </Suspense>
@@ -101,6 +111,23 @@ export async function preloadLazyScreens() {
   }
 }
 
+/** Is this a line the background fetch should stay off? (Data Saver, or 2G.) */
+export function lineTooWeakToPreload(nav = typeof navigator !== "undefined" ? navigator : null) {
+  const c = nav && nav.connection;
+  if (!c) return false;
+  return c.saveData === true || c.effectiveType === "slow-2g" || c.effectiveType === "2g";
+}
+
+// The app-start pass: stays off a weak or metered line, where it would compete
+// with the data the open screen needs, and gives up at the first screen that
+// will not come — the line is bad, and "online" or opening the screen tries again.
+let passRunning = false;
+async function backgroundPass() {
+  if (passRunning || lineTooWeakToPreload()) return;
+  passRunning = true;
+  try { for (const load of [...loaders]) await load(); } catch { /* left for next time */ } finally { passRunning = false; }
+}
+
 let scheduled = false;
 /** Called once at app start: preload after the first screen is up and the line has been quiet. */
 export function schedulePreloadLazyScreens({ delayMs = 8000 } = {}) {
@@ -108,9 +135,9 @@ export function schedulePreloadLazyScreens({ delayMs = 8000 } = {}) {
   scheduled = true;
   const go = () => {
     const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1));
-    idle(() => { preloadLazyScreens(); });
+    idle(() => { backgroundPass(); });
   };
   setTimeout(go, delayMs);
-  try { window.addEventListener("online", () => { preloadLazyScreens(); }); } catch { /* no window events */ }
+  try { window.addEventListener("online", () => { backgroundPass(); }); } catch { /* no window events */ }
 }
 export function _lazyScreenCountForTests() { return loaders.length; }
