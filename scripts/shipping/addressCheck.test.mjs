@@ -153,6 +153,10 @@ describe("Unicode look-alikes and townships", () => {
     expect(checkAddress({ address1: "4 Dann Road", address2: "ɢʟᴇɴ ᴍᴀʀᴀɪꜱ", city: "ᴋᴇᴍᴘᴛᴏɴ ᴘᴀʀᴋ", zip: "1619" })).toMatchObject({ ok: true });
   });
 
+  it("Soweto is LISTED for the codes of its Post Office towns (membership, not merely distance)", () => {
+    for (const zip of ["1868", "1804", "1863"]) expect(checkAddress({ address1: "205b Njongo Street", city: "Soweto", zip })).toMatchObject({ ok: true, how: "listed" });
+  });
+
   it("township membership never lets a far code through: Zola, Soweto with a Cape Town code still holds", () => {
     expect(checkAddress({ address1: "205b Njongo Street", address2: "Zola 3", city: "Soweto", zip: "7441" })).toMatchObject({ ok: false });
     expect(checkAddress({ address1: "2 Main Road", address2: "Lenasia", city: "Soweto", zip: "7441" })).toMatchObject({ ok: false });
