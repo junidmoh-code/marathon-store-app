@@ -252,6 +252,24 @@ const MUTATIONS = [
     from: "try { seg = assertSafeSegment(refInput.trim(), \"order ref\"); }", to: "try { seg = refInput.trim(); }" },
   { id: "K4", file: CARD, guard: "a stale quote request registers no listener once the order changed",
     from: "    if (!current()) return; // the order changed", to: "    // the order changed" },
+  // ── ADDRESS GATE: POS confirm, the sweep, false holds (Junid, 2 Dec 2026) ─
+  { id: "AG1", file: "scripts/shipping/addressHold.mjs", guard: "the sweep's claim survives the SDK's cold null first guess (a new hold IS asked about)",
+    from: "  return ref.transaction((raw) => decide(raw === null ? pre : raw));", to: "  return ref.transaction((raw) => decide(raw));" },
+  { id: "AG2", file: "scripts/shipping/addressConfirmRequests.mjs", guard: "a POS confirm request is applied ONCE (a fresh claim is left alone)",
+    from: "    if (cur.state === \"applying\" && at - (Number(cur.claimedAt) || 0) < CLAIM_STALE_MS) return undefined;", to: "" },
+  { id: "AG3", file: "scripts/shipping/addressConfirmRequests.mjs", guard: "a request for a missing order never writes under online_orders",
+    from: "  if ((await db.ref(`online_orders/${key}/status`).get()).val() == null) {", to: "  if (false) {" },
+  { id: "AG4", file: "scripts/shipping/addressHold.mjs", guard: "--as-is is refused for Jamie, from the POS as from the CLI",
+    from: "  if (asIs && /^jamie$/i.test(str(by))) return", to: "  if (false) return" },
+  { id: "AG5", file: "scripts/shipping/addressCheck.mjs", guard: "small capitals are folded to letters before matching (#2784)",
+    from: ".replace(SMALL_CAPS_RE, (c) => SMALL_CAPS[c])", to: "" },
+  { id: "AG6", file: "scripts/shipping/addressCheck.mjs", guard: "Soweto is read as its Post Office towns (Zola/Zondi under KwaXuma, #2823)",
+    from: "  soweto: [\"soweto\", \"kwaxuma\",", to: "  sowetoX: [\"soweto\", \"kwaxuma\"," },
+  { id: "AG7", file: "scripts/shipping/addressCheck.mjs", guard: "a hand-checked code point replaces GeoNames' namesake point (2420 at Grootvlei, not Standerton)",
+    from: "  for (const [code, p] of fixed) codePts.set(code, [p]);", to: "" },
+  { id: "AG8", file: "scripts/shipping/addressCheck.mjs", guard: "a place's own point (sa-places-extra.tsv) counts when judging distance",
+    from: ", ...(placePoints.get(m.form) ?? [])];", to: "];" },
+
 ];
 
 function runVitest(files) {
