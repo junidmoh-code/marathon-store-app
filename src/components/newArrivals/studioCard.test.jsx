@@ -1249,7 +1249,7 @@ describe("the live card (19 Nov 2026): dates, Use current photo, Approved tab, P
 
 // ─── THE STAGE PIPELINE on the card (Junid, 2 Dec 2026) ──────────────────────
 describe("the stage pipeline on the New Arrivals card", () => {
-  const stagesApi = (over = {}) => ({ local: () => null, status: vi.fn(async () => ({ connected: true, config: null })), save: vi.fn((c) => c), ...over });
+  const stagesApi = (over = {}) => ({ local: () => ({ v: 1, stages: [{ stage: "gemini", enabled: true, options: {} }, { stage: "ironing", enabled: false, options: {} }, { stage: "ghost", enabled: false, options: {} }] }), status: vi.fn(async () => ({ connected: true, modes: { trial: true, live: true }, config: null })), save: vi.fn((c) => c), ...over });
   const order = (p) => p.stages.filter((s) => s.enabled).map((s) => s.stage);
 
   it("Generate opens the stage sheet (not the old chooser); Gemini alone sends today's pipeline", async () => {
@@ -1286,7 +1286,7 @@ describe("the stage pipeline on the New Arrivals card", () => {
   });
 
   it("with no Photoroom key the sheet still generates with Gemini alone", async () => {
-    const api = fakeApi([bare(1)], { stages: stagesApi({ status: vi.fn(async () => ({ connected: false, config: null })) }) });
+    const api = fakeApi([bare(1)], { stages: stagesApi({ status: vi.fn(async () => ({ connected: false, modes: { trial: false, live: false }, config: null })) }) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
     expect(label(byId(tree.root, "stage-hint-ironing")[0])).toBe("Photoroom not connected");
@@ -1348,7 +1348,7 @@ describe("the stage pipeline on the New Arrivals card", () => {
 
 describe("review fixes (PR #1056)", () => {
   it("a server that ignored the chain (older than the pipeline) is said so — never passed off as the chain", async () => {
-    const stages = { local: () => null, status: vi.fn(async () => ({ connected: true, config: null })), save: vi.fn((c) => c) };
+    const stages = { local: () => ({ v: 1, stages: [{ stage: "gemini", enabled: true, options: {} }, { stage: "ironing", enabled: false, options: {} }, { stage: "ghost", enabled: false, options: {} }] }), status: vi.fn(async () => ({ connected: true, modes: { trial: true, live: true }, config: null })), save: vi.fn((c) => c) };
     const api = fakeApi([bare(1)], { stages }); // the fake answers with no `ran`
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
@@ -1356,5 +1356,27 @@ describe("review fixes (PR #1056)", () => {
     await pickLook(tree);
     await act(async () => {});
     expect(JSON.stringify(tree.toJSON())).toContain("Only Gemini ran");
+  });
+});
+
+describe("TRIAL results (Photoroom's sandbox key — Junid's addendum, 2 Dec 2026)", () => {
+  const trialItem = () => bare(1, { generations: { gT: { url: "https://x/trial.jpg", at: 900, trial: true, photoroomMode: "trial", pipeline: "Ironing → Gemini", stages: [{ stage: "ironing", ok: true, url: "https://x/s1.jpg" }, { stage: "gemini", ok: true, url: "https://x/trial.jpg" }] } } });
+  it("shown with the 'TRIAL — not for use' badge and every stage's photo; the accept action is disabled; it is never the card's photo", async () => {
+    const tree = await render(fakeApi([trialItem()]));
+    const json = JSON.stringify(tree.toJSON());
+    expect(label(byId(tree.root, "trial-badge")[0])).toBe("TRIAL — not for use");
+    expect(byId(tree.root, "trial-use")[0].props.disabled).toBe(true);
+    expect(byId(tree.root, "trial-stages")).not.toHaveLength(0);
+    expect(json).not.toContain("Use this one");
+    expect(json).toContain("No photo yet"); // the trial photo did not become the item's photo
+    expect(byId(tree.root, "gen-stages")).toHaveLength(0);
+  });
+  it("can not be picked, loved or shown as the main photo", () => {
+    const item = trialItem();
+    const gen = view.generationsOf(item)[0];
+    expect(view.isTrial(gen)).toBe(true);
+    expect(view.canPick(item, gen)).toBe(false);
+    expect(view.canLove("new", gen)).toBe(false);
+    expect(view.currentGenId(item)).toBe(null);
   });
 });

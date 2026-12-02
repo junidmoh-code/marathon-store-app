@@ -19,13 +19,24 @@ export function makePhotoStagesApi({ call, uid = uidNow, storage = () => (typeof
     local() {
       try { const raw = storage()?.getItem(keyFor(uid())); return raw ? normalizePipeline(JSON.parse(raw)) : null; } catch { return null; }
     },
-    /** → { connected, config | null }. Never throws: an unreachable server reads as "not connected". Asked at most once a minute. */
+    /**
+     * → { connected, modes: { trial, live }, usage: { trial, live, trialLimit } | null, config | null }.
+     * Never throws: an unreachable server reads as "not connected". Asked at most once a minute.
+     */
     status() {
       const who = uid();
       if (cached && cached.uid === who && now() - cached.at < STATUS_FRESH_MS) return cached.promise;
       const promise = Promise.resolve().then(() => call({ action: "get" })).then(
-        (d) => ({ connected: d?.connected === true, config: d?.config && d.source !== "builtin" ? normalizePipeline(d.config) : null }),
-        () => { cached = null; return { connected: false, config: null, unknown: true }; },
+        (d) => {
+          const modes = { trial: d?.modes?.trial === true, live: d?.modes?.live === true };
+          const u = d?.usage && typeof d.usage === "object" ? d.usage : null;
+          return {
+            connected: modes.trial || modes.live, modes,
+            usage: u ? { trial: Number(u.trial) || 0, live: Number(u.live) || 0, trialLimit: Number(u.trialLimit) || 1000 } : null,
+            config: d?.config && d.source !== "builtin" ? normalizePipeline(d.config) : null,
+          };
+        },
+        () => { cached = null; return { connected: false, modes: { trial: false, live: false }, usage: null, config: null, unknown: true }; },
       );
       cached = { at: now(), uid: who, promise };
       return promise;

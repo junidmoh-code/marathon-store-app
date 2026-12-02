@@ -39,14 +39,14 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { FONT, BG, GLASS, BLUE_L, GREEN, GRAY, bGreen, bGray, bBlue, tabOn, tabOff } from "../stock/ui";
 import { useStageAsk } from "../shared/StageAsk";
 import { startLookFor, concreteCapable, lastHouseOf, concretePlateNeed } from "../../utils/genLook";
-import { STAGE_SHORT } from "../../../functions/lib/photo-stages.mjs";
+import { STAGE_SHORT, TRIAL_BADGE } from "../../../functions/lib/photo-stages.mjs";
 import {
   TABS, REJECT_CHIPS, priceText, sizesText, statusLine, destinationLines, actionsFor, whenText,
   shopifyNameLine, needsStockPrice, PRICE_TABS, priceField, changedPrices, UNDO_MS, generationsOf, costText, totalCostText, spentText, canPick, currentGenId, stockText,
   isGroupTab, groupLabel, stepGroup, rememberedGroup, rememberGroup, genCode, canLove, isLoved,
   normalizeTab, canHow, THOUGHTS_LABEL, HOW_NONE_TEXT, methodMadeText, METHOD_TABS, METHOD_CHOICES, effectiveChoice, choiceToSet, afterChoice, madeTag, howLabel,
   foldLive, liveStart, afterPick, afterPrices, afterLove, withoutItem, withItemBack, isGenerating, uploadedText, planLine,
-  revertPick, revertLove, revertPrices, revertMethod, afterGenerated, named, sourceUrlOf, stageStripOf, failedStagesOf,
+  revertPick, revertLove, revertPrices, revertMethod, afterGenerated, named, sourceUrlOf, stageStripOf, failedStagesOf, isTrial,
 } from "./newArrivalsView";
 
 const REFRESH_MS = 60_000;   // the quiet refresh of everything on screen
@@ -212,7 +212,10 @@ function PriceFields({ item, onSavePrices, needNote }) {
 // The original beside the current photo (or the live generation), then a strip
 // of every earlier generation: its G-code, ❤, "Use this one", "How Gemini did it".
 function Photos({ item, tab, stats, live, busy, h }) {
-  const gens = generationsOf(item);
+  // TRIAL photos (the sandbox key) have their own place below — never the main photo, never among the usable ones.
+  const all = generationsOf(item);
+  const trials = all.filter((g) => isTrial(g) && g.url);
+  const gens = all.filter((g) => !isTrial(g));
   const [howOpen, setHowOpen] = useState(null);
   const toggleHow = (genId) => setHowOpen((cur) => (cur === genId ? null : genId));
   const mainId = currentGenId(item);
@@ -289,6 +292,27 @@ function Photos({ item, tab, stats, live, busy, h }) {
         </div>
       )}
       {howGen && (howGen !== main || live) && <HowPanel pid={item.pid} gen={howGen} loadHow={h.loadHow} />}
+      {/* TRIAL RESULTS: for judging only. Shown with the badge and every stage's photo; the accept action is disabled. */}
+      {trials.length > 0 && (
+        <div data-testid="trial-results" style={{ marginTop: 10, padding: 10, borderRadius: 12, border: "1px solid rgba(251,191,36,.5)", background: "rgba(251,191,36,.06)" }}>
+          {trials.map((g, k) => (
+            <div key={g.genId} data-testid="trial-result" data-gen={g.genId} style={{ marginTop: k ? 12 : 0 }}>
+              <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                <a href={g.url} target="_blank" rel="noreferrer" style={{ flex: "0 0 112px", position: "relative", display: "block" }}>
+                  <img src={g.url} alt="Trial photo — not for use" loading="lazy" style={{ width: 112, height: 149, objectFit: "cover", borderRadius: 10, display: "block", background: "#111" }} />
+                </a>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div data-testid="trial-badge" style={{ display: "inline-block", background: "#FBBF24", color: "#000", fontSize: 11, fontWeight: 800, letterSpacing: 0.3, padding: "3px 8px", borderRadius: 6 }}>{TRIAL_BADGE}</div>
+                  <div style={{ color: INK, fontSize: 12, fontWeight: 700, marginTop: 6 }}>{g.pipeline || "Photoroom"}</div>
+                  <div style={{ color: GRAY, fontSize: 11, marginTop: 2 }}>{[genCode(g), whenText(g.at)].filter(Boolean).join(" · ")}</div>
+                  <button type="button" data-testid="trial-use" disabled aria-disabled="true" style={{ ...bGray, width: "100%", minHeight: 40, padding: "0 6px", fontSize: 12, marginTop: 8, opacity: 0.45, cursor: "default" }}>Can't be used — trial</button>
+                </div>
+              </div>
+              <StageStrip testid="trial-stages" photos={stageStripOf(g, { single: true })} caption="Every stage" />
+            </div>
+          ))}
+        </div>
+      )}
       {gens.length > 1 && total && <div data-testid="gen-total" style={{ color: GRAY, fontSize: 11, marginTop: 6 }}>{gens.length} photos · {total}</div>}
     </>
   );
@@ -861,6 +885,12 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
         const asked = pipeline.stages.filter((s) => s.enabled).map((s) => s.stage);
         const chainIgnored = !Array.isArray(res?.ran) && !(asked.length === 1 && asked[0] === "gemini");
         if (chainIgnored) { say(item, "Only Gemini ran — the photo service has not been updated for stages yet. The stages you chose were NOT applied."); reread = true; }
+        else if (res?.trial) {
+          // A TRIAL photo: kept beside the item to judge; the item's own photo is untouched.
+          if (res.item) setData((d) => ({ ...d, items: (d.items || []).map((i) => (i.pid === pid ? { ...i, ...res.item } : i)) }));
+          say(item, `Trial photo made in ${Math.round(Number(res.seconds) || 0)}s — for judging only (Photoroom's watermark). It can't be used; this item's photo is unchanged.`);
+          reread = true;
+        }
         else if (res?.addedOnly) {
           // The item had moved on while its photo was made (skipped or approved elsewhere).
           say(item, "The photo was made, but this item had moved on — it is kept in its history.");

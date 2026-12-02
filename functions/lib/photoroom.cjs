@@ -12,9 +12,12 @@
 //                     short side) — 2K/4K are Enterprise-only and the docs name no parameter for them, so 1K is the
 //                     highest this plan allows. The background is removed (the feature's default, as documented).
 //
-// THE KEY is the Firebase secret PHOTOROOM_API_KEY — beside GEMINI_API_KEY, server-side only, never in the app.
-// Until it is set (or while it holds a placeholder) Photoroom is "not connected": the sheet shows that and the
-// stages are off. Setting the secret and redeploying the named functions lights it up — no code change.
+// THE KEYS are two Firebase secrets, beside GEMINI_API_KEY, server-side only, never in the app:
+//   PHOTOROOM_SANDBOX_KEY  "Trial" — the free sandbox key (starts "sandbox_"); its photos are WATERMARKED.
+//   PHOTOROOM_LIVE_KEY     "Live"  — the paid key.
+// Until one is set (or while it holds a placeholder) that mode is "not connected"; with neither, the sheet shows
+// "Photoroom not connected" and the stages are off. Setting a secret and redeploying the named functions lights
+// it up — no code change.
 //
 // Each call: a timeout, ONE retry on a 5xx or a network failure (never on a 4xx — a refused key or an empty wallet
 // does not get better), and a plain reason for the card. Every HTTP attempt is counted (cost ≈ $0.10 a call).
@@ -35,6 +38,9 @@ function isConnected(key) {
   const k = typeof key === "string" ? key.trim() : "";
   return k.length >= 16 && !PLACEHOLDER.test(k) && !/\s/.test(k);
 }
+
+/** A SANDBOX key (Photoroom's free trial: "sandbox_" + the key): every photo it returns carries a watermark. Pure. */
+const isSandboxKey = (key) => typeof key === "string" && /^sandbox_/i.test(key.trim());
 
 // ghostMannequin.size: the documented values and the shape (width / height) each one is.
 const GHOST_SIZES = Object.freeze([
@@ -72,7 +78,7 @@ class PhotoroomError extends Error {
 function plainFor(status, detail) {
   const d = String(detail || "").replace(/\s+/g, " ").trim().slice(0, 140);
   if (status === 402) return "the Photoroom credit has run out — top it up on photoroom.com, then tap Generate again";
-  if (status === 401 || status === 403) return "Photoroom refused the key — it needs replacing (the PHOTOROOM_API_KEY secret)";
+  if (status === 401 || status === 403) return "Photoroom refused the key — it needs replacing (the PHOTOROOM_SANDBOX_KEY / PHOTOROOM_LIVE_KEY secret)";
   if (status === 429) return "Photoroom is busy (too many calls at once) — tap Generate again in a minute";
   if (status === 400) return `Photoroom could not use this photo${d ? ` (${d})` : ""}`;
   if (status >= 500) return `Photoroom had a fault (${status}) twice — tap Generate again`;
@@ -141,5 +147,5 @@ const ghostMannequin = ({ width = null, height = null, ...opts }) => { const r =
 
 module.exports = {
   ENDPOINT, IRONING_MODEL_VERSION, TIMEOUT_MS, CALL_USD,
-  isConnected, ghostSizeFor, ironingRequest, ghostRequest, plainFor, PhotoroomError, photoroomEdit, ironing, ghostMannequin,
+  isConnected, isSandboxKey, ghostSizeFor, ironingRequest, ghostRequest, plainFor, PhotoroomError, photoroomEdit, ironing, ghostMannequin,
 };

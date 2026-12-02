@@ -31,9 +31,12 @@ const { CONDITION_CLAUSE } = require("../lib/photo-prompt.cjs");
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 // The second provider (gpt-image-1): the same secret the older AI Studio already uses.
 const openaiApiKey = defineSecret("OPENAI_API_KEY");
-// THE PHOTOROOM STAGES (Ironing, Ghost Mannequin — lib/photoroom.cjs): its key lives beside Gemini's. Until Junid has
-// set the real one the secret holds a placeholder and Photoroom is "not connected"; Gemini alone works regardless.
-const photoroomApiKey = defineSecret("PHOTOROOM_API_KEY");
+// THE PHOTOROOM STAGES (Ironing, Ghost Mannequin — lib/photoroom.cjs): its TWO keys live beside Gemini's —
+// PHOTOROOM_SANDBOX_KEY ("Trial": free, watermarked, never for use) and PHOTOROOM_LIVE_KEY ("Live": paid). Until
+// Junid has set a real one a secret holds a placeholder and that mode is "not connected"; Gemini alone works regardless.
+const photoroomSandboxKey = defineSecret("PHOTOROOM_SANDBOX_KEY");
+const photoroomLiveKey = defineSecret("PHOTOROOM_LIVE_KEY");
+const photoroom = require("../lib/photoroom.cjs");
 const BUCKET = "marathon-club.firebasestorage.app";
 const ASSETS = "new_arrivals/assets";
 
@@ -251,6 +254,14 @@ async function release(db, pid, claimAt, nowMs, reason, { aiRejected = false, fi
 function landed(cur, { genId, gen, res, at, claimAt }) {
   const generations = { ...(cur.generations || {}), [genId]: gen };
   const mine = !!cur.generateRequest && cur.generateRequest.at === claimAt && core.SELECT_LANES.includes(cur.status);
+  // A TRIAL photo (Photoroom's sandbox key — watermarked, for judging only; Junid, 2 Dec 2026) is NEVER the item's
+  // photo: it is only added to the generations, where it can be looked at and compared. The main photo, the lane
+  // and any approval stay exactly as they were; this run's claim is given back.
+  if (gen && gen.trial === true) {
+    const next = { ...cur, generations };
+    if (mine) { delete next.generateRequest; next.lastAttempt = { at, trial: true, genId, generatedUrl: res.generated.url }; }
+    return { next, mine: false };
+  }
   if (!mine) return { next: { ...cur, generations }, mine: false };
   const n = (Number(cur.attempts) || 0) + 1;
   const next = {
@@ -278,6 +289,18 @@ function landed(cur, { genId, gen, res, at, claimAt }) {
 async function logStageRun(db, { day, id, row }) {
   try { await db.ref(`${core.ROOT}/stageRuns/${day}/${id}`).set(row); }
   catch (e) { console.error(`newArrivalsStudio: stage run ${id} not logged — ${e.message}`); }
+}
+
+/**
+ * THE MONTH'S PHOTOROOM COUNT, per key: new_arrivals/stageUsage/{YYYY-MM}/{trial|live} — beside the run log, added to
+ * as each run is logged, so the sheet reads ONE month's two numbers and never the log itself. Never throws.
+ */
+async function countPhotoroom(db, at, mode, n) {
+  if (!(Number(n) > 0)) return;
+  try {
+    const { saMonth } = (await mods()).stages;
+    await db.ref(`${core.ROOT}/stageUsage/${saMonth(at)}/${mode === "live" ? "live" : "trial"}`).set(admin.database.ServerValue.increment(Number(n)));
+  } catch (e) { console.error(`newArrivalsStudio: Photoroom count not kept — ${e.message}`); }
 }
 
 /** Add to the spend counters. Never throws; never writes a non-number. */
@@ -321,9 +344,21 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
   // A CHAIN SHARES THE FUNCTION'S ONE TIME LIMIT (540 s): each later stage is given what is left (the real clock).
   const runUntil = Date.now() + RUN_BUDGET_MS;
   const msLeft = () => runUntil - Date.now();
-  const stageRunners = deps.stageRunners || prStages.photoroomRunners({ apiKey: deps.photoroomKey, counter: prCount, msLeft, ...(deps.photoroomNet || {}) });
+  // WHICH PHOTOROOM KEY: the sheet's Trial / Live switch. Trial = the sandbox key (free, WATERMARKED); Live = the
+  // paid key. The asked mode's own key only — never the other one in its place (Live must not cost money by
+  // surprise, Trial must not be passed off as usable).
+  const prMode = stageLib.modeOf(pipeline);
+  const prKeys = deps.photoroomKeys || {};
+  const prKey = prMode === stageLib.MODE_LIVE ? prKeys.live : prKeys.trial;
+  const usesPr = stageLib.usesPhotoroom(pipeline);
+  // A sandbox key watermarks whichever slot it sits in.
+  const sandbox = usesPr && (prMode === stageLib.MODE_TRIAL || photoroom.isSandboxKey(prKey));
+  // TRIAL: this run used the sandbox key — its photos are for judging only and can never be used.
+  const trial = sandbox;
+  const stageRunners = deps.stageRunners || prStages.photoroomRunners({ apiKey: prKey, counter: prCount, msLeft, watermarked: sandbox, ...(deps.photoroomNet || {}) });
   // Photoroom asked for but not connected: refused here, before anything is claimed or any model is called.
-  if (stageLib.usesPhotoroom(pipeline) && !stageRunners) throw new HttpsError("failed-precondition", "Can't generate — Photoroom is not connected. Switch the Photoroom stages off, or add its key.");
+  if (usesPr && !stageRunners) throw new HttpsError("failed-precondition", `Can't generate — Photoroom ${stageLib.MODE_LABEL[prMode]} is not connected. Switch the Photoroom stages off, or add its key.`);
+  const usedLog = { mode: prMode, trial, sandbox };
   const now = deps.now || (() => Date.now());
   const t0 = now();
   const product = await val(db, `products/${pid}`);
@@ -415,8 +450,10 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
       await addSpend(db, lost ? lost.zar : record.failedCallZar({ model, usage: e.usage, prices, fx }), { estimated: !!lost?.estimated });
     }
     // Photoroom's calls that did return a photo before the chain failed were charged too (≈ $0.10 each).
-    if (prCount.ok > 0) await addSpend(db, stageRun.photoroomCost(prCount.ok, await fxOf(now()), prices).zar, { estimated: true });
-    if (e.stageSteps) await logStageRun(db, stageRun.stageRunRow({ at: now(), pid, genId, uid, order: e.stageOrder || order, steps: e.stageSteps, ok: false, totalMs: now() - t0, counter: prCount }));
+    // (The sandbox key is free: nothing of it is added to the spend.)
+    if (prCount.ok > 0 && !sandbox) await addSpend(db, stageRun.photoroomCost(prCount.ok, await fxOf(now()), prices).zar, { estimated: true });
+    if (e.stageSteps) await logStageRun(db, stageRun.stageRunRow({ at: now(), pid, genId, uid, order: e.stageOrder || order, steps: e.stageSteps, ok: false, totalMs: now() - t0, counter: prCount, ...usedLog }));
+    await countPhotoroom(db, now(), prMode, prCount.ok);
     // A LATER stage failed after Gemini had made (and been paid for) its photo: that photo is counted in the spend.
     if (e.stageGemini) {
       const fx = await fxOf(now());
@@ -436,14 +473,18 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
     ? record.generationCost({ model, usage: res.usage, prices, fx: fxAt, imageSize: (deps.generation || generation).imageSize })
     : { usd: 0, zar: 0, usdZar: Number(fxAt?.rate) > 0 ? Number(fxAt.rate) : prices.usdToZar, estimated: false };
   // Photoroom's part: each call that returned a photo, at its rough list price — an estimate, marked as one.
-  if (prCount.ok > 0) {
+  if (trial) { res.trial = true; }
+  if (usesPr) res.photoroomMode = prMode;
+  if (prCount.ok > 0 && sandbox) res.photoroomCalls = prCount.ok; // free: counted, not costed
+  if (prCount.ok > 0 && !sandbox) {
     const pr = stageRun.photoroomCost(prCount.ok, fxAt, prices);
     cost.usd = Math.round(((Number(cost.usd) || 0) + pr.usd) * 1000) / 1000;
     cost.zar = Math.round(((Number(cost.zar) || 0) + pr.zar) * 100) / 100;
     cost.estimated = true;
     res.photoroomCalls = prCount.ok;
   }
-  await logStageRun(db, stageRun.stageRunRow({ at, pid, genId, uid, order: ran.order, steps: ran.steps, ok: true, totalMs: at - t0, counter: prCount }));
+  await logStageRun(db, stageRun.stageRunRow({ at, pid, genId, uid, order: ran.order, steps: ran.steps, ok: true, totalMs: at - t0, counter: prCount, ...usedLog }));
+  await countPhotoroom(db, at, prMode, prCount.ok);
   let code = null;
   try {
     const seq = await studio.withRetries(() => db.ref(record.GENSEQ).transaction((cur) => (Number(cur) || 0) + 1));
@@ -515,6 +556,8 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
     ok: true, pid, genId, code, seconds: Math.round((now() - t0) / 100) / 10, costZar: cost.zar, costEstimated: cost.estimated,
     // Not this run's item any more (skipped, or Junid moved on): the photo was added to it, nothing else changed.
     ...(out.mine ? {} : { addedOnly: true }),
+    // TRIAL (the sandbox key): kept beside the item to look at — never its photo, never usable.
+    ...(trial ? { trial: true } : {}),
     item: { ...core.cardItem(final), ...core.sourceFields(pid, final, liveProduct) },
   };
 }
@@ -524,17 +567,18 @@ const RUN_BUDGET_MS = 500_000;
 const GEMINI_MIN_MS = 90_000;
 
 /** Photoroom's key, or "" when the secret cannot be read (Gemini alone must work whatever its state). */
-const photoroomKeyValue = () => { try { return String(photoroomApiKey.value() || ""); } catch { return ""; } };
+const secretOr = (s) => { try { return String(s.value() || ""); } catch { return ""; } };
+const photoroomKeysNow = () => ({ trial: secretOr(photoroomSandboxKey), live: secretOr(photoroomLiveKey) });
 
 const newArrivalsStudio = onCall(
   // 2 vCPU for sharp; one generation holds ~200 MB of images. Not retried, not scheduled.
-  { region: "europe-west1", memory: "2GiB", cpu: 2, timeoutSeconds: 540, concurrency: 3, maxInstances: 4, secrets: [geminiApiKey, openaiApiKey, photoroomApiKey] },
+  { region: "europe-west1", memory: "2GiB", cpu: 2, timeoutSeconds: 540, concurrency: 3, maxInstances: 4, secrets: [geminiApiKey, openaiApiKey, photoroomSandboxKey, photoroomLiveKey] },
   async (request, response) => {
     await na._internals.assertNewArrivalsAccess(request);
     const emit = request.acceptsStreaming && response ? (ev) => { response.sendChunk(ev); } : () => {};
     const d = request.data || {};
     return studioGenerate(admin.database(), { pid: d.pid, method: d.method, provider: d.provider, style: d.style === "concrete" ? "concrete" : "marathon", pipeline: d.pipeline && typeof d.pipeline === "object" ? d.pipeline : null }, request.auth?.uid,
-      { bucket: admin.storage().bucket(BUCKET), apiKey: geminiApiKey.value(), openaiKey: openaiApiKey.value(), photoroomKey: photoroomKeyValue(), kit: true }, emit);
+      { bucket: admin.storage().bucket(BUCKET), apiKey: geminiApiKey.value(), openaiKey: openaiApiKey.value(), photoroomKeys: photoroomKeysNow(), kit: true }, emit);
   },
 );
 

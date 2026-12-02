@@ -36,7 +36,7 @@ export async function fromPhotoroom(buffer) {
  *   fit inside it; with no time left the stage fails in plain words rather than being cut off mid-call.
  */
 export const STAGE_MIN_MS = 20_000;
-export function photoroomRunners({ apiKey, counter = null, msLeft = null, ...net }) {
+export function photoroomRunners({ apiKey, counter = null, msLeft = null, watermarked = false, ...net }) {
   if (!photoroom.isConnected(apiKey)) return null;
   return (ctx) => {
     const stage = (id, call) => async ({ input, index }) => {
@@ -52,7 +52,8 @@ export function photoroomRunners({ apiKey, counter = null, msLeft = null, ...net
       let up;
       try { up = await ctx.store(index, id, kept.buffer); }
       catch (e) { e.plain = "the photo was made but could not be stored — it was charged; tap Generate again"; throw e; }
-      return { buffer: kept.buffer, url: up.url, path: up.path || null, width: kept.width, height: kept.height };
+      // watermarked: this photo came from the sandbox key (or from one that did) — the Gemini stage is told to clean it.
+      return { buffer: kept.buffer, url: up.url, path: up.path || null, width: kept.width, height: kept.height, ...(watermarked || input?.watermarked ? { watermarked: true } : {}) };
     };
     return {
       [STAGE_IRONING]: stage(STAGE_IRONING, photoroom.ironing),

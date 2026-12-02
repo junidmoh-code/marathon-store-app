@@ -181,8 +181,14 @@ export function photoBucket(item) {
 
 /** Can Junid make this generation the main photo ("Use this one")? Pure. */
 export function canPick(item, gen) {
-  return NEW_LANES.includes(item?.status) && !!gen?.url && gen.genId !== currentGenId(item);
+  return NEW_LANES.includes(item?.status) && !!gen?.url && !isTrial(gen) && gen.genId !== currentGenId(item);
 }
+// TRIAL (Junid, 2 Dec 2026): a photo made with Photoroom's sandbox key is watermarked — for judging only. It is
+// shown with its badge and can never be picked, loved, approved or posted (the server refuses it too).
+/** Is this generation a TRIAL one? Pure. */
+export const isTrial = (gen) => gen?.trial === true;
+/** The item's TRIAL photos, newest first. Pure. */
+export const trialGensOf = (item) => generationsOf(item).filter((g) => isTrial(g) && g.url);
 /** "Use this one" is shown but waits while a new photo is being generated. Pure. */
 export function pickEnabled(item) {
   return !isGenerating(item);
@@ -261,14 +267,15 @@ export const METHOD_TABS = ["new"];
 export const LOVE_TABS = ["new", "done"];
 /** Can Junid ❤ this generation here? Pure. */
 export function canLove(tab, gen) {
-  return LOVE_TABS.includes(tab) && !!gen?.url;
+  return LOVE_TABS.includes(tab) && !!gen?.url && !isTrial(gen);
 }
 /** Is this generation loved? Pure. */
 export const isLoved = (gen) => gen?.loved === true;
 
 /** The generation shown big: currentGen, else the newest. Pure. */
 export function currentGenId(item) {
-  const gens = generationsOf(item);
+  // (A TRIAL photo is never the one shown big.)
+  const gens = generationsOf(item).filter((g) => !isTrial(g));
   const cur = gens.find((g) => g.genId === item?.currentGen) || gens[0];
   return cur ? cur.genId : null;
 }
@@ -592,9 +599,9 @@ export const named = (item, text) => {
  * The stage photos to show under a photo: every stage of the chain that made it, in order, the last marked final.
  * Only for a chain (two stages or more) — a Gemini-alone photo has no strip. Pure. → [{ stage, url, final }]
  */
-export function stageStripOf(gen) {
+export function stageStripOf(gen, { single = false } = {}) {
   const st = gen && Array.isArray(gen.stages) ? gen.stages.filter((s) => s && s.url && s.stage) : [];
-  if (st.length < 2) return [];
+  if (st.length < (single ? 1 : 2)) return [];
   return st.map((s, i) => ({ stage: String(s.stage), url: String(s.url), final: i === st.length - 1 }));
 }
 

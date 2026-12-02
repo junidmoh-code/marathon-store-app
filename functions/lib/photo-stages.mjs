@@ -30,12 +30,29 @@ const optionsOf = (stage, o) => {
   return {};
 };
 
+// PHOTOROOM'S TWO KEYS (Junid, 2 Dec 2026 addendum): "trial" = the free SANDBOX key (its photos carry Photoroom's
+// watermark — for judging only, never for use), "live" = the paid key. The pipeline carries which one a run uses.
+export const MODE_TRIAL = "trial";
+export const MODE_LIVE = "live";
+export const PHOTOROOM_MODES = Object.freeze([MODE_TRIAL, MODE_LIVE]);
+export const MODE_LABEL = Object.freeze({ trial: "Trial", live: "Live" });
+/** The sandbox plan's monthly allowance (images). */
+export const TRIAL_MONTHLY_LIMIT = 1000;
+/** What a trial result is called, everywhere it is shown. */
+export const TRIAL_BADGE = "TRIAL — not for use";
+const modeIn = (raw) => (raw && raw.mode === MODE_LIVE ? MODE_LIVE : MODE_TRIAL);
+
 /** Today's behaviour as a pipeline: Gemini alone, in `style`. Pure. */
 export const geminiOnly = (style = "marathon") => ({
-  v: 1,
+  v: 1, mode: MODE_TRIAL,
   stages: STAGE_IDS.map((stage) => ({ stage, enabled: stage === STAGE_GEMINI, options: optionsOf(stage, stage === STAGE_GEMINI ? { style } : null) })),
 });
 export const DEFAULT_PIPELINE = Object.freeze(geminiOnly());
+/** The layout the sheet STARTS on, before Junid has set his own: Photoroom Ironing → Gemini, Ghost off, Trial. */
+export const STARTING_PIPELINE = Object.freeze({
+  v: 1, mode: MODE_TRIAL,
+  stages: [STAGE_IRONING, STAGE_GEMINI, STAGE_GHOST].map((stage) => ({ stage, enabled: stage !== STAGE_GHOST, options: optionsOf(stage, null) })),
+});
 
 /**
  * Any stored or sent value → a well-formed pipeline: every known stage exactly once, in the order given (unknown
@@ -53,8 +70,12 @@ export function normalizePipeline(raw) {
     stages.push({ stage, enabled: r.enabled === true, options: optionsOf(stage, r.options) });
   }
   for (const stage of STAGE_IDS) if (!seen.has(stage)) stages.push({ stage, enabled: false, options: optionsOf(stage, null) });
-  return { v: 1, stages };
+  return { v: 1, mode: modeIn(raw), stages };
 }
+/** Which Photoroom key the pipeline uses: "trial" (sandbox) unless exactly "live". Pure. */
+export const modeOf = (p) => modeIn(p);
+/** The pipeline with its Photoroom key set to `mode`. Pure. */
+export const setMode = (p, mode) => ({ ...normalizePipeline(p), mode: mode === MODE_LIVE ? MODE_LIVE : MODE_TRIAL });
 
 /** The stages that will run, in order. Pure. */
 export const enabledStages = (p) => normalizePipeline(p).stages.filter((s) => s.enabled);
@@ -74,12 +95,12 @@ export function moveStage(p, from, to) {
   const stages = n.stages.slice();
   const [row] = stages.splice(from, 1);
   stages.splice(to, 0, row);
-  return { v: 1, stages };
+  return { ...n, stages };
 }
 /** The pipeline with `stage` switched on/off. Pure. */
-export const setStageEnabled = (p, stage, enabled) => { const n = normalizePipeline(p); return { v: 1, stages: n.stages.map((s) => (s.stage === stage ? { ...s, enabled: enabled === true } : s)) }; };
+export const setStageEnabled = (p, stage, enabled) => { const n = normalizePipeline(p); return { ...n, stages: n.stages.map((s) => (s.stage === stage ? { ...s, enabled: enabled === true } : s)) }; };
 /** The pipeline with the Gemini row's house style set. Pure. */
-export const setGeminiStyle = (p, style) => { const n = normalizePipeline(p); return { v: 1, stages: n.stages.map((s) => (s.stage === STAGE_GEMINI ? { ...s, options: optionsOf(STAGE_GEMINI, { style }) } : s)) }; };
+export const setGeminiStyle = (p, style) => { const n = normalizePipeline(p); return { ...n, stages: n.stages.map((s) => (s.stage === STAGE_GEMINI ? { ...s, options: optionsOf(STAGE_GEMINI, { style }) } : s)) }; };
 
 /** "Ghost mannequin failed: the reason" — what Junid reads when a stage fails. Pure. */
 export const stageFailureText = (stage, why) => `${STAGE_FAIL[stage] || stage} failed: ${String(why || "no reason was given").replace(/[.\s]+$/, "")}`;

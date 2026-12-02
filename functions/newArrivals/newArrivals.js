@@ -560,8 +560,10 @@ async function approve(db, { pids, all, genId }, uid, nowMs) {
       guard: (cur) => {
         // No named generation: the main photo — generatedUrl, or (an older item
         // whose URL was cleared) its current generation's photo.
-        if (!pickGen) return cur.generatedUrl || core.currentGenUrl(cur) ? null : "it has no generated photo";
+        // A TRIAL photo (the sandbox key, watermarked) is never approved — named or as the main photo.
+        if (!pickGen) return core.mainIsTrial(cur) ? core.TRIAL_REFUSAL : cur.generatedUrl || core.currentGenUrl(cur) ? null : "it has no generated photo";
         const g = cur.generations && cur.generations[pickGen];
+        if (core.isTrialGen(g)) return core.TRIAL_REFUSAL;
         return g && typeof g === "object" && g.url ? null : "that generation has no photo on this item";
       },
       fields: (cur) => ({

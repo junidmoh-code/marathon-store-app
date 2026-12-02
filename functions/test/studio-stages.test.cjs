@@ -63,7 +63,7 @@ async function world({ failing = null } = {}) {
   return { db, deps, uploads, saved, calls, stageInputs, stored };
 }
 const itemOf = async (db) => (await db.ref(`${core.ITEMS}/${PID}`).once()).val();
-const pipe = (order, off = [], style = "marathon") => ({ v: 1, stages: order.map((stage) => ({ stage, enabled: !off.includes(stage), options: stage === "gemini" ? { style } : {} })) });
+const pipe = (order, off = [], style = "marathon", mode = "live") => ({ v: 1, mode, stages: order.map((stage) => ({ stage, enabled: !off.includes(stage), options: stage === "gemini" ? { style } : {} })) });
 const sentToGemini = (w) => w.calls.filter((c) => c[0] === "image").map((c) => c[3]);
 
 test("Gemini alone (a pipeline sent) is today's Generate: same single call, same record, no stage files", async () => {
@@ -180,7 +180,7 @@ test("no stage switched on is refused before anything is claimed; a Photoroom st
   assert.equal((await itemOf(w.db)).generateRequest, undefined);
   const noKey = await world();
   delete noKey.deps.stageRunners;
-  await assert.rejects(studio.studioGenerate(noKey.db, { pid: PID, pipeline: pipe(["gemini", "ironing", "ghost"], ["ghost"]) }, "junid", noKey.deps), /Photoroom is not connected/);
+  await assert.rejects(studio.studioGenerate(noKey.db, { pid: PID, pipeline: pipe(["gemini", "ironing", "ghost"], ["ghost"]) }, "junid", noKey.deps), /Photoroom Live is not connected/);
   const item = await itemOf(noKey.db);
   assert.equal(item.generateRequest, undefined);
   assert.equal(noKey.calls.filter((c) => c[0] === "image").length, 0, "Gemini is not called for a chain that cannot finish");

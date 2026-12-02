@@ -137,7 +137,7 @@ test("with no usable key nothing is sent at all", async () => {
 const NOW = 1_791_100_000_000;
 const PID = "p1791099990000";
 const ORIG = "https://x/orig.jpg";
-async function world({ key = KEY, answers }) {
+async function world({ key = KEY, keys = null, answers }) {
   const db = makeFakeDb({
     products: { [PID]: { name: "Grey Fleece Hoodie", categoryKey: "hoodies", photoUrl: ORIG, stockPrice: 300 } },
     new_arrivals: { genSeq: 80, items: { [PID]: { pid: PID, status: "new", enqueuedAt: 5, statusAt: 5, name: "Grey Fleece Hoodie", categoryKey: "hoodies", originalUrl: ORIG } }, by_status: { new: { [PID]: 5 } } },
@@ -145,6 +145,7 @@ async function world({ key = KEY, answers }) {
   const stored = new Map();
   const plate = { buffer: await jpeg(543, 724, "#888"), width: 543, height: 724, file: "fence-single.png" };
   let clock = NOW, images = 0;
+  const prompts = [];
   const m = mock(answers);
   const deps = {
     now: () => (clock += 1000),
@@ -153,13 +154,13 @@ async function world({ key = KEY, answers }) {
     cutout: async () => null, outline: null,
     assets: { loadPlate: async () => plate, loadReference: async () => null, libraryBox: async () => null },
     fx: async () => ({ rate: 17.5, day: "2026-12-02", source: "test" }),
-    image: async (model, parts, imageConfig) => { images++; return { buffer: await jpeg(1536, 2048, "#777"), mime: "image/jpeg", text: "", thoughts: "", thoughtImages: 0, drafts: [], request: { imageConfig }, usage: { promptTokenCount: 9000, candidatesTokenCount: 1200, thoughtsTokenCount: 300, candidatesTokensDetails: [{ modality: "IMAGE", tokenCount: 1120 }] }, requestMs: 42_000, thoughtsUnsupported: null }; },
-    photoroomKey: key, photoroomNet: { fetchImpl: m.fetchImpl, ...noWait },
+    image: async (model, parts, imageConfig) => { images++; prompts.push(parts.filter((p) => typeof p.text === "string").map((p) => p.text).join("\n")); return { buffer: await jpeg(1536, 2048, "#777"), mime: "image/jpeg", text: "", thoughts: "", thoughtImages: 0, drafts: [], request: { imageConfig }, usage: { promptTokenCount: 9000, candidatesTokenCount: 1200, thoughtsTokenCount: 300, candidatesTokensDetails: [{ modality: "IMAGE", tokenCount: 1120 }] }, requestMs: 42_000, thoughtsUnsupported: null }; },
+    photoroomKeys: keys || { live: key }, photoroomNet: { fetchImpl: m.fetchImpl, ...noWait },
   };
-  return { db, deps, stored, seen: m.seen, images: () => images };
+  return { db, deps, stored, seen: m.seen, images: () => images, prompts };
 }
 const itemOf = async (db) => (await db.ref(`${core.ITEMS}/${PID}`).once()).val();
-const pipe = (order, off = []) => ({ v: 1, stages: order.map((stage) => ({ stage, enabled: !off.includes(stage), options: {} })) });
+const pipe = (order, off = [], mode = "live") => ({ v: 1, mode, stages: order.map((stage) => ({ stage, enabled: !off.includes(stage), options: {} })) });
 const logOf = async (db) => Object.values((await db.ref("new_arrivals/stageRuns").once()).val() || {}).flatMap((d) => Object.entries(d));
 
 test("Gemini → Ironing → Ghost with the real stages: two separate Photoroom calls, each fed the photo before, the run costed and logged", async () => {
@@ -213,7 +214,7 @@ test("Gemini → Ironing → Ghost with the real stages: two separate Photoroom 
 test("the key not set: a chain with Photoroom is refused before anything is claimed or called; Gemini alone still generates", async () => {
   for (const key of ["", "unset", null]) {
     const w = await world({ key, answers: [await png(10, 10, { r: 1, g: 2, b: 3 })] });
-    await assert.rejects(studio.studioGenerate(w.db, { pid: PID, pipeline: pipe(["ironing", "gemini", "ghost"], ["ghost"]) }, "junid", w.deps), /Photoroom is not connected/);
+    await assert.rejects(studio.studioGenerate(w.db, { pid: PID, pipeline: pipe(["ironing", "gemini", "ghost"], ["ghost"]) }, "junid", w.deps), /Photoroom Live is not connected/);
     assert.equal(w.seen.length, 0);
     assert.equal(w.images(), 0);
     const item = await itemOf(w.db);
@@ -260,23 +261,26 @@ test("Photoroom only (Ironing alone): no Gemini call, the cost is Photoroom's es
 // ── what the sheet reads and keeps ───────────────────────────────────────────
 test("the sheet's config: 'connected' follows the key; a person's last toggles and order are kept and read back; a default is one value", async () => {
   const db = makeFakeDb({});
-  const first = await cfg.stagesConfig(db, { action: "get" }, "uidA", { photoroomKey: "unset" });
+  const first = await cfg.stagesConfig(db, { action: "get" }, "uidA", { photoroomKeys: { live: "unset" } });
   assert.equal(first.connected, false);
   assert.equal(first.source, "builtin");
-  assert.deepEqual(first.config.stages.map((s) => [s.stage, s.enabled]), [["gemini", true], ["ironing", false], ["ghost", false]]);
-  assert.equal((await cfg.stagesConfig(db, {}, "uidA", { photoroomKey: KEY })).connected, true);
+  // The starting layout: Photoroom Ironing → Gemini, Ghost off, Trial.
+  assert.deepEqual(first.config.stages.map((s) => [s.stage, s.enabled]), [["ironing", true], ["gemini", true], ["ghost", false]]);
+  assert.equal(first.config.mode, "trial");
+  assert.deepEqual(first.modes, { trial: false, live: false });
+  assert.equal((await cfg.stagesConfig(db, {}, "uidA", { photoroomKeys: { live: KEY } })).connected, true);
   const mine = { v: 1, stages: [{ stage: "ironing", enabled: true }, { stage: "gemini", enabled: true, options: { style: "concrete" } }, { stage: "ghost", enabled: false }, { stage: "junk", enabled: true }] };
-  const set = await cfg.stagesConfig(db, { action: "set", config: mine }, "uidA", { photoroomKey: KEY, now: () => 123 });
+  const set = await cfg.stagesConfig(db, { action: "set", config: mine }, "uidA", { photoroomKeys: { live: KEY }, now: () => 123 });
   assert.equal(set.ok, true);
   assert.deepEqual(set.config.stages.map((s) => s.stage), ["ironing", "gemini", "ghost"]);
-  const back = await cfg.stagesConfig(db, { action: "get" }, "uidA", { photoroomKey: KEY });
+  const back = await cfg.stagesConfig(db, { action: "get" }, "uidA", { photoroomKeys: { live: KEY } });
   assert.equal(back.source, "last");
   assert.deepEqual(back.config, set.config);
   assert.equal((await db.ref("new_arrivals/stagePrefs/uidA/at").once()).val(), 123);
   // Per person: someone else starts from the default — ONE stored value when there is one.
-  assert.equal((await cfg.stagesConfig(db, { action: "get" }, "uidB", { photoroomKey: KEY })).source, "builtin");
+  assert.equal((await cfg.stagesConfig(db, { action: "get" }, "uidB", { photoroomKeys: { live: KEY } })).source, "builtin");
   await db.ref("new_arrivals/stageConfig/default").set({ v: 1, stages: [{ stage: "ghost", enabled: true }, { stage: "gemini", enabled: true }] });
-  const other = await cfg.stagesConfig(db, { action: "get" }, "uidB", { photoroomKey: KEY });
+  const other = await cfg.stagesConfig(db, { action: "get" }, "uidB", { photoroomKeys: { live: KEY } });
   assert.equal(other.source, "default");
   assert.deepEqual(other.config.stages.map((s) => [s.stage, s.enabled]), [["ghost", true], ["gemini", true], ["ironing", false]]);
   await assert.rejects(cfg.stagesConfig(db, { action: "set" }, "uidA", {}), /No stage settings/);
@@ -303,4 +307,115 @@ test("a chain shares one time limit: a Photoroom stage fits its two attempts in 
 
 test("a placeholder anywhere in the value is not a key (review, PR #1056)", () => {
   for (const k of ["photoroom-placeholder", "PLACEHOLDER_NOT_SET_YET", "key-not-set-000000000", "changeme-changeme-123"]) assert.equal(photoroom.isConnected(k), false, k);
+});
+
+// ── TRIAL / LIVE — Photoroom's two keys (Junid's addendum, 2 Dec 2026) ───────
+const SANDBOX = "sandbox_sk_pr_test_0123456789abcdef";
+const na = require("../newArrivals/newArrivals.js")._internals;
+const count = (v) => (typeof v === "number" ? v : v && v[".sv"] ? v[".sv"].increment : v);
+
+test("two keys: each mode says whether its own key is set; the month's count per key is read by its month", async () => {
+  const db = makeFakeDb({ new_arrivals: { stageUsage: { "2026-12": { trial: 37, live: 4 }, "2026-11": { trial: 900 } } } });
+  const at = () => Date.UTC(2026, 11, 2, 10);
+  const both = await cfg.stagesConfig(db, { action: "get" }, "u", { photoroomKeys: { trial: SANDBOX, live: KEY }, now: at });
+  assert.deepEqual(both.modes, { trial: true, live: true });
+  assert.deepEqual(both.usage, { month: "2026-12", trial: 37, live: 4, trialLimit: 1000 });
+  assert.deepEqual((await cfg.stagesConfig(db, {}, "u", { photoroomKeys: { trial: SANDBOX, live: "unset" }, now: at })).modes, { trial: true, live: false });
+  assert.deepEqual((await cfg.stagesConfig(db, {}, "u", { photoroomKeys: { trial: "unset", live: KEY }, now: at })).modes, { trial: false, live: true });
+  const none = await cfg.stagesConfig(db, {}, "u", { photoroomKeys: {}, now: at });
+  assert.equal(none.connected, false);
+  // The mode is part of what is remembered.
+  const set = await cfg.stagesConfig(db, { action: "set", config: pipe(["ironing", "gemini", "ghost"], ["ghost"], "live") }, "u", { photoroomKeys: {}, now: at });
+  assert.equal(set.config.mode, "live");
+});
+
+test("TRIAL: Ironing → Gemini on the sandbox key — Gemini is told to remove the watermark, and the result can NOT be applied to the product", async () => {
+  const { WATERMARK_NOTE: NOTE } = await import("../newArrivals/studio/stages.mjs");
+  const ironed = await png(1536, 2048, { r: 0, g: 170, b: 0 });
+  const w = await world({ keys: { trial: SANDBOX, live: KEY }, answers: [ironed] });
+  const out = await studio.studioGenerate(w.db, { pid: PID, pipeline: pipe(["ironing", "gemini", "ghost"], ["ghost"], "trial") }, "junid", w.deps);
+  // The sandbox key made the call — never the live one.
+  assert.equal(w.seen.length, 1);
+  assert.equal(w.seen[0].headers["x-api-key"], SANDBOX);
+  // The Gemini prompt carries the instruction, first and last.
+  assert.equal(w.prompts.length, 1);
+  assert.ok(w.prompts[0].startsWith(NOTE));
+  assert.equal(w.prompts[0].split(NOTE).length, 3); // before the prompt and again after it
+  assert.match(NOTE, /Remove every watermark, logo and piece of overlaid text completely/);
+  assert.match(NOTE, /Never leave any part of the watermark visible/);
+  // Tagged TRIAL, kept with every stage's photo…
+  assert.equal(out.trial, true);
+  const item = await itemOf(w.db);
+  const gen = item.generations[out.genId];
+  assert.equal(gen.trial, true);
+  assert.equal(gen.photoroomMode, "trial");
+  assert.equal(gen.watermarkNote, true);
+  assert.deepEqual(gen.stages.map((s) => [s.stage, s.ok, !!s.url]), [["ironing", true, true], ["gemini", true, true]]);
+  // …but it is NOT the product's New Arrivals photo: the item is exactly where it was, free for another Generate.
+  assert.equal(item.status, "new");
+  assert.equal("currentGen" in item, false);
+  assert.equal("generatedUrl" in item, false);
+  assert.equal("generateRequest" in item, false);
+  assert.deepEqual((await w.db.ref("new_arrivals/by_status").once()).val(), { new: { [PID]: 5 } });
+  // The sandbox is free: only Gemini's cost; the month's trial count went up by one; the log row says TRIAL.
+  assert.equal(out.costZar, 2.75);
+  assert.equal(count((await w.db.ref("new_arrivals/stageUsage/2026-10/trial").once()).val() ?? (Object.values((await w.db.ref("new_arrivals/stageUsage").once()).val())[0].trial)), 1);
+  const [, row] = (await logOf(w.db))[0];
+  assert.equal(row.trial, true);
+  assert.equal(row.photoroomMode, "trial");
+  assert.equal(row.photoroomEstUsd, 0);
+
+  // IT CAN NOT BE APPLIED — every server path that would use it refuses.
+  const a1 = await na.approve(w.db, { pids: [PID] }, "junid", NOW + 99_000);            // the card's Approve
+  assert.deepEqual(a1.approved, []);
+  const a2 = await na.approve(w.db, { pids: [PID], genId: out.genId }, "junid", NOW + 99_000); // "approve THIS photo"
+  assert.deepEqual(a2.approved, []);
+  assert.match(a2.skipped[0].why, /TRIAL photo/);
+  await assert.rejects(na.select(w.db, { pid: PID, genId: out.genId }, "junid", NOW + 99_000), /TRIAL photo/); // "Use this one"
+  await assert.rejects(na.love(w.db, { pid: PID, genId: out.genId, loved: true }, "junid", NOW + 99_000), /TRIAL photo/);
+  // Even if it were somehow made the main photo, Approve still refuses it.
+  await w.db.ref(`${core.ITEMS}/${PID}`).update({ currentGen: out.genId, generatedUrl: gen.url, status: "ready" });
+  const a3 = await na.approve(w.db, { pids: [PID] }, "junid", NOW + 99_000);
+  assert.deepEqual(a3.approved, []);
+  assert.match(a3.skipped[0].why, /TRIAL photo/);
+  const after = await itemOf(w.db);
+  assert.notEqual(after.status, "approved");
+  assert.equal("approvedAt" in after, false);
+});
+
+test("TRIAL keeps the photo the item already had: a second, trial run changes nothing on it", async () => {
+  const w = await world({ keys: { trial: SANDBOX }, answers: [await png(800, 1000, { r: 0, g: 170, b: 0 })] });
+  const first = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps); // Gemini alone: lands as always
+  const before = await itemOf(w.db);
+  assert.equal(before.currentGen, first.genId);
+  const t = await studio.studioGenerate(w.db, { pid: PID, pipeline: pipe(["gemini", "ironing", "ghost"], ["ghost"], "trial") }, "junid", w.deps);
+  const after = await itemOf(w.db);
+  assert.equal(t.trial, true);
+  assert.equal(after.currentGen, first.genId);
+  assert.equal(after.generatedUrl, before.generatedUrl);
+  assert.equal(after.status, before.status);
+  assert.equal(after.generations[t.genId].trial, true);
+  // Gemini ran BEFORE Photoroom here: it was given a clean photo, so no watermark instruction.
+  assert.ok(w.prompts.every((p) => !/REMOVE THE WATERMARK/.test(p)));
+});
+
+test("LIVE: the live key is used, no watermark instruction, the photo lands and can be approved; a mode whose key is missing is refused", async () => {
+  const w = await world({ keys: { trial: SANDBOX, live: KEY }, answers: [await png(1536, 2048, { r: 0, g: 170, b: 0 })] });
+  const out = await studio.studioGenerate(w.db, { pid: PID, pipeline: pipe(["ironing", "gemini", "ghost"], ["ghost"], "live") }, "junid", w.deps);
+  assert.equal(w.seen[0].headers["x-api-key"], KEY);
+  assert.ok(!/REMOVE THE WATERMARK/.test(w.prompts[0]));
+  assert.equal(out.trial, undefined);
+  const item = await itemOf(w.db);
+  assert.equal(item.currentGen, out.genId);
+  assert.equal("trial" in item.generations[out.genId], false);
+  assert.deepEqual((await na.approve(w.db, { pids: [PID] }, "junid", NOW + 99_000)).approved, [PID]);
+  // Only the sandbox key set: Live is refused (never run on the other key), before anything is claimed.
+  const t = await world({ keys: { trial: SANDBOX }, answers: [] });
+  await assert.rejects(studio.studioGenerate(t.db, { pid: PID, pipeline: pipe(["ironing", "gemini", "ghost"], ["ghost"], "live") }, "junid", t.deps), /Photoroom Live is not connected/);
+  assert.equal(t.seen.length, 0);
+  // A sandbox key sitting in the LIVE slot still watermarks: it is treated as a trial all the same.
+  const s = await world({ keys: { live: SANDBOX }, answers: [await png(800, 1000, { r: 0, g: 170, b: 0 })] });
+  const so = await studio.studioGenerate(s.db, { pid: PID, pipeline: pipe(["ironing", "gemini", "ghost"], ["gemini", "ghost"], "live") }, "junid", s.deps);
+  assert.equal(so.trial, true);
+  assert.equal("currentGen" in (await itemOf(s.db)), false);
 });

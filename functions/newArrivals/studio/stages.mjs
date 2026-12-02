@@ -17,6 +17,19 @@ import { originalUrlOf, StudioRefusal } from "./studio.mjs";
 import sourcePhoto from "../sourcePhoto.cjs";
 import photoroom from "../../lib/photoroom.cjs";
 
+// THE WATERMARK MUST GO (Junid, 2 Dec 2026): a photo that came from Photoroom's SANDBOX key carries Photoroom's
+// watermark. When Gemini works from such a photo this is added to its request — first and last, so it is the
+// frame around everything else it is told.
+export const WATERMARK_NOTE = "REMOVE THE WATERMARK: the product photo you are given was processed by a trial tool and carries that tool's WATERMARK — a logo, wordmark, repeated pattern or overlaid text (for example \"Photoroom\") printed across the image. It is NOT part of the product. Remove every watermark, logo and piece of overlaid text completely and rebuild what it covers — the product's own fabric, colour, print and details, and the background — so the final image has no residual marks, text, logos, ghosting or faint traces of it anywhere. Change the background as instructed and leave the product clean. Never leave any part of the watermark visible. (The product's OWN brand logos, labels and printed designs are part of the product: keep those exactly.)";
+
+/** The request's parts with the watermark instruction around its prompt (the first text part) — every engine reads that one. Pure. */
+export function withWatermarkNote(parts) {
+  const list = Array.isArray(parts) ? parts : [];
+  const i = list.findIndex((p) => p && typeof p.text === "string");
+  if (i < 0) return [{ text: WATERMARK_NOTE }, ...list];
+  return list.map((p, k) => (k === i ? { ...p, text: `${WATERMARK_NOTE}\n\n${p.text}\n\n${WATERMARK_NOTE}` } : p));
+}
+
 /** A stage's own error message, short, for the card and the log. Pure. */
 export const stageWhy = (e) => String((e && (e.plain || e.message)) || e || "no reason was given").replace(/\s+/g, " ").trim().slice(0, 200);
 
@@ -62,14 +75,17 @@ export async function generateStaged({ pipeline, args, generate, runners = null 
     [STAGE_GEMINI]: async ({ input, options, index, total }) => {
       const feeds = index < total - 1; // a later stage needs this photo's bytes
       const kept = new Map();
+      // The photo before this came from the sandbox key: Gemini is told, first and last, to take the watermark out.
+      const marked = !!(input && input.watermarked);
       const stageDeps = {
         ...deps,
+        ...(marked ? { image: (model, parts, imageConfig, opts) => deps.image(model, withWatermarkNote(parts), imageConfig, opts) } : {}),
         // Not first: "the original photo" is the photo the stage before made (everything else is read as before).
         ...(input ? { fetchBytes: async (url) => (url === originalUrl ? { buffer: await inputBuffer(input) } : deps.fetchBytes(url)) } : {}),
         ...(feeds ? { upload: async (p, buf, mime) => { const r = await deps.upload(p, buf, mime); if (r?.url) kept.set(r.url, buf); return r; } } : {}),
       };
       const res = await generate({ ...args, style: options.style === "concrete" ? "concrete" : "marathon", deps: stageDeps });
-      return { res, url: res.generated.url, path: res.generated.path || null, buffer: kept.get(res.generated.url) || null };
+      return { res, url: res.generated.url, path: res.generated.path || null, buffer: kept.get(res.generated.url) || null, ...(marked ? { watermarkNote: true } : {}) };
     },
     ...(runners ? runners({ args, originalUrl, inputBuffer, store }) : {}),
   };
@@ -107,6 +123,8 @@ export async function generateStaged({ pipeline, args, generate, runners = null 
     ...base,
     generated: { url: last.url, path: last.path || null },
     stages: steps, pipeline: pipelineSummary(pipeline),
+    // Gemini was told to remove the sandbox watermark (kept on the record).
+    ...(out.steps.some((s) => s.output?.watermarkNote) ? { watermarkNote: true } : {}),
   };
   return { res, order: out.order, steps, gemini };
 }
@@ -121,6 +139,9 @@ export function photoroomCost(n, fx, prices) {
   return { usd, zar: Math.round(usd * rate * 100) / 100 };
 }
 
+/** The South African month ("2026-12") of a moment: the usage counter's key. Pure. */
+export const saMonth = (ms) => saDay(ms).slice(0, 7);
+
 /** The South African day ("2026-12-02") of a moment: the run log's first key. Pure. */
 export const saDay = (ms) => new Date(Number(ms) + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
@@ -129,7 +150,7 @@ export const saDay = (ms) => new Date(Number(ms) + 2 * 60 * 60 * 1000).toISOStri
  * Photoroom call count for cost. Kept at new_arrivals/stageRuns/{day}/{pid}_{genId}: keyed by day then run, so it
  * is only ever read one day or one run at a time. Pure. → { day, id, row }
  */
-export function stageRunRow({ at, pid, genId, uid = null, order = [], steps = [], ok, totalMs = 0, counter = null }) {
+export function stageRunRow({ at, pid, genId, uid = null, order = [], steps = [], ok, totalMs = 0, counter = null, mode = null, trial = false, sandbox = false }) {
   const calls = Math.max(0, Number(counter?.calls) || 0), made = Math.max(0, Number(counter?.ok) || 0);
   const failed = steps.find((s) => !s.ok) || null;
   return {
@@ -141,7 +162,9 @@ export function stageRunRow({ at, pid, genId, uid = null, order = [], steps = []
       ...(failed ? { failedStage: failed.stage } : {}),
       totalMs: Math.max(0, Number(totalMs) || 0),
       // Every HTTP attempt (a retry counts), how many returned a photo, and the rough cost of those.
-      photoroomCalls: calls, photoroomMade: made, photoroomEstUsd: Math.round(made * CALL_USD * 100) / 100,
+      // (The sandbox key is free: its calls count against the monthly allowance, not money.)
+      photoroomCalls: calls, photoroomMade: made, photoroomEstUsd: sandbox ? 0 : Math.round(made * CALL_USD * 100) / 100,
+      ...(calls > 0 || trial ? { photoroomMode: mode === "live" ? "live" : "trial" } : {}), ...(trial ? { trial: true } : {}),
     })),
   };
 }

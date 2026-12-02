@@ -14,14 +14,17 @@ const has = (r, id) => r.root.findAllByProps({ "data-testid": id }).length > 0;
 const text = (n) => (typeof n === "string" ? n : (n.children || []).map(text).join(""));
 const tap = (r, id) => act(async () => { byId(r, id).props.onClick(); });
 const rowsOf = (r) => r.root.findAll((n) => typeof n.props["data-testid"] === "string" && /^stage-row-/.test(n.props["data-testid"]) && typeof n.type === "string").map((n) => n.props["data-testid"].slice(10));
-const order = (stages, off = []) => ({ v: 1, stages: stages.map((stage) => ({ stage, enabled: !off.includes(stage), options: {} })) });
+const order = (stages, off = [], mode = "live") => ({ v: 1, mode, stages: stages.map((stage) => ({ stage, enabled: !off.includes(stage), options: {} })) });
 
-function fakeApi({ connected = true, local = null, server = null, statusFails = false } = {}) {
+// (The sheet's own starting layout is Ironing → Gemini; most tests here start from a remembered Gemini-alone one.)
+const GEM = order(["gemini", "ironing", "ghost"], ["ironing", "ghost"]);
+const both = (c) => ({ trial: c === true, live: c === true });
+function fakeApi({ connected = true, modes = both(connected), usage = null, local = GEM, server = null, statusFails = false } = {}) {
   const saved = [];
   return {
     saved,
     local: () => local,
-    status: vi.fn(async () => { if (statusFails) throw new Error("offline"); return { connected, config: server }; }),
+    status: vi.fn(async () => { if (statusFails) throw new Error("offline"); return { connected: modes.trial || modes.live, modes, usage, config: server }; }),
     save: (c) => { saved.push(c); return c; },
   };
 }
@@ -166,7 +169,7 @@ describe("Photoroom not connected", () => {
     const { r, got } = await open({ api });
     expect(byId(r, "stage-go").props.disabled).toBe(true);
     expect(text(byId(r, "stage-go"))).toBe("Checking Photoroom…");
-    await act(async () => { answer({ connected: true, config: null }); });
+    await act(async () => { answer({ connected: true, modes: both(true), config: null }); });
     expect(text(byId(r, "stage-summary"))).toBe("Ironing → Gemini");
     await tap(r, "stage-go");
     expect(enabledStages(got().pipeline).map((s) => s.stage)).toEqual(["ironing", "gemini"]);
@@ -178,30 +181,32 @@ describe("it opens as he left it", () => {
     const store = new Map();
     const calls = [];
     const api = makePhotoStagesApi({
-      call: async (d) => { calls.push(d); return { connected: true, config: null, source: "builtin" }; },
+      call: async (d) => { calls.push(d); return { connected: true, modes: both(true), config: null, source: "builtin" }; },
       uid: () => "u1", storage: () => ({ getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }),
     });
     const a = await open({ api });
-    await tap(a.r, "stage-toggle-ironing");
-    await tap(a.r, "stage-up-ironing");
+    // (A first open is the starting layout: Ironing → Gemini, Ghost off, Trial.) He adds Ghost.
+    expect(rowsOf(a.r)).toEqual(["ironing", "gemini", "ghost"]);
+    await tap(a.r, "stage-toggle-ghost");
+    await tap(a.r, "stage-toggle-ghost");
     await tap(a.r, "stage-go");
     expect([...store.keys()]).toEqual(["mc.photoStages.u1"]); // per person
     expect(calls.find((c) => c.action === "set").config.stages.map((s) => [s.stage, s.enabled])).toEqual([["ironing", true], ["gemini", true], ["ghost", false]]);
     const b = await open({ api });
     expect(rowsOf(b.r)).toEqual(["ironing", "gemini", "ghost"]);
-    expect(text(byId(b.r, "stage-summary"))).toBe("Ironing → Gemini");
+    expect(text(byId(b.r, "stage-summary"))).toBe("Ironing → Gemini · TRIAL");
     // Someone else on this phone starts from their own.
-    const other = makePhotoStagesApi({ call: async () => ({ connected: true }), uid: () => "u2", storage: () => ({ getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }) });
+    const other = makePhotoStagesApi({ call: async () => ({ connected: true, modes: both(true) }), uid: () => "u2", storage: () => ({ getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }) });
     expect(other.local()).toBe(null);
   });
   it("a new device opens on the server's copy (his last, or the default pipeline — one stored value)", async () => {
-    const { r } = await open({ api: fakeApi({ connected: true, server: order(["ghost", "gemini", "ironing"], ["ironing"]) }) });
+    const { r } = await open({ api: fakeApi({ connected: true, local: null, server: order(["ghost", "gemini", "ironing"], ["ironing"]) }) });
     expect(rowsOf(r)).toEqual(["ghost", "gemini", "ironing"]);
     expect(text(byId(r, "stage-summary"))).toBe("Ghost → Gemini");
   });
   it("the api never throws: a failed read is 'not connected', a failed save is silent, status is asked once a minute", async () => {
     let t = 0, n = 0;
-    const api = makePhotoStagesApi({ call: async (d) => { n++; if (d.action === "set") throw new Error("offline"); return { connected: true, config: order(["ghost", "gemini", "ironing"]), source: "last" }; }, uid: () => "u1", storage: () => null, now: () => t });
+    const api = makePhotoStagesApi({ call: async (d) => { n++; if (d.action === "set") throw new Error("offline"); return { connected: true, modes: both(true), config: order(["ghost", "gemini", "ironing"]), source: "last" }; }, uid: () => "u1", storage: () => null, now: () => t });
     expect((await api.status()).connected).toBe(true);
     await api.status();
     expect(n).toBe(1);
@@ -254,10 +259,10 @@ describe("the house style lives inside the Gemini row", () => {
 describe("effectivePipeline", () => {
   it("drops Photoroom's stages unless connected is exactly true, and stamps the house style", () => {
     const p = order(["ironing", "gemini", "ghost"]);
-    expect(pipelineSummary(effectivePipeline(p, { connected: true, style: "marathon" }))).toBe("Ironing → Gemini → Ghost");
-    expect(pipelineSummary(effectivePipeline(p, { connected: false, style: "marathon" }))).toBe("Gemini");
-    expect(pipelineSummary(effectivePipeline(p, { connected: undefined, style: "concrete" }))).toBe("Gemini");
-    expect(normalizePipeline(effectivePipeline(p, { connected: true, style: "concrete" })).stages[1].options).toEqual({ style: "concrete" });
+    expect(pipelineSummary(effectivePipeline(p, { modes: both(true), style: "marathon" }))).toBe("Ironing → Gemini → Ghost");
+    expect(pipelineSummary(effectivePipeline(p, { modes: both(false), style: "marathon" }))).toBe("Gemini");
+    expect(pipelineSummary(effectivePipeline(p, { modes: null, style: "concrete" }))).toBe("Gemini");
+    expect(normalizePipeline(effectivePipeline(p, { modes: both(true), style: "concrete" })).stages[1].options).toEqual({ style: "concrete" });
   });
 });
 
@@ -268,5 +273,57 @@ describe("review fixes (PR #1056)", () => {
     await tap(r, "stage-go");
     expect(enabledStages(got().pipeline).map((s) => s.stage)).toEqual(["gemini"]); // what ran
     expect(enabledStages(api.saved[0]).map((s) => s.stage)).toEqual(["ironing", "gemini", "ghost"]); // what is kept
+  });
+});
+
+describe("Trial / Live — Photoroom's two keys (Junid's addendum, 2 Dec 2026)", () => {
+  it("the starting layout is Photoroom Ironing → Gemini, Ghost off, on Trial", async () => {
+    const { r, got } = await open({ api: fakeApi({ local: null }) });
+    expect(rowsOf(r)).toEqual(["ironing", "gemini", "ghost"]);
+    expect(text(byId(r, "stage-summary"))).toBe("Ironing → Gemini · TRIAL");
+    expect(has(r, "stage-trial-note")).toBe(true);
+    await tap(r, "stage-go");
+    expect(got().pipeline.mode).toBe("trial");
+    expect(enabledStages(got().pipeline).map((s) => s.stage)).toEqual(["ironing", "gemini"]);
+  });
+  it("the switch picks the key; it is sent with the pipeline and remembered", async () => {
+    const { r, got, api } = await open({ api: fakeApi({ local: null }) });
+    expect(byId(r, "stage-mode-trial").props["aria-pressed"]).toBe(true);
+    await tap(r, "stage-mode-live");
+    expect(text(byId(r, "stage-summary"))).toBe("Ironing → Gemini");
+    expect(has(r, "stage-trial-note")).toBe(false);
+    await tap(r, "stage-go");
+    expect(got().pipeline.mode).toBe("live");
+    expect(api.saved[0].mode).toBe("live");
+  });
+  it("only one key set: only that mode can be chosen, and it is the one used", async () => {
+    const onlyTrial = await open({ api: fakeApi({ modes: { trial: true, live: false }, local: order(["ironing", "gemini", "ghost"], ["ghost"], "live") }) });
+    expect(byId(onlyTrial.r, "stage-mode-live").props.disabled).toBe(true);
+    expect(byId(onlyTrial.r, "stage-mode-trial").props["aria-pressed"]).toBe(true);
+    await tap(onlyTrial.r, "stage-go");
+    expect(onlyTrial.got().pipeline.mode).toBe("trial"); // never the key that is not there
+    const onlyLive = await open({ api: fakeApi({ modes: { trial: false, live: true }, local: null }) });
+    expect(byId(onlyLive.r, "stage-mode-trial").props.disabled).toBe(true);
+    await tap(onlyLive.r, "stage-go");
+    expect(onlyLive.got().pipeline.mode).toBe("live");
+  });
+  it("neither key: no switch, Photoroom not connected, Gemini alone runs", async () => {
+    const { r, got } = await open({ api: fakeApi({ connected: false, local: null }) });
+    expect(has(r, "stage-mode-row")).toBe(false);
+    expect(text(byId(r, "stage-hint-ironing"))).toBe("Photoroom not connected");
+    expect(text(byId(r, "stage-summary"))).toBe("Gemini");
+    await tap(r, "stage-go");
+    expect(enabledStages(got().pipeline).map((s) => s.stage)).toEqual(["gemini"]);
+  });
+  it("Gemini alone is never a trial, whatever the switch says", async () => {
+    const { r } = await open({ api: fakeApi({ local: order(["gemini", "ironing", "ghost"], ["ironing", "ghost"], "trial") }) });
+    expect(text(byId(r, "stage-summary"))).toBe("Gemini");
+    expect(has(r, "stage-trial-note")).toBe(false);
+  });
+  it("the month's Photoroom count per key is shown: trial out of 1,000, and live", async () => {
+    const { r } = await open({ api: fakeApi({ usage: { trial: 37, live: 4, trialLimit: 1000 } }) });
+    const t = text(byId(r, "stage-usage"));
+    expect(t).toMatch(/Trial 37 \/ 1.000/);
+    expect(t).toMatch(/Live 4/);
   });
 });
