@@ -40,6 +40,37 @@ function assertJunid(request) {
 }
 
 const val = async (db, path) => (await db.ref(path).once("value")).val();
+// COST (Junid, 3 Dec 2026): the card's list is rebuilt on every change to the campaign — 544 times on 2 Dec,
+// most of them the website status of ONE product — and every rebuild downloaded every campaign node again
+// (picks 531 KB, items/main 335 KB, photos, posted, idx, web …: 0.7 GB that day). `held` reads the same node
+// through lib/etag-read.cjs: the database is asked on EVERY call whether the copy this instance holds is still
+// the value, and sends the node only when it is not. Same value, every time; any doubt is the plain read above.
+const etagRead = require("../lib/etag-read.cjs");
+const held = (db, path) => etagRead.read(db, path, () => val(db, path));
+
+// The under-13 rows the main view needs (an approval with no main row; a New Arrival built under 13) were read
+// one product at a time on every rebuild: ~400 reads a rebuild, 223,000 on 2 Dec. items/under is written by ONE
+// writer, the 05:00 build (marathon-group-poster bin/bf-build.mjs), in the SAME atomic update as meta.builtAt —
+// so a row read under one builtAt is the row until builtAt changes. Kept per instance, per build; a campaign
+// with no builtAt is read as before.
+const underMemo = { builtAt: null, rows: new Map() };
+function underReader(db, meta) {
+  const builtAt = meta && meta.builtAt != null ? String(meta.builtAt) : null;
+  if (!builtAt) return (pid) => val(db, `${core.ROOT}/items/under/${pid}`);
+  if (underMemo.builtAt !== builtAt) { underMemo.builtAt = builtAt; underMemo.rows = new Map(); }
+  const rows = underMemo.rows; // this build's map: a read that lands after the next build fills the old map, never the new
+  return async (pid) => {
+    if (rows.has(pid)) return structuredClone(rows.get(pid));
+    const row = await val(db, `${core.ROOT}/items/under/${pid}`);
+    rows.set(pid, row);
+    return structuredClone(row);
+  };
+}
+// The groups an album reached, kept per album AND per send: the posting brain writes brain/albums/{key} (with
+// its groups) and posted/{pid}.at in one atomic update (bin/bf-brain.mjs), so the groups of album K are the
+// groups read before for as long as the newest posted.at pointing at K is the same. A resumed album has a new at.
+const groupsMemo = new Map(); // albumKey → { stamp, names }
+const GROUPS_MEMO_MAX = 4000;
 let naP = null;
 const naMod = () => (naP ||= require("../newArrivals/newArrivals.js"));
 
@@ -61,11 +92,25 @@ async function withPostedGroups(db, v, posted) {
   const keyOf = (pid) => { const k = posted[pid] && posted[pid].album; return typeof k === "string" && /^[A-Za-z0-9_-]{1,120}$/.test(k) ? k : null; };
   const keys = [...new Set(rows.map((r) => keyOf(r.pid)).filter(Boolean))];
   const names = new Map();
-  for (let i = 0; i < keys.length; i += 20) {
-    await Promise.all(keys.slice(i, i + 20).map(async (k) => {
-      const g = await val(db, `${core.ROOT}/brain/albums/${k}/groups`).catch(() => null);
+  // The newest send that points at each album (see groupsMemo above); 0 = no usable stamp, read as before.
+  const stamp = new Map();
+  for (const r of rows) { const k = keyOf(r.pid); if (k) stamp.set(k, Math.max(stamp.get(k) || 0, Number(posted[r.pid] && posted[r.pid].at) || 0)); }
+  const todo = [];
+  for (const k of keys) {
+    const m = groupsMemo.get(k);
+    if (m && stamp.get(k) > 0 && m.stamp === stamp.get(k)) names.set(k, m.names); else todo.push(k);
+  }
+  for (let i = 0; i < todo.length; i += 20) {
+    await Promise.all(todo.slice(i, i + 20).map(async (k) => {
+      let failed = false;
+      const g = await val(db, `${core.ROOT}/brain/albums/${k}/groups`).catch(() => { failed = true; return null; });
       const list = Array.isArray(g) ? g : g && typeof g === "object" ? Object.values(g) : [];
       names.set(k, list.filter((x) => x && x.ok).map((x) => String(x.name || x.jid || "").slice(0, 60)).filter(Boolean));
+      // A read that failed is never kept: the next rebuild asks again.
+      if (!failed && stamp.get(k) > 0) {
+        if (groupsMemo.size >= GROUPS_MEMO_MAX) groupsMemo.clear();
+        groupsMemo.set(k, { stamp: stamp.get(k), names: names.get(k) });
+      }
     }));
   }
   for (const r of rows) { const k = keyOf(r.pid); if (k && names.has(k)) { r.postedGroups = names.get(k).slice(0, 12); r.postedGroupsN = names.get(k).length; } }
@@ -77,10 +122,10 @@ async function list(db, section = "main", nowMs = Date.now()) {
   // brain/sending: only the markers of an album being sent right now (cleared with its record) — a handful at most.
   const parts = ["meta", `items/${section}`, "picks", "photos", "posted", "styles", "stats", "schedule", "idx", "brain/sent", "repost", "web", "brain/sending"];
   const [vals, paused, lanes, salePosted] = await Promise.all([
-    Promise.all(parts.map((p) => val(db, `${core.ROOT}/${p}`))),
+    Promise.all(parts.map((p) => held(db, `${core.ROOT}/${p}`))),
     val(db, POSTING_PAUSE).catch(() => null),
     naLib.windowLanes(db, nowMs),
-    val(db, SALE_POSTED),
+    held(db, SALE_POSTED),
   ]);
   const node = { meta: vals[0], items: { [section]: vals[1] }, picks: vals[2], photos: vals[3], posted: vals[4], styles: vals[5], stats: vals[6], schedule: vals[7], idx: vals[8], brain: { sent: vals[9], sending: vals[12] }, repost: vals[10], web: vals[11], salePosted };
   const picks = node.picks || {};
@@ -91,11 +136,12 @@ async function list(db, section = "main", nowMs = Date.now()) {
   let naRows = [];
   if (section === "main") {
     const other = Object.entries(picks).filter(([pid, p]) => core.isApproved(p, (node.photos || {})[pid]) && !(node.items.main || {})[pid]);
-    const rows = await Promise.all(other.map(([pid]) => val(db, `${core.ROOT}/items/under/${pid}`)));
+    const underRow = underReader(db, node.meta);
+    const rows = await Promise.all(other.map(([pid]) => underRow(pid)));
     other.forEach(([pid, p], i) => {
       extraApproved[pid] = rows[i] || { name: p.name || pid, price: p.price, kind: p.kind || "clothing", sizes: p.sizes || "", photo: p.shown || null, qty: 0 };
     });
-    naRows = await naLib.naTab(db, { lanes, items: { main: node.items.main || {} }, picks, photos: node.photos || {}, nowMs, na: naMod(), underRow: (pid) => val(db, `${core.ROOT}/items/under/${pid}`) });
+    naRows = await naLib.naTab(db, { lanes, items: { main: node.items.main || {} }, picks, photos: node.photos || {}, nowMs, na: naMod(), underRow });
   }
   const v = core.viewSection(node, section, { postingPaused: paused === true, extraApproved, naSet, naRows, nowMs });
   await withPostedGroups(db, v, node.posted || {});
@@ -590,4 +636,4 @@ const bfNaMirror = onValueWritten(
   },
 );
 
-module.exports = { bfCampaignList, bfCampaignSet, bfNaMirror, _internals: { sourceFor, bfPhotoSig, findItem, repost, naTap, naStatus, ledger, brainView, brainPause, brainSlot, brainDayCat, brainAlbumMax, withPostedGroups, list, tap, saveSelection, loadSelection, approveBig, many, restore, approveStyle, schedule, clearSchedule, replan, revTransaction, assertJunid } };
+module.exports = { bfCampaignList, bfCampaignSet, bfNaMirror, _internals: { underMemo, groupsMemo, underReader, sourceFor, bfPhotoSig, findItem, repost, naTap, naStatus, ledger, brainView, brainPause, brainSlot, brainDayCat, brainAlbumMax, withPostedGroups, list, tap, saveSelection, loadSelection, approveBig, many, restore, approveStyle, schedule, clearSchedule, replan, revTransaction, assertJunid } };
