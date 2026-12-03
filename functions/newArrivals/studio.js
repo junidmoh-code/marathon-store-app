@@ -341,7 +341,8 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
   style = stageLib.geminiStyleOf(pipeline);
   // The Photoroom stages' runners (null with no usable key) and this run's call count (the cost log).
   const prCount = { calls: 0, ok: 0 };
-  // A CHAIN SHARES THE FUNCTION'S ONE TIME LIMIT (540 s): each later stage is given what is left (the real clock).
+  // ONE RUN HAS THREE MINUTES of model work (Junid, 3 Dec 2026), whatever its stages: each stage is given what is
+  // left (the real clock). Storing and recording a photo that has ARRIVED is never cut — it is paid for.
   const runUntil = Date.now() + RUN_BUDGET_MS;
   const msLeft = () => runUntil - Date.now();
   // WHICH PHOTOROOM KEY: the sheet's Trial / Live switch. Trial = the sandbox key (free, WATERMARKED); Live = the
@@ -408,7 +409,7 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
           : (m, parts, imageConfig, opts) => {
             // Too little of the run left for Gemini (the stages before it took too long): not started, said plainly.
             if (staged && msLeft() < GEMINI_MIN_MS) { const e = new Error("the stages before it took too long, so Gemini was not started — tap Generate again"); e.studioRefusal = true; throw e; }
-            return gemini.streamImage(m, parts, imageConfig, { ...opts, apiKey: deps.apiKey, ...(staged ? { timeoutMs: Math.min(gemini.IMAGE_TIMEOUT_MS, msLeft() - 15_000) } : {}) });
+            return gemini.streamImage(m, parts, imageConfig, { ...opts, apiKey: deps.apiKey, timeoutMs: Math.max(20_000, Math.min(gemini.IMAGE_TIMEOUT_MS, msLeft())) });
           })),
         upload: (p, buf, mime) => uploadImmutable(bucket, p, buf, mime),
         now,
@@ -432,11 +433,14 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
       : e.paid && e.concrete ? `${e.message} — it was charged; tap Generate to make another`
       : e.paid ? "the photo was made but could not be stored — it was charged; tap Generate to make another"
       : e.studioRefusal ? e.message
+      // THE GUARD closed the call before a photo arrived (the spend limit): said as that.
+      : e.guard ? `${e.message} — no photo was kept; tap Generate to try again`
       : e.refusal ? `${who} declined to make this photo`
       : status === 402 || (engine === "openai" && status === 429 && /quota|billing/i.test(String(e.message))) ? `the ${who}${engine === "openai" ? "" : " prepaid"} credit has run out — top it up${engine === "openai" ? " on the OpenAI platform" : " in Google AI Studio"}, then tap Generate again`
       : engine === "openai" && status === 401 ? "the OpenAI key was refused — it needs replacing in Secret Manager"
       : status === 429 || status === 503 ? "the photo service is busy — tap Generate again"
-      : status === 504 ? `${who} took too long and the connection was closed — it may still have been charged; tap Generate to try again`
+      : status === 504 && engine === "openai" ? `${who} took too long and the connection was closed — it may still have been charged; tap Generate to try again`
+      : status === 504 ? `${who} was stopped at the ${Math.round(RUN_BUDGET_MS / 60_000)}-minute limit before a photo arrived — it may still have been charged; tap Generate to try again`
       : "the photo could not be made — tap Generate again";
     // A chain: which stage failed, in plain words ("Ghost mannequin failed: …"). Gemini alone: the sentence as it was.
     const failedStage = e.stage ? e.stage.stage : null;
@@ -499,6 +503,9 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
   } catch (e) { console.error(`newArrivalsStudio: ${pid} has no code — ${e.message}`); }
   const reason = item.generateRequest.regenerate ? "regenerate" : "requested";
   const gen = record.generationEntry(res, { at, cost, model: hasGemini ? model : null, reason, code, draftCount: res.draftFiles.length });
+  // Said in the log whenever the guard had to close Gemini's call, and whenever a run still cost more than the limit.
+  if (res.trace?.streamCutShort) console.warn(`newArrivalsStudio: ${pid} — Gemini's call was closed: ${res.trace.streamCutShort}`);
+  if (Number(cost.zar) > gemini.SPEND_LIMIT_ZAR) console.error(`newArrivalsStudio: ${pid} — this run cost R${cost.zar}, over the R${gemini.SPEND_LIMIT_ZAR} limit`);
 
   // `from` is the lane the item was claimed in: a retried landing (the first
   // try committed but its answer was lost) must still move the index from there.
@@ -569,8 +576,8 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
   };
 }
 
-// What one run may take in all: under the function's 540 s, leaving time to store, record and answer.
-const RUN_BUDGET_MS = 500_000;
+// What one run's model work may take in all (Junid, 3 Dec 2026: three minutes; it was 500 s, the function's own limit).
+const RUN_BUDGET_MS = 180_000;
 // How long the product-outline model may take on one photo before the frame finish goes on without it.
 const OUTLINE_LIMIT_MS = 60_000;
 /** fn, but its answer is awaited for at most `ms` (then it throws — the caller's own fallback takes over). */
@@ -579,7 +586,8 @@ const withinMs = (fn, ms, what) => (...args) => {
   const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} did not answer within ${Math.round(ms / 1000)}s`)), ms); });
   return Promise.race([Promise.resolve().then(() => fn(...args)), late]).finally(() => clearTimeout(timer));
 };
-const GEMINI_MIN_MS = 90_000;
+// The least Gemini needs to make one 4K photo (about half a minute, with room): with less left it is not started.
+const GEMINI_MIN_MS = 60_000;
 
 /** Photoroom's key, or "" when the secret cannot be read (Gemini alone must work whatever its state). */
 const secretOr = (s) => { try { return String(s.value() || ""); } catch { return ""; } };

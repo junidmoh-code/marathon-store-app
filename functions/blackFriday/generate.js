@@ -179,9 +179,11 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
       : err.paid && err.concrete ? `${err.message} — it was charged; tap Generate to make another`
       : err.paid ? "the photo was made but could not be stored — it was charged; tap Generate to make another"
       : err.studioRefusal ? err.message
+      : err.guard ? `${err.message} — no photo was kept; tap Generate to try again`
       : err.refusal ? "Gemini declined to make this photo"
       : status === 402 ? "the Gemini prepaid credit has run out — top it up in Google AI Studio, then tap Generate again"
       : status === 429 || status === 503 ? "the photo service is busy — tap Generate again"
+      : status === 504 ? "Gemini was stopped at the 3-minute limit before a photo arrived — it may still have been charged; tap Generate to try again"
       : "the photo could not be made — tap Generate again";
     await release(db, pid, t0);
     console.error(`bfGenerate: ${pid} (${kind}) failed${err.paid ? " AFTER the image was made" : ""} — ${err.message}`);

@@ -971,8 +971,12 @@ export default function BlackFridayScreen({ api, onExit }) {
     try {
       const res = await make(r.pid, r.section, { look, ...(pipeline ? { pipeline } : {}), onEvent: (ev) => { if (ev && ev.text) setGens((x) => ({ ...x, [r.pid]: String(ev.text).slice(0, 80) })); } });
       // A TRIAL photo (Photoroom's sandbox key, watermarked) is never this product's photo: say where it is.
-      if (res && res.trial) setNote(`${r.name}: trial photo made — for judging only, it can't be used. This product's photo is unchanged. See it on the New Arrivals card (TRIAL — not for use).`);
-      else if (pipeline && res && !Array.isArray(res.ran) && pipeline.stages.some((s) => s.enabled && s.stage !== "gemini")) setNote(`${r.name}: only Gemini ran — the stages you chose were NOT applied.`);
+      // WHAT THE RUN COST, on every result (Junid, 3 Dec 2026).
+      const zar = Number(res?.costZar);
+      const cost = Number.isFinite(zar) && zar > 0 ? ` Cost: ${res.costEstimated ? "~" : ""}R${zar.toFixed(2)}.` : "";
+      if (res && res.trial) setNote(`${r.name}: trial photo made — for judging only, it can't be used. This product's photo is unchanged. See it on the New Arrivals card (TRIAL — not for use).${cost}`);
+      else if (pipeline && res && !Array.isArray(res.ran) && pipeline.stages.some((s) => s.enabled && s.stage !== "gemini")) setNote(`${r.name}: only Gemini ran — the stages you chose were NOT applied.${cost}`);
+      else if (cost) setNote(`${r.name}: photo made.${cost}`);
     }
     catch (e) { setNote(`${r.name}: ${e?.message || String(e)}`); }
     setGens((x) => { const n = { ...x }; delete n[r.pid]; return n; });

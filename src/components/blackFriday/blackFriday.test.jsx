@@ -419,7 +419,7 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
   });
   it("a New Arrival's Generate opens the three tiles and sends the stages to New Arrivals' studio; a TRIAL result is said, never shown as the photo (3 Dec 2026)", async () => {
     const stages = { local: () => null, status: vi.fn(async () => ({ connected: true, modes: { trial: true, live: false }, usage: { month: "2026-12", trial: 3, live: 0, trialLimit: 1000 }, config: null })), save: vi.fn() };
-    const g = api({ stages, generateNa: vi.fn(async () => ({ ok: true, trial: true, ran: ["ironing", "gemini"] })) });
+    const g = api({ stages, generateNa: vi.fn(async () => ({ ok: true, trial: true, ran: ["ironing", "gemini"], costZar: 4.33, costEstimated: false })) });
     const r = await mount(g);
     await act(async () => { byId(r, "generate-n1").props.onClick(); });
     await flush();
@@ -428,6 +428,8 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     expect(byId(r, "stage-tile-ironing").props["data-number"]).toBe(1);
     expect(byId(r, "stage-tile-gemini").props["data-number"]).toBe(2);
     expect(byId(r, "stage-tile-ghost").props["data-number"]).toBe("");
+    // A trial run says so ON the Generate button.
+    expect(text(byId(r, "stage-go"))).toBe("Generate TRIAL — can't be used");
     await act(async () => { byId(r, "stage-go").props.onClick(); });
     await flush();
     const sent = g.generateNa.mock.calls[0][1];
@@ -435,6 +437,8 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     expect(sent.pipeline.mode).toBe("trial");
     expect(stages.save).toHaveBeenCalled();
     expect(text(byId(r, "note"))).toMatch(/trial photo made — for judging only, it can't be used/);
+    // What the run cost is on the result (Junid, 3 Dec 2026).
+    expect(text(byId(r, "note"))).toMatch(/Cost: R4\.33\.$/);
   });
 
   it("Approved holds only products waiting to post (a Repost queued stays there); a posted product is under Posted with 'Posted 2× · last' (Junid, 30 Nov); multi-select Repost queues it", async () => {

@@ -182,7 +182,7 @@ test("NO GENERATE PATH HAS ITS OWN MODEL, PROMPT, SIZE OR FINISHING: both callab
   // The stage runner calls the generator it is handed and nothing else of Gemini's: no model, size, prompt or finishing.
   const stagesSrc = read("newArrivals/studio/stages.mjs");
   assert.match(stagesSrc, /await generate\(\{ \.\.\.args,/, "the Gemini stage is the shared generator, with the tap's own arguments");
-  assert.doesNotMatch(stagesSrc, /generateOne\(|generateOther\(|generateKit\(|imageSize|textPart\(|imagePart\(|\.jpeg\(|\.png\(|toMaster|sharp/, "the stage runner has no model, prompt, size or finishing of its own");
+  assert.doesNotMatch(stagesSrc, /generateOne\(|generateOther\(|generateKit\(|imageSize|textPart\(|imagePart\(|\.jpeg\(|\.png\(|toMaster|sharp\(|["']sharp["']/, "the stage runner has no model, prompt, size or finishing of its own");
   assert.match(bfSrc, /generation: e\.generation/);
   assert.match(naSrc, /generation: deps\.generation \|\| generation/);
   const studioSrc = read("newArrivals/studio/studio.mjs");
