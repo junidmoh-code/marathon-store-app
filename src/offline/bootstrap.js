@@ -47,6 +47,7 @@ import { readWholeLeg, MISS } from "./localReads";
 import { setServingLegs, notifyServingChanged, isLegServing } from "./serving";
 import { legVerdict, getLegHealth, vouchingRecord } from "./health";
 import { decideServing, feedIsStale } from "./servingDecision";
+import { createScopedAdapter, servingName, validScopeValue } from "./legScope";
 import { setForcedUpdateMode, setUpdateBusy } from "../update/updateChecker";
 import {
   addBytes, bytesToday, deviceRecord, reportDeviceHealth, thisDevice,
@@ -148,7 +149,18 @@ export async function startOfflineMirror({
   // rtdbAdapter.measureBytes — and the running total is what the fleet screen
   // reports. A failure to record bytes must never fail a read, so addBytes is
   // fire-and-forget.
-  const adapter = makeAdapter({
+  // ── WHICH PART OF /orders THIS ACCOUNT READS (legScope.js) ───────────────
+  // A shop-bound account is refused the whole node and answered its own
+  // shop's rows; the adapter everything below holds asks for those. Known per
+  // signed-in account, in memory, from one small read of the account's own
+  // record (resolveScope, below) — until then, and for every account that is
+  // not shop-bound, the adapter is exactly the plain one.
+  const scope = { uid: null, values: {} };
+  const scopeValueFor = (legName) => {
+    const uid = auth?.currentUser?.uid ?? null;
+    return scope.uid !== null && scope.uid === uid ? scope.values[legName] ?? null : null;
+  };
+  const rawAdapter = makeAdapter({
     onBytes: (n) => { addBytes(db, n, { now }).catch(() => {}); },
     // For the keys-only read a count repair uses (rtdbAdapter.shallowKeys).
     // Asked at the moment of the read, so it is always the account signed in
@@ -159,6 +171,7 @@ export async function startOfflineMirror({
       return u && typeof u.getIdToken === "function" ? u.getIdToken() : null;
     },
   });
+  const adapter = createScopedAdapter(rawAdapter, scopeValueFor);
   const connection = createConnectionTracker({ subscribeConnected: adapter.subscribeConnected, now });
   connection.start();
 
@@ -193,6 +206,7 @@ export async function startOfflineMirror({
   const engine = createSyncEngine({
     db, adapter, now, buildVersion, onProgress: fanOut,
     mayRepair: () => consented,
+    scopeValueFor,
   });
 
   // WHICH LEGS THIS DEVICE IS ACTUALLY SERVING FROM, refreshed after setup and
@@ -225,9 +239,19 @@ export async function startOfflineMirror({
       try { verdicts[leg.name] = await legVerdict(db, leg.name); }
       catch { verdicts[leg.name] = "unknown"; }
     }
+    // A copy held for one shop is served under `orders@<shop>`, never as
+    // `orders` — named from what the STORE holds, not from who is signed in,
+    // so nothing that wants the whole node is ever handed a part of it.
+    const servedAs = {};
+    for (const leg of MIRROR_LEGS) {
+      let held = null;
+      try { held = await engine.heldScopeValue(leg.name); }
+      catch { verdicts[leg.name] = "unknown"; }
+      servedAs[leg.name] = servingName(leg.name, held);
+    }
     const serving = decideServing({
       verdicts,
-      wasServing: (name) => isLegServing(name),
+      wasServing: (name) => isLegServing(servedAs[name] ?? name),
       unknownSince: unknownVerdictSince,
       feedStale: feedIsStale({
         connected: connection.isConnected(), feedOkAt: state.feedOkAt, startedAt, now: now(),
@@ -249,7 +273,7 @@ export async function startOfflineMirror({
       if (reason !== "not-permitted") unserved.push(leg.name);
     }
     readableUnserved = unserved;
-    setServingLegs(serving);
+    setServingLegs(serving.map((name) => servedAs[name] ?? name));
     // A device serving locally has no whole-node subscriptions to make a stale
     // bundle obvious, so its reload becomes forced rather than advisory.
     setForcedUpdateMode(serving.length > 0);
@@ -798,11 +822,41 @@ export async function startOfflineMirror({
   }
   runtime.reportHealth = reportHealth;
 
+  // Is this account bound to one shop? Asked once per account per session:
+  // the account's own destShop, a few bytes, readable by every account. A
+  // failed read THROWS — the caller is a pass or a download, both of which
+  // back off and ask again — because guessing "not bound" would send a shop
+  // tablet back to the refused whole-node read and drop the copy it holds.
+  // With no auth object (the tests) there is no account and nothing to ask.
+  let scopeAsking = null;
+  async function resolveScope(uid) {
+    if (!auth || scope.uid === uid) return;
+    if (scopeAsking?.uid === uid) return scopeAsking.promise;
+    const promise = (async () => {
+      const shop = await rawAdapter.readPath(`users/${uid}/destShop`);
+      if ((auth.currentUser?.uid ?? null) !== uid) return;      // signed out meanwhile
+      scope.values = validScopeValue(shop) ? { orders: shop } : {};
+      scope.uid = uid;
+      try {
+        const changed = await engine.applyLegScopes();
+        if (changed.length) await refreshServing();
+      } catch (err) {
+        scope.uid = null;
+        throw err;
+      }
+    })().finally(() => { if (scopeAsking?.promise === promise) scopeAsking = null; });
+    scopeAsking = { uid, promise };
+    return promise;
+  }
+
   // Asks the database, once per signed-in account, which held legs that
   // account may read — see engine.checkAccess. Only ever called from the two
   // consented paths (a pass, a download), so it never reads unasked.
   async function ensureAccess() {
     const uid = currentUser?.uid ?? auth?.currentUser?.uid ?? null;
+    // First, always: a pass or a download under the wrong scope would read
+    // the wrong part of /orders (or be refused all of it).
+    if (uid) await resolveScope(uid);
     if (!uid || readAccessUid() === uid) return;
     const { unchecked } = await engine.checkAccess();
     // Anything unanswered (a timeout) leaves this account UNCHECKED: nothing

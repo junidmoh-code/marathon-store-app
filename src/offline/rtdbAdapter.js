@@ -88,6 +88,52 @@ export function childPageConstraints(field, { from = null, fromKey = null, limit
   return parts;
 }
 
+// ── A NODE THIS ACCOUNT MAY ONLY READ THROUGH ONE CHILD VALUE ───────────────
+//
+// A shop-bound account (users/{uid}/destShop) may read /orders ONLY as
+// `orderByChild("destShop")` bounded to its own shop — the rule compares
+// query.orderByChild and query.equalTo, and nothing else. Until 3 Dec 2026 the
+// mirror read that as "this account may not read /orders", left the leg
+// unmirrored on every Marathon PE, Pine and Concrete tablet, and those tablets
+// held the shop's whole order book as a LIVE query instead: 4.85 MB for
+// marathon-pe, sent again in full every time a tablet woke with one order
+// changed. One tablet did that 93 times on 2 Dec (335 MB); the fleet, ~870 MB.
+//
+// But the rule does not look at the KEY half of a bound or at a limit, so the
+// same permitted query can be walked a page at a time and can name one row:
+//
+//   page  orderByChild(f) startAt(v, afterKey) endAt(v) limitToFirst(n + 1)
+//   row   orderByChild(f) startAt(v, key)      endAt(v, key)
+//
+// Measured against the LIVE rules as two shop-bound accounts, 3 Dec 2026: both
+// are answered; a page comes back in key order within the shop; a row that is
+// another shop's, or does not exist, answers null rather than an error; and any
+// other shop's value, an open-ended range, or a key page is still refused.
+// Within one child value RTDB orders by key, so the page cursor is a key and
+// the walk is the same forward key walk every other snapshot leg does.
+//
+// INCLUSIVE ON THE WIRE, exactly like keyPageConstraints and for its reason:
+// the cursor's own row is asked for again and dropped by the caller.
+export function scopedKeyPageConstraints(field, value, { after = null, limit = 500 } = {}) {
+  const parts = [orderByChild(field)];
+  if (after !== null && after !== undefined) {
+    parts.push(startAt(value, String(after)));
+    parts.push(endAt(value));
+    parts.push(limitToFirst(limit + 1));
+  } else {
+    parts.push(startAt(value));
+    parts.push(endAt(value));
+    parts.push(limitToFirst(limit));
+  }
+  return parts;
+}
+
+// One row, by key, through the same permitted query. Both bounds carry the
+// key, so the answer is that row if (and only if) it has this child value.
+export function scopedRowConstraints(field, value, key) {
+  return [orderByChild(field), startAt(value, String(key)), endAt(value, String(key))];
+}
+
 // ── THE CHANGE SIGNAL IS ONE RECORD WIDE, ALWAYS ────────────────────────────
 //
 // It used to be `orderByKey().startAfter(cursor)`, and that had two costs that
@@ -207,6 +253,39 @@ export function createRtdbAdapter({
       // as the cursor is the #624 fleet download loop — see rtdbOrder.js.
       const page = weigh(orderedChildren(snap));
       return page.size ? page : null;
+    },
+
+    // A page of the children whose `field` IS `value`, in key order, exclusive
+    // of `after` — the scoped twin of readKeyPage (scopedKeyPageConstraints).
+    // Same contract: a Map in query order, at most `limit` rows, null when
+    // there are none, so "shorter than the limit" still means "the last page".
+    async readScopedKeyPage(path, field, value, { after = null, limit = 500, big = false } = {}) {
+      const parts = scopedKeyPageConstraints(field, value, { after, limit });
+      const snap = await withTimeout(get(query(ref(db, path), ...parts)), {
+        ms: big ? BIG_READ_TIMEOUT_MS : READ_TIMEOUT_MS,
+        label: `/${path} (${field}=${value} page)`, sleepAware: true,
+      });
+      const all = weigh(orderedChildren(snap));
+      const page = new Map();
+      for (const [k, v] of all) {
+        if (after !== null && after !== undefined && k === String(after)) continue;
+        if (page.size >= limit) break;
+        page.set(k, v);
+      }
+      return page.size ? page : null;
+    },
+
+    // One child of `path`, by key, IF its `field` is `value`; null otherwise —
+    // a row that is somebody else's and a row that is gone are the same answer
+    // to an account that may only see its own (scopedRowConstraints).
+    async readScopedRow(path, field, value, key) {
+      const parts = scopedRowConstraints(field, value, key);
+      const snap = await withTimeout(get(query(ref(db, path), ...parts)), {
+        ms: READ_TIMEOUT_MS, label: `/${path}/${key} (${field}=${value})`, sleepAware: true,
+      });
+      const all = orderedChildren(snap);
+      const row = all.has(String(key)) ? all.get(String(key)) : null;
+      return weigh(row === undefined ? null : row);
     },
 
     // The oldest key a node still holds. The change feed asks it to tell

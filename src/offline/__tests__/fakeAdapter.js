@@ -34,8 +34,26 @@ export function rtdbKeyCompare(a, b) {
   return a < b ? -1 : 1;
 }
 
-export function createFakeRtdb(initial = {}) {
+// `ordersBoundTo` — stand in for a SHOP-BOUND account under the live /orders
+// rule: every read of /orders is refused except `orderByChild("destShop")`
+// bounded to that one shop (measured against the live rules, 3 Dec 2026 —
+// see rtdbAdapter.scopedKeyPageConstraints). null is an account that may
+// read the whole node, which is every test written before that date.
+export function createFakeRtdb(initial = {}, { ordersBoundTo = null } = {}) {
   const tree = structuredClone(initial);
+  const rules = { ordersBoundTo };
+  const denied = (path) => Object.assign(
+    new Error(`permission_denied at /${path}: Client doesn't have permission to access the desired data.`),
+    { code: "PERMISSION_DENIED" },
+  );
+  const refuseUnscoped = (path) => {
+    if (rules.ordersBoundTo === null) return;
+    if (String(path).split("/").filter(Boolean)[0] === "orders") throw denied(path);
+  };
+  const refuseOtherScope = (path, field, value) => {
+    if (rules.ordersBoundTo === null || String(path) !== "orders") return;
+    if (field !== "destShop" || value !== rules.ordersBoundTo) throw denied(path);
+  };
 
   const at = (path) => {
     let node = tree;
@@ -56,6 +74,7 @@ export function createFakeRtdb(initial = {}) {
 
   const calls = {
     readPath: [], readPathOpts: [], readKeyPage: [], readChildPage: [],
+    readScopedKeyPage: [], readScopedRow: [],
     subscribeNewChanges: [], writePath: [], shallowKeys: [],
   };
   const signalListeners = new Set();
@@ -64,10 +83,12 @@ export function createFakeRtdb(initial = {}) {
     async readPath(path, opts = {}) {
       calls.readPath.push(path);
       calls.readPathOpts.push({ path, ...opts });
+      refuseUnscoped(path);
       return normalise(at(path));
     },
     async readKeyPage(path, { after = null, limit = 500, big = false } = {}) {
       calls.readKeyPage.push({ path, after, limit, big });
+      refuseUnscoped(path);
       const node = at(path);
       if (!node || typeof node !== "object") return null;
       const keys = Object.keys(node).sort(rtdbKeyCompare)
@@ -107,7 +128,31 @@ export function createFakeRtdb(initial = {}) {
       if (!keys.length) return null;
       return Object.fromEntries(keys.map((k) => [k, structuredClone(node[k])]));
     },
+    // orderByChild(field) startAt(value, after) endAt(value) limitToFirst: the
+    // children whose field IS value, in key order, exclusive of `after`. A Map
+    // in query order, like the real adapter's.
+    async readScopedKeyPage(path, field, value, { after = null, limit = 500, big = false } = {}) {
+      calls.readScopedKeyPage.push({ path, field, value, after, limit, big });
+      refuseOtherScope(path, field, value);
+      const node = at(path);
+      if (!node || typeof node !== "object") return null;
+      const keys = Object.keys(node).sort(rtdbKeyCompare)
+        .filter((k) => node[k] && typeof node[k] === "object" && node[k][field] === value)
+        .filter((k) => after === null || after === undefined || rtdbKeyCompare(k, String(after)) > 0)
+        .slice(0, limit);
+      if (!keys.length) return null;
+      return new Map(keys.map((k) => [k, structuredClone(node[k])]));
+    },
+    // One row through the same query: null when it is absent OR another value's.
+    async readScopedRow(path, field, value, key) {
+      calls.readScopedRow.push({ path, field, value, key });
+      refuseOtherScope(path, field, value);
+      const row = at(`${path}/${key}`);
+      if (!row || typeof row !== "object" || row[field] !== value) return null;
+      return normalise(row);
+    },
     async firstKey(path) {
+      refuseUnscoped(path);
       const node = at(path);
       if (!node || typeof node !== "object") return null;
       const keys = Object.keys(node).sort(rtdbKeyCompare);
@@ -140,6 +185,7 @@ export function createFakeRtdb(initial = {}) {
     // leaf or an absent node has none.
     async shallowKeys(path) {
       calls.shallowKeys.push(path);
+      refuseUnscoped(path);
       const node = at(path);
       if (!node || typeof node !== "object") return [];
       return Object.keys(node).filter((k) => node[k] !== null && node[k] !== undefined
@@ -163,7 +209,7 @@ export function createFakeRtdb(initial = {}) {
   // Fire the live change signal, as one device's write reaches another's tab.
   const signal = (key) => { for (const l of signalListeners) l(key); };
 
-  return { adapter, tree, write, read: (p) => normalise(at(p)), calls, signal };
+  return { adapter, tree, write, read: (p) => normalise(at(p)), calls, signal, rules };
 }
 
 // A push key for a given millisecond, so a test can place a change record at a

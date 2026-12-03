@@ -15,6 +15,7 @@
 import { describe, test, expect } from "vitest";
 import {
   keyPageConstraints, childPageConstraints, constraintNames, changeSignalConstraints,
+  scopedKeyPageConstraints, scopedRowConstraints,
   createRtdbAdapter,
 } from "../rtdbAdapter";
 
@@ -91,6 +92,55 @@ describe("the compound ts cursor", () => {
   // 2026-09-15T07:35:13.608Z and two shared 2026-09-15T07:21:12.205Z — a
   // single sale writing several lines at one instant. An exclusive bound would
   // have lost two of the first three. The hazard is measured, not imagined.
+});
+
+// ─── A NODE READ THROUGH ONE CHILD VALUE (a shop-bound account's /orders) ────
+//
+// The live /orders rule answers a shop-bound account ONLY for
+// orderByChild("destShop") bounded on both sides to its own shop. Tried
+// against the live rules as two such accounts, 3 Dec 2026 (read-only): these
+// exact shapes are answered; an open-ended range (no endAt), a range that ends
+// past the shop, another shop's value and any orderByKey page are refused.
+// So the shape IS the permission, and a change to it is a tablet that stops
+// holding its orders and goes back to the 4.85 MB live query.
+describe("the scoped key-page query", () => {
+  test("orders by the field and is bounded to the ONE value on both sides", () => {
+    const parts = scopedKeyPageConstraints("destShop", "marathon-pe", { after: null, limit: 500 });
+    expect(constraintNames(parts)).toEqual(["orderByChild", "startAt", "endAt", "limitToFirst"]);
+    expect(parts[1]._value).toBe("marathon-pe");
+    expect(parts[2]._value).toBe("marathon-pe");
+    // No key on the END bound: the page runs to the end of the shop's rows.
+    expect(parts[2]._key).toBeUndefined();
+    expect(parts[3]._limit).toBe(500);
+  });
+
+  test("a cursor is the KEY half of startAt, inclusive on the wire, with one extra row asked for", () => {
+    const parts = scopedKeyPageConstraints("destShop", "marathon-pe", { after: "ZFQ", limit: 500 });
+    expect(constraintNames(parts)).toEqual(["orderByChild", "startAt", "endAt", "limitToFirst"]);
+    expect(constraintNames(parts)).not.toContain("startAfter");
+    expect(parts[1]._value).toBe("marathon-pe");
+    expect(parts[1]._key).toBe("ZFQ");
+    expect(parts[2]._value).toBe("marathon-pe");
+    expect(parts[3]._limit).toBe(501);
+  });
+
+  test("never an equalTo beside the bounds, and never the tail", () => {
+    const names = constraintNames(scopedKeyPageConstraints("destShop", "x", { after: "k", limit: 3 }));
+    expect(names).not.toContain("equalTo");
+    expect(names).not.toContain("limitToLast");
+    expect(names).not.toContain("orderByKey");
+  });
+});
+
+describe("the scoped one-row query", () => {
+  test("names the value AND the key on both bounds, so it answers that row or nothing", () => {
+    const parts = scopedRowConstraints("destShop", "marathon-pe", "ZFQ");
+    expect(constraintNames(parts)).toEqual(["orderByChild", "startAt", "endAt"]);
+    for (const bound of [parts[1], parts[2]]) {
+      expect(bound._value).toBe("marathon-pe");
+      expect(bound._key).toBe("ZFQ");
+    }
+  });
 });
 
 // ─── THE CHANGE SIGNAL ──────────────────────────────────────────────────────

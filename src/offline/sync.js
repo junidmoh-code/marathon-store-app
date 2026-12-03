@@ -84,7 +84,7 @@ import {
   MIRROR_LEGS, LEG_BY_NAME, isAppendOnly, rowKey, storeKey, rowPath, DOC_ROW_KEY,
 } from "./nodes";
 import {
-  EmptyMirrorReadError, healthyMeta, recordLegFailed, getLegHealth, healthKey,
+  EmptyMirrorReadError, healthyMeta, failedMeta, recordLegFailed, getLegHealth, healthKey,
   shrinkVerdict, shrankInfo, heldRows, MirrorSnapshotShrankError,
 } from "./health";
 import {
@@ -100,12 +100,15 @@ import {
   CENSUS_CLOCK_MARGIN_MS,
 } from "./censusJournal";
 import { createDownloadLedger, MirrorDownloadBudgetError } from "./downloadLedger";
+import { SCOPABLE_LEGS, scopeTag, validScopeValue } from "./legScope";
 import { isCanonicalLocationId } from "./locationIds";
 import {
   pageEntries, maxKey, compareKeys, compareChildOrder, compareChildValues,
 } from "./rtdbOrder";
 
 export const SETUP_META_PREFIX = "setup.";
+// leg -> { field, value } the rows in its store were read under (legScope.js).
+export const LEG_SCOPE_META_PREFIX = "legScope.";
 export const SETUP_DONE_META = "setup.done";
 export const CURSOR_META = (leg) => `feedCursor.${leg}`;
 export const LAST_SYNC_META = (leg) => `lastSyncAt.${leg}`;
@@ -188,6 +191,14 @@ export const FEED_LEDGER = "changeFeed";
 // that wrote it, and a paged snapshot leg whose marker predates this one is
 // downloaded again and stops being served until it is.
 export const PAGER_VERSION = 2;
+// A copy held for ONE SHOP carries a pager stamp no earlier build recognises
+// (legScope.js). A build from before 3 Dec 2026 knows nothing of scopes and
+// would serve such a copy as the whole node to whoever signed in next; with
+// this stamp it sees "taken by another pager", retires the copy and downloads
+// its own. Belt and braces for a stale bundle, not something a current build
+// depends on.
+const pagerStamp = (scope) => (scope ? `${PAGER_VERSION}@${scope}` : PAGER_VERSION);
+const pagerIsCurrent = (marker) => marker?.pager === pagerStamp(marker?.scope ?? null);
 const isPagedSnapshot = (leg) => !isAppendOnly(leg) && leg.depth > 0;
 
 // ─── REPAIRING A COUNT BY ITS KEYS ──────────────────────────────────────────
@@ -347,6 +358,12 @@ export function createSyncEngine({
   downloadLedger = createDownloadLedger({ now }),
   // Picks the rows a key-diff re-reads to check VALUES. Injected for tests.
   random = Math.random,
+  // "Which child value is THIS account bound to, for this leg?" — a string
+  // for a shop-bound account asked about /orders, null for everything else.
+  // The adapter handed in is expected to scope its reads the same way
+  // (legScope.createScopedAdapter); this is how the engine knows the copy it
+  // is building is a part of the node and not the node. See legScope.js.
+  scopeValueFor = () => null,
 } = {}) {
   let setupRunning = null;
 
@@ -471,6 +488,69 @@ export function createSyncEngine({
   // device is not complete, and the leg is not served); it simply waits for a
   // census that agrees with it or a newer one that sends it for repair again.
   const censusParked = (marker) => Number.isFinite(marker?.censusRefused);
+  // ── A COPY HELD FOR ONE SHOP (legScope.js) ───────────────────────────────
+  //
+  // WHAT THE STORE HOLDS is recorded beside it (LEG_SCOPE_META), in the same
+  // transaction as the swap that filled it: the child value its rows were
+  // read under, or nothing for the whole node. Two things are decided from
+  // that record and never from who happens to be signed in:
+  //   · what the copy may be SERVED as (bootstrap.refreshServing), and
+  //   · whether the census — a count of the WHOLE node — has anything to say
+  //     about it (it has not).
+  const sessionScope = (leg) => {
+    if (!SCOPABLE_LEGS[leg.name]) return null;
+    const v = scopeValueFor(leg.name);
+    return validScopeValue(v) ? v : null;
+  };
+  async function heldScopeValue(legName) {
+    if (!SCOPABLE_LEGS[legName]) return null;
+    const rec = await db.getMeta(`${LEG_SCOPE_META_PREFIX}${legName}`);
+    return validScopeValue(rec?.value) ? rec.value : null;
+  }
+
+  // THE ACCOUNT ON THIS DEVICE READS A DIFFERENT PART OF THE NODE THAN THE
+  // COPY HOLDS — a shop login after an admin's, an admin after a shop's, one
+  // shop after another on a shared tablet. The copy is emptied and its marker
+  // dropped, so the ordinary download puts back what THIS account may read.
+  // Emptied, not kept: the shrink guard would (rightly) refuse to replace
+  // 5,000 rows with one shop's 3,900, and rows read under another account's
+  // rights are not this account's to be shown. Local only; called by the
+  // runtime once it knows the account's scope, before any pass or download.
+  async function applyLegScopes() {
+    const changed = [];
+    for (const leg of MIRROR_LEGS) {
+      if (!SCOPABLE_LEGS[leg.name] || leg.store === "docs") continue;
+      const want = sessionScope(leg);
+      const held = await heldScopeValue(leg.name);
+      const marker = await db.getMeta(`${SETUP_META_PREFIX}${leg.name}`);
+      // The marker says what the last DOWNLOAD was. If it disagrees with the
+      // account too — an older build replaced the copy without recording its
+      // scope — the copy is not known to be this account's part either.
+      const wantTag = want ? scopeTag(SCOPABLE_LEGS[leg.name], want) : null;
+      const markerAgrees = !marker || marker.notPermitted || (marker.scope ?? null) === wantTag;
+      if (want === held && markerAgrees) continue;
+      const rows = (await heldRows(db, leg.name)) ?? 0;
+      const failed = failedMeta(leg.name, {
+        path: leg.node, reason: "re-scoping", at: now(), state: "failed", retryable: true,
+        detail: want
+          ? `this account reads /${leg.node} for ${SCOPABLE_LEGS[leg.name]}=${want} only. Downloading that part.`
+          : `this account reads the whole of /${leg.node}. Downloading it.`,
+      });
+      const meta = {
+        [`${LEG_SCOPE_META_PREFIX}${leg.name}`]: want ? { field: SCOPABLE_LEGS[leg.name], value: want, at: now() } : null,
+        // Only a copy that was there has a failure to record; a leg that was
+        // never downloaded (or was refused) just gets its scope noted.
+        ...(marker && !marker.notPermitted || rows > 0 ? failed : {}),
+      };
+      const deleteMetaKeys = [
+        ...(marker ? [`${SETUP_META_PREFIX}${leg.name}`, SETUP_DONE_META] : []),
+      ];
+      await db.replaceAll(leg.store, [], meta, { deleteMetaKeys });
+      changed.push(leg.name);
+    }
+    return changed;
+  }
+
   async function parkedLegs() {
     const out = [];
     for (const leg of MIRROR_LEGS) {
@@ -547,8 +627,12 @@ export function createSyncEngine({
   // ── one leg's snapshot download ───────────────────────────────────────────
   async function downloadSnapshotLeg(leg, { onPage = () => {} } = {}) {
     const at = now();
+    // Pages staged under one account's scope are not a part-finished
+    // download for another's: the staging scope names both.
+    const scopeValue = sessionScope(leg);
     let manifest = await readStaging(db, leg.name, {
-      scope: leg.node, buildVersion, now,
+      scope: scopeValue ? `${leg.node}?${scopeTag(SCOPABLE_LEGS[leg.name], scopeValue)}` : leg.node,
+      buildVersion, now,
     });
     // A walk with nothing staged starts from page one: that is a whole
     // download. A walk with pages staged is the same download carrying on.
@@ -634,7 +718,16 @@ export function createSyncEngine({
     const meta = {
       ...healthyMeta(leg.name, { path: leg.node, rows: records.length, at }),
       [LAST_SYNC_META(leg.name)]: at,
-      [`${SETUP_META_PREFIX}${leg.name}`]: { at, rows: records.length, pager: PAGER_VERSION },
+      [`${SETUP_META_PREFIX}${leg.name}`]: {
+        at, rows: records.length,
+        pager: pagerStamp(scopeValue ? scopeTag(SCOPABLE_LEGS[leg.name], scopeValue) : null),
+        ...(scopeValue ? { scope: scopeTag(SCOPABLE_LEGS[leg.name], scopeValue) } : {}),
+      },
+      // What these rows ARE, written with them (applyLegScopes, heldScopeValue).
+      ...(SCOPABLE_LEGS[leg.name] ? {
+        [`${LEG_SCOPE_META_PREFIX}${leg.name}`]: scopeValue
+          ? { field: SCOPABLE_LEGS[leg.name], value: scopeValue, at } : null,
+      } : {}),
     };
     const deleteMetaKeys = stagingKeys(leg.name, manifest);
     const landed = leg.store === "docs"
@@ -908,7 +1001,7 @@ export function createSyncEngine({
     for (const leg of MIRROR_LEGS) {
       if (!isPagedSnapshot(leg)) continue;
       const marker = await db.getMeta(`${SETUP_META_PREFIX}${leg.name}`);
-      if (!marker || marker.pager === PAGER_VERSION) continue;
+      if (!marker || pagerIsCurrent(marker)) continue;
       await recordLegFailed(db, leg.name, {
         path: leg.node, reason: "re-paging", at: now(), state: "failed",
         retryable: true, keepVouched: false,
@@ -931,7 +1024,7 @@ export function createSyncEngine({
     // Held, repaired once, and still short of the census: not set up, and not
     // to be downloaded again for it either. See censusParked.
     if (censusParked(marker)) return false;
-    if (isPagedSnapshot(leg) && marker.pager !== PAGER_VERSION) return false;
+    if (isPagedSnapshot(leg) && !pagerIsCurrent(marker)) return false;
     const health = await getLegHealth(db, leg.name);
     if (!health) return false;
     const rows = (await heldRows(db, leg.name)) ?? 0;
@@ -1179,8 +1272,10 @@ export function createSyncEngine({
 
   // Can this leg be repaired by its keys AT ALL? Asked without reading
   // anything, so that a leg which cannot is never made to wait for one.
+  // Never a copy held for one shop: the server's key list is the WHOLE node's,
+  // which that account may not read and the copy does not claim to match.
   const keyDiffShape = (leg) => typeof adapter.shallowKeys === "function"
-    && leg.store !== "docs" && leg.depth >= 1 && !isAppendOnly(leg);
+    && leg.store !== "docs" && leg.depth >= 1 && !isAppendOnly(leg) && !sessionScope(leg);
 
   // One attempt at a key repair, and what the caller should do about it:
   //   { res }             repaired — or, with res null, NOT POSSIBLE for this
@@ -1558,6 +1653,10 @@ export function createSyncEngine({
       if (legGate(leg.name).benched) continue;
       // Not mirrored for this account: there is nothing local to count.
       if (await notPermitted(leg)) continue;
+      // Held for one shop: the census counts the whole node, and a part of it
+      // is not short for being a part. (Kept true by the change feed and the
+      // shrink guard, like any leg between censuses.)
+      if (sessionScope(leg) || await heldScopeValue(leg.name)) continue;
       // NOT DOWNLOADED YET is not DRIFT. A download that gave up part-way used
       // to census every leg, found 0 rows where the server has 38 users, and
       // painted "does not match the server's count" on legs it had simply not
@@ -1698,5 +1797,6 @@ export function createSyncEngine({
     runSetup, setupState, legIsSetUp, runPass, runRangeLeg,
     downloadSnapshotLeg, checkCensus, repairOneLeg, legFailures, retireOldPagerCopies,
     clearNotPermitted, checkAccess, reconcileLegKeys, resetFeedCursor, parkedLegs,
+    applyLegScopes, heldScopeValue,
   };
 }
