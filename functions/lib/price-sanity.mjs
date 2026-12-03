@@ -11,8 +11,8 @@
 // ({ categoryKey: rands }) and change without a deploy. 0 or false there = no
 // ceiling for that category. A category not in the node uses the seed below.
 //
-// ONE COPY: the app, the Cloud Functions, the Shopify scripts and the group
-// poster (from the store-app checkout on the mini) all import this file.
+// The app, the Cloud Functions and the Shopify scripts import this file. The group
+// poster (marathon-group-poster src/price-sanity.mjs) carries a copy: change both.
 export const PRICE_CEILINGS_PATH = "settings/priceCeilings";
 export const DEFAULT_PRICE_CEILINGS = Object.freeze({ "t-shirts": 500, "golf-t-shirts": 500 });
 
