@@ -282,6 +282,35 @@ test("A BAG IS SENT AS ITS CUT-OUT (3 Dec 2026): the place note before it, and G
 
 // ── IRONING AND GHOST ON EVERY PRODUCT (Junid, 3 Dec 2026): Black Friday's Generate runs the stage chain too ───────
 const bfPipe = (order) => ({ v: 1, mode: "trial", stages: ["ironing", "ghost", "gemini"].sort((a, b) => (order.indexOf(a) < 0 ? 9 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9 : order.indexOf(b))).map((stage) => ({ stage, enabled: order.includes(stage), options: stage === "gemini" ? { style: "marathon" } : {} })) });
+// EVERY LIVE BAG IS MADE BY THE BAGS STYLE KIT (generateKit), not by generateOther — the test above never saw it.
+test("A BAG ON THE BAGS KIT (3 Dec 2026, evening): sent as its cut-out, so a result like the staff photo is not refused; the only surface is his own pedestal; a set keeps its staff photo", async () => {
+  const { BAG_SURFACE_NOTE, HOUSE_PEDESTAL_LABEL } = await import("../newArrivals/studio/studio.mjs");
+  const ref = await sharp({ create: { width: 600, height: 800, channels: 3, background: "#456" } }).jpeg().toBuffer();
+  const kit = { styleKitFor: async () => ({ dedicated: true, kit: "bags", label: "Bags", prompt: "KIT PROMPT", promptFamily: "generic", refs: [ref], refIds: ["r1"] }) };
+  const bag = { name: "Nike tote bag shoulder black 9026#", categoryKey: "bags", category: "Accessories" };
+  const w = await echoWorld("bf", { echoTimes: 0, staffLike: true, bfKind: "bags", product: bag, kit });
+  await w.run(); // staffLike: with the staff photo sent this is "the original given back" — refused, billed
+  assert.equal(w.cut.length, 1, "cut out once, as the input");
+  const t = w.calls[0].texts;
+  assert.ok(t.includes(BAG_SURFACE_NOTE), "the surface rule is sent");
+  assert.ok(t.indexOf(HOUSE_PEDESTAL_LABEL) > t.indexOf(BAG_SURFACE_NOTE), "his pedestal follows the rule");
+  assert.equal(w.calls[0].images.length, 3, "the pedestal, the product, one reference");
+  const ph = (await w.db.ref(`bf_campaign_2026/photos/${PID}`).once("value")).val();
+  assert.equal(ph.gens[ph.genId].input, "cutout");
+  assert.equal(ph.gens[ph.genId].styleKit.kit, "bags");
+  // A set: the staff photo, as before (and the surface rule all the same).
+  const set = await echoWorld("bf", { echoTimes: 0, bfKind: "bags", product: { ...bag, name: "The north face backpack (3 in set )black" }, kit });
+  await set.run();
+  assert.equal(set.cut.length, 0, "a set is never cut out");
+  assert.ok(set.calls[0].texts.includes(BAG_SURFACE_NOTE));
+  // His own upload beside Black Friday's photos is a source; Black Friday's generations and stage photos never are.
+  const sp = require("../newArrivals/sourcePhoto.cjs");
+  const u = (x) => `https://firebasestorage.googleapis.com/v0/b/b/o/${encodeURIComponent(x)}?alt=media`;
+  assert.equal(sp.isAiMadePhoto(u("products/p1/black_friday/gen_1796308418322.jpg")), true);
+  assert.equal(sp.isAiMadePhoto(u("products/p1/black_friday/g1796308358787-s1-ironing.jpg")), true);
+  assert.equal(sp.isAiMadePhoto(u("products/p1/black_friday/src_1796000000000.png")), false);
+});
+
 test("BLACK FRIDAY, A BAG: Ironing → Ghost → Gemini runs as a chain — each stage works from the one before, the stage photos are kept on the photo, the Photoroom calls are counted", async () => {
   const seen = [];
   const fake = (stage) => (ctx) => async ({ input, index }) => {

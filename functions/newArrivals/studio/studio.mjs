@@ -385,8 +385,22 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   say({ type: "status", text: `Reading the original photo… (Style Kit: ${kit.label})` });
   // A GARMENT ON A KIT is sent as its cut-out too (3 Dec 2026): the Boss tracksuit, sent as its staff photo — taken on
   // the same fence — came back unchanged four times running, each call billed. (generateOne has done this since 29 Nov.)
-  const src = await sourceFor({ deps, originalUrl, input, say, preferCutout: garment || kit.promptFamily === "clothing" });
+  // A BAG ON THE BAGS KIT too (3 Dec 2026, evening): every bag is made HERE, not by generateOther — so the cut-out
+  // that went live that afternoon never reached one, and the tote came back as its staff photo again (difference
+  // 3.8), billed. A set keeps its staff photo (a cut-out can drop a small piece).
+  const kitGarment = garment || kit.promptFamily === "clothing";
+  const bagKit = kit.kit === "bags" && !kitGarment;
+  const kitSet = SET_NAME.test(String(product?.name || item.name || ""));
+  const src = await sourceFor({ deps, originalUrl, input, say, preferCutout: kitGarment || (bagKit && !kitSet), garment: !bagKit }); // only a bag keeps its matte untrimmed (its strap)
   const { raw, orig } = src;
+  // THE ONLY SURFACE IS HIS OWN PEDESTAL (Junid, 3 Dec 2026: "using a table thats not in my home style"): the kit's
+  // references rest a duffel on a small white shelf, and Gemini drew its own white table for the Boss bag. The
+  // pedestal of the footwear plate is sent as the one surface a bag may rest on.
+  let pedestal = null;
+  if (bagKit && deps.loadPlateFile) {
+    try { const pl = await deps.loadPlateFile(staging.STAND); pedestal = pl?.forModel || (pl?.buffer ? await forModel(pl.buffer) : null); }
+    catch (e) { deps.log?.(`the pedestal plate could not be read (${String(e.message).slice(0, 80)})`); }
+  }
   if (src.cutout) { placeNote = true; input = "cutout"; } // the record says what was sent
   let box = null;
   if (kit.promptFamily !== "clothing" && product?.photoBoxUrl) {
@@ -409,6 +423,8 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   const framing = framingNote(RATIOS[imageConfig.aspectRatio] * 1000, 1000);
   const parts = [
     textPart(promptText), textPart(framing),
+    ...(bagKit ? [textPart(pedestal ? BAG_SURFACE_NOTE : BAG_NO_SURFACE_NOTE)] : []),
+    ...(pedestal ? [textPart(HOUSE_PEDESTAL_LABEL), imagePart(pedestal)] : []),
     ...(placeNote ? [textPart("The PRODUCT photo below is a cut-out on plain white, NOT a finished photo: place this exact item in the reference scene.")] : []),
     textPart("PRODUCT — the real item to photograph:"), imagePart(orig),
     ...(ref2 ? [textPart(SECOND_REF_LABEL), imagePart(ref2)] : []),
@@ -452,6 +468,10 @@ export const PRODUCT_PLACE_NOTE = "PLACE IT ON THE BACKDROP: the PRODUCT image b
 export const NO_FLOOR_NOTE = "THE BOTTOM OF THE IMAGE IS THE SAME FENCE: this backdrop has no floor. The clear area at the bottom is the same mesh fence and black rails continuing to the bottom edge, exactly as in the BACKDROP. NEVER add a floor, table, shelf, plinth, platform, white block or any surface.";
 /** A product named as a set of pieces ("3in set", "3 in 1", "2 piece", "set of 3"). */
 export const SET_NAME = /\bset\b|\b\d\s*-?\s*in\s*-?\s*(1|one|set)\b|\b\d\s*-?\s*(pieces?|pcs?)\b/i;
+// A bag on the Bags kit (3 Dec 2026): it hangs, or it rests on HIS pedestal — never a surface Gemini invents.
+export const BAG_SURFACE_NOTE = "SURFACE RULE, OVERRIDING THE STYLE REFERENCES: a bag with a long handle or strap (a tote, a backpack, a sling bag) HANGS from a single small hook on the fence with NOTHING beneath it — the same mesh fence and black rails continue to the bottom edge. A bag that cannot hang (a duffel, a gym bag) RESTS on the shop's own white pedestal — exactly the pedestal in the HOUSE PEDESTAL image below: the same shape, size, material and position. NEVER draw any other table, cube, bench, shelf, box, plinth, floor or white block, even if a style reference shows one.";
+export const BAG_NO_SURFACE_NOTE = "SURFACE RULE, OVERRIDING THE STYLE REFERENCES: the bag HANGS from a single small hook on the fence with NOTHING beneath it — the same mesh fence and black rails continue to the bottom edge. NEVER draw a table, cube, bench, shelf, box, plinth, floor or white block, even if a style reference shows one.";
+export const HOUSE_PEDESTAL_LABEL = "HOUSE PEDESTAL — the shop's own backdrop with its white pedestal. It is the ONLY surface a product may rest on; take nothing else from this image:";
 export const NO_DIAGRAM_NOTE = "NO LAYOUT DIAGRAM is sent for a garment: place it by the PLACEMENT percentages above alone. The result holds only the BACKGROUND PLATE and the garment — never a rectangle, frame, border, box, dashed or guide line, or any text.";
 export const SECOND_REF_LABEL = "SECOND REFERENCE — a clean catalogue photo of this exact item (the same club, season and colourway). Use it ONLY to read detail the GARMENT PHOTO shows unclearly (badges, sponsor, trims); the result must be the item in the GARMENT PHOTO — never a different version:";
 export const ECHO_DIFF = 12;        // 64x64 grey mean difference: under this, the output is the input picture

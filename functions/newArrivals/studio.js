@@ -393,6 +393,8 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
         loadConcretePlate: deps.loadConcretePlate || ((which) => loadConcretePlate(db, bucket, which)),
         loadReference: (kind) => (compose.ROLES[kind].reference ? loadRoleFile(bucket, compose.ROLES[kind].reference, compose.forModel) : null),
         libraryBox: (key) => libraryBox(bucket, key),
+        // A bag on the Bags kit is sent his own pedestal as the one surface it may rest on (studio.mjs generateKit).
+        loadPlateFile: (file) => loadRoleFile(bucket, file, compose.forModel),
         loadExamples: (kind, { brand = null } = {}) => loadExamples(bucket, compose.forModel, brand),
         ...(deps.assets || {}),
         spec, generation: deps.generation || generation, conditionClause: CONDITION_CLAUSE,
