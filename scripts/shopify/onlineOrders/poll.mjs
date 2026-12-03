@@ -48,7 +48,7 @@ import {
 import { stockSizeKey, encodeSizeKey, decodeSizeKey, assertSafeSegment } from "../../../src/utils/sizeKey.js";
 import { productIsFootwear } from "../../../src/utils/footwearLine.js";
 import { availableAt, routeLines, shelfRisk, routingRulesFrom, ROUTED_LOCATIONS, STRIP_SHOPS, ROUTING_CONFIG_PATH, CENTRAL } from "./routing.mjs";
-import { raiseChainMoves, stampChainResults, chainCandidate } from "./chainMove.mjs";
+import { raiseChainMoves, stampChainResults } from "./chainMove.mjs";
 import { writeDownRejected, sweepWriteDowns, restoreFound, WRITEDOWNS_PATH } from "./writeDown.mjs";
 import {
   isIngestible, buildLine, buildItemLines, unitPieces, buildOrder, holdRowsFor, sameHold, numericId, linesOf,
@@ -71,7 +71,6 @@ import { applyOrderNowRequests, clearAttentionIfSettled } from "./orderNowReques
 import { applyWaitingReroutes } from "./waitingReroute.mjs";
 import { applyAgentRepicks } from "./agentRepick.mjs";
 import { CELL_HOLDS_PATH, cellHeld, cellQty, holdRow, readPickableRules } from "../pickableStock.mjs";
-import { openLiveQueries } from "./liveQueries.mjs";
 
 // Per store: Marathon keeps /online_orders_meta exactly as before; the
 // Concrete process (SHOPIFY_STORE=concrete) keeps its own cursor and retry
@@ -125,14 +124,9 @@ export async function ownsOrderAt(ctx, id, o) {
   return ownsOrder(order);
 }
 
-async function queryEq(ctx, child, value, { held = false } = {}) {
+async function queryEq(ctx, child, value) {
   try {
-    // `held` (the keep pass's status lists only): the same indexed query, answered by the server through a
-    // listener on the lists' own handle, so maintainOrder's commit need not download each order again
-    // (liveQueries.mjs). Every other list is the plain query.
-    const all = held && ctx.live
-      ? await ctx.live.read(child, value)
-      : (await ctx.db.ref(ONLINE_ORDERS_PATH).orderByChild(child).equalTo(value).get()).val() || {};
+    const all = (await ctx.db.ref(ONLINE_ORDERS_PATH).orderByChild(child).equalTo(value).get()).val() || {};
     // Each store's poller works only its own orders: Marathon's fulfils on
     // Marathon's Shopify, Concrete's on Concrete's. Before 2026-11-15 every
     // order is Marathon's, so this filter removes nothing from Marathon's run.
@@ -149,22 +143,10 @@ async function queryEq(ctx, child, value, { held = false } = {}) {
 }
 
 export async function runOrdersPoll(deps) {
-  // The keep pass's open-order lists are held on a handle of their own (`listenDb`, a second Admin app) and let
-  // go when the keep pass ends, or however the tick ends (liveQueries.mjs). No `listenDb` (a dry run, a test) or
-  // ONLINE_ORDERS_LIVE=0: plain queries and ordinary transactions, exactly as before.
-  const live = deps.listenDb ? openLiveQueries(deps.listenDb, ONLINE_ORDERS_PATH, { plainDb: deps.db, log: deps.log }) : null;
-  try { return await runOrdersPollTick({ ...deps, live }); }
-  finally { live?.close(); }
-}
-
-async function runOrdersPollTick(deps) {
   const { db, graphql, log = () => {} } = deps;
   const get = async (path) => (await db.ref(path).get()).val();
   const now = await deps.nowMs();
   const ctx = { ...deps, get, now, touched: new Set(), summary: { ingested: 0, cancelled: 0, flagged: 0, kept: 0, entries: 0, holds: 0, fulfilled: 0, fulfilFailed: 0, mailed: 0, errors: [], missingIndex: new Set() } };
-  // Orders whose last value came from a local decline on the held copy (maintainOrder), and this tick's read counts.
-  ctx.unconfirmed = new Set();
-  ctx.counts = { coldTxn: 0, confirmedReads: 0 };
   ctx.enabled = (await get(`${ONLINE_ORDERS_CONFIG_PATH}/enabled`)) === true;
   // Escalation (escalate.mjs) raises requests staff see: only with the feeds
   // on, and never while Junid's kill switch says off.
@@ -235,7 +217,7 @@ async function runOrdersPollTick(deps) {
   // ── 2. KEEP ────────────────────────────────────────────────────────────────
   const kept = new Set();
   for (const status of HOLDING_STATUSES) {
-    const found = await queryEq(ctx, "status", status, { held: true });
+    const found = await queryEq(ctx, "status", status);
     for (const [id, order0] of Object.entries(found)) {
       kept.add(id);
       ctx.touched.add(id);
@@ -278,8 +260,7 @@ async function runOrdersPollTick(deps) {
         if (ctx.escalate && await escalateOrder(ctx, id, order, escalationHelpers(ctx))) {
           order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
         }
-        // `order === order0`: nothing above wrote to this order, so its commit may start from the held copy.
-        let after = await maintainOrder(ctx, id, order, { fromHeld: order === order0 });
+        let after = await maintainOrder(ctx, id, order);
         // A REJECTION MOVES THE LINE ON IN THIS TICK (chainMove.mjs, Junid 24 Nov
         // 2026): a hub's Out of Stock (turned into no_stock just above), a shop's
         // Not found or the packer's Not here goes to the next place on its chain
@@ -288,8 +269,6 @@ async function runOrdersPollTick(deps) {
         // stamped `chain` (result "nowhere") and Jamie offers alternatives.
         {
           let fresh = after ?? await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
-          // A chain move asks another place for the line: never from an order the server did not hand back.
-          if (fresh && ctx.unconfirmed.has(id) && (fresh.agentRepicks || linesOf(fresh).some((l) => chainCandidate(l, ctx.now)))) fresh = await confirmedOrder(ctx, id);
           let again = false;
           if (fresh && await raiseChainMoves(ctx, id, fresh)) {
             if (await applyAgentRepicks(ctx, id, await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`), { availabilityFor, cancelLine: (line) => cancelLineEntries(ctx, line) })) await clearAttentionIfSettled(ctx, id);
@@ -309,9 +288,7 @@ async function runOrdersPollTick(deps) {
           // value, handed back by that transaction) — not a second download of
           // the same record a few milliseconds later. Read exactly only when
           // maintainOrder had nothing to hand back.
-          let fresh = after ?? await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
-          // An escalation raises requests and messages: never from an order the server did not hand back.
-          if (fresh && ctx.unconfirmed.has(id) && linesOf(fresh).some(needsEscalationStart)) fresh = await confirmedOrder(ctx, id);
+          const fresh = after ?? await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
           if (fresh && linesOf(fresh).some(needsEscalationStart) && await escalateOrder(ctx, id, fresh, escalationHelpers(ctx))) {
             await maintainOrder(ctx, id, await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`));
           }
@@ -323,14 +300,6 @@ async function runOrdersPollTick(deps) {
         log(`  ✗ ${orderLabel(order ?? {}) || id}: ${String(e?.message || e)}`);
       }
     }
-  }
-
-  // THE HELD LISTS END WITH THE KEEP PASS. Everything below — the packed escalations, the ship step and its
-  // "fresh read under the lock", the emails — runs with no held copy anywhere in the process.
-  if (ctx.live) {
-    const st = ctx.live.stats();
-    ctx.live.close();
-    log(`  lists: ${st.lists} held (${(st.listBytes / 1024).toFixed(0)} KB), ${st.plainLists} plain · order commits: ${st.liveTxn} from the held copy (${st.localDeclines} with nothing to say, ${ctx.counts.confirmedReads} confirmed by a server read), ${ctx.counts.coldTxn} downloaded${st.suspended ? ` · let go early: ${st.suspended}` : ""}`);
   }
 
   // Packed orders whose leftover lines are still climbing the chain: they are
@@ -764,9 +733,8 @@ async function cancelEntry(ctx, entryKey) {
 }
 
 // ── 2. Keeping an open order true ────────────────────────────────────────────
-async function maintainOrder(ctx, id, order, { fromHeld = false } = {}) {
+async function maintainOrder(ctx, id, order) {
   const { db, now, enabled } = ctx;
-  ctx.unconfirmed?.delete(id);
   ctx.touched?.add(id);
   if (!order || isTerminal(order.status)) return null;
   if (isReturnOnlyOrder(order)) return keepReturnOnly(ctx, id, order);
@@ -901,7 +869,7 @@ async function maintainOrder(ctx, id, order, { fromHeld = false } = {}) {
   // tick re-reads and decides again. Entries created above are idempotent.
   const expect = before.map((l) => `${l?.source?.status}|${l?.source?.entryKey ?? ""}`);
   let patchedAny = changed.size > 0 || appended.length > 0 || entryKeys.size > 0;
-  const commit = (cur) => {
+  const res = await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).transaction((cur) => {
     if (cur == null) return null;
     if (isTerminal(cur.status)) return undefined;
     const curLines = linesOf(cur);
@@ -922,27 +890,15 @@ async function maintainOrder(ctx, id, order, { fromHeld = false } = {}) {
     next.status = status;
     next.updatedAt = now;
     return next;
-  };
-  // FROM THE HELD COPY, when this order is on a held list and nothing in this tick has written to it, and only
-  // when this pass has nothing of its own to write (liveQueries.mjs). A pass WITH something to write, an order
-  // this tick already changed, or no held list: the ordinary transaction below, exactly as before.
-  let res = fromHeld && !patchedAny && ctx.live ? await ctx.live.transaction(id, commit) : null;
-  if (!res) {
-    if (ctx.counts) ctx.counts.coldTxn++;
-    res = await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).transaction(commit);
-  }
-  // WHAT THE TRANSACTION HANDS BACK.
-  //   • The ordinary transaction (cold cache): committed or not, the server's order. The cold null pass returns
-  //     null, never undefined, so a decline is unreachable before the server has answered.
-  //   • From the held copy, COMMITTED: the server checked the write against the copy it started from (and ran
-  //     the update again on its own value if they differed), so this is the server's order too.
-  //   • From the held copy, A LOCAL DECLINE ("nothing to say"): the update function ran on the held copy only.
-  //     NO server check happened. The value is what this process last heard, which trails the server by the
-  //     time an event takes to arrive. The order is marked unconfirmed: nothing below writes, escalates or
-  //     emails from it without first reading the order from the server (confirmedOrder). What merely WAITS a
-  //     tick if the copy was behind: a status change, a new attention, a hold or an estimate that the fresher
-  //     order would have asked for — the next tick's list is the server's answer and decides again.
-  if (res.local) ctx.unconfirmed?.add(id);
+  });
+  // COMMITTED OR NOT, THE TRANSACTION HANDS BACK THE SERVER'S ORDER. A
+  // transaction that declines (returns undefined — "nothing to say" on a quiet
+  // order, which is nearly every order on nearly every tick) completes with
+  // the value it was last run on, and that run was against the server's value:
+  // the cold null pass returns null, never undefined, so an abort is
+  // unreachable before the server has answered. Reading the order again here
+  // downloaded the same record a second time per open order per tick. The
+  // exact read stays as the fallback for a snapshot that carries nothing.
   const committed = res.committed
     ? res.snapshot.val()
     : (res.snapshot?.val?.() ?? await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`));
@@ -1118,17 +1074,8 @@ async function packingSection(ctx) {
  * write), the rows just written are removed again — a packed order can never
  * be left holding stock.
  */
-// The order as the SERVER has it, for an order whose last value came from a local decline. One exact read on
-// the tick's ordinary handle (no held copy there); the order is confirmed from then on.
-async function confirmedOrder(ctx, id) {
-  ctx.unconfirmed?.delete(id);
-  if (ctx.counts) ctx.counts.confirmedReads++;
-  return ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
-}
-
 async function syncHolds(ctx, id, order) {
   const { db, now } = ctx;
-  if (!order) return;
   const want = holdRowsFor(order);
   const keys = new Set(Object.keys(want));
   for (const l of linesOf(order)) if (l?.pid && l.sizeKey) keys.add(`${l.pid}/${l.sizeKey}`);
@@ -1138,9 +1085,6 @@ async function syncHolds(ctx, id, order) {
     const have = await ctx.get(path);
     const row = want[key] || null;
     if (sameHold(have, row)) continue;
-    // A hold is about to be written or removed. If this order came from a local decline (maintainOrder), read
-    // it from the server and start over from that: a hold is never written from the held copy.
-    if (ctx.unconfirmed?.has(id)) return syncHolds(ctx, id, await confirmedOrder(ctx, id));
     await db.ref(path).set(row ? { ...row, ...(IS_MARATHON ? {} : { store: STORE.key }), at: now } : null);
     touched.add(key);
   }
@@ -1890,8 +1834,6 @@ async function refreshEstimate(ctx, id, order) {
     if (ctx.shippingConfigRaw === undefined) ctx.shippingConfigRaw = (await ctx.db.ref("config/shipping").get()).val();
     const sig = estimateSig(order, ctx.shippingConfigRaw);
     if (order.shipping?.estimate?.sig === sig) return;
-    // About to write: never from a local decline's copy (maintainOrder) — read the order and decide again.
-    if (ctx.unconfirmed?.has(id)) return refreshEstimate(ctx, id, await confirmedOrder(ctx, id));
     const est = await estimateForOrder({ ...order, key: id }, { db: ctx.db, rawConfig: ctx.shippingConfigRaw, sig });
     await ctx.db.ref(`${ONLINE_ORDERS_PATH}/${id}/shipping/estimate`).set(JSON.parse(JSON.stringify({ ...est, at: ctx.now })));
   } catch (e) {

@@ -59,12 +59,6 @@ if (!admin.apps.length) {
 }
 const liveDb = admin.database();
 const db = COMMIT ? liveDb : recordingDb(liveDb, (line) => console.log(`  [dry] ${line}`));
-// A second Admin app, used ONLY to hold the keep pass's open-order lists and to run maintainOrder's commit on
-// them (onlineOrders/liveQueries.mjs). Every other read and write stays on the handle above, which never has a
-// listener. Real ticks only: a transaction on this handle is a real write, so a dry run never gets it.
-const listenDb = COMMIT && process.env.ONLINE_ORDERS_LIVE !== "0"
-  ? admin.initializeApp({ databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" }, "order-lists").database()
-  : null;
 
 function mailSender() {
   const user = process.env.CARD_RECON_IMAP_USER;
@@ -116,7 +110,6 @@ const started = Date.now();
 try {
   const summary = await runOrdersPoll({
     db,
-    listenDb,
     pretendGoLiveMs,
     graphql: NO_SHOPIFY ? null : graphql,
     nowMs: () => serverNowMs(liveDb),

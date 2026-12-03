@@ -114,6 +114,27 @@ describe("enforceConcreteOnlyOnMarathon reads fields, not records", () => {
     expect(w.reads.filter((p) => /^products\/[^/]+$/.test(p)).sort()).toEqual(["products/p1", "products/p3"]);
   });
 
+  it("the decision from the five fields is the decision from the whole records, for missing fields and missing records", async () => {
+    const products = [undefined, {}, { name: "n" }, { concreteProduct: true }, { concreteProduct: false }, { concreteProduct: false, listOnConcrete: true },
+      { listOnConcrete: true }, { listOnConcrete: false }, { concreteProduct: "true" }, { concreteProduct: "true", listOnConcrete: true }, { concreteProduct: 1 }, { listOnConcrete: "true" }];
+    const nodes = [undefined, {}, { description: "d" }, { state: "live" }, { state: "live", liveState: "on" }, { state: "live", liveState: "off" },
+      { desiredState: "on" }, { desiredState: "off", state: "live", liveState: "on" }, { state: "awaiting" }, { state: "awaiting", desiredState: "on" }, { liveState: "on" }];
+    const index = {}; const prods = {}; const pub = {}; const expected = [];
+    let n = 0;
+    for (const product of products) for (const node of nodes) {
+      const pid = `q${n++}`;
+      index[pid] = true;
+      if (product) prods[pid] = product;
+      if (node) pub[pid] = node;
+      if (isConcreteProduct(product) && needsMarathonOff(node)) expected.push(pid); // the whole-record decision
+    }
+    const { db } = fakeDb({ settings: { concreteOnlyIndex: index }, products: prods, shopify_publish: pub });
+    const r = await enforceConcreteOnlyOnMarathon(db, { nowMs: async () => AT, actor: "script:t", commit: false });
+    expect(r.checked).toBe(n);
+    expect(r.turnedOff).toEqual(expected);
+    expect(expected.length).toBeGreaterThan(0);
+  });
+
   it("the field lists cover everything the two decisions read (a new field must be added to them)", () => {
     // Each function is walked with several stand-in values so no early return hides a field it reads later.
     const seen = (fn) => {
