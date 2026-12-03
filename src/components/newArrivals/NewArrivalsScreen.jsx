@@ -888,7 +888,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
         else if (res?.trial) {
           // A TRIAL photo: kept beside the item to judge; the item's own photo is untouched.
           if (res.item) setData((d) => ({ ...d, items: (d.items || []).map((i) => (i.pid === pid ? { ...i, ...res.item } : i)) }));
-          say(item, `Trial photo made in ${Math.round(Number(res.seconds) || 0)}s — for judging only (Photoroom's watermark). It can't be used; this item's photo is unchanged.`);
+          say(item, `Trial photo made in ${Math.round(Number(res.seconds) || 0)}s${Number.isFinite(Number(res.costZar)) && Number(res.costZar) > 0 ? ` · ${res.costEstimated ? "~" : ""}R${Number(res.costZar).toFixed(2)}` : ""} — for judging only (Photoroom's watermark). It can't be used; this item's photo is unchanged.`);
           reread = true;
         }
         else if (res?.addedOnly) {

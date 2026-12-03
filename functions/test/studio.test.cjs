@@ -721,6 +721,22 @@ test("OpenAI's errors are said in the same plain way: declined, out of credit, a
   assert.equal(await say(Object.assign(new Error("OpenAI gpt-image-1 gave no photo within 300s"), { status: 504 })), "No photo — OpenAI took too long and the connection was closed — it may still have been charged; tap Generate to try again.");
 });
 
+test("THE GUARD (3 Dec 2026): Gemini stopped at three minutes, or at the spend limit, is said plainly, the item is given back, and Gemini is given at most three minutes", async () => {
+  const say = async (err) => {
+    const w = await world();
+    w.deps.image = async () => { throw err; };
+    let msg = null;
+    await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps).catch((e) => { msg = e.message; });
+    assert.equal((await itemOf(w.db)).generateRequest, undefined, "the item is given back");
+    return msg;
+  };
+  assert.equal(await say(Object.assign(new Error("Gemini gemini-3-pro-image gave no photo within 180s"), { status: 504 })), "No photo — Gemini was stopped — the run reached its 3-minute limit before a photo arrived — it may still have been charged; tap Generate to try again.");
+  assert.equal(await say(Object.assign(new Error("stopped at the R10 / 3-minute limit — this call had billed about R17.32"), { guard: true })), "No photo — stopped at the R10 / 3-minute limit — this call had billed about R17.32 — no photo was kept; tap Generate to try again.");
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../newArrivals/studio.js"), "utf8");
+  assert.match(src, /const RUN_BUDGET_MS = 180_000;/);
+  assert.match(src, /timeoutMs: Math\.min\(gemini\.IMAGE_TIMEOUT_MS, modelMsLeft\(\)\)/, "Gemini alone or in a chain: never longer than what the run has left");
+});
+
 test("OpenAI gets the SAME garment finish on a hoodie and the SAME box rule + shoe references on a sneaker — and its request puts the real product first", async () => {
   const { toPromptAndImages } = await import("../newArrivals/studio/openai-image.mjs");
   const { footwearBoxLayer, FOOTWEAR_POSE_LAYER } = await import("../newArrivals/studio/prompt.mjs");
