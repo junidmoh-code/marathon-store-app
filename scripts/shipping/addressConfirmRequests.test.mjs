@@ -102,6 +102,23 @@ describe("applyConfirmRequest", () => {
     expect(db.root.shipping_recon.addressConfirmRequests?.[KEY] ?? null).toBeNull();
   });
 
+  it("an apply that landed but was never recorded (the process stopped) is recorded as applied on the retry, not refused", async () => {
+    const db = dbWith({ asIs: true, by: "junid", at: 10, state: "applying", claimedAt: 10, tries: 1 });
+    const { confirmAddress } = await import("./addressHold.mjs");
+    await confirmAddress(db, KEY, { asIs: true, by: "junid", now: 11 }); // landed; the outcome write never happened
+    const out = await applyConfirmRequest(db, KEY, { now: () => 10 + CLAIM_STALE_MS + 1 });
+    expect(out).toMatchObject({ state: "applied", handedBack: true });
+    expect(order(db).shipping.addressConfirm).toMatchObject({ state: "applied", recovered: true });
+  });
+
+  it("a repeated fix keeps the customer's ORIGINAL address in addressBefore", async () => {
+    const { confirmAddress } = await import("./addressHold.mjs");
+    const db = dbWith({ asIs: false, city: "Ngwaritsi", by: "junid", state: "queued" });
+    await confirmAddress(db, KEY, { city: "Ngwaritsi", by: "junid", now: 1 });
+    await confirmAddress(db, KEY, { city: "Ngwaritsi", by: "junid", now: 2 });
+    expect(order(db).shipping.addressBefore.city).toBe("Polokwane");
+  });
+
   it("an unsafe key is never read or written", async () => {
     const db = fakeDb({});
     expect((await applyConfirmRequest(db, "../users", {})).state).toBe("skipped");

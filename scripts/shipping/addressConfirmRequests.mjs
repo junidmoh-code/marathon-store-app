@@ -15,14 +15,16 @@
 //
 // ONCE: the request is claimed in a transaction (state "applying") before confirmAddress runs, so two processes, or a
 // listener that sees the same request twice, apply it once. A claim older than CLAIM_STALE_MS (a process that died
-// mid-apply) may be claimed again; confirmAddress is safe to repeat (same patch, and its hand-back re-checks the order).
+// mid-apply) may be claimed again: an apply that already landed is recognised by the hold it resolved (same person,
+// at or after the request) and recorded as applied; confirmAddress keeps the customer's original addressBefore.
+// Each order has its own queue: a slow apply holds up only that order, never the others.
 import { confirmAddress, freshTransaction } from "./addressHold.mjs";
 import { assertSafeSegment } from "../../src/utils/sizeKey.js";
 
 export const REQUESTS = "shipping_recon/addressConfirmRequests";
-export const CLAIM_STALE_MS = 2 * 60_000;
+// Long enough that a slow apply is never claimed a second time while the first is still running (CodeRabbit, #1054).
+export const CLAIM_STALE_MS = 10 * 60_000;
 export const MAX_TRIES = 3;
-export const APPLY_TIMEOUT_MS = 60_000;
 export const HOLD_PREFIX = "address check: ";
 const str = (v) => String(v ?? "").trim();
 const FIELD_MAX = 80;
@@ -94,18 +96,24 @@ export async function applyConfirmRequest(db, key, { now = () => Date.now(), log
   // Still waiting on the address check NOW (architect review, #1054): a request that sat while the order was booked or
   // moved on never rewrites the address of an order that is no longer held.
   const [fulfilState, courierError] = await Promise.all([db.ref(`online_orders/${key}/fulfilState`).get(), db.ref(`online_orders/${key}/courierError`).get()]).then((s) => s.map((x) => x.val()));
-  if (!(status === "packed" && fulfilState === "courier_failed" && String(courierError ?? "").startsWith(HOLD_PREFIX))) return refuse("this order is not waiting on the address check any more");
+  if (!(status === "packed" && fulfilState === "courier_failed" && String(courierError ?? "").startsWith(HOLD_PREFIX))) {
+    // The confirm already landed (a run that stopped before recording it): record it as applied, never as refused.
+    const hold = (await db.ref(`online_orders/${key}/shipping/addressHold`).get()).val();
+    if (hold && ["confirmed", "cleared"].includes(hold.state) && str(hold.resolvedBy) === str(req.by) && Number(hold.resolvedAt) >= (Number(req.at) || 0)) {
+      const out = { ...outcomeOf({ ok: true, handedBack: true, cleared: hold.state === "cleared" }, req, at), recovered: true };
+      await orderRef.set(out);
+      await reqRef.remove();
+      log(`  ✎ ${key}: address confirm by ${out.by} had already landed — recorded as applied`);
+      return { key, state: "applied", handedBack: true };
+    }
+    return refuse("this order is not waiting on the address check any more");
+  }
   if ((Number(req.tries) || 0) > MAX_TRIES) return refuse(`could not be applied after ${MAX_TRIES} tries; try again or tell Junid`);
   const read = readRequest(req);
   if (read.why) return refuse(read.why);
   let res;
   try {
-    // A hung database call never freezes the queue behind it: it fails like any other error after APPLY_TIMEOUT_MS.
-    let timer;
-    res = await Promise.race([
-      confirm(db, key, { ...read.opts, now: at }),
-      new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(`no answer in ${APPLY_TIMEOUT_MS / 1000} s`)), APPLY_TIMEOUT_MS); timer.unref?.(); }),
-    ]).finally(() => clearTimeout(timer));
+    res = await confirm(db, key, { ...read.opts, now: at });
   } catch (e) {
     const why = String(e?.message || e).slice(0, 200);
     if ((Number(req.tries) || 0) >= MAX_TRIES) {
@@ -134,8 +142,12 @@ export async function applyConfirmRequest(db, key, { now = () => Date.now(), log
  */
 export function listenForConfirmRequests(db, apply, { onCancel = () => {}, retryEvery = CLAIM_STALE_MS, log = () => {} } = {}) {
   const ref = db.ref(REQUESTS);
-  let chain = Promise.resolve();
-  const queue = (key) => { chain = chain.then(() => apply(key)).catch((e) => log(`  ! address confirm ${key}: ${String(e?.message || e).slice(0, 200)}`)); };
+  const chains = new Map(); // order key → its own queue (one order's slow apply never holds up another's)
+  const queue = (key) => {
+    const next = (chains.get(key) ?? Promise.resolve()).then(() => apply(key)).catch((e) => log(`  ! address confirm ${key}: ${String(e?.message || e).slice(0, 200)}`));
+    chains.set(key, next);
+    next.then(() => { if (chains.get(key) === next) chains.delete(key); });
+  };
   const onAdd = (snap) => queue(snap.key);
   const onChange = (snap) => { if (snap.val()?.state === "queued") queue(snap.key); };
   ref.on("child_added", onAdd, onCancel);

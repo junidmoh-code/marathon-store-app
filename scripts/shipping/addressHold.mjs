@@ -257,7 +257,8 @@ export async function confirmAddress(db, key, { zip, suburb, city, province, asI
   const hold = order.shipping?.addressHold ?? {};
   const updates = {
     ...Object.fromEntries(Object.entries(patch).map(([k, v]) => [`shipping/address/${k}`, v])),
-    ...(Object.keys(patch).length ? { "shipping/addressBefore": before, "shipping/addressFixedAt": now, "shipping/addressFixedBy": by } : {}),
+    // addressBefore keeps the customer's ORIGINAL typing: a repeat (a retried POS request) never replaces it (CodeRabbit, #1054).
+    ...(Object.keys(patch).length ? { "shipping/addressBefore": order.shipping?.addressBefore ?? before, "shipping/addressFixedAt": now, "shipping/addressFixedBy": by } : {}),
     // "confirmed" (the gate then passes this exact address, its locker area included) for --as-is and for a locker
     // hold; "cleared" when the corrected address now agrees by itself.
     "shipping/addressHold": { ...hold, state: check.ok && !asIs && hold.kind !== "locker" ? "cleared" : "confirmed", sig, resolvedAt: now, resolvedBy: by, ...(asIs ? { confirmedAsIs: true } : {}) },
