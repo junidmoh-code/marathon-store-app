@@ -673,6 +673,24 @@ describe("a refusal is not believed the first time (a sign-out, an expired token
     expect((await e.runPass()).rewalked?.[0]?.ok).toBe(true);
   });
 
+  test("refusals whose one-row probe IS answered never add up: three in a row, hours apart, and the copy is still served", async () => {
+    const { db, w, c, e } = await shopTablet();
+    const before = await snapshotOf(db);
+    const real = w.adapter.readScopedKeyPage;
+    w.adapter.readScopedKeyPage = async (path, field, value, opts) => {
+      if (opts?.limit > 1) throw denied();                    // every walk page refused; the probe answered
+      return real(path, field, value, opts);
+    };
+    c.advance(25 * HOUR);
+    for (let i = 0; i < 3; i += 1) {
+      const res = (await e.runPass()).rewalked?.[0];
+      expect(res).toMatchObject({ ok: false, why: "refused-unconfirmed" });
+      c.advance(25 * HOUR);
+    }
+    expect(await snapshotOf(db)).toEqual(before);
+    expect(await legVerdict(db, "orders")).toBe("yes");
+  });
+
   test("ONE refused change-feed row changes nothing either — and the row it missed is repaired by a walk", async () => {
     const { db, w, c, e } = await shopTablet();
     const real = w.adapter.readScopedRow;
