@@ -9,7 +9,11 @@
 // The database's REST API answers a conditional request. A read sent with
 // `X-Firebase-ETag: true` comes back with an ETag (a hash of the value); the
 // same read sent again with `If-None-Match: <etag>` comes back `304 Not
-// Modified` with NO BODY when the value is byte-for-byte what it was. So:
+// Modified` with NO BODY when the value is byte-for-byte what it was. Measured
+// on 3 Dec 2026: 1,500 such answers for an 80 KB node in 38 seconds put nothing
+// on network/sent_bytes_count, the figure the bill is made of (the profiler and
+// sent_payload_bytes_count still report the node's size for a 304 — they count
+// what was looked at, not what was sent). So:
 //
 //   read(db, path)  → the value at path, exactly what db.ref(path).once("value")
 //                     gives — the SERVER decides on every call whether the copy
@@ -47,10 +51,26 @@ function restBaseOf(db) {
 /** "a/b c" → "a/b%20c"; null for anything that is not a plain child path. */
 function restPathOf(path) {
   const p = String(path || "").replace(/^\/+|\/+$/g, "");
-  if (!p || /[?#\[\]$]|\.\./.test(p)) return null;
+  if (!p || /[?#[\]$]|\.\./.test(p)) return null;
   const parts = p.split("/");
   if (parts.some((s) => !s || s.startsWith("."))) return null;
   return parts.map(encodeURIComponent).join("/");
+}
+
+/**
+ * REST JSON → exactly what the Admin SDK's val() gives. The one difference between the two (found against the
+ * live database, 3 Dec 2026): a list with missing indices comes back from the SDK with HOLES (`[ , , "16:15"]`)
+ * and from REST with nulls (`[null, null, "16:15"]`). The database never stores null, so a null inside an array
+ * can only be a missing index; it is made a hole again, or Object.keys / forEach / `in` would see entries the
+ * SDK read never had.
+ */
+function fromRest(text) {
+  const fix = (v) => {
+    if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) { if (v[i] === null) delete v[i]; else fix(v[i]); } }
+    else if (v && typeof v === "object") for (const k of Object.keys(v)) fix(v[k]);
+    return v;
+  };
+  return fix(JSON.parse(text));
 }
 
 function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), maxChars = DEFAULT_MAX_CHARS, timeoutMs = DEFAULT_TIMEOUT_MS, restBase = restBaseOf } = {}) {
@@ -98,12 +118,12 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
         if (!have || !now_ || now_.etag !== have.etag) return fallback("304 without a held copy");
         held.delete(key); held.set(key, now_); // most recently used
         stats.notModified += 1;
-        return JSON.parse(now_.text); // a fresh object every call: a caller may change what it is given
+        return fromRest(now_.text); // a fresh object every call: a caller may change what it is given
       }
       if (res.status === 401 || res.status === 403) token = null;
       if (res.status !== 200) return fallback(`HTTP ${res.status}`);
       const text = await res.text();
-      const value = JSON.parse(text);
+      const value = fromRest(text);
       const etag = res.headers && typeof res.headers.get === "function" ? res.headers.get("etag") : null;
       if (etag) hold(key, etag, text); else forget(key);
       stats.downloaded += 1;
@@ -120,4 +140,4 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
 // One reader per function instance, shared by every caller in it.
 const shared = createEtagReader();
 
-module.exports = { createEtagReader, restBaseOf, restPathOf, read: shared.read, stats: shared.stats };
+module.exports = { createEtagReader, fromRest, restBaseOf, restPathOf, read: shared.read, stats: shared.stats };

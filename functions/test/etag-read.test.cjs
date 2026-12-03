@@ -3,7 +3,7 @@
 // and must fall back to the plain Admin read on any doubt.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createEtagReader, restPathOf, restBaseOf } = require("../lib/etag-read.cjs");
+const { createEtagReader, fromRest, restPathOf, restBaseOf } = require("../lib/etag-read.cjs");
 const { makeFakeDb } = require("./helpers/fake-rtdb.cjs");
 
 const BASE = "https://example-rtdb.europe-west1.firebasedatabase.app";
@@ -167,4 +167,27 @@ test("restPathOf / restBaseOf", () => {
     process.env.FIREBASE_DATABASE_EMULATOR_HOST = "127.0.0.1:9";
     assert.equal(restBaseOf({ app: { options: { databaseURL: BASE } } }), null, "the emulator is read the old way");
   } finally { if (saved === undefined) delete process.env.FIREBASE_DATABASE_EMULATOR_HOST; else process.env.FIREBASE_DATABASE_EMULATOR_HOST = saved; }
+});
+
+test("a list with missing indices is the SDK's list: holes, not nulls (found against the live database)", async () => {
+  // brain/control/slots/{day} = { 2: "16:15", 3: "17:15" }: the SDK's val() is [ <2 empty>, "16:15", "17:15" ].
+  const sdk = []; sdk[2] = "16:15"; sdk[3] = "17:15";
+  const v = fromRest('{"slots":{"2026-11-20":[null,null,"16:15","17:15"]},"n":null,"deep":[[null,{"a":[null,1]}]]}');
+  assert.deepStrictEqual(v.slots["2026-11-20"], sdk);
+  assert.deepEqual(Object.keys(v.slots["2026-11-20"]), ["2", "3"]);
+  assert.equal(0 in v.slots["2026-11-20"], false);
+  assert.equal(v.n, null, "a null that is not inside an array is left alone");
+  assert.deepEqual(Object.keys(v.deep[0]), ["1"]);
+  assert.deepEqual(Object.keys(v.deep[0][1].a), ["1"]);
+  assert.equal(fromRest("null"), null);
+  // Through the reader, on the download AND on the 304.
+  const data = { c: { 2: "16:15", 3: "17:15" } };
+  const fetchImpl = async (url, { headers }) => (headers["If-None-Match"] === '"e1"'
+    ? { status: 304, headers: { get: () => '"e1"' }, text: async () => "" }
+    : { status: 200, headers: { get: () => '"e1"' }, text: async () => '[null,null,"16:15","17:15"]' });
+  const r = reader({ fetchImpl });
+  assert.deepStrictEqual(await r.read(dbOf(), "c"), sdk);
+  assert.deepStrictEqual(await r.read(dbOf(), "c"), sdk);
+  assert.equal(r.stats.notModified, 1);
+  void data;
 });
