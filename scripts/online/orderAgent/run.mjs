@@ -18,7 +18,6 @@ import { judgeOrder, linesOf, lineIsHere, PLACE } from "./judge.mjs";
 import { isReturnOnlyLine, isReturnOnlyOrder } from "../../../src/utils/onlineOrders.js";
 import { dayKey, hhmm, sast, SUMMARY_HOUR } from "./hours.mjs";
 import { CELL_HOLDS_PATH, cellHeld, readPickableRules } from "../../shopify/pickableStock.mjs";
-import { openLiveQueries } from "../../shopify/onlineOrders/liveQueries.mjs";
 
 /** Junid's quiet rule (26 Nov 2026): the day's summary is not sent to Jamie. */
 export const DAILY_SUMMARY_TO_JAMIE = false;
@@ -75,15 +74,11 @@ const safeKey = (s) => String(s).replace(/[.#$/[\]]/g, "_");
 async function get(db, path) { const s = await db.ref(path).get(); return s.val(); }
 
 /** Open orders through the status index, one query per status. */
-export async function readOpenOrders(db, live = null) {
+export async function readOpenOrders(db) {
   const out = {};
   for (const st of OPEN_STATUSES) {
-    // `live` (shopify/onlineOrders/liveQueries.mjs): the same indexed query, listened to for the length of the run,
-    // so the stamp each order gets below starts from this copy instead of downloading the order a second time.
-    const found = live
-      ? await live.read("status", st)
-      : (await db.ref("online_orders").orderByChild("status").equalTo(st).get()).val() || {};
-    for (const [k, v] of Object.entries(found)) if (v && typeof v === "object") out[k] = v;
+    const snap = await db.ref("online_orders").orderByChild("status").equalTo(st).get();
+    for (const [k, v] of Object.entries(snap.val() || {})) if (v && typeof v === "object") out[k] = v;
   }
   return out;
 }
@@ -179,17 +174,10 @@ const actionWords = (a, res) => {
  * → { runId, checked, green, red, incoming, actions: [...], summary? }
  */
 export async function runOrderAgent(deps) {
-  // The open-order lists are held live for the run and let go when it ends, however it ends.
-  const live = deps.live === false ? null : openLiveQueries(deps.db, "online_orders", { log: deps.log });
-  try { return await runOrderAgentOnce({ ...deps, live }); }
-  finally { live?.close(); }
-}
-
-async function runOrderAgentOnce(deps) {
-  const { db, graphql = null, chase, push = null, now, commit = false, log = () => {}, live = null } = deps;
+  const { db, graphql = null, chase, push = null, now, commit = false, log = () => {} } = deps;
   const day = dayKey(now);
   const runId = `${day}T${hhmm(now).replace(":", "")}`;
-  const orders = await readOpenOrders(db, live);
+  const orders = await readOpenOrders(db);
   const result = { runId, at: now, checked: 0, green: 0, red: 0, incoming: 0, actions: [], outcomes: [] };
   const logRows = [];
   const dayOrders = (await get(db, `${AGENT_ROOT}/days/${day}/orders`)) || {};

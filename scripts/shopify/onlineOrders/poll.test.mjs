@@ -1605,39 +1605,91 @@ describe("own courier and the address gate in the ship step (Junid, 24 Nov 2026)
 });
 
 // ── What a tick asks the server for (cost, 3 Dec 2026) ───────────────────────
-// The open-order lists are held live for the tick (liveQueries.mjs): an order on one is downloaded with its list and
-// never again by the reads and transactions that follow. The same world must end in the same database either way.
-describe("the tick holds its open-order lists live", () => {
+// The keep pass's status lists are held on a second handle (liveQueries.mjs) so maintainOrder's commit on a quiet
+// order starts from the held copy instead of downloading the order. Nothing else may be answered from that copy.
+describe("the keep pass holds its open-order lists", () => {
   const start = () => fakeDb(world({ config: { onlineOrders: { enabled: true } } }));
-  const run = async (f, live, orders = []) => runOrdersPoll({ ...deps(f, shopify({ orders })).deps, ...(live ? {} : { live: false }) });
-  const orderReads = (f) => f.reads.log.filter((p) => /^online_orders\/[^/]+/.test(p));
+  const run = async (f, h, orders = [], over = {}) => {
+    const logs = [];
+    const summary = await runOrdersPoll({ ...deps(f, shopify({ orders })).deps, ...(h ? { listenDb: h.db } : {}), log: (l) => logs.push(l), ...over });
+    return { summary, logs };
+  };
 
-  it("a quiet tick over an open order reads that order from the server ZERO times (it used to be several)", async () => {
-    const a = start(); await run(a, false, [shopifyOrder()]);
-    const b = start(); await run(b, true, [shopifyOrder()]);
-    a.reads.log.length = 0; b.reads.log.length = 0;
-    await run(a, false); await run(b, true);
-    expect(orderReads(a).length).toBeGreaterThan(0);
-    expect(orderReads(b)).toEqual([]);
+  it("a quiet tick: the open order's commit downloads nothing (it used to download the order)", async () => {
+    const a = start(); await run(a, null, [shopifyOrder()]);
+    const b = start(); const h = b.listenHandle(); await run(b, h, [shopifyOrder()]);
+    a.reads.coldTxn = 0; b.reads.coldTxn = 0;
+    await run(a, null); const { logs } = await run(b, h);
+    expect(a.reads.coldTxn).toBeGreaterThan(0);
+    expect(b.reads.coldTxn).toBe(0);
+    expect(h.stats.localDeclines).toBeGreaterThan(0);
+    expect(logs.join("\n")).toMatch(/lists: 4 held \(\d+ KB\), 0 plain · order commits: 1 from the held copy \(1 with nothing to say, 0 confirmed by a server read\), 0 downloaded/);
   });
 
-  it("the database ends identical with the lists live and with them off", async () => {
-    const a = start(); const b = start();
+  it("the database ends identical with the lists held and without them", async () => {
+    const a = start(); const b = start(); const h = b.listenHandle();
     for (const orders of [[shopifyOrder()], [], [shopifyOrder({ cancelledAt: "2026-10-21T09:50:00Z", updatedAt: "2026-10-21T09:50:00Z" })], []]) {
-      await run(a, false, orders); await run(b, true, orders);
+      await run(a, null, orders); await run(b, h, orders);
       expect(b.root).toEqual(a.root);
     }
   });
 
-  it("every listener is let go when the tick ends, also when it throws", async () => {
-    const f = start();
-    await run(f, true, [shopifyOrder()]);
-    const before = f.reads.exact;
-    await f.db.ref("online_orders/9001").get();
-    expect(f.reads.exact).toBe(before + 1); // nothing covers the order after the tick
-    const d = deps(f, shopify()).deps;
-    await expect(runOrdersPoll({ ...d, nowMs: async () => { throw new Error("clock down"); } })).rejects.toThrow(/clock down/);
-    await f.db.ref("online_orders/9001").get();
-    expect(f.reads.exact).toBe(before + 2);
+  it("every get() of the tick still goes to the server: the same exact reads with the lists held and without", async () => {
+    const a = start(); await run(a, null, [shopifyOrder()]);
+    const b = start(); const h = b.listenHandle(); await run(b, h, [shopifyOrder()]);
+    a.reads.log.length = 0; b.reads.log.length = 0;
+    await run(a, null); await run(b, h);
+    expect(b.reads.log).toEqual(a.reads.log);
+  });
+
+  it("the lists are let go when the keep pass ends, before the ship step, and when the tick throws", async () => {
+    const f = start(); const h = f.listenHandle();
+    let heldAtShip = null;
+    const d = deps(f, shopify({ orders: [shopifyOrder()] })).deps;
+    const graphql = async (q, v) => { if (heldAtShip === null && !q.includes("orders(")) heldAtShip = h.listening; return d.graphql(q, v); };
+    await runOrdersPoll({ ...d, listenDb: h.db });
+    await f.db.ref("online_orders/9001").update({ status: "packed", pack: { saleId: "S1" }, fulfilState: "pending", fulfil: { state: "pending", attempts: 0 } });
+    await runOrdersPoll({ ...deps(f, shopify({ fos: [] })).deps, graphql, listenDb: h.db });
+    expect(heldAtShip).toBe(0);
+    expect(h.listening).toBe(0);
+    await expect(runOrdersPoll({ ...deps(f, shopify()).deps, listenDb: h.db, nowMs: async () => { throw new Error("clock down"); } })).rejects.toThrow(/clock down/);
+    expect(h.listening).toBe(0);
+  });
+
+  // A LOCAL DECLINE on a copy that is behind the server (liveQueries.mjs): the tick must not write a hold, an
+  // estimate or anything else from that copy. The copy is held behind by a handle that delivers nothing.
+  it("a held copy that is BEHIND: a hold is never written from it — the order is read from the server first", async () => {
+    const f = start(); const h = f.listenHandle({ lag: true });
+    await run(f, null, [shopifyOrder()]);
+    const { pid, sizeKey } = lineAt(f, 0);
+    const holdPath = `online_reservations/${pid}/${sizeKey}/9001`;
+    const was = f.read(holdPath).qty;
+    const lineQty = Number(lineAt(f, 0).qty);
+    // Right after the lists are attached another writer changes the order (three more of line 1) and leaves the
+    // hold row saying something else again; the held copy never hears of either.
+    let done = false;
+    const listenDb = { ref: (p) => {
+      const r = h.db.ref(p);
+      return { ...r, orderByChild: (c) => ({ equalTo: (v) => {
+        const q = r.orderByChild(c).equalTo(v);
+        return { ...q, on: (e, cb, err) => q.on(e, async (snap) => {
+          if (!done) { done = true; await f.db.ref("online_orders/9001/lines/0/qty").set(lineQty + 3); await f.db.ref(`${holdPath}/qty`).set(99); }
+          cb(snap);
+        }, err) };
+      } }) };
+    } };
+    const logs = [];
+    await runOrdersPoll({ ...deps(f, shopify()).deps, listenDb, log: (l) => logs.push(l) });
+    expect(done).toBe(true);
+    expect(h.stats.localDeclines).toBe(1);                 // the commit declined on the old copy
+    expect(f.read(holdPath).qty).toBe(was + 3);            // the SERVER's order decided the hold: not the copy's (was), not 99
+    expect(logs.join("\n")).toMatch(/1 confirmed by a server read/);
+  });
+
+  it("an order this tick already wrote to, or a pass with something to write, uses the ordinary transaction", async () => {
+    const f = start(); const h = f.listenHandle();
+    // First tick ingests through the pull: the keep pass then has entries to raise → ordinary transactions only.
+    await run(f, h, [shopifyOrder()]);
+    expect(h.stats.verifiedWrites).toBe(0);
   });
 });
