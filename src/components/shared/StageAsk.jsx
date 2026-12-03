@@ -53,6 +53,20 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
   // EVERY SHEET OPENS ON GEMINI ALONE (Junid, 3 Dec 2026): Ironing and Ghost are off until he taps them, for this
   // one Generate only — nothing is remembered from the last sheet, on this device or on the server.
   const [config, setConfig] = useState(() => normalizePipeline(photoroom ? STARTING_PIPELINE : GEMINI_ONLY));
+  // The sheet opens with Gemini already on, so a Photoroom stage tapped on runs BEFORE it (Ironing → Gemini): Gemini
+  // finishes the photo, and takes Photoroom's free-key watermark off. Once he has tapped Gemini himself the order is
+  // his: each tile then runs after everything already on.
+  const geminiTapped = useRef(false);
+  const tapTile = (c, stage) => {
+    if (stage === STAGE_GEMINI) { geminiTapped.current = true; return tapStage(c, stage); }
+    const n = tapStage(c, stage);
+    const on = n.stages.filter((x) => x.enabled);
+    if (geminiTapped.current || on[on.length - 1]?.stage !== stage || !on.some((x) => x.stage === STAGE_GEMINI)) return n;
+    const g = n.stages.find((x) => x.stage === STAGE_GEMINI);
+    const rest = n.stages.filter((x) => x.stage !== STAGE_GEMINI);
+    const at = rest.findIndex((x) => x.stage === stage);
+    return { ...n, stages: [...rest.slice(0, at + 1), g, ...rest.slice(at + 1)] };
+  };
   const [status, setStatus] = useState(undefined);   // undefined = checking Photoroom; { connected }
   const [plates, setPlates] = useState(undefined);   // undefined = checking, null = unknown
   const [style, setStyle] = useState(concrete ? lookOf(defaultLook) : "marathon");
@@ -112,6 +126,8 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
   // A TRIAL run: Photoroom on the sandbox key — watermarked, for judging only.
   const trialRun = usesPhotoroom(run) && mode === MODE_TRIAL;
   const summary = pipelineSummary(run);
+  const lastOn = enabledStages(run).slice(-1)[0];
+  const watermarkStays = !!lastOn && lastOn.stage !== STAGE_GEMINI;
   // While Photoroom's answer is on its way the tiles show HIS layout (not a run with Photoroom dropped): no number jumps when it lands.
   const numbers = stageNumbers(photoroom && connected === undefined ? config : run);
   const usage = status?.usage || null;
@@ -147,7 +163,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
                 border: n ? `2px solid ${BLUE}` : "2px solid rgba(255,255,255,.12)", background: n ? "rgba(74,127,255,.16)" : "rgba(255,255,255,.04)" }}>
                 <button type="button" data-testid={`stage-tile-${stage}`} data-on={n ? "1" : "0"} data-number={n || ""} aria-pressed={!!n} disabled={locked}
                   aria-label={`${STAGE_LABEL[stage]}${n ? ` — step ${n}` : " — off"}${hint ? ` — ${hint}` : ""}`}
-                  onClick={() => { if (photoroom) change((c) => tapStage(c, stage)); /* Gemini alone here: it stays on — never a sheet with nothing to run */ }}
+                  onClick={() => { if (photoroom) change((c) => tapTile(c, stage)); /* Gemini alone here: it stays on — never a sheet with nothing to run */ }}
                   style={{ flex: 1, minHeight: 92, border: "none", background: "transparent", padding: "10px 6px", textAlign: "center", cursor: locked ? "default" : "pointer", fontFamily: "inherit", color: n ? "#fff" : DIM,
                     display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6 }}>
                   <span data-testid={`stage-number-${stage}`} style={{ width: 30, height: 30, borderRadius: 15, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 800,
@@ -187,33 +203,36 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
         {connected === true && (
           <div data-testid="stage-mode-row" style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
             <div style={{ fontSize: 12, color: DIM, flex: "0 0 auto" }}>Photoroom</div>
-            <div data-testid="stage-mode" role="group" aria-label="Photoroom key" style={{ display: "flex", flex: "0 0 auto", borderRadius: 9, overflow: "hidden", border: "1px solid rgba(255,255,255,.16)" }}>
+            {/* The key switch only when there IS a choice (both keys set). No "Trial" wording anywhere (Junid, 3 Dec 2026):
+                a photo made on the free key is a photo like any other. */}
+            {modes?.trial && modes?.live && <div data-testid="stage-mode" role="group" aria-label="Photoroom key" style={{ display: "flex", flex: "0 0 auto", borderRadius: 9, overflow: "hidden", border: "1px solid rgba(255,255,255,.16)" }}>
               {PHOTOROOM_MODES.map((m) => {
                 const off = !modes?.[m];
                 const picked = mode === m;
                 return (
-                  <button key={m} type="button" data-testid={`stage-mode-${m}`} aria-pressed={picked} disabled={off} title={off ? `${MODE_LABEL[m]} key not set` : undefined} onClick={() => change((c) => setMode(c, m))}
+                  <button key={m} type="button" data-testid={`stage-mode-${m}`} aria-pressed={picked} disabled={off} title={off ? "This key is not set" : undefined} onClick={() => change((c) => setMode(c, m))}
                     style={{ border: "none", padding: "0 12px", height: 30, fontSize: 12, fontWeight: 700, cursor: off ? "default" : "pointer",
                       background: picked ? (m === MODE_TRIAL ? "#FBBF24" : BLUE) : "transparent", color: off ? "rgba(255,255,255,.3)" : picked ? (m === MODE_TRIAL ? "#000" : "#fff") : "#fff" }}>
-                    {MODE_LABEL[m]}
+                    {m === MODE_TRIAL ? "Free key" : "Paid key"}
                   </button>
                 );
               })}
-            </div>
+            </div>}
             {usage && (
               <div data-testid="stage-usage" style={{ fontSize: 11, color: DIM, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                This month: Trial {usage.trial.toLocaleString("en-ZA")} / {(usage.trialLimit || TRIAL_MONTHLY_LIMIT).toLocaleString("en-ZA")} · Live {usage.live.toLocaleString("en-ZA")}
+                this month: {usage.trial.toLocaleString("en-ZA")} of {(usage.trialLimit || TRIAL_MONTHLY_LIMIT).toLocaleString("en-ZA")} free{modes?.live || usage.live > 0 ? ` · ${usage.live.toLocaleString("en-ZA")} paid` : ""}
               </div>
             )}
           </div>
         )}
-        {trialRun && (
+        {/* Said only when it matters: the free key's watermark would be ON the final photo (no Gemini after it). */}
+        {trialRun && watermarkStays && (
           <div data-testid="stage-trial-note" style={{ fontSize: 12, color: "#FBBF24", marginTop: 8 }}>
-            Trial key: Photoroom prints its watermark on its own stage photos. With Gemini after it, Gemini removes it.
+            Photoroom's free key prints its watermark on the photo. Put Gemini after it and Gemini removes it.
           </div>
         )}
         <div data-testid="stage-summary" style={{ fontSize: 13, fontWeight: 700, marginTop: 10, color: count ? "#fff" : "#FBBF24", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {count ? `${summary}${trialRun ? " · TRIAL" : ""}` : "Tap a tile to turn it on"}
+          {count ? summary : "Tap a tile to turn it on"}
         </div>
         <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
           <button type="button" data-testid="stage-cancel" onClick={() => onDone(null)} style={{ flex: "0 0 auto", background: "transparent", color: "rgba(255,255,255,.7)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 12, padding: "0 16px", minHeight: 48, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
