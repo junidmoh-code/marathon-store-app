@@ -253,8 +253,16 @@ test("A BAG IS SENT AS ITS CUT-OUT (3 Dec 2026): the place note before it, and G
   assert.equal(ph.gens[ph.genId].input, "cutout", "the record says what was sent");
   // A SET keeps its staff photo: a cut-out can drop a small piece.
   const { SET_NAME } = await import("../newArrivals/studio/studio.mjs");
-  for (const n of ["The north face backpack (3in set )cream white", "Bag 3 in 1 black", "2 piece tracksuit"]) assert.ok(SET_NAME.test(n), n);
+  for (const n of ["The north face backpack (3in set )cream white", "Bag 3 in 1 black", "2 piece tracksuit", "2 pieces bag", "3pcs set"]) assert.ok(SET_NAME.test(n), n);
   for (const n of ["Air Jordan bag black", "Nike tote bag shoulder black 9026#", "Sunset cap"]) assert.ok(!SET_NAME.test(n), n);
+  // A bag's matte is sent as it is: the garment rules (the stand pole) would cut a dark strap hanging below it.
+  const { sourceFor } = await import("../newArrivals/studio/studio.mjs");
+  const W = 200, H = 400, px = Buffer.alloc(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const body = y >= 20 && y < 300 && x >= 20 && x < 180, strap = y >= 300 && y < 380 && x >= 95 && x < 105; if (body || strap) { const i = (y * W + x) * 4; px[i] = px[i + 1] = px[i + 2] = 15; px[i + 3] = 255; } }
+  const matte = await sharp(px, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer();
+  const heightOf = async (garment) => { const r = await sourceFor({ deps: { fetchBytes: async () => ({ buffer: matte }), cutout: async () => ({ png: matte }) }, originalUrl: "u", input: "photo", preferCutout: true, garment }); return (await sharp(r.orig).trim({ threshold: 40 }).metadata()).height; };
+  const asBag = await heightOf(false), asGarment = await heightOf(true);
+  assert.ok(asBag > asGarment * 1.15, `the strap is kept on a bag (${asBag}) and cut as a pole on a garment (${asGarment})`);
   const set = await echoWorld("bf", { echoTimes: 0, bfKind: "bags", product: { name: "The north face backpack (3 in set )black", categoryKey: "bags", category: "Accessories" } });
   await set.run();
   assert.equal(set.cut.length, 0, "a set is not cut out");
