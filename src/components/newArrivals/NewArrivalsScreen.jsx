@@ -88,22 +88,39 @@ function PhotoViewer({ photos, start = 0, title = null, onClose }) {
   const go = useCallback((d) => setI((x) => (x + d + photos.length) % photos.length), [photos.length]);
   const touch = useRef(null);
   const closeBtn = useRef(null);
+  const box = useRef(null);
+  // (The latest handlers, read by ONE effect that runs for the viewer's whole life: a re-render of the card behind
+  // it — a photo being made — never re-runs it, so focus is never pulled back to Close.)
+  const live = useRef({ go, onClose });
+  live.current = { go, onClose };
   useEffect(() => {
-    const key = (e) => { if (e.key === "Escape") onClose(); else if (e.key === "ArrowLeft") go(-1); else if (e.key === "ArrowRight") go(1); };
     if (typeof document === "undefined") return undefined;
+    const key = (e) => {
+      if (e.key === "Escape") live.current.onClose();
+      else if (e.key === "ArrowLeft") live.current.go(-1);
+      else if (e.key === "ArrowRight") live.current.go(1);
+      else if (e.key === "Tab") {
+        // A MODAL for the keyboard: Tab goes round the viewer's own buttons and never out to the page behind.
+        const els = [...(box.current?.querySelectorAll("button") || [])];
+        if (!els.length) return;
+        e.preventDefault();
+        const at = els.indexOf(document.activeElement);
+        els[(at + (e.shiftKey ? -1 : 1) + els.length) % els.length].focus();
+      }
+    };
     document.addEventListener("keydown", key);
-    // A modal: the page behind does not scroll while it is open, and focus comes back to where it was.
+    // The page behind does not scroll while it is open, and focus comes back to where it was.
     const before = document.activeElement;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeBtn.current?.focus?.();
     return () => { document.removeEventListener("keydown", key); document.body.style.overflow = overflow; before?.focus?.(); };
-  }, [go, onClose]);
+  }, []);
   const p = photos[i];
   if (!p) return null;
   const nav = { position: "absolute", top: "50%", transform: "translateY(-50%)", width: 48, height: 64, border: "none", borderRadius: 12, background: "rgba(0,0,0,.55)", color: "#fff", fontSize: 30, cursor: "pointer" };
   return (
-    <div data-testid="photo-viewer" role="dialog" aria-modal="true" aria-label={title || "Photo"} onClick={onClose}
+    <div ref={box} data-testid="photo-viewer" role="dialog" aria-modal="true" aria-label={title || "Photo"} onClick={onClose}
       onTouchStart={(e) => { touch.current = e.touches[0]?.clientX ?? null; }}
       onTouchEnd={(e) => { const x0 = touch.current; touch.current = null; const x1 = e.changedTouches[0]?.clientX; if (x0 == null || x1 == null || photos.length < 2) return; if (x1 - x0 > 50) go(-1); else if (x0 - x1 > 50) go(1); }}
       style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(0,0,0,.96)", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
@@ -282,12 +299,12 @@ function Photos({ item, tab, stats, live, busy, h }) {
     <>
       <div style={{ display: "flex", gap: 8 }}>
         {/* The product's CURRENT photo, as the server read it just now (sourceUrl) — never a copy kept on the item. */}
-        <Tile testid="original-photo" url={sourceUrlOf(item)} label="Original" />
+        <Tile testid="original-photo" url={sourceUrlOf(item)} label="Original" onOpen={sourceUrlOf(item) ? () => setViewer({ photos: [{ url: sourceUrlOf(item), label: "Original" }], start: 0, title: null }) : null} />
         {live ? <LiveTile live={live} /> : <Tile testid="main-photo" url={mainUrl} onOpen={main && mainUrl === main.url ? () => openGen(main) : mainUrl ? () => setViewer({ photos: [{ url: mainUrl, label: "Photo" }], start: 0, title: null }) : null} label={tab !== "new" ? (item.useCurrentPhoto ? "Approved — app photo" : "Approved photo") : main ? "Current photo" : mainUrl ? "Photo" : "No photo yet"} />}
       </div>
       {live && <LiveThoughts live={live} />}
       {/* A chain at work: the stages finished so far. */}
-      {live && <StageStrip testid="live-stages" photos={live.stages} caption="Stages so far" />}
+      {live && <StageStrip testid="live-stages" photos={live.stages} caption="Stages so far" onOpen={(i) => setViewer({ photos: (live.stages || []).map((x, k) => ({ url: x.url, label: `${k + 1}. ${STAGE_SHORT[x.stage] || x.stage}` })), start: i, title: "Stages so far" })} />}
       {/* The chain that made this photo: each stage's photo, the last one being the photo itself. */}
       {!live && main && <StageStrip testid="gen-stages" photos={stageStripOf(main)} caption={main.pipeline ? `Stages: ${main.pipeline}` : "Stages"} onOpen={(i) => openGen(main, i)} />}
       {/* A chain that failed half-way: what it had made, still there to look at. Never the item's photo. */}
