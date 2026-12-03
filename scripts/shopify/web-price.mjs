@@ -71,7 +71,13 @@ if (cmd === "restore") {
     try {
       // The uplift first: a price sync running right now then pushes the old price too.
       await setUplift(row.pid, row.uplift ?? null);
-      await pushVariants(row.gid, variantInputsFor(row.before.map((v) => ({ id: v.id, to: v.price, toCompareAt: v.compareAtPrice ?? null }))));
+      const retail = (await db.ref(`products/${row.pid}/retailPrice`).get()).val();
+      if (Number(retail) === Number(row.retail)) {
+        await pushVariants(row.gid, variantInputsFor(row.before.map((v) => ({ id: v.id, to: v.price, toCompareAt: v.compareAtPrice ?? null }))));
+      } else { // the app price was edited since: today's app price is the right one, not the old website price
+        const r = await syncProductPrice(db, graphql, row.pid, { commit: true, source: "web-price restore", now: () => serverNowMs(db) });
+        if (!r.ok) throw new Error(r.why);
+      }
       done++;
     } catch (e) { failed++; console.error(`  ⚠ ${row.pid}: ${String(e?.message || e)}`); }
   });
@@ -100,7 +106,7 @@ if (!todo.length) { console.log("nothing to change."); process.exit(0); }
 const dir = join(homedir(), "marathon-rollbacks");
 mkdirSync(dir, { recursive: true });
 const back = join(dir, `website-prices-${new Date().toISOString().replace(/[:.]/g, "")}.json`);
-const before = rows.map((r) => ({ pid: r.pid, gid: r.gid, uplift: r.webUplift ?? null, before: r.variants }));
+const before = rows.map((r) => ({ pid: r.pid, gid: r.gid, retail: r.retail ?? null, uplift: r.webUplift ?? null, before: r.variants }));
 writeFileSync(back, JSON.stringify({ writtenAt: new Date().toISOString(), restore: `node ~/marathon-store-app/scripts/shopify/web-price.mjs restore ${back}`, rows: before }));
 const check = JSON.parse(readFileSync(back, "utf8"));
 const variants = check.rows.reduce((n, r) => n + r.before.filter((v) => v.id && Number(v.price) >= 0).length, 0);
