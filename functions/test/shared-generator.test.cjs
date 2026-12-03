@@ -171,7 +171,9 @@ test("NO GENERATE PATH HAS ITS OWN MODEL, PROMPT, SIZE OR FINISHING: both callab
   for (const [name, src] of [["blackFriday/generate.js", bfSrc], ["newArrivals/studio.js", naSrc]]) {
     // New Arrivals runs it as the Gemini stage of the photo pipeline (2 Dec 2026): it hands studio.generate itself
     // to the stage runner (studio/stages.mjs), which calls exactly the function it was given.
-    assert.match(src, name === "newArrivals/studio.js" ? /generate: studio\.generate\b/ : /studio\.generate\(\{/, `${name} calls the shared generator`);
+    assert.match(src, name === "newArrivals/studio.js" ? /generate: studio\.generate\b/ : /studio\.generate\(args\)/, `${name} calls the shared generator`);
+    // Black Friday's stage chain (3 Dec 2026) hands the same function to the same stage runner.
+    if (name === "blackFriday/generate.js") assert.match(src, /generate: studio\.generate\b/, `${name}'s stage chain calls the shared generator`);
     assert.doesNotMatch(src, /studio\.generateOne\(|generateOther\(/, `${name} never bypasses studio.generate`);
     assert.doesNotMatch(src, /imageSize\s*:\s*["'`]|["'`][124]K["'`]/, `${name} names no image size of its own`);
     const code = src.split("\n").map((l) => l.replace(/(^|\s)\/\/.*$/, "")).join("\n"); // comments may name an engine
@@ -200,7 +202,7 @@ test("NO GENERATE PATH HAS ITS OWN MODEL, PROMPT, SIZE OR FINISHING: both callab
 const failedZar = (snap) => { const v = snap.val(); return typeof v === "number" ? v : Number(v?.[".sv"]?.increment ?? v?.increment ?? 0); };
 // ── THE ORIGINAL GIVEN BACK: refused, no automatic retry (29 Nov 2026); the cut-out input is a manual choice ─────
 const cutoutPng = () => sharp({ create: { width: 200, height: 260, channels: 4, background: { r: 20, g: 30, b: 120, alpha: 1 } } }).extend({ top: 20, bottom: 20, left: 20, right: 20, background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-async function echoWorld(card, { echoTimes = 1, input, kit = null, staffLike = false, bfKind = "clothing", product: productAs = null } = {}) {
+async function echoWorld(card, { echoTimes = 1, input, kit = null, staffLike = false, bfKind = "clothing", product: productAs = null, pipeline = null, stageRunners = null, photoroomKeys = null } = {}) {
   const s = await shared();
   const product = productAs || { name: "Ajax away soccer jersey", categoryKey: "t-shirts" };
   const calls = [], uploads = [], cut = [];
@@ -217,14 +219,14 @@ async function echoWorld(card, { echoTimes = 1, input, kit = null, staffLike = f
   };
   const cutout = async (buf) => { cut.push(buf.length); return { png: await cutoutPng(), method: "test" }; };
   let clock = 1_791_100_000_000;
-  const common = { now: () => (clock += 1000), bucket: { name: "b", file: (p) => ({ save: async (buf) => { uploads.push({ path: p, buf }); } }) }, fetchBytes: async () => ({ buffer: s.source }), assets: assetsFor(s), fx: async () => ({ rate: 18 }), image, cutout, ...(kit ? { kit } : {}) };
+  const common = { now: () => (clock += 1000), bucket: { name: "b", file: (p) => ({ save: async (buf) => { uploads.push({ path: p, buf }); } }) }, fetchBytes: async () => ({ buffer: s.source }), assets: assetsFor(s), fx: async () => ({ rate: 18 }), image, cutout, ...(kit ? { kit } : {}), ...(stageRunners ? { stageRunners } : {}), ...(photoroomKeys ? { photoroomKeys } : {}) };
   let db, run;
   if (card === "na") {
     db = makeFakeDb({ products: { [PID]: { photoUrl: "https://x/orig.jpg", stockPrice: 300, ...product } }, new_arrivals: { genSeq: 1, items: { [PID]: { pid: PID, status: "new", enqueuedAt: 5, statusAt: 5, name: product.name, categoryKey: product.categoryKey } }, by_status: { new: { [PID]: 5 } } } });
     run = () => na.studioGenerate(db, { pid: PID }, "junid", common);
   } else {
     db = makeFakeDb({ products: { [PID]: { photoUrl: "https://x/orig.jpg", stockPrice: 300, ...product } }, bf_campaign_2026: { items: { main: { [PID]: { name: product.name, price: 300, qty: 40, kind: bfKind } } } } });
-    run = () => bf.bfGenerate(db, { pid: PID, ...(input ? { input } : {}), ...(input === "cutout" ? { place: true } : {}) }, "junid", common);
+    run = () => bf.bfGenerate(db, { pid: PID, ...(input ? { input } : {}), ...(input === "cutout" ? { place: true } : {}), ...(pipeline ? { pipeline } : {}) }, "junid", common);
   }
   return { s, db, calls, uploads, cut, run };
 }
@@ -276,6 +278,46 @@ test("A BAG IS SENT AS ITS CUT-OUT (3 Dec 2026): the place note before it, and G
   const set = await echoWorld("bf", { echoTimes: 0, bfKind: "bags", product: { name: "The north face backpack (3 in set )black", categoryKey: "bags", category: "Accessories" } });
   await set.run();
   assert.equal(set.cut.length, 0, "a set is not cut out");
+});
+
+// ── IRONING AND GHOST ON EVERY PRODUCT (Junid, 3 Dec 2026): Black Friday's Generate runs the stage chain too ───────
+const bfPipe = (order) => ({ v: 1, mode: "trial", stages: ["ironing", "ghost", "gemini"].sort((a, b) => (order.indexOf(a) < 0 ? 9 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9 : order.indexOf(b))).map((stage) => ({ stage, enabled: order.includes(stage), options: stage === "gemini" ? { style: "marathon" } : {} })) });
+test("BLACK FRIDAY, A BAG: Ironing → Ghost → Gemini runs as a chain — each stage works from the one before, the stage photos are kept on the photo, the Photoroom calls are counted", async () => {
+  const seen = [];
+  const fake = (stage) => (ctx) => async ({ input, index }) => {
+    seen.push([stage, (await ctx.inputBuffer(input)).length]);
+    const out = await sharp({ create: { width: 300, height: 400, channels: 3, background: stage === "ironing" ? "#0a0" : "#00c" } }).jpeg().toBuffer();
+    const up = await ctx.store(index, stage, out);
+    return { buffer: out, url: up.url, path: up.path };
+  };
+  const w = await echoWorld("bf", { echoTimes: 0, bfKind: "bags", product: { name: "Air Jordan bag black", categoryKey: "bags", category: "Accessories" }, pipeline: bfPipe(["ironing", "ghost", "gemini"]), stageRunners: (ctx) => ({ ironing: fake("ironing")(ctx), ghost: fake("ghost")(ctx) }) });
+  const res = await w.run();
+  assert.deepEqual(res.ran, ["ironing", "ghost", "gemini"]);
+  assert.deepEqual(seen.map((x) => x[0]), ["ironing", "ghost"]);
+  assert.equal(w.calls.length, 1, "one Gemini call, last");
+  const ph = (await w.db.ref(`bf_campaign_2026/photos/${PID}`).once("value")).val();
+  const gen = ph.gens[ph.genId];
+  assert.deepEqual(gen.stages.map((x) => [x.stage, x.ok, !!x.url]), [["ironing", true, true], ["ghost", true, true], ["gemini", true, true]]);
+  assert.ok(w.uploads.some((u) => /\/black_friday\/.*-s1-ironing\.jpg$/.test(u.path)), "the stage photo is stored under Black Friday's folder");
+  assert.equal(gen.photoroomMode, "trial");
+});
+
+test("BLACK FRIDAY: a Photoroom stage that fails stops the run BEFORE Gemini (nothing paid); a chain that does not end on Gemini is refused; Photoroom with no key is refused; no pipeline = today's Generate", async () => {
+  const bag = { echoTimes: 0, bfKind: "bags", product: { name: "Air Jordan bag black", categoryKey: "bags", category: "Accessories" } };
+  const broke = await echoWorld("bf", { ...bag, pipeline: bfPipe(["ironing", "gemini"]), stageRunners: () => ({ ironing: async () => { const e = new Error("upstream said no"); e.plain = "the service refused the photo"; throw e; } }) });
+  await assert.rejects(broke.run(), /Ironing failed \(the service refused the photo\) — Gemini was not called/);
+  assert.equal(broke.calls.length, 0, "Gemini was never called");
+  const last = await echoWorld("bf", { ...bag, pipeline: bfPipe(["gemini", "ironing"]), stageRunners: () => ({ ironing: async () => ({}) }) });
+  await assert.rejects(last.run(), /Gemini runs last on this card/);
+  assert.equal(last.calls.length, 0);
+  const noKey = await echoWorld("bf", { ...bag, pipeline: bfPipe(["ironing", "gemini"]), photoroomKeys: { trial: "", live: "" } });
+  await assert.rejects(noKey.run(), /Photoroom is not connected/);
+  assert.equal(noKey.calls.length, 0);
+  const plain = await echoWorld("bf", { ...bag, pipeline: bfPipe(["gemini"]) });
+  const r = await plain.run();
+  assert.deepEqual(r.ran, ["gemini"]);
+  const ph = (await plain.db.ref(`bf_campaign_2026/photos/${PID}`).once("value")).val();
+  assert.equal(ph.gens[ph.genId].stages, undefined, "Gemini alone: the photo is recorded as it always was");
 });
 
 test("A CUT-OUT WAS SENT (3 Dec 2026): a photo that looks like the STAFF photo is not 'the original given back' — the model never saw it; the photo is kept", async () => {

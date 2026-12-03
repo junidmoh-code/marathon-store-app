@@ -78,9 +78,9 @@ export const blackFridayApi = {
     onChunk: onEvent,
   }),
   // One AI photo (streams { type: "status" | "thought" } while it works).
-  generate: (pid, section, { onEvent = null, look = null } = {}) => streamCallable({
+  generate: (pid, section, { onEvent = null, look = null, pipeline = null } = {}) => streamCallable({
     url: `https://europe-west1-${app.options.projectId}.cloudfunctions.net/bfGenerate`,
-    data: { pid, section, ...styleField(look) },
+    data: { pid, section, ...styleField(look), ...(pipeline ? { pipeline } : {}) },
     getToken: () => auth.currentUser?.getIdToken(),
     onChunk: onEvent,
   }),

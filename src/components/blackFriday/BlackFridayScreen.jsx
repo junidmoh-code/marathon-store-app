@@ -957,9 +957,11 @@ export default function BlackFridayScreen({ api, onExit }) {
     // clothing only (anything else: Marathon alone). A batch asked once (chosen) is not asked again per row.
     // Regenerate starts on the house the product last used; a first Generate on its division.
     const picked = chosen ? { look: clothing ? chosen : "marathon", pipeline: null }
-      : await askStages({ defaultLook: clothing ? startLookFor(r) : "marathon", name: r.name, need: concretePlateNeed(r), concrete: clothing, photoroom: na });
+      : await askStages({ defaultLook: clothing ? startLookFor(r) : "marathon", name: r.name, need: concretePlateNeed(r), concrete: clothing });
     const look = picked ? picked.look : null;
-    const pipeline = na && picked ? picked.pipeline : null;
+    // The stages go to WHICHEVER generator makes the photo (3 Dec 2026): Ironing and Ghost on every product — bags,
+    // caps, sneakers with his own photo — not only on a New Arrival made by New Arrivals' studio.
+    const pipeline = picked ? picked.pipeline : null;
     if (!look) { setGens((x) => { if (x[r.pid] !== "Queued…") return x; const n = { ...x }; delete n[r.pid]; return n; }); return; }
     setGens((x) => ({ ...x, [r.pid]: "Starting…" }));
     // A notice about this product's LAST attempt (a trial, a failure) is not left standing over the new one.

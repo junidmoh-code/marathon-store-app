@@ -44,6 +44,13 @@ const pauseSwitch = require("../newArrivals/pause.cjs");
 const { isSuperAdminToken } = require("../lib/super-admins.cjs");
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
+// Photoroom's keys live where the Gemini key lives (Secret Manager) — the same two secrets New Arrivals' studio reads.
+const photoroomSandboxKey = defineSecret("PHOTOROOM_SANDBOX_KEY");
+const photoroomLiveKey = defineSecret("PHOTOROOM_LIVE_KEY");
+const secretOr = (s) => { try { return String(s.value() || ""); } catch { return ""; } };
+const photoroom = require("../lib/photoroom.cjs");
+// One run has three minutes of model work, whatever its stages (the same budget as New Arrivals' studio).
+const RUN_BUDGET_MS = 180_000;
 
 // A New Arrival not in the build (lazy: New Arrivals' module is only loaded when needed).
 const naRow = (db, pid) => require("./na.cjs").campaignRowOfNa(db, pid, Date.now(), require("../newArrivals/newArrivals.js"));
@@ -93,7 +100,7 @@ function landed(base, { genId, gen, claimAt, keepChoice = false }) {
  * deps (injectable for tests): { bucket, apiKey, now(), engine?, image?, fetchBytes?, assets?, correct?, sharp?, fx? }
  * → { ok, pid, genId, kind, costZar, width, height, mime }
  */
-async function bfGenerate(db, { pid, section, input = "photo", place = false, secondRefUrl = null, style = "marathon" }, uid, deps, emit = () => {}) {
+async function bfGenerate(db, { pid, section, input = "photo", place = false, secondRefUrl = null, style = "marathon", pipeline: pipelineAsked = null }, uid, deps, emit = () => {}) {
   if (!["photo", "cutout"].includes(input)) throw new HttpsError("invalid-argument", "input is photo or cutout.");
   if (await pauseSwitch.isPaused(db, "generation")) throw new HttpsError("failed-precondition", "Paused — generation is switched off on the New Arrivals card.");
   if (!core.PID_RE.test(String(pid || ""))) throw new HttpsError("invalid-argument", "Not a product id.");
@@ -118,7 +125,27 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
   const kind = item.kind || "clothing";
   const e = deps.engine || await engine();
   const mods = await e.mods();
-  const { studio, gemini, record, compose } = mods;
+  const { studio, gemini, record, compose, stages: stageRun, stageLib, prStages } = mods;
+  // THE STAGE PIPELINE ON EVERY PRODUCT (Junid, 3 Dec 2026: "non clothing product to get the same treatment as
+  // clothing … ironing and ghost for bags and sneakers"): Ironing / Ghost Mannequin before Gemini, exactly as New
+  // Arrivals' studio runs them (studio/stages.mjs). With no pipeline sent, or Gemini alone: this Generate, unchanged.
+  const pipeline = pipelineAsked && typeof pipelineAsked === "object" ? stageLib.setGeminiStyle(stageLib.normalizePipeline(pipelineAsked), style === "concrete" ? "concrete" : "marathon") : null;
+  const stageOrder = pipeline ? stageLib.enabledStages(pipeline).map((x) => x.stage) : [stageLib.STAGE_GEMINI];
+  const usesPr = !!pipeline && stageLib.usesPhotoroom(pipeline);
+  // On this card the photo is always Gemini's: Photoroom's stages prepare the product, Gemini finishes it.
+  if (pipeline && stageOrder[stageOrder.length - 1] !== stageLib.STAGE_GEMINI) throw new HttpsError("failed-precondition", "Can't generate — Gemini runs last on this card. Turn Gemini on, after Ironing or Ghost.");
+  const prMode = pipeline ? stageLib.modeOf(pipeline) : null;
+  const prKeys = deps.photoroomKeys || {};
+  // (The free slot only ever holds a SANDBOX key — the same rule as New Arrivals' studio.)
+  const prKey = !usesPr ? "" : prMode === stageLib.MODE_LIVE ? prKeys.live : photoroom.isSandboxKey(prKeys.trial) ? prKeys.trial : "";
+  const sandbox = usesPr && (prMode === stageLib.MODE_TRIAL || photoroom.isSandboxKey(prKey));
+  const prCount = { calls: 0, ok: 0 };
+  const runUntil = Date.now() + RUN_BUDGET_MS;
+  const msLeft = () => runUntil - Date.now();
+  const beforeCall = async () => { if (await pauseSwitch.isPaused(db, "generation")) { const pe = new Error("generation is paused"); pe.plain = "generation was paused, so this stage was not sent"; throw pe; } };
+  const stageRunners = !usesPr ? null : deps.stageRunners || prStages.photoroomRunners({ apiKey: prKey, counter: prCount, msLeft, watermarked: sandbox, beforeCall, ...(deps.photoroomNet || {}) });
+  // Photoroom asked for but not connected: refused here, before anything is claimed or any model is called.
+  if (usesPr && !stageRunners) throw new HttpsError("failed-precondition", "Can't generate — Photoroom is not connected. Switch Ironing and Ghost off, or add its key.");
   const sharp = deps.sharp || require("sharp");
   const now = deps.now || (() => Date.now());
   const fxAt = (t) => (deps.fx ? deps.fx(t) : e.usdZarToday(db, t)).catch(() => ({ rate: e.prices.usdToZar, fallback: true }));
@@ -134,7 +161,7 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
   const genId = `g${t0}`;
   const model = e.generation.imageModel;
   const bucket = deps.bucket;
-  let res, final = null;
+  let res, final = null, ran = null;
   try {
     // Sneakers and clothing: the product's own category whenever New Arrivals can frame it; only an unknown
     // one is mapped to a plate. Every other kind: the shared generator's staging for that kind (`look`).
@@ -147,7 +174,7 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
       if (/\/gen_\d+\.(png|jpg|webp)$/.test(bfPath)) { const m = await sharp(buf).metadata().catch(() => ({})); final = { width: m.width || null, height: m.height || null, mime, bytes: buf.length }; }
       return r;
     };
-    res = await studio.generate({
+    const args = {
       item: { pid, categoryKey: asProduct.categoryKey || null, name: product.name || null }, product: asProduct, genId, method: "full", provider: "gemini",
       // Marathon (the house style as it is) or Concrete (the fixed Concrete plate, clothing only).
       style: style === "concrete" ? "concrete" : "marathon",
@@ -172,10 +199,20 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
         // The Style Kit Catalogue + the drift check (studio/kit.mjs) — the same two deps New Arrivals passes.
         ...(deps.kit === true ? mods.kit.studioKitDeps({ db, apiKey: deps.apiKey, fetchBytes: deps.fetchBytes || e.fetchBytes, log: (m) => console.warn(`bfGenerate: ${pid} — ${m}`) }) : (deps.kit || {})),
       },
-    });
+    };
+    if (usesPr) {
+      // The chain: each Photoroom stage's photo is the next stage's "original"; Gemini (the shared generator, with
+      // this very `args`) makes the photo. A stage that fails stops the run before Gemini is ever called.
+      ran = await stageRun.generateStaged({ pipeline, generate: studio.generate, runners: stageRunners, args });
+      res = ran.res;
+    } else res = await studio.generate(args);
   } catch (err) {
     const status = Number(err.status) || 0;
-    const reason = err.echo ? "Failed, tap to retry — the model gave back the original photo, so nothing was kept"
+    // A Photoroom stage that failed: said by name (Gemini was never called, so nothing was charged for a photo).
+    const prFailed = err.stage && err.stage.stage !== stageLib.STAGE_GEMINI;
+    if (usesPr) await e.countPhotoroom(db, now(), sandbox ? "trial" : "live", prCount.ok).catch(() => {});
+    const reason = prFailed ? `${stageLib.STAGE_LABEL[err.stage.stage]} failed (${stageRun.stageWhy(err)}) — Gemini was not called; tap Generate to try again`
+      : err.echo ? "Failed, tap to retry — the model gave back the original photo, so nothing was kept"
       : err.paid && err.concrete ? `${err.message} — it was charged; tap Generate to make another`
       : err.paid ? "the photo was made but could not be stored — it was charged; tap Generate to make another"
       : err.studioRefusal ? err.message
@@ -212,6 +249,15 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
     if (!(Number(cost.zar) >= floor.zar)) Object.assign(cost, floor);
     cost.estimated = true;
   }
+  // Photoroom's part: the free key is counted, not costed; a paid call at its rough list price (an estimate).
+  if (usesPr) {
+    if (prCount.ok > 0 && !sandbox) {
+      const pr = stageRun.photoroomCost(prCount.ok, await fxAt(at), e.prices);
+      cost.zar = Math.round(((Number(cost.zar) || 0) + pr.zar) * 100) / 100;
+      cost.estimated = true;
+    }
+    await e.countPhotoroom(db, at, sandbox ? "trial" : "live", prCount.ok).catch(() => {});
+  }
   const gen = {
     url: res.generated.url, path: res.generated.path || null, at, model, imageSize: e.generation.imageSize, kind,
     pipeline: "shared", finish: studio.SHARED_FINISH, ...(res.look ? { look: res.look } : {}),
@@ -222,6 +268,8 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
     input: res.input || "photo", ...(res.echoFallback ? { echoFallback: true } : {}), ...(res.placeNote ? { placeNote: true } : {}), ...(res.secondRef ? { secondRef: res.secondRef } : {}),
     costZar: Number.isFinite(cost.zar) ? cost.zar : null, costEstimated: !!cost.estimated,
     ...(final || {}), ...(res.note ? { note: res.note } : {}),
+    // The stages that ran, each with its photo (the card can show them), and which Photoroom key made them.
+    ...(ran ? { stages: ran.steps, chain: res.pipeline || null, photoroomMode: sandbox ? "trial" : "live", photoroomCalls: prCount.ok } : {}),
     ...(source ? { fromSrc: source.id, fromSrcKind: source.src } : {}),
     ...(res.styleKit ? { styleKit: res.styleKit } : {}), ...(res.drift ? { drift: res.drift } : {}), ...(res.fidelity ? { fidelity: res.fidelity } : {}), ...(res.driftFallback ? { driftFallback: res.driftFallback } : {}),
   };
@@ -246,18 +294,18 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
     throw new HttpsError("internal", `No photo — the photo was made (${res.generated.path}) but could not be put on the card. It was charged; tap Generate to make another.`);
   }
   await db.ref(`${core.ROOT}/decisions`).push().set({ at: t0, by: uid || null, action: "generate", pid, genId, kind }).catch(() => {});
-  return { ok: true, pid, genId, kind, url: gen.url, costZar: gen.costZar || null, costEstimated: gen.costEstimated === true, width: gen.width || null, height: gen.height || null, mime: gen.mime || null, ...(source ? { fromSrc: source.id } : {}), ...(keepChoice ? { keptApproved: true } : {}) };
+  return { ok: true, pid, genId, kind, url: gen.url, costZar: gen.costZar || null, costEstimated: gen.costEstimated === true, width: gen.width || null, height: gen.height || null, mime: gen.mime || null, ...(source ? { fromSrc: source.id } : {}), ...(keepChoice ? { keptApproved: true } : {}), ran: stageOrder };
 }
 
 const bfGenerateFn = onCall(
-  { region: "europe-west1", memory: "2GiB", cpu: 2, timeoutSeconds: 540, concurrency: 3, maxInstances: 3, secrets: [geminiApiKey], invoker: "public" },
+  { region: "europe-west1", memory: "2GiB", cpu: 2, timeoutSeconds: 540, concurrency: 3, maxInstances: 3, secrets: [geminiApiKey, photoroomSandboxKey, photoroomLiveKey], invoker: "public" },
   async (request, response) => {
     if (!isSuperAdminToken(request.auth && request.auth.token)) throw new HttpsError("permission-denied", "The Black Friday card is Junid's.");
     const emit = request.acceptsStreaming && response ? (ev) => { response.sendChunk(ev); } : () => {};
     const d = request.data || {};
     const e = await engine();
-    return bfGenerate(admin.database(), { pid: d.pid, section: d.section, input: d.input === "cutout" ? "cutout" : "photo", place: d.place === true, secondRefUrl: typeof d.secondRefUrl === "string" ? d.secondRefUrl : null, style: d.style === "concrete" ? "concrete" : "marathon" }, request.auth.uid,
-      { bucket: admin.storage().bucket(e.BUCKET), apiKey: geminiApiKey.value(), naRow: (pid) => naRow(admin.database(), pid), kit: true }, emit);
+    return bfGenerate(admin.database(), { pid: d.pid, section: d.section, input: d.input === "cutout" ? "cutout" : "photo", place: d.place === true, secondRefUrl: typeof d.secondRefUrl === "string" ? d.secondRefUrl : null, style: d.style === "concrete" ? "concrete" : "marathon", pipeline: d.pipeline && typeof d.pipeline === "object" ? d.pipeline : null }, request.auth.uid,
+      { bucket: admin.storage().bucket(e.BUCKET), apiKey: geminiApiKey.value(), photoroomKeys: { trial: secretOr(photoroomSandboxKey), live: secretOr(photoroomLiveKey) }, naRow: (pid) => naRow(admin.database(), pid), kit: true }, emit);
   },
 );
 

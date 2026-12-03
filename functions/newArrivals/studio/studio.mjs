@@ -447,8 +447,9 @@ export const GARMENT_PLACE_NOTE = "PLACE IT ON THE BACKDROP: the GARMENT PHOTO b
 // For any product that is not a garment (a bag, a cap …): the cut-out is the product itself.
 export const PRODUCT_PLACE_NOTE = "PLACE IT ON THE BACKDROP: the PRODUCT image below is a cut-out on plain white, NOT a finished photo. Stage this exact product on the BACKDROP as the STAGING above says — the result is the backdrop with the product on it, never the cut-out on white and never the photo it was cut from.";
 // The fence plate has NO floor (3 Dec 2026): told to leave "empty floor/background" at the bottom, Gemini painted a
-// white floor or pedestal across the bottom fifth of two bag photos.
-export const NO_FLOOR_NOTE = "THE BOTTOM OF THE IMAGE IS THE SAME FENCE: this backdrop has no floor. The clear area at the bottom is the same mesh fence and black rails continuing to the bottom edge, exactly as in the BACKDROP. NEVER add a floor, table, shelf, pedestal, platform, white block or any surface.";
+// white floor or plinth across the bottom fifth of two bag photos. (No "pedestal" in the wording: a hanging
+// product's prompt never names the stand of the standing ones — black-friday.test.cjs.)
+export const NO_FLOOR_NOTE = "THE BOTTOM OF THE IMAGE IS THE SAME FENCE: this backdrop has no floor. The clear area at the bottom is the same mesh fence and black rails continuing to the bottom edge, exactly as in the BACKDROP. NEVER add a floor, table, shelf, plinth, platform, white block or any surface.";
 /** A product named as a set of pieces ("3in set", "3 in 1", "2 piece", "set of 3"). */
 export const SET_NAME = /\bset\b|\b\d\s*-?\s*in\s*-?\s*(1|one|set)\b|\b\d\s*-?\s*(pieces?|pcs?)\b/i;
 export const NO_DIAGRAM_NOTE = "NO LAYOUT DIAGRAM is sent for a garment: place it by the PLACEMENT percentages above alone. The result holds only the BACKGROUND PLATE and the garment — never a rectangle, frame, border, box, dashed or guide line, or any text.";
