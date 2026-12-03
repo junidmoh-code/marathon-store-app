@@ -391,7 +391,7 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   const kitGarment = garment || kit.promptFamily === "clothing";
   const bagKit = kit.kit === "bags" && !kitGarment;
   const kitSet = SET_NAME.test(String(product?.name || item.name || ""));
-  const src = await sourceFor({ deps, originalUrl, input, say, preferCutout: kitGarment || (bagKit && !kitSet), garment: kitGarment });
+  const src = await sourceFor({ deps, originalUrl, input, say, preferCutout: kitGarment || (bagKit && !kitSet), garment: !bagKit }); // only a bag keeps its matte untrimmed (its strap)
   const { raw, orig } = src;
   // THE ONLY SURFACE IS HIS OWN PEDESTAL (Junid, 3 Dec 2026: "using a table thats not in my home style"): the kit's
   // references rest a duffel on a small white shelf, and Gemini drew its own white table for the Boss bag. The
