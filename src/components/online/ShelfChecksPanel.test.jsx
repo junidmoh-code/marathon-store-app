@@ -135,6 +135,27 @@ describe("Central's website strip inside Source", () => {
   });
 });
 
+describe("Source's mount: the website strip only (3 Dec 2026)", () => {
+  const WEB = { key: "online__9__0", checkId: "C1", kind: "online_pick", productId: "p9", productName: "Lacoste golf t shirt", size: "XL", qty: 1, orderNumber: 2301, createdAt: NOW - 75 * 60e3 };
+  const mountStrip = async () => { let tree; await act(async () => { tree = TestRenderer.create(<ShelfChecksPanel loc="central" stripOnly />); }); return tree; };
+  it("shows Central's website orders and never the shelf-check card, even with checks and a done count", async () => {
+    listAnswer = list({ loc: "central", webRows: [WEB], checks: [single, several] });
+    const tree = await mountStrip();
+    expect(byTestId(tree, "web-strip").length).toBeGreaterThan(0);
+    expect(all(tree)).toContain("#2301");
+    expect(all(tree)).not.toContain("Shelf check");
+    expect(byTestId(tree, "shelf-row")).toHaveLength(0);
+  });
+  it("draws nothing at all when no website line is waiting on Central", async () => {
+    listAnswer = list({ loc: "central", webRows: [], checks: [single] });
+    expect((await mountStrip()).toJSON()).toBeNull();
+  });
+  it("the shelf-check switch being off does not hide the strip", async () => {
+    listAnswer = list({ loc: "central", on: false, webRows: [WEB], checks: [] });
+    expect(byTestId(await mountStrip(), "web-strip").length).toBeGreaterThan(0);
+  });
+});
+
 describe("website orders stand out", () => {
   const row = (key, min) => ({ key, checkId: key, kind: "online_pick", productId: "p", productName: `Item ${key}`, size: "M", qty: 1, orderNumber: 1, createdAt: NOW - min * 60e3 });
   it("the strip is headed in red, counts its rows, and puts the longest-waiting row first", async () => {
