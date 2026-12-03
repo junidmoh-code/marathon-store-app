@@ -387,7 +387,7 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   // the same fence — came back unchanged four times running, each call billed. (generateOne has done this since 29 Nov.)
   const src = await sourceFor({ deps, originalUrl, input, say, preferCutout: garment || kit.promptFamily === "clothing" });
   const { raw, orig } = src;
-  if (src.cutout) placeNote = true;
+  if (src.cutout) { placeNote = true; input = "cutout"; } // the record says what was sent
   let box = null;
   if (kit.promptFamily !== "clothing" && product?.photoBoxUrl) {
     try { box = await forModel((await withRetries(() => deps.fetchBytes(product.photoBoxUrl), { tries: 2 })).buffer); }
@@ -449,6 +449,8 @@ export const PRODUCT_PLACE_NOTE = "PLACE IT ON THE BACKDROP: the PRODUCT image b
 // The fence plate has NO floor (3 Dec 2026): told to leave "empty floor/background" at the bottom, Gemini painted a
 // white floor or pedestal across the bottom fifth of two bag photos.
 export const NO_FLOOR_NOTE = "THE BOTTOM OF THE IMAGE IS THE SAME FENCE: this backdrop has no floor. The clear area at the bottom is the same mesh fence and black rails continuing to the bottom edge, exactly as in the BACKDROP. NEVER add a floor, table, shelf, pedestal, platform, white block or any surface.";
+/** A product named as a set of pieces ("3in set", "3 in 1", "2 piece", "set of 3"). */
+export const SET_NAME = /\bset\b|\b\d\s*-?\s*in\s*-?\s*(1|one|set)\b|\b\d\s*-?\s*(piece|pc|pcs)\b/i;
 export const NO_DIAGRAM_NOTE = "NO LAYOUT DIAGRAM is sent for a garment: place it by the PLACEMENT percentages above alone. The result holds only the BACKGROUND PLATE and the garment — never a rectangle, frame, border, box, dashed or guide line, or any text.";
 export const SECOND_REF_LABEL = "SECOND REFERENCE — a clean catalogue photo of this exact item (the same club, season and colourway). Use it ONLY to read detail the GARMENT PHOTO shows unclearly (badges, sponsor, trims); the result must be the item in the GARMENT PHOTO — never a different version:";
 export const ECHO_DIFF = 12;        // 64x64 grey mean difference: under this, the output is the input picture
@@ -490,11 +492,18 @@ export async function sourceFor({ deps, originalUrl, input, say = () => {}, pref
   const c = deps.cutout ? await deps.cutout(raw).catch(() => null) : null;
   if (!c?.png && input !== "cutout") { deps.log?.("no clean cut-out — sending the staff photo"); return { raw, orig: await forModel(raw) }; }
   if (!c?.png) { const e = new StudioRefusal("the product could not be cut out of its photo cleanly"); e.noCutout = true; throw e; }
-  const solid = await cleanCutout(c.png);
-  const m = await sharp(solid).metadata();
-  const pad = Math.round(Math.max(m.width, m.height) * 0.06);
-  const white = await sharp(solid).flatten({ background: "#ffffff" }).extend({ top: pad, bottom: pad, left: pad, right: pad, background: "#ffffff" }).jpeg({ quality: 92 }).toBuffer();
-  return { raw, orig: await forModel(white), cutout: true };
+  try {
+    const solid = await cleanCutout(c.png);
+    const m = await sharp(solid).metadata();
+    const pad = Math.round(Math.max(m.width, m.height) * 0.06);
+    const white = await sharp(solid).flatten({ background: "#ffffff" }).extend({ top: pad, bottom: pad, left: pad, right: pad, background: "#ffffff" }).jpeg({ quality: 92 }).toBuffer();
+    return { raw, orig: await forModel(white), cutout: true };
+  } catch (e) {
+    // A cut-out that cannot be finished never costs the photo: the staff photo, as before (unless the cut-out was asked for).
+    if (input === "cutout") throw e;
+    deps.log?.(`the cut-out could not be finished (${String(e?.message ?? e).slice(0, 80)}) — sending the staff photo`);
+    return { raw, orig: await forModel(raw) };
+  }
 }
 
 /**
@@ -569,15 +578,18 @@ export async function generateOther({ item, product, genId, kind, input = "photo
   // taken on the same fence as the plate, and Gemini handed that photo back unchanged — nine bags in twenty minutes,
   // every call billed. No clean cut-out → the staff photo, as before (never a second model call).
   const hangs = st.plate === staging.HANG;
-  const src = await sourceFor({ deps, originalUrl, input, say, preferCutout: hangs });
+  // A SET (several pieces sold together) keeps its staff photo: the cut-out keeps the main piece and can drop a
+  // small one (a pouch, a strap) — a set must never lose a piece.
+  const isSet = SET_NAME.test(String(product?.name || item.name || ""));
+  const src = await sourceFor({ deps, originalUrl, input, say, preferCutout: hangs && !isSet });
   const { raw, orig } = src;
-  if (src.cutout) placeNote = true;
+  if (src.cutout) { placeNote = true; input = "cutout"; } // the record says what was sent
   let box = null;
   if (kind === "perfume" && product?.photoBoxUrl) { try { box = await forModel((await deps.fetchBytes(product.photoBoxUrl)).buffer); } catch { box = null; } }
   const promptText = staging.promptFor(kind, { hasBox: !!box, conditionClause: deps.conditionClause });
   const plateJ = plate.forModel || await forModel(plate.buffer);
   const framing = framingNote(plate.width, plate.height);
-  const parts = [textPart(promptText), textPart(framing), ...(hangs ? [textPart(NO_FLOOR_NOTE)] : []), imagePart(plateJ), ...(placeNote ? [textPart(PRODUCT_PLACE_NOTE)] : []), imagePart(orig), ...(box ? [imagePart(box)] : [])];
+  const parts = [textPart(promptText), textPart(framing), ...(hangs && !/shelf/i.test(st.text) ? [textPart(NO_FLOOR_NOTE)] : []), imagePart(plateJ), ...(placeNote ? [textPart(PRODUCT_PLACE_NOTE)] : []), imagePart(orig), ...(box ? [imagePart(box)] : [])];
   const imageConfig = { aspectRatio: closestAspect(plate.width, plate.height), imageSize: generation.imageSize };
   say({ type: "status", text: "Gemini is working…" });
   const gen = await deps.image(model, parts, imageConfig, { onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });

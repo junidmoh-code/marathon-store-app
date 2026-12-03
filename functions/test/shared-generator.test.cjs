@@ -249,6 +249,15 @@ test("A BAG IS SENT AS ITS CUT-OUT (3 Dec 2026): the place note before it, and G
   assert.equal(w.cut.length, 1, "cut out once, as the input");
   assert.ok(w.calls[0].texts.includes(PRODUCT_PLACE_NOTE), "the place note is sent");
   assert.ok(w.calls[0].texts.includes(NO_FLOOR_NOTE), "no floor, shelf or pedestal on the fence plate");
+  const ph = (await w.db.ref(`bf_campaign_2026/photos/${PID}`).once("value")).val();
+  assert.equal(ph.gens[ph.genId].input, "cutout", "the record says what was sent");
+  // A SET keeps its staff photo: a cut-out can drop a small piece.
+  const { SET_NAME } = await import("../newArrivals/studio/studio.mjs");
+  for (const n of ["The north face backpack (3in set )cream white", "Bag 3 in 1 black", "2 piece tracksuit"]) assert.ok(SET_NAME.test(n), n);
+  for (const n of ["Air Jordan bag black", "Nike tote bag shoulder black 9026#", "Sunset cap"]) assert.ok(!SET_NAME.test(n), n);
+  const set = await echoWorld("bf", { echoTimes: 0, bfKind: "bags", product: { name: "The north face backpack (3 in set )black", categoryKey: "bags", category: "Accessories" } });
+  await set.run();
+  assert.equal(set.cut.length, 0, "a set is not cut out");
 });
 
 test("A CUT-OUT WAS SENT (3 Dec 2026): a photo that looks like the STAFF photo is not 'the original given back' — the model never saw it; the photo is kept", async () => {
