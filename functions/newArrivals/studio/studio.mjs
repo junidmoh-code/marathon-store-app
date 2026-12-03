@@ -450,7 +450,7 @@ export const PRODUCT_PLACE_NOTE = "PLACE IT ON THE BACKDROP: the PRODUCT image b
 // white floor or pedestal across the bottom fifth of two bag photos.
 export const NO_FLOOR_NOTE = "THE BOTTOM OF THE IMAGE IS THE SAME FENCE: this backdrop has no floor. The clear area at the bottom is the same mesh fence and black rails continuing to the bottom edge, exactly as in the BACKDROP. NEVER add a floor, table, shelf, pedestal, platform, white block or any surface.";
 /** A product named as a set of pieces ("3in set", "3 in 1", "2 piece", "set of 3"). */
-export const SET_NAME = /\bset\b|\b\d\s*-?\s*in\s*-?\s*(1|one|set)\b|\b\d\s*-?\s*(piece|pc|pcs)\b/i;
+export const SET_NAME = /\bset\b|\b\d\s*-?\s*in\s*-?\s*(1|one|set)\b|\b\d\s*-?\s*(pieces?|pcs?)\b/i;
 export const NO_DIAGRAM_NOTE = "NO LAYOUT DIAGRAM is sent for a garment: place it by the PLACEMENT percentages above alone. The result holds only the BACKGROUND PLATE and the garment — never a rectangle, frame, border, box, dashed or guide line, or any text.";
 export const SECOND_REF_LABEL = "SECOND REFERENCE — a clean catalogue photo of this exact item (the same club, season and colourway). Use it ONLY to read detail the GARMENT PHOTO shows unclearly (badges, sponsor, trims); the result must be the item in the GARMENT PHOTO — never a different version:";
 export const ECHO_DIFF = 12;        // 64x64 grey mean difference: under this, the output is the input picture
@@ -484,7 +484,10 @@ export async function refuseEcho({ out, raw, sent, plate, usage }) {
 
 /** The product photo to send: the staff photo, or (input "cutout") the product cut out of it on plain white. */
 // preferCutout: the cut-out when one can be made cleanly, else the staff photo (a garment's default, 29 Nov 2026).
-export async function sourceFor({ deps, originalUrl, input, say = () => {}, preferCutout = false }) {
+// garment: the matte is cleaned with the GARMENT rules (cleanCutout: the fence tail under a hem, the stand pole, a
+// handle-sized hole filled). A bag or a cap gets only the alpha lift (liftAlpha) — those rules would cut a dark strap
+// hanging below a bag as "the pole" and fill the gap inside a handle (CodeRabbit on #1071, 3 Dec 2026).
+export async function sourceFor({ deps, originalUrl, input, say = () => {}, preferCutout = false, garment = true }) {
   const raw = (await deps.fetchBytes(originalUrl)).buffer;
   const wantCutout = input === "cutout" || (preferCutout && input === "photo" && !!deps.cutout);
   if (!wantCutout) return { raw, orig: await forModel(raw) };
@@ -493,7 +496,7 @@ export async function sourceFor({ deps, originalUrl, input, say = () => {}, pref
   if (!c?.png && input !== "cutout") { deps.log?.("no clean cut-out — sending the staff photo"); return { raw, orig: await forModel(raw) }; }
   if (!c?.png) { const e = new StudioRefusal("the product could not be cut out of its photo cleanly"); e.noCutout = true; throw e; }
   try {
-    const solid = await cleanCutout(c.png);
+    const solid = garment ? await cleanCutout(c.png) : await liftAlpha(c.png);
     const m = await sharp(solid).metadata();
     const pad = Math.round(Math.max(m.width, m.height) * 0.06);
     const white = await sharp(solid).flatten({ background: "#ffffff" }).extend({ top: pad, bottom: pad, left: pad, right: pad, background: "#ffffff" }).jpeg({ quality: 92 }).toBuffer();
@@ -504,6 +507,14 @@ export async function sourceFor({ deps, originalUrl, input, say = () => {}, pref
     deps.log?.(`the cut-out could not be finished (${String(e?.message ?? e).slice(0, 80)}) — sending the staff photo`);
     return { raw, orig: await forModel(raw) };
   }
+}
+
+/** Only the alpha lift of cleanCutout (a pale product's half-opaque areas back to solid), nothing cut, nothing filled,
+ *  nothing trimmed (the matte arrives trimmed; sharp's trim would take an opaque corner for the background). */
+export async function liftAlpha(png, lift = 3) {
+  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let i = 3; i < data.length; i += 4) data[i] = Math.min(255, data[i] * lift);
+  return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
 }
 
 /**
@@ -581,7 +592,7 @@ export async function generateOther({ item, product, genId, kind, input = "photo
   // A SET (several pieces sold together) keeps its staff photo: the cut-out keeps the main piece and can drop a
   // small one (a pouch, a strap) — a set must never lose a piece.
   const isSet = SET_NAME.test(String(product?.name || item.name || ""));
-  const src = await sourceFor({ deps, originalUrl, input, say, preferCutout: hangs && !isSet });
+  const src = await sourceFor({ deps, originalUrl, input, say, preferCutout: hangs && !isSet, garment: false });
   const { raw, orig } = src;
   if (src.cutout) { placeNote = true; input = "cutout"; } // the record says what was sent
   let box = null;

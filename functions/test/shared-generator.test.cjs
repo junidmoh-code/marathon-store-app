@@ -253,8 +253,26 @@ test("A BAG IS SENT AS ITS CUT-OUT (3 Dec 2026): the place note before it, and G
   assert.equal(ph.gens[ph.genId].input, "cutout", "the record says what was sent");
   // A SET keeps its staff photo: a cut-out can drop a small piece.
   const { SET_NAME } = await import("../newArrivals/studio/studio.mjs");
-  for (const n of ["The north face backpack (3in set )cream white", "Bag 3 in 1 black", "2 piece tracksuit"]) assert.ok(SET_NAME.test(n), n);
+  for (const n of ["The north face backpack (3in set )cream white", "Bag 3 in 1 black", "2 piece tracksuit", "2 pieces bag", "3pcs set"]) assert.ok(SET_NAME.test(n), n);
   for (const n of ["Air Jordan bag black", "Nike tote bag shoulder black 9026#", "Sunset cap"]) assert.ok(!SET_NAME.test(n), n);
+  // A bag's matte is sent as it is: the garment rules (the stand pole) would cut a dark strap hanging below it.
+  const { sourceFor } = await import("../newArrivals/studio/studio.mjs");
+  const W = 200, H = 400, px = Buffer.alloc(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const body = y >= 20 && y < 300 && x >= 20 && x < 180, strap = y >= 300 && y < 380 && x >= 95 && x < 105; if (body || strap) { const i = (y * W + x) * 4; px[i] = px[i + 1] = px[i + 2] = 15; px[i + 3] = 255; } }
+  const matte = await sharp(px, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer();
+  const heightOf = async (garment) => { const r = await sourceFor({ deps: { fetchBytes: async () => ({ buffer: matte }), cutout: async () => ({ png: matte }) }, originalUrl: "u", input: "photo", preferCutout: true, garment }); return (await sharp(r.orig).trim({ threshold: 40 }).metadata()).height; };
+  const asBag = await heightOf(false), asGarment = await heightOf(true);
+  assert.ok(asBag > asGarment * 1.15, `the strap is kept on a bag (${asBag}) and cut as a pole on a garment (${asGarment})`);
+  // …nothing is trimmed off a bag that fills its box (an opaque corner is not "the background"), and a pale,
+  // half-opaque panel is lifted back to solid, not washed out towards white.
+  const { liftAlpha } = await import("../newArrivals/studio/studio.mjs");
+  const full = Buffer.alloc(100 * 100 * 4);
+  for (let i = 0; i < 100 * 100; i++) { const x = i % 100, y = Math.floor(i / 100), mid = x >= 40 && x < 60 && y >= 40 && y < 60; full[i * 4] = mid ? 200 : 20; full[i * 4 + 1] = 20; full[i * 4 + 2] = 20; full[i * 4 + 3] = mid ? 120 : 255; }
+  const lifted = await liftAlpha(await sharp(full, { raw: { width: 100, height: 100, channels: 4 } }).png().toBuffer());
+  const lm = await sharp(lifted).raw().toBuffer({ resolveWithObject: true });
+  assert.deepEqual([lm.info.width, lm.info.height], [100, 100], "nothing trimmed");
+  assert.equal(lm.data[(50 * 100 + 50) * 4 + 3], 255, "the half-opaque panel is solid again");
+  assert.equal(lm.data[(50 * 100 + 50) * 4], 200, "its colour is untouched");
   const set = await echoWorld("bf", { echoTimes: 0, bfKind: "bags", product: { name: "The north face backpack (3 in set )black", categoryKey: "bags", category: "Accessories" } });
   await set.run();
   assert.equal(set.cut.length, 0, "a set is not cut out");
