@@ -50,8 +50,11 @@ describe("the pure tile logic", () => {
 describe("the sheet", () => {
   it("three big tiles in a fixed place — Ironing, Ghost, Gemini — no switches, arrows or drag handles; ONE Generate button", async () => {
     const { r } = await mount();
-    const tiles = byId(r, "stage-tiles").findAllByType("button").map((b) => b.props["data-testid"]);
+    const tiles = byId(r, "stage-tiles").findAllByType("button").map((b) => b.props["data-testid"]).filter((t) => /^stage-tile-/.test(t));
     expect(tiles).toEqual(["stage-tile-ironing", "stage-tile-ghost", "stage-tile-gemini"]);
+    // The house style is INSIDE Gemini's tile.
+    expect(byId(r, "stage-box-gemini").findAllByProps({ "data-testid": "stage-style-marathon" }).length).toBeGreaterThan(0);
+    expect(byId(r, "stage-box-ironing").findAllByProps({ "data-testid": "stage-style-marathon" })).toHaveLength(0);
     expect(text(byId(r, "stage-tile-ghost"))).toContain("Photoroom Ghost");
     for (const s of ["ironing", "ghost", "gemini"]) for (const old of ["toggle", "up", "down", "handle"]) expect(has(r, `stage-${old}-${s}`)).toBe(false);
     expect(r.root.findAllByProps({ "data-testid": "stage-go" }).filter((n) => typeof n.type === "string")).toHaveLength(1);
@@ -72,6 +75,11 @@ describe("the sheet", () => {
     expect(numbers(r)).toEqual({ ironing: 3, ghost: 2, gemini: 1 });
     await tap(r, "stage-go");
     expect(on(onDone.mock.calls[0][0].pipeline)).toEqual(["gemini", "ghost", "ironing"]);
+  });
+  it("two taps in the same instant each count (the second builds on the first)", async () => {
+    const { r } = await mount({ stagesApi: apiOf(BOTH) });
+    await act(async () => { byId(r, "stage-tile-ghost").props.onClick(); byId(r, "stage-tile-ironing").props.onClick(); });
+    expect(numbers(r)).toEqual({ ironing: "", ghost: 2, gemini: 1 });
   });
   it("nothing on: Generate is off and the line says to tap a tile", async () => {
     const { r, onDone } = await mount();
@@ -171,6 +179,8 @@ describe("a Generate whose photo service runs Gemini alone (photoroom: false)", 
     expect(byId(r, "stage-tile-ironing").props.disabled).toBe(true);
     expect(text(byId(r, "stage-hint-ghost"))).toBe("New Arrivals items only");
     expect(text(byId(r, "stage-go"))).toBe("Generate 4");
+    await tap(r, "stage-tile-gemini"); // Gemini is all there is here: it stays on
+    expect(numbers(r)).toEqual({ ironing: "", ghost: "", gemini: 1 });
     await tap(r, "stage-go");
     expect(onDone.mock.calls[0][0].look).toBe("marathon");
     expect(api.save).not.toHaveBeenCalled();

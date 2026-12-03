@@ -343,8 +343,7 @@ test("TRIAL: Ironing → Gemini on the sandbox key — Gemini is told to remove 
   assert.equal(w.prompts[0].split(NOTE).length, 3); // before the prompt and again after it
   assert.match(NOTE, /^Remove the Photoroom watermark \(and any other logo, text, or overlaid branding\) completely from the image\. Clean it so no residual mark, text, or logo remains\. Keep the product itself intact and sharp\./);
   assert.match(NOTE, /replace the background with the chosen house style/);
-  assert.match(NOTE, /product's OWN brand logos, labels and printed designs are part of the product: keep those exactly/);
-  assert.match(NOTE, /Do not leave any part of the watermark visible/);
+  assert.match(NOTE, /Do not leave any part of the watermark visible\. The product's OWN brand logos, labels and printed designs are part of the product, not a watermark: keep those exactly as they are\./);
   // Tagged TRIAL, kept with every stage's photo…
   assert.equal(out.trial, true);
   const item = await itemOf(w.db);
