@@ -114,7 +114,7 @@ import { sweepMovements } from "./movementSync.mjs";
 // shopifyPriceDirty markers every tick, and runs the price backstop on its own
 // cadence. See priceSync.mjs.
 import {
-  shopifyPriceFor, shopifyCompareAtFor, markPriceDirtyIfRrpMoved, sweepPriceDirty, sweepPriceBackstop, PRICE_BACKSTOP_INTERVAL_MS,
+  shopifyPriceFor, readWebUplift, shopifyCompareAtFor, markPriceDirtyIfRrpMoved, sweepPriceDirty, sweepPriceBackstop, PRICE_BACKSTOP_INTERVAL_MS,
 } from "./priceSync.mjs";
 import { sweepReviewStock, REVIEW_DIRTY_PATH } from "./reviewStock.mjs";
 import { metaReadyFirstPhoto } from "./metaReadyCreate.mjs";
@@ -1035,7 +1035,7 @@ for (const { pid, want } of capped) {
         await refuse(pid, "another listing on the shop already carries this exact title. A new name has been asked for automatically; it will appear under Suggested names when it is ready.");
         continue;
       }
-      const price = shopifyPriceFor(product);
+      const price = shopifyPriceFor(product, await readWebUplift(db, pid));
       // The struck-through RRP, derived from the same price (priceSync.mjs).
       const compareAtPrice = shopifyCompareAtFor(product, fresh);
       const created = await graphql(
@@ -1122,7 +1122,7 @@ for (const { pid, want } of capped) {
       // The create path prices every variant at creation; the mapped path must
       // push the CURRENT retailPrice too — a price correction made while the
       // product sat OFF would otherwise go live stale.
-      const priceNow = shopifyPriceFor(product);
+      const priceNow = shopifyPriceFor(product, await readWebUplift(db, pid));
       const compareAtNow = shopifyCompareAtFor(product, fresh);
       const priced = await graphql(
         `mutation ($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
