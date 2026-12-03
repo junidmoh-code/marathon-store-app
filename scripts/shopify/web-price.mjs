@@ -18,7 +18,7 @@
 // Before the first write, apply saves EVERY live variant's price and RRP to
 // ~/marathon-rollbacks and reads the file back; if that fails nothing is written.
 import { createRequire } from "module";
-import { mkdirSync, writeFileSync, readFileSync } from "fs";
+import { mkdirSync, writeFileSync, readFileSync, renameSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
 import { graphql } from "./client.mjs";
@@ -69,7 +69,8 @@ if (cmd === "restore") {
   let done = 0, failed = 0;
   await inBatches(rows, WIDTH, async (row) => {
     try {
-      // The uplift first: a price sync running right now then pushes the old price too.
+      // The uplift first, so the next price sync agrees. One already running may still push the raised price: the
+      // check at the end puts that right.
       await setUplift(row.pid, row.uplift ?? null);
       const retail = (await db.ref(`products/${row.pid}/retailPrice`).get()).val();
       if (Number(retail) === Number(row.retail)) {
@@ -81,6 +82,11 @@ if (cmd === "restore") {
       done++;
     } catch (e) { failed++; console.error(`  ⚠ ${row.pid}: ${String(e?.message || e)}`); }
   });
+  const ours = new Set(rows.map((r) => r.pid));
+  for (const r of (await liveRows()).filter((x) => ours.has(x.pid) && x.fixes.length)) {
+    const res = await syncProductPrice(db, graphql, r.pid, { commit: true, source: "web-price restore", now: () => serverNowMs(db) }).catch((e) => ({ ok: false, why: e.message }));
+    if (!res.ok) { failed++; console.error(`  ⚠ ${r.pid}: ${res.why}`); }
+  }
   // With no uplift left, the start date means nothing; the next apply stamps its own.
   if (!failed && rows.every((r) => r.uplift == null)) await setUplift("_from", null);
   console.log(`restored ${done} product(s), ${failed} failed, from ${file}. Run it again if any failed.`);
@@ -107,17 +113,34 @@ const dir = join(homedir(), "marathon-rollbacks");
 mkdirSync(dir, { recursive: true });
 const back = join(dir, `website-prices-${new Date().toISOString().replace(/[:.]/g, "")}.json`);
 const before = rows.map((r) => ({ pid: r.pid, gid: r.gid, retail: r.retail ?? null, uplift: r.webUplift ?? null, before: r.variants }));
-writeFileSync(back, JSON.stringify({ writtenAt: new Date().toISOString(), restore: `node ~/marathon-store-app/scripts/shopify/web-price.mjs restore ${back}`, rows: before }));
+// Whole file to a temp name, then renamed: a crash never leaves half a rollback file.
+const save = () => {
+  writeFileSync(`${back}.tmp`, JSON.stringify({ writtenAt: new Date().toISOString(), restore: `node ~/marathon-store-app/scripts/shopify/web-price.mjs restore ${back}`, rows: before }));
+  renameSync(`${back}.tmp`, back);
+};
+save();
 const check = JSON.parse(readFileSync(back, "utf8"));
 const variants = check.rows.reduce((n, r) => n + r.before.filter((v) => v.id && Number(v.price) >= 0).length, 0);
 if (check.rows.length !== rows.length || variants !== rows.reduce((n, r) => n + r.variants.length, 0)) throw new Error(`rollback file ${back} did not read back complete: nothing written`);
 console.log(`rollback file: ${back} (${check.rows.length} products, ${variants} variants)`);
 
+const rowOf = new Map(before.map((b) => [b.pid, b]));
 let changed = 0, failed = 0, done = 0;
 await inBatches(todo, WIDTH, async (r) => {
   try {
+    // The app price again, right before the write: an edit since the plan leaves this product alone.
+    const now = (await db.ref(`products/${r.pid}/retailPrice`).get()).val();
+    if (Number(now) !== Number(r.retail)) { failed++; console.error(`  ⚠ ${r.pid}: app price moved to R${now} since the plan, left as it is`); return; }
     await setUplift(r.pid, r.uplift || null);
-    const res = await syncProductPrice(db, graphql, r.pid, { commit: true, source: "web-price", now: () => serverNowMs(db) });
+    const res = await syncProductPrice(db, graphql, r.pid, {
+      commit: true, source: "web-price", now: () => serverNowMs(db),
+      // The exact prices this write replaces go into the rollback file first; if that fails, the write does not happen.
+      beforeWrite: async ({ gid, before: vs }) => {
+        if (gid !== r.gid) throw new Error("listing moved since the plan");
+        rowOf.get(r.pid).before = vs;
+        save();
+      },
+    });
     if (res.changed) changed++;
     else if (!res.ok) { failed++; console.error(`  ⚠ ${r.pid}: ${res.why}`); }
   } catch (e) { failed++; console.error(`  ⚠ ${r.pid}: ${String(e?.message || e)}`); }
