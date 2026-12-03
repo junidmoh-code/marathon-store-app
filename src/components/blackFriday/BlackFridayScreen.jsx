@@ -962,6 +962,8 @@ export default function BlackFridayScreen({ api, onExit }) {
     const pipeline = na && picked ? picked.pipeline : null;
     if (!look) { setGens((x) => { if (x[r.pid] !== "Queued…") return x; const n = { ...x }; delete n[r.pid]; return n; }); return; }
     setGens((x) => ({ ...x, [r.pid]: "Starting…" }));
+    // A notice about this product's LAST attempt (a trial, a failure) is not left standing over the new one.
+    setNote((n) => (typeof n === "string" && n.startsWith(`${r.name}:`) ? null : n));
     // A New Arrival's photo is made by New Arrivals' own studio, on the New Arrivals item.
     // Every other row (any kind, or one with his own photo / a Black Friday photo): Black Friday's Generate —
     // the same shared generator. r.naStudio is set by the server.
