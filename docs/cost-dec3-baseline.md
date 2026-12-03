@@ -6,7 +6,7 @@ Written for Junid at the start of the December cost work. Every figure below is 
 
 The capture never failed. The capture chain has run every 15 minutes throughout. What died on 21 November was the *rollup* that folds captures into hours: it parsed three days of captures into memory at once, the captures had grown to about 1.5 GB a day, and Node ran out of heap on every run. With no hours rolled up, the 07:00 report found no data and mailed Junid "CAPTURE FAILED" each morning, and the alert pass that runs after the rollup never ran at all. The rollup now streams one batch of hours at a time and resumes by itself; the twelve missing days below were recovered from the raw captures, which were all still on disk.
 
-## The twelve days nobody saw
+## The twelve days nobody saw (21 November to 2 December; 20 November is the last day that was reported, shown for comparison)
 
 | Day | Measured $ | MB | Coverage | of which mirror MB |
 |---|--:|--:|--:|--:|
@@ -157,9 +157,9 @@ This is the day's busiest hour, taken from four back-to-back 15-minute profiler 
 | 6 | network-73ed - account-49ee [android/desktop/chrome/132] | 91.3 | 0.087 | 1326 |
 | 7 | network-73ed - account-88de [android/desktop/chrome/158] | 91.2 | 0.087 | 366 |
 | 8 | network-73ed - account-85d9 [os_x/desktop/safari/26_6] | 73.2 | 0.070 | 653 |
-| 9 | Google Cloud (Cloud Functions) [admin_node/native/firebase/12_7_0] | 70.7 | 0.067 | 129 |
+| 9 | Google Cloud (Cloud Functions), address range A [admin_node/native/firebase/12_7_0] | 70.7 | 0.067 | 129 |
 | 10 | Google Cloud (Cloud Functions) - account-c988 [admin_node/native/firebase/12_7_0] | 50.9 | 0.048 | 559 |
-| 11 | Google Cloud (Cloud Functions) [admin_node/native/firebase/12_7_0] | 47.9 | 0.046 | 35006 |
+| 11 | Google Cloud (Cloud Functions), address range B [admin_node/native/firebase/12_7_0] | 47.9 | 0.046 | 35006 |
 | 12 | network-a930 - account-88de [android/desktop/chrome/158] | 28.2 | 0.027 | 475 |
 
 ## How this ranking differs from 20 November
@@ -173,7 +173,7 @@ This is the day's busiest hour, taken from four back-to-back 15-minute profiler 
 | 5 | server-script:/online_orders | 0.41 | 1.08 | 4 |
 | 6 | cloud-function:/bf_campaign_2026 | 0.37 to 0.55 | 0.78 | 5 |
 
-The order of work follows the 2 December column: the campaign node first (Mac mini, then the Cloud Function), then the Orders screen, the app-level /products subscription and the Mac mini's /online_orders reads, then the eft scans, the Refill queue screen, the mirror's /stock repairs and refillHealthScan.
+The order of work follows the 2 December column: the campaign node first (Mac mini, then the Cloud Function), then the Orders screen, the app-level /products subscription and the Mac mini's /online_orders reads. refillHealthScan is next by size ($0.53 across its rows) but may only have its reads bounded if the computed plan can be proven identical, so it is examined rather than assumed; then the Refill queue screen, the eft scans and the mirror's /stock repairs.
 
 ## One correction to the brief
 
