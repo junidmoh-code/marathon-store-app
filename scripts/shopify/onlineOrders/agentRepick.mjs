@@ -53,6 +53,20 @@ export const RELOCATE_BY = "jamie-relocate";
 // THE CHAIN MOVE (Junid, 24 Nov 2026 — chainMove.mjs): the poller itself raises the same request the moment a place
 // rejects a line, `by: "chain"`. On a line the packer marked Not here / Damaged it moves exactly as Jamie's relocate does.
 export const CHAIN_BY = "chain";
+// ORDER FROM A NEARER PLACE (Junid, 3 Dec 2026 — nearerPlace.mjs). A line WAITING ON CENTRAL (routed there as the last
+// stop, Central has not tapped Found) may be moved to a place nearer the packing table that shows the size:
+//   by "nearer"        the poller itself, once per line, to the first such place in the chain's own order;
+//   by "order-button"  Junid or Yusuf on the POS line, to the ONE place they chose (`to`). Their say outranks a shelf
+//                      hold, as "Order it now" does. On a line a place failed it works too (the usual statuses).
+// The move is the re-pick below, unchanged: the line keeps its item, its hold follows it to that ONE place (so the piece
+// is blocked from sale only there), and nothing is deducted before the Pack. A line moved off Central is stamped
+// `nearerAsk`; if the place asked rejects it, the chain move sends it straight back to Central (chainMove.mjs).
+export const NEARER_BY = "nearer";
+export const ORDER_BY = "order-button";
+const CENTRAL_LOC = "central";
+export const asksNearer = (req) => req?.by === NEARER_BY || req?.by === ORDER_BY;
+/** The line waits on Central: routed there, not yet found by Central staff. PURE. */
+export const waitsOnCentral = (line) => line?.source?.locationId === CENTRAL_LOC && line.source.status === LINE_STATUS.DISPLAY;
 const RELOCATE_PHASES = new Set(["unavailable", "resolved", "done"]);
 const relocates = (req) => req?.by === RELOCATE_BY || req?.by === CHAIN_BY;
 const isRelocate = (req, line) => relocates(req) && line?.source?.status === LINE_STATUS.UNAVAILABLE;
@@ -87,7 +101,14 @@ export function repickBlocker({ line, req, enabled, order = null, i = Number(req
   const relocate = isRelocate(req, line);
   // A line of several units: part may be packed, so a relocate of the whole line could send extras (architect review M3).
   if (relocate && Math.max(1, Number(line.qty) || 1) > 1) return "a line of several units needs a person";
-  if (!REPICK_LINE.includes(st) && !(st === LINE_STATUS.UNAVAILABLE && (relocate || customerChoseToWait(order, i, line)))) return `the line is "${st || "unknown"}", not one a place failed`;
+  const offCentral = asksNearer(req) && waitsOnCentral(line);
+  if (req?.by === NEARER_BY && !offCentral) return "the line is not waiting on Central any more";
+  if (req?.by === ORDER_BY) {
+    const to = String(req.to || "");
+    if (!routeFor(!!line.isFootwear).some((s) => s.locationId === to)) return `"${to || "no place"}" is not a place this line can be picked at`;
+    if (to === line.source?.locationId && offCentral) return `the line is already at ${place(to)}`;
+  }
+  if (!offCentral && !REPICK_LINE.includes(st) && !(st === LINE_STATUS.UNAVAILABLE && (relocate || customerChoseToWait(order, i, line)))) return `the line is "${st || "unknown"}", not one a place failed`;
   if (line.escalation && !(relocates(req) && RELOCATE_PHASES.has(String(line.escalation.phase || "")))) return "the line has an escalation under way";
   if (line.awaitingCustomer || line.resolution?.conversation) return "the customer is being asked about this line";
   if (line.escalationOverride && !line.escalationOverride.appliedAt) return "Junid's decision on this line is still being applied";
@@ -106,22 +127,24 @@ export function repickBlocker({ line, req, enabled, order = null, i = Number(req
  * The place a re-pick goes to, from the free units and the exclusions. PURE.
  * → { pieces, routedQty, checked }  (pieces in route order; one place for the whole line or nothing)
  */
-export function planRepick({ line, available, exclude = [], risk = {}, central = true }) {
+export function planRepick({ line, available, exclude = [], risk = {}, central = true, only = null, onlyWhy = null }) {
   const qty = Math.max(1, Number(line?.qty) || 1);
   const key = `${line.pid}|${line.sizeKey}`;
   const free = { ...(available || {}) };
-  for (const loc of exclude || []) free[loc] = 0;
   const isFootwear = !!line.isFootwear;
+  // `only`: the ONE place a person chose (the POS Order button). Every other place is skipped, whatever it shows.
+  if (only) exclude = [...new Set([...(exclude || []).filter((l) => l !== only), ...routeFor(isFootwear).map((s) => s.locationId).filter((l) => l !== only)])];
+  for (const loc of exclude || []) free[loc] = 0;
   const checked = { free: routeFor(isFootwear).map((s) => ({ loc: s.locationId, free: Math.max(0, Number(free[s.locationId]) || 0), excluded: (exclude || []).includes(s.locationId) || undefined, risky: risk?.[s.locationId]?.risky || undefined })) };
   // ONE place for the whole line: a split would turn one line into several and a
   // half-sent line reads as handed one unit short. A split needs a person.
   // The order is routing's own: trusted shelves, then doubtful ones, Central last.
-  const step = chainOrder(isFootwear, risk, { central }).find((s) => (Number(free[s.locationId]) || 0) >= qty);
+  const step = chainOrder(isFootwear, only ? {} : risk, { central: central || only === CENTRAL_LOC }).find((s) => (Number(free[s.locationId]) || 0) >= qty);
   if (!step) {
     const pieces = routeLines([{ key, qty, isFootwear }], { [key]: free })[0] || [];
     return { pieces: [], routedQty: pieces.filter((p) => p.locationId).reduce((s, p) => s + p.qty, 0), checked };
   }
-  const why = step.pass === "central" ? "last stop: no shop or hub left on the chain shows it" : step.pass === "risky" ? `only place left on the chain with it; its count is doubtful (${(risk?.[step.locationId]?.why || []).join(", ")})` : "next place on the chain with it";
+  const why = only ? (onlyWhy || "chosen by hand") : step.pass === "central" ? "last stop: no shop or hub left on the chain shows it" : step.pass === "risky" ? `only place left on the chain with it; its count is doubtful (${(risk?.[step.locationId]?.why || []).join(", ")})` : "next place on the chain with it";
   return { pieces: [{ qty, locationId: step.locationId, status: step.status, why }], routedQty: qty, checked };
 }
 
@@ -184,9 +207,19 @@ export async function applyAgentRepicks(ctx, id, order, helpers) {
         if (![LINE_STATUS.PICK, LINE_STATUS.DISPLAY, LINE_STATUS.HANDED].includes(l.source.status)) return;
         (ownOther[key] ||= {})[l.source.locationId] = ((ownOther[key] || {})[l.source.locationId] || 0) + (Number(l.qty) || 0);
       });
-      const available = (await helpers.availabilityFor(ctx, id, [{ pid: line.pid, sizeKey: line.sizeKey }], ownOther))[key] || {};
+      const byHand = req.by === ORDER_BY;
+      const offCentral = asksNearer(req) && waitsOnCentral(line);
+      // Central tapped Found a moment ago (its strip entry is closed; the keep pass has not turned the line yet): the
+      // piece is on its way, so the line stays with Central.
+      if (offCentral && line.source?.entryKey && (await ctx.get(`${line.source.entryKey}/status`)) !== "open") {
+        await answer({ state: REPICK.REFUSED, why: "Central has just answered this line; it changed since the agent looked" });
+        continue;
+      }
+      // A person's choice outranks a shelf hold stamped before it (the "Order it now" rule).
+      const available = (await helpers.availabilityFor(ctx, id, [{ pid: line.pid, sizeKey: line.sizeKey }], ownOther, byHand ? { trustBefore: ctx.now } : undefined))[key] || {};
       const exclude = Array.isArray(req.exclude) ? req.exclude.map(String) : [];
-      const plan = planRepick({ line, available, exclude, risk: ctx.shelfRisk?.[key] || {}, central: ctx.routing?.central !== false });
+      const who = req.byUser?.name ? String(req.byUser.name).slice(0, 60) : "a person";
+      const plan = planRepick({ line, available, exclude: byHand ? [] : exclude, risk: ctx.shelfRisk?.[key] || {}, central: ctx.routing?.central !== false && req.by !== NEARER_BY, ...(byHand ? { only: String(req.to), onlyWhy: `chosen by ${who} on the POS` } : {}) });
       if (!plan.pieces.length) {
         await answer({ state: REPICK.NOT_IN_STOCK, checked: plan.checked, ...(plan.routedQty > 0 ? { why: "only part of the line is free in one place; a split needs a person" } : {}) });
         continue;
@@ -196,7 +229,9 @@ export async function applyAgentRepicks(ctx, id, order, helpers) {
       // The old place's entry goes FIRST (a walk-in override leaves one open; a not-found strip entry is already
       // closed): a hub unit sent in the meantime comes back as "sent" and the re-pick stops, so a second unit is
       // never picked while the first is on its way. Cancelling a dead entry of a failed line changes nothing else.
-      if (old.entryKey || old.orderKeys) {
+      // A line still waiting on Central is not a failed line: its strip entry is closed AFTER the line has moved (below),
+      // so a move that is refused leaves Central's entry exactly as it was.
+      if (!offCentral && (old.entryKey || old.orderKeys)) {
         const sent = (await helpers.cancelLine({ source: old })) || [];
         if (sent.length) { await answer({ state: REPICK.REFUSED, why: `${place(sent[0].hub) || "a hub"} already sent a unit of this line (${sent.map((x) => x.key).join(", ")})` }); continue; }
       }
@@ -216,9 +251,12 @@ export async function applyAgentRepicks(ctx, id, order, helpers) {
           repickCount: (Number(cur.repickCount) || 0) + 1,
           // Every place that failed this line, kept across re-picks (the agent skips them unless stock arrives there
           // after their failure). A walk-in sale is not a place failing.
-          failedPlaces: { ...(cur.failedPlaces || {}), ...(old.locationId && old.status !== LINE_STATUS.NEEDS_ATTENTION ? { [old.locationId]: Number(req.evidence?.failed?.since) || ctx.now } : {}) },
+          failedPlaces: { ...(cur.failedPlaces || {}), ...(old.locationId && !offCentral && old.status !== LINE_STATUS.NEEDS_ATTENTION ? { [old.locationId]: Number(req.evidence?.failed?.since) || ctx.now } : {}) },
           source: { status: to.status, locationId: to.locationId, ...(to.why ? { why: to.why } : {}), ...(old.locationId && old.locationId !== to.locationId ? { movedFrom: old.locationId } : {}) },
-          repick: { rid, at: Number(req.at) || ctx.now, appliedAt: ctx.now, cancelledAt: ctx.now, by: req.by || "order-agent", from: { status: old.status, locationId: old.locationId }, to: to.locationId, old, exclude },
+          // Asked at a nearer place instead of Central: one rejection there sends it back to Central (chainMove.mjs),
+          // and the poller does not ask a nearer place by itself a second time.
+          ...(offCentral ? { nearerAsk: { gen: (Number(cur.routeGen) || 0) + 1, from: CENTRAL_LOC, to: to.locationId, at: ctx.now, by: req.by, ...(byHand && req.byUser ? { byUser: req.byUser } : {}) } } : {}),
+          repick: { rid, at: Number(req.at) || ctx.now, appliedAt: ctx.now, cancelledAt: offCentral ? null : ctx.now, by: req.by || "order-agent", from: { status: old.status, locationId: old.locationId }, to: to.locationId, old, exclude },
         });
         const nextLines = Array.isArray(curOrder.lines) ? [...curOrder.lines] : { ...curOrder.lines };
         nextLines[i] = landedLine;
@@ -247,6 +285,10 @@ export async function applyAgentRepicks(ctx, id, order, helpers) {
       // After the commit nothing can undo the move: a failure below leaves the request "applying" and the RESUME
       // branch finishes it once it is stale (never "refused" over a line that did move).
       try {
+        if (offCentral && (old.entryKey || old.orderKeys)) {
+          await helpers.cancelLine({ source: old });
+          await ctx.db.ref(`${ONLINE_ORDERS_PATH}/${id}/lines/${i}/repick/cancelledAt`).set(ctx.now);
+        }
         await clearAttentionIfSettled(ctx, id);
         await answer({ state: REPICK.ORDERED, routedTo: to.locationId, checked: plan.checked });
       } catch (e) {
