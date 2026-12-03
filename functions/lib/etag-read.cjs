@@ -38,6 +38,11 @@
 const DEFAULT_MAX_CHARS = 48 * 1024 * 1024; // held text, all paths together, per instance
 const DEFAULT_TIMEOUT_MS = 20_000;
 const TOKEN_SLACK_MS = 5 * 60 * 1000;
+// EVERY request this reader sends names itself. The profiler books a 304 at the node's full size (it counts what
+// was looked at, not what was sent), and it records the REST user agent — so the cost watcher files reads carrying
+// this marker on their own line instead of counting them as download. Do not change the "marathon-etag-probe/1"
+// prefix without changing the watcher (marathon-cost-watch lib/attribute.mjs).
+const PROBE_AGENT = `marathon-etag-probe/1 (${String(process.env.FUNCTION_TARGET || process.env.K_SERVICE || "unknown").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60) || "unknown"})`;
 
 /** The REST base of a real Admin database, or null (a fake, the emulator). */
 function restBaseOf(db) {
@@ -109,8 +114,9 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
     let res;
     try {
       const have = held.get(key);
-      const headers = { Authorization: `Bearer ${await accessToken(db)}`, "X-Firebase-ETag": "true" };
+      const headers = { Authorization: `Bearer ${await accessToken(db)}`, "X-Firebase-ETag": "true", "User-Agent": PROBE_AGENT };
       if (have) headers["If-None-Match"] = have.etag;
+      // Node's fetch keeps the connection open and reuses it (one TLS handshake per instance, not per read).
       res = await fetchImpl(`${base}/${key}.json`, { headers, signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined });
       if (res.status === 304) {
         // The copy must still be here (another call may have evicted it while this one was in flight).
@@ -140,4 +146,4 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
 // One reader per function instance, shared by every caller in it.
 const shared = createEtagReader();
 
-module.exports = { createEtagReader, fromRest, restBaseOf, restPathOf, read: shared.read, stats: shared.stats };
+module.exports = { createEtagReader, PROBE_AGENT, fromRest, restBaseOf, restPathOf, read: shared.read, stats: shared.stats };

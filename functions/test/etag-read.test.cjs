@@ -16,7 +16,7 @@ function fakeRest(data, log = []) {
     const path = url.slice(BASE.length + 1).replace(/\.json$/, "");
     const text = JSON.stringify(at(path));
     const etag = hash(text);
-    const row = { path, conditional: headers["If-None-Match"] || null, auth: headers.Authorization, asked: headers["X-Firebase-ETag"] };
+    const row = { path, conditional: headers["If-None-Match"] || null, auth: headers.Authorization, asked: headers["X-Firebase-ETag"], agent: headers["User-Agent"] };
     log.push(row);
     if (headers["If-None-Match"] === etag) { row.status = 304; return { status: 304, headers: { get: () => etag }, text: async () => "" }; }
     row.status = 200; row.bytes = text.length;
@@ -37,6 +37,7 @@ test("first read downloads; an unchanged node is a 304 and the same value; a cha
   assert.deepEqual(a, { p1: { state: "approved", at: 5 } });
   assert.equal(log[0].status, 200);
   assert.equal(log[0].asked, "true", "the ETag is asked for on every read");
+  assert.ok(log.every((r) => /^marathon-etag-probe\/1 \([A-Za-z0-9_.-]+\)$/.test(r.agent)), "every request, the download and the 304 alike, carries the marker the cost watcher reads");
   const b = await r.read(db, "camp/picks");
   assert.equal(log[1].status, 304, "unchanged: nothing is sent");
   assert.deepEqual(b, a);

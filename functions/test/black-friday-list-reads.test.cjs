@@ -28,7 +28,7 @@ const seed = () => ({ bf_campaign_2026: {
   picks: { u1: approved("Under 1"), u2: approved("Under 2"), gone: approved("Gone") },
 } });
 const underReads = (reads) => reads.filter((p) => p.startsWith("bf_campaign_2026/items/under/"));
-const fresh = () => { bf.underMemo.builtAt = null; bf.underMemo.rows = new Map(); bf.builtMemo.builtAt = null; bf.builtMemo.text = new Map(); bf.groupsMemo.clear(); };
+const fresh = () => {}; // the kept copies are per database object: a new fake starts with none
 
 test("under-13 rows: read once per build, the same rows on every rebuild, read again after the next build", async () => {
   fresh();

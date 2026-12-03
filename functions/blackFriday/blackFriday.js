@@ -53,10 +53,13 @@ const held = (db, path) => etagRead.read(db, path, () => val(db, path));
 // writer, the 05:00 build (marathon-group-poster bin/bf-build.mjs), in the SAME atomic update as meta.builtAt —
 // so a row read under one builtAt is the row until builtAt changes. Kept per instance, per build; a campaign
 // with no builtAt is read as before.
-const underMemo = { builtAt: null, rows: new Map() };
+// (All three memos below are per database object: one in a function instance, one per fake in a test.)
+const memoOf = (store, db, make) => { let m = store.get(db); if (!m) { m = make(); store.set(db, m); } return m; };
+const underMemos = new WeakMap();
 function underReader(db, meta) {
   const builtAt = meta && meta.builtAt != null ? String(meta.builtAt) : null;
   if (!builtAt) return (pid) => val(db, `${core.ROOT}/items/under/${pid}`);
+  const underMemo = memoOf(underMemos, db, () => ({ builtAt: null, rows: new Map() }));
   if (underMemo.builtAt !== builtAt) { underMemo.builtAt = builtAt; underMemo.rows = new Map(); }
   const rows = underMemo.rows; // this build's map: a read that lands after the next build fills the old map, never the new
   return async (pid) => {
@@ -69,10 +72,11 @@ function underReader(db, meta) {
 // items/main, items/under (whole — the Show-under-13 view) and idx are written ONLY by that same build, in that
 // same atomic update, so they too are the build's for as long as meta.builtAt is: 335 KB + 95 KB a rebuild that
 // no longer travel at all. The JSON text is kept and parsed per call, so every caller gets its own objects.
-const builtMemo = { builtAt: null, text: new Map() };
+const builtMemos = new WeakMap();
 function builtReader(db, meta) {
   const builtAt = meta && meta.builtAt != null ? String(meta.builtAt) : null;
   if (!builtAt) return (part) => held(db, `${core.ROOT}/${part}`);
+  const builtMemo = memoOf(builtMemos, db, () => ({ builtAt: null, text: new Map() }));
   if (builtMemo.builtAt !== builtAt) { builtMemo.builtAt = builtAt; builtMemo.text = new Map(); }
   const text = builtMemo.text;
   return async (part) => {
@@ -85,7 +89,7 @@ function builtReader(db, meta) {
 // The groups an album reached, kept per album AND per send: the posting brain writes brain/albums/{key} (with
 // its groups) and posted/{pid}.at in one atomic update (bin/bf-brain.mjs), so the groups of album K are the
 // groups read before for as long as the newest posted.at pointing at K is the same. A resumed album has a new at.
-const groupsMemo = new Map(); // albumKey → { stamp, names }
+const groupsMemos = new WeakMap(); // db → Map(albumKey → { stamp, names })
 const GROUPS_MEMO_MAX = 4000;
 let naP = null;
 const naMod = () => (naP ||= require("../newArrivals/newArrivals.js"));
@@ -111,6 +115,7 @@ async function withPostedGroups(db, v, posted) {
   // The newest send that points at each album (see groupsMemo above); 0 = no usable stamp, read as before.
   const stamp = new Map();
   for (const r of rows) { const k = keyOf(r.pid); if (k) stamp.set(k, Math.max(stamp.get(k) || 0, Number(posted[r.pid] && posted[r.pid].at) || 0)); }
+  const groupsMemo = memoOf(groupsMemos, db, () => new Map());
   const todo = [];
   for (const k of keys) {
     const m = groupsMemo.get(k);
@@ -656,4 +661,4 @@ const bfNaMirror = onValueWritten(
   },
 );
 
-module.exports = { bfCampaignList, bfCampaignSet, bfNaMirror, _internals: { underMemo, groupsMemo, builtMemo, underReader, sourceFor, bfPhotoSig, findItem, repost, naTap, naStatus, ledger, brainView, brainPause, brainSlot, brainDayCat, brainAlbumMax, withPostedGroups, list, tap, saveSelection, loadSelection, approveBig, many, restore, approveStyle, schedule, clearSchedule, replan, revTransaction, assertJunid } };
+module.exports = { bfCampaignList, bfCampaignSet, bfNaMirror, _internals: { underReader, sourceFor, bfPhotoSig, findItem, repost, naTap, naStatus, ledger, brainView, brainPause, brainSlot, brainDayCat, brainAlbumMax, withPostedGroups, list, tap, saveSelection, loadSelection, approveBig, many, restore, approveStyle, schedule, clearSchedule, replan, revTransaction, assertJunid } };
