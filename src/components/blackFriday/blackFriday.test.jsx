@@ -432,7 +432,7 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     await act(async () => { byId(r, "stage-go").props.onClick(); });
     await flush();
     const sent = g.generateNa.mock.calls[0][1];
-    expect(sent.pipeline.stages.filter((x) => x.enabled).map((x) => x.stage)).toEqual(["gemini", "ironing"]);
+    expect(sent.pipeline.stages.filter((x) => x.enabled).map((x) => x.stage)).toEqual(["ironing", "gemini"]);
     expect(stages.save).not.toHaveBeenCalled();
     // No "trial — can't be used" notice any more; what the run cost is on the result.
     expect(text(byId(r, "note"))).not.toMatch(/trial/i);

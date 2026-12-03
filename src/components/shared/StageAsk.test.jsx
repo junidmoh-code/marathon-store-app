@@ -1,6 +1,6 @@
 // THE STAGE SHEET — THREE TAP TILES (Junid, 3 Dec 2026): Photoroom Ironing, Photoroom Ghost, Gemini. Tapping a tile
 // turns it on and gives it the next number (the run order); tapping again turns it off and the numbers close up.
-// The house style stays with Gemini; the Trial / Live switch and the month's count stay.
+// The house style stays with Gemini; the month's Photoroom count stays; no 'Trial' wording.
 import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import TestRenderer, { act } from "react-test-renderer";
@@ -68,22 +68,31 @@ describe("the sheet", () => {
     await tap(r, "stage-go");
     expect(on(onDone.mock.calls[0][0].pipeline)).toEqual(["gemini"]);
   });
-  it("tap = on with the next number, tap again = off and the rest close up; what is sent is that order", async () => {
+  it("a Photoroom tile tapped on runs BEFORE Gemini (Gemini finishes the photo); tap again = off and the rest close up; what is sent is that order", async () => {
     const { r, onDone } = await mount({ stagesApi: apiOf(BOTH) });
     await tap(r, "stage-tile-ghost");
-    expect(numbers(r)).toEqual({ ironing: "", ghost: 2, gemini: 1 });
+    expect(numbers(r)).toEqual({ ironing: "", ghost: 1, gemini: 2 });
     await tap(r, "stage-tile-ironing");
-    expect(numbers(r)).toEqual({ ironing: 3, ghost: 2, gemini: 1 });
+    expect(numbers(r)).toEqual({ ironing: 2, ghost: 1, gemini: 3 });
     await tap(r, "stage-tile-ghost");
-    expect(numbers(r)).toEqual({ ironing: 2, ghost: "", gemini: 1 });
+    expect(numbers(r)).toEqual({ ironing: 1, ghost: "", gemini: 2 });
     await tap(r, "stage-tile-ghost");
     await tap(r, "stage-go");
-    expect(on(onDone.mock.calls[0][0].pipeline)).toEqual(["gemini", "ironing", "ghost"]);
+    expect(on(onDone.mock.calls[0][0].pipeline)).toEqual(["ironing", "ghost", "gemini"]);
+  });
+  it("once he has tapped Gemini himself the order is his: each tile then runs after everything already on", async () => {
+    const { r, onDone } = await mount({ stagesApi: apiOf(BOTH) });
+    await tap(r, "stage-tile-gemini");
+    await tap(r, "stage-tile-gemini");
+    await tap(r, "stage-tile-ironing");
+    expect(numbers(r)).toEqual({ ironing: 2, ghost: "", gemini: 1 });
+    await tap(r, "stage-go");
+    expect(on(onDone.mock.calls[0][0].pipeline)).toEqual(["gemini", "ironing"]);
   });
   it("two taps in the same instant each count (the second builds on the first)", async () => {
     const { r } = await mount({ stagesApi: apiOf(BOTH) });
     await act(async () => { byId(r, "stage-tile-ghost").props.onClick(); byId(r, "stage-tile-ironing").props.onClick(); });
-    expect(numbers(r)).toEqual({ ironing: 3, ghost: 2, gemini: 1 });
+    expect(numbers(r)).toEqual({ ironing: 2, ghost: 1, gemini: 3 });
   });
   it("nothing on: Generate is off and the line says to tap a tile", async () => {
     const { r, onDone } = await mount();
@@ -118,19 +127,27 @@ describe("Photoroom's keys", () => {
     await tap(r, "stage-go");
     expect(on(onDone.mock.calls[0][0].pipeline)).toEqual(["gemini"]);
   });
-  it("Trial / Live: only a key that is set can be picked; a Photoroom stage on the Trial key says its stage photos are watermarked; the month's count shows", async () => {
+  it("no 'Trial' wording anywhere (Junid, 3 Dec 2026): the key switch shows only when both keys are set, as Free key | Paid key; the month's count is plain; the watermark is mentioned only when it would be ON the final photo", async () => {
     const { r, onDone } = await mount({ stagesApi: apiOf(BOTH) });
-    expect(text(byId(r, "stage-usage"))).toMatch(/Trial 12 \/ 1\s?000 · Live 3/);
-    expect(has(r, "stage-trial-note")).toBe(false);
+    expect(text(byId(r, "stage-usage"))).toMatch(/12 of 1\s?000 free · 3 paid/);
     await tap(r, "stage-tile-ironing");
-    expect(text(byId(r, "stage-trial-note"))).toMatch(/Gemini removes it/);
+    expect(text(byId(r, "stage-summary"))).toBe("Ironing → Gemini");
+    expect(has(r, "stage-trial-note")).toBe(false);
+    expect(text(r.toJSON())).not.toMatch(/trial/i);
+    expect(text(byId(r, "stage-mode-trial"))).toBe("Free key");
     expect(text(byId(r, "stage-go"))).toBe("Generate");
+    await tap(r, "stage-tile-gemini");
+    expect(text(byId(r, "stage-summary"))).toBe("Ironing");
+    expect(text(byId(r, "stage-trial-note"))).toMatch(/watermark.*Gemini removes it/);
     await tap(r, "stage-mode-live");
     expect(has(r, "stage-trial-note")).toBe(false);
     await tap(r, "stage-go");
     expect(onDone.mock.calls[0][0].pipeline.mode).toBe("live");
     const t = await mount({ stagesApi: apiOf(TRIAL_ONLY) });
-    expect(byId(t.r, "stage-mode-live").props.disabled).toBe(true);
+    expect(has(t.r, "stage-mode")).toBe(false);
+    expect(text(byId(t.r, "stage-usage"))).toMatch(/12 of 1\s?000 free/);
+    await tap(t.r, "stage-tile-ironing");
+    expect(text(t.r.toJSON())).not.toMatch(/trial|live/i);
   });
 });
 
@@ -162,7 +179,7 @@ describe("nothing is remembered between sheets (Junid, 3 Dec 2026)", () => {
     expect(numbers(r)).toEqual({ ironing: "", ghost: "", gemini: 1 });
     await tap(r, "stage-tile-ghost");
     await tap(r, "stage-go");
-    expect(on(onDone.mock.calls[0][0].pipeline)).toEqual(["gemini", "ghost"]);
+    expect(on(onDone.mock.calls[0][0].pipeline)).toEqual(["ghost", "gemini"]);
     expect(api.save).not.toHaveBeenCalled();
     const again = await mount({ stagesApi: api });
     expect(numbers(again.r)).toEqual({ ironing: "", ghost: "", gemini: 1 });
