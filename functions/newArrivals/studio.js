@@ -441,7 +441,7 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
       : engine === "openai" && status === 401 ? "the OpenAI key was refused — it needs replacing in Secret Manager"
       : status === 429 || status === 503 ? "the photo service is busy — tap Generate again"
       : status === 504 && engine === "openai" ? `${who} took too long and the connection was closed — it may still have been charged; tap Generate to try again`
-      : status === 504 ? `${who} was stopped at the ${Math.round(RUN_BUDGET_MS / 60_000)}-minute limit before a photo arrived — it may still have been charged; tap Generate to try again`
+      : status === 504 ? `${who} was stopped — the run reached its ${Math.round(RUN_BUDGET_MS / 60_000)}-minute limit before a photo arrived — it may still have been charged; tap Generate to try again`
       : "the photo could not be made — tap Generate again";
     // A chain: which stage failed, in plain words ("Ghost mannequin failed: …"). Gemini alone: the sentence as it was.
     const failedStage = e.stage ? e.stage.stage : null;

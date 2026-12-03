@@ -730,7 +730,7 @@ test("THE GUARD (3 Dec 2026): Gemini stopped at three minutes, or at the spend l
     assert.equal((await itemOf(w.db)).generateRequest, undefined, "the item is given back");
     return msg;
   };
-  assert.equal(await say(Object.assign(new Error("Gemini gemini-3-pro-image gave no photo within 180s"), { status: 504 })), "No photo — Gemini was stopped at the 3-minute limit before a photo arrived — it may still have been charged; tap Generate to try again.");
+  assert.equal(await say(Object.assign(new Error("Gemini gemini-3-pro-image gave no photo within 180s"), { status: 504 })), "No photo — Gemini was stopped — the run reached its 3-minute limit before a photo arrived — it may still have been charged; tap Generate to try again.");
   assert.equal(await say(Object.assign(new Error("stopped at the R10 / 3-minute limit — this call had billed about R17.32"), { guard: true })), "No photo — stopped at the R10 / 3-minute limit — this call had billed about R17.32 — no photo was kept; tap Generate to try again.");
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../newArrivals/studio.js"), "utf8");
   assert.match(src, /const RUN_BUDGET_MS = 180_000;/);
