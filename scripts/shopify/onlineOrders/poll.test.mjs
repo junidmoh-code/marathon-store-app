@@ -1673,7 +1673,7 @@ describe("the keep pass holds its open-order lists", () => {
       return { ...r, orderByChild: (c) => ({ equalTo: (v) => {
         const q = r.orderByChild(c).equalTo(v);
         return { ...q, on: (e, cb, err) => q.on(e, async (snap) => {
-          if (!done) { done = true; await f.db.ref("online_orders/9001/lines/0/qty").set(lineQty + 3); await f.db.ref(`${holdPath}/qty`).set(99); }
+          if (!done && snap.child("9001").exists()) { done = true; /* the list that holds the order has just answered */ await f.db.ref("online_orders/9001/lines/0/qty").set(lineQty + 3); await f.db.ref(`${holdPath}/qty`).set(99); }
           cb(snap);
         }, err) };
       } }) };
