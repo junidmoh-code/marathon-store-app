@@ -446,8 +446,12 @@ function currentGenUrl(item) {
 // TRIAL PHOTOS ARE NEVER USED (Junid, 2 Dec 2026): a generation made with Photoroom's SANDBOX key is watermarked —
 // for judging only. It is tagged `trial: true` and can not be picked, approved, loved or posted, on any path.
 const TRIAL_REFUSAL = "it is a TRIAL photo (Photoroom's sandbox key) — not for use";
-/** Is this generation a TRIAL one? Pure. */
-const isTrialGen = (gen) => !!gen && typeof gen === "object" && gen.trial === true;
+// REVERSED (Junid, 3 Dec 2026): "Trial images are usable just like a normal Gemini generation — it's up to Junid
+// what he wants to do with it. They must be accessible, approved and posted or used as production images."
+// A generation made on the sandbox key keeps its `trial: true` tag as a record of which key made it, and NOTHING
+// refuses it any more: it is picked, approved, loved and posted like any other photo.
+/** Is this generation LOCKED as a trial one? Never, since 3 Dec 2026. Pure. */
+const isTrialGen = () => false;
 /** The item's main photo is a TRIAL one (it never should be — checked all the same). Pure. */
 const mainIsTrial = (item) => !!item && isTrialGen(item.currentGen && item.generations && item.generations[item.currentGen]);
 

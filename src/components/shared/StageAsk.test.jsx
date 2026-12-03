@@ -59,31 +59,35 @@ describe("the sheet", () => {
     for (const s of ["ironing", "ghost", "gemini"]) for (const old of ["toggle", "up", "down", "handle"]) expect(has(r, `stage-${old}-${s}`)).toBe(false);
     expect(r.root.findAllByProps({ "data-testid": "stage-go" }).filter((n) => typeof n.type === "string")).toHaveLength(1);
   });
-  it("it opens on his starting layout: Ironing 1 → Gemini 2, Ghost off, on Trial", async () => {
-    const { r } = await mount();
-    expect(numbers(r)).toEqual({ ironing: 1, ghost: "", gemini: 2 });
-    expect(byId(r, "stage-mode-trial").props["aria-pressed"]).toBe(true);
-    expect(text(byId(r, "stage-summary"))).toMatch(/Ironing.*Gemini.*TRIAL/);
+  it("EVERY sheet opens on Gemini alone: Ironing and Ghost are off until he taps them (Junid, 3 Dec 2026)", async () => {
+    const { r, onDone } = await mount({ stagesApi: apiOf(BOTH) });
+    expect(numbers(r)).toEqual({ ironing: "", ghost: "", gemini: 1 });
+    expect(text(byId(r, "stage-summary"))).toBe("Gemini");
+    expect(has(r, "stage-trial-note")).toBe(false);
+    expect(text(byId(r, "stage-go"))).toBe("Generate");
+    await tap(r, "stage-go");
+    expect(on(onDone.mock.calls[0][0].pipeline)).toEqual(["gemini"]);
   });
   it("tap = on with the next number, tap again = off and the rest close up; what is sent is that order", async () => {
     const { r, onDone } = await mount({ stagesApi: apiOf(BOTH) });
     await tap(r, "stage-tile-ghost");
-    expect(numbers(r)).toEqual({ ironing: 1, ghost: 3, gemini: 2 });
-    await tap(r, "stage-tile-ironing");
     expect(numbers(r)).toEqual({ ironing: "", ghost: 2, gemini: 1 });
     await tap(r, "stage-tile-ironing");
     expect(numbers(r)).toEqual({ ironing: 3, ghost: 2, gemini: 1 });
+    await tap(r, "stage-tile-ghost");
+    expect(numbers(r)).toEqual({ ironing: 2, ghost: "", gemini: 1 });
+    await tap(r, "stage-tile-ghost");
     await tap(r, "stage-go");
-    expect(on(onDone.mock.calls[0][0].pipeline)).toEqual(["gemini", "ghost", "ironing"]);
+    expect(on(onDone.mock.calls[0][0].pipeline)).toEqual(["gemini", "ironing", "ghost"]);
   });
   it("two taps in the same instant each count (the second builds on the first)", async () => {
     const { r } = await mount({ stagesApi: apiOf(BOTH) });
     await act(async () => { byId(r, "stage-tile-ghost").props.onClick(); byId(r, "stage-tile-ironing").props.onClick(); });
-    expect(numbers(r)).toEqual({ ironing: "", ghost: 2, gemini: 1 });
+    expect(numbers(r)).toEqual({ ironing: 3, ghost: 2, gemini: 1 });
   });
   it("nothing on: Generate is off and the line says to tap a tile", async () => {
     const { r, onDone } = await mount();
-    await tap(r, "stage-tile-ironing"); await tap(r, "stage-tile-gemini");
+    await tap(r, "stage-tile-gemini");
     expect(numbers(r)).toEqual({ ironing: "", ghost: "", gemini: "" });
     expect(byId(r, "stage-go").props.disabled).toBe(true);
     expect(text(byId(r, "stage-summary"))).toBe("Tap a tile to turn it on");
@@ -114,10 +118,13 @@ describe("Photoroom's keys", () => {
     await tap(r, "stage-go");
     expect(on(onDone.mock.calls[0][0].pipeline)).toEqual(["gemini"]);
   });
-  it("Trial / Live: only a key that is set can be picked; a Trial run is said to be for judging only; the month's count shows", async () => {
+  it("Trial / Live: only a key that is set can be picked; a Photoroom stage on the Trial key says its stage photos are watermarked; the month's count shows", async () => {
     const { r, onDone } = await mount({ stagesApi: apiOf(BOTH) });
     expect(text(byId(r, "stage-usage"))).toMatch(/Trial 12 \/ 1\s?000 · Live 3/);
-    expect(has(r, "stage-trial-note")).toBe(true);
+    expect(has(r, "stage-trial-note")).toBe(false);
+    await tap(r, "stage-tile-ironing");
+    expect(text(byId(r, "stage-trial-note"))).toMatch(/Gemini removes it/);
+    expect(text(byId(r, "stage-go"))).toBe("Generate");
     await tap(r, "stage-mode-live");
     expect(has(r, "stage-trial-note")).toBe(false);
     await tap(r, "stage-go");
@@ -147,27 +154,31 @@ describe("the house style stays with Gemini", () => {
   });
 });
 
-describe("it opens as he left it", () => {
-  it("his tiles are kept on Generate; the next open starts from this device's copy", async () => {
-    const api = apiOf(BOTH);
-    const { r } = await mount({ stagesApi: api });
+describe("nothing is remembered between sheets (Junid, 3 Dec 2026)", () => {
+  it("what he tapped applies to THAT Generate only: it is not saved, and the next sheet opens on Gemini alone whatever was kept before", async () => {
+    const kept = { v: 1, mode: "trial", stages: [{ stage: "ironing", enabled: true }, { stage: "gemini", enabled: true }, { stage: "ghost", enabled: true }] };
+    const api = apiOf({ ...BOTH, config: kept }, kept);
+    const { r, onDone } = await mount({ stagesApi: api });
+    expect(numbers(r)).toEqual({ ironing: "", ghost: "", gemini: 1 });
     await tap(r, "stage-tile-ghost");
     await tap(r, "stage-go");
-    expect(on(api.save.mock.calls[0][0])).toEqual(["ironing", "gemini", "ghost"]);
-    const again = await mount({ stagesApi: apiOf(BOTH, api.save.mock.calls[0][0]) });
-    expect(numbers(again.r)).toEqual({ ironing: 1, ghost: 3, gemini: 2 });
+    expect(on(onDone.mock.calls[0][0].pipeline)).toEqual(["gemini", "ghost"]);
+    expect(api.save).not.toHaveBeenCalled();
+    const again = await mount({ stagesApi: api });
+    expect(numbers(again.r)).toEqual({ ironing: "", ghost: "", gemini: 1 });
   });
-  it("a new device opens on the server's copy, and waits for it: a tap before it arrives changes nothing", async () => {
+  it("while Photoroom is still being checked the sheet already shows Gemini alone, and Generate does not wait for it", async () => {
     let answer;
     const api = { local: () => null, status: vi.fn(() => new Promise((res) => { answer = res; })), save: vi.fn() };
-    const onDone = vi.fn();
     let r;
-    await act(async () => { r = TestRenderer.create(<StageSheet defaultLook="marathon" stagesApi={api} onDone={onDone} />); });
-    await tap(r, "stage-tile-gemini");
-    expect(byId(r, "stage-go").props.disabled).toBe(true);
-    await act(async () => { answer({ ...BOTH, config: { v: 1, mode: "trial", stages: [{ stage: "ghost", enabled: true }, { stage: "gemini", enabled: true }, { stage: "ironing", enabled: false }] } }); });
+    await act(async () => { r = TestRenderer.create(<StageSheet defaultLook="marathon" stagesApi={api} onDone={vi.fn()} />); });
+    expect(numbers(r)).toEqual({ ironing: "", ghost: "", gemini: 1 });
+    expect(byId(r, "stage-go").props.disabled).toBe(false);
+    expect(byId(r, "stage-tile-ironing").props.disabled).toBe(true);
+    await act(async () => { answer(BOTH); });
     await flush();
-    expect(numbers(r)).toEqual({ ironing: "", ghost: 1, gemini: 2 });
+    expect(numbers(r)).toEqual({ ironing: "", ghost: "", gemini: 1 });
+    expect(byId(r, "stage-go").props.disabled).toBe(false);
   });
 });
 
@@ -200,7 +211,7 @@ describe("useStageAsk", () => {
     await tap(r, "stage-go");
     await flush();
     expect(got.look).toBe("marathon");
-    expect(on(got.pipeline)).toEqual(["ironing", "gemini"]);
+    expect(on(got.pipeline)).toEqual(["gemini"]);
     await act(async () => { ask({}).then((v) => { got = v; }); });
     await flush();
     await tap(r, "stage-cancel");

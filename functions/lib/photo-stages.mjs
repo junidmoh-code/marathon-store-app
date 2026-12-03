@@ -39,7 +39,7 @@ export const MODE_LABEL = Object.freeze({ trial: "Trial", live: "Live" });
 /** The sandbox plan's monthly allowance (images). */
 export const TRIAL_MONTHLY_LIMIT = 1000;
 /** What a trial result is called, everywhere it is shown. */
-export const TRIAL_BADGE = "TRIAL — not for use";
+export const TRIAL_BADGE = "Trial key";
 const modeIn = (raw) => (raw && raw.mode === MODE_LIVE ? MODE_LIVE : MODE_TRIAL);
 
 /** Today's behaviour as a pipeline: Gemini alone, in `style`. Pure. */
@@ -48,11 +48,8 @@ export const geminiOnly = (style = "marathon") => ({
   stages: STAGE_IDS.map((stage) => ({ stage, enabled: stage === STAGE_GEMINI, options: optionsOf(stage, stage === STAGE_GEMINI ? { style } : null) })),
 });
 export const DEFAULT_PIPELINE = Object.freeze(geminiOnly());
-/** The layout the sheet STARTS on, before Junid has set his own: Photoroom Ironing → Gemini, Ghost off, Trial. */
-export const STARTING_PIPELINE = Object.freeze({
-  v: 1, mode: MODE_TRIAL,
-  stages: [STAGE_IRONING, STAGE_GEMINI, STAGE_GHOST].map((stage) => ({ stage, enabled: stage !== STAGE_GHOST, options: optionsOf(stage, null) })),
-});
+/** The layout the sheet STARTS on — EVERY time it opens (Junid, 3 Dec 2026): Gemini alone; Ironing and Ghost off. */
+export const STARTING_PIPELINE = DEFAULT_PIPELINE;
 
 /**
  * Any stored or sent value → a well-formed pipeline: every known stage exactly once, in the order given (unknown

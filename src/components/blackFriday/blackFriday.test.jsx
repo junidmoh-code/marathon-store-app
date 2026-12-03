@@ -417,28 +417,26 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     expect(g.generate).toHaveBeenCalledWith("n2", "main", expect.anything());
     expect(rowActions(naRow("x"))).toMatchObject({ approve: true, useCurrent: true, useCurrentPrimary: true, backToReview: false });
   });
-  it("a New Arrival's Generate opens the three tiles and sends the stages to New Arrivals' studio; a TRIAL result is said, never shown as the photo (3 Dec 2026)", async () => {
+  it("a New Arrival's Generate opens on Gemini alone; a tapped Ironing is sent to New Arrivals' studio; the result is a photo like any other, with its cost (Junid, 3 Dec 2026)", async () => {
     const stages = { local: () => null, status: vi.fn(async () => ({ connected: true, modes: { trial: true, live: false }, usage: { month: "2026-12", trial: 3, live: 0, trialLimit: 1000 }, config: null })), save: vi.fn() };
-    const g = api({ stages, generateNa: vi.fn(async () => ({ ok: true, trial: true, ran: ["ironing", "gemini"], costZar: 4.33, costEstimated: false })) });
+    const g = api({ stages, generateNa: vi.fn(async () => ({ ok: true, ran: ["gemini", "ironing"], costZar: 4.33, costEstimated: false })) });
     const r = await mount(g);
     await act(async () => { byId(r, "generate-n1").props.onClick(); });
     await flush();
-    // His starting layout: Ironing 1 → Gemini 2, Ghost off; Photoroom on the Trial key.
-    expect(byId(r, "stage-tile-ironing").props.disabled).toBe(false);
-    expect(byId(r, "stage-tile-ironing").props["data-number"]).toBe(1);
-    expect(byId(r, "stage-tile-gemini").props["data-number"]).toBe(2);
+    // EVERY sheet: Gemini alone, Ironing and Ghost off.
+    expect(byId(r, "stage-tile-gemini").props["data-number"]).toBe(1);
+    expect(byId(r, "stage-tile-ironing").props["data-number"]).toBe("");
     expect(byId(r, "stage-tile-ghost").props["data-number"]).toBe("");
-    // A trial run says so ON the Generate button.
-    expect(text(byId(r, "stage-go"))).toBe("Generate TRIAL — can't be used");
+    expect(text(byId(r, "stage-go"))).toBe("Generate");
+    await act(async () => { byId(r, "stage-tile-ironing").props.onClick(); });
     await act(async () => { byId(r, "stage-go").props.onClick(); });
     await flush();
     const sent = g.generateNa.mock.calls[0][1];
-    expect(sent.pipeline.stages.filter((x) => x.enabled).map((x) => x.stage)).toEqual(["ironing", "gemini"]);
-    expect(sent.pipeline.mode).toBe("trial");
-    expect(stages.save).toHaveBeenCalled();
-    expect(text(byId(r, "note"))).toMatch(/trial photo made — for judging only, it can't be used/);
-    // What the run cost is on the result (Junid, 3 Dec 2026).
-    expect(text(byId(r, "note"))).toMatch(/Cost: R4\.33\.$/);
+    expect(sent.pipeline.stages.filter((x) => x.enabled).map((x) => x.stage)).toEqual(["gemini", "ironing"]);
+    expect(stages.save).not.toHaveBeenCalled();
+    // No "trial — can't be used" notice any more; what the run cost is on the result.
+    expect(text(byId(r, "note"))).not.toMatch(/trial/i);
+    expect(text(byId(r, "note"))).toMatch(/photo made\. Cost: R4\.33\.$/);
   });
 
   it("Approved holds only products waiting to post (a Repost queued stays there); a posted product is under Posted with 'Posted 2× · last' (Junid, 30 Nov); multi-select Repost queues it", async () => {
