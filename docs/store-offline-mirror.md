@@ -413,6 +413,32 @@ change record to stay current. The copy:
   live query;
 - may be empty: a shop with no orders is a finished download.
 
+**What a walk may commit.** A walk captures the account's scope once and
+names it on every page and row read; the adapter does not ask "who is signed
+in now?" in the middle of one. Before anything is written the scope is asked
+again and every row is checked to carry that shop's `destShop`; a mismatch
+clears the staged pages and writes nothing. A change-feed page does the same:
+a row that is not the shop's is treated as "not there", and a page whose
+account changed while it was being read is abandoned with the cursor unmoved.
+
+**When the daily walk fails.** The copy is left as it was and goes on being
+served. The back-off is kept in the meta store (`scopedState.orders`), so a
+reload does not reset it: an hour after a first failure, a day after a second
+in a row; a failing walk spends at most one slot of the daily download bound
+per day. A walk the shrink guard refuses is recorded in the leg's health as
+`rewalk-failed` (visible in the device's `guard`, still served), and if the
+next walk reads the very same count it is believed — a shop whose orders
+really dropped is not held to the old number.
+
+**A refusal is not believed the first time.** The database answers
+`permission_denied` to a request made while signing out, with an expired
+token or rejected by App Check, exactly as it does for a rule that says no.
+One refused row or page changes nothing. It is treated as real only when the
+account is still the one the walk began for, a one-row probe is refused too,
+and the next walk, an hour later, meets the same. Then the copy stops being
+served — and every six hours one row is asked for again; when it is answered
+the copy is downloaded and served again without a reload.
+
 **If the rule ever stops answering.** A change to the `/orders` read rule that
 refuses the shapes above would send every shop tablet back to the live query,
 and the app would go on working — which is exactly why it must be visible. A

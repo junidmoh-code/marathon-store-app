@@ -222,6 +222,8 @@ export async function startOfflineMirror({
     // spread across the fleet by a share of the jitter that is fixed for this
     // device, and only while somebody has the app in front of them.
     rewalkJitterMs: deviceJitterMs(SCOPED_REWALK_JITTER_MS),
+    // An empty answer to a scoped read is believed only on a live connection.
+    isOnline: () => connection.isConnected(),
     inUse: () => {
       try { return typeof document === "undefined" || document.visibilityState !== "hidden"; }
       catch { return true; }

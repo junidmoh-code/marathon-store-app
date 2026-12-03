@@ -65,13 +65,28 @@ export const validScopeValue = (v) => typeof v === "string" && v.length > 0 && v
  * gets.
  */
 export function createScopedAdapter(adapter, scopeValueFor = () => null) {
-  const scopeOfPath = (path) => {
+  // `opts.scope`, WHEN A CALLER GIVES ONE, IS THE SCOPE — not whoever is
+  // signed in at the moment of this call. A walk takes many reads, and the
+  // account on a shared tablet can change between two of them; a walk that
+  // let each page ask "who is it now?" could stage one shop's first page and
+  // another shop's second and commit both under the first one's name
+  // (CodeRabbit, PR #1064). So the engine captures the scope ONCE per walk /
+  // feed page and names it on every read; `scope: null` means "the whole
+  // node", explicitly. Only a caller that names nothing gets the current one.
+  const scopeOfPath = (path, opts = null) => {
     const segs = String(path).split("/").filter(Boolean);
     const node = SCOPABLE_NODES[segs[0]];
     if (!node) return null;
-    const value = scopeValueFor(node.leg);
+    const named = !!opts && Object.prototype.hasOwnProperty.call(opts, "scope");
+    const value = named ? opts.scope : scopeValueFor(node.leg);
     if (!validScopeValue(value)) return null;
     return { ...node, value, root: segs[0], rest: segs.slice(1) };
+  };
+  // The adapter underneath is never handed an option it does not know.
+  const plain = (opts) => {
+    if (!opts || !Object.prototype.hasOwnProperty.call(opts, "scope")) return opts;
+    const { scope, ...rest } = opts;
+    return rest;
   };
 
   // Spread first: every method this file does not name is the adapter's own.
@@ -79,9 +94,9 @@ export function createScopedAdapter(adapter, scopeValueFor = () => null) {
     ...adapter,
 
     async readKeyPage(path, opts = {}) {
-      const sc = scopeOfPath(path);
-      if (!sc || sc.rest.length) return adapter.readKeyPage(path, opts);
-      return adapter.readScopedKeyPage(sc.root, sc.field, sc.value, opts);
+      const sc = scopeOfPath(path, opts);
+      if (!sc || sc.rest.length) return adapter.readKeyPage(path, plain(opts));
+      return adapter.readScopedKeyPage(sc.root, sc.field, sc.value, plain(opts));
     },
 
     // A ROW of a scoped node (the change feed, the row re-check). A read of
@@ -89,11 +104,11 @@ export function createScopedAdapter(adapter, scopeValueFor = () => null) {
     // depth-1 leg; it is answered from the row rather than passed through to a
     // read the rules would refuse.
     async readPath(path, opts = {}) {
-      const sc = scopeOfPath(path);
-      if (!sc) return adapter.readPath(path, opts);
+      const sc = scopeOfPath(path, opts);
+      if (!sc) return adapter.readPath(path, plain(opts));
       // The whole node: there is no permitted read of it. Passed through so
       // the refusal is the database's own, and loud.
-      if (sc.rest.length === 0) return adapter.readPath(path, opts);
+      if (sc.rest.length === 0) return adapter.readPath(path, plain(opts));
       const row = await adapter.readScopedRow(sc.root, sc.field, sc.value, sc.rest[0]);
       let v = row;
       for (const seg of sc.rest.slice(1)) {

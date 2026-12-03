@@ -144,6 +144,16 @@ export const isPermissionDenied = (err) =>
   /permission[_ ]denied/i.test(`${err?.code ?? ""} ${err?.message ?? ""}`);
 const NOT_PERMITTED = Symbol("not-permitted");
 
+// Thrown when a page's rows were read under conditions that no longer hold
+// (the signed-in account's scope changed mid-page). Nothing is written and
+// the cursor does not move: the next pass reads the same page again.
+export class FeedPageAbandonedError extends Error {
+  constructor() {
+    super("offline mirror: the account changed while a change page was being read; nothing was applied");
+    this.name = "FeedPageAbandonedError";
+  }
+}
+
 // Thrown when a change page does not move the cursor forward. sync.js counts
 // these and benches the feed after LEG_MAX_ATTEMPTS — see runPass.
 export class FeedCursorStuckError extends Error {
@@ -217,6 +227,17 @@ export async function mapWithLimit(items, limit, fn) {
  */
 export async function runChangeFeedPage({
   db, adapter, now = Date.now, pageSize = CHANGE_PAGE_SIZE, concurrency = ROW_CONCURRENCY,
+  // Three hooks for a leg held for ONE SHOP only (legScope.js); with the
+  // defaults this function is exactly what it was.
+  //   readRow    how one row is read — the engine names the scope it captured
+  //              when the page began, on every read;
+  //   screenRow  the last look at a value before it is written: a row that is
+  //              not that shop's is answered as "not there" (null);
+  //   mayCommit  asked once, after every row is read and before anything is
+  //              written: false abandons the page with the cursor unmoved.
+  readRow = (leg, key) => adapter.readPath(rowPath(leg, key)),
+  screenRow = (leg, value) => value,
+  mayCommit = () => true,
 }) {
   const cursor = (await db.getMeta(FEED_CURSOR_META)) ?? null;
   const nowMs = now();
@@ -251,10 +272,11 @@ export async function runChangeFeedPage({
   // Every row's current value, fetched once each however many records named
   // it. A rejection here abandons the page WITHOUT moving the cursor.
   const values = await mapWithLimit(rows, concurrency, ({ leg, key }) =>
-    adapter.readPath(rowPath(leg, key)).catch((err) => {
+    Promise.resolve().then(() => readRow(leg, key)).then((value) => screenRow(leg, value), (err) => {
       if (isPermissionDenied(err)) return NOT_PERMITTED;
       throw err;
     }));
+  if (!mayCommit()) throw new FeedPageAbandonedError();
 
   // WHAT THIS PAGE ADDED AND REMOVED, FILED BEFORE IT COMMITS. The census
   // check widens its allowance by the rows the feed has added to or removed
