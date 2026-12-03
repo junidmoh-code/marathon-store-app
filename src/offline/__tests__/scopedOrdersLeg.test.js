@@ -1024,12 +1024,13 @@ describe("a copy that holds rows is never replaced by nothing", () => {
 
   test("20 held, the walk reads 0 while OFFLINE → not swapped, and nothing is recorded against the copy", async () => {
     const { db, w, c, e, state, before } = await smallShop();
-    w.adapter.readScopedKeyPage = async () => null;
+    let asked = 0;
+    w.adapter.readScopedKeyPage = async () => { asked += 1; return null; };
     state.online = false;
     c.advance(25 * HOUR);
     expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: false, why: "offline" });
     expect(await snapshotOf(db)).toEqual(before);
-    expect(scopedWalkStarts(w)).toBe(1);                    // not even asked
+    expect(asked).toBe(0);                                  // not even asked: no page, no download slot
   });
 
   test("the line drops AFTER the first page is asked: an empty answer is not believed", async () => {
@@ -1183,6 +1184,23 @@ describe("round three, the smaller things", () => {
     w.adapter.readScopedRow = realRow;
     c.advance(60_000); await e.runPass();
     expect(scopedWalkStarts(w)).toBe(walks + 1);
+  });
+
+  test("…and if that one owed walk FAILS, the miss does not buy another on the next pass", async () => {
+    const { w, c, e } = await shopTablet();
+    const realPage = w.adapter.readScopedKeyPage;
+    let walkPages = 0;
+    w.adapter.readScopedKeyPage = async (path, field, value, opts) => {
+      if (opts?.limit > 1) { walkPages += 1; throw new Error("timeout"); }
+      return realPage(path, field, value, opts);
+    };
+    w.adapter.readScopedRow = async () => { throw denied(); };
+    for (let i = 0; i < 4; i += 1) {
+      c.advance(60_000);
+      change(w, "002", { id: "002", destShop: SHOP, n: i }, c.now());   // refused again on every pass
+      await e.runPass();
+    }
+    expect(walkPages).toBe(1);
   });
 
   test("an OLD short count cannot confirm a new one: after 48 hours the two walks start again", async () => {
