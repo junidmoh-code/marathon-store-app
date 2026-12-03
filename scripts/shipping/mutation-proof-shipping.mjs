@@ -258,7 +258,7 @@ const MUTATIONS = [
   { id: "AG2", file: "scripts/shipping/addressConfirmRequests.mjs", guard: "a POS confirm request is applied ONCE (a fresh claim is left alone)",
     from: "    if (cur.state === \"applying\" && at - (Number(cur.claimedAt) || 0) < CLAIM_STALE_MS) return undefined;", to: "" },
   { id: "AG3", file: "scripts/shipping/addressConfirmRequests.mjs", guard: "a request for a missing order never writes under online_orders",
-    from: "  if ((await db.ref(`online_orders/${key}/status`).get()).val() == null) {", to: "  if (false) {" },
+    from: "  if (status == null) {", to: "  if (false) {" },
   { id: "AG4", file: "scripts/shipping/addressHold.mjs", guard: "--as-is is refused for Jamie, from the POS as from the CLI",
     from: "  if (asIs && /^jamie$/i.test(str(by))) return", to: "  if (false) return" },
   { id: "AG5", file: "scripts/shipping/addressCheck.mjs", guard: "small capitals are folded to letters before matching (#2784)",
@@ -267,6 +267,8 @@ const MUTATIONS = [
     from: "  soweto: [\"soweto\", \"kwaxuma\",", to: "  sowetoX: [\"soweto\", \"kwaxuma\"," },
   { id: "AG7", file: "scripts/shipping/addressCheck.mjs", guard: "a hand-checked code point replaces GeoNames' namesake point (2420 at Grootvlei, not Standerton)",
     from: "  for (const [code, p] of fixed) codePts.set(code, [p]);", to: "" },
+  { id: "AG9", file: "scripts/shipping/addressConfirmRequests.mjs", guard: "an order that moved on while the request waited is never rewritten",
+    from: "  if (!(status === \"packed\" && fulfilState === \"courier_failed\" && String(courierError ?? \"\").startsWith(HOLD_PREFIX))) return refuse(", to: "  if (false) return refuse(" },
   { id: "AG8", file: "scripts/shipping/addressCheck.mjs", guard: "a place's own point (sa-places-extra.tsv) counts when judging distance",
     from: ", ...(placePoints.get(m.form) ?? [])];", to: "];" },
 
