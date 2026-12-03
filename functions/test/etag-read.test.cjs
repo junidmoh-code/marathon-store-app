@@ -237,21 +237,165 @@ test("a full read with no ETag is used once and never held", async () => {
   assert.equal(r._held.size, 0);
 });
 
-test("the token is minted once and reused; a 401 drops it so the next call mints a new one", async () => {
+test("the token is minted once and reused; ONE 401 is a stale token: dropped, minted again, the request sent once more", async () => {
   const calls = { n: 0 };
-  const data = { n: 1 };
-  const rest = fakeRest(data);
-  let refuse = false;
-  let t = 0;
-  const r = reader({ now: () => t, fetchImpl: async (u, o) => (refuse ? { status: 401, headers: { get: () => null }, text: async () => "" } : rest.fetchImpl(u, o)) });
+  const rest = fakeRest({ n: 1 });
+  let refuse = 0, t = 0;
+  const r = reader({ now: () => t, fetchImpl: async (u, o) => (refuse-- > 0 ? { status: 401, headers: { get: () => null }, text: async () => "" } : rest.fetchImpl(u, o)) });
   const db = dbOf(cred(calls), { read: () => "sdk" });
   await r.read(db, "n"); await r.read(db, "n");
   assert.equal(calls.n, 1);
-  refuse = true; assert.equal(await r.read(db, "n"), "sdk");
-  t += 6 * 60 * 1000; // past the cool-down
-  refuse = false; await r.read(db, "n");
+  refuse = 1;
+  assert.equal(await r.read(db, "n"), 1, "the retry answered: no plain read, no cool-down");
   assert.equal(calls.n, 2);
   assert.equal(rest.log[rest.log.length - 1].auth, "Bearer tok2");
+  assert.equal(r.stats.fallback, 0);
+  assert.equal(r.stats.coolDowns, 0);
+  refuse = 2;
+  assert.equal(await r.read(db, "n"), "sdk", "refused twice: the plain read");
+  assert.equal(calls.n, 3, "one retry, not more");
+  assert.equal(r.stats.coolDowns, 1);
+  assert.equal(await r.read(db, "n"), "sdk", "cool-down");
+  assert.equal(calls.n, 3);
+  t += 6 * 60 * 1000;
+  assert.equal(await r.read(db, "n"), 1);
+  assert.equal(calls.n, 4);
+  assertMarkerNeverOnABody(rest.log);
+});
+
+test("one mint for 11 parallel callers; a mint that never settles → all answered by the SDK within about the token timeout", async () => {
+  const paths = Array.from({ length: 11 }, (_, i) => `p${i}`);
+  const rest = fakeRest(Object.fromEntries(paths.map((p, i) => [p, i])));
+  const calls = { n: 0 };
+  const slowCred = { getAccessToken: async () => { calls.n += 1; await new Promise((res) => setTimeout(res, 10)); return { access_token: "tok", expires_in: 3600 }; } };
+  const r = reader({ fetchImpl: rest.fetchImpl });
+  assert.deepEqual(await Promise.all(paths.map((p) => r.read(dbOf(slowCred), p))), paths.map((_, i) => i));
+  assert.equal(calls.n, 1, "eleven callers, one mint");
+
+  const stuck = { n: 0 };
+  const neverCred = { getAccessToken: () => { stuck.n += 1; return new Promise(() => {}); } };
+  let sent = 0, t = 0;
+  const r2 = reader({ fetchImpl: async (u, o) => { sent += 1; return rest.fetchImpl(u, o); }, tokenTimeoutMs: 60, now: () => t });
+  const db2 = dbOf(neverCred, { read: (p) => `sdk:${p}` });
+  const t0 = Date.now();
+  assert.deepEqual(await Promise.all(paths.map((p) => r2.read(db2, p))), paths.map((p) => `sdk:${p}`));
+  assert.ok(Date.now() - t0 < 180, "about one token timeout, not eleven");
+  assert.equal(stuck.n, 1);
+  assert.equal(sent, 0, "no request without a token");
+  assert.equal(r2.stats.coolDowns, 1);
+  assert.equal(await r2.read(db2, "p0"), "sdk:p0", "cool-down: not even a mint");
+  assert.equal(stuck.n, 1);
+  t += 6 * 60 * 1000;
+  r2.read(db2, "p0").catch(() => {});
+  await new Promise((res) => setTimeout(res, 5));
+  assert.equal(stuck.n, 2, "after the cool-down a NEW mint is started; the hung one is not joined");
+});
+
+test("a mint that rejects late — after everyone stopped waiting — is never an unhandled rejection", async () => {
+  let unhandled = 0;
+  const on = () => { unhandled += 1; };
+  process.on("unhandledRejection", on);
+  try {
+    const lateCred = { getAccessToken: () => new Promise((_, reject) => setTimeout(() => reject(new Error("late")), 40)) };
+    const r = reader({ fetchImpl: async () => { throw new Error("must not be called"); }, tokenTimeoutMs: 10 });
+    assert.equal(await r.read(dbOf(lateCred, { read: () => "sdk" }), "n"), "sdk");
+    await new Promise((res) => setTimeout(res, 80));
+    assert.equal(unhandled, 0);
+  } finally { process.off("unhandledRejection", on); }
+});
+
+test("whether the reader may still send is checked AFTER the token arrives: nothing is sent once a probe has answered with a body", async () => {
+  // A's probe (token still valid) is in flight; the token then expires, so B waits for a mint; A's probe comes back
+  // WITH A BODY; the mint arrives → B must send nothing.
+  let t = 0, releaseProbe, releaseMint;
+  const sent = [];
+  const fetchImpl = async (url, o) => {
+    sent.push(o.headers["User-Agent"]);
+    if (url.endsWith("?print=silent")) { await new Promise((res) => { releaseProbe = res; }); return { status: 200, headers: { get: () => '"e"' }, body: { cancel: async () => {} }, text: async () => "{}" }; }
+    return { status: 200, headers: { get: () => '"e"' }, text: async () => '{"v":1}' };
+  };
+  let mints = 0;
+  const c = { getAccessToken: async () => { mints += 1; if (mints > 1) await new Promise((res) => { releaseMint = res; }); return { access_token: `tok${mints}`, expires_in: 600 }; } };
+  const r = reader({ fetchImpl, now: () => t });
+  const db = dbOf(c, { read: (p) => `sdk:${p}` });
+  await r.read(db, "a");
+  sent.length = 0;
+  const pa = r.read(db, "a");                         // the probe, held open
+  await new Promise((res) => setTimeout(res, 2));
+  t += 9 * 60 * 1000;                                 // inside the token's last five minutes: a new one is needed
+  const pb = r.read(db, "b");                         // nothing kept: would be a full read; waits for the mint
+  await new Promise((res) => setTimeout(res, 2));
+  assert.equal(mints, 2);
+  releaseProbe();
+  assert.equal(await pa, "sdk:a");
+  releaseMint();
+  assert.equal(await pb, "sdk:b");
+  assert.deepEqual(sent, [PROBE_AGENT], "B sent nothing after the probe answered with a body");
+});
+
+test("…and once a cool-down has started while the token was awaited", async () => {
+  // X's full read (token still valid) is in flight and will fail; the token then expires, so Y waits for a mint;
+  // X fails → the cool-down starts; the mint arrives → Y must send nothing.
+  let t = 0, releaseMint, releaseRead;
+  const sent = [];
+  const fetchImpl = async (url) => {
+    sent.push(url);
+    if (url.includes("/x.json")) { await new Promise((res) => { releaseRead = res; }); return { status: 500, headers: { get: () => null }, text: async () => "" }; }
+    return { status: 200, headers: { get: () => '"e"' }, text: async () => "1" };
+  };
+  let mints = 0;
+  const c = { getAccessToken: async () => { mints += 1; if (mints === 2) await new Promise((res) => { releaseMint = res; }); return { access_token: `tok${mints}`, expires_in: 600 }; } };
+  const r = reader({ fetchImpl, now: () => t });
+  const db = dbOf(c, { read: (p) => `sdk:${p}` });
+  await r.read(db, "a");
+  sent.length = 0;
+  const px = r.read(db, "x");
+  await new Promise((res) => setTimeout(res, 2));
+  t += 9 * 60 * 1000;
+  const py = r.read(db, "y");
+  await new Promise((res) => setTimeout(res, 2));
+  assert.equal(mints, 2);
+  releaseRead();
+  assert.equal(await px, "sdk:x");
+  assert.equal(r.stats.coolDowns, 1);
+  releaseMint();
+  assert.equal(await py, "sdk:y");
+  assert.equal(sent.length, 1, "Y sent nothing");
+});
+
+test("a qualifying probe that gets its 204 AFTER a cool-down started does not qualify the instance; its waiters read the plain way", async () => {
+  const rest = fakeRest({ a: 1, b: 2, c: 3 });
+  let t = 0, releaseProbe, failReads = false, hold = true;
+  let inFlight = 0, peakUnproven = 0, proven = false;
+  const fetchImpl = async (url, o) => {
+    if (url.endsWith("?print=silent")) {
+      inFlight += 1; if (!proven) peakUnproven = Math.max(peakUnproven, inFlight);
+      if (hold) await new Promise((res) => { releaseProbe = res; }); else await new Promise((res) => setTimeout(res, 3));
+      inFlight -= 1;
+      const res_ = await rest.fetchImpl(url, o);
+      if (!hold) proven = true;
+      return res_;
+    }
+    if (failReads) return { status: 500, headers: { get: () => null }, text: async () => "" };
+    return rest.fetchImpl(url, o);
+  };
+  const r = reader({ fetchImpl, now: () => t, probeTimeoutMs: 2000 });
+  const db = dbOf(cred(), { read: (p) => `sdk:${p}` });
+  await r.read(db, "a"); await r.read(db, "b");
+  const pa = r.read(db, "a");                         // the qualifying probe, held open
+  await new Promise((res) => setTimeout(res, 2));
+  const pb = r.read(db, "b");                         // waits for it
+  failReads = true;
+  assert.equal(await r.read(db, "zzz"), "sdk:zzz");   // a full read fails meanwhile: the cool-down starts
+  assert.equal(r.stats.coolDowns, 1);
+  releaseProbe();
+  assert.equal(await pa, 1, "its own 204 is still a good answer for its own call");
+  assert.equal(await pb, "sdk:b", "the waiter re-checks the cool-down after the wait");
+  assert.equal(await r.read(db, "b"), "sdk:b", "still cooling");
+  // After the cool-down the instance must qualify again, alone — it was NOT left qualified by that 204.
+  failReads = false; hold = false; t += 6 * 60 * 1000; peakUnproven = 0;
+  assert.deepEqual(await Promise.all(["a", "b"].map((p) => r.read(db, p))), [1, 2]);
+  assert.equal(peakUnproven, 1);
 });
 
 test("memory is bounded: the least recently used copies go first, and an over-sized node is never held", async () => {

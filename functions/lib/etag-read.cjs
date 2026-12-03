@@ -92,7 +92,7 @@ function fromRest(text) {
   return fix(JSON.parse(text));
 }
 
-function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), maxChars = DEFAULT_MAX_CHARS, timeoutMs = DEFAULT_TIMEOUT_MS, probeTimeoutMs = DEFAULT_PROBE_TIMEOUT_MS, coolDownMs = DEFAULT_COOL_DOWN_MS, restBase = restBaseOf, log = (line) => console.log(line) } = {}) {
+function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), maxChars = DEFAULT_MAX_CHARS, timeoutMs = DEFAULT_TIMEOUT_MS, probeTimeoutMs = DEFAULT_PROBE_TIMEOUT_MS, tokenTimeoutMs = DEFAULT_PROBE_TIMEOUT_MS, coolDownMs = DEFAULT_COOL_DOWN_MS, restBase = restBaseOf, log = (line) => console.log(line) } = {}) {
   const held = new Map(); // restPath → { etag, text }   (insertion order = least recently used first)
   let heldChars = 0;
   let token = null; // { value, until }
@@ -122,13 +122,30 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
     for (const k of held.keys()) { if (heldChars <= maxChars) break; if (k !== key) forget(k); }
   }
 
+  // ONE MINT AT A TIME: callers that need a token while one is being minted share that mint. Each waits for it
+  // no longer than tokenTimeoutMs; a mint that fails or does not arrive is the plain read (and the cool-down).
+  let minting = null;
   async function accessToken(db) {
     if (token && token.until - TOKEN_SLACK_MS > now()) return token.value;
-    const cred = db.app.options.credential;
-    const t = await cred.getAccessToken();
-    if (!t || !t.access_token) throw new Error("no access token");
-    token = { value: t.access_token, until: now() + (Number(t.expires_in) > 0 ? Number(t.expires_in) * 1000 : 10 * 60 * 1000) };
-    return token.value;
+    if (!minting) {
+      const mine = (async () => {
+        const t = await db.app.options.credential.getAccessToken();
+        if (!t || !t.access_token) throw new Error("no access token");
+        token = { value: t.access_token, until: now() + (Number(t.expires_in) > 0 ? Number(t.expires_in) * 1000 : 10 * 60 * 1000) };
+        return token.value;
+      })();
+      minting = mine;
+      const done = () => { if (minting === mine) minting = null; };
+      mine.then(done, done); // also the no-op catch: a rejection that lands after everyone stopped waiting is handled
+    }
+    const mine = minting;
+    let timer = null;
+    try {
+      return await Promise.race([mine, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("the access token did not arrive in time")), tokenTimeoutMs); })]);
+    } catch (e) {
+      if (minting === mine) minting = null; // a mint that hangs is not joined again after the cool-down
+      throw e;
+    } finally { clearTimeout(timer); }
   }
 
   /** The value at `path`. `sdkRead` (optional) replaces the fallback read — tests pass their own. */
@@ -146,13 +163,28 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
     // A REST request failed (timeout, network, an unexpected status): plain reads for COOL_DOWN_MS, then ONE new
     // qualifying probe, alone, again. Nobody queues behind a database that is not answering.
     const cool = (why) => {
+      if (now() < coolUntil) return; // already standing down
       coolUntil = now() + coolDownMs; probeProven = false; stats.coolDowns += 1;
       if (!saidCool) { saidCool = true; say(`etag-read (${FN_NAME}): plain reads for ${Math.round(coolDownMs / 1000)} s — ${why}`); }
     };
     const signal = (ms) => (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
     const etagOf = (res) => (res.headers && typeof res.headers.get === "function" ? res.headers.get("etag") : null);
+    // One request. The token may take a moment: whether the reader may still send is checked AFTER it arrives
+    // (no request, and above all none under the probe's name, once a probe has answered with a body or a
+    // cool-down has started). A single 401/403 is a stale token: it is dropped and the request sent once more.
+    const send = async (url, agent, ms) => {
+      for (let attempt = 0; ; attempt++) {
+        const tok = await accessToken(db);
+        if (probeOff) throw new Error("probe answered with a body earlier");
+        if (now() < coolUntil) throw new Error("cool-down after a failed request");
+        const res = await fetchImpl(url, { headers: { Authorization: `Bearer ${tok}`, "X-Firebase-ETag": "true", "User-Agent": agent }, signal: signal(ms) });
+        if (res.status !== 401 && res.status !== 403) return res;
+        token = null;
+        if (attempt > 0) return res;
+        await drop(res);
+      }
+    };
     try {
-      const auth = { Authorization: `Bearer ${await accessToken(db)}`, "X-Firebase-ETag": "true" };
       // Node's fetch keeps the connection open and reuses it (one TLS handshake per instance, not per read).
       let have = held.get(key);
       if (have) {
@@ -166,6 +198,7 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
             const result = await Promise.race([probeGate, new Promise((r) => { timer = setTimeout(() => r("slow"), probeTimeoutMs); })]);
             clearTimeout(timer);
             if (result !== "ok") return fallback(result === "slow" ? "the qualifying probe did not answer in time" : "the qualifying probe failed");
+            if (probeOff || now() < coolUntil) return fallback("cool-down after a failed request"); // started while waiting
             // The wait is over: use the copy kept NOW (it may have been replaced or evicted meanwhile).
             have = held.get(key);
           } else {
@@ -175,14 +208,15 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
         if (have) {
           let probe = null, verdict = "fail";
           try {
-            probe = await fetchImpl(`${base}/${key}.json?print=silent`, { headers: { ...auth, "User-Agent": PROBE_AGENT }, signal: signal(probeTimeoutMs) });
+            probe = await send(`${base}/${key}.json?print=silent`, PROBE_AGENT, probeTimeoutMs);
             if (probe.status === 200) probeOff = true; // before the gate opens: no waiter ever sends a second one
-            else if (probe.status === 204 && etagOf(probe)) { verdict = "ok"; if (open) probeProven = true; }
+            // Its own 204 is a good answer for THIS call; but it qualifies the instance only if no cool-down
+            // started while it was in flight (another request failed meanwhile).
+            else if (probe.status === 204 && etagOf(probe)) { verdict = "ok"; if (open && now() >= coolUntil) probeProven = true; }
           } finally {
             if (verdict !== "ok" && !probeOff) cool(probe ? `probe HTTP ${probe.status}` : "a probe did not answer");
-            if (open) { probeGate = null; open(verdict); }
+            if (open) { probeGate = null; open(verdict === "ok" && now() < coolUntil ? "fail" : verdict); }
           }
-          if (probe.status === 401 || probe.status === 403) token = null;
           if (probe.status === 200) {
             // A probe must never carry a body. If one ever does, the marker would hide a real download from the
             // cost watcher: stop probing in this instance and read the plain way from here on. The body is
@@ -204,8 +238,7 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
       }
       // 3. Changed, or nothing kept: the full read, under its OWN name, keeping the ETag that came WITH this body
       //    (never the probe's: the node may have changed again between the two).
-      const res = await fetchImpl(`${base}/${key}.json`, { headers: { ...auth, "User-Agent": READ_AGENT }, signal: signal(timeoutMs) });
-      if (res.status === 401 || res.status === 403) token = null;
+      const res = await send(`${base}/${key}.json`, READ_AGENT, timeoutMs);
       if (res.status !== 200) { await drop(res); forget(key); cool(`HTTP ${res.status}`); return fallback(`HTTP ${res.status}`); }
       const text = await res.text();
       const value = fromRest(text);
@@ -217,7 +250,7 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
     } catch (e) {
       forget(key);
       const why = String((e && e.message) || e).slice(0, 120);
-      if (!probeOff && now() >= coolUntil) cool(why);
+      if (!probeOff) cool(why);
       return fallback(why);
     }
   }
