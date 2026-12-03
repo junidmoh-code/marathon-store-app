@@ -67,6 +67,8 @@ if (cmd === "snapshot") {
 if (cmd === "restore") {
   const { rows } = JSON.parse(readFileSync(file, "utf8"));
   let done = 0, failed = 0;
+  const saved = new Map(); // pid → its row, for products put back to their saved prices
+  const pushSaved = (row) => pushVariants(row.gid, variantInputsFor(row.before.map((v) => ({ id: v.id, to: v.price, toCompareAt: v.compareAtPrice ?? null }))));
   await inBatches(rows, WIDTH, async (row) => {
     try {
       // The uplift first, so the next price sync agrees. One already running may still push the raised price: the
@@ -74,7 +76,8 @@ if (cmd === "restore") {
       await setUplift(row.pid, row.uplift ?? null);
       const retail = (await db.ref(`products/${row.pid}/retailPrice`).get()).val();
       if (Number(retail) === Number(row.retail)) {
-        await pushVariants(row.gid, variantInputsFor(row.before.map((v) => ({ id: v.id, to: v.price, toCompareAt: v.compareAtPrice ?? null }))));
+        await pushSaved(row);
+        saved.set(row.pid, row);
       } else { // the app price was edited since: today's app price is the right one, not the old website price
         const r = await syncProductPrice(db, graphql, row.pid, { commit: true, source: "web-price restore", now: () => serverNowMs(db) });
         if (!r.ok) throw new Error(r.why);
@@ -82,10 +85,12 @@ if (cmd === "restore") {
       done++;
     } catch (e) { failed++; console.error(`  ⚠ ${row.pid}: ${String(e?.message || e)}`); }
   });
-  const ours = new Set(rows.map((r) => r.pid));
-  for (const r of (await liveRows()).filter((x) => ours.has(x.pid) && x.fixes.length)) {
-    const res = await syncProductPrice(db, graphql, r.pid, { commit: true, source: "web-price restore", now: () => serverNowMs(db) }).catch((e) => ({ ok: false, why: e.message }));
-    if (!res.ok) { failed++; console.error(`  ⚠ ${r.pid}: ${res.why}`); }
+  // A price sync that was already running may have pushed the raised price back: the saved price goes up again.
+  for (const r of await liveRows()) {
+    const row = saved.get(r.pid);
+    const live = row && new Map(r.variants.map((v) => [v.id, v]));
+    if (!row || row.before.every((v) => !live.has(v.id) || Number(live.get(v.id).price) === Number(v.price))) continue;
+    try { await pushSaved(row); } catch (e) { failed++; console.error(`  ⚠ ${r.pid}: ${String(e?.message || e)}`); }
   }
   // With no uplift left, the start date means nothing; the next apply stamps its own.
   if (!failed && rows.every((r) => r.uplift == null)) await setUplift("_from", null);
@@ -132,14 +137,21 @@ await inBatches(todo, WIDTH, async (r) => {
     const now = (await db.ref(`products/${r.pid}/retailPrice`).get()).val();
     if (Number(now) !== Number(r.retail)) { failed++; console.error(`  ⚠ ${r.pid}: app price moved to R${now} since the plan, left as it is`); return; }
     await setUplift(r.pid, r.uplift || null);
+    let checkpointed = true;
     const res = await syncProductPrice(db, graphql, r.pid, {
       commit: true, source: "web-price", now: () => serverNowMs(db),
       // The exact prices this write replaces go into the rollback file first; if that fails, the write does not happen.
       beforeWrite: async ({ gid, before: vs }) => {
+        checkpointed = false;
         if (gid !== r.gid) throw new Error("listing moved since the plan");
         rowOf.get(r.pid).before = vs;
         save();
+        checkpointed = true;
       },
+    }).catch(async (e) => {
+      // The rollback row was not saved, so nothing was written to Shopify: the uplift goes back too.
+      if (!checkpointed) await setUplift(r.pid, r.webUplift ?? null);
+      throw e;
     });
     if (res.changed) changed++;
     else if (!res.ok) { failed++; console.error(`  ⚠ ${r.pid}: ${res.why}`); }
