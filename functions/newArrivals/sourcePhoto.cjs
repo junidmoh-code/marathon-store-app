@@ -57,7 +57,9 @@ function currentSourceUrl(pid, product, item = null) {
  */
 function isAiMadePhoto(url) {
   const p = objectPath(url);
-  return !!p && (/^products\/[^/]+\/(new_arrivals|shopify|concrete)\//.test(p) || /^products\/[^/]+\/photo_proposal_/.test(p));
+  // Black Friday's own generations and stage photos too (3 Dec 2026) — but never his own upload kept beside them
+  // (products/{pid}/black_friday/src_…), which IS a source.
+  return !!p && (/^products\/[^/]+\/(new_arrivals|shopify|concrete)\//.test(p) || /^products\/[^/]+\/photo_proposal_/.test(p) || /^products\/[^/]+\/black_friday\/(gen_|g\d+-s\d)/.test(p));
 }
 
 /** Is this URL one of the New Arrivals GENERATED photos (products/{pid}/new_arrivals/…)? Pure. */
