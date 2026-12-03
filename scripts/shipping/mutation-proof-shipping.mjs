@@ -268,7 +268,7 @@ const MUTATIONS = [
   { id: "AG7", file: "scripts/shipping/addressCheck.mjs", guard: "a hand-checked code point replaces GeoNames' namesake point (2420 at Grootvlei, not Standerton)",
     from: "  for (const [code, p] of fixed) codePts.set(code, [p]);", to: "" },
   { id: "AG9", file: "scripts/shipping/addressConfirmRequests.mjs", guard: "an order that moved on while the request waited is never rewritten",
-    from: "  if (!(status === \"packed\" && fulfilState === \"courier_failed\" && String(courierError ?? \"\").startsWith(HOLD_PREFIX))) return refuse(", to: "  if (false) return refuse(" },
+    from: "  if (!(status === \"packed\" && fulfilState === \"courier_failed\" && String(courierError ?? \"\").startsWith(HOLD_PREFIX))) {", to: "  if (false) {" },
   { id: "AG8", file: "scripts/shipping/addressCheck.mjs", guard: "a place's own point (sa-places-extra.tsv) counts when judging distance",
     from: ", ...(placePoints.get(m.form) ?? [])];", to: "];" },
 
