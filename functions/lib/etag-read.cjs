@@ -6,14 +6,14 @@
 // posted, idx, web … on every rebuild, 544 rebuilds on 2 Dec — 0.7 GB that day
 // for data that was already in the instance's memory from the rebuild before.
 //
-// The database's REST API answers a conditional request. A read sent with
-// `X-Firebase-ETag: true` comes back with an ETag (a hash of the value); the
-// same read sent again with `If-None-Match: <etag>` comes back `304 Not
-// Modified` with NO BODY when the value is byte-for-byte what it was. Measured
-// on 3 Dec 2026: 1,500 such answers for an 80 KB node in 38 seconds put nothing
-// on network/sent_bytes_count, the figure the bill is made of (the profiler and
-// sent_payload_bytes_count still report the node's size for a 304 — they count
-// what was looked at, not what was sent). So:
+// The database's REST API gives a node's ETag (a hash of its value) without the
+// node: `GET <path>.json?print=silent` with `X-Firebase-ETag: true` answers
+// `204 No Content` and the ETag — checked on live nodes, 3 Dec 2026: it is the
+// same ETag the full read returns, and `null_etag` for a missing node. The bill
+// is what the database SENDS, so that probe costs its headers. So, on each call:
+//   1. nothing kept → the full read, keeping the ETag that came with its body;
+//   2. a copy kept  → the probe; same ETag → the kept copy IS the value;
+//   3. another ETag → the full read, as in 1.
 //
 //   read(db, path)  → the value at path, exactly what db.ref(path).once("value")
 //                     gives — the SERVER decides on every call whether the copy
@@ -29,8 +29,8 @@
 //
 // ANY doubt falls back to the ordinary Admin SDK read, which is what ran before
 // this file existed: no REST base URL (a test's fake database, the emulator),
-// no access token, a timeout, any status other than 200/304, a body that is
-// not JSON, a 304 for a path no copy is held of. The fallback is the old
+// no access token, a timeout, an unexpected status, a body that is not JSON, a
+// probe that answers with a body or without an ETag. The fallback is the old
 // behaviour, so the worst case of this file is the old bill, never a wrong
 // value.
 "use strict";
@@ -38,11 +38,15 @@
 const DEFAULT_MAX_CHARS = 48 * 1024 * 1024; // held text, all paths together, per instance
 const DEFAULT_TIMEOUT_MS = 20_000;
 const TOKEN_SLACK_MS = 5 * 60 * 1000;
-// EVERY request this reader sends names itself. The profiler books a 304 at the node's full size (it counts what
-// was looked at, not what was sent), and it records the REST user agent — so the cost watcher files reads carrying
-// this marker on their own line instead of counting them as download. Do not change the "marathon-etag-probe/1"
-// prefix without changing the watcher (marathon-cost-watch lib/attribute.mjs).
-const PROBE_AGENT = `marathon-etag-probe/1 (${String(process.env.FUNCTION_TARGET || process.env.K_SERVICE || "unknown").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60) || "unknown"})`;
+// TWO NAMES, and the first may only ever be on a request that CANNOT return a body. The profiler cannot tell a
+// bodiless answer from a download (it books both at the node's full size), but it records the REST user agent:
+//   marathon-etag-probe/1 — the print=silent probe (204 + ETag, headers only). The cost watcher counts these at
+//                           headers, so a request with a body under this name would be a download it never sees.
+//   marathon-etag-read/1  — the full read (200 + body). Counted as the download it is.
+// Do not change either prefix without changing the watcher (marathon-cost-watch lib/attribute.mjs).
+const FN_NAME = String(process.env.FUNCTION_TARGET || process.env.K_SERVICE || "unknown").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60) || "unknown";
+const PROBE_AGENT = `marathon-etag-probe/1 (${FN_NAME})`;
+const READ_AGENT = `marathon-etag-read/1 (${FN_NAME})`;
 
 /** The REST base of a real Admin database, or null (a fake, the emulator). */
 function restBaseOf(db) {
@@ -82,7 +86,8 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
   const held = new Map(); // restPath → { etag, text }   (insertion order = least recently used first)
   let heldChars = 0;
   let token = null; // { value, until }
-  const stats = { notModified: 0, downloaded: 0, fallback: 0, lastFallback: null };
+  let probeOff = false; // a probe answered with a body once: plain reads for the rest of this instance
+  const stats = { notModified: 0, downloaded: 0, fallback: 0, lastFallback: null, probeOff: false };
 
   const forget = (key) => { const h = held.get(key); if (h) { heldChars -= h.text.length; held.delete(key); } };
   function hold(key, etag, text) {
@@ -111,23 +116,39 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
     const base = restBase(db);
     const key = restPathOf(path);
     if (!base || !key) return fallback(!base ? "no REST base" : "not a plain path");
-    let res;
+    if (probeOff) return fallback("probe answered with a body earlier");
     try {
       const have = held.get(key);
-      const headers = { Authorization: `Bearer ${await accessToken(db)}`, "X-Firebase-ETag": "true", "User-Agent": PROBE_AGENT };
-      if (have) headers["If-None-Match"] = have.etag;
+      const auth = { Authorization: `Bearer ${await accessToken(db)}`, "X-Firebase-ETag": "true" };
+      const signal = () => (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined);
       // Node's fetch keeps the connection open and reuses it (one TLS handshake per instance, not per read).
-      res = await fetchImpl(`${base}/${key}.json`, { headers, signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined });
-      if (res.status === 304) {
-        // The copy must still be here (another call may have evicted it while this one was in flight).
-        const now_ = held.get(key);
-        if (!have || !now_ || now_.etag !== have.etag) return fallback("304 without a held copy");
-        held.delete(key); held.set(key, now_); // most recently used
-        stats.notModified += 1;
-        return fromRest(now_.text); // a fresh object every call: a caller may change what it is given
+      if (have) {
+        // 1. THE PROBE — print=silent: the answer is 204 and the node's ETag, never a body.
+        const probe = await fetchImpl(`${base}/${key}.json?print=silent`, { headers: { ...auth, "User-Agent": PROBE_AGENT }, signal: signal() });
+        if (probe.status === 401 || probe.status === 403) token = null;
+        if (probe.status === 200) {
+          // A probe must never carry a body. If one ever does, the marker would hide a real download from the
+          // cost watcher: stop probing in this instance and read the plain way from here on.
+          probeOff = true; stats.probeOff = true;
+          try { await probe.text(); } catch { /* the body is not used */ }
+          forget(key);
+          return fallback("probe answered with a body");
+        }
+        if (probe.status !== 204) { forget(key); return fallback(`probe HTTP ${probe.status}`); }
+        const tag = probe.headers && typeof probe.headers.get === "function" ? probe.headers.get("etag") : null;
+        if (!tag) { forget(key); return fallback("probe without an ETag"); }
+        if (tag === have.etag) {
+          // 2. Unchanged: the copy kept WITH this ETag is the value. (`have` is that copy, whatever else was evicted.)
+          if (held.get(key) === have) { held.delete(key); held.set(key, have); } // most recently used
+          stats.notModified += 1;
+          return fromRest(have.text); // a fresh object every call: a caller may change what it is given
+        }
       }
+      // 3. Changed, or nothing kept: the full read, under its OWN name, keeping the ETag that came WITH this body
+      //    (never the probe's: the node may have changed again between the two).
+      const res = await fetchImpl(`${base}/${key}.json`, { headers: { ...auth, "User-Agent": READ_AGENT }, signal: signal() });
       if (res.status === 401 || res.status === 403) token = null;
-      if (res.status !== 200) return fallback(`HTTP ${res.status}`);
+      if (res.status !== 200) { forget(key); return fallback(`HTTP ${res.status}`); }
       const text = await res.text();
       const value = fromRest(text);
       const etag = res.headers && typeof res.headers.get === "function" ? res.headers.get("etag") : null;
@@ -146,4 +167,4 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
 // One reader per function instance, shared by every caller in it.
 const shared = createEtagReader();
 
-module.exports = { createEtagReader, PROBE_AGENT, fromRest, restBaseOf, restPathOf, read: shared.read, stats: shared.stats };
+module.exports = { createEtagReader, PROBE_AGENT, READ_AGENT, fromRest, restBaseOf, restPathOf, read: shared.read, stats: shared.stats };
