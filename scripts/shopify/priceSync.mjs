@@ -195,7 +195,7 @@ export async function syncProductPrice(db, graphql, pid, { commit = false, sourc
   // product now. Never price a loser's listing (the publish path refuses it too).
   if (product?.mergedInto) return { pid, ok: true, changed: false, why: `merged into ${product.mergedInto}` };
   // A price that looks wrong never reaches the website: the listing keeps the price it has until the app's is fixed.
-  const wrongPrice = await readPriceLooksWrong(async (p) => (await db.ref(p).get()).val(), pid);
+  const wrongPrice = await readPriceLooksWrong(async (p) => (await db.ref(p).get()).val(), pid, product || {});
   if (wrongPrice) return { pid, ok: false, changed: false, why: `${wrongPrice} — Shopify price left as it is` };
   const want = shopifyPriceFor(product, webUplift);
   const wantCompareAt = shopifyCompareAtFor(product, { rrpDiscountPct });

@@ -247,7 +247,7 @@ export async function advance(pid, deps) {
     // once a retail price exists — no Retry, no regeneration, no second post.
     // A price that looks wrong (functions/lib/price-sanity.mjs) waits the same way until it is fixed.
     const waitFor = !(Number(product.retailPrice) > 0) ? "retail price"
-      : await readPriceLooksWrong(async (p) => (await db.ref(p).once("value")).val(), pid);
+      : await readPriceLooksWrong(async (p) => (await db.ref(p).once("value")).val(), pid, product);
     if (waitFor) {
       if (item.chain?.waiting?.for !== waitFor) await db.ref(`${ITEMS}/${pid}/chain/waiting`).set({ for: waitFor, at: await deps.now() });
       return { pid, outcome: "waiting", step: "retail-price" };

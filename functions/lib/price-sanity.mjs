@@ -38,10 +38,14 @@ export function priceLooksWrong(product, ceilings = null, wasPrice = null) {
   return null;
 }
 
-/** The same answer read live: four keyed scalars and the small ceilings node. `read(path)` → value. */
-export async function readPriceLooksWrong(read, pid) {
+/**
+ * The same answer read live: keyed scalars and the small ceilings node. `read(path)` → value.
+ * product: the record the caller is about to post or publish from, so the price judged IS the price used.
+ */
+export async function readPriceLooksWrong(read, pid, product = null) {
+  const field = (f) => (product ? product[f] : read(`products/${pid}/${f}`));
   const [stockPrice, retailPrice, categoryKey, ceilings, wasPrice] = await Promise.all([
-    read(`products/${pid}/stockPrice`), read(`products/${pid}/retailPrice`), read(`products/${pid}/categoryKey`), read(PRICE_CEILINGS_PATH), read(`specials/${pid}/wasPrice`),
+    field("stockPrice"), field("retailPrice"), field("categoryKey"), read(PRICE_CEILINGS_PATH), read(`specials/${pid}/wasPrice`),
   ]);
   return priceLooksWrong({ stockPrice, retailPrice, categoryKey }, ceilings, wasPrice);
 }

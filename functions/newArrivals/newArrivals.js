@@ -95,7 +95,7 @@ const newArrivalsEnqueue = onValueCreated(
 // ── shared reads ─────────────────────────────────────────────────────────────
 const val = async (db, path) => (await db.ref(path).once("value")).val();
 // PRICE LOOKS WRONG (Junid, 3 Dec 2026; lib/price-sanity.mjs): never approved or posted until the price is fixed.
-const priceWrong = async (db, pid) => (await import("../lib/price-sanity.mjs")).readPriceLooksWrong((p) => val(db, p), pid);
+const priceWrong = async (db, pid, product) => (await import("../lib/price-sanity.mjs")).readPriceLooksWrong((p) => val(db, p), pid, product);
 
 // Run fn over xs, `width` at a time (bounded fan-out of keyed reads/moves).
 async function inBatches(xs, width, fn) {
@@ -710,7 +710,7 @@ async function buildPlan(db, nowMs) {
     if (!item.generatedUrl) { skipped.push({ pid, why: "no approved photo" }); return; }
     const d = await productDetail(db, pid, locations);
     if (!d.raw) { skipped.push({ pid, why: "the product no longer exists" }); return; }
-    const wrong = await priceWrong(db, pid);
+    const wrong = await priceWrong(db, pid, d.raw);
     if (wrong) { skipped.push({ pid, why: wrong }); return; }
     rows.push({
       pid, name: d.summary.name, price: d.summary.stockPrice, division: core.divisionOf(d.raw),

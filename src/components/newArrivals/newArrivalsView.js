@@ -347,7 +347,7 @@ export function statusLine(item) {
   if ((s === "approved" || s === "chaining") && item?.naming?.status === "pending" && !item?.chain?.name) return "Approved — the Shopify name is being made";
   if (s === "approved") return "Approved — publishing will start in a minute";
   if (s === "chaining" && item?.chain?.waiting?.for === "retail price") return "Shopify waits for a retail price — the groups are posted at the stock price meanwhile";
-  if (s === "chaining" && String(item?.chain?.waiting?.for || "").startsWith("price looks wrong")) return `Not posted or published: ${item.chain.waiting.for}`;
+  if (s === "chaining" && String(item?.chain?.waiting?.for || "").startsWith("price looks wrong")) return `Shopify waits: ${item.chain.waiting.for}`;
   // A step that cannot go on is NOTED — Junid's approval stands (4 Oct).
   if (s === "chaining" && item?.chain?.stuck) return `Approved — waiting at "${item.chain.stuck.step}": ${item.chain.stuck.reason}`;
   if (s === "chaining") return chainProgress(item);

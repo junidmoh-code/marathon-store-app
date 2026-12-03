@@ -897,7 +897,7 @@ for (const { pid, want } of capped) {
 
     const problems = [];
     if (shopifyPriceFor(product) == null) problems.push("no retailPrice > 0");
-    const wrongPrice = await readPriceLooksWrong(async (p) => (await db.ref(p).get()).val(), pid);
+    const wrongPrice = await readPriceLooksWrong(async (p) => (await db.ref(p).get()).val(), pid, product || {});
     if (wrongPrice) problems.push(wrongPrice);
     const sizes = Array.isArray(product.sizes) && product.sizes.length ? sortSizes(product.sizes) : null;
     if (!sizes) problems.push("no sizes array");

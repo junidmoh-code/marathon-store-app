@@ -38,6 +38,12 @@ test("on special, the normal price is judged: a special below the stock price is
   assert.match(await ask(750, 250), /R750/);
 });
 
+test("a product record handed in is the one judged, never a newer read", async () => {
+  const { readPriceLooksWrong } = await rule;
+  const db = makeFakeDb({ products: { [PID]: RIGHT } });
+  assert.match(await readPriceLooksWrong(async (p) => (await db.ref(p).once("value")).val(), PID, WRONG), /R750/);
+});
+
 const naDb = (product) => makeFakeDb({
   products: { [PID]: product },
   new_arrivals: { items: { [PID]: { pid: PID, status: "ready", enqueuedAt: NOW, statusAt: NOW, generatedUrl: "https://x/g.jpg" } }, by_status: { ready: { [PID]: NOW } } },
