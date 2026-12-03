@@ -200,16 +200,19 @@ test("NO GENERATE PATH HAS ITS OWN MODEL, PROMPT, SIZE OR FINISHING: both callab
 const failedZar = (snap) => { const v = snap.val(); return typeof v === "number" ? v : Number(v?.[".sv"]?.increment ?? v?.increment ?? 0); };
 // ── THE ORIGINAL GIVEN BACK: refused, no automatic retry (29 Nov 2026); the cut-out input is a manual choice ─────
 const cutoutPng = () => sharp({ create: { width: 200, height: 260, channels: 4, background: { r: 20, g: 30, b: 120, alpha: 1 } } }).extend({ top: 20, bottom: 20, left: 20, right: 20, background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-async function echoWorld(card, { echoTimes = 1, input, kit = null } = {}) {
+async function echoWorld(card, { echoTimes = 1, input, kit = null, staffLike = false, bfKind = "clothing", product: productAs = null } = {}) {
   const s = await shared();
-  const product = { name: "Ajax away soccer jersey", categoryKey: "t-shirts" };
+  const product = productAs || { name: "Ajax away soccer jersey", categoryKey: "t-shirts" };
   const calls = [], uploads = [], cut = [];
   let n = 0;
   const image = async (model, parts, imageConfig) => {
     calls.push({ model, imageConfig, texts: parts.filter((p) => p.text).map((p) => p.text), images: parts.filter((p) => !p.text).map((p) => sha(JSON.stringify(p))) });
     n++;
-    // The model hands back the staff photo itself (upscaled), echoTimes times; then a real photo.
-    const buffer = n <= echoTimes ? await sharp(s.source).resize(1792, 2240).jpeg().toBuffer() : s.answer;
+    // The model hands back the picture it was SENT (upscaled) — the garment's cut-out — echoTimes times; then a real
+    // photo. (staffLike: a real photo that happens to look like the staff photo, which the model never saw.)
+    const last = parts.filter((p) => !p.text).at(-1);
+    const sentBuf = Buffer.from((last.inlineData || last.inline_data).data, "base64");
+    const buffer = staffLike ? await sharp(s.source).resize(1792, 2240).jpeg().toBuffer() : n <= echoTimes ? await sharp(sentBuf).resize(1792, 2240, { fit: "fill" }).jpeg().toBuffer() : s.answer;
     return { buffer, mime: "image/jpeg", usage: { promptTokenCount: 9000, candidatesTokenCount: 2000, candidatesTokensDetails: [{ modality: "IMAGE", tokenCount: 2000 }] }, request: { imageConfig } };
   };
   const cutout = async (buf) => { cut.push(buf.length); return { png: await cutoutPng(), method: "test" }; };
@@ -220,7 +223,7 @@ async function echoWorld(card, { echoTimes = 1, input, kit = null } = {}) {
     db = makeFakeDb({ products: { [PID]: { photoUrl: "https://x/orig.jpg", stockPrice: 300, ...product } }, new_arrivals: { genSeq: 1, items: { [PID]: { pid: PID, status: "new", enqueuedAt: 5, statusAt: 5, name: product.name, categoryKey: product.categoryKey } }, by_status: { new: { [PID]: 5 } } } });
     run = () => na.studioGenerate(db, { pid: PID }, "junid", common);
   } else {
-    db = makeFakeDb({ products: { [PID]: { photoUrl: "https://x/orig.jpg", stockPrice: 300, ...product } }, bf_campaign_2026: { items: { main: { [PID]: { name: product.name, price: 300, qty: 40, kind: "clothing" } } } } });
+    db = makeFakeDb({ products: { [PID]: { photoUrl: "https://x/orig.jpg", stockPrice: 300, ...product } }, bf_campaign_2026: { items: { main: { [PID]: { name: product.name, price: 300, qty: 40, kind: bfKind } } } } });
     run = () => bf.bfGenerate(db, { pid: PID, ...(input ? { input } : {}), ...(input === "cutout" ? { place: true } : {}) }, "junid", common);
   }
   return { s, db, calls, uploads, cut, run };
@@ -237,6 +240,34 @@ for (const card of ["na", "bf"]) {
     else assert.ok(Number((await w.db.ref("new_arrivals/stats/totalSpentZar").once("value")).val()?.[".sv"]?.increment ?? (await w.db.ref("new_arrivals/stats/totalSpentZar").once("value")).val()) > 3, "the refused image's real cost is booked");
   });
 }
+
+test("A BAG IS SENT AS ITS CUT-OUT (3 Dec 2026): the place note before it, and Gemini is told the fence has no floor", async () => {
+  const { PRODUCT_PLACE_NOTE, NO_FLOOR_NOTE } = await import("../newArrivals/studio/studio.mjs");
+  const w = await echoWorld("bf", { echoTimes: 0, bfKind: "bags", product: { name: "Air Jordan bag black", categoryKey: "bags", category: "Accessories" } });
+  await w.run();
+  assert.equal(w.calls.length, 1, "one image call");
+  assert.equal(w.cut.length, 1, "cut out once, as the input");
+  assert.ok(w.calls[0].texts.includes(PRODUCT_PLACE_NOTE), "the place note is sent");
+  assert.ok(w.calls[0].texts.includes(NO_FLOOR_NOTE), "no floor, shelf or pedestal on the fence plate");
+  const ph = (await w.db.ref(`bf_campaign_2026/photos/${PID}`).once("value")).val();
+  assert.equal(ph.gens[ph.genId].input, "cutout", "the record says what was sent");
+  // A SET keeps its staff photo: a cut-out can drop a small piece.
+  const { SET_NAME } = await import("../newArrivals/studio/studio.mjs");
+  for (const n of ["The north face backpack (3in set )cream white", "Bag 3 in 1 black", "2 piece tracksuit"]) assert.ok(SET_NAME.test(n), n);
+  for (const n of ["Air Jordan bag black", "Nike tote bag shoulder black 9026#", "Sunset cap"]) assert.ok(!SET_NAME.test(n), n);
+  const set = await echoWorld("bf", { echoTimes: 0, bfKind: "bags", product: { name: "The north face backpack (3 in set )black", categoryKey: "bags", category: "Accessories" } });
+  await set.run();
+  assert.equal(set.cut.length, 0, "a set is not cut out");
+});
+
+test("A CUT-OUT WAS SENT (3 Dec 2026): a photo that looks like the STAFF photo is not 'the original given back' — the model never saw it; the photo is kept", async () => {
+  // The Boss tracksuit: photographed by staff on the same fence, in the same place, as the finished photo. Four paid
+  // calls in a row were thrown away as "the original photo".
+  const w = await echoWorld("na", { staffLike: true });
+  const res = await w.run();
+  assert.ok(res.genId, "the photo is kept");
+  assert.equal(w.calls.length, 1);
+});
 
 test("A GARMENT IS SENT AS ITS CUT-OUT by default (29 Nov 2026): the garment place note before it; asking for the cut-out changes nothing", async () => {
   const { GARMENT_PLACE_NOTE } = await import("../newArrivals/studio/studio.mjs");
