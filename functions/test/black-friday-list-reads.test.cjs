@@ -139,3 +139,16 @@ test("items/{section} and idx: read once per 05:00 build, the same list on every
   assert.ok(v4.review.some((r) => r.pid === "m3"));
   assert.ok(![...v4.review, ...v4.approved].some((r) => r.pid === "m1" && r.qty === 20), "a row the build removed is not remembered");
 });
+
+test("a node kept per build comes back as the SDK gave it on later calls too: a list with missing indices keeps its holes", async () => {
+  const db = makeFakeDb({ bf_campaign_2026: { idx: { list: { 1: "b", 2: "c" } } } });
+  // The fake, like the SDK, would hand a mostly-present numeric-key node back as a list with a hole at 0.
+  const sdk = []; sdk[1] = "b"; sdk[2] = "c";
+  const hooked = new Proxy(db, { get: (t, k) => (k === "ref" ? (p) => (p === "bf_campaign_2026/idx" ? { once: async () => ({ val: () => ({ list: sdk.slice() }) }) } : t.ref(p)) : t[k]) });
+  const read = bf.builtReader(hooked, { builtAt: 7 });
+  const first = await read("idx");
+  const later = await read("idx");
+  assert.deepStrictEqual(later, first);
+  assert.equal(0 in later.list, false, "a hole, not a null");
+  assert.deepEqual(Object.keys(later.list), ["1", "2"]);
+});

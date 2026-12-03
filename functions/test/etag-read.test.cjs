@@ -3,7 +3,7 @@
 // fall back to the plain Admin read on any doubt — and NEVER put the probe's name on a request that has a body.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createEtagReader, fromRest, restPathOf, restBaseOf, PROBE_AGENT, READ_AGENT } = require("../lib/etag-read.cjs");
+const { createEtagReader, fromRest, restPathOf, restBaseOf, baseFromDb, PROBE_AGENT, READ_AGENT } = require("../lib/etag-read.cjs");
 const { makeFakeDb } = require("./helpers/fake-rtdb.cjs");
 
 const BASE = "https://example-rtdb.europe-west1.firebasedatabase.app";
@@ -39,8 +39,14 @@ const assertMarkerNeverOnABody = (log) => {
   }
 };
 const cred = (calls = { n: 0 }) => ({ getAccessToken: async () => { calls.n += 1; return { access_token: `tok${calls.n}`, expires_in: 3600 }; } });
-const dbOf = (credential = cred(), sdk = {}) => ({ app: { options: { databaseURL: BASE, credential } }, ref: (p) => ({ once: async () => ({ val: () => (sdk.read ? sdk.read(p) : "SDK") }) }) });
-const reader = (opts) => createEtagReader({ restBase: (db) => db?.app?.options?.databaseURL || null, ...opts });
+// A database as the Admin SDK gives it: ref() is the root and prints as the instance's URL. The app's own
+// databaseURL is deliberately ANOTHER instance: the reader must never take its base from there.
+const dbOf = (credential = cred(), sdk = {}, base = BASE) => ({
+  app: { options: { databaseURL: "https://the-apps-default-rtdb.firebaseio.com", credential } },
+  ref: (p) => (p === undefined ? { toString: () => `${base}/` } : { once: async () => ({ val: () => (sdk.read ? sdk.read(p) : "SDK") }) }),
+});
+// baseFromDb, not restBaseOf: `npm test` sets the emulator variable, under which restBaseOf is always null.
+const reader = (opts) => createEtagReader({ restBase: baseFromDb, log: () => {}, ...opts });
 const shape = (log) => log.map((r) => `${isProbe(r) ? "probe" : "read"}:${r.status}`);
 
 test("the two names are different, and both name the function", () => {
@@ -268,11 +274,16 @@ test("restPathOf / restBaseOf", () => {
   const saved = process.env.FIREBASE_DATABASE_EMULATOR_HOST;
   delete process.env.FIREBASE_DATABASE_EMULATOR_HOST;
   try {
-    assert.equal(restBaseOf({ app: { options: { databaseURL: `${BASE}/` } } }), BASE);
-    assert.equal(restBaseOf({ app: { options: { databaseURL: "http://localhost:9000?ns=x" } } }), null);
+    const rooted = (url, appUrl) => ({ app: { options: { databaseURL: appUrl } }, ref: () => ({ toString: () => url }) });
+    assert.equal(restBaseOf(rooted(`${BASE}/`)), BASE);
+    assert.equal(restBaseOf(rooted(`${BASE}/`, "https://another-rtdb.firebaseio.com")), BASE, "the database's own URL, never the app's");
+    assert.equal(restBaseOf(rooted("http://localhost:9000/?ns=x")), null);
+    assert.equal(restBaseOf(rooted("https://host/with/path")), null);
+    assert.equal(restBaseOf({ app: { options: { databaseURL: BASE } } }), null, "no ref(): cannot be derived, so the plain read");
+    assert.equal(restBaseOf({ app: { options: { databaseURL: BASE } }, ref: () => ({}) }), null, "a fake's ref prints as no URL");
     assert.equal(restBaseOf({}), null);
     process.env.FIREBASE_DATABASE_EMULATOR_HOST = "127.0.0.1:9";
-    assert.equal(restBaseOf({ app: { options: { databaseURL: BASE } } }), null, "the emulator is read the old way");
+    assert.equal(restBaseOf(rooted(`${BASE}/`)), null, "the emulator is read the old way");
   } finally { if (saved === undefined) delete process.env.FIREBASE_DATABASE_EMULATOR_HOST; else process.env.FIREBASE_DATABASE_EMULATOR_HOST = saved; }
 });
 
@@ -294,4 +305,162 @@ test("a list with missing indices is the SDK's list: holes, not nulls (found aga
   assert.deepStrictEqual(await r.read(dbOf(), "c"), sdk);
   assert.deepStrictEqual(await r.read(dbOf(), "c"), sdk);
   assert.equal(r.stats.notModified, 1);
+});
+
+test("every request goes to the database object's own instance, not the app's default", async () => {
+  const OTHER = "https://second-instance-rtdb.europe-west1.firebasedatabase.app";
+  const urls = [];
+  const fetchImpl = async (url) => { urls.push(url); return url.endsWith("?print=silent") ? { status: 204, headers: { get: () => '"e"' }, text: async () => "" } : { status: 200, headers: { get: () => '"e"' }, text: async () => "1" }; };
+  const r = reader({ fetchImpl });
+  const db = dbOf(cred(), {}, OTHER);
+  await r.read(db, "a/b"); await r.read(db, "a/b");
+  assert.deepEqual(urls, [`${OTHER}/a/b.json`, `${OTHER}/a/b.json?print=silent`]);
+});
+
+test("the FIRST probe of an instance runs alone: 11 parallel reads against a server that answers probes with a body → one probe-named request", async () => {
+  const paths = Array.from({ length: 11 }, (_, i) => `n/p${i}`);
+  const sent = [];
+  let cancelled = 0, texted = 0;
+  const fetchImpl = async (url, { headers }) => {
+    const probe = url.endsWith("?print=silent");
+    sent.push({ probe, agent: headers["User-Agent"] });
+    await new Promise((res) => setTimeout(res, 5)); // in flight long enough for the others to pile up
+    if (probe) return { status: 200, headers: { get: () => '"e"' }, body: { cancel: async () => { cancelled += 1; } }, text: async () => { texted += 1; return "{}"; } };
+    return { status: 200, headers: { get: () => '"e"' }, text: async () => '{"v":1}' };
+  };
+  const r = reader({ fetchImpl });
+  const db = dbOf(cred(), { read: (p) => `sdk:${p}` });
+  for (const p of paths) await r.read(db, p);       // a fresh instance keeps its first copies (full reads, no probe)
+  assert.equal(sent.filter((x) => x.probe).length, 0);
+  const out = await Promise.all(paths.map((p) => r.read(db, p)));
+  assert.equal(sent.filter((x) => x.agent === PROBE_AGENT).length, 1, "exactly one request ever carried the probe's name");
+  assert.deepEqual(out, paths.map((p) => `sdk:${p}`), "every caller got the plain read");
+  assert.equal(cancelled, 1, "the unwanted body is cancelled…");
+  assert.equal(texted, 0, "…never downloaded");
+  assert.equal(r.stats.probeOff, true);
+  await Promise.all(paths.map((p) => r.read(db, p)));
+  assert.equal(sent.filter((x) => x.agent === PROBE_AGENT).length, 1, "and none after");
+});
+
+test("once one probe has answered 204, probes run in parallel; a first probe that fails hands the turn to the next", async () => {
+  const data = { a: 1, b: 2, c: 3, d: 4 };
+  const rest = fakeRest(data);
+  // peak: the most probes in flight at once while NO probe had yet answered 204.
+  let inFlight = 0, peak = 0, failFirst = true, proven = false;
+  const fetchImpl = async (url, o) => {
+    if (!url.endsWith("?print=silent")) return rest.fetchImpl(url, o);
+    inFlight += 1; if (!proven) peak = Math.max(peak, inFlight);
+    await new Promise((res) => setTimeout(res, 5));
+    inFlight -= 1;
+    if (failFirst) { failFirst = false; return { status: 500, headers: { get: () => null }, text: async () => "" }; }
+    proven = true;
+    return rest.fetchImpl(url, o);
+  };
+  const r = reader({ fetchImpl });
+  const db = dbOf(cred(), { read: (p) => `sdk:${p}` });
+  for (const p of ["a", "b", "c", "d"]) await r.read(db, p);
+  const first = await Promise.all(["a", "b", "c", "d"].map((p) => r.read(db, p)));
+  assert.equal(peak, 1, "not proven yet: one probe at a time");
+  assert.deepEqual(first, ["sdk:a", 2, 3, 4], "the failed probe's caller got the plain read; the others their values");
+  proven = false; peak = 0; // count again: the reader has seen its 204, so these three go together
+  assert.deepEqual(await Promise.all(["b", "c", "d"].map((p) => r.read(db, p))), [2, 3, 4]);
+  assert.equal(peak, 3, "proven: in parallel");
+  assertMarkerNeverOnABody(rest.log);
+});
+
+test("concurrent callers on one reader: same path and different paths, each gets its own correct value", async () => {
+  const data = { x: { v: 1 }, y: { v: 2 } };
+  const rest = fakeRest(data);
+  const fetchImpl = async (u, o) => { await new Promise((res) => setTimeout(res, 1 + (u.length % 3))); return rest.fetchImpl(u, o); };
+  const r = reader({ fetchImpl });
+  const db = dbOf();
+  const cold = await Promise.all([r.read(db, "x"), r.read(db, "x"), r.read(db, "y"), r.read(db, "x"), r.read(db, "y")]);
+  assert.deepEqual(cold, [{ v: 1 }, { v: 1 }, { v: 2 }, { v: 1 }, { v: 2 }]);
+  assert.notEqual(cold[0], cold[1], "never the same object twice");
+  const warm = await Promise.all(Array.from({ length: 12 }, (_, i) => r.read(db, i % 2 ? "x" : "y")));
+  assert.deepEqual(warm, Array.from({ length: 12 }, (_, i) => ({ v: i % 2 ? 1 : 2 })));
+  data.x.v = 9;
+  const after = await Promise.all(Array.from({ length: 6 }, () => r.read(db, "x")));
+  assert.deepEqual(after, Array.from({ length: 6 }, () => ({ v: 9 })), "a change is seen by every concurrent caller");
+  assertMarkerNeverOnABody(rest.log);
+  assert.equal(r.stats.fallback, 0);
+});
+
+test("a request that does not answer in time is abandoned for the plain read, and nothing is kept from it", async () => {
+  const rest = fakeRest({ n: { v: 1 } });
+  let hang = false;
+  const fetchImpl = (url, o) => (hang
+    ? new Promise((_, reject) => { o.signal.addEventListener("abort", () => reject(o.signal.reason || new Error("timed out"))); })
+    : rest.fetchImpl(url, o));
+  const r = reader({ fetchImpl, timeoutMs: 20 });
+  const db = dbOf(cred(), { read: () => "sdk" });
+  assert.deepEqual(await r.read(db, "n"), { v: 1 });
+  hang = true;
+  assert.equal(await r.read(db, "n"), "sdk", "the probe timed out");
+  assert.equal(r._held.size, 0);
+  assert.equal(await r.read(db, "n"), "sdk", "the full read timed out");
+  hang = false;
+  assert.deepEqual(await r.read(db, "n"), { v: 1 });
+  assert.equal(r.stats.fallback, 2);
+});
+
+test("a body that is not used is cancelled: a probe with a status other than 204, a read with a status other than 200", async () => {
+  let cancelled = 0;
+  const bad = (status) => ({ status, headers: { get: () => null }, body: { cancel: async () => { cancelled += 1; } }, text: async () => { throw new Error("must not be read"); } });
+  const rest = fakeRest({ n: 1 });
+  let mode = "ok";
+  const r = reader({ fetchImpl: async (u, o) => (mode === "probe503" && u.endsWith("?print=silent") ? bad(503) : mode === "read500" ? bad(500) : rest.fetchImpl(u, o)) });
+  const db = dbOf(cred(), { read: () => "sdk" });
+  await r.read(db, "n");
+  mode = "probe503"; assert.equal(await r.read(db, "n"), "sdk");
+  mode = "read500"; assert.equal(await r.read(db, "n"), "sdk");
+  assert.equal(cancelled, 2);
+});
+
+test("the function's log says once that the reader is active, and once why a read was plain", async () => {
+  const lines = [];
+  const rest = fakeRest({ n: 1 });
+  const r = reader({ fetchImpl: rest.fetchImpl, log: (l) => lines.push(l) });
+  const db = dbOf();
+  for (let i = 0; i < 4; i++) await r.read(db, "n");
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^etag-read \([A-Za-z0-9_.-]+\): active/);
+  const quiet = [];
+  const r2 = createEtagReader({ fetchImpl: async () => { throw new Error("must not be called"); }, log: (l) => quiet.push(l) });
+  const fake = makeFakeDb({ x: 1 });
+  for (let i = 0; i < 3; i++) await r2.read(fake, "x");
+  assert.equal(quiet.length, 1, "once per instance, not once per read");
+  assert.match(quiet[0], /a plain read — no REST base/);
+  const noToken = [];
+  const r3 = reader({ fetchImpl: rest.fetchImpl, log: (l) => noToken.push(l) });
+  assert.equal(await r3.read(dbOf({ getAccessToken: async () => null }, { read: () => "sdk" }), "n"), "sdk");
+  assert.match(noToken[0], /a plain read — no access token/);
+  assert.ok(!lines.concat(quiet, noToken).some((l) => /https?:\/\/|Bearer|tok\d/.test(l)), "no URL and no token in a log line");
+  await assert.doesNotReject(reader({ fetchImpl: rest.fetchImpl, log: () => { throw new Error("log down"); } }).read(dbOf(), "n"), "a log line never fails a read");
+});
+
+test("fromRest over the shapes the database can hold", () => {
+  const holes = (len, present) => { const a = []; a.length = len; for (const [i, v] of Object.entries(present)) a[i] = v; return a; };
+  const table = [
+    ["a dense list", '["a","b","c"]', ["a", "b", "c"]],
+    ["a sparse list, more than half present (the database sends an array)", '[null,"b","c",null,"e"]', holes(5, { 1: "b", 2: "c", 4: "e" })],
+    ["a sparse list, half or fewer present (the database sends an object)", '{"0":"a","5":"f"}', { 0: "a", 5: "f" }],
+    ["an object with numeric keys", '{"10":"x","20":"y"}', { 10: "x", 20: "y" }],
+    ["a list starting at 1", '[null,"one","two"]', holes(3, { 1: "one", 2: "two" })],
+    ["nested lists and objects", '{"a":[{"b":[null,1]},null,{"c":{"d":[0,null,2]}}]}', { a: holes(3, { 0: { b: holes(2, { 1: 1 }) }, 2: { c: { d: holes(3, { 0: 0, 2: 2 }) } } }) }],
+    ["a missing node", "null", null],
+    ["an empty string", '""', ""],
+    ["zero", "0", 0],
+    ["false", "false", false],
+    ["falsy values inside a list are values, not holes", '[0,false,"",null,1]', holes(5, { 0: 0, 1: false, 2: "", 4: 1 })],
+    ["falsy leaves in an object", '{"z":0,"f":false,"e":""}', { z: 0, f: false, e: "" }],
+  ];
+  for (const [name, text, want] of table) {
+    const got = fromRest(text);
+    assert.deepStrictEqual(got, want, name);
+    assert.equal(JSON.stringify(got), JSON.stringify(want), name);
+  }
+  const sparse = fromRest('[null,"b"]');
+  assert.equal(0 in sparse, false);
+  assert.deepEqual(Object.keys(sparse), ["1"]);
 });

@@ -80,7 +80,7 @@ function builtReader(db, meta) {
   if (builtMemo.builtAt !== builtAt) { builtMemo.builtAt = builtAt; builtMemo.text = new Map(); }
   const text = builtMemo.text;
   return async (part) => {
-    if (text.has(part)) return JSON.parse(text.get(part));
+    if (text.has(part)) return etagRead.fromRest(text.get(part)); // a list with missing indices: holes, as the SDK gave it
     const v = await val(db, `${core.ROOT}/${part}`);
     text.set(part, JSON.stringify(v === undefined ? null : v));
     return v;
@@ -661,4 +661,4 @@ const bfNaMirror = onValueWritten(
   },
 );
 
-module.exports = { bfCampaignList, bfCampaignSet, bfNaMirror, _internals: { underReader, sourceFor, bfPhotoSig, findItem, repost, naTap, naStatus, ledger, brainView, brainPause, brainSlot, brainDayCat, brainAlbumMax, withPostedGroups, list, tap, saveSelection, loadSelection, approveBig, many, restore, approveStyle, schedule, clearSchedule, replan, revTransaction, assertJunid } };
+module.exports = { bfCampaignList, bfCampaignSet, bfNaMirror, _internals: { underReader, builtReader, sourceFor, bfPhotoSig, findItem, repost, naTap, naStatus, ledger, brainView, brainPause, brainSlot, brainDayCat, brainAlbumMax, withPostedGroups, list, tap, saveSelection, loadSelection, approveBig, many, restore, approveStyle, schedule, clearSchedule, replan, revTransaction, assertJunid } };

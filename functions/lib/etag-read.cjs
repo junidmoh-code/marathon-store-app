@@ -1,5 +1,5 @@
 // ─── A READ THAT IS NOT DOWNLOADED AGAIN WHILE NOTHING HAS CHANGED ───────────
-// Cost, 3 Dec 2026 (Junid: the Firebase bill must come down to $90 a month).
+// Cost, 3 Dec 2026 (Junid: the Firebase bill must come down).
 // The Realtime Database is billed by what it SENDS. Some functions re-read the
 // same node every few minutes although it changes a few times a day: the Black
 // Friday card's list re-read picks (531 KB), items/main (335 KB), photos,
@@ -43,18 +43,26 @@ const TOKEN_SLACK_MS = 5 * 60 * 1000;
 //   marathon-etag-probe/1 — the print=silent probe (204 + ETag, headers only). The cost watcher counts these at
 //                           headers, so a request with a body under this name would be a download it never sees.
 //   marathon-etag-read/1  — the full read (200 + body). Counted as the download it is.
-// Do not change either prefix without changing the watcher (marathon-cost-watch lib/attribute.mjs).
+// Do not change either prefix without changing the cost watcher.
 const FN_NAME = String(process.env.FUNCTION_TARGET || process.env.K_SERVICE || "unknown").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60) || "unknown";
 const PROBE_AGENT = `marathon-etag-probe/1 (${FN_NAME})`;
 const READ_AGENT = `marathon-etag-read/1 (${FN_NAME})`;
 
-/** The REST base of a real Admin database, or null (a fake, the emulator). */
+/**
+ * The REST base of THIS database object — taken from the database itself (`db.ref().toString()` is its root URL),
+ * never from the app's options: a database opened with another URL (getDatabase(app, url)) is then read from the
+ * instance it belongs to, not from the app's default one. null when it is not a plain https host (a test's fake).
+ */
+function baseFromDb(db) {
+  try {
+    const url = String(db.ref().toString()).replace(/\/+$/, "");
+    return /^https:\/\/[a-z0-9.-]+$/i.test(url) ? url : null;
+  } catch { return null; }
+}
+/** …and null under the emulator, which is read the plain way. */
 function restBaseOf(db) {
   if (process.env.FIREBASE_DATABASE_EMULATOR_HOST) return null;
-  try {
-    const url = db && db.app && db.app.options && db.app.options.databaseURL;
-    return typeof url === "string" && /^https:\/\/[a-z0-9.-]+$/i.test(url.replace(/\/+$/, "")) ? url.replace(/\/+$/, "") : null;
-  } catch { return null; }
+  return baseFromDb(db);
 }
 
 /** "a/b c" → "a/b%20c"; null for anything that is not a plain child path. */
@@ -82,11 +90,20 @@ function fromRest(text) {
   return fix(JSON.parse(text));
 }
 
-function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), maxChars = DEFAULT_MAX_CHARS, timeoutMs = DEFAULT_TIMEOUT_MS, restBase = restBaseOf } = {}) {
+function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), maxChars = DEFAULT_MAX_CHARS, timeoutMs = DEFAULT_TIMEOUT_MS, restBase = restBaseOf, log = (line) => console.log(line) } = {}) {
   const held = new Map(); // restPath → { etag, text }   (insertion order = least recently used first)
   let heldChars = 0;
   let token = null; // { value, until }
   let probeOff = false; // a probe answered with a body once: plain reads for the rest of this instance
+  // THE FIRST PROBE OF AN INSTANCE RUNS ALONE. Until one probe has answered 204, probes go one at a time (the
+  // others wait): if the server ever answers a probe with a body, exactly ONE request carried the probe's name.
+  let probeProven = false;
+  let probeGate = null;
+  // Said once per instance in the function's log, so a deploy that never probes is seen, not silent.
+  let saidActive = false, saidPlain = false;
+  const say = (line) => { try { log(line); } catch { /* a log line never fails a read */ } };
+  /** Let go of a response body that is not used, so its connection is released and nothing more is downloaded. */
+  const drop = async (res) => { try { if (res && res.body && typeof res.body.cancel === "function") await res.body.cancel(); } catch { /* already closed */ } };
   const stats = { notModified: 0, downloaded: 0, fallback: 0, lastFallback: null, probeOff: false };
 
   const forget = (key) => { const h = held.get(key); if (h) { heldChars -= h.text.length; held.delete(key); } };
@@ -111,6 +128,7 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
   async function read(db, path, sdkRead = null) {
     const fallback = async (why) => {
       stats.fallback += 1; stats.lastFallback = why;
+      if (!saidPlain) { saidPlain = true; say(`etag-read (${FN_NAME}): a plain read — ${why}`); }
       return sdkRead ? sdkRead() : (await db.ref(path).once("value")).val();
     };
     const base = restBase(db);
@@ -124,17 +142,30 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
       // Node's fetch keeps the connection open and reuses it (one TLS handshake per instance, not per read).
       if (have) {
         // 1. THE PROBE — print=silent: the answer is 204 and the node's ETag, never a body.
-        const probe = await fetchImpl(`${base}/${key}.json?print=silent`, { headers: { ...auth, "User-Agent": PROBE_AGENT }, signal: signal() });
+        while (!probeProven && probeGate) {
+          await probeGate;
+          if (probeOff) return fallback("probe answered with a body earlier");
+        }
+        let open = null;
+        if (!probeProven) probeGate = new Promise((r) => { open = r; });
+        let probe;
+        try {
+          probe = await fetchImpl(`${base}/${key}.json?print=silent`, { headers: { ...auth, "User-Agent": PROBE_AGENT }, signal: signal() });
+          if (probe.status === 200) probeOff = true; // before the gate opens: no waiter sends a second one
+          else if (probe.status === 204) probeProven = true;
+        } finally { if (open) { probeGate = null; open(); } }
         if (probe.status === 401 || probe.status === 403) token = null;
         if (probe.status === 200) {
           // A probe must never carry a body. If one ever does, the marker would hide a real download from the
-          // cost watcher: stop probing in this instance and read the plain way from here on.
-          probeOff = true; stats.probeOff = true;
-          try { await probe.text(); } catch { /* the body is not used */ }
+          // cost watcher: stop probing in this instance and read the plain way from here on. The body is
+          // cancelled, not read: reading it would download the node only to throw it away.
+          stats.probeOff = true;
+          await drop(probe);
           forget(key);
+          say(`etag-read (${FN_NAME}): a probe answered with a body — plain reads for the rest of this instance`);
           return fallback("probe answered with a body");
         }
-        if (probe.status !== 204) { forget(key); return fallback(`probe HTTP ${probe.status}`); }
+        if (probe.status !== 204) { await drop(probe); forget(key); return fallback(`probe HTTP ${probe.status}`); }
         const tag = probe.headers && typeof probe.headers.get === "function" ? probe.headers.get("etag") : null;
         if (!tag) { forget(key); return fallback("probe without an ETag"); }
         if (tag === have.etag) {
@@ -148,12 +179,13 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
       //    (never the probe's: the node may have changed again between the two).
       const res = await fetchImpl(`${base}/${key}.json`, { headers: { ...auth, "User-Agent": READ_AGENT }, signal: signal() });
       if (res.status === 401 || res.status === 403) token = null;
-      if (res.status !== 200) { forget(key); return fallback(`HTTP ${res.status}`); }
+      if (res.status !== 200) { await drop(res); forget(key); return fallback(`HTTP ${res.status}`); }
       const text = await res.text();
       const value = fromRest(text);
       const etag = res.headers && typeof res.headers.get === "function" ? res.headers.get("etag") : null;
       if (etag) hold(key, etag, text); else forget(key);
       stats.downloaded += 1;
+      if (!saidActive) { saidActive = true; say(`etag-read (${FN_NAME}): active — unchanged nodes are probed, not downloaded`); }
       return value;
     } catch (e) {
       forget(key);
@@ -167,4 +199,4 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
 // One reader per function instance, shared by every caller in it.
 const shared = createEtagReader();
 
-module.exports = { createEtagReader, PROBE_AGENT, READ_AGENT, fromRest, restBaseOf, restPathOf, read: shared.read, stats: shared.stats };
+module.exports = { createEtagReader, PROBE_AGENT, READ_AGENT, fromRest, baseFromDb, restBaseOf, restPathOf, read: shared.read, stats: shared.stats };
