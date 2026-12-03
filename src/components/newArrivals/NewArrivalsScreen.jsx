@@ -87,11 +87,17 @@ function PhotoViewer({ photos, start = 0, title = null, onClose }) {
   const [i, setI] = useState(Math.min(Math.max(0, start), photos.length - 1));
   const go = useCallback((d) => setI((x) => (x + d + photos.length) % photos.length), [photos.length]);
   const touch = useRef(null);
+  const closeBtn = useRef(null);
   useEffect(() => {
     const key = (e) => { if (e.key === "Escape") onClose(); else if (e.key === "ArrowLeft") go(-1); else if (e.key === "ArrowRight") go(1); };
     if (typeof document === "undefined") return undefined;
     document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
+    // A modal: the page behind does not scroll while it is open, and focus comes back to where it was.
+    const before = document.activeElement;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeBtn.current?.focus?.();
+    return () => { document.removeEventListener("keydown", key); document.body.style.overflow = overflow; before?.focus?.(); };
   }, [go, onClose]);
   const p = photos[i];
   if (!p) return null;
@@ -105,7 +111,7 @@ function PhotoViewer({ photos, start = 0, title = null, onClose }) {
         <div data-testid="photo-viewer-label" style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {[title, p.label, photos.length > 1 ? `${i + 1} of ${photos.length}` : null].filter(Boolean).join(" · ")}
         </div>
-        <button type="button" data-testid="photo-viewer-close" aria-label="Close" onClick={onClose} style={{ minWidth: 48, minHeight: 44, border: "none", borderRadius: 10, background: "rgba(255,255,255,.14)", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Close</button>
+        <button type="button" ref={closeBtn} data-testid="photo-viewer-close" aria-label="Close" onClick={onClose} style={{ minWidth: 48, minHeight: 44, border: "none", borderRadius: 10, background: "rgba(255,255,255,.14)", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Close</button>
       </div>
       <div style={{ position: "relative", flex: 1, minHeight: 0 }}>
         <img data-testid="photo-viewer-image" src={p.url} alt={p.label || "Photo"} onClick={(e) => e.stopPropagation()} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />
@@ -277,7 +283,7 @@ function Photos({ item, tab, stats, live, busy, h }) {
       <div style={{ display: "flex", gap: 8 }}>
         {/* The product's CURRENT photo, as the server read it just now (sourceUrl) — never a copy kept on the item. */}
         <Tile testid="original-photo" url={sourceUrlOf(item)} label="Original" />
-        {live ? <LiveTile live={live} /> : <Tile testid="main-photo" url={mainUrl} onOpen={main ? () => openGen(main) : null} label={tab !== "new" ? (item.useCurrentPhoto ? "Approved — app photo" : "Approved photo") : main ? "Current photo" : mainUrl ? "Photo" : "No photo yet"} />}
+        {live ? <LiveTile live={live} /> : <Tile testid="main-photo" url={mainUrl} onOpen={main && mainUrl === main.url ? () => openGen(main) : mainUrl ? () => setViewer({ photos: [{ url: mainUrl, label: "Photo" }], start: 0, title: null }) : null} label={tab !== "new" ? (item.useCurrentPhoto ? "Approved — app photo" : "Approved photo") : main ? "Current photo" : mainUrl ? "Photo" : "No photo yet"} />}
       </div>
       {live && <LiveThoughts live={live} />}
       {/* A chain at work: the stages finished so far. */}
