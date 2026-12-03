@@ -263,6 +263,16 @@ test("A BAG IS SENT AS ITS CUT-OUT (3 Dec 2026): the place note before it, and G
   const heightOf = async (garment) => { const r = await sourceFor({ deps: { fetchBytes: async () => ({ buffer: matte }), cutout: async () => ({ png: matte }) }, originalUrl: "u", input: "photo", preferCutout: true, garment }); return (await sharp(r.orig).trim({ threshold: 40 }).metadata()).height; };
   const asBag = await heightOf(false), asGarment = await heightOf(true);
   assert.ok(asBag > asGarment * 1.15, `the strap is kept on a bag (${asBag}) and cut as a pole on a garment (${asGarment})`);
+  // …nothing is trimmed off a bag that fills its box (an opaque corner is not "the background"), and a pale,
+  // half-opaque panel is lifted back to solid, not washed out towards white.
+  const { liftAlpha } = await import("../newArrivals/studio/studio.mjs");
+  const full = Buffer.alloc(100 * 100 * 4);
+  for (let i = 0; i < 100 * 100; i++) { const x = i % 100, y = Math.floor(i / 100), mid = x >= 40 && x < 60 && y >= 40 && y < 60; full[i * 4] = mid ? 200 : 20; full[i * 4 + 1] = 20; full[i * 4 + 2] = 20; full[i * 4 + 3] = mid ? 120 : 255; }
+  const lifted = await liftAlpha(await sharp(full, { raw: { width: 100, height: 100, channels: 4 } }).png().toBuffer());
+  const lm = await sharp(lifted).raw().toBuffer({ resolveWithObject: true });
+  assert.deepEqual([lm.info.width, lm.info.height], [100, 100], "nothing trimmed");
+  assert.equal(lm.data[(50 * 100 + 50) * 4 + 3], 255, "the half-opaque panel is solid again");
+  assert.equal(lm.data[(50 * 100 + 50) * 4], 200, "its colour is untouched");
   const set = await echoWorld("bf", { echoTimes: 0, bfKind: "bags", product: { name: "The north face backpack (3 in set )black", categoryKey: "bags", category: "Accessories" } });
   await set.run();
   assert.equal(set.cut.length, 0, "a set is not cut out");

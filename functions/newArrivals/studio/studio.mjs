@@ -485,7 +485,7 @@ export async function refuseEcho({ out, raw, sent, plate, usage }) {
 /** The product photo to send: the staff photo, or (input "cutout") the product cut out of it on plain white. */
 // preferCutout: the cut-out when one can be made cleanly, else the staff photo (a garment's default, 29 Nov 2026).
 // garment: the matte is cleaned with the GARMENT rules (cleanCutout: the fence tail under a hem, the stand pole, a
-// handle-sized hole filled). A bag or a cap is sent as the matte gives it — those rules would cut a dark strap
+// handle-sized hole filled). A bag or a cap gets only the alpha lift (liftAlpha) — those rules would cut a dark strap
 // hanging below a bag as "the pole" and fill the gap inside a handle (CodeRabbit on #1071, 3 Dec 2026).
 export async function sourceFor({ deps, originalUrl, input, say = () => {}, preferCutout = false, garment = true }) {
   const raw = (await deps.fetchBytes(originalUrl)).buffer;
@@ -496,7 +496,7 @@ export async function sourceFor({ deps, originalUrl, input, say = () => {}, pref
   if (!c?.png && input !== "cutout") { deps.log?.("no clean cut-out — sending the staff photo"); return { raw, orig: await forModel(raw) }; }
   if (!c?.png) { const e = new StudioRefusal("the product could not be cut out of its photo cleanly"); e.noCutout = true; throw e; }
   try {
-    const solid = garment ? await cleanCutout(c.png) : await sharp(c.png).trim({ threshold: 1 }).png().toBuffer().catch(() => c.png);
+    const solid = garment ? await cleanCutout(c.png) : await liftAlpha(c.png);
     const m = await sharp(solid).metadata();
     const pad = Math.round(Math.max(m.width, m.height) * 0.06);
     const white = await sharp(solid).flatten({ background: "#ffffff" }).extend({ top: pad, bottom: pad, left: pad, right: pad, background: "#ffffff" }).jpeg({ quality: 92 }).toBuffer();
@@ -507,6 +507,14 @@ export async function sourceFor({ deps, originalUrl, input, say = () => {}, pref
     deps.log?.(`the cut-out could not be finished (${String(e?.message ?? e).slice(0, 80)}) — sending the staff photo`);
     return { raw, orig: await forModel(raw) };
   }
+}
+
+/** Only the alpha lift of cleanCutout (a pale product's half-opaque areas back to solid), nothing cut, nothing filled,
+ *  nothing trimmed (the matte arrives trimmed; sharp's trim would take an opaque corner for the background). */
+export async function liftAlpha(png, lift = 3) {
+  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let i = 3; i < data.length; i += 4) data[i] = Math.min(255, data[i] * lift);
+  return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
 }
 
 /**
