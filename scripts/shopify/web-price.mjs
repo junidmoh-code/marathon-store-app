@@ -34,6 +34,8 @@ if (!IS_MARATHON) { console.error("web-price.mjs is for the Marathon website onl
 
 const require = createRequire(new URL("../../functions/package.json", import.meta.url));
 const admin = require("firebase-admin");
+// The reconciler's own key, so the one restore command works from a plain shell.
+process.env.GOOGLE_APPLICATION_CREDENTIALS ||= join(homedir(), ".config/marathon/shopify-reconciler-sa.json");
 admin.initializeApp({ databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
 const db = admin.database();
 const setUplift = (pid, v) => db.ref(`${WEB_UPLIFT_PATH}/${pid}`).set(v);
