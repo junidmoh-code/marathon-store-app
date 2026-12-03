@@ -13,6 +13,7 @@
 // The store refuses such writes anyway (code "on_special"); this surface
 // simply doesn't offer them, and says so on the row.
 
+import PriceFlag from "./PriceFlag";
 import { useEffect, useMemo, useState } from "react";
 import { applyPriceBatch, restorePriceBatch, previewRestore, loadRecentBatches, loadSpecials } from "./priceStore";
 import { buildBulkChangePlan } from "../../utils/bulkPricing";
@@ -258,6 +259,7 @@ export default function BulkPricingTab({ products = [] }) {
                 <div style={{ fontSize: 11, color: "rgba(255,255,255,.4)", marginTop: 2 }}>
                   {typeOf(p)} · SKU {p.sku || "—"}{onSpecial ? " · ON SPECIAL — end the special to reprice" : ""}
                 </div>
+                <PriceFlag categoryKey={p.categoryKey} stockPrice={p.stockPrice} retailPrice={p.retailPrice} />
               </div>
               <div style={{ textAlign: "right", flexShrink: 0, fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
                 <div style={{ color: "rgba(255,255,255,.55)" }}>Stock {fmt(typeof p.stockPrice === "number" && p.stockPrice > 0 ? p.stockPrice : null)}</div>

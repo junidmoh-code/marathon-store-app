@@ -47,6 +47,7 @@ import { PUBLISH_PATH, SYNC_PATH, storeNode } from "./storeConfig.mjs";
 import { isPriceRecord } from "../../src/utils/productCategory.js";
 import { rrpFor, rrpDiscountPctOf } from "../../src/utils/shopifyRrp.js";
 import { assertSafeSegment } from "../../src/utils/sizeKey.js";
+import { priceLooksWrong, PRICE_CEILINGS_PATH } from "../../functions/lib/price-sanity.mjs";
 import { clearMarker } from "./inventorySync.mjs";
 import { runBulkQuery } from "./bulkSnapshot.mjs";
 
@@ -193,6 +194,9 @@ export async function syncProductPrice(db, graphql, pid, { commit = false, sourc
   // A merge loser's price is stale by definition — the survivor carries the
   // product now. Never price a loser's listing (the publish path refuses it too).
   if (product?.mergedInto) return { pid, ok: true, changed: false, why: `merged into ${product.mergedInto}` };
+  // A price that looks wrong never reaches the website: the listing keeps the price it has until the app's is fixed.
+  const wrongPrice = priceLooksWrong(product, (await db.ref(PRICE_CEILINGS_PATH).get()).val());
+  if (wrongPrice) return { pid, ok: false, changed: false, why: `${wrongPrice} — Shopify price left as it is` };
   const want = shopifyPriceFor(product, webUplift);
   const wantCompareAt = shopifyCompareAtFor(product, { rrpDiscountPct });
   const noRetail = "no retailPrice > 0 on the record — Shopify price left as it is";

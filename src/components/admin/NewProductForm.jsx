@@ -20,6 +20,7 @@
 // UNCHANGED ON PURPOSE: hubs (Hub 1/2/3, ≥1 required, clothing barred from
 // Hub 1), pricing, the shoebox checkbox, and the auto-assigned SKU + barcode.
 
+import PriceFlag from "./PriceFlag";
 import { VALID_HUBS } from "../../utils/newProductRecord";
 import { locationName } from "../../utils/networkRegistry";
 import { currentNetwork } from "../../utils/networkStore";
@@ -431,6 +432,7 @@ export default function NewProductForm({
           <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="Retail price (R)"
                  value={form.retailPrice} onChange={(e) => setForm((f) => ({ ...f, retailPrice: e.target.value }))} style={textField} />
         </div>
+        <PriceFlag categoryKey={form.categoryKey} stockPrice={form.stockPrice} retailPrice={form.retailPrice} />
       </div>
 
       {/* ── SHOEBOX — footwear only, unchanged ────────────────────────────── */}

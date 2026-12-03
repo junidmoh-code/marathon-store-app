@@ -94,6 +94,8 @@ const newArrivalsEnqueue = onValueCreated(
 
 // ── shared reads ─────────────────────────────────────────────────────────────
 const val = async (db, path) => (await db.ref(path).once("value")).val();
+// PRICE LOOKS WRONG (Junid, 3 Dec 2026; lib/price-sanity.mjs): never approved or posted until the price is fixed.
+const priceWrong = async (db, pid) => (await import("../lib/price-sanity.mjs")).readPriceLooksWrong((p) => val(db, p), pid);
 
 // Run fn over xs, `width` at a time (bounded fan-out of keyed reads/moves).
 async function inBatches(xs, width, fn) {
@@ -546,6 +548,8 @@ async function approve(db, { pids, all, genId }, uid, nowMs) {
     // it would post a picture of the photo before. Junid regenerates first.
     if (from.includes(listed)) {
       if (core.stockPriceOf({ stockPrice: await val(db, `products/${pid}/stockPrice`) }) === null) { skipped.push({ pid, why: NO_STOCK_PRICE }); continue; }
+      const wrong = await priceWrong(db, pid);
+      if (wrong) { skipped.push({ pid, why: wrong }); continue; }
     }
     const r = await moveOne(db, pid, {
       from, to: "approved", at: nowMs, uid,
@@ -600,6 +604,8 @@ async function useCurrent(db, { pid }, uid, nowMs) {
   pid = String(pid);
   const [stockPrice, photoUrl] = await Promise.all([val(db, `products/${pid}/stockPrice`), val(db, `products/${pid}/photoUrl`)]);
   if (core.stockPriceOf({ stockPrice }) === null) return { approved: [], skipped: [{ pid, why: NO_STOCK_PRICE }] };
+  const wrong = await priceWrong(db, pid);
+  if (wrong) return { approved: [], skipped: [{ pid, why: wrong }] };
   if (typeof photoUrl !== "string" || !/^https:\/\//.test(photoUrl)) return { approved: [], skipped: [{ pid, why: "the product has no photo in the app" }] };
   const r = await moveOne(db, pid, {
     from: core.NEW_LANES, to: "approved", at: nowMs, uid,
@@ -704,6 +710,8 @@ async function buildPlan(db, nowMs) {
     if (!item.generatedUrl) { skipped.push({ pid, why: "no approved photo" }); return; }
     const d = await productDetail(db, pid, locations);
     if (!d.raw) { skipped.push({ pid, why: "the product no longer exists" }); return; }
+    const wrong = await priceWrong(db, pid);
+    if (wrong) { skipped.push({ pid, why: wrong }); return; }
     rows.push({
       pid, name: d.summary.name, price: d.summary.stockPrice, division: core.divisionOf(d.raw),
       sizes: d.stock.availableSizes, sizesText: d.stock.availableSizes.join(", "), photoUrl: item.generatedUrl, approvedAt: item.approvedAt,
