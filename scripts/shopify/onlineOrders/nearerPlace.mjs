@@ -14,7 +14,11 @@
 //
 //   /online_orders/{id}/agentRepicks/nearer_{lineIndex}_{routeGen} =
 //       { lineIndex, expectPid, expectSizeKey, expectStatus: "display", expectRouteGen,
-//         exclude: [central, every place that already failed this line], by: "nearer", at, state: "pending" }
+//         exclude: [central], by: "nearer", at, state: "pending" }
+//
+// A shelf that REJECTED this line before is counted out by its shelf hold (the
+// routing's own rule) for as long as it has not moved since; a delivery there
+// afterwards is new stock and may be asked.
 //
 // "Nearest" is the chain's own order (routing.mjs chainOrder): the hubs first
 // for sneakers, Marathon PE first for everything else, trusted shelves before
@@ -36,6 +40,8 @@ import { REPICK, REPICK_PATH, NEARER_BY, waitsOnCentral, repickBlocker, planRepi
 import { CHAIN_CONFIG_PATH, transientRefusal } from "./chainMove.mjs";
 
 export const nearerKey = (i, gen) => `nearer_${i}_${Number(gen) || 0}`;
+/** May the poller ask a nearer place for this line by itself? Waiting on Central, and never asked away before. PURE. */
+export const mayAskNearer = (line) => !!line?.pid && !!line.sizeKey && waitsOnCentral(line) && !line.nearerAsk;
 
 /**
  * Raise the ask for every line of this order waiting on Central that a nearer
@@ -47,7 +53,7 @@ export async function raiseNearerAsks(ctx, id, order, helpers) {
   if (!ctx.enabled || ctx.nearerOff === true) return false;
   if (!order || order.packClaim || order.pack) return false;
   const lines = linesOf(order);
-  if (!lines.some((l) => waitsOnCentral(l) && !l.nearerAsk)) return false;
+  if (!lines.some(mayAskNearer)) return false;
   if (ctx.nearerOff === undefined) {
     try { ctx.nearerOff = (await ctx.get(`${CHAIN_CONFIG_PATH}/nearerOff`)) === true; } catch { ctx.nearerOff = false; }
     if (ctx.nearerOff) return false;
@@ -56,16 +62,15 @@ export async function raiseNearerAsks(ctx, id, order, helpers) {
   let raised = false;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (!waitsOnCentral(line) || line.nearerAsk || !line.pid || !line.sizeKey) continue;
+    if (!mayAskNearer(line)) continue;
     const gen = Number(line.routeGen) || 0;
     const rid = nearerKey(i, gen);
     const had = reqs[rid];
     // One ask per route generation; one that found nothing, or was refused for a moment, may be asked again.
     if (had && had.state !== REPICK.NOT_IN_STOCK && !transientRefusal(had)) continue;
-    const failed = line.failedPlaces && typeof line.failedPlaces === "object" ? Object.keys(line.failedPlaces) : [];
     const req = {
       lineIndex: i, expectPid: String(line.pid), expectSizeKey: String(line.sizeKey), expectStatus: LINE_STATUS.DISPLAY, expectRouteGen: gen,
-      exclude: [...new Set(["central", ...failed])], by: NEARER_BY, at: ctx.now, state: REPICK.PENDING,
+      exclude: ["central"], by: NEARER_BY, at: ctx.now, state: REPICK.PENDING,
       evidence: { why: "waiting on Central while a nearer place shows the size" },
     };
     if (repickBlocker({ line, req, enabled: ctx.enabled, order, i })) continue;

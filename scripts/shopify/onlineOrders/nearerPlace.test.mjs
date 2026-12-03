@@ -5,7 +5,7 @@ import { runOrdersPoll } from "./poll.mjs";
 import { fakeDb, increment } from "./fakeDb.testutil.mjs";
 import { CELL_HOLDS_PATH, forgetPickableRules } from "../pickableStock.mjs";
 import { chainKey, backToCentralSkips } from "./chainMove.mjs";
-import { nearerKey } from "./nearerPlace.mjs";
+import { nearerKey, mayAskNearer } from "./nearerPlace.mjs";
 import { planRepick, repickBlocker } from "./agentRepick.mjs";
 
 let fetchGuard;
@@ -151,6 +151,23 @@ describe("a line waiting on Central is asked at a nearer place that shows the si
     expect(f.read(`online_orders/9001/agentRepicks/${nearerKey(0, gen)}`) ?? null).toBeNull();
   });
 
+  it("that shelf gets a delivery after its rejection: new stock, asked there once; a second reject and it stays with Central", async () => {
+    const f = fakeDb(world({ stock: { hub2: { SNK: { 8: cell(2) } }, central: { SNK: { 8: cell(4) } } } }));
+    await runOrdersPoll(deps(f, [shopifyOrder(9001, 2511)]));
+    await hubRejects(f);
+    expect(line(f).source.locationId).toBe("central");
+    await f.db.ref("stock/hub2/SNK/8").set(cell(5, new Date(NOW + 120e3).toISOString()));
+    await runOrdersPoll(deps(f, [], NOW + 180e3));
+    expect(line(f).source).toMatchObject({ locationId: "hub2", status: "pick" });
+    await hubRejects(f, NOW + 240e3);
+    expect(line(f).source.locationId).toBe("central");
+    await f.db.ref("stock/hub2/SNK/8").set(cell(6, new Date(NOW + 300e3).toISOString()));
+    await f.db.ref("stock/hub3/SNK/8").set(cell(6, new Date(NOW + 300e3).toISOString()));
+    const gen = line(f).routeGen;
+    await runOrdersPoll(deps(f, [], NOW + 360e3));
+    expect(line(f)).toMatchObject({ routeGen: gen, source: { locationId: "central", status: "display" } });
+  });
+
   it("nothing nearer shows it: nothing is written; another website order's hold on the only pair counts as not there", async () => {
     const f = fakeDb(world({ stock: { central: { SNK: { 8: cell(4) } } } }));
     await waitingOnCentral(f);
@@ -238,6 +255,14 @@ describe("the POS Order button: Junid or Yusuf choose the place by hand", () => 
     expect(repickBlocker({ line: l, req: { ...req, by: "order-button", to: "hub2" }, enabled: true })).toMatch(/not one a place failed/);
     const handed = { ...l, source: { status: "handed", locationId: "central" } };
     expect(repickBlocker({ line: handed, req: { ...req, by: "order-button", to: "hub2" }, enabled: true })).toBeTruthy();
+  });
+
+  it("mayAskNearer: only a line waiting on Central that was never asked away", () => {
+    const l = { pid: "SNK", sizeKey: "8", source: { status: "display", locationId: "central" } };
+    expect(mayAskNearer(l)).toBe(true);
+    expect(mayAskNearer({ ...l, nearerAsk: { gen: 1 } })).toBe(false);
+    expect(mayAskNearer({ ...l, source: { status: "handed", locationId: "central" } })).toBe(false);
+    expect(mayAskNearer({ ...l, source: { status: "display", locationId: "trophy" } })).toBe(false);
   });
 
   it("backToCentralSkips: only for the generation that was asked away from Central", () => {
