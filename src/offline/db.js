@@ -44,6 +44,10 @@ export const DATA_STORES = Object.freeze([...MIRROR_STORES]);
 // store it had just emptied — the exact failure health.js exists to close.
 const PURGED_META_PREFIXES = Object.freeze([
   "cursor.", "lastSyncAt.", ...SNAPSHOT_META_PREFIXES,
+  // What the daily re-walk of a shop's part of /orders remembers (sync.js
+  // SCOPED_STATE_META_PREFIX): back-offs and strikes about rows that a purge
+  // has just removed.
+  "scopedState.",
 ]);
 const ALL_STORES = Object.freeze([...DATA_STORES, "meta"]);
 

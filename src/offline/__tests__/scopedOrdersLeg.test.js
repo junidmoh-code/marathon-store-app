@@ -458,7 +458,7 @@ describe("the daily re-walk of a shop's copy", () => {
     w.adapter.readScopedKeyPage = async () => null;                 // a short read, not an empty shop
     c.advance(25 * HOUR);
     const report = await e.runPass();
-    expect(report.rewalked?.[0]).toMatchObject({ ok: false, why: "shrank" });
+    expect(report.rewalked?.[0]).toMatchObject({ ok: false, why: "empty" });
     expect(await heldIds(db)).toEqual(before);
     expect(await legVerdict(db, "orders")).toBe("yes");
   });
@@ -998,5 +998,203 @@ describe("an empty answer is only believed from a database that was asked", () =
     c.advance(HOUR);                                          // past the failed leg's own back-off
     await e.runPass();
     expect((await e.setupState()).legs.find((l) => l.leg === "orders").ready).toBe(true);
+  });
+});
+
+// ─── ROUND THREE OF REVIEW (PR #1064) ────────────────────────────────────────
+describe("a copy that holds rows is never replaced by nothing", () => {
+  // Twenty orders: a drop to zero is INSIDE the shrink guard's small-number
+  // allowance, which is how a dead line could have emptied the Orders screen.
+  async function smallShop(opts = {}) {
+    const state = { online: true };
+    const made = await shopTablet({ orders: book(20), opts: { isOnline: () => state.online, ...opts } });
+    return { ...made, state, before: await snapshotOf(made.db) };
+  }
+
+  test("20 held, the walk reads 0 while ONLINE → not swapped, still served, and visible", async () => {
+    const { db, w, c, e, before } = await smallShop();
+    w.adapter.readScopedKeyPage = async () => null;
+    c.advance(25 * HOUR);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: false, why: "empty", held: 20, incoming: 0 });
+    expect(await heldIds(db)).toEqual(before.ids);
+    expect(await db.getMeta(`${SETUP_META_PREFIX}orders`)).toEqual(before.marker);
+    expect(await legVerdict(db, "orders")).toBe("yes");
+    expect((await getLegHealth(db, "orders")).reason).toBe("rewalk-failed");
+  });
+
+  test("20 held, the walk reads 0 while OFFLINE → not swapped, and nothing is recorded against the copy", async () => {
+    const { db, w, c, e, state, before } = await smallShop();
+    w.adapter.readScopedKeyPage = async () => null;
+    state.online = false;
+    c.advance(25 * HOUR);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: false, why: "offline" });
+    expect(await snapshotOf(db)).toEqual(before);
+    expect(scopedWalkStarts(w)).toBe(1);                    // not even asked
+  });
+
+  test("the line drops AFTER the first page is asked: an empty answer is not believed", async () => {
+    const { db, w, c, e, state, before } = await smallShop();
+    w.adapter.readScopedKeyPage = async () => { state.online = false; return null; };
+    c.advance(25 * HOUR);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: false, why: "offline" });
+    expect(await snapshotOf(db)).toEqual(before);
+  });
+
+  test("a MID-WALK empty page while offline → not swapped to the first page's rows", async () => {
+    const state = { online: true };
+    const { db, w, c, e } = await shopTablet({ orders: book(700), opts: { isOnline: () => state.online } });
+    const before = await snapshotOf(db);
+    const real = w.adapter.readScopedKeyPage;
+    w.adapter.readScopedKeyPage = async (path, field, value, opts) => {
+      if (opts?.after) { state.online = false; return null; }         // page two: the line is gone
+      return real(path, field, value, opts);
+    };
+    c.advance(25 * HOUR);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: false, why: "offline" });
+    expect(await snapshotOf(db)).toEqual(before);
+    expect((await heldIds(db)).length).toBe(700);
+  });
+
+  test("the line drops mid-walk and comes back before the end: still nothing written", async () => {
+    const state = { online: true };
+    const { db, w, c, e } = await shopTablet({ orders: book(1100), opts: { isOnline: () => state.online } });
+    const before = await snapshotOf(db);
+    const real = w.adapter.readScopedKeyPage;
+    let n = 0;
+    w.adapter.readScopedKeyPage = async (path, field, value, opts) => {
+      const page = await real(path, field, value, opts);
+      n += 1;
+      state.online = n !== 2;                                           // down for page two only
+      return page;
+    };
+    w.write("orders/0001", null);
+    c.advance(25 * HOUR);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: false, why: "offline" });
+    expect(await snapshotOf(db)).toEqual(before);
+  });
+
+  test("TWO consecutive zero walks, and a third: zero never confirms zero", async () => {
+    const { db, w, c, e, before } = await smallShop();
+    w.adapter.readScopedKeyPage = async () => null;
+    c.advance(25 * HOUR);
+    for (let i = 0; i < 3; i += 1) {
+      expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: false, why: "empty" });
+      expect(await heldIds(db)).toEqual(before.ids);
+      expect(await legVerdict(db, "orders")).toBe("yes");
+      expect((await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`)).shrinkRows).toBeUndefined();
+      c.advance(HOUR + 1);
+    }
+  });
+
+  test("a copy that is already empty stays empty without complaint", async () => {
+    const db = await freshMirrorDb();
+    const w = world({ orders: { "001": { id: "001", destShop: "concrete" } } });
+    const c = clock(START);
+    const e = engineFor(db, w, c, SHOP);
+    await e.applyLegScopes();
+    await e.runSetup();
+    c.advance(25 * HOUR);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: true, rows: 0 });
+  });
+});
+
+describe("round three, the smaller things", () => {
+  test("a change missed DURING a walk is not forgotten by that walk's success", async () => {
+    const { db, w, c, e } = await shopTablet();
+    const real = w.adapter.readScopedKeyPage;
+    w.adapter.readScopedKeyPage = async (path, field, value, opts) => {
+      const page = await real(path, field, value, opts);
+      // Another tab's feed is refused a row while this walk is in the air.
+      if (opts?.limit > 1) await db.setMeta(`${SCOPED_STATE_META_PREFIX}orders`, { dirty: true, dirtyAt: c.now() + 1, dirtyTried: false });
+      return page;
+    };
+    c.advance(25 * HOUR);
+    expect((await e.runPass()).rewalked?.[0]?.ok).toBe(true);
+    expect((await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`)).dirty).toBe(true);
+    w.adapter.readScopedKeyPage = real;
+    c.advance(60_000);
+    expect((await e.runPass()).rewalked?.[0]?.ok).toBe(true);           // walked again for it
+    expect((await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`)).dirty).toBeUndefined();
+  });
+
+  test("a purge takes the re-walk's memory with the rows it was about", async () => {
+    const { db } = await shopTablet();
+    await db.setMeta(`${SCOPED_STATE_META_PREFIX}orders`, { notBefore: 1, strikes: 1 });
+    await db.purgeEverything();
+    expect(await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`)).toBeUndefined();
+  });
+
+  test("a DOWNLOAD refused once, with the one-row probe answered, is an ordinary failed attempt — not 'not permitted'", async () => {
+    const db = await freshMirrorDb();
+    const w = world();
+    const c = clock(START);
+    const real = w.adapter.readScopedKeyPage;
+    let once = true;
+    w.adapter.readScopedKeyPage = async (path, field, value, opts) => {
+      if (once && opts?.limit > 1) { once = false; throw denied(); }
+      return real(path, field, value, opts);
+    };
+    const e = engineFor(db, w, c, SHOP);
+    await e.applyLegScopes();
+    await e.runSetup().catch(() => {});
+    expect(await db.getMeta(`${SETUP_META_PREFIX}orders`)).toBeUndefined();
+    expect((await getLegHealth(db, "orders"))?.reason).not.toBe("not-permitted");
+    expect(e.legFailures().map((f) => f.leg)).toContain("orders");
+    c.advance(HOUR);
+    await e.runPass();                                                    // the ordinary retry
+    expect(await heldIds(db)).toEqual(shopIds(w.tree).sort());
+    expect(await legVerdict(db, "orders")).toBe("yes");
+  });
+
+  test("timeouts never lengthen the wait: four in a row, each retried an hour later", async () => {
+    const { w, c, e } = await shopTablet();
+    const real = w.adapter.readScopedKeyPage;
+    let asked = 0;
+    w.adapter.readScopedKeyPage = async (path, field, value, opts) => {
+      if (opts?.limit > 1) { asked += 1; throw new Error("timeout"); }
+      return real(path, field, value, opts);
+    };
+    c.advance(25 * HOUR);
+    for (let i = 1; i <= 4; i += 1) {
+      await e.runPass();
+      expect(asked).toBe(i);
+      c.advance(HOUR + 1);
+    }
+  });
+
+  test("a missed change is owed ONE walk even inside a day-long wait — and only one", async () => {
+    const { db, w, c, e } = await shopTablet({ orders: book(300) });
+    for (let i = 101; i <= 300; i += 1) w.write(`orders/${String(i).padStart(4, "0")}`, null);
+    c.advance(25 * HOUR); await e.runPass();                             // shrank (100)
+    for (let i = 81; i <= 100; i += 1) w.write(`orders/${String(i).padStart(4, "0")}`, null);
+    c.advance(HOUR + 1); await e.runPass();                              // shrank (80): a day's wait
+    const walks = scopedWalkStarts(w);
+    c.advance(HOUR); await e.runPass();
+    expect(scopedWalkStarts(w)).toBe(walks);                              // waiting
+
+    // A feed row is refused: something was missed.
+    const realRow = w.adapter.readScopedRow;
+    w.adapter.readScopedRow = async () => { throw denied(); };
+    c.advance(60_000);
+    change(w, "0002", { id: "0002", destShop: SHOP, status: "ready" }, c.now());
+    await e.runPass();
+    expect(scopedWalkStarts(w)).toBe(walks + 1);                          // the one it is owed
+    expect((await db.get(ORDERS.store, "0002")).status).toBe("ready");    // and it repaired the row
+    w.adapter.readScopedRow = realRow;
+    c.advance(60_000); await e.runPass();
+    expect(scopedWalkStarts(w)).toBe(walks + 1);
+  });
+
+  test("an OLD short count cannot confirm a new one: after 48 hours the two walks start again", async () => {
+    const { db, w, c, e } = await shopTablet({ orders: book(300) });
+    for (let i = 101; i <= 300; i += 1) w.write(`orders/${String(i).padStart(4, "0")}`, null);
+    c.advance(25 * HOUR); await e.runPass();                             // shrank (100), noted
+    const st = await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`);
+    expect(st.shrinkRows).toBe(100);
+    c.advance(49 * HOUR);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: false, why: "shrank", incoming: 100 });
+    expect((await heldIds(db)).length).toBe(300);
+    c.advance(25 * HOUR);                                                 // within 48 h of THAT one
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: true, rows: 100 });
   });
 });

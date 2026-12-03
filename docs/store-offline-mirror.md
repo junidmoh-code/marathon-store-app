@@ -430,6 +430,16 @@ per day. A walk the shrink guard refuses is recorded in the leg's health as
 next walk reads the very same count it is believed — a shop whose orders
 really dropped is not held to the old number.
 
+**A copy that holds rows is never replaced by nothing.** The shrink guard
+allows a small absolute drop, so for a shop with twenty orders "zero" would be
+inside its allowance — and zero is what a dead line reads. So the daily walk
+requires the connection to be up before the first page and after every page
+(one "no" and nothing is written), and a walk that reads no rows where the
+copy holds some always fails, however many times it repeats. A missed
+change-feed row is owed one walk whatever back-off is running; timeouts never
+lengthen the wait beyond an hour; a short count can confirm the next one only
+within 48 hours.
+
 **A refusal is not believed the first time.** The database answers
 `permission_denied` to a request made while signing out, with an expired
 token or rejected by App Check, exactly as it does for a rule that says no.
