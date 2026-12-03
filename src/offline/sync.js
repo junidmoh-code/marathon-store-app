@@ -244,6 +244,10 @@ export const SCOPED_STATE_META_PREFIX = "scopedState.";
 // Health reasons a re-walk can leave (the copy stays vouched and served).
 // A short count is only allowed to confirm the next one for this long.
 export const SCOPED_SHRINK_CONFIRM_MS = 48 * 60 * 60 * 1000;
+// The most a re-walk may drop on ONE walk's word: this many rows, or this
+// share of the copy, whichever is larger.
+export const SCOPED_DROP_ROWS = 2;
+export const SCOPED_DROP_SHARE = 0.10;
 export const REWALK_FAILED = "rewalk-failed";
 export const FOREIGN_ROW = "foreign-row";
 
@@ -608,9 +612,13 @@ export function createSyncEngine({
   // missed a change. It gets ONE re-walk attempt whatever back-off is running
   // (rewalkScopedLegs) — `dirtyTried` is only reset by a NEW miss, so a row
   // refused on every pass does not buy a walk on every pass.
+  // A miss while the flag is ALREADY up still moves `dirtyAt`: a walk that is
+  // running for the first miss must be able to tell that a second one came in
+  // behind it (rewalkOneScopedLeg keeps the flag for any miss at or after its
+  // start). `dirtyTried` is left alone, so it buys no extra owed walk.
   const markDirty = async (leg) => {
     const st = await getScopedState(leg);
-    if (st.dirty === true) return;
+    if (st.dirty === true) { await patchScopedState(leg, { dirtyAt: now() }); return; }
     await patchScopedState(leg, { dirty: true, dirtyAt: now(), dirtyTried: false });
   };
   // The first row a scoped walk read that is NOT its scope's, or null. Asked
@@ -1464,7 +1472,6 @@ export function createSyncEngine({
       // order's change is not shown.
       const owedForMiss = st.dirty === true && st.dirtyTried !== true;
       if ((st.notBefore ?? 0) > now() && !owedForMiss) continue;
-      if (owedForMiss) await patchScopedState(leg, { dirtyTried: true });
       // Within a day of a failed walk that spent a slot, the retry spends none.
       const needSlot = !(Number.isFinite(st.failSlotAt) && now() - st.failSlotAt < SCOPED_REWALK_LONG_RETRY_MS);
       // Out of downloads for today: not an error, simply not today.
@@ -1472,6 +1479,8 @@ export function createSyncEngine({
         await patchScopedState(leg, { notBefore: now() + SCOPED_REWALK_RETRY_MS });
         continue;
       }
+      // The owed walk is spent only now that a walk is really going to start.
+      if (owedForMiss) await patchScopedState(leg, { dirtyTried: true });
 
       const p = rewalkOneScopedLeg(leg, scopeValue, tag, st, needSlot).finally(() => { inFlight.delete(leg.name); });
       inFlight.set(leg.name, p);
@@ -1589,7 +1598,16 @@ export function createSyncEngine({
     // walk that comes back far shorter than the copy is more likely a short
     // read than a shop that lost a third of its orders overnight… unless the
     // walk before it, recently, said exactly the same thing.
-    if (!shrinkVerdict({ held, incoming: records.length }).accept) {
+    //
+    // AND A SMALL SHOP GETS THE SAME CARE AS A BIG ONE. That guard's allowance
+    // has an absolute floor, so a copy of twenty rows would accept a walk of
+    // three at once. Here, a drop of more than SCOPED_DROP_ROWS rows AND more
+    // than SCOPED_DROP_SHARE of what is held is never taken on one walk's
+    // word, whatever the size. (Orders that go through the change feed have
+    // already left the copy and are not a drop at all.)
+    const drop = held - records.length;
+    const bigDrop = drop > SCOPED_DROP_ROWS && drop > held * SCOPED_DROP_SHARE;
+    if (bigDrop || !shrinkVerdict({ held, incoming: records.length }).accept) {
       const recent = Number.isFinite(st.shrinkRows) && Number.isFinite(st.shrinkAt)
         && now() - st.shrinkAt < SCOPED_SHRINK_CONFIRM_MS;
       if (!(recent && st.shrinkRows === records.length)) {
@@ -1606,9 +1624,9 @@ export function createSyncEngine({
     // A change missed WHILE this walk ran (another tab's feed, the access
     // check) may sit on a page already read: the flag outlives the swap.
     const latest = await getScopedState(leg);
-    // Strictly AFTER it began: the miss that asked for this very walk carries
-    // the time of the feed step just before it, and must not ask for another.
-    const missedDuringWalk = latest.dirty === true && Number.isFinite(latest.dirtyAt) && latest.dirtyAt > at
+    // At or after it began. (A miss in the very millisecond the walk started
+    // costs one more walk; losing it would cost a wrong order on a screen.)
+    const missedDuringWalk = latest.dirty === true && Number.isFinite(latest.dirtyAt) && latest.dirtyAt >= at
       ? latest.dirtyAt : null;
     const before = new Set((await db.getAllKeys(leg.store)).map(String));
     const incoming = new Set(records.map((r) => String(r.key)));

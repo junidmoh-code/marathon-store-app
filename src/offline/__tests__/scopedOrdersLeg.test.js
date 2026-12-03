@@ -636,10 +636,18 @@ function engineWithAccount(db, w, c, account, opts = {}) {
     scopeValueFor, ...opts,
   });
 }
-async function shopTablet({ orders = orderBook(), opts = {} } = {}) {
+// A clock that moves a millisecond every time it is read, as a real one does
+// between the feed step of a pass and the walk that follows it. The frozen
+// clock above makes those two the SAME instant, which is the one case the
+// "missed during the walk" rule deliberately treats as a miss.
+function tickingClock(start) {
+  let t = start;
+  return { now: () => { t += 1; return t; }, advance: (ms) => { t += ms; } };
+}
+async function shopTablet({ orders = orderBook(), opts = {}, ticking = false } = {}) {
   const db = await freshMirrorDb();
   const w = world({ orders });
-  const c = clock(START);
+  const c = ticking ? tickingClock(START) : clock(START);
   const account = { shop: SHOP };
   const e = engineWithAccount(db, w, c, account, opts);
   await e.applyLegScopes();
@@ -1164,7 +1172,7 @@ describe("round three, the smaller things", () => {
   });
 
   test("a missed change is owed ONE walk even inside a day-long wait — and only one", async () => {
-    const { db, w, c, e } = await shopTablet({ orders: book(300) });
+    const { db, w, c, e } = await shopTablet({ orders: book(300), ticking: true });
     for (let i = 101; i <= 300; i += 1) w.write(`orders/${String(i).padStart(4, "0")}`, null);
     c.advance(25 * HOUR); await e.runPass();                             // shrank (100)
     for (let i = 81; i <= 100; i += 1) w.write(`orders/${String(i).padStart(4, "0")}`, null);
@@ -1214,5 +1222,135 @@ describe("round three, the smaller things", () => {
     expect((await heldIds(db)).length).toBe(300);
     c.advance(25 * HOUR);                                                 // within 48 h of THAT one
     expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: true, rows: 100 });
+  });
+});
+
+// ─── THE LAST CHECK (PR #1064) ───────────────────────────────────────────────
+describe("a small shop's copy is not swapped for a much shorter one on one walk's word", () => {
+  async function twenty(keep) {
+    const made = await shopTablet({ orders: book(20) });
+    for (let i = keep + 1; i <= 20; i += 1) made.w.write(`orders/${String(i).padStart(4, "0")}`, null);   // no change records
+    return made;
+  }
+
+  test("20 held, the walk reads 3: NOT swapped on the first walk; swapped when the next walk agrees", async () => {
+    const { db, w, c, e } = await twenty(3);
+    c.advance(25 * HOUR);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: false, why: "shrank", held: 20, incoming: 3 });
+    expect((await heldIds(db)).length).toBe(20);
+    expect(await legVerdict(db, "orders")).toBe("yes");
+    expect((await getLegHealth(db, "orders")).reason).toBe("rewalk-failed");
+    c.advance(HOUR + 1);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: true, rows: 3, removed: 17 });
+    expect(await heldIds(db)).toEqual(shopIds(w.tree).sort());
+    expect((await getLegHealth(db, "orders")).ok).toBe(true);
+  });
+
+  test("20 held, the walk reads 19: swapped at once", async () => {
+    const { db, w, c, e } = await twenty(19);
+    c.advance(25 * HOUR);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: true, rows: 19, removed: 1 });
+    expect(await heldIds(db)).toEqual(shopIds(w.tree).sort());
+  });
+
+  test("the edges: two rows of twenty go at once; three of twenty wait; three of forty go at once", async () => {
+    const a = await twenty(18);
+    a.c.advance(25 * HOUR);
+    expect((await a.e.runPass()).rewalked?.[0]).toMatchObject({ ok: true, rows: 18 });
+    const b = await twenty(17);
+    b.c.advance(25 * HOUR);
+    expect((await b.e.runPass()).rewalked?.[0]).toMatchObject({ ok: false, why: "shrank" });
+    const d = await shopTablet({ orders: book(40) });
+    for (let i = 38; i <= 40; i += 1) d.w.write(`orders/${String(i).padStart(4, "0")}`, null);
+    d.c.advance(25 * HOUR);
+    expect((await d.e.runPass()).rewalked?.[0]).toMatchObject({ ok: true, rows: 37 });
+  });
+
+  test("orders that leave through the change feed are not a drop: 20 → 3 by the feed, then the walk agrees at once", async () => {
+    const { db, w, c, e } = await shopTablet({ orders: book(20) });
+    c.advance(60_000);
+    for (let i = 4; i <= 20; i += 1) change(w, String(i).padStart(4, "0"), null, c.now() + i);
+    await e.runPass();
+    expect((await heldIds(db)).length).toBe(3);
+    c.advance(25 * HOUR);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: true, rows: 3, removed: 0 });
+  });
+});
+
+describe("a second miss, arriving while the walk for the first is running, is not lost", () => {
+  test("refused again mid-walk (through the engine's own miss flag): the walk succeeds, the flag stays, the next pass walks again", async () => {
+    const { db, w, c, e } = await shopTablet({ ticking: true });
+    const realPage = w.adapter.readScopedKeyPage;
+    const realRow = w.adapter.readScopedRow;
+
+    // The first miss: a change-feed row is refused. That pass walks for it.
+    w.adapter.readScopedRow = async () => { throw denied(); };
+    let during = 0;
+    w.adapter.readScopedKeyPage = async (path, field, value, opts) => {
+      if (opts?.limit === 1) {
+        if (during === 1) throw denied();                     // the access check, refused mid-walk
+        return realPage(path, field, value, opts);
+      }
+      const page = await realPage(path, field, value, opts);
+      if (during === 0) {
+        // While this walk's page is in the air, a second read is refused:
+        // the engine's access check flags the miss itself (markDirty).
+        during = 1;
+        c.advance(5);
+        await e.checkAccess();
+        during = 2;
+      }
+      return page;
+    };
+    c.advance(60_000);
+    change(w, "002", { id: "002", destShop: SHOP, status: "ready" }, c.now());
+    const first = await e.runPass();
+    expect(first.rewalked?.[0]?.ok).toBe(true);
+    const st = await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`);
+    expect(st.dirty).toBe(true);                               // kept: it came in behind the walk
+
+    w.adapter.readScopedRow = realRow;
+    c.advance(60_000);
+    const second = await e.runPass();
+    expect(second.rewalked?.[0]?.ok).toBe(true);               // walked again for it
+    c.advance(60_000);
+    expect((await e.runPass()).rewalked).toBeUndefined();      // and then it is settled
+    expect((await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`)).dirty).toBeUndefined();
+  });
+
+  test("…while ONE miss, with nothing behind it, is settled by the one walk", async () => {
+    const { db, w, c, e } = await shopTablet({ ticking: true });
+    const realRow = w.adapter.readScopedRow;
+    w.adapter.readScopedRow = async () => { throw denied(); };
+    c.advance(60_000);
+    change(w, "002", { id: "002", destShop: SHOP, status: "ready" }, c.now());
+    expect((await e.runPass()).rewalked?.[0]?.ok).toBe(true);
+    expect((await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`)).dirty).toBeUndefined();
+    w.adapter.readScopedRow = realRow;
+    c.advance(60_000);
+    expect((await e.runPass()).rewalked).toBeUndefined();
+  });
+
+  test("the owed walk is not spent when there is no download slot to walk with", async () => {
+    const c = clock(START);
+    const db = await freshMirrorDb();
+    const w = world();
+    const ledger = createDownloadLedger({ now: c.now, storage: sharedStorage() });
+    const e = engineWithAccount(db, w, c, { shop: SHOP }, { downloadLedger: ledger });
+    await e.applyLegScopes();
+    await e.runSetup();
+    while (ledger.remaining("orders") > 0) ledger.consume("orders");
+    const realRow = w.adapter.readScopedRow;
+    w.adapter.readScopedRow = async () => { throw denied(); };
+    c.advance(60_000);
+    change(w, "002", { id: "002", destShop: SHOP, status: "ready" }, c.now());
+    await e.runPass();
+    expect((await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`)).dirtyTried).toBe(false);
+    expect(scopedWalkStarts(w)).toBe(1);
+    w.adapter.readScopedRow = realRow;
+    // A day on the slots are back, and the walk it is still owed happens.
+    c.advance(25 * HOUR);
+    expect((await e.runPass()).rewalked?.[0]?.ok).toBe(true);
+    expect((await db.get(ORDERS.store, "002")).status).toBe("ready");
   });
 });
