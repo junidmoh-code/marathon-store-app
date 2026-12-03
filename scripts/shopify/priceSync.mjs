@@ -27,6 +27,14 @@
 // Every correction is printed to the reconcile log and recorded at
 // /shopify_sync/_priceLog/{pid} (last correction: when, from, to, source).
 //
+// WEBSITE UPLIFT (3 Dec 2026). Selling online costs more than selling in the
+// store (courier, card fees, ads). /shopify_web_uplift/{pid} holds the rands the
+// WEBSITE adds to the app price: Shopify price = retailPrice + uplift. Absent =
+// nothing added. Only this file reads it; nothing writes it but web-price.mjs.
+// The till and POS read /products only, so in-store prices never move, and the
+// uplift rides on top of every later app price edit. The RRP stays derived from
+// the app price alone, so an uplift never inflates it.
+//
 // RRP (13 Nov 2026). Every push also carries the variant's compareAtPrice — the
 // struck-through "RRP" the website shows above the price. It is DERIVED here,
 // at push time, from the same app price (src/utils/shopifyRrp.js: rrpFor) and
@@ -43,6 +51,8 @@ import { clearMarker } from "./inventorySync.mjs";
 import { runBulkQuery } from "./bulkSnapshot.mjs";
 
 export const PRICE_DIRTY_PATH = storeNode("shopify_price_dirty");
+// Per store, like every sibling node: Concrete's own node is empty, so Concrete is unaffected.
+export const WEB_UPLIFT_PATH = storeNode("shopify_web_uplift");
 export const PRICE_LOG_PATH = `${SYNC_PATH}/_priceLog`;
 // Markers drained per tick. Each costs one Shopify read and at most one write.
 export const PRICE_MAX_PER_RUN = 40;
@@ -55,18 +65,31 @@ export const PRICE_BACKSTOP_INTERVAL_MS = 3 * 60 * 60 * 1000;
 export const PRICE_BACKSTOP_MAX_FIXES = 150;
 
 /**
- * The price Shopify must show for this record, as Shopify's decimal string —
+ * The price Shopify must show for this record (app price + website uplift), as
+ * Shopify's decimal string —
  * or null when the record has no usable retail price (then nothing is pushed:
  * a blank or zero retail must never become a R0.00 listing).
  *
  * RETAIL ONLY. stockPrice is the trade price and is never read here.
  */
-export function shopifyPriceFor(product) {
+export function shopifyPriceFor(product, webUplift = 0) {
   if (!product || isPriceRecord(product)) return null;
   const n = Number(product.retailPrice);
   if (!Number.isFinite(n) || n <= 0) return null;
-  return n.toFixed(2);
+  return (n + webUpliftOf(webUplift, n)).toFixed(2);
 }
+
+/**
+ * The uplift in rands, or 0 for anything that is not a sensible one. An uplift
+ * never lowers a price and is never more than the app price itself (a typo).
+ */
+export function webUpliftOf(value, retail) {
+  const u = typeof value === "number" ? value : NaN;
+  return Number.isFinite(u) && u > 0 && u <= Number(retail) ? u : 0;
+}
+
+/** The website uplift stored for one product (null when there is none). */
+export const readWebUplift = async (db, pid) => (await db.ref(`${WEB_UPLIFT_PATH}/${pid}`).get()).val();
 
 const cents = (v) => Math.round(Number(v) * 100);
 
@@ -160,8 +183,9 @@ async function writePrices(graphql, gid, fixes) {
  */
 export async function syncProductPrice(db, graphql, pid, { commit = false, source = "marker", now = () => Date.now(), log = () => {}, beforeWrite = async () => {} } = {}) {
   assertSafeSegment(pid, "productId");
-  const [product, gid, rrpDiscountPct] = await Promise.all([
+  const [product, webUplift, gid, rrpDiscountPct] = await Promise.all([
     db.ref(`products/${pid}`).get().then((s) => s.val()),
+    readWebUplift(db, pid),
     db.ref(`${SYNC_PATH}/${pid}/shopifyProductId`).get().then((s) => s.val()),
     db.ref(`${PUBLISH_PATH}/${pid}/rrpDiscountPct`).get().then((s) => s.val()),
   ]);
@@ -169,7 +193,7 @@ export async function syncProductPrice(db, graphql, pid, { commit = false, sourc
   // A merge loser's price is stale by definition — the survivor carries the
   // product now. Never price a loser's listing (the publish path refuses it too).
   if (product?.mergedInto) return { pid, ok: true, changed: false, why: `merged into ${product.mergedInto}` };
-  const want = shopifyPriceFor(product);
+  const want = shopifyPriceFor(product, webUplift);
   const wantCompareAt = shopifyCompareAtFor(product, { rrpDiscountPct });
   const noRetail = "no retailPrice > 0 on the record — Shopify price left as it is";
   const variants = await readVariants(graphql, gid);
@@ -267,16 +291,17 @@ export async function inBatches(items, width, fn) {
 export async function comparePrices(db, graphql, pids, { snapshot = null, log = () => {} } = {}) {
   const snap = snapshot ?? parsePriceSnapshot(await runBulkQuery(graphql, priceBulkQuery(), { log }));
   return inBatches(pids, 25, async (pid) => {
-    const [retail, trade, gid, rrpDiscountPct] = await Promise.all([
+    const [retail, trade, gid, rrpDiscountPct, webUplift] = await Promise.all([
       db.ref(`products/${pid}/retailPrice`).get().then((s) => s.val()),
       db.ref(`products/${pid}/stockPrice`).get().then((s) => s.val()),
       db.ref(`${SYNC_PATH}/${pid}/shopifyProductId`).get().then((s) => s.val()),
       db.ref(`${PUBLISH_PATH}/${pid}/rrpDiscountPct`).get().then((s) => s.val()),
+      readWebUplift(db, pid),
     ]);
     const variants = gid ? snap.get(gid) ?? null : null;
-    const want = shopifyPriceFor({ retailPrice: retail });
+    const want = shopifyPriceFor({ retailPrice: retail }, webUplift);
     const wantCompareAt = shopifyCompareAtFor({ retailPrice: retail }, { rrpDiscountPct });
-    return { pid, gid, retail, trade, want, wantCompareAt, rrpDiscountPct: rrpDiscountPctOf({ rrpDiscountPct }),
+    return { pid, gid, retail, trade, webUplift, want, wantCompareAt, rrpDiscountPct: rrpDiscountPctOf({ rrpDiscountPct }),
              variants, fixes: variants ? planPriceFix(want, variants, wantCompareAt) : [] };
   });
 }
