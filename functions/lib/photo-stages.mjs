@@ -97,6 +97,26 @@ export function moveStage(p, from, to) {
   stages.splice(to, 0, row);
   return { ...n, stages };
 }
+/** The tiles of the stage sheet, in the order they are shown (3 Dec 2026): tap = on with the next number, tap again = off. */
+export const TILE_ORDER = Object.freeze([STAGE_IRONING, STAGE_GHOST, STAGE_GEMINI]);
+/**
+ * A tile tapped. Off → on: it runs AFTER everything already on (it takes the next number). On → off: it leaves the
+ * run and the numbers after it close up. The order of the others never changes. Pure.
+ */
+export function tapStage(p, stage) {
+  const n = normalizePipeline(p);
+  const row = n.stages.find((s) => s.stage === stage);
+  if (!row) return n;
+  const others = n.stages.filter((s) => s.stage !== stage);
+  const on = others.filter((s) => s.enabled), off = others.filter((s) => !s.enabled);
+  return { ...n, stages: row.enabled ? [...on, ...off, { ...row, enabled: false }] : [...on, { ...row, enabled: true }, ...off] };
+}
+/** The run number of each stage that is on ({ ironing: 1, gemini: 2 }); a stage that is off has none. Pure. */
+export function stageNumbers(p) {
+  const out = {};
+  enabledStages(p).forEach((s, i) => { out[s.stage] = i + 1; });
+  return out;
+}
 /** The pipeline with `stage` switched on/off. Pure. */
 export const setStageEnabled = (p, stage, enabled) => { const n = normalizePipeline(p); return { ...n, stages: n.stages.map((s) => (s.stage === stage ? { ...s, enabled: enabled === true } : s)) }; };
 /** The pipeline with the Gemini row's house style set. Pure. */

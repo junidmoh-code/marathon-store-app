@@ -78,7 +78,7 @@ import CardSlipScreen from "./components/cardrecon/CardSlipScreen";
 import { hasSlipScope } from "./components/cardrecon/slipScope";
 import { usePrefetchSlipTerminals } from "./components/cardrecon/slipTerminals";
 import { newArrivalsApi } from "./components/newArrivals/newArrivalsApi";
-import { useLookAsk } from "./components/shared/LookAsk";
+import { useStageAsk } from "./components/shared/StageAsk";
 import { startLookFor, defaultLookForAll, concreteCapable, MARATHON_ONLY_NOTE, LOOK_LABEL, concretePlateNeed } from "./utils/genLook";
 import { concretePlateStatus } from "./utils/concretePlateStatus";
 import { blackFridayApi } from "./components/blackFriday/blackFridayApi";
@@ -4259,7 +4259,9 @@ function AdminReviewPhotosTab({ products = [] }) {
   const styleArg = house ? { style: "house" } : {};
   // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026): Marathon (the white / house choice above) or Concrete
   // (the fixed plate). A batch asks once.
-  const { ask: askLook, sheet: lookSheet } = useLookAsk({ plateStatus: concretePlateStatus });
+  const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: concretePlateStatus });
+  // THE STAGE SHEET on this screen too (3 Dec 2026): this Generate's photo service runs Gemini alone, so Photoroom's tiles say so.
+  const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
   const [runBusy, setRunBusy] = useState(false);
   const [runMsg, setRunMsg]   = useState(null);
   const [lightbox, setLightbox] = useState(null);
@@ -4342,7 +4344,7 @@ function AdminReviewPhotosTab({ products = [] }) {
     const byId = new Map((products || []).map((p) => [p && p.id, p]));
     // Concrete is clothing only: one question for the batch when it has clothing; the rest go to Marathon.
     const clothIds = ids.filter((id) => concreteCapable(byId.get(id)));
-    const look = clothIds.length ? await askLook({ defaultLook: defaultLookForAll(clothIds.map((id) => byId.get(id) || {})), count: ids.length }) : "marathon";
+    const look = await askLook({ defaultLook: clothIds.length ? defaultLookForAll(clothIds.map((id) => byId.get(id) || {})) : "marathon", count: ids.length, concrete: clothIds.length > 0 });
     if (!look) return;
     const concrete = look === "concrete";
     const concreteIds = concrete ? clothIds : [];
@@ -4488,7 +4490,7 @@ function AdminReviewPhotosTab({ products = [] }) {
     const prod = (products || []).find((p) => p && p.id === row.id) || row;
     // Regenerate starts on the house this proposal was made in; non-clothing goes straight to Marathon.
     const clothing = concreteCapable(prod);
-    const look = clothing ? await askLook({ defaultLook: startLookFor({ ...prod, houseStyle: row.houseStyle || (row.style === "concrete" ? "concrete" : null) }), name: row.name || row.id, need: concretePlateNeed(prod) }) : "marathon";
+    const look = await askLook({ defaultLook: clothing ? startLookFor({ ...prod, houseStyle: row.houseStyle || (row.style === "concrete" ? "concrete" : null) }) : "marathon", name: row.name || row.id, need: concretePlateNeed(prod), concrete: clothing });
     if (!look) return;
     if (!clothing) setRunMsg(`“${row.name || row.id}”: ${MARATHON_ONLY_NOTE}.`);
     setRegenIds(s => new Set(s).add(row.id));
