@@ -224,7 +224,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
           <button type="button" data-testid="stage-cancel" onClick={() => onDone(null)} style={{ flex: "0 0 auto", background: "transparent", color: "rgba(255,255,255,.7)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 12, padding: "0 16px", minHeight: 48, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
           <button type="button" data-testid="stage-go" disabled={!canGo} onClick={go} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "none", fontSize: 16, fontWeight: 800, cursor: canGo ? "pointer" : "default", background: canGo ? BLUE : "rgba(255,255,255,.08)", color: canGo ? "#fff" : "rgba(255,255,255,.4)" }}>
             {/* A TRIAL run says so ON the button (3 Dec 2026: three Generates were trials — six minutes each, no usable photo). */}
-            {waiting || loadingPrefs ? "Checking Photoroom…" : batch > 1 ? `Generate ${batch}` : trialRun ? "Generate TRIAL — can't be used" : "Generate"}
+            {waiting || loadingPrefs ? "Checking Photoroom…" : batch > 1 ? `Generate ${batch}${trialRun ? " — TRIAL" : ""}` : trialRun ? "Generate TRIAL — can't be used" : "Generate"}
           </button>
         </div>
       </div>

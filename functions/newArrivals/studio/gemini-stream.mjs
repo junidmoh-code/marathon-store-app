@@ -206,7 +206,8 @@ export async function streamImage(model, parts, imageConfig, opts = {}) {
     thoughtsUnsupported = String(e.message).slice(0, 300);
     body = requestBody(parts, imageConfig, { includeThoughts: false, temperature: opts.temperature ?? null });
     // The retry gets only what is left of the budget, so the two together stay inside the callable's 540 s.
-    const left = Math.min(timeoutMs, Math.max(30_000, timeoutMs - (Date.now() - t0)));
+    const left = timeoutMs - (Date.now() - t0);
+    if (left <= 0) { const err = new Error(`Gemini ${model} gave no photo within ${Math.round(timeoutMs / 1000)}s`); err.status = 504; throw err; }
     try { state = await once(model, body, { apiKey, fetchImpl, timeoutMs: left, onEvent, ...lim }); }
     catch (e2) {
       if (e2?.name === "AbortError") { const err = new Error(`Gemini ${model} gave no photo within ${Math.round(timeoutMs / 1000)}s`); err.status = 504; err.usage = e2.usage || null; throw err; }

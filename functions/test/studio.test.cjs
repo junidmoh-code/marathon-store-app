@@ -734,7 +734,7 @@ test("THE GUARD (3 Dec 2026): Gemini stopped at three minutes, or at the spend l
   assert.equal(await say(Object.assign(new Error("stopped at the R10 / 3-minute limit — this call had billed about R17.32"), { guard: true })), "No photo — stopped at the R10 / 3-minute limit — this call had billed about R17.32 — no photo was kept; tap Generate to try again.");
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../newArrivals/studio.js"), "utf8");
   assert.match(src, /const RUN_BUDGET_MS = 180_000;/);
-  assert.match(src, /timeoutMs: Math\.max\(20_000, Math\.min\(gemini\.IMAGE_TIMEOUT_MS, msLeft\(\) - afterGeminiMs\)\)/, "Gemini alone or in a chain: never longer than what the run has left");
+  assert.match(src, /timeoutMs: Math\.min\(gemini\.IMAGE_TIMEOUT_MS, modelMsLeft\(\)\)/, "Gemini alone or in a chain: never longer than what the run has left");
 });
 
 test("OpenAI gets the SAME garment finish on a hoodie and the SAME box rule + shoe references on a sneaker — and its request puts the real product first", async () => {

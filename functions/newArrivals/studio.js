@@ -346,6 +346,9 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
   const runUntil = Date.now() + RUN_BUDGET_MS;
   // A stage that comes AFTER Gemini is left time to run: Gemini's own limit is that much shorter.
   const afterGeminiMs = hasGemini && order[order.length - 1] !== stageLib.STAGE_GEMINI ? AFTER_GEMINI_MS : 0;
+  const modelMsLeft = () => msLeft() - afterGeminiMs;
+  // Too little of the run left for the image model (what came before it took too long): not started, said plainly.
+  const modelTimeOrRefuse = () => { if (modelMsLeft() < GEMINI_MIN_MS) { const e = new Error("the steps before it took too long, so the photo was not started — tap Generate again"); e.studioRefusal = true; throw e; } };
   const msLeft = () => runUntil - Date.now();
   // WHICH PHOTOROOM KEY: the sheet's Trial / Live switch. Trial = the sandbox key (free, WATERMARKED); Live = the
   // paid key. The asked mode's own key only — never the other one in its place (Live must not cost money by
@@ -406,13 +409,9 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
         // THE PAUSE SWITCH is read again HERE, at the model-call boundary: a pause flipped while the photo was being
         // prepared stops the call that would have followed.
         image: atModelCall(db, deps.image || (engine === "openai"
-          ? (m, parts, imageConfig, opts) => openai.openaiImage(m, parts, imageConfig, { ...opts, apiKey: deps.openaiKey })
-          // (In a chain Gemini's own time limit is what the run has left; alone it is as it always was.)
-          : (m, parts, imageConfig, opts) => {
-            // Too little of the run left for Gemini (the stages before it took too long): not started, said plainly.
-            if (staged && msLeft() < GEMINI_MIN_MS) { const e = new Error("the stages before it took too long, so Gemini was not started — tap Generate again"); e.studioRefusal = true; throw e; }
-            return gemini.streamImage(m, parts, imageConfig, { ...opts, apiKey: deps.apiKey, timeoutMs: Math.max(20_000, Math.min(gemini.IMAGE_TIMEOUT_MS, msLeft() - afterGeminiMs)) });
-          })),
+          // (Either engine: its own time limit is what the run has left — never more, never topped up.)
+          ? (m, parts, imageConfig, opts) => { modelTimeOrRefuse(); return openai.openaiImage(m, parts, imageConfig, { ...opts, apiKey: deps.openaiKey, timeoutMs: modelMsLeft() }); }
+          : (m, parts, imageConfig, opts) => { modelTimeOrRefuse(); return gemini.streamImage(m, parts, imageConfig, { ...opts, apiKey: deps.apiKey, timeoutMs: Math.min(gemini.IMAGE_TIMEOUT_MS, modelMsLeft()) }); })),
         upload: (p, buf, mime) => uploadImmutable(bucket, p, buf, mime),
         now,
         log: (m) => console.warn(`newArrivalsStudio: ${pid} — ${m}`),
@@ -489,6 +488,8 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
   if (hasGemini && res.trace?.streamCutShort) {
     const floor = record.generationCost({ model, usage: null, prices, fx: fxAt, imageSize: (deps.generation || generation).imageSize });
     if (!(Number(cost.zar) >= floor.zar)) Object.assign(cost, floor);
+    // The closing bill was never read (we closed the call): whatever was read is an ESTIMATE, and is marked as one.
+    cost.estimated = true;
   }
   // Photoroom's part: each call that returned a photo, at its rough list price — an estimate, marked as one.
   if (trial) { res.trial = true; }

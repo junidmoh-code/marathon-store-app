@@ -205,6 +205,13 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
   await keepFailedCost(res.wastedUsages || []);
   const at = now();
   const cost = record.generationCost({ model, usage: res.usage, prices: e.prices, fx: await fxAt(at), imageSize: e.generation.imageSize });
+  // A call WE closed (gemini-stream: one photo per call) never sent its closing bill: never below one photo at list
+  // price, and marked as an estimate.
+  if (res.trace?.streamCutShort) {
+    const floor = record.generationCost({ model, usage: null, prices: e.prices, fx: await fxAt(at), imageSize: e.generation.imageSize });
+    if (!(Number(cost.zar) >= floor.zar)) Object.assign(cost, floor);
+    cost.estimated = true;
+  }
   const gen = {
     url: res.generated.url, path: res.generated.path || null, at, model, imageSize: e.generation.imageSize, kind,
     pipeline: "shared", finish: studio.SHARED_FINISH, ...(res.look ? { look: res.look } : {}),
@@ -239,7 +246,7 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
     throw new HttpsError("internal", `No photo — the photo was made (${res.generated.path}) but could not be put on the card. It was charged; tap Generate to make another.`);
   }
   await db.ref(`${core.ROOT}/decisions`).push().set({ at: t0, by: uid || null, action: "generate", pid, genId, kind }).catch(() => {});
-  return { ok: true, pid, genId, kind, url: gen.url, costZar: gen.costZar || null, width: gen.width || null, height: gen.height || null, mime: gen.mime || null, ...(source ? { fromSrc: source.id } : {}), ...(keepChoice ? { keptApproved: true } : {}) };
+  return { ok: true, pid, genId, kind, url: gen.url, costZar: gen.costZar || null, costEstimated: gen.costEstimated === true, width: gen.width || null, height: gen.height || null, mime: gen.mime || null, ...(source ? { fromSrc: source.id } : {}), ...(keepChoice ? { keptApproved: true } : {}) };
 }
 
 const bfGenerateFn = onCall(
