@@ -51,6 +51,7 @@ import { createRequire } from "module";
 import { graphql } from "./client.mjs";
 import { encodeSizeKey, stockSizeKey, assertSafeSegment } from "../../src/utils/sizeKey.js";
 import { isPriceRecord } from "../../src/utils/productCategory.js";
+import { readPriceLooksWrong } from "../../functions/lib/price-sanity.mjs";
 import { sortSizes, displaySizeName, findSizeCollisions } from "./sizeOrder.mjs";
 import { cleanTitleFor, isTriggerFree, triggersInText } from "../../src/utils/shopifyTriggers.js";
 import {
@@ -795,6 +796,10 @@ for (const { pid, want } of capped) {
     const product = (await db.ref(`products/${pid}`).get()).val();
     if (!product) { await refuse(pid, "no /products record"); continue; }
     if (product.mergedInto) { await refuse(pid, `record merged into ${product.mergedInto} — publish the survivor`); continue; }
+    // A price that looks wrong WAITS, it is not refused (a refusal needs a person to publish again): the intent stays,
+    // the product is looked at again every tick and goes live by itself once the price is fixed.
+    const wrongPrice = await readPriceLooksWrong(async (p) => (await db.ref(p).get()).val(), pid, product);
+    if (wrongPrice) { console.error(`  ⏸ ${pid} WAITS: ${wrongPrice}`); results.push({ pid, ok: false, waiting: true, why: wrongPrice }); continue; }
     // CONCRETE: only a product Junid marked listOnConcrete may go on the
     // Concrete store. Checked here, at apply time, for the same reason as the
     // price-record refusal below — an intent written any other way must not
@@ -2063,5 +2068,5 @@ console.log("\n══ RECONCILE REPORT ══");
 for (const r of results) {
   console.log(r.ok ? `✓ ${r.pid}: ${r.note}` : `✗ ${r.pid}: ${r.why}`);
 }
-const failed = results.filter((r) => !r.ok).length;
+const failed = results.filter((r) => !r.ok && !r.waiting).length; // waiting on a price fix is not a failed tick
 process.exit(failed ? 1 : 0);

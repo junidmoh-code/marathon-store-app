@@ -35,6 +35,7 @@
 // PAGED: 30 at a time through the indexed list callable ("Load more"). Reads
 // and writes ONLY through `api` (newArrivalsApi.js), so this file has no
 // Firebase import and renders in tests with a fake api.
+import PriceFlag from "../admin/PriceFlag";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FONT, BG, GLASS, BLUE_L, GREEN, GRAY, bGreen, bGray, bBlue, tabOn, tabOff } from "../stock/ui";
@@ -268,6 +269,7 @@ function PriceFields({ item, onSavePrices, needNote }) {
         <button disabled={!changed} onClick={() => onSavePrices(item, drafts)} style={{ ...bBlue, padding: "12px 16px", opacity: changed ? 1 : 0.4 }}>Save</button>
       </div>
       <div style={{ color: GRAY, fontSize: 10, marginTop: 4 }}>Stock price posts to the WhatsApp groups · retail is for the shops and the website</div>
+      <PriceFlag pid={item.pid} categoryKey={p.categoryKey} stockPrice={stock} retailPrice={retail} />
       {needNote && <div data-testid="approve-note" style={{ color: INK, fontSize: 12, marginTop: 4 }}>add stock price first</div>}
     </div>
   );

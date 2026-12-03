@@ -164,6 +164,26 @@ describe("syncProductPrice", () => {
       fromCompareAt: "none", toCompareAt: "2099.00" });
     expect(shop.products[GID].map((v) => v.compareAtPrice)).toEqual(["2099.00", "2099.00"]);
   });
+  it("a price that looks wrong never reaches the website; the fixed one does (Junid, 3 Dec 2026)", async () => {
+    const s = travis(); Object.assign(s.products.p1778140291773, { categoryKey: "t-shirts", stockPrice: 650, retailPrice: 750 });
+    const { db, store } = fakeDb(s);
+    const shop = fakeShop({ [GID]: [{ id: "v6", price: "350.00" }] });
+    const no = await syncProductPrice(db, shop.graphql, "p1778140291773", { commit: true, now: async () => 1 });
+    expect(no).toMatchObject({ ok: false, changed: false });
+    expect(no.why).toMatch(/price looks wrong/);
+    expect(shop.writes).toHaveLength(0);
+    Object.assign(store.products.p1778140291773, { stockPrice: 300, retailPrice: 400 });
+    expect(await syncProductPrice(db, shop.graphql, "p1778140291773", { commit: true, now: async () => 2 })).toMatchObject({ changed: true, to: "400.00" });
+  });
+  it("the publisher waits (never refuses, never publishes) while the price looks wrong, and looks again every tick", () => {
+    const src = readFileSync(new URL("./reconcile.mjs", import.meta.url), "utf8");
+    const gate = src.search(/if \(wrongPrice\) \{[^\n]*results\.push\(\{ pid, ok: false, waiting: true[^\n]*continue; \}/);
+    expect(gate).toBeGreaterThan(0);
+    expect(gate).toBeLessThan(src.indexOf("productSet(synchronous"));
+    // Carried to the next tick (not blocked), and not counted as a failed tick.
+    expect(src).toContain("results.filter((r) => !r.ok && !r.blocked).map((r) => r.pid)");
+    expect(src).toContain("results.filter((r) => !r.ok && !r.waiting).length");
+  });
   it("a publish with no RRP yet gets one; a second run writes nothing (converges)", async () => {
     const { db } = fakeDb(travis());
     const shop = fakeShop({ [GID]: [{ id: "v6", price: "700.00" }] });
