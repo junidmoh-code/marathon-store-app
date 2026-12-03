@@ -10,13 +10,14 @@
 // is blocked — with what is missing — while that plate is not approved. This sheet replaces the Marathon / Concrete
 // chooser (LookAsk.jsx) wherever the pipeline runs.
 //
-// It opens as he left it: his last toggles and order (stagesApi — this device at once, the server behind it).
+// EVERY sheet opens on Gemini alone (Junid, 3 Dec 2026): Ironing and Ghost are off until tapped, for that one
+// Generate; nothing is remembered. (stagesApi is asked only whether Photoroom is connected, and the month's count.)
 // Photoroom's rows say "Photoroom not connected" and stay off until its key is set on the server.
 //
 //   const { ask, sheet } = useStageAsk({ plateStatus, stagesApi });
 //   const pick = await ask({ defaultLook, name, need, concrete });   // { look, pipeline } | null (cancelled)
 //   … render {sheet} once in the screen.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { LOOKS, LOOK_LABEL, lookOf, concreteBlockFor, PLATE_LABEL } from "../../utils/genLook";
 import {
   STARTING_PIPELINE, STAGE_GEMINI, STAGE_LABEL, PHOTOROOM_STAGES, PHOTOROOM_MODES, MODE_LABEL, MODE_TRIAL, MODE_LIVE, TRIAL_MONTHLY_LIMIT,
@@ -28,7 +29,7 @@ const BLUE = "#4A7FFF";
 const DIM = "rgba(255,255,255,.55)";
 // The tiles' own short names (the summary line and the log keep the full ones).
 const TILE_LABEL = { [STAGE_IRONING]: "Photoroom Ironing", [STAGE_GHOST]: "Photoroom Ghost", [STAGE_GEMINI]: "Gemini" };
-// Where Photoroom cannot run (a screen whose photo service has no stages): only Gemini, and the layout he keeps is untouched.
+// Where Photoroom cannot run (a screen whose photo service has no stages): only Gemini.
 const GEMINI_ONLY = { v: 1, mode: MODE_TRIAL, stages: [{ stage: STAGE_GEMINI, enabled: true }, { stage: STAGE_IRONING, enabled: false }, { stage: STAGE_GHOST, enabled: false }] };
 
 /** The Photoroom key that will be used: the chosen one when it is set, else the only one that is; null with neither. Pure. */
@@ -49,10 +50,9 @@ export function effectivePipeline(config, { modes, style }) {
 export function StageSheet({ defaultLook, name = null, need = null, concrete = true, photoroom = true, count: batch = 1, plateStatus = null, stagesApi: givenApi = null, onDone }) {
   // photoroom === false: this Generate's photo service runs Gemini alone — Photoroom's tiles are shown, and say so.
   const stagesApi = photoroom ? givenApi : null;
-  // His last pipeline on this device (else the starting layout: Ironing → Gemini, Ghost off, Trial); the server's copy fills in a new device.
-  const local = useMemo(() => { try { return stagesApi?.local?.() || null; } catch { return null; } }, [stagesApi]);
-  const [config, setConfig] = useState(() => normalizePipeline(photoroom ? local || STARTING_PIPELINE : GEMINI_ONLY));
-  const touched = useRef(false);
+  // EVERY SHEET OPENS ON GEMINI ALONE (Junid, 3 Dec 2026): Ironing and Ghost are off until he taps them, for this
+  // one Generate only — nothing is remembered from the last sheet, on this device or on the server.
+  const [config, setConfig] = useState(() => normalizePipeline(photoroom ? STARTING_PIPELINE : GEMINI_ONLY));
   const [status, setStatus] = useState(undefined);   // undefined = checking Photoroom; { connected }
   const [plates, setPlates] = useState(undefined);   // undefined = checking, null = unknown
   const [style, setStyle] = useState(concrete ? lookOf(defaultLook) : "marathon");
@@ -66,12 +66,11 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
         if (!alive) return;
         const modes = { trial: s?.modes?.trial === true, live: s?.modes?.live === true };
         setStatus({ connected: modes.trial || modes.live, modes, usage: s?.usage || null });
-        if (photoroom && !local && !touched.current && s?.config) setConfig(normalizePipeline(s.config));
       },
       () => { if (alive) setStatus(none); },
     );
     return () => { alive = false; };
-  }, [stagesApi, local]);
+  }, [stagesApi]);
   useEffect(() => {
     let alive = true;
     if (!concrete || typeof plateStatus !== "function") { setPlates(null); return undefined; }
@@ -87,11 +86,8 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
   useEffect(() => { if (concreteBlocked && style === "concrete") setStyle("marathon"); }, [concreteBlocked, style]);
 
   const connected = status ? status.connected : undefined;
-  // A new device (nothing kept here yet): his saved layout is on its way — the rows wait for it rather than let a
-  // tap on the starting layout overwrite what he saved.
-  const loadingPrefs = photoroom && !local && status === undefined;
   // (An updater, so two quick taps each build on the one before — never on the same stale layout.)
-  const change = (fn) => { if (loadingPrefs) return; touched.current = true; setConfig((c) => fn(c)); };
+  const change = (fn) => setConfig((c) => fn(c));
 
   // A MODAL sheet for the keyboard too: focus moves in on open and stays in, Escape closes, focus goes back after.
   const panel = useRef(null);
@@ -122,13 +118,12 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
   const count = enabledStages(run).length;
   // Photoroom switched on but its answer not in yet: wait for it rather than silently dropping those stages.
   const waiting = connected === undefined && rows.some((s) => s.enabled && PHOTOROOM_STAGES.includes(s.stage));
-  const canGo = count > 0 && !waiting && !loadingPrefs && !(checkingPlates && style === "concrete");
+  const canGo = count > 0 && !waiting && !(checkingPlates && style === "concrete");
 
   const go = () => {
     if (!canGo) return;
     // Kept as he left it — HIS toggles and order (not what could run just now: a moment with Photoroom unreachable
     // must not wipe his Photoroom rows). The house style is the product's own each time, so it is not kept.
-    try { if (photoroom) stagesApi?.save?.(config); } catch { /* keeping it never blocks the photo */ }
     onDone({ look: style, pipeline: run });
   };
 
@@ -214,7 +209,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
         )}
         {trialRun && (
           <div data-testid="stage-trial-note" style={{ fontSize: 12, color: "#FBBF24", marginTop: 8 }}>
-            Trial — for judging only. Photoroom's watermark is on its photos; the result can't be used on a product.
+            Trial key: Photoroom prints its watermark on its own stage photos. With Gemini after it, Gemini removes it.
           </div>
         )}
         <div data-testid="stage-summary" style={{ fontSize: 13, fontWeight: 700, marginTop: 10, color: count ? "#fff" : "#FBBF24", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -224,7 +219,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
           <button type="button" data-testid="stage-cancel" onClick={() => onDone(null)} style={{ flex: "0 0 auto", background: "transparent", color: "rgba(255,255,255,.7)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 12, padding: "0 16px", minHeight: 48, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
           <button type="button" data-testid="stage-go" disabled={!canGo} onClick={go} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "none", fontSize: 16, fontWeight: 800, cursor: canGo ? "pointer" : "default", background: canGo ? BLUE : "rgba(255,255,255,.08)", color: canGo ? "#fff" : "rgba(255,255,255,.4)" }}>
             {/* A TRIAL run says so ON the button (3 Dec 2026: three Generates were trials — six minutes each, no usable photo). */}
-            {waiting || loadingPrefs ? "Checking Photoroom…" : batch > 1 ? `Generate ${batch}${trialRun ? " — TRIAL" : ""}` : trialRun ? "Generate TRIAL — can't be used" : "Generate"}
+            {waiting ? "Checking Photoroom…" : batch > 1 ? `Generate ${batch}` : "Generate"}
           </button>
         </div>
       </div>

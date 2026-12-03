@@ -254,14 +254,7 @@ async function release(db, pid, claimAt, nowMs, reason, { aiRejected = false, fi
 function landed(cur, { genId, gen, res, at, claimAt }) {
   const generations = { ...(cur.generations || {}), [genId]: gen };
   const mine = !!cur.generateRequest && cur.generateRequest.at === claimAt && core.SELECT_LANES.includes(cur.status);
-  // A TRIAL photo (Photoroom's sandbox key — watermarked, for judging only; Junid, 2 Dec 2026) is NEVER the item's
-  // photo: it is only added to the generations, where it can be looked at and compared. The main photo, the lane
-  // and any approval stay exactly as they were; this run's claim is given back.
-  if (gen && gen.trial === true) {
-    const next = { ...cur, generations };
-    if (mine) { delete next.generateRequest; next.lastAttempt = { at, trial: true, genId, generatedUrl: res.generated.url }; }
-    return { next, mine: false };
-  }
+  // (A photo made on Photoroom's Trial key lands like any other — Junid, 3 Dec 2026: it is his to use or not.)
   if (!mine) return { next: { ...cur, generations }, mine: false };
   const n = (Number(cur.attempts) || 0) + 1;
   const next = {
@@ -578,8 +571,6 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
     ok: true, pid, genId, code, seconds: Math.round((now() - t0) / 100) / 10, costZar: cost.zar, costEstimated: cost.estimated,
     // Not this run's item any more (skipped, or Junid moved on): the photo was added to it, nothing else changed.
     ...(out.mine ? {} : { addedOnly: true }),
-    // TRIAL (the sandbox key): kept beside the item to look at — never its photo, never usable.
-    ...(trial ? { trial: true } : {}),
     item: { ...core.cardItem(final), ...core.sourceFields(pid, final, liveProduct) },
   };
 }

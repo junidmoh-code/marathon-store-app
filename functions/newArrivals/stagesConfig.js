@@ -56,6 +56,8 @@ async function stagesConfig(db, { action, config } = {}, uid, { photoroomKeys = 
   const usage = { month, trial: Math.max(0, Number(u.trial) || 0), live: Math.max(0, Number(u.live) || 0), trialLimit: TRIAL_MONTHLY_LIMIT };
   const last = mine.val() && mine.val().config;
   const source = last ? "last" : def.val() ? "default" : "builtin";
+  // (`config` is his last-used layout, kept for the record. The sheet no longer starts from it: every sheet opens
+  // on Gemini alone — Junid, 3 Dec 2026.)
   return { connected, modes, usage, config: normalizePipeline(last || def.val() || STARTING_PIPELINE), source };
 }
 

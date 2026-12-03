@@ -185,8 +185,21 @@ export function canPick(item, gen) {
 }
 // TRIAL (Junid, 2 Dec 2026): a photo made with Photoroom's sandbox key is watermarked — for judging only. It is
 // shown with its badge and can never be picked, loved, approved or posted (the server refuses it too).
-/** Is this generation a TRIAL one? Pure. */
-export const isTrial = (gen) => gen?.trial === true;
+// REVERSED (Junid, 3 Dec 2026): a photo made on the Trial key is a photo like any other — shown with the item's
+// other photos, usable, approvable. Nothing is hidden or locked for being a trial.
+/** Is this generation LOCKED as a trial one? Never, since 3 Dec 2026. Pure. */
+export const isTrial = () => false;
+/**
+ * Every photo of ONE generation, for the full-screen viewer: each stage's photo in the order run (the last is the
+ * generation's own photo), or just its photo when it was Gemini alone. Pure. → [{ url, label }]
+ */
+export function viewerPhotosOf(gen, labelOf = (s) => s) {
+  if (!gen) return [];
+  const st = Array.isArray(gen.stages) ? gen.stages.filter((s) => s && s.url && s.stage) : [];
+  const out = st.map((s, i) => ({ url: String(s.url), label: `${i + 1}. ${labelOf(String(s.stage))}${i === st.length - 1 ? " · final" : ""}` }));
+  if (gen.url && !out.some((x) => x.url === gen.url)) out.push({ url: String(gen.url), label: "Final photo" });
+  return out;
+}
 /** The item's TRIAL photos, newest first. Pure. */
 export const trialGensOf = (item) => generationsOf(item).filter((g) => isTrial(g) && g.url);
 /** "Use this one" is shown but waits while a new photo is being generated. Pure. */
@@ -274,9 +287,10 @@ export const isLoved = (gen) => gen?.loved === true;
 
 /** The generation shown big: currentGen, else the newest. Pure. */
 export function currentGenId(item) {
-  // (A TRIAL photo is never the one shown big.)
-  const gens = generationsOf(item).filter((g) => !isTrial(g));
-  const cur = gens.find((g) => g.genId === item?.currentGen) || gens[0];
+  // (A photo made on the Trial key BEFORE 3 Dec 2026 was never made the item's photo by the server: it is not shown
+  // big by default — it is in the strip with "Use this one", which makes it the item's photo for real.)
+  const gens = generationsOf(item);
+  const cur = gens.find((g) => g.genId === item?.currentGen) || gens.find((g) => g.trial !== true);
   return cur ? cur.genId : null;
 }
 
