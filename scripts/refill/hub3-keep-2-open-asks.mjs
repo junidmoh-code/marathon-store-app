@@ -11,7 +11,7 @@ import { homedir } from "os";
 import { join } from "path";
 import { adminRequire } from "../adminRequire.mjs";
 const require = createRequire(import.meta.url);
-const admin = adminRequire(import.meta.url)("firebase-admin");
+const admin = adminRequire(new URL("../adminRequire.mjs", import.meta.url).href)("firebase-admin");
 admin.initializeApp({ credential: admin.credential.applicationDefault(), databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
 const { planHub3Trim } = require("../lib/hub3KeepTrim.cjs");
 const { _applyResizes, _closeRequestTxn } = require("../../functions/refill-scan.cjs");
