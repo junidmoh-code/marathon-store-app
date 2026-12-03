@@ -6,17 +6,19 @@ import { ref, onValue } from "firebase/database";
 import { database } from "../../firebase";
 import { priceLooksWrong, PRICE_CEILINGS_PATH } from "../../../functions/lib/price-sanity.mjs";
 
-// One live read of the (tiny) ceilings node, shared by every flag on screen.
-let ceilings = null, stop = null;
+// One live read of the two small nodes (ceilings, specials), shared by every flag on screen.
+const PATHS = { ceilings: PRICE_CEILINGS_PATH, specials: "specials" };
+let now = {}, stop = null;
 const listeners = new Set();
-function useCeilings() {
-  const [v, setV] = useState(ceilings);
+function useRules() {
+  const [v, setV] = useState(now);
   useEffect(() => {
     listeners.add(setV);
-    setV(ceilings);
+    setV(now);
     if (!stop) {
-      stop = onValue(ref(database, PRICE_CEILINGS_PATH),
-        (s) => { ceilings = s.val(); listeners.forEach((f) => f(ceilings)); }, () => { stop = null; });
+      const offs = Object.entries(PATHS).map(([k, path]) => onValue(ref(database, path),
+        (s) => { now = { ...now, [k]: s.val() }; listeners.forEach((f) => f(now)); }, () => {}));
+      stop = () => offs.forEach((off) => off());
     }
     return () => {
       listeners.delete(setV);
@@ -26,8 +28,9 @@ function useCeilings() {
   return v;
 }
 
-export default function PriceFlag({ categoryKey, stockPrice, retailPrice }) {
-  const why = priceLooksWrong({ categoryKey, stockPrice, retailPrice }, useCeilings());
+export default function PriceFlag({ pid = null, categoryKey, stockPrice, retailPrice }) {
+  const { ceilings, specials } = useRules();
+  const why = priceLooksWrong({ categoryKey, stockPrice, retailPrice }, ceilings, pid && specials?.[pid]?.wasPrice);
   if (!why) return null;
   return (
     <div role="alert" style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: "#F87171", overflowWrap: "anywhere" }}>

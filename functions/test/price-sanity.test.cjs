@@ -31,6 +31,13 @@ test("the ceilings come from /settings/priceCeilings: changed, added, or switche
   assert.match(w(WRONG, { caps: 400 }), /R500/, "a category the node does not name keeps its seed");
 });
 
+test("on special, the normal price is judged: a special below the stock price is fine, a wrong normal price is not", async () => {
+  const { readPriceLooksWrong } = await rule;
+  const ask = (wasPrice, stockPrice) => { const db = makeFakeDb({ products: { [PID]: { ...RIGHT, stockPrice, retailPrice: 280 } }, specials: { [PID]: { wasPrice } } }); return readPriceLooksWrong(async (p) => (await db.ref(p).once("value")).val(), PID); };
+  assert.equal(await ask(350, 300), null);
+  assert.match(await ask(750, 250), /R750/);
+});
+
 const naDb = (product) => makeFakeDb({
   products: { [PID]: product },
   new_arrivals: { items: { [PID]: { pid: PID, status: "ready", enqueuedAt: NOW, statusAt: NOW, generatedUrl: "https://x/g.jpg" } }, by_status: { ready: { [PID]: NOW } } },

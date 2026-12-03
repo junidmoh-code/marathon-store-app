@@ -411,7 +411,7 @@ function PriceEditModal({ product, getCurrent, onSpecial, onClose, onSaved }) {
         <input type="number" inputMode="decimal" min="0" step="0.01" value={retailDraft} onChange={(e) => setRetailDraft(e.target.value)} disabled={saving}
           onKeyDown={(e) => { if (e.key === "Enter") save(); }} aria-label="Retail price"
           style={{ ...INPUT, width: "100%", boxSizing: "border-box", marginBottom: 10 }} />
-        <div style={{ marginBottom: 10 }}><PriceFlag categoryKey={product.categoryKey} stockPrice={stockDraft} retailPrice={retailDraft} /></div>
+        <div style={{ marginBottom: 10 }}><PriceFlag pid={product.id} categoryKey={product.categoryKey} stockPrice={stockDraft} retailPrice={retailDraft} /></div>
         {err && <div style={{ fontSize: 11.5, color: RED, marginBottom: 10, overflowWrap: "anywhere" }}>{err}</div>}
         <div style={{ display: "flex", gap: 8 }}>
           <button onClick={onClose} disabled={saving}

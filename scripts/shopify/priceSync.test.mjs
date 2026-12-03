@@ -177,7 +177,7 @@ describe("syncProductPrice", () => {
   });
   it("the publisher refuses to publish while the price looks wrong", () => {
     const src = readFileSync(new URL("./reconcile.mjs", import.meta.url), "utf8");
-    expect(src).toMatch(/const wrongPrice = priceLooksWrong\(product, [^\n]+\n\s+if \(wrongPrice\) problems\.push\(wrongPrice\);/);
+    expect(src).toMatch(/const wrongPrice = await readPriceLooksWrong\([^\n]+\n\s+if \(wrongPrice\) problems\.push\(wrongPrice\);/);
   });
   it("a publish with no RRP yet gets one; a second run writes nothing (converges)", async () => {
     const { db } = fakeDb(travis());

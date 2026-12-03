@@ -25,20 +25,23 @@ export function ceilingFor(categoryKey, ceilings) {
   return price(own);
 }
 
-/** Why this product's price looks wrong, in words for staff, or null. Pure. */
-export function priceLooksWrong(product, ceilings = null) {
+/**
+ * Why this product's price looks wrong, in words for staff, or null. Pure.
+ * wasPrice: on special, retailPrice IS the special price; the normal one is at /specials/{pid}/wasPrice and is judged.
+ */
+export function priceLooksWrong(product, ceilings = null, wasPrice = null) {
   if (!product) return null;
-  const stock = price(product.stockPrice), retail = price(product.retailPrice);
+  const stock = price(product.stockPrice), retail = price(wasPrice) ?? price(product.retailPrice);
   if (stock !== null && retail !== null && stock > retail) return `price looks wrong: stock price R${stock} is above retail price R${retail}`;
   const max = ceilingFor(product.categoryKey, ceilings);
   if (max !== null && retail !== null && retail > max) return `price looks wrong: retail price R${retail} is above the R${max} limit for this category`;
   return null;
 }
 
-/** The same answer read live: three keyed scalars and the small ceilings node. `read(path)` → value. */
+/** The same answer read live: four keyed scalars and the small ceilings node. `read(path)` → value. */
 export async function readPriceLooksWrong(read, pid) {
-  const [stockPrice, retailPrice, categoryKey, ceilings] = await Promise.all([
-    read(`products/${pid}/stockPrice`), read(`products/${pid}/retailPrice`), read(`products/${pid}/categoryKey`), read(PRICE_CEILINGS_PATH),
+  const [stockPrice, retailPrice, categoryKey, ceilings, wasPrice] = await Promise.all([
+    read(`products/${pid}/stockPrice`), read(`products/${pid}/retailPrice`), read(`products/${pid}/categoryKey`), read(PRICE_CEILINGS_PATH), read(`specials/${pid}/wasPrice`),
   ]);
-  return priceLooksWrong({ stockPrice, retailPrice, categoryKey }, ceilings);
+  return priceLooksWrong({ stockPrice, retailPrice, categoryKey }, ceilings, wasPrice);
 }

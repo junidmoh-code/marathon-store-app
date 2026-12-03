@@ -51,7 +51,7 @@ import { createRequire } from "module";
 import { graphql } from "./client.mjs";
 import { encodeSizeKey, stockSizeKey, assertSafeSegment } from "../../src/utils/sizeKey.js";
 import { isPriceRecord } from "../../src/utils/productCategory.js";
-import { priceLooksWrong, PRICE_CEILINGS_PATH } from "../../functions/lib/price-sanity.mjs";
+import { readPriceLooksWrong } from "../../functions/lib/price-sanity.mjs";
 import { sortSizes, displaySizeName, findSizeCollisions } from "./sizeOrder.mjs";
 import { cleanTitleFor, isTriggerFree, triggersInText } from "../../src/utils/shopifyTriggers.js";
 import {
@@ -897,7 +897,7 @@ for (const { pid, want } of capped) {
 
     const problems = [];
     if (shopifyPriceFor(product) == null) problems.push("no retailPrice > 0");
-    const wrongPrice = priceLooksWrong(product, (await db.ref(PRICE_CEILINGS_PATH).get()).val());
+    const wrongPrice = await readPriceLooksWrong(async (p) => (await db.ref(p).get()).val(), pid);
     if (wrongPrice) problems.push(wrongPrice);
     const sizes = Array.isArray(product.sizes) && product.sizes.length ? sortSizes(product.sizes) : null;
     if (!sizes) problems.push("no sizes array");

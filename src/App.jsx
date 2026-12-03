@@ -6049,7 +6049,7 @@ function MissingPricesTab({ products = [] }) {
                 </div>
               )}
             </div>
-            <PriceFlag categoryKey={editProduct.categoryKey} stockPrice={costDraft} retailPrice={retailDraft} />
+            <PriceFlag pid={editProduct.id} categoryKey={editProduct.categoryKey} stockPrice={costDraft} retailPrice={retailDraft} />
             <div style={{ display: "flex", gap: 8 }}>
               <button onClick={savePrice} disabled={saving}
                 style={{ flex: 1, background: "#4A7FFF", color: "#fff", border: "none", borderRadius: 8, padding: "10px", fontSize: 13, fontWeight: 700, cursor: saving ? "default" : "pointer", opacity: saving ? 0.6 : 1 }}>
@@ -8699,7 +8699,7 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
                    style={{ width:"100%", background:"transparent", border:"none", outline:"none", color:"#fff", fontSize:17, fontWeight:500, padding:0, fontFamily:"inherit" }}/>
           </div>
         </div>
-        <div style={{ padding:"0 16px" }}><PriceFlag categoryKey={product.categoryKey} stockPrice={stockPriceDraft} retailPrice={retailPriceDraft} /></div>
+        <div style={{ padding:"0 16px" }}><PriceFlag pid={product.id} categoryKey={product.categoryKey} stockPrice={stockPriceDraft} retailPrice={retailPriceDraft} /></div>
         {/* Shoebox option — sneakers only; clothing never ships with one. */}
         {!isClothing && (
         <div onClick={toggleShoebox}

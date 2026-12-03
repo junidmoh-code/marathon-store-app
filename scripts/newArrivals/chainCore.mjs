@@ -25,7 +25,7 @@ import sourcePhoto from "../../functions/newArrivals/sourcePhoto.cjs";
 import { setShopifyPrimaryPhoto } from "../../src/components/shopify/primaryPhotoCore.js";
 import { isHandleCollision } from "../../src/utils/visionNaming.js";
 import { handleFromName } from "../../src/utils/shopifyHandle.js";
-import { priceLooksWrong, PRICE_CEILINGS_PATH } from "../../functions/lib/price-sanity.mjs";
+import { readPriceLooksWrong } from "../../functions/lib/price-sanity.mjs";
 
 // A TAKEN WEB ADDRESS FIXES ITSELF (Junid, 30 Nov 2026): when the reconciler refuses the name because its web
 // address already belongs to another listing, the chain asks the store's namer (vision-name.mjs, told which name
@@ -247,7 +247,7 @@ export async function advance(pid, deps) {
     // once a retail price exists — no Retry, no regeneration, no second post.
     // A price that looks wrong (functions/lib/price-sanity.mjs) waits the same way until it is fixed.
     const waitFor = !(Number(product.retailPrice) > 0) ? "retail price"
-      : priceLooksWrong(product, (await db.ref(PRICE_CEILINGS_PATH).once("value")).val());
+      : await readPriceLooksWrong(async (p) => (await db.ref(p).once("value")).val(), pid);
     if (waitFor) {
       if (item.chain?.waiting?.for !== waitFor) await db.ref(`${ITEMS}/${pid}/chain/waiting`).set({ for: waitFor, at: await deps.now() });
       return { pid, outcome: "waiting", step: "retail-price" };
