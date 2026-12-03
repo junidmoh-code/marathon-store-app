@@ -36,6 +36,7 @@
 // and writes ONLY through `api` (newArrivalsApi.js), so this file has no
 // Firebase import and renders in tests with a fake api.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { FONT, BG, GLASS, BLUE_L, GREEN, GRAY, bGreen, bGray, bBlue, tabOn, tabOff } from "../stock/ui";
 import { useStageAsk } from "../shared/StageAsk";
 import { startLookFor, concreteCapable, lastHouseOf, concretePlateNeed } from "../../utils/genLook";
@@ -119,16 +120,16 @@ function PhotoViewer({ photos, start = 0, title = null, onClose }) {
   const p = photos[i];
   if (!p) return null;
   const nav = { position: "absolute", top: "50%", transform: "translateY(-50%)", width: 48, height: 64, border: "none", borderRadius: 12, background: "rgba(0,0,0,.55)", color: "#fff", fontSize: 30, cursor: "pointer" };
-  return (
+  const view = (
     <div ref={box} data-testid="photo-viewer" role="dialog" aria-modal="true" aria-label={title || "Photo"} onClick={onClose}
       onTouchStart={(e) => { touch.current = e.touches[0]?.clientX ?? null; }}
       onTouchEnd={(e) => { const x0 = touch.current; touch.current = null; const x1 = e.changedTouches[0]?.clientX; if (x0 == null || x1 == null || photos.length < 2) return; if (x1 - x0 > 50) go(-1); else if (x0 - x1 > 50) go(1); }}
-      style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(0,0,0,.96)", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+      style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(0,0,0,.96)", fontFamily: FONT, display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
       <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", color: "#fff" }}>
         <div data-testid="photo-viewer-label" style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {[title, p.label, photos.length > 1 ? `${i + 1} of ${photos.length}` : null].filter(Boolean).join(" · ")}
         </div>
-        <button type="button" ref={closeBtn} data-testid="photo-viewer-close" aria-label="Close" onClick={onClose} style={{ minWidth: 48, minHeight: 44, border: "none", borderRadius: 10, background: "rgba(255,255,255,.14)", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Close</button>
+        <button type="button" ref={closeBtn} data-testid="photo-viewer-close" aria-label="Close" onClick={onClose} style={{ minWidth: 48, minHeight: 44, border: "none", borderRadius: 10, background: "rgba(255,255,255,.14)", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>Close</button>
       </div>
       <div style={{ position: "relative", flex: 1, minHeight: 0 }}>
         <img data-testid="photo-viewer-image" src={p.url} alt={p.label || "Photo"} onClick={(e) => e.stopPropagation()} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />
@@ -137,6 +138,9 @@ function PhotoViewer({ photos, start = 0, title = null, onClose }) {
       </div>
     </div>
   );
+  // ON THE PAGE ITSELF, not inside the card: a card sits in a scrolling, transformed list, where "fixed" is the
+  // list's box and the photo landed below the screen (seen live, 3 Dec 2026).
+  return typeof document === "undefined" ? view : createPortal(view, document.body);
 }
 // A thumbnail that opens the viewer (a real button: tappable, focusable).
 const thumbBtn = { display: "block", padding: 0, margin: 0, border: "none", background: "transparent", cursor: "pointer", font: "inherit", color: "inherit" };
