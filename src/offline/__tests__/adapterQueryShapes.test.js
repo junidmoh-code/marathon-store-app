@@ -121,6 +121,9 @@ describe("the scoped key-page query", () => {
     expect(parts[1]._value).toBe("marathon-pe");
     expect(parts[1]._key).toBe("ZFQ");
     expect(parts[2]._value).toBe("marathon-pe");
+    // Still no key on the END bound: one would cut the walk short of the
+    // shop's last rows (mutation audit, 3 Dec 2026).
+    expect(parts[2]._key).toBeUndefined();
     expect(parts[3]._limit).toBe(501);
   });
 
