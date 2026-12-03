@@ -38,6 +38,8 @@
 const DEFAULT_MAX_CHARS = 48 * 1024 * 1024; // held text, all paths together, per instance
 const DEFAULT_TIMEOUT_MS = 20_000;
 const TOKEN_SLACK_MS = 5 * 60 * 1000;
+const DEFAULT_PROBE_TIMEOUT_MS = 5_000;       // a bodiless 204 that takes longer is not worth waiting for
+const DEFAULT_COOL_DOWN_MS = 5 * 60 * 1000;   // after a failed REST request: plain reads this long, then qualify again
 // TWO NAMES, and the first may only ever be on a request that CANNOT return a body. The profiler cannot tell a
 // bodiless answer from a download (it books both at the node's full size), but it records the REST user agent:
 //   marathon-etag-probe/1 — the print=silent probe (204 + ETag, headers only). The cost watcher counts these at
@@ -90,21 +92,26 @@ function fromRest(text) {
   return fix(JSON.parse(text));
 }
 
-function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), maxChars = DEFAULT_MAX_CHARS, timeoutMs = DEFAULT_TIMEOUT_MS, restBase = restBaseOf, log = (line) => console.log(line) } = {}) {
+function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), maxChars = DEFAULT_MAX_CHARS, timeoutMs = DEFAULT_TIMEOUT_MS, probeTimeoutMs = DEFAULT_PROBE_TIMEOUT_MS, coolDownMs = DEFAULT_COOL_DOWN_MS, restBase = restBaseOf, log = (line) => console.log(line) } = {}) {
   const held = new Map(); // restPath → { etag, text }   (insertion order = least recently used first)
   let heldChars = 0;
   let token = null; // { value, until }
   let probeOff = false; // a probe answered with a body once: plain reads for the rest of this instance
-  // THE FIRST PROBE OF AN INSTANCE RUNS ALONE. Until one probe has answered 204, probes go one at a time (the
-  // others wait): if the server ever answers a probe with a body, exactly ONE request carried the probe's name.
+  // THE FIRST PROBE OF AN INSTANCE RUNS ALONE (the qualifying probe). Until one has answered 204, exactly one
+  // probe is in flight and the others wait for ITS answer — a bounded wait — and share it: 204 → they probe, in
+  // parallel from then on; anything else → they all read the plain way at once. So if the server ever answers
+  // a probe with a body, exactly ONE request carried the probe's name; and if it does not answer at all, every
+  // caller is served by the SDK within one probe timeout, not one after another.
   let probeProven = false;
-  let probeGate = null;
+  let probeGate = null;   // Promise<"ok" | "fail"> while a qualifying probe is in flight
+  let coolUntil = 0;      // plain reads until then (a REST request failed)
+  let saidCool = false;
   // Said once per instance in the function's log, so a deploy that never probes is seen, not silent.
   let saidActive = false, saidPlain = false;
   const say = (line) => { try { log(line); } catch { /* a log line never fails a read */ } };
   /** Let go of a response body that is not used, so its connection is released and nothing more is downloaded. */
   const drop = async (res) => { try { if (res && res.body && typeof res.body.cancel === "function") await res.body.cancel(); } catch { /* already closed */ } };
-  const stats = { notModified: 0, downloaded: 0, fallback: 0, lastFallback: null, probeOff: false };
+  const stats = { notModified: 0, downloaded: 0, fallback: 0, lastFallback: null, probeOff: false, coolDowns: 0 };
 
   const forget = (key) => { const h = held.get(key); if (h) { heldChars -= h.text.length; held.delete(key); } };
   function hold(key, etag, text) {
@@ -135,65 +142,87 @@ function createEtagReader({ fetchImpl = (...a) => globalThis.fetch(...a), now = 
     const key = restPathOf(path);
     if (!base || !key) return fallback(!base ? "no REST base" : "not a plain path");
     if (probeOff) return fallback("probe answered with a body earlier");
+    if (now() < coolUntil) return fallback("cool-down after a failed request");
+    // A REST request failed (timeout, network, an unexpected status): plain reads for COOL_DOWN_MS, then ONE new
+    // qualifying probe, alone, again. Nobody queues behind a database that is not answering.
+    const cool = (why) => {
+      coolUntil = now() + coolDownMs; probeProven = false; stats.coolDowns += 1;
+      if (!saidCool) { saidCool = true; say(`etag-read (${FN_NAME}): plain reads for ${Math.round(coolDownMs / 1000)} s — ${why}`); }
+    };
+    const signal = (ms) => (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
+    const etagOf = (res) => (res.headers && typeof res.headers.get === "function" ? res.headers.get("etag") : null);
     try {
-      const have = held.get(key);
       const auth = { Authorization: `Bearer ${await accessToken(db)}`, "X-Firebase-ETag": "true" };
-      const signal = () => (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined);
       // Node's fetch keeps the connection open and reuses it (one TLS handshake per instance, not per read).
+      let have = held.get(key);
       if (have) {
         // 1. THE PROBE — print=silent: the answer is 204 and the node's ETag, never a body.
-        while (!probeProven && probeGate) {
-          await probeGate;
-          if (probeOff) return fallback("probe answered with a body earlier");
-        }
         let open = null;
-        if (!probeProven) probeGate = new Promise((r) => { open = r; });
-        let probe;
-        try {
-          probe = await fetchImpl(`${base}/${key}.json?print=silent`, { headers: { ...auth, "User-Agent": PROBE_AGENT }, signal: signal() });
-          if (probe.status === 200) probeOff = true; // before the gate opens: no waiter sends a second one
-          else if (probe.status === 204) probeProven = true;
-        } finally { if (open) { probeGate = null; open(); } }
-        if (probe.status === 401 || probe.status === 403) token = null;
-        if (probe.status === 200) {
-          // A probe must never carry a body. If one ever does, the marker would hide a real download from the
-          // cost watcher: stop probing in this instance and read the plain way from here on. The body is
-          // cancelled, not read: reading it would download the node only to throw it away.
-          stats.probeOff = true;
-          await drop(probe);
-          forget(key);
-          say(`etag-read (${FN_NAME}): a probe answered with a body — plain reads for the rest of this instance`);
-          return fallback("probe answered with a body");
+        if (!probeProven) {
+          if (probeGate) {
+            // Another caller is qualifying. Its result is everyone's: wait for it — never longer than a probe may
+            // take — and unless it answered 204, read the plain way now (no second qualifying probe, no queue).
+            let timer = null;
+            const result = await Promise.race([probeGate, new Promise((r) => { timer = setTimeout(() => r("slow"), probeTimeoutMs); })]);
+            clearTimeout(timer);
+            if (result !== "ok") return fallback(result === "slow" ? "the qualifying probe did not answer in time" : "the qualifying probe failed");
+            // The wait is over: use the copy kept NOW (it may have been replaced or evicted meanwhile).
+            have = held.get(key);
+          } else {
+            probeGate = new Promise((r) => { open = r; });
+          }
         }
-        if (probe.status !== 204) { await drop(probe); forget(key); return fallback(`probe HTTP ${probe.status}`); }
-        const tag = probe.headers && typeof probe.headers.get === "function" ? probe.headers.get("etag") : null;
-        if (!tag) { forget(key); return fallback("probe without an ETag"); }
-        if (tag === have.etag) {
-          // 2. Unchanged: the copy kept WITH this ETag is the value. (`have` is that copy, whatever else was evicted.)
-          if (held.get(key) === have) { held.delete(key); held.set(key, have); } // most recently used
-          stats.notModified += 1;
-          return fromRest(have.text); // a fresh object every call: a caller may change what it is given
+        if (have) {
+          let probe = null, verdict = "fail";
+          try {
+            probe = await fetchImpl(`${base}/${key}.json?print=silent`, { headers: { ...auth, "User-Agent": PROBE_AGENT }, signal: signal(probeTimeoutMs) });
+            if (probe.status === 200) probeOff = true; // before the gate opens: no waiter ever sends a second one
+            else if (probe.status === 204 && etagOf(probe)) { verdict = "ok"; if (open) probeProven = true; }
+          } finally {
+            if (verdict !== "ok" && !probeOff) cool(probe ? `probe HTTP ${probe.status}` : "a probe did not answer");
+            if (open) { probeGate = null; open(verdict); }
+          }
+          if (probe.status === 401 || probe.status === 403) token = null;
+          if (probe.status === 200) {
+            // A probe must never carry a body. If one ever does, the marker would hide a real download from the
+            // cost watcher: stop probing in this instance and read the plain way from here on. The body is
+            // cancelled, not read: reading it would download the node only to throw it away.
+            stats.probeOff = true;
+            await drop(probe);
+            forget(key);
+            say(`etag-read (${FN_NAME}): a probe answered with a body — plain reads for the rest of this instance`);
+            return fallback("probe answered with a body");
+          }
+          if (verdict !== "ok") { await drop(probe); forget(key); return fallback(probe.status === 204 ? "probe without an ETag" : `probe HTTP ${probe.status}`); }
+          if (etagOf(probe) === have.etag) {
+            // 2. Unchanged: the copy kept WITH this ETag is the value. (`have` is that copy, whatever else was evicted.)
+            if (held.get(key) === have) { held.delete(key); held.set(key, have); } // most recently used
+            stats.notModified += 1;
+            return fromRest(have.text); // a fresh object every call: a caller may change what it is given
+          }
         }
       }
       // 3. Changed, or nothing kept: the full read, under its OWN name, keeping the ETag that came WITH this body
       //    (never the probe's: the node may have changed again between the two).
-      const res = await fetchImpl(`${base}/${key}.json`, { headers: { ...auth, "User-Agent": READ_AGENT }, signal: signal() });
+      const res = await fetchImpl(`${base}/${key}.json`, { headers: { ...auth, "User-Agent": READ_AGENT }, signal: signal(timeoutMs) });
       if (res.status === 401 || res.status === 403) token = null;
-      if (res.status !== 200) { await drop(res); forget(key); return fallback(`HTTP ${res.status}`); }
+      if (res.status !== 200) { await drop(res); forget(key); cool(`HTTP ${res.status}`); return fallback(`HTTP ${res.status}`); }
       const text = await res.text();
       const value = fromRest(text);
-      const etag = res.headers && typeof res.headers.get === "function" ? res.headers.get("etag") : null;
+      const etag = etagOf(res);
       if (etag) hold(key, etag, text); else forget(key);
       stats.downloaded += 1;
       if (!saidActive) { saidActive = true; say(`etag-read (${FN_NAME}): active — unchanged nodes are probed, not downloaded`); }
       return value;
     } catch (e) {
       forget(key);
-      return fallback(String((e && e.message) || e).slice(0, 120));
+      const why = String((e && e.message) || e).slice(0, 120);
+      if (!probeOff && now() >= coolUntil) cool(why);
+      return fallback(why);
     }
   }
 
-  return { read, stats, _held: held, _heldChars: () => heldChars };
+  return { read, stats, _held: held, _heldChars: () => heldChars, _setFetchForTest: (f) => { fetchImpl = f; } };
 }
 
 // One reader per function instance, shared by every caller in it.

@@ -213,12 +213,14 @@ test("a failure AFTER a good read forgets the copy; the next good read downloads
   const data = { n: { v: 1 } };
   const rest = fakeRest(data);
   let broken = false;
-  const r = reader({ fetchImpl: async (...a) => { if (broken) throw new Error("down"); return rest.fetchImpl(...a); } });
+  let t = 0;
+  const r = reader({ now: () => t, fetchImpl: async (...a) => { if (broken) throw new Error("down"); return rest.fetchImpl(...a); } });
   const db = dbOf(cred(), { read: () => "sdk" });
   await r.read(db, "n");
   broken = true;
   assert.equal(await r.read(db, "n"), "sdk");
   broken = false;
+  t += 6 * 60 * 1000; // past the cool-down
   await r.read(db, "n");
   const last = rest.log[rest.log.length - 1];
   assert.equal(last.status, 200);
@@ -240,11 +242,13 @@ test("the token is minted once and reused; a 401 drops it so the next call mints
   const data = { n: 1 };
   const rest = fakeRest(data);
   let refuse = false;
-  const r = reader({ fetchImpl: async (u, o) => (refuse ? { status: 401, headers: { get: () => null }, text: async () => "" } : rest.fetchImpl(u, o)) });
+  let t = 0;
+  const r = reader({ now: () => t, fetchImpl: async (u, o) => (refuse ? { status: 401, headers: { get: () => null }, text: async () => "" } : rest.fetchImpl(u, o)) });
   const db = dbOf(cred(calls), { read: () => "sdk" });
   await r.read(db, "n"); await r.read(db, "n");
   assert.equal(calls.n, 1);
   refuse = true; assert.equal(await r.read(db, "n"), "sdk");
+  t += 6 * 60 * 1000; // past the cool-down
   refuse = false; await r.read(db, "n");
   assert.equal(calls.n, 2);
   assert.equal(rest.log[rest.log.length - 1].auth, "Bearer tok2");
@@ -342,30 +346,154 @@ test("the FIRST probe of an instance runs alone: 11 parallel reads against a ser
   assert.equal(sent.filter((x) => x.agent === PROBE_AGENT).length, 1, "and none after");
 });
 
-test("once one probe has answered 204, probes run in parallel; a first probe that fails hands the turn to the next", async () => {
+test("the qualifying probe runs alone; once it has answered 204 the waiters and every later probe run in parallel", async () => {
   const data = { a: 1, b: 2, c: 3, d: 4 };
   const rest = fakeRest(data);
-  // peak: the most probes in flight at once while NO probe had yet answered 204.
-  let inFlight = 0, peak = 0, failFirst = true, proven = false;
+  let inFlight = 0, peakBefore = 0, peakAfter = 0, proven = false;
   const fetchImpl = async (url, o) => {
     if (!url.endsWith("?print=silent")) return rest.fetchImpl(url, o);
-    inFlight += 1; if (!proven) peak = Math.max(peak, inFlight);
+    inFlight += 1; if (proven) peakAfter = Math.max(peakAfter, inFlight); else peakBefore = Math.max(peakBefore, inFlight);
     await new Promise((res) => setTimeout(res, 5));
-    inFlight -= 1;
-    if (failFirst) { failFirst = false; return { status: 500, headers: { get: () => null }, text: async () => "" }; }
-    proven = true;
+    inFlight -= 1; proven = true;
     return rest.fetchImpl(url, o);
   };
   const r = reader({ fetchImpl });
-  const db = dbOf(cred(), { read: (p) => `sdk:${p}` });
+  const db = dbOf();
   for (const p of ["a", "b", "c", "d"]) await r.read(db, p);
-  const first = await Promise.all(["a", "b", "c", "d"].map((p) => r.read(db, p)));
-  assert.equal(peak, 1, "not proven yet: one probe at a time");
-  assert.deepEqual(first, ["sdk:a", 2, 3, 4], "the failed probe's caller got the plain read; the others their values");
-  proven = false; peak = 0; // count again: the reader has seen its 204, so these three go together
-  assert.deepEqual(await Promise.all(["b", "c", "d"].map((p) => r.read(db, p))), [2, 3, 4]);
-  assert.equal(peak, 3, "proven: in parallel");
+  assert.deepEqual(await Promise.all(["a", "b", "c", "d"].map((p) => r.read(db, p))), [1, 2, 3, 4]);
+  assert.equal(peakBefore, 1, "not proven yet: one probe in flight");
+  assert.equal(peakAfter, 3, "its 204 is everyone's: the three waiters go together");
+  assert.equal(r.stats.fallback, 0);
   assertMarkerNeverOnABody(rest.log);
+});
+
+test("the first probe TIMES OUT with 11 parallel readers: one probe-named request, all 11 answered by the SDK within about one probe timeout", async () => {
+  const paths = Array.from({ length: 11 }, (_, i) => `n/p${i}`);
+  const rest = fakeRest(Object.fromEntries([["n", Object.fromEntries(paths.map((p, i) => [p.split("/")[1], i]))]]));
+  let hang = false, t = 0;
+  const sent = [];
+  const fetchImpl = (url, o) => {
+    sent.push(o.headers["User-Agent"]);
+    return hang ? new Promise((_, reject) => { o.signal.addEventListener("abort", () => reject(new Error("timed out"))); }) : rest.fetchImpl(url, o);
+  };
+  const PROBE_MS = 60;
+  const r = reader({ fetchImpl, probeTimeoutMs: PROBE_MS, timeoutMs: 5000, now: () => t });
+  const db = dbOf(cred(), { read: (p) => `sdk:${p}` });
+  for (const p of paths) await r.read(db, p);
+  sent.length = 0; hang = true;
+  const t0 = Date.now();
+  const out = await Promise.all(paths.map((p) => r.read(db, p)));
+  const took = Date.now() - t0;
+  assert.deepEqual(out, paths.map((p) => `sdk:${p}`), "all 11 answered by the SDK");
+  assert.deepEqual(sent, [PROBE_AGENT], "exactly one probe-named request, and no other request");
+  assert.ok(took < PROBE_MS * 3, `within about one probe timeout, not eleven (${took} ms)`);
+  assert.equal(r.stats.coolDowns, 1);
+
+  // COOL-DOWN HONOURED: for five minutes no request at all, kept copy or not, even with the database answering again.
+  hang = false;
+  t += 4 * 60 * 1000 + 59 * 1000;
+  assert.deepEqual(await Promise.all([...paths, "n/other"].map((p) => r.read(db, p))), [...paths, "n/other"].map((p) => `sdk:${p}`));
+  assert.equal(sent.length, 1, "nothing sent during the cool-down");
+
+  // …AND QUALIFICATION RETRIED AFTER IT: one probe, alone; it answers 204, and the rest follow in parallel.
+  t += 2000;
+  await r.read(db, "n/p0");                      // the timed-out caller's copy was forgotten: a full read keeps it again
+  assert.deepEqual(sent.slice(1), [READ_AGENT]);
+  sent.length = 0;
+  let inFlight = 0, peakUnproven = 0, proven = false;
+  const slow = async (url, o) => {
+    const probe = url.endsWith("?print=silent");
+    if (probe) { inFlight += 1; if (!proven) peakUnproven = Math.max(peakUnproven, inFlight); await new Promise((res) => setTimeout(res, 5)); inFlight -= 1; proven = true; }
+    return fetchImpl(url, o);
+  };
+  const r2db = db;
+  r._setFetchForTest(slow);
+  const again = await Promise.all(paths.map((p) => r.read(r2db, p)));
+  assert.deepEqual(again, paths.map((_, i) => i), "REST values again");
+  assert.equal(peakUnproven, 1, "the new qualifying probe ran alone");
+  assert.equal(sent.filter((a) => a === PROBE_AGENT).length, 11);
+  assertMarkerNeverOnABody(rest.log);
+});
+
+test("a first probe that FAILS (not a timeout) is everyone's answer too: one probe, the waiters read the plain way at once", async () => {
+  const rest = fakeRest({ a: 1, b: 2, c: 3 });
+  let probes = 0, t = 0;
+  const fetchImpl = async (url, o) => {
+    if (!url.endsWith("?print=silent")) return rest.fetchImpl(url, o);
+    probes += 1;
+    await new Promise((res) => setTimeout(res, 5));
+    return { status: 503, headers: { get: () => null }, text: async () => "" };
+  };
+  const r = reader({ fetchImpl, now: () => t });
+  const db = dbOf(cred(), { read: (p) => `sdk:${p}` });
+  for (const p of ["a", "b", "c"]) await r.read(db, p);
+  assert.deepEqual(await Promise.all(["a", "b", "c"].map((p) => r.read(db, p))), ["sdk:a", "sdk:b", "sdk:c"]);
+  assert.equal(probes, 1);
+  assert.deepEqual(await r.read(db, "b"), "sdk:b", "cool-down");
+  assert.equal(probes, 1);
+});
+
+test("a probe that fails AFTER qualification starts the cool-down as well", async () => {
+  const rest = fakeRest({ a: 1, b: 2 });
+  let bad = false, t = 0, probes = 0;
+  const fetchImpl = async (url, o) => {
+    if (url.endsWith("?print=silent")) { probes += 1; if (bad) throw new Error("ECONNRESET"); }
+    return rest.fetchImpl(url, o);
+  };
+  const r = reader({ fetchImpl, now: () => t });
+  const db = dbOf(cred(), { read: (p) => `sdk:${p}` });
+  await r.read(db, "a"); await r.read(db, "b");
+  assert.equal(await r.read(db, "a"), 1);          // qualified
+  bad = true;
+  assert.equal(await r.read(db, "a"), "sdk:a");
+  const n = probes;
+  bad = false;
+  assert.equal(await r.read(db, "b"), "sdk:b", "cool-down: b is not probed although the database answers again");
+  assert.equal(probes, n);
+  t += 5 * 60 * 1000;
+  assert.equal(await r.read(db, "b"), 2, "after it: probed again");
+  assert.equal(probes, n + 1);
+});
+
+test("waiting for the qualifying probe is itself bounded, and a waiter never probes with a copy that was evicted meanwhile", async () => {
+  // Bounded: the qualifying probe never settles (a fetch that ignores its signal); the waiter still answers.
+  const rest = fakeRest({ a: 1, b: 2 });
+  let stuck = false;
+  const sent = [];
+  const fetchImpl = (url, o) => { sent.push([url.endsWith("?print=silent") ? "probe" : "read", url]); return stuck && url.endsWith("?print=silent") ? new Promise(() => {}) : rest.fetchImpl(url, o); };
+  const r = reader({ fetchImpl, probeTimeoutMs: 40 });
+  const db = dbOf(cred(), { read: (p) => `sdk:${p}` });
+  await r.read(db, "a"); await r.read(db, "b");
+  stuck = true;
+  void r.read(db, "a");                                   // the qualifying probe: never answers
+  const t0 = Date.now();
+  assert.equal(await r.read(db, "b"), "sdk:b");
+  assert.ok(Date.now() - t0 < 200, "the waiter gave up after the probe timeout");
+  assert.equal(sent.filter(([k]) => k === "probe").length, 1);
+
+  // Evicted meanwhile: the waiter's copy is gone when the qualifying probe answers 204 → a full read, no probe for it.
+  const rest2 = fakeRest({ a: "x".repeat(30), b: "y".repeat(30), c: "z".repeat(70) });
+  const log2 = [];
+  let release;
+  const fetch2 = async (url, o) => {
+    log2.push(`${url.endsWith("?print=silent") ? "probe" : "read"}:${url.split("/").pop().split(".")[0]}`);
+    if (url.endsWith("a.json?print=silent")) await new Promise((res) => { release = res; });
+    return rest2.fetchImpl(url, o);
+  };
+  const r2 = reader({ fetchImpl: fetch2, maxChars: 100 });
+  await r2.read(db, "a"); await r2.read(db, "b");
+  log2.length = 0;
+  const pa = r2.read(db, "a");                            // qualifying, held open
+  await new Promise((res) => setTimeout(res, 2));
+  const pb = r2.read(db, "b");                            // waits with its copy of b
+  const pc = r2.read(db, "c");                            // nothing kept: a full read now, which evicts b (and a)
+  assert.equal(await pc, "z".repeat(70));
+  assert.equal(r2._held.has("b"), false);
+  release();
+  assert.equal(await pb, "y".repeat(30));
+  assert.equal(await pa, "x".repeat(30));
+  assert.ok(!log2.includes("probe:b"), "b was not probed with the copy it no longer holds");
+  assert.ok(log2.includes("read:b"));
 });
 
 test("concurrent callers on one reader: same path and different paths, each gets its own correct value", async () => {
@@ -392,14 +520,17 @@ test("a request that does not answer in time is abandoned for the plain read, an
   const fetchImpl = (url, o) => (hang
     ? new Promise((_, reject) => { o.signal.addEventListener("abort", () => reject(o.signal.reason || new Error("timed out"))); })
     : rest.fetchImpl(url, o));
-  const r = reader({ fetchImpl, timeoutMs: 20 });
+  let t = 0;
+  const r = reader({ fetchImpl, timeoutMs: 20, probeTimeoutMs: 20, now: () => t });
   const db = dbOf(cred(), { read: () => "sdk" });
   assert.deepEqual(await r.read(db, "n"), { v: 1 });
   hang = true;
   assert.equal(await r.read(db, "n"), "sdk", "the probe timed out");
   assert.equal(r._held.size, 0);
+  t += 6 * 60 * 1000;
   assert.equal(await r.read(db, "n"), "sdk", "the full read timed out");
   hang = false;
+  t += 6 * 60 * 1000;
   assert.deepEqual(await r.read(db, "n"), { v: 1 });
   assert.equal(r.stats.fallback, 2);
 });
@@ -409,10 +540,12 @@ test("a body that is not used is cancelled: a probe with a status other than 204
   const bad = (status) => ({ status, headers: { get: () => null }, body: { cancel: async () => { cancelled += 1; } }, text: async () => { throw new Error("must not be read"); } });
   const rest = fakeRest({ n: 1 });
   let mode = "ok";
-  const r = reader({ fetchImpl: async (u, o) => (mode === "probe503" && u.endsWith("?print=silent") ? bad(503) : mode === "read500" ? bad(500) : rest.fetchImpl(u, o)) });
+  let t = 0;
+  const r = reader({ now: () => t, fetchImpl: async (u, o) => (mode === "probe503" && u.endsWith("?print=silent") ? bad(503) : mode === "read500" ? bad(500) : rest.fetchImpl(u, o)) });
   const db = dbOf(cred(), { read: () => "sdk" });
   await r.read(db, "n");
   mode = "probe503"; assert.equal(await r.read(db, "n"), "sdk");
+  t += 6 * 60 * 1000; // past the cool-down
   mode = "read500"; assert.equal(await r.read(db, "n"), "sdk");
   assert.equal(cancelled, 2);
 });
@@ -434,7 +567,8 @@ test("the function's log says once that the reader is active, and once why a rea
   const noToken = [];
   const r3 = reader({ fetchImpl: rest.fetchImpl, log: (l) => noToken.push(l) });
   assert.equal(await r3.read(dbOf({ getAccessToken: async () => null }, { read: () => "sdk" }), "n"), "sdk");
-  assert.match(noToken[0], /a plain read — no access token/);
+  assert.ok(noToken.some((l) => /a plain read — no access token/.test(l)));
+  assert.ok(noToken.some((l) => /plain reads for 300 s — no access token/.test(l)), "and that it stands down for the cool-down");
   assert.ok(!lines.concat(quiet, noToken).some((l) => /https?:\/\/|Bearer|tok\d/.test(l)), "no URL and no token in a log line");
   await assert.doesNotReject(reader({ fetchImpl: rest.fetchImpl, log: () => { throw new Error("log down"); } }).read(dbOf(), "n"), "a log line never fails a read");
 });

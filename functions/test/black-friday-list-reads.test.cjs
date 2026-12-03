@@ -152,3 +152,20 @@ test("a node kept per build comes back as the SDK gave it on later calls too: a 
   assert.equal(0 in later.list, false, "a hole, not a null");
   assert.deepEqual(Object.keys(later.list), ["1", "2"]);
 });
+
+test("an album's groups follow the newest send to it from ANY section: an under-13 Posted row never keeps the older names", async () => {
+  const db = makeFakeDb({});
+  const G = "bf_campaign_2026/brain/albums/A1/groups";
+  await db.ref(G).set([{ name: "Club 1", ok: true }]);
+  // The under view shows u1 only; m1 (main section) was posted in the same album.
+  const underView = () => ({ posted: [{ pid: "u1" }] });
+  const a = underView();
+  await bf.withPostedGroups(db, a, { u1: { album: "A1", at: 100 }, m1: { album: "A1", at: 100 } });
+  assert.deepEqual(a.posted[0].postedGroups, ["Club 1"]);
+  // The album resumes for the main product and reaches a second group: the brain writes the album record and
+  // m1's posted.at together. u1's own record does not change.
+  await db.ref(G).set([{ name: "Club 1", ok: true }, { name: "Club 2", ok: true }]);
+  const b = underView();
+  await bf.withPostedGroups(db, b, { u1: { album: "A1", at: 100 }, m1: { album: "A1", at: 200 } });
+  assert.deepEqual(b.posted[0].postedGroups, ["Club 1", "Club 2"], "read again, as the old code did on every rebuild");
+});

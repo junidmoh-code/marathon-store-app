@@ -113,8 +113,10 @@ async function withPostedGroups(db, v, posted) {
   const keys = [...new Set(rows.map((r) => keyOf(r.pid)).filter(Boolean))];
   const names = new Map();
   // The newest send that points at each album (see groupsMemo above); 0 = no usable stamp, read as before.
+  // Over EVERY posted record, not only this view's rows: a send to the same album from a product of the other
+  // section (main / under 13) moves the album's groups too, and this view's rows must not keep the older names.
   const stamp = new Map();
-  for (const r of rows) { const k = keyOf(r.pid); if (k) stamp.set(k, Math.max(stamp.get(k) || 0, Number(posted[r.pid] && posted[r.pid].at) || 0)); }
+  for (const pid of Object.keys(posted || {})) { const k = keyOf(pid); if (k) stamp.set(k, Math.max(stamp.get(k) || 0, Number(posted[pid] && posted[pid].at) || 0)); }
   const groupsMemo = memoOf(groupsMemos, db, () => new Map());
   const todo = [];
   for (const k of keys) {
