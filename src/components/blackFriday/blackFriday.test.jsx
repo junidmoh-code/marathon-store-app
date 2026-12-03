@@ -768,16 +768,30 @@ describe("Black Friday card: per-product house style (Junid, 30 Nov 2026, second
     await flush();
     expect(api.generate.mock.calls[0][2].look).toBe("marathon");
   });
-  it("THE THREE TILES at every Generate (3 Dec 2026): an ordinary row has Photoroom's tiles locked, Gemini is step 1", async () => {
+  it("THE THREE TILES on EVERY product (Junid, 3 Dec 2026: bags and sneakers too): an ordinary row's sheet opens on Gemini alone; a tapped Ironing and Ghost are sent to Black Friday's own Generate, before Gemini", async () => {
+    const stages = { local: () => null, status: vi.fn(async () => ({ connected: true, modes: { trial: true, live: false }, usage: { month: "2026-12", trial: 3, live: 0, trialLimit: 1000 }, config: null })), save: vi.fn() };
+    const api = fakeApi({ stages, list: vi.fn(async () => view({ review: [row("o", 40, { kind: "bags" })] })), generate: vi.fn(async () => ({ ok: true, ran: ["ironing", "ghost", "gemini"], costZar: 4.4 })) });
+    const r = await mount(api);
+    await act(async () => { byId(r, "generate-o").props.onClick(); });
+    await flush();
+    expect(byId(r, "stage-tile-gemini").props["data-number"]).toBe(1);
+    expect(byId(r, "stage-tile-ironing").props.disabled).toBeFalsy();
+    await act(async () => { byId(r, "stage-tile-ironing").props.onClick(); });
+    await act(async () => { byId(r, "stage-tile-ghost").props.onClick(); });
+    await act(async () => { byId(r, "stage-go").props.onClick(); });
+    await flush();
+    const sent = api.generate.mock.calls[0][2];
+    expect(sent.pipeline.stages.filter((x) => x.enabled).map((x) => x.stage)).toEqual(["ironing", "ghost", "gemini"]);
+    expect(sent.look).toBe("marathon");
+  });
+  it("Photoroom not connected: its tiles are locked on an ordinary row, Gemini is step 1", async () => {
     const api = fakeApi({ list: vi.fn(async () => view({ review: [row("o", 40)] })) });
     const r = await mount(api);
     await act(async () => { byId(r, "generate-o").props.onClick(); });
     await flush();
-    for (const t of ["ironing", "ghost", "gemini"]) expect(has(r, `stage-tile-${t}`)).toBe(true);
     expect(byId(r, "stage-tile-ironing").props.disabled).toBe(true);
-    expect(byId(r, "stage-tile-ghost").props.disabled).toBe(true);
     expect(byId(r, "stage-tile-gemini").props["data-number"]).toBe(1);
-    expect(text(byId(r, "stage-hint-ironing"))).toBe("New Arrivals items only");
+    expect(text(byId(r, "stage-hint-ironing"))).toBe("Not connected");
   });
   it("bulk: one question for the batch; Concrete where a plate exists, Marathon for footwear", async () => {
     const api = fakeApi({ list: vi.fn(async () => view({ review: [row("a", 45), row("b", 31), row("s", 30, { kind: "sneakers" })] })) });
