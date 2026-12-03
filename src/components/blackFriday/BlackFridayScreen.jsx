@@ -25,7 +25,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { setUpdateBusy, setUpdateBannerHost, onUpdateAvailable, applyUpdate } from "../../update/updateChecker";
 import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind, saveFind, pickSelection, visibleAnchor, scrollToAnchor } from "./cardState";
 import { serverNowMs } from "../../utils/serverTime";
-import { useLookAsk } from "../shared/LookAsk";
+import { useStageAsk } from "../shared/StageAsk";
 import { startLookFor, defaultLookForAll, concreteCapable, MARATHON_ONLY_NOTE, plainFailure, LOOK_LABEL, concretePlateNeed } from "../../utils/genLook";
 import { FONT, BG, GLASS, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue } from "../stock/ui";
 
@@ -564,7 +564,9 @@ export default function BlackFridayScreen({ api, onExit }) {
   const [gens, setGens] = useState({});
   const [sched, setSched] = useState(false); // the Scheduling tab (from the Approved tab)
   // THE HOUSE STYLE, ASKED AT EVERY TAP (Junid, 30 Nov 2026): Marathon (as it is) or Concrete (the fixed plate).
-  const { ask: askLook, sheet: lookSheet } = useLookAsk({ plateStatus: api.plateStatus });
+  const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: api.plateStatus, stagesApi: api.stages || null });
+  // A batch, or a row whose photo service runs Gemini alone: the same sheet, Photoroom's tiles saying so.
+  const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
   const [showRejected, setShowRejected] = useState(false);
   const [selectMode, setSelectMode] = useState(!!su.selectMode);
   // notEdit: selections the card made itself (the first empty one, ticks put back, the server's copy, rows
@@ -949,16 +951,29 @@ export default function BlackFridayScreen({ api, onExit }) {
   const generate = async (r, chosen) => {
     // Concrete is clothing only: anything else is made in Marathon straight away, and the card says so.
     const clothing = concreteCapable(r);
-    if (!clothing && !chosen) setNote(`${r.name}: ${MARATHON_ONLY_NOTE}.`);
+    // A New Arrival's photo is made by New Arrivals' own studio — the one that runs the stages (Photoroom + Gemini).
+    const na = r.tab === "newArrivals" && r.naStudio && !!api.generateNa;
+    // THE STAGE SHEET AT EVERY SINGLE TAP (3 Dec 2026): the three tiles, with the house style in Gemini's. Concrete is
+    // clothing only (anything else: Marathon alone). A batch asked once (chosen) is not asked again per row.
     // Regenerate starts on the house the product last used; a first Generate on its division.
-    const look = !clothing ? "marathon" : chosen || (await askLook({ defaultLook: startLookFor(r), name: r.name, need: concretePlateNeed(r) }));
+    const picked = chosen ? { look: clothing ? chosen : "marathon", pipeline: null }
+      : await askStages({ defaultLook: clothing ? startLookFor(r) : "marathon", name: r.name, need: concretePlateNeed(r), concrete: clothing, photoroom: na });
+    const look = picked ? picked.look : null;
+    const pipeline = na && picked ? picked.pipeline : null;
     if (!look) { setGens((x) => { if (x[r.pid] !== "Queued…") return x; const n = { ...x }; delete n[r.pid]; return n; }); return; }
     setGens((x) => ({ ...x, [r.pid]: "Starting…" }));
+    // A notice about this product's LAST attempt (a trial, a failure) is not left standing over the new one.
+    setNote((n) => (typeof n === "string" && n.startsWith(`${r.name}:`) ? null : n));
     // A New Arrival's photo is made by New Arrivals' own studio, on the New Arrivals item.
     // Every other row (any kind, or one with his own photo / a Black Friday photo): Black Friday's Generate —
     // the same shared generator. r.naStudio is set by the server.
-    const make = r.tab === "newArrivals" && r.naStudio && api.generateNa ? (pid, _s, o) => api.generateNa(pid, o) : api.generate;
-    try { await make(r.pid, r.section, { look, onEvent: (ev) => { if (ev && ev.text) setGens((x) => ({ ...x, [r.pid]: String(ev.text).slice(0, 80) })); } }); }
+    const make = na ? (pid, _s, o) => api.generateNa(pid, o) : api.generate;
+    try {
+      const res = await make(r.pid, r.section, { look, ...(pipeline ? { pipeline } : {}), onEvent: (ev) => { if (ev && ev.text) setGens((x) => ({ ...x, [r.pid]: String(ev.text).slice(0, 80) })); } });
+      // A TRIAL photo (Photoroom's sandbox key, watermarked) is never this product's photo: say where it is.
+      if (res && res.trial) setNote(`${r.name}: trial photo made — for judging only, it can't be used. This product's photo is unchanged. See it on the New Arrivals card (TRIAL — not for use).`);
+      else if (pipeline && res && !Array.isArray(res.ran) && pipeline.stages.some((s) => s.enabled && s.stage !== "gemini")) setNote(`${r.name}: only Gemini ran — the stages you chose were NOT applied.`);
+    }
     catch (e) { setNote(`${r.name}: ${e?.message || String(e)}`); }
     setGens((x) => { const n = { ...x }; delete n[r.pid]; return n; });
     loadFull(); if (showUnder) loadUnder();
@@ -1071,7 +1086,7 @@ export default function BlackFridayScreen({ api, onExit }) {
     if (!queue.length) return;
     // One question for the whole batch (none when nothing in it is clothing: all Marathon).
     const clothes = queue.filter(concreteCapable);
-    const look = clothes.length ? await askLook({ defaultLook: clothes.every((x) => startLookFor(x) === "concrete") ? "concrete" : defaultLookForAll(clothes), count: queue.length }) : "marathon";
+    const look = await askLook({ defaultLook: !clothes.length ? "marathon" : clothes.every((x) => startLookFor(x) === "concrete") ? "concrete" : defaultLookForAll(clothes), count: queue.length, concrete: clothes.length > 0 });
     if (!look) return;
     if (look === "concrete" && clothes.length < queue.length) setNote(`${queue.length - clothes.length} not clothing: ${MARATHON_ONLY_NOTE}.`);
     clearSel();

@@ -1,8 +1,9 @@
 // ── THE STAGE SHEET, AT THE TAP (Junid, 2 Dec 2026) ───────────────────────────
-// Generate / Regenerate opens ONE compact sheet: three rows — Gemini, Photoroom Ironing, Photoroom Ghost Mannequin —
-// each with a switch, its name and a drag handle (and up/down arrows), one line saying the order that will run
-// ("Ironing → Gemini → Ghost") and one Generate button. Whatever is on runs in the order shown, each stage feeding
-// the next (functions/lib/photo-stages.mjs — the same pipeline value the server runs).
+// Generate / Regenerate opens ONE sheet, on every screen that has one. THREE BIG TAP TILES (3 Dec 2026, no dragging):
+// Photoroom Ironing, Photoroom Ghost, Gemini. Tapping a tile turns it on and gives it the next number (1, 2, 3) —
+// that number is the run order; tapping again turns it off and the numbers after it close up. Each stage feeds the
+// next (functions/lib/photo-stages.mjs — the same pipeline value the server runs). Where the photo service behind
+// a Generate runs Gemini alone (photoroom: false) Photoroom's tiles are shown but cannot be turned on, and say why.
 //
 // The house style lives INSIDE the Gemini row (Marathon | Concrete): it starts on the product's own style as before
 // (its last photo's house, else its division), Concrete is offered only for a product that has a Concrete plate and
@@ -20,12 +21,15 @@ import { LOOKS, LOOK_LABEL, lookOf, concreteBlockFor, PLATE_LABEL } from "../../
 import {
   STARTING_PIPELINE, STAGE_GEMINI, STAGE_LABEL, PHOTOROOM_STAGES, PHOTOROOM_MODES, MODE_LABEL, MODE_TRIAL, MODE_LIVE, TRIAL_MONTHLY_LIMIT,
   normalizePipeline, enabledStages, pipelineSummary, usesPhotoroom, modeOf, setMode,
-  moveStage, setStageEnabled, setGeminiStyle,
+  setGeminiStyle, tapStage, stageNumbers, TILE_ORDER, STAGE_IRONING, STAGE_GHOST,
 } from "../../../functions/lib/photo-stages.mjs";
 
 const BLUE = "#4A7FFF";
 const DIM = "rgba(255,255,255,.55)";
-const ROW_H = 56;
+// The tiles' own short names (the summary line and the log keep the full ones).
+const TILE_LABEL = { [STAGE_IRONING]: "Photoroom Ironing", [STAGE_GHOST]: "Photoroom Ghost", [STAGE_GEMINI]: "Gemini" };
+// Where Photoroom cannot run (a screen whose photo service has no stages): only Gemini, and the layout he keeps is untouched.
+const GEMINI_ONLY = { v: 1, mode: MODE_TRIAL, stages: [{ stage: STAGE_GEMINI, enabled: true }, { stage: STAGE_IRONING, enabled: false }, { stage: STAGE_GHOST, enabled: false }] };
 
 /** The Photoroom key that will be used: the chosen one when it is set, else the only one that is; null with neither. Pure. */
 export function effectiveMode(config, modes) {
@@ -42,28 +46,16 @@ export function effectivePipeline(config, { modes, style }) {
   return mode ? setMode(n, mode) : { ...n, stages: n.stages.map((s) => (PHOTOROOM_STAGES.includes(s.stage) ? { ...s, enabled: false } : s)) };
 }
 
-function Switch({ on, disabled, onChange, label, testid }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} data-testid={testid} disabled={disabled} onClick={() => onChange(!on)}
-      style={{ flex: "0 0 auto", width: 44, height: 26, borderRadius: 13, border: "none", padding: 0, position: "relative", cursor: disabled ? "default" : "pointer",
-        background: on ? BLUE : "rgba(255,255,255,.16)", opacity: disabled ? 0.45 : 1, transition: "background .15s" }}>
-      <span style={{ position: "absolute", top: 3, left: on ? 21 : 3, width: 20, height: 20, borderRadius: 10, background: "#fff", transition: "left .15s" }} />
-    </button>
-  );
-}
-
-const arrow = (disabled) => ({ width: 30, height: 30, borderRadius: 8, border: "1px solid rgba(255,255,255,.14)", background: "transparent", color: disabled ? "rgba(255,255,255,.2)" : "#fff", fontSize: 12, padding: 0, cursor: disabled ? "default" : "pointer" });
-
-export function StageSheet({ defaultLook, name = null, need = null, concrete = true, plateStatus = null, stagesApi = null, onDone }) {
+export function StageSheet({ defaultLook, name = null, need = null, concrete = true, photoroom = true, count: batch = 1, plateStatus = null, stagesApi: givenApi = null, onDone }) {
+  // photoroom === false: this Generate's photo service runs Gemini alone — Photoroom's tiles are shown, and say so.
+  const stagesApi = photoroom ? givenApi : null;
   // His last pipeline on this device (else the starting layout: Ironing → Gemini, Ghost off, Trial); the server's copy fills in a new device.
   const local = useMemo(() => { try { return stagesApi?.local?.() || null; } catch { return null; } }, [stagesApi]);
-  const [config, setConfig] = useState(() => normalizePipeline(local || STARTING_PIPELINE));
+  const [config, setConfig] = useState(() => normalizePipeline(photoroom ? local || STARTING_PIPELINE : GEMINI_ONLY));
   const touched = useRef(false);
   const [status, setStatus] = useState(undefined);   // undefined = checking Photoroom; { connected }
   const [plates, setPlates] = useState(undefined);   // undefined = checking, null = unknown
   const [style, setStyle] = useState(concrete ? lookOf(defaultLook) : "marathon");
-  const [dragging, setDragging] = useState(null);
-  const rowEls = useRef({});
 
   useEffect(() => {
     let alive = true;
@@ -74,7 +66,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
         if (!alive) return;
         const modes = { trial: s?.modes?.trial === true, live: s?.modes?.live === true };
         setStatus({ connected: modes.trial || modes.live, modes, usage: s?.usage || null });
-        if (!local && !touched.current && s?.config) setConfig(normalizePipeline(s.config));
+        if (photoroom && !local && !touched.current && s?.config) setConfig(normalizePipeline(s.config));
       },
       () => { if (alive) setStatus(none); },
     );
@@ -97,8 +89,9 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
   const connected = status ? status.connected : undefined;
   // A new device (nothing kept here yet): his saved layout is on its way — the rows wait for it rather than let a
   // tap on the starting layout overwrite what he saved.
-  const loadingPrefs = !local && status === undefined;
-  const change = (next) => { if (loadingPrefs) return; touched.current = true; setConfig(next); };
+  const loadingPrefs = photoroom && !local && status === undefined;
+  // (An updater, so two quick taps each build on the one before — never on the same stale layout.)
+  const change = (fn) => { if (loadingPrefs) return; touched.current = true; setConfig((c) => fn(c)); };
 
   // A MODAL sheet for the keyboard too: focus moves in on open and stays in, Escape closes, focus goes back after.
   const panel = useRef(null);
@@ -117,13 +110,14 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
     else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
   };
   const rows = config.stages;
-  const isOn = (s) => s.enabled && (!PHOTOROOM_STAGES.includes(s.stage) || connected === true);
   const modes = status ? status.modes : null;
   const run = effectivePipeline(config, { modes, style });
   const mode = effectiveMode(config, modes);
   // A TRIAL run: Photoroom on the sandbox key — watermarked, for judging only.
   const trialRun = usesPhotoroom(run) && mode === MODE_TRIAL;
   const summary = pipelineSummary(run);
+  // While Photoroom's answer is on its way the tiles show HIS layout (not a run with Photoroom dropped): no number jumps when it lands.
+  const numbers = stageNumbers(photoroom && connected === undefined ? config : run);
   const usage = status?.usage || null;
   const count = enabledStages(run).length;
   // Photoroom switched on but its answer not in yet: wait for it rather than silently dropping those stages.
@@ -134,18 +128,9 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
     if (!canGo) return;
     // Kept as he left it — HIS toggles and order (not what could run just now: a moment with Photoroom unreachable
     // must not wipe his Photoroom rows). The house style is the product's own each time, so it is not kept.
-    try { stagesApi?.save?.(config); } catch { /* keeping it never blocks the photo */ }
+    try { if (photoroom) stagesApi?.save?.(config); } catch { /* keeping it never blocks the photo */ }
     onDone({ look: style, pipeline: run });
   };
-
-  // Drag a row by its handle: it takes the place of the row the finger is over.
-  const onDragMove = (e) => {
-    if (!dragging) return;
-    const from = rows.findIndex((s) => s.stage === dragging);
-    const to = rows.findIndex((s) => { const el = rowEls.current[s.stage]; const b = el?.getBoundingClientRect?.(); return !!b && e.clientY >= b.top && e.clientY < b.bottom; });
-    if (from >= 0 && to >= 0 && to !== from) change(moveStage(config, from, to));
-  };
-  const endDrag = () => setDragging(null);
 
   return (
     <div data-testid="stage-ask" role="dialog" aria-modal="true" aria-label="Photo stages" onClick={() => onDone(null)} onKeyDown={onKeyDown}
@@ -155,29 +140,34 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
           <div style={{ fontSize: 15, fontWeight: 800, flex: "0 0 auto" }}>Photo stages</div>
           {name && <div style={{ fontSize: 12, color: DIM, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{name}</div>}
         </div>
-        <div style={{ marginTop: 10, borderRadius: 12, border: "1px solid rgba(255,255,255,.1)", overflow: "hidden" }}>
-          {rows.map((s, i) => {
-            const pr = PHOTOROOM_STAGES.includes(s.stage);
-            const locked = pr && connected !== true;
-            const on = isOn(s);
-            const hint = pr ? (connected === undefined ? "Checking Photoroom…" : connected ? null : "Photoroom not connected") : null;
+        <div data-testid="stage-tiles" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 10, alignItems: "stretch" }}>
+          {TILE_ORDER.map((stage) => {
+            const pr = PHOTOROOM_STAGES.includes(stage);
+            const locked = pr && (!photoroom || connected !== true);
+            const n = numbers[stage] || null;
+            const hint = !pr ? null : !photoroom ? "New Arrivals items only" : connected === undefined ? "Checking…" : connected ? null : "Not connected";
             return (
-              <div key={s.stage} data-testid={`stage-row-${s.stage}`} data-on={on ? "1" : "0"} ref={(el) => { rowEls.current[s.stage] = el; }}
-                style={{ display: "flex", alignItems: "center", gap: 10, minHeight: ROW_H, padding: "0 8px 0 12px", borderTop: i ? "1px solid rgba(255,255,255,.08)" : "none",
-                  background: dragging === s.stage ? "rgba(74,127,255,.14)" : "transparent" }}>
-                <Switch on={on} disabled={locked} label={STAGE_LABEL[s.stage]} testid={`stage-toggle-${s.stage}`} onChange={(v) => change(setStageEnabled(config, s.stage, v))} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: on ? "#fff" : DIM, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{STAGE_LABEL[s.stage]}</div>
-                  {hint && <div data-testid={`stage-hint-${s.stage}`} style={{ fontSize: 11, color: connected === false ? "#FBBF24" : DIM }}>{hint}</div>}
-                </div>
-                {s.stage === STAGE_GEMINI && (
-                  <div data-testid="stage-style" role="group" aria-label="House style" style={{ display: "flex", flex: "0 0 auto", borderRadius: 9, overflow: "hidden", border: "1px solid rgba(255,255,255,.16)", opacity: on ? 1 : 0.45 }}>
+              // The tile: its tap area (number + name), and — in Gemini's — the house style, INSIDE the tile.
+              <div key={stage} data-testid={`stage-box-${stage}`} style={{ display: "flex", flexDirection: "column", borderRadius: 14, overflow: "hidden", opacity: locked ? 0.5 : 1,
+                border: n ? `2px solid ${BLUE}` : "2px solid rgba(255,255,255,.12)", background: n ? "rgba(74,127,255,.16)" : "rgba(255,255,255,.04)" }}>
+                <button type="button" data-testid={`stage-tile-${stage}`} data-on={n ? "1" : "0"} data-number={n || ""} aria-pressed={!!n} disabled={locked}
+                  aria-label={`${STAGE_LABEL[stage]}${n ? ` — step ${n}` : " — off"}${hint ? ` — ${hint}` : ""}`}
+                  onClick={() => { if (photoroom) change((c) => tapStage(c, stage)); /* Gemini alone here: it stays on — never a sheet with nothing to run */ }}
+                  style={{ flex: 1, minHeight: 92, border: "none", background: "transparent", padding: "10px 6px", textAlign: "center", cursor: locked ? "default" : "pointer", fontFamily: "inherit", color: n ? "#fff" : DIM,
+                    display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                  <span data-testid={`stage-number-${stage}`} style={{ width: 30, height: 30, borderRadius: 15, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 800,
+                    background: n ? BLUE : "transparent", border: n ? "none" : "2px dashed rgba(255,255,255,.25)", color: "#fff" }}>{n || ""}</span>
+                  <span style={{ fontSize: 13, fontWeight: 800, lineHeight: 1.15 }}>{TILE_LABEL[stage]}</span>
+                  {hint && <span data-testid={`stage-hint-${stage}`} style={{ fontSize: 10.5, color: connected === false || !photoroom ? "#FBBF24" : DIM }}>{hint}</span>}
+                </button>
+                {stage === STAGE_GEMINI && (
+                  <div data-testid="stage-style" role="group" aria-label="House style" style={{ display: "flex", flexDirection: "column", gap: 4, padding: "0 6px 6px", opacity: n ? 1 : 0.45 }}>
                     {LOOKS.filter((l) => concrete || l === "marathon").map((l) => {
                       const blocked = l === "concrete" && (concreteBlocked || checkingPlates);
                       const picked = style === l;
                       return (
                         <button key={l} type="button" data-testid={`stage-style-${l}`} aria-pressed={picked} disabled={blocked} onClick={() => setStyle(l)}
-                          style={{ border: "none", padding: "0 10px", height: 30, fontSize: 12, fontWeight: 700, cursor: blocked ? "default" : "pointer",
+                          style={{ border: picked ? "none" : "1px solid rgba(255,255,255,.16)", borderRadius: 8, height: 30, fontSize: 12, fontWeight: 700, fontFamily: "inherit", cursor: blocked ? "default" : "pointer",
                             background: picked ? (l === "concrete" ? "#E5E5E5" : BLUE) : "transparent", color: blocked ? "rgba(255,255,255,.3)" : picked ? (l === "concrete" ? "#000" : "#fff") : "#fff" }}>
                           {LOOK_LABEL[l]}
                         </button>
@@ -185,14 +175,6 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
                     })}
                   </div>
                 )}
-                <div style={{ display: "flex", gap: 4, flex: "0 0 auto" }}>
-                  <button type="button" data-testid={`stage-up-${s.stage}`} aria-label={`Move ${STAGE_LABEL[s.stage]} up`} disabled={i === 0} onClick={() => change(moveStage(config, i, i - 1))} style={arrow(i === 0)}>▲</button>
-                  <button type="button" data-testid={`stage-down-${s.stage}`} aria-label={`Move ${STAGE_LABEL[s.stage]} down`} disabled={i === rows.length - 1} onClick={() => change(moveStage(config, i, i + 1))} style={arrow(i === rows.length - 1)}>▼</button>
-                </div>
-                <div data-testid={`stage-handle-${s.stage}`} aria-hidden="true"
-                  onPointerDown={(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); setDragging(s.stage); }}
-                  onPointerMove={onDragMove} onPointerUp={endDrag} onPointerCancel={endDrag}
-                  style={{ flex: "0 0 auto", width: 28, height: ROW_H, display: "flex", alignItems: "center", justifyContent: "center", color: DIM, fontSize: 18, cursor: "grab", touchAction: "none", userSelect: "none" }}>⠿</div>
               </div>
             );
           })}
@@ -215,7 +197,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
                 const off = !modes?.[m];
                 const picked = mode === m;
                 return (
-                  <button key={m} type="button" data-testid={`stage-mode-${m}`} aria-pressed={picked} disabled={off} title={off ? `${MODE_LABEL[m]} key not set` : undefined} onClick={() => change(setMode(config, m))}
+                  <button key={m} type="button" data-testid={`stage-mode-${m}`} aria-pressed={picked} disabled={off} title={off ? `${MODE_LABEL[m]} key not set` : undefined} onClick={() => change((c) => setMode(c, m))}
                     style={{ border: "none", padding: "0 12px", height: 30, fontSize: 12, fontWeight: 700, cursor: off ? "default" : "pointer",
                       background: picked ? (m === MODE_TRIAL ? "#FBBF24" : BLUE) : "transparent", color: off ? "rgba(255,255,255,.3)" : picked ? (m === MODE_TRIAL ? "#000" : "#fff") : "#fff" }}>
                     {MODE_LABEL[m]}
@@ -236,12 +218,12 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
           </div>
         )}
         <div data-testid="stage-summary" style={{ fontSize: 13, fontWeight: 700, marginTop: 10, color: count ? "#fff" : "#FBBF24", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {count ? `${summary}${trialRun ? " · TRIAL" : ""}` : "Turn on at least one stage"}
+          {count ? `${summary}${trialRun ? " · TRIAL" : ""}` : "Tap a tile to turn it on"}
         </div>
         <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
           <button type="button" data-testid="stage-cancel" onClick={() => onDone(null)} style={{ flex: "0 0 auto", background: "transparent", color: "rgba(255,255,255,.7)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 12, padding: "0 16px", minHeight: 48, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
           <button type="button" data-testid="stage-go" disabled={!canGo} onClick={go} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "none", fontSize: 16, fontWeight: 800, cursor: canGo ? "pointer" : "default", background: canGo ? BLUE : "rgba(255,255,255,.08)", color: canGo ? "#fff" : "rgba(255,255,255,.4)" }}>
-            {waiting || loadingPrefs ? "Checking Photoroom…" : "Generate"}
+            {waiting || loadingPrefs ? "Checking Photoroom…" : batch > 1 ? `Generate ${batch}` : "Generate"}
           </button>
         </div>
       </div>
@@ -249,14 +231,14 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
   );
 }
 
-/** { ask, sheet }: ask({ defaultLook, name, need, concrete }) → Promise<{ look, pipeline } | null>. */
+/** { ask, sheet }: ask({ defaultLook, name, need, concrete, photoroom, count }) → Promise<{ look, pipeline } | null>. */
 export function useStageAsk({ plateStatus = null, stagesApi = null } = {}) {
   const [req, setReq] = useState(null);
   const reqRef = useRef(null);
   const seq = useRef(0);
   const ask = useCallback((opts = {}) => new Promise((resolve) => {
     if (reqRef.current) reqRef.current.resolve(null); // a second ask replaces the first (the first is cancelled)
-    const r = { id: (seq.current += 1), defaultLook: lookOf(opts.defaultLook), name: opts.name || null, need: opts.need || null, concrete: opts.concrete !== false, resolve };
+    const r = { id: (seq.current += 1), defaultLook: lookOf(opts.defaultLook), name: opts.name || null, need: opts.need || null, concrete: opts.concrete !== false, photoroom: opts.photoroom !== false, count: Number(opts.count) || 1, resolve };
     reqRef.current = r;
     setReq(r);
   }), []);
@@ -269,6 +251,6 @@ export function useStageAsk({ plateStatus = null, stagesApi = null } = {}) {
   // Leaving the screen with the sheet open: nothing is generated.
   useEffect(() => () => { if (reqRef.current) { reqRef.current.resolve(null); reqRef.current = null; } }, []);
   // keyed per request: a request that replaces another opens fresh.
-  const sheet = req ? <StageSheet key={req.id} defaultLook={req.defaultLook} name={req.name} need={req.need} concrete={req.concrete} plateStatus={plateStatus} stagesApi={stagesApi} onDone={onDone} /> : null;
+  const sheet = req ? <StageSheet key={req.id} defaultLook={req.defaultLook} name={req.name} need={req.need} concrete={req.concrete} photoroom={req.photoroom} count={req.count} plateStatus={plateStatus} stagesApi={stagesApi} onDone={onDone} /> : null;
   return { ask, sheet };
 }

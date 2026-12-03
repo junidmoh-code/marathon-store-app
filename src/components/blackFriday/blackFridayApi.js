@@ -4,6 +4,7 @@
 import { httpsCallable } from "firebase/functions";
 import { functions, auth, app } from "../../firebase";
 import { streamCallable } from "../newArrivals/studioStream";
+import { photoStagesApi } from "../../utils/photoStagesApi";
 import { styleField } from "../../utils/genLook";
 import { concretePlateStatus } from "../../utils/concretePlateStatus";
 
@@ -16,6 +17,8 @@ const THUMB_HOST = "firebasestorage.googleapis.com";
 export const blackFridayApi = {
   // The Concrete plates' readiness for the house-style chooser (LookAsk).
   plateStatus: concretePlateStatus,
+  // THE STAGE SHEET (StageAsk): is Photoroom connected, the month's count, and his last tiles.
+  stages: photoStagesApi,
   // The list's small photo (bfThumb: a 360 px WebP made once and kept); the full photo only when opened.
   // Anything that is not a product photo in the app's storage is shown as it is.
   thumb: (url) => {
@@ -68,9 +71,9 @@ export const blackFridayApi = {
   repost: (pids) => set({ action: "repost", pids }),
   // A New Arrival's photo is made by New Arrivals' own studio (the same generator, the same item the
   // New Arrivals card shows) — so its photo and its approval are one.
-  generateNa: (pid, { onEvent = null, look = null } = {}) => streamCallable({
+  generateNa: (pid, { onEvent = null, look = null, pipeline = null } = {}) => streamCallable({
     url: `https://europe-west1-${app.options.projectId}.cloudfunctions.net/newArrivalsStudio`,
-    data: { pid, ...styleField(look) },
+    data: { pid, ...styleField(look), ...(pipeline ? { pipeline } : {}) },
     getToken: () => auth.currentUser?.getIdToken(),
     onChunk: onEvent,
   }),

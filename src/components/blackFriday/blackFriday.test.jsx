@@ -6,7 +6,8 @@ import TestRenderer, { act } from "react-test-renderer";
 import BlackFridayScreen, { rowActions, shownId, webLabel, applyRow, countKeys, fromHead, isApprovedTab } from "./BlackFridayScreen";
 import { isUpdateBusy } from "../../update/updateChecker";
 // Every Generate asks Marathon or Concrete first (src/components/shared/LookAsk.jsx).
-const pickLook = (r, look = "marathon") => act(async () => { r.root.findByProps({ "data-testid": `look-ask-${look}` }).props.onClick(); });
+// The stage sheet (3 Dec 2026): the house style inside it, then its one Generate button.
+const pickLook = async (r, look = "marathon") => { await act(async () => { r.root.findByProps({ "data-testid": `stage-style-${look}` }).props.onClick(); }); await act(async () => { r.root.findByProps({ "data-testid": "stage-go" }).props.onClick(); }); };
 
 const row = (pid, qty, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qty, sizes: "M-XL", kind: "clothing", big: qty >= 30, na: false, photo: `https://x/${pid}.jpg`, shown: `https://x/${pid}.jpg`,
   use: "current", genId: null, generatedUrl: null, generations: 0, generating: false, styleApproved: true, tab: "review", changedSinceApproval: false, posted: null, ...over });
@@ -416,6 +417,25 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     expect(g.generate).toHaveBeenCalledWith("n2", "main", expect.anything());
     expect(rowActions(naRow("x"))).toMatchObject({ approve: true, useCurrent: true, useCurrentPrimary: true, backToReview: false });
   });
+  it("a New Arrival's Generate opens the three tiles and sends the stages to New Arrivals' studio; a TRIAL result is said, never shown as the photo (3 Dec 2026)", async () => {
+    const stages = { local: () => null, status: vi.fn(async () => ({ connected: true, modes: { trial: true, live: false }, usage: { month: "2026-12", trial: 3, live: 0, trialLimit: 1000 }, config: null })), save: vi.fn() };
+    const g = api({ stages, generateNa: vi.fn(async () => ({ ok: true, trial: true, ran: ["ironing", "gemini"] })) });
+    const r = await mount(g);
+    await act(async () => { byId(r, "generate-n1").props.onClick(); });
+    await flush();
+    // His starting layout: Ironing 1 → Gemini 2, Ghost off; Photoroom on the Trial key.
+    expect(byId(r, "stage-tile-ironing").props.disabled).toBe(false);
+    expect(byId(r, "stage-tile-ironing").props["data-number"]).toBe(1);
+    expect(byId(r, "stage-tile-gemini").props["data-number"]).toBe(2);
+    expect(byId(r, "stage-tile-ghost").props["data-number"]).toBe("");
+    await act(async () => { byId(r, "stage-go").props.onClick(); });
+    await flush();
+    const sent = g.generateNa.mock.calls[0][1];
+    expect(sent.pipeline.stages.filter((x) => x.enabled).map((x) => x.stage)).toEqual(["ironing", "gemini"]);
+    expect(sent.pipeline.mode).toBe("trial");
+    expect(stages.save).toHaveBeenCalled();
+    expect(text(byId(r, "note"))).toMatch(/trial photo made — for judging only, it can't be used/);
+  });
 
   it("Approved holds only products waiting to post (a Repost queued stays there); a posted product is under Posted with 'Posted 2× · last' (Junid, 30 Nov); multi-select Repost queues it", async () => {
     const a = api();
@@ -666,9 +686,9 @@ describe("Black Friday card: Marathon | Concrete asked at every Generate (Junid,
     const api = fakeApi();
     const r = await mount(api);
     await act(async () => { byId(r, "generate-a").props.onClick(); });
-    expect(has(r, "look-ask")).toBe(true);
-    expect(byId(r, "look-ask-marathon").props["aria-pressed"]).toBe(true); // a Marathon product starts on Marathon
-    await act(async () => { byId(r, "look-ask-cancel").props.onClick(); });
+    expect(has(r, "stage-ask")).toBe(true);
+    expect(byId(r, "stage-style-marathon").props["aria-pressed"]).toBe(true); // a Marathon product starts on Marathon
+    await act(async () => { byId(r, "stage-cancel").props.onClick(); });
     await flush();
     expect(api.generate).not.toHaveBeenCalled();
     await act(async () => { byId(r, "generate-a").props.onClick(); });
@@ -681,7 +701,7 @@ describe("Black Friday card: Marathon | Concrete asked at every Generate (Junid,
     const api = fakeApi({ list: vi.fn(async () => view({ review: [row("k", 40, { division: "concrete" })] })) });
     const r = await mount(api);
     await act(async () => { byId(r, "generate-k").props.onClick(); });
-    expect(byId(r, "look-ask-concrete").props["aria-pressed"]).toBe(true);
+    expect(byId(r, "stage-style-concrete").props["aria-pressed"]).toBe(true);
   });
   it("bulk Generate asks ONCE for the batch and sends that look for every product", async () => {
     const api = fakeApi();
@@ -690,10 +710,10 @@ describe("Black Friday card: Marathon | Concrete asked at every Generate (Junid,
     await act(async () => { byId(r, "row-a").props.onClick(); });
     await act(async () => { byId(r, "row-b").props.onClick(); });
     await act(async () => { byId(r, "bulk-generate").props.onClick(); });
-    expect(text(byId(r, "look-ask"))).toMatch(/for 2 photos/);
+    expect(text(byId(r, "stage-go"))).toBe("Generate 2");
     await pickLook(r, "concrete");
     await flush(); await flush();
-    expect(has(r, "look-ask")).toBe(false); // never asked a second time
+    expect(has(r, "stage-ask")).toBe(false); // never asked a second time
     expect(api.generate.mock.calls.map((c) => [c[0], c[2].look]).sort()).toEqual([["a", "concrete"], ["b", "concrete"]]);
   });
   it("nothing generates on open, refresh or tab change — only a tap", async () => {
@@ -704,7 +724,7 @@ describe("Black Friday card: Marathon | Concrete asked at every Generate (Junid,
     await act(async () => { byId(r, "tab-review").props.onClick(); });
     await flush();
     expect(api.generate).not.toHaveBeenCalled();
-    expect(has(r, "look-ask")).toBe(false);
+    expect(has(r, "stage-ask")).toBe(false);
   });
   it("the row shows the house style its AI photo was made in", async () => {
     const api = fakeApi({ list: vi.fn(async () => view({ review: [row("h", 40, { use: "generated", generations: 1, shownFrom: "ai", houseStyle: "concrete" })] })) });
@@ -726,22 +746,36 @@ describe("Black Friday card: per-product house style (Junid, 30 Nov 2026, second
     const api = fakeApi({ list: vi.fn(async () => view({ review: [row("g", 40, { generations: 1, use: "generated", shownFrom: "ai", houseStyle: "concrete" }), row("h", 40)] })) });
     const r = await mount(api);
     await act(async () => { byId(r, "generate-g").props.onClick(); });
-    expect(byId(r, "look-ask-concrete").props["aria-pressed"]).toBe(true);
+    expect(byId(r, "stage-style-concrete").props["aria-pressed"]).toBe(true);
     await pickLook(r, "concrete"); await flush();
     expect(api.generate.mock.calls[0][2].look).toBe("concrete");
     await act(async () => { byId(r, "generate-h").props.onClick(); });
-    expect(byId(r, "look-ask-marathon").props["aria-pressed"]).toBe(true);
+    expect(byId(r, "stage-style-marathon").props["aria-pressed"]).toBe(true);
     await pickLook(r, "marathon"); await flush();
     expect(api.generate.mock.calls[1][2].look).toBe("marathon");
   });
-  it("footwear (no Concrete plate) is made in Marathon straight away, and the card says so", async () => {
+  it("footwear (no Concrete plate): the stage sheet opens with Marathon alone — Concrete is not offered (3 Dec 2026)", async () => {
     const api = fakeApi({ list: vi.fn(async () => view({ review: [row("s", 40, { kind: "sneakers" })] })) });
     const r = await mount(api);
     await act(async () => { byId(r, "generate-s").props.onClick(); });
     await flush();
-    expect(has(r, "look-ask")).toBe(false);
+    expect(has(r, "stage-ask")).toBe(true);
+    expect(has(r, "stage-style-concrete")).toBe(false);
+    expect(api.generate).not.toHaveBeenCalled();
+    await act(async () => { byId(r, "stage-go").props.onClick(); });
+    await flush();
     expect(api.generate.mock.calls[0][2].look).toBe("marathon");
-    expect(text(byId(r, "note"))).toContain("Concrete has no plate for this kind (footwear) — made in Marathon");
+  });
+  it("THE THREE TILES at every Generate (3 Dec 2026): an ordinary row has Photoroom's tiles locked, Gemini is step 1", async () => {
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("o", 40)] })) });
+    const r = await mount(api);
+    await act(async () => { byId(r, "generate-o").props.onClick(); });
+    await flush();
+    for (const t of ["ironing", "ghost", "gemini"]) expect(has(r, `stage-tile-${t}`)).toBe(true);
+    expect(byId(r, "stage-tile-ironing").props.disabled).toBe(true);
+    expect(byId(r, "stage-tile-ghost").props.disabled).toBe(true);
+    expect(byId(r, "stage-tile-gemini").props["data-number"]).toBe(1);
+    expect(text(byId(r, "stage-hint-ironing"))).toBe("New Arrivals items only");
   });
   it("bulk: one question for the batch; Concrete where a plate exists, Marathon for footwear", async () => {
     const api = fakeApi({ list: vi.fn(async () => view({ review: [row("a", 45), row("b", 31), row("s", 30, { kind: "sneakers" })] })) });
@@ -749,7 +783,7 @@ describe("Black Friday card: per-product house style (Junid, 30 Nov 2026, second
     await act(async () => { byId(r, "select-toggle").props.onClick(); });
     for (const p of ["a", "b", "s"]) await act(async () => { byId(r, `row-${p}`).props.onClick(); });
     await act(async () => { byId(r, "bulk-generate").props.onClick(); });
-    expect(text(byId(r, "look-ask"))).toMatch(/for 3 photos/);
+    expect(text(byId(r, "stage-go"))).toBe("Generate 3");
     await pickLook(r, "concrete");
     await flush(); await flush(); await flush();
     expect(Object.fromEntries(api.generate.mock.calls.map((c) => [c[0], c[2].look]))).toEqual({ a: "concrete", b: "concrete", s: "marathon" });

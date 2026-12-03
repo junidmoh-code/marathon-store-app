@@ -36,7 +36,7 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
 import { FONT, GRAY, RED, AMBER, BLUE_L, GREEN, bBlue, bGray, bGreen, tabOn, tabOff, input as inputStyle } from "../stock/ui";
 import { uploadPublishPhoto } from "./photoTools";
-import { useLookAsk } from "../shared/LookAsk";
+import { useStageAsk } from "../shared/StageAsk";
 import { startLookFor, concreteCapable, MARATHON_ONLY_NOTE, LOOK_LABEL, concretePlateNeed } from "../../utils/genLook";
 import { concretePlateStatus } from "../../utils/concretePlateStatus";
 import { sha256OfBlob } from "./sha256";
@@ -88,7 +88,9 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
   const [open, setOpen] = useState(false);
   const [style, setStyle] = useState(PHOTO_PRESETS[0].key);
   // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026): Marathon (the presets below) or Concrete (the fixed plate).
-  const { ask: askLook, sheet: lookSheet } = useLookAsk({ plateStatus: concretePlateStatus });
+  const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: concretePlateStatus });
+  // THE STAGE SHEET here too (3 Dec 2026): this Generate's photo service runs Gemini alone, so Photoroom's tiles say so.
+  const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
   const [lastLook, setLastLook] = useState(null);
   // The last house belongs to THIS product: a card reused for another product starts fresh.
   useEffect(() => { setLastLook(null); }, [product?.id]);
@@ -175,7 +177,7 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
       return;
     }
     const clothing = concreteCapable(product);
-    const look = clothing ? await askLook({ defaultLook: startLookFor(lastLook ? { ...product, houseStyle: lastLook } : product), name: product.name, need: concretePlateNeed(product) }) : "marathon";
+    const look = await askLook({ defaultLook: clothing ? startLookFor(lastLook ? { ...product, houseStyle: lastLook } : product) : "marathon", name: product.name, need: concretePlateNeed(product), concrete: clothing });
     if (!clothing) setMsg(`${MARATHON_ONLY_NOTE}.`);
     if (!look || runningRef.current || inFlight.has(product.id)) return;
     setLastLook(look);

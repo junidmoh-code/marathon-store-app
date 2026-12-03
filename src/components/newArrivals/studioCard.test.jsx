@@ -1270,8 +1270,10 @@ describe("the stage pipeline on the New Arrivals card", () => {
     const api = fakeApi([bare(1)], { stages: stagesApi() });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
-    await tap(byId(tree.root, "stage-toggle-ironing")[0]);
-    await tap(byId(tree.root, "stage-up-ironing")[0]);
+    // The tiles: Gemini off, Ironing on (1), Gemini on again (2).
+    await tap(byId(tree.root, "stage-tile-gemini")[0]);
+    await tap(byId(tree.root, "stage-tile-ironing")[0]);
+    await tap(byId(tree.root, "stage-tile-gemini")[0]);
     await pickLook(tree);
     expect(order(api.generate.mock.calls[0][1].pipeline)).toEqual(["ironing", "gemini"]);
   });
@@ -1289,7 +1291,7 @@ describe("the stage pipeline on the New Arrivals card", () => {
     const api = fakeApi([bare(1)], { stages: stagesApi({ status: vi.fn(async () => ({ connected: false, modes: { trial: false, live: false }, config: null })) }) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
-    expect(label(byId(tree.root, "stage-hint-ironing")[0])).toBe("Photoroom not connected");
+    expect(label(byId(tree.root, "stage-hint-ironing")[0])).toBe("Not connected");
     await pickLook(tree);
     expect(order(api.generate.mock.calls[0][1].pipeline)).toEqual(["gemini"]);
   });
@@ -1352,7 +1354,7 @@ describe("review fixes (PR #1056)", () => {
     const api = fakeApi([bare(1)], { stages }); // the fake answers with no `ran`
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
-    await tap(byId(tree.root, "stage-toggle-ironing")[0]);
+    await tap(byId(tree.root, "stage-tile-ironing")[0]);
     await pickLook(tree);
     await act(async () => {});
     expect(JSON.stringify(tree.toJSON())).toContain("Only Gemini ran");
