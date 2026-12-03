@@ -222,3 +222,9 @@ test("THE SPEND GUARD with the photo already in: the photo is kept", async () =>
 test("THE TIME LIMIT: no photo by the limit is a 504, and a caller cannot ask for longer than three minutes", async () => {
   await assert.rejects(streamImage("m", [], {}, { apiKey: "k", timeoutMs: 40, fetchImpl: liveResponse([approving]) }), (e) => e.status === 504 && /gave no photo within/.test(e.message));
 });
+
+test("stopped at the time limit: what the call had billed so far goes with the 504 (the spend counts it)", async () => {
+  const usage = { promptTokenCount: 1000, thoughtsTokenCount: 5000 };
+  await assert.rejects(streamImage("m", [], {}, { apiKey: "k", timeoutMs: 40, fetchImpl: liveResponse([event([{ thought: true, text: "t" }], { usageMetadata: usage })]) }),
+    (e) => e.status === 504 && e.usage?.thoughtsTokenCount === 5000);
+});

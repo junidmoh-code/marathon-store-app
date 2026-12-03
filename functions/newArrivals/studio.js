@@ -344,6 +344,8 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
   // ONE RUN HAS THREE MINUTES of model work (Junid, 3 Dec 2026), whatever its stages: each stage is given what is
   // left (the real clock). Storing and recording a photo that has ARRIVED is never cut — it is paid for.
   const runUntil = Date.now() + RUN_BUDGET_MS;
+  // A stage that comes AFTER Gemini is left time to run: Gemini's own limit is that much shorter.
+  const afterGeminiMs = hasGemini && order[order.length - 1] !== stageLib.STAGE_GEMINI ? AFTER_GEMINI_MS : 0;
   const msLeft = () => runUntil - Date.now();
   // WHICH PHOTOROOM KEY: the sheet's Trial / Live switch. Trial = the sandbox key (free, WATERMARKED); Live = the
   // paid key. The asked mode's own key only — never the other one in its place (Live must not cost money by
@@ -409,7 +411,7 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
           : (m, parts, imageConfig, opts) => {
             // Too little of the run left for Gemini (the stages before it took too long): not started, said plainly.
             if (staged && msLeft() < GEMINI_MIN_MS) { const e = new Error("the stages before it took too long, so Gemini was not started — tap Generate again"); e.studioRefusal = true; throw e; }
-            return gemini.streamImage(m, parts, imageConfig, { ...opts, apiKey: deps.apiKey, timeoutMs: Math.max(20_000, Math.min(gemini.IMAGE_TIMEOUT_MS, msLeft())) });
+            return gemini.streamImage(m, parts, imageConfig, { ...opts, apiKey: deps.apiKey, timeoutMs: Math.max(20_000, Math.min(gemini.IMAGE_TIMEOUT_MS, msLeft() - afterGeminiMs)) });
           })),
         upload: (p, buf, mime) => uploadImmutable(bucket, p, buf, mime),
         now,
@@ -483,6 +485,11 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
   const cost = hasGemini
     ? record.generationCost({ model, usage: res.usage, prices, fx: fxAt, imageSize: (deps.generation || generation).imageSize })
     : { usd: 0, zar: 0, usdZar: Number(fxAt?.rate) > 0 ? Number(fxAt.rate) : prices.usdToZar, estimated: false };
+  // A call WE closed may not have sent its whole bill: the run is never costed below one photo at list price.
+  if (hasGemini && res.trace?.streamCutShort) {
+    const floor = record.generationCost({ model, usage: null, prices, fx: fxAt, imageSize: (deps.generation || generation).imageSize });
+    if (!(Number(cost.zar) >= floor.zar)) Object.assign(cost, floor);
+  }
   // Photoroom's part: each call that returned a photo, at its rough list price — an estimate, marked as one.
   if (trial) { res.trial = true; }
   if (usesPr) res.photoroomMode = usedAs;
@@ -588,6 +595,8 @@ const withinMs = (fn, ms, what) => (...args) => {
 };
 // The least Gemini needs to make one 4K photo (about half a minute, with room): with less left it is not started.
 const GEMINI_MIN_MS = 60_000;
+// What is kept back for the stages after Gemini (a Photoroom call is about five seconds; its limit and one resend fit).
+const AFTER_GEMINI_MS = 40_000;
 
 /** Photoroom's key, or "" when the secret cannot be read (Gemini alone must work whatever its state). */
 const secretOr = (s) => { try { return String(s.value() || ""); } catch { return ""; } };

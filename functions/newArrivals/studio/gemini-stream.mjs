@@ -162,7 +162,8 @@ async function once(model, body, { apiKey, fetchImpl, timeoutMs, onEvent, graceM
       // THE IMAGE IS PAID FOR once it has arrived: a connection that breaks (or
       // times out, or is closed by the guard) after it is kept, never thrown away.
       if (!state.image) {
-        if (!stopped) throw e;
+        // (What it had billed goes with the error either way: a call stopped at the time limit is counted too.)
+        if (!stopped) { if (e && typeof e === "object" && !e.usage) e.usage = state.usage; throw e; }
         // Closed by the guard with no photo yet: said as that, with what was billed (the caller counts it).
         const err = new Error(stopped);
         err.guard = true; err.usage = state.usage;
@@ -197,7 +198,7 @@ export async function streamImage(model, parts, imageConfig, opts = {}) {
   } catch (e) {
     if (e?.name === "AbortError") {
       const err = new Error(`Gemini ${model} gave no photo within ${Math.round(timeoutMs / 1000)}s`);
-      err.status = 504;
+      err.status = 504; err.usage = e.usage || null;
       throw err;
     }
     // (The ONE resend there is: a 400 naming the thinking field — no image was made, nothing was billed.)
@@ -205,10 +206,10 @@ export async function streamImage(model, parts, imageConfig, opts = {}) {
     thoughtsUnsupported = String(e.message).slice(0, 300);
     body = requestBody(parts, imageConfig, { includeThoughts: false, temperature: opts.temperature ?? null });
     // The retry gets only what is left of the budget, so the two together stay inside the callable's 540 s.
-    const left = Math.max(30_000, timeoutMs - (Date.now() - t0));
+    const left = Math.min(timeoutMs, Math.max(30_000, timeoutMs - (Date.now() - t0)));
     try { state = await once(model, body, { apiKey, fetchImpl, timeoutMs: left, onEvent, ...lim }); }
     catch (e2) {
-      if (e2?.name === "AbortError") { const err = new Error(`Gemini ${model} gave no photo within ${Math.round(timeoutMs / 1000)}s`); err.status = 504; throw err; }
+      if (e2?.name === "AbortError") { const err = new Error(`Gemini ${model} gave no photo within ${Math.round(timeoutMs / 1000)}s`); err.status = 504; err.usage = e2.usage || null; throw err; }
       throw e2;
     }
   }
