@@ -51,6 +51,7 @@ const secretOr = (s) => { try { return String(s.value() || ""); } catch { return
 const photoroom = require("../lib/photoroom.cjs");
 // One run has three minutes of model work, whatever its stages (the same budget as New Arrivals' studio).
 const RUN_BUDGET_MS = 180_000;
+const GEMINI_MIN_MS = 60_000;
 
 // A New Arrival not in the build (lazy: New Arrivals' module is only loaded when needed).
 const naRow = (db, pid) => require("./na.cjs").campaignRowOfNa(db, pid, Date.now(), require("../newArrivals/newArrivals.js"));
@@ -133,6 +134,7 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
   const stageOrder = pipeline ? stageLib.enabledStages(pipeline).map((x) => x.stage) : [stageLib.STAGE_GEMINI];
   const usesPr = !!pipeline && stageLib.usesPhotoroom(pipeline);
   // On this card the photo is always Gemini's: Photoroom's stages prepare the product, Gemini finishes it.
+  if (pipeline && !stageOrder.length) throw new HttpsError("invalid-argument", "Can't generate — no stage is switched on. Turn on at least one.");
   if (pipeline && stageOrder[stageOrder.length - 1] !== stageLib.STAGE_GEMINI) throw new HttpsError("failed-precondition", "Can't generate — Gemini runs last on this card. Turn Gemini on, after Ironing or Ghost.");
   const prMode = pipeline ? stageLib.modeOf(pipeline) : null;
   const prKeys = deps.photoroomKeys || {};
@@ -191,7 +193,12 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
         // New Arrivals' own settings: the same objects New Arrivals' Generate passes. Nothing of Black Friday's.
         spec: e.spec, generation: e.generation, conditionClause: e.CONDITION_CLAUSE,
         ...(deps.correct ? { correct: deps.correct } : {}),
-        image: e.atModelCall(db, deps.image || ((m, p, c, o) => gemini.streamImage(m, p, c, { ...o, apiKey: deps.apiKey }))),
+        image: e.atModelCall(db, deps.image || ((m, p, c, o) => {
+          // After Photoroom's stages Gemini gets what is left of the run's three minutes — and is not started at
+          // all with under a minute of it (said plainly; nothing is charged).
+          if (usesPr && msLeft() < GEMINI_MIN_MS) { const te = new Error("the steps before it took too long, so the photo was not started — tap Generate again"); te.studioRefusal = true; throw te; }
+          return gemini.streamImage(m, p, c, { ...o, apiKey: deps.apiKey, ...(usesPr ? { timeoutMs: Math.min(gemini.IMAGE_TIMEOUT_MS, msLeft()) } : {}) });
+        })),
         cutout: deps.cutout || e.cutout,
         // The product's outline for the frame headroom check (a test may pass its own or null).
         outline: "outline" in deps ? deps.outline : e.outline,
@@ -210,7 +217,7 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
     const status = Number(err.status) || 0;
     // A Photoroom stage that failed: said by name (Gemini was never called, so nothing was charged for a photo).
     const prFailed = err.stage && err.stage.stage !== stageLib.STAGE_GEMINI;
-    if (usesPr) await e.countPhotoroom(db, now(), sandbox ? "trial" : "live", prCount.ok).catch(() => {});
+    const countPr = async (t) => { try { await e.countPhotoroom(db, t, sandbox ? "trial" : "live", prCount.ok); } catch { /* the count never costs the run */ } };
     const reason = prFailed ? `${stageLib.STAGE_LABEL[err.stage.stage]} failed (${stageRun.stageWhy(err)}) — Gemini was not called; tap Generate to try again`
       : err.echo ? "Failed, tap to retry — the model gave back the original photo, so nothing was kept"
       : err.paid && err.concrete ? `${err.message} — it was charged; tap Generate to make another`
@@ -223,6 +230,14 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
       : status === 504 ? "Gemini was stopped — it reached the 3-minute limit before a photo arrived — it may still have been charged; tap Generate to try again"
       : "the photo could not be made — tap Generate again";
     await release(db, pid, t0);
+    if (usesPr) {
+      await countPr(now());
+      // Paid Photoroom calls that returned a photo before the run failed are spent all the same (an estimate).
+      if (prCount.ok > 0 && !sandbox) {
+        const pr = stageRun.photoroomCost(prCount.ok, await fxAt(now()), e.prices);
+        if (pr.zar > 0) await db.ref(`${core.ROOT}/stats`).update({ spentZar: admin.database.ServerValue.increment(pr.zar) }).catch(() => {});
+      }
+    }
     console.error(`bfGenerate: ${pid} (${kind}) failed${err.paid ? " AFTER the image was made" : ""} — ${err.message}`);
     // The card shows "Failed, tap to retry" from this mark; the next successful photo clears it.
     await db.ref(`${core.ROOT}/photos/${pid}/failed`).set({ at: now(), reason: String(reason).slice(0, 200) }).catch(() => {});
@@ -256,7 +271,7 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
       cost.zar = Math.round(((Number(cost.zar) || 0) + pr.zar) * 100) / 100;
       cost.estimated = true;
     }
-    await e.countPhotoroom(db, at, sandbox ? "trial" : "live", prCount.ok).catch(() => {});
+    try { await e.countPhotoroom(db, at, sandbox ? "trial" : "live", prCount.ok); } catch { /* the count never costs the photo */ }
   }
   const gen = {
     url: res.generated.url, path: res.generated.path || null, at, model, imageSize: e.generation.imageSize, kind,
