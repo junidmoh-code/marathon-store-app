@@ -20,7 +20,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { LOOKS, LOOK_LABEL, lookOf, concreteBlockFor, PLATE_LABEL } from "../../utils/genLook";
 import {
-  STARTING_PIPELINE, STAGE_GEMINI, STAGE_LABEL, PHOTOROOM_STAGES, PHOTOROOM_MODES, MODE_LABEL, MODE_TRIAL, MODE_LIVE, TRIAL_MONTHLY_LIMIT,
+  STARTING_PIPELINE, STAGE_GEMINI, STAGE_LABEL, PHOTOROOM_STAGES, PHOTOROOM_MODES, MODE_TRIAL, MODE_LIVE, TRIAL_MONTHLY_LIMIT,
   normalizePipeline, enabledStages, pipelineSummary, usesPhotoroom, modeOf, setMode,
   setGeminiStyle, tapStage, stageNumbers, TILE_ORDER, STAGE_IRONING, STAGE_GHOST,
 } from "../../../functions/lib/photo-stages.mjs";
@@ -55,7 +55,8 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
   const [config, setConfig] = useState(() => normalizePipeline(photoroom ? STARTING_PIPELINE : GEMINI_ONLY));
   // The sheet opens with Gemini already on, so a Photoroom stage tapped on runs BEFORE it (Ironing → Gemini): Gemini
   // finishes the photo, and takes Photoroom's free-key watermark off. Once he has tapped Gemini himself the order is
-  // his: each tile then runs after everything already on.
+  // his: each tile then runs after everything already on. (A ref, read inside the updater: the sheet is one modal
+  // and its taps are applied in order, so each tap sees what the one before it left.)
   const geminiTapped = useRef(false);
   const tapTile = (c, stage) => {
     if (stage === STAGE_GEMINI) { geminiTapped.current = true; return tapStage(c, stage); }
@@ -212,7 +213,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
                 return (
                   <button key={m} type="button" data-testid={`stage-mode-${m}`} aria-pressed={picked} disabled={off} title={off ? "This key is not set" : undefined} onClick={() => change((c) => setMode(c, m))}
                     style={{ border: "none", padding: "0 12px", height: 30, fontSize: 12, fontWeight: 700, cursor: off ? "default" : "pointer",
-                      background: picked ? (m === MODE_TRIAL ? "#FBBF24" : BLUE) : "transparent", color: off ? "rgba(255,255,255,.3)" : picked ? (m === MODE_TRIAL ? "#000" : "#fff") : "#fff" }}>
+                      background: picked ? BLUE : "transparent", color: off ? "rgba(255,255,255,.3)" : "#fff" }}>
                     {m === MODE_TRIAL ? "Free key" : "Paid key"}
                   </button>
                 );
@@ -220,7 +221,7 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
             </div>}
             {usage && (
               <div data-testid="stage-usage" style={{ fontSize: 11, color: DIM, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                this month: {usage.trial.toLocaleString("en-ZA")} of {(usage.trialLimit || TRIAL_MONTHLY_LIMIT).toLocaleString("en-ZA")} free{modes?.live || usage.live > 0 ? ` · ${usage.live.toLocaleString("en-ZA")} paid` : ""}
+                this month: {[modes?.trial || usage.trial > 0 ? `${usage.trial.toLocaleString("en-ZA")} of ${(usage.trialLimit || TRIAL_MONTHLY_LIMIT).toLocaleString("en-ZA")} free` : null, modes?.live || usage.live > 0 ? `${usage.live.toLocaleString("en-ZA")} paid` : null].filter(Boolean).join(" · ")}
               </div>
             )}
           </div>
@@ -237,7 +238,6 @@ export function StageSheet({ defaultLook, name = null, need = null, concrete = t
         <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
           <button type="button" data-testid="stage-cancel" onClick={() => onDone(null)} style={{ flex: "0 0 auto", background: "transparent", color: "rgba(255,255,255,.7)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 12, padding: "0 16px", minHeight: 48, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
           <button type="button" data-testid="stage-go" disabled={!canGo} onClick={go} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "none", fontSize: 16, fontWeight: 800, cursor: canGo ? "pointer" : "default", background: canGo ? BLUE : "rgba(255,255,255,.08)", color: canGo ? "#fff" : "rgba(255,255,255,.4)" }}>
-            {/* A TRIAL run says so ON the button (3 Dec 2026: three Generates were trials — six minutes each, no usable photo). */}
             {waiting ? "Checking Photoroom…" : batch > 1 ? `Generate ${batch}` : "Generate"}
           </button>
         </div>
