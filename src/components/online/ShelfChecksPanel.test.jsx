@@ -156,6 +156,24 @@ describe("Source's mount: the website strip only (3 Dec 2026)", () => {
   });
 });
 
+describe("Source's strip keeps the one-minute refresh with the shelf-check switch off", () => {
+  it("strip-only and switched off: asked again after one minute (a shop's switched-off panel waits ten)", async () => {
+    vi.useFakeTimers();
+    try {
+      const n = () => calls.filter(([c]) => c === "webShelfList").length;
+      listAnswer = list({ loc: "central", on: false, webRows: [], checks: [] });
+      await act(async () => { TestRenderer.create(<ShelfChecksPanel loc="central" stripOnly />); });
+      const first = n();
+      await act(async () => { await vi.advanceTimersByTimeAsync(61e3); });
+      expect(n()).toBe(first + 1);
+      await act(async () => { TestRenderer.create(<ShelfChecksPanel loc="central" />); });
+      const second = n();
+      await act(async () => { await vi.advanceTimersByTimeAsync(61e3); });
+      expect(n()).toBe(second + 1); // only the strip-only panel asked again
+    } finally { vi.useRealTimers(); }
+  });
+});
+
 describe("website orders stand out", () => {
   const row = (key, min) => ({ key, checkId: key, kind: "online_pick", productId: "p", productName: `Item ${key}`, size: "M", qty: 1, orderNumber: 1, createdAt: NOW - min * 60e3 });
   it("the strip is headed in red, counts its rows, and puts the longest-waiting row first", async () => {

@@ -132,7 +132,8 @@ export default function ShelfChecksPanel({ loc, style = null, active = true, mod
   const activeRef = useRef(active);
   activeRef.current = active;
   const onRef = useRef(true);
-  onRef.current = data ? data.on !== false : true;
+  // Strip-only: the website strip shows whatever the shelf-check switch says, so it keeps the one-minute refresh.
+  onRef.current = stripOnly || (data ? data.on !== false : true);
   const now = Date.now();
 
   const load = useCallback(async () => {
