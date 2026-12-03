@@ -217,7 +217,7 @@ export async function generateOne({ item, product, genId, method = "full", provi
   });
   await Promise.all(draftJobs);
   // The original given back (Junid, 20 Nov): never stored, never shown — the caller cleans the input and tries again.
-  await refuseEcho({ out: gen.buffer, raw, sent: orig, plate, usage: gen.usage });
+  await refuseEcho({ out: gen.buffer, raw: src.cutout ? null : raw, sent: orig, plate, usage: gen.usage });
 
   // ── THE PHOTO IS PAID FOR. From here nothing may lose it: every step is
   // retried, and if the finishing step itself fails the photo is kept exactly
@@ -383,7 +383,11 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   const originalUrl = originalUrlOf(item, product);
   if (!originalUrl) throw new StudioRefusal("the product has no photo to work from");
   say({ type: "status", text: `Reading the original photo… (Style Kit: ${kit.label})` });
-  const { raw, orig } = await sourceFor({ deps, originalUrl, input, say });
+  // A GARMENT ON A KIT is sent as its cut-out too (3 Dec 2026): the Boss tracksuit, sent as its staff photo — taken on
+  // the same fence — came back unchanged four times running, each call billed. (generateOne has done this since 29 Nov.)
+  const src = await sourceFor({ deps, originalUrl, input, say, preferCutout: garment || kit.promptFamily === "clothing" });
+  const { raw, orig } = src;
+  if (src.cutout) placeNote = true;
   let box = null;
   if (kit.promptFamily !== "clothing" && product?.photoBoxUrl) {
     try { box = await forModel((await withRetries(() => deps.fetchBytes(product.photoBoxUrl), { tries: 2 })).buffer); }
@@ -413,7 +417,7 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   ];
   say({ type: "status", text: "Gemini is working…" });
   const gen = await deps.image(model, parts, imageConfig, { onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });
-  await refuseEcho({ out: gen.buffer, raw, sent: orig, plate: null, usage: gen.usage });
+  await refuseEcho({ out: gen.buffer, raw: src.cutout ? null : raw, sent: orig, plate: null, usage: gen.usage });
   say({ type: "status", text: "Finishing the photo…" });
   let generated, gm = {}, headroom = null;
   try {
@@ -440,6 +444,11 @@ export const PLACE_NOTE = "PLACE IT ON THE BACKDROP: the GARMENT PHOTO below is 
 // For a garment (29 Nov 2026): the cut-out is the garment's DESIGN, not its fabric as photographed — "this exact
 // garment" made Gemini copy the cut-out's creases.
 export const GARMENT_PLACE_NOTE = "PLACE IT ON THE BACKDROP: the GARMENT PHOTO below is a cut-out on plain white, NOT a finished photo. It shows the garment's design, colour, fit, seams and details — but its fabric is CREASED FROM HANDLING. Hang this garment on the fence of the BACKGROUND PLATE professionally steamed, as the brief above says: the same garment — the same fit, width and proportions, and every seam, pocket, flap, button, drawstring and detail of the same type, shape and position — with only the fabric's creases smoothed. Never the cut-out on white, never its creases, never the photo it was cut from.";
+// For any product that is not a garment (a bag, a cap …): the cut-out is the product itself.
+export const PRODUCT_PLACE_NOTE = "PLACE IT ON THE BACKDROP: the PRODUCT image below is a cut-out on plain white, NOT a finished photo. Stage this exact product on the BACKDROP as the STAGING above says — the result is the backdrop with the product on it, never the cut-out on white and never the photo it was cut from.";
+// The fence plate has NO floor (3 Dec 2026): told to leave "empty floor/background" at the bottom, Gemini painted a
+// white floor or pedestal across the bottom fifth of two bag photos.
+export const NO_FLOOR_NOTE = "THE BOTTOM OF THE IMAGE IS THE SAME FENCE: this backdrop has no floor. The clear area at the bottom is the same mesh fence and black rails continuing to the bottom edge, exactly as in the BACKDROP. NEVER add a floor, table, shelf, pedestal, platform, white block or any surface.";
 export const NO_DIAGRAM_NOTE = "NO LAYOUT DIAGRAM is sent for a garment: place it by the PLACEMENT percentages above alone. The result holds only the BACKGROUND PLATE and the garment — never a rectangle, frame, border, box, dashed or guide line, or any text.";
 export const SECOND_REF_LABEL = "SECOND REFERENCE — a clean catalogue photo of this exact item (the same club, season and colourway). Use it ONLY to read detail the GARMENT PHOTO shows unclearly (badges, sponsor, trims); the result must be the item in the GARMENT PHOTO — never a different version:";
 export const ECHO_DIFF = 12;        // 64x64 grey mean difference: under this, the output is the input picture
@@ -455,9 +464,11 @@ export async function picDiff(a, b, { edges = false } = {}) {
 }
 
 /** Throws { echo } when `out` is the photo that was sent (or the staff photo) and does not carry the plate. */
+// raw: the staff photo, when it is what the model was shown (null when a cut-out was sent in its place: a photo the
+// model never saw cannot be "given back").
 export async function refuseEcho({ out, raw, sent, plate, usage }) {
   let d = null;
-  try { d = Math.min(await picDiff(out, raw), sent ? await picDiff(out, sent) : Infinity); } catch { return; }
+  try { d = Math.min(raw ? await picDiff(out, raw) : Infinity, sent ? await picDiff(out, sent) : Infinity); } catch { return; }
   if (!(d < ECHO_DIFF)) return;
   if (plate?.buffer) {
     let pe = null;
@@ -554,17 +565,23 @@ export async function generateOther({ item, product, genId, kind, input = "photo
   if (!originalUrl) throw new StudioRefusal("the product has no photo to work from");
   const plate = await deps.loadPlateFile(st.plate);
   say({ type: "status", text: "Reading the original photo…" });
-  const { raw, orig } = await sourceFor({ deps, originalUrl, input, say });
+  // A THING THAT HANGS (bags, caps, belts …) is sent as its cut-out on plain white (3 Dec 2026): its staff photo is
+  // taken on the same fence as the plate, and Gemini handed that photo back unchanged — nine bags in twenty minutes,
+  // every call billed. No clean cut-out → the staff photo, as before (never a second model call).
+  const hangs = st.plate === staging.HANG;
+  const src = await sourceFor({ deps, originalUrl, input, say, preferCutout: hangs });
+  const { raw, orig } = src;
+  if (src.cutout) placeNote = true;
   let box = null;
   if (kind === "perfume" && product?.photoBoxUrl) { try { box = await forModel((await deps.fetchBytes(product.photoBoxUrl)).buffer); } catch { box = null; } }
   const promptText = staging.promptFor(kind, { hasBox: !!box, conditionClause: deps.conditionClause });
   const plateJ = plate.forModel || await forModel(plate.buffer);
   const framing = framingNote(plate.width, plate.height);
-  const parts = [textPart(promptText), textPart(framing), imagePart(plateJ), ...(placeNote ? [textPart(PLACE_NOTE)] : []), imagePart(orig), ...(box ? [imagePart(box)] : [])];
+  const parts = [textPart(promptText), textPart(framing), ...(hangs ? [textPart(NO_FLOOR_NOTE)] : []), imagePart(plateJ), ...(placeNote ? [textPart(PRODUCT_PLACE_NOTE)] : []), imagePart(orig), ...(box ? [imagePart(box)] : [])];
   const imageConfig = { aspectRatio: closestAspect(plate.width, plate.height), imageSize: generation.imageSize };
   say({ type: "status", text: "Gemini is working…" });
   const gen = await deps.image(model, parts, imageConfig, { onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });
-  await refuseEcho({ out: gen.buffer, raw, sent: orig, plate, usage: gen.usage });
+  await refuseEcho({ out: gen.buffer, raw: src.cutout ? null : raw, sent: orig, plate, usage: gen.usage });
   say({ type: "status", text: "Finishing the photo…" });
   let generated, gm = {}, headroom = null;
   try {
