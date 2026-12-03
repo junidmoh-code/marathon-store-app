@@ -72,6 +72,20 @@ export function createFakeRtdb(initial = {}, { ordersBoundTo = null } = {}) {
     return structuredClone(v);
   };
 
+  // The same, all the way down: RTDB drops an empty array or object wherever
+  // it sits, so a row written with `lines: []` is read back without `lines`.
+  const deepNormalise = (v) => {
+    if (v === undefined || v === null) return null;
+    if (typeof v !== "object") return v;
+    const out = Array.isArray(v) ? [] : {};
+    for (const [k, child] of Object.entries(v)) {
+      const n = deepNormalise(child);
+      if (n === null) continue;
+      if (Array.isArray(out)) out.push(n); else out[k] = n;
+    }
+    return Object.keys(out).length === 0 ? null : out;
+  };
+
   const calls = {
     readPath: [], readPathOpts: [], readKeyPage: [], readChildPage: [],
     readScopedKeyPage: [], readScopedRow: [],
@@ -136,12 +150,26 @@ export function createFakeRtdb(initial = {}, { ordersBoundTo = null } = {}) {
       refuseOtherScope(path, field, value);
       const node = at(path);
       if (!node || typeof node !== "object") return null;
-      const keys = Object.keys(node).sort(rtdbKeyCompare)
+      // AS THE REAL ADAPTER DOES IT (rtdbAdapter.readScopedKeyPage): the wire
+      // query is INCLUSIVE of the cursor and asks for one extra row; the
+      // cursor's own row is dropped here — if it is still there. A cursor row
+      // deleted or moved to another shop since the last page is simply not in
+      // the answer, and the page is the `limit` rows after where it was.
+      const hasCursor = after !== null && after !== undefined;
+      const wire = Object.keys(node).sort(rtdbKeyCompare)
         .filter((k) => node[k] && typeof node[k] === "object" && node[k][field] === value)
-        .filter((k) => after === null || after === undefined || rtdbKeyCompare(k, String(after)) > 0)
-        .slice(0, limit);
-      if (!keys.length) return null;
-      return new Map(keys.map((k) => [k, structuredClone(node[k])]));
+        .filter((k) => !hasCursor || rtdbKeyCompare(k, String(after)) >= 0)
+        .slice(0, hasCursor ? limit + 1 : limit);
+      const page = new Map();
+      for (const k of wire) {
+        if (hasCursor && k === String(after)) continue;
+        if (page.size >= limit) break;
+        // A row as RTDB would hand it back: no empty-array / empty-object
+        // children, which it cannot store.
+        const row = deepNormalise(node[k]);
+        if (row !== null) page.set(k, row);
+      }
+      return page.size ? page : null;
     },
     // One row through the same query: null when it is absent OR another value's.
     async readScopedRow(path, field, value, key) {
@@ -149,7 +177,7 @@ export function createFakeRtdb(initial = {}, { ordersBoundTo = null } = {}) {
       refuseOtherScope(path, field, value);
       const row = at(`${path}/${key}`);
       if (!row || typeof row !== "object" || row[field] !== value) return null;
-      return normalise(row);
+      return deepNormalise(row);
     },
     async firstKey(path) {
       refuseUnscoped(path);

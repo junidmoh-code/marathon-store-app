@@ -47,7 +47,11 @@ import { startOfflineMirror } from "../bootstrap";
 import { createScopedAdapter, servingName } from "../legScope";
 import { useMirroredPath } from "../useMirroredPath";
 import { setMirrorSwitchValue, _resetMirrorSwitchForTests } from "../killSwitch";
-import { setServingLegs, isLegServing, _resetServingForTests } from "../serving";
+import { setServingLegs, isLegServing, oneNamePerLeg, _resetServingForTests } from "../serving";
+import { scopedCopyServes, childQueryKey } from "../../utils/sharedLiveRead";
+import { ACCESS_UID_KEY } from "../bootstrap";
+import { getLegHealth } from "../health";
+import { SETUP_META_PREFIX } from "../sync";
 import { _resetMirrorSignalForTests } from "../mirrorSignal";
 import { _resetMirrorDbHandleForTests } from "../mirrorDbHandle";
 import { MIRROR_LEGS } from "../nodes";
@@ -240,5 +244,112 @@ describe("the runtime, started for a signed-in account", () => {
     await rt.downloadInBackground();
     expect(isLegServing(servingName("orders", SHOP))).toBe(true);
     rt.stop();
+  });
+});
+
+describe("what a refused scoped read looks like from outside", () => {
+  it("the device's own /mirror_devices record names it in `guard` — an existing field, nothing new to validate", async () => {
+    const db = await freshMirrorDb();
+    // The account is bound to SHOP, and the rule no longer answers SHOP's query.
+    const w = world({ bound: "some-other-shop" });
+    const rt = await startOn(w, db);
+    await rt.consentAndDownload();
+    await rt.downloadInBackground().catch(() => {});
+    await rt.reportHealth();
+
+    const written = w.calls.writePath.filter((c) => c.path.startsWith("mirror_devices/")).pop();
+    expect(written).toBeTruthy();
+    expect(written.value.guard).toMatchObject({ leg: "orders", reason: "scoped-read-refused" });
+    // Not served under either name: the screen is on its live query again.
+    expect(isLegServing("orders")).toBe(false);
+    expect(isLegServing(servingName("orders", SHOP))).toBe(false);
+    rt.stop();
+  });
+
+  it("an account that is simply not allowed the whole node (no scope known) trips no guard, as before", async () => {
+    const db = await freshMirrorDb();
+    const w = world({ bound: SHOP, destShop: null });       // refused whole, and no destShop to scope by
+    const rt = await startOn(w, db);
+    await rt.consentAndDownload();
+    await rt.downloadInBackground().catch(() => {});
+    await rt.reportHealth();
+    const written = w.calls.writePath.filter((c) => c.path.startsWith("mirror_devices/")).pop();
+    expect(written.value.guard).toBe(null);
+    rt.stop();
+  });
+});
+
+describe("signing out while the scope is being asked", () => {
+  it("does not go on to ask what 'this account' may read, and so never marks the held copy not-permitted", async () => {
+    const db = await freshMirrorDb();
+    const w = world();
+    const auth = { currentUser: h.authUser };
+    const start = () => startOfflineMirror({
+      auth, storage: null, buildVersion: "test", now: () => T0,
+      setTimeoutFn: () => 0, clearTimeoutFn: () => {},
+      openDb: async () => db, makeAdapter: () => w.adapter,
+    });
+    const rt1 = await start();
+    await rt1.consentAndDownload();
+    await rt1.downloadInBackground();
+    rt1.stop();
+    expect((await getLegHealth(db, "orders")).ok).toBe(true);
+
+    // A new session whose access has not been checked yet; the user signs out
+    // while the scope read is in the air, after which every read is refused.
+    store.delete(ACCESS_UID_KEY);
+    const real = w.adapter.readPath;
+    w.adapter.readPath = async (path, opts) => {
+      const v = await real(path, opts);
+      if (path === "users/uid-test/destShop") { auth.currentUser = null; w.rules.ordersBoundTo = "nobody"; }
+      return v;
+    };
+    const rt2 = await start();
+    auth.currentUser = h.authUser;       // startOfflineMirror's own listener saw the user; restore for the call
+    await rt2.ensureAccess();
+    expect((await db.getMeta(`${SETUP_META_PREFIX}orders`)).notPermitted).toBeUndefined();
+    expect((await getLegHealth(db, "orders")).ok).toBe(true);
+    rt2.stop();
+  });
+});
+
+describe("the live shop query is let go at once when the shop's copy takes it over", () => {
+  const key = childQueryKey("orders", "destShop", SHOP);
+
+  it("yes for exactly the query the copy answers", () => {
+    setServingLegs([servingName("orders", SHOP)]);
+    expect(scopedCopyServes(key)).toBe(true);
+  });
+
+  it("no for another shop's query, another field, a key-range query, or the whole node", () => {
+    setServingLegs([servingName("orders", SHOP)]);
+    expect(scopedCopyServes(childQueryKey("orders", "destShop", "concrete"))).toBe(false);
+    expect(scopedCopyServes(childQueryKey("orders", "hub", SHOP))).toBe(false);
+    expect(scopedCopyServes("orders?orderByKey&startAt=a&endAt=b")).toBe(false);
+    expect(scopedCopyServes("orders")).toBe(false);
+    expect(scopedCopyServes(childQueryKey("customers", "destShop", SHOP))).toBe(false);
+  });
+
+  it("no when nothing, or only the whole node, is served — that case is mirrorServes' own", () => {
+    expect(scopedCopyServes(key)).toBe(false);
+    setServingLegs(["orders"]);
+    expect(scopedCopyServes(key)).toBe(false);
+  });
+
+  it("a shop id with characters a key must escape still matches", () => {
+    setServingLegs([servingName("orders", "shop & co/1")]);
+    expect(scopedCopyServes(childQueryKey("orders", "destShop", "shop & co/1"))).toBe(true);
+  });
+});
+
+describe("one copy per leg, under one name", () => {
+  it("a leg named twice is served under NO name, so every reader of it reads live", () => {
+    expect(oneNamePerLeg(["products", "orders", "orders@marathon-pe"])).toEqual(["products"]);
+    expect(oneNamePerLeg(["orders@marathon-pe", "orders@concrete", "stock"])).toEqual(["stock"]);
+    expect(oneNamePerLeg(["orders@marathon-pe", "products"])).toEqual(["orders@marathon-pe", "products"]);
+    setServingLegs(["orders", "orders@marathon-pe", "products"]);
+    expect(isLegServing("orders")).toBe(false);
+    expect(isLegServing("orders@marathon-pe")).toBe(false);
+    expect(isLegServing("products")).toBe(true);
   });
 });

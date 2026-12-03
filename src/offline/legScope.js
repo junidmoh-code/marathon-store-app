@@ -38,6 +38,12 @@ export const SCOPABLE_LEGS = Object.freeze({ orders: "destShop" });
 
 const SCOPABLE_NODES = Object.freeze({ orders: Object.freeze({ leg: "orders", field: "destShop" }) });
 
+// The word a refused SCOPED read is recorded under — the first word of the
+// leg's health detail, and the reason the device reports in /mirror_devices
+// (`guard.reason`). A refusal of the WHOLE node is ordinary for a shop-bound
+// account; a refusal of its own shop's query means the rule has changed.
+export const SCOPED_READ_REFUSED = "scoped-read-refused";
+
 /** The tag a setup marker carries: which rows this copy holds. */
 export const scopeTag = (field, value) => `${field}=${value}`;
 

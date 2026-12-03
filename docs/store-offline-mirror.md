@@ -360,6 +360,69 @@ for `/products` and which would defeat the purpose here.
 
 ---
 
+### 4.5 `/orders` on a shop-bound tablet: one shop's part, through the shop's own query
+
+Added 3 Dec 2026 (cost watch of 2 Dec).
+
+**The problem.** An account with `users/{uid}/destShop` is refused `/orders`
+whole; the read rule answers it only for `orderByChild("destShop")` bounded to
+its own shop. The mirror used to read that as "this account may not read
+`/orders`", marked the leg not-permitted, and the tablet held its shop's whole
+order book as a live query — every order the shop has ever had, sent again in
+full whenever the tablet reconnected and one order had changed. On 2 Dec that
+one query was the largest single client cause on the bill (about 1.1 GB of a
+4.8 GB client day), from about sixteen devices that reported "20 of 21 legs".
+
+**What the rule answers.** Tried read-only against the LIVE rules on
+3 Dec 2026, as two different shop-bound accounts (two different shops). No
+rule was changed for this and none needs to be.
+
+| Read, as a shop-bound account | Answer |
+|---|---|
+| `orderByChild("destShop").equalTo(shop)` (the old live query) | answered |
+| `orderByChild("destShop").startAt(shop).endAt(shop).limitToFirst(n)` | answered — the shop's first `n` rows, in key order |
+| `orderByChild("destShop").startAt(shop, afterKey).endAt(shop).limitToFirst(n)` | answered — inclusive of `afterKey`, then the rows after it |
+| `orderByChild("destShop").startAt(shop, key).endAt(shop, key)` (also `equalTo(shop, key)`) | answered — that one row; `null`, not an error, if the row is another shop's or does not exist |
+| `orderByChild("destShop").equalTo(otherShop)` | **refused** |
+| `orderByChild("destShop").startAt(shop, key)` with no `endAt` | **refused** |
+| `orderByChild("destShop").startAt(shop, key).endAt(<anything past the shop>)` | **refused** |
+| `orderByKey()` pages, `/orders/{id}` by path, `/orders` whole | **refused** |
+
+So the query SHAPE is the permission. `rtdbAdapter.scopedKeyPageConstraints`
+and `scopedRowConstraints` build the two answered shapes and
+`adapterQueryShapes.test.js` pins them.
+
+**What the mirror does with it.** For a shop-bound account the adapter the
+engine holds is wrapped (`legScope.createScopedAdapter`): its key pages and
+row reads of `/orders` become the shop's. The engine then does what it does
+for every snapshot leg — a staged forward walk to set up, one row read per
+change record to stay current. The copy:
+
+- records what it holds (`legScope.orders` in the meta store), and is emptied
+  when an account with a different scope signs in on the same tablet;
+- is served as `orders@<shop>`, never as `orders`. Only `useOrders(shop)` for
+  that same shop reads it; a reader of the whole node, another shop or a hub
+  reads live exactly as before;
+- is never judged against the census or the key list (both describe the whole
+  node), and so is **walked again once a day** instead (`SCOPED_REWALK_MS`,
+  plus up to six hours of per-device jitter, only while the app is in use,
+  within the daily download bound). The new rows replace the old in one
+  transaction; a walk that fails or comes back implausibly short changes
+  nothing. Cost: one shop's orders per tablet per day — about 4.9 MB for the
+  largest shop on 2 Dec, against roughly 335 MB a day for one tablet on the
+  live query;
+- may be empty: a shop with no orders is a finished download.
+
+**If the rule ever stops answering.** A change to the `/orders` read rule that
+refuses the shapes above would send every shop tablet back to the live query,
+and the app would go on working — which is exactly why it must be visible. A
+refused SCOPED read is recorded with the leg's health detail beginning
+`scoped-read-refused`, and the device reports it in its `/mirror_devices`
+record as `guard: { leg: "orders", reason: "scoped-read-refused" }` (an
+ordinary whole-node refusal trips no guard). Anyone changing the `/orders`
+rule should re-run the table above first; anything counting that guard reason
+across the fleet above zero means the saving has gone.
+
 ## 5. Setup download, per device
 
 Measured, 2026-09-19.

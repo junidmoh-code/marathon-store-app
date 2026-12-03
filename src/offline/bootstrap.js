@@ -36,7 +36,7 @@ import { markMirrorFeedOk, markMirrorFeedFailed, resetMirrorFreshness, setMirror
 import { openMirrorDb } from "./db";
 import { createRtdbAdapter } from "./rtdbAdapter";
 import { createConnectionTracker } from "./connection";
-import { createSyncEngine } from "./sync";
+import { createSyncEngine, SCOPED_REWALK_JITTER_MS } from "./sync";
 import { offlineMirrorEnabled } from "./killSwitch";
 import { bumpLegs } from "./mirrorSignal";
 import { MIRROR_LEGS } from "./nodes";
@@ -47,7 +47,7 @@ import { readWholeLeg, MISS } from "./localReads";
 import { setServingLegs, notifyServingChanged, isLegServing } from "./serving";
 import { legVerdict, getLegHealth, vouchingRecord } from "./health";
 import { decideServing, feedIsStale } from "./servingDecision";
-import { createScopedAdapter, servingName, validScopeValue } from "./legScope";
+import { createScopedAdapter, servingName, validScopeValue, SCOPED_READ_REFUSED } from "./legScope";
 import { setForcedUpdateMode, setUpdateBusy } from "../update/updateChecker";
 import {
   addBytes, bytesToday, deviceRecord, reportDeviceHealth, thisDevice,
@@ -103,6 +103,17 @@ const writeAccessUid = (uid) => {
   try { if (typeof localStorage !== "undefined") localStorage.setItem(ACCESS_UID_KEY, uid ?? ""); }
   catch { /* per-tab only */ }
 };
+
+// This device's fixed share of a jitter window: the same every session, and
+// different from the tablet beside it. From the device id the mirror already
+// keeps (deviceHealth.thisDevice) — nothing new is stored.
+export function deviceJitterMs(windowMs, deviceId = null) {
+  let id = deviceId;
+  if (id === null) { try { id = thisDevice().deviceId; } catch { id = ""; } }
+  let h = 2166136261;
+  for (const ch of String(id ?? "")) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return Math.floor(((h >>> 0) / 4294967296) * windowMs);
+}
 
 export async function startOfflineMirror({
   auth,
@@ -207,6 +218,14 @@ export async function startOfflineMirror({
     db, adapter, now, buildVersion, onProgress: fanOut,
     mayRepair: () => consented,
     scopeValueFor,
+    // The daily re-walk of a shop's part of /orders (sync.js SCOPED_REWALK_MS):
+    // spread across the fleet by a share of the jitter that is fixed for this
+    // device, and only while somebody has the app in front of them.
+    rewalkJitterMs: deviceJitterMs(SCOPED_REWALK_JITTER_MS),
+    inUse: () => {
+      try { return typeof document === "undefined" || document.visibilityState !== "hidden"; }
+      catch { return true; }
+    },
   });
 
   // WHICH LEGS THIS DEVICE IS ACTUALLY SERVING FROM, refreshed after setup and
@@ -784,7 +803,12 @@ export async function startOfflineMirror({
         legs.push({
           name: leg.name,
           ok: health?.ok === true,
-          reason: health?.reason ?? null,
+          // A refused SCOPED read is reported under its own word, so it shows
+          // in this device's `guard` (deviceHealth.guardTripped passes over a
+          // plain not-permitted, which is ordinary) and can be counted.
+          reason: health?.reason === "not-permitted"
+            && typeof health?.detail === "string" && health.detail.startsWith(SCOPED_READ_REFUSED)
+            ? SCOPED_READ_REFUSED : health?.reason ?? null,
           rows: vouched?.rows ?? null,
           at: vouched?.at ?? null,
         });
@@ -857,6 +881,11 @@ export async function startOfflineMirror({
     // First, always: a pass or a download under the wrong scope would read
     // the wrong part of /orders (or be refused all of it).
     if (uid) await resolveScope(uid);
+    // Signed out, or somebody else, while that was being asked: this call was
+    // for an account that is no longer here. Asking the database what "it"
+    // may read now would ask as nobody, be refused, and mark the copy this
+    // device holds not-permitted.
+    if (uid && auth && (auth.currentUser?.uid ?? null) !== uid) return;
     if (!uid || readAccessUid() === uid) return;
     const { unchecked } = await engine.checkAccess();
     // Anything unanswered (a timeout) leaves this account UNCHECKED: nothing

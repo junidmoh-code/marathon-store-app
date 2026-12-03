@@ -83,6 +83,9 @@ export function useMirroredPath(path, enabled = true, { scope = null } = {}) {
   // that mounts while another reader has the path open — or within the hold
   // after the last one left — reads the answer here, on its first render,
   // with no pending frame and no rebuild from IndexedDB.
+  // One store per PATH, whichever name the copy is served under: a device
+  // holds the whole node or one shop's part, never both (serving.oneNamePerLeg
+  // enforces it), so there is exactly one answer a path's store can hold.
   const store = expectMirror ? mirroredPathStore(path) : null;
   const answer = useSyncExternalStore(
     store ? store.subscribe : noSubscribe,

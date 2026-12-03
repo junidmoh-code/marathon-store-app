@@ -211,7 +211,7 @@ export function subscribeLiveQuery(key, makeQuery, onSnap, onErr) {
 // node can answer (offline/legScope.js): `orders?orderByChild=destShop&
 // equalTo=<shop>` once `orders@<shop>` is served. Without it the shop's whole
 // order book stayed listened-to for the hold after the mirror took it over.
-function scopedCopyServes(key) {
+export function scopedCopyServes(key) {
   try {
     const [path, rest] = String(key).split("?");
     const leg = legFor(path)?.leg?.name;

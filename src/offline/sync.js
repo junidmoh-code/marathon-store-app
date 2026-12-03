@@ -100,7 +100,7 @@ import {
   CENSUS_CLOCK_MARGIN_MS,
 } from "./censusJournal";
 import { createDownloadLedger, MirrorDownloadBudgetError } from "./downloadLedger";
-import { SCOPABLE_LEGS, scopeTag, validScopeValue } from "./legScope";
+import { SCOPABLE_LEGS, SCOPED_READ_REFUSED, scopeTag, validScopeValue } from "./legScope";
 import { isCanonicalLocationId } from "./locationIds";
 import {
   pageEntries, maxKey, compareKeys, compareChildOrder, compareChildValues,
@@ -199,6 +199,34 @@ export const PAGER_VERSION = 2;
 // depends on.
 const pagerStamp = (scope) => (scope ? `${PAGER_VERSION}@${scope}` : PAGER_VERSION);
 const pagerIsCurrent = (marker) => marker?.pager === pagerStamp(marker?.scope ?? null);
+
+// ── A COPY HELD FOR ONE SHOP IS WALKED AGAIN ONCE A DAY ─────────────────────
+//
+// Every other change-fed leg has two outside opinions: the nightly census and
+// the key comparison. A shop's part of /orders has neither — both describe the
+// WHOLE node, which that account may not read — so a change record that never
+// arrived (a trigger that failed, a record pruned early) would leave a ghost
+// or a missing order on that tablet until someone noticed. The live query it
+// replaced was always right.
+//
+// So the part is its own outside opinion: once its last full walk is older
+// than SCOPED_REWALK_MS (plus a per-device jitter, so a fleet that updated
+// together does not walk together), the same paged scoped read is done again
+// and the copy REPLACED in one transaction — the screen goes from the old rows
+// to the new ones and never sees an empty store. A walk that fails, or comes
+// back implausibly short, changes nothing: the old copy goes on being served
+// and the walk is tried again after SCOPED_REWALK_RETRY_MS.
+//
+// THE COST, stated: one shop's orders per tablet per day — about 4.9 MB for
+// the largest shop on 2 Dec 2026, against the ~335 MB a day one such tablet
+// spent re-reading the same rows through the live query. It counts against
+// the same daily download bound as any whole download (downloadLedger.js).
+export const SCOPED_REWALK_MS = 24 * 60 * 60 * 1000;
+export const SCOPED_REWALK_JITTER_MS = 6 * 60 * 60 * 1000;
+export const SCOPED_REWALK_RETRY_MS = 60 * 60 * 1000;
+// What a refused SCOPED read is recorded as (health detail, and the reason
+// the device reports in /mirror_devices `guard`). See markNotPermitted.
+export { SCOPED_READ_REFUSED } from "./legScope";
 const isPagedSnapshot = (leg) => !isAppendOnly(leg) && leg.depth > 0;
 
 // ─── REPAIRING A COUNT BY ITS KEYS ──────────────────────────────────────────
@@ -364,6 +392,11 @@ export function createSyncEngine({
   // (legScope.createScopedAdapter); this is how the engine knows the copy it
   // is building is a part of the node and not the node. See legScope.js.
   scopeValueFor = () => null,
+  // This device's share of SCOPED_REWALK_JITTER_MS, fixed per device.
+  rewalkJitterMs = 0,
+  // "Is somebody using the app right now?" The daily re-walk of a scoped copy
+  // waits for a yes: a tablet asleep on a shelf is not charged for it.
+  inUse = () => true,
 } = {}) {
   let setupRunning = null;
 
@@ -472,7 +505,17 @@ export function createSyncEngine({
     await recordLegFailed(db, leg.name, {
       path: leg.node, reason: "not-permitted", at: now(), state: "skipped",
       retryable: false, keepVouched: false,
-      detail: `this account may not read /${leg.node} whole (${err?.message ?? err}). Read live instead.`,
+      // A SCOPED read refused is not the ordinary case and must not look like
+      // it. The whole design of a shop's copy rests on the live rule answering
+      // the shop's own query (docs/store-offline-mirror.md §4.5); if a rules
+      // change ever stops that, every shop tablet quietly goes back to the
+      // 4.9 MB live query and the saving is gone. The detail starts with a
+      // fixed word so the device's report can name it (bootstrap.reportHealth
+      // → /mirror_devices `guard.reason`), where the cost watch counts it.
+      detail: sessionScope(leg)
+        ? `${SCOPED_READ_REFUSED}: this account is bound to ${SCOPABLE_LEGS[leg.name]}=${sessionScope(leg)} and the `
+          + `scoped read of /${leg.node} was refused (${err?.message ?? err}). Read live instead.`
+        : `this account may not read /${leg.node} whole (${err?.message ?? err}). Read live instead.`,
     });
     await db.setMeta(`${SETUP_META_PREFIX}${leg.name}`, {
       at: now(), rows: 0, notPermitted: true, pager: PAGER_VERSION,
@@ -691,7 +734,9 @@ export function createSyncEngine({
     // EMPTY IS NOT SUCCESS. Checked before anything is written, so a leg that
     // reads nothing from a node that cannot be empty never touches the copy
     // that is already there.
-    if (records.length === 0 && !CAN_BE_EMPTY.has(leg.name)) {
+    // …except a SHOP'S part of a node: a shop can have no orders at all, and
+    // a part that is honestly empty is a finished download, not a failed one.
+    if (records.length === 0 && !CAN_BE_EMPTY.has(leg.name) && !scopeValue) {
       await clearStaging(db, leg.name, manifest);
       await recordLegFailed(db, leg.name, {
         path: leg.node, reason: "empty", at: now(), state: "failed", retryable: true,
@@ -1028,7 +1073,8 @@ export function createSyncEngine({
     const health = await getLegHealth(db, leg.name);
     if (!health) return false;
     const rows = (await heldRows(db, leg.name)) ?? 0;
-    if (rows === 0 && !CAN_BE_EMPTY.has(leg.name)) return false;
+    // A shop's part (marker.scope) may be empty — see downloadSnapshotLeg.
+    if (rows === 0 && !CAN_BE_EMPTY.has(leg.name) && !marker.scope) return false;
     return true;
   }
 
@@ -1188,7 +1234,124 @@ export function createSyncEngine({
       report.errors.push({ where: "repair", reason: err.name, message: err.message });
     }
 
+    // 5. A SHOP'S PART OF A NODE, WALKED AGAIN IF IT IS A DAY OLD.
+    // (SCOPED_REWALK_MS.) Not on a pass that repaired something, and only
+    // where repairs are allowed at all.
+    if (!report.repaired && mayRepair()) {
+      try {
+        const rewalked = await rewalkScopedLegs();
+        if (rewalked.length) report.rewalked = rewalked;
+      } catch (err) {
+        report.errors.push({ where: "rewalk", reason: err.name, message: err.message });
+      }
+    }
+
     return report;
+  }
+
+  // leg -> not before (this session): a re-walk that failed is not tried again
+  // on the next pass a minute later.
+  const rewalkNotBefore = new Map();
+
+  async function rewalkScopedLegs() {
+    const out = [];
+    for (const leg of MIRROR_LEGS) {
+      if (!SCOPABLE_LEGS[leg.name] || leg.store === "docs" || !isPagedSnapshot(leg)) continue;
+      const scopeValue = sessionScope(leg);
+      if (!scopeValue) continue;
+      const marker = await db.getMeta(`${SETUP_META_PREFIX}${leg.name}`);
+      const tag = scopeTag(SCOPABLE_LEGS[leg.name], scopeValue);
+      // Only a copy that is set up, for THIS scope, and vouched for. Anything
+      // else is the ordinary download's business (repairOneLeg).
+      if (!marker || marker.notPermitted || marker.scope !== tag || !Number.isFinite(marker.at)) continue;
+      if (now() - marker.at < SCOPED_REWALK_MS + rewalkJitterMs) continue;
+      if ((rewalkNotBefore.get(leg.name) ?? 0) > now()) continue;
+      if (!inUse() || isBusy()) continue;
+      if (inFlight.has(leg.name) || !legGate(leg.name).ok) continue;
+      if ((await getLegHealth(db, leg.name))?.ok !== true) continue;
+      // Out of downloads for today: not an error, simply not today.
+      if (downloadLedger.remaining(leg.name) <= 0) { rewalkNotBefore.set(leg.name, now() + SCOPED_REWALK_RETRY_MS); continue; }
+
+      const p = rewalkOneScopedLeg(leg, scopeValue, tag).finally(() => { inFlight.delete(leg.name); });
+      inFlight.set(leg.name, p);
+      const res = await p;
+      if (!res.ok) rewalkNotBefore.set(leg.name, now() + SCOPED_REWALK_RETRY_MS);
+      else rewalkNotBefore.delete(leg.name);
+      out.push({ leg: leg.name, ...res });
+    }
+    return out;
+  }
+
+  // The walk itself. Held in memory, not staged: it is one shop's rows, and a
+  // walk interrupted by a closed tab is simply done again next time — nothing
+  // is written until every page is in. NOTHING HERE FAILS THE LEG: every way
+  // out that is not a completed, plausible walk leaves the copy, its health
+  // record and its marker exactly as they were.
+  async function rewalkOneScopedLeg(leg, scopeValue, tag) {
+    const at = now();
+    const records = [];
+    let after = null;
+    let first = true;
+    try {
+      for (;;) {
+        const page = await adapter.readKeyPage(leg.node, { after, limit: leg.pageSize, big: true });
+        if (first) { takeDownloadSlot(leg); first = false; }
+        const keys = pageEntries(page).map(([k]) => k);
+        if (keys.length === 0) break;
+        const lastKey = maxKey(keys);
+        if (after !== null && compareKeys(lastKey, after) <= 0) return { ok: false, why: "cursor-stuck" };
+        records.push(...flattenPage(leg, page).rows);
+        after = lastKey;
+        if (keys.length < leg.pageSize) break;
+      }
+    } catch (err) {
+      // Refused: the rule has stopped answering this account's own query.
+      // THAT is recorded, loudly (markNotPermitted), and the copy stops being
+      // served — it can no longer be kept current by the feed either.
+      if (isPermissionDenied(err)) {
+        await markNotPermitted(leg, err);
+        return { ok: false, why: "not-permitted" };
+      }
+      return { ok: false, why: err?.name ?? "Error", message: err?.message ?? String(err) };
+    }
+    // The account changed under the walk: these rows are not for whoever is
+    // signed in now.
+    if (sessionScope(leg) !== scopeValue) return { ok: false, why: "scope-changed" };
+
+    const held = (await heldRows(db, leg.name)) ?? 0;
+    // A SNAPSHOT MAY NEVER SHRINK QUIETLY — the same guard as a download. A
+    // walk that comes back far shorter than the copy is more likely a short
+    // read than a shop that lost a third of its orders overnight.
+    if (!shrinkVerdict({ held, incoming: records.length }).accept) {
+      return { ok: false, why: "shrank", held, incoming: records.length };
+    }
+    const before = new Set((await db.getAllKeys(leg.store)).map(String));
+    const incoming = new Set(records.map((r) => String(r.key)));
+    let added = 0;
+    let removed = 0;
+    for (const k of incoming) if (!before.has(k)) added += 1;
+    for (const k of before) if (!incoming.has(k)) removed += 1;
+
+    const meta = {
+      ...healthyMeta(leg.name, { path: leg.node, rows: records.length, at }),
+      [LAST_SYNC_META(leg.name)]: at,
+      [`${SETUP_META_PREFIX}${leg.name}`]: {
+        at, rows: records.length, pager: pagerStamp(tag), scope: tag, rewalkedAt: at,
+      },
+      [`${LEG_SCOPE_META_PREFIX}${leg.name}`]: { field: SCOPABLE_LEGS[leg.name], value: scopeValue, at },
+    };
+    // ONE transaction: clear, write, stamp. A reader sees the old rows or the
+    // new ones.
+    const landed = await db.replaceAll(leg.store, records, meta);
+    if (landed !== records.length) {
+      await recordLegFailed(db, leg.name, {
+        path: leg.node, reason: "did-not-land", at: now(), state: "failed",
+        retryable: true, keepVouched: false,
+        detail: `the daily re-walk wrote ${records.length} rows and the store holds ${landed}`,
+      });
+      return { ok: false, why: "did-not-land" };
+    }
+    return { ok: true, rows: landed, added, removed };
   }
 
   // The legs that have lost their setup marker, in the order that gets a
@@ -1484,7 +1647,7 @@ export function createSyncEngine({
       }
       if (health?.reason !== "feed-stuck") continue;
       const rows = (await heldRows(db, leg.name)) ?? 0;
-      if (rows === 0 && !CAN_BE_EMPTY.has(leg.name)) continue;
+      if (rows === 0 && !CAN_BE_EMPTY.has(leg.name) && !(await heldScopeValue(leg.name))) continue;
       await db.setMetaMany(healthyMeta(leg.name, { path: leg.node, rows, at: now() }));
     }
   }
@@ -1797,6 +1960,6 @@ export function createSyncEngine({
     runSetup, setupState, legIsSetUp, runPass, runRangeLeg,
     downloadSnapshotLeg, checkCensus, repairOneLeg, legFailures, retireOldPagerCopies,
     clearNotPermitted, checkAccess, reconcileLegKeys, resetFeedCursor, parkedLegs,
-    applyLegScopes, heldScopeValue,
+    applyLegScopes, heldScopeValue, rewalkScopedLegs,
   };
 }

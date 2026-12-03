@@ -69,8 +69,26 @@ export function servingKeyFor(legNames) {
   return legNames.map((l) => (isLegServing(l) ? "1" : "0")).join("");
 }
 
+// ── ONE COPY PER LEG, UNDER ONE NAME ────────────────────────────────────────
+// A leg has one object store, so a device holds EITHER the whole node (served
+// as `orders`) OR one shop's part of it (served as `orders@<shop>`,
+// legScope.js) — never both, never two shops'. Everything that reads a leg's
+// store (mirroredPathStores.js keeps one shared answer per PATH) relies on
+// that, so it is enforced here, where the hint is written, rather than
+// assumed: a list that names a leg twice serves that leg under NO name, and
+// its readers read live.
+export function oneNamePerLeg(legNames) {
+  const names = [...new Set(legNames ?? [])];
+  const byLeg = new Map();
+  for (const n of names) {
+    const base = String(n).split("@")[0];
+    byLeg.set(base, (byLeg.get(base) ?? 0) + 1);
+  }
+  return names.filter((n) => byLeg.get(String(n).split("@")[0]) === 1);
+}
+
 export function setServingLegs(legNames) {
-  const next = [...new Set(legNames ?? [])].sort();
+  const next = oneNamePerLeg(legNames).sort();
   const uid = currentUid();
   const before = [...read()].sort().join(",");
   if (before === next.join(",") && cacheUid === uid) return false;
