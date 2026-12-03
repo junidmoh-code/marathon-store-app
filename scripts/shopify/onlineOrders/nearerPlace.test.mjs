@@ -189,6 +189,34 @@ describe("a line waiting on Central is asked at a nearer place that shows the si
     expect(line(f).source.locationId).toBe("central");
     expect(line(f).nearerAsk ?? null).toBeNull();
     expect(f.read("online_reservations/SNK/8/9001").locs).toEqual({ central: 1 });
+    expect(f.read(ENTRY)).toMatchObject({ status: "completed", result: "found" });
+    expect(Object.values(f.read("orders") || {}).filter((o) => o.channel === "online")).toEqual([]);
+    // Not asked again tick after tick (architect review 3).
+    const n = f.writes.length;
+    await runOrdersPoll(deps(f, [], NOW + 120e3));
+    expect(f.writes.slice(n).filter(([, p]) => /agentRepicks/.test(String(p)))).toEqual([]);
+  });
+
+  it("the move is refused after Central's entry was taken (the order is claimed for packing in between): the entry is open again", async () => {
+    const f = fakeDb(world({ stock: { central: { SNK: { 8: cell(4) } } } }));
+    await waitingOnCentral(f);
+    await f.db.ref("stock/hub2/SNK/8").set(cell(2));
+    await press(f, "hub2");
+    // The claim lands between the request being read and the line's transaction.
+    const realRef = f.db.ref.bind(f.db);
+    let armed = true;
+    f.db.ref = (p) => {
+      const r = realRef(p);
+      if (armed && p === ENTRY) { const t = r.transaction.bind(r); r.transaction = async (fn) => { const out = await t(fn); if (armed) { armed = false; await realRef("online_orders/9001/packClaim").set({ by: "u1", at: NOW }); } return out; }; }
+      return r;
+    };
+    await runOrdersPoll(deps(f, [], NOW + 60e3));
+    f.db.ref = realRef;
+    expect(line(f).source).toMatchObject({ locationId: "central", status: "display" });
+    expect(f.read("online_orders/9001/agentRepicks/order_0_0")).toMatchObject({ state: "refused" });
+    expect(f.read(ENTRY).status).toBe("open");
+    expect(f.read(ENTRY).movedRid ?? null).toBeNull();
+    expect(f.read("online_reservations/SNK/8/9001").locs).toEqual({ central: 1 });
   });
 
   it("being packed, or the switch off: left alone", async () => {
@@ -258,8 +286,13 @@ describe("the POS Order button: Junid or Yusuf choose the place by hand", () => 
   });
 
   it("mayAskNearer: only a line waiting on Central that was never asked away", () => {
-    const l = { pid: "SNK", sizeKey: "8", source: { status: "display", locationId: "central" } };
+    const l = { pid: "SNK", sizeKey: "8", source: { status: "display", locationId: "central", entryKey: "displayChecks_active/central/online__1__0" } };
     expect(mayAskNearer(l)).toBe(true);
+    expect(mayAskNearer({ ...l, source: { status: "display", locationId: "central" } })).toBe(false); // not on Central's list yet
+    // A request written by anyone else as "nearer" is held to the same once-per-line rule.
+    const req = { lineIndex: 0, expectPid: "SNK", expectSizeKey: "8", expectRouteGen: 0, by: "nearer" };
+    expect(repickBlocker({ line: { ...l, nearerAsk: { gen: 1 } }, req, enabled: true })).toMatch(/already asked/);
+    expect(repickBlocker({ line: l, req, enabled: true })).toBeNull();
     expect(mayAskNearer({ ...l, nearerAsk: { gen: 1 } })).toBe(false);
     expect(mayAskNearer({ ...l, source: { status: "handed", locationId: "central" } })).toBe(false);
     expect(mayAskNearer({ ...l, source: { status: "display", locationId: "trophy" } })).toBe(false);

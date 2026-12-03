@@ -103,6 +103,8 @@ export function repickBlocker({ line, req, enabled, order = null, i = Number(req
   if (relocate && Math.max(1, Number(line.qty) || 1) > 1) return "a line of several units needs a person";
   const offCentral = asksNearer(req) && waitsOnCentral(line);
   if (req?.by === NEARER_BY && !offCentral) return "the line is not waiting on Central any more";
+  // Once per line, whoever wrote the request (nearerPlace.mjs raises none for such a line).
+  if (req?.by === NEARER_BY && line.nearerAsk) return "a nearer place was already asked for this line once";
   if (req?.by === ORDER_BY) {
     const to = String(req.to || "");
     if (!routeFor(!!line.isFootwear).some((s) => s.locationId === to)) return `"${to || "no place"}" is not a place this line can be picked at`;
@@ -209,12 +211,6 @@ export async function applyAgentRepicks(ctx, id, order, helpers) {
       });
       const byHand = req.by === ORDER_BY;
       const offCentral = asksNearer(req) && waitsOnCentral(line);
-      // Central tapped Found a moment ago (its strip entry is closed; the keep pass has not turned the line yet): the
-      // piece is on its way, so the line stays with Central.
-      if (offCentral && line.source?.entryKey && (await ctx.get(`${line.source.entryKey}/status`)) !== "open") {
-        await answer({ state: REPICK.REFUSED, why: "Central has just answered this line; it changed since the agent looked" });
-        continue;
-      }
       // A person's choice outranks a shelf hold stamped before it (the "Order it now" rule).
       const available = (await helpers.availabilityFor(ctx, id, [{ pid: line.pid, sizeKey: line.sizeKey }], ownOther, byHand ? { trustBefore: ctx.now } : undefined))[key] || {};
       const exclude = Array.isArray(req.exclude) ? req.exclude.map(String) : [];
@@ -225,12 +221,34 @@ export async function applyAgentRepicks(ctx, id, order, helpers) {
         continue;
       }
       const to = plan.pieces[0];
+      // CENTRAL'S ENTRY IS TAKEN OFF ITS LIST FIRST, in one transaction on the entry (architect review of PR #1065, 1-2):
+      // only an entry still OPEN can be taken. If Central tapped Found a moment ago the entry is closed, this fails and
+      // the line stays with Central, so the piece is never picked at two places. A restart finds the entry it took
+      // itself (movedRid) and carries on; a move that is then refused opens the entry again.
+      const centralEntry = offCentral ? line.source?.entryKey || null : null;
+      if (offCentral) {
+        const took = centralEntry ? await ctx.db.ref(centralEntry).transaction((cur) => {
+          if (cur == null) return null;
+          if (cur.status === "completed" && cur.movedRid === rid) return cur;
+          if (cur.status !== "open") return undefined;
+          return { ...cur, status: "completed", result: "cancelled", completedAt: ctx.now, completedSaDate: ctx.saDate ? ctx.saDate(ctx.now) : null, completedBy: { name: "Website order asked at a nearer place" }, movedRid: rid };
+        }) : null;
+        if (!took?.committed || !took.snapshot.val()) { await answer({ state: REPICK.REFUSED, why: "Central has already answered this line, or it is not on Central's list" }); continue; }
+      }
+      const reopenCentral = async () => {
+        if (!centralEntry) return;
+        await ctx.db.ref(centralEntry).transaction((cur) => {
+          if (cur == null) return null;
+          if (cur.status !== "completed" || cur.movedRid !== rid) return undefined;
+          const { result: _r, completedAt: _a, completedSaDate: _d, completedBy: _b, movedRid: _m, ...rest } = cur;
+          return { ...rest, status: "open" };
+        });
+      };
       const old = clean({ status: line.source?.status ?? null, locationId: line.source?.locationId ?? null, entryKey: line.source?.entryKey ?? null, orderKeys: line.source?.orderKeys ?? null });
       // The old place's entry goes FIRST (a walk-in override leaves one open; a not-found strip entry is already
       // closed): a hub unit sent in the meantime comes back as "sent" and the re-pick stops, so a second unit is
       // never picked while the first is on its way. Cancelling a dead entry of a failed line changes nothing else.
-      // A line still waiting on Central is not a failed line: its strip entry is closed AFTER the line has moved (below),
-      // so a move that is refused leaves Central's entry exactly as it was.
+      // A line still waiting on Central is not a failed line: its strip entry is taken just below, by its own transaction.
       if (!offCentral && (old.entryKey || old.orderKeys)) {
         const sent = (await helpers.cancelLine({ source: old })) || [];
         if (sent.length) { await answer({ state: REPICK.REFUSED, why: `${place(sent[0].hub) || "a hub"} already sent a unit of this line (${sent.map((x) => x.key).join(", ")})` }); continue; }
@@ -256,7 +274,7 @@ export async function applyAgentRepicks(ctx, id, order, helpers) {
           // Asked at a nearer place instead of Central: one rejection there sends it back to Central (chainMove.mjs),
           // and the poller does not ask a nearer place by itself a second time.
           ...(offCentral ? { nearerAsk: { gen: (Number(cur.routeGen) || 0) + 1, from: CENTRAL_LOC, to: to.locationId, at: ctx.now, by: req.by, ...(byHand && req.byUser ? { byUser: req.byUser } : {}) } } : {}),
-          repick: { rid, at: Number(req.at) || ctx.now, appliedAt: ctx.now, cancelledAt: offCentral ? null : ctx.now, by: req.by || "order-agent", from: { status: old.status, locationId: old.locationId }, to: to.locationId, old, exclude },
+          repick: { rid, at: Number(req.at) || ctx.now, appliedAt: ctx.now, cancelledAt: ctx.now, by: req.by || "order-agent", from: { status: old.status, locationId: old.locationId }, to: to.locationId, old, exclude },
         });
         const nextLines = Array.isArray(curOrder.lines) ? [...curOrder.lines] : { ...curOrder.lines };
         nextLines[i] = landedLine;
@@ -280,15 +298,11 @@ export async function applyAgentRepicks(ctx, id, order, helpers) {
         }
         return { ...curOrder, lines: nextLines };
       });
-      if (!landed.committed || !landed.snapshot.val() || !landedLine) { await answer({ state: REPICK.REFUSED, why: "the line changed, was scanned in or is being packed; not re-picked", checked: plan.checked }); continue; }
+      if (!landed.committed || !landed.snapshot.val() || !landedLine) { await reopenCentral(); await answer({ state: REPICK.REFUSED, why: "the line changed, was scanned in or is being packed; not re-picked", checked: plan.checked }); continue; }
       moved = true;
       // After the commit nothing can undo the move: a failure below leaves the request "applying" and the RESUME
       // branch finishes it once it is stale (never "refused" over a line that did move).
       try {
-        if (offCentral && (old.entryKey || old.orderKeys)) {
-          await helpers.cancelLine({ source: old });
-          await ctx.db.ref(`${ONLINE_ORDERS_PATH}/${id}/lines/${i}/repick/cancelledAt`).set(ctx.now);
-        }
         await clearAttentionIfSettled(ctx, id);
         await answer({ state: REPICK.ORDERED, routedTo: to.locationId, checked: plan.checked });
       } catch (e) {

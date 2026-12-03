@@ -41,7 +41,7 @@ import { CHAIN_CONFIG_PATH, transientRefusal } from "./chainMove.mjs";
 
 export const nearerKey = (i, gen) => `nearer_${i}_${Number(gen) || 0}`;
 /** May the poller ask a nearer place for this line by itself? Waiting on Central, and never asked away before. PURE. */
-export const mayAskNearer = (line) => !!line?.pid && !!line.sizeKey && waitsOnCentral(line) && !line.nearerAsk;
+export const mayAskNearer = (line) => !!line?.pid && !!line.sizeKey && waitsOnCentral(line) && !!line.source.entryKey && !line.nearerAsk;
 
 /**
  * Raise the ask for every line of this order waiting on Central that a nearer
