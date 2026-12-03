@@ -1603,3 +1603,41 @@ describe("own courier and the address gate in the ship step (Junid, 24 Nov 2026)
     expect(order(f).shipping.addressHold).toBeUndefined();
   });
 });
+
+// ── What a tick asks the server for (cost, 3 Dec 2026) ───────────────────────
+// The open-order lists are held live for the tick (liveQueries.mjs): an order on one is downloaded with its list and
+// never again by the reads and transactions that follow. The same world must end in the same database either way.
+describe("the tick holds its open-order lists live", () => {
+  const start = () => fakeDb(world({ config: { onlineOrders: { enabled: true } } }));
+  const run = async (f, live, orders = []) => runOrdersPoll({ ...deps(f, shopify({ orders })).deps, ...(live ? {} : { live: false }) });
+  const orderReads = (f) => f.reads.log.filter((p) => /^online_orders\/[^/]+/.test(p));
+
+  it("a quiet tick over an open order reads that order from the server ZERO times (it used to be several)", async () => {
+    const a = start(); await run(a, false, [shopifyOrder()]);
+    const b = start(); await run(b, true, [shopifyOrder()]);
+    a.reads.log.length = 0; b.reads.log.length = 0;
+    await run(a, false); await run(b, true);
+    expect(orderReads(a).length).toBeGreaterThan(0);
+    expect(orderReads(b)).toEqual([]);
+  });
+
+  it("the database ends identical with the lists live and with them off", async () => {
+    const a = start(); const b = start();
+    for (const orders of [[shopifyOrder()], [], [shopifyOrder({ cancelledAt: "2026-10-21T09:50:00Z", updatedAt: "2026-10-21T09:50:00Z" })], []]) {
+      await run(a, false, orders); await run(b, true, orders);
+      expect(b.root).toEqual(a.root);
+    }
+  });
+
+  it("every listener is let go when the tick ends, also when it throws", async () => {
+    const f = start();
+    await run(f, true, [shopifyOrder()]);
+    const before = f.reads.exact;
+    await f.db.ref("online_orders/9001").get();
+    expect(f.reads.exact).toBe(before + 1); // nothing covers the order after the tick
+    const d = deps(f, shopify()).deps;
+    await expect(runOrdersPoll({ ...d, nowMs: async () => { throw new Error("clock down"); } })).rejects.toThrow(/clock down/);
+    await f.db.ref("online_orders/9001").get();
+    expect(f.reads.exact).toBe(before + 2);
+  });
+});

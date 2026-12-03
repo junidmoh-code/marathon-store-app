@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { fakeDb } from "./fakeRtdb.testutil.mjs";
-import { needsMarathonOff, concreteOnlyOffFields, enforceConcreteOnlyOnMarathon } from "./concreteOnly.mjs";
+import { needsMarathonOff, concreteOnlyOffFields, enforceConcreteOnlyOnMarathon, PRODUCT_FLAGS, NODE_FLAGS } from "./concreteOnly.mjs";
+import { isConcreteProduct } from "../../src/utils/concreteListing.js";
 
 const AT = 1795200000000;
 
@@ -63,5 +64,64 @@ describe("enforceConcreteOnlyOnMarathon", () => {
     const { db } = fakeDb({});
     const r = await enforceConcreteOnlyOnMarathon(db, { nowMs: async () => AT, actor: "script:t", commit: true });
     expect(r).toEqual({ checked: 0, turnedOff: [], skipped: [] });
+  });
+});
+
+// ── Only the decision fields are downloaded (cost, 3 Dec 2026) ───────────────
+describe("enforceConcreteOnlyOnMarathon reads fields, not records", () => {
+  const big = "x".repeat(2000);
+  const store = () => ({
+    settings: { concreteOnlyIndex: { p1: true, p2: true, p3: true, p4: true, p5: true } },
+    products: {
+      p1: { name: big, concreteProduct: true, sizes: { M: 1 } },
+      p2: { name: big, concreteProduct: false, listOnConcrete: true },
+      p3: { name: big, listOnConcrete: true },
+      p4: { name: big, concreteProduct: true },
+      // p5: indexed, but no product record at all
+    },
+    shopify_publish: {
+      p1: { state: "live", liveState: "on", description: big },
+      p2: { state: "live", liveState: "on", description: big },
+      p3: { state: "awaiting", desiredState: "on", description: big },
+      p4: { state: "live", liveState: "on", desiredState: "off", description: big },
+      p5: { state: "live", liveState: "on", description: big },
+    },
+  });
+  // A database that records every path read and refuses a whole product or publish node in the batch pass.
+  const watched = (s) => {
+    const { db, store: st, writes } = fakeDb(s);
+    const reads = [];
+    return { reads, writes, store: st, db: { ref: (path) => { const r = db.ref(path); return { ...r, get: async () => { reads.push(path); return r.get(); } }; } } };
+  };
+
+  it("report-only: no whole product and no whole publish node is read, and the answer is unchanged", async () => {
+    const w = watched(store());
+    const r = await enforceConcreteOnlyOnMarathon(w.db, { nowMs: async () => AT, actor: "script:t", commit: false });
+    expect(r.checked).toBe(5);
+    expect(r.turnedOff).toEqual(["p1", "p3"]);
+    expect(r.skipped.map((x) => x.pid).sort()).toEqual(["p2", "p5"]);
+    expect(w.reads.filter((p) => /^(products|shopify_publish)\/[^/]+$/.test(p))).toEqual([]);
+    expect(w.reads).toContain("products/p1/concreteProduct");
+    expect(w.reads).toContain("shopify_publish/p1/liveState");
+  });
+
+  it("commit: the off is written exactly as before, and only a product about to be switched off is re-read whole", async () => {
+    const w = watched(store());
+    const r = await enforceConcreteOnlyOnMarathon(w.db, { nowMs: async () => AT, actor: "script:t", commit: true });
+    expect(r.turnedOff).toEqual(["p1", "p3"]);
+    expect(w.store.shopify_publish.p1).toMatchObject({ desiredState: "off", lastOff: { reasonCode: "concrete_only" }, description: big });
+    expect(w.store.shopify_publish.p4.lastOff).toBeUndefined();
+    expect(w.reads.filter((p) => /^products\/[^/]+$/.test(p)).sort()).toEqual(["products/p1", "products/p3"]);
+  });
+
+  it("the field lists cover everything the two decisions read (a new field must be added to them)", () => {
+    // Each function is walked with several stand-in values so no early return hides a field it reads later.
+    const seen = (fn) => {
+      const got = new Set();
+      for (const answer of [undefined, true, "live", "on", "off"]) fn(new Proxy({}, { get: (_t, k) => { if (typeof k === "string") got.add(k); return answer; } }));
+      return [...got].sort();
+    };
+    expect(seen(isConcreteProduct)).toEqual([...PRODUCT_FLAGS].sort());
+    expect(seen(needsMarathonOff)).toEqual([...NODE_FLAGS].sort());
   });
 });

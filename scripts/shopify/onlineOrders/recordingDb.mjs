@@ -43,8 +43,20 @@ export function recordingDb(db, log) {
         log(`txn ${path} → ${short(next)}`);
         return { committed: true, snapshot: snap(next) };
       },
+      // Listeners read and never write, so a dry run may hold the same live order lists a real tick does
+      // (liveQueries.mjs) — which is what lets a dry run show what a real tick will download.
+      on: (...a) => real.on(...a),
+      off: (...a) => real.off(...a),
       orderByChild: (child) => ({
-        equalTo: (value) => ({ get: async () => db.ref(path).orderByChild(child).equalTo(value).get() }),
+        equalTo: (value) => {
+          const q = db.ref(path).orderByChild(child).equalTo(value);
+          return {
+            get: async () => q.get(),
+            limitToFirst: (n) => ({ get: async () => q.limitToFirst(n).get() }),
+            on: (...a) => q.on(...a),
+            off: (...a) => q.off(...a),
+          };
+        },
       }),
     };
   };

@@ -71,6 +71,7 @@ import { applyOrderNowRequests, clearAttentionIfSettled } from "./orderNowReques
 import { applyWaitingReroutes } from "./waitingReroute.mjs";
 import { applyAgentRepicks } from "./agentRepick.mjs";
 import { CELL_HOLDS_PATH, cellHeld, cellQty, holdRow, readPickableRules } from "../pickableStock.mjs";
+import { openLiveQueries } from "./liveQueries.mjs";
 
 // Per store: Marathon keeps /online_orders_meta exactly as before; the
 // Concrete process (SHOPIFY_STORE=concrete) keeps its own cursor and retry
@@ -126,7 +127,11 @@ export async function ownsOrderAt(ctx, id, o) {
 
 async function queryEq(ctx, child, value) {
   try {
-    const all = (await ctx.db.ref(ONLINE_ORDERS_PATH).orderByChild(child).equalTo(value).get()).val() || {};
+    // Through the tick's live lists when it has them (liveQueries.mjs): the same indexed query, listened to
+    // rather than fetched, so the orders on it are not downloaded again by every read that follows.
+    const all = ctx.live
+      ? await ctx.live.read(child, value)
+      : (await ctx.db.ref(ONLINE_ORDERS_PATH).orderByChild(child).equalTo(value).get()).val() || {};
     // Each store's poller works only its own orders: Marathon's fulfils on
     // Marathon's Shopify, Concrete's on Concrete's. Before 2026-11-15 every
     // order is Marathon's, so this filter removes nothing from Marathon's run.
@@ -143,6 +148,14 @@ async function queryEq(ctx, child, value) {
 }
 
 export async function runOrdersPoll(deps) {
+  // The open-order lists are listened to for the length of the tick and let go at its end, however it ends
+  // (liveQueries.mjs). `deps.live === false` (or ONLINE_ORDERS_LIVE=0) keeps every read an exact read.
+  const live = deps.live === false ? null : openLiveQueries(deps.db, ONLINE_ORDERS_PATH, { log: deps.log });
+  try { return await runOrdersPollTick({ ...deps, live }); }
+  finally { live?.close(); }
+}
+
+async function runOrdersPollTick(deps) {
   const { db, graphql, log = () => {} } = deps;
   const get = async (path) => (await db.ref(path).get()).val();
   const now = await deps.nowMs();
@@ -156,6 +169,10 @@ export async function runOrdersPoll(deps) {
   // pulled in, held, routed and packed like Marathon's; a short line is left
   // for staff to see, not escalated.
   if (!IS_MARATHON) ctx.escalate = false;
+
+  // The holding lists, attached BEFORE the pull: the pull reads every order Shopify touched in the last ten
+  // minutes, and nearly all of those are open orders on these lists. The keep step below reads the same lists.
+  if (ctx.live) await ctx.live.prime("status", HOLDING_STATUSES);
 
   // ── 1. PULL ────────────────────────────────────────────────────────────────
   const meta = (await get(META_PATH)) || {};
