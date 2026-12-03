@@ -66,6 +66,22 @@ function underReader(db, meta) {
     return structuredClone(row);
   };
 }
+// items/main, items/under (whole — the Show-under-13 view) and idx are written ONLY by that same build, in that
+// same atomic update, so they too are the build's for as long as meta.builtAt is: 335 KB + 95 KB a rebuild that
+// no longer travel at all. The JSON text is kept and parsed per call, so every caller gets its own objects.
+const builtMemo = { builtAt: null, text: new Map() };
+function builtReader(db, meta) {
+  const builtAt = meta && meta.builtAt != null ? String(meta.builtAt) : null;
+  if (!builtAt) return (part) => held(db, `${core.ROOT}/${part}`);
+  if (builtMemo.builtAt !== builtAt) { builtMemo.builtAt = builtAt; builtMemo.text = new Map(); }
+  const text = builtMemo.text;
+  return async (part) => {
+    if (text.has(part)) return JSON.parse(text.get(part));
+    const v = await val(db, `${core.ROOT}/${part}`);
+    text.set(part, JSON.stringify(v === undefined ? null : v));
+    return v;
+  };
+}
 // The groups an album reached, kept per album AND per send: the posting brain writes brain/albums/{key} (with
 // its groups) and posted/{pid}.at in one atomic update (bin/bf-brain.mjs), so the groups of album K are the
 // groups read before for as long as the newest posted.at pointing at K is the same. A resumed album has a new at.
@@ -121,8 +137,12 @@ async function list(db, section = "main", nowMs = Date.now()) {
   if (!core.SECTIONS.includes(section)) throw new HttpsError("invalid-argument", "main or under.");
   // brain/sending: only the markers of an album being sent right now (cleared with its record) — a handful at most.
   const parts = ["meta", `items/${section}`, "picks", "photos", "posted", "styles", "stats", "schedule", "idx", "brain/sent", "repost", "web", "brain/sending"];
+  // meta first: its builtAt names the 05:00 build that items/{section} and idx belong to (builtReader above).
+  const meta = await held(db, `${core.ROOT}/meta`);
+  const built = builtReader(db, meta);
+  const readPart = (p) => (p === "meta" ? meta : p === "idx" || p === `items/${section}` ? built(p) : held(db, `${core.ROOT}/${p}`));
   const [vals, paused, lanes, salePosted] = await Promise.all([
-    Promise.all(parts.map((p) => held(db, `${core.ROOT}/${p}`))),
+    Promise.all(parts.map(readPart)),
     val(db, POSTING_PAUSE).catch(() => null),
     naLib.windowLanes(db, nowMs),
     held(db, SALE_POSTED),
@@ -636,4 +656,4 @@ const bfNaMirror = onValueWritten(
   },
 );
 
-module.exports = { bfCampaignList, bfCampaignSet, bfNaMirror, _internals: { underMemo, groupsMemo, underReader, sourceFor, bfPhotoSig, findItem, repost, naTap, naStatus, ledger, brainView, brainPause, brainSlot, brainDayCat, brainAlbumMax, withPostedGroups, list, tap, saveSelection, loadSelection, approveBig, many, restore, approveStyle, schedule, clearSchedule, replan, revTransaction, assertJunid } };
+module.exports = { bfCampaignList, bfCampaignSet, bfNaMirror, _internals: { underMemo, groupsMemo, builtMemo, underReader, sourceFor, bfPhotoSig, findItem, repost, naTap, naStatus, ledger, brainView, brainPause, brainSlot, brainDayCat, brainAlbumMax, withPostedGroups, list, tap, saveSelection, loadSelection, approveBig, many, restore, approveStyle, schedule, clearSchedule, replan, revTransaction, assertJunid } };

@@ -28,7 +28,7 @@ const seed = () => ({ bf_campaign_2026: {
   picks: { u1: approved("Under 1"), u2: approved("Under 2"), gone: approved("Gone") },
 } });
 const underReads = (reads) => reads.filter((p) => p.startsWith("bf_campaign_2026/items/under/"));
-const fresh = () => { bf.underMemo.builtAt = null; bf.underMemo.rows = new Map(); bf.groupsMemo.clear(); };
+const fresh = () => { bf.underMemo.builtAt = null; bf.underMemo.rows = new Map(); bf.builtMemo.builtAt = null; bf.builtMemo.text = new Map(); bf.groupsMemo.clear(); };
 
 test("under-13 rows: read once per build, the same rows on every rebuild, read again after the next build", async () => {
   fresh();
@@ -104,4 +104,38 @@ test("album groups: read once per send; a resumed album (a newer posted.at) is r
   fail = false;
   const e = view(); await bf.withPostedGroups(flaky, e, posted);
   assert.deepEqual(e.posted[0].postedGroups, ["Club 1", "Club 2"]);
+});
+
+test("items/{section} and idx: read once per 05:00 build, the same list on every rebuild, read again after the next build", async () => {
+  fresh();
+  const s = seed(); s.bf_campaign_2026.idx = { m1: "m", m2: "m", u1: "u", u2: "u" };
+  const { db, reads, raw } = counted(s);
+  const whole = (r) => r.filter((p) => p === "bf_campaign_2026/items/main" || p === "bf_campaign_2026/idx" || p === "bf_campaign_2026/items/under");
+  const v1 = await bf.list(db, "main", 1);
+  assert.deepEqual(whole(reads).sort(), ["bf_campaign_2026/idx", "bf_campaign_2026/items/main"]);
+  assert.equal(reads.filter((p) => p === "bf_campaign_2026/meta").length, 1, "meta is read once a rebuild, first");
+  reads.length = 0;
+  const v2 = await bf.list(db, "main", 1);
+  assert.deepEqual(whole(reads), [], "same build: neither is read again");
+  assert.deepEqual(v2, v1);
+  v2.review.forEach((r) => { r.name = "MUTATED"; });
+  assert.deepEqual(await bf.list(db, "main", 1), v1, "a caller's change never reaches the kept copy");
+  // Everything else is still read on every rebuild: an approval made now shows on the very next list.
+  await raw.ref("bf_campaign_2026/picks/m1").set({ state: "approved", sig: "current", at: 9, section: "main", name: "Main 1", price: 300, kind: "clothing" });
+  const v3 = await bf.list(db, "main", 1);
+  assert.ok(v3.approved.some((r) => r.pid === "m1"));
+  // The under view keeps its own copy under the same build.
+  reads.length = 0;
+  const u1 = await bf.list(db, "under", 1);
+  assert.deepEqual(whole(reads), ["bf_campaign_2026/items/under"]);
+  reads.length = 0;
+  assert.deepEqual(await bf.list(db, "under", 1), u1);
+  assert.deepEqual(whole(reads), []);
+  // The next build (one atomic update, as bin/bf-build.mjs writes it).
+  await raw.ref("bf_campaign_2026").update({ "items/main": { m2: row("Main 2", 30), m3: row("Main 3", 40) }, idx: { m2: "m", m3: "m" }, meta: { builtAt: 2000, main: 2 } });
+  reads.length = 0;
+  const v4 = await bf.list(db, "main", 1);
+  assert.deepEqual(whole(reads).sort(), ["bf_campaign_2026/idx", "bf_campaign_2026/items/main"]);
+  assert.ok(v4.review.some((r) => r.pid === "m3"));
+  assert.ok(![...v4.review, ...v4.approved].some((r) => r.pid === "m1" && r.qty === 20), "a row the build removed is not remembered");
 });
