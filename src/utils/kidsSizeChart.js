@@ -37,28 +37,41 @@ const realSizeList = (product) =>
 /**
  * Is this product a kids' sneaker? Uses the real fields, not the name:
  *  - the product's categoryKey is "kids-shoes" (the taxonomy's kids category), or
- *  - (older records) a footwear-type product whose size list holds a number in
- *    the kids EU run 24–35 and nothing above it — adult sneakers are stored
- *    UK 3–13 and adult EU starts at 36, so the two never overlap.
- * Clothing is never kids' sneakers (kids waist sizes 28–35 look the same).
+ *  - (older records) a clearly-footwear product (category "Footwear" or
+ *    productType "sneaker", never Clothing/Accessories/Perfume) whose real
+ *    sizes are ALL numbers in the kids EU run 24-35. Adult sneakers are stored
+ *    UK 3-13 and adult EU starts at 36, so the two never overlap.
+ * Clothing is never kids' sneakers (kids waist sizes 28-35 look the same).
  */
 export function isKidsSneaker(product) {
   if (!product) return false;
   if (product.productType === "clothing" || product.category === "Clothing") return false;
   if (String(product.categoryKey || "").trim() === "kids-shoes") return true;
-  const nums = realSizeList(product).map((s) => (/^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN));
-  if (!nums.length || nums.some(Number.isNaN)) return false;
-  return nums.some((n) => n >= 24 && n <= 35) && nums.every((n) => n <= 35);
+  if (product.category === "Accessories" || product.category === "Perfume") return false;
+  if (!(product.category === "Footwear" || product.productType === "sneaker")) return false;
+  const sizes = realSizeList(product);
+  return sizes.length > 0 && sizes.every((s) => Object.prototype.hasOwnProperty.call(KIDS_EU_TO_UK, s));
+}
+
+/**
+ * Which scale a kids' product is stored in, decided ONCE per product (never per
+ * size): "eu" if any size is a chart EU value; "uk" only if every real size is a
+ * chart UK value and none is an EU value; otherwise null (no pairs shown).
+ */
+function storedScale(product) {
+  const sizes = realSizeList(product);
+  if (sizes.some((s) => Object.prototype.hasOwnProperty.call(KIDS_EU_TO_UK, s))) return "eu";
+  if (sizes.length && sizes.every((s) => Object.prototype.hasOwnProperty.call(UK_TO_EU, s))) return "uk";
+  return null;
 }
 
 /** The matched pair for a stored size on a kids' sneaker, or null. */
 export function kidsSizePair(size, product) {
   if (!isKidsSneaker(product)) return null;
   const s = String(size ?? "").trim();
-  if (Object.prototype.hasOwnProperty.call(KIDS_EU_TO_UK, s)) return { eu: s, uk: KIDS_EU_TO_UK[s] };
-  // A kids' product whose grid is stored in UK kids sizes ("11" => EU 30). UK and
-  // EU numbers in the chart never collide (UK 1–13, EU 24–35).
-  if (Object.prototype.hasOwnProperty.call(UK_TO_EU, s)) return { eu: UK_TO_EU[s], uk: s };
+  const scale = storedScale(product);
+  if (scale === "eu" && Object.prototype.hasOwnProperty.call(KIDS_EU_TO_UK, s)) return { eu: s, uk: KIDS_EU_TO_UK[s] };
+  if (scale === "uk" && Object.prototype.hasOwnProperty.call(UK_TO_EU, s)) return { eu: UK_TO_EU[s], uk: s };
   return null;
 }
 
