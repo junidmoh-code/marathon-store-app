@@ -25,6 +25,7 @@ import { serverNowMs } from "./publishNode.mjs";
 import { runOrdersPoll } from "./onlineOrders/poll.mjs";
 import { recordingDb } from "./onlineOrders/recordingDb.mjs";
 import { heldMailSender } from "../lib/quietHeld.mjs";
+import { REFUND_ACTIVE } from "../shipping/stopCancelled.mjs";
 
 const COMMIT = process.argv.includes("--commit");
 // Dry run only: --pretend-go-live=2026-10-20T00:00:00Z shows how orders from
@@ -106,6 +107,22 @@ void whatsappJunid;
 // when this machine has no mail sender for it (Sonnet review, #1016).
 if (COMMIT && !mailSender()) console.error("⚠ NO MAIL SENDER (CARD_RECON_IMAP_USER / _PASSWORD or nodemailer missing): a refund that could not be paid out would be HELD, not emailed to Junid — fix .env");
 
+// Standing refunds on orders no courier has collected, from Jamie's refund list. Read only; nothing when it is not on this machine.
+async function refundCases() {
+  if (!existsSync(JIMMY_DB)) return [];
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(JIMMY_DB, { readOnly: true });
+  try {
+    return db.prepare(`SELECT c.order_key orderKey, c.line_index lineIndex, c.amount_cents amountCents, c.dossier FROM jamie_refund_cases c
+      JOIN jimmy_orders o ON o.order_key = c.order_key WHERE c.choice = 'refund' AND o.state = 'received' AND c.state IN (${REFUND_ACTIVE.map(() => "?").join(", ")})`)
+      .all(...REFUND_ACTIVE).map(({ dossier, ...c }) => {
+        let s = null;
+        try { s = JSON.parse(dossier || "{}")?.shopify; } catch { /* not readable: an order-level refund then never counts */ }
+        return { ...c, itemsPaidCents: s ? (Number(s.receivedCents) || 0) - (Number(s.shippingCents) || 0) : 0 };
+      });
+  } finally { db.close(); }
+}
+
 const started = Date.now();
 try {
   const summary = await runOrdersPoll({
@@ -121,6 +138,9 @@ try {
     // in ~/marathon-dm-agent/data/quiet-held.jsonl for Fable's daily review.
     send: COMMIT ? heldMailSender({ source: "marathon-store-app:scripts/shopify/orders-poll.mjs", decide: (m) => !/^Waybill R/.test(String(m?.subject || "")) }) : null,
     sendRefundFailed: COMMIT ? mailSender() : null,
+    // A cancelled order the courier already has: emailed at once (Junid, 4 Dec 2026).
+    sendStop: COMMIT ? mailSender() : null,
+    refundCases,
     whatsappJunid: COMMIT ? whatsappHeld() : null,
     increment: (n) => admin.database.ServerValue.increment(n),
     resolveAssignment,
