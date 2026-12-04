@@ -1747,6 +1747,8 @@ describe("round six, the nits", () => {
     const { sameShrinkCount } = await import("../sync");
     expect(sameShrinkCount(100, 100)).toBe(true);
     expect(sameShrinkCount(100, 103)).toBe(true);
+    expect(sameShrinkCount(10, 13)).toBe(true);                // the 3-row floor, for a small shop
+    expect(sameShrinkCount(10, 14)).toBe(false);
     expect(sameShrinkCount(100, 104)).toBe(false);
     expect(sameShrinkCount(1000, 1020)).toBe(true);
     expect(sameShrinkCount(1000, 1022)).toBe(false);
