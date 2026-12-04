@@ -166,7 +166,7 @@ try {
     const meta = await sharp(art).metadata();
     if (Math.abs(meta.width / meta.height - 9 / 16) > 0.02) throw new Error(`relabelled art is ${meta.width}x${meta.height}, not 9:16`);
     const k = meta.height / 1920, ch = Math.round(1350 * k);   // central 4:5 window of the 9:16 art, scaled to the art's own size
-    const buf = format === "feed" ? await sharp(art).extract({ left: 0, top: Math.round(285 * k), width: meta.width, height: Math.min(ch, meta.height - Math.round(285 * k)) }).resize(1080, 1350, { fit: "cover" }).jpeg({ quality: 92 }).toBuffer() : art;
+    const buf = format === "feed" ? await sharp(art).extract({ left: 0, top: Math.round(235 * k), width: meta.width, height: Math.min(ch, meta.height - Math.round(235 * k)) }).resize(1080, 1350, { fit: "cover" }).jpeg({ quality: 92 }).toBuffer() : art;
     const imageUrl = format === "feed" ? await upload(buf, `${slot.key}-rl-${rl.relabel}.jpg`) : rl.r.newUrl;
     const caption = rl.pieces.map((p) => `${p.title} — ${w.rand(p.price)}`).join("\n") + "\nonline now.";
     const first = rl.pieces[0];
