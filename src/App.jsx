@@ -12977,7 +12977,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                     ? <PrimaryPhoto product={item.product} alt="" style={{ width:34, height:34, objectFit:"cover", borderRadius:6, flexShrink:0 }} />
                     : <span style={{ fontSize:"1.3rem", flexShrink:0 }}>{item.product.photo}</span>}
                   <span style={{ flex:1, color:"#ccc", fontSize:"0.87rem" }}>{item.product.name}</span>
-                  <span style={{ color:BLUE_L, fontWeight:"700", fontSize:"0.87rem", flexShrink:0 }}>{item.size ? `Sz ${item.size}` : "Display"}{item.qty > 1 ? ` × ${item.qty}` : ""}</span>
+                  <span style={{ color:BLUE_L, fontWeight:"700", fontSize:"0.87rem", flexShrink:0 }}>{item.size ? `Sz ${kidsBothLabel(item.size, item.product) ?? item.size}` : "Display"}{item.qty > 1 ? ` × ${item.qty}` : ""}</span>
                   <button onClick={() => removeFromCart(idx)} style={{ background:"transparent", border:"none", color:"#444", cursor:"pointer", fontSize:"0.9rem", flexShrink:0 }}>✕</button>
                 </div>
               ))}
@@ -15013,7 +15013,7 @@ function WarehouseView({ products = [], onExit }) {
                                            background: String(order.size) === s ? "rgba(74,222,128,.16)" : "rgba(60,110,255,.14)",
                                            border: String(order.size) === s ? "1px solid rgba(74,222,128,.55)" : "1px solid rgba(74,127,255,.45)",
                                            color: String(order.size) === s ? "#B7F0CC" : "#9DBCFF", minWidth:56 }}>
-                                  <SizeTag size={s} />
+                                  {kidsBothLabel(s, guardProduct) ?? <SizeTag size={s} />}
                                 </button>
                               )) : (
                                 <div style={{ fontSize:11.5, color:"rgba(255,255,255,.45)", fontStyle:"italic" }}>
