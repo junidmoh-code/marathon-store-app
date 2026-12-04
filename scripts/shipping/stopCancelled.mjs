@@ -1,0 +1,169 @@
+// ── A CANCELLED ORDER'S WAYBILL IS CANCELLED AT ONCE (Junid, 4 Dec 2026, #2275) ──
+// #2275 was cancelled, packed anyway, and its booking stayed live: the courier collected it hours later.
+//
+// Two things put an order on the stop queue, online_orders_meta/waybillStops/{id} = { why, at, askedAt?, tries? }:
+//   · it is cancelled on Shopify after it was packed (poll.mjs cancelOrder);
+//   · the refund list gives back everything in its parcel (refundStops, read from Jamie's database).
+// The same tick then, under the ship lock:
+//   1. sets the courier hold, so the till says "do not hand to the courier" and nothing books it again;
+//   2. not collected → every waybill on it is cancelled (cancelShipment, charges reversed);
+//   3. collected and still on its way → it cannot be cancelled: Junid is emailed at once, one time.
+//
+// NEVER an order that is meant to ship: a store credit (given, stripped or held) is not a cancellation, and neither is a
+// refund for some of the parcel. An order is stopped ONCE (shipping/stop): sent again on purpose afterwards (hold lifted,
+// rebook-locker.mjs), it is left alone.
+// NOT COVERED: a customer who cancels only in the chat, with nothing recorded on Shopify or the refund list.
+import { holdOrder } from "../shopify/onlineOrders/courierHold.mjs";
+import { cancelShipment, readLive } from "./bookShipment.mjs";
+
+export const MAX_TRIES = 5;
+/** A booking whose answer was lost is looked for at Courier Guy by unknownBooking.mjs; after this long Junid is told. */
+export const LOST_MS = 3600e3;
+/** The refund rule starts here: parcels booked earlier were checked by hand on 4 Dec 2026 (#2588 was already reported). */
+export const REFUND_RULE_FROM = Date.parse("2026-12-04T16:00:00Z");
+/** Refund cases that stand: owed, being paid or paid. Declined, settled and replaced ones are not here. */
+export const REFUND_ACTIVE = Object.freeze(["DUE", "FAILED", "APPROVED", "PENDING_DETAILS", "EXECUTING", "DONE"]);
+const OFF_LINE = new Set(["resolved", "moved", "cancelled", "unavailable", "no_stock", "not_found"]);
+const list = (x) => (Array.isArray(x) ? x.map((l, i) => [i, l]) : Object.entries(x || {}).map(([i, l]) => [Number(i), l])).filter(([, l]) => l);
+
+/** The lines in the parcel: what the packer ticked, else every line not taken off. Pure. */
+export function parcelLines(order) {
+  const ticked = list(order?.packedLines).filter(([, v]) => v === true).map(([i]) => i);
+  return ticked.length ? ticked : list(order?.lines).filter(([, l]) => !OFF_LINE.has(String(l.source?.status || ""))).map(([i]) => i);
+}
+
+/** Do the standing refunds give back everything in the parcel? cases: [{ lineIndex | null, amountCents, itemsPaidCents }]. Pure. */
+export function refundCoversParcel(order, cases) {
+  const going = parcelLines(order);
+  if (!going.length) return false;
+  // An order-level refund counts only when it is for everything the customer paid for the items (#2374: one item's refund was filed for the order).
+  if (cases.some((c) => c.lineIndex == null && Number(c.itemsPaidCents) > 0 && Number(c.amountCents) >= Number(c.itemsPaidCents))) return true;
+  return going.every((i) => cases.some((c) => c.lineIndex === i));
+}
+
+/** All the waybills on an order that Courier Guy made and nobody cancelled. Pure. */
+export function liveWaybills(order) {
+  const s = order?.shipping;
+  if (!s || s.provider !== "courier_guy" || s.cancelledAt || !(s.trackingReference || s.waybill)) return [];
+  const all = list(s.shipments).map(([, m]) => m.trackingReference || m.waybill).filter(Boolean);
+  return [...new Set(all.length ? all : [s.trackingReference || s.waybill])];
+}
+
+/** Put an order on the queue. The first reason stays. */
+export async function requestStop(db, path, id, why, at, askedAt = null) {
+  await db.ref(`${path}/${id}`).transaction((cur) => cur ?? { why, at, ...(askedAt ? { askedAt } : {}) });
+}
+
+/** Orders whose whole parcel is being refunded. `cases` = rows of { orderKey, lineIndex, amountCents, itemsPaidCents, askedAt }. */
+export async function refundStops({ db, get, path, cases, now }) {
+  const by = new Map();
+  for (const c of cases) if (/^\d+$/.test(String(c.orderKey || ""))) by.set(String(c.orderKey), [...(by.get(String(c.orderKey)) || []), c]);
+  for (const [id, mine] of by) {
+    // Small reads first: the whole order is read only when its refunds could cover the parcel and it was never stopped.
+    if (!(await get(`online_orders/${id}/shipping/waybill`)) || await get(`online_orders/${id}/shipping/stop/state`)) continue;
+    const packedLines = await get(`online_orders/${id}/packedLines`);
+    if (packedLines && !refundCoversParcel({ packedLines }, mine)) continue;
+    const order = await get(`online_orders/${id}`);
+    if (order?.status !== "packed" || order.shipping?.stop || !liveWaybills(order).length || !refundCoversParcel(order, mine)) continue;
+    if (!(Number(order.shipping.bookedAt) >= REFUND_RULE_FROM)) continue;
+    await requestStop(db, path, id, "everything in its parcel is being refunded", now, Math.max(...mine.map((c) => Number(c.askedAt) || 0)));
+  }
+}
+
+// Over for good: nothing left to stop. Anything else that was collected is still with the courier.
+const OVER = /^(delivered|returned-to-sender|returned$|cancell?ed)/;
+/** Where one waybill is: "uncollected" | "moving" | "over" | "unknown" (Courier Guy did not say). Pure. */
+export function waybillState(s, askedAt = 0) {
+  const st = String(s?.status || "").trim().toLowerCase().replace(/[\s_]+/g, "-");
+  if (!st) return "unknown";
+  if (OVER.test(st)) return "over";
+  if (!s.shipment_collected_date) return "uncollected";
+  return Date.parse(s.shipment_collected_date) < askedAt ? "over" : "moving"; // a refund asked for once it was on its way is an ordinary return
+}
+
+const mailFor = (order, stop) => stop.state === "collected"
+  ? { subject: `#${order.orderNumber}: cancelled, but the courier already has the parcel`,
+    text: `Order #${order.orderNumber} must not go out (${stop.why}), but Courier Guy has already collected it.\n\nWaybill: ${stop.waybills.join(", ")}\n\nIt can't be cancelled any more. Ask Courier Guy to stop it and send it back.` }
+  : { subject: `#${order.orderNumber}: cancelled, but its courier booking could not be cancelled`,
+    text: `Order #${order.orderNumber} must not go out (${stop.why}), but its courier booking ${stop.waybills.join(", ")} could not be cancelled after ${MAX_TRIES} tries.\n\nKeep the parcel away from the courier.\n\nLast answer: ${stop.error}` };
+
+/** One order on the queue. → true when it needs nothing more. */
+async function workOne({ db, get, client, send, now, log, cancel }, id, entry, fail) {
+  const at = `online_orders/${id}`;
+  let order = await get(at);
+  if (!order || order.status !== "packed") return true; // not packed: the cancel itself released it, and nothing was booked
+  const done = async (stop) => {
+    await db.ref(`${at}/shipping/stop`).set({ at: now, why: entry.why, ...stop });
+    if (!stop.mail) return true;
+    await send(mailFor(order, { why: entry.why, ...stop })); // a failed email throws: sent on the next tick, from the record
+    await db.ref(`${at}/shipping/stop/mailedAt`).set(now);
+    return true;
+  };
+  const hold = () => db.ref(at).transaction((o) => (o == null ? null : holdOrder(o, { note: `Cancelled: ${entry.why}. Do not hand to the courier.`, now }) ?? undefined));
+  const old = order.shipping?.stop;
+  if (old) {
+    if (old.mail && !old.mailedAt) { await send(mailFor(order, old)); await db.ref(`${at}/shipping/stop/mailedAt`).set(now); }
+    return true;
+  }
+  const refs = liveWaybills(order), where = {};
+  for (const w of refs) {
+    try { where[w] = waybillState(((await client.trackShipment(w))?.shipments || [])[0], Number(entry.askedAt) || 0); }
+    catch { where[w] = "unknown"; }
+  }
+  const of = (s) => refs.filter((w) => where[w] === s);
+  if (refs.length && of("over").length === refs.length) return done({ state: "over" }); // delivered or back: an ordinary refund
+  if (!refs.length && order.fulfilState === "done") return done({ state: "none" }); // collected in the shop, or the customer's own courier
+  // Its booking's answer was lost: unknownBooking.mjs finds the shipment (or books once more), and it is cancelled then. A hold would hide it from that check.
+  if (!refs.length && order.shipping?.courierBooking?.state === "unknown") {
+    if (now - Number(entry.at) < LOST_MS) return false;
+    await hold();
+    return done({ state: "failed", waybills: ["(not known)"], error: "the booking's answer was lost and Courier Guy has not shown it", mail: true });
+  }
+  // The hold comes before anything that can fail: no new booking, and the till says "do not hand to the courier".
+  await hold();
+  if (!refs.length) return done({ state: "held" });
+  const open = of("uncollected");
+  try {
+    if (of("unknown").length) throw new Error("Courier Guy did not say where the parcel is");
+    if (open.length === refs.length) {
+      order = await get(at);
+      const r = await cancel({ ...order, key: id }, { db, client, log, now: () => now });
+      if (r?.dryRun) { log(`  · #${order.orderNumber}: courier switch is off, waybill not cancelled yet`); return false; }
+    } else if (open.length) {
+      if (!(await readLive(db))) { log(`  · #${order.orderNumber}: courier switch is off, waybill not cancelled yet`); return false; }
+      for (const w of open) await client.cancelShipment(w);
+      await db.ref(`${at}/shipping/cancel`).set({ state: "partial", at: now, cancelled: open });
+    }
+  } catch (e) {
+    const tries = (Number(entry.tries) || 0) + 1, error = String(e?.message || e).slice(0, 200);
+    log(`  ✗ #${order.orderNumber}: waybill not cancelled (${error}), try ${tries}`);
+    if (tries >= MAX_TRIES) return done({ state: "failed", waybills: refs, error, mail: true });
+    await fail({ tries, error });
+    return false;
+  }
+  if (open.length) log(`  − #${order.orderNumber}: cancelled, waybill ${open.join("+")} cancelled with it`);
+  const moving = of("moving");
+  if (!moving.length) return done({ state: "cancelled", waybills: open });
+  log(`  ‼ #${order.orderNumber}: cancelled but already collected (${moving.join("+")}), Junid is emailed`);
+  return done({ state: "collected", waybills: moving, mail: true });
+}
+
+/**
+ * Work the queue. lock(id) → token | null, unlock(id, token): the ship lock, so a booking under way finishes first.
+ * One order that fails never stops the next; an entry stays until its order needs nothing more.
+ */
+export async function workStops({ db, get, path, client, lock, unlock, send, now, log = () => {}, cancel = cancelShipment }) {
+  for (const [id, entry] of Object.entries((await get(path)) || {})) {
+    let token = null;
+    try {
+      token = await lock(id);
+      if (!token) continue;
+      const fin = await workOne({ db, get, client, send, now, log, cancel }, id, entry, (p) => db.ref(`${path}/${id}`).update(p));
+      if (fin) await db.ref(`${path}/${id}`).set(null);
+    } catch (e) {
+      log(`  ✗ stop ${id}: ${String(e?.message || e)}, tried again next tick`);
+    } finally {
+      if (token) await unlock(id, token).catch(() => {});
+    }
+  }
+}
