@@ -108,6 +108,15 @@ describe("planReturn", () => {
     expect(plan.reason).toMatch(/no locker rate/);
     expect(mergeShippingConfig({}).returnDoorCollection).toBe(false);
   });
+  it("an address the map does not know: the point where the original order was delivered, while the postal code is the same", async () => {
+    const order = { ...EXCHANGE({ exchange: { paidAt: 1793333411004, contactPhone: "27600000000", relatedOrders: ["18972637462677"] } }), key: KEY };
+    const run = (zip) => {
+      const client = { ...fakeClient(), getShipments: async () => ({ shipments: [{ short_tracking_reference: "WB1", delivery_address: { lat: -32.8802, lng: 27.3937 } }] }) };
+      return planReturn(order, { db: db({ extra: { 18972637462677: { shipping: { waybill: "WB1", address: { zip } } } } }), client, geocoder: async () => null, key: KEY, products: {} });
+    };
+    expect((await run("5600")).payload.collection_pickup_point_id).toBe("RVM01017");
+    expect((await run("9999")).reason).toMatch(/could not be placed/);
+  });
   it("refuses an address it cannot place", async () => {
     const plan = await planReturn({ ...EXCHANGE(), key: KEY }, { db: db(), client: fakeClient(), geocoder: async () => null, key: KEY, products: {} });
     expect(plan.reason).toMatch(/could not be placed/);

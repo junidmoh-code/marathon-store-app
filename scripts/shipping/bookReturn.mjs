@@ -285,6 +285,25 @@ export const addressLine = (a) => [a?.street_address, a?.local_area, a?.city, a?
  */
 export const COLLECTIONS = Object.freeze(["locker", "door"]);
 export const CUSTOMER_CHOICE = Object.freeze({ reason: "customer chose door collection", kind: "customer_choice" });
+/**
+ * An address the map does not know (4 Dec 2026: #1996, #2181, #2263 and #2457 were never booked, Hartbeespoort town is not on
+ * OpenStreetMap): the point where The Courier Guy delivered the original order, while the postal code is still the same.
+ * → { lat, lng, from: "delivered" } | null. A read that fails is null: the booking is refused and tried again, as before.
+ */
+export async function deliveredPoint(order, { db, client, from }) {
+  for (const id of Object.values(order?.exchange?.relatedOrders || {}).map(str).filter((x) => /^\d{5,20}$/.test(x))) {
+    try {
+      const waybill = str((await db.ref(`online_orders/${id}/shipping/waybill`).get()).val());
+      const code = str((await db.ref(`online_orders/${id}/shipping/address/zip`).get()).val());
+      if (!waybill || !code || code !== str(from?.code)) continue;
+      const res = await client.getShipments({ tracking_reference: waybill });
+      const to = (Array.isArray(res) ? res : res?.shipments || []).find((x) => str(x?.short_tracking_reference) === waybill)?.delivery_address;
+      if (to?.lat && to?.lng && Number.isFinite(Number(to.lat)) && Number.isFinite(Number(to.lng))) return { lat: Number(to.lat), lng: Number(to.lng), from: "delivered" };
+    } catch { /* the next order, else refused and retried */ }
+  }
+  return null;
+}
+
 export async function planReturn(order, { db, client, products = null, email = null, key, geocoder = geocode, doorCollection = null, collection = "locker" }) {
   if (!COLLECTIONS.includes(collection)) throw new Error(`planReturn: collection must be locker or door, not "${collection}"`);
   const raw = (await db.ref("config/shipping").get()).val();
@@ -319,7 +338,7 @@ export async function planReturn(order, { db, client, products = null, email = n
   const noLocker = (reason, kind) => (doorOn ? planDoorCollection(reason, kind) : { ok: false, reason, noLockerKind: kind, parcel });
   // The address is placed FIRST (architect review, #984): an address that cannot be placed stays refused (retried
   // later), even for a parcel no locker takes, so it never gets a door collection.
-  const at = await geocoder(from);
+  const at = (await geocoder(from)) ?? (await deliveredPoint(order, { db, client, from }));
   if (!at) return { ok: false, transient: true, reason: "the customer's address could not be placed on a map (no nearest locker)", parcel };
   // The customer chose a door collection: no locker search, straight to the door plan (it keeps its own checks).
   if (collection === "door") return planDoorCollection(CUSTOMER_CHOICE.reason, CUSTOMER_CHOICE.kind);
@@ -330,7 +349,7 @@ export async function planReturn(order, { db, client, products = null, email = n
   if (!locker) return noLocker(`no Courier Guy locker near the customer fits a ${parcel.lockerSize} parcel`, "none_near");
   // "The nearest one" must be near (architect review 5): further than MAX_LOCKER_KM, a person picks it with the customer.
   if (locker.km != null && locker.km > MAX_LOCKER_KM) return noLocker(`the nearest locker (${locker.name}) is ${locker.km} km from the customer's address`, "none_near");
-  locker.placedBy = at.from === "address" || at.from === tryLabels(from)[0] ? "street" : "town";
+  locker.placedBy = at.from === "address" || at.from === "delivered" || at.from === tryLabels(from)[0] ? "street" : "town";
   // Placed only by the town (spec review 4): "nearest" is a guess, so only a close locker is booked.
   if (locker.placedBy === "town" && locker.km != null && locker.km > MAX_TOWN_LOCKER_KM) return noLocker(`their street isn't on the map and the locker nearest their town (${locker.name}) is ${locker.km} km away`, "none_near");
   const dropBox = { pickupPointId: locker.id, pickupPointProvider: locker.provider };
