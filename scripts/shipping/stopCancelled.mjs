@@ -81,10 +81,10 @@ export function liveWaybills(order) {
 
 /**
  * Put an order on the queue. A refund stop (refund: true) is refreshed on every tick and pauses when nothing asks for it (refundStops);
- * a Shopify cancel replaces it and never changes.
+ * a Shopify cancel replaces it and never changes. keep: what is queued stays as it is (Jamie's log could not be read).
  */
-export async function requestStop(db, path, id, why, at, { askedAt = null, tell = false, refund = false } = {}) {
-  await db.ref(`${path}/${id}`).transaction((cur) => (cur && !cur.refund ? cur : {
+export async function requestStop(db, path, id, why, at, { askedAt = null, tell = false, refund = false, keep = false } = {}) {
+  await db.ref(`${path}/${id}`).transaction((cur) => (cur && (!cur.refund || keep) ? cur : {
     why, at: cur?.at ?? at, ...(askedAt ? { askedAt } : {}), ...(tell ? { tell } : {}), ...(refund ? { refund } : {}),
     ...(cur?.tries ? { tries: cur.tries } : {}), ...(cur?.error ? { error: cur.error } : {}),
   }));
@@ -106,7 +106,7 @@ export async function refundStops({ db, get, path, cases, now }) {
     wanted.add(id);
     const whole = mine.find((c) => c.wholeCancel);
     if (whole) await requestStop(db, path, id, "the customer cancelled the whole order", now, { askedAt: Number(whole.askedAt), tell: true, refund: true });
-    else await requestStop(db, path, id, "everything in its parcel is being refunded", now, { askedAt: Math.max(...mine.map((c) => Number(c.askedAt) || 0)), refund: true });
+    else await requestStop(db, path, id, "everything in its parcel is being refunded", now, { askedAt: Math.max(...mine.map((c) => Number(c.askedAt) || 0)), refund: true, keep: !!cases.partial });
   }
   // Queued on an earlier tick and not asked for now ("just send it", or the refund is being judged again): it waits, see
   // PAUSE_MS. Never when Jamie's records could not be read. Asked for again: requestStop writes it without the pause.

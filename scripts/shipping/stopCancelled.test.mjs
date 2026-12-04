@@ -160,6 +160,8 @@ describe("a whole-order cancel in the chat (wholeCancels)", () => {
     await requestStop(db, PATH, "1", "items", 1, { askedAt: 30, refund: true });
     await requestStop(db, PATH, "1", "whole", 2, { askedAt: 10, tell: true, refund: true });
     expect(db.root.online_orders_meta.waybillStops[1]).toEqual({ why: "whole", at: 1, askedAt: 10, tell: true, refund: true });
+    await requestStop(db, PATH, "1", "items", 3, { askedAt: 30, refund: true, keep: true });
+    expect(db.root.online_orders_meta.waybillStops[1]).toMatchObject({ why: "whole", askedAt: 10, tell: true });
     await requestStop(db, PATH, "1", "cancelled on Shopify", 3);
     await requestStop(db, PATH, "1", "items", 4, { askedAt: 30, refund: true });
     expect(db.root.online_orders_meta.waybillStops[1]).toEqual({ why: "cancelled on Shopify", at: 1 });
