@@ -85,16 +85,19 @@ async function choose(photos, used, lastCat, skipLog) {
  *  on the picture; otherwise this picture is skipped and logged (never posted at a stale price). */
 async function chooseRelabelled(used, skipLog) {
   const all = (await db.ref(`${ROOT}/relabel`).orderByKey().limitToFirst(300).once("value")).val() || {};
+  let checked = 0;
   for (const [key, r] of Object.entries(all).sort(([a], [b]) => (a < b ? -1 : 1))) {
-    if (used.has(`rl_${key}`) || !r.ocrChecked || !r.sampleReview || r.sampleReview.ok !== true || !Array.isArray(r.pids) || !r.pids.length) continue;
+    if (checked >= 6) break;   // bounded work per run
+    if (used.has(`rl_${key}`) || r.failed || (r.staleAt && Date.now() - r.staleAt < 12 * 3600e3) || !r.ocrChecked || !r.sampleReview || r.sampleReview.ok !== true || !Array.isArray(r.pids) || !r.pids.length) continue;
+    checked++;
     const cands = await loadCandidatesByPid(db, r.pids, { nowMs: Date.now() });
     const byPid = Object.fromEntries((cands || []).map((c) => [c.pid, c]));
-    if (r.pids.some((p) => !byPid[p])) { skipLog.push({ relabel: key, why: "a product is not live or not in stock" }); continue; }
+    if (r.pids.some((p) => !byPid[p])) { skipLog.push({ relabel: key, why: "a product is not live or not in stock" }); await db.ref(`${ROOT}/relabel/${key}/staleAt`).set(Date.now()); continue; }
     const pieces = [];
     for (let i = 0; i < r.pids.length; i++) {
       const range = await fetchPrice(byPid[r.pids[i]].handle);
-      if (!range.price) { skipLog.push({ relabel: key, why: range.why }); pieces.length = 0; break; }
-      if (range.price !== range.priceTo || range.price !== Number(r.newPrices[i])) { skipLog.push({ relabel: key, why: `website price R${range.price} is not the drawn R${r.newPrices[i]}` }); pieces.length = 0; break; }
+      if (!range.price) { skipLog.push({ relabel: key, why: range.why }); await db.ref(`${ROOT}/relabel/${key}/staleAt`).set(Date.now()); pieces.length = 0; break; }
+      if (range.price !== range.priceTo || range.price !== Number(r.newPrices[i])) { skipLog.push({ relabel: key, why: `website price R${range.price} is not the drawn R${r.newPrices[i]}` }); await db.ref(`${ROOT}/relabel/${key}/staleAt`).set(Date.now()); pieces.length = 0; break; }
       pieces.push({ title: range.title, price: range.price, cand: byPid[r.pids[i]] });
       await sleep(600);
     }
@@ -152,14 +155,18 @@ if (!slot) { log(`tick: no ${format} slot due`); process.exit(0); }
 const claim = await db.ref(`${ROOT}/slots/${slot.key}`).transaction((cur) => (cur && !(cur.state === "claimed" && Date.now() - cur.at > 3 * 60000) ? undefined : { at: Date.now(), state: "claimed" }));
 if (!claim.committed) { log(`slot ${slot.key} already handled`); process.exit(0); }
 
+let rlKey = null;
 try {
   const skip = [], rl = await chooseRelabelled(used, skip), pick = rl ? null : await choose(photos, used, lastCat, skip);
   if (rl) {
+    rlKey = rl.relabel;
     const nowMs = Date.now();
     // the picture is the relabelled 9:16 story art; the feed gets its central 4:5 window (the design keeps its text inside it)
     const art = await getBytes(rl.r.newUrl);
     const meta = await sharp(art).metadata();
-    const buf = format === "feed" ? await sharp(art).extract({ left: 0, top: 285, width: Math.min(1080, meta.width), height: Math.min(1350, meta.height - 285) }).jpeg({ quality: 92 }).toBuffer() : art;
+    if (Math.abs(meta.width / meta.height - 9 / 16) > 0.02) throw new Error(`relabelled art is ${meta.width}x${meta.height}, not 9:16`);
+    const k = meta.height / 1920, ch = Math.round(1350 * k);   // central 4:5 window of the 9:16 art, scaled to the art's own size
+    const buf = format === "feed" ? await sharp(art).extract({ left: 0, top: Math.round(285 * k), width: meta.width, height: Math.min(ch, meta.height - Math.round(285 * k)) }).resize(1080, 1350, { fit: "cover" }).jpeg({ quality: 92 }).toBuffer() : art;
     const imageUrl = format === "feed" ? await upload(buf, `${slot.key}-rl-${rl.relabel}.jpg`) : rl.r.newUrl;
     const caption = rl.pieces.map((p) => `${p.title} — ${w.rand(p.price)}`).join("\n") + "\nonline now.";
     const first = rl.pieces[0];
@@ -196,6 +203,8 @@ try {
   log(`queued ${slot.key} ${pick.photo.pid} "${rec.caption}" (skipped ${skip.length})`);
 } catch (e) {
   err(`ERROR ${slot.key}: ${e.message}`);
+  // a relabelled picture that errors is parked (not retried every slot, and never blocks the studio photos)
+  if (rlKey) await db.ref(`${ROOT}/relabel/${rlKey}/failed`).set({ at: Date.now(), why: String(e.message).slice(0, 200) }).catch(() => {});
   await db.ref(`${ROOT}/slots/${slot.key}`).update({ state: "error", why: String(e.message).slice(0, 200) }).catch(() => {});
   await db.ref(`${ROOT}/log/${slot.key}`).set({ state: "error", format, scheduledAt: slot.at, why: String(e.message).slice(0, 200) }).catch(() => {});
 }
