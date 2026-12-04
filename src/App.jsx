@@ -1087,7 +1087,12 @@ function useOrders(scopeShop = null, enabled = true) {
   // /orders is 2.6 MB. The mirror holds the whole node, so a SCOPED caller
   // filters locally on the same `destShop` the server query uses — the same
   // rows, chosen the same way, without the node coming down the wire.
-  const mirroredOrders = useMirroredPath("orders", authReady);
+  // A SHOP-BOUND TABLET (3 Dec 2026) may not read the whole node, so it holds
+  // only its own shop's orders (offline/legScope.js) — and this caller, asking
+  // for that same shop, is the one reader that copy can answer. Naming the
+  // scope here is what stops the tablet holding the shop's whole order book as
+  // a live query, re-sent in full (4.85 MB for marathon-pe) on every wake.
+  const mirroredOrders = useMirroredPath("orders", authReady, { scope: scopeShop });
   const liveOrders = mirroredOrders.verdict === "fallback";
 
   useEffect(() => {

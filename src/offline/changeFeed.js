@@ -47,6 +47,7 @@ import { isCanonicalLocationId } from "./locationIds";
 import { pageEntries, maxKey, compareKeys } from "./rtdbOrder";
 import { noteTouched } from "./censusJournal";
 import { getLegHealth, healthKey, heldRows, claimLoweredBy } from "./health";
+import { MirrorWriteFencedError } from "./db";
 
 export const CHANGES_ROOT = "mirror_changes";
 export const COUNTS_ROOT = "mirror_counts";
@@ -144,6 +145,22 @@ export const isPermissionDenied = (err) =>
   /permission[_ ]denied/i.test(`${err?.code ?? ""} ${err?.message ?? ""}`);
 const NOT_PERMITTED = Symbol("not-permitted");
 
+// Thrown when a page's rows were read under conditions that no longer hold
+// (the signed-in account's scope changed mid-page). Nothing is written and
+// the cursor does not move: the next pass reads the same page again.
+//
+// `committed` — what an EARLIER store of the same page had already written when
+// a later one was fenced: { applied, deleted, paths }. The cursor has not
+// moved (it rides the last store), but those rows ARE on disk, and the
+// readers of them must hear so.
+export class FeedPageAbandonedError extends Error {
+  constructor(committed = null) {
+    super("offline mirror: the account changed while a change page was being read; nothing more was applied");
+    this.name = "FeedPageAbandonedError";
+    this.committed = committed ?? { applied: 0, deleted: 0, paths: [] };
+  }
+}
+
 // Thrown when a change page does not move the cursor forward. sync.js counts
 // these and benches the feed after LEG_MAX_ATTEMPTS — see runPass.
 export class FeedCursorStuckError extends Error {
@@ -217,6 +234,28 @@ export async function mapWithLimit(items, limit, fn) {
  */
 export async function runChangeFeedPage({
   db, adapter, now = Date.now, pageSize = CHANGE_PAGE_SIZE, concurrency = ROW_CONCURRENCY,
+  // Three hooks for a leg held for ONE SHOP only (legScope.js); with the
+  // defaults this function is exactly what it was.
+  //   readRow    how one row is read — the engine names the scope it captured
+  //              when the page began, on every read;
+  //   screenRow  the last look at a value before it is written: a row that is
+  //              not that shop's is answered as "not there" (null);
+  //   mayCommit  asked once, after every row is read and before any ROW is
+  //              written: false abandons the page with the cursor unmoved.
+  //              It is an early way out, not the lock —
+  //   writeGuard is the lock: the guard (db.js `fenced`) each leg's rows are
+  //              written under. It is checked INSIDE the transaction that
+  //              writes them, so a copy whose identity changed during any
+  //              await below receives nothing and the cursor does not move.
+  //
+  // A page abandoned either way may already have filed its journal note
+  // (noteTouched, below). That is the same case as any page that fails after
+  // the note — read again and counted twice, which only ever WIDENS a census
+  // allowance — and is why the note is written first.
+  readRow = (leg, key) => adapter.readPath(rowPath(leg, key)),
+  screenRow = (leg, value) => value,
+  mayCommit = () => true,
+  writeGuard = () => null,
 }) {
   const cursor = (await db.getMeta(FEED_CURSOR_META)) ?? null;
   const nowMs = now();
@@ -251,10 +290,11 @@ export async function runChangeFeedPage({
   // Every row's current value, fetched once each however many records named
   // it. A rejection here abandons the page WITHOUT moving the cursor.
   const values = await mapWithLimit(rows, concurrency, ({ leg, key }) =>
-    adapter.readPath(rowPath(leg, key)).catch((err) => {
+    Promise.resolve().then(() => readRow(leg, key)).then((value) => screenRow(leg, value), (err) => {
       if (isPermissionDenied(err)) return NOT_PERMITTED;
       throw err;
     }));
+  if (!mayCommit()) throw new FeedPageAbandonedError();
 
   // WHAT THIS PAGE ADDED AND REMOVED, FILED BEFORE IT COMMITS. The census
   // check widens its allowance by the rows the feed has added to or removed
@@ -308,8 +348,9 @@ export async function runChangeFeedPage({
       continue;
     }
     appliedRows.push(rows[i]);
-    const bucket = byStore.get(leg.store) ?? { records: [], deleteKeys: [], legs: new Set() };
+    const bucket = byStore.get(leg.store) ?? { records: [], deleteKeys: [], legs: new Set(), guard: null };
     bucket.legs.add(leg.name);
+    bucket.guard = bucket.guard ?? writeGuard(leg) ?? null;
     const k = storeKey(leg, key);
     if (value === null || value === undefined) {
       bucket.deleteKeys.push(k);
@@ -342,14 +383,29 @@ export async function runChangeFeedPage({
     // retried; if it rode the first, everything after a mid-page failure would
     // be skipped for ever.
     const isLast = i === stores.length - 1;
-    await db.putPage(store, bucket.records, {
-      deleteKeys: bucket.deleteKeys,
-      metaEntries: bucket.healthEntries,
-      ...(isLast ? {
-        cursorKey: FEED_CURSOR_META, cursorValue: lastKey,
-        isAfter: (next, prev) => prev === null || prev === undefined || compareKeys(next, prev) > 0,
-      } : {}),
-    });
+    try {
+      await db.putPage(store, bucket.records, {
+        deleteKeys: bucket.deleteKeys,
+        metaEntries: bucket.healthEntries,
+        guard: bucket.guard,
+        ...(isLast ? {
+          cursorKey: FEED_CURSOR_META, cursorValue: lastKey,
+          isAfter: (next, prev) => prev === null || prev === undefined || compareKeys(next, prev) > 0,
+        } : {}),
+      });
+    } catch (err) {
+      // The copy stopped being the one these rows were read for. Nothing of
+      // this store was written and the cursor (which rides the last store)
+      // has not moved: the page is read again, for whoever is signed in then.
+      if (err instanceof MirrorWriteFencedError) {
+        const done = new Set(stores.slice(0, i).map(([name]) => name));
+        throw new FeedPageAbandonedError({
+          applied, deleted,
+          paths: appliedRows.filter(({ leg }) => done.has(leg.store)).map(({ leg, key }) => rowPath(leg, key)),
+        });
+      }
+      throw err;
+    }
     applied += bucket.records.length;
     deleted += bucket.deleteKeys.length;
   }

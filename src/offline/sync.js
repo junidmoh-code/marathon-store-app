@@ -84,14 +84,15 @@ import {
   MIRROR_LEGS, LEG_BY_NAME, isAppendOnly, rowKey, storeKey, rowPath, DOC_ROW_KEY,
 } from "./nodes";
 import {
-  EmptyMirrorReadError, healthyMeta, recordLegFailed, getLegHealth, healthKey,
+  EmptyMirrorReadError, healthyMeta, failedMeta, recordLegFailed, vouchingRecord, getLegHealth, healthKey,
   shrinkVerdict, shrankInfo, heldRows, MirrorSnapshotShrankError,
 } from "./health";
 import {
-  readStaging, appendStagingChunk, loadStagingRecords, clearStaging, stagingKeys,
+  readStaging, appendStagingChunk, loadStagingRecords, clearStaging, stagingKeys, stagingKey,
 } from "./staging";
 import {
   runChangeFeedPage, changeCursorAtSetupStart, CursorExpiredError, FeedCursorStuckError,
+  FeedPageAbandonedError, rowsFromChangePage, CHANGE_PAGE_SIZE,
   isPermissionDenied, mapWithLimit, msFromPushKey, ROW_CONCURRENCY,
   FEED_CURSOR_META, COUNTS_ROOT, CHANGES_ROOT,
 } from "./changeFeed";
@@ -100,12 +101,16 @@ import {
   CENSUS_CLOCK_MARGIN_MS,
 } from "./censusJournal";
 import { createDownloadLedger, MirrorDownloadBudgetError } from "./downloadLedger";
+import { MirrorWriteFencedError } from "./db";
+import { SCOPABLE_LEGS, SCOPED_READ_REFUSED, scopeTag, validScopeValue } from "./legScope";
 import { isCanonicalLocationId } from "./locationIds";
 import {
   pageEntries, maxKey, compareKeys, compareChildOrder, compareChildValues,
 } from "./rtdbOrder";
 
 export const SETUP_META_PREFIX = "setup.";
+// leg -> { field, value } the rows in its store were read under (legScope.js).
+export const LEG_SCOPE_META_PREFIX = "legScope.";
 export const SETUP_DONE_META = "setup.done";
 export const CURSOR_META = (leg) => `feedCursor.${leg}`;
 export const LAST_SYNC_META = (leg) => `lastSyncAt.${leg}`;
@@ -188,6 +193,108 @@ export const FEED_LEDGER = "changeFeed";
 // that wrote it, and a paged snapshot leg whose marker predates this one is
 // downloaded again and stops being served until it is.
 export const PAGER_VERSION = 2;
+// A copy held for ONE SHOP carries a pager stamp no earlier build recognises
+// (legScope.js). A build from before 3 Dec 2026 knows nothing of scopes and
+// would serve such a copy as the whole node to whoever signed in next; with
+// this stamp it sees "taken by another pager", retires the copy and downloads
+// its own. Belt and braces for a stale bundle, not something a current build
+// depends on.
+const pagerStamp = (scope) => (scope ? `${PAGER_VERSION}@${scope}` : PAGER_VERSION);
+const pagerIsCurrent = (marker) => marker?.pager === pagerStamp(marker?.scope ?? null);
+
+// ── A COPY HELD FOR ONE SHOP IS WALKED AGAIN ONCE A DAY ─────────────────────
+//
+// Every other change-fed leg has two outside opinions: the nightly census and
+// the key comparison. A shop's part of /orders has neither — both describe the
+// WHOLE node, which that account may not read — so a change record that never
+// arrived (a trigger that failed, a record pruned early) would leave a ghost
+// or a missing order on that tablet until someone noticed. The live query it
+// replaced was always right.
+//
+// So the part is its own outside opinion: once its last full walk is older
+// than SCOPED_REWALK_MS (plus a per-device jitter, so a fleet that updated
+// together does not walk together), the same paged scoped read is done again
+// and the copy REPLACED in one transaction — the screen goes from the old rows
+// to the new ones and never sees an empty store. A walk that fails, or comes
+// back implausibly short, changes nothing: the old copy goes on being served
+// and the walk is tried again after SCOPED_REWALK_RETRY_MS.
+//
+// THE COST, stated: one shop's orders per tablet per day — about 4.9 MB for
+// the largest shop on 2 Dec 2026, against the ~335 MB a day one such tablet
+// spent re-reading the same rows through the live query. It counts against
+// the same daily download bound as any whole download (downloadLedger.js).
+export const SCOPED_REWALK_MS = 24 * 60 * 60 * 1000;
+export const SCOPED_REWALK_JITTER_MS = 6 * 60 * 60 * 1000;
+export const SCOPED_REWALK_RETRY_MS = 60 * 60 * 1000;
+// After a second failure in a row the re-walk waits a day, not an hour.
+export const SCOPED_REWALK_LONG_RETRY_MS = 24 * 60 * 60 * 1000;
+// A scoped copy whose reads really are refused is asked about again this
+// often, with ONE row, and comes back by itself when that row is answered.
+export const SCOPED_REFUSED_RETRY_MS = 6 * 60 * 60 * 1000;
+// What the re-walk remembers between passes AND between reloads, per leg:
+//   notBefore   no re-walk before this time (the back-off, persisted — a
+//               reload must not turn a 24 h wait into "now")
+//   fails       failed re-walks in a row
+//   failSlotAt  when a FAILED re-walk last spent a download slot; within a
+//               day of it a retry spends none (see rewalkScopedLegs)
+//   strikes     re-walks in a row that were refused AND whose one-row probe
+//               was refused too
+//   shrinkRows  the row count of the last re-walk the shrink guard refused
+//   dirty       a change-feed row was refused: walk again when allowed
+//   probeAt     when a really-refused copy was last asked about
+export const SCOPED_STATE_META_PREFIX = "scopedState.";
+// Health reasons a re-walk can leave (the copy stays vouched and served).
+// A short count is only allowed to confirm the next one for this long.
+export const SCOPED_SHRINK_CONFIRM_MS = 48 * 60 * 60 * 1000;
+// The most a re-walk may drop on ONE walk's word: this many rows, or this
+// share of the copy, whichever is larger.
+export const SCOPED_DROP_ROWS = 2;
+export const SCOPED_DROP_SHARE = 0.10;
+// How much of the change log a re-walk reads again after its swap.
+export const REWALK_REPLAY_PAGES = 4;
+export const REWALK_FAILED = "rewalk-failed";
+// "The same count twice" for a shrink, give or take what a busy shop adds or
+// ships between two walks: within 3 rows or 2%, whichever is larger.
+export const SHRINK_CONFIRM_TOLERANCE_ROWS = 3;
+export const SHRINK_CONFIRM_TOLERANCE_SHARE = 0.02;
+// The 3-row floor applies from 50 rows up. Below that, two DIFFERENT short
+// reads (a 20-row copy, walks of 2 then 4) would confirm each other and swap a
+// good copy for a bad one; a small shop is held to 2% (one row at most).
+export const SHRINK_CONFIRM_FLOOR_FROM = 50;
+export const sameShrinkCount = (a, b) => {
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+  const top = Math.max(a, b);
+  const floor = top >= SHRINK_CONFIRM_FLOOR_FROM ? SHRINK_CONFIRM_TOLERANCE_ROWS : 0;
+  return Math.abs(a - b) <= Math.max(floor, Math.ceil(top * SHRINK_CONFIRM_TOLERANCE_SHARE));
+};
+// A genuinely empty shop: zero is believed from a recovery download that
+// reads it twice, ONLINE and complete both times, this far apart.
+export const SCOPED_ZERO_CONFIRM_MIN_MS = 10 * 60 * 1000;
+export const FOREIGN_ROW = "foreign-row";
+
+// A scoped walk met a dead line. Nothing is published; what was staged is
+// kept, and the walk carries on from there when the line is back. Not a
+// failure of the leg: it is not counted toward benching.
+export class MirrorOfflineError extends Error {
+  constructor(leg) {
+    super(`offline mirror: the "${leg}" walk stopped — the connection is down. It resumes when it is back.`);
+    this.name = "MirrorOfflineError";
+    this.leg = leg;
+  }
+}
+
+// A walk whose account changed under it, or which read a row that is not its
+// scope's. Nothing was written.
+export class MirrorScopeChangedError extends Error {
+  constructor(leg, detail) {
+    super(`offline mirror: the "${leg}" download was abandoned — ${detail}`);
+    this.name = "MirrorScopeChangedError";
+    this.leg = leg;
+  }
+}
+// What a refused SCOPED read is recorded as (health detail, and the reason
+// the device reports in /mirror_devices `guard`). See markNotPermitted.
+export { SCOPED_READ_REFUSED } from "./legScope";
 const isPagedSnapshot = (leg) => !isAppendOnly(leg) && leg.depth > 0;
 
 // ─── REPAIRING A COUNT BY ITS KEYS ──────────────────────────────────────────
@@ -347,6 +454,20 @@ export function createSyncEngine({
   downloadLedger = createDownloadLedger({ now }),
   // Picks the rows a key-diff re-reads to check VALUES. Injected for tests.
   random = Math.random,
+  // "Which child value is THIS account bound to, for this leg?" — a string
+  // for a shop-bound account asked about /orders, null for everything else.
+  // The adapter handed in is expected to scope its reads the same way
+  // (legScope.createScopedAdapter); this is how the engine knows the copy it
+  // is building is a part of the node and not the node. See legScope.js.
+  scopeValueFor = () => null,
+  // This device's share of SCOPED_REWALK_JITTER_MS, fixed per device.
+  rewalkJitterMs = 0,
+  // "Is somebody using the app right now?" The daily re-walk of a scoped copy
+  // waits for a yes: a tablet asleep on a shelf is not charged for it.
+  inUse = () => true,
+  // "Is the database connection up?" An EMPTY answer to a scoped read is only
+  // believed while it is: the SDK answers a get() from nothing when offline.
+  isOnline = () => true,
 } = {}) {
   let setupRunning = null;
 
@@ -408,16 +529,42 @@ export function createSyncEngine({
   async function attemptLeg(leg, run) {
     if (!legGate(leg.name).ok) return null;
     if (inFlight.has(leg.name)) return inFlight.get(leg.name);
+    // The scope this attempt is made under, for the refusal check below.
+    const attemptScope = sessionScope(leg);
+    // NO await between the in-flight check above and inFlight.set below: two
+    // callers in the same tick (the setup panel's download and a background
+    // pass's repair) would otherwise both pass the check and both download.
+    // The fence is captured INSIDE the attempt, so a failure to capture it is
+    // an ordinary failed attempt and leaves no in-flight entry behind.
     const p = (async () => {
+      let attemptFence = null;
       try {
+        attemptFence = await captureFence(leg);
         const res = await run();
         failures.delete(leg.name);
         return res;
       } catch (err) {
+        // A SCOPED download that is refused gets the same second look as the
+        // re-walk: is it still the same account, and is ONE row refused too?
+        // If not, this was a request made mid sign-out or with a dead token —
+        // an ordinary failed attempt, backed off and tried again.
+        // A dead line is not a failure of the leg: nothing was read, nothing
+        // is counted, and the walk resumes from its staging.
+        if (err instanceof MirrorOfflineError) throw err;
+        // …and a refusal is only recorded against the account the walk was
+        // FOR. If that changed at any point — before the refusal, or while it
+        // was being confirmed — this is an ordinary failed attempt.
+        if (isPermissionDenied(err) && SCOPABLE_LEGS[leg.name]
+          && (sessionScope(leg) !== attemptScope
+            || (attemptScope && (await probeScoped(leg, attemptScope)) !== "refused")
+            || sessionScope(leg) !== attemptScope)) {
+          await noteLegFailure(leg, err);
+          throw err;
+        }
         // NOT A FAILURE: this account may not read this node (see
         // markNotPermitted). Nothing to retry, nothing to bench.
         if (isPermissionDenied(err)) {
-          await markNotPermitted(leg, err);
+          await markNotPermitted(leg, err, attemptFence);
           return { rows: 0, added: 0, caughtUp: true, notPermitted: true };
         }
         // NOT A FAILURE EITHER, and not retried on a timer: the leg has had
@@ -451,15 +598,42 @@ export function createSyncEngine({
   // does not hold the rest of the setup back. The marker is dropped at every
   // start (clearNotPermitted), so a different account on the same device is
   // asked again — one refused request, no bytes.
-  async function markNotPermitted(leg, err) {
-    await recordLegFailed(db, leg.name, {
+  //
+  // ONE TRANSACTION, fenced on the copy that was refused: the health record,
+  // the setup marker and anything the caller adds (`extraMeta`: the recovery
+  // probe's state) land together or not at all. A refusal of shop A's copy
+  // whose store became shop B's meanwhile writes NOTHING to B's — it would
+  // otherwise leave a notPermitted marker on a copy that was never refused.
+  // Returns whether it was written.
+  async function markNotPermitted(leg, err, fence = null, extraMeta = {}) {
+    const info = {
       path: leg.node, reason: "not-permitted", at: now(), state: "skipped",
-      retryable: false, keepVouched: false,
-      detail: `this account may not read /${leg.node} whole (${err?.message ?? err}). Read live instead.`,
-    });
-    await db.setMeta(`${SETUP_META_PREFIX}${leg.name}`, {
-      at: now(), rows: 0, notPermitted: true, pager: PAGER_VERSION,
-    });
+      retryable: false,
+      // A SCOPED read refused is not the ordinary case and must not look like
+      // it. The whole design of a shop's copy rests on the live rule answering
+      // the shop's own query (docs/store-offline-mirror.md §4.5); if a rules
+      // change ever stops that, every shop tablet quietly goes back to the
+      // 4.9 MB live query and the saving is gone. The detail starts with a
+      // fixed word so the device's report can name it (bootstrap.reportHealth
+      // → /mirror_devices `guard.reason`), where the cost watch counts it.
+      detail: (fence ? fence.value : sessionScope(leg))
+        ? `${SCOPED_READ_REFUSED}: this account is bound to ${SCOPABLE_LEGS[leg.name]}=${fence ? fence.value : sessionScope(leg)} and the `
+          + `scoped read of /${leg.node} was refused (${err?.message ?? err}). Read live instead.`
+        : `this account may not read /${leg.node} whole (${err?.message ?? err}). Read live instead.`,
+    };
+    const entries = {
+      [healthKey(leg.name)]: failedMeta(leg.name, info)[healthKey(leg.name)],
+      [`${SETUP_META_PREFIX}${leg.name}`]: { at: now(), rows: 0, notPermitted: true, pager: PAGER_VERSION },
+      ...extraMeta,
+    };
+    try {
+      if (fence?.guard && leg.store !== "docs") await db.putPage(leg.store, [], { metaEntries: entries, guard: fence.guard });
+      else await db.setMetaMany(entries);
+    } catch (e) {
+      if (e instanceof MirrorWriteFencedError) return false;
+      throw e;
+    }
+    return true;
   }
   const notPermitted = async (leg) =>
     !!(await db.getMeta(`${SETUP_META_PREFIX}${leg.name}`))?.notPermitted;
@@ -471,6 +645,144 @@ export function createSyncEngine({
   // device is not complete, and the leg is not served); it simply waits for a
   // census that agrees with it or a newer one that sends it for repair again.
   const censusParked = (marker) => Number.isFinite(marker?.censusRefused);
+  // ── A COPY HELD FOR ONE SHOP (legScope.js) ───────────────────────────────
+  //
+  // WHAT THE STORE HOLDS is recorded beside it (LEG_SCOPE_META), in the same
+  // transaction as the swap that filled it: the child value its rows were
+  // read under, or nothing for the whole node. Two things are decided from
+  // that record and never from who happens to be signed in:
+  //   · what the copy may be SERVED as (bootstrap.refreshServing), and
+  //   · whether the census — a count of the WHOLE node — has anything to say
+  //     about it (it has not).
+  const sessionScope = (leg) => {
+    if (!SCOPABLE_LEGS[leg.name]) return null;
+    const v = scopeValueFor(leg.name);
+    return validScopeValue(v) ? v : null;
+  };
+  async function heldScopeValue(legName) {
+    if (!SCOPABLE_LEGS[legName]) return null;
+    const rec = await db.getMeta(`${LEG_SCOPE_META_PREFIX}${legName}`);
+    return validScopeValue(rec?.value) ? rec.value : null;
+  }
+
+  const scopedStateKey = (leg) => `${SCOPED_STATE_META_PREFIX}${leg.name}`;
+  const getScopedState = async (leg) => ({ ...((await db.getMeta(scopedStateKey(leg))) ?? {}) });
+  const patchScopedState = async (leg, patch) => {
+    const next = { ...(await getScopedState(leg)), ...patch };
+    await db.setMeta(scopedStateKey(leg), next);
+    return next;
+  };
+  // A change-feed row (or the access check) was refused: the copy may have
+  // missed a change. It gets ONE re-walk attempt whatever back-off is running
+  // (rewalkScopedLegs) — `dirtyTried` is only reset by a NEW miss, so a row
+  // refused on every pass does not buy a walk on every pass.
+  // A miss while the flag is ALREADY up still moves `dirtyAt`: a walk that is
+  // running for the first miss must be able to tell that a second one came in
+  // behind it (rewalkOneScopedLeg keeps the flag for any miss at or after its
+  // start). `dirtyTried` is left alone, so it buys no extra owed walk.
+  const markDirty = async (leg) => {
+    const st = await getScopedState(leg);
+    if (st.dirty === true) { await patchScopedState(leg, { dirtyAt: now() }); return; }
+    await patchScopedState(leg, { dirty: true, dirtyAt: now(), dirtyTried: false });
+  };
+  // The first row a scoped walk read that is NOT its scope's, or null. Asked
+  // of every set of rows before it is committed: whatever the rules, the
+  // adapter or the account did, another shop's order is never written into
+  // one shop's copy.
+  const foreignRow = (leg, scopeValue, records) => {
+    const field = SCOPABLE_LEGS[leg.name];
+    return records.find((r) => !r?.value || typeof r.value !== "object" || r.value[field] !== scopeValue) ?? null;
+  };
+  // ONE row through the scoped query: is this account still answered at all?
+  async function probeScoped(leg, scopeValue) {
+    try {
+      await adapter.readKeyPage(leg.node, { limit: 1, scope: scopeValue });
+      return "answered";
+    } catch (err) {
+      return isPermissionDenied(err) ? "refused" : "unknown";
+    }
+  }
+
+  // ── THE COPY'S IDENTITY, AND THE FENCE EVERY WRITE TO IT GOES THROUGH ─────
+  //
+  // LEG_SCOPE_META holds { value, gen }: which part of the node the store
+  // holds, and a generation that applyLegScopes changes — in the transaction
+  // that empties the store — every time that part changes. It is written
+  // NOWHERE ELSE. A walk or a feed page captures it before its first read and
+  // hands it back as the guard on its write (db.js `fenced`): the write lands
+  // only if the identity it reads inside its own transaction is the one it
+  // captured. Checks of the signed-in account before that are early exits;
+  // this is the lock.
+  async function captureFence(leg) {
+    if (!SCOPABLE_LEGS[leg.name] || leg.store === "docs") return null;
+    const key = `${LEG_SCOPE_META_PREFIX}${leg.name}`;
+    const identity = (rec) => ({
+      value: validScopeValue(rec?.value) ? rec.value : null,
+      gen: rec?.gen ?? null,
+    });
+    const held = identity(await db.getMeta(key));
+    return {
+      ...held,
+      guard: {
+        key,
+        test: (stored) => { const now_ = identity(stored); return now_.value === held.value && now_.gen === held.gen; },
+      },
+    };
+  }
+
+  // THE ACCOUNT ON THIS DEVICE READS A DIFFERENT PART OF THE NODE THAN THE
+  // COPY HOLDS — a shop login after an admin's, an admin after a shop's, one
+  // shop after another on a shared tablet. The copy is emptied and its marker
+  // dropped, so the ordinary download puts back what THIS account may read.
+  // Emptied, not kept: the shrink guard would (rightly) refuse to replace
+  // 5,000 rows with one shop's 3,900, and rows read under another account's
+  // rights are not this account's to be shown. Local only; called by the
+  // runtime once it knows the account's scope, before any pass or download.
+  async function applyLegScopes() {
+    const changed = [];
+    for (const leg of MIRROR_LEGS) {
+      if (!SCOPABLE_LEGS[leg.name] || leg.store === "docs") continue;
+      const want = sessionScope(leg);
+      const held = await heldScopeValue(leg.name);
+      const marker = await db.getMeta(`${SETUP_META_PREFIX}${leg.name}`);
+      // The marker says what the last DOWNLOAD was. If it disagrees with the
+      // account too — an older build replaced the copy without recording its
+      // scope — the copy is not known to be this account's part either.
+      const wantTag = want ? scopeTag(SCOPABLE_LEGS[leg.name], want) : null;
+      const markerAgrees = !marker || marker.notPermitted || (marker.scope ?? null) === wantTag;
+      if (want === held && markerAgrees) continue;
+      const rows = (await heldRows(db, leg.name)) ?? 0;
+      const failed = failedMeta(leg.name, {
+        path: leg.node, reason: "re-scoping", at: now(), state: "failed", retryable: true,
+        detail: want
+          ? `this account reads /${leg.node} for ${SCOPABLE_LEGS[leg.name]}=${want} only. Downloading that part.`
+          : `this account reads the whole of /${leg.node}. Downloading it.`,
+      });
+      const meta = {
+        // A NEW IDENTITY, with a new generation, in the same transaction that
+        // empties the store: any write still in flight for the old one reads
+        // this and aborts (captureFence).
+        [`${LEG_SCOPE_META_PREFIX}${leg.name}`]: {
+          field: SCOPABLE_LEGS[leg.name], value: want ?? null, at: now(),
+          gen: `${now()}:${Math.floor(random() * 1e9)}`,
+        },
+        // Only a copy that was there has a failure to record; a leg that was
+        // never downloaded (or was refused) just gets its scope noted.
+        ...(marker && !marker.notPermitted || rows > 0 ? failed : {}),
+      };
+      const deleteMetaKeys = [
+        ...(marker ? [`${SETUP_META_PREFIX}${leg.name}`, SETUP_DONE_META] : []),
+      ];
+      await db.replaceAll(leg.store, [], meta, { deleteMetaKeys: [...deleteMetaKeys, scopedStateKey(leg)] });
+      // Pages a walk staged under the OTHER scope go too (readStaging would
+      // discard them by their scope name; they are not left to that).
+      const staged = await db.getMeta(stagingKey(leg.name));
+      if (staged) await clearStaging(db, leg.name, staged);
+      changed.push(leg.name);
+    }
+    return changed;
+  }
+
   async function parkedLegs() {
     const out = [];
     for (const leg of MIRROR_LEGS) {
@@ -495,15 +807,24 @@ export function createSyncEngine({
     for (const leg of MIRROR_LEGS) {
       const marker = await db.getMeta(`${SETUP_META_PREFIX}${leg.name}`);
       if (!marker || marker.notPermitted) continue;
+      const accessFence = await captureFence(leg);
       try {
         if (leg.depth === 0) await adapter.readPath(leg.node);
+        else if (sessionScope(leg)) await adapter.readKeyPage(leg.node, { limit: 1, scope: sessionScope(leg) });
         else await adapter.firstKey(leg.node);
       } catch (err) {
+        // ONE refused read of a scoped copy is not a verdict (a token that
+        // expired, a sign-out in the air): the copy is this account's own
+        // shop's, it stays, and the re-walk asks properly — see
+        // rewalkScopedLegs for what it takes to call a refusal real.
+        if (isPermissionDenied(err) && sessionScope(leg)) {
+          await markDirty(leg);
+          continue;
+        }
         // A slow line is not a refusal — but it is not an answer either, so
         // the caller must not treat this account as checked.
         if (!isPermissionDenied(err)) { unchecked.push(leg.name); continue; }
-        await markNotPermitted(leg, err);
-        refused.push(leg.name);
+        if (await markNotPermitted(leg, err, accessFence)) refused.push(leg.name);
       }
     }
     return { refused, unchecked };
@@ -547,13 +868,37 @@ export function createSyncEngine({
   // ── one leg's snapshot download ───────────────────────────────────────────
   async function downloadSnapshotLeg(leg, { onPage = () => {} } = {}) {
     const at = now();
+    // Pages staged under one account's scope are not a part-finished
+    // download for another's: the staging scope names both.
+    const scopeValue = sessionScope(leg);
+    // The copy's identity as this walk begins — the guard on its swap. If the
+    // store is still labelled as another account's part, it is made this
+    // account's first (which empties it, and its staging), by the one
+    // function that may.
+    let fence = await captureFence(leg);
+    if (fence && fence.value !== scopeValue) {
+      await applyLegScopes();
+      fence = await captureFence(leg);
+      if (fence.value !== scopeValue) {
+        throw new MirrorScopeChangedError(leg.name, "the signed-in account's scope changed as it began");
+      }
+    }
     let manifest = await readStaging(db, leg.name, {
-      scope: leg.node, buildVersion, now,
+      scope: scopeValue ? `${leg.node}?${scopeTag(SCOPABLE_LEGS[leg.name], scopeValue)}` : leg.node,
+      buildVersion, now,
     });
     // A walk with nothing staged starts from page one: that is a whole
     // download. A walk with pages staged is the same download carrying on.
     let fromPageOne = (manifest.chunks ?? 0) === 0
       && (manifest.afterKey === null || manifest.afterKey === undefined);
+    // A SCOPED WALK NEEDS THE LINE UP FOR EVERY PAGE (the re-walk's rule, and
+    // for its reason): offline, the SDK answers a get() with nothing, and an
+    // empty page ENDS a walk — so a line that dropped after page one would
+    // publish page one as the shop's whole order book. Asked before the first
+    // page and after every page; offline → the page just read is not staged,
+    // what was staged before is KEPT, and the walk resumes from it.
+    const lineUp = () => { if (scopeValue && !isOnline()) throw new MirrorOfflineError(leg.name); };
+    lineUp();
     if (fromPageOne) refuseIfOutOfDownloads(leg);
 
     // Resume from the last page that actually landed, not from page one.
@@ -562,7 +907,11 @@ export function createSyncEngine({
         ? await adapter.readPath(leg.node, { big: true })
         : await adapter.readKeyPage(leg.node, {
           after: manifest.afterKey, limit: leg.pageSize, big: true,
+          // The scope captured when this walk began, named on EVERY page —
+          // never whoever is signed in by the time page two is asked for.
+          ...(SCOPABLE_LEGS[leg.name] ? { scope: scopeValue } : {}),
         });
+      lineUp();
       if (fromPageOne) { takeDownloadSlot(leg); fromPageOne = false; }
 
       if (leg.depth === 0) {
@@ -607,7 +956,9 @@ export function createSyncEngine({
     // EMPTY IS NOT SUCCESS. Checked before anything is written, so a leg that
     // reads nothing from a node that cannot be empty never touches the copy
     // that is already there.
-    if (records.length === 0 && !CAN_BE_EMPTY.has(leg.name)) {
+    // …except a SHOP'S part of a node: a shop can have no orders at all, and
+    // a part that is honestly empty is a finished download, not a failed one.
+    if (records.length === 0 && !CAN_BE_EMPTY.has(leg.name) && !scopeValue) {
       await clearStaging(db, leg.name, manifest);
       await recordLegFailed(db, leg.name, {
         path: leg.node, reason: "empty", at: now(), state: "failed", retryable: true,
@@ -617,11 +968,72 @@ export function createSyncEngine({
       throw new EmptyMirrorReadError(leg.name, leg.node);
     }
 
+    lineUp();
+
+    // THE ACCOUNT CAN CHANGE WHILE THE PAGES ABOVE ARE READ, and rows read for
+    // one scope must never be committed for another. Two locks: the scope is
+    // asked again here, and every row is looked at.
+    if (SCOPABLE_LEGS[leg.name]) {
+      if (sessionScope(leg) !== scopeValue) {
+        await clearStaging(db, leg.name, manifest);
+        throw new MirrorScopeChangedError(leg.name, "the signed-in account's scope changed during it");
+      }
+      const stray = scopeValue ? foreignRow(leg, scopeValue, records) : null;
+      if (stray) {
+        await clearStaging(db, leg.name, manifest);
+        await recordLegFailed(db, leg.name, {
+          path: leg.node, reason: FOREIGN_ROW, at: now(), state: "failed", retryable: true,
+          detail: `a row that is not ${SCOPABLE_LEGS[leg.name]}=${scopeValue} came back in the scoped walk. Nothing was written.`,
+        });
+        throw new MirrorScopeChangedError(leg.name, "a row outside this account's scope was read");
+      }
+    }
+
     // A SNAPSHOT MAY NEVER SHRINK QUIETLY.
     const held = (await heldRows(db, leg.name)) ?? 0;
-    const verdict = shrinkVerdict({ held, incoming: records.length });
-    if (!verdict.accept) {
+    // ZERO OVER A HELD COPY never rides the ordinary allowance (a small copy's
+    // whole length is under it): it is decided below, for an unvouched copy,
+    // by two online reads apart; a vouched copy is kept.
+    const zeroOverHeld = !!scopeValue && records.length === 0 && held > 0;
+    const verdict = zeroOverHeld ? { accept: false, drop: held } : shrinkVerdict({ held, incoming: records.length });
+    // A SHOP THAT NOW HAS FEWER ORDERS, met by a download rather than by the
+    // daily re-walk (a copy being recovered after a refusal still holds what
+    // it held): the same answer as the re-walk gives — a second complete walk,
+    // within 48 hours, that reads the very same count is believed. Never for
+    // an empty answer over a copy that holds rows.
+    let shrinkConfirmed = false;
+    // A shop whose orders were ALL archived while a refusal kept the feed's
+    // deletions away reads zero on recovery. Zero is believed only for a copy
+    // nothing vouches for (never over a served one), from an online, complete
+    // walk — the offline and errored reads never get here — and only the
+    // second time, this far apart from the first.
+    if (!verdict.accept && scopeValue && records.length === 0 && !vouchingRecord(await getLegHealth(db, leg.name))) {
+      const st = await getScopedState(leg);
+      const gap = Number.isFinite(st.zeroAt) ? now() - st.zeroAt : null;
+      shrinkConfirmed = gap !== null && gap >= SCOPED_ZERO_CONFIRM_MIN_MS && gap < SCOPED_SHRINK_CONFIRM_MS;
+      if (!shrinkConfirmed && (gap === null || gap >= SCOPED_SHRINK_CONFIRM_MS)) await patchScopedState(leg, { zeroAt: now() });
+    }
+    if (!verdict.accept && scopeValue && records.length > 0) {
+      const st = await getScopedState(leg);
+      shrinkConfirmed = Number.isFinite(st.shrinkRows) && Number.isFinite(st.shrinkAt)
+        && now() - st.shrinkAt < SCOPED_SHRINK_CONFIRM_MS && sameShrinkCount(st.shrinkRows, records.length);
+      if (!shrinkConfirmed) await patchScopedState(leg, { shrinkRows: records.length, shrinkAt: now() });
+    }
+    if (!verdict.accept && !shrinkConfirmed) {
       await clearStaging(db, leg.name, manifest);
+      // A shrink refusal says "the copy held is the good one, keep using it"
+      // (health.js vouchingRecord). That is only true of a copy something
+      // already vouched for. One being RECOVERED after a refusal is not
+      // served, and this must not be what puts it back in service.
+      const wasVouched = !!vouchingRecord(await getLegHealth(db, leg.name));
+      if (scopeValue && !wasVouched) {
+        await recordLegFailed(db, leg.name, {
+          path: leg.node, reason: "recovering", at: now(), state: "failed", retryable: true, keepVouched: false,
+          detail: `read ${records.length} rows where ${held} were held before this copy stopped being served. `
+            + "Not served yet; a second download that reads the same count will be believed.",
+        });
+        throw new MirrorSnapshotShrankError(leg.name, held, records.length);
+      }
       await recordLegFailed(db, leg.name,
         shrankInfo({ path: leg.node, held, incoming: records.length, at: now() }));
       throw new MirrorSnapshotShrankError(leg.name, held, records.length);
@@ -634,12 +1046,28 @@ export function createSyncEngine({
     const meta = {
       ...healthyMeta(leg.name, { path: leg.node, rows: records.length, at }),
       [LAST_SYNC_META(leg.name)]: at,
-      [`${SETUP_META_PREFIX}${leg.name}`]: { at, rows: records.length, pager: PAGER_VERSION },
+      [`${SETUP_META_PREFIX}${leg.name}`]: {
+        at, rows: records.length,
+        pager: pagerStamp(scopeValue ? scopeTag(SCOPABLE_LEGS[leg.name], scopeValue) : null),
+        ...(scopeValue ? { scope: scopeTag(SCOPABLE_LEGS[leg.name], scopeValue) } : {}),
+      },
+      // (What these rows ARE is not written here: the copy's identity is
+      // applyLegScopes' alone, and this swap is fenced on it — captureFence.)
+      ...(scopeValue ? { [scopedStateKey(leg)]: {} } : {}),
     };
     const deleteMetaKeys = stagingKeys(leg.name, manifest);
-    const landed = leg.store === "docs"
-      ? await db.replacePrefixed("docs", leg.node, records, meta, { deleteMetaKeys })
-      : await db.replaceAll(leg.store, records, meta, { deleteMetaKeys });
+    let landed;
+    try {
+      landed = leg.store === "docs"
+        ? await db.replacePrefixed("docs", leg.node, records, meta, { deleteMetaKeys })
+        : await db.replaceAll(leg.store, records, meta, { deleteMetaKeys, guard: fence?.guard ?? null });
+    } catch (err) {
+      if (!(err instanceof MirrorWriteFencedError)) throw err;
+      // The copy became another account's while this walk was finishing.
+      // Nothing was written; these pages are nobody's now.
+      await clearStaging(db, leg.name, manifest);
+      throw new MirrorScopeChangedError(leg.name, "the copy's scope changed as it was being written");
+    }
 
     // "The record says N" and "the store holds N" are two facts, and this is
     // where they are compared. A leg whose rows did not land as counted has
@@ -908,7 +1336,7 @@ export function createSyncEngine({
     for (const leg of MIRROR_LEGS) {
       if (!isPagedSnapshot(leg)) continue;
       const marker = await db.getMeta(`${SETUP_META_PREFIX}${leg.name}`);
-      if (!marker || marker.pager === PAGER_VERSION) continue;
+      if (!marker || pagerIsCurrent(marker)) continue;
       await recordLegFailed(db, leg.name, {
         path: leg.node, reason: "re-paging", at: now(), state: "failed",
         retryable: true, keepVouched: false,
@@ -931,11 +1359,12 @@ export function createSyncEngine({
     // Held, repaired once, and still short of the census: not set up, and not
     // to be downloaded again for it either. See censusParked.
     if (censusParked(marker)) return false;
-    if (isPagedSnapshot(leg) && marker.pager !== PAGER_VERSION) return false;
+    if (isPagedSnapshot(leg) && !pagerIsCurrent(marker)) return false;
     const health = await getLegHealth(db, leg.name);
     if (!health) return false;
     const rows = (await heldRows(db, leg.name)) ?? 0;
-    if (rows === 0 && !CAN_BE_EMPTY.has(leg.name)) return false;
+    // A shop's part (marker.scope) may be empty — see downloadSnapshotLeg.
+    if (rows === 0 && !CAN_BE_EMPTY.has(leg.name) && !marker.scope) return false;
     return true;
   }
 
@@ -995,13 +1424,50 @@ export function createSyncEngine({
       let caughtUp = false;
       const paths = [];
       const refusedLegs = [];
+      const lastFences = new Map();
       for (let i = 0; i < FEED_PAGES_PER_PASS; i += 1) {
-        const res = await runChangeFeedPage({ db, adapter, now });
+        // The scope of every scopable leg, captured ONCE for this page and
+        // named on each row read; a row that is not that scope's is "not
+        // there"; and if the account changed meanwhile nothing is applied.
+        const pageScopes = new Map(MIRROR_LEGS.filter((l) => SCOPABLE_LEGS[l.name]).map((l) => [l.name, sessionScope(l)]));
+        // …and each such copy's identity, the guard its rows are written under.
+        const pageFences = new Map();
+        for (const name of pageScopes.keys()) pageFences.set(name, await captureFence(LEG_BY_NAME[name]));
+        for (const [name, f] of pageFences) lastFences.set(name, f);
+        const res = await runChangeFeedPage({
+          db, adapter, now,
+          readRow: (leg, key) => (pageScopes.has(leg.name)
+            ? adapter.readPath(rowPath(leg, key), { scope: pageScopes.get(leg.name) })
+            : adapter.readPath(rowPath(leg, key))),
+          screenRow: (leg, value) => {
+            const sc = pageScopes.get(leg.name);
+            if (!sc || value === null || value === undefined) return value;
+            return typeof value === "object" && value[SCOPABLE_LEGS[leg.name]] === sc ? value : null;
+          },
+          mayCommit: () => [...pageScopes].every(([name, v]) => sessionScope(LEG_BY_NAME[name]) === v),
+          // A copy still labelled as another account's part takes no rows
+          // read for this one: its guard can never pass.
+          writeGuard: (leg) => {
+            const f = pageFences.get(leg.name);
+            if (!f) return null;
+            return f.value === pageScopes.get(leg.name) ? f.guard : { key: f.guard.key, test: () => false };
+          },
+        });
         applied += res.applied;
         deleted += res.deleted;
         paths.push(...res.paths);
+        // A refused row's repair obligation is recorded NOW, with this page
+        // (whose cursor has just moved past it) — not after the loop, where a
+        // later page's failure would never reach it. A crash between the
+        // page's commit and this line is the one window left, and costs the
+        // next daily re-walk, not a wrong order for good.
+        const refusedNow = new Set();
         for (const sk of res.skipped ?? []) {
-          if (sk.why === "not-permitted" && sk.leg) refusedLegs.push(sk.leg);
+          if (sk.why === "not-permitted" && sk.leg) { refusedLegs.push(sk.leg); refusedNow.add(sk.leg); }
+        }
+        for (const name of refusedNow) {
+          const refusedLeg = LEG_BY_NAME[name];
+          if (refusedLeg && sessionScope(refusedLeg) && !(await notPermitted(refusedLeg))) await markDirty(refusedLeg);
         }
         caughtUp = res.done;
         if (res.done) break;
@@ -1010,7 +1476,16 @@ export function createSyncEngine({
       failures.delete(FEED_LEDGER);
       // A row this account was refused means the leg's copy can no longer be
       // kept current FOR THIS ACCOUNT: it stops being served, never deleted.
-      for (const name of new Set(refusedLegs)) await markNotPermitted(LEG_BY_NAME[name], new Error("permission_denied (change feed)"));
+      for (const name of new Set(refusedLegs)) {
+        const refusedLeg = LEG_BY_NAME[name];
+        // A SCOPED copy is not torn down for one refused row: a request made
+        // as the account signs out, or with a token that has just expired, is
+        // refused exactly like a rule that says no. The row is noted as
+        // missed and the re-walk (step 5) both repairs it and decides, by
+        // asking again, whether the refusal is real.
+        if (sessionScope(refusedLeg) && !(await notPermitted(refusedLeg))) continue;   // recorded per page, above
+        await markNotPermitted(refusedLeg, new Error("permission_denied (change feed)"), lastFences.get(name) ?? null);
+      }
       // A feed that works again has replayed everything since the cursor it
       // was stuck on (the cursor never moved while it was stuck), so the legs
       // it had to stop serving are current again and are vouched for again —
@@ -1030,6 +1505,14 @@ export function createSyncEngine({
           // changed, and the next pass meets the same wall and tries again.
           report.errors.push({ where: "feed", reason: resetErr.name, message: resetErr.message });
         }
+      } else if (err instanceof FeedPageAbandonedError) {
+        // The account (or the copy's scope) changed under the page. Nothing
+        // was written and the cursor has not moved; not a failure of the feed.
+        // Stores the page had already written before a later one was fenced
+        // are on disk: say so, so their readers are woken (the cursor, and the
+        // feed's freshness, are not touched).
+        const c = err.committed ?? {};
+        report.feed = { applied: c.applied ?? 0, deleted: c.deleted ?? 0, paths: c.paths ?? [], skipped: "scope-changed" };
       } else if (err instanceof FeedCursorStuckError) {
         // Counted like a leg; a timeout is not (it costs no page, and the
         // pass backoff already spaces it).
@@ -1095,7 +1578,438 @@ export function createSyncEngine({
       report.errors.push({ where: "repair", reason: err.name, message: err.message });
     }
 
+    // 5. A SHOP'S PART OF A NODE, WALKED AGAIN IF IT IS A DAY OLD.
+    // (SCOPED_REWALK_MS.) Not on a pass that repaired something, and only
+    // where repairs are allowed at all.
+    if (!report.repaired && mayRepair()) {
+      try {
+        const rewalked = await rewalkScopedLegs();
+        if (rewalked.length) report.rewalked = rewalked;
+      } catch (err) {
+        report.errors.push({ where: "rewalk", reason: err.name, message: err.message });
+      }
+    }
+
     return report;
+  }
+
+  // ── WHEN A RE-WALK DOES NOT GO THROUGH ─────────────────────────────────────
+  //
+  // Every failure leaves the copy, its marker and its serving exactly as they
+  // were, and is remembered where a reload cannot forget it (scopedState):
+  //
+  //   · the first failure waits SCOPED_REWALK_RETRY_MS, a second in a row
+  //     waits SCOPED_REWALK_LONG_RETRY_MS;
+  //   · a failed walk that spent a download slot is the only one that does
+  //     for a day — the retry inside that day spends none, so a re-walk that
+  //     keeps failing costs the shared bound (setup and repairs use it too)
+  //     ONE slot a day, and at most two walks;
+  //   · a walk the SHRINK guard refuses is recorded in the leg's health
+  //     (REWALK_FAILED — vouched for and served, but visible in the device's
+  //     `guard`), and if the NEXT walk comes back with the very same count it
+  //     is believed: a shop whose orders really did drop is not held to the
+  //     old number for ever. Two walks that disagree wait a day.
+  //   · a walk that is REFUSED is, the first time, an ordinary failure. RTDB
+  //     says permission_denied to a request made while signing out, with an
+  //     expired token, or rejected by App Check, exactly as it does for a
+  //     rule that says no. It is called real only when the account is still
+  //     the one the walk began for, a ONE-ROW probe is refused as well, and
+  //     the next re-walk (an hour later) meets the same two refusals. Then
+  //     the copy stops being served and the device says so
+  //     (SCOPED_READ_REFUSED) — and every SCOPED_REFUSED_RETRY_MS it asks
+  //     for one row again, and comes back by itself when that is answered.
+  async function rewalkScopedLegs() {
+    const out = [];
+    for (const leg of MIRROR_LEGS) {
+      if (!SCOPABLE_LEGS[leg.name] || leg.store === "docs" || !isPagedSnapshot(leg)) continue;
+      const scopeValue = sessionScope(leg);
+      if (!scopeValue) continue;
+      if (!inUse() || isBusy()) continue;
+      if (inFlight.has(leg.name) || !legGate(leg.name).ok) continue;
+      // RESERVED at once, before any await: the checks below read the meta
+      // store, and another caller (attemptLeg for this leg) must not slip in
+      // between them and the walk. Replaced by the walk's own promise, and
+      // removed on EVERY way out of this iteration, a `continue` included.
+      let release;
+      const reservation = new Promise((r) => { release = r; });
+      inFlight.set(leg.name, reservation);
+      try {
+        const marker = await db.getMeta(`${SETUP_META_PREFIX}${leg.name}`);
+        const tag = scopeTag(SCOPABLE_LEGS[leg.name], scopeValue);
+        const st = await getScopedState(leg);
+        const health = await getLegHealth(db, leg.name);
+
+        // REALLY REFUSED: one row, every six hours. Answered → the marker goes
+        // and the ordinary repair downloads the copy on the next pass.
+        if (marker?.notPermitted) {
+          if (!(typeof health?.detail === "string" && health.detail.startsWith(SCOPED_READ_REFUSED))) continue;
+          if (now() - (st.probeAt ?? health.at ?? 0) < SCOPED_REFUSED_RETRY_MS) continue;
+          const answer = await probeScoped(leg, scopeValue);
+          if (answer === "answered" && sessionScope(leg) === scopeValue) {
+            await db.setMetaMany({ [scopedStateKey(leg)]: {} }, {
+              deleteKeys: [`${SETUP_META_PREFIX}${leg.name}`, SETUP_DONE_META],
+            });
+            out.push({ leg: leg.name, ok: true, restored: true });
+          } else {
+            await patchScopedState(leg, { probeAt: now() });
+          }
+          continue;
+        }
+
+        // Only a copy that is set up, for THIS scope, and vouched for. Anything
+        // else is the ordinary download's business (repairOneLeg).
+        if (!marker || marker.scope !== tag || !Number.isFinite(marker.at)) continue;
+        if (!vouchingRecord(health)) continue;
+        const due = st.dirty === true || now() - marker.at >= SCOPED_REWALK_MS + rewalkJitterMs;
+        if (!due) continue;
+        // A missed change is owed ONE attempt whatever back-off is running: a
+        // day's wait after two short walks must not also be a day in which an
+        // order's change is not shown.
+        const owedForMiss = st.dirty === true && st.dirtyTried !== true;
+        if ((st.notBefore ?? 0) > now() && !owedForMiss) continue;
+        // Within a day of a failed walk that spent a slot, the retry spends none.
+        const needSlot = !(Number.isFinite(st.failSlotAt) && now() - st.failSlotAt < SCOPED_REWALK_LONG_RETRY_MS);
+        // Out of downloads for today: not an error, simply not today.
+        if (needSlot && downloadLedger.remaining(leg.name) <= 0) {
+          await patchScopedState(leg, { notBefore: now() + SCOPED_REWALK_RETRY_MS });
+          continue;
+        }
+        // The owed walk is spent only now that a walk is really going to start.
+        if (owedForMiss) await patchScopedState(leg, { dirtyTried: true });
+
+        const p = rewalkOneScopedLeg(leg, scopeValue, tag, st, needSlot).finally(() => { inFlight.delete(leg.name); });
+        inFlight.set(leg.name, p);
+        out.push({ leg: leg.name, ...(await p) });
+      } finally {
+        if (inFlight.get(leg.name) === reservation) inFlight.delete(leg.name);
+        release(null); // callers read null as "not attempted this time"; undefined would throw on res.rows
+      }
+    }
+    return out;
+  }
+
+  // The walk itself. Held in memory, not staged: it is one shop's rows, and a
+  // walk interrupted by a closed tab is simply done again next time — nothing
+  // is written until every page is in.
+  async function rewalkOneScopedLeg(leg, scopeValue, tag, st, needSlot) {
+    const at = now();
+    const records = [];
+    let after = null;
+    let first = true;
+    let tookSlot = false;
+    // Remember the failure; change nothing else. `visible` also records it in
+    // the leg's health, over the record that vouches for the copy.
+    //
+    // THE WAIT IS AN HOUR, unless the walk reached a VERDICT about the data
+    // (`verdict`: shrank, foreign-row) for the second time running — then a
+    // day. A timeout or a dropped line is not a verdict and never lengthens
+    // it: a tablet on a bad line would otherwise go a day between tries.
+    const failed = async (why, extra = {}, { backoff = null, visible = null, patch = {}, verdict = false } = {}) => {
+      // The copy is somebody else's now: this walk leaves no mark on it.
+      if (why === "scope-changed") return { ok: false, why, ...extra };
+      const verdictFails = verdict ? (st.verdictFails ?? 0) + 1 : (st.verdictFails ?? 0);
+      await patchScopedState(leg, {
+        verdictFails,
+        // A refusal counts toward "real" only if the NEXT attempt confirms it.
+        // Anything else in between — a timeout, a probe that could not be
+        // put, a walk that went wrong some other way — starts the count again.
+        strikes: 0,
+        notBefore: now() + (backoff ?? (verdict && verdictFails >= 2 ? SCOPED_REWALK_LONG_RETRY_MS : SCOPED_REWALK_RETRY_MS)),
+        ...(tookSlot ? { failSlotAt: now() } : {}),
+        ...patch,
+      });
+      if (visible) {
+        await recordLegFailed(db, leg.name, {
+          path: leg.node, reason: visible.reason ?? REWALK_FAILED, at: now(), state: "failed",
+          retryable: true, detail: visible.detail,
+        });
+      }
+      return { ok: false, why, ...extra };
+    };
+
+    // THE CONNECTION MUST BE UP FOR THE WHOLE WALK. Offline, the SDK answers a
+    // get() with nothing — and "nothing" from a walk is an empty shop, or a
+    // shop that ends at whichever page the line dropped on. Asked before the
+    // first page and after every page; one "no" and nothing is written.
+    if (!isOnline()) return failed("offline");
+    // The copy's identity as this walk begins (the guard on its swap), and
+    // where the change feed stood (what is replayed after the swap).
+    const fence = await captureFence(leg);
+    if (!fence || fence.value !== scopeValue) return failed("scope-changed");
+    const feedCursorAtStart = await db.getMeta(FEED_CURSOR_META);
+    try {
+      for (;;) {
+        // The scope this walk began for, named on every page.
+        const page = await adapter.readKeyPage(leg.node, {
+          after, limit: leg.pageSize, big: true, scope: scopeValue,
+        });
+        if (!isOnline()) return failed("offline");
+        if (first) {
+          if (needSlot) { takeDownloadSlot(leg); tookSlot = true; }
+          first = false;
+        }
+        const keys = pageEntries(page).map(([k]) => k);
+        if (keys.length === 0) break;
+        const lastKey = maxKey(keys);
+        if (after !== null && compareKeys(lastKey, after) <= 0) return failed("cursor-stuck");
+        records.push(...flattenPage(leg, page).rows);
+        after = lastKey;
+        if (keys.length < leg.pageSize) break;
+      }
+    } catch (err) {
+      if (!isPermissionDenied(err)) return failed(err?.name ?? "Error", { message: err?.message ?? String(err) });
+      // REFUSED. Is it this account, still? And is ONE row refused too?
+      if (sessionScope(leg) !== scopeValue) return failed("scope-changed", {}, { backoff: SCOPED_REWALK_RETRY_MS });
+      const probe = await probeScoped(leg, scopeValue);
+      // …and again after the probe's own wait: a refusal is never recorded
+      // against a walk whose account has gone.
+      if (sessionScope(leg) !== scopeValue) return failed("scope-changed");
+      if (probe !== "refused") {
+        return failed("refused-unconfirmed", {}, {
+          backoff: SCOPED_REWALK_RETRY_MS, patch: probe === "answered" ? { strikes: 0 } : {},
+        });
+      }
+      const strikes = (st.strikes ?? 0) + 1;
+      if (strikes < 2) {
+        return failed("refused-unconfirmed", {}, { backoff: SCOPED_REWALK_RETRY_MS, patch: { strikes } });
+      }
+      // Twice, an hour apart, walk and probe both: the rule no longer answers
+      // this account's own query. Unserved, and reported.
+      const written = await markNotPermitted(leg, err, fence, { [scopedStateKey(leg)]: { probeAt: now() } });
+      if (!written) return failed("scope-changed");
+      return { ok: false, why: "not-permitted" };
+    }
+
+    // Everything from here is LOCAL work and the swap. A rejection in any of
+    // it (IndexedDB, quota) is a failed walk like any other — remembered, with
+    // the slot it spent, so the next pass does not simply download again.
+    try {
+      // The account changed under the walk: these rows are not for whoever is
+      // signed in now.
+      if (sessionScope(leg) !== scopeValue) return failed("scope-changed", {}, { backoff: SCOPED_REWALK_RETRY_MS });
+      // Every row is this scope's, or none of them is written.
+      if (foreignRow(leg, scopeValue, records)) {
+        return failed("foreign-row", {}, {
+          verdict: true,
+          visible: {
+            reason: FOREIGN_ROW,
+            detail: `a row that is not ${SCOPABLE_LEGS[leg.name]}=${scopeValue} came back in the daily re-walk. Nothing was written.`,
+          },
+        });
+      }
+
+      const held = (await heldRows(db, leg.name)) ?? 0;
+      // A COPY THAT HOLDS ROWS IS NEVER REPLACED BY NOTHING. The shrink guard
+      // allows a small absolute drop, so for a shop with twenty orders "zero"
+      // is inside its allowance — and zero is exactly what a dead line reads.
+      // So it is not put to that guard at all, and it never "confirms" the next
+      // zero either: however many walks say so, an empty answer does not swap
+      // out a copy. (A shop whose orders really go has each one removed by the
+      // change feed; a copy that is already empty stays empty.)
+      if (records.length === 0 && held > 0) {
+        return failed("empty", { held, incoming: 0 }, {
+          visible: { detail: `the daily re-walk read no rows where ${held} are held. Kept the copy.` },
+        });
+      }
+      // A SNAPSHOT MAY NEVER SHRINK QUIETLY — the same guard as a download. A
+      // walk that comes back far shorter than the copy is more likely a short
+      // read than a shop that lost a third of its orders overnight… unless the
+      // walk before it, recently, said exactly the same thing.
+      //
+      // AND A SMALL SHOP GETS THE SAME CARE AS A BIG ONE. That guard's allowance
+      // has an absolute floor, so a copy of twenty rows would accept a walk of
+      // three at once. Here, a drop of more than SCOPED_DROP_ROWS rows AND more
+      // than SCOPED_DROP_SHARE of what is held is never taken on one walk's
+      // word, whatever the size. (Orders that go through the change feed have
+      // already left the copy and are not a drop at all.)
+      const drop = held - records.length;
+      const bigDrop = drop > SCOPED_DROP_ROWS && drop > held * SCOPED_DROP_SHARE;
+      if (bigDrop || !shrinkVerdict({ held, incoming: records.length }).accept) {
+        const recent = Number.isFinite(st.shrinkRows) && Number.isFinite(st.shrinkAt)
+          && now() - st.shrinkAt < SCOPED_SHRINK_CONFIRM_MS;
+        if (!(recent && sameShrinkCount(st.shrinkRows, records.length))) {
+          return failed("shrank", { held, incoming: records.length }, {
+            verdict: true,
+            patch: { shrinkRows: records.length, shrinkAt: now() },
+            visible: {
+              detail: `the daily re-walk read ${records.length} rows where ${held} are held. Kept the copy; `
+                + "a second walk that reads the same count will be believed.",
+            },
+          });
+        }
+      }
+      // A change missed WHILE this walk ran (another tab's feed, the access
+      // check) may sit on a page already read: the flag outlives the swap.
+      const before = new Set((await db.getAllKeys(leg.store)).map(String));
+      const incoming = new Set(records.map((r) => String(r.key)));
+      let added = 0;
+      let removed = 0;
+      for (const k of incoming) if (!before.has(k)) added += 1;
+      for (const k of before) if (!incoming.has(k)) removed += 1;
+
+      const meta = {
+        ...healthyMeta(leg.name, { path: leg.node, rows: records.length, at }),
+        [LAST_SYNC_META(leg.name)]: at,
+        [`${SETUP_META_PREFIX}${leg.name}`]: {
+          at, rows: records.length, pager: pagerStamp(tag), scope: tag, rewalkedAt: at,
+        },
+        // A walk that went through owes nothing: no back-off, no strikes —
+        // except a miss that happened during it (above): the next pass walks.
+        // …and, DURABLY IN THIS TRANSACTION, that the copy still owes a replay
+        // of what the feed carried while the walk read: an interruption
+        // between this swap and the replay leaves a walk owed, not a copy
+        // quietly holding rows the feed had already corrected. Cleared only
+        // after the replay lands (clearReplayOwed).
+
+      };
+      // ONE transaction: clear, write, stamp. A reader sees the old rows or the
+      // new ones.
+      // FENCED on the copy's identity: if applyLegScopes made this store another
+      // account's during any await above, this writes nothing (db.js `fenced`).
+      // The scoped state is MERGED inside the swap's transaction, from what is
+      // stored THEN: a miss another tab recorded while this walk was reading
+      // (at or after it began — a miss in the very millisecond it started
+      // costs one more walk; losing it would cost a wrong order on a screen)
+      // is kept, and only the replay obligation this swap creates is added.
+      const landed = await db.replaceAll(leg.store, records, meta, {
+        guard: fence.guard,
+        mergeMeta: [{
+          key: scopedStateKey(leg),
+          fn: (prev) => {
+            const p = prev ?? {};
+            const missed = p.dirty === true && Number.isFinite(p.dirtyAt) && p.dirtyAt >= at;
+            return {
+              ...carryOverflow(p),
+              ...(missed
+                ? { dirty: true, dirtyAt: p.dirtyAt, dirtyTried: false }
+                : { dirty: true, dirtyAt: at, dirtyTried: false, ownDirtyAt: at }),
+              replayOwed: true,
+            };
+          },
+        }],
+      });
+      if (landed !== records.length) {
+        await recordLegFailed(db, leg.name, {
+          path: leg.node, reason: "did-not-land", at: now(), state: "failed",
+          retryable: true, keepVouched: false,
+          detail: `the daily re-walk wrote ${records.length} rows and the store holds ${landed}`,
+        });
+        return { ok: false, why: "did-not-land" };
+      }
+      // WHAT THE FEED CARRIED WHILE THIS WALK WAS READING. Another tab's feed
+      // may have applied an order's change after this walk read that order's
+      // page — and moved the shared cursor past the record, so no later pass
+      // would bring it back. There is no cross-tab lock to take, so the window
+      // is replayed: every change record since the cursor this walk started at
+      // is read again and its row applied over the swap.
+      const walkValues = new Map(records.map((r) => [String(r.key), r.value]));
+      const replay = await replayLegSince(leg, feedCursorAtStart, scopeValue, fence.guard, {
+        at, tag, walkValues,
+      });
+      if (replay.complete) await clearReplayOwed(leg);
+      return { ok: true, rows: replay.rows ?? landed, added, removed, ...(replay.replayed ? { replayed: replay.replayed } : {}) };
+    } catch (err) {
+      if (err instanceof MirrorWriteFencedError) return failed("scope-changed");
+      return failed(err?.name ?? "Error", { message: err?.message ?? String(err) });
+    }
+  }
+
+  // The rows of ONE leg named by change records after `cursor`, read again
+  // and written over the copy (see rewalkOneScopedLeg). Bounded: a backlog
+  // longer than REWALK_REPLAY_PAGES, or any read that fails, is not chased —
+  // the copy is flagged as having missed something and walked again.
+  // A replay that could not cover its WINDOW (a log longer than the pages it
+  // reads) leaves the walk the swap already owes (see the swap's scoped state)
+  // standing — but ONCE per day, not once per overflowing walk: the mark is
+  // remembered in the leg's scoped state, which the next commit carries
+  // forward (carryOverflow), so a shop whose changes outrun every walk is not
+  // walked again and again up to the day's download slots. Returns true when
+  // this is the first overflow in the day (the owed walk stands), false when
+  // it is not (the owed mark is let go). A replay that merely FAILED to read
+  // never comes through here: it leaves the owed walk standing and costs the
+  // once-a-day allowance nothing.
+  const markOverflow = async (leg) => {
+    const st = await getScopedState(leg);
+    if (Number.isFinite(st.replayOverflowAt) && now() - st.replayOverflowAt < SCOPED_REWALK_MS) return false;
+    await patchScopedState(leg, { replayOverflowAt: now() });
+    return true;
+  };
+  const carryOverflow = (st) => (Number.isFinite(st.replayOverflowAt) && now() - st.replayOverflowAt < SCOPED_REWALK_MS
+    ? { replayOverflowAt: st.replayOverflowAt } : {});
+  // The replay landed: the walk its swap owed is no longer owed — unless a
+  // miss was recorded since (its own dirtyAt), which stays.
+  const clearReplayOwed = (leg) => db.rewriteMeta(scopedStateKey(leg), (prev) => {
+    if (!prev || prev.replayOwed !== true) return undefined;
+    const { replayOwed, ownDirtyAt, ...rest } = prev;
+    // The dirty flag is let go only if it is still the one THIS swap set: a
+    // miss since then moves dirtyAt (markDirty), and stays.
+    if (ownDirtyAt !== undefined && rest.dirty === true && rest.dirtyAt === ownDirtyAt) {
+      const { dirty, dirtyAt, dirtyTried, ...others } = rest;
+      return others;
+    }
+    return rest;
+  });
+
+  // Returns { complete, rows?, replayed? }. `complete` false: the replay did
+  // not land (a read failed, or the log outran its pages for the first time
+  // today), and the walk the swap owes stands.
+  async function replayLegSince(leg, cursor, scopeValue, guard, { at, tag, walkValues }) {
+    // (null is a real cursor: "the log was empty" — everything in it is after.)
+    if (cursor === undefined) return { complete: true };
+    try {
+      const named = new Set();
+      let after = cursor;
+      let reachedEnd = false;
+      for (let i = 0; i < REWALK_REPLAY_PAGES; i += 1) {
+        const page = await adapter.readKeyPage(CHANGES_ROOT, { after, limit: CHANGE_PAGE_SIZE });
+        const pageKeys = pageEntries(page).map(([k]) => k);
+        if (pageKeys.length === 0) { reachedEnd = true; break; }
+        for (const row of rowsFromChangePage(page).rows) if (row.leg.name === leg.name) named.add(row.key);
+        const last = maxKey(pageKeys);
+        if (after !== null && compareKeys(last, after) <= 0) break;
+        after = last;
+        if (pageKeys.length < CHANGE_PAGE_SIZE) { reachedEnd = true; break; }
+      }
+      const overflowStands = !reachedEnd ? await markOverflow(leg) : false;
+      if (named.size === 0) return { complete: !overflowStands };
+      const field = SCOPABLE_LEGS[leg.name];
+      const list = [...named];
+      // Where the shared feed cursor stands as the rows are read: if it has
+      // moved by the time they are written, another tab's feed ran between,
+      // and a row absent from the swap cannot be told from one created and
+      // then DELETED by that feed (see db.putRowsIfUnchanged).
+      const cursorBeforeRows = await db.getMeta(FEED_CURSOR_META);
+      const values = await mapWithLimit(list, ROW_CONCURRENCY, (key) =>
+        adapter.readPath(rowPath(leg, key), { scope: scopeValue }));
+      // Each row is applied only if the store still holds what the SWAP wrote
+      // there: another tab's feed that changed it since — and moved the shared
+      // cursor — has the newer word, and this replay's older read must not
+      // overwrite it. Judged inside the writing transaction.
+      const items = list.map((key, i) => {
+        const v = values[i];
+        const k = storeKey(leg, key);
+        const mine = v && typeof v === "object" && v[field] === scopeValue;
+        return { key: k, expected: walkValues.get(String(k)), value: mine ? v : undefined };
+      });
+      const { count, applied, cursorSkipped } = await db.putRowsIfUnchanged(leg.store, items, {
+        guard,
+        absentOnlyIf: { key: FEED_CURSOR_META, value: cursorBeforeRows },
+        same: (stored, expected) => sameValue(stored ?? null, expected ?? null),
+        metaFor: (rows) => ({
+          ...healthyMeta(leg.name, { path: leg.node, rows, at }),
+          [`${SETUP_META_PREFIX}${leg.name}`]: { at, rows, pager: pagerStamp(tag), scope: tag, rewalkedAt: at },
+        }),
+      });
+      // A row left alone only because the cursor moved leaves the walk owed —
+      // and spends the once-a-day allowance exactly as an overflow does, so a
+      // shop whose other tab keeps winning is not walked again and again.
+      const skippedStands = cursorSkipped > 0 && !overflowStands ? await markOverflow(leg) : false;
+      return { complete: !overflowStands && !skippedStands, rows: count, replayed: applied };
+    } catch (err) {
+      // A fenced write: the copy is another account's now and its state was
+      // cleared with it. Any other failure leaves the owed walk standing.
+      return { complete: err instanceof MirrorWriteFencedError };
+    }
   }
 
   // The legs that have lost their setup marker, in the order that gets a
@@ -1123,7 +2037,14 @@ export function createSyncEngine({
         const unparked = attempt.res;
         if (unparked === null) {
           // Asked, and not possible: that was this parking's one try.
-          await db.setMeta(`${SETUP_META_PREFIX}${leg.name}`, { ...parkedMarker, keysTried: parkedMarker.censusRefused });
+          // Only if the marker is STILL the one read above: if staff signed in
+          // during the key read, applyLegScopes emptied the store and deleted
+          // it, and writing the old one back would park a copy that is no
+          // longer this account's (a write the scope fence never sees).
+          const parkedJson = JSON.stringify(parkedMarker);
+          await db.rewriteMeta(`${SETUP_META_PREFIX}${leg.name}`, (prev) =>
+            (prev !== undefined && JSON.stringify(prev) === parkedJson
+              ? { ...parkedMarker, keysTried: parkedMarker.censusRefused } : undefined));
           continue;
         }
         await stampDeviceCompleteIfWhole(fresh);
@@ -1179,8 +2100,10 @@ export function createSyncEngine({
 
   // Can this leg be repaired by its keys AT ALL? Asked without reading
   // anything, so that a leg which cannot is never made to wait for one.
+  // Never a copy held for one shop: the server's key list is the WHOLE node's,
+  // which that account may not read and the copy does not claim to match.
   const keyDiffShape = (leg) => typeof adapter.shallowKeys === "function"
-    && leg.store !== "docs" && leg.depth >= 1 && !isAppendOnly(leg);
+    && leg.store !== "docs" && leg.depth >= 1 && !isAppendOnly(leg) && !sessionScope(leg);
 
   // One attempt at a key repair, and what the caller should do about it:
   //   { res }             repaired — or, with res null, NOT POSSIBLE for this
@@ -1239,6 +2162,14 @@ export function createSyncEngine({
     const heldCount = (await heldRows(db, leg.name)) ?? 0;
     if (heldCount === 0) return null;                            // nothing to repair: that is a download
     if (heldCount > KEYDIFF_MAX_LOCAL_KEYS) return null;
+    // THE COPY THIS REPAIR IS FOR. Its rows are read under the rights the
+    // session has NOW, and written over a store that may become another
+    // account's before they land (an admin's repair in flight when a shop's
+    // staff sign in): the write is fenced on the identity seen here, and the
+    // reads name the scope they began with rather than whichever is current.
+    const fence = await captureFence(leg);
+    const scopeAtStart = sessionScope(leg);
+    if (fence && fence.value !== scopeAtStart) return null;
     const localKeys = await db.getAllKeys(leg.store);
 
     let requests = 0;
@@ -1273,7 +2204,7 @@ export function createSyncEngine({
     if (differing > most) return null;                           // too different: the walk is cheaper
 
     const NOT_READABLE = Symbol("not-readable");
-    const readRow = (key) => adapter.readPath(rowPath(leg, key)).catch((err) => {
+    const readRow = (key) => adapter.readPath(rowPath(leg, key), { scope: scopeAtStart ?? null }).catch((err) => {
       if (isPermissionDenied(err)) return NOT_READABLE;
       throw err;
     });
@@ -1320,16 +2251,24 @@ export function createSyncEngine({
     // An empty result for a node that cannot be empty is a broken read, here
     // as everywhere else. Nothing has been written; the walk decides.
     if (rowsAfter === 0 && !CAN_BE_EMPTY.has(leg.name)) return null;
-    await db.putPage(leg.store, records, {
-      deleteKeys,
-      metaEntries: {
-        ...healthyMeta(leg.name, { path: leg.node, rows: rowsAfter, at }),
-        [LAST_SYNC_META(leg.name)]: at,
-        // `keysAt`: this copy's key set was compared with the server's at this
-        // moment. A census taken BEFORE it has nothing to add (checkCensus).
-        [`${SETUP_META_PREFIX}${leg.name}`]: { at, rows: rowsAfter, pager: PAGER_VERSION, keysAt: at },
-      },
-    });
+    try {
+      await db.putPage(leg.store, records, {
+        deleteKeys,
+        guard: fence?.guard ?? null,
+        metaEntries: {
+          ...healthyMeta(leg.name, { path: leg.node, rows: rowsAfter, at }),
+          [LAST_SYNC_META(leg.name)]: at,
+          // `keysAt`: this copy's key set was compared with the server's at this
+          // moment. A census taken BEFORE it has nothing to add (checkCensus).
+          [`${SETUP_META_PREFIX}${leg.name}`]: { at, rows: rowsAfter, pager: PAGER_VERSION, keysAt: at },
+        },
+      });
+    } catch (err) {
+      // The store became another account's during the repair: nothing was
+      // written, and the setup marker is the new account's own.
+      if (err instanceof MirrorWriteFencedError) return null;
+      throw err;
+    }
     const landed = (await heldRows(db, leg.name)) ?? 0;
     if (landed !== rowsAfter) {
       await db.setMetaMany(healthyMeta(leg.name, { path: leg.node, rows: landed, at }));
@@ -1389,7 +2328,7 @@ export function createSyncEngine({
       }
       if (health?.reason !== "feed-stuck") continue;
       const rows = (await heldRows(db, leg.name)) ?? 0;
-      if (rows === 0 && !CAN_BE_EMPTY.has(leg.name)) continue;
+      if (rows === 0 && !CAN_BE_EMPTY.has(leg.name) && !(await heldScopeValue(leg.name))) continue;
       await db.setMetaMany(healthyMeta(leg.name, { path: leg.node, rows, at: now() }));
     }
   }
@@ -1558,6 +2497,10 @@ export function createSyncEngine({
       if (legGate(leg.name).benched) continue;
       // Not mirrored for this account: there is nothing local to count.
       if (await notPermitted(leg)) continue;
+      // Held for one shop: the census counts the whole node, and a part of it
+      // is not short for being a part. (Kept true by the change feed and the
+      // shrink guard, like any leg between censuses.)
+      if (sessionScope(leg) || await heldScopeValue(leg.name)) continue;
       // NOT DOWNLOADED YET is not DRIFT. A download that gave up part-way used
       // to census every leg, found 0 rows where the server has 38 users, and
       // painted "does not match the server's count" on legs it had simply not
@@ -1698,5 +2641,6 @@ export function createSyncEngine({
     runSetup, setupState, legIsSetUp, runPass, runRangeLeg,
     downloadSnapshotLeg, checkCensus, repairOneLeg, legFailures, retireOldPagerCopies,
     clearNotPermitted, checkAccess, reconcileLegKeys, resetFeedCursor, parkedLegs,
+    applyLegScopes, heldScopeValue, rewalkScopedLegs,
   };
 }

@@ -27,6 +27,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { legFor } from "./localReads";
 import { subscribeMirror, versionKey } from "./mirrorSignal";
 import { isLegServing, subscribeServing, servingKeyFor } from "./serving";
+import { servingName, validScopeValue } from "./legScope";
 import { mirroredPathStore, mirrorVerdict, PENDING, FALLBACK, UNKNOWN_RETRY_MS } from "./mirroredPathStores";
 
 // The verdicts, the "could not ask" retry and the read itself live in
@@ -43,9 +44,19 @@ export async function mirrorCanAnswer(path) {
 const noSubscribe = () => () => {};
 const pendingSnapshot = () => PENDING;
 
-export function useMirroredPath(path, enabled = true) {
+// `scope` — the ONE child value this caller is about to filter the node by
+// (useOrders(shop): the shop). A shop-bound tablet holds only its own shop's
+// part of /orders, published as `orders@<shop>` (legScope.js); a caller that
+// names that same shop may read it, and is handed exactly the rows its live
+// query would have returned. A caller that names no scope, or another shop,
+// is not — it gets FALLBACK and reads live, as it always did on that tablet.
+export function useMirroredPath(path, enabled = true, { scope = null } = {}) {
   const legName = useMemo(() => (path ? legFor(path)?.leg?.name ?? null : null), [path]);
-  const legs = useMemo(() => (legName ? [legName] : []), [legName]);
+  const scopedName = legName && validScopeValue(scope) ? servingName(legName, scope) : null;
+  const legs = useMemo(
+    () => (legName ? [legName, ...(scopedName ? [scopedName] : [])] : []),
+    [legName, scopedName],
+  );
 
   // The SYNCHRONOUS hint — see serving.js. This is what makes the first render
   // able to decide without paying for a whole-node subscription it is about to
@@ -56,7 +67,8 @@ export function useMirroredPath(path, enabled = true) {
     () => servingKeyFor(legs),
   );
   void servingHint;
-  const expectMirror = !!path && !!legName && enabled && isLegServing(legName);
+  const expectMirror = !!path && !!legName && enabled
+    && (isLegServing(legName) || (!!scopedName && isLegServing(scopedName)));
 
   // ── THE ANSWER LIVES IN THE PATH'S SHARED STORE, NOT IN THIS HOOK ─────────
   //
@@ -71,6 +83,9 @@ export function useMirroredPath(path, enabled = true) {
   // that mounts while another reader has the path open — or within the hold
   // after the last one left — reads the answer here, on its first render,
   // with no pending frame and no rebuild from IndexedDB.
+  // One store per PATH, whichever name the copy is served under: a device
+  // holds the whole node or one shop's part, never both (serving.oneNamePerLeg
+  // enforces it), so there is exactly one answer a path's store can hold.
   const store = expectMirror ? mirroredPathStore(path) : null;
   const answer = useSyncExternalStore(
     store ? store.subscribe : noSubscribe,

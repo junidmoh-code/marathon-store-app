@@ -34,8 +34,28 @@ export function rtdbKeyCompare(a, b) {
   return a < b ? -1 : 1;
 }
 
-export function createFakeRtdb(initial = {}) {
+// `ordersBoundTo` — stand in for a SHOP-BOUND account under the live /orders
+// rule: every read of /orders is refused except `orderByChild("destShop")`
+// bounded to that one shop (measured against the live rules, 3 Dec 2026 —
+// see rtdbAdapter.scopedKeyPageConstraints). null is an account that may
+// read the whole node, which is every test written before that date.
+export function createFakeRtdb(initial = {}, { ordersBoundTo = null } = {}) {
   const tree = structuredClone(initial);
+  const rules = { ordersBoundTo };
+  const denied = (path) => Object.assign(
+    new Error(`permission_denied at /${path}: Client doesn't have permission to access the desired data.`),
+    { code: "PERMISSION_DENIED" },
+  );
+  const refuseUnscoped = (path) => {
+    if (rules.ordersBoundTo === null) return;
+    if (String(path).split("/").filter(Boolean)[0] === "orders") throw denied(path);
+  };
+  const refuseOtherScope = (path, field, value) => {
+    // The same normalisation `at()` applies to the lookup, so "orders" and
+    // "/orders" are the same path for the rule and for the read.
+    if (rules.ordersBoundTo === null || String(path).split("/").filter(Boolean).join("/") !== "orders") return;
+    if (field !== "destShop" || value !== rules.ordersBoundTo) throw denied(path);
+  };
 
   const at = (path) => {
     let node = tree;
@@ -54,8 +74,26 @@ export function createFakeRtdb(initial = {}) {
     return structuredClone(v);
   };
 
+  // The same, all the way down: RTDB drops an empty array or object wherever
+  // it sits, so a row written with `lines: []` is read back without `lines`.
+  const deepNormalise = (v) => {
+    if (v === undefined || v === null) return null;
+    if (typeof v !== "object") return v;
+    // An array is stored by NUMERIC CHILD KEY, and read back with those keys:
+    // [a, null, b] is {0: a, 2: b} and returns b at index 2, not 1 (the SDK
+    // rebuilds the array from the keys). Only an empty result is dropped.
+    const out = Array.isArray(v) ? [] : {};
+    for (const [k, child] of Object.entries(v)) {
+      const n = deepNormalise(child);
+      if (n === null) continue;
+      out[k] = n;
+    }
+    return Object.keys(out).length === 0 ? null : out;
+  };
+
   const calls = {
     readPath: [], readPathOpts: [], readKeyPage: [], readChildPage: [],
+    readScopedKeyPage: [], readScopedRow: [],
     subscribeNewChanges: [], writePath: [], shallowKeys: [],
   };
   const signalListeners = new Set();
@@ -64,10 +102,12 @@ export function createFakeRtdb(initial = {}) {
     async readPath(path, opts = {}) {
       calls.readPath.push(path);
       calls.readPathOpts.push({ path, ...opts });
+      refuseUnscoped(path);
       return normalise(at(path));
     },
     async readKeyPage(path, { after = null, limit = 500, big = false } = {}) {
       calls.readKeyPage.push({ path, after, limit, big });
+      refuseUnscoped(path);
       const node = at(path);
       if (!node || typeof node !== "object") return null;
       const keys = Object.keys(node).sort(rtdbKeyCompare)
@@ -107,7 +147,45 @@ export function createFakeRtdb(initial = {}) {
       if (!keys.length) return null;
       return Object.fromEntries(keys.map((k) => [k, structuredClone(node[k])]));
     },
+    // orderByChild(field) startAt(value, after) endAt(value) limitToFirst: the
+    // children whose field IS value, in key order, exclusive of `after`. A Map
+    // in query order, like the real adapter's.
+    async readScopedKeyPage(path, field, value, { after = null, limit = 500, big = false } = {}) {
+      calls.readScopedKeyPage.push({ path, field, value, after, limit, big });
+      refuseOtherScope(path, field, value);
+      const node = at(path);
+      if (!node || typeof node !== "object") return null;
+      // AS THE REAL ADAPTER DOES IT (rtdbAdapter.readScopedKeyPage): the wire
+      // query is INCLUSIVE of the cursor and asks for one extra row; the
+      // cursor's own row is dropped here — if it is still there. A cursor row
+      // deleted or moved to another shop since the last page is simply not in
+      // the answer, and the page is the `limit` rows after where it was.
+      const hasCursor = after !== null && after !== undefined;
+      const wire = Object.keys(node).sort(rtdbKeyCompare)
+        .filter((k) => node[k] && typeof node[k] === "object" && node[k][field] === value)
+        .filter((k) => !hasCursor || rtdbKeyCompare(k, String(after)) >= 0)
+        .slice(0, hasCursor ? limit + 1 : limit);
+      const page = new Map();
+      for (const k of wire) {
+        if (hasCursor && k === String(after)) continue;
+        if (page.size >= limit) break;
+        // A row as RTDB would hand it back: no empty-array / empty-object
+        // children, which it cannot store.
+        const row = deepNormalise(node[k]);
+        if (row !== null) page.set(k, row);
+      }
+      return page.size ? page : null;
+    },
+    // One row through the same query: null when it is absent OR another value's.
+    async readScopedRow(path, field, value, key) {
+      calls.readScopedRow.push({ path, field, value, key });
+      refuseOtherScope(path, field, value);
+      const row = at(`${path}/${key}`);
+      if (!row || typeof row !== "object" || row[field] !== value) return null;
+      return deepNormalise(row);
+    },
     async firstKey(path) {
+      refuseUnscoped(path);
       const node = at(path);
       if (!node || typeof node !== "object") return null;
       const keys = Object.keys(node).sort(rtdbKeyCompare);
@@ -119,7 +197,8 @@ export function createFakeRtdb(initial = {}) {
       const keys = Object.keys(node).sort(rtdbKeyCompare);
       return keys.length ? keys[keys.length - 1] : null;
     },
-    subscribeConnected() { return () => {}; },
+    // A live line, as the SDK reports once connected (connection.js).
+    subscribeConnected(cb) { try { cb(true); } catch { /* ignore */ } return () => {}; },
 
     // The live change SIGNAL, and the device's own health WRITE. Both are part
     // of the adapter contract, and a fake that simply lacked them made the
@@ -140,6 +219,7 @@ export function createFakeRtdb(initial = {}) {
     // leaf or an absent node has none.
     async shallowKeys(path) {
       calls.shallowKeys.push(path);
+      refuseUnscoped(path);
       const node = at(path);
       if (!node || typeof node !== "object") return [];
       return Object.keys(node).filter((k) => node[k] !== null && node[k] !== undefined
@@ -163,7 +243,7 @@ export function createFakeRtdb(initial = {}) {
   // Fire the live change signal, as one device's write reaches another's tab.
   const signal = (key) => { for (const l of signalListeners) l(key); };
 
-  return { adapter, tree, write, read: (p) => normalise(at(p)), calls, signal };
+  return { adapter, tree, write, read: (p) => normalise(at(p)), calls, signal, rules };
 }
 
 // A push key for a given millisecond, so a test can place a change record at a

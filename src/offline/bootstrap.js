@@ -36,7 +36,7 @@ import { markMirrorFeedOk, markMirrorFeedFailed, resetMirrorFreshness, setMirror
 import { openMirrorDb } from "./db";
 import { createRtdbAdapter } from "./rtdbAdapter";
 import { createConnectionTracker } from "./connection";
-import { createSyncEngine } from "./sync";
+import { createSyncEngine, SCOPED_REWALK_JITTER_MS } from "./sync";
 import { offlineMirrorEnabled } from "./killSwitch";
 import { bumpLegs } from "./mirrorSignal";
 import { MIRROR_LEGS } from "./nodes";
@@ -47,6 +47,7 @@ import { readWholeLeg, MISS } from "./localReads";
 import { setServingLegs, notifyServingChanged, isLegServing } from "./serving";
 import { legVerdict, getLegHealth, vouchingRecord } from "./health";
 import { decideServing, feedIsStale } from "./servingDecision";
+import { createScopedAdapter, servingName, validScopeValue, SCOPED_READ_REFUSED } from "./legScope";
 import { setForcedUpdateMode, setUpdateBusy } from "../update/updateChecker";
 import {
   addBytes, bytesToday, deviceRecord, reportDeviceHealth, thisDevice,
@@ -103,6 +104,17 @@ const writeAccessUid = (uid) => {
   catch { /* per-tab only */ }
 };
 
+// This device's fixed share of a jitter window: the same every session, and
+// different from the tablet beside it. From the device id the mirror already
+// keeps (deviceHealth.thisDevice) — nothing new is stored.
+export function deviceJitterMs(windowMs, deviceId = null) {
+  let id = deviceId;
+  if (id === null) { try { id = thisDevice().deviceId; } catch { id = ""; } }
+  let h = 2166136261;
+  for (const ch of String(id ?? "")) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return Math.floor(((h >>> 0) / 4294967296) * windowMs);
+}
+
 export async function startOfflineMirror({
   auth,
   storage,
@@ -148,7 +160,18 @@ export async function startOfflineMirror({
   // rtdbAdapter.measureBytes — and the running total is what the fleet screen
   // reports. A failure to record bytes must never fail a read, so addBytes is
   // fire-and-forget.
-  const adapter = makeAdapter({
+  // ── WHICH PART OF /orders THIS ACCOUNT READS (legScope.js) ───────────────
+  // A shop-bound account is refused the whole node and answered its own
+  // shop's rows; the adapter everything below holds asks for those. Known per
+  // signed-in account, in memory, from one small read of the account's own
+  // record (resolveScope, below) — until then, and for every account that is
+  // not shop-bound, the adapter is exactly the plain one.
+  const scope = { uid: null, values: {} };
+  const scopeValueFor = (legName) => {
+    const uid = auth?.currentUser?.uid ?? null;
+    return scope.uid !== null && scope.uid === uid ? scope.values[legName] ?? null : null;
+  };
+  const rawAdapter = makeAdapter({
     onBytes: (n) => { addBytes(db, n, { now }).catch(() => {}); },
     // For the keys-only read a count repair uses (rtdbAdapter.shallowKeys).
     // Asked at the moment of the read, so it is always the account signed in
@@ -159,6 +182,7 @@ export async function startOfflineMirror({
       return u && typeof u.getIdToken === "function" ? u.getIdToken() : null;
     },
   });
+  const adapter = createScopedAdapter(rawAdapter, scopeValueFor);
   const connection = createConnectionTracker({ subscribeConnected: adapter.subscribeConnected, now });
   connection.start();
 
@@ -193,6 +217,17 @@ export async function startOfflineMirror({
   const engine = createSyncEngine({
     db, adapter, now, buildVersion, onProgress: fanOut,
     mayRepair: () => consented,
+    scopeValueFor,
+    // The daily re-walk of a shop's part of /orders (sync.js SCOPED_REWALK_MS):
+    // spread across the fleet by a share of the jitter that is fixed for this
+    // device, and only while somebody has the app in front of them.
+    rewalkJitterMs: deviceJitterMs(SCOPED_REWALK_JITTER_MS),
+    // An empty answer to a scoped read is believed only on a live connection.
+    isOnline: () => connection.isConnected(),
+    inUse: () => {
+      try { return typeof document === "undefined" || document.visibilityState !== "hidden"; }
+      catch { return true; }
+    },
   });
 
   // WHICH LEGS THIS DEVICE IS ACTUALLY SERVING FROM, refreshed after setup and
@@ -225,9 +260,19 @@ export async function startOfflineMirror({
       try { verdicts[leg.name] = await legVerdict(db, leg.name); }
       catch { verdicts[leg.name] = "unknown"; }
     }
+    // A copy held for one shop is served under `orders@<shop>`, never as
+    // `orders` — named from what the STORE holds, not from who is signed in,
+    // so nothing that wants the whole node is ever handed a part of it.
+    const servedAs = {};
+    for (const leg of MIRROR_LEGS) {
+      let held = null;
+      try { held = await engine.heldScopeValue(leg.name); }
+      catch { verdicts[leg.name] = "unknown"; }
+      servedAs[leg.name] = servingName(leg.name, held);
+    }
     const serving = decideServing({
       verdicts,
-      wasServing: (name) => isLegServing(name),
+      wasServing: (name) => isLegServing(servedAs[name] ?? name),
       unknownSince: unknownVerdictSince,
       feedStale: feedIsStale({
         connected: connection.isConnected(), feedOkAt: state.feedOkAt, startedAt, now: now(),
@@ -249,7 +294,7 @@ export async function startOfflineMirror({
       if (reason !== "not-permitted") unserved.push(leg.name);
     }
     readableUnserved = unserved;
-    setServingLegs(serving);
+    setServingLegs(serving.map((name) => servedAs[name] ?? name));
     // A device serving locally has no whole-node subscriptions to make a stale
     // bundle obvious, so its reload becomes forced rather than advisory.
     setForcedUpdateMode(serving.length > 0);
@@ -290,6 +335,12 @@ export async function startOfflineMirror({
     // down — or turns into "Couldn't update" — without waiting for the range
     // walks behind it.
     const noteFeed = (feed, failed) => {
+      // Rows a page wrote are on disk even when the page was then abandoned
+      // (a later store fenced): their readers hear of it either way.
+      if (feed?.skipped && (feed.applied ?? 0) + (feed.deleted ?? 0) > 0) {
+        bumpLegs(MIRROR_LEGS.filter((l) => l.feed === "changes").map((l) => l.name));
+        if (feed.paths?.length) confirmPending(feed.paths);
+      }
       if (feed && !feed.skipped && !failed) {
         // Screens whose rows the feed moved are woken, and this device's own
         // echoed writes confirmed, BEFORE the pill comes down (CodeRabbit,
@@ -311,6 +362,10 @@ export async function startOfflineMirror({
     // Wake the screens whose nodes moved — and only those. (The change-fed
     // legs were woken in noteFeed, the moment the feed step ended.)
     for (const r of report.range) if (r.added > 0) bumpLegs([r.leg]);
+    // A re-walk that replaced a copy may have changed values only (no row
+    // added or removed), so it wakes its readers on its own account.
+    const rewalkedOk = (report.rewalked ?? []).filter((r) => r.ok && !r.restored).map((r) => r.leg);
+    if (rewalkedOk.length) bumpLegs(rewalkedOk);
 
     // The echo of this device's own writes is only worth keeping until the
     // feed brings the same fact back round. Dropping it the moment it does,
@@ -379,7 +434,13 @@ export async function startOfflineMirror({
     if (!offlineMirrorEnabled() || !consented) { runtime.stop(); return; }
     let ms = PASS_INTERVAL_MS;
     try {
+      const liveUid = () => (auth ? auth.currentUser?.uid ?? null : currentUser?.uid ?? null);
+      const uidBefore = liveUid();
       await ensureAccess();
+      // Scope resolution is abandoned when the account goes while it is being
+      // asked. A pass then would run for nobody (and a refusal it met would be
+      // recorded against whoever signs in next): skip it, and try again soon.
+      if (liveUid() !== uidBefore) { ms = PASS_BACKOFF_MS; return; }
       const report = await runOnePass();
       if (report.errors.length) ms = PASS_BACKOFF_MS;
     } catch (err) {
@@ -760,7 +821,12 @@ export async function startOfflineMirror({
         legs.push({
           name: leg.name,
           ok: health?.ok === true,
-          reason: health?.reason ?? null,
+          // A refused SCOPED read is reported under its own word, so it shows
+          // in this device's `guard` (deviceHealth.guardTripped passes over a
+          // plain not-permitted, which is ordinary) and can be counted.
+          reason: health?.reason === "not-permitted"
+            && typeof health?.detail === "string" && health.detail.startsWith(SCOPED_READ_REFUSED)
+            ? SCOPED_READ_REFUSED : health?.reason ?? null,
           rows: vouched?.rows ?? null,
           at: vouched?.at ?? null,
         });
@@ -798,11 +864,51 @@ export async function startOfflineMirror({
   }
   runtime.reportHealth = reportHealth;
 
+  // Is this account bound to one shop? Asked once per account per session:
+  // the account's own destShop, a few bytes, readable by every account. A
+  // failed read THROWS — the caller is a pass or a download, both of which
+  // back off and ask again — because guessing "not bound" would send a shop
+  // tablet back to the refused whole-node read and drop the copy it holds.
+  // With no auth object (the tests) there is no account and nothing to ask.
+  let scopeAsking = null;
+  async function resolveScope(uid) {
+    if (!auth) return;
+    // A resolution still IN FLIGHT is joined before the cached uid is trusted:
+    // scope.uid is set before applyLegScopes has emptied a store that belonged
+    // to the previous scope, and a caller that took the cached uid as "done"
+    // would start a pass over it (or go on after the reset failed).
+    if (scopeAsking?.uid === uid) return scopeAsking.promise;
+    if (scope.uid === uid) return;
+    const promise = (async () => {
+      const shop = await rawAdapter.readPath(`users/${uid}/destShop`);
+      if ((auth.currentUser?.uid ?? null) !== uid) return;      // signed out meanwhile
+      scope.values = validScopeValue(shop) ? { orders: shop } : {};
+      scope.uid = uid;
+      try {
+        const changed = await engine.applyLegScopes();
+        if (changed.length) await refreshServing();
+      } catch (err) {
+        scope.uid = null;
+        throw err;
+      }
+    })().finally(() => { if (scopeAsking?.promise === promise) scopeAsking = null; });
+    scopeAsking = { uid, promise };
+    return promise;
+  }
+
   // Asks the database, once per signed-in account, which held legs that
   // account may read — see engine.checkAccess. Only ever called from the two
   // consented paths (a pass, a download), so it never reads unasked.
   async function ensureAccess() {
     const uid = currentUser?.uid ?? auth?.currentUser?.uid ?? null;
+    // First, always: a pass or a download under the wrong scope would read
+    // the wrong part of /orders (or be refused all of it).
+    if (uid) await resolveScope(uid);
+    // Signed out, or somebody else, while that was being asked: this call was
+    // for an account that is no longer here. Asking the database what "it"
+    // may read now would ask as nobody, be refused, and mark the copy this
+    // device holds not-permitted.
+    if (uid && auth && (auth.currentUser?.uid ?? null) !== uid) return;
     if (!uid || readAccessUid() === uid) return;
     const { unchecked } = await engine.checkAccess();
     // Anything unanswered (a timeout) leaves this account UNCHECKED: nothing
@@ -812,6 +918,7 @@ export async function startOfflineMirror({
     await refreshServing();
   }
   runtime.ensureAccess = ensureAccess;
+  runtime.tickOnce = tickOnce;
 
   // A copy taken by the old pager may be short and still be in the serving
   // hint from the last session. Retire it before anything trusts the hint.
