@@ -531,9 +531,15 @@ export function createSyncEngine({
     if (inFlight.has(leg.name)) return inFlight.get(leg.name);
     // The scope this attempt is made under, for the refusal check below.
     const attemptScope = sessionScope(leg);
-    const attemptFence = await captureFence(leg);
+    // NO await between the in-flight check above and inFlight.set below: two
+    // callers in the same tick (the setup panel's download and a background
+    // pass's repair) would otherwise both pass the check and both download.
+    // The fence is captured INSIDE the attempt, so a failure to capture it is
+    // an ordinary failed attempt and leaves no in-flight entry behind.
     const p = (async () => {
+      let attemptFence = null;
       try {
+        attemptFence = await captureFence(leg);
         const res = await run();
         failures.delete(leg.name);
         return res;
@@ -1620,52 +1626,64 @@ export function createSyncEngine({
       if (!scopeValue) continue;
       if (!inUse() || isBusy()) continue;
       if (inFlight.has(leg.name) || !legGate(leg.name).ok) continue;
-      const marker = await db.getMeta(`${SETUP_META_PREFIX}${leg.name}`);
-      const tag = scopeTag(SCOPABLE_LEGS[leg.name], scopeValue);
-      const st = await getScopedState(leg);
-      const health = await getLegHealth(db, leg.name);
+      // RESERVED at once, before any await: the checks below read the meta
+      // store, and another caller (attemptLeg for this leg) must not slip in
+      // between them and the walk. Replaced by the walk's own promise, and
+      // removed on EVERY way out of this iteration, a `continue` included.
+      let release;
+      const reservation = new Promise((r) => { release = r; });
+      inFlight.set(leg.name, reservation);
+      try {
+        const marker = await db.getMeta(`${SETUP_META_PREFIX}${leg.name}`);
+        const tag = scopeTag(SCOPABLE_LEGS[leg.name], scopeValue);
+        const st = await getScopedState(leg);
+        const health = await getLegHealth(db, leg.name);
 
-      // REALLY REFUSED: one row, every six hours. Answered → the marker goes
-      // and the ordinary repair downloads the copy on the next pass.
-      if (marker?.notPermitted) {
-        if (!(typeof health?.detail === "string" && health.detail.startsWith(SCOPED_READ_REFUSED))) continue;
-        if (now() - (st.probeAt ?? health.at ?? 0) < SCOPED_REFUSED_RETRY_MS) continue;
-        const answer = await probeScoped(leg, scopeValue);
-        if (answer === "answered" && sessionScope(leg) === scopeValue) {
-          await db.setMetaMany({ [scopedStateKey(leg)]: {} }, {
-            deleteKeys: [`${SETUP_META_PREFIX}${leg.name}`, SETUP_DONE_META],
-          });
-          out.push({ leg: leg.name, ok: true, restored: true });
-        } else {
-          await patchScopedState(leg, { probeAt: now() });
+        // REALLY REFUSED: one row, every six hours. Answered → the marker goes
+        // and the ordinary repair downloads the copy on the next pass.
+        if (marker?.notPermitted) {
+          if (!(typeof health?.detail === "string" && health.detail.startsWith(SCOPED_READ_REFUSED))) continue;
+          if (now() - (st.probeAt ?? health.at ?? 0) < SCOPED_REFUSED_RETRY_MS) continue;
+          const answer = await probeScoped(leg, scopeValue);
+          if (answer === "answered" && sessionScope(leg) === scopeValue) {
+            await db.setMetaMany({ [scopedStateKey(leg)]: {} }, {
+              deleteKeys: [`${SETUP_META_PREFIX}${leg.name}`, SETUP_DONE_META],
+            });
+            out.push({ leg: leg.name, ok: true, restored: true });
+          } else {
+            await patchScopedState(leg, { probeAt: now() });
+          }
+          continue;
         }
-        continue;
-      }
 
-      // Only a copy that is set up, for THIS scope, and vouched for. Anything
-      // else is the ordinary download's business (repairOneLeg).
-      if (!marker || marker.scope !== tag || !Number.isFinite(marker.at)) continue;
-      if (!vouchingRecord(health)) continue;
-      const due = st.dirty === true || now() - marker.at >= SCOPED_REWALK_MS + rewalkJitterMs;
-      if (!due) continue;
-      // A missed change is owed ONE attempt whatever back-off is running: a
-      // day's wait after two short walks must not also be a day in which an
-      // order's change is not shown.
-      const owedForMiss = st.dirty === true && st.dirtyTried !== true;
-      if ((st.notBefore ?? 0) > now() && !owedForMiss) continue;
-      // Within a day of a failed walk that spent a slot, the retry spends none.
-      const needSlot = !(Number.isFinite(st.failSlotAt) && now() - st.failSlotAt < SCOPED_REWALK_LONG_RETRY_MS);
-      // Out of downloads for today: not an error, simply not today.
-      if (needSlot && downloadLedger.remaining(leg.name) <= 0) {
-        await patchScopedState(leg, { notBefore: now() + SCOPED_REWALK_RETRY_MS });
-        continue;
-      }
-      // The owed walk is spent only now that a walk is really going to start.
-      if (owedForMiss) await patchScopedState(leg, { dirtyTried: true });
+        // Only a copy that is set up, for THIS scope, and vouched for. Anything
+        // else is the ordinary download's business (repairOneLeg).
+        if (!marker || marker.scope !== tag || !Number.isFinite(marker.at)) continue;
+        if (!vouchingRecord(health)) continue;
+        const due = st.dirty === true || now() - marker.at >= SCOPED_REWALK_MS + rewalkJitterMs;
+        if (!due) continue;
+        // A missed change is owed ONE attempt whatever back-off is running: a
+        // day's wait after two short walks must not also be a day in which an
+        // order's change is not shown.
+        const owedForMiss = st.dirty === true && st.dirtyTried !== true;
+        if ((st.notBefore ?? 0) > now() && !owedForMiss) continue;
+        // Within a day of a failed walk that spent a slot, the retry spends none.
+        const needSlot = !(Number.isFinite(st.failSlotAt) && now() - st.failSlotAt < SCOPED_REWALK_LONG_RETRY_MS);
+        // Out of downloads for today: not an error, simply not today.
+        if (needSlot && downloadLedger.remaining(leg.name) <= 0) {
+          await patchScopedState(leg, { notBefore: now() + SCOPED_REWALK_RETRY_MS });
+          continue;
+        }
+        // The owed walk is spent only now that a walk is really going to start.
+        if (owedForMiss) await patchScopedState(leg, { dirtyTried: true });
 
-      const p = rewalkOneScopedLeg(leg, scopeValue, tag, st, needSlot).finally(() => { inFlight.delete(leg.name); });
-      inFlight.set(leg.name, p);
-      out.push({ leg: leg.name, ...(await p) });
+        const p = rewalkOneScopedLeg(leg, scopeValue, tag, st, needSlot).finally(() => { inFlight.delete(leg.name); });
+        inFlight.set(leg.name, p);
+        out.push({ leg: leg.name, ...(await p) });
+      } finally {
+        if (inFlight.get(leg.name) === reservation) inFlight.delete(leg.name);
+        release();
+      }
     }
     return out;
   }
@@ -1982,8 +2000,11 @@ export function createSyncEngine({
           [`${SETUP_META_PREFIX}${leg.name}`]: { at, rows, pager: pagerStamp(tag), scope: tag, rewalkedAt: at },
         }),
       });
-      // A row left alone only because the cursor moved leaves the walk owed.
-      return { complete: !overflowStands && cursorSkipped === 0, rows: count, replayed: applied };
+      // A row left alone only because the cursor moved leaves the walk owed —
+      // and spends the once-a-day allowance exactly as an overflow does, so a
+      // shop whose other tab keeps winning is not walked again and again.
+      const skippedStands = cursorSkipped > 0 && !overflowStands ? await markOverflow(leg) : false;
+      return { complete: !overflowStands && !skippedStands, rows: count, replayed: applied };
     } catch (err) {
       // A fenced write: the copy is another account's now and its state was
       // cleared with it. Any other failure leaves the owed walk standing.

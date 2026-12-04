@@ -2164,3 +2164,59 @@ describe("a replay cannot resurrect an order a newer feed delete removed", () =>
     expect(await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`)).toEqual({});
   });
 });
+
+// ─── ROUND NINE (final review) ───────────────────────────────────────────────
+describe("two callers in the same tick never run the same leg twice", () => {
+  test("two setups fired together download the shop's orders ONCE", async () => {
+    const db = await freshMirrorDb();
+    const w = world({ orders: book(30) });
+    const e = engineFor(db, w, clock(START), SHOP);
+    await e.applyLegScopes();
+    await Promise.all([e.runSetup(), e.runSetup()]);
+    expect(scopedWalkStarts(w)).toBe(1);
+    expect((await heldIds(db)).length).toBe(30);
+  });
+
+  test("an attempt whose fence cannot be captured fails like any other and leaves nothing in flight", async () => {
+    const db = await freshMirrorDb();
+    const w = world({ orders: book(30) });
+    const e = engineFor(db, w, clock(START), SHOP);
+    await e.applyLegScopes();
+    const real = db.getMeta.bind(db);
+    let broke = true;
+    db.getMeta = async (k) => { if (broke && k === `${LEG_SCOPE_META_PREFIX}orders`) throw new Error("disk"); return real(k); };
+    await e.runSetup().catch(() => {});
+    expect((await heldIds(db)).length).toBe(0);
+    broke = false;
+    db.getMeta = real;
+    await e.runPass();                                          // a later attempt is not blocked by a stale in-flight entry
+    await e.runPass();
+    expect((await e.setupState()).legs.find((l) => l.leg === "orders")).toBeTruthy();
+  });
+
+  test("two passes fired together walk a due copy ONCE", async () => {
+    const { w, c, e } = await shopTablet({ ticking: true });
+    c.advance(31 * HOUR);
+    const starts = scopedWalkStarts(w);
+    await Promise.all([e.runPass(), e.runPass()]);
+    expect(scopedWalkStarts(w)).toBe(starts + 1);
+  });
+
+  test("a cursor-skipped replay spends the once-a-day overflow allowance", async () => {
+    const { db, w, c, e } = await shopTablet({ ticking: true });
+    c.advance(31 * HOUR);
+    const real = w.adapter.readScopedKeyPage;
+    let done = false;
+    w.adapter.readScopedKeyPage = async (path, field, value, opts) => {
+      const page = await real(path, field, value, opts);
+      if (!done && opts?.limit > 1) { done = true; change(w, "KKK", { id: "KKK", destShop: SHOP }, c.now()); }
+      return page;
+    };
+    const realRow = w.adapter.readScopedRow;
+    w.adapter.readScopedRow = async (...a) => { const v = await realRow(...a); await db.setMeta(FEED_CURSOR_META, "zzzzzzzzzzzzzzzzzzzz"); return v; };
+    await e.runPass();
+    const st = await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`);
+    expect(st.dirty).toBe(true);
+    expect(Number.isFinite(st.replayOverflowAt)).toBe(true);
+  });
+});
