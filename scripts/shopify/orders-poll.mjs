@@ -109,7 +109,7 @@ if (COMMIT && !mailSender()) console.error("⚠ NO MAIL SENDER (CARD_RECON_IMAP_
 
 // Standing refunds on orders not delivered yet (Jamie's state is 'shipped' from the booking on), from Jamie's refund list. Read only; nothing when it is not on this machine.
 async function refundCases() {
-  if (!existsSync(JIMMY_DB)) return [];
+  if (!existsSync(JIMMY_DB)) return Object.assign([], { partial: true });
   const { DatabaseSync } = await import("node:sqlite");
   const db = new DatabaseSync(JIMMY_DB, { readOnly: true });
   try {
