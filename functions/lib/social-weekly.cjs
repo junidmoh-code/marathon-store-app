@@ -1,95 +1,71 @@
-// ── THE WEEKLY MODEL-PHOTO PLAN: 5 FEED + 5 STORIES, NO NEW PICTURE ──────────
-// Junid, 4 Dec 2026: five feed posts at 18:30 and five stories at 12:30 a week,
-// on Monday, Tuesday, Thursday, Friday and Saturday, with the model photos, and
-// NO paid per-image generation (generation is never automatic: AUTO_IMAGE_GENERATION).
-//
-// So this makes nothing. It re-uses pictures already paid for: a POSTED feed
-// post whose record still carries both its 4:5 feed art and its 9:16 story art
-// (every generated single does). Each pick must still be live on the website
-// and in stock (checked by the caller through loadCandidatesByPid), and not
-// posted or queued within RECENT_DAYS. Caption and link come from the LIVE
-// product, never from the old post: an old caption can carry a stale name.
-// PRICE GATE: the art has the name and price DRAWN INTO the picture, so a source is
-// reusable only if its record stored the price it was drawn with (products[0].retailPrice)
-// and that equals the live price now. Records made before this gate carry no price and
-// are never reused: better no post than a wrong price on a public picture.
-// Pure — no clock, no database.
+// ── WEEKLY SOCIAL FROM THE EXISTING GENERATED PHOTOS (no new generation) ─────
+// Junid, 4 Dec 2026: 5 feed posts at 18:30 and 5 stories at 12:30 a week (Mon, Tue, Thu, Fri, Sat),
+// using generated photos that already exist; never a picture with a price drawn in; the CURRENT
+// WEBSITE price goes in the caption, read live at posting time; no live price = no post.
+// Photos: new_arrivals/items/{pid}/generatedUrl for status "done" — studio shots, no text, no price.
+// The job runs 5 minutes before each slot, reads the storefront price then, writes ONE approved
+// post due at the slot. Pure helpers here; the script does the I/O.
 "use strict";
 
 const SAST_OFFSET_MS = 2 * 60 * 60 * 1000;
-const DAY_MS = 86400000;
-const POST_DAYS = [1, 2, 4, 5, 6];        // Mon Tue Thu Fri Sat (getUTCDay)
-const FEED_AT = { h: 18, m: 30 };
-const STORY_AT = { h: 12, m: 30 };
-const RECENT_DAYS = 21;
-const GENERATED_BY = "weekly-model-plan";
+const POST_DAYS = [1, 2, 4, 5, 6];                // Mon Tue Thu Fri Sat (getUTCDay)
+const SLOT = { story: { h: 12, m: 30 }, feed: { h: 18, m: 30 } };
+const GENERATED_BY = "weekly-photos";
 
-/** Slots strictly after fromMs: [{ day: "2026-12-07", feedAt, storyAt }] — `count` of them. */
-function weekSlots(fromMs, count = 5) {
-  const out = [];
-  const startDay = Math.floor((fromMs + SAST_OFFSET_MS) / DAY_MS);
-  for (let d = 0; d < 400 && out.length < count; d++) {
-    const dayIndex = startDay + d;
-    const midnight = dayIndex * DAY_MS - SAST_OFFSET_MS;
-    if (!POST_DAYS.includes(new Date(midnight + SAST_OFFSET_MS).getUTCDay())) continue;
-    const feedAt = midnight + (FEED_AT.h * 60 + FEED_AT.m) * 60000;
-    const storyAt = midnight + (STORY_AT.h * 60 + STORY_AT.m) * 60000;
-    if (storyAt <= fromMs) continue;                    // a slot already gone is never back-dated
-    out.push({ day: new Date(midnight + SAST_OFFSET_MS).toISOString().slice(0, 10), feedAt, storyAt });
-  }
-  return out;
+/** SAST calendar day "YYYY-MM-DD" and weekday of an instant. */
+function sastDay(ms) { const d = new Date(ms + SAST_OFFSET_MS); return { day: d.toISOString().slice(0, 10), dow: d.getUTCDay() }; }
+
+/** The slot this run is for: format + epoch ms, or null when today is no posting day / nothing within 20 min ahead. */
+function dueSlot(nowMs, format) {
+  const { day, dow } = sastDay(nowMs);
+  if (!POST_DAYS.includes(dow)) return null;
+  const s = SLOT[format]; if (!s) return null;
+  const at = Date.parse(`${day}T${String(s.h).padStart(2, "0")}:${String(s.m).padStart(2, "0")}:00+02:00`);
+  if (at < nowMs - 5 * 60000 || at > nowMs + 20 * 60000) return null;   // a late run is not back-dated past 5 min
+  return { day, format, at, key: `${day}-${format}` };
 }
 
-/** A reusable model photo from an old posted feed record, or null. */
-function sourceFrom(postId, rec) {
-  if (!rec || rec.format !== "feed" || rec.status !== "posted" || rec.kind !== "single") return null;
-  const feed = rec.artwork && rec.artwork.feed && rec.artwork.feed.url;
-  const story = rec.artwork && rec.artwork.story && rec.artwork.story.url;
-  const prods = Array.isArray(rec.products) ? rec.products : [];
-  if (!feed || !story || prods.length !== 1 || !prods[0].pid) return null;
-  const drawnPrice = Number(prods[0].retailPrice);
-  if (!Number.isFinite(drawnPrice) || drawnPrice <= 0) return null;
-  return { postId, pid: prods[0].pid, drawnPrice, slot: prods[0].slot || null, feedUrl: feed, storyUrl: story, postedAt: Number(rec.postedAt) || 0 };
+/** Live storefront price from a /products/{handle}.js body (cents, integers): { from, to } in rand over AVAILABLE
+ *  variants, floored (never above the real price); null if none. Caption says "from" when they differ. */
+function livePriceRand(body) {
+  const r = livePriceRange(body); return r ? r.from : null;
+}
+function livePriceRange(body) {
+  if (!body || !Array.isArray(body.variants) || body.available === false) return null;
+  const ok = body.variants.filter((v) => v && v.available !== false && Number.isFinite(Number(v.price)) && Number(v.price) > 0);
+  if (!ok.length) return null;
+  const c = ok.map((v) => Number(v.price));
+  return { from: Math.floor(Math.min(...c) / 100), to: Math.floor(Math.max(...c) / 100) };
 }
 
-/**
- * Pick one source per slot. `sources` newest-first or any order (sorted here, oldest-used first);
- * `live` = Map pid → candidate from buildCandidates (absent = not live / not in stock);
- * `busy` = Map pid → latest ms it was posted or is scheduled. Same pid never twice in one plan.
- */
-function pickSources(sources, live, busy, slots, nowMs) {
-  const eligible = [];
-  const seen = new Set();
-  for (const s of sources) {
-    if (!s || seen.has(s.pid) || !live.has(s.pid)) continue;
-    if (Number(live.get(s.pid).retailPrice) !== s.drawnPrice) continue;   // price changed since the art was drawn
-    const last = Math.max(busy.get(s.pid) || 0, s.postedAt);
-    if (nowMs - last < RECENT_DAYS * DAY_MS) continue;
-    seen.add(s.pid);
-    eligible.push({ ...s, last });
-  }
-  eligible.sort((a, b) => a.last - b.last);              // the one not seen for longest first
-  return slots.map((slot, i) => (eligible[i] ? { slot, source: eligible[i] } : null)).filter(Boolean);
+const rand = (n) => `R${Number(n).toLocaleString("en-ZA").replace(/\s/g, ",")}`;
+
+/** The caption names the LIVE storefront title (internal product names are not for customers) and the live price. */
+function captionFor(title, price, to) {
+  const t = String(title || "").trim();
+  return to && to > price ? `${t} — from ${rand(price)} online now.` : `${t} — ${rand(price)} online now.`;
 }
 
-function captionFor(cand) {
-  return `${cand.displayName || cand.name} — online now.`;
+/** Next photo: unused, a category different from the last post's, deterministic order by pid. */
+function pickNext(photos, used, lastCat, liveOk) {
+  const pool = photos.filter((p) => !used.has(p.pid) && liveOk(p.pid));
+  if (!pool.length) return null;
+  pool.sort((a, b) => (a.pid < b.pid ? -1 : 1));
+  return pool.find((p) => p.cat !== lastCat) || pool[0];
 }
 
-/** The two approved queue records for one pick (feed, story). No price, no model call. */
-function buildRecords({ slot, source }, cand, nowMs) {
-  const base = {
-    kind: "single", engine: "reuse", style: "house", generatedBy: GENERATED_BY, costUSD: 0,
-    link: cand.link,
-    platforms: { facebook: true, instagram: true, tiktok: false },
-    products: [{ pid: source.pid, ...(source.slot ? { slot: source.slot } : {}), displayName: cand.displayName, handle: cand.handle, name: cand.name }],
-    status: "approved", createdAt: nowMs, reusedFrom: source.postId, captionSource: "template",
-    caption: captionFor(cand),
+function buildRecord({ format, at, photo, cand, price, priceTo, title, imageUrl, nowMs }) {
+  return {
+    format, kind: "single", engine: "reuse", style: "studio", generatedBy: GENERATED_BY, costUSD: 0,
+    status: "approved", createdAt: nowMs, scheduledAt: at, captionSource: "template", caption: captionFor(title, price, priceTo),
+    link: cand.link, platforms: { facebook: true, instagram: true, tiktok: false },
+    media: [{ type: "image", url: imageUrl }],
+    products: [{ pid: photo.pid, name: cand.name, displayName: cand.displayName, handle: cand.handle }],
+    weekly: { sourcePhoto: photo.url, priceRand: price, priceToRand: priceTo || price, priceReadAt: nowMs },
   };
-  return [
-    { ...base, format: "feed", twinRole: "weekly-feed", scheduledAt: slot.feedAt, media: [{ type: "image", url: source.feedUrl }], artwork: { feed: { url: source.feedUrl } } },
-    { ...base, format: "story", twinRole: "weekly-story", scheduledAt: slot.storyAt, media: [{ type: "image", url: source.storyUrl }], artwork: { story: { url: source.storyUrl } } },
-  ];
 }
 
-module.exports = { POST_DAYS, FEED_AT, STORY_AT, RECENT_DAYS, GENERATED_BY, weekSlots, sourceFrom, pickSources, buildRecords, captionFor };
+/** Storefront title from the same /products/{handle}.js body; null when absent. */
+const liveTitle = (body) => (body && typeof body.title === "string" && body.title.trim() ? body.title.trim() : null);
+
+module.exports = { livePriceRange, liveTitle, POST_DAYS, SLOT, GENERATED_BY, sastDay, dueSlot, livePriceRand, rand, captionFor, pickNext, buildRecord };
