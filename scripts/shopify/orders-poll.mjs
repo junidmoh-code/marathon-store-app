@@ -25,7 +25,7 @@ import { serverNowMs } from "./publishNode.mjs";
 import { runOrdersPoll } from "./onlineOrders/poll.mjs";
 import { recordingDb } from "./onlineOrders/recordingDb.mjs";
 import { heldMailSender } from "../lib/quietHeld.mjs";
-import { REFUND_ACTIVE } from "../shipping/stopCancelled.mjs";
+import { REFUND_ACTIVE, wholeCancels } from "../shipping/stopCancelled.mjs";
 
 const COMMIT = process.argv.includes("--commit");
 // Dry run only: --pretend-go-live=2026-10-20T00:00:00Z shows how orders from
@@ -113,13 +113,18 @@ async function refundCases() {
   const { DatabaseSync } = await import("node:sqlite");
   const db = new DatabaseSync(JIMMY_DB, { readOnly: true });
   try {
-    return db.prepare(`SELECT c.order_key orderKey, c.line_index lineIndex, c.amount_cents amountCents, COALESCE(c.quote_at, c.created_at) askedAt, c.dossier FROM jamie_refund_cases c
+    // Whole-order cancels in the chat, the last 60 days of Jamie's refund log.
+    const log = db.prepare("SELECT case_id, at, event, detail FROM jamie_refund_log WHERE at > ? AND case_id LIKE 'R-%' ORDER BY at, id").all(Date.now() - 60 * 86400e3)
+      .map((r) => ({ n: /^R-(\d+)-/.exec(r.case_id)?.[1], at: r.at, event: r.event, detail: r.detail })).filter((r) => r.n);
+    const keys = db.prepare("SELECT order_key k FROM jimmy_orders WHERE order_number = ? AND state <> 'delivered'");
+    const whole = [...wholeCancels(log)].flatMap(([n, at]) => keys.all(n).map(({ k }) => ({ orderKey: k, wholeCancel: true, askedAt: at })));
+    return whole.concat(db.prepare(`SELECT c.order_key orderKey, c.line_index lineIndex, c.amount_cents amountCents, COALESCE(c.quote_at, c.created_at) askedAt, c.dossier FROM jamie_refund_cases c
       JOIN jimmy_orders o ON o.order_key = c.order_key WHERE c.choice = 'refund' AND o.state <> 'delivered' AND c.state IN (${REFUND_ACTIVE.map(() => "?").join(", ")})`)
       .all(...REFUND_ACTIVE).map(({ dossier, ...c }) => {
         let s = null;
         try { s = JSON.parse(dossier || "{}")?.shopify; } catch { /* not readable: an order-level refund then never counts */ }
         return { ...c, itemsPaidCents: s ? (Number(s.receivedCents) || 0) - (Number(s.shippingCents) || 0) : 0 };
-      });
+      }));
   } finally { db.close(); }
 }
 

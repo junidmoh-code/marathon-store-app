@@ -1,6 +1,6 @@
 // A cancelled order's waybill is cancelled at once (#2275, 4 Dec 2026) — fakes only, never the network.
 import { describe, it, expect } from "vitest";
-import { liveWaybills, parcelLines, refundCoversParcel, refundStops, waybillState, workStops, LOST_MS, MAX_TRIES, REFUND_RULE_FROM } from "./stopCancelled.mjs";
+import { liveWaybills, parcelLines, refundCoversParcel, refundStops, waybillState, wholeCancels, workStops, LOST_MS, MAX_TRIES, REFUND_RULE_FROM } from "./stopCancelled.mjs";
 import { fakeDb } from "./fakeDb.testutil.mjs";
 
 const PATH = "online_orders_meta/waybillStops";
@@ -105,6 +105,26 @@ describe("workStops", () => {
     for (let i = 1; i < MAX_TRIES; i++) { expect(r.mails).toHaveLength(0); await r.tick(); }
     expect(r.mails).toHaveLength(1);
     expect(r.db.root.online_orders[1]).toMatchObject({ fulfilState: "courier_hold", shipping: { stop: { state: "failed" } } });
+  });
+});
+
+describe("a whole-order cancel in the chat (wholeCancels)", () => {
+  const req = (item, choice = "refund") => ["requested", JSON.stringify({ choice, item })];
+  const whole = req("The whole order: both pairs of shoes and the NY cap blue");
+  const log = (...ev) => [...wholeCancels(ev.map(([event, detail], i) => ({ n: "2275", at: i + 1, event, detail }))).entries()];
+  it("#2275: cancelled, its case replaced by item cases, asked again, a refund still due", () => {
+    expect(log(["due", "R1380"], ["superseded", "replaced by the line's own case"], whole, ["due", "R600"])).toEqual([["2275", 3]]);
+  });
+  it("never an order that is meant to ship", () => {
+    expect(log(whole)).toEqual([]); // #2473: asked, nothing judged due
+    expect(log(whole, ["due", "R180"], req("Nike cap black, send the rest", "credit"))).toEqual([]); // #2809: "just send the orders"
+    expect(log(whole, ["due", "R1"], ["superseded", "The newest decision wins"])).toEqual([]);
+    expect(log(whole, ["due", "R1"], ["declined", "not refunded"])).toEqual([]); // #2771
+    expect(log(whole, ["due", "R1"], ["none", "nothing owed"])).toEqual([]);
+    expect(log(req("Adidas Samba size 5"), ["due", "R600"])).toEqual([]);
+  });
+  it("covers the whole parcel", () => {
+    expect(refundCoversParcel(ORDER({ packedLines: [true, true] }), [{ orderKey: "1", wholeCancel: true }])).toBe(true);
   });
 });
 

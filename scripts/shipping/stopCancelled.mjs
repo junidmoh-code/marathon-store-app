@@ -1,9 +1,10 @@
 // ── A CANCELLED ORDER'S WAYBILL IS CANCELLED AT ONCE (Junid, 4 Dec 2026, #2275) ──
 // #2275 was cancelled, packed anyway, and its booking stayed live: the courier collected it hours later.
 //
-// Two things put an order on the stop queue, online_orders_meta/waybillStops/{id} = { why, at, askedAt?, tries? }:
+// Three things put an order on the stop queue, online_orders_meta/waybillStops/{id} = { why, at, askedAt?, tries? }:
 //   · it is cancelled on Shopify after it was packed (poll.mjs cancelOrder);
-//   · the refund list gives back everything in its parcel (refundStops, read from Jamie's database).
+//   · the refund list gives back everything in its parcel (refundStops, read from Jamie's database);
+//   · the customer cancelled the whole order in the chat and Jamie's refund log says so (wholeCancels: #2275 itself).
 // The same tick then, under the ship lock:
 //   1. sets the courier hold, so the till says "do not hand to the courier" and nothing books it again;
 //   2. not collected → every waybill on it is cancelled (cancelShipment, charges reversed);
@@ -12,7 +13,7 @@
 // NEVER an order that is meant to ship: a store credit (given, stripped or held) is not a cancellation, and neither is a
 // refund for some of the parcel. An order is stopped ONCE (shipping/stop): sent again on purpose afterwards (hold lifted,
 // rebook-locker.mjs), it is left alone.
-// NOT COVERED: a customer who cancels only in the chat, with nothing recorded on Shopify or the refund list.
+// NOT COVERED: a customer who cancels in the chat and Jamie records nothing, or no refund is judged due.
 import { holdOrder } from "../shopify/onlineOrders/courierHold.mjs";
 import { cancelShipment, readLive } from "./bookShipment.mjs";
 
@@ -32,10 +33,34 @@ export function parcelLines(order) {
   return ticked.length ? ticked : list(order?.lines).filter(([, l]) => !OFF_LINE.has(String(l.source?.status || ""))).map(([i]) => i);
 }
 
+/**
+ * Orders whose customer cancelled everything in the chat, from Jamie's refund log ({ n, at, event, detail }, oldest first).
+ * Their NEWEST recorded request is a refund of the whole order, a refund was judged due AFTER it, and nothing later took it
+ * back: a decline, a settlement, a credit taken, another choice ("superseded", except the mechanical one that lost #2275's
+ * third item). A request alone is not enough: #2473 has one and ships. → Map n → when they asked. Pure.
+ */
+const TAKEN_BACK = new Set(["declined", "settled", "settled_by_junid", "settled_credit", "credit_accepted", "shopify_credit", "done", "paid_recorded"]);
+export function wholeCancels(rows) {
+  const open = new Map();
+  for (const { n, at, event, detail } of rows) {
+    if (event === "requested") {
+      let d = null;
+      try { d = JSON.parse(detail); } catch { /* not readable: not a cancel */ }
+      open.delete(n);
+      if (d?.choice === "refund" && /^(the )?(whole|entire|full) order\b/i.test(String(d.item || ""))) open.set(n, { at, due: false });
+    } else if (!open.has(n)) continue;
+    else if (event === "due") open.get(n).due = true;
+    else if (event === "none") open.get(n).due = false; // judged again: nothing owed
+    else if (TAKEN_BACK.has(event) || (event === "superseded" && !/replaced by the line/i.test(String(detail)))) open.delete(n);
+  }
+  return new Map([...open].filter(([, v]) => v.due).map(([n, v]) => [n, v.at]));
+}
+
 /** Do the standing refunds give back everything in the parcel? cases: [{ lineIndex | null, amountCents, itemsPaidCents }]. Pure. */
 export function refundCoversParcel(order, cases) {
   const going = parcelLines(order);
   if (!going.length) return false;
+  if (cases.some((c) => c.wholeCancel)) return true;
   // An order-level refund counts only when it is for everything the customer paid for the items (#2374: one item's refund was filed for the order).
   if (cases.some((c) => c.lineIndex == null && Number(c.itemsPaidCents) > 0 && Number(c.amountCents) >= Number(c.itemsPaidCents))) return true;
   return going.every((i) => cases.some((c) => c.lineIndex === i));
@@ -66,7 +91,7 @@ export async function refundStops({ db, get, path, cases, now }) {
     const order = await get(`online_orders/${id}`);
     if (order?.status !== "packed" || order.shipping?.stop || !liveWaybills(order).length || !refundCoversParcel(order, mine)) continue;
     if (!(Number(order.shipping.bookedAt) >= REFUND_RULE_FROM)) continue;
-    await requestStop(db, path, id, "everything in its parcel is being refunded", now, Math.max(...mine.map((c) => Number(c.askedAt) || 0)));
+    await requestStop(db, path, id, mine.some((c) => c.wholeCancel) ? "the customer cancelled the whole order" : "everything in its parcel is being refunded", now, Math.max(...mine.map((c) => Number(c.askedAt) || 0)));
   }
 }
 
