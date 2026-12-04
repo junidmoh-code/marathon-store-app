@@ -12,6 +12,7 @@ import { reconcileOrder, runReconcile, shipmentsOf } from "./reconcile.mjs";
 import { adjustmentLines } from "./courier-recon.mjs";
 import { DEFAULT_SHIPPING_CONFIG } from "../../src/shipping/shippingConfig.js";
 import { fakeDb } from "./fakeDb.testutil.mjs";
+import { doorKey } from "./addressCheck.mjs";
 import doorCpt from "./fixtures/rates-door-capetown.json";
 
 const CONTACT = { name: "The Marathon", mobile_number: "0310000000", email: "" };
@@ -240,6 +241,28 @@ describe("deliveryMode \"door\" restores door-to-door exactly", () => {
     const none = risky(fakeClient({ points: [] }));
     await bookShipment(ORDER(), deps(db(true, { deliveryMode: "door" }), none));
     expect(none.of("createShipment")[0]).not.toHaveProperty("delivery_pickup_point_id");
+  });
+
+  it("a door delivery to this address failed before: the nearest locker, however the suburb was typed; other addresses: the door", async () => {
+    const failed = (address) => ({ shipping_recon: { doorFailed: { [doorKey(address)]: { at: 1, attempts: 1 } } } });
+    const same = { street: "12 Carmichael street", suburb: "Ventersdorp Central", city: "", zip: "2710" };
+    const res = await bookShipment(ORDER(), deps(db(true, { deliveryMode: "door" }, failed(same)), fakeClient()));
+    expect(res).toMatchObject({ deliveryMode: "locker", lockerFallback: { kind: "door_failed" } });
+    const other = fakeClient();
+    await bookShipment(ORDER(), deps(db(true, { deliveryMode: "door" }, failed({ ...same, street: "14 Carmichael Street" })), other));
+    expect(other.of("createShipment")[0]).not.toHaveProperty("delivery_pickup_point_id");
+    expect(doorKey({ street: "", zip: "2710" })).toBe(null);
+  });
+
+  it("the courier job records a door delivery that failed, never a locker's", async () => {
+    const pass = async (over) => {
+      const order = ORDER({ shipping: { ...ORDER().shipping, provider: "courier_guy", waybill: "W1", bookedAt: NOW - 86400e3, ...over } });
+      const d = fakeDb({ online_orders: { 1001: order }, shipping_recon: { seededAt: 1, open: { 1001: 1 } } });
+      await runReconcile({ db: d, client: { getShipments: async (q) => ({ shipments: q.tracking_reference ? [{ short_tracking_reference: "W1", status: "in-transit", failed_delivery_attempts: 1 }] : [] }) }, sendJunid: async () => true, now: NOW });
+      return Object.keys(d.root.shipping_recon.doorFailed ?? {});
+    };
+    expect(await pass({})).toEqual([doorKey(ORDER().shipping.address)]);
+    expect(await pass({ deliveryLocker: { id: "CG1" } })).toEqual([]);
   });
 
   it("no door and no locker near: refused as before; a rate lookup that FAILED never becomes a locker", async () => {

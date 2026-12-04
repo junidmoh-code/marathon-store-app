@@ -35,6 +35,7 @@
 // R249.60 at 18:40). The shipment's `rate` is that final amount: for every
 // one of the 221 bookings audited (docs/courier-rate-audit.md) it equals the
 // net of the account's billing transactions for that shipment.
+import { doorKey } from "./addressCheck.mjs";
 import { calibrationFactor, parcelClass, CALIBRATION_MIN } from "../../src/shipping/estimateParcel.js";
 
 export const RECON_PATH = "shipping_recon";
@@ -271,6 +272,9 @@ export async function runReconcile({ db, client, sendJunid, now = Date.now(), lo
         const res = await client.getShipments({ tracking_reference: m.ref });
         // Exactly this waybill, never "the first one TCG listed".
         const shipment = (res?.shipments ?? []).find((x) => x.short_tracking_reference === m.ref || x.custom_tracking_reference === m.ref);
+        // A door delivery that failed: the next parcel to that door goes to a locker (Junid, 4 Dec 2026).
+        const door = !s.deliveryLocker && Number(shipment?.failed_delivery_attempts) > 0 ? doorKey(s.address) : null;
+        if (door) await db.ref(`${RECON_PATH}/doorFailed/${door}`).set({ at: Date.parse(shipment.last_failed_delivery_time) || now, attempts: Number(shipment.failed_delivery_attempts), orderId: id });
         const view = m.quoted === null ? order
           : { shipping: { ...s, waybill: m.waybill, cost: m.cost, priced: { ...(s.priced ?? {}), quoted: m.quoted }, parcel: { ...(s.parcel ?? {}), parcels: [s.parcel?.parcels?.[m.index] ?? s.parcel?.parcels?.[0]].filter(Boolean) } } };
         const r = shipment ? reconcileOrder(id, view, shipment, now) : null;

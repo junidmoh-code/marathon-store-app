@@ -87,6 +87,7 @@ import { quoteParcel, tcgParcels, lockerCollection } from "./quote.mjs";
 import { fileLogger } from "./courier-client.mjs";
 import { planLockerDelivery, lockerAddressPayload } from "./lockerDelivery.mjs";
 import { addressGate, lockerGate, raiseHold } from "./addressHold.mjs";
+import { doorKey } from "./addressCheck.mjs";
 
 export const LIVE_PATH = "config/shipping/live";
 
@@ -240,7 +241,8 @@ export async function planShipment(order, { db, client, products = null, geocode
   // marks the address high risk (its own "High risk" surcharge in the price answer). No locker in the customer's own area: the
   // door's plan stands, as before.
   const why = door.doorRefused ? { kind: "door_refused", reason: door.reason }
-    : door.ok && highRisk(door.chosen?.rate) ? { kind: "high_risk", reason: "Courier Guy marks this address high risk" } : null;
+    : door.ok && highRisk(door.chosen?.rate) ? { kind: "high_risk", reason: "Courier Guy marks this address high risk" }
+      : door.ok && (await doorFailedBefore(db, order)) ? { kind: "door_failed", reason: "a door delivery to this address failed before" } : null;
   if (!why) return door;
   // A refused door has no price: not asked for again.
   const lockerCfg = door.doorRefused ? { ...cfg, locker: { ...cfg.locker, doorQuote: false } } : cfg;
@@ -297,6 +299,13 @@ export async function planShipment(order, { db, client, products = null, geocode
     };
     return { ok: true, payload, parcel, chosen, quoted, ref, liveBlockers, overCeiling, quotes: quoteList(quoted) };
   }
+}
+
+/** Did a door delivery to this order's address fail before (reconcile.mjs records it)? Not read: no, the door as before. */
+async function doorFailedBefore(db, order) {
+  const key = doorKey(order?.shipping?.address ?? {});
+  if (!key) return false;
+  return db.ref(`shipping_recon/doorFailed/${key}`).get().then((s) => s.exists(), () => false);
 }
 
 /** Does Courier Guy charge its "High risk" surcharge for this rate? Pure. */
