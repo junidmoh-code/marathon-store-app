@@ -38,6 +38,7 @@
 //     query on a 10-minute cadence (ATTENTION_SWEEP_MS) for everything else.
 // What a tick detects, holds, raises, ships and mails is unchanged; the one
 // timing difference is spelled out at ATTENTION_SWEEP_MS.
+import { COURIER_HOLD, isHeld } from "./courierHold.mjs";
 import { hostname } from "node:os";
 import { PUBLISH_PATH, SYNC_PATH, storeNode, STORE, IS_MARATHON, STORES } from "../storeConfig.mjs";
 import {
@@ -1347,6 +1348,8 @@ async function shipOrder(ctx, id, order) {
   const { db, now, log } = ctx;
   ctx.touched?.add(id);
   if (order?.status !== ORDER_STATUS.PACKED || order.fulfilState !== "pending") return;
+  // STOPPED (courierHold.mjs): whatever put it back to pending, no courier and no Shopify while the hold is on.
+  if (isHeld(order)) { await db.ref(`${ONLINE_ORDERS_PATH}/${id}/fulfilState`).set(COURIER_HOLD); return; }
   // A RETURN-ONLY collection (store credit / refund instead of a replacement) NEVER ships: nothing goes out. A record
   // that got packed anyway is an anomaly a person must see (the Pack sold the returning item): no courier, no Shopify,
   // the order flagged "Packed, courier not booked" with the reason. The POS Retry re-checks it and is refused again.
