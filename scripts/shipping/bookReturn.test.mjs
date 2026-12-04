@@ -356,3 +356,23 @@ describe("no locker for the return → a door collection from the customer's add
     expect(d.root.online_orders[KEY].returnShipping).not.toHaveProperty("collection");
   });
 });
+
+describe("underwear is never booked for return (Junid, 4 Dec 2026)", () => {
+  const line = { pid: "p1", category: "Clothing", title: "Jersey", size: "M", qty: 1 };
+  it.each([
+    [{ lines: [{ ...line, exchangeFor: "Lacoste underwear size M from #1793" }] }],
+    [{ lines: [{ ...line, title: "Calvin Klein boxer briefs", returnOnly: true }] }],
+    [{ exchange: { paidAt: 1793333411004, contactPhone: "27600000000", returningAlso: ["Versace Men's Underwear (size L)"] } }],
+  ])("refused, nothing created", async (over) => {
+    const client = fakeClient();
+    const r = await bookReturn(KEY, { db: db({ exchange: EXCHANGE(over) }), client, geocoder, log: () => {}, now: () => 1 });
+    expect(r).toMatchObject({ skipped: true, refused: true });
+    expect(r.reason).toMatch(/underwear/);
+    expect(client.creates()).toHaveLength(0);
+  });
+  it("underwear as the replacement does not stop the return of something else", async () => {
+    const client = fakeClient();
+    const r = await bookReturn(KEY, { db: db({ exchange: EXCHANGE({ lines: [{ ...line, title: "Lacoste underwear", exchangeFor: "Nike tee from #1793" }] }) }), client, geocoder, log: () => {}, now: () => 1 });
+    expect(r.reason || "").not.toMatch(/underwear/);
+  });
+});

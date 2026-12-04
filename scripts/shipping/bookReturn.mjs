@@ -435,6 +435,20 @@ async function productsFor(db, order) {
  *                          (planReturn); collection: "locker" (default) | "door" — the customer's own choice (planReturn)
  * → { booked: true, mode, ...returnShipping } | { skipped: true, reason, dryRun?, mode? }. Throws on a create that failed or may have run.
  */
+/**
+ * UNDERWEAR NEVER COMES BACK (Junid, 4 Dec 2026). The names of the items coming back on an exchange record: each line's
+ * `exchangeFor` (the item it replaces) and exchange.returningAlso. Jimmy refuses it first (marathon-dm-agent
+ * src/jimmy/nonReturnable.js, the same words); this is the last gate before The Courier Guy. Pure.
+ */
+const UNDERWEAR_RE = /\b(?:under\s?wear|underpants?|boxer\s?(?:briefs?|shorts?|trunks?)|boxers|briefs|pant(?:y|ies)|lingerie|bralettes?|(?<!sports )bras?|g-?strings?)\b/i;
+export function underwearComingBack(order) {
+  const names = [
+    ...Object.values(order?.lines || {}).flatMap((l) => [l?.exchangeFor, l?.returnOnly ? l?.title : null]),
+    ...Object.values(order?.exchange?.returningAlso || {}),
+  ];
+  return names.find((n) => UNDERWEAR_RE.test(str(n))) || null;
+}
+
 export async function bookReturn(key, deps = {}) {
   const { db, client, products, log, now, email = null, geocoder, doorCollection = null, collection = "locker" } = await defaultDeps(deps);
   if (!COLLECTIONS.includes(collection)) throw new Error(`bookReturn: collection must be locker or door, not "${collection}"`);
@@ -450,6 +464,12 @@ export async function bookReturn(key, deps = {}) {
   if ((await at("incoming/arrival").get()).exists()) return { skipped: true, reason: "the item is already back" };
   const order = { ...((await db.ref(`online_orders/${key}`).get()).val() || {}), key };
   if (["cancelled", "closed"].includes(str(order.status))) return { skipped: true, reason: `the exchange is ${order.status}` };
+
+  const underwear = underwearComingBack(order);
+  if (underwear) {
+    log(`bookReturn ${key} REFUSED underwear can't be returned (${underwear})`);
+    return { skipped: true, refused: true, reason: `underwear can't be returned (${underwear})` };
+  }
 
   const plan = await planReturn(order, { db, client, products, email, key, doorCollection, collection, ...(geocoder ? { geocoder } : {}) });
   if (!plan.ok) {
