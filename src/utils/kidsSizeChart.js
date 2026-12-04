@@ -1,0 +1,75 @@
+// ─── KIDS' SNEAKER SIZE CHART — EU = UK ("size by age" / "kiddy size") ───────
+// Junid's chart, 4 Dec 2026. ONE table, used by every staff screen so they all
+// agree. The same file (identical rows) lives in marathon-pos-app at
+// src/utils/kidsSizeChart.js; each repo's test pins every row.
+//
+// DISPLAY ONLY. Nothing here is ever written, keyed, sent or stored: the stored
+// size stays the stored size, and the other system is only shown beside it.
+// No formula, no other conversion — a size not in this table gets no pair.
+//
+// THE TRAP: UK 1, 2 and 2.5 here are KIDS sizes (EU 33–35). An adult UK size
+// must never be read through this table, so it is only consulted for a product
+// that isKidsSneaker() says is a kids' sneaker. UK values stay TEXT ("2.5").
+export const KIDS_EU_TO_UK = Object.freeze({
+  "24": "5",
+  "25": "6",
+  "26": "7",
+  "27": "8",
+  "28": "9",
+  "29": "10",
+  "30": "11",
+  "31": "12",
+  "32": "13",
+  "33": "1",
+  "34": "2",
+  "35": "2.5",
+});
+
+const UK_TO_EU = Object.freeze(
+  Object.fromEntries(Object.entries(KIDS_EU_TO_UK).map(([eu, uk]) => [uk, eu])),
+);
+
+const realSizeList = (product) =>
+  (Array.isArray(product?.sizes) ? product.sizes : [])
+    .map((s) => String(s ?? "").trim())
+    .filter((s) => s && s !== "_" && s !== "Free Size");
+
+/**
+ * Is this product a kids' sneaker? Uses the real fields, not the name:
+ *  - the product's categoryKey is "kids-shoes" (the taxonomy's kids category), or
+ *  - (older records) a footwear-type product whose size list holds a number in
+ *    the kids EU run 24–35 and nothing above it — adult sneakers are stored
+ *    UK 3–13 and adult EU starts at 36, so the two never overlap.
+ * Clothing is never kids' sneakers (kids waist sizes 28–35 look the same).
+ */
+export function isKidsSneaker(product) {
+  if (!product) return false;
+  if (product.productType === "clothing" || product.category === "Clothing") return false;
+  if (String(product.categoryKey || "").trim() === "kids-shoes") return true;
+  const nums = realSizeList(product).map((s) => (/^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN));
+  if (!nums.length || nums.some(Number.isNaN)) return false;
+  return nums.some((n) => n >= 24 && n <= 35) && nums.every((n) => n <= 35);
+}
+
+/** The matched pair for a stored size on a kids' sneaker, or null. */
+export function kidsSizePair(size, product) {
+  if (!isKidsSneaker(product)) return null;
+  const s = String(size ?? "").trim();
+  if (Object.prototype.hasOwnProperty.call(KIDS_EU_TO_UK, s)) return { eu: s, uk: KIDS_EU_TO_UK[s] };
+  // A kids' product whose grid is stored in UK kids sizes ("11" => EU 30). UK and
+  // EU numbers in the chart never collide (UK 1–13, EU 24–35).
+  if (Object.prototype.hasOwnProperty.call(UK_TO_EU, s)) return { eu: UK_TO_EU[s], uk: s };
+  return null;
+}
+
+/** "30 / UK 11" for a kids' sneaker size on the chart; null otherwise (show stored size alone). */
+export function kidsBothLabel(size, product) {
+  const p = kidsSizePair(size, product);
+  return p ? `${p.eu} / UK ${p.uk}` : null;
+}
+
+/** Stored sizes of a kids' sneaker that are not on the chart (to list for Junid). */
+export function kidsSizesOutsideChart(product) {
+  if (!isKidsSneaker(product)) return [];
+  return realSizeList(product).filter((s) => !kidsSizePair(s, product));
+}
