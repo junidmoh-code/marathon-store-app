@@ -67,6 +67,7 @@ import { normalizeNetwork, locationOf, SEED_REGISTRY } from "../../../src/utils/
 import { escalateOrder, ESCALATIONS_PATH, withdrawRequest } from "./escalate.mjs";
 import { fulfilParcel, partShipBlockers, partShipReason } from "./partialFulfil.mjs";
 import { createCourierClient } from "../../shipping/courier-client.mjs";
+import { refundStops, requestStop, workStops } from "../../shipping/stopCancelled.mjs";
 import { costAlertMail, costAlertThreshold } from "../../shipping/costAlert.mjs";
 import { applySwapRequests, mailLineMoneyChanges } from "./swapRequests.mjs";
 import { applyOrderNowRequests, clearAttentionIfSettled } from "./orderNowRequests.mjs";
@@ -341,6 +342,8 @@ export async function runOrdersPoll(deps) {
   }
 
   // ── 4. TELL ────────────────────────────────────────────────────────────────
+  try { await stopCancelledParcels(ctx); }
+  catch (e) { ctx.summary.errors.push(`cancelled parcels: ${String(e?.message || e)}`); log(`  ✗ cancelled parcels: ${String(e?.message || e)}`); }
   await mailAttention(ctx);
   await mailCostAlerts(ctx);
 
@@ -576,11 +579,12 @@ async function cancelOrder(ctx, id, node) {
   const order = res.snapshot.val();
   // Already flagged on an earlier tick: that tick's second-parcel clean-up may have failed part-way, so it runs again
   // (idempotent: a cancelled record is left as it is) — CodeRabbit on #901.
-  if (!res.committed && order?.status === ORDER_STATUS.PACKED && order.cancelledAfterPack) { await cancelReships(ctx, id, node); return; }
+  if (!res.committed && order?.status === ORDER_STATUS.PACKED && order.cancelledAfterPack) { await stopParcel(ctx, id, order); await cancelReships(ctx, id, node); return; }
   if (!res.committed || !order) return;
   if (order.status === ORDER_STATUS.PACKED) {
     ctx.summary.flagged++;
     log(`  ‼ ${orderLabel(order)}: cancelled on Shopify AFTER it was packed — flagged for Junid`);
+    await stopParcel(ctx, id, order);
     // Follow-ups only exist for packed orders: they, the chain and the
     // agent stop here (Sonnet review, PR #778).
     await syncHolds(ctx, id, order);
@@ -601,6 +605,21 @@ async function cancelOrder(ctx, id, node) {
   }
 }
 
+// Its courier booking is cancelled too, later in this tick (stopCancelled.mjs).
+const STOPS_PATH = `${META_PATH}/waybillStops`;
+async function stopParcel(ctx, id, order) {
+  // With no waybill yet too: the hold then stops the booking that is still to come.
+  if (IS_MARATHON && order && !order.shipping?.stop) await requestStop(ctx.db, STOPS_PATH, id, "cancelled on Shopify", ctx.now);
+}
+async function stopCancelledParcels(ctx) {
+  const { db, get, now, log } = ctx;
+  if (!IS_MARATHON || !ctx.sendStop) return; // Marathon only; on a dry run, or a machine that can't email, nothing is cancelled at the courier
+  if (ctx.refundCases) await refundStops({ db, get, path: STOPS_PATH, cases: await ctx.refundCases(), now });
+  if (!(await get(STOPS_PATH))) return;
+  const client = ctx.courier ?? (ctx.courierClient ??= createCourierClient({ maxAttempts: 2, timeoutMs: 15_000 }));
+  await workStops({ db, get, path: STOPS_PATH, client, now, log, send: ctx.sendStop, lock: (id) => takeShipLock(db, id, { owner: "stop" }), unlock: (id, token) => releaseShipLock(db, id, token) });
+}
+
 // A second parcel not packed yet (docs/ONLINE-ORDERS.md "Second parcel"; architect review 6) stops with its order.
 // Exact reads of its keys, never a query: the parent names none of them (it is never written for one).
 async function cancelReships(ctx, id, node) {
@@ -609,6 +628,7 @@ async function cancelReships(ctx, id, node) {
     const st = await ctx.get(`${ONLINE_ORDERS_PATH}/${rid}/status`);
     if (st == null) break;
     if (HOLDING_STATUSES.includes(st)) await cancelOrder(ctx, rid, node);
+    else if (st === ORDER_STATUS.PACKED) await stopParcel(ctx, rid, await ctx.get(`${ONLINE_ORDERS_PATH}/${rid}`));
   }
 }
 

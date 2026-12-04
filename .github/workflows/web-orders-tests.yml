@@ -1,0 +1,29 @@
+# Website orders and the courier: these tests run on every change to them (local runs need memory the Mac mini may not have).
+name: web-orders-tests
+on:
+  pull_request:
+    paths:
+      - "scripts/shipping/**"
+      - "scripts/shopify/**"
+      - "src/utils/onlineOrders.js"
+      - ".github/workflows/web-orders-tests.yml"
+permissions:
+  contents: read
+jobs:
+  web-orders:
+    runs-on: ubuntu-latest
+    env:
+      # Any test that reaches for the database emulator gets a dead port, not the live project.
+      FIREBASE_DATABASE_EMULATOR_HOST: 127.0.0.1:9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm ci
+        working-directory: functions
+      # migrate-refs.test.mjs imports a script that is not in the repository.
+      - run: npx vitest run scripts/shipping scripts/shopify/onlineOrders --exclude "**/migrate-refs.test.mjs" --exclude "**/node_modules/**"
