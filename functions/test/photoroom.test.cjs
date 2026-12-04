@@ -264,8 +264,8 @@ test("the sheet's config: 'connected' follows the key; a person's last toggles a
   const first = await cfg.stagesConfig(db, { action: "get" }, "uidA", { photoroomKeys: { live: "unset" } });
   assert.equal(first.connected, false);
   assert.equal(first.source, "builtin");
-  // The starting layout: Photoroom Ironing → Gemini, Ghost off, Trial.
-  assert.deepEqual(first.config.stages.map((s) => [s.stage, s.enabled]), [["ironing", true], ["gemini", true], ["ghost", false]]);
+  // The starting layout (Junid, 3 Dec 2026): Gemini alone — Ironing and Ghost off.
+  assert.deepEqual(first.config.stages.map((s) => [s.stage, s.enabled]), [["gemini", true], ["ironing", false], ["ghost", false]]);
   assert.equal(first.config.mode, "trial");
   assert.deepEqual(first.modes, { trial: false, live: false });
   assert.equal((await cfg.stagesConfig(db, {}, "uidA", { photoroomKeys: { live: KEY } })).connected, true);
@@ -329,7 +329,7 @@ test("two keys: each mode says whether its own key is set; the month's count per
   assert.equal(set.config.mode, "live");
 });
 
-test("TRIAL: Ironing → Gemini on the sandbox key — Gemini is told to remove the watermark, and the result can NOT be applied to the product", async () => {
+test("THE TRIAL KEY: Ironing → Gemini on the sandbox key — Gemini is told to remove the watermark, and the result is the product's photo like any other: picked, loved, approved (Junid, 3 Dec 2026 — the 2 Dec lock is reversed)", async () => {
   const { WATERMARK_NOTE: NOTE } = await import("../newArrivals/studio/stages.mjs");
   const ironed = await png(1536, 2048, { r: 0, g: 170, b: 0 });
   const w = await world({ keys: { trial: SANDBOX, live: KEY }, answers: [ironed] });
@@ -341,59 +341,58 @@ test("TRIAL: Ironing → Gemini on the sandbox key — Gemini is told to remove 
   assert.equal(w.prompts.length, 1);
   assert.ok(w.prompts[0].startsWith(NOTE));
   assert.equal(w.prompts[0].split(NOTE).length, 3); // before the prompt and again after it
-  assert.match(NOTE, /Remove every watermark, logo and piece of overlaid text completely/);
-  assert.match(NOTE, /Never leave any part of the watermark visible/);
-  // Tagged TRIAL, kept with every stage's photo…
-  assert.equal(out.trial, true);
+  assert.match(NOTE, /^Remove the Photoroom watermark \(and any other logo, text, or overlaid branding\) completely from the image\. Clean it so no residual mark, text, or logo remains\. Keep the product itself intact and sharp\./);
+  assert.match(NOTE, /replace the background with the chosen house style/);
+  assert.match(NOTE, /Do not leave any part of the watermark visible\. The product's OWN brand logos, labels and printed designs are part of the product, not a watermark: keep those exactly as they are\./);
+  // Tagged with the key that made it (a record only), kept with every stage's photo…
+  assert.equal(out.trial, undefined, "the card is not told 'trial': it is a photo like any other");
   const item = await itemOf(w.db);
   const gen = item.generations[out.genId];
   assert.equal(gen.trial, true);
   assert.equal(gen.photoroomMode, "trial");
   assert.equal(gen.watermarkNote, true);
   assert.deepEqual(gen.stages.map((s) => [s.stage, s.ok, !!s.url]), [["ironing", true, true], ["gemini", true, true]]);
-  // …but it is NOT the product's New Arrivals photo: the item is exactly where it was, free for another Generate.
-  assert.equal(item.status, "new");
-  assert.equal("currentGen" in item, false);
-  assert.equal("generatedUrl" in item, false);
+  // …and it IS the product's New Arrivals photo, landed as every Generate lands.
+  assert.equal(item.currentGen, out.genId);
+  assert.equal(item.generatedUrl, gen.url);
+  assert.equal(item.status, "ready");
   assert.equal("generateRequest" in item, false);
-  assert.deepEqual((await w.db.ref("new_arrivals/by_status").once()).val(), { new: { [PID]: 5 } });
-  // The sandbox is free: only Gemini's cost; the month's trial count went up by one; the log row says TRIAL.
+  // The sandbox is free: only Gemini's cost; the month's trial count went up by one.
   assert.equal(out.costZar, 2.75);
   assert.equal(count((await w.db.ref("new_arrivals/stageUsage/2026-10/trial").once()).val()), 1); // NOW is in October 2026 (SA time)
   const [, row] = (await logOf(w.db))[0];
-  assert.equal(row.trial, true);
   assert.equal(row.photoroomMode, "trial");
   assert.equal(row.photoroomEstUsd, 0);
 
-  // IT CAN NOT BE APPLIED — every server path that would use it refuses.
-  const a1 = await na.approve(w.db, { pids: [PID] }, "junid", NOW + 99_000);            // the card's Approve
-  assert.deepEqual(a1.approved, []);
-  const a2 = await na.approve(w.db, { pids: [PID], genId: out.genId }, "junid", NOW + 99_000); // "approve THIS photo"
-  assert.deepEqual(a2.approved, []);
-  assert.match(a2.skipped[0].why, /TRIAL photo/);
-  await assert.rejects(na.select(w.db, { pid: PID, genId: out.genId }, "junid", NOW + 99_000), /TRIAL photo/); // "Use this one"
-  await assert.rejects(na.love(w.db, { pid: PID, genId: out.genId, loved: true }, "junid", NOW + 99_000), /TRIAL photo/);
-  // Even if it were somehow made the main photo, Approve still refuses it.
-  await w.db.ref(`${core.ITEMS}/${PID}`).update({ currentGen: out.genId, generatedUrl: gen.url, status: "ready" });
-  const a3 = await na.approve(w.db, { pids: [PID] }, "junid", NOW + 99_000);
-  assert.deepEqual(a3.approved, []);
-  assert.match(a3.skipped[0].why, /TRIAL photo/);
-  const after = await itemOf(w.db);
-  assert.notEqual(after.status, "approved");
-  assert.equal("approvedAt" in after, false);
+  // IT IS HIS TO USE: loved, and approved, like any photo.
+  await na.love(w.db, { pid: PID, genId: out.genId, loved: true }, "junid", NOW + 99_000);
+  assert.equal((await itemOf(w.db)).generations[out.genId].loved, true);
+  const a1 = await na.approve(w.db, { pids: [PID] }, "junid", NOW + 99_000);
+  assert.deepEqual(a1.approved, [PID]);
 });
 
-test("TRIAL keeps the photo the item already had: a second, trial run changes nothing on it", async () => {
+test("A TRIAL PHOTO STORED BEFORE 3 Dec 2026 (on the generations, never made the item's photo) can be picked with 'Use this one' and approved", async () => {
+  const w = await world({ keys: { trial: SANDBOX }, answers: [] });
+  const old = { url: "https://firebasestorage.googleapis.com/v0/b/x/o/old-trial.jpg", path: "products/x/old-trial.jpg", at: NOW - 5000, trial: true, photoroomMode: "trial", pipeline: "Ironing → Gemini", costZar: 46.43 };
+  await w.db.ref(`${core.ITEMS}/${PID}/generations/gOld`).set(old);
+  await na.select(w.db, { pid: PID, genId: "gOld" }, "junid", NOW + 99_000);
+  const item = await itemOf(w.db);
+  assert.equal(item.currentGen, "gOld");
+  assert.equal(item.generatedUrl, old.url);
+  assert.deepEqual((await na.approve(w.db, { pids: [PID] }, "junid", NOW + 99_500)).approved, [PID]);
+});
+
+test("a second run on the Trial key becomes the item's photo like any Regenerate; the earlier photo stays in its history", async () => {
   const w = await world({ keys: { trial: SANDBOX }, answers: [await png(800, 1000, { r: 0, g: 170, b: 0 })] });
   const first = await studio.studioGenerate(w.db, { pid: PID }, "junid", w.deps); // Gemini alone: lands as always
   const before = await itemOf(w.db);
   assert.equal(before.currentGen, first.genId);
   const t = await studio.studioGenerate(w.db, { pid: PID, pipeline: pipe(["gemini", "ironing", "ghost"], ["ghost"], "trial") }, "junid", w.deps);
   const after = await itemOf(w.db);
-  assert.equal(t.trial, true);
-  assert.equal(after.currentGen, first.genId);
-  assert.equal(after.generatedUrl, before.generatedUrl);
-  assert.equal(after.status, before.status);
+  assert.equal(t.trial, undefined);
+  assert.equal(after.currentGen, t.genId);
+  assert.notEqual(after.generatedUrl, before.generatedUrl);
+  assert.ok(after.generations[first.genId], "the first photo is still on the item");
   assert.equal(after.generations[t.genId].trial, true);
   // Gemini ran BEFORE Photoroom here: it was given a clean photo, so no watermark instruction.
   assert.ok(w.prompts.every((p) => !/REMOVE THE WATERMARK/.test(p)));
@@ -416,8 +415,8 @@ test("LIVE: the live key is used, no watermark instruction, the photo lands and 
   // A sandbox key sitting in the LIVE slot still watermarks: it is treated as a trial all the same.
   const s = await world({ keys: { live: SANDBOX }, answers: [await png(800, 1000, { r: 0, g: 170, b: 0 })] });
   const so = await studio.studioGenerate(s.db, { pid: PID, pipeline: pipe(["ironing", "gemini", "ghost"], ["gemini", "ghost"], "live") }, "junid", s.deps);
-  assert.equal(so.trial, true);
-  assert.equal("currentGen" in (await itemOf(s.db)), false);
+  assert.equal((await itemOf(s.db)).generations[so.genId].trial, true);
+  assert.equal((await itemOf(s.db)).currentGen, so.genId);
   // …and it counts against the SANDBOX allowance, not Live's.
   assert.deepEqual(Object.keys((await s.db.ref("new_arrivals/stageUsage/2026-10").once()).val()), ["trial"]);
   // A PAID key in the Trial slot is not a trial: refused, nothing sent, nothing spent.

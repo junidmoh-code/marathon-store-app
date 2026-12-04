@@ -98,3 +98,67 @@ describe("checkLockerArea: the locker must be in the customer's area", () => {
     expect(checkLockerArea({ id: "X1", name: "Somewhere" }, umlazi)).toMatchObject({ ok: false, km: null });
   });
 });
+
+// ── The nine held on 1 Dec 2026 (Junid, 2 Dec 2026) ──────────────────────────
+// Exactly as the customers typed them (shipping/addressBefore). Junid's decision: 2537, 2540, 2584, 2735, 2784 and 2823
+// are real places with a legitimate nearby code (pass); 2555 and 2588 are real mismatches (hold). 2778 was read as a
+// mismatch too, but "Thaba-Kgwali" is Grootvlei's official name and 2420 IS Grootvlei: it passes.
+const NINE = {
+  2537: { address1: "Kamhlushwa", address2: "Good luck supermarket 1877 main road", city: "Kamhlushwa", province: "Mpumalanga", zip: "1337" },
+  2540: { address1: "3594 Featherback Street", city: "Skycity", province: "Gauteng", zip: "1449" },
+  2555: { address1: "Ngwaritsi haus NO 40119", city: "Polokwane", province: "Limpopo", zip: "1059" },
+  2584: { address1: "B140 Rakgwedi Village Ganalagte", city: "Ganalagte", province: "North West", zip: "2770" },
+  2588: { address1: "45 Ghazali Dr", address2: "House", city: "Johannesburg", province: "Gauteng", zip: "1939" },
+  2735: { address1: "S 421. Phatshima section.", address2: "Ditshoswaneng village", city: "Mothibistat", province: "Northern Cape", zip: "8460" },
+  2778: { address1: "Lowerfontein guesthouse Cnr. 6th & 8th Ave", address2: "Room 8", city: "Thaba -Kgwali", province: "Mpumalanga", zip: "2420" },
+  2784: { address1: "ɴᴏ 23 ʙᴀꜰᴀᴅɪ ꜱᴛʀᴇᴇᴛ ɴᴏʀᴋᴇᴍᴘᴀʀᴋ", address2: "ʜᴏᴜꜱᴇ", city: "ᴋᴇᴍᴘᴛᴏɴᴘᴀʀᴋ", province: "Gauteng", zip: "1619" },
+  2823: { address1: "205b Njongo Street", address2: "Zola 3", city: "Soweto", province: "Gauteng", zip: "1868" },
+};
+
+describe("the nine held on 1 Dec 2026", () => {
+  it.each([2537, 2540, 2584, 2735, 2778, 2784, 2823])("#%i passes as typed", (n) => {
+    expect(checkAddress(NINE[n])).toMatchObject({ ok: true, code: NINE[n].zip });
+  });
+
+  it("#2555 holds: the town typed is Polokwane, 104 km from 1059 (the street line's Ngwaritsi IS 1059)", () => {
+    expect(checkAddress(NINE[2555])).toMatchObject({ ok: false, kind: "mismatch", addressPlace: "Polokwane" });
+    // The fix Junid's session made on 2 Dec: town → Ngwaritsi, which the Post Office files under 1059.
+    expect(checkAddress({ ...NINE[2555], city: "Ngwaritsi" })).toMatchObject({ ok: true, how: "listed" });
+  });
+
+  it("#2588 holds: Johannesburg with Vereeniging's 1939; Ghazali Drive is in Roshnee, Vereeniging", () => {
+    expect(checkAddress(NINE[2588])).toMatchObject({ ok: false, kind: "mismatch", addressPlace: "Johannesburg" });
+    expect(checkAddress({ ...NINE[2588], address2: "Roshnee", city: "Vereeniging" })).toMatchObject({ ok: true, how: "listed" });
+  });
+
+  it("#2778's locker in Balfour is in the customer's area now that 2420 sits at Grootvlei, not Standerton", () => {
+    const c = checkAddress(NINE[2778]);
+    const masterHoster = { id: "CG670", name: "Master Hoster", lat: -26.6614965, lng: 28.5864124, placedBy: "postcode", tcgAddress: { city: "Balfour", code: "2410", local_area: "Balfour", zone: "Mpumalanga" } };
+    expect(checkLockerArea(masterHoster, c)).toMatchObject({ ok: true });
+  });
+});
+
+describe("Unicode look-alikes and townships", () => {
+  it("norm folds small capitals, full-width and mathematical letters to plain ones", () => {
+    expect(norm("ᴋᴇᴍᴘᴛᴏɴᴘᴀʀᴋ")).toBe("kemptonpark");
+    expect(norm("ɴᴏʀᴋᴇᴍᴘᴀʀᴋ")).toBe("norkempark");
+    expect(norm("Ｋｅｍｐｔｏｎ Ｐａｒｋ")).toBe("kempton park");
+    expect(norm("𝐒𝐨𝐰𝐞𝐭𝐨")).toBe("soweto");
+    expect(norm("Ẓola")).toBe("zola");
+  });
+
+  it("a suburb inside the named township or metro is a match: Zondi → Soweto, Glen Marais → Kempton Park", () => {
+    expect(checkAddress({ address1: "1 Mokoena Street", address2: "Zondi 2", city: "Soweto", zip: "1868" })).toMatchObject({ ok: true });
+    expect(checkAddress({ address1: "4 Dann Road", address2: "Glen Marais", city: "Kempton Park", zip: "1619" })).toMatchObject({ ok: true });
+    expect(checkAddress({ address1: "4 Dann Road", address2: "ɢʟᴇɴ ᴍᴀʀᴀɪꜱ", city: "ᴋᴇᴍᴘᴛᴏɴ ᴘᴀʀᴋ", zip: "1619" })).toMatchObject({ ok: true });
+  });
+
+  it("Soweto is LISTED for the codes of its Post Office towns (membership, not merely distance)", () => {
+    for (const zip of ["1868", "1804", "1863"]) expect(checkAddress({ address1: "205b Njongo Street", city: "Soweto", zip })).toMatchObject({ ok: true, how: "listed" });
+  });
+
+  it("township membership never lets a far code through: Zola, Soweto with a Cape Town code still holds", () => {
+    expect(checkAddress({ address1: "205b Njongo Street", address2: "Zola 3", city: "Soweto", zip: "7441" })).toMatchObject({ ok: false });
+    expect(checkAddress({ address1: "2 Main Road", address2: "Lenasia", city: "Soweto", zip: "7441" })).toMatchObject({ ok: false });
+  });
+});

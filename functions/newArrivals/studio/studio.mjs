@@ -217,7 +217,7 @@ export async function generateOne({ item, product, genId, method = "full", provi
   });
   await Promise.all(draftJobs);
   // The original given back (Junid, 20 Nov): never stored, never shown — the caller cleans the input and tries again.
-  await refuseEcho({ out: gen.buffer, raw, sent: orig, plate, usage: gen.usage });
+  await refuseEcho({ out: gen.buffer, raw: src.cutout ? null : raw, sent: orig, plate, usage: gen.usage });
 
   // ── THE PHOTO IS PAID FOR. From here nothing may lose it: every step is
   // retried, and if the finishing step itself fails the photo is kept exactly
@@ -383,7 +383,25 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   const originalUrl = originalUrlOf(item, product);
   if (!originalUrl) throw new StudioRefusal("the product has no photo to work from");
   say({ type: "status", text: `Reading the original photo… (Style Kit: ${kit.label})` });
-  const { raw, orig } = await sourceFor({ deps, originalUrl, input, say });
+  // A GARMENT ON A KIT is sent as its cut-out too (3 Dec 2026): the Boss tracksuit, sent as its staff photo — taken on
+  // the same fence — came back unchanged four times running, each call billed. (generateOne has done this since 29 Nov.)
+  // A BAG ON THE BAGS KIT too (3 Dec 2026, evening): every bag is made HERE, not by generateOther — so the cut-out
+  // that went live that afternoon never reached one, and the tote came back as its staff photo again (difference
+  // 3.8), billed. A set keeps its staff photo (a cut-out can drop a small piece).
+  const kitGarment = garment || kit.promptFamily === "clothing";
+  const bagKit = kit.kit === "bags" && !kitGarment;
+  const kitSet = SET_NAME.test(String(product?.name || item.name || ""));
+  const src = await sourceFor({ deps, originalUrl, input, say, preferCutout: kitGarment || (bagKit && !kitSet), garment: !bagKit }); // only a bag keeps its matte untrimmed (its strap)
+  const { raw, orig } = src;
+  // THE ONLY SURFACE IS HIS OWN PEDESTAL (Junid, 3 Dec 2026: "using a table thats not in my home style"): the kit's
+  // references rest a duffel on a small white shelf, and Gemini drew its own white table for the Boss bag. The
+  // pedestal of the footwear plate is sent as the one surface a bag may rest on.
+  let pedestal = null;
+  if (bagKit && deps.loadPlateFile) {
+    try { const pl = await deps.loadPlateFile(staging.STAND); pedestal = pl?.forModel || (pl?.buffer ? await forModel(pl.buffer) : null); }
+    catch (e) { deps.log?.(`the pedestal plate could not be read (${String(e.message).slice(0, 80)})`); }
+  }
+  if (src.cutout) { placeNote = true; input = "cutout"; } // the record says what was sent
   let box = null;
   if (kit.promptFamily !== "clothing" && product?.photoBoxUrl) {
     try { box = await forModel((await withRetries(() => deps.fetchBytes(product.photoBoxUrl), { tries: 2 })).buffer); }
@@ -405,6 +423,8 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   const framing = framingNote(RATIOS[imageConfig.aspectRatio] * 1000, 1000);
   const parts = [
     textPart(promptText), textPart(framing),
+    ...(bagKit ? [textPart(pedestal ? BAG_SURFACE_NOTE : BAG_NO_SURFACE_NOTE)] : []),
+    ...(pedestal ? [textPart(HOUSE_PEDESTAL_LABEL), imagePart(pedestal)] : []),
     ...(placeNote ? [textPart("The PRODUCT photo below is a cut-out on plain white, NOT a finished photo: place this exact item in the reference scene.")] : []),
     textPart("PRODUCT — the real item to photograph:"), imagePart(orig),
     ...(ref2 ? [textPart(SECOND_REF_LABEL), imagePart(ref2)] : []),
@@ -413,7 +433,7 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   ];
   say({ type: "status", text: "Gemini is working…" });
   const gen = await deps.image(model, parts, imageConfig, { onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });
-  await refuseEcho({ out: gen.buffer, raw, sent: orig, plate: null, usage: gen.usage });
+  await refuseEcho({ out: gen.buffer, raw: src.cutout ? null : raw, sent: orig, plate: null, usage: gen.usage });
   say({ type: "status", text: "Finishing the photo…" });
   let generated, gm = {}, headroom = null;
   try {
@@ -440,6 +460,18 @@ export const PLACE_NOTE = "PLACE IT ON THE BACKDROP: the GARMENT PHOTO below is 
 // For a garment (29 Nov 2026): the cut-out is the garment's DESIGN, not its fabric as photographed — "this exact
 // garment" made Gemini copy the cut-out's creases.
 export const GARMENT_PLACE_NOTE = "PLACE IT ON THE BACKDROP: the GARMENT PHOTO below is a cut-out on plain white, NOT a finished photo. It shows the garment's design, colour, fit, seams and details — but its fabric is CREASED FROM HANDLING. Hang this garment on the fence of the BACKGROUND PLATE professionally steamed, as the brief above says: the same garment — the same fit, width and proportions, and every seam, pocket, flap, button, drawstring and detail of the same type, shape and position — with only the fabric's creases smoothed. Never the cut-out on white, never its creases, never the photo it was cut from.";
+// For any product that is not a garment (a bag, a cap …): the cut-out is the product itself.
+export const PRODUCT_PLACE_NOTE = "PLACE IT ON THE BACKDROP: the PRODUCT image below is a cut-out on plain white, NOT a finished photo. Stage this exact product on the BACKDROP as the STAGING above says — the result is the backdrop with the product on it, never the cut-out on white and never the photo it was cut from.";
+// The fence plate has NO floor (3 Dec 2026): told to leave "empty floor/background" at the bottom, Gemini painted a
+// white floor or plinth across the bottom fifth of two bag photos. (No "pedestal" in the wording: a hanging
+// product's prompt never names the stand of the standing ones — black-friday.test.cjs.)
+export const NO_FLOOR_NOTE = "THE BOTTOM OF THE IMAGE IS THE SAME FENCE: this backdrop has no floor. The clear area at the bottom is the same mesh fence and black rails continuing to the bottom edge, exactly as in the BACKDROP. NEVER add a floor, table, shelf, plinth, platform, white block or any surface.";
+/** A product named as a set of pieces ("3in set", "3 in 1", "2 piece", "set of 3"). */
+export const SET_NAME = /\bset\b|\b\d\s*-?\s*in\s*-?\s*(1|one|set)\b|\b\d\s*-?\s*(pieces?|pcs?)\b/i;
+// A bag on the Bags kit (3 Dec 2026): it hangs, or it rests on HIS pedestal — never a surface Gemini invents.
+export const BAG_SURFACE_NOTE = "SURFACE RULE, OVERRIDING THE STYLE REFERENCES: a bag with a long handle or strap (a tote, a backpack, a sling bag) HANGS from a single small hook on the fence with NOTHING beneath it — the same mesh fence and black rails continue to the bottom edge. A bag that cannot hang (a duffel, a gym bag) RESTS on the shop's own white pedestal — exactly the pedestal in the HOUSE PEDESTAL image below: the same shape, size, material and position. NEVER draw any other table, cube, bench, shelf, box, plinth, floor or white block, even if a style reference shows one.";
+export const BAG_NO_SURFACE_NOTE = "SURFACE RULE, OVERRIDING THE STYLE REFERENCES: the bag HANGS from a single small hook on the fence with NOTHING beneath it — the same mesh fence and black rails continue to the bottom edge. NEVER draw a table, cube, bench, shelf, box, plinth, floor or white block, even if a style reference shows one.";
+export const HOUSE_PEDESTAL_LABEL = "HOUSE PEDESTAL — the shop's own backdrop with its white pedestal. It is the ONLY surface a product may rest on; take nothing else from this image:";
 export const NO_DIAGRAM_NOTE = "NO LAYOUT DIAGRAM is sent for a garment: place it by the PLACEMENT percentages above alone. The result holds only the BACKGROUND PLATE and the garment — never a rectangle, frame, border, box, dashed or guide line, or any text.";
 export const SECOND_REF_LABEL = "SECOND REFERENCE — a clean catalogue photo of this exact item (the same club, season and colourway). Use it ONLY to read detail the GARMENT PHOTO shows unclearly (badges, sponsor, trims); the result must be the item in the GARMENT PHOTO — never a different version:";
 export const ECHO_DIFF = 12;        // 64x64 grey mean difference: under this, the output is the input picture
@@ -455,9 +487,11 @@ export async function picDiff(a, b, { edges = false } = {}) {
 }
 
 /** Throws { echo } when `out` is the photo that was sent (or the staff photo) and does not carry the plate. */
+// raw: the staff photo, when it is what the model was shown (null when a cut-out was sent in its place: a photo the
+// model never saw cannot be "given back").
 export async function refuseEcho({ out, raw, sent, plate, usage }) {
   let d = null;
-  try { d = Math.min(await picDiff(out, raw), sent ? await picDiff(out, sent) : Infinity); } catch { return; }
+  try { d = Math.min(raw ? await picDiff(out, raw) : Infinity, sent ? await picDiff(out, sent) : Infinity); } catch { return; }
   if (!(d < ECHO_DIFF)) return;
   if (plate?.buffer) {
     let pe = null;
@@ -471,7 +505,10 @@ export async function refuseEcho({ out, raw, sent, plate, usage }) {
 
 /** The product photo to send: the staff photo, or (input "cutout") the product cut out of it on plain white. */
 // preferCutout: the cut-out when one can be made cleanly, else the staff photo (a garment's default, 29 Nov 2026).
-export async function sourceFor({ deps, originalUrl, input, say = () => {}, preferCutout = false }) {
+// garment: the matte is cleaned with the GARMENT rules (cleanCutout: the fence tail under a hem, the stand pole, a
+// handle-sized hole filled). A bag or a cap gets only the alpha lift (liftAlpha) — those rules would cut a dark strap
+// hanging below a bag as "the pole" and fill the gap inside a handle (CodeRabbit on #1071, 3 Dec 2026).
+export async function sourceFor({ deps, originalUrl, input, say = () => {}, preferCutout = false, garment = true }) {
   const raw = (await deps.fetchBytes(originalUrl)).buffer;
   const wantCutout = input === "cutout" || (preferCutout && input === "photo" && !!deps.cutout);
   if (!wantCutout) return { raw, orig: await forModel(raw) };
@@ -479,11 +516,26 @@ export async function sourceFor({ deps, originalUrl, input, say = () => {}, pref
   const c = deps.cutout ? await deps.cutout(raw).catch(() => null) : null;
   if (!c?.png && input !== "cutout") { deps.log?.("no clean cut-out — sending the staff photo"); return { raw, orig: await forModel(raw) }; }
   if (!c?.png) { const e = new StudioRefusal("the product could not be cut out of its photo cleanly"); e.noCutout = true; throw e; }
-  const solid = await cleanCutout(c.png);
-  const m = await sharp(solid).metadata();
-  const pad = Math.round(Math.max(m.width, m.height) * 0.06);
-  const white = await sharp(solid).flatten({ background: "#ffffff" }).extend({ top: pad, bottom: pad, left: pad, right: pad, background: "#ffffff" }).jpeg({ quality: 92 }).toBuffer();
-  return { raw, orig: await forModel(white), cutout: true };
+  try {
+    const solid = garment ? await cleanCutout(c.png) : await liftAlpha(c.png);
+    const m = await sharp(solid).metadata();
+    const pad = Math.round(Math.max(m.width, m.height) * 0.06);
+    const white = await sharp(solid).flatten({ background: "#ffffff" }).extend({ top: pad, bottom: pad, left: pad, right: pad, background: "#ffffff" }).jpeg({ quality: 92 }).toBuffer();
+    return { raw, orig: await forModel(white), cutout: true };
+  } catch (e) {
+    // A cut-out that cannot be finished never costs the photo: the staff photo, as before (unless the cut-out was asked for).
+    if (input === "cutout") throw e;
+    deps.log?.(`the cut-out could not be finished (${String(e?.message ?? e).slice(0, 80)}) — sending the staff photo`);
+    return { raw, orig: await forModel(raw) };
+  }
+}
+
+/** Only the alpha lift of cleanCutout (a pale product's half-opaque areas back to solid), nothing cut, nothing filled,
+ *  nothing trimmed (the matte arrives trimmed; sharp's trim would take an opaque corner for the background). */
+export async function liftAlpha(png, lift = 3) {
+  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let i = 3; i < data.length; i += 4) data[i] = Math.min(255, data[i] * lift);
+  return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
 }
 
 /**
@@ -554,17 +606,26 @@ export async function generateOther({ item, product, genId, kind, input = "photo
   if (!originalUrl) throw new StudioRefusal("the product has no photo to work from");
   const plate = await deps.loadPlateFile(st.plate);
   say({ type: "status", text: "Reading the original photo…" });
-  const { raw, orig } = await sourceFor({ deps, originalUrl, input, say });
+  // A THING THAT HANGS (bags, caps, belts …) is sent as its cut-out on plain white (3 Dec 2026): its staff photo is
+  // taken on the same fence as the plate, and Gemini handed that photo back unchanged — nine bags in twenty minutes,
+  // every call billed. No clean cut-out → the staff photo, as before (never a second model call).
+  const hangs = st.plate === staging.HANG;
+  // A SET (several pieces sold together) keeps its staff photo: the cut-out keeps the main piece and can drop a
+  // small one (a pouch, a strap) — a set must never lose a piece.
+  const isSet = SET_NAME.test(String(product?.name || item.name || ""));
+  const src = await sourceFor({ deps, originalUrl, input, say, preferCutout: hangs && !isSet, garment: false });
+  const { raw, orig } = src;
+  if (src.cutout) { placeNote = true; input = "cutout"; } // the record says what was sent
   let box = null;
   if (kind === "perfume" && product?.photoBoxUrl) { try { box = await forModel((await deps.fetchBytes(product.photoBoxUrl)).buffer); } catch { box = null; } }
   const promptText = staging.promptFor(kind, { hasBox: !!box, conditionClause: deps.conditionClause });
   const plateJ = plate.forModel || await forModel(plate.buffer);
   const framing = framingNote(plate.width, plate.height);
-  const parts = [textPart(promptText), textPart(framing), imagePart(plateJ), ...(placeNote ? [textPart(PLACE_NOTE)] : []), imagePart(orig), ...(box ? [imagePart(box)] : [])];
+  const parts = [textPart(promptText), textPart(framing), ...(hangs && !/shelf/i.test(st.text) ? [textPart(NO_FLOOR_NOTE)] : []), imagePart(plateJ), ...(placeNote ? [textPart(PRODUCT_PLACE_NOTE)] : []), imagePart(orig), ...(box ? [imagePart(box)] : [])];
   const imageConfig = { aspectRatio: closestAspect(plate.width, plate.height), imageSize: generation.imageSize };
   say({ type: "status", text: "Gemini is working…" });
   const gen = await deps.image(model, parts, imageConfig, { onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });
-  await refuseEcho({ out: gen.buffer, raw, sent: orig, plate, usage: gen.usage });
+  await refuseEcho({ out: gen.buffer, raw: src.cutout ? null : raw, sent: orig, plate, usage: gen.usage });
   say({ type: "status", text: "Finishing the photo…" });
   let generated, gm = {}, headroom = null;
   try {

@@ -171,7 +171,9 @@ test("NO GENERATE PATH HAS ITS OWN MODEL, PROMPT, SIZE OR FINISHING: both callab
   for (const [name, src] of [["blackFriday/generate.js", bfSrc], ["newArrivals/studio.js", naSrc]]) {
     // New Arrivals runs it as the Gemini stage of the photo pipeline (2 Dec 2026): it hands studio.generate itself
     // to the stage runner (studio/stages.mjs), which calls exactly the function it was given.
-    assert.match(src, name === "newArrivals/studio.js" ? /generate: studio\.generate\b/ : /studio\.generate\(\{/, `${name} calls the shared generator`);
+    assert.match(src, name === "newArrivals/studio.js" ? /generate: studio\.generate\b/ : /studio\.generate\(args\)/, `${name} calls the shared generator`);
+    // Black Friday's stage chain (3 Dec 2026) hands the same function to the same stage runner.
+    if (name === "blackFriday/generate.js") assert.match(src, /generate: studio\.generate\b/, `${name}'s stage chain calls the shared generator`);
     assert.doesNotMatch(src, /studio\.generateOne\(|generateOther\(/, `${name} never bypasses studio.generate`);
     assert.doesNotMatch(src, /imageSize\s*:\s*["'`]|["'`][124]K["'`]/, `${name} names no image size of its own`);
     const code = src.split("\n").map((l) => l.replace(/(^|\s)\/\/.*$/, "")).join("\n"); // comments may name an engine
@@ -182,7 +184,7 @@ test("NO GENERATE PATH HAS ITS OWN MODEL, PROMPT, SIZE OR FINISHING: both callab
   // The stage runner calls the generator it is handed and nothing else of Gemini's: no model, size, prompt or finishing.
   const stagesSrc = read("newArrivals/studio/stages.mjs");
   assert.match(stagesSrc, /await generate\(\{ \.\.\.args,/, "the Gemini stage is the shared generator, with the tap's own arguments");
-  assert.doesNotMatch(stagesSrc, /generateOne\(|generateOther\(|generateKit\(|imageSize|textPart\(|imagePart\(|\.jpeg\(|\.png\(|toMaster|sharp/, "the stage runner has no model, prompt, size or finishing of its own");
+  assert.doesNotMatch(stagesSrc, /generateOne\(|generateOther\(|generateKit\(|imageSize|textPart\(|imagePart\(|\.jpeg\(|\.png\(|toMaster|sharp\(|["']sharp["']/, "the stage runner has no model, prompt, size or finishing of its own");
   assert.match(bfSrc, /generation: e\.generation/);
   assert.match(naSrc, /generation: deps\.generation \|\| generation/);
   const studioSrc = read("newArrivals/studio/studio.mjs");
@@ -200,28 +202,31 @@ test("NO GENERATE PATH HAS ITS OWN MODEL, PROMPT, SIZE OR FINISHING: both callab
 const failedZar = (snap) => { const v = snap.val(); return typeof v === "number" ? v : Number(v?.[".sv"]?.increment ?? v?.increment ?? 0); };
 // ── THE ORIGINAL GIVEN BACK: refused, no automatic retry (29 Nov 2026); the cut-out input is a manual choice ─────
 const cutoutPng = () => sharp({ create: { width: 200, height: 260, channels: 4, background: { r: 20, g: 30, b: 120, alpha: 1 } } }).extend({ top: 20, bottom: 20, left: 20, right: 20, background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-async function echoWorld(card, { echoTimes = 1, input, kit = null } = {}) {
+async function echoWorld(card, { echoTimes = 1, input, kit = null, staffLike = false, bfKind = "clothing", product: productAs = null, pipeline = null, stageRunners = null, photoroomKeys = null } = {}) {
   const s = await shared();
-  const product = { name: "Ajax away soccer jersey", categoryKey: "t-shirts" };
+  const product = productAs || { name: "Ajax away soccer jersey", categoryKey: "t-shirts" };
   const calls = [], uploads = [], cut = [];
   let n = 0;
   const image = async (model, parts, imageConfig) => {
     calls.push({ model, imageConfig, texts: parts.filter((p) => p.text).map((p) => p.text), images: parts.filter((p) => !p.text).map((p) => sha(JSON.stringify(p))) });
     n++;
-    // The model hands back the staff photo itself (upscaled), echoTimes times; then a real photo.
-    const buffer = n <= echoTimes ? await sharp(s.source).resize(1792, 2240).jpeg().toBuffer() : s.answer;
+    // The model hands back the picture it was SENT (upscaled) — the garment's cut-out — echoTimes times; then a real
+    // photo. (staffLike: a real photo that happens to look like the staff photo, which the model never saw.)
+    const last = parts.filter((p) => !p.text).at(-1);
+    const sentBuf = Buffer.from((last.inlineData || last.inline_data).data, "base64");
+    const buffer = staffLike ? await sharp(s.source).resize(1792, 2240).jpeg().toBuffer() : n <= echoTimes ? await sharp(sentBuf).resize(1792, 2240, { fit: "fill" }).jpeg().toBuffer() : s.answer;
     return { buffer, mime: "image/jpeg", usage: { promptTokenCount: 9000, candidatesTokenCount: 2000, candidatesTokensDetails: [{ modality: "IMAGE", tokenCount: 2000 }] }, request: { imageConfig } };
   };
   const cutout = async (buf) => { cut.push(buf.length); return { png: await cutoutPng(), method: "test" }; };
   let clock = 1_791_100_000_000;
-  const common = { now: () => (clock += 1000), bucket: { name: "b", file: (p) => ({ save: async (buf) => { uploads.push({ path: p, buf }); } }) }, fetchBytes: async () => ({ buffer: s.source }), assets: assetsFor(s), fx: async () => ({ rate: 18 }), image, cutout, ...(kit ? { kit } : {}) };
+  const common = { now: () => (clock += 1000), bucket: { name: "b", file: (p) => ({ save: async (buf) => { uploads.push({ path: p, buf }); } }) }, fetchBytes: async () => ({ buffer: s.source }), assets: assetsFor(s), fx: async () => ({ rate: 18 }), image, cutout, ...(kit ? { kit } : {}), ...(stageRunners ? { stageRunners } : {}), ...(photoroomKeys ? { photoroomKeys } : {}) };
   let db, run;
   if (card === "na") {
     db = makeFakeDb({ products: { [PID]: { photoUrl: "https://x/orig.jpg", stockPrice: 300, ...product } }, new_arrivals: { genSeq: 1, items: { [PID]: { pid: PID, status: "new", enqueuedAt: 5, statusAt: 5, name: product.name, categoryKey: product.categoryKey } }, by_status: { new: { [PID]: 5 } } } });
     run = () => na.studioGenerate(db, { pid: PID }, "junid", common);
   } else {
-    db = makeFakeDb({ products: { [PID]: { photoUrl: "https://x/orig.jpg", stockPrice: 300, ...product } }, bf_campaign_2026: { items: { main: { [PID]: { name: product.name, price: 300, qty: 40, kind: "clothing" } } } } });
-    run = () => bf.bfGenerate(db, { pid: PID, ...(input ? { input } : {}), ...(input === "cutout" ? { place: true } : {}) }, "junid", common);
+    db = makeFakeDb({ products: { [PID]: { photoUrl: "https://x/orig.jpg", stockPrice: 300, ...product } }, bf_campaign_2026: { items: { main: { [PID]: { name: product.name, price: 300, qty: 40, kind: bfKind } } } } });
+    run = () => bf.bfGenerate(db, { pid: PID, ...(input ? { input } : {}), ...(input === "cutout" ? { place: true } : {}), ...(pipeline ? { pipeline } : {}) }, "junid", common);
   }
   return { s, db, calls, uploads, cut, run };
 }
@@ -237,6 +242,121 @@ for (const card of ["na", "bf"]) {
     else assert.ok(Number((await w.db.ref("new_arrivals/stats/totalSpentZar").once("value")).val()?.[".sv"]?.increment ?? (await w.db.ref("new_arrivals/stats/totalSpentZar").once("value")).val()) > 3, "the refused image's real cost is booked");
   });
 }
+
+test("A BAG IS SENT AS ITS CUT-OUT (3 Dec 2026): the place note before it, and Gemini is told the fence has no floor", async () => {
+  const { PRODUCT_PLACE_NOTE, NO_FLOOR_NOTE } = await import("../newArrivals/studio/studio.mjs");
+  const w = await echoWorld("bf", { echoTimes: 0, bfKind: "bags", product: { name: "Air Jordan bag black", categoryKey: "bags", category: "Accessories" } });
+  await w.run();
+  assert.equal(w.calls.length, 1, "one image call");
+  assert.equal(w.cut.length, 1, "cut out once, as the input");
+  assert.ok(w.calls[0].texts.includes(PRODUCT_PLACE_NOTE), "the place note is sent");
+  assert.ok(w.calls[0].texts.includes(NO_FLOOR_NOTE), "no floor, shelf or pedestal on the fence plate");
+  const ph = (await w.db.ref(`bf_campaign_2026/photos/${PID}`).once("value")).val();
+  assert.equal(ph.gens[ph.genId].input, "cutout", "the record says what was sent");
+  // A SET keeps its staff photo: a cut-out can drop a small piece.
+  const { SET_NAME } = await import("../newArrivals/studio/studio.mjs");
+  for (const n of ["The north face backpack (3in set )cream white", "Bag 3 in 1 black", "2 piece tracksuit", "2 pieces bag", "3pcs set"]) assert.ok(SET_NAME.test(n), n);
+  for (const n of ["Air Jordan bag black", "Nike tote bag shoulder black 9026#", "Sunset cap"]) assert.ok(!SET_NAME.test(n), n);
+  // A bag's matte is sent as it is: the garment rules (the stand pole) would cut a dark strap hanging below it.
+  const { sourceFor } = await import("../newArrivals/studio/studio.mjs");
+  const W = 200, H = 400, px = Buffer.alloc(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const body = y >= 20 && y < 300 && x >= 20 && x < 180, strap = y >= 300 && y < 380 && x >= 95 && x < 105; if (body || strap) { const i = (y * W + x) * 4; px[i] = px[i + 1] = px[i + 2] = 15; px[i + 3] = 255; } }
+  const matte = await sharp(px, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer();
+  const heightOf = async (garment) => { const r = await sourceFor({ deps: { fetchBytes: async () => ({ buffer: matte }), cutout: async () => ({ png: matte }) }, originalUrl: "u", input: "photo", preferCutout: true, garment }); return (await sharp(r.orig).trim({ threshold: 40 }).metadata()).height; };
+  const asBag = await heightOf(false), asGarment = await heightOf(true);
+  assert.ok(asBag > asGarment * 1.15, `the strap is kept on a bag (${asBag}) and cut as a pole on a garment (${asGarment})`);
+  // …nothing is trimmed off a bag that fills its box (an opaque corner is not "the background"), and a pale,
+  // half-opaque panel is lifted back to solid, not washed out towards white.
+  const { liftAlpha } = await import("../newArrivals/studio/studio.mjs");
+  const full = Buffer.alloc(100 * 100 * 4);
+  for (let i = 0; i < 100 * 100; i++) { const x = i % 100, y = Math.floor(i / 100), mid = x >= 40 && x < 60 && y >= 40 && y < 60; full[i * 4] = mid ? 200 : 20; full[i * 4 + 1] = 20; full[i * 4 + 2] = 20; full[i * 4 + 3] = mid ? 120 : 255; }
+  const lifted = await liftAlpha(await sharp(full, { raw: { width: 100, height: 100, channels: 4 } }).png().toBuffer());
+  const lm = await sharp(lifted).raw().toBuffer({ resolveWithObject: true });
+  assert.deepEqual([lm.info.width, lm.info.height], [100, 100], "nothing trimmed");
+  assert.equal(lm.data[(50 * 100 + 50) * 4 + 3], 255, "the half-opaque panel is solid again");
+  assert.equal(lm.data[(50 * 100 + 50) * 4], 200, "its colour is untouched");
+  const set = await echoWorld("bf", { echoTimes: 0, bfKind: "bags", product: { name: "The north face backpack (3 in set )black", categoryKey: "bags", category: "Accessories" } });
+  await set.run();
+  assert.equal(set.cut.length, 0, "a set is not cut out");
+});
+
+// ── IRONING AND GHOST ON EVERY PRODUCT (Junid, 3 Dec 2026): Black Friday's Generate runs the stage chain too ───────
+const bfPipe = (order) => ({ v: 1, mode: "trial", stages: ["ironing", "ghost", "gemini"].sort((a, b) => (order.indexOf(a) < 0 ? 9 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9 : order.indexOf(b))).map((stage) => ({ stage, enabled: order.includes(stage), options: stage === "gemini" ? { style: "marathon" } : {} })) });
+// EVERY LIVE BAG IS MADE BY THE BAGS STYLE KIT (generateKit), not by generateOther — the test above never saw it.
+test("A BAG ON THE BAGS KIT (3 Dec 2026, evening): sent as its cut-out, so a result like the staff photo is not refused; the only surface is his own pedestal; a set keeps its staff photo", async () => {
+  const { BAG_SURFACE_NOTE, HOUSE_PEDESTAL_LABEL } = await import("../newArrivals/studio/studio.mjs");
+  const ref = await sharp({ create: { width: 600, height: 800, channels: 3, background: "#456" } }).jpeg().toBuffer();
+  const kit = { styleKitFor: async () => ({ dedicated: true, kit: "bags", label: "Bags", prompt: "KIT PROMPT", promptFamily: "generic", refs: [ref], refIds: ["r1"] }) };
+  const bag = { name: "Nike tote bag shoulder black 9026#", categoryKey: "bags", category: "Accessories" };
+  const w = await echoWorld("bf", { echoTimes: 0, staffLike: true, bfKind: "bags", product: bag, kit });
+  await w.run(); // staffLike: with the staff photo sent this is "the original given back" — refused, billed
+  assert.equal(w.cut.length, 1, "cut out once, as the input");
+  const t = w.calls[0].texts;
+  assert.ok(t.includes(BAG_SURFACE_NOTE), "the surface rule is sent");
+  assert.ok(t.indexOf(HOUSE_PEDESTAL_LABEL) > t.indexOf(BAG_SURFACE_NOTE), "his pedestal follows the rule");
+  assert.equal(w.calls[0].images.length, 3, "the pedestal, the product, one reference");
+  const ph = (await w.db.ref(`bf_campaign_2026/photos/${PID}`).once("value")).val();
+  assert.equal(ph.gens[ph.genId].input, "cutout");
+  assert.equal(ph.gens[ph.genId].styleKit.kit, "bags");
+  // A set: the staff photo, as before (and the surface rule all the same).
+  const set = await echoWorld("bf", { echoTimes: 0, bfKind: "bags", product: { ...bag, name: "The north face backpack (3 in set )black" }, kit });
+  await set.run();
+  assert.equal(set.cut.length, 0, "a set is never cut out");
+  assert.ok(set.calls[0].texts.includes(BAG_SURFACE_NOTE));
+  // His own upload beside Black Friday's photos is a source; Black Friday's generations and stage photos never are.
+  const sp = require("../newArrivals/sourcePhoto.cjs");
+  const u = (x) => `https://firebasestorage.googleapis.com/v0/b/b/o/${encodeURIComponent(x)}?alt=media`;
+  assert.equal(sp.isAiMadePhoto(u("products/p1/black_friday/gen_1796308418322.jpg")), true);
+  assert.equal(sp.isAiMadePhoto(u("products/p1/black_friday/g1796308358787-s1-ironing.jpg")), true);
+  assert.equal(sp.isAiMadePhoto(u("products/p1/black_friday/src_1796000000000.png")), false);
+});
+
+test("BLACK FRIDAY, A BAG: Ironing → Ghost → Gemini runs as a chain — each stage works from the one before, the stage photos are kept on the photo, the Photoroom calls are counted", async () => {
+  const seen = [];
+  const fake = (stage) => (ctx) => async ({ input, index }) => {
+    seen.push([stage, (await ctx.inputBuffer(input)).length]);
+    const out = await sharp({ create: { width: 300, height: 400, channels: 3, background: stage === "ironing" ? "#0a0" : "#00c" } }).jpeg().toBuffer();
+    const up = await ctx.store(index, stage, out);
+    return { buffer: out, url: up.url, path: up.path };
+  };
+  const w = await echoWorld("bf", { echoTimes: 0, bfKind: "bags", product: { name: "Air Jordan bag black", categoryKey: "bags", category: "Accessories" }, pipeline: bfPipe(["ironing", "ghost", "gemini"]), stageRunners: (ctx) => ({ ironing: fake("ironing")(ctx), ghost: fake("ghost")(ctx) }) });
+  const res = await w.run();
+  assert.deepEqual(res.ran, ["ironing", "ghost", "gemini"]);
+  assert.deepEqual(seen.map((x) => x[0]), ["ironing", "ghost"]);
+  assert.equal(w.calls.length, 1, "one Gemini call, last");
+  const ph = (await w.db.ref(`bf_campaign_2026/photos/${PID}`).once("value")).val();
+  const gen = ph.gens[ph.genId];
+  assert.deepEqual(gen.stages.map((x) => [x.stage, x.ok, !!x.url]), [["ironing", true, true], ["ghost", true, true], ["gemini", true, true]]);
+  assert.ok(w.uploads.some((u) => /\/black_friday\/.*-s1-ironing\.jpg$/.test(u.path)), "the stage photo is stored under Black Friday's folder");
+  assert.equal(gen.photoroomMode, "trial");
+});
+
+test("BLACK FRIDAY: a Photoroom stage that fails stops the run BEFORE Gemini (nothing paid); a chain that does not end on Gemini is refused; Photoroom with no key is refused; no pipeline = today's Generate", async () => {
+  const bag = { echoTimes: 0, bfKind: "bags", product: { name: "Air Jordan bag black", categoryKey: "bags", category: "Accessories" } };
+  const broke = await echoWorld("bf", { ...bag, pipeline: bfPipe(["ironing", "gemini"]), stageRunners: () => ({ ironing: async () => { const e = new Error("upstream said no"); e.plain = "the service refused the photo"; throw e; } }) });
+  await assert.rejects(broke.run(), /Ironing failed \(the service refused the photo\) — Gemini was not called/);
+  assert.equal(broke.calls.length, 0, "Gemini was never called");
+  const last = await echoWorld("bf", { ...bag, pipeline: bfPipe(["gemini", "ironing"]), stageRunners: () => ({ ironing: async () => ({}) }) });
+  await assert.rejects(last.run(), /Gemini runs last on this card/);
+  assert.equal(last.calls.length, 0);
+  const noKey = await echoWorld("bf", { ...bag, pipeline: bfPipe(["ironing", "gemini"]), photoroomKeys: { trial: "", live: "" } });
+  await assert.rejects(noKey.run(), /Photoroom is not connected/);
+  assert.equal(noKey.calls.length, 0);
+  const plain = await echoWorld("bf", { ...bag, pipeline: bfPipe(["gemini"]) });
+  const r = await plain.run();
+  assert.deepEqual(r.ran, ["gemini"]);
+  const ph = (await plain.db.ref(`bf_campaign_2026/photos/${PID}`).once("value")).val();
+  assert.equal(ph.gens[ph.genId].stages, undefined, "Gemini alone: the photo is recorded as it always was");
+});
+
+test("A CUT-OUT WAS SENT (3 Dec 2026): a photo that looks like the STAFF photo is not 'the original given back' — the model never saw it; the photo is kept", async () => {
+  // The Boss tracksuit: photographed by staff on the same fence, in the same place, as the finished photo. Four paid
+  // calls in a row were thrown away as "the original photo".
+  const w = await echoWorld("na", { staffLike: true });
+  const res = await w.run();
+  assert.ok(res.genId, "the photo is kept");
+  assert.equal(w.calls.length, 1);
+});
 
 test("A GARMENT IS SENT AS ITS CUT-OUT by default (29 Nov 2026): the garment place note before it; asking for the cut-out changes nothing", async () => {
   const { GARMENT_PLACE_NOTE } = await import("../newArrivals/studio/studio.mjs");

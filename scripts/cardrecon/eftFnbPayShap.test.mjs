@@ -179,3 +179,22 @@ describe("FNB PayShap signal — hardened", () => {
     expect(r.record.outcome).toBe("refused-not-immediate");
   });
 });
+
+// The real notice of 3 Dec 2026 (16:59, R1 480, reference "marathon club"), payer, trace id and account replaced. FNB names
+// its own bank "FNB/RMB" on an FNB-to-FNB PayShap: all four copies were refused as paid to another bank, and Junid had to
+// enter the payment by hand.
+describe("FNB PayShap notice into the shop's own FNB account — bank printed as FNB/RMB", () => {
+  const real = (over = {}) => PAYSHAP({ amountLine: "Cur/Amount R1480.00", bank: "FNB/RMB", account: "..XX4321", reference: "marathon club", ...over })
+    .map((l) => ({ "Name : Concrete": "Name : Marathon club", "Branch Code : SBZAZAJJ": "Branch Code : FIRNZAJJ" }[l] ?? l));
+
+  it("CONFIRMS: recorded and spendable", () => {
+    const { account, record } = decide(real());
+    expect(account).toMatchObject({ ok: true, bank: "fnb" });
+    expect(record).toMatchObject({ outcome: "recorded", status: "unmatched", amountCents: 148000, reference: "marathon club" });
+  });
+
+  it("another FNB/RMB account, or a name that only starts the same, is still refused", () => {
+    expect(decide(real({ account: "..XX9999" })).record.outcome).toBe("refused-account");
+    expect(decide(real({ bank: "FNB/RMB NAMIBIA" })).record.outcome).toBe("refused-account");
+  });
+});

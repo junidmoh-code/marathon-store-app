@@ -39,7 +39,7 @@ export const MODE_LABEL = Object.freeze({ trial: "Trial", live: "Live" });
 /** The sandbox plan's monthly allowance (images). */
 export const TRIAL_MONTHLY_LIMIT = 1000;
 /** What a trial result is called, everywhere it is shown. */
-export const TRIAL_BADGE = "TRIAL — not for use";
+export const TRIAL_BADGE = "Trial key";
 const modeIn = (raw) => (raw && raw.mode === MODE_LIVE ? MODE_LIVE : MODE_TRIAL);
 
 /** Today's behaviour as a pipeline: Gemini alone, in `style`. Pure. */
@@ -48,11 +48,8 @@ export const geminiOnly = (style = "marathon") => ({
   stages: STAGE_IDS.map((stage) => ({ stage, enabled: stage === STAGE_GEMINI, options: optionsOf(stage, stage === STAGE_GEMINI ? { style } : null) })),
 });
 export const DEFAULT_PIPELINE = Object.freeze(geminiOnly());
-/** The layout the sheet STARTS on, before Junid has set his own: Photoroom Ironing → Gemini, Ghost off, Trial. */
-export const STARTING_PIPELINE = Object.freeze({
-  v: 1, mode: MODE_TRIAL,
-  stages: [STAGE_IRONING, STAGE_GEMINI, STAGE_GHOST].map((stage) => ({ stage, enabled: stage !== STAGE_GHOST, options: optionsOf(stage, null) })),
-});
+/** The layout the sheet STARTS on — EVERY time it opens (Junid, 3 Dec 2026): Gemini alone; Ironing and Ghost off. */
+export const STARTING_PIPELINE = DEFAULT_PIPELINE;
 
 /**
  * Any stored or sent value → a well-formed pipeline: every known stage exactly once, in the order given (unknown
@@ -96,6 +93,26 @@ export function moveStage(p, from, to) {
   const [row] = stages.splice(from, 1);
   stages.splice(to, 0, row);
   return { ...n, stages };
+}
+/** The tiles of the stage sheet, in the order they are shown (3 Dec 2026): tap = on with the next number, tap again = off. */
+export const TILE_ORDER = Object.freeze([STAGE_IRONING, STAGE_GHOST, STAGE_GEMINI]);
+/**
+ * A tile tapped. Off → on: it runs AFTER everything already on (it takes the next number). On → off: it leaves the
+ * run and the numbers after it close up. The order of the others never changes. Pure.
+ */
+export function tapStage(p, stage) {
+  const n = normalizePipeline(p);
+  const row = n.stages.find((s) => s.stage === stage);
+  if (!row) return n;
+  const others = n.stages.filter((s) => s.stage !== stage);
+  const on = others.filter((s) => s.enabled), off = others.filter((s) => !s.enabled);
+  return { ...n, stages: row.enabled ? [...on, ...off, { ...row, enabled: false }] : [...on, { ...row, enabled: true }, ...off] };
+}
+/** The run number of each stage that is on ({ ironing: 1, gemini: 2 }); a stage that is off has none. Pure. */
+export function stageNumbers(p) {
+  const out = {};
+  enabledStages(p).forEach((s, i) => { out[s.stage] = i + 1; });
+  return out;
 }
 /** The pipeline with `stage` switched on/off. Pure. */
 export const setStageEnabled = (p, stage, enabled) => { const n = normalizePipeline(p); return { ...n, stages: n.stages.map((s) => (s.stage === stage ? { ...s, enabled: enabled === true } : s)) }; };

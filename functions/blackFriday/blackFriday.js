@@ -40,6 +40,8 @@ function assertJunid(request) {
 }
 
 const val = async (db, path) => (await db.ref(path).once("value")).val();
+// PRICE LOOKS WRONG (Junid, 3 Dec 2026; lib/price-sanity.mjs): never approved or posted until the price is fixed.
+const priceWrong = async (db, pid) => (await import("../lib/price-sanity.mjs")).readPriceLooksWrong((p) => val(db, p), pid);
 let naP = null;
 const naMod = () => (naP ||= require("../newArrivals/newArrivals.js"));
 
@@ -226,6 +228,10 @@ const sourceFor = (pid, status, nowMs) => (status && String(pid) >= naCore.windo
 async function tap(db, { action, pid, section, use, genId, sig, app = false, approve = false }, uid, nowMs) {
   if (!core.PID_RE.test(String(pid || ""))) throw new HttpsError("invalid-argument", "Which product?");
   if (!["approve", "reject", "reset", "use"].includes(action)) throw new HttpsError("invalid-argument", "approve, reject, reset or use.");
+  if (action === "approve" || approve === true) {
+    const wrong = await priceWrong(db, pid);
+    if (wrong) return { ok: false, pid, refusal: wrong };
+  }
   const out = {};
   const pickRef = db.ref(`${core.ROOT}/picks/${pid}`);
   const photoNow = await val(db, `${core.ROOT}/photos/${pid}`);
@@ -298,6 +304,7 @@ async function approveBig(db, sigs, uid, nowMs) {
   const approved = [], undo = {};
   for (let i = 0; i < todo.length; i += 25) {
     await Promise.all(todo.slice(i, i + 25).map(async ([pid, it]) => {
+      if (await priceWrong(db, pid)) return;
       const out = {};
       const photo = await val(db, `${core.ROOT}/photos/${pid}`);
       const res = await revTransaction(db.ref(`${core.ROOT}/picks/${pid}`), core.approveMutator({ item: it, section: "main", photo, uid, nowMs, seenSig: String(asked[pid] || "current"), onlyIfUntouched: true, source: "normal" }, out), out);
@@ -332,6 +339,8 @@ async function many(db, action, list, uid, nowMs) {
   for (let i = 0; i < entries.length; i += CHUNK) {
     await Promise.all(entries.slice(i, i + CHUNK).map(async ([pid, sig]) => {
       const out = {};
+      const wrong = action === "approve" ? await priceWrong(db, pid) : null;
+      if (wrong) { refused.push({ pid, refusal: wrong }); return; }
       const ref = db.ref(`${core.ROOT}/picks/${pid}`);
       const photoNow = action === "approve" ? await val(db, `${core.ROOT}/photos/${pid}`) : null;
       const bfOwn = action === "approve" && bfPhotoSig(photoNow, sig);
@@ -416,6 +425,8 @@ async function restore(db, items, uid, nowMs) {
       }
       const prev = e.prev && typeof e.prev === "object" ? e.prev : null;
       if (prev && prev.state && !["approved", "rejected"].includes(prev.state)) { refused.push({ pid, refusal: "bad state" }); return; }
+      const wrong = prev && prev.state === "approved" ? await priceWrong(db, pid) : null;
+      if (wrong) { refused.push({ pid, refusal: wrong }); return; }
       await revTransaction(db.ref(`${core.ROOT}/picks/${pid}`), core.restoreMutator({ prev, expectAt: Number(e.expectAt) }, out), out);
       if (out.refusal) refused.push({ pid, refusal: out.refusal }); else done.push(pid);
     }));
@@ -441,6 +452,8 @@ async function repost(db, pids, uid, nowMs) {
     await Promise.all(list.slice(i, i + CHUNK).map(async (pid) => {
       const [pick, photo] = await Promise.all([val(db, `${core.ROOT}/picks/${pid}`), val(db, `${core.ROOT}/photos/${pid}`)]);
       if (!core.isApproved(pick, photo)) { refused.push({ pid, refusal: "not approved" }); return; }
+      const wrong = await priceWrong(db, pid);
+      if (wrong) { refused.push({ pid, refusal: wrong }); return; }
       await db.ref(`${core.ROOT}/repost/${pid}`).set({ at: nowMs, by: uid || null });
       done.push(pid);
     }));
