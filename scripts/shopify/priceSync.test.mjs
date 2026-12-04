@@ -6,6 +6,7 @@ import {
   shopifyPriceFor, planPriceFix, driftPattern, parsePriceSnapshot,
   syncProductPrice, sweepPriceDirty, sweepPriceBackstop, PRICE_DIRTY_PATH, PRICE_LOG_PATH,
   shopifyCompareAtFor, variantInputsFor, markPriceDirtyIfRrpMoved, webUpliftOf, comparePrices, WEB_UPLIFT_PATH,
+  ruleUplift, validRule, settleUplift,
 } from "./priceSync.mjs";
 
 // A Shopify fake: products by gid → variants [{ id, price }]; records writes.
@@ -59,7 +60,7 @@ describe("shopifyPriceFor — retail, never trade", () => {
     const src = readFileSync(new URL("./reconcile.mjs", import.meta.url), "utf8");
     expect(src).not.toMatch(/stockPrice/);
     expect(src).not.toMatch(/Number\(product\.retailPrice\)/);
-    expect(src.match(/= shopifyPriceFor\(product, await readWebUplift\(db, pid\)\)/g)?.length).toBe(2); // create + switch-on
+    expect(src.match(/= shopifyPriceFor\(product, await settleUplift\(db, pid, product, \{ commit: true \}\)\)/g)?.length).toBe(2); // create + switch-on
   });
 });
 
@@ -399,5 +400,46 @@ describe("review fixes (CodeRabbit #902)", () => {
   it("reconcile.mjs re-checks the chip right after confirming a product live", () => {
     const src = readFileSync(new URL("./reconcile.mjs", import.meta.url), "utf8");
     expect(src).toMatch(/await confirmLiveState\(db, pid, "on", UPDATED_BY, \{ gid \}\);\n[\s\S]{0,200}markPriceDirtyIfRrpMoved\(db, pid, fresh,/);
+  });
+});
+
+describe("the website price rule", () => {
+  const rule = { base: 21.63, share: 0.1044, feePct: 0.0473, roundTo: 10, noStockPct: 0.1057, hold: { held: true } };
+  it("covers the stock price plus the cost of selling online, rounded up to R10", () => {
+    // (600 x 1.1044 + 21.63) / 0.9527 = 718.25 → 720
+    expect(ruleUplift(rule, { pid: "a", retail: 700, stock: 600 })).toBe(20);
+    expect(ruleUplift(rule, { pid: "a", retail: 750, stock: 650 })).toBe(30);
+  });
+  it("never goes below the app price, and adds nothing to a held deal", () => {
+    expect(ruleUplift(rule, { pid: "a", retail: 1200, stock: 600 })).toBe(0);
+    expect(ruleUplift(rule, { pid: "held", retail: 550, stock: 500 })).toBe(0);
+  });
+  it("no stock price: the average increase", () => {
+    expect(ruleUplift(rule, { pid: "a", retail: 700, stock: null })).toBe(80);
+  });
+  it("on special: the normal price's uplift rides on the special price", () => {
+    expect(ruleUplift(rule, { pid: "a", retail: 500, stock: 600, was: 700 })).toBe(20);
+  });
+  it("a broken rule is no rule", () => {
+    for (const r of [null, {}, { ...rule, roundTo: 0 }, { ...rule, feePct: 1 }]) expect(validRule(r)).toBeNull();
+  });
+  it("a stock price change re-prices the website and stores the uplift Jamie reads; /products is never written", async () => {
+    const s = travis();
+    s[WEB_UPLIFT_PATH] = { _rule: rule, p1778140291773: 20 };
+    s.products.p1778140291773.stockPrice = 700;
+    const { db } = fakeDb(s);
+    const shop = fakeShop({ [GID]: [{ id: "v1", price: "720.00" }] });
+    const r = await syncProductPrice(db, shop.graphql, "p1778140291773", { commit: true });
+    expect(r.to).toBe("840.00"); // (700 x 1.1044 + 21.63) / 0.9527 = 834.2 → 840
+    expect((await db.ref(`${WEB_UPLIFT_PATH}/p1778140291773`).get()).val()).toBe(140);
+    expect((await db.ref("products/p1778140291773").get()).val()).toEqual({ name: "Air Jordan 1 Low Travis Scott Brown Pink", retailPrice: 700, stockPrice: 700 });
+  });
+  it("a dry run stores nothing; no rule leaves the stored uplift", async () => {
+    const s = travis();
+    s[WEB_UPLIFT_PATH] = { _rule: rule };
+    const { db } = fakeDb(s);
+    expect(await settleUplift(db, "p1778140291773", s.products.p1778140291773)).toBe(20);
+    expect((await db.ref(`${WEB_UPLIFT_PATH}/p1778140291773`).get()).val()).toBeNull();
+    expect(await settleUplift(fakeDb({ [WEB_UPLIFT_PATH]: { x: 55 } }).db, "x", { retailPrice: 700 })).toBe(55);
   });
 });

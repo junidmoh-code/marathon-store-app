@@ -950,6 +950,34 @@ exports.shopifyPriceDirty = onValueWritten(
   }
 );
 
+// ─── SHOPIFY PRICE MARKER, STOCK PRICE: the website price is worked out from it ──
+// (scripts/shopify/priceSync.mjs ruleUplift). Same marker and drain as above.
+//   firebase deploy --only functions:shopifyStockPriceDirty
+exports.shopifyStockPriceDirty = onValueWritten(
+  {
+    ref:            "/products/{pid}/stockPrice",
+    instance:       "marathon-club-default-rtdb",
+    region:         "europe-west1",
+    memory:         "256MiB",
+    timeoutSeconds: 60,
+    retry:          false,
+  },
+  async (event) => {
+    try {
+      await markPriceDirty(
+        {
+          db:        admin.database(),
+          increment: (n) => admin.database.ServerValue.increment(n),
+          log:       () => {},
+        },
+        { pid: event.params.pid, before: event.data.before.val(), field: "stockPrice" }
+      );
+    } catch (e) {
+      console.error(`shopifyStockPriceDirty: ${String(e?.message || e)}`);
+    }
+  }
+);
+
 // ─── SHOPIFY RRP MARKER: the 65% / 70% chip reaches the website ─────────────
 // The struck-through RRP on Shopify is derived at push time from the app price
 // and /shopify_publish/{pid}/rrpDiscountPct (scripts/shopify/priceSync.mjs).
