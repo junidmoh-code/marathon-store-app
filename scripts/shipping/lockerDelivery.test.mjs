@@ -213,6 +213,15 @@ describe("deliveryMode \"door\" restores door-to-door exactly", () => {
     expect(d.root.online_orders["1001"].shipping).not.toHaveProperty("deliveryLocker");
   });
 
+  it("the customer asked Jamie for a locker on this order: this one goes to a locker, the mode stays door", async () => {
+    const client = fakeClient();
+    const order = ORDER();
+    order.shipping = { ...order.shipping, lockerAsked: { at: 1, by: "jamie", words: "can it go to a locker" } };
+    const res = await bookShipment(order, deps(db(true, { deliveryMode: "door" }), client));
+    expect(res).toMatchObject({ deliveryMode: "locker" });
+    expect(client.of("createShipment")[0]).toHaveProperty("delivery_pickup_point_id");
+  });
+
   it("door mode still refuses a parcel no box fits; locker mode does not", async () => {
     const bags = ORDER({ lines: [{ category: "Accessories", subcategory: "Bags", qty: 30 }] });
     expect((await bookShipment(bags, deps(db(true, { deliveryMode: "door" }), fakeClient()))).reason).toMatch(/no standard box fits/);
