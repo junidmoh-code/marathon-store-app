@@ -108,14 +108,20 @@ describe("planReturn", () => {
     expect(plan.reason).toMatch(/no locker rate/);
     expect(mergeShippingConfig({}).returnDoorCollection).toBe(false);
   });
-  it("an address the map does not know: the point where the original order was delivered, while the postal code is the same", async () => {
+  it("an address the map does not know: where the original order was delivered, only while the address is unchanged", async () => {
     const order = { ...EXCHANGE({ exchange: { paidAt: 1793333411004, contactPhone: "27600000000", relatedOrders: ["18972637462677"] } }), key: KEY };
-    const run = (zip) => {
-      const client = { ...fakeClient(), getShipments: async () => ({ shipments: [{ short_tracking_reference: "WB1", delivery_address: { lat: -32.8802, lng: 27.3937 } }] }) };
-      return planReturn(order, { db: db({ extra: { 18972637462677: { shipping: { waybill: "WB1", address: { zip } } } } }), client, geocoder: async () => null, key: KEY, products: {} });
+    const run = ({ address = {}, ship = {}, collection = "locker" } = {}) => {
+      const s = { short_tracking_reference: "WB1", status: "delivered", delivery_address: { lat: -32.8802, lng: 27.3937, code: "5600" }, ...ship };
+      const client = { ...fakeClient(), getShipments: async () => ({ shipments: [s] }) };
+      const orig = { shipping: { waybill: "WB1", address: { ...order.shipping.address, ...address } } };
+      return planReturn(order, { db: db({ extra: { 18972637462677: orig } }), client, geocoder: async () => null, key: KEY, products: {}, collection });
     };
-    expect((await run("5600")).payload.collection_pickup_point_id).toBe("RVM01017");
-    expect((await run("9999")).reason).toMatch(/could not be placed/);
+    const locker = { delivery_pickup_point_id: "RVM01017" };
+    expect((await run()).payload.collection_pickup_point_id).toBe("RVM01017");
+    expect((await run({ ship: locker })).payload.collection_pickup_point_id).toBe("RVM01017");
+    for (const no of [{ address: { address1: "1 Other Street" } }, { address: { zip: "9999" } }, { ship: { status: "in-transit" } }, { ship: { delivery_address: { lat: -32.88, lng: 27.39, code: "8001" } } }, { ship: locker, collection: "door" }]) {
+      expect((await run(no)).reason).toMatch(/could not be placed/);
+    }
   });
   it("refuses an address it cannot place", async () => {
     const plan = await planReturn({ ...EXCHANGE(), key: KEY }, { db: db(), client: fakeClient(), geocoder: async () => null, key: KEY, products: {} });
