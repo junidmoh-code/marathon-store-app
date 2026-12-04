@@ -624,7 +624,7 @@ export async function bookShipment(order, deps = {}) {
         ...(made.length ? { booked: made.map((m) => m.waybill) } : {}),
         // What the attempt was, for the unknown-booking check (unknownBooking.mjs): the reference it carried and,
         // door-to-locker, the locker — so a shipment Courier Guy did make is attached with its locker.
-        ...(ambiguous || !kept ? { ref: plan.ref ?? null, shipments: payloads.length, ...(plan.locker ? { locker: plain(plan.locker) } : {}), ...(plan.doorFallback ? { doorFallback: plain(plan.doorFallback) } : {}) } : {}),
+        ...(ambiguous || !kept ? { ref: plan.ref ?? null, shipments: payloads.length, ...(plan.locker ? { locker: plain(plan.locker) } : {}), ...(plan.lockerFallback ? { lockerFallback: plain(plan.lockerFallback) } : {}), ...(plan.doorFallback ? { doorFallback: plain(plan.doorFallback) } : {}) } : {}),
         // A re-book after a release: counted now that it reached a create (MAX_AUTO_REBOOKS stops the next one).
         ...(prior ? { released: prior.released, rebooks: (ambiguous || !kept) ? prior.rebooks + 1 : prior.rebooks } : {}),
       });
@@ -635,7 +635,7 @@ export async function bookShipment(order, deps = {}) {
     // as "unknown" (nothing re-books it) and let a person check the portal.
     if (!res || typeof res !== "object" || (res.id == null && !res.short_tracking_reference && !res.custom_tracking_reference)) {
       await keepPartial();
-      await claimRef.set({ state: "unknown", at: now(), error: `create returned no shipment id or tracking reference${nth}`, ...(made.length ? { booked: made.map((m) => m.waybill) } : {}), ref: plan.ref ?? null, shipments: payloads.length, ...(plan.locker ? { locker: plain(plan.locker) } : {}), ...(plan.doorFallback ? { doorFallback: plain(plan.doorFallback) } : {}), ...(prior ? { released: prior.released, rebooks: prior.rebooks + 1 } : {}) });
+      await claimRef.set({ state: "unknown", at: now(), error: `create returned no shipment id or tracking reference${nth}`, ...(made.length ? { booked: made.map((m) => m.waybill) } : {}), ref: plan.ref ?? null, shipments: payloads.length, ...(plan.locker ? { locker: plain(plan.locker) } : {}), ...(plan.lockerFallback ? { lockerFallback: plain(plan.lockerFallback) } : {}), ...(plan.doorFallback ? { doorFallback: plain(plan.doorFallback) } : {}), ...(prior ? { released: prior.released, rebooks: prior.rebooks + 1 } : {}) });
       log(`bookShipment ${key} CREATE UNCONFIRMED${nth} — response named no shipment: ${JSON.stringify(res)?.slice(0, 300)}`);
       throw new Error("bookShipment: Courier Guy's create response named no shipment — check the portal before retrying");
     }

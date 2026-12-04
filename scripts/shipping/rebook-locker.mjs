@@ -34,7 +34,7 @@ import { shipmentsOf } from "./reconcile.mjs";
 export const UNCOLLECTED = /^(submitted|collection-(assigned|unassigned|rejected|exception|failed-attempt))$/;
 // One rebook at a time per order (two at once could each clear the other's new booking and book a second one).
 export const REBOOK_LOCK_MS = 10 * 60_000;
-const BOOKING_FIELDS = ["shipmentId", "waybill", "trackingReference", "waybills", "shipments", "service", "cost", "priced", "quotes", "parcel", "deliveryLocker", "doorQuote", "bookedAt", "cancelledAt", "cancel", "courierBooking", "booking", "partial", "invoiced", "adjustment", "costAlert", "provider", "deliveryMode", "doorFallback"];
+const BOOKING_FIELDS = ["shipmentId", "waybill", "trackingReference", "waybills", "shipments", "service", "cost", "priced", "quotes", "parcel", "deliveryLocker", "doorQuote", "bookedAt", "cancelledAt", "cancel", "courierBooking", "booking", "partial", "invoiced", "adjustment", "costAlert", "provider", "deliveryMode", "doorFallback", "lockerFallback"];
 
 /**
  * @param {string} key   the /online_orders key

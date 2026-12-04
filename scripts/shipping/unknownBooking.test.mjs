@@ -85,7 +85,7 @@ describe("recheckUnknownBooking", () => {
   });
 
   it("a shipment Courier Guy DID make is attached: waybill, locker, claim booked, back to the ship flow — nothing created", async () => {
-    const order = ORDER({ courierBooking: UNKNOWN({ ref: "#2181", locker: LOCKER, shipments: 1 }) });
+    const order = ORDER({ courierBooking: UNKNOWN({ ref: "#2181", locker: LOCKER, shipments: 1, lockerFallback: { kind: "high_risk", reason: "r" } }) });
     const d = dbWith(order);
     const client = listClient([[row({ customer_reference: "#2001" }), row()]]);
     const res = await recheckUnknownBooking("1901", order, deps(d, client));
@@ -93,7 +93,7 @@ describe("recheckUnknownBooking", () => {
     const o = d.root.online_orders["1901"];
     expect(o.shipping).toMatchObject({
       provider: "courier_guy", shipmentId: 136900001, waybill: "ABC123", trackingReference: "ABC123", service: "D2LL - ECO", cost: 192.72,
-      deliveryMode: "locker", deliveryLocker: { id: "CG249", name: "Masingita Plaza" }, waybills: ["ABC123"],
+      deliveryMode: "locker", deliveryLocker: { id: "CG249", name: "Masingita Plaza" }, waybills: ["ABC123"], lockerFallback: { kind: "high_risk" },
       courierBooking: { state: "booked", recovered: true },
     });
     expect(o).toMatchObject({ fulfilState: "pending", fulfil: { state: "pending" } });
