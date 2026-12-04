@@ -14,6 +14,7 @@ const args = process.argv.slice(2);
 const n = String(args[0] || "").replace(/\D/g, "");
 if (!n) { console.error("order number?"); process.exit(1); }
 const note = args.includes("--note") ? String(args[args.indexOf("--note") + 1] || "") : "";
+if (args.includes("--note") && (!note.trim() || note.startsWith("--"))) { console.error("--note needs its text"); process.exit(1); }
 const admin = createRequire(new URL("../../functions/package.json", import.meta.url))("firebase-admin");
 admin.initializeApp({ projectId: "marathon-club", databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
 const found = (await graphql("query($q:String!){orders(first:1,query:$q){nodes{legacyResourceId name}}}", { q: `name:#${n}` })).orders.nodes.find((o) => o.name.replace(/\D/g, "") === n);
