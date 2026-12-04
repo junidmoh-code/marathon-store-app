@@ -120,6 +120,12 @@ export const isExchangeKey = (key) => EXCHANGE_KEY.test(String(key ?? ""));
 // /online_orders/<shopify order id>r<n>, same Shopify order, its own Courier Guy waybill.
 export const RESHIP_KEY = /^\d+r\d+$/;
 export const isReshipKey = (key) => RESHIP_KEY.test(String(key ?? ""));
+// A FOLLOW-UP: a line that came good after its order was packed ships as /online_orders/<shopify order id>f<line>
+// (docs/ONLINE-ORDERS.md). It carries the Shopify order's own gid and needs its own waybill.
+export const FOLLOW_UP_KEY = /^\d+f\d+$/;
+export const isFollowUpKey = (key) => FOLLOW_UP_KEY.test(String(key ?? ""));
+/** A key this code may book: a Shopify order id, an exchange, a second parcel or a follow-up. Pure. */
+export const isBookableKey = (key) => /^\d+$/.test(String(key ?? "")) || isExchangeKey(key) || isReshipKey(key) || isFollowUpKey(key);
 
 // The /online_orders key (the Shopify order id, digits — or an exchange key),
 // never the order's code.
@@ -129,7 +135,7 @@ function orderKey(order) {
   // A ref (KQZ) passed as id/key would put the claim on a junk node the real
   // order never sees — and the one-booking guard with it. Keys are digits,
   // or exchange-<n>-<ms>; anything else is refused.
-  if (!/^\d+$/.test(key) && !isExchangeKey(key) && !isReshipKey(key)) throw new Error(`bookShipment: "${key}" is not an /online_orders key (the Shopify order id)`);
+  if (!isBookableKey(key)) throw new Error(`bookShipment: "${key}" is not an /online_orders key (the Shopify order id)`);
   return assertSafeSegment(key, "order key");
 }
 
@@ -138,6 +144,10 @@ function orderKey(order) {
 // (exchange.contactPhone) — the copied address may carry the original order's
 // phone. Everything else is read exactly as for a website order.
 function exchangeOverrides(order, ref, contact) {
+  // A follow-up has its parent's order number: its own reference ("#2829-F2") keeps a lost booking from being matched to
+  // the parent's waybill, or the parent's to this one (unknownBooking.mjs compares references exactly).
+  const follow = /^\d+f(\d+)$/.exec(String(keyOf(order) ?? ""));
+  if (follow && ref) return { ref: `${ref}-F${Number(follow[1]) + 1}`, contact };
   if (!isExchangeKey(keyOf(order))) return { ref, contact };
   const phone = String(order?.exchange?.contactPhone ?? "").trim();
   const name = String(order?.shopifyName ?? "").trim();

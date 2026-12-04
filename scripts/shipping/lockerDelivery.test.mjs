@@ -4,7 +4,7 @@
 // old booking, unchanged. No locker for the parcel → that door-to-door booking
 // instead (Junid, 24 Nov 2026).
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { bookShipment, cancelShipment, planShipment, doorRetryDue, doorHandBackDue, handBackBooked } from "./bookShipment.mjs";
+import { bookingRef, bookShipment, cancelShipment, planShipment, doorRetryDue, doorHandBackDue, handBackBooked } from "./bookShipment.mjs";
 import { retryNoLocker } from "./retry-no-locker.mjs";
 import { lockerParcelCount, declaredParcel, oneShoe, placeAddress, NO_CODE_NOTE, lockerSizeFor, chooseLockerRate, serviceSize } from "./lockerDelivery.mjs";
 import { rebookLocker, UNCOLLECTED } from "./rebook-locker.mjs";
@@ -182,6 +182,15 @@ describe("the default is door-to-locker", () => {
     expect(client.of("createShipment")[0]).toMatchObject({ customer_reference: "#1789-EX", delivery_pickup_point_id: "RVM01240" });
     const re = await bookShipment({ ...ORDER(), key: "1001r1", reship: { of: "1001" } }, deps(d, client));
     expect(re).toMatchObject({ waybill: "WB2", deliveryMode: "locker" });
+  });
+
+  it("a follow-up (<order id>f<line>) is booked on its own waybill; an unknown key still is not", async () => {
+    const follow = { ...ORDER(), key: "1001f1", followUpOf: "1001", followUpLine: 1 };
+    const d = fakeDb({ config: { shipping: { live: true, collectionContact: CONTACT } }, online_orders: { "1001f1": { ...follow, shopifyGid: "gid://shopify/Order/1001" } } });
+    const client = fakeClient();
+    expect(await bookShipment(follow, deps(d, client))).toMatchObject({ waybill: "WB1" });
+    expect(client.of("createShipment")[0].customer_reference).toBe(`${bookingRef({ ...ORDER(), key: "1001" })}-F2`);
+    await expect(bookShipment({ ...ORDER(), key: "1001x1" }, deps(d, client))).rejects.toThrow(/not an \/online_orders key/);
   });
 });
 
