@@ -448,13 +448,6 @@ async function productsFor(db, order) {
 }
 
 /**
- * @param {string} key      the exchange's /online_orders key (exchange-<n>-<paidAtMs>)
- * @param {object} [deps]   { db, client, products, log, now, email, doorCollection, collection } — email: the customer's, for
- *                          The Courier Guy's notice; doorCollection: true / false forces the no-locker door collection
- *                          (planReturn); collection: "locker" (default) | "door" — the customer's own choice (planReturn)
- * → { booked: true, mode, ...returnShipping } | { skipped: true, reason, dryRun?, mode? }. Throws on a create that failed or may have run.
- */
-/**
  * UNDERWEAR NEVER COMES BACK (Junid, 4 Dec 2026). The names of the items coming back on an exchange record: each line's
  * `exchangeFor` (the item it replaces) and exchange.returningAlso. Jimmy refuses it first (marathon-dm-agent
  * src/jimmy/nonReturnable.js, the same words); this is the last gate before The Courier Guy. Pure.
@@ -468,6 +461,13 @@ export function underwearComingBack(order) {
   return names.find((n) => UNDERWEAR_RE.test(str(n))) || null;
 }
 
+/**
+ * @param {string} key      the exchange's /online_orders key (exchange-<n>-<paidAtMs>)
+ * @param {object} [deps]   { db, client, products, log, now, email, doorCollection, collection } — email: the customer's, for
+ *                          The Courier Guy's notice; doorCollection: true / false forces the no-locker door collection
+ *                          (planReturn); collection: "locker" (default) | "door" — the customer's own choice (planReturn)
+ * → { booked: true, mode, ...returnShipping } | { skipped: true, reason, dryRun?, mode? }. Throws on a create that failed or may have run.
+ */
 export async function bookReturn(key, deps = {}) {
   const { db, client, products, log, now, email = null, geocoder, doorCollection = null, collection = "locker" } = await defaultDeps(deps);
   if (!COLLECTIONS.includes(collection)) throw new Error(`bookReturn: collection must be locker or door, not "${collection}"`);
