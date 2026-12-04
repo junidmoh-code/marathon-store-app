@@ -1,6 +1,6 @@
 // A cancelled order's waybill is cancelled at once (#2275, 4 Dec 2026) — fakes only, never the network.
 import { describe, it, expect } from "vitest";
-import { liveWaybills, parcelLines, refundCoversParcel, refundStops, waybillState, wholeCancels, workStops, LOST_MS, MAX_TRIES, REFUND_RULE_FROM } from "./stopCancelled.mjs";
+import { liveWaybills, parcelLines, refundCoversParcel, refundStops, requestStop, waybillState, wholeCancels, workStops, LOST_MS, MAX_TRIES, REFUND_RULE_FROM } from "./stopCancelled.mjs";
 import { fakeDb } from "./fakeDb.testutil.mjs";
 
 const PATH = "online_orders_meta/waybillStops";
@@ -136,6 +136,28 @@ describe("a whole-order cancel in the chat (wholeCancels)", () => {
     await workStops({ db, get, path: PATH, client, now: NOW, send: async (m) => mails.push(m), lock: async () => "t", unlock: async () => {} });
     expect(db.root.online_orders[1].shipping.stop).toMatchObject({ state: "cancelled", mailedAt: NOW });
     expect(mails).toHaveLength(1);
+  });
+  it("taken back while it waited (\"just send it\"): off the queue, its hold lifted; a Shopify cancel stays", async () => {
+    const whole1 = [{ orderKey: "1", wholeCancel: true, askedAt: 5 }];
+    const held = ORDER({ fulfilState: "courier_hold", courierHold: { at: 1, before: "done", note: "Cancelled: x. Do not hand to the courier." } });
+    const go = async (entry, cases) => {
+      const db = fakeDb({ online_orders: { 1: held }, online_orders_meta: { waybillStops: { 1: entry } } });
+      await refundStops({ db, get: async (p) => (await db.ref(p).get()).val(), path: PATH, now: NOW, cases });
+      return [!!db.root.online_orders_meta.waybillStops[1], db.root.online_orders[1].fulfilState];
+    };
+    expect(await go({ why: "x", at: 1, refund: true, tries: 1 }, [])).toEqual([false, "done"]);
+    expect(await go({ why: "x", at: 1, refund: true }, whole1)).toEqual([true, "courier_hold"]);
+    expect(await go({ why: "cancelled on Shopify", at: 1 }, [])).toEqual([true, "courier_hold"]);
+    expect(await go({ why: "x", at: 1, refund: true }, Object.assign([], { partial: true }))).toEqual([true, "courier_hold"]); // Jamie's log not readable
+  });
+  it("a queued refund stop takes the newest request time, and a Shopify cancel replaces it", async () => {
+    const db = fakeDb({});
+    await requestStop(db, PATH, "1", "items", 1, { askedAt: 30, refund: true });
+    await requestStop(db, PATH, "1", "whole", 2, { askedAt: 10, tell: true, refund: true });
+    expect(db.root.online_orders_meta.waybillStops[1]).toEqual({ why: "whole", at: 1, askedAt: 10, tell: true, refund: true });
+    await requestStop(db, PATH, "1", "cancelled on Shopify", 3);
+    await requestStop(db, PATH, "1", "items", 4, { askedAt: 30, refund: true });
+    expect(db.root.online_orders_meta.waybillStops[1]).toEqual({ why: "cancelled on Shopify", at: 1 });
   });
   it("covers the whole parcel", () => {
     expect(refundCoversParcel(ORDER({ packedLines: [true, true] }), [{ orderKey: "1", wholeCancel: true }])).toBe(true);

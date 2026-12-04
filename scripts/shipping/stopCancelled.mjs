@@ -1,7 +1,7 @@
 // ── A CANCELLED ORDER'S WAYBILL IS CANCELLED AT ONCE (Junid, 4 Dec 2026, #2275) ──
 // #2275 was cancelled, packed anyway, and its booking stayed live: the courier collected it hours later.
 //
-// Three things put an order on the stop queue, online_orders_meta/waybillStops/{id} = { why, at, askedAt?, tell?, tries? }:
+// Three things put an order on the stop queue, online_orders_meta/waybillStops/{id} = { why, at, askedAt?, tell?, refund?, tries? }:
 //   · it is cancelled on Shopify after it was packed (poll.mjs cancelOrder);
 //   · the refund list gives back everything in its parcel (refundStops, read from Jamie's database);
 //   · the customer cancelled the whole order in the chat and Jamie's refund log says so (wholeCancels: #2275 itself).
@@ -14,7 +14,7 @@
 // refund for some of the parcel. An order is stopped ONCE (shipping/stop): sent again on purpose afterwards (hold lifted,
 // rebook-locker.mjs), it is left alone.
 // NOT COVERED: a customer who cancels in the chat and Jamie records nothing, or no refund is judged due.
-import { holdOrder } from "../shopify/onlineOrders/courierHold.mjs";
+import { holdOrder, liftHold } from "../shopify/onlineOrders/courierHold.mjs";
 import { cancelShipment, readLive } from "./bookShipment.mjs";
 
 export const MAX_TRIES = 5;
@@ -77,15 +77,29 @@ export function liveWaybills(order) {
   return [...new Set(all.length ? all : [s.trackingReference || s.waybill])];
 }
 
-/** Put an order on the queue. The first reason stays. */
-export async function requestStop(db, path, id, why, at, askedAt = null, tell = false) {
-  await db.ref(`${path}/${id}`).transaction((cur) => cur ?? { why, at, ...(askedAt ? { askedAt } : {}), ...(tell ? { tell } : {}) });
+/**
+ * Put an order on the queue. A refund stop (refund: true) is refreshed on every tick and can be taken back (refundStops);
+ * a Shopify cancel replaces it and never changes.
+ */
+export async function requestStop(db, path, id, why, at, { askedAt = null, tell = false, refund = false } = {}) {
+  await db.ref(`${path}/${id}`).transaction((cur) => (cur && !cur.refund ? cur : {
+    why, at: cur?.at ?? at, ...(askedAt ? { askedAt } : {}), ...(tell ? { tell } : {}), ...(refund ? { refund } : {}),
+    ...(cur?.tries ? { tries: cur.tries } : {}), ...(cur?.error ? { error: cur.error } : {}),
+  }));
 }
 
 /** Orders whose whole parcel is being refunded. `cases` = rows of { orderKey, lineIndex, amountCents, itemsPaidCents, askedAt }. */
 export async function refundStops({ db, get, path, cases, now }) {
   const by = new Map();
   for (const c of cases) if (/^\d+$/.test(String(c.orderKey || ""))) by.set(String(c.orderKey), [...(by.get(String(c.orderKey)) || []), c]);
+  // Taken back since it was queued ("just send it"): off the queue, and the hold this queue put on is lifted. Not when Jamie's log could not be read.
+  for (const [id, entry] of cases.partial ? [] : Object.entries((await get(path)) || {})) {
+    if (!entry.refund) continue;
+    const order = await get(`online_orders/${id}`);
+    if (!order || order.shipping?.stop || refundCoversParcel(order, by.get(id) || [])) continue;
+    await db.ref(`online_orders/${id}`).transaction((o) => (o == null ? null : String(o.courierHold?.note || "").startsWith("Cancelled: ") ? liftHold(o) ?? undefined : undefined));
+    await db.ref(`${path}/${id}`).set(null);
+  }
   for (const [id, mine] of by) {
     // Small reads first: the whole order is read only when its refunds could cover the parcel and it was never stopped.
     if (!(await get(`online_orders/${id}/shipping/waybill`)) || await get(`online_orders/${id}/shipping/stop/state`)) continue;
@@ -95,8 +109,8 @@ export async function refundStops({ db, get, path, cases, now }) {
     if (order?.status !== "packed" || order.shipping?.stop || !liveWaybills(order).length || !refundCoversParcel(order, mine)) continue;
     if (!(Number(order.shipping.bookedAt) >= REFUND_RULE_FROM)) continue;
     const whole = mine.find((c) => c.wholeCancel);
-    if (whole) await requestStop(db, path, id, "the customer cancelled the whole order", now, Number(whole.askedAt), true);
-    else await requestStop(db, path, id, "everything in its parcel is being refunded", now, Math.max(...mine.map((c) => Number(c.askedAt) || 0)));
+    if (whole) await requestStop(db, path, id, "the customer cancelled the whole order", now, { askedAt: Number(whole.askedAt), tell: true, refund: true });
+    else await requestStop(db, path, id, "everything in its parcel is being refunded", now, { askedAt: Math.max(...mine.map((c) => Number(c.askedAt) || 0)), refund: true });
   }
 }
 
@@ -113,7 +127,7 @@ export function waybillState(s, askedAt = 0) {
 
 const mailFor = (order, stop) => stop.state === "cancelled"
   ? { subject: `#${order.orderNumber}: courier booking cancelled, the customer cancelled the order`,
-    text: `The customer of order #${order.orderNumber} cancelled the whole order in the chat, so its courier booking (${stop.waybills.join(", ")}) was cancelled before collection.\n\nThe parcel is still in the shop and on hold. Nothing was refunded or sent to the customer.` }
+    text: `The customer of order #${order.orderNumber} cancelled the whole order in the chat, so its courier booking (${stop.waybills.join(", ")}) was cancelled before collection.\n\nWhat was on that booking is on hold: keep it away from the courier. This did not refund anything or message the customer.` }
   : stop.state === "collected"
   ? { subject: `#${order.orderNumber}: cancelled, but the courier already has the parcel`,
     text: `Order #${order.orderNumber} must not go out (${stop.why}), but Courier Guy has already collected it.\n\nWaybill: ${stop.waybills.join(", ")}\n\nIt can't be cancelled any more. Ask Courier Guy to stop it and send it back.` }
