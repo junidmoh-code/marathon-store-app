@@ -17,6 +17,7 @@ const DIR = join(homedir(), "brain/workers/S12-PHOTO/rollback");
 admin.initializeApp({ credential: admin.credential.applicationDefault(), storageBucket: BUCKET,
   databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
 const db = admin.database(), bucket = admin.storage().bucket();
+if (APPLY) { await db.ref("config/photoMain/off").set(true); console.log("rule switched OFF (/config/photoMain/off=true); remove it to re-enable"); }
 const offset = (await db.ref(".info/serverTimeOffset").once("value")).val() || 0;
 const entries = readdirSync(DIR).filter((f) => /^promote-.*\.json$/.test(f)).sort()
   .flatMap((f) => JSON.parse(readFileSync(join(DIR, f), "utf8"))).filter((e) => !ONLY || ONLY.includes(e.pid));
@@ -27,7 +28,7 @@ for (const e of entries.reverse()) {
   if (r.skip) { skipped[r.skip] = (skipped[r.skip] || 0) + 1; continue; }
   if (!APPLY) { ok++; continue; }
   try {
-    const buf = Buffer.from(await (await fetch(e.prevPhotoUrl)).arrayBuffer());
+    const fr = await fetch(e.prevPhotoUrl); if (!fr.ok) throw new Error(`old photo HTTP ${fr.status}`); const buf = Buffer.from(await fr.arrayBuffer());
     await bucket.file(`products/${e.pid}/thumb_300.webp`).save(await sharp(buf).rotate().resize(300).webp({ quality: 80 }).toBuffer(),
       { contentType: "image/webp", metadata: { cacheControl: "public, max-age=0, must-revalidate", metadata: { thumbSource: "rollback" } } });
     await db.ref(`products/${e.pid}`).update(r.patch); ok++;

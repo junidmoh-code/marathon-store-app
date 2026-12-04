@@ -5,7 +5,7 @@
 // Every promoted product is written to a rollback file FIRST (rollback.mjs puts them all back).
 // Reads only per-product children and a Storage listing; never a whole node. Never touches /shopify_*.
 import { createRequire } from "module";
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "fs";
+import { readFileSync, writeFileSync, mkdirSync, unlinkSync } from "fs";
 import { homedir } from "os";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -58,33 +58,44 @@ async function rebuildThumb(pid, buf, srcPath) {
 const colorSkipped = [];
 
 async function candidates() {
-  if (MANUAL) return Object.entries(dec.promote).map(([pid, v]) => ({ pid, name: v.gen })).filter((c) => !ONLY || ONLY.has(c.pid));
+  if (MANUAL) return Object.entries(dec.promote).map(([pid, v]) => ({ pid, name: v.gen, created: null })).filter((c) => !ONLY || ONLY.has(c.pid));
   const by = {}; let tok;
   do {
     const [files, nq] = await bucket.getFiles({ prefix: "products/", autoPaginate: false, maxResults: 5000, pageToken: tok });
-    for (const f of files) if (isGeneratedStudioPath(f.name)) (by[pidOfPath(f.name)] ||= []).push({ name: f.name, updated: f.metadata.updated });
+    for (const f of files) if (isGeneratedStudioPath(f.name)) (by[pidOfPath(f.name)] ||= []).push({ name: f.name, created: f.metadata.timeCreated });
     tok = nq && nq.pageToken;
   } while (tok);
-  return Object.entries(by).filter(([pid]) => !skip[pid] && (!ONLY || ONLY.has(pid))).map(([pid, o]) => ({ pid, name: newestGenerated(o).name, updated: newestGenerated(o).updated }));
+  return Object.entries(by).filter(([pid]) => !skip[pid] && (!ONLY || ONLY.has(pid))).map(([pid, o]) => ({ pid, name: newestGenerated(o).name, created: newestGenerated(o).created }));
 }
 
 const offset = (await db.ref(".info/serverTimeOffset").once("value")).val() || 0;
+// The rule is OFF while a rollback is in force (rollback.mjs sets this; remove /config/photoMain/off to re-enable).
+if (AUTO && (await db.ref("config/photoMain/off").once("value")).val() === true) { console.log("rule is OFF (/config/photoMain/off) - nothing done"); process.exit(0); }
+const LOCK = join(RB_DIR, ".lock");
+mkdirSync(RB_DIR, { recursive: true });
+if (APPLY) { try { writeFileSync(LOCK, String(process.pid), { flag: "wx" }); } catch { console.log("another promote run is active - exiting"); process.exit(0); } process.on("exit", () => { try { unlinkSync(LOCK); } catch {} }); }
 const cands = await candidates();
+const readProduct = async (pid) => {
+  const kids = await Promise.all(["name", "styleCodeNormalised", "photoUrl", "photo", "photoUrlOriginal", "photoSource", "photoUpdatedAt", "photoHistory"].map((k) => db.ref(`products/${pid}/${k}`).once("value").then((s) => s.val())));
+  return { name: kids[0], styleCodeNormalised: kids[1], photoUrl: kids[2], photo: kids[3], photoUrlOriginal: kids[4], photoSource: kids[5], photoUpdatedAt: kids[6], photoHistory: kids[7] };
+};
 const tally = {}, entries = [];
 let done = 0;
 for (const c of cands) {
   if (entries.length >= LIMIT) break;
   const pid = c.pid;
   try {
-    const kids = await Promise.all(["photoUrl", "photo", "photoSource", "photoUpdatedAt"].map((k) => db.ref(`products/${pid}/${k}`).once("value").then((s) => s.val())));
-    const product = { photoUrl: kids[0], photo: kids[1], photoSource: kids[2], photoUpdatedAt: kids[3] };
-    const genUrl = await urlOf(c.name);
+    const product = await readProduct(pid);
+    let created = c.created;
+    if (!created) created = (await bucket.file(c.name).getMetadata())[0].timeCreated;
     const at = Date.now() + offset;
-    const plan = planProduct({ pid, product, gen: { updated: c.updated }, genUrl, keep: keepOnly, at });
+    let genUrl = null;
+    const plan = planProduct({ pid, product, genPath: c.name, created, keep: keepOnly, at, genUrl: () => genUrl });
+    if (plan.action === "promote") { genUrl = await urlOf(c.name); plan.patch.photoUrl = genUrl; plan.url = genUrl; if (plan.patch[`photoHistory/${at}`]) plan.patch[`photoHistory/${at}`].replacedWith = genUrl; }
     tally[plan.action] = (tally[plan.action] || 0) + 1;
     if (plan.action !== "promote") continue;
     const genBuf = await fetchBuf(genUrl);
-    if (AUTO && product.photoUrl) {            // colour guard — automatic judgement only; the reviewed list was judged by eye
+    if (AUTO && product.photoUrl) {            // colour guard - automatic judgement only; the reviewed list was judged by eye
       try {
         const [a, g] = [await hue(await fetchBuf(product.photoUrl)), await hue(genBuf)];
         const ag = hueAgreement(a.h, g.h);
@@ -93,22 +104,27 @@ for (const c of cands) {
       } catch { /* original unreadable: promote */ }
     }
     entries.push({ ...rollbackEntry({ pid, product, genUrl, at }), plan, genBuf, name: c.name });
-  } catch (e) { tally.error = (tally.error || 0) + 1; console.error(`✗ ${pid}: ${e.message}`); }
+  } catch (e) { tally.error = (tally.error || 0) + 1; console.error(`x ${pid}: ${e.message}`); }
 }
 console.log(APPLY ? "APPLY" : "DRY RUN", JSON.stringify(tally), `to promote: ${entries.length}`);
 if (colorSkipped.length) console.log("held for colour mismatch (kept original):", JSON.stringify(colorSkipped));
 if (APPLY && entries.length) {
-  mkdirSync(RB_DIR, { recursive: true });
   const file = join(RB_DIR, `promote-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
   // ROLLBACK FIRST: written before the first product changes.
   writeFileSync(file, JSON.stringify(entries.map(({ plan, genBuf, name, ...e }) => e), null, 1));
   console.log("rollback file:", file);
   for (const e of entries) {
     try {
+      const again = await readProduct(e.pid);                    // re-read right before writing: a staff change in between wins
+      if ((again.photoUrl ?? null) !== (e.prevPhotoUrl ?? null)) { console.log(`skip ${e.pid}: photo changed meanwhile`); continue; }
       await rebuildThumb(e.pid, e.genBuf, e.name);
-      await db.ref(`products/${e.pid}`).update(e.plan.patch);   // child keys only: never set(); styleCodeNormalised untouched
+      try { await db.ref(`products/${e.pid}`).update(e.plan.patch); }   // child keys only: never set(); styleCodeNormalised untouched
+      catch (err) { // put the old thumbnail back, then fail
+        if (e.prevPhotoUrl) { try { await rebuildThumb(e.pid, await fetchBuf(e.prevPhotoUrl), "restore"); } catch {} }
+        throw err;
+      }
       done++;
-    } catch (err) { console.error(`✗ write ${e.pid}: ${err.message}`); }
+    } catch (err) { console.error(`x write ${e.pid}: ${err.message}`); }
   }
   console.log(`promoted ${done}/${entries.length}; source=${PROMOTE_SOURCE}`);
 }

@@ -27,12 +27,11 @@ export const PROMOTE_BY = "script:s12-photo-main";
  */
 export function isGeneratedStudioPath(path) {
   const p = String(path || "");
-  if (/-uncorrected\./.test(p)) return false;
-  if (!/\.(jpe?g|png|webp)$/i.test(p)) return false;
+  // FINAL photos only: no "-product"/"-steamed-white"/"-uncorrected" intermediates, no Black Friday stage files.
   return (
-    /^products\/[^/]+\/new_arrivals\/gen_[^/]*$/.test(p) ||
-    /^products\/[^/]+\/shopify\/gen_[^/]*$/.test(p) ||
-    /^products\/[^/]+\/black_friday\/(gen_\d+|g\d+-s\d+[^/]*)\.\w+$/.test(p)
+    /^products\/[^/]+\/new_arrivals\/gen_\d+(_[a-z0-9]+)?\.(jpe?g|png|webp)$/i.test(p) ||
+    /^products\/[^/]+\/shopify\/gen_\d+_[a-z0-9]+\.(jpe?g|png|webp)$/i.test(p) ||
+    /^products\/[^/]+\/black_friday\/gen_\d+\.(jpe?g|png|webp)$/i.test(p)
   );
 }
 
@@ -41,7 +40,7 @@ export const pidOfPath = (p) => (/^products\/([^/_][^/]*)\//.exec(String(p || ""
 /** Newest eligible generated object for a product, from [{name, updated}] ; null if none. Pure. */
 export function newestGenerated(objects) {
   const g = (objects || []).filter((o) => isGeneratedStudioPath(o.name));
-  g.sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
+  g.sort((a, b) => String(b.created).localeCompare(String(a.created)));
   return g[0] || null;
 }
 
@@ -50,24 +49,35 @@ export function primaryIsGenerated(product) {
   return isGeneratedStudioPath(storagePathOfUrl(primaryPhotoUrl(product)));
 }
 
+/** Was this generated photo ever the main one and then moved off by someone? (a human "no") */
+function wasMovedOff(product, genPath) {
+  for (const h of Object.values(product?.photoHistory || {})) {
+    if (!h || typeof h !== "object") continue;
+    if (storagePathOfUrl(h.url) === genPath || storagePathOfUrl(h.replacedWith) === genPath) return true;
+  }
+  return false;
+}
+
 /**
  * What one product needs. → { action, ... } with action one of
- *   "already-main"  the primary already is a generated photo
- *   "keep-original" on the keep list (not recognisable) — never promoted
- *   "stale"         the product's photo was re-shot by a human after the generation
- *   "promote"       { patch } — the primaryPhotoPatch that makes it main
- * `at` is serverNowMs. Pure.
+ *   "no-product" "already-main" "keep-original" "moved-off" (a person undid it) "stale" (re-shot later) "promote"
+ * genUrl may be a function (called only when promoting). `created` = the generated file's creation time. Pure.
  */
-export function planProduct({ pid, product, gen, genUrl, keep = {}, at }) {
+export function planProduct({ pid, product, genPath, genUrl, created, keep = {}, at }) {
+  if (!product?.name && !product?.styleCodeNormalised) return { action: "no-product" };
   if (keep[pid]) return { action: "keep-original", reason: keep[pid] };
   if (primaryIsGenerated(product)) return { action: "already-main" };
-  const upd = Date.parse(gen?.updated);
-  if (Number(product?.photoUpdatedAt) > 0 && Number.isFinite(upd) && Number(product.photoUpdatedAt) > upd) {
-    return { action: "stale" };
-  }
-  const patch = primaryPhotoPatch(pid, product, genUrl, { at, by: PROMOTE_BY, source: PROMOTE_SOURCE });
+  const made = Date.parse(created);
+  if (Number.isFinite(made) && (Number(product?.photoUpdatedAt) > made || Number(product?.photoSource?.at) > made)) return { action: "stale" };
+  if (wasMovedOff(product, genPath)) return { action: "moved-off" };
+  const url = typeof genUrl === "function" ? genUrl() : genUrl;
+  const cur = primaryPhotoUrl(product);
+  // Keep the pointer to the TRUE original (Regenerate starts from it): same rule as the publisher's appPhotoPatch.
+  const extra = {};
+  if (cur && !product.photoUrlOriginal && storagePathOfUrl(cur) === `products/${pid}/photo.jpg`) extra.photoUrlOriginal = cur;
+  const patch = primaryPhotoPatch(pid, product, url, { at, by: PROMOTE_BY, source: PROMOTE_SOURCE, extra });
   if (!patch) return { action: "already-main" };
-  return { action: "promote", patch };
+  return { action: "promote", patch, url };
 }
 
 /** The rollback record for one promoted product. Pure. */
