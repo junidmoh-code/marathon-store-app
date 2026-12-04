@@ -232,6 +232,16 @@ describe("deliveryMode \"door\" restores door-to-door exactly", () => {
     expect(client.of("createShipment")[0]).toHaveProperty("delivery_pickup_point_id");
   });
 
+  const risky = (c) => { const base = c.getRates; c.getRates = async (b) => { const r = await base(b); return b.delivery_pickup_point_id ? r : { ...r, rates: r.rates.map((x) => ({ ...x, surcharges: [{ name: "High risk", charge: 80.5 }] })) }; }; return c; };
+
+  it("Courier Guy marks the address high risk: the nearest locker; with no locker near, the door as before", async () => {
+    const res = await bookShipment(ORDER(), deps(db(true, { deliveryMode: "door" }), risky(fakeClient())));
+    expect(res).toMatchObject({ deliveryMode: "locker", lockerFallback: { kind: "high_risk" } });
+    const none = risky(fakeClient({ points: [] }));
+    await bookShipment(ORDER(), deps(db(true, { deliveryMode: "door" }), none));
+    expect(none.of("createShipment")[0]).not.toHaveProperty("delivery_pickup_point_id");
+  });
+
   it("no door and no locker near: refused as before; a rate lookup that FAILED never becomes a locker", async () => {
     expect((await bookShipment(ORDER(), deps(db(true, { deliveryMode: "door" }), noDoor(fakeClient({ points: [] }))))).reason).toMatch(/no usable rate/);
     const down = fakeClient();

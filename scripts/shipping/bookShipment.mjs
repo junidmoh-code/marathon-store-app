@@ -236,12 +236,15 @@ export async function planShipment(order, { db, client, products = null, geocode
     };
   }
   const door = await planDoor([...liveBlockers]);
-  if (!door.doorRefused) return door;
-  // COURIER GUY WILL NOT DELIVER TO THIS DOOR (Junid, 4 Dec 2026, 16:46): it answered and offers no service there. The
-  // nearest locker in the customer's own area instead; none, and the door's own refusal stands, as before.
+  // THE NEAREST LOCKER INSTEAD OF THE DOOR (Junid, 4 Dec 2026): Courier Guy answered and offers no service to this door, or it
+  // marks the address high risk (its own "High risk" surcharge in the price answer). No locker in the customer's own area: the
+  // door's plan stands, as before.
+  const why = door.doorRefused ? { kind: "door_refused", reason: door.reason }
+    : door.ok && highRisk(door.chosen?.rate) ? { kind: "high_risk", reason: "Courier Guy marks this address high risk" } : null;
+  if (!why) return door;
   const nearest = await planLockerDelivery({ order, key: keyOf(order), cfg, client, estimate: parcel, address, contact, ref, liveBlockers: liveBlockers.filter((b) => b !== "no standard box fits"), ...(geocoder ? { geocoder } : {}) });
   if (!nearest.ok || lockerGate(order, nearest.locker, cfg)) return door;
-  return { ...nearest, lockerFallback: { kind: "door_refused", reason: door.reason } };
+  return { ...nearest, lockerFallback: why };
 
   // The door-to-door plan: /config/shipping/deliveryMode "door", and the fallback when there is no locker.
   async function planDoor(liveBlockers, { noDropBox = false } = {}) {
@@ -293,6 +296,9 @@ export async function planShipment(order, { db, client, products = null, geocode
     return { ok: true, payload, parcel, chosen, quoted, ref, liveBlockers, overCeiling, quotes: quoteList(quoted) };
   }
 }
+
+/** Does Courier Guy charge its "High risk" surcharge for this rate? Pure. */
+export const highRisk = (rate) => (rate?.breakdown?.surcharges ?? []).some((c) => /high.?risk/i.test(String(c?.name ?? "")));
 
 // ── OWN COURIER (Junid, 24 Nov 2026) ─────────────────────────────────────────
 export const OWN_COURIER_TAG = "own-courier";
