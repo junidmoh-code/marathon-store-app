@@ -1,6 +1,6 @@
 // A cancelled order's waybill is cancelled at once (#2275, 4 Dec 2026) — fakes only, never the network.
 import { describe, it, expect } from "vitest";
-import { liveWaybills, parcelLines, refundCoversParcel, refundStops, waybillState, workStops, LOST_MS, MAX_TRIES, REFUND_RULE_FROM } from "./stopCancelled.mjs";
+import { liveWaybills, parcelLines, refundCoversParcel, refundStops, requestStop, waybillState, wholeCancels, workStops, LOST_MS, MAX_TRIES, PAUSE_MS, REFUND_RULE_FROM } from "./stopCancelled.mjs";
 import { fakeDb } from "./fakeDb.testutil.mjs";
 
 const PATH = "online_orders_meta/waybillStops";
@@ -105,6 +105,69 @@ describe("workStops", () => {
     for (let i = 1; i < MAX_TRIES; i++) { expect(r.mails).toHaveLength(0); await r.tick(); }
     expect(r.mails).toHaveLength(1);
     expect(r.db.root.online_orders[1]).toMatchObject({ fulfilState: "courier_hold", shipping: { stop: { state: "failed" } } });
+  });
+});
+
+describe("a whole-order cancel in the chat (wholeCancels)", () => {
+  const req = (item, choice = "refund") => ["requested", JSON.stringify({ choice, item })];
+  const whole = req("The whole order: both pairs of shoes and the NY cap blue");
+  const ALL = ["due", "R1380", true]; // the whole order was judged due once
+  const log = (...ev) => [...wholeCancels([ALL, ...ev].map(([event, detail, all = false], i) => ({ n: "2275", all, at: i, event, detail }))).entries()];
+  it("#2275: cancelled, its case replaced by item cases, asked again, a refund still due", () => {
+    expect(log(["superseded", "replaced by the line's own case"], whole, ["due", "R600"])).toEqual([["2275", 2]]);
+  });
+  it("never an order that is meant to ship", () => {
+    expect(log(whole)).toEqual([]); // #2473: asked, nothing judged due
+    expect(log(whole, ["due", "R180"], req("Nike cap black, send the rest", "credit"))).toEqual([]); // #2809: "just send the orders"
+    expect(log(whole, ["due", "R1"], ["superseded", "The newest decision wins"])).toEqual([]);
+    expect(log(whole, ["due", "R1"], ["declined", "not refunded"])).toEqual([]); // #2771
+    expect(log(whole, ["due", "R1"], ["none", "nothing owed"])).toEqual([]);
+    expect(log(req("The whole order except the cap"), ["due", "R1"])).toEqual([]);
+    expect(log(whole, ["due", "R1"], ["held", "alternatives are with the customer"])).toEqual([]);
+    expect(wholeCancels([{ n: "1", at: 1, event: whole[0], detail: whole[1] }, { n: "1", at: 2, event: "due", detail: "R180, one item" }]).size).toBe(0); // only an item was ever due
+    expect(log(req("Adidas Samba size 5"), ["due", "R600"])).toEqual([]);
+  });
+  it("stops the parcel from the customer's own request time, and Junid is told", async () => {
+    const db = fakeDb({ config: { shipping: { live: true } }, online_orders: { 1: ORDER() } }), mails = [];
+    const get = async (p) => (await db.ref(p).get()).val();
+    await refundStops({ db, get, path: PATH, now: NOW, cases: [{ orderKey: "1", lineIndex: 1, askedAt: NOW }, { orderKey: "1", wholeCancel: true, askedAt: 5 }] });
+    expect(db.root.online_orders_meta.waybillStops[1]).toMatchObject({ askedAt: 5, tell: true });
+    const client = { trackShipment: async () => ({ shipments: [uncollected] }), cancelShipment: async () => ({}) };
+    await workStops({ db, get, path: PATH, client, now: NOW, send: async (m) => mails.push(m), lock: async () => "t", unlock: async () => {} });
+    expect(db.root.online_orders[1].shipping.stop).toMatchObject({ state: "cancelled", mailedAt: NOW });
+    expect(mails).toHaveLength(1);
+  });
+  it("no longer asked for while it waited: cancels nothing, keeps its hold, and Junid is told once after two hours", async () => {
+    const held = ORDER({ fulfilState: "courier_hold", courierHold: { at: 1, before: "done", note: "Cancelled: x. Do not hand to the courier." } });
+    const go = async (entry, { cases = [], order = held, now = NOW } = {}) => {
+      const db = fakeDb({ config: { shipping: { live: true } }, online_orders: { 1: order }, online_orders_meta: { waybillStops: { 1: entry } } }), mails = [], cancelled = [];
+      const get = async (p) => (await db.ref(p).get()).val();
+      await refundStops({ db, get, path: PATH, now, cases });
+      const client = { trackShipment: async () => ({ shipments: [uncollected] }), cancelShipment: async (w) => { cancelled.push(w); return {}; } };
+      await workStops({ db, get, path: PATH, client, now, send: async (m) => mails.push(m), lock: async () => "t", unlock: async () => {} });
+      return [cancelled.length, mails.length, db.root.online_orders[1].fulfilState, !!db.root.online_orders_meta.waybillStops[1]];
+    };
+    const e = { why: "x", at: 1, refund: true };
+    expect(await go(e)).toEqual([0, 0, "courier_hold", true]);
+    expect(await go({ ...e, pausedAt: NOW - PAUSE_MS })).toEqual([0, 1, "courier_hold", false]);
+    expect(await go({ ...e, pausedAt: NOW - PAUSE_MS }, { order: ORDER() })).toEqual([0, 0, "done", false]); // never held: ships as usual
+    expect(await go({ ...e, pausedAt: NOW - 1 }, { cases: [{ orderKey: "1", wholeCancel: true, askedAt: 5 }] })).toEqual([1, 1, "courier_hold", false]); // asked for again
+    expect(await go(e, { cases: Object.assign([], { partial: true }) })).toEqual([1, 0, "courier_hold", false]); // Jamie's records not readable: worked as queued
+    expect(await go({ why: "cancelled on Shopify", at: 1 })).toEqual([1, 0, "courier_hold", false]);
+  });
+  it("a queued refund stop takes the newest request time, and a Shopify cancel replaces it", async () => {
+    const db = fakeDb({});
+    await requestStop(db, PATH, "1", "items", 1, { askedAt: 30, refund: true });
+    await requestStop(db, PATH, "1", "whole", 2, { askedAt: 10, tell: true, refund: true });
+    expect(db.root.online_orders_meta.waybillStops[1]).toEqual({ why: "whole", at: 1, askedAt: 10, tell: true, refund: true });
+    await requestStop(db, PATH, "1", "items", 3, { askedAt: 30, refund: true, keep: true });
+    expect(db.root.online_orders_meta.waybillStops[1]).toMatchObject({ why: "whole", askedAt: 10, tell: true });
+    await requestStop(db, PATH, "1", "cancelled on Shopify", 3);
+    await requestStop(db, PATH, "1", "items", 4, { askedAt: 30, refund: true });
+    expect(db.root.online_orders_meta.waybillStops[1]).toEqual({ why: "cancelled on Shopify", at: 1 });
+  });
+  it("covers the whole parcel", () => {
+    expect(refundCoversParcel(ORDER({ packedLines: [true, true] }), [{ orderKey: "1", wholeCancel: true }])).toBe(true);
   });
 });
 

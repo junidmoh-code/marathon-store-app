@@ -614,7 +614,11 @@ async function stopParcel(ctx, id, order) {
 async function stopCancelledParcels(ctx) {
   const { db, get, now, log } = ctx;
   if (!IS_MARATHON || !ctx.sendStop) return; // Marathon only; on a dry run, or a machine that can't email, nothing is cancelled at the courier
-  if (ctx.refundCases) await refundStops({ db, get, path: STOPS_PATH, cases: await ctx.refundCases(), now });
+  // Jamie's records not readable: what is already on the queue is still worked.
+  if (ctx.refundCases) {
+    try { await refundStops({ db, get, path: STOPS_PATH, cases: await ctx.refundCases(), now }); }
+    catch (e) { ctx.summary.errors.push(`refund stops: ${String(e?.message || e)}`); log(`  ✗ refund stops: ${String(e?.message || e)}`); }
+  }
   if (!(await get(STOPS_PATH))) return;
   const client = ctx.courier ?? (ctx.courierClient ??= createCourierClient({ maxAttempts: 2, timeoutMs: 15_000 }));
   await workStops({ db, get, path: STOPS_PATH, client, now, log, send: ctx.sendStop, lock: (id) => takeShipLock(db, id, { owner: "stop" }), unlock: (id, token) => releaseShipLock(db, id, token) });
