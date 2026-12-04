@@ -235,7 +235,13 @@ export async function planShipment(order, { db, client, products = null, geocode
       junidLine: `${ref}: ${fallback.reason}, and door-to-door could not be booked either (${door.reason}). Not booked. Book it in the portal, or fix the address and press Retry on the POS.`,
     };
   }
-  return planDoor(liveBlockers);
+  const door = await planDoor([...liveBlockers]);
+  if (!door.doorRefused) return door;
+  // COURIER GUY WILL NOT DELIVER TO THIS DOOR (Junid, 4 Dec 2026, 16:46): it answered and offers no service there. The
+  // nearest locker in the customer's own area instead; none, and the door's own refusal stands, as before.
+  const nearest = await planLockerDelivery({ order, key: keyOf(order), cfg, client, estimate: parcel, address, contact, ref, liveBlockers: liveBlockers.filter((b) => b !== "no standard box fits"), ...(geocoder ? { geocoder } : {}) });
+  if (!nearest.ok || lockerGate(order, nearest.locker, cfg)) return door;
+  return { ...nearest, lockerFallback: { kind: "door_refused", reason: door.reason } };
 
   // The door-to-door plan: /config/shipping/deliveryMode "door", and the fallback when there is no locker.
   async function planDoor(liveBlockers, { noDropBox = false } = {}) {
@@ -248,7 +254,7 @@ export async function planShipment(order, { db, client, products = null, geocode
     const quoted = await quoteParcel(client, { collectionAddress: cfg.collectionAddress, deliveryAddress: address, parcels: parcel.parcels, dropBox });
     const chosen = chooseRate({ door: quoted.door.rates, locker: quoted.locker.rates }, parcel, cfg);
     if (!chosen) {
-      return { ok: false, reason: `no usable rate (door: ${quoted.door.error ?? "none"}; locker: ${quoted.locker.error ?? "none"})`, parcel, quoted };
+      return { ok: false, reason: `no usable rate (door: ${quoted.door.error ?? "none"}; locker: ${quoted.locker.error ?? "none"})`, parcel, quoted, doorRefused: !quoted.door.error && !quoted.door.rates.length };
     }
     // THE SPEND CEILING (Junid, 6 Nov 2026: "the R300-per-booking ceiling
     // stays; a booking above it goes to Junid as one line with the cheaper
@@ -657,6 +663,8 @@ export async function bookShipment(order, deps = {}) {
       // Where the customer collects it — what Jamie tells them. No code yet: see collectionCodeNote.
       deliveryLocker: plain(plan.locker),
       deliveryMode: "locker",
+      // Why a locker, when the rule is the door: Jamie tells the customer.
+      ...(plan.lockerFallback ? { lockerFallback: plain({ ...plan.lockerFallback, at: now() }) } : {}),
       // Courier Guy could not place the customer's street: the shipment carries the locker's address (#2181).
       ...(addressFallback ? { deliveryAddressFallback: "locker" } : {}),
       // EVERY waybill (a split has several); shipping.waybill above is the first.

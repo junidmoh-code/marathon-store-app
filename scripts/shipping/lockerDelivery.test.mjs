@@ -222,6 +222,24 @@ describe("deliveryMode \"door\" restores door-to-door exactly", () => {
     expect(client.of("createShipment")[0]).toHaveProperty("delivery_pickup_point_id");
   });
 
+  const noDoor = (c) => { const base = c.getRates; c.getRates = async (b) => (b.delivery_pickup_point_id ? base(b) : (c.calls.push(["getRates", b]), { rates: null })); return c; };
+
+  it("Courier Guy will not deliver to this door: the nearest locker, and the order says why", async () => {
+    const d = db(true, { deliveryMode: "door" });
+    const client = noDoor(fakeClient());
+    const res = await bookShipment(ORDER(), deps(d, client));
+    expect(res).toMatchObject({ deliveryMode: "locker", lockerFallback: { kind: "door_refused" } });
+    expect(client.of("createShipment")[0]).toHaveProperty("delivery_pickup_point_id");
+  });
+
+  it("no door and no locker near: refused as before; a rate lookup that FAILED never becomes a locker", async () => {
+    expect((await bookShipment(ORDER(), deps(db(true, { deliveryMode: "door" }), noDoor(fakeClient({ points: [] }))))).reason).toMatch(/no usable rate/);
+    const down = fakeClient();
+    down.getRates = async (b) => { down.calls.push(["getRates", b]); throw new Error("HTTP 503"); };
+    expect((await bookShipment(ORDER(), deps(db(true, { deliveryMode: "door" }), down))).reason).toMatch(/no usable rate/);
+    expect(down.of("createShipment")).toEqual([]);
+  });
+
   it("door mode still refuses a parcel no box fits; locker mode does not", async () => {
     const bags = ORDER({ lines: [{ category: "Accessories", subcategory: "Bags", qty: 30 }] });
     expect((await bookShipment(bags, deps(db(true, { deliveryMode: "door" }), fakeClient()))).reason).toMatch(/no standard box fits/);
