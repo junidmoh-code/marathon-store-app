@@ -74,6 +74,7 @@ import { nameOf, isStore } from "./sectionRouting";
 import { capSaleRowsToPolicy, policyKeepFor } from "./saleRowPolicyCap";
 import { useExplicitTargetRows } from "./useExplicitTargetRows";
 import { SALE_RAISED_REQUESTS } from "../../config/saleRaisedRequests";
+import { kidsBothLabel } from "../../utils/kidsSizeChart";
 
 const SOURCE_LOC = "central";
 // Destinations this queue serves: the three hubs, and — first batch direct to
@@ -280,7 +281,7 @@ function SupplyPanel({ sources, productId, size, destLabel, wantQty = 1, capFor,
 // push each other off the card — side by side even at 200% text zoom on a
 // narrow phone (CodeRabbit, PR #677).
 const SHRINKABLE = { flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
-function SizeLine({ row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfil, onOutOfStock, panel }) {
+function SizeLine({ product, row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfil, onOutOfStock, panel }) {
   // Both origins carry accumulated progress now: a sale row's progress leaf,
   // a request row's sentQty tranches (CodeRabbit, PR #338).
   const sent = row.sent || 0;
@@ -294,7 +295,7 @@ function SizeLine({ row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfi
           line of its own under Fulfil on a phone. */}
       <div data-line-actions style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap" }}>
         <span style={{ display: "inline-flex", alignItems: "baseline", gap: 7, minWidth: 0, flex: "1 1 auto", overflow: "hidden", whiteSpace: "nowrap" }}>
-          <span style={{ fontSize: 14, fontWeight: 700, color: "#fff" }}><SizeTag size={row.size} /></span>
+          <span style={{ fontSize: 14, fontWeight: 700, color: "#fff" }}>{kidsBothLabel(row.size, product) ?? <SizeTag size={row.size} />}</span>
           <span style={{ fontSize: 12.5, fontWeight: 700, color: BLUE, fontVariantNumeric: "tabular-nums" }}>×{remaining}</span>
           {sent > 0 && <span style={{ fontSize: 11, color: GRAY }}>· {sent} sent</span>}
           {row.policyCap && <span data-policy-cap style={{ fontSize: 11, color: GRAY }}>· keeps {row.policyCap.keep}</span>}
@@ -940,6 +941,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
     );
     return (
       <SizeLine key={row.rowKey}
+        product={byId.get(row.productId)}
         row={row} remaining={remaining}
         canAct={canAct}
         busy={busyRow === row.rowKey || (isReq && !canTransfer)}
