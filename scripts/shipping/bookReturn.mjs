@@ -218,7 +218,8 @@ export async function nearestLockers(client, at, size, { maxKm = null } = {}) {
 
 /** The nearest Courier Guy locker the parcel fits, online and listed. → { id, provider, name, address, hours, description, km } | null */
 export async function nearestLocker(client, at, size) {
-  return (await nearestLockers(client, at, size))[0] ?? null;
+  // Courier Guy's own search stops short of our limit (#2457: the nearest is 20 km away, its search found none).
+  return (await nearestLockers(client, at, size, { maxKm: MAX_LOCKER_KM }))[0] ?? null;
 }
 
 /** Was the address placed by its street (true) or only by its suburb/town (false)? */
