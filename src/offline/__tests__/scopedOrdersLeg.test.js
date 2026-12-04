@@ -2177,6 +2177,18 @@ describe("two callers in the same tick never run the same leg twice", () => {
     expect((await heldIds(db)).length).toBe(30);
   });
 
+  test("two repairs reaching the same missing leg in one tick (the setup panel's and a background pass's) download it ONCE", async () => {
+    const db = await freshMirrorDb();
+    const w = world({ orders: book(30) });
+    const e = engineFor(db, w, clock(START), SHOP);
+    await e.applyLegScopes();
+    await e.runSetup();
+    await db.deleteMetaMany([`${SETUP_META_PREFIX}orders`]);       // orders is the one leg missing its marker
+    const before = scopedWalkStarts(w);
+    await Promise.all([e.repairOneLeg({ feedCaughtUp: true }), e.repairOneLeg({ feedCaughtUp: true })]);
+    expect(scopedWalkStarts(w)).toBe(before + 1);
+  });
+
   test("an attempt whose fence cannot be captured fails like any other and leaves nothing in flight", async () => {
     const db = await freshMirrorDb();
     const w = world({ orders: book(30) });
