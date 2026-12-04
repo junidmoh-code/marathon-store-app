@@ -1,7 +1,7 @@
 // ── A CANCELLED ORDER'S WAYBILL IS CANCELLED AT ONCE (Junid, 4 Dec 2026, #2275) ──
 // #2275 was cancelled, packed anyway, and its booking stayed live: the courier collected it hours later.
 //
-// Three things put an order on the stop queue, online_orders_meta/waybillStops/{id} = { why, at, askedAt?, tries? }:
+// Three things put an order on the stop queue, online_orders_meta/waybillStops/{id} = { why, at, askedAt?, tell?, tries? }:
 //   · it is cancelled on Shopify after it was packed (poll.mjs cancelOrder);
 //   · the refund list gives back everything in its parcel (refundStops, read from Jamie's database);
 //   · the customer cancelled the whole order in the chat and Jamie's refund log says so (wholeCancels: #2275 itself).
@@ -34,26 +34,29 @@ export function parcelLines(order) {
 }
 
 /**
- * Orders whose customer cancelled everything in the chat, from Jamie's refund log ({ n, at, event, detail }, oldest first).
- * Their NEWEST recorded request is a refund of the whole order, a refund was judged due AFTER it, and nothing later took it
- * back: a decline, a settlement, a credit taken, another choice ("superseded", except the mechanical one that lost #2275's
+ * Orders whose customer cancelled everything in the chat, from Jamie's refund log ({ n, all, at, event, detail }, oldest first; all = the case of the whole order).
+ * Their NEWEST recorded request is a refund of the whole order (not "except …"), the whole order was once judged due, a
+ * refund was judged due AFTER the request, and nothing later took it back: a decline, a settlement, a credit taken, another choice ("superseded", except the mechanical one that lost #2275's
  * third item). A request alone is not enough: #2473 has one and ships. → Map n → when they asked. Pure.
  */
-const TAKEN_BACK = new Set(["declined", "settled", "settled_by_junid", "settled_credit", "credit_accepted", "shopify_credit", "done", "paid_recorded"]);
+const TAKEN_BACK = new Set(["declined", "settled", "settled_by_junid", "settled_credit", "credit_accepted", "shopify_credit", "done", "paid_recorded", "held", "stale_undecided_closed", "credit_taken_back"]);
+const WHOLE = /^(the )?(whole|entire|full) order\b/i, PART = /\b(except|but|without|only|keep|rest|apart from|other than)\b/i;
 export function wholeCancels(rows) {
-  const open = new Map();
-  for (const { n, at, event, detail } of rows) {
+  const open = new Map(), wholeDue = new Set();
+  for (const { n, all, at, event, detail } of rows) {
+    if (all && event === "due") wholeDue.add(n);
     if (event === "requested") {
       let d = null;
       try { d = JSON.parse(detail); } catch { /* not readable: not a cancel */ }
       open.delete(n);
-      if (d?.choice === "refund" && /^(the )?(whole|entire|full) order\b/i.test(String(d.item || ""))) open.set(n, { at, due: false });
+      const item = String(d?.item || "");
+      if (d?.choice === "refund" && WHOLE.test(item) && !PART.test(item)) open.set(n, { at, due: false });
     } else if (!open.has(n)) continue;
     else if (event === "due") open.get(n).due = true;
     else if (event === "none") open.get(n).due = false; // judged again: nothing owed
     else if (TAKEN_BACK.has(event) || (event === "superseded" && !/replaced by the line/i.test(String(detail)))) open.delete(n);
   }
-  return new Map([...open].filter(([, v]) => v.due).map(([n, v]) => [n, v.at]));
+  return new Map([...open].filter(([n, v]) => v.due && wholeDue.has(n)).map(([n, v]) => [n, v.at]));
 }
 
 /** Do the standing refunds give back everything in the parcel? cases: [{ lineIndex | null, amountCents, itemsPaidCents }]. Pure. */
@@ -75,8 +78,8 @@ export function liveWaybills(order) {
 }
 
 /** Put an order on the queue. The first reason stays. */
-export async function requestStop(db, path, id, why, at, askedAt = null) {
-  await db.ref(`${path}/${id}`).transaction((cur) => cur ?? { why, at, ...(askedAt ? { askedAt } : {}) });
+export async function requestStop(db, path, id, why, at, askedAt = null, tell = false) {
+  await db.ref(`${path}/${id}`).transaction((cur) => cur ?? { why, at, ...(askedAt ? { askedAt } : {}), ...(tell ? { tell } : {}) });
 }
 
 /** Orders whose whole parcel is being refunded. `cases` = rows of { orderKey, lineIndex, amountCents, itemsPaidCents, askedAt }. */
@@ -91,7 +94,9 @@ export async function refundStops({ db, get, path, cases, now }) {
     const order = await get(`online_orders/${id}`);
     if (order?.status !== "packed" || order.shipping?.stop || !liveWaybills(order).length || !refundCoversParcel(order, mine)) continue;
     if (!(Number(order.shipping.bookedAt) >= REFUND_RULE_FROM)) continue;
-    await requestStop(db, path, id, mine.some((c) => c.wholeCancel) ? "the customer cancelled the whole order" : "everything in its parcel is being refunded", now, Math.max(...mine.map((c) => Number(c.askedAt) || 0)));
+    const whole = mine.find((c) => c.wholeCancel);
+    if (whole) await requestStop(db, path, id, "the customer cancelled the whole order", now, Number(whole.askedAt), true);
+    else await requestStop(db, path, id, "everything in its parcel is being refunded", now, Math.max(...mine.map((c) => Number(c.askedAt) || 0)));
   }
 }
 
@@ -106,7 +111,10 @@ export function waybillState(s, askedAt = 0) {
   return Date.parse(s.shipment_collected_date) < askedAt ? "over" : "moving"; // a refund asked for once it was on its way is an ordinary return
 }
 
-const mailFor = (order, stop) => stop.state === "collected"
+const mailFor = (order, stop) => stop.state === "cancelled"
+  ? { subject: `#${order.orderNumber}: courier booking cancelled, the customer cancelled the order`,
+    text: `The customer of order #${order.orderNumber} cancelled the whole order in the chat, so its courier booking (${stop.waybills.join(", ")}) was cancelled before collection.\n\nThe parcel is still in the shop and on hold. Nothing was refunded or sent to the customer.` }
+  : stop.state === "collected"
   ? { subject: `#${order.orderNumber}: cancelled, but the courier already has the parcel`,
     text: `Order #${order.orderNumber} must not go out (${stop.why}), but Courier Guy has already collected it.\n\nWaybill: ${stop.waybills.join(", ")}\n\nIt can't be cancelled any more. Ask Courier Guy to stop it and send it back.` }
   : { subject: `#${order.orderNumber}: cancelled, but its courier booking could not be cancelled`,
@@ -168,7 +176,7 @@ async function workOne({ db, get, client, send, now, log, cancel }, id, entry, f
   }
   if (open.length) log(`  − #${order.orderNumber}: cancelled, waybill ${open.join("+")} cancelled with it`);
   const moving = of("moving");
-  if (!moving.length) return done({ state: "cancelled", waybills: open });
+  if (!moving.length) return done({ state: "cancelled", waybills: open, ...(entry.tell ? { mail: true } : {}) });
   log(`  ‼ #${order.orderNumber}: cancelled but already collected (${moving.join("+")}), Junid is emailed`);
   return done({ state: "collected", waybills: moving, mail: true });
 }

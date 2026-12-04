@@ -111,9 +111,10 @@ describe("workStops", () => {
 describe("a whole-order cancel in the chat (wholeCancels)", () => {
   const req = (item, choice = "refund") => ["requested", JSON.stringify({ choice, item })];
   const whole = req("The whole order: both pairs of shoes and the NY cap blue");
-  const log = (...ev) => [...wholeCancels(ev.map(([event, detail], i) => ({ n: "2275", at: i + 1, event, detail }))).entries()];
+  const ALL = ["due", "R1380", true]; // the whole order was judged due once
+  const log = (...ev) => [...wholeCancels([ALL, ...ev].map(([event, detail, all = false], i) => ({ n: "2275", all, at: i, event, detail }))).entries()];
   it("#2275: cancelled, its case replaced by item cases, asked again, a refund still due", () => {
-    expect(log(["due", "R1380"], ["superseded", "replaced by the line's own case"], whole, ["due", "R600"])).toEqual([["2275", 3]]);
+    expect(log(["superseded", "replaced by the line's own case"], whole, ["due", "R600"])).toEqual([["2275", 2]]);
   });
   it("never an order that is meant to ship", () => {
     expect(log(whole)).toEqual([]); // #2473: asked, nothing judged due
@@ -121,7 +122,20 @@ describe("a whole-order cancel in the chat (wholeCancels)", () => {
     expect(log(whole, ["due", "R1"], ["superseded", "The newest decision wins"])).toEqual([]);
     expect(log(whole, ["due", "R1"], ["declined", "not refunded"])).toEqual([]); // #2771
     expect(log(whole, ["due", "R1"], ["none", "nothing owed"])).toEqual([]);
+    expect(log(req("The whole order except the cap"), ["due", "R1"])).toEqual([]);
+    expect(log(whole, ["due", "R1"], ["held", "alternatives are with the customer"])).toEqual([]);
+    expect(wholeCancels([{ n: "1", at: 1, event: whole[0], detail: whole[1] }, { n: "1", at: 2, event: "due", detail: "R180, one item" }]).size).toBe(0); // only an item was ever due
     expect(log(req("Adidas Samba size 5"), ["due", "R600"])).toEqual([]);
+  });
+  it("stops the parcel from the customer's own request time, and Junid is told", async () => {
+    const db = fakeDb({ config: { shipping: { live: true } }, online_orders: { 1: ORDER() } }), mails = [];
+    const get = async (p) => (await db.ref(p).get()).val();
+    await refundStops({ db, get, path: PATH, now: NOW, cases: [{ orderKey: "1", lineIndex: 1, askedAt: NOW }, { orderKey: "1", wholeCancel: true, askedAt: 5 }] });
+    expect(db.root.online_orders_meta.waybillStops[1]).toMatchObject({ askedAt: 5, tell: true });
+    const client = { trackShipment: async () => ({ shipments: [uncollected] }), cancelShipment: async () => ({}) };
+    await workStops({ db, get, path: PATH, client, now: NOW, send: async (m) => mails.push(m), lock: async () => "t", unlock: async () => {} });
+    expect(db.root.online_orders[1].shipping.stop).toMatchObject({ state: "cancelled", mailedAt: NOW });
+    expect(mails).toHaveLength(1);
   });
   it("covers the whole parcel", () => {
     expect(refundCoversParcel(ORDER({ packedLines: [true, true] }), [{ orderKey: "1", wholeCancel: true }])).toBe(true);
