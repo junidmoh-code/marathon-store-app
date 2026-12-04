@@ -74,7 +74,7 @@ export function quoteRecord({ original, orderKey, items, products = {}, phone = 
     orderNumber: `${n}-EX`, shopifyName: `#${n}-EX`,
     ...(original?.customer?.name ? { customer: { name: original.customer.name } } : {}),
     // The address only, as reserve.js writes it (no addressHold: the booking's addressGate never sees one either).
-    ...(original?.shipping?.address ? { shipping: { address: original.shipping.address } } : {}),
+    ...(original?.shipping?.address ? { shipping: { address: original.shipping.address, ...(original.shipping.deliveryChoice ? { deliveryChoice: original.shipping.deliveryChoice } : {}) } } : {}),
     lines,
     status: "new",
     exchange: { kind: "exchange", by: "quote", paidAt: QUOTE_KEY_AT, contactPhone: contact || null, relatedOrders: [String(orderKey)] },
