@@ -2231,4 +2231,38 @@ describe("two callers in the same tick never run the same leg twice", () => {
     expect(st.dirty).toBe(true);
     expect(Number.isFinite(st.replayOverflowAt)).toBe(true);
   });
+
+  test("a caller reaching the leg while a re-walk's reservation is held reads 'not attempted' (null): repairOneLeg moves on and runSetup reports the leg incomplete, neither throws a TypeError", async () => {
+    const { db, w, c, e } = await shopTablet({ ticking: true });
+    c.advance(31 * HOUR);
+    const realGet = db.getMeta.bind(db);
+    let stall = true;
+    let entered;
+    const reached = new Promise((r) => { entered = r; });
+    let open;
+    const gate = new Promise((r) => { open = r; });
+    // The re-walk has reserved the leg and is reading the meta store; hold it there.
+    db.getMeta = async (k) => {
+      // Only the read the RE-WALK's own checks make, i.e. while it holds the reservation.
+      if (stall && k === `${SCOPED_STATE_META_PREFIX}orders` && new Error().stack.includes("rewalkScopedLegs")) { stall = false; entered(); await gate; }
+      return realGet(k);
+    };
+    const pass = e.runPass();
+    await reached;
+    await db.deleteMetaMany([`${SETUP_META_PREFIX}orders`]);       // so the repair and the setup both want to download orders
+    const repair = e.repairOneLeg({ feedCaughtUp: true });
+    const setup = e.runSetup();
+    // Let both reach attemptLeg(orders) and join the reservation (they cannot finish: the re-walk is held).
+    await new Promise((r) => setTimeout(r, 150));
+    open();
+    await pass;
+    const results = await Promise.allSettled([repair, setup]);
+    // The repair simply moves on; the setup reports the leg as not done THIS time (its designed answer
+    // for a leg that was not attempted) — never a TypeError from reading `rows` off undefined.
+    expect(results[0].status).toBe("fulfilled");
+    expect(results[1].status).toBe("rejected");
+    expect(results[1].reason.name).toBe("MirrorSetupIncompleteError");
+    expect(results[1].reason.failedLegs).toEqual([{ leg: "orders", reason: "backing-off" }]);
+    expect(w.calls.readScopedKeyPage.length).toBeGreaterThan(0);
+  });
 });
