@@ -1,10 +1,10 @@
 // A cancelled order's waybill is cancelled at once (#2275, 4 Dec 2026) — fakes only, never the network.
 import { describe, it, expect } from "vitest";
-import { liveWaybills, parcelLines, refundCoversParcel, refundStops, waybillState, workStops, LOST_MS, MAX_TRIES } from "./stopCancelled.mjs";
+import { liveWaybills, parcelLines, refundCoversParcel, refundStops, waybillState, workStops, LOST_MS, MAX_TRIES, REFUND_RULE_FROM } from "./stopCancelled.mjs";
 import { fakeDb } from "./fakeDb.testutil.mjs";
 
 const PATH = "online_orders_meta/waybillStops";
-const NOW = 1_796_400_000_000;
+const NOW = 1_796_500_000_000;
 const ORDER = (over = {}, shipping = {}) => ({
   orderNumber: 2275, status: "packed", fulfilState: "done",
   lines: [{ title: "Samba", source: { status: "handed" } }, { title: "Cap", source: { status: "resolved" } }],
@@ -120,6 +120,13 @@ describe("the refund list", () => {
     expect(refundCoversParcel(ORDER(), [line(1)])).toBe(false); // the missing cap is refunded, the pair ships
     expect(refundCoversParcel(two, [])).toBe(false);
   });
+  it("a refund asked for after the courier had the parcel is an ordinary return; one asked for before it is not", async () => {
+    const collected = Date.parse(inTransit.shipment_collected_date);
+    const later = await run({ seen: inTransit, entry: { why: "x", at: NOW, askedAt: collected + 1 } });
+    expect([later.mails, later.order.courierHold]).toEqual([[], undefined]);
+    const before = await run({ seen: inTransit, entry: { why: "x", at: NOW, askedAt: collected - 1 } });
+    expect(before.mails).toHaveLength(1);
+  });
   it("queues a covered parcel, and leaves one with no live booking or already stopped", async () => {
     const go = async (order) => {
       const db = fakeDb({ online_orders: { 1: order } });
@@ -127,6 +134,7 @@ describe("the refund list", () => {
       return !!db.root.online_orders_meta?.waybillStops?.[1];
     };
     expect(await go(ORDER())).toBe(true);
+    expect(await go(ORDER({}, { bookedAt: REFUND_RULE_FROM - 1 }))).toBe(false);
     expect(await go(ORDER({}, { cancelledAt: NOW }))).toBe(false);
     expect(await go(ORDER({}, { stop: { state: "cancelled" } }))).toBe(false);
   });

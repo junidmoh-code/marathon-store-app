@@ -609,11 +609,11 @@ async function cancelOrder(ctx, id, node) {
 const STOPS_PATH = `${META_PATH}/waybillStops`;
 async function stopParcel(ctx, id, order) {
   // With no waybill yet too: the hold then stops the booking that is still to come.
-  if (order && !order.shipping?.stop) await requestStop(ctx.db, STOPS_PATH, id, "cancelled on Shopify", ctx.now);
+  if (IS_MARATHON && order && !order.shipping?.stop) await requestStop(ctx.db, STOPS_PATH, id, "cancelled on Shopify", ctx.now);
 }
 async function stopCancelledParcels(ctx) {
   const { db, get, now, log } = ctx;
-  if (!ctx.sendStop) return; // a dry run, or a machine that can't email: nothing is cancelled at the courier
+  if (!IS_MARATHON || !ctx.sendStop) return; // Marathon only; on a dry run, or a machine that can't email, nothing is cancelled at the courier
   if (ctx.refundCases) await refundStops({ db, get, path: STOPS_PATH, cases: await ctx.refundCases(), now });
   if (!(await get(STOPS_PATH))) return;
   const client = ctx.courier ?? (ctx.courierClient ??= createCourierClient({ maxAttempts: 2, timeoutMs: 15_000 }));

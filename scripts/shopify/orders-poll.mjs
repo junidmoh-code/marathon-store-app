@@ -107,14 +107,14 @@ void whatsappJunid;
 // when this machine has no mail sender for it (Sonnet review, #1016).
 if (COMMIT && !mailSender()) console.error("⚠ NO MAIL SENDER (CARD_RECON_IMAP_USER / _PASSWORD or nodemailer missing): a refund that could not be paid out would be HELD, not emailed to Junid — fix .env");
 
-// Standing refunds on orders no courier has collected, from Jamie's refund list. Read only; nothing when it is not on this machine.
+// Standing refunds on orders not delivered yet (Jamie's state is 'shipped' from the booking on), from Jamie's refund list. Read only; nothing when it is not on this machine.
 async function refundCases() {
   if (!existsSync(JIMMY_DB)) return [];
   const { DatabaseSync } = await import("node:sqlite");
   const db = new DatabaseSync(JIMMY_DB, { readOnly: true });
   try {
-    return db.prepare(`SELECT c.order_key orderKey, c.line_index lineIndex, c.amount_cents amountCents, c.dossier FROM jamie_refund_cases c
-      JOIN jimmy_orders o ON o.order_key = c.order_key WHERE c.choice = 'refund' AND o.state = 'received' AND c.state IN (${REFUND_ACTIVE.map(() => "?").join(", ")})`)
+    return db.prepare(`SELECT c.order_key orderKey, c.line_index lineIndex, c.amount_cents amountCents, COALESCE(c.quote_at, c.created_at) askedAt, c.dossier FROM jamie_refund_cases c
+      JOIN jimmy_orders o ON o.order_key = c.order_key WHERE c.choice = 'refund' AND o.state <> 'delivered' AND c.state IN (${REFUND_ACTIVE.map(() => "?").join(", ")})`)
       .all(...REFUND_ACTIVE).map(({ dossier, ...c }) => {
         let s = null;
         try { s = JSON.parse(dossier || "{}")?.shopify; } catch { /* not readable: an order-level refund then never counts */ }

@@ -457,6 +457,19 @@ describe("cancellation", () => {
     expect(order(f)).toMatchObject({ status: "packed", cancelledAfterPack: true, attentionOpen: true, attention: { kind: "cancelled_after_pack" } });
     expect(d.mails).toHaveLength(1);
   });
+
+  it("after the pack, with a courier booked: the waybill is cancelled in the same tick (#2275), and never on a dry run", async () => {
+    for (const sendStop of [async () => {}, null]) {
+      const f = fakeDb(world());
+      await runOrdersPoll(deps(f, shopify({ orders: [shopifyOrder()] })).deps);
+      await f.db.ref("config/shipping/live").set(true);
+      await f.db.ref("online_orders/9001").update({ status: "packed", pack: { saleId: "S1" }, fulfilState: "done", shipping: { provider: "courier_guy", waybill: "TJQJRL", trackingReference: "TJQJRL" } });
+      const cancelled = [];
+      const courier = { trackShipment: async () => ({ shipments: [{ status: "collection-assigned" }] }), cancelShipment: async (w) => { cancelled.push(w); return {}; } };
+      await runOrdersPoll({ ...deps(f, shopify({ orders: [shopifyOrder({ cancelledAt: "2026-10-21T09:50:00Z" })] })).deps, courier, sendStop });
+      expect(cancelled).toEqual(sendStop ? ["TJQJRL"] : []);
+    }
+  });
 });
 
 describe("the old way, while the switch is off", () => {

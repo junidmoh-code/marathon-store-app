@@ -1,7 +1,7 @@
 // ── A CANCELLED ORDER'S WAYBILL IS CANCELLED AT ONCE (Junid, 4 Dec 2026, #2275) ──
 // #2275 was cancelled, packed anyway, and its booking stayed live: the courier collected it hours later.
 //
-// Two things put an order on the stop queue, online_orders_meta/waybillStops/{id} = { why, at, tries? }:
+// Two things put an order on the stop queue, online_orders_meta/waybillStops/{id} = { why, at, askedAt?, tries? }:
 //   · it is cancelled on Shopify after it was packed (poll.mjs cancelOrder);
 //   · the refund list gives back everything in its parcel (refundStops, read from Jamie's database).
 // The same tick then, under the ship lock:
@@ -19,6 +19,8 @@ import { cancelShipment, readLive } from "./bookShipment.mjs";
 export const MAX_TRIES = 5;
 /** A booking whose answer was lost is looked for at Courier Guy by unknownBooking.mjs; after this long Junid is told. */
 export const LOST_MS = 3600e3;
+/** The refund rule starts here: parcels booked earlier were checked by hand on 4 Dec 2026 (#2588 was already reported). */
+export const REFUND_RULE_FROM = Date.parse("2026-12-04T16:00:00Z");
 /** Refund cases that stand: owed, being paid or paid. Declined, settled and replaced ones are not here. */
 export const REFUND_ACTIVE = Object.freeze(["DUE", "FAILED", "APPROVED", "PENDING_DETAILS", "EXECUTING", "DONE"]);
 const OFF_LINE = new Set(["resolved", "moved", "cancelled", "unavailable", "no_stock", "not_found"]);
@@ -48,30 +50,35 @@ export function liveWaybills(order) {
 }
 
 /** Put an order on the queue. The first reason stays. */
-export async function requestStop(db, path, id, why, at) {
-  await db.ref(`${path}/${id}`).transaction((cur) => cur ?? { why, at });
+export async function requestStop(db, path, id, why, at, askedAt = null) {
+  await db.ref(`${path}/${id}`).transaction((cur) => cur ?? { why, at, ...(askedAt ? { askedAt } : {}) });
 }
 
-/** Orders whose whole parcel is being refunded. `cases` = rows of { orderKey, lineIndex, amountCents, itemsPaidCents }. */
+/** Orders whose whole parcel is being refunded. `cases` = rows of { orderKey, lineIndex, amountCents, itemsPaidCents, askedAt }. */
 export async function refundStops({ db, get, path, cases, now }) {
   const by = new Map();
   for (const c of cases) if (/^\d+$/.test(String(c.orderKey || ""))) by.set(String(c.orderKey), [...(by.get(String(c.orderKey)) || []), c]);
   for (const [id, mine] of by) {
-    if (!(await get(`online_orders/${id}/shipping/waybill`))) continue; // one small read for most orders
+    // Small reads first: the whole order is read only when its refunds could cover the parcel and it was never stopped.
+    if (!(await get(`online_orders/${id}/shipping/waybill`)) || await get(`online_orders/${id}/shipping/stop/state`)) continue;
+    const packedLines = await get(`online_orders/${id}/packedLines`);
+    if (packedLines && !refundCoversParcel({ packedLines }, mine)) continue;
     const order = await get(`online_orders/${id}`);
     if (order?.status !== "packed" || order.shipping?.stop || !liveWaybills(order).length || !refundCoversParcel(order, mine)) continue;
-    await requestStop(db, path, id, "everything in its parcel is being refunded", now);
+    if (!(Number(order.shipping.bookedAt) >= REFUND_RULE_FROM)) continue;
+    await requestStop(db, path, id, "everything in its parcel is being refunded", now, Math.max(...mine.map((c) => Number(c.askedAt) || 0)));
   }
 }
 
 // Over for good: nothing left to stop. Anything else that was collected is still with the courier.
 const OVER = /^(delivered|returned-to-sender|returned$|cancell?ed)/;
 /** Where one waybill is: "uncollected" | "moving" | "over" | "unknown" (Courier Guy did not say). Pure. */
-export function waybillState(s) {
+export function waybillState(s, askedAt = 0) {
   const st = String(s?.status || "").trim().toLowerCase().replace(/[\s_]+/g, "-");
   if (!st) return "unknown";
   if (OVER.test(st)) return "over";
-  return s.shipment_collected_date ? "moving" : "uncollected";
+  if (!s.shipment_collected_date) return "uncollected";
+  return Date.parse(s.shipment_collected_date) < askedAt ? "over" : "moving"; // a refund asked for once it was on its way is an ordinary return
 }
 
 const mailFor = (order, stop) => stop.state === "collected"
@@ -92,6 +99,7 @@ async function workOne({ db, get, client, send, now, log, cancel }, id, entry, f
     await db.ref(`${at}/shipping/stop/mailedAt`).set(now);
     return true;
   };
+  const hold = () => db.ref(at).transaction((o) => (o == null ? null : holdOrder(o, { note: `Cancelled: ${entry.why}. Do not hand to the courier.`, now }) ?? undefined));
   const old = order.shipping?.stop;
   if (old) {
     if (old.mail && !old.mailedAt) { await send(mailFor(order, old)); await db.ref(`${at}/shipping/stop/mailedAt`).set(now); }
@@ -99,7 +107,7 @@ async function workOne({ db, get, client, send, now, log, cancel }, id, entry, f
   }
   const refs = liveWaybills(order), where = {};
   for (const w of refs) {
-    try { where[w] = waybillState(((await client.trackShipment(w))?.shipments || [])[0]); }
+    try { where[w] = waybillState(((await client.trackShipment(w))?.shipments || [])[0], Number(entry.askedAt) || 0); }
     catch { where[w] = "unknown"; }
   }
   const of = (s) => refs.filter((w) => where[w] === s);
@@ -108,10 +116,11 @@ async function workOne({ db, get, client, send, now, log, cancel }, id, entry, f
   // Its booking's answer was lost: unknownBooking.mjs finds the shipment (or books once more), and it is cancelled then. A hold would hide it from that check.
   if (!refs.length && order.shipping?.courierBooking?.state === "unknown") {
     if (now - Number(entry.at) < LOST_MS) return false;
+    await hold();
     return done({ state: "failed", waybills: ["(not known)"], error: "the booking's answer was lost and Courier Guy has not shown it", mail: true });
   }
   // The hold comes before anything that can fail: no new booking, and the till says "do not hand to the courier".
-  await db.ref(at).transaction((o) => (o == null ? null : holdOrder(o, { note: `Cancelled: ${entry.why}. Do not hand to the courier.`, now }) ?? undefined));
+  await hold();
   if (!refs.length) return done({ state: "held" });
   const open = of("uncollected");
   try {
