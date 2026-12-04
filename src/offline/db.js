@@ -266,6 +266,62 @@ function wrap(initial, reopen = null) {
         readReq.onerror = () => rej(asError(readReq, "updateMeta read failed"));
       }));
     },
+    // Read-modify-write of ONE meta key in one transaction, where `fn` may
+    // decline: returning undefined writes nothing (the key is left as it was,
+    // or absent). For a write that is only right if the key is still what the
+    // caller read earlier.
+    rewriteMeta(key, fn) {
+      return txn("meta", "readwrite", (s) => new Promise((res, rej) => {
+        const readReq = s.meta.get(key);
+        readReq.onsuccess = () => {
+          try {
+            const next = fn(readReq.result);
+            if (next !== undefined) s.meta.put(next, key);
+            res(next !== undefined);
+          } catch (err) { rej(err); }
+        };
+        readReq.onerror = () => rej(asError(readReq, "rewriteMeta read failed"));
+      }));
+    },
+    // Rows applied over a copy ONLY IF each is still what the caller last saw
+    // there (`same(stored, expected)`), in one transaction that also stamps
+    // the meta the final row count calls for (`metaFor(count)`). A row that
+    // someone else changed in between is left alone — theirs is the newer
+    // word — and the count is taken after, from the store itself.
+    // items: [{ key, expected, value }]; value undefined = delete.
+    // Resolves { count, applied }. Honours `guard` like the other writers.
+    putRowsIfUnchanged(storeName, items, { same, metaFor, guard = null }) {
+      return txn([storeName, "meta"], "readwrite", fenced(guard, (s) => new Promise((resolve, reject) => {
+        let pending = items.length;
+        let applied = 0;
+        const finish = () => {
+          const c = s[storeName].count();
+          c.onerror = () => reject(c.error ?? new Error("mirror: count failed"));
+          c.onsuccess = () => {
+            try {
+              for (const [k, v] of Object.entries(metaFor(c.result))) s.meta.put(v, k);
+              resolve({ count: c.result, applied });
+            } catch (err) { reject(err); }
+          };
+        };
+        if (pending === 0) { finish(); return; }
+        for (const item of items) {
+          const r = s[storeName].get(item.key);
+          r.onerror = () => reject(r.error ?? new Error("mirror: row read failed"));
+          r.onsuccess = () => {
+            try {
+              if (same(r.result, item.expected)) {
+                if (item.value === undefined) s[storeName].delete(item.key);
+                else s[storeName].put(item.value, item.key);
+                applied += 1;
+              }
+            } catch (err) { reject(err); return; }
+            pending -= 1;
+            if (pending === 0) finish();
+          };
+        }
+      })));
+    },
     // `deleteKeys` ride the SAME transaction as the puts. A leg that swaps its
     // staged download in has to drop the staging keys in the very act of
     // adopting them: two transactions would leave a window where the rows are

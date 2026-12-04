@@ -454,10 +454,14 @@ refuses the shapes above would send every shop tablet back to the live query,
 and the app would go on working — which is exactly why it must be visible. A
 refused SCOPED read is recorded with the leg's health detail beginning
 `scoped-read-refused`, and the device reports it in its `/mirror_devices`
-record as `guard: { leg: "orders", reason: "scoped-read-refused" }` (an
-ordinary whole-node refusal trips no guard). Anyone changing the `/orders`
-rule should re-run the table above first; anything counting that guard reason
-across the fleet above zero means the saving has gone.
+record in the `scopedRefused` array (the legs whose scoped read is refused,
+e.g. `["orders"]`) and, when it is the first guard by rank, as
+`guard: { leg: "orders", reason: "scoped-read-refused" }` (an ordinary
+whole-node refusal trips neither). `guard` names only ONE guard, so a tablet
+with another guard ranked first would be missed by it. Anyone changing the
+`/orders` rule should re-run the table above first; count `scopedRefused`
+containing `orders` across the fleet — a record without the field is not
+refused — and a count above zero means the saving has gone.
 
 ## 5. Setup download, per device
 
