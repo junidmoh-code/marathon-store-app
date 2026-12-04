@@ -253,6 +253,12 @@ export const SCOPED_DROP_SHARE = 0.10;
 // How much of the change log a re-walk reads again after its swap.
 export const REWALK_REPLAY_PAGES = 4;
 export const REWALK_FAILED = "rewalk-failed";
+// "The same count twice" for a shrink, give or take what a busy shop adds or
+// ships between two walks: within 3 rows or 2%, whichever is larger.
+export const SHRINK_CONFIRM_TOLERANCE_ROWS = 3;
+export const SHRINK_CONFIRM_TOLERANCE_SHARE = 0.02;
+export const sameShrinkCount = (a, b) => Number.isFinite(a) && Number.isFinite(b)
+  && Math.abs(a - b) <= Math.max(SHRINK_CONFIRM_TOLERANCE_ROWS, Math.ceil(Math.max(a, b) * SHRINK_CONFIRM_TOLERANCE_SHARE));
 export const FOREIGN_ROW = "foreign-row";
 
 // A scoped walk met a dead line. Nothing is published; what was staged is
@@ -960,7 +966,7 @@ export function createSyncEngine({
     if (!verdict.accept && scopeValue && records.length > 0) {
       const st = await getScopedState(leg);
       shrinkConfirmed = Number.isFinite(st.shrinkRows) && Number.isFinite(st.shrinkAt)
-        && now() - st.shrinkAt < SCOPED_SHRINK_CONFIRM_MS && st.shrinkRows === records.length;
+        && now() - st.shrinkAt < SCOPED_SHRINK_CONFIRM_MS && sameShrinkCount(st.shrinkRows, records.length);
       if (!shrinkConfirmed) await patchScopedState(leg, { shrinkRows: records.length, shrinkAt: now() });
     }
     if (!verdict.accept && !shrinkConfirmed) {
@@ -1746,7 +1752,7 @@ export function createSyncEngine({
       if (bigDrop || !shrinkVerdict({ held, incoming: records.length }).accept) {
         const recent = Number.isFinite(st.shrinkRows) && Number.isFinite(st.shrinkAt)
           && now() - st.shrinkAt < SCOPED_SHRINK_CONFIRM_MS;
-        if (!(recent && st.shrinkRows === records.length)) {
+        if (!(recent && sameShrinkCount(st.shrinkRows, records.length))) {
           return failed("shrank", { held, incoming: records.length }, {
             verdict: true,
             patch: { shrinkRows: records.length, shrinkAt: now() },
@@ -1779,8 +1785,10 @@ export function createSyncEngine({
         },
         // A walk that went through owes nothing: no back-off, no strikes —
         // except a miss that happened during it (above): the next pass walks.
-        [scopedStateKey(leg)]: missedDuringWalk
-          ? { dirty: true, dirtyAt: missedDuringWalk, dirtyTried: false } : {},
+        [scopedStateKey(leg)]: {
+          ...carryOverflow(latest),
+          ...(missedDuringWalk ? { dirty: true, dirtyAt: missedDuringWalk, dirtyTried: false } : {}),
+        },
       };
       // ONE transaction: clear, write, stamp. A reader sees the old rows or the
       // new ones.
@@ -1815,6 +1823,20 @@ export function createSyncEngine({
   // and written over the copy (see rewalkOneScopedLeg). Bounded: a backlog
   // longer than REWALK_REPLAY_PAGES, or any read that fails, is not chased —
   // the copy is flagged as having missed something and walked again.
+  // A replay that could not cover its window owes the copy one more walk —
+  // ONE per day, not one per overflowing walk: the mark is remembered in the
+  // leg's scoped state, which the next commit carries forward (carryOverflow),
+  // so a shop whose changes outrun every walk is not walked again and again
+  // up to the day's download slots.
+  const markOverflow = async (leg) => {
+    const st = await getScopedState(leg);
+    if (Number.isFinite(st.replayOverflowAt) && now() - st.replayOverflowAt < SCOPED_REWALK_MS) return;
+    await markDirty(leg);
+    await patchScopedState(leg, { replayOverflowAt: now() });
+  };
+  const carryOverflow = (st) => (Number.isFinite(st.replayOverflowAt) && now() - st.replayOverflowAt < SCOPED_REWALK_MS
+    ? { replayOverflowAt: st.replayOverflowAt } : {});
+
   async function replayLegSince(leg, cursor, scopeValue, guard, { at, tag, keys }) {
     // (null is a real cursor: "the log was empty" — everything in it is after.)
     if (cursor === undefined) return {};
@@ -1832,7 +1854,7 @@ export function createSyncEngine({
         after = last;
         if (pageKeys.length < CHANGE_PAGE_SIZE) { reachedEnd = true; break; }
       }
-      if (!reachedEnd) await markDirty(leg);
+      if (!reachedEnd) await markOverflow(leg);
       if (named.size === 0) return {};
       const field = SCOPABLE_LEGS[leg.name];
       const list = [...named];
@@ -1859,7 +1881,7 @@ export function createSyncEngine({
       });
       return { rows, replayed: list.length };
     } catch (err) {
-      if (!(err instanceof MirrorWriteFencedError)) await markDirty(leg).catch(() => {});
+      if (!(err instanceof MirrorWriteFencedError)) await markOverflow(leg).catch(() => {});
       return {};
     }
   }
@@ -2007,6 +2029,14 @@ export function createSyncEngine({
     const heldCount = (await heldRows(db, leg.name)) ?? 0;
     if (heldCount === 0) return null;                            // nothing to repair: that is a download
     if (heldCount > KEYDIFF_MAX_LOCAL_KEYS) return null;
+    // THE COPY THIS REPAIR IS FOR. Its rows are read under the rights the
+    // session has NOW, and written over a store that may become another
+    // account's before they land (an admin's repair in flight when a shop's
+    // staff sign in): the write is fenced on the identity seen here, and the
+    // reads name the scope they began with rather than whichever is current.
+    const fence = await captureFence(leg);
+    const scopeAtStart = sessionScope(leg);
+    if (fence && fence.value !== scopeAtStart) return null;
     const localKeys = await db.getAllKeys(leg.store);
 
     let requests = 0;
@@ -2041,7 +2071,7 @@ export function createSyncEngine({
     if (differing > most) return null;                           // too different: the walk is cheaper
 
     const NOT_READABLE = Symbol("not-readable");
-    const readRow = (key) => adapter.readPath(rowPath(leg, key)).catch((err) => {
+    const readRow = (key) => adapter.readPath(rowPath(leg, key), { scope: scopeAtStart ?? null }).catch((err) => {
       if (isPermissionDenied(err)) return NOT_READABLE;
       throw err;
     });
@@ -2088,16 +2118,24 @@ export function createSyncEngine({
     // An empty result for a node that cannot be empty is a broken read, here
     // as everywhere else. Nothing has been written; the walk decides.
     if (rowsAfter === 0 && !CAN_BE_EMPTY.has(leg.name)) return null;
-    await db.putPage(leg.store, records, {
-      deleteKeys,
-      metaEntries: {
-        ...healthyMeta(leg.name, { path: leg.node, rows: rowsAfter, at }),
-        [LAST_SYNC_META(leg.name)]: at,
-        // `keysAt`: this copy's key set was compared with the server's at this
-        // moment. A census taken BEFORE it has nothing to add (checkCensus).
-        [`${SETUP_META_PREFIX}${leg.name}`]: { at, rows: rowsAfter, pager: PAGER_VERSION, keysAt: at },
-      },
-    });
+    try {
+      await db.putPage(leg.store, records, {
+        deleteKeys,
+        guard: fence?.guard ?? null,
+        metaEntries: {
+          ...healthyMeta(leg.name, { path: leg.node, rows: rowsAfter, at }),
+          [LAST_SYNC_META(leg.name)]: at,
+          // `keysAt`: this copy's key set was compared with the server's at this
+          // moment. A census taken BEFORE it has nothing to add (checkCensus).
+          [`${SETUP_META_PREFIX}${leg.name}`]: { at, rows: rowsAfter, pager: PAGER_VERSION, keysAt: at },
+        },
+      });
+    } catch (err) {
+      // The store became another account's during the repair: nothing was
+      // written, and the setup marker is the new account's own.
+      if (err instanceof MirrorWriteFencedError) return null;
+      throw err;
+    }
     const landed = (await heldRows(db, leg.name)) ?? 0;
     if (landed !== rowsAfter) {
       await db.setMetaMany(healthyMeta(leg.name, { path: leg.node, rows: landed, at }));

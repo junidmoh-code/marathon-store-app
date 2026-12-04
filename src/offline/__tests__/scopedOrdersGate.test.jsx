@@ -413,4 +413,32 @@ describe("round five: the runtime's smaller things", () => {
     expect(legVersion("orders")).toBeGreaterThan(before);
     rt.stop();
   });
+
+  it("a feed page skipped because the account changed is NOT a successful feed run for the freshness pill", async () => {
+    const { mirrorFeedOkAt } = await import("../resumeFreshness");
+    const { CHANGES_ROOT } = await import("../changeFeed");
+    const { pushKeyForMs } = await import("./fakeAdapter");
+    const db = await freshMirrorDb();
+    const w = world();
+    const auth = { currentUser: h.authUser };
+    let t = T0;
+    const rt = await startOfflineMirror({
+      auth, storage: null, buildVersion: "test", now: () => t,
+      setTimeoutFn: () => 0, clearTimeoutFn: () => {},
+      openDb: async () => db, makeAdapter: () => w.adapter,
+    });
+    await rt.consentAndDownload();
+    await rt.downloadInBackground();
+    await rt.runOnePass();
+    const okAt = mirrorFeedOkAt();
+    expect(okAt).toBe(t);
+    t += 60_000;
+    w.write("orders/001", { id: "001", destShop: SHOP, status: "ready" });
+    w.write(`${CHANGES_ROOT}/${pushKeyForMs(t, "000000000001")}`, { n: "orders", k: "001" });
+    const real = w.adapter.readScopedRow;
+    w.adapter.readScopedRow = async (...a) => { const v = await real(...a); auth.currentUser = null; return v; };
+    await rt.runOnePass();
+    expect(mirrorFeedOkAt()).toBe(okAt);                      // not moved to the skipped run
+    rt.stop();
+  });
 });

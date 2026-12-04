@@ -1657,7 +1657,7 @@ describe("round five, the smaller things", () => {
     w.rules.ordersBoundTo = SHOP;
     c.advance(6 * HOUR + 1); await e.runPass();
     c.advance(60_000); await e.runPass();
-    w.write("orders/0100", null);                             // 99 this time
+    for (let i = 91; i <= 100; i += 1) w.write(`orders/${String(i).padStart(4, "0")}`, null);   // 90 this time: not the same count
     c.advance(HOUR + 1); await e.runPass();
     expect((await heldIds(db)).length).toBe(300);
     expect(await legVerdict(db, "orders")).not.toBe("yes");
@@ -1699,5 +1699,92 @@ describe("round five, the smaller things", () => {
     expect(report.rewalked?.[0]).toMatchObject({ ok: true });
     expect(report.rewalked[0].replayed).toBeUndefined();
     expect(w.calls.readScopedRow.length).toBe(0);
+  });
+});
+
+// ─── ROUND SIX (architect review of PR #1064) ────────────────────────────────
+describe("a key repair that began as one account is fenced like every other write", () => {
+  test("an admin's key repair in flight when a shop's staff sign in writes nothing and recreates no marker", async () => {
+    const db = await freshMirrorDb();
+    const w = world({ bound: null });
+    const c = clock(START);
+    const account = { shop: null };
+    const e = engineWithAccount(db, w, c, account);
+    await e.applyLegScopes();
+    await e.runSetup();
+    const heldBefore = (await heldIds(db)).length;
+    expect(heldBefore).toBeGreaterThan(0);
+    w.write("orders/NEWX", { id: "NEWX", destShop: "concrete", status: "placed" });   // the repair has one row to add
+    const fired = atTheWrite(db, "putPage", async () => {
+      account.shop = SHOP; w.rules.ordersBoundTo = SHOP; await e.applyLegScopes();
+    }, { when: () => true });
+    const res = await e.reconcileLegKeys(ORDERS);
+    expect(fired()).toBe(true);
+    expect(res).toBeNull();
+    expect(await heldIds(db)).toEqual([]);                                          // shop X's store holds no admin-rights row
+    expect(await db.getMeta(`${SETUP_META_PREFIX}orders`)).toBeUndefined();         // so a fresh download is owed
+    expect(await e.heldScopeValue("orders")).toBe(SHOP);
+  });
+
+  test("the repair reads each row for the scope it began with, not the one current when the row is asked for", async () => {
+    const db = await freshMirrorDb();
+    const w = world({ bound: null });
+    const c = clock(START);
+    const account = { shop: null };
+    const e = engineWithAccount(db, w, c, account);
+    await e.applyLegScopes();
+    await e.runSetup();
+    w.write("orders/NEWX", { id: "NEWX", destShop: "concrete" });
+    const real = w.adapter.readPath;
+    w.adapter.readPath = async (path, opts) => { account.shop = SHOP; return real(path, opts); };
+    await e.reconcileLegKeys(ORDERS).catch(() => {});
+    expect(w.calls.readScopedRow.length).toBe(0);
+  });
+});
+
+describe("round six, the nits", () => {
+  test("a busy shop recovers: counts within 3 rows or 2% confirm each other; further apart ones do not", async () => {
+    const { sameShrinkCount } = await import("../sync");
+    expect(sameShrinkCount(100, 100)).toBe(true);
+    expect(sameShrinkCount(100, 103)).toBe(true);
+    expect(sameShrinkCount(100, 104)).toBe(false);
+    expect(sameShrinkCount(1000, 1020)).toBe(true);
+    expect(sameShrinkCount(1000, 1022)).toBe(false);
+    expect(sameShrinkCount(undefined, 5)).toBe(false);
+  });
+
+  test("two walks reading 100 then 102 where 300 are held are believed (a shop that added two orders between them)", async () => {
+    const { db, w, c, e } = await shopTablet({ orders: book(300), ticking: true });
+    for (let i = 101; i <= 300; i += 1) w.write(`orders/${String(i).padStart(4, "0")}`, null);
+    c.advance(25 * HOUR);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: false, why: "shrank" });
+    w.write("orders/9001", { id: "9001", destShop: SHOP });
+    w.write("orders/9002", { id: "9002", destShop: SHOP });
+    c.advance(HOUR + 1);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: true });
+    expect((await heldIds(db)).length).toBe(102);
+  });
+
+  test("a replay that overflows marks the copy for another walk ONCE a day, and that mark survives the next walk's commit", async () => {
+    const { db, w, c, e } = await shopTablet({ ticking: true });
+    c.advance(31 * HOUR);
+    const real = w.adapter.readKeyPage;
+    // The change log is always full: every page of it is a whole page.
+    w.adapter.readKeyPage = async (path, opts) => {
+      if (path !== CHANGES_ROOT) return real(path, opts);
+      const m = new Map();
+      for (let i = 0; i < 500; i += 1) m.set(`k${String(Math.random()).slice(2)}${i}`, { n: "orders", k: "001" });
+      return m;
+    };
+    await e.runPass();
+    const first = await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`);
+    expect(first.dirty).toBe(true);
+    expect(Number.isFinite(first.replayOverflowAt)).toBe(true);
+    // The owed walk runs, overflows again, and does NOT mark the copy a third time.
+    c.advance(60_000);
+    await e.runPass();
+    const second = await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`);
+    expect(second.dirty).not.toBe(true);
+    expect(second.replayOverflowAt).toBe(first.replayOverflowAt);
   });
 });
