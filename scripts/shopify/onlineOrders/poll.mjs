@@ -1089,8 +1089,13 @@ async function syncHolds(ctx, id, order) {
   // This order's own rows, read side by side: one after another they took the
   // tick past the runner's 3-minute stop with 160 orders open (4 Dec 2026),
   // and the orders after the stop were not kept at all.
-  const rows = await Promise.all([...keys].map(async (key) => [key, await ctx.get(`${ONLINE_RESERVATIONS_PATH}/${key}/${id}`)]));
-  for (const [key, have] of rows) {
+  // A read that fails leaves only its own row as it was; it is thrown at the end.
+  let readError = null;
+  const rows = await Promise.all([...keys].map(async (key) => {
+    try { return [key, await ctx.get(`${ONLINE_RESERVATIONS_PATH}/${key}/${id}`)]; }
+    catch (e) { readError ??= e; return null; }
+  }));
+  for (const [key, have] of rows.filter(Boolean)) {
     const path = `${ONLINE_RESERVATIONS_PATH}/${key}/${id}`;
     const row = want[key] || null;
     if (sameHold(have, row)) continue;
@@ -1112,6 +1117,7 @@ async function syncHolds(ctx, id, order) {
     for (const dirty of ALL_DIRTY_PATHS) await db.ref(`${dirty}/${pid}`).set(ctx.increment(1));
   }
   ctx.summary.holds += touched.size;
+  if (readError) throw readError;
 }
 
 // Second parcels looked for when a packed order is cancelled on Shopify (<id>r1, r2, …; they are made by hand, rarely).

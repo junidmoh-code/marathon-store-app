@@ -1634,4 +1634,16 @@ describe("a tick's small reads overlap", () => {
     expect(f.read("online_reservations/SNK/8/9001")).toBeTruthy();
     expect(f.read("online_reservations/TEE/M/9002")).toBeTruthy();
   });
+
+  it("one hold row that can't be read: the order's other rows are still written, and the error is reported", async () => {
+    const f = fakeDb(world());
+    const db = { ...f.db, ref: (path) => (String(path) === "online_reservations/SNK/8/9001"
+      ? Object.assign(Object.create(f.db.ref(path)), { get: async () => { throw new Error("read failed"); } })
+      : f.db.ref(path)) };
+    const { deps: d } = deps(f, shopify({ orders: [shopifyOrder()] }), { db });
+    const s = await runOrdersPoll(d);
+    expect(f.read("online_reservations/TEE/M/9001")).toBeTruthy();
+    expect(f.read("online_reservations/SNK/8/9001")).toBeNull();
+    expect(s.errors.join()).toMatch(/read failed/);
+  });
 });
