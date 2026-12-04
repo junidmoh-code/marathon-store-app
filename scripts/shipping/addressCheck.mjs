@@ -416,14 +416,16 @@ export function checkLockerArea(locker, check, { maxKm = LOCKER_AREA_KM } = {}) 
 }
 
 /**
- * One door, however its suburb and town are typed: a one-way code of the street line and the postal code, or null when either
- * is missing. shipping_recon/doorFailed/<code> = a door delivery there failed (reconcile.mjs writes it, planShipment reads it). Pure.
+ * One door, however its suburb and town are typed: a one-way code of the street line (with its number), the unit when the second
+ * line names one, and the postal code; null when there is no street number or postal code (a complex or a suburb is not a door). shipping_recon/doorFailed/<code> = a door delivery there failed (reconcile.mjs writes it, planShipment reads it). Pure.
  */
 export function doorKey(address) {
   const p = addressParts(address);
-  const street = norm(p.street).replace(/\s+/g, "");
+  const flat = (v) => norm(v).replace(/\s+/g, "");
+  const street = flat(p.street);
+  const unit = [p.suburb, address?.address2, address?.line2].map(flat).find((v) => /\d/.test(v)) || "";
   const zip = postalCode(p.code);
-  return street.length >= 5 && zip ? createHash("sha256").update(`${street}|${zip}`).digest("hex").slice(0, 32) : null;
+  return street.length >= 5 && /\d/.test(street) && zip ? createHash("sha256").update(`${street}|${unit}|${zip}`).digest("hex").slice(0, 32) : null;
 }
 
 /** A fingerprint of the address as typed: a confirmation holds only for this exact address. Pure. */

@@ -274,7 +274,7 @@ export async function runReconcile({ db, client, sendJunid, now = Date.now(), lo
         const shipment = (res?.shipments ?? []).find((x) => x.short_tracking_reference === m.ref || x.custom_tracking_reference === m.ref);
         // A door delivery that failed: the next parcel to that door goes to a locker (Junid, 4 Dec 2026).
         const door = !s.deliveryLocker && Number(shipment?.failed_delivery_attempts) > 0 ? doorKey(s.address) : null;
-        if (door) await db.ref(`${RECON_PATH}/doorFailed/${door}`).set({ at: Date.parse(shipment.last_failed_delivery_time) || now, attempts: Number(shipment.failed_delivery_attempts), orderId: id });
+        if (door) await db.ref(`${RECON_PATH}/doorFailed/${door}`).set({ at: Date.parse(shipment.last_failed_delivery_time) || now, attempts: Number(shipment.failed_delivery_attempts), orderId: id }).catch((e) => log(`recon ${id} failed door not recorded: ${String(e?.message || e).slice(0, 120)}`));
         const view = m.quoted === null ? order
           : { shipping: { ...s, waybill: m.waybill, cost: m.cost, priced: { ...(s.priced ?? {}), quoted: m.quoted }, parcel: { ...(s.parcel ?? {}), parcels: [s.parcel?.parcels?.[m.index] ?? s.parcel?.parcels?.[0]].filter(Boolean) } } };
         const r = shipment ? reconcileOrder(id, view, shipment, now) : null;

@@ -252,6 +252,10 @@ describe("deliveryMode \"door\" restores door-to-door exactly", () => {
     await bookShipment(ORDER(), deps(db(true, { deliveryMode: "door" }, failed({ ...same, street: "14 Carmichael Street" })), other));
     expect(other.of("createShipment")[0]).not.toHaveProperty("delivery_pickup_point_id");
     expect(doorKey({ street: "", zip: "2710" })).toBe(null);
+    // A complex is not a door; two units in it are two doors.
+    expect(doorKey({ street: "Palm Court", zip: "4001" })).toBe(null);
+    const unit = (n) => doorKey({ street: "9 Palm Road", suburb: `Unit ${n}`, zip: "4001" });
+    expect(unit(5)).not.toBe(unit(6));
   });
 
   it("the courier job records a door delivery that failed, never a locker's", async () => {
