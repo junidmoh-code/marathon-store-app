@@ -5,7 +5,7 @@ import { fakeDb } from "./fakeRtdb.testutil.mjs";
 import {
   shopifyPriceFor, planPriceFix, driftPattern, parsePriceSnapshot,
   syncProductPrice, sweepPriceDirty, sweepPriceBackstop, PRICE_DIRTY_PATH, PRICE_LOG_PATH,
-  shopifyCompareAtFor, variantInputsFor, markPriceDirtyIfRrpMoved,
+  shopifyCompareAtFor, variantInputsFor, markPriceDirtyIfRrpMoved, webUpliftOf, comparePrices, WEB_UPLIFT_PATH,
 } from "./priceSync.mjs";
 
 // A Shopify fake: products by gid → variants [{ id, price }]; records writes.
@@ -59,7 +59,35 @@ describe("shopifyPriceFor — retail, never trade", () => {
     const src = readFileSync(new URL("./reconcile.mjs", import.meta.url), "utf8");
     expect(src).not.toMatch(/stockPrice/);
     expect(src).not.toMatch(/Number\(product\.retailPrice\)/);
-    expect(src.match(/= shopifyPriceFor\(product\)/g)?.length).toBe(2); // create + switch-on
+    expect(src.match(/= shopifyPriceFor\(product, await readWebUplift\(db, pid\)\)/g)?.length).toBe(2); // create + switch-on
+  });
+});
+
+describe("website uplift — the website's price only", () => {
+  it("is added to the app price; absent, negative, text or bigger than the price itself adds nothing", () => {
+    expect(shopifyPriceFor({ retailPrice: 700 }, 60)).toBe("760.00");
+    for (const v of [null, undefined, 0, -50, "60", NaN, 701]) expect(shopifyPriceFor({ retailPrice: 700 }, v)).toBe("700.00");
+    expect(webUpliftOf(60, 700)).toBe(60);
+    expect(shopifyPriceFor({ stockPrice: 600 }, 60)).toBeNull(); // no app price: still nothing to push
+  });
+  it("the website gets app price + uplift, the RRP stays on the app price, /products is never written", async () => {
+    const s = travis();
+    s[WEB_UPLIFT_PATH] = { p1778140291773: 80 };
+    const { db, store, writes } = fakeDb(s);
+    const shop = fakeShop({ [GID]: [{ id: "v6", price: "700.00", compareAtPrice: "2099.00" }] });
+    const r = await syncProductPrice(db, shop.graphql, "p1778140291773", { commit: true, source: "test", now: async () => 1 });
+    expect(r).toMatchObject({ changed: true, to: "780.00" });
+    expect(shop.products[GID][0]).toMatchObject({ price: "780.00", compareAtPrice: "2099.00" });
+    expect(store.products.p1778140291773).toMatchObject({ retailPrice: 700, stockPrice: 600 });
+    expect(writes.filter(([, path]) => path.startsWith("products/"))).toEqual([]);
+  });
+  it("the backstop agrees with it: an uplifted price is not a drift", async () => {
+    const s = travis();
+    s[WEB_UPLIFT_PATH] = { p1778140291773: 80 };
+    const { db } = fakeDb(s);
+    const snapshot = new Map([[GID, [{ id: "v6", price: "780.00", compareAtPrice: "2099.00" }]]]);
+    const [row] = await comparePrices(db, null, ["p1778140291773"], { snapshot });
+    expect(row).toMatchObject({ want: "780.00", fixes: [] });
   });
 });
 
@@ -135,6 +163,26 @@ describe("syncProductPrice", () => {
     expect(store.shopify_sync._priceLog.p1778140291773).toMatchObject({ at: 1234, from: "450.00", to: "700.00", variants: 2, source: "test",
       fromCompareAt: "none", toCompareAt: "2099.00" });
     expect(shop.products[GID].map((v) => v.compareAtPrice)).toEqual(["2099.00", "2099.00"]);
+  });
+  it("a price that looks wrong never reaches the website; the fixed one does (Junid, 3 Dec 2026)", async () => {
+    const s = travis(); Object.assign(s.products.p1778140291773, { categoryKey: "t-shirts", stockPrice: 650, retailPrice: 750 });
+    const { db, store } = fakeDb(s);
+    const shop = fakeShop({ [GID]: [{ id: "v6", price: "350.00" }] });
+    const no = await syncProductPrice(db, shop.graphql, "p1778140291773", { commit: true, now: async () => 1 });
+    expect(no).toMatchObject({ ok: false, changed: false });
+    expect(no.why).toMatch(/price looks wrong/);
+    expect(shop.writes).toHaveLength(0);
+    Object.assign(store.products.p1778140291773, { stockPrice: 300, retailPrice: 400 });
+    expect(await syncProductPrice(db, shop.graphql, "p1778140291773", { commit: true, now: async () => 2 })).toMatchObject({ changed: true, to: "400.00" });
+  });
+  it("the publisher waits (never refuses, never publishes) while the price looks wrong, and looks again every tick", () => {
+    const src = readFileSync(new URL("./reconcile.mjs", import.meta.url), "utf8");
+    const gate = src.search(/if \(wrongPrice\) \{[^\n]*results\.push\(\{ pid, ok: false, waiting: true[^\n]*continue; \}/);
+    expect(gate).toBeGreaterThan(0);
+    expect(gate).toBeLessThan(src.indexOf("productSet(synchronous"));
+    // Carried to the next tick (not blocked), and not counted as a failed tick.
+    expect(src).toContain("results.filter((r) => !r.ok && !r.blocked).map((r) => r.pid)");
+    expect(src).toContain("results.filter((r) => !r.ok && !r.waiting).length");
   });
   it("a publish with no RRP yet gets one; a second run writes nothing (converges)", async () => {
     const { db } = fakeDb(travis());

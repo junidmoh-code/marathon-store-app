@@ -153,6 +153,16 @@ describe("refusals are noted in plain words, never forced — and NEVER move an 
     expect((await read(db, `new_arrivals/items/${PID}`)).chain.waiting).toBeFalsy();
   });
 
+  it("a price that looks wrong waits, says why, and publishes by itself once it is fixed", async () => {
+    const db = world({ product: { categoryKey: "t-shirts", stockPrice: 650, retailPrice: 750 } });
+    const { d } = deps(db);
+    expect((await advance(PID, d)).outcome).toBe("waiting");
+    expect((await read(db, `new_arrivals/items/${PID}/chain/waiting`)).for).toMatch(/price looks wrong/);
+    expect((await read(db, `shopify_publish/${PID}`)).desiredState).not.toBe("on");
+    await db.ref(`products/${PID}`).update({ stockPrice: 300, retailPrice: 350 });
+    await advance(PID, d);
+    expect((await read(db, `shopify_publish/${PID}`)).desiredState).toBe("on");
+  });
   it("a zero or junk retail price waits the same way", async () => {
     for (const retailPrice of [0, "abc"]) {
       const db = world({ product: { retailPrice } });

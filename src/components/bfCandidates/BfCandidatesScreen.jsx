@@ -23,7 +23,7 @@
 // IN-STORE ONLY: the website keeps its normal price.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { photoToBase64 } from "../blackFriday/BlackFridayScreen";
-import { useLookAsk } from "../shared/LookAsk";
+import { useStageAsk } from "../shared/StageAsk";
 import { startLookFor, concreteCapable, concretePlateNeed } from "../../utils/genLook";
 import { FONT, BG, GLASS, GLASS_SOLID, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue, bRed, tabOn, tabOff, input } from "../stock/ui";
 
@@ -183,7 +183,9 @@ function Sheet({ title, children, onClose }) {
 }
 
 export default function BfCandidatesScreen({ api, onExit }) {
-  const { ask: askLook, sheet: lookSheet } = useLookAsk({ plateStatus: api.plateStatus });
+  const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: api.plateStatus });
+  // THE STAGE SHEET here too (3 Dec 2026): this Generate's photo service runs Gemini alone, so Photoroom's tiles say so.
+  const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
   const [tab, setTab] = useState("clothing");
   const [cutoff, setCutoff] = useState("july");   // "In store since": the stock on hand arrived by the end of that month
   const [newEnd, setNewEnd] = useState("");       // only once the default end has passed: the end Junid picks for new sales
@@ -417,7 +419,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
     let look = null;
     if (!resume) {
       // Concrete is clothing only (a row with no kind is asked); anything else is made in Marathon.
-      look = r.kind && !concreteCapable(r) ? "marathon" : await askLook({ defaultLook: startLookFor(r), name: r.name, need: concretePlateNeed(r) });
+      look = await askLook({ defaultLook: startLookFor(r), name: r.name, need: concretePlateNeed(r), concrete: !(r.kind && !concreteCapable(r)) });
       if (!look || jobsNow.current.has(r.pid)) return;
     }
     jobsNow.current.add(r.pid);

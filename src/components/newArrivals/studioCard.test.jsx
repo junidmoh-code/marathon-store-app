@@ -1263,15 +1263,17 @@ describe("the stage pipeline on the New Arrivals card", () => {
     const opts = api.generate.mock.calls[0][1];
     expect(opts.look).toBe("marathon");
     expect(order(opts.pipeline)).toEqual(["gemini"]);
-    expect(api.stages.save).toHaveBeenCalledTimes(1);
+    expect(api.stages.save).not.toHaveBeenCalled(); // nothing is remembered between sheets (3 Dec 2026)
   });
 
   it("the order set on the sheet is the pipeline that is sent: Ironing → Gemini", async () => {
     const api = fakeApi([bare(1)], { stages: stagesApi() });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
-    await tap(byId(tree.root, "stage-toggle-ironing")[0]);
-    await tap(byId(tree.root, "stage-up-ironing")[0]);
+    // The tiles: Gemini off, Ironing on (1), Gemini on again (2).
+    await tap(byId(tree.root, "stage-tile-gemini")[0]);
+    await tap(byId(tree.root, "stage-tile-ironing")[0]);
+    await tap(byId(tree.root, "stage-tile-gemini")[0]);
     await pickLook(tree);
     expect(order(api.generate.mock.calls[0][1].pipeline)).toEqual(["ironing", "gemini"]);
   });
@@ -1289,7 +1291,7 @@ describe("the stage pipeline on the New Arrivals card", () => {
     const api = fakeApi([bare(1)], { stages: stagesApi({ status: vi.fn(async () => ({ connected: false, modes: { trial: false, live: false }, config: null })) }) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
-    expect(label(byId(tree.root, "stage-hint-ironing")[0])).toBe("Photoroom not connected");
+    expect(label(byId(tree.root, "stage-hint-ironing")[0])).toBe("Not connected");
     await pickLook(tree);
     expect(order(api.generate.mock.calls[0][1].pipeline)).toEqual(["gemini"]);
   });
@@ -1352,31 +1354,59 @@ describe("review fixes (PR #1056)", () => {
     const api = fakeApi([bare(1)], { stages }); // the fake answers with no `ran`
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
-    await tap(byId(tree.root, "stage-toggle-ironing")[0]);
+    await tap(byId(tree.root, "stage-tile-ironing")[0]);
     await pickLook(tree);
     await act(async () => {});
     expect(JSON.stringify(tree.toJSON())).toContain("Only Gemini ran");
   });
 });
 
-describe("TRIAL results (Photoroom's sandbox key — Junid's addendum, 2 Dec 2026)", () => {
-  const trialItem = () => bare(1, { generations: { gT: { url: "https://x/trial.jpg", at: 900, trial: true, photoroomMode: "trial", pipeline: "Ironing → Gemini", stages: [{ stage: "ironing", ok: true, url: "https://x/s1.jpg" }, { stage: "gemini", ok: true, url: "https://x/trial.jpg" }] } } });
-  it("shown with the 'TRIAL — not for use' badge and every stage's photo; the accept action is disabled; it is never the card's photo", async () => {
+describe("a photo made on the Trial key is a photo like any other (Junid, 3 Dec 2026 — the 2 Dec lock is reversed)", () => {
+  // As the four trial runs of 3 Dec were stored: on the item's generations, never made its photo.
+  const trialItem = () => bare(1, { generations: { gT: { url: "https://x/trial.jpg", at: 900, code: "G-0441", costZar: 46.43, trial: true, photoroomMode: "trial", pipeline: "Ironing → Gemini", stages: [{ stage: "ironing", ok: true, url: "https://x/s1.jpg" }, { stage: "gemini", ok: true, url: "https://x/trial.jpg" }] } } });
+  it("an EARLIER trial photo is on the card with the others: its thumbnail, what it cost, 'Use this one', every stage's photo — and no trial badge", async () => {
     const tree = await render(fakeApi([trialItem()]));
     const json = JSON.stringify(tree.toJSON());
-    expect(label(byId(tree.root, "trial-badge")[0])).toBe("TRIAL — not for use");
-    expect(byId(tree.root, "trial-use")[0].props.disabled).toBe(true);
-    expect(byId(tree.root, "trial-stages")).not.toHaveLength(0);
-    expect(json).not.toContain("Use this one");
-    expect(json).toContain("No photo yet"); // the trial photo did not become the item's photo
-    expect(byId(tree.root, "gen-stages")).toHaveLength(0);
+    expect(byId(tree.root, "trial-badge")).toHaveLength(0);
+    expect(byId(tree.root, "trial-results")).toHaveLength(0);
+    expect(json).not.toMatch(/not for use|Can't be used/);
+    expect(byId(tree.root, "gen-thumb")).toHaveLength(1);
+    expect(label(byId(tree.root, "gen-cost")[0])).toMatch(/Ironing → Gemini · .*R46\.43/);
+    expect(json).toContain("Use this one");
+    const stages = byId(tree.root, "earlier-stages");
+    expect(stages).toHaveLength(1);
+    expect(stages[0].findAllByType("img").map((n) => n.props.src)).toEqual(["https://x/s1.jpg", "https://x/trial.jpg"]);
   });
-  it("can not be picked, loved or shown as the main photo", () => {
+  it("EVERY thumbnail opens the full-screen viewer, which goes through every photo of that generation", async () => {
+    const tree = await render(fakeApi([trialItem()]));
+    expect(byId(tree.root, "photo-viewer")).toHaveLength(0);
+    await tap(byId(tree.root, "gen-thumb")[0]);
+    expect(byId(tree.root, "photo-viewer")).toHaveLength(1);
+    // The photo itself first (the final), then round to the stage before it.
+    expect(byId(tree.root, "photo-viewer-image")[0].props.src).toBe("https://x/trial.jpg");
+    expect(label(byId(tree.root, "photo-viewer-label")[0])).toMatch(/G-0441 · 2\. Gemini · final · 2 of 2/);
+    await tap(byId(tree.root, "photo-viewer-next")[0]);
+    expect(byId(tree.root, "photo-viewer-image")[0].props.src).toBe("https://x/s1.jpg");
+    expect(label(byId(tree.root, "photo-viewer-label")[0])).toMatch(/1\. Ironing · 1 of 2/);
+    await tap(byId(tree.root, "photo-viewer-prev")[0]);
+    expect(byId(tree.root, "photo-viewer-image")[0].props.src).toBe("https://x/trial.jpg");
+    await tap(byId(tree.root, "photo-viewer-close")[0]);
+    expect(byId(tree.root, "photo-viewer")).toHaveLength(0);
+    // A stage's own thumbnail opens the viewer AT that stage.
+    const first = byId(tree.root, "earlier-stages")[0].findAllByType("a")[0];
+    await act(async () => { first.props.onClick({ preventDefault() {} }); });
+    expect(byId(tree.root, "photo-viewer-image")[0].props.src).toBe("https://x/s1.jpg");
+  });
+  it("it can be picked and loved like any photo; one stored before 3 Dec is not shown big until he picks it", () => {
     const item = trialItem();
     const gen = view.generationsOf(item)[0];
-    expect(view.isTrial(gen)).toBe(true);
-    expect(view.canPick(item, gen)).toBe(false);
-    expect(view.canLove("new", gen)).toBe(false);
+    expect(view.isTrial(gen)).toBe(false);
+    expect(view.canPick(item, gen)).toBe(true);
+    expect(view.canLove("new", gen)).toBe(true);
     expect(view.currentGenId(item)).toBe(null);
+    // Once it IS the item's photo (picked, or made after 3 Dec) it is the one shown big.
+    expect(view.currentGenId({ ...item, currentGen: "gT" })).toBe("gT");
+    expect(view.viewerPhotosOf(gen).map((p) => p.url)).toEqual(["https://x/s1.jpg", "https://x/trial.jpg"]);
+    expect(view.viewerPhotosOf({ url: "https://x/a.jpg" })).toEqual([{ url: "https://x/a.jpg", label: "Final photo" }]);
   });
 });

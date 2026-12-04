@@ -40,6 +40,7 @@ import { ResumeUpdatingMarker } from "./offline/ResumeUpdatingMarker.jsx";
 import { MirroredImg } from "./offline/MirroredImg.jsx";
 import { PrimaryPhoto } from "./components/shared/PrimaryPhoto.jsx";
 import KeepAlivePanes from "./components/shared/KeepAlivePanes.jsx";
+import ShelfChecksPanel from "./components/online/ShelfChecksPanel.jsx";
 import SavingProductsList from "./createProduct/SavingProductsList.jsx";
 import { acceptProductDraft, startProductOutbox, outbox as productOutbox } from "./createProduct/outboxBrowser";
 import { serverCreateProductOn } from "./createProduct/flag";
@@ -78,7 +79,7 @@ import CardSlipScreen from "./components/cardrecon/CardSlipScreen";
 import { hasSlipScope } from "./components/cardrecon/slipScope";
 import { usePrefetchSlipTerminals } from "./components/cardrecon/slipTerminals";
 import { newArrivalsApi } from "./components/newArrivals/newArrivalsApi";
-import { useLookAsk } from "./components/shared/LookAsk";
+import { useStageAsk } from "./components/shared/StageAsk";
 import { startLookFor, defaultLookForAll, concreteCapable, MARATHON_ONLY_NOTE, LOOK_LABEL, concretePlateNeed } from "./utils/genLook";
 import { concretePlateStatus } from "./utils/concretePlateStatus";
 import { blackFridayApi } from "./components/blackFriday/blackFridayApi";
@@ -4259,7 +4260,9 @@ function AdminReviewPhotosTab({ products = [] }) {
   const styleArg = house ? { style: "house" } : {};
   // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026): Marathon (the white / house choice above) or Concrete
   // (the fixed plate). A batch asks once.
-  const { ask: askLook, sheet: lookSheet } = useLookAsk({ plateStatus: concretePlateStatus });
+  const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: concretePlateStatus });
+  // THE STAGE SHEET on this screen too (3 Dec 2026): this Generate's photo service runs Gemini alone, so Photoroom's tiles say so.
+  const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
   const [runBusy, setRunBusy] = useState(false);
   const [runMsg, setRunMsg]   = useState(null);
   const [lightbox, setLightbox] = useState(null);
@@ -4342,7 +4345,7 @@ function AdminReviewPhotosTab({ products = [] }) {
     const byId = new Map((products || []).map((p) => [p && p.id, p]));
     // Concrete is clothing only: one question for the batch when it has clothing; the rest go to Marathon.
     const clothIds = ids.filter((id) => concreteCapable(byId.get(id)));
-    const look = clothIds.length ? await askLook({ defaultLook: defaultLookForAll(clothIds.map((id) => byId.get(id) || {})), count: ids.length }) : "marathon";
+    const look = await askLook({ defaultLook: clothIds.length ? defaultLookForAll(clothIds.map((id) => byId.get(id) || {})) : "marathon", count: ids.length, concrete: clothIds.length > 0 });
     if (!look) return;
     const concrete = look === "concrete";
     const concreteIds = concrete ? clothIds : [];
@@ -4488,7 +4491,7 @@ function AdminReviewPhotosTab({ products = [] }) {
     const prod = (products || []).find((p) => p && p.id === row.id) || row;
     // Regenerate starts on the house this proposal was made in; non-clothing goes straight to Marathon.
     const clothing = concreteCapable(prod);
-    const look = clothing ? await askLook({ defaultLook: startLookFor({ ...prod, houseStyle: row.houseStyle || (row.style === "concrete" ? "concrete" : null) }), name: row.name || row.id, need: concretePlateNeed(prod) }) : "marathon";
+    const look = await askLook({ defaultLook: clothing ? startLookFor({ ...prod, houseStyle: row.houseStyle || (row.style === "concrete" ? "concrete" : null) }) : "marathon", name: row.name || row.id, need: concretePlateNeed(prod), concrete: clothing });
     if (!look) return;
     if (!clothing) setRunMsg(`“${row.name || row.id}”: ${MARATHON_ONLY_NOTE}.`);
     setRegenIds(s => new Set(s).add(row.id));
@@ -5663,6 +5666,7 @@ import { needsCost, needsRetail, needsAny, typeOf, createdAt, updatedAt, buildUp
 // products/{id}/stockPrice|retailPrice. See priceStore.js.
 import { applyPriceBatch, restorePriceBatch } from "./components/admin/priceStore";
 import { saveMissingPrice } from "./components/admin/missingPriceSave";
+import PriceFlag from "./components/admin/PriceFlag";
 import { saveProductPrices, planProductPriceEdit } from "./components/admin/productPriceSave";
 import { buildBulkFillPlan } from "./utils/bulkPricing";
 import BulkPricePreview from "./components/admin/BulkPricePreview";
@@ -6045,6 +6049,7 @@ function MissingPricesTab({ products = [] }) {
                 </div>
               )}
             </div>
+            <PriceFlag pid={editProduct.id} categoryKey={editProduct.categoryKey} stockPrice={costDraft} retailPrice={retailDraft} />
             <div style={{ display: "flex", gap: 8 }}>
               <button onClick={savePrice} disabled={saving}
                 style={{ flex: 1, background: "#4A7FFF", color: "#fff", border: "none", borderRadius: 8, padding: "10px", fontSize: 13, fontWeight: 700, cursor: saving ? "default" : "pointer", opacity: saving ? 0.6 : 1 }}>
@@ -8694,6 +8699,7 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
                    style={{ width:"100%", background:"transparent", border:"none", outline:"none", color:"#fff", fontSize:17, fontWeight:500, padding:0, fontFamily:"inherit" }}/>
           </div>
         </div>
+        <div style={{ padding:"0 16px" }}><PriceFlag pid={product.id} categoryKey={product.categoryKey} stockPrice={stockPriceDraft} retailPrice={retailPriceDraft} /></div>
         {/* Shoebox option — sneakers only; clothing never ships with one. */}
         {!isClothing && (
         <div onClick={toggleShoebox}
@@ -18229,7 +18235,10 @@ function SourceView({ onExit, orders, returnsLog, products }) {
         {/* WEBSITE ORDERS THAT REACHED CENTRAL (Junid, 24 Nov 2026): Central is the last stop of every
             website line's chain. The same strip as a shop's Display Checks — pull the piece, tap Found or
             Not found; a found piece goes on the next morning stock run. Shown above every tab. */}
-        {/* SHELF CHECK card removed (Junid, 26 Nov 2026). */}
+        {/* The SHELF CHECK card stays removed (Junid, 26 Nov 2026) — stripOnly draws the website strip and
+            nothing else. Removing the whole panel on 26 Nov took Central's website orders off Source; the
+            pin in src/sourceCentralWebsiteStrip.pin.test.js keeps this mount (3 Dec 2026). */}
+        <ShelfChecksPanel loc="central" stripOnly />
         {/* EVERY SECTION VISITED STAYS MOUNTED, HIDDEN (Junid, 1 Dec 2026 — "go to the Hub 1 section, come
             back: it loads again from scratch"). The lines inside are unchanged; KeepAlivePanes keeps the
             section you leave, with its open cards, its line toggle and its scroll, and shows it again at
