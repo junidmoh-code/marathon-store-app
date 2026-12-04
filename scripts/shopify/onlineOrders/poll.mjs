@@ -1086,9 +1086,12 @@ async function syncHolds(ctx, id, order) {
   const keys = new Set(Object.keys(want));
   for (const l of linesOf(order)) if (l?.pid && l.sizeKey) keys.add(`${l.pid}/${l.sizeKey}`);
   const touched = new Set();
-  for (const key of keys) {
+  // This order's own rows, read side by side: one after another they took the
+  // tick past the runner's 3-minute stop with 160 orders open (4 Dec 2026),
+  // and the orders after the stop were not kept at all.
+  const rows = await Promise.all([...keys].map(async (key) => [key, await ctx.get(`${ONLINE_RESERVATIONS_PATH}/${key}/${id}`)]));
+  for (const [key, have] of rows) {
     const path = `${ONLINE_RESERVATIONS_PATH}/${key}/${id}`;
-    const have = await ctx.get(path);
     const row = want[key] || null;
     if (sameHold(have, row)) continue;
     await db.ref(path).set(row ? { ...row, ...(IS_MARATHON ? {} : { store: STORE.key }), at: now } : null);
@@ -1629,8 +1632,9 @@ async function shipOrder(ctx, id, order) {
 // that could not be sent keeps the sweep due until it has gone.
 async function attentionOnTouched(ctx) {
   const open = {};
-  for (const id of ctx.touched ?? []) {
-    const attention = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}/attention`);
+  // Side by side (see syncHolds): one small read per open order.
+  const seen = await Promise.all([...(ctx.touched ?? [])].map(async (id) => [id, await ctx.get(`${ONLINE_ORDERS_PATH}/${id}/attention`)]));
+  for (const [id, attention] of seen) {
     if (!attention || attention.mailedAt) continue;
     const order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
     if (order?.attentionOpen === true) open[id] = order;
