@@ -77,7 +77,7 @@ const MUTATIONS = [
 
   // ── DOOR-TO-LOCKER (Junid, 20 Nov 2026) ──────────────────────────────────
   { id: "D1", file: BOOK, guard: "deliveryMode \"door\" restores door-to-door",
-    from: "const toLocker = cfg.deliveryMode !== \"door\" || !!order?.shipping?.lockerAsked?.at;", to: "const toLocker = true;" },
+    from: "const toLocker = wants ? wants !== \"door\" : cfg.deliveryMode !== \"door\";", to: "const toLocker = true;" },
   { id: "D2", file: LOCKER, guard: "a locker beyond the distance limit is never booked (no locker → door-to-door since 24 Nov 2026, never that locker)",
     from: "l.km <= limit && !avoid.has(l.id)", to: "l.km <= limit * 1000 && !avoid.has(l.id)" },
   { id: "D3", file: LOCKER, guard: "the spend ceiling blocks a door-to-locker booking quoted above it",

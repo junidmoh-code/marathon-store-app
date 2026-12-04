@@ -461,7 +461,7 @@ export function followUpRecord({ order, orderId, i, line, parentLine, nowMs }) {
     followUpOf: orderId, followUpLine: i,
     createdAt: nowMs, ingestedAt: nowMs, updatedAt: nowMs,
     ...(order.customer ? { customer: order.customer } : {}),
-    ...(order.shipping?.address ? { shipping: { address: order.shipping.address } } : {}),
+    ...(order.shipping?.address ? { shipping: { address: order.shipping.address, ...(order.shipping.deliveryChoice ? { deliveryChoice: order.shipping.deliveryChoice } : {}) } } : {}),
     totals: { subtotalCents: (Number(line.unitPriceCents) || 0) * (Number(line.qty) || 1), currency: order.totals?.currency || "ZAR" },
     lines: [{ ...line, lineId: `${parentLine.lineId || `l${i}`}f` }],
     status: ORDER_STATUS.NEW,

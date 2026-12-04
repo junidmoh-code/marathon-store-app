@@ -213,10 +213,18 @@ describe("deliveryMode \"door\" restores door-to-door exactly", () => {
     expect(d.root.online_orders["1001"].shipping).not.toHaveProperty("deliveryLocker");
   });
 
-  it("the customer asked Jamie for a locker on this order: this one goes to a locker, the mode stays door", async () => {
+  it("the customer chose the door on this order: the door, while the standing rule is a locker", async () => {
     const client = fakeClient();
     const order = ORDER();
-    order.shipping = { ...order.shipping, lockerAsked: { at: 1, by: "jamie", words: "can it go to a locker" } };
+    order.shipping = { ...order.shipping, deliveryChoice: { mode: "door", at: 1, by: "jamie", words: "bring it to my house" } };
+    await bookShipment(order, deps(db(true, {}), client));
+    expect(client.of("createShipment")[0]).not.toHaveProperty("delivery_pickup_point_id");
+  });
+
+  it("the customer chose a locker on this order: this one goes to a locker, the mode stays door", async () => {
+    const client = fakeClient();
+    const order = ORDER();
+    order.shipping = { ...order.shipping, deliveryChoice: { mode: "locker", at: 1, by: "jamie", words: "can it go to a locker" } };
     const res = await bookShipment(order, deps(db(true, { deliveryMode: "door" }), client));
     expect(res).toMatchObject({ deliveryMode: "locker" });
     expect(client.of("createShipment")[0]).toHaveProperty("delivery_pickup_point_id");
