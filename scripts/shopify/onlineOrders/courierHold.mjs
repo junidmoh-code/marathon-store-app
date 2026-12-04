@@ -15,5 +15,6 @@ export function holdOrder(o, { note = "", now }) {
 export function liftHold(o) {
   if (!isHeld(o)) return null;
   const { courierHold, ...rest } = o;
-  return o.fulfilState === COURIER_HOLD ? { ...rest, fulfilState: courierHold.before || "done" } : rest;
+  const before = courierHold.before || "done";
+  return o.fulfilState === COURIER_HOLD ? { ...rest, fulfilState: before, ...(o.fulfil ? { fulfil: { ...o.fulfil, state: before } } : {}) } : rest;
 }
