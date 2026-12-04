@@ -144,6 +144,10 @@ function orderKey(order) {
 // (exchange.contactPhone) — the copied address may carry the original order's
 // phone. Everything else is read exactly as for a website order.
 function exchangeOverrides(order, ref, contact) {
+  // A follow-up has its parent's order number: its own reference ("#2829-F2") keeps a lost booking from being matched to
+  // the parent's waybill, or the parent's to this one (unknownBooking.mjs compares references exactly).
+  const follow = /^\d+f(\d+)$/.exec(String(keyOf(order) ?? ""));
+  if (follow && ref) return { ref: `${ref}-F${Number(follow[1]) + 1}`, contact };
   if (!isExchangeKey(keyOf(order))) return { ref, contact };
   const phone = String(order?.exchange?.contactPhone ?? "").trim();
   const name = String(order?.shopifyName ?? "").trim();
