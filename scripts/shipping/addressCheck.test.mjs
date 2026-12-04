@@ -139,6 +139,13 @@ describe("the nine held on 1 Dec 2026", () => {
 });
 
 describe("Unicode look-alikes and townships", () => {
+  it("gazetted new names and new townships: KwaNojoli (#2967), Lufhereng (#2356); never with a far code", () => {
+    expect(checkAddress({ address2: "Corporate Services building", city: "Kwanojoli", province: "Eastern Cape", zip: "5850" })).toMatchObject({ ok: true, how: "listed" });
+    expect(checkAddress({ city: "Lufhereng", province: "Gauteng", zip: "1818" })).toMatchObject({ ok: true });
+    expect(checkAddress({ city: "KwaNojoli", province: "Eastern Cape", zip: "1475" })).toMatchObject({ ok: false });
+    expect(checkAddress({ city: "Lufhereng", province: "Gauteng", zip: "8001" })).toMatchObject({ ok: false });
+  });
+
   it("norm folds small capitals, full-width and mathematical letters to plain ones", () => {
     expect(norm("ᴋᴇᴍᴘᴛᴏɴᴘᴀʀᴋ")).toBe("kemptonpark");
     expect(norm("ɴᴏʀᴋᴇᴍᴘᴀʀᴋ")).toBe("norkempark");

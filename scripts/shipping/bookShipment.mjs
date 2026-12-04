@@ -212,7 +212,8 @@ export async function planShipment(order, { db, client, products = null, geocode
   // whole payload, with the gap named, so the card/log is useful before
   // Junid has filled the collection contact in.
   // Door-to-locker declares one shoe whatever the goods are: size never stops that booking.
-  const toLocker = cfg.deliveryMode !== "door";
+  // Door for every order (Junid, 4 Dec 2026) unless the customer asked Jamie for a locker on THIS order.
+  const toLocker = cfg.deliveryMode !== "door" || !!order?.shipping?.lockerAsked?.at;
   const liveBlockers = [
     ...(!collectionContact.mobile_number && !collectionContact.email ? ["collection_contact"] : []),
     ...(!toLocker && !parcel.fits ? ["no standard box fits"] : []),

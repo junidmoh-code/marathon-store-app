@@ -77,6 +77,8 @@ export const ALIASES = {
   tshwane: ["pretoria", "centurion", "soshanguve", "mabopane", "atteridgeville", "mamelodi", "ga rankuwa"], "city of tshwane": ["pretoria"], pta: ["pretoria"],
   ekurhuleni: ["germiston", "boksburg", "benoni", "kempton park", "alberton", "springs", "brakpan", "edenvale", "nigel", "tembisa", "katlehong", "vosloorus", "thokoza", "daveyton", "tsakane", "kwa thema", "rusloo", "isando"],
   joburg: ["johannesburg"], jozi: ["johannesburg"], jhb: ["johannesburg"], "city of johannesburg": ["johannesburg", "soweto", "randburg", "sandton", "roodepoort"],
+  // Government Notice 3150 (gov.za, 10 March 2023); #2967 and #2973 were held for it (4 Dec 2026).
+  kwanojoli: ["somerset east"], kwamaqoma: ["fort beaufort"],
   mbombela: ["nelspruit"], emalahleni: ["witbank"], mahikeng: ["mafikeng", "mmabatho"], makhanda: ["grahamstown"], mthatha: ["umtata"],
   komani: ["queenstown"], gcuwa: ["butterworth"], qonce: ["king williams town"], "king williams town": ["king williams town"], mkhondo: ["piet retief", "pietretief"], kugompo: ["east london"], "kugompo city": ["east london"], "dr pixley ka isaka seme": ["volksrust"], msunduzi: ["pietermaritzburg"], pmb: ["pietermaritzburg"], maritzburg: ["pietermaritzburg"],
   "buffalo city": ["east london"], mangaung: ["bloemfontein"], bloem: ["bloemfontein"], emfuleni: ["vereeniging", "vanderbijlpark"],
@@ -85,6 +87,8 @@ export const ALIASES = {
   // A TOWNSHIP over the Post Office towns it is made of (#2823, 1 Dec 2026: "205b Njongo Street, Zola 3, Soweto, 1868"
   // was held although Zola is Soweto: the Post Office files Zola/Zondi under the town KwaXuma, never "Soweto"). Lenasia,
   // Eldorado Park, Ennerdale and Orange Farm share the 18xx codes but are not Soweto, so they are not listed.
+  // Lufhereng: "a totally new township to Soweto" (gov.za); #2356 was delivered there under 1818.
+  lufhereng: ["soweto", "kwaxuma", "orlando", "dobsonville", "pimville", "tshiawelo", "protea glen", "meadowlands", "diepkloof", "naledi", "dube"],
   soweto: ["soweto", "kwaxuma", "orlando", "dobsonville", "pimville", "tshiawelo", "protea glen", "meadowlands", "diepkloof", "naledi", "dube"],
 };
 
