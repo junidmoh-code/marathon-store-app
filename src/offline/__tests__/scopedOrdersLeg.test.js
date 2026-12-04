@@ -1884,6 +1884,18 @@ describe("a shop whose orders were all archived while a refusal skipped the dele
     expect((await db.getMeta(`${SETUP_META_PREFIX}orders`)).scope).toBe(scopeTag("destShop", SHOP));
   });
 
+  test("two zero downloads a MINUTE apart do not confirm each other (asked directly, past the back-off)", async () => {
+    const { db, c, e } = await refusedThenEmpty();
+    c.advance(60_000);
+    await expect(e.downloadSnapshotLeg(ORDERS)).rejects.toThrow();
+    c.advance(60_000);
+    await expect(e.downloadSnapshotLeg(ORDERS)).rejects.toThrow();
+    expect((await heldIds(db)).length).toBe(300);
+    c.advance(11 * 60_000);
+    await e.downloadSnapshotLeg(ORDERS);
+    expect(await heldIds(db)).toEqual([]);
+  });
+
   test("an OFFLINE empty read is never one of the two", async () => {
     const state = { online: true };
     const { db, c, e } = await (async () => {
