@@ -8,7 +8,7 @@ const CLOSED = new Set(["cancelled", "closed"]);
 export function holdOrder(o, { note = "", now }) {
   if (!o || isHeld(o) || CLOSED.has(o.status)) return null;
   const packed = o.status === "packed";
-  return { ...o, courierHold: { at: now, ...(note ? { note } : {}), ...(packed && o.fulfilState ? { before: o.fulfilState } : {}) }, ...(packed ? { fulfilState: COURIER_HOLD } : {}) };
+  return { ...o, courierHold: { at: now, ...(note ? { note } : {}), ...(packed && o.fulfilState ? { before: o.fulfilState } : {}), ...(packed && o.shipping?.waybill ? { waybill: o.shipping.waybill } : {}) }, ...(packed ? { fulfilState: COURIER_HOLD } : {}) };
 }
 
 /** The hold lifted, the courier step as it was before. → the order | null. Pure. */
