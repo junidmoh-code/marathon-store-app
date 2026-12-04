@@ -183,6 +183,14 @@ describe("the default is door-to-locker", () => {
     const re = await bookShipment({ ...ORDER(), key: "1001r1", reship: { of: "1001" } }, deps(d, client));
     expect(re).toMatchObject({ waybill: "WB2", deliveryMode: "locker" });
   });
+
+  it("a follow-up (<order id>f<line>) is booked on its own waybill; an unknown key still is not", async () => {
+    const follow = { ...ORDER(), key: "1001f1", followUpOf: "1001", followUpLine: 1 };
+    const d = fakeDb({ config: { shipping: { live: true, collectionContact: CONTACT } }, online_orders: { "1001f1": { ...follow, shopifyGid: "gid://shopify/Order/1001" } } });
+    const client = fakeClient();
+    expect(await bookShipment(follow, deps(d, client))).toMatchObject({ waybill: "WB1" });
+    await expect(bookShipment({ ...ORDER(), key: "1001x1" }, deps(d, client))).rejects.toThrow(/not an \/online_orders key/);
+  });
 });
 
 describe("deliveryMode \"door\" restores door-to-door exactly", () => {

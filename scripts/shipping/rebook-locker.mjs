@@ -27,7 +27,7 @@
 // cancelled waybill; the new one is on the order's shipping node (what Jamie
 // reads). Change it on Shopify by hand if the customer was sent the old link.
 import { pathToFileURL } from "node:url";
-import { bookShipment, cancelShipment, planShipment, readLive, isExchangeKey, isReshipKey } from "./bookShipment.mjs";
+import { bookShipment, cancelShipment, planShipment, readLive, isBookableKey } from "./bookShipment.mjs";
 import { shipmentsOf } from "./reconcile.mjs";
 
 // Courier Guy's statuses BEFORE the driver has the parcel (a create answers "collection-assigned").
@@ -42,7 +42,7 @@ const BOOKING_FIELDS = ["shipmentId", "waybill", "trackingReference", "waybills"
  * → { ok: false, reason } | { ok: true, dryRun: true, from, to, quote, shipments } | { ok: true, booked: shipping, from, to }
  */
 export async function rebookLocker(key, { db, client, lockerId = null, parcels = null, book = false, log = () => {}, now = () => Date.now(), geocoder } = {}) {
-  if (!/^\d+$/.test(key) && !isExchangeKey(key) && !isReshipKey(key)) return { ok: false, reason: `"${key}" is not an /online_orders key` };
+  if (!isBookableKey(key)) return { ok: false, reason: `"${key}" is not an /online_orders key` };
   const at = `online_orders/${key}`;
   const order = { ...((await db.ref(at).get()).val() ?? {}), key };
   const s = order.shipping ?? {};
