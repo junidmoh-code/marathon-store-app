@@ -441,4 +441,49 @@ describe("round five: the runtime's smaller things", () => {
     expect(mirrorFeedOkAt()).toBe(okAt);                      // not moved to the skipped run
     rt.stop();
   });
+
+  it("a change of served name (orders@shopA → orders@shopB, no identity change) sends a held answer back to UNSETTLED", async () => {
+    const { openMirroredPath, PENDING } = await import("../mirroredPathStores");
+    const { MIRROR_LEGS: LEGS } = await import("../nodes");
+    await seedShopTablet();
+    const others = LEGS.map((l) => l.name).filter((n) => n !== "orders");
+    const answers = [];
+    const close = openMirroredPath("orders", (a) => answers.push(a));
+    for (let i = 0; i < 50 && !answers.some((a) => a.settled); i += 1) await new Promise((r) => setTimeout(r, 5));
+    expect(answers.at(-1)).toMatchObject({ settled: true, verdict: "mirror" });
+
+    const before = answers.length;
+    setServingLegs([...others, servingName("orders", "concrete")]);
+    expect(answers.length).toBeGreaterThan(before);
+    expect(answers[before]).toBe(PENDING);                    // the old shop's snapshot is dropped AT ONCE
+    for (let i = 0; i < 50 && !answers.at(-1).settled; i += 1) await new Promise((r) => setTimeout(r, 5));
+    expect(answers.at(-1)).toMatchObject({ settled: true });  // …and re-read under the new name
+
+    // Turning the serving off and on is not a rename: nothing is dropped.
+    const n = answers.length;
+    setServingLegs(others);
+    expect(answers.slice(n).some((a) => a === PENDING)).toBe(false);
+    close();
+  });
+
+  it("a second ensureAccess joins a scope resolution that is still applying — it does not trust the cached uid", async () => {
+    const db = await freshMirrorDb();
+    const w = world();
+    const rt = await startOn(w, db);
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    const realReplace = db.replaceAll.bind(db);
+    db.replaceAll = async (...a) => { await gate; return realReplace(...a); };   // applyLegScopes stalls here
+    let firstDone = false; let secondDone = false;
+    const first = rt.ensureAccess().then(() => { firstDone = true; });
+    for (let i = 0; i < 20; i += 1) await new Promise((r) => setTimeout(r, 5));   // scope.uid is set by now
+    const second = rt.ensureAccess().then(() => { secondDone = true; });
+    for (let i = 0; i < 20; i += 1) await new Promise((r) => setTimeout(r, 5));
+    expect(firstDone).toBe(false);
+    expect(secondDone).toBe(false);                          // not "done" on the strength of the cached uid
+    release();
+    await Promise.all([first, second]);
+    expect(await db.getMeta("legScope.orders")).toMatchObject({ value: SHOP });
+    rt.stop();
+  });
 });

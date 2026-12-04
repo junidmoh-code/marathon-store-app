@@ -423,8 +423,9 @@ account changed while it was being read is abandoned with the cursor unmoved.
 
 **When the daily walk fails.** The copy is left as it was and goes on being
 served. The back-off is kept in the meta store (`scopedState.orders`), so a
-reload does not reset it: an hour after a first failure, a day after a second
-in a row; a failing walk spends at most one slot of the daily download bound
+reload does not reset it: an hour after a first failure; a day only after a
+second in a row of the same DATA verdict (an unconfirmed shrink, a row outside
+the shop) — timeouts and dropped lines stay at an hour however many in a row; a failing walk spends at most one slot of the daily download bound
 per day. A walk the shrink guard refuses is recorded in the leg's health as
 `rewalk-failed` (visible in the device's `guard`, still served), and if the
 next walk reads the very same count it is believed — a shop whose orders
@@ -449,9 +450,22 @@ and the next walk, an hour later, meets the same. Then the copy stops being
 served — and every six hours one row is asked for again; when it is answered
 the copy is downloaded and served again without a reload.
 
+**Recovering a refused copy, and a walk's replay.** A copy that was refused
+and is not served is downloaded again when the rule answers. A smaller count
+is believed on a second complete download that reads about the same count
+(within 3 rows or 2%, from 50 rows up; 2% below that); an EMPTY shop is
+believed only on a second online, complete read at least ten minutes after
+the first, and never over a copy that is served. After a daily walk's swap the
+change log since the walk began is replayed over it, each row only if the
+store still holds what the swap wrote; the swap records, in its own
+transaction, that the replay is owed, and the record goes only when it lands.
+
 **If the rule ever stops answering.** A change to the `/orders` read rule that
 refuses the shapes above would send every shop tablet back to the live query,
-and the app would go on working — which is exactly why it must be visible. A
+and — as long as the live `equalTo(shop)` query is still answered — the app
+would go on working, which is exactly why it must be visible. (A change that
+refused the live query too would leave no fallback at all: that is an outage,
+not a quiet cost.) A
 refused SCOPED read is recorded with the leg's health detail beginning
 `scoped-read-refused`, and the device reports it in its `/mirror_devices`
 record in the `scopedRefused` array (the legs whose scoped read is refused,

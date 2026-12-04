@@ -335,6 +335,12 @@ export async function startOfflineMirror({
     // down — or turns into "Couldn't update" — without waiting for the range
     // walks behind it.
     const noteFeed = (feed, failed) => {
+      // Rows a page wrote are on disk even when the page was then abandoned
+      // (a later store fenced): their readers hear of it either way.
+      if (feed?.skipped && (feed.applied ?? 0) + (feed.deleted ?? 0) > 0) {
+        bumpLegs(MIRROR_LEGS.filter((l) => l.feed === "changes").map((l) => l.name));
+        if (feed.paths?.length) confirmPending(feed.paths);
+      }
       if (feed && !feed.skipped && !failed) {
         // Screens whose rows the feed moved are woken, and this device's own
         // echoed writes confirmed, BEFORE the pill comes down (CodeRabbit,
@@ -866,8 +872,13 @@ export async function startOfflineMirror({
   // With no auth object (the tests) there is no account and nothing to ask.
   let scopeAsking = null;
   async function resolveScope(uid) {
-    if (!auth || scope.uid === uid) return;
+    if (!auth) return;
+    // A resolution still IN FLIGHT is joined before the cached uid is trusted:
+    // scope.uid is set before applyLegScopes has emptied a store that belonged
+    // to the previous scope, and a caller that took the cached uid as "done"
+    // would start a pass over it (or go on after the reset failed).
     if (scopeAsking?.uid === uid) return scopeAsking.promise;
+    if (scope.uid === uid) return;
     const promise = (async () => {
       const shop = await rawAdapter.readPath(`users/${uid}/destShop`);
       if ((auth.currentUser?.uid ?? null) !== uid) return;      // signed out meanwhile

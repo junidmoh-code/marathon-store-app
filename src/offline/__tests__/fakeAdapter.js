@@ -51,7 +51,9 @@ export function createFakeRtdb(initial = {}, { ordersBoundTo = null } = {}) {
     if (String(path).split("/").filter(Boolean)[0] === "orders") throw denied(path);
   };
   const refuseOtherScope = (path, field, value) => {
-    if (rules.ordersBoundTo === null || String(path) !== "orders") return;
+    // The same normalisation `at()` applies to the lookup, so "orders" and
+    // "/orders" are the same path for the rule and for the read.
+    if (rules.ordersBoundTo === null || String(path).split("/").filter(Boolean).join("/") !== "orders") return;
     if (field !== "destShop" || value !== rules.ordersBoundTo) throw denied(path);
   };
 
@@ -77,11 +79,14 @@ export function createFakeRtdb(initial = {}, { ordersBoundTo = null } = {}) {
   const deepNormalise = (v) => {
     if (v === undefined || v === null) return null;
     if (typeof v !== "object") return v;
+    // An array is stored by NUMERIC CHILD KEY, and read back with those keys:
+    // [a, null, b] is {0: a, 2: b} and returns b at index 2, not 1 (the SDK
+    // rebuilds the array from the keys). Only an empty result is dropped.
     const out = Array.isArray(v) ? [] : {};
     for (const [k, child] of Object.entries(v)) {
       const n = deepNormalise(child);
       if (n === null) continue;
-      if (Array.isArray(out)) out.push(n); else out[k] = n;
+      out[k] = n;
     }
     return Object.keys(out).length === 0 ? null : out;
   };

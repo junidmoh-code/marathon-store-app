@@ -1774,20 +1774,34 @@ describe("round six, the nits", () => {
     const { db, w, c, e } = await shopTablet({ ticking: true });
     c.advance(31 * HOUR);
     const real = w.adapter.readKeyPage;
-    // The change log is always full: every page of it is a whole page.
-    w.adapter.readKeyPage = async (path, opts) => {
-      if (path !== CHANGES_ROOT) return real(path, opts);
+    // After the swap, the change log is endless and strictly ordered: every
+    // read answers a WHOLE page of keys strictly after the cursor it is given.
+    let swapped = false;
+    let replayPages = 0;
+    const realReplace = db.replaceAll.bind(db);
+    db.replaceAll = async (...a) => { const r = await realReplace(...a); swapped = true; return r; };
+    const pageAfter = (after) => {
       const m = new Map();
-      for (let i = 0; i < 500; i += 1) m.set(`k${String(Math.random()).slice(2)}${i}`, { n: "orders", k: "001" });
+      const start = after === null ? 0 : Number(String(after).slice(1)) + 1;
+      for (let i = start; i < start + 500; i += 1) m.set(`k${String(i).padStart(9, "0")}`, { n: "orders", k: "001" });
       return m;
     };
+    w.adapter.readKeyPage = async (path, opts) => {
+      if (path !== CHANGES_ROOT || !swapped) return real(path, opts);
+      replayPages += 1;
+      return pageAfter(opts.after ?? null);
+    };
     await e.runPass();
+    expect(replayPages).toBe(4);                                // the four-page limit was REACHED, not a stuck-cursor exit
+    swapped = false;
     const first = await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`);
     expect(first.dirty).toBe(true);
     expect(Number.isFinite(first.replayOverflowAt)).toBe(true);
     // The owed walk runs, overflows again, and does NOT mark the copy a third time.
     c.advance(60_000);
+    replayPages = 0;
     await e.runPass();
+    expect(replayPages).toBe(4);
     const second = await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`);
     expect(second.dirty).not.toBe(true);
     expect(second.replayOverflowAt).toBe(first.replayOverflowAt);
@@ -1830,8 +1844,14 @@ describe("the replay after a re-walk's swap is safe against another tab and agai
     let swapped = false;
     const realReplace = db.replaceAll.bind(db);
     db.replaceAll = async (...a) => { const r = await realReplace(...a); swapped = true; return r; };
-    w.adapter.readKeyPage = (path, opts) => (path === CHANGES_ROOT && swapped ? new Promise(() => {}) : real(path, opts));   // the tab closes right after the swap
-    await Promise.race([e.runPass(), new Promise((r) => setTimeout(r, 300))]);
+    let reachedReplay;
+    const checkpoint = new Promise((r) => { reachedReplay = r; });
+    w.adapter.readKeyPage = (path, opts) => {
+      if (path === CHANGES_ROOT && swapped) { reachedReplay(); return new Promise(() => {}); }     // the tab closes right after the swap
+      return real(path, opts);
+    };
+    e.runPass();                                                // never settles
+    await checkpoint;                                           // the swap has committed and the replay has begun
     const owed = await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`);
     expect(owed).toMatchObject({ dirty: true, replayOwed: true, dirtyTried: false });
     expect((await db.getMeta(`${SETUP_META_PREFIX}orders`)).rewalkedAt).toBeTruthy();   // the swap itself had landed
@@ -1958,5 +1978,189 @@ describe("a parked marker is written back only if it is still the one the repair
     expect(await db.getMeta(`${SETUP_META_PREFIX}orders`)).toBeUndefined();             // nothing parks shop X's copy
     expect(await heldIds(db)).toEqual([]);
     expect(await e.heldScopeValue("orders")).toBe(SHOP);
+  });
+});
+
+// ─── ROUND EIGHT (CodeRabbit on c98b615c) ────────────────────────────────────
+describe("the fake database itself", () => {
+  test("a wrong-shop scoped read is refused for \"orders\" and \"/orders\" alike", async () => {
+    const w = world();
+    for (const path of ["orders", "/orders"]) {
+      await expect(w.adapter.readScopedRow(path, "destShop", "concrete", "002")).rejects.toThrow(/permission_denied/);
+      await expect(w.adapter.readScopedKeyPage(path, "destShop", "concrete", {})).rejects.toThrow(/permission_denied/);
+    }
+  });
+  test("an array read back keeps its numeric keys: [a, null, b] has b at index 2", async () => {
+    const w = world({ orders: { "001": { id: "001", destShop: SHOP, lines: ["a", null, "b"] } } });
+    const row = await w.adapter.readScopedRow("orders", "destShop", SHOP, "001");
+    expect(row.lines[2]).toBe("b");
+    expect(row.lines[1]).toBeUndefined();
+    const page = await w.adapter.readScopedKeyPage("orders", "destShop", SHOP, {});
+    expect(page.get("001").lines[2]).toBe("b");
+    const empty = world({ orders: { "001": { id: "001", destShop: SHOP, lines: [] } } });
+    expect((await empty.adapter.readScopedRow("orders", "destShop", SHOP, "001")).lines).toBeUndefined();
+  });
+});
+
+describe("a setup download's zero is never believed over a held copy on one read", () => {
+  test("20 held and VOUCHED, one online empty answer: the download rejects, the rows and the vouch stay", async () => {
+    const { db, w, c, e } = await shopTablet({ orders: book(20) });
+    for (let i = 1; i <= 20; i += 1) w.write(`orders/${String(i).padStart(4, "0")}`, null);
+    c.advance(HOUR);
+    await expect(e.downloadSnapshotLeg(ORDERS)).rejects.toThrow();
+    expect((await heldIds(db)).length).toBe(20);
+    expect(await legVerdict(db, "orders")).toBe("yes");
+    c.advance(HOUR);
+    await expect(e.downloadSnapshotLeg(ORDERS)).rejects.toThrow();     // and not on the second either: it is served
+    expect((await heldIds(db)).length).toBe(20);
+  });
+
+  test("a FRESH shop (nothing held) finishes setup on its first empty read", async () => {
+    const db = await freshMirrorDb();
+    const w = world({ orders: {} });
+    const e = engineFor(db, w, clock(START), SHOP);
+    await e.applyLegScopes();
+    await e.runSetup();
+    expect((await e.setupState()).legs.find((l) => l.leg === "orders").ready).toBe(true);
+    expect(await heldIds(db)).toEqual([]);
+  });
+
+  test("an UNVOUCHED 20-row copy needs two online zeros ten minutes apart (the 25-row allowance does not apply to zero)", async () => {
+    const { db, w, c, e } = await shopTablet({ orders: book(20) });
+    w.rules.ordersBoundTo = "some-other-shop";
+    c.advance(25 * HOUR); await e.runPass();
+    c.advance(HOUR + 1); await e.runPass();
+    for (let i = 1; i <= 20; i += 1) w.write(`orders/${String(i).padStart(4, "0")}`, null);
+    w.rules.ordersBoundTo = SHOP;
+    c.advance(6 * HOUR + 1); await e.runPass();
+    await expect(e.downloadSnapshotLeg(ORDERS)).rejects.toThrow();
+    expect((await heldIds(db)).length).toBe(20);
+    c.advance(11 * 60_000);
+    await e.downloadSnapshotLeg(ORDERS);
+    expect(await heldIds(db)).toEqual([]);
+  });
+});
+
+describe("a feed page fenced after an earlier store committed", () => {
+  test("the stock row it wrote is REPORTED (paths, counts), the cursor is not moved", async () => {
+    const { db, w, c, e, account } = await shopTablet();
+    const cursor = await db.getMeta(FEED_CURSOR_META);
+    c.advance(60_000);
+    w.write("products/p1", { id: "p1", name: "Nike Air 2", price: 1300 });
+    w.write(`${CHANGES_ROOT}/${pushKeyForMs(c.now(), "000000000000")}`, { n: "products", k: "p1" });
+    change(w, "002", { id: "002", destShop: SHOP, status: "ready" }, c.now());
+    const fired = atTheWrite(db, "putPage", async () => { account.shop = "concrete"; await e.applyLegScopes(); });
+    const report = await e.runPass();
+    expect(fired()).toBe(true);
+    expect(report.feed).toMatchObject({ skipped: "scope-changed", applied: 1 });
+    expect(report.feed.paths).toEqual(["products/p1"]);
+    expect(await db.getMeta(FEED_CURSOR_META)).toEqual(cursor);
+    expect((await db.get("products", "p1")).name).toBe("Nike Air 2");
+  });
+});
+
+describe("a refused feed row's repair obligation is recorded with ITS page, not after the loop", () => {
+  test("page one skips a refused order, page two times out → the miss is still recorded", async () => {
+    const { db, w, c, e } = await shopTablet();
+    c.advance(60_000);
+    // 500 change records: a whole first page, the first of them for a row the rule refuses.
+    for (let i = 0; i < 500; i += 1) {
+      w.write(`${CHANGES_ROOT}/${pushKeyForMs(c.now(), String(100000 + i))}`, { n: "orders", k: i === 0 ? "REFUSED" : "001" });
+    }
+    w.write(`${CHANGES_ROOT}/${pushKeyForMs(c.now() + 1, "999999")}`, { n: "orders", k: "001" });
+    const realRow = w.adapter.readScopedRow;
+    w.adapter.readScopedRow = async (path, field, value, key) => { if (key === "REFUSED") throw denied(); return realRow(path, field, value, key); };
+    const realPage = w.adapter.readKeyPage;
+    let feedReads = 0;
+    w.adapter.readKeyPage = async (path, opts) => {
+      if (path === CHANGES_ROOT) { feedReads += 1; if (feedReads === 2) throw new Error("timeout"); }
+      return realPage(path, opts);
+    };
+    const report = await e.runPass();
+    expect(report.errors.some((x) => x.where === "feed")).toBe(true);
+    const st = await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`);
+    expect(st.dirty).toBe(true);
+  });
+});
+
+describe("a refusal's metadata is fenced to the copy that was refused", () => {
+  test("shop A's second confirmed refusal lands as shop B's scope reset runs → nothing is written to B's copy", async () => {
+    const { db, w, c, e, account } = await shopTablet();
+    w.rules.ordersBoundTo = "some-other-shop";
+    c.advance(25 * HOUR); await e.runPass();                            // strike one
+    c.advance(HOUR + 1);
+    const fired = atTheWrite(db, "putPage", async () => {
+      account.shop = "concrete"; w.rules.ordersBoundTo = "concrete"; await e.applyLegScopes();
+    }, { when: () => true });
+    const report = await e.runPass();
+    expect(fired()).toBe(true);
+    expect(report.rewalked?.[0]).toMatchObject({ ok: false, why: "scope-changed" });
+    expect(await db.getMeta(`${SETUP_META_PREFIX}orders`)).toBeUndefined();          // no notPermitted marker on B's copy
+    expect((await getLegHealth(db, "orders")).reason).not.toBe("not-permitted");
+    expect(await e.heldScopeValue("orders")).toBe("concrete");
+  });
+});
+
+describe("a re-walk's swap keeps a miss another tab recorded while it was reading", () => {
+  test("a miss noted while the walk waits for the key list survives the swap and the replay", async () => {
+    const { db, c, e } = await shopTablet({ ticking: true });
+    c.advance(31 * HOUR);
+    const real = db.getAllKeys.bind(db);
+    let noted = false;
+    db.getAllKeys = async (store, ...rest) => {
+      if (store === ORDERS.store && !noted) {
+        noted = true;
+        await db.setMeta(`${SCOPED_STATE_META_PREFIX}orders`, { dirty: true, dirtyAt: c.now(), dirtyTried: false });   // another tab's miss
+      }
+      return real(store, ...rest);
+    };
+    const report = await e.runPass();
+    expect(report.rewalked?.[0]).toMatchObject({ ok: true });
+    const st = await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`);
+    expect(st.dirty).toBe(true);                                         // not cleared with the replay obligation
+    expect(st.replayOwed).toBeUndefined();
+  });
+});
+
+describe("a replay cannot resurrect an order a newer feed delete removed", () => {
+  test("K is absent from the swap, the replay reads it, another tab deletes it and moves the cursor → K is not inserted, and a walk stays owed", async () => {
+    const { db, w, c, e } = await shopTablet({ ticking: true });
+    c.advance(31 * HOUR);
+    const real = w.adapter.readScopedKeyPage;
+    let done = false;
+    w.adapter.readScopedKeyPage = async (path, field, value, opts) => {
+      const page = await real(path, field, value, opts);
+      if (!done && opts?.limit > 1) {
+        done = true;
+        change(w, "KKK", { id: "KKK", destShop: SHOP, status: "placed" }, c.now());   // created after the walk read
+      }
+      return page;
+    };
+    const realRow = w.adapter.readScopedRow;
+    w.adapter.readScopedRow = async (...a) => {
+      const v = await realRow(...a);
+      // another tab's feed processes KKK's DELETE and moves the shared cursor
+      await db.setMeta(FEED_CURSOR_META, "zzzzzzzzzzzzzzzzzzzz");
+      return v;
+    };
+    await e.runPass();
+    expect(await db.get(ORDERS.store, "KKK")).toBeUndefined();
+    const st = await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`);
+    expect(st.dirty).toBe(true);                                         // the walk is still owed
+  });
+
+  test("with no feed write in between, a new order missing from the swap IS inserted", async () => {
+    const { db, w, c, e } = await shopTablet({ ticking: true });
+    c.advance(31 * HOUR);
+    const real = w.adapter.readScopedKeyPage;
+    let done = false;
+    w.adapter.readScopedKeyPage = async (path, field, value, opts) => {
+      const page = await real(path, field, value, opts);
+      if (!done && opts?.limit > 1) { done = true; change(w, "KKK", { id: "KKK", destShop: SHOP, status: "placed" }, c.now()); }
+      return page;
+    };
+    await e.runPass();
+    expect((await db.get(ORDERS.store, "KKK")).status).toBe("placed");
+    expect(await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`)).toEqual({});
   });
 });

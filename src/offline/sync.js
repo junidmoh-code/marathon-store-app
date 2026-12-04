@@ -531,6 +531,7 @@ export function createSyncEngine({
     if (inFlight.has(leg.name)) return inFlight.get(leg.name);
     // The scope this attempt is made under, for the refusal check below.
     const attemptScope = sessionScope(leg);
+    const attemptFence = await captureFence(leg);
     const p = (async () => {
       try {
         const res = await run();
@@ -557,7 +558,7 @@ export function createSyncEngine({
         // NOT A FAILURE: this account may not read this node (see
         // markNotPermitted). Nothing to retry, nothing to bench.
         if (isPermissionDenied(err)) {
-          await markNotPermitted(leg, err);
+          await markNotPermitted(leg, err, attemptFence);
           return { rows: 0, added: 0, caughtUp: true, notPermitted: true };
         }
         // NOT A FAILURE EITHER, and not retried on a timer: the leg has had
@@ -591,10 +592,17 @@ export function createSyncEngine({
   // does not hold the rest of the setup back. The marker is dropped at every
   // start (clearNotPermitted), so a different account on the same device is
   // asked again — one refused request, no bytes.
-  async function markNotPermitted(leg, err) {
-    await recordLegFailed(db, leg.name, {
+  //
+  // ONE TRANSACTION, fenced on the copy that was refused: the health record,
+  // the setup marker and anything the caller adds (`extraMeta`: the recovery
+  // probe's state) land together or not at all. A refusal of shop A's copy
+  // whose store became shop B's meanwhile writes NOTHING to B's — it would
+  // otherwise leave a notPermitted marker on a copy that was never refused.
+  // Returns whether it was written.
+  async function markNotPermitted(leg, err, fence = null, extraMeta = {}) {
+    const info = {
       path: leg.node, reason: "not-permitted", at: now(), state: "skipped",
-      retryable: false, keepVouched: false,
+      retryable: false,
       // A SCOPED read refused is not the ordinary case and must not look like
       // it. The whole design of a shop's copy rests on the live rule answering
       // the shop's own query (docs/store-offline-mirror.md §4.5); if a rules
@@ -602,14 +610,24 @@ export function createSyncEngine({
       // 4.9 MB live query and the saving is gone. The detail starts with a
       // fixed word so the device's report can name it (bootstrap.reportHealth
       // → /mirror_devices `guard.reason`), where the cost watch counts it.
-      detail: sessionScope(leg)
-        ? `${SCOPED_READ_REFUSED}: this account is bound to ${SCOPABLE_LEGS[leg.name]}=${sessionScope(leg)} and the `
+      detail: (fence ? fence.value : sessionScope(leg))
+        ? `${SCOPED_READ_REFUSED}: this account is bound to ${SCOPABLE_LEGS[leg.name]}=${fence ? fence.value : sessionScope(leg)} and the `
           + `scoped read of /${leg.node} was refused (${err?.message ?? err}). Read live instead.`
         : `this account may not read /${leg.node} whole (${err?.message ?? err}). Read live instead.`,
-    });
-    await db.setMeta(`${SETUP_META_PREFIX}${leg.name}`, {
-      at: now(), rows: 0, notPermitted: true, pager: PAGER_VERSION,
-    });
+    };
+    const entries = {
+      [healthKey(leg.name)]: failedMeta(leg.name, info)[healthKey(leg.name)],
+      [`${SETUP_META_PREFIX}${leg.name}`]: { at: now(), rows: 0, notPermitted: true, pager: PAGER_VERSION },
+      ...extraMeta,
+    };
+    try {
+      if (fence?.guard && leg.store !== "docs") await db.putPage(leg.store, [], { metaEntries: entries, guard: fence.guard });
+      else await db.setMetaMany(entries);
+    } catch (e) {
+      if (e instanceof MirrorWriteFencedError) return false;
+      throw e;
+    }
+    return true;
   }
   const notPermitted = async (leg) =>
     !!(await db.getMeta(`${SETUP_META_PREFIX}${leg.name}`))?.notPermitted;
@@ -783,6 +801,7 @@ export function createSyncEngine({
     for (const leg of MIRROR_LEGS) {
       const marker = await db.getMeta(`${SETUP_META_PREFIX}${leg.name}`);
       if (!marker || marker.notPermitted) continue;
+      const accessFence = await captureFence(leg);
       try {
         if (leg.depth === 0) await adapter.readPath(leg.node);
         else if (sessionScope(leg)) await adapter.readKeyPage(leg.node, { limit: 1, scope: sessionScope(leg) });
@@ -799,8 +818,7 @@ export function createSyncEngine({
         // A slow line is not a refusal — but it is not an answer either, so
         // the caller must not treat this account as checked.
         if (!isPermissionDenied(err)) { unchecked.push(leg.name); continue; }
-        await markNotPermitted(leg, err);
-        refused.push(leg.name);
+        if (await markNotPermitted(leg, err, accessFence)) refused.push(leg.name);
       }
     }
     return { refused, unchecked };
@@ -967,7 +985,11 @@ export function createSyncEngine({
 
     // A SNAPSHOT MAY NEVER SHRINK QUIETLY.
     const held = (await heldRows(db, leg.name)) ?? 0;
-    const verdict = shrinkVerdict({ held, incoming: records.length });
+    // ZERO OVER A HELD COPY never rides the ordinary allowance (a small copy's
+    // whole length is under it): it is decided below, for an unvouched copy,
+    // by two online reads apart; a vouched copy is kept.
+    const zeroOverHeld = !!scopeValue && records.length === 0 && held > 0;
+    const verdict = zeroOverHeld ? { accept: false, drop: held } : shrinkVerdict({ held, incoming: records.length });
     // A SHOP THAT NOW HAS FEWER ORDERS, met by a download rather than by the
     // daily re-walk (a copy being recovered after a refusal still holds what
     // it held): the same answer as the re-walk gives — a second complete walk,
@@ -1396,6 +1418,7 @@ export function createSyncEngine({
       let caughtUp = false;
       const paths = [];
       const refusedLegs = [];
+      const lastFences = new Map();
       for (let i = 0; i < FEED_PAGES_PER_PASS; i += 1) {
         // The scope of every scopable leg, captured ONCE for this page and
         // named on each row read; a row that is not that scope's is "not
@@ -1404,6 +1427,7 @@ export function createSyncEngine({
         // …and each such copy's identity, the guard its rows are written under.
         const pageFences = new Map();
         for (const name of pageScopes.keys()) pageFences.set(name, await captureFence(LEG_BY_NAME[name]));
+        for (const [name, f] of pageFences) lastFences.set(name, f);
         const res = await runChangeFeedPage({
           db, adapter, now,
           readRow: (leg, key) => (pageScopes.has(leg.name)
@@ -1426,8 +1450,18 @@ export function createSyncEngine({
         applied += res.applied;
         deleted += res.deleted;
         paths.push(...res.paths);
+        // A refused row's repair obligation is recorded NOW, with this page
+        // (whose cursor has just moved past it) — not after the loop, where a
+        // later page's failure would never reach it. A crash between the
+        // page's commit and this line is the one window left, and costs the
+        // next daily re-walk, not a wrong order for good.
+        const refusedNow = new Set();
         for (const sk of res.skipped ?? []) {
-          if (sk.why === "not-permitted" && sk.leg) refusedLegs.push(sk.leg);
+          if (sk.why === "not-permitted" && sk.leg) { refusedLegs.push(sk.leg); refusedNow.add(sk.leg); }
+        }
+        for (const name of refusedNow) {
+          const refusedLeg = LEG_BY_NAME[name];
+          if (refusedLeg && sessionScope(refusedLeg) && !(await notPermitted(refusedLeg))) await markDirty(refusedLeg);
         }
         caughtUp = res.done;
         if (res.done) break;
@@ -1443,11 +1477,8 @@ export function createSyncEngine({
         // refused exactly like a rule that says no. The row is noted as
         // missed and the re-walk (step 5) both repairs it and decides, by
         // asking again, whether the refusal is real.
-        if (sessionScope(refusedLeg) && !(await notPermitted(refusedLeg))) {
-          await markDirty(refusedLeg);
-          continue;
-        }
-        await markNotPermitted(refusedLeg, new Error("permission_denied (change feed)"));
+        if (sessionScope(refusedLeg) && !(await notPermitted(refusedLeg))) continue;   // recorded per page, above
+        await markNotPermitted(refusedLeg, new Error("permission_denied (change feed)"), lastFences.get(name) ?? null);
       }
       // A feed that works again has replayed everything since the cursor it
       // was stuck on (the cursor never moved while it was stuck), so the legs
@@ -1471,7 +1502,11 @@ export function createSyncEngine({
       } else if (err instanceof FeedPageAbandonedError) {
         // The account (or the copy's scope) changed under the page. Nothing
         // was written and the cursor has not moved; not a failure of the feed.
-        report.feed = { applied: 0, deleted: 0, paths: [], skipped: "scope-changed" };
+        // Stores the page had already written before a later one was fenced
+        // are on disk: say so, so their readers are woken (the cursor, and the
+        // feed's freshness, are not touched).
+        const c = err.committed ?? {};
+        report.feed = { applied: c.applied ?? 0, deleted: c.deleted ?? 0, paths: c.paths ?? [], skipped: "scope-changed" };
       } else if (err instanceof FeedCursorStuckError) {
         // Counted like a leg; a timeout is not (it costs no page, and the
         // pass backoff already spaces it).
@@ -1722,8 +1757,8 @@ export function createSyncEngine({
       }
       // Twice, an hour apart, walk and probe both: the rule no longer answers
       // this account's own query. Unserved, and reported.
-      await markNotPermitted(leg, err);
-      await db.setMeta(scopedStateKey(leg), { probeAt: now() });
+      const written = await markNotPermitted(leg, err, fence, { [scopedStateKey(leg)]: { probeAt: now() } });
+      if (!written) return failed("scope-changed");
       return { ok: false, why: "not-permitted" };
     }
 
@@ -1787,11 +1822,6 @@ export function createSyncEngine({
       }
       // A change missed WHILE this walk ran (another tab's feed, the access
       // check) may sit on a page already read: the flag outlives the swap.
-      const latest = await getScopedState(leg);
-      // At or after it began. (A miss in the very millisecond the walk started
-      // costs one more walk; losing it would cost a wrong order on a screen.)
-      const missedDuringWalk = latest.dirty === true && Number.isFinite(latest.dirtyAt) && latest.dirtyAt >= at
-        ? latest.dirtyAt : null;
       const before = new Set((await db.getAllKeys(leg.store)).map(String));
       const incoming = new Set(records.map((r) => String(r.key)));
       let added = 0;
@@ -1812,16 +1842,34 @@ export function createSyncEngine({
         // between this swap and the replay leaves a walk owed, not a copy
         // quietly holding rows the feed had already corrected. Cleared only
         // after the replay lands (clearReplayOwed).
-        [scopedStateKey(leg)]: {
-          ...carryOverflow(latest),
-          dirty: true, dirtyAt: missedDuringWalk ?? at, dirtyTried: false, replayOwed: true,
-        },
+
       };
       // ONE transaction: clear, write, stamp. A reader sees the old rows or the
       // new ones.
       // FENCED on the copy's identity: if applyLegScopes made this store another
       // account's during any await above, this writes nothing (db.js `fenced`).
-      const landed = await db.replaceAll(leg.store, records, meta, { guard: fence.guard });
+      // The scoped state is MERGED inside the swap's transaction, from what is
+      // stored THEN: a miss another tab recorded while this walk was reading
+      // (at or after it began — a miss in the very millisecond it started
+      // costs one more walk; losing it would cost a wrong order on a screen)
+      // is kept, and only the replay obligation this swap creates is added.
+      const landed = await db.replaceAll(leg.store, records, meta, {
+        guard: fence.guard,
+        mergeMeta: [{
+          key: scopedStateKey(leg),
+          fn: (prev) => {
+            const p = prev ?? {};
+            const missed = p.dirty === true && Number.isFinite(p.dirtyAt) && p.dirtyAt >= at;
+            return {
+              ...carryOverflow(p),
+              ...(missed
+                ? { dirty: true, dirtyAt: p.dirtyAt, dirtyTried: false }
+                : { dirty: true, dirtyAt: at, dirtyTried: false, ownDirtyAt: at }),
+              replayOwed: true,
+            };
+          },
+        }],
+      });
       if (landed !== records.length) {
         await recordLegFailed(db, leg.name, {
           path: leg.node, reason: "did-not-land", at: now(), state: "failed",
@@ -1840,7 +1888,7 @@ export function createSyncEngine({
       const replay = await replayLegSince(leg, feedCursorAtStart, scopeValue, fence.guard, {
         at, tag, walkValues,
       });
-      if (replay.complete) await clearReplayOwed(leg, at, missedDuringWalk !== null);
+      if (replay.complete) await clearReplayOwed(leg);
       return { ok: true, rows: replay.rows ?? landed, added, removed, ...(replay.replayed ? { replayed: replay.replayed } : {}) };
     } catch (err) {
       if (err instanceof MirrorWriteFencedError) return failed("scope-changed");
@@ -1872,10 +1920,12 @@ export function createSyncEngine({
     ? { replayOverflowAt: st.replayOverflowAt } : {});
   // The replay landed: the walk its swap owed is no longer owed — unless a
   // miss was recorded since (its own dirtyAt), which stays.
-  const clearReplayOwed = (leg, owedAt, missed) => db.rewriteMeta(scopedStateKey(leg), (prev) => {
+  const clearReplayOwed = (leg) => db.rewriteMeta(scopedStateKey(leg), (prev) => {
     if (!prev || prev.replayOwed !== true) return undefined;
-    const { replayOwed, ...rest } = prev;
-    if (!missed && rest.dirty === true && rest.dirtyAt === owedAt) {
+    const { replayOwed, ownDirtyAt, ...rest } = prev;
+    // The dirty flag is let go only if it is still the one THIS swap set: a
+    // miss since then moves dirtyAt (markDirty), and stays.
+    if (ownDirtyAt !== undefined && rest.dirty === true && rest.dirtyAt === ownDirtyAt) {
       const { dirty, dirtyAt, dirtyTried, ...others } = rest;
       return others;
     }
@@ -1906,6 +1956,11 @@ export function createSyncEngine({
       if (named.size === 0) return { complete: !overflowStands };
       const field = SCOPABLE_LEGS[leg.name];
       const list = [...named];
+      // Where the shared feed cursor stands as the rows are read: if it has
+      // moved by the time they are written, another tab's feed ran between,
+      // and a row absent from the swap cannot be told from one created and
+      // then DELETED by that feed (see db.putRowsIfUnchanged).
+      const cursorBeforeRows = await db.getMeta(FEED_CURSOR_META);
       const values = await mapWithLimit(list, ROW_CONCURRENCY, (key) =>
         adapter.readPath(rowPath(leg, key), { scope: scopeValue }));
       // Each row is applied only if the store still holds what the SWAP wrote
@@ -1918,15 +1973,17 @@ export function createSyncEngine({
         const mine = v && typeof v === "object" && v[field] === scopeValue;
         return { key: k, expected: walkValues.get(String(k)), value: mine ? v : undefined };
       });
-      const { count, applied } = await db.putRowsIfUnchanged(leg.store, items, {
+      const { count, applied, cursorSkipped } = await db.putRowsIfUnchanged(leg.store, items, {
         guard,
+        absentOnlyIf: { key: FEED_CURSOR_META, value: cursorBeforeRows },
         same: (stored, expected) => sameValue(stored ?? null, expected ?? null),
         metaFor: (rows) => ({
           ...healthyMeta(leg.name, { path: leg.node, rows, at }),
           [`${SETUP_META_PREFIX}${leg.name}`]: { at, rows, pager: pagerStamp(tag), scope: tag, rewalkedAt: at },
         }),
       });
-      return { complete: !overflowStands, rows: count, replayed: applied };
+      // A row left alone only because the cursor moved leaves the walk owed.
+      return { complete: !overflowStands && cursorSkipped === 0, rows: count, replayed: applied };
     } catch (err) {
       // A fenced write: the copy is another account's now and its state was
       // cleared with it. Any other failure leaves the owed walk standing.

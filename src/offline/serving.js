@@ -63,6 +63,19 @@ export function isLegServing(legName) {
   return legs.has(legName);
 }
 
+/**
+ * Every name this leg is served under right now — `orders`, or `orders@<shop>`
+ * for a shop-bound tablet's copy (legScope.js). Sorted. A reader that holds an
+ * answer for a path compares this, not just the base name, to know that the
+ * copy it read from is no longer the one being served.
+ */
+export function servedNamesOf(legName) {
+  if (!legName || !offlineMirrorEnabled()) return [];
+  const legs = read();
+  if (cacheUid !== currentUid()) return [];
+  return [...legs].filter((n) => n === legName || String(n).startsWith(`${legName}@`)).sort();
+}
+
 export function servingKeyFor(legNames) {
   // A stable string, so useSyncExternalStore can compare by value rather than
   // allocating a new Set on every call and re-rendering for ever.

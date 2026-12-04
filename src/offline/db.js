@@ -289,37 +289,58 @@ function wrap(initial, reopen = null) {
     // someone else changed in between is left alone — theirs is the newer
     // word — and the count is taken after, from the store itself.
     // items: [{ key, expected, value }]; value undefined = delete.
-    // Resolves { count, applied }. Honours `guard` like the other writers.
-    putRowsIfUnchanged(storeName, items, { same, metaFor, guard = null }) {
+    // Resolves { count, applied, skipped, cursorSkipped }. Honours `guard` like the other writers.
+    // `absentOnlyIf: { key, value }` — a row EXPECTED ABSENT is written only if
+    // that meta key (the shared feed cursor) still holds `value`: an absent row
+    // cannot tell "nobody wrote it" from "someone created it and someone
+    // deleted it", and the cursor moving is the evidence of the latter.
+    // `skipped` counts rows left alone for either reason.
+    putRowsIfUnchanged(storeName, items, { same, metaFor, guard = null, absentOnlyIf = null }) {
       return txn([storeName, "meta"], "readwrite", fenced(guard, (s) => new Promise((resolve, reject) => {
         let pending = items.length;
         let applied = 0;
+        let skipped = 0;
+        let cursorSkipped = 0;
+        let cursorOk = true;
         const finish = () => {
           const c = s[storeName].count();
           c.onerror = () => reject(c.error ?? new Error("mirror: count failed"));
           c.onsuccess = () => {
             try {
               for (const [k, v] of Object.entries(metaFor(c.result))) s.meta.put(v, k);
-              resolve({ count: c.result, applied });
+              resolve({ count: c.result, applied, skipped, cursorSkipped });
             } catch (err) { reject(err); }
           };
         };
-        if (pending === 0) { finish(); return; }
-        for (const item of items) {
-          const r = s[storeName].get(item.key);
-          r.onerror = () => reject(r.error ?? new Error("mirror: row read failed"));
-          r.onsuccess = () => {
-            try {
-              if (same(r.result, item.expected)) {
-                if (item.value === undefined) s[storeName].delete(item.key);
-                else s[storeName].put(item.value, item.key);
-                applied += 1;
-              }
-            } catch (err) { reject(err); return; }
-            pending -= 1;
-            if (pending === 0) finish();
-          };
-        }
+        const run = () => {
+          if (pending === 0) { finish(); return; }
+          for (const item of items) {
+            const r = s[storeName].get(item.key);
+            r.onerror = () => reject(r.error ?? new Error("mirror: row read failed"));
+            r.onsuccess = () => {
+              try {
+                const absentOk = item.expected !== undefined || cursorOk;
+                if (absentOk && same(r.result, item.expected)) {
+                  if (item.value === undefined) s[storeName].delete(item.key);
+                  else s[storeName].put(item.value, item.key);
+                  applied += 1;
+                } else {
+                  skipped += 1;
+                  // Left alone ONLY because the cursor moved, with the row
+                  // still absent: the case a walk must be owed for.
+                  if (!absentOk && same(r.result, item.expected)) cursorSkipped += 1;
+                }
+              } catch (err) { reject(err); return; }
+              pending -= 1;
+              if (pending === 0) finish();
+            };
+          }
+        };
+        if (absentOnlyIf) {
+          const cr = s.meta.get(absentOnlyIf.key);
+          cr.onerror = () => reject(cr.error ?? new Error("mirror: cursor read failed"));
+          cr.onsuccess = () => { cursorOk = cr.result === absentOnlyIf.value; run(); };
+        } else run();
       })));
     },
     // `deleteKeys` ride the SAME transaction as the puts. A leg that swaps its
@@ -502,12 +523,19 @@ function wrap(initial, reopen = null) {
     // Returns how many rows the store HOLDS once the swap has landed, counted
     // inside the same transaction — so "the record says 4,945" and "the store
     // holds 4,945" are two independently established facts, not one restated.
-    replaceAll(storeName, records, metaEntries = {}, { deleteMetaKeys = [], guard = null } = {}) {
+    // `mergeMeta`: [{ key, fn }] — each key is READ inside this transaction and
+    // rewritten as fn(stored), so a value another writer put there since the
+    // caller last looked is merged, not overwritten.
+    replaceAll(storeName, records, metaEntries = {}, { deleteMetaKeys = [], guard = null, mergeMeta = [] } = {}) {
       return txn([storeName, "meta"], "readwrite", fenced(guard, (s) => {
         s[storeName].clear();
         for (const { key, value } of records) s[storeName].put(value, key);
         for (const [k, v] of Object.entries(metaEntries)) s.meta.put(v, k);
         for (const k of deleteMetaKeys) s.meta.delete(k);
+        for (const { key, fn } of mergeMeta) {
+          const r = s.meta.get(key);
+          r.onsuccess = () => { s.meta.put(fn(r.result), key); };
+        }
         return reqValue(s[storeName].count());
       }));
     },

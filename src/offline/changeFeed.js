@@ -148,10 +148,16 @@ const NOT_PERMITTED = Symbol("not-permitted");
 // Thrown when a page's rows were read under conditions that no longer hold
 // (the signed-in account's scope changed mid-page). Nothing is written and
 // the cursor does not move: the next pass reads the same page again.
+//
+// `committed` — what an EARLIER store of the same page had already written when
+// a later one was fenced: { applied, deleted, paths }. The cursor has not
+// moved (it rides the last store), but those rows ARE on disk, and the
+// readers of them must hear so.
 export class FeedPageAbandonedError extends Error {
-  constructor() {
-    super("offline mirror: the account changed while a change page was being read; nothing was applied");
+  constructor(committed = null) {
+    super("offline mirror: the account changed while a change page was being read; nothing more was applied");
     this.name = "FeedPageAbandonedError";
+    this.committed = committed ?? { applied: 0, deleted: 0, paths: [] };
   }
 }
 
@@ -391,7 +397,13 @@ export async function runChangeFeedPage({
       // The copy stopped being the one these rows were read for. Nothing of
       // this store was written and the cursor (which rides the last store)
       // has not moved: the page is read again, for whoever is signed in then.
-      if (err instanceof MirrorWriteFencedError) throw new FeedPageAbandonedError();
+      if (err instanceof MirrorWriteFencedError) {
+        const done = new Set(stores.slice(0, i).map(([name]) => name));
+        throw new FeedPageAbandonedError({
+          applied, deleted,
+          paths: appliedRows.filter(({ leg }) => done.has(leg.store)).map(({ leg, key }) => rowPath(leg, key)),
+        });
+      }
       throw err;
     }
     applied += bucket.records.length;

@@ -37,7 +37,7 @@ import { getMirrorDbHandle } from "./mirrorDbHandle";
 import { legFor, readMirroredPath, MISS } from "./localReads";
 import { legVerdict } from "./health";
 import { subscribeMirror, versionKey } from "./mirrorSignal";
-import { subscribeServing, servingKeyFor } from "./serving";
+import { subscribeServing, servingKeyFor, servedNamesOf } from "./serving";
 import { onIdentityChange } from "../utils/identityChange";
 
 // `verdict` is what a CALLER acts on, and it has three values because the
@@ -172,11 +172,22 @@ export function openMirroredPath(path, onAnswer, {
     unknownTries = 0;
     ask();
   });
+  // The NAMES the leg is served under, not just whether it is: a shop-bound
+  // tablet moving from orders@shopA to orders@shopB has no identity change and
+  // no version bump, and this store would otherwise go on holding shop A's
+  // settled snapshot — which a reader filtering for shop B turns into an empty,
+  // settled list. A change from one served name to another sends the answer
+  // back to UNSETTLED until the read under the new name lands.
+  let seenNames = legName ? servedNamesOf(legName).join(",") : "";
   const unsubServing = subscribeServing(() => {
     const k = servingKeyFor(legs);
-    if (k === seenServing) return;
+    const names = legName ? servedNamesOf(legName).join(",") : "";
+    if (k === seenServing && names === seenNames) return;
+    const renamed = seenNames !== "" && names !== "" && names !== seenNames;
     seenServing = k;
+    seenNames = names;
     unknownTries = 0;
+    if (renamed) { run += 1; onAnswer(PENDING); }
     ask();
   });
 
