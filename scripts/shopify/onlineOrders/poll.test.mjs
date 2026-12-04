@@ -1603,3 +1603,47 @@ describe("own courier and the address gate in the ship step (Junid, 24 Nov 2026)
     expect(order(f).shipping.addressHold).toBeUndefined();
   });
 });
+
+// 4 Dec 2026: with 160 orders open, one small read after another took the tick
+// past the runner's 3-minute stop, and every order after the stop went unkept.
+describe("a tick's small reads overlap", () => {
+  it("an order's hold rows, and the orders' attention, are read side by side", async () => {
+    const f = fakeDb(world());
+    const peak = {}, open = {};
+    const slow = (path, ref) => {
+      const kind = /^online_reservations\//.test(path) ? "holds" : /\/attention$/.test(path) ? "attention" : null;
+      if (!kind) return ref;
+      return Object.assign(Object.create(ref), {
+        get: async () => {
+          open[kind] = (open[kind] || 0) + 1;
+          peak[kind] = Math.max(peak[kind] || 0, open[kind]);
+          await new Promise((r) => setTimeout(r, 3));
+          open[kind] -= 1;
+          return ref.get();
+        },
+      });
+    };
+    const db = { ...f.db, ref: (path) => slow(String(path), f.db.ref(path)) };
+    const second = shopifyOrder({ id: "gid://shopify/Order/9002", legacyResourceId: "9002", name: "#1802", number: 1802 });
+    const { deps: d } = deps(f, shopify({ orders: [shopifyOrder(), second] }), { db });
+    await runOrdersPoll(d);
+    // The sweep is not due a second time straight away: the touched orders are read one exact /attention each.
+    await runOrdersPoll(d);
+    expect(peak.holds).toBeGreaterThan(1);
+    expect(peak.attention).toBeGreaterThan(1);
+    expect(f.read("online_reservations/SNK/8/9001")).toBeTruthy();
+    expect(f.read("online_reservations/TEE/M/9002")).toBeTruthy();
+  });
+
+  it("one hold row that can't be read: the order's other rows are still written, and the error is reported", async () => {
+    const f = fakeDb(world());
+    const db = { ...f.db, ref: (path) => (String(path) === "online_reservations/SNK/8/9001"
+      ? Object.assign(Object.create(f.db.ref(path)), { get: async () => { throw new Error("read failed"); } })
+      : f.db.ref(path)) };
+    const { deps: d } = deps(f, shopify({ orders: [shopifyOrder()] }), { db });
+    const s = await runOrdersPoll(d);
+    expect(f.read("online_reservations/TEE/M/9001")).toBeTruthy();
+    expect(f.read("online_reservations/SNK/8/9001")).toBeNull();
+    expect(s.errors.join()).toMatch(/read failed/);
+  });
+});

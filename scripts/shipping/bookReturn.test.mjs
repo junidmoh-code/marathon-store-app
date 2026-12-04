@@ -108,6 +108,21 @@ describe("planReturn", () => {
     expect(plan.reason).toMatch(/no locker rate/);
     expect(mergeShippingConfig({}).returnDoorCollection).toBe(false);
   });
+  it("an address the map does not know: where the original order was delivered, only while the address is unchanged", async () => {
+    const order = { ...EXCHANGE({ exchange: { paidAt: 1793333411004, contactPhone: "27600000000", relatedOrders: ["18972637462677"] } }), key: KEY };
+    const run = ({ address = {}, ship = {}, collection = "locker" } = {}) => {
+      const s = { short_tracking_reference: "WB1", status: "delivered", delivery_address: { lat: -32.8802, lng: 27.3937, code: "5600" }, ...ship };
+      const client = { ...fakeClient(), getShipments: async () => ({ shipments: [s] }) };
+      const orig = { shipping: { waybill: "WB1", address: { ...order.shipping.address, ...address } } };
+      return planReturn(order, { db: db({ extra: { 18972637462677: orig } }), client, geocoder: async () => null, key: KEY, products: {}, collection });
+    };
+    const locker = { delivery_pickup_point_id: "RVM01017" };
+    expect((await run()).payload.collection_pickup_point_id).toBe("RVM01017");
+    expect((await run({ ship: locker })).payload.collection_pickup_point_id).toBe("RVM01017");
+    for (const no of [{ address: { address1: "1 Other Street" } }, { address: { zip: "9999" } }, { ship: { status: "in-transit" } }, { ship: { delivery_address: { lat: -32.88, lng: 27.39, code: "8001" } } }, { ship: locker, collection: "door" }]) {
+      expect((await run(no)).reason).toMatch(/could not be placed/);
+    }
+  });
   it("refuses an address it cannot place", async () => {
     const plan = await planReturn({ ...EXCHANGE(), key: KEY }, { db: db(), client: fakeClient(), geocoder: async () => null, key: KEY, products: {} });
     expect(plan.reason).toMatch(/could not be placed/);
@@ -354,5 +369,25 @@ describe("no locker for the return → a door collection from the customer's add
     expect(out).toMatchObject({ booked: true, mode: "locker_dropoff", waybill: "TEST01", dropOffRef: "LD-TEST01", locker: { id: "RVM01017" } });
     expect(out.doorFallback).toBeUndefined();
     expect(d.root.online_orders[KEY].returnShipping).not.toHaveProperty("collection");
+  });
+});
+
+describe("underwear is never booked for return (Junid, 4 Dec 2026)", () => {
+  const line = { pid: "p1", category: "Clothing", title: "Jersey", size: "M", qty: 1 };
+  it.each([
+    [{ lines: [{ ...line, exchangeFor: "Lacoste underwear size M from #1793" }] }],
+    [{ lines: [{ ...line, title: "Calvin Klein boxer briefs", returnOnly: true }] }],
+    [{ exchange: { paidAt: 1793333411004, contactPhone: "27600000000", returningAlso: ["Versace Men's Underwear (size L)"] } }],
+  ])("refused, nothing created", async (over) => {
+    const client = fakeClient();
+    const r = await bookReturn(KEY, { db: db({ exchange: EXCHANGE(over) }), client, geocoder, log: () => {}, now: () => 1 });
+    expect(r).toMatchObject({ skipped: true, refused: true });
+    expect(r.reason).toMatch(/underwear/);
+    expect(client.creates()).toHaveLength(0);
+  });
+  it("underwear as the replacement does not stop the return of something else", async () => {
+    const client = fakeClient();
+    const r = await bookReturn(KEY, { db: db({ exchange: EXCHANGE({ lines: [{ ...line, title: "Lacoste underwear", exchangeFor: "Nike tee from #1793" }] }) }), client, geocoder, log: () => {}, now: () => 1 });
+    expect(r.reason || "").not.toMatch(/underwear/);
   });
 });

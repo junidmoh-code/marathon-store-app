@@ -30,10 +30,15 @@
 // WEBSITE UPLIFT (3 Dec 2026). Selling online costs more than selling in the
 // store (courier, card fees, ads). /shopify_web_uplift/{pid} holds the rands the
 // WEBSITE adds to the app price: Shopify price = retailPrice + uplift. Absent =
-// nothing added. Only this file reads it; nothing writes it but web-price.mjs.
-// The till and POS read /products only, so in-store prices never move, and the
-// uplift rides on top of every later app price edit. The RRP stays derived from
-// the app price alone, so an uplift never inflates it.
+// nothing added. The till and POS read /products only, so in-store prices never
+// move. The RRP stays derived from the app price alone, so an uplift never
+// inflates it.
+//
+// THE RULE (4 Dec 2026). /shopify_web_uplift/_rule holds the figures the uplift
+// is worked out from (ruleUplift below), so every product gets it when it is
+// listed and again whenever its app price or stock price changes. settleUplift
+// is the only place a price is decided; it stores the result at {pid}, which is
+// what Jamie reads to price a swap. No _rule = the stored uplift, as before.
 //
 // RRP (13 Nov 2026). Every push also carries the variant's compareAtPrice — the
 // struck-through "RRP" the website shows above the price. It is DERIVED here,
@@ -89,8 +94,48 @@ export function webUpliftOf(value, retail) {
   return Number.isFinite(u) && u > 0 && u <= Number(retail) ? u : 0;
 }
 
-/** The website uplift stored for one product (null when there is none). */
-export const readWebUplift = async (db, pid) => (await db.ref(`${WEB_UPLIFT_PATH}/${pid}`).get()).val();
+const rand = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
+
+/** A rule usable as it stands, or null (then the stored uplifts stand). */
+export function validRule(rule) {
+  const ok = rule && rand(rule.roundTo) && Number(rule.base) >= 0 && Number(rule.share) >= 0 && Number(rule.feePct) >= 0 && Number(rule.feePct) < 0.5 && Number(rule.noStockPct) >= 0;
+  return ok ? rule : null;
+}
+
+/**
+ * PURE: what the website adds to the app price, in rands. The website price must
+ * cover the stock price plus the cost of selling it online:
+ *   (stock + base + share x stock) / (1 - fees), rounded up, never below the app price.
+ * No stock price: the average increase (noStockPct). `hold`: an advertised deal, nothing added.
+ * On special, the app price IS the special price: the uplift is the one the normal price (`was`) earns.
+ */
+export function ruleUplift(rule, { pid, retail, stock, was }) {
+  const r = rand(was) ?? rand(retail);
+  if (!r || rule.hold?.[pid]) return 0;
+  const s = rand(stock);
+  const want = s ? (s * (1 + Number(rule.share)) + Number(rule.base)) / (1 - Number(rule.feePct)) : r * (1 + Number(rule.noStockPct));
+  const to = Math.ceil((want - 1e-6) / Number(rule.roundTo)) * Number(rule.roundTo);
+  return Math.max(0, Math.round((to - r) * 100) / 100);
+}
+
+const val = async (db, path) => (await db.ref(path).get()).val();
+/** The uplift stored for one product, and the rule (one small node each). */
+export const readWebUplift = (db, pid) => val(db, `${WEB_UPLIFT_PATH}/${pid}`);
+export const readWebRule = async (db) => validRule(await val(db, `${WEB_UPLIFT_PATH}/_rule`));
+
+/**
+ * The uplift this product must have, stored at {pid} when `commit`. The one
+ * answer used wherever a Shopify price is set.
+ */
+export async function settleUplift(db, pid, product, { commit = false, rule } = {}) {
+  const [stored, live, was] = await Promise.all([
+    readWebUplift(db, pid), rule === undefined ? readWebRule(db) : rule, val(db, `specials/${pid}/wasPrice`),
+  ]);
+  if (!live) return stored;
+  const uplift = ruleUplift(live, { pid, retail: product?.retailPrice, stock: product?.stockPrice, was });
+  if (commit && (stored ?? 0) !== uplift) await db.ref(`${WEB_UPLIFT_PATH}/${pid}`).set(uplift || null);
+  return uplift;
+}
 
 const cents = (v) => Math.round(Number(v) * 100);
 
@@ -184,9 +229,8 @@ async function writePrices(graphql, gid, fixes) {
  */
 export async function syncProductPrice(db, graphql, pid, { commit = false, source = "marker", now = () => Date.now(), log = () => {}, beforeWrite = async () => {} } = {}) {
   assertSafeSegment(pid, "productId");
-  const [product, webUplift, gid, rrpDiscountPct] = await Promise.all([
+  const [product, gid, rrpDiscountPct] = await Promise.all([
     db.ref(`products/${pid}`).get().then((s) => s.val()),
-    readWebUplift(db, pid),
     db.ref(`${SYNC_PATH}/${pid}/shopifyProductId`).get().then((s) => s.val()),
     db.ref(`${PUBLISH_PATH}/${pid}/rrpDiscountPct`).get().then((s) => s.val()),
   ]);
@@ -197,7 +241,7 @@ export async function syncProductPrice(db, graphql, pid, { commit = false, sourc
   // A price that looks wrong never reaches the website: the listing keeps the price it has until the app's is fixed.
   const wrongPrice = await readPriceLooksWrong(async (p) => (await db.ref(p).get()).val(), pid, product || {});
   if (wrongPrice) return { pid, ok: false, changed: false, why: `${wrongPrice} — Shopify price left as it is` };
-  const want = shopifyPriceFor(product, webUplift);
+  const want = shopifyPriceFor(product, await settleUplift(db, pid, product, { commit }));
   const wantCompareAt = shopifyCompareAtFor(product, { rrpDiscountPct });
   const noRetail = "no retailPrice > 0 on the record — Shopify price left as it is";
   const variants = await readVariants(graphql, gid);
@@ -292,7 +336,8 @@ export async function inBatches(items, width, fn) {
  * Every listed product: the app's prices beside Shopify's. Read-only.
  * → [{ pid, gid, retail, trade, want, wantCompareAt, rrpDiscountPct, variants, fixes }]
  */
-export async function comparePrices(db, graphql, pids, { snapshot = null, log = () => {} } = {}) {
+export async function comparePrices(db, graphql, pids, { snapshot = null, rule = undefined, log = () => {} } = {}) {
+  const live = rule === undefined ? await readWebRule(db) : rule;
   const snap = snapshot ?? parsePriceSnapshot(await runBulkQuery(graphql, priceBulkQuery(), { log }));
   return inBatches(pids, 25, async (pid) => {
     const [retail, trade, gid, rrpDiscountPct, webUplift] = await Promise.all([
@@ -303,10 +348,18 @@ export async function comparePrices(db, graphql, pids, { snapshot = null, log = 
       readWebUplift(db, pid),
     ]);
     const variants = gid ? snap.get(gid) ?? null : null;
-    const want = shopifyPriceFor({ retailPrice: retail }, webUplift);
+    const uplift = await settleUplift(db, pid, { retailPrice: retail, stockPrice: trade }, { rule: live });
+    const want = shopifyPriceFor({ retailPrice: retail }, uplift);
     const wantCompareAt = shopifyCompareAtFor({ retailPrice: retail }, { rrpDiscountPct });
-    return { pid, gid, retail, trade, webUplift, want, wantCompareAt, rrpDiscountPct: rrpDiscountPctOf({ rrpDiscountPct }),
-             variants, fixes: variants ? planPriceFix(want, variants, wantCompareAt) : [] };
+    let fixes = variants ? planPriceFix(want, variants, wantCompareAt) : [];
+    // A listing syncProductPrice never prices (merged away, or the app price looks wrong) is not a mismatch:
+    // counted, a few of them would hold up the backstop's cap for ever.
+    if (fixes.length) {
+      const read = (p) => val(db, p);
+      if (await read(`products/${pid}/mergedInto`) || await readPriceLooksWrong(read, pid)) fixes = [];
+    }
+    return { pid, gid, retail, trade, webUplift, uplift, want, wantCompareAt, rrpDiscountPct: rrpDiscountPctOf({ rrpDiscountPct }),
+             variants, fixes };
   });
 }
 
