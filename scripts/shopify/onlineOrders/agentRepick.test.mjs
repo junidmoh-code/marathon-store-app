@@ -190,4 +190,15 @@ describe("Jamie's relocate of a line the packer marked Not available / Damaged (
     const live = { ...l, escalation: { phase: "await" } };
     expect(repickBlocker({ line: live, req: relocate(live), enabled: true, order: {}, i: 1 })).toMatch(/escalation/);
   });
+  it("the last check: the item came in again while the customer was being asked (S6-WHY, 4 Dec 2026): picked, not credited", () => {
+    const l = marked();
+    const order = { basket: { 1: true }, jimmyStatus: { 1: { state: "waiting_reply", pid: l.pid } } };
+    const last = relocate(l, { by: "last-check" });
+    expect(repickBlocker({ line: l, req: last, enabled: true, order, i: 1 })).toBeNull();
+    expect(repickBlocker({ line: l, req: relocate(l), enabled: true, order, i: 1 })).toMatch(/waiting on the customer/);
+    // Never over money, a conversation, a decision, or an item the customer already chose.
+    expect(repickBlocker({ line: { ...l, resolution: { money: { kind: "credit" } } }, req: last, enabled: true, order, i: 1 })).toMatch(/money/);
+    expect(repickBlocker({ line: { ...l, awaitingCustomer: { since: NOW } }, req: last, enabled: true, order, i: 1 })).toMatch(/being asked/);
+    expect(repickBlocker({ line: { ...l, pid: "p2" }, req: last, enabled: true, order, i: 1 })).toMatch(/changed/);
+  });
 });
