@@ -32,11 +32,12 @@ const cents = (v) => (v == null || v === "" ? null : Math.round(Number(v) * 100)
  * Mark a product's price as needing a push. `deps` = { db, increment, log }.
  * The current price is RE-READ rather than trusted from the event, so a stale
  * or retried delivery cannot prove "nothing changed" (over-marking is cheap).
+ * `field` is stockPrice for the website price rule (priceSync.mjs ruleUplift).
  */
-async function markPriceDirty({ db, increment, log = () => {} }, { pid, before }) {
+async function markPriceDirty({ db, increment, log = () => {} }, { pid, before, field = "retailPrice" }) {
   if (!pid) return { marked: false, why: "no product id" };
-  const after = (await db.ref(`products/${pid}/retailPrice`).get()).val();
-  if (cents(before) === cents(after)) return { marked: false, why: "retail price unchanged" };
+  const after = (await db.ref(`products/${pid}/${field}`).get()).val();
+  if (cents(before) === cents(after)) return { marked: false, why: `${field === "retailPrice" ? "retail price" : "stock price"} unchanged` };
   // Concrete (second store, 2026-11-15): a product listed there is marked for
   // ITS price sweep too. Independent of, and never changing, Marathon's mark.
   try {
