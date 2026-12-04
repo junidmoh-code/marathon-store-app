@@ -1682,7 +1682,7 @@ export function createSyncEngine({
         out.push({ leg: leg.name, ...(await p) });
       } finally {
         if (inFlight.get(leg.name) === reservation) inFlight.delete(leg.name);
-        release();
+        release(null); // callers read null as "not attempted this time"; undefined would throw on res.rows
       }
     }
     return out;
