@@ -353,3 +353,62 @@ describe("one copy per leg, under one name", () => {
     expect(isLegServing("products")).toBe(true);
   });
 });
+
+describe("round five: the runtime's smaller things", () => {
+  it("scopedRefused names the tablet even when ANOTHER guard ranks first (a separate field, for the fleet count)", async () => {
+    const { deviceRecord } = await import("../deviceHealth");
+    const legs = [
+      { name: "products", ok: false, reason: "gave-up", rows: 3, at: 1 },
+      { name: "orders", ok: false, reason: "scoped-read-refused", rows: 0, at: 2 },
+      { name: "customers", ok: true, reason: null, rows: 1, at: 3 },
+    ];
+    const rec = deviceRecord({ deviceId: "d1", label: "x", uid: "uid-test", legs, now: () => 5 });
+    expect(rec.guard).toMatchObject({ leg: "products", reason: "gave-up" });
+    expect(rec.scopedRefused).toEqual(["orders"]);
+    expect(deviceRecord({ deviceId: "d1", label: "x", uid: "u", legs: [], now: () => 5 }).scopedRefused).toEqual([]);
+  });
+
+  it("a pass is skipped when the account goes while the scope is being asked", async () => {
+    const db = await freshMirrorDb();
+    const w = world();
+    const auth = { currentUser: h.authUser };
+    const rt = await startOfflineMirror({
+      auth, storage: null, buildVersion: "test", now: () => T0,
+      setTimeoutFn: () => 0, clearTimeoutFn: () => {},
+      openDb: async () => db, makeAdapter: () => w.adapter,
+    });
+    store.delete(ACCESS_UID_KEY);
+    const real = w.adapter.readPath;
+    w.adapter.readPath = async (path, opts) => {
+      const v = await real(path, opts);
+      if (path === "users/uid-test/destShop") auth.currentUser = null;
+      return v;
+    };
+    const before = w.calls.readKeyPage.length + w.calls.readScopedKeyPage.length;
+    auth.currentUser = h.authUser;
+    await rt.tickOnce();
+    expect(w.calls.readKeyPage.length + w.calls.readScopedKeyPage.length).toBe(before);
+    rt.stop();
+  });
+
+  it("a successful re-walk wakes the readers of its leg, even when no row was added or removed", async () => {
+    const { legVersion } = await import("../mirrorSignal");
+    const db = await freshMirrorDb();
+    const w = world();
+    let t = T0;
+    const rt = await startOfflineMirror({
+      auth: { currentUser: h.authUser }, storage: null, buildVersion: "test", now: () => t,
+      setTimeoutFn: () => 0, clearTimeoutFn: () => {},
+      openDb: async () => db, makeAdapter: () => w.adapter,
+    });
+    await rt.consentAndDownload();
+    await rt.downloadInBackground();
+    await rt.runOnePass();
+    const before = legVersion("orders");
+    w.write("orders/001", { id: "001", destShop: SHOP, status: "ready" });   // a value-only change the feed never carried
+    t += 40 * 3600_000;
+    await rt.runOnePass();
+    expect(legVersion("orders")).toBeGreaterThan(before);
+    rt.stop();
+  });
+});

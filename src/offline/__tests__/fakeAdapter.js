@@ -192,7 +192,8 @@ export function createFakeRtdb(initial = {}, { ordersBoundTo = null } = {}) {
       const keys = Object.keys(node).sort(rtdbKeyCompare);
       return keys.length ? keys[keys.length - 1] : null;
     },
-    subscribeConnected() { return () => {}; },
+    // A live line, as the SDK reports once connected (connection.js).
+    subscribeConnected(cb) { try { cb(true); } catch { /* ignore */ } return () => {}; },
 
     // The live change SIGNAL, and the device's own health WRITE. Both are part
     // of the adapter contract, and a fake that simply lacked them made the

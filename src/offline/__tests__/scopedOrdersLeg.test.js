@@ -30,6 +30,7 @@ import { getLegHealth, legVerdict } from "../health";
 import { COUNTS_ROOT, CHANGES_ROOT } from "../changeFeed";
 import { createDownloadLedger } from "../downloadLedger";
 import { createScopedAdapter, servingName, scopeTag } from "../legScope";
+import { MirrorWriteFencedError } from "../db";
 
 const START = Date.UTC(2026, 11, 2, 6, 0);
 const SHOP = "marathon-pe";
@@ -873,7 +874,7 @@ describe("rows read for one scope are never committed for another (shared tablet
     c.advance(60_000);
     change(w, "002", { id: "002", destShop: SHOP, status: "ready" }, c.now());
     const report = await e.runPass();
-    expect(report.errors.some((x) => x.where === "feed")).toBe(true);
+    expect(report.feed).toMatchObject({ applied: 0, skipped: "scope-changed" });
     expect(await db.getMeta(FEED_CURSOR_META)).toEqual(cursor);
     expect((await db.get(ORDERS.store, "002")).status).toBe("placed");
   });
@@ -1352,5 +1353,351 @@ describe("a second miss, arriving while the walk for the first is running, is no
     c.advance(25 * HOUR);
     expect((await e.runPass()).rewalked?.[0]?.ok).toBe(true);
     expect((await db.get(ORDERS.store, "002")).status).toBe("ready");
+  });
+});
+
+// ─── ROUND FIVE OF REVIEW (PR #1064) ─────────────────────────────────────────
+//
+// THE FENCE. Every check of "is this still the account the rows were read
+// for" leaves a gap between itself and the write. These tests put the account
+// change IN that gap — after the last check the engine makes, immediately
+// before the transaction — and require that nothing lands. The change is made
+// the way the app makes it (applyLegScopes), from inside the db call itself.
+const shopRowsHeld = async (db, shop = SHOP) =>
+  (await db.getAll(ORDERS.store)).filter((r) => r?.destShop === shop).length;
+// Runs `between` once, at the moment `method` is first called for the orders
+// store with rows to write, then lets the call through untouched.
+function atTheWrite(db, method, between, { when = (records) => records.length > 0 } = {}) {
+  const real = db[method].bind(db);
+  let fired = false;
+  db[method] = async (store, records, ...rest) => {
+    if (!fired && store === ORDERS.store && when(records)) { fired = true; await between(); }
+    return real(store, records, ...rest);
+  };
+  return () => fired;
+}
+
+describe("a write that lost the race to an account change cannot land (the fence is inside the transaction)", () => {
+  test("the db refuses a guarded write whose guard fails, and writes nothing — rows, meta or cursor", async () => {
+    const db = await freshMirrorDb();
+    await db.setMeta("id.x", { gen: 1 });
+    const ok = { key: "id.x", test: (v) => v?.gen === 1 };
+    const stale = { key: "id.x", test: (v) => v?.gen === 0 };
+    await db.replaceAll(ORDERS.store, [{ key: "a", value: { id: "a" } }], { m1: 1 }, { guard: ok });
+    expect(await heldIds(db)).toEqual(["a"]);
+
+    await expect(db.replaceAll(ORDERS.store, [{ key: "b", value: { id: "b" } }], { m1: 2 }, { guard: stale }))
+      .rejects.toBeInstanceOf(MirrorWriteFencedError);
+    expect(await heldIds(db)).toEqual(["a"]);                 // not cleared, not replaced
+    expect(await db.getMeta("m1")).toBe(1);
+
+    await expect(db.putPage(ORDERS.store, [{ key: "c", value: { id: "c" } }], {
+      deleteKeys: ["a"], metaEntries: { m1: 3 }, cursorKey: "cur", cursorValue: "k9", guard: stale,
+    })).rejects.toBeInstanceOf(MirrorWriteFencedError);
+    expect(await heldIds(db)).toEqual(["a"]);
+    expect(await db.getMeta("m1")).toBe(1);
+    expect(await db.getMeta("cur")).toBeUndefined();
+
+    await db.putPage(ORDERS.store, [{ key: "c", value: { id: "c" } }], { deleteKeys: ["a"], guard: ok });
+    expect(await heldIds(db)).toEqual(["c"]);
+  });
+
+  test("DOWNLOAD: the account changes after the last check, at the swap → none of the old shop's rows land", async () => {
+    const db = await freshMirrorDb();
+    const w = world();
+    const c = clock(START);
+    const account = { shop: SHOP };
+    const e = engineWithAccount(db, w, c, account);
+    await e.applyLegScopes();
+    const fired = atTheWrite(db, "replaceAll", async () => { account.shop = "concrete"; await e.applyLegScopes(); });
+    await e.runSetup().catch(() => {});
+    expect(fired()).toBe(true);
+    expect(await shopRowsHeld(db)).toBe(0);
+    expect(await heldIds(db)).toEqual([]);
+    expect(await db.getMeta(`${SETUP_META_PREFIX}orders`)).toBeUndefined();
+    expect(await db.getMeta(stagingKey("orders"))).toBeUndefined();
+    expect(await e.heldScopeValue("orders")).toBe("concrete");
+  });
+
+  test("RE-WALK: the account changes after the last check, at the swap → the new account's empty copy stays empty", async () => {
+    const { db, c, e, account } = await shopTablet();
+    c.advance(31 * HOUR);
+    const fired = atTheWrite(db, "replaceAll", async () => { account.shop = "concrete"; await e.applyLegScopes(); });
+    const report = await e.runPass();
+    expect(fired()).toBe(true);
+    expect(report.rewalked?.[0]).toMatchObject({ ok: false, why: "scope-changed" });
+    expect(await shopRowsHeld(db)).toBe(0);
+    expect(await db.getMeta(`${SETUP_META_PREFIX}orders`)).toBeUndefined();
+    expect(await e.heldScopeValue("orders")).toBe("concrete");
+    // …and the walk left no mark on the new account's copy.
+    expect(await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`)).toBeUndefined();
+  });
+
+  test("FEED: the account changes after the page's last check, at the row write → no row, no delete, cursor unmoved", async () => {
+    const { db, w, c, e, account } = await shopTablet();
+    const cursor = await db.getMeta(FEED_CURSOR_META);
+    c.advance(60_000);
+    change(w, "002", { id: "002", destShop: SHOP, status: "ready" }, c.now());
+    const fired = atTheWrite(db, "putPage", async () => { account.shop = "concrete"; await e.applyLegScopes(); });
+    const report = await e.runPass();
+    expect(fired()).toBe(true);
+    expect(report.feed).toMatchObject({ applied: 0, skipped: "scope-changed" });
+    expect(await heldIds(db)).toEqual([]);
+    expect(await db.getMeta(FEED_CURSOR_META)).toEqual(cursor);
+  });
+
+  test("FEED, a delete: the old account's 'this order is gone' is not applied to the new account's copy", async () => {
+    const { db, w, c, e, account } = await shopTablet();
+    const cursor = await db.getMeta(FEED_CURSOR_META);
+    c.advance(60_000);
+    change(w, "002", null, c.now());
+    const fired = atTheWrite(db, "putPage", async () => {
+      account.shop = "concrete"; await e.applyLegScopes();
+      await db.replaceAll(ORDERS.store, [{ key: "002", value: { id: "002", destShop: "concrete" } }]);   // the new copy's own row
+    }, { when: () => true });
+    await e.runPass();
+    expect(fired()).toBe(true);
+    expect(await heldIds(db)).toEqual(["002"]);
+    expect(await db.getMeta(FEED_CURSOR_META)).toEqual(cursor);
+  });
+
+  test("away AND BACK is still a different copy: A → B → A between the read and the write, and the write is refused", async () => {
+    const { db, c, e, account } = await shopTablet();
+    c.advance(31 * HOUR);
+    const fired = atTheWrite(db, "replaceAll", async () => {
+      account.shop = "concrete"; await e.applyLegScopes();
+      account.shop = SHOP; await e.applyLegScopes();
+    });
+    const report = await e.runPass();
+    expect(fired()).toBe(true);
+    expect(report.rewalked?.[0]).toMatchObject({ ok: false, why: "scope-changed" });
+    expect(await heldIds(db)).toEqual([]);                    // the fresh copy is filled by its own download, not by this walk
+  });
+
+  test("a copy still labelled as another account's part takes no feed rows read for this one", async () => {
+    const { db, w, c, e, account } = await shopTablet();
+    const cursor = await db.getMeta(FEED_CURSOR_META);
+    const before = await heldIds(db);
+    account.shop = "concrete";                                // signed in, applyLegScopes not yet run
+    w.rules.ordersBoundTo = "concrete";
+    c.advance(60_000);
+    change(w, "001", { id: "001", destShop: "concrete", status: "ready" }, c.now());
+    const report = await e.runPass();
+    expect(report.feed).toMatchObject({ applied: 0, skipped: "scope-changed" });
+    expect(await heldIds(db)).toEqual(before);
+    expect(await db.getMeta(FEED_CURSOR_META)).toEqual(cursor);
+  });
+
+  test("with no account change, all three writes land as before", async () => {
+    const { db, w, c, e } = await shopTablet({ ticking: true });
+    expect(await heldIds(db)).toEqual(shopIds(w.tree).sort());
+    c.advance(60_000);
+    change(w, "002", { id: "002", destShop: SHOP, status: "ready" }, c.now());
+    expect((await e.runPass()).feed.applied).toBe(1);
+    expect((await db.get(ORDERS.store, "002")).status).toBe("ready");
+    c.advance(31 * HOUR);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: true });
+  });
+});
+
+describe("a scoped DOWNLOAD needs the line up for every page, as the re-walk does", () => {
+  test("page one full, page two EMPTY WHILE OFFLINE → nothing published, staging kept; online again it resumes from page two and completes", async () => {
+    const db = await freshMirrorDb();
+    const w = world({ orders: book(700) });
+    const c = clock(START);
+    const state = { online: true, cut: true };
+    const real = w.adapter.readScopedKeyPage;
+    w.adapter.readScopedKeyPage = async (path, field, value, opts) => {
+      if (state.cut && opts?.after) { state.online = false; return new Map(); }   // the line drops; the SDK answers with nothing
+      return real(path, field, value, opts);
+    };
+    const e = engineFor(db, w, c, SHOP, { isOnline: () => state.online });
+    await e.applyLegScopes();
+    await e.runSetup().catch(() => {});
+    expect(await heldIds(db)).toEqual([]);
+    expect((await e.setupState()).legs.find((l) => l.leg === "orders").ready).toBe(false);
+    expect(await legVerdict(db, "orders")).not.toBe("yes");
+    const staged = await db.getMeta(stagingKey("orders"));
+    expect(staged?.rows).toBeGreaterThan(0);
+    expect(staged.rows).toBeLessThan(700);
+
+    // Still offline: not one more read is put.
+    const readsOffline = w.calls.readScopedKeyPage.length;
+    c.advance(HOUR);
+    await e.runPass();
+    expect(w.calls.readScopedKeyPage.length).toBe(readsOffline);
+    expect(await heldIds(db)).toEqual([]);
+
+    state.online = true; state.cut = false;
+    w.adapter.readScopedKeyPage = real;
+    c.advance(HOUR);
+    await e.runPass();
+    expect((await heldIds(db)).length).toBe(700);
+    expect(await legVerdict(db, "orders")).toBe("yes");
+    // Resumed: page one was asked for once, ever.
+    expect(scopedWalkStarts(w)).toBe(1);
+    expect(await db.getMeta(stagingKey("orders"))).toBeUndefined();
+  });
+
+  test("offline before the first page: no read, no download slot spent, and not counted as a failure of the leg", async () => {
+    const db = await freshMirrorDb();
+    const w = world();
+    const c = clock(START);
+    const state = { online: false };
+    const e = engineFor(db, w, c, SHOP, { isOnline: () => state.online });
+    await e.applyLegScopes();
+    for (let i = 0; i < 6; i += 1) { await e.runSetup().catch(() => {}); c.advance(60_000); }
+    expect(w.calls.readScopedKeyPage.filter((x) => x.path === "orders" && x.limit > 1).length).toBe(0);
+    expect(e.legFailures().find((f) => f.leg === "orders")).toBeUndefined();
+    state.online = true;
+    await e.runSetup();
+    expect(await heldIds(db)).toEqual(shopIds(w.tree).sort());
+  });
+
+  test("an account that reads the whole node is not asked about the line (unchanged)", async () => {
+    const db = await freshMirrorDb();
+    const w = world({ bound: null });
+    const e = engineFor(db, w, clock(START), null, { isOnline: () => false });
+    await e.applyLegScopes();
+    await e.runSetup();
+    expect((await heldIds(db)).length).toBe(Object.keys(w.tree.orders).length);
+  });
+});
+
+describe("round five, the smaller things", () => {
+  test("refusal strikes must be CONSECUTIVE: refused, then a timeout, then refused again → still one strike, still served", async () => {
+    const { db, w, c, e } = await shopTablet();
+    const before = await snapshotOf(db);
+    const real = w.adapter.readScopedKeyPage;
+    w.rules.ordersBoundTo = "some-other-shop";
+    c.advance(25 * HOUR);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: false, why: "refused-unconfirmed" });
+    expect((await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`)).strikes).toBe(1);
+
+    w.rules.ordersBoundTo = SHOP;
+    w.adapter.readScopedKeyPage = async () => { throw new Error("timeout"); };
+    c.advance(HOUR + 1);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: false });
+    expect((await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`)).strikes).toBe(0);
+
+    w.adapter.readScopedKeyPage = real;
+    w.rules.ordersBoundTo = "some-other-shop";
+    c.advance(HOUR + 1);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: false, why: "refused-unconfirmed" });
+    expect(await snapshotOf(db)).toEqual(before);
+    expect(await legVerdict(db, "orders")).toBe("yes");
+  });
+
+  test("the account goes while the refusal is being CONFIRMED (during the probe) → nothing recorded", async () => {
+    const { db, w, c, e, account } = await shopTablet();
+    const before = await snapshotOf(db);
+    w.rules.ordersBoundTo = "some-other-shop";
+    c.advance(25 * HOUR); await e.runPass();                  // strike one
+    const real = w.adapter.readScopedKeyPage;
+    w.adapter.readScopedKeyPage = async (path, field, value, opts) => {
+      if (opts?.limit === 1) { account.shop = null; }         // the one-row probe: the account signs out under it
+      return real(path, field, value, opts);
+    };
+    c.advance(HOUR + 1);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: false, why: "scope-changed" });
+    expect(await snapshotOf(db)).toEqual(before);
+    expect((await db.getMeta(`${SETUP_META_PREFIX}orders`)).notPermitted).toBeUndefined();
+  });
+
+  test("local work that fails AFTER the pages arrived is a failed walk like any other: backed off, its slot remembered", async () => {
+    const { db, w, c, e } = await shopTablet();
+    const before = await heldIds(db);
+    const real = db.getAllKeys.bind(db);
+    let broke = 0;
+    db.getAllKeys = async (store, ...rest) => {
+      if (store === ORDERS.store && broke === 0) { broke += 1; throw Object.assign(new Error("the disk said no"), { name: "UnknownError" }); }
+      return real(store, ...rest);
+    };
+    c.advance(25 * HOUR);
+    const first = await e.runPass();
+    expect(first.rewalked?.[0]).toMatchObject({ ok: false, why: "UnknownError" });
+    const st = await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`);
+    expect(st.notBefore).toBeGreaterThan(c.now());
+    expect(Number.isFinite(st.failSlotAt)).toBe(true);
+    const walks = scopedWalkStarts(w);
+    c.advance(10 * 60_000);
+    expect((await e.runPass()).rewalked).toBeUndefined();     // not downloaded again a pass later
+    expect(scopedWalkStarts(w)).toBe(walks);
+    c.advance(HOUR);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: true });
+    expect(await heldIds(db)).toEqual(before);
+    expect(await db.getMeta(`${SCOPED_STATE_META_PREFIX}orders`)).toEqual({});   // an accepted swap clears the retry state
+  });
+
+  test("RECOVERY when the shop now has far fewer orders: unserved meanwhile, and two downloads that agree are believed", async () => {
+    const { db, w, c, e } = await shopTablet({ orders: book(300) });
+    w.rules.ordersBoundTo = "some-other-shop";
+    c.advance(25 * HOUR); await e.runPass();
+    c.advance(HOUR + 1); await e.runPass();
+    expect(await legVerdict(db, "orders")).not.toBe("yes");
+    for (let i = 101; i <= 300; i += 1) w.write(`orders/${String(i).padStart(4, "0")}`, null);   // 200 archived meanwhile
+    w.rules.ordersBoundTo = SHOP;
+    c.advance(6 * HOUR + 1);
+    expect((await e.runPass()).rewalked?.[0]).toMatchObject({ ok: true, restored: true });
+
+    c.advance(60_000); await e.runPass();                     // first recovery download: 100 where 300 are held
+    expect((await heldIds(db)).length).toBe(300);
+    expect(await legVerdict(db, "orders")).not.toBe("yes");   // …and not served on the old rows either
+    for (let i = 0; i < 4 && (await heldIds(db)).length !== 100; i += 1) { c.advance(HOUR + 1); await e.runPass(); }
+    expect((await heldIds(db)).length).toBe(100);
+    expect(await legVerdict(db, "orders")).toBe("yes");
+  });
+
+  test("…but two recovery downloads that DISAGREE are not believed", async () => {
+    const { db, w, c, e } = await shopTablet({ orders: book(300) });
+    w.rules.ordersBoundTo = "some-other-shop";
+    c.advance(25 * HOUR); await e.runPass();
+    c.advance(HOUR + 1); await e.runPass();
+    for (let i = 101; i <= 300; i += 1) w.write(`orders/${String(i).padStart(4, "0")}`, null);
+    w.rules.ordersBoundTo = SHOP;
+    c.advance(6 * HOUR + 1); await e.runPass();
+    c.advance(60_000); await e.runPass();
+    w.write("orders/0100", null);                             // 99 this time
+    c.advance(HOUR + 1); await e.runPass();
+    expect((await heldIds(db)).length).toBe(300);
+    expect(await legVerdict(db, "orders")).not.toBe("yes");
+  });
+
+  test("ANOTHER TAB'S FEED applies a change while this walk is reading: the swap does not put the older row back", async () => {
+    const { db, w, c, e } = await shopTablet({ ticking: true });
+    c.advance(31 * HOUR);
+    const real = w.adapter.readScopedKeyPage;
+    let done = false;
+    w.adapter.readScopedKeyPage = async (path, field, value, opts) => {
+      const page = await real(path, field, value, opts);      // this walk has read "002" as it WAS
+      if (!done && opts?.limit > 1) {
+        done = true;
+        // …then the order changes, one is added and one removed; the other
+        // tab's feed applies all three and moves the SHARED cursor past them.
+        change(w, "002", { id: "002", destShop: SHOP, status: "ready" }, c.now());
+        change(w, "NEW", { id: "NEW", destShop: SHOP, status: "placed" }, c.now());
+        change(w, "004", null, c.now());
+        const keys = Object.keys(w.tree[CHANGES_ROOT]).sort();
+        await db.setMeta(FEED_CURSOR_META, keys[keys.length - 1]);
+      }
+      return page;
+    };
+    const report = await e.runPass();
+    expect(report.rewalked?.[0]).toMatchObject({ ok: true, replayed: 3 });
+    expect((await db.get(ORDERS.store, "002")).status).toBe("ready");
+    expect(await heldIds(db)).toEqual(shopIds(w.tree).sort());
+    expect(await db.get(ORDERS.store, "004")).toBeUndefined();
+    const marker = await db.getMeta(`${SETUP_META_PREFIX}orders`);
+    expect(marker.rows).toBe((await heldIds(db)).length);
+    expect(await legVerdict(db, "orders")).toBe("yes");
+  });
+
+  test("a quiet walk replays nothing and costs one empty page of the change log", async () => {
+    const { w, c, e } = await shopTablet({ ticking: true });
+    c.advance(31 * HOUR);
+    const report = await e.runPass();
+    expect(report.rewalked?.[0]).toMatchObject({ ok: true });
+    expect(report.rewalked[0].replayed).toBeUndefined();
+    expect(w.calls.readScopedRow.length).toBe(0);
   });
 });

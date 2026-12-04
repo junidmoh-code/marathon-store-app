@@ -356,6 +356,10 @@ export async function startOfflineMirror({
     // Wake the screens whose nodes moved — and only those. (The change-fed
     // legs were woken in noteFeed, the moment the feed step ended.)
     for (const r of report.range) if (r.added > 0) bumpLegs([r.leg]);
+    // A re-walk that replaced a copy may have changed values only (no row
+    // added or removed), so it wakes its readers on its own account.
+    const rewalkedOk = (report.rewalked ?? []).filter((r) => r.ok && !r.restored).map((r) => r.leg);
+    if (rewalkedOk.length) bumpLegs(rewalkedOk);
 
     // The echo of this device's own writes is only worth keeping until the
     // feed brings the same fact back round. Dropping it the moment it does,
@@ -424,7 +428,13 @@ export async function startOfflineMirror({
     if (!offlineMirrorEnabled() || !consented) { runtime.stop(); return; }
     let ms = PASS_INTERVAL_MS;
     try {
+      const liveUid = () => (auth ? auth.currentUser?.uid ?? null : currentUser?.uid ?? null);
+      const uidBefore = liveUid();
       await ensureAccess();
+      // Scope resolution is abandoned when the account goes while it is being
+      // asked. A pass then would run for nobody (and a refusal it met would be
+      // recorded against whoever signs in next): skip it, and try again soon.
+      if (liveUid() !== uidBefore) { ms = PASS_BACKOFF_MS; return; }
       const report = await runOnePass();
       if (report.errors.length) ms = PASS_BACKOFF_MS;
     } catch (err) {
@@ -897,6 +907,7 @@ export async function startOfflineMirror({
     await refreshServing();
   }
   runtime.ensureAccess = ensureAccess;
+  runtime.tickOnce = tickOnce;
 
   // A copy taken by the old pager may be short and still be in the serving
   // hint from the last session. Retire it before anything trusts the hint.

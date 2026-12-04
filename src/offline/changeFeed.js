@@ -47,6 +47,7 @@ import { isCanonicalLocationId } from "./locationIds";
 import { pageEntries, maxKey, compareKeys } from "./rtdbOrder";
 import { noteTouched } from "./censusJournal";
 import { getLegHealth, healthKey, heldRows, claimLoweredBy } from "./health";
+import { MirrorWriteFencedError } from "./db";
 
 export const CHANGES_ROOT = "mirror_changes";
 export const COUNTS_ROOT = "mirror_counts";
@@ -233,11 +234,22 @@ export async function runChangeFeedPage({
   //              when the page began, on every read;
   //   screenRow  the last look at a value before it is written: a row that is
   //              not that shop's is answered as "not there" (null);
-  //   mayCommit  asked once, after every row is read and before anything is
+  //   mayCommit  asked once, after every row is read and before any ROW is
   //              written: false abandons the page with the cursor unmoved.
+  //              It is an early way out, not the lock —
+  //   writeGuard is the lock: the guard (db.js `fenced`) each leg's rows are
+  //              written under. It is checked INSIDE the transaction that
+  //              writes them, so a copy whose identity changed during any
+  //              await below receives nothing and the cursor does not move.
+  //
+  // A page abandoned either way may already have filed its journal note
+  // (noteTouched, below). That is the same case as any page that fails after
+  // the note — read again and counted twice, which only ever WIDENS a census
+  // allowance — and is why the note is written first.
   readRow = (leg, key) => adapter.readPath(rowPath(leg, key)),
   screenRow = (leg, value) => value,
   mayCommit = () => true,
+  writeGuard = () => null,
 }) {
   const cursor = (await db.getMeta(FEED_CURSOR_META)) ?? null;
   const nowMs = now();
@@ -330,8 +342,9 @@ export async function runChangeFeedPage({
       continue;
     }
     appliedRows.push(rows[i]);
-    const bucket = byStore.get(leg.store) ?? { records: [], deleteKeys: [], legs: new Set() };
+    const bucket = byStore.get(leg.store) ?? { records: [], deleteKeys: [], legs: new Set(), guard: null };
     bucket.legs.add(leg.name);
+    bucket.guard = bucket.guard ?? writeGuard(leg) ?? null;
     const k = storeKey(leg, key);
     if (value === null || value === undefined) {
       bucket.deleteKeys.push(k);
@@ -364,14 +377,23 @@ export async function runChangeFeedPage({
     // retried; if it rode the first, everything after a mid-page failure would
     // be skipped for ever.
     const isLast = i === stores.length - 1;
-    await db.putPage(store, bucket.records, {
-      deleteKeys: bucket.deleteKeys,
-      metaEntries: bucket.healthEntries,
-      ...(isLast ? {
-        cursorKey: FEED_CURSOR_META, cursorValue: lastKey,
-        isAfter: (next, prev) => prev === null || prev === undefined || compareKeys(next, prev) > 0,
-      } : {}),
-    });
+    try {
+      await db.putPage(store, bucket.records, {
+        deleteKeys: bucket.deleteKeys,
+        metaEntries: bucket.healthEntries,
+        guard: bucket.guard,
+        ...(isLast ? {
+          cursorKey: FEED_CURSOR_META, cursorValue: lastKey,
+          isAfter: (next, prev) => prev === null || prev === undefined || compareKeys(next, prev) > 0,
+        } : {}),
+      });
+    } catch (err) {
+      // The copy stopped being the one these rows were read for. Nothing of
+      // this store was written and the cursor (which rides the last store)
+      // has not moved: the page is read again, for whoever is signed in then.
+      if (err instanceof MirrorWriteFencedError) throw new FeedPageAbandonedError();
+      throw err;
+    }
     applied += bucket.records.length;
     deleted += bucket.deleteKeys.length;
   }

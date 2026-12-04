@@ -54,6 +54,49 @@ const ALL_STORES = Object.freeze([...DATA_STORES, "meta"]);
 const asError = (target, fallback) =>
   (target && target.error) || new Error(fallback);
 
+// ─── A WRITE THAT MAY ONLY LAND IF THE COPY IS STILL THE ONE IT WAS READ FOR ──
+//
+// A walk reads rows over many awaits and writes them at the end; a change-feed
+// page does the same in miniature. On a shared tablet the account — and with
+// it WHICH PART of /orders this device holds — can change during any of those
+// awaits. A check made before the write, however late, leaves a gap after it.
+//
+// So the check is made INSIDE the transaction that writes. `guard` names a
+// meta key and a test; the transaction reads that key first and, unless the
+// test passes, writes NOTHING and rejects with MirrorWriteFencedError. The
+// key is the copy's stored identity (sync.js LEG_SCOPE_META_PREFIX), which
+// applyLegScopes replaces in its own transaction — and IndexedDB runs
+// readwrite transactions over the same stores one at a time. A write that
+// lost the race therefore cannot land: either it committed before the
+// identity changed (and was then cleared with the rest of the old copy), or
+// it reads the new identity and aborts. (CodeRabbit, PR #1064.)
+export class MirrorWriteFencedError extends Error {
+  constructor(key) {
+    super(`offline mirror: a write was refused — "${key}" is no longer what the rows were read for`);
+    this.name = "MirrorWriteFencedError";
+    this.key = key;
+  }
+}
+
+function fenced(guard, write) {
+  if (!guard) return write;
+  return (s, tx) => new Promise((resolve, reject) => {
+    const read = s.meta.get(guard.key);
+    read.onerror = () => reject(read.error ?? new Error("mirror: could not read the write guard"));
+    read.onsuccess = () => {
+      let ok = false;
+      try { ok = guard.test(read.result) === true; } catch { ok = false; }
+      // Rejecting makes txnOn abort the transaction; nothing has been written.
+      if (!ok) { reject(new MirrorWriteFencedError(guard.key)); return; }
+      try {
+        const out = write(s, tx);
+        if (out && typeof out.then === "function") out.then(resolve, reject);
+        else resolve(out);
+      } catch (err) { reject(err); }
+    };
+  });
+}
+
 export function isQuotaError(err) {
   return !!err && (err.name === "QuotaExceededError" ||
     (typeof err.message === "string" && err.message.includes("QuotaExceeded")));
@@ -372,8 +415,8 @@ function wrap(initial, reopen = null) {
     // transaction. Writing them unconditionally would let the slower of two
     // racing tabs rewind a progress marker below the cursor that actually
     // stands, and a marker that disagrees with its cursor is worse than none.
-    putPage(storeName, records, { cursorKey, cursorValue, isAfter, metaEntries, deleteKeys = [] } = {}) {
-      return txn([storeName, "meta"], "readwrite", (s) => {
+    putPage(storeName, records, { cursorKey, cursorValue, isAfter, metaEntries, deleteKeys = [], guard = null } = {}) {
+      return txn([storeName, "meta"], "readwrite", fenced(guard, (s) => {
         for (const { key, value } of records) s[storeName].put(value, key);
         // A change feed carries DELETES as well as writes — a product removed
         // upstream must go locally, or the mirror answers from a record RTDB
@@ -394,7 +437,7 @@ function wrap(initial, reopen = null) {
           s.meta.put(cursorValue, cursorKey);
           putMeta();
         };
-      });
+      }));
     },
 
     // ── atomic snapshot swap (the setup download) ──
@@ -403,14 +446,14 @@ function wrap(initial, reopen = null) {
     // Returns how many rows the store HOLDS once the swap has landed, counted
     // inside the same transaction — so "the record says 4,945" and "the store
     // holds 4,945" are two independently established facts, not one restated.
-    replaceAll(storeName, records, metaEntries = {}, { deleteMetaKeys = [] } = {}) {
-      return txn([storeName, "meta"], "readwrite", (s) => {
+    replaceAll(storeName, records, metaEntries = {}, { deleteMetaKeys = [], guard = null } = {}) {
+      return txn([storeName, "meta"], "readwrite", fenced(guard, (s) => {
         s[storeName].clear();
         for (const { key, value } of records) s[storeName].put(value, key);
         for (const [k, v] of Object.entries(metaEntries)) s.meta.put(v, k);
         for (const k of deleteMetaKeys) s.meta.delete(k);
         return reqValue(s[storeName].count());
-      });
+      }));
     },
 
     // The `docs` store holds several legs at once, so one leg's snapshot swap
