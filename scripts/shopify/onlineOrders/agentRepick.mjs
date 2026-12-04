@@ -53,6 +53,11 @@ export const RELOCATE_BY = "jamie-relocate";
 // THE CHAIN MOVE (Junid, 24 Nov 2026 — chainMove.mjs): the poller itself raises the same request the moment a place
 // rejects a line, `by: "chain"`. On a line the packer marked Not here / Damaged it moves exactly as Jamie's relocate does.
 export const CHAIN_BY = "chain";
+// THE LAST CHECK (Junid, 4 Dec 2026, 13:15: "where a customer has paid and we have the goods, we ship"). The item came in again
+// after the customer was offered something else and before they answered: it is picked after all, instead of credited. Moves a
+// packer-marked line as Jamie's relocate does, and is the only request that may do so while Jamie waits for the customer's
+// answer. A customer who already chose, or a line with money, a decision or a conversation on it, is refused as always.
+export const LAST_CHECK_BY = "last-check";
 // ORDER FROM A NEARER PLACE (Junid, 3 Dec 2026 — nearerPlace.mjs). A line WAITING ON CENTRAL (routed there as the last
 // stop, Central has not tapped Found) may be moved to a place nearer the packing table that shows the size:
 //   by "nearer"        the poller itself, once per line, to the first such place in the chain's own order;
@@ -68,7 +73,7 @@ export const asksNearer = (req) => req?.by === NEARER_BY || req?.by === ORDER_BY
 /** The line waits on Central: routed there, not yet found by Central staff. PURE. */
 export const waitsOnCentral = (line) => line?.source?.locationId === CENTRAL_LOC && line.source.status === LINE_STATUS.DISPLAY;
 const RELOCATE_PHASES = new Set(["unavailable", "resolved", "done"]);
-const relocates = (req) => req?.by === RELOCATE_BY || req?.by === CHAIN_BY;
+const relocates = (req) => [RELOCATE_BY, CHAIN_BY, LAST_CHECK_BY].includes(req?.by);
 const isRelocate = (req, line) => relocates(req) && line?.source?.status === LINE_STATUS.UNAVAILABLE;
 
 const clean = (v) => JSON.parse(JSON.stringify(v ?? null));
@@ -116,7 +121,7 @@ export function repickBlocker({ line, req, enabled, order = null, i = Number(req
   if (line.escalationOverride && !line.escalationOverride.appliedAt) return "Junid's decision on this line is still being applied";
   if (["unavailable", "resolved"].includes(line.escalationOverride?.kind)) return `Junid decided this line (${line.escalationOverride.kind})`;
   const rec = order?.jimmyStatus && typeof order.jimmyStatus === "object" ? order.jimmyStatus[i] ?? order.jimmyStatus[String(i)] : null;
-  if (rec && CUSTOMER_STATES.has(String(rec.state)) && (!rec.pid || String(rec.pid) === String(line.pid))) return "Jamie is waiting on the customer about this line";
+  if (rec && !(req?.by === LAST_CHECK_BY && isRelocate(req, line)) && CUSTOMER_STATES.has(String(rec.state)) && (!rec.pid || String(rec.pid) === String(line.pid))) return "Jamie is waiting on the customer about this line";
   if (line.resolution?.money) return "money is recorded on this line";
   const outcome = line.resolution?.outcome?.kind;
   if (outcome && outcome !== "swap") return `the line was settled (${outcome})`;
