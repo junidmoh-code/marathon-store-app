@@ -16,14 +16,14 @@ const uncollected = { status: "collection-assigned", shipment_collected_date: nu
 const inTransit = { status: "collected", shipment_collected_date: "2026-12-04T15:05:23Z" };
 const delivered = { status: "delivered", shipment_collected_date: "2026-11-20T15:05:23Z" };
 
-async function run({ order = ORDER(), entry = { why: "cancelled on Shopify", at: NOW }, seen = uncollected, cancelFails = false, locked = false } = {}) {
-  const db = fakeDb({ config: { shipping: { live: true } }, online_orders: { 1: order }, online_orders_meta: { waybillStops: { 1: entry } } });
+async function run({ order = ORDER(), entry = { why: "cancelled on Shopify", at: NOW }, seen = uncollected, cancelFails = false, locked = false, mailFails = 0, more = {} } = {}) {
+  const db = fakeDb({ config: { shipping: { live: true } }, online_orders: { 1: order, ...more }, online_orders_meta: { waybillStops: { 1: entry, ...Object.fromEntries(Object.keys(more).map((k) => [k, entry])) } } });
   const cancelled = [], mails = [];
   const client = {
-    trackShipment: async () => ({ shipments: seen ? [seen] : [] }),
+    trackShipment: async (w) => { const s = typeof seen === "function" ? seen(w) : seen; return { shipments: s ? [s] : [] }; },
     cancelShipment: async (w) => { if (cancelFails) throw Object.assign(new Error("refused"), { status: 400 }); cancelled.push(w); return {}; },
   };
-  const tick = () => workStops({ db, get: async (p) => (await db.ref(p).get()).val(), path: PATH, client, now: NOW, send: async (m) => mails.push(m), lock: async () => (locked ? null : "t"), unlock: async () => {} });
+  const tick = () => workStops({ db, get: async (p) => (await db.ref(p).get()).val(), path: PATH, client, now: NOW, send: async (m) => { if (mailFails-- > 0) throw new Error("no mail"); mails.push(m); }, lock: async () => (locked ? null : "t"), unlock: async () => {} });
   await tick();
   return { db, cancelled, mails, tick, order: db.root.online_orders[1], queue: db.root.online_orders_meta.waybillStops };
 }
@@ -49,20 +49,37 @@ describe("workStops", () => {
     await r.tick();
     expect(r.mails).toHaveLength(1);
   });
-  it("delivered long ago (an ordinary refund): untouched", async () => {
+  it("delivered long ago (an ordinary refund): untouched, and not tracked again", async () => {
     const r = await run({ seen: delivered });
-    expect([r.cancelled, r.mails, r.order.courierHold]).toEqual([[], [], undefined]);
+    expect([r.cancelled, r.mails, r.order.courierHold, r.order.shipping.stop.state]).toEqual([[], [], undefined, "over"]);
   });
-  it("booked after the Shopify cancel was booked on purpose (#2771): untouched", async () => {
-    const r = await run({ entry: { why: "cancelled on Shopify", at: NOW, cancelledAt: NOW - 5000 } });
+  it("cancelled while its booking was still to come: held, so it is never booked", async () => {
+    const r = await run({ order: ORDER({ fulfilState: "pending", shipping: {} }) });
+    expect(r.order).toMatchObject({ fulfilState: "courier_hold", courierHold: { before: "pending" }, shipping: { stop: { state: "held" } } });
+  });
+  it("a split with one parcel collected: the other one is cancelled, and the email names only the collected one", async () => {
+    const r = await run({ order: ORDER({}, { shipments: [{ waybill: "A1" }, { waybill: "B2" }] }), seen: (w) => (w === "A1" ? inTransit : uncollected) });
+    expect(r.cancelled).toEqual(["B2"]);
+    expect(r.mails[0].text).toContain("A1");
+    expect(r.mails[0].text).not.toContain("B2");
+  });
+  it("sent again on purpose after a stop: left alone", async () => {
+    const r = await run({ order: ORDER({}, { stop: { state: "cancelled" } }) });
     expect([r.cancelled, r.order.courierHold, r.queue?.[1]]).toEqual([[], undefined, undefined]);
   });
-  it("Courier Guy gives no answer, or a booking is under way: asked again next tick", async () => {
-    for (const o of [{ seen: null }, { locked: true }]) {
-      const r = await run(o);
-      expect(r.cancelled).toEqual([]);
-      expect(r.queue[1]).toBeTruthy();
-    }
+  it("a booking under way (the ship lock is taken): asked again next tick", async () => {
+    const r = await run({ locked: true });
+    expect([r.cancelled, !!r.queue[1]]).toEqual([[], true]);
+  });
+  it("Courier Guy gives no answer: held at once, asked again next tick", async () => {
+    const r = await run({ seen: null });
+    expect([r.cancelled, r.queue[1].tries, r.order.fulfilState]).toEqual([[], 1, "courier_hold"]);
+  });
+  it("an email that fails is sent on the next tick, once, and never blocks the next order", async () => {
+    const r = await run({ seen: inTransit, mailFails: 1, more: { 2: ORDER({ orderNumber: 2 }) } });
+    expect(r.mails.map((m) => m.subject.split(":")[0])).toEqual(["#2"]);
+    await r.tick(); await r.tick();
+    expect(r.mails.map((m) => m.subject.split(":")[0])).toEqual(["#2", "#2275"]);
   });
   it("a cancel that keeps failing: the order stays held and Junid is emailed once, after the last try", async () => {
     const r = await run({ cancelFails: true });

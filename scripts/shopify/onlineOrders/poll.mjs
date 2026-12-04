@@ -579,12 +579,12 @@ async function cancelOrder(ctx, id, node) {
   const order = res.snapshot.val();
   // Already flagged on an earlier tick: that tick's second-parcel clean-up may have failed part-way, so it runs again
   // (idempotent: a cancelled record is left as it is) — CodeRabbit on #901.
-  if (!res.committed && order?.status === ORDER_STATUS.PACKED && order.cancelledAfterPack) { await stopParcel(ctx, id, order, node); await cancelReships(ctx, id, node); return; }
+  if (!res.committed && order?.status === ORDER_STATUS.PACKED && order.cancelledAfterPack) { await stopParcel(ctx, id, order); await cancelReships(ctx, id, node); return; }
   if (!res.committed || !order) return;
   if (order.status === ORDER_STATUS.PACKED) {
     ctx.summary.flagged++;
     log(`  ‼ ${orderLabel(order)}: cancelled on Shopify AFTER it was packed — flagged for Junid`);
-    await stopParcel(ctx, id, order, node);
+    await stopParcel(ctx, id, order);
     // Follow-ups only exist for packed orders: they, the chain and the
     // agent stop here (Sonnet review, PR #778).
     await syncHolds(ctx, id, order);
@@ -607,8 +607,9 @@ async function cancelOrder(ctx, id, node) {
 
 // Its courier booking is cancelled too, later in this tick (stopCancelled.mjs).
 const STOPS_PATH = `${META_PATH}/waybillStops`;
-async function stopParcel(ctx, id, order, node) {
-  if (order?.shipping?.waybill && !order.shipping.cancelledAt && !order.shipping.stop) await requestStop(ctx.db, STOPS_PATH, id, "cancelled on Shopify", ctx.now, Date.parse(node?.cancelledAt) || null);
+async function stopParcel(ctx, id, order) {
+  // With no waybill yet too: the hold then stops the booking that is still to come.
+  if (order && !order.shipping?.stop) await requestStop(ctx.db, STOPS_PATH, id, "cancelled on Shopify", ctx.now);
 }
 async function stopCancelledParcels(ctx) {
   const { db, get, now, log } = ctx;
@@ -627,7 +628,7 @@ async function cancelReships(ctx, id, node) {
     const st = await ctx.get(`${ONLINE_ORDERS_PATH}/${rid}/status`);
     if (st == null) break;
     if (HOLDING_STATUSES.includes(st)) await cancelOrder(ctx, rid, node);
-    else if (st === ORDER_STATUS.PACKED) await stopParcel(ctx, rid, await ctx.get(`${ONLINE_ORDERS_PATH}/${rid}`), node);
+    else if (st === ORDER_STATUS.PACKED) await stopParcel(ctx, rid, await ctx.get(`${ONLINE_ORDERS_PATH}/${rid}`));
   }
 }
 
