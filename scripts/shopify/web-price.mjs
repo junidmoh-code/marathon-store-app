@@ -139,6 +139,9 @@ const variants = check.rows.reduce((n, r) => n + r.before.filter((v) => v.id && 
 if (check.rows.length !== rows.length || variants !== rows.reduce((n, r) => n + r.variants.length, 0)) throw new Error(`rollback file ${back} did not read back complete: nothing written`);
 console.log(`rollback file: ${back} (${check.rows.length} products, ${variants} variants)`);
 
+// Stamped once, before the first raised price, so no order can be priced at one and read as an older one.
+const from = db.ref(`${WEB_UPLIFT_PATH}/_from`);
+if (!(await from.get()).val()) await from.set(await serverNowMs(db));
 await setUplift("_rule", rule);
 const rowOf = new Map(before.map((b) => [b.pid, b]));
 let changed = 0, failed = 0, done = 0;
@@ -154,9 +157,6 @@ await inBatches(todo, WIDTH, async (r) => {
   } catch (e) { failed++; console.error(`  ⚠ ${r.pid}: ${String(e?.message || e)}`); }
   if (++done % 200 === 0) console.log(`  … ${done}/${todo.length}`);
 });
-// Stamped once, after the prices are up: an order placed in between counts as an old one.
-const from = db.ref(`${WEB_UPLIFT_PATH}/_from`);
-if (!(await from.get()).val()) await from.set(await serverNowMs(db));
 const after = (await liveRows()).filter((r) => r.fixes.length);
 console.log(`\n${changed} product(s) re-priced on the website · ${failed} failed · ${after.length} still differ on a fresh read`);
 for (const r of after.slice(0, 20)) console.log(`  ${r.pid}: website R${r.variants[0].price}, want R${r.want}`);

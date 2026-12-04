@@ -351,8 +351,15 @@ export async function comparePrices(db, graphql, pids, { snapshot = null, rule =
     const uplift = await settleUplift(db, pid, { retailPrice: retail, stockPrice: trade }, { rule: live });
     const want = shopifyPriceFor({ retailPrice: retail }, uplift);
     const wantCompareAt = shopifyCompareAtFor({ retailPrice: retail }, { rrpDiscountPct });
+    let fixes = variants ? planPriceFix(want, variants, wantCompareAt) : [];
+    // A listing syncProductPrice never prices (merged away, or the app price looks wrong) is not a mismatch:
+    // counted, a few of them would hold up the backstop's cap for ever.
+    if (fixes.length) {
+      const read = (p) => val(db, p);
+      if (await read(`products/${pid}/mergedInto`) || await readPriceLooksWrong(read, pid)) fixes = [];
+    }
     return { pid, gid, retail, trade, webUplift, uplift, want, wantCompareAt, rrpDiscountPct: rrpDiscountPctOf({ rrpDiscountPct }),
-             variants, fixes: variants ? planPriceFix(want, variants, wantCompareAt) : [] };
+             variants, fixes };
   });
 }
 
