@@ -372,6 +372,8 @@ describe("round five: the runtime's smaller things", () => {
     const db = await freshMirrorDb();
     const w = world();
     const auth = { currentUser: h.authUser };
+    const { CONSENT_META } = await import("../bootstrap");
+    await db.setMeta(CONSENT_META, { at: T0, buildVersion: "test" });    // consented, scope not yet asked
     const rt = await startOfflineMirror({
       auth, storage: null, buildVersion: "test", now: () => T0,
       setTimeoutFn: () => 0, clearTimeoutFn: () => {},
