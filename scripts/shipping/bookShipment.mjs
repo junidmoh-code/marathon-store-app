@@ -242,7 +242,9 @@ export async function planShipment(order, { db, client, products = null, geocode
   const why = door.doorRefused ? { kind: "door_refused", reason: door.reason }
     : door.ok && highRisk(door.chosen?.rate) ? { kind: "high_risk", reason: "Courier Guy marks this address high risk" } : null;
   if (!why) return door;
-  const nearest = await planLockerDelivery({ order, key: keyOf(order), cfg, client, estimate: parcel, address, contact, ref, liveBlockers: liveBlockers.filter((b) => b !== "no standard box fits"), ...(geocoder ? { geocoder } : {}) });
+  // A refused door has no price: not asked for again.
+  const lockerCfg = door.doorRefused ? { ...cfg, locker: { ...cfg.locker, doorQuote: false } } : cfg;
+  const nearest = await planLockerDelivery({ order, key: keyOf(order), cfg: lockerCfg, client, estimate: parcel, address, contact, ref, liveBlockers: liveBlockers.filter((b) => b !== "no standard box fits"), ...(geocoder ? { geocoder } : {}) });
   if (!nearest.ok || lockerGate(order, nearest.locker, cfg)) return door;
   return { ...nearest, lockerFallback: why };
 
