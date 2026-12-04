@@ -6,6 +6,7 @@
 // so they stay as they were; functions/test/studio-baseline.test.mjs pins the
 // prompt they build. New rules go in prompt.mjs (layers), never here.
 import sharp from "sharp";
+import { finishForFrame } from "../../lib/frame-headroom.mjs";
 import crypto from "node:crypto";
 
 // ── plates.mjs ──────────────────────────────────────────────────────────────
@@ -188,6 +189,34 @@ export async function toMaster(buf, { width, height }) {
   let w = m.width, h = Math.round(m.width / r);
   if (h > m.height) { h = m.height; w = Math.round(m.height * r); }
   return sharp(buf).resize(w, h, { fit: "cover", position: "centre" }).jpeg({ quality: MASTER_JPEG_QUALITY, chromaSubsampling: "4:4:4" }).toBuffer();
+}
+
+/**
+ * THE MASTER, READY FOR THE GROUP FRAME (Junid, 1 Dec 2026): toMaster's crop (the model's full resolution, centred,
+ * never stretched), then frame-headroom.mjs's finish — the product kept out of the bottom safe area (the background
+ * extended locally when it reaches in; no second model call) and the shared crisp enhancement — as ONE JPEG q92
+ * 4:4:4 at the same size. outline: the product outline (lib/product-outline.cjs); plate: the background plate the
+ * photo was made on (tells the stand from the product). If the finish fails, toMaster's own master is returned —
+ * the paid photo is never lost. → { buffer, headroom }
+ */
+// How long the whole frame finish may take on one photo (2 Dec 2026: at Gemini's 4K it once took 8–9 minutes and
+// every Generate ran into the function's limit). Past it the plain master is kept and the reason is recorded.
+export const FRAME_FINISH_LIMIT_MS = 90_000;
+export async function toFramedMaster(buf, { width, height }, { outline = null, plate = null, log = () => {}, limitMs = FRAME_FINISH_LIMIT_MS, finish = finishForFrame } = {}) {
+  const m = await sharp(buf).metadata();
+  const r = width / height;
+  let w = m.width, h = Math.round(m.width / r);
+  if (h > m.height) { h = m.height; w = Math.round(m.height * r); }
+  try {
+    const cut = await sharp(buf).resize(w, h, { fit: "cover", position: "centre" }).removeAlpha().png({ compressionLevel: 1 }).toBuffer();
+    let timer;
+    const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`the frame finish took more than ${Math.round(limitMs / 1000)}s`)), limitMs); });
+    const done = await Promise.race([finish(cut, { outline, plate, quality: MASTER_JPEG_QUALITY, log }), late]).finally(() => clearTimeout(timer));
+    return { buffer: done.buffer, headroom: done.headroom };
+  } catch (e) {
+    log(`frame finish failed (${String(e?.message ?? e).slice(0, 100)}) — the plain master is kept`);
+    return { buffer: await toMaster(buf, { width, height }), headroom: { checked: false, why: `the finish failed (${String(e?.message ?? e).slice(0, 80)})`, crisp: false } };
+  }
 }
 
 export const forModel = (buf, edge = 2048) => sharp(buf).rotate().resize(edge, edge, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 92 }).toBuffer();

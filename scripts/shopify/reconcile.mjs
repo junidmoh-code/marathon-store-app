@@ -51,6 +51,7 @@ import { createRequire } from "module";
 import { graphql } from "./client.mjs";
 import { encodeSizeKey, stockSizeKey, assertSafeSegment } from "../../src/utils/sizeKey.js";
 import { isPriceRecord } from "../../src/utils/productCategory.js";
+import { readPriceLooksWrong } from "../../functions/lib/price-sanity.mjs";
 import { sortSizes, displaySizeName, findSizeCollisions } from "./sizeOrder.mjs";
 import { cleanTitleFor, isTriggerFree, triggersInText } from "../../src/utils/shopifyTriggers.js";
 import {
@@ -106,14 +107,15 @@ const sweepSearchIndex = (...a) => (IS_MARATHON ? sweepSearchIndexRaw(...a) : Pr
 // its storefront quantity in step with the shops. Without it the shop was
 // offering 220 variants it had none of. See inventorySync.mjs.
 import { sweepDirty as sweepInventoryDirty, sweepBacklog as sweepInventoryBacklog, syncProduct as syncInventoryProduct, isListedOnShopify, HEALTH_PATH, locationNames as inventoryLocationNames, reservedBySize, releasedBySize, onlineHoldAdjustment, withoutForeignHolds } from "./inventorySync.mjs";
-import { pickableTree, readCellHolds, readPickableRules, readPipeline } from "./pickableStock.mjs";
+import { pickableTree, routableFor, readCellHolds, readPickableRules, readPipeline } from "./pickableStock.mjs";
+import { productIsFootwear } from "../../src/utils/footwearLine.js";
 import { sweepMovements } from "./movementSync.mjs";
 // PRICE. The app owns it; this module is the only place that decides the
 // number Shopify shows (retail, never the trade price), drains the
 // shopifyPriceDirty markers every tick, and runs the price backstop on its own
 // cadence. See priceSync.mjs.
 import {
-  shopifyPriceFor, shopifyCompareAtFor, markPriceDirtyIfRrpMoved, sweepPriceDirty, sweepPriceBackstop, PRICE_BACKSTOP_INTERVAL_MS,
+  shopifyPriceFor, settleUplift, shopifyCompareAtFor, markPriceDirtyIfRrpMoved, sweepPriceDirty, sweepPriceBackstop, PRICE_BACKSTOP_INTERVAL_MS,
 } from "./priceSync.mjs";
 import { sweepReviewStock, REVIEW_DIRTY_PATH } from "./reviewStock.mjs";
 import { metaReadyFirstPhoto } from "./metaReadyCreate.mjs";
@@ -794,6 +796,10 @@ for (const { pid, want } of capped) {
     const product = (await db.ref(`products/${pid}`).get()).val();
     if (!product) { await refuse(pid, "no /products record"); continue; }
     if (product.mergedInto) { await refuse(pid, `record merged into ${product.mergedInto} — publish the survivor`); continue; }
+    // A price that looks wrong WAITS, it is not refused (a refusal needs a person to publish again): the intent stays,
+    // the product is looked at again every tick and goes live by itself once the price is fixed.
+    const wrongPrice = await readPriceLooksWrong(async (p) => (await db.ref(p).get()).val(), pid, product);
+    if (wrongPrice) { console.error(`  ⏸ ${pid} WAITS: ${wrongPrice}`); results.push({ pid, ok: false, waiting: true, why: wrongPrice }); continue; }
     // CONCRETE: only a product Junid marked listOnConcrete may go on the
     // Concrete store. Checked here, at apply time, for the same reason as the
     // price-record refusal below — an intent written any other way must not
@@ -1034,7 +1040,7 @@ for (const { pid, want } of capped) {
         await refuse(pid, "another listing on the shop already carries this exact title. A new name has been asked for automatically; it will appear under Suggested names when it is ready.");
         continue;
       }
-      const price = shopifyPriceFor(product);
+      const price = shopifyPriceFor(product, await settleUplift(db, pid, product, { commit: true }));
       // The struck-through RRP, derived from the same price (priceSync.mjs).
       const compareAtPrice = shopifyCompareAtFor(product, fresh);
       const created = await graphql(
@@ -1121,7 +1127,7 @@ for (const { pid, want } of capped) {
       // The create path prices every variant at creation; the mapped path must
       // push the CURRENT retailPrice too — a price correction made while the
       // product sat OFF would otherwise go live stale.
-      const priceNow = shopifyPriceFor(product);
+      const priceNow = shopifyPriceFor(product, await settleUplift(db, pid, product, { commit: true }));
       const compareAtNow = shopifyCompareAtFor(product, fresh);
       const priced = await graphql(
         `mutation ($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
@@ -1320,7 +1326,9 @@ for (const { pid, want } of capped) {
     // since (pickableStock.mjs) — the same subtraction desiredFor makes.
     const pickGet = (p) => db.ref(p).get().then((x) => x.val());
     const pickRules = await readPickableRules(pickGet);
-    const { tree: pickable } = pickableTree(tree, pid, await readCellHolds(pickGet, pid), pickRules, await serverNowMs(db), await readPipeline(pickGet, pid, pickRules));
+    const { tree: held } = pickableTree(tree, pid, await readCellHolds(pickGet, pid), pickRules, await serverNowMs(db), await readPipeline(pickGet, pid, pickRules));
+    // …and shelves no website order can be routed to (pickableStock.mjs routableFor, 30 Nov 2026) — the same helper desiredFor uses.
+    const { tree: pickable } = await routableFor(pickGet, held, pid, pickRules, productIsFootwear);
     const totals = withoutForeignHolds(networkTotals(pickable, pid, sizes), holdsNode, pendingForeign);
     const heldBySize = reservedBySize(holdsNode);
     const releasedHeld = releasedBySize(holdsNode);
@@ -2060,5 +2068,5 @@ console.log("\n══ RECONCILE REPORT ══");
 for (const r of results) {
   console.log(r.ok ? `✓ ${r.pid}: ${r.note}` : `✗ ${r.pid}: ${r.why}`);
 }
-const failed = results.filter((r) => !r.ok).length;
+const failed = results.filter((r) => !r.ok && !r.waiting).length; // waiting on a price fix is not a failed tick
 process.exit(failed ? 1 : 0);

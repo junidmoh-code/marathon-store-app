@@ -9,6 +9,12 @@ import * as view from "./newArrivalsView";
 import { REJECT_CHIPS } from "./newArrivalsView";
 import { AMBER, RED } from "../stock/ui";
 import { streamCallable, sseSplit } from "./studioStream";
+// Every Generate asks Marathon or Concrete first (src/components/shared/LookAsk.jsx).
+// The stage sheet at the tap (Junid, 2 Dec 2026): the house style inside its Gemini row, then Generate.
+const pickLook = async (tree, look = "marathon") => {
+  if (look !== "marathon") await act(async () => { tree.root.findByProps({ "data-testid": `stage-style-${look}` }).props.onClick(); });
+  await act(async () => { tree.root.findByProps({ "data-testid": "stage-go" }).props.onClick(); });
+};
 
 const P = (i) => `p17899999${String(i).padStart(5, "0")}`;
 const GEN = (id, at, over = {}) => ({ url: `https://x/${id}.jpg`, path: `p/${id}.jpg`, at, code: `G-00${at}`, costZar: 2.5, method: "full", ...over });
@@ -127,6 +133,7 @@ describe("Generate: live on the card", () => {
     const api = fakeApi([bare(1), bare(2)], { generate: vi.fn((pid, opts) => { onEvent = opts.onEvent; return d.promise; }) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     // No choice of its own: no method is sent — the function uses its default, Full Gemini.
     expect(api.generate).toHaveBeenCalledWith(P(1), expect.objectContaining({ method: null }));
     let c = card(tree, P(1));
@@ -159,7 +166,9 @@ describe("Generate: live on the card", () => {
     const api = fakeApi([bare(1), bare(2)], { generate: vi.fn(() => new Promise(() => {})) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await tap(btn(card(tree, P(2)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     expect(api.generate).toHaveBeenCalledTimes(2);
     expect(byId(tree.root, "live-tile")).toHaveLength(2);
     await act(async () => { card(tree, P(1)).findAll((n) => n.type === "button").find((b) => label(b) === "Generating…").props.onClick(); });
@@ -170,6 +179,7 @@ describe("Generate: live on the card", () => {
     const api = fakeApi([withPhoto(1)], { generate: vi.fn(async () => { throw refusal("No photo — the photo service is busy — tap Generate again.", "UNAVAILABLE"); }) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Regenerate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await settle(() => {});
     expect(lastToast(tree)).toBe("Item 1: No photo — the photo service is busy — tap Generate again.");
     const c = card(tree, P(1));
@@ -198,6 +208,7 @@ describe("Generate: live on the card", () => {
     expect(api.method).toHaveBeenLastCalledWith(P(1), null, "openai");
     await settle(() => {});
     await tap(btn(card(tree, P(1)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     expect(api.generate).toHaveBeenCalledWith(P(1), expect.objectContaining({ method: "full", provider: "openai" }));
   });
 
@@ -214,6 +225,7 @@ describe("Generate: live on the card", () => {
     const api = fakeApi([bare(1)], { generate: vi.fn(() => new Promise(() => {})) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     expect(api.generate).toHaveBeenCalledWith(P(1), expect.objectContaining({ method: null, provider: null }));
   });
 
@@ -700,12 +712,14 @@ describe("taps that overlap, answers that never come, lists that change", () => 
     const api = fakeApi([bare(1)], { generate: vi.fn(async () => { throw refusal("Can't generate — it is skipped, not on the New tab.", "FAILED_PRECONDITION"); }) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await settle(() => {}); await settle(() => {});
     expect(lastToast(tree)).toBe("Item 1: Can't generate — it is skipped, not on the New tab.");
     expect(api.list).toHaveBeenCalledTimes(2);
     const busy = fakeApi([bare(1)], { generate: vi.fn(async () => { throw refusal("No photo — the photo service is busy — tap Generate again.", "UNAVAILABLE"); }) });
     const tree2 = await render(busy);
     await tap(btn(card(tree2, P(1)), "Generate"));
+    await pickLook(tree2); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await settle(() => {}); await settle(() => {});
     expect(busy.list).toHaveBeenCalledTimes(1);
   });
@@ -747,6 +761,7 @@ describe("taps that overlap, answers that never come, lists that change", () => 
     const api = fakeApi([withPhoto(1)], { generate: vi.fn(() => new Promise(() => {})) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Regenerate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await act(async () => { input(tree, P(1), "Retail price (R)").props.onChange({ target: { value: "450" } }); });
     await tap(btn(card(tree, P(1)), "Save"));
     await settle(() => {});
@@ -758,6 +773,7 @@ describe("taps that overlap, answers that never come, lists that change", () => 
     const api = fakeApi([withPhoto(1)], { generate: vi.fn(() => new Promise(() => {})) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Regenerate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     const strip = byId(card(tree, P(1)), "earlier-generations")[0];
     expect(strip.findAll((n) => n.type === "img").map((i) => i.props.src)).toEqual(["https://x/g2.jpg", "https://x/g1.jpg"]);
     expect(byId(strip, "love").every((b) => b.props.disabled)).toBe(true);
@@ -770,6 +786,7 @@ describe("taps that overlap, answers that never come, lists that change", () => 
     const api = fakeApi([bare(1)], { generate: vi.fn(async (pid) => ({ ok: true, pid, addedOnly: true, item: { pid, status: "skipped" } })) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await settle(() => {}); await settle(() => {});
     expect(text(tree)).toContain("Item 1: The photo was made, but this item had moved on — it is kept in its history.");
     expect(api.list).toHaveBeenCalledTimes(2);
@@ -779,6 +796,7 @@ describe("taps that overlap, answers that never come, lists that change", () => 
     const api = fakeApi([bare(1)], { generate: vi.fn(async () => { throw new TypeError("Load failed"); }) });
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Generate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await settle(() => {}); await settle(() => {});
     expect(text(tree)).toContain("Item 1: The connection dropped while the photo was being made — it may still arrive. The list is being refreshed.");
     expect(api.list).toHaveBeenCalledTimes(2);
@@ -799,6 +817,7 @@ describe("taps that overlap, answers that never come, lists that change", () => 
     await act(async () => { input(tree, P(1), "Stock price (R)").props.onChange({ target: { value: "" } }); });
     expect(btn(card(tree, P(1)), "Save").props.disabled).toBe(true);
     await tap(btn(card(tree, P(1)), "Regenerate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     expect(api.generate).toHaveBeenCalledWith(P(1), expect.objectContaining({ method: "split" }));
   });
 
@@ -931,7 +950,7 @@ describe("the card's own state helpers", () => {
     l = view.foldLive(l, { type: "draft", url: "u1" });
     l = view.foldLive(l, { type: "draft", url: "u1" });
     l = view.foldLive(l, { type: "bogus" });
-    expect(l).toEqual({ status: "Gemini is drawing…", thoughts: "ab", drafts: ["u1"], startedAt: 5, engine: "Gemini" });
+    expect(l).toEqual({ status: "Gemini is drawing…", thoughts: "ab", drafts: ["u1"], stages: [], startedAt: 5, engine: "Gemini" });
     expect(view.foldLive(view.liveStart(5, "OpenAI"), { type: "draft", url: "u1" }).status).toBe("OpenAI is drawing…");
     expect(view.foldLive(l, { type: "status", text: "Finishing the photo…" }).status).toBe("Finishing the photo…");
   });
@@ -1091,6 +1110,7 @@ describe("the Original shown is the product's current photo — never the item's
     await settle(() => {});
     expect(originalSrc(tree, P(1))).toBe(NEW);
     await tap(btn(card(tree, P(1)), "Regenerate"));
+    await pickLook(tree); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await settle(() => {}); await settle(() => {});
     expect(originalSrc(tree, P(1))).toBe(NEW);
     expect(byId(card(tree, P(1)), "main-photo")[0].findAll((n) => n.type === "img")[0].props.src).toBe("https://x/g9.jpg");
@@ -1224,5 +1244,169 @@ describe("the live card (19 Nov 2026): dates, Use current photo, Approved tab, P
     expect(cards(tree)).toEqual([]);
     // The counts move from Approved (not New) to New.
     expect(tabLabels(tree)).toEqual(["New 1", "Approved 0", "Done 0"]);
+  });
+});
+
+// ─── THE STAGE PIPELINE on the card (Junid, 2 Dec 2026) ──────────────────────
+describe("the stage pipeline on the New Arrivals card", () => {
+  const stagesApi = (over = {}) => ({ local: () => ({ v: 1, stages: [{ stage: "gemini", enabled: true, options: {} }, { stage: "ironing", enabled: false, options: {} }, { stage: "ghost", enabled: false, options: {} }] }), status: vi.fn(async () => ({ connected: true, modes: { trial: true, live: true }, config: null })), save: vi.fn((c) => c), ...over });
+  const order = (p) => p.stages.filter((s) => s.enabled).map((s) => s.stage);
+
+  it("Generate opens the stage sheet (not the old chooser); Gemini alone sends today's pipeline", async () => {
+    const api = fakeApi([bare(1)], { stages: stagesApi() });
+    const tree = await render(api);
+    await tap(btn(card(tree, P(1)), "Generate"));
+    expect(byId(tree.root, "stage-ask")).toHaveLength(1);
+    expect(byId(tree.root, "look-ask")).toHaveLength(0);
+    expect(api.generate).not.toHaveBeenCalled(); // nothing is generated until Generate on the sheet
+    await pickLook(tree);
+    const opts = api.generate.mock.calls[0][1];
+    expect(opts.look).toBe("marathon");
+    expect(order(opts.pipeline)).toEqual(["gemini"]);
+    expect(api.stages.save).not.toHaveBeenCalled(); // nothing is remembered between sheets (3 Dec 2026)
+  });
+
+  it("the order set on the sheet is the pipeline that is sent: Ironing → Gemini", async () => {
+    const api = fakeApi([bare(1)], { stages: stagesApi() });
+    const tree = await render(api);
+    await tap(btn(card(tree, P(1)), "Generate"));
+    // The tiles: Gemini off, Ironing on (1), Gemini on again (2).
+    await tap(byId(tree.root, "stage-tile-gemini")[0]);
+    await tap(byId(tree.root, "stage-tile-ironing")[0]);
+    await tap(byId(tree.root, "stage-tile-gemini")[0]);
+    await pickLook(tree);
+    expect(order(api.generate.mock.calls[0][1].pipeline)).toEqual(["ironing", "gemini"]);
+  });
+
+  it("Cancel on the sheet generates nothing", async () => {
+    const api = fakeApi([bare(1)], { stages: stagesApi() });
+    const tree = await render(api);
+    await tap(btn(card(tree, P(1)), "Generate"));
+    await tap(byId(tree.root, "stage-cancel")[0]);
+    expect(api.generate).not.toHaveBeenCalled();
+    expect(byId(tree.root, "stage-ask")).toHaveLength(0);
+  });
+
+  it("with no Photoroom key the sheet still generates with Gemini alone", async () => {
+    const api = fakeApi([bare(1)], { stages: stagesApi({ status: vi.fn(async () => ({ connected: false, modes: { trial: false, live: false }, config: null })) }) });
+    const tree = await render(api);
+    await tap(btn(card(tree, P(1)), "Generate"));
+    expect(label(byId(tree.root, "stage-hint-ironing")[0])).toBe("Not connected");
+    await pickLook(tree);
+    expect(order(api.generate.mock.calls[0][1].pipeline)).toEqual(["gemini"]);
+  });
+
+  it("a photo made by a chain shows the final photo and a strip of every stage's photo, labelled by stage", async () => {
+    const chained = withPhoto(1);
+    const id = chained.currentGen;
+    chained.generations[id] = { ...chained.generations[id], pipeline: "Ironing → Gemini → Ghost", stages: [
+      { stage: "ironing", ok: true, ms: 9000, url: "https://x/s1.jpg" }, { stage: "gemini", ok: true, ms: 40000, url: "https://x/s2.jpg" }, { stage: "ghost", ok: true, ms: 12000, url: chained.generations[id].url },
+    ] };
+    const tree = await render(fakeApi([chained, withPhoto(2)]));
+    const strip = byId(card(tree, P(1)), "gen-stages")[0];
+    expect(strip.findAll((n) => n.type === "a").map((a) => [a.props["data-stage"], a.props.href])).toEqual([["ironing", "https://x/s1.jpg"], ["gemini", "https://x/s2.jpg"], ["ghost", chained.generations[id].url]]);
+    expect(JSON.stringify(tree.toJSON())).toContain("Stages: Ironing → Gemini → Ghost");
+    expect(strip.findAll((n) => n.type === "img").map((i) => i.props.alt)).toEqual(["After Ironing", "After Gemini", "After Ghost"]);
+    // The main photo is still the generation's own (the final stage's) — Approve applies only that.
+    expect(byId(card(tree, P(1)), "main-photo")[0].findAll((n) => n.type === "img")[0].props.src).toBe(chained.generations[id].url);
+    // A Gemini-alone photo has no strip.
+    expect(byId(card(tree, P(2)), "gen-stages")).toHaveLength(0);
+  });
+
+  it("while a chain works, each finished stage's photo joins the card", async () => {
+    const d = deferred();
+    let onEvent;
+    const api = fakeApi([bare(1)], { stages: stagesApi(), generate: vi.fn((pid, opts) => { onEvent = opts.onEvent; return d.promise; }) });
+    const tree = await render(api);
+    await tap(btn(card(tree, P(1)), "Generate"));
+    await pickLook(tree);
+    expect(byId(card(tree, P(1)), "live-stages")).toHaveLength(0);
+    await act(async () => { onEvent({ type: "status", text: "Stage 2 of 2 — Gemini…" }); onEvent({ type: "stage", index: 0, total: 2, stage: "ironing", url: "https://x/s1.jpg" }); });
+    const strip = byId(card(tree, P(1)), "live-stages")[0];
+    expect(strip.findAll((n) => n.type === "a").map((a) => a.props["data-stage"])).toEqual(["ironing"]);
+    expect(label(byId(card(tree, P(1)), "live-status")[0])).toBe("Stage 2 of 2 — Gemini…");
+    await act(async () => { d.resolve({ ok: true, pid: P(1), seconds: 50, costZar: 4.5, item: {} }); });
+  });
+
+  it("a chain that failed half-way: the stage's own error, and what it had made is still there to view — never as the item's photo", async () => {
+    const failed = bare(1, { lastAttempt: { at: 50, failed: true, reason: "Ghost mannequin failed: Photoroom had a fault (500) twice — tap Generate again", stages: [
+      { stage: "gemini", ok: true, ms: 40000, url: "https://x/s1.jpg" }, { stage: "ghost", ok: false, ms: 900, error: "Photoroom 500" },
+    ] } });
+    const tree = await render(fakeApi([failed]));
+    const c = card(tree, P(1));
+    const strip = byId(c, "failed-stages")[0];
+    expect(strip.findAll((n) => n.type === "a").map((a) => [a.props["data-stage"], a.props.href])).toEqual([["gemini", "https://x/s1.jpg"]]);
+    expect(JSON.stringify(tree.toJSON())).toContain("Ghost mannequin failed: Photoroom had a fault (500) twice");
+    expect(btn(c, "Approve")).toBeUndefined(); // nothing to approve: the failed chain's photo is not the item's
+    expect(view.failedStagesOf(failed).photos).toHaveLength(1);
+    // Once a newer photo has landed the failed chain's strip is gone.
+    const later = withPhoto(1, { lastAttempt: failed.lastAttempt });
+    later.generations[later.currentGen].at = 60;
+    expect(view.failedStagesOf(later)).toBe(null);
+    expect(view.stageStripOf({ stages: [{ stage: "gemini", url: "u" }] })).toEqual([]);
+    expect(view.madeTag({ provider: "photoroom", method: "full" })).toBe("Photoroom");
+  });
+});
+
+describe("review fixes (PR #1056)", () => {
+  it("a server that ignored the chain (older than the pipeline) is said so — never passed off as the chain", async () => {
+    const stages = { local: () => ({ v: 1, stages: [{ stage: "gemini", enabled: true, options: {} }, { stage: "ironing", enabled: false, options: {} }, { stage: "ghost", enabled: false, options: {} }] }), status: vi.fn(async () => ({ connected: true, modes: { trial: true, live: true }, config: null })), save: vi.fn((c) => c) };
+    const api = fakeApi([bare(1)], { stages }); // the fake answers with no `ran`
+    const tree = await render(api);
+    await tap(btn(card(tree, P(1)), "Generate"));
+    await tap(byId(tree.root, "stage-tile-ironing")[0]);
+    await pickLook(tree);
+    await act(async () => {});
+    expect(JSON.stringify(tree.toJSON())).toContain("Only Gemini ran");
+  });
+});
+
+describe("a photo made on the Trial key is a photo like any other (Junid, 3 Dec 2026 — the 2 Dec lock is reversed)", () => {
+  // As the four trial runs of 3 Dec were stored: on the item's generations, never made its photo.
+  const trialItem = () => bare(1, { generations: { gT: { url: "https://x/trial.jpg", at: 900, code: "G-0441", costZar: 46.43, trial: true, photoroomMode: "trial", pipeline: "Ironing → Gemini", stages: [{ stage: "ironing", ok: true, url: "https://x/s1.jpg" }, { stage: "gemini", ok: true, url: "https://x/trial.jpg" }] } } });
+  it("an EARLIER trial photo is on the card with the others: its thumbnail, what it cost, 'Use this one', every stage's photo — and no trial badge", async () => {
+    const tree = await render(fakeApi([trialItem()]));
+    const json = JSON.stringify(tree.toJSON());
+    expect(byId(tree.root, "trial-badge")).toHaveLength(0);
+    expect(byId(tree.root, "trial-results")).toHaveLength(0);
+    expect(json).not.toMatch(/not for use|Can't be used/);
+    expect(byId(tree.root, "gen-thumb")).toHaveLength(1);
+    expect(label(byId(tree.root, "gen-cost")[0])).toMatch(/Ironing → Gemini · .*R46\.43/);
+    expect(json).toContain("Use this one");
+    const stages = byId(tree.root, "earlier-stages");
+    expect(stages).toHaveLength(1);
+    expect(stages[0].findAllByType("img").map((n) => n.props.src)).toEqual(["https://x/s1.jpg", "https://x/trial.jpg"]);
+  });
+  it("EVERY thumbnail opens the full-screen viewer, which goes through every photo of that generation", async () => {
+    const tree = await render(fakeApi([trialItem()]));
+    expect(byId(tree.root, "photo-viewer")).toHaveLength(0);
+    await tap(byId(tree.root, "gen-thumb")[0]);
+    expect(byId(tree.root, "photo-viewer")).toHaveLength(1);
+    // The photo itself first (the final), then round to the stage before it.
+    expect(byId(tree.root, "photo-viewer-image")[0].props.src).toBe("https://x/trial.jpg");
+    expect(label(byId(tree.root, "photo-viewer-label")[0])).toMatch(/G-0441 · 2\. Gemini · final · 2 of 2/);
+    await tap(byId(tree.root, "photo-viewer-next")[0]);
+    expect(byId(tree.root, "photo-viewer-image")[0].props.src).toBe("https://x/s1.jpg");
+    expect(label(byId(tree.root, "photo-viewer-label")[0])).toMatch(/1\. Ironing · 1 of 2/);
+    await tap(byId(tree.root, "photo-viewer-prev")[0]);
+    expect(byId(tree.root, "photo-viewer-image")[0].props.src).toBe("https://x/trial.jpg");
+    await tap(byId(tree.root, "photo-viewer-close")[0]);
+    expect(byId(tree.root, "photo-viewer")).toHaveLength(0);
+    // A stage's own thumbnail opens the viewer AT that stage.
+    const first = byId(tree.root, "earlier-stages")[0].findAllByType("a")[0];
+    await act(async () => { first.props.onClick({ preventDefault() {} }); });
+    expect(byId(tree.root, "photo-viewer-image")[0].props.src).toBe("https://x/s1.jpg");
+  });
+  it("it can be picked and loved like any photo; one stored before 3 Dec is not shown big until he picks it", () => {
+    const item = trialItem();
+    const gen = view.generationsOf(item)[0];
+    expect(view.isTrial(gen)).toBe(false);
+    expect(view.canPick(item, gen)).toBe(true);
+    expect(view.canLove("new", gen)).toBe(true);
+    expect(view.currentGenId(item)).toBe(null);
+    // Once it IS the item's photo (picked, or made after 3 Dec) it is the one shown big.
+    expect(view.currentGenId({ ...item, currentGen: "gT" })).toBe("gT");
+    expect(view.viewerPhotosOf(gen).map((p) => p.url)).toEqual(["https://x/s1.jpg", "https://x/trial.jpg"]);
+    expect(view.viewerPhotosOf({ url: "https://x/a.jpg" })).toEqual([{ url: "https://x/a.jpg", label: "Final photo" }]);
   });
 });

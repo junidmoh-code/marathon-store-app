@@ -8,7 +8,7 @@
 //
 //   1. the line becomes the new product, routed by the app's own route against
 //      FREE stock (live units minus other web orders' holds and this order's
-//      other lines): footwear → hub1, hub2 (pick); anything else → Marathon PE,
+//      other lines): footwear → the hubs (pick), then the shops' strips (display; 1 Dec 2026); anything else → Marathon PE,
 //      Trophy (display), then Hub 2 (pick). The poller's next pass creates the
 //      new hub order (a fresh three-letter code: routeGen + 1) or Display Checks
 //      strip entry, exactly as for a fresh line, and the parcel estimate.

@@ -39,6 +39,12 @@ import { MirrorDot } from "./offline/MirrorDot.jsx";
 import { ResumeUpdatingMarker } from "./offline/ResumeUpdatingMarker.jsx";
 import { MirroredImg } from "./offline/MirroredImg.jsx";
 import { PrimaryPhoto } from "./components/shared/PrimaryPhoto.jsx";
+import KeepAlivePanes from "./components/shared/KeepAlivePanes.jsx";
+import ShelfChecksPanel from "./components/online/ShelfChecksPanel.jsx";
+import SavingProductsList from "./createProduct/SavingProductsList.jsx";
+import { acceptProductDraft, startProductOutbox, outbox as productOutbox } from "./createProduct/outboxBrowser";
+import { serverCreateProductOn } from "./createProduct/flag";
+import { lazyScreen } from "./utils/lazyScreen.jsx";
 import { notePendingUpdate } from "./offline/pendingWrites";
 import { InsightsLogProvider } from "./insights/InsightsLogProvider";
 import { recentDaysStartKey } from "./insights/insightsLogRange";
@@ -69,22 +75,20 @@ import { formatSize } from "./utils/sizeLabel";
 import { SizeTag } from "./components/SizeTag";
 import UserManagement from "./components/UserManagement";
 import EnginePolicyCard from "./components/stock/EnginePolicyCard";
-import CardReconScreen from "./components/cardrecon/CardReconScreen";
 import CardSlipScreen from "./components/cardrecon/CardSlipScreen";
 import { hasSlipScope } from "./components/cardrecon/slipScope";
 import { usePrefetchSlipTerminals } from "./components/cardrecon/slipTerminals";
-import NewArrivalsScreen from "./components/newArrivals/NewArrivalsScreen";
 import { newArrivalsApi } from "./components/newArrivals/newArrivalsApi";
-import BlackFridayScreen from "./components/blackFriday/BlackFridayScreen";
+import { useStageAsk } from "./components/shared/StageAsk";
+import { startLookFor, defaultLookForAll, concreteCapable, MARATHON_ONLY_NOTE, LOOK_LABEL, concretePlateNeed } from "./utils/genLook";
+import { concretePlateStatus } from "./utils/concretePlateStatus";
 import { blackFridayApi } from "./components/blackFriday/blackFridayApi";
-import BfCandidatesScreen from "./components/bfCandidates/BfCandidatesScreen";
 import BfSaleStoreList from "./components/bfCandidates/BfSaleStoreList";
 import { bfCandidatesApi } from "./components/bfCandidates/bfCandidatesApi";
 import { enginePolicyVisibleForViewer } from "./config/enginePolicy";
 import TvDisplayMockup from "./components/TvDisplayMockup";
 import { createVoiceKeeper, isKioskLaunch, readVoiceArmed, shouldShowVoiceHint, voiceWanted } from "./components/tv/tvVoiceKeeper";
 import { useSpecials } from "./components/TvSpecialsRail";
-import LabelPrintView from "./components/LabelPrintView";
 import AppErrorBoundary from "./AppErrorBoundary";
 import DisplayChecks from "./pages/DisplayChecks";
 import { displayChecksVisibleForViewer, primeDisplayCheckSwitches } from "./config/displayChecks";
@@ -95,7 +99,6 @@ import StockView from "./components/stock/StockView";
 import IdentityLine from "./components/shared/IdentityLine.jsx";
 import { identityFor } from "./utils/labelIdentity";
 import { useLabelIdentity } from "./utils/labelIdentityStore";
-import HubCleanup from "./components/stock/HubCleanup";
 import HubCleanupCard from "./components/stock/HubCleanupCard";
 import { hubSneakerCountVisibleForViewer } from "./config/hubSneakerCount";
 // COUNT-INTEGRITY (owner spec 2026-08-12) — the display SLOT: which size is on
@@ -117,7 +120,6 @@ import { stockAuditVisibleForViewer } from "./config/stockAudit";
 import DisplayRegistrationView from "./components/stock/DisplayRegistrationView";
 import { useShopifyAwaitingCount } from "./components/shopify/ShopifyPublishView";
 import ShopifyPublishTabs from "./components/shopify/ShopifyPublishTabs";
-import SocialView from "./components/social/SocialView";
 import TvAdSettingsCard from "./components/TvAdSettingsCard";
 import { isCardHidden, isRoleHidden } from "./components/hiddenCards";
 // The photo regenerator's vocabulary and call-shaping, shared with the same
@@ -156,7 +158,6 @@ import MissingProductsScreen from "./components/stock/MissingProductsScreen";
 import { isMissingProductsHash } from "./utils/missingProductsRoute";
 import NetworkTotals from "./components/stock/NetworkTotals";
 import AttentionView from "./components/stock/AttentionView";
-import MarketingView from "./components/stock/MarketingView";
 import { hasStockAccess } from "./components/stock/stockAccess";
 import AssistantLabelFinder from "./components/assistant/AssistantLabelFinder";
 import OrderLinesPanel from "./components/assistant/OrderLinesPanel.jsx";
@@ -174,7 +175,6 @@ import { answerStyleCodeSibling, recordLabelCodes } from "./components/stock/hub
 import { extractDominantColours } from "./utils/dominantColours";
 import { displaySendNeedsSize } from "./utils/displaySend";
 import { sendFlowInit, sendFlowReduce, sendConfirmCopy, sentBannerCopy } from "./utils/sendConfirm";
-import BarcodeCatalog from "./components/stock/BarcodeCatalog";
 import { applyMovement, setCellState } from "./components/stock/applyMovement";
 import { fetchCentralAvailability, tomorrowTapOutcome, centralFedRow } from "./components/stock/tomorrowGate";
 import { readyPromisedByCell, cellAvailability, cellBlockInfo, isFootwearProduct, promisedKey, availableUnits, gatedSneakerHub, resolveSneakerSourcing, resolveSneakerSourcingHub, allocateSneakerCart, GATED_SNEAKER_HUBS, DISPLAY_PAIR_HUB } from "./components/stock/availabilityCore";
@@ -1914,7 +1914,10 @@ function useClothingOos() {
 
   useEffect(() => {
     if (!authReady || !live) return undefined;
-    const unsub = onValue(ref(database, "clothing_sold_refills"), snap => {
+    // One shared listener for the path (utils/sharedLiveRead): the Source
+    // screen and the Home badge read the same node, and a tab change no
+    // longer opens it again.
+    const unsub = subscribeLivePath("clothing_sold_refills", snap => {
       applyClothingOos(snap.val() || {});
     });
     return () => unsub();
@@ -4255,6 +4258,11 @@ function AdminReviewPhotosTab({ products = [] }) {
   const [style, setStyle] = useState("white");
   const house = style === "house";
   const styleArg = house ? { style: "house" } : {};
+  // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026): Marathon (the white / house choice above) or Concrete
+  // (the fixed plate). A batch asks once.
+  const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: concretePlateStatus });
+  // THE STAGE SHEET on this screen too (3 Dec 2026): this Generate's photo service runs Gemini alone, so Photoroom's tiles say so.
+  const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
   const [runBusy, setRunBusy] = useState(false);
   const [runMsg, setRunMsg]   = useState(null);
   const [lightbox, setLightbox] = useState(null);
@@ -4334,9 +4342,25 @@ function AdminReviewPhotosTab({ products = [] }) {
   const generateSelected = async () => {
     const ids = [...selectedIds];
     if (!ids.length) return;
-    setRunBusy(true); setRunMsg(`Generating ${ids.length} selected${house ? " in house style" : ""} at ${quality}… (slow — image generation)`);
+    const byId = new Map((products || []).map((p) => [p && p.id, p]));
+    // Concrete is clothing only: one question for the batch when it has clothing; the rest go to Marathon.
+    const clothIds = ids.filter((id) => concreteCapable(byId.get(id)));
+    const look = await askLook({ defaultLook: clothIds.length ? defaultLookForAll(clothIds.map((id) => byId.get(id) || {})) : "marathon", count: ids.length, concrete: clothIds.length > 0 });
+    if (!look) return;
+    const concrete = look === "concrete";
+    const concreteIds = concrete ? clothIds : [];
+    const marathonIds = ids.filter((id) => !concreteIds.includes(id));
+    setRunBusy(true); setRunMsg(`Generating ${ids.length} selected — ${concreteIds.length ? `Concrete ${concreteIds.length}` : ""}${concreteIds.length && marathonIds.length ? ", " : ""}${marathonIds.length ? `Marathon ${marathonIds.length}${house ? " house style" : ""}` : ""} at ${quality}… (slow — image generation)${concrete && marathonIds.length ? ` · ${MARATHON_ONLY_NOTE} for the non-clothing ones` : ""}`);
     try {
-      const res = await httpsCallable(functions, "generateProductPhotos")({ productIds: ids, reprocess: true, quality, ...engineArg, ...styleArg });
+      const call = httpsCallable(functions, "generateProductPhotos");
+      // Each house's batch reports on its own: one failing never hides the other's (paid) results.
+      const settled = await Promise.allSettled([
+        concreteIds.length ? call({ productIds: concreteIds, reprocess: true, quality, style: "concrete" }) : null,
+        marathonIds.length ? call({ productIds: marathonIds, reprocess: true, quality, ...engineArg, ...styleArg }) : null,
+      ]);
+      const parts = settled.map((x, i) => (x.status === "fulfilled" ? x.value : { data: { processed: 0, failed: (i === 0 ? concreteIds : marathonIds).length, failures: [{ id: "batch", reason: `${i === 0 ? "Concrete" : "Marathon"} batch: ${String(x.reason?.message || x.reason)}` }] } }));
+      const sum = (k) => parts.reduce((n, p) => n + (Number(p?.data?.[k]) || 0), 0);
+      const res = { data: { processed: sum("processed"), failed: sum("failed"), estCostUSD: sum("estCostUSD"), costByEngine: Object.assign({}, ...parts.map((p) => p?.data?.costByEngine || {})), failures: parts.flatMap((p) => p?.data?.failures || []) } };
       const d = res?.data || {};
       setRunMsg(`Done — ${d.processed} generated, ${d.failed} failed (≈ $${Number(d.estCostUSD || 0).toFixed(4)} est)${costByEngineStr(d.costByEngine)}${photoFailureSuffix(d.failures)}.`);
       setSelectedIds(new Set()); setPicking(false);
@@ -4464,10 +4488,16 @@ function AdminReviewPhotosTab({ products = [] }) {
   // Re-shoot THIS one product. opts from the Regenerate popup: { note, engine }.
   // The popup's choices win; "auto"/empty fall back to the studio-level engine.
   const regenerate = async (row, opts = {}) => {
+    const prod = (products || []).find((p) => p && p.id === row.id) || row;
+    // Regenerate starts on the house this proposal was made in; non-clothing goes straight to Marathon.
+    const clothing = concreteCapable(prod);
+    const look = await askLook({ defaultLook: clothing ? startLookFor({ ...prod, houseStyle: row.houseStyle || (row.style === "concrete" ? "concrete" : null) }) : "marathon", name: row.name || row.id, need: concretePlateNeed(prod), concrete: clothing });
+    if (!look) return;
+    if (!clothing) setRunMsg(`“${row.name || row.id}”: ${MARATHON_ONLY_NOTE}.`);
     setRegenIds(s => new Set(s).add(row.id));
     const note = String(opts.note || "").trim();
     const engine = opts.engine;
-    setRunMsg(`Regenerating “${row.name || row.id}”${house ? " in house style" : ""} at ${quality}${!house && engine && engine !== "auto" ? ` via ${engine}` : ""}${note ? ` — “${note}”` : ""}…`);
+    setRunMsg(`Regenerating “${row.name || row.id}” — ${LOOK_LABEL[look]}${look !== "concrete" && house ? " house style" : ""} at ${quality}${!house && engine && engine !== "auto" ? ` via ${engine}` : ""}${note ? ` — “${note}”` : ""}…`);
     try {
       // The SAME request shape the Shopify product page sends (aiStudioCore) —
       // one builder, so a change to how the function is called can never reach
@@ -4479,6 +4509,7 @@ function AdminReviewPhotosTab({ products = [] }) {
         note,
         engine: (engine === "gemini" || engine === "openai") ? engine : (engineArg.engine || "auto"),
         quality,
+        look,
       }));
       const d = res?.data || {};
       setRunMsg(d.processed ? `Regenerated “${row.name || row.id}” (${quality}, ≈ $${Number(d.estCostUSD || 0).toFixed(4)})${costByEngineStr(d.costByEngine)}.` : `Regenerate failed for “${row.name || row.id}”${photoFailureSuffix(d.failures)}.`);
@@ -4494,6 +4525,7 @@ function AdminReviewPhotosTab({ products = [] }) {
         <span style={{ fontSize:18, fontWeight:700, color:"#fff", letterSpacing:-.2 }}>AI Photo Studio</span>
         <span style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.12)", color:"rgba(255,255,255,.6)", fontSize:11.5, fontWeight:600, padding:"3px 10px", borderRadius:999 }}>{pending.length} to review</span>
       </div>
+      {lookSheet}
       <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:10 }}>
         <span style={{ fontSize:12, color:"rgba(255,255,255,.6)" }}>Quality</span>
         <select value={quality} onChange={e => setQuality(e.target.value)} title="OpenAI image quality (cost rises with quality; Gemini ignores it)"
@@ -4682,6 +4714,11 @@ function AdminReviewPhotosTab({ products = [] }) {
                   <span title={`House style · ${row.template || "?"} template · ${row.refsUsed ?? 0} reference${row.refsUsed === 1 ? "" : "s"}`}
                         style={{ background:"rgba(167,139,250,.18)", border:"1px solid rgba(167,139,250,.45)", color:"#C4B5FD", fontSize:10, fontWeight:800, padding:"2px 8px", borderRadius:999, flexShrink:0 }}>
                     ⌗ HOUSE
+                  </span>
+                )}
+                {(row.houseStyle || row.style === "concrete") && (
+                  <span data-testid={`house-${row.id}`} style={{ background: (row.houseStyle || row.style) === "concrete" ? "#E5E5E5" : "rgba(74,127,255,.25)", color: (row.houseStyle || row.style) === "concrete" ? "#000" : "#9DBCFF", fontSize:10, fontWeight:800, padding:"2px 8px", borderRadius:999, flexShrink:0 }}>
+                    {(row.houseStyle || row.style) === "concrete" ? "Concrete" : "Marathon"}
                   </span>
                 )}
                 {row.engine && (
@@ -5629,6 +5666,7 @@ import { needsCost, needsRetail, needsAny, typeOf, createdAt, updatedAt, buildUp
 // products/{id}/stockPrice|retailPrice. See priceStore.js.
 import { applyPriceBatch, restorePriceBatch } from "./components/admin/priceStore";
 import { saveMissingPrice } from "./components/admin/missingPriceSave";
+import PriceFlag from "./components/admin/PriceFlag";
 import { saveProductPrices, planProductPriceEdit } from "./components/admin/productPriceSave";
 import { buildBulkFillPlan } from "./utils/bulkPricing";
 import BulkPricePreview from "./components/admin/BulkPricePreview";
@@ -5642,6 +5680,21 @@ import {
   slugKitKey as skSlugKitKey, categoryKitOf as skCategoryKitOf, coveringKit as skCoveringKit,
   CATEGORY_KIT as SK_CATEGORY_KIT, BASE_KITS as skBaseKits, MAX_REFS_SENT as SK_MAX_REFS_SENT,
 } from "../functions/lib/style-kit-catalogue.mjs";
+
+// ── SCREENS FETCHED WHEN FIRST OPENED (utils/lazyScreen.jsx) ─────────────────
+// Whole screens that most phones never open in a day. Each is its own file
+// now, fetched on first use and pre-fetched in the background after start —
+// so the Home screen no longer waits on them, and neither does a deploy.
+const CardReconScreen = lazyScreen(() => import("./components/cardrecon/CardReconScreen"), "CardReconScreen");
+const NewArrivalsScreen = lazyScreen(() => import("./components/newArrivals/NewArrivalsScreen"), "NewArrivalsScreen");
+const BlackFridayScreen = lazyScreen(() => import("./components/blackFriday/BlackFridayScreen"), "BlackFridayScreen");
+const HouseStylesPage = lazyScreen(() => import("./components/houseStyles/HouseStylesPage"), "HouseStylesPage");
+const BfCandidatesScreen = lazyScreen(() => import("./components/bfCandidates/BfCandidatesScreen"), "BfCandidatesScreen");
+const LabelPrintView = lazyScreen(() => import("./components/LabelPrintView"), "LabelPrintView");
+const HubCleanup = lazyScreen(() => import("./components/stock/HubCleanup"), "HubCleanup");
+const SocialView = lazyScreen(() => import("./components/social/SocialView"), "SocialView");
+const MarketingView = lazyScreen(() => import("./components/stock/MarketingView"), "MarketingView");
+const BarcodeCatalog = lazyScreen(() => import("./components/stock/BarcodeCatalog"), "BarcodeCatalog");
 
 // Missing-Prices category chips: All + the real top-levels (so a new category
 // appears automatically) + an Uncategorized catch-all. Keys match typeOf()
@@ -5996,6 +6049,7 @@ function MissingPricesTab({ products = [] }) {
                 </div>
               )}
             </div>
+            <PriceFlag pid={editProduct.id} categoryKey={editProduct.categoryKey} stockPrice={costDraft} retailPrice={retailDraft} />
             <div style={{ display: "flex", gap: 8 }}>
               <button onClick={savePrice} disabled={saving}
                 style={{ flex: 1, background: "#4A7FFF", color: "#fff", border: "none", borderRadius: 8, padding: "10px", fontSize: 13, fontWeight: 700, cursor: saving ? "default" : "pointer", opacity: saving ? 0.6 : 1 }}>
@@ -6707,6 +6761,77 @@ function AdminView({ products, orders, onExit }) {
   const addProductRef = useRef();
   const addProductGuard = useRef(null);
   if (!addProductGuard.current) addProductGuard.current = onceAtATime((...a) => addProductRef.current(...a));
+  // The form, emptied for the next product. One function: the save below and
+  // the hand-off to the outbox must leave the form in the very same state.
+  const resetAddProductForm = () => {
+    // Any photo still being prepared belongs to the product just saved.
+    photoPrepSeq.current.photo += 1;
+    setForm({ name:"", categoryKey:"", sizeRun:[], photo:"", photoUrl:null, photoBlob:null, photoSourceBlob:null, photoMasterFile:null, hubs:["hub1"], stockPrice:"", retailPrice:"", hasShoeBoxOption:true, printedBarcode:null, printedBarcodeAuto:false });
+    setShoeboxTouched(false);
+    setRecvQtys({});
+    setSaveAttempted(false);
+    setIntake(null);
+    setCategoryChosen(false); // next Add Product starts at "what is it?" again
+    // Keep the receiving location — an admin loading a delivery adds several
+    // products into the SAME location in a row; re-picking it each time was
+    // pure friction and a mis-pick risk.
+    setShowAdd(false);
+  };
+  // Drafts THIS screen handed to the outbox (so their stock follow-up is
+  // offered here, once, the way the old save offered it).
+  const acceptedDraftKeys = useRef(new Set());
+  useEffect(() => { startProductOutbox(); }, []);
+  // A refused draft goes back into the form with every field it had.
+  const fixDraft = (key) => {
+    // The form may hold ANOTHER product, half typed and saved nowhere: ask
+    // before putting this one over it. Cancel changes nothing — the rejected
+    // draft stays in the list (CodeRabbit, #1055).
+    const typing = showAdd && (String(form.name || "").trim() || form.photoBlob || form.photoUrl || Object.values(recvQtys || {}).some((q) => String(q ?? "").trim()));
+    if (typing && !window.confirm("The form has a product you have not saved yet.\n\nPut this one in the form instead? What is typed there now will be lost.")) return;
+    const d = productOutbox.takeBack(key);
+    if (!d || !d.extras) return;
+    const f = { ...d.extras.form };
+    // A preview made in an earlier visit points at nothing now: make it again.
+    if (f.photoBlob && (!f.photoUrl || /^blob:/.test(f.photoUrl))) { try { f.photoUrl = URL.createObjectURL(f.photoBlob); } catch { f.photoUrl = null; } }
+    photoPrepSeq.current.photo += 1;
+    setForm(f);
+    setRecvQtys(d.extras.recvQtys || {});
+    if (d.extras.recvLoc) setRecvLoc(d.extras.recvLoc);
+    setIntake(d.extras.intake || null);
+    setSaveAttempted(false);
+    setCategoryChosen(true);
+    setShowAdd(true);
+    try { window.scrollTo({ top: 0 }); } catch { /* no window */ }
+  };
+  // Stock that arrived with a new product: the same two follow-ups the old
+  // save opened (distribute from Central; print labels), from the saved row.
+  const openReceivedFollowUp = (d) => {
+    const r = d && d.result;
+    if (!r || !r.received || !r.received.length) return;
+    const product = products.find((x) => x.id === r.productId) || { id: r.productId, name: r.name, sizes: r.sizes, photoUrl: null };
+    setLastReceived({ productId: r.productId, productName: r.name, photoUrl: product.photoUrl ?? null, items: r.received });
+    setDistribUsesPrintedBarcode(!!r.printedBarcode);
+    if (r.recvLoc === "central") setDistribProduct(product);
+    else if (!r.printedBarcode) setPrintOpen(true);
+  };
+  const openReceivedRef = useRef(openReceivedFollowUp);
+  useLayoutEffect(() => { openReceivedRef.current = openReceivedFollowUp; });
+  // …and opened by itself, as before, when the product lands while nobody is
+  // in the middle of adding the next one.
+  const formBusyRef = useRef(false);
+  useLayoutEffect(() => { formBusyRef.current = showAdd || !!distribProduct || printOpen; });
+  useEffect(() => productOutbox.subscribe(() => {
+    for (const d of productOutbox.getSnapshot()) {
+      if (!d.result || !acceptedDraftKeys.current.has(d.key)) continue;
+      acceptedDraftKeys.current.delete(d.key);
+      if (!formBusyRef.current && d.result.received && d.result.received.length) openReceivedRef.current(d);
+    }
+  }), []);
+  const fixDraftRef = useRef(fixDraft);
+  useLayoutEffect(() => { fixDraftRef.current = fixDraft; });
+  const onFixDraft = useCallback((key) => fixDraftRef.current(key), []);
+  const onDraftReceived = useCallback((d) => openReceivedRef.current(d), []);
+
   const addProduct = addProductGuard.current;
   const addProductOnce = async () => {
     setSaveAttempted(true);
@@ -6816,6 +6941,20 @@ function AdminView({ products, orders, onExit }) {
         }),
         by: auth.currentUser?.uid ?? null,
       });
+    }
+    // ── THE SERVER FINISHES IT (Junid, 1 Dec 2026) ─────────────────────────
+    // With the switch on, the product is handed to the outbox — kept on this
+    // device, sent to the createProduct function in the background, retried
+    // until it lands — and the form is free NOW. Everything above (the
+    // checks, the duplicate question) has already run exactly as before. With
+    // the switch off, or when the function is not there, the save below runs
+    // unchanged. See src/createProduct/.
+    if (serverCreateProductOn()) {
+      const accepted = acceptProductDraft({ form, recvQtys, recvLoc, intake, needsSources: photoGuide?.kind === "footwear" });
+      if (!accepted.ok) { alert(accepted.message); return; }
+      acceptedDraftKeys.current.add(accepted.key);
+      resetAddProductForm();
+      return;
     }
     setSaving(true);
     try {
@@ -7252,18 +7391,7 @@ function AdminView({ products, orders, onExit }) {
         console.warn("opening-stock receive failed:", recErr);
       }
 
-      // Any photo still being prepared belongs to the product just saved.
-      photoPrepSeq.current.photo += 1;
-      setForm({ name:"", categoryKey:"", sizeRun:[], photo:"", photoUrl:null, photoBlob:null, photoSourceBlob:null, photoMasterFile:null, hubs:["hub1"], stockPrice:"", retailPrice:"", hasShoeBoxOption:true, printedBarcode:null, printedBarcodeAuto:false });
-      setShoeboxTouched(false);
-      setRecvQtys({});
-      setSaveAttempted(false);
-      setIntake(null);
-      setCategoryChosen(false); // next Add Product starts at "what is it?" again
-      // Keep the receiving location — an admin loading a delivery adds several
-      // products into the SAME location in a row; re-picking it each time was
-      // pure friction and a mis-pick risk.
-      setShowAdd(false);
+      resetAddProductForm();
     } catch (err) {
       console.error("addProduct failed:", err);
       // Never the bare "please try again" — that swallowed the real error and
@@ -7344,6 +7472,18 @@ function AdminView({ products, orders, onExit }) {
       return true;
     });
   }, [products, productSearch, typeFilter]);
+
+  // THE LIST'S ROWS, BUILT ONCE PER LIST — not once per keystroke. Every tap
+  // and letter in the Add Product form is state on this component, and the
+  // list under the form is every product in the tab (1,000+): rebuilding it
+  // each time was the lag on picking a category (measured 2 Dec 2026: ~90 ms
+  // of script per tap at 4x CPU, almost all of it these rows). The same
+  // elements are handed back until the list itself changes, so React skips
+  // them outright.
+  const productRows = useMemo(
+    () => filteredProducts.map(p => <AdminProductRow key={p.id} product={p} />),
+    [filteredProducts],
+  );
 
   // Category tabs above the list: the four real top-levels (from TOP_CATEGORIES,
   // so a future category appears automatically), plus an "Uncategorized" tab that
@@ -7600,6 +7740,9 @@ function AdminView({ products, orders, onExit }) {
         })}
       </div>
 
+      {/* Products the form has handed over and the server is finishing. */}
+      <SavingProductsList onFix={onFixDraft} onReceived={onDraftReceived} />
+
       {/* PRODUCT SEARCH BAR (Phase 12A) */}
       <div style={{ marginBottom:14 }}>
         <input
@@ -7620,7 +7763,7 @@ function AdminView({ products, orders, onExit }) {
           </div>
         )}
         <div style={isWide ? { display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(320px, 1fr))", gap:10, alignItems:"start" } : undefined}>
-          {filteredProducts.map(p => <AdminProductRow key={p.id} product={p} />)}
+          {productRows}
         </div>
       </div>
       <div style={{ height:20 }}/>
@@ -8556,6 +8699,7 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
                    style={{ width:"100%", background:"transparent", border:"none", outline:"none", color:"#fff", fontSize:17, fontWeight:500, padding:0, fontFamily:"inherit" }}/>
           </div>
         </div>
+        <div style={{ padding:"0 16px" }}><PriceFlag pid={product.id} categoryKey={product.categoryKey} stockPrice={stockPriceDraft} retailPrice={retailPriceDraft} /></div>
         {/* Shoebox option — sneakers only; clothing never ships with one. */}
         {!isClothing && (
         <div onClick={toggleShoebox}
@@ -18091,7 +18235,15 @@ function SourceView({ onExit, orders, returnsLog, products }) {
         {/* WEBSITE ORDERS THAT REACHED CENTRAL (Junid, 24 Nov 2026): Central is the last stop of every
             website line's chain. The same strip as a shop's Display Checks — pull the piece, tap Found or
             Not found; a found piece goes on the next morning stock run. Shown above every tab. */}
-        {/* SHELF CHECK card removed (Junid, 26 Nov 2026). */}
+        {/* The SHELF CHECK card stays removed (Junid, 26 Nov 2026) — stripOnly draws the website strip and
+            nothing else. Removing the whole panel on 26 Nov took Central's website orders off Source; the
+            pin in src/sourceCentralWebsiteStrip.pin.test.js keeps this mount (3 Dec 2026). */}
+        <ShelfChecksPanel loc="central" stripOnly />
+        {/* EVERY SECTION VISITED STAYS MOUNTED, HIDDEN (Junid, 1 Dec 2026 — "go to the Hub 1 section, come
+            back: it loads again from scratch"). The lines inside are unchanged; KeepAlivePanes keeps the
+            section you leave, with its open cards, its line toggle and its scroll, and shows it again at
+            once (components/shared/KeepAlivePanes.jsx). */}
+        <KeepAlivePanes activeKey={tab}>
         {tab==="hub1refill" && hubTabContent("hub1")}
         {tab==="clothing" && hubTabContent("hub2")}
         {/* Shop tabs — first-batch requests from Central (request rows only). */}
@@ -18105,6 +18257,7 @@ function SourceView({ onExit, orders, returnsLog, products }) {
         {/* Refill History (2026-08-07, redone 2026-08-08). Every outcome, both
             hubs and the shops, over a chosen date range. */}
         {tab==="refillhistory" && <RefillHistory products={products} />}
+        </KeepAlivePanes>
     </>
   );
 
@@ -21636,6 +21789,9 @@ function AppInner() {
   // /#black-friday — the Black Friday 2026 card. Recognises the hash only; the
   // mount below gates (super admin), and the callables are what actually refuse.
   const wantBlackFriday = hash === "#black-friday" || hash === "#black-friday/";
+  // /#house-styles[/concrete] — House Styles (Junid, 30 Nov 2026): Marathon and Concrete reference photos per
+  // category group, and the Concrete plates. Super admin; the houseStyles / concretePlates callables refuse anyone else.
+  const wantHouseStyles = hash === "#house-styles" || hash.startsWith("#house-styles/");
   // /#bf-candidates — the BF Candidates card (super admin; the bfSale* callables are what refuse).
   // /#bf-sale-list[/<location>] — the staff re-tag list of what is on sale (any signed-in staff).
   const wantBfCandidates = hash === "#bf-candidates" || hash === "#bf-candidates/";
@@ -21977,6 +22133,10 @@ function AppInner() {
   } else if (wantBfSaleList) {
     view = authUser
       ? <BfSaleStoreList api={bfCandidatesApi} store={decodeURIComponent(hash.split("/")[1] || "") || null} onExit={() => (window.location.hash = "")} />
+      : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
+  } else if (wantHouseStyles) {
+    view = isSuperAdmin
+      ? <HouseStylesPage onExit={() => (window.location.hash = "#black-friday")} />
       : <AdminSignInScreen onCancel={() => (window.location.hash = "")} />;
   } else if (wantBlackFriday) {
     view = isSuperAdmin

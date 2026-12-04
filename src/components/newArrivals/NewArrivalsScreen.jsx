@@ -35,17 +35,20 @@
 // PAGED: 30 at a time through the indexed list callable ("Load more"). Reads
 // and writes ONLY through `api` (newArrivalsApi.js), so this file has no
 // Firebase import and renders in tests with a fake api.
+import PriceFlag from "../admin/PriceFlag";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { FONT, BG, GLASS, BLUE_L, GREEN, GRAY, bGreen, bGray, bBlue, tabOn, tabOff } from "../stock/ui";
-import LookChooser from "../shared/LookChooser";
-import { readLook } from "../../utils/genLook";
+import { useStageAsk } from "../shared/StageAsk";
+import { startLookFor, concreteCapable, lastHouseOf, concretePlateNeed } from "../../utils/genLook";
+import { STAGE_SHORT } from "../../../functions/lib/photo-stages.mjs";
 import {
   TABS, REJECT_CHIPS, priceText, sizesText, statusLine, destinationLines, actionsFor, whenText,
   shopifyNameLine, needsStockPrice, PRICE_TABS, priceField, changedPrices, UNDO_MS, generationsOf, costText, totalCostText, spentText, canPick, currentGenId, stockText,
   isGroupTab, groupLabel, stepGroup, rememberedGroup, rememberGroup, genCode, canLove, isLoved,
   normalizeTab, canHow, THOUGHTS_LABEL, HOW_NONE_TEXT, methodMadeText, METHOD_TABS, METHOD_CHOICES, effectiveChoice, choiceToSet, afterChoice, madeTag, howLabel,
   foldLive, liveStart, afterPick, afterPrices, afterLove, withoutItem, withItemBack, isGenerating, uploadedText, planLine,
-  revertPick, revertLove, revertPrices, revertMethod, afterGenerated, named, sourceUrlOf,
+  revertPick, revertLove, revertPrices, revertMethod, afterGenerated, named, sourceUrlOf, stageStripOf, failedStagesOf, viewerPhotosOf,
 } from "./newArrivalsView";
 
 const REFRESH_MS = 60_000;   // the quiet refresh of everything on screen
@@ -64,17 +67,99 @@ function GenCode({ gen, small = false }) {
   return code ? <span data-testid="gen-code" style={{ color: INK, fontSize: small ? 10 : 12, fontWeight: 700, letterSpacing: 0.3 }}>{code}</span> : null;
 }
 
-function Tile({ url, label, children = null, testid = null }) {
+function Tile({ url, label, children = null, testid = null, onOpen = null }) {
   return (
     <figure data-testid={testid} style={{ margin: 0, flex: 1, minWidth: 0 }}>
       <div style={{ position: "relative", width: "100%", aspectRatio: "3 / 4", borderRadius: 14, overflow: "hidden", background: "#0b0d12" }}>
         {url
-          ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={label} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /></a>
+          ? <a href={url} target="_blank" rel="noreferrer" onClick={onOpen ? (e) => { e.preventDefault(); onOpen(); } : undefined}><img src={url} alt={label} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /></a>
           : children || <div style={{ position: "absolute", inset: 0, color: GRAY, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12 }}>No photo yet</div>}
         {url && children}
       </div>
       <figcaption style={{ color: GRAY, fontSize: 11, marginTop: 4, textAlign: "center" }}>{label}</figcaption>
     </figure>
+  );
+}
+
+// THE STAGE PIPELINE (Junid, 2 Dec 2026): every stage's photo of a chain, in order, as a small strip to swipe through
+// — each labelled by its stage, so two orders can be compared. `photos`: [{ stage, url, final? }].
+// THE FULL-SCREEN VIEWER (Junid, 3 Dec 2026): a tapped thumbnail opens here; ‹ › (or a swipe, or the arrow keys)
+// go through every photo of that one generation — each stage's, then the final.
+function PhotoViewer({ photos, start = 0, title = null, onClose }) {
+  const [i, setI] = useState(Math.min(Math.max(0, start), photos.length - 1));
+  const go = useCallback((d) => setI((x) => (x + d + photos.length) % photos.length), [photos.length]);
+  const touch = useRef(null);
+  const closeBtn = useRef(null);
+  const box = useRef(null);
+  // (The latest handlers, read by ONE effect that runs for the viewer's whole life: a re-render of the card behind
+  // it — a photo being made — never re-runs it, so focus is never pulled back to Close.)
+  const live = useRef({ go, onClose });
+  live.current = { go, onClose };
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    const key = (e) => {
+      if (e.key === "Escape") live.current.onClose();
+      else if (e.key === "ArrowLeft") live.current.go(-1);
+      else if (e.key === "ArrowRight") live.current.go(1);
+      else if (e.key === "Tab") {
+        // A MODAL for the keyboard: Tab goes round the viewer's own buttons and never out to the page behind.
+        const els = [...(box.current?.querySelectorAll("button") || [])];
+        if (!els.length) return;
+        e.preventDefault();
+        const at = els.indexOf(document.activeElement);
+        els[(at + (e.shiftKey ? -1 : 1) + els.length) % els.length].focus();
+      }
+    };
+    document.addEventListener("keydown", key);
+    // The page behind does not scroll while it is open, and focus comes back to where it was.
+    const before = document.activeElement;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeBtn.current?.focus?.();
+    return () => { document.removeEventListener("keydown", key); document.body.style.overflow = overflow; before?.focus?.(); };
+  }, []);
+  const p = photos[i];
+  if (!p) return null;
+  const nav = { position: "absolute", top: "50%", transform: "translateY(-50%)", width: 48, height: 64, border: "none", borderRadius: 12, background: "rgba(0,0,0,.55)", color: "#fff", fontSize: 30, cursor: "pointer" };
+  const view = (
+    <div ref={box} data-testid="photo-viewer" role="dialog" aria-modal="true" aria-label={title || "Photo"} onClick={onClose}
+      onTouchStart={(e) => { touch.current = e.touches[0]?.clientX ?? null; }}
+      onTouchEnd={(e) => { const x0 = touch.current; touch.current = null; const x1 = e.changedTouches[0]?.clientX; if (x0 == null || x1 == null || photos.length < 2) return; if (x1 - x0 > 50) go(-1); else if (x0 - x1 > 50) go(1); }}
+      style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(0,0,0,.96)", fontFamily: FONT, display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", color: "#fff" }}>
+        <div data-testid="photo-viewer-label" style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          {[title, p.label, photos.length > 1 ? `${i + 1} of ${photos.length}` : null].filter(Boolean).join(" · ")}
+        </div>
+        <button type="button" ref={closeBtn} data-testid="photo-viewer-close" aria-label="Close" onClick={onClose} style={{ minWidth: 48, minHeight: 44, border: "none", borderRadius: 10, background: "rgba(255,255,255,.14)", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>Close</button>
+      </div>
+      <div style={{ position: "relative", flex: 1, minHeight: 0 }}>
+        <img data-testid="photo-viewer-image" src={p.url} alt={p.label || "Photo"} onClick={(e) => e.stopPropagation()} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />
+        {photos.length > 1 && <button type="button" data-testid="photo-viewer-prev" aria-label="Previous photo" onClick={(e) => { e?.stopPropagation?.(); go(-1); }} style={{ ...nav, left: 8 }}>‹</button>}
+        {photos.length > 1 && <button type="button" data-testid="photo-viewer-next" aria-label="Next photo" onClick={(e) => { e?.stopPropagation?.(); go(1); }} style={{ ...nav, right: 8 }}>›</button>}
+      </div>
+    </div>
+  );
+  // ON THE PAGE ITSELF, not inside the card: a card sits in a scrolling, transformed list, where "fixed" is the
+  // list's box and the photo landed below the screen (seen live, 3 Dec 2026).
+  return typeof document === "undefined" ? view : createPortal(view, document.body);
+}
+// A thumbnail that opens the viewer (a real button: tappable, focusable).
+const thumbBtn = { display: "block", padding: 0, margin: 0, border: "none", background: "transparent", cursor: "pointer", font: "inherit", color: "inherit" };
+
+function StageStrip({ photos, testid, caption = null, onOpen = null }) {
+  if (!photos || !photos.length) return null;
+  return (
+    <div data-testid={testid} style={{ marginTop: 8 }}>
+      {caption && <div style={{ color: GRAY, fontSize: 11, marginBottom: 4 }}>{caption}</div>}
+      <div style={{ display: "flex", gap: 8, overflowX: "auto", scrollSnapType: "x mandatory", WebkitOverflowScrolling: "touch", paddingBottom: 2 }}>
+        {photos.map((s, i) => (
+          <a key={`${s.stage}-${i}`} data-stage={s.stage} href={s.url} target="_blank" rel="noreferrer" onClick={onOpen ? (e) => { e.preventDefault(); onOpen(i); } : undefined} style={{ flex: "0 0 84px", scrollSnapAlign: "start", textDecoration: "none" }}>
+            <img src={s.url} alt={`After ${STAGE_SHORT[s.stage] || s.stage}`} loading="lazy" style={{ width: 84, height: 112, objectFit: "cover", borderRadius: 10, display: "block", background: "#111", border: s.final ? "2px solid #4A7FFF" : "2px solid transparent", boxSizing: "border-box" }} />
+            <div style={{ color: s.final ? INK : GRAY, fontSize: 10.5, fontWeight: s.final ? 700 : 500, marginTop: 3, textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{i + 1}. {STAGE_SHORT[s.stage] || s.stage}{s.final ? " · final" : ""}</div>
+          </a>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -184,6 +269,7 @@ function PriceFields({ item, onSavePrices, needNote }) {
         <button disabled={!changed} onClick={() => onSavePrices(item, drafts)} style={{ ...bBlue, padding: "12px 16px", opacity: changed ? 1 : 0.4 }}>Save</button>
       </div>
       <div style={{ color: GRAY, fontSize: 10, marginTop: 4 }}>Stock price posts to the WhatsApp groups · retail is for the shops and the website</div>
+      <PriceFlag pid={item.pid} categoryKey={p.categoryKey} stockPrice={stock} retailPrice={retail} />
       {needNote && <div data-testid="approve-note" style={{ color: INK, fontSize: 12, marginTop: 4 }}>add stock price first</div>}
     </div>
   );
@@ -192,7 +278,13 @@ function PriceFields({ item, onSavePrices, needNote }) {
 // The original beside the current photo (or the live generation), then a strip
 // of every earlier generation: its G-code, ❤, "Use this one", "How Gemini did it".
 function Photos({ item, tab, stats, live, busy, h }) {
-  const gens = generationsOf(item);
+  // EVERY photo that was paid for is on the card (Junid, 3 Dec 2026) — one made on Photoroom's Trial key included,
+  // among the others, usable like them.
+  const all = generationsOf(item);
+  const gens = all;
+  // The full-screen viewer: { photos, start, title } | null.
+  const [viewer, setViewer] = useState(null);
+  const openGen = (g, start = null) => { const photos = viewerPhotosOf(g, (s) => STAGE_SHORT[s] || s); if (photos.length) setViewer({ photos, start: start == null ? photos.length - 1 : start, title: genCode(g) || whenText(g.at) }); };
   const [howOpen, setHowOpen] = useState(null);
   const toggleHow = (genId) => setHowOpen((cur) => (cur === genId ? null : genId));
   const mainId = currentGenId(item);
@@ -203,6 +295,7 @@ function Photos({ item, tab, stats, live, busy, h }) {
   const strip = live ? gens : gens.filter((g) => g !== main);
   const howGen = howOpen ? gens.find((g) => g.genId === howOpen) : null;
   const total = totalCostText(item, stats);
+  const failedStages = failedStagesOf(item);
   const how = (g, wide) => h.loadHow && canHow(g) && (
     <button data-testid="how-toggle" aria-expanded={howOpen === g.genId} onClick={() => toggleHow(g.genId)} style={{ ...mini, ...(wide ? { width: "100%", marginTop: 4, fontSize: 11 } : {}) }}>
       {howOpen === g.genId ? "Hide" : howLabel(g)}
@@ -212,10 +305,16 @@ function Photos({ item, tab, stats, live, busy, h }) {
     <>
       <div style={{ display: "flex", gap: 8 }}>
         {/* The product's CURRENT photo, as the server read it just now (sourceUrl) — never a copy kept on the item. */}
-        <Tile testid="original-photo" url={sourceUrlOf(item)} label="Original" />
-        {live ? <LiveTile live={live} /> : <Tile testid="main-photo" url={mainUrl} label={tab !== "new" ? (item.useCurrentPhoto ? "Approved — app photo" : "Approved photo") : main ? "Current photo" : mainUrl ? "Photo" : "No photo yet"} />}
+        <Tile testid="original-photo" url={sourceUrlOf(item)} label="Original" onOpen={sourceUrlOf(item) ? () => setViewer({ photos: [{ url: sourceUrlOf(item), label: "Original" }], start: 0, title: null }) : null} />
+        {live ? <LiveTile live={live} /> : <Tile testid="main-photo" url={mainUrl} onOpen={main && mainUrl === main.url ? () => openGen(main) : mainUrl ? () => setViewer({ photos: [{ url: mainUrl, label: "Photo" }], start: 0, title: null }) : null} label={tab !== "new" ? (item.useCurrentPhoto ? "Approved — app photo" : "Approved photo") : main ? "Current photo" : mainUrl ? "Photo" : "No photo yet"} />}
       </div>
       {live && <LiveThoughts live={live} />}
+      {/* A chain at work: the stages finished so far. */}
+      {live && <StageStrip testid="live-stages" photos={live.stages} caption="Stages so far" onOpen={(i) => setViewer({ photos: (live.stages || []).map((x, k) => ({ url: x.url, label: `${k + 1}. ${STAGE_SHORT[x.stage] || x.stage}` })), start: i, title: "Stages so far" })} />}
+      {/* The chain that made this photo: each stage's photo, the last one being the photo itself. */}
+      {!live && main && <StageStrip testid="gen-stages" photos={stageStripOf(main)} caption={main.pipeline ? `Stages: ${main.pipeline}` : "Stages"} onOpen={(i) => openGen(main, i)} />}
+      {/* A chain that failed half-way: what it had made, still there to look at. Never the item's photo. */}
+      {!live && tab === "new" && failedStages && <StageStrip testid="failed-stages" photos={failedStages.photos} caption={`${failedStages.reason} — made before that:`} onOpen={(i) => setViewer({ photos: failedStages.photos.map((s, k) => ({ url: s.url, label: `${k + 1}. ${STAGE_SHORT[s.stage] || s.stage}` })), start: i, title: "Stopped half-way" })} />}
       {!live && main && (
         <div data-testid="main-meta" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
           <GenCode gen={main} />
@@ -243,13 +342,15 @@ function Photos({ item, tab, stats, live, busy, h }) {
         <div data-testid="earlier-generations" style={{ display: "flex", gap: 10, overflowX: "auto", marginTop: 10, paddingBottom: 2 }}>
           {strip.map((g) => (
             <div key={g.genId} data-gen={g.genId} style={{ flex: "0 0 112px" }}>
-              <a href={g.url} target="_blank" rel="noreferrer">
+              <button type="button" data-testid="gen-thumb" aria-label={`Open photo ${genCode(g) || whenText(g.at)} full screen`} onClick={() => openGen(g)} style={thumbBtn}>
                 <img src={g.url} alt={`Earlier photo ${genCode(g) || whenText(g.at)}`} loading="lazy" style={{ width: 112, height: 149, objectFit: "cover", borderRadius: 10, display: "block", background: "#111" }} />
-              </a>
+              </button>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4, minHeight: 40 }}>
                 <GenCode gen={g} small />
                 {h.onLove && canLove(tab, g) && <LoveButton item={item} gen={g} onLove={h.onLove} disabled={busy} />}
               </div>
+              {/* What it cost — on every photo, always (Junid, 3 Dec 2026). */}
+              <div data-testid="gen-cost" style={{ color: GRAY, fontSize: 10.5 }}>{[g.pipeline || null, costText(g, stats)].filter(Boolean).join(" · ")}</div>
               {tab === "new" && (item.staleGens || []).includes(g.genId) && (
                 <div data-testid="stale-gen" style={{ color: GRAY, fontSize: 10, marginTop: 2 }}>made from the old product photo</div>
               )}
@@ -262,7 +363,12 @@ function Photos({ item, tab, stats, live, busy, h }) {
         </div>
       )}
       {howGen && (howGen !== main || live) && <HowPanel pid={item.pid} gen={howGen} loadHow={h.loadHow} />}
-      {gens.length > 1 && total && <div data-testid="gen-total" style={{ color: GRAY, fontSize: 11, marginTop: 6 }}>{gens.length} photos · {total}</div>}
+      {/* Every earlier photo that was made by a chain: its stage-by-stage photos, each one tappable. */}
+      {strip.filter((g) => stageStripOf(g, { single: true }).length > 0).map((g) => (
+        <StageStrip key={g.genId} testid="earlier-stages" photos={stageStripOf(g, { single: true })} caption={`${genCode(g) || whenText(g.at)} — every stage${g.pipeline ? `: ${g.pipeline}` : ""}`} onOpen={(i) => openGen(g, i)} />
+      ))}
+      {viewer && <PhotoViewer photos={viewer.photos} start={viewer.start} title={viewer.title} onClose={() => setViewer(null)} />}
+      {all.length > 1 && total && <div data-testid="gen-total" style={{ color: GRAY, fontSize: 11, marginTop: 6 }}>{all.length} photos · {total}</div>}
     </>
   );
 }
@@ -416,6 +522,8 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
   const [live, setLive] = useState({});       // pid → { status, thoughts, drafts, startedAt }
   const [toasts, setToasts] = useState([]);   // [{ id, text }] — newest last
   const [undo, setUndo] = useState(null);     // { entries: [entry], text }
+  // THE STAGE SHEET (Junid, 2 Dec 2026): the stages to run and their order, with the house style inside its Gemini row.
+  const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: api.plateStatus, stagesApi: api.stages || null });
 
   const onStepGroup = (dir) => {
     const next = stepGroup(group, dir);
@@ -804,10 +912,16 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
       say(null, `Not changed — ${reason(e)}`);
     } finally { setPauseBusy(null); }
   };
-  h.onGenerate = (item) => {
+  h.onGenerate = async (item) => {
     if (h.generationPaused) { say(item, "Paused — New Arrivals generation is switched off."); return; }
     const pid = item.pid;
     if (liveRef.current[pid] || isGenerating(item)) return;
+    // THE STAGES, ASKED AT THE TAP (Junid, 2 Dec 2026): which of Gemini / Ironing / Ghost Mannequin run, in what
+    // order — and, in the Gemini row, the house style (Marathon or Concrete, as it was asked before). Cancel = nothing
+    // generated. Concrete is offered only for a product that has a Concrete plate (footwear has none: Marathon).
+    const picked = await askStages({ defaultLook: startLookFor({ ...item, houseStyle: lastHouseOf(item) }), name: item.name, need: concretePlateNeed(item), concrete: concreteCapable(item) });
+    if (!picked || !alive.current || liveRef.current[pid]) return;
+    const { look, pipeline } = picked;
     taps.current += 1;
     liveRef.current = { ...liveRef.current, [pid]: liveStart(Date.now(), item.provider === "openai" ? "OpenAI" : "Gemini") };
     setLive(liveRef.current);
@@ -819,10 +933,14 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
       // The list is re-read AFTER the card has left its "generating" state (never during).
       let reread = false;
       try {
-        // The LOOK chosen on screen at the tap (Marathon | Concrete — src/utils/genLook.js).
-        const res = await api.generate(pid, { method, provider, look: readLook(), onEvent: (ev) => { if (alive.current) setLive((l) => (l[pid] ? { ...l, [pid]: foldLive(l[pid], ev) } : l)); } });
+        // The house style chosen at the tap (Marathon | Concrete — src/components/shared/LookAsk.jsx).
+        const res = await api.generate(pid, { method, provider, look, pipeline, onEvent: (ev) => { if (alive.current) setLive((l) => (l[pid] ? { ...l, [pid]: foldLive(l[pid], ev) } : l)); } });
         if (!alive.current) return;
-        if (res?.addedOnly) {
+        // A server older than the stage pipeline ignores it and runs Gemini alone: never let that pass as the chain.
+        const asked = pipeline.stages.filter((s) => s.enabled).map((s) => s.stage);
+        const chainIgnored = !Array.isArray(res?.ran) && !(asked.length === 1 && asked[0] === "gemini");
+        if (chainIgnored) { say(item, "Only Gemini ran — the photo service has not been updated for stages yet. The stages you chose were NOT applied."); reread = true; }
+        else if (res?.addedOnly) {
           // The item had moved on while its photo was made (skipped or approved elsewhere).
           say(item, "The photo was made, but this item had moved on — it is kept in its history.");
           reread = true;
@@ -903,7 +1021,6 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
             })}
           </div>
         )}
-        <LookChooser style={{ marginBottom: 10 }} />
         <div role="tablist" style={{ display: "flex", gap: 8, marginBottom: 12 }}>
           {TABS.map((t) => (
             <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} style={{ ...(tab === t.key ? tabOn : tabOff), flex: 1, minHeight: 40, padding: "0 14px" }}>
@@ -958,6 +1075,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
           )}
         </div>
       )}
+      {lookSheet}
     </div>
   );
 }

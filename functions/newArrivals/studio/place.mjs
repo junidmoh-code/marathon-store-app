@@ -77,14 +77,14 @@ export function fitShoe(spec, size, canvas, withBox) {
   return { ...spec, shoe: { ...s, heelX: centre - half, toeX: centre + half, fitted: "by height" } };
 }
 
-/** Fit inside a box (fractions): the binding dimension fills it, centred across; top- or centre-aligned. Pure. */
+/** Fit inside a box (fractions): the binding dimension fills it, centred across; top-, centre- or bottom-aligned. Pure. */
 export function placeInBox(size, box, canvas, { align = "top" } = {}) {
   const W = canvas.width, H = canvas.height;
   const bw = (box.right - box.left) * W, bh = (box.bottom - box.top) * H;
   const scale = Math.min(bw / size.width, bh / size.height);
   const width = size.width * scale, height = size.height * scale;
   const left = ((box.left + box.right) / 2) * W - width / 2;
-  const top = align === "top" ? box.top * H : box.top * H + (bh - height) / 2;
+  const top = align === "top" ? box.top * H : align === "bottom" ? box.bottom * H - height : box.top * H + (bh - height) / 2;
   return { left, top, width, height, scale };
 }
 
@@ -110,8 +110,14 @@ export function placementDeviations(kind, placed, spec) {
     if (placed.box && spec.box) out.push(d("box.centreX", (spec.box.left + spec.box.right) / 2, (placed.box.left + placed.box.right) / 2));
     return out;
   }
-  const g = placed.garment || unionRect(placed.pieces);
   const b = spec.box;
+  if (kind === "standing") {
+    // Standing on the plinth: its bottom on the box's bottom (the plinth top), centred across.
+    const p = placed.product;
+    return [d("product.bottom", b.bottom, p.bottom), d("product.centreX", (b.left + b.right) / 2, (p.left + p.right) / 2),
+      { edge: "product.fit", spec: 1, got: r3(Math.max((p.right - p.left) / (b.right - b.left), (p.bottom - p.top) / (b.bottom - b.top))), off: 0 }];
+  }
+  const g = placed.garment || unionRect(placed.pieces);
   return [d("garment.top", b.top, g.top), d("garment.centreX", (b.left + b.right) / 2, (g.left + g.right) / 2),
     { edge: "garment.fit", spec: 1, got: r3(Math.max((g.right - g.left) / (b.right - b.left), (g.bottom - g.top) / (b.bottom - b.top))), off: 0 }];
 }
@@ -176,6 +182,7 @@ const sizeOf = async (png) => { const m = await sharp(png).metadata(); return { 
 /**
  * Place the cut-out product on the plate at the spec position, with shadows.
  *   parts: footwear { shoe: png, box?: png } · single { garment: png } · twopiece { pieces: [png, png] } or { garment: png }
+ *          · standing { product: png } (Concrete PLATE-BAG: uniform scale to the box, centred, bottom on the plinth top)
  * → { buffer (JPEG at the plate's own resolution), placed (fractions), deviations, productBox, boxBox }
  */
 export async function composeOnPlate({ kind, plate, spec, parts, packagingAt = "behind", lossless = false, jpegQuality = 93 }) {
@@ -212,6 +219,16 @@ export async function composeOnPlate({ kind, plate, spec, parts, packagingAt = "
       layers.push({ input: s, left: rects[i].left, top: rects[i].top });
       placed.pieces.push(frac({ ...rects[i], scale: rects[i].width / sizes[i].width }, canvas));
     }
+  } else if (kind === "standing") {
+    const png = parts.product;
+    const sz = await sizeOf(png);
+    const pp = intRect(placeInBox(sz, spec.box, canvas, { align: "bottom" }));
+    const s = await scaled(png, pp);
+    // Soft light from the front: a faint, short drop shadow on the wall side, and the contact shadow on the plinth top.
+    shadows.push(await dropShadow(s, pp, canvas, { dx: 0.004, dy: 0.004, sigma: 0.012, opacity: 0.18 }));
+    shadows.push(await contactShadow(pp, canvas));
+    layers.push({ input: s, left: pp.left, top: pp.top });
+    placed.product = frac({ ...pp, scale: pp.width / sz.width }, canvas);
   } else {
     const png = parts.garment;
     const gp = intRect(placeInBox(await sizeOf(png), spec.box, canvas, { align: "top" }));
@@ -224,7 +241,7 @@ export async function composeOnPlate({ kind, plate, spec, parts, packagingAt = "
     .composite([...shadows.map((input) => ({ input, left: 0, top: 0 })), ...layers]);
   // lossless (Black Friday): PNG, never recompressed. New Arrivals: JPEG q93, as always (Concrete: q95, 4:4:4).
   const buffer = await (lossless ? composed.png() : composed.jpeg(jpegQuality === 93 ? { quality: 93 } : { quality: jpegQuality, chromaSubsampling: "4:4:4" })).toBuffer();
-  const productBox = placed.shoe || placed.garment || (placed.pieces && unionRect(placed.pieces));
+  const productBox = placed.shoe || placed.garment || placed.product || (placed.pieces && unionRect(placed.pieces));
   return { buffer, canvas, placed, deviations: placementDeviations(kind, placed, spec), productBox, boxBox: placed.box || placed.packaging || null };
 }
 

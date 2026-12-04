@@ -28,6 +28,18 @@ import {
 import { isConcreteProduct } from "../../src/utils/concreteListing.js";
 
 const fnRequire = createRequire(new URL("../../functions/package.json", import.meta.url));
+// THE FRAME + CRISP (Junid, 1 Dec 2026): the same shared module the in-app generators use (functions/lib).
+const fh = await import("../../functions/lib/frame-headroom.mjs");
+const { outlineMask } = fnRequire("./lib/product-outline.cjs");
+/** The frame + crisp lines as their own text right after the prompt (a square photo: the bottom ~13% clear). */
+const withFraming = (parts) => [parts[0], { text: [fh.headroomPromptLine(1, 1), fh.CRISP_PROMPT_LINE].filter(Boolean).join(" ") }, ...parts.slice(1)];
+/** The generated photo, finished for the frame: product kept above the safe line (outline), crisp, JPEG q92. */
+async function finished(out) {
+  try {
+    const fin = await fh.finishForFrame(out.buffer, { outline: outlineMask, quality: 92, log });
+    return { ...out, buffer: fin.buffer, mime: "image/jpeg", headroom: fin.headroom };
+  } catch (e) { log(`frame finish failed (${String(e?.message ?? e).slice(0, 100)}) — the photo is kept as made`); return out; }
+}
 const admin = fnRequire("firebase-admin");
 const { geminiGenerateImage, inlineImagePart, NBPRO_MODEL, NBPRO_OUT_PER_MTOK, NBPRO_FLAT_IMAGE_USD,
   GEMINI_MODEL, GEMINI_OUT_PER_MTOK, GEMINI_FLAT_IMAGE_USD } = fnRequire("./lib/gemini-image.cjs");
@@ -105,14 +117,14 @@ async function generate(pid, job, cfg, key) {
   const subjectImgs = await Promise.all(subjects.map(fetchImage));
   const refImgs = [];
   for (const r of refsToSend(cfg)) { try { refImgs.push(await fetchImage(r.url)); } catch { /* a dead ref is skipped */ } }
-  const parts = buildParts({ prompt: cfg?.prompt, subjects: subjectImgs, refs: refImgs, img: (x) => inlineImagePart(x.buffer, x.contentType) });
+  const parts = withFraming(buildParts({ prompt: cfg?.prompt, subjects: subjectImgs, refs: refImgs, img: (x) => inlineImagePart(x.buffer, x.contentType) }));
   const m = modelFor(job.model || cfg?.model);
   const pro = m.id === NBPRO_MODEL;
-  const out = await geminiGenerateImage(key, pro ? NBPRO_MODEL : GEMINI_MODEL, parts, {
+  const out = await finished(await geminiGenerateImage(key, pro ? NBPRO_MODEL : GEMINI_MODEL, parts, {
     outPerMtok: pro ? NBPRO_OUT_PER_MTOK : GEMINI_OUT_PER_MTOK,
     flatUsd: pro ? NBPRO_FLAT_IMAGE_USD : GEMINI_FLAT_IMAGE_USD,
     imageConfig: pro ? { aspectRatio: "1:1", imageSize: "2K" } : { aspectRatio: "1:1" },
-  });
+  }));
   const ext = /jpe?g/.test(out.mime) ? "jpg" : "png";
   const path = `products/${pid}/concrete/house-${Date.now()}.${ext}`;
   const token = randomUUID();
@@ -121,7 +133,7 @@ async function generate(pid, job, cfg, key) {
     metadata: { cacheControl: "public, max-age=31536000, immutable", metadata: { firebaseStorageDownloadTokens: token } },
   });
   const url = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
-  return { url, path, costUsd: out.costUSD, model: m.id, subjectUrl: subjects[0], refsUsed: refImgs.length };
+  return { url, path, costUsd: out.costUSD, model: m.id, subjectUrl: subjects[0], refsUsed: refImgs.length, ...(out.headroom ? { frameHeadroom: out.headroom } : {}) };
 }
 
 const sampleArg = process.argv.find((a) => a.startsWith("--sample="))?.split("=")[1]?.split(",").filter(Boolean) || null;
@@ -140,9 +152,9 @@ if (sampleArg) {
       const subjectImgs = await Promise.all(subjects.map(fetchImage));
       const refImgs = [];
       for (const r of refsToSend(cfg)) { try { refImgs.push(await fetchImage(r.url)); } catch { /* skip */ } }
-      const parts = buildParts({ prompt: cfg?.prompt, subjects: subjectImgs, refs: refImgs, img: (x) => inlineImagePart(x.buffer, x.contentType) });
+      const parts = withFraming(buildParts({ prompt: cfg?.prompt, subjects: subjectImgs, refs: refImgs, img: (x) => inlineImagePart(x.buffer, x.contentType) }));
       const t0 = Date.now();
-      const out = await geminiGenerateImage(key, NBPRO_MODEL, parts, { outPerMtok: NBPRO_OUT_PER_MTOK, flatUsd: NBPRO_FLAT_IMAGE_USD, imageConfig: { aspectRatio: "1:1", imageSize: "2K" } });
+      const out = await finished(await geminiGenerateImage(key, NBPRO_MODEL, parts, { outPerMtok: NBPRO_OUT_PER_MTOK, flatUsd: NBPRO_FLAT_IMAGE_USD, imageConfig: { aspectRatio: "1:1", imageSize: "2K" } }));
       const ext = /jpe?g/.test(out.mime) ? "jpg" : "png";
       writeFileSync(`${outDir}/${pid}-generated.${ext}`, out.buffer);
       writeFileSync(`${outDir}/${pid}-original.${subjectImgs[0].contentType.includes("png") ? "png" : "jpg"}`, subjectImgs[0].buffer);
@@ -154,16 +166,16 @@ if (sampleArg) {
   process.exit(0);
 }
 
-// A row left "running" by a worker that died (crash, kill, restart) is put back
-// in the queue after 10 minutes — through afterFailure, so it counts as an
-// attempt and a job that keeps dying ends flagged instead of billing forever.
+// A row left "running" by a worker that died (crash, kill, restart) is flagged
+// failed after 10 minutes (afterFailure) — never re-queued by itself: generation
+// is never automatic (Junid, 30 Nov 2026); Regenerate is his tap.
 try {
   const running = (await db.ref(HOUSE_STYLE_JOBS_PATH).orderByChild("status").equalTo(STATUS.RUNNING).get()).val() || {};
   const now = await serverNow();
   for (const [pid, job] of Object.entries(running)) {
     if (!isStaleRunning(job, now)) continue;
     await db.ref(`${HOUSE_STYLE_JOBS_PATH}/${pid}`).transaction((cur) => (cur === null ? null : isStaleRunning(cur, now) ? { ...cur, ...afterFailure(cur, "the worker stopped mid-generation", now) } : undefined));
-    log(`↻ ${pid}: stale "running" row reclaimed`);
+    log(`✗ ${pid}: stale "running" row flagged failed (no automatic retry)`);
   }
 } catch (e) { if (!/index not defined/i.test(String(e?.message || e))) log(`⚠ stale-row check: ${String(e?.message || e)}`); }
 

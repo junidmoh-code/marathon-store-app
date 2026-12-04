@@ -354,3 +354,45 @@ export function mayProposeFor(node) {
   if (node?.cleanNameSource === "manual") return false;
   return true;
 }
+
+// ── A DISTINCT NAME WHEN THE WEB ADDRESS IS TAKEN (Junid, 30 Nov 2026) ────────
+// The reconciler refuses a name whose web address already belongs to another listing ("duplicate name"). The
+// cure is the same namer, told which name is taken and which REAL details it may add to tell the two apart: the
+// colours the staff typed in the product's name, the style-code suffix, and what the photo shows (colourway,
+// material, print, fit). Never an invented detail, never a brand (the usual validation still runs), and the
+// style code itself is only read, never changed.
+const COLOUR_WORDS = ["black", "white", "green", "red", "blue", "navy", "grey", "gray", "pink", "purple", "yellow", "orange",
+  "brown", "beige", "cream", "khaki", "olive", "maroon", "burgundy", "gold", "silver", "teal", "tan", "charcoal", "mint", "lilac"];
+
+/** Real details the product's own record holds that may tell it apart. Pure. */
+export function realDistinguishers(product) {
+  const words = String(product?.name || "").toLowerCase().match(/[a-z]+/g) || [];
+  const colours = [...new Set(words.filter((w) => COLOUR_WORDS.includes(w)).map((w) => (w === "gray" ? "grey" : w)))];
+  const code = String(product?.styleCodeNormalised || product?.styleCode || "").replace(/[^A-Za-z0-9]/g, "");
+  return { colours, styleSuffix: code.length >= 6 ? code.slice(-3).toUpperCase() : null };
+}
+
+/** The extra instruction for a distinct name. Pure. */
+export function distinctNameNote(taken, details = {}) {
+  const real = [
+    details.colours && details.colours.length ? `the colours in the stock record: ${details.colours.join(", ")}` : null,
+  ].filter(Boolean);
+  return `The listing name "${String(taken || "").trim()}" is ALREADY USED by another product on the shop, so this product needs a different "publicName". `
+    + "Keep the same plain description, and add the next real detail that tells this item apart — its colourway, material, print, fit or style — "
+    + `taken ONLY from what the photo clearly shows${real.length ? ` or from ${real.join(" and ")}` : ""}. `
+    + "Never invent a detail, never add a made-up number or a serial, never add a brand, team, league, player or model name. The new name must not be the same as the taken one. Return the same strict JSON object.";
+}
+
+/** Is the new name really different from the taken one (its web address too)? Pure. handleOf: name → slug. */
+export function isDistinctName(name, { taken, blockedHandle }, handleOf) {
+  const n = String(name || "").trim();
+  if (!n) return false;
+  const slug = (x) => { try { return handleOf(x); } catch { return String(x || "").toLowerCase(); } };
+  if (taken && slug(n) === slug(taken)) return false;
+  if (blockedHandle && slug(n) === String(blockedHandle)) return false;
+  return true;
+}
+
+/** Was this node refused because its web address is taken? Pure. */
+export const isHandleCollision = (node) => !!node && String(node.state || "") === "blocked"
+  && /already (belongs to|taken by) another listing|already carries this exact title/i.test(String(node.blockedReason || ""));

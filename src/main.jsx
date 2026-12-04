@@ -77,6 +77,19 @@ startUpdateChecker();
 // app is exactly what it was. With it on, the device is asked ONCE for a tap
 // on Download and the copy comes down behind a working app — nothing here ever
 // holds the screen. See docs/store-offline-mirror.md.
+// Dev-only timing harness (src/dev/perfMarks.js): fetched only on the dev
+// server or when a developer has set localStorage mc.perf=1 in this browser.
+try {
+  if (import.meta.env.DEV || window.localStorage.getItem("mc.perf") === "1") {
+    import("./dev/perfMarks.js").then((m) => m.installPerfMarks()).catch(() => {});
+  }
+} catch { /* no storage — no harness */ }
+
+// Screens that are fetched on first use (utils/lazyScreen.jsx) are fetched in
+// the background once the first screen is up, so opening one never waits on
+// the network — and still works after a deploy has replaced the files.
+import("./utils/lazyScreen.jsx").then((m) => m.schedulePreloadLazyScreens()).catch(() => {});
+
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <MirrorGate auth={auth} storage={storage}>

@@ -96,7 +96,85 @@ export function rulesFrom(config) {
     // Retired 24 Nov 2026 (see the header). The key stays so an old caller reads "no such rule".
     staleSingle: null,
     oldSingle: os.off === true ? null : { days: Number.isFinite(days) && days >= 1 ? days : OLD_SINGLE_DEFAULT.days },
+    routableOnly: c.unroutableOff !== true,
   };
+}
+
+// ── ONLY WHAT A ROUTE CAN PICK (Junid's brief of 30 Nov 2026, JOB 3) ─────────
+// The website was told every piece at every shop and hub, but the order router only ever sends a line along its chain
+// (onlineOrders/routing.mjs): footwear → Hub 1, Hub 2, Hub 3, Central; everything else → Marathon PE, Trophy, Hub 2,
+// Concrete, Pine, Central. A sneaker on a shop floor (a display pair) or a T-shirt at Hub 1 / Hub 3 was sold on the
+// website and then "routed nowhere": since order #1768, 33 lines on 31 orders, 14 of them after the 24 Nov fixes went
+// live (docs/audits/web-unavailable-2026-11-30). Such pieces are NOT counted for the website. Nothing here changes a
+// count, a deduction, a refill or a request: the cell keeps its number; only the website quantity leaves it out, exactly
+// as the router already does.
+//   footwear = the catalogue says so (src/utils/footwearLine.js productIsFootwear), passed in by the caller; null (the
+//              product could not be read) → nothing is left out (today's behaviour, fail open).
+// Kill switch: /config/onlineOrders/pickable/unroutableOff = true.
+export const FOOTWEAR_ROUTE_LOCATIONS = Object.freeze(["hub1", "hub2", "hub3", "marathon-pe", "trophy", "concrete", "marathon-pine", "central"]); // shops since 1 Dec 2026 (routing.mjs)
+export const OTHER_ROUTE_LOCATIONS = Object.freeze(["marathon-pe", "trophy", "hub2", "concrete", "marathon-pine", "central"]);
+
+/**
+ * One product's stock tree without the cells no route picks from. PURE.
+ * → { tree, hidden: [{ loc, sizeKey, qty, why: "unroutable" }] }; `tree` is the input itself when nothing is hidden.
+ */
+export function routableTree(tree, pid, footwear, rules = rulesFrom(null), { centralOff = false } = {}) {
+  const hidden = [];
+  if (!tree || !rules?.routableOnly || (footwear !== true && footwear !== false)) return { tree, hidden };
+  // Central is a route step only while the router may use it (/config/onlineOrders/routing/centralOff, routing.mjs).
+  const allowed = new Set((footwear ? FOOTWEAR_ROUTE_LOCATIONS : OTHER_ROUTE_LOCATIONS).filter((l) => !(centralOff && l === "central")));
+  const out = {};
+  for (const [loc, perProduct] of Object.entries(tree)) {
+    const cells = perProduct?.[pid];
+    if (allowed.has(loc) || !cells || typeof cells !== "object") { out[loc] = perProduct; continue; }
+    const next = {};
+    for (const [sizeKey, cell] of Object.entries(cells)) {
+      const q = cellQty(cell);
+      if (q > 0) hidden.push({ loc, sizeKey, qty: q, why: "unroutable" });
+      next[sizeKey] = cell !== null && typeof cell === "object" ? { ...cell, qty: 0 } : 0;
+    }
+    out[loc] = { ...perProduct, [pid]: next };
+  }
+  return hidden.length ? { tree: out, hidden } : { tree, hidden };
+}
+
+export const CENTRAL_OFF_PATH = "config/onlineOrders/routing/centralOff";
+let centralOffCache = null; // { at, off } — read at most once a minute per process, like the rules
+/** The router's Central switch; unreadable → false (Central counted, today's behaviour). */
+export async function readCentralOff(get, nowMs = Date.now()) {
+  if (centralOffCache && nowMs - centralOffCache.at < 60e3) return centralOffCache.off;
+  let off = false;
+  try {
+    off = (await get(CENTRAL_OFF_PATH)) === true;
+  } catch {
+    off = false;
+  }
+  centralOffCache = { at: nowMs, off };
+  return off;
+}
+export function forgetCentralOff() { centralOffCache = null; }
+
+/**
+ * THE ONE PLACE both website push paths (inventorySync.mjs desiredFor and reconcile.mjs's publish/relist) leave out the
+ * shelves no route picks, so the two can never disagree (architect review of PR #1048, 1).
+ * → { tree, hidden }
+ */
+export async function routableFor(get, tree, pid, rules, isFootwear, nowMs = Date.now()) {
+  if (!rules?.routableOnly) return { tree, hidden: [] };
+  const [footwear, centralOff] = await Promise.all([readFootwear(get, pid, isFootwear), readCentralOff(get, nowMs)]);
+  return routableTree(tree, pid, footwear, rules, { centralOff });
+}
+
+/** Is the product footwear? Two tiny exact reads (categoryKey, category); a failed read → null (fail open). */
+export async function readFootwear(get, pid, isFootwear) {
+  try {
+    const [categoryKey, category] = await Promise.all([get(`products/${pid}/categoryKey`), get(`products/${pid}/category`)]);
+    if (categoryKey == null && category == null) return null;
+    return !!isFootwear({ categoryKey, category });
+  } catch (e) {
+    console.error(`  ⚠ products/${pid} category unreadable (${String(e?.message || e)}) — every shelf counted`);
+    return null;
+  }
 }
 
 /**

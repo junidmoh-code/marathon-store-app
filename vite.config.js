@@ -62,6 +62,23 @@ export default defineConfig({
   },
   build: {
     outDir: "dist",
+    rollupOptions: {
+      output: {
+        // THE LIBRARIES GET A FILE OF THEIR OWN. They change only when a
+        // dependency is upgraded, and this app is deployed several times a
+        // day: in one file with the app's code, every deploy made every phone
+        // download React, Firebase and the barcode reader again (about a third
+        // of the bytes). In their own file — named by its content, cached for
+        // good — a deploy re-downloads the app's code only. Loaded up front in
+        // parallel with it, exactly as before; nothing is fetched later.
+        // Named packages only: anything else from node_modules (the 3 MB HEIC
+        // converter above all) stays where its own import() put it.
+        manualChunks(id) {
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler|firebase|@firebase|html5-qrcode|fuse\.js|idb)[\\/]/.test(id)) return "vendor";
+          return undefined;
+        },
+      },
+    },
   },
   test: {
     // The Cloud Functions suite (functions/) uses node:test and runs via

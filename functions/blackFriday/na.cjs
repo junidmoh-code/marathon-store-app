@@ -137,6 +137,8 @@ function viewNaRow(pid, base, na, { nowMs = Date.now(), uploadedAt = null, photo
     // Which generator a Generate tap goes to: New Arrivals' studio (footwear/clothing, no Black Friday photo
     // chosen), else Black Friday's — both are the one shared generator.
     naStudio: naCanGenerate(kind) && !bf && !source,
+    // The product's division, for the house-style chooser's starting choice (same rule as core.viewItem).
+    ...(base.concreteProduct === true || (base.concreteProduct === undefined && base.listOnConcrete === true) ? { concrete: true } : {}),
   };
   if (bf) {
     return {
@@ -144,6 +146,7 @@ function viewNaRow(pid, base, na, { nowMs = Date.now(), uploadedAt = null, photo
       big: (Number(base.qty) || 0) >= 30, na: true, src: "na",
       photo: base.photo || null, shown: bf.url, use: "generated", genId: bfSig, sig: bfSig,
       shownFrom: bfCore.isSourceGen(bf) ? bf.src : "ai",
+      houseStyle: bfCore.isSourceGen(bf) ? null : bfCore.houseStyleOf(bf),
       generatedUrl: aiId ? photo.gens[aiId].url : null, generations: Object.values(photo.gens).filter((g) => g && g.url && !bfCore.isSourceGen(g)).length,
       generating: !!(photo.generating && nowMs - Number(photo.generating.at) < bfCore.CLAIM_MS),
       styleApproved: true, canGenerate: true,

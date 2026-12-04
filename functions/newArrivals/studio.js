@@ -31,6 +31,12 @@ const { CONDITION_CLAUSE } = require("../lib/photo-prompt.cjs");
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 // The second provider (gpt-image-1): the same secret the older AI Studio already uses.
 const openaiApiKey = defineSecret("OPENAI_API_KEY");
+// THE PHOTOROOM STAGES (Ironing, Ghost Mannequin — lib/photoroom.cjs): its TWO keys live beside Gemini's —
+// PHOTOROOM_SANDBOX_KEY ("Trial": free, watermarked, never for use) and PHOTOROOM_LIVE_KEY ("Live": paid). Until
+// Junid has set a real one a secret holds a placeholder and that mode is "not connected"; Gemini alone works regardless.
+const photoroomSandboxKey = defineSecret("PHOTOROOM_SANDBOX_KEY");
+const photoroomLiveKey = defineSecret("PHOTOROOM_LIVE_KEY");
+const photoroom = require("../lib/photoroom.cjs");
 const BUCKET = "marathon-club.firebasestorage.app";
 const ASSETS = "new_arrivals/assets";
 
@@ -44,8 +50,8 @@ const examplesLock = require("./studio/config/examples.lock.json");
 let modsP = null;
 const mods = () => (modsP ||= Promise.all([
   import("./studio/studio.mjs"), import("./studio/gemini-stream.mjs"), import("./studio/record.mjs"), import("./studio/compose.mjs"), import("./studio/split.mjs"), import("./studio/openai-image.mjs"),
-  import("./studio/kit.mjs"),
-]).then(([studio, gemini, record, compose, split, openai, kit]) => ({ studio, gemini, record, compose, split, openai, kit }))
+  import("./studio/kit.mjs"), import("./studio/stages.mjs"), import("../lib/photo-stages.mjs"), import("./studio/photoroom-stages.mjs"),
+]).then(([studio, gemini, record, compose, split, openai, kit, stages, stageLib, prStages]) => ({ studio, gemini, record, compose, split, openai, kit, stages, stageLib, prStages }))
   .catch((e) => { modsP = null; throw e; }));
 
 const val = async (db, path) => (await db.ref(path).once("value")).val();
@@ -57,6 +63,7 @@ const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
 // lookbook already uses), for the shared generator's one retry after the model gave back the original photo.
 // Loaded lazily: only a generation that needs it pays for the matte model.
 // One matte at a time per instance: the ONNX model is large, and it runs right after a 4K photo (2 GiB, concurrency 3).
+const { outlineMask } = require("../lib/product-outline.cjs");
 let cutoutQueue = Promise.resolve();
 const cutoutForStudio = (buf) => {
   const run = cutoutQueue.then(() => require("../lib/lookbook-render.cjs").cutout(buf, { edge: 2048 }));
@@ -210,13 +217,15 @@ const AI_PHOTO_FIELDS = Object.freeze(["generatedUrl", "generatedPath", "current
 // cleared (its generation history is kept) — and is marked "AI photo rejected" with the reason.
 // A rejected item goes back to the NEW lane (with its index): a "ready" item with no photo would show as a photo
 // waiting for approval that Approve refuses.
-async function release(db, pid, claimAt, nowMs, reason, { aiRejected = false, fidelity = null } = {}) {
+// stages (the stage pipeline, 2 Dec 2026): what a chain that failed half-way had made — kept on the failed attempt so
+// the card can still show those photos. They are never the item's photo.
+async function release(db, pid, claimAt, nowMs, reason, { aiRejected = false, fidelity = null, stages = null, trial = false } = {}) {
   try {
     let from = null;
     const res = await db.ref(`${core.ITEMS}/${pid}`).transaction((cur) => {
       if (!cur) return null;
       if (!cur.generateRequest || cur.generateRequest.at !== claimAt) return undefined;
-      const next = { ...cur, lastAttempt: { at: nowMs, failed: true, reason, ...(aiRejected ? { aiRejected: true, ...(fidelity ? { fidelity: JSON.parse(JSON.stringify(fidelity)) } : {}) } : {}) } };
+      const next = { ...cur, lastAttempt: { at: nowMs, failed: true, reason, ...(Array.isArray(stages) && stages.some((x) => x && x.url) ? { stages: JSON.parse(JSON.stringify(stages)), ...(trial ? { trial: true } : {}) } : {}), ...(aiRejected ? { aiRejected: true, ...(fidelity ? { fidelity: JSON.parse(JSON.stringify(fidelity)) } : {}) } : {}) } };
       from = cur.status;
       if (aiRejected) {
         for (const k of AI_PHOTO_FIELDS) delete next[k];
@@ -245,6 +254,7 @@ async function release(db, pid, claimAt, nowMs, reason, { aiRejected = false, fi
 function landed(cur, { genId, gen, res, at, claimAt }) {
   const generations = { ...(cur.generations || {}), [genId]: gen };
   const mine = !!cur.generateRequest && cur.generateRequest.at === claimAt && core.SELECT_LANES.includes(cur.status);
+  // (A photo made on Photoroom's Trial key lands like any other — Junid, 3 Dec 2026: it is his to use or not.)
   if (!mine) return { next: { ...cur, generations }, mine: false };
   const n = (Number(cur.attempts) || 0) + 1;
   const next = {
@@ -268,6 +278,24 @@ function landed(cur, { genId, gen, res, at, claimAt }) {
   return { next, mine: true };
 }
 
+/** THE RUN LOG: one row per pipeline run, keyed by day then run (never read whole — nothing in the app reads it). Never throws. */
+async function logStageRun(db, { day, id, row }) {
+  try { await db.ref(`${core.ROOT}/stageRuns/${day}/${id}`).set(row); }
+  catch (e) { console.error(`newArrivalsStudio: stage run ${id} not logged — ${e.message}`); }
+}
+
+/**
+ * THE MONTH'S PHOTOROOM COUNT, per key: new_arrivals/stageUsage/{YYYY-MM}/{trial|live} — beside the run log, added to
+ * as each run is logged, so the sheet reads ONE month's two numbers and never the log itself. Never throws.
+ */
+async function countPhotoroom(db, at, mode, n) {
+  if (!(Number(n) > 0)) return;
+  try {
+    const { saMonth } = (await mods()).stages;
+    await db.ref(`${core.ROOT}/stageUsage/${saMonth(at)}/${mode === "live" ? "live" : "trial"}`).set(admin.database.ServerValue.increment(Number(n)));
+  } catch (e) { console.error(`newArrivalsStudio: Photoroom count not kept — ${e.message}`); }
+}
+
 /** Add to the spend counters. Never throws; never writes a non-number. */
 async function addSpend(db, zar, { estimated = false } = {}) {
   if (!(Number.isFinite(zar) && zar > 0)) return;
@@ -288,14 +316,54 @@ const atModelCall = (db, image) => async (...args) => {
   return image(...args);
 };
 
-async function studioGenerate(db, { pid, method, provider, style = "marathon" }, uid, deps, emit = () => {}) {
+async function studioGenerate(db, { pid, method, provider, style = "marathon", pipeline: pipelineAsked = null }, uid, deps, emit = () => {}) {
   // THE PAUSE SWITCH (Junid, 8 Oct): while generation is paused no image model is called, whoever taps.
   if (await pauseSwitch.isPaused(db, "generation")) throw new HttpsError("failed-precondition", pauseSwitch.PAUSED_MESSAGE);
   if (!core.PID_RE.test(String(pid || ""))) throw new HttpsError("invalid-argument", "Not a product id.");
   if (method !== undefined && method !== null && !core.METHODS.includes(method)) throw new HttpsError("invalid-argument", "Method is full or split.");
   if (provider !== undefined && provider !== null && !core.PROVIDERS.includes(provider)) throw new HttpsError("invalid-argument", "Provider is gemini or openai.");
   pid = String(pid);
-  const { studio, gemini, record, compose, split, openai, kit: kitMod } = await mods();
+  const { studio, gemini, record, compose, split, openai, kit: kitMod, stages: stageRun, stageLib, prStages } = await mods();
+  // THE STAGE PIPELINE (Junid, 2 Dec 2026 — lib/photo-stages.mjs): the stages switched on, in his order. With none
+  // sent (an older card) it is Gemini alone in the asked house style — today's Generate, unchanged.
+  const pipeline = pipelineAsked ? stageLib.normalizePipeline(pipelineAsked) : stageLib.geminiOnly(style === "concrete" ? "concrete" : "marathon");
+  const order = stageLib.enabledStages(pipeline).map((x) => x.stage);
+  if (!order.length) throw new HttpsError("invalid-argument", "Can't generate — no stage is switched on. Turn on at least one.");
+  const hasGemini = order.includes(stageLib.STAGE_GEMINI);
+  const staged = order.length > 1 || !hasGemini;
+  style = stageLib.geminiStyleOf(pipeline);
+  // The Photoroom stages' runners (null with no usable key) and this run's call count (the cost log).
+  const prCount = { calls: 0, ok: 0 };
+  // ONE RUN HAS THREE MINUTES of model work (Junid, 3 Dec 2026), whatever its stages: each stage is given what is
+  // left (the real clock). Storing and recording a photo that has ARRIVED is never cut — it is paid for.
+  const runUntil = Date.now() + RUN_BUDGET_MS;
+  // A stage that comes AFTER Gemini is left time to run: Gemini's own limit is that much shorter.
+  const afterGeminiMs = hasGemini && order[order.length - 1] !== stageLib.STAGE_GEMINI ? AFTER_GEMINI_MS : 0;
+  const modelMsLeft = () => msLeft() - afterGeminiMs;
+  // Too little of the run left for the image model (what came before it took too long): not started, said plainly.
+  const modelTimeOrRefuse = () => { if (modelMsLeft() < GEMINI_MIN_MS) { const e = new Error("the steps before it took too long, so the photo was not started — tap Generate again"); e.studioRefusal = true; throw e; } };
+  const msLeft = () => runUntil - Date.now();
+  // WHICH PHOTOROOM KEY: the sheet's Trial / Live switch. Trial = the sandbox key (free, WATERMARKED); Live = the
+  // paid key. The asked mode's own key only — never the other one in its place (Live must not cost money by
+  // surprise, Trial must not be passed off as usable).
+  const prMode = stageLib.modeOf(pipeline);
+  const prKeys = deps.photoroomKeys || {};
+  // (The Trial slot only ever holds a SANDBOX key: a paid key put there by mistake is "not connected", so a
+  // "free trial" can never quietly spend Photoroom credit.)
+  const prKey = prMode === stageLib.MODE_LIVE ? prKeys.live : photoroom.isSandboxKey(prKeys.trial) ? prKeys.trial : "";
+  const usesPr = stageLib.usesPhotoroom(pipeline);
+  // A sandbox key watermarks whichever slot it sits in.
+  const sandbox = usesPr && (prMode === stageLib.MODE_TRIAL || photoroom.isSandboxKey(prKey));
+  // Which allowance the calls count against: the KEY's kind, whatever the slot is called.
+  const usedAs = sandbox ? stageLib.MODE_TRIAL : stageLib.MODE_LIVE;
+  // THE PAUSE SWITCH holds for Photoroom too: asked before every call (and its retry), like every model call.
+  const beforeCall = async () => { if (await pauseSwitch.isPaused(db, "generation")) { const e = new Error("generation is paused"); e.plain = "generation was paused, so this stage was not sent"; throw e; } };
+  // TRIAL: this run used the sandbox key — its photos are for judging only and can never be used.
+  const trial = sandbox;
+  const stageRunners = deps.stageRunners || prStages.photoroomRunners({ apiKey: prKey, counter: prCount, msLeft, watermarked: sandbox, beforeCall, ...(deps.photoroomNet || {}) });
+  // Photoroom asked for but not connected: refused here, before anything is claimed or any model is called.
+  if (usesPr && !stageRunners) throw new HttpsError("failed-precondition", `Can't generate — Photoroom ${stageLib.MODE_LABEL[prMode]} is not connected. Switch the Photoroom stages off, or add its key.`);
+  const usedLog = { mode: usedAs, trial, sandbox };
   const now = deps.now || (() => Date.now());
   const t0 = now();
   const product = await val(db, `products/${pid}`);
@@ -311,19 +379,22 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon" },
   const who = core.PROVIDER_LABEL[engine];
   const bucket = deps.bucket;
   const fxOf = (at) => (deps.fx ? deps.fx(at) : usdZarToday(db, at)).catch(() => ({ rate: prices.usdToZar, fallback: true }));
-  let res;
+  let res, ran = null;
   try {
-    // THE ONE SHARED GENERATOR (20 Nov 2026): the same function Black Friday's Generate calls.
-    res = await studio.generate({
-      item: { ...item, pid }, product, genId, method: how, provider: engine, emit,
-      // Marathon (the house style as it is) or Concrete (the fixed Concrete plate — studio/concrete.mjs).
-      style: style === "concrete" ? "concrete" : "marathon",
+    // THE ONE SHARED GENERATOR (20 Nov 2026): the same function Black Friday's Generate calls — run as the Gemini
+    // stage of the pipeline (studio/stages.mjs). Gemini alone = one call to it, its result returned as it is.
+    // Its house style — Marathon (as it is) or Concrete (the fixed plate, studio/concrete.mjs) — is the Gemini row's.
+    ran = await stageRun.generateStaged({
+      pipeline, generate: studio.generate, runners: stageRunners,
+      args: { item: { ...item, pid }, product, genId, method: how, provider: engine, emit,
       deps: {
         fetchBytes: deps.fetchBytes || fetchBytes,
         loadPlate: (kind) => loadRoleFile(bucket, compose.ROLES[kind].plate, compose.forModel),
         loadConcretePlate: deps.loadConcretePlate || ((which) => loadConcretePlate(db, bucket, which)),
         loadReference: (kind) => (compose.ROLES[kind].reference ? loadRoleFile(bucket, compose.ROLES[kind].reference, compose.forModel) : null),
         libraryBox: (key) => libraryBox(bucket, key),
+        // A bag on the Bags kit is sent his own pedestal as the one surface it may rest on (studio.mjs generateKit).
+        loadPlateFile: (file) => loadRoleFile(bucket, file, compose.forModel),
         loadExamples: (kind, { brand = null } = {}) => loadExamples(bucket, compose.forModel, brand),
         ...(deps.assets || {}),
         spec, generation: deps.generation || generation, conditionClause: CONDITION_CLAUSE,
@@ -333,8 +404,9 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon" },
         // THE PAUSE SWITCH is read again HERE, at the model-call boundary: a pause flipped while the photo was being
         // prepared stops the call that would have followed.
         image: atModelCall(db, deps.image || (engine === "openai"
-          ? (m, parts, imageConfig, opts) => openai.openaiImage(m, parts, imageConfig, { ...opts, apiKey: deps.openaiKey })
-          : (m, parts, imageConfig, opts) => gemini.streamImage(m, parts, imageConfig, { ...opts, apiKey: deps.apiKey }))),
+          // (Either engine: its own time limit is what the run has left — never more, never topped up.)
+          ? (m, parts, imageConfig, opts) => { modelTimeOrRefuse(); return openai.openaiImage(m, parts, imageConfig, { ...opts, apiKey: deps.openaiKey, timeoutMs: modelMsLeft() }); }
+          : (m, parts, imageConfig, opts) => { modelTimeOrRefuse(); return gemini.streamImage(m, parts, imageConfig, { ...opts, apiKey: deps.apiKey, timeoutMs: Math.min(gemini.IMAGE_TIMEOUT_MS, modelMsLeft()) }); })),
         upload: (p, buf, mime) => uploadImmutable(bucket, p, buf, mime),
         now,
         log: (m) => console.warn(`newArrivalsStudio: ${pid} — ${m}`),
@@ -344,22 +416,34 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon" },
         split: split.splitGenerate,
         cutout: deps.cutout || cutoutForStudio,
         ...(deps.matte ? { matte: deps.matte } : {}),
-      },
+        // The product's outline for the frame headroom check (lib/product-outline.cjs; a test may pass its own or null).
+        // (Time-limited, 2 Dec 2026: an outline that never answers must not hold the paid photo — the plain master is kept.)
+        outline: "outline" in deps ? deps.outline : withinMs(outlineMask, OUTLINE_LIMIT_MS, "the product outline"),
+      } },
     });
+    res = ran.res;
   } catch (e) {
     // What Junid is told is one of a few fixed sentences; the detail goes to the log only.
     const status = Number(e.status) || 0;
-    const reason = e.echo ? "it gave back the original photo, so nothing was kept — tap Generate to try again"
+    const base = e.echo ? "it gave back the original photo, so nothing was kept — tap Generate to try again"
       : e.paid && e.concrete ? `${e.message} — it was charged; tap Generate to make another`
       : e.paid ? "the photo was made but could not be stored — it was charged; tap Generate to make another"
       : e.studioRefusal ? e.message
+      // THE GUARD closed the call before a photo arrived (the spend limit): said as that.
+      : e.guard ? `${e.message} — no photo was kept; tap Generate to try again`
       : e.refusal ? `${who} declined to make this photo`
       : status === 402 || (engine === "openai" && status === 429 && /quota|billing/i.test(String(e.message))) ? `the ${who}${engine === "openai" ? "" : " prepaid"} credit has run out — top it up${engine === "openai" ? " on the OpenAI platform" : " in Google AI Studio"}, then tap Generate again`
       : engine === "openai" && status === 401 ? "the OpenAI key was refused — it needs replacing in Secret Manager"
       : status === 429 || status === 503 ? "the photo service is busy — tap Generate again"
-      : status === 504 ? `${who} took too long and the connection was closed — it may still have been charged; tap Generate to try again`
+      : status === 504 && engine === "openai" ? `${who} took too long and the connection was closed — it may still have been charged; tap Generate to try again`
+      : status === 504 ? `${who} was stopped — the run reached its ${Math.round(RUN_BUDGET_MS / 60_000)}-minute limit before a photo arrived — it may still have been charged; tap Generate to try again`
       : "the photo could not be made — tap Generate again";
-    await release(db, pid, t0, now(), reason, { aiRejected: !!e.aiRejected, fidelity: e.fidelity || null });
+    // A chain: which stage failed, in plain words ("Ghost mannequin failed: …"). Gemini alone: the sentence as it was.
+    const failedStage = e.stage ? e.stage.stage : null;
+    const reason = staged && failedStage
+      ? stageLib.stageFailureText(failedStage, failedStage === stageLib.STAGE_GEMINI ? base : stageRun.stageWhy(e))
+      : staged && e.studioRefusal ? e.message : base;
+    await release(db, pid, t0, now(), reason, { aiRejected: !!e.aiRejected, fidelity: e.fidelity || null, stages: staged ? e.stageSteps || null : null, trial });
     console.error(`newArrivalsStudio: ${pid} failed${e.paid ? " AFTER the image was made" : ""} — ${e.message}`);
     // What the call cost is counted in the spend even though no photo landed:
     // the whole image when it was made and lost (paid), else its prompt tokens.
@@ -372,19 +456,59 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon" },
       const lost = e.paid ? record.generationCost({ model, usage: e.usage, prices, fx, imageSize: (deps.generation || generation).imageSize }) : null;
       await addSpend(db, lost ? lost.zar : record.failedCallZar({ model, usage: e.usage, prices, fx }), { estimated: !!lost?.estimated });
     }
-    throw new HttpsError(e.studioRefusal ? "failed-precondition" : status === 402 ? "resource-exhausted" : status === 429 || status === 503 ? "unavailable" : "internal", `No photo — ${reason}.`);
+    // Photoroom's calls that did return a photo before the chain failed were charged too (≈ $0.10 each).
+    // (The sandbox key is free: nothing of it is added to the spend.)
+    if (prCount.ok > 0 && !sandbox) await addSpend(db, stageRun.photoroomCost(prCount.ok, await fxOf(now()), prices).zar, { estimated: true });
+    if (e.stageSteps) await logStageRun(db, stageRun.stageRunRow({ at: now(), pid, genId, uid, order: e.stageOrder || order, steps: e.stageSteps, ok: false, totalMs: now() - t0, counter: prCount, ...usedLog }));
+    await countPhotoroom(db, now(), usedAs, prCount.ok);
+    // A LATER stage failed after Gemini had made (and been paid for) its photo: that photo is counted in the spend.
+    if (e.stageGemini) {
+      const fx = await fxOf(now());
+      for (const u of [e.stageGemini.usage, ...(e.stageGemini.wastedUsages || [])]) {
+        const c = record.generationCost({ model, usage: u, prices, fx, imageSize: (deps.generation || generation).imageSize });
+        await addSpend(db, c.zar, { estimated: c.estimated });
+      }
+    }
+    throw new HttpsError(e.studioRefusal ? "failed-precondition" : staged && failedStage && failedStage !== stageLib.STAGE_GEMINI ? "internal" : status === 402 ? "resource-exhausted" : status === 429 || status === 503 ? "unavailable" : "internal", `No photo — ${reason}.`);
   }
 
   // The photo exists, is stored and is paid for: from here every step is retried.
   const at = now();
-  const cost = record.generationCost({ model, usage: res.usage, prices, fx: await fxOf(at), imageSize: (deps.generation || generation).imageSize });
+  // Gemini's own cost (real when it reported usage). A chain with no Gemini stage made no Gemini call: nothing of its.
+  const fxAt = await fxOf(at);
+  const cost = hasGemini
+    ? record.generationCost({ model, usage: res.usage, prices, fx: fxAt, imageSize: (deps.generation || generation).imageSize })
+    : { usd: 0, zar: 0, usdZar: Number(fxAt?.rate) > 0 ? Number(fxAt.rate) : prices.usdToZar, estimated: false };
+  // A call WE closed may not have sent its whole bill: the run is never costed below one photo at list price.
+  if (hasGemini && res.trace?.streamCutShort) {
+    const floor = record.generationCost({ model, usage: null, prices, fx: fxAt, imageSize: (deps.generation || generation).imageSize });
+    if (!(Number(cost.zar) >= floor.zar)) Object.assign(cost, floor);
+    // The closing bill was never read (we closed the call): whatever was read is an ESTIMATE, and is marked as one.
+    cost.estimated = true;
+  }
+  // Photoroom's part: each call that returned a photo, at its rough list price — an estimate, marked as one.
+  if (trial) { res.trial = true; }
+  if (usesPr) res.photoroomMode = usedAs;
+  if (prCount.ok > 0 && sandbox) res.photoroomCalls = prCount.ok; // free: counted, not costed
+  if (prCount.ok > 0 && !sandbox) {
+    const pr = stageRun.photoroomCost(prCount.ok, fxAt, prices);
+    cost.usd = Math.round(((Number(cost.usd) || 0) + pr.usd) * 1000) / 1000;
+    cost.zar = Math.round(((Number(cost.zar) || 0) + pr.zar) * 100) / 100;
+    cost.estimated = true;
+    res.photoroomCalls = prCount.ok;
+  }
+  await logStageRun(db, stageRun.stageRunRow({ at, pid, genId, uid, order: ran.order, steps: ran.steps, ok: true, totalMs: at - t0, counter: prCount, ...usedLog }));
+  await countPhotoroom(db, at, usedAs, prCount.ok);
   let code = null;
   try {
     const seq = await studio.withRetries(() => db.ref(record.GENSEQ).transaction((cur) => (Number(cur) || 0) + 1));
     if (seq && seq.committed) code = record.formatCode(Number(seq.snapshot.val()));
   } catch (e) { console.error(`newArrivalsStudio: ${pid} has no code — ${e.message}`); }
   const reason = item.generateRequest.regenerate ? "regenerate" : "requested";
-  const gen = record.generationEntry(res, { at, cost, model, reason, code, draftCount: res.draftFiles.length });
+  const gen = record.generationEntry(res, { at, cost, model: hasGemini ? model : null, reason, code, draftCount: res.draftFiles.length });
+  // Said in the log whenever the guard had to close Gemini's call, and whenever a run still cost more than the limit.
+  if (res.trace?.streamCutShort) console.warn(`newArrivalsStudio: ${pid} — Gemini's call was closed: ${res.trace.streamCutShort}`);
+  if (Number(cost.zar) > gemini.SPEND_LIMIT_ZAR) console.error(`newArrivalsStudio: ${pid} — this run cost R${cost.zar}, over the R${gemini.SPEND_LIMIT_ZAR} limit`);
 
   // `from` is the lane the item was claimed in: a retried landing (the first
   // try committed but its answer was lost) must still move the index from there.
@@ -443,6 +567,9 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon" },
   // The product's photo as it is NOW (it may have been replaced while the photo was being made).
   const liveProduct = await val(db, `products/${pid}`).catch(() => product) || product;
   return {
+    // The stages that ran, in order — the card checks it against what it asked for (a server older than the stage
+    // pipeline answers without it and would have run Gemini alone).
+    ran: ran.order,
     ok: true, pid, genId, code, seconds: Math.round((now() - t0) / 100) / 10, costZar: cost.zar, costEstimated: cost.estimated,
     // Not this run's item any more (skipped, or Junid moved on): the photo was added to it, nothing else changed.
     ...(out.mine ? {} : { addedOnly: true }),
@@ -450,15 +577,34 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon" },
   };
 }
 
+// What one run's model work may take in all (Junid, 3 Dec 2026: three minutes; it was 500 s, the function's own limit).
+const RUN_BUDGET_MS = 180_000;
+// How long the product-outline model may take on one photo before the frame finish goes on without it.
+const OUTLINE_LIMIT_MS = 60_000;
+/** fn, but its answer is awaited for at most `ms` (then it throws — the caller's own fallback takes over). */
+const withinMs = (fn, ms, what) => (...args) => {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} did not answer within ${Math.round(ms / 1000)}s`)), ms); });
+  return Promise.race([Promise.resolve().then(() => fn(...args)), late]).finally(() => clearTimeout(timer));
+};
+// The least Gemini needs to make one 4K photo (about half a minute, with room): with less left it is not started.
+const GEMINI_MIN_MS = 60_000;
+// What is kept back for the stages after Gemini (a Photoroom call is about five seconds; its limit and one resend fit).
+const AFTER_GEMINI_MS = 40_000;
+
+/** Photoroom's key, or "" when the secret cannot be read (Gemini alone must work whatever its state). */
+const secretOr = (s) => { try { return String(s.value() || ""); } catch { return ""; } };
+const photoroomKeysNow = () => ({ trial: secretOr(photoroomSandboxKey), live: secretOr(photoroomLiveKey) });
+
 const newArrivalsStudio = onCall(
   // 2 vCPU for sharp; one generation holds ~200 MB of images. Not retried, not scheduled.
-  { region: "europe-west1", memory: "2GiB", cpu: 2, timeoutSeconds: 540, concurrency: 3, maxInstances: 4, secrets: [geminiApiKey, openaiApiKey] },
+  { region: "europe-west1", memory: "2GiB", cpu: 2, timeoutSeconds: 540, concurrency: 3, maxInstances: 4, secrets: [geminiApiKey, openaiApiKey, photoroomSandboxKey, photoroomLiveKey] },
   async (request, response) => {
     await na._internals.assertNewArrivalsAccess(request);
     const emit = request.acceptsStreaming && response ? (ev) => { response.sendChunk(ev); } : () => {};
     const d = request.data || {};
-    return studioGenerate(admin.database(), { pid: d.pid, method: d.method, provider: d.provider, style: d.style === "concrete" ? "concrete" : "marathon" }, request.auth?.uid,
-      { bucket: admin.storage().bucket(BUCKET), apiKey: geminiApiKey.value(), openaiKey: openaiApiKey.value(), kit: true }, emit);
+    return studioGenerate(admin.database(), { pid: d.pid, method: d.method, provider: d.provider, style: d.style === "concrete" ? "concrete" : "marathon", pipeline: d.pipeline && typeof d.pipeline === "object" ? d.pipeline : null }, request.auth?.uid,
+      { bucket: admin.storage().bucket(BUCKET), apiKey: geminiApiKey.value(), openaiKey: openaiApiKey.value(), photoroomKeys: photoroomKeysNow(), kit: true }, emit);
   },
 );
 
@@ -468,5 +614,5 @@ module.exports = {
   _internals: { exampleFiles, studioGenerate, claim, release, landed, usdZarToday, uploadImmutable, fetchBytes, mods },
   // The engine's pieces, shared with Black Friday's generator (functions/blackFriday/generate.js):
   // the same plates, references, brand boxes, prompt config, rate and pause switch — one house look.
-  engine: { mods, loadConcretePlate, cutout: cutoutForStudio, fetchBytes, uploadImmutable, usdZarToday, atModelCall, loadRoleFile, loadExamples, libraryBox, generation, spec, prices, CONDITION_CLAUSE, BUCKET },
+  engine: { mods, countPhotoroom, loadConcretePlate, cutout: cutoutForStudio, outline: outlineMask, fetchBytes, uploadImmutable, usdZarToday, atModelCall, loadRoleFile, loadExamples, libraryBox, generation, spec, prices, CONDITION_CLAUSE, BUCKET },
 };

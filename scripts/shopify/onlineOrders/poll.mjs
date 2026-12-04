@@ -48,6 +48,7 @@ import {
 import { stockSizeKey, encodeSizeKey, decodeSizeKey, assertSafeSegment } from "../../../src/utils/sizeKey.js";
 import { productIsFootwear } from "../../../src/utils/footwearLine.js";
 import { availableAt, routeLines, shelfRisk, routingRulesFrom, ROUTED_LOCATIONS, STRIP_SHOPS, ROUTING_CONFIG_PATH, CENTRAL } from "./routing.mjs";
+import { raiseNearerAsks } from "./nearerPlace.mjs";
 import { raiseChainMoves, stampChainResults } from "./chainMove.mjs";
 import { writeDownRejected, sweepWriteDowns, restoreFound, WRITEDOWNS_PATH } from "./writeDown.mjs";
 import {
@@ -241,6 +242,11 @@ export async function runOrdersPoll(deps) {
         // is back in stock goes to reroute, and maintainOrder below routes and
         // raises it exactly like a new order's line.
         if (order?.orderNowRequests && await applyOrderNowRequests(ctx, id, order, { availabilityFor: async (c, i, list, own) => { await undoOwnWriteDowns(c, i, list); return availabilityFor(c, i, list, own, { trustBefore: c.now }); }, resolveVariant })) {
+          order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
+        }
+        // ORDER FROM A NEARER PLACE (nearerPlace.mjs, Junid 3 Dec 2026): a line waiting on Central while a place nearer
+        // the packing table shows the size is asked there first. Raised here, applied by the re-pick just below.
+        if (await raiseNearerAsks(ctx, id, order, { availabilityFor })) {
           order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
         }
         // The order agent's re-pick (agentRepick.mjs, Junid 14 Nov 2026): a line a
@@ -1080,9 +1086,17 @@ async function syncHolds(ctx, id, order) {
   const keys = new Set(Object.keys(want));
   for (const l of linesOf(order)) if (l?.pid && l.sizeKey) keys.add(`${l.pid}/${l.sizeKey}`);
   const touched = new Set();
-  for (const key of keys) {
+  // This order's own rows, read side by side: one after another they took the
+  // tick past the runner's 3-minute stop with 160 orders open (4 Dec 2026),
+  // and the orders after the stop were not kept at all.
+  // A read that fails leaves only its own row as it was; it is thrown at the end.
+  let readError = null;
+  const rows = await Promise.all([...keys].map(async (key) => {
+    try { return [key, await ctx.get(`${ONLINE_RESERVATIONS_PATH}/${key}/${id}`)]; }
+    catch (e) { readError ??= e; return null; }
+  }));
+  for (const [key, have] of rows.filter(Boolean)) {
     const path = `${ONLINE_RESERVATIONS_PATH}/${key}/${id}`;
-    const have = await ctx.get(path);
     const row = want[key] || null;
     if (sameHold(have, row)) continue;
     await db.ref(path).set(row ? { ...row, ...(IS_MARATHON ? {} : { store: STORE.key }), at: now } : null);
@@ -1103,6 +1117,7 @@ async function syncHolds(ctx, id, order) {
     for (const dirty of ALL_DIRTY_PATHS) await db.ref(`${dirty}/${pid}`).set(ctx.increment(1));
   }
   ctx.summary.holds += touched.size;
+  if (readError) throw readError;
 }
 
 // Second parcels looked for when a packed order is cancelled on Shopify (<id>r1, r2, …; they are made by hand, rarely).
@@ -1623,8 +1638,9 @@ async function shipOrder(ctx, id, order) {
 // that could not be sent keeps the sweep due until it has gone.
 async function attentionOnTouched(ctx) {
   const open = {};
-  for (const id of ctx.touched ?? []) {
-    const attention = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}/attention`);
+  // Side by side (see syncHolds): one small read per open order.
+  const seen = await Promise.all([...(ctx.touched ?? [])].map(async (id) => [id, await ctx.get(`${ONLINE_ORDERS_PATH}/${id}/attention`)]));
+  for (const [id, attention] of seen) {
     if (!attention || attention.mailedAt) continue;
     const order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
     if (order?.attentionOpen === true) open[id] = order;

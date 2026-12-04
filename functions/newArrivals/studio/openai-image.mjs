@@ -165,7 +165,12 @@ export async function openaiImage(model, parts, imageConfig, opts = {}) {
     }
     if (!streamRejected(e)) throw e;
     streamed = false;
-    state = await once(model, req, { apiKey, fetchImpl, timeoutMs, onEvent, stream: false });
+    // The resend gets only what is left of the limit (3 Dec 2026): the two together never outlast it.
+    const late = () => { const err = new Error(`OpenAI ${model} gave no photo within ${Math.round(timeoutMs / 1000)}s`); err.status = 504; return err; };
+    const left = timeoutMs - (Date.now() - t0);
+    if (left <= 0) throw late();
+    try { state = await once(model, req, { apiKey, fetchImpl, timeoutMs: left, onEvent, stream: false }); }
+    catch (e2) { if (e2?.name === "AbortError") throw late(); throw e2; }
   }
   if (!state.image) {
     const err = new Error(`the connection to OpenAI ${model} ended before the photo arrived`);

@@ -7,7 +7,7 @@ vi.mock("../shared/PrimaryPhoto", () => ({
   PrimaryPhoto: ({ product, fallback, alt }) => (product?.photoUrl ? <img data-photo={product.photoUrl} alt={alt} /> : fallback),
 }));
 
-import PhotoReplacementScreen, { _resetSessionDoneForTests } from "./PhotoReplacementScreen.jsx";
+import PhotoReplacementScreen, { _resetSessionDoneForTests, upNextRows, UP_NEXT_PAGE } from "./PhotoReplacementScreen.jsx";
 import { PHOTO_REPLACEMENT_GO_LIVE_MS as LIVE } from "../../utils/photoReplacement";
 
 const url = (id) => `https://x/products%2F${id}%2Fphoto.jpg?v=1`;
@@ -22,10 +22,10 @@ const text = (tr, id) => tr.root.findAll((n) => n.props["data-testid"] === id)
 const byId = (tr, id) => tr.root.findAll((n) => n.props["data-testid"] === id)[0] || null;
 const nameShown = (tr) => byId(tr, "pr-name").props.children;
 
-async function mount(props) {
+async function mount(props, options) {
   let tr;
   const actions = { replace: vi.fn(async () => ({ ok: true })), keep: vi.fn(async () => ({ ok: true })), nameOf: vi.fn(async (u) => ({ creator: "Thabo", me: "Aisha" })[u] || null), ...props.actions };
-  await act(async () => { tr = TestRenderer.create(<PhotoReplacementScreen uid="me" onExit={() => {}} {...props} actions={actions} />); });
+  await act(async () => { tr = TestRenderer.create(<PhotoReplacementScreen uid="me" onExit={() => {}} {...props} actions={actions} />, options); });
   return { tr, actions };
 }
 
@@ -126,5 +126,59 @@ describe("PhotoReplacementScreen", () => {
     await act(async () => { first.tr.unmount(); });
     const other = await mount({ products: [A, B], uid: "someone-else" });
     expect(nameShown(other.tr)).toBe("Air Max 90 white");
+  });
+});
+
+// Junid, 3 Dec 2026: any product in the list can be picked — the list no longer stops at six.
+describe("the whole list can be picked from", () => {
+  const many = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${LIVE + 1000 + i}`, name: `Shoe ${i}`, photoUrl: url(`s${i}`), createdBy: { uid: "creator", at: LIVE + 1000 + i } }));
+  const rows = (tr) => tr.root.findAll((n) => n.props["data-testid"] === "pr-upnext-row" && typeof n.type === "string");
+  beforeEach(() => { _resetSessionDoneForTests(); delete globalThis.IntersectionObserver; });
+
+  it("lists every product waiting, not six, and the last one can be picked", async () => {
+    const products = many(40);
+    const { tr } = await mount({ products });
+    expect(text(tr, "pr-counts")).toContain("40 to go");
+    expect(rows(tr)).toHaveLength(39); // all but the one shown big
+    expect(text(tr, "pr-upnext-head")).toContain("39");
+    const shownBig = nameShown(tr);
+    const last = rows(tr).at(-1);
+    const lastName = JSON.stringify(TestRenderer.create(<div>{last.props.children}</div>).toJSON()).match(/Shoe \d+/)[0];
+    expect(lastName).not.toBe(shownBig);
+    await act(async () => { last.props.onClick(); });
+    expect(nameShown(tr)).toBe(lastName);
+    expect(rows(tr)).toHaveLength(39); // still everything else
+  });
+
+  it("with a scroll observer, rows mount a page at a time, and more arrive as the end comes into view — with no cap", async () => {
+    const observers = [];
+    globalThis.IntersectionObserver = class { constructor(cb) { this.cb = cb; observers.push(this); } observe() {} disconnect() { this.gone = true; } };
+    const { tr } = await mount({ products: many(UP_NEXT_PAGE * 2 + 11) }, { createNodeMock: () => ({}) });
+    expect(rows(tr)).toHaveLength(UP_NEXT_PAGE);
+    expect(byId(tr, "pr-upnext-more")).not.toBeNull();
+    const live = () => observers.filter((o) => !o.gone).at(-1);
+    await act(async () => { live().cb([{ isIntersecting: true }]); });
+    expect(rows(tr)).toHaveLength(UP_NEXT_PAGE * 2);
+    await act(async () => { byId(tr, "pr-upnext-more").props.onClick(); }); // the button is the same thing by hand
+    expect(rows(tr)).toHaveLength(UP_NEXT_PAGE * 2 + 10);
+    expect(byId(tr, "pr-upnext-more")).toBeNull();
+    delete globalThis.IntersectionObserver;
+  });
+
+  it("upNextRows: everything but the current one, in order; `shown` limits what is mounted, never what exists", () => {
+    const q = many(10);
+    expect(upNextRows(q, q[0]).rows.map((p) => p.id)).toEqual(q.slice(1).map((p) => p.id));
+    expect(upNextRows(q, q[3], 4)).toEqual({ rows: [q[0], q[1], q[2], q[4]], total: 9 });
+    expect(upNextRows([], null)).toEqual({ rows: [], total: 0 });
+  });
+
+  it("the screen opens no database listener or read of its own: the rows come from the catalogue it is given", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(new URL("./PhotoReplacementScreen.jsx", import.meta.url), "utf8");
+    expect(src).not.toMatch(/firebase\/database|onValue\(|\bget\(ref|getDatabase/);
+    // Row thumbnails go through PrimaryPhoto (the 300px thumbnail, loading="lazy"), never a full-size photo.
+    const row = src.slice(src.indexOf('data-testid="pr-upnext-row"'), src.indexOf('data-testid="pr-upnext-more"'));
+    expect(row).toContain("<PrimaryPhoto product={p}");
+    expect(row).not.toContain('size="full"');
   });
 });

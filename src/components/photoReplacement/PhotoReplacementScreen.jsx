@@ -56,6 +56,20 @@ const sessionDoneFor = (uid) => {
 };
 export const _resetSessionDoneForTests = () => sessionDoneByUid.clear();
 
+// THE WHOLE LIST CAN BE PICKED FROM (Junid, 3 Dec 2026). The list used to stop
+// at six rows, so only those six could be picked. Now every product waiting is
+// in it. Rows mount a page at a time as the end of the list scrolls into view,
+// and each row's thumbnail is the 300px till thumbnail fetched by the browser
+// only when it is about to be seen (PrimaryPhoto: loading="lazy") — so a list
+// of hundreds costs what is on screen. No read is added: the rows come from
+// the catalogue this device already holds.
+export const UP_NEXT_PAGE = 30;
+/** The rows to mount: everything waiting except the one shown big, up to `shown`. PURE. */
+export function upNextRows(queue, current, shown = Infinity) {
+  const rest = (queue || []).filter((p) => p !== current);
+  return { rows: rest.slice(0, Math.max(0, shown)), total: rest.length };
+}
+
 const big = { width: "100%", minHeight: 64, borderRadius: 16, fontSize: "1.1rem", fontWeight: 800, cursor: "pointer", fontFamily: FONT };
 
 /**
@@ -78,6 +92,9 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
   const [flash, setFlash] = useState(null);
   const cameraRef = useRef(null);
   const libraryRef = useRef(null);
+  // Without IntersectionObserver (an old webview) nothing could ask for the next page, so every row mounts.
+  const [shown, setShown] = useState(() => (typeof IntersectionObserver === "undefined" ? Infinity : UP_NEXT_PAGE));
+  const sentinelRef = useRef(null);
 
   const queue = useMemo(() => {
     const q = photoReplacementQueue(products).filter((p) => !doneLocal.has(p.id));
@@ -94,7 +111,15 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
   const creatorName = useName(current?.createdBy?.uid || null, actions?.nameOf);
   const photoBy = current ? photoAddedBy(current) : null;
   const photoByName = useName(photoBy && photoBy !== current?.createdBy?.uid ? photoBy : null, actions?.nameOf);
-  const upNext = queue.filter((p) => p !== current).slice(0, 6);
+  const { rows: upNext, total: upNextTotal } = upNextRows(queue, current, shown);
+  const moreToMount = upNext.length < upNextTotal;
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !moreToMount || typeof IntersectionObserver === "undefined") return undefined;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setShown((n) => n + UP_NEXT_PAGE); }, { rootMargin: "600px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [moreToMount, upNext.length]);
 
   const finished = (p, text) => {
     sessionDoneFor(uid).add(p.id);
@@ -234,9 +259,10 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
 
         {upNext.length > 0 && (
           <div style={{ marginTop: 22 }}>
-            <div style={{ color: GRAY, fontSize: "0.75rem", fontWeight: 800, letterSpacing: ".06em", marginBottom: 8 }}>UP NEXT</div>
+            <div data-testid="pr-upnext-head" style={{ color: GRAY, fontSize: "0.75rem", fontWeight: 800, letterSpacing: ".06em", marginBottom: 8 }}>UP NEXT · {upNextTotal} · TAP ANY ONE</div>
             {upNext.map((p) => (
-              <button key={p.id} type="button" disabled={!!busy} onClick={() => { setPickedId(p.id); setError(null); }}
+              <button key={p.id} type="button" data-testid="pr-upnext-row" disabled={!!busy}
+                onClick={() => { setPickedId(p.id); setError(null); if (typeof window !== "undefined" && window.scrollTo) window.scrollTo({ top: 0, behavior: "smooth" }); }}
                 style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", background: "rgba(255,255,255,.03)",
                          border: "1px solid rgba(255,255,255,.08)", borderRadius: 12, padding: 8, marginBottom: 6, color: "#fff", fontFamily: FONT, cursor: "pointer" }}>
                 <PrimaryPhoto product={p} alt="" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 8, flexShrink: 0 }}
@@ -244,6 +270,11 @@ export default function PhotoReplacementScreen({ products, uid, actions, onExit 
                 <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "0.9rem" }}>{p.name || p.id}</span>
               </button>
             ))}
+            {/* The next page mounts when this comes near the screen. The button is the same thing by hand. */}
+            {moreToMount && (
+              <button ref={sentinelRef} type="button" data-testid="pr-upnext-more" onClick={() => setShown((n) => n + UP_NEXT_PAGE)}
+                style={{ ...bGray, width: "100%", minHeight: 44, marginTop: 4 }}>Show more ({upNextTotal - upNext.length} left)</button>
+            )}
           </div>
         )}
       </div>

@@ -108,7 +108,7 @@ test("refusals: no approved plate, or not clothing — nothing is generated", as
   const s = await setup({ geminiRects: [{ left: 300, top: 150, width: 300, height: 900, rgb: [200, 40, 120] }] });
   s.deps.loadConcretePlate = async () => null;
   await assert.rejects(studio.generate({ item: { pid: "p3", categoryKey: "pants" }, product: product("pants"), genId: "g", style: "concrete", deps: s.deps }), /not approved yet/);
-  await assert.rejects(studio.generate({ item: { pid: "p3", categoryKey: "sneakers" }, product: product("sneakers"), genId: "g", style: "concrete", deps: s.deps }), /clothing plates only/);
+  await assert.rejects(studio.generate({ item: { pid: "p3", categoryKey: "sneakers" }, product: product("sneakers"), genId: "g", style: "concrete", deps: s.deps }), /no footwear plate/);
   assert.equal(s.calls.length, 0);
 });
 
@@ -210,6 +210,6 @@ test("concretePlates: only the owners (verified Junid / Jafer) — not an admin,
 test("Concrete refuses a garment with no category (set or single unknown) and a category with no plate", async () => {
   const { deps, calls } = await (async () => { const plateBuf = await texturedPlate(); return { deps: { loadConcretePlate: async () => ({ buffer: plateBuf, spec: c.defaultSpec("single") }), image: async () => { throw new Error("no"); } }, calls: [] }; })();
   await assert.rejects(c.concreteGenerate({ item: { pid: "p" }, product: { category: "Clothing", photoUrl: STAFF }, genId: "g", deps }), /category first/);
-  await assert.rejects(c.concreteGenerate({ item: { pid: "p" }, product: { categoryKey: "bags", photoUrl: STAFF }, genId: "g", deps }), /no Concrete plate/);
+  await assert.rejects(c.concreteGenerate({ item: { pid: "p" }, product: { categoryKey: "lamps", photoUrl: STAFF }, genId: "g", deps }), /no Concrete plate/);
   assert.equal(calls.length, 0);
 });

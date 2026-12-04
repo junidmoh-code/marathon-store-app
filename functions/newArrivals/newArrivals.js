@@ -94,6 +94,8 @@ const newArrivalsEnqueue = onValueCreated(
 
 // ── shared reads ─────────────────────────────────────────────────────────────
 const val = async (db, path) => (await db.ref(path).once("value")).val();
+// PRICE LOOKS WRONG (Junid, 3 Dec 2026; lib/price-sanity.mjs): never approved or posted until the price is fixed.
+const priceWrong = async (db, pid, product) => (await import("../lib/price-sanity.mjs")).readPriceLooksWrong((p) => val(db, p), pid, product);
 
 // Run fn over xs, `width` at a time (bounded fan-out of keyed reads/moves).
 async function inBatches(xs, width, fn) {
@@ -546,6 +548,8 @@ async function approve(db, { pids, all, genId }, uid, nowMs) {
     // it would post a picture of the photo before. Junid regenerates first.
     if (from.includes(listed)) {
       if (core.stockPriceOf({ stockPrice: await val(db, `products/${pid}/stockPrice`) }) === null) { skipped.push({ pid, why: NO_STOCK_PRICE }); continue; }
+      const wrong = await priceWrong(db, pid);
+      if (wrong) { skipped.push({ pid, why: wrong }); continue; }
     }
     const r = await moveOne(db, pid, {
       from, to: "approved", at: nowMs, uid,
@@ -560,8 +564,10 @@ async function approve(db, { pids, all, genId }, uid, nowMs) {
       guard: (cur) => {
         // No named generation: the main photo — generatedUrl, or (an older item
         // whose URL was cleared) its current generation's photo.
-        if (!pickGen) return cur.generatedUrl || core.currentGenUrl(cur) ? null : "it has no generated photo";
+        // A TRIAL photo (the sandbox key, watermarked) is never approved — named or as the main photo.
+        if (!pickGen) return core.mainIsTrial(cur) ? core.TRIAL_REFUSAL : cur.generatedUrl || core.currentGenUrl(cur) ? null : "it has no generated photo";
         const g = cur.generations && cur.generations[pickGen];
+        if (core.isTrialGen(g)) return core.TRIAL_REFUSAL;
         return g && typeof g === "object" && g.url ? null : "that generation has no photo on this item";
       },
       fields: (cur) => ({
@@ -598,6 +604,8 @@ async function useCurrent(db, { pid }, uid, nowMs) {
   pid = String(pid);
   const [stockPrice, photoUrl] = await Promise.all([val(db, `products/${pid}/stockPrice`), val(db, `products/${pid}/photoUrl`)]);
   if (core.stockPriceOf({ stockPrice }) === null) return { approved: [], skipped: [{ pid, why: NO_STOCK_PRICE }] };
+  const wrong = await priceWrong(db, pid);
+  if (wrong) return { approved: [], skipped: [{ pid, why: wrong }] };
   if (typeof photoUrl !== "string" || !/^https:\/\//.test(photoUrl)) return { approved: [], skipped: [{ pid, why: "the product has no photo in the app" }] };
   const r = await moveOne(db, pid, {
     from: core.NEW_LANES, to: "approved", at: nowMs, uid,
@@ -702,6 +710,8 @@ async function buildPlan(db, nowMs) {
     if (!item.generatedUrl) { skipped.push({ pid, why: "no approved photo" }); return; }
     const d = await productDetail(db, pid, locations);
     if (!d.raw) { skipped.push({ pid, why: "the product no longer exists" }); return; }
+    const wrong = await priceWrong(db, pid, d.raw);
+    if (wrong) { skipped.push({ pid, why: wrong }); return; }
     rows.push({
       pid, name: d.summary.name, price: d.summary.stockPrice, division: core.divisionOf(d.raw),
       sizes: d.stock.availableSizes, sizesText: d.stock.availableSizes.join(", "), photoUrl: item.generatedUrl, approvedAt: item.approvedAt,
@@ -890,6 +900,8 @@ async function listLive(db, tabAsked, { cursor = null, limit, group = null, nowM
       ...core.cardItem(item), ...core.sourceFields(pid, item, d.raw),
       product: d.summary, availableSizes: d.stock.availableSizes, totalUnits: d.stock.totalUnits, stockKnown: d.stock.stockKnown,
       uploadedAt: up.at, uploadedFrom: up.from, division: d.raw ? core.divisionOf(d.raw) : null,
+      // The house the product belongs to, for the house-style chooser's starting choice (Junid, 30 Nov 2026).
+      ...(d.raw && (d.raw.concreteProduct === true || (d.raw.concreteProduct === undefined && d.raw.listOnConcrete === true)) ? { concrete: true } : {}),
     };
   })).filter(Boolean);
 

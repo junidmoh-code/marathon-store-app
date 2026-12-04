@@ -9,6 +9,7 @@
 // so a place that has the piece NOW beats Central):
 //
 //   footwear / slides → hub1, hub2, hub3                            "pick"
+//                     → then marathon-pe, trophy, concrete, marathon-pine  "display" (the shop's website strip; 1 Dec 2026)
 //                     → then central                                "display" (the Source strip)
 //   anything else     → marathon-pe, then trophy                    "display"
 //                     → then hub2                                   "pick" (a hub order, three-letter code)
@@ -31,7 +32,7 @@
 // next morning stock run and is deducted from Central's count at packing, like
 // every other line. Switch: /config/onlineOrders/routing/centralOff = true.
 //
-// Shops hold no sneaker stock, so footwear never routes to a shop. Hub 3 gets a
+// Footwear routes to a shop only after the three hubs (1 Dec 2026; before that "shops hold no sneaker stock"). Hub 3 gets a
 // hub order exactly like Hub 1 / Hub 2 (customer "Shopify", three-letter code,
 // delivered to shipping); Concrete and Pine get a website-strip entry exactly
 // like Marathon PE / Trophy (staff pull it and hand it to shipping).
@@ -47,10 +48,19 @@
 
 export const CENTRAL = "central";
 
+// SHOP-FLOOR SNEAKERS (Junid's rule of 12 Nov 2026, built 1 Dec 2026: "any stock anywhere is sellable on the website and
+// every location needs a route to shipping. Sneakers at Marathon PE, Trophy, Pine and Concrete go on that shop's existing
+// website strip in Display Checks, staff pull the pair, it goes to packing, and stock deducts when packing is confirmed.
+// Hubs are still tried first."). After the three hubs, the shops' strips in the clothing chain's order, then Central. A
+// shop pair is a "display" step exactly like a T-shirt there: the same strip entry, the same Handed over, the same Pack.
 export const FOOTWEAR_ROUTE = Object.freeze([
   Object.freeze({ locationId: "hub1", status: "pick" }),
   Object.freeze({ locationId: "hub2", status: "pick" }),
   Object.freeze({ locationId: "hub3", status: "pick" }),
+  Object.freeze({ locationId: "marathon-pe", status: "display" }),
+  Object.freeze({ locationId: "trophy", status: "display" }),
+  Object.freeze({ locationId: "concrete", status: "display" }),
+  Object.freeze({ locationId: "marathon-pine", status: "display" }),
   Object.freeze({ locationId: CENTRAL, status: "display" }),
 ]);
 
@@ -127,11 +137,14 @@ export function shelfRisk({ free, stampMs = null, rejectedAt = null, nowMs, rule
 export function chainOrder(isFootwear, risk = {}, { central = true } = {}) {
   const chain = routeFor(isFootwear).filter((s) => central || s.locationId !== CENTRAL);
   const near = chain.filter((s) => s.locationId !== CENTRAL);
-  return [
-    ...near.filter((s) => !risk?.[s.locationId]?.risky).map((s) => ({ ...s, pass: "trusted" })),
-    ...near.filter((s) => risk?.[s.locationId]?.risky).map((s) => ({ ...s, pass: "risky" })),
-    ...chain.filter((s) => s.locationId === CENTRAL).map((s) => ({ ...s, pass: "central" })),
+  const walk = (list) => [
+    ...list.filter((s) => !risk?.[s.locationId]?.risky).map((s) => ({ ...s, pass: "trusted" })),
+    ...list.filter((s) => risk?.[s.locationId]?.risky).map((s) => ({ ...s, pass: "risky" })),
   ];
+  // FOOTWEAR: THE HUBS FIRST, ALWAYS (Junid, 1 Dec 2026: "Hubs are still tried first"). Every hub, trusted then doubtful,
+  // before any shop's strip; the shops then trusted before doubtful (architect review of PR #1052, 2).
+  const tiers = isFootwear ? [near.filter((s) => s.status === "pick"), near.filter((s) => s.status !== "pick")] : [near];
+  return [...tiers.flatMap(walk), ...chain.filter((s) => s.locationId === CENTRAL).map((s) => ({ ...s, pass: "central" }))];
 }
 
 /**
@@ -152,7 +165,7 @@ export function routeLine({ qty, isFootwear, available = {}, risk = {}, central 
   for (const step of order) {
     const take = Math.min(remaining, units(available[step.locationId]));
     if (take > 0) {
-      pieces.push({ qty: take, locationId: step.locationId, status: step.status, why: whyHere(step, first, risk) });
+      pieces.push({ qty: take, locationId: step.locationId, status: step.status, why: whyHere(step, first, risk, available) });
       remaining -= take;
     }
     if (remaining === 0) return pieces;
@@ -161,10 +174,15 @@ export function routeLine({ qty, isFootwear, available = {}, risk = {}, central 
   return pieces;
 }
 
-function whyHere(step, first, risk) {
+function whyHere(step, first, risk, available = {}) {
   const notes = (loc) => (risk?.[loc]?.why || []).join(", ");
   if (step.pass === "central") return "last stop: no shop or hub on the chain shows it";
-  if (step.pass === "risky") return `only place on the chain with it; its count is doubtful (${notes(step.locationId)})`;
+  // "Only place" only when it is: a doubtful hub asked before a shop that also shows the pair (footwear: hubs first,
+  // 1 Dec 2026) says so instead (CodeRabbit on PR #1052).
+  if (step.pass === "risky") {
+    const elsewhere = Object.entries(available || {}).some(([loc, n]) => loc !== step.locationId && loc !== CENTRAL && units(n) > 0);
+    return elsewhere ? `${step.status === "pick" ? "a hub, asked before the shops' strips" : "first of the doubtful shelves on the chain"}; its count is doubtful (${notes(step.locationId)})` : `only place on the chain with it; its count is doubtful (${notes(step.locationId)})`;
+  }
   if (first && first.locationId !== step.locationId && risk?.[first.locationId]?.risky) return `trusted shelf, ahead of ${first.locationId} (${notes(first.locationId)})`;
   return "first on the chain with it";
 }

@@ -221,13 +221,8 @@ export function buildNewProduct(registry, formIn, extras = {}) {
 
   // Dominant colours off a photo of the shoe — an ORDERING signal for the
   // sibling-colourway picker, never a selector (utils/dominantColours.js).
-  if (Array.isArray(extras.dominantColours) && extras.dominantColours.length) {
-    const clean = extras.dominantColours
-      .filter((s) => s && Number.isFinite(s.r) && Number.isFinite(s.g) && Number.isFinite(s.b))
-      .slice(0, 3)
-      .map((s) => ({ r: s.r, g: s.g, b: s.b, w: Number.isFinite(s.w) ? s.w : 0 }));
-    if (clean.length) product.dominantColours = clean;
-  }
+  const clean = cleanDominantColours(extras.dominantColours);
+  if (clean) product.dominantColours = clean;
 
   // ── STYLE CODE EXEMPTION ──────────────────────────────────────────────────
   // Some footwear genuinely has no manufacturer style code — designer and
@@ -271,6 +266,20 @@ export function buildNewProduct(registry, formIn, extras = {}) {
 // values that exist. No code → no styleCode* field of any kind, ever. A
 // bypassed (exempt) product keeps its attribution in styleCodeExempt* — the
 // provenance of a code it does not have would be meaningless.
+/**
+ * The stored form of a photo's dominant colours (at most three swatches), or
+ * null. One function, so a photo attached after the save stores exactly what
+ * a photo saved with the product does.
+ */
+export function cleanDominantColours(swatches) {
+  if (!Array.isArray(swatches) || !swatches.length) return null;
+  const clean = swatches
+    .filter((s) => s && Number.isFinite(s.r) && Number.isFinite(s.g) && Number.isFinite(s.b))
+    .slice(0, 3)
+    .map((s) => ({ r: s.r, g: s.g, b: s.b, w: Number.isFinite(s.w) ? s.w : 0 }));
+  return clean.length ? clean : null;
+}
+
 export function stampStyleCodeProvenance(product, intake, confirmedBy) {
   if (!product || !intake) return product;
   if (!product.styleCodeNormalised) return product;

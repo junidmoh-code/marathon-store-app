@@ -5,6 +5,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import TestRenderer, { act } from "react-test-renderer";
 import BfCandidatesScreen, { locsLine, readPrice, photoError, forgetKept, alertLine } from "./BfCandidatesScreen";
 import { openSaleList } from "../../push/useForegroundPush";
+// Every Generate asks Marathon or Concrete first (src/components/shared/LookAsk.jsx).
+const pickLook = async (r, look = "marathon") => { await act(async () => { r.root.findByProps({ "data-testid": `stage-style-${look}` }).props.onClick(); }); await act(async () => { r.root.findByProps({ "data-testid": "stage-go" }).props.onClick(); }); await act(async () => { if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0); else await new Promise((res) => setTimeout(res, 0)); }); };
 
 const row = (over = {}) => ({ ownPhoto: "https://x/a.jpg", pid: "a", name: "Tee A", tab: "clothing", qty: 40, arrivedOn: "10 Jul 2026", received: 40, sold: 0, stockPrice: 200, retailPrice: 350, locs: { "marathon-pe": 30, central: 10 }, photo: "https://x/a.jpg", sale: null, posted: null, ...over });
 const answer = (rows, over = {}) => ({ rows, counts: { clothing: rows.length, sneakers: 3, onSale: rows.filter((r) => r.sale).length, removed: 2 }, total: rows.length, more: false, cutoff: "july", cutoffs: [{ key: "may", label: "May" }, { key: "june", label: "June" }, { key: "july", label: "July" }, { key: "august", label: "August" }], saleEnds: null, defaultEndDay: "2026-11-30", defaultUntil: "Mon 30 Nov", today: "2026-11-23", locNames: { "marathon-pe": "Marathon PE", central: "Central" }, meta: { builtAt: 1 }, ...over });
@@ -169,7 +171,9 @@ describe("BF Candidates card", () => {
     const img = () => r.root.find((n) => n.type === "img").props.src;
     expect(buttons(r.root, "Use current photo").length).toBe(0);
     await press(buttons(r.root, "Generate")[0]);
-    expect(api.generate).toHaveBeenCalledWith("a", expect.anything());
+    expect(api.generate).not.toHaveBeenCalled(); // nothing is made before the house style is picked
+    await pickLook(r, "concrete");
+    expect(api.generate).toHaveBeenCalledWith("a", expect.objectContaining({ look: "concrete" }));
     expect(api.photo).toHaveBeenCalledWith("a", "generated", "g1795432000000");
     expect(img()).toBe("https://x/ai.jpg");
     expect(buttons(r.root, "Regenerate").length).toBe(1);
@@ -194,6 +198,7 @@ describe("BF Candidates card", () => {
     const r = await mount(api);
     vi.useFakeTimers();
     await tap(buttons(r.root, "Generate")[0]);
+    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
     expect(api.photoMark).toHaveBeenCalledWith("a");
     expect(all(r)).not.toMatch(/Failed/);
     expect(r.root.findAll((x) => x.props && x.props.role === "status").length).toBe(1); // still being made
@@ -215,10 +220,12 @@ describe("BF Candidates card", () => {
     const r = await mount(api);
     vi.useFakeTimers();
     await tap(buttons(r.root, "Generate")[0]);
+    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
     expect(r.root.find((x) => x.props && x.props.role === "alert").children.join("")).toBe("Failed: the photo service is busy");
     expect(r.root.findAll((x) => x.props && x.props.role === "status").length).toBe(0);
     ok = true;
     await tap(buttons(r.root, "Retry")[0]);
+    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
     expect(api.generate).toHaveBeenCalledTimes(2);
     expect(img(r)).toBe("https://x/ai.jpg");
     expect(all(r)).not.toMatch(/Failed/);
@@ -233,6 +240,7 @@ describe("BF Candidates card", () => {
     const r = await mount(api);
     vi.useFakeTimers();
     await tap(buttons(r.root, "Generate")[0]);
+    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await later(179_000);
     expect(all(r)).not.toMatch(/Failed/);
     await later(1_000);
@@ -242,6 +250,7 @@ describe("BF Candidates card", () => {
     expect(api.photoLanded.mock.calls.length).toBe(asked); // it stopped asking
     late = true;
     await tap(buttons(r.root, "Retry")[0]);
+    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
     expect(img(r)).toBe("https://x/ai.jpg");
     expect(api.generate).toHaveBeenCalledTimes(1);
     expect(api.photoMark).toHaveBeenCalledTimes(1);
@@ -257,9 +266,11 @@ describe("BF Candidates card", () => {
     const r = await mount(api);
     vi.useFakeTimers();
     await tap(buttons(r.root, "Generate")[0]);
+    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await later(180_000);
     down = true;
     await tap(buttons(r.root, "Retry")[0]);
+    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
     expect(all(r)).toMatch(/Failed: could not check for the photo/);
     expect(api.generate).toHaveBeenCalledTimes(1);
     expect(api.photoMark).toHaveBeenCalledTimes(1);
@@ -268,6 +279,7 @@ describe("BF Candidates card", () => {
     api.photoLanded.mockImplementation(async () => ({ ok: false, pending: false }));
     api.generate.mockImplementationOnce(async () => { throw new Error("No photo — Gemini declined to make this photo."); });
     await tap(buttons(r.root, "Retry")[0]); // a new photo job on this product: a newer turn
+    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await act(async () => { answer({ ok: true, genId: "g1795455882746" }); });
     await later(0);
     expect(api.photo).not.toHaveBeenCalled();
@@ -280,6 +292,7 @@ describe("BF Candidates card", () => {
     const r = await mount(api);
     vi.useFakeTimers();
     await tap(buttons(r.root, "Generate")[0]);
+    await pickLook(r); // the house style, asked at the tap (Junid, 30 Nov 2026)
     await later(5000);
     const asked = api.photoLanded.mock.calls.length;
     expect(asked).toBeGreaterThan(0);

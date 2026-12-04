@@ -4,7 +4,9 @@
 import { httpsCallable } from "firebase/functions";
 import { functions, auth, app } from "../../firebase";
 import { streamCallable } from "../newArrivals/studioStream";
+import { photoStagesApi } from "../../utils/photoStagesApi";
 import { styleField } from "../../utils/genLook";
+import { concretePlateStatus } from "../../utils/concretePlateStatus";
 
 const call = (name, opts) => async (data) => (await httpsCallable(functions, name, opts)(data)).data;
 // A full-resolution photo over a phone connection, or a web search: up to 3 minutes.
@@ -13,6 +15,10 @@ const set = call("bfCampaignSet");
 
 const THUMB_HOST = "firebasestorage.googleapis.com";
 export const blackFridayApi = {
+  // The Concrete plates' readiness for the house-style chooser (LookAsk).
+  plateStatus: concretePlateStatus,
+  // THE STAGE SHEET (StageAsk): is Photoroom connected, the month's count, and his last tiles.
+  stages: photoStagesApi,
   // The list's small photo (bfThumb: a 360 px WebP made once and kept); the full photo only when opened.
   // Anything that is not a product photo in the app's storage is shown as it is.
   thumb: (url) => {
@@ -59,20 +65,22 @@ export const blackFridayApi = {
   brainPause: (paused) => set({ action: "brainPause", paused: paused === true }),
   brainSlot: (day, i, at) => set({ action: "brainSlot", day, i, at: at || null }),
   brainDayCat: (day, cat) => set({ action: "brainDayCat", day, cat: cat || null }),
+  // Scheduling tab: the most photos in one album / posting window (5–30).
+  brainAlbumMax: (max) => set({ action: "brainAlbumMax", max }),
   // Repost: approved products go to the next slot again ({ pids }). Nothing reposts by itself.
   repost: (pids) => set({ action: "repost", pids }),
   // A New Arrival's photo is made by New Arrivals' own studio (the same generator, the same item the
   // New Arrivals card shows) — so its photo and its approval are one.
-  generateNa: (pid, { onEvent = null, look = null } = {}) => streamCallable({
+  generateNa: (pid, { onEvent = null, look = null, pipeline = null } = {}) => streamCallable({
     url: `https://europe-west1-${app.options.projectId}.cloudfunctions.net/newArrivalsStudio`,
-    data: { pid, ...styleField(look) },
+    data: { pid, ...styleField(look), ...(pipeline ? { pipeline } : {}) },
     getToken: () => auth.currentUser?.getIdToken(),
     onChunk: onEvent,
   }),
   // One AI photo (streams { type: "status" | "thought" } while it works).
-  generate: (pid, section, { onEvent = null, look = null } = {}) => streamCallable({
+  generate: (pid, section, { onEvent = null, look = null, pipeline = null } = {}) => streamCallable({
     url: `https://europe-west1-${app.options.projectId}.cloudfunctions.net/bfGenerate`,
-    data: { pid, section, ...styleField(look) },
+    data: { pid, section, ...styleField(look), ...(pipeline ? { pipeline } : {}) },
     getToken: () => auth.currentUser?.getIdToken(),
     onChunk: onEvent,
   }),
