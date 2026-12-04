@@ -14,9 +14,11 @@
 // rebook-locker.mjs), it is left alone.
 // NOT COVERED: a customer who cancels only in the chat, with nothing recorded on Shopify or the refund list.
 import { holdOrder } from "../shopify/onlineOrders/courierHold.mjs";
-import { cancelShipment } from "./bookShipment.mjs";
+import { cancelShipment, readLive } from "./bookShipment.mjs";
 
 export const MAX_TRIES = 5;
+/** A booking whose answer was lost is looked for at Courier Guy by unknownBooking.mjs; after this long Junid is told. */
+export const LOST_MS = 3600e3;
 /** Refund cases that stand: owed, being paid or paid. Declined, settled and replaced ones are not here. */
 export const REFUND_ACTIVE = Object.freeze(["DUE", "FAILED", "APPROVED", "PENDING_DETAILS", "EXECUTING", "DONE"]);
 const OFF_LINE = new Set(["resolved", "moved", "cancelled", "unavailable", "no_stock", "not_found"]);
@@ -63,12 +65,12 @@ export async function refundStops({ db, get, path, cases, now }) {
 }
 
 // Over for good: nothing left to stop. Anything else that was collected is still with the courier.
-const OVER = new Set(["delivered", "returned-to-sender", "returned", "cancelled"]);
+const OVER = /^(delivered|returned-to-sender|returned$|cancell?ed)/;
 /** Where one waybill is: "uncollected" | "moving" | "over" | "unknown" (Courier Guy did not say). Pure. */
 export function waybillState(s) {
-  const st = String(s?.status || "").toLowerCase();
+  const st = String(s?.status || "").trim().toLowerCase().replace(/[\s_]+/g, "-");
   if (!st) return "unknown";
-  if (OVER.has(st)) return "over";
+  if (OVER.test(st)) return "over";
   return s.shipment_collected_date ? "moving" : "uncollected";
 }
 
@@ -102,6 +104,12 @@ async function workOne({ db, get, client, send, now, log, cancel }, id, entry, f
   }
   const of = (s) => refs.filter((w) => where[w] === s);
   if (refs.length && of("over").length === refs.length) return done({ state: "over" }); // delivered or back: an ordinary refund
+  if (!refs.length && order.fulfilState === "done") return done({ state: "none" }); // collected in the shop, or the customer's own courier
+  // Its booking's answer was lost: unknownBooking.mjs finds the shipment (or books once more), and it is cancelled then. A hold would hide it from that check.
+  if (!refs.length && order.shipping?.courierBooking?.state === "unknown") {
+    if (now - Number(entry.at) < LOST_MS) return false;
+    return done({ state: "failed", waybills: ["(not known)"], error: "the booking's answer was lost and Courier Guy has not shown it", mail: true });
+  }
   // The hold comes before anything that can fail: no new booking, and the till says "do not hand to the courier".
   await db.ref(at).transaction((o) => (o == null ? null : holdOrder(o, { note: `Cancelled: ${entry.why}. Do not hand to the courier.`, now }) ?? undefined));
   if (!refs.length) return done({ state: "held" });
@@ -112,7 +120,11 @@ async function workOne({ db, get, client, send, now, log, cancel }, id, entry, f
       order = await get(at);
       const r = await cancel({ ...order, key: id }, { db, client, log, now: () => now });
       if (r?.dryRun) { log(`  · #${order.orderNumber}: courier switch is off, waybill not cancelled yet`); return false; }
-    } else for (const w of open) await client.cancelShipment(w);
+    } else if (open.length) {
+      if (!(await readLive(db))) { log(`  · #${order.orderNumber}: courier switch is off, waybill not cancelled yet`); return false; }
+      for (const w of open) await client.cancelShipment(w);
+      await db.ref(`${at}/shipping/cancel`).set({ state: "partial", at: now, cancelled: open });
+    }
   } catch (e) {
     const tries = (Number(entry.tries) || 0) + 1, error = String(e?.message || e).slice(0, 200);
     log(`  ✗ #${order.orderNumber}: waybill not cancelled (${error}), try ${tries}`);

@@ -1,6 +1,6 @@
 // A cancelled order's waybill is cancelled at once (#2275, 4 Dec 2026) — fakes only, never the network.
 import { describe, it, expect } from "vitest";
-import { liveWaybills, parcelLines, refundCoversParcel, refundStops, workStops, MAX_TRIES } from "./stopCancelled.mjs";
+import { liveWaybills, parcelLines, refundCoversParcel, refundStops, waybillState, workStops, LOST_MS, MAX_TRIES } from "./stopCancelled.mjs";
 import { fakeDb } from "./fakeDb.testutil.mjs";
 
 const PATH = "online_orders_meta/waybillStops";
@@ -16,8 +16,8 @@ const uncollected = { status: "collection-assigned", shipment_collected_date: nu
 const inTransit = { status: "collected", shipment_collected_date: "2026-12-04T15:05:23Z" };
 const delivered = { status: "delivered", shipment_collected_date: "2026-11-20T15:05:23Z" };
 
-async function run({ order = ORDER(), entry = { why: "cancelled on Shopify", at: NOW }, seen = uncollected, cancelFails = false, locked = false, mailFails = 0, more = {} } = {}) {
-  const db = fakeDb({ config: { shipping: { live: true } }, online_orders: { 1: order, ...more }, online_orders_meta: { waybillStops: { 1: entry, ...Object.fromEntries(Object.keys(more).map((k) => [k, entry])) } } });
+async function run({ order = ORDER(), entry = { why: "cancelled on Shopify", at: NOW }, seen = uncollected, cancelFails = false, locked = false, mailFails = 0, live = true, more = {} } = {}) {
+  const db = fakeDb({ config: { shipping: { live } }, online_orders: { 1: order, ...more }, online_orders_meta: { waybillStops: { 1: entry, ...Object.fromEntries(Object.keys(more).map((k) => [k, entry])) } } });
   const cancelled = [], mails = [];
   const client = {
     trackShipment: async (w) => { const s = typeof seen === "function" ? seen(w) : seen; return { shipments: s ? [s] : [] }; },
@@ -62,6 +62,25 @@ describe("workStops", () => {
     expect(r.cancelled).toEqual(["B2"]);
     expect(r.mails[0].text).toContain("A1");
     expect(r.mails[0].text).not.toContain("B2");
+  });
+  it("a split is never half-cancelled while the courier switch is off", async () => {
+    const r = await run({ live: false, order: ORDER({}, { shipments: [{ waybill: "A1" }, { waybill: "B2" }] }), seen: (w) => (w === "A1" ? inTransit : uncollected) });
+    expect([r.cancelled, r.mails, !!r.queue[1], r.order.fulfilState]).toEqual([[], [], true, "courier_hold"]);
+  });
+  it("a booking whose answer was lost waits for it to be found, then Junid is told", async () => {
+    const lost = ORDER({ fulfilState: "courier_failed", shipping: { courierBooking: { state: "unknown" } } });
+    const early = await run({ order: lost });
+    expect([early.mails, !!early.queue[1], early.order.courierHold]).toEqual([[], true, undefined]);
+    const late = await run({ order: lost, entry: { why: "cancelled on Shopify", at: NOW - LOST_MS } });
+    expect(late.mails).toHaveLength(1);
+  });
+  it("an order with no courier parcel is left as it is", async () => {
+    const r = await run({ order: ORDER({ shipping: {} }) });
+    expect([r.order.courierHold, r.order.fulfilState]).toEqual([undefined, "done"]);
+  });
+  it("reads Courier Guy's status however it is written", () => {
+    const at = "2026-12-04T15:05:23Z";
+    expect(["Delivered", "returned to sender", "returned-to-hub", "out-for-delivery", ""].map((status) => waybillState({ status, shipment_collected_date: at }))).toEqual(["over", "over", "moving", "moving", "unknown"]);
   });
   it("sent again on purpose after a stop: left alone", async () => {
     const r = await run({ order: ORDER({}, { stop: { state: "cancelled" } }) });
