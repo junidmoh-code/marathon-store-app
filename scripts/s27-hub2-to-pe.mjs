@@ -13,7 +13,9 @@
 //
 // RESERVATIONS: on-hand (/stock qty) already EXCLUDES units handed for a website order (S22 online reserve), so a
 // handed unit is not moved and its reservation is untouched. A website line still waiting on its Hub 2 pick holds a
-// unit at Hub 2 (/online_reservations locs.hub2): such units are moved too, and the line is listed so it can follow.
+// unit at Hub 2 (/online_reservations locs.hub2) that IS in the qty: those units STAY at Hub 2 with their order (no
+// existing mechanism can move a live pick line, and moving the unit alone would fail the pick). Re-read at execute
+// time; what stays is listed. Architect review (Sonnet), 5 Dec.
 //
 // Modes:  --plan <out.json>                       dry run: reads only, writes the plan (and the rollback file body)
 //         --execute <plan.json> --rollback <file> writes the rollback file FIRST, then moves each line
@@ -48,7 +50,7 @@ export function classify(p, firstArrival) {
     ? { scope: "jersey_new", move: true } : { scope: "jersey_old", move: false, firstArrival: firstArrival || null });
   if (tsKey && tsSub) {
     if (/jersey/i.test(name)) return jerseyRule();
-    if (/\bbelt\b|\bvest\b/i.test(name)) return { scope: "unclear", move: false, why: "filed as t-shirt but named belt/vest" };
+    if (/\bbelt\b|\bvest\b|hoodie|sweat|track|short|pant|jean|\bcap\b|beanie|jacket|dress|\bset\b|sneaker|shoe|\bbag\b|sock/i.test(name)) return { scope: "unclear", move: false, why: "filed as t-shirt but the name says otherwise" };
     return { scope: ck === "golf-t-shirts" ? "golf_polo" : "t_shirt", move: true };
   }
   if (ck === "soccer-jerseys" && jerseySub) return jerseyRule();
@@ -61,11 +63,14 @@ async function plan(out) {
   const arrivals = JSON.parse(readFileSync(opt("--arrivals"), "utf8"));   // { pid: firstArrivalIso } from the ledger scan
   const stock = cellsOf(await val(`stock/${FROM}`));
   const lines = [], unclear = [], jerseyOld = [];
-  for (const pid of Object.keys(stock)) {
+  const withUnits = Object.keys(stock).filter((pid) => Object.values(cellsOf(stock[pid])).some((c) => (Number(c && c.qty) || 0) > 0));
+  const prod = {};
+  for (let i = 0; i < withUnits.length; i += 40) await Promise.all(withUnits.slice(i, i + 40).map(async (pid) => { prod[pid] = await val(`products/${pid}`); }));
+  const negPe = [];
+  for (const pid of withUnits) {
     const cells = cellsOf(stock[pid]);
     const units = Object.values(cells).reduce((n, c) => n + Math.max(0, Number(c && c.qty) || 0), 0);
-    if (units <= 0) continue;
-    const p = await val(`products/${pid}`);
+    const p = prod[pid];
     if (!p) continue;
     const c = classify(p, arrivals[pid]);
     if (c.scope === "unclear") { unclear.push({ pid, name: p.name, units, categoryKey: p.categoryKey || null, subcategory: p.subcategory || null, why: c.why }); continue; }
@@ -76,16 +81,22 @@ async function plan(out) {
       const qty = Number(cell && cell.qty) || 0;
       if (qty <= 0) continue;
       const held = Object.entries(holds[sizeKey] || {}).filter(([, r]) => r && r.locs && Number(r.locs[FROM]) > 0).map(([orderId, r]) => ({ orderId, ref: r.ref || null, qty: Number(r.locs[FROM]) }));
-      const size = sizeKey === "_" ? "Free Size" : String(sizeKey).replace(/_/g, ".");
-      lines.push({ pid, name: p.name, scope: c.scope, size: cell.size || size, sizeKey, qty, mvBefore: cell.mv || null, held,
-        image: p.thumbUrl || p.imageThumb || p.image || p.imageUrl || (Array.isArray(p.images) ? p.images[0] : null) || null,
+      const sizes = Array.isArray(p.sizes) ? p.sizes : (p.sizes && typeof p.sizes === "object" ? Object.values(p.sizes) : []);
+      const size = sizes.map((x) => (x && typeof x === "object" ? x.size ?? x.label : x)).find((x) => x != null && stockCellKey(String(x)) === sizeKey)
+        ?? (sizeKey === "_" ? "" : String(sizeKey).replace(/_/g, " "));
+      const heldQty = held.reduce((n, h) => n + h.qty, 0);
+      const peCell = await val(`stock/${TO}/${pid}/${sizeKey}`);
+      if (peCell && Number(peCell.qty) < 0) negPe.push({ pid, sizeKey, peQty: Number(peCell.qty) });
+      lines.push({ pid, name: p.name, scope: c.scope, size: String(size), sizeKey, onHand: qty, heldQty, qty: Math.max(0, qty - heldQty), mvBefore: cell.mv || null, held,
+        image: p.photoUrl || p.thumbUrl || p.image || p.imageUrl || (Array.isArray(p.images) ? p.images[0] : null) || null,
         movementId: `s27hub_${pid}_${sizeKey}` });
     }
   }
   const units = lines.reduce((n, l) => n + l.qty, 0);
-  const products = new Set(lines.map((l) => l.pid)).size;
-  writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), reason: REASON, from: FROM, to: TO, products, units, lines, unclear, jerseyOld }, null, 1));
-  console.log(JSON.stringify({ products, units, lines: lines.length, heldLines: lines.filter((l) => l.held.length).length, unclear: unclear.length, jerseyOld: jerseyOld.length }));
+  const products = new Set(lines.filter((l) => l.qty > 0).map((l) => l.pid)).size;
+  const heldUnits = lines.reduce((n, l) => n + l.heldQty, 0);
+  writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), reason: REASON, from: FROM, to: TO, products, units, heldUnits, negPe, lines, unclear, jerseyOld }, null, 1));
+  console.log(JSON.stringify({ products, units, lines: lines.length, heldUnits, negPe: negPe.length, unclear: unclear.length, jerseyOld: jerseyOld.length }));
 }
 
 async function execute(planFile, rollbackFile) {
@@ -96,24 +107,33 @@ async function execute(planFile, rollbackFile) {
   writeFileSync(rollbackFile, JSON.stringify(rb, null, 1));
   const nowIso = () => new Date().toISOString();
   for (const l of P.lines) {
-    // move what Hub 2 holds NOW (a sale since the plan is never erased); the writer refuses to overdraw
-    const cell = await val(`stock/${FROM}/${l.pid}/${l.sizeKey}`);
-    const qty = Math.max(0, Number(cell && cell.qty) || 0);
-    let r;
-    if (qty <= 0) r = { ok: false, reason: "nothing_left" };
-    else r = await applyMovementAdmin(db, { type: "transfer_out", productId: l.pid, size: l.size, sizeKey: l.sizeKey, qty, from: FROM, to: TO,
-      reason: REASON, movementId: l.movementId, actor: ACTOR, actorRole: "admin", link: { s27: "hub2-to-pe-consolidation" } }, { nowIso: nowIso() });
-    rb.results.push({ pid: l.pid, sizeKey: l.sizeKey, size: l.size, planned: l.qty, moved: r.ok && !r.idempotent ? qty : (r.idempotent ? "already" : 0), ...r });
+    // Move what Hub 2 holds NOW minus what website orders still hold there (re-read; a sale since the plan is never
+    // erased); the writer refuses to overdraw. A sale landing between the read and the write refuses the line: re-read
+    // and try again, up to 3 times.
+    let r = null, qty = 0, heldNow = 0;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const [cell, holds] = await Promise.all([val(`stock/${FROM}/${l.pid}/${l.sizeKey}`), val(`online_reservations/${l.pid}/${l.sizeKey}`)]);
+      heldNow = Object.values(holds || {}).reduce((n, h) => n + Math.max(0, Number(h && h.locs && h.locs[FROM]) || 0), 0);
+      qty = Math.max(0, (Number(cell && cell.qty) || 0) - heldNow);
+      if (qty <= 0) { r = { ok: false, reason: heldNow > 0 ? "all_held_for_website" : "nothing_left" }; break; }
+      r = await applyMovementAdmin(db, { type: "transfer_out", productId: l.pid, size: l.size, sizeKey: l.sizeKey, qty, from: FROM, to: TO,
+        reason: REASON, movementId: l.movementId, actor: ACTOR, actorRole: "admin", link: { s27: "hub2-to-pe-consolidation" } }, { nowIso: nowIso() });
+      if (r.ok || r.reason !== "insufficient_stock") break;
+    }
+    let moved = 0, row = null;
+    if (r.ok) { row = await val(`stock_movements/${l.movementId}`); moved = Number(row && row.qty) || (r.idempotent ? 0 : qty); }
+    rb.results.push({ pid: l.pid, sizeKey: l.sizeKey, size: l.size, planned: l.qty, heldNow, moved, movementId: l.movementId,
+      before: row ? row.before : null, after: row ? row.after : null, negativeCleared: row ? row.negativeCleared || null : null, ...r });
     writeFileSync(rollbackFile, JSON.stringify(rb, null, 1));
   }
-  const moved = rb.results.filter((x) => typeof x.moved === "number" && x.moved > 0);
+  const moved = rb.results.filter((x) => x.moved > 0);
   console.log(JSON.stringify({ lines: P.lines.length, movedLines: moved.length, unitsMoved: moved.reduce((n, x) => n + x.moved, 0), refused: rb.results.filter((x) => !x.ok).map((x) => [x.pid, x.sizeKey, x.reason]) }));
 }
 
 async function undo(rollbackFile) {
   const rb = JSON.parse(readFileSync(rollbackFile, "utf8"));
   for (const x of rb.results) {
-    if (!(typeof x.moved === "number" && x.moved > 0)) continue;
+    if (!(x.moved > 0)) continue;
     const r = await applyMovementAdmin(db, { type: "transfer_out", productId: x.pid, size: x.size, sizeKey: x.sizeKey, qty: x.moved, from: TO, to: FROM,
       reason: "Undo: " + REASON, movementId: `${x.movementId}_undo`, actor: ACTOR, actorRole: "admin", link: { s27: "hub2-to-pe-undo" } }, { nowIso: new Date().toISOString() });
     console.log(x.pid, x.sizeKey, x.moved, r.ok ? "back" : r.reason);
