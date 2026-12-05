@@ -5,6 +5,7 @@
 // it `live` — so partial coverage is normal (per-cell state). A count equal to the
 // current value (or a true zero) flips state via setCellState without a movement.
 
+import { runPerCell } from "../../utils/perCellParallel";
 import React, { useState, useMemo, useEffect } from "react";
 import { applyMovement, setCellState } from "./applyMovement";
 import { setUpdateBusy } from "../../update/updateChecker";
@@ -74,26 +75,25 @@ export default function CountSession({ products, registry, actorRole }) {
     if (!entries.length) return flash("err", "Enter at least one counted quantity.");
     setBusy(true);
     let ok = 0, fail = 0;
-    for (const [size, counted] of entries) {
-      const cur = curQty(size);
+    // Each size is its own cell: counted at the same time, not one after the
+    // other (S25-FASTSAVE). The same write per size as before; the "before"
+    // quantity is read here, before any write, exactly as the loop read it.
+    const plan = entries.map(([size, counted]) => ({ size, counted, cur: curQty(size) }));
+    const results = await runPerCell(plan, (x) => x.size, ({ size, counted, cur }) => {
       const delta = counted - cur;
-      let res;
-      if (delta === 0) {
-        res = await setCellState(loc, product.id, size, "live", { trust: "count" });
-      } else {
-        res = await applyMovement({
-          type: "adjustment",
-          productId: product.id, size, qty: Math.abs(delta),
-          to: delta > 0 ? loc : null,
-          from: delta < 0 ? loc : null,
-          reason: cur === 0 ? "initial_count" : "recount",
-          cellState: "live",
-          trust: "count",
-          actorRole,
-        });
-      }
-      res.ok ? ok++ : fail++;
-    }
+      if (delta === 0) return setCellState(loc, product.id, size, "live", { trust: "count" });
+      return applyMovement({
+        type: "adjustment",
+        productId: product.id, size, qty: Math.abs(delta),
+        to: delta > 0 ? loc : null,
+        from: delta < 0 ? loc : null,
+        reason: cur === 0 ? "initial_count" : "recount",
+        cellState: "live",
+        trust: "count",
+        actorRole,
+      });
+    });
+    for (const res of results) (res && res.ok) ? ok++ : fail++;
     setBusy(false);
     setCounts({});
     flash(fail ? "err" : "ok", fail ? `${ok} counted, ${fail} failed` : `Counted ${ok} size${ok > 1 ? "s" : ""} — now live`);
