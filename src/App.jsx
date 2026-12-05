@@ -138,6 +138,8 @@ import RefillQueue from "./components/stock/RefillQueue";
 import Hub3PullTab from "./components/stock/Hub3PullTab";
 import WarehouseTabRow from "./components/stock/WarehouseTabRow";
 import { countByDest } from "./components/stock/hub3PullCore";
+import PineDesignerTab from "./components/stock/PineDesignerTab";
+import { concreteCount, isPineDesignerRow } from "./components/stock/pineDesignerCore";
 import { countsTowardSourceQueue, isHub3PullRow } from "./components/stock/firstBatchCore";
 import { hubLineCounts as countHubLines } from "./components/stock/hubLineCounts";
 import NotificationSettingsRow from "./push/NotificationSettingsRow";
@@ -3654,7 +3656,8 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
   const sourceBadge = SALE_RAISED_REQUESTS
     ? (restockToday || []).length
     // A Hub 3 → Hub 1 / Hub 2 sneaker ask is Hub 3's work, not Source's (5 Dec 2026).
-    : (openRefillRequests || []).filter((r) => r && !r.shadow && !isHub3PullRow(r)).length;
+    // An old-designer row to Hub 3 is the hub's work, on its Concrete tab (5 Dec 2026).
+    : (openRefillRequests || []).filter((r) => r && !r.shadow && !isHub3PullRow(r) && !isPineDesignerRow(r)).length;
   // assistant badge = today's placed orders. A wall-walk display request
   // (displayRequestCore.js) is a warehouse task, not a placed order.
   const assistantBadge = orders ? orders.filter(o =>
@@ -13382,6 +13385,9 @@ function WarehouseView({ products = [], onExit }) {
   // HUB 3 "Marathon" tab badge (Junid, 5 Dec 2026): the small mirror of open
   // Hub 1 / Hub 2 → Hub 3 sneaker asks, read only while Hub 3 is selected.
   const hub3PullOpen = usePathState("refill_engine/hub3Pull/open", selectedHub === "hub3").value;
+  // HUB 1 / HUB 2 "Concrete" tab badge (Pine designer move, Junid 5 Dec 2026):
+  // the small mirror of open old-designer rows to Hub 3, read only at those hubs.
+  const pineDesignerOpen = usePathState("refill_engine/pineDesigner/open", selectedHub === "hub1" || selectedHub === "hub2").value;
   // ── Display-send confirm flow (owner fix 2026-08-06) ─────────────────────
   // One machine per order card (src/utils/sendConfirm.js): Send → size prompt
   // → large-type confirm → commit. NOTHING commits from a size tap. The banner
@@ -14735,7 +14741,7 @@ function WarehouseView({ products = [], onExit }) {
   // list the push deep link checks a tab against, so a link can never persist a
   // tab this hub does not render. hubC: the queue alone. A CR hub (Hub 2, Hub
   // 3, the Concrete Stockroom): all four. Hub 1: no CR Orders.
-  const tabMeta = { queue: ["Order Queue", null], clothing: ["CR Orders", clothingBadge], refills: ["Display Refills", refillsBadge], layby: ["Layby", laybyBadge], marathon: ["Marathon", (({ hub1, hub2 }) => hub1 + hub2)(countByDest(hub3PullOpen || {})) || null] };
+  const tabMeta = { queue: ["Order Queue", null], clothing: ["CR Orders", clothingBadge], refills: ["Display Refills", refillsBadge], layby: ["Layby", laybyBadge], marathon: ["Marathon", (({ hub1, hub2 }) => hub1 + hub2)(countByDest(hub3PullOpen || {})) || null], concrete: ["Concrete", concreteCount(pineDesignerOpen || {}, selectedHub) || null] };
   const tabDefs = warehouseTabKeys(whNet, selectedHub).map((key) => [key, ...tabMeta[key]]);
 
   // ON-HOLD card — actionable next-day follow-up list, shared by both layouts.
@@ -15164,6 +15170,13 @@ function WarehouseView({ products = [], onExit }) {
       {mainTab === "marathon" && (
         <div style={{ padding:"0 13px" }}>
           <Hub3PullTab productsById={whProductsById}
+            renderPhoto={(pid, size) => <ProductPhoto productId={pid} product={whProductsById[pid]} size={size} radius={8}/>} />
+        </div>
+      )}
+
+      {mainTab === "concrete" && (selectedHub === "hub1" || selectedHub === "hub2") && (
+        <div style={{ padding:"0 13px" }}>
+          <PineDesignerTab hub={selectedHub} productsById={whProductsById}
             renderPhoto={(pid, size) => <ProductPhoto productId={pid} product={whProductsById[pid]} size={size} radius={8}/>} />
         </div>
       )}

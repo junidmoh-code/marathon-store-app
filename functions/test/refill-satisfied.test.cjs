@@ -408,3 +408,15 @@ test("a Hub 3 pull row is never retired as already-in-stock: it is raised AT the
   }));
   assert.ok(!satisfiedIds(plan).includes("h1"), "the Hub 3 leg withdraws its own rows");
 });
+
+test("a Pine designer row (Hub 1 / Hub 2 → Hub 3) is never retired as already-in-stock, though Hub 3 holds the size (5 Dec 2026)", () => {
+  const pineRow = { productId: "boot", size: "7", qty: 1, requestingLocation: "hub3", status: "open", requestSource: "pine_designer",
+    createdAt: "2026-08-07T12:00:00.000Z", source: "hub2", createdFrom: { engine: false, source: "hub2", via: "pine_designer" } };
+  const stock = { hub1: {}, hub2: { boot: { 7: cell(2) } }, hub3: { boot: { 7: cell(5) } }, central: {} };
+  const plan = computeRefillPlan(base({ stock, refillRequests: { p1: pineRow, r1: missingSneakerReq({ size: "8", qty: 1 }) } }));
+  assert.ok(!satisfiedIds(plan).includes("p1"), "the hub answers it; only the rollback switch withdraws it");
+  // The same row without the marker WOULD be retired — the guard is what keeps it.
+  const plain = { ...pineRow, createdFrom: { manual: true, source: "hub2" } };
+  const plan2 = computeRefillPlan(base({ stock, refillRequests: { p1: plain } }));
+  assert.ok(satisfiedIds(plan2).includes("p1"), "control: an ordinary row there is retired");
+});

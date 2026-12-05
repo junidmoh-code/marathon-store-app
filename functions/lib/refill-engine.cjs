@@ -1099,6 +1099,17 @@ function computeRefillPlan(snapshot) {
       }
       continue;
     }
+    // A PINE DESIGNER row (lib/pine-designer.cjs, Junid 5 Dec 2026): old designer
+    // shoes Hub 1 / Hub 2 → Hub 3, answered by the hub on its Concrete tab. No
+    // lock: inbound at Hub 3 and spoken for at the sending hub while it is open,
+    // whatever its age — a person answers it (send / fewer / reject), and the
+    // rollback switch withdraws it, never the clock.
+    if (r.createdFrom?.via === "pine_designer") {
+      const q = Math.max(num(r.qty) || 1, 1);
+      bump(inbound, `${r.requestingLocation}|${r.productId}|${encodeSizeKey(r.size)}`, q);
+      if (src) bump(sourceReserved, `${src}|${r.productId}|${encodeSizeKey(r.size)}`, q);
+      continue;
+    }
     if (!forbiddenShopSource({ dest: r.requestingLocation, source: src, routes, locations, routing })) continue;
     const sk = encodeSizeKey(r.size);
     locklessShopCentral.push([id, r, sk]);   // judged below whatever its age
@@ -1634,6 +1645,11 @@ function computeRefillPlan(snapshot) {
       // withdraws its own rows by its own measure: hub at target, got what it
       // asked since raised, Central has stock, Hub 3 empty, unanswered too long.
       if (r.createdFrom && r.createdFrom.via === "hub3_pull") continue;
+      // A PINE DESIGNER row (lib/pine-designer.cjs) moves stock TO Hub 3 for a
+      // chance to sell there; Hub 3 often already holds the size, which is not
+      // a reason to cancel it. The hub answers it; the rollback switch
+      // (/config/refillEngine/pineDesigner/mode "off") withdraws it.
+      if (r.createdFrom && r.createdFrom.via === "pine_designer") continue;
       // A destination the scan did not load has NO stock in `stock` and would
       // read as 0 — silence, not a wrong withdrawal. Being explicit anyway, so
       // a future route change can never turn "not loaded" into "not needed".

@@ -180,7 +180,11 @@ export function warehouseTabKeys(network, hub) {
     ? ["queue", "clothing", "refills", "layby"]
     : ["queue", "refills", "layby"];
   // Hub 3 answers Hub 1 / Hub 2's sneaker asks on its own tab (Junid, 5 Dec 2026).
-  return hub === "hub3" ? [...base, "marathon"] : base;
+  if (hub === "hub3") return [...base, "marathon"];
+  // Hub 1 / Hub 2 send old designer shoes to Hub 3 on the Concrete tab (Pine
+  // designer move, Junid 5 Dec 2026).
+  if (hub === "hub1" || hub === "hub2") return [...base, "concrete"];
+  return base;
 }
 
 // Shops grouped by section, filtered to the viewer. [{ section, name, items: [{ id, label, live }] }]

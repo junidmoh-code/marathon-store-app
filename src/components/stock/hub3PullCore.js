@@ -8,10 +8,12 @@ const sizeNum = (s) => { const n = parseFloat(String(s).replace(/[^0-9.]/g, ""))
 
 // mirror: { requestId: { dest, productId, size, qty, step, createdAt } }
 // hidden: Set of request ids this phone already answered (optimistic).
-export function groupHub3Cards(mirror, hidden = new Set()) {
+// dests: the destinations a card may go to (the Hub 3 tab: Hub 1 / Hub 2; the
+// Concrete tab at Hub 1 / Hub 2 passes ["hub3"] — pineDesignerCore.js).
+export function groupHub3Cards(mirror, hidden = new Set(), dests = ["hub1", "hub2"]) {
   const byKey = new Map();
   for (const [id, e] of Object.entries(mirror || {})) {
-    if (!e || !e.productId || (e.dest !== "hub1" && e.dest !== "hub2") || hidden.has(id)) continue;
+    if (!e || !e.productId || !dests.includes(e.dest) || hidden.has(id)) continue;
     const key = `${e.productId}|${e.dest}`;
     if (!byKey.has(key)) byKey.set(key, { key, productId: e.productId, dest: e.dest, lines: [], createdAt: e.createdAt || "" });
     const card = byKey.get(key);
@@ -38,7 +40,7 @@ export function stepChoice(choice, line, delta, max = line.qty) {
 // The lines for hub3PullSend — every size of the card is answered, 0 = reject.
 export const sendLines = (card, choice) => card.lines.map((l) => ({ requestId: l.requestId, send: Math.max(0, Math.min(l.qty, Number.isFinite(choice[l.requestId]) ? choice[l.requestId] : l.qty)) }));
 
-export const DEST_LABEL = { hub1: "Hub 1", hub2: "Hub 2" };
+export const DEST_LABEL = { hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3" };
 
 // ── HUB 1 / HUB 2 SUB-TABS (Junid, 5 Dec 2026 17:50) ─────────────────────────
 // Each hub's open lines (sizes asked), counted the same way as the Marathon

@@ -7197,3 +7197,8 @@ exports.syncStaffClaim = require("./security/staffClaim.js").syncStaffClaim;
 // reject per size; the stock movement is written here. lib/hub3-pull.cjs.
 // Deploy scoped:  firebase deploy --only functions:hub3PullSend
 exports.hub3PullSend = require("./hub3Pull/index.cjs").hub3PullSend;
+// PINE DESIGNER MOVE (Junid, 5 Dec 2026): Hub 1 / Hub 2 answer the Concrete
+// tab — send all, fewer or reject per size; the hub → Hub 3 movement is
+// written here. lib/pine-designer.cjs.
+// Deploy scoped:  firebase deploy --only functions:pineDesignerSend
+exports.pineDesignerSend = require("./pineDesigner/index.cjs").pineDesignerSend;
