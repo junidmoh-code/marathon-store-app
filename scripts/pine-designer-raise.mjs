@@ -93,7 +93,13 @@ if (LIVE) {
     upd[`${pd.OPEN_PATH}/${key}`] = pd.openMirrorEntry(row);
     n++;
   }
-  upd[`${pd.RUNS_PATH}/${batch}`] = { at: createdAt, criteria: sel, designs: picks.length, rows: n, pairs: picks.reduce((t, p) => t + p.send, 0) };
+  // The batch is registered FIRST: refillRequestSourceGuard accepts a Pine row
+  // only when its batch is on this server-only node (lib/request-source.cjs).
+  await db.ref(`${pd.RUNS_PATH}/${batch}`).set({ at: createdAt, criteria: sel, designs: picks.length, rows: n, pairs: picks.reduce((t, p) => t + p.send, 0) });
+  // Mirror entries left by rows no longer open (an earlier batch the guard
+  // refused, rows answered) leave the tab now rather than at the next scan.
+  const mirrorNow = (await val(pd.OPEN_PATH)) || {};
+  for (const id of Object.keys(mirrorNow)) if (!upd[`${pd.OPEN_PATH}/${id}`] && (await val(`refill_requests/${id}/status`)) !== "open") upd[`${pd.OPEN_PATH}/${id}`] = null;
   await db.ref().update(upd);
   console.log(`\nRAISED ${n} rows (${picks.length} designs) — batch ${batch}`);
 }

@@ -23,7 +23,15 @@
 
 "use strict";
 
-const REQUEST_SOURCE = Object.freeze({ SCAN: "scan", SOLVE: "solve" });
+// PINE DESIGNER MOVE (Junid, 5 Dec 2026 21:33 — lib/pine-designer.cjs): Junid
+// asked for these requests himself and lifted the request-creation rule for
+// this ONE Hub 1 / Hub 2 → Hub 3 designer move only. A row passes only in its
+// exact shape (Hub 3 asking Hub 1 or Hub 2, via pine_designer, a batch named),
+// and the guard then checks the batch is registered at
+// /refill_engine/pineDesigner/runs — a server-only node a client cannot write —
+// so a forged row is still cancelled.
+const REQUEST_SOURCE = Object.freeze({ SCAN: "scan", SOLVE: "solve", PINE: "pine_designer" });
+const PINE_RUNS = "refill_engine/pineDesigner/runs";
 const SOLVE_VIAS = Object.freeze(["missing_products_solve", "first_batch_hub2_leg", "missing_sneakers", "hub3_solve"]);
 const REJECT_REASON = "not_scan_source";
 const REJECTED_LOG = "refill_engine/rejectedRequests";
@@ -37,6 +45,11 @@ function classifyRequestSource(rr) {
   if (Array.isArray(cf.solveHubs) && cf.solveHubs.includes("hub1") && cf.solveHubs.includes("hub2")) return null;
   if (rr.requestSource === REQUEST_SOURCE.SCAN) return cf.engine === true ? REQUEST_SOURCE.SCAN : null;
   if (rr.requestSource === REQUEST_SOURCE.SOLVE) return (cf.firstBatch === true || SOLVE_VIAS.includes(cf.via)) ? REQUEST_SOURCE.SOLVE : null;
+  if (rr.requestSource === REQUEST_SOURCE.PINE) {
+    const ok = cf.via === "pine_designer" && rr.requestingLocation === "hub3" && (rr.source === "hub1" || rr.source === "hub2")
+      && cf.source === rr.source && cf.engine !== true && typeof cf.batch === "string" && /^[0-9T-]{10,20}$/.test(cf.batch);
+    return ok ? REQUEST_SOURCE.PINE : null;
+  }
   if (rr.requestSource != null) return null;   // an unknown tag is not a pass
   if (cf.engine === true) return REQUEST_SOURCE.SCAN;
   if (cf.firstBatch === true || SOLVE_VIAS.includes(cf.via)) return REQUEST_SOURCE.SOLVE;
@@ -53,6 +66,15 @@ function rejectTxn(cur, { nowIso }) {
   if (cur.status !== "open") return undefined;
   if (Number(cur.sentQty) > 0 || cur.fulfilledBy || cur.picking) return undefined;
   if (classifyRequestSource(cur) !== null) return undefined;   // a scan/Solve row — never ours to cancel
+  return { ...cur, status: "cancelled", cancelReason: REJECT_REASON, resolvedAt: nowIso, rejectedBySourceGuard: true };
+}
+
+/** A Pine designer row whose batch is NOT registered: cancelled while untouched, like any rejected row. */
+function rejectUnregisteredPineTxn(cur, { nowIso }) {
+  if (cur == null) return null;
+  if (cur.status !== "open") return undefined;
+  if (Number(cur.sentQty) > 0 || cur.fulfilledBy || cur.picking || cur.pineSending) return undefined;
+  if (classifyRequestSource(cur) !== REQUEST_SOURCE.PINE) return undefined;
   return { ...cur, status: "cancelled", cancelReason: REJECT_REASON, resolvedAt: nowIso, rejectedBySourceGuard: true };
 }
 
@@ -108,6 +130,6 @@ function rejectionRecord(id, rr, { nowIso, cancelled, reason = null }) {
 }
 
 module.exports = {
-  REQUEST_SOURCE, SOLVE_VIAS, REJECT_REASON, REJECTED_LOG, SOLVE_SEATS, SEAT_REJECT_REASON,
+  REQUEST_SOURCE, SOLVE_VIAS, REJECT_REASON, REJECTED_LOG, SOLVE_SEATS, SEAT_REJECT_REASON, PINE_RUNS, rejectUnregisteredPineTxn,
   classifyRequestSource, rejectTxn, rejectionRecord, marathonSolveLeg, claimSolveSeat, rejectSeatTxn,
 };

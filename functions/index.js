@@ -805,6 +805,24 @@ exports.refillRequestSourceGuard = onValueCreated(
       }
       return;
     }
+    if (source === rs.REQUEST_SOURCE.PINE) {
+      // Pine designer move (Junid, 5 Dec 2026): one keyed read — the batch must
+      // be registered on the server-only runs node, else it is a forgery.
+      const db = admin.database();
+      const batch = event.data.val()?.createdFrom?.batch;
+      const reg = await db.ref(`${rs.PINE_RUNS}/${batch}`).once("value").then((x) => x.val()).catch(() => undefined);
+      if (reg) return;
+      if (reg === undefined) {
+        // The read failed: the row stands, unchecked — say so where Junid reads refusals.
+        await db.ref(`${rs.REJECTED_LOG}/${id}`).set(rs.rejectionRecord(id, event.data.val(), { nowIso: new Date().toISOString(), cancelled: false, reason: "check_failed" })).catch(() => {});
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const res = await db.ref(`refill_requests/${id}`).transaction((cur) => rs.rejectUnregisteredPineTxn(cur, { nowIso }));
+      const after = res.snapshot.val();
+      await db.ref(`${rs.REJECTED_LOG}/${id}`).set(rs.rejectionRecord(id, after || event.data.val(), { nowIso, cancelled: !!(after && after.cancelReason === rs.REJECT_REASON), reason: "pine_batch_unregistered" }));
+      return;
+    }
     if (source !== null) return;   // scan — the common case, no read
     const db = admin.database();
     const nowIso = new Date().toISOString();
