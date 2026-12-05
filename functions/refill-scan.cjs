@@ -597,7 +597,7 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
   }));
   const proven = (await db.ref(hub3Pull.PROVEN_PATH).once("value")).val() || {};
   const p = hub3Pull.planHub3Pull({ nowMs, config, products, stock: view, candidates: cands, refillRequests, openIndex, movements, reservations, proven, ledgerDays });
-  const summary = { mode: cfg.mode, candidates: cands.length, considered: p.considered, planned: p.intents.length, capped: p.capped, withdrawals: p.withdrawals.length, skipped: p.skipped, byStep: {} };
+  const summary = { mode: cfg.mode, candidates: cands.length, considered: p.considered, planned: p.intents.length, capped: p.capped, cappedByHub: p.cappedByHub, plannedByHub: { hub1: p.intents.filter((i) => i.dest === "hub1").length, hub2: p.intents.filter((i) => i.dest === "hub2").length }, withdrawals: p.withdrawals.length, skipped: p.skipped, byStep: {} };
   for (const i of p.intents) summary.byStep[i.step] = (summary.byStep[i.step] || 0) + 1;
   if (Object.keys(p.provenWrites).length) {
     const upd = Object.fromEntries(Object.entries(p.provenWrites).map(([k, v]) => [`${hub3Pull.PROVEN_PATH}/${k}`, v]));

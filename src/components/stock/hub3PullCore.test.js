@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { groupHub3Cards, initialChoice, stepChoice, sendLines } from "./hub3PullCore";
+import { groupHub3Cards, initialChoice, stepChoice, sendLines, countByDest, pickSubTab } from "./hub3PullCore";
 
 const mirror = {
   a: { dest: "hub1", productId: "p1", size: "8", qty: 2, createdAt: "2026-12-05T10:00" },
@@ -34,5 +34,19 @@ describe("stepper cap at Hub 3's count", () => {
     expect(ch.a).toBe(1);
     expect(stepChoice(ch, card.lines[0], +1, 1).a).toBe(1);
     expect(stepChoice(ch, card.lines[0], +1).a).toBe(2);
+  });
+});
+
+describe("Hub 1 / Hub 2 sub-tabs", () => {
+  const m = { a: { dest: "hub1", productId: "p", size: "8", qty: 1 }, b: { dest: "hub1", productId: "q", size: "9", qty: 2 }, c: { dest: "hub2", productId: "p", size: "7", qty: 1 } };
+  it("counts each hub's open sizes, adding up to the tab badge, minus answered ones", () => {
+    expect(countByDest(m)).toEqual({ hub1: 2, hub2: 1 });
+    expect(countByDest(m, new Set(["a"]))).toEqual({ hub1: 1, hub2: 1 });
+  });
+  it("shows the tapped hub; before any tap, the first hub with anything asked", () => {
+    expect(pickSubTab("hub2", { hub1: 2, hub2: 0 })).toBe("hub2");
+    expect(pickSubTab(null, { hub1: 0, hub2: 3 })).toBe("hub2");
+    expect(pickSubTab(null, { hub1: 1, hub2: 3 })).toBe("hub1");
+    expect(pickSubTab(null, { hub1: 0, hub2: 0 })).toBe("hub1");
   });
 });

@@ -39,3 +39,19 @@ export function stepChoice(choice, line, delta, max = line.qty) {
 export const sendLines = (card, choice) => card.lines.map((l) => ({ requestId: l.requestId, send: Math.max(0, Math.min(l.qty, Number.isFinite(choice[l.requestId]) ? choice[l.requestId] : l.qty)) }));
 
 export const DEST_LABEL = { hub1: "Hub 1", hub2: "Hub 2" };
+
+// ── HUB 1 / HUB 2 SUB-TABS (Junid, 5 Dec 2026 17:50) ─────────────────────────
+// Each hub's open lines (sizes asked), counted the same way as the Marathon
+// tab's own badge, so Hub 1 + Hub 2 always add up to it.
+export const HUB3_SUBTABS = ["hub1", "hub2"];
+export function countByDest(mirror, hidden = new Set()) {
+  const out = { hub1: 0, hub2: 0 };
+  for (const [id, e] of Object.entries(mirror || {})) {
+    if (!e || !e.productId || hidden.has(id) || !(e.dest in out)) continue;
+    out[e.dest] += 1;
+  }
+  return out;
+}
+// The sub-tab to show: the one the user tapped (even if it is empty now), else
+// the first hub with anything asked, else Hub 1.
+export const pickSubTab = (tapped, counts) => tapped || HUB3_SUBTABS.find((d) => counts[d] > 0) || "hub1";
