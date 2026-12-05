@@ -43,7 +43,7 @@ const TABS = Object.freeze(["newArrivals", "review", "approved", "posted"]);
 // NEWER one is left alone, so a stale instance of this code never flip-flops the list back.
 // ALL bfCardIndex* functions run list() from blackFriday.js: whenever list() / na.cjs / restock.cjs change, deploy
 // bfCampaignList AND every bfCardIndex* function together (see functions/index.js), or the 10-minute tick rebuilds
-// the card with the old code (what happened on 5 Dec: 438 → 53). functions/test/restock-guard.test.cjs checks this.
+// the card with the old code (what happened on 5 Dec: 438 → 53). the GUARD tests in functions/test/restock-receive.test.cjs check this.
 const FORMAT = 4;
 const isOlder = (v) => !(Number(v) >= FORMAT);
 const PAGE = 25;            // rows per page; page 0 of every tab rides in the head (the first screen)
