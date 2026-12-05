@@ -95,7 +95,12 @@ if (LIVE) {
   }
   // The batch is registered FIRST: refillRequestSourceGuard accepts a Pine row
   // only when its batch is on this server-only node (lib/request-source.cjs).
-  await db.ref(`${pd.RUNS_PATH}/${batch}`).set({ at: createdAt, criteria: sel, designs: picks.length, rows: n, pairs: picks.reduce((t, p) => t + p.send, 0) });
+  // Each row id is registered too — the guard checks the row's own id, so a
+  // batch name read off the node cannot be replayed into a forged row. Merged
+  // (update), so a re-run in the same minute never drops earlier ids.
+  const ids = Object.fromEntries(Object.keys(upd).filter((k) => k.startsWith("refill_requests/")).map((k) => [k.slice("refill_requests/".length), true]));
+  await db.ref(`${pd.RUNS_PATH}/${batch}`).update({ at: createdAt, criteria: sel, designs: picks.length, rows: n, pairs: picks.reduce((t, p) => t + p.send, 0) });
+  await db.ref(`${pd.RUNS_PATH}/${batch}/ids`).update(ids);
   // Mirror entries left by rows no longer open (an earlier batch the guard
   // refused, rows answered) leave the tab now rather than at the next scan.
   const mirrorNow = (await val(pd.OPEN_PATH)) || {};

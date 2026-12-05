@@ -27,9 +27,9 @@
 // asked for these requests himself and lifted the request-creation rule for
 // this ONE Hub 1 / Hub 2 → Hub 3 designer move only. A row passes only in its
 // exact shape (Hub 3 asking Hub 1 or Hub 2, via pine_designer, a batch named),
-// and the guard then checks the batch is registered at
-// /refill_engine/pineDesigner/runs — a server-only node a client cannot write —
-// so a forged row is still cancelled.
+// and the guard then checks THIS row's id is registered at
+// /refill_engine/pineDesigner/runs/{batch}/ids/{id} — a server-only node a
+// client cannot write — so a forged row is still cancelled.
 const REQUEST_SOURCE = Object.freeze({ SCAN: "scan", SOLVE: "solve", PINE: "pine_designer" });
 const PINE_RUNS = "refill_engine/pineDesigner/runs";
 const SOLVE_VIAS = Object.freeze(["missing_products_solve", "first_batch_hub2_leg", "missing_sneakers", "hub3_solve"]);
