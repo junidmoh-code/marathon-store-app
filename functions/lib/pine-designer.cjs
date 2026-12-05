@@ -250,7 +250,7 @@ function pineRequestRecord({ pick, size, batch, createdAt }) {
     productId: pick.pid, size: size.size, qty: size.send, requestingLocation: HUB3,
     status: "open", source: pick.hub,
     createdFrom: { engine: false, source: pick.hub, via: VIA, batch, hubHave: num(size.hubHas), hubKeeps: num(size.keep) },
-    requestSource: VIA,
+    requestSource: VIA,   // lib/request-source.cjs REQUEST_SOURCE.PINE — the guard checks the batch is registered
     createdAt,
   };
 }
