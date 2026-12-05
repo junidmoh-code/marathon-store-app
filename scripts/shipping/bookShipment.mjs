@@ -303,7 +303,21 @@ async function planShipmentWith(order, { db, client, products = null, geocoder }
       junidLine: `${ref}: ${fallback.reason}, and door-to-door could not be booked either (${door.reason}). Not booked. Book it in the portal, or fix the address and press Retry on the POS.`,
     };
   }
-  return planDoor(liveBlockers);
+  const door = await planDoor([...liveBlockers]);
+  // THE NEAREST LOCKER INSTEAD OF THE DOOR (Junid, 4 Dec 2026): Courier Guy answered and offers no service to this door, or it
+  // marks the address high risk (its own "High risk" surcharge in the price answer). No locker in the customer's own area: the
+  // door's plan stands, as before.
+  const why = door.doorRefused ? { kind: "door_refused", reason: door.reason }
+    : door.ok && highRisk(door.chosen?.rate) ? { kind: "high_risk", reason: "Courier Guy marks this address high risk" } : null;
+  if (!why) return door;
+  // A refused door has no price: not asked for again.
+  const lockerCfg = door.doorRefused ? { ...cfg, locker: { ...cfg.locker, doorQuote: false } } : cfg;
+  const nearest = await planLockerDelivery({ order, key: keyOf(order), cfg: lockerCfg, client, estimate: parcel, address, contact, ref, liveBlockers: liveBlockers.filter((b) => b !== "no standard box fits"), ...(geocoder ? { geocoder } : {}) });
+  if (!nearest.ok || lockerGate(order, nearest.locker, cfg)) return door;
+  // A usable high-risk door is never swapped for a locker that live would refuse for a reason of its own (no mobile for
+  // the PIN, the locker quote over the ceiling; CodeRabbit on #1095): the door's plan stands. A refused door has none.
+  if (door.ok && nearest.liveBlockers.some((b) => !door.liveBlockers.includes(b))) return door;
+  return { ...nearest, lockerFallback: why };
 
   // The door-to-door plan: /config/shipping/deliveryMode "door", and the fallback when there is no locker.
   async function planDoor(liveBlockers, { noDropBox = false } = {}) {
@@ -316,7 +330,7 @@ async function planShipmentWith(order, { db, client, products = null, geocoder }
     const quoted = await quoteParcel(client, { collectionAddress: cfg.collectionAddress, deliveryAddress: address, parcels: parcel.parcels, dropBox });
     const chosen = chooseRate({ door: quoted.door.rates, locker: quoted.locker.rates }, parcel, cfg);
     if (!chosen) {
-      return { ok: false, reason: `no usable rate (door: ${quoted.door.error ?? "none"}; locker: ${quoted.locker.error ?? "none"})`, parcel, quoted };
+      return { ok: false, reason: `no usable rate (door: ${quoted.door.error ?? "none"}; locker: ${quoted.locker.error ?? "none"})`, parcel, quoted, doorRefused: !quoted.door.error && !quoted.door.rates.length };
     }
     // THE SPEND CEILING (Junid, 6 Nov 2026: "the R300-per-booking ceiling
     // stays; a booking above it goes to Junid as one line with the cheaper
@@ -355,6 +369,9 @@ async function planShipmentWith(order, { db, client, products = null, geocoder }
     return { ok: true, payload, parcel, chosen, quoted, ref, liveBlockers, overCeiling, quotes: quoteList(quoted) };
   }
 }
+
+/** Does Courier Guy charge its "High risk" surcharge for this rate? Pure. */
+export const highRisk = (rate) => (rate?.breakdown?.surcharges ?? []).some((c) => /high.?risk/i.test(String(c?.name ?? "")));
 
 // ── OWN COURIER (Junid, 24 Nov 2026) ─────────────────────────────────────────
 export const OWN_COURIER_TAG = "own-courier";
@@ -680,7 +697,7 @@ export async function bookShipment(order, deps = {}) {
         ...(made.length ? { booked: made.map((m) => m.waybill) } : {}),
         // What the attempt was, for the unknown-booking check (unknownBooking.mjs): the reference it carried and,
         // door-to-locker, the locker — so a shipment Courier Guy did make is attached with its locker.
-        ...(ambiguous || !kept ? { ref: plan.ref ?? null, shipments: payloads.length, ...(plan.locker ? { locker: plain(plan.locker) } : {}), ...(plan.doorFallback ? { doorFallback: plain(plan.doorFallback) } : {}) } : {}),
+        ...(ambiguous || !kept ? { ref: plan.ref ?? null, shipments: payloads.length, ...(plan.locker ? { locker: plain(plan.locker) } : {}), ...(plan.lockerFallback ? { lockerFallback: plain(plan.lockerFallback) } : {}), ...(plan.doorFallback ? { doorFallback: plain(plan.doorFallback) } : {}) } : {}),
         // A re-book after a release: counted now that it reached a create (MAX_AUTO_REBOOKS stops the next one).
         ...(prior ? { released: prior.released, rebooks: (ambiguous || !kept) ? prior.rebooks + 1 : prior.rebooks } : {}),
       });
@@ -691,7 +708,7 @@ export async function bookShipment(order, deps = {}) {
     // as "unknown" (nothing re-books it) and let a person check the portal.
     if (!res || typeof res !== "object" || (res.id == null && !res.short_tracking_reference && !res.custom_tracking_reference)) {
       await keepPartial();
-      await claimRef.set({ state: "unknown", at: now(), error: `create returned no shipment id or tracking reference${nth}`, ...(made.length ? { booked: made.map((m) => m.waybill) } : {}), ref: plan.ref ?? null, shipments: payloads.length, ...(plan.locker ? { locker: plain(plan.locker) } : {}), ...(plan.doorFallback ? { doorFallback: plain(plan.doorFallback) } : {}), ...(prior ? { released: prior.released, rebooks: prior.rebooks + 1 } : {}) });
+      await claimRef.set({ state: "unknown", at: now(), error: `create returned no shipment id or tracking reference${nth}`, ...(made.length ? { booked: made.map((m) => m.waybill) } : {}), ref: plan.ref ?? null, shipments: payloads.length, ...(plan.locker ? { locker: plain(plan.locker) } : {}), ...(plan.lockerFallback ? { lockerFallback: plain(plan.lockerFallback) } : {}), ...(plan.doorFallback ? { doorFallback: plain(plan.doorFallback) } : {}), ...(prior ? { released: prior.released, rebooks: prior.rebooks + 1 } : {}) });
       log(`bookShipment ${key} CREATE UNCONFIRMED${nth} — response named no shipment: ${JSON.stringify(res)?.slice(0, 300)}`);
       throw new Error("bookShipment: Courier Guy's create response named no shipment — check the portal before retrying");
     }
@@ -727,6 +744,8 @@ export async function bookShipment(order, deps = {}) {
       // Where the customer collects it — what Jamie tells them. No code yet: see collectionCodeNote.
       deliveryLocker: plain(plan.locker),
       deliveryMode: "locker",
+      // Why a locker, when the rule is the door: Jamie tells the customer.
+      ...(plan.lockerFallback ? { lockerFallback: plain({ ...plan.lockerFallback, at: now() }) } : {}),
       // Courier Guy could not place the customer's street: the shipment carries the locker's address (#2181).
       ...(addressFallback ? { deliveryAddressFallback: "locker" } : {}),
       // EVERY waybill (a split has several); shipping.waybill above is the first.
