@@ -117,3 +117,40 @@ export function rollbackPatch(entry, product, { at }) {
 export function hueAgreement(a, b) {
   return a.reduce((s, x, k) => s + Math.min(x, b[k] ?? 0), 0);
 }
+
+// ─── WEBSITE: lead with the studio photo, the old photo second (Junid 5 Dec 13:43) ───
+import { resolveMediaList, lazyPhotoItem, photoUrlsOf, mediaPushSig, APP_STORAGE_PREFIX } from "../../src/components/shopify/publishShared.js";
+
+/**
+ * The website photo list for one product: the studio photo first, the photo
+ * that led before SECOND, everything else after in its old order, videos kept.
+ * node = the product's /shopify_publish/{pid} (child fields media/photos only needed).
+ * → { action, items?, before? } with action one of
+ *   "no-node"      no /shopify_publish record at all: nothing to write (a first publish reads the app photo)
+ *   "no-list"      a record without its own list: the website follows the app photo at (re)publish — report only
+ *   "already-first" the list already leads with the studio photo
+ *   "reorder"      the studio photo is in the list: moved to the front
+ *   "insert"       the studio photo is not in the list: put in front, old first photo second
+ * Pure.
+ */
+export function planWebsite(node, studioUrl, { oldUrls = [], live = false } = {}) {
+  if (!node || typeof node !== "object") return { action: "no-node" };
+  if (node.media == null && node.photos == null) {
+    // A LIVE product with no list of its own shows its old photo(s) on the website and would never change by itself:
+    // give it a list, studio first, the old photo(s) after. A product not live yet follows the app photo at first publish.
+    const olds = oldUrls.filter((u) => u && u !== studioUrl && u.startsWith(APP_STORAGE_PREFIX));
+    if (live && olds.length) return { action: "create", before: olds.map((u) => lazyPhotoItem(u, "record")), items: [lazyPhotoItem(studioUrl, "app"), ...olds.map((u) => lazyPhotoItem(u, "record"))] };
+    return { action: "no-list" };
+  }
+  const { items } = resolveMediaList(node, null);
+  const first = items.findIndex((m) => m.type === "photo");
+  if (first < 0) return { action: "no-list" };
+  const at = items.findIndex((m) => m.type === "photo" && m.url === studioUrl);
+  // Junid 5 Dec 14:54: the website shows the studio photo ONLY. The old photos stay in the app, POS, Jamie and the
+  // catalogue; they only leave the website listing (nothing is deleted from Storage).
+  // Only where the studio photo is NOT already the lead: older multi-photo listings are left alone (counted, not changed).
+  if (at === 0) return { action: "already-first", before: items, multi: items.length > 1 };
+  if (at > 0) return { action: "reorder", before: items, items: [items[at]] };
+  return { action: "insert", before: items, items: [lazyPhotoItem(studioUrl, "app")] };
+}
+export { photoUrlsOf, mediaPushSig };
