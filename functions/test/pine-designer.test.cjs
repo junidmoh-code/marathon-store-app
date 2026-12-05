@@ -208,3 +208,35 @@ test("record shape: one row per size, Hub 3 asks the hub, never an engine lock",
   assert.deepEqual([r.requestingLocation, r.source, r.qty, r.size, r.status, r.createdFrom.via, r.createdFrom.engine], ["hub3", "hub2", 2, "7.5", "open", "pine_designer", false]);
   assert.deepEqual(pd.openMirrorEntry(r), { source: "hub2", productId: "g", size: "7.5", qty: 2, createdAt: iso(NOW) });
 });
+
+// ── architect review fixes ──
+test("send: a live claim by another call blocks even the SAME login (shared warehouse account)", async () => {
+  const db = world();
+  await db.ref("refill_requests/a/pineSending").set({ by: "u1", at: iso(Date.now()), token: "other-phone" });
+  const r = await sendPineDesigner({ db, uid: "u1", lines: [{ requestId: "a", send: 0 }], nowIso: iso(Date.now()) });
+  assert.equal(r.results[0].error, "being_sent");
+  assert.equal(readAt(db.state.root, "refill_requests/a/status"), "open");
+});
+
+test("Free Size: a declined row blocks re-asking on the '_' cell", () => {
+  const FS = { name: "Gucci slide", brand: "Gucci", categoryKey: "slides", sizes: ["Free Size"] };
+  const declined = { d1: { productId: "f", size: "Free Size", qty: 1, status: "cancelled", cancelReason: "pine_declined", source: "hub2", requestingLocation: "hub3", createdFrom: { via: "pine_designer" }, pineDecidedAt: iso(NOW - DAY), hubQtyAfter: 2 } };
+  const r = pd.selectPineDesigner({ nowMs: NOW, config: {}, products: { f: FS }, stock: { hub2: { f: { _: cell(2) } }, hub1: {}, hub3: {}, central: {} },
+    movements: [], ledgerStartMs: NOW - 160 * DAY, refillRequests: declined, reservations: {} });
+  assert.deepEqual(r.skipped.answered_no_change, ["f"]);
+});
+
+test("selection is never narrower than S30's demand window", () => {
+  const r = select({ config: { hub3Pull: { demandDays: 40 } } });
+  assert.equal(r.config.centralAskDays, 40);
+  const ask = { x: { productId: "g", size: "6", status: "cancelled", cancelReason: "awaiting_upstream", requestingLocation: "hub2", source: "central", createdAt: iso(NOW - 38 * DAY), resolvedAt: iso(NOW - 37 * DAY) } };
+  assert.deepEqual(select({ config: { hub3Pull: { demandDays: 40 } }, refillRequests: ask }).skipped.central_ask_30d, ["g"]);
+});
+
+test("scan upkeep never blanks rows raised after its snapshot", async () => {
+  const fresh = { productId: "g", size: "7", qty: 1, source: "hub2", requestingLocation: "hub3", status: "open", createdAt: iso(NOW), createdFrom: { via: "pine_designer" } };
+  const db = makeFakeDb({ refill_requests: { n1: fresh }, refill_engine: { pineDesigner: { open: { n1: pd.openMirrorEntry(fresh), gone: { source: "hub2", productId: "g", size: "8", qty: 1 } } } } });
+  const out = await _applyPineDesigner({ db, config: {}, refillRequests: {}, movements: [], startedAt: iso(NOW), nowMs: Date.now() });
+  assert.equal(out.open, 1);
+  assert.deepEqual(Object.keys(readAt(db.state.root, "refill_engine/pineDesigner/open")), ["n1"]);
+});

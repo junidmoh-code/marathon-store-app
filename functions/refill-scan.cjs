@@ -694,8 +694,17 @@ async function applyPineDesigner({ db, config, refillRequests, movements, starte
     if (res && res.committed && after?.status === "cancelled") withdrawn++;
     else if (after && after.status === "open") mirror[id] = pineDesigner.openMirrorEntry(after);
   }
+  // Rows raised AFTER this scan's snapshot (the raise script ran meanwhile)
+  // are in the live mirror but not in `mirror`: keep any whose row is still
+  // open, so the scan never blanks a fresh batch (architect review).
+  const live = (await db.ref(pineDesigner.OPEN_PATH).once("value").then((x) => x.val()).catch(() => null)) || {};
+  const withdrawnIds = new Set(plan.withdrawals);
+  await Promise.all(Object.keys(live).filter((id) => !(id in mirror) && !withdrawnIds.has(id) && !(refillRequests && refillRequests[id])).map(async (id) => {
+    const row = await db.ref(`refill_requests/${id}`).once("value").then((x) => x.val()).catch(() => null);
+    if (pineDesigner.isPineDesignerRow(row) && row.status === "open") mirror[id] = pineDesigner.openMirrorEntry(row);
+  }));
   await safeSet(db, pineDesigner.OPEN_PATH, Object.keys(mirror).length ? mirror : null, "pineDesigner open mirror");
-  return { mode: plan.mode, open: Object.keys(mirror).length, ...(plan.withdrawals.length ? { withdrawn } : {}) };
+  return { mode: plan.mode, open: Object.keys(mirror).length, oldestOpenDays: plan.oldestOpenDays, ...(plan.withdrawals.length ? { withdrawn } : {}) };
 }
 
 async function runScan(opts) {

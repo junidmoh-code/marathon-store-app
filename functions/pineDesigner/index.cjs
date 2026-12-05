@@ -28,6 +28,7 @@ const { applyMovementAdmin, cellPath, stockCellKey } = require("../lib/admin-mov
 const { reservedAt } = require("../lib/hub3-pull.cjs");
 const pd = require("../lib/pine-designer.cjs");
 
+const crypto = require("crypto");
 const ROLES = new Set(["warehouse", "admin"]);
 const MAX_LINES = 40;
 const val = async (db, path) => (await db.ref(path).once("value")).val();
@@ -60,15 +61,18 @@ async function answerOne({ db, uid, role, id, want, nowIso }) {
   if (!pd.SOURCES.includes(from) || pre.requestingLocation !== pd.HUB3) return { requestId: id, ok: false, error: "bad_route" };
   const nowMs = Date.parse(nowIso);
   // CLAIM — one sender at a time; a claim older than CLAIM_MS is abandoned.
+  // The claim is a per-call token, not the uid: hub staff share a login, and
+  // two phones on one login must not both act on a row (architect review).
+  const token = crypto.randomBytes(9).toString("base64url");
   const claim = await db.ref(path).transaction((raw) => {
     const cur = raw === null ? pre : raw;
     if (!cur || cur.status !== "open") return undefined;
     const c = cur.pineSending;
-    if (c && c.by !== uid && nowMs - Date.parse(c.at || 0) < pd.CLAIM_MS) return undefined;
-    return { ...cur, pineSending: { by: uid, at: nowIso } };
+    if (c && c.token !== token && nowMs - Date.parse(c.at || 0) < pd.CLAIM_MS) return undefined;
+    return { ...cur, pineSending: { by: uid, at: nowIso, token } };
   });
   const claimed = claim.snapshot.val();
-  if (!claim.committed || !claimed || claimed.status !== "open" || claimed.pineSending?.by !== uid) {
+  if (!claim.committed || !claimed || claimed.status !== "open" || claimed.pineSending?.token !== token) {
     return { requestId: id, ok: false, error: claimed && claimed.status !== "open" ? "already_answered" : "being_sent" };
   }
   const asked = Math.max(Math.floor(Number(claimed.qty) || 0), 1);
@@ -109,7 +113,9 @@ async function answerOne({ db, uid, role, id, want, nowIso }) {
   const hubQtyAfter = cell && typeof cell.qty === "number" ? cell.qty : 0;
   const res = await db.ref(path).transaction((raw) => {
     const cur = raw === null ? claimed : raw;
-    if (cur && cur.status === "open" && cur.pineSending && cur.pineSending.by !== uid) return undefined;
+    // Only the call holding the claim closes the row — unless its own movement
+    // already landed, in which case the ledger is the truth and it closes as sent.
+    if (cur && cur.status === "open" && (!cur.pineSending || cur.pineSending.token !== token) && !movementId) return undefined;
     return pd.answerTxn(cur, { send: n, nowIso, uid, hubQtyAfter, movementId });
   });
   const after = res.snapshot.val();

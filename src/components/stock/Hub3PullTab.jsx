@@ -32,13 +32,13 @@ import { stockSizeKey } from "../../utils/sizeKey";
 
 const sendCall = () => httpsCallable(functions, "hub3PullSend");
 
-const ERROR_TEXT = {
-  insufficient_stock: "Hub 3's count shows none free",
-  count_low: "Hub 3's count is lower than that",
+const errorText = (from) => ({
+  insufficient_stock: `${from}'s count shows none free`,
+  count_low: `${from}'s count is lower than that`,
   being_sent: "another phone is sending it",
   already_answered: "already answered",
   permission_denied: "this account cannot send stock",
-};
+});
 
 export default function Hub3PullTab({ productsById = {}, renderPhoto }) {
   const { value: mirror, settled } = usePathState("refill_engine/hub3Pull/open");
@@ -87,7 +87,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
       // Put the refused lines back so they can be answered again.
       setHidden((h) => { const n = new Set(h); for (const f of failed) n.delete(f.requestId); return n; });
       const size = (id) => card.lines.find((l) => l.requestId === id)?.size || "";
-      setNotes((n) => [{ tone: "err", text: `${nameOf(card.productId)} — not sent: ${failed.map((f) => `size ${size(f.requestId)} (${ERROR_TEXT[f.error] || f.error})`).join(", ")}` }, ...n].slice(0, 4));
+      setNotes((n) => [{ tone: "err", text: `${nameOf(card.productId)} — not sent: ${failed.map((f) => `size ${size(f.requestId)} (${errorText(fromLabel)[f.error] || f.error})`).join(", ")}` }, ...n].slice(0, 4));
     }).catch((e) => {
       setHidden((h) => { const n = new Set(h); for (const id of ids) n.delete(id); return n; });
       setNotes((n) => [{ tone: "err", text: `${nameOf(card.productId)} — not sent, check the connection and try again (${e?.message || "error"})` }, ...n].slice(0, 4));

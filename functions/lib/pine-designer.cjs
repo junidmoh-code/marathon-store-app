@@ -43,6 +43,8 @@
 "use strict";
 
 const { encodeSizeKey, policyCategoryKey } = require("./refill-engine.cjs");
+// The stock CELL key (admin-movement.cjs): "Free Size" and "" fold to "_".
+const { stockCellKey } = require("./admin-movement.cjs");
 const { LUXURY_BRANDS } = require("./fit-rules.cjs");
 
 const HUB3 = "hub3";
@@ -145,6 +147,11 @@ const cellQty = (stock, loc, pid, sk) => num(stock?.[loc]?.[pid]?.[sk]?.qty);
 function selectPineDesigner(snapshot) {
   const { nowMs, config, products = {}, stock = {}, movements = [], ledgerStartMs = 0, refillRequests = {}, reservations = {} } = snapshot;
   const c = { ...DEFAULTS, ...(isObj(config?.[CONFIG_KEY]?.select) ? config[CONFIG_KEY].select : {}) };
+  // Never narrower than S30's own demand window (config hub3Pull.demandDays),
+  // so S30 can find no Central ask or hub sale the selection did not see.
+  const s30Demand = Number(config?.hub3Pull?.demandDays) > 0 ? Number(config.hub3Pull.demandDays) : 30;
+  c.centralAskDays = Math.max(num(c.centralAskDays), s30Demand);
+  c.noSaleDays = Math.max(num(c.noSaleDays), s30Demand);
   const skipped = {};
   const skip = (pid, why) => { (skipped[why] ||= []).push(pid); };
 
@@ -163,7 +170,7 @@ function selectPineDesigner(snapshot) {
     }
     for (const loc of [m.from, m.to]) {
       if (!SOURCES.includes(loc)) continue;
-      const k = `${loc}|${m.productId}|${encodeSizeKey(m.size)}`;
+      const k = `${loc}|${m.productId}|${stockCellKey(m.size)}`;
       (cellMoves.get(k) || cellMoves.set(k, []).get(k)).push({ ms, id: m.id || m.movementId || null, refillId: m.link?.refillId || null });
     }
   }
@@ -177,7 +184,7 @@ function selectPineDesigner(snapshot) {
     if (SOURCES.includes(r.requestingLocation) && src === "central"
       && (nowMs - tsMs(r.createdAt) <= c.centralAskDays * DAY || nowMs - tsMs(r.resolvedAt) <= c.centralAskDays * DAY)) centralAsk.add(`${r.requestingLocation}|${r.productId}`);
     if (isPineDesignerRow(r) && ((r.status === "cancelled" && r.cancelReason === DECLINE_REASON) || (r.status === "fulfilled" && r.pineShort === true))) {
-      const k = `${r.source}|${r.productId}|${encodeSizeKey(r.size)}`;
+      const k = `${r.source}|${r.productId}|${stockCellKey(r.size)}`;
       const prev = lastAnswer.get(k);
       if (!prev || tsMs(r.pineDecidedAt) > tsMs(prev.r.pineDecidedAt)) lastAnswer.set(k, { id, r });
     }
@@ -281,12 +288,16 @@ function answerTxn(cur, { send, nowIso, uid, hubQtyAfter, movementId }) {
 function planUpkeep({ config, refillRequests, movedRefillIds = new Set(), nowMs }) {
   const { mode } = pineDesignerConfig(config);
   const mirror = {}, withdrawals = [];
+  let oldestOpenDays = 0;
   for (const [id, r] of Object.entries(refillRequests || {})) {
     if (!isPineDesignerRow(r) || r.status !== "open" || r.shadow) continue;
+    oldestOpenDays = Math.max(oldestOpenDays, Math.floor((nowMs - tsMs(r.createdAt)) / DAY));
     if (mode === "off" && !claimLive(r, nowMs) && !(num(r.sentQty) > 0) && !movedRefillIds.has(id)) { withdrawals.push(id); continue; }
     mirror[id] = openMirrorEntry(r);
   }
-  return { mode, mirror, withdrawals };
+  // Open rows hold their pairs at the hub (the engine counts them spoken for)
+  // until answered or rolled back; the run record carries the oldest one's age.
+  return { mode, mirror, withdrawals, oldestOpenDays };
 }
 
 module.exports = {
