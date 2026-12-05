@@ -58,8 +58,10 @@ async function execute(planFile, rollbackFile) {
       held = heldAt(holds, FROM);
       qty = Math.min(l.movedPart1, Math.max(0, (Number(cell && cell.qty) || 0) - held));
       if (qty <= 0) { r = { ok: false, reason: held > 0 ? "all_held_for_website" : "nothing_left" }; break; }
-      r = await applyMovementAdmin(db, { type: "transfer_out", productId: l.pid, size: l.size, sizeKey: l.sizeKey, qty, from: FROM, to: TO,
-        reason: REASON, movementId: l.movementId, actor: ACTOR, actorRole: "admin", link: { s27: "trophy-back-to-hub2" } }, { nowIso: new Date().toISOString() });
+      try {
+        r = await applyMovementAdmin(db, { type: "transfer_out", productId: l.pid, size: l.size, sizeKey: l.sizeKey, qty, from: FROM, to: TO,
+          reason: REASON, movementId: l.movementId, actor: ACTOR, actorRole: "admin", link: { s27: "trophy-back-to-hub2" } }, { nowIso: new Date().toISOString() });
+      } catch (e) { r = { ok: false, reason: "threw", error: String(e && e.message || e).slice(0, 300) }; break; }
       if (r.ok || r.reason !== "insufficient_stock") break;
     }
     let moved = 0, row = null;
