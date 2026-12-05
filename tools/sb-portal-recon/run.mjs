@@ -37,7 +37,7 @@ import { createRequire } from "node:module";
 import {
   REPORT_URL, PORTAL_ORIGIN, METABASE_HOST, KEYCHAIN_SERVICE, EXIT,
   daysToPull, dateFilter, embedTokenFromSrc, embedClaims, readDashboard, tidsFromValues, cardRows,
-  parseStoreItems, classifyPage, shouldAlert, loginAlert, summaryLine, sastYmd,
+  parseStoreItems, classifyPage, switcherName, STORE_COUNT_RE, shouldAlert, loginAlert, summaryLine, sastYmd,
   projectColumns, shouldAlertFailure, failureAlert,
   TRANSACTIONS_URL, MORNING_END_MINUTE, morningDays, listMissingFromReport, addListRows,
 } from "./core.mjs";
@@ -134,6 +134,15 @@ async function emailJunid(msg) {
 }
 
 // ── the saved password (macOS Keychain; never in a file, never logged) ───────
+// A launchd job in the Background session cannot open the login Keychain
+// (\`security\` exits 36, "interaction not allowed"), even while the desktop is
+// logged in and the Keychain unlocked (checked 5 Dec 2026). The desktop
+// session can. So a background run that needs the password hands the whole
+// run to the desktop twin, com.marathon.sbportalrecon.desktop (S26-SIMPLYBLU).
+const DESKTOP = process.env.SB_PORTAL_DESKTOP === "1";
+const DESKTOP_LABEL = "com.marathon.sbportalrecon.desktop";
+let keychainLocked = false;
+
 function keychainLogin() {
   // The FILE first: save-login.sh writes it only when the Keychain was locked,
   // so it is the newer password whenever both exist (CodeRabbit, #838).
@@ -150,7 +159,10 @@ function keychainLogin() {
     const acct = /"acct"<blob>="([^"]+)"/.exec(attrs)?.[1];
     const password = execFileSync("security", ["find-generic-password", "-s", KEYCHAIN_SERVICE, "-w"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).replace(/\n$/, "");
     if (acct && password) return { email: acct, password };
-  } catch { /* not in the Keychain, or it is locked */ }
+  } catch (err) {
+    // 44 = no such item. Anything else (36 above all) = it exists or may, but is closed to this session.
+    keychainLocked = err && err.status !== 44;
+  }
   return null;
 }
 
@@ -205,38 +217,64 @@ async function signInSilently(page, creds) {
   return settle(page);
 }
 
-/** The header switcher: the button whose text is a store name (any of `names`), else the first all-caps one. */
+/**
+ * The store switcher. Since the portal's 9 Nov 2026 redesign it is the sidebar
+ * card "C / CONCRETE / 2 stores" (its text carries "N stores"); before, it was
+ * a header button whose whole name was the store's. Either is accepted. The old
+ * locator alone found nothing from 9 Nov, so THE MARATHON was never read again
+ * (75 runs logged "store switcher unreadable").
+ */
 function switcher(page, names = []) {
   const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const re = names.length ? new RegExp(`^\\s*(${names.map(esc).join("|")})\\s*$`, "i") : /^\s*[A-Z0-9 &'.-]{2,40}\s*$/;
-  return page.getByRole("button", { name: re }).first();
+  const sidebar = page.locator('button, [role="button"], [role="combobox"], [aria-haspopup]').filter({ hasText: STORE_COUNT_RE });
+  return sidebar.or(page.getByRole("button", { name: re })).first();
 }
 
-/** The stores on this login, from the header switcher. */
+const MENU_ITEMS = '[role="menuitem"], [role="menuitemradio"], [role="option"]';
+
+/** The store selected now, as the switcher names it. */
+async function currentStoreName(page) {
+  return switcherName(await switcher(page).innerText({ timeout: 15000 }).catch(() => ""));
+}
+
+/** The stores on this login, from the switcher's menu. */
 async function listStores(page) {
   await switcher(page).click({ timeout: 15000 });
-  await page.waitForSelector('[role="menuitem"]', { timeout: 10000 });
-  const texts = await page.locator('[role="menuitem"]').allInnerTexts();
+  await page.waitForSelector(MENU_ITEMS, { timeout: 10000 });
+  const texts = await page.locator(MENU_ITEMS).allInnerTexts();
   await page.keyboard.press("Escape");
-  return parseStoreItems(texts);
+  const stores = parseStoreItems(texts);
+  // Only the shape of the menu is logged (names and merchant numbers, nothing secret).
+  if (!stores.length) log(`⚠ the store menu was read but no store found in it: ${JSON.stringify(texts).slice(0, 300)}`);
+  return stores;
 }
 
 /** Make `store` the selected one: from a freshly loaded report page, never mid-menu. */
-async function selectStore(page, store, names) {
+async function selectStore(page, store) {
   await page.goto(REPORT_URL, { waitUntil: "domcontentloaded" });
   const { kind } = await settle(page);
   if (kind !== "report") throw new Error(`the report did not open (${kind})`);
-  const button = switcher(page, names);
-  const current = (await button.innerText({ timeout: 15000 }).catch(() => "")).trim();
-  if (current.toUpperCase() === String(store.name).toUpperCase()) return;
-  await button.click({ timeout: 15000 });
-  await page.locator('[role="menuitem"]').filter({ hasText: store.merchantNo }).first().click({ timeout: 15000 });
-  // The header names the store once the switch has happened.
-  await switcher(page, [store.name]).waitFor({ timeout: 30000 });
+  const want = String(store.name).toUpperCase();
+  if (String(await currentStoreName(page) || "").toUpperCase() === want) return;
+  await switcher(page).click({ timeout: 15000 });
+  const items = page.locator(MENU_ITEMS);
+  const item = store.merchantNo
+    ? items.filter({ hasText: store.merchantNo }).first()
+    // Playwright matches hasText against whitespace-normalised text: the name as a whole word run.
+    : items.filter({ hasText: new RegExp(`(^|[^A-Z0-9])${store.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Z0-9]|$)`, "i") }).first();
+  await item.click({ timeout: 15000 });
+  // The switcher names the store once the switch has happened.
+  const until = Date.now() + 30000;
+  while (Date.now() < until) {
+    if (String(await currentStoreName(page) || "").toUpperCase() === want) return;
+    await page.waitForTimeout(1000);
+  }
+  throw new Error(`the portal did not switch to ${store.name}`);
 }
 
-async function embedFor(page, store, names) {
-  await selectStore(page, store, names);
+async function embedFor(page, store) {
+  await selectStore(page, store);
   await page.goto(REPORT_URL, { waitUntil: "domcontentloaded" });
   const { kind, facts } = await settle(page);
   if (kind !== "report") throw new Error(`the report did not open for ${store.name} (${kind})`);
@@ -345,6 +383,12 @@ async function main() {
         return await signedOut(st.loginBlockedKind || "login");
       }
       const creds = keychainLogin();
+      if (!creds && keychainLocked) {
+        // Not a missing login: the Keychain is closed to this session. Hand the
+        // run to the desktop twin; never block the login or email "login needed" for it.
+        if (!DESKTOP) { handoff = true; return EXIT.OK; }
+        throw new Error("the login Keychain is locked even in the desktop session — unlock the Mac mini's screen once");
+      }
       if (!creds) return await signedOut("login");
       log("signed out — signing in with the saved password");
       try { ({ kind } = await signInSilently(page, creds)); }
@@ -373,7 +417,7 @@ async function main() {
       try {
         token = store.current
           ? embedTokenFromSrc((await pageFacts(page)).embedSrc)
-          : await embedFor(page, store, stores.map((x) => x.name).filter(Boolean));
+          : await embedFor(page, store);
         if (!token) throw new Error("no Metabase link on the report");
         got = await readStore(token, days);
       } catch (err) {
@@ -450,11 +494,33 @@ async function signedOut(kind) {
   return kind === "otp" ? EXIT.OTP_REQUIRED : EXIT.NEEDS_LOGIN;
 }
 
+// ── the hand-over to the desktop session ─────────────────────────────────────
+let handoff = false;
+function releaseLock() {
+  try { if (readFileSync(LOCK_FILE, "utf8") === String(process.pid)) unlinkSync(LOCK_FILE); } catch { /* gone */ }
+}
+/** Start the desktop twin (same arguments, SB_PORTAL_DESKTOP=1) once this run's browser and lock are let go. */
+function handToDesktop() {
+  releaseLock();
+  const uid = process.getuid();
+  try {
+    execFileSync("launchctl", ["kickstart", `gui/${uid}/${DESKTOP_LABEL}`], { stdio: ["ignore", "pipe", "pipe"], timeout: 30000 });
+    log(`the Keychain is closed to background jobs — the run was handed to the desktop session (${DESKTOP_LABEL})`);
+    return true;
+  } catch (err) {
+    log(`✗ the Keychain is closed to background jobs and the desktop twin could not be started (${String(err.stderr || err.message).trim().split("\n")[0]}) — is the Mac mini's desktop logged in, and is ${DESKTOP_LABEL} installed (install.sh)?`);
+    return false;
+  }
+}
+
 // The whole run is bounded: a hung browser cannot hold the lock for ever.
 const watchdog = setTimeout(() => { log(`✗ the run passed ${RUN_LIMIT_MS / 60000} minutes — stopping`); process.exit(EXIT.FAILED); }, RUN_LIMIT_MS);
 watchdog.unref();
 
-main().then((code) => process.exit(code ?? 0)).catch(async (err) => {
+main().then((code) => {
+  if (handoff && !handToDesktop()) throw new Error("the desktop session could not take the run (the Keychain opens only there)");
+  process.exit(code ?? 0);
+}).catch(async (err) => {
   log(`✗ ${err && err.stack ? err.stack.split("\n").slice(0, 3).join(" | ") : err}`);
   // The 18:20 catch-up is the last try of the evening: if it fails too, Junid
   // is told once (not again until a pull works).

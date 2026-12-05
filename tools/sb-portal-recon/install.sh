@@ -14,14 +14,23 @@ SA="$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:GOOGLE_APPLICATION
 (cd "$TOOL" && npm ci --omit=dev --no-audit --no-fund --silent)
 (cd "$REPO/functions" && [ -d node_modules/firebase-admin ] || npm ci --omit=dev --no-audit --no-fund --silent)
 mkdir -p "$REPO/logs" "$HOME/.marathon/sb-portal"; chmod 700 "$HOME/.marathon/sb-portal"
-DEST="$HOME/Library/LaunchAgents/com.marathon.sbportalrecon.plist"
-sed -e "s#/opt/homebrew/bin/node#$NODE#" \
-    -e "s#/Users/marathonclub/marathon-store-app#$REPO#g" \
-    -e "s#/Users/marathonclub/.config/marathon/shopify-reconciler-sa.json#$SA#" \
-    "$TOOL/com.marathon.sbportalrecon.plist" > "$DEST"
-plutil -lint "$DEST" >/dev/null
-launchctl bootout "gui/$(id -u)/com.marathon.sbportalrecon" 2>/dev/null || true
-for i in 1 2 3 4 5 6 7 8 9 10; do launchctl print "gui/$(id -u)/com.marathon.sbportalrecon" >/dev/null 2>&1 || break; sleep 1; done
-launchctl bootstrap "gui/$(id -u)" "$DEST"
-launchctl print "gui/$(id -u)/com.marathon.sbportalrecon" | grep -E "state =|path =" | head -3
-echo "✓ installed: 07:00, 18:00 and 18:20 SAST → $REPO/logs/sb-portal-recon.log"
+# The pull runs in the Background session (survives a WindowServer crash, as
+# every Marathon agent since 29 Nov 2026); its desktop twin runs in the Aqua
+# session, the only one that can open the login Keychain (5 Dec 2026).
+U="$(id -u)"
+install_one() { # <plist name> <launchd domain>
+  local LABEL="${1%.plist}" DOMAIN="$2" DEST="$HOME/Library/LaunchAgents/$1"
+  sed -e "s#/opt/homebrew/bin/node#$NODE#" \
+      -e "s#/Users/marathonclub/marathon-store-app#$REPO#g" \
+      -e "s#/Users/marathonclub/.config/marathon/shopify-reconciler-sa.json#$SA#" \
+      "$TOOL/$1" > "$DEST"
+  plutil -lint "$DEST" >/dev/null
+  launchctl bootout "gui/$U/$LABEL" 2>/dev/null || true
+  launchctl bootout "user/$U/$LABEL" 2>/dev/null || true
+  for i in 1 2 3 4 5 6 7 8 9 10; do launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1 || break; sleep 1; done
+  launchctl bootstrap "$DOMAIN" "$DEST"
+  launchctl print "$DOMAIN/$LABEL" | grep -E "state =|path =" | head -2
+}
+install_one com.marathon.sbportalrecon.plist "user/$U"
+install_one com.marathon.sbportalrecon.desktop.plist "gui/$U"
+echo "✓ installed: 07:00, 18:00 and 18:20 SAST (+ desktop twin for the Keychain) → $REPO/logs/sb-portal-recon.log"

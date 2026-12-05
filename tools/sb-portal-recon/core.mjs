@@ -208,7 +208,31 @@ export function parseStoreItems(texts) {
     const name = lines[mi - 1];
     if (!out.some((s) => s.merchantNo === lines[mi])) out.push({ name, merchantNo: lines[mi] });
   }
+  if (out.length) return out;
+  // The 9 Nov 2026 redesign may list stores by NAME only. Then a store is an
+  // item whose name line is not an action ("Link Store", "Sign out"…); its
+  // merchant number is unknown (null) and it is selected by name.
+  for (const t of texts || []) {
+    const name = switcherName(t);
+    if (!name || STORE_ACTION_RE.test(name)) continue;
+    if (!out.some((s) => s.name.toUpperCase() === name.toUpperCase())) out.push({ name, merchantNo: null });
+  }
   return out;
+}
+
+/** "N stores" under the selected store's name in the 9 Nov 2026 sidebar switcher. */
+export const STORE_COUNT_RE = /\b\d+\s+stores?\b/i;
+const STORE_ACTION_RE = /^(link|add|manage|view|switch|sign|log|settings|profile|help|create|new)\b/i;
+
+/**
+ * The store name in a switcher's (or menu item's) text. The 9 Nov 2026 sidebar
+ * card reads "C\nCONCRETE\n2 stores": an avatar letter, the name, a count. The
+ * old header button read just "CONCRETE". Role and merchant lines are dropped.
+ */
+export function switcherName(text) {
+  const lines = String(text || "").split(/\n+/).map((s) => s.trim()).filter(Boolean)
+    .filter((l) => l.length > 1 && !STORE_COUNT_RE.test(l) && !/^\d{7,15}$/.test(l) && !/^role\s*:/i.test(l));
+  return lines[0] || null;
 }
 
 /**
@@ -250,9 +274,9 @@ export function loginAlert({ kind, host = "the Mac mini" }) {
         ? [`To fix: on ${host} (Screen Sharing), run`,
           "  node ~/marathon-store-app/tools/sb-portal-recon/run.mjs --login",
           "and sign in (email, password, PIN) in the window that opens. The next 18:00 pull carries on by itself."]
-        : ["To fix (once, from any Mac's Terminal): save the SimplyBLU email and password on the Mac mini —",
-          "  ssh -t marathonclub@100.64.186.78 'bash ~/marathon-store-app/tools/sb-portal-recon/save-login.sh'",
-          "The next 18:00 pull signs in with it by itself."]),
+        : ["To fix (once): in Terminal ON the Mac mini itself (at its screen or by Screen Sharing — not over ssh, where the Keychain is locked), run",
+          "  bash ~/marathon-store-app/tools/sb-portal-recon/save-login.sh",
+          "It asks for the SimplyBLU email, then the Keychain asks for the password (hidden). The next pull signs in with it by itself."]),
       "",
       "This email is sent once; it is not repeated until a pull has worked again.",
     ].join("\n"),

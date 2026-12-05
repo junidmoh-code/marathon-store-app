@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  readDashboard, tidsFromValues, cardRows, embedTokenFromSrc, embedClaims, parseStoreItems, classifyPage,
+  readDashboard, tidsFromValues, cardRows, embedTokenFromSrc, embedClaims, parseStoreItems, classifyPage, switcherName, STORE_COUNT_RE,
   shouldAlert, loginAlert, daysToPull, dateFilter, sastYmd, portalLib, morningDays, listMissingFromReport, addListRows,
 } from "../core.mjs";
 
@@ -114,4 +114,20 @@ test("the portal's own list: a successful payment the report lacks is named; eve
   assert.deepEqual(listMissingFromReport([rec({ dateCreated: "2026-11-07T15:55:00.000Z" })], byDay, now), [], "too new to judge");
   assert.deepEqual(listMissingFromReport(null, byDay, now), []);
   assert.deepEqual(listMissingFromReport([rec()], { "2026-11-07": { cols: ["x"], rows: [[1]] } }, now), [], "no number column: not comparable");
+});
+
+test("the 9 Nov 2026 sidebar switcher: the store's name, not the avatar letter or the count", () => {
+  assert.equal(switcherName("C\nCONCRETE\n2 stores"), "CONCRETE");
+  assert.equal(switcherName("T\nTHE MARATHON\n2 stores"), "THE MARATHON");
+  assert.equal(switcherName("CONCRETE"), "CONCRETE");
+  assert.equal(switcherName("CONCRETE\n0005377331\nRole: Administrator"), "CONCRETE");
+  assert.equal(switcherName(""), null);
+  assert.ok(STORE_COUNT_RE.test("CONCRETE 2 stores") && STORE_COUNT_RE.test("1 store") && !STORE_COUNT_RE.test("CONCRETE"));
+});
+
+test("a menu listing stores by name only: names kept, actions skipped, merchant unknown", () => {
+  assert.deepEqual(parseStoreItems(["C\nCONCRETE", "T\nTHE MARATHON", "Link Store", "Sign out"]),
+    [{ name: "CONCRETE", merchantNo: null }, { name: "THE MARATHON", merchantNo: null }]);
+  // Merchant numbers, when shown, still win (the old menu).
+  assert.deepEqual(parseStoreItems(["CONCRETE\n0005377331", "Link Store"]), [{ name: "CONCRETE", merchantNo: "0005377331" }]);
 });
