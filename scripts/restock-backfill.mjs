@@ -58,9 +58,17 @@ if (args.rollback) {
       if (now.fromReceive && now.status === "new" && !now.generations && !now.generatedUrl) { up[`${core.ITEMS}/${pid}`] = null; up[`${core.BY_STATUS}/new/${pid}`] = null; items += 1; } else left += 1;
       continue;
     }
-    const ours = (now.reopenedAt && now.reopenedAt !== before.reopenedAt) || (now.restockAt && now.restockAt !== before.restockAt);
-    if (!ours) continue;
-    if (now.reopenedAt && now.reopenedAt !== before.reopenedAt && !["new", "ready", "rejected"].includes(now.status)) { left += 1; continue; } // moved on since
+    // What the backfill left on the item (written to the file after the apply). Anything since → left alone.
+    const after = (rb.after || {})[pid];
+    if (!after) continue;
+    const reopened = after.reopenedAt && after.reopenedAt !== before.reopenedAt;
+    if (!reopened) {
+      // Only its receive mark was set: put back exactly that one field, while it is still the backfill's.
+      if (now.restockAt === after.restockAt && after.restockAt !== before.restockAt) { up[`${core.ITEMS}/${pid}/restockAt`] = before.restockAt ?? null; items += 1; }
+      continue;
+    }
+    // Moved back to New by the backfill: put back only while untouched since (same lane, same move, same photo).
+    if (now.status !== after.status || now.statusAt !== after.statusAt || (now.generatedUrl || null) !== (after.generatedUrl || null) || now.reopenedAt !== after.reopenedAt) { left += 1; continue; }
     for (const f of ITEM_FIELDS) up[`${core.ITEMS}/${pid}/${f}`] = before[f] === undefined ? null : before[f];
     if (now.status !== before.status) { up[`${core.BY_STATUS}/${now.status}/${pid}`] = null; if (before.status) up[`${core.BY_STATUS}/${before.status}/${pid}`] = Number(now.enqueuedAt) || 0; }
     items += 1;
@@ -151,4 +159,14 @@ for (const [k, m] of moves) {
   if (r.queued) out[r.queued.action] += 1;
 }
 console.log(`applied: ${out.recorded} movements recorded; queue: ${out.create} created, ${out.reopen} back to New`);
+// What the backfill left on each item, so a rollback only touches items nobody has changed since.
+rb.after = {};
+for (let i = 0; i < pids.length; i += 50) {
+  await Promise.all(pids.slice(i, i + 50).map(async (pid) => {
+    const it = await val(`${core.ITEMS}/${pid}`);
+    if (it) rb.after[pid] = { status: it.status ?? null, statusAt: it.statusAt ?? null, generatedUrl: it.generatedUrl ?? null, restockAt: it.restockAt ?? null, reopenedAt: it.reopenedAt ?? null };
+  }));
+}
+fs.writeFileSync(file, JSON.stringify(rb));
+console.log(`rollback file updated with the state after the apply: ${file}`);
 process.exit(0);
