@@ -34,14 +34,18 @@ const realSizeList = (product) =>
     .map((s) => String(s ?? "").trim())
     .filter((s) => s && s !== "_" && s !== "Free Size");
 
+const KIDS_WORD = /\bkids?\b/i;
+
 /**
- * Is this product a kids' sneaker? Uses the real fields, not the name:
+ * Is this product a kids' sneaker? Uses the real fields:
  *  - the product's categoryKey is "kids-shoes" (the taxonomy's kids category), or
- *  - (older records) a clearly-footwear product (category "Footwear" or
- *    productType "sneaker", never Clothing/Accessories/Perfume) whose real
- *    sizes are ALL numbers in the kids EU run 24-35. Adult sneakers are stored
- *    UK 3-13 and adult EU starts at 36, so the two never overlap.
- * Clothing is never kids' sneakers (kids waist sizes 28-35 look the same).
+ *  - a clearly-footwear product (category "Footwear" or productType "sneaker",
+ *    never Clothing/Accessories/Perfume) that either has the word "Kids" in its
+ *    name (Junid, 5 Dec 2026: every kids product carries it, soccer boots
+ *    included) or whose real sizes are ALL numbers in the kids EU run 24-35.
+ * Adult sneakers are stored UK 3-13 and adult EU starts at 36, so the size-run
+ * test never meets an adult shoe. Clothing is never kids' sneakers (kids waist
+ * sizes 28-35 look the same).
  */
 export function isKidsSneaker(product) {
   if (!product) return false;
@@ -49,19 +53,25 @@ export function isKidsSneaker(product) {
   if (String(product.categoryKey || "").trim() === "kids-shoes") return true;
   if (product.category === "Accessories" || product.category === "Perfume") return false;
   if (!(product.category === "Footwear" || product.productType === "sneaker")) return false;
+  if (KIDS_WORD.test(String(product.name || ""))) return true;
   const sizes = realSizeList(product);
   return sizes.length > 0 && sizes.every((s) => Object.prototype.hasOwnProperty.call(KIDS_EU_TO_UK, s));
 }
 
 /**
  * Which scale a kids' product is stored in, decided ONCE per product (never per
- * size): "eu" if any size is a chart EU value; "uk" only if every real size is a
- * chart UK value and none is an EU value; otherwise null (no pairs shown).
+ * size): "eu" if any size is a chart EU value; "uk" if every real size is a chart
+ * UK value, or (a product with "Kids" in its name, no EU size on it) at least one
+ * is, and the rest (3, 4, 5.5 ...) simply stay alone; otherwise null (no pairs).
  */
 function storedScale(product) {
   const sizes = realSizeList(product);
   if (sizes.some((s) => Object.prototype.hasOwnProperty.call(KIDS_EU_TO_UK, s))) return "eu";
-  if (sizes.length && sizes.every((s) => Object.prototype.hasOwnProperty.call(UK_TO_EU, s))) return "uk";
+  const ukHits = sizes.filter((s) => Object.prototype.hasOwnProperty.call(UK_TO_EU, s)).length;
+  if (sizes.length && ukHits === sizes.length) return "uk";
+  // Soccer boots stored UK 3-11 (Junid, 5 Dec): needs a UK 8-13 size too, so an older-kid run (3-6) is never read as toddler sizes.
+  const bigUk = sizes.some((s) => ["8", "9", "10", "11", "12", "13"].includes(s));
+  if (ukHits > 0 && bigUk && KIDS_WORD.test(String(product?.name || ""))) return "uk";
   return null;
 }
 
