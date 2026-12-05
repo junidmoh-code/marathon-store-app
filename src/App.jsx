@@ -137,6 +137,7 @@ import { STOCK_HOLD_ENABLED } from "./config/stockHold";
 import RefillQueue from "./components/stock/RefillQueue";
 import Hub3PullTab from "./components/stock/Hub3PullTab";
 import WarehouseTabRow from "./components/stock/WarehouseTabRow";
+import { countByDest } from "./components/stock/hub3PullCore";
 import { countsTowardSourceQueue, isHub3PullRow } from "./components/stock/firstBatchCore";
 import { hubLineCounts as countHubLines } from "./components/stock/hubLineCounts";
 import NotificationSettingsRow from "./push/NotificationSettingsRow";
@@ -14734,7 +14735,7 @@ function WarehouseView({ products = [], onExit }) {
   // list the push deep link checks a tab against, so a link can never persist a
   // tab this hub does not render. hubC: the queue alone. A CR hub (Hub 2, Hub
   // 3, the Concrete Stockroom): all four. Hub 1: no CR Orders.
-  const tabMeta = { queue: ["Order Queue", null], clothing: ["CR Orders", clothingBadge], refills: ["Display Refills", refillsBadge], layby: ["Layby", laybyBadge], marathon: ["Marathon", Object.keys(hub3PullOpen || {}).length || null] };
+  const tabMeta = { queue: ["Order Queue", null], clothing: ["CR Orders", clothingBadge], refills: ["Display Refills", refillsBadge], layby: ["Layby", laybyBadge], marathon: ["Marathon", (({ hub1, hub2 }) => hub1 + hub2)(countByDest(hub3PullOpen || {})) || null] };
   const tabDefs = warehouseTabKeys(whNet, selectedHub).map((key) => [key, ...tabMeta[key]]);
 
   // ON-HOLD card — actionable next-day follow-up list, shared by both layouts.

@@ -89,12 +89,14 @@ function hub3PullConfig(config, ledgerDays = 45) {
   const c = isObj(config?.hub3Pull) ? config.hub3Pull : {};
   const mode = c.mode === "live" || c.mode === "shadow" ? c.mode : "off";
   const pos = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
+  const nonNeg = (v, d) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : d);
   return {
     mode,
     longTimeDays: Math.min(pos(c.longTimeDays, DEFAULTS.longTimeDays), Math.max(ledgerDays - 1, 1)),
     demandDays: Math.min(pos(c.demandDays, DEFAULTS.demandDays), Math.max(ledgerDays - 1, 1)),
     maxPerHub: Object.fromEntries(DESTS.map((d) => [d,
-      Math.floor(pos(isObj(c.maxPerHub) ? c.maxPerHub[d] : undefined, pos(c.maxPerRun, DEFAULTS.maxPerHub)))])),
+      // 0 is allowed here: that hub gets no new Hub 3 requests this scan.
+      Math.floor(nonNeg(isObj(c.maxPerHub) ? c.maxPerHub[d] : undefined, pos(c.maxPerRun, DEFAULTS.maxPerHub)))])),
   };
 }
 

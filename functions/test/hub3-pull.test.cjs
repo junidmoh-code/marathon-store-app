@@ -111,6 +111,7 @@ test("off by default; the cap is per hub — 40 each by default, one hub never u
   assert.deepEqual(hp.hub3PullConfig({}).maxPerHub, { hub1: 40, hub2: 40 });
   assert.deepEqual(hp.hub3PullConfig({ hub3Pull: { maxPerRun: 7 } }).maxPerHub, { hub1: 7, hub2: 7 }, "an old config's number applies to each hub");
   assert.deepEqual(hp.hub3PullConfig({ hub3Pull: { maxPerRun: 7, maxPerHub: { hub1: 2, hub2: 3 } } }).maxPerHub, { hub1: 2, hub2: 3 });
+  assert.deepEqual(hp.hub3PullConfig({ hub3Pull: { maxPerHub: { hub1: 0 } } }).maxPerHub, { hub1: 0, hub2: 40 }, "0 switches one hub off");
   const sizes = ["1", "2", "3", "4"];
   // p1 is Hub 1's product (sold there), p2 is Hub 2's — 4 asks each.
   const cands = [...sizes.map((sz) => cand({ size: sz, sizeKey: sz })), ...sizes.map((sz) => cand({ pid: "p2", dest: "hub2", size: sz, sizeKey: sz }))];

@@ -64,7 +64,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
   const cards = allCards.filter((c) => c.dest === sub);
   const nameOf = (pid) => productsById?.[pid]?.name || "Product";
 
-  const open = (card) => { setOpenKey(card.key); setChoice(initialChoice(card, (l) => hub3Has(card.productId, l.size))); };
+  const open = (card) => { setTapped(card.dest); setOpenKey(card.key); setChoice(initialChoice(card, (l) => hub3Has(card.productId, l.size))); };
   const close = () => { setOpenKey(null); setChoice({}); };
 
   const send = (card) => {
