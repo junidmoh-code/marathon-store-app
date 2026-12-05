@@ -173,6 +173,23 @@ async function productsFor(db, order) {
   return out;
 }
 
+// SAME LOCKER BACK (Junid, 5 Dec 2026, STANDING RULE: "replacements and exchanges go to the same locker the customer
+// used to drop off. That is where they collect."). The drop-off locker of an exchange's return is on its own record,
+// returnShipping.locker (written by bookReturn.mjs, mode "locker_dropoff"; older records have no mode). A door
+// collection has no drop-off, and a return not booked yet has no locker: those are NOT guessed.
+/** → { id } the Courier Guy locker the return was dropped at | { reason } why it is not known. Pure. Exchange records only. */
+export function returnDropOffLocker(order) {
+  if (!isExchangeKey(keyOf(order))) return { reason: "not an exchange record" };
+  const rs = order?.returnShipping;
+  if (!rs || typeof rs !== "object") return { reason: "no return booked on the record (returnShipping)" };
+  if (rs.mode === "door_collection" || rs.collection || rs.doorFallback || order?.exchange?.returnCollection === "door") return { reason: "the return was collected from the customer's door: no drop-off locker" };
+  const id = String(rs.locker?.id ?? "").trim();
+  if (!id) return { reason: "the return carries no drop-off locker id (returnShipping/locker/id)" };
+  const provider = String(rs.locker?.provider ?? "").trim();
+  if (provider && provider !== "tcg-locker") return { reason: `the drop-off locker is not a Courier Guy locker (${provider})` };
+  return { id };
+}
+
 /** The customer_reference a booking of this order carries ("#2181"; an exchange: its shopifyName "#1789-EX"). Pure. */
 export function bookingRef(order) {
   return exchangeOverrides(order, orderRef(order), {}).ref;
@@ -213,7 +230,11 @@ export async function planShipment(order, { db, client, products = null, geocode
   // Junid has filled the collection contact in.
   // Door-to-locker declares one shoe whatever the goods are: size never stops that booking.
   // Door for every order (Junid, 4 Dec 2026) unless the customer asked Jamie for a locker on THIS order.
-  const toLocker = cfg.deliveryMode !== "door" || !!order?.shipping?.lockerAsked?.at;
+  // An exchange's replacement goes to the locker its return was dropped at (returnDropOffLocker), unless a person
+  // already steered the locker (a named locker, an avoided one, a split): theirs wins.
+  const dropOff = lockerSteered(order) ? { reason: "a person already steered the locker" } : returnDropOffLocker(order);
+  if (dropOff.id) order = { ...order, shipping: { ...order.shipping, lockerChoice: { id: dropOff.id, by: "return-dropoff" } } };
+  const toLocker = cfg.deliveryMode !== "door" || !!order?.shipping?.lockerAsked?.at || !!dropOff.id;
   const liveBlockers = [
     ...(!collectionContact.mobile_number && !collectionContact.email ? ["collection_contact"] : []),
     ...(!toLocker && !parcel.fits ? ["no standard box fits"] : []),
@@ -480,6 +501,10 @@ export async function bookShipment(order, deps = {}) {
     ? { ...order, shipping: { ...order.shipping, lockerChoice: { id: partial.locker.id, by: "partial" }, lockerParcels: partial.count } }
     : order;
   const plan = await planShipment(planOrder, { db, client, products, geocoder });
+  if (isExchangeKey(key)) {
+    const d = lockerSteered(planOrder) ? { reason: "a person already steered the locker" } : returnDropOffLocker(planOrder);
+    log(d.id ? `bookShipment ${key} replacement goes to the locker the return was dropped at: ${d.id} (standing rule, 5 Dec 2026)` : `bookShipment ${key} no same-locker booking: ${d.reason}; booked as usual`);
+  }
   if (!plan.ok) {
     log(`bookShipment ${key} REFUSED ${plan.reason}`);
     // THE ADDRESS GATE: the hold goes on the order (live only: a dry run asks nobody), once per address.
