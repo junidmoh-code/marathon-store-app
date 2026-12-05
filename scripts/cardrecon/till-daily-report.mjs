@@ -27,9 +27,11 @@ const req = createRequire(join(REPO, "functions", "package.json"));
 const { assessTills, dailyReport, sameDayAlert, readTillInputs, whenText, sastYmd } = req("./lib/card-till-daily.cjs");
 
 const args = process.argv.slice(2);
-// --auto (launchd): the 18:00 fire reports; any later fire alerts.
-const autoMode = () => { const d = new Date(Date.now() + 2 * 3600000); return d.getUTCHours() * 60 + d.getUTCMinutes() < 18 * 60 + 30 ? "report" : "alert"; };
-const MODE = args.includes("--alert") ? "alert" : args.includes("--report") ? "report" : args.includes("--auto") ? autoMode() : null;
+// --auto (launchd): from 18:00, the first fire of the day that finds no report
+// sent today sends the report (a mini asleep at 18:00 reports when it wakes —
+// launchd runs a missed fire then); every other fire alerts.
+const sastMin = () => { const d = new Date(Date.now() + 2 * 3600000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+const MODE = args.includes("--alert") ? "alert" : args.includes("--report") ? "report" : args.includes("--auto") ? "auto" : null;
 const DRY = args.includes("--dry-run");
 const STATE_DIR = process.env.TILL_REPORT_STATE_DIR || join(homedir(), ".marathon", "till-report");
 const STATE_FILE = join(STATE_DIR, "state.json");
@@ -59,7 +61,7 @@ async function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
 function send(subject, text) {
   mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
-  const file = join(STATE_DIR, `last-${MODE}.txt`);
+  const file = join(STATE_DIR, `last-${mode}.txt`);
   writeFileSync(file, `${text}\n`, { mode: 0o600 });
   if (DRY) { log(`dry run — not sent: ${subject}\n${text}`); return; }
   const cmd = (process.env.TILL_REPORT_MAILER || `${process.execPath} ${join(homedir(), "brain", "bin", "mail.mjs")} note`).split(" ").filter(Boolean);
@@ -67,11 +69,20 @@ function send(subject, text) {
   log(`✉ ${out.trim().split("\n").pop()}`);
 }
 
+let mode = MODE;
 async function main() {
-  if (!MODE) { console.error("usage: till-daily-report.mjs --report|--alert [--dry-run]"); return 2; }
-  // The 18:00 SimplyBLU pull runs at the same minute: give it up to 8 minutes to finish.
-  if (MODE === "report") {
-    for (let i = 0; i < 48 && existsSync(join(SB_DIR, "run.lock")); i++) await sleep(10000);
+  if (!MODE) { console.error("usage: till-daily-report.mjs --report|--alert|--auto [--dry-run]"); return 2; }
+  if (mode === "auto") {
+    if (sastMin() < 18 * 60) { log("auto: before 18:00 — nothing to do"); return 0; }
+    mode = readJson(STATE_FILE).reportedDay === sastYmd(Date.now()) ? "alert" : "report";
+  }
+  // The 18:00 SimplyBLU pull starts the same minute: give it 30 s to take its
+  // lock, then wait until the lock has been free for two looks in a row (the
+  // hand-over to the desktop frees it for a moment), at most 15 minutes.
+  if (mode === "report") {
+    await sleep(30000);
+    const lock = join(SB_DIR, "run.lock");
+    for (let i = 0, free = 0; i < 90 && free < 2; i++) { free = existsSync(lock) ? 0 : free + 1; if (free < 2) await sleep(10000); }
   }
   const admin = req("firebase-admin");
   if (!admin.apps.length) admin.initializeApp({ credential: admin.credential.applicationDefault(), databaseURL: DATABASE_URL });
@@ -79,18 +90,20 @@ async function main() {
   const a = assessTills({ nowMs, ...(await readTillInputs(admin.database(), { nowMs })) });
   const portal = { line: portalLine(nowMs) };
   log(a.tills.map((t) => `${t.label}=${t.status}`).join(" | "));
-  if (MODE === "report") {
-    const r = dailyReport(a, nowMs, portal);
-    send(r.subject, r.text);
-    return 0;
-  }
   const day = sastYmd(nowMs);
   const st = readJson(STATE_FILE);
+  if (mode === "report") {
+    const r = dailyReport(a, nowMs, portal);
+    send(r.subject, r.text);
+    if (!DRY) writeState({ ...st, reportedDay: day });
+    return 0;
+  }
   const already = (st.alerted && st.alerted[day]) || [];
   const alert = sameDayAlert(a, nowMs, already, portal);
   if (!alert) { log("nothing new to alert"); return 0; }
+  // Remembered BEFORE sending: a crash between the two loses one alert rather than repeating it.
+  if (!DRY) writeState({ ...st, alerted: { [day]: [...already, ...alert.tids] } }); // only today's day is kept
   send(alert.subject, alert.text);
-  if (!DRY) writeState({ alerted: { [day]: [...already, ...alert.tids] } }); // only today's day is kept
   return 0;
 }
 

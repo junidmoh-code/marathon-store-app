@@ -74,6 +74,10 @@ function assessTills({ nowMs, terminals, events, perTid = {} }) {
     claimed.add(key);
     const p = perTid[tid] || {};
     const source = reportSource(row);
+    // "Closed today" fits these shops: from 28 Nov to 4 Dec every FNB batch
+    // closed 17:19–17:58, the photo slips ~17:30 and the portal day at 23:59,
+    // so nothing settles between midnight and opening or after the 18:45 alert
+    // (architect review, #1107).
     // TODAY'S REPORT = records whose batch CLOSED today, newest revision per
     // printed batch, a record displaced by a later report skipped.
     const today = vals(p.records).filter((r) => {

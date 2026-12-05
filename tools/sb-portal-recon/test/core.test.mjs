@@ -126,8 +126,12 @@ test("the 9 Nov 2026 sidebar switcher: the store's name, not the avatar letter o
 });
 
 test("a menu listing stores by name only: names kept, actions skipped, merchant unknown", () => {
-  assert.deepEqual(parseStoreItems(["C\nCONCRETE", "T\nTHE MARATHON", "Link Store", "Sign out"]),
+  assert.deepEqual(parseStoreItems(["C\nCONCRETE", "T\nTHE MARATHON", "Link Store", "Sign out", "Account", "LINK STORE", "NEW LOOK"]).slice(0, 2),
     [{ name: "CONCRETE", merchantNo: null }, { name: "THE MARATHON", merchantNo: null }]);
   // Merchant numbers, when shown, still win (the old menu).
   assert.deepEqual(parseStoreItems(["CONCRETE\n0005377331", "Link Store"]), [{ name: "CONCRETE", merchantNo: "0005377331" }]);
+});
+
+test("name-only menus: mixed-case entries are never stores; a capitals store starting NEW is", () => {
+  assert.deepEqual(parseStoreItems(["Account", "Billing", "LINK STORE", "NEW LOOK"]), [{ name: "NEW LOOK", merchantNo: null }]);
 });

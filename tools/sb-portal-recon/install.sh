@@ -32,5 +32,9 @@ install_one() { # <plist name> <launchd domain>
   launchctl print "$DOMAIN/$LABEL" | grep -E "state =|path =" | head -2
 }
 install_one com.marathon.sbportalrecon.plist "user/$U"
+# The password lives in the Keychain only (5 Dec 2026): an older password file holds
+# the refused password and is removed.
+rm -f "$HOME/.marathon/sb-portal/credentials"
+launchctl print "gui/$U" >/dev/null 2>&1 || { echo "✗ nobody is logged in to the Mac mini's desktop: the main pull is installed, the desktop twin is not — log in on the screen and run this again"; exit 1; }
 install_one com.marathon.sbportalrecon.desktop.plist "gui/$U"
 echo "✓ installed: 07:00, 18:00 and 18:20 SAST (+ desktop twin for the Keychain) → $REPO/logs/sb-portal-recon.log"

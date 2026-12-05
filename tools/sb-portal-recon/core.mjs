@@ -209,12 +209,13 @@ export function parseStoreItems(texts) {
     if (!out.some((s) => s.merchantNo === lines[mi])) out.push({ name, merchantNo: lines[mi] });
   }
   if (out.length) return out;
-  // The 9 Nov 2026 redesign may list stores by NAME only. Then a store is an
-  // item whose name line is not an action ("Link Store", "Sign out"…); its
-  // merchant number is unknown (null) and it is selected by name.
+  // The 9 Nov 2026 redesign may list stores by NAME only. SimplyBLU writes a
+  // business name in capitals ("CONCRETE", "THE MARATHON"); a menu entry in
+  // mixed case ("Link Store", "Account", "Sign out") is not a store. The
+  // merchant number is then unknown (null) and the store is selected by name.
   for (const t of texts || []) {
     const name = switcherName(t);
-    if (!name || STORE_ACTION_RE.test(name)) continue;
+    if (!name || name !== name.toUpperCase() || !/[A-Z]/.test(name) || STORE_ACTION_RE.test(name)) continue;
     if (!out.some((s) => s.name.toUpperCase() === name.toUpperCase())) out.push({ name, merchantNo: null });
   }
   return out;
@@ -222,7 +223,7 @@ export function parseStoreItems(texts) {
 
 /** "N stores" under the selected store's name in the 9 Nov 2026 sidebar switcher. */
 export const STORE_COUNT_RE = /\b\d+\s+stores?\b/i;
-const STORE_ACTION_RE = /^(link|add|manage|view|switch|sign|log|settings|profile|help|create|new)\b/i;
+const STORE_ACTION_RE = /^(link|add|manage|switch) stores?$|^(sign|log) ?out$/i;
 
 /**
  * The store name in a switcher's (or menu item's) text. The 9 Nov 2026 sidebar
