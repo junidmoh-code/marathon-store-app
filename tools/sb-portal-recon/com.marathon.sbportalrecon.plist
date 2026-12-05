@@ -16,6 +16,7 @@
 <plist version="1.0">
 <dict>
   <key>Label</key><string>com.marathon.sbportalrecon</string>
+  <key>LimitLoadToSessionType</key><string>Background</string>
   <key>ProgramArguments</key>
   <array>
     <string>/opt/homebrew/bin/node</string>
