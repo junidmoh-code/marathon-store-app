@@ -119,9 +119,12 @@ async function queueForReceive(db, pid, at, nowMs = Date.now(), { restock: isRes
 }
 
 /** One movement: record it, then queue its product. → { rec, queued } */
-async function handleMovement(db, mvId, mv, nowMs = Date.now()) {
-  const { rec, changed } = await restock.recordReceive(db, mvId, mv);
-  if (!rec || !changed) return { rec, queued: null };
+async function handleMovement(db, mvId, mv, nowMs = Date.now(), { seenMs = null } = {}) {
+  const { rec } = await restock.recordReceive(db, mvId, mv, seenMs);
+  if (!rec) return { rec, queued: null };
+  // The queue step runs whether or not this movement changed the record: it is idempotent (an item already
+  // in New, or decided after the receive, is left alone), so a run that died half-way is repaired by a
+  // replay or the backfill (architect review).
   // Only a receive inside the window lists the product (an old movement replayed lists nothing).
   if (!(await restock.inWindow(db, rec.firstAt, nowMs))) return { rec, queued: { action: "none", why: "outside the window" } };
   const queued = await queueForReceive(db, rec.pid, Number(rec.firstAt), nowMs, { restock: rec.restock === true });
@@ -135,7 +138,8 @@ const newArrivalsOnReceive = onValueCreated(
     if (!restock.receiveOf(mv)) return;
     const db = admin.database();
     try {
-      const out = await handleMovement(db, event.params.movementId, mv);
+      // The server's clock for when the receive was recorded (a Hide is stamped by the server too).
+      const out = await handleMovement(db, event.params.movementId, mv, Date.now(), { seenMs: Date.now() });
       if (out.queued && out.queued.action !== "none") console.log(`newArrivalsOnReceive: ${mv.productId} ${out.queued.action}${out.queued.to ? ` → ${out.queued.to}` : ""}`);
       if (Math.random() < 0.05) await restock.prune(db).catch((e) => console.error(`newArrivalsOnReceive: prune — ${e.message}`));
     } catch (e) {

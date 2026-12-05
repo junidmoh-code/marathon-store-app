@@ -23,6 +23,9 @@ describe("restockCore (Junid, 5 Dec 2026)", () => {
     expect(isHiddenRow({ p1: { at: r.firstAt + 1 } }, "p1", r)).toBe(true);
     expect(isHiddenRow({ p1: { at: 1 } }, "p1", null)).toBe(true);
     expect(isHiddenRow(null, "p1", r)).toBe(false);
+    // The server's time of the receive decides (a device clock running fast never outlives a Hide).
+    expect(isHiddenRow({ p1: { at: r.firstAt + 10 } }, "p1", { ...r, seenAt: r.firstAt + 5 })).toBe(true);
+    expect(isHiddenRow({ p1: { at: r.firstAt + 10 } }, "p1", { ...r, seenAt: r.firstAt + 50 })).toBe(false);
   });
   it("the card's line and the list's line", () => {
     expect(sizesOnHand({ L: { qty: 1 }, S: { qty: 2 }, M: { qty: 0 }, _meta: {} })).toBe("S×2, L×1");

@@ -19,9 +19,15 @@
 // IT ONLY LISTS: no refill request, policy, target, seat or stock cell; no photo;
 // nothing posted.
 //
-// ROLLBACK: before any write, every path it may change is saved to a JSON file
-// (the queue item, its index entries, the receive record). --rollback=FILE writes
-// those values back and removes the index entries the backfill added.
+// ROLLBACK: before any write, the FIELDS it may change are saved to a JSON file
+// (per queue item: status and the reopen fields; its index entries; the receive
+// record). --rollback=FILE puts them back FIELD BY FIELD, and only on an item the
+// backfill's own change is still on (its reopenedAt / restockAt / fromReceive is
+// the backfill's) — an approval or a photo since then is never undone. An item the
+// backfill made is removed only while it is still untouched (lane new, no photo).
+// NOT reverted: the Black Friday picks the item moves mirror (bfNaMirror) — a
+// mirrored approval reset to review stays in review (the approvals ledger keeps
+// every approval).
 import fs from "fs";
 import path from "path";
 import { createRequire } from "module";
@@ -37,10 +43,30 @@ const core = fnRequire("./newArrivals/core.cjs");
 const { _internals: rcv } = fnRequire("./newArrivals/receive.js");
 const val = async (p) => (await db.ref(p).once("value")).val();
 
+// The fields of a queue item the backfill can change (receive.js reopenPlan / queueForReceive).
+const ITEM_FIELDS = ["status", "statusAt", "skippedAt", "skippedBy", "skippedFrom", "approvedAt", "approvedBy", "destinations", "chain",
+  "useCurrentPhoto", "beforeUseCurrent", "generatedUrl", "generatedPath", "lastLap", "restockAt", "reopenedAt", "reopenedFrom"];
 if (args.rollback) {
   const rb = JSON.parse(fs.readFileSync(args.rollback, "utf8"));
   const up = {};
-  for (const [p, v] of Object.entries(rb.paths)) up[p] = v;
+  let items = 0, left = 0;
+  for (const [pid, before] of Object.entries(rb.items)) {
+    const now = await val(`${core.ITEMS}/${pid}`);
+    if (!now) continue;
+    if (!before) {
+      // Made by the backfill: removed only while untouched.
+      if (now.fromReceive && now.status === "new" && !now.generations && !now.generatedUrl) { up[`${core.ITEMS}/${pid}`] = null; up[`${core.BY_STATUS}/new/${pid}`] = null; items += 1; } else left += 1;
+      continue;
+    }
+    const ours = (now.reopenedAt && now.reopenedAt !== before.reopenedAt) || (now.restockAt && now.restockAt !== before.restockAt);
+    if (!ours) continue;
+    if (now.reopenedAt && now.reopenedAt !== before.reopenedAt && !["new", "ready", "rejected"].includes(now.status)) { left += 1; continue; } // moved on since
+    for (const f of ITEM_FIELDS) up[`${core.ITEMS}/${pid}/${f}`] = before[f] === undefined ? null : before[f];
+    if (now.status !== before.status) { up[`${core.BY_STATUS}/${now.status}/${pid}`] = null; if (before.status) up[`${core.BY_STATUS}/${before.status}/${pid}`] = Number(now.enqueuedAt) || 0; }
+    items += 1;
+  }
+  for (const [pid, rec] of Object.entries(rb.lastBefore)) up[`${restock.LAST}/${pid}`] = rec;
+  console.log(`rollback: ${items} items put back, ${left} left (changed since by someone)`);
   // Index entries the backfill wrote that were not there before.
   const after = await Promise.all(Object.keys(rb.lastBefore).map(async (pid) => [pid, await val(`${restock.LAST}/${pid}`)]));
   for (const [pid, rec] of after) if (rec && rec.key && !(rb.lastBefore[pid] && rb.lastBefore[pid].key === rec.key)) up[`${restock.INDEX}/${rec.key}`] = null;
@@ -107,14 +133,11 @@ if (!args.apply) { console.log("dry run — add --apply --rollback-dir=DIR to wr
 // ROLLBACK FILE FIRST.
 const dir = args["rollback-dir"];
 if (!dir || dir === true) { console.error("--rollback-dir=DIR is required with --apply"); process.exit(2); }
-const rb = { at: nowMs, days, paths: {}, lastBefore: {} };
+const rb = { at: nowMs, days, items: {}, lastBefore: {} };
 for (const pid of pids) {
   const item = items.get(pid);
-  rb.paths[`${core.ITEMS}/${pid}`] = item;
-  for (const s of core.STATUSES) rb.paths[`${core.BY_STATUS}/${s}/${pid}`] = item && item.status === s ? (Number(item.enqueuedAt) || 0) : null;
-  const last = await val(`${restock.LAST}/${pid}`);
-  rb.lastBefore[pid] = last;
-  rb.paths[`${restock.LAST}/${pid}`] = last;
+  rb.items[pid] = item ? Object.fromEntries(ITEM_FIELDS.map((f) => [f, item[f] === undefined ? null : item[f]])) : null;
+  rb.lastBefore[pid] = await val(`${restock.LAST}/${pid}`);
 }
 fs.mkdirSync(dir, { recursive: true });
 const file = path.join(dir, `S23-restock-backfill-rollback-${new Date(nowMs).toISOString().replace(/[:.]/g, "-")}.json`);

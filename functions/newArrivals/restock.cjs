@@ -24,7 +24,9 @@
 // rules change is needed. Functions write with the admin SDK.
 //
 // ONE RECEIVE = the movements of one product at Central with no gap of more than
-// GROUP_GAP_MS between them (a receive is one size after another, seconds apart).
+// GROUP_GAP_MS (3 hours) between them (one size after another, seconds apart).
+// RECEIVED AGAIN (restock) = a receive more than a day after the product's upload,
+// or more than a day after its previous receive on record.
 // A later movement after a longer gap starts a NEW receive: the record is
 // replaced and the product moves back to the top. The record is re-derivable
 // from /stock_movements at any time (the backfill does exactly that).
@@ -37,7 +39,8 @@ const WINDOW_PATH = `${ROOT}/restockWindowDays`;
 const DEFAULT_WINDOW_DAYS = 40;
 const MAX_WINDOW_DAYS = 120;
 const DAY_MS = 86_400_000;
-const GROUP_GAP_MS = 60 * 60 * 1000;
+// (3 hours: a receive scanned either side of a lunch break is still one receive — architect review.)
+const GROUP_GAP_MS = 3 * 60 * 60 * 1000;
 // A receive more than a day after the product was uploaded is a RESTOCK (the
 // product was received again). The upload's own receive, and one the next
 // morning to finish the size run, are part of the new arrival.
@@ -69,8 +72,14 @@ const windowStartMs = (nowMs, days) => nowMs - windowDaysOf(days) * DAY_MS;
 const indexKey = (firstAt, pid) => `t${String(Math.floor(firstAt)).padStart(13, "0")}_${pid}`;
 const indexKeyAt = (ms) => `t${String(Math.floor(Math.max(ms, 0))).padStart(13, "0")}`;
 
-/** Is this movement a receive at Central? → { pid, at, size, qty } | null. Pure. */
-function receiveOf(mv) {
+/**
+ * Is this movement a receive at Central? → { pid, at, seen, size, qty } | null. Pure.
+ * at    the receive's own time (the movement's ts) — the order of the lists
+ * seen  the SERVER's time it was recorded (seenMs: the trigger's clock; else the
+ *       movement's appliedAt) — compared with a Hide's serverNowMs stamp, so a
+ *       device clock running fast can never outlive a Hide (architect review).
+ */
+function receiveOf(mv, seenMs = null) {
   if (!mv || typeof mv !== "object") return null;
   if (mv.type !== "received" || mv.to !== CENTRAL) return null;
   const pid = String(mv.productId || "");
@@ -79,7 +88,8 @@ function receiveOf(mv) {
   if (!Number.isFinite(qty) || qty <= 0) return null;
   const at = Date.parse(mv.ts) || Date.parse(mv.appliedAt) || Number(mv.by && mv.by.atMs) || NaN;
   if (!Number.isFinite(at) || at <= 0) return null;
-  return { pid, at, size: mv.size == null ? "" : String(mv.size), qty };
+  const seen = Number(seenMs) > 0 ? Number(seenMs) : (Date.parse(mv.appliedAt) || at);
+  return { pid, at, seen, size: mv.size == null ? "" : String(mv.size), qty };
 }
 
 /**
@@ -91,13 +101,19 @@ function mergeReceive(rec, mvId, r) {
   if (!id || !r) return undefined;
   const k = sizeKeyOf(r.size);
   const up = uploadedAtOf(r.pid);
-  const fresh = () => ({
-    pid: r.pid, firstAt: r.at, at: r.at,
-    sizes: { [k]: { size: r.size, qty: r.qty } }, units: r.qty,
-    restock: up !== null && r.at - up > RESTOCK_AFTER_MS,
-    rev: ((rec && Number(rec.rev)) || 0) + 1, mv: { [id]: true },
-    key: indexKey(r.at, r.pid),
-  });
+  const seen = Number(r.seen) || r.at;
+  // Received again: a day after the upload, or a day after the previous receive on record.
+  const again = (first, prevAt) => (up !== null && first - up > RESTOCK_AFTER_MS) || (Number(prevAt) > 0 && first - Number(prevAt) > RESTOCK_AFTER_MS);
+  const fresh = () => {
+    const prevAt = rec && Number(rec.at) > 0 ? Number(rec.at) : null;
+    return {
+      pid: r.pid, firstAt: r.at, at: r.at, seenAt: seen,
+      sizes: { [k]: { size: r.size, qty: r.qty } }, units: r.qty,
+      restock: again(r.at, prevAt), ...(prevAt ? { prevAt } : {}),
+      rev: ((rec && Number(rec.rev)) || 0) + 1, mv: { [id]: true },
+      key: indexKey(r.at, r.pid),
+    };
+  };
   if (!rec || typeof rec !== "object" || !Number.isFinite(Number(rec.at))) return fresh();
   if (rec.mv && rec.mv[id]) return undefined;
   const firstAt = Number(rec.firstAt) || Number(rec.at);
@@ -108,9 +124,9 @@ function mergeReceive(rec, mvId, r) {
   sizes[k] = { size: r.size, qty: (Number(sizes[k] && sizes[k].qty) || 0) + r.qty };
   const first = Math.min(firstAt, r.at);
   return {
-    pid: r.pid, firstAt: first, at: Math.max(lastAt, r.at), sizes,
+    pid: r.pid, firstAt: first, at: Math.max(lastAt, r.at), seenAt: Math.max(Number(rec.seenAt) || 0, seen), sizes,
     units: (Number(rec.units) || 0) + r.qty,
-    restock: up !== null && first - up > RESTOCK_AFTER_MS,
+    restock: again(first, rec.prevAt), ...(Number(rec.prevAt) > 0 ? { prevAt: Number(rec.prevAt) } : {}),
     rev: (Number(rec.rev) || 0) + 1, mv: { ...(rec.mv || {}), [id]: true },
     key: indexKey(first, r.pid),
   };
@@ -135,7 +151,7 @@ function sizesText(rec) {
 function receiveView(rec, centralUnits = null) {
   if (!rec) return null;
   return {
-    at: Number(rec.firstAt) || Number(rec.at) || null, lastAt: Number(rec.at) || null,
+    at: Number(rec.firstAt) || Number(rec.at) || null, lastAt: Number(rec.at) || null, seenAt: Number(rec.seenAt) || null,
     sizes: sizesText(rec), units: Number(rec.units) || 0, restock: rec.restock === true,
     ...(centralUnits === null || centralUnits === undefined ? {} : { central: centralUnits }),
   };
@@ -165,8 +181,8 @@ async function readWindowDays(db, nowMs = Date.now()) {
  * Record one receive movement. → { rec, changed } (rec: the record after it;
  * null when the movement is not a receive at Central).
  */
-async function recordReceive(db, mvId, mv) {
-  const r = receiveOf(mv);
+async function recordReceive(db, mvId, mv, seenMs = null) {
+  const r = receiveOf(mv, seenMs);
   if (!r) return { rec: null, changed: false };
   let prevKey = null;
   let wrote = false;
@@ -178,10 +194,13 @@ async function recordReceive(db, mvId, mv) {
   });
   const rec = res && res.snapshot ? res.snapshot.val() : null;
   if (!rec || !rec.key) return { rec, changed: false };
+  // The time index follows the record — ALWAYS reconciled, not only when this movement changed it, so a
+  // run that died after the record committed is repaired by the next delivery or the backfill. The newer
+  // revision wins whatever order two triggers finish in. The copy leaves out the movement ids (readers
+  // never use them).
+  const { mv: _ids, ...lean } = rec;
+  await db.ref(`${INDEX}/${rec.key}`).transaction((cur) => (!cur || (Number(cur.rev) || 0) < (Number(lean.rev) || 0) ? lean : undefined));
   if (res.committed && wrote) {
-    // The time index follows the record: the newer revision wins whatever
-    // order two triggers finish in, and the previous receive's key goes.
-    await db.ref(`${INDEX}/${rec.key}`).transaction((cur) => (!cur || (Number(cur.rev) || 0) < rec.rev ? rec : undefined));
     if (prevKey && prevKey !== rec.key) {
       // (null first: the SDK's first call passes null even when the entry exists — the cold-cache trap.)
       await db.ref(`${INDEX}/${prevKey}`).transaction((cur) => (!cur ? null : cur.pid === r.pid && (Number(cur.rev) || 0) < rec.rev ? null : undefined));

@@ -194,7 +194,8 @@ async function windowLanes(db, nowMs) {
   // settings/restockWindowDays days, whatever its upload date — by the receive's time index and one
   // status scalar each (never a whole lane).
   const receives = await recentReceives(db, nowMs);
-  await inBatches([...receives.keys()].filter((k) => !out.has(k)), 50, async (k) => {
+  // (capped, newest receive first: the read stays bounded however many receives the window holds)
+  await inBatches([...receives.keys()].filter((k) => !out.has(k)).slice(0, 2500), 50, async (k) => {
     const st = await val(db, `${naCore.ITEMS}/${k}/status`);
     if (st) out.set(k, st);
   });

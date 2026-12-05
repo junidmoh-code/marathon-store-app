@@ -76,7 +76,10 @@ export function restockFirst(cards, restocks) {
 export function isHiddenRow(hiddenMap, pid, restock = null) {
   const h = hiddenMap && hiddenMap[pid];
   if (!h) return false;
-  if (restock && Number(restock.firstAt) > (Number(h.at) || 0)) return false;
+  // The receive's SERVER time (seenAt — the trigger's clock, the same clock as the Hide's serverNowMs
+  // stamp), the group's last; an older record without it falls back to its own time.
+  const seen = Number(restock && (restock.seenAt || restock.at || restock.firstAt));
+  if (restock && seen > (Number(h.at) || 0)) return false;
   return true;
 }
 

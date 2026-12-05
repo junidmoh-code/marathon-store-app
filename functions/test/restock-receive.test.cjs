@@ -112,7 +112,7 @@ test("Black Friday New Arrivals tab: a product received again is at the TOP with
   const v = await bf.list(db, "main", NOW);
   assert.equal(v.newArrivals[0].pid, OLD, "newest receive first, above a product uploaded yesterday");
   assert.ok(v.newArrivals.some((r) => r.pid === NEWP));
-  assert.deepEqual(v.newArrivals[0].receive, { at: NOW - 2 * 3600_000, lastAt: NOW - 2 * 3600_000 + 4000, sizes: "7: 2, 8: 1", units: 3, restock: true, central: 5 });
+  assert.deepEqual(v.newArrivals[0].receive, { at: NOW - 2 * 3600_000, lastAt: NOW - 2 * 3600_000 + 4000, seenAt: NOW - 2 * 3600_000 + 4000, sizes: "7: 2, 8: 1", units: 3, restock: true, central: 5 });
   assert.equal(v.newArrivals[0].shown, "https://x/old.jpg", "its own photo, ready to approve again");
 });
 
@@ -173,4 +173,30 @@ test("posted is read where posts are recorded: a 'done' item, or an approved one
   await db2.ref(`new_arrivals/items/${OLD}/approvedAt`).set(NOW - 1000);
   await rcv.handleMovement(db2, "m1", mv(OLD, NOW - DAY, "7", 2), NOW);
   assert.equal(await read(db2, `new_arrivals/items/${OLD}/status`), "done");
+});
+
+test("architect review: a queue step that died is repaired by a replay; 'received again' also counts a day after the previous receive; the Hide clock is the server's", async () => {
+  const db = world();
+  // The record committed but the queue step never ran (a crash): the replay of the same movement queues it.
+  await restock.recordReceive(db, "m1", mv(OLD, NOW - DAY, "7", 2));
+  assert.equal(await read(db, `new_arrivals/items/${OLD}/status`), "done");
+  await rcv.handleMovement(db, "m1", mv(OLD, NOW - DAY, "7", 2), NOW);
+  assert.equal(await read(db, `new_arrivals/items/${OLD}/status`), "ready");
+  // A lost index entry is put back by the next delivery of the same movement.
+  const key = (await read(db, `settings/restockLast/${OLD}`)).key;
+  await db.ref(`settings/restocks/${key}`).remove();
+  await rcv.handleMovement(db, "m1", mv(OLD, NOW - DAY, "7", 2), NOW);
+  const idx = await read(db, `settings/restocks/${key}`);
+  assert.ok(idx);
+  assert.equal(idx.mv, undefined, "the index copy carries no movement ids");
+  // A new product received on day 0, then again three days later: received again.
+  const p = restock.mergeReceive(null, "a", restock.receiveOf(mv(NEWP, NOW - 4 * DAY + 1000, "7", 1)));
+  const fakeUp = { ...p, pid: NEWP };
+  const again = restock.mergeReceive(fakeUp, "b", { ...restock.receiveOf(mv(NEWP, NOW, "7", 1)) });
+  assert.equal(again.restock, true);
+  assert.equal(again.prevAt, fakeUp.at);
+  // seenAt: the trigger's (server) clock, kept as the group's latest.
+  const s1 = restock.mergeReceive(null, "x", restock.receiveOf(mv(OLD, NOW - DAY, "7", 1), NOW - DAY + 60_000));
+  assert.equal(s1.seenAt, NOW - DAY + 60_000);
+  assert.equal(restock.receiveView(s1).seenAt, NOW - DAY + 60_000);
 });

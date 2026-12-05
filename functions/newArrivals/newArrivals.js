@@ -857,7 +857,7 @@ async function listLive(db, tabAsked, { cursor = null, limit, group = null, nowM
   // settings/restockWindowDays days is on New too, whatever its upload date — by the receive's
   // time index and one status scalar per product (never a whole lane).
   const receives = await restock.recentReceives(db, nowMs).catch((e) => { console.error(`newArrivalsList: receives not read — ${e.message}`); return new Map(); });
-  await inBatches([...receives.keys()].filter((k) => !newLaneOf.has(k)), 50, async (k) => {
+  await inBatches([...receives.keys()].filter((k) => !newLaneOf.has(k)).slice(0, RECEIVE_STATUS_CAP), 50, async (k) => {
     const st = await val(db, `${core.ITEMS}/${k}/status`);
     if (st && core.NEW_LANES.includes(st)) newLaneOf.set(k, st);
   });
@@ -891,7 +891,12 @@ async function listLive(db, tabAsked, { cursor = null, limit, group = null, nowM
   if (after) {
     const i = ordered.indexOf(after);
     // A posted item never leaves Done, so a Done cursor that is gone means the end — never page 1 again.
-    start = i >= 0 ? i + 1 : (tab === "done" ? ordered.length : ordered.findIndex((k) => core.keyCmp(k, after) < 0));
+    // New is ordered by (sortAt, key), newest first — a cursor that left the list (approved, skipped) resumes
+    // at the first card after its own place in THAT order, not by key (architect review).
+    const below = tab === "new"
+      ? (k) => sortAt(k) < sortAt(after) || (sortAt(k) === sortAt(after) && core.keyCmp(k, after) < 0)
+      : (k) => core.keyCmp(k, after) < 0;
+    start = i >= 0 ? i + 1 : (tab === "done" ? ordered.length : ordered.findIndex(below));
     if (start < 0) start = ordered.length;
   }
   const pageKeys = ordered.slice(start, start + n);
@@ -929,6 +934,9 @@ async function listLive(db, tabAsked, { cursor = null, limit, group = null, nowM
     postAll: { block: core.postAllBlock({ poster, pause, approvedCount: approvedKeys.length }, nowMs), poster: poster || null },
   };
 }
+
+// The most status scalars one list call reads for received products outside the upload window (newest first).
+const RECEIVE_STATUS_CAP = 2500;
 
 // ── generate / regenerate ────────────────────────────────────────────────────
 // MOVED (4 Oct): a photo is made by newArrivalsStudio (studio.js), which calls
