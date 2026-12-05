@@ -45,6 +45,8 @@ import SavingProductsList from "./createProduct/SavingProductsList.jsx";
 import PhotoQueuePill from "./createProduct/PhotoQueuePill.jsx";
 import { acceptProductDraft, startProductOutbox, outbox as productOutbox } from "./createProduct/outboxBrowser";
 import { serverCreateProductOn } from "./createProduct/flag";
+import { runPerCell } from "./utils/perCellParallel";
+import { stockSizeKey } from "./utils/sizeKey";
 import { lazyScreen } from "./utils/lazyScreen.jsx";
 import { notePendingUpdate } from "./offline/pendingWrites";
 import { InsightsLogProvider } from "./insights/InsightsLogProvider";
@@ -8463,11 +8465,19 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
     if (!recvLoc) return flashRecv(false, "Choose a destination location to receive into first.");
     setRecvBusy(true);
     let ok = 0, fail = 0; const savedItems = [];
-    for (const [size, n] of entries) {
-      const res = await applyMovement({ type: "received", productId: product.id, size, qty: n, to: recvLoc });
-      if (res.ok) { ok++; savedItems.push({ size, added: n }); }
+    // Every size is its own cell: written at the same time, not one after the
+    // other (S25-FASTSAVE — the wait is the slowest size, not their sum). Same
+    // movement, same cell, same ledger row as before.
+    // Lane = the real cell key (two spellings of one size share a lane). A
+    // deactivated product goes one size at a time, so the first receive
+    // reactivates it exactly once, as before (Sonnet stock review, #1108).
+    const results = await runPerCell(entries, ([size]) => stockSizeKey(size),
+      ([size, n]) => applyMovement({ type: "received", productId: product.id, size, qty: n, to: recvLoc }),
+      product.deactivated ? { concurrency: 1 } : undefined);
+    entries.forEach(([size, n], i) => {
+      if (results[i] && results[i].ok) { ok++; savedItems.push({ size, added: n }); }
       else fail++;
-    }
+    });
     setRecvBusy(false);
     setRecvQtys({});
     const locLabel = labelFor(recvLoc, recvRegistry);
