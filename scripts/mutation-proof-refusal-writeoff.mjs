@@ -24,6 +24,8 @@ const MUTATIONS = [
     from: "    if (!m || m.type === MOVEMENT_TYPE || !m.productId || m.size == null) continue;", to: "    if (!m || m.type !== \"transfer_out\" || !m.productId || m.size == null) continue;", nodeTests: T },
   { id: "M-MOVEMENT-AT-THIS-CELL", guard: "a movement at another location or size does not reset this cell", file: WO,
     from: "      const g = groups.get(`${l}|${m.productId}|${ck}`);", to: "      const g = [...groups.values()].find((x) => x.pid === m.productId);", nodeTests: T },
+  { id: "M-EXPECT-MV", guard: "a same-quantity movement between plan and apply stops the zero", file: WO,
+    from: "      paperMv: cell?.mv ?? null,", to: "", nodeTests: T },
   { id: "M-ORPHAN-REPAIR", guard: "a half-applied write-off whose cell then moved is still finished (record + cursor)", file: WO,
     from: "      if (lastEv && lastEv.ts > through) {", to: "      if (false) {", nodeTests: T },
   // M-ZERO-IS-NOT-A-MOVEMENT and M-REPAIR (5 Dec 2026): each is now backed by the

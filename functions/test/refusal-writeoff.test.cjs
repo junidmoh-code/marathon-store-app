@@ -235,6 +235,19 @@ test("a half-applied write-off whose cell then MOVED is still finished next scan
   assert.equal((await scan(db, { now: NOW + 7200e3 })).plan.writeoffs.length, 0, "and then nothing more");
 });
 
+test("a movement that leaves the SAME quantity between plan and apply still stops the zero (expectMv, CodeRabbit #1098)", async () => {
+  const db = world();
+  const root = db.state.root;
+  const snapshot = { nowMs: NOW, config: CONFIG, products: PRODUCTS, stock: structuredClone(root.stock), refillRequests: RR(), movements: [], rejectStreak: STREAK(), cursors: {}, windowStartMs: WINDOW_START };
+  const plan = planRefusalWriteoffs(snapshot);
+  assert.equal(plan.writeoffs.length, 1);
+  // A recount lands after the plan and leaves 3 (same qty, new mv).
+  await db.ref(`stock/hub2/${PID}/M`).update({ mv: "recount1", updatedAt: "2026-09-23T12:44:00.000Z" });
+  const res = await applyRefusalWriteoffs({ db, writeoffs: plan.writeoffs, snapshot, update: async () => true, nowMs: NOW });
+  assert.equal(res.applied.length, 0);
+  assert.equal((await read(db, `stock/hub2/${PID}/M`)).qty, 3);
+});
+
 test("a delivery AFTER the rejects is a stock movement: the count resets and nothing is erased (Junid, 5 Dec 2026)", async () => {
   const stock = STOCK();
   stock.hub2[PID].M = cell(5, { updatedAt: "2026-09-23T13:00:00.000Z" });

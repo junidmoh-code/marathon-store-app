@@ -299,14 +299,25 @@ function planRefusalWriteoffs(snapshot) {
     let repaired = false;
     for (const orphan of ledgerFor(loc, pid, cellKey)) {
       if (orphan.type !== MOVEMENT_TYPE || orphan.from !== loc || !Array.isArray(orphan.writeoff?.refusalIds) || !orphan.writeoff.refusalIds.length) continue;
-      const runEvs = orphan.writeoff.refusalIds.map((rid) => g.events.find((e) => e.id === rid && !e.fulfilled)).filter(Boolean).sort((a, b) => a.ts - b.ts);
+      const ids = orphan.writeoff.refusalIds;
+      const runEvs = ids.map((rid) => g.events.find((e) => e.id === rid && !e.fulfilled)).filter(Boolean).sort((a, b) => a.ts - b.ts);
       const lastEv = runEvs[runEvs.length - 1];
+      // The id is derived from the run's LAST refusal: only when that exact
+      // refusal is still here is the id the original one (so the writer answers
+      // idempotently). Otherwise say so and touch nothing — never a new id. (CodeRabbit)
+      if (lastEv && lastEv.ts > through && lastEv.id !== ids[ids.length - 1]) {
+        out.deferred.push({ id: null, loc, pid, size: g.size, cellKey, reason: "orphan_writeoff_unmatched" });
+        repaired = true;
+        break;
+      }
       if (lastEv && lastEv.ts > through) {
+        // The reject times the original write-off counted, when its row kept them.
+        const keptTimes = Array.isArray(orphan.writeoff.rejectTimes) ? orphan.writeoff.rejectTimes.map(msOf).filter(Boolean) : null;
         out.writeoffs.push({
           id: writeoffId(loc, pid, cellKey, lastEv.ts), loc, pid, size: g.size, cellKey, repair: true,
           qty: Math.max(num(Number(orphan.qty)), 1), paperQty: null, protectedQty: null, preRefusalQty: null,
           firstRefusalMs: runEvs[0].ts, lastRefusalMs: lastEv.ts, days: [...new Set(runEvs.map((e) => sastDay(e.ts)))],
-          rejectTimesMs: rejectTimes(runEvs),
+          rejectTimesMs: keptTimes && keptTimes.length ? keptTimes : rejectTimes(runEvs),
           refusals: runEvs.map((e) => ({ rrId: e.id, atMs: e.ts, day: sastDay(e.ts), dest: e.dest, byUid: e.byUid, byDeviceId: e.byDeviceId || null, byRole: e.byRole, byLoc: e.byLoc })),
           lastRefillId: lastEv.id,
         });
@@ -401,6 +412,9 @@ function planRefusalWriteoffs(snapshot) {
     out.writeoffs.push({
       ...base, id,
       qty, paperQty, protectedQty, preRefusalQty,
+      // The cell's movement id when planned: the writer refuses if anything
+      // moved it since, even a movement that left the same quantity (CodeRabbit).
+      paperMv: cell?.mv ?? null,
       firstRefusalMs: firstMs, lastRefusalMs: last.ts,
       days: [...new Set(counted.map((e) => sastDay(e.ts)))],
       // The rejects the rule counted, one time each (a double tap is one).
@@ -461,7 +475,7 @@ async function applyRefusalWriteoffs({ db, writeoffs, snapshot, update, nowMs, r
         type: MOVEMENT_TYPE, productId: w.pid, size: w.size, sizeKey: w.cellKey, qty: w.qty,
         from: w.loc, to: null, movementId: w.id, actor: ACTOR, actorRole: "system", reason,
         link: { refillId: w.lastRefillId || null },
-        ...(w.repair ? {} : { expectQty: w.paperQty }),
+        ...(w.repair ? {} : { expectQty: w.paperQty, ...(w.paperMv !== undefined ? { expectMv: w.paperMv } : {}) }),
         writeoff: {
           days: w.days, refusalIds: w.refusals.map((x) => x.rrId), protectedQty: w.protectedQty ?? null,
           rejectTimes: times, rule: RULE,
