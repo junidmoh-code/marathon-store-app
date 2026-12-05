@@ -64,6 +64,9 @@ const SHADOW_PATH = "refill_engine/hub3Pull/shadow";
 const OPEN_PATH = "refill_engine/hub3Pull/open";
 const DEFAULTS = Object.freeze({ mode: "off", longTimeDays: 30, demandDays: 30, maxPerRun: 40 });
 const DAY = 864e5;
+// A Hub 3 send claim (hub3PullSend) younger than this is live; older is abandoned.
+const CLAIM_MS = 2 * 60e3;
+const claimLive = (r, nowMs) => !!(r && r.hub3Sending && nowMs - tsMs(r.hub3Sending.at) < CLAIM_MS);
 // Central → hub request outcomes that are NOT demand: the cell was already
 // covered, or the product is not kept there.
 const NOT_DEMAND = new Set(["no_longer_needed", "already_in_stock", "never_kept_here", "shop_hub_present", "order_lost", "not_scan_source", "seated_at_other_marathon_hub"]);
@@ -72,14 +75,17 @@ const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : Number.isF
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const tsMs = (v) => { const t = typeof v === "number" ? v : Date.parse(v || ""); return Number.isFinite(t) ? t : 0; };
 
-function hub3PullConfig(config) {
+// ledgerDays: the scan's movement window. A lookback longer than the ledger
+// cannot be proven from it ("no sale seen" would only mean "not in the slice"),
+// so both day thresholds are clamped inside it.
+function hub3PullConfig(config, ledgerDays = 45) {
   const c = isObj(config?.hub3Pull) ? config.hub3Pull : {};
   const mode = c.mode === "live" || c.mode === "shadow" ? c.mode : "off";
   const pos = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
   return {
     mode,
-    longTimeDays: pos(c.longTimeDays, DEFAULTS.longTimeDays),
-    demandDays: pos(c.demandDays, DEFAULTS.demandDays),
+    longTimeDays: Math.min(pos(c.longTimeDays, DEFAULTS.longTimeDays), Math.max(ledgerDays - 1, 1)),
+    demandDays: Math.min(pos(c.demandDays, DEFAULTS.demandDays), Math.max(ledgerDays - 1, 1)),
     maxPerRun: Math.floor(pos(c.maxPerRun, DEFAULTS.maxPerRun)),
   };
 }
@@ -118,8 +124,9 @@ const touches = (m, loc) => m && (m.from === loc || m.to === loc);
  * → { mode, intents, withdrawals, provenWrites, skipped, considered }
  */
 function planHub3Pull(snapshot) {
-  const { nowMs, config, products = {}, stock = {}, candidates = [], refillRequests = {}, openIndex = {}, movements = [], reservations = {}, proven = {} } = snapshot;
-  const cfg = hub3PullConfig(config);
+  const { nowMs, config, products = {}, stock = {}, candidates = [], refillRequests = {}, openIndex = {}, movements = [], reservations = {}, proven = {}, ledgerDays = 45 } = snapshot;
+  const cfg = hub3PullConfig(config, ledgerDays);
+  const staleMs = (num(config?.staleIntentHours) || 48) * 3600e3;
   const nowIso = new Date(nowMs).toISOString();
   const skipped = {};
   const skip = (why) => { skipped[why] = (skipped[why] || 0) + 1; };
@@ -190,7 +197,11 @@ function planHub3Pull(snapshot) {
   for (const { id, r, sk, at } of fulfilledPulls) {
     const dest = r.requestingLocation;
     if (!DESTS.includes(dest) || !at || isProven(dest, r.productId, sk)) continue;
-    const firstDestSale = (destSales.get(`${dest}|${r.productId}|${sk}`) || []).filter((t) => t > at).sort((a, b) => a - b)[0];
+    // The pulled unit itself must have sold: more sales of the size after the
+    // send than the hub held when the ask was raised (its own older units first).
+    const heldBefore = Math.max(Math.floor(num(r.createdFrom?.destHave)), 0);
+    const after = (destSales.get(`${dest}|${r.productId}|${sk}`) || []).filter((t) => t > at).sort((a, b) => a - b);
+    const firstDestSale = after[heldBefore];
     if (!firstDestSale) continue;
     const hub3SoldFirst = (hub3SalesOfPid.get(r.productId) || []).some((t) => t > at && t < firstDestSale);
     if (hub3SoldFirst) continue;
@@ -199,11 +210,15 @@ function planHub3Pull(snapshot) {
 
   // ── real demand at the hub for one cell (step 3) ──
   const demandFrom = nowMs - cfg.demandDays * DAY;
+  const centralRowsByCell = new Map();
+  for (const r of Object.values(refillRequests || {})) {
+    if (!r || r.shadow || !DESTS.includes(r.requestingLocation) || !r.productId || r.size == null || isHub3PullRow(r)) continue;
+    const k = `${r.requestingLocation}|${r.productId}|${encodeSizeKey(r.size)}`;
+    (centralRowsByCell.get(k) || centralRowsByCell.set(k, []).get(k)).push(r);
+  }
   const realDemand = (dest, pid, sk) => {
     if ((destSales.get(`${dest}|${pid}|${sk}`) || []).some((t) => t >= demandFrom)) return "sale";
-    for (const r of Object.values(refillRequests || {})) {
-      if (!r || r.shadow || r.requestingLocation !== dest || r.productId !== pid || isHub3PullRow(r)) continue;
-      if (encodeSizeKey(r.size) !== sk) continue;
+    for (const r of centralRowsByCell.get(`${dest}|${pid}|${sk}`) || []) {
       const src = (isObj(r.createdFrom) && r.createdFrom.source) || r.source || "central";
       if (src !== "central") continue;
       if (tsMs(r.createdAt) < demandFrom && tsMs(r.resolvedAt) < demandFrom) continue;
@@ -226,12 +241,25 @@ function planHub3Pull(snapshot) {
     return !moved;
   };
 
-  // ── withdraw open untouched Hub 3 rows Central can now serve ──
+  // ── withdraw open, untouched Hub 3 rows that should no longer be answered ──
+  //   central_has_stock  Central can supply again (Central comes first)
+  //   no_longer_needed   the hub got the units another way, or reached its target
+  //   hub3_empty         Hub 3's count of the size is gone
+  //   hub3_unanswered    open longer than staleIntentHours (the engine stops
+  //                      counting it as inbound then); the next scan re-decides
   const withdrawals = [];
   for (const [key, [id, r]] of openPullByCell) {
-    const [, pid, sk] = key.split("|");
-    if (num(r.sentQty) > 0 || r.picking || r.hub3Sending) continue;
-    if (centralAvail(pid, sk) > 0) withdrawals.push({ refillId: id, dest: r.requestingLocation, pid, sizeKey: sk, cancelReason: CENTRAL_FIRST_REASON });
+    const [dest, pid, sk] = key.split("|");
+    if (num(r.sentQty) > 0 || r.picking || claimLive(r, nowMs)) continue;
+    const destNow = Math.max(cellQ(stock, dest, pid, sk), 0);
+    const cf = isObj(r.createdFrom) ? r.createdFrom : {};
+    const asked = Math.max(Math.floor(num(r.qty)), 1);
+    let why = null;
+    if (centralAvail(pid, sk) > 0) why = CENTRAL_FIRST_REASON;
+    else if ((cf.target != null && destNow >= num(cf.target)) || destNow - Math.max(num(cf.destHave), 0) >= asked) why = "no_longer_needed";
+    else if (cellQ(stock, HUB3, pid, sk) <= 0) why = "hub3_empty";
+    else if (nowMs - tsMs(r.createdAt) > staleMs) why = "hub3_unanswered";
+    if (why) withdrawals.push({ refillId: id, dest, pid, sizeKey: sk, cancelReason: why });
   }
 
   // ── one hub per product ──
@@ -279,6 +307,8 @@ function planHub3Pull(snapshot) {
         const demand = destHave === 0 ? realDemand(dest, pid, sk) : null;
         if (!quiet) { skip("step3_hub3_sold_recently"); continue; }
         if (destHave > 0) { skip("step3_hub_not_empty"); continue; }
+        const otherHub = dest === "hub1" ? "hub2" : "hub1";
+        if (cellQ(stock, otherHub, pid, sk) > 0) { skip("step3_other_hub_has_it"); continue; }
         if (!demand) { skip("step3_no_real_demand"); continue; }
         step = 3; give = 1; evidence = demand;
       }
@@ -311,7 +341,7 @@ function pullRequestRecord({ intent, startedAt, runId }) {
   return {
     productId: intent.productId, size: intent.size, qty: intent.qty, requestingLocation: intent.dest,
     status: "open", source: HUB3,
-    createdFrom: { engine: true, runId, source: HUB3, via: VIA, step: intent.step, ...(intent.evidence ? { evidence: intent.evidence } : {}) },
+    createdFrom: { engine: true, runId, source: HUB3, via: VIA, step: intent.step, destHave: num(intent.destHave), target: num(intent.target), ...(intent.evidence ? { evidence: intent.evidence } : {}) },
     requestSource: "scan",
     createdAt: startedAt,
   };
@@ -337,6 +367,6 @@ function answerTxn(cur, { send, nowIso, uid, hub3QtyAfter, movementId }) {
 }
 
 module.exports = {
-  HUB3, DESTS, SNEAKER_KEYS, VIA, DECLINE_REASON, CENTRAL_FIRST_REASON, PROVEN_PATH, SHADOW_PATH, OPEN_PATH, DEFAULTS, openMirrorEntry,
+  HUB3, DESTS, SNEAKER_KEYS, VIA, CLAIM_MS, claimLive, DECLINE_REASON, CENTRAL_FIRST_REASON, PROVEN_PATH, SHADOW_PATH, OPEN_PATH, DEFAULTS, openMirrorEntry,
   hub3PullConfig, isSneaker, isHub3PullRow, reservedAt, planHub3Pull, pullRequestRecord, answerTxn,
 };

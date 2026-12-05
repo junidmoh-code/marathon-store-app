@@ -136,7 +136,7 @@ import StockHoldRelease from "./components/stock/StockHoldRelease";
 import { STOCK_HOLD_ENABLED } from "./config/stockHold";
 import RefillQueue from "./components/stock/RefillQueue";
 import Hub3PullTab from "./components/stock/Hub3PullTab";
-import { countsTowardSourceQueue } from "./components/stock/firstBatchCore";
+import { countsTowardSourceQueue, isHub3PullRow } from "./components/stock/firstBatchCore";
 import { hubLineCounts as countHubLines } from "./components/stock/hubLineCounts";
 import NotificationSettingsRow from "./push/NotificationSettingsRow";
 import PushBanner from "./push/PushBanner";
@@ -3651,7 +3651,8 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
   const openRefillRequests = useRefillRequests("open");
   const sourceBadge = SALE_RAISED_REQUESTS
     ? (restockToday || []).length
-    : (openRefillRequests || []).filter((r) => r && !r.shadow).length;
+    // A Hub 3 → Hub 1 / Hub 2 sneaker ask is Hub 3's work, not Source's (5 Dec 2026).
+    : (openRefillRequests || []).filter((r) => r && !r.shadow && !isHub3PullRow(r)).length;
   // assistant badge = today's placed orders. A wall-walk display request
   // (displayRequestCore.js) is a warehouse task, not a placed order.
   const assistantBadge = orders ? orders.filter(o =>

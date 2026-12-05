@@ -355,7 +355,7 @@ async function applySatisfied({ db, closures, startedAt, deadlineMs = Infinity }
         if (cur === null) return null;
         if (cur.status && cur.status !== "open") return;      // resolved meanwhile — leave it
         if (pickInProgress(cur)) return;                      // claimed by a picker — never withdrawn mid-pick
-        if (cur.hub3Sending) return;                          // Hub 3 is sending it right now (hub3PullSend)
+        if (hub3Pull.claimLive(cur, Date.now())) return;      // Hub 3 is sending it right now (hub3PullSend)
         if (s.requireUntouched && !requestUntouched(cur)) return;   // a pick landed in the gap — it wins
         return {
           ...cur,
@@ -567,12 +567,19 @@ function scopePlanToDivision(plan) {
 // Reads: keyed only — Hub 3's cells for candidate products when the scan did
 // not load Hub 3, the website reservations of those products, and its own
 // small proven node. Never throws: a failure is logged on the run record.
-async function applyHub3Pull({ db, plan, config, products, stock, refillRequests, openIndex, movements, runId, startedAt, nowMs, paused }) {
-  const cfg = hub3Pull.hub3PullConfig(config);
+async function applyHub3Pull({ db, plan, config, products, stock, refillRequests, openIndex, movements, runId, startedAt, nowMs, paused, ledgerDays = MOVEMENTS_WINDOW_DAYS }) {
+  const cfg = hub3Pull.hub3PullConfig(config, ledgerDays);
   // The mirror of open rows is kept whatever the mode, so rows raised before a
   // switch-off can still be answered from the Hub 3 tab.
   const mirror = {};
-  for (const [id, r] of Object.entries(refillRequests || {})) if (hub3Pull.isHub3PullRow(r) && r.status === "open" && !r.shadow) mirror[id] = hub3Pull.openMirrorEntry(r);
+  const closedThisRun = new Set([...(plan.satisfiedClosures || []), ...(plan.closes || [])].map((c) => c && c.refillId).filter(Boolean));
+  for (const [id, r] of Object.entries(refillRequests || {})) if (hub3Pull.isHub3PullRow(r) && r.status === "open" && !r.shadow && !closedThisRun.has(id)) mirror[id] = hub3Pull.openMirrorEntry(r);
+  // The snapshot is minutes old: a row Hub 3 answered meanwhile must not come
+  // back. One keyed status read per mirrored row (a handful).
+  await Promise.all(Object.keys(mirror).map(async (id) => {
+    const st = await db.ref(`refill_requests/${id}/status`).once("value").then((x) => x.val()).catch(() => "open");
+    if (st !== "open") delete mirror[id];
+  }));
   const writeMirror = () => safeSet(db, hub3Pull.OPEN_PATH, Object.keys(mirror).length ? mirror : null, "hub3Pull open mirror");
   if (cfg.mode === "off") { await writeMirror(); return { mode: "off", open: Object.keys(mirror).length }; }
   if (paused && paused.has(hub3Pull.HUB3)) { await writeMirror(); return { mode: cfg.mode, skipped: "hub3_paused" }; }
@@ -590,7 +597,7 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
     if (res) reservations[pid] = res;
   }));
   const proven = (await db.ref(hub3Pull.PROVEN_PATH).once("value")).val() || {};
-  const p = hub3Pull.planHub3Pull({ nowMs, config, products, stock: view, candidates: cands, refillRequests, openIndex, movements, reservations, proven });
+  const p = hub3Pull.planHub3Pull({ nowMs, config, products, stock: view, candidates: cands, refillRequests, openIndex, movements, reservations, proven, ledgerDays });
   const summary = { mode: cfg.mode, candidates: cands.length, considered: p.considered, planned: p.intents.length, capped: p.capped, withdrawals: p.withdrawals.length, skipped: p.skipped, byStep: {} };
   for (const i of p.intents) summary.byStep[i.step] = (summary.byStep[i.step] || 0) + 1;
   if (Object.keys(p.provenWrites).length) {
@@ -610,7 +617,7 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
   for (const w of p.withdrawals) {
     const res = await db.ref(`refill_requests/${w.refillId}`).transaction((cur) => {
       if (cur == null) return null;
-      if (cur.status !== "open" || Number(cur.sentQty) > 0 || cur.picking || cur.hub3Sending || !hub3Pull.isHub3PullRow(cur)) return undefined;
+      if (cur.status !== "open" || Number(cur.sentQty) > 0 || cur.picking || hub3Pull.claimLive(cur, Date.now()) || !hub3Pull.isHub3PullRow(cur)) return undefined;
       return { ...cur, status: "cancelled", cancelReason: w.cancelReason, resolvedAt: startedAt };
     }).catch(() => null);
     if (res && res.committed && res.snapshot.val()?.status === "cancelled") { withdrawn++; delete mirror[w.refillId]; }
@@ -1200,7 +1207,7 @@ async function runScan(opts) {
 
     // ── HUB 3 → HUB 1 / HUB 2 sneaker leg (Junid 5 Dec 2026) ─────────────────
     if (!divisionOnly) try {
-      counts.hub3Pull = await applyHub3Pull({ db, plan, config, products, stock, refillRequests, openIndex, movements, runId, startedAt, nowMs, paused });
+      counts.hub3Pull = await applyHub3Pull({ db, plan, config, products, stock, refillRequests, openIndex, movements, runId, startedAt, nowMs, paused, ledgerDays: windowDays });
     } catch (e) {
       counts.errors.push(`hub3Pull: ${String(e && e.message ? e.message : e)}`);
     }

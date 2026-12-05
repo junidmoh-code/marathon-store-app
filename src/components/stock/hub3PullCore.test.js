@@ -26,3 +26,13 @@ describe("Hub 3 tab core", () => {
     expect(sendLines(card, ch)[1]).toEqual({ requestId: "a", send: 0 });
   });
 });
+
+describe("stepper cap at Hub 3's count", () => {
+  it("starts at the count when lower, and + stops there", () => {
+    const card = groupHub3Cards({ a: { dest: "hub1", productId: "p1", size: "8", qty: 3 } })[0];
+    const ch = initialChoice(card, () => 1);
+    expect(ch.a).toBe(1);
+    expect(stepChoice(ch, card.lines[0], +1, 1).a).toBe(1);
+    expect(stepChoice(ch, card.lines[0], +1).a).toBe(2);
+  });
+});

@@ -24,13 +24,15 @@ export function groupHub3Cards(mirror, hidden = new Set()) {
   return cards.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.key.localeCompare(b.key));
 }
 
-// The starting choice for a card: send the full amount asked of every size.
-export const initialChoice = (card) => Object.fromEntries(card.lines.map((l) => [l.requestId, l.qty]));
+// The starting choice for a card: the full amount asked of every size, or
+// Hub 3's count when that is lower (hasOf(line) → units; absent = no cap).
+export const initialChoice = (card, hasOf) => Object.fromEntries(card.lines.map((l) => [l.requestId, hasOf ? Math.max(0, Math.min(l.qty, hasOf(l))) : l.qty]));
 
-// +/- within 0..asked. 0 is "reject this size".
-export function stepChoice(choice, line, delta) {
+// +/- within 0..max (max = asked, or less when Hub 3's count is lower). 0 is "reject this size".
+export function stepChoice(choice, line, delta, max = line.qty) {
+  const top = Math.max(0, Math.min(line.qty, max));
   const cur = Number.isFinite(choice[line.requestId]) ? choice[line.requestId] : line.qty;
-  return { ...choice, [line.requestId]: Math.max(0, Math.min(line.qty, cur + delta)) };
+  return { ...choice, [line.requestId]: Math.max(0, Math.min(top, cur + delta)) };
 }
 
 // The lines for hub3PullSend — every size of the card is answered, 0 = reject.

@@ -25,7 +25,8 @@ import { stockSizeKey } from "../../utils/sizeKey";
 const sendCall = () => httpsCallable(functions, "hub3PullSend");
 
 const ERROR_TEXT = {
-  insufficient_stock: "Hub 3's count is lower than that",
+  insufficient_stock: "Hub 3's count shows none free",
+  count_low: "Hub 3's count is lower than that",
   being_sent: "another phone is sending it",
   already_answered: "already answered",
   permission_denied: "this account cannot send stock",
@@ -46,7 +47,7 @@ export default function Hub3PullTab({ productsById = {}, renderPhoto }) {
   };
   const nameOf = (pid) => productsById?.[pid]?.name || "Product";
 
-  const open = (card) => { setOpenKey(card.key); setChoice(initialChoice(card)); };
+  const open = (card) => { setOpenKey(card.key); setChoice(initialChoice(card, (l) => hub3Has(card.productId, l.size))); };
   const close = () => { setOpenKey(null); setChoice({}); };
 
   const send = (card) => {
@@ -125,9 +126,9 @@ export default function Hub3PullTab({ productsById = {}, renderPhoto }) {
                   <button aria-label="fewer" onClick={() => setChoice((c) => stepChoice(c, l, -1))} disabled={n <= 0}
                     style={stepBtn(n <= 0)}>−</button>
                   <div style={{ width: 54, textAlign: "center", fontWeight: 800, fontSize: rejected ? 12 : 18, color: rejected ? RED : GREEN }}>{rejected ? "Reject" : n}</div>
-                  <button aria-label="more" onClick={() => setChoice((c) => stepChoice(c, l, +1))} disabled={n >= l.qty}
-                    style={stepBtn(n >= l.qty)}>+</button>
-                  <button onClick={() => setChoice((c) => ({ ...c, [l.requestId]: rejected ? l.qty : 0 }))}
+                  <button aria-label="more" onClick={() => setChoice((c) => stepChoice(c, l, +1, has))} disabled={n >= Math.min(l.qty, has)}
+                    style={stepBtn(n >= Math.min(l.qty, has))}>+</button>
+                  <button onClick={() => setChoice((c) => ({ ...c, [l.requestId]: rejected ? Math.max(0, Math.min(l.qty, has)) : 0 }))}
                     style={{ background: "none", border: `1px solid ${rejected ? "rgba(255,255,255,.2)" : "rgba(248,113,113,.4)"}`, color: rejected ? "#dfe7ff" : RED, borderRadius: 8, padding: "6px 8px", fontSize: 11, fontWeight: 700, cursor: "pointer", minWidth: 58 }}>
                     {rejected ? "Undo" : "Reject"}
                   </button>

@@ -23,11 +23,11 @@
 
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
-const { applyMovementAdmin, cellPath } = require("../lib/admin-movement.cjs");
+const { applyMovementAdmin, cellPath, stockCellKey } = require("../lib/admin-movement.cjs");
 const hub3Pull = require("../lib/hub3-pull.cjs");
 
 const ROLES = new Set(["warehouse", "admin"]);
-const CLAIM_MS = 2 * 60e3;
+const CLAIM_MS = hub3Pull.CLAIM_MS;
 const MAX_LINES = 40;
 const val = async (db, path) => (await db.ref(path).once("value")).val();
 
@@ -71,9 +71,30 @@ async function answerOne({ db, uid, role, id, want, nowIso }) {
     return { requestId: id, ok: false, error: claimed && claimed.status !== "open" ? "already_answered" : "being_sent" };
   }
   const asked = Math.max(Math.floor(Number(claimed.qty) || 0), 1);
-  const n = Math.min(want, asked);
+  let n = Math.min(want, asked);
   let movementId = null;
-  if (n > 0) {
+  const release = () => db.ref(`${path}/hub3Sending`).set(null).catch(() => {});
+  // A RETRY AFTER A CRASH: the movement is the truth. If it already landed,
+  // the line closes as sent with the ledger's quantity, whatever was tapped now
+  // — never declined while its units are already at the hub.
+  const ledger = await val(db, `stock_movements/h3p_${id}`);
+  if (ledger) {
+    n = Math.max(Math.floor(Number(ledger.qty) || 0), 1);
+    movementId = `h3p_${id}`;
+  } else if (n > 0) {
+    // Units held for a website order at Hub 3 are not Hub 3's to send.
+    const sk = stockCellKey(claimed.size);
+    const [cellNow, res] = await Promise.all([
+      val(db, cellPath(hub3Pull.HUB3, claimed.productId, claimed.size, undefined)),
+      val(db, `online_reservations/${claimed.productId}/${sk}`),
+    ]);
+    const free = Math.max((cellNow && typeof cellNow.qty === "number" ? cellNow.qty : 0) - hub3Pull.reservedAt({ [claimed.productId]: { [sk]: res } }, claimed.productId, sk, hub3Pull.HUB3), 0);
+    if (n > free) {
+      await release();
+      return { requestId: id, ok: false, error: free > 0 ? "count_low" : "insufficient_stock", available: free };
+    }
+  }
+  if (n > 0 && !ledger) {
     movementId = `h3p_${id}`;
     const mv = await applyMovementAdmin(db, {
       type: "transfer_out", productId: claimed.productId, size: String(claimed.size ?? ""), qty: n,
@@ -82,7 +103,7 @@ async function answerOne({ db, uid, role, id, want, nowIso }) {
     }, { nowIso });
     if (!mv.ok) {
       // Nothing moved: release the claim so the line can be answered again.
-      await db.ref(`${path}/hub3Sending`).set(null).catch(() => {});
+      await release();
       return { requestId: id, ok: false, error: mv.reason, available: mv.available ?? null };
     }
   }
