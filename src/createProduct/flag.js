@@ -1,6 +1,6 @@
 // ─── THE SWITCH for the server-side Add Product save ─────────────────────────
 //
-// ON: Save hands the product to the outbox (outboxBrowser.js) and the
+// ON (the default): Save hands the product to the outbox (outboxBrowser.js) and the
 // createProduct Cloud Function finishes it. OFF: the form's own save runs,
 // exactly as it always has (App.jsx addProductOnce) — that code is untouched
 // and stays as the fallback.
@@ -12,7 +12,10 @@
 //     localStorage.setItem("mc.serverCreateProduct", "1")   // on
 //     localStorage.setItem("mc.serverCreateProduct", "0")   // off (the old save)
 //     localStorage.removeItem("mc.serverCreateProduct")     // the default below
-export const SERVER_CREATE_PRODUCT_DEFAULT = false;
+// ON since 5 Dec 2026 (S25-FASTSAVE, Junid: "Save must be instant"). The old
+// save made staff wait 20 s to 5 min on today's live saves, almost all of it
+// photo uploads; this one clears the form at once.
+export const SERVER_CREATE_PRODUCT_DEFAULT = true;
 
 let missing = false;
 export function noteServerCreateMissing() { missing = true; }

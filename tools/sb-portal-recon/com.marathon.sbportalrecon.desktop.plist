@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd agent: the DESKTOP TWIN of com.marathon.sbportalrecon (S26-SIMPLYBLU, 5 Dec 2026).
+  A Background-session job cannot open the login Keychain (security exits 36), so
+  when the scheduled pull needs the saved SimplyBLU password it hands the whole
+  run to this Aqua-session twin with `launchctl kickstart`. No schedule of its
+  own and RunAtLoad false: it runs only when handed a pull. SB_PORTAL_DESKTOP=1
+  stops it handing the run on again. The mini logs in automatically after a
+  restart, so the desktop session is there.
+  Original description of the pull:
+  launchd agent: SimplyBLU portal → Card Recon (tools/sb-portal-recon/run.mjs).
+  07:00, 18:00 and 18:20 SAST (the mini's clock is Africa/Johannesburg). Both fires
+  run with catch-up semantics: 18:00 pulls; 18:20 pulls again, which is
+  what makes an empty day final (state in ~/.marathon/sb-portal/state.json). 07:00 re-reads
+  the last ten days (run.mjs: any catch-up before 15:00). A missed fire
+  (the mini asleep or off) runs when it wakes. RunAtLoad false: installing
+  must not pull.
+  Nothing secret here: the SimplyBLU sign-in lives in the browser profile
+  (~/.marathon/sb-portal/profile, 0700) and the saved password, if any, in the
+  login Keychain; the mailbox app password in the repo's gitignored .env.
+  INSTALL: tools/sb-portal-recon/install.sh (rewrites the paths below).
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.marathon.sbportalrecon.desktop</string>
+  <key>LimitLoadToSessionType</key><string>Aqua</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>/Users/marathonclub/marathon-store-app/tools/sb-portal-recon/run.mjs</string>
+    <string>--catchup</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/marathonclub/marathon-store-app</string>
+  <key>RunAtLoad</key><false/>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+    <key>SB_PORTAL_DESKTOP</key><string>1</string>
+    <key>GOOGLE_APPLICATION_CREDENTIALS</key><string>/Users/marathonclub/.config/marathon/shopify-reconciler-sa.json</string>
+  </dict>
+  <key>StandardOutPath</key><string>/Users/marathonclub/marathon-store-app/logs/sb-portal-recon.log</string>
+  <key>StandardErrorPath</key><string>/Users/marathonclub/marathon-store-app/logs/sb-portal-recon.log</string>
+  <key>ProcessType</key><string>Standard</string>
+</dict>
+</plist>

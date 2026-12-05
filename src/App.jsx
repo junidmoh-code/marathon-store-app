@@ -42,6 +42,7 @@ import { PrimaryPhoto } from "./components/shared/PrimaryPhoto.jsx";
 import KeepAlivePanes from "./components/shared/KeepAlivePanes.jsx";
 import ShelfChecksPanel from "./components/online/ShelfChecksPanel.jsx";
 import SavingProductsList from "./createProduct/SavingProductsList.jsx";
+import PhotoQueuePill from "./createProduct/PhotoQueuePill.jsx";
 import { acceptProductDraft, startProductOutbox, outbox as productOutbox } from "./createProduct/outboxBrowser";
 import { serverCreateProductOn } from "./createProduct/flag";
 import { runPerCell } from "./utils/perCellParallel";
@@ -6789,6 +6790,15 @@ function AdminView({ products, orders, onExit }) {
   // offered here, once, the way the old save offered it).
   const acceptedDraftKeys = useRef(new Set());
   useEffect(() => { startProductOutbox(); }, []);
+  // ── NEVER RELOADED MID-FORM (S25-FASTSAVE) ───────────────────────────────
+  // The app now takes a new build by itself at a quiet moment. A half-typed
+  // product, a photo taken but not saved, a save running the old way, or the
+  // distribute / print-labels step after a save is never that moment.
+  const addFormTyped = showAdd && !!(String(form.name || "").trim() || form.photoBlob || form.photoUrl
+    || Object.values(recvQtys || {}).some((q) => String(q ?? "").trim()));
+  const addFormBusy = addFormTyped || saving || !!distribProduct || printOpen;
+  useEffect(() => { setUpdateBusy("add-product-form", addFormBusy); }, [addFormBusy]);
+  useEffect(() => () => setUpdateBusy("add-product-form", false), []);
   // A refused draft goes back into the form with every field it had.
   const fixDraft = (key) => {
     // The form may hold ANOTHER product, half typed and saved nowhere: ask
@@ -22905,6 +22915,8 @@ export default function App() {
       <AuthGate renderTv={() => (tvSectionFromSearch(window.location.search) === 1 ? <SectionTvShell section={1} /> : <TvOnlyShell />)}>
         <AppErrorBoundary>
           <AppInner />
+          {/* "N photos uploading" — the Add Product photo queue (S25-FASTSAVE). */}
+          <PhotoQueuePill />
         </AppErrorBoundary>
       </AuthGate>
     </>

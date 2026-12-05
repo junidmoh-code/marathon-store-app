@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Per-till card report (scripts/cardrecon/till-daily-report.mjs, S26-SIMPLYBLU, 5 Dec 2026).
+  18:00 the daily report; 18:45 and 21:00 the same-day "till not reported" alert
+  (once per till per day). The mini's clock is SAST. Background session, so it is
+  loaded after a restart (and by com.marathon.bgensure). Read-only on the database.
+  The runner picks --report or --alert from the hour, so one job serves all three times.
+  INSTALL: bash scripts/cardrecon/install-till-report.sh
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.marathon.tillreport</string>
+  <key>LimitLoadToSessionType</key><string>Background</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>/Users/marathonclub/marathon-store-app/scripts/cardrecon/till-daily-report.mjs</string>
+    <string>--auto</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/marathonclub/marathon-store-app</string>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Hour</key><integer>18</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>18</integer><key>Minute</key><integer>45</integer></dict>
+    <dict><key>Hour</key><integer>21</integer><key>Minute</key><integer>0</integer></dict>
+  </array>
+  <key>RunAtLoad</key><false/>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+    <key>GOOGLE_APPLICATION_CREDENTIALS</key><string>/Users/marathonclub/.config/marathon/shopify-reconciler-sa.json</string>
+  </dict>
+  <key>StandardOutPath</key><string>/Users/marathonclub/marathon-store-app/logs/till-report.log</string>
+  <key>StandardErrorPath</key><string>/Users/marathonclub/marathon-store-app/logs/till-report.log</string>
+  <key>ProcessType</key><string>Background</string>
+</dict>
+</plist>
