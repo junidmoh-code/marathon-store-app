@@ -136,6 +136,7 @@ import StockHoldRelease from "./components/stock/StockHoldRelease";
 import { STOCK_HOLD_ENABLED } from "./config/stockHold";
 import RefillQueue from "./components/stock/RefillQueue";
 import Hub3PullTab from "./components/stock/Hub3PullTab";
+import WarehouseTabRow from "./components/stock/WarehouseTabRow";
 import { countsTowardSourceQueue, isHub3PullRow } from "./components/stock/firstBatchCore";
 import { hubLineCounts as countHubLines } from "./components/stock/hubLineCounts";
 import NotificationSettingsRow from "./push/NotificationSettingsRow";
@@ -15404,24 +15405,7 @@ function WarehouseView({ products = [], onExit }) {
       {/* TABS — same hub→tabs wiring as the desktop rail; tabDefs is the single
           source of truth (CR Orders on the CR hubs: hub2 for PE/Trophy, hub3 for
           Pine — see CR_HUB_BY_UNIVERSE). Only the mobile chrome differs below. */}
-      <div style={{ display:"flex", gap:6, padding:"0 13px 10px" }}>
-        {tabDefs.map(([key, label, badge]) => (
-          <div key={key} onClick={() => setMainTab(key)}
-               style={{ flex:1, padding:"10px 6px", borderRadius:10, fontSize:11.5, fontWeight:600, textAlign:"center", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5,
-                        background: mainTab===key ? "rgba(60,110,255,.12)" : "rgba(6,9,20,1)",
-                        border: mainTab===key ? "1px solid rgba(60,110,255,.4)" : "1px solid rgba(255,255,255,.07)",
-                        color: mainTab===key ? "#4A7FFF" : "rgba(255,255,255,.3)" }}>
-            {key === "queue"    && <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>}
-            {key === "clothing" && <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4l-4 4-4-4M3 7l5-3h8l5 3M3 7v13a1 1 0 001 1h16a1 1 0 001-1V7M3 7l4 4M21 7l-4 4"/></svg>}
-            {key === "refills"  && <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>}
-            {key === "layby"    && <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-14L4 7m8 4v10m0-10L4 7v10l8 4"/></svg>}
-            <span>{label}</span>
-            {badge != null && badge > 0 && (
-              <span style={{ background: mainTab===key ? "#F59E0B" : "rgba(245,158,11,.85)", color:"#000", fontSize:10, fontWeight:800, minWidth:18, height:18, borderRadius:"50%", padding:"0 5px", display:"inline-flex", alignItems:"center", justifyContent:"center" }}>{badge}</span>
-            )}
-          </div>
-        ))}
-      </div>
+      <WarehouseTabRow tabs={tabDefs} active={mainTab} onPick={setMainTab} />
 
       {content}
     </div>

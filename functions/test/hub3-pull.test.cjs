@@ -106,12 +106,25 @@ test("one open row per cell; open rows Central can now serve are withdrawn", () 
   assert.deepEqual(w.withdrawals.map((x) => [x.refillId, x.cancelReason]), [["o1", "central_has_stock"]]);
 });
 
-test("off by default; maxPerRun caps", () => {
+test("off by default; the cap is per hub — 40 each by default, one hub never uses the other's share", () => {
   assert.equal(hp.hub3PullConfig({}).mode, "off");
-  const cands = [1, 2, 3].map((i) => cand({ size: String(i), sizeKey: String(i) }));
-  const p = plan({ config: { hub3Pull: { mode: "shadow", maxPerRun: 2 } }, candidates: cands, stock: { hub3: { p1: { 1: cell(2), 2: cell(2), 3: cell(2) } } } });
-  assert.equal(p.intents.length, 2);
-  assert.equal(p.capped, 1);
+  assert.deepEqual(hp.hub3PullConfig({}).maxPerHub, { hub1: 40, hub2: 40 });
+  assert.deepEqual(hp.hub3PullConfig({ hub3Pull: { maxPerRun: 7 } }).maxPerHub, { hub1: 7, hub2: 7 }, "an old config's number applies to each hub");
+  assert.deepEqual(hp.hub3PullConfig({ hub3Pull: { maxPerRun: 7, maxPerHub: { hub1: 2, hub2: 3 } } }).maxPerHub, { hub1: 2, hub2: 3 });
+  const sizes = ["1", "2", "3", "4"];
+  // p1 is Hub 1's product (sold there), p2 is Hub 2's — 4 asks each.
+  const cands = [...sizes.map((sz) => cand({ size: sz, sizeKey: sz })), ...sizes.map((sz) => cand({ pid: "p2", dest: "hub2", size: sz, sizeKey: sz }))];
+  const cells = Object.fromEntries(sizes.map((sz) => [sz, cell(2)]));
+  const sales = [{ type: "sold", from: "hub2", productId: "p2", size: "99", qty: 1, ts: iso(NOW - 3 * DAY) }];
+  const run = (maxPerHub) => plan({ config: { hub3Pull: { mode: "shadow", maxPerHub } }, products: { p1: SNK, p2: SNK }, candidates: cands, stock: { hub3: { p1: cells, p2: cells } }, movements: sales });
+  const p = run({ hub1: 2, hub2: 3 });
+  const by = (d) => p.intents.filter((i) => i.dest === d).length;
+  assert.deepEqual([by("hub1"), by("hub2")], [2, 3]);
+  assert.deepEqual(p.cappedByHub, { hub1: 2, hub2: 1 });
+  assert.equal(p.capped, 3);
+  // Hub 1 capped hard does not hand its share to Hub 2.
+  const q = run({ hub1: 1, hub2: 2 });
+  assert.deepEqual([q.intents.filter((i) => i.dest === "hub1").length, q.intents.filter((i) => i.dest === "hub2").length], [1, 2]);
 });
 
 test("the request row is a scan row (passes the source guard) with source hub3", () => {

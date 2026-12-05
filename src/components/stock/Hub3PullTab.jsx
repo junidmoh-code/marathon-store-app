@@ -13,13 +13,21 @@
 //
 // READS: /refill_engine/hub3Pull/open (a small mirror the scan keeps), and
 // Hub 3's own stock cells (the hub's view already subscribes to them).
+//
+// HUB 1 / HUB 2 SUB-TABS (Junid, 5 Dec 2026 17:50): two sub-tabs at the top,
+// each with its own count (sizes asked — they add up to the Marathon badge),
+// so each hub's requests are worked through on their own. Cards, the per-size
+// stepper and Send are unchanged.
+//
+// Hub3PullView is the screen itself, fed plain values (previewable, testable);
+// the default export wires it to the live reads and to hub3PullSend.
 
 import React, { useMemo, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
 import { usePathState, useStockCells } from "./useStock";
 import { FONT, BLUE, GREEN, RED, AMBER } from "./ui";
-import { groupHub3Cards, initialChoice, stepChoice, sendLines, DEST_LABEL } from "./hub3PullCore";
+import { groupHub3Cards, initialChoice, stepChoice, sendLines, DEST_LABEL, HUB3_SUBTABS, countByDest, pickSubTab } from "./hub3PullCore";
 import { stockSizeKey } from "../../utils/sizeKey";
 
 const sendCall = () => httpsCallable(functions, "hub3PullSend");
@@ -35,16 +43,25 @@ const ERROR_TEXT = {
 export default function Hub3PullTab({ productsById = {}, renderPhoto }) {
   const { value: mirror, settled } = usePathState("refill_engine/hub3Pull/open");
   const hub3Cells = useStockCells("hub3");
-  const [hidden, setHidden] = useState(() => new Set());
-  const [openKey, setOpenKey] = useState(null);
-  const [choice, setChoice] = useState({});
-  const [notes, setNotes] = useState([]);   // [{ text, tone }]
-
-  const cards = useMemo(() => groupHub3Cards(mirror || {}, hidden), [mirror, hidden]);
   const hub3Has = (pid, size) => {
     const c = hub3Cells?.[pid]?.[stockSizeKey(size)] ?? hub3Cells?.[pid]?.[size];
     return c && typeof c.qty === "number" ? c.qty : 0;
   };
+  return <Hub3PullView mirror={mirror} settled={settled} hub3Has={hub3Has} productsById={productsById} renderPhoto={renderPhoto}
+    callSend={(lines) => sendCall()({ lines })} />;
+}
+
+export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, renderPhoto, callSend }) {
+  const [hidden, setHidden] = useState(() => new Set());
+  const [tapped, setTapped] = useState(null);
+  const [openKey, setOpenKey] = useState(null);
+  const [choice, setChoice] = useState({});
+  const [notes, setNotes] = useState([]);   // [{ text, tone }]
+
+  const allCards = useMemo(() => groupHub3Cards(mirror || {}, hidden), [mirror, hidden]);
+  const counts = useMemo(() => countByDest(mirror || {}, hidden), [mirror, hidden]);
+  const sub = pickSubTab(tapped, counts);
+  const cards = allCards.filter((c) => c.dest === sub);
   const nameOf = (pid) => productsById?.[pid]?.name || "Product";
 
   const open = (card) => { setOpenKey(card.key); setChoice(initialChoice(card, (l) => hub3Has(card.productId, l.size))); };
@@ -58,7 +75,7 @@ export default function Hub3PullTab({ productsById = {}, renderPhoto }) {
     setHidden((h) => new Set([...h, ...ids]));
     close();
     setNotes((n) => [{ text: units > 0 ? `Sending ${units} to ${DEST_LABEL[card.dest]}: ${nameOf(card.productId)}` : `Rejected: ${nameOf(card.productId)}`, tone: "ok" }, ...n].slice(0, 4));
-    sendCall()({ lines }).then((res) => {
+    Promise.resolve().then(() => callSend(lines)).then((res) => {
       const failed = (res?.data?.results || []).filter((r) => !r.ok);
       if (!failed.length) return;
       // Put the refused lines back so they can be answered again.
@@ -71,12 +88,29 @@ export default function Hub3PullTab({ productsById = {}, renderPhoto }) {
     });
   };
 
-  const openCard = cards.find((c) => c.key === openKey) || null;
+  const openCard = allCards.find((c) => c.key === openKey) || null;
 
   return (
     <div style={{ fontFamily: FONT, margin: "0 -13px" }}>
       <div style={{ padding: "0 13px 10px", fontSize: 12, color: "rgba(255,255,255,.45)", lineHeight: 1.4 }}>
         Hub 1 and Hub 2 have sold out of these and Central has none. Send what you can.
+      </div>
+      <div role="tablist" style={{ display: "flex", gap: 6, padding: "0 13px 10px" }}>
+        {HUB3_SUBTABS.map((d) => {
+          const on = d === sub;
+          return (
+            <button key={d} type="button" role="tab" aria-selected={on} data-testid={`hub3-sub-${d}`} onClick={() => setTapped(d)}
+              style={{ flex: 1, minWidth: 0, padding: "9px 6px", borderRadius: 999, fontFamily: FONT, fontSize: 12.5, fontWeight: 700, cursor: "pointer",
+                display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
+                background: on ? "rgba(60,110,255,.16)" : "rgba(255,255,255,.03)",
+                border: on ? "1px solid rgba(60,110,255,.5)" : "1px solid rgba(255,255,255,.08)",
+                color: on ? "#9DBCFF" : "rgba(255,255,255,.45)" }}>
+              {DEST_LABEL[d]}
+              <span style={{ minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999, display: "inline-flex", alignItems: "center", justifyContent: "center",
+                fontSize: 11, fontWeight: 800, background: counts[d] > 0 ? (on ? "#F59E0B" : "rgba(245,158,11,.85)") : "rgba(255,255,255,.08)", color: counts[d] > 0 ? "#000" : "rgba(255,255,255,.4)" }}>{counts[d]}</span>
+            </button>
+          );
+        })}
       </div>
       {notes.map((n, i) => (
         <div key={i} style={{ margin: "0 13px 8px", padding: "8px 12px", borderRadius: 10, fontSize: 12, fontWeight: 600,
@@ -84,7 +118,7 @@ export default function Hub3PullTab({ productsById = {}, renderPhoto }) {
           onClick={() => setNotes((all) => all.filter((_, j) => j !== i))}>{n.text}</div>
       ))}
       {!settled && <div style={{ padding: "20px 13px", color: "rgba(255,255,255,.4)", fontSize: 13 }}>Loading…</div>}
-      {settled && !cards.length && <div style={{ padding: "20px 13px", color: "rgba(255,255,255,.4)", fontSize: 13 }}>Nothing asked of Hub 3 right now.</div>}
+      {settled && !cards.length && <div style={{ padding: "20px 13px", color: "rgba(255,255,255,.4)", fontSize: 13 }}>Nothing asked of Hub 3 for {DEST_LABEL[sub]} right now.</div>}
       {cards.map((card) => (
         <div key={card.key} onClick={() => open(card)}
           style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 13px", cursor: "pointer",

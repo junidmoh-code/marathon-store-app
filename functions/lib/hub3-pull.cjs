@@ -64,7 +64,11 @@ const SHADOW_PATH = "refill_engine/hub3Pull/shadow";
 // The open Hub 3 rows, mirrored small so the Hub 3 tab never downloads the
 // whole /refill_requests node: rebuilt by every scan, entry removed on answer.
 const OPEN_PATH = "refill_engine/hub3Pull/open";
-const DEFAULTS = Object.freeze({ mode: "off", longTimeDays: 30, demandDays: 30, maxPerRun: 40 });
+// maxPerHub (Junid, 5 Dec 2026 17:50): at most 40 new requests per scan for
+// Hub 1 AND 40 for Hub 2, counted separately — one hub never uses the other's
+// share. It replaced a single maxPerRun of 40 shared by both hubs; a config
+// still carrying only maxPerRun applies that number to each hub.
+const DEFAULTS = Object.freeze({ mode: "off", longTimeDays: 30, demandDays: 30, maxPerHub: 40 });
 const DAY = 864e5;
 // A Hub 3 send claim (hub3PullSend) younger than this is live; older is abandoned.
 const CLAIM_MS = 2 * 60e3;
@@ -89,7 +93,8 @@ function hub3PullConfig(config, ledgerDays = 45) {
     mode,
     longTimeDays: Math.min(pos(c.longTimeDays, DEFAULTS.longTimeDays), Math.max(ledgerDays - 1, 1)),
     demandDays: Math.min(pos(c.demandDays, DEFAULTS.demandDays), Math.max(ledgerDays - 1, 1)),
-    maxPerRun: Math.floor(pos(c.maxPerRun, DEFAULTS.maxPerRun)),
+    maxPerHub: Object.fromEntries(DESTS.map((d) => [d,
+      Math.floor(pos(isObj(c.maxPerHub) ? c.maxPerHub[d] : undefined, pos(c.maxPerRun, DEFAULTS.maxPerHub)))])),
   };
 }
 
@@ -361,8 +366,15 @@ function planHub3Pull(snapshot) {
   // Step 2 first (proven demand), then by product/size — deterministic.
   intents.sort((a, b) => ((b.step === 2) - (a.step === 2))
     || String(a.productId).localeCompare(String(b.productId)) || String(a.sizeKey).localeCompare(String(b.sizeKey)));
-  const capped = intents.length > cfg.maxPerRun ? intents.length - cfg.maxPerRun : 0;
-  return { mode: cfg.mode, config: cfg, intents: intents.slice(0, cfg.maxPerRun), capped, withdrawals, finalize, provenWrites, skipped, considered };
+  // The cap, per hub: each hub's first maxPerHub[hub] in that order.
+  const taken = { hub1: 0, hub2: 0 };
+  const cappedByHub = { hub1: 0, hub2: 0 };
+  const kept = [];
+  for (const i of intents) {
+    if (taken[i.dest] < cfg.maxPerHub[i.dest]) { taken[i.dest]++; kept.push(i); } else cappedByHub[i.dest]++;
+  }
+  const capped = cappedByHub.hub1 + cappedByHub.hub2;
+  return { mode: cfg.mode, config: cfg, intents: kept, capped, cappedByHub, withdrawals, finalize, provenWrites, skipped, considered };
 }
 
 /** The mirror entry the Hub 3 tab reads for one open row (pure). */
