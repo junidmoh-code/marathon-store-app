@@ -276,14 +276,16 @@ export function holdRowsFor(order) {
 function reserveOutMap(order) {
   const m = new Map();
   const ro = order?.reserveOut;
-  const entries = Array.isArray(ro) ? ro.map((v, i) => [i, v]) : Object.entries(ro && typeof ro === "object" ? ro : {});
+  // Array.from, never .map: RTDB hands back a SPARSE array when only some lines are out ([ , {…}, , {…}]), and .map
+  // keeps the holes — destructuring a hole throws and stops the whole order's tick (live, 5 Dec 2026).
+  const entries = Array.isArray(ro) ? Array.from(ro, (v, i) => [i, v]) : Object.entries(ro && typeof ro === "object" ? ro : {});
   for (const [k, v] of entries) if (v && typeof v === "object" && Number.isInteger(Number(k))) m.set(Number(k), v);
   return m;
 }
 /** [index, line] for every line, keeping the order's own indexes (an array or an index-keyed object). */
 function linesWithIndex(order) {
   const ls = order?.lines;
-  if (Array.isArray(ls)) return ls.map((l, i) => [i, l]).filter(([, l]) => l);
+  if (Array.isArray(ls)) return Array.from(ls, (l, i) => [i, l]).filter(([, l]) => l);
   if (ls && typeof ls === "object") return Object.entries(ls).filter(([k, l]) => l && Number.isInteger(Number(k))).map(([k, l]) => [Number(k), l]);
   return [];
 }

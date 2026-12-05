@@ -45,3 +45,17 @@ describe("the website number stays the true sellable number", () => {
     expect(withoutForeignHolds({}, holds)).toEqual({ "11C": 0 });
   });
 });
+
+describe("reserveOut as RTDB hands it back: a SPARSE array (live, 5 Dec 2026)", () => {
+  it("only lines 1 and 3 out → holdRowsFor does not throw and marks exactly those out", () => {
+    const lines = [0, 1, 2, 3].map((i) => ({ pid: `p${i}`, size: "9", sizeKey: "9", qty: 1, title: "t", source: { status: "handed", locationId: "hub1" } }));
+    const reserveOut = [];
+    reserveOut[1] = { pid: "p1", sizeKey: "9", loc: "hub1", qty: 1, gen: 0 };
+    reserveOut[3] = { pid: "p3", sizeKey: "9", loc: "hub1", qty: 1, gen: 0 };
+    const rows = holdRowsFor({ id: "o", orderNumber: 7, status: "ready", lines, reserveOut });
+    expect(rows["p1/9"].out).toBe(1);
+    expect(rows["p3/9"].out).toBe(1);
+    expect(rows["p0/9"].out).toBeUndefined();
+    expect(rows["p0/9"].locs).toEqual({ hub1: 1 });
+  });
+});
