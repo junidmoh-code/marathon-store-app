@@ -50,7 +50,8 @@ export function cleanList(doc) {
 }
 
 /** Why this cell must not be written now, or null. PURE. */
-export function skipReason(item, cell, mark, movedSince) {
+export function skipReason(item, cell, mark, movedSince, rowExists = false) {
+  // A mark this run wrote whose stock write never happened (killed between the two) is RESUMED, not skipped (architect, #1101).
   if (!(item.qty > 0)) return "nothing to put back";
   if (item.qtyAtList !== 0) return `the list showed ${item.qtyAtList} (only empty cells are reversed)`;
   const q = cell && typeof cell.qty === "number" ? cell.qty : 0;
@@ -58,7 +59,7 @@ export function skipReason(item, cell, mark, movedSince) {
   const up = cell?.updatedAt ? Date.parse(cell.updatedAt) : 0;
   if (up > Date.parse(LIST_AT)) return `the cell was written since the list (${cell.updatedAt})`;
   if (movedSince.length) return `stock movement since the list: ${movedSince.map((m) => `${m.type} ${m.qty} at ${m.ts}`).join("; ")}`;
-  if (mark) return "already marked unverified";
+  if (mark && !(mark.movementId === item.movementId && !rowExists)) return "already marked unverified";
   return null;
 }
 
@@ -99,8 +100,9 @@ async function main() {
   for (const it of slice) {
     const cellPath = `stock/${it.loc}/${it.pid}/${it.cellKey}`;
     const markPath = `${UNVERIFIED_PATH}/${it.pid}/${it.cellKey}/${it.loc}`;
-    const [cell, mark] = await Promise.all([get(cellPath), get(markPath)]);
-    const why = skipReason(it, cell, mark, movedSinceFor(it));
+    const [cell, mark, row] = await Promise.all([get(cellPath), get(markPath), get(`stock_movements/${it.movementId}`)]);
+    if (row) { results.push({ ...it, outcome: "skipped", why: "already reversed (ledger row exists)" }); continue; }
+    const why = skipReason(it, cell, mark, movedSinceFor(it), !!row);
     if (why) { results.push({ ...it, outcome: "skipped", why }); console.log(`SKIP ${it.loc} ${it.pid} ${it.size}: ${why}`); continue; }
     if (!APPLY) { results.push({ ...it, outcome: "would_reverse" }); continue; }
     // 2. the mark FIRST
@@ -120,9 +122,9 @@ async function main() {
       console.log(`SKIP ${it.loc} ${it.pid} ${it.size}: write refused ${r?.reason}`);
       continue;
     }
-    const [after, row, markNow] = await Promise.all([get(cellPath), get(`stock_movements/${it.movementId}`), get(markPath)]);
-    const ok = after?.qty === (cell?.qty || 0) + it.qty && row?.type === "adjustment" && row?.reason === REASON && markNow?.qty === it.qty;
-    results.push({ ...it, outcome: ok ? "reversed" : "CHECK", qtyAfter: after?.qty, rowOk: !!row, markOk: !!markNow });
+    const [after, rowAfter, markNow] = await Promise.all([get(cellPath), get(`stock_movements/${it.movementId}`), get(markPath)]);
+    const ok = after?.qty === (cell?.qty || 0) + it.qty && rowAfter?.type === "adjustment" && rowAfter?.reason === REASON && markNow?.qty === it.qty;
+    results.push({ ...it, outcome: ok ? "reversed" : "CHECK", qtyAfter: after?.qty, rowOk: !!rowAfter, markOk: !!markNow });
     console.log(`${ok ? "OK  " : "CHECK"} ${it.loc} ${it.pid} ${it.size} +${it.qty} → ${after?.qty}`);
     if (!ok) break;   // stop at the first thing that looks off
   }

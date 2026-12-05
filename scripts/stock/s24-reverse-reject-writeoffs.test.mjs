@@ -22,5 +22,8 @@ describe("s24 reversal", () => {
     expect(skipReason(it0, { qty: 0, updatedAt: new Date(Date.parse(LIST_AT) + 1000).toISOString() }, null, [])).toMatch(/written since/);
     expect(skipReason(it0, { qty: 0 }, null, [{ type: "online_reserve", qty: 1, ts: "x" }])).toMatch(/movement since/);
     expect(skipReason(it0, { qty: 0 }, { qty: 2 }, [])).toMatch(/already marked/);
+    // a mark this run wrote, with no stock write behind it, is resumed
+    expect(skipReason(it0, { qty: 0 }, { qty: 2, movementId: it0.movementId }, [], false)).toBeNull();
+    expect(skipReason(it0, { qty: 0 }, { qty: 2, movementId: it0.movementId }, [], true)).toMatch(/already marked/);
   });
 });

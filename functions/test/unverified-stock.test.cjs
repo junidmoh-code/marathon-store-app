@@ -9,10 +9,12 @@ const MARK = { qty: 2, at: 1, reason: "reject write-off reversed" };
 const world = () => makeFakeDb({
   online_unverified: { p1: { "8": { central: { ...MARK }, hub2: { ...MARK } }, "9": { central: { ...MARK } } } },
   shopify_publish: { p1: { state: "live", liveState: "on" } },
+  users: { [STAFF]: { role: "staff", username: "x" } },
 });
 const read = async (db, p) => (await db.ref(p).once("value")).val();
 const run = (db, movement) => clearOnMovement({ db, increment: (n) => ({ ".sv": { increment: n } }) }, { mvId: "m1", movement });
-const base = { productId: "p1", size: "8", qty: 1, actor: "uid_staff" };
+const STAFF = "Ab3dE6gH9jK2mN5pQ8rS1tU4vW7x";
+const base = { productId: "p1", size: "8", qty: 1, actor: STAFF };
 
 test("a till sale of that size at that location clears the whole mark there, and marks the product for the website", async () => {
   const db = world();
@@ -45,7 +47,10 @@ test("NOT cleared by: the reversal itself, an online reserve, a receive, a retur
     { ...base, type: "adjustment", to: "central", actor: "system:s24-reversal", reason: "reject write-off reversed, new 3-reject rule, Junid 5 Dec" },
     { ...base, type: "online_reserve", from: "central", actor: "system:online-reserve" },
     { ...base, type: "online_reserve_return", to: "central", actor: "system:online-reserve" },
-    { ...base, type: "online_reserve", from: "central", actor: "uid_staff" },
+    { ...base, type: "online_reserve", from: "central" },
+    { ...base, type: "adjustment", to: "central", actor: "script:zero-negative-cells" },
+    { ...base, type: "transfer_out", from: "central", to: "hub1", actor: "sections-return-repair" },
+    { ...base, type: "adjustment", from: "central", actor: "Zz9yX8wV7uT6sR5qP4oN3mL2kJ1h" },   // id-shaped, not in /users
     { ...base, type: "received", to: "central" },
     { ...base, type: "return", to: "central" },
     { ...base, type: "web_not_found", from: "central" },
