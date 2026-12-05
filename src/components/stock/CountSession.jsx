@@ -6,6 +6,7 @@
 // current value (or a true zero) flips state via setCellState without a movement.
 
 import { runPerCell } from "../../utils/perCellParallel";
+import { stockSizeKey } from "../../utils/sizeKey";
 import React, { useState, useMemo, useEffect } from "react";
 import { applyMovement, setCellState } from "./applyMovement";
 import { setUpdateBusy } from "../../update/updateChecker";
@@ -79,7 +80,7 @@ export default function CountSession({ products, registry, actorRole }) {
     // other (S25-FASTSAVE). The same write per size as before; the "before"
     // quantity is read here, before any write, exactly as the loop read it.
     const plan = entries.map(([size, counted]) => ({ size, counted, cur: curQty(size) }));
-    const results = await runPerCell(plan, (x) => x.size, ({ size, counted, cur }) => {
+    const results = await runPerCell(plan, (x) => stockSizeKey(x.size), ({ size, counted, cur }) => {
       const delta = counted - cur;
       if (delta === 0) return setCellState(loc, product.id, size, "live", { trust: "count" });
       return applyMovement({
@@ -92,7 +93,7 @@ export default function CountSession({ products, registry, actorRole }) {
         trust: "count",
         actorRole,
       });
-    });
+    }, product.deactivated ? { concurrency: 1 } : undefined);   // reactivated once, as before
     for (const res of results) (res && res.ok) ? ok++ : fail++;
     setBusy(false);
     setCounts({});

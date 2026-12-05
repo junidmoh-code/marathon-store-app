@@ -450,44 +450,48 @@ export default function Transfer({ products, registry, actorRole }) {
     // slowest line, not their sum. Each line is the same applyMovement with the
     // same idempotent movement id as before, and the draft is still saved after
     // every line that answers, so a crash mid-send still resumes exactly.
-    await runPerCell(lines, (ln) => keyOf(ln.productId, ln.size), async (ln) => {
+    // Lane = the real cell (stockSizeKey); results stay keyed by keyOf.
+    await runPerCell(lines, (ln) => `${ln.productId}__${stockSizeKey(ln.size)}`, async (ln) => {
       const k = keyOf(ln.productId, ln.size);
       if (results[k]?.status === "sent") { sent++; return; } // already moved — skip
-        let res;
-        try {
-          // Pass ln.size straight through — ONE_SIZE is "_" (truthy, so applyMovement's
-          // required-size check passes) and stockSizeKey("_") === "_" hits the no-size
-          // cell. Mapping it to null would trip missing_product_or_size before encoding.
-          res = await applyMovement({
-            type: "transfer_out", productId: ln.productId, size: ln.size, qty: ln.qty,
-            from, to: transit ? IN_TRANSIT : to, actorRole,
-            // The REAL destination, for the section wall: a transit send books
-            // into in_transit, which says nothing about where the stock is going.
-            ...(transit ? { transitTo: to } : {}),
-            // A person's transfer: may cross sections (owner, 31 Oct 2026).
-            manual: true,
-            movementId: transferMovementId(tId, ln.productId, ln.size), // idempotency key
-            link: { transferId: tId, refillId: refillId || null },
-          });
-        } catch (e) {
-          res = { ok: false, reason: "write_failed", error: String(e?.message || e) };
-        }
-        if (res.ok) {
-          results[k] = { status: "sent" };
-          sent++;
-        } else {
-          // A refusal by the rules is not "network": say so, and say why.
-          const denied = /permission[_ ]denied/i.test(String(res.error || ""));
-          const kind = res.reason === "insufficient_stock" ? "stock"
-            : denied ? "denied"
-            : res.reason === "write_failed" ? "network" : "other";
-          results[k] = { status: "failed", reason: res.reason, kind, ...(res.error ? { error: String(res.error).slice(0, 160) } : {}) };
-          failed.push({ key: k });
-          logTransferFailure({ error: res.error || null, reason: res.reason, role: actorRole, from, to, productId: ln.productId, lines: 1, stage: "movement" });
-        }
-        setLineResults({ ...results });
-        saveDraft({ from, to, refillId, transferId: tId, basket: snapshot, lineResults: results });
+      let res;
+      try {
+        // Pass ln.size straight through — ONE_SIZE is "_" (truthy, so applyMovement's
+        // required-size check passes) and stockSizeKey("_") === "_" hits the no-size
+        // cell. Mapping it to null would trip missing_product_or_size before encoding.
+        res = await applyMovement({
+          type: "transfer_out", productId: ln.productId, size: ln.size, qty: ln.qty,
+          from, to: transit ? IN_TRANSIT : to, actorRole,
+          // The REAL destination, for the section wall: a transit send books
+          // into in_transit, which says nothing about where the stock is going.
+          ...(transit ? { transitTo: to } : {}),
+          // A person's transfer: may cross sections (owner, 31 Oct 2026).
+          manual: true,
+          movementId: transferMovementId(tId, ln.productId, ln.size), // idempotency key
+          link: { transferId: tId, refillId: refillId || null },
+        });
+      } catch (e) {
+        res = { ok: false, reason: "write_failed", error: String(e?.message || e) };
+      }
+      if (res.ok) {
+        results[k] = { status: "sent" };
+        sent++;
+      } else {
+        // A refusal by the rules is not "network": say so, and say why.
+        const denied = /permission[_ ]denied/i.test(String(res.error || ""));
+        const kind = res.reason === "insufficient_stock" ? "stock"
+          : denied ? "denied"
+          : res.reason === "write_failed" ? "network" : "other";
+        results[k] = { status: "failed", reason: res.reason, kind, ...(res.error ? { error: String(res.error).slice(0, 160) } : {}) };
+        failed.push({ key: k });
+        logTransferFailure({ error: res.error || null, reason: res.reason, role: actorRole, from, to, productId: ln.productId, lines: 1, stage: "movement" });
+      }
+      setLineResults({ ...results });
+      saveDraft({ from, to, refillId, transferId: tId, basket: snapshot, lineResults: results });
     });
+    // Answers arrive in any order; the message names the first failed line of the BASKET.
+    const lineOrder = new Map(lines.map((ln, i) => [keyOf(ln.productId, ln.size), i]));
+    failed.sort((a, b) => (lineOrder.get(a.key) ?? 0) - (lineOrder.get(b.key) ?? 0));
 
     // Transit bookkeeping: a failed line never moved stock (applyMovement is
     // all-or-nothing), so its manifest entry is pruned — the doc lists exactly
