@@ -1,0 +1,81 @@
+{
+ "at": "2026-12-05T10:15:24.196Z",
+ "apply": true,
+ "results": [
+  {
+   "writeoffId": "rwo_1787408340943_central_p1783519840976_S",
+   "loc": "central",
+   "pid": "p1783519840976",
+   "product": "Essentials tracksuit grey:#669",
+   "size": "S",
+   "cellKey": "S",
+   "qty": 5,
+   "qtyAtList": 0,
+   "movementId": "s24rev_rwo_1787408340943_central_p1783519840976_S",
+   "outcome": "reversed",
+   "qtyAfter": 5,
+   "rowOk": true,
+   "markOk": true
+  },
+  {
+   "writeoffId": "rwo_1789026726525_central_p1784274358068_7",
+   "loc": "central",
+   "pid": "p1784274358068",
+   "product": "Timberland black ",
+   "size": "7",
+   "cellKey": "7",
+   "qty": 1,
+   "qtyAtList": 0,
+   "movementId": "s24rev_rwo_1789026726525_central_p1784274358068_7",
+   "outcome": "reversed",
+   "qtyAfter": 1,
+   "rowOk": true,
+   "markOk": true
+  },
+  {
+   "writeoffId": "rwo_1789113873756_central_p1784644624363_10",
+   "loc": "central",
+   "pid": "p1784644624363",
+   "product": "Lacoste nayv blue ",
+   "size": "10",
+   "cellKey": "10",
+   "qty": 1,
+   "qtyAtList": 0,
+   "movementId": "s24rev_rwo_1789113873756_central_p1784644624363_10",
+   "outcome": "reversed",
+   "qtyAfter": 1,
+   "rowOk": true,
+   "markOk": true
+  },
+  {
+   "writeoffId": "rwo_1793691340279_central_p1784212842924_8",
+   "loc": "central",
+   "pid": "p1784212842924",
+   "product": "On cloud black white suede ",
+   "size": "8",
+   "cellKey": "8",
+   "qty": 3,
+   "qtyAtList": 0,
+   "movementId": "s24rev_rwo_1793691340279_central_p1784212842924_8",
+   "outcome": "reversed",
+   "qtyAfter": 3,
+   "rowOk": true,
+   "markOk": true
+  },
+  {
+   "writeoffId": "rwo_1793691481224_central_p1783755988794_8",
+   "loc": "central",
+   "pid": "p1783755988794",
+   "product": "Lacoste white with blue ",
+   "size": "8",
+   "cellKey": "8",
+   "qty": 1,
+   "qtyAtList": 0,
+   "movementId": "s24rev_rwo_1793691481224_central_p1783755988794_8",
+   "outcome": "reversed",
+   "qtyAfter": 1,
+   "rowOk": true,
+   "markOk": true
+  }
+ ]
+}
