@@ -69,7 +69,9 @@ function storedScale(product) {
   if (sizes.some((s) => Object.prototype.hasOwnProperty.call(KIDS_EU_TO_UK, s))) return "eu";
   const ukHits = sizes.filter((s) => Object.prototype.hasOwnProperty.call(UK_TO_EU, s)).length;
   if (sizes.length && ukHits === sizes.length) return "uk";
-  if (ukHits > 0 && KIDS_WORD.test(String(product?.name || ""))) return "uk";
+  // Soccer boots stored UK 3-11 (Junid, 5 Dec): needs a UK 8-13 size too, so an older-kid run (3-6) is never read as toddler sizes.
+  const bigUk = sizes.some((s) => ["8", "9", "10", "11", "12", "13"].includes(s));
+  if (ukHits > 0 && bigUk && KIDS_WORD.test(String(product?.name || ""))) return "uk";
   return null;
 }
 

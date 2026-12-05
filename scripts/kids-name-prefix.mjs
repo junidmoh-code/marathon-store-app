@@ -68,12 +68,18 @@ async function casName(pid, expectFrom, to, mode) {
   const nameUrl = `${BASE}/products/${pid}/name.json`;
   const ng = await fetch(nameUrl, { headers: { ...H, "X-Firebase-ETag": "true" } });
   const etag = ng.headers.get("etag");
+  if ((await ng.json()) !== expectFrom) { console.log(`  SKIP ${pid}: name changed between reads`); return; }
   const put = await fetch(nameUrl, { method: "PUT", headers: { ...H, "if-match": etag, "Content-Type": "application/json" }, body: JSON.stringify(plan.to) });
   if (!put.ok) { console.log(`  FAIL ${pid}: name write refused (${put.status})`); return; }
   const now = Date.now();
   const prop = await (await fetch(`${BASE}/aiAssistant/nameProposals/${pid}.json`, { headers: H })).json();
   const u = renameUpdate({ pid, plan, now, key: `${now}_s17kids`, by: WHO, uid: "s17-kidsize-script", manager: true, proposal: prop, openRequests: 0 });
   const up = await fetch(`${BASE}/.json`, { method: "PATCH", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify(u) });
-  console.log(`  ${mode} ${pid}: "${plan.from}" -> "${plan.to}" ${up.ok ? "ok" : "NAME SET, LOG WRITE FAILED " + up.status}`);
+  if (!up.ok) {   // as setProductName does: never leave a name standing without its log entry
+    const ng2 = await fetch(nameUrl, { headers: { ...H, "X-Firebase-ETag": "true" } });
+    await fetch(nameUrl, { method: "PUT", headers: { ...H, "if-match": ng2.headers.get("etag"), "Content-Type": "application/json" }, body: JSON.stringify(plan.from) });
+    console.log(`  FAIL ${pid}: log write refused (${up.status}); name put back`); return;
+  }
+  console.log(`  ${mode} ${pid}: "${plan.from}" -> "${plan.to}" ok`);
 }
 if (process.argv[1] && process.argv[1].endsWith("kids-name-prefix.mjs")) await main();

@@ -17,13 +17,13 @@
   // One product's size group: every label is a chart EU size  => kids, EU-stored.
   // A product titled with "Kids" and no EU size, with some chart UK sizes => kids, UK-stored.
   function scaleFor(raws, title) {
-    if (!raws.length) return null;
+    if (raws.length < 2) return null;                         // a lone size is not a size run (a toy filed under footwear)
     var euAll = raws.every(function (s) { return has(EU_TO_UK, s); });
     if (euAll) return "eu";
     var euAny = raws.some(function (s) { return has(EU_TO_UK, s); });
     if (euAny) return null;                                   // mixed with EU values: leave alone
     var ukHits = raws.filter(function (s) { return has(UK_TO_EU, s); }).length;
-    if (ukHits && KIDS_WORD.test(title || "")) return "uk";
+    if (ukHits && raws.some(function (s) { return /^(8|9|10|11|12|13)$/.test(s); }) && KIDS_WORD.test(title || "")) return "uk";
     return null;
   }
 

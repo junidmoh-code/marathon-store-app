@@ -53,6 +53,10 @@ describe("adult safety", () => {
     expect(isKidsSneaker({ name: "Kids tee", productType: "clothing", sizes: ["S"] })).toBe(false);
     expect(isKidsSneaker({ name: "Kids bag", category: "Accessories", productType: "sneaker", sizes: ["_"] })).toBe(false);
   });
+  it("an older-kid run (UK 3-6) on a Kids-named product is not read as toddler sizes", () => {
+    const p = { ...kids(["3","4","5","6"]), name: "Kids x" };
+    for (const s of p.sizes) expect(kidsBothLabel(s, p)).toBeNull();
+  });
   it("older-kid / adult run filed under kids-shoes is not read through the table", () => {
     const p = kids(["3","4","5","6"]);
     for (const s of p.sizes) expect(kidsBothLabel(s, p)).toBeNull();
