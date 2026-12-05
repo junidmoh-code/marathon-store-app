@@ -7135,10 +7135,11 @@ exports.syncStaffClaim = require("./security/staffClaim.js").syncStaffClaim;
 // sees the shortfall); it is finished when the order ships and goes back only on a
 // cancellation. functions/onlineReserve/index.cjs, docs/ONLINE-ORDERS.md.
 // Deploy scoped:
-//   firebase deploy --only functions:onlineReserveLine,functions:onlineReserveOrder,functions:onlineReserveSweep
+//   firebase deploy --only functions:onlineReserveLine,functions:onlineReserveOrder,functions:onlineReserveSweep,functions:onlineReservePackRelease
 {
   const onlineReserve = require("./onlineReserve/index.cjs");
   exports.onlineReserveLine = onlineReserve.onlineReserveLine;
   exports.onlineReserveOrder = onlineReserve.onlineReserveOrder;
   exports.onlineReserveSweep = onlineReserve.onlineReserveSweep;
+  exports.onlineReservePackRelease = onlineReserve.onlineReservePackRelease;
 }

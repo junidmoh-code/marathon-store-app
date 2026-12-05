@@ -2,15 +2,16 @@
 // docs/ONLINE-ORDERS.md "Reserved for online". Logic: lib/online-reserve.cjs; I/O: ./sync.cjs.
 //
 // DEPLOY (scoped — NEVER a bare --only functions, the POS shares this project):
-//   firebase deploy --only functions:onlineReserveLine,functions:onlineReserveOrder,functions:onlineReserveSweep
+//   firebase deploy --only functions:onlineReserveLine,functions:onlineReserveOrder,functions:onlineReserveSweep,functions:onlineReservePackRelease
 //
 // Switch: /config/onlineOrders/reserveOnSent = { on: true }. Off stops NEW reservations; the ones already out still
 // finish (ship, cancel, give back), so turning it off never strands a unit.
 
 const { onValueWritten } = require("firebase-functions/v2/database");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
-const { syncOrderReserve, refreshOverdue, OPEN } = require("./sync.cjs");
+const { syncOrderReserve, releaseForPack, refreshOverdue, OPEN } = require("./sync.cjs");
 
 const OPTS = { instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "256MiB", timeoutSeconds: 120, retry: false };
 const HOLDING = ["new", "picking", "ready", "needs_attention"];
@@ -40,11 +41,11 @@ exports.onlineReserveOrder = onValueWritten({ ...OPTS, ref: "/online_orders/{ord
   const b = event.data.before.val();
   const a = event.data.after.val();
   if (b === a || a == null) return;
-  // Only an order that might hold a unit out needs a look: one with an open reservation, or one becoming packed /
-  // ending (a cheap exact-path read of the open index decides).
-  const db = admin.database();
-  const open = (await db.ref(`${OPEN}/${event.params.orderId}`).once("value")).val();
-  if (!open && !HOLDING.includes(a)) return;
+  // Only an order with a unit out (or released for its pack) can change here: a line becoming sent is the line
+  // trigger's. One exact-path read of the open index decides.
+  if (!keyOk(event.params.orderId)) return;
+  const open = (await admin.database().ref(`${OPEN}/${event.params.orderId}`).once("value")).val();
+  if (!open) return;
   await run(event.params.orderId, `order ${b}→${a}`);
 });
 
@@ -72,4 +73,24 @@ exports.onlineReserveSweep = onSchedule({ schedule: "*/5 * * * *", timeZone: "Af
     const items = await refreshOverdue(db);
     if (items.length) console.log(`onlineReserve: ${items.length} reservation(s) out more than 7 days`);
   }
+});
+
+// The Pack (POS packOnlineOrder step 4b): put this order's sent units back on their shelves just before the pack sale
+// deducts them, so the sale's own `sold` is the one deduction. Same gate as the order node: the online-orders
+// permission flag (or Junid). Keyed to the order's pack claim, so nothing else can release a reservation.
+exports.onlineReservePackRelease = onCall({ region: "europe-west1", memory: "256MiB", timeoutSeconds: 30 }, async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
+  const tok = request.auth.token || {};
+  const db = admin.database();
+  const junid = tok.email === "gunidmoh@gmail.com" && tok.email_verified === true;
+  if (!junid && (await db.ref(`users/${uid}/permFlags/online_orders`).once("value")).val() !== true) throw new HttpsError("permission-denied", "Website orders are not on this login.");
+  const orderId = String((request.data && request.data.orderId) || "");
+  const saleId = String((request.data && request.data.saleId) || "");
+  if (!keyOk(orderId) || !/^[A-Za-z0-9_-]{1,64}$/.test(saleId)) throw new HttpsError("invalid-argument", "Which order?");
+  const r = await releaseForPack(db, orderId, saleId, { log: (m) => console.log(m) });
+  if (r.skipped) throw new HttpsError("unavailable", "The order is busy — tap Pack again.");
+  if (r.error) throw new HttpsError("failed-precondition", `The stock could not be got ready (${r.error}).`);
+  if (r.released) console.log(`onlineReserve ${orderId}: ${r.released} unit(s) released for pack ${saleId}`);
+  return { released: r.released || 0, already: !!r.already };
 });

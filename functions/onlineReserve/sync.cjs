@@ -19,7 +19,7 @@
 // (Shopify still commits it until the order ships).
 
 const { applyMovementAdmin } = require("../lib/admin-movement.cjs");
-const { planOrder, movementFor, overdueOf } = require("../lib/online-reserve.cjs");
+const { planOrder, planPackRelease, movementFor, overdueOf } = require("../lib/online-reserve.cjs");
 
 const ORDERS = "online_orders";
 const RECS = "online_reserved";
@@ -29,7 +29,7 @@ const OVERDUE = "online_reserved_overdue";
 const SWITCH = "config/onlineOrders/reserveOnSent";
 const DIRTY_PATHS = ["shopify_inventory_dirty", "shopify_inventory_dirty_concrete"]; // scripts/shopify/storeConfig.mjs storeNode
 const LEASE_MS = 60e3;
-const ACTIVE = new Set(["out", "packed"]);
+const ACTIVE = new Set(["out", "released", "reserving"]);
 
 const read = async (db, path) => (await db.ref(path).once("value")).val();
 
@@ -83,88 +83,155 @@ async function bumpDirty(db, pid, increment) {
   await db.ref().update(up).catch(() => {});
 }
 
+const recBase = (a) => ({ pid: a.pid, size: a.size, sizeKey: a.sizeKey, loc: a.loc, qty: a.qty, gen: a.gen, handKey: a.handKey, title: a.title, ref: a.ref });
+
+/** A reservation whose movement may have landed before a crash: settle it from the ledger first. */
+async function settleReserving(db, id, recs, deps) {
+  for (const [k, rec] of Object.entries(recs)) {
+    if (!rec || rec.state !== "reserving") continue;
+    const path = `${RECS}/${id}/${k}`;
+    const row = await read(db, `stock_movements/${rec.mvId}`);
+    if (row) {
+      await db.ref().update({ [`${path}/state`]: "out", [`${ORDERS}/${id}/reserveOut/${k}`]: { pid: rec.pid, sizeKey: rec.sizeKey, loc: rec.loc, qty: rec.qty, gen: rec.gen, at: rec.at } });
+      await shiftHold(db, id, rec, +1);
+      await bumpDirty(db, rec.pid, deps.increment);
+      recs[k] = { ...rec, state: "out" };
+    } else {
+      // Never landed: as if never tried (the planner reserves it again if the line is still sent).
+      const prev = rec.prev && typeof rec.prev === "object" ? rec.prev : null;
+      await db.ref(path).set(prev);
+      if (prev) recs[k] = prev; else delete recs[k];
+    }
+  }
+}
+
+async function applyAction(db, id, a, nowMs, deps) {
+  const path = `${RECS}/${id}/${a.i}`;
+  const nowIso = new Date(nowMs).toISOString();
+  const mv = movementFor(id, a, nowIso);
+  if (a.kind === "reserve") {
+    // Pending FIRST: a crash between the movement and the record must not leave a unit off the shelf with no record.
+    await db.ref(path).set({ ...recBase(a), state: "reserving", at: nowMs, mvId: a.movementId, prev: a.prevRec || null });
+    const res = await applyMovementAdmin(db, mv, { nowIso });
+    if (res && res.ok) {
+      const rec = { ...recBase(a), state: "out", at: nowMs, mvId: a.movementId };
+      await db.ref().update({ [path]: rec, [`${ORDERS}/${id}/reserveOut/${a.i}`]: { pid: a.pid, sizeKey: a.sizeKey, loc: a.loc, qty: a.qty, gen: a.gen, at: nowMs } });
+      await shiftHold(db, id, rec, +1);
+      await bumpDirty(db, a.pid, deps.increment);
+      return { ok: true, mv: a.movementId };
+    }
+    // Not enough on the shelf's books (two orders for the last pair, or a count already wrong): no deduction. The pack
+    // deducts this one as before; it is never retried for the same hand-over.
+    await db.ref(path).set({ ...recBase(a), state: "short", at: nowMs, why: (res && res.reason) || "refused", available: res && res.available != null ? res.available : null });
+    return { ok: false, short: true };
+  }
+  let res = null;
+  if (mv) {
+    res = await applyMovementAdmin(db, mv, { nowIso });
+    if (!(res && res.ok)) { (deps.log || (() => {}))(`online-reserve ${id} line ${a.i}: ${a.kind} refused (${res && res.reason})`); return { ok: false }; }
+  }
+  const state = a.kind === "release" ? "released" : a.kind === "return" || a.kind === "end" ? (a.state || "returned") : "sold";
+  await db.ref().update({
+    [`${path}/state`]: state,
+    [`${path}/${a.kind === "release" ? "releasedAt" : "endedAt"}`]: nowMs,
+    ...(a.kind === "release" ? { [`${path}/releaseSaleId`]: a.saleId, [`${path}/releaseMv`]: mv.movementId } : {
+      [`${path}/endKind`]: a.kind === "net" ? `net_${a.why}` : a.kind,
+      [`${path}/endWhy`]: a.why || a.how || null,
+      [`${path}/endMv`]: mv ? mv.movementId : null,
+      [`${path}/netQty`]: a.kind === "net" ? a.qty : null,
+      [`${path}/saleId`]: a.saleId || null,
+    }),
+    [`${ORDERS}/${id}/reserveOut/${a.i}`]: null,
+  });
+  if (a.rec && a.rec.state === "out" && (a.kind === "return" || a.kind === "release" || a.kind === "end")) await shiftHold(db, id, a.rec, -1);
+  if (mv) await bumpDirty(db, a.rec.pid, deps.increment);
+  return { ok: true, mv: mv ? mv.movementId : null };
+}
+
+async function writeOpenIndex(db, id, waiting, nowMs) {
+  const after = (await read(db, `${RECS}/${id}`)) || {};
+  const act = Object.values(after).filter((r) => r && ACTIVE.has(r.state));
+  await db.ref(`${OPEN}/${id}`).set(act.length ? { at: Math.min(...act.map((r) => Number(r.at) || nowMs)), n: act.length, ...(waiting.length ? { wait: true } : {}) } : null);
+}
+
+async function leased(db, id, nowMs, fn, { waitMs = 0 } = {}) {
+  let token = await takeLease(db, id, nowMs);
+  for (let t = 0; !token && t < waitMs; t += 250) {
+    await new Promise((r) => setTimeout(r, 250));
+    token = await takeLease(db, id, Date.now());
+  }
+  if (!token) return { skipped: "locked" };
+  try { return await fn(); } finally { await dropLease(db, id, token); }
+}
+
 /**
  * Bring one order up to date. → { actions: [...applied], waiting, skipped? }
  * deps: { nowMs, log, on (override the switch), increment }
  */
 async function syncOrderReserve(db, orderId, deps = {}) {
   const nowMs = deps.nowMs != null ? deps.nowMs : Date.now();
-  const log = deps.log || (() => {});
   const id = String(orderId);
-  const token = await takeLease(db, id, nowMs);
-  if (!token) return { skipped: "locked", actions: [], waiting: [] };
-  const applied = [];
-  let waiting = [];
-  try {
+  const out = await leased(db, id, nowMs, async () => {
+    const applied = [];
+    let waiting = [];
     const on = deps.on != null ? deps.on : await switchOn(db);
     for (let pass = 0; pass < 3; pass++) {
       const raw = await read(db, `${ORDERS}/${id}`);
       const recs = (await read(db, `${RECS}/${id}`)) || {};
       if (!raw) break;
+      await settleReserving(db, id, recs, deps);
       const order = { ...raw, id };
       const saleId = order.pack && order.pack.saleId ? String(order.pack.saleId) : null;
-      const anyActive = Object.values(recs).some((r) => r && ACTIVE.has(r.state));
-      const saleLines = saleId && anyActive ? await read(db, `pos/sales/${saleId}/lineItems`) : null;
+      const anyOut = Object.values(recs).some((r) => r && r.state === "out");
+      const saleLines = saleId && anyOut ? await read(db, `pos/sales/${saleId}/lineItems`) : null;
       const rows = {};
-      let plan = planOrder({ order, recs, saleLines, rows, on });
+      let plan = planOrder({ order, recs, saleLines, rows, on, nowMs });
       for (let k = 0; k < 3 && plan.needRows.length; k++) {
         await Promise.all(plan.needRows.map(async (r) => { rows[r] = await read(db, `stock_movements/${r}`); }));
-        plan = planOrder({ order, recs, saleLines, rows, on });
+        plan = planOrder({ order, recs, saleLines, rows, on, nowMs });
       }
       waiting = plan.waiting;
       const todo = plan.actions.filter((a) => a.kind !== "await_sold");
       if (!todo.length) break;
-      const nowIso = new Date(nowMs).toISOString();
+      // An "end" then a "reserve" on the same line (a pack that never landed): the end first, the new reservation
+      // remembers nothing it needs from the old record.
       for (const a of todo) {
-        const path = `${RECS}/${id}/${a.i}`;
-        const mv = movementFor(id, a, nowIso);
-        let res = null;
-        if (mv) {
-          res = await applyMovementAdmin(db, mv, { nowIso });
-        }
-        if (a.kind === "reserve") {
-          if (res && res.ok) {
-            const rec = { pid: a.pid, size: a.size, sizeKey: a.sizeKey, loc: a.loc, qty: a.qty, gen: a.gen, handKey: a.handKey,
-              title: a.title, ref: a.ref, state: "out", at: nowMs, mvId: a.movementId };
-            await db.ref().update({
-              [path]: rec,
-              [`${ORDERS}/${id}/reserveOut/${a.i}`]: { pid: a.pid, sizeKey: a.sizeKey, loc: a.loc, qty: a.qty, gen: a.gen, at: nowMs },
-            });
-            await shiftHold(db, id, rec, +1);
-            await bumpDirty(db, a.pid, deps.increment);
-          } else {
-            // Not enough on the shelf's books (two orders for the last pair, or a count already wrong): no deduction.
-            // The pack sale deducts this one as before; it is never retried for the same hand-over.
-            await db.ref(path).set({ pid: a.pid, size: a.size, sizeKey: a.sizeKey, loc: a.loc, qty: a.qty, gen: a.gen, handKey: a.handKey,
-              title: a.title, ref: a.ref, state: "short", at: nowMs, why: (res && res.reason) || "refused", available: res && res.available != null ? res.available : null });
-          }
-        } else {
-          if (mv && !(res && res.ok)) { log(`online-reserve ${id} line ${a.i}: ${a.kind} refused (${res && res.reason})`); continue; }
-          const state = a.kind === "return" ? "returned" : "sold";
-          await db.ref().update({
-            [`${path}/state`]: state,
-            [`${path}/endedAt`]: nowMs,
-            [`${path}/endKind`]: a.kind === "net" ? `net_${a.why}` : a.kind,
-            [`${path}/endWhy`]: a.why || a.how || null,
-            [`${path}/endMv`]: mv ? mv.movementId : null,
-            [`${path}/netQty`]: a.kind === "net" ? a.qty : null,
-            [`${path}/saleId`]: a.saleId || null,
-            [`${ORDERS}/${id}/reserveOut/${a.i}`]: null,
-          });
-          if (a.kind === "return") await shiftHold(db, id, a.rec, -1);
-          if (mv) await bumpDirty(db, a.rec.pid, deps.increment);
-        }
-        applied.push({ kind: a.kind, i: a.i, qty: a.kind === "net" ? a.qty : a.qty || (a.rec && a.rec.qty), mv: mv && mv.movementId, ok: res ? !!res.ok : true });
+        const r = await applyAction(db, id, a, nowMs, deps);
+        applied.push({ kind: a.kind, i: a.i, qty: a.kind === "net" ? a.qty : a.qty || (a.rec && a.rec.qty), mv: r.mv || null, ok: !!r.ok });
       }
     }
-    // The open index: orders with a unit out (and whether the sweep must look soon).
-    const after = (await read(db, `${RECS}/${id}`)) || {};
-    const act = Object.values(after).filter((r) => r && ACTIVE.has(r.state));
-    await db.ref(`${OPEN}/${id}`).set(act.length ? { at: Math.min(...act.map((r) => Number(r.at) || nowMs)), n: act.length, ...(waiting.length ? { wait: true } : {}) } : null);
-  } finally {
-    await dropLease(db, id, token);
-  }
-  return { actions: applied, waiting };
+    await writeOpenIndex(db, id, waiting, nowMs);
+    return { actions: applied, waiting };
+  });
+  return out.skipped ? { skipped: out.skipped, actions: [], waiting: [] } : out;
+}
+
+/**
+ * The Pack (POS packOnlineOrder step 4b) is about to sell this order under claim `saleId`: put every unit out back on
+ * its shelf so the pack sale deducts it once. Refuses unless the order's claim is that sale id and it is not packed.
+ * → { released, already }
+ */
+async function releaseForPack(db, orderId, saleId, deps = {}) {
+  const nowMs = deps.nowMs != null ? deps.nowMs : Date.now();
+  const id = String(orderId);
+  const out = await leased(db, id, nowMs, async () => {
+    const raw = await read(db, `${ORDERS}/${id}`);
+    if (!raw) return { error: "not-found" };
+    if (!raw.packClaim || String(raw.packClaim.saleId || "") !== String(saleId)) return { error: "no-claim" };
+    if (raw.pack && raw.pack.saleId) return { released: 0, already: true };
+    const recs = (await read(db, `${RECS}/${id}`)) || {};
+    await settleReserving(db, id, recs, deps);
+    const acts = planPackRelease({ order: { ...raw, id }, recs, saleId: String(saleId) });
+    let released = 0;
+    for (const a of acts) {
+      const r = await applyAction(db, id, a, nowMs, deps);
+      if (!r.ok) return { error: "release-refused", line: a.i };
+      released++;
+    }
+    await writeOpenIndex(db, id, [], nowMs);
+    return { released };
+  }, { waitMs: deps.waitMs != null ? deps.waitMs : 8000 });
+  return out;
 }
 
 /** Recompute the overdue list from the open index. → items */
@@ -182,4 +249,4 @@ async function refreshOverdue(db, nowMs = Date.now()) {
   return items;
 }
 
-module.exports = { syncOrderReserve, refreshOverdue, switchOn, RECS, OPEN, OVERDUE, SWITCH };
+module.exports = { syncOrderReserve, releaseForPack, refreshOverdue, switchOn, RECS, OPEN, OVERDUE, SWITCH };

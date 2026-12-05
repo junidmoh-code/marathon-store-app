@@ -11,11 +11,15 @@
 //     → RESERVE: one `online_reserve` movement takes the unit off that cell at
 //       once. The unit is "reserved for online" against the order and counted
 //       at NO location (the record is /online_reserved/{orderId}/{i}).
-//   order packed with the line in its sale (it ships)
-//     → the unit is finished: a sale. The pack sale must not deduct it again:
-//       the POS pack marks the sale line `onlineReserved` and writes no `sold`
-//       for it; a sale from a till that has not reloaded yet DID deduct, so
-//       `online_reserve_net` gives back exactly what that `sold` row took.
+//   the packer taps Pack (it ships)
+//     → just before the sale, the POS asks onlineReservePackRelease to put the
+//       unit back on its shelf (`online_reserve_return`, kind "pack_release",
+//       record state "released"); the pack sale's own `sold` then deducts it,
+//       exactly as every sale always has — one deduction in total, and every
+//       reader of the ledger (Clothing Sold, display rows, returns' proof) sees
+//       an ordinary sale. A till that has not reloaded skips the release and its
+//       `sold` takes the unit a second time: `online_reserve_net` gives back
+//       exactly what that row took.
 //   the line or order cancelled, credited, re-routed, swapped, rung by hand
 //     → RETURN: one `online_reserve_return` puts the unit back on the cell it
 //       came from. Nothing returns for age: there is no 7-day auto-return
@@ -30,6 +34,8 @@
 
 const ACTOR = "system:online-reserve";
 const HOLDING = new Set(["new", "picking", "ready", "needs_attention"]);
+// Released for a pack that has not landed: after this long with no pack, a unit still sent is taken off again.
+const PACK_GRACE_MS = 10 * 60e3;
 const RETURN_STATUSES = new Set(["cancelled", "fulfilled_elsewhere", "release_requested", "closed"]);
 const OVERDUE_MS = 7 * 86400e3;
 
@@ -120,7 +126,7 @@ function unavailableFor(order, i, rec) {
  *   on        the switch: false stops NEW reservations only (open ones still finish)
  * → { actions: [...], needRows: [ids], waiting: [lineIndex] }
  */
-function planOrder({ order, recs = {}, saleLines = null, rows = {}, on = true }) {
+function planOrder({ order, recs = {}, saleLines = null, rows = {}, on = true, nowMs = Date.now() }) {
   const actions = [];
   const needRows = [];
   const waiting = [];
@@ -128,28 +134,47 @@ function planOrder({ order, recs = {}, saleLines = null, rows = {}, on = true })
   if (!order || !id) return { actions, needRows, waiting };
   const ref = orderRef(order, id);
   const packedSale = order.pack && order.pack.saleId ? String(order.pack.saleId) : null;
+  const claim = order.packClaim && typeof order.packClaim === "object" ? order.packClaim : null;
+  const packing = !packedSale && claim && claim.saleId && nowMs - num(claim.at) < PACK_GRACE_MS;
+  const ask = (rid) => { if (!(rid in rows)) { needRows.push(rid); return false; } return true; };
+  const reAsk = new Set(); // lines whose ended reservation may be taken off again below
 
   // 1. Every open reservation: still out, finished by the pack, consumed, or back to its shelf.
   const allot = new Map(); // sold row id → units of that row already given back to earlier lines
-  const openIdx = Object.keys(recs || {}).map(Number).filter((i) => Number.isInteger(i)).sort((a, b) => a - b);
+  const openIdx = Object.keys(recs || {}).map(Number).filter((i) => Number.isInteger(i)).sort((x, y) => x - y);
   for (const i of openIdx) {
     const rec = recs[i];
-    if (!rec || typeof rec !== "object" || (rec.state !== "out" && rec.state !== "packed")) continue;
+    if (!rec || typeof rec !== "object") continue;
     const l = lineAt(order, i);
-    const inSale = packedSale && order.packedLines && order.packedLines[i];
+    const inSale = !!(packedSale && order.packedLines && order.packedLines[i]);
+    const endHere = (why) => actions.push({ kind: "end", i, rec, state: "returned", why });
+
+    if (rec.state === "released") {
+      // Back on its shelf for a pack. The pack sale deducted it → a sale; no pack → it may go out again.
+      if (inSale) { actions.push({ kind: "finish", i, rec, saleId: packedSale, how: "the pack sale deducted it" }); continue; }
+      if (packing) { waiting.push(i); continue; }
+      const stillSent = l && reservable(order, i, l) && l.pid === rec.pid && sizeKeyOf(l) === rec.sizeKey && l.source.locationId === rec.loc;
+      if (stillSent && nowMs - num(rec.releasedAt) < PACK_GRACE_MS) { waiting.push(i); continue; }
+      endHere(stillSent ? "pack did not land" : "not sent any more");
+      if (stillSent) reAsk.add(i);
+      continue;
+    }
+    if (rec.state !== "out") continue;
+
     if (inSale) {
+      // A pack without the release: a till that has not reloaded. Its own `sold` took the unit a second time.
+      if (!saleLines) { waiting.push(i); continue; }
       const li = saleLineFor(saleLines, i);
-      if (!saleLines) { waiting.push(i); continue; }   // the sale is not readable yet
-      if (li && li.onlineReserved && Number(li.onlineReserved.gen) === Number(rec.gen)) {
-        actions.push({ kind: "finish", i, rec, saleId: packedSale, how: "the pack sale did not deduct it" });
+      if (!li) { actions.push({ kind: "finish", i, rec, saleId: packedSale, how: "not on the pack sale" }); continue; }
+      const samePiece = li.productId === rec.pid && cellKey(li.size != null ? li.size : rec.size) === rec.sizeKey;
+      if (!samePiece) {
+        actions.push({ kind: "return", i, rec, why: "the pack sold another item", movementId: `online_reserve_return_${safe(id)}_${i}_g${num(rec.gen)}`,
+          reason: `website order ${ref}: the pack sold another item on this line, back to ${rec.loc}` });
         continue;
       }
-      // A sale from a till that has not reloaded: its own `sold` row deducted the unit again (or the line is not
-      // on the sale at all: nothing deducted it a second time).
-      if (!li) { actions.push({ kind: "finish", i, rec, saleId: packedSale, how: "not on the pack sale" }); continue; }
       const to = typeof li.deductFrom === "string" && li.deductFrom ? li.deductFrom : rec.loc;
-      const rid = soldRowId(packedSale, to, li.productId || rec.pid, cellKey(li.size != null ? li.size : rec.size));
-      if (!(rid in rows)) { needRows.push(rid); continue; }
+      const rid = soldRowId(packedSale, to, rec.pid, rec.sizeKey);
+      if (!ask(rid)) continue;
       const row = rows[rid];
       if (!row) { waiting.push(i); actions.push({ kind: "await_sold", i, rec, saleId: packedSale }); continue; }
       const used = allot.get(rid) || 0;
@@ -157,7 +182,7 @@ function planOrder({ order, recs = {}, saleLines = null, rows = {}, on = true })
       allot.set(rid, used + give);
       actions.push({ kind: "net", i, rec, to, qty: give, why: "pack", saleId: packedSale,
         movementId: `online_reserve_net_${safe(id)}_${i}_g${num(rec.gen)}`,
-        reason: `website order ${ref} shipped: the pack sale took it again, given back (reserved for online since it was sent)` });
+        reason: `website order ${ref} shipped from a till that had not reloaded: its sale took the unit again, given back` });
       continue;
     }
     // The packer marked the handed unit Damaged / Not here: its own movements wrote it off the source.
@@ -165,10 +190,13 @@ function planOrder({ order, recs = {}, saleLines = null, rows = {}, on = true })
     if (un) {
       const st = un.steps && un.steps.stock;
       if (un.state !== "committed" || !st || !st.state) { waiting.push(i); continue; }
-      const ids = Array.isArray(st.movements) ? st.movements.filter((m) => typeof m === "string") : Object.values(st.movements || {}).filter((m) => typeof m === "string");
-      const missing = ids.filter((m) => !(m in rows));
-      if (missing.length) { needRows.push(...missing); continue; }
-      const taken = ids.reduce((n, m) => n + takenAt(rows[m], rec.loc), 0);
+      // The POS writer stores { id, type, from, to, before, after } per movement (functions/onlineLineUnavailable.js);
+      // a bare id is read from the ledger.
+      const mvs = (Array.isArray(st.movements) ? st.movements : Object.values(st.movements || {})).filter((m) => m && (typeof m === "string" || typeof m === "object"));
+      const inline = mvs.filter((m) => typeof m === "object" && m.before && m.after);
+      const ids = mvs.map((m) => (typeof m === "string" ? m : !(m.before && m.after) && typeof m.id === "string" ? m.id : null)).filter(Boolean);
+      if (!ids.every(ask)) continue;
+      const taken = inline.reduce((n, m) => n + takenAt(m, rec.loc), 0) + ids.reduce((n, m) => n + takenAt(rows[m], rec.loc), 0);
       actions.push({ kind: "net", i, rec, to: rec.loc, qty: Math.min(num(rec.qty), taken), why: "unavailable", rid: un.rid || null,
         movementId: `online_reserve_net_${safe(id)}_${i}_g${num(rec.gen)}`,
         reason: `website order ${ref}: marked ${un.reason === "damaged" ? "damaged" : "not here"} at packing, the write-off took it again, given back` });
@@ -183,26 +211,50 @@ function planOrder({ order, recs = {}, saleLines = null, rows = {}, on = true })
     else if ((l.source || {}).locationId !== rec.loc) why = "line moved to another place";
     else if (RETURN_STATUSES.has(order.status)) why = `order ${order.status}`;
     else if (order.status === "packed" && !packedSale) why = "order packed without a sale";
-    if (why) actions.push({ kind: "return", i, rec, why, movementId: `online_reserve_return_${safe(id)}_${i}_g${num(rec.gen)}`,
+    if (!why) continue;
+    // The packing room's Put back (POS onlineKeepRoom) may already have booked this piece in where it went.
+    const keep = `keeproom_${safe(id)}_l${i}`;
+    if (!ask(keep)) continue;
+    // Put back found the shelf empty and booked the piece in at its destination (+1): that WAS the return. A put back
+    // that moved it from this shelf (transfer_in) took a unit the shelf no longer had, so the return still runs.
+    if (rows[keep] && rows[keep].type !== "transfer_in") { endHere(`put back from the packing room (${keep})`); continue; }
+    actions.push({ kind: "return", i, rec, why, movementId: `online_reserve_return_${safe(id)}_${i}_g${num(rec.gen)}`,
       reason: `website order ${ref}: ${why}, back to ${rec.loc}` });
   }
 
   // 2. Lines sent and not reserved yet.
-  if (on) {
+  if (on && !packing) {
     for (const [i, l] of linesOf(order)) {
       if (!reservable(order, i, l)) continue;
       const rec = recs[i];
       const hk = handKey(l);
-      if (rec && (rec.state === "out" || rec.state === "packed")) continue;
-      if (rec && rec.handKey === hk) continue;          // this hand-over was already reserved (and ended) or found short
+      if (rec && (rec.state === "out" || rec.state === "released" || rec.state === "reserving") && !reAsk.has(i)) continue;
+      if (rec && rec.handKey === hk && !reAsk.has(i)) continue;   // this hand-over was already reserved (and ended) or found short
       const gen = rec ? num(rec.gen) + 1 : 0;
       actions.push({ kind: "reserve", i, gen, handKey: hk, pid: l.pid, size: l.size == null ? "_" : String(l.size), sizeKey: sizeKeyOf(l),
-        loc: l.source.locationId, qty: num(l.qty), title: l.title || l.pid, ref,
+        loc: l.source.locationId, qty: num(l.qty), title: l.title || l.pid, ref, prevRec: rec ? { ...rec, prev: null } : null,
         movementId: `online_reserve_${safe(id)}_${i}_g${gen}`,
         reason: `website order ${ref} sent from ${l.source.locationId}: reserved for online until it ships` });
     }
   }
   return { actions, needRows: [...new Set(needRows)], waiting };
+}
+
+/**
+ * PURE. The Pack is about to sell this order (claim `saleId`): every unit out goes back on its shelf so the pack
+ * sale's own `sold` is the one deduction. → actions of kind "release".
+ */
+function planPackRelease({ order, recs = {}, saleId }) {
+  const id = order && order.id;
+  const ref = orderRef(order, id);
+  const out = [];
+  for (const [k, rec] of Object.entries(recs || {})) {
+    const i = Number(k);
+    if (!rec || rec.state !== "out" || !Number.isInteger(i)) continue;
+    out.push({ kind: "release", i, rec, saleId, movementId: `online_reserve_release_${safe(id)}_${i}_g${num(rec.gen)}`,
+      reason: `website order ${ref} packing: back on ${rec.loc}'s books for the pack sale to deduct` });
+  }
+  return out;
 }
 
 /** The movement for an action (applyMovementAdmin's shape), or null when nothing moves. */
@@ -216,6 +268,11 @@ function movementFor(orderId, a, nowIso) {
     return { ...base, type: "online_reserve_return", from: null, to: a.rec.loc, productId: a.rec.pid, size: a.rec.size, sizeKey: a.rec.sizeKey, qty: num(a.rec.qty),
       movementId: a.movementId, reason: a.reason, onlineReserve: { orderId: String(orderId), line: a.i, kind: "return", gen: num(a.rec.gen), why: a.why } };
   }
+  if (a.kind === "release") {
+    return { ...base, type: "online_reserve_return", from: null, to: a.rec.loc, productId: a.rec.pid, size: a.rec.size, sizeKey: a.rec.sizeKey, qty: num(a.rec.qty),
+      movementId: a.movementId, reason: a.reason, link: { ...base.link, saleId: a.saleId },
+      onlineReserve: { orderId: String(orderId), line: a.i, kind: "pack_release", gen: num(a.rec.gen) } };
+  }
   if (a.kind === "net" && a.qty > 0) {
     return { ...base, type: "online_reserve_net", from: null, to: a.to, productId: a.rec.pid, size: a.rec.size, sizeKey: a.rec.sizeKey, qty: a.qty,
       movementId: a.movementId, reason: a.reason, link: { ...base.link, ...(a.saleId ? { saleId: a.saleId } : {}) },
@@ -228,11 +285,11 @@ function movementFor(orderId, a, nowIso) {
 function overdueOf(entries, nowMs) {
   const out = [];
   for (const { orderId, i, rec } of entries) {
-    if (!rec || (rec.state !== "out" && rec.state !== "packed")) continue;
+    if (!rec || (rec.state !== "out" && rec.state !== "released")) continue;
     const age = nowMs - num(rec.at);
     if (num(rec.at) > 0 && age > OVERDUE_MS) out.push({ orderId: String(orderId), line: i, ref: rec.ref || String(orderId), title: rec.title || rec.pid, size: rec.size, loc: rec.loc, qty: num(rec.qty), at: num(rec.at), days: Math.floor(age / 86400e3) });
   }
   return out.sort((a, b) => a.at - b.at);
 }
 
-module.exports = { planOrder, movementFor, overdueOf, takenAt, handKey, reservable, soldRowId, cellKey, ACTOR, OVERDUE_MS, HOLDING };
+module.exports = { planOrder, planPackRelease, movementFor, PACK_GRACE_MS, overdueOf, takenAt, handKey, reservable, soldRowId, cellKey, ACTOR, OVERDUE_MS, HOLDING };

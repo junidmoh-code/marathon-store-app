@@ -774,7 +774,10 @@ simply reads the true shelf count.
 | Moment | What happens | Ledger (`/stock_movements`, cell `lastType` "adjustment") |
 |---|---|---|
 | line becomes `handed` (hub Mark as Sent, shop Handed over, Central Found) | the unit leaves that cell at once | `online_reserve` −qty `from` the cell, id `online_reserve_{orderId}_{i}_g{gen}` |
-| the order is packed with the line in its sale | finished: a sale. The POS pack line carries `onlineReserved: { gen }` and writes NO `sold` for it | none (a till that has not reloaded did write `sold`: `online_reserve_net` +what that row took, id `online_reserve_net_{orderId}_{i}_g{gen}`) |
+| the packer taps Pack | just before the sale, the POS calls `onlineReservePackRelease` (keyed to the pack claim's sale id): the unit goes back on its shelf, record `released`; the pack sale then deducts it with its ordinary `sold` row — one deduction in total, and every reader of `sold` (Clothing Sold, display rows, returns' proof) sees a normal sale | `online_reserve_return` +qty, `onlineReserve.kind` "pack_release", id `online_reserve_release_{orderId}_{i}_g{gen}`; then the sale's `sold:{saleId}:…` |
+| the pack sale has landed | finished: `sold`. Nothing goes back | none |
+| a pack released but never landed (refused, closed tab) | after 10 min, if still sent, it leaves the shelf again (new gen) | `online_reserve` again |
+| packed from a till that has not reloaded (no release) | its `sold` took the unit a second time | `online_reserve_net` +what that row took, id `online_reserve_net_{orderId}_{i}_g{gen}` |
 | line or order cancelled, credited (`resolved`), re-routed, swapped, rung by hand | back to the cell it came from | `online_reserve_return` +qty `to` the cell, id `online_reserve_return_{orderId}_{i}_g{gen}` |
 | packer marks the handed unit Damaged / Not here (POS `onlineLineUnavailable`) | its own movements write it off the source; that is given back so it leaves once | `online_reserve_net` +what those rows took |
 | 7 days out, neither shipped nor cancelled | **nothing moves** (no auto-return); listed for a person | — |
@@ -786,8 +789,8 @@ says `short`, and the Pack deducts that unit as it always did (never retried for
 Nodes (server-only, Admin SDK; no client rule):
 
 - `/online_reserved/{orderId}/{lineIndex}` = `{ pid, size, sizeKey, loc, qty, gen, handKey, title, ref, state, at, mvId,
-  endedAt?, endKind?, endWhy?, endMv?, netQty?, saleId? }`; `state` `out` (off the shelf, not shipped) · `sold` ·
-  `returned` · `short`.
+  endedAt?, endKind?, endWhy?, endMv?, netQty?, saleId? }`; `state` `reserving` (movement in flight; settled from the ledger next pass) · `out` (off the shelf, not shipped) ·
+  `released` (back for its pack sale) · `sold` · `returned` · `short`.
 - `/online_reserved_open/{orderId}` = `{ at, n, wait? }` — orders with a unit out.
 - `/online_reserved_overdue` = `{ at, n, items }` — out more than 7 days (refreshed hourly; Jamie's evening report lists it).
 - `/online_orders/{orderId}/reserveOut/{i}` = `{ pid, sizeKey, loc, qty, gen, at }` — present while the unit is out; read by
@@ -801,6 +804,7 @@ order; nothing needs to be subtracted from it.
 
 Functions (`functions/onlineReserve/`): `onlineReserveLine` (a line's `source/status` to or from `handed`),
 `onlineReserveOrder` (the order's `status`), `onlineReserveSweep` (every 5 min for orders waiting on a stock row; at :50
-each hour every open order, before the refill scan, and the overdue list). One order is worked by one invocation at a
+each hour every open order, before the refill scan, and the overdue list), `onlineReservePackRelease` (callable, the
+POS Pack; online-orders permission flag; refuses unless the order's `packClaim.saleId` matches). One order is worked by one invocation at a
 time (60 s lease at `/online_reserved_lock/{orderId}`). Switch: `/config/onlineOrders/reserveOnSent = { on: true }`; off
 stops new reservations only — open ones still finish.

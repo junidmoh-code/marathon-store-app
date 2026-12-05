@@ -5,7 +5,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { makeFakeDb, readAt } = require("./helpers/fake-rtdb.cjs");
-const { syncOrderReserve, refreshOverdue } = require("../onlineReserve/sync.cjs");
+const { syncOrderReserve, releaseForPack, refreshOverdue } = require("../onlineReserve/sync.cjs");
 const { planOrder, takenAt } = require("../lib/online-reserve.cjs");
 
 const T0 = Date.parse("2026-12-05T10:00:00Z");
@@ -66,19 +66,78 @@ test("two passes at the same moment (the lease) deduct once", async () => {
   assert.equal([a, b].filter((x) => x.skipped === "locked").length + [a, b].filter((x) => x.actions.length === 1).length >= 1, true);
 });
 
-test("ship, from a reloaded till: the pack sale did not deduct (onlineReserved) → finished, nothing goes back", async () => {
+// The POS Pack: claim, release (onlineReservePackRelease), then the ordinary sale deducts (its sold row), then packed.
+async function packWithRelease(db, { saleId, lines = [0], deducts = [["hub2", "dunk", "11C"]] }) {
+  await db.ref("online_orders/o1/packClaim").set({ saleId, by: "u", at: T0 });
+  const r = await releaseForPack(db, "o1", saleId, deps({ waitMs: 0 }));
+  for (const [loc, pid, sk] of deducts) {
+    const q = readAt(db.state.root, `stock/${loc}/${pid}/${sk}/qty`) || 0;
+    await db.ref().update({ [`stock/${loc}/${pid}/${sk}/qty`]: Math.max(0, q - 1), [`stock_movements/sold:${saleId}:${loc}:${pid}:${sk}`]: { type: "sold", from: loc, qty: 1, before: { [loc]: q }, after: { [loc]: Math.max(0, q - 1) } } });
+  }
+  const packedLines = Object.fromEntries(lines.map((i) => [i, true]));
+  const items = Object.fromEntries(lines.map((i, k) => [`L${k + 1}`, { productId: "dunk", size: "11C", qty: 1, deductFrom: "hub2", onlineLineIndex: i }]));
+  await db.ref().update({ "online_orders/o1/status": "packed", "online_orders/o1/packedLines": packedLines, "online_orders/o1/pack": { saleId, by: "u", at: T0 }, [`pos/sales/${saleId}/lineItems`]: items });
+  return r;
+}
+
+test("ship: the Pack puts the unit back, the pack sale deducts it as always → deducted once, nothing goes back after", async () => {
   const db = world({ lines: [dunk({ source: handed() })] });
   await syncOrderReserve(db, "o1", deps());
-  await db.ref().update({
-    "online_orders/o1/status": "packed", "online_orders/o1/packedLines": { 0: true }, "online_orders/o1/pack": { saleId: "S1", by: "u", at: T0 },
-    "pos/sales/S1/lineItems/L1": { productId: "dunk", size: "11C", qty: 1, deductFrom: "hub2", onlineLineIndex: 0, onlineReserved: { gen: 0 } },
-  });
-  const r = await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 60e3 }));
-  assert.deepEqual(r.actions.map((a) => a.kind), ["finish"]);
-  assert.equal(cell(db), 2, "deducted once, at sent");
+  assert.equal(cell(db), 2);
+  const r = await packWithRelease(db, { saleId: "S1" });
+  assert.deepEqual(r, { released: 1 });
+  assert.equal(rec(db, "o1", 0).state, "released");
+  assert.equal(readAt(db.state.root, "stock_movements/online_reserve_release_o1_0_g0/onlineReserve/kind"), "pack_release");
+  const s = await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 60e3 }));
+  assert.deepEqual(s.actions.map((a) => a.kind), ["finish"]);
+  assert.equal(cell(db), 2, "deducted once: at sent, then back for the sale, which took it");
   assert.equal(rec(db, "o1", 0).state, "sold");
   assert.equal(readAt(db.state.root, "online_orders/o1/reserveOut"), null);
   assert.equal(readAt(db.state.root, "online_reserved_open/o1"), null);
+  // the last pair at the hub: the sale's row has no shortfall (a later customer return credits in full)
+  const db2 = world({ hub: 1, lines: [dunk({ source: handed() })] });
+  await syncOrderReserve(db2, "o1", deps());
+  assert.equal(cell(db2), 0);
+  await packWithRelease(db2, { saleId: "S9" });
+  assert.equal(readAt(db2.state.root, "stock_movements/sold:S9:hub2:dunk:11C/before/hub2"), 1);
+  assert.equal(cell(db2), 0);
+});
+
+test("pack release is refused without this order's claim, and a second release releases nothing more", async () => {
+  const db = world({ lines: [dunk({ source: handed() })] });
+  await syncOrderReserve(db, "o1", deps());
+  assert.equal((await releaseForPack(db, "o1", "SX", deps({ waitMs: 0 }))).error, "no-claim");
+  await db.ref("online_orders/o1/packClaim").set({ saleId: "S1", by: "u", at: T0 });
+  await releaseForPack(db, "o1", "S1", deps({ waitMs: 0 }));
+  const again = await releaseForPack(db, "o1", "S1", deps({ waitMs: 0 }));
+  assert.equal(again.released, 0);
+  assert.equal(cell(db), 3);
+});
+
+test("released for a pack that never landed: after 10 minutes, still sent → taken off again (new reservation)", async () => {
+  const db = world({ lines: [dunk({ source: handed() })] });
+  await syncOrderReserve(db, "o1", deps());
+  await db.ref("online_orders/o1/packClaim").set({ saleId: "S1", by: "u", at: T0 });
+  await releaseForPack(db, "o1", "S1", deps({ waitMs: 0 }));
+  assert.equal(cell(db), 3);
+  await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 5 * 60e3 }));
+  assert.equal(cell(db), 3, "within the grace: waits for the pack");
+  await db.ref("online_orders/o1/packClaim").set(null); // the packer's pack was refused, claim given back
+  await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 11 * 60e3 }));
+  assert.equal(cell(db), 2);
+  assert.equal(rec(db, "o1", 0).state, "out");
+  assert.equal(rec(db, "o1", 0).gen, 1);
+});
+
+test("released, then the order cancelled before the sale: the unit is already back — nothing moves again", async () => {
+  const db = world({ lines: [dunk({ source: handed() })] });
+  await syncOrderReserve(db, "o1", deps());
+  await db.ref("online_orders/o1/packClaim").set({ saleId: "S1", by: "u", at: T0 });
+  await releaseForPack(db, "o1", "S1", deps({ waitMs: 0 }));
+  await db.ref().update({ "online_orders/o1/status": "cancelled", "online_orders/o1/lines/0/source/status": "cancelled", "online_orders/o1/packClaim": null });
+  await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 60e3 }));
+  assert.equal(cell(db), 3);
+  assert.equal(rec(db, "o1", 0).state, "returned");
 });
 
 test("ship, from a till that has not reloaded: its sold row took it again → given back exactly what it took", async () => {
@@ -153,21 +212,21 @@ test("one-line cancel: only that line's unit goes back; the other stays reserved
 });
 
 test("missing item: shipped without it (left out), then credited → its unit returns, nothing is lost", async () => {
-  const db = world({ lines: [dunk({ source: handed() }), dunk({ pid: "dunk", source: handed() })] });
+  const db = world({ lines: [dunk({ source: handed() }), dunk({ source: handed() })] });
   await syncOrderReserve(db, "o1", deps());
   assert.equal(cell(db), 1);
-  // Ship available items: line 1 left out of the parcel (still handed on paper)
-  await db.ref().update({
-    "online_orders/o1/status": "packed", "online_orders/o1/packedLines": { 0: true }, "online_orders/o1/leftOut": { 1: { at: T0, by: "u" } },
-    "online_orders/o1/pack": { saleId: "S5", by: "u", at: T0 },
-    "pos/sales/S5/lineItems/L1": { productId: "dunk", size: "11C", qty: 1, deductFrom: "hub2", onlineLineIndex: 0, onlineReserved: { gen: 0 } },
-  });
+  // Ship available items: line 1 left out of the parcel (still handed on paper). The release covers both out units;
+  // the sale deducts line 0 only; line 1 is then taken off again (still sent, not packed).
+  await db.ref("online_orders/o1/leftOut").set({ 1: { at: T0, by: "u" } });
+  await packWithRelease(db, { saleId: "S5", lines: [0] });
   await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 60e3 }));
   assert.equal(rec(db, "o1", 0).state, "sold");
-  assert.equal(rec(db, "o1", 1).state, "out", "the missing pair is still off the shelf while it is looked for");
+  await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 11 * 60e3 }));
+  assert.equal(rec(db, "o1", 1).state, "out", "the missing pair is off the shelf again while it is looked for");
+  assert.equal(cell(db), 1);
   // the customer is credited for it
   await db.ref("online_orders/o1/lines/1/source/status").set("resolved");
-  await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 120e3 }));
+  await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 12 * 60e3 }));
   assert.equal(rec(db, "o1", 1).state, "returned");
   assert.equal(cell(db), 2, "the shipped pair gone once; the credited pair back on the books");
 });
@@ -179,8 +238,7 @@ test("missing item marked Not here at packing: the write-off took it again → g
   await db.ref().update({
     "online_orders/o1/lines/0/source": { status: "unavailable" },
     "online_orders/o1/unavailableRequests/l0_dunk_11C": { rid: "l0_dunk_11C", lineIndex: 0, pid: "dunk", sizeKey: "11C", reason: "not_here", fromLoc: "hub2", at: T0 + 1000, state: "committed",
-      steps: { stock: { state: "done", movements: ["online_unavail_o1_l0_dunk_11C_g0_notfound"] } } },
-    "stock_movements/online_unavail_o1_l0_dunk_11C_g0_notfound": { type: "adjustment", from: "hub2", qty: 1, before: { hub2: 1 }, after: { hub2: 0 } },
+      steps: { stock: { state: "done", movements: [{ id: "online_unavail_o1_l0_dunk_11C_g0_notfound", type: "adjustment", from: "hub2", to: null, before: { hub2: 1 }, after: { hub2: 0 } }] } } },
     "stock/hub2/dunk/11C/qty": 0,
   });
   await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 60e3 }));
@@ -271,4 +329,60 @@ test("planOrder: a returned reservation is not re-reserved for the same hand-ove
   const { handKey } = require("../lib/online-reserve.cjs");
   const p = planOrder({ order, recs: { 0: { state: "returned", handKey: handKey(order.lines[0]), gen: 0 } } });
   assert.equal(p.actions.length, 0);
+});
+
+test("a crash after the reserve movement, before the record: settled from the ledger, never lost or doubled", async () => {
+  const db = world({ lines: [dunk({ source: handed() })] });
+  // the movement landed, the record says only "reserving"
+  await db.ref().update({
+    "online_reserved/o1/0": { pid: "dunk", size: "11C", sizeKey: "11C", loc: "hub2", qty: 1, gen: 0, state: "reserving", at: T0, mvId: "online_reserve_o1_0_g0" },
+    "stock_movements/online_reserve_o1_0_g0": { type: "online_reserve", from: "hub2", qty: 1, before: { hub2: 3 }, after: { hub2: 2 } },
+    "stock/hub2/dunk/11C/qty": 2,
+  });
+  await db.ref("online_orders/o1/lines/0/source/status").set("cancelled");
+  await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 1e3 }));
+  assert.equal(cell(db), 3, "the cancel returned the unit the crashed run took");
+  // and one that never landed is simply tried again
+  const db2 = world({ lines: [dunk({ source: handed() })] });
+  await db2.ref("online_reserved/o1/0").set({ pid: "dunk", size: "11C", sizeKey: "11C", loc: "hub2", qty: 1, gen: 0, state: "reserving", at: T0, mvId: "online_reserve_o1_0_g0" });
+  await syncOrderReserve(db2, "o1", deps({ nowMs: T0 + 1e3 }));
+  assert.equal(cell(db2), 2);
+  assert.equal(rec(db2, "o1", 0).state, "out");
+});
+
+test("cancelled after the packing room's Put back already booked the piece in: nothing is credited twice", async () => {
+  const db = world({ lines: [dunk({ source: handed() })] });
+  await syncOrderReserve(db, "o1", deps());
+  await db.ref().update({
+    "online_orders/o1/status": "cancelled", "online_orders/o1/lines/0/source/status": "cancelled",
+    "stock_movements/keeproom_o1_l0": { type: "adjustment", to: "marathon-pe", qty: 1, before: { "marathon-pe": 0 }, after: { "marathon-pe": 1 } },
+  });
+  await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 60e3 }));
+  assert.equal(cell(db), 2);
+  assert.equal(rec(db, "o1", 0).state, "returned");
+  assert.equal(readAt(db.state.root, "stock_movements/online_reserve_return_o1_0_g0"), null);
+});
+
+test("an old till sold ANOTHER item on the line: the reserved unit goes back to its shelf, nothing is netted", async () => {
+  const db = world({ lines: [dunk({ source: handed() })] });
+  await syncOrderReserve(db, "o1", deps());
+  await db.ref().update({
+    "online_orders/o1/status": "packed", "online_orders/o1/packedLines": { 0: true }, "online_orders/o1/pack": { saleId: "S7", by: "u", at: T0 },
+    "pos/sales/S7/lineItems/L1": { productId: "other", size: "9", qty: 1, deductFrom: "hub1", onlineLineIndex: 0 },
+  });
+  await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 60e3 }));
+  assert.equal(cell(db), 3);
+  assert.equal(rec(db, "o1", 0).state, "returned");
+});
+
+test("Put back that MOVED the piece from its shelf (transfer): the return still runs, so the shelf is not short", async () => {
+  const db = world({ lines: [dunk({ source: handed() })] });
+  await syncOrderReserve(db, "o1", deps());
+  await db.ref().update({
+    "online_orders/o1/status": "cancelled", "online_orders/o1/lines/0/source/status": "cancelled",
+    "stock_movements/keeproom_o1_l0": { type: "transfer_in", from: "hub2", to: "marathon-pe", qty: 1, before: { hub2: 2, "marathon-pe": 0 }, after: { hub2: 1, "marathon-pe": 1 } },
+    "stock/hub2/dunk/11C/qty": 1,
+  });
+  await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 60e3 }));
+  assert.equal(cell(db), 2, "3 − the piece now at Marathon PE");
 });
