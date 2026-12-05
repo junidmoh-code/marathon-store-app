@@ -8,7 +8,7 @@ import { readFileSync, readdirSync, writeFileSync, unlinkSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
 import { adminRequire } from "../adminRequire.mjs";
-import { mediaPushSig, resolveMediaList, storedMediaKey } from "../../src/components/shopify/publishShared.js";
+import { mediaPushSig, resolveMediaList, storedMediaKey, lazyPhotoItem } from "../../src/components/shopify/publishShared.js";
 import { mediaMutator } from "../../src/components/shopify/publishMutators.js";
 const require = adminRequire(import.meta.url);
 const admin = require("firebase-admin");
@@ -23,7 +23,16 @@ const rows = [];
 for (const pid of pids) {
   const photoUrl = (await db.ref(`products/${pid}/photoUrl`).once("value")).val();
   const [media, photos, state, liveState, desiredState, relistKeep] = await Promise.all(["media", "photos", "state", "liveState", "desiredState", "relistKeep"].map((k) => db.ref(`shopify_publish/${pid}/${k}`).once("value").then((s) => s.val())));
-  if (media == null && photos == null) { console.log("skip", pid, "no own list"); continue; }
+  if (media == null && photos == null) {
+    // LIVE product with no list of its own (old fashion): --create gives it a list holding ONLY the studio photo. The
+    // reconciler adds it, waits until it is READY on Shopify, and only then removes what it proves it attached before.
+    if (!process.argv.includes("--create") || !(state === "live" && liveState === "on" && desiredState === "on") || !photoUrl) { console.log("skip", pid, "no own list"); continue; }
+    const orig = (await db.ref(`products/${pid}/photoUrlOriginal`).once("value")).val();
+    if (!orig) { console.log("skip", pid, "no recorded original photo to roll back to"); continue; }
+    const st0 = lazyPhotoItem(photoUrl, "app");
+    rows.push({ pid, studioUrl: photoUrl, live: true, priorMedia: [lazyPhotoItem(orig, "record")], hadMedia: false, priorPhotos: null, setSig: mediaPushSig([st0]), priorSig: null, st: st0, create: true });
+    continue;
+  }
   const items = resolveMediaList({ media, photos }, null).items;
   const st = items.find((m) => m.type === "photo" && m.url === photoUrl);
   if (!st) { console.log("skip", pid, "studio photo not in the list - keeping current photos"); continue; }
@@ -47,8 +56,9 @@ for (const r of rows) {
   const res = await db.ref(`shopify_publish/${r.pid}`).transaction((cur) => {
     if (cur === null) return null;
     if (cur.relistKeep) { why = "relist pending"; return undefined; }
-    const items = resolveMediaList(cur, null).items;
-    const st = items.find((m) => m.type === "photo" && m.url === r.studioUrl);
+    const items = r.create ? [] : resolveMediaList(cur, null).items;
+    if (r.create && (cur.media != null || cur.photos != null)) { why = "a list appeared meanwhile"; return undefined; }
+    const st = r.create ? r.st : items.find((m) => m.type === "photo" && m.url === r.studioUrl);
     if (!st) { why = "studio photo no longer in the list"; return undefined; }
     const out = mediaMutator(cur, { media: [st], basisKey: storedMediaKey(cur) }, { now: Date.now() + offset, uid: "script:s12-photo-studio-only" });
     if (out.refusal) { why = out.refusal; return undefined; }
