@@ -431,3 +431,15 @@ test("crash with the cell stamped but no ledger row: replayed, then returned if 
   assert.equal(cell(db), 3);
   assert.equal(rec(db, "o1", 0).state, "returned");
 });
+
+test("overdue counts from when the unit was SENT (handKey), so a backfilled weeks-old hand-over is listed today", () => {
+  const { overdueOf } = require("../lib/online-reserve.cjs");
+  const now = Date.parse("2026-12-05T11:00:00Z");
+  const sent = now - 20 * 86400e3;
+  const rec = { state: "out", at: now - 60e3, handKey: `${sent}|0|p|9|hub1`, pid: "p", size: "9", loc: "hub1", qty: 1, ref: "#1" };
+  const fresh = { ...rec, handKey: `${now - 86400e3}|0|p|9|hub1` };
+  const iso = { ...rec, handKey: `${new Date(sent).toISOString()}|0|p|9|hub1` };
+  const none = { ...rec, handKey: undefined };
+  const out = overdueOf([{ orderId: "a", i: 0, rec }, { orderId: "b", i: 0, rec: fresh }, { orderId: "c", i: 0, rec: iso }, { orderId: "d", i: 0, rec: none }], now);
+  assert.deepEqual(out.map((x) => [x.orderId, x.days]), [["a", 20], ["c", 20]]);
+});
