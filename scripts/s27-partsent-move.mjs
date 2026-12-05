@@ -70,14 +70,15 @@ async function execute(planFile, rbFile) {
     const now = new Date().toISOString(), res = { id: l.id, name: l.name, size: l.size, remainder: l.remainder };
     try {
       const t2 = await db.ref(`refill_requests/${l.id}`).transaction((cur) => {
-        if (!cur || cur.status !== "open" || cur.picking || num(cur.qty) !== l.remainder) return undefined;
+        if (cur === null) return null; // first call runs on the empty local cache; the server value re-runs it
+        if (cur.status !== "open" || cur.picking || num(cur.qty) !== l.remainder) return undefined;
         return { ...cur, status: "closed", cancelReason: REASON, closeReason: REASON, resolvedAt: now, resolvedBy: ACTOR, movedTo: "hub2_path" };
       });
       const after = t2.snapshot.val();
       res.closed = t2.committed || (after && after.status === "closed" && after.resolvedBy === ACTOR);
       if (!res.closed) res.notClosed = after ? { status: after.status, picking: !!after.picking, qty: after.qty } : "missing";
       if (res.closed) {
-        const t3 = await db.ref(`refill_engine/open/marathon-pe/${l.productId}/${l.sizeKey}`).transaction((cur) => (cur && cur.refillId === l.id ? null : undefined));
+        const t3 = await db.ref(`refill_engine/open/marathon-pe/${l.productId}/${l.sizeKey}`).transaction((cur) => (cur == null || cur.refillId === l.id ? null : undefined));
         res.peLockReleased = t3.committed;
       }
     } catch (e) { res.error = String(e?.message || e).slice(0, 300); }
@@ -118,10 +119,10 @@ async function undo(rbFile) {
   const rb = JSON.parse(readFileSync(rbFile, "utf8"));
   for (const b of rb.before) {
     const r = rb.results.find((x) => x.id === b.id) || {};
-    if (r.closed) await db.ref(`refill_requests/${b.id}`).transaction((cur) => (cur && cur.status === "closed" && cur.resolvedBy === ACTOR ? b.row : undefined));
+    if (r.closed) await db.ref(`refill_requests/${b.id}`).transaction((cur) => (cur === null ? null : cur.status === "closed" && cur.resolvedBy === ACTOR ? b.row : undefined));
     if (r.peLockReleased && b.lockPe) await db.ref(b.lockPePath).transaction((cur) => (cur == null ? b.lockPe : undefined));
     const g = (rb.gaps || []).find((x) => x.id === b.id);
-    if (g && g.created && g.created.committed) await db.ref(`refill_requests/${g.created.refillId}`).transaction((cur) => (cur && cur.status === "open" ? { ...cur, status: "cancelled", cancelReason: "s27_partsent_move_undone", resolvedAt: new Date().toISOString() } : undefined));
+    if (g && g.created && g.created.committed) await db.ref(`refill_requests/${g.created.refillId}`).transaction((cur) => (cur === null ? null : cur.status === "open" ? { ...cur, status: "cancelled", cancelReason: "s27_partsent_move_undone", resolvedAt: new Date().toISOString() } : undefined));
     console.log(b.id, "undone");
   }
 }
