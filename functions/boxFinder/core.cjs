@@ -126,8 +126,9 @@ async function boxFind(db, data, uid, deps = {}) {
       // A changed photo is checked again.
       if (!c || c.photo !== url) {
         // Queued once per photo: a visit never re-queues a photo already waiting (the Mac mini would check it again).
-        const waiting = (await db.ref(`${ROOT}/photoQueue/${pid}/photo`).once("value")).val();
-        if (waiting !== url) await db.ref(`${ROOT}/photoQueue/${pid}`).set({ at: t, photo: url });
+        // A check that failed (left waiting over 10 minutes) is asked again with a new time.
+        const waiting = (await db.ref(`${ROOT}/photoQueue/${pid}`).once("value")).val();
+        if (!waiting || waiting.photo !== url || t - (Number(waiting.at) || 0) > 10 * 60_000) await db.ref(`${ROOT}/photoQueue/${pid}`).set({ at: t, photo: url });
         return;
       }
       if (c.plain !== true) return;
