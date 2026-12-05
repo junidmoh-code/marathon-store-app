@@ -1,16 +1,16 @@
-// The card's "refused on N different days" and the engine's threshold are ONE
-// number (Junid, 1 Nov 2026: four → two). The functions file is the source.
+// The card's "rejected N times in a row" and the engine's threshold are ONE
+// number (Junid, 5 Dec 2026: 3 rejects in a row, was 2 different days). The functions file is the source.
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
-import { REFUSAL_WRITEOFF_DAYS, digestStatusLine } from "./refusalWriteoffsCore";
+import { REFUSAL_WRITEOFF_REJECTS, digestStatusLine } from "./refusalWriteoffsCore";
 
 const require = createRequire(import.meta.url);
-const { MIN_DISTINCT_DAYS } = require("../../../functions/lib/refusal-writeoff.cjs");
+const { MIN_REJECTS } = require("../../../functions/lib/refusal-writeoff.cjs");
 
 describe("refusal write-off threshold", () => {
-  it("the card says what the engine does — two different days", () => {
-    expect(MIN_DISTINCT_DAYS).toBe(2);
-    expect(REFUSAL_WRITEOFF_DAYS).toBe(MIN_DISTINCT_DAYS);
+  it("the card says what the engine does — 3 rejects in a row", () => {
+    expect(MIN_REJECTS).toBe(3);
+    expect(REFUSAL_WRITEOFF_REJECTS).toBe(MIN_REJECTS);
   });
 
   const AT = Date.parse("2026-11-01T17:40:00.000Z");
