@@ -617,7 +617,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
           // The pause switches, as the server has them now; whether this account may flip them (Junid only).
           pause: res.pause && typeof res.pause === "object" ? { generation: res.pause.generation === true, posting: res.pause.posting === true } : dataRef.current.pause || null,
           canPause: res.canPause === true,
-          postAll: res.postAll || null, noStockPrice: res.noStockPrice || null, hidden: res.hidden || null, windowDays: res.windowDays || null,
+          postAll: res.postAll || null, noStockPrice: res.noStockPrice || null, hidden: res.hidden || null, windowDays: res.windowDays || null, receiveWindowDays: res.receiveWindowDays || null,
         };
         for (const [pid, e] of gone.current) next = withoutItem(next, pid, { group: e.group, toTab: e.toTab, fromTab: e.fromTab });
         setData(next);
@@ -1034,7 +1034,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
         )}
         {tab === "new" && data.windowDays && (
           <div data-testid="window-line" style={{ color: GRAY, fontSize: 11, marginBottom: 10 }}>
-            Uploaded in the last {data.windowDays} days (plus older items with a photo waiting for you), in stock, newest first{data.noStockPrice ? ` · ${data.noStockPrice[group] || 0} with no stock price` : ""}
+            Uploaded in the last {data.windowDays} days{data.receiveWindowDays ? `, or received at Central in the last ${data.receiveWindowDays} days` : ""} (plus older items with a photo waiting for you), in stock, newest first{data.noStockPrice ? ` · ${data.noStockPrice[group] || 0} with no stock price` : ""}
           </div>
         )}
         {tab === "approved" && (

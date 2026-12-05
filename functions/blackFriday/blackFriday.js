@@ -175,6 +175,8 @@ async function list(db, section = "main", nowMs = Date.now()) {
   }
   const v = core.viewSection(node, section, { postingPaused: paused === true, extraApproved, naSet, naRows, nowMs });
   await withPostedGroups(db, v, node.posted || {});
+  // The restock window (settings/restockWindowDays, default 40): the card's New Arrivals title says it.
+  v.restockWindowDays = await restockLib.readWindowDays(db, nowMs).catch(() => restockLib.DEFAULT_WINDOW_DAYS);
   return v;
 }
 
