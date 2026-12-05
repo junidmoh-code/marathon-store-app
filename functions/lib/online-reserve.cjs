@@ -160,8 +160,12 @@ function planOrder({ order, recs = {}, saleLines = null, rows = {}, on = true, n
           const rid = soldRowId(packedSale, to, li.productId || rec.pid, cellKey(li.size != null ? li.size : rec.size));
           if (!ask(rid)) continue;
           if (!rows[rid]) { waiting.push(i); actions.push({ kind: "await_sold", i, rec, saleId: packedSale }); continue; }
+          actions.push({ kind: "finish", i, rec, saleId: packedSale, how: "the pack sale deducted it" });
+          continue;
         }
-        actions.push({ kind: "finish", i, rec, saleId: packedSale, how: "the pack sale deducted it" });
+        // Packed, yet not on the sale: nothing deducted it. Back off the shelf (it was sent and is not in a sale).
+        actions.push({ kind: "end", i, rec, state: "returned", why: "packed but not on the pack sale" });
+        reAsk.add(i);
         continue;
       }
       if (packing) { waiting.push(i); continue; }

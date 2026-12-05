@@ -11,7 +11,7 @@ const { onValueWritten } = require("firebase-functions/v2/database");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
-const { syncOrderReserve, releaseForPack, refreshOverdue, OPEN } = require("./sync.cjs");
+const { syncOrderReserve, releaseForPack, refreshOverdue, OPEN, DIRTY } = require("./sync.cjs");
 
 const OPTS = { instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "256MiB", timeoutSeconds: 120, retry: false };
 const HOLDING = ["new", "picking", "ready", "needs_attention"];
@@ -59,6 +59,8 @@ exports.onlineReserveSweep = onSchedule({ schedule: "*/5 * * * *", timeZone: "Af
   const minute = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Johannesburg", minute: "2-digit" }).format(new Date()));
   const full = minute >= 50 && minute < 55;
   const ids = new Set(Object.entries(open).filter(([, v]) => full || (v && v.wait)).map(([k]) => k));
+  // Orders a trigger found busy (another pass held them): small node, cleared by the pass that works them.
+  for (const k of Object.keys((await db.ref(DIRTY).once("value")).val() || {})) ids.add(k);
   if (full) {
     for (const st of HOLDING) {
       const snap = await db.ref("online_orders").orderByChild("status").equalTo(st).once("value");

@@ -29,6 +29,7 @@ const OVERDUE = "online_reserved_overdue";
 const SWITCH = "config/onlineOrders/reserveOnSent";
 const DIRTY_PATHS = ["shopify_inventory_dirty", "shopify_inventory_dirty_concrete"]; // scripts/shopify/storeConfig.mjs storeNode
 const LEASE_MS = 150e3; // longer than the 120 s function timeout: a slow run is never taken over mid-way
+const DIRTY = "online_reserved_dirty";
 const HOLDING_STATUSES = new Set(["new", "picking", "ready", "needs_attention"]);
 const ACTIVE = new Set(["out", "released", "reserving"]);
 
@@ -188,7 +189,12 @@ async function syncOrderReserve(db, orderId, deps = {}) {
     const applied = [];
     let waiting = [];
     const on = deps.on != null ? deps.on : await switchOn(db);
-    for (let pass = 0; pass < 3; pass++) {
+    // A pass skipped while this lease was held leaves a dirty mark: cleared before reading, and if a new one lands
+    // during the run, the run goes round once more before letting go.
+    await db.ref(`${DIRTY}/${id}`).set(null);
+    for (let pass = 0; pass < 4; pass++) {
+      if (pass > 0 && applied.length === 0 && !(await read(db, `${DIRTY}/${id}`))) break;
+      if (pass > 0) await db.ref(`${DIRTY}/${id}`).set(null);
       const raw = await read(db, `${ORDERS}/${id}`);
       const recs = (await read(db, `${RECS}/${id}`)) || {};
       if (!raw) break;
@@ -205,7 +211,7 @@ async function syncOrderReserve(db, orderId, deps = {}) {
       }
       waiting = plan.waiting;
       const todo = plan.actions.filter((a) => a.kind !== "await_sold");
-      if (!todo.length) break;
+      if (!todo.length) { if (await read(db, `${DIRTY}/${id}`)) continue; break; }
       // An "end" then a "reserve" on the same line (a pack that never landed): the end first, the new reservation
       // remembers nothing it needs from the old record.
       for (const a of todo) {
@@ -218,7 +224,7 @@ async function syncOrderReserve(db, orderId, deps = {}) {
   });
   if (out.skipped) {
     // Another pass holds the order and may have read it before this change: ask the 5-minute sweep to look again.
-    await db.ref(`${OPEN}/${id}/wait`).set(true).catch(() => {});
+    await db.ref(`${DIRTY}/${id}`).set(nowMs).catch(() => {});
     return { skipped: out.skipped, actions: [], waiting: [] };
   }
   return out;
@@ -248,7 +254,7 @@ async function releaseForPack(db, orderId, saleId, deps = {}) {
       if (!r.ok) {
         // All or nothing: the pack will not go ahead, so whatever this call released goes off the shelf again now
         // (the planner re-reserves a released line at once when the claim is gone; the POS gives the claim back).
-        await writeOpenIndex(db, id, [], nowMs);
+        await writeOpenIndex(db, id, acts.slice(0, released).map((x) => x.i), nowMs);
         return { error: "release-refused", line: a.i, released };
       }
       released++;
@@ -275,4 +281,4 @@ async function refreshOverdue(db, nowMs = Date.now()) {
   return items;
 }
 
-module.exports = { syncOrderReserve, releaseForPack, refreshOverdue, switchOn, RECS, OPEN, OVERDUE, SWITCH };
+module.exports = { syncOrderReserve, releaseForPack, refreshOverdue, DIRTY, switchOn, RECS, OPEN, OVERDUE, SWITCH };

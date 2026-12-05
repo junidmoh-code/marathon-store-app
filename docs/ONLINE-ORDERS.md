@@ -791,7 +791,8 @@ Nodes (server-only, Admin SDK; no client rule):
 - `/online_reserved/{orderId}/{lineIndex}` = `{ pid, size, sizeKey, loc, qty, gen, handKey, title, ref, state, at, mvId,
   endedAt?, endKind?, endWhy?, endMv?, netQty?, saleId? }`; `state` `reserving` (movement in flight; settled from the ledger next pass) · `out` (off the shelf, not shipped) ·
   `released` (back for its pack sale) · `sold` · `returned` · `short`.
-- `/online_reserved_open/{orderId}` = `{ at, n, wait? }` — orders with a unit out.
+- `/online_reserved_open/{orderId}` = `{ at, n, wait? }` — orders with a unit out (`wait`: the 5-min sweep follows it; a sold row that never lands keeps it here until the overdue list shows it).
+- `/online_reserved_dirty/{orderId}` = ms — a trigger found the order busy; the 5-min sweep works it and clears it.
 - `/online_reserved_overdue` = `{ at, n, items }` — out more than 7 days (refreshed hourly; Jamie's evening report lists it).
 - `/online_orders/{orderId}/reserveOut/{i}` = `{ pid, sizeKey, loc, qty, gen, at }` — present while the unit is out; read by
   the POS Pack and by `holdRowsFor`.

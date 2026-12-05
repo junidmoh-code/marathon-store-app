@@ -415,7 +415,11 @@ test("a pass that finds the order busy asks the sweep to look again", async () =
   await db.ref("online_reserved_lock/o1").set({ token: "other", at: T0 });
   const r = await syncOrderReserve(db, "o1", deps());
   assert.equal(r.skipped, "locked");
-  assert.equal(readAt(db.state.root, "online_reserved_open/o1/wait"), true);
+  assert.ok(readAt(db.state.root, "online_reserved_dirty/o1"), "marked for the sweep");
+  await db.ref("online_reserved_lock/o1").set(null);
+  await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 1e3 }));
+  assert.equal(readAt(db.state.root, "online_reserved_dirty/o1"), null, "cleared by the pass that worked it");
+  assert.equal(cell(db), 2);
 });
 
 test("crash with the cell stamped but no ledger row: replayed, then returned if the line was cancelled — never lost", async () => {
