@@ -176,9 +176,11 @@ export function warehouseTabKeys(network, hub) {
   if (hub === TRIAL_HUB) return ["queue"];
   const l = locationOf(network, hub);
   if (!l || l.type !== "hub" || l.id !== hub) return [];
-  return crHubIds(network).includes(hub)
+  const base = crHubIds(network).includes(hub)
     ? ["queue", "clothing", "refills", "layby"]
     : ["queue", "refills", "layby"];
+  // Hub 3 answers Hub 1 / Hub 2's sneaker asks on its own tab (Junid, 5 Dec 2026).
+  return hub === "hub3" ? [...base, "marathon"] : base;
 }
 
 // Shops grouped by section, filtered to the viewer. [{ section, name, items: [{ id, label, live }] }]

@@ -116,8 +116,12 @@ export const isFirstBatchShopLeg = (r, network) => !!r && r.createdFrom?.firstBa
 // Concrete's clothing is refilled straight from Central, so Central picks it
 // from that shop's tab). Marathon's engine shop rows come from Hub 2: unlisted.
 export const isCentralShopEngineRow = (r) => !!r && r.createdFrom?.engine === true && r.createdFrom?.source === "central";
+// A HUB 3 → HUB 1 / HUB 2 sneaker row (Junid, 5 Dec 2026; functions/lib/hub3-pull.cjs)
+// is Hub 3's work, answered from Hub 3's own order-management tab — never on
+// Central's pick list, whose Fulfil moves stock out of Central.
+export const isHub3PullRow = (r) => !!r && r.createdFrom?.via === "hub3_pull";
 export const sourceQueueLists = (r, shopLocs) =>
-  !!r && r.status === "open" && !!r.productId
+  !!r && r.status === "open" && !!r.productId && !isHub3PullRow(r)
   && (shopLocs && (typeof shopLocs.has === "function" ? shopLocs.has(r.requestingLocation) : shopLocs.includes?.(r.requestingLocation)) ? (isFirstBatchShopLeg(r) || isCentralShopEngineRow(r)) : true);
 // The badge counts what the list shows, minus shadow rows (listed as previews,
 // never counted as work).

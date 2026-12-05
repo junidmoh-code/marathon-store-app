@@ -1087,6 +1087,18 @@ function computeRefillPlan(snapshot) {
       }
       continue;
     }
+    // A HUB 3 → HUB 1 / HUB 2 sneaker row (lib/hub3-pull.cjs, Junid 5 Dec 2026)
+    // has no lock: it is inbound at its hub and spoken for at Hub 3, exactly
+    // like a Hub 3 Solve's first batch above, so neither Central nor Hub 3's
+    // own legs ask or promise a second time beside it.
+    if (r.createdFrom?.via === "hub3_pull") {
+      if (nowMs - Date.parse(r.createdAt || 0) <= (num(config?.staleIntentHours) || 48) * 3600e3) {
+        const q = Math.max(num(r.qty) || 1, 1);
+        bump(inbound, `${r.requestingLocation}|${r.productId}|${encodeSizeKey(r.size)}`, q);
+        bump(sourceReserved, `hub3|${r.productId}|${encodeSizeKey(r.size)}`, q);
+      }
+      continue;
+    }
     if (!forbiddenShopSource({ dest: r.requestingLocation, source: src, routes, locations, routing })) continue;
     const sk = encodeSizeKey(r.size);
     locklessShopCentral.push([id, r, sk]);   // judged below whatever its age
@@ -2657,6 +2669,7 @@ function computeRefillPlan(snapshot) {
   //                      (upstream holds the size by construction); a row with
   //                      one of these is a defect worth reading
   const shortNotRequested = [];
+  const hub3PullCandidates = [];
   {
     const keysOf = (list) => {
       const out = new Set();
@@ -2684,6 +2697,17 @@ function computeRefillPlan(snapshot) {
         hub, hubHas, upstream: up, upHas,
         reason: computedKeys.has(k) ? "throttled" : (parkReason.get(k) || "unclassified"),
       });
+    }
+    // HUB 3 PULL CANDIDATES (lib/hub3-pull.cjs, Junid 5 Dec 2026): Hub 1 / Hub 2
+    // cells at their ask point (past the reorder-point gate, the engine's own
+    // target) with nothing inbound and no intent computed this scan. Output
+    // only: nothing in this plan reads it. The scan hands it to the Hub 3 leg.
+    for (const b of belowTarget) {
+      if (b.loc !== "hub1" && b.loc !== "hub2") continue;
+      if (b.inbound > 0 || !(b.deficit > 0)) continue;
+      const sk = encodeSizeKey(b.size);
+      if (computedKeys.has(`${b.loc}|${b.pid}|${sk}`)) continue;
+      hub3PullCandidates.push({ dest: b.loc, pid: b.pid, size: b.size, sizeKey: sk, have: avail(b.have), target: b.target, deficit: b.deficit });
     }
     shortNotRequested.sort((a, b) => a.reason.localeCompare(b.reason) || a.loc.localeCompare(b.loc)
       || String(a.pid).localeCompare(String(b.pid)) || String(a.size).localeCompare(String(b.size)));
@@ -3240,6 +3264,8 @@ function computeRefillPlan(snapshot) {
     // Lock-less open requests whose destination cell already holds what they
     // asked for. Applied by its own loop (status write only, no lock touch).
     satisfiedClosures,
+    // Hub 1 / Hub 2 cells the Hub 3 sneaker leg may serve (uncapped; see above).
+    hub3PullCandidates,
     resizes,
     streakOps,
     retryOps,

@@ -1,0 +1,39 @@
+// ─── HUB 3 TAB — the pure half (Junid, 5 Dec 2026) ───────────────────────────
+// Hub 1 / Hub 2 pull sneakers from Hub 3 (functions/lib/hub3-pull.cjs). The
+// scan mirrors every open Hub 3 row at /refill_engine/hub3Pull/open; this
+// groups them into one card per (product, destination hub) and turns a card's
+// per-size choices into the lines hub3PullSend takes.
+
+const sizeNum = (s) => { const n = parseFloat(String(s).replace(/[^0-9.]/g, "")); return Number.isFinite(n) ? n : 999; };
+
+// mirror: { requestId: { dest, productId, size, qty, step, createdAt } }
+// hidden: Set of request ids this phone already answered (optimistic).
+export function groupHub3Cards(mirror, hidden = new Set()) {
+  const byKey = new Map();
+  for (const [id, e] of Object.entries(mirror || {})) {
+    if (!e || !e.productId || (e.dest !== "hub1" && e.dest !== "hub2") || hidden.has(id)) continue;
+    const key = `${e.productId}|${e.dest}`;
+    if (!byKey.has(key)) byKey.set(key, { key, productId: e.productId, dest: e.dest, lines: [], createdAt: e.createdAt || "" });
+    const card = byKey.get(key);
+    card.lines.push({ requestId: id, size: e.size == null ? "" : String(e.size), qty: Math.max(Math.floor(Number(e.qty) || 0), 1), step: e.step || null });
+    if ((e.createdAt || "") < card.createdAt) card.createdAt = e.createdAt || "";
+  }
+  const cards = [...byKey.values()];
+  for (const c of cards) c.lines.sort((a, b) => sizeNum(a.size) - sizeNum(b.size) || a.size.localeCompare(b.size));
+  // Oldest ask first — the one waiting longest is the one to answer.
+  return cards.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.key.localeCompare(b.key));
+}
+
+// The starting choice for a card: send the full amount asked of every size.
+export const initialChoice = (card) => Object.fromEntries(card.lines.map((l) => [l.requestId, l.qty]));
+
+// +/- within 0..asked. 0 is "reject this size".
+export function stepChoice(choice, line, delta) {
+  const cur = Number.isFinite(choice[line.requestId]) ? choice[line.requestId] : line.qty;
+  return { ...choice, [line.requestId]: Math.max(0, Math.min(line.qty, cur + delta)) };
+}
+
+// The lines for hub3PullSend — every size of the card is answered, 0 = reject.
+export const sendLines = (card, choice) => card.lines.map((l) => ({ requestId: l.requestId, send: Math.max(0, Math.min(l.qty, Number.isFinite(choice[l.requestId]) ? choice[l.requestId] : l.qty)) }));
+
+export const DEST_LABEL = { hub1: "Hub 1", hub2: "Hub 2" };

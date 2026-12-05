@@ -198,7 +198,7 @@ describe("the warehouse hub picker and the persisted hub", () => {
     const all = ["queue", "clothing", "refills", "layby"];
     expect(warehouseTabKeys(NET, "hub1")).toEqual(["queue", "refills", "layby"]);       // sneakers-only: no CR Orders
     expect(warehouseTabKeys(NET, "hub2")).toEqual(all);
-    expect(warehouseTabKeys(NET, "hub3")).toEqual(all);
+    expect(warehouseTabKeys(NET, "hub3")).toEqual([...all, "marathon"]);                // + Hub 1 / Hub 2 sneaker asks (5 Dec 2026)
     expect(warehouseTabKeys(NET, "concrete-stockroom")).toEqual([]);                     // removed 8 Oct 2026
     expect(warehouseTabKeys(NET, TRIAL_HUB)).toEqual(["queue"]);
     for (const bad of ["marathon-pe", "central", "hub9", "Hub 3", "", null, undefined]) expect(warehouseTabKeys(NET, bad)).toEqual([]);
