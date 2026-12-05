@@ -67,6 +67,14 @@ describe("hasUnsavedInput", () => {
     noteEdited(el({ type: "file", value: "", files: [{}] }));
     expect(hasUnsavedInput()).toBe(true);
   });
+  it("a changed picker (<select>) is not typing", () => {
+    noteEdited({ tagName: "SELECT", value: "central", isConnected: true });
+    expect(hasUnsavedInput()).toBe(false);
+  });
+  it("contenteditable text counts", () => {
+    noteEdited({ tagName: "DIV", isContentEditable: true, textContent: "note", isConnected: true });
+    expect(hasUnsavedInput()).toBe(true);
+  });
   it("textareas count, non-form elements are ignored", () => {
     noteEdited({ tagName: "DIV", value: "x", isConnected: true });
     expect(hasUnsavedInput()).toBe(false);

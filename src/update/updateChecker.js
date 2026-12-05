@@ -5,7 +5,8 @@
 // pill via subscribers.
 //
 // ── WHEN A NEW BUILD IS TAKEN (Junid, 27 Nov 2026) ──────────────────────────
-// Never under somebody, and never because they looked away. Only:
+// Never under somebody. (Since 5 Dec 2026 also at a SAFE MOMENT during the
+// day — see the section below; the rest of this list still holds.) Only:
 //   - on the next cold start (index.html is served no-cache, so any fresh
 //     load is the new build),
 //   - on a tap of the pill (applyUpdate),
@@ -221,14 +222,18 @@ const NOT_TYPING = new Set(["checkbox", "radio", "range", "button", "submit", "r
 const edited = new Set();
 export function noteEdited(el) {
   if (!el || typeof el !== "object") return;
+  if (el.isContentEditable) { edited.add(el); return; }
   const tag = String(el.tagName || "").toUpperCase();
-  if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") return;
+  // A <select> always holds a value — a changed picker (a location, a filter)
+  // is a choice on screen, not typing a reload would throw away.
+  if (tag !== "INPUT" && tag !== "TEXTAREA") return;
   if (tag === "INPUT" && NOT_TYPING.has(String(el.type || "").toLowerCase())) return;
   edited.add(el);
 }
 export function hasUnsavedInput() {
   for (const el of edited) {
     if (!el.isConnected) { edited.delete(el); continue; }
+    if (el.isContentEditable) { if (String(el.textContent || "").trim() !== "") return true; continue; }
     const tag = String(el.tagName || "").toUpperCase();
     if (tag === "INPUT" && String(el.type || "").toLowerCase() === "file") {
       if (el.files && el.files.length) return true;
@@ -311,6 +316,9 @@ function maybeAutoReload() {
 function maybeSafeReload() {
   if (typeof document === "undefined") return false;
   const visible = document.visibilityState === "visible";
+  // Back in front, but the visibilitychange that marks the return has not run
+  // yet (a resumed iOS timer can fire first): this is someone arriving.
+  if (visible && hiddenAt !== null) return false;
   if (!shouldReloadAtSafeMoment({
     updateAvailable,
     busy: isUpdateBusy(),
@@ -330,7 +338,7 @@ function maybeSafeReload() {
 function reloadOnReturn(away) {
   if (!shouldReloadOnReturn({
     updateAvailable,
-    busy: isUpdateBusy(),
+    busy: isUpdateBusy() || hasUnsavedInput(),
     tvRoute: isTvScreen(),
     buildAgeMs: fetchedBuiltAt === null ? 0 : Date.now() - fetchedBuiltAt,
     hiddenMs: away,
@@ -408,6 +416,9 @@ export function startUpdateChecker() {
     if (document.visibilityState === "hidden") { if (hiddenAt === null) hiddenAt = Date.now(); return; }
     const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
     hiddenAt = null;
+    // Coming back is activity: someone just unlocked the phone or switched
+    // back, and is reading. The idle clock starts again (Sonnet review, #1106).
+    lastActivity = Date.now();
     if (reloadOnReturn(away)) return;
     // The build may only be discovered by this check (a phone asleep since the
     // deploy): ask again once it has answered (CodeRabbit, #1019) — but only

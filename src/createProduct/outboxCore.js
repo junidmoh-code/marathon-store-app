@@ -51,6 +51,11 @@ export function classifySendError(err) {
 // lands last. Follow-ups (the uploads) therefore run one draft at a time,
 // oldest first; createProduct calls are tiny and are never held behind them.
 export const FOLLOW_UP_CONCURRENCY = 1;
+// A follow-up that has not finished in this long is treated as a failed try
+// (its late answer is ignored) so one stuck upload cannot hold every other
+// photo, and the auto reload, for ever. The uploads also give up by
+// themselves after STALL_MS without progress (outboxBrowser.js).
+export const FOLLOW_UP_TIMEOUT_MS = 20 * 60 * 1000;
 
 /** Drafts whose photo has not reached the server yet (the "N photos uploading" counter). */
 export function photosPending(drafts) {
@@ -64,13 +69,14 @@ export function photosPending(drafts) {
 export function createOutbox({
   store, send, followUp = null, newProductId, now = () => Date.now(),
   setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout, backoff = BACKOFF_MS, onFeatureMissing = null,
-  followConcurrency = FOLLOW_UP_CONCURRENCY,
+  followConcurrency = FOLLOW_UP_CONCURRENCY, followTimeoutMs = FOLLOW_UP_TIMEOUT_MS,
 }) {
   let uid = null;
   let drafts = [];                       // this user's, oldest first
   let snapshot = Object.freeze([]);
   const listeners = new Set();
-  const busy = new Set();
+  const busy = new Map();                // key -> the run token of the try on the wire
+  let runSeq = 0;
   let timer = null;
   let generation = 0;                    // bumps on stop(): a result from before a sign-out is ignored
 
@@ -79,7 +85,7 @@ export function createOutbox({
     for (const l of listeners) { try { l(); } catch { /* a listener must never stop the outbox */ } }
   };
   const persist = async (d) => {
-    try { await store.put(d); if (d.unsaved) { d.unsaved = false; publish(); } }
+    try { await store.put(d); const was = d.onDisk; d.onDisk = true; if (d.unsaved || !was) { d.unsaved = false; publish(); } }
     catch (err) { if (!d.unsaved) { d.unsaved = true; publish(); } console.warn("add-product outbox: could not write the draft to this device:", err); }
   };
   const find = (key) => drafts.find((d) => d.key === key) || null;
@@ -105,13 +111,14 @@ export function createOutbox({
     timer = setTimeoutFn(() => { timer = null; pump(); }, Math.max(0, soonest - t));
   }
 
-  async function runSend(d, gen) {
+  async function runSend(d, gen, token) {
+    const stale = () => gen !== generation || busy.get(d.key) !== token;
     try {
       const result = await send(d.payload, d.uid);
-      if (gen !== generation) return;
+      if (stale()) return;
       d.status = CREATED; d.result = result; d.error = null; d.attempts = 0; d.nextAt = 0; d.createdAt = now();
     } catch (err) {
-      if (gen !== generation) return;
+      if (stale()) return;
       const kind = classifySendError(err);
       if (kind === "new-id") {
         // Two devices picked the same id. Nothing was written: same key, new id.
@@ -130,21 +137,27 @@ export function createOutbox({
     await persist(d);
   }
 
-  async function runFollowUp(d, gen) {
+  async function runFollowUp(d, gen, token) {
+    const stale = () => gen !== generation || busy.get(d.key) !== token;
+    let watchdog = null;
     try {
       // checkpoint: a finished step (the photo is up, the source shot is up)
       // is written to the device at once, so a reload or a closed app halfway
       // through never sends a finished upload again.
-      const out = followUp ? await followUp(d, { checkpoint: () => (gen === generation ? persist(d) : Promise.resolve()) }) : null;
-      if (gen !== generation) return;
+      const run = followUp ? followUp(d, { checkpoint: () => (stale() ? Promise.resolve() : persist(d)) }) : Promise.resolve(null);
+      const timeout = new Promise((_, reject) => { watchdog = setTimeoutFn(() => reject(new Error("The photo upload stalled. It will be tried again.")), followTimeoutMs); });
+      const out = await Promise.race([run, timeout]);
+      if (stale()) return;
       d.status = DONE; d.doneAt = now(); d.followError = null; d.notes = (out && out.notes) || [];
       // The big attachments have been delivered: do not keep them on the phone.
       d.extras = null;
     } catch (err) {
-      if (gen !== generation) return;
+      if (stale()) return;
       d.followAttempts = (d.followAttempts || 0) + 1;
       d.nextAt = now() + waitFor(d.followAttempts);
       d.followError = String((err && err.message) || err);
+    } finally {
+      if (watchdog) clearTimeoutFn(watchdog);
     }
     await persist(d);
   }
@@ -167,9 +180,14 @@ export function createOutbox({
         if (following >= followConcurrency) continue;
         following += 1;
       }
-      busy.add(d.key);
+      // A token per try: a try from before a sign-out/sign-in (stop() then
+      // start()) can still finish later, and must neither clear the NEW try's
+      // busy mark nor write its own result over it (Sonnet review, #1106).
+      const token = ++runSeq;
+      busy.set(d.key, token);
       d.sending = true;
-      work.push((d.status === QUEUED ? runSend(d, gen) : runFollowUp(d, gen)).finally(() => {
+      work.push((d.status === QUEUED ? runSend(d, gen, token) : runFollowUp(d, gen, token)).finally(() => {
+        if (busy.get(d.key) !== token) return;
         busy.delete(d.key); d.sending = false;
         if (gen === generation) { publish(); pump(); }
       }));
@@ -191,7 +209,7 @@ export function createOutbox({
       try { stored = await store.list(forUid); } catch (err) { console.warn("add-product outbox: could not read this device's drafts:", err); }
       if (gen !== generation) return;
       const have = new Set(drafts.map((d) => d.key));
-      drafts = [...stored.filter((d) => !have.has(d.key)).map((d) => ({ ...d, sending: false, nextAt: 0 })), ...drafts.filter((d) => d.uid === forUid)]
+      drafts = [...stored.filter((d) => !have.has(d.key)).map((d) => ({ ...d, sending: false, nextAt: 0, onDisk: true })), ...drafts.filter((d) => d.uid === forUid)]
         .sort((a, b) => (a.acceptedAt || 0) - (b.acceptedAt || 0));
       publish();
       pump();
@@ -210,7 +228,9 @@ export function createOutbox({
      */
     accept({ key, payload, extras = null, name }) {
       if (!uid) throw new Error("The outbox has no signed-in user.");
-      const d = { key, uid, payload, extras, name, status: QUEUED, attempts: 0, nextAt: 0, acceptedAt: now(), unsaved: false, sending: false };
+      // onDisk: false until the device has stored it — a reload before then
+      // would lose it, so the update checker waits (holdsReload).
+      const d = { key, uid, payload, extras, name, status: QUEUED, attempts: 0, nextAt: 0, acceptedAt: now(), unsaved: false, onDisk: false, sending: false };
       drafts = [...drafts, d];
       publish();
       const persisted = persist(d);
@@ -252,7 +272,7 @@ export function createOutbox({
      * Drafts safely on disk survive a reload and resume by themselves.
      */
     holdsReload() {
-      return drafts.some((d) => d.status !== DONE && (d.unsaved || busy.has(d.key)));
+      return drafts.some((d) => d.status !== DONE && (d.unsaved || !d.onDisk || busy.has(d.key)));
     },
     _pump: pump,
   };

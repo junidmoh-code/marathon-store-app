@@ -6,7 +6,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createOutbox, classifySendError, photosPending, QUEUED, CREATED, DONE, REJECTED, BACKOFF_MS, DONE_LINGER_MS } from "./outboxCore";
 import { createDraftStore, createMemoryDraftStore } from "./draftStore";
-import { runFollowUps } from "./followUps";
+import { runFollowUps, isOwnPhotoUrl } from "./followUps";
 
 const err = (code, message = code, details) => Object.assign(new Error(message), { code: `functions/${code}`, details });
 const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); await new Promise((r) => setImmediate(r)); for (let i = 0; i < 30; i++) await Promise.resolve(); };
@@ -451,5 +451,108 @@ describe("instant save: the photo queue", () => {
     expect(followUp).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledTimes(1);     // the product was made once
     expect(second.box.getSnapshot()[0].status).toBe(DONE);
+  });
+});
+
+describe("review fixes (#1106)", () => {
+  const REAL = "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/products%2Fp1%2Fphoto.jpg?alt=media&token=abc";
+  it("recognises this product's own photo file, whatever its token", () => {
+    expect(isOwnPhotoUrl(REAL, "p1")).toBe(true);
+    expect(isOwnPhotoUrl(REAL, "p2")).toBe(false);
+    expect(isOwnPhotoUrl("https://firebasestorage.googleapis.com/v0/b/x/o/products%2Fp1%2Fstudio.jpg?alt=media", "p1")).toBe(false);
+    expect(isOwnPhotoUrl(null, "p1")).toBe(false);
+  });
+
+  it("a placed photo whose checkpoint never reached the disk is carried on from, not given up", async () => {
+    const rec = { photoUrl: REAL };
+    const d = {
+      uploadPhoto: vi.fn(async (path) => `https://x/${path}`), writeThumb: vi.fn(async () => ({ ok: true })),
+      uploadMaster: vi.fn(async () => ({ record: (u) => ({ for: u }) })), extractColours: vi.fn(async () => null),
+      readPhotoUrl: vi.fn(async () => rec.photoUrl), patchProduct: vi.fn(async (pid, p) => { Object.assign(rec, p); }),
+      answerSibling: vi.fn(), recordLabelCodes: vi.fn(), nowMs: () => 42,
+    };
+    const dr = { key: "k", result: RESULT, extras: { form: { photoBlob: new Blob(["x"]), photoSourceBlob: new Blob(["y"]), photoMasterFile: new Blob(["z"]) } } };
+    const out = await runFollowUps(dr, d);
+    expect(out.notes).toEqual([]);
+    expect(d.uploadPhoto.mock.calls.map((c) => c[0])).toEqual(["products/p1/source_photo.jpg"]);   // the app photo is not sent again
+    expect(d.writeThumb).toHaveBeenCalled();
+    expect(rec.photoMaster).toEqual({ for: REAL });
+  });
+
+  it("a re-shoot during the upload gets no thumbnail or master from the old photo", async () => {
+    const rec = {};
+    const d = {
+      uploadPhoto: vi.fn(async (path) => `https://x/${path}`), writeThumb: vi.fn(async () => ({ ok: true })),
+      uploadMaster: vi.fn(async () => ({ record: (u) => ({ for: u }) })), extractColours: vi.fn(async () => null),
+      readPhotoUrl: vi.fn(async () => rec.photoUrl || null),
+      patchProduct: vi.fn(async (pid, p) => { Object.assign(rec, p); if (p.photoUrl) rec.photoUrl = "https://x/reshoot.jpg"; }),   // someone re-shoots right after
+      answerSibling: vi.fn(), recordLabelCodes: vi.fn(), nowMs: () => 42,
+    };
+    const dr = { key: "k", result: RESULT, extras: { form: { photoBlob: new Blob(["x"]), photoMasterFile: new Blob(["z"]) } } };
+    await runFollowUps(dr, d);
+    expect(d.writeThumb).not.toHaveBeenCalled();
+    expect(d.patchProduct).toHaveBeenCalledTimes(1);
+    expect(rec.photoMaster).toBeUndefined();
+  });
+
+  it("a master that does not upload is said, and the product still finishes", async () => {
+    const d = {
+      uploadPhoto: vi.fn(async (path) => `https://x/${path}`), writeThumb: vi.fn(async () => ({ ok: true })),
+      uploadMaster: vi.fn(async () => null), extractColours: vi.fn(async () => null),
+      readPhotoUrl: vi.fn(async () => null), patchProduct: vi.fn(async () => {}), answerSibling: vi.fn(), recordLabelCodes: vi.fn(), nowMs: () => 42,
+    };
+    d.readPhotoUrl.mockImplementation(async () => (d.patchProduct.mock.calls.length ? "https://x/products/p1/photo.jpg" : null));
+    const out = await runFollowUps({ key: "k", result: RESULT, extras: { form: { photoBlob: new Blob(["x"]), photoMasterFile: new Blob(["z"]) } } }, d);
+    expect(out.notes.join(" ")).toMatch(/Photo Replacement/);
+  });
+
+  it("a try from before a sign-out cannot clear the new try's mark (no double upload)", async () => {
+    const store = createMemoryDraftStore();
+    const runs = [];
+    const followUp = vi.fn(() => new Promise((resolve) => runs.push(resolve)));
+    const { box } = rig({ store, send: async (p) => ({ ...RESULT, productId: p.productId }), followUp });
+    await box.start("u1");
+    const dr = draft(1); dr.extras.form.photoBlob = new Blob(["x"]);
+    await box.accept(dr).persisted;
+    await flush();
+    expect(followUp).toHaveBeenCalledTimes(1);
+    box.stop();
+    await box.start("u1");
+    await flush();
+    expect(followUp).toHaveBeenCalledTimes(2);       // the new session's try
+    runs[0]({ notes: [] });                            // the OLD try finishes late
+    await flush();
+    expect(box.holdsReload()).toBe(true);             // the new try still holds the line
+    expect(followUp).toHaveBeenCalledTimes(2);        // and nothing started a third
+    runs[1]({ notes: [] });
+    await flush();
+    expect(box.getSnapshot()[0].status).toBe(DONE);
+  });
+
+  it("a stuck upload is given up after the watchdog and tried again", async () => {
+    let n = 0;
+    const followUp = vi.fn(() => (++n === 1 ? new Promise(() => {}) : Promise.resolve({ notes: [] })));
+    const { box, advance } = rig({ send: async (p) => ({ ...RESULT, productId: p.productId }), followUp });
+    await box.start("u1");
+    const dr = draft(1); dr.extras.form.photoBlob = new Blob(["x"]);
+    box.accept(dr);
+    await flush();
+    await advance(20 * 60 * 1000);
+    expect(box.getSnapshot()[0].followError).toMatch(/stalled/);
+    await advance(BACKOFF_MS[0]);
+    expect(box.getSnapshot()[0].status).toBe(DONE);
+  });
+
+  it("not on the disk yet: holds the reload and does not say Saved on this phone", async () => {
+    let release;
+    const store = { put: () => new Promise((r) => { release = r; }), remove: async () => {}, list: async () => [] };
+    const { box } = rig({ store, send: () => new Promise(() => {}) });
+    await box.start("u1");
+    box.accept(draft(1));
+    expect(box.getSnapshot()[0].onDisk).toBe(false);
+    expect(box.holdsReload()).toBe(true);
+    release();
+    await flush();
+    expect(box.getSnapshot()[0].onDisk).toBe(true);
   });
 });

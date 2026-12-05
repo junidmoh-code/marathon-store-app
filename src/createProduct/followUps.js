@@ -22,6 +22,13 @@ import { productPhotoObjectPath } from "../utils/productPhotoPaths";
 import { cleanDominantColours } from "../utils/newProductRecord.js";
 
 const isHttps = (u) => typeof u === "string" && /^https:/.test(u);
+/** Is this download URL the file THIS product's form photo is uploaded to? */
+export function isOwnPhotoUrl(url, pid) {
+  if (!isHttps(url)) return false;
+  let path = "";
+  try { path = decodeURIComponent(new URL(url).pathname); } catch { return false; }
+  return path.endsWith(`/o/${productPhotoObjectPath(pid)}`);
+}
 
 export async function runFollowUps(draft, deps, { checkpoint = null } = {}) {
   const save = async () => { if (checkpoint) { try { await checkpoint(); } catch { /* the step is still done in memory */ } } };
@@ -43,7 +50,12 @@ export async function runFollowUps(draft, deps, { checkpoint = null } = {}) {
       // same draft, a re-shoot) keeps it: nothing is put over it.
       if (follow.placed === undefined) {
         const before = !follow.photoUrl ? await deps.readPhotoUrl(pid) : null;
-        if (before) {
+        if (before && isOwnPhotoUrl(before, pid)) {
+          // Our own photo, placed by an earlier try whose checkpoint never
+          // reached the disk (Sonnet review, #1106): carry on from it.
+          follow.photoUrl = before;
+          follow.placed = true;
+        } else if (before) {
           follow.placed = false;
         } else {
           const photoUrl = follow.photoUrl || await deps.uploadPhoto(productPhotoObjectPath(pid), form.photoBlob, { contentType: "image/jpeg", cacheControl: "public, max-age=604800" });
@@ -62,7 +74,9 @@ export async function runFollowUps(draft, deps, { checkpoint = null } = {}) {
         notes.push("This product already had a photo, so the one taken on the form was not put over it.");
       } else {
         // ── 2. EVERYTHING BEHIND IT: thumbnail, source shot, master, colours ─
-        if (!follow.thumb) { await deps.writeThumb(pid, form.photoBlob); follow.thumb = true; }   // never throws (productThumb.js)
+        // Re-shot from the edit page meanwhile? Then nothing below is ours to write.
+        const stillOurs = async () => (await deps.readPhotoUrl(pid)) === follow.photoUrl;
+        if (!follow.thumb && await stillOurs()) { await deps.writeThumb(pid, form.photoBlob); follow.thumb = true; }   // never throws (productThumb.js)
         const patch = {};
         if (follow.photoSourceUrl) patch.photoSourceUrl = follow.photoSourceUrl;
         else if (form.photoSourceBlob) {
@@ -76,13 +90,16 @@ export async function runFollowUps(draft, deps, { checkpoint = null } = {}) {
           }
         }
         if (form.photoMasterFile) {
-          const m = await deps.uploadMaster(pid, form.photoMasterFile).catch(() => null);   // best-effort, as before
+          const m = await deps.uploadMaster(pid, form.photoMasterFile).catch(() => null);   // best-effort, as before (it retries once itself)
           if (m && isHttps(follow.photoUrl)) patch.photoMaster = m.record(follow.photoUrl);
+          // No master: the product stays in the Photo Replacement queue, which
+          // is where a person retakes it — the same as the old save.
+          else if (!m) notes.push("The full-size camera photo did not upload. The product is saved with its photo; it is listed in Photo Replacement for a retake.");
         }
         try { const c = cleanDominantColours(await deps.extractColours(form.photoBlob)); if (c) patch.dominantColours = c; } catch { /* ordering signal only */ }
         if (Object.keys(patch).length) {
           // Someone re-shot the product while these were uploading: they belong to the old photo.
-          if (await deps.readPhotoUrl(pid) === follow.photoUrl) await deps.patchProduct(pid, patch);
+          if (await stillOurs()) await deps.patchProduct(pid, patch);
         }
       }
     } else if (isHttps(form.photoUrl)) {
