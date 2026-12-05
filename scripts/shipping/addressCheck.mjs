@@ -19,6 +19,7 @@
 //
 // checkLockerArea(locker, check) is the door-to-locker half: the chosen locker must be in the customer's AREA (within
 // LOCKER_AREA_KM of the suburb/town the address names), not merely near whatever point the postal code gave.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -412,6 +413,19 @@ export function checkLockerArea(locker, check, { maxKm = LOCKER_AREA_KM } = {}) 
   const km = Math.round(Math.min(...at.flatMap((a) => pts.map((q) => kmBetween(a, q)))));
   if (km <= maxKm) return { ok: true, km, by: "distance" };
   return { ok: false, km, why: `${name} is ${km} km from the customer's area (${(check.matched ?? []).map(title).join(", ") || check.code})` };
+}
+
+/**
+ * One door, however its suburb and town are typed: a one-way code of the street line (with its number), the unit when the second
+ * line names one, and the postal code; null when there is no street number or postal code (a complex or a suburb is not a door). shipping_recon/doorFailed/<code> = a door delivery there failed (reconcile.mjs writes it, planShipment reads it). Pure.
+ */
+export function doorKey(address) {
+  const p = addressParts(address);
+  const flat = (v) => norm(v).replace(/\s+/g, "");
+  const street = flat(p.street);
+  const unit = [p.suburb, address?.address2, address?.line2].map(flat).find((v) => /\d/.test(v)) || "";
+  const zip = postalCode(p.code);
+  return street.length >= 5 && /\d/.test(street) && zip ? createHash("sha256").update(`${street}|${unit}|${zip}`).digest("hex").slice(0, 32) : null;
 }
 
 /** A fingerprint of the address as typed: a confirmation holds only for this exact address. Pure. */
