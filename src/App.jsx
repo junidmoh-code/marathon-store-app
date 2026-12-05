@@ -17752,10 +17752,6 @@ const SOURCE_TAB_ICON = {
   // Refill history — a calendar, since this lane is chosen by DATE RANGE. The
   // "history" glyph above is already taken by the customer-request history.
   refillhistory: <><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></>,
-  // Shop tabs (first batch direct to shop, 2026-09-17) — a storefront, since
-  // these lanes are the SHOPS' own requests from Central.
-  trophy: <><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0"/><path d="M5 11v9h14v-9M10 20v-5h4v5"/></>,
-  marathonpe: <><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0"/><path d="M5 11v9h14v-9M10 20v-5h4v5"/></>,
 };
 // ── THE SOURCE CONSOLIDATION (owner directive 2026-08-08) ────────────────────
 // Three tabs, down from six. Today's Request, History and On Hold are GONE as
@@ -17769,17 +17765,14 @@ const SOURCE_TAB_ICON = {
 // New holds raise a real refill request against their hub (onHoldRefill.js)
 // and appear in the queue; held cards remain only for legacy holds and
 // fail-closed ones (unroutable hub / no product id / write refused).
-// FIRST BATCH DIRECT TO SHOP (owner spec 2026-09-17): a Missing Products
-// Solve on a Central-stranded product can now raise the SHOP's own request
-// from Central (see firstBatchCore.js). Those rows are requestingLocation
-// "trophy" / "marathon-pe" and are picked by Central here, on their own tabs —
-// the same RefillQueue, same Fulfil / Out of Stock, same partial tranches and
-// `rrf_` movement ids, destination the shop. No sale rows: a shop's POS sales
-// restock through its hub, never through Central.
-const SOURCE_SHOP_TABS = [["marathonpe","Marathon","marathon-pe"],["trophy","Trophy","trophy"]];
-const SOURCE_TABS = [["hub1refill","Hub 1 Refill"],["clothing","Hub 2 Refill"],...SOURCE_SHOP_TABS.map(([k, label]) => [k, label]),["refillhistory","Refill History"]];
-const SOURCE_SHOP_BY_TAB = Object.fromEntries(SOURCE_SHOP_TABS.map(([k, , loc]) => [k, loc]));
-const SOURCE_SHOP_LOCS = new Set(SOURCE_SHOP_TABS.map(([, , loc]) => loc));
+// NO MARATHON / TROPHY TABS (Junid, 5 Dec 2026, S27-HUBMOVE). From 17 Sep the
+// Marathon and Trophy tabs listed those shops' first-batch requests from
+// Central. Since 5 Dec Marathon PE and Trophy refill only from Hub 2
+// (firstBatchOffStores) and Hub 2 refills from Central, so Central's tabs are
+// Hub 1, Hub 2, Hub 3, Pine and Concrete (sectionRouting.js sourceTabsFor
+// drops the two shops). Website orders are unaffected: they never listed on
+// those tabs, and they show in the "Website orders" strip above every tab
+// (ShelfChecksPanel stripOnly below).
 
 function SourceView({ onExit, orders, returnsLog, products }) {
   const [rawTab, setTab] = usePersistedTab("source", "hub1refill");
@@ -18028,7 +18021,7 @@ function SourceView({ onExit, orders, returnsLog, products }) {
   // Same count as the tab badge (countsTowardSourceQueue), split by the
   // toggle's own classifier. Data the screen already holds — no read.
   const hubLineCounts = useMemo(
-    () => countHubLines(allRefillRequests, (pid) => productsById.get(pid), SOURCE_SHOP_LOCS),
+    () => countHubLines(allRefillRequests, (pid) => productsById.get(pid)),
     [allRefillRequests, productsById]);
   // All Source responses: { date: { productKey: { size: { response, respondedOn } } } }
   // History tab derives its straggler list from this + live orders (5-day window).
@@ -18109,7 +18102,7 @@ function SourceView({ onExit, orders, returnsLog, products }) {
   // Per-hub badge for the Hub 1 / Hub 2 tabs: pending sale cells (today +
   // stragglers) plus open refill requests — everything the one queue lists.
   const hubBadges = useMemo(() => {
-    const counts = { hub1: 0, hub2: 0, trophy: 0, "marathon-pe": 0 };
+    const counts = { hub1: 0, hub2: 0 };
     const todayResponses = allResponses[todayDate] || {};
 
     REACTIVE_REFILL_HUBS.forEach(h => {
@@ -18145,12 +18138,10 @@ function SourceView({ onExit, orders, returnsLog, products }) {
 
     // Open refill requests — rows in the same queue (holds included: they are
     // ordinary requests now, so they count here and nowhere else).
-    // A SHOP key counts only the shop's first-batch legs from Central — the
-    // rows its tab lists (RefillQueue SHOP_DESTS). The engine's hub2→shop rows
-    // are Hub 2's work; counting them here put 112/113 on the Trophy/Marathon
-    // tabs for work Central never had (incident 2026-09-17).
+    // Hub 1 and Hub 2 only: Marathon PE and Trophy have no tab on Central
+    // (Junid, 5 Dec 2026), so nothing of theirs is counted here.
     allRefillRequests.forEach((r) => {
-      if (Object.prototype.hasOwnProperty.call(counts, r.requestingLocation) && countsTowardSourceQueue(r, SOURCE_SHOP_LOCS))
+      if (Object.prototype.hasOwnProperty.call(counts, r.requestingLocation) && countsTowardSourceQueue(r))
         counts[r.requestingLocation] += 1;
     });
     // The registry-added lanes (Section 1), by the same one predicate: a shop
@@ -18289,8 +18280,6 @@ function SourceView({ onExit, orders, returnsLog, products }) {
         <KeepAlivePanes activeKey={tab}>
         {tab==="hub1refill" && hubTabContent("hub1")}
         {tab==="clothing" && hubTabContent("hub2")}
-        {/* Shop tabs — first-batch requests from Central (request rows only). */}
-        {SOURCE_SHOP_BY_TAB[tab] && <RefillQueue products={products} dest={SOURCE_SHOP_BY_TAB[tab]} fulfilCtx={fulfilCtx} />}
         {/* Section tabs from the registry (Hub 3, Pine, Concrete) — request rows only. */}
         {sectionTabLoc[tab] && (sectionReactiveHub
           ? hubTabContent(sectionReactiveHub)
@@ -18312,7 +18301,7 @@ function SourceView({ onExit, orders, returnsLog, products }) {
     const navItem = ([key, label]) => {
       const on = activeTab === key;
       // Per-hub pending work (sold cells + stragglers + open requests) on its hub tab.
-      const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : SOURCE_SHOP_BY_TAB[key] ? (hubBadges[SOURCE_SHOP_BY_TAB[key]] || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
+      const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
       return (
         <button key={key} onClick={() => setTab(key)}
           style={{ display:"flex", alignItems:"center", gap:11, width:"100%", textAlign:"left", cursor:"pointer", fontFamily:FONT, fontSize:13, fontWeight:600, borderRadius:10, padding:"9px 11px",
@@ -18375,8 +18364,8 @@ function SourceView({ onExit, orders, returnsLog, products }) {
         <div style={{ width:44 }} />
       </div>
       <div style={{ height:1, background:"linear-gradient(90deg,transparent,rgba(60,110,255,.25),transparent)", margin:"0 14px" }}/>
-      {/* TOP TABS — driven by SOURCE_TABS, the SAME list the desktop nav uses.
-          This was a hardcoded four-entry copy, so every tab added to SOURCE_TABS
+      {/* TOP TABS — driven by viewTabs, the SAME list the desktop nav uses.
+          This was a hardcoded four-entry copy, so every tab added to the list
           (Hub 1 Refill) existed on desktop and was unreachable on mobile — the
           devices the shop floor actually uses. Never re-inline this list.
           (CodeRabbit, PR #291 — Major.) */}
@@ -18387,7 +18376,7 @@ function SourceView({ onExit, orders, returnsLog, products }) {
             phone instead of the strip scrolling. Adding the sixth tab is what
             made this reachable. (CodeRabbit, PR #332.) */}
         {viewTabs.map(([key, label]) => {
-          const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : SOURCE_SHOP_BY_TAB[key] ? (hubBadges[SOURCE_SHOP_BY_TAB[key]] || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
+          const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
           return (
             <div key={key} onClick={() => setTab(key)}
                  style={{ flex:"0 0 auto", whiteSpace:"nowrap", padding:"10px 11px", fontSize:12, fontWeight:600, textAlign:"center", cursor:"pointer", borderBottom:"2px solid " + (tab===key ? "#4A7FFF" : "transparent"), color: tab===key ? "#4A7FFF" : "rgba(255,255,255,.35)" }}>
