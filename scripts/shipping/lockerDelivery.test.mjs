@@ -1255,6 +1255,67 @@ describe("a follow-up or second parcel goes to the locker its parent was deliver
     expect(res.deliveryLocker).toMatchObject({ id: "CG648", chosenBy: "parent-locker" });
   });
 
+  const spyReads = (d, fail = null) => {
+    const reads = [];
+    const orig = d.ref.bind(d);
+    d.ref = (p) => { const r = orig(p); const get = r.get.bind(r); r.get = (...a) => { reads.push(p); if (fail && fail.test(p)) return Promise.reject(new Error("PERMISSION_DENIED")); return get(...a); }; return r; };
+    return reads;
+  };
+
+  it("a parent read that FAILS refuses (transient, nothing booked, no door booking); it is not 'no locker'", async () => {
+    const client = fakeClient();
+    const kid = child("1001f1");
+    const d = cdb("1001f1", kid, parent(LOCK), { deliveryMode: "door" });
+    spyReads(d, /shipping\/deliveryLocker$/);
+    const plan = await planShipment(kid, { db: d, client, geocoder: geo() });
+    expect(plan).toMatchObject({ ok: false, transient: true });
+    expect(plan.reason).toMatch(/could not be read.*tried again later/);
+    const res = await bookShipment(kid, deps(d, client));
+    expect(res.skipped).toBe(true);
+    expect(client.shipmentCalls()).toEqual([]);
+    expect(client.of("getRates")).toEqual([]);
+  });
+
+  it("a CANCELLED parent has no locker to go back to: booked as usual, with the reason", async () => {
+    const client = fakeClient();
+    const logs = [];
+    const kid = child("1001f1");
+    const par = parent(LOCK); par.shipping.cancelledAt = 5;
+    const res = await bookShipment(kid, deps(cdb("1001f1", kid, par, { deliveryMode: "door" }), client, { logs }));
+    expect(res.deliveryLocker).toBeUndefined();
+    expect(client.of("createShipment")[0]).not.toHaveProperty("delivery_pickup_point_id");
+    expect(logs.join("\n")).toMatch(/no same-locker booking: the parent order 1001's booking was cancelled/);
+  });
+
+  it("a parent locker that is not a Courier Guy locker is not used", async () => {
+    const client = fakeClient();
+    const kid = child("1001f1");
+    const res = await bookShipment(kid, deps(cdb("1001f1", kid, parent({ id: "X1", provider: "pudo-other" }), { deliveryMode: "door" }), client));
+    expect(res.deliveryLocker).toBeUndefined();
+    expect(client.of("createShipment")[0]).not.toHaveProperty("delivery_pickup_point_id");
+  });
+
+  it("the rule's locker cannot take the parcel: the refusal says the rule caused it and what to do; no door fallback, said once", async () => {
+    const client = fakeClient();
+    const logs = [];
+    const kid = child("1001f1");
+    const res = await bookShipment(kid, deps(cdb("1001f1", kid, parent({ id: "CG999", provider: "tcg-locker" }), { deliveryMode: "door" }), client, { logs }));
+    expect(res.skipped).toBe(true);
+    expect(res.reason).toMatch(/^the locker the customer used \(CG999\) cannot take this replacement: .*Name another locker on the order \(shipping\/lockerChoice\/id\) and press Retry\.$/);
+    expect(client.shipmentCalls()).toEqual([]);
+    expect(logs.join("\n")).not.toMatch(/goes to the locker/);
+    expect(logs.join("\n")).toMatch(/REFUSED the locker the customer used/);
+  });
+
+  it("an ordinary order makes no same-locker reads and carries no sameLocker decision", async () => {
+    const client = fakeClient();
+    const d = db(true, { deliveryMode: "door" });
+    const reads = spyReads(d);
+    const plan = await planShipment(ORDER(), { db: d, client, geocoder: geo() });
+    expect(plan).not.toHaveProperty("sameLocker");
+    expect(reads.filter((p) => /deliveryLocker|cancelledAt/.test(p))).toEqual([]);
+  });
+
   it("a person who named a locker on the follow-up still wins", async () => {
     const client = fakeClient();
     const kid = child("1001f1");

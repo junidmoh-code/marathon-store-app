@@ -198,16 +198,37 @@ export function returnDropOffLocker(order) {
 export async function sameLockerFor(order, db) {
   const key = String(keyOf(order) ?? "");
   if (isExchangeKey(key)) return returnDropOffLocker(order);
-  const m = /^(\d+)[fr]\d+$/.exec(key);
-  if (!m) return { reason: "not a replacement record" };
-  let dl;
-  try { dl = (await db.ref(`online_orders/${assertSafeSegment(m[1], "parent key")}/shipping/deliveryLocker`).get()).val(); }
-  catch (e) { return { reason: `the parent order's locker could not be read (${String(e?.message || e).slice(0, 100)})` }; }
+  if (!isFollowUpKey(key) && !isReshipKey(key)) return { reason: "not a replacement record" };
+  const parent = assertSafeSegment(key.replace(/[fr]\d+$/, ""), "parent key");
+  let dl, cancelledAt;
+  try {
+    [dl, cancelledAt] = (await Promise.all([
+      db.ref(`online_orders/${parent}/shipping/deliveryLocker`).get(),
+      db.ref(`online_orders/${parent}/shipping/cancelledAt`).get(),
+    ])).map((x) => x.val());
+  } catch (e) {
+    // A failed read is NOT "the parent had no locker": the order is refused (transient) and retried, never booked to the door.
+    return { transient: true, reason: `the parent order's locker could not be read (${String(e?.message || e).slice(0, 100)}): tried again later` };
+  }
+  // cancelShipment keeps deliveryLocker; a parent that was cancelled was never delivered there (a rebook clears cancelledAt).
+  if (cancelledAt) return { reason: `the parent order ${parent}'s booking was cancelled (shipping/cancelledAt)` };
   const id = String(dl?.id ?? "").trim();
-  if (!id) return { reason: `the parent order ${m[1]} was not delivered to a locker (no shipping/deliveryLocker)` };
+  if (!id) return { reason: `the parent order ${parent} was not delivered to a locker (no shipping/deliveryLocker)` };
   const provider = String(dl?.provider ?? "").trim();
   if (provider && provider !== "tcg-locker") return { reason: `the parent's locker is not a Courier Guy locker (${provider})` };
   return { id };
+}
+
+/**
+ * Plans the booking and says, once, whether the same-locker rule applied: plan.sameLocker = { id } | { reason } (replacement
+ * records only). The decision is made here, not again by the caller.
+ */
+export async function planShipment(order, deps) {
+  const replacement = isExchangeKey(keyOf(order)) || isFollowUpKey(keyOf(order)) || isReshipKey(keyOf(order));
+  const same = !replacement ? null : lockerSteered(order) ? { reason: "a person already steered the locker" } : await sameLockerFor(order, deps.db);
+  if (same?.transient) return { ok: false, transient: true, reason: same.reason, sameLocker: same };
+  const plan = await planShipmentWith(order, deps, same?.id ? same : null);
+  return same ? { ...plan, sameLocker: same } : plan;
 }
 
 /** The customer_reference a booking of this order carries ("#2181"; an exchange: its shopifyName "#1789-EX"). Pure. */
@@ -228,7 +249,7 @@ export function isGeocodeRefusal(err) {
 }
 
 /** Everything up to (not including) the shipment call. Pure apart from rates. */
-export async function planShipment(order, { db, client, products = null, geocoder }) {
+async function planShipmentWith(order, { db, client, products = null, geocoder }, dropOff) {
   // The config and the products are read together (fast booking, 20 Nov 2026).
   const [rawCfg, productMap] = await Promise.all([db.ref("config/shipping").get(), products ?? productsFor(db, order)]);
   const cfg = mergeShippingConfig(rawCfg.val());
@@ -250,11 +271,11 @@ export async function planShipment(order, { db, client, products = null, geocode
   // Junid has filled the collection contact in.
   // Door-to-locker declares one shoe whatever the goods are: size never stops that booking.
   // Door for every order (Junid, 4 Dec 2026) unless the customer asked Jamie for a locker on THIS order.
-  // An exchange's replacement goes to the locker its return was dropped at (returnDropOffLocker), unless a person
-  // already steered the locker (a named locker, an avoided one, a split): theirs wins.
-  const dropOff = lockerSteered(order) ? { reason: "a person already steered the locker" } : await sameLockerFor(order, db);
-  if (dropOff.id) order = { ...order, shipping: { ...order.shipping, lockerChoice: { id: dropOff.id, by: isExchangeKey(keyOf(order)) ? "return-dropoff" : "parent-locker" } } };
-  const toLocker = cfg.deliveryMode !== "door" || !!order?.shipping?.lockerAsked?.at || !!dropOff.id;
+  // SAME LOCKER (Junid, 5 Dec 2026): a replacement parcel (dropOff, decided once in planShipment) goes to the locker the
+  // customer used, whatever the delivery mode, so toLocker is set too. The locker is pinned like a person-named one, which
+  // means lockerGate (the address-area check) is bypassed ON PURPOSE: the customer chose that locker themselves.
+  if (dropOff?.id) order = { ...order, shipping: { ...order.shipping, lockerChoice: { id: dropOff.id, by: isExchangeKey(keyOf(order)) ? "return-dropoff" : "parent-locker" } } };
+  const toLocker = cfg.deliveryMode !== "door" || !!order?.shipping?.lockerAsked?.at || !!dropOff?.id;
   const liveBlockers = [
     ...(!collectionContact.mobile_number && !collectionContact.email ? ["collection_contact"] : []),
     ...(!toLocker && !parcel.fits ? ["no standard box fits"] : []),
@@ -266,7 +287,13 @@ export async function planShipment(order, { db, client, products = null, geocode
     // The locker must be in the customer's area, not merely near whatever point the postal code gave (#2316).
     const far = lockerPlan.ok ? lockerGate(order, lockerPlan.locker, cfg) : null;
     if (far) return { ok: false, reason: far.reason, addressHold: far.hold, parcel: lockerPlan.parcel ?? parcel };
-    if (!fallback) return lockerPlan;
+    if (!fallback) {
+      // The rule chose this locker: a refusal says so, and what to do (a transient lookup is only tried again later).
+      if (!lockerPlan.ok && dropOff?.id && !lockerPlan.transient) {
+        return { ...lockerPlan, reason: `the locker the customer used (${dropOff.id}) cannot take this replacement: ${lockerPlan.reason}. Name another locker on the order (shipping/lockerChoice/id) and press Retry.` };
+      }
+      return lockerPlan;
+    }
     // The door plan's own blockers: the box list matters again (a locker booking never asked it).
     const door = await planDoor([...liveBlockers, ...(!parcel.fits ? ["no standard box fits"] : [])], { noDropBox: true });
     if (door.ok) return { ...door, doorFallback: fallback };
@@ -521,10 +548,6 @@ export async function bookShipment(order, deps = {}) {
     ? { ...order, shipping: { ...order.shipping, lockerChoice: { id: partial.locker.id, by: "partial" }, lockerParcels: partial.count } }
     : order;
   const plan = await planShipment(planOrder, { db, client, products, geocoder });
-  if (isExchangeKey(key) || isFollowUpKey(key) || isReshipKey(key)) {
-    const d = lockerSteered(planOrder) ? { reason: "a person already steered the locker" } : await sameLockerFor(planOrder, db);
-    log(d.id ? `bookShipment ${key} replacement goes to the locker the customer used: ${d.id} (standing rule, 5 Dec 2026)` : `bookShipment ${key} no same-locker booking: ${d.reason}; booked as usual`);
-  }
   if (!plan.ok) {
     log(`bookShipment ${key} REFUSED ${plan.reason}`);
     // THE ADDRESS GATE: the hold goes on the order (live only: a dry run asks nobody), once per address.
@@ -544,6 +567,8 @@ export async function bookShipment(order, deps = {}) {
       ...(plan.doorTried ? { doorTried: true, doorFallback: plain(plan.doorFallback) } : {}),
     };
   }
+  // Said once, from the plan's own decision, and only for a plan that goes ahead (a refusal reads REFUSED, not "goes to").
+  if (plan.sameLocker) log(plan.sameLocker.id ? `bookShipment ${key} replacement goes to the locker the customer used: ${plan.sameLocker.id} (standing rule, 5 Dec 2026)` : `bookShipment ${key} no same-locker booking: ${plan.sameLocker.reason}; booked as usual`);
   const payloads = plan.payloads ?? [plan.payload];
   // A half-booked split is only ever finished as what it was: the same locker, at least as many parcels. A plan
   // that no longer matches (the mode switched to "door", the locker gone) books nothing and keeps the checkpoint.
