@@ -43,14 +43,14 @@ async function one(pid) {
   const [name, photoUrl, photo] = await Promise.all(["name", "photoUrl", "photo"].map((k) => kid(`products/${pid}/${k}`)));
   const product = { name, photoUrl, photo };
   if (!name || !primaryIsGenerated(product)) { tally.appMainNotStudio = (tally.appMainNotStudio || 0) + 1; return; }
-  const ks = ["state", "liveState", "desiredState", "media", "photos", "mediaSyncedSig", "updatedAt"];
+  const ks = ["state", "liveState", "desiredState", "media", "photos", "mediaSyncedSig", "updatedAt", "relistKeep"];
   const vs = await Promise.all(ks.map((k) => kid(`shopify_publish/${pid}/${k}`)));
   const node = Object.fromEntries(ks.map((k, i) => [k, vs[i]]));
   const exists = vs.some((v) => v != null);
   const live = node.state === "live" && node.liveState === "on" && node.desiredState === "on";
   const [orig, gal] = await Promise.all([kid(`products/${pid}/photoUrlOriginal`), kid(`products/${pid}/gallery`)]);
   const oldUrls = [orig, ...(Array.isArray(gal) ? gal : gal ? Object.values(gal) : [])].filter((u, i, a) => typeof u === "string" && a.indexOf(u) === i);
-  const plan = planWebsite(exists ? node : null, photoUrl, { oldUrls, live });
+  const plan = planWebsite(exists ? node : null, photoUrl, { oldUrls, live: false });
   const cat = plan.action + (["reorder", "insert", "create", "no-list"].includes(plan.action) ? (live ? ":live" : ":notLive") : "");
   tally[cat] = (tally[cat] || 0) + 1;
   rows.push({ pid, photoUrl, node, plan, live, cat, oldUrls });
@@ -67,7 +67,7 @@ try { writeFileSync(LOCK, String(process.pid), { flag: "wx" }); } catch { consol
 process.on("exit", () => { try { unlinkSync(LOCK); } catch {} });
 if ((await kid("config/photoMain/websiteOff")) === true) { console.log("website step is OFF (/config/photoMain/websiteOff) - nothing done"); process.exit(0); }
 const offset = (await kid(".info/serverTimeOffset")) || 0;
-const todo = rows.filter((r) => ["reorder", "insert", "create"].includes(r.plan.action));
+const todo = rows.filter((r) => ["reorder", "insert"].includes(r.plan.action) && !(Number(r.node.relistKeep) > 0));
 // ROLLBACK FIRST: each product's current website photo order, before the first write.
 const file = join(RB_DIR, `website-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
 writeFileSync(file, JSON.stringify(todo.map((r) => ({ pid: r.pid, studioUrl: r.photoUrl, live: r.live,
@@ -76,15 +76,18 @@ writeFileSync(file, JSON.stringify(todo.map((r) => ({ pid: r.pid, studioUrl: r.p
 console.log("rollback file:", file);
 let ok = 0;
 for (const r of todo) {
+  if ((await kid("config/photoMain/websiteOff")) === true) { console.log("switched off meanwhile - stopping"); break; }
   let why = null;
   const res = await db.ref(`shopify_publish/${r.pid}`).transaction((cur) => {
-    if (!cur) { why = "node gone"; return undefined; }
+    if (cur === null) return null;                              // first call is the local guess: let the server hand over the real node
+    if (cur.relistKeep) { why = "relist pending"; return undefined; }
     const again = planWebsite(cur, r.photoUrl, { oldUrls: r.oldUrls, live: r.live });   // plan again on the node as it is NOW
-    if (!["reorder", "insert", "create"].includes(again.action)) { why = again.action; return undefined; }
+    if (!["reorder", "insert"].includes(again.action)) { why = again.action; return undefined; }
     const out = mediaMutator(cur, { media: again.items, basisKey: storedMediaKey(cur) }, { now: Date.now() + offset, uid: BY });
     if (out.refusal) { why = out.refusal; return undefined; }
     return out.next;
   }, undefined, false);
+  if (res.committed && !res.snapshot.exists()) { console.log(`skip ${r.pid}: node gone`); continue; }
   if (res.committed) { ok++; console.log(`ok ${r.pid} ${r.cat}`); } else console.log(`skip ${r.pid}: ${why}`);
 }
 console.log(`website lists written ${ok}/${todo.length}`);
