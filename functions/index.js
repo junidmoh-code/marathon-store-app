@@ -4499,6 +4499,17 @@ exports.setProductName = require("./productType/setProductName.js").setProductNa
 //   firebase deploy --only functions:createProduct
 exports.createProduct = require("./createProduct/createProduct.js").createProduct;
 
+// ─── AFTER AN INSTANT SAVE (S25-FASTSAVE, Junid 5 Dec 2026) ──────────────────
+// productThumbReady: the till thumbnail made in the cloud when a product has
+// none (iPhones cannot make one). productSaveIssues: the Add Product screen's
+// "needs a person" list. Deploy BY NAME:
+//   firebase deploy --only functions:productThumbReady,functions:productSaveIssues
+{
+  const ps = require("./productSave/productSave.js");
+  exports.productThumbReady = ps.productThumbReady;
+  exports.productSaveIssues = ps.productSaveIssues;
+}
+
 // ─── SHOPIFY PUBLISHING — mediaHashClaim (the wrong-photo guard) ─────────────
 // Every new publishing photo/video is hashed on the phone and claimed here
 // before upload; an exact file already on a DIFFERENT product is refused and
