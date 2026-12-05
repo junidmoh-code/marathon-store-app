@@ -44,6 +44,15 @@ describe("adult safety", () => {
     expect(isKidsSneaker({ category: "Perfume", productType: "sneaker", sizes: ["30"] })).toBe(false);
     expect(kidsBothLabel("9", { productType: "sneaker", sizes: ["9","10","11","30"] })).toBeNull();
   });
+  it("a product with Kids in its name and UK-stored sizes pairs the chart sizes only (soccer boots)", () => {
+    const p = { name: "Kids soccer boot", productType: "sneaker", category: "Footwear", sizes: ["3","4","5","5.5","6","7","8","9","10","11"] };
+    expect(isKidsSneaker(p)).toBe(true);
+    expect(p.sizes.map(s => kidsBothLabel(s, p))).toEqual([null,null,"24 / UK 5",null,"25 / UK 6","26 / UK 7","27 / UK 8","28 / UK 9","29 / UK 10","30 / UK 11"]);
+  });
+  it("Kids in the name never makes clothing or accessories kids sneakers", () => {
+    expect(isKidsSneaker({ name: "Kids tee", productType: "clothing", sizes: ["S"] })).toBe(false);
+    expect(isKidsSneaker({ name: "Kids bag", category: "Accessories", productType: "sneaker", sizes: ["_"] })).toBe(false);
+  });
   it("older-kid / adult run filed under kids-shoes is not read through the table", () => {
     const p = kids(["3","4","5","6"]);
     for (const s of p.sizes) expect(kidsBothLabel(s, p)).toBeNull();
