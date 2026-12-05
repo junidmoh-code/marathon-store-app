@@ -106,7 +106,10 @@ async function execute(planFile, rollbackFile) {
   const rb = { at: new Date().toISOString(), reason: REASON, from: FROM, to: TO, undo: "node scripts/s27-hub2-to-pe.mjs --undo <this file> --execute", planned: P.lines.map((l) => ({ pid: l.pid, size: l.size, sizeKey: l.sizeKey, plannedQty: l.qty, movementId: l.movementId })), results: [] };
   writeFileSync(rollbackFile, JSON.stringify(rb, null, 1));
   const nowIso = () => new Date().toISOString();
-  for (const l of P.lines) {
+  // Lines touch distinct cells (one pid+size each) and carry fixed movement ids: run CONCURRENCY at a time.
+  const CONCURRENCY = Number(opt("--concurrency", "8"));
+  const queue = [...P.lines];
+  const one = async (l) => {
     // Move what Hub 2 holds NOW minus what website orders still hold there (re-read; a sale since the plan is never
     // erased); the writer refuses to overdraw. A sale landing between the read and the write refuses the line: re-read
     // and try again, up to 3 times.
@@ -125,7 +128,8 @@ async function execute(planFile, rollbackFile) {
     rb.results.push({ pid: l.pid, sizeKey: l.sizeKey, size: l.size, planned: l.qty, heldNow, moved, movementId: l.movementId,
       before: row ? row.before : null, after: row ? row.after : null, negativeCleared: row ? row.negativeCleared || null : null, ...r });
     writeFileSync(rollbackFile, JSON.stringify(rb, null, 1));
-  }
+  };
+  await Promise.all(Array.from({ length: CONCURRENCY }, async () => { while (queue.length) await one(queue.shift()); }));
   const moved = rb.results.filter((x) => x.moved > 0);
   console.log(JSON.stringify({ lines: P.lines.length, movedLines: moved.length, unitsMoved: moved.reduce((n, x) => n + x.moved, 0), refused: rb.results.filter((x) => !x.ok).map((x) => [x.pid, x.sizeKey, x.reason]) }));
 }
