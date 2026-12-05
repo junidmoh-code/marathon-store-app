@@ -314,6 +314,9 @@ async function planShipmentWith(order, { db, client, products = null, geocoder }
   const lockerCfg = door.doorRefused ? { ...cfg, locker: { ...cfg.locker, doorQuote: false } } : cfg;
   const nearest = await planLockerDelivery({ order, key: keyOf(order), cfg: lockerCfg, client, estimate: parcel, address, contact, ref, liveBlockers: liveBlockers.filter((b) => b !== "no standard box fits"), ...(geocoder ? { geocoder } : {}) });
   if (!nearest.ok || lockerGate(order, nearest.locker, cfg)) return door;
+  // A usable high-risk door is never swapped for a locker that live would refuse for a reason of its own (no mobile for
+  // the PIN, the locker quote over the ceiling; CodeRabbit on #1095): the door's plan stands. A refused door has none.
+  if (door.ok && nearest.liveBlockers.some((b) => !door.liveBlockers.includes(b))) return door;
   return { ...nearest, lockerFallback: why };
 
   // The door-to-door plan: /config/shipping/deliveryMode "door", and the fallback when there is no locker.
