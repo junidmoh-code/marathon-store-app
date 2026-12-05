@@ -413,13 +413,15 @@ export default function BfCandidatesScreen({ api, onExit }) {
       }, (e) => { callError = e; callDone = true; ask(); });
     }
   });
-  const fail = (r, since, e) => setFailed((f) => ({ ...f, [r.pid]: { reason: photoError(e), since } }));
+  const fail = (r, since, e, boxKey = null) => setFailed((f) => ({ ...f, [r.pid]: { reason: photoError(e), since, ...(boxKey ? { boxKey } : {}) } }));
   const unfail = (pid) => setFailed((f) => { if (!f[pid]) return f; const n = { ...f }; delete n[pid]; return n; });
   // One Generate. A Retry first asks whether the photo of the try before landed after all (it was paid for).
   const jobsNow = useRef(new Set()); // one job per product, however it was started
   // boxKey (Find box): the brand box he picked goes in place of the plain/brown box.
   const generate = async (r, resume = null, boxKey = null) => {
     if (jobsNow.current.has(r.pid)) return;
+    // Retry of a Find box photo that failed: the same brand box again (the failed row shows only Retry).
+    if (!boxKey && !resume && failed[r.pid] && failed[r.pid].boxKey) boxKey = failed[r.pid].boxKey;
     // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026). A card opened again (resume) never starts a photo,
     // so it never asks.
     let look = null;
@@ -453,7 +455,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
         const l = await landing(r, since, fresh ? () => api.generate(r.pid, { look, ...(boxKey ? { boxKey } : {}), onEvent: (ev) => { if (ev && ev.text) setMaking((m) => (m[r.pid] ? { ...m, [r.pid]: String(ev.text).slice(0, 80) } : m)); } }) : null);
         patchPhoto(r.pid, l.photo, "generated");
         jobSet(who, r.pid, null);
-      } catch (e) { fail(r, since, e); }
+      } catch (e) { fail(r, since, e, boxKey); }
     }, { keepJob: true });
   };
   // A card opened again while a photo was being made: it is picked up (shown if it landed, waited for if not).

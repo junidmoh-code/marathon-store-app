@@ -42,8 +42,8 @@ const core = require("./core.cjs");
 const styles = require("./styles.cjs");
 const pauseSwitch = require("../newArrivals/pause.cjs");
 const boxFinder = require("../boxFinder/core.cjs");
-// Is this product a shoe (for Find box)? Its category, as the shared generator frames it.
-const compose0 = { isFootwear: (p) => !!p && (p.category === "Footwear" || /sneaker|shoe|boot|slide|loafer|sandal/i.test(String(p.categoryKey || p.productType || ""))) };
+// Is this product a shoe (for Find box)? Its category (the shared generator then frames it as footwear — checked below).
+const isShoe = (p) => !!p && (p.category === "Footwear" || /(^|[^a-z])(sneakers?|shoes?|boots?|slides?|loafers?|sandals?)($|[^a-z])/i.test(String(p.categoryKey || p.productType || "")));
 const { isSuperAdminToken } = require("../lib/super-admins.cjs");
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
@@ -132,7 +132,8 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
   let brandBox = null;
   if (boxKey !== null && boxKey !== undefined) {
     if (!boxFinder.KEY_RE.test(String(boxKey))) throw new HttpsError("invalid-argument", "Not a brand box.");
-    if (kind !== "sneakers" && !compose0.isFootwear(product0)) throw new HttpsError("failed-precondition", "Can't generate — Find box is for shoes only.");
+    if (style === "concrete") throw new HttpsError("failed-precondition", "Can't generate — Find box makes a Marathon photo; choose Marathon.");
+    if (kind !== "sneakers" && !isShoe(product0)) throw new HttpsError("failed-precondition", "Can't generate — Find box is for shoes only.");
     const chosen = await val(db, `${boxFinder.ROOT}/brands/${boxKey}/chosen`);
     if (!chosen || !chosen.url) throw new HttpsError("failed-precondition", "Can't generate — no box has been picked for that brand yet. Tap Find box, then tap a box.");
     brandBox = { url: String(chosen.url), key: String(boxKey), id: chosen.id || null, brand: chosen.brand || null, sourceUrl: chosen.sourceUrl || null };
@@ -140,6 +141,11 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
   const e = deps.engine || await engine();
   const mods = await e.mods();
   const { studio, gemini, record, compose, stages: stageRun, stageLib, prStages } = mods;
+  // Find box: the shoe must be framed as footwear by the shared generator (the only request that takes the box) —
+  // refused before anything is claimed or paid, never a photo made without the box he picked.
+  if (brandBox && compose.kindFor(kind === "sneakers" && !compose.kindFor(product) ? { ...product, categoryKey: "sneakers" } : product) !== "footwear") {
+    throw new HttpsError("failed-precondition", "Can't generate — this product is not framed as a shoe, so Find box can't be used on it.");
+  }
   // THE STAGE PIPELINE ON EVERY PRODUCT (Junid, 3 Dec 2026: "non clothing product to get the same treatment as
   // clothing … ironing and ghost for bags and sneakers"): Ironing / Ghost Mannequin before Gemini, exactly as New
   // Arrivals' studio runs them (studio/stages.mjs). With no pipeline sent, or Gemini alone: this Generate, unchanged.
@@ -300,7 +306,7 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
     ...(ran ? { stages: ran.steps, chain: res.pipeline || null, photoroomMode: sandbox ? "trial" : "live", photoroomCalls: prCount.ok } : {}),
     ...(source ? { fromSrc: source.id, fromSrcKind: source.src } : {}),
     // Which brand box it was made with (Find box), with where that box photo came from.
-    ...(brandBox ? { brandBox: { key: brandBox.key, ...(brandBox.id ? { id: brandBox.id } : {}), ...(brandBox.brand ? { brand: brandBox.brand } : {}), ...(brandBox.sourceUrl ? { sourceUrl: brandBox.sourceUrl } : {}) } } : {}),
+    ...(brandBox && res.box && res.box.mode === "brand" ? { brandBox: { key: brandBox.key, ...(brandBox.id ? { id: brandBox.id } : {}), ...(brandBox.brand ? { brand: brandBox.brand } : {}), ...(brandBox.sourceUrl ? { sourceUrl: brandBox.sourceUrl } : {}) } } : {}),
     ...(res.styleKit ? { styleKit: res.styleKit } : {}), ...(res.drift ? { drift: res.drift } : {}), ...(res.fidelity ? { fidelity: res.fidelity } : {}), ...(res.driftFallback ? { driftFallback: res.driftFallback } : {}),
   };
   for (const [k, v] of Object.entries(gen)) if (v === null || v === undefined) delete gen[k];

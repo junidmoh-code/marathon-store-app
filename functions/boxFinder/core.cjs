@@ -21,7 +21,8 @@ const ROOT = "box_finder";
 const KEY_RE = brands.KEY_RE;
 const PID_RE = /^-?[A-Za-z0-9_-]{1,64}$/;
 const SHOWN = 3;                    // boxes offered at a time
-const FINDING_STALE_MS = 10 * 60_000; // a search that never answered: asked again on the next tap
+const FINDING_STALE_MS = 4 * 60_000;  // a search that never answered (the card waits as long): asked again on the next tap
+const AGAIN_MIN_MS = 60_000;          // "Search again" at most once a minute per brand (each search uses scraper credits)
 const AUTO_MAX = 120;               // rows per auto call
 
 /** The candidates in the order they are offered: the chosen box first, then by score. Pure. */
@@ -79,8 +80,11 @@ async function boxFind(db, data, uid, deps = {}) {
     const t = now();
     let view = viewOf(b, node, t);
     // A search is started only when there is nothing to show (or he asked for a fresh one) and none is running.
-    if (d.again === true || (!view.choices.length && view.state !== "finding")) {
-      await queueSearch(db, b, uid, t, d.again === true);
+    // "Search again": not while a search is running, nor within a minute of the last one (then the boxes found are shown).
+    const recent = node && (t - (Number(node.searchedAt) || 0) < AGAIN_MIN_MS);
+    const again = d.again === true && view.state !== "finding" && !recent;
+    if (again || (!view.choices.length && view.state !== "finding")) {
+      await queueSearch(db, b, uid, t, again);
       view = { ...view, state: "finding" };
     }
     return { ...view, pid: d.pid };
@@ -120,7 +124,12 @@ async function boxFind(db, data, uid, deps = {}) {
       const c = check.val(), url = photo.val();
       if (!url) return;
       // A changed photo is checked again.
-      if (!c || c.photo !== url) { await db.ref(`${ROOT}/photoQueue/${pid}`).set({ at: t, photo: url }); return; }
+      if (!c || c.photo !== url) {
+        // Queued once per photo: a visit never re-queues a photo already waiting (the Mac mini would check it again).
+        const waiting = (await db.ref(`${ROOT}/photoQueue/${pid}/photo`).once("value")).val();
+        if (waiting !== url) await db.ref(`${ROOT}/photoQueue/${pid}`).set({ at: t, photo: url });
+        return;
+      }
       if (c.plain !== true) return;
       const b = await brandOfPid(db, pid);
       if (!b) return;
@@ -136,4 +145,4 @@ async function boxFind(db, data, uid, deps = {}) {
 // An error the callable turns into an HttpsError with these words.
 function plain(code, message) { const e = new Error(message); e.code = code; e.plain = true; return e; }
 
-module.exports = { ROOT, KEY_RE, SHOWN, boxFind, viewOf, choicesOf, _internals: { brandOfPid, queueSearch, FINDING_STALE_MS } };
+module.exports = { ROOT, KEY_RE, SHOWN, boxFind, viewOf, choicesOf, _internals: { brandOfPid, queueSearch, FINDING_STALE_MS, AGAIN_MIN_MS } };

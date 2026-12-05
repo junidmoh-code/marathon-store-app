@@ -15,11 +15,14 @@
 import admin from "firebase-admin";
 import sharp from "sharp";
 import crypto from "node:crypto";
+import dns from "node:dns/promises";
+import net from "node:net";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { searchBoxImages, lookAtSheet, ENGINE_NAME } from "./engines.mjs";
+import { searchBoxImages, lookAtSheet, ENGINE_NAME, WORK_DIR } from "./engines.mjs";
+import https from "node:https";
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -32,9 +35,8 @@ const ROOT = "box_finder";
 const KEEP = 5;            // boxes stored per brand (3 shown)
 const LOOK_AT = 9;         // photos on the contact sheet
 const MAX_BYTES = 10 * 1024 * 1024;
-// Contact sheets are written under the home folder (the CLI reads files there without asking).
-const TMP = process.env.BOXFINDER_TMP || path.join(os.homedir(), ".marathon-boxfinder", "tmp");
-fs.mkdirSync(TMP, { recursive: true });
+// Contact sheets go in the finder's own folder: the look step may read only there (engines.mjs).
+const TMP = WORK_DIR;
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
 admin.initializeApp({ credential: admin.credential.applicationDefault(), databaseURL: DB_URL, storageBucket: BUCKET });
@@ -42,16 +44,44 @@ const db = admin.database();
 const bucket = admin.storage().bucket(BUCKET);
 
 // ── downloading and scoring ─────────────────────────────────────────────────
-async function download(url) {
-  const u = new URL(url);
-  if (u.protocol !== "https:") throw new Error("not https");
-  const res = await fetch(u, { signal: AbortSignal.timeout(20_000), headers: { "user-agent": "Mozilla/5.0 (Macintosh) box-finder" } });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  if (!/^image\//.test(res.headers.get("content-type") || "image/")) throw new Error("not an image");
-  if (Number(res.headers.get("content-length")) > MAX_BYTES) throw new Error("too large");
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length > MAX_BYTES) throw new Error("too large");
-  return buf;
+// A web address from a search result is never allowed to reach this Mac's own network: public https hosts only.
+// The address is checked AS THE CONNECTION IS MADE (the socket's own lookup — no second lookup to rebind), no
+// redirect is followed, only an image is read, and the body is read with a byte cap.
+export function privateAddress(ip) {
+  if (net.isIPv4(ip)) {
+    const [a, b, c] = ip.split(".").map(Number);
+    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+      || (a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19)) || (a === 192 && b === 0 && (c === 0 || c === 2)) || a >= 224;
+  }
+  const v = ip.toLowerCase();
+  return v === "::1" || v === "::" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe8") || v.startsWith("fe9") || v.startsWith("fea") || v.startsWith("feb") || v.startsWith("::ffff:") || v.startsWith("64:ff9b:") || v.startsWith("2001:db8");
+}
+function publicLookup(host, opts, cb) {
+  dns.lookup(host, { all: true }).then((addrs) => {
+    const bad = !addrs.length || addrs.some((a) => privateAddress(a.address));
+    if (bad) return cb(new Error("not a public host"));
+    if (opts && opts.all) return cb(null, addrs);
+    cb(null, addrs[0].address, addrs[0].family);
+  }, cb);
+}
+export function download(url, { maxBytes = MAX_BYTES, timeoutMs = 20_000 } = {}) {
+  return new Promise((resolve, reject) => {
+    let u;
+    try { u = new URL(url); } catch { return reject(new Error("not a web address")); }
+    if (u.protocol !== "https:") return reject(new Error("not https"));
+    if (net.isIP(u.hostname.replace(/^\[|\]$/g, ""))) return reject(new Error("not a public host"));
+    const req = https.get(u, { lookup: publicLookup, timeout: timeoutMs, headers: { "user-agent": "Mozilla/5.0 (Macintosh) box-finder" } }, (res) => {
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error(`HTTP ${res.statusCode}`)); }
+      if (!/^image\//.test(String(res.headers["content-type"] || ""))) { res.resume(); return reject(new Error("not an image")); }
+      if (Number(res.headers["content-length"]) > maxBytes) { res.resume(); return reject(new Error("too large")); }
+      const parts = []; let n = 0;
+      res.on("data", (d) => { n += d.length; if (n > maxBytes) { req.destroy(new Error("too large")); return; } parts.push(d); });
+      res.on("end", () => resolve(Buffer.concat(parts)));
+      res.on("error", reject);
+    });
+    req.on("timeout", () => req.destroy(new Error("timed out")));
+    req.on("error", reject);
+  });
 }
 
 /** How plain the photo's edges are (0 busy … 1 plain), and how light. From a 64×64 copy's outer ring. */
@@ -174,8 +204,7 @@ async function runBrand(key, job) {
     await ref.update({ brand, state: "failed", at: Date.now(), why: String(e.message).slice(0, 160) });
   }
   // Only the job that was run is removed (a newer tap's job stays for the next turn).
-  const cur = (await db.ref(`${ROOT}/queue/${key}`).once("value")).val();
-  if (cur && job && cur.at === job.at) await db.ref(`${ROOT}/queue/${key}`).remove();
+  if (job && job.at) await removeIfSame(`${ROOT}/queue/${key}`, job.at);
 }
 
 // ── auto mode: plain/brown box in the product photo? ─────────────────────────
@@ -183,7 +212,12 @@ async function runPhotoChecks(jobs) {
   const ok = [];
   for (const [pid, j] of jobs) {
     try { const u = new URL(j.photo); if (!/^(firebasestorage|storage)\.googleapis\.com$/.test(u.hostname)) throw new Error("not app storage"); ok.push({ pid, j, buf: await download(j.photo) }); }
-    catch (e) { log(`[photo ${pid}] unreadable (${e.message})`); await db.ref(`${ROOT}/photoBox/${pid}`).set({ plain: false, at: Date.now(), photo: j.photo, why: "unreadable" }); await db.ref(`${ROOT}/photoQueue/${pid}`).remove(); }
+    catch (e) {
+      // A photo outside the app's storage is never checked (a lasting answer); a download that failed is asked
+      // again on the next visit (no verdict written, the queue entry stays).
+      log(`[photo ${pid}] unreadable (${e.message})`);
+      if (/not app storage/.test(e.message)) { await db.ref(`${ROOT}/photoBox/${pid}`).set({ plain: false, at: Date.now(), photo: j.photo, why: "not in the app's storage" }); await removeIfSame(`${ROOT}/photoQueue/${pid}`, j.at); }
+    }
   }
   if (!ok.length) return;
   const sheet = path.join(TMP, `boxfinder-photos-${Date.now()}.png`);
@@ -203,13 +237,20 @@ async function runPhotoChecks(jobs) {
     const v = verdict.find((x) => Number(x.n) === i + 1);
     const { pid, j } = ok[i];
     await db.ref(`${ROOT}/photoBox/${pid}`).set({ plain: !!(v && v.boxOnly && v.plain), box: !!(v && v.boxOnly), at: Date.now(), photo: j.photo });
-    const cur = (await db.ref(`${ROOT}/photoQueue/${pid}`).once("value")).val();
-    if (cur && cur.at === j.at) await db.ref(`${ROOT}/photoQueue/${pid}`).remove();
+    await removeIfSame(`${ROOT}/photoQueue/${pid}`, j.at);
   }
   log(`photo check: ${ok.length} photos`);
 }
 
+// Remove a queue entry only if it is still the job that was run (a newer tap's job stays) — in one transaction.
+async function removeIfSame(p, at) {
+  await db.ref(p).transaction((c) => (c && c.at === at ? null : c));
+}
+
 // ── the watcher ─────────────────────────────────────────────────────────────
+// Each job (brand + its tap time) runs once, however many events announce it.
+const ran = new Set();
+const once = (key, job, fn) => { const id = `${key}@${job && job.at}`; if (ran.has(id)) return; ran.add(id); serial(fn); };
 let chain = Promise.resolve();
 const serial = (fn) => { chain = chain.then(fn).catch((e) => log(`job failed: ${e.message}`)); return chain; };
 const photoWaiting = new Map();
@@ -236,10 +277,12 @@ async function main() {
   }
   log(`box finder watching (${ENGINE_NAME})`);
   const q = db.ref(`${ROOT}/queue`);
-  q.on("child_added", (s) => { const job = s.val(); if (brands.KEY_RE.test(s.key)) serial(() => runBrand(s.key, job)); });
-  q.on("child_changed", (s) => { const job = s.val(); if (brands.KEY_RE.test(s.key)) serial(() => runBrand(s.key, job)); });
+  const onJob = (s) => { const job = s.val(); if (job && brands.KEY_RE.test(s.key)) once(s.key, job, () => runBrand(s.key, job)); };
+  q.on("child_added", onJob);
+  q.on("child_changed", onJob);
   const pq = db.ref(`${ROOT}/photoQueue`);
-  const onPhoto = (s) => { const j = s.val(); if (j && j.photo) { photoWaiting.set(s.key, j); photoSoon(); } };
+  const photoSeen = new Set();
+  const onPhoto = (s) => { const j = s.val(); const id = `${s.key}@${j && j.at}`; if (j && j.photo && !photoSeen.has(id)) { photoSeen.add(id); photoWaiting.set(s.key, j); photoSoon(); } };
   pq.on("child_added", onPhoto);
   pq.on("child_changed", onPhoto);
 }

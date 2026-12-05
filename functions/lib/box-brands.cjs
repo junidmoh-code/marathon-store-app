@@ -23,7 +23,7 @@ const BRANDS = [
   ["Versace", "versace"], ["Dior", "dior", "christian dior"], ["Givenchy", "givenchy"], ["Valentino", "valentino", "valentino garavani"],
   ["Christian Louboutin", "christian-louboutin", "christian louboutin", "louboutin"], ["Dolce & Gabbana", "dolce-gabbana", "dolce & gabbana", "dolce and gabbana", "d&g"],
   ["Amiri", "amiri"], ["Supreme", "supreme"], ["Giuseppe Zanotti", "giuseppe-zanotti", "giuseppe zanotti", "zanotti"],
-  ["Off-White", "off-white", "off white"], ["Hugo Boss", "boss", "hugo boss", "boss"], ["Replay", "replay"], ["Dsquared2", "dsquared2"],
+  ["Off-White", "off-white", "off white"], ["Hugo Boss", "boss", "hugo boss"], ["Replay", "replay"], ["Dsquared2", "dsquared2"],
   ["Havaianas", "havaianas", "havanas"], ["Crocs", "crocs"], ["Birkenstock", "birkenstock"], ["Salomon", "salomon"], ["Hoka", "hoka", "hoka one one"],
   ["Saucony", "saucony"], ["Mizuno", "mizuno"], ["Kappa", "kappa"], ["Ellesse", "ellesse"], ["Tommy Hilfiger", "tommy-hilfiger", "tommy hilfiger"],
   ["Polo Ralph Lauren", "ralph-lauren", "polo ralph lauren", "ralph lauren"], ["Calvin Klein", "calvin-klein", "calvin klein"],
@@ -50,6 +50,8 @@ const MATCHERS = ALIASES.map(([a, key]) => [new RegExp(`(^|[^a-z0-9])${esc(norm(
 // middle of a name is a word, not a brand.
 const FIRST_ONLY = new Set(["on", "nb", "lv", "dc", "erd", "cdg", "tnf", "d&g", "boss"]);
 
+/** A brand name safe to show and to put in a search: letters, digits, & . - and spaces, at most 40. Pure. */
+function clean(s) { return String(s || "").replace(/[^\p{L}\p{N}&. -]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 40); }
 /** A safe key for any brand name (lower-case slug), or "" for nothing. Pure. */
 function slug(s) { return norm(s).replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40); }
 
@@ -75,14 +77,16 @@ function brandOf(name, brandField = null) {
     const hit = ALIASES.find(([a]) => a === f);
     if (hit) return { brand: NAMES.get(hit[1]), key: hit[1], known: true };
     const k = slug(brandField);
-    if (k) return { brand: String(brandField).trim(), key: k, known: false };
+    const shown = clean(brandField);
+    if (k && shown) return { brand: shown, key: k, known: false };
   }
   // The name's first real word.
   const words = String(name || "").trim().split(/\s+/).filter(Boolean);
   const first = words.find((w) => !NOT_A_BRAND.has(norm(w)));
   if (!first) return null;
   const k = slug(first);
-  return k ? { brand: first.replace(/[^\p{L}\p{N}&.-]/gu, "") || first, key: k, known: false } : null;
+  const shown = clean(first);
+  return k && shown ? { brand: shown, key: k, known: false } : null;
 }
 
 /** The display name for a key (a known brand), or null. Pure. */
@@ -91,4 +95,4 @@ const brandName = (key) => NAMES.get(key) || null;
 const knownBrands = () => [...NAMES.entries()].map(([key, brand]) => ({ brand, key }));
 const KEY_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
-module.exports = { brandOf, brandName, knownBrands, slug, KEY_RE, _internals: { ALIASES, norm } };
+module.exports = { brandOf, brandName, knownBrands, slug, clean, KEY_RE, _internals: { ALIASES, norm } };

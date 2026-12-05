@@ -283,7 +283,7 @@ function Row({ r, busy, gen, on, selectMode, selected }) {
         {receiveText(r.receive) && <div data-testid={`received-${r.pid}`} style={{ fontSize: 11, fontWeight: 700, color: r.receive.restock ? AMBER : "#dfe7ff" }}>{receiveText(r.receive)}</div>}
         <div style={{ fontSize: 11, color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.sizes}</div>
         {r.changedSinceApproval && <div style={{ fontSize: 11, color: AMBER }}>Photo changed — approve again</div>}
-        {r.failed && !gen && !r.generating && r.tab !== "approved" && <button data-testid={`failed-${r.pid}`} onClick={(e) => { e.stopPropagation(); on.generate(r); }} title={r.failed.reason} style={{ background: "none", border: "none", padding: 0, color: RED, fontSize: 11, textAlign: "left", cursor: "pointer", textDecoration: "underline" }}>{r.failed.aiRejected ? "AI photo rejected — app photo used · tap to retry" : `Failed: ${plainFailure(r.failed.reason)} · tap to retry`}</button>}
+        {r.failed && !gen && !r.generating && r.tab !== "approved" && <button data-testid={`failed-${r.pid}`} onClick={(e) => { e.stopPropagation(); on.retry(r); }} title={r.failed.reason} style={{ background: "none", border: "none", padding: 0, color: RED, fontSize: 11, textAlign: "left", cursor: "pointer", textDecoration: "underline" }}>{r.failed.aiRejected ? "AI photo rejected — app photo used · tap to retry" : `Failed: ${plainFailure(r.failed.reason)} · tap to retry`}</button>}
         {r.postedN > 0 ? <div data-testid={`posted-${r.pid}`} style={{ fontSize: 11, color: GREEN }}>Posted {r.postedN}× · last {dayLabel(r.postedLast)}{r.postedGroupsN ? ` · ${r.postedGroupsN} group${r.postedGroupsN === 1 ? "" : "s"}` : ""}{Array.isArray(r.postedGroups) && r.postedGroups.length ? <span data-testid={`posted-groups-${r.pid}`} style={{ display: "block", color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.postedGroups.join(", ")}</span> : null}</div>
           : r.posted ? <div style={{ fontSize: 11, color: GREEN }}>Posted</div> : null}
         {/* The send in flight, beside the history (a Repost being sent keeps its "Posted n×" line). */}
@@ -957,6 +957,8 @@ export default function BlackFridayScreen({ api, onExit }) {
   useEffect(() => () => { flushSel(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // look: chosen once for a bulk batch; a single tap (row button, Failed-retry, long-press sheet) asks here.
   // boxKey (Find box): Black Friday's Generate with the brand box he picked in place of the plain/brown box.
+  // A Find box photo that failed: its Retry uses the same brand box (kept on this device for this visit).
+  const lastBox = useRef({});
   const generate = async (r, chosen, boxKey = null) => {
     // Concrete is clothing only: anything else is made in Marathon straight away, and the card says so.
     const clothing = concreteCapable(r);
@@ -982,13 +984,14 @@ export default function BlackFridayScreen({ api, onExit }) {
     const make = na ? (pid, _s, o) => api.generateNa(pid, o) : api.generate;
     try {
       const res = await make(r.pid, r.section, { look, ...(pipeline ? { pipeline } : {}), ...(boxKey ? { boxKey } : {}), onEvent: (ev) => { if (ev && ev.text) setGens((x) => ({ ...x, [r.pid]: String(ev.text).slice(0, 80) })); } });
+      delete lastBox.current[r.pid];
       // WHAT THE RUN COST, on every result (Junid, 3 Dec 2026).
       const zar = Number(res?.costZar);
       const cost = Number.isFinite(zar) && zar > 0 ? ` Cost: ${res.costEstimated ? "~" : ""}R${zar.toFixed(2)}.` : "";
       if (pipeline && res && !Array.isArray(res.ran) && pipeline.stages.some((s) => s.enabled && s.stage !== "gemini")) setNote(`${r.name}: only Gemini ran — the stages you chose were NOT applied.${cost}`);
       else if (cost) setNote(`${r.name}: photo made.${cost}`);
     }
-    catch (e) { setNote(`${r.name}: ${e?.message || String(e)}`); }
+    catch (e) { setNote(`${r.name}: ${e?.message || String(e)}`); if (boxKey) lastBox.current[r.pid] = boxKey; }
     setGens((x) => { const n = { ...x }; delete n[r.pid]; return n; });
     loadFull(); if (showUnder) loadUnder();
   };
@@ -1009,6 +1012,7 @@ export default function BlackFridayScreen({ api, onExit }) {
       return run(() => api.use(r.pid, use, use === "generated" ? (r.aiGenId || r.genId) : null, r.section));
     },
     generate,
+    retry: (r) => generate(r, null, lastBox.current[r.pid] || null),
     boxApi: api.boxFind ? api : null,
     boxOffers,
     gallery: (r) => { viewerAt.current = null; setViewer(r); },

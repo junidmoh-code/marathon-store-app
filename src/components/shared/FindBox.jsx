@@ -11,10 +11,8 @@ import { GRAY, RED, BLUE_L, AMBER } from "../stock/ui";
 
 export const FIND_POLL_MS = 2_500;
 export const FIND_LIMIT_MS = 4 * 60_000;
-// Per brand, on this device for this visit: a second shoe of the same brand opens its boxes at once.
-const known = new Map();
-/** Forget the kept brands (tests). */
-export function forgetBoxes() { known.clear(); }
+/** Kept for the tests (nothing is cached on the device: the server answers a known brand at once). */
+export function forgetBoxes() {}
 
 /** Is this row a shoe (Find box is for shoes)? A Black Friday row's kind, else its category. Pure. */
 export function isShoeRow(r) {
@@ -41,7 +39,7 @@ export default function FindBox({ r, api, onGenerate, offer = null, disabled = f
   const poll = useRef(null);
   useEffect(() => () => { live.current = false; clearTimeout(poll.current); }, []);
 
-  const show = (v) => { if (!live.current || !v) return; if (v.key) known.set(v.key, v); setView(v); };
+  const show = (v) => { if (!live.current || !v) return; setView(v); };
   const wait = (key, began) => {
     clearTimeout(poll.current);
     poll.current = setTimeout(async () => {
@@ -110,7 +108,7 @@ export default function FindBox({ r, api, onGenerate, offer = null, disabled = f
           )}
           {view && view.state === "failed" && <div role="alert" style={{ color: RED, fontSize: 12, marginTop: 4 }}>No box found: {view.why}</div>}
           {error && <div role="alert" style={{ color: RED, fontSize: 12, marginTop: 4 }}>{error}</div>}
-          {view && !finding && (
+          {(error || (view && !finding)) && (
             <button type="button" data-testid={`findbox-again-${r.pid}`} onClick={() => find(true)} style={{ background: "none", border: "none", color: GRAY, fontSize: 11, textDecoration: "underline", padding: 0, marginTop: 6, cursor: "pointer" }}>Search again</button>
           )}
         </div>

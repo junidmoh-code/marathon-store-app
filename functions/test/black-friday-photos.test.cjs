@@ -334,6 +334,8 @@ test("Find box: Generate with boxKey hands the shared generator the brand box he
   await assert.rejects(gen.bfGenerate(db, { pid: "s", boxKey: "../x" }, "junid", await genDeps(db, [])), /Not a brand box/);
   const box = "https://firebasestorage.googleapis.com/v0/b/b/o/box_finder%2Fvans%2Fc1.jpg?alt=media&token=t";
   await db.ref("box_finder/brands/vans/chosen").set({ id: "c1", url: box, brand: "Vans", sourceUrl: "https://i.ebayimg.com/1.jpg" });
+  // Concrete with a box: refused (the box goes only into the Marathon footwear photo).
+  await assert.rejects(gen.bfGenerate(db, { pid: "s", boxKey: "vans", style: "concrete" }, "junid", await genDeps(db, [])), /choose Marathon/);
   // A garment with a box: refused (Find box is for shoes).
   await assert.rejects(gen.bfGenerate(db, { pid: "a", boxKey: "vans" }, "junid", await genDeps(db, [])), /shoes only/);
   const calls = [];
