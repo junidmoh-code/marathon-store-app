@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 // S27-HUBMOVE (Junid typed 18:05, 5 Dec): the 16 part-sent Central -> Marathon PE first-batch rows.
+//  ORDER (architect review: a lock-less Hub 2 row is not inbound to the engine, so the scan's pass-through would raise
+//  a duplicate): --execute closes + releases locks; the scan runs; --fill-gaps then creates an explicit Hub 2 <- Central
+//  row ONLY where no open Hub 2 <- Central row exists for that product+size, so no remainder is left without one.
 //  1) the unsent remainder becomes a Hub 2 <- Central request (same product, size, units), or is ADDED to an open
 //     Hub 2 request for the same product+size if one exists. Where Hub 2 already holds a free unit, no Central leg is
 //     needed (a new row would be retired at once as already_in_stock) and none is made.
@@ -13,17 +16,20 @@
 //   --plan out.json --ids ids.json | --execute plan.json --rollback rb.json | --undo rb.json --execute
 import { readFileSync, writeFileSync, existsSync } from "fs";
 import { adminRequire } from "./adminRequire.mjs";
+import { join, dirname } from "path";
+import { fileURLToPath } from "url";
 const argv = process.argv.slice(2);
 const opt = (n, d = null) => { const i = argv.indexOf(n); return i < 0 ? d : argv[i + 1]; };
+const req = adminRequire(import.meta.url);
 export const REASON = "moved to Hub 2 path, Junid 5 Dec";
 const ACTOR = "system:s27-hubmove";
-const req = adminRequire(import.meta.url);
 const admin = req("firebase-admin");
 admin.initializeApp({ credential: admin.credential.applicationDefault(), databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
 const db = admin.database();
 const val = async (p) => (await db.ref(p).once("value")).val();
 const num = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0);
-const skOf = (s) => String(s).replace(/[.#$/[\]]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+const { encodeSizeKey } = req(join(dirname(fileURLToPath(import.meta.url)), "..", "functions", "lib", "refill-engine.cjs"));
+const skOf = (s) => encodeSizeKey(s);
 
 async function plan(out) {
   const ids = JSON.parse(readFileSync(opt("--ids"), "utf8"));
@@ -53,44 +59,24 @@ async function plan(out) {
 async function execute(planFile, rbFile) {
   const P = JSON.parse(readFileSync(planFile, "utf8"));
   if (existsSync(rbFile)) throw new Error("rollback exists: " + rbFile);
-  const rb = { at: new Date().toISOString(), reason: REASON, undo: "node scripts/s27-partsent-move.mjs --undo <this file> --execute", before: [], results: [] };
+  const rb = { at: new Date().toISOString(), reason: REASON, undo: "node scripts/s27-partsent-move.mjs --undo <this file> --execute", before: [], results: [], gaps: [] };
   // ROLLBACK FIRST: full before-state of every path this run can touch.
   for (const l of P.lines.filter((x) => x.ok)) {
-    const [row, lockPe, hub2Row] = await Promise.all([val(`refill_requests/${l.id}`), val(`refill_engine/open/marathon-pe/${l.productId}/${l.sizeKey}`), l.hub2Action.kind === "add" ? val(`refill_requests/${l.hub2Action.refillId}`) : null]);
-    rb.before.push({ id: l.id, row, lockPePath: `refill_engine/open/marathon-pe/${l.productId}/${l.sizeKey}`, lockPe, hub2RowId: l.hub2Action.kind === "add" ? l.hub2Action.refillId : null, hub2Row });
+    const [row, lockPe] = await Promise.all([val(`refill_requests/${l.id}`), val(`refill_engine/open/marathon-pe/${l.productId}/${l.sizeKey}`)]);
+    rb.before.push({ id: l.id, productId: l.productId, size: l.size, sizeKey: l.sizeKey, remainder: l.remainder, row, lockPePath: `refill_engine/open/marathon-pe/${l.productId}/${l.sizeKey}`, lockPe });
   }
   writeFileSync(rbFile, JSON.stringify(rb, null, 1));
   for (const l of P.lines.filter((x) => x.ok)) {
     const now = new Date().toISOString(), res = { id: l.id, name: l.name, size: l.size, remainder: l.remainder };
     try {
-      // 1) Hub 2 leg first, so the remainder is never without a request.
-      if (l.hub2Action.kind === "create") {
-        const key = `s27ps_${l.id.replace(/^-/, "")}`; // deterministic: a rerun finds it instead of duplicating
-        const ref = db.ref(`refill_requests/${key}`);
-        const t = await ref.transaction((cur) => cur ? undefined : {
-          createdAt: now, status: "open", requestingLocation: "hub2", productId: l.productId, size: l.size, qty: l.remainder,
-          requestSource: "s27_partsent_move",
-          createdFrom: { source: "central", via: "s27_partsent_move", movedFrom: l.id, forStore: "marathon-pe", by: ACTOR, reason: REASON },
-        });
-        res.hub2 = { kind: t.committed ? "created" : "existed", refillId: key };
-      } else if (l.hub2Action.kind === "add") {
-        const ref = db.ref(`refill_requests/${l.hub2Action.refillId}`);
-        const t = await ref.transaction((cur) => {
-          if (!cur || cur.status !== "open" || cur.picking) return undefined;
-          if (cur.s27AddedFrom && cur.s27AddedFrom[l.id.replace(/^-/, "")]) return undefined; // already added (rerun)
-          return { ...cur, qty: num(cur.qty) + l.remainder, s27AddedFrom: { ...(cur.s27AddedFrom || {}), [l.id.replace(/^-/, "")]: { qty: l.remainder, at: now, reason: REASON } } };
-        });
-        res.hub2 = { kind: t.committed ? "added" : "not_added", refillId: l.hub2Action.refillId, qtyAfter: t.snapshot.val()?.qty };
-        if (!t.committed) { res.stopped = "hub2_add_refused"; rb.results.push(res); writeFileSync(rbFile, JSON.stringify(rb, null, 1)); continue; }
-      } else res.hub2 = { kind: "none_hub2_holds" };
-      // 2) close the old row (only if still open, unpicked, same remainder).
       const t2 = await db.ref(`refill_requests/${l.id}`).transaction((cur) => {
         if (!cur || cur.status !== "open" || cur.picking || num(cur.qty) !== l.remainder) return undefined;
-        return { ...cur, status: "closed", cancelReason: REASON, closeReason: REASON, resolvedAt: now, resolvedBy: ACTOR, movedTo: res.hub2.refillId || "hub2_holds" };
+        return { ...cur, status: "closed", cancelReason: REASON, closeReason: REASON, resolvedAt: now, resolvedBy: ACTOR, movedTo: "hub2_path" };
       });
-      res.closed = t2.committed;
-      // 3) release the Marathon PE lock only if it still names this row.
-      if (t2.committed) {
+      const after = t2.snapshot.val();
+      res.closed = t2.committed || (after && after.status === "closed" && after.resolvedBy === ACTOR);
+      if (!res.closed) res.notClosed = after ? { status: after.status, picking: !!after.picking, qty: after.qty } : "missing";
+      if (res.closed) {
         const t3 = await db.ref(`refill_engine/open/marathon-pe/${l.productId}/${l.sizeKey}`).transaction((cur) => (cur && cur.refillId === l.id ? null : undefined));
         res.peLockReleased = t3.committed;
       }
@@ -98,24 +84,50 @@ async function execute(planFile, rbFile) {
     rb.results.push(res);
     writeFileSync(rbFile, JSON.stringify(rb, null, 1));
   }
-  console.log(JSON.stringify({ done: rb.results.length, closed: rb.results.filter((r) => r.closed).length, hub2: rb.results.map((r) => r.hub2?.kind), locks: rb.results.filter((r) => r.peLockReleased).length, errors: rb.results.filter((r) => r.error || r.stopped) }));
+  console.log(JSON.stringify({ done: rb.results.length, closed: rb.results.filter((r) => r.closed).length, locks: rb.results.filter((r) => r.peLockReleased).length, problems: rb.results.filter((r) => !r.closed || r.error) }));
+}
+
+// After the scan: for each closed line, an open Hub 2 <- Central row for the product+size must exist (engine's or any).
+// Where Hub 2 already holds a free unit, none is needed. Otherwise create the explicit row (deterministic key).
+async function fillGaps(rbFile) {
+  const rb = JSON.parse(readFileSync(rbFile, "utf8"));
+  rb.gaps = rb.gaps || [];
+  for (const b of rb.before) {
+    const r = rb.results.find((x) => x.id === b.id);
+    if (!r || !r.closed) continue;
+    const sib = (await db.ref("refill_requests").orderByChild("productId").equalTo(b.productId).once("value")).val() || {};
+    const hub2 = Object.entries(sib).filter(([k, x]) => x && x.status === "open" && x.requestingLocation === "hub2" && String(x.size) === String(b.size) && (x.createdFrom?.source || x.source) === "central");
+    const pe = Object.entries(sib).filter(([k, x]) => x && x.status === "open" && x.requestingLocation === "marathon-pe" && String(x.size) === String(b.size));
+    const cellHub2 = num((await val(`stock/hub2/${b.productId}/${b.sizeKey}`))?.qty);
+    const g = { id: b.id, productId: b.productId, size: b.size, hub2Open: hub2.map(([k, x]) => ({ id: k, qty: x.qty, engine: !!x.createdFrom?.engine, passThrough: x.createdFrom?.passThrough || null })), peOpen: pe.map(([k, x]) => ({ id: k, qty: x.qty, source: x.createdFrom?.source || x.source || null })), hub2Qty: cellHub2 };
+    if (!hub2.length && cellHub2 < b.remainder) {
+      const key = `s27ps_${b.id.replace(/^-/, "")}`, now = new Date().toISOString();
+      const t = await db.ref(`refill_requests/${key}`).transaction((cur) => cur ? undefined : {
+        createdAt: now, status: "open", requestingLocation: "hub2", productId: b.productId, size: b.size, qty: b.remainder,
+        requestSource: "s27_partsent_move", createdFrom: { source: "central", via: "s27_partsent_move", movedFrom: b.id, forStore: "marathon-pe", by: ACTOR, reason: REASON },
+      });
+      g.created = { refillId: key, committed: t.committed };
+    } else g.created = null;
+    rb.gaps = rb.gaps.filter((x) => x.id !== b.id).concat(g);
+    writeFileSync(rbFile, JSON.stringify(rb, null, 1));
+  }
+  console.log(JSON.stringify(rb.gaps.map((g) => [g.size, g.productId, "hub2:" + g.hub2Open.map((h) => h.id + "x" + h.qty).join(","), "pe:" + g.peOpen.map((h) => h.id + "<-" + h.source).join(","), "hub2qty " + g.hub2Qty, g.created ? "CREATED " + g.created.refillId : ""])));
 }
 
 async function undo(rbFile) {
   const rb = JSON.parse(readFileSync(rbFile, "utf8"));
   for (const b of rb.before) {
     const r = rb.results.find((x) => x.id === b.id) || {};
-    const up = {};
-    if (r.closed) up[`refill_requests/${b.id}`] = b.row;
-    if (r.peLockReleased) up[b.lockPePath] = b.lockPe;
-    if (r.hub2?.kind === "created") up[`refill_requests/${r.hub2.refillId}/status`] = "cancelled", up[`refill_requests/${r.hub2.refillId}/cancelReason`] = "s27_partsent_move_undone";
-    if (r.hub2?.kind === "added" && b.hub2Row) up[`refill_requests/${b.hub2RowId}`] = b.hub2Row;
-    await db.ref().update(up);
-    console.log(b.id, Object.keys(up).length, "paths restored");
+    if (r.closed) await db.ref(`refill_requests/${b.id}`).transaction((cur) => (cur && cur.status === "closed" && cur.resolvedBy === ACTOR ? b.row : undefined));
+    if (r.peLockReleased && b.lockPe) await db.ref(b.lockPePath).transaction((cur) => (cur == null ? b.lockPe : undefined));
+    const g = (rb.gaps || []).find((x) => x.id === b.id);
+    if (g && g.created && g.created.committed) await db.ref(`refill_requests/${g.created.refillId}`).transaction((cur) => (cur && cur.status === "open" ? { ...cur, status: "cancelled", cancelReason: "s27_partsent_move_undone", resolvedAt: new Date().toISOString() } : undefined));
+    console.log(b.id, "undone");
   }
 }
 
 if (opt("--plan")) await plan(opt("--plan"));
+else if (opt("--fill-gaps")) await fillGaps(opt("--fill-gaps"));
 else if (opt("--undo") && argv.includes("--execute")) await undo(opt("--undo"));
 else if (opt("--execute") && opt("--rollback")) await execute(opt("--execute"), opt("--rollback"));
 else console.log("usage: --plan out --ids ids.json | --execute plan --rollback rb | --undo rb --execute");
