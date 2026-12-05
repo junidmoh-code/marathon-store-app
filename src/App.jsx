@@ -43,6 +43,7 @@ import KeepAlivePanes from "./components/shared/KeepAlivePanes.jsx";
 import ShelfChecksPanel from "./components/online/ShelfChecksPanel.jsx";
 import SavingProductsList from "./createProduct/SavingProductsList.jsx";
 import PhotoQueuePill from "./createProduct/PhotoQueuePill.jsx";
+import SaveIssuesList from "./createProduct/SaveIssuesList.jsx";
 import { acceptProductDraft, startProductOutbox, outbox as productOutbox } from "./createProduct/outboxBrowser";
 import { serverCreateProductOn } from "./createProduct/flag";
 import { runPerCell } from "./utils/perCellParallel";
@@ -7760,6 +7761,8 @@ function AdminView({ products, orders, onExit }) {
 
       {/* Products the form has handed over and the server is finishing. */}
       <SavingProductsList onFix={onFixDraft} onReceived={onDraftReceived} />
+      {/* Saved products whose background steps are overdue — for a person (S25-FASTSAVE). */}
+      <SaveIssuesList />
 
       {/* PRODUCT SEARCH BAR (Phase 12A) */}
       <div style={{ marginBottom:14 }}>
