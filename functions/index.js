@@ -4021,6 +4021,31 @@ exports.updateStaffPassword = onCall(
 //   firebase deploy --only functions:refillHealthScan
 exports.refillHealthScan = require("./refill-scan.cjs").refillHealthScan;
 
+// ── UNVERIFIED UNITS CLEAR ON A REAL CONFIRMATION (Junid, 5 Dec 2026) ─────────
+// Reversed reject write-offs are kept off the website as unverified
+// (/online_unverified, lib/unverified-stock.cjs). A person's till sale,
+// transfer out or count adjustment of that size at that location clears the
+// mark; nothing a system writes does. One point read per movement that could
+// clear (most movements return before any read).
+//   firebase deploy --only functions:unverifiedStockConfirm
+exports.unverifiedStockConfirm = onValueCreated(
+  {
+    ref:            "/stock_movements/{mvId}",
+    instance:       "marathon-club-default-rtdb",
+    region:         "europe-west1",
+    memory:         "256MiB",
+    timeoutSeconds: 60,
+    retry:          true,
+  },
+  async (event) => {
+    const { clearOnMovement } = require("./lib/unverified-stock.cjs");
+    await clearOnMovement(
+      { db: admin.database(), increment: (n) => admin.database.ServerValue.increment(n), log: (l) => console.log(l) },
+      { mvId: event.params.mvId, movement: event.data.val() },
+    );
+  }
+);
+
 // ─── "WRITTEN OFF AFTER REFUSAL" — DAILY DIGEST TO JUNID ─────────────────────
 // Once a day, after the last refill scan (19:00), everything the scan wrote
 // off since the previous digest goes to Junid in one message. Channels are the
