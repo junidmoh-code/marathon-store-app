@@ -1170,7 +1170,7 @@ describe("an exchange's replacement goes to the locker its return was dropped at
     expect(client.of("createShipment")).toHaveLength(1);
     expect(client.of("createShipment")[0]).toMatchObject({ delivery_pickup_point_id: "CG648" });
     expect(res.deliveryLocker).toMatchObject({ id: "CG648", chosenBy: "return-dropoff" });
-    expect(logs.join("\n")).toMatch(/dropped at: CG648/);
+    expect(logs.join("\n")).toMatch(/the customer used: CG648/);
   });
 
   it("unknown drop-off locker (return not booked, a door collection, no locker id): exactly as today, and says why", async () => {
@@ -1209,5 +1209,57 @@ describe("an exchange's replacement goes to the locker its return was dropped at
     const near = await bookShipment(order, deps(db(true), c2));
     expect(near.deliveryLocker).toMatchObject({ id: "RVM01240" });
     expect(returnDropOffLocker(order)).toEqual({ reason: "not an exchange record" });
+  });
+});
+
+// The same rule for the other replacement parcels: a follow-up (<id>f<n>) or a second parcel (<id>r<n>) goes to the
+// locker the PARENT order was delivered to (parent shipping/deliveryLocker).
+describe("a follow-up or second parcel goes to the locker its parent was delivered to", () => {
+  const parent = (deliveryLocker) => ({ ...ORDER(), shipping: { ...ORDER().shipping, ...(deliveryLocker ? { deliveryLocker } : {}) } });
+  const LOCK = { id: "CG648", name: "MBT N14 Ventersdorp", provider: "tcg-locker" };
+  const child = (key, over = {}) => ({ ...ORDER({ key, orderNumber: 2257 }), ...over });
+  const cdb = (key, kid, par, cfg = {}) => fakeDb({ config: { shipping: { live: true, collectionContact: CONTACT, ...cfg } }, online_orders: { 1001: par, [key]: kid } });
+
+  it("follow-up with a parent locker: booked there (not the nearest), even on door mode; only the parent's path is read", async () => {
+    const client = fakeClient();
+    const logs = [];
+    const kid = child("1001f1");
+    const d = cdb("1001f1", kid, parent(LOCK), { deliveryMode: "door" });
+    const reads = [];
+    const orig = d.ref.bind(d);
+    d.ref = (p) => { const r = orig(p); const get = r.get.bind(r); r.get = (...a) => { reads.push(p); return get(...a); }; return r; };
+    const res = await bookShipment(kid, deps(d, client, { logs }));
+    expect(res).toMatchObject({ deliveryMode: "locker" });
+    expect(client.of("createShipment")[0]).toMatchObject({ delivery_pickup_point_id: "CG648" });
+    expect(res.deliveryLocker).toMatchObject({ id: "CG648", chosenBy: "parent-locker" });
+    expect(reads).toContain("online_orders/1001/shipping/deliveryLocker");
+    expect(reads).not.toContain("online_orders/1001");
+    expect(logs.join("\n")).toMatch(/the customer used: CG648/);
+  });
+
+  it("follow-up whose parent had no locker: exactly as today, and says why", async () => {
+    const client = fakeClient();
+    const logs = [];
+    const kid = child("1001f1");
+    const res = await bookShipment(kid, deps(cdb("1001f1", kid, parent(null), { deliveryMode: "door" }), client, { logs }));
+    expect(res.deliveryLocker).toBeUndefined();
+    expect(client.of("createShipment")[0]).not.toHaveProperty("delivery_pickup_point_id");
+    expect(logs.join("\n")).toMatch(/no same-locker booking: the parent order 1001 was not delivered to a locker/);
+  });
+
+  it("second parcel (reship) with a parent locker: booked there", async () => {
+    const client = fakeClient();
+    const kid = child("1001r1", { reship: { of: "1001" } });
+    const res = await bookShipment(kid, deps(cdb("1001r1", kid, parent(LOCK), { deliveryMode: "door" }), client));
+    expect(client.of("createShipment")[0]).toMatchObject({ delivery_pickup_point_id: "CG648" });
+    expect(res.deliveryLocker).toMatchObject({ id: "CG648", chosenBy: "parent-locker" });
+  });
+
+  it("a person who named a locker on the follow-up still wins", async () => {
+    const client = fakeClient();
+    const kid = child("1001f1");
+    kid.shipping = { ...kid.shipping, lockerChoice: { id: "RVM01240", by: "hand" } };
+    const res = await bookShipment(kid, deps(cdb("1001f1", kid, parent(LOCK)), client));
+    expect(res.deliveryLocker).toMatchObject({ id: "RVM01240", chosenBy: "hand" });
   });
 });

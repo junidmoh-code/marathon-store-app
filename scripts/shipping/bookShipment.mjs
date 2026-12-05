@@ -190,6 +190,26 @@ export function returnDropOffLocker(order) {
   return { id };
 }
 
+/**
+ * The same rule for the other replacement parcels: a follow-up (<id>f<n>) or a second parcel (<id>r<n>) goes to the locker
+ * its PARENT order was delivered to (online_orders/<id>/shipping/deliveryLocker, one single-path read). A parent that went
+ * to the door (no deliveryLocker) has none. → { id } | { reason }. Exchange records are returnDropOffLocker's.
+ */
+export async function sameLockerFor(order, db) {
+  const key = String(keyOf(order) ?? "");
+  if (isExchangeKey(key)) return returnDropOffLocker(order);
+  const m = /^(\d+)[fr]\d+$/.exec(key);
+  if (!m) return { reason: "not a replacement record" };
+  let dl;
+  try { dl = (await db.ref(`online_orders/${assertSafeSegment(m[1], "parent key")}/shipping/deliveryLocker`).get()).val(); }
+  catch (e) { return { reason: `the parent order's locker could not be read (${String(e?.message || e).slice(0, 100)})` }; }
+  const id = String(dl?.id ?? "").trim();
+  if (!id) return { reason: `the parent order ${m[1]} was not delivered to a locker (no shipping/deliveryLocker)` };
+  const provider = String(dl?.provider ?? "").trim();
+  if (provider && provider !== "tcg-locker") return { reason: `the parent's locker is not a Courier Guy locker (${provider})` };
+  return { id };
+}
+
 /** The customer_reference a booking of this order carries ("#2181"; an exchange: its shopifyName "#1789-EX"). Pure. */
 export function bookingRef(order) {
   return exchangeOverrides(order, orderRef(order), {}).ref;
@@ -232,8 +252,8 @@ export async function planShipment(order, { db, client, products = null, geocode
   // Door for every order (Junid, 4 Dec 2026) unless the customer asked Jamie for a locker on THIS order.
   // An exchange's replacement goes to the locker its return was dropped at (returnDropOffLocker), unless a person
   // already steered the locker (a named locker, an avoided one, a split): theirs wins.
-  const dropOff = lockerSteered(order) ? { reason: "a person already steered the locker" } : returnDropOffLocker(order);
-  if (dropOff.id) order = { ...order, shipping: { ...order.shipping, lockerChoice: { id: dropOff.id, by: "return-dropoff" } } };
+  const dropOff = lockerSteered(order) ? { reason: "a person already steered the locker" } : await sameLockerFor(order, db);
+  if (dropOff.id) order = { ...order, shipping: { ...order.shipping, lockerChoice: { id: dropOff.id, by: isExchangeKey(keyOf(order)) ? "return-dropoff" : "parent-locker" } } };
   const toLocker = cfg.deliveryMode !== "door" || !!order?.shipping?.lockerAsked?.at || !!dropOff.id;
   const liveBlockers = [
     ...(!collectionContact.mobile_number && !collectionContact.email ? ["collection_contact"] : []),
@@ -501,9 +521,9 @@ export async function bookShipment(order, deps = {}) {
     ? { ...order, shipping: { ...order.shipping, lockerChoice: { id: partial.locker.id, by: "partial" }, lockerParcels: partial.count } }
     : order;
   const plan = await planShipment(planOrder, { db, client, products, geocoder });
-  if (isExchangeKey(key)) {
-    const d = lockerSteered(planOrder) ? { reason: "a person already steered the locker" } : returnDropOffLocker(planOrder);
-    log(d.id ? `bookShipment ${key} replacement goes to the locker the return was dropped at: ${d.id} (standing rule, 5 Dec 2026)` : `bookShipment ${key} no same-locker booking: ${d.reason}; booked as usual`);
+  if (isExchangeKey(key) || isFollowUpKey(key) || isReshipKey(key)) {
+    const d = lockerSteered(planOrder) ? { reason: "a person already steered the locker" } : await sameLockerFor(planOrder, db);
+    log(d.id ? `bookShipment ${key} replacement goes to the locker the customer used: ${d.id} (standing rule, 5 Dec 2026)` : `bookShipment ${key} no same-locker booking: ${d.reason}; booked as usual`);
   }
   if (!plan.ok) {
     log(`bookShipment ${key} REFUSED ${plan.reason}`);
