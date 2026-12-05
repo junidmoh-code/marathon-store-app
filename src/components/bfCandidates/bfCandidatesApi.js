@@ -33,6 +33,8 @@ export const bfCandidatesApi = {
   // store; `photo` records which one THIS card posts ("current" = the product's own photo again).
   generate: (pid, opts) => blackFridayApi.generate(pid, undefined, opts),
   plateStatus: () => blackFridayApi.plateStatus(),
+  // FIND BOX: the same callable as the Black Friday card (functions/boxFinder).
+  boxFind: (data) => blackFridayApi.boxFind(data),
   photoUpload: (pid, imageBase64) => blackFridayApi.photoUpload(pid, imageBase64),
   photo: (pid, use, genId = null) => set({ action: "photo", pid, use, ...(genId ? { genId } : {}) }),
   // Generate never depends on the open connection (it drops when the phone locks): the card takes a mark before it

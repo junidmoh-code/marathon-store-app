@@ -4,7 +4,7 @@
 // old booking, unchanged. No locker for the parcel → that door-to-door booking
 // instead (Junid, 24 Nov 2026).
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { bookingRef, bookShipment, cancelShipment, planShipment, doorRetryDue, doorHandBackDue, handBackBooked } from "./bookShipment.mjs";
+import { bookingRef, bookShipment, cancelShipment, planShipment, returnDropOffLocker, doorRetryDue, doorHandBackDue, handBackBooked } from "./bookShipment.mjs";
 import { retryNoLocker } from "./retry-no-locker.mjs";
 import { lockerParcelCount, declaredParcel, oneShoe, placeAddress, NO_CODE_NOTE, lockerSizeFor, chooseLockerRate, serviceSize } from "./lockerDelivery.mjs";
 import { rebookLocker, UNCOLLECTED } from "./rebook-locker.mjs";
@@ -1201,5 +1201,181 @@ d2("courier-recon heldSender (quiet rule)", () => {
     e2(await send("address line", "courier-ceiling-123-address")).toBe(true);
     e2(await send("weekly", "courier-week-2026-11-23")).toBe(true);
     e2(rows.map((r) => [r.channel, r.needsDecision])).toEqual([["whatsapp", false], ["whatsapp", true], ["whatsapp", false]]);
+  });
+});
+
+// SAME LOCKER BACK (Junid, 5 Dec 2026): "replacements and exchanges go to the same locker the customer used to drop
+// off. That is where they collect." The drop-off is the exchange record's returnShipping.locker.
+describe("an exchange's replacement goes to the locker its return was dropped at", () => {
+  const XKEY = "exchange-2829-1796000000000";
+  const EX = (returnShipping, over = {}) => ({
+    ...ORDER({ key: XKEY, orderNumber: "2829-EX", shopifyName: "#2829-EX", shopifyGid: undefined }),
+    exchange: { paidAt: 1, contactPhone: "0820000000", returnCollection: "locker" },
+    ...(returnShipping === undefined ? {} : { returnShipping }),
+    ...over,
+  });
+  const dropped = (id = "CG648") => ({ provider: "courier_guy", mode: "locker_dropoff", waybill: "RET1", dropOffRef: "LD-AAA111", locker: { id, name: "MBT N14 Ventersdorp", provider: "tcg-locker" } });
+  const xdb = (order, cfg = {}) => fakeDb({ config: { shipping: { live: true, collectionContact: CONTACT, ...cfg } }, online_orders: { [XKEY]: order } });
+
+  it("known drop-off locker: booked to THAT locker (not the nearest), even with the shop on door mode", async () => {
+    const client = fakeClient();
+    const logs = [];
+    const res = await bookShipment(EX(dropped("CG648")), deps(xdb(EX(dropped("CG648")), { deliveryMode: "door" }), client, { logs }));
+    expect(res).toMatchObject({ deliveryMode: "locker" });
+    expect(client.of("createShipment")).toHaveLength(1);
+    expect(client.of("createShipment")[0]).toMatchObject({ delivery_pickup_point_id: "CG648" });
+    expect(res.deliveryLocker).toMatchObject({ id: "CG648", chosenBy: "return-dropoff" });
+    expect(logs.join("\n")).toMatch(/the customer used: CG648/);
+  });
+
+  it("unknown drop-off locker (return not booked, a door collection, no locker id): exactly as today, and says why", async () => {
+    for (const rs of [undefined, { mode: "door_collection", collection: { from: "door" }, doorFallback: { kind: "customer_choice" } }, { mode: "locker_dropoff", locker: {} }]) {
+      const logs = [];
+      const doorClient = fakeClient();
+      const order = EX(rs);
+      const door = await bookShipment(order, deps(xdb(order, { deliveryMode: "door" }), doorClient, { logs }));
+      expect(door.deliveryLocker).toBeUndefined();
+      expect(doorClient.of("createShipment")[0]).not.toHaveProperty("delivery_pickup_point_id");
+      expect(logs.join("\n")).toMatch(/no same-locker booking: .*booked as usual/);
+      // And in locker mode the nearest locker, as before.
+      const lockerClient = fakeClient();
+      const near = await bookShipment(order, deps(xdb(order), lockerClient));
+      expect(near.deliveryLocker).toMatchObject({ id: "RVM01240" });
+      expect(near.deliveryLocker).not.toHaveProperty("chosenBy");
+    }
+  });
+
+  it("a person who named a locker on the replacement still wins", async () => {
+    const client = fakeClient();
+    const order = EX(dropped("CG648"), {});
+    order.shipping = { ...order.shipping, lockerChoice: { id: "RVM01240", by: "hand" } };
+    const res = await bookShipment(order, deps(xdb(order), client));
+    expect(res.deliveryLocker).toMatchObject({ id: "RVM01240", chosenBy: "hand" });
+  });
+
+  it("an ordinary website order is unchanged, whatever fields it carries", async () => {
+    const client = fakeClient();
+    const order = ORDER();
+    order.returnShipping = dropped("CG648"); // never read for a Shopify order
+    const door = await bookShipment(order, deps(db(true, { deliveryMode: "door" }), client));
+    expect(client.of("createShipment")[0]).not.toHaveProperty("delivery_pickup_point_id");
+    expect(door.deliveryLocker).toBeUndefined();
+    const c2 = fakeClient();
+    const near = await bookShipment(order, deps(db(true), c2));
+    expect(near.deliveryLocker).toMatchObject({ id: "RVM01240" });
+    expect(returnDropOffLocker(order)).toEqual({ reason: "not an exchange record" });
+  });
+});
+
+// The same rule for the other replacement parcels: a follow-up (<id>f<n>) or a second parcel (<id>r<n>) goes to the
+// locker the PARENT order was delivered to (parent shipping/deliveryLocker).
+describe("a follow-up or second parcel goes to the locker its parent was delivered to", () => {
+  const parent = (deliveryLocker) => ({ ...ORDER(), shipping: { ...ORDER().shipping, ...(deliveryLocker ? { deliveryLocker } : {}) } });
+  const LOCK = { id: "CG648", name: "MBT N14 Ventersdorp", provider: "tcg-locker" };
+  const child = (key, over = {}) => ({ ...ORDER({ key, orderNumber: 2257 }), ...over });
+  const cdb = (key, kid, par, cfg = {}) => fakeDb({ config: { shipping: { live: true, collectionContact: CONTACT, ...cfg } }, online_orders: { 1001: par, [key]: kid } });
+
+  it("follow-up with a parent locker: booked there (not the nearest), even on door mode; only the parent's path is read", async () => {
+    const client = fakeClient();
+    const logs = [];
+    const kid = child("1001f1");
+    const d = cdb("1001f1", kid, parent(LOCK), { deliveryMode: "door" });
+    const reads = [];
+    const orig = d.ref.bind(d);
+    d.ref = (p) => { const r = orig(p); const get = r.get.bind(r); r.get = (...a) => { reads.push(p); return get(...a); }; return r; };
+    const res = await bookShipment(kid, deps(d, client, { logs }));
+    expect(res).toMatchObject({ deliveryMode: "locker" });
+    expect(client.of("createShipment")[0]).toMatchObject({ delivery_pickup_point_id: "CG648" });
+    expect(res.deliveryLocker).toMatchObject({ id: "CG648", chosenBy: "parent-locker" });
+    expect(reads).toContain("online_orders/1001/shipping/deliveryLocker");
+    expect(reads).not.toContain("online_orders/1001");
+    expect(logs.join("\n")).toMatch(/the customer used: CG648/);
+  });
+
+  it("follow-up whose parent had no locker: exactly as today, and says why", async () => {
+    const client = fakeClient();
+    const logs = [];
+    const kid = child("1001f1");
+    const res = await bookShipment(kid, deps(cdb("1001f1", kid, parent(null), { deliveryMode: "door" }), client, { logs }));
+    expect(res.deliveryLocker).toBeUndefined();
+    expect(client.of("createShipment")[0]).not.toHaveProperty("delivery_pickup_point_id");
+    expect(logs.join("\n")).toMatch(/no same-locker booking: the parent order 1001 was not delivered to a locker/);
+  });
+
+  it("second parcel (reship) with a parent locker: booked there", async () => {
+    const client = fakeClient();
+    const kid = child("1001r1", { reship: { of: "1001" } });
+    const res = await bookShipment(kid, deps(cdb("1001r1", kid, parent(LOCK), { deliveryMode: "door" }), client));
+    expect(client.of("createShipment")[0]).toMatchObject({ delivery_pickup_point_id: "CG648" });
+    expect(res.deliveryLocker).toMatchObject({ id: "CG648", chosenBy: "parent-locker" });
+  });
+
+  const spyReads = (d, fail = null) => {
+    const reads = [];
+    const orig = d.ref.bind(d);
+    d.ref = (p) => { const r = orig(p); const get = r.get.bind(r); r.get = (...a) => { reads.push(p); if (fail && fail.test(p)) return Promise.reject(new Error("PERMISSION_DENIED")); return get(...a); }; return r; };
+    return reads;
+  };
+
+  it("a parent read that FAILS refuses (transient, nothing booked, no door booking); it is not 'no locker'", async () => {
+    const client = fakeClient();
+    const kid = child("1001f1");
+    const d = cdb("1001f1", kid, parent(LOCK), { deliveryMode: "door" });
+    spyReads(d, /shipping\/deliveryLocker$/);
+    const plan = await planShipment(kid, { db: d, client, geocoder: geo() });
+    expect(plan).toMatchObject({ ok: false, transient: true });
+    expect(plan.reason).toMatch(/could not be read.*Press Retry/);
+    const res = await bookShipment(kid, deps(d, client));
+    expect(res.skipped).toBe(true);
+    expect(client.shipmentCalls()).toEqual([]);
+    expect(client.of("getRates")).toEqual([]);
+  });
+
+  it("a CANCELLED parent has no locker to go back to: booked as usual, with the reason", async () => {
+    const client = fakeClient();
+    const logs = [];
+    const kid = child("1001f1");
+    const par = parent(LOCK); par.shipping.cancelledAt = 5;
+    const res = await bookShipment(kid, deps(cdb("1001f1", kid, par, { deliveryMode: "door" }), client, { logs }));
+    expect(res.deliveryLocker).toBeUndefined();
+    expect(client.of("createShipment")[0]).not.toHaveProperty("delivery_pickup_point_id");
+    expect(logs.join("\n")).toMatch(/no same-locker booking: the parent order 1001's booking was cancelled/);
+  });
+
+  it("a parent locker that is not a Courier Guy locker is not used", async () => {
+    const client = fakeClient();
+    const kid = child("1001f1");
+    const res = await bookShipment(kid, deps(cdb("1001f1", kid, parent({ id: "X1", provider: "pudo-other" }), { deliveryMode: "door" }), client));
+    expect(res.deliveryLocker).toBeUndefined();
+    expect(client.of("createShipment")[0]).not.toHaveProperty("delivery_pickup_point_id");
+  });
+
+  it("the rule's locker cannot take the parcel: the refusal says the rule caused it and what to do; no door fallback, said once", async () => {
+    const client = fakeClient();
+    const logs = [];
+    const kid = child("1001f1");
+    const res = await bookShipment(kid, deps(cdb("1001f1", kid, parent({ id: "CG999", provider: "tcg-locker" }), { deliveryMode: "door" }), client, { logs }));
+    expect(res.skipped).toBe(true);
+    expect(res.reason).toMatch(/^the locker the customer used \(CG999\) cannot take this replacement: .*Name another locker on the order \(shipping\/lockerChoice\/id\) and press Retry\.$/);
+    expect(client.shipmentCalls()).toEqual([]);
+    expect(logs.join("\n")).not.toMatch(/goes to the locker/);
+    expect(logs.join("\n")).toMatch(/REFUSED the locker the customer used/);
+  });
+
+  it("an ordinary order makes no same-locker reads and carries no sameLocker decision", async () => {
+    const client = fakeClient();
+    const d = db(true, { deliveryMode: "door" });
+    const reads = spyReads(d);
+    const plan = await planShipment(ORDER(), { db: d, client, geocoder: geo() });
+    expect(plan).not.toHaveProperty("sameLocker");
+    expect(reads.filter((p) => /deliveryLocker|cancelledAt/.test(p))).toEqual([]);
+  });
+
+  it("a person who named a locker on the follow-up still wins", async () => {
+    const client = fakeClient();
+    const kid = child("1001f1");
+    kid.shipping = { ...kid.shipping, lockerChoice: { id: "RVM01240", by: "hand" } };
+    const res = await bookShipment(kid, deps(cdb("1001f1", kid, parent(LOCK)), client));
+    expect(res.deliveryLocker).toMatchObject({ id: "RVM01240", chosenBy: "hand" });
   });
 });

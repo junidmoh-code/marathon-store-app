@@ -135,7 +135,7 @@ export function SkeletonRow() {
  *           card), or null when this viewer may not mark a division
  * onPick (row, destId)   onSolve (row)   onDivision (row)   onPhoto (product)
  */
-function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = false, canAct = true, onPick, onSolve, divisionLabel = null, onDivision, onPhoto }) {
+function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = false, canAct = true, onPick, onSolve, divisionLabel = null, onDivision, onPhoto, onHide = null }) {
   const live = product || { id: row.pid, photoUrl: row.photo };
   const ready = canAct && !busy && selected.length > 0;
   // Armed = the first tap landed; a second within DIVISION_CONFIRM_MS marks.
@@ -155,7 +155,8 @@ function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = fals
     onDivision?.(row);
   };
   return (
-    <div data-card={row.pid} data-card-name={row.name} data-card-kind={row.kind} style={shell}>
+    <div data-card={row.pid} data-card-name={row.name} data-card-kind={row.kind} data-restock={row.restock ? "1" : undefined}
+      style={row.restock ? { ...shell, border: `1px solid ${AMBER}`, background: "rgba(251,191,36,.06)" } : shell}>
       <button type="button" aria-label="Look at the photo" onClick={() => onPhoto?.(live)}
         style={{ position: "relative", width: PHOTO, height: PHOTO, borderRadius: 11, flexShrink: 0, overflow: "hidden", border: "none", padding: 0, background: "rgba(60,110,255,.1)", cursor: "zoom-in" }}>
         <PrimaryPhoto product={live} productId={row.pid} snapshot={row.photo || null} alt="" width={PHOTO} height={PHOTO} style={{ width: PHOTO, height: PHOTO, objectFit: "cover", display: "block" }} />
@@ -165,15 +166,28 @@ function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = fals
           <div style={{ flex: 1, minWidth: 0, height: TOP_H, display: "flex", flexDirection: "column", justifyContent: "flex-start" }}>
             {/* Two lines at most, always the same box: a short name and a long one give the same card. */}
             <div data-name style={{ fontWeight: 800, fontSize: 13, lineHeight: "15px", height: 30, color: "#fff", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflowWrap: "anywhere" }}>{String(row.name).replace(/\u00a0/g, " ")}</div>
-            <div data-stock style={{ fontSize: 12.5, lineHeight: "14px", height: 14, fontWeight: 700, color: BLUE_L, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {row.sourceName} {row.stock}
-            </div>
+            {/* RESTOCK (Junid, 5 Dec 2026): received again — the sizes and quantities Central holds now. */}
+            {row.restock ? (
+              <div data-stock data-restock-line style={{ fontSize: 12.5, lineHeight: "14px", height: 14, fontWeight: 800, color: AMBER, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {row.restockText || "Restock"}
+              </div>
+            ) : (
+              <div data-stock style={{ fontSize: 12.5, lineHeight: "14px", height: 14, fontWeight: 700, color: BLUE_L, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {row.sourceName} {row.stock}
+              </div>
+            )}
           </div>
           {/* SAME NAME ELSEWHERE: the other record's photo, no sentence. */}
           {row.twin && (
             <button type="button" data-same-name={row.twin} aria-label="Another record has this name — look at its photo" onClick={() => onPhoto?.(twinProduct || { id: row.twin })}
               style={{ width: 40, height: 40, borderRadius: 9, overflow: "hidden", padding: 0, marginLeft: 6, flexShrink: 0, background: "rgba(251,191,36,.12)", border: `2px solid ${AMBER}`, cursor: "zoom-in" }}>
               <PrimaryPhoto product={twinProduct || { id: row.twin }} productId={row.twin} alt="" width={36} height={36} style={{ width: 36, height: 36, objectFit: "cover", display: "block" }} />
+            </button>
+          )}
+          {onHide && (
+            <button type="button" data-action="hide" aria-label="Hide until it is received again" title="Hide until it is received again"
+              onClick={() => { if (armed) disarm(); if (!busy) onHide(row); }} style={divisionHit}>
+              <span aria-hidden="true" style={{ ...divisionTag(busy === "hide"), border: "1px dashed rgba(255,255,255,.4)", color: "rgba(255,255,255,.75)" }}>Hide</span>
             </button>
           )}
           {divisionLabel && (

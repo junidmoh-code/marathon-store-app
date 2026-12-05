@@ -1,0 +1,322 @@
+// ─── Hub 1 / Hub 2 pull sneakers from Hub 3 (Junid, 5 Dec 2026) ─────────────
+// Run: cd functions && node --test test/hub3-pull.test.cjs
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { makeFakeDb, readAt } = require("./helpers/fake-rtdb.cjs");
+const hp = require("../lib/hub3-pull.cjs");
+const { sendHub3Pull } = require("../hub3Pull/index.cjs");
+const { _applyHub3Pull } = require("../refill-scan.cjs");
+
+const NOW = Date.parse("2026-12-05T12:00:00.000Z");
+const DAY = 864e5;
+const iso = (ms) => new Date(ms).toISOString();
+const cell = (qty) => ({ qty, v: 1, mv: "m" });
+const SNK = { name: "Dunk", categoryKey: "sneakers", category: "Footwear", subcategory: "Sneakers" };
+const TEE = { name: "Tee", categoryKey: "t-shirts", category: "Clothing" };
+const CFG = { hub3Pull: { mode: "live" } };
+const cand = (o = {}) => ({ dest: "hub1", pid: "p1", size: "8", sizeKey: "8", have: 0, target: 3, deficit: 3, ...o });
+// HUB_SALES: Hub 1 and Hub 2 both sold p1 (a size no test asks about) 3 days ago — Marathon demand for step 1.
+const HUB_SALES = ["hub1", "hub2"].map((h) => ({ type: "sold", from: h, productId: "p1", size: "99", qty: 1, ts: iso(NOW - 3 * DAY) }));
+const plan = (o = {}) => hp.planHub3Pull({ nowMs: NOW, config: CFG, products: { p1: SNK, t1: TEE }, candidates: [cand()], refillRequests: {}, openIndex: {}, reservations: {}, proven: {}, ...o, movements: [...HUB_SALES, ...(o.movements || [])] });
+
+test("step 1: Hub 3 holds 2 or 3 → it gives 1 and keeps the rest", () => {
+  for (const n of [2, 3, 5]) {
+    const p = plan({ stock: { hub3: { p1: { 8: cell(n) } } } });
+    assert.equal(p.intents.length, 1);
+    assert.deepEqual([p.intents[0].qty, p.intents[0].step, p.intents[0].source, p.intents[0].dest], [1, 1, "hub3", "hub1"]);
+  }
+});
+
+test("Central always comes first: Central available > 0 → nothing from Hub 3; reserved Central units do not count", () => {
+  assert.equal(plan({ stock: { central: { p1: { 8: cell(1) } }, hub3: { p1: { 8: cell(3) } } } }).intents.length, 0);
+  const res = { p1: { 8: { o1: { locs: { central: 1 } } } } };
+  assert.equal(plan({ stock: { central: { p1: { 8: cell(1) } }, hub3: { p1: { 8: cell(3) } } }, reservations: res }).intents.length, 1);
+});
+
+test("website reservations and open promises at Hub 3 are subtracted", () => {
+  const res = { p1: { 8: { o1: { locs: { hub3: 2 } } } } };
+  // 3 on hand, 2 held for the website → 1 free → step 3 territory, no demand → nothing
+  assert.equal(plan({ stock: { hub3: { p1: { 8: cell(3) } } }, reservations: res }).intents.length, 0);
+  const openIndex = { "concrete": { p1: { 8: { qty: 2, source: "hub3" } } } };
+  assert.equal(plan({ stock: { hub3: { p1: { 8: cell(3) } } }, openIndex }).intents.length, 0);
+});
+
+test("only the seven sneaker categories", () => {
+  const p = plan({ candidates: [cand({ pid: "t1" })], stock: { hub3: { t1: { 8: cell(3) } } } });
+  assert.equal(p.intents.length, 0);
+  assert.equal(p.skipped.not_sneaker_group, 1);
+  const boots = hp.planHub3Pull({ nowMs: NOW, config: CFG, products: { b: { categoryKey: "soccer-boots" } }, candidates: [cand({ pid: "b" })], stock: { hub3: { b: { 8: cell(3) } } } });
+  assert.equal(boots.intents.length, 0, "soccer boots are not in Junid's seven");
+});
+
+test("never both Hub 1 and Hub 2 for one product", () => {
+  const p = plan({ candidates: [cand(), cand({ dest: "hub2", size: "9", sizeKey: "9" })], stock: { hub1: { p1: { 8: cell(0) } }, hub3: { p1: { 8: cell(2), 9: cell(2) } } } });
+  assert.deepEqual([...new Set(p.intents.map((i) => i.dest))], ["hub1"]);
+  assert.equal(p.skipped.other_marathon_hub, 1);
+});
+
+test("step 3: last 1 goes only when Hub 3 is quiet, the hub has 0, and demand is real", () => {
+  const stock = { hub1: { p1: { 8: cell(0) } }, hub3: { p1: { 8: cell(1) } } };
+  assert.equal(plan({ stock }).intents.length, 0, "no demand evidence");
+  const sale = { type: "sold", from: "hub1", productId: "p1", size: "8", qty: 1, ts: iso(NOW - 5 * DAY) };
+  const p = plan({ stock, movements: [sale] });
+  assert.deepEqual([p.intents[0].step, p.intents[0].qty, p.intents[0].evidence], [3, 1, "sale"]);
+  const hub3Sale = { type: "sold", from: "hub3", productId: "p1", size: "7", qty: 1, ts: iso(NOW - 3 * DAY) };
+  assert.equal(plan({ stock, movements: [sale, hub3Sale] }).intents.length, 0, "Hub 3 sold the product recently");
+  const rej = { r1: { requestingLocation: "hub1", productId: "p1", size: "8", status: "cancelled", createdAt: iso(NOW - 2 * DAY), createdFrom: { engine: true, source: "central" } } };
+  assert.equal(plan({ stock, refillRequests: rej }).intents[0].evidence, "central_rejected");
+  const hubHas = { hub1: { p1: { 8: cell(1) } }, hub3: { p1: { 8: cell(1) } } };
+  assert.equal(plan({ stock: hubHas, movements: [sale] }).intents.length, 0, "the hub is not at 0");
+});
+
+test("step 2: the hub sold a pulled size before Hub 3 sold the product → everything, and it is remembered", () => {
+  const at = NOW - 10 * DAY;
+  const rr = { x1: { requestingLocation: "hub1", productId: "p1", size: "8", qty: 1, sentQty: 1, status: "fulfilled", hub3DecidedAt: iso(at), createdFrom: { via: "hub3_pull" } } };
+  const sold = { type: "sold", from: "hub1", productId: "p1", size: "8", qty: 1, ts: iso(at + DAY) };
+  const p = plan({ stock: { hub3: { p1: { 8: cell(3) } } }, refillRequests: rr, movements: [sold] });
+  assert.deepEqual([p.intents[0].step, p.intents[0].qty], [2, 3]);
+  assert.ok(p.provenWrites["hub1/p1/8"]);
+  const hub3First = { type: "sold", from: "hub3", productId: "p1", size: "6", qty: 1, ts: iso(at + DAY / 2) };
+  const q = plan({ stock: { hub3: { p1: { 8: cell(3) } } }, refillRequests: rr, movements: [hub3First, sold] });
+  assert.equal(q.intents[0].step, 1, "Hub 3 sold first: no proof");
+  const r = plan({ stock: { hub3: { p1: { 8: cell(1) } } }, proven: { hub1: { p1: { 8: { at: "x" } } } } });
+  assert.deepEqual([r.intents[0].step, r.intents[0].qty], [2, 1], "a remembered proof sends the last unit too");
+  const capped = plan({ candidates: [cand({ deficit: 2 })], stock: { hub3: { p1: { 8: cell(5) } } }, proven: { hub1: { p1: { 8: { at: "x" } } } } });
+  assert.equal(capped.intents[0].qty, 2, "never more than the hub's deficit");
+});
+
+test("a declined size is not asked again until Hub 3's count of it changes", () => {
+  const dec = { d1: { requestingLocation: "hub1", productId: "p1", size: "8", qty: 1, status: "cancelled", cancelReason: "hub3_declined", hub3DecidedAt: iso(NOW - DAY), hub3QtyAfter: 3, createdFrom: { via: "hub3_pull" } } };
+  assert.equal(plan({ stock: { hub3: { p1: { 8: cell(3) } } }, refillRequests: dec }).intents.length, 0);
+  assert.equal(plan({ stock: { hub3: { p1: { 8: cell(2) } } }, refillRequests: dec }).intents.length, 1, "count changed");
+  const moved = [{ type: "transfer_in", from: "central", to: "hub3", productId: "p1", size: "8", qty: 1, ts: iso(NOW - DAY / 2) },
+    { type: "sold", from: "hub3", productId: "p1", size: "8", qty: 1, ts: iso(NOW - DAY / 3) }];
+  assert.equal(plan({ stock: { hub3: { p1: { 8: cell(3) } } }, refillRequests: dec, movements: moved }).intents.length, 1, "in and out since");
+  const short = { s1: { requestingLocation: "hub1", productId: "p1", size: "8", qty: 2, sentQty: 1, status: "fulfilled", hub3Short: true, hub3DecidedAt: iso(NOW - DAY), hub3QtyAfter: 2, createdFrom: { via: "hub3_pull" } } };
+  const ownSend = [{ type: "transfer_out", from: "hub3", to: "hub1", productId: "p1", size: "8", qty: 1, ts: iso(NOW - DAY), link: { refillId: "s1" } }];
+  assert.equal(plan({ stock: { hub3: { p1: { 8: cell(2) } } }, refillRequests: short, movements: ownSend }).intents.length, 0, "its own send is not a change");
+});
+
+test("one open row per cell; open rows Central can now serve are withdrawn", () => {
+  const open = { o1: { requestingLocation: "hub1", productId: "p1", size: "8", qty: 1, status: "open", createdFrom: { via: "hub3_pull" } } };
+  const p = plan({ stock: { hub3: { p1: { 8: cell(3) } } }, refillRequests: open });
+  assert.equal(p.intents.length, 0);
+  const w = plan({ stock: { central: { p1: { 8: cell(2) } }, hub3: { p1: { 8: cell(3) } } }, refillRequests: open });
+  assert.deepEqual(w.withdrawals.map((x) => [x.refillId, x.cancelReason]), [["o1", "central_has_stock"]]);
+});
+
+test("off by default; the cap is per hub — 40 each by default, one hub never uses the other's share", () => {
+  assert.equal(hp.hub3PullConfig({}).mode, "off");
+  assert.deepEqual(hp.hub3PullConfig({}).maxPerHub, { hub1: 40, hub2: 40 });
+  assert.deepEqual(hp.hub3PullConfig({ hub3Pull: { maxPerRun: 7 } }).maxPerHub, { hub1: 7, hub2: 7 }, "an old config's number applies to each hub");
+  assert.deepEqual(hp.hub3PullConfig({ hub3Pull: { maxPerRun: 7, maxPerHub: { hub1: 2, hub2: 3 } } }).maxPerHub, { hub1: 2, hub2: 3 });
+  assert.deepEqual(hp.hub3PullConfig({ hub3Pull: { maxPerHub: { hub1: 0 } } }).maxPerHub, { hub1: 0, hub2: 40 }, "0 switches one hub off");
+  const sizes = ["1", "2", "3", "4"];
+  // p1 is Hub 1's product (sold there), p2 is Hub 2's — 4 asks each.
+  const cands = [...sizes.map((sz) => cand({ size: sz, sizeKey: sz })), ...sizes.map((sz) => cand({ pid: "p2", dest: "hub2", size: sz, sizeKey: sz }))];
+  const cells = Object.fromEntries(sizes.map((sz) => [sz, cell(2)]));
+  const sales = [{ type: "sold", from: "hub2", productId: "p2", size: "99", qty: 1, ts: iso(NOW - 3 * DAY) }];
+  const run = (maxPerHub) => plan({ config: { hub3Pull: { mode: "shadow", maxPerHub } }, products: { p1: SNK, p2: SNK }, candidates: cands, stock: { hub3: { p1: cells, p2: cells } }, movements: sales });
+  const p = run({ hub1: 2, hub2: 3 });
+  const by = (d) => p.intents.filter((i) => i.dest === d).length;
+  assert.deepEqual([by("hub1"), by("hub2")], [2, 3]);
+  assert.deepEqual(p.cappedByHub, { hub1: 2, hub2: 1 });
+  assert.equal(p.capped, 3);
+  // Hub 1 capped hard does not hand its share to Hub 2.
+  const q = run({ hub1: 1, hub2: 2 });
+  assert.deepEqual([q.intents.filter((i) => i.dest === "hub1").length, q.intents.filter((i) => i.dest === "hub2").length], [1, 2]);
+});
+
+test("the request row is a scan row (passes the source guard) with source hub3", () => {
+  const rs = require("../lib/request-source.cjs");
+  const rr = hp.pullRequestRecord({ intent: { productId: "p1", size: "8", qty: 1, dest: "hub1", step: 1 }, startedAt: iso(NOW), runId: "r" });
+  assert.equal(rs.classifyRequestSource(rr), "scan");
+  assert.equal(rr.source, "hub3");
+  assert.equal(rr.createdFrom.via, "hub3_pull");
+});
+
+test("a Hub 3 answer never looks like a human refusal to the 3-rejects write-off", () => {
+  const cur = { status: "open", qty: 2, createdFrom: { via: "hub3_pull" }, requestingLocation: "hub1" };
+  const rej = hp.answerTxn(cur, { send: 0, nowIso: iso(NOW), uid: "u", hub3QtyAfter: 1 });
+  assert.equal(rej.status, "cancelled");
+  assert.equal(rej.cancelReason, "hub3_declined");   // refusal-writeoff counts only cancelled WITHOUT a reason
+  const shortS = hp.answerTxn(cur, { send: 1, nowIso: iso(NOW), uid: "u", hub3QtyAfter: 1, movementId: "h3p_x" });
+  assert.deepEqual([shortS.status, shortS.sentQty, shortS.hub3Short], ["fulfilled", 1, true]);
+  assert.equal(hp.answerTxn(cur, { send: 9, nowIso: iso(NOW), uid: "u", hub3QtyAfter: 0 }).sentQty, 2, "never more than asked");
+  assert.equal(hp.answerTxn({ ...cur, status: "fulfilled" }, { send: 1, nowIso: iso(NOW) }), undefined);
+});
+
+// ── hub3PullSend (fake RTDB) ──
+const world = (extra = {}) => makeFakeDb({
+  users: { u1: { stockRole: "warehouse" }, u2: { stockRole: "store" } },
+  stock: { hub3: { p1: { 8: cell(3), 9: cell(1) } }, hub1: { p1: { 8: cell(0) } } },
+  refill_requests: {
+    a: { productId: "p1", size: "8", qty: 2, requestingLocation: "hub1", status: "open", createdFrom: { via: "hub3_pull", engine: true } },
+    b: { productId: "p1", size: "9", qty: 1, requestingLocation: "hub1", status: "open", createdFrom: { via: "hub3_pull", engine: true } },
+  },
+  ...extra,
+});
+
+test("send: stock moves only on Send, one movement per size, idempotent; reject cancels with a reason", async () => {
+  const db = world();
+  const out = await sendHub3Pull({ db, uid: "u1", lines: [{ requestId: "a", send: 1 }, { requestId: "b", send: 0 }], nowIso: iso(NOW) });
+  assert.equal(out.ok, true);
+  assert.equal(readAt(db.state.root, "stock/hub3/p1/8/qty"), 2);
+  assert.equal(readAt(db.state.root, "stock/hub1/p1/8/qty"), 1);
+  assert.equal(readAt(db.state.root, "stock/hub3/p1/9/qty"), 1, "rejected size: no movement");
+  const a = readAt(db.state.root, "refill_requests/a");
+  assert.deepEqual([a.status, a.sentQty, a.hub3Short, a.hub3QtyAfter, a.hub3Sending], ["fulfilled", 1, true, 2, undefined]);
+  const b = readAt(db.state.root, "refill_requests/b");
+  assert.deepEqual([b.status, b.cancelReason, b.hub3QtyAfter], ["cancelled", "hub3_declined", 1]);
+  assert.equal(readAt(db.state.root, "stock_movements/h3p_a").reason, "hub1_hub3_pull");
+  const again = await sendHub3Pull({ db, uid: "u1", lines: [{ requestId: "a", send: 1 }], nowIso: iso(NOW) });
+  assert.equal(again.results[0].already, "fulfilled");
+  assert.equal(readAt(db.state.root, "stock/hub3/p1/8/qty"), 2, "a second tap moves nothing");
+});
+
+test("send: a store account cannot send; a count too low refuses and releases the line", async () => {
+  const db = world();
+  assert.equal((await sendHub3Pull({ db, uid: "u2", lines: [{ requestId: "a", send: 1 }], nowIso: iso(NOW) })).error, "permission_denied");
+  const db2 = world({ stock: { hub3: { p1: { 8: cell(0) } } } });
+  const r = await sendHub3Pull({ db: db2, uid: "u1", lines: [{ requestId: "a", send: 2 }], nowIso: iso(NOW) });
+  assert.equal(r.results[0].error, "insufficient_stock");
+  const a = readAt(db2.state.root, "refill_requests/a");
+  assert.equal(a.status, "open");
+  assert.equal(a.hub3Sending ?? null, null);
+});
+
+test("scan apply: shadow writes the list and raises nothing; live raises scan rows", async () => {
+  const base = { products: { p1: SNK }, stock: { hub3: { p1: { 8: cell(2) } }, hub1: { p1: { 8: cell(0) } }, central: {} }, refillRequests: {}, openIndex: {}, movements: HUB_SALES, runId: "r1", startedAt: iso(NOW), nowMs: NOW, paused: new Set() };
+  const planObj = { hub3PullCandidates: [cand()] };
+  const db = makeFakeDb({});
+  const s = await _applyHub3Pull({ db, plan: planObj, config: { hub3Pull: { mode: "shadow" } }, ...base });
+  assert.equal(s.planned, 1);
+  assert.equal(readAt(db.state.root, "refill_engine/hub3Pull/shadow/intents").length ?? Object.keys(readAt(db.state.root, "refill_engine/hub3Pull/shadow/intents")).length, 1);
+  assert.equal(readAt(db.state.root, "refill_requests"), null);
+  const off = await _applyHub3Pull({ db, plan: planObj, config: {}, ...base });
+  assert.equal(off.mode, "off");
+  const live = await _applyHub3Pull({ db, plan: planObj, config: { hub3Pull: { mode: "live" } }, ...base });
+  assert.equal(live.created, 1);
+  const rows = Object.values(readAt(db.state.root, "refill_requests"));
+  assert.deepEqual([rows[0].source, rows[0].requestingLocation, rows[0].qty, rows[0].createdFrom.step], ["hub3", "hub1", 1, 1]);
+  const paused = await _applyHub3Pull({ db, plan: planObj, config: { hub3Pull: { mode: "live" } }, ...base, paused: new Set(["hub3"]) });
+  assert.equal(paused.skipped, "hub3_paused");
+});
+
+test("the open mirror: rebuilt by the scan in every mode, entry removed when Hub 3 answers", async () => {
+  // Hub 3 still holds the size and the row is fresh, so off mode keeps it open (and mirrored).
+  const rr = { o1: { productId: "p1", size: "8", qty: 1, requestingLocation: "hub1", status: "open", createdAt: iso(NOW), createdFrom: { via: "hub3_pull", step: 1 } } };
+  const db = makeFakeDb({ refill_requests: rr });
+  await _applyHub3Pull({ db, plan: { hub3PullCandidates: [] }, config: {}, products: {}, stock: { hub3: { p1: { 8: cell(3) } } }, refillRequests: rr, openIndex: {}, movements: [], runId: "r", startedAt: iso(NOW), nowMs: NOW, paused: new Set() });
+  assert.deepEqual(readAt(db.state.root, "refill_engine/hub3Pull/open/o1"), { dest: "hub1", productId: "p1", size: "8", qty: 1, step: 1, createdAt: iso(NOW) });
+  const w = world({ refill_engine: { hub3Pull: { open: { a: { dest: "hub1" } } } } });
+  await sendHub3Pull({ db: w, uid: "u1", lines: [{ requestId: "a", send: 2 }], nowIso: iso(NOW) });
+  assert.equal(readAt(w.state.root, "refill_engine/hub3Pull/open/a"), null);
+});
+
+test("review fixes (planner): step 3 needs the OTHER Marathon hub at 0 too; proof needs the pulled unit sold; windows clamp", () => {
+  const sale = { type: "sold", from: "hub1", productId: "p1", size: "8", qty: 1, ts: iso(NOW - 5 * DAY) };
+  const other = plan({ stock: { hub1: { p1: { 8: cell(0) } }, hub2: { p1: { 8: cell(2) } }, hub3: { p1: { 8: cell(1) } } }, movements: [sale] });
+  assert.equal(other.intents.length, 0);
+  assert.equal(other.skipped.step3_other_hub_has_it, 1);
+  const at = NOW - 10 * DAY;
+  const rr = { x1: { requestingLocation: "hub1", productId: "p1", size: "8", qty: 1, sentQty: 1, status: "fulfilled", hub3DecidedAt: iso(at), createdFrom: { via: "hub3_pull", destHave: 1 } } };
+  const one = [{ type: "sold", from: "hub1", productId: "p1", size: "8", qty: 1, ts: iso(at + DAY) }];
+  assert.equal(plan({ stock: { hub3: { p1: { 8: cell(3) } } }, refillRequests: rr, movements: one }).intents[0].step, 1, "only the hub's own older unit sold");
+  const two = [...one, { type: "sold", from: "hub1", productId: "p1", size: "8", qty: 1, ts: iso(at + 2 * DAY) }];
+  assert.equal(plan({ stock: { hub3: { p1: { 8: cell(3) } } }, refillRequests: rr, movements: two }).intents[0].step, 2);
+  assert.equal(hp.hub3PullConfig({ hub3Pull: { longTimeDays: 90, demandDays: 60 } }, 45).longTimeDays, 44);
+  assert.equal(hp.hub3PullConfig({ hub3Pull: { longTimeDays: 90, demandDays: 60 } }, 45).demandDays, 44);
+});
+
+test("review fixes (planner): open rows withdrawn when no longer needed, Hub 3 empty, or unanswered too long — never mid-send", () => {
+  const row = (o = {}) => ({ o1: { requestingLocation: "hub1", productId: "p1", size: "8", qty: 2, status: "open", createdAt: iso(NOW - DAY), createdFrom: { via: "hub3_pull", destHave: 0, target: 3 }, ...o } });
+  const why = (o) => plan({ refillRequests: row(o.row), stock: o.stock, config: { ...CFG, staleIntentHours: 48 } }).withdrawals.map((w) => w.cancelReason);
+  assert.deepEqual(why({ stock: { hub1: { p1: { 8: cell(2) } }, hub3: { p1: { 8: cell(3) } } } }), ["no_longer_needed"]);
+  assert.deepEqual(why({ stock: { hub3: { p1: { 8: cell(0) } } } }), ["hub3_empty"]);
+  assert.deepEqual(why({ stock: { hub3: { p1: { 8: cell(3) } } }, row: { createdAt: iso(NOW - 3 * DAY) } }), ["hub3_unanswered"]);
+  assert.deepEqual(why({ stock: { hub3: { p1: { 8: cell(3) } } } }), []);
+  assert.deepEqual(why({ stock: { hub3: { p1: { 8: cell(0) } } }, row: { hub3Sending: { by: "u", at: iso(NOW - 30e3) } } }), [], "a live send claim wins");
+  assert.deepEqual(why({ stock: { hub3: { p1: { 8: cell(0) } } }, row: { hub3Sending: { by: "u", at: iso(NOW - 3600e3) } } }), ["hub3_empty"], "an abandoned claim does not block forever");
+});
+
+test("review fixes (send): a retry after a crash closes as SENT with the ledger quantity, never declined", async () => {
+  const db = world({ stock_movements: { h3p_a: { type: "transfer_out", qty: 2, productId: "p1", size: "8", from: "hub3", to: "hub1" } } });
+  const r = await sendHub3Pull({ db, uid: "u1", lines: [{ requestId: "a", send: 0 }], nowIso: iso(NOW) });
+  assert.equal(r.ok, true);
+  const a = readAt(db.state.root, "refill_requests/a");
+  assert.deepEqual([a.status, a.sentQty, a.hub3Short], ["fulfilled", 2, undefined]);
+  assert.equal(readAt(db.state.root, "stock/hub3/p1/8/qty"), 3, "no second movement");
+});
+
+test("review fixes (send): units held for a website order at Hub 3 are not sent", async () => {
+  const db = world({ online_reservations: { p1: { 8: { o9: { locs: { hub3: 2 } } } } } });
+  const r = await sendHub3Pull({ db, uid: "u1", lines: [{ requestId: "a", send: 2 }], nowIso: iso(NOW) });
+  assert.deepEqual([r.results[0].error, r.results[0].available], ["count_low", 1]);
+  assert.equal(readAt(db.state.root, "stock/hub3/p1/8/qty"), 3);
+  assert.equal(readAt(db.state.root, "refill_requests/a/status"), "open");
+  const ok = await sendHub3Pull({ db, uid: "u1", lines: [{ requestId: "a", send: 1 }], nowIso: iso(NOW) });
+  assert.equal(ok.ok, true);
+});
+
+test("review fixes (scan): the mirror never re-adds a row closed meanwhile", async () => {
+  const rr = { o1: { productId: "p1", size: "8", qty: 1, requestingLocation: "hub1", status: "open", createdAt: iso(NOW), createdFrom: { via: "hub3_pull" } },
+    o2: { productId: "p1", size: "9", qty: 1, requestingLocation: "hub1", status: "open", createdAt: iso(NOW), createdFrom: { via: "hub3_pull" } } };
+  const db = makeFakeDb({ refill_requests: { o1: rr.o1, o2: { ...rr.o2, status: "fulfilled" } } });
+  await _applyHub3Pull({ db, plan: { hub3PullCandidates: [], satisfiedClosures: [] }, config: {}, products: {}, stock: { hub3: { p1: { 8: cell(3), 9: cell(3) } } }, refillRequests: rr, openIndex: {}, movements: [], runId: "r", startedAt: iso(NOW), nowMs: NOW, paused: new Set() });
+  assert.deepEqual(Object.keys(readAt(db.state.root, "refill_engine/hub3Pull/open")), ["o1"]);
+});
+
+test("review round 2: a send that landed but never closed is closed as SENT by the next scan, never withdrawn", async () => {
+  const rr = { a: { productId: "p1", size: "8", qty: 2, requestingLocation: "hub1", status: "open", createdAt: iso(NOW - 10 * DAY),
+    hub3Sending: { by: "u1", at: iso(NOW - 3600e3) }, createdFrom: { via: "hub3_pull", destHave: 0, target: 3 } } };
+  const mv = [{ type: "transfer_out", from: "hub3", to: "hub1", productId: "p1", size: "8", qty: 2, ts: iso(NOW - 3600e3), link: { refillId: "a" } }];
+  const p = plan({ refillRequests: rr, movements: mv, stock: { hub3: { p1: { 8: cell(0) } }, hub1: { p1: { 8: cell(2) } } } });
+  assert.deepEqual(p.withdrawals, []);
+  assert.deepEqual(p.finalize.map((f) => [f.refillId, f.qty]), [["a", 2]]);
+  const db = makeFakeDb({ refill_requests: rr, stock: { hub3: { p1: { 8: cell(0) } } } });
+  const s = await _applyHub3Pull({ db, plan: { hub3PullCandidates: [] }, config: { hub3Pull: { mode: "live" } }, products: { p1: SNK }, stock: { hub3: { p1: { 8: cell(0) } }, hub1: { p1: { 8: cell(2) } } }, refillRequests: rr, openIndex: {}, movements: mv, runId: "r", startedAt: iso(NOW), nowMs: NOW, paused: new Set() });
+  assert.equal(s.finalized, 1);
+  const a = readAt(db.state.root, "refill_requests/a");
+  assert.deepEqual([a.status, a.sentQty, a.hub3Short, a.movementId], ["fulfilled", 2, undefined, "h3p_a"]);
+  assert.equal(readAt(db.state.root, "refill_engine/hub3Pull/open"), null);
+});
+
+test("review round 2: a reservation keyed either way (Free_Size or _) counts", () => {
+  assert.equal(hp.reservedAt({ p: { _: { o: { locs: { hub3: 1 } } } } }, "p", "Free_Size", "hub3"), 1);
+  assert.equal(hp.reservedAt({ p: { Free_Size: { o: { locs: { hub3: 2 } } } } }, "p", "_", "hub3"), 2);
+});
+
+test("step 1 only toward Marathon demand: no hub sale of the product in demandDays and no real Central ask → nothing", () => {
+  const p = hp.planHub3Pull({ nowMs: NOW, config: CFG, products: { p1: SNK }, candidates: [cand()], stock: { hub3: { p1: { 8: cell(3) } } } });
+  assert.equal(p.intents.length, 0);
+  assert.equal(p.skipped.step1_no_hub_demand, 1);
+  const old = [{ type: "sold", from: "hub1", productId: "p1", size: "7", qty: 1, ts: iso(NOW - 40 * DAY) }];
+  assert.equal(hp.planHub3Pull({ nowMs: NOW, config: CFG, products: { p1: SNK }, candidates: [cand()], stock: { hub3: { p1: { 8: cell(3) } } }, movements: old }).intents.length, 0, "a sale older than demandDays is not demand");
+  const rej = { r1: { requestingLocation: "hub1", productId: "p1", size: "8", status: "cancelled", createdAt: iso(NOW - 2 * DAY), createdFrom: { engine: true, source: "central" } } };
+  const q = hp.planHub3Pull({ nowMs: NOW, config: CFG, products: { p1: SNK }, candidates: [cand()], stock: { hub3: { p1: { 8: cell(3) } } }, refillRequests: rej });
+  assert.deepEqual([q.intents[0].step, q.intents[0].evidence], [1, "central_rejected"]);
+});
+
+test("Central-ask demand is an allowlist: a refusal or 'Central had none' counts, a housekeeping cancel does not", () => {
+  const row = (cancelReason) => ({ r1: { requestingLocation: "hub1", productId: "p1", size: "8", status: "cancelled", ...(cancelReason ? { cancelReason } : {}), createdAt: iso(NOW - 2 * DAY), createdFrom: { engine: true, source: "central" } } });
+  const run = (rr) => hp.planHub3Pull({ nowMs: NOW, config: CFG, products: { p1: SNK }, candidates: [cand()], stock: { hub3: { p1: { 8: cell(3) } } }, refillRequests: rr }).intents.length;
+  assert.equal(run(row(null)), 1);
+  assert.equal(run(row("awaiting_upstream")), 1);
+  assert.equal(run(row("unfillable")), 1);
+  for (const r of ["solve_undone", "first_batch_path_off", "first_batch_hub2_present", "no_longer_needed", "already_in_stock"]) assert.equal(run(row(r)), 0, r);
+});
+
+test("OFF (rollback) or Hub 3 paused: nothing raised, but open rows are still withdrawn when no longer needed", async () => {
+  const rr = { o1: { productId: "p1", size: "8", qty: 1, requestingLocation: "hub1", status: "open", createdAt: iso(NOW - DAY), createdFrom: { via: "hub3_pull", destHave: 1, target: 2 } } };
+  const stock = { hub1: { p1: { 8: cell(2) } }, hub3: { p1: { 8: cell(3) } } };
+  for (const [config, paused] of [[{ hub3Pull: { mode: "off" } }, new Set()], [{ hub3Pull: { mode: "live" } }, new Set(["hub3"])]]) {
+    const db = makeFakeDb({ refill_requests: JSON.parse(JSON.stringify(rr)), stock });
+    const s = await _applyHub3Pull({ db, plan: { hub3PullCandidates: [cand({ size: "9", sizeKey: "9" })] }, config, products: { p1: SNK }, stock, refillRequests: rr, openIndex: {}, movements: HUB_SALES, runId: "r", startedAt: iso(NOW), nowMs: NOW, paused });
+    assert.equal(s.withdrawn, 1);
+    assert.equal(s.created, undefined, "nothing raised");
+    assert.deepEqual([readAt(db.state.root, "refill_requests/o1/status"), readAt(db.state.root, "refill_requests/o1/cancelReason")], ["cancelled", "no_longer_needed"]);
+    assert.equal(readAt(db.state.root, "refill_engine/hub3Pull/open"), null);
+  }
+});

@@ -71,7 +71,13 @@ const networkRegistry = require("./network-registry.cjs");
 // the server twin of the client's undo shape (clothing_cr_undo is a
 // transfer_out back to the hub). The client writer's transfer_out moves
 // exactly transfer_in's two legs, so this one does too.
-const ADMITTED_TYPES = new Set(["transfer_in", "transfer_out", "adjustment", "refusal_writeoff", "return", "web_not_found", "web_found"]);
+// online_reserve / online_reserve_return / online_reserve_net (Junid, 5 Dec 2026 — online-reserve.cjs): a website
+// unit SENT for its order leaves the shelf at once (online_reserve, −qty at `from`); a cancelled / credited line puts
+// it back on the shelf it came from (online_reserve_return, +qty at `to`); and a pack sale or packing write-off that
+// took the same unit again gives back exactly what it took (online_reserve_net, +qty at `to`). One cell each; the
+// cell says "adjustment" (cellLastType). The credits are exact arithmetic (no negative-base clamp): they undo a
+// debit this module or the pack wrote, like web_found.
+const ADMITTED_TYPES = new Set(["transfer_in", "transfer_out", "adjustment", "refusal_writeoff", "return", "web_not_found", "web_found", "online_reserve", "online_reserve_return", "online_reserve_net"]);
 
 const emptyLink = (link) => ({ orderId: null, transferId: null, refillId: null, saleId: null, deviceId: null, ...(link || {}) });
 const read = async (db, path) => (await db.ref(path).once("value")).val();
@@ -91,7 +97,7 @@ const cellPath = (loc, pid, size, sizeKey) => `stock/${loc}/${pid}/${sizeKey || 
 // meaning so the two writers cannot disagree about which legs clamp.
 function clampsNegativeBase(movement, delta, loc) {
   // web_found undoes a write-down: the shelf a sale drove to -1 must land on 0, not on +1.
-  return delta > 0 && movement.type !== "adjustment" && movement.type !== "web_found" && loc !== "in_transit";
+  return delta > 0 && movement.type !== "adjustment" && movement.type !== "web_found" && movement.type !== "online_reserve_return" && movement.type !== "online_reserve_net" && loc !== "in_transit";
 }
 
 // The CELL's lastType must stay inside the live /stock rule's enum
@@ -100,7 +106,7 @@ function clampsNegativeBase(movement, delta, loc) {
 // so an unknown one would refuse the next sale on that cell. A refusal
 // write-off is a count correction, so the cell says "adjustment"; the LEDGER
 // row keeps the precise type "refusal_writeoff".
-const CELL_ADJUSTMENT = new Set(["refusal_writeoff", "web_not_found", "web_found"]);
+const CELL_ADJUSTMENT = new Set(["refusal_writeoff", "web_not_found", "web_found", "online_reserve", "online_reserve_return", "online_reserve_net"]);
 const cellLastType = (type) => (CELL_ADJUSTMENT.has(type) ? "adjustment" : type);
 
 function cellDeltas(m) {
@@ -113,6 +119,9 @@ function cellDeltas(m) {
     case "refusal_writeoff": return m.from && !m.to ? [{ loc: m.from, delta: -qty }] : null;
     case "web_not_found": return m.from && !m.to ? [{ loc: m.from, delta: -qty }] : null;
     case "web_found": return m.to && !m.from ? [{ loc: m.to, delta: +qty }] : null;
+    case "online_reserve": return m.from && !m.to ? [{ loc: m.from, delta: -qty }] : null;
+    case "online_reserve_return":
+    case "online_reserve_net": return m.to && !m.from ? [{ loc: m.to, delta: +qty }] : null;
     // A return credits the shelf it lands on and nothing else (the client's `return +to`).
     case "return": return m.to && !m.from ? [{ loc: m.to, delta: +qty }] : null;
     default: return null;
@@ -223,6 +232,8 @@ async function applyMovementAdmin(db, movement, { nowIso, network: trustNetwork 
     ...(movement.writeoff && typeof movement.writeoff === "object" ? { writeoff: movement.writeoff } : {}),
     // A website write-down / its reversal carries who, which order and why on the row.
     ...(movement.web && typeof movement.web === "object" ? { web: movement.web } : {}),
+    // Reserved for online: which order, which line, and what happened (online-reserve.cjs).
+    ...(movement.onlineReserve && typeof movement.onlineReserve === "object" ? { onlineReserve: movement.onlineReserve } : {}),
   };
   // create-once: a device that wrote the same id first wins the row
   await db.ref(`stock_movements/${mvId}`).transaction((cur) => (cur == null ? mv : undefined));

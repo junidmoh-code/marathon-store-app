@@ -50,7 +50,7 @@ import { undoCellTxn, solveUndoBlockers } from "./solveUndo";
 // FIRST BATCH DIRECT TO SHOP (owner spec 2026-09-17) — see firstBatchCore.js.
 import { isCentralFedProduct, centralFedPerSize, centralFedSizes } from "./centralFed";
 import { concreteDivisionPolicy, isDivisionFootwear, isDivisionOneSize, divisionNeverKeeps } from "./concreteDivision";
-import { firstBatchEligible, buildFirstBatchSolveUpdate, trustExistingEmptyUpdates, firstBatchEstimate, firstBatchUndoBlockers, firstBatchUndoCancelTxn, solveIdFor, firstBatchRunId, buildPlacementIndex, firstBatchHistory, firstBatchStoreChoice, firstBatchSizeHints, centralReservedBySize, centralFreeFor, pruneClosedLocks, lockRefillIds, isSneakerOrSlide, hub2PresenceSignals } from "./firstBatchCore";
+import { firstBatchEligible, buildFirstBatchSolveUpdate, trustExistingEmptyUpdates, firstBatchEstimate, firstBatchUndoBlockers, firstBatchUndoCancelTxn, solveIdFor, firstBatchRunId, buildPlacementIndex, firstBatchHistory, firstBatchStoreChoice, firstBatchSizeHints, centralReservedBySize, centralFreeFor, pruneClosedLocks, lockRefillIds, isSneakerOrSlide, hub2PresenceSignals, FIRST_BATCH_OFF_KEY } from "./firstBatchCore";
 import { solveReason, solveConfirmReason, moveReason, centralFedNoPlanReason, centralFedNothingSentReason } from "./actionReasons";
 import { policyFollowChain, followOrder, followRows } from "./policyFollow";
 import { setUpdateBusy } from "../../update/updateChecker";
@@ -876,12 +876,12 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
     if (cfAt(card, store)) {
       // The DIRECT first batch: Central → the store, no hub presence test.
       return !!cfg && !targetsError
-        && firstBatchEligible({ source: card.source, store, product: byId.get(card.pid), productId: card.pid, centralFed: true });
+        && firstBatchEligible({ source: card.source, store, product: byId.get(card.pid), productId: card.pid, centralFed: true, offStores: cfg[FIRST_BATCH_OFF_KEY] });
     }
     const hub = hubOf(card, store);
     return !!cfg && !targetsError && !!hub
       && firstBatchEligible({ source: card.source, store, product: byId.get(card.pid), productId: card.pid, hub,
-        routes: cfg.routes, network, hub2Present: hubPresentFor(card.pid, hub, openByLoc) });
+        routes: cfg.routes, network, hub2Present: hubPresentFor(card.pid, hub, openByLoc), offStores: cfg[FIRST_BATCH_OFF_KEY] });
   };
   // THE DEFAULT TICK — one store, the one the old Solve nominated: within the
   // card's OWN section, the first store with qualifying sizes, history-ranked

@@ -67,7 +67,10 @@ function summarise(plan) {
     .sort((a, b) => JSON.stringify([a.dest, a.productId, a.sizeKey]).localeCompare(JSON.stringify([b.dest, b.productId, b.sizeKey])));
   const lanes = {};
   for (const i of intents) lanes[`${i.source}→${i.dest}`] = (lanes[`${i.source}→${i.dest}`] || 0) + 1;
-  return { intentCount: intents.length, lanes, intents, planSha256: sha(plan) };
+  // hub3PullCandidates (Junid, 5 Dec 2026 — lib/hub3-pull.cjs) is an output-only
+  // list nothing in the plan reads; hashing without it proves the rest unchanged.
+  const { hub3PullCandidates, ...rest } = plan;
+  return { intentCount: intents.length, lanes, intents, planSha256: sha(rest) };
 }
 
 function compute() {

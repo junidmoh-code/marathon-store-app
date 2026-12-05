@@ -21,6 +21,7 @@
 // flagged; applyMovement's negative floor is the hard backstop that blocks an
 // impossible transfer at commit.
 
+import { runPerCell } from "../../utils/perCellParallel";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { ref, update, push, child, get } from "firebase/database";
 import { database, auth } from "../../firebase";
@@ -444,9 +445,15 @@ export default function Transfer({ products, registry, actorRole }) {
 
     let sent = 0;
     const failed = [];
-    for (const ln of lines) {
+    // Each line is its own cell (product × size): the lines go at the same
+    // time instead of one after the other (S25-FASTSAVE) — the wait is the
+    // slowest line, not their sum. Each line is the same applyMovement with the
+    // same idempotent movement id as before, and the draft is still saved after
+    // every line that answers, so a crash mid-send still resumes exactly.
+    // Lane = the real cell (stockSizeKey); results stay keyed by keyOf.
+    await runPerCell(lines, (ln) => `${ln.productId}__${stockSizeKey(ln.size)}`, async (ln) => {
       const k = keyOf(ln.productId, ln.size);
-      if (results[k]?.status === "sent") { sent++; continue; } // already moved — skip
+      if (results[k]?.status === "sent") { sent++; return; } // already moved — skip
       let res;
       try {
         // Pass ln.size straight through — ONE_SIZE is "_" (truthy, so applyMovement's
@@ -481,7 +488,10 @@ export default function Transfer({ products, registry, actorRole }) {
       }
       setLineResults({ ...results });
       saveDraft({ from, to, refillId, transferId: tId, basket: snapshot, lineResults: results });
-    }
+    });
+    // Answers arrive in any order; the message names the first failed line of the BASKET.
+    const lineOrder = new Map(lines.map((ln, i) => [keyOf(ln.productId, ln.size), i]));
+    failed.sort((a, b) => (lineOrder.get(a.key) ?? 0) - (lineOrder.get(b.key) ?? 0));
 
     // Transit bookkeeping: a failed line never moved stock (applyMovement is
     // all-or-nothing), so its manifest entry is pruned — the doc lists exactly

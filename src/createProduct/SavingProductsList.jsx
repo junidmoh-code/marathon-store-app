@@ -41,7 +41,11 @@ function Row({ d, onFix, onReceived }) {
   const rejected = d.status === REJECTED;
   const waiting = d.status === QUEUED && d.error && d.error.retrying && !d.sending;
   const status = rejected ? ["Not saved", "rgba(239,68,68,.2)", "#FCA5A5"]
-    : d.status === QUEUED ? [waiting ? "Waiting for signal…" : "Saving…", "rgba(251,191,36,.16)", "#FBBF24"]
+    // On the phone's disk already = it cannot be lost, so it says Saved at once
+    // (S25-FASTSAVE, Junid: "Saved within about 1 second"); the server part is
+    // named plainly beside it, and the SKU appears when the server answers.
+    : d.status === QUEUED ? (!d.onDisk ? [waiting ? "Waiting for signal…" : "Saving…", "rgba(251,191,36,.16)", "#FBBF24"]
+      : [waiting ? "Saved on this phone · waiting for signal" : "Saved on this phone · sending…", "rgba(74,127,255,.18)", "#9DBCFF"])
     : d.status === CREATED ? [d.extras && d.extras.form && d.extras.form.photoBlob ? "Saved · sending photo…" : "Saved · finishing…", "rgba(74,127,255,.18)", "#9DBCFF"]
     : ["Saved", "rgba(34,197,94,.16)", "#86EFAC"];
   return (

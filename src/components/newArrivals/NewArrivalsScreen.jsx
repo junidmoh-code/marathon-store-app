@@ -38,7 +38,7 @@
 import PriceFlag from "../admin/PriceFlag";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FONT, BG, GLASS, BLUE_L, GREEN, GRAY, bGreen, bGray, bBlue, tabOn, tabOff } from "../stock/ui";
+import { FONT, BG, GLASS, BLUE_L, GREEN, GRAY, AMBER, bGreen, bGray, bBlue, tabOn, tabOff } from "../stock/ui";
 import { useStageAsk } from "../shared/StageAsk";
 import { startLookFor, concreteCapable, lastHouseOf, concretePlateNeed } from "../../utils/genLook";
 import { STAGE_SHORT } from "../../../functions/lib/photo-stages.mjs";
@@ -47,7 +47,7 @@ import {
   shopifyNameLine, needsStockPrice, PRICE_TABS, priceField, changedPrices, UNDO_MS, generationsOf, costText, totalCostText, spentText, canPick, currentGenId, stockText,
   isGroupTab, groupLabel, stepGroup, rememberedGroup, rememberGroup, genCode, canLove, isLoved,
   normalizeTab, canHow, THOUGHTS_LABEL, HOW_NONE_TEXT, methodMadeText, METHOD_TABS, METHOD_CHOICES, effectiveChoice, choiceToSet, afterChoice, madeTag, howLabel,
-  foldLive, liveStart, afterPick, afterPrices, afterLove, withoutItem, withItemBack, isGenerating, uploadedText, planLine,
+  foldLive, liveStart, afterPick, afterPrices, afterLove, withoutItem, withItemBack, isGenerating, uploadedText, receiveText, planLine,
   revertPick, revertLove, revertPrices, revertMethod, afterGenerated, named, sourceUrlOf, stageStripOf, failedStagesOf, viewerPhotosOf,
 } from "./newArrivalsView";
 
@@ -389,7 +389,8 @@ function ItemCard({ item, tab, live, h, stats }) {
   const uploaded = uploadedText(item.uploadedAt);
   return (
     <div data-pid={item.pid} style={{ ...GLASS, padding: 12, marginBottom: 14 }}>
-      {uploaded && <div data-testid="uploaded" style={{ color: INK, fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{uploaded}</div>}
+      {uploaded && <div data-testid="uploaded" style={{ color: INK, fontSize: 13, fontWeight: 700, marginBottom: item.receive ? 2 : 8 }}>{uploaded}</div>}
+      {receiveText(item.receive) && <div data-testid="received" style={{ color: item.receive.restock ? AMBER : INK, fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{receiveText(item.receive)}</div>}
       <Photos item={item} tab={tab} stats={stats} live={live} busy={working} h={h} />
       <div style={{ marginTop: 10, color: "#fff", fontWeight: 700, fontSize: 15 }}>{p.name || item.name}</div>
       {shopifyNameLine(item) && tab === "done" && <div style={{ color: BLUE_L, fontSize: 13, marginTop: 2 }}>{shopifyNameLine(item)}</div>}

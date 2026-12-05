@@ -167,8 +167,8 @@ describe("applyPushDeepLink — the old refill link still works", () => {
 });
 
 describe("applyPushDeepLink — Source tabs come from the registry", () => {
-  it("the Section 2 keys, the shop tabs and Refill History are all accepted", () => {
-    for (const tab of ["hub1refill", "clothing", "trophy", "marathonpe", "refillhistory"]) {
+  it("the Section 2 hub keys and Refill History are accepted", () => {
+    for (const tab of ["hub1refill", "clothing", "refillhistory"]) {
       const f = fakeIo(`?push=refill&tab=${tab}`);
       expect(applyPushDeepLink(f.io).tab).toBe(tab);
       expect(f.store.get("tabState:source")).toBe(tab);
@@ -182,7 +182,8 @@ describe("applyPushDeepLink — Source tabs come from the registry", () => {
     }
   });
   it("a tab for a location the registry does not hold falls back to the first tab", () => {
-    for (const tab of ["loc:hub9", "loc:hub1", "loc:", "loc:central", "today", "../../evil"]) {
+    // "trophy" / "marathonpe": the Marathon and Trophy tabs were removed (Junid, 5 Dec 2026).
+    for (const tab of ["loc:hub9", "loc:hub1", "loc:", "loc:central", "today", "../../evil", "trophy", "marathonpe", "loc:trophy", "loc:marathon-pe"]) {
       const f = fakeIo(`?push=refill&tab=${encodeURIComponent(tab)}`);
       expect(applyPushDeepLink(f.io).tab, tab).toBe("hub1refill");
       expect(f.store.get("tabState:source"), tab).toBe("hub1refill");
