@@ -120,8 +120,11 @@ export const isCentralShopEngineRow = (r) => !!r && r.createdFrom?.engine === tr
 // is Hub 3's work, answered from Hub 3's own order-management tab — never on
 // Central's pick list, whose Fulfil moves stock out of Central.
 export const isHub3PullRow = (r) => !!r && r.createdFrom?.via === "hub3_pull";
+// A PINE DESIGNER row (Hub 1 / Hub 2 → Hub 3, Junid 5 Dec 2026;
+// functions/lib/pine-designer.cjs) is answered on the hub's Concrete tab.
+export const isPineDesignerRow = (r) => !!r && r.createdFrom?.via === "pine_designer";
 export const sourceQueueLists = (r, shopLocs) =>
-  !!r && r.status === "open" && !!r.productId && !isHub3PullRow(r)
+  !!r && r.status === "open" && !!r.productId && !isHub3PullRow(r) && !isPineDesignerRow(r)
   && (shopLocs && (typeof shopLocs.has === "function" ? shopLocs.has(r.requestingLocation) : shopLocs.includes?.(r.requestingLocation)) ? (isFirstBatchShopLeg(r) || isCentralShopEngineRow(r)) : true);
 // The badge counts what the list shows, minus shadow rows (listed as previews,
 // never counted as work).

@@ -32,13 +32,13 @@ import { stockSizeKey } from "../../utils/sizeKey";
 
 const sendCall = () => httpsCallable(functions, "hub3PullSend");
 
-const ERROR_TEXT = {
-  insufficient_stock: "Hub 3's count shows none free",
-  count_low: "Hub 3's count is lower than that",
+const errorText = (from) => ({
+  insufficient_stock: `${from}'s count shows none free`,
+  count_low: `${from}'s count is lower than that`,
   being_sent: "another phone is sending it",
   already_answered: "already answered",
   permission_denied: "this account cannot send stock",
-};
+});
 
 export default function Hub3PullTab({ productsById = {}, renderPhoto }) {
   const { value: mirror, settled } = usePathState("refill_engine/hub3Pull/open");
@@ -51,17 +51,23 @@ export default function Hub3PullTab({ productsById = {}, renderPhoto }) {
     callSend={(lines) => sendCall()({ lines })} />;
 }
 
-export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, renderPhoto, callSend }) {
+// The same view serves the CONCRETE tab at Hub 1 / Hub 2 (Pine designer move,
+// Junid 5 Dec 2026 — PineDesignerTab.jsx): no sub-tabs, cards go to Hub 3,
+// the count shown is the sending hub's. Every default below is the Hub 3 tab
+// exactly as it was.
+const HUB3_INTRO = "Hub 1 and Hub 2 have sold out of these and Central has none. Send what you can.";
+export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, renderPhoto, callSend,
+  subTabs = HUB3_SUBTABS, dests = HUB3_SUBTABS, intro = HUB3_INTRO, countLabel = "Hub 3 count", fromLabel = "Hub 3", testId = "hub3-pull" }) {
   const [hidden, setHidden] = useState(() => new Set());
   const [tapped, setTapped] = useState(null);
   const [openKey, setOpenKey] = useState(null);
   const [choice, setChoice] = useState({});
   const [notes, setNotes] = useState([]);   // [{ text, tone }]
 
-  const allCards = useMemo(() => groupHub3Cards(mirror || {}, hidden), [mirror, hidden]);
+  const allCards = useMemo(() => groupHub3Cards(mirror || {}, hidden, dests), [mirror, hidden, dests]);
   const counts = useMemo(() => countByDest(mirror || {}, hidden), [mirror, hidden]);
-  const sub = pickSubTab(tapped, counts);
-  const cards = allCards.filter((c) => c.dest === sub);
+  const sub = subTabs ? pickSubTab(tapped, counts) : null;
+  const cards = sub ? allCards.filter((c) => c.dest === sub) : allCards;
   const nameOf = (pid) => productsById?.[pid]?.name || "Product";
 
   const open = (card) => { setTapped(card.dest); setOpenKey(card.key); setChoice(initialChoice(card, (l) => hub3Has(card.productId, l.size))); };
@@ -81,7 +87,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
       // Put the refused lines back so they can be answered again.
       setHidden((h) => { const n = new Set(h); for (const f of failed) n.delete(f.requestId); return n; });
       const size = (id) => card.lines.find((l) => l.requestId === id)?.size || "";
-      setNotes((n) => [{ tone: "err", text: `${nameOf(card.productId)} — not sent: ${failed.map((f) => `size ${size(f.requestId)} (${ERROR_TEXT[f.error] || f.error})`).join(", ")}` }, ...n].slice(0, 4));
+      setNotes((n) => [{ tone: "err", text: `${nameOf(card.productId)} — not sent: ${failed.map((f) => `size ${size(f.requestId)} (${errorText(fromLabel)[f.error] || f.error})`).join(", ")}` }, ...n].slice(0, 4));
     }).catch((e) => {
       setHidden((h) => { const n = new Set(h); for (const id of ids) n.delete(id); return n; });
       setNotes((n) => [{ tone: "err", text: `${nameOf(card.productId)} — not sent, check the connection and try again (${e?.message || "error"})` }, ...n].slice(0, 4));
@@ -91,12 +97,12 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
   const openCard = allCards.find((c) => c.key === openKey) || null;
 
   return (
-    <div style={{ fontFamily: FONT, margin: "0 -13px" }}>
+    <div data-testid={testId} style={{ fontFamily: FONT, margin: "0 -13px" }}>
       <div style={{ padding: "0 13px 10px", fontSize: 12, color: "rgba(255,255,255,.45)", lineHeight: 1.4 }}>
-        Hub 1 and Hub 2 have sold out of these and Central has none. Send what you can.
+        {intro}
       </div>
-      <div role="tablist" style={{ display: "flex", gap: 6, padding: "0 13px 10px" }}>
-        {HUB3_SUBTABS.map((d) => {
+      {subTabs && <div role="tablist" style={{ display: "flex", gap: 6, padding: "0 13px 10px" }}>
+        {subTabs.map((d) => {
           const on = d === sub;
           return (
             <button key={d} type="button" role="tab" id={`hub3-sub-tab-${d}`} aria-controls="hub3-sub-panel" aria-selected={on} tabIndex={on ? 0 : -1} data-testid={`hub3-sub-${d}`}
@@ -118,15 +124,15 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
             </button>
           );
         })}
-      </div>
+      </div>}
       {notes.map((n, i) => (
         <div key={i} style={{ margin: "0 13px 8px", padding: "8px 12px", borderRadius: 10, fontSize: 12, fontWeight: 600,
           background: n.tone === "err" ? "rgba(248,113,113,.12)" : "rgba(74,222,128,.10)", color: n.tone === "err" ? RED : GREEN }}
           onClick={() => setNotes((all) => all.filter((_, j) => j !== i))}>{n.text}</div>
       ))}
-      <div role="tabpanel" id="hub3-sub-panel" aria-labelledby={`hub3-sub-tab-${sub}`}>
+      <div {...(sub ? { role: "tabpanel", id: "hub3-sub-panel", "aria-labelledby": `hub3-sub-tab-${sub}` } : {})}>
       {!settled && <div style={{ padding: "20px 13px", color: "rgba(255,255,255,.4)", fontSize: 13 }}>Loading…</div>}
-      {settled && !cards.length && <div style={{ padding: "20px 13px", color: "rgba(255,255,255,.4)", fontSize: 13 }}>Nothing asked of Hub 3 for {DEST_LABEL[sub]} right now.</div>}
+      {settled && !cards.length && <div style={{ padding: "20px 13px", color: "rgba(255,255,255,.4)", fontSize: 13 }}>{sub ? `Nothing asked of ${fromLabel} for ${DEST_LABEL[sub]} right now.` : `Nothing asked of ${fromLabel} right now.`}</div>}
       {cards.map((card) => (
         <div key={card.key} onClick={() => open(card)}
           style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 13px", cursor: "pointer",
@@ -165,7 +171,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
                     <div style={{ fontWeight: 800, fontSize: 16, color: "#fff" }}>{l.size || "One size"}</div>
                     <div style={{ fontSize: 11, color: "rgba(255,255,255,.45)" }}>asked {l.qty}</div>
                   </div>
-                  <div style={{ flex: 1, fontSize: 11, color: has < n ? AMBER : "rgba(255,255,255,.45)" }}>Hub 3 count: {has}</div>
+                  <div style={{ flex: 1, fontSize: 11, color: has < n ? AMBER : "rgba(255,255,255,.45)" }}>{countLabel}: {has}</div>
                   <button aria-label="fewer" onClick={() => setChoice((c) => stepChoice(c, l, -1))} disabled={n <= 0}
                     style={stepBtn(n <= 0)}>−</button>
                   <div style={{ width: 54, textAlign: "center", fontWeight: 800, fontSize: rejected ? 12 : 18, color: rejected ? RED : GREEN }}>{rejected ? "Reject" : n}</div>

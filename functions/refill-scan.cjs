@@ -40,6 +40,7 @@ const { requestUntouched, pickInProgress } = require("./lib/shop-source-rule.cjs
 const { runStockAuditPass } = require("./stockAudit/dailyPass.cjs");
 const pausedLocations = require("./lib/paused-locations.cjs");
 const hub3Pull = require("./lib/hub3-pull.cjs");
+const pineDesigner = require("./lib/pine-designer.cjs");
 
 const LOCK_STEAL_MS = 10 * 60e3;
 // The ledger slice every run reads. HELD AT 45 — the reduction to 31 was
@@ -667,6 +668,45 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
   return summary;
 }
 
+// ─── PINE DESIGNER MOVE upkeep (lib/pine-designer.cjs, Junid 5 Dec 2026) ─────
+// Raises nothing: the rows were raised once by scripts/pine-designer-raise.mjs.
+// Every scan rebuilds the Concrete tab's small mirror from the open rows, and
+// with /config/refillEngine/pineDesigner/mode = "off" (the rollback) withdraws
+// every open row nobody is sending and nothing has moved for. Never throws.
+async function applyPineDesigner({ db, config, refillRequests, movements, startedAt, nowMs }) {
+  const moved = new Set();
+  for (const m of movements || []) if (m && m.link && m.link.refillId) moved.add(String(m.link.refillId));
+  const plan = pineDesigner.planUpkeep({ config, refillRequests, movedRefillIds: moved, nowMs });
+  const mirror = plan.mirror;
+  // The snapshot is minutes old: a row answered meanwhile must not come back.
+  await Promise.all(Object.keys(mirror).map(async (id) => {
+    const st = await db.ref(`refill_requests/${id}/status`).once("value").then((x) => x.val()).catch(() => "open");
+    if (st !== "open") delete mirror[id];
+  }));
+  let withdrawn = 0;
+  for (const id of plan.withdrawals) {
+    const res = await db.ref(`refill_requests/${id}`).transaction((cur) => {
+      if (cur == null) return null;
+      if (cur.status !== "open" || Number(cur.sentQty) > 0 || pineDesigner.claimLive(cur, Date.now()) || !pineDesigner.isPineDesignerRow(cur)) return undefined;
+      return { ...cur, status: "cancelled", cancelReason: pineDesigner.WITHDRAW_REASON, resolvedAt: startedAt };
+    }).catch(() => null);
+    const after = res && res.snapshot ? res.snapshot.val() : null;
+    if (res && res.committed && after?.status === "cancelled") withdrawn++;
+    else if (after && after.status === "open") mirror[id] = pineDesigner.openMirrorEntry(after);
+  }
+  // Rows raised AFTER this scan's snapshot (the raise script ran meanwhile)
+  // are in the live mirror but not in `mirror`: keep any whose row is still
+  // open, so the scan never blanks a fresh batch (architect review).
+  const live = (await db.ref(pineDesigner.OPEN_PATH).once("value").then((x) => x.val()).catch(() => null)) || {};
+  const withdrawnIds = new Set(plan.withdrawals);
+  await Promise.all(Object.keys(live).filter((id) => !(id in mirror) && !withdrawnIds.has(id) && !(refillRequests && refillRequests[id])).map(async (id) => {
+    const row = await db.ref(`refill_requests/${id}`).once("value").then((x) => x.val()).catch(() => null);
+    if (pineDesigner.isPineDesignerRow(row) && row.status === "open") mirror[id] = pineDesigner.openMirrorEntry(row);
+  }));
+  await safeSet(db, pineDesigner.OPEN_PATH, Object.keys(mirror).length ? mirror : null, "pineDesigner open mirror");
+  return { mode: plan.mode, open: Object.keys(mirror).length, oldestOpenDays: plan.oldestOpenDays, ...(plan.withdrawals.length ? { withdrawn } : {}) };
+}
+
 async function runScan(opts) {
   let divisionOnly = !!(opts && opts.divisionOnly === true && opts.__oneOff === "division-release");
   const db = admin.database();
@@ -1238,6 +1278,12 @@ async function runScan(opts) {
     } catch (e) {
       counts.errors.push(`hub3Pull: ${String(e && e.message ? e.message : e)}`);
     }
+    // ── PINE DESIGNER MOVE upkeep: mirror + rollback switch (Junid 5 Dec 2026) ──
+    if (!divisionOnly) try {
+      counts.pineDesigner = await applyPineDesigner({ db, config, refillRequests, movements, startedAt, nowMs });
+    } catch (e) {
+      counts.errors.push(`pineDesigner: ${String(e && e.message ? e.message : e)}`);
+    }
 
     // ── exceptions snapshot + hourly confidence ──────────────────────────────
     // The division policy audit is a check, not an exception queue: left out
@@ -1436,3 +1482,4 @@ exports._dropIntentsForRefused = dropIntentsForRefused; // pure — a refused wi
 exports._intentRecords = intentRecords;     // pure — pass-through marking on the lock + request is testable
 exports._shopUniverse = shopUniverse;       // pure — which destinations are SHOP legs, and their placedStore
 exports._applyHub3Pull = applyHub3Pull;     // db injected — the Hub 3 leg's apply path is testable with a fake ref
+exports._applyPineDesigner = applyPineDesigner; // db injected — the Pine designer upkeep (mirror + rollback) is testable with a fake ref
