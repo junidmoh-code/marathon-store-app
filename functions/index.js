@@ -7090,6 +7090,7 @@ exports.insightsRollupSweep = onSchedule(
   // Every receive at Central lists its product in New Arrivals / Black Friday (Junid, 5 Dec 2026).
   // It only lists: no request, policy, stock, photo or post. Window: settings/restockWindowDays.
   //   firebase deploy --only functions:newArrivalsOnReceive
+  //   (the lists that SHOW the receives: newArrivalsList, and bfCampaignList with every bfCardIndex* — see below)
   exports.newArrivalsOnReceive = require("./newArrivals/receive.js").newArrivalsOnReceive;
 }
 
@@ -7097,6 +7098,9 @@ exports.insightsRollupSweep = onSchedule(
 // /bf_campaign_2026 is server-only (no client rule): the card goes through these
 // callables, plus bfGenerate (one Gemini photo per tap). See functions/blackFriday/core.cjs.
 //   firebase deploy --only functions:bfCampaignList,functions:bfCampaignSet,functions:bfNaMirror,functions:bfGenerate,functions:bfPhotoSource
+// THE CARD'S LIST IS BUILT BY THE bfCardIndex* FUNCTIONS BELOW, with the same list() code: a change to list(),
+// blackFriday/na.cjs or newArrivals/restock.cjs needs bfCampaignList AND every bfCardIndex* deployed together
+// (5 Dec 2026: only bfCampaignList was, and the 10-minute tick kept rebuilding the card without the restocks).
 {
   const bf = require("./blackFriday/blackFriday.js");
   exports.bfCampaignList = bf.bfCampaignList;
@@ -7113,7 +7117,7 @@ exports.insightsRollupSweep = onSchedule(
   // 360 px list thumbnails for the card (iOS kept throwing the card away for memory, 21 Nov 2026).
   exports.bfThumb = require("./blackFriday/thumbs.js").bfThumb;
   // The card's precomputed list, kept up to date on every change (fast open on his iPhone, 21 Nov 2026).
-  //   firebase deploy --only functions:bfCardIndexPick,functions:bfCardIndexPhoto,functions:bfCardIndexItem,functions:bfCardIndexRepost,functions:bfCardIndexSent,functions:bfCardIndexPosted,functions:bfCardIndexNa,functions:bfCardIndexWeb,functions:bfCardIndexSending,functions:bfCardIndexSale,functions:bfCardIndexTick
+  //   firebase deploy --only functions:bfCampaignList,functions:bfCardIndexPick,functions:bfCardIndexPhoto,functions:bfCardIndexItem,functions:bfCardIndexRepost,functions:bfCardIndexSent,functions:bfCardIndexPosted,functions:bfCardIndexNa,functions:bfCardIndexRestock,functions:bfCardIndexWeb,functions:bfCardIndexSending,functions:bfCardIndexSale,functions:bfCardIndexTick
   const ci = require("./blackFriday/cardIndex.js");
   exports.bfCardIndexPick = ci.bfCardIndexPick;
   exports.bfCardIndexPhoto = ci.bfCardIndexPhoto;
@@ -7122,6 +7126,7 @@ exports.insightsRollupSweep = onSchedule(
   exports.bfCardIndexSent = ci.bfCardIndexSent;
   exports.bfCardIndexPosted = ci.bfCardIndexPosted;
   exports.bfCardIndexNa = ci.bfCardIndexNa;
+  exports.bfCardIndexRestock = ci.bfCardIndexRestock;
   exports.bfCardIndexWeb = ci.bfCardIndexWeb;
   // The Posted tab (Junid, 30 Nov 2026): a send starting and the sale's posted record move a row Approved → Posted.
   exports.bfCardIndexSending = ci.bfCardIndexSending;

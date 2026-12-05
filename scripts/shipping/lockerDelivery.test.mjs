@@ -269,6 +269,14 @@ describe("deliveryMode \"door\" restores door-to-door exactly", () => {
     expect(await pass({ deliveryLocker: { id: "CG1" } })).toEqual([]);
   });
 
+  it("high risk, but the locker would be refused for its own reason (no mobile for the PIN): the usable door is booked (CodeRabbit on #1095)", async () => {
+    const emailOnly = ORDER({ customer: { name: "A Customer", email: "a@example.com" } });
+    const client = risky(fakeClient());
+    const res = await bookShipment(emailOnly, deps(db(true, { deliveryMode: "door" }), client));
+    expect(res).not.toHaveProperty("lockerFallback");
+    expect(client.of("createShipment")[0]).not.toHaveProperty("delivery_pickup_point_id");
+  });
+
   it("no door and no locker near: refused as before; a rate lookup that FAILED never becomes a locker", async () => {
     expect((await bookShipment(ORDER(), deps(db(true, { deliveryMode: "door" }), noDoor(fakeClient({ points: [] }))))).reason).toMatch(/no usable rate/);
     const down = fakeClient();
