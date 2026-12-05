@@ -25,6 +25,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { photoToBase64 } from "../blackFriday/BlackFridayScreen";
 import { useStageAsk } from "../shared/StageAsk";
 import { startLookFor, concreteCapable, concretePlateNeed } from "../../utils/genLook";
+import FindBox, { isShoeRow, useAutoBoxes } from "../shared/FindBox";
 import { FONT, BG, GLASS, GLASS_SOLID, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue, bRed, tabOn, tabOff, input } from "../stock/ui";
 
 const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number(p).toFixed(2)}`);
@@ -96,7 +97,7 @@ export function readPrice(text) {
   return { price: Math.round(n * 100) / 100 };
 }
 
-function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onExtend, onEnd, onRemove, busy, making, failed, onGenerate, onReplace, onUseCurrent }) {
+function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onExtend, onEnd, onRemove, busy, making, failed, onGenerate, onReplace, onUseCurrent, boxApi = null, boxOffer = null }) {
   const chosen = r.photoChoice && r.photoChoice.use === "generated";
   const locs = locsLine(r.locs, names);
   const [text, setText] = useState("");
@@ -160,6 +161,8 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
               <>
                 {chosen && r.ownPhoto && <button type="button" style={{ ...bGray, padding: "6px 10px", fontSize: "0.76rem" }} onClick={() => onUseCurrent(r)}>Use current photo</button>}
                 <button type="button" style={{ ...bBlue, padding: "6px 10px", fontSize: "0.76rem" }} onClick={() => onGenerate(r)}>{chosen ? "Regenerate" : "Generate"}</button>
+                {/* FIND BOX (Junid, 5 Dec 2026): the brand's box found online; the one he taps replaces the plain/brown box. */}
+                {boxApi && isShoeRow(r) && <FindBox r={r} api={boxApi} offer={boxOffer} onGenerate={(row, boxKey) => onGenerate(row, null, boxKey)} style={{ ...bGray, padding: "6px 10px", fontSize: "0.76rem" }} />}
                 <button type="button" style={{ ...bGray, padding: "6px 10px", fontSize: "0.76rem" }} onClick={() => onReplace(r)}>Replace photo</button>
                 {chosen && <span style={{ color: GRAY, fontSize: "0.72rem" }}>{r.posted ? "Already posted; this photo goes with the next post" : "Posting with the photo shown"}</span>}
               </>
@@ -204,6 +207,8 @@ export default function BfCandidatesScreen({ api, onExit }) {
   const [making, setMaking] = useState({});    // { pid: progress text } while a photo is being made / uploaded
   const [failed, setFailed] = useState({});    // { pid: { reason, since } }: a Generate that did not land, with Retry
   const fileRef = useRef(null);
+  // AUTO MODE (Find box): shoe rows whose photo shows a plain/brown box and whose brand has a box picked already.
+  const boxOffers = useAutoBoxes(api, rows);
   const replaceFor = useRef(null);
 
   const who = (api.uid && api.uid()) || "anon";  // whose kept answers these are
@@ -412,7 +417,8 @@ export default function BfCandidatesScreen({ api, onExit }) {
   const unfail = (pid) => setFailed((f) => { if (!f[pid]) return f; const n = { ...f }; delete n[pid]; return n; });
   // One Generate. A Retry first asks whether the photo of the try before landed after all (it was paid for).
   const jobsNow = useRef(new Set()); // one job per product, however it was started
-  const generate = async (r, resume = null) => {
+  // boxKey (Find box): the brand box he picked goes in place of the plain/brown box.
+  const generate = async (r, resume = null, boxKey = null) => {
     if (jobsNow.current.has(r.pid)) return;
     // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026). A card opened again (resume) never starts a photo,
     // so it never asks.
@@ -423,9 +429,9 @@ export default function BfCandidatesScreen({ api, onExit }) {
       if (!look || jobsNow.current.has(r.pid)) return;
     }
     jobsNow.current.add(r.pid);
-    try { await generateOnce(r, resume, look); } finally { jobsNow.current.delete(r.pid); if (resume) refresh(); }
+    try { await generateOnce(r, resume, look, boxKey); } finally { jobsNow.current.delete(r.pid); if (resume) refresh(); }
   };
-  const generateOnce = (r, resume, look = null) => {
+  const generateOnce = (r, resume, look = null, boxKey = null) => {
     const prior = resume || (failed[r.pid] && failed[r.pid].since) || null;
     let since = prior;
     return photoJob(r, prior ? "Checking for the photo…" : "Starting…", async () => {
@@ -444,7 +450,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
         if (fresh) since = (await api.photoMark(r.pid)).since;
         jobSet(who, r.pid, { since, name: r.name });
         setMaking((m) => (m[r.pid] ? { ...m, [r.pid]: fresh ? "Generating…" : "Still generating…" } : m));
-        const l = await landing(r, since, fresh ? () => api.generate(r.pid, { look, onEvent: (ev) => { if (ev && ev.text) setMaking((m) => (m[r.pid] ? { ...m, [r.pid]: String(ev.text).slice(0, 80) } : m)); } }) : null);
+        const l = await landing(r, since, fresh ? () => api.generate(r.pid, { look, ...(boxKey ? { boxKey } : {}), onEvent: (ev) => { if (ev && ev.text) setMaking((m) => (m[r.pid] ? { ...m, [r.pid]: String(ev.text).slice(0, 80) } : m)); } }) : null);
         patchPhoto(r.pid, l.photo, "generated");
         jobSet(who, r.pid, null);
       } catch (e) { fail(r, since, e); }
@@ -534,7 +540,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
           </div>
         )}
         {rows.map((r) => (
-          <Row key={r.pid} r={r} names={names} thumb={api.thumb} waiting={view && view.posting && view.posting.waiting} selecting={selecting} ticked={ticks.has(r.pid)} onTick={tick} busy={busyPids.has(r.pid) || !!working} making={making[r.pid]} failed={failed[r.pid]} onGenerate={generate} onReplace={replace} onUseCurrent={useCurrent}
+          <Row key={r.pid} r={r} names={names} thumb={api.thumb} waiting={view && view.posting && view.posting.waiting} selecting={selecting} ticked={ticks.has(r.pid)} onTick={tick} busy={busyPids.has(r.pid) || !!working} making={making[r.pid]} failed={failed[r.pid]} onGenerate={generate} onReplace={replace} onUseCurrent={useCurrent} boxApi={api.boxFind ? api : null} boxOffer={boxOffers[r.pid] || null}
             onSale={(rs, p, after) => saveSale(rs.map((x) => x.pid), p, null, after)} onExtend={(pids) => setDialog({ type: "extend", pids, n: pids.length })} onEnd={doEnd} onRemove={doRemove} />
         ))}
         {view && view.more && <button type="button" style={bGray} onClick={more}>Show more ({(view.total || 0) - rows.length} more)</button>}

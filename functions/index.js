@@ -7105,6 +7105,9 @@ exports.insightsRollupSweep = onSchedule(
   exports.bfNaMirror = bf.bfNaMirror;
   // NOTHING IS EVER APPROVED AUTOMATICALLY (Junid, 21 Nov 2026): only his tap approves. bfNaAutoApprove was deleted.
   exports.bfGenerate = require("./blackFriday/generate.js").bfGenerate;
+  // FIND BOX (Junid, 5 Dec 2026): the brand's shoe box found online (the Mac mini searches), 3 shown, one picked,
+  // kept per brand; bfGenerate's boxKey puts it in the photo.   firebase deploy --only functions:boxFind
+  exports.boxFind = require("./boxFinder/boxFinder.js").boxFind;
   // Junid's own photo for a product: Replace photo (his iPhone) and Find online (20 Nov 2026).
   exports.bfPhotoSource = require("./blackFriday/sources.js").bfPhotoSource;
   // 360 px list thumbnails for the card (iOS kept throwing the card away for memory, 21 Nov 2026).

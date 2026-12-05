@@ -41,6 +41,9 @@ const admin = require("firebase-admin");
 const core = require("./core.cjs");
 const styles = require("./styles.cjs");
 const pauseSwitch = require("../newArrivals/pause.cjs");
+const boxFinder = require("../boxFinder/core.cjs");
+// Is this product a shoe (for Find box)? Its category, as the shared generator frames it.
+const compose0 = { isFootwear: (p) => !!p && (p.category === "Footwear" || /sneaker|shoe|boot|slide|loafer|sandal/i.test(String(p.categoryKey || p.productType || ""))) };
 const { isSuperAdminToken } = require("../lib/super-admins.cjs");
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
@@ -101,7 +104,7 @@ function landed(base, { genId, gen, claimAt, keepChoice = false }) {
  * deps (injectable for tests): { bucket, apiKey, now(), engine?, image?, fetchBytes?, assets?, correct?, sharp?, fx? }
  * → { ok, pid, genId, kind, costZar, width, height, mime }
  */
-async function bfGenerate(db, { pid, section, input = "photo", place = false, secondRefUrl = null, style = "marathon", pipeline: pipelineAsked = null }, uid, deps, emit = () => {}) {
+async function bfGenerate(db, { pid, section, input = "photo", place = false, secondRefUrl = null, style = "marathon", pipeline: pipelineAsked = null, boxKey = null }, uid, deps, emit = () => {}) {
   if (!["photo", "cutout"].includes(input)) throw new HttpsError("invalid-argument", "input is photo or cutout.");
   if (await pauseSwitch.isPaused(db, "generation")) throw new HttpsError("failed-precondition", "Paused — generation is switched off on the New Arrivals card.");
   if (!core.PID_RE.test(String(pid || ""))) throw new HttpsError("invalid-argument", "Not a product id.");
@@ -124,6 +127,16 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
   const pickNow = await val(db, `${core.ROOT}/picks/${pid}`);
   const keepChoice = !!pickNow && pickNow.state === "approved" && (pickNow.src === "na" || core.isApproved(pickNow, photoNode));
   const kind = item.kind || "clothing";
+  // FIND BOX (Junid, 5 Dec 2026): the brand box he picked on the card (box_finder/brands/{key}/chosen, written only by
+  // boxFind) goes in as the shoe's BOX PHOTO and replaces a plain or brown box. Shoes only; read before anything is claimed.
+  let brandBox = null;
+  if (boxKey !== null && boxKey !== undefined) {
+    if (!boxFinder.KEY_RE.test(String(boxKey))) throw new HttpsError("invalid-argument", "Not a brand box.");
+    if (kind !== "sneakers" && !compose0.isFootwear(product0)) throw new HttpsError("failed-precondition", "Can't generate — Find box is for shoes only.");
+    const chosen = await val(db, `${boxFinder.ROOT}/brands/${boxKey}/chosen`);
+    if (!chosen || !chosen.url) throw new HttpsError("failed-precondition", "Can't generate — no box has been picked for that brand yet. Tap Find box, then tap a box.");
+    brandBox = { url: String(chosen.url), key: String(boxKey), id: chosen.id || null, brand: chosen.brand || null, sourceUrl: chosen.sourceUrl || null };
+  }
   const e = deps.engine || await engine();
   const mods = await e.mods();
   const { studio, gemini, record, compose, stages: stageRun, stageLib, prStages } = mods;
@@ -180,7 +193,7 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
       item: { pid, categoryKey: asProduct.categoryKey || null, name: product.name || null }, product: asProduct, genId, method: "full", provider: "gemini",
       // Marathon (the house style as it is) or Concrete (the fixed Concrete plate, clothing only).
       style: style === "concrete" ? "concrete" : "marathon",
-      look: established ? null : kind, input, placeNote: place === true, secondRef: secondRefUrl ? { url: String(secondRefUrl) } : null, emit,
+      look: established ? null : kind, input, placeNote: place === true, ...(brandBox ? { brandBox } : {}), secondRef: secondRefUrl ? { url: String(secondRefUrl) } : null, emit,
       deps: {
         fetchBytes: deps.fetchBytes || e.fetchBytes,
         loadPlate: (k) => e.loadRoleFile(bucket, compose.ROLES[k].plate, compose.forModel),
@@ -286,6 +299,8 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
     // The stages that ran, each with its photo (the card can show them), and which Photoroom key made them.
     ...(ran ? { stages: ran.steps, chain: res.pipeline || null, photoroomMode: sandbox ? "trial" : "live", photoroomCalls: prCount.ok } : {}),
     ...(source ? { fromSrc: source.id, fromSrcKind: source.src } : {}),
+    // Which brand box it was made with (Find box), with where that box photo came from.
+    ...(brandBox ? { brandBox: { key: brandBox.key, ...(brandBox.id ? { id: brandBox.id } : {}), ...(brandBox.brand ? { brand: brandBox.brand } : {}), ...(brandBox.sourceUrl ? { sourceUrl: brandBox.sourceUrl } : {}) } } : {}),
     ...(res.styleKit ? { styleKit: res.styleKit } : {}), ...(res.drift ? { drift: res.drift } : {}), ...(res.fidelity ? { fidelity: res.fidelity } : {}), ...(res.driftFallback ? { driftFallback: res.driftFallback } : {}),
   };
   for (const [k, v] of Object.entries(gen)) if (v === null || v === undefined) delete gen[k];
@@ -319,7 +334,7 @@ const bfGenerateFn = onCall(
     const emit = request.acceptsStreaming && response ? (ev) => { response.sendChunk(ev); } : () => {};
     const d = request.data || {};
     const e = await engine();
-    return bfGenerate(admin.database(), { pid: d.pid, section: d.section, input: d.input === "cutout" ? "cutout" : "photo", place: d.place === true, secondRefUrl: typeof d.secondRefUrl === "string" ? d.secondRefUrl : null, style: d.style === "concrete" ? "concrete" : "marathon", pipeline: d.pipeline && typeof d.pipeline === "object" ? d.pipeline : null }, request.auth.uid,
+    return bfGenerate(admin.database(), { pid: d.pid, section: d.section, input: d.input === "cutout" ? "cutout" : "photo", place: d.place === true, secondRefUrl: typeof d.secondRefUrl === "string" ? d.secondRefUrl : null, style: d.style === "concrete" ? "concrete" : "marathon", pipeline: d.pipeline && typeof d.pipeline === "object" ? d.pipeline : null, boxKey: typeof d.boxKey === "string" && d.boxKey ? d.boxKey : null }, request.auth.uid,
       { bucket: admin.storage().bucket(e.BUCKET), apiKey: geminiApiKey.value(), photoroomKeys: { trial: secretOr(photoroomSandboxKey), live: secretOr(photoroomLiveKey) }, naRow: (pid) => naRow(admin.database(), pid), kit: true }, emit);
   },
 );

@@ -27,6 +27,7 @@ import { loadUi, saveUi, loadList, saveList, loadListIdb, saveListIdb, loadFind,
 import { serverNowMs } from "../../utils/serverTime";
 import { receiveText } from "../newArrivals/newArrivalsView";
 import { useStageAsk } from "../shared/StageAsk";
+import FindBox, { isShoeRow, useAutoBoxes } from "../shared/FindBox";
 import { startLookFor, defaultLookForAll, concreteCapable, MARATHON_ONLY_NOTE, plainFailure, LOOK_LABEL, concretePlateNeed } from "../../utils/genLook";
 import { FONT, BG, GLASS, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue } from "../stock/ui";
 
@@ -305,6 +306,8 @@ function Row({ r, busy, gen, on, selectMode, selected }) {
           {(a.generate || a.regenerate) && <button data-testid={`generate-${r.pid}`} disabled={!!gen || r.generating} onClick={() => on.generate(r)} style={a.generate ? { ...bBlue, padding: "4px 8px", fontSize: 11, minHeight: 28 } : sm}>{a.regenerate ? "Regenerate" : "Generate"}{r.srcId ? " from your photo" : ""}</button>}
           {a.replace && <button data-testid={`replace-${r.pid}`} disabled={!!gen} onClick={() => on.replace(r)} style={sm}>Replace photo</button>}
           {a.findOnline && <button data-testid={`find-${r.pid}`} disabled={!!gen} onClick={() => on.findOnline(r)} style={sm}>Find online</button>}
+          {/* FIND BOX (Junid, 5 Dec 2026): the brand's box found online, 3 shown, the one he taps replaces the plain/brown box. */}
+          {(a.generate || a.regenerate) && on.boxApi && isShoeRow(r) && <FindBox r={r} api={on.boxApi} offer={on.boxOffers && on.boxOffers[r.pid]} disabled={!!gen || r.generating} onGenerate={(row, boxKey) => on.generate(row, null, boxKey)} style={sm} />}
         </div>}
       </div>
     </div>
@@ -553,6 +556,8 @@ export default function BlackFridayScreen({ api, onExit }) {
   // The last list, drawn at once (then refreshed quietly in the background). cached: drawn from the phone,
   // the server has not answered yet.
   const [main, setMainState] = useState(() => { const l = savedUi.current ? loadList() : null; return l ? { ...l, cached: true } : null; });
+  // AUTO MODE (Find box): shoe rows whose photo shows a plain/brown box and whose brand has a box picked already.
+  const boxOffers = useAutoBoxes(api, main ? allRowsOf(main) : []);
   // mainRef: the model as it is now (paging and refreshes read it between renders).
   const mainRef = useRef(main);
   const setMain = useCallback((v) => setMainState((p) => { const n = typeof v === "function" ? v(p) : v; mainRef.current = n; return n; }), []);
@@ -951,11 +956,13 @@ export default function BlackFridayScreen({ api, onExit }) {
   // Leaving the card (←) with a tick not yet sent: sent now.
   useEffect(() => () => { flushSel(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // look: chosen once for a bulk batch; a single tap (row button, Failed-retry, long-press sheet) asks here.
-  const generate = async (r, chosen) => {
+  // boxKey (Find box): Black Friday's Generate with the brand box he picked in place of the plain/brown box.
+  const generate = async (r, chosen, boxKey = null) => {
     // Concrete is clothing only: anything else is made in Marathon straight away, and the card says so.
     const clothing = concreteCapable(r);
     // A New Arrival's photo is made by New Arrivals' own studio — the one that runs the stages (Photoroom + Gemini).
-    const na = r.tab === "newArrivals" && r.naStudio && !!api.generateNa;
+    // (A Find box photo is always made by Black Friday's Generate — the one that takes the box.)
+    const na = !boxKey && r.tab === "newArrivals" && r.naStudio && !!api.generateNa;
     // THE STAGE SHEET AT EVERY SINGLE TAP (3 Dec 2026): the three tiles, with the house style in Gemini's. Concrete is
     // clothing only (anything else: Marathon alone). A batch asked once (chosen) is not asked again per row.
     // Regenerate starts on the house the product last used; a first Generate on its division.
@@ -974,7 +981,7 @@ export default function BlackFridayScreen({ api, onExit }) {
     // the same shared generator. r.naStudio is set by the server.
     const make = na ? (pid, _s, o) => api.generateNa(pid, o) : api.generate;
     try {
-      const res = await make(r.pid, r.section, { look, ...(pipeline ? { pipeline } : {}), onEvent: (ev) => { if (ev && ev.text) setGens((x) => ({ ...x, [r.pid]: String(ev.text).slice(0, 80) })); } });
+      const res = await make(r.pid, r.section, { look, ...(pipeline ? { pipeline } : {}), ...(boxKey ? { boxKey } : {}), onEvent: (ev) => { if (ev && ev.text) setGens((x) => ({ ...x, [r.pid]: String(ev.text).slice(0, 80) })); } });
       // WHAT THE RUN COST, on every result (Junid, 3 Dec 2026).
       const zar = Number(res?.costZar);
       const cost = Number.isFinite(zar) && zar > 0 ? ` Cost: ${res.costEstimated ? "~" : ""}R${zar.toFixed(2)}.` : "";
@@ -1002,6 +1009,8 @@ export default function BlackFridayScreen({ api, onExit }) {
       return run(() => api.use(r.pid, use, use === "generated" ? (r.aiGenId || r.genId) : null, r.section));
     },
     generate,
+    boxApi: api.boxFind ? api : null,
+    boxOffers,
     gallery: (r) => { viewerAt.current = null; setViewer(r); },
     thumb: api.thumb,
     // Replace photo: the iPhone's own picker (Photo Library, Take Photo, Choose File).
