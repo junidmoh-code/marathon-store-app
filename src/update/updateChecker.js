@@ -250,6 +250,8 @@ let updateAvailable = false;
 let fetchedVersion = null;
 let fetchedBuiltAt = null;   // ms the waiting build was built (version.json builtAt)
 let hiddenAt = null;
+let returnSeenAt = null;     // first tick that saw the page visible before its visibilitychange ran
+const RETURN_GRACE_MS = 5 * 1000;
 let lastActivity = Date.now();
 const subscribers = new Set();
 
@@ -318,7 +320,15 @@ function maybeSafeReload() {
   const visible = document.visibilityState === "visible";
   // Back in front, but the visibilitychange that marks the return has not run
   // yet (a resumed iOS timer can fire first): this is someone arriving.
-  if (visible && hiddenAt !== null) return false;
+  // If that event never comes (some Android WebViews), the return is taken
+  // as having happened after RETURN_GRACE_MS, and the idle clock restarts from
+  // it — the safe moment must not stop working silently (Sonnet, #1106).
+  if (visible && hiddenAt !== null) {
+    if (returnSeenAt === null) returnSeenAt = Date.now();
+    else if (Date.now() - returnSeenAt >= RETURN_GRACE_MS) { hiddenAt = null; returnSeenAt = null; lastActivity = Date.now(); }
+    return false;
+  }
+  returnSeenAt = null;
   if (!shouldReloadAtSafeMoment({
     updateAvailable,
     busy: isUpdateBusy(),

@@ -82,6 +82,18 @@ describe("the app takes the new build by itself at a safe moment", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  it("a return whose visibilitychange never fires still restarts the idle clock, then reloads when quiet", async () => {
+    page.doc.visibilityState = "hidden"; page.fire("document", "visibilitychange");
+    mod.setUpdateBusy("x", true);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    mod.setUpdateBusy("x", false);
+    page.doc.visibilityState = "visible";            // no event
+    await vi.advanceTimersByTimeAsync(mod.SAFE_TICK_MS * 2);
+    expect(reload).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(mod.SAFE_IDLE_MS + mod.SAFE_TICK_MS);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it("one automatic try per build: a CDN still serving the old bundle cannot loop it", async () => {
     await vi.advanceTimersByTimeAsync(mod.SAFE_IDLE_MS + mod.SAFE_TICK_MS);
     await vi.advanceTimersByTimeAsync(10 * 60_000);
