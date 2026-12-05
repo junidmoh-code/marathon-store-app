@@ -300,12 +300,22 @@ function movementFor(orderId, a, nowIso) {
 }
 
 /** Overdue: reservations out for more than 7 days, neither shipped nor cancelled. PURE. */
+/** When the unit was handed over: handKey's first field (ms or ISO), else the record's own time. */
+function sentAt(rec) {
+  const h = String((rec && rec.handKey) || "").split("|")[0];
+  const n = /^\d+$/.test(h) ? Number(h) : Date.parse(h);
+  return Number.isFinite(n) && n > 0 ? n : num(rec && rec.at);
+}
+
 function overdueOf(entries, nowMs) {
   const out = [];
   for (const { orderId, i, rec } of entries) {
     if (!rec || (rec.state !== "out" && rec.state !== "released")) continue;
-    const age = nowMs - num(rec.at);
-    if (num(rec.at) > 0 && age > OVERDUE_MS) out.push({ orderId: String(orderId), line: i, ref: rec.ref || String(orderId), title: rec.title || rec.pid, size: rec.size, loc: rec.loc, qty: num(rec.qty), at: num(rec.at), days: Math.floor(age / 86400e3) });
+    // Counted from when the unit was SENT (the hand-over time in handKey), not from when this record was written:
+    // a unit sent weeks before reserving went live (the backfill) is just as stuck. No hand-over time → the record's.
+    const sent = sentAt(rec);
+    const age = nowMs - sent;
+    if (sent > 0 && age > OVERDUE_MS) out.push({ orderId: String(orderId), line: i, ref: rec.ref || String(orderId), title: rec.title || rec.pid, size: rec.size, loc: rec.loc, qty: num(rec.qty), at: sent, days: Math.floor(age / 86400e3) });
   }
   return out.sort((a, b) => a.at - b.at);
 }
