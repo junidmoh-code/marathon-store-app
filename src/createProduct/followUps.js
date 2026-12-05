@@ -23,7 +23,8 @@ import { cleanDominantColours } from "../utils/newProductRecord.js";
 
 const isHttps = (u) => typeof u === "string" && /^https:/.test(u);
 
-export async function runFollowUps(draft, deps) {
+export async function runFollowUps(draft, deps, { checkpoint = null } = {}) {
+  const save = async () => { if (checkpoint) { try { await checkpoint(); } catch { /* the step is still done in memory */ } } };
   const pid = draft.result && draft.result.productId;
   if (!pid) throw new Error("No product to finish.");
   const x = draft.extras || {};
@@ -33,46 +34,67 @@ export async function runFollowUps(draft, deps) {
   const notes = [];
 
   if (!follow.photo) {
-    const patch = {};
-    // A product that got a photo some other way (another tab finishing this
-    // same draft, a re-shoot) keeps it: nothing is uploaded over its file.
-    const already = form.photoBlob && !follow.photoUrl ? await deps.readPhotoUrl(pid) : null;
-    if (already) {
-      notes.push("This product already had a photo, so the one taken on the form was not put over it.");
-    } else if (form.photoBlob) {
-      const master = form.photoMasterFile ? deps.uploadMaster(pid, form.photoMasterFile).catch(() => null) : null;
-      const photoUrl = follow.photoUrl || await deps.uploadPhoto(productPhotoObjectPath(pid), form.photoBlob, { contentType: "image/jpeg", cacheControl: "public, max-age=604800" });
-      follow.photoUrl = photoUrl;
-      await deps.writeThumb(pid, form.photoBlob);                 // never throws (productThumb.js)
-      patch.photoUrl = photoUrl;
-      patch.photoUpdatedAt = deps.nowMs();
-      if (form.photoSourceBlob) {
-        try {
-          patch.photoSourceUrl = await deps.uploadPhoto(`products/${pid}/source_photo.jpg`, form.photoSourceBlob, { contentType: "image/jpeg", cacheControl: "no-cache" });
-        } catch (err) {
-          // Footwear needs its source shot (the old save refused without it): try again.
-          if (x.needsSources) throw err;
+    if (form.photoBlob) {
+      // ── 1. THE APP PHOTO, ON THE PRODUCT AT ONCE (S25-FASTSAVE) ──────────
+      // The small photo (35-200 KB) goes first and is put on the product the
+      // moment it lands, so the product shows its picture within seconds even
+      // when the 1-8 MB camera master behind it takes minutes on a weak signal.
+      // A product that got a photo some other way (another tab finishing this
+      // same draft, a re-shoot) keeps it: nothing is put over it.
+      if (follow.placed === undefined) {
+        const before = !follow.photoUrl ? await deps.readPhotoUrl(pid) : null;
+        if (before) {
+          follow.placed = false;
+        } else {
+          const photoUrl = follow.photoUrl || await deps.uploadPhoto(productPhotoObjectPath(pid), form.photoBlob, { contentType: "image/jpeg", cacheControl: "public, max-age=604800" });
+          follow.photoUrl = photoUrl;
+          await save();
+          const cur = await deps.readPhotoUrl(pid);
+          if (cur && cur !== photoUrl) follow.placed = false;
+          else {
+            if (!cur) await deps.patchProduct(pid, { photoUrl, photoUpdatedAt: deps.nowMs() });
+            follow.placed = true;
+          }
+        }
+        await save();
+      }
+      if (follow.placed === false) {
+        notes.push("This product already had a photo, so the one taken on the form was not put over it.");
+      } else {
+        // ── 2. EVERYTHING BEHIND IT: thumbnail, source shot, master, colours ─
+        if (!follow.thumb) { await deps.writeThumb(pid, form.photoBlob); follow.thumb = true; }   // never throws (productThumb.js)
+        const patch = {};
+        if (follow.photoSourceUrl) patch.photoSourceUrl = follow.photoSourceUrl;
+        else if (form.photoSourceBlob) {
+          try {
+            patch.photoSourceUrl = await deps.uploadPhoto(`products/${pid}/source_photo.jpg`, form.photoSourceBlob, { contentType: "image/jpeg", cacheControl: "no-cache" });
+            follow.photoSourceUrl = patch.photoSourceUrl;
+            await save();
+          } catch (err) {
+            // Footwear needs its source shot (the old save refused without it): try again.
+            if (x.needsSources) throw err;
+          }
+        }
+        if (form.photoMasterFile) {
+          const m = await deps.uploadMaster(pid, form.photoMasterFile).catch(() => null);   // best-effort, as before
+          if (m && isHttps(follow.photoUrl)) patch.photoMaster = m.record(follow.photoUrl);
+        }
+        try { const c = cleanDominantColours(await deps.extractColours(form.photoBlob)); if (c) patch.dominantColours = c; } catch { /* ordering signal only */ }
+        if (Object.keys(patch).length) {
+          // Someone re-shot the product while these were uploading: they belong to the old photo.
+          if (await deps.readPhotoUrl(pid) === follow.photoUrl) await deps.patchProduct(pid, patch);
         }
       }
-      const m = master ? await master : null;
-      if (m && isHttps(photoUrl)) patch.photoMaster = m.record(photoUrl);
-      try { const c = cleanDominantColours(await deps.extractColours(form.photoBlob)); if (c) patch.dominantColours = c; } catch { /* ordering signal only */ }
     } else if (isHttps(form.photoUrl)) {
-      patch.photoUrl = form.photoUrl;
+      if (!(await deps.readPhotoUrl(pid))) await deps.patchProduct(pid, { photoUrl: form.photoUrl });
+      else notes.push("This product already had a photo, so the one taken on the form was not put over it.");
     }
     if (intake && intake.labelPhoto && intake.labelPhoto.blob && intake.styleCodeNormalised && draft.result.styleCodeNormalised) {
       try {
-        patch.styleCodeLabelPhoto = await deps.uploadPhoto(`products/_intake/${intake.styleCodeNormalised}/${pid}.jpg`, intake.labelPhoto.blob,
+        const styleCodeLabelPhoto = await deps.uploadPhoto(`products/_intake/${intake.styleCodeNormalised}/${pid}.jpg`, intake.labelPhoto.blob,
           { contentType: "image/jpeg", cacheControl: "public, max-age=31536000, immutable" });
+        await deps.patchProduct(pid, { styleCodeLabelPhoto });
       } catch { /* evidence only — the old save carried on without it too */ }
-    }
-    if (Object.keys(patch).length) {
-      if (patch.photoUrl && await deps.readPhotoUrl(pid)) {
-        // The product got a photo some other way while this one was uploading.
-        delete patch.photoUrl; delete patch.photoUpdatedAt; delete patch.photoSourceUrl; delete patch.photoMaster; delete patch.dominantColours;
-        notes.push("This product already had a photo, so the one taken on the form was not put over it.");
-      }
-      if (Object.keys(patch).length) await deps.patchProduct(pid, patch);
     }
     follow.photo = true;
   }

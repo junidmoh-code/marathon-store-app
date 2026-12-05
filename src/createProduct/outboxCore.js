@@ -44,9 +44,27 @@ export function classifySendError(err) {
   return "retry";
 }
 
+// ── ONE PHOTO AT A TIME (S25-FASTSAVE, Junid 5 Dec 2026) ─────────────────────
+// Saves are instant now, so three products can be handed over in a minute and
+// each owes a photo, a source shot and a 1-8 MB camera master. Sent all at once
+// on a weak warehouse signal they share the line and the FIRST product's photo
+// lands last. Follow-ups (the uploads) therefore run one draft at a time,
+// oldest first; createProduct calls are tiny and are never held behind them.
+export const FOLLOW_UP_CONCURRENCY = 1;
+
+/** Drafts whose photo has not reached the server yet (the "N photos uploading" counter). */
+export function photosPending(drafts) {
+  let n = 0;
+  for (const d of drafts || []) {
+    if ((d.status === QUEUED || d.status === CREATED) && d.extras && d.extras.form && d.extras.form.photoBlob) n += 1;
+  }
+  return n;
+}
+
 export function createOutbox({
   store, send, followUp = null, newProductId, now = () => Date.now(),
   setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout, backoff = BACKOFF_MS, onFeatureMissing = null,
+  followConcurrency = FOLLOW_UP_CONCURRENCY,
 }) {
   let uid = null;
   let drafts = [];                       // this user's, oldest first
@@ -72,8 +90,12 @@ export function createOutbox({
     if (!uid) return;
     const t = now();
     let soonest = null;
+    // A finished follow-up calls pump() itself, so a draft only WAITING FOR A
+    // SLOT needs no timer (one would fire at once, find no slot, and spin).
+    const slotsFull = drafts.filter((d) => busy.has(d.key) && d.status === CREATED).length >= followConcurrency;
     for (const d of drafts) {
       if (busy.has(d.key)) continue;
+      if (slotsFull && d.status === CREATED) continue;
       const due = d.status === QUEUED || d.status === CREATED ? (d.nextAt || 0)
         : d.status === DONE ? (d.doneAt || t) + DONE_LINGER_MS : null;
       if (due === null) continue;
@@ -110,7 +132,10 @@ export function createOutbox({
 
   async function runFollowUp(d, gen) {
     try {
-      const out = followUp ? await followUp(d) : null;
+      // checkpoint: a finished step (the photo is up, the source shot is up)
+      // is written to the device at once, so a reload or a closed app halfway
+      // through never sends a finished upload again.
+      const out = followUp ? await followUp(d, { checkpoint: () => (gen === generation ? persist(d) : Promise.resolve()) }) : null;
       if (gen !== generation) return;
       d.status = DONE; d.doneAt = now(); d.followError = null; d.notes = (out && out.notes) || [];
       // The big attachments have been delivered: do not keep them on the phone.
@@ -129,6 +154,7 @@ export function createOutbox({
     const gen = generation;
     const t = now();
     const work = [];
+    let following = drafts.filter((d) => busy.has(d.key) && d.status === CREATED).length;
     for (const d of [...drafts]) {
       if (busy.has(d.key)) continue;
       if (d.status === DONE && t >= (d.doneAt || 0) + DONE_LINGER_MS) {
@@ -137,6 +163,10 @@ export function createOutbox({
         continue;
       }
       if ((d.status !== QUEUED && d.status !== CREATED) || (d.nextAt || 0) > t) continue;
+      if (d.status === CREATED) {
+        if (following >= followConcurrency) continue;
+        following += 1;
+      }
       busy.add(d.key);
       d.sending = true;
       work.push((d.status === QUEUED ? runSend(d, gen) : runFollowUp(d, gen)).finally(() => {
@@ -216,6 +246,14 @@ export function createOutbox({
     },
     subscribe(l) { listeners.add(l); return () => listeners.delete(l); },
     getSnapshot: () => snapshot,
+    /**
+     * Must the app NOT reload itself now? True while a draft exists only in
+     * memory (the device refused to store it) or something is on the wire.
+     * Drafts safely on disk survive a reload and resume by themselves.
+     */
+    holdsReload() {
+      return drafts.some((d) => d.status !== DONE && (d.unsaved || busy.has(d.key)));
+    },
     _pump: pump,
   };
 }

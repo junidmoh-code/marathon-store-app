@@ -19,6 +19,20 @@
 // fresh download of every non-mirrored read — each time staff came back to the
 // app. See docs/resume-reload-investigation.md.
 //
+// ── 5 DEC 2026 (Junid, S25-FASTSAVE): EVERY PHONE TAKES THE NEW BUILD BY ITSELF ─
+// "The Update ready banner must not depend on a tap." A phone now also reloads
+// itself, any time of day, at a SAFE MOMENT (shouldReloadAtSafeMoment):
+//   - nothing registered busy (a cart, a count, a transfer basket, the Add
+//     Product form with anything in it, its print/distribute step, a photo on
+//     the wire or a saved product not yet on the phone's disk, unsent mirror
+//     writes), AND
+//   - nothing typed on screen that has not been saved (hasUnsavedInput: a
+//     field the person typed into that is still showing and not empty), AND
+//   - either untouched for SAFE_IDLE_MS while open, or away (hidden) for
+//     SAFE_HIDDEN_MS — so the reload happens while nobody is looking.
+// One automatic attempt per build per tab (the latch below), so a lagging CDN
+// cannot loop it. Photos still queued are on the phone's disk and resume after.
+//
 // No service worker on purpose: the store-app's SW caused the iOS zero-data
 // incident and is actively unregistered in main.jsx — polling a tiny JSON is
 // the whole mechanism.
@@ -142,7 +156,9 @@ export function shouldAutoReload({
   // BUSY IS ABSOLUTE, in every mode. It is the cart, the count in progress,
   // and — on a mirrored device — unsent writes. Nothing reloads over those.
   if (busy) return false;
-  // ── NOTHING RELOADS BY ITSELF WHILE THE SHOPS CAN BE TRADING ─────────────
+  // ── THIS RULE IS THE NIGHT WINDOW ONLY ───────────────────────────────────
+  // Daytime reloads are shouldReloadAtSafeMoment's (5 Dec 2026), which adds
+  // the unsaved-typing check this one never had. History of this rule:
   // (Junid, 27 Nov 2026: leave the app, come back, and Source was loading
   // again from nothing.) The old rules reloaded a tab the moment it went
   // HIDDEN, and a mirrored device 30 seconds after any deploy whether or not
@@ -180,6 +196,49 @@ export function shouldReloadOnReturn({
   if (!(buildAgeMs >= STALE_BUILD_MS) || !(hiddenMs >= LONG_AWAY_MS)) return false;
   return forced ? attempts < FORCED_MAX_ATTEMPTS : !alreadyAttempted;
 }
+
+// ── THE SAFE MOMENT (S25-FASTSAVE, 5 Dec 2026) ───────────────────────────────
+export const SAFE_IDLE_MS = 90 * 1000;
+export const SAFE_HIDDEN_MS = 60 * 1000;
+export const SAFE_TICK_MS = 30 * 1000;
+
+export function shouldReloadAtSafeMoment({
+  updateAvailable, busy, dirty, tvRoute = false, visible, msSinceActivity, hiddenMs,
+  alreadyAttempted = false, forced = false, attempts = 0,
+}) {
+  if (!updateAvailable || busy || dirty || tvRoute) return false;
+  const quiet = visible ? msSinceActivity >= SAFE_IDLE_MS : hiddenMs >= SAFE_HIDDEN_MS;
+  if (!quiet) return false;
+  return forced ? attempts < FORCED_MAX_ATTEMPTS : !alreadyAttempted;
+}
+
+// ── UNSAVED TYPING ON SCREEN ─────────────────────────────────────────────────
+// Every field a person types into is remembered (weakly: only while it is on
+// screen). It counts as unsaved while it is still showing and not empty — a
+// form that saved clears its fields, and a closed screen removes them, so both
+// stop counting by themselves. Ticks, radios and sliders hold no typing.
+const NOT_TYPING = new Set(["checkbox", "radio", "range", "button", "submit", "reset", "color", "hidden", "image"]);
+const edited = new Set();
+export function noteEdited(el) {
+  if (!el || typeof el !== "object") return;
+  const tag = String(el.tagName || "").toUpperCase();
+  if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") return;
+  if (tag === "INPUT" && NOT_TYPING.has(String(el.type || "").toLowerCase())) return;
+  edited.add(el);
+}
+export function hasUnsavedInput() {
+  for (const el of edited) {
+    if (!el.isConnected) { edited.delete(el); continue; }
+    const tag = String(el.tagName || "").toUpperCase();
+    if (tag === "INPUT" && String(el.type || "").toLowerCase() === "file") {
+      if (el.files && el.files.length) return true;
+      continue;
+    }
+    if (typeof el.value === "string" && el.value.trim() !== "") return true;
+  }
+  return false;
+}
+export function _resetEditedForTests() { edited.clear(); }
 
 // ── Runtime ───────────────────────────────────────────────────────────────────
 let updateAvailable = false;
@@ -249,6 +308,25 @@ function maybeAutoReload() {
   // the two-hour quiet window is plenty of attempts.
 }
 
+function maybeSafeReload() {
+  if (typeof document === "undefined") return false;
+  const visible = document.visibilityState === "visible";
+  if (!shouldReloadAtSafeMoment({
+    updateAvailable,
+    busy: isUpdateBusy(),
+    dirty: hasUnsavedInput(),
+    tvRoute: isTvScreen(),
+    visible,
+    msSinceActivity: Date.now() - lastActivity,
+    hiddenMs: hiddenAt === null ? 0 : Date.now() - hiddenAt,
+    alreadyAttempted: alreadyAttempted(),
+    forced: forcedMode,
+    attempts: forcedAttempts(),
+  })) return false;
+  applyUpdate();
+  return true;
+}
+
 function reloadOnReturn(away) {
   if (!shouldReloadOnReturn({
     updateAvailable,
@@ -295,6 +373,7 @@ async function runCheck() {
         notify();
       }
       maybeAutoReload();
+      maybeSafeReload();
     }
   } catch {
     // Offline / timeout / fetch failure — the next tick retries silently.
@@ -313,7 +392,13 @@ export function startUpdateChecker() {
   window.addEventListener("wheel", bumpActivity, { passive: true, capture: true });
   window.addEventListener("touchstart", bumpActivity, { passive: true, capture: true });
 
+  // Typing is remembered so a reload never throws it away (hasUnsavedInput).
+  document.addEventListener("input", (e) => noteEdited(e.target), { passive: true, capture: true });
+  document.addEventListener("change", (e) => noteEdited(e.target), { passive: true, capture: true });
+
   window.setInterval(check, POLL_MS);
+  // The safe-moment rule needs no fetch: it only asks whether NOW is quiet.
+  window.setInterval(() => { if (updateAvailable) maybeSafeReload(); }, SAFE_TICK_MS);
   window.addEventListener("focus", check);
   window.addEventListener("online", check);
   // Coming back looks for a new build (and shows the pill) — it never
