@@ -397,3 +397,14 @@ test("an online_escalation row is not withdrawn by a cell that claims enough", (
   // The ordinary lock-less row beside it still goes (the rule is narrow).
   assert.deepStrictEqual(satisfiedIds(plan), ["r2"]);
 });
+
+test("a Hub 3 pull row is never retired as already-in-stock: it is raised AT the ask point, the hub still holding 1 (5 Dec 2026)", () => {
+  const hub3Row = { productId: "boot", size: "7", qty: 1, requestingLocation: "hub1", status: "open", requestSource: "scan",
+    createdAt: "2026-08-07T12:00:00.000Z", source: "hub3",
+    createdFrom: { engine: true, source: "hub3", via: "hub3_pull", step: 1, destHave: 1, target: 2 } };
+  const plan = computeRefillPlan(base({
+    stock: { hub1: { boot: { 7: cell(1) } }, hub2: {}, central: {} },
+    refillRequests: { h1: hub3Row, r1: missingSneakerReq({ size: "8", qty: 1 }) },
+  }));
+  assert.ok(!satisfiedIds(plan).includes("h1"), "the Hub 3 leg withdraws its own rows");
+});

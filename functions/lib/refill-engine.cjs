@@ -1626,6 +1626,14 @@ function computeRefillPlan(snapshot) {
       // it disputes. Owner spec 2026-10-21: over policy, ignoring on-hand. A
       // person answers it (send / Out of Stock); the scan never withdraws it.
       if (r.createdFrom && r.createdFrom.via === "online_escalation") continue;
+      // A HUB 3 PULL row (lib/hub3-pull.cjs) is raised AT the hub's ask point
+      // — the hub usually still holds 1 and asks Hub 3 for 1 more to reach its
+      // target — so "the hub's cell covers the qty" is true the moment it is
+      // raised. Retiring it here cancelled 33 of the first 40 live rows within
+      // the hour (5 Dec 2026) and re-raised them next scan. The Hub 3 leg
+      // withdraws its own rows by its own measure: hub at target, got what it
+      // asked since raised, Central has stock, Hub 3 empty, unanswered too long.
+      if (r.createdFrom && r.createdFrom.via === "hub3_pull") continue;
       // A destination the scan did not load has NO stock in `stock` and would
       // read as 0 — silence, not a wrong withdrawal. Being explicit anyway, so
       // a future route change can never turn "not loaded" into "not needed".

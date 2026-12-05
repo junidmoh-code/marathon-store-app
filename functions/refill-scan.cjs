@@ -580,10 +580,17 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
     if (st !== "open") delete mirror[id];
   }));
   const writeMirror = () => safeSet(db, hub3Pull.OPEN_PATH, Object.keys(mirror).length ? mirror : null, "hub3Pull open mirror");
-  if (cfg.mode === "off") { await writeMirror(); return { mode: "off", open: Object.keys(mirror).length }; }
-  if (paused && paused.has(hub3Pull.HUB3)) { await writeMirror(); return { mode: cfg.mode, skipped: "hub3_paused" }; }
-  const cands = (plan.hub3PullCandidates || []).filter((c) => hub3Pull.isSneaker(products[c.pid]));
+  // OFF (the rollback) or Hub 3 PAUSED: nothing new is raised, but rows already
+  // open are still withdrawn when no longer needed and closed from the ledger
+  // when sent — the engine's satisfied pass leaves Hub 3 rows to this leg, so
+  // nothing else would (Sonnet review, #1118).
+  const idle = cfg.mode === "off" || !!(paused && paused.has(hub3Pull.HUB3));
   const openRows = Object.values(refillRequests || {}).filter((r) => hub3Pull.isHub3PullRow(r) && r.status === "open");
+  if (idle && !openRows.length) {
+    await writeMirror();
+    return cfg.mode === "off" ? { mode: "off", open: Object.keys(mirror).length } : { mode: cfg.mode, skipped: "hub3_paused" };
+  }
+  const cands = idle ? [] : (plan.hub3PullCandidates || []).filter((c) => hub3Pull.isSneaker(products[c.pid]));
   const pids = [...new Set([...cands.map((c) => c.pid), ...openRows.map((r) => r.productId)])].filter(Boolean);
   const view = { central: stock.central || {}, hub1: stock.hub1 || {}, hub2: stock.hub2 || {}, hub3: {} };
   const reservations = {};
@@ -597,7 +604,7 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
   }));
   const proven = (await db.ref(hub3Pull.PROVEN_PATH).once("value")).val() || {};
   const p = hub3Pull.planHub3Pull({ nowMs, config, products, stock: view, candidates: cands, refillRequests, openIndex, movements, reservations, proven, ledgerDays });
-  const summary = { mode: cfg.mode, candidates: cands.length, considered: p.considered, planned: p.intents.length, capped: p.capped, withdrawals: p.withdrawals.length, skipped: p.skipped, byStep: {} };
+  const summary = { mode: cfg.mode, candidates: cands.length, considered: p.considered, planned: p.intents.length, capped: p.capped, cappedByHub: p.cappedByHub, plannedByHub: { hub1: p.intents.filter((i) => i.dest === "hub1").length, hub2: p.intents.filter((i) => i.dest === "hub2").length }, withdrawals: p.withdrawals.length, skipped: p.skipped, byStep: {} };
   for (const i of p.intents) summary.byStep[i.step] = (summary.byStep[i.step] || 0) + 1;
   if (Object.keys(p.provenWrites).length) {
     const upd = Object.fromEntries(Object.entries(p.provenWrites).map(([k, v]) => [`${hub3Pull.PROVEN_PATH}/${k}`, v]));
@@ -620,12 +627,13 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
     if (res && res.committed && res.snapshot.val()?.status === "fulfilled") { finalized++; delete mirror[f.refillId]; }
   }
   if (finalized) summary.finalized = finalized;
-  if (cfg.mode === "shadow") {
+  if (cfg.mode === "shadow" && !idle) {
     await safeSet(db, hub3Pull.SHADOW_PATH, { computedAt: startedAt, runId, config: cfg, summary, intents: p.intents.map(rowOf), withdrawals: p.withdrawals }, "hub3Pull shadow");
     await writeMirror();
     return summary;
   }
-  // LIVE. Withdrawals first (Central comes first), each a guarded transaction.
+  // LIVE (and OFF/PAUSED, withdrawals only). Withdrawals first (Central comes
+  // first), each a guarded transaction.
   let withdrawn = 0;
   for (const w of p.withdrawals) {
     const res = await db.ref(`refill_requests/${w.refillId}`).transaction((cur) => {
@@ -636,6 +644,12 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
     if (res && res.committed && res.snapshot.val()?.status === "cancelled") { withdrawn++; delete mirror[w.refillId]; }
   }
   summary.withdrawn = withdrawn;
+  if (idle) {
+    summary.open = Object.keys(mirror).length;
+    if (paused && paused.has(hub3Pull.HUB3)) summary.skipped = "hub3_paused";
+    await writeMirror();
+    return summary;
+  }
   let created = 0;
   const upd = {};
   for (const intent of p.intents) {
