@@ -4021,6 +4021,31 @@ exports.updateStaffPassword = onCall(
 //   firebase deploy --only functions:refillHealthScan
 exports.refillHealthScan = require("./refill-scan.cjs").refillHealthScan;
 
+// ── UNVERIFIED UNITS CLEAR ON A REAL CONFIRMATION (Junid, 5 Dec 2026) ─────────
+// Reversed reject write-offs are kept off the website as unverified
+// (/online_unverified, lib/unverified-stock.cjs). A person's till sale,
+// transfer out or count adjustment of that size at that location clears the
+// mark; nothing a system writes does. One point read per movement that could
+// clear (most movements return before any read).
+//   firebase deploy --only functions:unverifiedStockConfirm
+exports.unverifiedStockConfirm = onValueCreated(
+  {
+    ref:            "/stock_movements/{mvId}",
+    instance:       "marathon-club-default-rtdb",
+    region:         "europe-west1",
+    memory:         "256MiB",
+    timeoutSeconds: 60,
+    retry:          true,
+  },
+  async (event) => {
+    const { clearOnMovement } = require("./lib/unverified-stock.cjs");
+    await clearOnMovement(
+      { db: admin.database(), increment: (n) => admin.database.ServerValue.increment(n), log: (l) => console.log(l) },
+      { mvId: event.params.mvId, movement: event.data.val() },
+    );
+  }
+);
+
 // ─── "WRITTEN OFF AFTER REFUSAL" — DAILY DIGEST TO JUNID ─────────────────────
 // Once a day, after the last refill scan (19:00), everything the scan wrote
 // off since the previous digest goes to Junid in one message. Channels are the
@@ -4473,6 +4498,17 @@ exports.setProductName = require("./productType/setProductName.js").setProductNa
 // Idempotent on the phone's key. See functions/createProduct/createProduct.js.
 //   firebase deploy --only functions:createProduct
 exports.createProduct = require("./createProduct/createProduct.js").createProduct;
+
+// ─── AFTER AN INSTANT SAVE (S25-FASTSAVE, Junid 5 Dec 2026) ──────────────────
+// productThumbReady: the till thumbnail made in the cloud when a product has
+// none (iPhones cannot make one). productSaveIssues: the Add Product screen's
+// "needs a person" list. Deploy BY NAME:
+//   firebase deploy --only functions:productThumbReady,functions:productSaveIssues
+{
+  const ps = require("./productSave/productSave.js");
+  exports.productThumbReady = ps.productThumbReady;
+  exports.productSaveIssues = ps.productSaveIssues;
+}
 
 // ─── SHOPIFY PUBLISHING — mediaHashClaim (the wrong-photo guard) ─────────────
 // Every new publishing photo/video is hashed on the phone and claimed here
@@ -7051,6 +7087,10 @@ exports.insightsRollupSweep = onSchedule(
   // The photo stage pipeline's sheet (2 Dec 2026): is Photoroom connected, and this person's last toggles and order.
   //   firebase deploy --only functions:newArrivalsStages
   exports.newArrivalsStages = require("./newArrivals/stagesConfig.js").newArrivalsStages;
+  // Every receive at Central lists its product in New Arrivals / Black Friday (Junid, 5 Dec 2026).
+  // It only lists: no request, policy, stock, photo or post. Window: settings/restockWindowDays.
+  //   firebase deploy --only functions:newArrivalsOnReceive
+  exports.newArrivalsOnReceive = require("./newArrivals/receive.js").newArrivalsOnReceive;
 }
 
 // ─── BLACK FRIDAY 2026 — Junid's approve card (the Mac mini posts) ──────────
@@ -7065,6 +7105,9 @@ exports.insightsRollupSweep = onSchedule(
   exports.bfNaMirror = bf.bfNaMirror;
   // NOTHING IS EVER APPROVED AUTOMATICALLY (Junid, 21 Nov 2026): only his tap approves. bfNaAutoApprove was deleted.
   exports.bfGenerate = require("./blackFriday/generate.js").bfGenerate;
+  // FIND BOX (Junid, 5 Dec 2026): the brand's shoe box found online (the Mac mini searches), 3 shown, one picked,
+  // kept per brand; bfGenerate's boxKey puts it in the photo.   firebase deploy --only functions:boxFind
+  exports.boxFind = require("./boxFinder/boxFinder.js").boxFind;
   // Junid's own photo for a product: Replace photo (his iPhone) and Find online (20 Nov 2026).
   exports.bfPhotoSource = require("./blackFriday/sources.js").bfPhotoSource;
   // 360 px list thumbnails for the card (iOS kept throwing the card away for memory, 21 Nov 2026).
@@ -7129,3 +7172,23 @@ exports.houseStyles = require("./houseStyles/houseStyles.js").houseStyles;
 // and docs/security/2026-11-audit.md.
 //   firebase deploy --only functions:syncStaffClaim --project marathon-club
 exports.syncStaffClaim = require("./security/staffClaim.js").syncStaffClaim;
+
+// ─── RESERVED FOR ONLINE (Junid, 5 Dec 2026 — S22-RESERVE) ───────────────────
+// A website unit marked sent leaves its shelf's count at once (so the refill scan
+// sees the shortfall); it is finished when the order ships and goes back only on a
+// cancellation. functions/onlineReserve/index.cjs, docs/ONLINE-ORDERS.md.
+// Deploy scoped:
+//   firebase deploy --only functions:onlineReserveLine,functions:onlineReserveOrder,functions:onlineReserveSweep,functions:onlineReservePackRelease
+{
+  const onlineReserve = require("./onlineReserve/index.cjs");
+  exports.onlineReserveLine = onlineReserve.onlineReserveLine;
+  exports.onlineReserveOrder = onlineReserve.onlineReserveOrder;
+  exports.onlineReserveSweep = onlineReserve.onlineReserveSweep;
+  exports.onlineReservePackRelease = onlineReserve.onlineReservePackRelease;
+}
+
+// ─── HUB 1 / HUB 2 PULL SNEAKERS FROM HUB 3 (Junid, 5 Dec 2026 — S30-HUB3PULL) ─
+// Hub 3 answers a request from its order-management tab: send all, fewer, or
+// reject per size; the stock movement is written here. lib/hub3-pull.cjs.
+// Deploy scoped:  firebase deploy --only functions:hub3PullSend
+exports.hub3PullSend = require("./hub3Pull/index.cjs").hub3PullSend;

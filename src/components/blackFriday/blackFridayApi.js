@@ -47,6 +47,9 @@ export const blackFridayApi = {
   // base64) and Find online (up to 6 candidates; the one he taps is stored). Either becomes the product's source.
   photoUpload: (pid, imageBase64) => source({ action: "upload", pid, imageBase64 }),
   findOnline: (pid) => source({ action: "search", pid }),
+  // FIND BOX (Junid, 5 Dec 2026): { action: "find", pid, again? } | { action: "status", key } | { action: "choose", key, id }
+  // | { action: "auto", pids }. The search itself runs on the Mac mini; the card asks for the state.
+  boxFind: (data) => call("boxFind", { timeout: 30_000 })(data),
   pickOnline: (pid, c) => source({ action: "pick", pid, imageUrl: c.imageUrl, pageUrl: c.pageUrl || null, site: c.site || null }),
   // sigs: { pid: sig } of the 30+ rows the card shows in To review.
   approveBig: (sigs) => set({ action: "approveBig", sigs }),
@@ -78,9 +81,10 @@ export const blackFridayApi = {
     onChunk: onEvent,
   }),
   // One AI photo (streams { type: "status" | "thought" } while it works).
-  generate: (pid, section, { onEvent = null, look = null, pipeline = null } = {}) => streamCallable({
+  // boxKey (Find box): the brand box Junid picked goes in place of the plain/brown box.
+  generate: (pid, section, { onEvent = null, look = null, pipeline = null, boxKey = null } = {}) => streamCallable({
     url: `https://europe-west1-${app.options.projectId}.cloudfunctions.net/bfGenerate`,
-    data: { pid, section, ...styleField(look), ...(pipeline ? { pipeline } : {}) },
+    data: { pid, section, ...styleField(look), ...(pipeline ? { pipeline } : {}), ...(boxKey ? { boxKey } : {}) },
     getToken: () => auth.currentUser?.getIdToken(),
     onChunk: onEvent,
   }),

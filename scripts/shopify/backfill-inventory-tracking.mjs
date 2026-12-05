@@ -48,6 +48,7 @@ import {
   untrackedVariants, enforceTracking,
 } from "./inventory.mjs";
 import { readAllPublishNodes } from "./publishNode.mjs";
+import { readUnverified, withoutUnverified } from "./pickableStock.mjs";
 
 const flags = process.argv.slice(2);
 const COMMIT = flags.includes("--commit");
@@ -245,7 +246,9 @@ for (const pid of pids) {
     // networkTotals takes RAW tokens and returns them keyed by stockSizeKey;
     // the guard above has established that equals encodeSizeKey, which is how
     // the ID map is keyed — so the two line up by proof, not by assumption.
-    const totals = networkTotals(cells, pid, rawSizes);
+    // Unverified units (Junid, 5 Dec 2026) never reach the website, on this path too. Unreadable throws: nothing pushed.
+    const { tree: cellsOnline } = withoutUnverified(cells, pid, await readUnverified((p) => db.ref(p).get().then((s) => s.val()), pid));
+    const totals = networkTotals(cellsOnline, pid, rawSizes);
     const items = rawSizes.map((t) => ({
       inventoryItemId: variantMap[encodeSizeKey(t)].shopifyInventoryItemId,
       quantity: totals[stockSizeKey(t)] ?? 0,

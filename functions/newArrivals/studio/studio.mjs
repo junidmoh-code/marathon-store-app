@@ -90,7 +90,7 @@ const draftJpeg = (buf) => sharp(buf).rotate().resize(1280, 1280, { fit: "inside
  * emit({ type, … }) — progress for the card; never throws.
  * → { generated, kind, method, promptVersion, layersUsed, box, trace, draftFiles, usage }
  */
-export async function generateOne({ item, product, genId, method = "full", provider = "gemini", input: inputAsked = "photo", placeNote: placeAsked = false, secondRef = null, deps, emit = () => {} }) {
+export async function generateOne({ item, product, genId, method = "full", provider = "gemini", input: inputAsked = "photo", placeNote: placeAsked = false, secondRef = null, brandBox = null, deps, emit = () => {} }) {
   // The engine: its model and its name for the card's progress line. Everything else is the same for both.
   const model = provider === "openai" ? deps.generation.openaiModel : deps.generation.imageModel;
   const engine = PROVIDER_NAME[provider] || "Gemini";
@@ -122,7 +122,17 @@ export async function generateOne({ item, product, genId, method = "full", provi
   let box = null, boxMode = "none", boxSource = null, boxFrom = null, boxNote = null, libraryBoxPng = null;
   const brand = kind === "footwear" ? brandKey(product?.brand) : null;
   if (kind === "footwear") {
-    if (product?.photoBoxUrl) {
+    // FIND BOX (Junid, 5 Dec 2026): the brand box he picked on the card comes first — it replaces a plain or brown
+    // box in the shoe photo. A box that cannot be read stops the run (never a photo made without the box he chose).
+    if (brandBox?.url) {
+      try {
+        box = await forModel((await withRetries(() => deps.fetchBytes(brandBox.url), { tries: 2 })).buffer);
+      } catch (e) {
+        throw new StudioRefusal(`the ${brandBox.brand || "brand"} box you picked could not be read (${String(e.message).slice(0, 80)}) — tap Find box again`);
+      }
+      boxMode = "brand"; boxSource = "brand"; boxFrom = { url: brandBox.url, ...(brandBox.key ? { key: brandBox.key } : {}) };
+    }
+    if (!box && product?.photoBoxUrl) {
       try {
         // A blip is tried again; a box photo that still cannot be read (gone,
         // not in the app's storage, too large) gives way to the brand library —
@@ -201,7 +211,7 @@ export async function generateOne({ item, product, genId, method = "full", provi
     ...(placeNote ? [textPart(kind !== "footwear" && layers.garmentFinish ? GARMENT_PLACE_NOTE : PLACE_NOTE)] : []),
     textPart(kind === "footwear" ? "SHOE PHOTO — the real shoe:" : GARMENT_PHOTO_LABEL), imagePart(orig),
     ...(ref2 ? [textPart(SECOND_REF_LABEL), imagePart(ref2)] : []),
-    ...(box ? [textPart(boxMode === "own" ? "BOX PHOTO — this shoe's own box:" : "BOX PHOTO — a box of this shoe's brand:"), imagePart(box)] : []),
+    ...(box ? [textPart(boxMode === "own" ? "BOX PHOTO — this shoe's own box:" : boxMode === "brand" ? "BOX PHOTO — the box of this shoe's brand that Junid chose (it replaces any plain or brown box):" : "BOX PHOTO — a box of this shoe's brand:"), imagePart(box)] : []),
   ];
   const imageConfig = { aspectRatio: aspect, imageSize: generation.imageSize };
 
@@ -337,10 +347,13 @@ export const SHARED_FINISH = "master-jpeg-q92";
 
 /** One photo for one product, whatever the card. `look`: a staging kind (staging.cjs) for a product with no
  *  New Arrivals plate; omitted, the product's own category decides (footwear / clothing → generateOne). */
-export async function generate({ item, product, genId, method = "full", provider = "gemini", look = null, input = "photo", placeNote = false, secondRef = null, style = "marathon", deps, emit = () => {} }) {
+export async function generate({ item, product, genId, method = "full", provider = "gemini", look = null, input = "photo", placeNote = false, secondRef = null, style = "marathon", brandBox = null, deps, emit = () => {} }) {
   // CONCRETE (Junid, 30 Nov 2026): the fixed Concrete plate — Gemini only steams the garment onto white, code hangs
   // it on the approved plate (concrete.mjs). Marathon (the default) is everything below, exactly as it was.
   if (styleOf(style) === "concrete") return concreteGenerate({ item, product, genId, deps, emit });
+  // FIND BOX (Junid, 5 Dec 2026): a shoe with the brand box he picked is made by the house footwear request
+  // (generateOne) — the same layout as every normal generated shoe photo — with that box as its BOX PHOTO.
+  if (brandBox?.url) return generateOne({ item, product, genId, method, provider, input, placeNote, secondRef, brandBox, deps, emit });
   // THE STYLE KIT CATALOGUE (Junid, 20 Nov 2026): the kit for this product's catalogue category. A dedicated
   // kit with enabled reference photos (Caps, Perfumes, Bags, a sub-category …) drives the photo (generateKit);
   // a product that falls through to the house-style default keeps the request below, unchanged.

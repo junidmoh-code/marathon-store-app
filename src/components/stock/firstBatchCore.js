@@ -116,8 +116,12 @@ export const isFirstBatchShopLeg = (r, network) => !!r && r.createdFrom?.firstBa
 // Concrete's clothing is refilled straight from Central, so Central picks it
 // from that shop's tab). Marathon's engine shop rows come from Hub 2: unlisted.
 export const isCentralShopEngineRow = (r) => !!r && r.createdFrom?.engine === true && r.createdFrom?.source === "central";
+// A HUB 3 → HUB 1 / HUB 2 sneaker row (Junid, 5 Dec 2026; functions/lib/hub3-pull.cjs)
+// is Hub 3's work, answered from Hub 3's own order-management tab — never on
+// Central's pick list, whose Fulfil moves stock out of Central.
+export const isHub3PullRow = (r) => !!r && r.createdFrom?.via === "hub3_pull";
 export const sourceQueueLists = (r, shopLocs) =>
-  !!r && r.status === "open" && !!r.productId
+  !!r && r.status === "open" && !!r.productId && !isHub3PullRow(r)
   && (shopLocs && (typeof shopLocs.has === "function" ? shopLocs.has(r.requestingLocation) : shopLocs.includes?.(r.requestingLocation)) ? (isFirstBatchShopLeg(r) || isCentralShopEngineRow(r)) : true);
 // The badge counts what the list shows, minus shadow rows (listed as previews,
 // never counted as work).
@@ -261,8 +265,23 @@ export const hubPresenceSignals = ({ hubNode, hubLocks, hubOpenRequestIds, since
 // seed-only Solve. Without a registry the answer is config.routes alone.
 // `centralFed` (centralFed.js — Concrete's clothing): the DIRECT first batch —
 // Central straight to the store, no hub, so no hub route or presence test.
-export function firstBatchEligible({ source, store, product, productId, routes, network, enabled = FIRST_BATCH_ENABLED, hub2Present: present, hub = FIRST_BATCH_HUB, centralFed = false } = {}) {
+// ── NO FIRST BATCH FOR THESE SHOPS (Junid, 5 Dec 2026, S27-HUBMOVE) ─────────
+// "Marathon PE and Trophy request clothing ONLY from Hub 2; Hub 2 ONLY from
+// Central. A Solve from Central sends everything to Hub 2. No first batch goes
+// straight to Marathon PE or Trophy any more." A shop named in
+// /config/refillEngine/firstBatchOffStores ({ "marathon-pe": true, … }) never
+// takes the first-batch branch: its Solve seeds the hub AND the shop exactly as
+// the old Solve did, and the engine then runs hub←Central, shop←hub. Only the
+// value `true` counts. Pine and Concrete are not named, so they are unchanged.
+// Server twin: functions/lib/first-batch.cjs firstBatchOffFor (same key, same
+// test). Rollback: delete the key — no deploy.
+export const FIRST_BATCH_OFF_KEY = "firstBatchOffStores";
+export const firstBatchOffFor = (offStores, store) =>
+  !!store && !!offStores && typeof offStores === "object" && offStores[store] === true;
+
+export function firstBatchEligible({ source, store, product, productId, routes, network, enabled = FIRST_BATCH_ENABLED, hub2Present: present, hub = FIRST_BATCH_HUB, centralFed = false, offStores = null } = {}) {
   if (enabled !== true) return false;
+  if (firstBatchOffFor(offStores, store)) return false;
   if (centralFed === true) return source === "central" && !!store && !!product && !isSneakerOrSlide(product);
   if (present !== false) return false;
   if (source !== "central") return false;

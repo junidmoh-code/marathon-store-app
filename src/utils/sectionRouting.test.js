@@ -198,7 +198,7 @@ describe("the warehouse hub picker and the persisted hub", () => {
     const all = ["queue", "clothing", "refills", "layby"];
     expect(warehouseTabKeys(NET, "hub1")).toEqual(["queue", "refills", "layby"]);       // sneakers-only: no CR Orders
     expect(warehouseTabKeys(NET, "hub2")).toEqual(all);
-    expect(warehouseTabKeys(NET, "hub3")).toEqual(all);
+    expect(warehouseTabKeys(NET, "hub3")).toEqual([...all, "marathon"]);                // + Hub 1 / Hub 2 sneaker asks (5 Dec 2026)
     expect(warehouseTabKeys(NET, "concrete-stockroom")).toEqual([]);                     // removed 8 Oct 2026
     expect(warehouseTabKeys(NET, TRIAL_HUB)).toEqual(["queue"]);
     for (const bad of ["marathon-pe", "central", "hub9", "Hub 3", "", null, undefined]) expect(warehouseTabKeys(NET, bad)).toEqual([]);
@@ -281,25 +281,36 @@ describe("section on the record", () => {
 
 describe("Source tabs", () => {
   const keys = (tabs) => tabs.map((t) => t.key);
-  it("the four Section 2 tabs keep their keys, labels, locations and order — the same as App.jsx's SOURCE_TABS", () => {
+  it("Section 2: the two hub tabs keep their keys, labels, locations and order; no Marathon or Trophy tab (Junid, 5 Dec 2026)", () => {
     const tabs = sourceTabsFor(NET, see([2]));
     expect(tabs.map((t) => [t.key, t.label])).toEqual([
-      ["hub1refill", "Hub 1 Refill"], ["clothing", "Hub 2 Refill"], ["marathonpe", "Marathon"], ["trophy", "Trophy"], ["refillhistory", "Refill History"],
+      ["hub1refill", "Hub 1 Refill"], ["clothing", "Hub 2 Refill"], ["refillhistory", "Refill History"],
     ]);
-    expect(tabs.slice(0, 4).map((t) => t.loc)).toEqual(["hub1", "hub2", "marathon-pe", "trophy"]);
+    expect(tabs.slice(0, 2).map((t) => t.loc)).toEqual(["hub1", "hub2"]);
     const APP = readFileSync(new URL("../App.jsx", import.meta.url), "utf8");
-    expect(APP).toContain('const SOURCE_SHOP_TABS = [["marathonpe","Marathon","marathon-pe"],["trophy","Trophy","trophy"]];');
-    expect(APP).toContain('const SOURCE_TABS = [["hub1refill","Hub 1 Refill"],["clothing","Hub 2 Refill"],...SOURCE_SHOP_TABS');
+    expect(APP).not.toContain("SOURCE_SHOP_TABS");
+  });
+  it("Marathon PE and Trophy never get a Source tab, whoever is looking", () => {
+    for (const tabs of [sourceTabsFor(NET, see([1, 2])), sourceTabsFor(NET, see([2])), sourceTabsFor(NET, null)]) {
+      expect(tabs.map((t) => t.loc)).not.toContain("marathon-pe");
+      expect(tabs.map((t) => t.loc)).not.toContain("trophy");
+      expect(keys(tabs)).not.toContain("marathonpe");
+      expect(keys(tabs)).not.toContain("trophy");
+      expect(tabs.map((t) => t.label).join(" ")).not.toMatch(/Marathon|Trophy/);
+    }
   });
   it("sourceTabKeys: every key the registry yields, for a link that cannot know the viewer", () => {
     expect(sourceTabKeys(NET)).toEqual(keys(sourceTabsFor(NET, see([1, 2]))));
     expect(sourceTabKeys(NET)).not.toContain("loc:concrete-stockroom");
     expect(sourceTabKeys(NET)).not.toContain("loc:hub9");
   });
-  it("both sections: Hub 1, Hub 2, Hub 3, Marathon, Trophy, Pine, Concrete, then history", () => {
+  it("both sections: Hub 1, Hub 2, Hub 3, Pine, Concrete, then history", () => {
     expect(keys(sourceTabsFor(NET, see([1, 2])))).toEqual([
-      "hub1refill", "clothing", "loc:hub3", "marathonpe", "trophy",
+      "hub1refill", "clothing", "loc:hub3",
       "loc:marathon-pine", "loc:concrete", "refillhistory",
+    ]);
+    expect(sourceTabsFor(NET, see([1, 2])).map((t) => t.label)).toEqual([
+      "Hub 1 Refill", "Hub 2 Refill", "Hub 3 Refill", "Pine", "Concrete", "Refill History",
     ]);
   });
   it("a Section 1 account sees only Section 1's lanes", () => {

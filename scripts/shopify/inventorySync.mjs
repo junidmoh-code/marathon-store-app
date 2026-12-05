@@ -43,7 +43,7 @@ import {
   ONLINE_EXCLUDED_LOCATIONS,
 } from "./inventory.mjs";
 import { ONLINE_RESERVATIONS_PATH, heldUnits } from "../../src/utils/onlineOrders.js";
-import { pickableTree, routableFor, readCellHolds, readPickableRules, readPipeline, loneCells, heldCells } from "./pickableStock.mjs";
+import { pickableTree, routableFor, readCellHolds, readPickableRules, readPipeline, loneCells, heldCells, readUnverified, withoutUnverified } from "./pickableStock.mjs";
 import { productIsFootwear } from "../../src/utils/footwearLine.js";
 
 // The node the trigger writes to and this sweep drains.
@@ -113,8 +113,11 @@ export async function desiredFor(db, pid, locNames = null) {
   const pickRules = await readPickableRules(get);
   const { tree: held, hidden: heldHidden } = pickableTree(tree, pid, await readCellHolds(get, pid), pickRules, Date.now(), await readPipeline(get, pid, pickRules));
   // Only shelves the order router can send a line to (pickableStock.mjs routableTree, 30 Nov 2026).
-  const { tree: pickable, hidden: offRoute } = await routableFor(get, held, pid, pickRules, productIsFootwear);
-  const hidden = [...heldHidden, ...offRoute];
+  const { tree: routable, hidden: offRoute } = await routableFor(get, held, pid, pickRules, productIsFootwear);
+  // Unverified units (reversed reject write-offs, Junid 5 Dec 2026) never reach the website. readUnverified THROWS when
+  // the node cannot be read: no push for this product this tick (fail closed, pickableStock.mjs).
+  const { tree: pickable, hidden: unverified } = withoutUnverified(routable, pid, await readUnverified(get, pid));
+  const hidden = [...heldHidden, ...offRoute, ...unverified];
   // `singles`: this product's lone pieces at shops and hubs, from the cells just read (no extra read) — the nightly
   // sweep hands them to the daily shelf-check list (scripts/online/shelf-checks.mjs).
   return { map, totals: withoutForeignHolds(networkTotals(pickable, pid, sizes), holds), reserved: reservedBySize(holds), released: releasedBySize(holds), hidden, singles: loneCells(tree, pid, sizes), held: heldCells(tree, pid) };
@@ -142,23 +145,50 @@ async function readReservations(db, pid) {
 const rowStore = (row) => row?.store || "marathon";
 const ownCell = (cell, own) => Object.fromEntries(Object.entries(cell || {}).filter(([, r]) => (rowStore(r) === STORE.key) === own));
 
-/** Units held per size by OTHER stores' open orders. */
+// RESERVED FOR ONLINE (Junid, 5 Dec 2026 — functions/lib/online-reserve.cjs): a row's `out` is units already taken
+// off their shelf for the order (sent, not yet shipped). The shelves no longer count them, so the network total is
+// short by exactly those units while Shopify still commits them. They are added back to this store's pool here,
+// and another store's held units come off only for the part still on a shelf — never hidden twice.
+const outUnits = (cell) => {
+  let n = 0;
+  for (const row of Object.values(cell || {})) {
+    const q = Number(row?.out);
+    if (row && typeof row === "object" && Number.isFinite(q) && q > 0) n += q;
+  }
+  return n;
+};
+
+/** Units held per size by OTHER stores' open orders that are still on a shelf (held − out). */
 export function foreignBySize(node) {
   const out = {};
   for (const [sizeKey, cell] of Object.entries(node || {})) {
-    const n = heldUnits(ownCell(cell, false));
+    const own = ownCell(cell, false);
+    const n = Math.max(0, heldUnits(own) - outUnits(own));
     if (n > 0) out[sizeKey] = n;
   }
   return out;
 }
 
-/** totals minus other stores' holds (and any `extra` per size), floored at 0. */
+/** Units of THIS store's open orders already off their shelves (`out`), per size. */
+export function ownOutBySize(node) {
+  const out = {};
+  for (const [sizeKey, cell] of Object.entries(node || {})) {
+    const n = outUnits(ownCell(cell, true));
+    if (n > 0) out[sizeKey] = n;
+  }
+  return out;
+}
+
+/** totals plus this store's sent-not-shipped units, minus other stores' holds (and any `extra` per size), floored at 0. */
 export function withoutForeignHolds(totals, holdsNode, extra = null) {
   const foreign = foreignBySize(holdsNode);
+  const own = ownOutBySize(holdsNode);
   const out = { ...totals };
+  for (const k of Object.keys(own)) if (!(k in out)) out[k] = 0;
   for (const k of Object.keys(out)) {
+    const plus = own[k] || 0;
     const minus = (foreign[k] || 0) + (Number(extra?.[k]) || 0);
-    if (minus) out[k] = Math.max(0, (out[k] || 0) - minus);
+    if (plus || minus) out[k] = Math.max(0, (out[k] || 0) + plus - minus);
   }
   return out;
 }

@@ -637,6 +637,37 @@ Concrete rows on 7 Nov against POS card sales, and 3 Nov fell R3,850 short. A
 short on a portal till may be SimplyBLU's list and not missing money, so check
 the printed report.
 
+## SimplyBLU stopped, and the per-till 18:00 report (5 Dec 2026, S26-SIMPLYBLU)
+
+**Why it stopped.** (1) From 9 Nov the portal's redesign moved the store
+switcher into the sidebar ("CONCRETE / 2 stores"), so the reader could not
+switch stores and read CONCRETE only: THE MARATHON (PE Till 2, Trophy Till 2)
+was never read again. Fixed: `switcher()` accepts the sidebar card,
+`switcherName()` reads the name, the menu is read from menuitem/option roles,
+and stores listed by name only are selected by name. (2) On 4 Dec 18:01 the
+saved password was refused (the login page was unchanged), so the pulls
+stopped and Junid was emailed once. Fix: Junid saves the new password.
+(3) THE MARATHON merchant (0004977890) has never listed these machines'
+payments in the portal (0 rows on every read from 3 to 8 Nov). That is
+SimplyBLU's side; their photographed slip is the record and works.
+
+**The password lives in the login Keychain only.** `save-login.sh` no longer
+falls back to a file. A Background-session launchd job cannot open the
+Keychain (`security` exits 36), so when the pull needs the password it hands
+the whole run to its desktop twin `com.marathon.sbportalrecon.desktop` (Aqua
+session, `launchctl kickstart`, `SB_PORTAL_DESKTOP=1`). The mini logs in
+automatically after a restart. If the twin cannot be started, the run fails
+with an error (and the 18:20 failure email). Login is not blocked for this.
+
+**Per-till report** (`scripts/cardrecon/till-daily-report.mjs`,
+`lib/card-till-daily.cjs`, launchd `com.marathon.tillreport`):
+- 18:00: one email covering every active till. It says whether the till
+  reported today (a record whose batch closed today), the count and total its
+  report printed, the POS card takings and the last report time.
+- 18:45 and 21:00: one email naming each till that took card money and has not
+  reported. Each till is named once a day.
+- Read-only, bounded reads. Sent through `~/brain/bin/mail.mjs note`.
+
 ## The SimplyBLU portal was the record for Standard Bank tills (3–6 Nov 2026; a cross-check from 7 Nov)
 
 Junid, 2 Nov 2026: from **3 Nov 2026** the Standard Bank tills take every card

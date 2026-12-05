@@ -42,8 +42,12 @@ import { PrimaryPhoto } from "./components/shared/PrimaryPhoto.jsx";
 import KeepAlivePanes from "./components/shared/KeepAlivePanes.jsx";
 import ShelfChecksPanel from "./components/online/ShelfChecksPanel.jsx";
 import SavingProductsList from "./createProduct/SavingProductsList.jsx";
+import PhotoQueuePill from "./createProduct/PhotoQueuePill.jsx";
+import SaveIssuesList from "./createProduct/SaveIssuesList.jsx";
 import { acceptProductDraft, startProductOutbox, outbox as productOutbox } from "./createProduct/outboxBrowser";
 import { serverCreateProductOn } from "./createProduct/flag";
+import { runPerCell } from "./utils/perCellParallel";
+import { stockSizeKey } from "./utils/sizeKey";
 import { lazyScreen } from "./utils/lazyScreen.jsx";
 import { notePendingUpdate } from "./offline/pendingWrites";
 import { InsightsLogProvider } from "./insights/InsightsLogProvider";
@@ -131,7 +135,10 @@ import { FIX_PRESETS, PHOTO_ENGINES, NOTE_MAX, buildGenerateRequest, costByEngin
 import StockHoldRelease from "./components/stock/StockHoldRelease";
 import { STOCK_HOLD_ENABLED } from "./config/stockHold";
 import RefillQueue from "./components/stock/RefillQueue";
-import { countsTowardSourceQueue } from "./components/stock/firstBatchCore";
+import Hub3PullTab from "./components/stock/Hub3PullTab";
+import WarehouseTabRow from "./components/stock/WarehouseTabRow";
+import { countByDest } from "./components/stock/hub3PullCore";
+import { countsTowardSourceQueue, isHub3PullRow } from "./components/stock/firstBatchCore";
 import { hubLineCounts as countHubLines } from "./components/stock/hubLineCounts";
 import NotificationSettingsRow from "./push/NotificationSettingsRow";
 import PushBanner from "./push/PushBanner";
@@ -203,7 +210,7 @@ import {
 import { tvOrderKeyRanges, keyInOrderRanges, tvSectionFromSearch, isSharedSequenceOrderKey } from "./utils/orderNumbering";
 import { lookupOrderByNumber, rankOrdersForNumber, parseTypedOrderNumber, saDayOf, orderWhenLabel, shortCustomerName } from "./utils/orderNumberLookup";
 import { siblingOrderShop, mergeSharedOrders, withSharedRange, boardShowsOrder, tvSectionForShop } from "./utils/sharedOrders";
-import { useStockCells, useStockCellsState, useDisplaySlots, useDisplaySlotsState, useDisplayRowsState, useLocations, useRefillRequests, useEngineConfig } from "./components/stock/useStock";
+import { useStockCells, useStockCellsState, useDisplaySlots, useDisplaySlotsState, useDisplayRowsState, useLocations, useRefillRequests, useEngineConfig, usePathState } from "./components/stock/useStock";
 import { policyKeepFor } from "./components/stock/saleRowPolicyCap";
 import { useExplicitTargetRows } from "./components/stock/useExplicitTargetRows";
 import { SALE_RAISED_REQUESTS } from "./config/saleRaisedRequests";
@@ -3646,7 +3653,8 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
   const openRefillRequests = useRefillRequests("open");
   const sourceBadge = SALE_RAISED_REQUESTS
     ? (restockToday || []).length
-    : (openRefillRequests || []).filter((r) => r && !r.shadow).length;
+    // A Hub 3 → Hub 1 / Hub 2 sneaker ask is Hub 3's work, not Source's (5 Dec 2026).
+    : (openRefillRequests || []).filter((r) => r && !r.shadow && !isHub3PullRow(r)).length;
   // assistant badge = today's placed orders. A wall-walk display request
   // (displayRequestCore.js) is a warehouse task, not a placed order.
   const assistantBadge = orders ? orders.filter(o =>
@@ -6787,6 +6795,15 @@ function AdminView({ products, orders, onExit }) {
   // offered here, once, the way the old save offered it).
   const acceptedDraftKeys = useRef(new Set());
   useEffect(() => { startProductOutbox(); }, []);
+  // ── NEVER RELOADED MID-FORM (S25-FASTSAVE) ───────────────────────────────
+  // The app now takes a new build by itself at a quiet moment. A half-typed
+  // product, a photo taken but not saved, a save running the old way, or the
+  // distribute / print-labels step after a save is never that moment.
+  const addFormTyped = showAdd && !!(String(form.name || "").trim() || form.photoBlob || form.photoUrl
+    || Object.values(recvQtys || {}).some((q) => String(q ?? "").trim()));
+  const addFormBusy = addFormTyped || saving || !!distribProduct || printOpen;
+  useEffect(() => { setUpdateBusy("add-product-form", addFormBusy); }, [addFormBusy]);
+  useEffect(() => () => setUpdateBusy("add-product-form", false), []);
   // A refused draft goes back into the form with every field it had.
   const fixDraft = (key) => {
     // The form may hold ANOTHER product, half typed and saved nowhere: ask
@@ -7748,6 +7765,8 @@ function AdminView({ products, orders, onExit }) {
 
       {/* Products the form has handed over and the server is finishing. */}
       <SavingProductsList onFix={onFixDraft} onReceived={onDraftReceived} />
+      {/* Saved products whose background steps are overdue — for a person (S25-FASTSAVE). */}
+      <SaveIssuesList />
 
       {/* PRODUCT SEARCH BAR (Phase 12A) */}
       <div style={{ marginBottom:14 }}>
@@ -8453,11 +8472,19 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
     if (!recvLoc) return flashRecv(false, "Choose a destination location to receive into first.");
     setRecvBusy(true);
     let ok = 0, fail = 0; const savedItems = [];
-    for (const [size, n] of entries) {
-      const res = await applyMovement({ type: "received", productId: product.id, size, qty: n, to: recvLoc });
-      if (res.ok) { ok++; savedItems.push({ size, added: n }); }
+    // Every size is its own cell: written at the same time, not one after the
+    // other (S25-FASTSAVE — the wait is the slowest size, not their sum). Same
+    // movement, same cell, same ledger row as before.
+    // Lane = the real cell key (two spellings of one size share a lane). A
+    // deactivated product goes one size at a time, so the first receive
+    // reactivates it exactly once, as before (Sonnet stock review, #1108).
+    const results = await runPerCell(entries, ([size]) => stockSizeKey(size),
+      ([size, n]) => applyMovement({ type: "received", productId: product.id, size, qty: n, to: recvLoc }),
+      product.deactivated ? { concurrency: 1 } : undefined);
+    entries.forEach(([size, n], i) => {
+      if (results[i] && results[i].ok) { ok++; savedItems.push({ size, added: n }); }
       else fail++;
-    }
+    });
     setRecvBusy(false);
     setRecvQtys({});
     const locLabel = labelFor(recvLoc, recvRegistry);
@@ -13319,6 +13346,8 @@ function WarehouseView({ products = [], onExit }) {
     if (!crHubsNow().includes(selectedHub) && mainTab === "clothing") setMainTab("queue");
     // Trial: hubC has only the Order Queue tab — clamp anything else back.
     if (selectedHub === "hubC" && mainTab !== "queue") setMainTab("queue");
+    // The "Marathon" tab (Hub 1 / Hub 2 asks) is Hub 3's alone.
+    if (selectedHub !== "hub3" && mainTab === "marathon") setMainTab("queue");
     // Phase 15: the Depleted tab was removed from the warehouse (moved to the
     // home-page tile). Clamp any persisted "depleted" selection back to the
     // queue so returning users don't land on a now-nonexistent blank tab.
@@ -13350,6 +13379,9 @@ function WarehouseView({ products = [], onExit }) {
   // refresh was the only way to realign them. dueRefills short-circuits
   // when selectedHub is null so the landing-screen pass is harmless.
   const [pickerOpenId, setPickerOpenId] = useState(null);
+  // HUB 3 "Marathon" tab badge (Junid, 5 Dec 2026): the small mirror of open
+  // Hub 1 / Hub 2 → Hub 3 sneaker asks, read only while Hub 3 is selected.
+  const hub3PullOpen = usePathState("refill_engine/hub3Pull/open", selectedHub === "hub3").value;
   // ── Display-send confirm flow (owner fix 2026-08-06) ─────────────────────
   // One machine per order card (src/utils/sendConfirm.js): Send → size prompt
   // → large-type confirm → commit. NOTHING commits from a size tap. The banner
@@ -14703,7 +14735,7 @@ function WarehouseView({ products = [], onExit }) {
   // list the push deep link checks a tab against, so a link can never persist a
   // tab this hub does not render. hubC: the queue alone. A CR hub (Hub 2, Hub
   // 3, the Concrete Stockroom): all four. Hub 1: no CR Orders.
-  const tabMeta = { queue: ["Order Queue", null], clothing: ["CR Orders", clothingBadge], refills: ["Display Refills", refillsBadge], layby: ["Layby", laybyBadge] };
+  const tabMeta = { queue: ["Order Queue", null], clothing: ["CR Orders", clothingBadge], refills: ["Display Refills", refillsBadge], layby: ["Layby", laybyBadge], marathon: ["Marathon", (({ hub1, hub2 }) => hub1 + hub2)(countByDest(hub3PullOpen || {})) || null] };
   const tabDefs = warehouseTabKeys(whNet, selectedHub).map((key) => [key, ...tabMeta[key]]);
 
   // ON-HOLD card — actionable next-day follow-up list, shared by both layouts.
@@ -15129,6 +15161,13 @@ function WarehouseView({ products = [], onExit }) {
         </>
       )}
 
+      {mainTab === "marathon" && (
+        <div style={{ padding:"0 13px" }}>
+          <Hub3PullTab productsById={whProductsById}
+            renderPhoto={(pid, size) => <ProductPhoto productId={pid} product={whProductsById[pid]} size={size} radius={8}/>} />
+        </div>
+      )}
+
       {mainTab === "clothing" && (
         <div style={{ padding:"0 13px" }}>
           <ClothingRefillsTab
@@ -15367,24 +15406,7 @@ function WarehouseView({ products = [], onExit }) {
       {/* TABS — same hub→tabs wiring as the desktop rail; tabDefs is the single
           source of truth (CR Orders on the CR hubs: hub2 for PE/Trophy, hub3 for
           Pine — see CR_HUB_BY_UNIVERSE). Only the mobile chrome differs below. */}
-      <div style={{ display:"flex", gap:6, padding:"0 13px 10px" }}>
-        {tabDefs.map(([key, label, badge]) => (
-          <div key={key} onClick={() => setMainTab(key)}
-               style={{ flex:1, padding:"10px 6px", borderRadius:10, fontSize:11.5, fontWeight:600, textAlign:"center", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5,
-                        background: mainTab===key ? "rgba(60,110,255,.12)" : "rgba(6,9,20,1)",
-                        border: mainTab===key ? "1px solid rgba(60,110,255,.4)" : "1px solid rgba(255,255,255,.07)",
-                        color: mainTab===key ? "#4A7FFF" : "rgba(255,255,255,.3)" }}>
-            {key === "queue"    && <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>}
-            {key === "clothing" && <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4l-4 4-4-4M3 7l5-3h8l5 3M3 7v13a1 1 0 001 1h16a1 1 0 001-1V7M3 7l4 4M21 7l-4 4"/></svg>}
-            {key === "refills"  && <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>}
-            {key === "layby"    && <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-14L4 7m8 4v10m0-10L4 7v10l8 4"/></svg>}
-            <span>{label}</span>
-            {badge != null && badge > 0 && (
-              <span style={{ background: mainTab===key ? "#F59E0B" : "rgba(245,158,11,.85)", color:"#000", fontSize:10, fontWeight:800, minWidth:18, height:18, borderRadius:"50%", padding:"0 5px", display:"inline-flex", alignItems:"center", justifyContent:"center" }}>{badge}</span>
-            )}
-          </div>
-        ))}
-      </div>
+      <WarehouseTabRow tabs={tabDefs} active={mainTab} onPick={setMainTab} />
 
       {content}
     </div>
@@ -17715,10 +17737,6 @@ const SOURCE_TAB_ICON = {
   // Refill history — a calendar, since this lane is chosen by DATE RANGE. The
   // "history" glyph above is already taken by the customer-request history.
   refillhistory: <><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></>,
-  // Shop tabs (first batch direct to shop, 2026-09-17) — a storefront, since
-  // these lanes are the SHOPS' own requests from Central.
-  trophy: <><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0"/><path d="M5 11v9h14v-9M10 20v-5h4v5"/></>,
-  marathonpe: <><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0"/><path d="M5 11v9h14v-9M10 20v-5h4v5"/></>,
 };
 // ── THE SOURCE CONSOLIDATION (owner directive 2026-08-08) ────────────────────
 // Three tabs, down from six. Today's Request, History and On Hold are GONE as
@@ -17732,17 +17750,14 @@ const SOURCE_TAB_ICON = {
 // New holds raise a real refill request against their hub (onHoldRefill.js)
 // and appear in the queue; held cards remain only for legacy holds and
 // fail-closed ones (unroutable hub / no product id / write refused).
-// FIRST BATCH DIRECT TO SHOP (owner spec 2026-09-17): a Missing Products
-// Solve on a Central-stranded product can now raise the SHOP's own request
-// from Central (see firstBatchCore.js). Those rows are requestingLocation
-// "trophy" / "marathon-pe" and are picked by Central here, on their own tabs —
-// the same RefillQueue, same Fulfil / Out of Stock, same partial tranches and
-// `rrf_` movement ids, destination the shop. No sale rows: a shop's POS sales
-// restock through its hub, never through Central.
-const SOURCE_SHOP_TABS = [["marathonpe","Marathon","marathon-pe"],["trophy","Trophy","trophy"]];
-const SOURCE_TABS = [["hub1refill","Hub 1 Refill"],["clothing","Hub 2 Refill"],...SOURCE_SHOP_TABS.map(([k, label]) => [k, label]),["refillhistory","Refill History"]];
-const SOURCE_SHOP_BY_TAB = Object.fromEntries(SOURCE_SHOP_TABS.map(([k, , loc]) => [k, loc]));
-const SOURCE_SHOP_LOCS = new Set(SOURCE_SHOP_TABS.map(([, , loc]) => loc));
+// NO MARATHON / TROPHY TABS (Junid, 5 Dec 2026, S27-HUBMOVE). From 17 Sep the
+// Marathon and Trophy tabs listed those shops' first-batch requests from
+// Central. Since 5 Dec Marathon PE and Trophy refill only from Hub 2
+// (firstBatchOffStores) and Hub 2 refills from Central, so Central's tabs are
+// Hub 1, Hub 2, Hub 3, Pine and Concrete (sectionRouting.js sourceTabsFor
+// drops the two shops). Website orders are unaffected: they never listed on
+// those tabs, and they show in the "Website orders" strip above every tab
+// (ShelfChecksPanel stripOnly below).
 
 function SourceView({ onExit, orders, returnsLog, products }) {
   const [rawTab, setTab] = usePersistedTab("source", "hub1refill");
@@ -17991,7 +18006,7 @@ function SourceView({ onExit, orders, returnsLog, products }) {
   // Same count as the tab badge (countsTowardSourceQueue), split by the
   // toggle's own classifier. Data the screen already holds — no read.
   const hubLineCounts = useMemo(
-    () => countHubLines(allRefillRequests, (pid) => productsById.get(pid), SOURCE_SHOP_LOCS),
+    () => countHubLines(allRefillRequests, (pid) => productsById.get(pid)),
     [allRefillRequests, productsById]);
   // All Source responses: { date: { productKey: { size: { response, respondedOn } } } }
   // History tab derives its straggler list from this + live orders (5-day window).
@@ -18072,7 +18087,7 @@ function SourceView({ onExit, orders, returnsLog, products }) {
   // Per-hub badge for the Hub 1 / Hub 2 tabs: pending sale cells (today +
   // stragglers) plus open refill requests — everything the one queue lists.
   const hubBadges = useMemo(() => {
-    const counts = { hub1: 0, hub2: 0, trophy: 0, "marathon-pe": 0 };
+    const counts = { hub1: 0, hub2: 0 };
     const todayResponses = allResponses[todayDate] || {};
 
     REACTIVE_REFILL_HUBS.forEach(h => {
@@ -18108,12 +18123,10 @@ function SourceView({ onExit, orders, returnsLog, products }) {
 
     // Open refill requests — rows in the same queue (holds included: they are
     // ordinary requests now, so they count here and nowhere else).
-    // A SHOP key counts only the shop's first-batch legs from Central — the
-    // rows its tab lists (RefillQueue SHOP_DESTS). The engine's hub2→shop rows
-    // are Hub 2's work; counting them here put 112/113 on the Trophy/Marathon
-    // tabs for work Central never had (incident 2026-09-17).
+    // Hub 1 and Hub 2 only: Marathon PE and Trophy have no tab on Central
+    // (Junid, 5 Dec 2026), so nothing of theirs is counted here.
     allRefillRequests.forEach((r) => {
-      if (Object.prototype.hasOwnProperty.call(counts, r.requestingLocation) && countsTowardSourceQueue(r, SOURCE_SHOP_LOCS))
+      if (Object.prototype.hasOwnProperty.call(counts, r.requestingLocation) && countsTowardSourceQueue(r))
         counts[r.requestingLocation] += 1;
     });
     // The registry-added lanes (Section 1), by the same one predicate: a shop
@@ -18252,8 +18265,6 @@ function SourceView({ onExit, orders, returnsLog, products }) {
         <KeepAlivePanes activeKey={tab}>
         {tab==="hub1refill" && hubTabContent("hub1")}
         {tab==="clothing" && hubTabContent("hub2")}
-        {/* Shop tabs — first-batch requests from Central (request rows only). */}
-        {SOURCE_SHOP_BY_TAB[tab] && <RefillQueue products={products} dest={SOURCE_SHOP_BY_TAB[tab]} fulfilCtx={fulfilCtx} />}
         {/* Section tabs from the registry (Hub 3, Pine, Concrete) — request rows only. */}
         {sectionTabLoc[tab] && (sectionReactiveHub
           ? hubTabContent(sectionReactiveHub)
@@ -18275,7 +18286,7 @@ function SourceView({ onExit, orders, returnsLog, products }) {
     const navItem = ([key, label]) => {
       const on = activeTab === key;
       // Per-hub pending work (sold cells + stragglers + open requests) on its hub tab.
-      const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : SOURCE_SHOP_BY_TAB[key] ? (hubBadges[SOURCE_SHOP_BY_TAB[key]] || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
+      const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
       return (
         <button key={key} onClick={() => setTab(key)}
           style={{ display:"flex", alignItems:"center", gap:11, width:"100%", textAlign:"left", cursor:"pointer", fontFamily:FONT, fontSize:13, fontWeight:600, borderRadius:10, padding:"9px 11px",
@@ -18338,8 +18349,8 @@ function SourceView({ onExit, orders, returnsLog, products }) {
         <div style={{ width:44 }} />
       </div>
       <div style={{ height:1, background:"linear-gradient(90deg,transparent,rgba(60,110,255,.25),transparent)", margin:"0 14px" }}/>
-      {/* TOP TABS — driven by SOURCE_TABS, the SAME list the desktop nav uses.
-          This was a hardcoded four-entry copy, so every tab added to SOURCE_TABS
+      {/* TOP TABS — driven by viewTabs, the SAME list the desktop nav uses.
+          This was a hardcoded four-entry copy, so every tab added to the list
           (Hub 1 Refill) existed on desktop and was unreachable on mobile — the
           devices the shop floor actually uses. Never re-inline this list.
           (CodeRabbit, PR #291 — Major.) */}
@@ -18350,7 +18361,7 @@ function SourceView({ onExit, orders, returnsLog, products }) {
             phone instead of the strip scrolling. Adding the sixth tab is what
             made this reachable. (CodeRabbit, PR #332.) */}
         {viewTabs.map(([key, label]) => {
-          const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : SOURCE_SHOP_BY_TAB[key] ? (hubBadges[SOURCE_SHOP_BY_TAB[key]] || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
+          const badge = key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0;
           return (
             <div key={key} onClick={() => setTab(key)}
                  style={{ flex:"0 0 auto", whiteSpace:"nowrap", padding:"10px 11px", fontSize:12, fontWeight:600, textAlign:"center", cursor:"pointer", borderBottom:"2px solid " + (tab===key ? "#4A7FFF" : "transparent"), color: tab===key ? "#4A7FFF" : "rgba(255,255,255,.35)" }}>
@@ -22895,6 +22906,8 @@ export default function App() {
       <AuthGate renderTv={() => (tvSectionFromSearch(window.location.search) === 1 ? <SectionTvShell section={1} /> : <TvOnlyShell />)}>
         <AppErrorBoundary>
           <AppInner />
+          {/* "N photos uploading" — the Add Product photo queue (S25-FASTSAVE). */}
+          <PhotoQueuePill />
         </AppErrorBoundary>
       </AuthGate>
     </>

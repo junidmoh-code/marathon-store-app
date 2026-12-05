@@ -9,11 +9,13 @@
 // these must hold:
 //
 //   I1  only written-off cells change — every other cell is byte-identical
-//   I2  a written-off cell keeps at least what arrived after the first counted
-//       refusal (as far as today's count still holds it): after ≥ min(today, arrivals)
+//   I2  a written-off cell goes to ZERO (Junid, 5 Dec 2026: "written to zero")
 //   I3  never more than was on paper when the first counted refusal came
-//   I4  every write-off stands on ≥ MIN_DISTINCT_DAYS (2 since 1 Nov 2026) different SAST days of refusals by that
-//       location, none of them followed by a fulfilment of the size
+//   I4  every write-off stands on ≥ MIN_REJECTS (3) rejects by that location
+//       with NO stock movement and no fulfilment of the cell from the first
+//       counted reject until the scan (Junid, 5 Dec 2026)
+//   I8  and the other way round: every cell with 3 uninterrupted rejects since
+//       its last movement, stock on paper and no open request IS written off
 //   I5  only hub1 / hub2 / central; never a Pine request; never negative
 //   I6  the second scan debits nothing (one run, one write-off)
 //   I7  nothing thrown; every patch passes the RTDB sanitizer untouched
@@ -21,7 +23,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { makeFakeDb } = require("./helpers/fake-rtdb.cjs");
-const { planRefusalWriteoffs, applyRefusalWriteoffs, sastDay, MIN_DISTINCT_DAYS } = require("../lib/refusal-writeoff.cjs");
+const { planRefusalWriteoffs, applyRefusalWriteoffs, sastDay, MIN_REJECTS, rejectTimes } = require("../lib/refusal-writeoff.cjs");
 const { sanitizeUpdate } = require("../lib/refill-engine.cjs");
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; }; }
@@ -109,7 +111,7 @@ async function runScan(db, products, now) {
 }
 
 test("1,000 generated worlds: the write-off keeps every hard constraint", async () => {
-  let wrote = 0, protectedHits = 0, deferred = 0;
+  let wrote = 0, resetHits = 0, deferred = 0, expectedHits = 0;
   for (let seed = 1; seed <= 1000; seed++) {
     const w = world(seed);
     const db = makeFakeDb({ stock: w.stock, refill_requests: w.rr, stock_movements: w.movements });
@@ -134,19 +136,18 @@ test("1,000 generated worlds: the write-off keeps every hard constraint", async 
       assert.ok(a.refusals.every((x) => x.dest !== "marathon-pine"), `${ctx} I5 Pine`);
       const now = after[a.loc][a.pid][a.cellKey].qty;
       assert.ok(now >= 0, `${ctx} I5 negative`);
-      // I4: ≥ MIN_DISTINCT_DAYS different days among the COUNTED refusals, no fulfilment after the first refusal of the run.
+      // I4: ≥ MIN_REJECTS counted rejects, and NO movement or fulfilment of the cell after the first of them.
       const counted = a.refusals.filter((x) => x.counted !== false);
-      assert.ok(new Set(counted.map((x) => x.day)).size >= MIN_DISTINCT_DAYS, `${ctx} I4 days`);
-      const firstMs = Math.min(...a.refusals.map((x) => Date.parse(x.at)));
-      const lastMs = Math.max(...a.refusals.map((x) => Date.parse(x.at)));
-      const fulfilledBetween = tr.events.some((e) => (e.kind === "fulfil" || e.kind === "partial") && e.t > firstMs && e.t < lastMs);
-      assert.ok(!fulfilledBetween, `${ctx} I4 a fulfilment inside the run ${JSON.stringify({ refusals: a.refusals.map((x) => x.at), events: tr.events.map((e) => [new Date(e.t).toISOString(), e.kind]) })}`);
-      assert.ok(a.refusals.every((x) => sastDay(Date.parse(x.at)) === x.day), `${ctx} day label`);
-      // I2 / I3 against the generated timeline.
+      assert.ok(rejectTimes(counted.map((x) => ({ ts: Date.parse(x.at) }))).length >= MIN_REJECTS, `${ctx} I4 rejects`);
+      assert.equal(a.rejectTimes.length >= MIN_REJECTS, true, `${ctx} I4 reject times on the record`);
       const countedFirst = Math.min(...counted.map((x) => Date.parse(x.at)));
-      const arrivals = tr.events.filter((e) => e.kind === "arrive" && e.t > countedFirst).reduce((t, e) => t + e.q, 0);
-      assert.ok(now >= Math.min(tr.final, arrivals), `${ctx} I2 erased arrivals: after ${now}, arrivals ${arrivals}, today ${tr.final}`);
-      if (arrivals > 0) protectedHits++;
+      const fulfilledSince = tr.events.some((e) => (e.kind === "fulfil" || e.kind === "partial") && e.t > countedFirst);
+      assert.ok(!fulfilledSince, `${ctx} I4 a fulfilment inside the run`);
+      const movedSince = Object.values(w.movements).some((m) => m.productId === a.pid && Date.parse(m.ts) > countedFirst);
+      assert.ok(!movedSince, `${ctx} I4 a stock movement inside the run ${JSON.stringify({ refusals: a.refusals.map((x) => x.at), events: tr.events.map((e) => [new Date(e.t).toISOString(), e.kind]) })}`);
+      assert.ok(a.refusals.every((x) => sastDay(Date.parse(x.at)) === x.day), `${ctx} day label`);
+      // I2: written to zero.
+      assert.equal(now, 0, `${ctx} I2 not zero`);
       let atFirst = null;
       for (const m of Object.values(w.movements)) {
         if (m.productId !== a.pid) continue;
@@ -155,6 +156,20 @@ test("1,000 generated worlds: the write-off keeps every hard constraint", async 
       }
       const paperAtFirst = atFirst ? atFirst.before : tr.final;
       assert.ok(a.qty <= Math.max(paperAtFirst, 0), `${ctx} I3 erased ${a.qty} > ${paperAtFirst} on paper at the first refusal`);
+    }
+    // I8: every cell the rule says must go, went.
+    for (const tr of w.truth) {
+      const lastReset = Math.max(0, ...tr.events.filter((e) => e.kind === "fulfil" || e.kind === "partial").map((e) => e.t),
+        ...Object.values(w.movements).filter((m) => m.productId === tr.pid).map((m) => Date.parse(m.ts)));
+      const rejects = tr.events.filter((e) => e.kind === "refuse" && e.t > lastReset && e.dest !== "marathon-pine");
+      const allRejects = tr.events.filter((e) => e.kind === "refuse" && e.dest !== "marathon-pine").length;
+      const open = tr.events.some((e) => e.kind === "open");
+      const key = `${tr.loc}|${tr.pid}|${tr.ck}`;
+      if (rejects.length >= MIN_REJECTS && tr.final > 0 && !open) {
+        expectedHits++;
+        assert.ok(touched.has(key), `${ctx} I8 three uninterrupted rejects and not written off ${JSON.stringify(tr.events.map((e) => [new Date(e.t).toISOString(), e.kind]))}`);
+      }
+      if (allRejects >= MIN_REJECTS && rejects.length < MIN_REJECTS && !touched.has(key)) resetHits++;
     }
     // I6
     const snapAfter1 = structuredClone(db.state.root.stock);
@@ -165,9 +180,10 @@ test("1,000 generated worlds: the write-off keeps every hard constraint", async 
     const rows = Object.values(db.state.root.stock_movements || {}).filter((m) => m.type === "refusal_writeoff");
     assert.equal(rows.length, touched.size, `${ctx} I6 ledger rows`);
   }
-  console.log(`refusal write-off fuzz: 1000 worlds, ${wrote} write-offs, ${protectedHits} with arrivals protected, ${deferred} deferred`);
+  console.log(`refusal write-off fuzz: 1000 worlds, ${wrote} write-offs (${expectedHits} required by I8), ${resetHits} kept by a movement between rejects, ${deferred} deferred`);
   // The fuzz must actually exercise the interesting paths.
   assert.ok(wrote > 100, `only ${wrote} write-offs generated`);
-  assert.ok(protectedHits > 10, `only ${protectedHits} write-offs had arrivals to protect`);
+  assert.ok(expectedHits > 50, `only ${expectedHits} cells required a write-off`);
+  assert.ok(resetHits > 10, `only ${resetHits} cells kept by a movement between rejects`);
   assert.ok(deferred > 10, `only ${deferred} deferrals`);
 });

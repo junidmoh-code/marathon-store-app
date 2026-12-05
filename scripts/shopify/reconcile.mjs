@@ -107,7 +107,7 @@ const sweepSearchIndex = (...a) => (IS_MARATHON ? sweepSearchIndexRaw(...a) : Pr
 // its storefront quantity in step with the shops. Without it the shop was
 // offering 220 variants it had none of. See inventorySync.mjs.
 import { sweepDirty as sweepInventoryDirty, sweepBacklog as sweepInventoryBacklog, syncProduct as syncInventoryProduct, isListedOnShopify, HEALTH_PATH, locationNames as inventoryLocationNames, reservedBySize, releasedBySize, onlineHoldAdjustment, withoutForeignHolds } from "./inventorySync.mjs";
-import { pickableTree, routableFor, readCellHolds, readPickableRules, readPipeline } from "./pickableStock.mjs";
+import { pickableTree, routableFor, readCellHolds, readPickableRules, readPipeline, readUnverified, withoutUnverified } from "./pickableStock.mjs";
 import { productIsFootwear } from "../../src/utils/footwearLine.js";
 import { sweepMovements } from "./movementSync.mjs";
 // PRICE. The app owns it; this module is the only place that decides the
@@ -1328,7 +1328,10 @@ for (const { pid, want } of capped) {
     const pickRules = await readPickableRules(pickGet);
     const { tree: held } = pickableTree(tree, pid, await readCellHolds(pickGet, pid), pickRules, await serverNowMs(db), await readPipeline(pickGet, pid, pickRules));
     // …and shelves no website order can be routed to (pickableStock.mjs routableFor, 30 Nov 2026) — the same helper desiredFor uses.
-    const { tree: pickable } = await routableFor(pickGet, held, pid, pickRules, productIsFootwear);
+    const { tree: routable } = await routableFor(pickGet, held, pid, pickRules, productIsFootwear);
+    // …and unverified units (reversed reject write-offs, Junid 5 Dec 2026) — the same helper desiredFor uses. Unreadable
+    // THROWS: the publish is refused and retried rather than offering units nobody has confirmed.
+    const { tree: pickable } = withoutUnverified(routable, pid, await readUnverified(pickGet, pid));
     const totals = withoutForeignHolds(networkTotals(pickable, pid, sizes), holdsNode, pendingForeign);
     const heldBySize = reservedBySize(holdsNode);
     const releasedHeld = releasedBySize(holdsNode);

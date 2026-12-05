@@ -23,10 +23,19 @@ import { cleanCreatePayload } from "./createProductCore";
 import { noteServerCreateMissing } from "./flag";
 
 // A resumable upload: a dropped line pauses it and it carries on by itself.
+// One that makes NO progress for STALL_MS is cancelled and fails, so the
+// outbox tries it again after its wait instead of hanging on it (S25-FASTSAVE).
+export const STALL_MS = 2 * 60 * 1000;
 const uploadPhoto = (path, blob, metadata) => new Promise((resolve, reject) => {
   const r = storageRef(storage, path);
   const task = uploadBytesResumable(r, blob, metadata);
-  task.on("state_changed", null, reject, () => getDownloadURL(r).then(resolve, reject));
+  let last = -1, timer = null;
+  const arm = () => { clearTimeout(timer); timer = setTimeout(() => { try { task.cancel(); } catch { /* already over */ } reject(new Error("The photo upload made no progress. It will be tried again.")); }, STALL_MS); };
+  arm();
+  task.on("state_changed",
+    (snap) => { if (snap.bytesTransferred !== last) { last = snap.bytesTransferred; arm(); } },
+    (err) => { clearTimeout(timer); reject(err); },
+    () => { clearTimeout(timer); getDownloadURL(r).then(resolve, reject); });
 });
 const uploadThumbObject = (path, blob, metadata) => uploadBytes(storageRef(storage, path), blob, metadata);
 const removeThumbObject = (path) => deleteObject(storageRef(storage, path));
