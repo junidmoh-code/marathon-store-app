@@ -64,3 +64,15 @@ test("only the value true counts", () => {
     assert.equal(firstBatchOffFor(off, store), want);
   }
 });
+
+test("a central-fed entry for a switched-off shop does not reopen Central → shop: the row is still withdrawn", async () => {
+  const db = makeFakeDb({
+    config: { refillEngine: { ...CONFIG, centralFedClothing: { trophy: 4 }, [FIRST_BATCH_OFF_KEY]: { trophy: true } } },
+    products: { p1: { id: "p1", name: "Tee", productType: "clothing", category: "Clothing", subcategory: "T-Shirts", categoryKey: "t-shirts", sizes: ["M"] } },
+    stock: { central: { p1: { M: cell(5) } }, trophy: { p1: { M: seed() } } },
+    refill_requests: { r1: shopRow("trophy") },
+  });
+  const res = await processFirstBatchRequest({ db, requestId: "r1", nowIso: T1 });
+  assert.equal(res.withdrawn, true);
+  assert.equal(db.state.root.refill_requests.r1.cancelReason, PATH_OFF_REASON);
+});

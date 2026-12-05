@@ -298,9 +298,6 @@ async function processFirstBatchRequest({ db, requestId, nowIso, pathEnabled = F
   const store = rr.requestingLocation;
   const solveId = rr.createdFrom.solveId;
   const runId = firstBatchRunId(solveId);
-  // Junid, 5 Dec 2026: this shop takes no first batch any more (see FIRST_BATCH_OFF_KEY).
-  const shopOff = firstBatchOffFor({ [store]: (await db.ref(`config/refillEngine/${FIRST_BATCH_OFF_KEY}/${store}`).once("value")).val() }, store);
-  if (shopOff) pathEnabled = false;
 
   // THE SECTION WALL + LIVE, AND WHICH HUB. This trigger seeds the shop's
   // back-stock hub and raises that hub's leg from Central on the shop's
@@ -318,6 +315,10 @@ async function processFirstBatchRequest({ db, requestId, nowIso, pathEnabled = F
   if (requester && requester.type === "hub" && rr.createdFrom.via === "first_batch_hub2_leg") return { skipped: "hub_leg" };
   // One scoped read, reused by every branch below.
   const productRead = (await db.ref(`products/${pid}`).once("value")).val();
+  // Junid, 5 Dec 2026: this shop takes no first batch any more (see FIRST_BATCH_OFF_KEY). Judged BEFORE the
+  // central-fed branch, so a later central-fed entry for the same shop cannot reopen Central → shop.
+  const shopOff = (await db.ref(`config/refillEngine/${FIRST_BATCH_OFF_KEY}/${store}`).once("value")).val() === true;
+  if (shopOff) pathEnabled = false;
   // ── CENTRAL-FED CLOTHING (lib/central-fed.cjs, owner 8 Oct 2026) ──────────
   // A store that keeps its clothing in the shop (Concrete) gets its first
   // batch straight from Central and NOTHING at any hub: no hub seed, no hub
@@ -327,7 +328,7 @@ async function processFirstBatchRequest({ db, requestId, nowIso, pathEnabled = F
   // shop's Central lock (the engine then bookkeeps it like its own refills);
   // once resolved it records that there is no hub leg. Central's "no" is NOT
   // re-labelled: Central IS this cell's source, so its refusal is the shop's.
-  if (requester && requester.type === "store") {
+  if (requester && requester.type === "store" && !shopOff) {
     // Two small keyed reads — never the whole engine config — and only the
     // central-fed map first: a store with no entry (every Marathon shop) costs
     // one tiny read and nothing else.
