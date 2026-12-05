@@ -1269,7 +1269,7 @@ describe("a follow-up or second parcel goes to the locker its parent was deliver
     spyReads(d, /shipping\/deliveryLocker$/);
     const plan = await planShipment(kid, { db: d, client, geocoder: geo() });
     expect(plan).toMatchObject({ ok: false, transient: true });
-    expect(plan.reason).toMatch(/could not be read.*tried again later/);
+    expect(plan.reason).toMatch(/could not be read.*Press Retry/);
     const res = await bookShipment(kid, deps(d, client));
     expect(res.skipped).toBe(true);
     expect(client.shipmentCalls()).toEqual([]);

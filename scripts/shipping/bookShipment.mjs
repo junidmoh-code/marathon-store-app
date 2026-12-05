@@ -208,7 +208,7 @@ export async function sameLockerFor(order, db) {
     ])).map((x) => x.val());
   } catch (e) {
     // A failed read is NOT "the parent had no locker": the order is refused (transient) and retried, never booked to the door.
-    return { transient: true, reason: `the parent order's locker could not be read (${String(e?.message || e).slice(0, 100)}): tried again later` };
+    return { transient: true, reason: `the parent order's locker could not be read (${String(e?.message || e).slice(0, 100)}). Press Retry on the POS once it can be read` };
   }
   // cancelShipment keeps deliveryLocker; a parent that was cancelled was never delivered there (a rebook clears cancelledAt).
   if (cancelledAt) return { reason: `the parent order ${parent}'s booking was cancelled (shipping/cancelledAt)` };
@@ -288,7 +288,7 @@ async function planShipmentWith(order, { db, client, products = null, geocoder }
     const far = lockerPlan.ok ? lockerGate(order, lockerPlan.locker, cfg) : null;
     if (far) return { ok: false, reason: far.reason, addressHold: far.hold, parcel: lockerPlan.parcel ?? parcel };
     if (!fallback) {
-      // The rule chose this locker: a refusal says so, and what to do (a transient lookup is only tried again later).
+      // The rule chose this locker: a refusal says so, and what to do (a transient lookup is retried by a tap on Retry).
       if (!lockerPlan.ok && dropOff?.id && !lockerPlan.transient) {
         return { ...lockerPlan, reason: `the locker the customer used (${dropOff.id}) cannot take this replacement: ${lockerPlan.reason}. Name another locker on the order (shipping/lockerChoice/id) and press Retry.` };
       }
