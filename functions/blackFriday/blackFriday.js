@@ -21,6 +21,7 @@ const { onValueWritten } = require("firebase-functions/v2/database");
 const admin = require("firebase-admin");
 const core = require("./core.cjs");
 const naLib = require("./na.cjs");
+const restockLib = require("../newArrivals/restock.cjs");
 const naCore = require("../newArrivals/core.cjs");
 const { isSuperAdminToken } = require("../lib/super-admins.cjs");
 
@@ -182,10 +183,13 @@ async function list(db, section = "main", nowMs = Date.now()) {
 async function naStatus(db, pid, nowMs) {
   const status = await val(db, `${naCore.ITEMS}/${pid}/status`);
   if (!status) return null;
-  const pick = await val(db, `${core.ROOT}/picks/${pid}`);
-  // A decision made on the Black Friday card before (not mirrored) stays a Black Friday decision: its taps go the old way.
-  if (pick && pick.state && pick.src !== "na") return null;
-  if (String(pid) >= naCore.windowStartKey(nowMs)) return status;
+  const [pick, restockAt] = await Promise.all([val(db, `${core.ROOT}/picks/${pid}`), val(db, `${naCore.ITEMS}/${pid}/restockAt`)]);
+  // RECEIVED AGAIN at Central inside the window (Junid, 5 Dec 2026): a New Arrival again, its taps go New Arrivals' way.
+  const received = Number(restockAt) > 0 && await restockLib.inWindow(db, Number(restockAt), nowMs);
+  // A decision made on the Black Friday card before (not mirrored) stays a Black Friday decision: its taps go the old way
+  // — unless the product was received again after it.
+  if (pick && pick.state && pick.src !== "na" && !(received && Number(restockAt) > (Number(pick.at) || 0))) return null;
+  if (String(pid) >= naCore.windowStartKey(nowMs) || received) return status;
   return pick && pick.src === "na" ? status : null;
 }
 const naRefusal = (r) => {
