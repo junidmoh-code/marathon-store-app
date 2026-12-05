@@ -183,7 +183,8 @@ async function recordReceive(db, mvId, mv) {
     // order two triggers finish in, and the previous receive's key goes.
     await db.ref(`${INDEX}/${rec.key}`).transaction((cur) => (!cur || (Number(cur.rev) || 0) < rec.rev ? rec : undefined));
     if (prevKey && prevKey !== rec.key) {
-      await db.ref(`${INDEX}/${prevKey}`).transaction((cur) => (cur && cur.pid === r.pid && (Number(cur.rev) || 0) < rec.rev ? null : undefined));
+      // (null first: the SDK's first call passes null even when the entry exists — the cold-cache trap.)
+      await db.ref(`${INDEX}/${prevKey}`).transaction((cur) => (!cur ? null : cur.pid === r.pid && (Number(cur.rev) || 0) < rec.rev ? null : undefined));
     }
   }
   return { rec, changed: res.committed && wrote };
@@ -197,7 +198,7 @@ async function prune(db, nowMs = Date.now(), limit = 50) {
   for (const k of keys) {
     const pid = old[k] && old[k].pid;
     await db.ref(`${INDEX}/${k}`).remove();
-    if (pid && PID_RE.test(pid)) await db.ref(`${LAST}/${pid}`).transaction((cur) => (cur && cur.key === k ? null : undefined));
+    if (pid && PID_RE.test(pid)) await db.ref(`${LAST}/${pid}`).transaction((cur) => (!cur ? null : cur.key === k ? null : undefined));
   }
   return keys.length;
 }

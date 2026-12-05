@@ -459,6 +459,22 @@ export function uploadedText(at) {
   return `Uploaded ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
 
+/**
+ * WHAT CAME IN (Junid, 5 Dec 2026): the last receive at Central, from the list's `receive`
+ * ({ at, sizes, units, restock, central }) — "Received again 5 Dec 09:14 · 7: 2, 8: 1 · Central
+ * now 5". null without one. Pure.
+ */
+export function receiveText(r) {
+  const n = Number(r && r.at);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const d = new Date(n + 2 * 3600_000); // SAST, no DST
+  const hhmm = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+  const parts = [`${r.restock ? "Received again" : "Received"} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hhmm}`];
+  if (r.sizes) parts.push(String(r.sizes));
+  if (Number.isFinite(Number(r.central)) && r.central !== null) parts.push(`Central now ${Number(r.central)}`);
+  return parts.join(" · ");
+}
+
 /** One planned post as a line: "Footwear · R350 · 12 items (part 1 of 2)". Pure. */
 export function planLine(p) {
   const div = p.division === "footwear" ? "Footwear" : "Clothing";

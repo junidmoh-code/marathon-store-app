@@ -1,0 +1,176 @@
+// Receives at Central (Junid, 5 Dec 2026): every receive lists its product in the
+// New Arrivals queue — the Black Friday card's New Arrivals tab — newest receive first,
+// with what came in; a product received again goes back to the top. It ONLY lists.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { makeFakeDb } = require("./helpers/fake-rtdb.cjs");
+const restock = require("../newArrivals/restock.cjs");
+const { _internals: rcv } = require("../newArrivals/receive.js");
+const { _internals: bf } = require("../blackFriday/blackFriday.js");
+const naLib = require("../blackFriday/na.cjs");
+const { _internals: na } = require("../newArrivals/newArrivals.js");
+
+const DAY = 86_400_000;
+const NOW = 1_796_460_000_000; // 5 Dec 2026
+const pidAt = (daysAgo, n = 0) => `p${NOW - Math.round(daysAgo * DAY) + n}`;
+const iso = (ms) => new Date(ms).toISOString();
+const photo = (p) => `https://firebasestorage.googleapis.com/v0/b/b/o/products%2F${p}%2Fphoto.jpg?alt=media`;
+const read = async (db, p) => (await db.ref(p).once("value")).val();
+const mv = (pid, at, size, qty, extra = {}) => ({ type: "received", to: "central", productId: pid, size, qty, ts: iso(at), actor: "u1", ...extra });
+
+const OLD = pidAt(90), SKIP = pidAt(80), APPR = pidAt(70), NEWP = pidAt(1), NOITEM = pidAt(60), BFOLD = pidAt(100);
+function world() {
+  const tree = {
+    locations: { central: { name: "Central" } }, products: {}, stock: { central: {} }, new_arrivals: { items: {}, by_status: {} },
+    bf_campaign_2026: { meta: { builtAt: 1, main: 0, under: 0 }, items: { main: {} }, idx: {} },
+  };
+  const add = (pid, { status = "new", units = 3, item = null } = {}) => {
+    tree.products[pid] = { name: `Item ${pid.slice(-4)}`, categoryKey: "sneakers", category: "Footwear", stockPrice: 650, sizes: ["7", "8"], photoUrl: photo(pid) };
+    if (units > 0) tree.stock.central[pid] = { 7: { qty: units }, 8: { qty: 2 } };
+    if (item !== false) {
+      tree.new_arrivals.items[pid] = { pid, status, enqueuedAt: 1, statusAt: 1, ...(item || {}) };
+      (tree.new_arrivals.by_status[status] ||= {})[pid] = 1;
+    }
+  };
+  add(OLD, { status: "done", item: { approvedAt: NOW - 50 * DAY, generatedUrl: "https://x/old.jpg", destinations: { groups: { at: NOW - 49 * DAY } }, chain: { publish: { at: 1 } } } });
+  add(SKIP, { status: "skipped", item: { skippedAt: NOW - 30 * DAY, skippedFrom: "new" } });
+  add(APPR, { status: "approved", item: { approvedAt: NOW - 2 * DAY, generatedUrl: "https://x/a.jpg" } });
+  add(NEWP);
+  add(NOITEM, { item: false });
+  add(BFOLD, { status: "done", item: { approvedAt: NOW - 60 * DAY, generatedUrl: "https://x/bf.jpg", destinations: { groups: { at: NOW - 59 * DAY } } } });
+  return makeFakeDb(tree);
+}
+
+test("one receive = the movements of one product seconds apart; a later one after an hour is a NEW receive", () => {
+  const r1 = restock.receiveOf(mv(OLD, NOW - 3 * DAY, "7", 2));
+  let rec = restock.mergeReceive(null, "m1", r1);
+  assert.equal(rec.restock, true, "received long after its upload: a restock");
+  rec = restock.mergeReceive(rec, "m2", restock.receiveOf(mv(OLD, NOW - 3 * DAY + 5000, "8", 3)));
+  assert.deepEqual([rec.units, restock.sizesText(rec), rec.rev], [5, "7: 2, 8: 3", 2]);
+  assert.equal(restock.mergeReceive(rec, "m2", restock.receiveOf(mv(OLD, NOW - 3 * DAY + 5000, "8", 3))), undefined, "the same movement twice counts once");
+  assert.equal(restock.mergeReceive(rec, "m0", restock.receiveOf(mv(OLD, NOW - 10 * DAY, "8", 1))), undefined, "an older receive changes nothing");
+  const again = restock.mergeReceive(rec, "m3", restock.receiveOf(mv(OLD, NOW - DAY, "7", 4)));
+  assert.deepEqual([again.units, again.firstAt, restock.sizesText(again)], [4, NOW - DAY, "7: 4"]);
+  assert.notEqual(again.key, rec.key);
+  assert.equal(restock.receiveOf({ ...mv(OLD, NOW, "7", 1), to: "hub2" }), null, "only receives INTO Central");
+  assert.equal(restock.receiveOf({ ...mv(OLD, NOW, "7", 1), type: "transfer_out" }), null);
+  assert.equal(restock.mergeReceive(null, "x", restock.receiveOf(mv(NEWP, NOW, "7", 1))).restock, false, "the upload's own receive is not a restock");
+  assert.equal(restock.sizesText({ sizes: { _: { size: "_", qty: 4 } } }), "One size: 4");
+  assert.deepEqual([restock.windowDaysOf(null), restock.windowDaysOf("14"), restock.windowDaysOf(0), restock.windowDaysOf(999)], [40, 14, 40, 120]);
+});
+
+test("a receive is recorded by time (the window is read by key) and the earlier receive's key goes", async () => {
+  const db = world();
+  await rcv.handleMovement(db, "m1", mv(OLD, NOW - 5 * DAY, "7", 2), NOW);
+  const k1 = (await read(db, `settings/restockLast/${OLD}`)).key;
+  assert.ok(await read(db, `settings/restocks/${k1}`));
+  await rcv.handleMovement(db, "m2", mv(OLD, NOW - DAY, "8", 6), NOW);
+  const last = await read(db, `settings/restockLast/${OLD}`);
+  assert.notEqual(last.key, k1);
+  assert.equal(await read(db, `settings/restocks/${k1}`), null, "one index entry per product");
+  assert.deepEqual((await read(db, `settings/restocks/${last.key}`)).sizes, { 8: { size: "8", qty: 6 } });
+  const recent = await restock.recentReceives(db, NOW, { fresh: true });
+  assert.deepEqual([...recent.keys()], [OLD]);
+});
+
+test("the queue: posted → back to New (ready, its photo kept, the earlier lap kept); skipped before → New; approved not posted → left; no item → made", async () => {
+  const db = world();
+  for (const [i, pid] of [OLD, SKIP, APPR, NOITEM].entries()) await rcv.handleMovement(db, `m${i}`, mv(pid, NOW - DAY + i, "7", 2), NOW);
+  const old = await read(db, `new_arrivals/items/${OLD}`);
+  assert.deepEqual([old.status, old.generatedUrl, old.destinations, old.chain, old.approvedAt], ["ready", "https://x/old.jpg", undefined, undefined, undefined]);
+  assert.equal(old.lastLap.destinations.groups.at, NOW - 49 * DAY);
+  assert.equal(old.restockAt, NOW - DAY);
+  assert.equal(await read(db, `new_arrivals/by_status/ready/${OLD}`), 1);
+  assert.equal(await read(db, `new_arrivals/by_status/done/${OLD}`), null);
+  assert.equal(await read(db, `new_arrivals/items/${SKIP}/status`), "new");
+  assert.equal(await read(db, `new_arrivals/items/${SKIP}/skippedAt`), null);
+  assert.equal(await read(db, `new_arrivals/items/${APPR}/status`), "approved", "already on its way to the groups");
+  const made = await read(db, `new_arrivals/items/${NOITEM}`);
+  assert.deepEqual([made.status, made.fromReceive], ["new", true]);
+  assert.ok(await read(db, `new_arrivals/by_status/new/${NOITEM}`) !== null);
+  // Nothing but the queue and the receive record is written: no request, no stock, no policy.
+  for (const p of ["refill_requests", "stock_targets", "refill_engine", "stock_movements"]) assert.equal(await read(db, p), null, p);
+});
+
+test("a skip AFTER the receive stands; the window setting decides what is listed (14 days: a 20-day-old receive lists nothing)", async () => {
+  const db = world();
+  await db.ref(`new_arrivals/items/${SKIP}/skippedAt`).set(NOW - 1000);
+  await rcv.handleMovement(db, "m1", mv(SKIP, NOW - DAY, "7", 2), NOW);
+  assert.equal(await read(db, `new_arrivals/items/${SKIP}/status`), "skipped");
+  const db2 = world();
+  await db2.ref("settings/restockWindowDays").set(14);
+  const out = await rcv.handleMovement(db2, "m1", mv(OLD, NOW - 20 * DAY, "7", 2), NOW);
+  assert.equal(out.queued.action, "none");
+  assert.equal(await read(db2, `new_arrivals/items/${OLD}/status`), "done");
+  assert.deepEqual([...(await restock.recentReceives(db2, NOW, { fresh: true })).keys()], []);
+});
+
+test("Black Friday New Arrivals tab: a product received again is at the TOP with when, the sizes this time and Central's total", async () => {
+  const db = world();
+  await rcv.handleMovement(db, "m1", mv(OLD, NOW - 2 * 3600_000, "7", 2), NOW);
+  await rcv.handleMovement(db, "m2", mv(OLD, NOW - 2 * 3600_000 + 4000, "8", 1), NOW);
+  const v = await bf.list(db, "main", NOW);
+  assert.equal(v.newArrivals[0].pid, OLD, "newest receive first, above a product uploaded yesterday");
+  assert.ok(v.newArrivals.some((r) => r.pid === NEWP));
+  assert.deepEqual(v.newArrivals[0].receive, { at: NOW - 2 * 3600_000, lastAt: NOW - 2 * 3600_000 + 4000, sizes: "7: 2, 8: 1", units: 3, restock: true, central: 5 });
+  assert.equal(v.newArrivals[0].shown, "https://x/old.jpg", "its own photo, ready to approve again");
+});
+
+test("approve again after a receive: one approval through New Arrivals' own move; the Black Friday pick gets a NEW approval (so it posts again)", async () => {
+  const db = world();
+  // An older Black Friday decision made on the card itself (not mirrored), before the receive.
+  await db.ref(`bf_campaign_2026/picks/${BFOLD}`).set({ state: "approved", at: NOW - 10 * DAY, shown: "https://x/bf.jpg", price: 650, kind: "sneakers" });
+  await db.ref(`bf_campaign_2026/posted/${BFOLD}`).set({ approvedAt: NOW - 10 * DAY, at: NOW - 9 * DAY });
+  await rcv.handleMovement(db, "m1", mv(BFOLD, NOW - 3600_000, "7", 2), NOW);
+  let v = await bf.list(db, "main", NOW);
+  assert.equal(v.newArrivals[0].pid, BFOLD, "received since the decision: back on the tab");
+  const r = await bf.tap(db, { action: "approve", pid: BFOLD, sig: "current" }, "junid", NOW);
+  assert.equal(r.ok, true, r.refusal);
+  assert.equal(await read(db, `new_arrivals/items/${BFOLD}/status`), "approved");
+  await naLib.mirror(db, BFOLD, NOW);
+  const pick = await read(db, `bf_campaign_2026/picks/${BFOLD}`);
+  assert.deepEqual([pick.state, pick.src, pick.at], ["approved", "na", NOW]);
+  v = await bf.list(db, "main", NOW);
+  assert.ok(!v.newArrivals.some((x) => x.pid === BFOLD));
+  // Without a receive since, the old Black Friday decision is never overwritten.
+  const db2 = world();
+  await db2.ref(`bf_campaign_2026/picks/${BFOLD}`).set({ state: "approved", at: NOW - 10 * DAY, shown: "https://x/bf.jpg" });
+  const v2 = await bf.list(db2, "main", NOW);
+  assert.ok(!v2.newArrivals.some((x) => x.pid === BFOLD));
+});
+
+test("the New Arrivals card's New tab lists the received product too, newest receive first, with what came in", async () => {
+  const db = world();
+  await rcv.handleMovement(db, "m1", mv(OLD, NOW - 3600_000, "7", 2), NOW);
+  const v = await na.listLive(db, "new", { group: "sneakers", nowMs: NOW });
+  assert.equal(v.items[0].pid, OLD);
+  assert.equal(v.items[0].receive.sizes, "7: 2");
+  assert.equal(v.items[0].receive.central, 5);
+  assert.equal(v.receiveWindowDays, 40);
+});
+
+test("prune: index entries past the longest window go, and only their own last-receive record", async () => {
+  const db = world();
+  await rcv.handleMovement(db, "m1", mv(OLD, NOW - 200 * DAY, "7", 2), NOW);
+  await rcv.handleMovement(db, "m2", mv(SKIP, NOW - DAY, "7", 2), NOW);
+  assert.equal(await restock.prune(db, NOW), 1);
+  assert.equal(await read(db, `settings/restockLast/${OLD}`), null);
+  assert.ok(await read(db, `settings/restockLast/${SKIP}`));
+});
+
+test("posted is read where posts are recorded: a 'done' item, or an approved one the Black Friday poster posted, goes back to New after a receive", async () => {
+  const db = world();
+  await db.ref(`new_arrivals/items/${OLD}/destinations`).set(null);           // as live: the groups leg is never written on the item
+  await db.ref(`new_arrivals/items/${APPR}/approvedAt`).set(NOW - 20 * DAY);
+  await db.ref(`bf_campaign_2026/posted/${APPR}`).set({ at: NOW - 19 * DAY, approvedAt: NOW - 20 * DAY });
+  await rcv.handleMovement(db, "m1", mv(OLD, NOW - DAY, "7", 2), NOW);
+  await rcv.handleMovement(db, "m2", mv(APPR, NOW - DAY, "7", 2), NOW);
+  assert.equal(await read(db, `new_arrivals/items/${OLD}/status`), "ready");
+  assert.equal(await read(db, `new_arrivals/items/${APPR}/status`), "ready");
+  assert.equal(await read(db, `new_arrivals/items/${APPR}/lastLap/status`), "approved");
+  // An item approved AFTER the receive is left alone.
+  const db2 = world();
+  await db2.ref(`new_arrivals/items/${OLD}/approvedAt`).set(NOW - 1000);
+  await rcv.handleMovement(db2, "m1", mv(OLD, NOW - DAY, "7", 2), NOW);
+  assert.equal(await read(db2, `new_arrivals/items/${OLD}/status`), "done");
+});

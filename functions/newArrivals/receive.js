@@ -10,10 +10,14 @@
 //   no queue item yet         → one is made, lane "new" (like an upload)
 //   in New already            → stays where it is (the list shows the receive)
 //   SKIPPED before this receive → back to New: a new receive is a new decision
-//   POSTED before this receive  → back to New (lane "ready" when it has its
-//                               photo): advertised again only when Junid
-//                               approves again. The earlier lap is kept on the
-//                               item as lastLap.
+//   DONE, or POSTED, before this receive → back to New (lane "ready" when it
+//                               has its photo): advertised again only when
+//                               Junid approves again. The earlier lap is kept on
+//                               the item as lastLap. "Posted" is the groups leg
+//                               on the item OR the Black Friday poster's record
+//                               (bf_campaign_2026/posted/{pid}) — since 19 Nov the
+//                               posts go out through Black Friday, and the item's
+//                               own marker is never written (0 of 362 done items).
 //   approved, not yet posted  → left alone: it is already on its way
 //   chaining (Shopify)        → left alone: never moved mid-chain
 //
@@ -31,13 +35,15 @@ if (!admin.apps.length) {
 }
 
 const val = async (db, path) => (await db.ref(path).once("value")).val();
+// The Black Friday poster's record of a post (functions/blackFriday: bf-brain writes posted/{pid}.at).
+const BF_POSTED = "bf_campaign_2026/posted";
 const PAPER_BAG = (p) => String((p && p.categoryKey) || "") === "packaging" || /paper\s*-?\s*bag/i.test(String((p && p.name) || ""));
 
 /**
  * What a receive at `at` does to the queue item. Pure.
  * → { action: "none" | "create" | "reopen", to?, fields? }
  */
-function reopenPlan(item, at, { restock = true } = {}) {
+function reopenPlan(item, at, { restock = true, bfPosted = false } = {}) {
   if (!item || !item.status) return { action: "create" };
   const s = item.status;
   if (core.NEW_LANES.includes(s)) return { action: "none", why: "already in New" };
@@ -49,8 +55,8 @@ function reopenPlan(item, at, { restock = true } = {}) {
     return { action: "reopen", from: "skipped", to, fields: { skippedAt: null, skippedBy: null, skippedFrom: null, restockAt: at, reopenedAt: at, reopenedFrom: "skipped" } };
   }
   if (s === "approved" || s === "done") {
-    const posted = !!(item.destinations && item.destinations.groups);
-    if (!posted) return { action: "none", why: "approved, not yet posted" };
+    const posted = !!(item.destinations && item.destinations.groups) || bfPosted === true;
+    if (s === "approved" && !posted) return { action: "none", why: "approved, not yet posted" };
     if (!(Number(item.approvedAt) < at)) return { action: "none", why: "approved after this receive" };
     // Back to its own photo: "Use current photo" gives back what it had before (as un-approve does).
     const back = item.useCurrentPhoto ? (item.beforeUseCurrent || {}) : null;
@@ -72,8 +78,9 @@ function reopenPlan(item, at, { restock = true } = {}) {
 /** Put the product of a receive in the New Arrivals queue. → { action, why? } */
 async function queueForReceive(db, pid, at, nowMs = Date.now(), { restock: isRestock = true } = {}) {
   if (!core.PID_RE.test(String(pid || ""))) return { action: "none", why: "not a product id" };
-  const item = await val(db, `${core.ITEMS}/${pid}`);
-  const plan = reopenPlan(item, at, { restock: isRestock });
+  const [item, bfPostedAt] = await Promise.all([val(db, `${core.ITEMS}/${pid}`), val(db, `${BF_POSTED}/${pid}/at`)]);
+  const bfPosted = Number(bfPostedAt) > 0;
+  const plan = reopenPlan(item, at, { restock: isRestock, bfPosted });
   if (plan.action === "none") {
     // Still mark the item with its latest receive (one scalar; never creates an item).
     if (isRestock && item && item.status && !(Number(item.restockAt) >= at)) await db.ref(`${core.ITEMS}/${pid}/restockAt`).set(at);
@@ -99,7 +106,7 @@ async function queueForReceive(db, pid, at, nowMs = Date.now(), { restock: isRes
   const out = {};
   const res = await db.ref(`${core.ITEMS}/${pid}`).transaction((cur) => {
     if (cur) {
-      const again = reopenPlan(cur, at, { restock: isRestock });
+      const again = reopenPlan(cur, at, { restock: isRestock, bfPosted });
       if (again.action !== "reopen" || again.to !== plan.to) { out.refusal = again.why || "changed meanwhile"; return undefined; }
       return core.moveMutator({ from: [again.from], to: again.to, fields: again.fields, at: nowMs }, out)(cur);
     }
