@@ -99,7 +99,14 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
         {HUB3_SUBTABS.map((d) => {
           const on = d === sub;
           return (
-            <button key={d} type="button" role="tab" aria-selected={on} data-testid={`hub3-sub-${d}`} onClick={() => setTapped(d)}
+            <button key={d} type="button" role="tab" id={`hub3-sub-tab-${d}`} aria-controls="hub3-sub-panel" aria-selected={on} tabIndex={on ? 0 : -1} data-testid={`hub3-sub-${d}`}
+              onClick={() => setTapped(d)}
+              onKeyDown={(e) => {
+                if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+                const next = HUB3_SUBTABS[(HUB3_SUBTABS.indexOf(d) + (e.key === "ArrowRight" ? 1 : HUB3_SUBTABS.length - 1)) % HUB3_SUBTABS.length];
+                setTapped(next);
+                e.currentTarget.parentElement?.querySelector(`#hub3-sub-tab-${next}`)?.focus();
+              }}
               style={{ flex: 1, minWidth: 0, padding: "9px 6px", borderRadius: 999, fontFamily: FONT, fontSize: 12.5, fontWeight: 700, cursor: "pointer",
                 display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
                 background: on ? "rgba(60,110,255,.16)" : "rgba(255,255,255,.03)",
@@ -117,6 +124,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
           background: n.tone === "err" ? "rgba(248,113,113,.12)" : "rgba(74,222,128,.10)", color: n.tone === "err" ? RED : GREEN }}
           onClick={() => setNotes((all) => all.filter((_, j) => j !== i))}>{n.text}</div>
       ))}
+      <div role="tabpanel" id="hub3-sub-panel" aria-labelledby={`hub3-sub-tab-${sub}`}>
       {!settled && <div style={{ padding: "20px 13px", color: "rgba(255,255,255,.4)", fontSize: 13 }}>Loading…</div>}
       {settled && !cards.length && <div style={{ padding: "20px 13px", color: "rgba(255,255,255,.4)", fontSize: 13 }}>Nothing asked of Hub 3 for {DEST_LABEL[sub]} right now.</div>}
       {cards.map((card) => (
@@ -134,6 +142,7 @@ export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, rend
           <div style={{ fontSize: 18, color: "rgba(255,255,255,.3)" }}>›</div>
         </div>
       ))}
+      </div>
 
       {openCard && (
         <div onClick={close} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 1000, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
