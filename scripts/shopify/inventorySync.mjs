@@ -43,7 +43,7 @@ import {
   ONLINE_EXCLUDED_LOCATIONS,
 } from "./inventory.mjs";
 import { ONLINE_RESERVATIONS_PATH, heldUnits } from "../../src/utils/onlineOrders.js";
-import { pickableTree, routableFor, readCellHolds, readPickableRules, readPipeline, loneCells, heldCells } from "./pickableStock.mjs";
+import { pickableTree, routableFor, readCellHolds, readPickableRules, readPipeline, loneCells, heldCells, readUnverified, withoutUnverified } from "./pickableStock.mjs";
 import { productIsFootwear } from "../../src/utils/footwearLine.js";
 
 // The node the trigger writes to and this sweep drains.
@@ -113,8 +113,11 @@ export async function desiredFor(db, pid, locNames = null) {
   const pickRules = await readPickableRules(get);
   const { tree: held, hidden: heldHidden } = pickableTree(tree, pid, await readCellHolds(get, pid), pickRules, Date.now(), await readPipeline(get, pid, pickRules));
   // Only shelves the order router can send a line to (pickableStock.mjs routableTree, 30 Nov 2026).
-  const { tree: pickable, hidden: offRoute } = await routableFor(get, held, pid, pickRules, productIsFootwear);
-  const hidden = [...heldHidden, ...offRoute];
+  const { tree: routable, hidden: offRoute } = await routableFor(get, held, pid, pickRules, productIsFootwear);
+  // Unverified units (reversed reject write-offs, Junid 5 Dec 2026) never reach the website. readUnverified THROWS when
+  // the node cannot be read: no push for this product this tick (fail closed, pickableStock.mjs).
+  const { tree: pickable, hidden: unverified } = withoutUnverified(routable, pid, await readUnverified(get, pid));
+  const hidden = [...heldHidden, ...offRoute, ...unverified];
   // `singles`: this product's lone pieces at shops and hubs, from the cells just read (no extra read) — the nightly
   // sweep hands them to the daily shelf-check list (scripts/online/shelf-checks.mjs).
   return { map, totals: withoutForeignHolds(networkTotals(pickable, pid, sizes), holds), reserved: reservedBySize(holds), released: releasedBySize(holds), hidden, singles: loneCells(tree, pid, sizes), held: heldCells(tree, pid) };
