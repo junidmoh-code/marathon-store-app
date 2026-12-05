@@ -24,8 +24,11 @@ const MUTATIONS = [
     from: "    if (!m || m.type === MOVEMENT_TYPE || !m.productId || m.size == null) continue;", to: "    if (!m || m.type !== \"transfer_out\" || !m.productId || m.size == null) continue;", nodeTests: T },
   { id: "M-MOVEMENT-AT-THIS-CELL", guard: "a movement at another location or size does not reset this cell", file: WO,
     from: "      const g = groups.get(`${l}|${m.productId}|${ck}`);", to: "      const g = [...groups.values()].find((x) => x.pid === m.productId);", nodeTests: T },
-  { id: "M-ZERO-IS-NOT-A-MOVEMENT", guard: "the zero itself never resets (a half-applied write-off is still repaired)", file: WO,
-    from: "    if (!m || m.type === MOVEMENT_TYPE || !m.productId || m.size == null) continue;", to: "    if (!m || !m.productId || m.size == null) continue;", nodeTests: T },
+  { id: "M-ORPHAN-REPAIR", guard: "a half-applied write-off whose cell then moved is still finished (record + cursor)", file: WO,
+    from: "      if (lastEv && lastEv.ts > through) {", to: "      if (false) {", nodeTests: T },
+  // M-ZERO-IS-NOT-A-MOVEMENT and M-REPAIR (5 Dec 2026): each is now backed by the
+  // other path (the ledger-row repair above and the cell.mv repair), so breaking
+  // one alone cannot go red; M-ORPHAN-REPAIR pins the path that has no backup.
   { id: "M-DOUBLE-TAP", guard: "a double tap (rejects minutes apart) counts once", file: WO,
     from: "    if (!out.length || e.ts - out[out.length - 1] >= SAME_REJECT_MS) out.push(e.ts);", to: "    out.push(e.ts);", nodeTests: T },
   { id: "M-UNLOGGED-WRITE", guard: "a cell written after the rejects with no ledger row still resets", file: WO,
@@ -55,8 +58,6 @@ const MUTATIONS = [
     from: "    if (!fulfilled && excluded.has(rr.requestingLocation)) continue;", to: "    if (excluded.has(rr.requestingLocation)) continue;", nodeTests: T },
   { id: "M-KILL-SWITCH", guard: "the kill switch stops it", file: WO,
     from: "  if (config?.refusalWriteoff?.enabled === false) return out;   // live kill switch", to: "", nodeTests: T },
-  { id: "M-REPAIR", guard: "a half-applied write-off is repaired, not lost", file: WO,
-    from: "    if (cell && (cell.mv === id || cell.lastRelMv === id || cell.relMv === id)) {", to: "    if (false) {", nodeTests: T },
   { id: "M-STREAK-CLEAR", guard: "the streaks the refusals built are cleared (Recount Needed)", file: WO,
     from: "      patch[`refill_engine/rejectStreak/${dest}/${w.pid}/${sk}`] = null;", to: "", nodeTests: T },
   { id: "M-SNAPSHOT-PATCH", guard: "the same scan plans from the empty cell", file: WO,
