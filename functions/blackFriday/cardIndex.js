@@ -23,7 +23,7 @@
 // blackFriday.js) — this file reads nothing new and changes no campaign data:
 // no generation, captions, posting, approvals or Signal Studio.
 // Deploy BY NAME:
-//   firebase deploy --only functions:bfCampaignList,functions:bfCardIndexPick,functions:bfCardIndexPhoto,functions:bfCardIndexItem,functions:bfCardIndexRepost,functions:bfCardIndexSent,functions:bfCardIndexPosted,functions:bfCardIndexNa,functions:bfCardIndexWeb,functions:bfCardIndexSending,functions:bfCardIndexSale,functions:bfCardIndexTick
+//   firebase deploy --only functions:bfCampaignList,functions:bfCardIndexPick,functions:bfCardIndexPhoto,functions:bfCardIndexItem,functions:bfCardIndexRepost,functions:bfCardIndexSent,functions:bfCardIndexPosted,functions:bfCardIndexNa,functions:bfCardIndexRestock,functions:bfCardIndexWeb,functions:bfCardIndexSending,functions:bfCardIndexSale,functions:bfCardIndexTick
 "use strict";
 
 const { onValueWritten } = require("firebase-functions/v2/database");
@@ -37,9 +37,15 @@ if (!admin.apps.length) {
 
 const IDX = `${core.ROOT}/cardIndex`;
 const TABS = Object.freeze(["newArrivals", "review", "approved", "posted"]);
-// The stored list's format: 2 = with the Posted tab; 3 = rows carry houseStyle and the Posted groups (30 Nov 2026).
-// A list stored in an older format is rebuilt (readHead, the tick).
-const FORMAT = 3;
+// The stored list's format: 2 = with the Posted tab; 3 = rows carry houseStyle and the Posted groups (30 Nov 2026);
+// 4 = New Arrivals rows carry the last receive at Central ("Received again … Central now N") and the head names the
+// restock window (S32-RESTOCKFIX, 5 Dec 2026). A list stored in an OLDER format is rebuilt (readHead, the tick); a
+// NEWER one is left alone, so a stale instance of this code never flip-flops the list back.
+// ALL bfCardIndex* functions run list() from blackFriday.js: whenever list() / na.cjs / restock.cjs change, deploy
+// bfCampaignList AND every bfCardIndex* function together (see functions/index.js), or the 10-minute tick rebuilds
+// the card with the old code (what happened on 5 Dec: 438 → 53). functions/test/restock-guard.test.cjs checks this.
+const FORMAT = 4;
+const isOlder = (v) => !(Number(v) >= FORMAT);
 const PAGE = 25;            // rows per page; page 0 of every tab rides in the head (the first screen)
 const PAGES_MAX = 8;        // pages per request
 const LEASE_MS = 120_000;   // a rebuild that died frees the lease after this
@@ -89,6 +95,8 @@ function splitView(v, at) {
     first: Object.fromEntries(TABS.map((t) => [t, lists[t].slice(0, PAGE)])),
     section: "main", totals: v.totals || {}, rejected: v.rejected || [], styles: v.styles || {}, schedule: v.schedule || null,
     plan: v.plan || [], postingPaused: !!v.postingPaused, meta: v.meta || {},
+    // The restock window in days (settings/restockWindowDays), for the New Arrivals block's title.
+    ...(v.restockWindowDays ? { restockWindowDays: v.restockWindowDays } : {}),
   };
   return { head: JSON.stringify(head), pages, at };
 }
@@ -159,16 +167,16 @@ async function readHead(db) {
   let [head, dirtyAt] = await Promise.all([val(db, `${IDX}/main/head`), val(db, `${IDX}/dirtyAt`)]);
   let h = parse(head);
   // A list stored before the Posted tab (or none): made now, in this format.
-  if (!h || h.v !== FORMAT) {
+  if (!h || isOlder(h.v)) {
     await refresh(db, { force: true });
     // Another rebuild may hold the lease (the deploy's first minutes): wait for it a little before saying so.
     for (let i = 0; i < 6; i++) {
       [head, dirtyAt] = await Promise.all([val(db, `${IDX}/main/head`), val(db, `${IDX}/dirtyAt`)]);
       h = parse(head);
-      if (h && h.v === FORMAT) break;
+      if (h && !isOlder(h.v)) break;
       await new Promise((r) => setTimeout(r, 1500));
     }
-    if (!h || h.v !== FORMAT) throw new Error("the card's list is being made — try again in a moment");
+    if (!h || isOlder(h.v)) throw new Error("the card's list is being made — try again in a moment");
   }
   return { ...h, dirty: isDirty(h.at, dirtyAt) };
 }
@@ -208,6 +216,9 @@ const bfCardIndexPosted = onChange(`/${core.ROOT}/posted/{pid}`);
 // The New Arrivals tab is the New Arrivals queue: a new upload or a status change there changes it (a new
 // New Arrivals photo with no status change shows within STALE_MS, or at once after his own Generate).
 const bfCardIndexNa = onChange("/new_arrivals/items/{pid}/status");
+// RECEIVED AGAIN at Central (S32-RESTOCKFIX, 5 Dec 2026): newArrivalsOnReceive sets restockAt on a product already in
+// the queue (no status change) — the card shows it at the top at once, not after the 30-minute stale rebuild.
+const bfCardIndexRestock = onChange("/new_arrivals/items/{pid}/restockAt");
 // The website status on each approved row (the Mac mini's runner writes web/{pid} only when it changes).
 const bfCardIndexWeb = onChange(`/${core.ROOT}/web/{pid}`);
 // Posted vs Approved (Junid, 30 Nov 2026): a send starting (its markers) and the SALE's posted record move a row.
@@ -216,12 +227,12 @@ const bfCardIndexSale = onChange("/bf_sales_2026/posted/{pid}");
 const bfCardIndexTick = onSchedule({ schedule: "every 10 minutes", region: "europe-west1", memory: "512MiB", timeoutSeconds: 300, retryCount: 0 }, async () => {
   const db = admin.database();
   const [at, dirtyAt, v] = await Promise.all([val(db, `${IDX}/main/at`), val(db, `${IDX}/dirtyAt`), val(db, `${IDX}/main/v`)]);
-  const old = !at || Date.now() - Number(at) > STALE_MS || Number(v) !== FORMAT;
+  const old = !at || Date.now() - Number(at) > STALE_MS || isOlder(v);
   if (old || isDirty(at, dirtyAt)) await refresh(db, { force: old });
 });
 
 module.exports = {
-  bfCardIndexPick, bfCardIndexPhoto, bfCardIndexItem, bfCardIndexRepost, bfCardIndexSent, bfCardIndexPosted, bfCardIndexNa, bfCardIndexWeb, bfCardIndexSending, bfCardIndexSale, bfCardIndexTick,
+  bfCardIndexPick, bfCardIndexPhoto, bfCardIndexItem, bfCardIndexRepost, bfCardIndexSent, bfCardIndexPosted, bfCardIndexNa, bfCardIndexRestock, bfCardIndexWeb, bfCardIndexSending, bfCardIndexSale, bfCardIndexTick,
   readHead, readPages,
-  _internals: { isDirty, SKEW_MS, eventMs, splitView, approvedInBlocks, build, refresh, changed, takeLease, freeLease, readHead, readPages, PAGE, PAGES_MAX, TABS, IDX, FORMAT },
+  _internals: { isOlder, isDirty, SKEW_MS, eventMs, splitView, approvedInBlocks, build, refresh, changed, takeLease, freeLease, readHead, readPages, PAGE, PAGES_MAX, TABS, IDX, FORMAT },
 };

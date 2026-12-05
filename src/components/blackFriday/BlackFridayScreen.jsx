@@ -1,7 +1,7 @@
 // ─── BLACK FRIDAY 2026 — Junid's card (v3, 19 Nov evening) ───────────────────
 // One row per product. Four tabs: New Arrivals, To review, Approved and Posted.
-// NEW ARRIVALS (20 Nov) = the New Arrivals queue itself (past 20 days, any
-// quantity, no paper bags): its taps are New Arrivals' own approvals, so
+// NEW ARRIVALS (20 Nov) = the New Arrivals queue itself (uploaded in the past 20 days, or received at Central in
+// the past settings/restockWindowDays days — 5 Dec — any quantity, no paper bags): its taps are New Arrivals' own approvals, so
 // approving here or on the New Arrivals card is ONE approval; its photos are
 // made by New Arrivals' own studio. Approved splits New Arrivals / Normal; once
 // the posting brain has posted a product it moves to Posted (30 Nov 2026, still
@@ -354,6 +354,10 @@ export function isComplete(d, tab) {
   return !!(d.ends && d.ends[tab]) || rowsOf(d, tab).length >= (Number(d.counts[tab]) || 0);
 }
 /** The card's model from the server's head. Pure. */
+/** The New Arrivals block's title: the upload window and the restock window (settings/restockWindowDays). Pure. */
+export function naTitle(restockDays) {
+  return restockDays ? `New Arrivals · received at Central in the past ${restockDays} days or uploaded in the past 20, newest first` : "New Arrivals · past 20 days, newest first";
+}
 export function fromHead(h) {
   const { first = {}, at, ...rest } = h || {};
   return { ...rest, at, indexAt: at, newArrivals: first.newArrivals || [], review: first.review || [], approved: first.approved || [], posted: first.posted || [], pages: { newArrivals: 1, review: 1, approved: 1, posted: 1 }, ends: {} };
@@ -1183,8 +1187,8 @@ export default function BlackFridayScreen({ api, onExit }) {
               </div>
             )}
             {sched && <SchedulingPanel brain={d.brain} api={api} busy={busy} run={run} onClose={() => setSched(false)} />}
-            {tab === "newArrivals" && naRows.length === 0 && <div data-testid="na-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>No New Arrivals waiting — everything uploaded in the past 20 days has been approved or rejected.</div>}
-            <Block testid="block-na" title="New Arrivals · past 20 days, newest first" rows={naRows} total={tot("newArrivals")} {...shared} />
+            {tab === "newArrivals" && naRows.length === 0 && <div data-testid="na-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>No New Arrivals waiting — everything uploaded in the past 20 days{d?.restockWindowDays ? ` or received at Central in the past ${d.restockWindowDays} days` : ""} has been approved or rejected.</div>}
+            <Block testid="block-na" title={naTitle(d?.restockWindowDays)} rows={naRows} total={tot("newArrivals")} {...shared} />
             <Block testid="block-noprice" title="No price — not posting until a price is set (then Back to review and approve again)" rows={apprNoPrice} total={tot("apprNoPrice")} {...shared} />
             <Block testid="block-appr-na" title="New Arrivals" rows={apprNa} total={tot("apprNa")} {...shared} />
             <Block testid="block-appr-normal" title="Normal" rows={apprNormal} total={tot("apprNormal")} {...shared} />

@@ -200,3 +200,51 @@ test("architect review: a queue step that died is repaired by a replay; 'receive
   assert.equal(s1.seenAt, NOW - DAY + 60_000);
   assert.equal(restock.receiveView(s1).seenAt, NOW - DAY + 60_000);
 });
+
+// ── GUARD (S32-RESTOCKFIX, 5 Dec 2026) ──────────────────────────────────────
+// On 5 Dec the card's PRECOMPUTED list (cardIndex.js, rebuilt every 10 minutes by bfCardIndexTick and on each
+// change by the bfCardIndex* triggers) kept running code from before #1100, because only bfCampaignList was
+// redeployed: the card went from 438 New Arrivals to 53 and lost every "Received again" row. These tests fail if
+// the restock rows or the 40-day window go missing from the stored list, or if the deploy line stops naming
+// every function that builds it.
+const fs = require("node:fs");
+const path = require("node:path");
+const ci = require("../blackFriday/cardIndex.js");
+
+test("GUARD: the card's stored list (what bfCardIndex* build) carries the restock rows and the 40-day window", async () => {
+  const db = world();
+  await rcv.handleMovement(db, "m1", mv(OLD, NOW - 2 * 3600_000, "7", 2), NOW);
+  await ci._internals.build(db, NOW);
+  const head = JSON.parse(await read(db, "bf_campaign_2026/cardIndex/main/head"));
+  assert.ok(head.v >= 4, "format 4+: rows carry the receive");
+  assert.equal(head.restockWindowDays, restock.DEFAULT_WINDOW_DAYS);
+  assert.equal(restock.DEFAULT_WINDOW_DAYS, 40, "Junid's window is 40 days unless settings/restockWindowDays says otherwise");
+  const top = head.first.newArrivals[0];
+  assert.equal(top.pid, OLD, "received again: at the top");
+  assert.equal(top.receive && top.receive.restock, true, "marked Received again");
+  assert.ok(head.counts.newArrivals >= 2, "the received-again product AND the fresh upload");
+  // A list stored by NEWER code is never rebuilt by older code as 'old'; an older one is.
+  assert.equal(ci._internals.isOlder(ci._internals.FORMAT), false);
+  assert.equal(ci._internals.isOlder(ci._internals.FORMAT + 1), false);
+  assert.equal(ci._internals.isOlder(3), true);
+});
+
+test("GUARD: every function that builds the card's list is named on the deploy line beside bfCampaignList", () => {
+  const src = fs.readFileSync(path.join(__dirname, "../blackFriday/cardIndex.js"), "utf8");
+  const builders = [...src.matchAll(/^const (bfCardIndex\w+) = /gm)].map((m) => m[1]);
+  assert.ok(builders.length >= 12, `found ${builders.length} bfCardIndex* functions`);
+  const index = fs.readFileSync(path.join(__dirname, "../index.js"), "utf8");
+  for (const b of builders) assert.match(index, new RegExp(`exports\\.${b} = ci\\.${b};`), `${b} is exported`);
+  const line = index.split("\n").find((l) => l.includes("firebase deploy --only functions:bfCampaignList,functions:bfCardIndex"));
+  assert.ok(line, "one deploy line names bfCampaignList with the bfCardIndex* functions");
+  for (const b of builders) assert.ok(line.includes(`functions:${b},`) || line.trim().endsWith(`functions:${b}`), `${b} on the deploy line`);
+});
+
+test("GUARD: the card shows the receive line and the restock window", () => {
+  const card = fs.readFileSync(path.join(__dirname, "../../src/components/blackFriday/BlackFridayScreen.jsx"), "utf8");
+  assert.match(card, /receiveText\(r\.receive\)/, "Black Friday row: 'Received again … Central now N'");
+  assert.match(card, /naTitle\(d\?\.restockWindowDays\)/, "New Arrivals title names the restock window");
+  const view = fs.readFileSync(path.join(__dirname, "../../src/components/newArrivals/newArrivalsView.js"), "utf8");
+  assert.match(view, /Received again/);
+  assert.match(view, /Central now/);
+});
