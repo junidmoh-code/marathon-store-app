@@ -1,7 +1,10 @@
-// ─── Source › Trophy / Marathon: the shop's Central request through the real queue ─
+// ─── RefillQueue mounted with dest = a SHOP: the shop's Central request ──────
 // The same RefillQueue, mounted with dest = the shop. The claim under test is
 // that the EXISTING fulfil path serves it unchanged: Central → shop, rrf_ id,
-// partial tranche, human rejection shape. Plus the SourceView wiring gate.
+// partial tranche, human rejection shape. Source no longer has Trophy /
+// Marathon tabs (Junid, 5 Dec 2026), but the queue still serves a shop dest
+// (Pine, Concrete), so these component tests stay. The wiring gate at the end
+// pins that SourceView does not mount a Trophy / Marathon lane.
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -204,21 +207,21 @@ describe("the badge predicate — the number the tabs promise", () => {
   });
 });
 
-describe("SourceView wiring (source gate on App.jsx)", () => {
+describe("SourceView wiring (source gate on App.jsx) — no Marathon / Trophy tab (Junid, 5 Dec 2026)", () => {
   const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
-  it("the tab list carries Trophy and Marathon, mapped to the shop location ids", () => {
-    expect(APP).toMatch(/const SOURCE_SHOP_TABS = \[\["marathonpe","Marathon","marathon-pe"\],\["trophy","Trophy","trophy"\]\];/);
-    expect(APP).toMatch(/const SOURCE_TABS = \[\["hub1refill","Hub 1 Refill"\],\["clothing","Hub 2 Refill"\],\.\.\.SOURCE_SHOP_TABS/);
+  const SOURCE = (() => {
+    const i = APP.indexOf("function SourceView(");
+    const j = APP.indexOf("\nfunction ", i + 1);
+    return APP.slice(i, j);
+  })();
+  it("the shop-tab list and its RefillQueue mount are gone", () => {
+    expect(APP).not.toMatch(/SOURCE_SHOP_TABS|SOURCE_SHOP_BY_TAB|SOURCE_SHOP_LOCS/);
+    expect(SOURCE).not.toMatch(/dest=\{SOURCE_SHOP/);
+    expect(SOURCE).not.toMatch(/dest="(trophy|marathon-pe)"/);
   });
-  it("a shop tab mounts the SAME RefillQueue with dest = the shop and no sale rows", () => {
-    expect(APP).toMatch(/\{SOURCE_SHOP_BY_TAB\[tab\] && <RefillQueue products=\{products\} dest=\{SOURCE_SHOP_BY_TAB\[tab\]\} fulfilCtx=\{fulfilCtx\} \/>\}/);
-  });
-  it("the badges count a shop's FIRST-BATCH legs only (never the engine's hub2→shop rows), and the total includes them", () => {
-    expect(APP).toMatch(/const counts = \{ hub1: 0, hub2: 0, trophy: 0, "marathon-pe": 0 \};/);
-    // the wiring gate: the badge uses the ONE predicate (tested by the number below)
-    expect(APP).toMatch(/Object\.prototype\.hasOwnProperty\.call\(counts, r\.requestingLocation\) && countsTowardSourceQueue\(r, SOURCE_SHOP_LOCS\)/);
-    expect(APP).toMatch(/const SOURCE_SHOP_LOCS = new Set\(SOURCE_SHOP_TABS\.map\(\(\[, , loc\]\) => loc\)\);/);
-    expect(APP).toMatch(/import \{ countsTowardSourceQueue \} from "\.\/components\/stock\/firstBatchCore";/);
-    expect(APP).toMatch(/const totalPending = Object\.values\(hubBadges\)\.reduce/);
+  it("the badges count Hub 1 and Hub 2 (plus the registry lanes), never Trophy or Marathon PE", () => {
+    expect(SOURCE).toMatch(/const counts = \{ hub1: 0, hub2: 0 \};/);
+    expect(SOURCE).toMatch(/Object\.prototype\.hasOwnProperty\.call\(counts, r\.requestingLocation\) && countsTowardSourceQueue\(r\)/);
+    expect(SOURCE).toMatch(/const totalPending = Object\.values\(hubBadges\)\.reduce/);
   });
 });

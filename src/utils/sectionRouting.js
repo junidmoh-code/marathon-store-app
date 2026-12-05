@@ -279,21 +279,27 @@ export function dispatchHoldMs(hub) {
 }
 
 // ─── SOURCE (CENTRAL) TABS ───────────────────────────────────────────────────
-// Central supplies both sections. The four Section 2 tabs keep their keys,
+// Central supplies both sections. The two Section 2 hub tabs keep their keys,
 // labels and order (persisted tab state and push deep links name them); every
 // other hub and shop in the registry gets a tab keyed by its location id.
 const LEGACY_SOURCE_TABS = [
   { key: "hub1refill", label: "Hub 1 Refill", loc: "hub1", kind: "hub" },
   { key: "clothing", label: "Hub 2 Refill", loc: "hub2", kind: "hub" },
-  { key: "trophy", label: "Trophy", loc: "trophy", kind: "shop" },
-  { key: "marathonpe", label: "Marathon", loc: "marathon-pe", kind: "shop" },
 ];
 export const SOURCE_HISTORY_TAB = { key: "refillhistory", label: "Refill History", loc: null, kind: "history", section: null };
 
-// The order Junid set on 9 Nov 2026: Hub 1, Hub 2, Hub 3, Marathon, Trophy,
-// Pine, Concrete. A location not named here (one added to the registry later)
-// follows, hubs then shops. Pine's tab is "Pine".
-const SOURCE_TAB_ORDER = ["hub1", "hub2", "hub3", "marathon-pe", "trophy", "marathon-pine", "concrete"];
+// NO SOURCE TAB FOR THESE SHOPS (Junid, 5 Dec 2026, S27-HUBMOVE): "Remove the
+// Marathon and Trophy refill tabs from Central's Source screen, so Central only
+// sees Hub 1, Hub 2, Hub 3, Pine and Concrete refills." Marathon PE and Trophy
+// refill only from Hub 2 now, and Hub 2 refills from Central. Display only:
+// nothing here changes routing, policy or how requests are raised. Website
+// orders are not on these tabs; Central sees them in the "Website orders" strip.
+export const SOURCE_TABS_REMOVED = Object.freeze(["marathon-pe", "trophy"]);
+
+// The order Junid set on 9 Nov 2026: Hub 1, Hub 2, Hub 3, Pine, Concrete
+// (Marathon and Trophy removed 5 Dec 2026). A location not named here (one
+// added to the registry later) follows, hubs then shops. Pine's tab is "Pine".
+const SOURCE_TAB_ORDER = ["hub1", "hub2", "hub3", "marathon-pine", "concrete"];
 const SOURCE_TAB_LABEL = { "marathon-pine": "Pine" };
 
 // [{ key, label, loc, kind: "hub" | "shop" | "history", section }]
@@ -301,7 +307,7 @@ export function sourceTabsFor(network, canSee) {
   const see = (id) => (canSee ? canSee(id) : true);
   const legacy = new Map(LEGACY_SOURCE_TABS.map((t) => [t.loc, t]));
   const rank = (id) => { const i = SOURCE_TAB_ORDER.indexOf(id); return i === -1 ? SOURCE_TAB_ORDER.length : i; };
-  const locs = [...hubsOf(network), ...storesOf(network)].filter((l) => see(l.id));
+  const locs = [...hubsOf(network), ...storesOf(network)].filter((l) => see(l.id) && !SOURCE_TABS_REMOVED.includes(l.id));
   locs.sort((a, b) => rank(a.id) - rank(b.id) || ((a.type === "hub" ? 0 : 1) - (b.type === "hub" ? 0 : 1)) || (a.sort - b.sort));
   const out = locs.map((l) => {
     const t = legacy.get(l.id);
