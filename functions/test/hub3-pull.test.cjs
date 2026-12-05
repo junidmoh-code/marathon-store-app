@@ -16,7 +16,9 @@ const SNK = { name: "Dunk", categoryKey: "sneakers", category: "Footwear", subca
 const TEE = { name: "Tee", categoryKey: "t-shirts", category: "Clothing" };
 const CFG = { hub3Pull: { mode: "live" } };
 const cand = (o = {}) => ({ dest: "hub1", pid: "p1", size: "8", sizeKey: "8", have: 0, target: 3, deficit: 3, ...o });
-const plan = (o = {}) => hp.planHub3Pull({ nowMs: NOW, config: CFG, products: { p1: SNK, t1: TEE }, candidates: [cand()], refillRequests: {}, openIndex: {}, movements: [], reservations: {}, proven: {}, ...o });
+// HUB_SALES: Hub 1 and Hub 2 both sold p1 (a size no test asks about) 3 days ago — Marathon demand for step 1.
+const HUB_SALES = ["hub1", "hub2"].map((h) => ({ type: "sold", from: h, productId: "p1", size: "99", qty: 1, ts: iso(NOW - 3 * DAY) }));
+const plan = (o = {}) => hp.planHub3Pull({ nowMs: NOW, config: CFG, products: { p1: SNK, t1: TEE }, candidates: [cand()], refillRequests: {}, openIndex: {}, reservations: {}, proven: {}, ...o, movements: [...HUB_SALES, ...(o.movements || [])] });
 
 test("step 1: Hub 3 holds 2 or 3 → it gives 1 and keeps the rest", () => {
   for (const n of [2, 3, 5]) {
@@ -171,7 +173,7 @@ test("send: a store account cannot send; a count too low refuses and releases th
 });
 
 test("scan apply: shadow writes the list and raises nothing; live raises scan rows", async () => {
-  const base = { products: { p1: SNK }, stock: { hub3: { p1: { 8: cell(2) } }, hub1: { p1: { 8: cell(0) } }, central: {} }, refillRequests: {}, openIndex: {}, movements: [], runId: "r1", startedAt: iso(NOW), nowMs: NOW, paused: new Set() };
+  const base = { products: { p1: SNK }, stock: { hub3: { p1: { 8: cell(2) } }, hub1: { p1: { 8: cell(0) } }, central: {} }, refillRequests: {}, openIndex: {}, movements: HUB_SALES, runId: "r1", startedAt: iso(NOW), nowMs: NOW, paused: new Set() };
   const planObj = { hub3PullCandidates: [cand()] };
   const db = makeFakeDb({});
   const s = await _applyHub3Pull({ db, plan: planObj, config: { hub3Pull: { mode: "shadow" } }, ...base });
@@ -269,4 +271,15 @@ test("review round 2: a send that landed but never closed is closed as SENT by t
 test("review round 2: a reservation keyed either way (Free_Size or _) counts", () => {
   assert.equal(hp.reservedAt({ p: { _: { o: { locs: { hub3: 1 } } } } }, "p", "Free_Size", "hub3"), 1);
   assert.equal(hp.reservedAt({ p: { Free_Size: { o: { locs: { hub3: 2 } } } } }, "p", "_", "hub3"), 2);
+});
+
+test("step 1 only toward Marathon demand: no hub sale of the product in demandDays and no real Central ask → nothing", () => {
+  const p = hp.planHub3Pull({ nowMs: NOW, config: CFG, products: { p1: SNK }, candidates: [cand()], stock: { hub3: { p1: { 8: cell(3) } } } });
+  assert.equal(p.intents.length, 0);
+  assert.equal(p.skipped.step1_no_hub_demand, 1);
+  const old = [{ type: "sold", from: "hub1", productId: "p1", size: "7", qty: 1, ts: iso(NOW - 40 * DAY) }];
+  assert.equal(hp.planHub3Pull({ nowMs: NOW, config: CFG, products: { p1: SNK }, candidates: [cand()], stock: { hub3: { p1: { 8: cell(3) } } }, movements: old }).intents.length, 0, "a sale older than demandDays is not demand");
+  const rej = { r1: { requestingLocation: "hub1", productId: "p1", size: "8", status: "cancelled", createdAt: iso(NOW - 2 * DAY), createdFrom: { engine: true, source: "central" } } };
+  const q = hp.planHub3Pull({ nowMs: NOW, config: CFG, products: { p1: SNK }, candidates: [cand()], stock: { hub3: { p1: { 8: cell(3) } } }, refillRequests: rej });
+  assert.deepEqual([q.intents[0].step, q.intents[0].evidence], [1, "central_rejected"]);
 });
