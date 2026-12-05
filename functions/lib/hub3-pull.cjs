@@ -24,7 +24,9 @@
 //     Hub 3 may give.
 //
 // HUB 3 GIVE RULE (Junid's own words):
-//   1. Hub 3 has 2 or 3 of a size → it gives 1 per size and keeps the rest.
+//   1. Hub 3 has 2 or 3 of a size → it gives 1 per size and keeps the rest —
+//      toward real Marathon demand only: the hub sold the product in
+//      `demandDays`, or the size has a real Central ask (see realDemand).
 //      (4 or more is not in his words; it is treated the same — 1 — so Hub 3
 //      only ever gives more once demand is proven by step 2.)
 //   2. The hub that took that stock sold those sizes before Hub 3 sold its own
@@ -67,9 +69,10 @@ const DAY = 864e5;
 // A Hub 3 send claim (hub3PullSend) younger than this is live; older is abandoned.
 const CLAIM_MS = 2 * 60e3;
 const claimLive = (r, nowMs) => !!(r && r.hub3Sending && nowMs - tsMs(r.hub3Sending.at) < CLAIM_MS);
-// Central → hub request outcomes that are NOT demand: the cell was already
-// covered, or the product is not kept there.
-const NOT_DEMAND = new Set(["no_longer_needed", "already_in_stock", "never_kept_here", "shop_hub_present", "order_lost", "not_scan_source", "seated_at_other_marathon_hub"]);
+// Central → hub request outcomes that ARE demand (an allowlist): a person at
+// Central refused it (cancelled with no reason — handled inline), or the engine
+// withdrew it because Central had none to give.
+const CENTRAL_SHORT = new Set(["awaiting_upstream", "unfillable", "first_batch_central_declined"]);
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : Number.isFinite(Number(v)) ? Number(v) : 0);
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -176,6 +179,7 @@ function planHub3Pull(snapshot) {
   const hub3SalesOfPid = new Map();        // pid → [ms]
   const destSales = new Map();             // dest|pid|sk → [ms]
   const destSalesOfPid = new Map();        // dest|pid → count (window)
+  const destSalesTs = new Map();           // dest|pid → [ms]
   const hub3CellMoves = new Map();         // pid|sk → [{ ms, id }]
   for (const m of movements || []) {
     if (!m || !m.productId) continue;
@@ -190,6 +194,7 @@ function planHub3Pull(snapshot) {
         const k = `${d}|${m.productId}|${sk}`;
         (destSales.get(k) || destSales.set(k, []).get(k)).push(ms);
         bump(destSalesOfPid, `${d}|${m.productId}`, 1);
+        (destSalesTs.get(`${d}|${m.productId}`) || destSalesTs.set(`${d}|${m.productId}`, []).get(`${d}|${m.productId}`)).push(ms);
       }
     }
     if (touches(m, HUB3)) {
@@ -230,7 +235,8 @@ function planHub3Pull(snapshot) {
       if (src !== "central") continue;
       if (tsMs(r.createdAt) < demandFrom && tsMs(r.resolvedAt) < demandFrom) continue;
       if (r.status === "open") return "waiting_on_central";
-      if (r.status === "cancelled" && !NOT_DEMAND.has(r.cancelReason || "")) return r.cancelReason ? `central_${r.cancelReason}` : "central_rejected";
+      if (r.status === "cancelled" && !r.cancelReason) return "central_rejected";          // a person at Central said no
+      if (r.status === "cancelled" && CENTRAL_SHORT.has(r.cancelReason)) return `central_${r.cancelReason}`;
     }
     return null;
   };
@@ -320,7 +326,16 @@ function planHub3Pull(snapshot) {
       const destHave = Math.max(cellQ(stock, dest, pid, sk), 0);
       let step = null, give = 0, evidence = null;
       if (isProven(dest, pid, sk)) { step = 2; give = h3; evidence = "hub sold a pulled size first"; }
-      else if (h3 >= 2) { step = 1; give = 1; }
+      else if (h3 >= 2) {
+        // Step 1 moves stock only toward Marathon demand (dry run, 5 Dec 2026:
+        // 29 of 272 step-1 lines went to a hub that had not sold the product in
+        // 30 days — 6 of them were selling at Hub 3). The hub sold the product
+        // (any size) in demandDays, or this size has a real Central ask.
+        const hubSold = (destSalesTs.get(`${dest}|${pid}`) || []).some((t) => t >= demandFrom);
+        const demand = hubSold ? "hub_sold_product" : realDemand(dest, pid, sk);
+        if (!demand) { skip("step1_no_hub_demand"); continue; }
+        step = 1; give = 1; evidence = demand;
+      }
       else {
         const lastSale = hub3LastSale.get(pid) || 0;
         const quiet = !lastSale || nowMs - lastSale >= cfg.longTimeDays * DAY;
