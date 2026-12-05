@@ -1,5 +1,28 @@
-// ─── WRITE-OFF AFTER TWO REFUSED DAYS (owner rule 2026-09-23; 4 → 2 on 2026-11-01)
+// ─── WRITE-OFF AFTER THREE REJECTS IN A ROW (owner rule 2026-09-23; 4 → 2 days on
+// 2026-11-01; 3 uninterrupted rejects on 2026-12-05)
 //
+// THE RULE SINCE 5 DEC 2026, in Junid's words: "It takes 3 rejects of the same
+// product and size at the same location. The 3 rejects must come one after
+// another with NO stock movement of that product and size at that location in
+// between. They may be on different days. Any stock movement of that product
+// and size at that location (stock coming in, going out, a sale, a transfer, a
+// receive, a recount, a correction, anything) resets the count to 0. Only
+// rejects after that movement count. On the 3rd uninterrupted reject the
+// quantity is written to zero, as today." So:
+//   • MIN_REJECTS (3) rejects, counted one by one — not calendar days. Two
+//     rejects of the same cell less than SAME_REJECT_MS apart are ONE reject
+//     (a double tap, or one look that refused two lines of the same size).
+//   • ANY /stock_movements row touching the cell (`from` or `to` = the
+//     location) resets the count, whatever its type — except this rule's own
+//     refusal_writeoff, which is the zero itself: after it the cursor starts
+//     the count again from 0. A send recorded only on /refill_requests
+//     (fulfilled / sentQty > 0) still resets too, as before.
+//   • Because every arrival now resets the run, the erase formula below always
+//     comes to today's whole count: the cell goes to zero.
+// Everything else below (which locations, what a reject is, open requests,
+// the cursor, the record, Recount Needed) is unchanged.
+//
+// THE RULE UNTIL 5 DEC 2026 (kept for the history of the records):
 // THE RULE, in Junid's words: a location that has said "out of stock" to one
 // product/size on MIN_DISTINCT_DAYS DIFFERENT calendar days (Africa/Johannesburg)
 // — two since 1 Nov 2026 (Junid lowered it from four) — with no
@@ -84,8 +107,17 @@ const EXCLUDED_LOCATIONS = Object.freeze(excludedRequesters(SEED_REGISTRY));
 // one day and never enough. Everything else reads this constant (the planner,
 // the digest wording, the backfill script); the Health card's copy is pinned
 // to it by src/components/stock/refusalWriteoffThreshold.test.js.
+// Junid, 5 Dec 2026: three rejects in a row replace the two days. The days are
+// still recorded (the digest and the Health card list them) but no longer gate.
+const MIN_REJECTS = 3;
+// Rejects of the same cell closer together than this are one reject: a double
+// tap on "Out of Stock", or one search that refused two requests for the same
+// size (Marathon PE's and Trophy's line) at once. One look is one reject.
+const SAME_REJECT_MS = 10 * 60e3;
+// Kept for older callers: what the threshold was in days until 5 Dec 2026.
 const MIN_DISTINCT_DAYS = 2;
 const MOVEMENT_TYPE = "refusal_writeoff";
+const RULE = "3_rejects_in_a_row_no_movement";
 const ACTOR = "system:refusal-writeoff";
 
 // Movement types that ADD units to their `to` cell. Mirrors applyMovement's
@@ -117,10 +149,6 @@ function refusingLocation(rr, routes) {
 // check stays for rows written before, and for any other writer.
 const isFulfilment = (rr) => rr.status === "fulfilled" || num(Number(rr.sentQty)) > 0
   || !!(rr.fulfilledBy && typeof rr.fulfilledBy === "object");
-// Stock physically LEAVING the cell by transfer is the location finding the
-// size, whether or not a request row says so (the sale-driven queue's
-// srcful_* sends never appear in /refill_requests at all).
-const SENT_TYPES = new Set(["transfer_out", "transfer_in"]);
 // Central's "Out of Stock" on a first-batch shop leg is stamped with this
 // reason (RefillQueue.jsx) so it is not a strike at the SHOP's cell — but it is
 // still Central saying the size is not there.
@@ -142,6 +170,18 @@ function cellAt(stock, loc, pid, cellKey) {
   const c = row[cellKey];
   return c && typeof c === "object" ? c : null;
 }
+
+// The times of the rejects that count, oldest first: a reject less than
+// SAME_REJECT_MS after the last COUNTED one is the same reject (the window does
+// not slide, so steady rejects every 9 minutes still count every other one).
+function rejectTimes(run) {
+  const out = [];
+  for (const e of [...(run || [])].sort((a, b) => a.ts - b.ts)) {
+    if (!out.length || e.ts - out[out.length - 1] >= SAME_REJECT_MS) out.push(e.ts);
+  }
+  return out;
+}
+const countRejects = (run) => rejectTimes(run).length;
 
 /**
  * snapshot: { nowMs, config, stock, products, refillRequests, movements,
@@ -201,14 +241,22 @@ function planRefusalWriteoffs(snapshot) {
     });
   }
 
-  // Every transfer OUT of a candidate cell in the ledger window is a
-  // fulfilment event too (see SENT_TYPES).
+  // ANY stock movement of a candidate cell in the ledger window resets its
+  // count (Junid, 5 Dec 2026): in, out, sold, transfer, receive, return,
+  // recount, correction, a website write-down, a reservation — every
+  // /stock_movements row whose `from` or `to` is the location. The one
+  // exception is this rule's own write-off (the zero itself): the cursor
+  // already restarts the count after it, and treating it as a movement would
+  // hide a run whose write-off landed but whose cursor did not (REPAIR below).
   for (const m of movements || []) {
-    if (!m || !SENT_TYPES.has(m.type) || !m.from || !m.productId || m.size == null) continue;
-    if (!(num(Number(m.qty)) > 0) || m.from === m.to) continue;
-    const g = groups.get(`${m.from}|${m.productId}|${stockCellKey(m.size)}`);
+    if (!m || m.type === MOVEMENT_TYPE || !m.productId || m.size == null) continue;
     const ts = msOf(m.ts);
-    if (g && ts) g.events.push({ id: `ledger:${m.ts}`, ts, fulfilled: true, dest: m.to || null, byUid: null, byDeviceId: null, byRole: null, byLoc: m.from });
+    if (!ts) continue;
+    const ck = stockCellKey(m.size);
+    for (const l of new Set([m.from, m.to].filter(Boolean))) {
+      const g = groups.get(`${l}|${m.productId}|${ck}`);
+      if (g) g.events.push({ id: `ledger:${m.type || "?"}:${m.ts}`, ts, fulfilled: true, movement: m.type || null, dest: m.to || null, byUid: null, byDeviceId: null, byRole: null, byLoc: l });
+    }
   }
 
   // Ledger per cell — only cells that have a candidate run are ever looked up.
@@ -239,11 +287,11 @@ function planRefusalWriteoffs(snapshot) {
     }
     const through = num(cursors?.[loc]?.[pid]?.[cellKey]?.throughMs);
     const evs = g.events.filter((e) => e.ts > through).sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
-    // The run = refusals after the last fulfilment.
+    // The run = rejects after the last stock movement (or send).
     let run = [];
     for (const e of evs) { if (e.fulfilled) run = []; else run.push(e); }
     const days = [...new Set(run.map((e) => sastDay(e.ts)))];
-    if (days.length < MIN_DISTINCT_DAYS) continue;
+    if (countRejects(run) < MIN_REJECTS) continue;
 
     const cell = cellAt(stock, loc, pid, cellKey);
     const paperQty = num(cell?.qty);
@@ -263,7 +311,7 @@ function planRefusalWriteoffs(snapshot) {
       out.writeoffs.push({
         ...base, id, repair: true, qty: Math.max(resumedQty, 1), paperQty: null,
         protectedQty: null, preRefusalQty: null,
-        firstRefusalMs: run[0].ts, lastRefusalMs: last.ts, days, refusals, lastRefillId: last.id,
+        firstRefusalMs: run[0].ts, lastRefusalMs: last.ts, days, rejectTimesMs: rejectTimes(run), refusals, lastRefillId: last.id,
       });
       continue;
     }
@@ -277,20 +325,30 @@ function planRefusalWriteoffs(snapshot) {
     }
 
     // ── which refusals the arrival check can stand behind ──────────────────
-    // Arrivals are read from the ledger window. A run that began before the
+    // Movements are read from the ledger window. A run that began before the
     // window can still be judged when the cell has not been WRITTEN since the
-    // first refusal (its updatedAt says so) — nothing arrived. Otherwise the
-    // run is judged on its in-window refusals alone, if those still make four
-    // days; if not, it waits (reported, never guessed).
+    // first refusal (its updatedAt says so) — nothing moved. Otherwise the
+    // run is judged on its in-window rejects alone, if those still make three
+    // rejects; if not, it waits (reported, never guessed).
     let counted = run;
     const updatedMs = msOf(cell?.updatedAt);
     const untouchedSince = updatedMs > 0 && updatedMs <= run[0].ts;
     if (run[0].ts < windowStartMs && !untouchedSince) {
       counted = run.filter((e) => e.ts >= windowStartMs);
-      if (new Set(counted.map((e) => sastDay(e.ts))).size < MIN_DISTINCT_DAYS) {
+      if (countRejects(counted) < MIN_REJECTS) {
         out.deferred.push({ ...base, reason: "history_before_ledger_window", days });
         continue;
       }
+    }
+    // A cell WRITTEN after the first counted reject was still moved, even with
+    // no ledger row to say how (any in-window row would already have reset the
+    // run above): a direct write, a legacy tool, or this rule's own zero after
+    // a reject that came in before the scan applied it. Only rejects after
+    // that write count (Junid, 5 Dec 2026: "only rejects after that movement
+    // count"; after a zeroing the count starts again from 0).
+    if (updatedMs > counted[0].ts) {
+      counted = counted.filter((e) => e.ts > updatedMs);
+      if (countRejects(counted) < MIN_REJECTS) continue;
     }
     const firstMs = counted[0].ts;
 
@@ -317,6 +375,8 @@ function planRefusalWriteoffs(snapshot) {
       qty, paperQty, protectedQty, preRefusalQty,
       firstRefusalMs: firstMs, lastRefusalMs: last.ts,
       days: [...new Set(counted.map((e) => sastDay(e.ts)))],
+      // The rejects the rule counted, one time each (a double tap is one).
+      rejectTimesMs: rejectTimes(counted),
       refusals: refusals.map((r) => ({ ...r, counted: r.atMs >= firstMs })),
       lastRefillId: last.id,
     });
@@ -363,7 +423,10 @@ async function applyRefusalWriteoffs({ db, writeoffs, snapshot, update, nowMs, r
     if (clock() > deadlineMs) { res.deferredForTime = list.length - i; break; }
     const w = list[i];
     const productName = products[w.pid]?.name || null;
-    const reason = `refused on ${w.days.length} different days (${w.days.join(", ")}) — written off as not there`;
+    const times = (w.rejectTimesMs || []).map((ms) => new Date(ms).toISOString());
+    const reason = times.length
+      ? `rejected ${times.length} times in a row with no stock movement (${times.join(", ")}) — written off as not there`
+      : `refused on ${w.days.length} different days (${w.days.join(", ")}) — written off as not there`;
     let r;
     try {
       r = await applyMovementAdmin(db, {
@@ -373,6 +436,7 @@ async function applyRefusalWriteoffs({ db, writeoffs, snapshot, update, nowMs, r
         ...(w.repair ? {} : { expectQty: w.paperQty }),
         writeoff: {
           days: w.days, refusalIds: w.refusals.map((x) => x.rrId), protectedQty: w.protectedQty ?? null,
+          rejectTimes: times, rule: RULE,
           // Who said no, per refusal (same order as refusalIds): the account
           // where the app recorded one, else the refusing location.
           refusedBy: w.refusals.map((x) => x.byUid || (x.byRole ? `role:${x.byRole}` : `location:${x.byLoc || w.loc}`)),
@@ -401,6 +465,9 @@ async function applyRefusalWriteoffs({ db, writeoffs, snapshot, update, nowMs, r
       id: w.id, loc: w.loc, pid: w.pid, productName, size: w.size, cellKey: w.cellKey,
       qty, before, after, paperQty: w.paperQty ?? before, protectedQty: w.protectedQty ?? null,
       preRefusalQty: w.preRefusalQty ?? null, days: w.days, refusals,
+      // Junid, 5 Dec 2026: the record of why keeps everything above and adds
+      // the times of the rejects that made the count.
+      rejectTimes: times, rule: RULE,
       firstRefusalAt: new Date(w.firstRefusalMs).toISOString(), lastRefusalAt: new Date(w.lastRefusalMs).toISOString(),
       writtenAt: nowIso, writtenAtMs: nowMs, runId: runId || null, movementId: w.id,
       ...(w.repair ? { repaired: true } : {}),
@@ -449,4 +516,5 @@ async function applyRefusalWriteoffs({ db, writeoffs, snapshot, update, nowMs, r
 module.exports = {
   planRefusalWriteoffs, applyRefusalWriteoffs, refusingLocation, sastDay, writeoffId,
   WRITEOFF_LOCATIONS, EXCLUDED_LOCATIONS, writeoffLocations, excludedRequesters, MIN_DISTINCT_DAYS, MOVEMENT_TYPE, ACTOR,
+  MIN_REJECTS, SAME_REJECT_MS, rejectTimes, RULE,
 };

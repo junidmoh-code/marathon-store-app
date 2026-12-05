@@ -16,7 +16,7 @@
 //
 // SAFETY: the engine NEVER writes /stock — with ONE owner-mandated exception
 // (2026-09-23): the refusal write-off below, which erases a phantom count after
-// the location refused the size on two different days (MIN_DISTINCT_DAYS). It writes one cell per
+// the location rejected the size 3 times in a row with no stock movement of it there (MIN_REJECTS, Junid 5 Dec 2026; was two different days). It writes one cell per
 // write-off, only through applyMovementAdmin (ledger row type refusal_writeoff,
 // guarded by the exact count it planned from), and never touches another size
 // or location (functions/lib/refusal-writeoff.cjs). Claim-before-act lock so overlapping
@@ -663,9 +663,9 @@ async function runScan(opts) {
     const stock = Object.fromEntries(stockSnaps);
     const movements = Object.values(movementsSnap.val() || {});
 
-    // ── WRITE-OFF AFTER TWO REFUSED DAYS (owner rule 2026-09-23; 2 since 1 Nov)
-    // BEFORE the engine plans: a location (Hub 1, Hub 2, Central) that refused
-    // one size on two different days has its pre-refusal paper count for that
+    // ── WRITE-OFF AFTER 3 REJECTS IN A ROW (owner rule 2026-09-23; 3 uninterrupted rejects since 5 Dec 2026)
+    // BEFORE the engine plans: a location (Hub 1, Hub 2, Central) that rejected
+    // one size 3 times with no stock movement of it in between has its paper count for that
     // one cell erased, through applyMovementAdmin. The snapshot is patched to
     // match, so THIS scan already plans from the empty cell — the item leaves
     // Recount Needed and the cell asks upstream as usual. Every input is one

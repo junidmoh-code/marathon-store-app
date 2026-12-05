@@ -1,4 +1,5 @@
-// ─── MUTATION PROOF — write-off after two refused days (four until 1 Nov 2026)
+// ─── MUTATION PROOF — write-off after 3 rejects in a row (Junid, 5 Dec 2026;
+// two refused days until then, four until 1 Nov 2026)
 // Each guard in functions/lib/refusal-writeoff.cjs (and the engine / writer
 // hooks it relies on) is broken on purpose, one at a time; the test that pins
 // it must go RED, and GREEN again once the bytes are restored. Refuses a dirty
@@ -17,22 +18,31 @@ const T = ["test/refusal-writeoff.test.cjs"];
 const SALE = ["src/components/stock/refusalWriteoffThenSale.test.js"];
 
 const MUTATIONS = [
-  { id: "M-FOUR-DAYS", guard: "four DIFFERENT days, not four refusals", file: WO,
-    from: "    if (days.length < MIN_DISTINCT_DAYS) continue;", to: "    if (run.length < MIN_DISTINCT_DAYS) continue;", nodeTests: T },
+  { id: "M-THREE-REJECTS", guard: "2 rejects do nothing; it takes 3", file: WO,
+    from: "    if (countRejects(run) < MIN_REJECTS) continue;", to: "    if (countRejects(run) < 2) continue;", nodeTests: T },
+  { id: "M-ANY-MOVEMENT-RESETS", guard: "any stock movement of the cell resets the count (a sale, a receive, a recount …)", file: WO,
+    from: "    if (!m || m.type === MOVEMENT_TYPE || !m.productId || m.size == null) continue;", to: "    if (!m || m.type !== \"transfer_out\" || !m.productId || m.size == null) continue;", nodeTests: T },
+  { id: "M-MOVEMENT-AT-THIS-CELL", guard: "a movement at another location or size does not reset this cell", file: WO,
+    from: "      const g = groups.get(`${l}|${m.productId}|${ck}`);", to: "      const g = [...groups.values()].find((x) => x.pid === m.productId);", nodeTests: T },
+  { id: "M-ZERO-IS-NOT-A-MOVEMENT", guard: "the zero itself never resets (a half-applied write-off is still repaired)", file: WO,
+    from: "    if (!m || m.type === MOVEMENT_TYPE || !m.productId || m.size == null) continue;", to: "    if (!m || !m.productId || m.size == null) continue;", nodeTests: T },
+  { id: "M-DOUBLE-TAP", guard: "a double tap (rejects minutes apart) counts once", file: WO,
+    from: "    if (!out.length || e.ts - out[out.length - 1] >= SAME_REJECT_MS) out.push(e.ts);", to: "    out.push(e.ts);", nodeTests: T },
+  { id: "M-UNLOGGED-WRITE", guard: "a cell written after the rejects with no ledger row still resets", file: WO,
+    from: "    if (updatedMs > counted[0].ts) {", to: "    if (false) {", nodeTests: T },
   { id: "M-FULFIL-RESETS", guard: "a fulfilment in between restarts the count", file: WO,
     from: "    for (const e of evs) { if (e.fulfilled) run = []; else run.push(e); }", to: "    for (const e of evs) { if (!e.fulfilled) run.push(e); }", nodeTests: T },
   { id: "M-PARTIAL-IS-FULFIL", guard: "a partial send (sentQty) counts as a fulfilment", file: WO,
     from: 'const isFulfilment = (rr) => rr.status === "fulfilled" || num(Number(rr.sentQty)) > 0\n', to: 'const isFulfilment = (rr) => rr.status === "fulfilled"\n', nodeTests: T },
-  { id: "M-ARRIVALS-PROTECTED", guard: "stock that arrived after the first refusal is never erased", file: WO,
-    from: "        if (m.to === loc && ARRIVAL_TYPES.has(m.type) && num(Number(m.qty)) > 0) protectedQty += num(Number(m.qty));", to: "", nodeTests: T },
-  { id: "M-PRE-REFUSAL-BOUND", guard: "never more than was on paper when the refusals began", file: WO,
-    from: "      if (first && b != null) preRefusalQty = Math.max(b, 0);", to: "      if (first && b != null) preRefusalQty = paperQty;", nodeTests: T },
+  // M-ARRIVALS-PROTECTED / M-PRE-REFUSAL-BOUND retired 5 Dec 2026: every
+  // movement after the first counted reject now resets the run, so those
+  // bounds can no longer bite (the code stays as a belt; the fuzz's I2/I3 pin it).
   { id: "M-CURSOR", guard: "one run is written off once (cursor)", file: WO,
     from: "    const evs = g.events.filter((e) => e.ts > through)", to: "    const evs = g.events.filter((e) => e.ts > -1)", nodeTests: T },
   { id: "M-FULFILLEDBY", guard: "a request actually sent (fulfilledBy) is a fulfilment", file: WO,
     from: '  || !!(rr.fulfilledBy && typeof rr.fulfilledBy === "object");', to: "  || false;", nodeTests: T },
   { id: "M-LEDGER-SEND", guard: "a transfer out of the cell restarts the count", file: WO,
-    from: "    if (g && ts) g.events.push(", to: "    if (false) g.events.push(", nodeTests: T },
+    from: "      if (g) g.events.push({ id: `ledger:", to: "      if (false) g.events.push({ id: `ledger:", nodeTests: T },
   { id: "M-REPAIR-LIVE", guard: "a repair patches the live count", file: WO,
     from: "    if (r.idempotent) {\n      try {", to: "    if (false) {\n      try {", nodeTests: T },
   { id: "M-OPEN-DEFERS", guard: "an open request to the location defers it", file: WO,
@@ -54,16 +64,16 @@ const MUTATIONS = [
   { id: "M-EXPECT", guard: "a cell that moved since the plan is not erased", file: ADMIN,
     from: "      if (movement.expectQty != null && curQty !== Number(movement.expectQty)) return undefined;   // moved since the plan — reported below", to: "", nodeTests: T },
   { id: "M-LASTTYPE", guard: "the cell's lastType stays inside the live /stock rule enum", file: ADMIN,
-    from: 'const cellLastType = (type) => (type === "refusal_writeoff" ? "adjustment" : type);', to: "const cellLastType = (type) => type;", nodeTests: T, tests: SALE },
+    from: 'const cellLastType = (type) => (CELL_ADJUSTMENT.has(type) ? "adjustment" : type);', to: "const cellLastType = (type) => type;", nodeTests: T, tests: SALE },
   { id: "M-ONE-CELL", guard: "a write-off debits exactly one cell", file: ADMIN,
     from: '    case "refusal_writeoff": return m.from && !m.to ? [{ loc: m.from, delta: -qty }] : null;', to: '    case "refusal_writeoff": return m.from && !m.to ? [{ loc: m.from, delta: -qty }, { loc: "central", delta: -qty }] : null;', nodeTests: T },
   { id: "M-ENGINE-LIFT", guard: "a write-off lifts the shop's retry behind the refusals", file: ENGINE,
     from: "            && !writtenOffAfter(rt.source || denier, pid, sizeKey, Date.parse(rt.lastRejectedAt || 0) || 0)) {", to: ") {", nodeTests: T },
   { id: "M-ENGINE-DISPUTE", guard: "a write-off clears #641's count-disputed row", file: ENGINE,
     from: '(m.type === "adjustment" || m.type === "refusal_writeoff")', to: '(m.type === "adjustment")', nodeTests: T },
-  // 1 Nov 2026 (Junid: four → two).
-  { id: "M-THRESHOLD-TWO", guard: "the threshold is TWO different days", file: WO,
-    from: "const MIN_DISTINCT_DAYS = 2;", to: "const MIN_DISTINCT_DAYS = 3;", nodeTests: T, tests: ["src/components/stock/refusalWriteoffThreshold.test.js"] },
+  // 5 Dec 2026 (Junid: 3 rejects in a row).
+  { id: "M-THRESHOLD-THREE", guard: "the threshold is 3 rejects", file: WO,
+    from: "const MIN_REJECTS = 3;", to: "const MIN_REJECTS = 4;", nodeTests: T, tests: ["src/components/stock/refusalWriteoffThreshold.test.js"] },
   { id: "M-DIGEST-STATUS-UPDATE", guard: "Gmail's answer is never overwritten by the Monitoring verdict", file: "functions/lib/writeoff-digest.cjs",
     from: "  await db.ref(STATUS).update({ delivery });", to: "  await recordStatus(db, { ...base, delivery });", nodeTests: ["test/writeoff-digest-delivery.test.cjs"] },
   { id: "M-DIGEST-MAIL-TO", guard: "the mini mails gunidmoh@ whatever the row says", file: "scripts/refill/writeoffDigestMailCore.mjs",

@@ -1,4 +1,4 @@
-// ─── WRITE-OFF AFTER TWO REFUSED DAYS (four until Junid lowered it, 1 Nov 2026) ─
+// ─── WRITE-OFF AFTER THREE REJECTS IN A ROW (Junid, 5 Dec 2026; was two days) ─
 // Run: cd functions && node --test test/refusal-writeoff.test.cjs
 //
 // Owner rule (2026-09-23; threshold 4 → 2 on 2026-11-01): a location that refused one product/size on MIN_DISTINCT_DAYS
@@ -16,7 +16,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { makeFakeDb } = require("./helpers/fake-rtdb.cjs");
-const { planRefusalWriteoffs, applyRefusalWriteoffs, sastDay, MIN_DISTINCT_DAYS } = require("../lib/refusal-writeoff.cjs");
+const { planRefusalWriteoffs, applyRefusalWriteoffs, sastDay, MIN_REJECTS } = require("../lib/refusal-writeoff.cjs");
 const { computeRefillPlan, sanitizeUpdate } = require("../lib/refill-engine.cjs");
 
 const NOW = Date.parse("2026-09-23T12:45:00.000Z");
@@ -215,7 +215,7 @@ test("a scan that dies after the cell but before the record is repaired next sca
   assert.ok(await read(db, `refill_engine/refusalWriteoffs/${plan.writeoffs[0].id}`));
 });
 
-test("stock that arrived after the refusals is never erased: the #641 2 M already received at Hub 2", async () => {
+test("a delivery AFTER the rejects is a stock movement: the count resets and nothing is erased (Junid, 5 Dec 2026)", async () => {
   const stock = STOCK();
   stock.hub2[PID].M = cell(5, { updatedAt: "2026-09-23T13:00:00.000Z" });
   const movements = {
@@ -224,65 +224,139 @@ test("stock that arrived after the refusals is never erased: the #641 2 M alread
   const rr = RR();
   rr["-P2D7zGLmKPj6pjFYJaO"].status = "fulfilled";   // Central's leg to Hub 2 — Central's fulfilment, not Hub 2's
   const db = world({ stock, movements });
-  const { res } = await scan(db);
-  assert.equal(res.applied.length, 1);
-  assert.equal(res.applied[0].qty, 3);
-  assert.equal((await read(db, `stock/hub2/${PID}/M`)).qty, 2, "the 2 that arrived stay");
+  const { plan, res } = await scan(db);
+  assert.equal(plan.writeoffs.length, 0);
+  assert.equal(res.applied.length, 0);
+  assert.equal((await read(db, `stock/hub2/${PID}/M`)).qty, 5, "the cell is untouched");
 });
 
-test("the pre-refusal bound: a sale in between never lets more than was on paper be erased", async () => {
-  // Paper 3 at the first refusal; +2 arrived, then 2 sold → today 3. Arrivals
-  // protect 2 → at most 1 goes (min(3−2, 3)).
+test("a sale BETWEEN rejects resets the count: only rejects after it count; the 3rd after it zeroes", async () => {
+  // Rejects 12, 14 | sale 15 | rejects 16, 17 → two after the sale: nothing.
   const stock = STOCK();
-  stock.hub2[PID].M = cell(3, { updatedAt: "2026-09-20T10:00:00.000Z" });
-  const movements = {
-    a: { type: "transfer_in", productId: PID, size: "M", qty: 2, from: "central", to: "hub2", ts: "2026-09-13T10:00:00.000Z", before: { hub2: 3 }, after: { hub2: 5 } },
-    b: { type: "sold", productId: PID, size: "M", qty: 2, from: "hub2", ts: "2026-09-20T10:00:00.000Z", before: { hub2: 5 }, after: { hub2: 3 } },
-  };
+  stock.hub2[PID].M = cell(2, { updatedAt: "2026-09-15T10:00:00.000Z" });
+  const movements = { b: { type: "sold", productId: PID, size: "M", qty: 1, from: "hub2", ts: "2026-09-15T10:00:00.000Z", before: { hub2: 3 }, after: { hub2: 2 } } };
   const db = world({ stock, movements });
-  const { res } = await scan(db);
-  assert.equal(res.applied[0].qty, 1);
+  assert.equal((await scan(db)).plan.writeoffs.length, 0);
   assert.equal((await read(db, `stock/hub2/${PID}/M`)).qty, 2);
-
-  // Paper 3 at the first refusal, then 2 sold → today 1: the whole 1 goes, never more.
-  const stock2 = STOCK();
-  stock2.hub2[PID].M = cell(1, { updatedAt: "2026-09-20T10:00:00.000Z" });
-  const db2 = world({ stock: stock2, movements: { b: { type: "sold", productId: PID, size: "M", qty: 2, from: "hub2", ts: "2026-09-13T10:00:00.000Z", before: { hub2: 3 }, after: { hub2: 1 } } } });
-  const { res: r2 } = await scan(db2);
-  assert.equal(r2.applied[0].qty, 1);
+  // A third reject after the sale (18 Sep): three in a row → the whole count goes to zero.
+  const rr = RR();
+  rr.third = refusal("2026-09-18T09:00:00.000Z");
+  const db2 = world({ stock: (() => { const s = STOCK(); s.hub2[PID].M = cell(2, { updatedAt: "2026-09-15T10:00:00.000Z" }); return s; })(), movements, rr });
+  const { res } = await scan(db2);
+  assert.equal(res.applied.length, 1);
+  assert.equal(res.applied[0].qty, 2);
+  assert.deepEqual(res.applied[0].rejectTimes, ["2026-09-16T10:15:04.806Z", "2026-09-17T14:15:22.516Z", "2026-09-18T09:00:00.000Z"]);
   assert.equal((await read(db2, `stock/hub2/${PID}/M`)).qty, 0);
 });
 
-test("TWO refusals on the SAME SAST day are one day — not enough; a second day writes it off (Junid, 1 Nov 2026)", async () => {
-  assert.equal(MIN_DISTINCT_DAYS, 2);
+test("rejects count one by one, on the same day or on different days; a double tap counts once", async () => {
+  assert.equal(MIN_REJECTS, 3);
   const base = { "-P15Ik7-dD5dDa-9Bfsh": RR()["-P15Ik7-dD5dDa-9Bfsh"] };
-  // 12 Sep 13:30 SAST and 12 Sep 22:00 SAST (20:00 UTC): one Johannesburg day.
-  const sameDay = { ...base, a: refusal(REFUSED_AT[0]), b: refusal("2026-09-12T20:00:00.000Z") };
+  // Three rejects on ONE day, an hour apart: three rejects → zero.
+  const sameDay = { ...base, a: refusal("2026-09-12T08:00:00.000Z"), b: refusal("2026-09-12T09:00:00.000Z"), c: refusal("2026-09-12T10:00:00.000Z") };
   const db = world({ rr: sameDay });
+  const { res } = await scan(db);
+  assert.equal(res.applied.length, 1);
+  assert.deepEqual(res.applied[0].days, ["2026-09-12"]);
+  assert.equal((await read(db, `stock/hub2/${PID}/M`)).qty, 0);
+  // Three rejects on three different days, up to six days apart: still three in a row → zero.
+  const spread = { ...base, a: refusal("2026-09-10T08:00:00.000Z"), b: refusal("2026-09-15T08:00:00.000Z"), c: refusal("2026-09-21T08:00:00.000Z") };
+  const db2 = world({ rr: spread });
+  assert.equal((await scan(db2)).res.applied.length, 1);
+  assert.equal((await read(db2, `stock/hub2/${PID}/M`)).qty, 0);
+  // A double tap: two rejects 3 seconds apart are ONE reject → two in all, nothing.
+  const dbl = { ...base, a: refusal("2026-09-12T08:00:00.000Z"), b: refusal("2026-09-14T08:00:00.000Z"), c: refusal("2026-09-14T08:00:03.000Z") };
+  const db3 = world({ rr: dbl });
+  assert.equal((await scan(db3)).plan.writeoffs.length, 0);
+  assert.equal((await read(db3, `stock/hub2/${PID}/M`)).qty, 3);
+  // Two lines of the same size refused in one look (PE's and Trophy's, 2 minutes apart) are one reject too.
+  const oneLook = { ...base, a: refusal("2026-09-12T08:00:00.000Z"), b: refusal("2026-09-14T08:00:00.000Z"), c: refusal("2026-09-14T08:02:00.000Z", { requestingLocation: "trophy" }) };
+  assert.equal((await scan(world({ rr: oneLook }))).plan.writeoffs.length, 0);
+  // …and a real third reject later writes it off, listing three reject times.
+  const later = { ...dbl, d: refusal("2026-09-15T08:00:00.000Z") };
+  const db4 = world({ rr: later });
+  const { res: r4 } = await scan(db4);
+  assert.equal(r4.applied.length, 1);
+  assert.equal(r4.applied[0].rejectTimes.length, 3);
+});
+
+test("2 rejects do nothing; the 3rd uninterrupted reject zeroes the size — once", async () => {
+  const rr = { "-P15Ik7-dD5dDa-9Bfsh": RR()["-P15Ik7-dD5dDa-9Bfsh"] };
+  REFUSED_AT.slice(0, 2).forEach((at, i) => { rr[`r${i}`] = refusal(at); });
+  const db2 = world({ rr });
+  const { plan: p2 } = await scan(db2);
+  assert.equal(p2.writeoffs.length, 0, "2 rejects");
+  assert.equal((await read(db2, `stock/hub2/${PID}/M`)).qty, 3);
+  rr.r2 = refusal(REFUSED_AT[2]);
+  const db = world({ rr });
+  const { res } = await scan(db);
+  assert.equal(res.applied.length, 1, "3 rejects");
+  assert.equal(res.applied[0].qty, 3);
+  assert.equal((await read(db, `stock/hub2/${PID}/M`)).qty, 0);
+  // …and only once.
+  assert.equal((await scan(db)).plan.writeoffs.length, 0);
+});
+
+test("a reject by a DIFFERENT location or of a DIFFERENT size never counts toward this cell", async () => {
+  const base = { "-P15Ik7-dD5dDa-9Bfsh": RR()["-P15Ik7-dD5dDa-9Bfsh"] };
+  const rr = {
+    ...base,
+    a: refusal(REFUSED_AT[0]), b: refusal(REFUSED_AT[1]),
+    // Central refusing Hub 2's M: Central's cell, not Hub 2's.
+    c: refusal(REFUSED_AT[2], { requestingLocation: "hub2", createdFrom: { engine: true, source: "central" } }),
+    // Hub 2 refusing L: another cell.
+    d: refusal(REFUSED_AT[3], { size: "L" }),
+  };
+  const db = world({ rr });
   const { plan } = await scan(db);
   assert.equal(plan.writeoffs.length, 0);
   assert.equal((await read(db, `stock/hub2/${PID}/M`)).qty, 3);
-  // 22:00 UTC is already 13 Sep in Johannesburg → two different days → written off.
-  const twoDays = { ...base, a: refusal(REFUSED_AT[0]), b: refusal("2026-09-12T22:00:00.000Z") };
-  const db2 = world({ rr: twoDays });
-  const { res } = await scan(db2);
-  assert.equal(res.applied.length, 1);
-  assert.deepEqual(res.applied[0].days, ["2026-09-12", "2026-09-13"]);
-  assert.equal((await read(db2, `stock/hub2/${PID}/M`)).qty, 0);
+  assert.equal((await read(db, `stock/hub2/${PID}/L`)).qty, 3);
+  assert.equal((await read(db, `stock/central/${PID}/M`)).qty, 38);
 });
 
-test("a cell paused at two or three refused days under the old rule of four is written off now (the backfill)", async () => {
-  for (const n of [2, 3]) {
-    const rr = { "-P15Ik7-dD5dDa-9Bfsh": RR()["-P15Ik7-dD5dDa-9Bfsh"] };
-    REFUSED_AT.slice(0, n).forEach((at, i) => { rr[`r${i}`] = refusal(at); });
-    const db = world({ rr });
-    const { res } = await scan(db);
-    assert.equal(res.applied.length, 1, `${n} days`);
-    assert.equal(res.applied[0].days.length, n);
-    assert.equal((await read(db, `stock/hub2/${PID}/M`)).qty, 0);
-    // …and only once.
-    assert.equal((await scan(db)).plan.writeoffs.length, 0);
+test("ANY movement type of the cell resets — a recount, a return, a website write-down, a reservation, one never seen before", async () => {
+  for (const m of [
+    { type: "adjustment", to: "hub2", qty: 1, reason: "recount" },
+    { type: "adjustment", from: "hub2", qty: 1, reason: "count correction" },
+    { type: "return", to: "hub2", qty: 1 },
+    { type: "received", to: "hub2", qty: 1 },
+    { type: "web_not_found", from: "hub2", qty: 1 },
+    { type: "reserved_online", from: "hub2", qty: 1 },
+    { type: "transfer_out", from: "hub2", to: "in_transit", qty: 1 },
+  ]) {
+    const movements = { x: { productId: PID, size: "M", ts: "2026-09-15T10:00:00.000Z", ...m } };
+    const { plan } = await scan(world({ movements }));
+    assert.equal(plan.writeoffs.length, 0, m.type);   // 12, 14 | movement | 16, 17 → two
   }
+  // A movement of the SAME product and size at ANOTHER location does not reset this cell.
+  const elsewhere = { x: { type: "sold", productId: PID, size: "M", from: "marathon-pe", qty: 1, ts: "2026-09-15T10:00:00.000Z" } };
+  assert.equal((await scan(world({ movements: elsewhere }))).plan.writeoffs.length, 1);
+  // Nor does a movement of another size at this location.
+  const otherSize = { x: { type: "sold", productId: PID, size: "L", from: "hub2", qty: 1, ts: "2026-09-15T10:00:00.000Z" } };
+  assert.equal((await scan(world({ movements: otherSize }))).plan.writeoffs.length, 1);
+});
+
+test("after a zeroing the count starts again from 0; the zero itself is not a movement that hides a run", async () => {
+  const db = world();
+  const { res } = await scan(db);
+  assert.equal(res.applied.length, 1);
+  const zeroAt = res.applied[0].writtenAt;
+  // Stock arrives after the zero (a movement), then two rejects: nothing.
+  await db.ref(`stock/hub2/${PID}/M`).update({ qty: 2, updatedAt: "2026-09-24T09:00:00.000Z", mv: "arr2" });
+  await db.ref("stock_movements/arr2").set({ type: "transfer_in", productId: PID, size: "M", qty: 2, from: "central", to: "hub2", ts: "2026-09-24T09:00:00.000Z" });
+  await db.ref("refill_engine/open").set(null);
+  await db.ref("refill_requests/n1").set(refusal("2026-09-25T09:00:00.000Z"));
+  await db.ref("refill_requests/n2").set(refusal("2026-09-26T09:00:00.000Z"));
+  const later = Date.parse("2026-09-27T09:00:00.000Z");
+  assert.equal((await scan(db, { now: later })).plan.writeoffs.length, 0);
+  // The third zeroes again, as its own write-off.
+  await db.ref("refill_requests/n3").set(refusal("2026-09-27T08:00:00.000Z"));
+  const { res: r2 } = await scan(db, { now: later });
+  assert.equal(r2.applied.length, 1);
+  assert.notEqual(r2.applied[0].id, res.applied[0].id);
+  assert.equal((await read(db, `stock/hub2/${PID}/M`)).qty, 0);
+  assert.ok(zeroAt);
 });
 
 test("the calendar day is Johannesburg's: 23:30 UTC is already the next day", () => {
@@ -400,7 +474,7 @@ test("an ARRAY-coerced /stock row (dense numeric sizes) is read and written at t
   const stock = STOCK();
   stock.central[SNEAK] = [cell(1), cell(2), cell(7)];
   const rr = {};
-  ["2026-09-01T09:00:00.000Z", "2026-09-03T09:00:00.000Z", "2026-09-05T09:00:00.000Z", "2026-09-08T09:00:00.000Z"].forEach((at, i) => {
+  ["2026-09-10T09:00:00.000Z", "2026-09-12T09:00:00.000Z", "2026-09-14T09:00:00.000Z", "2026-09-16T09:00:00.000Z"].forEach((at, i) => {
     rr[`n${i}`] = { productId: SNEAK, size: "2", qty: 1, requestingLocation: "hub1", status: "cancelled", createdAt: at, resolvedAt: at, createdFrom: { engine: true, source: "central" } };
   });
   const db = world({ stock, rr });
@@ -460,17 +534,14 @@ test("#641's 'count disputed' Recount Needed row clears when the hub cell is wri
   assert.ok(!cleared.exceptions.recountNeeded.items.some((r) => r.countDisputed && r.pid === PID));
 });
 
-test("a count that rose with NO arrival in the ledger is still capped at what was on paper when the refusals began", async () => {
-  // The first movement after the first refusal says the cell held 3; today it
-  // reads 6 with no arrival row to explain it (a direct write, a legacy tool).
-  // Only the 3 that were on paper before the refusals can go.
+test("a cell WRITTEN after the rejects with no ledger row was still moved: rejects before that write do not count", async () => {
+  // Today it reads 6, written on 20 Sep with no movement row (a direct write,
+  // a legacy tool). The rejects on 12-17 Sep came before it: nothing.
   const stock = STOCK();
   stock.hub2[PID].M = cell(6, { updatedAt: "2026-09-20T10:00:00.000Z" });
-  const movements = { s: { type: "sold", productId: PID, size: "M", qty: 1, from: "hub2", ts: "2026-09-13T10:00:00.000Z", before: { hub2: 3 }, after: { hub2: 2 } } };
-  const db = world({ stock, movements });
-  const { res } = await scan(db);
-  assert.equal(res.applied[0].qty, 3);
-  assert.equal((await read(db, `stock/hub2/${PID}/M`)).qty, 3);
+  const db = world({ stock });
+  assert.equal((await scan(db)).plan.writeoffs.length, 0);
+  assert.equal((await read(db, `stock/hub2/${PID}/M`)).qty, 6);
 });
 
 test("the day is when staff SAID no (refusedAt), not when the scan closed it the next morning", async () => {
@@ -550,14 +621,13 @@ test("a request Central actually SENT is a fulfilment even if a stale Out of Sto
   assert.equal((await scan(world({ rr }))).plan.writeoffs.length, 0);
 });
 
-test("a transfer OUT of the cell in the ledger restarts the count, with no request row at all", async () => {
+test("a transfer OUT of the cell in the ledger restarts the count, with no request row at all — and so does one INTO it", async () => {
   const movements = { s: { type: "transfer_out", productId: PID, size: "M", qty: 1, from: "hub2", to: "marathon-pe", ts: "2026-09-17T12:00:00.000Z", before: { hub2: 4 }, after: { hub2: 3 } } };
   assert.equal((await scan(world({ movements }))).plan.writeoffs.length, 0);
-  // …but a transfer INTO the cell is an arrival, not a fulfilment: protected, run still stands.
+  // Since 5 Dec 2026 a transfer INTO the cell is a stock movement too: 12, 14 | in 15 | 16, 17 → two rejects.
   const stock = STOCK(); stock.hub2[PID].M = cell(4, { updatedAt: "2026-09-15T10:00:00.000Z" });
   const inbound = { s: { type: "transfer_in", productId: PID, size: "M", qty: 1, from: "central", to: "hub2", ts: "2026-09-15T10:00:00.000Z", before: { hub2: 3 }, after: { hub2: 4 } } };
-  const { res } = await scan(world({ movements: inbound, stock }));
-  assert.equal(res.applied[0].qty, 3);
+  assert.equal((await scan(world({ movements: inbound, stock }))).plan.writeoffs.length, 0);
 });
 
 test("a repair gives the engine the LIVE count, not the old ledger after", async () => {

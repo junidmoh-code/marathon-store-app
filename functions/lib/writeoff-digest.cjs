@@ -23,9 +23,9 @@
 
 "use strict";
 
-const { MIN_DISTINCT_DAYS } = require("./refusal-writeoff.cjs");
-const DAY_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven"];
-const RULE_DAYS = DAY_WORDS[MIN_DISTINCT_DAYS] || String(MIN_DISTINCT_DAYS);
+const { MIN_REJECTS } = require("./refusal-writeoff.cjs");
+// Junid, 5 Dec 2026: written off after 3 rejects in a row (was 2 refused days).
+const RULE_TEXT = `${MIN_REJECTS} rejects in a row`;
 
 const MARKER = "REFUSAL_WRITEOFF_DIGEST";
 const QUEUE = "refill_engine/refusalWriteoffDigestQueue";
@@ -66,7 +66,7 @@ function buildDigest(records, { nowMs }) {
     const p = (perLocation[L(r.loc)] ||= { sizes: 0, units: 0 });
     p.sizes++; p.units += Number(r.qty) || 0; units += Number(r.qty) || 0;
   }
-  const head = `${list.length} size${list.length === 1 ? "" : "s"} / ${units} unit${units === 1 ? "" : "s"} written off after ${RULE_DAYS} refused days — `
+  const head = `${list.length} size${list.length === 1 ? "" : "s"} / ${units} unit${units === 1 ? "" : "s"} written off after ${RULE_TEXT} — `
     + Object.entries(perLocation).map(([l, p]) => `${l}: ${p.sizes} (${p.units}u)`).join(", ");
   const lines = list.map(lineFor);
   // The emailed line: the headline, then as many items as fit, then a pointer.
@@ -81,7 +81,7 @@ function buildDigest(records, { nowMs }) {
   if (shown < lines.length) summary += ` | +${lines.length - shown} more on Health → Written off after refusal`;
   return {
     date: sastDate(nowMs), key: `${sastDate(nowMs)}_${nowMs}`, count: list.length, units, perLocation,
-    subject: `${MAIL_SUBJECT_PREFIX} ${list.length} size${list.length === 1 ? "" : "s"} / ${units} unit${units === 1 ? "" : "s"} written off after ${RULE_DAYS} refused days`,
+    subject: `${MAIL_SUBJECT_PREFIX} ${list.length} size${list.length === 1 ? "" : "s"} / ${units} unit${units === 1 ? "" : "s"} written off after ${RULE_TEXT}`,
     ids: list.map((r) => r.id), lines, summary: summary.replace(/[\r\n]+/g, " "),
     text: [head, "", ...lines].join("\n"),
   };
@@ -339,5 +339,5 @@ module.exports = {
   runDigestHeld, heldOnCardChannel, HELD_DETAIL,
   buildDigest, runDigest, runDigestAndConfirm, emailViaAlertLog, emailViaMiniOutbox, lineFor, judgeDelivery, monitoringApi, confirmDelivery, recordStatus,
   MARKER, QUEUE, RECORDS, ARCHIVE, STATUS, POLICY_NAME, RECIPIENT, EMAIL_MAX_CHARS,
-  OUTBOX, MAIL_TO, MAIL_SUBJECT_PREFIX, RULE_DAYS,
+  OUTBOX, MAIL_TO, MAIL_SUBJECT_PREFIX, RULE_TEXT,
 };
