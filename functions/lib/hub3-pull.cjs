@@ -100,11 +100,18 @@ const isHub3PullRow = (r) => !!r && isObj(r.createdFrom) && r.createdFrom.via ==
 const cellQ = (stock, loc, pid, sk) => num(stock?.[loc]?.[pid]?.[sk]?.qty);
 
 // Units held for website orders at a shelf: /online_reservations/{pid}/{sizeKey}/{orderId}.locs[loc].
+// The engine (encodeSizeKey) and the client cell key (stockCellKey) fold
+// "Free Size" differently ("Free_Size" vs "_"); a reservation row may be keyed
+// either way, so both are read as one size.
+const foldKey = (k) => (k === "Free_Size" || k === "Free Size" ? "_" : String(k));
 function reservedAt(reservations, pid, sk, loc) {
-  const byOrder = reservations?.[pid]?.[sk];
-  if (!isObj(byOrder)) return 0;
+  const bySize = reservations?.[pid];
+  if (!isObj(bySize)) return 0;
   let t = 0;
-  for (const row of Object.values(byOrder)) if (isObj(row) && isObj(row.locs)) t += Math.max(num(row.locs[loc]), 0);
+  for (const [k, byOrder] of Object.entries(bySize)) {
+    if (foldKey(k) !== foldKey(sk) || !isObj(byOrder)) continue;
+    for (const row of Object.values(byOrder)) if (isObj(row) && isObj(row.locs)) t += Math.max(num(row.locs[loc]), 0);
+  }
   return t;
 }
 
@@ -241,6 +248,19 @@ function planHub3Pull(snapshot) {
     return !moved;
   };
 
+  // ── A ROW WHOSE SEND LANDED BUT WAS NEVER CLOSED (hub3PullSend crashed between
+  // the movement and the close): the ledger is the truth — it is closed as sent
+  // with the ledger's quantity, never withdrawn as if unanswered.
+  const sentByRefill = new Map();
+  for (const m of movements || []) {
+    const rid = m && m.link && m.link.refillId;
+    if (rid && m.from === HUB3 && (m.type === "transfer_out" || m.type === "transfer_in")) sentByRefill.set(String(rid), Math.max(num(m.qty), 1));
+  }
+  const finalize = [];
+  for (const [, [id, r]] of openPullByCell) {
+    if (sentByRefill.has(id) && !claimLive(r, nowMs)) finalize.push({ refillId: id, qty: sentByRefill.get(id), pid: r.productId, size: r.size });
+  }
+
   // ── withdraw open, untouched Hub 3 rows that should no longer be answered ──
   //   central_has_stock  Central can supply again (Central comes first)
   //   no_longer_needed   the hub got the units another way, or reached its target
@@ -250,7 +270,7 @@ function planHub3Pull(snapshot) {
   const withdrawals = [];
   for (const [key, [id, r]] of openPullByCell) {
     const [dest, pid, sk] = key.split("|");
-    if (num(r.sentQty) > 0 || r.picking || claimLive(r, nowMs)) continue;
+    if (num(r.sentQty) > 0 || r.picking || claimLive(r, nowMs) || sentByRefill.has(id)) continue;
     const destNow = Math.max(cellQ(stock, dest, pid, sk), 0);
     const cf = isObj(r.createdFrom) ? r.createdFrom : {};
     const asked = Math.max(Math.floor(num(r.qty)), 1);
@@ -327,7 +347,7 @@ function planHub3Pull(snapshot) {
   intents.sort((a, b) => ((b.step === 2) - (a.step === 2))
     || String(a.productId).localeCompare(String(b.productId)) || String(a.sizeKey).localeCompare(String(b.sizeKey)));
   const capped = intents.length > cfg.maxPerRun ? intents.length - cfg.maxPerRun : 0;
-  return { mode: cfg.mode, config: cfg, intents: intents.slice(0, cfg.maxPerRun), capped, withdrawals, provenWrites, skipped, considered };
+  return { mode: cfg.mode, config: cfg, intents: intents.slice(0, cfg.maxPerRun), capped, withdrawals, finalize, provenWrites, skipped, considered };
 }
 
 /** The mirror entry the Hub 3 tab reads for one open row (pure). */

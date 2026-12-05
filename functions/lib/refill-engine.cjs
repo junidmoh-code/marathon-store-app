@@ -1623,6 +1623,9 @@ function computeRefillPlan(snapshot) {
       // it disputes. Owner spec 2026-10-21: over policy, ignoring on-hand. A
       // person answers it (send / Out of Stock); the scan never withdraws it.
       if (r.createdFrom && r.createdFrom.via === "online_escalation") continue;
+      // A Hub 3 row whose send is already in the ledger is closed by the Hub 3
+      // leg as SENT (lib/hub3-pull.cjs finalize) — never withdrawn here.
+      if (r.createdFrom && r.createdFrom.via === "hub3_pull" && movedRefillIds.has(String(id))) continue;
       // A destination the scan did not load has NO stock in `stock` and would
       // read as 0 — silence, not a wrong withdrawal. Being explicit anyway, so
       // a future route change can never turn "not loaded" into "not needed".

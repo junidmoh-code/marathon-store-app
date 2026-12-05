@@ -572,8 +572,7 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
   // The mirror of open rows is kept whatever the mode, so rows raised before a
   // switch-off can still be answered from the Hub 3 tab.
   const mirror = {};
-  const closedThisRun = new Set([...(plan.satisfiedClosures || []), ...(plan.closes || [])].map((c) => c && c.refillId).filter(Boolean));
-  for (const [id, r] of Object.entries(refillRequests || {})) if (hub3Pull.isHub3PullRow(r) && r.status === "open" && !r.shadow && !closedThisRun.has(id)) mirror[id] = hub3Pull.openMirrorEntry(r);
+  for (const [id, r] of Object.entries(refillRequests || {})) if (hub3Pull.isHub3PullRow(r) && r.status === "open" && !r.shadow) mirror[id] = hub3Pull.openMirrorEntry(r);
   // The snapshot is minutes old: a row Hub 3 answered meanwhile must not come
   // back. One keyed status read per mirrored row (a handful).
   await Promise.all(Object.keys(mirror).map(async (id) => {
@@ -607,6 +606,20 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
   }
   const rowOf = (i) => ({ dest: i.dest, productId: i.productId, name: products[i.productId]?.name || null, size: i.size, qty: i.qty, step: i.step,
     hub3Have: i.hub3Have, hub3Free: i.hub3Free, destHave: i.destHave, target: i.target, hub3LastSaleAt: i.hub3LastSaleAt, evidence: i.evidence || null });
+  // Rows whose send landed but never closed: closed as SENT from the ledger.
+  // In every non-off mode (it records what already happened; it raises nothing).
+  let finalized = 0;
+  for (const f of p.finalize) {
+    const cell = (await db.ref(require("./lib/admin-movement.cjs").cellPath(hub3Pull.HUB3, f.pid, f.size)).once("value")).val();
+    const hub3QtyAfter = cell && typeof cell.qty === "number" ? cell.qty : 0;
+    const res = await db.ref(`refill_requests/${f.refillId}`).transaction((cur) => {
+      if (cur == null) return null;
+      if (hub3Pull.claimLive(cur, Date.now())) return undefined;
+      return hub3Pull.answerTxn(cur, { send: f.qty, nowIso: startedAt, uid: "system:hub3-pull-finalize", hub3QtyAfter, movementId: `h3p_${f.refillId}` });
+    }).catch(() => null);
+    if (res && res.committed && res.snapshot.val()?.status === "fulfilled") { finalized++; delete mirror[f.refillId]; }
+  }
+  if (finalized) summary.finalized = finalized;
   if (cfg.mode === "shadow") {
     await safeSet(db, hub3Pull.SHADOW_PATH, { computedAt: startedAt, runId, config: cfg, summary, intents: p.intents.map(rowOf), withdrawals: p.withdrawals }, "hub3Pull shadow");
     await writeMirror();

@@ -250,3 +250,23 @@ test("review fixes (scan): the mirror never re-adds a row closed meanwhile", asy
   await _applyHub3Pull({ db, plan: { hub3PullCandidates: [], satisfiedClosures: [] }, config: {}, products: {}, stock: {}, refillRequests: rr, openIndex: {}, movements: [], runId: "r", startedAt: iso(NOW), nowMs: NOW, paused: new Set() });
   assert.deepEqual(Object.keys(readAt(db.state.root, "refill_engine/hub3Pull/open")), ["o1"]);
 });
+
+test("review round 2: a send that landed but never closed is closed as SENT by the next scan, never withdrawn", async () => {
+  const rr = { a: { productId: "p1", size: "8", qty: 2, requestingLocation: "hub1", status: "open", createdAt: iso(NOW - 10 * DAY),
+    hub3Sending: { by: "u1", at: iso(NOW - 3600e3) }, createdFrom: { via: "hub3_pull", destHave: 0, target: 3 } } };
+  const mv = [{ type: "transfer_out", from: "hub3", to: "hub1", productId: "p1", size: "8", qty: 2, ts: iso(NOW - 3600e3), link: { refillId: "a" } }];
+  const p = plan({ refillRequests: rr, movements: mv, stock: { hub3: { p1: { 8: cell(0) } }, hub1: { p1: { 8: cell(2) } } } });
+  assert.deepEqual(p.withdrawals, []);
+  assert.deepEqual(p.finalize.map((f) => [f.refillId, f.qty]), [["a", 2]]);
+  const db = makeFakeDb({ refill_requests: rr, stock: { hub3: { p1: { 8: cell(0) } } } });
+  const s = await _applyHub3Pull({ db, plan: { hub3PullCandidates: [] }, config: { hub3Pull: { mode: "live" } }, products: { p1: SNK }, stock: { hub3: { p1: { 8: cell(0) } }, hub1: { p1: { 8: cell(2) } } }, refillRequests: rr, openIndex: {}, movements: mv, runId: "r", startedAt: iso(NOW), nowMs: NOW, paused: new Set() });
+  assert.equal(s.finalized, 1);
+  const a = readAt(db.state.root, "refill_requests/a");
+  assert.deepEqual([a.status, a.sentQty, a.hub3Short, a.movementId], ["fulfilled", 2, undefined, "h3p_a"]);
+  assert.equal(readAt(db.state.root, "refill_engine/hub3Pull/open"), null);
+});
+
+test("review round 2: a reservation keyed either way (Free_Size or _) counts", () => {
+  assert.equal(hp.reservedAt({ p: { _: { o: { locs: { hub3: 1 } } } } }, "p", "Free_Size", "hub3"), 1);
+  assert.equal(hp.reservedAt({ p: { Free_Size: { o: { locs: { hub3: 2 } } } } }, "p", "_", "hub3"), 2);
+});
