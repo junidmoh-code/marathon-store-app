@@ -1,0 +1,66 @@
+// ─── firstBatchOffStores (Junid, 5 Dec 2026, S27-HUBMOVE) ───────────────────
+// "Marathon PE and Trophy request clothing ONLY from Hub 2 … no first batch
+// goes straight to Marathon PE or Trophy any more." With
+// /config/refillEngine/firstBatchOffStores/{shop} === true the REAL trigger
+// core treats that shop's first-batch row exactly as the path-OFF backstop:
+// open + untouched → Hub 2 seeded, row withdrawn with a reason; started rows
+// keep their follow-through. A shop not named keeps the path as it is.
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { makeFakeDb } = require("./helpers/fake-rtdb.cjs");
+const { processFirstBatchRequest, PATH_OFF_REASON, firstBatchOffFor, FIRST_BATCH_OFF_KEY } = require("../lib/first-batch.cjs");
+
+const T1 = "2026-12-05T13:00:00.000Z";
+const CONFIG = {
+  enabled: true, mode: { hub2: "live", trophy: "live", "marathon-pe": "live" },
+  routes: { hub1: "central", hub2: "central", trophy: "hub2", "marathon-pe": "hub2" },
+  ruleBasedTargets: true, maxUnitsPerIntent: 20, maxIntentsPerRun: 200, staleIntentHours: 48,
+  defaultRunByStore: { hub2: { M: 3 }, trophy: { M: 2 }, "marathon-pe": { M: 2 } },
+};
+const cell = (qty) => ({ qty, v: 1, mv: "m", lastType: "received" });
+const seed = () => ({ qty: 0, v: 0, mv: "seed", lastType: "count", state: "live" });
+const shopRow = (store, over = {}) => ({
+  productId: "p1", size: "M", qty: 2, requestingLocation: store, status: "open", createdAt: "2026-12-05T12:00:00.000Z",
+  createdFrom: { firstBatch: true, solveId: "fb_p1_1", source: "central", store, hub: "hub2" }, ...over,
+});
+const world = (rr, off) => makeFakeDb({
+  config: { refillEngine: { ...CONFIG, ...(off ? { [FIRST_BATCH_OFF_KEY]: off } : {}) } },
+  products: { p1: { id: "p1", name: "Tee", productType: "clothing", category: "Clothing", subcategory: "T-Shirts", categoryKey: "t-shirts", sizes: ["M"] } },
+  stock: { central: { p1: { M: cell(5) } }, [rr.requestingLocation]: { p1: { M: seed() } } },
+  refill_requests: { r1: rr },
+});
+
+for (const store of ["marathon-pe", "trophy"]) {
+  test(`${store} switched off: an open untouched first-batch row is withdrawn, Hub 2 seeded, nothing requested from Central`, async () => {
+    const db = world(shopRow(store), { "marathon-pe": true, trophy: true });
+    const res = await processFirstBatchRequest({ db, requestId: "r1", nowIso: T1 });
+    assert.equal(res.withdrawn, true);
+    const r = db.state.root.refill_requests.r1;
+    assert.equal(r.status, "cancelled");
+    assert.equal(r.cancelReason, PATH_OFF_REASON);
+    assert.equal(db.state.root.stock.hub2.p1.M.qty, 0);
+    assert.equal(db.state.root.stock.central.p1.M.qty, 5);
+    assert.equal(Object.keys(db.state.root.refill_requests).length, 1);
+  });
+}
+
+test("a row Central already started on keeps its follow-through even when the shop is switched off", async () => {
+  const db = world(shopRow("trophy", { qty: 1, sentQty: 1 }), { trophy: true });
+  const res = await processFirstBatchRequest({ db, requestId: "r1", nowIso: T1 });
+  assert.notEqual(db.state.root.refill_requests.r1.cancelReason, PATH_OFF_REASON);
+  assert.notEqual(res.withdrawn, true);
+});
+
+test("a shop NOT named keeps the path: no withdrawal", async () => {
+  const db = world(shopRow("trophy"), { "marathon-pe": true });
+  const res = await processFirstBatchRequest({ db, requestId: "r1", nowIso: T1 });
+  assert.notEqual(res.withdrawn, true);
+  assert.equal(db.state.root.refill_requests.r1.status, "open");
+});
+
+test("only the value true counts", () => {
+  for (const [off, store, want] of [[{ trophy: true }, "trophy", true], [{ trophy: "true" }, "trophy", false], [null, "trophy", false], [{ trophy: true }, "marathon-pe", false], [{ trophy: true }, "", false]]) {
+    assert.equal(firstBatchOffFor(off, store), want);
+  }
+});

@@ -104,6 +104,18 @@ const firstBatchRunId = (solveId) => `${FIRST_BATCH_RUN_PREFIX}${solveId}`;
 // tests still drive it with `pathEnabled: true`.
 const FIRST_BATCH_PATH_ENABLED = true;   // ON again with the Hub 2-presence guard (Phase 3 of the incident plan)
 const PATH_OFF_REASON = "first_batch_path_off";
+// ── NO FIRST BATCH FOR THESE SHOPS (Junid, 5 Dec 2026, S27-HUBMOVE) ─────────
+// /config/refillEngine/firstBatchOffStores/{store} === true turns the path OFF
+// for that shop alone (Marathon PE and Trophy: "a Solve from Central sends
+// everything to Hub 2; no first batch goes straight to the shop"). For such a
+// shop an open, untouched first-batch row takes exactly the PATH OFF branch
+// below (hub seeded, row withdrawn with first_batch_path_off, the shop lock
+// released); a row Central has started on (sentQty > 0) or resolved keeps its
+// follow-through. One tiny keyed read per trigger. JS twin:
+// src/components/stock/firstBatchCore.js firstBatchOffFor (same key).
+const FIRST_BATCH_OFF_KEY = "firstBatchOffStores";
+const firstBatchOffFor = (offStores, store) =>
+  !!store && !!offStores && typeof offStores === "object" && offStores[store] === true;
 // ── HUB 2 PRESENCE — the hard precondition, re-checked at creation ──────────
 // Owner rule after the incident: a product that exists at Hub 2 by ANY means
 // — a stock cell (qty 0 included; cells are never deleted), an engine lock at
@@ -286,6 +298,9 @@ async function processFirstBatchRequest({ db, requestId, nowIso, pathEnabled = F
   const store = rr.requestingLocation;
   const solveId = rr.createdFrom.solveId;
   const runId = firstBatchRunId(solveId);
+  // Junid, 5 Dec 2026: this shop takes no first batch any more (see FIRST_BATCH_OFF_KEY).
+  const shopOff = firstBatchOffFor({ [store]: (await db.ref(`config/refillEngine/${FIRST_BATCH_OFF_KEY}/${store}`).once("value")).val() }, store);
+  if (shopOff) pathEnabled = false;
 
   // THE SECTION WALL + LIVE, AND WHICH HUB. This trigger seeds the shop's
   // back-stock hub and raises that hub's leg from Central on the shop's
@@ -676,6 +691,6 @@ module.exports = {
   centralReservations,
   seedCell,
   FIRST_BATCH_HUB, FIRST_BATCH_RUN_PREFIX, SOLVE_UNDONE_REASON, CENTRAL_DECLINED_REASON, firstBatchRunId,
-  FIRST_BATCH_PATH_ENABLED, PATH_OFF_REASON, HUB2_PRESENT_REASON, hub2PresenceSignals, openHub2RequestIds, clientCellKey,
+  FIRST_BATCH_PATH_ENABLED, PATH_OFF_REASON, FIRST_BATCH_OFF_KEY, firstBatchOffFor, HUB2_PRESENT_REASON, hub2PresenceSignals, openHub2RequestIds, clientCellKey,
   hubForShop, NON_HUB_FLOW_KEYS,
 };
