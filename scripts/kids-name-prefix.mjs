@@ -77,8 +77,10 @@ async function casName(pid, expectFrom, to, mode) {
   const up = await fetch(`${BASE}/.json`, { method: "PATCH", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify(u) });
   if (!up.ok) {   // as setProductName does: never leave a name standing without its log entry
     const ng2 = await fetch(nameUrl, { headers: { ...H, "X-Firebase-ETag": "true" } });
-    await fetch(nameUrl, { method: "PUT", headers: { ...H, "if-match": ng2.headers.get("etag"), "Content-Type": "application/json" }, body: JSON.stringify(plan.from) });
-    console.log(`  FAIL ${pid}: log write refused (${up.status}); name put back`); return;
+    const etag2 = ng2.headers.get("etag");
+    if ((await ng2.json()) !== plan.to) { console.log(`  FAIL ${pid}: log write refused (${up.status}); name changed since, NOT put back`); return; }
+    const back = await fetch(nameUrl, { method: "PUT", headers: { ...H, "if-match": etag2, "Content-Type": "application/json" }, body: JSON.stringify(plan.from) });
+    console.log(`  FAIL ${pid}: log write refused (${up.status}); ${back.ok ? "name put back" : `PUT-BACK FAILED (${back.status}), name is "${plan.to}" with no log entry`}`); return;
   }
   console.log(`  ${mode} ${pid}: "${plan.from}" -> "${plan.to}" ok`);
 }
