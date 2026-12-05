@@ -135,7 +135,8 @@ import { FIX_PRESETS, PHOTO_ENGINES, NOTE_MAX, buildGenerateRequest, costByEngin
 import StockHoldRelease from "./components/stock/StockHoldRelease";
 import { STOCK_HOLD_ENABLED } from "./config/stockHold";
 import RefillQueue from "./components/stock/RefillQueue";
-import { countsTowardSourceQueue } from "./components/stock/firstBatchCore";
+import Hub3PullTab from "./components/stock/Hub3PullTab";
+import { countsTowardSourceQueue, isHub3PullRow } from "./components/stock/firstBatchCore";
 import { hubLineCounts as countHubLines } from "./components/stock/hubLineCounts";
 import NotificationSettingsRow from "./push/NotificationSettingsRow";
 import PushBanner from "./push/PushBanner";
@@ -207,7 +208,7 @@ import {
 import { tvOrderKeyRanges, keyInOrderRanges, tvSectionFromSearch, isSharedSequenceOrderKey } from "./utils/orderNumbering";
 import { lookupOrderByNumber, rankOrdersForNumber, parseTypedOrderNumber, saDayOf, orderWhenLabel, shortCustomerName } from "./utils/orderNumberLookup";
 import { siblingOrderShop, mergeSharedOrders, withSharedRange, boardShowsOrder, tvSectionForShop } from "./utils/sharedOrders";
-import { useStockCells, useStockCellsState, useDisplaySlots, useDisplaySlotsState, useDisplayRowsState, useLocations, useRefillRequests, useEngineConfig } from "./components/stock/useStock";
+import { useStockCells, useStockCellsState, useDisplaySlots, useDisplaySlotsState, useDisplayRowsState, useLocations, useRefillRequests, useEngineConfig, usePathState } from "./components/stock/useStock";
 import { policyKeepFor } from "./components/stock/saleRowPolicyCap";
 import { useExplicitTargetRows } from "./components/stock/useExplicitTargetRows";
 import { SALE_RAISED_REQUESTS } from "./config/saleRaisedRequests";
@@ -3650,7 +3651,8 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
   const openRefillRequests = useRefillRequests("open");
   const sourceBadge = SALE_RAISED_REQUESTS
     ? (restockToday || []).length
-    : (openRefillRequests || []).filter((r) => r && !r.shadow).length;
+    // A Hub 3 → Hub 1 / Hub 2 sneaker ask is Hub 3's work, not Source's (5 Dec 2026).
+    : (openRefillRequests || []).filter((r) => r && !r.shadow && !isHub3PullRow(r)).length;
   // assistant badge = today's placed orders. A wall-walk display request
   // (displayRequestCore.js) is a warehouse task, not a placed order.
   const assistantBadge = orders ? orders.filter(o =>
@@ -13342,6 +13344,8 @@ function WarehouseView({ products = [], onExit }) {
     if (!crHubsNow().includes(selectedHub) && mainTab === "clothing") setMainTab("queue");
     // Trial: hubC has only the Order Queue tab — clamp anything else back.
     if (selectedHub === "hubC" && mainTab !== "queue") setMainTab("queue");
+    // The "Marathon" tab (Hub 1 / Hub 2 asks) is Hub 3's alone.
+    if (selectedHub !== "hub3" && mainTab === "marathon") setMainTab("queue");
     // Phase 15: the Depleted tab was removed from the warehouse (moved to the
     // home-page tile). Clamp any persisted "depleted" selection back to the
     // queue so returning users don't land on a now-nonexistent blank tab.
@@ -13373,6 +13377,9 @@ function WarehouseView({ products = [], onExit }) {
   // refresh was the only way to realign them. dueRefills short-circuits
   // when selectedHub is null so the landing-screen pass is harmless.
   const [pickerOpenId, setPickerOpenId] = useState(null);
+  // HUB 3 "Marathon" tab badge (Junid, 5 Dec 2026): the small mirror of open
+  // Hub 1 / Hub 2 → Hub 3 sneaker asks, read only while Hub 3 is selected.
+  const hub3PullOpen = usePathState("refill_engine/hub3Pull/open", selectedHub === "hub3").value;
   // ── Display-send confirm flow (owner fix 2026-08-06) ─────────────────────
   // One machine per order card (src/utils/sendConfirm.js): Send → size prompt
   // → large-type confirm → commit. NOTHING commits from a size tap. The banner
@@ -14726,7 +14733,7 @@ function WarehouseView({ products = [], onExit }) {
   // list the push deep link checks a tab against, so a link can never persist a
   // tab this hub does not render. hubC: the queue alone. A CR hub (Hub 2, Hub
   // 3, the Concrete Stockroom): all four. Hub 1: no CR Orders.
-  const tabMeta = { queue: ["Order Queue", null], clothing: ["CR Orders", clothingBadge], refills: ["Display Refills", refillsBadge], layby: ["Layby", laybyBadge] };
+  const tabMeta = { queue: ["Order Queue", null], clothing: ["CR Orders", clothingBadge], refills: ["Display Refills", refillsBadge], layby: ["Layby", laybyBadge], marathon: ["Marathon", Object.keys(hub3PullOpen || {}).length || null] };
   const tabDefs = warehouseTabKeys(whNet, selectedHub).map((key) => [key, ...tabMeta[key]]);
 
   // ON-HOLD card — actionable next-day follow-up list, shared by both layouts.
@@ -15150,6 +15157,13 @@ function WarehouseView({ products = [], onExit }) {
             />
           </div>
         </>
+      )}
+
+      {mainTab === "marathon" && (
+        <div style={{ padding:"0 13px" }}>
+          <Hub3PullTab productsById={whProductsById}
+            renderPhoto={(pid, size) => <ProductPhoto productId={pid} product={whProductsById[pid]} size={size} radius={8}/>} />
+        </div>
       )}
 
       {mainTab === "clothing" && (

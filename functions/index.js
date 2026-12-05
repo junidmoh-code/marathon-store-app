@@ -7183,3 +7183,9 @@ exports.syncStaffClaim = require("./security/staffClaim.js").syncStaffClaim;
   exports.onlineReserveSweep = onlineReserve.onlineReserveSweep;
   exports.onlineReservePackRelease = onlineReserve.onlineReservePackRelease;
 }
+
+// ─── HUB 1 / HUB 2 PULL SNEAKERS FROM HUB 3 (Junid, 5 Dec 2026 — S30-HUB3PULL) ─
+// Hub 3 answers a request from its order-management tab: send all, fewer, or
+// reject per size; the stock movement is written here. lib/hub3-pull.cjs.
+// Deploy scoped:  firebase deploy --only functions:hub3PullSend
+exports.hub3PullSend = require("./hub3Pull/index.cjs").hub3PullSend;
