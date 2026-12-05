@@ -53,12 +53,15 @@ async function one(pid) {
   const plan = planWebsite(exists ? node : null, photoUrl, { oldUrls, live: false });
   const cat = plan.action + (["reorder", "insert", "create", "no-list"].includes(plan.action) ? (live ? ":live" : ":notLive") : "");
   tally[cat] = (tally[cat] || 0) + 1;
+  if (plan.action === "already-first" && plan.multi) { const k = live ? "multiPhoto:live" : "multiPhoto:notLive"; tally[k] = (tally[k] || 0) + 1; }
   rows.push({ pid, photoUrl, node, plan, live, cat, oldUrls });
 }
 let idx = 0;
 await Promise.all(Array.from({ length: 10 }, async () => { while (idx < list.length && rows.length < LIMIT) await one(list[idx++]); }));
 console.log(APPLY ? "APPLY" : "CENSUS", JSON.stringify(tally));
 mkdirSync(RB_DIR, { recursive: true });
+const multi = rows.filter((r) => r.plan.action === "already-first" && r.plan.multi && r.live).map((r) => r.pid);
+if (multi.length) writeFileSync(join(RB_DIR, "website-multiphoto-live.json"), JSON.stringify(multi));
 if (!APPLY) { writeFileSync(join(RB_DIR, "website-census.json"), JSON.stringify(rows.map(({ pid, cat, live }) => ({ pid, cat, live })))); process.exit(0); }
 
 // ── APPLY ────────────────────────────────────────────────────────────────

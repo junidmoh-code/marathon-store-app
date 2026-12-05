@@ -145,10 +145,12 @@ export function planWebsite(node, studioUrl, { oldUrls = [], live = false } = {}
   const { items } = resolveMediaList(node, null);
   const first = items.findIndex((m) => m.type === "photo");
   if (first < 0) return { action: "no-list" };
-  if (items[first].url === studioUrl && first === 0) return { action: "already-first", before: items };
   const at = items.findIndex((m) => m.type === "photo" && m.url === studioUrl);
-  if (at > 0) return { action: "reorder", before: items, items: [items[at], ...items.filter((_, k) => k !== at)] };
-  if (at === 0) return { action: "already-first", before: items };
-  return { action: "insert", before: items, items: [lazyPhotoItem(studioUrl, "app"), ...items] };
+  // Junid 5 Dec 14:54: the website shows the studio photo ONLY. The old photos stay in the app, POS, Jamie and the
+  // catalogue; they only leave the website listing (nothing is deleted from Storage).
+  // Only where the studio photo is NOT already the lead: older multi-photo listings are left alone (counted, not changed).
+  if (at === 0) return { action: "already-first", before: items, multi: items.length > 1 };
+  if (at > 0) return { action: "reorder", before: items, items: [items[at]] };
+  return { action: "insert", before: items, items: [lazyPhotoItem(studioUrl, "app")] };
 }
 export { photoUrlsOf, mediaPushSig };

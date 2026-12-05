@@ -18,14 +18,13 @@ const only = ONLY ? new Set(ONLY.split(",")) : null;
 const RB = join(homedir(), "brain/workers/S12-PHOTO/rollback");
 admin.initializeApp({ credential: admin.credential.applicationDefault(), databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
 const db = admin.database();
-const files = readdirSync(RB).filter((f) => /^website-\d/.test(f)).sort().reverse();
+const files = readdirSync(RB).filter((f) => /^website-(studio-only-)?2\d/.test(f)).sort((a, b) => a.replace(/^website-(studio-only-)?/, "").localeCompare(b.replace(/^website-(studio-only-)?/, ""))).reverse();
 if (APPLY) { try { writeFileSync(join(RB, ".website-lock"), String(process.pid), { flag: "wx" }); } catch { console.log("a website run is active - wait for it to finish, then rerun"); process.exit(1); } process.on("exit", () => { try { unlinkSync(join(RB, ".website-lock")); } catch {} }); }
 if (APPLY) await db.ref("config/photoMain/websiteOff").set(true);
 const offset = (await db.ref(".info/serverTimeOffset").once("value")).val() || 0;
 const done = new Set(); let ok = 0, skipped = 0;
 for (const f of files) for (const e of JSON.parse(readFileSync(join(RB, f), "utf8"))) {
-  if (done.has(e.pid) || (only && !only.has(e.pid))) continue;
-  done.add(e.pid);
+  if (only && !only.has(e.pid)) continue;   // newest file first; each step only applies while the list is still the one that file wrote
   if (!APPLY) { console.log("would restore", e.pid, f); continue; }
   let why = null;
   const res = await db.ref(`shopify_publish/${e.pid}`).transaction((cur) => {
