@@ -9,7 +9,9 @@
 //                 The phone made it before — and iPhones never could (Safari
 //                 cannot encode WebP), so every iPhone product had none. It is
 //                 now made in the cloud from the product's own photo when one
-//                 is missing. An existing thumbnail is never replaced.
+//                 is missing. An existing thumbnail is never replaced — so after
+//                 a studio photo is promoted the till keeps the old thumbnail,
+//                 exactly as before this function existed.
 //
 //   findSaveIssues  products made by the Add Product form in the last 48 hours
 //                 that are still missing a background step 30 minutes after
@@ -53,7 +55,7 @@ function thumbPlan(pid, photoUrl) {
   if (!PID_RE.test(String(pid || ""))) return { make: false, why: "not an uploaded product id" };
   const source = objectPathOf(photoUrl);
   if (!source) return { make: false, why: "photo is not in our storage" };
-  if (!source.startsWith(`products/${pid}/`)) return { make: false, why: "photo is not this product's" };
+  if (!source.startsWith(`products/${pid}/`) || /(^|\/)\.\.(\/|$)/.test(source) || source.includes("//")) return { make: false, why: "photo is not this product's" };
   const target = thumbPath(pid);
   if (source === target) return { make: false, why: "the photo is the thumbnail" };
   return { make: true, source, target };

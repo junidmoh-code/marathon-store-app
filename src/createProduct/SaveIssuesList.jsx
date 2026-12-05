@@ -4,17 +4,18 @@
 // never lost and never saved twice"). The product itself is saved and in the
 // catalogue; this says what is still missing and what to do. The list comes
 // from the productSaveIssues function (a keyed read of the last 48 hours),
-// asked when the Add Product screen opens and every 5 minutes while it is open.
+// asked when the Add Product screen opens and every 10 minutes while it is
+// open and in front (never while the app is hidden).
 import { memo, useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../firebase";
 
 const FONT = "'Inter', -apple-system, sans-serif";
-const REFRESH_MS = 5 * 60 * 1000;
+const REFRESH_MS = 10 * 60 * 1000;
 
 export function issueText(missing) {
   const parts = [];
-  if ((missing || []).includes("photo")) parts.push("no photo arrived — open it and add the photo (the phone that saved it may have been cleared)");
+  if ((missing || []).includes("photo")) parts.push("no photo arrived — search for it below and add the photo (the phone that saved it may have been cleared)");
   if ((missing || []).includes("barcode")) parts.push("no barcode — open it from Stock → Barcodes and print a label");
   return parts.join("; ");
 }
@@ -33,7 +34,7 @@ function SaveIssuesList({ onOpen = null }) {
       } catch { /* not deployed yet, no signal, no permission: show nothing, try again later */ }
     };
     load();
-    const t = setInterval(load, REFRESH_MS);
+    const t = setInterval(() => { if (typeof document === "undefined" || !document.hidden) load(); }, REFRESH_MS);
     return () => { alive = false; clearInterval(t); };
   }, []);
   if (!issues.length) return null;

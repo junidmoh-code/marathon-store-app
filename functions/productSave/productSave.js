@@ -14,23 +14,38 @@ if (!admin.apps.length) {
 }
 
 // The 300px WebP thumbnail, made in the cloud when the product has none.
-async function ensureThumb({ bucket, sharp }, pid, photoUrl) {
+async function ensureThumb({ bucket, sharp, newToken = () => require("node:crypto").randomUUID() }, pid, photoUrl) {
   const plan = core.thumbPlan(pid, photoUrl);
   if (!plan.make) return { made: false, why: plan.why };
   const target = bucket.file(plan.target);
   const [exists] = await target.exists();
   if (exists) return { made: false, why: "already has a thumbnail" };
   const [buf] = await bucket.file(plan.source).download();
-  const webp = await sharp(buf).rotate().resize({ width: core.THUMB_WIDTH, withoutEnlargement: true }).webp({ quality: core.THUMB_QUALITY }).toBuffer();
-  // Re-check: the phone may have written its own while this one was being made.
-  const [late] = await target.exists();
-  if (late) return { made: false, why: "the phone wrote one meanwhile" };
-  await target.save(webp, { resumable: false, metadata: { contentType: "image/webp", cacheControl: core.THUMB_CACHE_CONTROL, metadata: { kind: "thumb", by: "productThumbReady" } } });
+  // failOn none: a slightly truncated phone JPEG still gives a thumbnail (as meta-ready.cjs).
+  const webp = await sharp(buf, { failOn: "none" }).rotate().resize({ width: core.THUMB_WIDTH, withoutEnlargement: true }).webp({ quality: core.THUMB_QUALITY }).toBuffer();
+  try {
+    // ONLY IF STILL ABSENT (generation 0), atomically: the phone may write its
+    // own meanwhile, and its write always wins (Sonnet review, #1109).
+    await target.save(webp, {
+      resumable: false,
+      preconditionOpts: { ifGenerationMatch: 0 },
+      metadata: {
+        contentType: "image/webp", cacheControl: core.THUMB_CACHE_CONTROL,
+        // A download token, as the phone's uploadBytes gives its thumbnail, so
+        // a client getDownloadURL on this path works the same.
+        metadata: { kind: "thumb", by: "productThumbReady", firebaseStorageDownloadTokens: newToken() },
+      },
+    });
+  } catch (e) {
+    if (Number(e && (e.code || e.status)) === 412) return { made: false, why: "the phone wrote one meanwhile" };
+    throw e;
+  }
   return { made: true, bytes: webp.length };
 }
 
 const productThumbReady = onValueWritten(
-  { ref: "/products/{pid}/photoUrl", instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "512MiB", timeoutSeconds: 60, concurrency: 4, retry: false },
+  // maxInstances: a bulk photoUrl rewrite (a studio promotion run) must not fan out.
+  { ref: "/products/{pid}/photoUrl", instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "512MiB", timeoutSeconds: 60, concurrency: 4, maxInstances: 10, retry: false },
   async (event) => {
     const url = event.data.after.val();
     if (url == null) return;

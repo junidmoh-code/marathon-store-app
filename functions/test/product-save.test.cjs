@@ -16,6 +16,8 @@ test("thumbPlan: only this product's own stored photo, never the thumbnail itsel
   assert.equal(core.thumbPlan("p1796465633564", "https://cdn.shopify.com/x.jpg").make, false);
   assert.equal(core.thumbPlan("p1796465633564", `https://firebasestorage.googleapis.com/v0/b/other-bucket/o/products%2Fp1796465633564%2Fphoto.jpg`).make, false);
   assert.equal(core.thumbPlan("../x", URL_OF("products/../x/photo.jpg")).make, false);
+  assert.equal(core.thumbPlan("p1796465633564", URL_OF("products/p1796465633564/../p1/photo.jpg")).make, false);
+  assert.equal(core.thumbPlan("p1796465633564", URL_OF("products/p1796465633564//photo.jpg")).make, false);
   // a studio photo in the product's own folder is fine
   assert.equal(core.thumbPlan("p1796465633564", URL_OF("products/p1796465633564/studio/abc.jpg")).make, true);
 });
@@ -25,7 +27,10 @@ function fakeBucket(files) {
     file: (path) => ({
       exists: async () => [files.has(path)],
       download: async () => { if (!files.has(path)) throw new Error("no such object"); return [files.get(path).data]; },
-      save: async (data, opts) => { files.set(path, { data, opts }); },
+      save: async (data, opts) => {
+        if (opts && opts.preconditionOpts && opts.preconditionOpts.ifGenerationMatch === 0 && files.has(path)) throw Object.assign(new Error("precondition"), { code: 412 });
+        files.set(path, { data, opts });
+      },
     }),
   };
 }
@@ -42,6 +47,27 @@ test("ensureThumb: makes a 300-wide WebP when there is none", async () => {
   assert.equal(meta.height, 400);                 // height follows, like cwebp -resize 300 0
   assert.equal(t.opts.metadata.contentType, "image/webp");
   assert.equal(t.opts.metadata.cacheControl, core.THUMB_CACHE_CONTROL);
+  assert.ok(t.opts.metadata.metadata.firebaseStorageDownloadTokens);
+  assert.deepEqual(t.opts.preconditionOpts, { ifGenerationMatch: 0 });
+});
+
+test("ensureThumb: the phone's thumbnail landing mid-make wins (atomic only-if-absent)", async () => {
+  const jpg = await sharp({ create: { width: 600, height: 800, channels: 3, background: "#336699" } }).jpeg().toBuffer();
+  const files = new Map([["products/p1796465633564/photo.jpg", { data: jpg }]]);
+  const bucket = fakeBucket(files);
+  const realFile = bucket.file;
+  let checks = 0;
+  bucket.file = (path) => {
+    const f = realFile(path);
+    if (path.endsWith("thumb_300.webp")) {
+      const ex = f.exists;
+      f.exists = async () => { const r = await ex(); if (++checks === 1) files.set(path, { data: Buffer.from("phone") }); return r; };
+    }
+    return f;
+  };
+  const out = await _ensureThumb({ bucket, sharp }, "p1796465633564", URL_OF("products/p1796465633564/photo.jpg"));
+  assert.equal(out.made, false);
+  assert.equal(String(files.get("products/p1796465633564/thumb_300.webp").data), "phone");
 });
 
 test("ensureThumb: never replaces a thumbnail that exists; never upscales", async () => {
