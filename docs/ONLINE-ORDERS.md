@@ -7,6 +7,10 @@ ONE POS sale. This file is the data contract both repos build against
 
 ## The one rule
 
+**Changed by Junid, 5 Dec 2026 — see "Reserved for online" below:** a unit SENT for an order (line `handed`)
+leaves its shelf's count at once; the Pack then deducts nothing more for it. What follows describes the hold and
+the Pack as before.
+
 **Stock deducts only when the packer confirms Packed.** Order arrival creates a
 RESERVATION (a hold row), which is not a stock movement. Picks and display
 entries move nothing. A Shopify webhook never deducts anything (there is no
@@ -758,3 +762,45 @@ optional tracking-number field.
   lettered keys (Pine's `P001`, a Pine refill cart `RP001-…`); they are dropped
   client-side, so they cost a download. None exist today (census 2026-10-21:
   565 numeric, 2,531 `R###-…`).
+
+
+## Reserved for online (Junid, 5 Dec 2026)
+
+Why, in Junid's words: "Kids SB Dunk, policy keeps 3 pairs per size at the hub. A website order takes 3 pairs ...
+they sit in the online / packing area but still count as on hand at Hub 2, so staff see none, and the refill scan
+raises nothing because it thinks the hub holds 3." Refill policies, targets and the scan are untouched: the scan
+simply reads the true shelf count.
+
+| Moment | What happens | Ledger (`/stock_movements`, cell `lastType` "adjustment") |
+|---|---|---|
+| line becomes `handed` (hub Mark as Sent, shop Handed over, Central Found) | the unit leaves that cell at once | `online_reserve` −qty `from` the cell, id `online_reserve_{orderId}_{i}_g{gen}` |
+| the order is packed with the line in its sale | finished: a sale. The POS pack line carries `onlineReserved: { gen }` and writes NO `sold` for it | none (a till that has not reloaded did write `sold`: `online_reserve_net` +what that row took, id `online_reserve_net_{orderId}_{i}_g{gen}`) |
+| line or order cancelled, credited (`resolved`), re-routed, swapped, rung by hand | back to the cell it came from | `online_reserve_return` +qty `to` the cell, id `online_reserve_return_{orderId}_{i}_g{gen}` |
+| packer marks the handed unit Damaged / Not here (POS `onlineLineUnavailable`) | its own movements write it off the source; that is given back so it leaves once | `online_reserve_net` +what those rows took |
+| 7 days out, neither shipped nor cancelled | **nothing moves** (no auto-return); listed for a person | — |
+
+Every row carries `actor: "system:online-reserve"`, `link.orderId` and `onlineReserve { orderId, line, kind, gen }`.
+Not enough on the cell's books (two orders for the last pair, a count already wrong): nothing is deducted, the record
+says `short`, and the Pack deducts that unit as it always did (never retried for the same hand-over).
+
+Nodes (server-only, Admin SDK; no client rule):
+
+- `/online_reserved/{orderId}/{lineIndex}` = `{ pid, size, sizeKey, loc, qty, gen, handKey, title, ref, state, at, mvId,
+  endedAt?, endKind?, endWhy?, endMv?, netQty?, saleId? }`; `state` `out` (off the shelf, not shipped) · `sold` ·
+  `returned` · `short`.
+- `/online_reserved_open/{orderId}` = `{ at, n, wait? }` — orders with a unit out.
+- `/online_reserved_overdue` = `{ at, n, items }` — out more than 7 days (refreshed hourly; Jamie's evening report lists it).
+- `/online_orders/{orderId}/reserveOut/{i}` = `{ pid, sizeKey, loc, qty, gen, at }` — present while the unit is out; read by
+  the POS Pack and by `holdRowsFor`.
+- Hold rows gain `out`: units of the row already off their shelf. They are not in `locs` (the walk-in guard, the router
+  and Jamie count `locs` at a shelf); `qty` still includes them (Shopify still commits them), and the website push adds
+  `out` back to the pool (`inventorySync.mjs withoutForeignHolds`), so the website shows the same number as before.
+
+**On hand** after this change = `/stock/{loc}/{pid}/{size}.qty`, as always. It no longer includes units sent for a website
+order; nothing needs to be subtracted from it.
+
+Functions (`functions/onlineReserve/`): `onlineReserveLine` (a line's `source/status` to or from `handed`),
+`onlineReserveOrder` (the order's `status`), `onlineReserveSweep` (every 5 min for orders waiting on a stock row; at :50
+each hour every open order, before the refill scan, and the overdue list). One order is worked by one invocation at a
+time (60 s lease at `/online_reserved_lock/{orderId}`). Switch: `/config/onlineOrders/reserveOnSent = { on: true }`; off
+stops new reservations only — open ones still finish.
