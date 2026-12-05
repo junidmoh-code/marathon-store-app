@@ -20,7 +20,7 @@ const done = (tx) => new Promise((resolve, reject) => {
   tx.onabort = () => reject(tx.error || new Error("IndexedDB write aborted"));
 });
 // What is written: the draft without its in-memory flags.
-const row = ({ sending, unsaved, ...d }) => { void sending; void unsaved; return d; };
+const row = ({ sending, unsaved, onDisk, ...d }) => { void sending; void unsaved; void onDisk; return d; };
 
 export function createDraftStore(idb = typeof indexedDB !== "undefined" ? indexedDB : null) {
   let dbp = null;
