@@ -69,9 +69,10 @@ const DAY = 864e5;
 // A Hub 3 send claim (hub3PullSend) younger than this is live; older is abandoned.
 const CLAIM_MS = 2 * 60e3;
 const claimLive = (r, nowMs) => !!(r && r.hub3Sending && nowMs - tsMs(r.hub3Sending.at) < CLAIM_MS);
-// Central → hub request outcomes that are NOT demand: the cell was already
-// covered, or the product is not kept there.
-const NOT_DEMAND = new Set(["no_longer_needed", "already_in_stock", "never_kept_here", "shop_hub_present", "order_lost", "not_scan_source", "seated_at_other_marathon_hub"]);
+// Central → hub request outcomes that ARE demand (an allowlist): a person at
+// Central refused it (cancelled with no reason — handled inline), or the engine
+// withdrew it because Central had none to give.
+const CENTRAL_SHORT = new Set(["awaiting_upstream", "unfillable", "first_batch_central_declined"]);
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : Number.isFinite(Number(v)) ? Number(v) : 0);
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -234,7 +235,8 @@ function planHub3Pull(snapshot) {
       if (src !== "central") continue;
       if (tsMs(r.createdAt) < demandFrom && tsMs(r.resolvedAt) < demandFrom) continue;
       if (r.status === "open") return "waiting_on_central";
-      if (r.status === "cancelled" && !NOT_DEMAND.has(r.cancelReason || "")) return r.cancelReason ? `central_${r.cancelReason}` : "central_rejected";
+      if (r.status === "cancelled" && !r.cancelReason) return "central_rejected";          // a person at Central said no
+      if (r.status === "cancelled" && CENTRAL_SHORT.has(r.cancelReason)) return `central_${r.cancelReason}`;
     }
     return null;
   };

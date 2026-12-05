@@ -283,3 +283,12 @@ test("step 1 only toward Marathon demand: no hub sale of the product in demandDa
   const q = hp.planHub3Pull({ nowMs: NOW, config: CFG, products: { p1: SNK }, candidates: [cand()], stock: { hub3: { p1: { 8: cell(3) } } }, refillRequests: rej });
   assert.deepEqual([q.intents[0].step, q.intents[0].evidence], [1, "central_rejected"]);
 });
+
+test("Central-ask demand is an allowlist: a refusal or 'Central had none' counts, a housekeeping cancel does not", () => {
+  const row = (cancelReason) => ({ r1: { requestingLocation: "hub1", productId: "p1", size: "8", status: "cancelled", ...(cancelReason ? { cancelReason } : {}), createdAt: iso(NOW - 2 * DAY), createdFrom: { engine: true, source: "central" } } });
+  const run = (rr) => hp.planHub3Pull({ nowMs: NOW, config: CFG, products: { p1: SNK }, candidates: [cand()], stock: { hub3: { p1: { 8: cell(3) } } }, refillRequests: rr }).intents.length;
+  assert.equal(run(row(null)), 1);
+  assert.equal(run(row("awaiting_upstream")), 1);
+  assert.equal(run(row("unfillable")), 1);
+  for (const r of ["solve_undone", "first_batch_path_off", "first_batch_hub2_present", "no_longer_needed", "already_in_stock"]) assert.equal(run(row(r)), 0, r);
+});
