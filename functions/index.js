@@ -7133,3 +7133,17 @@ exports.houseStyles = require("./houseStyles/houseStyles.js").houseStyles;
 // and docs/security/2026-11-audit.md.
 //   firebase deploy --only functions:syncStaffClaim --project marathon-club
 exports.syncStaffClaim = require("./security/staffClaim.js").syncStaffClaim;
+
+// ─── RESERVED FOR ONLINE (Junid, 5 Dec 2026 — S22-RESERVE) ───────────────────
+// A website unit marked sent leaves its shelf's count at once (so the refill scan
+// sees the shortfall); it is finished when the order ships and goes back only on a
+// cancellation. functions/onlineReserve/index.cjs, docs/ONLINE-ORDERS.md.
+// Deploy scoped:
+//   firebase deploy --only functions:onlineReserveLine,functions:onlineReserveOrder,functions:onlineReserveSweep,functions:onlineReservePackRelease
+{
+  const onlineReserve = require("./onlineReserve/index.cjs");
+  exports.onlineReserveLine = onlineReserve.onlineReserveLine;
+  exports.onlineReserveOrder = onlineReserve.onlineReserveOrder;
+  exports.onlineReserveSweep = onlineReserve.onlineReserveSweep;
+  exports.onlineReservePackRelease = onlineReserve.onlineReservePackRelease;
+}

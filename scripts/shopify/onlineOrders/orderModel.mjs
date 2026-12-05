@@ -236,7 +236,13 @@ export function holdRowsFor(order) {
   // A return-only collection (store credit / refund instead of a replacement) holds nothing: its line is the item
   // coming BACK, not a unit on a shelf (src/utils/onlineOrders.js isReturnOnlyOrder).
   if (isReturnOnlyOrder(order)) return rows;
-  for (const line of linesOf(order)) {
+  // RESERVED FOR ONLINE (Junid, 5 Dec 2026 — functions/lib/online-reserve.cjs): a unit SENT for the order has already
+  // left its shelf's count (an `online_reserve` movement). It is still this customer's — the row's `qty` keeps it, so
+  // the website push nets it against Shopify's committed as before — but no shelf holds it: it is `out`, not in
+  // `locs` (the walk-in guard, the router and Jamie count locs at a shelf), and the push adds `out` back to the pool
+  // (inventorySync.mjs withoutForeignHolds). The function mirrors each such unit at order.reserveOut[i].
+  const outAt = reserveOutMap(order);
+  for (const [li, line] of linesWithIndex(order)) {
     if (!line?.pid || !line.sizeKey) continue;
     if (isReturnOnlyLine(line)) continue;
     // A RE-SENT item (a second parcel, `reship`) was sold and deducted by an earlier pack sale: it is in the packer's
@@ -257,10 +263,29 @@ export function holdRowsFor(order) {
     // must subtract THIS hold outright (inventorySync.mjs onlineHoldAdjustment).
     if (order.shopifyFulfilledAt) row.released = (row.released || 0) + q;
     const loc = line.source?.locationId;
-    if (loc) row.locs[loc] = (row.locs[loc] || 0) + q;
+    const out = outAt.get(li);
+    const taken = out && out.pid === line.pid && out.sizeKey === line.sizeKey && out.loc === loc ? Math.min(q, Number(out.qty) || 0) : 0;
+    if (taken > 0) row.out = (row.out || 0) + taken;
+    if (loc && q - taken > 0) row.locs[loc] = (row.locs[loc] || 0) + (q - taken);
   }
   for (const row of Object.values(rows)) if (!Object.keys(row.locs).length) delete row.locs;
   return rows;
+}
+
+/** order.reserveOut → Map(lineIndex → { pid, sizeKey, loc, qty }). */
+function reserveOutMap(order) {
+  const m = new Map();
+  const ro = order?.reserveOut;
+  const entries = Array.isArray(ro) ? ro.map((v, i) => [i, v]) : Object.entries(ro && typeof ro === "object" ? ro : {});
+  for (const [k, v] of entries) if (v && typeof v === "object" && Number.isInteger(Number(k))) m.set(Number(k), v);
+  return m;
+}
+/** [index, line] for every line, keeping the order's own indexes (an array or an index-keyed object). */
+function linesWithIndex(order) {
+  const ls = order?.lines;
+  if (Array.isArray(ls)) return ls.map((l, i) => [i, l]).filter(([, l]) => l);
+  if (ls && typeof ls === "object") return Object.entries(ls).filter(([k, l]) => l && Number.isInteger(Number(k))).map(([k, l]) => [Number(k), l]);
+  return [];
 }
 
 /** Same hold? (`at` is bookkeeping, not part of the hold.) */
@@ -268,7 +293,8 @@ export function sameHold(a, b) {
   if (!a || !b) return !a && !b;
   const locs = (r) => JSON.stringify(Object.entries(r.locs || {}).sort());
   return Number(a.qty) === Number(b.qty) && a.ref === b.ref && locs(a) === locs(b)
-    && (Number(a.released) || 0) === (Number(b.released) || 0);
+    && (Number(a.released) || 0) === (Number(b.released) || 0)
+    && (Number(a.out) || 0) === (Number(b.out) || 0);
 }
 
 // ── Feed entries ─────────────────────────────────────────────────────────────
