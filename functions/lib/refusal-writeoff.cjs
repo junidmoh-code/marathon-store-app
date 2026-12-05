@@ -281,12 +281,40 @@ function planRefusalWriteoffs(snapshot) {
 
   for (const [key, g] of groups) {
     const { loc, pid, cellKey } = g;
-    if (!products?.[pid]) {   // a deleted product has nothing to erase — say so
-      if (g.events.length >= MIN_DISTINCT_DAYS) out.deferred.push({ id: null, loc, pid, size: g.size, cellKey, reason: "product_deleted" });
-      continue;
-    }
     const through = num(cursors?.[loc]?.[pid]?.[cellKey]?.throughMs);
     const evs = g.events.filter((e) => e.ts > through).sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
+    if (!products?.[pid]) {   // a deleted product has nothing to erase — say so (only when it would have qualified)
+      let r = [];
+      for (const e of evs) { if (e.fulfilled) r = []; else r.push(e); }
+      if (countRejects(r) >= MIN_REJECTS) out.deferred.push({ id: null, loc, pid, size: g.size, cellKey, reason: "product_deleted" });
+      continue;
+    }
+
+    // ORPHAN REPAIR (architect review, #1098): a write-off whose ledger row
+    // landed but whose record and cursor did not (the scan died between the
+    // two writes), and the cell has MOVED since (so cell.mv no longer names
+    // it and that movement resets the run below). Finish it by the same id:
+    // the writer answers idempotently from the ledger (no second debit) and
+    // the record, cursor, digest entry and streak clearing are written.
+    let repaired = false;
+    for (const orphan of ledgerFor(loc, pid, cellKey)) {
+      if (orphan.type !== MOVEMENT_TYPE || orphan.from !== loc || !Array.isArray(orphan.writeoff?.refusalIds) || !orphan.writeoff.refusalIds.length) continue;
+      const runEvs = orphan.writeoff.refusalIds.map((rid) => g.events.find((e) => e.id === rid && !e.fulfilled)).filter(Boolean).sort((a, b) => a.ts - b.ts);
+      const lastEv = runEvs[runEvs.length - 1];
+      if (lastEv && lastEv.ts > through) {
+        out.writeoffs.push({
+          id: writeoffId(loc, pid, cellKey, lastEv.ts), loc, pid, size: g.size, cellKey, repair: true,
+          qty: Math.max(num(Number(orphan.qty)), 1), paperQty: null, protectedQty: null, preRefusalQty: null,
+          firstRefusalMs: runEvs[0].ts, lastRefusalMs: lastEv.ts, days: [...new Set(runEvs.map((e) => sastDay(e.ts)))],
+          rejectTimesMs: rejectTimes(runEvs),
+          refusals: runEvs.map((e) => ({ rrId: e.id, atMs: e.ts, day: sastDay(e.ts), dest: e.dest, byUid: e.byUid, byDeviceId: e.byDeviceId || null, byRole: e.byRole, byLoc: e.byLoc })),
+          lastRefillId: lastEv.id,
+        });
+        repaired = true;
+        break;
+      }
+    }
+    if (repaired) continue;
     // The run = rejects after the last stock movement (or send).
     let run = [];
     for (const e of evs) { if (e.fulfilled) run = []; else run.push(e); }

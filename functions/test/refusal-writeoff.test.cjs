@@ -215,6 +215,26 @@ test("a scan that dies after the cell but before the record is repaired next sca
   assert.ok(await read(db, `refill_engine/refusalWriteoffs/${plan.writeoffs[0].id}`));
 });
 
+test("a half-applied write-off whose cell then MOVED is still finished next scan — record and cursor, no second debit (architect, #1098)", async () => {
+  const db = world();
+  const snapshot1 = { nowMs: NOW, config: CONFIG, products: PRODUCTS, stock: structuredClone(db.state.root.stock), refillRequests: RR(), movements: [], rejectStreak: STREAK(), cursors: {}, windowStartMs: WINDOW_START };
+  const plan = planRefusalWriteoffs(snapshot1);
+  await applyRefusalWriteoffs({ db, writeoffs: plan.writeoffs, snapshot: snapshot1, update: async () => false, nowMs: NOW, runId: "r1" });
+  assert.equal(await read(db, "refill_engine/refusalWriteoffCursor"), null);
+  // 2 arrive before the next scan: the cell moves on (mv changes).
+  await db.ref(`stock/hub2/${PID}/M`).update({ qty: 2, mv: "arr", updatedAt: "2026-09-23T13:10:00.000Z" });
+  await db.ref("stock_movements/arr").set({ type: "transfer_in", productId: PID, size: "M", qty: 2, from: "central", to: "hub2", ts: "2026-09-23T13:10:00.000Z" });
+  const { plan: p2, res } = await scan(db, { now: NOW + 3600e3 });
+  assert.equal(p2.writeoffs.length, 1);
+  assert.equal(p2.writeoffs[0].repair, true);
+  assert.equal(p2.writeoffs[0].id, plan.writeoffs[0].id);
+  assert.equal(res.units, 0, "a repair debits nothing");
+  assert.equal((await read(db, `stock/hub2/${PID}/M`)).qty, 2, "the 2 that arrived stay");
+  assert.ok(await read(db, `refill_engine/refusalWriteoffs/${plan.writeoffs[0].id}`));
+  assert.ok(await read(db, `refill_engine/refusalWriteoffCursor/hub2/${PID}/M`));
+  assert.equal((await scan(db, { now: NOW + 7200e3 })).plan.writeoffs.length, 0, "and then nothing more");
+});
+
 test("a delivery AFTER the rejects is a stock movement: the count resets and nothing is erased (Junid, 5 Dec 2026)", async () => {
   const stock = STOCK();
   stock.hub2[PID].M = cell(5, { updatedAt: "2026-09-23T13:00:00.000Z" });
