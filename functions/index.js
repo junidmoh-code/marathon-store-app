@@ -7051,6 +7051,10 @@ exports.insightsRollupSweep = onSchedule(
   // The photo stage pipeline's sheet (2 Dec 2026): is Photoroom connected, and this person's last toggles and order.
   //   firebase deploy --only functions:newArrivalsStages
   exports.newArrivalsStages = require("./newArrivals/stagesConfig.js").newArrivalsStages;
+  // Every receive at Central lists its product in New Arrivals / Black Friday (Junid, 5 Dec 2026).
+  // It only lists: no request, policy, stock, photo or post. Window: settings/restockWindowDays.
+  //   firebase deploy --only functions:newArrivalsOnReceive
+  exports.newArrivalsOnReceive = require("./newArrivals/receive.js").newArrivalsOnReceive;
 }
 
 // ─── BLACK FRIDAY 2026 — Junid's approve card (the Mac mini posts) ──────────

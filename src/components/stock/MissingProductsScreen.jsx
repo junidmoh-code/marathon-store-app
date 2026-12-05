@@ -54,7 +54,9 @@ import { useProductSolve } from "./NetworkTransfer";
 import { useSneakerRequest } from "./MissingFootwear";
 import { shopDestinations, shopsAreExclusive, destinationProblem } from "./divisionDestinations";
 import { otherMarathonHub, marathonHubSeated, marathonSolveRefusal, SEATS_PATH, DIVISION_SHOPS } from "./concreteDivision";
-import { undoSneakerRequest, shopOwnersNow } from "./missingActions";
+import { undoSneakerRequest, shopOwnersNow, hideProduct, unhideProduct } from "./missingActions";
+import { useRestocks } from "./useRestocks";
+import { restockFirst, isHiddenRow, restockLine } from "./restockCore";
 import { withDivisionMarks, listedForDivision, divisionTargetOf, divisionAllowed, markDivision, undoDivision, clearDivision, restoreMarks, liveMarksOf, CONCRETE_INDEX_PATH, MARATHON_INDEX_PATH } from "./divisionMark";
 import { ref, update, get, query, orderByChild, equalTo, runTransaction } from "firebase/database";
 import { database, auth } from "../../firebase";
@@ -138,6 +140,8 @@ export default function MissingProductsScreen({ products: rawProducts = [], onEx
   const allStockLive = useStockCells();
   const targetsState = useStockTargetsState();
   const hiddenMap = useHiddenMissingProducts();
+  // RESTOCKS AT THE TOP (Junid, 5 Dec 2026): products received again at Central in the window.
+  const restocks = useRestocks();
   const reqState = usePathState("refill_requests");
   // WHO OWNS A PINE / CONCRETE PRODUCT includes where it is SEATED (Junid, 22
   // Nov 2026). The two shops' seat nodes only — never the whole seats tree.
@@ -230,10 +234,11 @@ export default function MissingProductsScreen({ products: rawProducts = [], onEx
     const out = {};
     for (const sec of divisions) {
       const w = walked[sec];
-      out[sec] = { clothing: openingOrder(w.all), sneakers: openingOrder(partitionQueued(w.sneakers, requests, w.hubs).todo) };
+      // A product received again comes first, newest receive first (restockCore.js); the rest as always.
+      out[sec] = { clothing: restockFirst(openingOrder(w.all), restocks.map), sneakers: restockFirst(openingOrder(partitionQueued(w.sneakers, requests, w.hubs).todo), restocks.map) };
     }
     return out;
-  }, [divisions, walked, requests]);
+  }, [divisions, walked, requests, restocks.map]);
 
   // Per division, as the Solve hooks expect it (see Engines below).
   const [resolving, setResolving] = useState({});
@@ -258,7 +263,7 @@ export default function MissingProductsScreen({ products: rawProducts = [], onEx
           another division's Solve state, and never remounts the list. */}
       {divisions.map((sec) => <Engine key={sec} section={sec} shared={shared} box={apisBox} report={report} />)}
       <Body apis={apisBox.current} flags={flags} divisions={divisions} network={network} products={products} allStock={allStock} targets={targetsState}
-        hiddenMap={hiddenMap} requests={requests} requestsSettled={reqState.settled && seatsSettled && marksSettled} requestsError={!!reqState.error || seatsError || marksError} seats={seats} cfg={cfg} cfgSettled={cfgState.settled}
+        hiddenMap={hiddenMap} restocks={restocks} requests={requests} requestsSettled={reqState.settled && seatsSettled && marksSettled} requestsError={!!reqState.error || seatsError || marksError} seats={seats} cfg={cfg} cfgSettled={cfgState.settled}
         heldLines={heldLines} stockReady={stockReady} walked={walked} cards={cards} central={CENTRAL} onExit={onExit} onOpenEnginePolicy={onOpenEnginePolicy}
         liveFix={liveFix} setLiveFix={setLiveFix} allStockFeed={allStockLive} requestsFeed={requestsLive} />
     </>
@@ -285,7 +290,7 @@ function Engine({ section, shared, box, report }) {
   return null;
 }
 
-function Body({ apis, flags, divisions, network, products, allStock, targets, hiddenMap, requests, requestsSettled, requestsError, seats, cfg, cfgSettled, heldLines, stockReady, walked, cards, central, onExit, onOpenEnginePolicy, liveFix = NONE, setLiveFix = NOOP, allStockFeed = null, requestsFeed = null }) {
+function Body({ apis, flags, divisions, network, products, allStock, targets, hiddenMap, restocks = { map: new Map(), settled: true }, requests, requestsSettled, requestsError, seats, cfg, cfgSettled, heldLines, stockReady, walked, cards, central, onExit, onOpenEnginePolicy, liveFix = NONE, setLiveFix = NOOP, allStockFeed = null, requestsFeed = null }) {
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const [pick, setPick] = useState(null);
   // THE DIVISION THIS PERSON OPENS ON (Junid, 24 Nov 2026): their own
@@ -323,7 +328,12 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   const ctx = useRef(null);
   // Where each product has ANY open request (fully sent or not): ownership.
   const openAt = useMemo(() => openLocationsByProduct(requests), [requests]);
-  ctx.current = { byId, allStock, targets: targets.value, reqByPid, openAt, cfg, network, central, label, seats, requests, liveFix, allStockFeed: allStockFeed || allStock, requestsFeed: requestsFeed || requests };
+  ctx.current = { byId, allStock, targets: targets.value, reqByPid, openAt, cfg, network, central, label, seats, requests, liveFix, allStockFeed: allStockFeed || allStock, requestsFeed: requestsFeed || requests, restocks: restocks.map };
+  // A row of a product received again is marked, with what Central holds now (restockCore.js).
+  const markRestock = (row) => {
+    const rec = row && ctx.current.restocks.get(row.pid);
+    return rec ? { ...row, restock: rec, restockText: restockLine(rec, ctx.current.allStock?.[ctx.current.central]?.[row.pid]) } : row;
+  };
   const buckets = useMemo(() => divisions.flatMap((sec) => [
     {
       id: bucketId(sec, "sneakers"), cards: cards[sec].sneakers,
@@ -349,7 +359,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
         // is "Not listed", never a card whose only control is the division button.
         const row = d.row && d.row.dests.length ? d.row : null;
         noteWhy(bucketId(sec, "sneakers"), card.pid, row ? null : d.why || "unknown");
-        return row;
+        return markRestock(row);
       },
     },
     {
@@ -369,7 +379,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
         });
         const row = d.row && d.row.dests.length ? d.row : null;
         noteWhy(bucketId(sec, "clothing"), card.pid, row ? null : d.why || "unknown");
-        return row;
+        return markRestock(row);
       },
     },
   ]), [divisions, cards]);
@@ -377,9 +387,10 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   const enginesReady = divisions.every((s) => flags[s]?.ready && apis[s]);
   // An UNREADABLE request queue is not an empty one: nothing would look
   // promised, so no list is built — the screen says so and offers a Retry.
-  const ready = stockReady && requestsSettled && !requestsError && cfgSettled && targets.settled && enginesReady;
+  // (the restock records too: a list frozen before they arrive would put the restocks at its end)
+  const ready = stockReady && requestsSettled && !requestsError && cfgSettled && targets.settled && enginesReady && restocks.settled;
   // Anything a plan reads. A new identity means "work the rows out again".
-  const version = useMemo(() => ({}), [buckets, allStock, requests, cfg, targets.value, heldLines, products, network, canAct, seats, liveFix]);
+  const version = useMemo(() => ({}), [buckets, allStock, requests, cfg, targets.value, heldLines, products, network, canAct, seats, liveFix, restocks.map]);
   // The products whose own figures just moved: rebuilt at once (useSlicedRows `hot`).
   const prevSig = useRef(null);
   const hot = useMemo(() => {
@@ -405,7 +416,8 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   const latestPicks = useRef(picks); latestPicks.current = picks;
   const latestRows = useRef(new Map());
   const inFlight = useRef(new Set());
-  const listedOf = (id) => sliced.rows[id].filter((r) => !(hiddenMap && hiddenMap[r.pid]) && !gone[r.key]);
+  // A Hide made before a restock's receive no longer hides it (restockCore.isHiddenRow).
+  const listedOf = (id) => sliced.rows[id].filter((r) => !isHiddenRow(hiddenMap, r.pid, r.restock) && !gone[r.key]);
   const countOf = (sec) => (KINDS.every(([k]) => sliced.complete[bucketId(sec, k)])
     ? KINDS.reduce((t, [k]) => t + listedOf(bucketId(sec, k)).length, 0) : null);
 
@@ -427,7 +439,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     const whyByPid = new Map();
     for (const [k] of KINDS) {
       const id = bucketId(sec, k);
-      for (const r of sliced.rows[id] || []) if (!(hiddenMap && hiddenMap[r.pid])) listedPids.add(r.pid);
+      for (const r of sliced.rows[id] || []) if (!isHiddenRow(hiddenMap, r.pid, r.restock)) listedPids.add(r.pid);
       const w = whyRef.current[id];
       if (w) for (const c of cards[sec]?.[k] || []) if (w.has(c.pid) && !whyByPid.has(c.pid)) whyByPid.set(c.pid, w.get(c.pid));
     }
@@ -782,6 +794,26 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   };
   const onNotListed = useCallback((action, row) => act.current.notListed(action, row), []);
   const nlCan = useMemo(() => ({ unhide: canMark || permRecord?.stockRole === "store" || permRecord?.stockRole === "warehouse", unmark: canMark, policy: !!onOpenEnginePolicy }), [canMark, permRecord?.stockRole, onOpenEnginePolicy]);
+  // HIDE A RESTOCK (Junid, 5 Dec 2026): the same hide entry as ever (missingActions.hideProduct); it
+  // holds until the product's next receive. Undo takes it back.
+  act.current.hide = async (row) => {
+    if (!row?.restock || inFlight.current.has(row.pid) || gone[row.key]) return;
+    inFlight.current.add(row.pid);
+    setBusy((b) => ({ ...b, [row.key]: "hide" }));
+    const res = await hideProduct(row.pid);
+    inFlight.current.delete(row.pid);
+    setBusy((b) => { const n = { ...b }; delete n[row.key]; return n; });
+    if (!res.ok) { say({ ok: false, text: res.msg }); return; }
+    setGone((g) => ({ ...g, [row.key]: true }));
+    say({
+      ok: true, text: "Hidden until it is received again",
+      undo: async function undoHide() {
+        const r = await unhideProduct(row.pid);
+        if (r.ok) { back(row.key); say({ ok: true, text: "Back on the list" }); } else say({ ok: false, text: r.msg, undo: undoHide });
+      },
+    });
+  };
+  const onHide = useCallback((row) => act.current.hide(row), []);
   const onPick = useCallback((row, dest) => act.current.pick(row, dest), []);
   const onSolve = useCallback((row) => act.current.solve(row), []);
   const onDivision = useCallback((row) => act.current.division(row), []);
@@ -913,7 +945,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
                     <Slot leaving={d.leaving} entering={d.entering} data-slot={d.key}>
                       <MissingRow row={d.row} product={byId.get(d.row.pid)} twinProduct={d.row.twin ? byId.get(d.row.twin) : null}
                         selected={d.leaving ? NO_PICK : chosen(d.row)} busy={!!busy[d.key]} canAct={canAct} onPick={onPick} onSolve={onSolve} onPhoto={onPhoto}
-                        divisionLabel={divisionLabelFor(d.row)} onDivision={onDivision} />
+                        divisionLabel={divisionLabelFor(d.row)} onDivision={onDivision} onHide={canAct && d.row.restock ? onHide : null} />
                     </Slot>
                   </React.Fragment>
                 ))}
