@@ -50,7 +50,7 @@ export function classify(p, firstArrival) {
     ? { scope: "jersey_new", move: true } : { scope: "jersey_old", move: false, firstArrival: firstArrival || null });
   if (tsKey && tsSub) {
     if (/jersey/i.test(name)) return jerseyRule();
-    if (/\bbelt\b|\bvest\b|hoodie|sweat|track|short|pant|jean|\bcap\b|beanie|jacket|dress|\bset\b|sneaker|shoe|\bbag\b|sock/i.test(name)) return { scope: "unclear", move: false, why: "filed as t-shirt but the name says otherwise" };
+    if (/\bbelt\b|\bvest\b|hoodie|sweatshirt|tracksuit|\bshorts\b|\bpants?\b|jean|\bcap\b|beanie|jacket|dress|\bset\b|sneaker|shoe|\bbag\b|sock/i.test(name)) return { scope: "unclear", move: false, why: "filed as t-shirt but the name says otherwise" };
     return { scope: ck === "golf-t-shirts" ? "golf_polo" : "t_shirt", move: true };
   }
   if (ck === "soccer-jerseys" && jerseySub) return jerseyRule();
@@ -83,7 +83,7 @@ async function plan(out) {
       const held = Object.entries(holds[sizeKey] || {}).filter(([, r]) => r && r.locs && Number(r.locs[FROM]) > 0).map(([orderId, r]) => ({ orderId, ref: r.ref || null, qty: Number(r.locs[FROM]) }));
       const sizes = Array.isArray(p.sizes) ? p.sizes : (p.sizes && typeof p.sizes === "object" ? Object.values(p.sizes) : []);
       const size = sizes.map((x) => (x && typeof x === "object" ? x.size ?? x.label : x)).find((x) => x != null && stockCellKey(String(x)) === sizeKey)
-        ?? (sizeKey === "_" ? "" : String(sizeKey).replace(/_/g, " "));
+        ?? (sizeKey === "_" ? "Free Size" : String(sizeKey).replace(/_/g, " "));
       const heldQty = held.reduce((n, h) => n + h.qty, 0);
       const peCell = await val(`stock/${TO}/${pid}/${sizeKey}`);
       if (peCell && Number(peCell.qty) < 0) negPe.push({ pid, sizeKey, peQty: Number(peCell.qty) });
