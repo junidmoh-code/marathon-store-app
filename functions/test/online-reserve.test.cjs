@@ -386,3 +386,44 @@ test("Put back that MOVED the piece from its shelf (transfer): the return still 
   await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 60e3 }));
   assert.equal(cell(db), 2, "3 − the piece now at Marathon PE");
 });
+
+test("pack release refused for an order cancelled since the till read it: the POS stops, no sale", async () => {
+  const db = world({ lines: [dunk({ source: handed() })] });
+  await syncOrderReserve(db, "o1", deps());
+  await db.ref().update({ "online_orders/o1/packClaim": { saleId: "S1", by: "u", at: T0 }, "online_orders/o1/status": "cancelled" });
+  const r = await releaseForPack(db, "o1", "S1", deps({ waitMs: 0 }));
+  assert.equal(r.error, "order-cancelled");
+});
+
+test("packed but its sold row is not in yet: a released unit stays on the books until the row lands, then finishes", async () => {
+  const db = world({ lines: [dunk({ source: handed() })] });
+  await syncOrderReserve(db, "o1", deps());
+  await db.ref("online_orders/o1/packClaim").set({ saleId: "S2", by: "u", at: T0 });
+  await releaseForPack(db, "o1", "S2", deps({ waitMs: 0 }));
+  await db.ref().update({ "online_orders/o1/status": "packed", "online_orders/o1/packedLines": { 0: true }, "online_orders/o1/pack": { saleId: "S2", by: "u", at: T0 },
+    "pos/sales/S2/lineItems/L1": { productId: "dunk", size: "11C", qty: 1, deductFrom: "hub2", onlineLineIndex: 0 } });
+  const s = await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 1e3 }));
+  assert.deepEqual(s.waiting, [0]);
+  assert.equal(rec(db, "o1", 0).state, "released");
+  await db.ref("stock_movements/sold:S2:hub2:dunk:11C").set({ type: "sold", from: "hub2", qty: 1, before: { hub2: 3 }, after: { hub2: 2 } });
+  await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 2e3 }));
+  assert.equal(rec(db, "o1", 0).state, "sold");
+});
+
+test("a pass that finds the order busy asks the sweep to look again", async () => {
+  const db = world({ lines: [dunk({ source: handed() })] });
+  await db.ref("online_reserved_lock/o1").set({ token: "other", at: T0 });
+  const r = await syncOrderReserve(db, "o1", deps());
+  assert.equal(r.skipped, "locked");
+  assert.equal(readAt(db.state.root, "online_reserved_open/o1/wait"), true);
+});
+
+test("crash with the cell stamped but no ledger row: replayed, then returned if the line was cancelled — never lost", async () => {
+  const db = world({ lines: [dunk({ source: { status: "cancelled", locationId: "hub2" } })] });
+  const mv = { type: "online_reserve", from: "hub2", to: null, productId: "dunk", size: "11C", sizeKey: "11C", qty: 1, movementId: "online_reserve_o1_0_g0",
+    actor: "system:online-reserve", actorRole: "admin", reason: "t", link: { orderId: "o1" }, ts: new Date(T0).toISOString(), onlineReserve: { orderId: "o1", line: 0, kind: "reserve", gen: 0 } };
+  await db.ref("online_reserved/o1/0").set({ pid: "dunk", size: "11C", sizeKey: "11C", loc: "hub2", qty: 1, gen: 0, state: "reserving", at: T0, mvId: mv.movementId, mv });
+  await syncOrderReserve(db, "o1", deps({ nowMs: T0 + 1e3 }));
+  assert.equal(cell(db), 3);
+  assert.equal(rec(db, "o1", 0).state, "returned");
+});

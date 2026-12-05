@@ -21,6 +21,7 @@ async function run(orderId, why) {
   if (!keyOk(orderId)) return;
   try {
     const r = await syncOrderReserve(admin.database(), orderId, { log: (m) => console.log(m) });
+    if (r.skipped) { console.log(`onlineReserve ${orderId} (${why}): busy, the sweep will look again`); return; }
     if (r.actions.length) console.log(`onlineReserve ${orderId} (${why}): ${r.actions.map((a) => `${a.kind} l${a.i}${a.ok ? "" : " REFUSED"}`).join(", ")}`);
   } catch (e) {
     console.error(`onlineReserve ${orderId} (${why}): ${String((e && e.message) || e)}`);

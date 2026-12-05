@@ -151,10 +151,24 @@ function planOrder({ order, recs = {}, saleLines = null, rows = {}, on = true, n
 
     if (rec.state === "released") {
       // Back on its shelf for a pack. The pack sale deducted it → a sale; no pack → it may go out again.
-      if (inSale) { actions.push({ kind: "finish", i, rec, saleId: packedSale, how: "the pack sale deducted it" }); continue; }
+      if (inSale) {
+        // A sale only when its stock row is in: until then the unit is still on the shelf's books.
+        if (!saleLines) { waiting.push(i); continue; }
+        const li = saleLineFor(saleLines, i);
+        if (li) {
+          const to = typeof li.deductFrom === "string" && li.deductFrom ? li.deductFrom : rec.loc;
+          const rid = soldRowId(packedSale, to, li.productId || rec.pid, cellKey(li.size != null ? li.size : rec.size));
+          if (!ask(rid)) continue;
+          if (!rows[rid]) { waiting.push(i); actions.push({ kind: "await_sold", i, rec, saleId: packedSale }); continue; }
+        }
+        actions.push({ kind: "finish", i, rec, saleId: packedSale, how: "the pack sale deducted it" });
+        continue;
+      }
       if (packing) { waiting.push(i); continue; }
       const stillSent = l && reservable(order, i, l) && l.pid === rec.pid && sizeKeyOf(l) === rec.sizeKey && l.source.locationId === rec.loc;
-      if (stillSent && nowMs - num(rec.releasedAt) < PACK_GRACE_MS) { waiting.push(i); continue; }
+      // Claim still there (a sale queued offline, or in flight): give it the grace. Claim gone (the pack was refused,
+      // the POS gave it back): the unit goes off the shelf again at once.
+      if (stillSent && claim && nowMs - num(rec.releasedAt) < PACK_GRACE_MS) { waiting.push(i); continue; }
       endHere(stillSent ? "pack did not land" : "not sent any more");
       if (stillSent) reAsk.add(i);
       continue;

@@ -808,3 +808,14 @@ each hour every open order, before the refill scan, and the overdue list), `onli
 POS Pack; online-orders permission flag; refuses unless the order's `packClaim.saleId` matches). One order is worked by one invocation at a
 time (60 s lease at `/online_reserved_lock/{orderId}`). Switch: `/config/onlineOrders/reserveOnSent = { on: true }`; off
 stops new reservations only — open ones still finish.
+
+Known edges, accepted (architect review, 5 Dec 2026):
+
+- Between the release and the sale (seconds; longer only if the sale is queued offline), the unit is back on its
+  shelf's count but still in the order's hold `locs`, so the walk-in guard protects it exactly as it did for every
+  website unit before this change. If another order's Sent takes that count meanwhile, this order's re-reservation
+  records `short` and its pack sale deducts as before.
+- A Sent landing while the Pack reads the order (between the reserve movement and `reserveOut`) means the till skips
+  the release: the sale and the reserve both deduct for a few minutes, then `online_reserve_net` gives one back.
+- The release checks the online-orders flag and the order's claim `saleId`, not which login made the claim.
+

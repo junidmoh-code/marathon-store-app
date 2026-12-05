@@ -28,7 +28,8 @@ const LOCK = "online_reserved_lock";
 const OVERDUE = "online_reserved_overdue";
 const SWITCH = "config/onlineOrders/reserveOnSent";
 const DIRTY_PATHS = ["shopify_inventory_dirty", "shopify_inventory_dirty_concrete"]; // scripts/shopify/storeConfig.mjs storeNode
-const LEASE_MS = 60e3;
+const LEASE_MS = 150e3; // longer than the 120 s function timeout: a slow run is never taken over mid-way
+const HOLDING_STATUSES = new Set(["new", "picking", "ready", "needs_attention"]);
 const ACTIVE = new Set(["out", "released", "reserving"]);
 
 const read = async (db, path) => (await db.ref(path).once("value")).val();
@@ -92,15 +93,27 @@ async function settleReserving(db, id, recs, deps) {
     const path = `${RECS}/${id}/${k}`;
     const row = await read(db, `stock_movements/${rec.mvId}`);
     if (row) {
-      await db.ref().update({ [`${path}/state`]: "out", [`${ORDERS}/${id}/reserveOut/${k}`]: { pid: rec.pid, sizeKey: rec.sizeKey, loc: rec.loc, qty: rec.qty, gen: rec.gen, at: rec.at } });
+      await db.ref().update({ [`${path}/state`]: "out", [`${path}/mv`]: null, [`${path}/prev`]: null, [`${ORDERS}/${id}/reserveOut/${k}`]: { pid: rec.pid, sizeKey: rec.sizeKey, loc: rec.loc, qty: rec.qty, gen: rec.gen, at: rec.at } });
       await shiftHold(db, id, rec, +1);
       await bumpDirty(db, rec.pid, deps.increment);
       recs[k] = { ...rec, state: "out" };
     } else {
-      // Never landed: as if never tried (the planner reserves it again if the line is still sent).
-      const prev = rec.prev && typeof rec.prev === "object" ? rec.prev : null;
-      await db.ref(path).set(prev);
-      if (prev) recs[k] = prev; else delete recs[k];
+      // No ledger row: the movement may have stamped the cell and stopped before its row. Replay it with the same id
+      // (applyMovementAdmin resumes a stamped leg, or applies it fresh): then it is out, and the planner returns it if
+      // the line is no longer sent. Refused (shelf at 0, nothing stamped) → it never moved: as if never tried.
+      const res = rec.mv ? await applyMovementAdmin(db, rec.mv, { nowIso: new Date(deps.nowMs != null ? deps.nowMs : Date.now()).toISOString() }) : null;
+      if (res && res.ok) {
+        const { prev: _p, mv: _m, ...keep } = rec;
+        const out = { ...keep, state: "out" };
+        await db.ref().update({ [path]: out, [`${ORDERS}/${id}/reserveOut/${k}`]: { pid: rec.pid, sizeKey: rec.sizeKey, loc: rec.loc, qty: rec.qty, gen: rec.gen, at: rec.at } });
+        await shiftHold(db, id, rec, +1);
+        await bumpDirty(db, rec.pid, deps.increment);
+        recs[k] = out;
+      } else {
+        const prev = rec.prev && typeof rec.prev === "object" ? rec.prev : null;
+        await db.ref(path).set(prev);
+        if (prev) recs[k] = prev; else delete recs[k];
+      }
     }
   }
 }
@@ -111,7 +124,7 @@ async function applyAction(db, id, a, nowMs, deps) {
   const mv = movementFor(id, a, nowIso);
   if (a.kind === "reserve") {
     // Pending FIRST: a crash between the movement and the record must not leave a unit off the shelf with no record.
-    await db.ref(path).set({ ...recBase(a), state: "reserving", at: nowMs, mvId: a.movementId, prev: a.prevRec || null });
+    await db.ref(path).set({ ...recBase(a), state: "reserving", at: nowMs, mvId: a.movementId, mv, prev: a.prevRec || null });
     const res = await applyMovementAdmin(db, mv, { nowIso });
     if (res && res.ok) {
       const rec = { ...recBase(a), state: "out", at: nowMs, mvId: a.movementId };
@@ -182,7 +195,7 @@ async function syncOrderReserve(db, orderId, deps = {}) {
       await settleReserving(db, id, recs, deps);
       const order = { ...raw, id };
       const saleId = order.pack && order.pack.saleId ? String(order.pack.saleId) : null;
-      const anyOut = Object.values(recs).some((r) => r && r.state === "out");
+      const anyOut = Object.values(recs).some((r) => r && (r.state === "out" || r.state === "released"));
       const saleLines = saleId && anyOut ? await read(db, `pos/sales/${saleId}/lineItems`) : null;
       const rows = {};
       let plan = planOrder({ order, recs, saleLines, rows, on, nowMs });
@@ -203,7 +216,12 @@ async function syncOrderReserve(db, orderId, deps = {}) {
     await writeOpenIndex(db, id, waiting, nowMs);
     return { actions: applied, waiting };
   });
-  return out.skipped ? { skipped: out.skipped, actions: [], waiting: [] } : out;
+  if (out.skipped) {
+    // Another pass holds the order and may have read it before this change: ask the 5-minute sweep to look again.
+    await db.ref(`${OPEN}/${id}/wait`).set(true).catch(() => {});
+    return { skipped: out.skipped, actions: [], waiting: [] };
+  }
+  return out;
 }
 
 /**
@@ -219,16 +237,24 @@ async function releaseForPack(db, orderId, saleId, deps = {}) {
     if (!raw) return { error: "not-found" };
     if (!raw.packClaim || String(raw.packClaim.saleId || "") !== String(saleId)) return { error: "no-claim" };
     if (raw.pack && raw.pack.saleId) return { released: 0, already: true };
+    // Cancelled / rung by hand / closed since the till read it: no sale may go ahead.
+    if (!HOLDING_STATUSES.has(raw.status)) return { error: `order-${raw.status || "gone"}` };
     const recs = (await read(db, `${RECS}/${id}`)) || {};
     await settleReserving(db, id, recs, deps);
     const acts = planPackRelease({ order: { ...raw, id }, recs, saleId: String(saleId) });
     let released = 0;
     for (const a of acts) {
       const r = await applyAction(db, id, a, nowMs, deps);
-      if (!r.ok) return { error: "release-refused", line: a.i };
+      if (!r.ok) {
+        // All or nothing: the pack will not go ahead, so whatever this call released goes off the shelf again now
+        // (the planner re-reserves a released line at once when the claim is gone; the POS gives the claim back).
+        await writeOpenIndex(db, id, [], nowMs);
+        return { error: "release-refused", line: a.i, released };
+      }
       released++;
     }
-    await writeOpenIndex(db, id, [], nowMs);
+    // wait: the 5-minute sweep follows it to the sale (finish) or, if the till gave up, back off the shelf.
+    await writeOpenIndex(db, id, acts.map((a) => a.i), nowMs);
     return { released };
   }, { waitMs: deps.waitMs != null ? deps.waitMs : 8000 });
   return out;
