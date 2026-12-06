@@ -42,6 +42,8 @@ vi.mock("../../utils/serverTime", () => ({ serverNowIso: () => new Date(NOW).toI
 
 const { default: RefillQueue } = await import("./RefillQueue.jsx");
 const { default: KeepAlivePanes } = await import("../shared/KeepAlivePanes.jsx");
+const { _setBarGuardMsForTests } = await import("../shared/StableRow.jsx");
+_setBarGuardMsForTests(0);   // the 700 ms tap guard is tested in shared/useStableList.test.jsx
 
 const RELEASED_AT = "2026-08-07T03:00:00.000Z";      // before the 06:00 release → pickable
 const OLDER = "2026-08-06T20:00:00.000Z";            // older still → sorts ABOVE everything
@@ -116,6 +118,7 @@ describe("the refill queue does not move under the finger (Junid, 6 Dec 2026)", 
     const bar = tree.root.findByProps({ "data-testid": "new-rows-bar" });
     expect(textOf(bar.children)).toBe("1 new, tap to show");
     expect(bar.props.style.position).toBe("fixed");
+    expect(bar.props.style.bottom).toMatch(/px/);   // at the bottom of the screen, over the list
     await act(async () => { bar.props.onClick(); });
     expect(drawnRows(tree)).toEqual(["req:capreq", ...before]);
     expect(tree.root.findAll((n) => n.props && n.props["data-testid"] === "new-rows-bar")).toHaveLength(0);
