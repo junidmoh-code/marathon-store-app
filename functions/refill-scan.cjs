@@ -613,7 +613,18 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
     summary.proven = Object.keys(p.provenWrites).length;
   }
   const rowOf = (i) => ({ dest: i.dest, productId: i.productId, name: products[i.productId]?.name || null, size: i.size, qty: i.qty, step: i.step,
-    hub3Have: i.hub3Have, hub3Free: i.hub3Free, destHave: i.destHave, target: i.target, hub3LastSaleAt: i.hub3LastSaleAt, evidence: i.evidence || null });
+    hub3Have: i.hub3Have, hub3Free: i.hub3Free, destHave: i.destHave, target: i.target, hub3LastSaleAt: i.hub3LastSaleAt || null, evidence: i.evidence || null,
+    ...(i.supersedes ? { supersedes: i.supersedes, supersededQty: i.supersededQty } : {}) });
+  summary.zeroSize = cfg.zeroSize;
+  if (p.pineExcluded.length) summary.pineExcluded = p.pineExcluded.length;
+  // ZERO-SIZE DRY RUN: the list the rule would raise, written every scan in
+  // "shadow" (nothing raised from it).
+  if (cfg.zeroSize === "shadow" && !idle) {
+    const zByHub = { hub1: 0, hub2: 0 };
+    for (const z of p.zeroShadow) zByHub[z.dest] = (zByHub[z.dest] || 0) + 1;
+    await safeSet(db, hub3Pull.ZERO_SHADOW_PATH, { computedAt: startedAt, runId, byHub: zByHub, intents: p.zeroShadow.map(rowOf), pineExcluded: p.pineExcluded }, "hub3Pull zeroShadow");
+    summary.zeroShadow = zByHub;
+  }
   // Rows whose send landed but never closed: closed as SENT from the ledger.
   // In every non-off mode (it records what already happened; it raises nothing).
   let finalized = 0;
@@ -636,13 +647,14 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
   // LIVE (and OFF/PAUSED, withdrawals only). Withdrawals first (Central comes
   // first), each a guarded transaction.
   let withdrawn = 0;
+  const withdrawnIds = new Set();
   for (const w of p.withdrawals) {
     const res = await db.ref(`refill_requests/${w.refillId}`).transaction((cur) => {
       if (cur == null) return null;
       if (cur.status !== "open" || Number(cur.sentQty) > 0 || cur.picking || hub3Pull.claimLive(cur, Date.now()) || !hub3Pull.isHub3PullRow(cur)) return undefined;
       return { ...cur, status: "cancelled", cancelReason: w.cancelReason, resolvedAt: startedAt };
     }).catch(() => null);
-    if (res && res.committed && res.snapshot.val()?.status === "cancelled") { withdrawn++; delete mirror[w.refillId]; }
+    if (res && res.committed && res.snapshot.val()?.status === "cancelled") { withdrawn++; withdrawnIds.add(w.refillId); delete mirror[w.refillId]; }
   }
   summary.withdrawn = withdrawn;
   if (idle) {
@@ -653,18 +665,22 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
   }
   let created = 0;
   const upd = {};
-  for (const intent of p.intents) {
+  // A superseding zero-size row is raised only once the row it replaces has
+  // been withdrawn (a row being sent or picked meanwhile stands as it is).
+  const toRaise = p.intents.filter((i) => !i.supersedes || withdrawnIds.has(i.supersedes));
+  if (toRaise.length < p.intents.length) summary.supersedeSkipped = p.intents.length - toRaise.length;
+  for (const intent of toRaise) {
     const key = db.ref("refill_requests").push().key;
     upd[`refill_requests/${key}`] = hub3Pull.pullRequestRecord({ intent, startedAt, runId });
   }
   if (Object.keys(upd).length && await safeUpdate(db, upd, "hub3Pull requests", { strict: true })) {
-    created = p.intents.length;
+    created = toRaise.length;
     for (const [path, rr] of Object.entries(upd)) mirror[path.slice("refill_requests/".length)] = hub3Pull.openMirrorEntry(rr);
   }
   summary.created = created;
   summary.open = Object.keys(mirror).length;
   await writeMirror();
-  await safeSet(db, `${hub3Pull.SHADOW_PATH.replace(/shadow$/, "lastLive")}`, { computedAt: startedAt, runId, summary, intents: p.intents.map(rowOf) }, "hub3Pull lastLive");
+  await safeSet(db, `${hub3Pull.SHADOW_PATH.replace(/shadow$/, "lastLive")}`, { computedAt: startedAt, runId, summary, intents: toRaise.map(rowOf) }, "hub3Pull lastLive");
   return summary;
 }
 

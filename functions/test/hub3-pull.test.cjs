@@ -320,3 +320,129 @@ test("OFF (rollback) or Hub 3 paused: nothing raised, but open rows are still wi
     assert.equal(readAt(db.state.root, "refill_engine/hub3Pull/open"), null);
   }
 });
+
+// ─── ZERO-SIZE RULE + PINE WALL (Junid, 6 Dec 2026 16:06) ───────────────────
+const ZCFG = (zeroSize = "live", extra = {}) => ({ hub3Pull: { mode: "live", zeroSize, ...extra } });
+// Hub 2 holds the product (sizes 7 and 8) but has NO 9, 10 or 11; Hub 3 has them; nobody sold anything.
+const ZSTOCK = () => ({ hub2: { p1: { 7: cell(2), 8: cell(2) } }, hub3: { p1: { 9: cell(2), 10: cell(3), 11: cell(1) } }, central: { p1: { 9: cell(0) } } });
+const zc = (size, o = {}) => cand({ dest: "hub2", size, sizeKey: size, target: 3, deficit: 3, ...o });
+const zplan = (o = {}) => hp.planHub3Pull({ nowMs: NOW, config: ZCFG(), products: { p1: SNK }, stock: ZSTOCK(), candidates: ["9", "10", "11"].map((s) => zc(s)),
+  refillRequests: {}, openIndex: {}, reservations: {}, proven: {}, movements: [], ...o });
+
+test("zero-size: the hub has none of a size Hub 3 has → everything Hub 3 has, up to target; no sale/quiet/demand checks", () => {
+  const off = zplan({ config: ZCFG("off") });
+  assert.equal(off.intents.length, 0, "the old rules: no demand → nothing (the cause Junid saw)");
+  assert.equal(off.skipped.step1_no_hub_demand, 2);
+  assert.equal(off.skipped.step3_no_real_demand, 1);
+  const p = zplan();
+  assert.deepEqual(p.intents.map((i) => [i.size, i.qty, i.step, i.evidence]), [["10", 3, 4, "hub_has_none"], ["11", 1, 4, "hub_has_none"], ["9", 2, 4, "hub_has_none"]]);
+  // Hub 3 sold the product yesterday: still pulled (no "Hub 3 hasn't sold it" check).
+  const sold = zplan({ movements: [{ type: "sold", from: "hub3", productId: "p1", size: "11", qty: 1, ts: iso(NOW - DAY) }] });
+  assert.equal(sold.intents.length, 3);
+  // capped by the target (deficit 2) even when Hub 3 has 3
+  assert.equal(zplan({ candidates: [zc("10", { target: 2, deficit: 2 })] }).intents[0].qty, 2);
+});
+
+test("zero-size: website reservations and open promises come off first; Central first; declined not re-asked", () => {
+  const res = { p1: { 10: { o1: { locs: { hub3: 2 } } } } };
+  assert.equal(zplan({ candidates: [zc("10")], reservations: res }).intents[0].qty, 1);
+  const st = ZSTOCK(); st.central.p1[10] = cell(1);
+  assert.equal(zplan({ candidates: [zc("10")], stock: st }).intents.length, 0);
+  const declined = { d1: { productId: "p1", size: "10", qty: 3, requestingLocation: "hub2", status: "cancelled", cancelReason: "hub3_declined", hub3DecidedAt: iso(NOW - DAY), hub3QtyAfter: 3, createdFrom: { via: "hub3_pull" } } };
+  assert.equal(zplan({ candidates: [zc("10")], refillRequests: declined }).intents.length, 0);
+});
+
+test("zero-size: only when the hub holds the product; sizes the hub has keep steps 1/2/3", () => {
+  const st = { hub2: { p1: { 7: cell(0) } }, hub3: { p1: { 10: cell(3) } } };
+  const p = zplan({ candidates: [zc("10")], stock: st });
+  assert.equal(p.intents.length, 0, "a hub holding no unit of the product does not pull it");
+  // Hub 2 holds 1 of size 8 (target 3): old step 1 — no demand → nothing.
+  const has = zplan({ candidates: [zc("8", { deficit: 1 })], stock: { hub2: { p1: { 8: cell(2) } }, hub3: { p1: { 8: cell(3) } } } });
+  assert.equal(has.intents.length, 0);
+  assert.equal(has.skipped.step1_no_hub_demand, 1);
+});
+
+test("zero-size rows are raised first within each hub's cap", () => {
+  const products = { p1: SNK, p0: SNK };
+  const stock = { hub2: { p1: { 7: cell(1) }, p0: { 8: cell(1) } }, hub3: { p1: { 9: cell(2) }, p0: { 8: cell(3) } } };
+  const proven = { hub2: { p0: { 8: { at: iso(NOW) } } } };
+  const p = hp.planHub3Pull({ nowMs: NOW, config: ZCFG("live", { maxPerHub: { hub1: 40, hub2: 1 } }), products, stock, proven,
+    candidates: [zc("8", { pid: "p0", deficit: 2 }), zc("9")], refillRequests: {}, openIndex: {}, reservations: {}, movements: [] });
+  assert.deepEqual(p.intents.map((i) => [i.productId, i.step]), [["p1", 4]], "the zero-size row beats even a proven step 2 row");
+  assert.equal(p.cappedByHub.hub2, 1);
+});
+
+test("zero-size: an open old-rule row on an empty cell asking less is superseded (withdrawn + raised in full), only inside the cap", () => {
+  const old = { o6: { productId: "p1", size: "10", qty: 1, requestingLocation: "hub2", status: "open", createdAt: iso(NOW - 3600e3), createdFrom: { via: "hub3_pull", step: 1, destHave: 0, target: 3 } } };
+  const p = zplan({ candidates: [], refillRequests: old });
+  assert.deepEqual(p.intents.map((i) => [i.size, i.qty, i.supersedes]), [["10", 3, "o6"]]);
+  assert.deepEqual(p.withdrawals.map((w) => [w.refillId, w.cancelReason]), [["o6", "superseded_zero_size"]]);
+  const capped = zplan({ candidates: [], refillRequests: old, config: ZCFG("live", { maxPerHub: { hub1: 40, hub2: 0 } }) });
+  assert.equal(capped.withdrawals.length, 0, "no replacement under the cap → the old row stands");
+  const shadow = zplan({ candidates: [], refillRequests: old, config: ZCFG("shadow") });
+  assert.deepEqual([shadow.intents.length, shadow.withdrawals.length, shadow.zeroShadow.length], [0, 0, 1]);
+  // A row on a size the hub holds is never superseded.
+  const st = ZSTOCK(); st.hub2.p1[10] = cell(1);
+  const held = { o6: { ...old.o6, createdFrom: { ...old.o6.createdFrom, destHave: 1 } } };
+  assert.equal(zplan({ candidates: [], refillRequests: held, stock: st }).withdrawals.length, 0);
+});
+
+test("zero-size shadow: the dry-run list is recorded while the old rules still decide", () => {
+  const p = zplan({ config: ZCFG("shadow") });
+  assert.equal(p.intents.length, 0);
+  assert.deepEqual(p.zeroShadow.map((i) => [i.size, i.qty]), [["10", 3], ["11", 1], ["9", 2]]);
+});
+
+const PINE_ROW = (status, extra = {}) => ({ productId: "p1", size: "8", qty: 1, requestingLocation: "hub3", source: "hub2", status, createdAt: iso(NOW - DAY), createdFrom: { via: "pine_designer", batch: "b1" }, ...extra });
+
+test("PINE WALL: a product the Pine move moved or has open rows for is never pulled back, by any rule; open pulls for it are withdrawn", () => {
+  for (const pine of [PINE_ROW("open"), PINE_ROW("fulfilled", { sentQty: 1 })]) {
+    const p = zplan({ refillRequests: { pd1: pine } });
+    assert.equal(p.intents.length, 0);
+    assert.equal(p.skipped.pine_designer_product, 1);
+    assert.deepEqual(p.pineExcluded, ["p1"]);
+  }
+  // a declined Pine row moved nothing: no wall
+  assert.equal(zplan({ refillRequests: { pd1: PINE_ROW("cancelled", { cancelReason: "pine_declined" }) } }).intents.length, 3);
+  // a send whose row never closed: the ledger movement pd_{id} counts
+  assert.equal(zplan({ refillRequests: { pd1: PINE_ROW("open", { status: "cancelled" }) }, movements: [{ id: "pd_pd1", type: "transfer_out", from: "hub2", to: "hub3", productId: "p1", size: "8", qty: 1, ts: iso(NOW) }] }).intents.length, 0);
+  // the old steps are walled too
+  assert.equal(plan({ stock: { hub3: { p1: { 8: cell(3) } } }, refillRequests: { pd1: PINE_ROW("open") } }).intents.length, 0);
+  const open = { o1: { productId: "p1", size: "10", qty: 1, requestingLocation: "hub2", status: "open", createdAt: iso(NOW), createdFrom: { via: "hub3_pull", step: 1, target: 3 } } };
+  const w = zplan({ refillRequests: { ...open, pd1: PINE_ROW("open") } });
+  assert.deepEqual(w.withdrawals.map((x) => [x.refillId, x.cancelReason]), [["o1", "pine_designer_product"]]);
+});
+
+test("PINE WALL: a product a Hub 3 pull moved to a hub is never picked by the Pine move", () => {
+  const pd = require("../lib/pine-designer.cjs");
+  const { hub3PineGuard } = require("../lib/hub3-pine-guard.cjs");
+  const pulled = { h1: { productId: "p1", size: "10", qty: 3, requestingLocation: "hub2", status: "fulfilled", sentQty: 3, createdFrom: { via: "hub3_pull", step: 4 } } };
+  assert.deepEqual([...hub3PineGuard({ refillRequests: pulled }).hub3Pulled.keys()], ["p1"]);
+  const products = { p1: { name: "Gucci Ace", brand: "Gucci", categoryKey: "sneakers", category: "Footwear" } };
+  const stock = { hub2: { p1: { 7: cell(2), 8: cell(2), 10: cell(3) } }, hub3: {}, central: {} };
+  const snap = { nowMs: NOW, config: {}, products, stock, movements: [], ledgerStartMs: NOW - 200 * DAY, reservations: {} };
+  assert.equal(pd.selectPineDesigner({ ...snap, refillRequests: {} }).picks.length, 1, "control: it would be picked");
+  const s = pd.selectPineDesigner({ ...snap, refillRequests: pulled });
+  assert.equal(s.picks.length, 0);
+  assert.deepEqual(s.skipped.hub3_pulled, ["p1"]);
+});
+
+test("scan apply: zero-size shadow writes the dry-run list; live supersedes only after the old row is withdrawn", async () => {
+  const old = { o6: { productId: "p1", size: "10", qty: 1, requestingLocation: "hub2", status: "open", createdAt: iso(NOW - 3600e3), source: "hub3", createdFrom: { via: "hub3_pull", step: 1, destHave: 0, target: 3 } } };
+  const base = { products: { p1: SNK }, stock: ZSTOCK(), openIndex: {}, movements: [], runId: "r1", startedAt: iso(NOW), nowMs: NOW, paused: new Set() };
+  const planObj = { hub3PullCandidates: [zc("9"), zc("11")] };
+  const db = makeFakeDb({ refill_requests: JSON.parse(JSON.stringify(old)) });
+  const s = await _applyHub3Pull({ db, plan: planObj, config: ZCFG("shadow"), refillRequests: old, ...base });
+  assert.deepEqual(s.zeroShadow, { hub1: 0, hub2: 3 });
+  assert.equal(readAt(db.state.root, "refill_requests/o6/status"), "open");
+  const live = await _applyHub3Pull({ db, plan: planObj, config: ZCFG("live"), refillRequests: old, ...base });
+  assert.equal(live.created, 3);
+  assert.equal(readAt(db.state.root, "refill_requests/o6/cancelReason"), "superseded_zero_size");
+  const rows = Object.entries(readAt(db.state.root, "refill_requests")).filter(([id]) => id !== "o6").map(([, r]) => [r.size, r.qty, r.createdFrom.step]).sort();
+  assert.deepEqual(rows, [["10", 3, 4], ["11", 1, 4], ["9", 2, 4]]);
+  // a row being sent is not withdrawn → its replacement is not raised
+  const sending = { o6: { ...old.o6, hub3Sending: { by: "u", at: new Date().toISOString() } } };
+  const db2 = makeFakeDb({ refill_requests: JSON.parse(JSON.stringify(sending)) });
+  const l2 = await _applyHub3Pull({ db: db2, plan: { hub3PullCandidates: [] }, config: ZCFG("live"), refillRequests: sending, ...base });
+  assert.equal(l2.created || 0, 0);
+});
