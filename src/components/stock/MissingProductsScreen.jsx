@@ -728,8 +728,10 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     setUndoing((n) => n + 1);
     patchDone(key, { busy: true });
     Promise.resolve().then(u)
-      // (a thrown error confirmed nothing: the Undo stays, to retry)
-      .catch((e) => undoFailed(key, `Not undone — ${e?.message || "error"}`, u))
+      // (a THROWN undo keeps no Undo, on the card or the toast: it may have
+      // undone part of what it wrote, and a retry would re-run that part. Only
+      // a failure the undo itself returns as retryable keeps one.)
+      .catch((e) => undoFailed(key, `Not undone — ${e?.message || "error"}`))
       .finally(() => { setUndoing((n) => n - 1); patchDone(key, { busy: false }); });
   };
   const onCardUndo = useCallback((row) => act.current.cardUndo(row), []);
