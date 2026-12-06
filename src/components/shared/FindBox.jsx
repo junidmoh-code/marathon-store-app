@@ -7,6 +7,7 @@
 // AUTO MODE: when the shoe photo shows a plain/brown box and that brand already has a box picked, the card offers
 // it by itself ("Generate with the Vans box"); nothing is made until he taps.
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { GRAY, RED, BLUE_L, AMBER } from "../stock/ui";
 
 export const FIND_POLL_MS = 2_500;
@@ -30,7 +31,9 @@ const chip = { border: "none", borderRadius: 8, padding: "4px 8px", fontSize: 11
  * props: r (the row: pid, name), api ({ boxFind }), onGenerate(r, boxKey) (Generate with that brand box),
  * offer (auto mode: { key, brand, thumb } | null), disabled, style (the button's look, to match Generate).
  */
-export default function FindBox({ r, api, onGenerate, offer = null, disabled = false, style = null }) {
+// panelTarget (6 Dec 2026): an element under the row's fixed-height button strip — the open panel is drawn there,
+// so the strip itself never changes height.
+export default function FindBox({ r, api, onGenerate, offer = null, disabled = false, style = null, panelTarget = null }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState(null);   // the brand view from boxFind
   const [error, setError] = useState(null);
@@ -84,7 +87,7 @@ export default function FindBox({ r, api, onGenerate, offer = null, disabled = f
       )}
       <button type="button" data-testid={`findbox-${r.pid}`} disabled={disabled} onClick={() => (open ? setOpen(false) : find(false))}
         style={style || { ...chip, background: "rgba(255,255,255,.1)", color: "#fff" }}>{open ? "Close box" : "Find box"}</button>
-      {open && (
+      {open && ((p) => (panelTarget ? createPortal(p, panelTarget) : p))(
         <div data-testid={`findbox-panel-${r.pid}`} style={{ flexBasis: "100%", marginTop: 4, padding: 8, borderRadius: 10, background: "rgba(255,255,255,.05)" }}>
           {!view && !error && <div role="status" style={{ color: BLUE_L, fontSize: 12 }}>finding box…</div>}
           {view && (

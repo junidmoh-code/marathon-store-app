@@ -1,0 +1,189 @@
+// Black Friday card — NOTHING MOVES UNDER HIS FINGER + ONE TOTAL (Junid, 6 Dec 2026).
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import "fake-indexeddb/auto";
+import React from "react";
+import TestRenderer, { act } from "react-test-renderer";
+import BlackFridayScreen from "./BlackFridayScreen";
+import { stableView, freeze, rowShape, barText, settledLabel } from "./stableRows";
+import { totalUnits, totalText, createTotalsStore } from "./stockTotal";
+import { receiveText } from "../newArrivals/newArrivalsView";
+
+const row = (pid, qty, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qty, sizes: "M-XL", kind: "clothing", big: qty >= 30, na: false, photo: `https://x/${pid}.jpg`, shown: `https://x/${pid}.jpg`,
+  use: "current", genId: null, generatedUrl: null, generations: 0, generating: false, styleApproved: true, tab: "review", changedSinceApproval: false, posted: null, ...over });
+
+describe("stableRows (pure)", () => {
+  const a = row("a", 50), b = row("b", 40), c = row("c", 20);
+  it("keeps the frozen order; a new row above is held for the bar, one below joins at the end", () => {
+    const fz = freeze([a, b]);
+    const v1 = stableView(fz, [row("n", 99), a, b]);
+    expect(v1.rows.map((r) => r.pid)).toEqual(["a", "b"]);
+    expect(v1.fresh).toBe(1);
+    const v2 = stableView(fz, [a, b, c]);
+    expect(v2.rows.map((r) => r.pid)).toEqual(["a", "b", "c"]);
+    expect(v2.fresh).toBe(0);
+  });
+  it("a re-sorted list does not reorder; a row gone from the data stays, marked gone", () => {
+    const fz = freeze([a, b, c]);
+    const v = stableView(fz, [c, a]);
+    expect(v.rows.map((r) => r.pid)).toEqual(["a", "b", "c"]);
+    expect(v.rows[1]._gone).toBe(true);
+    expect(v.changed).toBe(1);
+    expect(barText(v.fresh, v.changed)).toBe("1 updated, tap to show");
+  });
+  it("a settled row stays in its place with its old look", () => {
+    const settled = new Map([["b", { label: "Approved ✓", undo: null, row: b }]]);
+    const v = stableView(freeze([a, b, c]), [a, c], { settled });
+    expect(v.rows.map((r) => r.pid)).toEqual(["a", "b", "c"]);
+    expect(v.rows[1]._settled.label).toBe("Approved ✓");
+    expect(v.changed).toBe(0);
+  });
+  it("a row that would grow keeps its old look unless he acted on it; its block never changes", () => {
+    const grown = { ...b, failed: { reason: "x" }, big: false };
+    const v = stableView(freeze([a, b]), [a, grown]);
+    expect(v.rows[1]).toBe(b);
+    expect(v.changed).toBe(1);
+    const t = stableView(freeze([a, b]), [a, grown], { touched: new Set(["b"]) });
+    expect(t.rows[1].failed).toBeTruthy();
+    expect(t.rows[1].big).toBe(true); // drawn in the block it was in
+    expect(rowShape(b)).not.toBe(rowShape(grown));
+  });
+  it("labels", () => {
+    expect(settledLabel(row("x", 1, { tab: "approved" }), false)).toBe("Approved ✓");
+    expect(settledLabel(null, true)).toBe("Rejected ✓");
+    expect(settledLabel(row("x", 1, { tab: "review" }), false)).toBe("Back to To review ✓");
+  });
+});
+
+describe("total stock (pure)", () => {
+  it("adds every location's units of the product's own sizes; In Transit never counts; negatives count 0", () => {
+    const byLoc = { central: { "8": { qty: 3 }, "9": { qty: 2 } }, hub2: { "8": { qty: 1 } }, "marathon-pine": { "9": { qty: 4 } }, hub3: { "8": { qty: -2 } }, in_transit: { "8": { qty: 9 } }, store1: { "10": { qty: 5 } } };
+    expect(totalUnits(byLoc, ["8", "9"])).toBe(10);
+    expect(totalUnits(byLoc, null)).toBe(15); // no size list: every cell
+  });
+  it("words", () => {
+    expect(totalText(undefined)).toBe("Total …");
+    expect(totalText(null)).toBe("Total –");
+    expect(totalText(12)).toBe("Total 12");
+  });
+  it("the store gathers asks into one read and keeps the answer", async () => {
+    const fetch = vi.fn(async (pids) => Object.fromEntries(pids.map((p) => [p, 7])));
+    const st = createTotalsStore(fetch, { waitMs: 0 });
+    expect(st.get("a")).toBeUndefined();
+    st.get("b");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][0]).toEqual(["a", "b"]);
+    expect(st.get("a")).toBe(7);
+  });
+  it("the receive line on the card names no location total", () => {
+    const rec = { at: Date.UTC(2026, 11, 5, 7, 14), restock: true, sizes: "7: 2", central: 5 };
+    expect(receiveText(rec)).toContain("Central now 5");
+    expect(receiveText(rec, { central: false })).not.toContain("Central");
+  });
+});
+
+// ── the card itself ─────────────────────────────────────────────────────────
+const review = Array.from({ length: 12 }, (_, i) => row(`p${String(i).padStart(2, "0")}`, 100 - i));
+function fakeApi(over = {}) {
+  const st = { review: [...review], approved: [] };
+  return {
+    st,
+    list: vi.fn(async () => ({ section: "main", newArrivals: [], review: st.review, approved: st.approved, totals: { review: st.review.length, approved: st.approved.length }, rejected: [], styles: {}, schedule: null, plan: [], postingPaused: false, meta: {} })),
+    approve: vi.fn(async (pid) => {
+      const r = st.review.find((x) => x.pid === pid);
+      st.review = st.review.filter((x) => x.pid !== pid);
+      const ap = { ...r, tab: "approved" };
+      st.approved = [...st.approved, ap];
+      return { ok: true, pid, row: ap, undo: { [pid]: { prev: null, expectAt: 1 } } };
+    }),
+    undo: vi.fn(async (items) => {
+      for (const pid of Object.keys(items)) {
+        const r = st.approved.find((x) => x.pid === pid);
+        st.approved = st.approved.filter((x) => x.pid !== pid);
+        st.review = [...st.review, { ...r, tab: "review" }].sort((x, y) => y.qty - x.qty);
+      }
+      return { ok: true };
+    }),
+    stockTotals: vi.fn(async (pids) => Object.fromEntries(pids.map((p) => [p, 42]))),
+    selSave: vi.fn(async () => ({ ok: true })),
+    ...over,
+  };
+}
+const flush = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); });
+const text = (node) => (typeof node === "string" ? node : (node.children || []).map(text).join(""));
+const all = (r, re) => r.root.findAll((n) => n.props && typeof n.props["data-testid"] === "string" && re.test(n.props["data-testid"]) && typeof n.type === "string");
+const byId = (r, id) => r.root.find((n) => n.props && n.props["data-testid"] === id && typeof n.type === "string");
+const has = (r, id) => all(r, new RegExp(`^${id}$`)).length > 0;
+const order = (r) => all(r, /^row-/).map((n) => n.props["data-testid"].slice(4));
+async function mount(api) { let r; await act(async () => { r = TestRenderer.create(<BlackFridayScreen api={api} onExit={() => {}} />); }); await flush(); return r; }
+
+beforeEach(async () => {
+  globalThis.indexedDB = new (await import("fake-indexeddb")).IDBFactory();
+  delete globalThis.localStorage; delete globalThis.sessionStorage;
+});
+
+describe("the card: five approvals in a row move nothing", () => {
+  it("each approved row stays in place, greyed with Approved ✓ and Undo; the rows under it never move", async () => {
+    const api = fakeApi();
+    const r = await mount(api);
+    const before = order(r);
+    expect(before.length).toBe(12);
+    for (const pid of ["p00", "p01", "p02", "p03", "p04"]) {
+      await act(async () => { byId(r, `approve-${pid}`).props.onClick(); });
+      await flush();
+      expect(order(r)).toEqual(before); // nothing under the finger moved
+      expect(text(byId(r, `settled-${pid}`))).toContain("Approved ✓");
+      expect(has(r, `settled-undo-${pid}`)).toBe(true);
+    }
+    // The quiet re-read a moment later (the server no longer lists them in To review) moves nothing either.
+    await act(async () => { await new Promise((res) => setTimeout(res, 4300)); });
+    await flush();
+    expect(order(r)).toEqual(before);
+    // Leaving the tab and coming back: the approved rows have gone.
+    await act(async () => { byId(r, "tab-approved").props.onClick(); });
+    await flush();
+    await act(async () => { byId(r, "tab-review").props.onClick(); });
+    await flush();
+    expect(order(r)).toEqual(before.slice(5));
+  }, 20_000);
+
+  it("Undo on the row puts it back to life in the same place", async () => {
+    const api = fakeApi();
+    const r = await mount(api);
+    const before = order(r);
+    await act(async () => { byId(r, "approve-p03").props.onClick(); });
+    await flush();
+    await act(async () => { await byId(r, "settled-undo-p03").props.onClick(); });
+    await flush();
+    expect(api.undo).toHaveBeenCalledWith({ p03: { prev: null, expectAt: 1 } });
+    expect(order(r)).toEqual(before);
+    expect(has(r, "settled-p03")).toBe(false);
+    expect(has(r, "approve-p03")).toBe(true);
+  });
+
+  it("a live change that would put a row above is held behind the bar until tapped", async () => {
+    const api = fakeApi();
+    const r = await mount(api);
+    api.st.review = [row("new1", 200), ...api.st.review];
+    // Any quiet re-read (here: after a tap's answer) brings the data in.
+    await act(async () => { byId(r, "approve-p05").props.onClick(); });
+    await flush();
+    await act(async () => { await new Promise((res) => setTimeout(res, 4300)); });
+    await flush();
+    expect(order(r)[0]).toBe("p00");
+    expect(text(byId(r, "new-bar"))).toContain("1 new, tap to show");
+    await act(async () => { byId(r, "new-bar").props.onClick(); });
+    await flush();
+    expect(order(r)[0]).toBe("new1");
+    expect(has(r, "settled-p05")).toBe(false);
+  }, 20_000);
+
+  it("each row shows one Total (every location), never a location's own number", async () => {
+    const api = fakeApi();
+    const r = await mount(api);
+    await act(async () => { await new Promise((res) => setTimeout(res, 120)); });
+    await flush();
+    expect(text(byId(r, "total-p00"))).toBe("Total 42");
+    expect(text(byId(r, "row-p00"))).not.toMatch(/on hand|Central now/);
+  });
+});
