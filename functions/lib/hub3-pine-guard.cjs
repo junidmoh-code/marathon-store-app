@@ -25,7 +25,9 @@ const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const PINE_VIA = "pine_designer";
 const HUB3_VIA = "hub3_pull";
 const viaOf = (r) => (isObj(r) && isObj(r.createdFrom) ? r.createdFrom.via : null);
-const moved = (r) => r.status === "fulfilled" && (num(r.sentQty) > 0 || num(r.fulfilledQty) > 0 || !!r.movementId);
+// Units left the sender, whatever the row's status now (a partial send later
+// cancelled still moved stock) — the ledger window can roll off, the row stays.
+const moved = (r) => num(r.sentQty) > 0 || num(r.fulfilledQty) > 0 || !!r.movementId;
 
 /**
  * refillRequests: { id: row } (the scan reads the whole node; the raise script

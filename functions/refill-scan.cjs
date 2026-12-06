@@ -604,7 +604,7 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
     if (res) reservations[pid] = res;
   }));
   const proven = (await db.ref(hub3Pull.PROVEN_PATH).once("value")).val() || {};
-  const p = hub3Pull.planHub3Pull({ nowMs, config, products, stock: view, candidates: cands, refillRequests, openIndex, movements, reservations, proven, ledgerDays });
+  const p = hub3Pull.planHub3Pull({ nowMs, config, products, stock: view, candidates: cands, refillRequests, openIndex, movements, reservations, proven, ledgerDays, idle });
   const summary = { mode: cfg.mode, candidates: cands.length, considered: p.considered, planned: p.intents.length, capped: p.capped, cappedByHub: p.cappedByHub, plannedByHub: { hub1: p.intents.filter((i) => i.dest === "hub1").length, hub2: p.intents.filter((i) => i.dest === "hub2").length }, withdrawals: p.withdrawals.length, skipped: p.skipped, byStep: {} };
   for (const i of p.intents) summary.byStep[i.step] = (summary.byStep[i.step] || 0) + 1;
   if (Object.keys(p.provenWrites).length) {
@@ -624,6 +624,9 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
     for (const z of p.zeroShadow) zByHub[z.dest] = (zByHub[z.dest] || 0) + 1;
     await safeSet(db, hub3Pull.ZERO_SHADOW_PATH, { computedAt: startedAt, runId, byHub: zByHub, intents: p.zeroShadow.map(rowOf), pineExcluded: p.pineExcluded }, "hub3Pull zeroShadow");
     summary.zeroShadow = zByHub;
+  } else if (cfg.zeroSize !== "shadow") {
+    // Not in dry run: no stale list lingers.
+    await safeSet(db, hub3Pull.ZERO_SHADOW_PATH, null, "hub3Pull zeroShadow clear");
   }
   // Rows whose send landed but never closed: closed as SENT from the ledger.
   // In every non-off mode (it records what already happened; it raises nothing).
@@ -675,6 +678,11 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
   }
   if (Object.keys(upd).length && await safeUpdate(db, upd, "hub3Pull requests", { strict: true })) {
     created = toRaise.length;
+  } else if (toRaise.some((i) => i.supersedes)) {
+    // The old rows were withdrawn but the new ones did not land: the cells are
+    // candidates again next scan (the engine no longer sees them inbound).
+    summary.supersedeLost = toRaise.filter((i) => i.supersedes).length;
+    console.warn(`hub3Pull: ${summary.supersedeLost} superseded rows withdrawn, replacements not written — re-raised next scan`);
     for (const [path, rr] of Object.entries(upd)) mirror[path.slice("refill_requests/".length)] = hub3Pull.openMirrorEntry(rr);
   }
   summary.created = created;

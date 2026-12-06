@@ -170,7 +170,7 @@ const touches = (m, loc) => m && (m.from === loc || m.to === loc);
  * → { mode, intents, withdrawals, provenWrites, skipped, considered }
  */
 function planHub3Pull(snapshot) {
-  const { nowMs, config, products = {}, stock = {}, candidates = [], refillRequests = {}, openIndex = {}, movements = [], reservations = {}, proven = {}, ledgerDays = 45 } = snapshot;
+  const { nowMs, config, products = {}, stock = {}, candidates = [], refillRequests = {}, openIndex = {}, movements = [], reservations = {}, proven = {}, ledgerDays = 45, idle = false } = snapshot;
   const cfg = hub3PullConfig(config, ledgerDays);
   const staleMs = (num(config?.staleIntentHours) || 48) * 3600e3;
   const nowIso = new Date(nowMs).toISOString();
@@ -348,7 +348,9 @@ function planHub3Pull(snapshot) {
   const intents = [];
   const zeroShadow = [];
   let considered = 0;
-  const zeroOn = cfg.zeroSize !== "off";
+  // Idle (leg off or Hub 3 paused): nothing is raised this scan, so nothing
+  // may be superseded either — a withdrawn row would never be replaced.
+  const zeroOn = cfg.zeroSize !== "off" && !idle;
   // An open step 1/2/3 row on a cell the zero-size rule now owns, asking for
   // less than the rule would: superseded (withdrawn + raised again in full).
   // The engine sees the open row as inbound, so the cell is not a candidate
@@ -364,6 +366,7 @@ function planHub3Pull(snapshot) {
       if (cellQ(stock, dest, pid, sk) > 0 || !holds(dest, pid) || centralAvail(pid, sk) > 0) continue;
       const asked = Math.max(Math.floor(num(r.qty)), 1);
       const target = Math.floor(num(r.createdFrom?.target));
+      if (!(target > 0)) continue;
       const free = hub3Avail(pid, sk) + asked;               // its own promise freed
       const qty = Math.min(target, free);
       if (!(qty > asked)) continue;

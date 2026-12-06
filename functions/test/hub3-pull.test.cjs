@@ -446,3 +446,26 @@ test("scan apply: zero-size shadow writes the dry-run list; live supersedes only
   const l2 = await _applyHub3Pull({ db: db2, plan: { hub3PullCandidates: [] }, config: ZCFG("live"), refillRequests: sending, ...base });
   assert.equal(l2.created || 0, 0);
 });
+
+test("review: idle (off / paused) with zeroSize live supersedes nothing; a partial Pine send later cancelled still walls; missing target never supersedes", async () => {
+  const old = { o6: { productId: "p1", size: "10", qty: 1, requestingLocation: "hub2", status: "open", createdAt: iso(NOW - 3600e3), source: "hub3", createdFrom: { via: "hub3_pull", step: 1, destHave: 0, target: 3 } } };
+  assert.equal(zplan({ candidates: [], refillRequests: old, idle: true }).withdrawals.length, 0);
+  const base = { products: { p1: SNK }, stock: ZSTOCK(), openIndex: {}, movements: [], runId: "r1", startedAt: iso(NOW), nowMs: NOW };
+  for (const [config, paused] of [[{ hub3Pull: { mode: "off", zeroSize: "live" } }, new Set()], [ZCFG("live"), new Set(["hub3"])]]) {
+    const db = makeFakeDb({ refill_requests: JSON.parse(JSON.stringify(old)) });
+    await _applyHub3Pull({ db, plan: { hub3PullCandidates: [] }, config, refillRequests: old, paused, ...base });
+    assert.equal(readAt(db.state.root, "refill_requests/o6/status"), "open");
+  }
+  const partial = { pd1: PINE_ROW("cancelled", { sentQty: 1, cancelReason: "pine_withdrawn" }) };
+  assert.equal(zplan({ refillRequests: partial }).intents.length, 0);
+  const noTarget = { o6: { ...old.o6, createdFrom: { via: "hub3_pull", step: 1, destHave: 0 } } };
+  assert.equal(zplan({ candidates: [], refillRequests: noTarget }).withdrawals.length, 0);
+});
+
+test("review: zeroSize off leaves steps 1/2/3 exactly as before", () => {
+  const stock = { hub3: { p1: { 8: cell(3) } } };
+  const a = plan({ stock });
+  const b = plan({ stock, config: { hub3Pull: { mode: "live", zeroSize: "off" } } });
+  assert.deepEqual(a.intents, b.intents);
+  assert.deepEqual(a.intents.map((i) => [i.qty, i.step]), [[1, 1]]);
+});
