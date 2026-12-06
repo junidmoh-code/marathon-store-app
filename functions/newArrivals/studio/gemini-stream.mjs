@@ -20,6 +20,8 @@
 import { createRequire } from "node:module";
 import { usageRow, costOf } from "./record.mjs";
 const prices = createRequire(import.meta.url)("./config/prices.json");
+// S38-BOXFIX: an answer that is not a real image is refused (never stored, shown or counted as a photo).
+const imageGuard = createRequire(import.meta.url)("../../lib/image-guard.cjs");
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 // THREE MINUTES (Junid, 3 Dec 2026; was 480 s): a 4K photo takes about half a minute — a call still going at three
 // minutes is not making one photo.
@@ -230,6 +232,10 @@ export async function streamImage(model, parts, imageConfig, opts = {}) {
     err.usage = state.usage;
     throw err;
   }
+  // NOT A PHOTO (S38-BOXFIX, 6 Dec 2026): bytes that are not a real image (words, an error page) are refused here —
+  // never stored, never shown, never counted as a photo.
+  try { imageGuard.assertNotText(Buffer.from(state.image.data, "base64"), state.image.mime); }
+  catch (e) { e.usage = state.usage; throw e; }
   // A draft identical to the final image IS the final image, not a draft.
   const drafts = state.drafts.filter((d) => d.data && d.data !== state.image.data)
     .map((d) => ({ buffer: Buffer.from(d.data, "base64"), mime: d.mime }));

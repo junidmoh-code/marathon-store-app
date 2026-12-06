@@ -13,6 +13,8 @@ import { photoStagesApi } from "../../utils/photoStagesApi";
 const call = (name) => async (data) => (await httpsCallable(functions, name)(data)).data;
 
 export const newArrivalsApi = {
+  // FIND BOX / UPLOAD BOX (S38-BOXFIX): the same callable as the Black Friday card (functions/boxFinder).
+  boxFind: (data) => call("boxFind")(data),
   // The Concrete plates' readiness for the house-style chooser (LookAsk).
   plateStatus: concretePlateStatus,
   // THE STAGE SHEET (StageAsk): is Photoroom connected, and the last toggles and order — { local(), status(), save(config) }.

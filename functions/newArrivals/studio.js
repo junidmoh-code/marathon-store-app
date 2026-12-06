@@ -379,6 +379,13 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
   const who = core.PROVIDER_LABEL[engine];
   const bucket = deps.bucket;
   const fxOf = (at) => (deps.fx ? deps.fx(at) : usdZarToday(db, at)).catch(() => ({ rate: prices.usdToZar, fallback: true }));
+  // S38-BOXFIX: the box chosen for this product with Find box / Upload box (box_library/products/{pid}) goes in as
+  // its brand box — a shoe with no box photo of its own only (his own box photo always comes first). Exact-key read.
+  let libBox = null;
+  if (!product.photoBoxUrl && style !== "concrete") {
+    const e = await val(db, `box_library/products/${pid}`).catch(() => null);
+    if (e && e.kind !== "generated" && typeof e.url === "string" && /^https:\/\//.test(e.url)) libBox = { url: e.url, key: e.key || null, brand: e.brand || null, sourceUrl: e.sourceUrl || null };
+  }
   let res, ran = null;
   try {
     // THE ONE SHARED GENERATOR (20 Nov 2026): the same function Black Friday's Generate calls — run as the Gemini
@@ -386,7 +393,7 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
     // Its house style — Marathon (as it is) or Concrete (the fixed plate, studio/concrete.mjs) — is the Gemini row's.
     ran = await stageRun.generateStaged({
       pipeline, generate: studio.generate, runners: stageRunners,
-      args: { item: { ...item, pid }, product, genId, method: how, provider: engine, emit,
+      args: { item: { ...item, pid }, product, genId, method: how, provider: engine, emit, ...(libBox && compose.kindFor(product) === "footwear" ? { brandBox: libBox } : {}),
       deps: {
         fetchBytes: deps.fetchBytes || fetchBytes,
         loadPlate: (kind) => loadRoleFile(bucket, compose.ROLES[kind].plate, compose.forModel),
@@ -431,6 +438,7 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
       : e.studioRefusal ? e.message
       // THE GUARD closed the call before a photo arrived (the spend limit): said as that.
       : e.guard ? `${e.message} — no photo was kept; tap Generate to try again`
+      : e.notAnImage ? `${who} answered with words, not a photo — no photo was kept or counted as made; tap Generate to try again`
       : e.refusal ? `${who} declined to make this photo`
       : status === 402 || (engine === "openai" && status === 429 && /quota|billing/i.test(String(e.message))) ? `the ${who}${engine === "openai" ? "" : " prepaid"} credit has run out — top it up${engine === "openai" ? " on the OpenAI platform" : " in Google AI Studio"}, then tap Generate again`
       : engine === "openai" && status === 401 ? "the OpenAI key was refused — it needs replacing in Secret Manager"

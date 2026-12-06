@@ -30,7 +30,7 @@ import { stableView, freeze, barText, settledLabel } from "./stableRows";
 import { totalText, createTotalsStore } from "./stockTotal";
 import { useStageAsk } from "../shared/StageAsk";
 import { usePullToRefresh } from "../shared/usePullToRefresh";
-import FindBox, { isShoeRow, useAutoBoxes } from "../shared/FindBox";
+import FindBox, { UploadBox, isShoeRow, useAutoBoxes } from "../shared/FindBox";
 import { startLookFor, defaultLookForAll, concreteCapable, MARATHON_ONLY_NOTE, plainFailure, LOOK_LABEL, concretePlateNeed } from "../../utils/genLook";
 import { FONT, BG, GLASS, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue } from "../stock/ui";
 
@@ -361,6 +361,7 @@ function Row({ r, busy, gen, on, selectMode, selected }) {
               {(a.generate || a.regenerate) && <button data-testid={`generate-${r.pid}`} disabled={!!gen || r.generating} onClick={() => on.generate(r)} style={a.generate ? btn({ ...bBlue, padding: "4px 8px", fontSize: 11, minHeight: 28 }) : sm}>{a.regenerate ? "Regenerate" : "Generate"}{r.srcId ? " from your photo" : ""}</button>}
               {/* FIND BOX (Junid, 5 Dec 2026): the brand's box found online, 3 shown, the one he taps replaces the plain/brown box. */}
               {(a.generate || a.regenerate) && on.boxApi && isShoeRow(r) && <FindBox r={r} api={on.boxApi} offer={on.boxOffers && on.boxOffers[r.pid]} disabled={!!gen || r.generating} onGenerate={(row, boxKey) => on.generate(row, null, boxKey)} style={sm} panelTarget={panelEl} />}
+              {(a.generate || a.regenerate) && on.boxApi && isShoeRow(r) && <UploadBox pid={r.pid} api={on.boxApi} disabled={!!gen || r.generating} style={sm} panelTarget={panelEl} />}
               {a.replace && <button data-testid={`replace-${r.pid}`} disabled={!!gen} onClick={() => on.replace(r)} style={sm}>Replace photo</button>}
               {a.findOnline && <button data-testid={`find-${r.pid}`} disabled={!!gen} onClick={() => on.findOnline(r)} style={sm}>Find online</button>}
             </div>}
@@ -1125,7 +1126,9 @@ export default function BlackFridayScreen({ api, onExit }) {
     // the same shared generator. r.naStudio is set by the server.
     const make = na ? (pid, _s, o) => api.generateNa(pid, o) : api.generate;
     try {
-      const res = await make(r.pid, r.section, { look, ...(pipeline ? { pipeline } : {}), ...(boxKey ? { boxKey } : {}), onEvent: (ev) => { if (ev && ev.text) setGens((x) => ({ ...x, [r.pid]: String(ev.text).slice(0, 80) })); } });
+      const res = await make(r.pid, r.section, { look, ...(pipeline ? { pipeline } : {}), ...(boxKey ? { boxKey } : {}), onEvent: (ev) => { if (ev && ev.text && ev.type !== "thought") setGens((x) => ({ ...x, [r.pid]: String(ev.text).slice(0, 80) })); else if (ev && ev.type === "thought") setGens((x) => (x[r.pid] === "Thinking…" ? x : { ...x, [r.pid]: "Thinking…" })); } });
+      // (S38-BOXFIX, 6 Dec 2026: Gemini's thought text — "**Verifying Instruction Compliance** I've confirmed…" — was
+      // drawn over the photo while it worked and looked like the photo itself. Only plain status words go there now.)
       delete lastBox.current[r.pid];
       // WHAT THE RUN COST, on every result (Junid, 3 Dec 2026).
       const zar = Number(res?.costZar);

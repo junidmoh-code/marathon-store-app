@@ -47,6 +47,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from "react-dom";
 import { FONT, BG, GLASS, BLUE_L, GREEN, GRAY, AMBER, bGreen, bGray, bBlue, tabOn, tabOff } from "../stock/ui";
 import { useStageAsk } from "../shared/StageAsk";
+import FindBox, { UploadBox, isShoeRow } from "../shared/FindBox";
 import { useStableList } from "../shared/useStableList";
 import { StableRow, NewRowsBar } from "../shared/StableRow";
 import { startLookFor, concreteCapable, lastHouseOf, concretePlateNeed } from "../../utils/genLook";
@@ -436,6 +437,15 @@ function ItemCard({ item, tab, live, h, stats }) {
           )}
           {/* Skip sits apart and smaller: it must never be hit for Approve. */}
           <button disabled={working} onClick={() => h.onSkip(item)} style={{ ...bGray, ...big, flex: "0 0 auto", marginLeft: 10, padding: "0 14px", fontSize: 13, fontWeight: 600, background: "transparent", opacity: working ? 0.5 : 1 }}>Skip</button>
+        </div>
+      )}
+      {/* FIND BOX + UPLOAD BOX (S38-BOXFIX, 6 Dec 2026): the box this shoe's photo is made with — from the brand box
+          library at once, else searched / drawn in the background, or a photo of the box taken here. "Use this box"
+          keeps it for this product: the next Generate puts it in place of a plain or brown box. */}
+      {tab === "new" && h.boxApi && isShoeRow({ category: p.category, categoryKey: item.categoryKey || p.categoryKey }) && (
+        <div data-testid={`boxtools-${item.pid}`} style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <FindBox r={{ pid: item.pid, name: item.name || p.name }} api={h.boxApi} disabled={working} style={{ ...bGray, padding: "6px 12px", fontSize: 13 }} />
+          <UploadBox pid={item.pid} api={h.boxApi} disabled={working} style={{ ...bGray, padding: "6px 12px", fontSize: 13 }} />
         </div>
       )}
       {METHOD_TABS.includes(tab) && h.onMethod && (
@@ -954,6 +964,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
       say(null, `Not changed — ${reason(e)}`);
     } finally { setPauseBusy(null); }
   };
+  h.boxApi = api.boxFind ? api : null;
   h.onGenerate = async (item) => {
     if (h.generationPaused) { say(item, "Paused — New Arrivals generation is switched off."); return; }
     const pid = item.pid;

@@ -16,12 +16,13 @@
 "use strict";
 
 const brands = require("../lib/box-brands.cjs");
+const library = require("./library.cjs");
 
 const ROOT = "box_finder";
 const KEY_RE = brands.KEY_RE;
 const PID_RE = /^-?[A-Za-z0-9_-]{1,64}$/;
 const SHOWN = 3;                    // boxes offered at a time
-const FINDING_STALE_MS = 4 * 60_000;  // a search that never answered (the card waits as long): asked again on the next tap
+const FINDING_STALE_MS = 3 * 60_000;  // a search that never answered: asked again on the next tap (S38: the card itself stops waiting after FIND_WAIT_MS)
 const AGAIN_MIN_MS = 60_000;          // "Search again" at most once a minute per brand (each search uses scraper credits)
 const AUTO_MAX = 120;               // rows per auto call
 
@@ -60,7 +61,8 @@ async function brandOfPid(db, pid) {
 /** Ask the Mac mini for a search for this brand (a fresh one when again). */
 async function queueSearch(db, b, uid, nowMs, again = false) {
   await db.ref(`${ROOT}/brands/${b.key}`).update({ brand: b.brand, state: "finding", at: nowMs, why: null });
-  await db.ref(`${ROOT}/queue/${b.key}`).set({ brand: b.brand, at: nowMs, by: uid || null, ...(again ? { again: true } : {}) });
+  // S38: the model with its own box (Air Force 1, Jordan retro) is searched as that model.
+  await db.ref(`${ROOT}/queue/${b.key}`).set({ brand: b.brand, at: nowMs, by: uid || null, ...(again ? { again: true } : {}), ...(b.model ? { model: b.model.model, modelLabel: b.model.label } : {}) });
 }
 
 /**
@@ -73,12 +75,20 @@ async function boxFind(db, data, uid, deps = {}) {
   const action = String(d.action || "");
   if (action === "find") {
     if (!PID_RE.test(String(d.pid || ""))) throw plain("invalid-argument", "Not a product id.");
-    const b = await brandOfPid(db, d.pid);
+    const b = await library.productOf(db, d.pid);
     if (!b) throw plain("failed-precondition", "The product has no name, so its brand can't be told.");
+    // S38-BOXFIX: THE BRAND BOX LIBRARY FIRST — the product's own box, its style code's, its model's, its brand's.
+    // Found: shown at once (no search). "Search again" still asks the web for more choices.
+    const lib = d.again === true ? { box: null } : await library.resolve(db, d.pid, b);
     const ref = db.ref(`${ROOT}/brands/${b.key}`);
     const node = (await ref.once("value")).val();
     const t = now();
     let view = viewOf(b, node, t);
+    if (lib.box) {
+      // A generated box only: shown at once, and the web is asked (at most once a day) for a real photo to replace it.
+      if (lib.box.kind === "generated" && view.state !== "finding" && t - (Number(node && node.searchedAt) || 0) > 24 * 3600_000) await queueSearch(db, b, uid, t, false);
+      return { ...view, state: "found", box: lib.box, pid: d.pid };
+    }
     // A search is started only when there is nothing to show (or he asked for a fresh one) and none is running.
     // "Search again": not while a search is running, nor within a minute of the last one (then the boxes found are shown).
     const recent = node && (t - (Number(node.searchedAt) || 0) < AGAIN_MIN_MS);
@@ -93,7 +103,63 @@ async function boxFind(db, data, uid, deps = {}) {
     const key = String(d.key || "");
     if (!KEY_RE.test(key)) throw plain("invalid-argument", "Not a brand.");
     const node = (await db.ref(`${ROOT}/brands/${key}`).once("value")).val();
-    return viewOf({ key, brand: (node && node.brand) || brands.brandName(key) || key }, node, now());
+    const view = viewOf({ key, brand: (node && node.brand) || brands.brandName(key) || key }, node, now());
+    // S38-BOXFIX: with the product, the library answers as soon as the Mac mini has saved a box into it.
+    if (PID_RE.test(String(d.pid || ""))) {
+      const lib = await library.resolve(db, d.pid);
+      if (lib.box && lib.product && lib.product.key === key) return { ...view, state: "found", box: lib.box, pid: d.pid };
+    }
+    return view;
+  }
+  if (action === "use") {
+    // S38-BOXFIX: this product's photo is made with the box shown (kept for the product and its style code).
+    if (!PID_RE.test(String(d.pid || ""))) throw plain("invalid-argument", "Not a product id.");
+    const lib = await library.resolve(db, d.pid);
+    if (!lib.box) throw plain("failed-precondition", "No box yet for this product — tap Find box, Generate box or Upload box.");
+    // A drawn box is never kept for a product (a real photo found later must reach it), so it is not promised here:
+    // Black Friday's Generate with this box uses it directly; here a real photo is needed (CodeRabbit, PR #1131).
+    if (lib.box.kind === "generated") return { ok: false, drawn: true, key: lib.product.key, brand: lib.product.brand, box: lib.box, pid: d.pid };
+    await library.rememberFor(db, d.pid, lib.product, { ...lib.entry, kind: lib.entry.kind || "photo", key: lib.product.key, brand: lib.product.brand });
+    // AI Studio's house shots read the product's box photo: a real box (never a drawn one) fills it when it is empty.
+    // Nothing that is there is replaced.
+    if (lib.box.kind !== "generated") await db.ref(`products/${d.pid}/photoBoxUrl`).transaction((cur) => (cur ? undefined : lib.box.url));
+    return { ok: true, key: lib.product.key, brand: lib.product.brand, box: lib.box, pid: d.pid };
+  }
+  if (action === "generate") {
+    // S38-BOXFIX: THE FREE BOX GENERATOR — the Mac mini draws the brand's box (no paid AI) and saves it in the library.
+    if (!PID_RE.test(String(d.pid || ""))) throw plain("invalid-argument", "Not a product id.");
+    const p = await library.productOf(db, d.pid);
+    if (!p) throw plain("failed-precondition", "The product has no name, so its brand can't be told.");
+    await library.queueGenerate(db, p, uid, now());
+    return { brand: p.brand, key: p.key, known: p.known !== false, state: "generating", choices: [], pid: d.pid };
+  }
+  if (action === "upload") {
+    // S38-BOXFIX: UPLOAD BOX — a box photo taken or chosen on the phone. Saved to this product (its box photo and
+    // the library's product slot) and, with "use for all <brand>", as the brand's box. Never the product's photo.
+    if (!PID_RE.test(String(d.pid || ""))) throw plain("invalid-argument", "Not a product id.");
+    if (typeof d.data !== "string" || d.data.length < 1000 || d.data.length > 9_000_000) throw plain("invalid-argument", "That is not a photo (or it is too large).");
+    if (!deps.storeUpload) throw plain("unavailable", "Upload is not available here.");
+    const p = await library.productOf(db, d.pid);
+    if (!p) throw plain("failed-precondition", "The product has no name, so its brand can't be told.");
+    let stored;
+    try { stored = await deps.storeUpload(Buffer.from(d.data, "base64"), p.key); }
+    catch (e) { if (e && e.notAnImage) throw plain("invalid-argument", "That file is not a photo — choose a photo of the box."); throw e; }
+    const t = now();
+    const entry = { brand: p.brand, key: p.key, url: stored.url, thumb: stored.thumb, path: stored.path, kind: "upload", at: t, by: uid || null, pid: d.pid };
+    // The product's box photo (the generators' "own box"); the one it replaces is kept on the library entry.
+    // ONE multi-path update (architect review, PR #1131): the product's box photo, its library slot, its style code's
+    // and (ticked) the brand's land together or not at all. The box photo it replaces is kept on the library entry.
+    const prev = (await db.ref(`products/${d.pid}/photoBoxUrl`).once("value")).val();
+    const sk = library.styleKey(p.styleCode);
+    const up = {
+      [`${library.LIB}/products/${d.pid}`]: { ...entry, ...(prev ? { prevPhotoBoxUrl: prev } : {}) },
+      [`products/${d.pid}/photoBoxUrl`]: stored.url,
+      [`products/${d.pid}/boxPhotoUpdatedAt`]: t,
+    };
+    if (sk) up[`${library.LIB}/styles/${sk}`] = entry;
+    if (d.forBrand === true) up[`${library.LIB}/brands/${p.key}`] = entry; // "use for all <brand>" — who did it is kept (by)
+    await db.ref().update(up);
+    return { brand: p.brand, key: p.key, known: p.known !== false, state: "found", box: library.boxView(entry, "product"), forBrand: d.forBrand === true, pid: d.pid };
   }
   if (action === "choose") {
     const key = String(d.key || ""), id = String(d.id || "");
@@ -110,6 +176,21 @@ async function boxFind(db, data, uid, deps = {}) {
     };
     for (const k of Object.keys(chosen)) if (chosen[k] === null) delete chosen[k];
     await ref.child("chosen").set(chosen);
+    // S38-BOXFIX: the box Junid picked is the brand's library box from now on (a generated one is replaced), and —
+    // with the product — THIS product's box at once (an explicit pick beats whatever it used before: CodeRabbit).
+    const libEntry = { brand: chosen.brand, key, url: chosen.url, thumb: chosen.thumb, ...(chosen.path ? { path: chosen.path } : {}), ...(chosen.sourceUrl ? { sourceUrl: chosen.sourceUrl } : {}), kind: "photo", at: chosen.at, by: uid || null };
+    await library.put(db, `${library.LIB}/brands/${key}`, libEntry);
+    if (PID_RE.test(String(d.pid || ""))) {
+      const p = await library.productOf(db, d.pid);
+      if (p && p.key === key) {
+        const up = { [`${library.LIB}/products/${d.pid}`]: libEntry };
+        const sk = library.styleKey(p.styleCode);
+        if (sk) up[`${library.LIB}/styles/${sk}`] = libEntry;
+        await db.ref().update(up);
+        // The house-shot generator reads photoBoxUrl: an empty one takes the pick (never replaces one).
+        await db.ref(`products/${d.pid}/photoBoxUrl`).transaction((cur) => (cur ? undefined : libEntry.url));
+      }
+    }
     return viewOf({ key, brand: chosen.brand }, { ...node, chosen }, now());
   }
   if (action === "auto") {
@@ -146,4 +227,4 @@ async function boxFind(db, data, uid, deps = {}) {
 // An error the callable turns into an HttpsError with these words.
 function plain(code, message) { const e = new Error(message); e.code = code; e.plain = true; return e; }
 
-module.exports = { ROOT, KEY_RE, SHOWN, boxFind, viewOf, choicesOf, _internals: { brandOfPid, queueSearch, FINDING_STALE_MS, AGAIN_MIN_MS } };
+module.exports = { ROOT, KEY_RE, SHOWN, boxFind, library, viewOf, choicesOf, _internals: { brandOfPid, queueSearch, FINDING_STALE_MS, AGAIN_MIN_MS } };
