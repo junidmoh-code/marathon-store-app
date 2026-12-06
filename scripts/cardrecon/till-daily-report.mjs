@@ -52,7 +52,7 @@ function portalLine(nowMs) {
   const ok = Number(s.lastOkAt) || 0;
   const blocked = Number(s.loginBlockedAt) || 0;
   if (blocked && blocked > ok && !(Number(s.loginAt) > blocked)) {
-    return `the portal pull is STOPPED: ${s.loginBlockedKind === "otp" ? "the portal wants a one-time PIN" : "the saved login was refused or is missing"} (since ${whenText(Number(s.loginAlertAt) > ok && Number(s.loginAlertAt) < blocked ? Number(s.loginAlertAt) : blocked, nowMs)}). Fix: at the Mac mini's screen, bash ~/marathon-store-app/tools/sb-portal-recon/sign-in.sh and sign in on SimplyBLU's page in the Chrome window`;
+    return `the portal pull is STOPPED: ${s.loginBlockedKind === "otp" ? "the portal wants a one-time PIN" : "the saved login was refused or is missing"} (since ${whenText(Number(s.loginAlertAt) > ok && Number(s.loginAlertAt) < blocked ? Number(s.loginAlertAt) : blocked, nowMs)}). Fix: at the Mac mini's screen, bash ~/marathon-store-app/tools/sb-portal-recon/sign-in.sh and sign in on SimplyBLU's page in the Chrome window (pulls the last ten days at once; needed again whenever this line says STOPPED)`;
   }
   return ok ? `last successful portal pull ${whenText(ok, nowMs)}.` : "no successful portal pull on record.";
 }

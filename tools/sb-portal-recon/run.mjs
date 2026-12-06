@@ -482,11 +482,13 @@ async function main() {
     const morning = MODE === "catchup" && !opt("--days") && sastMinutes(nowMs) < MORNING_END_MINUTE;
     // After a hand sign-in: the last ten days, refreshed only where the portal
     // has grown (as at 07:00), plus today and the two before in full.
-    const fullDays = new Set(daysToPull(nowMs));
-    const growDays = new Set(MODE === "login" && !opt("--days") ? morningDays(nowMs).filter((d) => !fullDays.has(d)) : []);
+    // A hand sign-in can cross midnight: its days count from when it finished (CodeRabbit, #1123).
+    const dayNow = MODE === "login" ? Date.now() : nowMs;
+    const fullDays = new Set(daysToPull(dayNow));
+    const growDays = new Set(MODE === "login" && !opt("--days") ? morningDays(dayNow).filter((d) => !fullDays.has(d)) : []);
     const days = opt("--days") ? opt("--days").split(",").filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
       : morning ? morningDays(nowMs)
-      : MODE === "login" ? [...new Set([...morningDays(nowMs), ...fullDays])].sort()
+      : MODE === "login" ? [...new Set([...morningDays(dayNow), ...fullDays])].sort()
       : daysToPull(nowMs);
     if (morning) log(`morning re-pull of ${days[0]} to ${days.at(-1)}`);
     if (growDays.size) log(`after the sign-in: ${days[0]} to ${days.at(-1)} (before ${[...fullDays][0]} only where the portal has grown)`);

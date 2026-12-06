@@ -262,7 +262,7 @@ export function shouldAlert(state) {
 export function loginAlert({ kind, host = "the Mac mini" }) {
   const what = kind === "otp"
     ? "The SimplyBLU portal asked for a one-time PIN, which the Mac mini cannot type."
-    : "The SimplyBLU portal signed the Mac mini out (it ends every session after about an hour) and there is no saved password it can use, or the saved one was refused.";
+    : "The SimplyBLU portal signed the Mac mini out (it ends a session within about 20 minutes) and there is no saved password it can use, or the saved one was refused.";
   return {
     to: OWNER_EMAIL,
     subject: "SimplyBLU needs a fresh login on the Mac mini",
@@ -273,7 +273,7 @@ export function loginAlert({ kind, host = "the Mac mini" }) {
       "",
       `To fix: at ${host}'s screen (or Screen Sharing), run in Terminal`,
       "  bash ~/marathon-store-app/tools/sb-portal-recon/sign-in.sh",
-      "A Chrome window opens at SimplyBLU: sign in there, on SimplyBLU's own page (no script sees the password). The missed days are pulled at once in that window.",
+      "A Chrome window opens at SimplyBLU: sign in there, on SimplyBLU's own page (no script sees the password). The last ten days are pulled at once in that window. The session does not last, so the next scheduled pull may need this again.",
       "",
       "This email is sent once; it is not repeated until a pull has worked again.",
     ].join("\n"),

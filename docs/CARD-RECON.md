@@ -745,7 +745,7 @@ nothing is ever taken from the portal before the 2026-10-30 floor.
 * **The two THE MARATHON rows carry `bank: "standard-bank"`** from 2 Nov 2026
   (`scripts/cardrecon/apply-terminal-bank-sb-20261102.mjs`): they were
   registered before `bank` existed, and absent is FNB.
-* **The portal ends every session after about an hour** (seen 2 Nov 2026: the
+* **The portal ends every session within about an hour** (by Dec 2026, within ~20 minutes) (seen 2 Nov 2026: the
   tool's profile AND Junid's own Chrome were signed out ~1 h after sign-in), so
   each pull signs in again with the **saved email + password** — the portal's
   login has no PIN step (its OTP is only in "Link Store"). Saved once by Junid:
@@ -1889,8 +1889,11 @@ use Chrome's signed-in session. The portal ends a session within about 20 minute
 the Mac mini's screen) opens the pull's own Chrome profile at the portal. Junid signs
 in on SimplyBLU's page, and the SAME window then pulls the last ten days: today and
 the two before in full, older days only where the portal has grown. Then it closes.
-Chrome's "Save password?" is switched off in that profile before every launch,
-because Playwright's basic password store would be a readable file. A scheduled job
+Chrome's "Save password?" is switched off in that profile once Chrome has made it,
+and a visible sign-in window never opens unless that is confirmed, because
+Playwright's basic password store would be a readable file. Days older than the
+ten-day window need `--days`. The session does not last, so each stop needs a new hand
+sign-in. That is Junid's choice: he will not save the password, even in the Keychain. A scheduled job
 cannot drive Junid's everyday Chrome: Chrome blocks remote control of its default
 profile, and its cookies are encrypted with a Keychain secret we do not read. The
 Keychain path (`save-login.sh`) still works if a password is ever saved there.

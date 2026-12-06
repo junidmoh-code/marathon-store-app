@@ -19,9 +19,16 @@ if [ -n "${SSH_CONNECTION:-}" ]; then
 fi
 NODE="$(command -v node || echo /opt/homebrew/bin/node)"
 mkdir -p "$REPO/logs"
-trap 'kill 0' INT TERM
+# Reset the trap first, so the TERM sent to our own group does not run it again.
+trap 'trap - INT TERM; kill 0' INT TERM
+# The same service account the launchd pull uses (install.sh puts it in the plists).
+if [ -z "${GOOGLE_APPLICATION_CREDENTIALS:-}" ]; then
+  SA="$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:GOOGLE_APPLICATION_CREDENTIALS' "$HOME/Library/LaunchAgents/com.marathon.sbportalrecon.plist" 2>/dev/null || true)"
+  if [ -n "$SA" ] && [ -f "$SA" ]; then export GOOGLE_APPLICATION_CREDENTIALS="$SA"
+  else echo "✗ the pull's service account was not found (run install.sh first) — the days could not be recorded" >&2; exit 1; fi
+fi
 echo "A Chrome window is opening at SimplyBLU. Sign in there (email, password, and the PIN if it asks)."
-echo "You have 15 minutes. When the report opens, the missed days are pulled and the window closes by itself."
+echo "You have 15 minutes. When the report opens, the last ten days are pulled and the window closes by itself."
 "$NODE" "$HERE/run.mjs" --login 2>&1 | tee -a "$REPO/logs/sb-portal-recon.log"
 code=${PIPESTATUS[0]}
 case $code in
