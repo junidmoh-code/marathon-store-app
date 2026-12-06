@@ -41,7 +41,7 @@ import { MirroredImg } from "./offline/MirroredImg.jsx";
 import { PrimaryPhoto } from "./components/shared/PrimaryPhoto.jsx";
 import KeepAlivePanes, { usePaneShown } from "./components/shared/KeepAlivePanes.jsx";
 import { useStableList } from "./components/shared/useStableList";
-import { StableRow, NewRowsBar } from "./components/shared/StableRow.jsx";
+import { StableRow, NewRowsBar, KeepHeight } from "./components/shared/StableRow.jsx";
 import ShelfChecksPanel from "./components/online/ShelfChecksPanel.jsx";
 import SavingProductsList from "./createProduct/SavingProductsList.jsx";
 import PhotoQueuePill from "./createProduct/PhotoQueuePill.jsx";
@@ -18334,7 +18334,7 @@ function SourceView({ onExit, orders, returnsLog, products }) {
             })}
           </div>
         )}
-        <RefillQueue products={products} dest={h} lineFilter={lineFilter}
+        <RefillQueue products={products} dest={h} lineFilter={lineFilter} listKey={mode || "all"}
           saleRows={activeSaleRows}
           completedSale={activeCompletedSale}
           onSaleResponse={(row, resp) => handleResponse(row.date, row.key, row.size, resp)}
@@ -18352,7 +18352,11 @@ function SourceView({ onExit, orders, returnsLog, products }) {
         {/* The SHELF CHECK card stays removed (Junid, 26 Nov 2026) — stripOnly draws the website strip and
             nothing else. Removing the whole panel on 26 Nov took Central's website orders off Source; the
             pin in src/sourceCentralWebsiteStrip.pin.test.js keeps this mount (3 Dec 2026). */}
+        {/* KEPT SPACE (Junid, 6 Dec 2026): the strip refreshes every minute; once it has been shown, its box never
+            gets shorter while Source is open, so a row handled or gone never pulls the refill list up under the finger. */}
+        <KeepHeight testid="source-web-strip-space">
         <ShelfChecksPanel loc="central" stripOnly />
+        </KeepHeight>
         {/* EVERY SECTION VISITED STAYS MOUNTED, HIDDEN (Junid, 1 Dec 2026 — "go to the Hub 1 section, come
             back: it loads again from scratch"). The lines inside are unchanged; KeepAlivePanes keeps the
             section you leave, with its open cards, its line toggle and its scroll, and shows it again at

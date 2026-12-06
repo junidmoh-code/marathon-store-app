@@ -73,4 +73,29 @@ export function StableRow({ row, children, goneText = "Gone", undo = null, style
   );
 }
 
+/**
+ * <KeepHeight> — a box that never gets shorter while it is mounted: it keeps the tallest height its content has
+ * had. Something late-loading above a list (a strip that refreshes every minute) can then grow, but when it shrinks
+ * or empties, the list below does not jump up under the finger. Without ResizeObserver it is a plain box.
+ */
+export function KeepHeight({ children, testid = "keep-height" }) {
+  const inner = React.useRef(null);
+  const [h, setH] = React.useState(0);
+  React.useEffect(() => {
+    const el = inner.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(() => {
+      const now = Math.ceil(el.getBoundingClientRect().height);
+      setH((cur) => (now > cur ? now : cur));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div data-testid={testid} style={{ minHeight: h || undefined }}>
+      <div ref={inner} style={{ display: "flow-root" }}>{children}</div>
+    </div>
+  );
+}
+
 export default StableRow;
