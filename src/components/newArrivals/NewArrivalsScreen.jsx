@@ -32,6 +32,13 @@
 // admin price save (admin/productPriceSave.js). The stock price is what the
 // WhatsApp groups are posted at; retail is for the shops and the website.
 //
+// THE LIST DOES NOT MOVE UNDER THE FINGER (Junid, 6 Dec 2026): a card acted on
+// (Approve, Use current photo, Skip, Un-approve) stays in its place, greyed,
+// with a short label ("Approved ✓", "Skipped ✓" — with Undo while the Skip's
+// Undo is open) until the tab is left or Refresh is tapped. The minute's quiet
+// refresh never reorders or inserts cards above: new ones wait behind the
+// floating "N new, tap to show" bar (shared/useStableList.js).
+//
 // PAGED: 30 at a time through the indexed list callable ("Load more"). Reads
 // and writes ONLY through `api` (newArrivalsApi.js), so this file has no
 // Firebase import and renders in tests with a fake api.
@@ -40,6 +47,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from "react-dom";
 import { FONT, BG, GLASS, BLUE_L, GREEN, GRAY, AMBER, bGreen, bGray, bBlue, tabOn, tabOff } from "../stock/ui";
 import { useStageAsk } from "../shared/StageAsk";
+import { useStableList } from "../shared/useStableList";
+import { StableRow, NewRowsBar } from "../shared/StableRow";
 import { startLookFor, concreteCapable, lastHouseOf, concretePlateNeed } from "../../utils/genLook";
 import { STAGE_SHORT } from "../../../functions/lib/photo-stages.mjs";
 import {
@@ -417,7 +426,7 @@ function ItemCard({ item, tab, live, h, stats }) {
       {PRICE_TABS.includes(tab) && h.onSavePrices && <PriceFields item={item} onSavePrices={h.onSavePrices} needNote={false} />}
       {tab === "new" && acts.approveWhy && <div data-testid="approve-note" style={{ color: INK, fontSize: 12, marginTop: 8 }}>{acts.approveWhy}</div>}
       {tab === "new" && (
-        <div data-testid="actions" style={{ display: "flex", gap: 8, marginTop: 12, alignItems: "stretch", flexWrap: "wrap" }}>
+        <div data-testid="actions" style={{ display: "flex", gap: 8, marginTop: 12, alignItems: "stretch", flexWrap: "wrap", minHeight: 48 }}>
           <button disabled={working || h.generationPaused} onClick={() => h.onGenerate(item)} style={{ ...bBlue, ...big, opacity: working || h.generationPaused ? 0.5 : 1 }}>{h.generationPaused ? "Generation paused" : working ? "Generating…" : hasPhotoNow ? "Regenerate" : "Generate"}</button>
           {hasPhotoNow && (
             <button disabled={!approveOn} onClick={() => h.onApprove(item)} style={{ ...bGreen, ...big, opacity: approveOn ? 1 : 0.4 }}>Approve</button>
@@ -523,6 +532,13 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
   const [live, setLive] = useState({});       // pid → { status, thoughts, drafts, startedAt }
   const [toasts, setToasts] = useState([]);   // [{ id, text }] — newest last
   const [undo, setUndo] = useState(null);     // { entries: [entry], text }
+  // THE CARDS AS DRAWN — frozen per list. `listFor` moves on in the same render the list is emptied for another
+  // tab or group (so the old list never lingers greyed); Refresh (refreshN) starts it again from the data.
+  const [listFor, setListFor] = useState(() => `${normalizeTab(initialTab)}|${rememberedGroup(storage) || ""}`);
+  const [refreshN, setRefreshN] = useState(0);
+  const list = useStableList(data.items || [], { getKey: (i) => i.pid, resetKey: `${listFor}|${refreshN}` });
+  const listRef = useRef(list);
+  listRef.current = list;
   // THE STAGE SHEET (Junid, 2 Dec 2026): the stages to run and their order, with the house style inside its Gemini row.
   const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: api.plateStatus, stagesApi: api.stages || null });
 
@@ -627,6 +643,13 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
   }, [api, say]);
   /** Show what the server has now (after an answer that never arrived). */
   const reload = () => load(viewRef.current.tab, viewRef.current.group);
+  // The Refresh button: read the list again, then show it as it is (greyed cards go, new ones join).
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshNow = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try { await reload(); } finally { if (alive.current) { setRefreshing(false); setRefreshN((n) => n + 1); } }
+  };
 
   const [loadingMore, setLoadingMore] = useState(false);
   const loadMore = async () => {
@@ -649,6 +672,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
 
   useEffect(() => {
     setData((d) => ({ ...d, items: null, total: null, nextCursor: null, groupCounts: null }));
+    setListFor(viewKey(tab, group));
     // An Undo belongs to the list it was offered on.
     undoPids.current.clear();
     setUndo(null);
@@ -767,6 +791,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
   };
   const comeBack = (entry) => {
     gone.current.delete(entry.item.pid);
+    listRef.current.clearDone(entry.item.pid);
     taps.current += 1;
     if (entry.view !== activeView.current) return;   // another list is shown now: it is on its own list when that is opened
     setData((d) => withItemBack(d, entry, { group: entry.group }));
@@ -777,6 +802,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
     if (!actionsFor(item).approveEnabled) return;
     const genId = item.generations?.[currentGenId(item)]?.url ? currentGenId(item) : null;
     const entry = leave(item, "approved");
+    listRef.current.markDone(item.pid, "Approved ✓");
     say(item, "Approved — it is under Approved. Nothing posts until you press Post all approved.");
     write(item.pid, async () => {
       const out = await attempt(() => api.approve([item.pid], genId ? { genId } : {}),
@@ -795,6 +821,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
   h.onUseCurrent = api.useCurrent ? (item) => {
     if (!actionsFor(item).useCurrentEnabled) return;
     const entry = leave(item, "approved");
+    listRef.current.markDone(item.pid, "Approved ✓");
     say(item, "Approved with its current photo — it is under Approved.");
     write(item.pid, async () => {
       const out = await attempt(() => api.useCurrent(item.pid), (r) => ((r?.approved || []).includes(item.pid) ? null : r?.skipped?.[0]?.why || "not approved"));
@@ -808,6 +835,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
   // UN-APPROVE — Approved → back to New.
   h.onUnapprove = api.unapprove ? (item) => {
     const entry = leave(item, "new");
+    listRef.current.markDone(item.pid, "Back on New ✓");
     say(item, "Back on New.");
     write(item.pid, async () => {
       const out = await attempt(() => api.unapprove(item.pid), (r) => (r?.ok ? null : r?.why || "not moved"));
@@ -852,6 +880,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
   h.onSkip = (item) => {
     if (liveRef.current[item.pid] || isGenerating(item)) return;
     const entry = leave(item, null);
+    listRef.current.markDone(item.pid, "Skipped ✓");
     entry.skip = "pending";
     undoPids.current.add(item.pid);
     setUndo((cur) => {
@@ -876,24 +905,34 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
     setUndo(null);
     // Back in their places at once — last skipped first, so each position is the
     // one it was taken from — then restored on the server.
-    for (const entry of [...entries].reverse()) {
-      if (gone.current.get(entry.item.pid) === entry) comeBack(entry);
-      write(entry.item.pid, async () => {
-        // The skip never landed: there is nothing to restore, and the card is already back.
-        if (entry.skip !== "done") return;
-        const out = await attempt(() => api.restore([entry.item.pid]), (r) => ((r?.restored || []).includes(entry.item.pid) ? null : r?.skipped?.[0]?.why || "not restored"));
-        // "it is new" = it is already back (restored from elsewhere): that is the Undo, done.
-        if (out.ok || !alive.current || /^it is (new|ready|rejected)\b/.test(out.refused || "")) return;
-        if (out.refused) {
-          // It IS skipped on the server: the card must not pretend otherwise.
-          setData((d) => withoutItem(d, entry.item.pid, { group: entry.group, toTab: null }));
-          say(entry.item, `Skip not undone — ${out.refused}. It stays skipped.`);
-          return;
-        }
-        say(entry.item, "No answer to the Undo — the list is being refreshed to show where it is.");
-        reload();
-      });
-    }
+    for (const entry of [...entries].reverse()) restoreSkip(entry);
+  };
+  // THE SAME UNDO, ON ONE CARD (Junid, 6 Dec 2026): the skipped card's own Undo, while the bar's is open.
+  const undoOne = (pid) => {
+    const entry = (undo?.entries || []).find((e) => e.item.pid === pid);
+    if (!entry) return;
+    dropUndo(pid);
+    restoreSkip(entry);
+  };
+  // One skipped card back: in its place at once, then restored on the server (the Skip's own Undo write).
+  const restoreSkip = (entry) => {
+    if (gone.current.get(entry.item.pid) === entry) comeBack(entry);
+    write(entry.item.pid, async () => {
+      // The skip never landed: there is nothing to restore, and the card is already back.
+      if (entry.skip !== "done") return;
+      const out = await attempt(() => api.restore([entry.item.pid]), (r) => ((r?.restored || []).includes(entry.item.pid) ? null : r?.skipped?.[0]?.why || "not restored"));
+      // "it is new" = it is already back (restored from elsewhere): that is the Undo, done.
+      if (out.ok || !alive.current || /^it is (new|ready|rejected)\b/.test(out.refused || "")) return;
+      if (out.refused) {
+        // It IS skipped on the server: the card must not pretend otherwise.
+        setData((d) => withoutItem(d, entry.item.pid, { group: entry.group, toTab: null }));
+        listRef.current.markDone(entry.item.pid, "Skipped ✓");
+        say(entry.item, `Skip not undone — ${out.refused}. It stays skipped.`);
+        return;
+      }
+      say(entry.item, "No answer to the Undo — the list is being refreshed to show where it is.");
+      reload();
+    });
   };
 
   // GENERATE / REGENERATE — live, on the card. Its own lane: nothing else waits for it.
@@ -992,14 +1031,17 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
   const stats = data.stats;
   const floating = toasts.length > 0 || !!undo;
   return (
-    // Room at the bottom for the messages: they never cover the last card's buttons.
-    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: `14px 14px ${floating ? 230 : 96}px` }}>
+    // Room at the bottom for the messages: they never cover the last card's buttons. Always the same room, so a
+    // message coming or going never changes the page's height (at the bottom that would move the cards).
+    <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: "14px 14px 230px" }}>
       <div style={{ maxWidth: 560, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
           <button onClick={onExit} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Back">←</button>
           <div style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>New Arrivals</div>
           <div data-testid="spent" style={{ color: GRAY, fontSize: 11 }}>{spentText(stats)}</div>
+          <button data-testid="refresh" onClick={refreshNow} disabled={refreshing} style={{ ...bGray, minHeight: 40, padding: "0 12px", fontSize: 13, opacity: refreshing ? 0.5 : 1 }}>Refresh</button>
         </div>
+        <NewRowsBar count={list.newCount} onShow={list.showNew} />
         {/* THE PAUSE SWITCHES (Junid only): New Arrivals generation and WhatsApp posting. Paused = this card's Generate is
             refused on the server (newArrivalsStudio) and the Mac mini poster sends nothing. Marathon Social and the
             Shopify Publisher's AI Studio are NOT on this switch (12 Oct). Everyone else sees the state as a line. */}
@@ -1055,8 +1097,13 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
           </div>
         )}
         {items === null && <div style={{ color: GRAY }}>Loading…</div>}
-        {items && items.length === 0 && <div style={{ color: GRAY }}>Nothing here.</div>}
-        {items && items.map((it) => <ItemCard key={it.pid} item={it} tab={tab} live={live[it.pid] || null} h={h} stats={stats} />)}
+        {items && list.rows.length === 0 && <div style={{ color: GRAY }}>Nothing here.</div>}
+        {items && list.rows.map(({ item: it, ...row }) => (
+          <StableRow key={it.pid} row={row} goneText="Moved on"
+            undo={row.done === "Skipped ✓" && undo?.entries?.some((e) => e.item.pid === it.pid) ? { onClick: () => undoOne(it.pid) } : null}>
+            <ItemCard item={it} tab={tab} live={live[it.pid] || null} h={h} stats={stats} />
+          </StableRow>
+        ))}
         {items && data.nextCursor && (
           <button disabled={loadingMore} onClick={loadMore} style={{ ...bGray, width: "100%", minHeight: 44, opacity: loadingMore ? 0.5 : 1 }}>
             {loadingMore ? "Loading…" : `Load more (${items.length} of ${data.total ?? "?"} shown)`}

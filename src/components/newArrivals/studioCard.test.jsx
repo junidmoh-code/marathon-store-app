@@ -54,8 +54,14 @@ const text = (tree) => {
   return walk(tree.toJSON());
 };
 const label = (n) => [].concat(n.props.children).filter((c) => typeof c === "string" || typeof c === "number").join("");
-const card = (tree, pid) => tree.root.findAll((n) => n.props && n.props["data-pid"] === pid && typeof n.type === "string")[0];
-const cards = (tree) => tree.root.findAll((n) => n.props && n.props["data-pid"] && typeof n.type === "string").map((n) => n.props["data-pid"]);
+// A card acted on stays in its place, greyed, until the list is left or refreshed (Junid, 6 Dec 2026): `card` /
+// `cards` are the LIVE cards (the ones that can be tapped); `greyed` the ones kept in place with their label.
+const inGrey = (n) => { for (let p = n.parent; p; p = p.parent) if (p.props && p.props["data-stable-done"]) return true; return false; };
+const card = (tree, pid) => tree.root.findAll((n) => n.props && n.props["data-pid"] === pid && typeof n.type === "string" && !inGrey(n))[0];
+const cards = (tree) => tree.root.findAll((n) => n.props && n.props["data-pid"] && typeof n.type === "string" && !inGrey(n)).map((n) => n.props["data-pid"]);
+const greyed = (tree) => tree.root.findAll((n) => n.props && n.props["data-stable-done"] && typeof n.type === "string")
+  .map((n) => `${n.props["data-stable-key"]}:${label(n.findAll((x) => x.props && x.props["data-testid"] === "stable-row-label")[0])}`);
+const shownOrder = (tree) => tree.root.findAll((n) => n.props && n.props["data-stable-key"] !== undefined && typeof n.type === "string").map((n) => n.props["data-stable-key"]);
 const btn = (node, l) => node.findAll((n) => n.type === "button").find((b) => label(b) === l);
 const byId = (node, id) => node.findAll((n) => n.props && n.props["data-testid"] === id && typeof n.type === "string");
 const tap = async (b) => { await act(async () => { b.props.onClick(); }); };
@@ -264,6 +270,9 @@ describe("instant taps: the screen changes at once, the write runs behind it", (
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Approve"));
     expect(cards(tree)).toEqual([P(2)]);
+    // …but it does not vanish from under the finger (Junid, 6 Dec 2026): greyed, in its place, "Approved ✓".
+    expect(greyed(tree)).toEqual([`${P(1)}:Approved ✓`]);
+    expect(shownOrder(tree)).toEqual([P(1), P(2)]);
     expect(tabLabels(tree)).toEqual(["New 1", "Approved", "Done 5"]);
     expect(label(byId(tree.root, "group-name")[0])).toBe("Sneakers · 1");
     // Exactly the photo on the card is approved.
@@ -301,6 +310,8 @@ describe("instant taps: the screen changes at once, the write runs behind it", (
     const tree = await render(api);
     await tap(btn(card(tree, P(1)), "Skip"));
     expect(cards(tree)).toEqual([P(2)]);
+    expect(greyed(tree)).toEqual([`${P(1)}:Skipped ✓`]);
+    expect(shownOrder(tree)).toEqual([P(1), P(2)]);
     expect(tabLabels(tree)[0]).toBe("New 1");
     expect(text(tree)).toContain("1 skipped — not advertised.");
     await tap(btn(byId(tree.root, "undo-toast")[0], "Undo"));
@@ -339,6 +350,53 @@ describe("instant taps: the screen changes at once, the write runs behind it", (
     expect(byId(tree.root, "undo-toast")).toHaveLength(0);
     expect(api.restore).not.toHaveBeenCalled();
     expect(cards(tree)).toEqual([]);
+    // Still in its place, greyed — and with the Undo window over, no Undo on the card either.
+    expect(greyed(tree)).toEqual([`${P(1)}:Skipped ✓`]);
+    expect(byId(tree.root, "stable-row-undo")).toHaveLength(0);
+  });
+
+  it("the skipped card carries its own Undo while the Skip's Undo is open: the same restore, for that card only (Junid, 6 Dec 2026)", async () => {
+    const api = fakeApi([bare(1), bare(2), bare(3)]);
+    const tree = await render(api);
+    await tap(btn(card(tree, P(1)), "Skip"));
+    await tap(btn(card(tree, P(3)), "Skip"));
+    await settle(() => {});
+    expect(greyed(tree)).toEqual([`${P(1)}:Skipped ✓`, `${P(3)}:Skipped ✓`]);
+    const undos = byId(tree.root, "stable-row-undo");
+    expect(undos).toHaveLength(2);
+    await tap(undos[1]);
+    await settle(() => {});
+    expect(api.restore.mock.calls).toEqual([[[P(3)]]]);
+    expect(cards(tree)).toEqual([P(2), P(3)]);
+    expect(shownOrder(tree)).toEqual([P(1), P(2), P(3)]);
+    expect(text(tree)).toContain("1 skipped — not advertised.");
+  });
+
+  it("Refresh drops the greyed cards; leaving the tab does too", async () => {
+    const api = fakeApi([withPhoto(1), withPhoto(2), withPhoto(3)]);
+    const left = new Set();
+    api.approve.mockImplementation(async (pids) => { pids.forEach((p) => left.add(p)); return { approved: pids, skipped: [] }; });
+    const base = api.list.getMockImplementation();
+    api.list.mockImplementation(async (tab, o) => { const r = await base(tab, o); return { ...r, items: r.items.filter((i) => !left.has(i.pid)) }; });
+    const tree = await render(api);
+    await tap(btn(card(tree, P(1)), "Approve"));
+    await settle(() => {});
+    expect(shownOrder(tree)).toEqual([P(1), P(2), P(3)]);
+    await tap(byId(tree.root, "refresh")[0]);
+    await settle(() => {});
+    await settle(() => {});
+    expect(shownOrder(tree)).toEqual([P(2), P(3)]);
+    expect(greyed(tree)).toEqual([]);
+    // Leaving the tab: the greyed card is not there when he comes back.
+    await tap(btn(card(tree, P(2)), "Approve"));
+    expect(greyed(tree)).toEqual([`${P(2)}:Approved ✓`]);
+    const tabs = tree.root.findAll((n) => n.props && n.props.role === "tab");
+    await tap(tabs[1]);
+    await settle(() => {});
+    await tap(tree.root.findAll((n) => n.props && n.props.role === "tab")[0]);
+    await settle(() => {});
+    await settle(() => {});
+    expect(shownOrder(tree)).toEqual([P(3)]);
   });
 
   it("Skip refused: the card comes back, the Undo toast goes, the reason is said", async () => {
@@ -872,6 +930,25 @@ describe("paging and refresh", () => {
     expect(src45()).toBe("https://x/new45.jpg");
     // 60 items were on screen: ONE call asked for them all (the callable serves up to 100).
     expect(api.list).toHaveBeenLastCalledWith("new", { limit: 60, group: "sneakers" });
+  });
+
+  it("the quiet refresh never puts a card above or reorders: a new one waits behind the floating bar, which merges it; one gone elsewhere stays greyed (Junid, 6 Dec 2026)", async () => {
+    vi.useFakeTimers();
+    let now = [withPhoto(2), withPhoto(3)];
+    const api = fakeApi([]);
+    api.list.mockImplementation(async (tab) => ({ tab, items: tab === "new" ? now : [], total: now.length, tabCounts: { new: now.length }, groupCounts: { sneakers: now.length }, defaultMethod: "full" }));
+    const tree = await render(api);
+    expect(shownOrder(tree)).toEqual([P(2), P(3)]);
+    now = [withPhoto(1), withPhoto(3)];   // 1 new on top; 2 approved elsewhere
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(shownOrder(tree)).toEqual([P(2), P(3)]);
+    expect(greyed(tree)).toEqual([`${P(2)}:Moved on`]);
+    const bar = byId(tree.root, "new-rows-bar")[0];
+    expect(label(bar)).toBe("1 new, tap to show");
+    expect(bar.props.style.position).toBe("fixed");
+    await tap(bar);
+    expect(shownOrder(tree)).toEqual([P(1), P(3)]);
+    expect(byId(tree.root, "new-rows-bar")).toHaveLength(0);
   });
 
   it("a long list is re-read every fifth minute, a short one every minute, and never while the screen is hidden", async () => {
