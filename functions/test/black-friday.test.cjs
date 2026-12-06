@@ -99,7 +99,11 @@ test("the photo approved is PINNED: a photo the 05:00 rebuild brings in is not a
 test("Approve approves only the photo the card showed (a generation that landed meanwhile is refused)", async () => {
   const db = seed();
   await db.ref("bf_campaign_2026/photos/a").set({ use: "generated", genId: "g1790000000001", gens: { g1790000000001: { url: "u" } }, rev: 1 });
-  assert.match((await tap(db, { action: "approve", pid: "a", sig: "current" })).refusal, /photo changed/);
+  const stale = await tap(db, { action: "approve", pid: "a", sig: "current" });
+  assert.match(stale.refusal, /photo changed/);
+  // S40: the refusal brings the row with the photo it shows now, so the card reloads that one card in place.
+  assert.deepEqual([stale.ok, stale.stale, stale.row.sig, stale.row.tab, stale.undo], [false, true, "g1790000000001", "review", null]);
+  assert.equal(((await pick(db, "a")) || {}).state, undefined, "nothing approved");
   assert.equal((await tap(db, { action: "approve", pid: "a", sig: "g1790000000001" })).row.tab, "approved");
   await assert.rejects(tap(db, { action: "approve", pid: "b", sig: "../x" }), /Which photo/);
 });

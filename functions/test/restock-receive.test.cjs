@@ -248,3 +248,42 @@ test("GUARD: the card shows the receive line and the restock window", () => {
   assert.match(view, /Received again/);
   assert.match(view, /Central now/);
 });
+
+test("S40: a waiting product listed by its upload's receive (20-40 days old) approves with the New Arrivals photo the card showed", async () => {
+  const db = world();
+  const MID = pidAt(30);
+  const gen = "g1796000000001", url = "https://x/na-gen.jpg";
+  await db.ref(`products/${MID}`).set({ name: "Replay t shirt black w638#", categoryKey: "sneakers", category: "Footwear", stockPrice: 650, sizes: ["7"], photoUrl: photo(MID) });
+  await db.ref(`stock/central/${MID}`).set({ 7: { qty: 3 } });
+  await db.ref(`new_arrivals/items/${MID}`).set({ pid: MID, status: "ready", enqueuedAt: 1, statusAt: 1, currentGen: gen, generatedUrl: url, generations: { [gen]: { url, at: 1 } } });
+  await db.ref(`new_arrivals/by_status/ready/${MID}`).set(1);
+  // An unapproved pick with no state (as on the live card), and only the upload's own receive, 30 days ago.
+  await db.ref(`bf_campaign_2026/picks/${MID}`).set({ name: "Replay t shirt black w638#", rev: 2 });
+  await rcv.handleMovement(db, "mU", mv(MID, Number(MID.slice(1)) + 10_000, "7", 3), NOW);
+  const v = await bf.list(db, "main", NOW);
+  const row = v.newArrivals.find((r) => r.pid === MID);
+  assert.ok(row, "listed on the New Arrivals tab by its receive");
+  assert.deepEqual([row.sig, row.shown], [gen, url]);
+  const r = await bf.tap(db, { action: "approve", pid: MID, sig: row.sig }, "junid", NOW);
+  assert.equal(r.ok, true, r.refusal);
+  const item = await read(db, `new_arrivals/items/${MID}`);
+  assert.deepEqual([item.status, item.generatedUrl], ["approved", url], "the photo he saw");
+  assert.equal(await read(db, `products/${MID}/photoUrl`), photo(MID), "the original app photo is never touched");
+  await naLib.mirror(db, MID, NOW);
+  const pick = await read(db, `bf_campaign_2026/picks/${MID}`);
+  assert.deepEqual([pick.state, pick.src, pick.shown], ["approved", "na", url]);
+});
+
+test("S40: a New Arrivals photo id on a waiting item goes New Arrivals' way even with no receive on record; a Black Friday decision made before stays Black Friday's", async () => {
+  const db = world();
+  const MID = pidAt(30, 7);
+  const gen = "g1796000000002", url = "https://x/na-gen2.jpg";
+  await db.ref(`products/${MID}`).set({ name: "JR jean", categoryKey: "sneakers", category: "Footwear", stockPrice: 650, sizes: ["7"], photoUrl: photo(MID) });
+  await db.ref(`new_arrivals/items/${MID}`).set({ pid: MID, status: "ready", enqueuedAt: 1, statusAt: 1, currentGen: gen, generatedUrl: url, generations: { [gen]: { url, at: 1 } } });
+  assert.equal(await bf.naStatus(db, MID, NOW), null, "no sig, no receive, out of the 20-day key window");
+  assert.equal(await bf.naStatus(db, MID, NOW, gen), "ready", "its own New Arrivals photo");
+  assert.equal(await bf.naStatus(db, MID, NOW, "g1796000000999"), null, "a photo it does not have");
+  assert.equal(await bf.naStatus(db, MID, NOW, "current"), null);
+  await db.ref(`bf_campaign_2026/picks/${MID}`).set({ state: "rejected", at: NOW - DAY, name: "JR jean" });
+  assert.equal(await bf.naStatus(db, MID, NOW, gen), null, "an earlier Black Friday decision is never taken over");
+});

@@ -182,16 +182,25 @@ async function list(db, section = "main", nowMs = Date.now()) {
 
 // ── New Arrivals: their taps go through New Arrivals' own moves; the pick mirrors the item ──
 /** Is this product handled as a New Arrival (in the New Arrivals queue, in the window or already mirrored)? → status | null */
-async function naStatus(db, pid, nowMs) {
+async function naStatus(db, pid, nowMs, sig = null) {
   const status = await val(db, `${naCore.ITEMS}/${pid}/status`);
   if (!status) return null;
-  const [pick, restockAt] = await Promise.all([val(db, `${core.ROOT}/picks/${pid}`), val(db, `${naCore.ITEMS}/${pid}/restockAt`)]);
+  const [pick, restockAt, lastReceive] = await Promise.all([val(db, `${core.ROOT}/picks/${pid}`), val(db, `${naCore.ITEMS}/${pid}/restockAt`),
+    val(db, `${restockLib.LAST}/${pid}/firstAt`)]);
   // RECEIVED AGAIN at Central inside the window (Junid, 5 Dec 2026): a New Arrival again, its taps go New Arrivals' way.
   const received = Number(restockAt) > 0 && await restockLib.inWindow(db, Number(restockAt), nowMs);
   // A decision made on the Black Friday card before (not mirrored) stays a Black Friday decision: its taps go the old way
   // — unless the product was received again after it.
   if (pick && pick.state && pick.src !== "na" && !(received && Number(restockAt) > (Number(pick.at) || 0))) return null;
   if (String(pid) >= naCore.windowStartKey(nowMs) || received) return status;
+  // TAPPED THE WAY IT WAS LISTED (S40, 6 Dec 2026): the New Arrivals tab lists every waiting product received at Central
+  // in the restock window — the upload's own receive too (na.cjs windowLanes) — with its New Arrivals photo. Its Approve
+  // goes New Arrivals' way, so the photo the card showed is compared with the New Arrivals photo it was loaded from
+  // (never with the Black Friday photo layer, which it never had: "its photo changed" every time).
+  const waiting = naCore.NEW_LANES.includes(status);
+  if (waiting && Number(lastReceive) > 0 && await restockLib.inWindow(db, Number(lastReceive), nowMs)) return status;
+  // The card showed a New Arrivals photo of this waiting item ("na", or one of its generations): New Arrivals approves it.
+  if (waiting && sig && (sig === "na" || (core.GEN_RE.test(String(sig)) && await val(db, `${naCore.ITEMS}/${pid}/generations/${sig}/url`)))) return status;
   return pick && pick.src === "na" ? status : null;
 }
 const naRefusal = (r) => {
@@ -315,9 +324,9 @@ async function tap(db, { action, pid, section, use, genId, sig, app = false, app
   const pickRef = db.ref(`${core.ROOT}/picks/${pid}`);
   const photoNow = await val(db, `${core.ROOT}/photos/${pid}`);
   const bfOwn = action === "approve" && bfPhotoSig(photoNow, sig);
-  const naNow = bfOwn || action === "use" ? await val(db, `${naCore.ITEMS}/${pid}/status`) : null;
+  let naNow = bfOwn || action === "use" ? await val(db, `${naCore.ITEMS}/${pid}/status`) : null;
   if (action !== "use" && !bfOwn) {
-    const status = await naStatus(db, pid, nowMs);
+    const status = await naStatus(db, pid, nowMs, action === "approve" ? sig : null);
     if (status) {
       const r = await naTap(db, pid, action, { sig, status }, uid, nowMs);
       if (r.refusal) return { ok: false, pid, refusal: r.refusal };
@@ -353,8 +362,12 @@ async function tap(db, { action, pid, section, use, genId, sig, app = false, app
   } else {
     await revTransaction(pickRef, core.resetMutator(out), out);
   }
-  if (out.refusal) return { ok: false, pid, refusal: out.refusal };
-  if (!out.noop) {
+  // THE REAL GUARD (S40): the photo he is approving truly changed after he looked — refused, and the row comes back
+  // with the photo it shows now, so the card reloads that one card in place (no scroll, no refresh).
+  const stale = !!out.stale;
+  if (stale && naNow === null) naNow = await val(db, `${naCore.ITEMS}/${pid}/status`); // so a New Arrival comes back as its New Arrivals row
+  if (out.refusal && !stale) return { ok: false, pid, refusal: out.refusal };
+  if (!out.noop && !stale) {
     await log(db, { at: nowMs, by: uid || null, action, pid, ...(use ? { use } : {}), ...(genId ? { genId } : {}) });
     await replan(db, nowMs);
   }
@@ -362,13 +375,14 @@ async function tap(db, { action, pid, section, use, genId, sig, app = false, app
     Promise.all([`picks/${pid}`, `photos/${pid}`, `posted/${pid}`, "styles", `brain/sent/${pid}`, `repost/${pid}`, `web/${pid}`, `brain/sending/${pid}`].map((p) => val(db, `${core.ROOT}/${p}`))),
     val(db, `${SALE_POSTED}/${pid}`),
   ]);
-  const undo = (action === "approve" || action === "reject" || approvedToo) && !out.noop ? { [pid]: { prev: out.base || null, expectAt: nowMs } } : null;
+  const undo = !stale && (action === "approve" || action === "reject" || approvedToo) && !out.noop ? { [pid]: { prev: out.base || null, expectAt: nowMs } } : null;
+  const head = stale ? { ok: false, pid, refusal: out.refusal, stale: true } : { ok: true, pid, noop: !!out.noop };
   // A New Arrival still waiting (no Black Friday decision): its row is the New Arrivals row, with the photo layer.
   if (naNow && naCore.NEW_LANES.includes(naNow) && !(pick && pick.state)) {
     const f = await naLib.naFields(db, pid);
-    return { ok: true, pid, noop: !!out.noop, rejected: false, undo, row: naLib.viewNaRow(pid, item, f, { nowMs, photo }) };
+    return { ...head, rejected: false, undo, row: naLib.viewNaRow(pid, item, f, { nowMs, photo }) };
   }
-  return { ok: true, pid, noop: !!out.noop, rejected: core.isRejected(pick), undo, row: item ? core.viewItem(pid, item, { pick, photo, posted, styles: styles || {}, nowMs, sent, repost, na: !!naNow, web, sale, sending }) : null };
+  return { ...head, rejected: core.isRejected(pick), undo, row: item ? core.viewItem(pid, item, { pick, photo, posted, styles: styles || {}, nowMs, sent, repost, na: !!naNow, web, sale, sending }) : null };
 }
 
 /**
@@ -423,7 +437,7 @@ async function many(db, action, list, uid, nowMs) {
       const ref = db.ref(`${core.ROOT}/picks/${pid}`);
       const photoNow = action === "approve" ? await val(db, `${core.ROOT}/photos/${pid}`) : null;
       const bfOwn = action === "approve" && bfPhotoSig(photoNow, sig);
-      const status = bfOwn ? null : await naStatus(db, pid, nowMs);
+      const status = bfOwn ? null : await naStatus(db, pid, nowMs, action === "approve" ? sig : null);
       if (status) {
         const r = await naTap(db, pid, action, { sig, status }, uid, nowMs);
         if (r.refusal) refused.push({ pid, refusal: r.refusal });
