@@ -8,6 +8,8 @@
 //   node scripts/jamie/stock-in.mjs undo   --ref jsi…
 //   node scripts/jamie/stock-in.mjs code   --code GA-2100-1A1          (who holds this style code)
 //   node scripts/jamie/stock-in.mjs ref    <part> <part>…              (a stable ref for these parts)
+//   node scripts/jamie/stock-in.mjs cats                               (the live categories: key, label, sizes)
+//   node scripts/jamie/stock-in.mjs locs                               (the live locations: id, label)
 //
 // spec: { ref, location, qtys:{size:n}, productId? | create:{ name, categoryKey, sizeRun?, styleCode?,
 //         codeSource?, codeUrl?, stockPrice?, retailPrice? }, photoPath?, by, source? }
@@ -50,6 +52,12 @@ try {
     res = await lib.fillMissingPrice({ db, now }, { productId: arg("product"), stockPrice: arg("stock"), retailPrice: arg("retail"), ref: arg("ref"), by: arg("by") || "jamie" });
   } else if (cmd === "undo") {
     res = await lib.undoStockIn({ db, now }, arg("ref"), { by: arg("by") || "jamie" });
+  } else if (cmd === "cats") {
+    const cats = (await db.ref("settings/productTaxonomy/cats").once("value")).val() || {};
+    res = { ok: true, cats: Object.values(cats).filter((c) => c && c.active !== false && c.legacy).map((c) => ({ key: c.key, label: c.label, sizes: c.sizes || [] })) };
+  } else if (cmd === "locs") {
+    const locs = (await db.ref("locations").once("value")).val() || {};
+    res = { ok: true, locations: Object.values(locs).filter((l) => l && l.active !== false && l.id !== "in_transit").map((l) => ({ id: l.id, label: l.label, kind: l.kind })) };
   } else if (cmd === "code") {
     res = { ok: true, holder: await lib.findByStyleCode(db, arg("code")) };
   } else {
