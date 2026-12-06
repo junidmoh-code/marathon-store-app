@@ -46,6 +46,8 @@ const { encodeSizeKey, policyCategoryKey } = require("./refill-engine.cjs");
 // The stock CELL key (admin-movement.cjs): "Free Size" and "" fold to "_".
 const { stockCellKey } = require("./admin-movement.cjs");
 const { LUXURY_BRANDS } = require("./fit-rules.cjs");
+// The one exclusion list shared with the Hub 3 pull (no product bounces).
+const { hub3PineGuard } = require("./hub3-pine-guard.cjs");
 
 const HUB3 = "hub3";
 const SOURCES = Object.freeze(["hub1", "hub2"]);
@@ -198,6 +200,9 @@ function selectPineDesigner(snapshot) {
     return !(cellMoves.get(`${hub}|${pid}|${sk}`) || []).some((mv) => mv.ms > at && mv.refillId !== hit.id && mv.id !== `pd_${hit.id}`);
   };
 
+  // A product a Hub 3 pull moved to a hub is never sent back to Hub 3
+  // (lib/hub3-pine-guard.cjs, Junid 6 Dec 2026).
+  const { hub3Pulled } = hub3PineGuard({ refillRequests, movements });
   const pids = [...new Set(SOURCES.flatMap((h) => Object.keys(stock?.[h] || {})))].sort();
   const picks = [];
   for (const pid of pids) {
@@ -218,6 +223,7 @@ function selectPineDesigner(snapshot) {
     if (ls && nowMs - ls < c.noSaleDays * DAY) { skip(pid, "selling"); continue; }
     if (unitsAt(stock, "central", pid) > 0) { skip(pid, "central_holds"); continue; }
     if (reservedUnits(reservations, pid) > 0) { skip(pid, "website_reservation"); continue; }
+    if (hub3Pulled.has(pid)) { skip(pid, "hub3_pulled"); continue; }
     if (openOf.has(pid)) { skip(pid, "open_request"); continue; }
     if (centralAsk.has(`${hub}|${pid}`)) { skip(pid, "central_ask_30d"); continue; }
     const cells = cellsOf(stock, hub, pid).filter((x) => !answeredBlocks(hub, pid, x.sizeKey));
