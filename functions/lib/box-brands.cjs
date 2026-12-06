@@ -9,7 +9,7 @@
 
 // [display name, key, ...aliases]. Order does not matter: aliases are tried longest first.
 const BRANDS = [
-  ["Nike", "nike"], ["Jordan", "jordan", "air jordan"], ["adidas", "adidas", "addidas", "adiddas"], ["Lacoste", "lacoste", "lacoster"],
+  ["Nike", "nike"], ["Jordan", "jordan", "air jordan"], ["adidas", "adidas", "addidas", "adiddas", "adizero"], ["Lacoste", "lacoste", "lacoster"],
   ["On", "on", "on running", "on cloud"], ["New Balance", "new-balance", "nb"], ["Diesel", "diesel"], ["Puma", "puma"],
   ["UGG", "ugg"], ["Comme des Garçons", "comme-des-garcons", "comme des garçons", "comme des garcons", "cdg"],
   ["Dr. Martens", "dr-martens", "dr. martens", "dr martens", "doc martens"], ["Descente", "descente"],
@@ -21,7 +21,7 @@ const BRANDS = [
   ["Enfants Riches Déprimés", "enfants-riches-deprimes", "enfants riches deprimes", "enfants riches déprimés", "erd"],
   ["Gucci", "gucci"], ["Louis Vuitton", "louis-vuitton", "louis vuitton", "lv"], ["Balenciaga", "balenciaga"], ["Prada", "prada"],
   ["Versace", "versace"], ["Dior", "dior", "christian dior"], ["Givenchy", "givenchy"], ["Valentino", "valentino", "valentino garavani"],
-  ["Christian Louboutin", "christian-louboutin", "christian louboutin", "louboutin"], ["Dolce & Gabbana", "dolce-gabbana", "dolce & gabbana", "dolce and gabbana", "d&g"],
+  ["Christian Louboutin", "christian-louboutin", "christian louboutin", "louboutin"], ["Dolce & Gabbana", "dolce-gabbana", "dolce & gabbana", "dolce and gabbana", "dolce & gabana", "dolce gabana", "dolce gabbana", "d&g"],
   ["Amiri", "amiri"], ["Supreme", "supreme"], ["Giuseppe Zanotti", "giuseppe-zanotti", "giuseppe zanotti", "zanotti"],
   ["Off-White", "off-white", "off white"], ["Hugo Boss", "boss", "hugo boss"], ["Replay", "replay"], ["Dsquared2", "dsquared2"],
   ["Havaianas", "havaianas", "havanas"], ["Crocs", "crocs"], ["Birkenstock", "birkenstock"], ["Salomon", "salomon"], ["Hoka", "hoka", "hoka one one"],
@@ -30,6 +30,11 @@ const BRANDS = [
   ["Rick Owens", "rick-owens", "rick owens"], ["Golden Goose", "golden-goose", "golden goose", "ggdb"], ["Axel Arigato", "axel-arigato", "axel arigato"],
   ["Common Projects", "common-projects", "common projects"], ["Maison Margiela", "maison-margiela", "maison margiela", "margiela"],
   ["Yeezy", "yeezy"], ["Clarks", "clarks"], ["Hush Puppies", "hush-puppies", "hush puppies"], ["Caterpillar", "caterpillar", "cat footwear"],
+  // S38-BOXFIX (6 Dec 2026): brands on New Arrivals / Black Friday that fell back to a first word ("John" for John Richmond).
+  ["Emporio Armani", "armani", "emporio armani", "empirio armani", "giorgio armani", "armani exchange", "ea7"],
+  ["John Richmond", "john-richmond", "john richmond", "richmond"], ["Alo", "alo", "alo yoga"],
+  ["Brunello Cucinelli", "brunello-cucinelli", "brunello cucinelli", "cucinelli"], ["Hermès", "hermes", "hermès"],
+  ["BALR.", "balr", "balr."], ["Loro Piana", "loro-piana", "loro piana"], ["Zara", "zara"], ["Hugo", "hugo"],
 ];
 
 const NAMES = new Map(); // key → display name

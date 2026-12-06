@@ -37,6 +37,10 @@ import { functions } from "../../firebase";
 import { FONT, GRAY, RED, AMBER, BLUE_L, GREEN, bBlue, bGray, bGreen, tabOn, tabOff, input as inputStyle } from "../stock/ui";
 import { uploadPublishPhoto } from "./photoTools";
 import { useStageAsk } from "../shared/StageAsk";
+import FindBox, { UploadBox } from "../shared/FindBox";
+
+// FIND BOX / UPLOAD BOX (S38-BOXFIX): the box a sneaker's house photo is made with (functions/boxFinder).
+const boxApi = { boxFind: async (data) => (await httpsCallable(functions, "boxFind", { timeout: 30_000 })(data)).data };
 import { startLookFor, concreteCapable, MARATHON_ONLY_NOTE, LOOK_LABEL, concretePlateNeed } from "../../utils/genLook";
 import { concretePlateStatus } from "../../utils/concretePlateStatus";
 import { sha256OfBlob } from "./sha256";
@@ -319,6 +323,12 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
         )}
       </div>
 
+      {!isClothing && product && product.id && (
+        <div data-testid="aistudio-boxtools" style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", margin: "0 0 11px" }}>
+          <FindBox r={{ pid: product.id, name: product.name }} api={boxApi} disabled={generating || saving} style={{ ...tabOff, padding: "4px 9px", fontSize: "0.7rem" }} />
+          <UploadBox pid={product.id} api={boxApi} disabled={generating || saving} style={{ ...tabOff, padding: "4px 9px", fontSize: "0.7rem" }} />
+        </div>
+      )}
       {!house && (
         <>
           <div style={SECTION_LABEL}>Which AI</div>

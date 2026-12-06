@@ -9,6 +9,13 @@
 import { memo } from "react";
 import { useSavingProducts, outbox } from "./outboxBrowser";
 import { QUEUED, CREATED, DONE, REJECTED } from "./outboxCore";
+import { httpsCallable } from "firebase/functions";
+import { functions } from "../firebase";
+import FindBox, { UploadBox, isShoeRow } from "../components/shared/FindBox";
+
+// FIND BOX / UPLOAD BOX on a just-added shoe (S38-BOXFIX, 6 Dec 2026): the box its AI photos are made with.
+const boxApi = { boxFind: async (data) => (await httpsCallable(functions, "boxFind", { timeout: 30_000 })(data)).data };
+const boxBtn = { background: "rgba(255,255,255,.08)", color: "#fff", border: "1px solid rgba(255,255,255,.14)", borderRadius: 9, padding: "7px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer" };
 
 const FONT = "'Inter', -apple-system, sans-serif";
 
@@ -89,6 +96,12 @@ function Row({ d, onFix, onReceived }) {
         <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
           {res.received && res.received.length > 0 && (
             <button onClick={() => onReceived(d)} style={btn("#4A7FFF")}>{res.recvLoc === "central" ? "Distribute / print labels" : res.printedBarcode ? "Received" : "Print labels"}</button>
+          )}
+          {d.payload && d.payload.productId && d.payload.form && isShoeRow({ categoryKey: d.payload.form.categoryKey }) && (
+            <>
+              <FindBox r={{ pid: d.payload.productId, name: d.name }} api={boxApi} style={boxBtn} />
+              <UploadBox pid={d.payload.productId} api={boxApi} style={boxBtn} />
+            </>
           )}
           {d.status === DONE && <button onClick={() => outbox.dismiss(d.key)} style={btn("rgba(255,255,255,.08)", "rgba(255,255,255,.7)")}>{warnings.length ? "Understood" : "Hide"}</button>}
         </div>

@@ -29,7 +29,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { photoToBase64 } from "../blackFriday/BlackFridayScreen";
 import { useStageAsk } from "../shared/StageAsk";
 import { startLookFor, concreteCapable, concretePlateNeed } from "../../utils/genLook";
-import FindBox, { isShoeRow, useAutoBoxes } from "../shared/FindBox";
+import FindBox, { UploadBox, isShoeRow, useAutoBoxes } from "../shared/FindBox";
 import { useStableList } from "../shared/useStableList";
 import { StableRow, NewRowsBar } from "../shared/StableRow";
 import { FONT, BG, GLASS, GLASS_SOLID, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue, bRed, tabOn, tabOff, input } from "../stock/ui";
@@ -169,6 +169,7 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
                 <button type="button" style={{ ...bBlue, padding: "6px 10px", fontSize: "0.76rem" }} onClick={() => onGenerate(r)}>{chosen ? "Regenerate" : "Generate"}</button>
                 {/* FIND BOX (Junid, 5 Dec 2026): the brand's box found online; the one he taps replaces the plain/brown box. */}
                 {boxApi && isShoeRow(r) && <FindBox r={r} api={boxApi} offer={boxOffer} onGenerate={(row, boxKey) => onGenerate(row, null, boxKey)} style={{ ...bGray, padding: "6px 10px", fontSize: "0.76rem" }} />}
+                {boxApi && isShoeRow(r) && <UploadBox pid={r.pid} api={boxApi} style={{ ...bGray, padding: "6px 10px", fontSize: "0.76rem" }} />}
                 <button type="button" style={{ ...bGray, padding: "6px 10px", fontSize: "0.76rem" }} onClick={() => onReplace(r)}>Replace photo</button>
                 {chosen && <span style={{ color: GRAY, fontSize: "0.72rem" }}>{r.posted ? "Already posted; this photo goes with the next post" : "Posting with the photo shown"}</span>}
               </>

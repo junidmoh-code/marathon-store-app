@@ -6,6 +6,7 @@ import { ref as storageRef, uploadBytes, getDownloadURL, getBlob, deleteObject }
 import { signInAnonymously, signInWithPopup, signOut, onAuthStateChanged } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
 import { database, storage, auth, googleProvider, functions, functionsUS } from "./firebase";
+import FindBox, { UploadBox } from "./components/shared/FindBox";
 import Fuse from "fuse.js";
 import { productMatchesQuery } from "./utils/productSearch";
 import { isDeactivated, orderSizeOut, browsableProducts, REACTIVATED_EVENT } from "./utils/deactivation";
@@ -352,6 +353,9 @@ const writeApprovedProposalThumb = (productId, proposedUrl) =>
   writeApprovedThumbFromUrl(productId, proposedUrl, {
     download: downloadByUrl, upload: uploadThumbObject, remove: removeThumbObject,
   });
+
+// FIND BOX / UPLOAD BOX (S38-BOXFIX): the boxFind callable (functions/boxFinder) for the product page.
+const productBoxApi = { boxFind: async (data) => (await httpsCallable(functions, "boxFind", { timeout: 30_000 })(data)).data };
 
 // Upload a sneaker's box photo → products/{id}/source_box.jpg + photoBoxUrl.
 // House-style sneaker generations attach it automatically so the AI reproduces
@@ -8597,6 +8601,14 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
                 Remove
               </button>
             )}
+          </div>
+        )}
+        {/* FIND BOX / UPLOAD BOX (S38-BOXFIX, 6 Dec 2026): the brand box library's box for this shoe, or a photo of
+            its box (saved here and, if ticked, for every shoe of the brand). Never the product's own photo. */}
+        {isSneakerForBox && product.id && (
+          <div data-testid="product-boxtools" style={{ ...cardInner, display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", paddingTop:4 }}>
+            <FindBox r={{ pid: product.id, name: product.name }} api={productBoxApi} style={{ background:"rgba(60,110,255,.12)", border:"1px solid rgba(60,110,255,.3)", color:"#4A7FFF", fontSize:12, fontWeight:600, padding:"8px 12px", borderRadius:9, cursor:"pointer" }} />
+            <UploadBox pid={product.id} api={productBoxApi} style={{ background:"rgba(60,110,255,.12)", border:"1px solid rgba(60,110,255,.3)", color:"#4A7FFF", fontSize:12, fontWeight:600, padding:"8px 12px", borderRadius:9, cursor:"pointer" }} />
           </div>
         )}
       </div>

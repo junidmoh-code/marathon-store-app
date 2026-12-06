@@ -67,6 +67,8 @@ async function geminiGenerateImage(apiKey, model, parts, { outPerMtok, flatUsd, 
     if (inl && inl.data) { b64 = inl.data; mime = inl.mimeType || inl.mime_type || mime; break; }
   }
   if (!b64) throw new Error("gemini returned no image");
+  // NOT A PHOTO (S38-BOXFIX): words or an error page dressed as an image are refused, never stored or counted.
+  require("./image-guard.cjs").assertImageBytes(Buffer.from(b64, "base64"), mime);
   // Cost: image-output tokens × the model's rate, else the documented flat per-image.
   const um = json.usageMetadata || {};
   const outTok = um.candidatesTokenCount || 0;

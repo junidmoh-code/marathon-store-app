@@ -21,7 +21,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { searchBoxImages, lookAtSheet, ENGINE_NAME, WORK_DIR } from "./engines.mjs";
+import { searchBoxImages, searchLogoImages, lookAtSheet, ENGINE_NAME, WORK_DIR } from "./engines.mjs";
+import { renderBox } from "./generator.mjs";
 import https from "node:https";
 
 const require = createRequire(import.meta.url);
@@ -32,6 +33,7 @@ const brands = require(fs.existsSync(path.join(HERE, "box-brands.cjs")) ? path.j
 const BUCKET = "marathon-club.firebasestorage.app";
 const DB_URL = "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app";
 const ROOT = "box_finder";
+const LIB = "box_library";   // S38-BOXFIX: the brand box library (functions/boxFinder/library.cjs)
 const KEEP = 5;            // boxes stored per brand (3 shown)
 const LOOK_AT = 9;         // photos on the contact sheet
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -129,8 +131,8 @@ async function upload(buf, dest) {
 }
 
 // ── one brand ───────────────────────────────────────────────────────────────
-export async function findBoxes(brand, key) {
-  const found = await searchBoxImages(brand);
+export async function findBoxes(brand, key, modelLabel = null) {
+  const found = await searchBoxImages(brand, modelLabel);
   log(`[${key}] ${found.length} results from the search`);
   const seen = new Set();
   const list = found.filter((r) => r && /^https:\/\//.test(r.imageUrl || "") && !seen.has(r.imageUrl) && seen.add(r.imageUrl))
@@ -156,7 +158,7 @@ export async function findBoxes(brand, key) {
   try {
     await contactSheet(look.map((x) => x.buf), sheet);
     verdict = await lookAtSheet(sheet, [
-      `This is a contact sheet of ${look.length} numbered photos found online for a "${brand}" shoe box.`,
+      `This is a contact sheet of ${look.length} numbered photos found online for a "${brand}${modelLabel ? ` ${modelLabel}` : ""}" shoe box.`,
       `For EACH number say whether it is usable as a clean product photo of a ${brand} SHOE BOX ALONE:`,
       `boxOnly = only the box (lid on or off is fine; tissue paper is fine) — NO shoe, NO foot, NO person, NO hand visible;`,
       `plain = plain or studio background (white, grey, one flat colour), not a cluttered room or floor;`,
@@ -191,17 +193,52 @@ export async function findBoxes(brand, key) {
   return candidates;
 }
 
+// ── the brand box library (S38-BOXFIX) ──────────────────────────────────────
+const KIND_RANK = { upload: 3, photo: 2, generated: 1 };
+const usable = (e) => !!(e && typeof e.url === "string" && /^https:\/\//.test(e.url));
+/** Put a box into a library slot unless a better one is there (never a generated box over a real one). */
+export async function libraryPut(p, entry) {
+  let wrote = false;
+  await db.ref(p).transaction((cur) => {
+    if (usable(cur) && (KIND_RANK[entry.kind] || 0) < (KIND_RANK[cur.kind] || 0)) { wrote = false; return undefined; }
+    wrote = true; return entry;
+  });
+  return wrote;
+}
+/** The best candidate that is the brand's own box alone (the look said so), or null. Pure. */
+export function bestBranded(candidates) {
+  const list = Object.entries(candidates || {}).filter(([, c]) => c && c.url && c.look && c.look.boxOnly && c.look.brand).sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
+  return list.length ? { id: list[0][0], ...list[0][1] } : null;
+}
+
 async function runBrand(key, job) {
   const brand = (job && job.brand) || brands.brandName(key) || key;
+  const model = job && job.model && /^[a-z0-9-]{1,30}$/.test(job.model) ? job.model : null;
+  const modelLabel = model ? String(job.modelLabel || model).slice(0, 30) : null;
   const ref = db.ref(`${ROOT}/brands/${key}`);
-  log(`[${key}] searching for the ${brand} box…`);
+  log(`[${key}] searching for the ${brand}${modelLabel ? ` ${modelLabel}` : ""} box…`);
+  let saved = false;
   try {
-    const candidates = await findBoxes(brand, key);
+    const candidates = await findBoxes(brand, key, modelLabel);
     await ref.update({ brand, state: "ready", at: Date.now(), searchedAt: Date.now(), engine: ENGINE_NAME, candidates, why: null });
     log(`[${key}] ready: ${Object.keys(candidates).length} boxes`);
+    // S38: the best clean photo of the brand's own box goes into the library (the model's slot for a model search;
+    // the brand's slot too while it has nothing real). A brand found once is never searched again.
+    const best = bestBranded(candidates);
+    if (best) {
+      const entry = { brand, key, url: best.url, thumb: best.thumb, path: best.path, sourceUrl: best.sourceUrl || null, ...(best.pageUrl ? { pageUrl: best.pageUrl } : {}), kind: "photo", at: Date.now(), engine: "web" };
+      if (model) await libraryPut(`${LIB}/models/${key}__${model}`, { ...entry, model });
+      saved = await libraryPut(`${LIB}/brands/${key}`, entry);
+      log(`[${key}] library: ${saved ? "saved" : "kept the box already there"} (${best.sourceUrl})`);
+    } else log(`[${key}] no clean photo of the ${brand} box itself — the generator draws one`);
   } catch (e) {
     log(`[${key}] failed: ${e.message}`);
     await ref.update({ brand, state: "failed", at: Date.now(), why: String(e.message).slice(0, 160) });
+  }
+  // (d) Nothing real found: the free generator, unless the library already has a box for the brand.
+  if (!saved) {
+    const cur = (await db.ref(`${LIB}/brands/${key}`).once("value")).val();
+    if (!usable(cur)) genSoon(key, { brand, at: null });
   }
   // Only the job that was run is removed (a newer tap's job stays for the next turn).
   if (job && job.at) await removeIfSame(`${ROOT}/queue/${key}`, job.at);
@@ -247,12 +284,93 @@ async function removeIfSame(p, at) {
   await db.ref(p).transaction((c) => (c && c.at === at ? null : c));
 }
 
+// ── the free generator (S38-BOXFIX) ─────────────────────────────────────────
+const logoBuf = new Map(); // key → Buffer | null (this run)
+async function cachedLogo(key) {
+  if (logoBuf.has(key)) return logoBuf.get(key);
+  const e = (await db.ref(`${LIB}/logos/${key}`).once("value")).val();
+  if (!e || !e.path) return null;
+  try { const [b] = await bucket.file(e.path).download(); logoBuf.set(key, b); return b; } catch { return null; }
+}
+/** Find the brand's logo on the web (once, kept forever): the clearest image of the logo alone. → Buffer | null. */
+export async function findLogo(brand, key) {
+  const found = await searchLogoImages(brand);
+  const seen = new Set();
+  const list = found.filter((r) => r && /^https:\/\//.test(r.imageUrl || "") && !seen.has(r.imageUrl) && seen.add(r.imageUrl)).slice(0, 16);
+  const got = [];
+  await Promise.all(list.map(async (r) => {
+    try {
+      const buf = await download(r.imageUrl, { maxBytes: 6 * 1024 * 1024 });
+      const m = await sharp(buf).metadata();
+      if (!m.width || !m.height || Math.max(m.width, m.height) < 200) return;
+      const ratio = m.width / m.height;
+      if (ratio > 8 || ratio < 0.2) return;
+      got.push({ ...r, buf, alpha: !!m.hasAlpha, auto: (m.hasAlpha ? 2 : 0) + (/png/i.test(m.format || "") ? 0.5 : 0) + (/logo/i.test(r.title || "") ? 0.5 : 0) });
+    } catch { /* skipped */ }
+  }));
+  if (!got.length) return null;
+  got.sort((a, b) => b.auto - a.auto);
+  const look = got.slice(0, LOOK_AT);
+  let verdict = null;
+  const sheet = path.join(TMP, `boxfinder-logo-${key}-${Date.now()}.png`);
+  try {
+    await contactSheet(look.map((x) => x.buf), sheet);
+    verdict = await lookAtSheet(sheet, [
+      `This is a contact sheet of ${look.length} numbered images found online for the "${brand}" logo.`,
+      `For EACH number: brand = it is the official ${brand} logo or wordmark; boxOnly = the logo ALONE (no product, no photo, no other logos, no text besides the logo);`,
+      `plain = a plain or transparent background; quality = 0-10 how clean and sharp the logo is.`,
+    ].join(" "));
+  } catch (e) { log(`[${key}] logo look failed (${e.message})`); }
+  finally { fs.rm(sheet, { force: true }, () => {}); }
+  if (!verdict) return null; // never a logo nobody looked at
+  const ok = look.map((x, i) => ({ x, v: verdict.find((y) => Number(y.n) === i + 1) })).filter((y) => y.v && y.v.brand && y.v.boxOnly && y.v.plain)
+    .sort((a, b) => ((Number(b.v.quality) || 0) + b.x.auto) - ((Number(a.v.quality) || 0) + a.x.auto));
+  if (!ok.length) return null;
+  const png = await sharp(ok[0].x.buf).png().toBuffer();
+  const p = `${LIB}/logos/${key}.png`;
+  await bucket.file(p).save(png, { contentType: "image/png", resumable: false });
+  await db.ref(`${LIB}/logos/${key}`).set({ brand, path: p, sourceUrl: ok[0].x.imageUrl, at: Date.now() });
+  logoBuf.set(key, png);
+  return png;
+}
+/** Draw the brand's box and save it in the library as "generated" (never over a real photo). */
+export async function generateFor(key, job) {
+  const brand = (job && job.brand) || brands.brandName(key) || key;
+  const draw = async (logo) => {
+    const jpg = await renderBox({ brand, key, logo });
+    const id = `g${Date.now()}`;
+    const p = `${LIB}/${key}/${id}.jpg`;
+    const thumb = await sharp(jpg).resize(240, 240, { fit: "contain", background: "#ffffff" }).jpeg({ quality: 82 }).toBuffer();
+    const [url, turl] = await Promise.all([upload(jpg, p), upload(thumb, `${LIB}/${key}/${id}_t.jpg`)]);
+    const wrote = await libraryPut(`${LIB}/brands/${key}`, { brand, key, url, thumb: turl, path: p, kind: "generated", logo: !!logo, at: Date.now(), engine: "render" });
+    log(`[${key}] generated box ${logo ? "with the logo" : "with the name"}: ${wrote ? "saved" : "a real box is there already — kept"}`);
+    return wrote;
+  };
+  try {
+    const logo = await cachedLogo(key);
+    const wrote = await draw(logo);
+    // No logo yet: the name now (seconds), the logo found in the background, then drawn again with it.
+    if (wrote && !logo) searchSerial(async () => {
+      try { const l = await findLogo(brand, key); if (l) await genSerial(() => draw(l)); else log(`[${key}] no clean logo found — the name stays`); }
+      catch (e) { log(`[${key}] logo search failed: ${e.message}`); }
+    });
+  } catch (e) { log(`[${key}] generator failed: ${e.message}`); }
+  if (job && job.at) await removeIfSame(`${LIB}/genQueue/${key}`, job.at);
+}
+
 // ── the watcher ─────────────────────────────────────────────────────────────
 // Each job (brand + its tap time) runs once, however many events announce it.
 const ran = new Set();
-const once = (key, job, fn) => { const id = `${key}@${job && job.at}`; if (ran.has(id)) return; ran.add(id); serial(fn); };
-let chain = Promise.resolve();
-const serial = (fn) => { chain = chain.then(fn).catch((e) => log(`job failed: ${e.message}`)); return chain; };
+// S38-BOXFIX: THREE LANES, so a tap never waits behind a batch of photo checks (John Richmond, 6 Dec: a search
+// queued behind 6 photo-check batches waited minutes). Web searches, photo checks and the generator each run in turn
+// in their own lane; the generator lane is fast (a render, ~1 s).
+const lane = () => { let c = Promise.resolve(); return (fn) => { c = c.then(fn).catch((e) => log(`job failed: ${e.message}`)); return c; }; };
+const searchSerial = lane();
+const photoSerial = lane();
+const genSerial = lane();
+const once = (key, job, fn) => { const id = `${key}@${job && job.at}`; if (ran.has(id)) return; ran.add(id); searchSerial(fn); };
+const genRan = new Set();
+function genSoon(key, job) { const id = `${key}@${job && job.at}`; if (job && job.at && genRan.has(id)) return; genRan.add(id); genSerial(() => generateFor(key, job)); }
 const photoWaiting = new Map();
 let photoTimer = null;
 function photoSoon() {
@@ -261,7 +379,7 @@ function photoSoon() {
     photoTimer = null;
     const batch = [...photoWaiting.entries()].slice(0, LOOK_AT);
     for (const [pid] of batch) photoWaiting.delete(pid);
-    if (batch.length) serial(() => runPhotoChecks(batch));
+    if (batch.length) photoSerial(() => runPhotoChecks(batch));
     if (photoWaiting.size) photoSoon();
   }, 3_000);
 }
@@ -273,6 +391,17 @@ async function main() {
       const b = brands.brandOf(name) || { brand: name, key: brands.slug(name) };
       await runBrand(b.key, { brand: b.brand, at: null });
     }
+    await new Promise((r) => genSerial(r)); await new Promise((r) => searchSerial(r)); await new Promise((r) => genSerial(r));
+    process.exit(0);
+  }
+  // S38: --generate key1,key2  draw these brands' boxes now (logo searched when not known), then exit.
+  const g = process.argv.indexOf("--generate");
+  if (g > 0) {
+    for (const name of String(process.argv[g + 1] || "").split(",").map((x) => x.trim()).filter(Boolean)) {
+      const b = brands.brandOf(name) || { brand: name, key: brands.slug(name) };
+      await generateFor(b.key, { brand: b.brand, at: null });
+    }
+    await new Promise((r) => searchSerial(r)); await new Promise((r) => genSerial(r));
     process.exit(0);
   }
   log(`box finder watching (${ENGINE_NAME})`);
@@ -280,6 +409,10 @@ async function main() {
   const onJob = (s) => { const job = s.val(); if (job && brands.KEY_RE.test(s.key)) once(s.key, job, () => runBrand(s.key, job)); };
   q.on("child_added", onJob);
   q.on("child_changed", onJob);
+  const gq = db.ref(`${LIB}/genQueue`);
+  const onGen = (s) => { const job = s.val(); if (job && brands.KEY_RE.test(s.key)) genSoon(s.key, job); };
+  gq.on("child_added", onGen);
+  gq.on("child_changed", onGen);
   const pq = db.ref(`${ROOT}/photoQueue`);
   const photoSeen = new Set();
   const onPhoto = (s) => { const j = s.val(); const id = `${s.key}@${j && j.at}`; if (j && j.photo && !photoSeen.has(id)) { photoSeen.add(id); photoWaiting.set(s.key, j); photoSoon(); } };

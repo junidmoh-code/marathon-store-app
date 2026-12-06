@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 // ── OPENAI gpt-image-1, behind the SAME interface as Gemini ─────────────────
 // streamImage(model, parts, imageConfig, opts) in gemini-stream.mjs is the
 // interface every generation goes through. This is its OpenAI twin: the same
@@ -178,6 +179,9 @@ export async function openaiImage(model, parts, imageConfig, opts = {}) {
     err.usage = state.usage;
     throw err;
   }
+  // NOT A PHOTO (S38-BOXFIX): refused, never stored or counted.
+  try { createRequire(import.meta.url)("../../lib/image-guard.cjs").assertImageBytes(Buffer.from(state.image.data, "base64"), state.image.mime); }
+  catch (e) { e.usage = state.usage; throw e; }
   const drafts = state.drafts.filter((d) => d.data !== state.image.data).map((d) => ({ buffer: Buffer.from(d.data, "base64"), mime: d.mime }));
   return {
     buffer: Buffer.from(state.image.data, "base64"), mime: state.image.mime, text: "",
