@@ -123,3 +123,8 @@ describe("review fixes (architect, PR #1129)", () => {
     expect(writes).toEqual([]);
   });
 });
+
+it("re-approving the same generated photo after a re-shoot refreshes its time (it is no longer stale)", () => {
+  expect(studioPhotoPatch({ studioPhotoUrl: NA, studioPhotoSource: { at: 100 }, photoUpdatedAt: 200 }, NA, { at: 300, source: "ai_studio" }))
+    .toEqual({ studioPhotoUrl: NA, studioPhotoSource: { from: "ai_studio", at: 300 } });
+});

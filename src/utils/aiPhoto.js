@@ -57,7 +57,8 @@ export function studioPhotoOf(product) {
  */
 export function studioPhotoPatch(product, url, { at = null, source = null } = {}) {
   if (!isAiPhotoUrl(url)) return null;
-  if (product && product.studioPhotoUrl === url) return null;
+  // The same photo again is no change — unless it went stale (re-shot since): then its time is refreshed.
+  if (product && product.studioPhotoUrl === url && !studioIsStale(product)) return null;
   const patch = { studioPhotoUrl: String(url) };
   if (Number.isFinite(at) && at > 0) patch.studioPhotoSource = { from: String(source || "edit"), at };
   return patch;
