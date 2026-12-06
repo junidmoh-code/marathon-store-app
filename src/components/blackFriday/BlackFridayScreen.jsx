@@ -885,7 +885,7 @@ export default function BlackFridayScreen({ api, onExit }) {
     try {
       const r = await fn();
       // The photo truly changed since he looked (stale): that one card reloads in place with the photo it shows now.
-      if (r && r.ok === false) { setNote(r.refusal); if (r.stale && r.pid && r.row) patch(r.pid, r.row, false); }
+      if (r && r.ok === false) { setNote(r.refusal); if (r.stale && r.pid && r.row) { touched.current.add(r.pid); patch(r.pid, r.row, false); } }
       else {
         if (r && r.pid) {
           const old = findRow(r.pid);
