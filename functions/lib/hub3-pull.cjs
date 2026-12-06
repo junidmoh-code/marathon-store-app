@@ -146,7 +146,7 @@ const cellQ = (stock, loc, pid, sk) => num(stock?.[loc]?.[pid]?.[sk]?.qty);
 const foldKey = (k) => (k === "Free_Size" || k === "Free Size" ? "_" : String(k));
 function reservedAt(reservations, pid, sk, loc) {
   const bySize = reservations?.[pid];
-  if (!isObj(bySize)) return 0;
+  if (!isNode(bySize)) return 0;   // integer size keys → RTDB hands back an array
   let t = 0;
   for (const [k, byOrder] of Object.entries(bySize)) {
     if (foldKey(k) !== foldKey(sk) || !isObj(byOrder)) continue;
