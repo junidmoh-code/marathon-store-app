@@ -1588,6 +1588,43 @@ describe("own courier and the address gate in the ship step (Junid, 24 Nov 2026)
     expect(sh2.calls.find((c) => c.query.includes("fulfillmentCreate")).vars.fulfillment.trackingInfo).toEqual({ number: "W77", company: "Other" });
   });
 
+  it("a WhatsApp order (whatsapp-<row>-<ms>, no Shopify order; Junid 6 Dec 2026): waits for its own courier's waybill, then finishes WITHOUT Shopify; nothing booked", async () => {
+    const WA = "whatsapp-2-1796535593744";
+    const waWorld = (ownCourier) => world({
+      config: { onlineOrders: { enabled: false }, shipping: { deliveryMode: "door", live: true, collectionContact: { name: "The Marathon", mobile_number: "0310000000" } } },
+      online_orders: { [WA]: {
+        orderNumber: "3055", shopifyName: "#3055", customer: { name: "Faheem" },
+        status: "packed", fulfilState: "pending", fulfil: { state: "pending", attempts: 0 },
+        totals: { subtotalCents: 37500, shippingCents: 0, totalCents: 37500, currency: "ZAR" },
+        lines: [{ pid: "SNK", sizeKey: "8", size: "8", qty: 1, unitPriceCents: 37500, source: { locationId: "hub1", status: "handed" } }],
+        whatsapp: { by: "jamie", row: 2 },
+        ...(ownCourier ? { shipping: { ownCourier } } : {}),
+      } },
+    });
+    const creates = [];
+    const f = fakeDb(waWorld({ tag: "own-courier", at: NOW - 10, by: "jamie", reference: "3055", courier: "Courier Guy" }));
+    const sh = shopify({ fos });
+    await runOrdersPoll(deps(f, sh, { courier: noCreate(creates) }).deps);
+    expect(order(f, WA)).toMatchObject({ fulfilState: "courier_failed", courierError: expect.stringMatching(/^own courier: waiting/) });
+    await f.db.ref(`online_orders/${WA}/shipping/ownCourier`).update({ waybill: "CG123456", at: NOW });
+    const sh2 = shopify({ fos });
+    const out = await runOrdersPoll(deps(f, sh2, { courier: noCreate(creates) }).deps);
+    expect(creates).toEqual([]);
+    expect(sh2.calls.filter((c) => /fulfillmentCreate|fulfillmentOrders\(|order\(id:/.test(c.query))).toEqual([]);
+    expect(out.fulfilled).toBe(1);
+    expect(order(f, WA)).toMatchObject({ fulfilState: "done", fulfil: { state: "done", note: expect.stringMatching(/WhatsApp order, own courier/) } });
+
+    // Without an own courier it is NOT finished without Shopify (only an exchange or an own-courier WhatsApp order is):
+    // the courier step stops it first ("Packed, courier not booked"), nothing is booked and Shopify is never called.
+    const g = fakeDb(waWorld(null));
+    const gCreates = [];
+    const sh3 = shopify({ fos });
+    await runOrdersPoll(deps(g, sh3, { courier: noCreate(gCreates) }).deps);
+    expect(order(g, WA)).toMatchObject({ fulfilState: "courier_failed", courierError: expect.any(String) });
+    expect(gCreates).toEqual([]);
+    expect(sh3.calls.filter((c) => /fulfillmentCreate/.test(c.query))).toEqual([]);
+  });
+
   it("an address whose postal code is another province's town (#2316: Umlazi with Vosloorus's 1475) is held: no quote, no booking, the hold written once", async () => {
     const f = fakeDb(liveWorld({ address: { address1: "BB 1112 Zibhebhu Avenue", address2: "Umlazi", city: "Umlazi BB, eThekwini", province: "KwaZulu-Natal", zip: "1475", country: "South Africa" } }));
     const creates = [];

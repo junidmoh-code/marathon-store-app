@@ -117,6 +117,13 @@ async function defaultDeps(deps) {
 // this same flow, and finished without Shopify (poll.mjs shipOrder).
 export const EXCHANGE_KEY = /^exchange-\d+-\d+$/;
 export const isExchangeKey = (key) => EXCHANGE_KEY.test(String(key ?? ""));
+// A WHATSAPP ORDER (Junid, 6 Dec 2026 10:58: WhatsApp orders stay off Shopify, packing app only), minted by
+// Jamie (marathon-dm-agent src/relay/waPackingOrder.js) at /online_orders/whatsapp-<row>-<createdMs>. It has no
+// Shopify order. The customer's own courier collects it (shipping/ownCourier): nothing is ever booked for it, and
+// once "Handed to the driver" gives the waybill it is finished without Shopify (poll.mjs shipOrder).
+// A follow-up parcel of one (escalate.mjs followUpId: `<id>f<i>`) is a WhatsApp order too.
+export const WHATSAPP_KEY = /^whatsapp-\d+-\d+(?:f\d+)?$/;
+export const isWhatsappKey = (key) => WHATSAPP_KEY.test(String(key ?? ""));
 // A SECOND PARCEL of items an earlier parcel was short (docs/ONLINE-ORDERS.md "Second parcel"):
 // /online_orders/<shopify order id>r<n>, same Shopify order, its own Courier Guy waybill.
 export const RESHIP_KEY = /^\d+r\d+$/;
