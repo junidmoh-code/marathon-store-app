@@ -135,12 +135,26 @@ describe("BF Candidates card", () => {
     expect(api.extend).toHaveBeenCalledWith(["a"], "2026-12-07");
   });
 
-  it("Not for sale removes the row; Removed (n) lists it with Undo", async () => {
+  it("Not for sale: the row stays in place greyed, 'Not for sale ✓' with Undo, until Refresh; Removed (n) lists it with Undo", async () => {
     const api = fakeApi([row(), row({ pid: "b", name: "Tee B" })]);
-    api.list.mockImplementation(async () => answer(api.remove.mock.calls.length ? [row({ pid: "b", name: "Tee B" })] : [row(), row({ pid: "b", name: "Tee B" })]));
+    api.list.mockImplementation(async () => answer(api.remove.mock.calls.length && !api.restore.mock.calls.length ? [row({ pid: "b", name: "Tee B" })] : [row(), row({ pid: "b", name: "Tee B" })]));
     const r = await mount(api);
     await press(buttons(r.root, "Not for sale")[0]);
     expect(api.remove).toHaveBeenCalledWith(["a"]);
+    // Junid 6 Dec 2026: it does not vanish from under his finger — greyed, labelled, in the same place, first.
+    const done = r.root.find((n) => n.props && n.props["data-stable-done"] === "done");
+    expect(done.props["data-stable-key"]).toBe("a");
+    expect(text(done)).toContain("Not for sale ✓");
+    expect(r.root.findAll((n) => n.props && n.props["data-stable-key"] !== undefined).map((n) => n.props["data-stable-key"])).toEqual(["a", "b"]);
+    // Its Undo is the Removed list's own (restore): nothing new is written.
+    await press(r.root.findByProps({ "data-testid": "stable-row-undo" }));
+    expect(api.restore).toHaveBeenCalledWith(["a"]);
+    expect(r.root.findAll((n) => n.props && n.props["data-stable-done"]).length).toBe(0);
+    await press(buttons(r.root, "Not for sale")[0]);
+    api.restore.mockClear();
+    api.list.mockImplementation(async () => answer([row({ pid: "b", name: "Tee B" })]));
+    // Refresh: the list as it is now — the greyed row goes.
+    await press(buttons(r.root, "Refresh")[0]);
     expect(all(r)).not.toContain("Tee A");
     await press(buttons(r.root, "Removed (2)")[0]);
     await press(buttons(r.root, "Undo")[0]);
@@ -382,7 +396,10 @@ describe("BF Candidates card", () => {
     await act(async () => { buttons(r.root, "Put on sale")[0].props.onClick(); });
     await act(async () => { finish(); }); await flush();
     const t = all(r);
-    expect(t).not.toContain("Tee A");            // gone before the fresh list has come back
+    // Junid 6 Dec 2026: it stays in its place, greyed, "On sale ✓", until the tab is left or Refresh is tapped.
+    const done = r.root.find((n) => n.props && n.props["data-stable-done"] === "done");
+    expect(done.props["data-stable-key"]).toBe("a");
+    expect(text(done)).toContain("On sale ✓");
     expect(t).toContain("Clothing (1)");
     expect(t).toContain("On sale (1)");
     const onSale = fakeApi([row({ sale: { price: 150, until: "Mon 30 Nov" } })]);
@@ -390,6 +407,22 @@ describe("BF Candidates card", () => {
     const o = await mount(onSale);
     expect(all(o)).toContain("Waiting: 1 of 30");
     expect(all(o)).not.toContain("Queued to post");
+  });
+
+  it("the fresh read after a tap never moves the rows on screen: a new row waits behind the floating bar; tapping it merges (Junid 6 Dec 2026)", async () => {
+    const api = fakeApi([row(), row({ pid: "b", name: "Tee B" })]);
+    api.list.mockImplementation(async () => answer(api.sale.mock.calls.length ? [row({ pid: "c", name: "Tee C" }), row()] : [row(), row({ pid: "b", name: "Tee B" })]));
+    const r = await mount(api);
+    await type(field(r, "Sale price for Tee B"), "150");
+    await press(buttons(r.root, "Put on sale")[1]);
+    await flush();
+    const keys = () => r.root.findAll((n) => n.props && n.props["data-stable-key"] !== undefined).map((n) => n.props["data-stable-key"] + (n.props["data-stable-done"] ? "*" : ""));
+    expect(keys()).toEqual(["a", "b*"]);
+    const bar = r.root.findByProps({ "data-testid": "new-rows-bar" });
+    expect(text(bar)).toBe("1 new, tap to show");
+    expect(bar.props.style.position).toBe("absolute");   // hangs under the sticky header, over the list
+    await press(bar);
+    expect(keys()).toEqual(["c", "a"]);
   });
 
   it("small pure parts", () => {
