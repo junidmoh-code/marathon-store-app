@@ -415,7 +415,8 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
   // Lines whose send is running in the background (see SEND IN THE BACKGROUND).
   // Seeded from the module set: a remount mid-send shows the line still locked.
   const [sending, setSending] = useState(() => new Set(linesSending));
-  // What THIS screen did to a line (display only): the label it wears if it then leaves the list.
+  // Lines whose background send ENDED WELL on this screen (display only): a sale line that then leaves says
+  // "Sent ✓" rather than "Fulfilled ✓". Set only on success; cleared when that line's Undo is tapped.
   const acted = useRef(new Map());
   useEffect(() => {
     const onEnd = (key, resultMsg) => {
@@ -1013,13 +1014,20 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
   const completedFor = (row) => (row.origin === "sale"
     ? completedSale.find((c) => c.date === row.date && c.key === row.key && String(c.size) === String(row.size)) || null
     : null);
+  // What a line that left the list says — read from the DATA, never from the tap (a blocked or failed tap, or an
+  // Undo, must not leave a wrong label): a request by its own record, a sale line by its Completed-today record.
+  const requestById = useMemo(() => new Map(allRequests.map((r) => [r.id, r])), [allRequests]);
   const goneLabel = (row) => {
-    const mine = acted.current.get(row.rowKey);
-    if (mine) return mine;
-    if (sending.has(row.rowKey)) return "Sent ✓";
+    if (sending.has(row.rowKey)) return "Sending…";          // until the send has ended
+    if (row.origin === "request") {
+      const r = requestById.get(row.id);
+      if (r?.status === "fulfilled") return "Sent ✓";
+      if (r?.status === "cancelled" && r.rejectedBy) return "Out of stock ✓";
+      return null;   // withdrawn, resized, closed elsewhere: StableRow's "No longer open"
+    }
     const c = completedFor(row);
-    if (c) return c.response === "available" ? "Sent ✓" : "Out of stock ✓";
-    return null;   // left by itself: StableRow's "No longer open"
+    if (c) return c.response === "available" ? (acted.current.get(row.rowKey) === "Sent ✓" ? "Sent ✓" : "Fulfilled ✓") : "Out of stock ✓";
+    return null;
   };
 
   const renderSizeLine = (row) => {
@@ -1074,7 +1082,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
           return { ok: true };
         }}
         onCancel={() => setOpenRow(null)}
-        onWithoutTransfer={isReq ? null : () => { setOpenRow(null); acted.current.set(row.rowKey, "Fulfilled ✓"); saleResponse(row, "available"); }}
+        onWithoutTransfer={isReq ? null : () => { setOpenRow(null); saleResponse(row, "available"); }}
       />
     );
     return (
@@ -1085,10 +1093,10 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
         msg={msg[row.rowKey]}
         fulfilOpen={openRow === row.rowKey && canAct}
         onToggleFulfil={() => {
-          if (!canAct) { if (!isReq) { acted.current.set(row.rowKey, "Fulfilled ✓"); saleResponse(row, "available"); } return; }
+          if (!canAct) { if (!isReq) saleResponse(row, "available"); return; }
           setOpenRow(openRow === row.rowKey ? null : row.rowKey);
         }}
-        onOutOfStock={() => { acted.current.set(row.rowKey, "Out of stock ✓"); isReq ? rejectRequest(row) : saleResponse(row, "out_of_stock"); }}
+        onOutOfStock={() => { isReq ? rejectRequest(row) : saleResponse(row, "out_of_stock"); }}
         panel={panel}
       />
     );
@@ -1113,7 +1121,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
         const c = gone ? completedFor(row) : null;
         return (
           <StableRow key={key} row={{ key, gone, done: gone ? goneLabel(row) : null }} goneText="No longer open"
-                     undo={c && onSaleUndo ? { onClick: () => onSaleUndo(c) } : null}>
+                     undo={c && onSaleUndo ? { onClick: () => { acted.current.delete(row.rowKey); onSaleUndo(c); } } : null}>
             {renderSizeLine(row)}
           </StableRow>
         );

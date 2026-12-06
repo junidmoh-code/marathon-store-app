@@ -59,6 +59,8 @@ const rowLine = (tree, key) => tree.root.findAll((n) => n.props && n.props["data
 const button = (node, label) => node.findAll((n) => n.type === "button").find((n) => textOf(n.props.children).trim() === label);
 const drawnRows = (tree) => tree.root.findAll((n) => n.type === "div" && n.props && n.props["data-row"] !== undefined).map((n) => n.props["data-row"]);
 const greyOf = (tree, key) => tree.root.findAll((n) => n.type === "div" && n.props && n.props["data-stable-key"] === key)[0];
+// The label laid over a settled line (not the line's own result text).
+const labelOf = (tree, key) => textOf(greyOf(tree, key).findByProps({ "data-testid": "stable-row-label" }).children);
 const emit = async (path) => { await act(async () => { for (const cb of listeners[path] || []) cb({ val: () => paths[path] ?? null }); }); };
 
 beforeEach(() => {
@@ -125,6 +127,38 @@ describe("the refill queue does not move under the finger (Junid, 6 Dec 2026)", 
     tree.unmount();
   });
 
+  it("a BLOCKED Out of Stock leaves no wrong label: the line that then leaves as sent elsewhere says 'Sent ✓' (labels come from the data, not the tap)", async () => {
+    const tree = mount(<RefillQueue products={PRODUCTS} dest="hub1" fulfilCtx={fulfilCtx} />);
+    // Another device has just sent it: the server copy is fulfilled, the screen has not heard yet.
+    paths["refill_requests"] = { ...paths["refill_requests"], bootreq: { ...paths["refill_requests"].bootreq, status: "fulfilled" } };
+    await act(async () => { button(rowLine(tree, "req:bootreq"), "Out of Stock").props.onClick(); });
+    for (let i = 0; i < 5; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    const txn = await txnMock.mock.results.find((x, i) => txnMock.mock.calls[i][0].path === "refill_requests/bootreq").value;
+    expect(txn.committed).toBe(false);                     // the refusal was blocked, exactly as before
+    await emit("refill_requests");
+    expect(labelOf(tree, "req:bootreq")).toBe("Sent ✓");
+    tree.unmount();
+  });
+
+  it("a line that leaves while its send is still on the wire says 'Sending…', then 'Sent ✓' once the send has ended", async () => {
+    let finish;
+    applyMovementMock.mockImplementationOnce(() => new Promise((res) => { finish = () => res({ ok: true }); }));
+    const tree = mount(<RefillQueue products={PRODUCTS} dest="hub1" fulfilCtx={fulfilCtx} />);
+    await act(async () => { button(rowLine(tree, "req:adireq"), "Fulfil").props.onClick(); });
+    await act(async () => {});
+    const confirm = tree.root.findAll((n) => n.type === "button").find((n) => textOf(n.props.children).includes("Transfer & Fulfil"));
+    await act(async () => { await confirm.props.onClick(); });
+    for (let i = 0; i < 5; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(finish).toBeTypeOf("function");
+    paths["refill_requests"] = { ...paths["refill_requests"], adireq: { ...paths["refill_requests"].adireq, status: "fulfilled" } };
+    await emit("refill_requests");
+    expect(labelOf(tree, "req:adireq")).toBe("Sending…");
+    await act(async () => { finish(); });
+    for (let i = 0; i < 5; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(labelOf(tree, "req:adireq")).toBe("Sent ✓");
+    tree.unmount();
+  });
+
   it("Out of Stock: the line stays greyed 'Out of stock ✓' until the Source tab is left; coming back, it is gone", async () => {
     const App = ({ tab }) => (
       <KeepAlivePanes activeKey={tab}>
@@ -137,7 +171,7 @@ describe("the refill queue does not move under the finger (Junid, 6 Dec 2026)", 
     for (let i = 0; i < 5; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     // the refusal transaction ran exactly as before
     expect(txnMock.mock.calls.some(([r]) => r.path === "refill_requests/bootreq")).toBe(true);
-    paths["refill_requests"] = { ...paths["refill_requests"], bootreq: { ...paths["refill_requests"].bootreq, status: "cancelled" } };
+    paths["refill_requests"] = { ...paths["refill_requests"], bootreq: { ...paths["refill_requests"].bootreq, status: "cancelled", rejectedBy: "warehouse", cancelReason: null } };   // the shape the refusal wrote
     await emit("refill_requests");
     expect(textOf(greyOf(tree, "req:bootreq").children)).toContain("Out of stock ✓");
     await act(async () => { tree.update(<App tab="other" />); });

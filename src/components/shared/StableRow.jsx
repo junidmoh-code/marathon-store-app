@@ -57,7 +57,9 @@ export function StableRow({ row, children, goneText = "Gone", undo = null, style
   return (
     <Tag data-stable-key={row.key} data-stable-done={settled ? (row.done ? "done" : "gone") : undefined} style={{ position: "relative", ...(style || {}) }}>
       {/* Always this fieldset: live it is a plain box; settled it switches every control inside off. */}
-      <fieldset disabled={settled} aria-hidden={settled ? "true" : undefined} style={settled ? SETTLED_FS : LIVE_FS}>
+      {/* inert too: nothing in a settled row takes focus or a tap, links included (the attribute is kept in the DOM
+          as "" — React 18 passes it through unchanged). */}
+      <fieldset disabled={settled} inert={settled ? "" : undefined} aria-hidden={settled ? "true" : undefined} style={settled ? SETTLED_FS : LIVE_FS}>
         {children}
       </fieldset>
       {settled && (
@@ -74,9 +76,11 @@ export function StableRow({ row, children, goneText = "Gone", undo = null, style
 }
 
 /**
- * <KeepHeight> — a box that never gets shorter while it is mounted: it keeps the tallest height its content has
+ * <KeepHeight> — ONLY GROWS. A box that never gets shorter while it is mounted: it keeps the tallest height its content has
  * had. Something late-loading above a list (a strip that refreshes every minute) can then grow, but when it shrinks
- * or empties, the list below does not jump up under the finger. Without ResizeObserver it is a plain box.
+ * or empties, the list below does not jump up under the finger. It shrinks back only when it is unmounted (the
+ * screen is left). Its FIRST appearance still pushes what is below it once: it reserves nothing before content has
+ * been seen. Without ResizeObserver it is a plain box.
  */
 export function KeepHeight({ children, testid = "keep-height" }) {
   const inner = React.useRef(null);
