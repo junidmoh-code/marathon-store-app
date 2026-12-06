@@ -121,7 +121,8 @@ export const isExchangeKey = (key) => EXCHANGE_KEY.test(String(key ?? ""));
 // Jamie (marathon-dm-agent src/relay/waPackingOrder.js) at /online_orders/whatsapp-<row>-<createdMs>. It has no
 // Shopify order. The customer's own courier collects it (shipping/ownCourier): nothing is ever booked for it, and
 // once "Handed to the driver" gives the waybill it is finished without Shopify (poll.mjs shipOrder).
-export const WHATSAPP_KEY = /^whatsapp-\d+-\d+$/;
+// A follow-up parcel of one (escalate.mjs followUpId: `<id>f<i>`) is a WhatsApp order too.
+export const WHATSAPP_KEY = /^whatsapp-\d+-\d+(?:f\d+)?$/;
 export const isWhatsappKey = (key) => WHATSAPP_KEY.test(String(key ?? ""));
 // A SECOND PARCEL of items an earlier parcel was short (docs/ONLINE-ORDERS.md "Second parcel"):
 // /online_orders/<shopify order id>r<n>, same Shopify order, its own Courier Guy waybill.
