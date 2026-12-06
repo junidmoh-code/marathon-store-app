@@ -108,6 +108,7 @@ const CENTRAL_SHORT = new Set(["awaiting_upstream", "unfillable", "first_batch_c
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : Number.isFinite(Number(v)) ? Number(v) : 0);
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+const isNode = (v) => !!v && typeof v === "object";   // a stock product node: object, or an array when RTDB sees integer size keys
 const tsMs = (v) => { const t = typeof v === "number" ? v : Date.parse(v || ""); return Number.isFinite(t) ? t : 0; };
 
 // ledgerDays: the scan's movement window. A lookback longer than the ledger
@@ -210,7 +211,9 @@ function planHub3Pull(snapshot) {
   }
   const guard = hub3PineGuard({ refillRequests, movements });
   // The hub "holds" the product: at least one unit of any size there.
-  const holds = (loc, pid) => isObj(stock?.[loc]?.[pid]) && Object.values(stock[loc][pid]).some((cell) => num(cell?.qty) > 0);
+  // A product node whose size keys are small integers ("6"…"11") comes back
+  // from RTDB as an ARRAY, not an object — both are read the same way here.
+  const holds = (loc, pid) => isNode(stock?.[loc]?.[pid]) && Object.values(stock[loc][pid]).some((cell) => num(cell?.qty) > 0);
   const hub3Avail = (pid, sk) => cellQ(stock, HUB3, pid, sk) - reservedAt(reservations, pid, sk, HUB3) - (hub3Promised.get(`${pid}|${sk}`) || 0);
 
   // ── ledger digests ──
@@ -339,7 +342,7 @@ function planHub3Pull(snapshot) {
     if (open) return open;
     const hubs = [...new Set(cands.map((c) => c.dest))];
     if (hubs.length === 1) return hubs[0];
-    const seatedAt = hubs.filter((h) => isObj(stock?.[h]?.[pid]) && Object.values(stock[h][pid]).some((cell) => cell != null));
+    const seatedAt = hubs.filter((h) => isNode(stock?.[h]?.[pid]) && Object.values(stock[h][pid]).some((cell) => cell != null));
     if (seatedAt.length === 1) return seatedAt[0];
     const sales = (h) => destSalesOfPid.get(`${h}|${pid}`) || 0;
     return hubs.sort((a, b) => sales(b) - sales(a) || a.localeCompare(b))[0];
