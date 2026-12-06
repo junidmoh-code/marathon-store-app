@@ -2074,6 +2074,16 @@ async function reverseCRUncounted({ store, productId, size, qty, orderId, create
 
 // Run ONE CR movement leg, normalising a thrown error or a void return into a
 // { ok:false, reason } result so callers can branch uniformly.
+// The order writes a Shop Refill send used to fire and forget (the reject, the
+// retry plan) are now awaited, so the card's reload hold covers them — but for
+// at most 8 s: offline, the write waits in the local queue and must not wedge
+// the card (CodeRabbit, #1122). updateOrder never throws.
+const ORDER_SETTLE_MS = 8000;
+function settleOrderWrite(p) {
+  let t;
+  return Promise.race([Promise.resolve(p), new Promise((r) => { t = setTimeout(r, ORDER_SETTLE_MS); })]).finally(() => clearTimeout(t));
+}
+
 async function runCRLeg(fn) {
   try { return (await fn()) || { ok: false, reason: "transfer failed" }; }
   catch { return { ok: false, reason: "network error" }; }
@@ -14649,7 +14659,7 @@ function WarehouseView({ products = [], onExit }) {
             // Nothing moved at the hub → leave pending for an idempotent re-tap, and LOCK
             // this split so the retry reuses it even if the hub cell changes in between.
             fail++;
-            if (!locked) updateOrder(it.orderId, { clothingPlanGen: it.gen, clothingPlanCountedQty: countedQty, clothingPlanUncountedQty: uncountedQty, updatedAt: now });
+            if (!locked) await settleOrderWrite(updateOrder(it.orderId, { clothingPlanGen: it.gen, clothingPlanCountedQty: countedQty, clothingPlanUncountedQty: uncountedQty, updatedAt: now }));
             errors.push(`${formatSize(it.size)}: ${legErr && legErr.reason === "insufficient_stock" ? `only ${legErr.available} at ${HUB_LABELS[from] || "the hub"}` : (legErr && legErr.reason) || "transfer failed"}`);
           }
         } else if (reject) {
@@ -14662,15 +14672,17 @@ function WarehouseView({ products = [], onExit }) {
           // request it closes, so the write-off names the phone as well.
           ok++;
           const rej = countReject({ kind: "clothing", ref: it.orderId, hub: it.placedAtHub || fallbackHub(whNet, batch.destShop, "hub2"), productId: batch.productId, size: it.size });
-          updateOrder(it.orderId, { clothingRefillStatus: "rejected", clothingOutOfStockAt: now, clothingOutOfStockByUid: auth.currentUser?.uid || null, clothingOutOfStockDeviceId: rej.deviceId, clothingOutOfStockDeviceAtMs: rej.atMs, clothingRefilledAt: null, clothingRefilledQty: null, clothingRefilledBy: selectedHub, updatedAt: now });
+          await settleOrderWrite(updateOrder(it.orderId, { clothingRefillStatus: "rejected", clothingOutOfStockAt: now, clothingOutOfStockByUid: auth.currentUser?.uid || null, clothingOutOfStockDeviceId: rej.deviceId, clothingOutOfStockDeviceAtMs: rej.atMs, clothingRefilledAt: null, clothingRefilledQty: null, clothingRefilledBy: selectedHub, updatedAt: now }));
           logInsight({ timestamp: now, productId: batch.productId ?? null, productName: batch.productName, productCategory: "", productType: "clothing", size: it.size, qty: it.qty, customerName: "Shop Refill", customerPhone: null, orderNumber: it.orderId, action: "out_of_stock", placedAtHub: it.placedAtHub || fallbackHub(whNet, batch.destShop, "hub2"), destShop: batch.destShop ?? null, byUid: rej.uid, deviceId: rej.deviceId });
         }
         // qty 0 & not rejected → left pending for a later pass.
       return { ok, fail, errors };
     };
     const todo = batch.items.filter((it) => !it.status);                // already resolved lines are skipped
+    // One at a time when the product is deactivated — or not loaded yet, so
+    // its state is unknown (CodeRabbit, #1122).
     const crProduct = products.find((p) => p.id === batch.productId);
-    const tallies = await runPerCell(todo, (it) => stockSizeKey(it.size), one, crProduct?.deactivated ? { concurrency: 1 } : undefined);
+    const tallies = await runPerCell(todo, (it) => stockSizeKey(it.size), one, (!crProduct || crProduct.deactivated) ? { concurrency: 1 } : undefined);
     let ok = 0, fail = 0; const errors = [];
     tallies.forEach((t, i) => {
       if (t && typeof t.ok === "number") { ok += t.ok; fail += t.fail; errors.push(...t.errors); return; }

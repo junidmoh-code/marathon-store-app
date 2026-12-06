@@ -921,6 +921,21 @@ describe("S25 · Send runs in the background", async () => {
     again.unmount();
   });
 
+  it("a send that ends between a queue's first render and its subscription is caught up", async () => {
+    const { _linesSendingForTests: inFlight, _finishedMsgsForTests: done } = await import("./RefillQueue.jsx");
+    inFlight.add("req:bootreq");
+    let tree;
+    tree = TestRenderer.create(<RefillQueue products={PRODUCTS} dest="hub1" fulfilCtx={fulfilCtx} saleRows={saleRowsFixture()} />);   // effects not yet flushed
+    inFlight.delete("req:bootreq");
+    done.set("req:bootreq", "Not sent: insufficient_stock");
+    await act(async () => {});                                                           // the subscription effect runs now
+    const line = rowLineOf(tree, "req:bootreq");
+    expect(lineButton(line, "Fulfil").props.disabled).toBeFalsy();
+    expect(textOf(line.children)).toContain("Not sent: insufficient_stock");
+    done.clear();
+    act(() => tree.unmount());
+  });
+
   it("two different lines send at the same time", async () => {
     const fin = [];
     applyMovementMock.mockImplementation(() => new Promise((res) => { fin.push(res); }));

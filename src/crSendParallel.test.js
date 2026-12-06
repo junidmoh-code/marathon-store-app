@@ -13,9 +13,16 @@ const APP = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
 const start = APP.indexOf("  const fulfillCRBatch = async (batch, plan) => {");
 const end = APP.indexOf("  // Undo a resolved batch", start);
 if (start < 0 || end < 0) throw new Error("fulfillCRBatch markers not found in App.jsx");
+// The production leg wrapper, lifted the same way (it turns a throw into a failed leg).
+const LEG_SRC = APP.slice(APP.indexOf("async function runCRLeg(fn) {"), APP.indexOf("\n}\n", APP.indexOf("async function runCRLeg(fn) {")) + 2);
+// eslint-disable-next-line no-new-func
+const runCRLeg = new Function(`${LEG_SRC}; return runCRLeg;`)();
+const SETTLE_SRC = APP.slice(APP.indexOf("const ORDER_SETTLE_MS"), APP.indexOf("async function runCRLeg(fn) {"));
+// eslint-disable-next-line no-new-func
+const settleOrderWrite = new Function(`${SETTLE_SRC}; return settleOrderWrite;`)();
 const SRC = APP.slice(start, end).replace(/^\s*const fulfillCRBatch = /, "").trim().replace(/;$/, "");
 
-function build({ products = [{ id: "tee" }], hub = { M: { qty: 5 }, L: { qty: 5 } }, legDelay = 50, throwOn = null, liveQty = {}, orderThrows = null } = {}) {
+function build({ products = [{ id: "tee" }], hub = { M: { qty: 5 }, L: { qty: 5 } }, legDelay = 50, throwOn = null, liveQty = {}, orderThrows = null, paused = false } = {}) {
   const log = [];
   let live = 0, peak = 0;
   const leg = (kind) => async (a) => {
@@ -27,11 +34,11 @@ function build({ products = [{ id: "tee" }], hub = { M: { qty: 5 }, L: { qty: 5 
   };
   const calls = { refill: [], uncounted: [], orders: [] };
   const deps = {
-    thisDevicePaused: async () => false, PAUSED_MESSAGE: "paused",
+    thisDevicePaused: async () => paused, PAUSED_MESSAGE: "paused",
     serverNowIso: () => "2026-12-06T08:00:00.000Z",
     get: async (p) => ({ val: () => { const m = /^orders\/(.+)\/qty$/.exec(p); return m && liveQty[m[1]] != null ? liveQty[m[1]] : null; } }), ref: (_d, p) => p, database: {},
     whNet: {}, fallbackHub: () => "hub2", crHubCells: { tee: hub },
-    runCRLeg: (fn) => fn(),
+    runCRLeg, settleOrderWrite,
     fireCRRefill: async (a) => { calls.refill.push(a); return leg("cr")(a); },
     fireCRUncounted: async (a) => { calls.uncounted.push(a); return leg("unc")(a); },
     crActorRole: "warehouse", crLineCreatedAt: (it) => it.createdAt,
@@ -62,6 +69,7 @@ describe("Shop Refill Send — sizes side by side, writes unchanged", () => {
     const t = build();
     await t.fn(batch([line("o1", "M"), line("o2", "M"), line("o3", "L")]), { qtys: { o1: 1, o2: 1, o3: 1 }, rejects: {} });
     const i = (s) => t.log.indexOf(s);
+    for (const e of ["start cr M o1", "end cr M o1", "start cr M o2", "start cr L o3"]) expect(i(e), e).toBeGreaterThan(-1);
     expect(i("end cr M o1")).toBeLessThan(i("start cr M o2"));
     expect(i("start cr L o3")).toBeLessThan(i("end cr M o1"));   // L did not wait for M
   });
@@ -81,13 +89,61 @@ describe("Shop Refill Send — sizes side by side, writes unchanged", () => {
     expect(t.calls.orders[0][1]).toMatchObject({ clothingRefilledCountedQty: 1, clothingRefilledUncountedQty: 2 });
   });
 
-  it("one line throwing no longer stops the others; it is reported for a re-send", async () => {
+  it("a failed leg (production wrapper): that line keeps its retry plan, the other line completes", async () => {
     const t = build({ throwOn: "o1" });
     const res = await t.fn(batch([line("o1", "M"), line("o2", "L")]), { qtys: { o1: 1, o2: 1 }, rejects: {} });
-    expect(res.ok).toBe(1);
-    expect(res.fail).toBe(1);
-    expect(res.errors[0]).toMatch(/^M: boom — retry$/);
-    expect(t.calls.orders.map(([id]) => id)).toEqual(["o2"]);
+    expect(res).toMatchObject({ ok: 1, fail: 1 });
+    expect(res.errors).toEqual(["M: network error"]);
+    const byId = Object.fromEntries(t.calls.orders.map(([id, p]) => [id, p]));
+    expect(byId.o1).toMatchObject({ clothingPlanGen: 0, clothingPlanCountedQty: 1, clothingPlanUncountedQty: 0 });
+    expect(byId.o2.clothingRefillStatus).toBe("available");
+  });
+
+  it("the re-send reuses the locked plan and the same movement key (line + date + gen), so stock cannot move twice", async () => {
+    const t = build({ throwOn: "o1", hub: { M: { qty: 1 } } });
+    await t.fn(batch([line("o1", "M", 3)]), { qtys: { o1: 3 }, rejects: {} });
+    const plan = t.calls.orders.at(-1)[1];
+    // the hub count changed meanwhile — the retry must NOT re-split from it
+    const t2 = build({ hub: { M: { qty: 0 } } });
+    const locked = { ...line("o1", "M", 3), planGen: plan.clothingPlanGen, planCountedQty: plan.clothingPlanCountedQty, planUncountedQty: plan.clothingPlanUncountedQty };
+    await t2.fn(batch([locked]), { qtys: { o1: 99 }, rejects: {} });
+    const key = (a) => [a.orderId, a.createdAt, a.gen, a.qty];
+    expect(t2.calls.refill.map(key)).toEqual(t.calls.refill.map(key));
+    expect(t2.calls.uncounted.map(key)).toEqual(t.calls.uncounted.map(key));
+  });
+
+  it("a worker exception outside the leg wrapper (scheduler catch) is reported for that line only", async () => {
+    const t = build({ orderThrows: "o1" });
+    const res = await t.fn(batch([line("o1", "M"), line("o2", "L")]), { qtys: { o1: 1, o2: 1 }, rejects: {} });
+    expect(res).toMatchObject({ ok: 1, fail: 1 });
+    expect(res.errors).toEqual(["M: order write failed — retry"]);
+  });
+
+  it("a paused phone sends nothing and rejects nothing", async () => {
+    const t = build({ paused: true });
+    const res = await t.fn(batch([line("o1", "M"), line("o2", "L")]), { qtys: { o1: 1, o2: 0 }, rejects: { o2: true } });
+    expect(res).toEqual({ ok: 0, fail: 2, errors: ["paused"] });
+    expect(t.calls.refill).toHaveLength(0);
+    expect(t.calls.uncounted).toHaveLength(0);
+    expect(t.calls.orders).toHaveLength(0);
+  });
+
+  it("an unloaded product (state unknown) goes one line at a time", async () => {
+    const t = build({ products: [] });
+    await t.fn(batch([line("o1", "M"), line("o2", "L")]), { qtys: { o1: 1, o2: 1 }, rejects: {} });
+    expect(t.peak()).toBe(1);
+  });
+
+  it("the reject's order write is awaited (the reload hold covers it), but never longer than 8 s", async () => {
+    let resolveWrite;
+    const pending = new Promise((r) => { resolveWrite = r; });
+    const res = await Promise.race([settleOrderWrite(pending).then(() => "settled"), new Promise((r) => setTimeout(() => r("waiting"), 30))]);
+    expect(res).toBe("waiting");
+    resolveWrite();
+    expect(await settleOrderWrite(pending)).toBe(undefined);
+    expect(SRC).toMatch(/await settleOrderWrite\(updateOrder\(it\.orderId, \{ clothingRefillStatus: "rejected"/);
+    expect(SRC).toMatch(/await settleOrderWrite\(updateOrder\(it\.orderId, \{ clothingPlanGen/);
+    expect(APP).toMatch(/const ORDER_SETTLE_MS = 8000;/);
   });
 
   it("resolved lines are skipped; a reject is still a flag-only write", async () => {
@@ -103,14 +159,6 @@ describe("Shop Refill Send — sizes side by side, writes unchanged", () => {
     const res = await t.fn(batch([line("o1", "M", 3), line("o2", "L", 2)]), { qtys: { o1: 3, o2: 2 }, rejects: {} });
     expect(t.calls.refill.map((a) => [a.orderId, a.qty])).toEqual([["o1", 1]]);
     expect(res.errors).toEqual(["L: request was resized to 0 — refresh"]);
-  });
-
-  it("stock moved but the order write threw: that line is reported for a re-send (same movement id, stock will not move twice)", async () => {
-    const t = build({ orderThrows: "o1" });
-    const res = await t.fn(batch([line("o1", "M"), line("o2", "L")]), { qtys: { o1: 1, o2: 1 }, rejects: {} });
-    expect(t.calls.refill.map((a) => a.orderId).sort()).toEqual(["o1", "o2"]);
-    expect(res).toMatchObject({ ok: 1, fail: 1 });
-    expect(res.errors).toEqual(["M: order write failed — retry"]);
   });
 
   it("the card holds the automatic reload while it sends", () => {

@@ -97,10 +97,15 @@ const linesSending = new Set();
 // Whichever Refill Queue is mounted when a send ends hears about it — it may
 // not be the one that started it (left and came back mid-send).
 const sendListeners = new Set();
+// The last finished send's message per line, for a queue that subscribes
+// after the send ended (mounted mid-send, finished before its effect ran).
+const finishedMsgs = new Map();
+export const _finishedMsgsForTests = finishedMsgs;
 const noteSend = (key, on, resultMsg = null) => {
-  if (on) linesSending.add(key); else linesSending.delete(key);
+  if (on) { linesSending.add(key); finishedMsgs.delete(key); }
+  else { linesSending.delete(key); finishedMsgs.set(key, resultMsg); }
   setUpdateBusy("refill-send", linesSending.size > 0);
-  if (!on) for (const fn of sendListeners) fn(key, resultMsg);
+  if (!on) for (const fn of sendListeners) { try { fn(key, resultMsg); } catch { /* one queue's state must not stop another's */ } }
 };
 export const _linesSendingForTests = linesSending;
 export const NOT_SENT = "Not sent: ";
@@ -401,8 +406,11 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
       setMsg((m) => (resultMsg ? { ...m, [key]: resultMsg } : (m[key] === SENDING_MSG ? { ...m, [key]: "Sent ✓" } : m)));
     };
     sendListeners.add(onEnd);
+    // A send that ended between this queue's first render and now: catch up.
+    // (`sending` here is the first render's, seeded from linesSending.)
+    for (const k of sending) if (!linesSending.has(k)) onEnd(k, finishedMsgs.get(k) ?? null);
     return () => { sendListeners.delete(onEnd); };
-  }, []);
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- subscribe once; the catch-up reads the first render's seed
   const [msg, setMsg] = useState(() => Object.fromEntries([...linesSending].map((k) => [k, SENDING_MSG])));   // rowKey → result line (a line still sending says so after a remount)
   const [detailOpen, setDetailOpen] = useState(false);
   const [completedOpen, setCompletedOpen] = useState(false);
