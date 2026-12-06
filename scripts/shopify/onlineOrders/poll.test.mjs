@@ -1614,10 +1614,15 @@ describe("own courier and the address gate in the ship step (Junid, 24 Nov 2026)
     expect(out.fulfilled).toBe(1);
     expect(order(f, WA)).toMatchObject({ fulfilState: "done", fulfil: { state: "done", note: expect.stringMatching(/WhatsApp order, own courier/) } });
 
-    // Without an own courier it is NOT finished without Shopify (only an exchange or an own-courier WhatsApp order is).
+    // Without an own courier it is NOT finished without Shopify (only an exchange or an own-courier WhatsApp order is):
+    // the courier step stops it first ("Packed, courier not booked"), nothing is booked and Shopify is never called.
     const g = fakeDb(waWorld(null));
-    await runOrdersPoll(deps(g, shopify({ fos }), { courier: noCreate([]) }).deps);
-    expect(order(g, WA).fulfilState).not.toBe("done");
+    const gCreates = [];
+    const sh3 = shopify({ fos });
+    await runOrdersPoll(deps(g, sh3, { courier: noCreate(gCreates) }).deps);
+    expect(order(g, WA)).toMatchObject({ fulfilState: "courier_failed", courierError: expect.any(String) });
+    expect(gCreates).toEqual([]);
+    expect(sh3.calls.filter((c) => /fulfillmentCreate/.test(c.query))).toEqual([]);
   });
 
   it("an address whose postal code is another province's town (#2316: Umlazi with Vosloorus's 1475) is held: no quote, no booking, the hold written once", async () => {
