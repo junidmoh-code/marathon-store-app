@@ -37,6 +37,7 @@
 
 const crypto = require("node:crypto");
 const { applyMovementAdmin } = require("./admin-movement.cjs");
+const core = require("../createProduct/shared.generated.cjs");
 
 const ACTOR = "system:jamie-stockin";
 const LOG_ROOT = "jamie_stockin_log";
@@ -73,6 +74,14 @@ function cleanPrice(v) {
   if (v == null || v === "") return null;
   const n = Number(v);
   return Number.isFinite(n) && n > 0 && n < 1e6 ? Math.round(n * 100) / 100 : NaN;
+}
+
+const STOP = new Set(["the", "and", "with", "for", "men", "mens", "women", "womens", "ladies", "black", "white", "gold", "silver", "blue", "red", "green", "brown", "grey", "gray", "pink", "watch", "watches", "new"]);
+const words = (t) => String(t || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !STOP.has(w));
+/** Is the product holding a code plausibly the thing being loaded? A shared brand/model word. Pure. */
+function plausiblySame(holderName, newName) {
+  const a = new Set(words(holderName));
+  return words(newName).some((w) => a.has(w));
 }
 
 async function findByStyleCode(db, code) {
@@ -150,9 +159,19 @@ async function stockIn(spec, deps) {
   let existingBy = productId ? "named" : null;
   const c = s.create && typeof s.create === "object" ? s.create : null;
   if (!productId && !c) return fail(db, s.ref, "no_product_or_create");
-  if (!productId && c && c.styleCode) {
+  // A create already started for THIS ref (a retry after a crash between the product write and the log): it is
+  // finished by createProductAs, which answers "repeated" from its key record. Never an add: the product that
+  // create made would hold the style code by now, and an add would count its opening stock twice (Sonnet review).
+  const startedCreate = !productId && c ? await read(db, `${core.CREATE_KEYS_ROOT}/${s.ref}`) : null;
+  if (!productId && c && c.styleCode && !startedCreate) {
     const held = await findByStyleCode(db, c.styleCode);
-    if (held) { productId = held.productId; existingBy = "style_code"; }
+    if (held) {
+      // A code that is another product's: only when that product is plausibly the same thing (a word of its name
+      // in the new name: brand or model). Otherwise nothing is merged; the owner is asked (Sonnet review).
+      const holder = await read(db, `products/${held.productId}/name`);
+      if (!plausiblySame(holder, c.name)) return fail(db, s.ref, "style_code_held_by_other_product", { holder: { productId: held.productId, name: holder || null } });
+      productId = held.productId; existingBy = "style_code";
+    }
   }
 
   let result;
@@ -177,7 +196,7 @@ async function stockIn(spec, deps) {
         reason: `stock-in from Junid's WhatsApp (${by})`, movementId, actor: ACTOR, actorRole: "admin",
         link: { deviceId: "jamie-stockin", ref: s.ref },
       }, { nowIso });
-      if (!r.ok) return fail(db, s.ref, `movement_${r.reason}`, { received });
+      if (!r.ok) return fail(db, s.ref, `movement_${r.reason}`, { received, partial: received.length > 0, productId });
       received.push({ size, qty: n, movementId });
     }
     result = { ok: true, action: "added", existingBy, productId, name: product.name || "", sku: product.sku || null, barcode: product.barcode || null,
@@ -210,7 +229,7 @@ async function stockIn(spec, deps) {
     }
     productId = made.productId;
     const photo = await placePhoto(deps, productId, s.photoPath).catch((e) => ({ placed: false, why: `upload_failed: ${String(e && e.message).slice(0, 120)}` }));
-    const received = (made.received || []).map(({ size, added }) => ({ size, qty: added, movementId: `np_${productId}_${sizeKey(size)}`.replace(/[.#$/[\]\s]/g, "_") }));
+    const received = (made.received || []).map(({ size, added }) => ({ size, qty: added, movementId: core.openingMovementId(productId, size) }));
     result = { ok: true, action: "created", productId, name: made.name, sku: made.sku, barcode: made.barcode, barcodes: made.barcodes || null,
       styleCode: made.styleCode || null, styleCodeNormalised: made.styleCodeNormalised || null, codeSource, codeUrl: c.codeUrl ? String(c.codeUrl).slice(0, 300) : null,
       location: s.location, received, stockPrice: stockPrice ?? null, retailPrice: retailPrice ?? null, photo, warnings: made.warnings || [] };
@@ -225,7 +244,10 @@ async function stockIn(spec, deps) {
 }
 
 async function fail(db, ref, reason, extra = {}) {
-  await db.ref(`${LOG_ROOT}/${ref}`).update({ status: "failed", reason, failedAt: Date.now() }).catch(() => {});
+  await db.ref(`${LOG_ROOT}/${ref}`).update({
+    status: extra.partial ? "partial" : "failed", reason, failedAt: Date.now(),
+    ...(extra.partial ? { productId: extra.productId, received: extra.received, undo: { movements: extra.received.map((r) => ({ movementId: r.movementId, size: r.size, qty: r.qty })), createdProduct: false, photoObjects: [] } } : {}),
+  }).catch(() => {});
   return { ok: false, reason, ...extra };
 }
 
@@ -257,7 +279,7 @@ async function fillMissingPrice({ db, now }, { productId, stockPrice, retailPric
 async function undoStockIn({ db, now }, ref, { by = "jamie" } = {}) {
   if (typeof ref !== "string" || !REF_RE.test(ref)) return { ok: false, reason: "bad_ref" };
   const log = await read(db, `${LOG_ROOT}/${ref}`);
-  if (!log || log.status !== "done") return { ok: false, reason: "nothing_to_undo" };
+  if (!log || (log.status !== "done" && log.status !== "partial")) return { ok: false, reason: "nothing_to_undo" };
   if (log.undone) return { ok: true, already: true, undone: log.undone };
   const nowIso = new Date(now()).toISOString();
   const reversed = [], refused = [];
@@ -275,4 +297,4 @@ async function undoStockIn({ db, now }, ref, { by = "jamie" } = {}) {
   return { ok: !refused.length, undone };
 }
 
-module.exports = { stockIn, fillMissingPrice, undoStockIn, findByStyleCode, refFor, normaliseStyleCode, ACTOR, LOG_ROOT, BUCKET_NAME };
+module.exports = { stockIn, fillMissingPrice, undoStockIn, findByStyleCode, refFor, normaliseStyleCode, plausiblySame, ACTOR, LOG_ROOT, BUCKET_NAME };

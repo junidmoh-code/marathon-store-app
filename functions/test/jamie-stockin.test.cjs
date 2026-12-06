@@ -117,3 +117,43 @@ test("undo refuses (does not overdraw) when a unit has already sold", async () =
   assert.equal(u.undone.refused[0].reason, "insufficient_stock");
   assert.equal(readAt(db.state.root, `stock/trophy/${a.productId}/_/qty`), 1);
 });
+
+test("a retry after a crash between the product write and the log never adds the opening stock twice", async () => {
+  const db = makeFakeDb(seed());
+  const w = watch();
+  // The first attempt got as far as the product (createProductAs done) and died before its log said "done".
+  await createProductAs({ uid: lib.ACTOR, canStock: true }, {
+    key: w.ref, productId: "p1796550000005",
+    form: { name: w.create.name, categoryKey: "watches", sizeRun: [], photo: "", hubs: [], stockPrice: "", retailPrice: 899, hasShoeBoxOption: false, printedBarcode: null },
+    intake: { styleCode: w.create.styleCode, styleCodeSource: "jamie_web_lookup" }, recvLoc: "trophy", recvQtys: { _: "3" }, by: { deviceId: "jamie-stockin", personName: "x" },
+  }, { db, now: () => T0, newId: () => "a1" });
+  const r = await lib.stockIn(w, deps(db));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.action, "created");
+  assert.equal(r.productId, "p1796550000005");
+  assert.equal(readAt(db.state.root, "stock/trophy/p1796550000005/_/qty"), 3);
+  assert.equal(Object.keys(readAt(db.state.root, "products")).length, 1);
+});
+
+test("a code held by a product that is plainly something else is NOT merged: refused for a person", async () => {
+  const db = makeFakeDb({ ...seed(), products: { p1700000000001: { id: "p1700000000001", name: "Nike Dunk Low Panda", sizes: ["8"] } }, style_code_index: { GA21001A1: { productId: "p1700000000001" } } });
+  const r = await lib.stockIn(watch(), deps(db));
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, "style_code_held_by_other_product");
+  assert.equal(r.holder.name, "Nike Dunk Low Panda");
+  assert.equal(readAt(db.state.root, "stock"), null);
+  assert.equal(lib.plausiblySame("Casio G-Shock GA-2100 Black", "Casio GA2100 black watch"), true);
+  assert.equal(lib.plausiblySame("Nike Dunk Low Panda", "Casio G-Shock Black"), false);
+});
+
+test("an add to an existing product is logged done, and its undo takes back exactly what it added", async () => {
+  const db = makeFakeDb({ ...seed(), products: { p1700000000001: { id: "p1700000000001", name: "Shoe", sizes: ["8", "9"] } } });
+  const ref = lib.refFor("m", 4);
+  const r1 = await lib.stockIn({ ref, location: "trophy", productId: "p1700000000001", qtys: { 8: 1 }, by: "t" }, deps(db));
+  assert.equal(r1.ok, true);
+  const log = readAt(db.state.root, `jamie_stockin_log/${ref}`);
+  assert.equal(log.status, "done");
+  const u = await lib.undoStockIn(deps(db), ref);
+  assert.equal(u.ok, true);
+  assert.equal(readAt(db.state.root, "stock/trophy/p1700000000001/8/qty"), 0);
+});
