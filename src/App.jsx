@@ -2074,6 +2074,16 @@ async function reverseCRUncounted({ store, productId, size, qty, orderId, create
 
 // Run ONE CR movement leg, normalising a thrown error or a void return into a
 // { ok:false, reason } result so callers can branch uniformly.
+// The order writes a Shop Refill send used to fire and forget (the reject, the
+// retry plan) are now awaited, so the card's reload hold covers them — but for
+// at most 8 s: offline, the write waits in the local queue and must not wedge
+// the card (CodeRabbit, #1122). updateOrder never throws.
+const ORDER_SETTLE_MS = 8000;
+function settleOrderWrite(p) {
+  let t;
+  return Promise.race([Promise.resolve(p), new Promise((r) => { t = setTimeout(r, ORDER_SETTLE_MS); })]).finally(() => clearTimeout(t));
+}
+
 async function runCRLeg(fn) {
   try { return (await fn()) || { ok: false, reason: "transfer failed" }; }
   catch { return { ok: false, reason: "network error" }; }
@@ -14570,95 +14580,114 @@ function WarehouseView({ products = [], onExit }) {
     if (await thisDevicePaused()) return { ok: 0, fail: batch.items.filter(it => !it.status).length, errors: [PAUSED_MESSAGE] };
     const now = serverNowIso();
     const store = batch.destShop;
-    let ok = 0, fail = 0; const errors = [];
-    for (const it of batch.items) {
-      if (it.status) continue;                                   // already resolved
-      // A line whose split was LOCKED by a prior partial attempt (of this same gen) is
-      // driven by that locked plan, not the freshly-entered qty — see the split below.
-      const locked = it.planGen === it.gen && it.planCountedQty != null;
-      let qty = locked
-        ? (it.planCountedQty + it.planUncountedQty)
-        : Math.max(0, Math.floor(plan.qtys?.[it.orderId] || 0));
-      const reject = !locked && !!plan.rejects?.[it.orderId];
-      if (qty > 0) {
-        if (!store) { fail++; errors.push(`${formatSize(it.size)}: no destination shop on this request`); continue; }
-        // STALE-QTY CLAMP (review 2026-07-13): the engine may auto-resize an
-        // order between render and this tap. Re-read the live quantity and
-        // never send more than the request currently asks — the entered
-        // number was captured against a card that may have shrunk.
-        if (!locked) {
-          try {
-            const liveQ = (await get(ref(database, `orders/${it.orderId}/qty`))).val();
-            if (typeof liveQ === "number" && liveQ >= 0 && qty > liveQ) qty = liveQ;
-            if (qty <= 0) { errors.push(`${formatSize(it.size)}: request was resized to 0 — refresh`); fail++; continue; }
-          } catch { /* offline read — proceed with entered qty; movement idempotency still guards */ }
-        }
-        const from = it.placedAtHub || fallbackHub(whNet, batch.destShop, "hub2");
-        // SILENT SPLIT: whatever the hub has COUNTED for this size goes as a real
-        // hub→shop transfer (deducts the hub); any OVERAGE is booked as an uncounted
-        // add to the shop (received — +shop, no deduction, the units weren't in the
-        // system). The warehouse just typed a number and hit Send; it never sees this.
-        // The split is derived from the LIVE hub cell, so on a RETRY we must reuse the
-        // split LOCKED by the first attempt (below) — never re-derive it from a hub cell
-        // that a concurrent writer may have changed, which would misalign the per-leg
-        // idempotency keys and double-/under-count.
-        let countedQty, uncountedQty;
-        if (locked) {
-          countedQty = it.planCountedQty;
-          uncountedQty = it.planUncountedQty;
-        } else {
-          const availHere = Number(crHubCells?.[batch.productId]?.[it.size]?.qty) || 0;
-          countedQty = Math.min(qty, Math.max(0, availHere));
-          uncountedQty = qty - countedQty;
-        }
-        // Fire both legs INDEPENDENTLY (a failed counted leg must not block the
-        // uncounted overage). Each movementId is idempotent per line+gen, so re-tapping
-        // Send after a transient failure completes the rest without double-moving stock.
-        let sentCounted = 0, sentUncounted = 0, legErr = null;
-        if (countedQty > 0) {
-          const r = await runCRLeg(() => fireCRRefill({ store, productId: batch.productId, size: it.size, qty: countedQty, from, actorRole: crActorRole, orderId: it.orderId, createdAt: crLineCreatedAt(it, batch), gen: it.gen }));
-          if (r.ok) sentCounted = countedQty; else legErr = r;
-        }
-        if (uncountedQty > 0) {
-          const r = await runCRLeg(() => fireCRUncounted({ store, productId: batch.productId, size: it.size, qty: uncountedQty, actorRole: crActorRole, orderId: it.orderId, createdAt: crLineCreatedAt(it, batch), gen: it.gen }));
-          if (r.ok) sentUncounted = uncountedQty; else legErr = r;
-        }
-        const sent = sentCounted + sentUncounted;
-        // Once the counted leg lands (hub mutated), lock in exactly what was sent — a
-        // re-split of the now-drained hub would double-count. Otherwise leave the line
-        // pending AND persist the split (below) so the retry reuses it verbatim.
-        const hubMutated = sentCounted > 0;
-        if (sent === qty || hubMutated) {
+    // SIZES SIDE BY SIDE (S25-FASTSAVE, Junid 5 Dec 2026: "every action must
+    // feel instant"). Each line below is one size of one order: its own live
+    // read, its own movement(s) on its own cells, its own order write — the
+    // SAME code as before, unchanged. Run one after another that was ~2 s a
+    // size on a weak signal; now different sizes run at the same time
+    // (runPerCell) and Send waits for the slowest. Two lines of the SAME size
+    // share a lane and still run in order, exactly as before (they plan from
+    // the same hub count). A deactivated product goes one line at a time, so
+    // its first arrival reactivates it once, as before (#1108 review).
+    const one = async (it) => {
+      let ok = 0, fail = 0; const errors = [];
+        // A line whose split was LOCKED by a prior partial attempt (of this same gen) is
+        // driven by that locked plan, not the freshly-entered qty — see the split below.
+        const locked = it.planGen === it.gen && it.planCountedQty != null;
+        let qty = locked
+          ? (it.planCountedQty + it.planUncountedQty)
+          : Math.max(0, Math.floor(plan.qtys?.[it.orderId] || 0));
+        const reject = !locked && !!plan.rejects?.[it.orderId];
+        if (qty > 0) {
+          if (!store) { fail++; errors.push(`${formatSize(it.size)}: no destination shop on this request`); return { ok, fail, errors }; }
+          // STALE-QTY CLAMP (review 2026-07-13): the engine may auto-resize an
+          // order between render and this tap. Re-read the live quantity and
+          // never send more than the request currently asks — the entered
+          // number was captured against a card that may have shrunk.
+          if (!locked) {
+            try {
+              const liveQ = (await get(ref(database, `orders/${it.orderId}/qty`))).val();
+              if (typeof liveQ === "number" && liveQ >= 0 && qty > liveQ) qty = liveQ;
+              if (qty <= 0) { errors.push(`${formatSize(it.size)}: request was resized to 0 — refresh`); fail++; return { ok, fail, errors }; }
+            } catch { /* offline read — proceed with entered qty; movement idempotency still guards */ }
+          }
+          const from = it.placedAtHub || fallbackHub(whNet, batch.destShop, "hub2");
+          // SILENT SPLIT: whatever the hub has COUNTED for this size goes as a real
+          // hub→shop transfer (deducts the hub); any OVERAGE is booked as an uncounted
+          // add to the shop (received — +shop, no deduction, the units weren't in the
+          // system). The warehouse just typed a number and hit Send; it never sees this.
+          // The split is derived from the LIVE hub cell, so on a RETRY we must reuse the
+          // split LOCKED by the first attempt (below) — never re-derive it from a hub cell
+          // that a concurrent writer may have changed, which would misalign the per-leg
+          // idempotency keys and double-/under-count.
+          let countedQty, uncountedQty;
+          if (locked) {
+            countedQty = it.planCountedQty;
+            uncountedQty = it.planUncountedQty;
+          } else {
+            const availHere = Number(crHubCells?.[batch.productId]?.[it.size]?.qty) || 0;
+            countedQty = Math.min(qty, Math.max(0, availHere));
+            uncountedQty = qty - countedQty;
+          }
+          // Fire both legs INDEPENDENTLY (a failed counted leg must not block the
+          // uncounted overage). Each movementId is idempotent per line+gen, so re-tapping
+          // Send after a transient failure completes the rest without double-moving stock.
+          let sentCounted = 0, sentUncounted = 0, legErr = null;
+          if (countedQty > 0) {
+            const r = await runCRLeg(() => fireCRRefill({ store, productId: batch.productId, size: it.size, qty: countedQty, from, actorRole: crActorRole, orderId: it.orderId, createdAt: crLineCreatedAt(it, batch), gen: it.gen }));
+            if (r.ok) sentCounted = countedQty; else legErr = r;
+          }
+          if (uncountedQty > 0) {
+            const r = await runCRLeg(() => fireCRUncounted({ store, productId: batch.productId, size: it.size, qty: uncountedQty, actorRole: crActorRole, orderId: it.orderId, createdAt: crLineCreatedAt(it, batch), gen: it.gen }));
+            if (r.ok) sentUncounted = uncountedQty; else legErr = r;
+          }
+          const sent = sentCounted + sentUncounted;
+          // Once the counted leg lands (hub mutated), lock in exactly what was sent — a
+          // re-split of the now-drained hub would double-count. Otherwise leave the line
+          // pending AND persist the split (below) so the retry reuses it verbatim.
+          const hubMutated = sentCounted > 0;
+          if (sent === qty || hubMutated) {
+            ok++;
+            // AWAITED (review 2026-07-13): the status write must land before this
+            // function returns — the engine's scan treats an unresolved order
+            // whose source just emptied as withdrawable, and a fire-and-forget
+            // write here widens that race for no benefit.
+            await updateOrder(it.orderId, { clothingRefillStatus: "available", clothingRefilledQty: sent, clothingRefilledCountedQty: sentCounted, clothingRefilledUncountedQty: sentUncounted, clothingRefilledAt: now, clothingOutOfStockAt: null, clothingOutOfStockByUid: null, clothingOutOfStockDeviceId: null, clothingOutOfStockDeviceAtMs: null, clothingRefilledBy: selectedHub, clothingUncounted: sentUncounted > 0, clothingPlanGen: null, clothingPlanCountedQty: null, clothingPlanUncountedQty: null, updatedAt: now });
+            logInsight({ timestamp: now, productId: batch.productId ?? null, productName: batch.productName, productCategory: "", productType: "clothing", size: it.size, qty: sent, customerName: "Shop Refill", customerPhone: null, orderNumber: it.orderId, action: "ready", placedAtHub: it.placedAtHub || fallbackHub(whNet, batch.destShop, "hub2"), destShop: batch.destShop ?? null });
+            if (sent < qty) errors.push(`${formatSize(it.size)}: only ${sent}/${qty} sent — re-request the remaining ${qty - sent}`);
+          } else {
+            // Nothing moved at the hub → leave pending for an idempotent re-tap, and LOCK
+            // this split so the retry reuses it even if the hub cell changes in between.
+            fail++;
+            if (!locked) await settleOrderWrite(updateOrder(it.orderId, { clothingPlanGen: it.gen, clothingPlanCountedQty: countedQty, clothingPlanUncountedQty: uncountedQty, updatedAt: now }));
+            errors.push(`${formatSize(it.size)}: ${legErr && legErr.reason === "insufficient_stock" ? `only ${legErr.available} at ${HUB_LABELS[from] || "the hub"}` : (legErr && legErr.reason) || "transfer failed"}`);
+          }
+        } else if (reject) {
+          // Reject is a flag-only write (no stock) — allowed without a stockRole.
+          // clothingOutOfStockByUid: WHO pressed it (2026-09-23), the same account
+          // Central's queue records as resolvedBy. The hourly scan copies it onto
+          // the request it closes, so the refusal write-off can name the person.
+          // clothingOutOfStockDeviceId (2026-09-25): WHICH PHONE. The account
+          // alone cannot say — accounts are shared. The scan copies it onto the
+          // request it closes, so the write-off names the phone as well.
           ok++;
-          // AWAITED (review 2026-07-13): the status write must land before this
-          // function returns — the engine's scan treats an unresolved order
-          // whose source just emptied as withdrawable, and a fire-and-forget
-          // write here widens that race for no benefit.
-          await updateOrder(it.orderId, { clothingRefillStatus: "available", clothingRefilledQty: sent, clothingRefilledCountedQty: sentCounted, clothingRefilledUncountedQty: sentUncounted, clothingRefilledAt: now, clothingOutOfStockAt: null, clothingOutOfStockByUid: null, clothingOutOfStockDeviceId: null, clothingOutOfStockDeviceAtMs: null, clothingRefilledBy: selectedHub, clothingUncounted: sentUncounted > 0, clothingPlanGen: null, clothingPlanCountedQty: null, clothingPlanUncountedQty: null, updatedAt: now });
-          logInsight({ timestamp: now, productId: batch.productId ?? null, productName: batch.productName, productCategory: "", productType: "clothing", size: it.size, qty: sent, customerName: "Shop Refill", customerPhone: null, orderNumber: it.orderId, action: "ready", placedAtHub: it.placedAtHub || fallbackHub(whNet, batch.destShop, "hub2"), destShop: batch.destShop ?? null });
-          if (sent < qty) errors.push(`${formatSize(it.size)}: only ${sent}/${qty} sent — re-request the remaining ${qty - sent}`);
-        } else {
-          // Nothing moved at the hub → leave pending for an idempotent re-tap, and LOCK
-          // this split so the retry reuses it even if the hub cell changes in between.
-          fail++;
-          if (!locked) updateOrder(it.orderId, { clothingPlanGen: it.gen, clothingPlanCountedQty: countedQty, clothingPlanUncountedQty: uncountedQty, updatedAt: now });
-          errors.push(`${formatSize(it.size)}: ${legErr && legErr.reason === "insufficient_stock" ? `only ${legErr.available} at ${HUB_LABELS[from] || "the hub"}` : (legErr && legErr.reason) || "transfer failed"}`);
+          const rej = countReject({ kind: "clothing", ref: it.orderId, hub: it.placedAtHub || fallbackHub(whNet, batch.destShop, "hub2"), productId: batch.productId, size: it.size });
+          await settleOrderWrite(updateOrder(it.orderId, { clothingRefillStatus: "rejected", clothingOutOfStockAt: now, clothingOutOfStockByUid: auth.currentUser?.uid || null, clothingOutOfStockDeviceId: rej.deviceId, clothingOutOfStockDeviceAtMs: rej.atMs, clothingRefilledAt: null, clothingRefilledQty: null, clothingRefilledBy: selectedHub, updatedAt: now }));
+          logInsight({ timestamp: now, productId: batch.productId ?? null, productName: batch.productName, productCategory: "", productType: "clothing", size: it.size, qty: it.qty, customerName: "Shop Refill", customerPhone: null, orderNumber: it.orderId, action: "out_of_stock", placedAtHub: it.placedAtHub || fallbackHub(whNet, batch.destShop, "hub2"), destShop: batch.destShop ?? null, byUid: rej.uid, deviceId: rej.deviceId });
         }
-      } else if (reject) {
-        // Reject is a flag-only write (no stock) — allowed without a stockRole.
-        // clothingOutOfStockByUid: WHO pressed it (2026-09-23), the same account
-        // Central's queue records as resolvedBy. The hourly scan copies it onto
-        // the request it closes, so the refusal write-off can name the person.
-        // clothingOutOfStockDeviceId (2026-09-25): WHICH PHONE. The account
-        // alone cannot say — accounts are shared. The scan copies it onto the
-        // request it closes, so the write-off names the phone as well.
-        ok++;
-        const rej = countReject({ kind: "clothing", ref: it.orderId, hub: it.placedAtHub || fallbackHub(whNet, batch.destShop, "hub2"), productId: batch.productId, size: it.size });
-        updateOrder(it.orderId, { clothingRefillStatus: "rejected", clothingOutOfStockAt: now, clothingOutOfStockByUid: auth.currentUser?.uid || null, clothingOutOfStockDeviceId: rej.deviceId, clothingOutOfStockDeviceAtMs: rej.atMs, clothingRefilledAt: null, clothingRefilledQty: null, clothingRefilledBy: selectedHub, updatedAt: now });
-        logInsight({ timestamp: now, productId: batch.productId ?? null, productName: batch.productName, productCategory: "", productType: "clothing", size: it.size, qty: it.qty, customerName: "Shop Refill", customerPhone: null, orderNumber: it.orderId, action: "out_of_stock", placedAtHub: it.placedAtHub || fallbackHub(whNet, batch.destShop, "hub2"), destShop: batch.destShop ?? null, byUid: rej.uid, deviceId: rej.deviceId });
-      }
-      // qty 0 & not rejected → left pending for a later pass.
-    }
+        // qty 0 & not rejected → left pending for a later pass.
+      return { ok, fail, errors };
+    };
+    const todo = batch.items.filter((it) => !it.status);                // already resolved lines are skipped
+    // One at a time when the product is deactivated — or not loaded yet, so
+    // its state is unknown (CodeRabbit, #1122).
+    const crProduct = products.find((p) => p.id === batch.productId);
+    const tallies = await runPerCell(todo, (it) => stockSizeKey(it.size), one, (!crProduct || crProduct.deactivated) ? { concurrency: 1 } : undefined);
+    let ok = 0, fail = 0; const errors = [];
+    tallies.forEach((t, i) => {
+      if (t && typeof t.ok === "number") { ok += t.ok; fail += t.fail; errors.push(...t.errors); return; }
+      fail++; errors.push(`${formatSize(todo[i].size)}: ${(t && t.error) || "transfer failed"} — retry`);   // a throw (runPerCell caught it)
+    });
     return { ok, fail, errors };
   };
   // Undo a resolved batch — reverse the REAL stock for every fulfilled line
@@ -15782,6 +15811,11 @@ function SizeStatusChips({ items }) {
 // card open at a time. Send fires a real hub2→store transfer per fulfilled size
 // (onFulfill → fulfillCRBatch, idempotent per line+date+generation). History
 // cards still hold exactly one request.
+// Shop Refill sends on the wire, across every card: the automatic app reload
+// waits for them (S25-FASTSAVE). Module-level, so collapsing the card or
+// leaving the tab mid-send still holds it.
+let crSendsInFlight = 0;
+const noteCrSend = (d) => { crSendsInFlight = Math.max(0, crSendsInFlight + d); setUpdateBusy("cr-send", crSendsInFlight > 0); };
 function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onViewPhoto, products, fmtTime, open, onToggle, focusOrderKey = null }) {
   const [qtys, setQtys]       = useState({});   // { orderId: qty } (only for touched lines)
   const [touched, setTouched] = useState({});   // { orderId: true }
@@ -15820,6 +15854,7 @@ function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onView
   const send = async () => {
     if (!canSend) return;
     setBusy(true); setMsg(null);
+    noteCrSend(+1);
     try {
       const plan = { qtys: {}, rejects };
       pending.forEach(it => { plan.qtys[it.orderId] = displayQ(it); });
@@ -15830,6 +15865,7 @@ function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onView
       setMsg("Send failed — check your connection and try again.");
       console.warn("CR send failed:", e);
     } finally {
+      noteCrSend(-1);
       setBusy(false);
     }
   };

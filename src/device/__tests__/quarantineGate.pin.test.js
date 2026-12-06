@@ -38,8 +38,11 @@ describe("the quarantine is asked first, on every hub press", () => {
     expect(before(b, "await thisDevicePaused()", "setSentBanner(")).toBe(true);
   });
   it("fulfillCRBatch (clothing Send / Reject) — before the loop", () => {
-    const b = body(APP, "const fulfillCRBatch = async (batch, plan) => {");
-    expect(before(b, "await thisDevicePaused()", "for (const it of batch.items)")).toBe(true);
+    // The lines now run side by side (S25-FASTSAVE): the check still comes
+    // before the per-line work is defined AND before it is started.
+    const b = body(APP, "const fulfillCRBatch = async (batch, plan) => {", 12000);
+    expect(before(b, "await thisDevicePaused()", "const one = async (it) =>")).toBe(true);
+    expect(before(b, "await thisDevicePaused()", "await runPerCell(todo")).toBe(true);
   });
   it("RefillQueue Send, Out of Stock and sale Fulfil — before any read-modify-write", () => {
     expect(before(body(QUEUE, "const fulfilRequest = async (row, qty, avail) => {", 5000), "await thisDevicePaused()", "applyMovement")).toBe(true);

@@ -824,3 +824,142 @@ describe("device gates PAUSED: every phone rejects, cancels and fulfils", () => 
     });
   }
 });
+
+// ── SEND IN THE BACKGROUND (S25-FASTSAVE, Junid 5 Dec 2026) ──────────────────
+// The same fulfil, unchanged — but the panel closes on tap and the write runs
+// behind it: the line says "Sending…" and is locked until its own write ends,
+// the automatic app reload is held off meanwhile, and a refusal lands on the
+// line in red because the panel that used to show it is gone.
+describe("S25 · Send runs in the background", async () => {
+  const { isUpdateBusy } = await import("../../update/updateChecker.js");
+  const { sendResultMsg, isProblemMsg } = await import("./RefillQueue.jsx");
+  const openAndConfirm = async (tree) => {
+    await act(async () => { lineButton(rowLineOf(tree, "req:bootreq"), "Fulfil").props.onClick(); });
+    await act(async () => {});
+    const confirm = tree.root.findAll((n) => n.type === "button").find((n) => textOf(n.props.children).includes("Transfer & Fulfil"));
+    await act(async () => { await confirm.props.onClick(); });
+  };
+
+  it("the panel closes before the write finishes; the line says Sending… and is locked; the reload waits", async () => {
+    let finish;
+    applyMovementMock.mockImplementationOnce(() => new Promise((res) => { finish = res; }));
+    const tree = renderQueue();
+    await openAndConfirm(tree);
+    // the write is still on the wire
+    expect(typeof finish).toBe("function");
+    expect(tree.root.findAll((n) => n.type === "button").some((n) => textOf(n.props.children).includes("Transfer & Fulfil")), "panel closed").toBe(false);
+    const line = rowLineOf(tree, "req:bootreq");
+    expect(textOf(line.children)).toContain("Sending…");
+    expect(lineButton(line, "Fulfil").props.disabled, "the same line cannot be sent twice").toBe(true);
+    expect(lineButton(line, "Out of Stock").props.disabled).toBe(true);
+    expect(isUpdateBusy(), "no automatic reload while a send is on the wire").toBe(true);
+    // the other lines stay usable meanwhile
+    expect(lineButton(rowLineOf(tree, "req:holdreq"), "Fulfil").props.disabled).toBeFalsy();
+    await act(async () => { finish({ ok: true }); });
+    await act(async () => {});
+    expect(isUpdateBusy()).toBe(false);
+    expect(updateMock.mock.calls.at(-1)[1]["refill_requests/bootreq/status"]).toBe("fulfilled");
+    expect(textOf(rowLineOf(tree, "req:bootreq").children)).toMatch(/2 units → .*✓/);
+    tree.unmount();
+  });
+
+  it("leaving the screen mid-send keeps the reload held until the write ends", async () => {
+    let finish;
+    applyMovementMock.mockImplementationOnce(() => new Promise((res) => { finish = res; }));
+    const tree = renderQueue();
+    await openAndConfirm(tree);
+    tree.unmount();
+    expect(isUpdateBusy()).toBe(true);
+    await act(async () => { finish({ ok: true }); });
+    await act(async () => {});
+    expect(isUpdateBusy()).toBe(false);
+    expect(updateMock.mock.calls.at(-1)[1]["refill_requests/bootreq/status"]).toBe("fulfilled");
+  });
+
+  it("a refused send says so on the line, in red, and the line is usable again", async () => {
+    applyMovementMock.mockImplementationOnce(() => Promise.resolve({ ok: false, reason: "insufficient_stock" }));
+    const tree = renderQueue();
+    await openAndConfirm(tree);
+    await act(async () => {});
+    const line = rowLineOf(tree, "req:bootreq");
+    const msg = line.findAll((n) => n.type === "div" && /^Not sent: /.test(textOf(n.props.children)))[0];
+    expect(msg, textOf(line.children)).toBeTruthy();
+    expect(msg.props.style.color).toBe("#F87171");   // ui.js RED
+    expect(lineButton(line, "Fulfil").props.disabled).toBeFalsy();
+    expect(isUpdateBusy()).toBe(false);
+    tree.unmount();
+  });
+
+  it("a double tap inside one render starts ONE send", async () => {
+    let finish;
+    applyMovementMock.mockImplementationOnce(() => new Promise((res) => { finish = res; }));
+    const tree = renderQueue();
+    await act(async () => { lineButton(rowLineOf(tree, "req:bootreq"), "Fulfil").props.onClick(); });
+    await act(async () => {});
+    const confirm = tree.root.findAll((n) => n.type === "button").find((n) => textOf(n.props.children).includes("Transfer & Fulfil"));
+    await act(async () => { confirm.props.onClick(); confirm.props.onClick(); });
+    await act(async () => {});
+    expect(applyMovementMock).toHaveBeenCalledTimes(1);
+    await act(async () => { finish({ ok: true }); });
+    await act(async () => {});
+    tree.unmount();
+  });
+
+  it("leave and come back mid-send: the line is still locked and says Sending…", async () => {
+    let finish;
+    applyMovementMock.mockImplementationOnce(() => new Promise((res) => { finish = res; }));
+    const first = renderQueue();
+    await openAndConfirm(first);
+    first.unmount();
+    const again = renderQueue();
+    const line = rowLineOf(again, "req:bootreq");
+    expect(textOf(line.children)).toContain("Sending…");
+    expect(lineButton(line, "Fulfil").props.disabled).toBe(true);
+    await act(async () => { finish({ ok: true }); });
+    await act(async () => {});
+    expect(lineButton(rowLineOf(again, "req:bootreq"), "Fulfil").props.disabled).toBeFalsy();
+    again.unmount();
+  });
+
+  it("a send that ends between a queue's first render and its subscription is caught up", async () => {
+    const { _linesSendingForTests: inFlight, _finishedMsgsForTests: done } = await import("./RefillQueue.jsx");
+    inFlight.add("req:bootreq");
+    let tree;
+    tree = TestRenderer.create(<RefillQueue products={PRODUCTS} dest="hub1" fulfilCtx={fulfilCtx} saleRows={saleRowsFixture()} />);   // effects not yet flushed
+    inFlight.delete("req:bootreq");
+    done.set("req:bootreq", "Not sent: insufficient_stock");
+    await act(async () => {});                                                           // the subscription effect runs now
+    const line = rowLineOf(tree, "req:bootreq");
+    expect(lineButton(line, "Fulfil").props.disabled).toBeFalsy();
+    expect(textOf(line.children)).toContain("Not sent: insufficient_stock");
+    done.clear();
+    act(() => tree.unmount());
+  });
+
+  it("two different lines send at the same time", async () => {
+    const fin = [];
+    applyMovementMock.mockImplementation(() => new Promise((res) => { fin.push(res); }));
+    const tree = renderQueue();
+    await openAndConfirm(tree);
+    await act(async () => { lineButton(rowLineOf(tree, "req:holdreq"), "Fulfil").props.onClick(); });
+    await act(async () => {});
+    const confirm = tree.root.findAll((n) => n.type === "button").find((n) => textOf(n.props.children).includes("Transfer & Fulfil"));
+    await act(async () => { await confirm.props.onClick(); });
+    await act(async () => {});
+    expect(fin).toHaveLength(2);
+    await act(async () => { fin.forEach((f) => f({ ok: true })); });
+    await act(async () => {});
+    applyMovementMock.mockImplementation(() => Promise.resolve({ ok: true }));
+    expect(isUpdateBusy()).toBe(false);
+    tree.unmount();
+  });
+
+  it("wording: refused → Not sent; moved but not recorded → Tap Send again to finish", () => {
+    expect(sendResultMsg({ ok: true })).toBe(null);
+    expect(sendResultMsg({ ok: false, reason: "This line is being picked on another device, or was just resolved — refresh. Nothing was sent." })).toMatch(/^Not sent: This line/);
+    expect(sendResultMsg({ ok: false, reason: "Sent, but marking it fulfilled failed — retry (stock will not move twice)." })).toMatch(/^Tap Send again to finish: Sent, but/);
+    expect(isProblemMsg("Not sent: x")).toBe(true);
+    expect(isProblemMsg("Tap Send again to finish: x")).toBe(true);
+    expect(isProblemMsg("2 units → Hub 1 ✓")).toBe(false);
+  });
+});
