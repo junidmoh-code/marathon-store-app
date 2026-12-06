@@ -90,11 +90,19 @@ const SOURCE_LOC = "central";
 // The count is module-level, not component state: leaving the screen while a
 // send is on the wire must still hold off the automatic app reload
 // (updateChecker) until the write has finished.
-let sendsInFlight = 0;
-const noteSend = (delta) => {
-  sendsInFlight = Math.max(0, sendsInFlight + delta);
-  setUpdateBusy("refill-send", sendsInFlight > 0);
+// The SET of lines on the wire is module-level too (Sonnet review, #1122):
+// checked and filled synchronously on tap, so a double tap inside one render,
+// or leaving and coming back mid-send, can never start the same line twice.
+const linesSending = new Set();
+// Whichever Refill Queue is mounted when a send ends hears about it — it may
+// not be the one that started it (left and came back mid-send).
+const sendListeners = new Set();
+const noteSend = (key, on, resultMsg = null) => {
+  if (on) linesSending.add(key); else linesSending.delete(key);
+  setUpdateBusy("refill-send", linesSending.size > 0);
+  if (!on) for (const fn of sendListeners) fn(key, resultMsg);
 };
+export const _linesSendingForTests = linesSending;
 export const NOT_SENT = "Not sent: ";
 export const FINISH_IT = "Tap Send again to finish: ";
 export const SENDING_MSG = "Sending…";
@@ -385,8 +393,17 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
   const [openRow, setOpenRow] = useState(null);      // rowKey with the fulfil panel open
   const [busyRow, setBusyRow] = useState(null);
   // Lines whose send is running in the background (see SEND IN THE BACKGROUND).
-  const [sending, setSending] = useState(() => new Set());
-  const [msg, setMsg] = useState({});                // rowKey → result line
+  // Seeded from the module set: a remount mid-send shows the line still locked.
+  const [sending, setSending] = useState(() => new Set(linesSending));
+  useEffect(() => {
+    const onEnd = (key, resultMsg) => {
+      setSending((s) => { if (!s.has(key)) return s; const n = new Set(s); n.delete(key); return n; });
+      setMsg((m) => (resultMsg ? { ...m, [key]: resultMsg } : (m[key] === SENDING_MSG ? { ...m, [key]: "Sent ✓" } : m)));
+    };
+    sendListeners.add(onEnd);
+    return () => { sendListeners.delete(onEnd); };
+  }, []);
+  const [msg, setMsg] = useState(() => Object.fromEntries([...linesSending].map((k) => [k, SENDING_MSG])));   // rowKey → result line (a line still sending says so after a remount)
   const [detailOpen, setDetailOpen] = useState(false);
   const [completedOpen, setCompletedOpen] = useState(false);
   const [releasingId, setReleasingId] = useState(null);
@@ -962,12 +979,12 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
         onConfirm={async (pickLoc, q, avail) => {
           // Background send (see SEND IN THE BACKGROUND): the panel closes now,
           // the line is locked and says "Sending…" until its own write ends.
-          if (sending.has(row.rowKey)) return { ok: false, reason: "Already sending this line." };
           const key = row.rowKey;
+          if (linesSending.has(key)) return { ok: false, reason: "Already sending this line." };
+          noteSend(key, true);                       // synchronous, before any await
           setSending((s) => new Set(s).add(key));
           setMsg((m) => ({ ...m, [key]: SENDING_MSG }));
           setOpenRow(null);
-          noteSend(+1);
           (async () => {
             let res;
             try {
@@ -975,12 +992,11 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
             } catch (e) {
               res = { ok: false, reason: `Transfer failed: ${String(e?.message || e)} — retry.` };
             } finally {
-              noteSend(-1);
-              setSending((s) => { const n = new Set(s); n.delete(key); return n; });
+              // Unlocks the line on whichever queue is mounted and shows the
+              // result there (on success fulfil already wrote its own "✓";
+              // "Sending…" is replaced only if it did not).
+              noteSend(key, false, sendResultMsg(res));
             }
-            const problem = sendResultMsg(res);
-            // On success fulfil already wrote its own "✓" message; clear "Sending…" only if it did not.
-            setMsg((m) => (problem ? { ...m, [key]: problem } : (m[key] === SENDING_MSG ? { ...m, [key]: "Sent ✓" } : m)));
           })();
           return { ok: true };
         }}

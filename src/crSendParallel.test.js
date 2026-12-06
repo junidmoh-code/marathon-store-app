@@ -12,9 +12,10 @@ import { stockSizeKey } from "./utils/sizeKey.js";
 const APP = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
 const start = APP.indexOf("  const fulfillCRBatch = async (batch, plan) => {");
 const end = APP.indexOf("  // Undo a resolved batch", start);
+if (start < 0 || end < 0) throw new Error("fulfillCRBatch markers not found in App.jsx");
 const SRC = APP.slice(start, end).replace(/^\s*const fulfillCRBatch = /, "").trim().replace(/;$/, "");
 
-function build({ products = [{ id: "tee" }], hub = { M: { qty: 5 }, L: { qty: 5 } }, legDelay = 50, throwOn = null } = {}) {
+function build({ products = [{ id: "tee" }], hub = { M: { qty: 5 }, L: { qty: 5 } }, legDelay = 50, throwOn = null, liveQty = {}, orderThrows = null } = {}) {
   const log = [];
   let live = 0, peak = 0;
   const leg = (kind) => async (a) => {
@@ -28,13 +29,13 @@ function build({ products = [{ id: "tee" }], hub = { M: { qty: 5 }, L: { qty: 5 
   const deps = {
     thisDevicePaused: async () => false, PAUSED_MESSAGE: "paused",
     serverNowIso: () => "2026-12-06T08:00:00.000Z",
-    get: async () => ({ val: () => null }), ref: (_d, p) => p, database: {},
+    get: async (p) => ({ val: () => { const m = /^orders\/(.+)\/qty$/.exec(p); return m && liveQty[m[1]] != null ? liveQty[m[1]] : null; } }), ref: (_d, p) => p, database: {},
     whNet: {}, fallbackHub: () => "hub2", crHubCells: { tee: hub },
     runCRLeg: (fn) => fn(),
     fireCRRefill: async (a) => { calls.refill.push(a); return leg("cr")(a); },
     fireCRUncounted: async (a) => { calls.uncounted.push(a); return leg("unc")(a); },
     crActorRole: "warehouse", crLineCreatedAt: (it) => it.createdAt,
-    updateOrder: async (id, patch) => { calls.orders.push([id, patch]); },
+    updateOrder: async (id, patch) => { if (orderThrows === id) throw new Error("order write failed"); calls.orders.push([id, patch]); },
     logInsight: () => {}, formatSize: (s) => s, HUB_LABELS: { hub2: "Hub 2" },
     countReject: () => ({ deviceId: "d1", atMs: 1, uid: "u1" }), auth: { currentUser: { uid: "u1" } },
     selectedHub: "hub2", products, runPerCell, stockSizeKey,
@@ -95,6 +96,21 @@ describe("Shop Refill Send — sizes side by side, writes unchanged", () => {
     expect(res).toEqual({ ok: 1, fail: 0, errors: [] });
     expect(t.calls.refill).toHaveLength(0);
     expect(t.calls.orders[0][1].clothingRefillStatus).toBe("rejected");
+  });
+
+  it("stale-qty clamp: a request resized since the card was drawn sends only what it now asks", async () => {
+    const t = build({ liveQty: { o1: 1, o2: 0 } });
+    const res = await t.fn(batch([line("o1", "M", 3), line("o2", "L", 2)]), { qtys: { o1: 3, o2: 2 }, rejects: {} });
+    expect(t.calls.refill.map((a) => [a.orderId, a.qty])).toEqual([["o1", 1]]);
+    expect(res.errors).toEqual(["L: request was resized to 0 — refresh"]);
+  });
+
+  it("stock moved but the order write threw: that line is reported for a re-send (same movement id, stock will not move twice)", async () => {
+    const t = build({ orderThrows: "o1" });
+    const res = await t.fn(batch([line("o1", "M"), line("o2", "L")]), { qtys: { o1: 1, o2: 1 }, rejects: {} });
+    expect(t.calls.refill.map((a) => a.orderId).sort()).toEqual(["o1", "o2"]);
+    expect(res).toMatchObject({ ok: 1, fail: 1 });
+    expect(res.errors).toEqual(["M: order write failed — retry"]);
   });
 
   it("the card holds the automatic reload while it sends", () => {

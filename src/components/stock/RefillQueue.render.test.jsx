@@ -890,6 +890,55 @@ describe("S25 · Send runs in the background", async () => {
     tree.unmount();
   });
 
+  it("a double tap inside one render starts ONE send", async () => {
+    let finish;
+    applyMovementMock.mockImplementationOnce(() => new Promise((res) => { finish = res; }));
+    const tree = renderQueue();
+    await act(async () => { lineButton(rowLineOf(tree, "req:bootreq"), "Fulfil").props.onClick(); });
+    await act(async () => {});
+    const confirm = tree.root.findAll((n) => n.type === "button").find((n) => textOf(n.props.children).includes("Transfer & Fulfil"));
+    await act(async () => { confirm.props.onClick(); confirm.props.onClick(); });
+    await act(async () => {});
+    expect(applyMovementMock).toHaveBeenCalledTimes(1);
+    await act(async () => { finish({ ok: true }); });
+    await act(async () => {});
+    tree.unmount();
+  });
+
+  it("leave and come back mid-send: the line is still locked and says Sending…", async () => {
+    let finish;
+    applyMovementMock.mockImplementationOnce(() => new Promise((res) => { finish = res; }));
+    const first = renderQueue();
+    await openAndConfirm(first);
+    first.unmount();
+    const again = renderQueue();
+    const line = rowLineOf(again, "req:bootreq");
+    expect(textOf(line.children)).toContain("Sending…");
+    expect(lineButton(line, "Fulfil").props.disabled).toBe(true);
+    await act(async () => { finish({ ok: true }); });
+    await act(async () => {});
+    expect(lineButton(rowLineOf(again, "req:bootreq"), "Fulfil").props.disabled).toBeFalsy();
+    again.unmount();
+  });
+
+  it("two different lines send at the same time", async () => {
+    const fin = [];
+    applyMovementMock.mockImplementation(() => new Promise((res) => { fin.push(res); }));
+    const tree = renderQueue();
+    await openAndConfirm(tree);
+    await act(async () => { lineButton(rowLineOf(tree, "req:holdreq"), "Fulfil").props.onClick(); });
+    await act(async () => {});
+    const confirm = tree.root.findAll((n) => n.type === "button").find((n) => textOf(n.props.children).includes("Transfer & Fulfil"));
+    await act(async () => { await confirm.props.onClick(); });
+    await act(async () => {});
+    expect(fin).toHaveLength(2);
+    await act(async () => { fin.forEach((f) => f({ ok: true })); });
+    await act(async () => {});
+    applyMovementMock.mockImplementation(() => Promise.resolve({ ok: true }));
+    expect(isUpdateBusy()).toBe(false);
+    tree.unmount();
+  });
+
   it("wording: refused → Not sent; moved but not recorded → Tap Send again to finish", () => {
     expect(sendResultMsg({ ok: true })).toBe(null);
     expect(sendResultMsg({ ok: false, reason: "This line is being picked on another device, or was just resolved — refresh. Nothing was sent." })).toMatch(/^Not sent: This line/);
