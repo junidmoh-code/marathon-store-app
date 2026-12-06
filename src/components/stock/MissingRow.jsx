@@ -5,9 +5,15 @@
 //
 // NOTHING HERE CHANGES SIZE. The card is CARD_H tall whatever its name, however
 // many destinations it has and whatever state a button is in; a card still
-// being worked out is a skeleton of the same box. The only movement on the
-// screen is a card LEAVING: its slot closes in one transition (Slot), and the
-// cards below move up once.
+// being worked out is a skeleton of the same box.
+//
+// NOTHING LEAVES UNDER HIS FINGER (Junid, 6 Dec 2026): a card that has been
+// acted on (sent, hidden, moved to the other division) is NOT taken away. It
+// stays in its slot, greyed, its button row replaced by a short done label
+// ("Sent ✓", "Hidden ✓") and the same Undo the toast offers. The screen drops
+// it only when the tab is left or the list is refreshed. A card whose product
+// left the list by itself (another device, the scan) is greyed the same way,
+// "Off the list", without an Undo. The slot never opens or closes.
 //
 // COMPACT (Junid, 23 Nov 2026 — "far too big, a phone shows three and a half
 // cards"): the same card at 94 px. The photo runs the card's full height on
@@ -20,7 +26,6 @@ import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 
 export const CARD_H = 94;
 export const CARD_GAP = 4;
-export const LEAVE_MS = 240;
 // THE DIVISION BUTTON TAKES TWO TAPS (Junid, 24 Nov 2026): the first arms it
 // ("Tap again to move to Concrete"), a second on the same button within this
 // window marks the product. Anything else — the window running out — and the
@@ -39,6 +44,10 @@ const shell = {
   display: "flex", gap: 8, overflow: "hidden",
 };
 const NO_PICK = Object.freeze([]);
+// A settled card: the same box, dimmer; its content greyed and inert, the done
+// row (absolute, over the button row) the only thing that takes a tap.
+const settledShell = { ...shell, position: "relative", background: "rgba(255,255,255,.015)", border: "1px solid rgba(255,255,255,.05)" };
+const greyed = { display: "flex", gap: 8, flex: 1, minWidth: 0, opacity: 0.38, filter: "grayscale(1)", pointerEvents: "none" };
 // A location: a neutral outline until chosen, then filled blue with a tick.
 // Never green: green means one thing on this screen — Solve, ready to go.
 const chip = (on) => ({
@@ -85,25 +94,10 @@ const divisionConfirm = {
   fontSize: 13, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
 };
 
-// The slot a card sits in. `leaving` closes it once; `entering` (a card put
-// back by Undo) opens it the same way.
-export function Slot({ leaving = false, entering = false, children, ...rest }) {
-  const [open, setOpen] = useState(!entering);
-  useEffect(() => {
-    if (open) return undefined;
-    // One frame at height 0, then open (a timer where there is no frame clock).
-    const raf = typeof requestAnimationFrame === "function";
-    const t = raf ? requestAnimationFrame(() => setOpen(true)) : setTimeout(() => setOpen(true), 16);
-    return () => (raf ? cancelAnimationFrame(t) : clearTimeout(t));
-  }, [open]);
-  const shut = leaving || !open;
-  return (
-    <div {...rest} style={{
-      height: shut ? 0 : CARD_H + CARD_GAP, opacity: shut ? 0 : 1, overflow: "hidden",
-      transition: `height ${LEAVE_MS}ms cubic-bezier(.4,0,.2,1), opacity ${Math.round(LEAVE_MS * 0.7)}ms ease`,
-      pointerEvents: leaving ? "none" : "auto",
-    }}>{children}</div>
-  );
+// The slot a card sits in: one fixed box, from first paint to the end of the
+// visit. (It used to close when a card left; nothing closes any more.)
+export function Slot({ children, ...rest }) {
+  return <div {...rest} style={{ height: CARD_H + CARD_GAP, overflow: "hidden" }}>{children}</div>;
 }
 
 export function SkeletonRow() {
@@ -134,15 +128,25 @@ export function SkeletonRow() {
  * divisionLabel  "Concrete" (on a Marathon card) / "Marathon" (on a Concrete
  *           card), or null when this viewer may not mark a division
  * onPick (row, destId)   onSolve (row)   onDivision (row)   onPhoto (product)
+ * settled   null for a live card; else the short done label ("Sent ✓",
+ *           "Hidden ✓", "Off the list") — the card is greyed and takes no tap
+ *           but its Undo
+ * onUndo    the toast's own Undo for this card, or null (none to offer)
+ * undoBusy  true while that Undo is being written
+ * chips     the locations in their FROZEN order, or null for row.dests as
+ *           they are: [{ id, name, off }]. An `off` chip (no longer offered)
+ *           keeps its place drawn disabled and takes no tap.
  */
-function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = false, canAct = true, onPick, onSolve, divisionLabel = null, onDivision, onPhoto, onHide = null }) {
+function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = false, canAct = true, onPick, onSolve, divisionLabel = null, onDivision, onPhoto, onHide = null, settled = null, onUndo = null, undoBusy = false, chips = null }) {
   const live = product || { id: row.pid, photoUrl: row.photo };
-  const ready = canAct && !busy && selected.length > 0;
+  const ready = canAct && !busy && !settled && selected.length > 0;
   // Armed = the first tap landed; a second within DIVISION_CONFIRM_MS marks.
   const [armed, setArmed] = useState(false);
   const armTimer = useRef(null);
   useEffect(() => () => clearTimeout(armTimer.current), []);
   const disarm = () => { clearTimeout(armTimer.current); setArmed(false); };
+  // A card that settles while armed is not armed any more.
+  useEffect(() => { if (settled) disarm(); }, [settled]);   // eslint-disable-line react-hooks/exhaustive-deps
   const tapDivision = () => {
     if (busy) return;
     if (!armed) {
@@ -155,8 +159,10 @@ function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = fals
     onDivision?.(row);
   };
   return (
-    <div data-card={row.pid} data-card-name={row.name} data-card-kind={row.kind} data-restock={row.restock ? "1" : undefined}
-      style={row.restock ? { ...shell, border: `1px solid ${AMBER}`, background: "rgba(251,191,36,.06)" } : shell}>
+    <div data-card={row.pid} data-card-name={row.name} data-card-kind={row.kind} data-restock={row.restock ? "1" : undefined} data-settled={settled || undefined}
+      style={settled ? settledShell : row.restock ? { ...shell, border: `1px solid ${AMBER}`, background: "rgba(251,191,36,.06)" } : shell}>
+      {/* Greyed and inert when settled — the same boxes in the same places. */}
+      <div style={settled ? greyed : { display: "contents" }}>
       <button type="button" aria-label="Look at the photo" onClick={() => onPhoto?.(live)}
         style={{ position: "relative", width: PHOTO, height: PHOTO, borderRadius: 11, flexShrink: 0, overflow: "hidden", border: "none", padding: 0, background: "rgba(60,110,255,.1)", cursor: "zoom-in" }}>
         <PrimaryPhoto product={live} productId={row.pid} snapshot={row.photo || null} alt="" width={PHOTO} height={PHOTO} style={{ width: PHOTO, height: PHOTO, objectFit: "cover", display: "block" }} />
@@ -200,8 +206,15 @@ function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = fals
             </button>
           )}
         </div>
+        {settled ? <div style={{ height: BTN_H }} /> : (
         <div style={{ display: "flex", gap: 6, height: BTN_H }}>
-          {canAct && row.dests.map((d) => {
+          {canAct && (chips || row.dests).map((d) => {
+            if (d.off) {
+              return (
+                <button key={d.id} type="button" data-dest-off={d.id} aria-disabled="true" aria-label={`${d.name} (not offered now)`} tabIndex={-1}
+                  style={{ ...chip(false), cursor: "default", opacity: 0.35, borderStyle: "dashed" }}>{d.name}</button>
+              );
+            }
             const on = selected.includes(d.id);
             return (
               <button key={d.id} type="button" data-dest={d.id} aria-pressed={on} aria-label={d.name}
@@ -219,7 +232,23 @@ function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = fals
             </button>
           )}
         </div>
+        )}
       </div>
+      </div>
+      {/* THE DONE ROW: laid over the button row's own 40 px, so nothing moves. */}
+      {settled && (
+        <div data-done-row style={{ position: "absolute", left: PHOTO + 12, right: 6, bottom: 4, height: BTN_H, display: "flex", alignItems: "center", gap: 8 }}>
+          <span data-done-label style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 800, color: "rgba(255,255,255,.62)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {undoBusy ? "Undoing…" : settled}
+          </span>
+          {onUndo && (
+            <button type="button" data-action="card-undo" aria-busy={undoBusy || undefined} onClick={() => { if (!undoBusy) onUndo(row); }}
+              style={{ width: 76, flexShrink: 0, height: BTN_H, borderRadius: 11, padding: 0, fontFamily: FONT, fontSize: 14.5, fontWeight: 800, cursor: undoBusy ? "default" : "pointer",
+                WebkitTapHighlightColor: "transparent", touchAction: "manipulation", opacity: undoBusy ? 0.6 : 1,
+                background: "rgba(251,191,36,.12)", border: "1px solid rgba(251,191,36,.5)", color: AMBER }}>Undo</button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

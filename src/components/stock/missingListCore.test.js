@@ -1,6 +1,6 @@
 // ─── MISSING PRODUCTS — WHAT IS ON THE LIST (the pure rules) ─────────────────
 import { describe, it, expect } from "vitest";
-import { openRequestsByProduct, productRow, sneakerRow, createFrozenOrder, freezeOrder, tapProblem, openingOrder, rowKey, shopOwners, pickNext } from "./missingListCore";
+import { openRequestsByProduct, productRow, sneakerRow, createFrozenOrder, freezeOrder, pendingOf, mergePending, tapProblem, openingOrder, rowKey, shopOwners, pickNext } from "./missingListCore";
 
 const cell = (qty) => ({ qty });
 const tee = { id: "p1", name: "Tee", productType: "clothing", categoryKey: "t-shirts", sizes: ["S", "M", "L"] };
@@ -113,12 +113,44 @@ describe("sneakerRow", () => {
 });
 
 describe("the order is frozen", () => {
-  it("opens newest upload first; then nothing is re-sorted — a returning row keeps its place, a new one joins at the end", () => {
+  it("opens newest upload first; then nothing is re-sorted — a returning row keeps its place, a new one is QUEUED, not inserted (Junid, 6 Dec 2026)", () => {
     expect(openingOrder([{ pid: "p1790000000000", name: "b" }, { pid: "p1795000000000", name: "a" }, { pid: "legacy", name: "c" }]).map((c) => c.name)).toEqual(["a", "b", "c"]);
     const f = createFrozenOrder();
-    expect(freezeOrder(f, ["a", "b", "c"])).toEqual(["a", "b", "c"]);
-    expect(freezeOrder(f, ["c", "a"])).toEqual(["a", "b", "c"]);          // b left: order unchanged
-    expect(freezeOrder(f, ["d", "b", "a", "c"])).toEqual(["a", "b", "c", "d"]);   // b back in its place; d appended
+    expect(freezeOrder(f, ["a", "b", "c"])).toEqual(["a", "b", "c"]);     // the opening: every key joins
+    expect(freezeOrder(f, ["c", "a"])).toEqual(["a", "b", "c"]);          // b left: order unchanged, its slot kept
+    expect(freezeOrder(f, ["d", "b", "a", "c"])).toEqual(["a", "b", "c"]);   // b back in its place; d waits
+    expect(pendingOf(f, ["d", "b", "a", "c"])).toEqual(["d"]);
+    expect(pendingOf(f, new Map([["a", 1]]))).toEqual([]);               // d not on the list now: not counted
+  });
+  it("rows paged into view may join at the end (append)", () => {
+    const f = createFrozenOrder();
+    freezeOrder(f, ["a", "b"]);
+    expect(freezeOrder(f, ["a", "b", "c"], { append: true })).toEqual(["a", "b", "c"]);
+    expect(f.pending).toEqual([]);
+  });
+  it("the tap on the bar: queued rows take their place in the data's order, rows that left go, kept ones stay", () => {
+    const f = createFrozenOrder();
+    freezeOrder(f, ["b", "d", "f"]);
+    freezeOrder(f, ["a", "b", "c", "d", "e"]);                            // f left; a, c, e queued
+    expect(f.pending).toEqual(["a", "c", "e"]);
+    expect(mergePending(f, ["a", "b", "c", "d", "e"])).toEqual(["a", "b", "c", "d", "e"]);
+    expect(f.pending).toEqual([]);
+    // f went: if it comes back it queues again (it is not a slot any more)
+    freezeOrder(f, ["a", "b", "c", "d", "e", "f"]);
+    expect(f.order).toEqual(["a", "b", "c", "d", "e"]);
+    expect(f.pending).toEqual(["f"]);
+    // a frozen order that differs from the data's keeps its own order; keep() holds a row in flight
+    const g = createFrozenOrder();
+    freezeOrder(g, ["x", "y", "z"]);
+    freezeOrder(g, ["y", "n", "x"]);                                      // z left, n queued
+    // (n comes just before x, the next shown key after it in the data's order)
+    expect(mergePending(g, ["y", "n", "x"], (k) => k === "z")).toEqual(["n", "x", "y", "z"]);
+    // queued rows that left before the tap are dropped and forgotten
+    const h = createFrozenOrder();
+    freezeOrder(h, ["a"]);
+    freezeOrder(h, ["a", "q"]);
+    expect(mergePending(h, ["a"])).toEqual(["a"]);
+    expect(h.seen.has("q")).toBe(false);
   });
 });
 

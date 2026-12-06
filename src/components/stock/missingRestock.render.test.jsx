@@ -107,8 +107,9 @@ const mount = async () => { let tree; await act(async () => { tree = TestRendere
 const flat = (n) => (n == null || n === false ? "" : typeof n === "string" || typeof n === "number" ? String(n) : Array.isArray(n) ? n.map(flat).join("") : flat(n.children));
 const textOf = (tree) => flat(tree.toJSON());
 const host = (tree, attr, value) => tree.root.findAll((n) => typeof n.type === "string" && n.props && (value === undefined ? n.props[attr] !== undefined : n.props[attr] === value));
-// The cards on screen, in order — a slot that is closing is not a card any more.
-const slots = (tree) => host(tree, "data-slot").filter((n) => n.props.style.height !== 0);
+// The live cards on screen, in order.
+// (since 6 Dec 2026 a card acted on stays greyed in its slot: only "live" slots are cards to act on)
+const slots = (tree) => host(tree, "data-slot").filter((n) => n.props["data-slot-state"] === "live");
 const cardsOf = (tree) => slots(tree).map((s) => s.findAll((n) => typeof n.type === "string" && n.props["data-card"])[0].props["data-card-name"]);
 const card = (tree, pid) => host(tree, "data-card", pid)[0];
 const dests = (tree, pid) => card(tree, pid).findAll((n) => n.type === "button" && n.props["data-dest"]);
@@ -203,8 +204,28 @@ describe("restocks at the top of Missing Products (Junid, 5 Dec 2026)", () => {
     expect(Object.keys(upd)).toEqual([`settings/missingProductsHidden/${JACKET}`]);
     expect(upd[`settings/missingProductsHidden/${JACKET}`].at).toBe(NOW);
     expect(toast(tree).text).toMatch(/Hidden until it is received again/);
+    // (6 Dec 2026) the card is not removed: greyed in its slot, "Hidden ✓", Undo on it
+    expect(card(tree, JACKET).props["data-settled"]).toBe("Hidden ✓");
+    expect(cardsOf(tree)).not.toContain("Varsity Jacket");
+    expect(host(tree, "data-slot").length).toBe(slots(tree).length + 1);
     await act(async () => { await toast(tree).undo.props.onClick(); });
     expect(Object.keys(lastUpdate())).toEqual([`settings/missingProductsHidden/${JACKET}`]);
     expect(lastUpdate()[`settings/missingProductsHidden/${JACKET}`]).toBeNull();
+  });
+
+  it("Hide's Undo is also ON the settled card — the same Undo", async () => {
+    emit(RESTOCKS, received(JACKET, Date.now() - DAY));
+    const tree = await mount();
+    await division(tree, CONCRETE); await kind(tree, "clothing");
+    await act(async () => { await hideBtn(tree, JACKET).props.onClick(); });
+    await act(async () => {});
+    const undoBtn = card(tree, JACKET).findAll((n) => n.type === "button" && n.props["data-action"] === "card-undo")[0];
+    expect(undoBtn).toBeDefined();
+    await act(async () => { undoBtn.props.onClick(); });
+    await act(async () => {}); await act(async () => {});
+    expect(Object.keys(lastUpdate())).toEqual([`settings/missingProductsHidden/${JACKET}`]);
+    expect(lastUpdate()[`settings/missingProductsHidden/${JACKET}`]).toBeNull();
+    expect(card(tree, JACKET).props["data-settled"]).toBeUndefined();
+    expect(toast(tree).text).toBe("Back on the list");
   });
 });
