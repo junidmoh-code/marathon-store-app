@@ -24,7 +24,8 @@
 //
 //   node tools/sb-portal-recon/run.mjs            # the scheduled pull
 //   node tools/sb-portal-recon/run.mjs --catchup  # 18:20: only if 18:00 did not finish
-//   node tools/sb-portal-recon/run.mjs --login    # a window opens; sign in by hand once
+//   node tools/sb-portal-recon/run.mjs --login    # a Chrome window opens; sign in by hand, then it pulls
+//   bash tools/sb-portal-recon/sign-in.sh         # the same, for Junid (no password ever passes through us)
 //   node tools/sb-portal-recon/run.mjs --dry-run  # read the portal, record nothing
 //   node tools/sb-portal-recon/run.mjs --days 2026-11-03,2026-11-04
 
@@ -60,7 +61,8 @@ const DATABASE_URL = "https://marathon-club-default-rtdb.europe-west1.firebaseda
 const PAGE_TIMEOUT_MS = 60000;
 // A run that hangs (a browser that never answers) must not hold the lock for
 // ever: the whole run is bounded, and a lock older than this is stale.
-const RUN_LIMIT_MS = 15 * 60000;
+// --login waits up to 15 minutes for the hand sign-in, then pulls.
+const RUN_LIMIT_MS = (flag("--login") ? 35 : 15) * 60000;
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 const sastMinutes = (ms) => { const d = new Date(ms + 2 * 3600000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
@@ -164,10 +166,34 @@ function keychainLogin() {
 }
 
 // ── the browser ──────────────────────────────────────────────────────────────
+// NEVER A SAVED PASSWORD IN THE PROFILE (Junid, 6 Dec 2026: he signs in by
+// hand in the --login window and no password may land in a file). Chrome's own
+// "Save password?" is switched off in the profile before every launch, so a
+// click on it cannot store one (Playwright runs Chrome with a basic password
+// store, which would be a readable file).
+function noPasswordSaving() {
+  const dir = join(PROFILE_DIR, "Default");
+  const file = join(dir, "Preferences");
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  let prefs = {};
+  if (existsSync(file)) {
+    try { prefs = JSON.parse(readFileSync(file, "utf8")); }
+    catch { log("⚠ the browser profile's Preferences could not be read — password saving not re-checked"); return; }
+  }
+  const pm = prefs.profile && typeof prefs.profile === "object" ? prefs.profile : {};
+  if (prefs.credentials_enable_service === false && pm.password_manager_enabled === false) return;
+  prefs.credentials_enable_service = false;
+  prefs.credentials_enable_autosignin = false;
+  prefs.profile = { ...pm, password_manager_enabled: false };
+  writeFileSync(`${file}.tmp`, JSON.stringify(prefs), { mode: 0o600 });
+  renameSync(`${file}.tmp`, file);
+}
+
 async function openBrowser({ headless }) {
   const { chromium } = await import("playwright");
   mkdirSync(PROFILE_DIR, { recursive: true, mode: 0o700 });
   try { chmodSync(PROFILE_DIR, 0o700); } catch { /* best effort */ }
+  noPasswordSaving();
   const opts = { headless, viewport: { width: 1280, height: 900 } };
   try {
     return await chromium.launchPersistentContext(PROFILE_DIR, { ...opts, channel: "chrome" });
@@ -391,10 +417,12 @@ async function main() {
         ({ kind } = await settle(page, 10000));
       }
       if (kind !== "report") { log("✗ not signed in after 15 minutes"); return EXIT.NEEDS_LOGIN; }
-      const stores = await listStores(page).catch(() => []);
-      log(`✓ signed in — stores on this login: ${stores.map((s) => `${s.name} ${s.merchantNo}`).join(", ") || "(could not read the switcher)"}`);
       writeState({ loginAt: Date.now() });
-      return EXIT.OK;
+      // PULL NOW, IN THIS SIGNED-IN WINDOW (Junid, 6 Dec 2026: "use Chrome's
+      // signed-in session"). The portal ends a session within ~20 minutes, so
+      // a sign-in left for the next 07:00/18:00 pull is gone by then: the days
+      // missed are read straight away (below), then the window closes.
+      log("✓ signed in by hand — pulling now in this window");
     }
 
     if (kind === "login") {
@@ -428,8 +456,16 @@ async function main() {
 
     let stores = await listStores(page).catch((err) => { log(`⚠ store switcher unreadable (${err.message.split("\n")[0]}) — reading the selected store only`); return []; });
     const morning = MODE === "catchup" && !opt("--days") && sastMinutes(nowMs) < MORNING_END_MINUTE;
-    const days = opt("--days") ? opt("--days").split(",").filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) : morning ? morningDays(nowMs) : daysToPull(nowMs);
+    // After a hand sign-in: the last ten days, refreshed only where the portal
+    // has grown (as at 07:00), plus today and the two before in full.
+    const fullDays = new Set(daysToPull(nowMs));
+    const growDays = new Set(MODE === "login" && !opt("--days") ? morningDays(nowMs).filter((d) => !fullDays.has(d)) : []);
+    const days = opt("--days") ? opt("--days").split(",").filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+      : morning ? morningDays(nowMs)
+      : MODE === "login" ? [...new Set([...morningDays(nowMs), ...fullDays])].sort()
+      : daysToPull(nowMs);
     if (morning) log(`morning re-pull of ${days[0]} to ${days.at(-1)}`);
+    if (growDays.size) log(`after the sign-in: ${days[0]} to ${days.at(-1)} (before ${[...fullDays][0]} only where the portal has grown)`);
     if (!days.length) { log("no day to pull yet (the portal is the record from 2026-11-03)"); return EXIT.OK; }
     const sources = {}; // day → [source]
     const raw = { at: new Date(nowMs).toISOString(), days, stores: [] };
@@ -480,7 +516,7 @@ async function main() {
     const results = [];
     for (const d of days) {
       if (!sources[d]) continue;
-      const out = await portalDay(tok, { dayYmd: d, sources: sources[d], ...(morning ? { growOnly: true } : {}) });
+      const out = await portalDay(tok, { dayYmd: d, sources: sources[d], ...(morning || growDays.has(d) ? { growOnly: true } : {}) });
       results.push({ dayYmd: d, ...out });
     }
     log(`recorded: ${summaryLine(results)}`);

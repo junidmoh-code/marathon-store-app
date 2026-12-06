@@ -271,13 +271,9 @@ export function loginAlert({ kind, host = "the Mac mini" }) {
       "",
       "Until someone signs in again, the Standard Bank tills (Marathon PE Till 2, Trophy Till 2, Concrete Till 1 and 2) show \"Awaiting portal data\" in Card Recon — nothing is marked clean or short in the meantime.",
       "",
-      ...(kind === "otp"
-        ? [`To fix: on ${host} (Screen Sharing), run`,
-          "  node ~/marathon-store-app/tools/sb-portal-recon/run.mjs --login",
-          "and sign in (email, password, PIN) in the window that opens. The next 18:00 pull carries on by itself."]
-        : ["To fix (once): in Terminal ON the Mac mini itself (at its screen or by Screen Sharing — not over ssh, where the Keychain is locked), run",
-          "  bash ~/marathon-store-app/tools/sb-portal-recon/save-login.sh",
-          "It asks for the SimplyBLU email, then the Keychain asks for the password (hidden). The next pull signs in with it by itself."]),
+      `To fix: at ${host}'s screen (or Screen Sharing), run in Terminal`,
+      "  bash ~/marathon-store-app/tools/sb-portal-recon/sign-in.sh",
+      "A Chrome window opens at SimplyBLU: sign in there, on SimplyBLU's own page (no script sees the password). The missed days are pulled at once in that window.",
       "",
       "This email is sent once; it is not repeated until a pull has worked again.",
     ].join("\n"),

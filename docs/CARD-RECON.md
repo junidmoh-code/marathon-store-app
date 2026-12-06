@@ -1879,3 +1879,18 @@ only a day with every leg answered can read short.
 
 A day with no POS card sale and no portal transaction reads "No card sales —
 nothing to check".
+
+### Signing in by hand in Chrome, then pulling at once (6 Dec 2026, S26-SIMPLYBLU)
+
+Junid will not type the SimplyBLU password into any script; he asked for the pull to
+use Chrome's signed-in session. The portal ends a session within about 20 minutes
+(every pull since November found itself signed out), so a sign-in left for the next
+07:00/18:00 run is gone by then. So `run.mjs --login` (launched by `sign-in.sh`, at
+the Mac mini's screen) opens the pull's own Chrome profile at the portal. Junid signs
+in on SimplyBLU's page, and the SAME window then pulls the last ten days: today and
+the two before in full, older days only where the portal has grown. Then it closes.
+Chrome's "Save password?" is switched off in that profile before every launch,
+because Playwright's basic password store would be a readable file. A scheduled job
+cannot drive Junid's everyday Chrome: Chrome blocks remote control of its default
+profile, and its cookies are encrypted with a Keychain secret we do not read. The
+Keychain path (`save-login.sh`) still works if a password is ever saved there.
