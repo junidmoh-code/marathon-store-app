@@ -139,7 +139,7 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
     // brand's) when it is of that brand; else the box picked with Find box. Kept for the product and its style code.
     // (A failed library read fails the request — never a lower-priority box in its place. The box is kept for the
     // product only AFTER the photo is made — CodeRabbit, PR #1131.)
-    const lib = await boxFinder.library.resolve(db, pid);
+    const lib = await boxFinder.library.resolve(db, pid).catch(() => { throw new HttpsError("unavailable", "Can't generate — the box library could not be read. Tap again."); });
     let chosen = lib.box && lib.product && lib.product.key === String(boxKey) ? { ...lib.entry, url: lib.box.url, brand: lib.product.brand } : null;
     if (chosen) rememberBox = () => boxFinder.library.rememberFor(db, pid, lib.product, { ...lib.entry, key: lib.product.key, brand: lib.product.brand }).catch(() => {});
     else chosen = await val(db, `${boxFinder.ROOT}/brands/${boxKey}/chosen`);

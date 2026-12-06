@@ -187,6 +187,8 @@ async function boxFind(db, data, uid, deps = {}) {
         const sk = library.styleKey(p.styleCode);
         if (sk) up[`${library.LIB}/styles/${sk}`] = libEntry;
         await db.ref().update(up);
+        // The house-shot generator reads photoBoxUrl: an empty one takes the pick (never replaces one).
+        await db.ref(`products/${d.pid}/photoBoxUrl`).transaction((cur) => (cur ? undefined : libEntry.url));
       }
     }
     return viewOf({ key, brand: chosen.brand }, { ...node, chosen }, now());
