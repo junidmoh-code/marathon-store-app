@@ -37,7 +37,13 @@
 // pane on a desktop), so each key's scroll offset is remembered when it is
 // left and put back when it returns.
 
-import React, { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { createContext, startTransition, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+
+// IS THIS PANE SHOWING? (Junid, 6 Dec 2026) A kept pane is hidden, not unmounted, so a list inside it cannot tell
+// that the person left. usePaneShown() is true for the pane on screen, false for a hidden one, and true outside any
+// KeepAlivePanes. A list that keeps acted rows greyed "until he leaves the tab" listens to it.
+const PaneShown = createContext(true);
+export const usePaneShown = () => useContext(PaneShown);
 
 export const DEFAULT_MAX_PANES = 4;
 export const DEFAULT_IDLE_MS = 5 * 60 * 1000;
@@ -173,7 +179,7 @@ export default function KeepAlivePanes({ activeKey, max = DEFAULT_MAX_PANES, idl
         <div key={k} data-keep-alive-pane={k} hidden={k !== key}
              onClickCapture={swallowWhileStale} onKeyDownCapture={swallowWhileStale}
              style={{ display: k === key ? "contents" : "none" }}>
-          {kids}
+          <PaneShown.Provider value={k === key}>{kids}</PaneShown.Provider>
         </div>
       ))}
     </>

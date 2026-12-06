@@ -21,11 +21,17 @@
 //                 card's own options. The photo shown is the one that posts.
 //   Not for sale  off this list for good; "Removed (n)" at the bottom undoes it.
 // IN-STORE ONLY: the website keeps its normal price.
+// THE LIST DOES NOT MOVE UNDER THE FINGER (Junid, 6 Dec 2026): a row acted on (Put on sale, Not for sale, Remove
+// from sale) stays where it is, greyed, with a short label ("On sale ✓") — and Undo where that action has one (Not
+// for sale) — until the tab is left or Refresh is tapped. A fresh read never reorders the rows on screen: new rows
+// wait behind the "N new, tap to show" bar (shared/useStableList.js). Messages float over the list.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { photoToBase64 } from "../blackFriday/BlackFridayScreen";
 import { useStageAsk } from "../shared/StageAsk";
 import { startLookFor, concreteCapable, concretePlateNeed } from "../../utils/genLook";
 import FindBox, { isShoeRow, useAutoBoxes } from "../shared/FindBox";
+import { useStableList } from "../shared/useStableList";
+import { StableRow, NewRowsBar } from "../shared/StableRow";
 import { FONT, BG, GLASS, GLASS_SOLID, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue, bRed, tabOn, tabOff, input } from "../stock/ui";
 
 const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number(p).toFixed(2)}`);
@@ -150,7 +156,7 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
           </div>
         )}
         {!selecting && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center" }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center", minHeight: 32 }}>
             {making ? <span role="status" style={{ color: BLUE_L, fontSize: "0.78rem" }}>{making}</span> : failed ? (
               <>
                 <span role="alert" style={{ color: RED, fontSize: "0.78rem", fontWeight: 600, overflowWrap: "anywhere" }}>Failed: {failed.reason}</span>
@@ -213,6 +219,15 @@ export default function BfCandidatesScreen({ api, onExit }) {
 
   const who = (api.uid && api.uid()) || "anon";  // whose kept answers these are
   const [stale, setStale] = useState(false);     // showing a kept answer while the fresh one is on its way
+  // THE ROWS AS DRAWN: frozen per tab + cut-off; Refresh (refreshN) starts them again from the data.
+  // (rowsFor moves on in the same render the rows are emptied for a new tab, so the old tab's rows never linger greyed.)
+  const [refreshN, setRefreshN] = useState(0);
+  const [rowsFor, setRowsFor] = useState(`${tab}|${cutoff}`);
+  const list = useStableList(rows, { getKey: (r) => r.pid, resetKey: `${rowsFor}|${refreshN}` });
+  const listRef = useRef(list);
+  listRef.current = list;
+  // The list as it was AT THE TAP: a write that lands after a tab switch labels nothing on the new tab.
+  const markDone = (lst, pids, label) => { for (const p of pids) lst.markDone(p, label); };
   const load = useCallback(async (t = tab, w = cutoff, { quiet = false } = {}) => {
     const mine = ++seq.current;
     const key = `${who}.${t}.${w}`;
@@ -230,7 +245,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
     } catch (e) { if (mine === seq.current) setError(errText(e)); }
     finally { if (mine === seq.current) setLoading(false); }
   }, [api, tab, cutoff, who]);
-  useEffect(() => { setRows([]); setTicks(new Set()); load(tab, cutoff); }, [tab, cutoff]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setRows([]); setRowsFor(`${tab}|${cutoff}`); setTicks(new Set()); load(tab, cutoff); }, [tab, cutoff]); // eslint-disable-line react-hooks/exhaustive-deps
   // The other tabs are fetched ahead, once the first answer is in: a tab switch shows its list at once.
   useEffect(() => {
     let live = true;
@@ -258,6 +273,13 @@ export default function BfCandidatesScreen({ api, onExit }) {
   const shown = useRef({ tab, cutoff });
   shown.current = { tab, cutoff };
   const refresh = () => load(shown.current.tab, shown.current.cutoff, { quiet: true });
+  // The Refresh button: read the list again, then show it as it is (greyed rows go, new rows join).
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshNow = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try { await refresh(); } finally { setRefreshing(false); setRefreshN((n) => n + 1); }
+  };
   const withBusy = async (pids, label, fn) => {
     if (inFlight.current) return null; // one tap at a time: a second tap never lands on a half-finished first
     if (pids.some((p) => making[p])) { say("A photo is still being made for that product. Wait for it, then try again."); return null; }
@@ -286,6 +308,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
   const saveSale = async (pids, priceNum, confirmAbove, after) => {
     // ONE call for the whole selection: the server decides the warning before it saves anything.
     if (view && view.endPassed && !newEnd) { say(`The sale ended on ${view.defaultUntil}. Pick a new end date at the top of the card first.`); return; }
+    const lst = listRef.current;
     const r = await withBusy(pids, `Putting ${pids.length} on sale…`, async () => [await api.sale(pids, priceNum, { confirmAbove, ...(view && view.endPassed && newEnd ? { endDay: newEnd } : {}) })]);
     if (!r) return;
     const need = r.flatMap((o) => o.needConfirm || []);
@@ -298,7 +321,7 @@ export default function BfCandidatesScreen({ api, onExit }) {
     if (!ok.length) { say(`Nothing was put on sale: ${refused.length ? refused[0].refusal : "try again"}.`); done(); return; }
     if (after) after();
     // Right away (the fresh list follows): what went on sale leaves this list and the tab counts move.
-    if (shown.current.tab !== "onsale") leaveList(ok.filter((p) => !rows.find((x) => x.pid === p && x.sale)));
+    if (shown.current.tab !== "onsale") { const left = ok.filter((p) => !rows.find((x) => x.pid === p && x.sale)); markDone(lst, left, "On sale ✓"); leaveList(left); }
     say(`${ok.length} on sale at ${price(priceNum)}${until ? ` until ${until}` : ""}; queued for the groups.${alertLine((r[0] || {}).stores)}${refused.length ? ` ${refused.length} not saved: ${refused[0].refusal}.` : ""}`);
     done();
   };
@@ -310,18 +333,21 @@ export default function BfCandidatesScreen({ api, onExit }) {
     done();
   };
   const doEnd = async (pids) => {
+    const lst = listRef.current;
     const r = await withBusy(pids, "Ending the sale…", async () => [await api.end(pids)]);
     if (!r) return;
     const n = r.reduce((t, o) => t + (o.done || []).length, 0);
     // Right away: it leaves the On sale tab (and is back in its own list on the fresh read).
     const gone = r.flatMap((o) => o.done || []);
-    if (shown.current.tab === "onsale") { setRows((cur) => cur.filter((x) => !gone.includes(x.pid))); setView((v) => (v && v.counts ? { ...v, counts: { ...v.counts, onSale: Math.max(0, (v.counts.onSale || 0) - gone.length) } } : v)); }
+    if (shown.current.tab === "onsale") { markDone(lst, gone, "Off sale ✓"); setRows((cur) => cur.filter((x) => !gone.includes(x.pid))); setView((v) => (v && v.counts ? { ...v, counts: { ...v.counts, onSale: Math.max(0, (v.counts.onSale || 0) - gone.length) } } : v)); }
     say(`${n} removed from the sale: back to normal prices.${n ? alertLine((r[0] || {}).stores) : ""}`);
     done();
   };
   const doRemove = async (pids) => {
+    const lst = listRef.current;
     const r = await withBusy(pids, "Removing…", async () => [await api.remove(pids)]);
     if (!r) return;
+    markDone(lst, pids, "Not for sale ✓");
     setRows((cur) => cur.filter((x) => !pids.includes(x.pid)));
     say(`${pids.length} marked Not for sale. Undo under "Removed" at the bottom.`);
     done();
@@ -333,13 +359,30 @@ export default function BfCandidatesScreen({ api, onExit }) {
     try { const r = await api.removed(); setDialog((d) => (still(d) ? { type: "removed", list: r.removed || [] } : d)); }
     catch (e) { setDialog((d) => (still(d) ? null : d)); say(errText(e)); }
   };
-  const undoRemove = async (pid) => {
+  // UNDO (the Removed list's restore). One restore per product however often it is tapped; a row undone on the
+  // list says "Restoring…" — still in its place — until the fresh list shows it back (10 s, then it lets go).
+  const restoringRef = useRef(new Set());
+  const [restoring, setRestoring] = useState(() => new Set());
+  const waitBack = useRef(new Map());   // pid → the list it waits on
+  const undoRemove = async (pid, lst = null) => {
+    if (restoringRef.current.has(pid)) return;
+    restoringRef.current.add(pid); setRestoring(new Set(restoringRef.current));
+    if (lst) lst.markDone(pid, "Restoring…");
     try {
       await api.restore([pid]);
       setDialog((d) => (d && d.type === "removed" ? { ...d, list: (d.list || []).filter((x) => x.pid !== pid) } : d));
+      if (lst) {
+        waitBack.current.set(pid, lst);
+        setTimeout(() => { if (waitBack.current.get(pid) === lst) { waitBack.current.delete(pid); lst.clearDone(pid); } }, 10_000);
+      }
       refresh();
-    } catch (e) { say(errText(e)); }
+    } catch (e) { if (lst) lst.markDone(pid, "Not for sale ✓"); say(errText(e)); }
+    finally { restoringRef.current.delete(pid); setRestoring(new Set(restoringRef.current)); }
   };
+  // Back in the data: the row is live again, in the place it never left.
+  useEffect(() => {
+    for (const [pid, lst] of [...waitBack.current]) if (rows.some((x) => x.pid === pid)) { waitBack.current.delete(pid); lst.clearDone(pid); }
+  }, [rows]);
 
   // ── Photos: the photo shown on the row is the one that posts ──
   const patchPhoto = (pid, photo, use) => setRows((cur) => cur.map((x) => (x.pid === pid ? { ...x, photo: photo || x.ownPhoto, photoChoice: use === "generated" ? { use } : null } : x)));
@@ -491,13 +534,14 @@ export default function BfCandidatesScreen({ api, onExit }) {
 
   return (
     <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, paddingBottom: selecting ? 150 : 60 }}>
-      <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, background: "rgba(0,0,0,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", padding: "10px 14px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
+      <div data-sticky-header="" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, background: "rgba(0,0,0,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", padding: "10px 14px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button type="button" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 800, fontSize: "1.05rem" }}>BF Candidates</div>
             <div style={{ color: GRAY, fontSize: "0.74rem" }}>Old stock that isn't selling · in-store sale only</div>
           </div>
+          <button type="button" style={{ ...bGray, opacity: refreshing ? 0.5 : 1 }} disabled={refreshing} onClick={refreshNow}>Refresh</button>
           <button type="button" style={selecting ? bBlue : bGray} onClick={() => { setSelecting((s) => !s); setTicks(new Set()); }}>{selecting ? "Cancel" : "Select"}</button>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
@@ -531,19 +575,21 @@ export default function BfCandidatesScreen({ api, onExit }) {
       </div>
 
       <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10, maxWidth: 760, margin: "0 auto" }}>
-        {error && <div role="alert" style={{ color: RED, fontSize: "0.86rem" }}>{error} <button type="button" style={{ ...bGray, padding: "4px 10px" }} onClick={() => load()}>Try again</button></div>}
-        {loading && !rows.length && <div style={{ color: GRAY }}>Loading…</div>}
-        {stale && loading && rows.length > 0 && <div role="status" style={{ color: GRAY, fontSize: "0.74rem" }}>Showing the last list; checking for changes…</div>}
-        {!loading && !error && !rows.length && (
+        {error && <div role="alert" style={rows.length ? { position: "fixed", left: 14, right: 14, top: "calc(env(safe-area-inset-top, 0px) + 12px)", zIndex: 60, ...GLASS_SOLID, borderRadius: 14, padding: "10px 14px", color: RED, fontSize: "0.86rem" } : { color: RED, fontSize: "0.86rem" }}>{error} <button type="button" style={{ ...bGray, padding: "4px 10px" }} onClick={() => load()}>Try again</button></div>}
+        {loading && !list.rows.length && <div style={{ color: GRAY }}>Loading…</div>}
+        {stale && loading && rows.length > 0 && <div role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: selecting ? 270 : 160, zIndex: 55, ...GLASS_SOLID, borderRadius: 999, padding: "6px 14px", color: GRAY, fontSize: "0.74rem", whiteSpace: "nowrap", pointerEvents: "none" }}>Showing the last list; checking for changes…</div>}
+        {!loading && !error && !list.rows.length && (
           <div style={{ color: GRAY, fontSize: "0.9rem" }}>
             {tab === "onsale" ? "Nothing is on sale. Type a price on a row and tap Put on sale."
               : view && view.meta ? `Nothing in ${TAB_LABEL[tab]} has stock on hand that arrived by the end of ${cutoffLabel}, has been on a shop or hub shelf for 30 days and has sold under 10% of it.${view.meta.ledgerFirst ? ` The stock records start on ${new Date(view.meta.ledgerFirst).toLocaleDateString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", year: "numeric" })}.` : ""}`
                 : "The list has not been built yet. It is built every night; the first one is on its way."}
           </div>
         )}
-        {rows.map((r) => (
-          <Row key={r.pid} r={r} names={names} thumb={api.thumb} waiting={view && view.posting && view.posting.waiting} selecting={selecting} ticked={ticks.has(r.pid)} onTick={tick} busy={busyPids.has(r.pid) || !!working} making={making[r.pid]} failed={failed[r.pid]} onGenerate={generate} onReplace={replace} onUseCurrent={useCurrent} boxApi={api.boxFind ? api : null} boxOffer={boxOffers[r.pid] || null}
+        {list.rows.map(({ item: r, ...lr }) => (
+          <StableRow key={r.pid} row={lr} goneText="Off this list" undo={lr.done === "Not for sale ✓" ? { onClick: () => undoRemove(r.pid, listRef.current), busy: restoring.has(r.pid) } : null}>
+          <Row r={r} names={names} thumb={api.thumb} waiting={view && view.posting && view.posting.waiting} selecting={selecting} ticked={ticks.has(r.pid)} onTick={tick} busy={busyPids.has(r.pid) || !!working} making={making[r.pid]} failed={failed[r.pid]} onGenerate={generate} onReplace={replace} onUseCurrent={useCurrent} boxApi={api.boxFind ? api : null} boxOffer={boxOffers[r.pid] || null}
             onSale={(rs, p, after) => saveSale(rs.map((x) => x.pid), p, null, after)} onExtend={(pids) => setDialog({ type: "extend", pids, n: pids.length })} onEnd={doEnd} onRemove={doRemove} />
+          </StableRow>
         ))}
         {view && view.more && <button type="button" style={bGray} onClick={more}>Show more ({(view.total || 0) - rows.length} more)</button>}
         {view && view.meta && view.meta.builtAt && <div style={{ color: GRAY, fontSize: "0.72rem", textAlign: "center", marginTop: 6 }}>List built {new Date(view.meta.builtAt).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div>}
@@ -595,6 +641,8 @@ export default function BfCandidatesScreen({ api, onExit }) {
           <button type="button" style={{ ...bGray, marginTop: 14 }} onClick={() => setDialog(null)}>Close</button>
         </Sheet>
       )}
+      {/* Floats at the bottom, above the toast and the Select bar: over the list, never pushing it, never over the header. */}
+      <NewRowsBar count={list.newCount} onShow={list.showNew} style={{ bottom: selecting ? 220 : 110 }} />
       {toast && <div role="status" style={{ position: "fixed", left: 14, right: 14, bottom: selecting ? 130 : 20, zIndex: 60, ...GLASS_SOLID, borderRadius: 14, padding: "12px 14px", fontSize: "0.86rem", color: "#fff" }}>{toast}</div>}
       {lookSheet}
     </div>
