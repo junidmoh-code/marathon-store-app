@@ -29,7 +29,7 @@
 //   node tools/sb-portal-recon/run.mjs --dry-run  # read the portal, record nothing
 //   node tools/sb-portal-recon/run.mjs --days 2026-11-03,2026-11-04
 
-import { mkdirSync, readFileSync, writeFileSync, renameSync, openSync, closeSync, unlinkSync, chmodSync, statSync, existsSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, renameSync, openSync, closeSync, unlinkSync, chmodSync, statSync, existsSync, readlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -178,10 +178,20 @@ function keychainLogin() {
 // opened once, headless, so Chrome writes its own), and never while a Chrome
 // still holds the profile (it would write its copy back on exit).
 const PREFS_FILE = () => join(PROFILE_DIR, "Default", "Preferences");
+// Chrome's SingletonLock is a symlink to "<host>-<pid>" (dangling by design,
+// so existsSync cannot see it). Live only if that pid is; a crashed Chrome's
+// stale lock never blocks a sign-in (architect, #1123).
+function chromeHoldsProfile() {
+  let target;
+  try { target = readlinkSync(join(PROFILE_DIR, "SingletonLock")); } catch { return false; }
+  const pid = Number(String(target).split("-").pop());
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (err) { return err.code === "EPERM"; }
+}
 function noPasswordSaving() {
   const file = PREFS_FILE();
   if (!existsSync(file)) return false;
-  if (existsSync(join(PROFILE_DIR, "SingletonLock"))) { log("⚠ a Chrome still holds the browser profile — password saving not re-checked"); return false; }
+  if (chromeHoldsProfile()) { log("⚠ a Chrome still holds the browser profile — password saving not re-checked"); return false; }
   let prefs;
   try { prefs = JSON.parse(readFileSync(file, "utf8")); }
   catch { log("⚠ the browser profile's Preferences could not be read — password saving not re-checked"); return false; }
