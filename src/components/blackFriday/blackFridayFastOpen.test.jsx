@@ -200,6 +200,12 @@ describe("fast open: the card", () => {
       await act(async () => { vi.advanceTimersByTime(4100); });
       await flush();
       expect(has(r, "approve-p00")).toBe(false); // still approved on the card
+      // NOTHING MOVES UNDER HIS FINGER (6 Dec 2026): the other change waits behind the bar — the row stays, greyed.
+      expect(has(r, "row-p09")).toBe(true);
+      expect(text(byId(r, "new-bar"))).toContain("1 updated, tap to show");
+      await act(async () => { vi.advanceTimersByTime(800); });
+      await act(async () => { byId(r, "new-bar").props.onClick(); });
+      await flush();
       expect(has(r, "row-p09")).toBe(false);     // the other change came in
     } finally { vi.useRealTimers(); }
   });
@@ -238,7 +244,8 @@ describe("fast open: the card", () => {
     const r = await mount(api);
     expect(byId(r, "tab-review").props["aria-pressed"]).toBe(true);
     expect(text(byId(r, "select-count"))).toBe("1 selected");
-    await act(async () => { await byId(r, "approve-big").props.onClick(); }); // loads every page of To review
+    // ↻ loads the whole list. (Approve all 30+ would approve p40 too, and an approved row leaves the selection.)
+    await act(async () => { await byId(r, "refresh").props.onClick(); });
     await flush();
     // Generate gets the product's real row (its section), not the bare placeholder.
     await act(async () => { byId(r, "bulk-generate").props.onClick(); });

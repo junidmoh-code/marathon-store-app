@@ -2,7 +2,9 @@
 // functions/blackFriday/ (Junid only). Kept apart from the screen so the
 // screen renders in tests with a fake api and no Firebase.
 import { httpsCallable } from "firebase/functions";
-import { functions, auth, app } from "../../firebase";
+import { ref, get, query, orderByKey, limitToFirst } from "firebase/database";
+import { functions, auth, app, database } from "../../firebase";
+import { totalUnits } from "./stockTotal";
 import { streamCallable } from "../newArrivals/studioStream";
 import { photoStagesApi } from "../../utils/photoStagesApi";
 import { styleField } from "../../utils/genLook";
@@ -12,6 +14,13 @@ const call = (name, opts) => async (data) => (await httpsCallable(functions, nam
 // A full-resolution photo over a phone connection, or a web search: up to 3 minutes.
 const source = call("bfPhotoSource", { timeout: 180_000 });
 const set = call("bfCampaignSet");
+
+// The stock locations (the ~10-row registry), read once per visit.
+let locsP = null;
+const stockLocs = () => (locsP ||= get(query(ref(database, "locations"), orderByKey(), limitToFirst(100)))
+  .then((s) => Object.keys(s.val() || {}))
+  .catch((e) => { locsP = null; throw e; }));
+const val = async (path) => (await get(ref(database, path))).val();
 
 const THUMB_HOST = "firebasestorage.googleapis.com";
 export const blackFridayApi = {
@@ -27,6 +36,21 @@ export const blackFridayApi = {
       if (u.hostname !== THUMB_HOST || !/\/o\/products%2F/.test(u.pathname)) return url;
       return `https://europe-west1-${app.options.projectId}.cloudfunctions.net/bfThumb?u=${encodeURIComponent(url)}`;
     } catch { return url; }
+  },
+  // TOTAL STOCK (Junid, 6 Dec 2026): { pid: units across every location | null }, keyed reads per product
+  // (stock/{loc}/{pid} + products/{pid}/sizes), only for the rows on screen.
+  stockTotals: async (pids) => {
+    const locs = await stockLocs();
+    const out = {};
+    await Promise.all((pids || []).map(async (pid) => {
+      try {
+        const [sizes, ...cells] = await Promise.all([val(`products/${pid}/sizes`), ...locs.map((l) => val(`stock/${l}/${pid}`))]);
+        const byLoc = {};
+        locs.forEach((l, i) => { if (cells[i]) byLoc[l] = cells[i]; });
+        out[pid] = totalUnits(byLoc, Array.isArray(sizes) ? sizes : (sizes && typeof sizes === "object" ? Object.values(sizes) : null));
+      } catch { out[pid] = null; }
+    }));
+    return out;
   },
   // One section: "main" (13+ on hand) or "under" (Show under 13).
   // → { review: [row], approved: [row], totals, rejected, styles, schedule, plan, postingPaused, meta }
