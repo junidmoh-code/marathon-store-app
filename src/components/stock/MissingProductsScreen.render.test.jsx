@@ -114,6 +114,9 @@ const slotState = (tree, pid) => { const s = allSlots(tree).find((n) => n.findAl
 const doneLabel = (tree, pid) => { const c = host(tree, "data-card", pid)[0]; return c ? c.props["data-settled"] || null : null; };
 const cardUndo = (tree, pid) => { const c = host(tree, "data-card", pid)[0]; return c ? c.findAll((n) => n.type === "button" && n.props["data-action"] === "card-undo")[0] : undefined; };
 const newBar = (tree) => host(tree, "data-action", "show-new")[0];
+// The bar takes no tap for its first 700 ms (a thumb on its way to a card): wait, then tap.
+const tapBar = async (tree) => { await act(async () => { await new Promise((r) => setTimeout(r, 750)); }); await act(async () => { newBar(tree).props.onClick(); }); };
+const refreshBtn = (tree) => host(tree, "data-action", "refresh")[0];
 const card = (tree, pid) => host(tree, "data-card", pid)[0];
 const dests = (tree, pid) => card(tree, pid).findAll((n) => n.type === "button" && n.props["data-dest"]);
 const offered = (tree, pid) => dests(tree, pid).map((b) => b.props["data-dest"]);
@@ -167,7 +170,7 @@ describe("the screen Junid asked for", () => {
     const all = textOf(tree);
     for (const gone of [/To do/, /Queued & solved/, /newest uploads first/, /missing from/i, /Move by hand/, /Mark & hide/, /Carry at/, /Starts keeping/, /Never sent/, /One moment/, /Concrete-only/]) expect(all).not.toMatch(gone);
     // …and, at the very bottom, the one small "Not listed: N" line (Junid, 23 Nov 2026).
-    for (const b of buttons(tree)) expect(["← Back", "Marathon", "Concrete", "Sneakers", "Clothing", "✓Hub 1", "✓Hub 2", "Solve", ""].some((ok) => b.trim() === ok || /^(Marathon|Concrete)\d+$/.test(b) || /^Not listed: \d+$/.test(b))).toBe(true);
+    for (const b of buttons(tree)) expect(["← Back", "Marathon", "Concrete", "Sneakers", "Clothing", "✓Hub 1", "✓Hub 2", "Solve", "↻", ""].some((ok) => b.trim() === ok || /^(Marathon|Concrete)\d+$/.test(b) || /^Not listed: \d+$/.test(b))).toBe(true);
   });
 
   it("the header count is the number of cards on that division's two lists", async () => {
@@ -548,7 +551,7 @@ describe("no shake: the order is frozen and NOTHING leaves under his finger (Jun
     expect(newBar(tree).props.style.position).toBe("absolute"); // laid over the list — it pushes nothing
     // the bar is not a slot and sits outside the list
     expect(host(tree, "data-list")[0].findAll((n) => n.props && n.props["data-action"] === "show-new").length).toBe(0);
-    await act(async () => { newBar(tree).props.onClick(); });
+    await tapBar(tree);
     expect(allCardsOf(tree)).toEqual(["Brand New Runner", ...before.filter((n) => n !== "Samba OG" && n !== "Air Zoom Alpha")]);
     expect(newBar(tree)).toBeUndefined();
   });
@@ -562,8 +565,104 @@ describe("no shake: the order is frozen and NOTHING leaves under his finger (Jun
     await act(async () => {});
     expect(allCardsOf(tree)).toEqual(before);
     expect(flat(newBar(tree).children)).toBe("List changed, tap to update");
-    await act(async () => { newBar(tree).props.onClick(); });
+    await tapBar(tree);
     expect(allCardsOf(tree)).toEqual(before.filter((n) => n !== "Samba OG"));
+  });
+
+  it("the bar takes no tap for its first 700 ms — a thumb on its way to a card must not hit it", async () => {
+    const tree = await mount();
+    const before = allCardsOf(tree);
+    const s2 = baseStock(); delete s2.central[SHOE_C];
+    await act(async () => { emit("stock", s2); });
+    // wait for the re-worked rows WITHOUT giving the bar 700 ms: poll until it shows, then tap at once
+    for (let i = 0; i < 40 && !newBar(tree); i++) await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(newBar(tree)).toBeDefined();
+    await act(async () => { newBar(tree).props.onClick(); });
+    expect(allCardsOf(tree)).toEqual(before);                  // ignored
+    expect(newBar(tree)).toBeDefined();
+    await tapBar(tree);                                        // after 700 ms it works
+    expect(allCardsOf(tree)).toEqual(before.filter((n) => n !== "Samba OG"));
+  });
+
+  it("the ↻ button in the header does what the bar does: settled cards and rows that left go, new rows come in", async () => {
+    const tree = await mount();
+    const before = allCardsOf(tree);
+    await tapDest(tree, SHOE_B, "hub1");
+    expect(slotState(tree, SHOE_B)).toBe("settled");
+    expect(newBar(tree)).toBeUndefined();                      // a settled card alone raises no bar…
+    await act(async () => { refreshBtn(tree).props.onClick(); });
+    expect(allCardsOf(tree)).toEqual(before.filter((n) => n !== "Gazelle Bold"));   // …but ↻ clears it
+    expect(host(tree, "data-settled").length).toBe(0);
+  });
+
+  it("the hidden view and back is NOT a tab change: the settled card is still there, greyed, with its Undo", async () => {
+    const tree = await mount();
+    const before = allCardsOf(tree);
+    await tapDest(tree, SHOE_B, "hub1");
+    // the press-and-hold spot opens the hidden view; Back returns to the list
+    const spot = tree.root.findAll((n) => typeof n.type === "string" && n.props && typeof n.props.onPointerDown === "function")[0];
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await act(async () => { spot.props.onPointerDown({ clientX: 0, clientY: 0 }); vi.advanceTimersByTime(700); });
+    } finally { vi.useRealTimers(); }
+    expect(host(tree, "data-list").length).toBe(0);            // the list is not drawn
+    await act(async () => { host(tree, "data-action", "exit")[0].props.onClick(); });
+    await act(async () => {});
+    expect(allCardsOf(tree)).toEqual(before);
+    expect(doneLabel(tree, SHOE_B)).toBe("Sent ✓");
+    expect(cardUndo(tree, SHOE_B)).toBeDefined();
+  });
+
+  it("after an Undo the card waits as 'Restoring…' (not 'Off the list', no bar) until the data lists it again; a refresh meanwhile keeps it", async () => {
+    const tree = await mount();
+    const before = allCardsOf(tree);
+    await tapDest(tree, SHOE_B, "hub1");
+    const upd = lastUpdate();
+    land(upd);
+    // the request lands in the feed: the product leaves the data
+    await act(async () => { emit("refill_requests", Object.fromEntries(Object.entries(upd).filter(([k]) => k.startsWith("refill_requests/")).map(([k, v]) => [k.split("/")[1], v]))); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 1700)); });
+    await act(async () => {});
+    expect(slotState(tree, SHOE_B)).toBe("settled");
+    expect(newBar(tree)).toBeUndefined();
+    // Undo: the requests are cancelled, but the list has not re-worked its rows yet
+    await act(async () => { cardUndo(tree, SHOE_B).props.onClick(); });
+    await act(async () => {}); await act(async () => {});
+    expect(toast(tree).text).toBe("Undone");
+    expect(slotState(tree, SHOE_B)).toBe("settled");
+    expect(doneLabel(tree, SHOE_B)).toBe("Restoring…");
+    expect(cardUndo(tree, SHOE_B)).toBeUndefined();
+    expect(newBar(tree)).toBeUndefined();                      // not counted as "left the list"
+    await act(async () => { refreshBtn(tree).props.onClick(); });
+    expect(allCardsOf(tree)).toEqual(before);                  // a refresh does not drop it
+    // the cancelled requests reach the feed; the rows are re-worked: live again, in its slot
+    await act(async () => { emit("refill_requests", Object.fromEntries(Object.entries(txnData).filter(([k]) => k.startsWith("refill_requests/")).map(([k, v]) => [k.split("/")[1], v]))); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 1700)); });
+    await act(async () => {});
+    expect(slotState(tree, SHOE_B)).toBe("live");
+    expect(allCardsOf(tree)).toEqual(before);
+    expect(host(tree, "data-settled").length).toBe(0);
+  });
+
+  it("a card's location chips keep their order while the list is frozen; one no longer offered stays in place, disabled", async () => {
+    const tree = await mount();
+    expect(offered(tree, SHOE_A)).toEqual(["hub1", "hub2"]);
+    // Hub 2 now has an (empty) row of SHOE_A: it is seated there, so Hub 1 is refused — Hub 2 is still offered
+    const s2 = baseStock(); s2.hub2 = { [SHOE_A]: { 8: cell(0) } };
+    await act(async () => { emit("stock", s2); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 1700)); });
+    await act(async () => {});
+    expect(slotState(tree, SHOE_A)).toBe("live");
+    expect(offered(tree, SHOE_A)).toEqual(["hub2"]);           // what a tap may choose: the row's own
+    const chipIds = card(tree, SHOE_A).findAll((n) => n.type === "button" && (n.props["data-dest"] || n.props["data-dest-off"])).map((b) => b.props["data-dest"] || `off:${b.props["data-dest-off"]}`);
+    expect(chipIds).toEqual(["off:hub1", "hub2"]);             // Hub 1 keeps its place, disabled
+    const offChip = card(tree, SHOE_A).findAll((n) => n.type === "button" && n.props["data-dest-off"] === "hub1")[0];
+    expect(offChip.props.onClick).toBeUndefined();             // takes no tap
+    expect(offChip.props["aria-disabled"]).toBe("true");
+    // a refresh starts the chip order again: Hub 1 is simply not there
+    await act(async () => { refreshBtn(tree).props.onClick(); });
+    expect(card(tree, SHOE_A).findAll((n) => n.type === "button" && n.props["data-dest-off"]).length).toBe(0);
+    expect(offered(tree, SHOE_A)).toEqual(["hub2"]);
   });
 
   it("a card's buttons are never 'checking': everything is decided before it is drawn, and a tap adds no element", async () => {
@@ -1172,7 +1271,7 @@ describe("the division button replaces Hide (Junid, 23 Nov 2026)", () => {
     // Junid's finger: "1 new, tap to show" — the tap puts it in.
     expect(await listOf(tree, MARATHON, "clothing")).not.toContain("Essentials Tee Olive");
     expect(flat(newBar(tree).children)).toBe("1 new, tap to show");
-    await act(async () => { newBar(tree).props.onClick(); });
+    await tapBar(tree);
     expect(cardsOf(tree)).toContain("Essentials Tee Olive");
     expect(newBar(tree)).toBeUndefined();
   });

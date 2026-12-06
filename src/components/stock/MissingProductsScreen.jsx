@@ -31,12 +31,17 @@
 //     removed: it stays in its slot, greyed, with a short done label ("Sent ✓",
 //     "Hidden ✓") and an Undo on the card — the same Undo the toast offers. It
 //     is dropped only when he leaves the tab (Marathon/Concrete,
-//     Sneakers/Clothing, the hidden or not-listed view, the screen) or
-//     refreshes the list. A card whose product left the data by itself stays
-//     greyed the same way ("Off the list") until then;
+//     Sneakers/Clothing, or the screen) or refreshes the list (the bar, or
+//     the ↻ button) — a look at the hidden or not-listed view is not leaving
+//     it. After an Undo it waits as "Restoring…" until the data lists it
+//     again. A card whose product left the data by itself stays greyed the
+//     same way ("Off the list") until then;
+//   • a card's location chips keep their order while the list is frozen; one
+//     no longer offered stays in place, disabled (display only);
 //   • a live database update never inserts or reorders a card: rows never seen
 //     before are queued, and a small bar laid over the top of the list (it
-//     pushes nothing) says "N new, tap to show". The tap merges them into
+//     pushes nothing) says "N new, tap to show" (no tap is taken for its
+//     first 700 ms). The tap merges them into
 //     their places, drops the cards that left the data, and keeps the card he
 //     was looking at where it was on the screen;
 //   • the photo and the button rows are fixed boxes from first paint
@@ -95,6 +100,10 @@ const KINDS = [["sneakers", "Sneakers"], ["clothing", "Clothing"]];
 // Cards drawn at once; the rest follow as the list is scrolled.
 const PAGE = 40;
 const TOAST_MS = 7000;
+// After an Undo the card waits as "Restoring…" for the data to list it again — at most this long.
+const RESTORE_MS = 10000;
+// The "N new" bar takes no tap for this long after it appears.
+const BAR_ARM_MS = 700;
 const NONE = Object.freeze({});
 const NO_PICK = Object.freeze([]);
 const NOOP = () => {};
@@ -537,16 +546,26 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   const listed = onScreen ? listedOf(active) : [];
   const listedBy = new Map(listed.map((r) => [r.key, r]));
   latestRows.current = listedBy;   // the rows as drawn, for Solve's second look
-  // LEAVING A TAB drops its settled cards: the list it leaves is merged the
-  // next time it is drawn (fz.stale), and every done mark is forgotten
-  // (the effect below). Leaving the screen unmounts all of it.
-  const shownBucket = onScreen ? active : null;
-  const lastShown = useRef(null);
-  if (lastShown.current !== shownBucket) {
-    if (lastShown.current != null && frozen.current[lastShown.current]) frozen.current[lastShown.current].stale = true;
-    lastShown.current = shownBucket;
+  // LEAVING A TAB drops its settled cards. A TAB is Marathon/Concrete x
+  // Sneakers/Clothing (`active`) — nothing else: the hidden / not-listed views
+  // and a list whose rows are momentarily being re-worked are not a tab
+  // change, and keep every slot as it was. The list that is left is merged the
+  // next time it is drawn (fz.stale); every done mark is forgotten (the effect
+  // below). Leaving the screen unmounts all of it.
+  // (Render-time ref writes here and below are IDEMPOTENT — comparing the tab
+  // with the one noted, folding keys already folded, merging once per flag —
+  // so a second render of the same props, StrictMode's included, changes
+  // nothing. They are done in render so the frame that shows the list is
+  // already the frozen one: an effect would paint the unfrozen list first.)
+  const lastTab = useRef(active);
+  if (lastTab.current !== active) {
+    if (frozen.current[lastTab.current]) frozen.current[lastTab.current].stale = true;
+    lastTab.current = active;
   }
-  useEffect(() => { setDone((d) => (Object.keys(d).length ? {} : d)); }, [shownBucket]);
+  // The chip order of every card is frozen with the list (chipsFor, below):
+  // a new tab, or a refresh, starts it again.
+  const chipOrder = useRef(new Map());
+  useEffect(() => { setDone((d) => (Object.keys(d).length ? {} : d)); chipOrder.current.clear(); }, [active]);
   if (onScreen) {
     const keys = listed.map((r) => r.key);
     freezeOrder(fz, keys);
@@ -556,31 +575,83 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   }
   for (const r of listed) fz.last.set(r.key, r);
   // Every slot of the frozen list, in order: live (on the list now), settled
-  // (acted on here — greyed, with its label and Undo) or off (it left the data
+  // (acted on here — greyed, with its label and Undo; or put back by an Undo
+  // and "Restoring…" until the data lists it again) or off (it left the data
   // by itself — greyed, "Off the list"). A card whose write is in flight is
   // live whatever the feed says meanwhile.
   const display = onScreen ? fz.order.map((k) => {
     const row = listedBy.get(k) || fz.last.get(k);
-    const d = done[k];
+    const d = done[k] && !(done[k].restoring && listedBy.has(k)) ? done[k] : null;
     const state = d ? "settled" : listedBy.has(k) || busy[k] ? "live" : "off";
     return { key: k, row, state, label: d ? d.label : state === "off" ? "Off the list" : null, undo: d?.undo || null, undoBusy: !!d?.busy };
   }).filter((d) => d.row) : [];
+  // UNDONE -> RESTORING (architect review, PR #1127): the Undo has landed but
+  // the list re-works its rows a moment later (useSlicedRows QUIET_MS). Until
+  // the data lists the card again it stays settled, "Restoring…" — never
+  // "Off the list", never counted on the bar, never dropped by a refresh —
+  // and is given up after RESTORE_MS.
+  useEffect(() => {
+    const back = Object.keys(done).filter((k) => done[k].restoring && listedBy.has(k));
+    if (back.length) setDone((d) => { const n = { ...d }; for (const k of back) delete n[k]; return n; });
+    const waiting = Object.values(done).filter((v) => v.restoring);
+    if (!waiting.length) return undefined;
+    const next = Math.min(...waiting.map((v) => v.at + RESTORE_MS)) - Date.now();
+    const t = setTimeout(() => setDone((d) => {
+      const now = Date.now();
+      const old = Object.keys(d).filter((k) => d[k].restoring && now >= d[k].at + RESTORE_MS);
+      if (!old.length) return d;
+      const n = { ...d }; for (const k of old) delete n[k]; return n;
+    }), Math.max(next, 0) + 5);
+    return () => clearTimeout(t);
+  });
   const queuedN = onScreen ? pendingOf(fz, listedBy).length : 0;
   const offN = display.reduce((t, d) => t + (d.state === "off" ? 1 : 0), 0);
-  // THE TAP ON THE BAR — a refresh of this list: the queued rows take their
-  // places, the cards that left the data go, and the settled cards go too. The
-  // card at the top of the screen stays where it was (anchor, below).
+  // THE BAR IGNORES TAPS FOR ITS FIRST BAR_ARM_MS (a thumb already on its way
+  // to the top card must not land on a bar that has just appeared).
+  const barShown = onScreen && (queuedN > 0 || offN > 0);
+  const barAt = useRef(null);
+  if (barShown && barAt.current == null) barAt.current = Date.now();
+  if (!barShown) barAt.current = null;
+  // THE TAP ON THE BAR, or on the refresh button — a refresh of this list: the
+  // queued rows take their places, the cards that left the data go, and the
+  // settled cards go too (a card being restored by an Undo stays). The card
+  // at the top of the screen stays where it was (anchor, below).
   const anchor = useRef(null);
   const stickyRef = useRef(null);
   const act = useRef({});
   act.current.refresh = () => {
     if (!onScreen) return;
     const keys = listed.map((r) => r.key);
-    const keep = (k) => listedBy.has(k) || !!busy[k];
-    anchor.current = topCardOnScreen(stickyRef.current, keep);
-    mergePending(fz, keys, (k) => !!busy[k]);
-    setDone({});
+    const held = (k) => !!busy[k] || !!done[k]?.restoring;
+    anchor.current = topCardOnScreen(stickyRef.current, (k) => listedBy.has(k) || held(k));
+    mergePending(fz, keys, held);
+    setDone((d) => Object.fromEntries(Object.entries(d).filter(([, v]) => v.restoring)));
+    chipOrder.current.clear();
     repaint((n) => n + 1);
+  };
+  act.current.barTap = () => {
+    if (barAt.current != null && Date.now() - barAt.current < BAR_ARM_MS) return;
+    act.current.refresh();
+  };
+  // THE CHIPS KEEP THEIR ORDER (architect review, PR #1127): a card's
+  // locations come from live data, so a feed tick could reorder them, or take
+  // one away, under the finger. While the list is frozen each card keeps the
+  // order its chips were first drawn in; a location that is no longer offered
+  // stays in its place, drawn disabled (it takes no tap); a new one joins at
+  // the end. Display only: a tap still reads the row's own `dests`, so what
+  // is chosen and written is exactly as before.
+  const chipsFor = (row) => {
+    const now = row.dests;
+    const sig = now.map((d) => `${d.id}:${d.name}`).join("|");
+    const c = chipOrder.current.get(row.key);
+    if (!c) { chipOrder.current.set(row.key, { ids: now.map((d) => d.id), names: new Map(now.map((d) => [d.id, d.name])), sig, chips: null }); return null; }
+    if (c.sig === sig) return c.chips;
+    for (const d of now) { c.names.set(d.id, d.name); if (!c.ids.includes(d.id)) c.ids.push(d.id); }
+    const offered = new Set(now.map((d) => d.id));
+    const same = c.ids.length === now.length && c.ids.every((id, i) => id === now[i].id);
+    c.sig = sig;
+    c.chips = same ? null : c.ids.map((id) => ({ id, name: c.names.get(id), off: !offered.has(id) }));
+    return c.chips;
   };
   useLayoutEffect(() => {
     const a = anchor.current;
@@ -630,16 +701,17 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   useEffect(() => () => clearTimeout(toastTimer.current), []);
   // Undone: off neither the counts nor the screen — the card is live again in
   // the slot it never left.
+  // (it waits, settled as "Restoring…", until the data lists it again)
   const back = (key) => {
     setGone((g) => { const n = { ...g }; delete n[key]; return n; });
-    setDone((d) => { if (!d[key]) return d; const n = { ...d }; delete n[key]; return n; });
+    setDone((d) => (d[key] ? { ...d, [key]: { label: "Restoring…", undo: null, busy: false, restoring: true, at: Date.now() } } : d));
   };
   // ACTED ON: the card stays where it is, greyed, with `label` and the same
   // Undo the toast offers (Junid, 6 Dec 2026).
   const settle = (row, label, undo) => {
     setGone((g) => ({ ...g, [row.key]: true }));
     // (a write that lands after its tab was left settles nothing on screen)
-    if (lastShown.current === bucketId(row.section, row.kind)) setDone((d) => ({ ...d, [row.key]: { label, undo: undo || null, busy: false } }));
+    if (lastTab.current === bucketId(row.section, row.kind)) setDone((d) => ({ ...d, [row.key]: { label, undo: undo || null, busy: false } }));
     setPicks((m) => { if (!m[row.key]) return m; const n = { ...m }; delete n[row.key]; return n; });
   };
   const patchDone = (key, patch) => { if (key) setDone((d) => (d[key] ? { ...d, [key]: { ...d[key], ...patch } } : d)); };
@@ -656,7 +728,8 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     setUndoing((n) => n + 1);
     patchDone(key, { busy: true });
     Promise.resolve().then(u)
-      .catch((e) => undoFailed(key, `Not undone — ${e?.message || "error"}`))
+      // (a thrown error confirmed nothing: the Undo stays, to retry)
+      .catch((e) => undoFailed(key, `Not undone — ${e?.message || "error"}`, u))
       .finally(() => { setUndoing((n) => n - 1); patchDone(key, { busy: false }); });
   };
   const onCardUndo = useCallback((row) => act.current.cardUndo(row), []);
@@ -947,6 +1020,13 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
           {/* The hidden tab's entrance: the unlabelled press-and-hold spot
               (HiddenProducts.jsx HoldSpot — discretion, not access control). */}
           <HoldSpot onTrigger={() => setView("hidden")} />
+          {/* REFRESH (Junid, 6 Dec 2026): the same as a tap on the "N new" bar —
+              new rows in, rows that left and settled cards out. Always drawn
+              (hidden off the list) so the header never changes shape. */}
+          <button type="button" data-action="refresh" aria-label="Refresh the list" title="Refresh the list" onClick={() => act.current.refresh()}
+            style={{ visibility: view === "list" ? "visible" : "hidden", flexShrink: 0, width: 40, height: 40, padding: 0, borderRadius: 10, cursor: "pointer", fontFamily: FONT,
+              background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, fontSize: 19, fontWeight: 800, lineHeight: "38px",
+              WebkitTapHighlightColor: "transparent", touchAction: "manipulation" }}>↻</button>
         </div>
 
         {/* Sticks just below the iPhone status bar in the installed app (the
@@ -997,8 +1077,8 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
               sticky header, laid OVER the top of the list — it never pushes a
               card. Rows that arrived live wait here; the tap merges them (and
               drops the cards that left), keeping the card on screen in place. */}
-          {onScreen && (queuedN > 0 || offN > 0) && (
-            <button type="button" data-action="show-new" data-new-count={queuedN} onClick={() => act.current.refresh()}
+          {barShown && (
+            <button type="button" data-action="show-new" data-new-count={queuedN} onClick={() => act.current.barTap()}
               style={{ position: "absolute", top: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", zIndex: 6,
                 height: 34, padding: "0 16px", borderRadius: 17, whiteSpace: "nowrap", fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: "pointer",
                 background: "#1d3a8a", border: "1px solid rgba(120,160,255,.7)", color: "#fff", boxShadow: "0 10px 28px -8px rgba(0,0,0,.9)",
@@ -1052,7 +1132,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
                       <MissingRow row={d.row} product={byId.get(d.row.pid)} twinProduct={d.row.twin ? byId.get(d.row.twin) : null}
                         selected={d.state !== "live" ? NO_PICK : chosen(d.row)} busy={!!busy[d.key]} canAct={canAct} onPick={onPick} onSolve={onSolve} onPhoto={onPhoto}
                         divisionLabel={divisionLabelFor(d.row)} onDivision={onDivision} onHide={canAct && d.row.restock ? onHide : null}
-                        settled={d.label} onUndo={d.undo ? onCardUndo : null} undoBusy={d.undoBusy} />
+                        settled={d.label} onUndo={d.undo ? onCardUndo : null} undoBusy={d.undoBusy} chips={d.state === "live" ? chipsFor(d.row) : null} />
                     </Slot>
                   </React.Fragment>
                 ))}

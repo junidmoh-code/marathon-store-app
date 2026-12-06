@@ -133,8 +133,11 @@ export function SkeletonRow() {
  *           but its Undo
  * onUndo    the toast's own Undo for this card, or null (none to offer)
  * undoBusy  true while that Undo is being written
+ * chips     the locations in their FROZEN order, or null for row.dests as
+ *           they are: [{ id, name, off }]. An `off` chip (no longer offered)
+ *           keeps its place drawn disabled and takes no tap.
  */
-function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = false, canAct = true, onPick, onSolve, divisionLabel = null, onDivision, onPhoto, onHide = null, settled = null, onUndo = null, undoBusy = false }) {
+function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = false, canAct = true, onPick, onSolve, divisionLabel = null, onDivision, onPhoto, onHide = null, settled = null, onUndo = null, undoBusy = false, chips = null }) {
   const live = product || { id: row.pid, photoUrl: row.photo };
   const ready = canAct && !busy && !settled && selected.length > 0;
   // Armed = the first tap landed; a second within DIVISION_CONFIRM_MS marks.
@@ -205,7 +208,13 @@ function MissingRow({ row, product, twinProduct, selected = NO_PICK, busy = fals
         </div>
         {settled ? <div style={{ height: BTN_H }} /> : (
         <div style={{ display: "flex", gap: 6, height: BTN_H }}>
-          {canAct && row.dests.map((d) => {
+          {canAct && (chips || row.dests).map((d) => {
+            if (d.off) {
+              return (
+                <button key={d.id} type="button" data-dest-off={d.id} aria-disabled="true" aria-label={`${d.name} (not offered now)`} tabIndex={-1}
+                  style={{ ...chip(false), cursor: "default", opacity: 0.35, borderStyle: "dashed" }}>{d.name}</button>
+              );
+            }
             const on = selected.includes(d.id);
             return (
               <button key={d.id} type="button" data-dest={d.id} aria-pressed={on} aria-label={d.name}
