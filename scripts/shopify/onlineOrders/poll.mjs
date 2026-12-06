@@ -57,7 +57,7 @@ import {
   displayKey, displayEntry, hubOrderRecord, hubOutcome, attentionFromLines, placeName, shippingOf,
 } from "./orderModel.mjs";
 import { fetchOrdersUpdatedSince, fetchOrderById, addTrackingToOrder, fetchShippingPoint } from "./shopifyOrders.mjs";
-import { bookShipment, readLive, estimateForOrder, estimateSig, isExchangeKey, doorRetryDue, doorHandBackDue, claimDoorRetry, handBackBooked, isOwnCourier } from "./shipping.mjs";
+import { bookShipment, readLive, estimateForOrder, estimateSig, isExchangeKey, isWhatsappKey, doorRetryDue, doorHandBackDue, claimDoorRetry, handBackBooked, isOwnCourier } from "./shipping.mjs";
 import { sweepUnknownBookings, RELEASED_PATH as UNKNOWN_RELEASED_PATH } from "../../shipping/unknownBooking.mjs";
 // The held-courier text (scripts/shipping/exchangeReturn.mjs releases an order carrying exactly this when Junid says good).
 export const RETURN_ONLY_COURIER_TEXT = "this is a return-only record, or carries a returning line (store credit / refund instead of a replacement): nothing ships for it";
@@ -1574,11 +1574,14 @@ async function shipOrder(ctx, id, order) {
   const attempts = Math.min(MAX_FULFIL_ATTEMPTS_SHOWN, (Number(order.fulfil?.attempts) || 0) + 1);
   // NO SHOPIFY ORDER. An exchange's replacement (exchange-<n>-<ms>, minted by
   // Jimmy) has no shopifyGid: once the courier step above has passed, it is
-  // finished exactly as a fulfilled order is, without any Shopify call. Any
-  // other record without a shopifyGid is never sent to Shopify with a
-  // missing id — it fails as "Shopify not updated" for a person to look at.
+  // finished exactly as a fulfilled order is, without any Shopify call. So is a
+  // WhatsApp order (whatsapp-<row>-<ms>, Jamie; Junid 6 Dec 2026: packing app
+  // only) once its own courier's waybill is in (`own`: the step above returned
+  // while there was none). Any other record without a shopifyGid is never sent
+  // to Shopify with a missing id — it fails as "Shopify not updated" for a
+  // person to look at.
   const noShopify = !order.shopifyGid;
-  const exchange = noShopify && isExchangeKey(id);
+  const exchange = noShopify && (isExchangeKey(id) || (isWhatsappKey(id) && !!own));
   let out;
   if (noShopify) {
     out = exchange ? { ok: true, noShopify: true } : { ok: false, error: "the order carries no shopifyGid" };
@@ -1618,7 +1621,7 @@ async function shipOrder(ctx, id, order) {
       "fulfil/at": now,
       "fulfil/error": null,
       ...(out.alreadyDone ? { "fulfil/alreadyDone": true } : {}),
-      ...(out.noShopify ? { "fulfil/note": "No Shopify order (online exchange) — finished without Shopify" } : {}),
+      ...(out.noShopify ? { "fulfil/note": isWhatsappKey(id) ? "No Shopify order (WhatsApp order, own courier) — finished without Shopify" : "No Shopify order (online exchange) — finished without Shopify" } : {}),
       ...(out.reship ? { "fulfil/note": out.reshipNote || (out.alreadyDone ? `Second parcel: waybill ${waybill} was already on the Shopify order's tracking` : `Second parcel: waybill ${waybill} added to the Shopify order's tracking (no Shopify email)`) } : {}),
       // A fulfilment that failed before and has now landed takes its
       // attention with it, or it would sit in Settings for ever.
