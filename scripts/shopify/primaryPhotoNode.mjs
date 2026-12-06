@@ -75,11 +75,11 @@ export const readers = (db) => ({
     return { media, photos };
   },
   readProduct: async (pid) => {
-    const [photoUrl, photoUrlOriginal, photoSource] = await Promise.all(["photoUrl", "photoUrlOriginal", "photoSource"]
+    const [photoUrl, photoUrlOriginal, photoSource, studioPhotoUrl] = await Promise.all(["photoUrl", "photoUrlOriginal", "photoSource", "studioPhotoUrl"]
       .map((k) => db.ref(`products/${pid}/${k}`).once("value").then((s) => s.val())));
     // No photo: one-child probe, so a node whose product is gone is never given a record.
     const exists = photoUrl != null || (await db.ref(`products/${pid}`).orderByKey().limitToFirst(1).once("value")).exists();
-    return { exists, photoUrl, photoUrlOriginal, photoSource };
+    return { exists, photoUrl, photoUrlOriginal, photoSource, studioPhotoUrl };
   },
 });
 

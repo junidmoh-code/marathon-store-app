@@ -76,7 +76,7 @@ test("Replace photo: stored at FULL resolution exactly as given, becomes the sou
   assert.deepEqual([ph.gens[out.id].src, ph.gens[out.id].width, ph.gens[out.id].height], ["upload", 3024, 4032]);
   const row = (await bf.list(db)).review.find((x) => x.pid === "c");
   assert.deepEqual([row.srcId, row.shown, row.shownFrom, row.generations], [out.id, out.url, "upload", 0]);
-  assert.deepEqual(row.gallery.map((g) => g.label), ["App photo", "Your photo"]);
+  assert.deepEqual(row.gallery.map((g) => g.label), ["Original", "Your photo"]);
   assert.equal(await read(db, "products/c/photoUrl"), "https://x/c.jpg", "the app's own photo is never touched");
 });
 
@@ -169,7 +169,7 @@ test("Generate from his photo: the shared generator is handed HIS photo as the p
   assert.deepEqual([ph.genId, ph.use, ph.srcId, ph.gens[out.genId].fromSrc], [out.genId, "generated", id, id]);
   const row = (await bf.list(db)).review.find((x) => x.pid === "c");
   assert.deepEqual([row.shownFrom, row.generations, row.aiGenId, row.srcId], ["ai", 2, out.genId, id]);
-  assert.deepEqual(row.gallery.map((g) => g.label), ["App photo", "AI", "Your photo", "AI (from your photo)"]);
+  assert.deepEqual(row.gallery.map((g) => g.label), ["Original", "AI", "Your photo", "AI (from your photo)"]);
 });
 
 test("Generate on an APPROVED product: the new photo is added beside it; the approved photo keeps posting", async () => {

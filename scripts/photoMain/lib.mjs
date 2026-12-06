@@ -49,35 +49,15 @@ export function primaryIsGenerated(product) {
   return isGeneratedStudioPath(storagePathOfUrl(primaryPhotoUrl(product)));
 }
 
-/** Was this generated photo ever the main one and then moved off by someone? (a human "no") */
-function wasMovedOff(product, genPath) {
-  for (const h of Object.values(product?.photoHistory || {})) {
-    if (!h || typeof h !== "object") continue;
-    if (storagePathOfUrl(h.url) === genPath || storagePathOfUrl(h.replacedWith) === genPath) return true;
-  }
-  return false;
-}
-
 /**
- * What one product needs. → { action, ... } with action one of
- *   "no-product" "already-main" "keep-original" "moved-off" (a person undid it) "stale" (re-shot later) "promote"
- * genUrl may be a function (called only when promoting). `created` = the generated file's creation time. Pure.
+ * What one product needs: always { action: "retired" } since 6 Dec 2026 (the 4 Dec rule is in git history,
+ * commit 88b3ef42). Pure.
  */
-export function planProduct({ pid, product, genPath, genUrl, created, keep = {}, at }) {
-  if (!product?.name && !product?.styleCodeNormalised) return { action: "no-product" };
-  if (keep[pid]) return { action: "keep-original", reason: keep[pid] };
-  if (primaryIsGenerated(product)) return { action: "already-main" };
-  const made = Date.parse(created);
-  if (Number.isFinite(made) && (Number(product?.photoUpdatedAt) > made || Number(product?.photoSource?.at) > made)) return { action: "stale" };
-  if (wasMovedOff(product, genPath)) return { action: "moved-off" };
-  const url = typeof genUrl === "function" ? genUrl() : genUrl;
-  const cur = primaryPhotoUrl(product);
-  // Keep the pointer to the TRUE original (Regenerate starts from it): same rule as the publisher's appPhotoPatch.
-  const extra = {};
-  if (cur && !product.photoUrlOriginal && storagePathOfUrl(cur) === `products/${pid}/photo.jpg`) extra.photoUrlOriginal = cur;
-  const patch = primaryPhotoPatch(pid, product, url, { at, by: PROMOTE_BY, source: PROMOTE_SOURCE, extra });
-  if (!patch) return { action: "already-main" };
-  return { action: "promote", patch, url };
+export function planProduct() {
+  // RETIRED (Junid, 6 Dec 2026 — S36-PHOTOKEEP): "The ORIGINAL photo in the app is never deleted or overwritten by
+  // anything." A generated photo never becomes the app photo again (src/utils/aiPhoto.js), so this rule promotes
+  // nothing. The job com.marathon.photomain is unloaded and /config/photoMain/off is true; even if it ran, it stops here.
+  return { action: "retired" };
 }
 
 /** The rollback record for one promoted product. Pure. */

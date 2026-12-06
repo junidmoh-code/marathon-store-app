@@ -920,7 +920,7 @@ for (const { pid, want } of capped) {
     // Storage-host guards to it, and preflight still 404-fails loudly.
     let mediaPlan = [];
     if (!relistAsIs) {
-      try { mediaPlan = buildMediaPlan(product, title, normalizePhotoList(fresh.photos)); }
+      try { mediaPlan = buildMediaPlan(product, title, normalizePhotoList(fresh.photos), { studio: IS_MARATHON }); }
       catch (e) { await refuse(pid, String(e?.message || e)); continue; }
     }
 
@@ -1480,7 +1480,7 @@ for (const { pid, want } of capped) {
       // The media list's own signature: any change to what Shopify should hold.
       lastPlanFp = hasMediaModel(lastCheck) && pushSigFor(lastCheck, product) === pushSigFor(fresh, product) ? planFp : null;
     } else {
-      try { lastPlanFp = mediaFingerprint(buildMediaPlan(product, title, normalizePhotoList(lastCheck?.photos))); } catch { /* unbuildable ⇒ changed */ }
+      try { lastPlanFp = mediaFingerprint(buildMediaPlan(product, title, normalizePhotoList(lastCheck?.photos), { studio: IS_MARATHON })); } catch { /* unbuildable ⇒ changed */ }
     }
     if (lastPlanFp !== planFp) {
       results.push({ pid, ok: true, note: "photo set changed mid-run — left for the next run to apply the new set" });

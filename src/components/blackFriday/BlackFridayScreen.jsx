@@ -133,6 +133,8 @@ export async function photoToBase64(file) {
 export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null }) {
   const items = r.gallery && r.gallery.length ? r.gallery : (r.shown ? [{ id: "app", url: r.shown, label: "Photo" }] : []);
   const showing = shownId(r);
+  // The product's original (the app photo), shown beside every other photo.
+  const original = items.find((g) => g.id === "app") || null;
   const strip = useRef(null);
   const [i, setI] = useState(() => Math.max(0, items.findIndex((g) => g.id === (r.startId || showing))));
   useEffect(() => { if (onPlace) onPlace(items[i] ? items[i].id : null); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -157,7 +159,17 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null }) {
         {items.map((x, k) => (
           <div key={x.id} style={{ flex: "0 0 100%", scrollSnapAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", padding: 8, boxSizing: "border-box" }}>
             {/* Full resolution only for the photo on screen and its neighbours: never every 4K photo at once. */}
-            {Math.abs(k - i) <= 1 && <img src={x.url} alt={x.label} draggable={false} decoding="async" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", ...NO_CALLOUT }} />}
+            {Math.abs(k - i) <= 1 && (original && x.id !== "app"
+              // ORIGINAL | GENERATED side by side (Junid, 6 Dec 2026): every other photo is shown beside the original.
+              ? <div data-testid="viewer-compare" style={{ display: "flex", gap: 6, width: "100%", height: "100%" }}>
+                  {[{ u: original.url, t: "Original" }, { u: x.url, t: x.label || "Generated" }].map((c, n) => (
+                    <div key={n} style={{ flex: "1 1 50%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4 }}>
+                      <div data-testid={n === 0 ? "compare-original" : "compare-generated"} style={{ fontSize: 11, color: "#fff", opacity: 0.8 }}>{c.t}</div>
+                      <img src={c.u} alt={c.t} draggable={false} decoding="async" style={{ maxWidth: "100%", maxHeight: "calc(100% - 20px)", objectFit: "contain", ...NO_CALLOUT }} />
+                    </div>
+                  ))}
+                </div>
+              : <img src={x.url} alt={x.label} draggable={false} decoding="async" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", ...NO_CALLOUT }} />)}
           </div>
         ))}
       </div>
@@ -1080,8 +1092,16 @@ export default function BlackFridayScreen({ api, onExit }) {
   // boxKey (Find box): Black Friday's Generate with the brand box he picked in place of the plain/brown box.
   // A Find box photo that failed: its Retry uses the same brand box (kept on this device for this visit).
   const lastBox = useRef({});
+  // ONE TAP = ONE PAID PHOTO (Junid, 6 Dec 2026): a second tap on the same product while its first is still being
+  // asked for or made does nothing (the server's claim refuses a second call too, before anything is paid).
+  const genRunning = useRef(new Set());
   const generate = async (r, chosen, boxKey = null) => {
     touched.current.add(r.pid);
+    if (genRunning.current.has(r.pid)) return;
+    genRunning.current.add(r.pid);
+    try { await generateOnce(r, chosen, boxKey); } finally { genRunning.current.delete(r.pid); }
+  };
+  const generateOnce = async (r, chosen, boxKey = null) => {
     // Concrete is clothing only: anything else is made in Marathon straight away, and the card says so.
     const clothing = concreteCapable(r);
     // A New Arrival's photo is made by New Arrivals' own studio — the one that runs the stages (Photoroom + Gemini).

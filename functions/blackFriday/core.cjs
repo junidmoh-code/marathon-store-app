@@ -66,9 +66,13 @@ function sourceOf(photo) {
   const g = id && photo.gens && photo.gens[id];
   return isSourceGen(g) && g.url ? { id, ...g } : null;
 }
-/** Every photo the card can swipe through, oldest first: the app photo, then his photos and the AI photos. Pure. */
+/**
+ * Every photo the card can swipe through, oldest first: the app photo, then his photos and the AI photos. Pure.
+ * The app photo is the product's ORIGINAL (Junid, 6 Dec 2026: a generated photo never replaces it — aiPhoto.js),
+ * so it is labelled "Original" and the viewer shows it beside each other photo.
+ */
 function galleryOf(appPhoto, photo, { extra = [] } = {}) {
-  const out = appPhoto ? [{ id: "app", url: appPhoto, label: "App photo" }] : [];
+  const out = appPhoto ? [{ id: "app", url: appPhoto, label: "Original" }] : [];
   out.push(...extra);
   const gens = (photo && photo.gens) || {};
   for (const id of Object.keys(gens).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))) {

@@ -417,6 +417,12 @@ function displayNameOf(c) {
  */
 function approvedPhoto(product, node) {
   const p = product || {};
+  // The approved generated photo is kept apart from the app photo since 6 Dec 2026 (src/utils/aiPhoto.js):
+  // products/{pid}/studioPhotoUrl. The poster uses it first.
+  // Not after a staff re-shoot newer than it (src/utils/aiPhoto.js studioIsStale, same rule).
+  const studioAt = Number(p.studioPhotoSource && p.studioPhotoSource.at) || 0;
+  const stale = studioAt > 0 && Number(p.photoUpdatedAt) > studioAt;
+  if (typeof p.studioPhotoUrl === "string" && p.studioPhotoUrl.trim() && !stale) return { url: String(p.studioPhotoUrl), studio: true };
   if (typeof p.photoUrl === "string" && p.photoUrl.trim()) return { url: String(p.photoUrl), studio: isGeneratedPhoto(p.photoUrl) };
   const photos = Array.isArray(node && node.photos)
     ? node.photos

@@ -130,7 +130,8 @@ export async function approveImage(pid, job, product) {
     //    Concrete row; otherwise the reconciler uses it at first publish.
     const node = (await get(child(ref(database), `${CONCRETE_PUBLISH_PATH}/${pid}`))).val();
     if (node) {
-      const existing = resolveMediaList(node, product).items.filter((it) => it.url !== job.url);
+      // Concrete never takes Marathon's studio photo (resolveMediaList lists studioPhotoUrl alone): the record's own.
+      const existing = resolveMediaList(node, product ? { ...product, studioPhotoUrl: null } : product).items.filter((it) => it.url !== job.url);
       // Through the ONE media writer (publishMediaCommit). On the Concrete
       // target it never moves the app photo, so no app-photo deps are needed.
       const { res: r } = await commitPublishMedia(product, node, "set", [lazyPhotoItem(job.url, "concrete_house_style"), ...existing], null);

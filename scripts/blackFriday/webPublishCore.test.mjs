@@ -56,22 +56,28 @@ describe("approvedPhotoUrl — the photo that posts (the poster's approvedPhotoO
   });
 });
 
-describe("mediaWithFirst — approved first, the others kept", () => {
-  it("puts the approved photo first and keeps the record's photos after it", () => {
+describe("mediaWithFirst — approved first, the others kept; a generated photo alone", () => {
+  const OWN = `${B}products%2F${PID}%2Fblack_friday%2Fsrc_1795000000000.jpg?alt=media&token=s`;
+  const VID = `${B}products%2F${PID}%2Fvideo_1.mp4?alt=media&token=v`;
+  it("a generated photo is the website's ONLY photo (Junid, 6 Dec 2026): the record's photos are not added", () => {
     const { media, changed } = mediaWithFirst(null, { photoUrl: APP, gallery: [GAL] }, GEN);
-    expect(media.map((m) => m.url)).toEqual([GEN, APP, GAL]);
+    expect(media.map((m) => m.url)).toEqual([GEN]);
     expect(changed).toBe(true);
   });
-  it("moves an approved photo already in the list to the front (no duplicate)", () => {
-    const { media } = mediaWithFirst({ photos: [APP, GEN] }, {}, GEN);
-    expect(media.map((m) => m.url)).toEqual([GEN, APP]);
+  it("a generated photo already in the list: it alone, the other photos dropped from the list (videos kept)", () => {
+    const { media } = mediaWithFirst({ media: [{ id: "a", type: "photo", url: APP }, { id: "v", type: "video", url: VID, posterUrl: GAL }, { id: "g", type: "photo", url: GEN }] }, {}, GEN);
+    expect(media.map((m) => m.url)).toEqual([GEN, VID]);
+  });
+  it("his own photo (not generated) approved: first, the others kept after it (no duplicate)", () => {
+    const { media } = mediaWithFirst({ photos: [APP, OWN] }, {}, OWN);
+    expect(media.map((m) => m.url)).toEqual([OWN, APP]);
   });
   it("unchanged when the approved photo already leads", () => {
     expect(mediaWithFirst(null, { photoUrl: APP, gallery: [GAL] }, APP).changed).toBe(false);
   });
   it("leaves out a kept photo the website would refuse (a brand word in its file name)", () => {
-    const { media } = mediaWithFirst({ photos: [APP, BRANDED] }, {}, GEN);
-    expect(media.map((m) => m.url)).toEqual([GEN, APP]);
+    const { media } = mediaWithFirst({ photos: [APP, BRANDED] }, {}, OWN);
+    expect(media.map((m) => m.url)).toEqual([OWN, APP]);
     expect(websitePhotoProblem(BRANDED)).toMatch(/brand word/);
     expect(websitePhotoProblem("https://example.com/x.jpg")).toMatch(/app's own files/);
     expect(websitePhotoProblem(GEN)).toBeNull();
@@ -85,17 +91,18 @@ describe("publishOne — the publisher card's steps", () => {
     const r = await publishOne(PID, d);
     expect(r).toMatchObject({ pid: PID, outcome: "published", why: "Sneaker white leather" });
     const n = await read(db, `shopify_publish/${PID}`);
-    expect(n.media.map((m) => m.url)).toEqual([GEN, APP, GAL]);
-    expect(n.photos).toEqual([GEN, APP, GAL]);
+    // A generated photo is the website's only photo (6 Dec 2026).
+    expect(n.media.map((m) => m.url)).toEqual([GEN]);
+    expect(n.photos).toEqual([GEN]);
     expect(n.condition).toBe(EXCELLENT);
     expect(n.desiredState).toBe("on");
     expect(n.cleanName).toBe("Sneaker white leather");
     expect(n.updatedBy).toBe("bf-web-agent");
-    // The app photo follows the website's first photo (Junid's photo rule); the original is kept.
+    // THE ORIGINAL IS KEPT (Junid, 6 Dec 2026): the app photo stays; the generated one is kept in studioPhotoUrl.
     const p = await read(db, `products/${PID}`);
-    expect(p.photoUrl).toBe(GEN);
-    expect(p.photoUrlOriginal).toBe(APP);
-    expect(thumbs).toHaveLength(1);
+    expect(p.photoUrl).toBe(APP);
+    expect(p.studioPhotoUrl).toBe(GEN);
+    expect(thumbs).toHaveLength(0);
     // Prices are never touched.
     expect(p.retailPrice).toBe(950);
   });
@@ -185,10 +192,11 @@ describe("publishOne — the publisher card's steps", () => {
     expect((await publishOne(PID, deps(world({ node })).d, { web: { s: "fail", pubAt: T - RETRY_MS - 10 } })).outcome).toBe("published");
   });
 
-  it("the app photo follows even when the list already leads with the approved photo", async () => {
+  it("the studio photo is recorded even when the list already leads with the approved photo; the app photo stays", async () => {
     const db = world({ pick: pickOf({ sig: "g1795000000000" }), photo: genPhoto, node: { state: "awaiting", photos: [GEN, APP], media: [{ id: "a1", type: "photo", url: GEN }, { id: "a2", type: "photo", url: APP }] } });
     expect((await publishOne(PID, deps(db).d)).outcome).toBe("published");
-    expect((await read(db, `products/${PID}`)).photoUrl).toBe(GEN);
+    expect((await read(db, `products/${PID}`)).photoUrl).toBe(APP);
+    expect((await read(db, `products/${PID}`)).studioPhotoUrl).toBe(GEN);
   });
 
   it("an old block for a branded photo file: tried again without that photo", async () => {

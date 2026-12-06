@@ -138,7 +138,7 @@ function viewNaRow(pid, base, na, { nowMs = Date.now(), uploadedAt = null, photo
   const aiId = bfCore.latestAiId(photo);
   const layer = {
     bfPhoto: !!bf, srcId: source ? source.id : null, srcUrl: source ? source.url : null, srcFrom: source ? source.src : null, aiGenId: aiId,
-    gallery: bfCore.galleryOf(base.photo || null, photo, { extra: gen ? [{ id: "na", url: gen, label: "New Arrivals AI" }] : [] }),
+    gallery: bfCore.galleryOf(base.photo || null, photo, { extra: gen ? [{ id: "na", url: gen, label: "Generated (New Arrivals)" }] : [] }),
     noPrice: !bfCore.hasPrice(base.price),
     // Which generator a Generate tap goes to: New Arrivals' studio (footwear/clothing, no Black Friday photo
     // chosen), else Black Friday's — both are the one shared generator.

@@ -106,6 +106,14 @@ export async function setPrimaryPhoto(pid, { product, newUrl, produce = null, ov
   const histKeys = typeof historyExtra === "function" ? (historyExtra(cur) || null) : historyExtra;
   const base = primaryPhotoPatch(pid, cur, next, { at, by, source, archived, extra: extraKeys, historyExtra: histKeys });
   if (!base) return { ok: true, changed: false, reason: "no-change" };
+  // A generated photo: the app photo stays (aiPhoto.js). Only studioPhotoUrl is written — no thumbnail, no
+  // history — and the website still follows it (deps.after).
+  if (!("photoUrl" in base)) {
+    try { await deps.writeProduct(pid, base); }
+    catch (e) { return { ok: false, changed: false, patch: base, message: `The generated photo could not be saved (${String(e?.message || e)}).` }; }
+    if (typeof deps.after === "function") { try { await deps.after(pid, { newUrl: next, source }); } catch { /* best-effort */ } }
+    return { ok: true, changed: true, patch: base, appPhotoKept: true, thumb: false };
+  }
   const patch = { ...repoint, ...base };
 
   if (current && next && !archived && typeof deps.md5Of === "function") {

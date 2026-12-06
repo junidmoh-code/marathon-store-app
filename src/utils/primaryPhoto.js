@@ -30,6 +30,7 @@
 // Pure: no Firebase import — the browser, the functions and the Mac mini
 // scripts all run this exact code.
 import { productPhotoThumbPath, photoContentMarker } from "./productPhotoPaths.js";
+import { isAiPhotoUrl, studioPhotoPatch } from "./aiPhoto.js";
 
 export const STORAGE_BUCKET = "marathon-club.firebasestorage.app";
 export const PHOTO_HISTORY_KEY = "photoHistory";
@@ -87,7 +88,8 @@ export function photoHistoryEntries(p) {
 /**
  * The /products/{pid} child-key patch that makes `newUrl` the primary photo
  * (null = remove it), recording the replaced photo in history. null when
- * nothing would change.
+ * nothing would change. A GENERATED newUrl never moves photoUrl: the patch is
+ * { studioPhotoUrl, studioPhotoSource } only (aiPhoto.studioPhotoPatch).
  *   at        serverNowMs — the history key and photoSource stamp (required)
  *   by        who: a uid, an email, or "script:<name>"
  *   source    "edit" | "ai_studio" | "shopify_publish" | "shopify_backfill" | "new_arrivals" | "undo" | …
@@ -103,6 +105,9 @@ export function primaryPhotoPatch(pid, product, newUrl, { at, by = null, source,
   if (!PID_RE.test(String(pid ?? ""))) return null;
   if (!(Number.isFinite(at) && at > 0)) return null;
   const next = typeof newUrl === "string" && newUrl ? newUrl : null;
+  // THE ORIGINAL IS KEPT (Junid, 6 Dec 2026 — src/utils/aiPhoto.js): a generated photo never becomes the app
+  // photo. It is kept in studioPhotoUrl (website + poster) and photoUrl, its history and `extra` stay as they are.
+  if (next && isAiPhotoUrl(next)) return studioPhotoPatch(product, next, { at, source });
   const current = primaryPhotoUrl(product);
   if (next === current && !archived) return null;
   const patch = { photoUrl: next, photoSource: { from: String(source || "edit"), at }, ...extra };
@@ -119,7 +124,8 @@ export function primaryPhotoPatch(pid, product, newUrl, { at, by = null, source,
 /** The entry an undo restores: the newest not-yet-undone photo that differs from the current one. */
 export function undoTarget(product) {
   const current = primaryPhotoUrl(product);
-  return photoHistoryEntries(product).find((e) => !e.undoneAt && isImageUrl(e.url) && e.url !== current) || null;
+  // A generated photo is never brought back as the app photo (aiPhoto.js): Undo goes past it to the photo before.
+  return photoHistoryEntries(product).find((e) => !e.undoneAt && isImageUrl(e.url) && e.url !== current && !isAiPhotoUrl(e.url)) || null;
 }
 
 /**
@@ -131,7 +137,7 @@ export function undoPhotoPatch(pid, product, { at, by = null } = {}) {
   const target = undoTarget(product);
   if (!target) return null;
   const patch = primaryPhotoPatch(pid, product, target.url, { at, by, source: "undo" });
-  if (!patch) return null;
+  if (!patch || !("photoUrl" in patch)) return null;
   // Same millisecond as the entry restored is impossible in practice; never
   // let the new history key overwrite the entry being marked.
   if (String(at) === target.key) return null;

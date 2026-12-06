@@ -46,11 +46,11 @@ describe("advance — the happy path, step by step", () => {
     const { d, thumbs } = deps(db);
     const r = await advance(PID, d);
     expect(r).toEqual({ pid: PID, outcome: "waiting", step: "shopify" });
-    // (a) app photo by the AI Studio approve path; the original kept.
+    // (a) THE ORIGINAL IS KEPT (Junid, 6 Dec 2026): the app photo stays; the generated one is studioPhotoUrl.
     const p = await read(db, `products/${PID}`);
-    expect(p.photoUrl).toBe(GEN);
-    expect(p.photoUrlOriginal).toBe(ORIG);
-    expect(thumbs).toHaveLength(1);
+    expect(p.photoUrl).toBe(ORIG);
+    expect(p.studioPhotoUrl).toBe(GEN);
+    expect(thumbs).toHaveLength(0);
     // (a)–(d) on the publisher node.
     const n = await read(db, `shopify_publish/${PID}`);
     expect(n.photos).toEqual([GEN]);
@@ -133,7 +133,7 @@ describe("refusals are noted in plain words, never forced — and NEVER move an 
     const r = await advance(PID, deps(db, { claimPublish: () => { claimed++; return true; } }).d);
     expect(r).toEqual({ pid: PID, outcome: "waiting", step: "retail-price" });
     // (a)–(c) ran without a retail price.
-    expect((await read(db, `products/${PID}`)).photoUrl).toBe(GEN);
+    expect((await read(db, `products/${PID}`)).studioPhotoUrl).toBe(GEN);
     const n = await read(db, `shopify_publish/${PID}`);
     expect(n.photos).toEqual([GEN]);
     expect(n.cleanName).toBe("Low-top football boot in lilac");
@@ -218,7 +218,7 @@ describe("the original photo, resume, and publish-once", () => {
   it("a chain stamp from an older generation is redone with the new photo", async () => {
     const db = world({ item: { status: "chaining", chain: { photo: { at: 1, url: "https://old" } } } });
     await advance(PID, deps(db).d);
-    expect((await read(db, `products/${PID}`)).photoUrl).toBe(GEN);
+    expect((await read(db, `products/${PID}`)).studioPhotoUrl).toBe(GEN);
   });
 
   it("a publish the button would refuse releases its claim", async () => {
@@ -269,28 +269,32 @@ describe("the original photo, resume, and publish-once", () => {
 describe("the original kept at approval is the product's current photo — never the item's old copy", () => {
   const staff = (token) => `https://firebasestorage.googleapis.com/v0/b/b/o/products%2F${PID}%2Fphoto.jpg?alt=media&token=${token}`;
 
-  it("staff re-shot the photo after the item entered New: the NEW photo is kept as the original; the generated one becomes the product photo", async () => {
+  // THE ORIGINAL IS KEPT (Junid, 6 Dec 2026): whatever the product shows stays its app photo; the generated
+  // photo is kept apart (studioPhotoUrl) and nothing about the kept original changes.
+  it("staff re-shot the photo after the item entered New: the NEW photo stays the app photo; the generated one is the studio photo", async () => {
     const db = world({ product: { photoUrl: staff("new") }, item: { originalUrl: staff("old") } });
     await advance(PID, deps(db).d);
     const p = await read(db, `products/${PID}`);
-    expect(p.photoUrl).toBe(GEN);
-    expect(p.photoUrlOriginal).toBe(staff("new"));
+    expect(p.photoUrl).toBe(staff("new"));
+    expect(p.studioPhotoUrl).toBe(GEN);
   });
 
-  it("staff re-shot AFTER an earlier approval: the stale kept original is replaced by the photo the product shows now", async () => {
+  it("staff re-shot AFTER an earlier approval: the app photo and its kept original are left exactly as they are", async () => {
     const db = world({ product: { photoUrl: staff("new"), photoUrlOriginal: staff("old") } });
     await advance(PID, deps(db).d);
     const p = await read(db, `products/${PID}`);
-    expect(p.photoUrl).toBe(GEN);
-    expect(p.photoUrlOriginal).toBe(staff("new"));
+    expect(p.photoUrl).toBe(staff("new"));
+    expect(p.photoUrlOriginal).toBe(staff("old"));
+    expect(p.studioPhotoUrl).toBe(GEN);
   });
 
-  it("the product's photo is an earlier approved generated one: the original it replaced is kept (a generated photo never becomes 'the original')", async () => {
+  it("the product's photo is an older non-storage photo: it stays; the generated photo never replaces it", async () => {
     const db = world({ product: { photoUrl: "https://x/ai-earlier.jpg", photoUrlOriginal: staff("first") }, item: { originalUrl: staff("stale-copy") } });
     await advance(PID, deps(db).d);
     const p = await read(db, `products/${PID}`);
-    expect(p.photoUrl).toBe(GEN);
+    expect(p.photoUrl).toBe("https://x/ai-earlier.jpg");
     expect(p.photoUrlOriginal).toBe(staff("first"));
+    expect(p.studioPhotoUrl).toBe(GEN);
   });
 });
 

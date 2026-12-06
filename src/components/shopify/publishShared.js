@@ -3,6 +3,8 @@
 // scripts. This file must stay dependency-free: reconcile.mjs imports it under
 // plain Node ESM (no bundler), so an import chain here would need explicit
 // file extensions and could drag browser-only code into the scripts.
+// aiPhoto.js is dependency-free too (pure, explicit extension), so the scripts can still import this file.
+import { studioPhotoOf } from "../../utils/aiPhoto.js";
 
 // How many intents one reconciler run applies — and therefore the page's batch
 // selection cap (one selection = at most one run; the two cannot disagree
@@ -264,6 +266,10 @@ export function resolveMediaList(node, product) {
   const push = (u) => {
     if (typeof u === "string" && u.trim() !== "" && !urls.includes(u.trim())) urls.push(u.trim());
   };
+  // THE WEBSITE SHOWS THE STUDIO PHOTO ONLY (Junid 5 Dec; 6 Dec: the generated photo is kept apart from the app
+  // photo in studioPhotoUrl). A product with one lists it as its only photo; the app photo is not added.
+  const studio = studioPhotoOf(product);
+  if (studio) return { items: [lazyPhotoItem(studio, "record")], source: "record" };
   push(product?.photoUrl);
   for (const u of Array.isArray(product?.gallery) ? product.gallery : []) push(u);
   return { items: urls.map((u) => lazyPhotoItem(u, "record")), source: "record" };

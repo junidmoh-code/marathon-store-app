@@ -399,7 +399,7 @@ export async function setPublishMedia(productId, node, items) {
  */
 export async function appendPublishMedia(productId, node, items, product) {
   return decide(productId, node, appendMediaMutator,
-    { items, product: { photoUrl: product?.photoUrl ?? null, gallery: product?.gallery ?? null } });
+    { items, product: { photoUrl: product?.photoUrl ?? null, gallery: product?.gallery ?? null, studioPhotoUrl: product?.studioPhotoUrl ?? null } });
 }
 
 /** Set the condition grade. Unblocks a blocked product (blocked → awaiting). */
