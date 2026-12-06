@@ -45,6 +45,8 @@ const FIRST_ROWS = 30;        // drawn before anything can be measured (and in t
 const QUIET_AFTER_HIDDEN_MS = 10 * 60 * 1000; // back after this long: the list is refreshed quietly, in place
 const TAP_REFRESH_MS = 4000;  // after taps: one quiet refresh of totals, this long after the last tap
 const UNDO_MS = 6000;
+const BAR_ARM_MS = 700;      // the "N new" bar takes taps only this long after it appears
+const UNDONE_HOLD_MS = 10_000; // an undone row that never comes back (another tab now) stops waiting after this
 const BAR_H = 64;            // the selection bar
 const BULK_CHUNK = 100;      // a bulk action goes to the server this many at a time, with progress
 const SAVE_MS = 400;         // the selection is saved this long after the last tick
@@ -639,6 +641,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   const frozen = useRef({});
   const touched = useRef(new Set());
   const [syncN, setSyncN] = useState(0);
+  const barAt = useRef(0);
   // TOTAL STOCK: one store for the rows on screen (keyed reads per product, kept a minute).
   const totals = useMemo(() => (typeof api.stockTotals === "function" ? createTotalsStore(api.stockTotals, { ttlMs: 3 * 60_000 }) : null), [api]);
   const [quick, setQuick] = useState(null); // the long-pressed row
@@ -931,7 +934,8 @@ export default function BlackFridayScreen({ api, onExit }) {
     } catch (e) { failed = true; setNote(e?.message || String(e)); }
     // Failed: the row keeps its Undo, to try again. Refused (changed since): no Undo. Done: grey until the list
     // shows it back (the effect above).
-    mark((n, p) => n.set(p, failed ? { ...n.get(p), undoing: false } : refused.has(p) ? { ...n.get(p), undoing: false, undo: null } : { ...n.get(p), undone: true }));
+    mark((n, p) => n.set(p, failed ? { ...n.get(p), undoing: false } : refused.has(p) ? { ...n.get(p), undoing: false, undo: null } : { ...n.get(p), undone: true, undoing: false, undo: null, label: "Undone ✓" }));
+    if (!failed) setTimeout(() => setSettled((m) => { const n = new Map(m); let ch = false; for (const p of pids) { const e = n.get(p); if (e && e.undone) { n.delete(p); touched.current.add(p); ch = true; } } return ch ? n : m; }), UNDONE_HOLD_MS);
     try { await loadFull(); if (showUnder) await loadUnder(); } finally { setBusy(false); }
   };
   const undoOne = (items, pid) => (items && items[pid] ? undoWith({ [pid]: items[pid] }) : null);
@@ -1274,7 +1278,10 @@ export default function BlackFridayScreen({ api, onExit }) {
   const underView = showUnder && under && tab === "review" ? viewOf("under", under.review.map(sec("under"))) : { rows: [], fresh: 0, changed: 0 };
   const underRows = underView.rows;
   const bar = barText(mainView.fresh + underView.fresh, mainView.changed + underView.changed);
-  const showHeld = () => { keepAnchor.current = visibleAnchor(); resync([tab, "under"]); };
+  // A bar that has only just appeared takes no tap: a thumb on its way to a row's button never lands on it by accident.
+  if (bar && !barAt.current) barAt.current = Date.now();
+  if (!bar) barAt.current = 0;
+  const showHeld = () => { if (Date.now() - barAt.current < BAR_ARM_MS) return; keepAnchor.current = visibleAnchor(); resync([tab, "under"]); };
   const big = tab === "review" ? mainRows.filter((r) => r.big) : [], mid = tab === "review" ? mainRows.filter((r) => !r.big) : [];
   const naRows = tab === "newArrivals" ? mainRows : [];
   // Approved with no price: held back from posting, listed on their own (Junid, 20 Nov).

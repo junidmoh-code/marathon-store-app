@@ -203,6 +203,7 @@ describe("fast open: the card", () => {
       // NOTHING MOVES UNDER HIS FINGER (6 Dec 2026): the other change waits behind the bar — the row stays, greyed.
       expect(has(r, "row-p09")).toBe(true);
       expect(text(byId(r, "new-bar"))).toContain("1 updated, tap to show");
+      await act(async () => { vi.advanceTimersByTime(800); });
       await act(async () => { byId(r, "new-bar").props.onClick(); });
       await flush();
       expect(has(r, "row-p09")).toBe(false);     // the other change came in

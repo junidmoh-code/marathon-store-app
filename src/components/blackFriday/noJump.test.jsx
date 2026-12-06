@@ -172,6 +172,11 @@ describe("the card: five approvals in a row move nothing", () => {
     await flush();
     expect(order(r)[0]).toBe("p00");
     expect(text(byId(r, "new-bar"))).toContain("1 new, tap to show");
+    // A bar that has only just appeared takes no tap.
+    await act(async () => { byId(r, "new-bar").props.onClick(); });
+    await flush();
+    expect(order(r)[0]).toBe("p00");
+    await act(async () => { await new Promise((res) => setTimeout(res, 750)); });
     await act(async () => { byId(r, "new-bar").props.onClick(); });
     await flush();
     expect(order(r)[0]).toBe("new1");
