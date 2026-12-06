@@ -327,7 +327,10 @@ async function mirror(db, pid, nowMs, opts = {}) {
 async function mirrorOnce(db, pid, nowMs, { na = require("../newArrivals/newArrivals.js"), ledger = null } = {}) {
   const item = await val(db, `${naCore.ITEMS}/${pid}`);
   if (!item) return { changed: false };
-  const inWindow = String(pid) >= naCore.windowStartKey(nowMs) || (Number(item.restockAt) > 0 && await restock.inWindow(db, Number(item.restockAt), nowMs));
+  let inWindow = String(pid) >= naCore.windowStartKey(nowMs) || (Number(item.restockAt) > 0 && await restock.inWindow(db, Number(item.restockAt), nowMs));
+  // Listed by its last receive at Central (the upload's own receive too, never counted as a restock): the same
+  // window as the card's list and the tap (blackFriday.js naStatus), so a Reject there is a mirrored, undoable pick.
+  if (!inWindow) { const last = Number(await val(db, `${restock.LAST}/${pid}/firstAt`)); inWindow = last > 0 && await restock.inWindow(db, last, nowMs); }
   const ref = db.ref(`${ROOT}/picks/${pid}`);
   const cur0 = await val(db, `${ROOT}/picks/${pid}`);
   if (mirrorPick(pid, item, {}, cur0, { inWindow }) === undefined) {

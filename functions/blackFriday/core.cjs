@@ -287,7 +287,7 @@ const planView = (plan) => Object.entries(plan || {}).map(([album, e]) => ({ alb
 function approveMutator({ item, section, photo, uid, nowMs, seenSig = null, onlyIfUntouched = false, source = null }, out = {}) {
   return (cur) => {
     const sig = sigOf(photo);
-    if (seenSig && seenSig !== sig) { out.refusal = "its photo changed since the card loaded — look again, then approve"; return undefined; }
+    if (seenSig && seenSig !== sig) { out.refusal = "its photo changed since the card loaded — the card shows the new photo now: look, then approve"; out.stale = true; return undefined; }
     if (onlyIfUntouched && cur && cur.state) { out.noop = true; return undefined; }
     if (!hasPrice(item && item.price)) { out.refusal = NO_PRICE; return undefined; }
     const g = sig === "current" ? null : photo.gens[sig];
