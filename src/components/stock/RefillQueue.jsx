@@ -74,8 +74,41 @@ import { nameOf, isStore } from "./sectionRouting";
 import { capSaleRowsToPolicy, policyKeepFor } from "./saleRowPolicyCap";
 import { useExplicitTargetRows } from "./useExplicitTargetRows";
 import { SALE_RAISED_REQUESTS } from "../../config/saleRaisedRequests";
+import { setUpdateBusy } from "../../update/updateChecker";
 
 const SOURCE_LOC = "central";
+
+// ── SEND IN THE BACKGROUND (S25-FASTSAVE, Junid 5 Dec 2026: "every action must
+// feel instant … never while staff wait") ───────────────────────────────────
+// Send used to keep the panel open for the whole write — the live read, the
+// claim, the stock movement, the request update: 3.6-7 s a line on 5 Dec. The
+// SAME fulfil code runs now, unchanged (same claim, same movement ids, same
+// writes, same order), but the panel closes on tap, the line says "Sending…"
+// and stays locked until its own write ends, and the next line can be sent at
+// once. Lines are independent requests, each with its own claim; the same line
+// can never be sent twice from here (it is locked while sending).
+// The count is module-level, not component state: leaving the screen while a
+// send is on the wire must still hold off the automatic app reload
+// (updateChecker) until the write has finished.
+let sendsInFlight = 0;
+const noteSend = (delta) => {
+  sendsInFlight = Math.max(0, sendsInFlight + delta);
+  setUpdateBusy("refill-send", sendsInFlight > 0);
+};
+export const NOT_SENT = "Not sent: ";
+export const FINISH_IT = "Tap Send again to finish: ";
+export const SENDING_MSG = "Sending…";
+// A finished background send's message for the line: a refusal or failure
+// reads as such (red); a success keeps fulfil's own "✓" message. "Sent, but
+// …" means the stock moved and the request bookkeeping did not: the line is
+// still open and the next Send finishes it without moving stock twice.
+export function sendResultMsg(res) {
+  if (res && res.ok) return null;
+  const why = (res && res.reason) || "Transfer failed — retry.";
+  if (why.startsWith(NOT_SENT) || why.startsWith(FINISH_IT)) return why;
+  return why.startsWith("Sent, but") ? `${FINISH_IT}${why}` : `${NOT_SENT}${why}`;
+}
+export const isProblemMsg = (msg) => typeof msg === "string" && (msg.includes("failed") || msg.startsWith(NOT_SENT) || msg.startsWith(FINISH_IT));
 // Destinations this queue serves: the three hubs, and — first batch direct to
 // shop (2026-09-17) — the two shops whose Solve raises a request from Central.
 const HUB_LABEL = { hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3", trophy: "Trophy", "marathon-pe": "Marathon PE" };
@@ -312,7 +345,7 @@ function SizeLine({ row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfi
         </button>
       </div>
       {fulfilOpen && canAct && panel}
-      {msg && <div style={{ color: msg.includes("failed") ? RED : GREEN, fontSize: 12, fontWeight: 600, marginTop: 8 }}>{msg}</div>}
+      {msg && <div style={{ color: isProblemMsg(msg) ? RED : (msg === SENDING_MSG ? GRAY : GREEN), fontSize: 12, fontWeight: 600, marginTop: 8 }}>{msg}</div>}
     </div>
   );
 }
@@ -351,6 +384,8 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
 
   const [openRow, setOpenRow] = useState(null);      // rowKey with the fulfil panel open
   const [busyRow, setBusyRow] = useState(null);
+  // Lines whose send is running in the background (see SEND IN THE BACKGROUND).
+  const [sending, setSending] = useState(() => new Set());
   const [msg, setMsg] = useState({});                // rowKey → result line
   const [detailOpen, setDetailOpen] = useState(false);
   const [completedOpen, setCompletedOpen] = useState(false);
@@ -925,14 +960,29 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
           : () => remaining}
         uncountedWhen={isReq ? (avail) => !((Number(avail) || 0) > 0) : (avail) => typeof avail !== "number"}
         onConfirm={async (pickLoc, q, avail) => {
-          setBusyRow(row.rowKey);
-          try {
-            const res = isReq ? await fulfilRequest(row, q, avail) : await fulfilSale(saleRow, pickLoc, q, avail);
-            if (res.ok) setOpenRow(null);
-            return res;
-          } finally {
-            setBusyRow(null);   // a throw must not leave the row disabled forever
-          }
+          // Background send (see SEND IN THE BACKGROUND): the panel closes now,
+          // the line is locked and says "Sending…" until its own write ends.
+          if (sending.has(row.rowKey)) return { ok: false, reason: "Already sending this line." };
+          const key = row.rowKey;
+          setSending((s) => new Set(s).add(key));
+          setMsg((m) => ({ ...m, [key]: SENDING_MSG }));
+          setOpenRow(null);
+          noteSend(+1);
+          (async () => {
+            let res;
+            try {
+              res = isReq ? await fulfilRequest(row, q, avail) : await fulfilSale(saleRow, pickLoc, q, avail);
+            } catch (e) {
+              res = { ok: false, reason: `Transfer failed: ${String(e?.message || e)} — retry.` };
+            } finally {
+              noteSend(-1);
+              setSending((s) => { const n = new Set(s); n.delete(key); return n; });
+            }
+            const problem = sendResultMsg(res);
+            // On success fulfil already wrote its own "✓" message; clear "Sending…" only if it did not.
+            setMsg((m) => (problem ? { ...m, [key]: problem } : (m[key] === SENDING_MSG ? { ...m, [key]: "Sent ✓" } : m)));
+          })();
+          return { ok: true };
         }}
         onCancel={() => setOpenRow(null)}
         onWithoutTransfer={isReq ? null : () => { setOpenRow(null); saleResponse(row, "available"); }}
@@ -942,7 +992,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
       <SizeLine key={row.rowKey}
         row={row} remaining={remaining}
         canAct={canAct}
-        busy={busyRow === row.rowKey || (isReq && !canTransfer)}
+        busy={busyRow === row.rowKey || sending.has(row.rowKey) || (isReq && !canTransfer)}
         msg={msg[row.rowKey]}
         fulfilOpen={openRow === row.rowKey && canAct}
         onToggleFulfil={() => {
