@@ -233,8 +233,10 @@ async function runBrand(key, job) {
     if (best) {
       const entry = { brand, key, url: best.url, thumb: best.thumb, path: best.path, sourceUrl: best.sourceUrl || null, ...(best.pageUrl ? { pageUrl: best.pageUrl } : {}), kind: "photo", at: Date.now(), engine: "web" };
       if (model) saved = await libraryPut(`${LIB}/models/${key}__${model}`, { ...entry, model });
-      // A model's photo is the brand's box only while the brand has none (libraryPut never replaces a real one).
-      const brandSaved = await libraryPut(`${LIB}/brands/${key}`, entry);
+      // A model's photo (Air Force 1) is the brand's box only while the brand slot is EMPTY — never over even a drawn
+      // brand box, or every shoe of the brand would show that model's box (architect review, PR #1131).
+      const cur = model ? (await db.ref(`${LIB}/brands/${key}`).once("value")).val() : null;
+      const brandSaved = model && usable(cur) ? false : await libraryPut(`${LIB}/brands/${key}`, entry);
       saved = saved || brandSaved;
       log(`[${key}] library: ${saved ? "saved" : "kept the box already there"} (${best.sourceUrl})`);
     } else log(`[${key}] no clean photo of the ${brand} box itself — the generator draws one`);
