@@ -678,12 +678,12 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
   }
   if (Object.keys(upd).length && await safeUpdate(db, upd, "hub3Pull requests", { strict: true })) {
     created = toRaise.length;
+    for (const [path, rr] of Object.entries(upd)) mirror[path.slice("refill_requests/".length)] = hub3Pull.openMirrorEntry(rr);
   } else if (toRaise.some((i) => i.supersedes)) {
     // The old rows were withdrawn but the new ones did not land: the cells are
     // candidates again next scan (the engine no longer sees them inbound).
     summary.supersedeLost = toRaise.filter((i) => i.supersedes).length;
     console.warn(`hub3Pull: ${summary.supersedeLost} superseded rows withdrawn, replacements not written — re-raised next scan`);
-    for (const [path, rr] of Object.entries(upd)) mirror[path.slice("refill_requests/".length)] = hub3Pull.openMirrorEntry(rr);
   }
   summary.created = created;
   summary.open = Object.keys(mirror).length;

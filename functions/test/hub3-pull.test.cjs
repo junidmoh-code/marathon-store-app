@@ -440,6 +440,8 @@ test("scan apply: zero-size shadow writes the dry-run list; live supersedes only
   assert.equal(readAt(db.state.root, "refill_requests/o6/cancelReason"), "superseded_zero_size");
   const rows = Object.entries(readAt(db.state.root, "refill_requests")).filter(([id]) => id !== "o6").map(([, r]) => [r.size, r.qty, r.createdFrom.step]).sort();
   assert.deepEqual(rows, [["10", 3, 4], ["11", 1, 4], ["9", 2, 4]]);
+  const mir = readAt(db.state.root, "refill_engine/hub3Pull/open");
+  assert.deepEqual(Object.values(mir).map((e) => [e.size, e.qty]).sort(), [["10", 3], ["11", 1], ["9", 2]], "the tab shows the new rows at once; the superseded one is gone");
   // a row being sent is not withdrawn → its replacement is not raised
   const sending = { o6: { ...old.o6, hub3Sending: { by: "u", at: new Date().toISOString() } } };
   const db2 = makeFakeDb({ refill_requests: JSON.parse(JSON.stringify(sending)) });
