@@ -24,11 +24,12 @@
 //
 //   node tools/sb-portal-recon/run.mjs            # the scheduled pull
 //   node tools/sb-portal-recon/run.mjs --catchup  # 18:20: only if 18:00 did not finish
-//   node tools/sb-portal-recon/run.mjs --login    # a window opens; sign in by hand once
+//   node tools/sb-portal-recon/run.mjs --login    # a Chrome window opens; sign in by hand, then it pulls
+//   bash tools/sb-portal-recon/sign-in.sh         # the same, for Junid (no password ever passes through us)
 //   node tools/sb-portal-recon/run.mjs --dry-run  # read the portal, record nothing
 //   node tools/sb-portal-recon/run.mjs --days 2026-11-03,2026-11-04
 
-import { mkdirSync, readFileSync, writeFileSync, renameSync, openSync, closeSync, unlinkSync, chmodSync, statSync, existsSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, renameSync, openSync, closeSync, unlinkSync, chmodSync, statSync, existsSync, readlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,7 +61,11 @@ const DATABASE_URL = "https://marathon-club-default-rtdb.europe-west1.firebaseda
 const PAGE_TIMEOUT_MS = 60000;
 // A run that hangs (a browser that never answers) must not hold the lock for
 // ever: the whole run is bounded, and a lock older than this is stale.
-const RUN_LIMIT_MS = 15 * 60000;
+// --login waits up to 15 minutes for the hand sign-in, then pulls.
+const RUN_LIMIT_MS = (flag("--login") ? 35 : 15) * 60000;
+// A lock is judged by the LONGEST run any mode may make, so a scheduled pull
+// never kills a --login run that is still signing in or pulling (architect, #1123).
+const LOCK_STALE_MS = 35 * 60000 + 60000;
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 const sastMinutes = (ms) => { const d = new Date(ms + 2 * 3600000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
@@ -90,7 +95,7 @@ function takeLock() {
       try { if (pid) { process.kill(pid, 0); alive = true; } } catch { alive = false; }
       let ageMs = 0;
       try { ageMs = Date.now() - statSync(LOCK_FILE).mtimeMs; } catch { /* gone */ }
-      if (alive && ageMs > RUN_LIMIT_MS + 60000) {
+      if (alive && ageMs > LOCK_STALE_MS) {
         // Only a process that IS this tool is stopped: a pid reused by the OS
         // after a crash belongs to something else, and the lock is just stale
         // (CodeRabbit, #837).
@@ -164,11 +169,52 @@ function keychainLogin() {
 }
 
 // ── the browser ──────────────────────────────────────────────────────────────
+// NEVER A SAVED PASSWORD IN THE PROFILE (Junid, 6 Dec 2026: he signs in by
+// hand in the --login window and no password may land in a file). Chrome's own
+// "Save password?" is switched off in the profile before every launch, so a
+// click on it cannot store one (Playwright runs Chrome with a basic password
+// store, which would be a readable file).
+// Only an existing Preferences file is edited (a fresh profile is first
+// opened once, headless, so Chrome writes its own), and never while a Chrome
+// still holds the profile (it would write its copy back on exit).
+const PREFS_FILE = () => join(PROFILE_DIR, "Default", "Preferences");
+// Chrome's SingletonLock is a symlink to "<host>-<pid>" (dangling by design,
+// so existsSync cannot see it). Live only if that pid is; a crashed Chrome's
+// stale lock never blocks a sign-in (architect, #1123).
+function chromeHoldsProfile() {
+  let target;
+  try { target = readlinkSync(join(PROFILE_DIR, "SingletonLock")); } catch { return false; }
+  const pid = Number(String(target).split("-").pop());
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (err) { return err.code === "EPERM"; }
+}
+function noPasswordSaving() {
+  const file = PREFS_FILE();
+  if (!existsSync(file)) return false;
+  if (chromeHoldsProfile()) { log("⚠ a Chrome still holds the browser profile — password saving not re-checked"); return false; }
+  let prefs;
+  try { prefs = JSON.parse(readFileSync(file, "utf8")); }
+  catch { log("⚠ the browser profile's Preferences could not be read — password saving not re-checked"); return false; }
+  const pm = prefs.profile && typeof prefs.profile === "object" ? prefs.profile : {};
+  if (prefs.credentials_enable_service === false && pm.password_manager_enabled === false) return true;
+  prefs.credentials_enable_service = false;
+  prefs.credentials_enable_autosignin = false;
+  prefs.profile = { ...pm, password_manager_enabled: false };
+  writeFileSync(`${file}.tmp`, JSON.stringify(prefs), { mode: 0o600 });
+  renameSync(`${file}.tmp`, file);
+  return true;
+}
+
 async function openBrowser({ headless }) {
   const { chromium } = await import("playwright");
   mkdirSync(PROFILE_DIR, { recursive: true, mode: 0o700 });
   try { chmodSync(PROFILE_DIR, 0o700); } catch { /* best effort */ }
   const opts = { headless, viewport: { width: 1280, height: 900 } };
+  if (!existsSync(PREFS_FILE()) && !headless) {
+    // A fresh profile about to show a window: let Chrome create it first.
+    await (await chromium.launchPersistentContext(PROFILE_DIR, { headless: true, channel: "chrome" }).catch(() => chromium.launchPersistentContext(PROFILE_DIR, { headless: true }))).close();
+  }
+  if (!noPasswordSaving() && !headless) throw new Error("Chrome's password saving could not be switched off in the browser profile — not opening a sign-in window");
   try {
     return await chromium.launchPersistentContext(PROFILE_DIR, { ...opts, channel: "chrome" });
   } catch (err) {
@@ -373,28 +419,34 @@ async function main() {
   // 18:00 pull and always runs; from 18:15 it runs unless an 18:20 pull has
   // already finished today. A manual or --days run never counts as "today's".
   if (MODE === "catchup" && sastMinutes(nowMs) >= 18 * 60 + 15 && readState().lastOkDay === today) { log(`catch-up: today's pull already finished — nothing to do`); return EXIT.OK; }
-  if (!takeLock()) { log("another pull is running — this one stops"); return EXIT.OK; }
+  if (!takeLock()) {
+    if (MODE === "login") { log("✗ a scheduled pull is running right now — try again in a few minutes"); return EXIT.FAILED; }
+    log("another pull is running — this one stops"); return EXIT.OK;
+  }
 
   const ctx = await openBrowser({ headless: MODE !== "login" });
   try {
     const page = ctx.pages()[0] || await ctx.newPage();
     page.setDefaultTimeout(PAGE_TIMEOUT_MS);
     await page.goto(REPORT_URL, { waitUntil: "domcontentloaded" });
-    let { kind } = await settle(page);
+    let { kind, facts } = await settle(page);
 
     if (MODE === "login") {
       log("Sign in to SimplyBLU in the window (email, password and the PIN). Waiting up to 15 minutes…");
       const until = Date.now() + 15 * 60000;
       while (kind !== "report" && Date.now() < until) {
         await page.waitForTimeout(3000);
-        if (!page.url().startsWith(`${PORTAL_ORIGIN}/auth`)) await page.goto(REPORT_URL, { waitUntil: "domcontentloaded" }).catch(() => {});
-        ({ kind } = await settle(page, 10000));
+        // Never reload while a PIN or code is being typed (architect, #1123).
+        if (kind !== "otp" && !(facts && facts.hasCodeInput) && !page.url().startsWith(`${PORTAL_ORIGIN}/auth`)) await page.goto(REPORT_URL, { waitUntil: "domcontentloaded" }).catch(() => {});
+        ({ kind, facts } = await settle(page, 10000));
       }
       if (kind !== "report") { log("✗ not signed in after 15 minutes"); return EXIT.NEEDS_LOGIN; }
-      const stores = await listStores(page).catch(() => []);
-      log(`✓ signed in — stores on this login: ${stores.map((s) => `${s.name} ${s.merchantNo}`).join(", ") || "(could not read the switcher)"}`);
       writeState({ loginAt: Date.now() });
-      return EXIT.OK;
+      // PULL NOW, IN THIS SIGNED-IN WINDOW (Junid, 6 Dec 2026: "use Chrome's
+      // signed-in session"). The portal ends a session within ~20 minutes, so
+      // a sign-in left for the next 07:00/18:00 pull is gone by then: the days
+      // missed are read straight away (below), then the window closes.
+      log("✓ signed in by hand — pulling now in this window");
     }
 
     if (kind === "login") {
@@ -428,8 +480,18 @@ async function main() {
 
     let stores = await listStores(page).catch((err) => { log(`⚠ store switcher unreadable (${err.message.split("\n")[0]}) — reading the selected store only`); return []; });
     const morning = MODE === "catchup" && !opt("--days") && sastMinutes(nowMs) < MORNING_END_MINUTE;
-    const days = opt("--days") ? opt("--days").split(",").filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) : morning ? morningDays(nowMs) : daysToPull(nowMs);
+    // After a hand sign-in: the last ten days, refreshed only where the portal
+    // has grown (as at 07:00), plus today and the two before in full.
+    // A hand sign-in can cross midnight: its days count from when it finished (CodeRabbit, #1123).
+    const dayNow = MODE === "login" ? Date.now() : nowMs;
+    const fullDays = new Set(daysToPull(dayNow));
+    const growDays = new Set(MODE === "login" && !opt("--days") ? morningDays(dayNow).filter((d) => !fullDays.has(d)) : []);
+    const days = opt("--days") ? opt("--days").split(",").filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+      : morning ? morningDays(nowMs)
+      : MODE === "login" ? [...new Set([...morningDays(dayNow), ...fullDays])].sort()
+      : daysToPull(nowMs);
     if (morning) log(`morning re-pull of ${days[0]} to ${days.at(-1)}`);
+    if (growDays.size) log(`after the sign-in: ${days[0]} to ${days.at(-1)} (before ${[...fullDays][0]} only where the portal has grown)`);
     if (!days.length) { log("no day to pull yet (the portal is the record from 2026-11-03)"); return EXIT.OK; }
     const sources = {}; // day → [source]
     const raw = { at: new Date(nowMs).toISOString(), days, stores: [] };
@@ -480,7 +542,7 @@ async function main() {
     const results = [];
     for (const d of days) {
       if (!sources[d]) continue;
-      const out = await portalDay(tok, { dayYmd: d, sources: sources[d], ...(morning ? { growOnly: true } : {}) });
+      const out = await portalDay(tok, { dayYmd: d, sources: sources[d], ...(morning || growDays.has(d) ? { growOnly: true } : {}) });
       results.push({ dayYmd: d, ...out });
     }
     log(`recorded: ${summaryLine(results)}`);
@@ -489,6 +551,8 @@ async function main() {
     if (bad.length || storeErrors.length) {
       throw new Error(`${bad.length} day(s) not fully recorded${storeErrors.length ? `; ${storeErrors.join("; ")}` : ""} — the catch-up / next run tries again`);
     }
+    // A --login pull never closes the day either (lastOkDay): the 18:20 run
+    // still pulls once more, on purpose — an empty day is final only then.
     // Only the 18:20 run closes the day: the 18:00 run leaves 18:20 to pull
     // again, which is what makes an empty day final (lib/card-portal.cjs).
     writeState({ lastOkAt: Date.now(), ...(MODE === "catchup" && !opt("--days") && sastMinutes(nowMs) >= 18 * 60 + 15 ? { lastOkDay: today } : {}) });

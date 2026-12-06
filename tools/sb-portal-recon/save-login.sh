@@ -1,7 +1,7 @@
 #!/bin/bash
 # One-time (and whenever the SimplyBLU password changes): save the SimplyBLU
 # sign-in on the Mac mini so the scheduled pulls can sign in by themselves. The
-# portal ends every session after about an hour, so each pull signs in again
+# portal ends every session within about 20 minutes to an hour, so each pull signs in again
 # with email + password (the portal's login has no PIN step; linking a store does).
 #
 # Run it in Terminal ON the Mac mini (at its screen or by Screen Sharing):

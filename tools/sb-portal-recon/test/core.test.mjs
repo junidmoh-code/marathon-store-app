@@ -60,6 +60,12 @@ test("the login alert goes ONCE per outage", () => {
   const m = loginAlert({ kind: "otp" });
   assert.equal(m.to, "gunidmoh@gmail.com");
   assert.equal(m.subject, "SimplyBLU needs a fresh login on the Mac mini");
+  // Junid signs in by hand in a Chrome window; no step asks him to type a password into a script.
+  for (const kind of ["otp", "login"]) {
+    const t = loginAlert({ kind }).text;
+    assert.match(t, /sign-in\.sh/);
+    assert.doesNotMatch(t, /save-login|Keychain asks/);
+  }
 });
 
 test("days: the SAST calendar day, today and two before, never before the 30 Oct 2026 floor", () => {
