@@ -39,7 +39,7 @@ import { MirrorDot } from "./offline/MirrorDot.jsx";
 import { ResumeUpdatingMarker } from "./offline/ResumeUpdatingMarker.jsx";
 import { MirroredImg } from "./offline/MirroredImg.jsx";
 import { PrimaryPhoto } from "./components/shared/PrimaryPhoto.jsx";
-import KeepAlivePanes from "./components/shared/KeepAlivePanes.jsx";
+import KeepAlivePanes, { usePaneShown } from "./components/shared/KeepAlivePanes.jsx";
 import { useStableList } from "./components/shared/useStableList";
 import { StableRow, NewRowsBar } from "./components/shared/StableRow.jsx";
 import ShelfChecksPanel from "./components/online/ShelfChecksPanel.jsx";
@@ -9327,7 +9327,11 @@ function RefillTrackingCard({ orders = [], shop, registry, products = [], onView
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-      <NewRowsBar count={tracked.newCount} onShow={tracked.showNew} style={{ top: "calc(env(safe-area-inset-top, 0px) + 72px)" }} />
+      {/* Refresh: the cards as they are now (greyed ones go, waiting ones join). The bar floats at the bottom. */}
+      <div style={{ display:"flex", justifyContent:"flex-end" }}>
+        <button onClick={tracked.refresh} style={{ minHeight:36, padding:"0 14px", borderRadius:999, border:"1px solid rgba(60,110,255,.35)", background:"rgba(60,110,255,.1)", color:"#9CB8FF", fontWeight:700, fontSize:12, cursor:"pointer" }}>Refresh</button>
+      </div>
+      <NewRowsBar count={tracked.newCount} onShow={tracked.showNew} />
       {tracked.rows.map(({ item: g, ...row }) => (
         <StableRow key={g.productId} row={row} goneText="No longer listed">
           <RefillTrackingProductCard group={g} onViewPhoto={onViewPhoto} />
@@ -16067,10 +16071,14 @@ function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo
   // happened ("Sent ✓", "Out of stock ✓") and the History card's own Undo, until the tab, the store or the
   // Open/History switch is changed, or Refresh is tapped. A card that would land ABOVE the ones shown waits
   // behind the floating "N new, tap to show" bar (shared/useStableList.js). Presentation only.
+  // (Recomputed from the props it is built from — shownActive is a new array every render.)
   const sortedActive = useMemo(
-    () => [...shownActive].sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))),
-    [shownActive]);
-  const crList = useStableList(view === "open" ? sortedActive : [], { getKey: (b) => b.batchKey, resetKey: `${hubLabel}|${storeFilter}|${view}` });
+    () => [...(storeFilter === "all" ? activeBatches : activeBatches.filter(b => (b.destShop || "") === storeFilter))]
+      .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))),
+    [activeBatches, storeFilter]);
+  // Shown in a kept-alive pane and then hidden (KeepAlivePanes) = he left: the frozen order starts again.
+  const crPaneShown = usePaneShown();
+  const crList = useStableList(view === "open" ? sortedActive : [], { getKey: (b) => b.batchKey, resetKey: `${hubLabel}|${storeFilter}|${view}|${crPaneShown ? "shown" : "hidden"}` });
   // A line's History record, by the line's own order id + request date (order ids are a daily counter).
   const resolvedByLine = useMemo(() => {
     const m = new Map();
@@ -16104,7 +16112,7 @@ function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo
         <button onClick={() => setView("history")} style={pill(view === "history")}>History{shownCompleted.length ? ` (${shownCompleted.length})` : ""}</button>
         {view === "open" && <button onClick={crList.refresh} style={{ ...pill(false), marginLeft:"auto" }}>Refresh</button>}
       </div>
-      {view === "open" && <NewRowsBar count={crList.newCount} onShow={crList.showNew} />}
+      {view === "open" && <NewRowsBar count={crList.newCount} onShow={crList.showNew} style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 90px)" }} />}
       {/* Store pills — Marathon PE / Trophy refills never mix */}
       <div style={{ display:"flex", gap:6 }}>
         {[["all", "All stores"], ...shops.map((s) => [s, SHOP_LABELS[s] || s])].map(([val, label]) => (

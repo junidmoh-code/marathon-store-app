@@ -536,7 +536,8 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
   // tab or group (so the old list never lingers greyed); Refresh (refreshN) starts it again from the data.
   const [listFor, setListFor] = useState(() => `${normalizeTab(initialTab)}|${rememberedGroup(storage) || ""}`);
   const [refreshN, setRefreshN] = useState(0);
-  const list = useStableList(data.items || [], { getKey: (i) => i.pid, resetKey: `${listFor}|${refreshN}` });
+  // (Nothing is frozen while the list is still loading — items null — so the first full snapshot is taken as it comes.)
+  const list = useStableList(data.items || [], { getKey: (i) => i.pid, resetKey: `${listFor}|${refreshN}`, ready: data.items != null });
   const listRef = useRef(list);
   listRef.current = list;
   // THE STAGE SHEET (Junid, 2 Dec 2026): the stages to run and their order, with the house style inside its Gemini row.
@@ -784,14 +785,15 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
     taps.current += 1;
     const index = (dataRef.current.items || []).findIndex((i) => i.pid === item.pid);
     const fromTab = viewRef.current.tab;
-    const entry = { item, index, toTab, fromTab, view: activeView.current, group: fromTab === "new" ? viewRef.current.group : null };
+    // `list`: the drawn list as it was at the tap — a late answer labels that list only, never the next tab's.
+    const entry = { item, index, toTab, fromTab, view: activeView.current, group: fromTab === "new" ? viewRef.current.group : null, list: listRef.current };
     gone.current.set(item.pid, entry);
     setData((d) => withoutItem(d, item.pid, { group: entry.group, toTab, fromTab }));
     return entry;
   };
   const comeBack = (entry) => {
     gone.current.delete(entry.item.pid);
-    listRef.current.clearDone(entry.item.pid);
+    (entry.list || listRef.current).clearDone(entry.item.pid);
     taps.current += 1;
     if (entry.view !== activeView.current) return;   // another list is shown now: it is on its own list when that is opened
     setData((d) => withItemBack(d, entry, { group: entry.group }));
@@ -926,7 +928,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
       if (out.refused) {
         // It IS skipped on the server: the card must not pretend otherwise.
         setData((d) => withoutItem(d, entry.item.pid, { group: entry.group, toTab: null }));
-        listRef.current.markDone(entry.item.pid, "Skipped ✓");
+        (entry.list || listRef.current).markDone(entry.item.pid, "Skipped ✓");
         say(entry.item, `Skip not undone — ${out.refused}. It stays skipped.`);
         return;
       }
@@ -1041,7 +1043,6 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
           <div data-testid="spent" style={{ color: GRAY, fontSize: 11 }}>{spentText(stats)}</div>
           <button data-testid="refresh" onClick={refreshNow} disabled={refreshing} style={{ ...bGray, minHeight: 40, padding: "0 12px", fontSize: 13, opacity: refreshing ? 0.5 : 1 }}>Refresh</button>
         </div>
-        <NewRowsBar count={list.newCount} onShow={list.showNew} />
         {/* THE PAUSE SWITCHES (Junid only): New Arrivals generation and WhatsApp posting. Paused = this card's Generate is
             refused on the server (newArrivalsStudio) and the Mac mini poster sends nothing. Marathon Social and the
             Shopify Publisher's AI Studio are NOT on this switch (12 Oct). Everyone else sees the state as a line. */}
@@ -1110,6 +1111,8 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
           </button>
         )}
       </div>
+      {/* At the bottom, above the messages: never over the header, never pushing a card. */}
+      <NewRowsBar count={list.newCount} onShow={list.showNew} style={{ bottom: `calc(env(safe-area-inset-bottom, 0px) + ${floating ? 250 : 24}px)` }} />
       {floating && (
         <div style={{ position: "fixed", left: 14, right: 14, bottom: "calc(14px + env(safe-area-inset-bottom, 0px))", zIndex: 50, display: "flex", flexDirection: "column", gap: 8, alignItems: "center", pointerEvents: "none" }}>
           {toasts.map((t) => (

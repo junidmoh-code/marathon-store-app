@@ -5,10 +5,12 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import NewArrivalsScreen from "./NewArrivalsScreen";
+import { _setBarGuardMsForTests } from "../shared/StableRow";
 import * as view from "./newArrivalsView";
 import { REJECT_CHIPS } from "./newArrivalsView";
 import { AMBER, RED } from "../stock/ui";
 import { streamCallable, sseSplit } from "./studioStream";
+_setBarGuardMsForTests(0);   // the bar's 700 ms tap guard is tested in shared/useStableList.test.jsx
 // Every Generate asks Marathon or Concrete first (src/components/shared/LookAsk.jsx).
 // The stage sheet at the tap (Junid, 2 Dec 2026): the house style inside its Gemini row, then Generate.
 const pickLook = async (tree, look = "marathon") => {

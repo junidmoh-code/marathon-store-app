@@ -2,11 +2,12 @@
 // under the finger. Frozen order, acted rows stay greyed, new rows wait behind
 // the bar unless they belong after everything shown, merge keeps order.
 import React from "react";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import TestRenderer, { act } from "react-test-renderer";
 import { createStable, foldStable, mergeOrder, mergeStable, resetStable } from "./stableListCore";
-import { useStableList } from "./useStableList";
-import { StableRow, NewRowsBar } from "./StableRow";
+import { useStableList, pickAnchor } from "./useStableList";
+import { StableRow, NewRowsBar, _setBarGuardMsForTests } from "./StableRow";
+_setBarGuardMsForTests(0);   // the guard itself is tested below
 
 const k = (x) => x.id;
 const L = (...ids) => ids.map((id) => ({ id, v: id }));
@@ -181,5 +182,86 @@ describe("useStableList", () => {
     const fs = t.root.findByType("fieldset");
     expect(fs.props.disabled).toBe(true);
     expect(fs.props.style.pointerEvents).toBe("none");
+  });
+});
+
+// ── the architect review of #1128 ────────────────────────────────────────────
+describe("review fixes", () => {
+  afterEach(() => { _setBarGuardMsForTests(0); vi.useRealTimers(); });
+
+  it("1 · settling a row never remounts the card inside it (its state and in-flight work survive the tap)", async () => {
+    let mounts = 0;
+    function Card() {
+      const [n, setN] = React.useState(0);
+      React.useEffect(() => { mounts += 1; }, []);
+      return <button data-n={n} onClick={() => setN((x) => x + 1)}>card</button>;
+    }
+    const Row = ({ done, gone }) => <StableRow row={{ key: "a", done, gone }}><Card /></StableRow>;
+    let t;
+    await act(async () => { t = TestRenderer.create(<Row done={null} gone={false} />); });
+    await act(async () => { t.root.findByType("button").props.onClick(); });
+    await act(async () => { t.update(<Row done="Sent ✓" gone={false} />); });
+    await act(async () => { t.update(<Row done="Sent ✓" gone />); });
+    expect(mounts).toBe(1);
+    expect(t.root.findAll((n) => n.type === "button" && n.props["data-n"] === 1)).toHaveLength(1);   // state kept
+    const fs = t.root.findByType("fieldset");
+    expect(fs.props.disabled).toBe(true);
+    await act(async () => { t.update(<Row done={null} gone={false} />); });
+    expect(mounts).toBe(1);
+    expect(t.root.findByType("fieldset").props.disabled).toBe(false);
+  });
+
+  it("8 · markDone captured before a tab switch labels nothing on the new tab", async () => {
+    let api;
+    function List({ items, resetKey }) { api = useStableList(items, { getKey: k, resetKey }); return <div>{api.rows.map((r) => <StableRow key={r.key} row={r}><span>{r.key}</span></StableRow>)}</div>; }
+    let t;
+    await act(async () => { t = TestRenderer.create(<List items={L("a", "b")} resetKey="tab1" />); });
+    const captured = api;                       // the tap's list
+    await act(async () => { t.update(<List items={L("a", "c")} resetKey="tab2" />); });   // he switched tab; "a" is on both
+    await act(async () => { captured.markDone("a", "Approved ✓"); });
+    expect(t.root.findAll((n) => n.props && n.props["data-stable-done"])).toHaveLength(0);
+    await act(async () => { captured.clearDone("a"); captured.refresh(); captured.showNew(); });
+    expect(api.rows.map((r) => r.key)).toEqual(["a", "c"]);
+    await act(async () => { api.markDone("a", "Approved ✓"); });   // the current list still works
+    expect(t.root.findAll((n) => n.props && n.props["data-stable-done"] === "done")).toHaveLength(1);
+  });
+
+  it("the bar ignores taps for 700 ms after it appears", async () => {
+    _setBarGuardMsForTests(700);
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const onShow = vi.fn();
+    let t;
+    await act(async () => { t = TestRenderer.create(<NewRowsBar count={0} onShow={onShow} />); });
+    await act(async () => { t.update(<NewRowsBar count={2} onShow={onShow} />); });
+    const bar = () => t.root.findByProps({ "data-testid": "new-rows-bar" });
+    expect(bar().props.style.position).toBe("fixed");
+    expect(bar().props.style.bottom).toMatch(/90px/);   // at the bottom, never over a header
+    vi.setSystemTime(1_000_500);
+    await act(async () => { bar().props.onClick(); });
+    expect(onShow).not.toHaveBeenCalled();
+    vi.setSystemTime(1_000_701);
+    await act(async () => { bar().props.onClick(); });
+    expect(onShow).toHaveBeenCalledTimes(1);
+  });
+
+  it("2 · the merge anchor is never a greyed row (it goes in the merge), and allows for the sticky header", () => {
+    const rects = { a: { top: -200, bottom: -100 }, b: { top: 40, bottom: 140 }, c: { top: 160, bottom: 260 }, d: { top: 280, bottom: 380 } };
+    const rows = [{ key: "a" }, { key: "b", gone: true }, { key: "c", done: "Sent ✓" }, { key: "d" }];
+    expect(pickAnchor(rows, (key) => rects[key], 0)).toEqual({ key: "d", top: 280 });
+    expect(pickAnchor([{ key: "b" }, { key: "d" }], (key) => rects[key], 150)).toEqual({ key: "d", top: 280 });   // b is under a 150px header
+    expect(pickAnchor([{ key: "b" }, { key: "d" }], (key) => rects[key], 0)).toEqual({ key: "b", top: 40 });
+  });
+
+  it("ready: false freezes nothing; the first ready snapshot is taken whole", async () => {
+    let api;
+    function List({ items, ready }) { api = useStableList(items, { getKey: k, resetKey: "x", ready }); return null; }
+    let t;
+    await act(async () => { t = TestRenderer.create(<List items={L("b")} ready />); });
+    await act(async () => { t.update(<List items={null} ready={false} />); });
+    expect(api.rows).toEqual([]);
+    await act(async () => { t.update(<List items={L("a", "b")} ready />); });
+    expect(api.rows.map((r) => `${r.key}${r.gone ? "*" : ""}`)).toEqual(["a", "b"]);
+    expect(api.newCount).toBe(0);
   });
 });

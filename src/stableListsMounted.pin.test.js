@@ -18,7 +18,10 @@ describe("stable lists mounted in App.jsx", () => {
     expect(tab).toMatch(/useStableList\(view === "open" \? sortedActive : \[\]/);
     expect(tab).toMatch(/<StableRow key=\{batch\.batchKey\}/);
     expect(tab).toMatch(/<UndoCRButton key=\{rec\.batchKey\} batch=\{rec\} onUndo=\{onUndo\} \/>/);
-    expect(tab).toMatch(/<NewRowsBar count=\{crList\.newCount\} onShow=\{crList\.showNew\} \/>/);
+    expect(tab).toMatch(/<NewRowsBar count=\{crList\.newCount\} onShow=\{crList\.showNew\}/);
+    // Leaving a kept-alive pane starts the frozen order again.
+    expect(tab).toMatch(/const crPaneShown = usePaneShown\(\);/);
+    expect(tab).toMatch(/resetKey: `\$\{hubLabel\}\|\$\{storeFilter\}\|\$\{view\}\|\$\{crPaneShown \? "shown" : "hidden"\}`/);
     // The cards are drawn from the frozen list, never straight from the live feed.
     expect(tab).not.toMatch(/shownActive\]\s*\.sort\([^)]*\)\s*\.map\(/);
   });
@@ -28,5 +31,6 @@ describe("stable lists mounted in App.jsx", () => {
     expect(card).toMatch(/useStableList\(groups, \{ getKey: \(g\) => g\.productId, resetKey: shop \}\)/);
     expect(card).toMatch(/tracked\.rows\.map\(/);
     expect(card).toMatch(/<NewRowsBar count=\{tracked\.newCount\}/);
+    expect(card).toMatch(/<button onClick=\{tracked\.refresh\}/);
   });
 });

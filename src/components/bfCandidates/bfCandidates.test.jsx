@@ -5,6 +5,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import TestRenderer, { act } from "react-test-renderer";
 import BfCandidatesScreen, { locsLine, readPrice, photoError, forgetKept, alertLine } from "./BfCandidatesScreen";
 import { openSaleList } from "../../push/useForegroundPush";
+import { _setBarGuardMsForTests } from "../shared/StableRow";
+_setBarGuardMsForTests(0);   // the bar's 700 ms tap guard is tested in shared/useStableList.test.jsx
 // Every Generate asks Marathon or Concrete first (src/components/shared/LookAsk.jsx).
 const pickLook = async (r, look = "marathon") => { await act(async () => { r.root.findByProps({ "data-testid": `stage-style-${look}` }).props.onClick(); }); await act(async () => { r.root.findByProps({ "data-testid": "stage-go" }).props.onClick(); }); await act(async () => { if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0); else await new Promise((res) => setTimeout(res, 0)); }); };
 
@@ -409,6 +411,41 @@ describe("BF Candidates card", () => {
     expect(all(o)).not.toContain("Queued to post");
   });
 
+  it("Undo on a 'Not for sale ✓' row: ONE restore however often it is tapped; 'Restoring…' in place until the fresh list shows it back", async () => {
+    let finish;
+    const api = fakeApi([row(), row({ pid: "b", name: "Tee B" })], { restore: vi.fn(() => new Promise((res) => { finish = () => res({ ok: true, done: ["a"] }); })) });
+    let back = false;
+    api.list.mockImplementation(async () => answer(api.remove.mock.calls.length && !back ? [row({ pid: "b", name: "Tee B" })] : [row(), row({ pid: "b", name: "Tee B" })]));
+    const r = await mount(api);
+    await press(buttons(r.root, "Not for sale")[0]);
+    const undo = r.root.findByProps({ "data-testid": "stable-row-undo" });
+    await act(async () => { undo.props.onClick(); undo.props.onClick(); });
+    await flush();
+    expect(api.restore).toHaveBeenCalledTimes(1);
+    const label = () => text(r.root.find((n) => n.props && n.props["data-stable-key"] === "a"));
+    expect(label()).toContain("Restoring…");
+    expect(r.root.findAll((n) => n.props && n.props["data-testid"] === "stable-row-undo")).toHaveLength(0);
+    back = true;
+    await act(async () => { finish(); });
+    await flush(); await flush();
+    // never flips to "Off this list" on the way: live again, in the place it never left
+    const keys = r.root.findAll((n) => n.props && n.props["data-stable-key"] !== undefined).map((n) => n.props["data-stable-key"] + (n.props["data-stable-done"] ? "*" : ""));
+    expect(keys).toEqual(["a", "b"]);
+    expect(api.restore).toHaveBeenCalledTimes(1);
+  });
+
+  it("Undo whose fresh list never shows the row back lets go after 10 s (it does not hang on 'Restoring…')", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const api = fakeApi([row(), row({ pid: "b", name: "Tee B" })]);
+    api.list.mockImplementation(async () => answer(api.remove.mock.calls.length ? [row({ pid: "b", name: "Tee B" })] : [row(), row({ pid: "b", name: "Tee B" })]));
+    const r = await mount(api);
+    await press(buttons(r.root, "Not for sale")[0]);
+    await press(r.root.findByProps({ "data-testid": "stable-row-undo" }));
+    expect(text(r.root.find((n) => n.props && n.props["data-stable-key"] === "a"))).toContain("Restoring…");
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_001); });
+    expect(text(r.root.find((n) => n.props && n.props["data-stable-key"] === "a"))).toContain("Off this list");
+  });
+
   it("the fresh read after a tap never moves the rows on screen: a new row waits behind the floating bar; tapping it merges (Junid 6 Dec 2026)", async () => {
     const api = fakeApi([row(), row({ pid: "b", name: "Tee B" })]);
     api.list.mockImplementation(async () => answer(api.sale.mock.calls.length ? [row({ pid: "c", name: "Tee C" }), row()] : [row(), row({ pid: "b", name: "Tee B" })]));
@@ -420,7 +457,8 @@ describe("BF Candidates card", () => {
     expect(keys()).toEqual(["a", "b*"]);
     const bar = r.root.findByProps({ "data-testid": "new-rows-bar" });
     expect(text(bar)).toBe("1 new, tap to show");
-    expect(bar.props.style.position).toBe("absolute");   // hangs under the sticky header, over the list
+    expect(bar.props.style.position).toBe("fixed");      // floats at the bottom, over the list, never over the header
+    expect(bar.props.style.bottom).toBe(110);
     await press(bar);
     expect(keys()).toEqual(["c", "a"]);
   });
