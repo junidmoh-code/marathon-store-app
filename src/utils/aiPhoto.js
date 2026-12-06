@@ -1,0 +1,63 @@
+// ─── IS THIS A GENERATED (AI) PHOTO? (S36-PHOTOKEEP, Junid 6 Dec 2026) ──────
+// THE STANDING RULE: "The ORIGINAL photo in the app is never deleted or
+// overwritten by anything. It stays the product's app photo. The generated
+// photo is stored separately and goes only to the website (as its only photo)
+// and to the WhatsApp/social poster once approved."
+//
+// So /products/{pid}/photoUrl (the app photo every screen reads) is never set
+// to a generated photo. A generated photo that is approved for the website goes
+// to /products/{pid}/studioPhotoUrl instead. Every automatic writer of photoUrl
+// (primaryPhotoCore.appPhotoPatch, primaryPhoto.primaryPhotoPatch) asks
+// isAiPhotoUrl first.
+//
+// Generated objects in the products bucket, by path (see the Storage census of
+// 6 Dec 2026): New Arrivals studio (new_arrivals/**), Black Friday generations
+// (black_friday/** except Junid's own src_* photos), the Shopify publisher's
+// generations (shopify/gen_*), AI Studio proposals (photo_proposal*), the
+// studio wall/tile renders (studio.jpg, studio-wall.*), Concrete plates and cut-outs.
+// Pure: no Firebase import.
+
+const AI_PATH_RE = /^products\/[^/]+\/(new_arrivals\/|black_friday\/(?!src_)|concrete\/|shopify\/gen_|shopify\/photo_proposal|photo_proposal|studio\.(jpe?g|png|webp)$|studio-wall\.|cutout-)/i;
+
+/** The Storage object path inside a Firebase download URL, or null. */
+function pathOf(url) {
+  try {
+    const m = /\/o\/([^?]+)/.exec(new URL(String(url)).pathname);
+    return m ? decodeURIComponent(m[1]) : null;
+  } catch { return null; }
+}
+
+/** Is this Storage object path a generated photo of a product? Pure. */
+export function isAiPhotoPath(path) {
+  return AI_PATH_RE.test(String(path || ""));
+}
+
+/** Is this download URL a generated photo of a product? Pure. */
+export function isAiPhotoUrl(url) {
+  return typeof url === "string" && isAiPhotoPath(pathOf(url));
+}
+
+/**
+ * The product's generated photo for the WEBSITE and the POSTER, or null:
+ * studioPhotoUrl (where every writer now puts it), else a photoUrl that is
+ * still a generated photo (a record from before the rule). Pure.
+ */
+export function studioPhotoOf(product) {
+  const p = product || {};
+  if (isAiPhotoUrl(p.studioPhotoUrl)) return String(p.studioPhotoUrl);
+  if (isAiPhotoUrl(p.photoUrl)) return String(p.photoUrl);
+  return null;
+}
+
+/**
+ * The /products/{pid} patch for a generated photo that a writer wanted to make
+ * the app photo: it goes to studioPhotoUrl, and photoUrl stays. null when it is
+ * already there. Pure.
+ */
+export function studioPhotoPatch(product, url, { at = null, source = null } = {}) {
+  if (!isAiPhotoUrl(url)) return null;
+  if (product && product.studioPhotoUrl === url) return null;
+  const patch = { studioPhotoUrl: String(url) };
+  if (Number.isFinite(at) && at > 0) patch.studioPhotoSource = { from: String(source || "edit"), at };
+  return patch;
+}

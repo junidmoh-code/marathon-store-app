@@ -184,6 +184,37 @@ describe("Black Friday card v3", () => {
     expect(api.generate).toHaveBeenCalledWith("c", "main", expect.anything());
   });
 
+  it("ONE TAP = ONE PAID PHOTO (6 Dec 2026): a second tap while the first is still running calls the generator once", async () => {
+    let finish;
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("c", 20, { kind: "headwear" })] })), generate: vi.fn(() => new Promise((ok) => { finish = ok; })) });
+    const r = await mount(api);
+    await act(async () => { byId(r, "generate-c").props.onClick(); });
+    await act(async () => { byId(r, "generate-c").props.onClick(); }); // a second tap while the sheet is open
+    await pickLook(r);
+    await flush();
+    await act(async () => { byId(r, "generate-c").props.onClick(); }); // and while the photo is being made
+    await flush();
+    if (has(r, "stage-go")) await pickLook(r); // no sheet should open; if one did, choosing in it must not pay again
+    await flush();
+    expect(has(r, "stage-go")).toBe(false);
+    expect(api.generate).toHaveBeenCalledTimes(1);
+    await act(async () => { finish({ ok: true }); });
+    await flush();
+  });
+
+  it("the photo viewer shows ORIGINAL | GENERATED side by side for every photo but the original", async () => {
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("c", 20, { use: "generated", genId: "g1795100000000", sig: "g1795100000000", shown: "https://x/ai.jpg",
+      gallery: [{ id: "app", url: "https://x/orig.jpg", label: "Original" }, { id: "g1795100000000", url: "https://x/ai.jpg", label: "AI" }] })] })) });
+    const r = await mount(api);
+    await act(async () => { byId(r, "thumb-c").props.onClick({ stopPropagation() {} }); });
+    const imgs = byId(r, "viewer-compare").findAllByType("img").map((i) => i.props.src);
+    expect(imgs).toEqual(["https://x/orig.jpg", "https://x/ai.jpg"]);
+    expect(text(byId(r, "compare-original"))).toBe("Original");
+    expect(text(byId(r, "compare-generated"))).toBe("AI");
+    await act(async () => { byId(r, "viewer-prev").props.onClick(); });
+    expect(text(byId(r, "viewer-label"))).toContain("Original");
+  });
+
   it("a failed tap shows the error and re-reads", async () => {
     const api = fakeApi({ approve: vi.fn(async () => { throw new Error("internal"); }) });
     const r = await mount(api);

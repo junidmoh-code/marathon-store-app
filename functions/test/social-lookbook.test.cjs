@@ -63,6 +63,8 @@ describe("price and photo resolver", () => {
     // An emptied photos array is DELETED by RTDB, so the key is absent.
     assert.deepEqual(lb.approvedPhoto({ photoUrl: STAFF("p") }, {}), { url: STAFF("p"), studio: false });
     assert.equal(lb.approvedPhoto({}, {}), null);
+    // 6 Dec 2026: the generated photo is kept apart from the app photo (studioPhotoUrl); the poster uses it first.
+    assert.deepEqual(lb.approvedPhoto({ photoUrl: STAFF("p"), studioPhotoUrl: STUDIO("p") }, { photos: ["https://lead"] }), { url: STUDIO("p"), studio: true });
   });
 
   test("slots come from categoryKey; the title only orders reads", () => {

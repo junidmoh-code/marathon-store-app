@@ -42,6 +42,7 @@ import { effectiveNameFor, isOn, normalizedState, isPublishableProduct, proposal
 import { isPendingProposal } from "../../src/utils/visionNaming.js";
 import { triggersInText } from "../../src/utils/shopifyTriggers.js";
 import { setShopifyPrimaryPhoto } from "../../src/components/shopify/primaryPhotoCore.js";
+import { isAiPhotoUrl } from "../../src/utils/aiPhoto.js";
 import { writeApprovedThumbFromUrl, writeProductThumb } from "../../src/utils/productThumb.js";
 import { productPhotoThumbPath } from "../../src/utils/productPhotoPaths.js";
 import { hasSellableStock } from "../shopify/reviewStock.mjs";
@@ -100,7 +101,11 @@ export function websitePhotoProblem(url) {
 export function mediaWithFirst(node, product, approvedUrl) {
   const { items } = resolveMediaList(node, product);
   const first = items.find((m) => m.url === approvedUrl) || lazyPhotoItem(approvedUrl, "black-friday");
-  const rest = items.filter((m) => m.url !== approvedUrl && m.id !== first.id && !websitePhotoProblem(m.url) && !(m.posterUrl && websitePhotoProblem(m.posterUrl)));
+  // A GENERATED photo is the website's ONLY photo (Junid, 5 Dec "studio photo only"; 6 Dec: it goes to the website
+  // and the poster only, never over the app photo — src/utils/aiPhoto.js). Other photos are dropped from the list
+  // (never deleted from Storage); videos stay.
+  const only = isAiPhotoUrl(approvedUrl);
+  const rest = items.filter((m) => m.url !== approvedUrl && m.id !== first.id && !(only && m.type === "photo") && !websitePhotoProblem(m.url) && !(m.posterUrl && websitePhotoProblem(m.posterUrl)));
   const media = [first, ...rest];
   const changed = media.length !== items.length || media.some((m, i) => m.id !== items[i]?.id || m.url !== items[i]?.url);
   return { media, changed };
@@ -220,7 +225,7 @@ export async function publishOne(pid, deps, { web = null } = {}) {
   if (precheck.publish(name)) return { pid, outcome: "needs-name", why: `the suggested name cannot be used (${precheck.publish(name)})` };
   const ctx = async () => ({ now: await deps.now(), uid: AGENT_UID });
 
-  // (2) the photo: approved first, the others kept.
+  // (2) the photo: approved first, the others kept — a generated one alone (mediaWithFirst).
   const approvedUrl = approvedPhotoUrl(pick, photo, product);
   if (!approvedUrl) return { pid, outcome: "failed", why: "no approved photo" };
   const bad = websitePhotoProblem(approvedUrl);
@@ -245,7 +250,8 @@ export async function publishOne(pid, deps, { web = null } = {}) {
   }
   // The app photo follows the website's first photo (THE one write; never throws) — whenever they differ,
   // also when the list already led with the approved photo (written by an earlier pass or another writer).
-  if (product.photoUrl !== approvedUrl) {
+  // A generated photo does NOT move the app photo: the write records it in studioPhotoUrl only (aiPhoto.js).
+  if (product.photoUrl !== approvedUrl && product.studioPhotoUrl !== approvedUrl) {
     const app = await setShopifyPrimaryPhoto(pid, { product, oldPrimary: product.photoUrl || null, newPrimary: approvedUrl, fallbackOriginal: product.photoUrl || null }, primaryDeps(pid, deps));
     if (!app.ok) return { pid, outcome: "failed", why: `the app photo could not be set to the approved photo: ${app.message || app.reason || "unknown"}` };
   }

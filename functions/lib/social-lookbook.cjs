@@ -417,6 +417,9 @@ function displayNameOf(c) {
  */
 function approvedPhoto(product, node) {
   const p = product || {};
+  // The approved generated photo is kept apart from the app photo since 6 Dec 2026 (src/utils/aiPhoto.js):
+  // products/{pid}/studioPhotoUrl. The poster uses it first.
+  if (typeof p.studioPhotoUrl === "string" && p.studioPhotoUrl.trim()) return { url: String(p.studioPhotoUrl), studio: true };
   if (typeof p.photoUrl === "string" && p.photoUrl.trim()) return { url: String(p.photoUrl), studio: isGeneratedPhoto(p.photoUrl) };
   const photos = Array.isArray(node && node.photos)
     ? node.photos

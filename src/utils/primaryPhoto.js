@@ -30,6 +30,7 @@
 // Pure: no Firebase import — the browser, the functions and the Mac mini
 // scripts all run this exact code.
 import { productPhotoThumbPath, photoContentMarker } from "./productPhotoPaths.js";
+import { isAiPhotoUrl, studioPhotoPatch } from "./aiPhoto.js";
 
 export const STORAGE_BUCKET = "marathon-club.firebasestorage.app";
 export const PHOTO_HISTORY_KEY = "photoHistory";
@@ -87,7 +88,8 @@ export function photoHistoryEntries(p) {
 /**
  * The /products/{pid} child-key patch that makes `newUrl` the primary photo
  * (null = remove it), recording the replaced photo in history. null when
- * nothing would change.
+ * nothing would change. A GENERATED newUrl never moves photoUrl: the patch is
+ * { studioPhotoUrl, studioPhotoSource } only (aiPhoto.studioPhotoPatch).
  *   at        serverNowMs — the history key and photoSource stamp (required)
  *   by        who: a uid, an email, or "script:<name>"
  *   source    "edit" | "ai_studio" | "shopify_publish" | "shopify_backfill" | "new_arrivals" | "undo" | …
@@ -103,6 +105,9 @@ export function primaryPhotoPatch(pid, product, newUrl, { at, by = null, source,
   if (!PID_RE.test(String(pid ?? ""))) return null;
   if (!(Number.isFinite(at) && at > 0)) return null;
   const next = typeof newUrl === "string" && newUrl ? newUrl : null;
+  // THE ORIGINAL IS KEPT (Junid, 6 Dec 2026 — src/utils/aiPhoto.js): a generated photo never becomes the app
+  // photo. It is kept in studioPhotoUrl (website + poster) and photoUrl, its history and `extra` stay as they are.
+  if (next && isAiPhotoUrl(next)) return studioPhotoPatch(product, next, { at, source });
   const current = primaryPhotoUrl(product);
   if (next === current && !archived) return null;
   const patch = { photoUrl: next, photoSource: { from: String(source || "edit"), at }, ...extra };
