@@ -96,6 +96,7 @@ export function stableView(fz, rows, { settled = null, touched = null } = {}) {
 
 /** The bar's words, or null when nothing is held back. Pure. */
 export function barText(fresh, changed) {
+  if (fresh > 0 && changed > 0) return `${fresh} new · ${changed} updated, tap to show`;
   if (fresh > 0) return `${fresh} new, tap to show`;
   if (changed > 0) return `${changed} updated, tap to show`;
   return null;

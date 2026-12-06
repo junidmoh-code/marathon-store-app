@@ -640,7 +640,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   const touched = useRef(new Set());
   const [syncN, setSyncN] = useState(0);
   // TOTAL STOCK: one store for the rows on screen (keyed reads per product, kept a minute).
-  const totals = useMemo(() => (typeof api.stockTotals === "function" ? createTotalsStore(api.stockTotals) : null), [api]);
+  const totals = useMemo(() => (typeof api.stockTotals === "function" ? createTotalsStore(api.stockTotals, { ttlMs: 3 * 60_000 }) : null), [api]);
   const [quick, setQuick] = useState(null); // the long-pressed row
   const [viewer, setViewer] = useState(null); // the row whose photos are open
   const [find, setFind] = useState(null); // { r, loading, error, result, picking }
@@ -893,11 +893,25 @@ export default function BlackFridayScreen({ api, onExit }) {
     const u = ((under && under.review) || []).find((x) => x.pid === pid);
     return u ? { ...u, section: "under" } : null;
   };
-  const settle = (entries) => setSettled((m) => {
-    const n = new Map(m);
-    for (const e of entries) n.set(e.pid, { label: e.label, undo: e.undo || null, row: e.row, key: e.row && e.row.section === "under" ? "under" : tabRef.current });
-    return n;
-  });
+  const settle = (entries) => {
+    setSettled((m) => {
+      const n = new Map(m);
+      for (const e of entries) n.set(e.pid, { label: e.label, undo: e.undo || null, row: e.row, key: e.row && e.row.section === "under" ? "under" : tabRef.current });
+      return n;
+    });
+    // A settled row is never still ticked (a later bulk action would send it again).
+    setSelected((m) => (entries.some((e) => m.has(e.pid)) ? new Map([...m].filter(([pid]) => !entries.some((e) => e.pid === pid))) : m));
+  };
+  const settledRef = useRef(settled);
+  settledRef.current = settled;
+  // An undone row leaves its grey state once the list really shows it back where it was (a dropped, stale re-read
+  // never clears it early).
+  useEffect(() => {
+    if (!main) return;
+    const back = [...settled].filter(([pid, e]) => e.undone && (rowsOf(main, e.row && e.row.tab).some((x) => x.pid === pid) || (e.key === "under" && ((under && under.review) || []).some((x) => x.pid === pid))));
+    if (!back.length) return;
+    setSettled((m) => { const n = new Map(m); for (const [pid] of back) { n.delete(pid); touched.current.add(pid); } return n; });
+  }, [main, under, settled]); // eslint-disable-line react-hooks/exhaustive-deps
   // Undo puts each product back to exactly what it was (and refuses one that changed since). From the toast or from
   // the settled row itself; the row comes back to life in the same place once the list is re-read.
   const undoWith = (items) => async () => {
@@ -906,16 +920,19 @@ export default function BlackFridayScreen({ api, onExit }) {
     const mark = (fn) => setSettled((m) => { if (!pids.some((p) => m.has(p))) return m; const n = new Map(m); for (const p of pids) if (n.has(p)) fn(n, p); return n; });
     mark((n, p) => n.set(p, { ...n.get(p), undoing: true }));
     setBusy(true); setNote(null);
-    let refused = new Set(pids);
+    let refused = new Set(), failed = false;
     try {
       const r = await api.undo(items);
-      refused = new Set(((r && r.refused) || []).map((x) => (x && x.pid) || x));
-      if (refused.size) setNote(`${refused.size} not undone — changed since`);
-    } catch (e) { setNote(e?.message || String(e)); }
-    try { await loadFull(); if (showUnder) await loadUnder(); } finally {
-      mark((n, p) => { if (refused.has(p)) n.set(p, { ...n.get(p), undoing: false, undo: null }); else { n.delete(p); touched.current.add(p); } });
-      setBusy(false);
-    }
+      if (r && r.ok === false) { failed = true; setNote(r.refusal || "Not undone — try again"); }
+      else {
+        refused = new Set(((r && r.refused) || []).map((x) => (x && x.pid) || x));
+        if (refused.size) setNote(`${refused.size} not undone — changed since`);
+      }
+    } catch (e) { failed = true; setNote(e?.message || String(e)); }
+    // Failed: the row keeps its Undo, to try again. Refused (changed since): no Undo. Done: grey until the list
+    // shows it back (the effect above).
+    mark((n, p) => n.set(p, failed ? { ...n.get(p), undoing: false } : refused.has(p) ? { ...n.get(p), undoing: false, undo: null } : { ...n.get(p), undone: true }));
+    try { await loadFull(); if (showUnder) await loadUnder(); } finally { setBusy(false); }
   };
   const undoOne = (items, pid) => (items && items[pid] ? undoWith({ [pid]: items[pid] }) : null);
   const sigOfRow = (r) => r.sig || (r.use === "generated" ? r.genId : "current");
@@ -1165,14 +1182,14 @@ export default function BlackFridayScreen({ api, onExit }) {
   // ── multi-select ───────────────────────────────────────────────────────────
   const picked = [...selected.values()];
   const clearSel = () => { setSelected(new Map()); setSelLabel(null); setOnlySel(false); };
-  useEffect(() => { if (!selected.size && selLabel && !progress) { setSelLabel(null); setOnlySel(false); } }, [selected, selLabel, progress]);
+  useEffect(() => { if (!selected.size && !settled.size && selLabel && !progress) { setSelLabel(null); setOnlySel(false); } }, [selected, settled, selLabel, progress]);
   // A recovered selection shown on its own needs every row of the tab.
   useEffect(() => { if (onlySel && selLabel && selected.size) ensureAll(tab); }, [onlySel, selLabel, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   // A bulk action, BULK_CHUNK at a time with progress ("Approving 230/574"). Only what the server confirmed
   // leaves the selection; on any failure the rest stays selected and the card says what failed — never silent.
   // Undo gets every product's entry from every chunk.
   const bulk = async ({ ing, ed, button, call, label }) => {
-    const rows = [...selected.values()];
+    const rows = [...selected.values()].filter((r) => !settledRef.current.has(r.pid) && !r._gone);
     const total = rows.length;
     const names = new Map(rows.map((r) => [r.pid, r.name || r.pid]));
     const undo = {}, refused = [];
@@ -1237,7 +1254,12 @@ export default function BlackFridayScreen({ api, onExit }) {
     let fz = frozen.current[key];
     // The first paint came from the phone's copy: the server's first answer may still re-order it, before he
     // has touched or scrolled anything.
-    if (fz && fz.cached && d && !d.cached && !settled.size && (typeof window === "undefined" || (window.scrollY || 0) < 50)) fz = null;
+    // Decided ONCE, on the server's first answer (review, PR #1126): re-frozen only if he has not acted, ticked or
+    // scrolled yet; otherwise the order he sees stays and the changes wait behind the bar.
+    if (fz && fz.cached && d && !d.cached) {
+      if (!settled.size && !touched.current.size && !selected.size && (typeof window === "undefined" || (window.scrollY || 0) < 50)) fz = null;
+      else fz = { ...fz, cached: false };
+    }
     const v = stableView(fz, rows, { settled, touched: touched.current });
     if (!fz) v.fz.cached = !!(d && d.cached);
     frozen.current[key] = v.fz;
@@ -1246,7 +1268,8 @@ export default function BlackFridayScreen({ api, onExit }) {
   const mainView = d && !sched ? viewOf(tab, rowsOf(d, tab).map(sec("main"))) : { rows: [], fresh: 0, changed: 0 };
   const allMain = mainView.rows;
   // The recovered selection on its own: only its rows, so mistakes are easy to untick.
-  const mainRows = sched ? [] : onlySel && selLabel && selected.size ? allMain.filter((r) => selected.has(r.pid)) : allMain;
+  // (Rows he just approved from it stay on it, greyed, until he leaves the tab — review, PR #1126.)
+  const mainRows = sched ? [] : onlySel && selLabel && (selected.size || settled.size) ? allMain.filter((r) => selected.has(r.pid) || r._settled) : allMain;
   // The Approved tab comes from the main view, which already carries every under-13 approval.
   const underView = showUnder && under && tab === "review" ? viewOf("under", under.review.map(sec("under"))) : { rows: [], fresh: 0, changed: 0 };
   const underRows = underView.rows;
@@ -1282,15 +1305,8 @@ export default function BlackFridayScreen({ api, onExit }) {
           <a data-testid="house-styles-link" href="#house-styles" style={{ ...bGray, minHeight: 40, padding: "0 12px", display: "inline-flex", alignItems: "center", fontSize: 12, fontWeight: 700, color: "#fff", textDecoration: "none" }}>House Styles</a>
           <button data-testid="refresh" disabled={busy} onClick={refreshAll} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Refresh">↻</button>
         </div>
-        {/* Everything that comes and goes floats over the list (fixed) — it never pushes a row down. */}
-        {(updateReady || error || bar || pull > 0) && (
-          <div style={{ position: "fixed", left: 12, right: 12, top: "calc(env(safe-area-inset-top) + 8px)", margin: "0 auto", maxWidth: 520, zIndex: 45, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, pointerEvents: "none" }}>
-            {pull > 0 && <div data-testid="pull" style={{ background: "#232a3b", border: "1px solid rgba(255,255,255,.12)", borderRadius: 999, padding: "6px 14px", fontSize: 12, fontWeight: 700, color: pull >= 1 ? GREEN : GRAY, opacity: Math.min(1, 0.3 + pull) }}>{pull >= 1 ? "Release to refresh" : "↓ Pull to refresh"}</div>}
-            {bar && <button data-testid="new-bar" onClick={showHeld} style={{ pointerEvents: "auto", background: BLUE_L, color: "#000", border: "none", borderRadius: 999, padding: "6px 14px", fontSize: 12, fontWeight: 800, boxShadow: "0 6px 20px rgba(0,0,0,.45)", cursor: "pointer" }}>↑ {bar}</button>}
-            {updateReady && <button data-testid="update-ready" onClick={refreshForUpdate} style={{ ...bGray, pointerEvents: "auto", background: "#232a3b", padding: "6px 12px", fontSize: 12, color: BLUE_L, fontWeight: 700, boxShadow: "0 6px 20px rgba(0,0,0,.45)" }}>Update ready, tap to refresh — you come back to this exact spot</button>}
-            {error && <div data-testid="error" style={{ pointerEvents: "auto", background: "#2a1616", border: `1px solid ${RED}`, borderRadius: 10, padding: "6px 10px", color: RED, fontSize: 13 }}>{error} <button onClick={() => load({ force: true })} style={{ ...bGray, padding: "4px 8px", fontSize: 12 }}>Retry</button></div>}
-          </div>
-        )}
+        {/* Pulling: a small floating sign at the top (it takes no taps). */}
+        {pull > 0 && <div data-testid="pull" style={{ position: "fixed", left: 0, right: 0, top: "calc(env(safe-area-inset-top) + 8px)", zIndex: 45, display: "flex", justifyContent: "center", pointerEvents: "none" }}><div style={{ background: "#232a3b", border: "1px solid rgba(255,255,255,.12)", borderRadius: 999, padding: "6px 14px", fontSize: 12, fontWeight: 700, color: pull >= 1 ? GREEN : GRAY, opacity: Math.min(1, 0.3 + pull) }}>{pull >= 1 ? "Release to refresh" : "↓ Pull to refresh"}</div></div>}
         {!d && !error && <div style={{ color: GRAY }}>Loading…</div>}
         {d && (
           <>
@@ -1363,20 +1379,26 @@ export default function BlackFridayScreen({ api, onExit }) {
       <input ref={fileRef} data-testid="replace-input" type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => uploadPicked(e.target.files && e.target.files[0])} />
       {viewer && <PhotoViewer r={viewer} busy={busy} onUse={useFromViewer} onClose={() => setViewer(null)} onPlace={(id) => { viewerAt.current = id; savePlace(); }} />}
       {find && <FindOnline r={find.r} state={find} onPick={pickOnline} onClose={() => setFind(null)} />}
-      {toast && (
-        <div data-testid="toast" style={{ position: "fixed", left: 12, right: 12, bottom: `calc(${selectMode && selected.size ? BAR_H : 0}px + env(safe-area-inset-bottom) + 16px)`, margin: "0 auto", maxWidth: 520, background: "#232a3b", border: "1px solid rgba(255,255,255,.12)", borderRadius: 12, padding: "10px 12px", display: "flex", alignItems: "center", gap: 10, zIndex: 40, boxShadow: "0 6px 24px rgba(0,0,0,.4)" }}>
-          <div style={{ flex: 1, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{toast.text}</div>
-          <button data-testid="toast-undo" onClick={toast.undo} style={{ ...bGray, padding: "6px 12px", fontSize: 13, color: BLUE_L, fontWeight: 700 }}>Undo</button>
+      {/* EVERYTHING THAT COMES AND GOES floats in one stack at the bottom, over the list (fixed), above the selection
+          bar — never over the header or the tabs, never pushing a row (Junid, 6 Dec 2026). */}
+      {(bar || updateReady || error || note || toast) && (
+        <div data-testid="float-stack" style={{ position: "fixed", left: 12, right: 12, bottom: `calc(${selectMode && selected.size ? BAR_H : 0}px + env(safe-area-inset-bottom) + 16px)`, margin: "0 auto", maxWidth: 520, zIndex: 40, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6, pointerEvents: "none" }}>
+          {bar && <button data-testid="new-bar" onClick={showHeld} style={{ pointerEvents: "auto", alignSelf: "center", background: BLUE_L, color: "#000", border: "none", borderRadius: 999, padding: "6px 14px", fontSize: 12, fontWeight: 800, boxShadow: "0 6px 20px rgba(0,0,0,.45)", cursor: "pointer" }}>↑ {bar}</button>}
+          {updateReady && <button data-testid="update-ready" onClick={refreshForUpdate} style={{ ...bGray, pointerEvents: "auto", background: "#232a3b", padding: "6px 12px", fontSize: 12, color: BLUE_L, fontWeight: 700, boxShadow: "0 6px 20px rgba(0,0,0,.45)" }}>Update ready, tap to refresh — you come back to this exact spot</button>}
+          {error && <div data-testid="error" style={{ pointerEvents: "auto", background: "#2a1616", border: `1px solid ${RED}`, borderRadius: 10, padding: "6px 10px", color: RED, fontSize: 13 }}>{error} <button onClick={() => load({ force: true })} style={{ ...bGray, padding: "4px 8px", fontSize: 12 }}>Retry</button></div>}
+          {note && (
+            <div data-testid={selectMode && selected.size ? "bulk-note" : "note-box"} style={{ pointerEvents: "auto", background: "#2a2216", border: `1px solid ${AMBER}`, borderRadius: 10, padding: "8px 10px", fontSize: 12, display: "flex", gap: 8, alignItems: "flex-start", boxShadow: "0 6px 24px rgba(0,0,0,.4)" }}>
+              <div data-testid="note" style={{ flex: 1, color: AMBER, maxHeight: 96, overflowY: "auto" }}>{note}</div>
+              <button data-testid="note-close" aria-label="Close" onClick={() => setNote(null)} style={{ background: "none", border: "none", color: GRAY, fontSize: 14, padding: "0 4px", cursor: "pointer" }}>✕</button>
+            </div>
+          )}
+          {toast && (
+            <div data-testid="toast" style={{ pointerEvents: "auto", background: "#232a3b", border: "1px solid rgba(255,255,255,.12)", borderRadius: 12, padding: "10px 12px", display: "flex", alignItems: "center", gap: 10, boxShadow: "0 6px 24px rgba(0,0,0,.4)" }}>
+              <div style={{ flex: 1, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{toast.text}</div>
+              <button data-testid="toast-undo" onClick={toast.undo} style={{ ...bGray, padding: "6px 12px", fontSize: 13, color: BLUE_L, fontWeight: 700 }}>Undo</button>
+            </div>
+          )}
         </div>
-      )}
-      {note && !(selectMode && selected.size > 0) && (
-        <div data-testid="note-box" style={{ position: "fixed", left: 12, right: 12, bottom: `calc(${toast ? 64 : 0}px + env(safe-area-inset-bottom) + 16px)`, margin: "0 auto", maxWidth: 520, background: "#2a2216", border: `1px solid ${AMBER}`, borderRadius: 10, padding: "8px 10px", fontSize: 12, zIndex: 35, display: "flex", gap: 8, alignItems: "flex-start", boxShadow: "0 6px 24px rgba(0,0,0,.4)" }}>
-          <div data-testid="note" style={{ flex: 1, color: AMBER, maxHeight: 96, overflowY: "auto" }}>{note}</div>
-          <button data-testid="note-close" aria-label="Close" onClick={() => setNote(null)} style={{ background: "none", border: "none", color: GRAY, fontSize: 14, padding: "0 4px", cursor: "pointer" }}>✕</button>
-        </div>
-      )}
-      {selectMode && selected.size > 0 && note && (
-        <div data-testid="bulk-note" style={{ position: "fixed", left: 12, right: 12, bottom: `calc(${BAR_H + (toast ? 64 : 0)}px + env(safe-area-inset-bottom) + 8px)`, margin: "0 auto", maxWidth: 520, background: "#2a2216", border: `1px solid ${AMBER}`, color: AMBER, borderRadius: 10, padding: "8px 10px", fontSize: 12, zIndex: 35 }}>{note}</div>
       )}
       {selectMode && selected.size > 0 && (
         <div data-testid="select-bar" style={{ position: "fixed", left: 0, right: 0, bottom: 0, height: `calc(${BAR_H}px + env(safe-area-inset-bottom))`, boxSizing: "border-box", background: "#11151f", borderTop: "1px solid rgba(255,255,255,.1)", display: "flex", alignItems: "center", gap: 6, padding: "0 12px", paddingBottom: "env(safe-area-inset-bottom)", zIndex: 30 }}>

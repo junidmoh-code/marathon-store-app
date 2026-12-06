@@ -243,7 +243,8 @@ describe("fast open: the card", () => {
     const r = await mount(api);
     expect(byId(r, "tab-review").props["aria-pressed"]).toBe(true);
     expect(text(byId(r, "select-count"))).toBe("1 selected");
-    await act(async () => { await byId(r, "approve-big").props.onClick(); }); // loads every page of To review
+    // ↻ loads the whole list. (Approve all 30+ would approve p40 too, and an approved row leaves the selection.)
+    await act(async () => { await byId(r, "refresh").props.onClick(); });
     await flush();
     // Generate gets the product's real row (its section), not the bare placeholder.
     await act(async () => { byId(r, "bulk-generate").props.onClick(); });
