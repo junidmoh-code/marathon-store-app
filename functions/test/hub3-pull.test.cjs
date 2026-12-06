@@ -471,3 +471,14 @@ test("review: zeroSize off leaves steps 1/2/3 exactly as before", () => {
   assert.deepEqual(a.intents, b.intents);
   assert.deepEqual(a.intents.map((i) => [i.qty, i.step]), [[1, 1]]);
 });
+
+test("zero-size: a hub product node read back as an ARRAY (integer size keys) still counts as held", () => {
+  const arr = []; arr[6] = cell(1); arr[9] = cell(1); arr[10] = cell(0);
+  const p = zplan({ candidates: [zc("10", { target: 2, deficit: 2 })], stock: { hub2: { p1: arr }, hub3: { p1: { 10: cell(1) } } } });
+  assert.deepEqual(p.intents.map((i) => [i.size, i.qty, i.step]), [["10", 1, 4]]);
+});
+
+test("reservations read back as an ARRAY (integer size keys) still come off Hub 3", () => {
+  const res = []; res[10] = { o1: { locs: { hub3: 2 } } };
+  assert.equal(zplan({ candidates: [zc("10")], reservations: { p1: res } }).intents[0].qty, 1);
+});
