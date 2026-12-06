@@ -25,6 +25,17 @@
 // that line. Completed sale cells (with Undo) sit behind one line at the
 // bottom. Nothing else competes for attention.
 //
+// THE LIST DOES NOT MOVE UNDER THE FINGER (Junid, 6 Dec 2026) — PRESENTATION
+// ONLY. The order the lines are DRAWN in is frozen while the list is shown
+// (shared/useStableList.js); `pick` and every sort that decides work are
+// untouched. A line that leaves `pick` (sent, Out of Stock, or closed
+// elsewhere) stays where it was, greyed and switched off, with a short label
+// ("Sent ✓", "Out of stock ✓") — and, for a sale line, the Undo it already had
+// in "Completed today". New lines that would land above wait behind a floating
+// "N new, tap to show" bar. Leaving the Source tab (KeepAlivePanes says so)
+// drops the greyed lines. Late-loading pieces (the result line, the supply
+// panel's stepper and note, the status line) keep a fixed space.
+//
 // STOCK SEMANTICS ARE UNCHANGED per origin — only the presentation unified:
 //   • request rows: counted Central stock → transfer_out central→dest, reason
 //     `${dest}_auto_refill`; zero at Central → received into dest only, reason
@@ -38,7 +49,10 @@
 //     movementId `{seed}_{alreadySent}` with the twin-safe legacy-id dedupe.
 //     Out of Stock writes the same response record it always has.
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useStableList } from "../shared/useStableList";
+import { StableRow, NewRowsBar } from "../shared/StableRow";
+import { usePaneShown } from "../shared/KeepAlivePanes";
 import { ref, update, get, runTransaction, serverTimestamp } from "firebase/database";
 import { database, auth } from "../../firebase";
 import { useRefillRequests, useStockCells, useEngineOpen, useEngineConfig, useStockHoldConfig } from "./useStock";
@@ -282,13 +296,13 @@ function SupplyPanel({ sources, productId, size, destLabel, wantQty = 1, capFor,
           );
         })}
       </div>
-      {willNotDeduct && (
-        <div style={{ fontSize: 10, color: "rgba(255,255,255,.4)", marginBottom: 8 }}>
-          Not counted at {labelFor(pick, locationsReg)} — units will be added to {destLabel} only.
-        </div>
-      )}
-      {cap > 1 && (
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+      {/* Fixed space from the first paint (Junid, 6 Dec 2026): the counts load after the panel opens, and the
+          note / stepper appearing then would push Transfer & Fulfil down under the finger. */}
+      <div aria-hidden={!willNotDeduct} style={{ fontSize: 10, color: "rgba(255,255,255,.4)", marginBottom: 8, minHeight: 14, visibility: willNotDeduct ? "visible" : "hidden" }}>
+        {willNotDeduct ? <>Not counted at {labelFor(pick, locationsReg)} — units will be added to {destLabel} only.</> : null}
+      </div>
+      {(cap > 1 || wantQty > 1) && (
+        <div aria-hidden={!(cap > 1)} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, visibility: cap > 1 ? "visible" : "hidden" }}>
           <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontWeight: 600 }}>Quantity</span>
           <button onClick={() => setQty(q - 1)} disabled={busy}
                   style={{ width: 34, height: 34, borderRadius: 8, border: "1px solid rgba(255,255,255,.14)", background: "rgba(255,255,255,.04)", color: "#fff", fontWeight: 800, cursor: "pointer" }}>−</button>
@@ -358,7 +372,8 @@ function SizeLine({ row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfi
         </button>
       </div>
       {fulfilOpen && canAct && panel}
-      {msg && <div style={{ color: isProblemMsg(msg) ? RED : (msg === SENDING_MSG ? GRAY : GREEN), fontSize: 12, fontWeight: 600, marginTop: 8 }}>{msg}</div>}
+      {/* The result line has its own space from the first paint: "Sending…" / "✓" appearing never pushes the cards below. */}
+      <div data-line-msg style={{ color: isProblemMsg(msg) ? RED : (msg === SENDING_MSG ? GRAY : GREEN), fontSize: 12, fontWeight: 600, marginTop: 4, minHeight: 16, lineHeight: "16px" }}>{msg || null}</div>
     </div>
   );
 }
@@ -375,7 +390,7 @@ function SizeLine({ row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfi
 export default function RefillQueue({ products = [], dest = "hub2", lineFilter = null,
                                       saleRows = [], completedSale = [],
                                       onSaleResponse = null, onSaleProgress = null, onSaleUndo = null,
-                                      fulfilCtx = null }) {
+                                      fulfilCtx = null, listKey = null }) {
   const DEST_LOC = dest;
   const destLabel = HUB_LABEL[dest] || nameOf(dest);
   const { permRecord, isSuperAdmin } = usePermissions();
@@ -400,8 +415,12 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
   // Lines whose send is running in the background (see SEND IN THE BACKGROUND).
   // Seeded from the module set: a remount mid-send shows the line still locked.
   const [sending, setSending] = useState(() => new Set(linesSending));
+  // Lines whose background send ENDED WELL on this screen (display only): a sale line that then leaves says
+  // "Sent ✓" rather than "Fulfilled ✓". Set only on success; cleared when that line's Undo is tapped.
+  const acted = useRef(new Map());
   useEffect(() => {
     const onEnd = (key, resultMsg) => {
+      if (!resultMsg) acted.current.set(key, "Sent ✓");
       setSending((s) => { if (!s.has(key)) return s; const n = new Set(s); n.delete(key); return n; });
       setMsg((m) => (resultMsg ? { ...m, [key]: resultMsg } : (m[key] === SENDING_MSG ? { ...m, [key]: "Sent ✓" } : m)));
     };
@@ -878,7 +897,9 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
     <button type="button" onClick={() => hasDetail && setDetailOpen((v) => !v)}
             style={{ display: "block", width: "100%", textAlign: "left", border: "none", background: "transparent",
                      color: GRAY, fontSize: 12.5, fontFamily: FONT, padding: "4px 2px", margin: "0 0 10px",
-                     cursor: hasDetail ? "pointer" : "default", lineHeight: 1.5 }}>
+                     cursor: hasDetail ? "pointer" : "default", lineHeight: 1.5,
+                     // ONE line, always (Junid, 6 Dec 2026): a longer status must not wrap and push the list.
+                     whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
       {statusText}{hasDetail ? (detailOpen ? " ▴" : " ▾") : ""}
       {releaseErr && <span style={{ color: RED, fontWeight: 600 }}> · {releaseErr}</span>}
     </button>
@@ -957,6 +978,58 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
     return out.sort((a, b) => a.oldestMs - b.oldestMs);
   }, [pick]);
 
+  // ── THE ORDER AS DRAWN (Junid, 6 Dec 2026) — display only ──────────────────
+  // Every line, in the order the cards above would draw it, frozen while this
+  // list is on screen. Starts again when the Source tab is left (usePaneShown),
+  // the destination changes, or the SNEAKERS / CLOTHING toggle flips (listKey).
+  const paneShown = usePaneShown();
+  const drawLines = useMemo(() => cards.flatMap((c) => c.rows.map((row) => ({ row, cardKey: c.key }))), [cards]);
+  const stable = useStableList(drawLines, { getKey: (l) => l.row.rowKey, resetKey: `${DEST_LOC}|${listKey ?? ""}|${paneShown ? "shown" : "hidden"}` });
+  // Consecutive lines of one product make one card (a card's lines stay together: the frozen order was
+  // built card by card, and a merge puts a new line beside its product's others).
+  const drawCards = useMemo(() => {
+    const live = new Map(cards.map((c) => [c.key, c]));
+    const out = [];
+    for (const r of stable.rows) {
+      const last = out[out.length - 1];
+      if (last && last.key === r.item.cardKey) { last.lines.push(r); continue; }
+      out.push({ key: r.item.cardKey, lines: [r] });
+    }
+    const seen = new Map();
+    return out.map((b) => {
+      const n = (seen.get(b.key) || 0) + 1;
+      seen.set(b.key, n);
+      const c = live.get(b.key);
+      const first = b.lines[0].item.row;
+      let oldestMs = Infinity, oldestIso = null;
+      for (const l of b.lines) { const m = l.item.row.createdMs; if (Number.isFinite(m) && m < oldestMs) { oldestMs = m; oldestIso = l.item.row.createdAt; } }
+      return {
+        drawKey: n === 1 ? b.key : `${b.key}#${n}`, lines: b.lines,
+        productName: c?.productName ?? first.productName, photoUrl: c?.photoUrl ?? first.photoUrl, photo: c?.photo ?? first.photo,
+        oldestMs: c ? c.oldestMs : oldestMs, oldestIso: c ? c.oldestIso : oldestIso,
+      };
+    });
+  }, [stable.rows, cards]);
+  // A sale line that left the list: its "Completed today" record (the one with the Undo), if there is one.
+  const completedFor = (row) => (row.origin === "sale"
+    ? completedSale.find((c) => c.date === row.date && c.key === row.key && String(c.size) === String(row.size)) || null
+    : null);
+  // What a line that left the list says — read from the DATA, never from the tap (a blocked or failed tap, or an
+  // Undo, must not leave a wrong label): a request by its own record, a sale line by its Completed-today record.
+  const requestById = useMemo(() => new Map(allRequests.map((r) => [r.id, r])), [allRequests]);
+  const goneLabel = (row) => {
+    if (sending.has(row.rowKey)) return "Sending…";          // until the send has ended
+    if (row.origin === "request") {
+      const r = requestById.get(row.id);
+      if (r?.status === "fulfilled") return "Sent ✓";
+      if (r?.status === "cancelled" && r.rejectedBy) return "Out of stock ✓";
+      return null;   // withdrawn, resized, closed elsewhere: StableRow's "No longer open"
+    }
+    const c = completedFor(row);
+    if (c) return c.response === "available" ? (acted.current.get(row.rowKey) === "Sent ✓" ? "Sent ✓" : "Fulfilled ✓") : "Out of stock ✓";
+    return null;
+  };
+
   const renderSizeLine = (row) => {
     const isReq = row.origin === "request";
     const resolvedId = isReq ? row.productId : (fulfilCtx ? fulfilCtx.resolveId({ productId: row.productId, productName: row.productName }) : null);
@@ -1029,21 +1102,30 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
     );
   };
 
-  const cardEls = cards.map((card) => (
-    <div key={card.key} style={CARD}>
+  const cardEls = drawCards.map((card) => (
+    <div key={card.drawKey} style={CARD}>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <Photo url={card.photoUrl} photo={card.photo} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 700, color: "#fff", fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{card.productName}</div>
           <div style={{ fontSize: 11.5, color: GRAY, marginTop: 2 }}>
-            {card.rows.length} size{card.rows.length === 1 ? "" : "s"}
+            {card.lines.length} size{card.lines.length === 1 ? "" : "s"}
           </div>
         </div>
         {Number.isFinite(card.oldestMs) && card.oldestMs !== Infinity && (
           <AgePill elapsedMs={now - card.oldestMs} raisedIso={card.oldestIso} />
         )}
       </div>
-      {card.rows.map(renderSizeLine)}
+      {card.lines.map(({ item, key, gone }) => {
+        const row = item.row;
+        const c = gone ? completedFor(row) : null;
+        return (
+          <StableRow key={key} row={{ key, gone, done: gone ? goneLabel(row) : null }} goneText="No longer open"
+                     undo={c && onSaleUndo ? { onClick: () => { acted.current.delete(row.rowKey); onSaleUndo(c); } } : null}>
+            {renderSizeLine(row)}
+          </StableRow>
+        );
+      })}
     </div>
   ));
 
@@ -1093,6 +1175,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
 
   return (
     <div style={{ paddingBottom: 30, fontFamily: FONT }}>
+      <NewRowsBar count={stable.newCount} onShow={stable.showNew} />
       {statusLine}
       {detail}
       {!canTransfer && pick.length > 0 && (
