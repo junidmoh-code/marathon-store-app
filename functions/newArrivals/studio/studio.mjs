@@ -231,7 +231,7 @@ export async function generateOne({ item, product, genId, method = "full", provi
   await refuseEcho({ out: gen.buffer, raw: src.cutout ? null : raw, sent: orig, plate, usage: gen.usage });
   // NOT A PHOTO (S38-BOXFIX, 6 Dec 2026): bytes that are not an image, do not decode, have no sane size, or are a
   // picture of words are refused BEFORE the photo counts as made — never stored, shown, or counted as a paid photo.
-  try { await imageGuard.assertRealImage(gen.buffer, { mime: gen.mime, sharp }); }
+  try { await imageGuard.assertRealImage(gen.buffer, { mime: gen.mime, sharp, log: (m) => deps.log?.(m) }); }
   catch (e) { if (e && e.notAnImage) e.usage = gen.usage; throw e; }
 
   // ── THE PHOTO IS PAID FOR. From here nothing may lose it: every step is
@@ -452,7 +452,7 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   say({ type: "status", text: "Gemini is working…" });
   const gen = await deps.image(model, parts, imageConfig, { onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });
   await refuseEcho({ out: gen.buffer, raw: src.cutout ? null : raw, sent: orig, plate: null, usage: gen.usage });
-  await imageGuard.assertRealImage(gen.buffer, { mime: gen.mime, sharp }); // S38-BOXFIX: never a picture of words
+  await imageGuard.assertRealImage(gen.buffer, { mime: gen.mime, sharp, log: (m) => deps.log?.(m) }); // S38-BOXFIX: never words as a photo
   say({ type: "status", text: "Finishing the photo…" });
   let generated, gm = {}, headroom = null;
   try {
@@ -645,7 +645,7 @@ export async function generateOther({ item, product, genId, kind, input = "photo
   say({ type: "status", text: "Gemini is working…" });
   const gen = await deps.image(model, parts, imageConfig, { onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });
   await refuseEcho({ out: gen.buffer, raw: src.cutout ? null : raw, sent: orig, plate, usage: gen.usage });
-  await imageGuard.assertRealImage(gen.buffer, { mime: gen.mime, sharp }); // S38-BOXFIX: never a picture of words
+  await imageGuard.assertRealImage(gen.buffer, { mime: gen.mime, sharp, log: (m) => deps.log?.(m) }); // S38-BOXFIX: never words as a photo
   say({ type: "status", text: "Finishing the photo…" });
   let generated, gm = {}, headroom = null;
   try {

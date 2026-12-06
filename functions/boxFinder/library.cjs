@@ -84,12 +84,14 @@ async function resolve(db, pid, product = null) {
     read(`${LIB}/brands/${p.key}`),
     read(`box_finder/brands/${p.key}/chosen`),
   ]);
+  // Real boxes (a photo or an upload) first, in order; a drawn box only when there is no real one anywhere — so a
+  // real photo found later always wins (architect review, PR #1131).
   const real = (e) => usable(e) && e.kind !== "generated";
   const order = [
-    [own, "product"], [style, "style"],
+    [real(own) ? own : null, "product"], [real(style) ? style : null, "style"],
     [real(model) ? model : null, "model"], [real(brand) ? brand : null, "brand"],
     [usable(picked) ? { ...picked, kind: "photo" } : null, "picked"],
-    [model, "model"], [brand, "brand"],
+    [own, "product"], [style, "style"], [model, "model"], [brand, "brand"],
   ];
   for (const [e, from] of order) if (usable(e)) return { box: boxView(e, from), entry: e, product: p };
   return { box: null, entry: null, product: p };
@@ -104,7 +106,8 @@ async function put(db, path, entry) {
 
 /** Remember the box a product used (and its style code), so the next photo of it or its style is instant. */
 async function rememberFor(db, pid, product, entry) {
-  if (!usable(entry) || !product) return;
+  // A drawn box is never pinned to a product or style code (a real photo found later must reach it).
+  if (!usable(entry) || !product || entry.kind === "generated") return;
   const e = { ...entry };
   await put(db, `${LIB}/products/${pid}`, e);
   const sk = styleKey(product.styleCode);

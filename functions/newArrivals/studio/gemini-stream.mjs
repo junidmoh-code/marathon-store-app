@@ -234,7 +234,7 @@ export async function streamImage(model, parts, imageConfig, opts = {}) {
   }
   // NOT A PHOTO (S38-BOXFIX, 6 Dec 2026): bytes that are not a real image (words, an error page) are refused here —
   // never stored, never shown, never counted as a photo.
-  try { imageGuard.assertImageBytes(Buffer.from(state.image.data, "base64"), state.image.mime); }
+  try { imageGuard.assertNotText(Buffer.from(state.image.data, "base64"), state.image.mime); }
   catch (e) { e.usage = state.usage; throw e; }
   // A draft identical to the final image IS the final image, not a draft.
   const drafts = state.drafts.filter((d) => d.data && d.data !== state.image.data)

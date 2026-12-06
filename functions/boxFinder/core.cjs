@@ -144,12 +144,18 @@ async function boxFind(db, data, uid, deps = {}) {
     const t = now();
     const entry = { brand: p.brand, key: p.key, url: stored.url, thumb: stored.thumb, path: stored.path, kind: "upload", at: t, by: uid || null, pid: d.pid };
     // The product's box photo (the generators' "own box"); the one it replaces is kept on the library entry.
+    // ONE multi-path update (architect review, PR #1131): the product's box photo, its library slot, its style code's
+    // and (ticked) the brand's land together or not at all. The box photo it replaces is kept on the library entry.
     const prev = (await db.ref(`products/${d.pid}/photoBoxUrl`).once("value")).val();
-    await db.ref(`${library.LIB}/products/${d.pid}`).set({ ...entry, ...(prev ? { prevPhotoBoxUrl: prev } : {}) });
     const sk = library.styleKey(p.styleCode);
-    if (sk) await db.ref(`${library.LIB}/styles/${sk}`).set(entry);
-    await db.ref(`products/${d.pid}`).update({ photoBoxUrl: stored.url, boxPhotoUpdatedAt: t });
-    if (d.forBrand === true) await db.ref(`${library.LIB}/brands/${p.key}`).set(entry);
+    const up = {
+      [`${library.LIB}/products/${d.pid}`]: { ...entry, ...(prev ? { prevPhotoBoxUrl: prev } : {}) },
+      [`products/${d.pid}/photoBoxUrl`]: stored.url,
+      [`products/${d.pid}/boxPhotoUpdatedAt`]: t,
+    };
+    if (sk) up[`${library.LIB}/styles/${sk}`] = entry;
+    if (d.forBrand === true) up[`${library.LIB}/brands/${p.key}`] = entry; // "use for all <brand>" — who did it is kept (by)
+    await db.ref().update(up);
     return { brand: p.brand, key: p.key, known: p.known !== false, state: "found", box: library.boxView(entry, "product"), forBrand: d.forBrand === true, pid: d.pid };
   }
   if (action === "choose") {

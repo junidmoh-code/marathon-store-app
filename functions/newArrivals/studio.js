@@ -384,7 +384,7 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
   let libBox = null;
   if (!product.photoBoxUrl && style !== "concrete") {
     const e = await val(db, `box_library/products/${pid}`).catch(() => null);
-    if (e && typeof e.url === "string" && /^https:\/\//.test(e.url)) libBox = { url: e.url, key: e.key || null, brand: e.brand || null, sourceUrl: e.sourceUrl || null };
+    if (e && e.kind !== "generated" && typeof e.url === "string" && /^https:\/\//.test(e.url)) libBox = { url: e.url, key: e.key || null, brand: e.brand || null, sourceUrl: e.sourceUrl || null };
   }
   let res, ran = null;
   try {

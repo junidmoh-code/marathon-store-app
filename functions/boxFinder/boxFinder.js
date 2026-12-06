@@ -29,9 +29,10 @@ async function assertAccess(request) {
 async function storeUpload(buf, key) {
   const sharp = require("sharp");
   await imageGuard.assertRealImage(buf, { sharp });
+  const lim = { limitInputPixels: imageGuard.PIXEL_LIMIT };
   const id = `u${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
-  const full = await sharp(buf).rotate().flatten({ background: "#ffffff" }).resize(1600, 1600, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 88 }).toBuffer();
-  const thumb = await sharp(buf).rotate().flatten({ background: "#ffffff" }).resize(240, 240, { fit: "contain", background: "#ffffff" }).jpeg({ quality: 80 }).toBuffer();
+  const full = await sharp(buf, lim).rotate().flatten({ background: "#ffffff" }).resize(1600, 1600, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 88 }).toBuffer();
+  const thumb = await sharp(buf, lim).rotate().flatten({ background: "#ffffff" }).resize(240, 240, { fit: "contain", background: "#ffffff" }).jpeg({ quality: 80 }).toBuffer();
   const bucket = admin.storage().bucket(BUCKET);
   const save = async (b, dest) => {
     const token = crypto.randomUUID();

@@ -180,7 +180,7 @@ export async function openaiImage(model, parts, imageConfig, opts = {}) {
     throw err;
   }
   // NOT A PHOTO (S38-BOXFIX): refused, never stored or counted.
-  try { createRequire(import.meta.url)("../../lib/image-guard.cjs").assertImageBytes(Buffer.from(state.image.data, "base64"), state.image.mime); }
+  try { createRequire(import.meta.url)("../../lib/image-guard.cjs").assertNotText(Buffer.from(state.image.data, "base64"), state.image.mime); }
   catch (e) { e.usage = state.usage; throw e; }
   const drafts = state.drafts.filter((d) => d.data !== state.image.data).map((d) => ({ buffer: Buffer.from(d.data, "base64"), mime: d.mime }));
   return {

@@ -179,9 +179,47 @@ test("image guard: words, JSON, an error page, a tiny file are refused; a real J
 test("image guard: a rendered page of text is refused; a photo with a white background is not", async () => {
   const lines = Array.from({ length: 18 }, (_, i) => `<text x="40" y="${60 + i * 44}" font-size="30" font-family="Helvetica" fill="#111">I have confirmed that the generated visual line ${i}</text>`).join("");
   const page = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="900"><rect width="1000" height="900" fill="#fff"/>${lines}</svg>`)).png().toBuffer();
-  await assert.rejects(guard.assertRealImage(page, { mime: "image/png", sharp }), (e) => e.notAnImage && /picture of text/.test(e.message));
+  await assert.rejects(guard.assertRealImage(page, { mime: "image/png", sharp, textPage: "refuse" }), (e) => e.notAnImage && /picture of text/.test(e.message));
+  // By default the look is advisory (a paid photo is never refused on a guess): kept, flagged, logged.
+  const logs = [];
+  const kept = await guard.assertRealImage(page, { mime: "image/png", sharp, log: (m) => logs.push(m) });
+  assert.equal(kept.textLike, true); assert.equal(logs.length, 1);
+  // Architect review: a black shoe with a grey sole on a near-white plate is never refused.
+  const shoe = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="900"><rect width="1000" height="900" fill="#fafafa"/><ellipse cx="500" cy="700" rx="360" ry="40" fill="#d8d8d8"/><path d="M180 640 Q260 420 520 430 Q700 440 820 600 L830 660 L180 670 Z" fill="#111"/><rect x="170" y="650" width="670" height="40" rx="18" fill="#9a9a9a"/></svg>`)).jpeg().toBuffer();
+  const s1 = await guard.assertRealImage(shoe, { mime: "image/jpeg", sharp });
+  assert.equal(s1.type, "image/jpeg");
   // A product on white with colour (a shoe-like orange block with a gradient) passes.
   const product = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="900"><defs><linearGradient id="g"><stop offset="0" stop-color="#f36f21"/><stop offset="1" stop-color="#2050a0"/></linearGradient></defs><rect width="1000" height="900" fill="#fff"/><ellipse cx="500" cy="450" rx="380" ry="200" fill="url(#g)"/></svg>`)).png().toBuffer();
   const ok = await guard.assertRealImage(product, { mime: "image/png", sharp });
   assert.equal(ok.type, "image/png");
+});
+
+test("image guard, streaming layer: words or a non-image type are refused; image bytes pass without a decode", () => {
+  const words = Buffer.from("**Verifying Instruction Compliance** I've confirmed that the generated visual is right.");
+  assert.throws(() => guard.assertNotText(words, "image/png"), (e) => e.notAnImage && e.refusal);
+  assert.throws(() => guard.assertNotText(Buffer.alloc(10, 1), "text/plain"), (e) => e.notAnImage);
+  assert.doesNotThrow(() => guard.assertNotText(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]), "image/png"));
+  assert.doesNotThrow(() => guard.assertNotText(Buffer.from("BBB", "base64"), "image/png"));
+});
+
+test("architect review: a drawn box is never pinned to a product or style code; a real photo found later wins", async () => {
+  const db = world();
+  await db.ref("box_library/brands/john-richmond").set(entry("jr-gen", "generated"));
+  await core.boxFind(db, { action: "use", pid: "jr" }, "junid", { now: () => NOW });
+  assert.equal(readAt(db.state.root, "box_library/products/jr"), null);
+  assert.equal(readAt(db.state.root, "box_library/styles/jr-1001"), null);
+  // Even a drawn box already in a product slot loses to a real brand photo.
+  await db.ref("box_library/products/jr").set(entry("jr-gen2", "generated"));
+  await db.ref("box_library/brands/john-richmond").set(entry("jr-real"));
+  const r = await library.resolve(db, "jr");
+  assert.equal(r.box.url, url("jr-real")); assert.equal(r.box.from, "brand");
+});
+
+test("architect review: upload writes the product, style and brand slots in one update", async () => {
+  const db = world();
+  const stored = { url: url("up"), thumb: url("up_t"), path: "box_library/john-richmond/up.jpg" };
+  await core.boxFind(db, { action: "upload", pid: "jr", data: Buffer.alloc(2000, 7).toString("base64"), forBrand: true }, "staff1", { now: () => NOW, storeUpload: async () => stored });
+  for (const p of ["box_library/products/jr", "box_library/styles/jr-1001", "box_library/brands/john-richmond"]) assert.equal(readAt(db.state.root, p).url, stored.url, p);
+  assert.equal(readAt(db.state.root, "products/jr/photoBoxUrl"), stored.url);
+  assert.equal(readAt(db.state.root, "box_library/brands/john-richmond").by, "staff1");
 });

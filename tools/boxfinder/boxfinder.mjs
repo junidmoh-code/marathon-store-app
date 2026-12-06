@@ -21,7 +21,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { searchBoxImages, searchLogoImages, lookAtSheet, ENGINE_NAME, WORK_DIR } from "./engines.mjs";
+import { searchBoxImages, searchLogoImages, lookAtSheet, safeBrand, ENGINE_NAME, WORK_DIR } from "./engines.mjs";
 import { renderBox } from "./generator.mjs";
 import https from "node:https";
 
@@ -196,10 +196,15 @@ export async function findBoxes(brand, key, modelLabel = null) {
 // ── the brand box library (S38-BOXFIX) ──────────────────────────────────────
 const KIND_RANK = { upload: 3, photo: 2, generated: 1 };
 const usable = (e) => !!(e && typeof e.url === "string" && /^https:\/\//.test(e.url));
-/** Put a box into a library slot unless a better one is there (never a generated box over a real one). */
+/**
+ * Put a box into a library slot. The Mac mini only ever FILLS a slot that is empty or holds a drawn box (a real photo
+ * replaces a drawn one; a drawn one replaces a drawn one) — never a real photo, an upload or Junid's pick
+ * (architect review, PR #1131: a model search or "Search again" must not replace the brand's box).
+ */
 export async function libraryPut(p, entry) {
   let wrote = false;
   await db.ref(p).transaction((cur) => {
+    if (usable(cur) && cur.kind !== "generated") { wrote = false; return undefined; }
     if (usable(cur) && (KIND_RANK[entry.kind] || 0) < (KIND_RANK[cur.kind] || 0)) { wrote = false; return undefined; }
     wrote = true; return entry;
   });
@@ -214,7 +219,7 @@ export function bestBranded(candidates) {
 async function runBrand(key, job) {
   const brand = (job && job.brand) || brands.brandName(key) || key;
   const model = job && job.model && /^[a-z0-9-]{1,30}$/.test(job.model) ? job.model : null;
-  const modelLabel = model ? String(job.modelLabel || model).slice(0, 30) : null;
+  const modelLabel = model ? safeBrand(job.modelLabel || model).slice(0, 30) || null : null;
   const ref = db.ref(`${ROOT}/brands/${key}`);
   log(`[${key}] searching for the ${brand}${modelLabel ? ` ${modelLabel}` : ""} box…`);
   let saved = false;
@@ -227,8 +232,10 @@ async function runBrand(key, job) {
     const best = bestBranded(candidates);
     if (best) {
       const entry = { brand, key, url: best.url, thumb: best.thumb, path: best.path, sourceUrl: best.sourceUrl || null, ...(best.pageUrl ? { pageUrl: best.pageUrl } : {}), kind: "photo", at: Date.now(), engine: "web" };
-      if (model) await libraryPut(`${LIB}/models/${key}__${model}`, { ...entry, model });
-      saved = await libraryPut(`${LIB}/brands/${key}`, entry);
+      if (model) saved = await libraryPut(`${LIB}/models/${key}__${model}`, { ...entry, model });
+      // A model's photo is the brand's box only while the brand has none (libraryPut never replaces a real one).
+      const brandSaved = await libraryPut(`${LIB}/brands/${key}`, entry);
+      saved = saved || brandSaved;
       log(`[${key}] library: ${saved ? "saved" : "kept the box already there"} (${best.sourceUrl})`);
     } else log(`[${key}] no clean photo of the ${brand} box itself — the generator draws one`);
   } catch (e) {

@@ -129,12 +129,13 @@ export default function FindBox({ r, api, onGenerate = null, offer = null, disab
   // Poll until the library answers (state "found") or the search ends — never longer than `limit`.
   const wait = (key, began, limit, kind) => {
     clearTimeout(poll.current);
+    const tap = taps.current;
     poll.current = setTimeout(async () => {
-      if (!live.current) return;
+      if (!live.current || taps.current !== tap) return;
       const late = Date.now() - began >= limit;
       try {
         const v = await api.boxFind({ action: "status", key, pid: r.pid });
-        if (!live.current) return;
+        if (!live.current || taps.current !== tap) return;
         const settled = v.state === "found" || (kind === "find" && v.state !== "finding");
         if (settled || late) { show(kind === "generate" && v.state !== "found" ? { ...v, state: "none" } : v); stopWaiting(late && !settled); return; }
         show(kind === "generate" ? { ...v, state: "generating" } : v);
@@ -143,6 +144,7 @@ export default function FindBox({ r, api, onGenerate = null, offer = null, disab
     }, FIND_POLL_MS);
   };
   const find = async (again = false) => {
+    clearTimeout(poll.current);
     setOpen(true); setError(null); setTimedOut(false); setUsed(false); setWaiting("find");
     const began = Date.now();
     const tap = ++taps.current;
@@ -159,9 +161,12 @@ export default function FindBox({ r, api, onGenerate = null, offer = null, disab
     } catch (e) { answered = true; clearTimeout(guard); if (live.current && taps.current === tap) { setError(errText(e)); stopWaiting(false); } }
   };
   const generateBox = async () => {
+    clearTimeout(poll.current);
+    const tap = ++taps.current;
     setError(null); setTimedOut(false); setWaiting("generate");
     try {
       const v = await api.boxFind({ action: "generate", pid: r.pid });
+      if (!live.current || taps.current !== tap) return;
       show(v);
       wait(v.key, Date.now(), GEN_WAIT_MS, "generate");
     } catch (e) { if (live.current) { setError(errText(e)); stopWaiting(false); } }
@@ -201,7 +206,7 @@ export default function FindBox({ r, api, onGenerate = null, offer = null, disab
           Generate with the {offer.brand} box
         </button>
       )}
-      <button type="button" data-testid={`findbox-${r.pid}`} disabled={disabled} onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); if (open) { setOpen(false); stopWaiting(false); } else find(false); }}
+      <button type="button" data-testid={`findbox-${r.pid}`} disabled={disabled} onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); if (open) { taps.current += 1; setOpen(false); stopWaiting(false); } else find(false); }}
         style={style || small}>{open ? "Close box" : "Find box"}</button>
       {open && ((p) => (panelTarget ? createPortal(p, panelTarget) : p))(
         <div data-testid={`findbox-panel-${r.pid}`} onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); }} style={{ flexBasis: "100%", marginTop: 4, padding: 8, borderRadius: 10, background: "rgba(255,255,255,.05)" }}>

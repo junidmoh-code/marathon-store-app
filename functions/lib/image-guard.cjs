@@ -50,6 +50,17 @@ function assertImageBytes(buf, mime = null) {
 }
 
 /**
+ * The light check for the streaming layer (no decode; the full check runs where the photo is finished): refused when
+ * the declared type is not an image, or when the bytes are plainly words (text, JSON, HTML) with no image signature.
+ * Pure.
+ */
+function assertNotText(buf, mime = null) {
+  if (!Buffer.isBuffer(buf) || !buf.length) throw refusal("no bytes");
+  if (mime && !/^image\//i.test(String(mime))) throw refusal(`declared as ${String(mime).slice(0, 40)}`);
+  if (buf.length >= 32 && !sniff(buf) && looksLikeText(buf)) throw refusal("it is text");
+}
+
+/**
  * Text rendered as an image: from a small grey copy — the share of pixels at the most common level, the share far
  * from it (ink), and how much colour there is. A page of words: ≥ 55% one flat level, ink 3–35%, and no colour at
  * all. A photo of a shoe on a plate is never like that. Pure on the stats.
@@ -84,19 +95,29 @@ function pageStats(data, channels = 3) {
  * The whole check, with a decode (sharp is passed in, so the pure parts test without it).
  * → { type, width, height } or throws a refusal.
  */
-async function assertRealImage(buf, { mime = null, sharp } = {}) {
+const PIXEL_LIMIT = 50e6; // a decode never reads more (a crafted file declaring a huge size is refused, not decoded)
+
+async function assertRealImage(buf, { mime = null, sharp, textPage = "log", log = null } = {}) {
   const type = assertImageBytes(buf, mime);
   if (!sharp) return { type, width: null, height: null };
   let meta;
-  try { meta = await sharp(buf).metadata(); } catch { throw refusal("it does not decode"); }
+  try { meta = await sharp(buf, { limitInputPixels: PIXEL_LIMIT }).metadata(); } catch { throw refusal("it does not decode"); }
   if (!meta || !meta.width || !meta.height) throw refusal("it does not decode");
   if (Math.min(meta.width, meta.height) < MIN_SIDE) throw refusal(`only ${meta.width}x${meta.height}`);
   if (Math.max(meta.width, meta.height) > MAX_SIDE) throw refusal(`${meta.width}x${meta.height} is not a sane size`);
+  if (meta.width * meta.height > PIXEL_LIMIT) throw refusal(`${meta.width}x${meta.height} is not a sane size`);
+  // THE TEXT-PAGE LOOK is ADVISORY by default (architect review, PR #1131): a black-and-white shoe on a near-white
+  // plate can look like a page of text to these stats, and refusing a paid photo on a guess wastes it. It is logged
+  // (and returned as textLike); only a caller that asks for textPage: "refuse" refuses on it. The hard checks —
+  // bytes, declared type, decode, size — always refuse.
+  let textLike = false;
   try {
-    const { data, info } = await sharp(buf).rotate().flatten({ background: "#ffffff" }).resize(96, 96, { fit: "fill" }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    if (textPageVerdict(pageStats(data, info.channels))) throw refusal("it is a picture of text");
-  } catch (e) { if (e && e.notAnImage) throw e; throw refusal("it does not decode"); }
-  return { type, width: meta.width, height: meta.height };
+    const { data, info } = await sharp(buf, { limitInputPixels: PIXEL_LIMIT }).rotate().flatten({ background: "#ffffff" }).resize(96, 96, { fit: "fill" }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    textLike = textPageVerdict(pageStats(data, info.channels));
+  } catch { throw refusal("it does not decode"); }
+  if (textLike && textPage === "refuse") throw refusal("it is a picture of text");
+  if (textLike && log) { try { log("the image looks like a page of text (kept — advisory check)"); } catch { /* never costs the photo */ } }
+  return { type, width: meta.width, height: meta.height, textLike };
 }
 
-module.exports = { sniff, looksLikeText, assertImageBytes, assertRealImage, textPageVerdict, pageStats, MIN_BYTES, MIN_SIDE };
+module.exports = { sniff, looksLikeText, assertNotText, assertImageBytes, assertRealImage, textPageVerdict, pageStats, MIN_BYTES, MIN_SIDE, PIXEL_LIMIT };
