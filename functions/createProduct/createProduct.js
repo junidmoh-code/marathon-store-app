@@ -83,9 +83,20 @@ async function takeKey(db, payload, uid, now, attempt) {
 }
 
 async function handleCreateProduct(request, deps) {
+  const caller = await assertMayAddProducts(request, deps.db);
+  return createProductAs(caller, request.data, deps);
+}
+
+// The same save for a caller this code has already vouched for: a trusted
+// server-side process (Jamie's stock-in from Junid's own WhatsApp line,
+// functions/lib/jamie-stockin.cjs) that has no Firebase sign-in. The caller's
+// uid ("system:…") is stamped exactly where a person's would be. Never
+// reachable from the callable: only handleCreateProduct above is exported to
+// the client, and it always runs assertMayAddProducts first.
+async function createProductAs(caller, data, deps) {
   const { db } = deps;
-  const caller = await assertMayAddProducts(request, db);
-  const cleaned = core.cleanCreatePayload(request.data);
+  if (!caller || typeof caller.uid !== "string" || !caller.uid) throw new HttpsError("unauthenticated", "No caller.");
+  const cleaned = core.cleanCreatePayload(data);
   if (!cleaned.ok) throw new HttpsError(cleaned.code, cleaned.message);
   let payload = cleaned.payload;
   const now = deps.now();
@@ -233,3 +244,4 @@ exports.createProduct = onCall(
   }),
 );
 exports._handleCreateProduct = handleCreateProduct;
+exports.createProductAs = createProductAs;

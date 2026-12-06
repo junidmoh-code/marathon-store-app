@@ -77,7 +77,10 @@ const networkRegistry = require("./network-registry.cjs");
 // took the same unit again gives back exactly what it took (online_reserve_net, +qty at `to`). One cell each; the
 // cell says "adjustment" (cellLastType). The credits are exact arithmetic (no negative-base clamp): they undo a
 // debit this module or the pack wrote, like web_found.
-const ADMITTED_TYPES = new Set(["transfer_in", "transfer_out", "adjustment", "refusal_writeoff", "return", "web_not_found", "web_found", "online_reserve", "online_reserve_return", "online_reserve_net"]);
+// received (Junid, 6 Dec 2026 — jamie-stockin.cjs): new stock Junid sends to Jamie on his own WhatsApp line arrives
+// through a proper stock-in record, never an edited count: the client's `received +to`, one cell, with the same
+// negative-base clamp as the client writer (an arrival at a real shelf). It must say why (reason required).
+const ADMITTED_TYPES = new Set(["received", "transfer_in", "transfer_out", "adjustment", "refusal_writeoff", "return", "web_not_found", "web_found", "online_reserve", "online_reserve_return", "online_reserve_net"]);
 
 const emptyLink = (link) => ({ orderId: null, transferId: null, refillId: null, saleId: null, deviceId: null, ...(link || {}) });
 const read = async (db, path) => (await db.ref(path).once("value")).val();
@@ -124,6 +127,8 @@ function cellDeltas(m) {
     case "online_reserve_net": return m.to && !m.from ? [{ loc: m.to, delta: +qty }] : null;
     // A return credits the shelf it lands on and nothing else (the client's `return +to`).
     case "return": return m.to && !m.from ? [{ loc: m.to, delta: +qty }] : null;
+    // A stock-in credits the shelf it arrives at and nothing else (the client's `received +to`).
+    case "received": return m.to && !m.from ? [{ loc: m.to, delta: +qty }] : null;
     default: return null;
   }
 }
@@ -144,6 +149,7 @@ async function applyMovementAdmin(db, movement, { nowIso, network: trustNetwork 
   if (movement.type === "adjustment" && !(movement.reason && String(movement.reason).trim())) return { ok: false, reason: "adjustment_requires_reason" };
   // A server-written return says why it came back (Junid: never "no reason").
   if (movement.type === "return" && !(movement.reason && String(movement.reason).trim())) return { ok: false, reason: "return_requires_reason" };
+  if (movement.type === "received" && !(movement.reason && String(movement.reason).trim())) return { ok: false, reason: "received_requires_reason" };
   if (/[.#$/\[\]\s]/.test(String(movement.movementId))) return { ok: false, reason: "movement_id_unsafe" };
   const deltas = cellDeltas(movement);
   if (!deltas) return { ok: false, reason: "missing_location" };
