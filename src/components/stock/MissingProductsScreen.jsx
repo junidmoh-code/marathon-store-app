@@ -22,10 +22,26 @@
 // NO SHAKE, by construction:
 //   • every availability question is answered in the data layer, before the
 //     card exists — there is no "checking…" state on a card and no panel;
-//   • the order of a list is frozen while the screen is open (new rows join at
-//     the end; nothing visible is re-sorted);
-//   • a solved card stays exactly where it is until its write has landed, then
-//     its slot closes in ONE transition and the cards below move up once;
+//   • the order of a list is frozen while the screen is open (nothing visible
+//     is re-sorted);
+//
+// NOTHING MOVES UNDER HIS FINGER (Junid, 6 Dec 2026 — he kept tapping cards he
+// did not mean to because the screen moved):
+//   • a card acted on (sent, hidden, moved to the other division) is NOT
+//     removed: it stays in its slot, greyed, with a short done label ("Sent ✓",
+//     "Hidden ✓") and an Undo on the card — the same Undo the toast offers. It
+//     is dropped only when he leaves the tab (Marathon/Concrete,
+//     Sneakers/Clothing, the hidden or not-listed view, the screen) or
+//     refreshes the list. A card whose product left the data by itself stays
+//     greyed the same way ("Off the list") until then;
+//   • a live database update never inserts or reorders a card: rows never seen
+//     before are queued, and a small bar laid over the top of the list (it
+//     pushes nothing) says "N new, tap to show". The tap merges them into
+//     their places, drops the cards that left the data, and keeps the card he
+//     was looking at where it was on the screen;
+//   • the photo and the button rows are fixed boxes from first paint
+//     (MissingRow.jsx); a list still being worked out is skeletons of the
+//     same height;
 //   • the confirmation is a toast fixed over the bottom of the screen (Undo for
 //     a few seconds). It overlays; it pushes nothing.
 //
@@ -37,7 +53,7 @@
 //
 // READS: the nodes the screen always subscribed to, through the same shared,
 // mirror-backed hooks (one listener per path for the whole app). Nothing new.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BG, FONT, GRAY, GREEN, RED, AMBER, BLUE_L } from "./ui";
 import { useStockCells, useStockTargetsState, useHiddenMissingProducts, usePathState, useStockHeld, useEngineConfigState } from "./useStock";
 import { useMySections } from "../../utils/useMySections";
@@ -46,7 +62,7 @@ import { hubIds, storeIds, centralId, nameOf } from "./sectionRouting";
 import { computeMissingProducts, concreteSection } from "./missingProductsCore";
 import { computeMissingFootwear } from "./missingFootwearCore";
 import { partitionQueued } from "./missingScreenCore";
-import { openingOrder, openRequestsByProduct, openLocationsByProduct, isSeat, decideProductRow, decideSneakerRow, createFrozenOrder, freezeOrder, tapProblem, shopOwners, pickNext } from "./missingListCore";
+import { openingOrder, openRequestsByProduct, openLocationsByProduct, isSeat, decideProductRow, decideSneakerRow, createFrozenOrder, freezeOrder, pendingOf, mergePending, tapProblem, shopOwners, pickNext } from "./missingListCore";
 import { strandedAtCentral, openRequestPids, notListedRows } from "./notListedCore";
 import NotListed, { NotListedLine } from "./NotListed";
 import { useSlicedRows } from "./useSlicedRows";
@@ -64,7 +80,7 @@ import { unhideUpdate } from "./hiddenProductsCore";
 import { usePermissions } from "../PermissionsContext";
 import HiddenProducts, { HoldSpot } from "./HiddenProducts";
 import { PhotoLightbox } from "./healthWidgets";
-import MissingRow, { Slot, SkeletonRow, CARD_H, CARD_GAP, LEAVE_MS } from "./MissingRow";
+import MissingRow, { Slot, SkeletonRow, CARD_H, CARD_GAP } from "./MissingRow";
 import { searchTerms, matchesSearch } from "./missingSearch";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { stockSizeKey } from "../../utils/sizeKey";
@@ -87,6 +103,22 @@ const NOOP = () => {};
 const SHORT = { "marathon-pine": "Pine" };
 
 const bucketId = (section, kind) => `${section}:${kind}`;
+
+// KEEPING THE SCROLL POSITION when the list is refreshed: the first card at
+// least partly visible below the sticky header (one that survives the
+// refresh) is noted with its top, and after the refresh the page is scrolled
+// by however far that card moved — so it stays exactly where it was.
+const slotEls = () => (typeof document !== "undefined" && document.querySelectorAll ? [...document.querySelectorAll("[data-slot]")] : []);
+const slotEl = (key) => slotEls().find((el) => el.getAttribute("data-slot") === key) || null;
+function topCardOnScreen(header, survives) {
+  const top = header && header.getBoundingClientRect ? header.getBoundingClientRect().bottom : 0;
+  for (const el of slotEls()) {
+    const r = el.getBoundingClientRect();
+    const key = el.getAttribute("data-slot");
+    if (r.bottom > top && survives(key)) return { key, top: r.top };
+  }
+  return null;
+}
 
 // Which division's list this is: "concrete" for the Concrete division's
 // section, "marathon" for every other (divisionMark.js).
@@ -409,6 +441,12 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
 
   // ── OFF THE LIST FOR THIS VISIT: solved here, or hidden here ───────────────
   const [gone, setGone] = useState({});       // row key → true
+  // WHAT IS DRAWN FOR A CARD ACTED ON (Junid, 6 Dec 2026): row key →
+  // { label, undo, busy }. The card stays in its slot, greyed, with `label`
+  // and (when `undo`) an Undo on the card. Cleared when the tab is left or the
+  // list refreshed — never by the data. (`gone` above keeps it off the counts
+  // until the data agrees; the two are separate on purpose.)
+  const [done, setDone] = useState({});
   const [busy, setBusy] = useState({});       // row key → true while its Solve is written
   // WHAT IS CHOSEN ON EACH CARD (row key → location ids, in tap order). Lives
   // and dies with this screen: leaving it clears every choice.
@@ -485,27 +523,75 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     return () => setUpdateBusy("missing-products", false);
   }, [writing]);
 
-  // ── THE FROZEN ORDER, AND THE ONE MOVEMENT (a card leaving) ────────────────
+  // ── THE FROZEN ORDER — AND NO MOVEMENT AT ALL (Junid, 6 Dec 2026) ──────────
+  // missingListCore.freezeOrder: the first fold opens the list; after that a
+  // row never seen before is queued (fz.pending) behind the "N new" bar, and a
+  // row that leaves the data keeps its slot. Only the bar's tap, or leaving
+  // the tab and coming back, changes which slots there are (mergePending).
   const frozen = useRef({});
   const [, repaint] = useState(0);
-  const fz = (frozen.current[active] ||= { ...createFrozenOrder(), last: new Map(), shown: null, leaving: new Map() });
+  const fz = (frozen.current[active] ||= { ...createFrozenOrder(), last: new Map(), stale: false });
   // Is this list actually drawn right now? (Not while its rows are still being
-  // worked out, and not behind the hidden tab.)
+  // worked out, and not behind the hidden / not-listed views.)
   const onScreen = view === "list" && section != null && !!sliced.complete[active];
   const listed = onScreen ? listedOf(active) : [];
   const listedBy = new Map(listed.map((r) => [r.key, r]));
   latestRows.current = listedBy;   // the rows as drawn, for Solve's second look
-  const before = new Set(fz.seen);
-  freezeOrder(fz, listed.map((r) => r.key));
+  // LEAVING A TAB drops its settled cards: the list it leaves is merged the
+  // next time it is drawn (fz.stale), and every done mark is forgotten
+  // (the effect below). Leaving the screen unmounts all of it.
+  const shownBucket = onScreen ? active : null;
+  const lastShown = useRef(null);
+  if (lastShown.current !== shownBucket) {
+    if (lastShown.current != null && frozen.current[lastShown.current]) frozen.current[lastShown.current].stale = true;
+    lastShown.current = shownBucket;
+  }
+  useEffect(() => { setDone((d) => (Object.keys(d).length ? {} : d)); }, [shownBucket]);
+  if (onScreen) {
+    const keys = listed.map((r) => r.key);
+    freezeOrder(fz, keys);
+    // Back on a tab that was left: it opens as the data has it now — the
+    // queued rows in their places, the ones that left the data gone.
+    if (fz.stale) { fz.stale = false; mergePending(fz, keys, (k) => !!busy[k]); }
+  }
   for (const r of listed) fz.last.set(r.key, r);
-  if (fz.shown) for (const k of fz.shown) if (!listedBy.has(k) && !fz.leaving.has(k)) fz.leaving.set(k, null);
-  for (const k of [...fz.leaving.keys()]) if (listedBy.has(k)) { clearTimeout(fz.leaving.get(k)); fz.leaving.delete(k); }
-  const inOrder = fz.order.filter((k) => listedBy.has(k) || fz.leaving.has(k)).map((k) => ({
-    key: k, row: listedBy.get(k) || fz.last.get(k), leaving: !listedBy.has(k),
-    // put back by Undo (seen before, not on screen a moment ago): its slot opens
-    entering: !!fz.shown && before.has(k) && listedBy.has(k) && !fz.shown.has(k),
-  }));
-  const display = inOrder;
+  // Every slot of the frozen list, in order: live (on the list now), settled
+  // (acted on here — greyed, with its label and Undo) or off (it left the data
+  // by itself — greyed, "Off the list"). A card whose write is in flight is
+  // live whatever the feed says meanwhile.
+  const display = onScreen ? fz.order.map((k) => {
+    const row = listedBy.get(k) || fz.last.get(k);
+    const d = done[k];
+    const state = d ? "settled" : listedBy.has(k) || busy[k] ? "live" : "off";
+    return { key: k, row, state, label: d ? d.label : state === "off" ? "Off the list" : null, undo: d?.undo || null, undoBusy: !!d?.busy };
+  }).filter((d) => d.row) : [];
+  const queuedN = onScreen ? pendingOf(fz, listedBy).length : 0;
+  const offN = display.reduce((t, d) => t + (d.state === "off" ? 1 : 0), 0);
+  // THE TAP ON THE BAR — a refresh of this list: the queued rows take their
+  // places, the cards that left the data go, and the settled cards go too. The
+  // card at the top of the screen stays where it was (anchor, below).
+  const anchor = useRef(null);
+  const stickyRef = useRef(null);
+  const act = useRef({});
+  act.current.refresh = () => {
+    if (!onScreen) return;
+    const keys = listed.map((r) => r.key);
+    const keep = (k) => listedBy.has(k) || !!busy[k];
+    anchor.current = topCardOnScreen(stickyRef.current, keep);
+    mergePending(fz, keys, (k) => !!busy[k]);
+    setDone({});
+    repaint((n) => n + 1);
+  };
+  useLayoutEffect(() => {
+    const a = anchor.current;
+    if (!a) return;
+    anchor.current = null;
+    const el = slotEl(a.key);
+    if (el && typeof window !== "undefined" && typeof window.scrollBy === "function") {
+      const dy = el.getBoundingClientRect().top - a.top;
+      if (dy) window.scrollBy(0, dy);
+    }
+  });
   // What is drawn: the frozen list, narrowed by the search (no reads — the
   // rows and product records are the ones already on screen).
   const terms = searchTerms(query);
@@ -521,24 +607,6 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   const [nlLimit, setNlLimit] = useState(200);
   const [nlBusy, setNlBusy] = useState({});
   const nlInFlight = useRef(new Set());
-  useEffect(() => {
-    // A list that is not drawn has nothing "shown": when it comes back, its
-    // cards are simply there — none of them enters or leaves.
-    if (!onScreen) { for (const t of fz.leaving.values()) clearTimeout(t); fz.leaving.clear(); fz.shown = null; return; }
-    fz.shown = new Set(listedBy.keys());
-    for (const [k, t] of fz.leaving) {
-      if (t) continue;
-      fz.leaving.set(k, setTimeout(() => { fz.leaving.delete(k); repaint((n) => n + 1); }, LEAVE_MS + 60));
-    }
-  });
-  // A list that was off screen starts clean: nothing "leaves" on arrival.
-  const lastActive = useRef(active);
-  if (lastActive.current !== active) {
-    const prev = frozen.current[lastActive.current];
-    if (prev) { for (const t of prev.leaving.values()) clearTimeout(t); prev.leaving.clear(); prev.shown = null; }
-    lastActive.current = active;
-  }
-  useEffect(() => () => { for (const f of Object.values(frozen.current)) for (const t of f.leaving.values()) clearTimeout(t); }, []);
 
   const [shownN, setShownN] = useState({});
   const limit = shownN[active] || PAGE;
@@ -551,7 +619,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   }, [active, shown.length > limit]);
 
   // ── THE TOAST ──────────────────────────────────────────────────────────────
-  const [toast, setToast] = useState(null);   // { id, ok, text, undo }
+  const [toast, setToast] = useState(null);   // { id, ok, text, undo, key }
   const toastTimer = useRef(null);
   const say = useCallback((t) => {
     clearTimeout(toastTimer.current);
@@ -560,7 +628,38 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     toastTimer.current = setTimeout(() => setToast((cur) => (cur && cur.id === id ? null : cur)), TOAST_MS);
   }, []);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
-  const back = (key) => setGone((g) => { const n = { ...g }; delete n[key]; return n; });
+  // Undone: off neither the counts nor the screen — the card is live again in
+  // the slot it never left.
+  const back = (key) => {
+    setGone((g) => { const n = { ...g }; delete n[key]; return n; });
+    setDone((d) => { if (!d[key]) return d; const n = { ...d }; delete n[key]; return n; });
+  };
+  // ACTED ON: the card stays where it is, greyed, with `label` and the same
+  // Undo the toast offers (Junid, 6 Dec 2026).
+  const settle = (row, label, undo) => {
+    setGone((g) => ({ ...g, [row.key]: true }));
+    // (a write that lands after its tab was left settles nothing on screen)
+    if (lastShown.current === bucketId(row.section, row.kind)) setDone((d) => ({ ...d, [row.key]: { label, undo: undo || null, busy: false } }));
+    setPicks((m) => { if (!m[row.key]) return m; const n = { ...m }; delete n[row.key]; return n; });
+  };
+  const patchDone = (key, patch) => { if (key) setDone((d) => (d[key] ? { ...d, [key]: { ...d[key], ...patch } } : d)); };
+  // An Undo that did not go through: the card keeps an Undo only where the toast
+  // does (a retry), and loses it on a refusal.
+  const undoFailed = (key, text, retry = null) => {
+    patchDone(key, { undo: retry });
+    say({ ok: false, text, ...(retry ? { undo: retry, key } : {}) });
+  };
+  // ONE UNDO, from the toast or from the card: the same function either way.
+  const runUndo = (key, u) => {
+    if (!u) return;
+    setToast(null); clearTimeout(toastTimer.current);
+    setUndoing((n) => n + 1);
+    patchDone(key, { busy: true });
+    Promise.resolve().then(u)
+      .catch((e) => undoFailed(key, `Not undone — ${e?.message || "error"}`))
+      .finally(() => { setUndoing((n) => n - 1); patchDone(key, { busy: false }); });
+  };
+  const onCardUndo = useCallback((row) => act.current.cardUndo(row), []);
 
   // ── CHOOSE, THEN SOLVE (Junid, 22 Nov 2026) ────────────────────────────────
   // A location tap only CHOOSES: it writes nothing. Where the locations are one
@@ -579,7 +678,6 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     const left = p.filter(ok);
     return left.length ? left : NO_PICK;
   };
-  const act = useRef({});
   act.current.pick = (row, dest) => {
     if (!canAct || gone[row.key] || inFlight.current.has(row.pid) || !row.dests.some((x) => x.id === dest)) return;
     setPicks((m) => ({ ...m, [row.key]: pickNext(chosen(row), dest, { exclusive: exclusiveFor(row) }) }));
@@ -587,7 +685,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   act.current.solve = async (row) => {
     // ONE SOLVE PER PRODUCT AT A TIME, across both divisions: a Hub 1 and a
     // Hub 3 solve of the same shoe must not both plan from the same free stock.
-    if (inFlight.current.has(row.pid) || !canAct || gone[row.key]) return;   // (a leaving card takes no second Solve)
+    if (inFlight.current.has(row.pid) || !canAct || gone[row.key]) return;   // (a settled card takes no second Solve)
     const sel = chosen(row);
     if (!sel.length) return;                                   // nothing chosen: nothing happens
     const c = ctx.current;
@@ -713,31 +811,29 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     inFlight.current.delete(row.pid);
     setBusy((b) => { const n = { ...b }; delete n[row.key]; return n; });
     if (!res || !res.ok) { say({ ok: false, text: res?.msg || "Nothing was sent." }); return; }   // the card stays put, choice kept
-    setGone((g) => ({ ...g, [row.key]: true }));
-    setPicks((m) => { const n = { ...m }; delete n[row.key]; return n; });
     const what = res.units > 0 ? ` · ${res.units} ${row.kind === "sneakers" ? "pair" : "unit"}${res.units === 1 ? "" : "s"}` : "";
-    say({
-      ok: true, text: `${sel.map(c.label).join(" + ")}${what}`,
-      undo: async function undoIt() {
-        let out;
-        if (row.kind === "sneakers") out = await undoSneakerRequest(res);
-        else {
-          out = { ok: true };
-          for (const u of res.rows || []) {
-            // eslint-disable-next-line no-await-in-loop
-            const r = await apisRef.current[row.section].product.undoEntry(u);
-            if (!r || !r.ok) { out = { ok: false, msg: r?.msg || "Not undone." }; break; }
-          }
-          if (!(res.rows || []).length) out = { ok: false, msg: "Nothing to undo." };
+    const undoIt = async function undoIt() {
+      let out;
+      if (row.kind === "sneakers") out = await undoSneakerRequest(res);
+      else {
+        out = { ok: true };
+        for (const u of res.rows || []) {
+          // eslint-disable-next-line no-await-in-loop
+          const r = await apisRef.current[row.section].product.undoEntry(u);
+          if (!r || !r.ok) { out = { ok: false, msg: r?.msg || "Not undone." }; break; }
         }
-        // A failure that can be retried keeps its Undo; a refusal (Central has
-        // started) does not.
-        if (out.ok) { back(row.key); say({ ok: true, text: "Undone" }); } else say({ ok: false, text: out.msg, ...(out.retry ? { undo: undoIt } : {}) });
-      },
-    });
+        if (!(res.rows || []).length) out = { ok: false, msg: "Nothing to undo." };
+      }
+      // A failure that can be retried keeps its Undo; a refusal (Central has
+      // started) does not.
+      if (out.ok) { back(row.key); say({ ok: true, text: "Undone" }); } else undoFailed(row.key, out.msg, out.retry ? undoIt : null);
+    };
+    settle(row, "Sent ✓", undoIt);
+    say({ ok: true, text: `${sel.map(c.label).join(" + ")}${what}`, undo: undoIt, key: row.key });
   };
   // THE DIVISION BUTTON (Junid, 23 Nov 2026), where Hide was: it marks the
-  // product for the OTHER division; the card leaves this list for good. Since
+  // product for the OTHER division; the card is off this list for good (it
+  // stays greyed in its slot until the tab is left). Since
   // 24 Nov it takes two taps on the same button (MissingRow arms it, "Tap
   // again to move to …"); this runs on the second.
   // It writes the mark only (divisionMark.js) — no stock, seat or request.
@@ -756,16 +852,13 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     inFlight.current.delete(row.pid);
     setBusy((b) => { const n = { ...b }; delete n[row.key]; return n; });
     if (!res.ok) { say({ ok: false, text: res.msg }); return; }
-    setGone((g) => ({ ...g, [row.key]: true }));
-    setPicks((m) => { const n = { ...m }; delete n[row.key]; return n; });
-    say({
-      ok: true, text: res.msg || `${name} only`,
-      // A failed Undo changed nothing (one write), so it keeps its Undo to retry.
-      undo: async function undoMark() {
-        const r = await undoDivision(row.pid, to, res.prior);
-        if (r.ok) { back(row.key); say({ ok: !r.msg, text: r.msg || "Back on the list" }); } else say({ ok: false, text: r.msg, undo: undoMark });
-      },
-    });
+    // A failed Undo changed nothing (one write), so it keeps its Undo to retry.
+    const undoMark = async function undoMark() {
+      const r = await undoDivision(row.pid, to, res.prior);
+      if (r.ok) { back(row.key); say({ ok: !r.msg, text: r.msg || "Back on the list" }); } else undoFailed(row.key, r.msg, undoMark);
+    };
+    settle(row, `${name} only ✓`, undoMark);
+    say({ ok: true, text: res.msg || `${name} only`, undo: undoMark, key: row.key });
   };
   // "NOT LISTED" ACTIONS — only what this screen already writes elsewhere:
   // Unhide (the hidden tab's update) and Unmark (the division button's marks).
@@ -804,15 +897,15 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     inFlight.current.delete(row.pid);
     setBusy((b) => { const n = { ...b }; delete n[row.key]; return n; });
     if (!res.ok) { say({ ok: false, text: res.msg }); return; }
-    setGone((g) => ({ ...g, [row.key]: true }));
-    say({
-      ok: true, text: "Hidden until it is received again",
-      undo: async function undoHide() {
-        const r = await unhideProduct(row.pid);
-        if (r.ok) { back(row.key); say({ ok: true, text: "Back on the list" }); } else say({ ok: false, text: r.msg, undo: undoHide });
-      },
-    });
+    const undoHide = async function undoHide() {
+      const r = await unhideProduct(row.pid);
+      if (r.ok) { back(row.key); say({ ok: true, text: "Back on the list" }); } else undoFailed(row.key, r.msg, undoHide);
+    };
+    settle(row, "Hidden ✓", undoHide);
+    say({ ok: true, text: "Hidden until it is received again", undo: undoHide, key: row.key });
   };
+  // The Undo ON a settled card: the very function the toast offers for it.
+  act.current.cardUndo = (row) => { const d = done[row.key]; if (d && d.undo && !d.busy) runUndo(row.key, d.undo); };
   const onHide = useCallback((row) => act.current.hide(row), []);
   const onPick = useCallback((row, dest) => act.current.pick(row, dest), []);
   const onSolve = useCallback((row) => act.current.solve(row), []);
@@ -858,7 +951,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
 
         {/* Sticks just below the iPhone status bar in the installed app (the
             inset is 0 in a browser tab). */}
-        <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 5, background: BG, paddingBottom: 4 }}>
+        <div ref={stickyRef} style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 5, background: BG, paddingBottom: 4 }}>
           <div aria-label="Division" style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(divisions.length, 1)}, 1fr)`, gap: 6, marginBottom: 4 }}>
             {divisions.map((sec) => {
               const on = sec === section && view === "list";
@@ -900,6 +993,19 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
               </button>
             )}
           </div>}
+          {/* "N NEW, TAP TO SHOW" (Junid, 6 Dec 2026): hangs just below the
+              sticky header, laid OVER the top of the list — it never pushes a
+              card. Rows that arrived live wait here; the tap merges them (and
+              drops the cards that left), keeping the card on screen in place. */}
+          {onScreen && (queuedN > 0 || offN > 0) && (
+            <button type="button" data-action="show-new" data-new-count={queuedN} onClick={() => act.current.refresh()}
+              style={{ position: "absolute", top: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", zIndex: 6,
+                height: 34, padding: "0 16px", borderRadius: 17, whiteSpace: "nowrap", fontFamily: FONT, fontSize: 14, fontWeight: 800, cursor: "pointer",
+                background: "#1d3a8a", border: "1px solid rgba(120,160,255,.7)", color: "#fff", boxShadow: "0 10px 28px -8px rgba(0,0,0,.9)",
+                WebkitTapHighlightColor: "transparent", touchAction: "manipulation" }}>
+              {queuedN > 0 ? `${queuedN} new, tap to show` : "List changed, tap to update"}
+            </button>
+          )}
         </div>
 
         {!divisions.length && <div style={{ padding: 18, color: GRAY, fontSize: 14 }}>No division is open to this account.</div>}
@@ -915,7 +1021,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
         )}
 
         {view === "list" && section != null && (
-          <div data-list={active}>
+          <div data-list={active} style={{ overflowAnchor: "none" }}>
             {requestsError
               ? (
                 <div data-read-failed style={{ height: CARD_H + CARD_GAP, display: "flex", alignItems: "center", justifyContent: "center", gap: 12, color: GRAY, fontSize: 15 }}>
@@ -942,10 +1048,11 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
                 )
                 : shown.slice(0, limit).map((d) => (
                   <React.Fragment key={d.key}>
-                    <Slot leaving={d.leaving} entering={d.entering} data-slot={d.key}>
+                    <Slot data-slot={d.key} data-slot-state={d.state}>
                       <MissingRow row={d.row} product={byId.get(d.row.pid)} twinProduct={d.row.twin ? byId.get(d.row.twin) : null}
-                        selected={d.leaving ? NO_PICK : chosen(d.row)} busy={!!busy[d.key]} canAct={canAct} onPick={onPick} onSolve={onSolve} onPhoto={onPhoto}
-                        divisionLabel={divisionLabelFor(d.row)} onDivision={onDivision} onHide={canAct && d.row.restock ? onHide : null} />
+                        selected={d.state !== "live" ? NO_PICK : chosen(d.row)} busy={!!busy[d.key]} canAct={canAct} onPick={onPick} onSolve={onSolve} onPhoto={onPhoto}
+                        divisionLabel={divisionLabelFor(d.row)} onDivision={onDivision} onHide={canAct && d.row.restock ? onHide : null}
+                        settled={d.label} onUndo={d.undo ? onCardUndo : null} undoBusy={d.undoBusy} />
                     </Slot>
                   </React.Fragment>
                 ))}
@@ -967,10 +1074,9 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
           <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, lineHeight: 1.3, color: toast.ok ? GREEN : RED }}>{toast.ok && toast.undo ? "✓ " : ""}{toast.text}</div>
           {toast.undo && (
             <button data-action="undo" onClick={() => {
-              const u = toast.undo; setToast(null); clearTimeout(toastTimer.current);
-              setUndoing((n) => n + 1);
-              Promise.resolve().then(u).catch((e) => say({ ok: false, text: `Not undone — ${e?.message || "error"}` }))
-                .finally(() => setUndoing((n) => n - 1));
+              // (the card's Undo goes once it is pressed here: one Undo at a time)
+              if (toast.key && done[toast.key]?.busy) return;
+              runUndo(toast.key, toast.undo);
             }}
               style={{ height: 44, padding: "0 18px", borderRadius: 12, background: "rgba(251,191,36,.12)", border: "1px solid rgba(251,191,36,.5)", color: AMBER, fontWeight: 800, fontSize: 15, cursor: "pointer", fontFamily: FONT, flexShrink: 0 }}>Undo</button>
           )}

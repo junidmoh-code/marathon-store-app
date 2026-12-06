@@ -101,9 +101,19 @@ const mount = async () => { let tree; await act(async () => { tree = TestRendere
 const flat = (n) => (n == null || n === false ? "" : typeof n === "string" || typeof n === "number" ? String(n) : Array.isArray(n) ? n.map(flat).join("") : flat(n.children));
 const textOf = (tree) => flat(tree.toJSON());
 const host = (tree, attr, value) => tree.root.findAll((n) => typeof n.type === "string" && n.props && (value === undefined ? n.props[attr] !== undefined : n.props[attr] === value));
-// The cards on screen, in order — a slot that is closing is not a card any more.
-const slots = (tree) => host(tree, "data-slot").filter((n) => n.props.style.height !== 0);
-const cardsOf = (tree) => slots(tree).map((s) => s.findAll((n) => typeof n.type === "string" && n.props["data-card"])[0].props["data-card-name"]);
+// The LIVE cards on screen, in order. Since 6 Dec 2026 a card acted on is not
+// removed: it stays in its slot, greyed ("settled", with a done label and
+// Undo), and a card whose product left the data stays greyed too ("off") —
+// neither is a live card. allCardsOf is every slot drawn, whatever its state.
+const allSlots = (tree) => host(tree, "data-slot");
+const slots = (tree) => allSlots(tree).filter((n) => n.props["data-slot-state"] === "live");
+const nameIn = (s) => s.findAll((n) => typeof n.type === "string" && n.props["data-card"])[0].props["data-card-name"];
+const cardsOf = (tree) => slots(tree).map(nameIn);
+const allCardsOf = (tree) => allSlots(tree).map(nameIn);
+const slotState = (tree, pid) => { const s = allSlots(tree).find((n) => n.findAll((x) => typeof x.type === "string" && x.props["data-card"] === pid).length); return s ? s.props["data-slot-state"] : null; };
+const doneLabel = (tree, pid) => { const c = host(tree, "data-card", pid)[0]; return c ? c.props["data-settled"] || null : null; };
+const cardUndo = (tree, pid) => { const c = host(tree, "data-card", pid)[0]; return c ? c.findAll((n) => n.type === "button" && n.props["data-action"] === "card-undo")[0] : undefined; };
+const newBar = (tree) => host(tree, "data-action", "show-new")[0];
 const card = (tree, pid) => host(tree, "data-card", pid)[0];
 const dests = (tree, pid) => card(tree, pid).findAll((n) => n.type === "button" && n.props["data-dest"]);
 const offered = (tree, pid) => dests(tree, pid).map((b) => b.props["data-dest"]);
@@ -433,20 +443,127 @@ describe("kids shoes: no policy is said as no policy, never as queued", () => {
   });
 });
 
-describe("no shake: the order is frozen and only the solved card leaves", () => {
-  it("after a solve every other card is where it was; data echoes and re-renders do not re-sort", async () => {
+describe("no shake: the order is frozen and NOTHING leaves under his finger (Junid, 6 Dec 2026)", () => {
+  it("after a solve every card is where it was — the solved one greyed in its own slot; data echoes and re-renders do not re-sort", async () => {
     const tree = await mount();
     const before = cardsOf(tree);
     await tapDest(tree, SHOE_A, "hub1");
     const after = cardsOf(tree);
     expect(after).toEqual(before.filter((n) => n !== "Air Zoom Alpha"));
+    expect(allCardsOf(tree)).toEqual(before);                 // every slot still there, in the same order
+    expect(slotState(tree, SHOE_A)).toBe("settled");
     // the echo of the write, then an unrelated stock tick that changes units
     await act(async () => { emit("refill_requests", Object.fromEntries(Object.entries(lastUpdate()).map(([k, v]) => [k.split("/")[1], v]))); });
     const s2 = baseStock(); s2.central[SHOE_C] = { 8: cell(40), 9: cell(40) };
     await act(async () => { emit("stock", s2); });
     await act(async () => { await new Promise((r) => setTimeout(r, 1700)); });
     expect(cardsOf(tree)).toEqual(after);
+    expect(allCardsOf(tree)).toEqual(before);                 // the echo took it off the data: still its slot
+    expect(doneLabel(tree, SHOE_A)).toBe("Sent ✓");
     expect(stockLine(tree, SHOE_C)).toBe("Central 80");       // the card updates in place
+  });
+
+  it("a solved card stays greyed in place with 'Sent ✓' and an Undo ON the card; its locations and Solve are gone, the box is the same", async () => {
+    const tree = await mount();
+    const h = () => host(tree, "data-slot").map((n) => n.props.style.height);
+    const heights = h();
+    await tapDest(tree, SHOE_B, "hub1");
+    expect(h()).toEqual(heights);                              // no slot opened or closed
+    expect(slotState(tree, SHOE_B)).toBe("settled");
+    expect(doneLabel(tree, SHOE_B)).toBe("Sent ✓");
+    expect(cardUndo(tree, SHOE_B)).toBeDefined();
+    expect(dests(tree, SHOE_B)).toEqual([]);                   // nothing on it to tap but Undo
+    expect(solveBtn(tree, SHOE_B)).toBeUndefined();
+    expect(card(tree, SHOE_B).props.style.height).toBe(card(tree, SHOE_A).props.style.height);
+    expect(count(tree, MARATHON)).toBe("5");                   // off the count at once
+  });
+
+  it("Undo on the card is the toast's Undo: it cancels exactly what the tap raised, and the card is live again in the slot it never left", async () => {
+    const tree = await mount();
+    const before = allCardsOf(tree);
+    await tapDest(tree, SHOE_B, "hub1");
+    const upd = lastUpdate();
+    land(upd);
+    await act(async () => { cardUndo(tree, SHOE_B).props.onClick(); });
+    await act(async () => {}); await act(async () => {});
+    const reqTxns = txnCalls.filter((c) => c.path.startsWith("refill_requests/"));
+    expect(reqTxns.map((c) => c.path).sort()).toEqual(Object.keys(upd).sort());
+    for (const c of reqTxns) { expect(c.next.status).toBe("cancelled"); expect(c.next.cancelReason).toBe("solve_undone"); }
+    expect(updateMock).toHaveBeenCalledTimes(1);               // Undo creates nothing
+    expect(slotState(tree, SHOE_B)).toBe("live");
+    expect(cardsOf(tree)).toEqual(before);
+    expect(allCardsOf(tree)).toEqual(before);
+    expect(count(tree, MARATHON)).toBe("6");
+    expect(toast(tree).text).toBe("Undone");
+  });
+
+  it("a refused Undo (Central has started) takes the Undo off the card too; the card stays settled", async () => {
+    const tree = await mount();
+    await tapDest(tree, SHOE_B, "hub1");
+    const upd = lastUpdate();
+    land(upd);
+    const first = Object.keys(upd)[0];
+    txnData[first] = { ...txnData[first], sentQty: 1 };
+    await act(async () => { cardUndo(tree, SHOE_B).props.onClick(); });
+    await act(async () => {}); await act(async () => {});
+    expect(toast(tree).text).toMatch(/Central had already started/);
+    expect(slotState(tree, SHOE_B)).toBe("settled");
+    expect(cardUndo(tree, SHOE_B)).toBeUndefined();
+  });
+
+  it("leaving the tab drops the settled cards: Sneakers → Clothing → Sneakers, and Marathon → Concrete → Marathon", async () => {
+    const tree = await mount();
+    const before = allCardsOf(tree);
+    await tapDest(tree, SHOE_B, "hub1");
+    expect(allCardsOf(tree)).toEqual(before);
+    await kind(tree, "clothing");
+    await kind(tree, "sneakers");
+    expect(allCardsOf(tree)).toEqual(before.filter((n) => n !== "Gazelle Bold"));
+    expect(host(tree, "data-settled").length).toBe(0);
+    await tapDest(tree, SHOE_A, "hub1");
+    expect(slotState(tree, SHOE_A)).toBe("settled");
+    await division(tree, CONCRETE);
+    await division(tree, MARATHON);
+    expect(allCardsOf(tree)).not.toContain("Air Zoom Alpha");
+    expect(host(tree, "data-settled").length).toBe(0);
+  });
+
+  it("a NEW row from the database is queued behind '1 new, tap to show' — not inserted; the tap merges it in its place and drops what left", async () => {
+    const tree = await mount();
+    const before = allCardsOf(tree);
+    expect(newBar(tree)).toBeUndefined();
+    await tapDest(tree, SHOE_A, "hub1");                       // a settled card, too
+    // A new shoe at Central (newest upload: it opens first) and SHOE_C sells out at Central.
+    const NEW = "p1796500000000";
+    const s2 = baseStock(); s2.central[NEW] = { 8: cell(4), 9: cell(4) }; delete s2.central[SHOE_C];
+    await act(async () => { tree.update(<MissingProductsScreen products={[...PRODUCTS, { id: NEW, name: "Brand New Runner", category: "Footwear", categoryKey: "sneakers", sizes: ["8", "9"] }]} onExit={() => {}} />); });
+    await act(async () => { emit("stock", s2); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 1700)); });
+    await act(async () => {});
+    expect(allCardsOf(tree)).toEqual(before);                  // nothing inserted, nothing removed, nothing re-sorted
+    expect(slotState(tree, SHOE_C)).toBe("off");               // left the data: greyed, in place
+    expect(doneLabel(tree, SHOE_C)).toBe("Off the list");
+    expect(cardUndo(tree, SHOE_C)).toBeUndefined();
+    expect(flat(newBar(tree).children)).toBe("1 new, tap to show");
+    expect(newBar(tree).props.style.position).toBe("absolute"); // laid over the list — it pushes nothing
+    // the bar is not a slot and sits outside the list
+    expect(host(tree, "data-list")[0].findAll((n) => n.props && n.props["data-action"] === "show-new").length).toBe(0);
+    await act(async () => { newBar(tree).props.onClick(); });
+    expect(allCardsOf(tree)).toEqual(["Brand New Runner", ...before.filter((n) => n !== "Samba OG" && n !== "Air Zoom Alpha")]);
+    expect(newBar(tree)).toBeUndefined();
+  });
+
+  it("a row that only LEFT the data offers 'List changed, tap to update' — and keeps its slot until then", async () => {
+    const tree = await mount();
+    const before = allCardsOf(tree);
+    const s2 = baseStock(); delete s2.central[SHOE_C];
+    await act(async () => { emit("stock", s2); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 1700)); });
+    await act(async () => {});
+    expect(allCardsOf(tree)).toEqual(before);
+    expect(flat(newBar(tree).children)).toBe("List changed, tap to update");
+    await act(async () => { newBar(tree).props.onClick(); });
+    expect(allCardsOf(tree)).toEqual(before.filter((n) => n !== "Samba OG"));
   });
 
   it("a card's buttons are never 'checking': everything is decided before it is drawn, and a tap adds no element", async () => {
@@ -464,6 +581,7 @@ describe("no shake: the order is frozen and only the solved card leaves", () => 
     await act(async () => { release(); });
     await act(async () => {});
     expect(cardsOf(tree)).not.toContain("Gazelle Bold");
+    expect(slotState(tree, SHOE_B)).toBe("settled");          // landed: greyed in the same slot
   });
 
   it("a failed solve says why in the toast and the card stays put", async () => {
@@ -479,7 +597,7 @@ describe("no shake: the order is frozen and only the solved card leaves", () => 
     expect(live(tree, SHOE_B)).toEqual(["hub1", "hub2"]);      // and can be tapped again
   });
 
-  it("ten solves in a row: each leaves once, the rest never move", async () => {
+  it("ten solves in a row: each settles in its slot, nothing ever moves", async () => {
     const ids = Array.from({ length: 10 }, (_, i) => `p17960000000${String(i).padStart(2, "0")}`);
     const stock = baseStock();
     for (const id of ids) stock.central[id] = { 8: cell(4), 9: cell(4) };
@@ -489,11 +607,13 @@ describe("no shake: the order is frozen and only the solved card leaves", () => 
     await act(async () => { tree = TestRenderer.create(<MissingProductsScreen products={[...PRODUCTS, ...more]} onExit={() => {}} />); });
     await act(async () => {}); await act(async () => {});
     let order = cardsOf(tree);
+    const all = allCardsOf(tree);
     for (const id of ids) {
       const name = card(tree, id).props["data-card-name"];
       await tapDest(tree, id, "hub1");
       order = order.filter((n) => n !== name);
       expect(cardsOf(tree)).toEqual(order);
+      expect(allCardsOf(tree)).toEqual(all);
     }
     expect(updateMock).toHaveBeenCalledTimes(10);
     expect(count(tree, MARATHON)).toBe("6");
@@ -934,6 +1054,8 @@ describe("the division button replaces Hide (Junid, 23 Nov 2026)", () => {
     expect(cardsOf(tree)).not.toContain("Essentials Tee Olive");
     expect(count(tree, MARATHON)).toBe("5");
     expect(toast(tree).text).toMatch(/Concrete only/);
+    expect(doneLabel(tree, TEE)).toBe("Concrete only ✓");     // greyed in its slot, Undo on the card
+    expect(cardUndo(tree, TEE)).toBeDefined();
     // the database echoes the mark: it stays off Marathon for good
     await act(async () => { emit("settings/concreteOnlyIndex", { [TEE]: true }); });
     await act(async () => {});
@@ -1046,7 +1168,13 @@ describe("the division button replaces Hide (Junid, 23 Nov 2026)", () => {
     // (a list re-works its rows after a quiet moment — useSlicedRows QUIET_MS)
     await act(async () => { await new Promise((r) => setTimeout(r, 1700)); });
     await act(async () => {});
-    expect(await listOf(tree, MARATHON, "clothing")).toContain("Essentials Tee Olive");
+    // Since 6 Dec 2026 a row that arrives live is QUEUED, never inserted under
+    // Junid's finger: "1 new, tap to show" — the tap puts it in.
+    expect(await listOf(tree, MARATHON, "clothing")).not.toContain("Essentials Tee Olive");
+    expect(flat(newBar(tree).children)).toBe("1 new, tap to show");
+    await act(async () => { newBar(tree).props.onClick(); });
+    expect(cardsOf(tree)).toContain("Essentials Tee Olive");
+    expect(newBar(tree)).toBeUndefined();
   });
 
   it("Solve asks the server which division the product belongs to: marked Marathon a moment ago elsewhere → nothing sent into Concrete", async () => {

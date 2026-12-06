@@ -184,19 +184,73 @@ export function decideSneakerRow({ card, section, dests = [], planFor, refusal =
 
 // ── THE ORDER IS FROZEN WHILE THE SCREEN IS OPEN ─────────────────────────────
 // A list remembers the order its rows were first seen in. A row that leaves
-// keeps its place (so an Undo puts it back where it was); a row never seen
-// before joins at the END. Nothing visible is ever re-sorted.
+// the data keeps its place (so an Undo puts it back where it was, and nothing
+// below it moves up). Nothing visible is ever re-sorted.
+//
+// NEW ROWS WAIT (Junid, 6 Dec 2026 — "the screen moves under my finger"): the
+// first fold is the list opening, and every key joins in order. After that a
+// key never seen before is QUEUED in `pending` — never inserted — and the
+// screen shows "N new, tap to show" over the list. Only that tap
+// (mergePending) puts them in. `append: true` is for rows that come into view
+// as the list is paged further down: those may join at the end.
 export function createFrozenOrder() {
-  return { order: [], seen: new Set() };
+  return { order: [], seen: new Set(), pending: [], started: false };
 }
 /** Fold the keys currently on the list into the frozen order; returns it. */
-export function freezeOrder(frozen, keys) {
+export function freezeOrder(frozen, keys, { append = false } = {}) {
+  const opening = !frozen.started;
+  frozen.started = true;
   for (const k of keys || []) {
     if (frozen.seen.has(k)) continue;
     frozen.seen.add(k);
-    frozen.order.push(k);
+    if (opening || append) frozen.order.push(k);
+    else frozen.pending.push(k);
   }
   return frozen.order;
+}
+/** The queued keys still on the list (`keys`: an array, or a Set / Map of them) — the number on the bar. */
+export function pendingOf(frozen, keys) {
+  const live = keys && typeof keys.has === "function" ? keys : new Set(keys || []);
+  return frozen.pending.filter((k) => live.has(k));
+}
+/**
+ * THE TAP ON "N new" (or leaving the tab and coming back). `keys` is the
+ * list as the data has it now, in its own order.
+ *   • a queued key still on the list takes its place: just before the next
+ *     key (in the data's order) that is already shown, or at the end;
+ *   • a shown key no longer on the list goes — unless `keep(key)` says it
+ *     stays (a card whose write is still in flight);
+ *   • a key that went is forgotten, so if it comes back later it queues again.
+ * Returns the new order.
+ */
+export function mergePending(frozen, keys, keep = () => false) {
+  const list = keys || [];
+  const live = new Set(list);
+  frozen.started = true;
+  const out = [];
+  for (const k of frozen.order) {
+    if (live.has(k) || keep(k)) out.push(k);
+    else frozen.seen.delete(k);
+  }
+  const queued = new Set();
+  for (const k of frozen.pending) {
+    if (live.has(k)) queued.add(k);
+    else frozen.seen.delete(k);
+  }
+  frozen.pending = [];
+  if (queued.size) {
+    const at = new Set(out);
+    for (let i = 0; i < list.length; i++) {
+      const k = list[i];
+      if (!queued.has(k)) continue;
+      let next = null;
+      for (let j = i + 1; j < list.length; j++) if (at.has(list[j])) { next = list[j]; break; }
+      if (next == null) out.push(k); else out.splice(out.indexOf(next), 0, k);
+      at.add(k);
+    }
+  }
+  frozen.order = out;
+  return out;
 }
 
 // ── THE DIVISION GATE, AT THE TAP ────────────────────────────────────────────
