@@ -20,7 +20,8 @@ export async function metaReadyFirstPhoto({ db, nowMs, pid, firstUrl, log = () =
     const cfg = (await db.ref("config/primaryPhoto").get()).val();
     if (!metaReadyOn(nowMs, cfg)) return null;
     const photoUrl = (await db.ref(`products/${pid}/photoUrl`).get()).val();
-    // Only when the list leads with the product's primary photo.
+    // Only when the list leads with the product's primary photo. A list led by the studio photo (6 Dec 2026:
+    // kept apart from the app photo, aiPhoto.js) is pushed as it is, with no Meta-ready version.
     if (!firstUrl || firstUrl !== photoUrl) return null;
     const d = deps || (() => {
       const admin = require("firebase-admin");

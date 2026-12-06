@@ -98,7 +98,7 @@ export function appPhotoPatch(pid, product, oldPrimary, newPrimary, { at = null,
  *                             the product write fails and the old one cannot
  *                             be rebuilt)
  *     writeProduct(pid, patch) → an update() of /products/{pid} child keys
- *     readProduct(pid)?     → { photoUrl, photoUrlOriginal } as stored NOW; the
+ *     readProduct(pid)?     → { photoUrl, photoUrlOriginal, studioPhotoUrl? } as stored NOW; the
  *                             caller's `product` may be a render-time snapshot
  *   }
  * → { ok, changed, reason?, patch?, thumb?, message? }. Never throws.
@@ -116,7 +116,7 @@ export async function setShopifyPrimaryPhoto(pid, { product, oldPrimary = null, 
   if (typeof deps.readProduct === "function") {
     try {
       const fresh = await deps.readProduct(pid);
-      if (fresh) product = { ...product, photoUrl: fresh.photoUrl ?? null, photoUrlOriginal: fresh.photoUrlOriginal ?? null };
+      if (fresh) product = { ...product, photoUrl: fresh.photoUrl ?? null, photoUrlOriginal: fresh.photoUrlOriginal ?? null, ...("studioPhotoUrl" in fresh ? { studioPhotoUrl: fresh.studioPhotoUrl ?? null } : {}) };
     } catch { /* keep the snapshot */ }
   }
   const patch = appPhotoPatch(pid, product, oldPrimary, newPrimary, { at, fallbackOriginal });

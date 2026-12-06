@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// RETIRED 6 Dec 2026 (S36-PHOTOKEEP, Junid: the original app photo is never overwritten). lib.planProduct always
+// answers "retired", so this promotes nothing; the job com.marathon.photomain is unloaded. Kept for its rollback files.
 // Generated photo becomes the product's main photo. Dry run unless --apply.
 //   node scripts/photoMain/promote.mjs --manual [--pids=a,b] [--limit=N] [--apply]   the reviewed list (decisions.json)
 //   node scripts/photoMain/promote.mjs --auto   [--limit=N] [--apply]                  THE RULE: any new generated photo

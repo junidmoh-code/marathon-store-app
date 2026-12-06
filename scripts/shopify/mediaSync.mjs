@@ -42,7 +42,7 @@
 // RECORD WRITES ARE FIELD-LEVEL. The tick and the video runner both write
 // /shopify_sync/{pid}/media/items; each writes only the fields it changed, so
 // neither can overwrite the other's (above all, never the runner's resourceUrl).
-import { PUBLISH_PATH, SYNC_PATH, storeNode } from "./storeConfig.mjs";
+import { PUBLISH_PATH, SYNC_PATH, storeNode, IS_MARATHON } from "./storeConfig.mjs";
 import { createHash, randomBytes } from "node:crypto";
 import https from "node:https";
 import {
@@ -62,8 +62,10 @@ export function hasMediaModel(node) {
 }
 
 /** The items Shopify should hold, in order: every photo, and every video Shopify can take. */
+// A Concrete listing never takes Marathon's studio photo (resolveMediaList lists studioPhotoUrl alone, aiPhoto.js).
+const forStore = (product) => (IS_MARATHON || !product ? product : { ...product, studioPhotoUrl: null });
 export function desiredPushItems(node, product) {
-  return resolveMediaList(node, product).items
+  return resolveMediaList(node, forStore(product)).items
     .filter((m) => m.type === "photo" || !shopifyVideoProblem(m))
     .filter((m) => typeof m.url === "string" && m.url.startsWith(APP_STORAGE_PREFIX));
 }
@@ -425,7 +427,7 @@ export async function syncProductMedia({ graphql, db, pid, gid, node, product, t
                                          log = () => {}, pollMs = 2000, pollTries = 15, firstPhotoSource = null }) {
   const alt = String(title ?? "").trim();
   if (!alt) return { ok: false, retryable: false, error: "media alt text requires the validated listing name", pending: false, notes: [], writes: 0 };
-  const listed = resolveMediaList(node, product).items;
+  const listed = resolveMediaList(node, forStore(product)).items;
   const desired = desiredPushItems(node, product);
   if (!desired.length || desired[0].type !== "photo" || desired[0].id !== listed[0]?.id) {
     return { ok: false, retryable: false, error: "the list's first photo cannot be pushed (no photo first, or not this app's own Storage file) — an imageless or wrong-primary product is never pushed", pending: false, notes: [], writes: 0 };

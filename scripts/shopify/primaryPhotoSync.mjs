@@ -60,6 +60,8 @@ export function classify({ pid, exists, node, product, md5, ownersByMd5 }) {
   if (!primary) return { pid, verdict: "no-shopify-primary" };
   const current = product?.photoUrl || null;
   if (current === primary) return { pid, verdict: "matching", primary, current, by: "url" };
+  // A generated primary never becomes the app photo (src/utils/aiPhoto.js): recorded as the studio photo, it matches.
+  if (product?.studioPhotoUrl && product.studioPhotoUrl === primary) return { pid, verdict: "matching", primary, current, by: "studio" };
   const pm = md5(primary), cm = current ? md5(current) : null;
   if (!pm && primary.startsWith(APP_STORAGE_PREFIX)) return { pid, verdict: "primary-missing", primary, current };
   if (pm && cm && pm === cm) return { pid, verdict: "matching", primary, current, by: "md5" };
@@ -106,7 +108,7 @@ export async function runSync(pids, io, { write = null, onReplaced = async () =>
       counts[row.verdict] += 1;
       if (row.verdict === "replace" && write) {
         const r = await setShopifyPrimaryPhoto(pid, {
-          product: { photoUrl: product.photoUrl ?? null, photoUrlOriginal: product.photoUrlOriginal ?? null },
+          product: { photoUrl: product.photoUrl ?? null, photoUrlOriginal: product.photoUrlOriginal ?? null, studioPhotoUrl: product.studioPhotoUrl ?? null },
           oldPrimary: null, newPrimary: row.primary,
         }, { ...write, md5Of: async (u) => (md5s.has(u) ? md5s.get(u) : io.md5Of(u)) });
         row.result = r;

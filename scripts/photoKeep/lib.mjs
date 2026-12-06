@@ -51,7 +51,9 @@ export function planRestore({ pid, product, objects, at }) {
   if (!isAiPhotoUrl(cur)) return { action: "not-ai" };
   const original = originalOf(pid, product, objects);
   if (!original) return { action: "no-original", generated: cur };
-  const extra = { studioPhotoUrl: product.studioPhotoUrl && isAiPhotoUrl(product.studioPhotoUrl) ? product.studioPhotoUrl : cur };
+  const keepStudio = product.studioPhotoUrl && isAiPhotoUrl(product.studioPhotoUrl);
+  const extra = { studioPhotoUrl: keepStudio ? product.studioPhotoUrl : cur };
+  if (!keepStudio) extra.studioPhotoSource = { from: RESTORE_SOURCE, at };
   if (!product.photoUrlOriginal || isAiPhotoUrl(product.photoUrlOriginal)) extra.photoUrlOriginal = original.url;
   const patch = primaryPhotoPatch(pid, product, original.url, { at, by: RESTORE_BY, source: RESTORE_SOURCE, extra });
   if (!patch) return { action: "not-ai" };
@@ -66,6 +68,7 @@ export function restoreRollbackEntry(pid, product, plan) {
     prev: {
       photoUrl: product.photoUrl ?? null, photoSource: product.photoSource ?? null,
       photoUrlOriginal: product.photoUrlOriginal ?? null, studioPhotoUrl: product.studioPhotoUrl ?? null,
+      studioPhotoSource: product.studioPhotoSource ?? null,
     },
   };
 }
@@ -76,6 +79,7 @@ export function undoRestorePatch(entry, product) {
   return { patch: {
     photoUrl: entry.prev.photoUrl, photoSource: entry.prev.photoSource,
     photoUrlOriginal: entry.prev.photoUrlOriginal, studioPhotoUrl: entry.prev.studioPhotoUrl,
+    studioPhotoSource: entry.prev.studioPhotoSource ?? null,
     [`photoHistory/${entry.at}/undoneAt`]: Date.now(),
   } };
 }

@@ -100,3 +100,26 @@ describe("the website's list from the record: the studio photo alone", () => {
     expect(resolveMediaList(null, { photoUrl: STAFF, gallery: [OWN] }).items.map((m) => m.url)).toEqual([STAFF, OWN]);
   });
 });
+
+describe("review fixes (architect, PR #1129)", () => {
+  it("Undo photo never brings a generated photo back as the app photo: it goes past it", async () => {
+    const { undoTarget, undoPhotoPatch } = await import("./primaryPhoto.js");
+    const OLD = url(`products/${PID}/history/1.jpg`);
+    const p = { photoUrl: STAFF, photoHistory: { 100: { url: OLD, replacedWith: NA }, 200: { url: NA, replacedWith: STAFF } } };
+    expect(undoTarget(p).url).toBe(OLD);
+    expect(undoTarget({ photoUrl: STAFF, photoHistory: { 200: { url: NA, replacedWith: STAFF } } })).toBeNull();
+    expect(undoPhotoPatch(PID, { photoUrl: STAFF, photoHistory: { 200: { url: NA, replacedWith: STAFF } } }, { at: 300 })).toBeNull();
+  });
+  it("a studio photo recorded before a staff re-shoot is stale: the website and poster use the app photo again", () => {
+    expect(studioPhotoOf({ photoUrl: STAFF, studioPhotoUrl: NA, studioPhotoSource: { at: 100 }, photoUpdatedAt: 200 })).toBeNull();
+    expect(studioPhotoOf({ photoUrl: STAFF, studioPhotoUrl: NA, studioPhotoSource: { at: 300 }, photoUpdatedAt: 200 })).toBe(NA);
+    expect(studioPhotoOf({ photoUrl: STAFF, studioPhotoUrl: NA, photoUpdatedAt: 200 })).toBe(NA); // no time recorded: kept
+  });
+  it("setShopifyPrimaryPhoto reads studioPhotoUrl fresh: an already-recorded generated primary is no change", async () => {
+    const writes = [];
+    const res = await setShopifyPrimaryPhoto(PID, { product: { photoUrl: STAFF }, newPrimary: BF },
+      { now: async () => 9, readProduct: async () => ({ photoUrl: STAFF, photoUrlOriginal: null, studioPhotoUrl: BF }), writeProduct: async (pid, p) => writes.push(p) });
+    expect(res).toMatchObject({ ok: true, changed: false });
+    expect(writes).toEqual([]);
+  });
+});

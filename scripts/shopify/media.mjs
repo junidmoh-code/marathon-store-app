@@ -13,11 +13,12 @@
 // attachMedia polls the read-back until every file is READY (or fails loudly
 // on FAILED) — "created" alone does not prove the image landed.
 import { createHash } from "node:crypto";
+import { studioPhotoOf } from "../../src/utils/aiPhoto.js";
 
 // → [{ originalSource, alt, mediaContentType: "IMAGE" }] — the publishing set
 // in its reviewed order when given, else hero first then gallery angles,
 // de-duplicated. Throws when no usable photo exists.
-export function buildMediaPlan(product, cleanTitle, publishPhotos = null) {
+export function buildMediaPlan(product, cleanTitle, publishPhotos = null, { studio = true } = {}) {
   const urls = [];
   const push = (u) => {
     if (typeof u === "string" && u.trim() !== "" && !urls.includes(u)) urls.push(u);
@@ -26,6 +27,10 @@ export function buildMediaPlan(product, cleanTitle, publishPhotos = null) {
     // The reviewed set REPLACES the record's photos wholesale — a removal in
     // the page must actually remove from the push, so no fallback mixing.
     for (const u of publishPhotos) push(u);
+  } else if (studio && studioPhotoOf(product)) {
+    // THE WEBSITE SHOWS THE STUDIO PHOTO ONLY (Junid 5 Dec; 6 Dec: kept apart from the app photo — aiPhoto.js).
+    // Marathon only: a Concrete listing never takes Marathon's studio photo (studio: false).
+    push(studioPhotoOf(product));
   } else {
     push(product?.photoUrl);
     for (const u of Array.isArray(product?.gallery) ? product.gallery : []) push(u);

@@ -124,7 +124,8 @@ export function primaryPhotoPatch(pid, product, newUrl, { at, by = null, source,
 /** The entry an undo restores: the newest not-yet-undone photo that differs from the current one. */
 export function undoTarget(product) {
   const current = primaryPhotoUrl(product);
-  return photoHistoryEntries(product).find((e) => !e.undoneAt && isImageUrl(e.url) && e.url !== current) || null;
+  // A generated photo is never brought back as the app photo (aiPhoto.js): Undo goes past it to the photo before.
+  return photoHistoryEntries(product).find((e) => !e.undoneAt && isImageUrl(e.url) && e.url !== current && !isAiPhotoUrl(e.url)) || null;
 }
 
 /**
@@ -136,7 +137,7 @@ export function undoPhotoPatch(pid, product, { at, by = null } = {}) {
   const target = undoTarget(product);
   if (!target) return null;
   const patch = primaryPhotoPatch(pid, product, target.url, { at, by, source: "undo" });
-  if (!patch) return null;
+  if (!patch || !("photoUrl" in patch)) return null;
   // Same millisecond as the entry restored is impossible in practice; never
   // let the new history key overwrite the entry being marked.
   if (String(at) === target.key) return null;

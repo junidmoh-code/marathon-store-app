@@ -39,12 +39,13 @@ export function isAiPhotoUrl(url) {
 
 /**
  * The product's generated photo for the WEBSITE and the POSTER, or null:
- * studioPhotoUrl (where every writer now puts it), else a photoUrl that is
- * still a generated photo (a record from before the rule). Pure.
+ * studioPhotoUrl (where every writer now puts it) unless staff re-shot the
+ * product after it was recorded, else a photoUrl that is still a generated
+ * photo (a record from before the rule). Pure.
  */
 export function studioPhotoOf(product) {
   const p = product || {};
-  if (isAiPhotoUrl(p.studioPhotoUrl)) return String(p.studioPhotoUrl);
+  if (isAiPhotoUrl(p.studioPhotoUrl) && !studioIsStale(p)) return String(p.studioPhotoUrl);
   if (isAiPhotoUrl(p.photoUrl)) return String(p.photoUrl);
   return null;
 }
@@ -60,4 +61,13 @@ export function studioPhotoPatch(product, url, { at = null, source = null } = {}
   const patch = { studioPhotoUrl: String(url) };
   if (Number.isFinite(at) && at > 0) patch.studioPhotoSource = { from: String(source || "edit"), at };
   return patch;
+}
+
+/**
+ * Was the product re-shot (photoUpdatedAt, stamped by human uploads only) after its studio photo was recorded
+ * (studioPhotoSource.at)? A studio photo with no recorded time is not judged stale. Pure.
+ */
+export function studioIsStale(product) {
+  const at = Number(product?.studioPhotoSource?.at) || 0;
+  return at > 0 && Number(product?.photoUpdatedAt) > at;
 }
