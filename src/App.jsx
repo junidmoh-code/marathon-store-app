@@ -40,6 +40,8 @@ import { ResumeUpdatingMarker } from "./offline/ResumeUpdatingMarker.jsx";
 import { MirroredImg } from "./offline/MirroredImg.jsx";
 import { PrimaryPhoto } from "./components/shared/PrimaryPhoto.jsx";
 import KeepAlivePanes from "./components/shared/KeepAlivePanes.jsx";
+import { useStableList } from "./components/shared/useStableList";
+import { StableRow, NewRowsBar } from "./components/shared/StableRow.jsx";
 import ShelfChecksPanel from "./components/online/ShelfChecksPanel.jsx";
 import SavingProductsList from "./createProduct/SavingProductsList.jsx";
 import PhotoQueuePill from "./createProduct/PhotoQueuePill.jsx";
@@ -9307,8 +9309,12 @@ function RefillTrackingCard({ orders = [], shop, registry, products = [], onView
     list.sort((a, b) => (Number(b.counts.pending > 0) - Number(a.counts.pending > 0)) || String(b.latestTs).localeCompare(String(a.latestTs)));
     return list.slice(0, 30);
   }, [orders, shop, products]);
+  // THE ORDER IS FROZEN WHILE THE PAGE IS OPEN (Junid, 6 Dec 2026): a line turning Ready no longer re-sorts the
+  // cards under his finger. A product that newly appears waits behind the floating "N new, tap to show" bar
+  // when it would land above the cards shown; one that drops off stays, greyed, until then.
+  const tracked = useStableList(groups, { getKey: (g) => g.productId, resetKey: shop });
 
-  if (groups.length === 0) {
+  if (groups.length === 0 && tracked.rows.length === 0) {
     if (!showEmpty) return null;
     return (
       <div style={{ textAlign:"center", padding:"3rem 1rem" }}>
@@ -9321,7 +9327,12 @@ function RefillTrackingCard({ orders = [], shop, registry, products = [], onView
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-      {groups.map(g => <RefillTrackingProductCard key={g.productId} group={g} onViewPhoto={onViewPhoto} />)}
+      <NewRowsBar count={tracked.newCount} onShow={tracked.showNew} style={{ top: "calc(env(safe-area-inset-top, 0px) + 72px)" }} />
+      {tracked.rows.map(({ item: g, ...row }) => (
+        <StableRow key={g.productId} row={row} goneText="No longer listed">
+          <RefillTrackingProductCard group={g} onViewPhoto={onViewPhoto} />
+        </StableRow>
+      ))}
     </div>
   );
 }
@@ -16051,6 +16062,28 @@ function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo
   const storeCount = (arr, s) => arr.filter(b => (b.destShop || "") === s).length;
   const shownActive = forStore(activeBatches);
   const shownCompleted = forStore(completedBatches);
+  // THE OPEN LIST DOES NOT MOVE UNDER THE FINGER (Junid, 6 Dec 2026). The order is frozen while the list is
+  // open; a card that leaves it (Send, Reject — or resolved elsewhere) stays in its place, greyed, with what
+  // happened ("Sent ✓", "Out of stock ✓") and the History card's own Undo, until the tab, the store or the
+  // Open/History switch is changed, or Refresh is tapped. A card that would land ABOVE the ones shown waits
+  // behind the floating "N new, tap to show" bar (shared/useStableList.js). Presentation only.
+  const sortedActive = useMemo(
+    () => [...shownActive].sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))),
+    [shownActive]);
+  const crList = useStableList(view === "open" ? sortedActive : [], { getKey: (b) => b.batchKey, resetKey: `${hubLabel}|${storeFilter}|${view}` });
+  // A line's History record, by the line's own order id + request date (order ids are a daily counter).
+  const resolvedByLine = useMemo(() => {
+    const m = new Map();
+    for (const b of completedBatches || []) for (const it of b.items || []) m.set(`${it.orderId}|${it.createdAt || b.createdAt}`, b);
+    return m;
+  }, [completedBatches]);
+  const leftAs = (batch) => {
+    const recs = [...new Set((batch.items || []).map((it) => resolvedByLine.get(`${it.orderId}|${it.createdAt || batch.createdAt}`)).filter(Boolean))];
+    if (!recs.length) return { label: null, recs };
+    const sts = new Set(recs.map((r) => r.status));
+    const label = sts.size === 1 && sts.has("available") ? "Sent ✓" : sts.size === 1 && sts.has("rejected") ? "Out of stock ✓" : "Part sent ✓";
+    return { label, recs };
+  };
   const fmtTime = (iso) => {
     if (!iso) return "—";
     return new Date(iso).toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" });
@@ -16065,11 +16098,13 @@ function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-      {/* Open / History pills */}
+      {/* Open / History pills (+ Refresh: the Open list as it is now — greyed cards go, waiting ones join) */}
       <div style={{ display:"flex", gap:6 }}>
         <button onClick={() => setView("open")} style={pill(view === "open")}>Open{shownActive.length ? ` (${shownActive.length})` : ""}</button>
         <button onClick={() => setView("history")} style={pill(view === "history")}>History{shownCompleted.length ? ` (${shownCompleted.length})` : ""}</button>
+        {view === "open" && <button onClick={crList.refresh} style={{ ...pill(false), marginLeft:"auto" }}>Refresh</button>}
       </div>
+      {view === "open" && <NewRowsBar count={crList.newCount} onShow={crList.showNew} />}
       {/* Store pills — Marathon PE / Trophy refills never mix */}
       <div style={{ display:"flex", gap:6 }}>
         {[["all", "All stores"], ...shops.map((s) => [s, SHOP_LABELS[s] || s])].map(([val, label]) => (
@@ -16085,18 +16120,21 @@ function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo
           sorted oldest-first so nothing rots at the bottom of a collapsed
           "yesterday" section. Age shows on each card; day-grouping lives only
           in History below. */}
-      {view === "open" && (activeBatches.length > 0 ? (
+      {view === "open" && (activeBatches.length > 0 || crList.rows.length > 0 ? (
         <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-          {[...shownActive]
-            .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")))
-            .map((batch) => (
-              <CRFulfillCard key={batch.batchKey}
-                             batch={batch} hubCells={hubCells} hubLabel={hubLabel} canFulfil={canFulfil}
-                             onFulfill={onFulfill} onViewPhoto={onViewPhoto} products={products} fmtTime={fmtTime}
-                             focusOrderKey={focusOrderKey}
-                             open={openKey === batch.batchKey}
-                             onToggle={() => setOpenKey(k => k === batch.batchKey ? null : batch.batchKey)} />
-            ))}
+          {crList.rows.map(({ item: batch, ...row }) => {
+            const left = row.gone ? leftAs(batch) : { label: null, recs: [] };
+            return (
+              <StableRow key={batch.batchKey} row={{ ...row, done: left.label }} goneText="No longer open"
+                         undo={left.recs.length ? <span style={{ display:"flex", gap:6 }}>{left.recs.map((rec) => <UndoCRButton key={rec.batchKey} batch={rec} onUndo={onUndo} />)}</span> : null}>
+                <CRFulfillCard batch={batch} hubCells={hubCells} hubLabel={hubLabel} canFulfil={canFulfil}
+                               onFulfill={onFulfill} onViewPhoto={onViewPhoto} products={products} fmtTime={fmtTime}
+                               focusOrderKey={focusOrderKey}
+                               open={openKey === batch.batchKey}
+                               onToggle={() => setOpenKey(k => k === batch.batchKey ? null : batch.batchKey)} />
+              </StableRow>
+            );
+          })}
         </div>
       ) : (
         <div style={{ textAlign:"center", color:"#444", padding:"3rem 1rem" }}>
