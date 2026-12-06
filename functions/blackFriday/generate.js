@@ -130,15 +130,18 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
   // FIND BOX (Junid, 5 Dec 2026): the brand box he picked on the card (box_finder/brands/{key}/chosen, written only by
   // boxFind) goes in as the shoe's BOX PHOTO and replaces a plain or brown box. Shoes only; read before anything is claimed.
   let brandBox = null;
+  let rememberBox = null;
   if (boxKey !== null && boxKey !== undefined) {
     if (!boxFinder.KEY_RE.test(String(boxKey))) throw new HttpsError("invalid-argument", "Not a brand box.");
     if (style === "concrete") throw new HttpsError("failed-precondition", "Can't generate — Find box makes a Marathon photo; choose Marathon.");
     if (kind !== "sneakers" && !isShoe(product0)) throw new HttpsError("failed-precondition", "Can't generate — Find box is for shoes only.");
     // S38-BOXFIX: the box the BRAND BOX LIBRARY gives this product (its own, its style code's, its model's, its
     // brand's) when it is of that brand; else the box picked with Find box. Kept for the product and its style code.
-    const lib = await boxFinder.library.resolve(db, pid).catch(() => ({ box: null }));
+    // (A failed library read fails the request — never a lower-priority box in its place. The box is kept for the
+    // product only AFTER the photo is made — CodeRabbit, PR #1131.)
+    const lib = await boxFinder.library.resolve(db, pid);
     let chosen = lib.box && lib.product && lib.product.key === String(boxKey) ? { ...lib.entry, url: lib.box.url, brand: lib.product.brand } : null;
-    if (chosen) await boxFinder.library.rememberFor(db, pid, lib.product, { ...lib.entry, key: lib.product.key, brand: lib.product.brand }).catch(() => {});
+    if (chosen) rememberBox = () => boxFinder.library.rememberFor(db, pid, lib.product, { ...lib.entry, key: lib.product.key, brand: lib.product.brand }).catch(() => {});
     else chosen = await val(db, `${boxFinder.ROOT}/brands/${boxKey}/chosen`);
     if (!chosen || !chosen.url) throw new HttpsError("failed-precondition", "Can't generate — no box has been picked for that brand yet. Tap Find box, then tap a box.");
     brandBox = { url: String(chosen.url), key: String(boxKey), id: chosen.id || null, brand: chosen.brand || null, sourceUrl: chosen.sourceUrl || null };
@@ -248,7 +251,7 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
       : err.paid ? "the photo was made but could not be stored — it was charged; tap Generate to make another"
       : err.studioRefusal ? err.message
       : err.guard ? `${err.message} — no photo was kept; tap Generate to try again`
-      : err.notAnImage ? "Gemini answered with words, not a photo — nothing was saved and it is not counted; tap Generate to try again"
+      : err.notAnImage ? "Gemini answered with words, not a photo — no photo was kept or counted as made; tap Generate to try again"
       : err.refusal ? "Gemini declined to make this photo"
       : status === 402 ? "the Gemini prepaid credit has run out — top it up in Google AI Studio, then tap Generate again"
       : status === 429 || status === 503 ? "the photo service is busy — tap Generate again"
@@ -336,6 +339,7 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
     throw new HttpsError("internal", `No photo — the photo was made (${res.generated.path}) but could not be put on the card. It was charged; tap Generate to make another.`);
   }
   await db.ref(`${core.ROOT}/decisions`).push().set({ at: t0, by: uid || null, action: "generate", pid, genId, kind }).catch(() => {});
+  if (rememberBox) await rememberBox();
   return { ok: true, pid, genId, kind, url: gen.url, costZar: gen.costZar || null, costEstimated: gen.costEstimated === true, width: gen.width || null, height: gen.height || null, mime: gen.mime || null, ...(source ? { fromSrc: source.id } : {}), ...(keepChoice ? { keptApproved: true } : {}), ran: stageOrder };
 }
 

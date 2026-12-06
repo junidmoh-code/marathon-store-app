@@ -325,8 +325,8 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
 
       {!isClothing && product && product.id && (
         <div data-testid="aistudio-boxtools" style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", margin: "0 0 11px" }}>
-          <FindBox r={{ pid: product.id, name: product.name }} api={boxApi} disabled={generating || saving} style={{ ...tabOff, padding: "4px 9px", fontSize: "0.7rem" }} />
-          <UploadBox pid={product.id} api={boxApi} disabled={generating || saving} style={{ ...tabOff, padding: "4px 9px", fontSize: "0.7rem" }} />
+          <FindBox key={`fb-${product.id}`} r={{ pid: product.id, name: product.name }} api={boxApi} disabled={generating || saving} style={{ ...tabOff, padding: "4px 9px", fontSize: "0.7rem" }} />
+          <UploadBox key={`ub-${product.id}`} pid={product.id} api={boxApi} disabled={generating || saving} style={{ ...tabOff, padding: "4px 9px", fontSize: "0.7rem" }} />
         </div>
       )}
       {!house && (

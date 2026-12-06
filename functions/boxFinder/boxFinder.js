@@ -1,5 +1,5 @@
 // ─── FIND BOX — the boxFind callable (Junid, 5 Dec 2026; S38-BOXFIX 6 Dec 2026) ────────────────────────────────
-// Junid, or staff holding the Shopify Publishing grant (the New Arrivals / AI Studio grant). Never calls a model or
+// Junid, or staff holding the Shopify Publishing grant (New Arrivals / AI Studio) or Product Admin (Add Product). Never calls a model or
 // a paid service: it reads and writes box_finder/ and box_library/; the Mac mini box finder (tools/boxfinder) does
 // the web search with our connected web scraper and draws generated boxes. See core.cjs and library.cjs.
 // Upload box: the photo is checked (a real image), re-encoded here and stored under box_library/{brand}/.
@@ -20,9 +20,13 @@ async function assertAccess(request) {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError("permission-denied", "Sign in required.");
   let granted = false;
-  try { granted = (await admin.database().ref(`users/${uid}/permFlags/shopify_publish`).once("value")).val() === true; }
+  // Shopify Publishing (New Arrivals, AI Studio) or Product Admin (Add Product — CodeRabbit, PR #1131).
+  try {
+    const [pub, prod] = await Promise.all(["shopify_publish", "product_admin"].map((f) => admin.database().ref(`users/${uid}/permFlags/${f}`).once("value").then((x) => x.val())));
+    granted = pub === true || prod === true;
+  }
   catch { throw new HttpsError("unavailable", "Could not check permissions. Try again."); }
-  if (!granted) throw new HttpsError("permission-denied", "Find box needs the Shopify Publishing permission.");
+  if (!granted) throw new HttpsError("permission-denied", "Find box needs the Shopify Publishing or Product Admin permission.");
 }
 
 /** Upload box: check, re-encode (≤1600 px JPEG + a 240 px thumbnail), store with a download token. */

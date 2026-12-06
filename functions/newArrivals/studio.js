@@ -438,7 +438,7 @@ async function studioGenerate(db, { pid, method, provider, style = "marathon", p
       : e.studioRefusal ? e.message
       // THE GUARD closed the call before a photo arrived (the spend limit): said as that.
       : e.guard ? `${e.message} — no photo was kept; tap Generate to try again`
-      : e.notAnImage ? `${who} answered with words, not a photo — nothing was saved and it is not counted; tap Generate to try again`
+      : e.notAnImage ? `${who} answered with words, not a photo — no photo was kept or counted as made; tap Generate to try again`
       : e.refusal ? `${who} declined to make this photo`
       : status === 402 || (engine === "openai" && status === 429 && /quota|billing/i.test(String(e.message))) ? `the ${who}${engine === "openai" ? "" : " prepaid"} credit has run out — top it up${engine === "openai" ? " on the OpenAI platform" : " in Google AI Studio"}, then tap Generate again`
       : engine === "openai" && status === 401 ? "the OpenAI key was refused — it needs replacing in Secret Manager"

@@ -63,9 +63,10 @@ function boxView(e, from) {
 
 /** The product: name, brand, style code. */
 async function productOf(db, pid) {
-  const [name, field, code] = await Promise.all(["name", "brand", "styleCode"].map((f) => db.ref(`products/${pid}/${f}`).once("value").then((s) => s.val())));
+  // styleCodeNormalised (the app's canonical form) first, so "CT8527-016" and "CT8527016" share one slot.
+  const [name, field, code, norm] = await Promise.all(["name", "brand", "styleCode", "styleCodeNormalised"].map((f) => db.ref(`products/${pid}/${f}`).once("value").then((s) => s.val())));
   const b = brands.brandOf(name, field);
-  return b ? { ...b, name: name || "", styleCode: code || null, model: modelOf(b.key, name) } : null;
+  return b ? { ...b, name: name || "", styleCode: norm || code || null, model: modelOf(b.key, name) } : null;
 }
 
 /**
@@ -76,7 +77,8 @@ async function resolve(db, pid, product = null) {
   const p = product || await productOf(db, pid);
   if (!p) return { box: null, entry: null, product: null };
   const sk = styleKey(p.styleCode);
-  const read = (path) => db.ref(path).once("value").then((s) => s.val()).catch(() => null);
+  // A failed read fails the lookup (never a lower-priority box in its place — CodeRabbit, PR #1131).
+  const read = (path) => db.ref(path).once("value").then((s) => s.val());
   const [own, style, model, brand, picked] = await Promise.all([
     read(`${LIB}/products/${pid}`),
     sk ? read(`${LIB}/styles/${sk}`) : null,
@@ -87,11 +89,13 @@ async function resolve(db, pid, product = null) {
   // Real boxes (a photo or an upload) first, in order; a drawn box only when there is no real one anywhere — so a
   // real photo found later always wins (architect review, PR #1131).
   const real = (e) => usable(e) && e.kind !== "generated";
+  // A style code's box is that brand's only (two brands can carry the same code).
+  const styleOk = style && (!style.key || style.key === p.key) ? style : null;
   const order = [
-    [real(own) ? own : null, "product"], [real(style) ? style : null, "style"],
+    [real(own) ? own : null, "product"], [real(styleOk) ? styleOk : null, "style"],
     [real(model) ? model : null, "model"], [real(brand) ? brand : null, "brand"],
     [usable(picked) ? { ...picked, kind: "photo" } : null, "picked"],
-    [own, "product"], [style, "style"], [model, "model"], [brand, "brand"],
+    [own, "product"], [styleOk, "style"], [model, "model"], [brand, "brand"],
   ];
   for (const [e, from] of order) if (usable(e)) return { box: boxView(e, from), entry: e, product: p };
   return { box: null, entry: null, product: p };
@@ -108,7 +112,7 @@ async function put(db, path, entry) {
 async function rememberFor(db, pid, product, entry) {
   // A drawn box is never pinned to a product or style code (a real photo found later must reach it).
   if (!usable(entry) || !product || entry.kind === "generated") return;
-  const e = { ...entry };
+  const e = { ...entry, key: product.key };
   await put(db, `${LIB}/products/${pid}`, e);
   const sk = styleKey(product.styleCode);
   if (sk) await put(db, `${LIB}/styles/${sk}`, e);

@@ -236,7 +236,11 @@ async function runBrand(key, job) {
       // A model's photo (Air Force 1) is the brand's box only while the brand slot is EMPTY — never over even a drawn
       // brand box, or every shoe of the brand would show that model's box (architect review, PR #1131).
       const cur = model ? (await db.ref(`${LIB}/brands/${key}`).once("value")).val() : null;
-      const brandSaved = model && usable(cur) ? false : await libraryPut(`${LIB}/brands/${key}`, entry);
+      // A box Junid picked with Find box (box_finder/brands/{key}/chosen) is kept: it goes into the empty library slot
+      // instead of the automatic candidate (CodeRabbit, PR #1131).
+      const picked = (await db.ref(`${ROOT}/brands/${key}/chosen`).once("value")).val();
+      const brandEntry = usable(picked) ? { brand, key, url: picked.url, thumb: picked.thumb || picked.url, ...(picked.path ? { path: picked.path } : {}), ...(picked.sourceUrl ? { sourceUrl: picked.sourceUrl } : {}), kind: "photo", at: Date.now(), engine: "pick" } : entry;
+      const brandSaved = model && usable(cur) ? false : await libraryPut(`${LIB}/brands/${key}`, brandEntry);
       saved = saved || brandSaved;
       log(`[${key}] library: ${saved ? "saved" : "kept the box already there"} (${best.sourceUrl})`);
     } else log(`[${key}] no clean photo of the ${brand} box itself — the generator draws one`);
@@ -247,7 +251,9 @@ async function runBrand(key, job) {
   // (d) Nothing real found: the free generator, unless the library already has a box for the brand.
   if (!saved) {
     const cur = (await db.ref(`${LIB}/brands/${key}`).once("value")).val();
-    if (!usable(cur)) genSoon(key, { brand, at: null });
+    const picked = (await db.ref(`${ROOT}/brands/${key}/chosen`).once("value")).val();
+    if (!usable(cur) && usable(picked)) await libraryPut(`${LIB}/brands/${key}`, { brand, key, url: picked.url, thumb: picked.thumb || picked.url, ...(picked.path ? { path: picked.path } : {}), kind: "photo", at: Date.now(), engine: "pick" });
+    else if (!usable(cur)) genSoon(key, { brand, at: null });
   }
   // Only the job that was run is removed (a newer tap's job stays for the next turn).
   if (job && job.at) await removeIfSame(`${ROOT}/queue/${key}`, job.at);

@@ -223,3 +223,22 @@ test("architect review: upload writes the product, style and brand slots in one 
   assert.equal(readAt(db.state.root, "products/jr/photoBoxUrl"), stored.url);
   assert.equal(readAt(db.state.root, "box_library/brands/john-richmond").by, "staff1");
 });
+
+test("CodeRabbit #1131: an explicit pick is this product's box at once; a style slot is its brand's only; canonical style code", async () => {
+  const db = world();
+  await db.ref("box_library/products/am").set(entry("old", "photo", { key: "nike" }));
+  await db.ref("box_finder/brands/nike").set({ brand: "Nike", state: "ready", at: NOW, candidates: { c9: { url: url("c9"), thumb: url("c9_t"), score: 1 } } });
+  await core.boxFind(db, { action: "choose", key: "nike", id: "c9", pid: "am" }, "junid", { now: () => NOW });
+  assert.equal((await library.resolve(db, "am")).box.url, url("c9"));
+  // Another brand with the same style code never gets this brand's style box.
+  await db.ref("products/x1").set({ name: "Puma Suede", styleCode: "AJ1285-101" });
+  await db.ref("box_library/brands/puma").set(entry("puma"));
+  assert.equal((await library.resolve(db, "x1")).box.url, url("puma"));
+  // styleCodeNormalised is the slot's key.
+  await db.ref("products/am2/styleCodeNormalised").set("ct1685100");
+  assert.equal((await library.productOf(db, "am2")).styleCode, "ct1685100");
+  // use on a drawn box: not kept, said so.
+  await db.ref("box_library/brands/john-richmond").set(entry("jr-gen", "generated"));
+  const u = await core.boxFind(db, { action: "use", pid: "jr" }, "junid", { now: () => NOW });
+  assert.equal(u.ok, false); assert.equal(u.drawn, true);
+});

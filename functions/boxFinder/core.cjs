@@ -116,6 +116,9 @@ async function boxFind(db, data, uid, deps = {}) {
     if (!PID_RE.test(String(d.pid || ""))) throw plain("invalid-argument", "Not a product id.");
     const lib = await library.resolve(db, d.pid);
     if (!lib.box) throw plain("failed-precondition", "No box yet for this product — tap Find box, Generate box or Upload box.");
+    // A drawn box is never kept for a product (a real photo found later must reach it), so it is not promised here:
+    // Black Friday's Generate with this box uses it directly; here a real photo is needed (CodeRabbit, PR #1131).
+    if (lib.box.kind === "generated") return { ok: false, drawn: true, key: lib.product.key, brand: lib.product.brand, box: lib.box, pid: d.pid };
     await library.rememberFor(db, d.pid, lib.product, { ...lib.entry, kind: lib.entry.kind || "photo", key: lib.product.key, brand: lib.product.brand });
     // AI Studio's house shots read the product's box photo: a real box (never a drawn one) fills it when it is empty.
     // Nothing that is there is replaced.
@@ -173,8 +176,19 @@ async function boxFind(db, data, uid, deps = {}) {
     };
     for (const k of Object.keys(chosen)) if (chosen[k] === null) delete chosen[k];
     await ref.child("chosen").set(chosen);
-    // S38-BOXFIX: the box Junid picked is the brand's library box from now on (a generated one is replaced).
-    await library.put(db, `${library.LIB}/brands/${key}`, { brand: chosen.brand, key, url: chosen.url, thumb: chosen.thumb, ...(chosen.path ? { path: chosen.path } : {}), ...(chosen.sourceUrl ? { sourceUrl: chosen.sourceUrl } : {}), kind: "photo", at: chosen.at, by: uid || null });
+    // S38-BOXFIX: the box Junid picked is the brand's library box from now on (a generated one is replaced), and —
+    // with the product — THIS product's box at once (an explicit pick beats whatever it used before: CodeRabbit).
+    const libEntry = { brand: chosen.brand, key, url: chosen.url, thumb: chosen.thumb, ...(chosen.path ? { path: chosen.path } : {}), ...(chosen.sourceUrl ? { sourceUrl: chosen.sourceUrl } : {}), kind: "photo", at: chosen.at, by: uid || null };
+    await library.put(db, `${library.LIB}/brands/${key}`, libEntry);
+    if (PID_RE.test(String(d.pid || ""))) {
+      const p = await library.productOf(db, d.pid);
+      if (p && p.key === key) {
+        const up = { [`${library.LIB}/products/${d.pid}`]: libEntry };
+        const sk = library.styleKey(p.styleCode);
+        if (sk) up[`${library.LIB}/styles/${sk}`] = libEntry;
+        await db.ref().update(up);
+      }
+    }
     return viewOf({ key, brand: chosen.brand }, { ...node, chosen }, now());
   }
   if (action === "auto") {

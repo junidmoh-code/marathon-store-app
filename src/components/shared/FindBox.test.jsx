@@ -37,7 +37,7 @@ describe("FindBox", () => {
     expect(api.boxFind).toHaveBeenCalledWith({ action: "status", key: "vans", pid: "p1" });
     for (const id of ["c1", "c2", "c3"]) expect(testid(t, `box-p1-${id}`).length).toBe(1);
     await act(async () => { testid(t, "box-p1-c2")[0].props.onClick(); });
-    expect(api.boxFind).toHaveBeenCalledWith({ action: "choose", key: "vans", id: "c2" });
+    expect(api.boxFind).toHaveBeenCalledWith({ action: "choose", key: "vans", id: "c2", pid: "p1" });
     expect(onGenerate).toHaveBeenCalledWith(r, "vans");
     expect(testid(t, "findbox-panel-p1").length).toBe(0);
   });
@@ -136,5 +136,26 @@ describe("FindBox", () => {
     expect(api.boxFind).toHaveBeenCalledWith({ action: "upload", pid: "p1", data: "QUJD", forBrand: true });
     expect(onDone).toHaveBeenCalled();
     expect(JSON.stringify(t.toJSON())).toContain("product's own photo is unchanged");
+  });
+
+  it("CodeRabbit #1131: a status call that hangs still ends the wait at the deadline", async () => {
+    vi.useFakeTimers();
+    const api = { boxFind: vi.fn((d) => (d.action === "find" ? Promise.resolve({ ...ready([]), state: "finding" }) : new Promise(() => {}))) };
+    let t;
+    await act(async () => { t = TestRenderer.create(<FindBox r={r} api={api} onGenerate={() => {}} />); });
+    await act(async () => { testid(t, "findbox-p1")[0].props.onClick(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(FIND_WAIT_MS + 10); });
+    expect(JSON.stringify(t.toJSON())).not.toContain("finding box…");
+    expect(testid(t, "findbox-generate-p1").length).toBe(1);
+  });
+
+  it("CodeRabbit #1131: a drawn box is not promised as kept", async () => {
+    const api = { boxFind: vi.fn(async (d) => (d.action === "use" ? { ok: false, drawn: true } : { ...ready([]), state: "found", box: { url: "https://b/g.jpg", thumb: "https://b/g_t.jpg", kind: "generated", from: "brand" } })) };
+    let t;
+    await act(async () => { t = TestRenderer.create(<FindBox r={r} api={api} />); });
+    await act(async () => { testid(t, "findbox-p1")[0].props.onClick(); });
+    await act(async () => { testid(t, "findbox-use-p1")[0].props.onClick(); });
+    expect(testid(t, "findbox-drawn-p1").length).toBe(1);
+    expect(JSON.stringify(t.toJSON())).not.toContain("Box kept");
   });
 });

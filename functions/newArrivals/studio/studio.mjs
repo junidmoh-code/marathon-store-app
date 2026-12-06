@@ -452,7 +452,8 @@ export async function generateKit({ item, product, genId, kit, input = "photo", 
   say({ type: "status", text: "Gemini is working…" });
   const gen = await deps.image(model, parts, imageConfig, { onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });
   await refuseEcho({ out: gen.buffer, raw: src.cutout ? null : raw, sent: orig, plate: null, usage: gen.usage });
-  await imageGuard.assertRealImage(gen.buffer, { mime: gen.mime, sharp, log: (m) => deps.log?.(m) }); // S38-BOXFIX: never words as a photo
+  try { await imageGuard.assertRealImage(gen.buffer, { mime: gen.mime, sharp, log: (m) => deps.log?.(m) }); } // S38-BOXFIX: never words as a photo
+  catch (e) { if (e && e.notAnImage) e.usage = gen.usage; throw e; }
   say({ type: "status", text: "Finishing the photo…" });
   let generated, gm = {}, headroom = null;
   try {
@@ -645,7 +646,8 @@ export async function generateOther({ item, product, genId, kind, input = "photo
   say({ type: "status", text: "Gemini is working…" });
   const gen = await deps.image(model, parts, imageConfig, { onEvent: (ev) => { if (ev && ev.type === "thought" && ev.text) say({ type: "thought", text: ev.text }); } });
   await refuseEcho({ out: gen.buffer, raw: src.cutout ? null : raw, sent: orig, plate, usage: gen.usage });
-  await imageGuard.assertRealImage(gen.buffer, { mime: gen.mime, sharp, log: (m) => deps.log?.(m) }); // S38-BOXFIX: never words as a photo
+  try { await imageGuard.assertRealImage(gen.buffer, { mime: gen.mime, sharp, log: (m) => deps.log?.(m) }); } // S38-BOXFIX: never words as a photo
+  catch (e) { if (e && e.notAnImage) e.usage = gen.usage; throw e; }
   say({ type: "status", text: "Finishing the photo…" });
   let generated, gm = {}, headroom = null;
   try {
