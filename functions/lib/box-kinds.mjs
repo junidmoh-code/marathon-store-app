@@ -50,6 +50,7 @@ const BF_KIND = Object.freeze({
 });
 const CATEGORY_KIND = Object.freeze({ Footwear: "shoe", Perfume: "perfume", Accessories: "gift", Watches: "watch", Eyewear: "glasses", Jewellery: "jewellery", Bags: "bag" });
 const NAME_KIND = Object.freeze([
+  [/\bbelt ?bags?\b/i, "bag"], // a belt bag is a bag
   [/\b(perfume|eau de|edp|edt|parfum|cologne|fragrance)\b/i, "perfume"],
   [/\b(watch(es)?|whatch(es)?|nautilus|royal oak|santos|submariner|daytona|datejust|aquanaut|seamaster|speedmaster)\b/i, "watch"],
   [/\b(sunglass(es)?|shades|eyewear|glasses|spectacles)\b/i, "glasses"],
@@ -67,11 +68,13 @@ const nameKind = (name) => { const n = String(name || ""); for (const [re, k] of
  */
 export function boxKindOf(r) {
   if (!r || typeof r !== "object") return null;
+  if (String(r.productType || "").toLowerCase() === "clothing") return null; // the app's older clothing flag
   const key = String(r.categoryKey || "").trim().toLowerCase();
   const name = r.name || "";
   if (key) {
     if (CLOTHING_KEYS.has(key)) return null;
-    return KEY_KIND[key] || nameKind(name) || CATEGORY_KIND[String(r.category || "")] || "gift";
+    // A Footwear category is a shoe whatever the name says ("Adidas Bag Runner"); otherwise the name, then the category.
+    return KEY_KIND[key] || (String(r.category || "") === "Footwear" ? "shoe" : null) || nameKind(name) || CATEGORY_KIND[String(r.category || "")] || "gift";
   }
   const bf = String(r.kind || "").trim().toLowerCase();
   if (bf) {
@@ -82,7 +85,9 @@ export function boxKindOf(r) {
   if (cat === "Clothing") return nameKind(name) === "cap" ? "cap" : null;
   const sub = KEY_KIND[String(r.subcategory || "").trim().toLowerCase().replace(/\s*&\s*/g, "-").replace(/\s+/g, "-")];
   if (cat) return sub || CATEGORY_KIND[cat] || nameKind(name) || "gift";
-  return sub || nameKind(name); // nothing to go on but the name: a box only when the name says what it is
+  // No category at all (older products): a shoe unless the name says otherwise — Find box was always on these
+  // (architect review, PR #1137); boxFind treats them the same way.
+  return sub || nameKind(name) || "shoe";
 }
 
 /** Does this product or row get Find box and Upload box? (Everything but clothing.) Pure. */

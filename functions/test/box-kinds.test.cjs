@@ -43,6 +43,12 @@ test("clothing list: clothing has no box buttons; every other category has them,
     [{ kind: "jewellery" }, "jewellery"], [{ kind: "bags" }, "bag"], [{ kind: "accessories" }, "gift"], [{ kind: "sneakers" }, "shoe"],
   ];
   for (const [r, k] of cases) assert.equal(boxKindOf(r), k, JSON.stringify(r));
+  // Architect review: a Footwear category beats the name; a belt bag is a bag; no category at all = a shoe (as before).
+  assert.equal(boxKindOf({ category: "Footwear", categoryKey: "new-shoes", name: "Adidas Bag Runner" }), "shoe");
+  assert.equal(boxKindOf({ category: "Accessories", categoryKey: "bags", name: "Gucci Belt Bag" }), "bag");
+  assert.equal(boxKindOf({ category: "Accessories", categoryKey: "misc", name: "Gucci Belt Bag" }), "bag");
+  assert.equal(boxKindOf({ name: "Nike Dunk Low" }), "shoe");
+  assert.equal(boxKindOf({ productType: "clothing", name: "Nike tee" }), null);
   assert.equal(boxKindOf({ kind: "clothing" }), null);
   assert.equal(boxKindOf({ category: "Clothing" }), null);
   assert.equal(boxKindOf({ category: "Clothing", name: "NY fitted cap" }), "cap");

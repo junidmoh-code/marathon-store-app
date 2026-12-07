@@ -109,9 +109,10 @@ export async function inkLogo(buf, ink) {
 }
 
 /** The brand's name as a wordmark (when no logo is known). */
-function wordmark(brand, ink, w) {
+function wordmark(brand, ink, w, fit = 1.6) {
   const text = String(brand).toUpperCase();
-  const size = Math.max(40, Math.min(150, Math.floor((w * 1.3) / Math.max(3, text.length)))); // (1.6 clipped long names)
+  // fit: the shoebox keeps its 1.6 (unchanged); the other kinds use 1.3, so long names are never clipped.
+  const size = Math.max(40, Math.min(150, Math.floor((w * fit) / Math.max(3, text.length))));
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${Math.round(size * 1.4)}"><text x="50%" y="${Math.round(size * 1.05)}" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial" font-weight="800" font-size="${size}" letter-spacing="${Math.round(size * 0.04)}" fill="${ink}">${xml(text)}</text></svg>`);
 }
 
@@ -164,7 +165,7 @@ export async function renderBox({ brand, key, logo = null, kind = "shoe", plain 
   const layers = [];
   if (plain) return sharp(Buffer.from(svg)).jpeg({ quality: 90 }).toBuffer(); // an unknown maker: a plain box, no made-up name
   // The logo: big on the front of the box, small on the lid's front band.
-  const mk = await marker(brand, logo, c.ink);
+  const mk = await marker(brand, logo, c.ink, kind === "shoe" ? 1.6 : 1.3);
   const frontW = Math.round((x1 - x0) * 0.62), frontH = Math.round((bodyBottom - lidBottom) * (g.sleeve ? 0.3 : 0.56));
   const bandW = Math.round((x1 - x0) * 0.3), bandH = Math.round((lidBottom - lidTop) * 0.6);
   const big = await mk(frontW, frontH);
@@ -178,9 +179,9 @@ export async function renderBox({ brand, key, logo = null, kind = "shoe", plain 
 }
 
 /** (w, h) → the brand's mark fitted there: its logo in one ink, else its name as a wordmark. */
-async function marker(brand, logo, inkColour) {
+async function marker(brand, logo, inkColour, fit = 1.3) {
   const ink = logo ? await inkLogo(logo, inkColour).catch(() => null) : null;
-  return async (w, h) => (ink ? fitLogo(ink, w, h) : fitLogo(await sharp(wordmark(brand, inkColour, w * 2)).png().toBuffer().then((b) => sharp(b).trim({ threshold: 1 }).png().toBuffer()), w, h));
+  return async (w, h) => (ink ? fitLogo(ink, w, h) : fitLogo(await sharp(wordmark(brand, inkColour, w * 2, fit)).png().toBuffer().then((b) => sharp(b).trim({ threshold: 1 }).png().toBuffer()), w, h));
 }
 
 const BG = `<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f6f4"/><stop offset="0.7" stop-color="#ecebe8"/><stop offset="1" stop-color="#e2e1dd"/></linearGradient>

@@ -63,7 +63,7 @@ function boxView(e, from) {
 
 // The box kinds (S38-BOXFIX, Junid 7 Dec 2026): ONE helper, shared with the app (lib/box-kinds.mjs, ESM).
 let kindsMod = null;
-const boxKinds = () => (kindsMod || (kindsMod = import("../lib/box-kinds.mjs")));
+const boxKinds = () => (kindsMod || (kindsMod = import("../lib/box-kinds.mjs").catch((e) => { kindsMod = null; throw e; })));
 
 /** A perfume's own box is its fragrance's ("Dior Sauvage EDP 100ml" → sauvage). → { model, label } | null. Pure. */
 function fragranceOf(brandKey, name) {
@@ -88,9 +88,8 @@ async function productOf(db, pid) {
   const b = brands.brandOf(name, field);
   if (!b) return null;
   const kinds = await boxKinds();
-  // A product with no category at all is a shoe here (Find box was shoes-only before; that never changes).
-  const noCategory = !categoryKey && !category && !subcategory;
-  const boxKind = noCategory ? (kinds.boxKindOf({ name }) || "shoe") : kinds.boxKindOf({ categoryKey, category, subcategory, name });
+  // (A product with no category at all is a shoe unless its name says otherwise — the same rule as the cards.)
+  const boxKind = kinds.boxKindOf({ categoryKey, category, subcategory, name });
   const kind = boxKind || "shoe"; // clothing: the card shows no buttons; a direct call still answers as before
   const model = kind === "shoe" ? modelOf(b.key, name) : kind === "perfume" ? fragranceOf(b.key, name) : null;
   return { ...b, brandKey: b.key, key: kinds.boxKeyOf(b.key, kind), boxKind: kind, boxLabel: kinds.boxLabel(kind), name: name || "", styleCode: norm || code || null, model };
