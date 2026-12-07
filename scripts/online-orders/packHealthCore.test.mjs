@@ -8,13 +8,16 @@ const claim = (agoMs, over = {}) => ({ status: "ready", orderNumber: 3080, reser
 describe("stuck claims (the 6–7 Dec outage fingerprint)", () => {
   it("a claim older than 10 minutes with no pack and no sale is stuck", () => {
     const r = stuckClaims({ a: claim(STUCK_CLAIM_MS + 1) }, () => false, NOW);
-    expect(r).toEqual([{ id: "a", orderNumber: 3080, at: NOW - STUCK_CLAIM_MS - 1, reserved: true }]);
+    expect(r).toEqual([{ id: "a", orderNumber: 3080, at: NOW - STUCK_CLAIM_MS - 1, reserved: true, orphanSale: false }]);
   });
-  it("a fresh claim, a packed order, a landed sale, a closed order and an exchange are not", () => {
+  it("a landed sale with no pack is flagged as an orphan sale (never silently skipped)", () => {
+    const r = stuckClaims({ sold: claim(STUCK_CLAIM_MS * 3, { packClaim: { saleId: "LANDED", at: NOW - STUCK_CLAIM_MS * 3 } }) }, (sid) => sid === "LANDED", NOW);
+    expect(r.map((x) => [x.id, x.orphanSale])).toEqual([["sold", true]]);
+  });
+  it("a fresh claim, a packed order, a closed order and an exchange are not", () => {
     expect(stuckClaims({
       fresh: claim(60e3),
       packed: claim(STUCK_CLAIM_MS * 3, { pack: { saleId: "S1" } }),
-      sold: claim(STUCK_CLAIM_MS * 3, { packClaim: { saleId: "LANDED", at: NOW - STUCK_CLAIM_MS * 3 } }),
       closed: claim(STUCK_CLAIM_MS * 3, { status: "cancelled" }),
       "exchange-1-2": claim(STUCK_CLAIM_MS * 3),
       none: { status: "ready" },
@@ -43,10 +46,14 @@ describe("fast-ship", () => {
     expect(lastFastShipLineMs("junk\n2026/12/07, 14:16:22  fast-ship alive (0 shipping now)\n")).toBe(Date.parse("2026-12-07T12:16:22Z"));
     expect(lastFastShipLineMs("")).toBeNull();
   });
-  it("restarts when silent or when waybills wait, never twice in 30 minutes", () => {
-    expect(fastShipRestartDue({ lastLineMs: NOW - 60e3, stuckShipCount: 0, nowMs: NOW }).due).toBe(false);
-    expect(fastShipRestartDue({ lastLineMs: NOW - 2 * 3600e3, stuckShipCount: 0, nowMs: NOW }).due).toBe(true);
-    expect(fastShipRestartDue({ lastLineMs: NOW - 60e3, stuckShipCount: 2, nowMs: NOW }).due).toBe(true);
-    expect(fastShipRestartDue({ lastLineMs: null, stuckShipCount: 0, lastRestartMs: NOW - RESTART_GAP_MS + 1, nowMs: NOW }).due).toBe(false);
+  it("restarts only a SILENT fast-ship, never twice in 30 minutes; a missing log is reported, not restarted", () => {
+    expect(fastShipRestartDue({ logReadable: true, lastLineMs: NOW - 60e3, nowMs: NOW })).toEqual({ due: false, condition: null });
+    expect(fastShipRestartDue({ logReadable: true, lastLineMs: NOW - 2 * 3600e3, nowMs: NOW }).due).toBe(true);
+    expect(fastShipRestartDue({ logReadable: true, lastLineMs: null, nowMs: NOW }).due).toBe(true);
+    expect(fastShipRestartDue({ logReadable: true, lastLineMs: null, lastRestartMs: NOW - RESTART_GAP_MS + 1, nowMs: NOW })).toEqual({ due: false, condition: "fast-ship log silent" });
+    expect(fastShipRestartDue({ logReadable: false, lastLineMs: null, nowMs: NOW })).toEqual({ due: false, condition: "fast-ship log missing or unreadable" });
+  });
+  it("a midnight 24:00:00 stamp is a real time, never NaN", () => {
+    expect(Number.isFinite(lastFastShipLineMs("2026/12/07, 23:59:00  x\n2026/12/07, 24:00:00  y\n"))).toBe(true);
   });
 });

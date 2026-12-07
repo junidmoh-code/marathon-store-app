@@ -11,6 +11,9 @@ git -C "$DIR" pull -q --ff-only
 [ -e "$DIR/functions/node_modules" ] || ln -s "$HOME/marathon-store-app/functions/node_modules" "$DIR/functions/node_modules"
 mkdir -p "$DIR/logs"
 NODE="$(command -v node)"
+# The same service-account key fast-ship runs with (the clone has no .env).
+CREDS="$HOME/.config/marathon/shopify-reconciler-sa.json"
+[ -r "$CREDS" ] || { echo "missing $CREDS" >&2; exit 1; }
 PLIST="$HOME/Library/LaunchAgents/com.marathon.packhealth.plist"
 cat > "$PLIST" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
@@ -22,6 +25,7 @@ cat > "$PLIST" <<PL
   <key>EnvironmentVariables</key><dict>
     <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
     <key>FASTSHIP_LOG</key><string>$HOME/marathon-store-app/logs/fast-ship.log</string>
+    <key>GOOGLE_APPLICATION_CREDENTIALS</key><string>$CREDS</string>
   </dict>
   <key>StartInterval</key><integer>300</integer>
   <key>RunAtLoad</key><true/>

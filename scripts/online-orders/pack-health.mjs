@@ -32,14 +32,16 @@ const fnRequire = createRequire(new URL("../../functions/package.json", import.m
 const admin = fnRequire("firebase-admin");
 if (!admin.apps.length) admin.initializeApp({ databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
 const db = admin.database();
-const val = async (p) => (await db.ref(p).once("value")).val();
-const feed = async (child, value) => (await db.ref("online_orders").orderByChild(child).equalTo(value).once("value")).val() || {};
+// Every read is bounded: a hung once() must never stop the next run (launchd will not start a run while one is live).
+const withinMs = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} did not answer within ${ms} ms`)), ms))]);
+const val = async (p) => (await withinMs(db.ref(p).once("value"), 30000, p)).val();
+const feed = async (child, value) => (await withinMs(db.ref("online_orders").orderByChild(child).equalTo(value).once("value"), 60000, `online_orders ${child}=${value}`)).val() || {};
 
-function tail(path, bytes = 4000) {
+function tail(path, bytes = 64000) {
   try {
     const fd = openSync(path, "r"); const size = fstatSync(fd).size; const len = Math.min(bytes, size);
     const buf = Buffer.alloc(len); readSync(fd, buf, 0, len, size - len); closeSync(fd); return buf.toString("utf8");
-  } catch { return ""; }
+  } catch { return null; } // missing/unreadable: reported, never read as "silent"
 }
 const readState = () => { try { return JSON.parse(readFileSync(STATE_FILE, "utf8")); } catch { return {}; } };
 const sast = (ms) => new Date(ms).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", hour12: false });
@@ -54,46 +56,56 @@ async function probeCallable() {
 
 async function main() {
   const now = Date.now();
-  const problems = [];
 
-  // 1. Stuck claims, from the same feeds the packing tablet shows.
+  // Each problem: [stable condition (decides whether this is a NEW alert), words shown].
+  const problems = [];
+  const add = (condition, words) => problems.push([condition, words]);
+  const list = (xs) => xs.slice(0, 12).map((x) => `#${x.orderNumber ?? x.id}`).join(" ");
+
+  // 1. Stuck claims, from the same feeds the packing tablet shows; one exact read of each claim's sale.
   const open = {};
   for (const s of HOLDING_STATUSES) Object.assign(open, await feed("status", s));
   const sales = new Map();
   for (const o of Object.values(open)) {
     const sid = o?.packClaim?.saleId;
-    if (sid && !o.pack && !sales.has(sid)) sales.set(sid, (await val(`pos/sales/${sid}/receiptNumber`)) != null || (await val(`pos/sales/${sid}/createdAt`)) != null);
+    if (sid && !o.pack && !sales.has(sid)) sales.set(sid, (await val(`pos/sales/${sid}`)) != null);
   }
-  const stuck = stuckClaims(open, (sid) => sales.get(sid) === true, now);
+  const claimed = stuckClaims(open, (sid) => sales.get(sid) === true, now);
+  const orphans = claimed.filter((x) => x.orphanSale);
+  const stuck = claimed.filter((x) => !x.orphanSale);
   if (stuck.length) {
-    problems.push(`${stuck.length} website order(s) claimed for a pack but not packed (oldest #${stuck[0].orderNumber ?? stuck[0].id} since ${sast(stuck[0].at)}; ${stuck.filter((x) => x.reserved).length} with reserved units): ${stuck.slice(0, 12).map((x) => `#${x.orderNumber ?? x.id}`).join(" ")}`);
+    add(`stuck:${stuck.map((x) => x.id).join(",")}`, `${stuck.length} website order(s) claimed for a pack but not packed (oldest #${stuck[0].orderNumber ?? stuck[0].id} since ${sast(stuck[0].at)}; ${stuck.filter((x) => x.reserved).length} with reserved units): ${list(stuck)}`);
+  }
+  if (orphans.length) {
+    add(`orphan:${orphans.map((x) => x.id).join(",")}`, `${orphans.length} order(s) whose pack SALE exists but the order is not marked packed — do not re-pack, look first: ${list(orphans)}`);
   }
 
   // 2. The pack-path callable answers.
   const probe = await probeCallable();
   const bad = judgeCallableProbe(probe);
-  if (bad) problems.push(`onlineReservePackRelease: ${bad}`);
+  if (bad) add(`callable:${bad.replace(/\d+ ms/, "")}`, `onlineReservePackRelease: ${bad}`);
 
-  // 3. fast-ship (books the Courier Guy waybill after the Pack).
+  // 3. fast-ship (books the Courier Guy waybill after the Pack). Waiting waybills: alert only.
   const ships = stuckShips(await feed("fulfilState", "pending"), now);
+  if (ships.length) add(`ships:${ships.map((x) => x.id).join(",")}`, `${ships.length} packed order(s) waiting 15+ min for a waybill: ${list(ships)}`);
   const state = readState();
-  const lastLineMs = lastFastShipLineMs(tail(FASTSHIP_LOG));
-  const restart = fastShipRestartDue({ lastLineMs, stuckShipCount: ships.length, lastRestartMs: state.lastRestartMs, nowMs: now });
-  if (restart.why) problems.push(`fast-ship: ${restart.why}${ships.length ? ` (${ships.slice(0, 8).map((x) => `#${x.orderNumber ?? x.id}`).join(" ")})` : ""}`);
+  const logTail = tail(FASTSHIP_LOG);
+  const restart = fastShipRestartDue({ logReadable: logTail != null, lastLineMs: lastFastShipLineMs(logTail), lastRestartMs: state.lastRestartMs, nowMs: now });
+  if (restart.condition) add(restart.condition, restart.condition);
   if (restart.due && !DRY) {
     try {
       execFileSync("launchctl", ["kickstart", "-k", `gui/${process.getuid()}/com.marathon.fastship`], { stdio: "ignore" });
       state.lastRestartMs = now;
-      problems.push("fast-ship restarted (launchctl kickstart -k)");
-    } catch (e) { problems.push(`fast-ship restart FAILED: ${String(e?.message || e).slice(0, 120)}`); }
+      console.log(`fast-ship restarted ${sast(now)}`);
+    } catch (e) { add("fast-ship restart failed", `fast-ship restart FAILED: ${String(e?.message || e).slice(0, 120)}`); }
   }
 
-  const line = problems.length ? `ALERT PACK-HEALTH ${sast(now)} | ${problems.join(" | ")}` : null;
+  const line = problems.length ? `ALERT PACK-HEALTH ${sast(now)} | ${problems.map(([, w]) => w).join(" | ")}` : null;
   console.log(line || `pack health OK ${sast(now)} (open ${Object.keys(open).length}, callable ${probe.ms} ms)`);
   if (DRY) return;
   mkdirSync(join(REPO, "logs"), { recursive: true });
   // An unchanged problem is one alert: the ALERT line only changes when what is wrong changes (the tick emails new lines).
-  const key = problems.map((p) => p.replace(/since [^;)]*/, "")).join("|");
+  const key = problems.map(([c]) => c).join("|");
   if (line) {
     mkdirSync(join(BRAIN, "alerts"), { recursive: true });
     writeFileSync(ALERT_FILE, `${line}\n`);
@@ -111,7 +123,10 @@ async function main() {
 main().then(() => process.exit(0), (e) => {
   console.error(`pack health check failed: ${e?.stack || e}`);
   if (!DRY) {
-    try { mkdirSync(join(BRAIN, "alerts"), { recursive: true }); writeFileSync(ALERT_FILE, `ALERT PACK-HEALTH the check itself failed: ${String(e?.message || e).slice(0, 200)}\n`); } catch { /* nothing more to do */ }
+    // The brain emails ALERT lines from the status file: a failing watchdog must say so there too (one line per day).
+    const line = `ALERT PACK-HEALTH ${new Date().toISOString().slice(0, 10)} the pack health check itself is failing: ${String(e?.message || e).slice(0, 160)}`;
+    try { mkdirSync(join(BRAIN, "alerts"), { recursive: true }); writeFileSync(ALERT_FILE, `${line}\n`); } catch { /* nothing more to do */ }
+    try { writeFileSync(STATUS_FILE, `STATE: watchdog\n${line}\n`); } catch { /* nothing more to do */ }
   }
   process.exit(1);
 });
