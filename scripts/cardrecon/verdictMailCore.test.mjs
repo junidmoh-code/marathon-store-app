@@ -14,7 +14,7 @@ import { noReaderReason } from "./eftBanks.mjs";
 import { OWNER } from "./intakeRules.mjs";
 import {
   eftVerdict, failedCheck, decidingReason, verdictMail, parseVerdictMode, shouldSendVerdict,
-  drainVerdictEmails, verdictSenderOk, STRANGER_EMAILS_PER_TICK, maskIdentifier, formatRands, formatSast, unmailed, catchupMail,
+  drainVerdictEmails, verdictSenderOk, STRANGER_EMAILS_PER_TICK, maskIdentifier, formatRands, formatSast, outboxAdd, outboxRemove, confirmerRecord, catchupMail,
   EFT_VERDICT_TO, EFT_VERDICT_SUBJECT_PREFIX, EFT_VERDICT_FROM_NAME,
 } from "./verdictMailCore.mjs";
 
@@ -241,11 +241,15 @@ describe("sending a tick's verdicts", () => {
     expect(out.sent).toHaveLength(1);
   });
 
-  it("the ledger: unmarked confirmer records in the window past the grace; never a hand entry, a marked or a too-new one", () => {
-    const now = 1_800_000_000_000;
-    const rec = (over) => ({ outcome: "recorded", status: "unmatched", at: now - 10 * 60e3, ...over });
-    const entries = [["a", rec()], ["b", rec()], ["c", rec({ reader: "manual" })], ["d", rec({ at: now - 60e3 })], ["e", rec({ at: now - 3 * 86400e3 })], ["f", rec({ manualApproved: true })]];
-    expect(unmailed(entries, { b: { at: 1 } }, { now }).map(([k]) => k)).toEqual(["a"]);
+  it("the outbox: one entry per payment, hand entries never, removed only once sent", () => {
+    let o = outboxAdd([], { poolKey: "a", record: { outcome: "recorded" }, at: 1 });
+    o = outboxAdd(o, { poolKey: "a", record: { outcome: "recorded" }, at: 2 });
+    o = outboxAdd(o, { poolKey: "b", record: { outcome: "held-duplicate" }, at: 3 });
+    expect(o.map((x) => x.poolKey)).toEqual(["a", "b"]);
+    expect(outboxRemove(o, ["a"]).map((x) => x.poolKey)).toEqual(["b"]);
+    expect(confirmerRecord({ outcome: "recorded", reader: "manual" })).toBe(false);
+    expect(confirmerRecord({ outcome: "recorded", manualApproved: true })).toBe(false);
+    expect(confirmerRecord({ outcome: "unknown-bank" })).toBe(true);
   });
 
   it("the catch-up: ONE email listing every missed verdict in order, counts in the subject and the body", () => {
@@ -286,7 +290,9 @@ describe("the poller emails only after a pool record is written", () => {
   });
   it("the queue is sent only after the mailbox session is closed", () => {
     expect(src).toMatch(/try \{ await client\.logout\(\); \} catch[^\n]*\n[^\n]*\n\s+await sendVerdicts\(\);/);
-    expect(src).toMatch(/function emailVerdict\(record, poolKey\) \{\n\s+if \(verdictSend\) verdictQueue\.push\(\{ record, poolKey \}\);\n\}/);
+    expect(src).toMatch(/function emailVerdict\(record, poolKey\) \{\n\s+if \(verdictSend\) verdictQueue\.push\(\{ record, poolKey \}\);\n/);
+    // The outbox keeps it on disk until sent (Junid, 7 Dec 2026), never throwing into the write path.
+    expect(src).toMatch(/try \{\n\s+if \(!cfgDryRun && confirmerRecord\(record\)\) saveOutbox\(outboxAdd\(loadOutbox\(\), \{ poolKey, record, at: Date\.now\(\) \}\)\);\n\s+\} catch/);
   });
   it("a dry run sets up no sender", () => {
     expect(src).toMatch(/if \(!cfg\.dryRun\) \{\n\s+const transport = nodemailer\.createTransport[\s\S]{0,400}verdictSend = /);

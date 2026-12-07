@@ -47,7 +47,7 @@
 //
 // See docs/CARD-RECON.md ("The email poller") for setup, and
 // scripts/cardrecon/install-card-recon-poller.sh for the launchd agent.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -56,7 +56,7 @@ import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import { deliverNotices } from "./noticeCore.mjs";
-import { drainVerdictEmails, parseVerdictMode, verdictSenderOk, EFT_VERDICT_FROM_MAILBOX, VERDICT_MAIL_PATH, LEDGER_WINDOW_MS, unmailed } from "./verdictMailCore.mjs";
+import { drainVerdictEmails, parseVerdictMode, verdictSenderOk, EFT_VERDICT_FROM_MAILBOX, VERDICT_MAIL_PATH, OUTBOX_FILE, outboxAdd, outboxRemove, confirmerRecord } from "./verdictMailCore.mjs";
 import {
   guideReplyEligibility, drainGuideReplies, guideClaimPath, guideClaimStep, guideCountPath, guideCountStep,
   parseGuideReplySwitch, parseNeverList, GUIDE_REPLY_NEVER_ENV_VAR,
@@ -618,6 +618,7 @@ async function run() {
   // ── JUNID'S EFT VERDICT EMAILS — the recycler reports' path: Gmail SMTP as
   // the card-recon mailbox, to the fixed inbox in verdictMailCore.mjs. The
   // transport connects only when a verdict is sent. A dry run sends nothing.
+  cfgDryRun = !!cfg.dryRun;
   if (!cfg.dryRun && !verdictSenderOk(cfg.user)) {
     console.warn(`⚠ EFT verdict emails are OFF this tick: the mailbox is ${cfg.user}, not ${EFT_VERDICT_FROM_MAILBOX}`);
   } else if (!cfg.dryRun) {
@@ -1247,6 +1248,23 @@ const verdictQueue = [];
 
 function emailVerdict(record, poolKey) {
   if (verdictSend) verdictQueue.push({ record, poolKey });
+  // THE OUTBOX (Junid, 7 Dec 2026): kept on disk until its email went out, sender or not, so the next tick sends it
+  // and the watchdog sees it. Isolated: nothing here may throw into the pool write path.
+  try {
+    if (!cfgDryRun && confirmerRecord(record)) saveOutbox(outboxAdd(loadOutbox(), { poolKey, record, at: Date.now() }));
+  } catch (err) {
+    console.warn(`  ⚠ EFT verdict outbox not written (${err?.message || err}) — this one is emailed this tick only`);
+  }
+}
+const OUTBOX_PATH = join(REPO, "logs", OUTBOX_FILE);
+let cfgDryRun = false;
+function loadOutbox() {
+  try { return JSON.parse(readFileSync(OUTBOX_PATH, "utf8")); } catch { return []; }
+}
+function saveOutbox(list) {
+  const tmp = `${OUTBOX_PATH}.tmp`;
+  writeFileSync(tmp, JSON.stringify(list), { mode: 0o600 });
+  renameSync(tmp, OUTBOX_PATH);
 }
 
 // ── THE CUSTOMER GUIDE REPLY (Junid, 25 Oct 2026) ───────────────────────────
@@ -1310,37 +1328,24 @@ async function sendVerdicts() {
 
 async function sendVerdictEmails() {
   // Isolated: a failure here never fails the tick (the records stand).
-  if (!verdictSend) return;
+  if (!verdictSend) { verdictQueue.splice(0); return; }
   const mark = async ({ poolKey, verdict, subject }) => {
     if (verdictDb && poolKey) await verdictDb.ref(`${VERDICT_MAIL_PATH}/${poolKey}`).set({ at: serverNowMs(), verdict, subject: String(subject || "").slice(0, 200) });
   };
-  const report = (out, what) => {
+  try {
+    // Everything still in the outbox (this tick's verdicts and any a failed send or a crash left), else this tick's queue.
+    const outbox = loadOutbox();
+    const queued = verdictQueue.splice(0);
+    const queue = outbox.length ? outbox.map((x) => ({ record: x.record, poolKey: x.poolKey })) : queued;
+    for (const q of queued) if (!queue.some((x) => x.poolKey === q.poolKey)) queue.push(q);
+    if (!queue.length) return;
+    const out = await drainVerdictEmails({ queue, mode: verdictMode, send: verdictSend, from: verdictFrom, onSent: mark });
+    try { saveOutbox(outboxRemove(loadOutbox(), out.sent.map((m) => m.poolKey))); } catch (err) { console.warn(`  ⚠ EFT verdict outbox not updated (${err?.message || err}) — sent ones may go twice`); }
     // The log names the verdict and the check, never the amount.
-    for (const m of out.sent) console.log(`  · EFT verdict email sent to Junid${what}: ${m.verdict}${m.check ? ` (${m.check})` : ""}`);
-    if (out.error) console.warn(`  ⚠ EFT verdict email NOT sent (${out.error}) — ${out.unsent} email(s) wait for the next tick (no "mailed" mark; the ledger sends them again)`);
-  };
-  try {
-    if (verdictQueue.length) report(await drainVerdictEmails({ queue: verdictQueue.splice(0), mode: verdictMode, send: verdictSend, from: verdictFrom, onSent: mark }), "");
+    for (const m of out.sent) console.log(`  · EFT verdict email sent to Junid: ${m.verdict}${m.check ? ` (${m.check})` : ""}`);
+    if (out.error) console.warn(`  ⚠ EFT verdict email NOT sent (${out.error}) — ${out.unsent} email(s) stay in the outbox for the next tick`);
   } catch (err) {
-    console.warn(`  ⚠ EFT verdict emails failed this tick (${err?.message || err}) — the ledger sends them again`);
-  }
-  // THE LEDGER: anything the confirmer wrote in the last 48 h with no "mailed" mark is sent now (never silently lost).
-  try {
-    if (!verdictDb) return;
-    const now = serverNowMs();
-    const pool = (await verdictDb.ref(EFT_POOL_PATH).orderByChild("at").startAt(now - LEDGER_WINDOW_MS).once("value")).val() || {};
-    const entries = Object.entries(pool);
-    if (!entries.length) return;
-    const marks = (await verdictDb.ref(VERDICT_MAIL_PATH).orderByChild("at").startAt(now - LEDGER_WINDOW_MS - 7 * 86400e3).once("value")).val() || {};
-    const missing = [];
-    for (const [key, rec] of unmailed(entries, marks, { now })) {
-      // A mark older than the window (or written by the catch-up) is read one by one before anything is sent twice.
-      const m = (await verdictDb.ref(`${VERDICT_MAIL_PATH}/${key}`).once("value")).val();
-      if (!m) missing.push({ record: rec, poolKey: key });
-    }
-    if (missing.length) report(await drainVerdictEmails({ queue: missing, mode: verdictMode, send: verdictSend, from: verdictFrom, onSent: mark }), " (sent again by the ledger)");
-  } catch (err) {
-    console.warn(`  ⚠ EFT verdict ledger not read this tick (${err?.message || err}) — tried again next tick`);
+    console.warn(`  ⚠ EFT verdict emails failed this tick (${err?.message || err}) — the outbox keeps them for the next tick`);
   }
 }
 

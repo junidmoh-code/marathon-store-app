@@ -300,30 +300,33 @@ export async function drainVerdictEmails({ queue, mode = "all", send, from, onSe
   return out;
 }
 
-// ── THE "MAILED" LEDGER (Junid, 7 Dec 2026: "It must never stop silently again") ─
-// Every verdict email that went out leaves a mark at /eft_verdict_mail/<poolKey>
-// ({ at, verdict, subject }). The poller sends again, each tick, any payment the
-// confirmer wrote in the last LEDGER_WINDOW_MS that has no mark (a failed send,
-// a crash between the write and the send); the watchdog
-// (verdict-mail-watchdog.mjs) tells Claude when one stays unmarked. Hand entries
-// and approvals typed at the till are not the confirmer's verdicts (never were).
+// ── THE OUTBOX (Junid, 7 Dec 2026: "It must never stop silently again") ─────
+// Every verdict the confirmer writes goes into a small local outbox file
+// (logs/eft-verdict-outbox.json) the moment it is written, whether or not a
+// sender is set up, and leaves it only when its email went out (it then also
+// leaves a mark at /eft_verdict_mail/<poolKey>, which the catch-up reads). Each
+// tick sends everything still in the outbox, so a failed send or a crash between
+// the write and the send is sent on a later tick. The watchdog
+// (verdict-mail-watchdog.mjs) reads the same file: anything older than 30
+// minutes is a payment Junid has not heard about. No database query per tick.
+// Hand entries and approvals typed at the till are not the confirmer's verdicts.
 export const VERDICT_MAIL_PATH = "eft_verdict_mail";
-export const LEDGER_WINDOW_MS = 48 * 3600e3;
-export const LEDGER_GRACE_MS = 3 * 60e3; // the tick that wrote it sends it first
 export const WATCHDOG_LATE_MS = 30 * 60e3;
+export const OUTBOX_FILE = "eft-verdict-outbox.json";
 
 /** A record the confirmer itself wrote (not a hand entry or a till approval). Pure. */
 export function confirmerRecord(rec) {
   return !!rec && typeof rec === "object" && !!rec.outcome && rec.reader !== "manual" && !rec.manualEntry && !rec.manualApproved;
 }
 
-/** The pool entries [[key, rec]] that need a verdict email: in the window, past the grace, no mark. Pure. */
-export function unmailed(entries, marks, { now, since = now - LEDGER_WINDOW_MS, graceMs = LEDGER_GRACE_MS } = {}) {
-  return (Array.isArray(entries) ? entries : []).filter(([key, rec]) => {
-    const at = Number(rec?.at || 0);
-    return confirmerRecord(rec) && at >= since && at <= now - graceMs && !(marks && marks[key]);
-  });
+/** The outbox with one more verdict (once per poolKey). Pure. */
+export function outboxAdd(list, { poolKey, record, at }) {
+  const l = Array.isArray(list) ? list : [];
+  if (!poolKey || l.some((x) => x.poolKey === poolKey)) return l;
+  return [...l, { poolKey, record, at }];
 }
+/** The outbox without the ones sent. Pure. */
+export const outboxRemove = (list, keys) => (Array.isArray(list) ? list : []).filter((x) => !keys.includes(x.poolKey));
 
 /** ONE catch-up email listing missed verdicts (the 7 Dec 2026 catch-up). Pure. */
 export function catchupMail(entries, { since, until } = {}) {
@@ -349,13 +352,12 @@ export function catchupMail(entries, { since, until } = {}) {
 }
 
 // ── THE WATCHDOG'S DECISION (verdict-mail-watchdog.mjs) ─────────────────────
-export const WATCHDOG_WINDOW_MS = 6 * 3600e3;
 export const WATCHDOG_HEARTBEAT_LATE_MS = 30 * 60e3;
 /** The problems, from data. Pure. → [text] */
-export function findProblems({ entries, marks, heartbeatAt, now }) {
+export function findProblems({ outbox, heartbeatAt, now }) {
   const out = [];
-  const late = entries.filter(([key, rec]) => confirmerRecord(rec) && Number(rec.at) >= now - WATCHDOG_WINDOW_MS && Number(rec.at) <= now - WATCHDOG_LATE_MS && !marks[key]);
-  if (late.length) out.push(`${late.length} EFT payment(s) processed in the last 6 h with NO verdict email to Junid after 30 min (oldest ${formatSast(Math.min(...late.map(([, r]) => Number(r.at))))}; ${late.map(([k, r]) => `${k} ${eftVerdict(r)}`).slice(0, 5).join(", ")})`);
+  const late = (Array.isArray(outbox) ? outbox : []).filter((x) => Number(x.at) <= now - WATCHDOG_LATE_MS);
+  if (late.length) out.push(`${late.length} EFT payment(s) processed with NO verdict email to Junid after 30 min (oldest ${formatSast(Math.min(...late.map((x) => Number(x.at))))}; ${late.slice(0, 5).map((x) => `${x.poolKey.slice(0, 10)} ${eftVerdict(x.record)}`).join(", ")})`);
   if (!Number.isFinite(heartbeatAt) || now - heartbeatAt > WATCHDOG_HEARTBEAT_LATE_MS) out.push(`the EFT confirmer (card-recon poller) has not completed a tick since ${Number.isFinite(heartbeatAt) ? formatSast(heartbeatAt) : "?"}: no payments and no verdict emails are being processed`);
   return out;
 }
@@ -364,6 +366,6 @@ export function findProblems({ entries, marks, heartbeatAt, now }) {
 export function withAlert(statusText, alert) {
   const lines = String(statusText || "").split("\n").filter((l) => !l.startsWith("ALERT (EFT verdict emails)"));
   if (alert) lines.unshift(`ALERT (EFT verdict emails): ${alert}`);
-  return lines.slice(0, 25).join("\n");
+  return lines.join("\n"); // never trims the status file (review of #1135)
 }
 
