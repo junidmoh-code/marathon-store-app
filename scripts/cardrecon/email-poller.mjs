@@ -56,7 +56,7 @@ import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import { deliverNotices } from "./noticeCore.mjs";
-import { drainVerdictEmails, parseVerdictMode, verdictSenderOk, EFT_VERDICT_FROM_MAILBOX } from "./verdictMailCore.mjs";
+import { drainVerdictEmails, parseVerdictMode, verdictSenderOk, EFT_VERDICT_FROM_MAILBOX, VERDICT_MAIL_PATH, LEDGER_WINDOW_MS, unmailed } from "./verdictMailCore.mjs";
 import {
   guideReplyEligibility, drainGuideReplies, guideClaimPath, guideClaimStep, guideCountPath, guideCountStep,
   parseGuideReplySwitch, parseNeverList, GUIDE_REPLY_NEVER_ENV_VAR,
@@ -252,7 +252,7 @@ function config() {
     eftAccounts: parseAccountPolicies(env.EFT_ALLOWED_ACCOUNTS),
     eftAccountProblems: accountPolicyProblems(env.EFT_ALLOWED_ACCOUNTS),
     eftAccountsConfigured: !!String(env.EFT_ALLOWED_ACCOUNTS ?? "").trim(),
-    // Junid's verdict emails: "all" (default) or "rejected" — verdictMailCore.
+    // Junid's verdict emails: every verdict, always (his rule, 7 Dec 2026) — verdictMailCore.
     verdictMode: parseVerdictMode(env.EFT_VERDICT_EMAILS),
     // Junid, 25 Oct 2026: the guide reply to a customer who emailed their own
     // proof — "on" (default) or "off"; plus addresses never replied to.
@@ -636,6 +636,7 @@ async function run() {
     guideReplyOn = cfg.guideReply.on;
     guideNever = cfg.guideReplyNever;
     guideDb = db;
+    verdictDb = db;
   }
   // Which immediacy rule decides, said every tick (date-phased, Junid 27 Oct 2026).
   console.log(`· EFT: a payment the bank dates before ${IMMEDIATE_NOT_REQUIRED_FROM} must be immediate; from ${IMMEDIATE_NOT_REQUIRED_FROM} immediate or regular`);
@@ -1240,7 +1241,8 @@ const MAX_EFT_PDFS = 8;
 // lost: the record is the truth and stands regardless.
 let verdictSend = null;
 let verdictFrom = null;
-let verdictMode = "off";
+let verdictMode = "all";
+let verdictDb = null;
 const verdictQueue = [];
 
 function emailVerdict(record, poolKey) {
@@ -1307,12 +1309,39 @@ async function sendVerdicts() {
 }
 
 async function sendVerdictEmails() {
-  if (!verdictSend || !verdictQueue.length) return;
-  const out = await drainVerdictEmails({ queue: verdictQueue.splice(0), mode: verdictMode, send: verdictSend, from: verdictFrom });
-  // The log names the verdict and the check, never the amount.
-  for (const m of out.sent) console.log(`  · EFT verdict email sent to Junid: ${m.verdict}${m.check ? ` (${m.check})` : ""}`);
-  if (out.rolledUp) console.log(`  · EFT verdict email sent to Junid: ${out.rolledUp} more unknown-bank / forgery verdict(s) in one roll-up`);
-  if (out.error) console.warn(`  ⚠ EFT verdict email NOT sent (${out.error}) — ${out.unsent} email(s) this tick dropped; the pool records stand, only the emails are lost`);
+  // Isolated: a failure here never fails the tick (the records stand).
+  if (!verdictSend) return;
+  const mark = async ({ poolKey, verdict, subject }) => {
+    if (verdictDb && poolKey) await verdictDb.ref(`${VERDICT_MAIL_PATH}/${poolKey}`).set({ at: serverNowMs(), verdict, subject: String(subject || "").slice(0, 200) });
+  };
+  const report = (out, what) => {
+    // The log names the verdict and the check, never the amount.
+    for (const m of out.sent) console.log(`  · EFT verdict email sent to Junid${what}: ${m.verdict}${m.check ? ` (${m.check})` : ""}`);
+    if (out.error) console.warn(`  ⚠ EFT verdict email NOT sent (${out.error}) — ${out.unsent} email(s) wait for the next tick (no "mailed" mark; the ledger sends them again)`);
+  };
+  try {
+    if (verdictQueue.length) report(await drainVerdictEmails({ queue: verdictQueue.splice(0), mode: verdictMode, send: verdictSend, from: verdictFrom, onSent: mark }), "");
+  } catch (err) {
+    console.warn(`  ⚠ EFT verdict emails failed this tick (${err?.message || err}) — the ledger sends them again`);
+  }
+  // THE LEDGER: anything the confirmer wrote in the last 48 h with no "mailed" mark is sent now (never silently lost).
+  try {
+    if (!verdictDb) return;
+    const now = serverNowMs();
+    const pool = (await verdictDb.ref(EFT_POOL_PATH).orderByChild("at").startAt(now - LEDGER_WINDOW_MS).once("value")).val() || {};
+    const entries = Object.entries(pool);
+    if (!entries.length) return;
+    const marks = (await verdictDb.ref(VERDICT_MAIL_PATH).orderByChild("at").startAt(now - LEDGER_WINDOW_MS - 7 * 86400e3).once("value")).val() || {};
+    const missing = [];
+    for (const [key, rec] of unmailed(entries, marks, { now })) {
+      // A mark older than the window (or written by the catch-up) is read one by one before anything is sent twice.
+      const m = (await verdictDb.ref(`${VERDICT_MAIL_PATH}/${key}`).once("value")).val();
+      if (!m) missing.push({ record: rec, poolKey: key });
+    }
+    if (missing.length) report(await drainVerdictEmails({ queue: missing, mode: verdictMode, send: verdictSend, from: verdictFrom, onSent: mark }), " (sent again by the ledger)");
+  } catch (err) {
+    console.warn(`  ⚠ EFT verdict ledger not read this tick (${err?.message || err}) — tried again next tick`);
+  }
 }
 
 async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, uidValidity, size }) {

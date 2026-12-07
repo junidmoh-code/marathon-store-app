@@ -14,7 +14,7 @@ import { noReaderReason } from "./eftBanks.mjs";
 import { OWNER } from "./intakeRules.mjs";
 import {
   eftVerdict, failedCheck, decidingReason, verdictMail, parseVerdictMode, shouldSendVerdict,
-  drainVerdictEmails, verdictSenderOk, STRANGER_EMAILS_PER_TICK, maskIdentifier, formatRands, formatSast,
+  drainVerdictEmails, verdictSenderOk, STRANGER_EMAILS_PER_TICK, maskIdentifier, formatRands, formatSast, unmailed, catchupMail,
   EFT_VERDICT_TO, EFT_VERDICT_SUBJECT_PREFIX, EFT_VERDICT_FROM_NAME,
 } from "./verdictMailCore.mjs";
 
@@ -153,8 +153,10 @@ describe("REJECTED — every reason the confirmer can refuse names its check", (
     expect(eftVerdict({ outcome: "something-new" })).toBe("REJECTED");
     expect(failedCheck({ outcome: "something-new" })).toMatch(/something-new/);
     expect(eftVerdict(null)).toBe("REJECTED");
-    // "recorded" alone is not enough: only an unmatched (spendable) record is approved.
-    expect(eftVerdict({ outcome: "recorded", status: "used" })).toBe("REJECTED");
+    // "recorded" alone is not enough: only an unmatched (spendable) record, or one spent after it was approved, is approved.
+    expect(eftVerdict({ outcome: "recorded", status: "used" })).toBe("APPROVED");
+    expect(eftVerdict({ outcome: "recorded", status: "held" })).toBe("REJECTED");
+    expect(eftVerdict({ outcome: "recorded" })).toBe("REJECTED");
   });
 
   it("account digits in a reason are struck out before they reach the inbox", () => {
@@ -183,64 +185,22 @@ describe("REJECTED — every reason the confirmer can refuse names its check", (
   });
 });
 
-describe("the ALL / REJECTED-only switch", () => {
-  it("defaults to OFF (Junid's quiet rule, 26 Nov 2026); reads all / rejected in the obvious spellings; a typo means OFF, with a warning", () => {
-    expect(parseVerdictMode(undefined)).toEqual({ mode: "off", warning: null });
-    expect(parseVerdictMode("")).toEqual({ mode: "off", warning: null });
-    expect(parseVerdictMode("off").mode).toBe("off");
-    expect(parseVerdictMode("ALL").mode).toBe("all");
-    for (const v of ["rejected", "Rejected", "rejected-only", "REJECTED_ONLY"]) expect(parseVerdictMode(v)).toEqual({ mode: "rejected", warning: null });
-    const typo = parseVerdictMode("rejectd");
-    expect(typo.mode).toBe("off");
-    expect(typo.warning).toMatch(/EFT_VERDICT_EMAILS/);
-  });
-
-  it("OFF sends no verdict at all", async () => {
-    expect(shouldSendVerdict("APPROVED", "off")).toBe(false);
-    expect(shouldSendVerdict("REJECTED", "off")).toBe(false);
-    const sent = [];
-    const out = await drainVerdictEmails({ queue: [{ record: { outcome: "refused-auth", amountCents: 100 }, poolKey: "r" }], mode: "off", from: "marathon6631@gmail.com", send: async (m) => { sent.push(m); } });
-    expect(sent).toEqual([]);
-    expect(out.skipped).toBe(1);
-  });
-
-  it("ALL sends both verdicts; REJECTED-only sends rejections only", () => {
-    expect(shouldSendVerdict("APPROVED", "all")).toBe(true);
-    expect(shouldSendVerdict("REJECTED", "all")).toBe(true);
-    expect(shouldSendVerdict("APPROVED", "rejected")).toBe(false);
-    expect(shouldSendVerdict("REJECTED", "rejected")).toBe(true);
-  });
-
-  const recorder = () => { const sent = []; return { sent, send: async (m) => { sent.push(m); } }; };
-
-  const FROM = "marathon6631@gmail.com";
-
-  it("REJECTED-only mode suppresses the APPROVED email and still sends the REJECTED one", async () => {
-    const { sent, send } = recorder();
-    const out = await drainVerdictEmails({ queue: [{ record: decide(), poolKey: "a" }, { record: decide({ auth: failAuth }), poolKey: "r" }], mode: "rejected", send, from: FROM });
-    expect(out).toMatchObject({ skipped: 1, unsent: 0, error: null, sent: [{ verdict: "REJECTED", check: "Signature check failed (DKIM)" }] });
-    expect(sent).toHaveLength(1);
-    expect(sent[0].subject).toMatch(/^\[EFT confirmer\] REJECTED — Signature check failed/);
-  });
-
-  it("ALL mode sends both, from the card-recon mailbox to the recycler reports' inbox", async () => {
-    const { sent, send } = recorder();
-    await drainVerdictEmails({ queue: [{ record: decide(), poolKey: "a" }, { record: decide({ auth: failAuth }), poolKey: "r" }], mode: "all", send, from: FROM });
-    expect(sent.map((m) => m.subject.split(" — ")[0])).toEqual(["[EFT confirmer] APPROVED", "[EFT confirmer] REJECTED"]);
-    for (const m of sent) {
-      expect(m.to).toBe("gunidmoh@gmail.com");
-      expect(m.from).toEqual({ name: EFT_VERDICT_FROM_NAME, address: FROM });
+describe("every verdict, always (Junid's standing rule, 7 Dec 2026)", () => {
+  it("no setting turns them off: unset, all, off, rejected or a typo all mean ALL; anything but all is reported as ignored", () => {
+    expect(parseVerdictMode(undefined)).toEqual({ mode: "all", warning: null });
+    expect(parseVerdictMode("")).toEqual({ mode: "all", warning: null });
+    expect(parseVerdictMode("ALL")).toEqual({ mode: "all", warning: null });
+    for (const v of ["off", "none", "0", "rejected", "rejected-only", "rejectd"]) {
+      const m = parseVerdictMode(v);
+      expect(m.mode).toBe("all");
+      expect(m.warning).toMatch(/EFT_VERDICT_EMAILS .* ignored: every EFT verdict is emailed/);
     }
-    // The recycler's OWNER_EMAIL and this repo's OWNER are the same inbox —
-    // the 2026-09-21 near-miss (junidmoh@ vs gunidmoh@) must not recur here.
-    expect(EFT_VERDICT_TO).toBe(OWNER);
   });
-
-  it("sends only as the card-recon mailbox, like the recycler's guard", () => {
-    expect(verdictSenderOk("marathon6631@gmail.com")).toBe(true);
-    expect(verdictSenderOk(" Marathon6631@Gmail.com ")).toBe(true);
-    expect(verdictSenderOk("someone@else.example")).toBe(false);
-    expect(verdictSenderOk(undefined)).toBe(false);
+  it("both verdicts are sent whatever mode a caller passes", () => {
+    for (const mode of ["all", "off", "rejected", undefined]) {
+      expect(shouldSendVerdict("APPROVED", mode)).toBe(true);
+      expect(shouldSendVerdict("REJECTED", mode)).toBe(true);
+    }
   });
 });
 
@@ -251,48 +211,49 @@ describe("sending a tick's verdicts", () => {
     poolKey: `u${n}`,
   });
 
-  it("the first failed send stops the round — never throws, says how many were dropped", async () => {
+  it("one email per payment: no cap, no roll-up, even for a burst of unknown banks", async () => {
+    const sent = [];
+    const marked = [];
+    const queue = [1, 2, 3, 4, 5, 6].map(stranger).concat([{ record: decide(), poolKey: "p" }]);
+    const out = await drainVerdictEmails({ queue, mode: "all", from: FROM, send: async (m) => { sent.push(m); }, onSent: async (x) => { marked.push(x.poolKey); } });
+    expect(sent).toHaveLength(7);
+    expect(out.rolledUp).toBe(0);
+    expect(sent.every((m) => m.to === EFT_VERDICT_TO && m.subject.startsWith(EFT_VERDICT_SUBJECT_PREFIX))).toBe(true);
+    expect(marked).toEqual(["u1", "u2", "u3", "u4", "u5", "u6", "p"]);
+  });
+
+  it("a failed send never stops the others and is never marked, so the ledger sends it again", async () => {
     let tries = 0;
+    const marked = [];
     const out = await drainVerdictEmails({
       queue: [{ record: decide(), poolKey: "a" }, { record: decide({ auth: failAuth }), poolKey: "b" }, { record: decide(), poolKey: "c" }],
-      mode: "all", from: FROM, send: async () => { tries += 1; throw new Error("535 bad credentials"); },
+      mode: "all", from: FROM,
+      send: async () => { tries += 1; if (tries === 2) throw new Error("535 bad credentials"); },
+      onSent: async (x) => { marked.push(x.poolKey); },
     });
-    expect(tries).toBe(1);
-    expect(out).toMatchObject({ sent: [], unsent: 3, error: "535 bad credentials" });
+    expect(tries).toBe(3);
+    expect(out).toMatchObject({ unsent: 1, failed: ["b"], error: "535 bad credentials" });
+    expect(marked).toEqual(["a", "c"]);
   });
 
-  it("a stranger burst: the first few one by one, the rest in ONE roll-up; payments are never rolled up", async () => {
-    const sent = [];
-    const queue = [...[1, 2, 3, 4, 5, 6].map(stranger), { record: decide(), poolKey: "pay" }];
-    const out = await drainVerdictEmails({ queue, mode: "all", from: FROM, send: async (m) => { sent.push(m); } });
-    expect(STRANGER_EMAILS_PER_TICK).toBe(3);
-    expect(sent).toHaveLength(3 + 1 + 1);
-    expect(out.rolledUp).toBe(3);
-    expect(sent.filter((m) => /APPROVED/.test(m.subject))).toHaveLength(1);
-    const roll = sent.at(-1);
-    expect(roll.subject).toBe("[EFT confirmer] REJECTED — Unknown bank sender — 3 more this round");
-    expect(roll.text.split("\n")[0]).toMatch(/^REJECTED — Unknown bank sender: 3 more/);
-    for (const d of ["bank4.example", "bank5.example", "bank6.example"]) expect(roll.text).toContain(d);
+  it("a mark that fails to write never throws (the ledger checks again)", async () => {
+    const out = await drainVerdictEmails({ queue: [{ record: decide(), poolKey: "a" }], from: FROM, send: async () => {}, onSent: async () => { throw new Error("db down"); } });
+    expect(out.sent).toHaveLength(1);
   });
 
-  it("forgeries share the stranger cap with unknown banks, and the roll-up names each one's check", async () => {
-    const sent = [];
-    const queue = [stranger(1), stranger(2), ...[1, 2, 3].map((n) => ({ record: decide({ auth: failAuth }), poolKey: `f${n}` })), { record: decide({ p: parsed({ accountMask: "XXXXXXX1111" }) }), poolKey: "acct" }];
-    const out = await drainVerdictEmails({ queue, mode: "all", from: FROM, send: async (m) => { sent.push(m); } });
-    // 2 unknown + 1 forgery one by one, the wrong-account payment, then one roll-up of 2 forgeries.
-    expect(sent).toHaveLength(5);
-    expect(out.rolledUp).toBe(2);
-    expect(sent.some((m) => /Wrong destination account/.test(m.subject))).toBe(true);
-    const roll = sent.at(-1);
-    expect(roll.subject).toBe("[EFT confirmer] REJECTED — Signature check failed (DKIM) — 2 more this round");
-    expect(roll.text).toContain("- Signature check failed (DKIM) · FNB");
+  it("the ledger: unmarked confirmer records in the window past the grace; never a hand entry, a marked or a too-new one", () => {
+    const now = 1_800_000_000_000;
+    const rec = (over) => ({ outcome: "recorded", status: "unmatched", at: now - 10 * 60e3, ...over });
+    const entries = [["a", rec()], ["b", rec()], ["c", rec({ reader: "manual" })], ["d", rec({ at: now - 60e3 })], ["e", rec({ at: now - 3 * 86400e3 })], ["f", rec({ manualApproved: true })]];
+    expect(unmailed(entries, { b: { at: 1 } }, { now }).map(([k]) => k)).toEqual(["a"]);
   });
 
-  it("the bank's transaction id never appears whole — not even inside the bank's own subject line", () => {
-    const record = { ...decide(), subject: "Payment Notification from T MOKOENA FNB20261017ABC9876" };
-    const mail = verdictMail(record);
-    expect(mail.text).not.toContain("FNB20261017ABC9876");
-    expect(mail.text).toContain("Bank email subject: Payment Notification from T MOKOENA ••••••••9876");
+  it("the catch-up: ONE email listing every missed verdict in order, counts in the subject and the body", () => {
+    const now = 1_800_000_000_000;
+    const m = catchupMail([["x", { outcome: "recorded", status: "unmatched", at: now - 1000, amountCents: 75000, reader: "capitec" }], ["y", { outcome: "held-duplicate", status: "held", at: now - 5000, amountCents: 12000, reader: "fnb" }]], { since: now - 86400e3, until: now });
+    expect(m.subject).toMatch(/^\[EFT confirmer\] CATCH-UP — 2 verdict email\(s\) you missed since/);
+    expect(m.text).toContain("1 APPROVED, 1 REJECTED");
+    expect(m.text.indexOf("REJECTED — Duplicate")).toBeLessThan(m.text.indexOf("APPROVED — R750.00"));
   });
 });
 

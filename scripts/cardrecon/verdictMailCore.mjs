@@ -39,33 +39,30 @@ export function verdictSenderOk(user) {
 // files them all into a folder.
 export const EFT_VERDICT_SUBJECT_PREFIX = "[EFT confirmer]";
 
-// ── DIALLING IT BACK ─────────────────────────────────────────────────────────
-// EFT_VERDICT_EMAILS in the mini's .env: "off" (THE DEFAULT since Junid's quiet
-// rule, 26 Nov 2026 — a verdict is a business event, not an outage, so none is
-// emailed to him), "rejected" (REJECTED only) or "all" (every verdict). A value
-// this does not understand falls back to OFF with a warning — and it must never
-// stop the poller, which would stop the payments. The guide reply to the person
-// who sent a slip is NOT governed by this (it is the customer's, not Junid's).
+// ── EVERY VERDICT, ALWAYS (Junid's standing rule, 7 Dec 2026 09:56) ──────────
+// "Send an email EVERY time a payment in the EFT list is approved or rejected.
+// One email per payment, sent straight away … No time window, no daily digest
+// in its place, no quiet hours, no rate cap that drops emails. It must never
+// stop silently again." His exception to the quiet rule of 26 Nov 2026, which
+// had made "off" the default and stopped these emails on 26 Nov 14:41.
+// EFT_VERDICT_EMAILS is no longer obeyed: any value ("off", "rejected", …) is
+// reported once per tick as ignored, and every verdict is emailed.
 export const EFT_VERDICT_MODE_ENV_VAR = "EFT_VERDICT_EMAILS";
-export const VERDICT_MODES = ["off", "all", "rejected"];
+export const VERDICT_MODES = ["all"];
 
-/** @returns {{mode:"off"|"all"|"rejected", warning:string|null}} */
+/** Always every verdict. @returns {{mode:"all", warning:string|null}} */
 export function parseVerdictMode(raw) {
   const v = String(raw ?? "").trim().toLowerCase().replace(/[\s_-]+/g, "");
-  if (!v || v === "off" || v === "none" || v === "0") return { mode: "off", warning: null };
-  if (v === "all") return { mode: "all", warning: null };
-  if (v === "rejected" || v === "rejectedonly") return { mode: "rejected", warning: null };
+  if (!v || v === "all") return { mode: "all", warning: null };
   return {
-    mode: "off",
-    warning: `${EFT_VERDICT_MODE_ENV_VAR} reads "${oneLine(raw, 40)}", which is not "off", "all" or "rejected" — sending no verdict emails (Junid's quiet rule).`,
+    mode: "all",
+    warning: `${EFT_VERDICT_MODE_ENV_VAR} reads "${oneLine(raw, 40)}" — ignored: every EFT verdict is emailed to Junid (his standing rule, 7 Dec 2026).`,
   };
 }
 
 /** Whether this verdict is emailed under this mode. */
 export function shouldSendVerdict(verdict, mode) {
-  if (mode === "all") return true;
-  if (mode === "rejected") return verdict === "REJECTED";
-  return false;
+  return verdict === "APPROVED" || verdict === "REJECTED"; // every verdict (Junid, 7 Dec 2026); mode kept for callers
 }
 
 // The checks, in the order the confirmer runs them, named the way Junid reads
@@ -101,7 +98,9 @@ const DOMAIN_BANKS = {
  * payment is NOT approved, whatever it carries.
  */
 export function eftVerdict(record) {
-  return record?.outcome === "recorded" && record?.status === "unmatched" ? "APPROVED" : "REJECTED";
+  // "used" too (7 Dec 2026): a recorded payment a till or Jamie spent AFTER the confirmer approved it was approved; the
+  // ledger and the catch-up read records after the fact, and 179 approved payments read "Not approved" without this.
+  return record?.outcome === "recorded" && (record?.status === "unmatched" || record?.status === "used") ? "APPROVED" : "REJECTED";
 }
 
 /** The check that decided a REJECTED record, as Junid reads it. */
@@ -275,33 +274,96 @@ export function strangerRollupMail(items) {
  * @param {{queue:{record:object, poolKey:string}[], mode:string, send:(m:object)=>Promise<any>, from:string, cap?:number}} p
  * @returns {Promise<{sent:{verdict:string, check:string|null}[], skipped:number, rolledUp:number, unsent:number, error:string|null}>}
  */
-export async function drainVerdictEmails({ queue, mode, send, from, cap = STRANGER_EMAILS_PER_TICK }) {
-  const out = { sent: [], skipped: 0, rolledUp: 0, unsent: 0, error: null };
+export async function drainVerdictEmails({ queue, mode = "all", send, from, onSent = async () => {} }) {
+  // ONE EMAIL PER PAYMENT (Junid, 7 Dec 2026): no cap and no roll-up. A failed
+  // send never stops the others; it is returned in `failed`, and the payment,
+  // having no "mailed" mark (onSent), is sent again on the next tick.
+  const out = { sent: [], skipped: 0, rolledUp: 0, unsent: 0, failed: [], error: null };
   const envelope = (m) => ({ from: { name: EFT_VERDICT_FROM_NAME, address: from }, to: EFT_VERDICT_TO, subject: m.subject, text: m.text });
-  const mails = [];
-  const rollup = [];
-  let strangers = 0;
   for (const item of Array.isArray(queue) ? queue : []) {
     const verdict = eftVerdict(item?.record);
     if (!shouldSendVerdict(verdict, mode)) { out.skipped += 1; continue; }
-    if (STRANGER_OUTCOMES.includes(item.record?.outcome) && ++strangers > cap) { rollup.push(item); continue; }
-    mails.push({ verdict, check: verdict === "REJECTED" ? failedCheck(item.record) : null, item });
-  }
-  const tryMail = async (build) => {
-    try { await send(envelope(build())); return true; }
-    catch (err) { out.error = oneLine(err?.response || err?.message || err, 200); return false; }
-  };
-  for (let i = 0; i < mails.length; i++) {
-    const { verdict, check, item } = mails[i];
-    if (!(await tryMail(() => verdictMail(item.record, { poolKey: item.poolKey })))) {
-      out.unsent = mails.length - i + rollup.length;
-      return out;
+    const check = verdict === "REJECTED" ? failedCheck(item.record) : null;
+    let mail;
+    try {
+      mail = verdictMail(item.record, { poolKey: item.poolKey });
+      await send(envelope(mail));
+    } catch (err) {
+      out.error = oneLine(err?.response || err?.message || err, 200);
+      out.unsent += 1;
+      out.failed.push(item.poolKey || null);
+      continue;
     }
-    out.sent.push({ verdict, check });
-  }
-  if (rollup.length) {
-    if (await tryMail(() => strangerRollupMail(rollup))) out.rolledUp = rollup.length;
-    else out.unsent = rollup.length;
+    out.sent.push({ verdict, check, poolKey: item.poolKey || null });
+    try { await onSent({ poolKey: item.poolKey, verdict, subject: mail.subject }); } catch { /* the mark is retried by the ledger scan */ }
   }
   return out;
 }
+
+// ── THE "MAILED" LEDGER (Junid, 7 Dec 2026: "It must never stop silently again") ─
+// Every verdict email that went out leaves a mark at /eft_verdict_mail/<poolKey>
+// ({ at, verdict, subject }). The poller sends again, each tick, any payment the
+// confirmer wrote in the last LEDGER_WINDOW_MS that has no mark (a failed send,
+// a crash between the write and the send); the watchdog
+// (verdict-mail-watchdog.mjs) tells Claude when one stays unmarked. Hand entries
+// and approvals typed at the till are not the confirmer's verdicts (never were).
+export const VERDICT_MAIL_PATH = "eft_verdict_mail";
+export const LEDGER_WINDOW_MS = 48 * 3600e3;
+export const LEDGER_GRACE_MS = 3 * 60e3; // the tick that wrote it sends it first
+export const WATCHDOG_LATE_MS = 30 * 60e3;
+
+/** A record the confirmer itself wrote (not a hand entry or a till approval). Pure. */
+export function confirmerRecord(rec) {
+  return !!rec && typeof rec === "object" && !!rec.outcome && rec.reader !== "manual" && !rec.manualEntry && !rec.manualApproved;
+}
+
+/** The pool entries [[key, rec]] that need a verdict email: in the window, past the grace, no mark. Pure. */
+export function unmailed(entries, marks, { now, since = now - LEDGER_WINDOW_MS, graceMs = LEDGER_GRACE_MS } = {}) {
+  return (Array.isArray(entries) ? entries : []).filter(([key, rec]) => {
+    const at = Number(rec?.at || 0);
+    return confirmerRecord(rec) && at >= since && at <= now - graceMs && !(marks && marks[key]);
+  });
+}
+
+/** ONE catch-up email listing missed verdicts (the 7 Dec 2026 catch-up). Pure. */
+export function catchupMail(entries, { since, until } = {}) {
+  const rows = (Array.isArray(entries) ? entries : []).slice().sort((a, b) => Number(a[1]?.at || 0) - Number(b[1]?.at || 0));
+  const approved = rows.filter(([, r]) => eftVerdict(r) === "APPROVED").length;
+  const lines = rows.map(([, r], i) => {
+    const v = eftVerdict(r);
+    return `${i + 1}. ${formatSast(Number(r?.at || 0))} — ${v}${v === "REJECTED" ? ` — ${failedCheck(r)}` : ""} — ${[formatRands(r?.amountCents), oneLine(bankName(r), 40)].filter(Boolean).join(" · ")}${r?.reference ? ` — ref ${maskReference(r.reference)}` : ""}`;
+  });
+  return {
+    subject: oneLine(`${EFT_VERDICT_SUBJECT_PREFIX} CATCH-UP — ${rows.length} verdict email(s) you missed since ${formatSast(since)}`, 200),
+    text: [
+      `These EFT payments were approved or rejected while the verdict emails were switched off (the quiet rule of 26 Nov 2026 made "off" the default).`,
+      `They are back on for every payment from now on: one email each, straight away (your rule of 7 Dec 2026).`,
+      "",
+      `${rows.length} verdict(s) from ${formatSast(since)} to ${formatSast(until)}: ${approved} APPROVED, ${rows.length - approved} REJECTED.`,
+      "",
+      ...lines,
+      "",
+      "Nothing here changed any decision; this is the notification only.",
+    ].join("\n"),
+  };
+}
+
+// ── THE WATCHDOG'S DECISION (verdict-mail-watchdog.mjs) ─────────────────────
+export const WATCHDOG_WINDOW_MS = 6 * 3600e3;
+export const WATCHDOG_HEARTBEAT_LATE_MS = 30 * 60e3;
+/** The problems, from data. Pure. → [text] */
+export function findProblems({ entries, marks, heartbeatAt, now }) {
+  const out = [];
+  const late = entries.filter(([key, rec]) => confirmerRecord(rec) && Number(rec.at) >= now - WATCHDOG_WINDOW_MS && Number(rec.at) <= now - WATCHDOG_LATE_MS && !marks[key]);
+  if (late.length) out.push(`${late.length} EFT payment(s) processed in the last 6 h with NO verdict email to Junid after 30 min (oldest ${formatSast(Math.min(...late.map(([, r]) => Number(r.at))))}; ${late.map(([k, r]) => `${k} ${eftVerdict(r)}`).slice(0, 5).join(", ")})`);
+  if (!Number.isFinite(heartbeatAt) || now - heartbeatAt > WATCHDOG_HEARTBEAT_LATE_MS) out.push(`the EFT confirmer (card-recon poller) has not completed a tick since ${Number.isFinite(heartbeatAt) ? formatSast(heartbeatAt) : "?"}: no payments and no verdict emails are being processed`);
+  return out;
+}
+
+/** The status file with the alert line put at the top (or taken off). Pure. */
+export function withAlert(statusText, alert) {
+  const lines = String(statusText || "").split("\n").filter((l) => !l.startsWith("ALERT (EFT verdict emails)"));
+  if (alert) lines.unshift(`ALERT (EFT verdict emails): ${alert}`);
+  return lines.slice(0, 25).join("\n");
+}
+
