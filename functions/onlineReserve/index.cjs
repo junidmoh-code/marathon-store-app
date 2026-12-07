@@ -12,6 +12,7 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
 const { syncOrderReserve, releaseForPack, refreshOverdue, OPEN, DIRTY } = require("./sync.cjs");
+const { canPackWebOrders } = require("../lib/web-order-packer.cjs");
 
 const OPTS = { instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "256MiB", timeoutSeconds: 120, retry: false };
 const HOLDING = ["new", "picking", "ready", "needs_attention"];
@@ -84,10 +85,10 @@ exports.onlineReserveSweep = onSchedule({ schedule: "*/5 * * * *", timeZone: "Af
 exports.onlineReservePackRelease = onCall({ region: "europe-west1", memory: "256MiB", timeoutSeconds: 30 }, async (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
-  const tok = request.auth.token || {};
   const db = admin.database();
-  const junid = tok.email === "gunidmoh@gmail.com" && tok.email_verified === true;
-  if (!junid && (await db.ref(`users/${uid}/permFlags/online_orders`).once("value")).val() !== true) throw new HttpsError("permission-denied", "Website orders are not on this login.");
+  // The SAME people the order node's write rule admits — including whoever is signed in on Marathon PE Till 2
+  // (S42-PACKFIX: the flag-only gate refused the packer and stopped every pack with reserved units).
+  if (!(await canPackWebOrders(db, uid, request.auth.token))) throw new HttpsError("permission-denied", "Website orders are not on this login (sign in on Marathon PE Till 2).");
   const orderId = String((request.data && request.data.orderId) || "");
   const saleId = String((request.data && request.data.saleId) || "");
   if (!keyOk(orderId) || !/^[A-Za-z0-9_-]{1,64}$/.test(saleId)) throw new HttpsError("invalid-argument", "Which order?");
