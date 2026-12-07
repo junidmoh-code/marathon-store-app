@@ -13,6 +13,14 @@ const row = (pid, qty, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qt
 
 describe("stableRows (pure)", () => {
   const a = row("a", 50), b = row("b", 40), c = row("c", 20);
+  it("NO FROZEN CARD (7 Dec 2026 22:31): a row held for the bar never keeps an old 'photo being made'", () => {
+    const busyRow = row("w", 5, { generating: true });
+    const fz = freeze([busyRow]);
+    const v = stableView(fz, [row("w", 5, { generating: false, failed: { at: 1, reason: "x" } })]);
+    expect(v.changed).toBe(1);
+    expect(v.rows[0].failed).toBeUndefined(); // the old look is kept…
+    expect(v.rows[0].generating).toBe(false); // …but not the old busy flag
+  });
   it("keeps the frozen order; a new row above is held for the bar, one below joins at the end", () => {
     const fz = freeze([a, b]);
     const v1 = stableView(fz, [row("n", 99), a, b]);

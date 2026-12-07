@@ -88,7 +88,10 @@ export function stableView(fz, rows, { settled = null, touched = null } = {}) {
       out.push(row);
     } else {
       changed++;
-      out.push(was);
+      // NO FROZEN CARD (S38, Junid 7 Dec 2026 22:31): a held row keeps its old look, but never an old "a photo is
+      // being made" — that one flag disables Approve, Generate, Find box and Upload box, and it does not change the
+      // row's height. A row held from while its photo was being made would otherwise stay frozen until the bar.
+      out.push(was.generating === c.r.generating ? was : { ...was, generating: c.r.generating });
     }
   }
   return { rows: out, fresh, changed, fz: { order, snap, cached: fz.cached } };

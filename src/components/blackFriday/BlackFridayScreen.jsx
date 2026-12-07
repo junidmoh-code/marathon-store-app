@@ -408,6 +408,12 @@ export function visibleRange(offsets, n, from, to) {
 // Approved (nothing is deleted: it keeps its "Posted n×" line, and Repost moves it back to Approved until it posts).
 // A "being sent" marker older than this is a delivery the poster could not confirm, not a send in progress.
 export const SENDING_STALE_MS = 30 * 60 * 1000;
+// NO FROZEN CARD (S38, Junid 7 Dec 2026 22:31): the longest a card waits for a photo before its buttons come back
+// (a photo takes about a minute), and how long away from the app (and waiting) before it stops waiting at once.
+export const GEN_STUCK_MS = 3 * 60 * 1000;
+export const GEN_BACK_MS = 90 * 1000;
+const GEN_STUCK = Symbol("stuck");
+export const GEN_STUCK_NOTE = "no answer from the photo service yet — the buttons are back. If the photo is still being made it appears on the card by itself; if not, tap Generate again.";
 export const TABS3 = Object.freeze(["newArrivals", "review", "approved", "posted"]);
 export const rowsOf = (d, tab) => ((d && d[tab]) || []);
 /** Every row on the card, across all tabs. Pure. */
@@ -1010,6 +1016,8 @@ export default function BlackFridayScreen({ api, onExit }) {
       // when it changed, the rows on the card are swapped in place (same tab, same row, same ticks).
       const away = hiddenAt.current ? Date.now() - hiddenAt.current : 0;
       hiddenAt.current = null;
+      // A photo waited for since before he left, for longer than a photo takes: the card stops waiting (NO FROZEN CARD).
+      if (away >= GEN_BACK_MS) for (const [, g] of genRelease.current) if (Date.now() - g.at >= GEN_BACK_MS) g.release();
       if (away >= (useIndex ? BACK_REFRESH_MS : QUIET_AFTER_HIDDEN_MS)) load();
     };
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -1102,11 +1110,18 @@ export default function BlackFridayScreen({ api, onExit }) {
   // ONE TAP = ONE PAID PHOTO (Junid, 6 Dec 2026): a second tap on the same product while its first is still being
   // asked for or made does nothing (the server's claim refuses a second call too, before anything is paid).
   const genRunning = useRef(new Set());
+  // NO FROZEN CARD (S38, Junid 7 Dec 2026 22:31): pid → release() for a photo being waited for. Called when he comes
+  // back to the app after a while away (a phone's connection often dies in the background without ending).
+  const genRelease = useRef(new Map());
   const generate = async (r, chosen, boxKey = null) => {
     touched.current.add(r.pid);
-    if (genRunning.current.has(r.pid)) return;
+    if (genRunning.current.has(r.pid)) {
+      // Already being made (a tap while a batch had it queued): the batch's "Queued…" is not left on the card.
+      setGens((x) => { if (x[r.pid] !== "Queued…") return x; const n = { ...x }; delete n[r.pid]; return n; });
+      return;
+    }
     genRunning.current.add(r.pid);
-    try { await generateOnce(r, chosen, boxKey); } finally { genRunning.current.delete(r.pid); }
+    try { await generateOnce(r, chosen, boxKey); } finally { genRunning.current.delete(r.pid); genRelease.current.delete(r.pid); }
   };
   const generateOnce = async (r, chosen, boxKey = null) => {
     // Concrete is clothing only: anything else is made in Marathon straight away, and the card says so.
@@ -1131,8 +1146,26 @@ export default function BlackFridayScreen({ api, onExit }) {
     // Every other row (any kind, or one with his own photo / a Black Friday photo): Black Friday's Generate —
     // the same shared generator. r.naStudio is set by the server.
     const make = na ? (pid, _s, o) => api.generateNa(pid, o) : api.generate;
+    // NO FROZEN CARD (S38, Junid 7 Dec 2026 22:31): the card waits for the photo at most GEN_STUCK_MS (a photo takes
+    // about a minute), or until he comes back to the app after a while away. Then its buttons are back, with a plain
+    // line; a photo still being made lands on the card by itself (the server's claim still stops a second paid one).
+    let stuckTimer = null;
+    const stuck = new Promise((res) => {
+      stuckTimer = setTimeout(() => res(GEN_STUCK), GEN_STUCK_MS);
+      genRelease.current.set(r.pid, { at: Date.now(), release: () => res(GEN_STUCK) });
+    });
     try {
-      const res = await make(r.pid, r.section, { look, ...(pipeline ? { pipeline } : {}), ...(boxKey ? { boxKey } : {}), onEvent: (ev) => { if (ev && ev.text && ev.type !== "thought") setGens((x) => ({ ...x, [r.pid]: String(ev.text).slice(0, 80) })); else if (ev && ev.type === "thought") setGens((x) => (x[r.pid] === "Thinking…" ? x : { ...x, [r.pid]: "Thinking…" })); } });
+      const running = make(r.pid, r.section, { look, ...(pipeline ? { pipeline } : {}), ...(boxKey ? { boxKey } : {}), onEvent: (ev) => { if (ev && ev.text && ev.type !== "thought") setGens((x) => ({ ...x, [r.pid]: String(ev.text).slice(0, 80) })); else if (ev && ev.type === "thought") setGens((x) => (x[r.pid] === "Thinking…" ? x : { ...x, [r.pid]: "Thinking…" })); } });
+      Promise.resolve(running).catch(() => {}); // a late failure after the card stopped waiting is not an unhandled error
+      const res = await Promise.race([running, stuck]);
+      if (res === GEN_STUCK) {
+        setNote(`${r.name}: ${GEN_STUCK_NOTE}`);
+        setGens((x) => { const n = { ...x }; delete n[r.pid]; return n; });
+        // When the photo does land, the list is read again so it shows.
+        Promise.resolve(running).then(() => { loadFull(); if (showUnder) loadUnder(); }, () => {});
+        loadFull(); if (showUnder) loadUnder();
+        return;
+      }
       // (S38-BOXFIX, 6 Dec 2026: Gemini's thought text — "**Verifying Instruction Compliance** I've confirmed…" — was
       // drawn over the photo while it worked and looked like the photo itself. Only plain status words go there now.)
       delete lastBox.current[r.pid];
@@ -1143,6 +1176,7 @@ export default function BlackFridayScreen({ api, onExit }) {
       else if (cost) setNote(`${r.name}: photo made.${cost}`);
     }
     catch (e) { setNote(`${r.name}: ${e?.message || String(e)}`); if (boxKey) lastBox.current[r.pid] = boxKey; }
+    finally { clearTimeout(stuckTimer); }
     setGens((x) => { const n = { ...x }; delete n[r.pid]; return n; });
     loadFull(); if (showUnder) loadUnder();
   };
