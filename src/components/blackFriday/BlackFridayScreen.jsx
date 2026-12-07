@@ -413,7 +413,7 @@ export const SENDING_STALE_MS = 30 * 60 * 1000;
 export const GEN_STUCK_MS = 3 * 60 * 1000;
 export const GEN_BACK_MS = 90 * 1000;
 const GEN_STUCK = Symbol("stuck");
-export const GEN_STUCK_NOTE = "no answer from the photo service yet — the buttons are back. If the photo is still being made it appears on the card by itself; if not, tap Generate again.";
+export const GEN_STUCK_NOTE = "no answer from the photo service yet, so the card stopped waiting. If the photo is still being made it appears on the card by itself; if nothing comes, tap Generate again.";
 export const TABS3 = Object.freeze(["newArrivals", "review", "approved", "posted"]);
 export const rowsOf = (d, tab) => ((d && d[tab]) || []);
 /** Every row on the card, across all tabs. Pure. */

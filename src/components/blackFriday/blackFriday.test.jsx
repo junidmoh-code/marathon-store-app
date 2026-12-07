@@ -234,7 +234,7 @@ describe("Black Friday card v3", () => {
     await flush();
     expect(byId(r, "generate-c").props.disabled).toBe(false);
     expect(has(r, "gen-c")).toBe(false);
-    expect(JSON.stringify(r.toJSON())).toContain("the buttons are back");
+    expect(JSON.stringify(r.toJSON())).toContain("the card stopped waiting");
     // and Generate works again
     await act(async () => { byId(r, "generate-c").props.onClick(); });
     await pickLook(r);
