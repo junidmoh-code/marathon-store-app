@@ -49,6 +49,14 @@ test("clothing list: clothing has no box buttons; every other category has them,
   assert.equal(boxKindOf({ category: "Accessories", categoryKey: "misc", name: "Gucci Belt Bag" }), "bag");
   assert.equal(boxKindOf({ name: "Nike Dunk Low" }), "shoe");
   assert.equal(boxKindOf({ productType: "clothing", name: "Nike tee" }), null);
+  // CodeRabbit: the taxonomy gives productType "clothing" to watches too — the category decides.
+  assert.equal(boxKindOf({ productType: "clothing", category: "Accessories", categoryKey: "watches" }), "watch");
+  for (const key of ["cargo-pants", "baseball-shirts", "bomber-jackets"]) assert.equal(boxKindOf({ category: "Clothing", categoryKey: key }), null, key);
+  // Black Friday candidates carry the key as cat; a non-clothing key wins over kind "clothing".
+  assert.equal(boxKindOf({ cat: "sneakers", name: "Nike Air Max 90" }), "shoe");
+  assert.equal(boxKindOf({ cat: "watches", name: "Rolex Oyster" }), "watch");
+  assert.equal(boxKindOf({ kind: "clothing", cat: "candles" }), "gift");
+  assert.equal(boxKindOf({ kind: "clothing", cat: "t-shirts" }), null);
   assert.equal(boxKindOf({ kind: "clothing" }), null);
   assert.equal(boxKindOf({ category: "Clothing" }), null);
   assert.equal(boxKindOf({ category: "Clothing", name: "NY fitted cap" }), "cap");
@@ -62,6 +70,8 @@ test("box keys: a shoe keeps its brand key exactly; every other kind is {brand}-
   assert.ok(boxKeyOf("enfants-riches-deprimes", "jewellery").length <= 40);
   assert.deepEqual(splitBoxKey("ray-ban--glasses"), { brandKey: "ray-ban", kind: "glasses" });
   assert.deepEqual(splitBoxKey("off-white"), { brandKey: "off-white", kind: "shoe" });
+  const a = boxKeyOf("abcdefghijklmnopqrstuvwxyz123456789a", "cap"), b = boxKeyOf("abcdefghijklmnopqrstuvwxyz123456789b", "cap");
+  assert.notEqual(a, b); assert.ok(brands.KEY_RE.test(a) && a.length <= 40 && a.endsWith("--cap"));
 });
 
 test("watch brands are known: Cartier, Patek Philippe, Audemars Piguet, Rolex", () => {
@@ -92,6 +102,8 @@ test("glasses, perfume (its fragrance), caps: their own kinds; an unknown cap ma
   assert.equal((await library.productOf(db, "rb")).key, "ray-ban--glasses");
   const p = await library.productOf(db, "sauv");
   assert.equal(p.key, "dior--perfume"); assert.equal(p.model.model, "sauvage");
+  assert.equal(library.fragranceOf("dior", "Dior Diorissimo EDP 100ml").model, "diorissimo");
+  assert.equal(library.fragranceOf("chanel", "Chanel No 5 EDP 100ml").model, "no-5");
   assert.equal((await library.productOf(db, "cap")).key, "new-era--cap");
   await core.boxFind(db, { action: "generate", pid: "la" }, "junid", { now: () => NOW });
   const g = readAt(db.state.root, "box_library/genQueue/la--cap");

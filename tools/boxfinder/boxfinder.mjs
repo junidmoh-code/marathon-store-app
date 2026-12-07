@@ -104,10 +104,15 @@ export async function edgeStats(buf) {
 }
 
 // A title that says box only scores up; one about wearing, feet or the shoes themselves scores down.
-export function titleScore(title, brand) {
+export function titleScore(title, brand, kind = "shoe") {
   const t = String(title || "").toLowerCase();
   let s = 0;
-  if (/empty|box only|boxes only|shoe ?box|shoebox|replacement box|storage box/.test(t)) s += 1;
+  if (kind && kind !== "shoe") {
+    // Another kind: its own words score up; a shoebox scores down (CodeRabbit, PR #1137).
+    const own = { watch: /watch (box|case)|presentation box/, glasses: /(glasses|sunglass(es)?|eyewear) case|\bcase\b/, perfume: /perfume box|fragrance box|\bbox\b/, jewellery: /jewel(le)?ry box|gift box|\bbox\b/, bag: /dust ?bag/, cap: /(cap|hat) box/, belt: /belt box|gift box/, wallet: /wallet box|gift box/, gift: /gift box|packaging/ }[kind];
+    if (own && own.test(t)) s += 1;
+    if (/shoe ?box|shoebox/.test(t)) s -= 1.5;
+  } else if (/empty|box only|boxes only|shoe ?box|shoebox|replacement box|storage box/.test(t)) s += 1;
   if (/\b(wearing|worn|on feet|model|outfit|look ?book|tiktok|youtube|unboxing video|haul)\b/.test(t)) s -= 2;
   if (/stock photo|istock|shutterstock|alamy|dreamstime|vector|clipart|mockup|template|behance|dribbble|concept|packaging design|redesign/.test(t)) s -= 1.5;
   if (brand && t.includes(String(brand).toLowerCase())) s += 0.5;
@@ -150,7 +155,7 @@ export async function findBoxes(brand, key, modelLabel = null, kind = "shoe") {
   log(`[${key}] ${found.length} results from the search`);
   const seen = new Set();
   const list = found.filter((r) => r && /^https:\/\//.test(r.imageUrl || "") && !seen.has(r.imageUrl) && seen.add(r.imageUrl))
-    .map((r) => ({ ...r, tscore: titleScore(r.title, brand) })).sort((a, b) => b.tscore - a.tscore).slice(0, 18);
+    .map((r) => ({ ...r, tscore: titleScore(r.title, brand, kind) })).sort((a, b) => b.tscore - a.tscore).slice(0, 18);
   const got = [];
   await Promise.all(list.map(async (r) => {
     try {

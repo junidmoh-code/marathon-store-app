@@ -18,6 +18,8 @@ export const CLOTHING_KEYS = Object.freeze(new Set([
   "tracksuits", "ladies-tracksuits", "kids-tracksuits", "sets", "two-piece-sets", "suits",
   "jackets", "puffer-jackets", "windbreakers", "coats", "gilets", "soccer-jerseys", "jerseys", "rugby-jerseys",
   "dresses", "underwear", "boxers", "socks", "pyjamas", "kids-clothing", "baby-clothing", "clothing",
+  // Every Clothing key in the product catalogue (functions/createProduct/shared.generated.cjs) but the caps.
+  "cargo-pants", "baseball-shirts", "sweaters", "jeans", "gloves",
 ]));
 
 /** The box kinds: what the card calls it, what the web search asks for, the drawn box's shape. */
@@ -68,11 +70,13 @@ const nameKind = (name) => { const n = String(name || ""); for (const [re, k] of
  */
 export function boxKindOf(r) {
   if (!r || typeof r !== "object") return null;
-  if (String(r.productType || "").toLowerCase() === "clothing") return null; // the app's older clothing flag
-  const key = String(r.categoryKey || "").trim().toLowerCase();
+  // categoryKey (products, New Arrivals) or cat (Black Friday candidates / rows carry the key as cat).
+  const key = String(r.categoryKey || r.cat || "").trim().toLowerCase();
   const name = r.name || "";
   if (key) {
     if (CLOTHING_KEYS.has(key)) return null;
+    // A key under the Clothing category that is not a cap (a new clothing key not listed yet) is clothing too.
+    if (String(r.category || "") === "Clothing" && KEY_KIND[key] !== "cap") return null;
     // A Footwear category is a shoe whatever the name says ("Adidas Bag Runner"); otherwise the name, then the category.
     return KEY_KIND[key] || (String(r.category || "") === "Footwear" ? "shoe" : null) || nameKind(name) || CATEGORY_KIND[String(r.category || "")] || "gift";
   }
@@ -86,7 +90,9 @@ export function boxKindOf(r) {
   const sub = KEY_KIND[String(r.subcategory || "").trim().toLowerCase().replace(/\s*&\s*/g, "-").replace(/\s+/g, "-")];
   if (cat) return sub || CATEGORY_KIND[cat] || nameKind(name) || "gift";
   // No category at all (older products): a shoe unless the name says otherwise — Find box was always on these
-  // (architect review, PR #1137); boxFind treats them the same way.
+  // (architect review, PR #1137); boxFind treats them the same way. (productType "clothing" is NOT read with a
+  // category: the taxonomy also gives it to watches, bags and caps — only here, with nothing else to go on.)
+  if (String(r.productType || "").toLowerCase() === "clothing") return sub || (nameKind(name) && nameKind(name) !== "shoe" ? nameKind(name) : null);
   return sub || nameKind(name) || "shoe";
 }
 
@@ -104,7 +110,11 @@ export function boxKeyOf(brandKey, kind) {
   const k = String(brandKey || "");
   if (!k || !kind || kind === "shoe") return k;
   const suffix = `--${kind}`;
-  return `${k.slice(0, 40 - suffix.length).replace(/-+$/, "")}${suffix}`;
+  if (k.length + suffix.length <= 40) return `${k}${suffix}`;
+  // Too long: a short stable hash keeps two long makers apart (never one box for both).
+  let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  const tag = h.toString(36).slice(0, 6);
+  return `${k.slice(0, 40 - suffix.length - tag.length - 1).replace(/-+$/, "")}-${tag}${suffix}`;
 }
 
 /** { brandKey, kind } of a box key. Pure. */

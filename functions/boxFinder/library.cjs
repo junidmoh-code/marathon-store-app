@@ -68,10 +68,11 @@ const boxKinds = () => (kindsMod || (kindsMod = import("../lib/box-kinds.mjs").c
 /** A perfume's own box is its fragrance's ("Dior Sauvage EDP 100ml" → sauvage). → { model, label } | null. Pure. */
 function fragranceOf(brandKey, name) {
   const aliases = brands._internals.ALIASES.filter(([, k]) => k === brandKey).map(([a]) => a);
-  let n = brands._internals.norm(name);
-  for (const a of aliases) n = n.split(a).join(" ");
-  const words = n.replace(/\b(eau de (parfum|toilette|cologne)|edp|edt|parfum|perfume|cologne|fragrance|for (men|women|him|her)|men|women|unisex|intense|spray|tester|\d+ ?ml|ml|oz)\b/g, " ")
-    .replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w.length > 1).slice(0, 3);
+  let n = ` ${brands._internals.norm(name)} `;
+  // Whole words only ("Dior Diorissimo" keeps Diorissimo — CodeRabbit, PR #1137).
+  for (const a of aliases) n = n.replace(new RegExp(`(^|[^a-z0-9])${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[^a-z0-9])`, "g"), "$1 ");
+  const words = n.replace(/\b(eau de (parfum|toilette|cologne)|edp|edt|parfum|perfume|cologne|fragrance|for (men|women|him|her)|men|women|unisex|intense|spray|tester|\d+ ?ml|ml|\d+ ?oz|oz)\b/g, " ")
+    .replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w.length > 1 || /^\d$/.test(w)).slice(0, 3); // "Chanel No 5" keeps the 5
   const model = brands.slug(words.join(" ")).slice(0, 30);
   if (!model) return null;
   return { model, label: words.map((w) => w[0].toUpperCase() + w.slice(1)).join(" ") };
