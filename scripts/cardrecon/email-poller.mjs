@@ -1260,7 +1260,10 @@ const OUTBOX_PATH = join(REPO, "logs", OUTBOX_FILE);
 let cfgDryRun = false;
 function loadOutbox() {
   let text;
-  try { text = readFileSync(OUTBOX_PATH, "utf8"); } catch { return []; } // none yet
+  try { text = readFileSync(OUTBOX_PATH, "utf8"); } catch (err) {
+    if (err?.code === "ENOENT") return []; // none yet
+    throw err; // unreadable: never treated as empty (CodeRabbit on #1135), so nothing in it is overwritten
+  }
   try {
     const l = JSON.parse(text);
     if (Array.isArray(l)) return l;

@@ -40,16 +40,23 @@ function writeAtomic(file, text) {
 async function main() {
   const now = Date.now();
   let outbox = [];
-  try { outbox = JSON.parse(fs.readFileSync(path.join(APP, "logs", OUTBOX_FILE), "utf8")); } catch { /* none yet = nothing waiting */ }
+  let outboxProblem = null;
+  try {
+    outbox = JSON.parse(fs.readFileSync(path.join(APP, "logs", OUTBOX_FILE), "utf8"));
+    if (!Array.isArray(outbox)) throw new Error("not a list");
+  } catch (err) {
+    outbox = [];
+    if (err?.code !== "ENOENT") outboxProblem = `the EFT verdict outbox cannot be read (${err?.message || err}): unsent verdict emails cannot be checked`;
+  }
   let heartbeatAt = NaN;
   try { heartbeatAt = Number(JSON.parse(fs.readFileSync(path.join(APP, "logs", "card-recon-poll.state.json"), "utf8")).lastOkAt); } catch { /* unreadable = late */ }
-  const problems = findProblems({ outbox, heartbeatAt, now });
+  const problems = [...findProblems({ outbox, heartbeatAt, now }), ...(outboxProblem ? [outboxProblem] : [])];
   let state = {};
   try { state = JSON.parse(fs.readFileSync(STATE, "utf8")); } catch { /* first run */ }
   const text = problems.join("; ");
   // What the alert is ABOUT (the oldest waiting verdict, a stopped poller), not its changing counts: repeated at most every 3 h.
   const oldest = outbox.length ? outbox.reduce((a, b) => (Number(a.at) <= Number(b.at) ? a : b)).poolKey : "";
-  const about = problems.map((p) => (p.includes("NO verdict email") ? `late:${oldest}` : "poller")).join("|");
+  const about = problems.map((p) => (p.includes("NO verdict email") ? `late:${oldest}` : p.includes("outbox cannot") ? "outbox" : "poller")).join("|");
   const stamp = new Date(now).toISOString();
   if (!problems.length) {
     console.log(`${stamp} eft verdict watchdog: OK (${outbox.length} waiting, none late)`);
@@ -64,8 +71,13 @@ async function main() {
   const repeat = state.about !== about || now - Number(state.toldAt || 0) >= REPEAT_MS;
   if (dry || !repeat) return;
   const line = `${new Date(now).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg" })}: ${text}. Check ${path.join(APP, "logs", "card-recon-poll.log")}.`;
-  try { writeAtomic(STATUS, withAlert(fs.readFileSync(STATUS, "utf8"), line)); } catch (err) { console.warn(`status file not written (${err.message})`); }
   try { fs.writeFileSync(path.join(BRAIN, "reports", `ALERT-eft-verdict-emails-${now}.txt`), `${line}\n`); } catch { /* the status line is the alert */ }
+  try {
+    writeAtomic(STATUS, withAlert(fs.readFileSync(STATUS, "utf8"), line));
+  } catch (err) {
+    console.warn(`status file not written (${err.message}): tried again next run`);
+    return; // not recorded as told (CodeRabbit on #1135)
+  }
   fs.writeFileSync(STATE, JSON.stringify({ alert: text, about, toldAt: now, at: now }));
 }
 

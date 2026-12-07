@@ -328,13 +328,19 @@ export function outboxAdd(list, { poolKey, record, at }) {
 /** The outbox without the ones sent. Pure. */
 export const outboxRemove = (list, keys) => (Array.isArray(list) ? list : []).filter((x) => !keys.includes(x.poolKey));
 
+/** The bank's transaction id masked inside a free-text field, as verdictMail does. Pure. */
+const unBankRef = (s, bankRef) => {
+  const ref = oneLine(bankRef, 80);
+  return ref.length >= 4 && s ? String(s).split(ref).join(maskIdentifier(ref)) : s;
+};
+
 /** ONE catch-up email listing missed verdicts (the 7 Dec 2026 catch-up). Pure. */
 export function catchupMail(entries, { since, until } = {}) {
   const rows = (Array.isArray(entries) ? entries : []).slice().sort((a, b) => Number(a[1]?.at || 0) - Number(b[1]?.at || 0));
   const approved = rows.filter(([, r]) => eftVerdict(r) === "APPROVED").length;
   const lines = rows.map(([, r], i) => {
     const v = eftVerdict(r);
-    return `${i + 1}. ${formatSast(Number(r?.at || 0))} — ${v}${v === "REJECTED" ? ` — ${failedCheck(r)}` : ""} — ${[formatRands(r?.amountCents), oneLine(bankName(r), 40)].filter(Boolean).join(" · ")}${r?.reference ? ` — ref ${maskReference(r.reference)}` : ""}`;
+    return `${i + 1}. ${formatSast(Number(r?.at || 0))} — ${v}${v === "REJECTED" ? ` — ${failedCheck(r)}` : ""} — ${[formatRands(r?.amountCents), oneLine(bankName(r), 40)].filter(Boolean).join(" · ")}${r?.reference ? ` — ref ${maskReference(unBankRef(r.reference, r.bankRef))}` : ""}`;
   });
   return {
     subject: oneLine(`${EFT_VERDICT_SUBJECT_PREFIX} CATCH-UP — ${rows.length} verdict email(s) you missed since ${formatSast(since)}`, 200),

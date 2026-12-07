@@ -311,3 +311,10 @@ describe("the outbox in the poller (Junid, 7 Dec 2026)", () => {
     expect(src.indexOf("saveOutbox(outboxRemove(loadOutbox(), out.sent.map((m) => m.poolKey)))")).toBeGreaterThan(send);
   });
 });
+
+describe("the catch-up never shows a bank transaction id", () => {
+  it("a reference carrying the bank's id is masked", () => {
+    const m = catchupMail([["x", { outcome: "recorded", status: "used", at: 1_800_000_000_000, amountCents: 1000, reader: "fnb", bankRef: "5TG59DVQ", reference: "PAY 5TG59DVQ" }]], { since: 1, until: 1_800_000_000_001 });
+    expect(m.text).not.toContain("5TG59DVQ");
+  });
+});
