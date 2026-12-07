@@ -11,7 +11,7 @@ import { useSavingProducts, outbox } from "./outboxBrowser";
 import { QUEUED, CREATED, DONE, REJECTED } from "./outboxCore";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../firebase";
-import FindBox, { UploadBox, isShoeRow } from "../components/shared/FindBox";
+import FindBox, { UploadBox, hasBoxTools, boxKindOf } from "../components/shared/FindBox";
 
 // FIND BOX / UPLOAD BOX on a just-added shoe (S38-BOXFIX, 6 Dec 2026): the box its AI photos are made with.
 const boxApi = { boxFind: async (data) => (await httpsCallable(functions, "boxFind", { timeout: 30_000 })(data)).data };
@@ -97,10 +97,10 @@ function Row({ d, onFix, onReceived }) {
           {res.received && res.received.length > 0 && (
             <button onClick={() => onReceived(d)} style={btn("#4A7FFF")}>{res.recvLoc === "central" ? "Distribute / print labels" : res.printedBarcode ? "Received" : "Print labels"}</button>
           )}
-          {d.payload && d.payload.productId && d.payload.form && isShoeRow({ categoryKey: d.payload.form.categoryKey }) && (
+          {d.payload && d.payload.productId && d.payload.form && hasBoxTools({ categoryKey: d.payload.form.categoryKey, category: d.payload.form.category, name: d.name }) && (
             <>
-              <FindBox r={{ pid: d.payload.productId, name: d.name }} api={boxApi} style={boxBtn} />
-              <UploadBox pid={d.payload.productId} api={boxApi} style={boxBtn} />
+              <FindBox r={{ pid: d.payload.productId, name: d.name }} kind={boxKindOf({ categoryKey: d.payload.form.categoryKey, category: d.payload.form.category, name: d.name })} api={boxApi} style={boxBtn} />
+              <UploadBox pid={d.payload.productId} kind={boxKindOf({ categoryKey: d.payload.form.categoryKey, category: d.payload.form.category, name: d.name })} api={boxApi} style={boxBtn} />
             </>
           )}
           {d.status === DONE && <button onClick={() => outbox.dismiss(d.key)} style={btn("rgba(255,255,255,.08)", "rgba(255,255,255,.7)")}>{warnings.length ? "Understood" : "Hide"}</button>}

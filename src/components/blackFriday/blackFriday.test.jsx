@@ -173,6 +173,26 @@ describe("Black Friday card v3", () => {
     expect(api.brainPause).toHaveBeenCalledWith(false);
   });
 
+  it("Junid 7 Dec: Find box + Upload box on EVERY non-clothing row (a watch on To review AND Approved), never on clothing", async () => {
+    const watch = row("w", 3, { kind: "watches", name: "Cartier Santos watch silver" });
+    const shoe = row("s", 3, { kind: "sneakers", name: "Nike Dunk Low" });
+    const boxFind = vi.fn(async (d) => (d.action === "auto" ? { offers: {} } : { brand: "Cartier", key: "cartier--watch", known: true, state: "found", choices: [], box: { url: "https://b/w.jpg", thumb: "https://b/w_t.jpg", kind: "generated", from: "brand" }, boxKind: "watch", boxLabel: "watch box", pid: d.pid }));
+    const api = fakeApi({ boxFind, list: vi.fn(async () => view({ review: [watch, shoe, row("a", 45)], approved: [row("aw", 2, { tab: "approved", kind: "watches", name: "Patek Nautilus" }), row("d", 15, { tab: "approved" })] })) });
+    const r = await mount(api);
+    for (const id of ["findbox-w", "uploadbox-w", "findbox-s", "uploadbox-s"]) expect(has(r, id)).toBe(true);
+    expect(has(r, "findbox-a")).toBe(false); expect(has(r, "uploadbox-a")).toBe(false); // clothing: none
+    // The watch: its own box, kept for the product ("Use this box" — Generate with this box is for shoes).
+    await act(async () => { byId(r, "findbox-w").props.onClick(); });
+    await flush();
+    expect(boxFind).toHaveBeenCalledWith({ action: "find", pid: "w" });
+    expect(text(byId(r, "findbox-use-w"))).toBe("Use this box");
+    expect(JSON.stringify(r.toJSON())).toContain("watch box");
+    await act(async () => { byId(r, "tab-approved").props.onClick(); });
+    await flush();
+    expect(has(r, "findbox-aw")).toBe(true); expect(has(r, "uploadbox-aw")).toBe(true);
+    expect(has(r, "findbox-d")).toBe(false);
+  });
+
   it("no 'Approve the AI look' gate any more: a cap shows Generate straight away", async () => {
     const api = fakeApi({ list: vi.fn(async () => view({ review: [row("c", 20, { kind: "headwear", styleApproved: false })] })) });
     const r = await mount(api);

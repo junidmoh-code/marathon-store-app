@@ -9,6 +9,7 @@
 // Never the product's own photo.
 // AUTO MODE: when the shoe photo shows a plain/brown box and that brand already has a box picked, the card offers
 // it by itself ("Generate with the Vans box"); nothing is made until he taps.
+import { boxKindOf, hasBoxTools, boxLabel } from "../../../functions/lib/box-kinds.mjs";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GRAY, RED, BLUE_L, AMBER, GREEN } from "../stock/ui";
@@ -20,7 +21,14 @@ export const FIND_LIMIT_MS = FIND_WAIT_MS; // (kept for older imports)
 /** Kept for the tests (nothing is cached on the device: the server answers a known brand at once). */
 export function forgetBoxes() {}
 
-/** Is this row a shoe (Find box is for shoes)? A Black Friday row's kind, else its category. Pure. */
+// EVERY PRODUCT THAT IS NOT CLOTHING gets Find box and Upload box (Junid, 7 Dec 2026 19:18) — ONE shared helper,
+// functions/lib/box-kinds.mjs (an explicit clothing list; the box kind: shoe, watch, glasses, perfume, …).
+export { boxKindOf, hasBoxTools, boxLabel };
+// The plural for "Use for all Cartier watches".
+const PLURAL = { shoe: "shoes", watch: "watches", glasses: "glasses", perfume: "perfumes", jewellery: "jewellery", bag: "bags", cap: "caps", belt: "belts", wallet: "wallets", gift: "products" };
+const kindWord = (kind) => (kind && kind !== "shoe" ? boxLabel(kind) : "box");
+
+/** Is this row a shoe? (Generate with this box, auto mode: shoes only.) A Black Friday row's kind, else its category. Pure. */
 export function isShoeRow(r) {
   if (!r || typeof r !== "object") return false;
   if (r.kind) return r.kind === "sneakers" || r.kind === "footwear";
@@ -51,7 +59,8 @@ export async function fileToJpegBase64(file, max = 1600) {
  * "Use for all <brand> shoes" and Save. props: pid, brand (shown in the tick, may be null), api ({ boxFind }),
  * onDone(view), style, disabled, encode (tests).
  */
-export function UploadBox({ pid, brand = null, api, onDone = () => {}, style = null, disabled = false, encode = fileToJpegBase64, panelTarget = null }) {
+export function UploadBox({ pid, brand = null, kind = "shoe", api, onDone = () => {}, style = null, disabled = false, encode = fileToJpegBase64, panelTarget = null }) {
+  const plural = PLURAL[kind] || PLURAL.shoe;
   const fileRef = useRef(null);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -89,13 +98,13 @@ export function UploadBox({ pid, brand = null, api, onDone = () => {}, style = n
               {preview && <img src={preview} alt="Box photo" style={{ width: 64, height: 64, objectFit: "contain", background: "#fff", borderRadius: 8 }} />}
               <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
                 <input type="checkbox" data-testid={`uploadbox-brand-${pid}`} checked={forBrand} onChange={(e) => setForBrand(e.target.checked)} />
-                Use for all {brand || "this brand's"} shoes
+                Use for all {brand || "this brand's"} {plural}
               </label>
               <button type="button" data-testid={`uploadbox-save-${pid}`} disabled={busy} onClick={save} style={{ ...chip, background: BLUE_L, color: "#000" }}>{busy ? "Saving…" : "Save box"}</button>
               <button type="button" disabled={busy} onClick={() => { setFile(null); setPreview(null); }} style={{ ...chip, background: "none", color: GRAY }}>Cancel</button>
             </div>
           )}
-          {saved && !file && <div role="status" style={{ color: GREEN }}>Box saved for this product{saved.forBrand ? ` and for all ${saved.brand} shoes` : ""}. The product's own photo is unchanged.</div>}
+          {saved && !file && <div role="status" style={{ color: GREEN }}>Box saved for this product{saved.forBrand ? ` and for all ${saved.brand} ${plural}` : ""}. The product's own photo is unchanged.</div>}
           {error && <div role="alert" style={{ color: RED }}>{error}</div>}
         </div>
       )}
@@ -110,7 +119,7 @@ export function UploadBox({ pid, brand = null, api, onDone = () => {}, style = n
  * disabled, style (the button's look, to match Generate), panelTarget (an element under the row's fixed-height
  * button strip — the open panel is drawn there, so the strip never changes height), uploadStyle.
  */
-export default function FindBox({ r, api, onGenerate = null, offer = null, disabled = false, style = null, panelTarget = null }) {
+export default function FindBox({ r, api, onGenerate = null, offer = null, disabled = false, style = null, panelTarget = null, kind: kindProp = null }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState(null);     // the brand view from boxFind
   const [error, setError] = useState(null);
@@ -211,6 +220,7 @@ export default function FindBox({ r, api, onGenerate = null, offer = null, disab
   const showChoices = choices.length > 0 && (!box || others);
   const nothing = !waiting && !box && !showChoices && (timedOut || (view && ["failed", "none", "ready"].includes(view.state)) || !!error);
   const brand = view ? view.brand : null;
+  const kind = kindProp || (view && view.boxKind) || boxKindOf(r) || "shoe";
   return (
     <>
       {offer && !open && onGenerate && (
@@ -225,7 +235,7 @@ export default function FindBox({ r, api, onGenerate = null, offer = null, disab
       {open && ((p) => (panelTarget ? createPortal(p, panelTarget) : p))(
         <div data-testid={`findbox-panel-${r.pid}`} onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); }} style={{ flexBasis: "100%", marginTop: 4, padding: 8, borderRadius: 10, background: "rgba(255,255,255,.05)" }}>
           <div style={{ color: "#dfe7ff", fontSize: 12, marginBottom: 6 }}>
-            {brand ? <><b>{brand}</b> box{view.known === false ? " (brand taken from the first word of the name)" : ""}</> : "Box"}
+            {brand ? <><b>{brand}</b> {kindWord(kind)}{view.known === false ? " (brand taken from the first word of the name)" : ""}</> : "Box"}
             {waiting === "find" && <span role="status" style={{ color: BLUE_L }}> · finding box…</span>}
             {waiting === "generate" && <span role="status" style={{ color: BLUE_L }}> · drawing the box…</span>}
             {box && !waiting && <span style={{ color: GRAY }}> · {FROM_TEXT[box.from] || "from the library"}{box.kind && box.kind !== "photo" ? ` (${KIND_TEXT[box.kind] || box.kind})` : ""}</span>}
@@ -241,8 +251,10 @@ export default function FindBox({ r, api, onGenerate = null, offer = null, disab
               </div>
             </div>
           )}
-          {used && <div role="status" style={{ color: GREEN, fontSize: 12, marginTop: 4 }}>Kept: this product's next photo is made with this box.</div>}
-          {drawn && <div role="alert" data-testid={`findbox-drawn-${r.pid}`} style={{ color: AMBER, fontSize: 12, marginTop: 4 }}>This is a drawn box (no photo of the {brand} box was found yet), so it is not kept for this product. Upload box with a photo of the real box, or use Generate with this box on the Black Friday card.</div>}
+          {used && <div role="status" style={{ color: GREEN, fontSize: 12, marginTop: 4 }}>{kind === "shoe" ? "Kept: this product's next photo is made with this box." : `Kept as this product's ${kindWord(kind)} photo.`}</div>}
+          {drawn && <div role="alert" data-testid={`findbox-drawn-${r.pid}`} style={{ color: AMBER, fontSize: 12, marginTop: 4 }}>{kind === "shoe"
+            ? <>This is a drawn box (no photo of the {brand} box was found yet), so it is not kept for this product. Upload box with a photo of the real box, or use Generate with this box on the Black Friday card.</>
+            : <>This is a drawn {kindWord(kind)} (no photo of the {brand} {kindWord(kind)} was found yet), so it is not kept for this product. Upload box with a photo of the real one.</>}</div>}
           {showChoices && (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: box ? 8 : 0 }}>
               {choices.map((c) => (
@@ -264,7 +276,7 @@ export default function FindBox({ r, api, onGenerate = null, offer = null, disab
           {!waiting && (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 8 }}>
               <button type="button" data-testid={`findbox-generate-${r.pid}`} disabled={disabled} onClick={generateBox} style={small}>Generate box</button>
-              <UploadBox pid={r.pid} brand={brand} api={api} onDone={(v) => { show(v); setTimedOut(false); setError(null); }} />
+              <UploadBox pid={r.pid} brand={brand} kind={kind} api={api} onDone={(v) => { show(v); setTimedOut(false); setError(null); }} />
               <button type="button" data-testid={`findbox-again-${r.pid}`} onClick={() => find(true)} style={{ background: "none", border: "none", color: GRAY, fontSize: 11, textDecoration: "underline", padding: 0, cursor: "pointer" }}>Search again</button>
             </div>
           )}

@@ -2,7 +2,7 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import TestRenderer, { act } from "react-test-renderer";
-import FindBox, { UploadBox, isShoeRow, forgetBoxes, FIND_POLL_MS, FIND_WAIT_MS } from "./FindBox";
+import FindBox, { UploadBox, isShoeRow, hasBoxTools, boxKindOf, forgetBoxes, FIND_POLL_MS, FIND_WAIT_MS } from "./FindBox";
 
 const r = { pid: "p1", name: "Vans off the wall black skateboard", kind: "sneakers" };
 const box = (id, extra = {}) => ({ id, url: `https://b/${id}.jpg`, thumb: `https://b/${id}_t.jpg`, ...extra });
@@ -17,6 +17,24 @@ describe("FindBox", () => {
     expect(isShoeRow({ kind: "clothing" })).toBe(false);
     expect(isShoeRow({ category: "Footwear" })).toBe(true);
     expect(isShoeRow({ categoryKey: "t-shirts" })).toBe(false);
+  });
+
+  it("Junid 7 Dec: every product that is not clothing gets the buttons (one shared helper)", () => {
+    expect(hasBoxTools({ kind: "watches" })).toBe(true);
+    expect(hasBoxTools({ category: "Clothing", categoryKey: "fitted-caps" })).toBe(true);
+    expect(hasBoxTools({ category: "Accessories", categoryKey: "sunglasses" })).toBe(true);
+    expect(hasBoxTools({ category: "Home", categoryKey: "candles" })).toBe(true);
+    expect(hasBoxTools({ categoryKey: "t-shirts" })).toBe(false);
+    expect(hasBoxTools({ kind: "clothing" })).toBe(false);
+    expect(boxKindOf({ kind: "perfume" })).toBe("perfume");
+  });
+
+  it("Upload box on a watch says 'Use for all Cartier watches'", async () => {
+    let t;
+    await act(async () => { t = TestRenderer.create(<UploadBox pid="w1" brand="Cartier" kind="watch" api={{ boxFind: vi.fn() }} />); });
+    await act(async () => { testid(t, "uploadbox-file-w1")[0].props.onChange({ target: { files: [new Blob(["x"])], value: "" } }); });
+    expect(JSON.stringify(t.toJSON())).toContain("watches");
+    expect(JSON.stringify(t.toJSON())).not.toContain("shoes");
   });
 
   it("finding box… while the Mac mini searches, then 3 thumbnails; a tap picks it and Generates with that brand box", async () => {
