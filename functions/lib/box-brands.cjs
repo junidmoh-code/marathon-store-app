@@ -35,6 +35,20 @@ const BRANDS = [
   ["John Richmond", "john-richmond", "john richmond", "richmond"], ["Alo", "alo", "alo yoga"],
   ["Brunello Cucinelli", "brunello-cucinelli", "brunello cucinelli", "cucinelli"], ["Hermès", "hermes", "hermès"],
   ["BALR.", "balr", "balr."], ["Loro Piana", "loro-piana", "loro piana"], ["Zara", "zara"], ["Hugo", "hugo"],
+  // S38-BOXFIX (7 Dec 2026): watch, perfume, eyewear, bag and cap brands (box kinds beyond the shoebox).
+  ["Cartier", "cartier"], ["Rolex", "rolex"], ["Patek Philippe", "patek-philippe", "patek philippe", "patek"],
+  ["Audemars Piguet", "audemars-piguet", "audemars piguet", "audemars", "royal oak"], ["Omega", "omega"],
+  ["Richard Mille", "richard-mille", "richard mille"], ["Hublot", "hublot"], ["TAG Heuer", "tag-heuer", "tag heuer"],
+  ["Swarovski", "swarovski"], ["Michael Kors", "michael-kors", "michael kors", "micheal kors", "michael kor"],
+  ["Chanel", "chanel"], ["Tiffany & Co.", "tiffany", "tiffany & co.", "tiffany & co", "tiffany and co", "tiffany co"],
+  ["Daniel Wellington", "daniel-wellington", "daniel wellington"], ["Casio", "casio", "g-shock", "g shock"],
+  ["Ray-Ban", "ray-ban", "ray ban", "rayban"], ["Oakley", "oakley"], ["Tom Ford", "tom-ford", "tom ford", "tomford"],
+  ["Yves Saint Laurent", "ysl", "yves saint laurent", "saint laurent"], ["Carolina Herrera", "carolina-herrera", "carolina herrera"],
+  ["Creed", "creed"], ["Paco Rabanne", "paco-rabanne", "paco rabanne", "rabanne"], ["Jean Paul Gaultier", "jean-paul-gaultier", "jean paul gaultier", "jpg"],
+  ["New Era", "new-era", "new era"], ["Stone Island", "stone-island", "stone island"],
+  ["Fear of God", "fear-of-god", "fear of god", "fear of god essentials", "essentials", "essential"], ["Bottega Veneta", "bottega-veneta", "bottega veneta", "bottega"],
+  ["Burberry", "burberry"], ["Goyard", "goyard"], ["Philipp Plein", "philipp-plein", "philipp plein", "philip plein"],
+  ["Chrome Hearts", "chrome-hearts", "chrome hearts"], ["Fendi", "fendi"], ["Celine", "celine"], ["Montblanc", "montblanc", "mont blanc"],
 ];
 
 const NAMES = new Map(); // key → display name
@@ -53,7 +67,7 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const MATCHERS = ALIASES.map(([a, key]) => [new RegExp(`(^|[^a-z0-9])${esc(norm(a))}(?=$|[^a-z0-9])`), key]);
 // Very short aliases ("on", "nb", "lv", "dc", "erd", "cdg") are only trusted as the name's FIRST word: "on" in the
 // middle of a name is a word, not a brand.
-const FIRST_ONLY = new Set(["on", "nb", "lv", "dc", "erd", "cdg", "tnf", "d&g", "boss"]);
+const FIRST_ONLY = new Set(["on", "nb", "lv", "dc", "erd", "cdg", "tnf", "d&g", "boss", "ysl", "jpg", "creed", "essentials", "essential"]);
 
 /** A brand name safe to show and to put in a search: letters, digits, & . - and spaces, at most 40. Pure. */
 function clean(s) { return String(s || "").replace(/[^\p{L}\p{N}&. -]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 40); }

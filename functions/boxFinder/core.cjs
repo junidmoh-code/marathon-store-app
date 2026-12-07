@@ -62,8 +62,13 @@ async function brandOfPid(db, pid) {
 async function queueSearch(db, b, uid, nowMs, again = false) {
   await db.ref(`${ROOT}/brands/${b.key}`).update({ brand: b.brand, state: "finding", at: nowMs, why: null });
   // S38: the model with its own box (Air Force 1, Jordan retro) is searched as that model.
-  await db.ref(`${ROOT}/queue/${b.key}`).set({ brand: b.brand, at: nowMs, by: uid || null, ...(again ? { again: true } : {}), ...(b.model ? { model: b.model.model, modelLabel: b.model.label } : {}) });
+  // S38 (7 Dec): a non-shoe is searched as ITS kind of box (a Cartier watch box, a Ray-Ban case) — a shoe's job is as before.
+  const kindPart = b.boxKind && b.boxKind !== "shoe" ? { boxKind: b.boxKind, known: b.known !== false } : {};
+  await db.ref(`${ROOT}/queue/${b.key}`).set({ brand: b.brand, at: nowMs, by: uid || null, ...(again ? { again: true } : {}), ...(b.model ? { model: b.model.model, modelLabel: b.model.label } : {}), ...kindPart });
 }
+
+/** The box kind for the card ("watch box"); nothing for a shoe (its answer is exactly as before). Pure. */
+const kindOut = (p) => (p && p.boxKind && p.boxKind !== "shoe" ? { boxKind: p.boxKind, boxLabel: p.boxLabel } : {});
 
 /**
  * The callable's work. data: { action: "find" | "status" | "choose" | "auto", pid?, key?, id?, again?, pids? }.
@@ -87,7 +92,7 @@ async function boxFind(db, data, uid, deps = {}) {
     if (lib.box) {
       // A generated box only: shown at once, and the web is asked (at most once a day) for a real photo to replace it.
       if (lib.box.kind === "generated" && view.state !== "finding" && t - (Number(node && node.searchedAt) || 0) > 24 * 3600_000) await queueSearch(db, b, uid, t, false);
-      return { ...view, state: "found", box: lib.box, pid: d.pid };
+      return { ...view, state: "found", box: lib.box, pid: d.pid, ...kindOut(b) };
     }
     // A search is started only when there is nothing to show (or he asked for a fresh one) and none is running.
     // "Search again": not while a search is running, nor within a minute of the last one (then the boxes found are shown).
@@ -97,7 +102,7 @@ async function boxFind(db, data, uid, deps = {}) {
       await queueSearch(db, b, uid, t, again);
       view = { ...view, state: "finding" };
     }
-    return { ...view, pid: d.pid };
+    return { ...view, pid: d.pid, ...kindOut(b) };
   }
   if (action === "status") {
     const key = String(d.key || "");
@@ -131,7 +136,7 @@ async function boxFind(db, data, uid, deps = {}) {
     const p = await library.productOf(db, d.pid);
     if (!p) throw plain("failed-precondition", "The product has no name, so its brand can't be told.");
     await library.queueGenerate(db, p, uid, now());
-    return { brand: p.brand, key: p.key, known: p.known !== false, state: "generating", choices: [], pid: d.pid };
+    return { brand: p.brand, key: p.key, known: p.known !== false, state: "generating", choices: [], pid: d.pid, ...kindOut(p) };
   }
   if (action === "upload") {
     // S38-BOXFIX: UPLOAD BOX — a box photo taken or chosen on the phone. Saved to this product (its box photo and

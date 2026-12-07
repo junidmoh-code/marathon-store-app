@@ -70,7 +70,21 @@ export const safeBrand = (b) => String(b || "").replace(/[^\p{L}\p{N}&. -]/gu, "
 
 // S38-BOXFIX: a model with its own box (Air Force 1, Jordan retro) is searched as "brand model"; queries ask for
 // the brand's own box on retailer and resale pages, where clean single-box photos are.
-export async function searchBoxImages(brand, model = null) {
+// S38 (7 Dec): a non-shoe is searched as ITS kind of box ("Cartier watch box", "Ray-Ban sunglasses case",
+// "Dior Sauvage perfume box"). A shoe's queries are exactly as before.
+const KIND_QUERIES = {
+  watch: (b, m) => [`${b} watch box empty presentation box`, `${b} original watch box`],
+  glasses: (b, m) => [`${b} sunglasses case`, `${b} glasses case original`],
+  perfume: (b, m) => (m ? [`${b} ${m} perfume box`, `${b} ${m} box packaging`] : [`${b} perfume box`, `${b} fragrance box packaging`]),
+  jewellery: (b, m) => [`${b} jewelry box`, `${b} jewellery gift box packaging`],
+  bag: (b, m) => [`${b} dust bag`, `${b} dust bag original`],
+  cap: (b, m) => [`${b} cap box`, `${b} hat box`],
+  belt: (b, m) => [`${b} belt box`, `${b} belt gift box packaging`],
+  wallet: (b, m) => [`${b} wallet box`, `${b} wallet gift box packaging`],
+  gift: (b, m) => [`${b} gift box packaging`, `${b} box packaging`],
+};
+export async function searchBoxImages(brand, model = null, kind = "shoe") {
+  if (kind && kind !== "shoe" && KIND_QUERIES[kind]) return imageSearch(brand, KIND_QUERIES[kind](safeBrand(brand), model ? safeBrand(model) : null));
   return imageSearch(brand, model ? [`${safeBrand(brand)} ${safeBrand(model)} shoe box`, `${safeBrand(brand)} ${safeBrand(model)} box only empty`]
     : [`${safeBrand(brand)} shoe box empty box only`, `${safeBrand(brand)} shoebox original box`]);
 }

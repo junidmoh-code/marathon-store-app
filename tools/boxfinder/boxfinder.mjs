@@ -29,6 +29,8 @@ const require = createRequire(import.meta.url);
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 // The ONE brand table (shared with the cloud functions).
 const brands = require(fs.existsSync(path.join(HERE, "box-brands.cjs")) ? path.join(HERE, "box-brands.cjs") : path.join(HERE, "../../functions/lib/box-brands.cjs"));
+// The box kinds (S38, 7 Dec): the same helper as the app and boxFind (installed next to this file).
+const { splitBoxKey, BOX_KINDS } = await import(fs.existsSync(path.join(HERE, "box-kinds.mjs")) ? path.join(HERE, "box-kinds.mjs") : path.join(HERE, "../../functions/lib/box-kinds.mjs"));
 
 const BUCKET = "marathon-club.firebasestorage.app";
 const DB_URL = "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app";
@@ -131,8 +133,20 @@ async function upload(buf, dest) {
 }
 
 // ── one brand ───────────────────────────────────────────────────────────────
-export async function findBoxes(brand, key, modelLabel = null) {
-  const found = await searchBoxImages(brand, modelLabel);
+// What the look asks for, per box kind (a shoe: exactly as before).
+const LOOK_WHAT = {
+  watch: ["watch box", "WATCH BOX", "NO watch outside the box (a watch inside the open box is fine), NO wrist, NO person, NO hand visible"],
+  glasses: ["sunglasses case", "SUNGLASSES CASE", "NO glasses outside the case, NO face, NO person, NO hand visible"],
+  perfume: ["perfume box", "PERFUME BOX (the outer carton)", "the bottle may stand beside or in front of it, but NO person, NO hand visible"],
+  jewellery: ["jewellery box", "JEWELLERY BOX", "NO person, NO hand, NO jewellery being worn"],
+  bag: ["dust bag", "DUST BAG (the cloth bag a handbag ships in) or the bag's box", "NO person, NO hand; the handbag itself must not be the main subject"],
+  cap: ["cap box", "CAP BOX or hat box", "NO head, NO person, NO hand visible"],
+  belt: ["belt box", "BELT BOX", "NO person, NO hand, NO belt being worn"],
+  wallet: ["wallet box", "WALLET BOX", "NO person, NO hand visible"],
+  gift: ["gift box", "GIFT BOX or packaging", "NO person, NO hand visible"],
+};
+export async function findBoxes(brand, key, modelLabel = null, kind = "shoe") {
+  const found = await searchBoxImages(brand, modelLabel, kind);
   log(`[${key}] ${found.length} results from the search`);
   const seen = new Set();
   const list = found.filter((r) => r && /^https:\/\//.test(r.imageUrl || "") && !seen.has(r.imageUrl) && seen.add(r.imageUrl))
@@ -157,7 +171,15 @@ export async function findBoxes(brand, key, modelLabel = null) {
   const sheet = path.join(TMP, `boxfinder-${key}-${Date.now()}.png`);
   try {
     await contactSheet(look.map((x) => x.buf), sheet);
-    verdict = await lookAtSheet(sheet, [
+    const lw = LOOK_WHAT[kind];
+    verdict = await lookAtSheet(sheet, lw ? [
+      `This is a contact sheet of ${look.length} numbered photos found online for a "${brand}${modelLabel ? ` ${modelLabel}` : ""}" ${lw[0]}.`,
+      `For EACH number say whether it is usable as a clean product photo of a ${brand} ${lw[1]} ALONE:`,
+      `boxOnly = only the ${lw[0]} (open or closed is fine) — ${lw[2]}; a shoe box is NOT a ${lw[0]};`,
+      `plain = plain or studio background (white, grey, one flat colour), not a cluttered room or floor;`,
+      `brand = it clearly shows the ${brand} logo or design;`,
+      `quality = 0-10 how sharp, well lit and front-on it is.`,
+    ].join(" ") : [
       `This is a contact sheet of ${look.length} numbered photos found online for a "${brand}${modelLabel ? ` ${modelLabel}` : ""}" shoe box.`,
       `For EACH number say whether it is usable as a clean product photo of a ${brand} SHOE BOX ALONE:`,
       `boxOnly = only the box (lid on or off is fine; tissue paper is fine) — NO shoe, NO foot, NO person, NO hand visible;`,
@@ -216,15 +238,19 @@ export function bestBranded(candidates) {
   return list.length ? { id: list[0][0], ...list[0][1] } : null;
 }
 
+/** The box kind of a job (from its key: "{brand}--{kind}"; a bare brand key is a shoe), and the brand's own key. */
+function kindOfKey(key) { const k = splitBoxKey(key); return BOX_KINDS[k.kind] ? k : { brandKey: key, kind: "shoe" }; }
+
 async function runBrand(key, job) {
-  const brand = (job && job.brand) || brands.brandName(key) || key;
+  const { brandKey, kind } = kindOfKey(key);
+  const brand = (job && job.brand) || brands.brandName(brandKey) || brandKey;
   const model = job && job.model && /^[a-z0-9-]{1,30}$/.test(job.model) ? job.model : null;
   const modelLabel = model ? safeBrand(job.modelLabel || model).slice(0, 30) || null : null;
   const ref = db.ref(`${ROOT}/brands/${key}`);
-  log(`[${key}] searching for the ${brand}${modelLabel ? ` ${modelLabel}` : ""} box…`);
+  log(`[${key}] searching for the ${brand}${modelLabel ? ` ${modelLabel}` : ""} ${kind === "shoe" ? "box" : BOX_KINDS[kind].label}…`);
   let saved = false;
   try {
-    const candidates = await findBoxes(brand, key, modelLabel);
+    const candidates = await findBoxes(brand, key, modelLabel, kind);
     await ref.update({ brand, state: "ready", at: Date.now(), searchedAt: Date.now(), engine: ENGINE_NAME, candidates, why: null });
     log(`[${key}] ready: ${Object.keys(candidates).length} boxes`);
     // S38: the best clean photo of the brand's own box goes into the library (the model's slot for a model search;
@@ -253,7 +279,7 @@ async function runBrand(key, job) {
     const cur = (await db.ref(`${LIB}/brands/${key}`).once("value")).val();
     const picked = (await db.ref(`${ROOT}/brands/${key}/chosen`).once("value")).val();
     if (!usable(cur) && usable(picked)) await libraryPut(`${LIB}/brands/${key}`, { brand, key, url: picked.url, thumb: picked.thumb || picked.url, ...(picked.path ? { path: picked.path } : {}), kind: "photo", at: Date.now(), engine: "pick" });
-    else if (!usable(cur)) genSoon(key, { brand, at: null });
+    else if (!usable(cur)) genSoon(key, { brand, at: null, ...(job && job.known === false ? { known: false } : {}) });
   }
   // Only the job that was run is removed (a newer tap's job stays for the next turn).
   if (job && job.at) await removeIfSame(`${ROOT}/queue/${key}`, job.at);
@@ -350,23 +376,28 @@ export async function findLogo(brand, key) {
 }
 /** Draw the brand's box and save it in the library as "generated" (never over a real photo). */
 export async function generateFor(key, job) {
-  const brand = (job && job.brand) || brands.brandName(key) || key;
+  // S38 (7 Dec): the box KIND's shape (a watch box, a case, a dust bag …); the logo and colours are the BRAND's.
+  // An unknown maker of a non-shoe (a first word like "LA" or "Shoulder"): a plain box, never a made-up name on it.
+  const { brandKey, kind } = kindOfKey(key);
+  const brand = (job && job.brand) || brands.brandName(brandKey) || brandKey;
+  const plain = kind !== "shoe" && ((job && job.known === false) || (!brands.brandName(brandKey) && !(job && job.known === true)));
   const draw = async (logo) => {
-    const jpg = await renderBox({ brand, key, logo });
+    const jpg = await renderBox({ brand, key: brandKey, logo, kind, plain });
     const id = `g${Date.now()}`;
     const p = `${LIB}/${key}/${id}.jpg`;
     const thumb = await sharp(jpg).resize(240, 240, { fit: "contain", background: "#ffffff" }).jpeg({ quality: 82 }).toBuffer();
     const [url, turl] = await Promise.all([upload(jpg, p), upload(thumb, `${LIB}/${key}/${id}_t.jpg`)]);
-    const wrote = await libraryPut(`${LIB}/brands/${key}`, { brand, key, url, thumb: turl, path: p, kind: "generated", logo: !!logo, at: Date.now(), engine: "render" });
-    log(`[${key}] generated box ${logo ? "with the logo" : "with the name"}: ${wrote ? "saved" : "a real box is there already — kept"}`);
+    const wrote = await libraryPut(`${LIB}/brands/${key}`, { brand, key, url, thumb: turl, path: p, kind: "generated", logo: !!logo, at: Date.now(), engine: "render", ...(kind !== "shoe" ? { boxKind: kind } : {}) });
+    log(`[${key}] generated ${kind === "shoe" ? "box" : BOX_KINDS[kind].label} ${plain ? "(plain)" : logo ? "with the logo" : "with the name"}: ${wrote ? "saved" : "a real box is there already — kept"}`);
     return wrote;
   };
   try {
-    const logo = await cachedLogo(key);
+    // The logo is the BRAND's (one per brand, shared by its shoebox, watch box, case …).
+    const logo = plain ? null : await cachedLogo(brandKey);
     const wrote = await draw(logo);
     // No logo yet: the name now (seconds), the logo found in the background, then drawn again with it.
-    if (wrote && !logo) searchSerial(async () => {
-      try { const l = await findLogo(brand, key); if (l) await genSerial(() => draw(l)); else log(`[${key}] no clean logo found — the name stays`); }
+    if (wrote && !logo && !plain) searchSerial(async () => {
+      try { const l = await findLogo(brand, brandKey); if (l) await genSerial(() => draw(l)); else log(`[${key}] no clean logo found — the name stays`); }
       catch (e) { log(`[${key}] logo search failed: ${e.message}`); }
     });
   } catch (e) { log(`[${key}] generator failed: ${e.message}`); }
@@ -402,9 +433,10 @@ function photoSoon() {
 async function main() {
   const i = process.argv.indexOf("--prewarm");
   if (i > 0) {
-    for (const name of String(process.argv[i + 1] || "").split(",").map((s) => s.trim()).filter(Boolean)) {
+    for (const spec of String(process.argv[i + 1] || "").split(",").map((s) => s.trim()).filter(Boolean)) {
+      const [name, kind] = spec.split(":"); // "Cartier:watch" — a brand's box of that kind
       const b = brands.brandOf(name) || { brand: name, key: brands.slug(name) };
-      await runBrand(b.key, { brand: b.brand, at: null });
+      await runBrand(kind && BOX_KINDS[kind] && kind !== "shoe" ? `${b.key}--${kind}` : b.key, { brand: b.brand, at: null });
     }
     await new Promise((r) => genSerial(r)); await new Promise((r) => searchSerial(r)); await new Promise((r) => genSerial(r));
     process.exit(0);
@@ -412,9 +444,10 @@ async function main() {
   // S38: --generate key1,key2  draw these brands' boxes now (logo searched when not known), then exit.
   const g = process.argv.indexOf("--generate");
   if (g > 0) {
-    for (const name of String(process.argv[g + 1] || "").split(",").map((x) => x.trim()).filter(Boolean)) {
+    for (const spec of String(process.argv[g + 1] || "").split(",").map((x) => x.trim()).filter(Boolean)) {
+      const [name, kind] = spec.split(":");
       const b = brands.brandOf(name) || { brand: name, key: brands.slug(name) };
-      await generateFor(b.key, { brand: b.brand, at: null });
+      await generateFor(kind && BOX_KINDS[kind] && kind !== "shoe" ? `${b.key}--${kind}` : b.key, { brand: b.brand, at: null });
     }
     await new Promise((r) => searchSerial(r)); await new Promise((r) => genSerial(r));
     process.exit(0);

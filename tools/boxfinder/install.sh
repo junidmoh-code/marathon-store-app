@@ -8,6 +8,7 @@ APP="$HOME/.marathon-boxfinder/app"
 mkdir -p "$APP" "$HOME/.marathon-boxfinder/logs"
 cp "$HERE/boxfinder.mjs" "$HERE/engines.mjs" "$HERE/generator.mjs" "$HERE/package.json" "$APP/"
 cp "$HERE/../../functions/lib/box-brands.cjs" "$APP/box-brands.cjs"
+cp "$HERE/../../functions/lib/box-kinds.mjs" "$APP/box-kinds.mjs"
 (cd "$APP" && npm install --omit=dev --silent --no-audit --no-fund)
 PLIST="$HOME/Library/LaunchAgents/com.marathon.boxfinder.plist"
 NODE="$(command -v node)"

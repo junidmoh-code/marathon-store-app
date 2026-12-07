@@ -61,12 +61,39 @@ function boxView(e, from) {
   return { url: e.url, thumb: e.thumb || e.url, kind: e.kind || "photo", from, ...(e.sourceUrl ? { sourceUrl: e.sourceUrl } : {}), ...(e.model ? { model: e.model } : {}) };
 }
 
-/** The product: name, brand, style code. */
+// The box kinds (S38-BOXFIX, Junid 7 Dec 2026): ONE helper, shared with the app (lib/box-kinds.mjs, ESM).
+let kindsMod = null;
+const boxKinds = () => (kindsMod || (kindsMod = import("../lib/box-kinds.mjs")));
+
+/** A perfume's own box is its fragrance's ("Dior Sauvage EDP 100ml" → sauvage). → { model, label } | null. Pure. */
+function fragranceOf(brandKey, name) {
+  const aliases = brands._internals.ALIASES.filter(([, k]) => k === brandKey).map(([a]) => a);
+  let n = brands._internals.norm(name);
+  for (const a of aliases) n = n.split(a).join(" ");
+  const words = n.replace(/\b(eau de (parfum|toilette|cologne)|edp|edt|parfum|perfume|cologne|fragrance|for (men|women|him|her)|men|women|unisex|intense|spray|tester|\d+ ?ml|ml|oz)\b/g, " ")
+    .replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w.length > 1).slice(0, 3);
+  const model = brands.slug(words.join(" ")).slice(0, 30);
+  if (!model) return null;
+  return { model, label: words.map((w) => w[0].toUpperCase() + w.slice(1)).join(" ") };
+}
+
+/**
+ * The product: name, brand, style code — and THE BOX KIND (shoe, watch, glasses, perfume, …; null for clothing).
+ * key is the BOX key: the brand key for a shoe (exactly as before), "{brand}--{kind}" otherwise; brandKey the brand's.
+ */
 async function productOf(db, pid) {
   // styleCodeNormalised (the app's canonical form) first, so "CT8527-016" and "CT8527016" share one slot.
-  const [name, field, code, norm] = await Promise.all(["name", "brand", "styleCode", "styleCodeNormalised"].map((f) => db.ref(`products/${pid}/${f}`).once("value").then((s) => s.val())));
+  const fields = ["name", "brand", "styleCode", "styleCodeNormalised", "categoryKey", "category", "subcategory"];
+  const [name, field, code, norm, categoryKey, category, subcategory] = await Promise.all(fields.map((f) => db.ref(`products/${pid}/${f}`).once("value").then((s) => s.val())));
   const b = brands.brandOf(name, field);
-  return b ? { ...b, name: name || "", styleCode: norm || code || null, model: modelOf(b.key, name) } : null;
+  if (!b) return null;
+  const kinds = await boxKinds();
+  // A product with no category at all is a shoe here (Find box was shoes-only before; that never changes).
+  const noCategory = !categoryKey && !category && !subcategory;
+  const boxKind = noCategory ? (kinds.boxKindOf({ name }) || "shoe") : kinds.boxKindOf({ categoryKey, category, subcategory, name });
+  const kind = boxKind || "shoe"; // clothing: the card shows no buttons; a direct call still answers as before
+  const model = kind === "shoe" ? modelOf(b.key, name) : kind === "perfume" ? fragranceOf(b.key, name) : null;
+  return { ...b, brandKey: b.key, key: kinds.boxKeyOf(b.key, kind), boxKind: kind, boxLabel: kinds.boxLabel(kind), name: name || "", styleCode: norm || code || null, model };
 }
 
 /**
@@ -120,7 +147,9 @@ async function rememberFor(db, pid, product, entry) {
 
 /** Ask the Mac mini to draw this brand's box (the free generator). Once per brand while one is waiting. */
 async function queueGenerate(db, p, uid, nowMs) {
-  await db.ref(`${LIB}/genQueue/${p.key}`).transaction((cur) => (cur && nowMs - (Number(cur.at) || 0) < 120_000 ? undefined : { brand: p.brand, at: nowMs, by: uid || null }));
+  // The box kind goes with it (a watch box is drawn, not a shoebox); a shoe's entry is exactly as before.
+  const kindPart = p.boxKind && p.boxKind !== "shoe" ? { boxKind: p.boxKind, known: p.known !== false, ...(p.model ? { modelLabel: p.model.label } : {}) } : {};
+  await db.ref(`${LIB}/genQueue/${p.key}`).transaction((cur) => (cur && nowMs - (Number(cur.at) || 0) < 120_000 ? undefined : { brand: p.brand, at: nowMs, by: uid || null, ...kindPart }));
 }
 
-module.exports = { LIB, MODELS, PID_RE, modelOf, styleKey, modelPath, usable, replaces, boxView, productOf, resolve, put, rememberFor, queueGenerate };
+module.exports = { LIB, MODELS, PID_RE, modelOf, fragranceOf, boxKinds, styleKey, modelPath, usable, replaces, boxView, productOf, resolve, put, rememberFor, queueGenerate };
