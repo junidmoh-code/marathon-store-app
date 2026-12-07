@@ -47,7 +47,7 @@
 //
 // See docs/CARD-RECON.md ("The email poller") for setup, and
 // scripts/cardrecon/install-card-recon-poller.sh for the launchd agent.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -56,7 +56,7 @@ import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import { deliverNotices } from "./noticeCore.mjs";
-import { drainVerdictEmails, parseVerdictMode, verdictSenderOk, EFT_VERDICT_FROM_MAILBOX } from "./verdictMailCore.mjs";
+import { drainVerdictEmails, parseVerdictMode, verdictSenderOk, EFT_VERDICT_FROM_MAILBOX, VERDICT_MAIL_PATH, OUTBOX_FILE, outboxAdd, outboxRemove, confirmerRecord } from "./verdictMailCore.mjs";
 import {
   guideReplyEligibility, drainGuideReplies, guideClaimPath, guideClaimStep, guideCountPath, guideCountStep,
   parseGuideReplySwitch, parseNeverList, GUIDE_REPLY_NEVER_ENV_VAR,
@@ -252,7 +252,7 @@ function config() {
     eftAccounts: parseAccountPolicies(env.EFT_ALLOWED_ACCOUNTS),
     eftAccountProblems: accountPolicyProblems(env.EFT_ALLOWED_ACCOUNTS),
     eftAccountsConfigured: !!String(env.EFT_ALLOWED_ACCOUNTS ?? "").trim(),
-    // Junid's verdict emails: "all" (default) or "rejected" — verdictMailCore.
+    // Junid's verdict emails: every verdict, always (his rule, 7 Dec 2026) — verdictMailCore.
     verdictMode: parseVerdictMode(env.EFT_VERDICT_EMAILS),
     // Junid, 25 Oct 2026: the guide reply to a customer who emailed their own
     // proof — "on" (default) or "off"; plus addresses never replied to.
@@ -618,6 +618,7 @@ async function run() {
   // ── JUNID'S EFT VERDICT EMAILS — the recycler reports' path: Gmail SMTP as
   // the card-recon mailbox, to the fixed inbox in verdictMailCore.mjs. The
   // transport connects only when a verdict is sent. A dry run sends nothing.
+  cfgDryRun = !!cfg.dryRun;
   if (!cfg.dryRun && !verdictSenderOk(cfg.user)) {
     console.warn(`⚠ EFT verdict emails are OFF this tick: the mailbox is ${cfg.user}, not ${EFT_VERDICT_FROM_MAILBOX}`);
   } else if (!cfg.dryRun) {
@@ -636,6 +637,7 @@ async function run() {
     guideReplyOn = cfg.guideReply.on;
     guideNever = cfg.guideReplyNever;
     guideDb = db;
+    verdictDb = db;
   }
   // Which immediacy rule decides, said every tick (date-phased, Junid 27 Oct 2026).
   console.log(`· EFT: a payment the bank dates before ${IMMEDIATE_NOT_REQUIRED_FROM} must be immediate; from ${IMMEDIATE_NOT_REQUIRED_FROM} immediate or regular`);
@@ -1240,11 +1242,44 @@ const MAX_EFT_PDFS = 8;
 // lost: the record is the truth and stands regardless.
 let verdictSend = null;
 let verdictFrom = null;
-let verdictMode = "off";
+let verdictMode = "all";
+let verdictDb = null;
 const verdictQueue = [];
 
 function emailVerdict(record, poolKey) {
   if (verdictSend) verdictQueue.push({ record, poolKey });
+  // THE OUTBOX (Junid, 7 Dec 2026): kept on disk until its email went out, sender or not, so the next tick sends it
+  // and the watchdog sees it. Isolated: nothing here may throw into the pool write path.
+  try {
+    if (!cfgDryRun && confirmerRecord(record)) saveOutbox(outboxAdd(loadOutbox(), { poolKey, record, at: Date.now() }));
+  } catch (err) {
+    console.warn(`  ⚠ EFT verdict outbox not written (${err?.message || err}) — this one is emailed this tick only`);
+  }
+}
+const OUTBOX_PATH = join(REPO, "logs", OUTBOX_FILE);
+let cfgDryRun = false;
+function loadOutbox() {
+  let text;
+  try { text = readFileSync(OUTBOX_PATH, "utf8"); } catch (err) {
+    if (err?.code === "ENOENT") return []; // none yet
+    throw err; // unreadable: never treated as empty (CodeRabbit on #1135), so nothing in it is overwritten
+  }
+  try {
+    const l = JSON.parse(text);
+    if (Array.isArray(l)) return l;
+    throw new Error("not a list");
+  } catch (err) {
+    // Never overwritten blind (review of #1135): kept aside for a person, and said.
+    const aside = `${OUTBOX_PATH}.corrupt-${Date.now()}`;
+    try { renameSync(OUTBOX_PATH, aside); } catch { /* the next save replaces it */ }
+    console.warn(`  ⚠ EFT verdict outbox unreadable (${err?.message || err}) — kept as ${aside}; its verdicts are in the pool for the catch-up`);
+    return [];
+  }
+}
+function saveOutbox(list) {
+  const tmp = `${OUTBOX_PATH}.tmp`;
+  writeFileSync(tmp, JSON.stringify(list), { mode: 0o600 });
+  renameSync(tmp, OUTBOX_PATH);
 }
 
 // ── THE CUSTOMER GUIDE REPLY (Junid, 25 Oct 2026) ───────────────────────────
@@ -1307,12 +1342,26 @@ async function sendVerdicts() {
 }
 
 async function sendVerdictEmails() {
-  if (!verdictSend || !verdictQueue.length) return;
-  const out = await drainVerdictEmails({ queue: verdictQueue.splice(0), mode: verdictMode, send: verdictSend, from: verdictFrom });
-  // The log names the verdict and the check, never the amount.
-  for (const m of out.sent) console.log(`  · EFT verdict email sent to Junid: ${m.verdict}${m.check ? ` (${m.check})` : ""}`);
-  if (out.rolledUp) console.log(`  · EFT verdict email sent to Junid: ${out.rolledUp} more unknown-bank / forgery verdict(s) in one roll-up`);
-  if (out.error) console.warn(`  ⚠ EFT verdict email NOT sent (${out.error}) — ${out.unsent} email(s) this tick dropped; the pool records stand, only the emails are lost`);
+  // Isolated: a failure here never fails the tick (the records stand).
+  if (!verdictSend) { verdictQueue.splice(0); return; }
+  const mark = async ({ poolKey, verdict, subject }) => {
+    if (verdictDb && poolKey) await verdictDb.ref(`${VERDICT_MAIL_PATH}/${poolKey}`).set({ at: serverNowMs(), verdict, subject: String(subject || "").slice(0, 200) });
+  };
+  try {
+    // Everything still in the outbox (this tick's verdicts and any a failed send or a crash left), else this tick's queue.
+    const outbox = loadOutbox();
+    const queued = verdictQueue.splice(0);
+    const queue = outbox.length ? outbox.map((x) => ({ record: x.record, poolKey: x.poolKey })) : queued;
+    for (const q of queued) if (!queue.some((x) => x.poolKey === q.poolKey)) queue.push(q);
+    if (!queue.length) return;
+    const out = await drainVerdictEmails({ queue, mode: verdictMode, send: verdictSend, from: verdictFrom, onSent: mark });
+    try { saveOutbox(outboxRemove(loadOutbox(), out.sent.map((m) => m.poolKey))); } catch (err) { console.warn(`  ⚠ EFT verdict outbox not updated (${err?.message || err}) — sent ones may go twice`); }
+    // The log names the verdict and the check, never the amount.
+    for (const m of out.sent) console.log(`  · EFT verdict email sent to Junid: ${m.verdict}${m.check ? ` (${m.check})` : ""}`);
+    if (out.error) console.warn(`  ⚠ EFT verdict email NOT sent (${out.error}) — ${out.unsent} email(s) stay in the outbox for the next tick`);
+  } catch (err) {
+    console.warn(`  ⚠ EFT verdict emails failed this tick (${err?.message || err}) — the outbox keeps them for the next tick`);
+  }
 }
 
 async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, uidValidity, size }) {
