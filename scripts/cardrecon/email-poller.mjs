@@ -1259,7 +1259,19 @@ function emailVerdict(record, poolKey) {
 const OUTBOX_PATH = join(REPO, "logs", OUTBOX_FILE);
 let cfgDryRun = false;
 function loadOutbox() {
-  try { return JSON.parse(readFileSync(OUTBOX_PATH, "utf8")); } catch { return []; }
+  let text;
+  try { text = readFileSync(OUTBOX_PATH, "utf8"); } catch { return []; } // none yet
+  try {
+    const l = JSON.parse(text);
+    if (Array.isArray(l)) return l;
+    throw new Error("not a list");
+  } catch (err) {
+    // Never overwritten blind (review of #1135): kept aside for a person, and said.
+    const aside = `${OUTBOX_PATH}.corrupt-${Date.now()}`;
+    try { renameSync(OUTBOX_PATH, aside); } catch { /* the next save replaces it */ }
+    console.warn(`  ⚠ EFT verdict outbox unreadable (${err?.message || err}) — kept as ${aside}; its verdicts are in the pool for the catch-up`);
+    return [];
+  }
 }
 function saveOutbox(list) {
   const tmp = `${OUTBOX_PATH}.tmp`;

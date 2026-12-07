@@ -38,9 +38,12 @@ const db = admin.database();
 try {
   const until = Date.now();
   const pool = (await db.ref("eft_pool").orderByChild("at").startAt(since).once("value")).val() || {};
+  // Anything still in the poller's outbox is about to be emailed on its own: not listed (review of #1135).
+  let pending = new Set();
+  try { pending = new Set(JSON.parse(readFileSync(path.join(val("logs") || path.join(REPO, "logs"), "eft-verdict-outbox.json"), "utf8")).map((x) => x.poolKey)); } catch { /* none */ }
   const rows = [];
   for (const [key, rec] of Object.entries(pool)) {
-    if (!confirmerRecord(rec) || Number(rec.at) > until) continue;
+    if (!confirmerRecord(rec) || Number(rec.at) > until || pending.has(key)) continue;
     const mark = (await db.ref(`${VERDICT_MAIL_PATH}/${key}`).once("value")).val();
     if (!mark) rows.push([key, rec]);
   }

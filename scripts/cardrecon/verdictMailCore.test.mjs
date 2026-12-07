@@ -298,3 +298,16 @@ describe("the poller emails only after a pool record is written", () => {
     expect(src).toMatch(/if \(!cfg\.dryRun\) \{\n\s+const transport = nodemailer\.createTransport[\s\S]{0,400}verdictSend = /);
   });
 });
+
+describe("the outbox in the poller (Junid, 7 Dec 2026)", () => {
+  const src = readFileSync(resolve(HERE, "email-poller.mjs"), "utf8");
+  it("an unreadable outbox is kept aside and said, never overwritten blind", () => {
+    expect(src).toMatch(/renameSync\(OUTBOX_PATH, aside\)/);
+    expect(src).toMatch(/EFT verdict outbox unreadable/);
+  });
+  it("written atomically, owner only; sent ones removed only after the send", () => {
+    expect(src).toMatch(/writeFileSync\(tmp, JSON\.stringify\(list\), \{ mode: 0o600 \}\);\n\s+renameSync\(tmp, OUTBOX_PATH\);/);
+    const send = src.indexOf("await drainVerdictEmails({ queue, mode: verdictMode");
+    expect(src.indexOf("saveOutbox(outboxRemove(loadOutbox(), out.sent.map((m) => m.poolKey)))")).toBeGreaterThan(send);
+  });
+});

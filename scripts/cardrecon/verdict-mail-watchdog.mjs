@@ -47,6 +47,9 @@ async function main() {
   let state = {};
   try { state = JSON.parse(fs.readFileSync(STATE, "utf8")); } catch { /* first run */ }
   const text = problems.join("; ");
+  // What the alert is ABOUT (the oldest waiting verdict, a stopped poller), not its changing counts: repeated at most every 3 h.
+  const oldest = outbox.length ? outbox.reduce((a, b) => (Number(a.at) <= Number(b.at) ? a : b)).poolKey : "";
+  const about = problems.map((p) => (p.includes("NO verdict email") ? `late:${oldest}` : "poller")).join("|");
   const stamp = new Date(now).toISOString();
   if (!problems.length) {
     console.log(`${stamp} eft verdict watchdog: OK (${outbox.length} waiting, none late)`);
@@ -58,12 +61,12 @@ async function main() {
     return;
   }
   console.log(`${stamp} eft verdict watchdog: ALERT ${text}`);
-  const repeat = state.alert !== text || now - Number(state.toldAt || 0) >= REPEAT_MS;
+  const repeat = state.about !== about || now - Number(state.toldAt || 0) >= REPEAT_MS;
   if (dry || !repeat) return;
   const line = `${new Date(now).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg" })}: ${text}. Check ${path.join(APP, "logs", "card-recon-poll.log")}.`;
   try { writeAtomic(STATUS, withAlert(fs.readFileSync(STATUS, "utf8"), line)); } catch (err) { console.warn(`status file not written (${err.message})`); }
   try { fs.writeFileSync(path.join(BRAIN, "reports", `ALERT-eft-verdict-emails-${now}.txt`), `${line}\n`); } catch { /* the status line is the alert */ }
-  fs.writeFileSync(STATE, JSON.stringify({ alert: text, toldAt: now, at: now }));
+  fs.writeFileSync(STATE, JSON.stringify({ alert: text, about, toldAt: now, at: now }));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
