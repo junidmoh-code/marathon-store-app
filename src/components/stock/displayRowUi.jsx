@@ -46,7 +46,7 @@ export function Photo({ url, size = 54 }) {
  * touches a size. That is the whole contract, and it is a component rather than
  * three copies for exactly that reason.
  */
-export function SizePicker({ sizes = [], onPick, onCancel, title, note, confirmLabel = "Confirm", busy = false }) {
+export function SizePicker({ sizes = [], onPick, onCancel, title, note, confirmLabel = "Confirm", busy = false, altLabel = null, onAltPick = null }) {
   const [picked, setPicked] = useState(null);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -73,13 +73,19 @@ export function SizePicker({ sizes = [], onPick, onCancel, title, note, confirmL
           This product has no sizes on record — fix the product first. Nothing here will invent one.
         </div>
       )}
-      <div style={{ display: "flex", gap: 7 }}>
+      <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
         <button type="button" disabled={!picked || busy} onClick={() => picked && onPick(picked)}
           style={{ ...bGray, borderColor: picked ? GREEN : "rgba(255,255,255,.14)",
                    color: picked ? GREEN : GRAY, opacity: busy ? 0.5 : 1,
                    cursor: picked && !busy ? "pointer" : "not-allowed" }}>
           {busy ? "Saving…" : picked ? `${confirmLabel} — size ${formatSize(picked)}` : "Pick a size"}
         </button>
+        {altLabel && onAltPick && picked && (
+          <button type="button" disabled={busy} onClick={() => onAltPick(picked)}
+            style={{ ...bGray, borderColor: BLUE, color: BLUE_L, opacity: busy ? 0.5 : 1, cursor: busy ? "not-allowed" : "pointer" }}>
+            {altLabel}
+          </button>
+        )}
         <button type="button" onClick={onCancel} disabled={busy} style={bGray}>Cancel</button>
       </div>
     </div>

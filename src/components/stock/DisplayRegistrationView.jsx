@@ -52,7 +52,7 @@
 // comes from a human tapping it, and the picker opens with nothing chosen.
 // Pinned by displaySizeNeverPreselected.test.js.
 
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   unregisteredAcrossHubs, hubForSize, filterCandidates, registeredDisplays, rowSizeText, openRowIndex,
 } from "./displayRowCore";
@@ -75,6 +75,7 @@ import { formatSize } from "../../utils/sizeLabel";
 import { SizePicker, HistoryToggle } from "./displayRowUi";
 import { FONT } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+import { startLabelPrint } from "./productLabel";
 
 // THE WALLS COME FROM THE NETWORK REGISTRY: every shop — Marathon PE, Trophy,
 // Marathon Pine and Concrete on the seed (Junid, 7 Nov 2026). A wall's hubs
@@ -194,6 +195,14 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
   const [storeMenu, setStoreMenu] = useState(false);
   const [reqOpen, setReqOpen] = useState(false);     // Requested bar — closed by default
   const [dupOpen, setDupOpen] = useState(false);     // duplicates bar — closed by default
+  const [toast, setToast] = useState(null);           // print result, bottom of the screen
+  const toastTimer = useRef(null);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+  const flash = (tone, text) => {
+    clearTimeout(toastTimer.current);
+    setToast({ tone, text });
+    toastTimer.current = setTimeout(() => setToast(null), 3500);
+  };
   // What a tap has just done, per `${store}::${productId}`, so the row changes
   // AT ONCE rather than when /orders comes round: { orderId, hub, at } for a
   // request raised, or { noStock: true } for a shoe no hub can give out.
@@ -375,7 +384,38 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
     setNote(res.ok
       ? { tone: "ok", text: `${candidate.productName} · size ${formatSize(size)} is on ${labelFor(store)}'s record. No stock moved.` }
       : { tone: "err", text: res.message });
+    return !!res.ok;
   };
+
+  // ── LABEL PRINT IN THE DISPLAY CHECK (Junid, 8 Dec 2026) ─────────────────
+  // The Print Labels label (name · price · barcode) through the same printer
+  // path. Fire-and-forget: the printer is opened inside the tap (Bluetooth
+  // needs the gesture), the record write never waits for it, and a print
+  // failure only shows a toast — it never undoes a confirm.
+  const firePrint = (print, product) => {
+    print(product).then(
+      (res) => flash("ok", res.unconfirmed
+        ? `Label sent to ${res.routeLabel || "the printer"} · ${product.name}`
+        : `Label printed · ${product.name}`),
+      (e) => flash("err", `Label did not print: ${String(e?.message || e)}`),
+    );
+  };
+  const printNow = (product) => { setActing(null); firePrint(startLabelPrint(), product); };
+  const confirmAndPrint = (candidate, size, existingRow = null) => {
+    const print = startLabelPrint();          // inside the tap; does not delay the write
+    const product = candidate.product;
+    onWall(candidate, size, existingRow).then((ok) => { if (ok && product) firePrint(print, product); });
+  };
+  // A plain function, not a component: a component declared in render would
+  // remount on every stream update and lose the picked size.
+  const printPicker = (product, productId) => (
+    <SizePicker sizes={sizesOf(product)} busy={busy === productId}
+                title="Which size is on the wall?"
+                note="Confirm the size, then the label prints. Nothing is recorded."
+                confirmLabel="Print label"
+                onPick={() => printNow(product)}
+                onCancel={() => setActing(null)} />
+  );
 
   const notOnWall = async (candidate) => {
     // The button is disabled when this is false; the handler refuses as well,
@@ -436,8 +476,12 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
                           title="Which size is actually on the wall?"
                           note={`The record says ${g.rows.map((r) => formatSize(rowSizeText(r))).join(", ")}. Picking replaces it. No stock moves.`}
                           confirmLabel="Register"
+                          altLabel={g.product ? "Confirm + print label" : null}
+                          onAltPick={(sz) => confirmAndPrint({ productId: g.productId, productName: g.productName, product: g.product, sizes: [] }, sz, g.rows[0])}
                           onPick={(sz) => onWall({ productId: g.productId, productName: g.productName, product: g.product, sizes: [] }, sz, g.rows[0])}
                           onCancel={() => setActing(null)} />
+            ) : acting === `print-${g.productId}` && g.product ? (
+              printPicker(g.product, g.productId)
             ) : (
               <div style={sheet.row}>
                 <button style={sheet.btn()} disabled={!!busy} onClick={() => setActing(`fix-${g.productId}`)}>Different size</button>
@@ -447,6 +491,8 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
                     {g.rows.length > 1 ? `Not there — size ${formatSize(rowSizeText(r))}` : "Not on the wall any more"}
                   </button>
                 ))}
+                <button style={sheet.btn()} disabled={!!busy || !g.product}
+                        onClick={() => setActing(`print-${g.productId}`)}>Print label</button>
                 <HistoryToggle row={g.rows[0]} />
               </div>
             )}
@@ -535,8 +581,12 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
                           title="Which size is on the wall?"
                           note="Nothing is chosen for you — pick the size you are looking at. No stock moves."
                           confirmLabel="Register"
+                          altLabel={c.product ? "Confirm + print label" : null}
+                          onAltPick={(sz) => confirmAndPrint(c, sz)}
                           onPick={(sz) => onWall(c, sz)}
                           onCancel={() => setActing(null)} />
+            ) : acting === `print-${c.productId}` && c.product ? (
+              printPicker(c.product, c.productId)
             ) : (
               <div style={sheet.row}>
                 <button style={sheet.btn("primary")} disabled={!!busy} onClick={() => setActing(c.productId)}>On the wall</button>
@@ -545,6 +595,8 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
                           ? `Switch to ${labelFor(store)} on that device to request for this wall.`
                           : `Display requests are not switched on for ${labelFor(store)}.`}
                         onClick={() => notOnWall(c)}>Not on the wall</button>
+                <button style={sheet.btn()} disabled={!!busy || !c.product}
+                        onClick={() => setActing(`print-${c.productId}`)}>Print label</button>
               </div>
             )}
           </div>
@@ -580,6 +632,16 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
         <div style={{ ...sheet.meta, marginTop: 8 }}>Keep the true size, close the rest.</div>
       )}
       {ready && dupOpen && duplicates.map(recordCard)}
+
+      {toast && (
+        <div role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)",
+                                    bottom: "calc(18px + env(safe-area-inset-bottom, 0px))", zIndex: 50,
+                                    padding: "9px 14px", borderRadius: 11, fontSize: 13, maxWidth: "88vw",
+                                    background: toast.tone === "err" ? "#2a1414" : "#10241a",
+                                    color: toast.tone === "err" ? BAD : GOOD, border: LINE }}>
+          {toast.text}
+        </div>
+      )}
 
       {!isAdmin && <div style={{ ...sheet.empty, paddingTop: 24 }}>Registering is admin-only.</div>}
     </div>

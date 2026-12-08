@@ -29,6 +29,9 @@ vi.mock("./displayRowStore", () => ({
   registerDisplayRow: (...a) => registerDisplayRow(...a),
   closeDisplayRow: (...a) => closeDisplayRow(...a),
 }));
+const printFn = vi.fn(async () => ({ ok: true }));
+const startLabelPrint = vi.fn(() => printFn);
+vi.mock("./productLabel", () => ({ startLabelPrint: (...a) => startLabelPrint(...a) }));
 vi.mock("./displayRequestStore", () => ({ raiseDisplayRequest: (...a) => raiseDisplayRequest(...a) }));
 vi.mock("./useStock", () => ({
   useDisplayRowsState: () => ({ value: ROWS, settled: true, error: false }),
@@ -312,5 +315,43 @@ describe("the design constraints the owner set", () => {
     const s = src();
     expect(s).not.toMatch(/AssistantLabelFinder|TongueLabelReader|barcodeListener/);
     expect(s).not.toMatch(/brandsOf/);
+  });
+});
+
+describe("print label in the display check (8 Dec 2026)", () => {
+  const sizeBtn = (t, label) => t.root.findAll((n) => n.type === "button").find((b) => instText(b).trim() === label);
+  beforeEach(() => { printFn.mockClear(); startLabelPrint.mockClear(); printFn.mockImplementation(async () => ({ ok: true })); });
+
+  it("Print label confirms the size, then prints — nothing is recorded", async () => {
+    const t = render();
+    act(() => { btn(t, "Print label").props.onClick(); });
+    act(() => { sizeBtn(t, "6").props.onClick(); });
+    await act(async () => { btn(t, "Print label — size 6").props.onClick(); });
+    expect(startLabelPrint).toHaveBeenCalledTimes(1);
+    expect(printFn).toHaveBeenCalledTimes(1);
+    expect(registerDisplayRow).not.toHaveBeenCalled();
+    expect(text(t)).toMatch(/Label printed/);
+  });
+
+  it("Confirm + print label records the size, then prints; a failed print does not undo it", async () => {
+    printFn.mockImplementation(async () => { throw new Error("no printer"); });
+    const t = render();
+    act(() => { btn(t, "On the wall").props.onClick(); });
+    act(() => { sizeBtn(t, "6").props.onClick(); });
+    await act(async () => { btn(t, "Confirm + print label").props.onClick(); });
+    expect(registerDisplayRow).toHaveBeenCalledTimes(1);
+    expect(printFn).toHaveBeenCalledTimes(1);
+    const s = text(t);
+    expect(s).toMatch(/is on Marathon PE's record/);
+    expect(s).toMatch(/Label did not print: no printer/);
+  });
+
+  it("a failed record write prints nothing", async () => {
+    registerDisplayRow.mockImplementationOnce(async () => ({ ok: false, message: "refused" }));
+    const t = render();
+    act(() => { btn(t, "On the wall").props.onClick(); });
+    act(() => { sizeBtn(t, "6").props.onClick(); });
+    await act(async () => { btn(t, "Confirm + print label").props.onClick(); });
+    expect(printFn).not.toHaveBeenCalled();
   });
 });
