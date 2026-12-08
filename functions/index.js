@@ -7180,6 +7180,13 @@ exports.houseStyles = require("./houseStyles/houseStyles.js").houseStyles;
   exports.bfSaleExpire = bfs.bfSaleExpire;
 }
 
+// ── SPECIALS END WHEN NEW STOCK ARRIVES (Junid, S32, 8 Dec 2026) ─────────────
+// A supplier receipt into Central or a hub for a product on /specials puts it
+// back to its original price (special_end batch + /price_reverts log). See
+// functions/specialRevert/.
+//   firebase deploy --only functions:specialRevertOnReceipt
+exports.specialRevertOnReceipt = require("./specialRevert/specialRevert.js").specialRevertOnReceipt;
+
 // ── ALTERNATIVES: automatic enrichment + per-product profile (2026-10-09) ────
 // See alternativesProfile.js. Deploy by name:
 //   firebase deploy --only functions:alternativesProfile,functions:alternativesProfileFromAttributes,functions:alternativesEnrichSweep

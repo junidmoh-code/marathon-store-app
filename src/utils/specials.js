@@ -14,6 +14,8 @@
 //     wasPrice,                // pre-special retailPrice, rands — null if the
 //                              //   product had no retail price (flagged in the
 //                              //   preview); restored verbatim at end
+//     originalPrice,           // = wasPrice, the name the server revert reads (S32)
+//     specialSetAt,            // epoch ms the special started (S32)
 //     startedAt, startedBy, startedByEmail,
 //     plannedEndAt,            // ISO date or null — ADVISORY ONLY, see below
 //     batchId,                 // the special_start batch that created this
@@ -25,7 +27,12 @@
 // Consumers: sort by startedAt desc; render price and wasPrice as rands;
 // treat unknown extra fields as ignorable.
 //
-// ── HOW A SPECIAL ENDS: EXPLICIT REMOVAL ONLY ────────────────────────────────
+// ── HOW A SPECIAL ENDS ───────────────────────────────────────────────────────
+// AUTOMATICALLY when new stock arrives (Junid, S32, 8 Dec 2026): a supplier
+// receipt into Central or a hub ends the special at originalPrice — Cloud
+// Function specialRevertOnReceipt (functions/specialRevert/), same special_end
+// batch the card writes, logged at /price_reverts. Otherwise by hand:
+// ── EXPLICIT REMOVAL ─────────────────────────────────────────────────────────
 // Ending a special WRITES money state (retailPrice = wasPrice), and a write
 // needs an actor and an audit line. An enforced end DATE would need either a
 // Cloud Function (out of scope for this batch — functions changes are a
@@ -91,6 +98,7 @@ export function buildSpecialStartPlan({ products = [], specials = {}, selectedId
     const entry = {
       name: p.name || "", photoUrl: p.photoUrl || "",
       price: sale, wasPrice: cur,
+      originalPrice: cur, specialSetAt: Number.isFinite(Date.parse(startedAt)) ? Date.parse(startedAt) : null,
       startedAt, startedBy, startedByEmail,
       plannedEndAt: plannedEndAt || null,
       batchId: null, // stamped by the store once the batchId is minted
