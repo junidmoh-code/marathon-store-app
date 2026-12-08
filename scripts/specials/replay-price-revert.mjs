@@ -8,15 +8,23 @@
 import { db } from "./_db.mjs";
 import { createRequire } from "module";
 const require = createRequire(import.meta.url);
-const { buildRestoreBatch } = require("../../functions/specialRevert/priceBatch.generated.cjs");
+const { buildRestoreBatch, computeRestoreDrift } = require("../../functions/specialRevert/priceBatch.generated.cjs");
 const { batchIdFor } = require("../../functions/specialRevert/revertCore.cjs");
 
 const runId = process.argv[2]; const apply = process.argv.includes("--apply");
 const run = runId && (await db.ref(`price_reverts/${runId}`).get()).val();
 if (!run || !run.batchId) { console.error(`no applied run ${runId}`); process.exit(1); }
+if (run.kind === "auto") { console.error("an automatic revert is a special_end batch: put the product back on special on the Specials card instead"); process.exit(1); }
 const record = (await db.ref(`price_history/${run.batchId}`).get()).val();
 const currentById = {};
 for (const pid of Object.keys(record.lines || {})) currentById[pid] = (await db.ref(`products/${pid}`).get()).val() || {};
+// Never force an old price over a product repriced (or put on special) since.
+const drift = computeRestoreDrift(record, currentById);
+const drifted = Array.isArray(drift) ? drift : Object.keys(drift || {});
+if (drifted.length) { console.error("refused — changed since the revert:", JSON.stringify(drift)); process.exit(1); }
+for (const pid of Object.keys(record.lines || {})) {
+  if ((await db.ref(`specials/${pid}`).get()).val()) { console.error(`refused — ${pid} is on special now`); process.exit(1); }
+}
 const atMs = Date.now();
 const built = buildRestoreBatch({ record, batchId: run.batchId, restoreBatchId: batchIdFor(atMs, "undo"), at: new Date(atMs).toISOString(), atMs, byEmail: `replay of ${runId}`, currentById });
 const extra = {};

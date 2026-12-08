@@ -26,7 +26,16 @@ function fakeDb(seed) {
         once: async () => ({ val: () => get(p) }),
         set: async (v) => { writes.push([p, v]); set(p, v); },
         update: async (u) => { writes.push(["update", u]); for (const [k, v] of Object.entries(u)) set(p ? `${p}/${k}` : k, v); },
-        transaction: async (fn) => { const nv = fn(get(p)); if (nv === undefined) return { committed: false }; set(p, nv); return { committed: true }; },
+        // Admin SDK shape: the first run may see a NULL guess; if the guess was
+        // wrong the server re-runs with the real value. Abort = undefined.
+        transaction: async (fn) => {
+          const real = get(p);
+          let nv = fn(null);
+          if (real !== null) nv = fn(real);
+          if (nv === undefined) return { committed: false };
+          set(p, nv); return { committed: true };
+        },
+        remove: async () => { writes.push([p, null]); set(p, null); },
       };
     },
   };
@@ -108,4 +117,47 @@ test("isSupplierReceipt: hubs and Central only, intake reasons only", () => {
   assert.equal(isSupplierReceipt({ ...RECEIPT, from: "hub1" }, loc), false);
   assert.equal(isSupplierReceipt({ ...RECEIPT, reason: "layby cancel" }, loc), false);
   assert.equal(isSupplierReceipt({ ...RECEIPT, reason: "merge" }, loc), false);
+});
+
+test("a receipt booked BEFORE the special was set does not end it", async () => {
+  const db = fakeDb(seed());
+  const r = await handleMovement(db, "mv5", { ...RECEIPT, ts: new Date(ENTRY.specialSetAt - 1000).toISOString() }, { registry: REG });
+  assert.equal(r.skip, "receipt_before_special");
+  assert.equal(db.root.products.p1.retailPrice, 450);
+  assert.ok(db.root.specials.p1);
+});
+
+test("a live price that is no longer the special price is not overwritten", async () => {
+  const s = seed(); s.products.p1.retailPrice = 600;
+  const db = fakeDb(s);
+  const r = await handleMovement(db, "mv6", RECEIPT, { registry: REG });
+  assert.equal(r.skip, "price_changed_since_special");
+  assert.equal(db.root.products.p1.retailPrice, 600);
+  assert.ok(db.root.specials.p1);
+});
+
+test("Set Quantity → Received with a note counts as new stock", async () => {
+  const db = fakeDb(seed());
+  const r = await handleMovement(db, "mv7", { ...RECEIPT, reason: "received — supplier invoice 123" }, { registry: REG, nowMs: 1796700000000 });
+  assert.equal(r.reverted, true);
+});
+
+test("two receipts at once revert once (claim marker)", async () => {
+  const db = fakeDb(seed());
+  const [a, b] = await Promise.all([
+    handleMovement(db, "mvA", RECEIPT, { registry: REG, nowMs: 1796700000000 }),
+    handleMovement(db, "mvB", { ...RECEIPT, size: "9" }, { registry: REG, nowMs: 1796700000001 }),
+  ]);
+  assert.equal([a, b].filter((x) => x.reverted).length, 1);
+  assert.equal(Object.keys(db.root.price_history).length, 1);
+});
+
+test("a failed write after the claim leaves the special intact and releases the claim", async () => {
+  const db = fakeDb(seed());
+  const realRef = db.ref.bind(db);
+  db.ref = (p = "") => (p === "" ? { ...realRef(p), update: async () => { throw new Error("boom"); } } : realRef(p));
+  await assert.rejects(handleMovement(db, "mv8", RECEIPT, { registry: REG, nowMs: 1796700000000 }), /boom/);
+  assert.ok(db.root.specials.p1, "special still there");
+  assert.equal(db.root.products.p1.retailPrice, 450);
+  assert.equal(Object.keys(db.root.price_reverts?.claims || {}).length, 0, "claim released");
 });

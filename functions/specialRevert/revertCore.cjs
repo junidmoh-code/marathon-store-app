@@ -20,6 +20,14 @@ function originalOf(entry) {
   return asStoredPrice(entry.originalPrice) ?? asStoredPrice(entry.wasPrice);
 }
 
+/** Epoch ms the special was set: specialSetAt, else startedAt (ISO). Null if neither. */
+function specialSetAtOf(entry) {
+  const n = Number(entry && entry.specialSetAt);
+  if (Number.isFinite(n) && n > 0) return n;
+  const t = Date.parse((entry && entry.startedAt) || "");
+  return Number.isFinite(t) ? t : null;
+}
+
 /** Key-safe, chronological batch id — same shape as the app's mintBatchId. */
 function batchIdFor(atMs, salt) {
   const suffix = String(salt || "").replace(/[^A-Za-z0-9]/g, "").slice(-6).toLowerCase() || "auto";
@@ -34,6 +42,11 @@ function buildAutoRevert({ pid, entry, currentRetail, movementId, movement, atMs
   const original = originalOf(entry);
   if (!entry) return { skip: "not_on_special" };
   if (original === null) return { skip: "no_original_price" };
+  // The live price must still BE the special price (Fable review): the app's
+  // on-special guard is client-side and fails open, so a reprice that got past
+  // it must not be overwritten with the old original. Junid ends it by hand.
+  const special = asStoredPrice(entry.price);
+  if (special !== null && asStoredPrice(currentRetail) !== special) return { skip: "price_changed_since_special" };
   const at = new Date(atMs).toISOString();
   const batchId = batchIdFor(atMs, movementId);
   const from = asStoredPrice(currentRetail);
@@ -75,4 +88,4 @@ function buildManualRevertBatch({ rows, runId, atMs, byEmail = null }) {
   });
 }
 
-module.exports = { originalOf, batchIdFor, buildAutoRevert, buildManualRevertBatch };
+module.exports = { specialSetAtOf, originalOf, batchIdFor, buildAutoRevert, buildManualRevertBatch };
