@@ -33,7 +33,12 @@ function load() {
   } catch { return typeof queue === "undefined" ? [] : queue.slice(); }   // unreadable: memory is the copy
 }
 function save(list) {
-  try { storage()?.setItem(OUTBOX_KEY, JSON.stringify(list)); } catch { /* full or blocked: memory still holds it */ }
+  try {
+    const st = storage();
+    if (!st) return;
+    st.setItem(OUTBOX_KEY, JSON.stringify(list));
+    known = idsOf(list);
+  } catch { /* full or blocked: memory still holds it */ }
 }
 
 // MERGE, NEVER REPLACE (CodeRabbit #1140): the working list is what storage
@@ -41,14 +46,24 @@ function save(list) {
 // that fails, or another tab's save from an older list, can then never drop
 // an accepted tap or resend a finished one; a storage event re-merges and
 // writes back anything the other tab's save left out.
+//
+// WHO REMOVED IT (review of #1141): an id this tab holds that storage no
+// longer has is either NEW here (never stored — keep it) or was stored and then
+// removed by ANOTHER tab that sent it (drop it — never resurrect a sent entry).
+// `known` is the id set this tab last saw in storage, which tells the two apart.
 const done = new Set();
+let known = new Set();
+const idsOf = (list) => new Set(list.map((e) => e && e.id).filter(Boolean));
 function merged() {
-  const out = [];
-  const seen = new Set();
-  for (const e of [...load(), ...(queue || [])]) {
-    if (!e || !e.id || seen.has(e.id) || done.has(e.id)) continue;
-    seen.add(e.id); out.push(e);
+  const stored = load();
+  const storedIds = idsOf(stored);
+  const out = stored.filter((e) => e && e.id && !done.has(e.id));
+  for (const e of queue || []) {
+    if (!e || !e.id || storedIds.has(e.id) || known.has(e.id) || done.has(e.id)) continue;
+    out.push(e);                                  // local only: not yet stored
   }
+  known = storedIds;
+  for (const id of done) if (!storedIds.has(id)) done.delete(id);   // storage agrees: forget it
   return out;
 }
 
@@ -108,13 +123,35 @@ const withTimeout = (p, ms) => Promise.race([
   p, new Promise((_, rej) => setTimeout(() => rej(new Error("timed out")), ms)),
 ]);
 
+const mine = () => { const me = currentUid(); return queue.filter((e) => !e.uid || e.uid === me); };
+
 function schedule() {
-  if (timer || !queue.length) return;
+  // Only entries this account can send keep the retry timer alive.
+  if (timer || !mine().length) return;
   timer = setTimeout(() => { timer = null; kickOutbox(); }, RETRY_MS);
 }
 
 export async function kickOutbox() {
-  if (sending || !sender || !queue.length) { schedule(); return; }
+  if (sending || !sender || !mine().length) { schedule(); return; }
+  // ONE TAB SENDS AT A TIME (review of #1141): a Web Lock, where the browser
+  // has one, so two tabs coming back online never send the same entry.
+  const locks = globalThis.navigator?.locks;
+  if (locks?.request) {
+    sending = true;
+    try {
+      await locks.request("mc-display-outbox", { ifAvailable: true }, async (lock) => {
+        if (!lock) return;                        // another tab is sending; it will finish the list
+        sending = false;
+        await drain();
+      });
+    } finally { sending = false; schedule(); }
+    return;
+  }
+  await drain();
+}
+
+async function drain() {
+  if (sending) return;
   sending = true;
   try {
     for (;;) {
@@ -143,15 +180,16 @@ if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("online", () => kickOutbox());
   window.addEventListener("storage", (ev) => {
     if (ev.key !== OUTBOX_KEY) return;
-    const before = load().length;
+    const stored = idsOf(load());
     queue = merged();
-    if (queue.length !== before) save(queue);   // the other tab's save left ours out: put it back
+    // Write back only when this tab holds an entry storage is missing.
+    if (queue.some((e) => !stored.has(e.id))) save(queue);
     emit();
   });
 }
 
 export function _resetOutboxForTests() {
-  queue = []; done.clear(); sending = false; sender = null; clearTimeout(timer); timer = null;
+  queue = []; done.clear(); known = new Set(); sending = false; sender = null; clearTimeout(timer); timer = null;
   listeners.clear(); rejectors.clear(); sentListeners.clear();
   try { storage()?.removeItem(OUTBOX_KEY); } catch { /* ignore */ }
 }

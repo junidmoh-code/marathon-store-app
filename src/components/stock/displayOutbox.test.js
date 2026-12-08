@@ -94,18 +94,33 @@ describe("display check outbox", () => {
 
 describe("outbox merge (CodeRabbit #1140)", () => {
   beforeEach(() => { _resetOutboxForTests(); setOutboxUidSource(() => "u-a"); });
-  it("an entry another tab saved from an older list is put back, a finished one is not resent", async () => {
+  it("another tab's entry and ours both survive; only ours is sent here", async () => {
     enqueueDisplayWrite({ kind: "register", productId: "mine" });
-    // the other tab overwrites storage without ours
-    localStorage.setItem(OUTBOX_KEY, JSON.stringify([{ id: "theirs", kind: "register", uid: "u-z" }]));
+    // the other tab reads fresh and appends its own entry
+    const fresh = JSON.parse(localStorage.getItem(OUTBOX_KEY));
+    localStorage.setItem(OUTBOX_KEY, JSON.stringify([...fresh, { id: "theirs", kind: "register", uid: "u-z" }]));
     window.dispatchEvent(Object.assign(new Event("storage"), { key: OUTBOX_KEY }));
-    const ids = JSON.parse(localStorage.getItem(OUTBOX_KEY)).map((e) => e.id);
-    expect(ids).toContain("theirs");
-    expect(ids.length).toBe(2);
+    expect(JSON.parse(localStorage.getItem(OUTBOX_KEY))).toHaveLength(2);
     const s = vi.fn(async () => ({ ok: true }));
     setOutboxSender(s);
     await flush(); await flush();
     expect(s).toHaveBeenCalledTimes(1);                         // only ours; theirs is u-z's
     expect(JSON.parse(localStorage.getItem(OUTBOX_KEY)).map((e) => e.id)).toEqual(["theirs"]);
+  });
+});
+
+describe("two tabs (review of #1141)", () => {
+  beforeEach(() => { _resetOutboxForTests(); setOutboxUidSource(() => "u-a"); });
+  it("an entry another tab already sent is NOT resurrected or resent here", async () => {
+    enqueueDisplayWrite({ kind: "close", productId: "x" });       // stored, this tab holds it too
+    const s = vi.fn(async () => ({ ok: true }));
+    // the other tab sends it and removes it from storage
+    localStorage.setItem(OUTBOX_KEY, JSON.stringify([]));
+    window.dispatchEvent(Object.assign(new Event("storage"), { key: OUTBOX_KEY }));
+    expect(JSON.parse(localStorage.getItem(OUTBOX_KEY))).toEqual([]);   // no ping-pong write-back
+    setOutboxSender(s);
+    await flush(); await flush();
+    expect(s).not.toHaveBeenCalled();
+    expect(outboxCount()).toBe(0);
   });
 });
