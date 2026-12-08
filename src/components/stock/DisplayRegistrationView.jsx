@@ -76,7 +76,8 @@ import { SizePicker, HistoryToggle } from "./displayRowUi";
 import { FONT } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { startLabelPrint } from "./productLabel";
-import { enqueueDisplayWrite, setOutboxSender, subscribeOutbox, onOutboxReject, onOutboxSent } from "./displayOutbox";
+import { enqueueDisplayWrite, setOutboxSender, subscribeOutbox, onOutboxReject, onOutboxSent, outboxEntries, setOutboxUidSource } from "./displayOutbox";
+import { auth } from "../../firebase";
 
 // THE WALLS COME FROM THE NETWORK REGISTRY: every shop — Marathon PE, Trophy,
 // Marathon Pine and Concrete on the seed (Junid, 7 Nov 2026). A wall's hubs
@@ -399,7 +400,14 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
     ? closeDisplayRow({ rows: rowsRef.current, row: e.row, reason: e.reason, via: "wall_walk", detail: { reason: e.reason, store: e.store } })
     : registerDisplayRow({ rows: rowsRef.current, store: e.store, productId: e.productId, productName: e.productName,
                            size: e.size, bookedHub: e.bookedHub ?? null, via: "wall_walk" }))), []);
-  useEffect(() => subscribeOutbox(setPendingN), []);
+  useEffect(() => { setOutboxUidSource(() => auth?.currentUser?.uid || null); }, []);
+  // Products with a write still in the outbox: their record buttons wait, so a
+  // close cannot target the row a queued correction is about to replace.
+  const [pendingKeys, setPendingKeys] = useState(() => new Set());
+  useEffect(() => subscribeOutbox((n) => {
+    setPendingN(n);
+    setPendingKeys(new Set(outboxEntries().map((e) => `${e.store}::${e.productId || e.row?.productId}`)));
+  }), []);
   useEffect(() => {
     const undo = (e) => {
       if (e.kind === "close") setClosedIds((s0) => { const n = new Set(s0); n.delete(e.row?.rowId); return n; });
@@ -410,7 +418,9 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
       flash("err", `${e.productName || e.row?.productName || "Display"}: not saved — ${msg}`);
     });
     const offSent = onOutboxSent((e, res) => {
-      undo(e);   // the local copy now carries it (pendingWrites echo)
+      // A register is echoed into the local copy (pendingWrites); a close is
+      // not, so its row stays hidden — a closed row id never reopens.
+      if (e.kind !== "close") undo(e);
       if (res?.warning) flash("err", res.warning);
     });
     return () => { offReject(); offSent(); };
@@ -523,9 +533,9 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
               printPicker(g.product, g.productId)
             ) : (
               <div style={sheet.row}>
-                <button style={sheet.btn()} disabled={!!busy} onClick={() => setActing(`fix-${g.productId}`)}>Different size</button>
+                <button style={sheet.btn()} disabled={!!busy || pendingKeys.has(`${store}::${g.productId}`)} onClick={() => setActing(`fix-${g.productId}`)}>Different size</button>
                 {g.rows.map((r) => (
-                  <button key={r.rowId} style={sheet.btn()} disabled={!!busy}
+                  <button key={r.rowId} style={sheet.btn()} disabled={!!busy || pendingKeys.has(`${store}::${g.productId}`)}
                           onClick={() => closeRow(r, "returned")}>
                     {g.rows.length > 1 ? `Not there — size ${formatSize(rowSizeText(r))}` : "Not on the wall any more"}
                   </button>

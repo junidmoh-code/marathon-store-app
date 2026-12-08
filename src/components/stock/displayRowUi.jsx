@@ -53,7 +53,7 @@ export function SizePicker({ sizes = [], onPick, onCancel, title, note, confirmL
       <div style={{ fontSize: 14, fontWeight: 800, color: "#fff" }}>{title}</div>
       {note && <div style={{ fontSize: 12, color: "rgba(233,238,255,.65)", lineHeight: 1.5 }}>{note}</div>}
       {sizes.length ? (
-        <div style={{ display: "flex", gap: 7 }}>
+        <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
           {sizes.map((sz) => {
             const on = picked === sz;
             return (

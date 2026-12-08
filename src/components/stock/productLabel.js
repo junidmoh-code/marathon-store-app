@@ -18,14 +18,23 @@ export const productLabelItem = (product, code, count = 1) =>
  * which resolves with printLabels' result or rejects with the reason. A
  * connection that is never used (the write it waited on failed) is harmless.
  */
+// One label job at a time (CodeRabbit #1139): two quick taps must not
+// interleave two rasters on the same Bluetooth characteristic. A failed job
+// does not block the next.
+let chain = Promise.resolve();
+
 export function startLabelPrint(transport = defaultTransportId()) {
   const connP = connectTransport(transport);
   connP.catch(() => {});
-  return async (product) => {
-    const conn = await connP;
-    const { code } = await ensureBarcode(product.id, null);
-    const res = await printLabels({ items: [productLabelItem(product, code)], transport, conn });
-    if (!res?.ok) throw new Error(res?.error || "the printer did not answer");
-    return res;
+  return (product) => {
+    const job = chain.then(async () => {
+      const conn = await connP;
+      const { code } = await ensureBarcode(product.id, null);
+      const res = await printLabels({ items: [productLabelItem(product, code)], transport, conn });
+      if (!res?.ok) throw new Error(res?.error || "the printer did not answer");
+      return res;
+    });
+    chain = job.catch(() => {});
+    return job;
   };
 }

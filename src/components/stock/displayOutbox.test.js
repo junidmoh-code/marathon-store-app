@@ -7,14 +7,14 @@ globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), se
 globalThis.window = globalThis.window || new EventTarget();
 const {
   enqueueDisplayWrite, setOutboxSender, subscribeOutbox, onOutboxReject, onOutboxSent,
-  kickOutbox, outboxCount, outboxEntries, isRetryable, OUTBOX_KEY, _resetOutboxForTests,
+  kickOutbox, outboxCount, outboxEntries, isRetryable, OUTBOX_KEY, _resetOutboxForTests, setOutboxUidSource,
 } = await import("./displayOutbox");
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 let online = true;
 Object.defineProperty(globalThis.navigator, "onLine", { configurable: true, get: () => online });
 
-beforeEach(() => { _resetOutboxForTests(); online = true; });
+beforeEach(() => { _resetOutboxForTests(); online = true; setOutboxUidSource(() => "u-a"); });
 
 describe("display check outbox", () => {
   it("offline: the write waits on the device, then sends when signal returns", async () => {
@@ -70,5 +70,24 @@ describe("display check outbox", () => {
     expect(isRetryable({ message: "timed out" }, true)).toBe(true);
     expect(isRetryable({ message: "Refused" }, false)).toBe(true);
     expect(isRetryable({ message: "Refused" }, true)).toBe(false);
+  });
+
+  it("an entry queued by one account is never sent by another", async () => {
+    enqueueDisplayWrite({ kind: "register", productId: "pa" });
+    setOutboxUidSource(() => "u-b");
+    const s = vi.fn(async () => ({ ok: true }));
+    setOutboxSender(s);
+    await flush(); await flush();
+    expect(s).not.toHaveBeenCalled();
+    expect(outboxCount()).toBe(1);
+    setOutboxUidSource(() => "u-a");
+    await kickOutbox(); await flush();
+    expect(s).toHaveBeenCalledTimes(1);
+  });
+
+  it("another tab's entry is not overwritten by this tab's save", () => {
+    localStorage.setItem(OUTBOX_KEY, JSON.stringify([{ id: "other-tab", kind: "register", uid: "u-z" }]));
+    enqueueDisplayWrite({ kind: "register", productId: "mine" });
+    expect(JSON.parse(localStorage.getItem(OUTBOX_KEY)).map((e) => e.id)).toContain("other-tab");
   });
 });
