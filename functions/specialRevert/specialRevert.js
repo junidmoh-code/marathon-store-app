@@ -12,7 +12,7 @@
 const { onValueCreated } = require("firebase-functions/v2/database");
 const admin = require("firebase-admin");
 const { isSupplierReceipt } = require("./supplierReceipt.cjs");
-const { buildAutoRevert } = require("./revertCore.cjs");
+const { buildAutoRevert, specialSetAtOf } = require("./revertCore.cjs");
 const { loadNetwork } = require("../lib/network-load.cjs");
 const { locationOf } = require("../lib/network-registry.cjs");
 
@@ -30,23 +30,35 @@ async function handleMovement(db, movementId, m, { nowMs = Date.now(), registry 
   const peek = (await db.ref(`specials/${pid}`).once("value")).val();
   if (!peek) return { skip: "not_on_special" };
 
-  // CLAIM: whoever removes the entry ends the special. Return null on a null
-  // guess too — aborting would end the transaction before the server answers.
-  let claimed = null;
-  const tx = await db.ref(`specials/${pid}`).transaction((cur) => { claimed = cur || null; return null; });
-  if (!tx.committed || !claimed) return { skip: "already_ended" };
+  const skip = async (why) => {
+    await db.ref(`price_reverts/skipped_${movementId}`).set({ kind: "skipped", pid, why, movementId, atMs: nowMs });
+    return { skip: why };
+  };
+  // Only stock received AFTER the special was set ends it (Fable review): a
+  // receipt booked seconds before, or an offline device syncing an older one,
+  // must not undo a special Junid has just started.
+  const setAt = specialSetAtOf(peek);
+  const ts = Date.parse(m.ts || m.appliedAt || "");
+  if (setAt !== null && Number.isFinite(ts) && ts <= setAt) return skip("receipt_before_special");
 
+  // Decide BEFORE claiming anything — a skip leaves the special exactly as it was.
   const currentRetail = (await db.ref(`products/${pid}/retailPrice`).once("value")).val();
-  const plan = buildAutoRevert({ pid, entry: claimed, currentRetail, movementId, movement: m, atMs: nowMs });
-  if (plan.skip) {
-    await db.ref(`specials/${pid}`).set(claimed); // nothing to restore to — leave the special as it was
-    await db.ref(`price_reverts/skipped_${movementId}`).set({ kind: "skipped", pid, why: plan.skip, movementId, atMs: nowMs });
-    return plan;
-  }
+  const plan = buildAutoRevert({ pid, entry: peek, currentRetail, movementId, movement: m, atMs: nowMs });
+  if (plan.skip) return skip(plan.skip);
+
+  // CLAIM with a marker (never by deleting the special): one claim per special,
+  // keyed by when it was set, so concurrent receipts revert once and a crash
+  // before the write leaves the special intact. The atomic update below then
+  // removes the /specials entry together with the price change. A null guess
+  // returns the claim; if the marker really exists the server re-runs us with
+  // it and we abort.
+  const claimRef = db.ref(`price_reverts/claims/${pid}_${setAt ?? "unset"}`);
+  const tx = await claimRef.transaction((cur) => (cur ? undefined : { movementId, atMs: nowMs }));
+  if (!tx.committed) return { skip: "already_ended" };
   try {
     await db.ref().update(plan.updates);
   } catch (e) {
-    await db.ref(`specials/${pid}`).set(claimed).catch(() => {});
+    await claimRef.remove().catch(() => {});
     throw e;
   }
   return { reverted: true, pid, batchId: plan.batchId, from: plan.log.fromPrice, to: plan.log.toPrice };

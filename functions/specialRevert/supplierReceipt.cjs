@@ -5,7 +5,7 @@
 // surfaces:
 //   reason null/absent  — Receive Stock on the product page, create-product
 //                         initial stock (createProductCore), the new-product form
-//   "received"          — Set Quantity → Received
+//   "received"          — Set Quantity → Received ("received — <note>" with a note)
 //   "stock-in from …"   — Junid's WhatsApp stock-in (jamie-stockin.cjs)
 // Everything else is NOT new stock and must never match: transfers
 // (transfer_in/out), returns, sales, adjustments (counts, corrections), opening
@@ -17,7 +17,9 @@
 function isSupplierReason(reason) {
   if (reason === null || reason === undefined || reason === "") return true;
   if (typeof reason !== "string") return false;
-  if (reason === "received") return true;
+  // Set Quantity → Received writes "received", or "received — <note>" when the
+  // operator types a note (SetQuantity.jsx). (Fable review.)
+  if (reason === "received" || reason.startsWith("received — ")) return true;
   return /^stock-in from /.test(reason);
 }
 
