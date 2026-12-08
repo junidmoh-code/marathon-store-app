@@ -131,21 +131,21 @@ const sheet = {
           WebkitFontSmoothing: "antialiased", letterSpacing: "-0.01em" },
   h1: { fontSize: 26, fontWeight: 700, letterSpacing: "-0.03em", margin: 0 },
   sub: { fontSize: 13, color: DIM, marginTop: 4, lineHeight: 1.45 },
-  seg: { display: "inline-flex", background: "rgba(255,255,255,.06)", borderRadius: 999,
-         padding: 3, gap: 3, marginTop: 20 },
-  segBtn: (on) => ({
-    border: "none", cursor: "pointer", fontFamily: "inherit",
-    padding: "8px 20px", borderRadius: 999, fontSize: 14, fontWeight: 600,
-    letterSpacing: "-0.01em",
-    background: on ? INK : "transparent",
-    color: on ? "#0A0A0C" : DIM,
-    transition: "background .15s ease, color .15s ease",
-  }),
-  search: { width: "100%", boxSizing: "border-box", marginTop: 18,
+  // One slim full-width bar (store picker, Requested, duplicates) — shorter
+  // than a product card (Junid, 8 Dec 2026).
+  bar: { width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center",
+         justifyContent: "space-between", gap: 8, marginTop: 10, padding: "9px 14px",
+         borderRadius: 11, border: LINE, background: SURFACE, color: INK, cursor: "pointer",
+         fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, letterSpacing: "-0.01em", textAlign: "left" },
+  menu: { marginTop: 4, border: LINE, borderRadius: 11, background: "#111214", overflow: "hidden" },
+  menuItem: (on) => ({ display: "block", width: "100%", textAlign: "left", border: "none", cursor: "pointer",
+                       fontFamily: "inherit", fontSize: 14, padding: "10px 14px",
+                       background: on ? "rgba(255,255,255,.08)" : "transparent", color: on ? INK : DIM }),
+  search: { width: "100%", boxSizing: "border-box", marginTop: 10,
             padding: "14px 16px", borderRadius: 14, border: LINE,
             background: SURFACE, color: INK, fontSize: 16, fontFamily: "inherit",
             outline: "none", letterSpacing: "-0.01em" },
-  card: { border: LINE, borderRadius: 16, padding: 14, marginTop: 10,
+  card: { border: LINE, borderRadius: 14, padding: 12, marginTop: 8,
           background: SURFACE, display: "flex", gap: 13, alignItems: "flex-start" },
   name: { fontSize: 15, fontWeight: 600, letterSpacing: "-0.015em", lineHeight: 1.3 },
   meta: { fontSize: 12.5, color: FAINT, marginTop: 3 },
@@ -191,6 +191,9 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
   const [acting, setActing] = useState(null);      // productId whose picker is open
   const [busy, setBusy] = useState(null);
   const [note, setNote] = useState(null);
+  const [storeMenu, setStoreMenu] = useState(false);
+  const [reqOpen, setReqOpen] = useState(false);     // Requested bar — closed by default
+  const [dupOpen, setDupOpen] = useState(false);     // duplicates bar — closed by default
   // What a tap has just done, per `${store}::${productId}`, so the row changes
   // AT ONCE rather than when /orders comes round: { orderId, hub, at } for a
   // request raised, or { noStock: true } for a shoe no hub can give out.
@@ -307,9 +310,11 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
     }
     return out.sort((a, b) => String(a.productName).localeCompare(String(b.productName)));
   }, [ready, rows, store, productsById]);
+  // Duplicates sit in their own collapsed bar at the BOTTOM (Junid, 8 Dec
+  // 2026: low priority, dealt with as they go); the main list keeps the rest.
   const onRecord = useMemo(() => {
     const seen = new Set(duplicates.map((d) => d.productId));
-    return [...duplicates, ...searched.filter((g) => !seen.has(g.productId))];
+    return searched.filter((g) => !seen.has(g.productId));
   }, [duplicates, searched]);
   const shown = found.slice(0, (page + 1) * PAGE);
 
@@ -411,61 +416,9 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
     ? <PrimaryPhoto product={p} alt="" style={sheet.thumb} />
     : <div style={{ ...sheet.thumb, display: "grid", placeItems: "center", fontSize: 20 }}>👟</div>);
 
-  return (
-    <div style={sheet.page}>
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
-        <div>
-          <h1 style={sheet.h1}>Display Registration</h1>
-          <div style={sheet.sub}>What is standing on the wall, and what is not.</div>
-        </div>
-        <button onClick={onExit} style={{ ...sheet.btn(), padding: "8px 14px", color: DIM }}>Exit</button>
-      </div>
-
-      <div style={sheet.seg}>
-        {STORES.map((s) => (
-          <button key={s} onClick={() => { setStore(s); setActing(null); setNote(null); setPage(0); }}
-                  style={sheet.segBtn(store === s)}>{labelFor(s)}</button>
-        ))}
-      </div>
-
-      <input value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }}
-             placeholder="Search a shoe or barcode…" style={sheet.search} />
-
-      {note && <div style={sheet.note(note.tone)}>{note.text}</div>}
-
-      {!ready && <div style={sheet.empty}>Loading…</div>}
-
-      {/* ── REQUESTED — in flight to this wall, and sent in the last day ───── */}
-      {ready && requestList.length > 0 && (
-        <div style={{ ...sheet.meta, marginTop: 18, fontWeight: 600, color: DIM }}>Requested for {labelFor(store)}</div>
-      )}
-      {ready && requestList.map((r) => {
-        const p = productsById.get(r.productId);
-        return (
-          <div key={`q-${r.productId}`} style={sheet.card}>
-            <Thumb p={p} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={sheet.name}>{p?.name || r.order?.productName || r.productId}</div>
-              <div style={{ ...sheet.meta, color: r.state === "sent" ? GOOD : r.state === "depleted" ? BAD : DIM }}>
-                {requestLine(r)}{r.order?.id ? ` · #${r.order.id}` : ""}
-              </div>
-              {r.openIds?.length > 1 && (
-                <div style={{ ...sheet.meta, color: BAD }}>
-                  {`${r.openIds.length} open requests for this wall (${r.openIds.map((id) => `#${id}`).join(", ")}) — send one; mark the others Stock Depleted.`}
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      })}
-
-      {/* ── ALREADY ON THE RECORD ─────────────────────────────────────────── */}
-      {ready && duplicates.length > 0 && (
-        <div style={{ ...sheet.meta, marginTop: 18, fontWeight: 600, color: BAD }}>
-          {`${duplicates.length === 1 ? "1 shoe has" : `${duplicates.length} shoes have`} more than one display record on ${labelFor(store)} — keep the true size, close the rest`}
-        </div>
-      )}
-      {ready && onRecord.map((g) => (
+  // One card for a shoe already on the record — the main list and the
+  // duplicates bar share it, so the buttons work the same in both.
+  const recordCard = (g) => (
         <div key={`r-${g.productId}`} style={sheet.card}>
           <Thumb p={g.product} />
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -499,7 +452,72 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
             )}
           </div>
         </div>
-      ))}
+  );
+
+  return (
+    <div style={sheet.page}>
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+        <div>
+          <h1 style={sheet.h1}>Display Registration</h1>
+          <div style={sheet.sub}>What is standing on the wall, and what is not.</div>
+        </div>
+        <button onClick={onExit} style={{ ...sheet.btn(), padding: "8px 14px", color: DIM }}>Exit</button>
+      </div>
+
+      <div style={{ marginTop: 16 }}>
+        <button type="button" style={sheet.bar} aria-expanded={storeMenu}
+                onClick={() => STORES.length > 1 && setStoreMenu((o) => !o)}>
+          <span>{labelFor(store)}</span>
+          {STORES.length > 1 && <span style={{ color: DIM }}>{storeMenu ? "▴" : "▾"}</span>}
+        </button>
+        {storeMenu && (
+          <div style={sheet.menu} role="listbox">
+            {STORES.map((s) => (
+              <button key={s} type="button" role="option" aria-selected={store === s} style={sheet.menuItem(store === s)}
+                      onClick={() => { setStore(s); setStoreMenu(false); setActing(null); setNote(null); setPage(0); }}>
+                {labelFor(s)}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <input value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }}
+             placeholder="Search a shoe or barcode…" style={sheet.search} />
+
+      {note && <div style={sheet.note(note.tone)}>{note.text}</div>}
+
+      {!ready && <div style={sheet.empty}>Loading…</div>}
+
+      {/* ── REQUESTED — in flight to this wall, and sent in the last day ───── */}
+      {ready && requestList.length > 0 && (
+        <button type="button" style={sheet.bar} aria-expanded={reqOpen} onClick={() => setReqOpen((o) => !o)}>
+          <span>{`Requested for ${labelFor(store)} · ${requestList.length}`}</span>
+          <span style={{ color: DIM }}>{reqOpen ? "▾" : "▸"}</span>
+        </button>
+      )}
+      {ready && reqOpen && requestList.map((r) => {
+        const p = productsById.get(r.productId);
+        return (
+          <div key={`q-${r.productId}`} style={sheet.card}>
+            <Thumb p={p} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={sheet.name}>{p?.name || r.order?.productName || r.productId}</div>
+              <div style={{ ...sheet.meta, color: r.state === "sent" ? GOOD : r.state === "depleted" ? BAD : DIM }}>
+                {requestLine(r)}{r.order?.id ? ` · #${r.order.id}` : ""}
+              </div>
+              {r.openIds?.length > 1 && (
+                <div style={{ ...sheet.meta, color: BAD }}>
+                  {`${r.openIds.length} open requests for this wall (${r.openIds.map((id) => `#${id}`).join(", ")}) — send one; mark the others Stock Depleted.`}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+
+      {/* ── ALREADY ON THE RECORD ─────────────────────────────────────────── */}
+      {ready && onRecord.map(recordCard)}
 
       {/* ── NOT ON THE RECORD — the walk ──────────────────────────────────── */}
       {ready && shown.map((c) => (
@@ -549,6 +567,19 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
           </div>
         </div>
       )}
+
+      {/* ── MORE THAN ONE RECORD — a muted, collapsed bar at the bottom ───── */}
+      {ready && duplicates.length > 0 && (
+        <button type="button" style={{ ...sheet.bar, marginTop: 22, color: DIM }} aria-expanded={dupOpen}
+                onClick={() => setDupOpen((o) => !o)}>
+          <span>{`${duplicates.length === 1 ? "1 shoe" : `${duplicates.length} shoes`} with duplicate records`}</span>
+          <span>{dupOpen ? "▾" : "▸"}</span>
+        </button>
+      )}
+      {ready && dupOpen && duplicates.length > 0 && (
+        <div style={{ ...sheet.meta, marginTop: 8 }}>Keep the true size, close the rest.</div>
+      )}
+      {ready && dupOpen && duplicates.map(recordCard)}
 
       {!isAdmin && <div style={{ ...sheet.empty, paddingTop: 24 }}>Registering is admin-only.</div>}
     </div>

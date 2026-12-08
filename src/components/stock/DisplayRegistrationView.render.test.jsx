@@ -54,9 +54,20 @@ const row = (o = {}) => ({
 const render = (props = {}) => {
   let t;
   act(() => { t = TestRenderer.create(<View products={PRODUCTS} onExit={() => {}} {...props} />); });
+  openBars(t);
   return t;
 };
+// The store picker, Requested and duplicates are collapsed bars (8 Dec 2026):
+// open every closed one so the assertions read what an operator sees after a tap.
+function openBars(t) {
+  for (let i = 0; i < 5; i++) {
+    const closed = t.root.findAll((n) => n.type === "button" && n.props["aria-expanded"] === false);
+    if (!closed.length) return;
+    act(() => { closed[0].props.onClick(); });
+  }
+}
 const text = (t) => {
+  openBars(t);
   const out = [];
   const walk = (n) => {
     if (n == null || n === false) return;
@@ -79,7 +90,7 @@ const instText = (i) => {
   walk(i.props ? i.props.children : i);
   return out.join(" ");
 };
-const btn = (t, label) => t.root.findAll((n) => n.type === "button").find((b) => instText(b).includes(label));
+const btn = (t, label) => { openBars(t); return t.root.findAll((n) => n.type === "button").find((b) => instText(b).includes(label)); };
 
 beforeEach(() => {
   ROWS = {}; CELLS1 = { p1: { 6: { qty: 2 } } }; CELLS2 = {};
@@ -246,14 +257,14 @@ describe("more than one record for one shoe (the 2026-09-24 census found one)", 
     ROWS = { "marathon-pe": { p1: { r1: row({ size: "9", sizeKey: "9" }),
                                     r2: row({ rowId: "r2", size: "9", sizeKey: "9", openedAt: "2026-09-02T00:00:00.000Z" }) } } };
     const t = render();
-    expect(text(t)).toMatch(/1 shoe has more than one display record on Marathon PE/);
+    expect(text(t)).toMatch(/1 shoe with duplicate records/);
     const closes = t.root.findAll((n) => n.type === "button").filter((b) => instText(b).includes("Not there"));
     expect(closes).toHaveLength(2);
   });
 
   it("shows nothing at all when every shoe has at most one record", () => {
     ROWS = { "marathon-pe": { p1: { r1: row() } } };
-    expect(text(render())).not.toMatch(/more than one display record/);
+    expect(text(render())).not.toMatch(/duplicate records/);
   });
 });
 
