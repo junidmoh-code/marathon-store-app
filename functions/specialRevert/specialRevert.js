@@ -20,6 +20,10 @@ if (!admin.apps.length) {
   admin.initializeApp({ databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
 }
 
+const CLAIM_TTL_MS = 5 * 60 * 1000;
+const sameSpecial = (a, b) => !!a && !!b && a.startedAt === b.startedAt && (a.batchId ?? null) === (b.batchId ?? null)
+  && a.price === b.price && (a.originalPrice ?? a.wasPrice) === (b.originalPrice ?? b.wasPrice);
+
 async function handleMovement(db, movementId, m, { nowMs = Date.now(), registry = null } = {}) {
   if (!m || m.type !== "received") return { skip: "not_received" };
   const reg = registry || await loadNetwork(db);
@@ -52,11 +56,28 @@ async function handleMovement(db, movementId, m, { nowMs = Date.now(), registry 
   // removes the /specials entry together with the price change. A null guess
   // returns the claim; if the marker really exists the server re-runs us with
   // it and we abort.
+  // A claim older than CLAIM_TTL_MS whose special is still standing was
+  // abandoned by a dead instance (CodeRabbit, #1144): it may be taken over.
+  // The TTL is well past this function's 60 s timeout, so the worker that
+  // made it can no longer be running — that is the fence against a double
+  // revert.
   const claimRef = db.ref(`price_reverts/claims/${pid}_${setAt ?? "unset"}`);
-  const tx = await claimRef.transaction((cur) => (cur ? undefined : { movementId, atMs: nowMs }));
+  const tx = await claimRef.transaction((cur) =>
+    (cur && !cur.done && nowMs - Number(cur.atMs) < CLAIM_TTL_MS) || (cur && cur.done) ? undefined : { movementId, atMs: nowMs });
   if (!tx.committed) return { skip: "already_ended" };
+  // Re-check RIGHT before the write (CodeRabbit, #1144): the special must still
+  // be the one we planned against and the till must still charge its price.
+  // An admin who ended it and started a new one meanwhile wins.
+  const [nowEntry, nowRetail] = await Promise.all([
+    db.ref(`specials/${pid}`).once("value").then((x) => x.val()),
+    db.ref(`products/${pid}/retailPrice`).once("value").then((x) => x.val()),
+  ]);
+  if (!sameSpecial(nowEntry, peek) || nowRetail !== currentRetail) {
+    await claimRef.remove().catch(() => {});
+    return skip("special_changed_during_revert");
+  }
   try {
-    await db.ref().update(plan.updates);
+    await db.ref().update({ ...plan.updates, [`price_reverts/claims/${pid}_${setAt ?? "unset"}/done`]: true });
   } catch (e) {
     await claimRef.remove().catch(() => {});
     throw e;
