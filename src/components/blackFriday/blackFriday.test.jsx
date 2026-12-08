@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import BlackFridayScreen, { rowActions, shownId, webLabel, applyRow, countKeys, fromHead, isApprovedTab } from "./BlackFridayScreen";
+import BlackFridayScreen, { GEN_STUCK_MS, rowActions, shownId, webLabel, applyRow, countKeys, fromHead, isApprovedTab } from "./BlackFridayScreen";
 import { isUpdateBusy } from "../../update/updateChecker";
 // Every Generate asks Marathon or Concrete first (src/components/shared/LookAsk.jsx).
 // The stage sheet (3 Dec 2026): the house style inside it, then its one Generate button.
@@ -220,6 +220,50 @@ describe("Black Friday card v3", () => {
     expect(api.generate).toHaveBeenCalledTimes(1);
     await act(async () => { finish({ ok: true }); });
     await flush();
+  });
+
+  it("NO FROZEN CARD (7 Dec 2026 22:31): a photo that never answers gives the card its buttons back after GEN_STUCK_MS, with a plain line", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("c", 20, { kind: "watches", name: "Hublot Chronograph" })] })), generate: vi.fn(() => new Promise(() => {})) });
+    const r = await mount(api);
+    await act(async () => { byId(r, "generate-c").props.onClick(); });
+    await pickLook(r);
+    await flush();
+    expect(byId(r, "generate-c").props.disabled).toBe(true);
+    await act(async () => { vi.advanceTimersByTime(GEN_STUCK_MS + 100); });
+    await flush();
+    expect(byId(r, "generate-c").props.disabled).toBe(false);
+    expect(has(r, "gen-c")).toBe(false);
+    expect(JSON.stringify(r.toJSON())).toContain("the card stopped waiting");
+    // and Generate works again
+    await act(async () => { byId(r, "generate-c").props.onClick(); });
+    await pickLook(r);
+    await flush();
+    expect(api.generate).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it("NO FROZEN CARD: after the card stopped waiting, a late progress message does not freeze it again, and a late failure re-reads the list", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let onEvent, fail;
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("c", 20, { kind: "watches", name: "Hublot Chronograph" })] })), generate: vi.fn((pid, sec, o) => { onEvent = o.onEvent; return new Promise((ok, no) => { fail = no; }); }) });
+    const r = await mount(api);
+    await act(async () => { byId(r, "generate-c").props.onClick(); });
+    await pickLook(r);
+    await flush();
+    await act(async () => { onEvent({ type: "thought", text: "x" }); });
+    expect(has(r, "gen-c")).toBe(true); // progress shows while it waits
+    await act(async () => { vi.advanceTimersByTime(GEN_STUCK_MS + 100); });
+    await flush();
+    await act(async () => { onEvent({ type: "thought", text: "late" }); onEvent({ type: "status", text: "late status" }); });
+    await flush();
+    expect(has(r, "gen-c")).toBe(false);
+    expect(byId(r, "generate-c").props.disabled).toBe(false);
+    const lists = api.list.mock.calls.length;
+    await act(async () => { fail(new Error("late failure")); });
+    await flush();
+    expect(api.list.mock.calls.length).toBeGreaterThan(lists);
+    vi.useRealTimers();
   });
 
   it("the photo viewer shows ORIGINAL | GENERATED side by side for every photo but the original", async () => {
