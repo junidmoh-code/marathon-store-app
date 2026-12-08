@@ -1,0 +1,288 @@
+{
+  "runId": "s32_1796755395809",
+  "before": {
+    "p1778139362714": {
+      "name": "Adidas Edge Runner White Pink",
+      "retailPrice": 400,
+      "stockPrice": 400,
+      "specials": null
+    },
+    "p1778143498318": {
+      "name": "Air Jordan 4 Retro Cozy Girl",
+      "retailPrice": 450,
+      "stockPrice": 450,
+      "specials": null
+    },
+    "p1777979453080": {
+      "name": "Nike Air Force 1 White Yellow Logo",
+      "retailPrice": 450,
+      "stockPrice": 450,
+      "specials": null
+    }
+  },
+  "rows": [
+    {
+      "group": "A",
+      "why": [],
+      "pid": "p1778139362714",
+      "name": "Adidas Edge Runner White Pink",
+      "current": 400,
+      "original": 750,
+      "setAt": "2026-11-25T14:25:50.127Z",
+      "setBy": "mike@marathon.internal",
+      "evidence": "pb_1795616750127_0rj45o 750→400",
+      "receipts": [
+        {
+          "id": "-P8Fdam1XwJTlJYrvy0T",
+          "ts": "2026-12-07T13:16:54.187Z",
+          "to": "central",
+          "size": "3",
+          "qty": 4,
+          "reason": null
+        },
+        {
+          "id": "-P8Fdam4_lWE3La5D1p5",
+          "ts": "2026-12-07T13:16:54.192Z",
+          "to": "central",
+          "size": "4",
+          "qty": 6,
+          "reason": null
+        },
+        {
+          "id": "-P8Fdam5s9k2dqELgveu",
+          "ts": "2026-12-07T13:16:54.194Z",
+          "to": "central",
+          "size": "5",
+          "qty": 7,
+          "reason": null
+        },
+        {
+          "id": "-P8Fdam5s9k2dqELgvev",
+          "ts": "2026-12-07T13:16:54.196Z",
+          "to": "central",
+          "size": "5.5",
+          "qty": 5,
+          "reason": null
+        },
+        {
+          "id": "-P8FdawapNqPf9eIrko5",
+          "ts": "2026-12-07T13:16:54.843Z",
+          "to": "central",
+          "size": "6",
+          "qty": 3,
+          "reason": null
+        }
+      ]
+    },
+    {
+      "group": "A",
+      "why": [],
+      "pid": "p1778143498318",
+      "name": "Air Jordan 4 Retro Cozy Girl",
+      "current": 450,
+      "original": 500,
+      "setAt": "2026-11-22T10:31:30.745Z",
+      "setBy": "mike@marathon.internal",
+      "evidence": "pb_1795343490745_8rbg8s 500→450",
+      "receipts": [
+        {
+          "id": "-P8FLXgA2fxSmhq0UKN-",
+          "ts": "2026-12-07T11:53:36.712Z",
+          "to": "central",
+          "size": "6",
+          "qty": 2,
+          "reason": null
+        },
+        {
+          "id": "-P8FLXgA2fxSmhq0UKN0",
+          "ts": "2026-12-07T11:53:36.715Z",
+          "to": "central",
+          "size": "5.5",
+          "qty": 5,
+          "reason": null
+        },
+        {
+          "id": "-P8FLXgBoUIex3-Pt7v5",
+          "ts": "2026-12-07T11:53:36.717Z",
+          "to": "central",
+          "size": "5",
+          "qty": 7,
+          "reason": null
+        },
+        {
+          "id": "-P8FLXgBoUIex3-Pt7v6",
+          "ts": "2026-12-07T11:53:36.719Z",
+          "to": "central",
+          "size": "4",
+          "qty": 7,
+          "reason": null
+        },
+        {
+          "id": "-P8FLXqIkSZYpaPOapFS",
+          "ts": "2026-12-07T11:53:37.320Z",
+          "to": "central",
+          "size": "3",
+          "qty": 4,
+          "reason": null
+        }
+      ]
+    },
+    {
+      "group": "A",
+      "why": [],
+      "pid": "p1777979453080",
+      "name": "Nike Air Force 1 White Yellow Logo",
+      "current": 450,
+      "original": 750,
+      "setAt": "2026-11-22T10:37:43.031Z",
+      "setBy": "mike@marathon.internal",
+      "evidence": "pb_1795343863031_m8nb38 750→450",
+      "receipts": [
+        {
+          "id": "-P77eYvan--x2ul6MXSh",
+          "ts": "2026-11-23T13:48:25.139Z",
+          "to": "central",
+          "size": "4",
+          "qty": 8,
+          "reason": null
+        },
+        {
+          "id": "-P77eZ5-_7ysvNG7-iU5",
+          "ts": "2026-11-23T13:48:25.712Z",
+          "to": "central",
+          "size": "5",
+          "qty": 7,
+          "reason": null
+        },
+        {
+          "id": "-P77eZFqXWrHMQyBN5YW",
+          "ts": "2026-11-23T13:48:26.427Z",
+          "to": "central",
+          "size": "5.5",
+          "qty": 5,
+          "reason": null
+        },
+        {
+          "id": "-P77eZSbD68pT0uLmD27",
+          "ts": "2026-11-23T13:48:27.250Z",
+          "to": "central",
+          "size": "6",
+          "qty": 5,
+          "reason": null
+        },
+        {
+          "id": "-P77eZawjgrFkjncjVc0",
+          "ts": "2026-11-23T13:48:27.983Z",
+          "to": "central",
+          "size": "3",
+          "qty": 7,
+          "reason": null
+        },
+        {
+          "id": "-P77eZo21y1yDqTqBNuu",
+          "ts": "2026-11-23T13:48:28.737Z",
+          "to": "central",
+          "size": "7",
+          "qty": 4,
+          "reason": null
+        },
+        {
+          "id": "-P77eZyqlH5qr6FY8h3P",
+          "ts": "2026-11-23T13:48:29.506Z",
+          "to": "central",
+          "size": "8",
+          "qty": 4,
+          "reason": null
+        },
+        {
+          "id": "-P77e_IZ69Mnr8fFlA7W",
+          "ts": "2026-11-23T13:48:31.004Z",
+          "to": "central",
+          "size": "9",
+          "qty": 2,
+          "reason": null
+        },
+        {
+          "id": "-P77e_XN4G9BfvAYygT6",
+          "ts": "2026-11-23T13:48:31.646Z",
+          "to": "central",
+          "size": "10",
+          "qty": 2,
+          "reason": null
+        },
+        {
+          "id": "-P77ibmn65FYzGl86_lq",
+          "ts": "2026-11-23T14:06:09.687Z",
+          "to": "central",
+          "size": "4",
+          "qty": 9,
+          "reason": null
+        },
+        {
+          "id": "-P77ibzq8D3W0MZnXdsd",
+          "ts": "2026-11-23T14:06:10.585Z",
+          "to": "central",
+          "size": "5",
+          "qty": 11,
+          "reason": null
+        },
+        {
+          "id": "-P77icHEPrQduxgR_NuT",
+          "ts": "2026-11-23T14:06:11.623Z",
+          "to": "central",
+          "size": "5.5",
+          "qty": 5,
+          "reason": null
+        },
+        {
+          "id": "-P77icTVmtvgXhK5zDIH",
+          "ts": "2026-11-23T14:06:12.267Z",
+          "to": "central",
+          "size": "6",
+          "qty": 5,
+          "reason": null
+        },
+        {
+          "id": "-P77icccr7wQqQ_YC1sU",
+          "ts": "2026-11-23T14:06:13.030Z",
+          "to": "central",
+          "size": "3",
+          "qty": 7,
+          "reason": null
+        },
+        {
+          "id": "-P77icne89ZTYRbK2WA2",
+          "ts": "2026-11-23T14:06:14.094Z",
+          "to": "central",
+          "size": "7",
+          "qty": 5,
+          "reason": null
+        },
+        {
+          "id": "-P77id4wAZDdajvyhPVW",
+          "ts": "2026-11-23T14:06:14.994Z",
+          "to": "central",
+          "size": "8",
+          "qty": 4,
+          "reason": null
+        },
+        {
+          "id": "-P77idJCiyQ-Ta48dc6F",
+          "ts": "2026-11-23T14:06:15.750Z",
+          "to": "central",
+          "size": "9",
+          "qty": 2,
+          "reason": null
+        },
+        {
+          "id": "-P77idTHJ-hjCqEuU8_H",
+          "ts": "2026-11-23T14:06:16.365Z",
+          "to": "central",
+          "size": "10",
+          "qty": 2,
+          "reason": null
+        }
+      ]
+    }
+  ]
+}

@@ -15,8 +15,11 @@
 
 import PriceFlag from "./PriceFlag";
 import { useEffect, useMemo, useState } from "react";
-import { applyPriceBatch, restorePriceBatch, previewRestore, loadRecentBatches, loadSpecials } from "./priceStore";
+import { applyPriceBatch, restorePriceBatch, previewRestore, loadRecentBatches, loadSpecials, startSpecials } from "./priceStore";
 import { buildBulkChangePlan } from "../../utils/bulkPricing";
+import { buildSpecialStartPlan } from "../../utils/specials";
+import { auth } from "../../firebase";
+import { serverNowIso } from "../../utils/serverTime";
 import BulkPricePreview from "./BulkPricePreview";
 import { typeOf } from "../../utils/missingPrices";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
@@ -43,6 +46,9 @@ export default function BulkPricingTab({ products = [] }) {
   const [percentDraft, setPercentDraft] = useState("");
   const [applyToStock, setApplyToStock] = useState(false);
   const [applyToRetail, setApplyToRetail] = useState(true);
+  // S32: a price CUT can be a special — parked original price, back to it by
+  // itself when new stock arrives (specialRevertOnReceipt). Off = a plain reprice.
+  const [asSpecial, setAsSpecial] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null); // { kind: "ok"|"err", text }
@@ -98,12 +104,24 @@ export default function BulkPricingTab({ products = [] }) {
   });
 
   const planInput = { products, selectedIds: [...selected], mode, stockDraft, retailDraft, percentDraft, applyToStock, applyToRetail };
-  const plan = useMemo(() => (previewOpen ? buildBulkChangePlan(planInput) : null),
+  // A special only ever LOWERS retail: % must be negative, a set price is the sale price.
+  const canSpecial = mode === "percent" ? (applyToRetail && Number(percentDraft) < 0) : String(retailDraft).trim() !== "";
+  const special = asSpecial && canSpecial;
+  const buildPlan = () => {
+    if (!special) return buildBulkChangePlan(planInput);
+    const user = auth.currentUser;
+    return buildSpecialStartPlan({
+      products, specials, selectedIds: [...selected], mode,
+      percentDraft: String(Math.abs(Number(percentDraft))), priceDraft: retailDraft,
+      startedAt: serverNowIso(), startedBy: user ? user.uid : null, startedByEmail: user?.email || null,
+    });
+  };
+  const plan = useMemo(() => (previewOpen ? buildPlan() : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [previewOpen, products, selected, mode, stockDraft, retailDraft, percentDraft, applyToStock, applyToRetail]);
+    [previewOpen, products, selected, mode, stockDraft, retailDraft, percentDraft, applyToStock, applyToRetail, special, specials]);
 
   const openPreview = () => {
-    const probe = buildBulkChangePlan(planInput);
+    const probe = buildPlan();
     if (!probe.ok) { setNotice({ kind: "err", text: probe.error }); return; }
     setNotice(null);
     setPreviewOpen(true);
@@ -116,7 +134,7 @@ export default function BulkPricingTab({ products = [] }) {
     if (!plan?.ok || busy) return;
     setBusy(true);
     try {
-      const res = await applyPriceBatch({
+      const res = special ? await startSpecials(plan) : await applyPriceBatch({
         action: "bulk_change",
         lines: plan.lines,
         label: mode === "percent"
@@ -126,9 +144,10 @@ export default function BulkPricingTab({ products = [] }) {
       setPreviewOpen(false);
       if (!res.ok) { setNotice({ kind: "err", text: "Nothing was written: " + res.message }); return; }
       setSelected(new Set());
-      setStockDraft(""); setRetailDraft(""); setPercentDraft("");
+      setStockDraft(""); setRetailDraft(""); setPercentDraft(""); setAsSpecial(false);
+      if (special) reloadSpecials();
       if (res.specialsCheckSkipped) setGuardDown(true);
-      setNotice({ kind: "ok", text: `Repriced ${res.count} products — batch ${res.batchId}. Undo from History below.${res.specialsCheckSkipped ? " ⚠ The on-special check could not read /specials for this write." : ""}` });
+      setNotice({ kind: "ok", text: special ? `On special: ${res.count} products — normal price parked; it comes back by itself when new stock arrives, or end it on the Specials card.` : `Repriced ${res.count} products — batch ${res.batchId}. Undo from History below.${res.specialsCheckSkipped ? " ⚠ The on-special check could not read /specials for this write." : ""}` });
       refreshHistory();
     } catch (e) {
       setNotice({ kind: "err", text: "Nothing was written: " + (e?.message || e) });
@@ -235,6 +254,11 @@ export default function BulkPricingTab({ products = [] }) {
                 <input value={retailDraft} onChange={(e) => setRetailDraft(e.target.value)} placeholder="Retail price (R)" inputMode="decimal" style={{ ...INPUT, width: 110 }} />
               </>
             )}
+            {canSpecial && (
+              <label title="The normal price is kept and comes back by itself the moment new stock is received from a supplier." style={{ fontSize: 12, color: "#FFD27A", display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
+                <input type="checkbox" checked={asSpecial} onChange={(e) => setAsSpecial(e.target.checked)} /> Special — back to full price when new stock arrives
+              </label>
+            )}
             <button onClick={openPreview} style={{ background: "#4A7FFF", color: "#fff", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Preview…</button>
           </div>
         </div>
@@ -310,7 +334,8 @@ export default function BulkPricingTab({ products = [] }) {
       {/* Preview modal */}
       {previewOpen && (
         <BulkPricePreview
-          title={mode === "percent" ? `Apply ${percentDraft.trim()}% to ${plan?.count ?? 0} products` : "Set prices"}
+          title={special ? `Put ${plan?.count ?? 0} products on special` : mode === "percent" ? `Apply ${percentDraft.trim()}% to ${plan?.count ?? 0} products` : "Set prices"}
+          subtitle={special ? "Retail only. The normal price comes back by itself when new stock arrives." : undefined}
           plan={plan?.ok ? plan : null}
           busy={busy}
           confirmLabel="Apply"

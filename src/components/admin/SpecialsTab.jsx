@@ -139,7 +139,7 @@ export default function SpecialsTab({ products = [] }) {
       </div>
       <div style={{ fontSize: 12, color: "rgba(255,255,255,.45)", marginBottom: 12 }}>
         A special changes the shelf price the till charges; the normal price is parked and comes back exactly when you end it.
-        Specials end here, by you — the planned end date is a reminder on the card, not an automatic stop.
+        A special ends by itself, back at the normal price, the moment new stock of it is received from a supplier into Central or a hub. Otherwise end it here — the planned end date is a reminder only.
       </div>
 
       {notice && (
