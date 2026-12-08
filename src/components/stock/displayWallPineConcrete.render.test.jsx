@@ -36,6 +36,7 @@ vi.mock("./useStock", () => ({
 }));
 
 const { default: View } = await import("./DisplayRegistrationView.jsx");
+const { _resetOutboxForTests } = await import("./displayOutbox.js");
 
 const PRODUCTS = [
   { id: "p1", name: "Nike Dunk Low Panda", brand: "Nike", category: "Footwear", productType: "sneaker", sizes: ["6", "7", "8"] },
@@ -90,6 +91,7 @@ const instText = (i) => {
 const btn = (t, label) => { openBars(t); return t.root.findAll((n) => n.type === "button").find((b) => instText(b).includes(label)); };
 
 beforeEach(() => {
+  _resetOutboxForTests();
   ROWS = {};
   CELLS = { hub1: { p1: { 6: { qty: 2 } } }, hub3: { p2: { 7: { qty: 1 } } } };
   PERMS = { permRecord: { stockRole: "admin" }, isSuperAdmin: false, hasPermission: () => true };

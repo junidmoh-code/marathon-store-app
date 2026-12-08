@@ -42,6 +42,7 @@ vi.mock("./useStock", () => ({
 }));
 
 const { default: View } = await import("./DisplayRegistrationView.jsx");
+const { _resetOutboxForTests } = await import("./displayOutbox.js");
 
 const PRODUCTS = [
   { id: "p1", name: "Nike Dunk Low Panda", brand: "Nike", category: "Footwear", productType: "sneaker", sizes: ["6", "7", "8"] },
@@ -96,6 +97,7 @@ const instText = (i) => {
 const btn = (t, label) => { openBars(t); return t.root.findAll((n) => n.type === "button").find((b) => instText(b).includes(label)); };
 
 beforeEach(() => {
+  _resetOutboxForTests();
   ROWS = {}; CELLS1 = { p1: { 6: { qty: 2 } } }; CELLS2 = {};
   PERMS = { permRecord: { stockRole: "admin" }, isSuperAdmin: false, hasPermission: () => true };
   registerDisplayRow.mockClear(); closeDisplayRow.mockClear(); raiseDisplayRequest.mockClear();
@@ -272,25 +274,28 @@ describe("more than one record for one shoe (the 2026-09-24 census found one)", 
 });
 
 describe("a shoe already on the record", () => {
-  it("shows its size and offers a correction and a close", () => {
+  it("shows its size and offers a correction and a close", async () => {
     ROWS = { "marathon-pe": { p1: { r1: row() } } };
     const t = render({});
     act(() => { t.root.findAll((n) => n.type === "input")[0].props.onChange({ target: { value: "Dunk" } }); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 170)); });   // the 150 ms search wait
     const s = text(t);
     expect(s).toMatch(/Size\s+6/);
     expect(btn(t, "Different size")).toBeTruthy();
     expect(btn(t, "Not on the wall any more")).toBeTruthy();
   });
 
-  it("MORE THAN ONE record lists each size with its own close — the duplicate tab's job, here", () => {
+  it("MORE THAN ONE record lists each size with its own close — the duplicate tab's job, here", async () => {
     ROWS = { "marathon-pe": { p1: { r1: row(), r2: row({ rowId: "r2", size: "7", sizeKey: "7" }) } } };
     const t = render({});
     act(() => { t.root.findAll((n) => n.type === "input")[0].props.onChange({ target: { value: "Dunk" } }); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 170)); });   // the 150 ms search wait
     expect(text(t)).toMatch(/more than one record/);
     expect(btn(t, "Not there")).toBeTruthy();
     const closers = t.root.findAll((n) => n.type === "button").filter((b) => instText(b).includes("Not there"));
     expect(closers).toHaveLength(2);
-    act(() => { closers[1].props.onClick(); });
+    await act(async () => { closers[1].props.onClick(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(closeDisplayRow).toHaveBeenCalledTimes(1);
     expect(closeDisplayRow.mock.calls[0][0].row.rowId).toBe("r2");
     expect(closeDisplayRow.mock.calls[0][0].reason).toBe("returned");
@@ -346,12 +351,14 @@ describe("print label in the display check (8 Dec 2026)", () => {
     expect(s).toMatch(/Label did not print: no printer/);
   });
 
-  it("a failed record write prints nothing", async () => {
-    registerDisplayRow.mockImplementationOnce(async () => ({ ok: false, message: "refused" }));
+  it("a refused write comes back onto the list with a toast", async () => {
+    registerDisplayRow.mockImplementationOnce(async () => ({ ok: false, message: "refused by the ledger" }));
     const t = render();
     act(() => { btn(t, "On the wall").props.onClick(); });
     act(() => { sizeBtn(t, "6").props.onClick(); });
-    await act(async () => { btn(t, "Confirm + print label").props.onClick(); });
-    expect(printFn).not.toHaveBeenCalled();
+    await act(async () => { btn(t, "Register — size 6").props.onClick(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(text(t)).toMatch(/not saved — refused by the ledger/);
+    expect(btn(t, "On the wall")).toBeTruthy();       // undone: the shoe is back
   });
 });

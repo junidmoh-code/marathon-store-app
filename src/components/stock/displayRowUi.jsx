@@ -53,7 +53,7 @@ export function SizePicker({ sizes = [], onPick, onCancel, title, note, confirmL
       <div style={{ fontSize: 14, fontWeight: 800, color: "#fff" }}>{title}</div>
       {note && <div style={{ fontSize: 12, color: "rgba(233,238,255,.65)", lineHeight: 1.5 }}>{note}</div>}
       {sizes.length ? (
-        <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 7 }}>
           {sizes.map((sz) => {
             const on = picked === sz;
             return (
@@ -73,7 +73,7 @@ export function SizePicker({ sizes = [], onPick, onCancel, title, note, confirmL
           This product has no sizes on record — fix the product first. Nothing here will invent one.
         </div>
       )}
-      <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: 7 }}>
         <button type="button" disabled={!picked || busy} onClick={() => picked && onPick(picked)}
           style={{ ...bGray, borderColor: picked ? GREEN : "rgba(255,255,255,.14)",
                    color: picked ? GREEN : GRAY, opacity: busy ? 0.5 : 1,

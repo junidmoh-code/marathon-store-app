@@ -1,0 +1,74 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+
+// A device: a localStorage and a window that fires "online". Set up BEFORE the
+// module loads, because it listens for "online" at load.
+const mem = new Map();
+globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+globalThis.window = globalThis.window || new EventTarget();
+const {
+  enqueueDisplayWrite, setOutboxSender, subscribeOutbox, onOutboxReject, onOutboxSent,
+  kickOutbox, outboxCount, outboxEntries, isRetryable, OUTBOX_KEY, _resetOutboxForTests,
+} = await import("./displayOutbox");
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+let online = true;
+Object.defineProperty(globalThis.navigator, "onLine", { configurable: true, get: () => online });
+
+beforeEach(() => { _resetOutboxForTests(); online = true; });
+
+describe("display check outbox", () => {
+  it("offline: the write waits on the device, then sends when signal returns", async () => {
+    online = false;
+    const sender = vi.fn(async () => (online ? { ok: true } : { ok: false, message: "Client is offline." }));
+    const counts = []; subscribeOutbox((n) => counts.push(n));
+    const sent = vi.fn(); onOutboxSent(sent);
+    setOutboxSender(sender);
+    enqueueDisplayWrite({ kind: "register", store: "marathon-pe", productId: "p1", size: "9" });
+    await flush();
+    expect(outboxCount()).toBe(1);                                  // kept, not dropped
+    expect(JSON.parse(localStorage.getItem(OUTBOX_KEY))).toHaveLength(1);   // survives a reload
+    online = true;
+    window.dispatchEvent(new Event("online"));
+    await flush(); await flush();
+    expect(outboxCount()).toBe(0);
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(sender.mock.calls.at(-1)[0]).toMatchObject({ productId: "p1", size: "9" });
+    expect(counts.at(-1)).toBe(0);
+  });
+
+  it("a refusal is dropped and reported, so the screen can undo it", async () => {
+    const rejected = vi.fn(); onOutboxReject(rejected);
+    setOutboxSender(async () => ({ ok: false, message: "That display record no longer exists" }));
+    enqueueDisplayWrite({ kind: "close", store: "trophy", row: { rowId: "r1" } });
+    await flush(); await flush();
+    expect(outboxCount()).toBe(0);
+    expect(rejected).toHaveBeenCalledWith(expect.objectContaining({ kind: "close" }), "That display record no longer exists");
+  });
+
+  it("sends in order, and a saved-with-warning counts as saved", async () => {
+    const order = [];
+    setOutboxSender(async (e) => { order.push(e.productId); return e.productId === "a" ? { ok: false, warning: "re-check failed" } : { ok: true }; });
+    enqueueDisplayWrite({ kind: "register", productId: "a" });
+    enqueueDisplayWrite({ kind: "register", productId: "b" });
+    await flush(); await flush(); await flush();
+    expect(order).toEqual(["a", "b"]);
+    expect(outboxEntries()).toEqual([]);
+  });
+
+  it("nothing sends without a sender (screen closed); it goes when the screen opens", async () => {
+    enqueueDisplayWrite({ kind: "register", productId: "x" });
+    await kickOutbox();
+    expect(outboxCount()).toBe(1);
+    const s = vi.fn(async () => ({ ok: true }));
+    setOutboxSender(s);
+    await flush(); await flush();
+    expect(s).toHaveBeenCalledTimes(1);
+  });
+
+  it("network-shaped failures are retryable; refusals are not", () => {
+    expect(isRetryable({ message: "the display records could not be read (x)" }, true)).toBe(true);
+    expect(isRetryable({ message: "timed out" }, true)).toBe(true);
+    expect(isRetryable({ message: "Refused" }, false)).toBe(true);
+    expect(isRetryable({ message: "Refused" }, true)).toBe(false);
+  });
+});

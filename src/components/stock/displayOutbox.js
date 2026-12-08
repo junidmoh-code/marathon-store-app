@@ -1,0 +1,115 @@
+// ─── DISPLAY CHECK OUTBOX (Junid, 8 Dec 2026) ────────────────────────────────
+// "Every tap is instant, even on a bad signal." A display-record write from the
+// Display check (On the wall / a size change / a close) goes into this outbox
+// on the device FIRST; the screen updates at once, and the outbox sends it in
+// the background through the SAME store functions as before
+// (registerDisplayRow / closeDisplayRow — their re-read, dedupe and
+// rules-validated timestamps run at send time, unchanged). It retries when the
+// signal returns and survives a reload (localStorage: a handful of tiny
+// entries — the offline mirror's IndexedDB keeps a fixed schema, and bumping it
+// would wipe every device's copy).
+//
+// NOT IN HERE: "Not on the wall". That raises a display request, and queuing
+// request creation would change how requests are created (CLAUDE.md rule 2).
+// It still goes straight to the server, as before.
+//
+// A refusal from the server (ok:false with a reason) is DROPPED and reported
+// through onReject, so the screen can undo the change and show a toast. A
+// network-shaped failure keeps the entry for the next try.
+
+export const OUTBOX_KEY = "mc.displayOutbox.v1";
+export const RETRY_MS = 15000;
+export const SEND_TIMEOUT_MS = 20000;
+
+const storage = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+
+function load() {
+  try {
+    const raw = storage()?.getItem(OUTBOX_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch { return []; }
+}
+function save(list) {
+  try { storage()?.setItem(OUTBOX_KEY, JSON.stringify(list)); } catch { /* full or blocked: memory still holds it */ }
+}
+
+let queue = load();
+let sending = false;
+let sender = null;
+let timer = null;
+const listeners = new Set();
+const rejectors = new Set();
+const sentListeners = new Set();
+
+const emit = () => { for (const l of listeners) l(queue.length); };
+
+/** Network-shaped: offline, timed out, or the pre-write read could not be made. */
+export function isRetryable(res, online = globalThis.navigator?.onLine !== false) {
+  if (!online) return true;
+  const m = String(res?.message || res?.error || "");
+  return /offline|network|timed? ?out|disconnect|unavailable|could not be read|failed to fetch/i.test(m);
+}
+
+export function outboxEntries() { return queue.slice(); }
+export function outboxCount() { return queue.length; }
+
+export function subscribeOutbox(fn) { listeners.add(fn); fn(queue.length); return () => listeners.delete(fn); }
+export function onOutboxReject(fn) { rejectors.add(fn); return () => rejectors.delete(fn); }
+export function onOutboxSent(fn) { sentListeners.add(fn); return () => sentListeners.delete(fn); }
+
+/** The screen hands over the function that performs one entry (it holds the live ledger). */
+export function setOutboxSender(fn) {
+  sender = fn;
+  if (fn) kickOutbox();
+  return () => { if (sender === fn) sender = null; };
+}
+
+export function enqueueDisplayWrite(entry) {
+  const e = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, ...entry };
+  queue = [...queue, e];
+  save(queue); emit();
+  kickOutbox();
+  return e;
+}
+
+const withTimeout = (p, ms) => Promise.race([
+  p, new Promise((_, rej) => setTimeout(() => rej(new Error("timed out")), ms)),
+]);
+
+function schedule() {
+  if (timer || !queue.length) return;
+  timer = setTimeout(() => { timer = null; kickOutbox(); }, RETRY_MS);
+}
+
+export async function kickOutbox() {
+  if (sending || !sender || !queue.length) { schedule(); return; }
+  sending = true;
+  try {
+    while (queue.length && sender) {
+      const e = queue[0];
+      let res;
+      try { res = await withTimeout(Promise.resolve(sender(e)), SEND_TIMEOUT_MS); }
+      catch (err) { res = { ok: false, message: String(err?.message || err), thrown: true }; }
+      const saved = res?.ok || (res && res.warning && !res.message);
+      if (!saved && (res?.thrown || isRetryable(res))) break;   // keep it; try again later
+      queue = queue.filter((x) => x.id !== e.id);
+      save(queue); emit();
+      if (saved) for (const f of sentListeners) f(e, res);
+      else for (const f of rejectors) f(e, res?.message || "refused");
+    }
+  } finally {
+    sending = false;
+    schedule();
+  }
+}
+
+if (typeof window !== "undefined" && window.addEventListener) {
+  window.addEventListener("online", () => kickOutbox());
+}
+
+export function _resetOutboxForTests() {
+  queue = []; sending = false; sender = null; clearTimeout(timer); timer = null;
+  listeners.clear(); rejectors.clear(); sentListeners.clear();
+  try { storage()?.removeItem(OUTBOX_KEY); } catch { /* ignore */ }
+}

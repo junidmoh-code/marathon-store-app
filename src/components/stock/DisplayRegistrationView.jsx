@@ -76,6 +76,7 @@ import { SizePicker, HistoryToggle } from "./displayRowUi";
 import { FONT } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { startLabelPrint } from "./productLabel";
+import { enqueueDisplayWrite, setOutboxSender, subscribeOutbox, onOutboxReject, onOutboxSent } from "./displayOutbox";
 
 // THE WALLS COME FROM THE NETWORK REGISTRY: every shop — Marathon PE, Trophy,
 // Marathon Pine and Concrete on the seed (Junid, 7 Nov 2026). A wall's hubs
@@ -187,7 +188,14 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
     () => (GATED_PAIR.length ? GATED_PAIR : displayHubsForStore(store, network).slice(0, 2)),
     [GATED_PAIR, network, store]
   );
+  // SEARCH WAITS 150 ms after the last key (Junid, 8 Dec 2026), and runs on
+  // what is already in memory — the box shows every key at once.
+  const [qInput, setQInput] = useState("");
   const [q, setQ] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => { setQ(qInput); setPage(0); }, 150);
+    return () => clearTimeout(t);
+  }, [qInput]);
   const [page, setPage] = useState(0);
   const [acting, setActing] = useState(null);      // productId whose picker is open
   const [busy, setBusy] = useState(null);
@@ -195,7 +203,12 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
   const [storeMenu, setStoreMenu] = useState(false);
   const [reqOpen, setReqOpen] = useState(false);     // Requested bar — closed by default
   const [dupOpen, setDupOpen] = useState(false);     // duplicates bar — closed by default
-  const [toast, setToast] = useState(null);           // print result, bottom of the screen
+  // Taps the outbox has not confirmed yet, so the screen shows them at once:
+  // { [store::productId]: { size, entryId } } and a set of closed row ids.
+  const [optimistic, setOptimistic] = useState({});
+  const [closedIds, setClosedIds] = useState(() => new Set());
+  const [pendingN, setPendingN] = useState(0);
+  const [toast, setToast] = useState(null);           // print / save result, bottom of the screen
   const toastTimer = useRef(null);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
   const flash = (tone, text) => {
@@ -249,11 +262,14 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
     return ids;
   }, [requests, tapped, store]);
   const hubData = useMemo(() => Object.fromEntries(
-    [[HUB_PAIR[0], hub1], [HUB_PAIR[1], hub2]].filter(([h]) => !!h).map(([h, st]) => [h, {
-      cells: st.cells, ready: !!st.settled,
+    [[HUB_PAIR[0], hub1.cells, hub1.settled], [HUB_PAIR[1], hub2.cells, hub2.settled]].filter(([h]) => !!h).map(([h, cells, settled]) => [h, {
+      cells, ready: !!settled,
       promised: readyPromisedByCell(orders, h, productsByIdObj),
     }])
-  ), [hub1, hub2, orders, productsByIdObj, HUB_PAIR]);
+  // Keyed on the cells and flags, NOT the hook objects: those are new on every
+  // render, which re-ran readyPromisedByCell over every order on each key
+  // press — the screen's lag (8 Dec 2026).
+  ), [hub1.cells, hub1.settled, hub2.cells, hub2.settled, orders, productsByIdObj, HUB_PAIR]);
 
   // BOTH LEDGER AND CELLS MUST HAVE ANSWERED. With the ledger unanswered every
   // shoe reads as "no display record", and a tap would open a SECOND row beside
@@ -288,8 +304,9 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
   // memory (the same match the app's product search uses) — no extra read.
   const codeHit = useCallback((p) => codeMatchesQuery(p, q), [q]);
   const found = useMemo(
-    () => filterCandidates(candidates, { q, alsoMatch: codeHit }).filter((c) => !requestedIds.has(c.productId)),
-    [candidates, q, codeHit, requestedIds]
+    () => filterCandidates(candidates, { q, alsoMatch: codeHit })
+      .filter((c) => !requestedIds.has(c.productId) && !optimistic[`${store}::${c.productId}`]),
+    [candidates, q, codeHit, requestedIds, optimistic, store]
   );
   const searched = useMemo(
     () => (ready
@@ -323,8 +340,10 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
   // 2026: low priority, dealt with as they go); the main list keeps the rest.
   const onRecord = useMemo(() => {
     const seen = new Set(duplicates.map((d) => d.productId));
-    return searched.filter((g) => !seen.has(g.productId));
-  }, [duplicates, searched]);
+    return searched.filter((g) => !seen.has(g.productId))
+      .map((g) => ({ ...g, rows: g.rows.filter((r) => !closedIds.has(r.rowId)) }))
+      .filter((g) => g.rows.length > 0);
+  }, [duplicates, searched, closedIds]);
   const shown = found.slice(0, (page + 1) * PAGE);
 
   // "None in any warehouse" is an answer about the stock AT THE TAP. It stands
@@ -370,21 +389,43 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
   // A wall with no gated hub raises nothing at all (see the header).
   const canRequest = requestable && (!ordersScope || ordersScope === store);
 
-  const onWall = async (candidate, size, existingRow = null) => {
-    setBusy(candidate.productId); setNote(null);
+  // ── WRITES GO THROUGH THE DEVICE OUTBOX (displayOutbox.js) ───────────────
+  // The screen changes at once and the sheet closes; the outbox sends in the
+  // background with the same store functions, retries when signal returns,
+  // and a refusal undoes the change with a toast.
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  useEffect(() => setOutboxSender((e) => (e.kind === "close"
+    ? closeDisplayRow({ rows: rowsRef.current, row: e.row, reason: e.reason, via: "wall_walk", detail: { reason: e.reason, store: e.store } })
+    : registerDisplayRow({ rows: rowsRef.current, store: e.store, productId: e.productId, productName: e.productName,
+                           size: e.size, bookedHub: e.bookedHub ?? null, via: "wall_walk" }))), []);
+  useEffect(() => subscribeOutbox(setPendingN), []);
+  useEffect(() => {
+    const undo = (e) => {
+      if (e.kind === "close") setClosedIds((s0) => { const n = new Set(s0); n.delete(e.row?.rowId); return n; });
+      else setOptimistic((o) => { const k = `${e.store}::${e.productId}`; if (o[k]?.entryId !== e.id) return o; const n = { ...o }; delete n[k]; return n; });
+    };
+    const offReject = onOutboxReject((e, msg) => {
+      undo(e);
+      flash("err", `${e.productName || e.row?.productName || "Display"}: not saved — ${msg}`);
+    });
+    const offSent = onOutboxSent((e, res) => {
+      undo(e);   // the local copy now carries it (pendingWrites echo)
+      if (res?.warning) flash("err", res.warning);
+    });
+    return () => { offReject(); offSent(); };
+  }, []);
+
+  const onWall = (candidate, size, existingRow = null) => {
+    setNote(null); setActing(null);
     // The hub that HOLDS the picked size — not a hub the operator guessed at.
     // For a correction the row keeps the hub it already had, including null.
     const bookedHub = existingRow ? (existingRow.bookedHub ?? null) : hubForSize(candidate, size);
-    const res = await registerDisplayRow({
-      rows, store, productId: candidate.productId,
-      productName: candidate.productName || candidate.product?.name || "",
-      size, bookedHub, via: "wall_walk",
-    });
-    setBusy(null); setActing(null);
-    setNote(res.ok
-      ? { tone: "ok", text: `${candidate.productName} · size ${formatSize(size)} is on ${labelFor(store)}'s record. No stock moved.` }
-      : { tone: "err", text: res.message });
-    return !!res.ok;
+    const productName = candidate.productName || candidate.product?.name || "";
+    const e = enqueueDisplayWrite({ kind: "register", store, productId: candidate.productId, productName, size, bookedHub });
+    if (!existingRow) setOptimistic((o) => ({ ...o, [`${store}::${candidate.productId}`]: { size, entryId: e.id } }));
+    setNote({ tone: "ok", text: `${productName} · size ${formatSize(size)} is on ${labelFor(store)}'s record. No stock moved.` });
+    return true;
   };
 
   // ── LABEL PRINT IN THE DISPLAY CHECK (Junid, 8 Dec 2026) ─────────────────
@@ -402,9 +443,9 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
   };
   const printNow = (product) => { setActing(null); firePrint(startLabelPrint(), product); };
   const confirmAndPrint = (candidate, size, existingRow = null) => {
-    const print = startLabelPrint();          // inside the tap; does not delay the write
+    const print = startLabelPrint();          // inside the tap (Bluetooth needs the gesture)
     const product = candidate.product;
-    onWall(candidate, size, existingRow).then((ok) => { if (ok && product) firePrint(print, product); });
+    if (onWall(candidate, size, existingRow) && product) firePrint(print, product);
   };
   // A plain function, not a component: a component declared in render would
   // remount on every stream update and lose the picked size.
@@ -443,17 +484,15 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
     }
   };
 
-  const closeRow = async (row, reason) => {
-    setBusy(row.productId); setNote(null);
-    const res = await closeDisplayRow({ rows, row, reason, via: "wall_walk", detail: { reason, store } });
-    setBusy(null); setActing(null);
-    setNote(res.ok
-      ? { tone: res.warning ? "err" : "ok", text: res.warning || `Closed the size ${formatSize(rowSizeText(row))} record. No stock moved.` }
-      : { tone: "err", text: res.message });
+  const closeRow = (row, reason) => {
+    setNote(null); setActing(null);
+    enqueueDisplayWrite({ kind: "close", store, row, reason, productName: row.productName || "" });
+    setClosedIds((s0) => new Set(s0).add(row.rowId));
+    setNote({ tone: "ok", text: `Closed the size ${formatSize(rowSizeText(row))} record. No stock moved.` });
   };
 
   const Thumb = ({ p }) => (p?.photoUrl
-    ? <PrimaryPhoto product={p} alt="" style={sheet.thumb} />
+    ? <PrimaryPhoto product={p} alt="" style={sheet.thumb} loading="lazy" decoding="async" />
     : <div style={{ ...sheet.thumb, display: "grid", placeItems: "center", fontSize: 20 }}>👟</div>);
 
   // One card for a shoe already on the record — the main list and the
@@ -513,7 +552,12 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
       <div style={{ marginTop: 16 }}>
         <button type="button" style={sheet.bar} aria-expanded={storeMenu}
                 onClick={() => STORES.length > 1 && setStoreMenu((o) => !o)}>
-          <span>{labelFor(store)}</span>
+          <span>{labelFor(store)}{pendingN > 0 && (
+            <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 500, color: DIM }}>
+              <span style={{ display: "inline-block", width: 7, height: 7, borderRadius: 7, background: ACCENT, marginRight: 5 }} />
+              {pendingN} pending
+            </span>
+          )}</span>
           {STORES.length > 1 && <span style={{ color: DIM }}>{storeMenu ? "▴" : "▾"}</span>}
         </button>
         {storeMenu && (
@@ -528,7 +572,7 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
         )}
       </div>
 
-      <input value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }}
+      <input value={qInput} onChange={(e) => setQInput(e.target.value)}
              placeholder="Search a shoe or barcode…" style={sheet.search} />
 
       {note && <div style={sheet.note(note.tone)}>{note.text}</div>}
@@ -631,7 +675,9 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
       {ready && dupOpen && duplicates.length > 0 && (
         <div style={{ ...sheet.meta, marginTop: 8 }}>Keep the true size, close the rest.</div>
       )}
-      {ready && dupOpen && duplicates.map(recordCard)}
+      {ready && dupOpen && duplicates
+        .map((g) => ({ ...g, rows: g.rows.filter((r) => !closedIds.has(r.rowId)) }))
+        .filter((g) => g.rows.length > 0).map(recordCard)}
 
       {toast && (
         <div role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)",
