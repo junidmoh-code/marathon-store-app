@@ -24,8 +24,7 @@ import { withinScope } from "../utils/shopScope";
 import { useMySections } from "../utils/useMySections";
 import { PrimaryPhoto } from "./shared/PrimaryPhoto.jsx";
 
-const RANDS = (v) =>
-  v == null || v === "" || isNaN(Number(v)) ? "" : `R${Number(v).toLocaleString("en-ZA")}`;
+import { RANDS, productLabelItem } from "./stock/productLabel";
 
 const byName = (a, b) => String(a?.name || "").localeCompare(String(b?.name || ""), undefined, { sensitivity: "base" });
 
@@ -118,7 +117,7 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
       for (const { product, qty } of cartItems) {
         try {
           const { code } = await ensureBarcode(product.id, null);
-          items.push({ code, productName: product.name, price: RANDS(product.retailPrice), count: qty });
+          items.push(productLabelItem(product, code, qty));
         } catch {
           skipped.push(product);   // no barcode yet (needs a stock user once) — skip, keep the rest
         }
