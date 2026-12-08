@@ -7187,6 +7187,17 @@ exports.houseStyles = require("./houseStyles/houseStyles.js").houseStyles;
 //   firebase deploy --only functions:specialRevertOnReceipt
 exports.specialRevertOnReceipt = require("./specialRevert/specialRevert.js").specialRevertOnReceipt;
 
+// ── DISPLAY REQUEST WHEN SNEAKERS ARRIVE AT A HUB (Junid, S32, 8 Dec 2026) ──
+// See functions/displayOnArrival/. Deploy by name, index FIRST, backfill, then trigger:
+//   firebase deploy --only functions:displayOpenIndex
+//   node scripts/display/display-on-arrival-backlog.mjs --backfill
+//   firebase deploy --only functions:displayRequestOnArrival
+{
+  const doa = require("./displayOnArrival/displayOnArrival.js");
+  exports.displayOpenIndex = doa.displayOpenIndex;
+  exports.displayRequestOnArrival = doa.displayRequestOnArrival;
+}
+
 // ── ALTERNATIVES: automatic enrichment + per-product profile (2026-10-09) ────
 // See alternativesProfile.js. Deploy by name:
 //   firebase deploy --only functions:alternativesProfile,functions:alternativesProfileFromAttributes,functions:alternativesEnrichSweep

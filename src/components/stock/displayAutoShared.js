@@ -5,4 +5,5 @@
 export { wallWalkOrder, WALL_WALK_STATUS, REQUEST_LOCK_ROOT, REQUEST_LOCK_MS, requestLockPath, lockHeld } from "./displayRequestCore";
 export { isOpenDisplayRequest, requestStoreFor, rowIsOpen, DISPLAY_ROWS_ROOT, rowSegment } from "./displayRowCore";
 export { productIsFootwear } from "../../utils/footwearLine";
+export { gatedSneakerHubs } from "./availabilityCore";
 export { orderPrefixFor, orderCounterPath, nextCounterValue, formatOrderKey } from "../../utils/orderNumbering";

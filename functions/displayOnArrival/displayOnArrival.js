@@ -45,15 +45,33 @@ if (!admin.apps.length) {
 const OPEN_INDEX_ROOT = "display_requests_open";
 const AUTO_LOG_ROOT = "display_requests_auto";
 const SAFE = /^[^.#$/[\]\s]+$/;
+const ARRIVAL_TYPES = new Set(["transfer_in", "transfer_out", "received"]);
 
-/** The hub this movement put sneakers INTO, or null. */
+/**
+ * The hub this movement put sneakers INTO, or null. Every arrival shape the
+ * app writes (Fable review — most sends do NOT go through in_transit):
+ *   transfer_in  from in_transit → hub         (stock-hold lanes)
+ *   transfer_out from a real location → hub    (direct sends: hub refill,
+ *                Transfer, Network Transfer, Move Excess, Initial Distribution)
+ *   received     reason "{hub}_refill_uncounted" → hub  (uncounted refill send)
+ *   received     supplier receipt into the hub (supplierReceipt.cjs)
+ * A transfer_out INTO in_transit, or OUT of the hub, is not an arrival.
+ */
 function arrivalHub(m, registry) {
   if (!m || !m.productId || !(Number(m.qty) > 0) || typeof m.to !== "string") return null;
   const loc = locationOf(registry, m.to);
   if (!loc || loc.type !== "hub") return null;
+  const hub = resolveLocationId(registry, m.to);
   const lof = (id) => locationOf(registry, id);
-  if (m.type === "transfer_in" && m.from === "in_transit") return resolveLocationId(registry, m.to);
-  if (isSupplierReceipt(m, lof)) return resolveLocationId(registry, m.to);
+  if (m.type === "transfer_in") return m.from === "in_transit" ? hub : null;
+  if (m.type === "transfer_out") {
+    const from = m.from ? resolveLocationId(registry, m.from) : null;
+    return from && from !== hub && lof(m.from) ? hub : null;
+  }
+  if (m.type === "received") {
+    if (!m.from && m.reason === `${hub}_refill_uncounted`) return hub;
+    if (isSupplierReceipt(m, lof)) return hub;
+  }
   return null;
 }
 
@@ -67,9 +85,18 @@ async function drawOrderNumber(db, registry, store, nowMs) {
   const prefix = S.orderPrefixFor(registry, store);
   const path = S.orderCounterPath(registry, store);
   const day = saDayKey(nowMs);
-  const tx = await db.ref(path).transaction((cur) => S.nextCounterValue(cur, day));
-  const n = (tx.snapshot.val() && tx.snapshot.val().counter) || 1;
-  return S.formatOrderKey(prefix, n);
+  // The counter wraps 999 → 1 within a day. Never take a number that already
+  // names an order created TODAY (Fable review): draw again, a few times, then
+  // give up rather than overwrite a live customer order.
+  for (let i = 0; i < 5; i++) {
+    const tx = await db.ref(path).transaction((cur) => S.nextCounterValue(cur, day));
+    const n = (tx.snapshot.val() && tx.snapshot.val().counter) || 1;
+    const id = S.formatOrderKey(prefix, n);
+    const existing = await val(db, `orders/${id}/createdAt`);
+    const exMs = Date.parse(existing || "");
+    if (!Number.isFinite(exMs) || saDayKey(exMs) !== day) return id;
+  }
+  throw new Error(`no free order number for ${store} today`);
 }
 
 const val = async (db, path) => (await db.ref(path).once("value")).val();
@@ -81,9 +108,9 @@ async function displayStanding(db, store, pid) {
 }
 
 /** Is a display request for this product+shop already open? */
-async function requestOpen(db, store, pid, nowMs) {
+async function requestOpen(db, store, pid, nowMs, { ignoreLock = false } = {}) {
   const ids = new Set(Object.keys((await val(db, `${OPEN_INDEX_ROOT}/${store}/${pid}`)) || {}));
-  const lock = await val(db, S.requestLockPath(store, pid));
+  const lock = ignoreLock ? null : await val(db, S.requestLockPath(store, pid));
   if (lock && S.lockHeld(lock, nowMs)) return { open: true, why: "lock_held" };
   if (lock && lock.orderId) ids.add(String(lock.orderId));
   for (const id of ids) {
@@ -95,14 +122,17 @@ async function requestOpen(db, store, pid, nowMs) {
 }
 
 async function handleArrival(db, movementId, m, { nowMs = Date.now(), registry = null } = {}) {
-  if (!m || (m.type !== "transfer_in" && m.type !== "received")) return { skip: "not_arrival" };
+  if (!m || !ARRIVAL_TYPES.has(m.type)) return { skip: "not_arrival" };
   const reg = registry || await loadNetwork(db);
   const hub = arrivalHub(m, reg);
   if (!hub) return { skip: "not_hub_arrival" };
+  // Only a hub the app sends sneakers from (the button's own hub list).
+  if (!S.gatedSneakerHubs(reg).includes(hub)) return { skip: "hub_not_gated" };
   const pid = m.productId;
   if (!SAFE.test(pid) || !SAFE.test(String(movementId))) return { skip: "unsafe_id" };
   const product = await val(db, `products/${pid}`);
   if (!product || !S.productIsFootwear(product)) return { skip: "not_sneakers" };
+  if (product.deactivated) return { skip: "deactivated" };
 
   const out = [];
   for (const store of storesServedBy(reg, hub)) {
@@ -119,6 +149,13 @@ async function handleArrival(db, movementId, m, { nowMs = Date.now(), registry =
     const claimAt = nowMs;
     const claim = await db.ref(lockPath).transaction((cur) => (S.lockHeld(cur, claimAt) ? undefined : { claimAt, by: "auto-arrival", orderId: null, orderCreatedAt: null }));
     if (!claim.committed) { out.push({ store, skip: "lock_held" }); continue; }
+    // Re-check under our claim (Fable review): an assistant's display-partner
+    // order takes no lock and reaches the index a moment after it is written.
+    const again = await requestOpen(db, store, pid, nowMs, { ignoreLock: true });
+    if (again.open) {
+      await db.ref(lockPath).transaction((cur) => (cur && cur.claimAt === claimAt && cur.by === "auto-arrival" && !cur.orderId ? null : undefined)).catch(() => {});
+      out.push({ store, skip: again.why, orderId: again.orderId }); continue;
+    }
 
     const nowIso = new Date(nowMs).toISOString();
     let orderId;
@@ -158,10 +195,13 @@ function openIndexUpdates(orderId, before, after) {
 }
 
 const displayRequestOnArrival = onValueCreated(
-  { ref: "/stock_movements/{mvId}", instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "256MiB", timeoutSeconds: 60, retry: false },
+  // ONE AT A TIME (Fable review): a big delivery is hundreds of arrivals; in
+  // series they share the order counter politely with the tills and the lock
+  // + index checks see each other's writes.
+  { ref: "/stock_movements/{mvId}", instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "256MiB", timeoutSeconds: 120, retry: false, maxInstances: 1, concurrency: 1 },
   async (event) => {
     const m = event.data.val();
-    if (!m || (m.type !== "transfer_in" && m.type !== "received")) return; // no read for the rest
+    if (!m || !ARRIVAL_TYPES.has(m.type)) return; // no read for the rest
     try {
       const r = await handleArrival(admin.database(), event.params.mvId, m);
       for (const o of (r && r.out) || []) if (o.raised) console.log(`displayRequestOnArrival: #${o.orderId} ${r.pid} → ${o.store} from ${o.hub}`);
@@ -171,14 +211,31 @@ const displayRequestOnArrival = onValueCreated(
   }
 );
 
+// The index is written from the order AS IT IS NOW (re-read), not from the
+// event's before/after, so out-of-order delivery cannot leave it wrong; a
+// failed write throws and is retried. (Fable review.)
+async function syncOpenIndex(db, orderId, before, after) {
+  const current = await val(db, `orders/${orderId}`);
+  const u = {};
+  for (const stale of [before, after]) {
+    const k = openIndexUpdates(orderId, stale, null);
+    if (k) Object.assign(u, k);
+  }
+  const now = openIndexUpdates(orderId, null, current);
+  if (now) Object.assign(u, now);
+  if (Object.keys(u).length) await db.ref().update(u);
+  return u;
+}
+
 const displayOpenIndex = onValueWritten(
-  { ref: "/orders/{orderId}", instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "256MiB", timeoutSeconds: 60, retry: false },
+  { ref: "/orders/{orderId}", instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "256MiB", timeoutSeconds: 60, retry: true },
   async (event) => {
     const id = event.params.orderId;
     if (!SAFE.test(id)) return;
-    const u = openIndexUpdates(id, event.data.before.val(), event.data.after.val());
-    if (u) await admin.database().ref().update(u).catch((e) => console.error(`displayOpenIndex ${id}: ${e?.message || e}`));
+    const b = event.data.before.val(), a = event.data.after.val();
+    if (!openIndexUpdates(id, b, null) && !openIndexUpdates(id, null, a)) return; // neither side is an open display request: no read
+    await syncOpenIndex(admin.database(), id, b, a);
   }
 );
 
-module.exports = { displayRequestOnArrival, displayOpenIndex, handleArrival, arrivalHub, openIndexUpdates, saDayKey, OPEN_INDEX_ROOT, AUTO_LOG_ROOT };
+module.exports = { displayRequestOnArrival, displayOpenIndex, handleArrival, syncOpenIndex, arrivalHub, openIndexUpdates, saDayKey, OPEN_INDEX_ROOT, AUTO_LOG_ROOT };

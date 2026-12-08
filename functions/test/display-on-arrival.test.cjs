@@ -2,7 +2,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { handleArrival, openIndexUpdates } = require("../displayOnArrival/displayOnArrival.js");
+const { handleArrival, openIndexUpdates, syncOpenIndex, saDayKey } = require("../displayOnArrival/displayOnArrival.js");
+const S = require("../displayOnArrival/shared.generated.cjs");
 const { normalizeNetwork, storesServedBy } = require("../lib/network-registry.cjs");
 
 const REG = normalizeNetwork(null);
@@ -20,7 +21,12 @@ function fakeDb(seed) {
         once: async () => ({ val: () => get(p) }),
         set: async (v) => set(p, v),
         update: async (u) => { for (const [k, v] of Object.entries(u)) set(p ? `${p}/${k}` : k, v); },
-        transaction: async (fn) => { const nv = fn(get(p)); if (nv === undefined) return { committed: false, snapshot: { val: () => get(p) } }; set(p, nv); return { committed: true, snapshot: { val: () => get(p) } }; },
+        // Admin SDK shape: a NULL guess first, re-run with the real value if wrong.
+        transaction: async (fn) => {
+          const real = get(p); let nv = fn(null); if (real !== null) nv = fn(real);
+          if (nv === undefined) return { committed: false, snapshot: { val: () => get(p) } };
+          set(p, nv); return { committed: true, snapshot: { val: () => get(p) } };
+        },
       };
     },
   };
@@ -84,7 +90,9 @@ test("sales, counts, refill bookkeeping, stock leaving the hub, Central arrivals
   for (const m of [
     { ...ARRIVAL, type: "sold", from: "marathon-pe", to: null },
     { ...ARRIVAL, type: "adjustment", from: null, reason: "stock-take" },
-    { ...ARRIVAL, type: "received", from: null, reason: "hub1_refill_uncounted" },
+    { ...ARRIVAL, type: "received", from: null, reason: "hub2_refill_uncounted" }, // names another hub
+    { ...ARRIVAL, type: "transfer_out", from: "central", to: "in_transit" },
+    { ...ARRIVAL, type: "transfer_out", from: "hub1", to: "hub1" },
     { ...ARRIVAL, type: "received", from: null, reason: "display_registration" },
     { ...ARRIVAL, type: "transfer_out", from: "hub1", to: "in_transit" },
     { ...ARRIVAL, to: "central" },
@@ -111,4 +119,58 @@ test("the open-request index follows every order write", () => {
   assert.deepEqual(openIndexUpdates("042", open, { ...open, displayRefillStatus: "refilled" }), { "display_requests_open/trophy/p1/042": null });
   assert.equal(openIndexUpdates("042", open, { ...open, updatedAt: "y" }), null);
   assert.equal(openIndexUpdates("043", null, { productId: "p1", destShop: "trophy", status: "incoming" }), null);
+});
+
+test("a DIRECT send into a hub (transfer_out central → hub) and an uncounted refill both count as arrivals", async () => {
+  for (const m of [
+    { ...ARRIVAL, type: "transfer_out", from: "central", to: "hub1" },
+    { ...ARRIVAL, type: "transfer_out", from: "hub2", to: "hub1" },
+    { ...ARRIVAL, type: "received", from: null, reason: "hub1_refill_uncounted" },
+  ]) {
+    const db = fakeDb(seed());
+    const r = await handleArrival(db, "mvd", m, { registry: REG, nowMs: NOW });
+    assert.equal(r.hub, "hub1", JSON.stringify(m));
+    assert.equal(orders(db).length, storesServedBy(REG, "hub1").length, JSON.stringify(m));
+  }
+});
+
+test("a deactivated sneaker raises nothing", async () => {
+  const s = seed(); s.products.p1 = { ...SHOE, deactivated: { at: 1 } };
+  const db = fakeDb(s);
+  assert.equal((await handleArrival(db, "mv1", ARRIVAL, { registry: REG, nowMs: NOW })).skip, "deactivated");
+});
+
+test("the server order IS the button's wallWalkOrder, plus two provenance fields", async () => {
+  const db = fakeDb(seed());
+  await handleArrival(db, "mv1", ARRIVAL, { registry: REG, nowMs: NOW });
+  const [id, o] = Object.entries(db.root.orders)[0];
+  const expected = S.wallWalkOrder({ orderId: id, store: o.destShop, hub: "hub1", product: { ...SHOE, id: "p1" }, nowIso: new Date(NOW).toISOString(), by: null });
+  const { raisedVia, autoRaisedFromMovement, raisedByEmail, ...rest } = o;
+  assert.deepEqual(rest, expected);
+  assert.equal(raisedVia, "arrival");
+});
+
+test("the day key matches the app's saTodayKey (0-based month) and a same-day number is never reused", async () => {
+  assert.equal(saDayKey(Date.parse("2026-12-08T21:59:00Z")), "2026-11-8");
+  assert.equal(saDayKey(Date.parse("2026-12-08T22:01:00Z")), "2026-11-9");
+  const shops = storesServedBy(REG, "hub1");
+  const day = saDayKey(NOW);
+  const s = seed({ orderCounter: { day, counter: 41 }, orders: { "042": { createdAt: new Date(NOW - 60_000).toISOString(), status: "incoming", productId: "x" } } });
+  // a store with its own prefix draws elsewhere; the shared counter is the risk
+  const db = fakeDb(s);
+  await handleArrival(db, "mv1", ARRIVAL, { registry: REG, nowMs: NOW });
+  assert.equal(db.root.orders["042"].status, "incoming", "today's customer order untouched");
+  assert.equal(orders(db).length, 1 + shops.length);
+});
+
+test("the open index is written from the order as it is now (key reuse, out-of-order events)", async () => {
+  const open = { productId: "p1", destShop: "trophy", requestDisplayPartner: true, status: "display_request", displayRefillScheduledAt: "x", displayRefillStatus: null };
+  // key 042 reused by an unrelated order: the stale entry goes
+  let db = fakeDb({ orders: { "042": { productId: "zz", destShop: "trophy", status: "incoming" } }, display_requests_open: { trophy: { p1: { "042": true } } } });
+  await syncOpenIndex(db, "042", open, db.root.orders["042"]);
+  assert.equal(db.root.display_requests_open?.trophy?.p1?.["042"], undefined);
+  // an event saying "closed" delivered after it was reopened: the index keeps it open
+  db = fakeDb({ orders: { "043": open } });
+  await syncOpenIndex(db, "043", open, { ...open, displayRefillStatus: "refilled" });
+  assert.equal(db.root.display_requests_open.trophy.p1["043"], true);
 });

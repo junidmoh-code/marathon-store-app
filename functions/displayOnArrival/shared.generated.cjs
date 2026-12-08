@@ -26,6 +26,7 @@ __export(displayAutoShared_exports, {
   REQUEST_LOCK_ROOT: () => REQUEST_LOCK_ROOT,
   WALL_WALK_STATUS: () => WALL_WALK_STATUS,
   formatOrderKey: () => formatOrderKey,
+  gatedSneakerHubs: () => gatedSneakerHubs,
   isOpenDisplayRequest: () => isOpenDisplayRequest,
   lockHeld: () => lockHeld,
   nextCounterValue: () => nextCounterValue,
@@ -634,8 +635,8 @@ function normalizeNetwork(raw) {
   const r = isObj(raw) ? raw : {};
   const rawLocs = isObj(r.locations) ? r.locations : {};
   const locations = {};
-  const ids = [.../* @__PURE__ */ new Set([...Object.keys(DEFAULT_NETWORK.locations), ...Object.keys(rawLocs)])];
-  for (const id of ids) {
+  const ids2 = [.../* @__PURE__ */ new Set([...Object.keys(DEFAULT_NETWORK.locations), ...Object.keys(rawLocs)])];
+  for (const id of ids2) {
     if (id === TRANSIT_ID || REMOVED_LOCATION_IDS.includes(id)) continue;
     const loc = normLocation(id, rawLocs[id], DEFAULT_NETWORK.locations[id]);
     if (loc) locations[id] = loc;
@@ -702,12 +703,34 @@ function locationOf(registry, anyName) {
   const id = resolveLocationId(registry, anyName);
   return id && id !== TRANSIT_ID ? reg(registry).locations[id] : null;
 }
+function sectionOf(registry, anyName) {
+  const l = locationOf(registry, anyName);
+  return l ? l.section : null;
+}
+function isLive(registry, anyName) {
+  const l = locationOf(registry, anyName);
+  return !!l && l.live === true;
+}
+function solveOn(registry, anyName) {
+  const l = locationOf(registry, anyName);
+  return !!l && l.solve === true;
+}
+function autoRefillMode(registry, anyName) {
+  const l = locationOf(registry, anyName);
+  return l && AUTO_REFILL_MODES.includes(l.autoRefill) ? l.autoRefill : "off";
+}
+function autoRefillOn(registry, anyName) {
+  return autoRefillMode(registry, anyName) !== "off";
+}
 function listLocations(registry, filter) {
   const f = filter || {};
   return Object.values(reg(registry).locations).filter((l) => f.includeRetired ? true : l.retired !== true).filter((l) => f.type ? l.type === f.type : true).filter((l) => f.section ? l.section === f.section : true).filter((l) => f.liveOnly ? l.live === true : true).filter((l) => f.solveOnly ? l.solve === true : true).filter((l) => f.autoRefillOnly ? l.autoRefill !== "off" : true).sort((a, b) => a.sort - b.sort || a.id.localeCompare(b.id));
 }
 function storesOf(registry, filter) {
   return listLocations(registry, { ...filter || {}, type: "store" });
+}
+function hubsOf(registry, filter) {
+  return listLocations(registry, { ...filter || {}, type: "hub" });
 }
 function numberPrefixFor(registry, anyStore) {
   const l = locationOf(registry, anyStore);
@@ -732,6 +755,17 @@ var DIVISION_NEVER_KEEPS = Object.freeze({ concrete: Object.freeze(["perfumes"])
 var SNEAKER_SOLVE_HUBS = Object.freeze(["hub1", "hub2", "hub3"]);
 
 // src/components/stock/sectionRouting.js
+var net = (network) => network && network.locations && network.aliasIndex ? network : currentNetwork();
+var ids = (list) => list.map((l) => l.id);
+var filters = ({ section, liveOnly, solveOnly, autoRefillOnly } = {}) => ({
+  ...section ? { section } : {},
+  ...liveOnly ? { liveOnly: true } : {},
+  ...solveOnly ? { solveOnly: true } : {},
+  ...autoRefillOnly ? { autoRefillOnly: true } : {}
+});
+function hubIds(network, opts = {}) {
+  return ids(hubsOf(net(network), filters(opts)));
+}
 var NON_HUB_FLOW_KEYS = Object.freeze(["sneakers", "slides"]);
 
 // src/components/stock/stockTrust.js
@@ -743,6 +777,10 @@ var FOOTWEAR_GROUP_KEYS = Object.freeze([...FOOTWEAR_CATEGORY_KEYS, "designer-sh
 
 // src/components/stock/availabilityCore.js
 var READY_PROMISE_MAX_AGE_MS = 20 * 60 * 1e3;
+function gatedSneakerHubs(network) {
+  const N = net(network);
+  return hubIds(N).filter((h) => sectionOf(N, h) === 2 ? isLive(N, h) : solveOn(N, h) && autoRefillOn(N, h));
+}
 
 // src/utils/stores.js
 var shopsInOrder = (network) => [...storesOf(network)].sort((a, b) => b.section - a.section || a.sort - b.sort || a.id.localeCompare(b.id));
@@ -910,6 +948,7 @@ function formatOrderKey(prefix, counter) {
   REQUEST_LOCK_ROOT,
   WALL_WALK_STATUS,
   formatOrderKey,
+  gatedSneakerHubs,
   isOpenDisplayRequest,
   lockHeld,
   nextCounterValue,

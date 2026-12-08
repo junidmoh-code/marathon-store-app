@@ -14,7 +14,7 @@ const { normalizeNetwork, storesServedBy, wallAllows, listLocations } = require(
 
 const backfill = process.argv.includes("--backfill");
 const reg = normalizeNetwork((await db.ref("network").get()).val());
-const HUBS = ["hub1", "hub2", "hub3"];
+const HUBS = S.gatedSneakerHubs(reg); // the hubs the trigger acts on
 
 // 1. open display requests, from every location's orders (destShop index)
 const open = {}; // store → pid → [orderId]
