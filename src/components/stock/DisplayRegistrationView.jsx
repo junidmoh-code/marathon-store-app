@@ -76,7 +76,7 @@ import { SizePicker, HistoryToggle } from "./displayRowUi";
 import { FONT } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { startLabelPrint } from "./productLabel";
-import { enqueueDisplayWrite, setOutboxSender, subscribeOutbox, onOutboxReject, onOutboxSent, myOutboxEntries, setOutboxUidSource, currentOutboxUid } from "./displayOutbox";
+import { enqueueDisplayWrite, setOutboxSender, subscribeOutbox, onOutboxReject, onOutboxSent, myOutboxEntries, setOutboxUidSource, currentOutboxUid, kickOutbox } from "./displayOutbox";
 import { auth } from "../../firebase";
 
 // THE WALLS COME FROM THE NETWORK REGISTRY: every shop — Marathon PE, Trophy,
@@ -396,19 +396,25 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
   // and a refusal undoes the change with a toast.
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
+  // The uid source is set BEFORE the sender, so the first kick on mount can
+  // already send this account's entries (review of #1141).
+  useEffect(() => { setOutboxUidSource(() => auth?.currentUser?.uid || null); }, []);
   useEffect(() => setOutboxSender((e) => (e.uid && e.uid !== currentOutboxUid()
     ? { ok: false, message: "offline — waiting for the account that tapped" }   // retryable; never sent as someone else
     : e.kind === "close"
     ? closeDisplayRow({ rows: rowsRef.current, row: e.row, reason: e.reason, via: "wall_walk", detail: { reason: e.reason, store: e.store } })
     : registerDisplayRow({ rows: rowsRef.current, store: e.store, productId: e.productId, productName: e.productName,
                            size: e.size, bookedHub: e.bookedHub ?? null, via: "wall_walk" }))), []);
-  useEffect(() => { setOutboxUidSource(() => auth?.currentUser?.uid || null); }, []);
   // Products with a write still in the outbox: their record buttons wait, so a
   // close cannot target the row a queued correction is about to replace.
   const [pendingKeys, setPendingKeys] = useState(() => new Set());
   // Only THIS account's entries count (CodeRabbit #1140): another account's
   // unsent write neither shows as pending nor blocks this person's buttons.
-  const uidNow = auth?.currentUser?.uid || null;
+  // Re-render on sign-in/out so the pending view follows the account.
+  const [uidNow, setUidNow] = useState(() => auth?.currentUser?.uid || null);
+  useEffect(() => (typeof auth?.onAuthStateChanged === "function"
+    ? auth.onAuthStateChanged((u) => { setUidNow(u?.uid || null); kickOutbox(); })
+    : undefined), []);
   useEffect(() => subscribeOutbox(() => {
     const mine = myOutboxEntries();
     setPendingN(mine.length);
