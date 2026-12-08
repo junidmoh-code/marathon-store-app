@@ -91,3 +91,21 @@ describe("display check outbox", () => {
     expect(JSON.parse(localStorage.getItem(OUTBOX_KEY)).map((e) => e.id)).toContain("other-tab");
   });
 });
+
+describe("outbox merge (CodeRabbit #1140)", () => {
+  beforeEach(() => { _resetOutboxForTests(); setOutboxUidSource(() => "u-a"); });
+  it("an entry another tab saved from an older list is put back, a finished one is not resent", async () => {
+    enqueueDisplayWrite({ kind: "register", productId: "mine" });
+    // the other tab overwrites storage without ours
+    localStorage.setItem(OUTBOX_KEY, JSON.stringify([{ id: "theirs", kind: "register", uid: "u-z" }]));
+    window.dispatchEvent(Object.assign(new Event("storage"), { key: OUTBOX_KEY }));
+    const ids = JSON.parse(localStorage.getItem(OUTBOX_KEY)).map((e) => e.id);
+    expect(ids).toContain("theirs");
+    expect(ids.length).toBe(2);
+    const s = vi.fn(async () => ({ ok: true }));
+    setOutboxSender(s);
+    await flush(); await flush();
+    expect(s).toHaveBeenCalledTimes(1);                         // only ours; theirs is u-z's
+    expect(JSON.parse(localStorage.getItem(OUTBOX_KEY)).map((e) => e.id)).toEqual(["theirs"]);
+  });
+});

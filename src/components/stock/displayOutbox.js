@@ -30,10 +30,26 @@ function load() {
     const raw = st.getItem(OUTBOX_KEY);
     const list = raw ? JSON.parse(raw) : [];
     return Array.isArray(list) ? list : [];
-  } catch { return []; }
+  } catch { return typeof queue === "undefined" ? [] : queue.slice(); }   // unreadable: memory is the copy
 }
 function save(list) {
   try { storage()?.setItem(OUTBOX_KEY, JSON.stringify(list)); } catch { /* full or blocked: memory still holds it */ }
+}
+
+// MERGE, NEVER REPLACE (CodeRabbit #1140): the working list is what storage
+// holds PLUS what this tab holds, minus what this tab has finished. A save
+// that fails, or another tab's save from an older list, can then never drop
+// an accepted tap or resend a finished one; a storage event re-merges and
+// writes back anything the other tab's save left out.
+const done = new Set();
+function merged() {
+  const out = [];
+  const seen = new Set();
+  for (const e of [...load(), ...(queue || [])]) {
+    if (!e || !e.id || seen.has(e.id) || done.has(e.id)) continue;
+    seen.add(e.id); out.push(e);
+  }
+  return out;
 }
 
 // THE ACCOUNT THAT TAPPED (CodeRabbit #1139): an entry carries the uid it was
@@ -61,6 +77,9 @@ export function isRetryable(res, online = globalThis.navigator?.onLine !== false
 }
 
 export function outboxEntries() { return queue.slice(); }
+/** The entries the signed-in account may send (another account's wait unseen). */
+export function myOutboxEntries() { const me = currentUid(); return queue.filter((e) => !e.uid || e.uid === me); }
+export function currentOutboxUid() { return currentUid(); }
 export function outboxCount() { return queue.length; }
 
 export function subscribeOutbox(fn) { listeners.add(fn); fn(queue.length); return () => listeners.delete(fn); }
@@ -76,7 +95,7 @@ export function setOutboxSender(fn) {
 
 // EVERY change re-reads storage first, so two tabs never overwrite each
 // other's entries (CodeRabbit #1139); removal is by id against the fresh copy.
-function mutate(fn) { queue = fn(load()); save(queue); emit(); }
+function mutate(fn) { queue = fn(merged()); save(queue); emit(); }
 
 export function enqueueDisplayWrite(entry) {
   const e = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, uid: currentUid(), ...entry };
@@ -100,7 +119,7 @@ export async function kickOutbox() {
   try {
     for (;;) {
       if (!sender) break;
-      queue = load();
+      queue = merged();
       const me = currentUid();
       const e = queue.find((x) => !x.uid || x.uid === me);
       if (!e) break;
@@ -109,6 +128,7 @@ export async function kickOutbox() {
       catch (err) { res = { ok: false, message: String(err?.message || err), thrown: true }; }
       const saved = res?.ok || (res && res.warning && !res.message);
       if (!saved && (res?.thrown || isRetryable(res))) break;   // keep it; try again later
+      done.add(e.id);
       mutate((q) => q.filter((x) => x.id !== e.id));
       if (saved) for (const f of sentListeners) f(e, res);
       else for (const f of rejectors) f(e, res?.message || "refused");
@@ -121,11 +141,17 @@ export async function kickOutbox() {
 
 if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("online", () => kickOutbox());
-  window.addEventListener("storage", (ev) => { if (ev.key === OUTBOX_KEY) { queue = load(); emit(); } });
+  window.addEventListener("storage", (ev) => {
+    if (ev.key !== OUTBOX_KEY) return;
+    const before = load().length;
+    queue = merged();
+    if (queue.length !== before) save(queue);   // the other tab's save left ours out: put it back
+    emit();
+  });
 }
 
 export function _resetOutboxForTests() {
-  queue = []; sending = false; sender = null; clearTimeout(timer); timer = null;
+  queue = []; done.clear(); sending = false; sender = null; clearTimeout(timer); timer = null;
   listeners.clear(); rejectors.clear(); sentListeners.clear();
   try { storage()?.removeItem(OUTBOX_KEY); } catch { /* ignore */ }
 }
