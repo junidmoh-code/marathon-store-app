@@ -74,9 +74,18 @@ export function photoIdentity(url) {
   return String(url || "").trim().split("?")[0];
 }
 
+// S33-PHOTOMAIN (8 Dec 2026): an approved generated photo can be the main photo now, the staff photo kept in
+// photoUrlOriginal. The attributes are read from the REAL photo, so that swap is not a new photo (no paid read).
+const AI_PHOTO_RE = /\/o\/products%2F[^%]+%2F(new_arrivals%2F|black_friday%2F(?!src_)|concrete%2F|shopify%2Fgen_|shopify%2Fphoto_proposal|photo_proposal|studio\.(jpe?g|png|webp)(\?|$)|studio-wall\.|cutout-)/i;
+export function visionPhotoOf(product) {
+  const main = String(product?.photoUrl || "").trim();
+  const orig = String(product?.photoUrlOriginal || "").trim();
+  return AI_PHOTO_RE.test(main) && orig && !AI_PHOTO_RE.test(orig) ? orig : main;
+}
+
 /** Does this product need a (new) vision read? */
 export function needsVision(product, node) {
-  const photo = String(product?.photoUrl || "").trim();
+  const photo = visionPhotoOf(product);
   if (!photo) return false;
   if (!isCurrentExtraction(node, EXTRACTOR_VERSION)) return true;
   // Records written before 2026-10-09 carry no photo stamp: they are trusted
@@ -179,7 +188,7 @@ export async function refreshAltProfile(deps, pid, { allowVision = true } = {}) 
 
   let node = await val(db, `${ATTRIBUTES_PATH}/${pid}`);
   let visionOutcome = "not-needed";
-  const photo = String(product.photoUrl || "").trim();
+  const photo = visionPhotoOf(product);
   if (allowVision && needsVision(product, node)) {
     const on = (await val(db, ENRICH_SWITCH_PATH)) !== false;
     const t = now();

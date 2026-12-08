@@ -79,7 +79,7 @@ test("a generated main with no recorded original: the original comes from histor
 });
 
 test("applyApproved: thumbnail first, then one write to the product only — never the pick, queue or poster", async () => {
-  const db = fakeDb({ products: { [PID]: { name: "Tee", photoUrl: ORIG, gallery: [ANGLE] } } });
+  const db = fakeDb({ products: { [PID]: { name: "Tee", photoUrl: ORIG, gallery: [ANGLE] } }, bf_campaign_2026: { picks: { [PID]: { state: "approved", shown: GEN1 } } } });
   const bucket = fakeBucket();
   const out = await applyApproved({ db, bucket, sharp: fakeSharp, now: () => 9000 }, PID, GEN1, "junid");
   assert.equal(out.done, true);
@@ -105,4 +105,32 @@ test("one approval = one pick write → one website queue entry and one main-pho
   assert.equal(core.pickChange(after, { ...after }), null);
   // Withdrawn: no main-photo change (the original stays where it is).
   assert.equal(core.pickChange(after, { state: "rejected" }), null);
+});
+
+test("a non-staff main (a publisher upload) never replaces the recorded staff original; both are kept", () => {
+  const UP = U(`products/${PID}/shopify/upload_1.jpg`);
+  const p = { name: "Tee", photoUrl: UP, photoUrlOriginal: ORIG, gallery: [] };
+  const patch = core.approvedMainPatch(PID, p, GEN1, { at: 5 });
+  assert.equal(patch.photoUrlOriginal, undefined, "photoUrlOriginal is only filled, never replaced");
+  assert.deepEqual(patch.gallery, [UP, ORIG]);
+});
+
+test("Concrete plates and cut-outs are never made the Marathon main photo", () => {
+  assert.equal(core.approvedMainPatch(PID, { photoUrl: ORIG }, U(`products/${PID}/concrete/plate_1.jpg`), { at: 5 }), null);
+});
+
+test("thumbnail fails → the main photo does not move", async () => {
+  const db = fakeDb({ products: { [PID]: { name: "Tee", photoUrl: ORIG } }, bf_campaign_2026: { picks: { [PID]: { state: "approved", shown: GEN1 } } } });
+  const bucket = { file: () => ({ download: async () => { throw new Error("gone"); }, save: async () => {} }) };
+  const out = await applyApproved({ db, bucket, sharp: fakeSharp, now: () => 9 }, PID, GEN1);
+  assert.equal(out.done, false);
+  assert.equal(db.writes.length, 0);
+});
+
+test("a newer approval landing during the thumbnail rebuild wins", async () => {
+  const db = fakeDb({ products: { [PID]: { name: "Tee", photoUrl: ORIG } }, bf_campaign_2026: { picks: { [PID]: { state: "approved", shown: GEN1 } } } });
+  const bucket = { file: () => ({ download: async () => { db.tree.bf_campaign_2026.picks[PID].shown = GEN2; return [Buffer.from("x")]; }, save: async () => {} }) };
+  const out = await applyApproved({ db, bucket, sharp: fakeSharp, now: () => 9 }, PID, GEN1);
+  assert.equal(out.done, false);
+  assert.equal(db.writes.length, 0);
 });

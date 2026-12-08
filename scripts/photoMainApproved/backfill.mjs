@@ -20,7 +20,7 @@ import { join } from "path";
 import { createRequire } from "module";
 import { adminRequire } from "../adminRequire.mjs";
 const core = createRequire(import.meta.url)("../../functions/primaryPhoto/approvedMain.cjs");
-const require = adminRequire(import.meta.url);
+const require = adminRequire(new URL("../here.mjs", import.meta.url).href); // resolves ../functions from scripts/
 const admin = require("firebase-admin");
 const sharp = require("sharp");
 
@@ -47,6 +47,8 @@ const eligible = (pid, u) => core.isOwnGenerated(pid, u) && !/\/(concrete\/|cuto
 async function approvalsOf(pid, product) {
   const out = [];
   const pick = await kid(`bf_campaign_2026/picks/${pid}`);
+  // Taken back on the card (rejected / back to review): no older approval counts either.
+  if (pick && pick.state && pick.state !== "approved") return [];
   if (pick && pick.state === "approved" && eligible(pid, pick.shown)) out.push({ url: pick.shown, at: Number(pick.at) || 0, src: "bf" });
   const [st, approvedAt, cg] = await Promise.all(["status", "approvedAt", "currentGen"].map((k) => kid(`new_arrivals/items/${pid}/${k}`)));
   if (NA_DONE.includes(st) && cg && /^[A-Za-z0-9_-]{1,80}$/.test(cg)) {
@@ -91,8 +93,8 @@ await Promise.all(Array.from({ length: 10 }, async () => {
       if (!apps.length) { bump("never-approved"); continue; }
       const a = apps[0];
       bump(`approved-via:${a.src}`);
-      // Staff re-shot the product AFTER the approval: their newer photo stays main.
-      if (Number(product.photoUpdatedAt) > a.at && a.at > 0 && product.photoUrl !== a.url) { bump("re-shot-since"); continue; }
+      // Staff re-shot the product AFTER the approval (or the approval has no time to compare): their photo stays main.
+      if (Number(product.photoUpdatedAt) > a.at && product.photoUrl !== a.url) { bump("re-shot-since"); continue; }
       if (core.isAiPhotoUrl(product.photoUrl) && !product.photoUrlOriginal) product.photoHistory = await kid(`products/${pid}/photoHistory`);
       const patch = core.approvedMainPatch(pid, product, a.url, { at: serverNow(), by: "script:s33-photo-main-backfill" });
       if (!patch) { bump("already-main"); continue; }

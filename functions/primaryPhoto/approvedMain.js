@@ -36,7 +36,7 @@ async function rebuildThumb({ bucket, sharp, newToken = () => require("node:cryp
 }
 
 /** Read the product's photo fields (keyed reads only) and apply the patch. → { done, why? } */
-async function applyApproved({ db, bucket, sharp, now = () => Date.now() }, pid, url, by = null) {
+async function applyApproved({ db, bucket, sharp, now = () => Date.now(), checkPick = true }, pid, url, by = null) {
   const kid = (k) => db.ref(`products/${pid}/${k}`).once("value").then((s) => s.val());
   const vals = await Promise.all(core.FIELDS.map(kid));
   const product = Object.fromEntries(core.FIELDS.map((k, i) => [k, vals[i]]));
@@ -48,8 +48,14 @@ async function applyApproved({ db, bucket, sharp, now = () => Date.now() }, pid,
   const patch = core.approvedMainPatch(pid, product, url, { at, by });
   if (!patch) return { done: false, why: "already the main photo, or not a generated photo of this product" };
   if ("photoUrl" in patch) {
+    // No thumbnail of the new photo → the main photo does not move (an old thumbnail under the new photo's
+    // marker would show the old picture on every till for good — productThumbReady never replaces one).
     try { await rebuildThumb({ bucket, sharp }, pid, url); }
-    catch (e) { console.error(`bfApprovedPhotoMain ${pid}: thumbnail ${String((e && e.message) || e)}`); }
+    catch (e) { return { done: false, why: `thumbnail: ${String((e && e.message) || e)}` }; }
+    // The rebuild took seconds: a newer approval, or a staff re-shoot, meanwhile wins (re-checked, then written).
+    const [pickNow, photoNow] = await Promise.all([db.ref(`${ROOT}/picks/${pid}`).once("value").then((s) => s.val()), kid("photoUrl")]);
+    if (checkPick && !(pickNow && pickNow.state === "approved" && pickNow.shown === url)) return { done: false, why: "approval changed meanwhile" };
+    if ((photoNow ?? null) !== (product.photoUrl ?? null)) return { done: false, why: "main photo changed meanwhile" };
   }
   await db.ref(`products/${pid}`).update(patch);
   return { done: true, patch };

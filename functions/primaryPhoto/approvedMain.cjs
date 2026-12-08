@@ -40,7 +40,8 @@ const primaryOf = (p) => (p && typeof p.photoUrl === "string" && p.photoUrl) ? p
 function isOwnGenerated(pid, url) {
   if (!isAiPhotoUrl(url)) return false;
   const path = pathOf(url);
-  return !!path && path.startsWith(`products/${pid}/`) && !path.includes("..");
+  // Concrete plates / cut-outs are Concrete's house style, never a Marathon approval.
+  return !!path && path.startsWith(`products/${pid}/`) && !path.includes("..") && !/\/(concrete\/|cutout-)/.test(path);
 }
 
 /**
@@ -70,15 +71,20 @@ function approvedMainPatch(pid, product, url, { at, by = null, from = SOURCE } =
   if (!isOwnGenerated(pid, url)) return null;
   const p = product || {};
   const cur = primaryOf(p);
-  const original = originalOf(p);
+  const keptOriginal = isImageUrl(p.photoUrlOriginal) && !isAiPhotoUrl(p.photoUrlOriginal) ? p.photoUrlOriginal : null;
+  // The photos after the main: the photo that was main (when it is a real photo), then the recorded staff
+  // original when that is a different photo — neither is ever dropped — then the rest as they were, minus the
+  // new main and minus the generated photo it replaces (that one goes to history, never into the list).
+  const second = originalOf(p);
+  const keep = [second, keptOriginal].filter((u, i, a) => u && a.indexOf(u) === i);
   const gallery = Array.isArray(p.gallery) ? p.gallery.filter((u) => typeof u === "string" && u) : [];
-  // The photos after the main: the original first, then the rest as they were — minus the new main,
-  // and minus the generated photo it replaces (that one goes to history, never into the list).
   const dropOld = cur && cur !== url && isAiPhotoUrl(cur) ? cur : null;
-  const rest = gallery.filter((u) => u !== url && u !== original && u !== dropOld);
-  const nextGallery = original ? [original, ...rest] : rest;
+  const rest = gallery.filter((u) => u !== url && !keep.includes(u) && u !== dropOld);
+  const nextGallery = [...keep, ...rest];
   const sameGallery = nextGallery.length === gallery.length && nextGallery.every((u, i) => u === gallery[i]);
-  if (cur === url && sameGallery && (!original || p.photoUrlOriginal === original) && p.studioPhotoUrl === url) return null;
+  // photoUrlOriginal (the source "regenerate from the original" reads) is only ever FILLED, never replaced.
+  const setOriginal = !keptOriginal && second ? second : null;
+  if (cur === url && sameGallery && !setOriginal && p.studioPhotoUrl === url) return null;
   const patch = {};
   if (cur !== url) {
     patch.photoUrl = url;
@@ -86,7 +92,7 @@ function approvedMainPatch(pid, product, url, { at, by = null, from = SOURCE } =
     if (cur) patch[`photoHistory/${at}`] = { url: cur, at, by: by ?? null, source: from, replacedWith: url };
   }
   if (!sameGallery) patch.gallery = nextGallery.length ? nextGallery : null;
-  if (original && p.photoUrlOriginal !== original) patch.photoUrlOriginal = original;
+  if (setOriginal) patch.photoUrlOriginal = setOriginal;
   // The website and the poster keep the same approved photo (studioPhotoOf reads this first).
   if (p.studioPhotoUrl !== url) { patch.studioPhotoUrl = url; patch.studioPhotoSource = { from, at }; }
   return patch;

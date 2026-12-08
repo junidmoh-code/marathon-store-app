@@ -8,7 +8,7 @@
 import { createRequire } from "module";
 import { adminRequire } from "../adminRequire.mjs";
 const core = createRequire(import.meta.url)("../../functions/primaryPhoto/approvedMain.cjs");
-const require = adminRequire(import.meta.url);
+const require = adminRequire(new URL("../here.mjs", import.meta.url).href); // resolves ../functions from scripts/
 const admin = require("firebase-admin");
 const sharp = require("sharp");
 const arg = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").split("=").slice(1).join("=");
