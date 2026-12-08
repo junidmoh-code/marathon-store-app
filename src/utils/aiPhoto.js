@@ -4,8 +4,18 @@
 // photo is stored separately and goes only to the website (as its only photo)
 // and to the WhatsApp/social poster once approved."
 //
+// REVERSED FOR APPROVED PHOTOS (S33-PHOTOMAIN, Junid 8 Dec 2026): a photo Junid
+// APPROVES on the Black Friday card becomes the app's main photo (photoUrl +
+// thumbnail), the original kept second (photoUrlOriginal, gallery[0]). That one
+// write is functions/primaryPhoto/approvedMain.cjs, run by the bfApprovedPhotoMain
+// trigger on the approval itself. WHY IT WASN'T SWITCHING: approval only writes
+// bf_campaign_2026/picks/{pid} (→ bfWebQueue → Shopify, → the poster), and every
+// photoUrl writer below routes a generated photo to studioPhotoUrl, so photoUrl
+// (all the store app and POS read) kept the old photo. Everything below still
+// holds for every OTHER writer: they never move photoUrl to a generated photo.
+//
 // So /products/{pid}/photoUrl (the app photo every screen reads) is never set
-// to a generated photo. A generated photo that is approved for the website goes
+// to a generated photo by those writers. A generated photo that is approved for the website goes
 // to /products/{pid}/studioPhotoUrl instead. Every automatic writer of photoUrl
 // (primaryPhotoCore.appPhotoPatch, primaryPhoto.primaryPhotoPatch) asks
 // isAiPhotoUrl first.
