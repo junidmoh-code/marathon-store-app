@@ -58,7 +58,7 @@ import {
   VENDOR, CONDITIONS, buildDescriptionHtml, buildHandle, buildSeo, buildTags,
   validatePayload,
 } from "./compliance.mjs";
-import { buildMediaPlan, preflightPhotoUrls, attachMedia, mediaFingerprint } from "./media.mjs";
+import { buildMediaPlan, preflightPhotoUrls, attachMedia, mediaFingerprint, listingHeroOf } from "./media.mjs";
 // Photos AND videos, per item, in Junid's order — for every product whose node
 // carries the media list (publishShared.js). Nodes without one keep the
 // fingerprint path above, unchanged. See mediaSync.mjs.
@@ -822,7 +822,7 @@ for (const { pid, want } of capped) {
       try {
         const hs = (await db.ref(`concrete_house_style/${pid}`).get()).val();
         if (hs?.status === "approved" && typeof hs.url === "string" && hs.url) {
-          const recordPhotos = [product.photoUrl, ...(Array.isArray(product.gallery) ? product.gallery : [])].filter((u) => typeof u === "string" && u && u !== hs.url);
+          const recordPhotos = [listingHeroOf(product), ...(Array.isArray(product.gallery) ? product.gallery : [])].filter((u) => typeof u === "string" && u && u !== hs.url);
           fresh.photos = [hs.url, ...recordPhotos];
           houseStylePhotos = fresh.photos;
         }

@@ -7155,6 +7155,9 @@ exports.insightsRollupSweep = onSchedule(
   // Approve = publish on the website first (Junid, 20 Nov 2026): every approval is queued for the
   // existing Shopify publisher (the Mac mini's bf-web runner).  firebase deploy --only functions:bfWebQueue,functions:bfCardIndexWeb
   exports.bfWebQueue = require("./blackFriday/webQueue.js").bfWebQueue;
+  // S33-PHOTOMAIN (Junid, 8 Dec 2026): the same approval makes the approved generated photo the app's MAIN photo
+  // (photoUrl + thumbnail), the original kept second.  firebase deploy --only functions:bfApprovedPhotoMain
+  exports.bfApprovedPhotoMain = require("./primaryPhoto/approvedMain.js").bfApprovedPhotoMain;
 }
 
 // ─── CONCRETE PLATES (Junid, 30 Nov 2026) — the two fixed Concrete backgrounds ─
