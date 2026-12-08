@@ -25,7 +25,9 @@ const storage = () => { try { return globalThis.localStorage || null; } catch { 
 
 function load() {
   try {
-    const raw = storage()?.getItem(OUTBOX_KEY);
+    const st = storage();
+    if (!st) return typeof queue === "undefined" ? [] : queue.slice();   // no storage: memory is the copy
+    const raw = st.getItem(OUTBOX_KEY);
     const list = raw ? JSON.parse(raw) : [];
     return Array.isArray(list) ? list : [];
   } catch { return []; }
@@ -34,7 +36,14 @@ function save(list) {
   try { storage()?.setItem(OUTBOX_KEY, JSON.stringify(list)); } catch { /* full or blocked: memory still holds it */ }
 }
 
-let queue = load();
+// THE ACCOUNT THAT TAPPED (CodeRabbit #1139): an entry carries the uid it was
+// queued under and only that account sends it — a write queued before a
+// sign-out never goes out under the next person's name.
+let currentUid = () => { try { return globalThis.__mcAuth?.currentUser?.uid || null; } catch { return null; } };
+export function setOutboxUidSource(fn) { currentUid = fn; }
+
+let queue;
+queue = load();
 let sending = false;
 let sender = null;
 let timer = null;
@@ -65,10 +74,13 @@ export function setOutboxSender(fn) {
   return () => { if (sender === fn) sender = null; };
 }
 
+// EVERY change re-reads storage first, so two tabs never overwrite each
+// other's entries (CodeRabbit #1139); removal is by id against the fresh copy.
+function mutate(fn) { queue = fn(load()); save(queue); emit(); }
+
 export function enqueueDisplayWrite(entry) {
-  const e = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, ...entry };
-  queue = [...queue, e];
-  save(queue); emit();
+  const e = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, uid: currentUid(), ...entry };
+  mutate((q) => [...q, e]);
   kickOutbox();
   return e;
 }
@@ -86,15 +98,18 @@ export async function kickOutbox() {
   if (sending || !sender || !queue.length) { schedule(); return; }
   sending = true;
   try {
-    while (queue.length && sender) {
-      const e = queue[0];
+    for (;;) {
+      if (!sender) break;
+      queue = load();
+      const me = currentUid();
+      const e = queue.find((x) => !x.uid || x.uid === me);
+      if (!e) break;
       let res;
       try { res = await withTimeout(Promise.resolve(sender(e)), SEND_TIMEOUT_MS); }
       catch (err) { res = { ok: false, message: String(err?.message || err), thrown: true }; }
       const saved = res?.ok || (res && res.warning && !res.message);
       if (!saved && (res?.thrown || isRetryable(res))) break;   // keep it; try again later
-      queue = queue.filter((x) => x.id !== e.id);
-      save(queue); emit();
+      mutate((q) => q.filter((x) => x.id !== e.id));
       if (saved) for (const f of sentListeners) f(e, res);
       else for (const f of rejectors) f(e, res?.message || "refused");
     }
@@ -106,6 +121,7 @@ export async function kickOutbox() {
 
 if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("online", () => kickOutbox());
+  window.addEventListener("storage", (ev) => { if (ev.key === OUTBOX_KEY) { queue = load(); emit(); } });
 }
 
 export function _resetOutboxForTests() {
