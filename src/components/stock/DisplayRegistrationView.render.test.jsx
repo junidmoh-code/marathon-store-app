@@ -29,6 +29,9 @@ vi.mock("./displayRowStore", () => ({
   registerDisplayRow: (...a) => registerDisplayRow(...a),
   closeDisplayRow: (...a) => closeDisplayRow(...a),
 }));
+const printFn = vi.fn(async () => ({ ok: true }));
+const startLabelPrint = vi.fn(() => printFn);
+vi.mock("./productLabel", () => ({ startLabelPrint: (...a) => startLabelPrint(...a) }));
 vi.mock("./displayRequestStore", () => ({ raiseDisplayRequest: (...a) => raiseDisplayRequest(...a) }));
 vi.mock("./useStock", () => ({
   useDisplayRowsState: () => ({ value: ROWS, settled: true, error: false }),
@@ -39,6 +42,7 @@ vi.mock("./useStock", () => ({
 }));
 
 const { default: View } = await import("./DisplayRegistrationView.jsx");
+const { _resetOutboxForTests } = await import("./displayOutbox.js");
 
 const PRODUCTS = [
   { id: "p1", name: "Nike Dunk Low Panda", brand: "Nike", category: "Footwear", productType: "sneaker", sizes: ["6", "7", "8"] },
@@ -54,9 +58,20 @@ const row = (o = {}) => ({
 const render = (props = {}) => {
   let t;
   act(() => { t = TestRenderer.create(<View products={PRODUCTS} onExit={() => {}} {...props} />); });
+  openBars(t);
   return t;
 };
+// The store picker, Requested and duplicates are collapsed bars (8 Dec 2026):
+// open every closed one so the assertions read what an operator sees after a tap.
+function openBars(t) {
+  for (let i = 0; i < 5; i++) {
+    const closed = t.root.findAll((n) => n.type === "button" && n.props["aria-expanded"] === false);
+    if (!closed.length) return;
+    act(() => { closed[0].props.onClick(); });
+  }
+}
 const text = (t) => {
+  openBars(t);
   const out = [];
   const walk = (n) => {
     if (n == null || n === false) return;
@@ -79,9 +94,10 @@ const instText = (i) => {
   walk(i.props ? i.props.children : i);
   return out.join(" ");
 };
-const btn = (t, label) => t.root.findAll((n) => n.type === "button").find((b) => instText(b).includes(label));
+const btn = (t, label) => { openBars(t); return t.root.findAll((n) => n.type === "button").find((b) => instText(b).includes(label)); };
 
 beforeEach(() => {
+  _resetOutboxForTests();
   ROWS = {}; CELLS1 = { p1: { 6: { qty: 2 } } }; CELLS2 = {};
   PERMS = { permRecord: { stockRole: "admin" }, isSuperAdmin: false, hasPermission: () => true };
   registerDisplayRow.mockClear(); closeDisplayRow.mockClear(); raiseDisplayRequest.mockClear();
@@ -246,37 +262,40 @@ describe("more than one record for one shoe (the 2026-09-24 census found one)", 
     ROWS = { "marathon-pe": { p1: { r1: row({ size: "9", sizeKey: "9" }),
                                     r2: row({ rowId: "r2", size: "9", sizeKey: "9", openedAt: "2026-09-02T00:00:00.000Z" }) } } };
     const t = render();
-    expect(text(t)).toMatch(/1 shoe has more than one display record on Marathon PE/);
+    expect(text(t)).toMatch(/1 shoe with duplicate records/);
     const closes = t.root.findAll((n) => n.type === "button").filter((b) => instText(b).includes("Not there"));
     expect(closes).toHaveLength(2);
   });
 
   it("shows nothing at all when every shoe has at most one record", () => {
     ROWS = { "marathon-pe": { p1: { r1: row() } } };
-    expect(text(render())).not.toMatch(/more than one display record/);
+    expect(text(render())).not.toMatch(/duplicate records/);
   });
 });
 
 describe("a shoe already on the record", () => {
-  it("shows its size and offers a correction and a close", () => {
+  it("shows its size and offers a correction and a close", async () => {
     ROWS = { "marathon-pe": { p1: { r1: row() } } };
     const t = render({});
     act(() => { t.root.findAll((n) => n.type === "input")[0].props.onChange({ target: { value: "Dunk" } }); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 170)); });   // the 150 ms search wait
     const s = text(t);
     expect(s).toMatch(/Size\s+6/);
     expect(btn(t, "Different size")).toBeTruthy();
     expect(btn(t, "Not on the wall any more")).toBeTruthy();
   });
 
-  it("MORE THAN ONE record lists each size with its own close — the duplicate tab's job, here", () => {
+  it("MORE THAN ONE record lists each size with its own close — the duplicate tab's job, here", async () => {
     ROWS = { "marathon-pe": { p1: { r1: row(), r2: row({ rowId: "r2", size: "7", sizeKey: "7" }) } } };
     const t = render({});
     act(() => { t.root.findAll((n) => n.type === "input")[0].props.onChange({ target: { value: "Dunk" } }); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 170)); });   // the 150 ms search wait
     expect(text(t)).toMatch(/more than one record/);
     expect(btn(t, "Not there")).toBeTruthy();
     const closers = t.root.findAll((n) => n.type === "button").filter((b) => instText(b).includes("Not there"));
     expect(closers).toHaveLength(2);
-    act(() => { closers[1].props.onClick(); });
+    await act(async () => { closers[1].props.onClick(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(closeDisplayRow).toHaveBeenCalledTimes(1);
     expect(closeDisplayRow.mock.calls[0][0].row.rowId).toBe("r2");
     expect(closeDisplayRow.mock.calls[0][0].reason).toBe("returned");
@@ -301,5 +320,45 @@ describe("the design constraints the owner set", () => {
     const s = src();
     expect(s).not.toMatch(/AssistantLabelFinder|TongueLabelReader|barcodeListener/);
     expect(s).not.toMatch(/brandsOf/);
+  });
+});
+
+describe("print label in the display check (8 Dec 2026)", () => {
+  const sizeBtn = (t, label) => t.root.findAll((n) => n.type === "button").find((b) => instText(b).trim() === label);
+  beforeEach(() => { printFn.mockClear(); startLabelPrint.mockClear(); printFn.mockImplementation(async () => ({ ok: true })); });
+
+  it("Print label confirms the size, then prints — nothing is recorded", async () => {
+    const t = render();
+    act(() => { btn(t, "Print label").props.onClick(); });
+    act(() => { sizeBtn(t, "6").props.onClick(); });
+    await act(async () => { btn(t, "Print label — size 6").props.onClick(); });
+    expect(startLabelPrint).toHaveBeenCalledTimes(1);
+    expect(printFn).toHaveBeenCalledTimes(1);
+    expect(registerDisplayRow).not.toHaveBeenCalled();
+    expect(text(t)).toMatch(/Label printed/);
+  });
+
+  it("Confirm + print label records the size, then prints; a failed print does not undo it", async () => {
+    printFn.mockImplementation(async () => { throw new Error("no printer"); });
+    const t = render();
+    act(() => { btn(t, "On the wall").props.onClick(); });
+    act(() => { sizeBtn(t, "6").props.onClick(); });
+    await act(async () => { btn(t, "Confirm + print label").props.onClick(); });
+    expect(registerDisplayRow).toHaveBeenCalledTimes(1);
+    expect(printFn).toHaveBeenCalledTimes(1);
+    const s = text(t);
+    expect(s).toMatch(/is on Marathon PE's record/);
+    expect(s).toMatch(/Label did not print: no printer/);
+  });
+
+  it("a refused write comes back onto the list with a toast", async () => {
+    registerDisplayRow.mockImplementationOnce(async () => ({ ok: false, message: "refused by the ledger" }));
+    const t = render();
+    act(() => { btn(t, "On the wall").props.onClick(); });
+    act(() => { sizeBtn(t, "6").props.onClick(); });
+    await act(async () => { btn(t, "Register — size 6").props.onClick(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(text(t)).toMatch(/not saved — refused by the ledger/);
+    expect(btn(t, "On the wall")).toBeTruthy();       // undone: the shoe is back
   });
 });
