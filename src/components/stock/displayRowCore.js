@@ -386,12 +386,15 @@ export const hubForSize = (candidate, size) => {
   return (candidate?.sizes || []).find((s) => s.sizeKey === key)?.hub ?? null;
 };
 
-export function filterCandidates(list, { q = "", brand = "" } = {}) {
+export function filterCandidates(list, { q = "", brand = "", alsoMatch = null } = {}) {
   const needle = String(q || "").trim().toLowerCase();
   const b = String(brand || "").trim().toLowerCase();
   return (list || []).filter((c) => {
     if (b && String(c.brand || "").toLowerCase() !== b) return false;
     if (!needle) return true;
+    // alsoMatch: an extra test on the product (the Display check passes the
+    // barcode match, so typing a code finds the shoe).
+    if (alsoMatch && c.product && alsoMatch(c.product)) return true;
     return String(c.productName || "").toLowerCase().includes(needle)
       || String(c.productId || "").toLowerCase().includes(needle)
       || String(c.brand || "").toLowerCase().includes(needle);
@@ -416,7 +419,7 @@ export function filterCandidates(list, { q = "", brand = "" } = {}) {
  *
  * → [{ productId, product, productName, brand, rows }]
  */
-export function registeredDisplays({ rows, store, productsById, q = "", brand = "" }) {
+export function registeredDisplays({ rows, store, productsById, q = "", brand = "", alsoMatch = null }) {
   const needle = String(q || "").trim().toLowerCase();
   if (!needle) return [];
   const get = (pid) =>
@@ -432,7 +435,7 @@ export function registeredDisplays({ rows, store, productsById, q = "", brand = 
     const brandOf = product?.brand || "";
     if (b && String(brandOf).toLowerCase() !== b) continue;
     const hay = `${productName} ${productId} ${brandOf}`.toLowerCase();
-    if (!hay.includes(needle)) continue;
+    if (!hay.includes(needle) && !(alsoMatch && product && alsoMatch(product))) continue;
     out.push({ productId, product, productName, brand: brandOf, rows: list });
   }
   out.sort((a, b2) => String(a.productName).localeCompare(String(b2.productName)));

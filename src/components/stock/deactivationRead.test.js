@@ -105,7 +105,7 @@ describe("the other lists a product can be requested or refilled from", () => {
   });
   it("display registration will not offer a retired line a new display", () => {
     expect(read("./DisplayRegistrationView.jsx"))
-      .toContain("predicate: (p) => isFootwearProduct(p) && !isDeactivated(p)");
+      .toContain("predicate: (p) => productIsFootwear(p) && !isDeactivated(p)");
   });
   it("Missing Footwear, Missing Products, Move Excess and the leftovers list already guard", () => {
     expect(read("./MissingFootwear.jsx")).toContain("isDeactivated(byId.get(card.pid))");

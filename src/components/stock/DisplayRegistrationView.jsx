@@ -52,7 +52,7 @@
 // comes from a human tapping it, and the picker opens with nothing chosen.
 // Pinned by displaySizeNeverPreselected.test.js.
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   unregisteredAcrossHubs, hubForSize, filterCandidates, registeredDisplays, rowSizeText, openRowIndex,
 } from "./displayRowCore";
@@ -63,7 +63,9 @@ import { readyPromisedByCell } from "./availabilityCore";
 import { serverNowMs } from "../../utils/serverTime";
 import { useDisplayRowsState, useStockCellsState } from "./useStock";
 import { usePermissions } from "../PermissionsContext";
-import { gatedSneakerHubs, isFootwearProduct } from "./availabilityCore";
+import { gatedSneakerHubs } from "./availabilityCore";
+import { productIsFootwear } from "../../utils/footwearLine";
+import { codeMatchesQuery } from "../../utils/productSearch";
 import { displayStores, displayHubsForStore } from "./hubCleanupCore";
 import { useMySections } from "../../utils/useMySections";
 import { wallAllows } from "../../utils/networkRegistry";
@@ -256,7 +258,9 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
           // warehouse stock, so it would otherwise sit at the top of a wall walk
           // asking to be put on a shelf the business has retired it from.
           // (deactivationRead.test.js pins this shape across every list.)
-          predicate: (p) => isFootwearProduct(p) && !isDeactivated(p),
+          // SNEAKERS ONLY (Junid, 8 Dec 2026): productIsFootwear, which
+          // includes soccer boots. No category picker on this screen.
+          predicate: (p) => productIsFootwear(p) && !isDeactivated(p),
         })
       : []),
     [ready, hub1.cells, hub2.cells, rows, store, productsById, HUB_PAIR]
@@ -267,13 +271,20 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
   // operator does not know the answer before they ask.
   // A shoe with a display request in flight is OUT of the to-do list until the
   // request is sent or cancelled; it is listed under "Requested" instead.
+  // NAME OR BARCODE (Junid, 8 Dec 2026): a code typed in full, or 3+ digits
+  // of one, finds the shoe. The codes come off the product records already in
+  // memory (the same match the app's product search uses) — no extra read.
+  const codeHit = useCallback((p) => codeMatchesQuery(p, q), [q]);
   const found = useMemo(
-    () => filterCandidates(candidates, { q }).filter((c) => !requestedIds.has(c.productId)),
-    [candidates, q, requestedIds]
+    () => filterCandidates(candidates, { q, alsoMatch: codeHit }).filter((c) => !requestedIds.has(c.productId)),
+    [candidates, q, codeHit, requestedIds]
   );
   const searched = useMemo(
-    () => (ready ? registeredDisplays({ rows, store, productsById, q }) : []),
-    [ready, rows, store, productsById, q]
+    () => (ready
+      ? registeredDisplays({ rows, store, productsById, q, alsoMatch: codeHit })
+          .filter((g) => !g.product || productIsFootwear(g.product))
+      : []),
+    [ready, rows, store, productsById, q, codeHit]
   );
 
   // ── MORE THAN ONE RECORD FOR ONE SHOE ON THIS WALL (owner, 2026-09-24) ───
@@ -330,9 +341,12 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
     const all = [...extra, ...requests.filter((r) => !tappedPids.has(r.productId))];
     const needle = q.trim().toLowerCase();
     return needle
-      ? all.filter((r) => String(productsById.get(r.productId)?.name || r.order?.productName || "").toLowerCase().includes(needle))
+      ? all.filter((r) => {
+          const p = productsById.get(r.productId);
+          return String(p?.name || r.order?.productName || "").toLowerCase().includes(needle) || (p && codeHit(p));
+        })
       : all;
-  }, [requests, tapped, store, q, productsById]);
+  }, [requests, tapped, store, q, productsById, codeHit]);
 
   const sizesOf = (product) =>
     (Array.isArray(product?.sizes) ? product.sizes : []).map(String).map((x) => x.trim()).filter((x) => x && x !== "_");
@@ -415,7 +429,7 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
       </div>
 
       <input value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }}
-             placeholder="Search a shoe…" style={sheet.search} />
+             placeholder="Search a shoe or barcode…" style={sheet.search} />
 
       {note && <div style={sheet.note(note.tone)}>{note.text}</div>}
 
