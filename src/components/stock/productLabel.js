@@ -27,9 +27,11 @@ export function startLabelPrint(transport = defaultTransportId()) {
   const connP = connectTransport(transport);
   connP.catch(() => {});
   return (product) => {
-    const job = chain.then(async () => {
+    // The barcode is prepared OUTSIDE the queue (CodeRabbit #1140): its index
+    // write can wait on the network, and must never hold another label.
+    const codeP = ensureBarcode(product.id, null);
+    const job = Promise.all([codeP, chain]).then(async ([{ code }]) => {
       const conn = await connP;
-      const { code } = await ensureBarcode(product.id, null);
       const res = await printLabels({ items: [productLabelItem(product, code)], transport, conn });
       if (!res?.ok) throw new Error(res?.error || "the printer did not answer");
       return res;
