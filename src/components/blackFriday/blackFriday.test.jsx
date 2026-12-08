@@ -243,6 +243,29 @@ describe("Black Friday card v3", () => {
     vi.useRealTimers();
   });
 
+  it("NO FROZEN CARD: after the card stopped waiting, a late progress message does not freeze it again, and a late failure re-reads the list", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let onEvent, fail;
+    const api = fakeApi({ list: vi.fn(async () => view({ review: [row("c", 20, { kind: "watches", name: "Hublot Chronograph" })] })), generate: vi.fn((pid, sec, o) => { onEvent = o.onEvent; return new Promise((ok, no) => { fail = no; }); }) });
+    const r = await mount(api);
+    await act(async () => { byId(r, "generate-c").props.onClick(); });
+    await pickLook(r);
+    await flush();
+    await act(async () => { onEvent({ type: "thought", text: "x" }); });
+    expect(has(r, "gen-c")).toBe(true); // progress shows while it waits
+    await act(async () => { vi.advanceTimersByTime(GEN_STUCK_MS + 100); });
+    await flush();
+    await act(async () => { onEvent({ type: "thought", text: "late" }); onEvent({ type: "status", text: "late status" }); });
+    await flush();
+    expect(has(r, "gen-c")).toBe(false);
+    expect(byId(r, "generate-c").props.disabled).toBe(false);
+    const lists = api.list.mock.calls.length;
+    await act(async () => { fail(new Error("late failure")); });
+    await flush();
+    expect(api.list.mock.calls.length).toBeGreaterThan(lists);
+    vi.useRealTimers();
+  });
+
   it("the photo viewer shows ORIGINAL | GENERATED side by side for every photo but the original", async () => {
     const api = fakeApi({ list: vi.fn(async () => view({ review: [row("c", 20, { use: "generated", genId: "g1795100000000", sig: "g1795100000000", shown: "https://x/ai.jpg",
       gallery: [{ id: "app", url: "https://x/orig.jpg", label: "Original" }, { id: "g1795100000000", url: "https://x/ai.jpg", label: "AI" }] })] })) });

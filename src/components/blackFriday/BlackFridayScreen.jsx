@@ -1113,6 +1113,9 @@ export default function BlackFridayScreen({ api, onExit }) {
   // NO FROZEN CARD (S38, Junid 7 Dec 2026 22:31): pid → release() for a photo being waited for. Called when he comes
   // back to the app after a while away (a phone's connection often dies in the background without ending).
   const genRelease = useRef(new Map());
+  // The screen closed: no wait timer is left running, and nothing that lands later touches it (CodeRabbit, PR #1138).
+  const genLive = useRef(true);
+  useEffect(() => { genLive.current = true; const m = genRelease.current; return () => { genLive.current = false; for (const [, g] of m) { clearTimeout(g.timer); g.release(); } m.clear(); }; }, []);
   const generate = async (r, chosen, boxKey = null) => {
     touched.current.add(r.pid);
     if (genRunning.current.has(r.pid)) {
@@ -1150,20 +1153,26 @@ export default function BlackFridayScreen({ api, onExit }) {
     // about a minute), or until he comes back to the app after a while away. Then its buttons are back, with a plain
     // line; a photo still being made lands on the card by itself (the server's claim still stops a second paid one).
     let stuckTimer = null;
+    // waiting: this attempt still owns the card's progress line (CodeRabbit, PR #1138) — once the card stopped
+    // waiting, a late progress message never puts "Thinking…" (and the disabled buttons) back.
+    let waiting = true;
     const stuck = new Promise((res) => {
       stuckTimer = setTimeout(() => res(GEN_STUCK), GEN_STUCK_MS);
-      genRelease.current.set(r.pid, { at: Date.now(), release: () => res(GEN_STUCK) });
+      genRelease.current.set(r.pid, { at: Date.now(), timer: stuckTimer, release: () => res(GEN_STUCK) });
     });
+    const reread = () => { if (!genLive.current) return; loadFull(); if (showUnder) loadUnder(); };
     try {
-      const running = make(r.pid, r.section, { look, ...(pipeline ? { pipeline } : {}), ...(boxKey ? { boxKey } : {}), onEvent: (ev) => { if (ev && ev.text && ev.type !== "thought") setGens((x) => ({ ...x, [r.pid]: String(ev.text).slice(0, 80) })); else if (ev && ev.type === "thought") setGens((x) => (x[r.pid] === "Thinking…" ? x : { ...x, [r.pid]: "Thinking…" })); } });
+      const running = make(r.pid, r.section, { look, ...(pipeline ? { pipeline } : {}), ...(boxKey ? { boxKey } : {}), onEvent: (ev) => { if (!waiting || !genLive.current) return; if (ev && ev.text && ev.type !== "thought") setGens((x) => ({ ...x, [r.pid]: String(ev.text).slice(0, 80) })); else if (ev && ev.type === "thought") setGens((x) => (x[r.pid] === "Thinking…" ? x : { ...x, [r.pid]: "Thinking…" })); } });
       Promise.resolve(running).catch(() => {}); // a late failure after the card stopped waiting is not an unhandled error
       const res = await Promise.race([running, stuck]);
       if (res === GEN_STUCK) {
+        waiting = false;
+        if (!genLive.current) return; // the screen was closed while it waited
         setNote(`${r.name}: ${GEN_STUCK_NOTE}`);
         setGens((x) => { const n = { ...x }; delete n[r.pid]; return n; });
-        // When the photo does land, the list is read again so it shows.
-        Promise.resolve(running).then(() => { loadFull(); if (showUnder) loadUnder(); }, () => {});
-        loadFull(); if (showUnder) loadUnder();
+        // When the photo lands — or fails — later, the list is read again so the row shows it (and is not left busy).
+        Promise.resolve(running).then(reread, reread);
+        reread();
         return;
       }
       // (S38-BOXFIX, 6 Dec 2026: Gemini's thought text — "**Verifying Instruction Compliance** I've confirmed…" — was
@@ -1176,7 +1185,8 @@ export default function BlackFridayScreen({ api, onExit }) {
       else if (cost) setNote(`${r.name}: photo made.${cost}`);
     }
     catch (e) { setNote(`${r.name}: ${e?.message || String(e)}`); if (boxKey) lastBox.current[r.pid] = boxKey; }
-    finally { clearTimeout(stuckTimer); }
+    finally { waiting = false; clearTimeout(stuckTimer); }
+    if (!genLive.current) return;
     setGens((x) => { const n = { ...x }; delete n[r.pid]; return n; });
     loadFull(); if (showUnder) loadUnder();
   };
