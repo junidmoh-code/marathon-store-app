@@ -161,3 +161,31 @@ test("a failed write after the claim leaves the special intact and releases the 
   assert.equal(db.root.products.p1.retailPrice, 450);
   assert.equal(Object.keys(db.root.price_reverts?.claims || {}).length, 0, "claim released");
 });
+
+test("an abandoned claim (instance died) is taken over after the TTL; a fresh one is not", async () => {
+  const setKey = `p1_${ENTRY.specialSetAt}`;
+  let db = fakeDb({ ...seed(), price_reverts: { claims: { [setKey]: { movementId: "dead", atMs: 1796700000000 - 60_000 } } } });
+  assert.equal((await handleMovement(db, "mvC", RECEIPT, { registry: REG, nowMs: 1796700000000 })).skip, "already_ended");
+  db = fakeDb({ ...seed(), price_reverts: { claims: { [setKey]: { movementId: "dead", atMs: 1796700000000 - 10 * 60_000 } } } });
+  const r = await handleMovement(db, "mvC", RECEIPT, { registry: REG, nowMs: 1796700000000 });
+  assert.equal(r.reverted, true);
+  assert.equal(db.root.price_reverts.claims[setKey].done, true);
+});
+
+test("a special replaced while the revert was in flight is left alone", async () => {
+  const db = fakeDb(seed());
+  const realRef = db.ref.bind(db);
+  let swapped = false;
+  db.ref = (p = "") => {
+    const r = realRef(p);
+    if (p.startsWith("price_reverts/claims/") && !swapped) {
+      return { ...r, transaction: async (fn) => { const out = await r.transaction(fn); swapped = true;
+        db.root.specials.p1 = { ...ENTRY, startedAt: "2026-12-08T11:00:00Z", price: 500 }; db.root.products.p1.retailPrice = 500; return out; } };
+    }
+    return r;
+  };
+  const res = await handleMovement(db, "mvR", RECEIPT, { registry: REG, nowMs: 1796700000000 });
+  assert.equal(res.skip, "special_changed_during_revert");
+  assert.equal(db.root.products.p1.retailPrice, 500);
+  assert.equal(db.root.specials.p1.price, 500);
+});
