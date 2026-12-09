@@ -21,7 +21,10 @@ function fakeDb(seed) {
         once: async () => ({ val: () => get(p) }),
         update: async (u) => { for (const [k, v] of Object.entries(u)) set(p ? `${p}/${k}` : k, v); },
         transaction: async (fn) => {
-          const real = get(p); let nv = fn(null); if (real !== null) nv = fn(real);
+          // The REAL Admin SDK: a null guess first; undefined there ABORTS.
+          const real = get(p); let nv = fn(null);
+          if (nv === undefined) return { committed: false, snapshot: { val: () => get(p) } };
+          if (real !== null) nv = fn(real);
           if (nv === undefined) return { committed: false, snapshot: { val: () => get(p) } };
           set(p, nv); return { committed: true, snapshot: { val: () => get(p) } };
         },
@@ -132,4 +135,25 @@ test("a request the cleanup closed as noSale still raises if the customer buys a
   // an already-SENT request is never re-raised
   const sent = { ...SOLD, displayRefillScheduledAt: "2026-12-09T08:30:00.000Z", displayRefillStatus: "refilled" };
   assert.equal(mightBeSale(null, sent), false);
+});
+
+test("a run that crashed after claiming is recovered by a later event once the lease is stale", async () => {
+  const db = fakeDb(seed(SOLD));
+  const key = `101_${Date.parse(SOLD.createdAt)}`;
+  db.root.display_requests_sale = { [key]: { state: "working", atMs: NOW - 60_000 } };
+  assert.equal((await run(db, SOLD)).skip, "already_handled", "a fresh lease is respected");
+  db.root.display_requests_sale[key].atMs = NOW - 10 * 60_000;
+  const r = await run(db, SOLD);
+  assert.equal(r.raised, true);
+  assert.equal(db.root.display_requests_sale[key].state, "done");
+});
+
+test("a row registered AFTER the sale is never closed as sold", async () => {
+  const db = fakeDb(seed(SOLD));
+  db.root.settings.displayRows.trophy.p1.r1 = { ...ROW, openedAt: "2026-12-09T09:45:00.000Z" };
+  db.root.settings.displaySlots.trophy.p1 = { ...SLOT, at: "2026-12-09T09:45:00.000Z" };
+  const r = await run(db, SOLD);
+  assert.equal(r.raised, true);
+  assert.equal(db.root.settings.displayRows.trophy.p1.r1.status, "open");
+  assert.equal(db.root.settings.displaySlots.trophy.p1.sizeKey, "8");
 });

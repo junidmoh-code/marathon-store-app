@@ -12097,7 +12097,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           displayPairStore: item.displayPairRequest === true ? (item.displayPairStore || null) : null,
           // S34: a customer partner order waits for the till's sale before the
           // wall is cleared or a replacement raised (displayOnSale.js).
-          displayAwaitsSale: (item.requestDisplayPartner === true && item.displayPairRequest !== true) || null,
+          displayAwaitsSale: (item.requestDisplayPartner === true && item.displayPairRequest !== true && productIsFootwear(item.product)) || null,
           status: STATUS.INCOMING,
           createdAt: now,
           updatedAt: now,
@@ -12137,7 +12137,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           // S34: a customer partner order no longer closes the wall's record
           // here — the pair may not sell. The record closes when the till
           // sells it (displayOnSale.js). A display-pair PULL still does.
-          if (order.requestDisplayPartner && slotStore && !awaitsDisplaySale(order)) {
+          if (order.requestDisplayPartner && slotStore && order.displayAwaitsSale !== true) {
             // THE LEDGER FOLLOWS THE SLOT. A Display Partner request means the
             // pair on that wall is being sold right now — which is exactly why
             // the slot is tombstoned here — so the display ROW it describes has
@@ -13932,7 +13932,9 @@ function WarehouseView({ products = [], onExit }) {
       // replacement is raised server-side only when the till SELLS the order
       // in the display size (functions/displayOnArrival/displayOnSale.js).
       // Wall-walk requests and display-pair pulls keep their own path below.
-      if (status === STATUS.READY && awaitsDisplaySale(order)) {
+      // Footwear only (CodeRabbit): the sale trigger acts on sneakers alone,
+      // so any other line keeps the READY path rather than raising nothing ever.
+      if (status === STATUS.READY && awaitsDisplaySale(order) && productIsFootwear(resolveProductById(order.productId))) {
         // nothing to schedule — the sale raises it
       } else if (status === STATUS.READY) {
         // Resolved through the UNFILTERED index — an order stamped with a
