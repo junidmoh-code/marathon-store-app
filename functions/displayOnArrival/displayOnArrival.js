@@ -1,31 +1,35 @@
 // ─── DISPLAY ON ARRIVAL — stock reaching a hub refills the walls it serves ────
 // (Junid, S32, 8 Dec 2026 — asked for explicitly.)
 //
-// When sneakers ARRIVE at Hub 1, Hub 2 or Hub 3 — a transfer landing there
-// (Central→hub or hub→hub: the transfer_in off in_transit) or a supplier receipt
-// into the hub (supplierReceipt.cjs) — every shop that hub serves whose wall has
-// no display of that shoe standing, and no display request already open for it,
-// gets ONE display request: the very order the "Not on the wall" button raises
-// (wallWalkOrder, bundled from the app), so it lands on that hub's Display
-// Refill card and the picker chooses and sends the size as always.
+// When sneakers ARRIVE at Hub 1, Hub 2 or Hub 3 — a transfer landing there, an
+// uncounted refill send, or a supplier receipt into the hub — the hub's
+// DIVISION gets ONE display request for that shoe (Junid's correction, 9 Dec
+// 2026): Marathon = Marathon PE + Trophy, Concrete = Concrete + Pine, from the
+// app's own section mapping. The two shops of a division never carry the same
+// shoe, so ONE pair is sent per side. The request names NO shop — the card
+// reads "Display refill" — and the pair is registered to a shop when staff
+// confirm "On the wall" in the display check.
+//
+// The request is the "Not on the wall" button's own order (wallWalkOrder,
+// bundled from the app) with destShop null and displayDivision set, so it
+// lands on the hub's Display Refill card and the picker sends one pair.
 //
 // NOT on sales, counts, corrections, merges, returns, refill/display
 // bookkeeping rows, or stock leaving the hub. Sneakers only (productIsFootwear —
 // soccer boots included; paper bags and perfumes are never footwear).
-// Nothing about the after-sale fifteen-minute display refill, refill policy,
-// targets or the refill engine changes.
+// The after-sale fifteen-minute display refill (it refills a named shop's
+// wall), refill policy, targets and the refill engine are untouched.
 //
-// WHO: storesServedBy(hub) from /network (the app's own hub→shop mapping),
-// narrowed by the section wall.
-// NEEDS FILLING: no OPEN display row at settings/displayRows/{store}/{pid}
-// (a row closed sold/returned/cancelled = depleted; no row = never displayed).
-// ALREADY ASKED: an open request named by the request lock
-// (settings/displayRows_meta/requestLocks/{store}/{pid}) or by the open-request
-// index /display_requests_open/{store}/{pid}/{orderId}, which displayOpenIndex
-// keeps from every /orders write — so no trigger ever reads /orders whole.
-// IDEMPOTENT: the same request lock the button takes (2-minute fence), plus
-// /display_requests_auto/{movementId}_{store} written with the order — a burst
-// of arrivals for one shoe raises one request; a retried event raises none.
+// NEEDS FILLING: no OPEN display row at either shop of the division
+// (settings/displayRows/{shop}/{pid}).
+// ALREADY ASKED: an open request at the division or at either shop, named by
+// the request lock (settings/displayRows_meta/requestLocks/{key}/{pid}) or by
+// the open-request index /display_requests_open/{key}/{pid}/{orderId}
+// (key = a shop id or "division_{n}"), which displayOpenIndex keeps from every
+// /orders write — so no trigger ever reads /orders whole.
+// IDEMPOTENT: the division's request lock (2-minute fence), plus
+// /display_requests_auto/{movementId}_division_{n} written with the order — a
+// burst of arrivals for one shoe raises one request; a retried event none.
 //
 // DEPLOY BY NAME (functions are shared with marathon-pos-app):
 //   firebase deploy --only functions:displayRequestOnArrival,functions:displayOpenIndex
@@ -36,7 +40,7 @@ const admin = require("firebase-admin");
 const S = require("./shared.generated.cjs");
 const { isSupplierReceipt } = require("../specialRevert/supplierReceipt.cjs");
 const { loadNetwork } = require("../lib/network-load.cjs");
-const { locationOf, resolveLocationId, storesServedBy, wallAllows } = require("../lib/network-registry.cjs");
+const { locationOf, resolveLocationId, sectionOf, listLocations } = require("../lib/network-registry.cjs");
 
 if (!admin.apps.length) {
   admin.initializeApp({ databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
@@ -44,6 +48,7 @@ if (!admin.apps.length) {
 
 const OPEN_INDEX_ROOT = "display_requests_open";
 const AUTO_LOG_ROOT = "display_requests_auto";
+const DIVISION_REQUEST_LABEL = "Display refill";
 const SAFE = /^[^.#$/[\]\s]+$/;
 const ARRIVAL_TYPES = new Set(["transfer_in", "transfer_out", "received"]);
 
@@ -107,7 +112,7 @@ async function displayStanding(db, store, pid) {
   return Object.values(rows || {}).some((r) => S.rowIsOpen(r));
 }
 
-/** Is a display request for this product+shop already open? */
+/** Is a display request for this product at this shop (or division key) already open? */
 async function requestOpen(db, store, pid, nowMs, { ignoreLock = false } = {}) {
   const ids = new Set(Object.keys((await val(db, `${OPEN_INDEX_ROOT}/${store}/${pid}`)) || {}));
   const lock = ignoreLock ? null : await val(db, S.requestLockPath(store, pid));
@@ -116,11 +121,29 @@ async function requestOpen(db, store, pid, nowMs, { ignoreLock = false } = {}) {
   for (const id of ids) {
     if (!SAFE.test(id)) continue;
     const o = await val(db, `orders/${id}`);
-    if (o && o.productId === pid && S.requestStoreFor(o) === store && S.isOpenDisplayRequest(o)) return { open: true, why: "request_open", orderId: id };
+    const where = S.requestStoreFor(o) || (o && o.displayDivision != null ? divisionKey(o.displayDivision) : null);
+    if (o && o.productId === pid && where === store && S.isOpenDisplayRequest(o)) return { open: true, why: "request_open", orderId: id };
   }
   return { open: false };
 }
 
+/** The index/lock key of a division: "division_2" (Marathon), "division_1" (Concrete). */
+const divisionKey = (n) => `division_${n}`;
+
+/** The shops of a division — the app's own section mapping, never a literal list. */
+function divisionShops(reg, n) {
+  return listLocations(reg, { type: "store", section: n }).map((l) => l.id).filter((id) => SAFE.test(id));
+}
+
+/**
+ * ONE request per product per DIVISION (Junid, 9 Dec 2026). The two shops of a
+ * division never carry the same shoe — Junid's team decides which shop gets
+ * it — so new stock asks for ONE display pair per side, names NO shop, and the
+ * card calls it "Display refill". The pair is registered to a shop later, when
+ * staff confirm "On the wall" in the display check.
+ * Skipped when a display already stands at either shop of the division, or an
+ * open request for the product exists at the division or at either shop.
+ */
 async function handleArrival(db, movementId, m, { nowMs = Date.now(), registry = null } = {}) {
   if (!m || !ARRIVAL_TYPES.has(m.type)) return { skip: "not_arrival" };
   const reg = registry || await loadNetwork(db);
@@ -130,62 +153,83 @@ async function handleArrival(db, movementId, m, { nowMs = Date.now(), registry =
   if (!S.gatedSneakerHubs(reg).includes(hub)) return { skip: "hub_not_gated" };
   const pid = m.productId;
   if (!SAFE.test(pid) || !SAFE.test(String(movementId))) return { skip: "unsafe_id" };
+  const division = sectionOf(reg, hub);
+  if (division === null || division === undefined) return { skip: "hub_has_no_division" };
   const product = await val(db, `products/${pid}`);
   if (!product || !S.productIsFootwear(product)) return { skip: "not_sneakers" };
   if (product.deactivated) return { skip: "deactivated" };
 
-  const out = [];
-  for (const store of storesServedBy(reg, hub)) {
-    if (!wallAllows(reg, store, hub) || !SAFE.test(store)) { out.push({ store, skip: "wall" }); continue; }
-    const logKey = `${AUTO_LOG_ROOT}/${movementId}_${store}`;
-    if (await val(db, logKey)) { out.push({ store, skip: "already_raised_for_this_movement" }); continue; }
-    if (await displayStanding(db, store, pid)) { out.push({ store, skip: "display_standing" }); continue; }
-    const open = await requestOpen(db, store, pid, nowMs);
-    if (open.open) { out.push({ store, skip: open.why, orderId: open.orderId }); continue; }
-
-    // THE BUTTON'S FENCE: claim the request lock; a held claim means someone
-    // (a tap, or another arrival) is raising it right now.
-    const lockPath = S.requestLockPath(store, pid);
-    const claimAt = nowMs;
-    const claim = await db.ref(lockPath).transaction((cur) => (S.lockHeld(cur, claimAt) ? undefined : { claimAt, by: "auto-arrival", orderId: null, orderCreatedAt: null }));
-    if (!claim.committed) { out.push({ store, skip: "lock_held" }); continue; }
-    // Re-check under our claim (Fable review): an assistant's display-partner
-    // order takes no lock and reaches the index a moment after it is written.
-    const again = await requestOpen(db, store, pid, nowMs, { ignoreLock: true });
-    if (again.open) {
-      await db.ref(lockPath).transaction((cur) => (cur && cur.claimAt === claimAt && cur.by === "auto-arrival" && !cur.orderId ? null : undefined)).catch(() => {});
-      out.push({ store, skip: again.why, orderId: again.orderId }); continue;
-    }
-
-    const nowIso = new Date(nowMs).toISOString();
-    let orderId;
-    try {
-      orderId = await drawOrderNumber(db, reg, store, nowMs);
-      const order = S.wallWalkOrder({ orderId, store, hub, product: { ...product, id: pid }, nowIso, by: null });
-      order.raisedByEmail = null;
-      order.raisedVia = "arrival";
-      order.autoRaisedFromMovement = movementId;
-      await db.ref().update({
-        [`orders/${orderId}`]: order,
-        [`${lockPath}/orderId`]: orderId,
-        [`${lockPath}/orderCreatedAt`]: nowIso,
-        [`${OPEN_INDEX_ROOT}/${store}/${pid}/${orderId}`]: true,
-        [logKey]: { movementId, movementType: m.type, from: m.from || null, hub, store, productId: pid, productName: product.name || "",
-                    size: m.size || null, qty: Number(m.qty) || null, orderId, at: nowIso, atMs: nowMs },
-      });
-    } catch (e) {
-      await db.ref(lockPath).transaction((cur) => (cur && cur.claimAt === claimAt && cur.by === "auto-arrival" && !cur.orderId ? null : undefined)).catch(() => {});
-      throw e;
-    }
-    out.push({ store, raised: true, orderId, hub });
+  const dkey = divisionKey(division);
+  const shops = divisionShops(reg, division);
+  const done = (skip, extra = {}) => ({ hub, pid, division, skip, ...extra });
+  const logKey = `${AUTO_LOG_ROOT}/${movementId}_${dkey}`;
+  if (await val(db, logKey)) return done("already_raised_for_this_movement");
+  for (const shop of shops) if (await displayStanding(db, shop, pid)) return done("display_standing", { shop });
+  for (const key of [dkey, ...shops]) {
+    const open = await requestOpen(db, key, pid, nowMs);
+    if (open.open) return done(open.why, { orderId: open.orderId, at: key });
   }
-  return { hub, pid, out };
+
+  // THE FENCE: the request lock, keyed by the division.
+  const lockPath = S.requestLockPath(dkey, pid);
+  const claimAt = nowMs;
+  const release = () => db.ref(lockPath).transaction((cur) => (cur && cur.claimAt === claimAt && cur.by === "auto-arrival" && !cur.orderId ? null : undefined)).catch(() => {});
+  const claim = await db.ref(lockPath).transaction((cur) => (S.lockHeld(cur, claimAt) ? undefined : { claimAt, by: "auto-arrival", orderId: null, orderCreatedAt: null }));
+  if (!claim.committed) return done("lock_held");
+  // Re-check under our claim: an assistant's display-partner order takes no
+  // lock and reaches the index a moment after it is written.
+  for (const key of [dkey, ...shops]) {
+    const again = await requestOpen(db, key, pid, nowMs, { ignoreLock: true });
+    if (again.open) { await release(); return done(again.why, { orderId: again.orderId, at: key }); }
+  }
+
+  const nowIso = new Date(nowMs).toISOString();
+  let orderId;
+  try {
+    // No shop → the shared number sequence (a shop's own prefix would name it).
+    orderId = await drawOrderNumber(db, reg, null, nowMs);
+    const order = divisionOrder({ orderId, division, hub, product: { ...product, id: pid }, nowIso, movementId });
+    await db.ref().update({
+      [`orders/${orderId}`]: order,
+      [`${lockPath}/orderId`]: orderId,
+      [`${lockPath}/orderCreatedAt`]: nowIso,
+      [`${OPEN_INDEX_ROOT}/${dkey}/${pid}/${orderId}`]: true,
+      [logKey]: { movementId, movementType: m.type, from: m.from || null, hub, division, store: null, productId: pid, productName: product.name || "",
+                  size: m.size || null, qty: Number(m.qty) || null, orderId, at: nowIso, atMs: nowMs },
+    });
+  } catch (e) {
+    await release();
+    throw e;
+  }
+  return { hub, pid, division, raised: true, orderId };
+}
+
+/**
+ * The button's own wall-walk order (wallWalkOrder) with the shop taken OFF:
+ * destShop null, a division instead, labelled "Display refill". Send on the
+ * Display Refill card resolves it exactly as before; with no shop, no display
+ * row is opened — the hub keeps the pair booked and the shop registers it at
+ * "On the wall".
+ */
+function divisionOrder({ orderId, division, hub, product, nowIso, movementId }) {
+  const order = S.wallWalkOrder({ orderId, store: null, hub, product, nowIso, by: null });
+  return {
+    ...order,
+    customerName: DIVISION_REQUEST_LABEL,
+    destShop: null,
+    placedStore: null,
+    displayDivision: division,
+    raisedByEmail: null,
+    raisedVia: "arrival",
+    autoRaisedFromMovement: movementId,
+  };
 }
 
 /** Keep /display_requests_open in step with /orders: one keyed write per change. */
 function openIndexUpdates(orderId, before, after) {
-  const key = (o) => (o && S.isOpenDisplayRequest(o) && o.productId && S.requestStoreFor(o)
-    && SAFE.test(o.productId) && SAFE.test(S.requestStoreFor(o)) ? `${OPEN_INDEX_ROOT}/${S.requestStoreFor(o)}/${o.productId}/${orderId}` : null);
+  const at = (o) => S.requestStoreFor(o) || (o.displayDivision !== null && o.displayDivision !== undefined ? divisionKey(o.displayDivision) : null);
+  const key = (o) => (o && S.isOpenDisplayRequest(o) && o.productId && at(o)
+    && SAFE.test(o.productId) && SAFE.test(at(o)) ? `${OPEN_INDEX_ROOT}/${at(o)}/${o.productId}/${orderId}` : null);
   const b = key(before), a = key(after);
   if (b === a) return null;
   const u = {};
@@ -238,4 +282,4 @@ const displayOpenIndex = onValueWritten(
   }
 );
 
-module.exports = { displayRequestOnArrival, displayOpenIndex, handleArrival, syncOpenIndex, arrivalHub, openIndexUpdates, saDayKey, OPEN_INDEX_ROOT, AUTO_LOG_ROOT };
+module.exports = { divisionKey, divisionShops, divisionOrder, DIVISION_REQUEST_LABEL, displayRequestOnArrival, displayOpenIndex, handleArrival, syncOpenIndex, arrivalHub, openIndexUpdates, saDayKey, OPEN_INDEX_ROOT, AUTO_LOG_ROOT };

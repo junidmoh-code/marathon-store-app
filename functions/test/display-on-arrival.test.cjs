@@ -2,9 +2,9 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { handleArrival, openIndexUpdates, syncOpenIndex, saDayKey } = require("../displayOnArrival/displayOnArrival.js");
+const { handleArrival, openIndexUpdates, syncOpenIndex, saDayKey, divisionOrder } = require("../displayOnArrival/displayOnArrival.js");
 const S = require("../displayOnArrival/shared.generated.cjs");
-const { normalizeNetwork, storesServedBy } = require("../lib/network-registry.cjs");
+const { normalizeNetwork } = require("../lib/network-registry.cjs");
 
 const REG = normalizeNetwork(null);
 const NOW = Date.parse("2026-12-08T10:00:00Z");
@@ -36,65 +36,68 @@ const SHOE = { name: "Nike Dunk Low Panda", categoryKey: "sneakers", photoUrl: "
 const seed = (extra = {}) => ({ products: { p1: SHOE, bag: { name: "Paper bag", categoryKey: "bags" } }, ...extra });
 const ARRIVAL = { type: "transfer_in", productId: "p1", size: "8", qty: 2, from: "in_transit", to: "hub1", ts: "2026-12-08T10:00:00Z" };
 const orders = (db) => Object.values(db.root.orders || {});
+const MARATHON = 2, CONCRETE = 1;
 
-test("the code's hub → shop map", () => {
-  assert.deepEqual(storesServedBy(REG, "hub1"), storesServedBy(REG, "hub2"));
-  assert.ok(storesServedBy(REG, "hub3").length > 0);
-});
-
-test("arrival at a hub with a depleted display raises ONE wall-walk request per served shop", async () => {
-  const shops = storesServedBy(REG, "hub1");
-  const db = fakeDb(seed({ settings: { displayRows: { [shops[0]]: { p1: { r1: { status: "closed", closeReason: "sold", sizeKey: "8" } } } } } }));
+test("arrival at a hub raises ONE request for the division — no shop named, 'Display refill'", async () => {
+  const db = fakeDb(seed({ settings: { displayRows: { trophy: { p1: { r1: { status: "closed", closeReason: "sold", sizeKey: "8" } } } } } }));
   const r = await handleArrival(db, "mv1", ARRIVAL, { registry: REG, nowMs: NOW });
-  const raised = r.out.filter((o) => o.raised);
-  assert.equal(raised.length, shops.length);
-  for (const o of orders(db)) {
-    assert.equal(o.status, "display_request");
-    assert.equal(o.requestDisplayPartner, true);
-    assert.equal(o.displayRefillHub, "hub1");
-    assert.equal(o.size, null, "the picker chooses the size");
-    assert.equal(o.autoRaisedFromMovement, "mv1");
-  }
-  assert.equal(Object.keys(db.root.display_requests_auto).length, shops.length);
-  assert.equal(db.root.display_requests_auto[`mv1_${shops[0]}`].movementId, "mv1");
+  assert.equal(r.raised, true);
+  assert.equal(r.division, MARATHON);
+  const os = orders(db);
+  assert.equal(os.length, 1, "one per division, not one per shop");
+  const o = os[0];
+  assert.equal(o.destShop, null);
+  assert.equal(o.displayDivision, MARATHON);
+  assert.equal(o.customerName, "Display refill");
+  assert.equal(o.status, "display_request");
+  assert.equal(o.requestDisplayPartner, true);
+  assert.equal(o.displayRefillHub, "hub1");
+  assert.equal(o.size, null, "the picker chooses the size");
+  assert.equal(db.root.display_requests_auto["mv1_division_2"].orderId, o.id);
+  assert.equal(db.root.display_requests_open.division_2.p1[o.id], true);
 });
 
-test("a display already standing raises nothing for that shop", async () => {
-  const shops = storesServedBy(REG, "hub1");
-  const rows = {}; for (const s of shops) rows[s] = { p1: { r1: { status: "open", sizeKey: "8" } } };
-  const db = fakeDb(seed({ settings: { displayRows: rows } }));
-  const r = await handleArrival(db, "mv1", ARRIVAL, { registry: REG, nowMs: NOW });
-  assert.ok(r.out.every((o) => o.skip === "display_standing"));
-  assert.equal(orders(db).length, 0);
-});
-
-test("an open display request already there raises nothing", async () => {
-  const shops = storesServedBy(REG, "hub1");
-  const o = { productId: "p1", destShop: shops[0], requestDisplayPartner: true, status: "display_request", displayRefillScheduledAt: "2026-12-08T09:00:00Z", displayRefillStatus: null };
-  const db = fakeDb(seed({ orders: { "042": o }, display_requests_open: { [shops[0]]: { p1: { "042": true } } } }));
-  const r = await handleArrival(db, "mv1", ARRIVAL, { registry: REG, nowMs: NOW });
-  assert.equal(r.out.find((x) => x.store === shops[0]).skip, "request_open");
-  assert.equal(orders(db).length, 1 + (shops.length - 1));
-});
-
-test("a burst of arrivals for one shoe raises one request per shop, and a retried event none", async () => {
+test("Hub 3 arrivals raise for the Concrete division", async () => {
   const db = fakeDb(seed());
-  const shops = storesServedBy(REG, "hub1");
+  const r = await handleArrival(db, "mv9", { ...ARRIVAL, type: "received", from: null, to: "hub3" }, { registry: REG, nowMs: NOW });
+  assert.equal(r.division, CONCRETE);
+  assert.equal(orders(db).length, 1);
+});
+
+test("a second arrival — same hub, or the division's other hub — does not stack", async () => {
+  const db = fakeDb(seed());
   await handleArrival(db, "mv1", ARRIVAL, { registry: REG, nowMs: NOW });
   await handleArrival(db, "mv1", ARRIVAL, { registry: REG, nowMs: NOW + 1000 });
   await handleArrival(db, "mv2", { ...ARRIVAL, size: "9" }, { registry: REG, nowMs: NOW + 5 * 60_000 });
-  assert.equal(orders(db).length, shops.length);
+  await handleArrival(db, "mv3", { ...ARRIVAL, to: "hub2" }, { registry: REG, nowMs: NOW + 6 * 60_000 });
+  assert.equal(orders(db).length, 1);
 });
 
-test("sales, counts, refill bookkeeping, stock leaving the hub, Central arrivals and non-sneakers raise nothing", async () => {
+test("a display standing at EITHER shop of the division raises nothing", async () => {
+  const db = fakeDb(seed({ settings: { displayRows: { trophy: { p1: { r1: { status: "open", sizeKey: "8" } } } } } }));
+  const r = await handleArrival(db, "mv1", ARRIVAL, { registry: REG, nowMs: NOW });
+  assert.equal(r.skip, "display_standing");
+  assert.equal(orders(db).length, 0);
+});
+
+test("an open request at either shop, or at the division, raises nothing", async () => {
+  const open = { productId: "p1", destShop: "marathon-pe", requestDisplayPartner: true, status: "display_request", displayRefillScheduledAt: "2026-12-08T09:00:00Z", displayRefillStatus: null };
+  let db = fakeDb(seed({ orders: { "042": open }, display_requests_open: { "marathon-pe": { p1: { "042": true } } } }));
+  assert.equal((await handleArrival(db, "mv1", ARRIVAL, { registry: REG, nowMs: NOW })).skip, "request_open");
+  const div = { ...open, destShop: null, displayDivision: MARATHON };
+  db = fakeDb(seed({ orders: { "043": div }, display_requests_open: { division_2: { p1: { "043": true } } } }));
+  assert.equal((await handleArrival(db, "mv1", ARRIVAL, { registry: REG, nowMs: NOW })).skip, "request_open");
+  assert.equal(orders(db).length, 1);
+});
+
+test("sales, counts, refill bookkeeping for another hub, stock leaving the hub, Central/shop arrivals and non-sneakers raise nothing", async () => {
   for (const m of [
     { ...ARRIVAL, type: "sold", from: "marathon-pe", to: null },
     { ...ARRIVAL, type: "adjustment", from: null, reason: "stock-take" },
-    { ...ARRIVAL, type: "received", from: null, reason: "hub2_refill_uncounted" }, // names another hub
-    { ...ARRIVAL, type: "transfer_out", from: "central", to: "in_transit" },
-    { ...ARRIVAL, type: "transfer_out", from: "hub1", to: "hub1" },
+    { ...ARRIVAL, type: "received", from: null, reason: "hub2_refill_uncounted" },
     { ...ARRIVAL, type: "received", from: null, reason: "display_registration" },
     { ...ARRIVAL, type: "transfer_out", from: "hub1", to: "in_transit" },
+    { ...ARRIVAL, type: "transfer_out", from: "central", to: "in_transit" },
     { ...ARRIVAL, to: "central" },
     { ...ARRIVAL, to: "marathon-pe" },
     { ...ARRIVAL, productId: "bag" },
@@ -106,70 +109,49 @@ test("sales, counts, refill bookkeeping, stock leaving the hub, Central arrivals
   }
 });
 
-test("a supplier receipt INTO a hub counts as an arrival", async () => {
-  const db = fakeDb(seed());
-  const r = await handleArrival(db, "mv9", { ...ARRIVAL, type: "received", from: null, to: "hub3" }, { registry: REG, nowMs: NOW });
-  assert.equal(r.hub, "hub3");
-  assert.equal(orders(db).length, storesServedBy(REG, "hub3").length);
-});
-
-test("the open-request index follows every order write", () => {
-  const open = { productId: "p1", destShop: "trophy", requestDisplayPartner: true, status: "display_request", displayRefillScheduledAt: "x", displayRefillStatus: null };
-  assert.deepEqual(openIndexUpdates("042", null, open), { "display_requests_open/trophy/p1/042": true });
-  assert.deepEqual(openIndexUpdates("042", open, { ...open, displayRefillStatus: "refilled" }), { "display_requests_open/trophy/p1/042": null });
-  assert.equal(openIndexUpdates("042", open, { ...open, updatedAt: "y" }), null);
-  assert.equal(openIndexUpdates("043", null, { productId: "p1", destShop: "trophy", status: "incoming" }), null);
-});
-
-test("a DIRECT send into a hub (transfer_out central → hub) and an uncounted refill both count as arrivals", async () => {
+test("direct sends into a hub and uncounted refills count as arrivals", async () => {
   for (const m of [
     { ...ARRIVAL, type: "transfer_out", from: "central", to: "hub1" },
-    { ...ARRIVAL, type: "transfer_out", from: "hub2", to: "hub1" },
     { ...ARRIVAL, type: "received", from: null, reason: "hub1_refill_uncounted" },
   ]) {
     const db = fakeDb(seed());
     const r = await handleArrival(db, "mvd", m, { registry: REG, nowMs: NOW });
-    assert.equal(r.hub, "hub1", JSON.stringify(m));
-    assert.equal(orders(db).length, storesServedBy(REG, "hub1").length, JSON.stringify(m));
+    assert.equal(r.raised, true, JSON.stringify(m));
   }
 });
 
 test("a deactivated sneaker raises nothing", async () => {
   const s = seed(); s.products.p1 = { ...SHOE, deactivated: { at: 1 } };
-  const db = fakeDb(s);
-  assert.equal((await handleArrival(db, "mv1", ARRIVAL, { registry: REG, nowMs: NOW })).skip, "deactivated");
+  assert.equal((await handleArrival(fakeDb(s), "mv1", ARRIVAL, { registry: REG, nowMs: NOW })).skip, "deactivated");
 });
 
-test("the server order IS the button's wallWalkOrder, plus two provenance fields", async () => {
+test("the order is the button's wallWalkOrder with the shop taken off", async () => {
   const db = fakeDb(seed());
   await handleArrival(db, "mv1", ARRIVAL, { registry: REG, nowMs: NOW });
   const [id, o] = Object.entries(db.root.orders)[0];
-  const expected = S.wallWalkOrder({ orderId: id, store: o.destShop, hub: "hub1", product: { ...SHOE, id: "p1" }, nowIso: new Date(NOW).toISOString(), by: null });
-  const { raisedVia, autoRaisedFromMovement, raisedByEmail, ...rest } = o;
-  assert.deepEqual(rest, expected);
-  assert.equal(raisedVia, "arrival");
+  assert.deepEqual(o, divisionOrder({ orderId: id, division: MARATHON, hub: "hub1", product: { ...SHOE, id: "p1" }, nowIso: new Date(NOW).toISOString(), movementId: "mv1" }));
+  const base = S.wallWalkOrder({ orderId: id, store: null, hub: "hub1", product: { ...SHOE, id: "p1" }, nowIso: new Date(NOW).toISOString(), by: null });
+  for (const k of ["status", "requestDisplayPartner", "displayRefillScheduledAt", "displayRefillHub", "wallWalk", "size"]) assert.deepEqual(o[k], base[k], k);
 });
 
-test("the day key matches the app's saTodayKey (0-based month) and a same-day number is never reused", async () => {
+test("the day key matches the app's saTodayKey and a same-day number is never reused", async () => {
   assert.equal(saDayKey(Date.parse("2026-12-08T21:59:00Z")), "2026-11-8");
   assert.equal(saDayKey(Date.parse("2026-12-08T22:01:00Z")), "2026-11-9");
-  const shops = storesServedBy(REG, "hub1");
   const day = saDayKey(NOW);
-  const s = seed({ orderCounter: { day, counter: 41 }, orders: { "042": { createdAt: new Date(NOW - 60_000).toISOString(), status: "incoming", productId: "x" } } });
-  // a store with its own prefix draws elsewhere; the shared counter is the risk
-  const db = fakeDb(s);
+  const db = fakeDb(seed({ orderCounter: { day, counter: 41 }, orders: { "042": { createdAt: new Date(NOW - 60_000).toISOString(), status: "incoming", productId: "x" } } }));
   await handleArrival(db, "mv1", ARRIVAL, { registry: REG, nowMs: NOW });
   assert.equal(db.root.orders["042"].status, "incoming", "today's customer order untouched");
-  assert.equal(orders(db).length, 1 + shops.length);
+  assert.equal(orders(db).length, 2);
 });
 
-test("the open index is written from the order as it is now (key reuse, out-of-order events)", async () => {
+test("the open index covers shop requests and division requests, from the order as it is now", async () => {
   const open = { productId: "p1", destShop: "trophy", requestDisplayPartner: true, status: "display_request", displayRefillScheduledAt: "x", displayRefillStatus: null };
-  // key 042 reused by an unrelated order: the stale entry goes
+  assert.deepEqual(openIndexUpdates("042", null, open), { "display_requests_open/trophy/p1/042": true });
+  assert.deepEqual(openIndexUpdates("044", null, { ...open, destShop: null, displayDivision: 1 }), { "display_requests_open/division_1/p1/044": true });
+  assert.deepEqual(openIndexUpdates("042", open, { ...open, displayRefillStatus: "refilled" }), { "display_requests_open/trophy/p1/042": null });
   let db = fakeDb({ orders: { "042": { productId: "zz", destShop: "trophy", status: "incoming" } }, display_requests_open: { trophy: { p1: { "042": true } } } });
   await syncOpenIndex(db, "042", open, db.root.orders["042"]);
   assert.equal(db.root.display_requests_open?.trophy?.p1?.["042"], undefined);
-  // an event saying "closed" delivered after it was reopened: the index keeps it open
   db = fakeDb({ orders: { "043": open } });
   await syncOpenIndex(db, "043", open, { ...open, displayRefillStatus: "refilled" });
   assert.equal(db.root.display_requests_open.trophy.p1["043"], true);
