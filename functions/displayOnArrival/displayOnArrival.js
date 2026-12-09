@@ -248,7 +248,7 @@ const displayRequestOnArrival = onValueCreated(
     if (!m || !ARRIVAL_TYPES.has(m.type)) return; // no read for the rest
     try {
       const r = await handleArrival(admin.database(), event.params.mvId, m);
-      for (const o of (r && r.out) || []) if (o.raised) console.log(`displayRequestOnArrival: #${o.orderId} ${r.pid} → ${o.store} from ${o.hub}`);
+      if (r && r.raised) console.log(`displayRequestOnArrival: #${r.orderId} ${r.pid} → division ${r.division} from ${r.hub}`);
     } catch (e) {
       console.error(`displayRequestOnArrival ${event.params.mvId}: ${String(e?.message || e)}`);
     }

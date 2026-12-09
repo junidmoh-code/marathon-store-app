@@ -704,6 +704,12 @@ export const isDivisionDisplayRequest = (order) =>
   !!order && !order.destShop && order.displayPairRequest !== true
   && order.displayDivision !== null && order.displayDivision !== undefined;
 
+/** The wall badge on a Display Refill card: "Display refill" for a division
+ *  request (never a shop), else "Wall · <shop>". `labelOf` names a shop id. */
+export const displayRequestBadge = (order, labelOf = (s) => s) =>
+  (isDivisionDisplayRequest(order) ? "Display refill"
+    : `Wall · ${labelOf((order?.displayPairRequest === true && order?.displayPairStore) || order?.destShop || null)}`);
+
 export const requestStoreFor = (order) =>
   (order?.displayPairRequest === true && order?.displayPairStore) || order?.destShop || null;
 

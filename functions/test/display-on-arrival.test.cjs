@@ -156,3 +156,17 @@ test("the open index covers shop requests and division requests, from the order 
   await syncOpenIndex(db, "043", open, { ...open, displayRefillStatus: "refilled" });
   assert.equal(db.root.display_requests_open.trophy.p1["043"], true);
 });
+
+test("syncOpenIndex: an unrelated order update writes nothing; a late 'closed' after a reopen keeps a DIVISION request open", async () => {
+  let db = fakeDb({ orders: { "050": { productId: "x", destShop: "trophy", status: "incoming" } } });
+  const u = await syncOpenIndex(db, "050", { productId: "x", destShop: "trophy", status: "incoming" }, db.root.orders["050"]);
+  assert.deepEqual(u, {});
+  assert.equal(db.root.display_requests_open, undefined);
+  const div = { productId: "p1", destShop: null, displayDivision: 1, requestDisplayPartner: true, status: "display_request", displayRefillScheduledAt: "x", displayRefillStatus: null };
+  db = fakeDb({ orders: { "051": div } });
+  await syncOpenIndex(db, "051", div, { ...div, displayRefillStatus: "refilled" });
+  assert.equal(db.root.display_requests_open.division_1.p1["051"], true);
+  db.root.orders["051"] = { ...div, displayRefillStatus: "refilled" };
+  await syncOpenIndex(db, "051", div, db.root.orders["051"]);
+  assert.equal(db.root.display_requests_open?.division_1?.p1?.["051"], undefined);
+});

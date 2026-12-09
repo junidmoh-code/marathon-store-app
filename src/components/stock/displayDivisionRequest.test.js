@@ -2,8 +2,7 @@
 // opens no shop's display row, and is registered to a shop at "On the wall".
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
-import { isDivisionDisplayRequest, isOpenDisplayRequest, requestStoreFor, openRowPlan, unregisteredDisplayCandidates, openRowsFor } from "./displayRowCore";
+import { displayRequestBadge, isDivisionDisplayRequest, isOpenDisplayRequest, requestStoreFor, openRowPlan, unregisteredDisplayCandidates, openRowsFor } from "./displayRowCore";
 import { displaySlotStoreFor } from "./displayPairCore";
 import { wallWalkOrder } from "./displayRequestCore";
 
@@ -52,8 +51,10 @@ describe("store-less new-stock display request", () => {
     expect(isDivisionDisplayRequest(partner)).toBe(false);
   });
 
-  it("the Display Refill card prints 'Display refill', never a shop, for these", () => {
-    const src = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
-    expect(src).toContain('isDivisionDisplayRequest(order) ? "Display refill"');
+  it("the Display Refill card badge reads 'Display refill', never a shop, for these", () => {
+    const names = { trophy: "Trophy", "marathon-pe": "Marathon PE" };
+    expect(displayRequestBadge(order, (id) => names[id])).toBe("Display refill");
+    const shop = wallWalkOrder({ orderId: "052", store: "trophy", hub: "hub1", product, nowIso: "2026-12-09T08:00:00.000Z", by: null });
+    expect(displayRequestBadge(shop, (id) => names[id])).toBe("Wall · Trophy");
   });
 });
