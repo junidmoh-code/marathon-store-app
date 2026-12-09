@@ -45,6 +45,14 @@ if (!admin.apps.length) {
 }
 
 const SALE_LOG_ROOT = "display_requests_sale";
+/** A claim left "working" this long by a crashed run may be taken over. */
+const CLAIM_LEASE_MS = 2 * 60 * 1000;
+
+// ADMIN SDK TRANSACTIONS run first against a NULL guess when nothing is
+// cached, and returning undefined there ABORTS without ever seeing the real
+// value. Every transaction below answers a null guess with a write (null, or
+// the record to create), so the server compares and re-runs with the real
+// value. (The S34 first deploy aborted on exactly this.)
 const SAFE = /^[^.#$/[\]\s]+$/;
 const val = async (db, path) => (await db.ref(path).once("value")).val();
 
@@ -73,9 +81,12 @@ const keyOf = (s) => { const k = stockSizeKey(s); return typeof k === "string" &
  * The wall's registered display size for a shop + product: the open row's
  * size, else the live slot's, else none on record. → { sizeKey|null, rows, how }
  */
-async function displaySizeAt(db, shop, pid) {
+/** A row opened AFTER the sale cannot be the pair that sold (CodeRabbit). */
+const predates = (row, saleIso) => !row.openedAt || String(row.openedAt) <= saleIso;
+
+async function displaySizeAt(db, shop, pid, saleIso) {
   const rows = (await val(db, `${S.DISPLAY_ROWS_ROOT}/${shop}/${pid}`)) || {};
-  const open = openRowsInOrder(rows);
+  const open = openRowsInOrder(rows).filter((r) => predates(r, saleIso));
   if (open.length) return { keys: [...new Set(open.map((r) => r.sizeKey))], open, how: "row" };
   const slot = await val(db, `settings/displaySlots/${shop}/${pid}`);
   if (slot && slot.sizeKey != null) return { keys: [slot.sizeKey], open, how: "slot" };
@@ -107,21 +118,28 @@ async function handlePartnerSale(db, orderId, order, { nowMs = Date.now(), regis
   // IN THE REGISTERED DISPLAY SIZE. No record on the wall at all (the display
   // was never registered, or an order placed before this change already
   // cleared it) → the size sold is the size the wall is owed.
-  const disp = await displaySizeAt(db, shop, pid);
+  const nowIso = new Date(nowMs).toISOString();
+  const saleIso = Number.isFinite(soldMs) ? new Date(soldMs).toISOString() : nowIso;
+  const disp = await displaySizeAt(db, shop, pid, saleIso);
   if (disp.keys.length && !disp.keys.includes(soldKey)) {
     return { skip: "different_size", shop, pid, soldKey, displayKeys: disp.keys };
   }
 
-  // ONE SALE, ONE REQUEST. Claimed create-only before any write; /orders ids
-  // recycle daily, so the request's own instant is part of the key.
+  // ONE SALE, ONE REQUEST. A claim is taken before any write; /orders ids
+  // recycle daily, so the request's own instant is part of the key. It is a
+  // LEASE (CodeRabbit): "working" until the run finishes, "done" after. A run
+  // that crashed mid-way leaves "working", which a later event may take over
+  // once the lease is stale — a "done" claim is never retried.
   const logPath = `${SALE_LOG_ROOT}/${orderId}_${createdMs}`;
-  const nowIso = new Date(nowMs).toISOString();
-  const claim = await db.ref(logPath).transaction((cur) => (cur ? undefined : {
-    orderId, productId: pid, shop, saleId: order.collectedSaleId, soldSize: order.sentSize ?? order.size ?? null,
-    displayHow: disp.how, at: nowIso, atMs: nowMs, raised: false,
-  }));
+  const claim = await db.ref(logPath).transaction((cur) => {
+    if (cur && (cur.state === "done" || cur.state === undefined)) return undefined;
+    if (cur && cur.state === "working" && nowMs - Number(cur.atMs || 0) < CLAIM_LEASE_MS) return undefined;
+    return { orderId, productId: pid, shop, saleId: order.collectedSaleId, soldSize: order.sentSize ?? order.size ?? null,
+             displayHow: disp.how, at: nowIso, atMs: nowMs, state: "working", raised: false,
+             takeovers: cur ? Number(cur.takeovers || 0) + 1 : 0 };
+  });
   if (!claim.committed) return { skip: "already_handled", shop, pid };
-  const finish = (patch) => db.ref(logPath).update(patch).catch(() => {});
+  const finish = (patch) => db.ref(logPath).update({ ...patch, state: "done", doneAt: new Date().toISOString() });
 
   const reg = registry || await loadNetwork(db);
   const division = sectionOf(reg, shop);
@@ -141,7 +159,8 @@ async function handlePartnerSale(db, orderId, order, { nowMs = Date.now(), regis
   // order, so the Display Refill card lists it by its own rule. A transaction,
   // so a recycled id or a concurrent schedule is never overwritten.
   const tx = await db.ref(`orders/${orderId}`).transaction((cur) => {
-    if (!cur || cur.createdAt !== order.createdAt || !unscheduled(cur) || cur.displaySoldAt) return undefined;
+    if (cur === null) return null;                                    // null guess: see the note at the top
+    if (cur.createdAt !== order.createdAt || !unscheduled(cur) || cur.displaySoldAt) return undefined;
     return {
       ...cur,
       displayRefillScheduledAt: nowIso,
@@ -160,7 +179,7 @@ async function handlePartnerSale(db, orderId, order, { nowMs = Date.now(), regis
   // THE RECORD FOLLOWS THE SALE: the matching open row closes, the slot
   // mirrors what is left. Best-effort — the request is the fact.
   let closed = null;
-  try { closed = await closeSoldRow(db, { shop, pid, soldKey, at: nowIso, saleId: order.collectedSaleId, orderId }); }
+  try { closed = await closeSoldRow(db, { shop, pid, soldKey, at: nowIso, saleIso, saleId: order.collectedSaleId, orderId }); }
   catch (e) { console.warn(`displayReplacementOnSale #${orderId}: record not closed (${String(e?.message || e)})`); }
 
   await finish({ raised: true, hub, closedRow: closed });
@@ -168,28 +187,30 @@ async function handlePartnerSale(db, orderId, order, { nowMs = Date.now(), regis
 }
 
 /** Close the oldest open row at the sold size (CAS), then mirror the slot. */
-async function closeSoldRow(db, { shop, pid, soldKey, at, saleId, orderId }) {
+async function closeSoldRow(db, { shop, pid, soldKey, at, saleIso = at, saleId, orderId }) {
   const base = `${S.DISPLAY_ROWS_ROOT}/${shop}/${pid}`;
   const rows = (await val(db, base)) || {};
   let closed = null;
-  for (const r of openRowsInOrder(rows).filter((x) => x.sizeKey === soldKey)) {
-    const res = await db.ref(`${base}/${r.rowId}`).transaction((cur) =>
-      claimClose(cur, { at, reason: "sold", via: "partner_sale", movementId: saleId, inferred: { orderId } }));
+  for (const r of openRowsInOrder(rows).filter((x) => x.sizeKey === soldKey && predates(x, saleIso))) {
+    const res = await db.ref(`${base}/${r.rowId}`).transaction((cur) => (cur === null ? null
+      : predates(cur, saleIso) ? claimClose(cur, { at, reason: "sold", via: "partner_sale", movementId: saleId, inferred: { orderId } })
+        : undefined));
     if (res.committed) { closed = r.rowId; break; }
   }
   const stillOpen = openRowsInOrder((await val(db, base)) || {});
   const slotRef = db.ref(`settings/displaySlots/${shop}/${pid}`);
   if (!stillOpen.length) {
     await slotRef.transaction((cur) => {
-      if (!cur || cur.sizeKey == null) return undefined;
-      if (typeof cur.at === "string" && cur.at > at) return undefined;   // newer truth won
+      if (cur === null) return null;
+      if (cur.sizeKey == null) return undefined;
+      if (typeof cur.at === "string" && cur.at > saleIso) return undefined;   // set after the sale: newer truth won
       return { ...cur, size: null, sizeKey: null, source: "display_sold", at, by: "system:displayReplacementOnSale",
                orderId, prevSize: cur.size || null };
     });
   } else if (closed) {
     const keep = stillOpen[stillOpen.length - 1];
     await slotRef.transaction((cur) => {
-      if (cur && typeof cur.at === "string" && cur.at > at) return undefined;
+      if (cur && typeof cur.at === "string" && cur.at > saleIso) return undefined;
       return { ...(cur || {}), productId: pid, productName: keep.productName || (cur && cur.productName) || "",
                size: rowSizeText(keep), sizeKey: keep.sizeKey, bookedHub: keep.bookedHub || null,
                source: keep.openedVia === "send" ? "display_refill" : "registration",

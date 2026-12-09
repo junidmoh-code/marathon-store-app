@@ -51,10 +51,10 @@ const TIMING = slice("  const DISPLAY_REFILL_DELAY_MS", "  }, [orders, selectedH
 describe("the automatic display refill, byte for byte", () => {
   it("TRIGGER — the READY scheduling block, with Junid's S34 change", () => {
     expect(TRIGGER).not.toBeNull();
-    expect(TRIGGER.length).toBe(4889);
-    expect(sha(TRIGGER)).toBe("b7607f0a2c8e09e93fb76ae2a8eb1b325b04607470ac4514b8cb4ed5a5ed59c0");
+    expect(TRIGGER.length).toBe(5107);
+    expect(sha(TRIGGER)).toBe("8f89d60fe54ec3bf1c21d8459e621b07718e20b43beb7b470862c876d554affc");
     // S34: a customer partner order going READY schedules nothing.
-    expect(TRIGGER).toContain("if (status === STATUS.READY && awaitsDisplaySale(order)) {");
+    expect(TRIGGER).toContain("if (status === STATUS.READY && awaitsDisplaySale(order) && productIsFootwear(resolveProductById(order.productId))) {");
   });
 
   it("TIMING — the Display Refill card's due rule is exactly main@95a5284b's", () => {
@@ -78,7 +78,7 @@ describe("the automatic display refill, byte for byte", () => {
     const i = APP.indexOf("          requestDisplayPartner: item.requestDisplayPartner || false,");
     const C = APP.slice(i, APP.indexOf("          displayRefilledBy:           null,", i));
     expect(i).toBeGreaterThan(0);
-    expect(sha(C)).toBe("307ff1ef1f8cf5919ed7786cab2f8058809cb934db520344c744de3178e29f56");
+    expect(sha(C)).toBe("fff40c017c5bd69c12001dd1333618e60a527756f744c05518898fff579832e9");
   });
 
   it("CARD — the due-card render is main@95a5284b's plus ONE block, gated on wallWalk", () => {

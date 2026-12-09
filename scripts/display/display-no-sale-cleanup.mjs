@@ -45,7 +45,8 @@ if (apply) {
   const nowIso = new Date().toISOString();
   for (const f of unsent) {
     const tx = await db.ref(`orders/${f.id}`).transaction((cur) => {
-      if (!cur || cur.createdAt !== f.o.createdAt || cur.displayRefillStatus || !cur.displayRefillScheduledAt || sold(cur)) return undefined;
+      if (cur === null) return null;   // Admin SDK null guess — undefined here would abort
+      if (cur.createdAt !== f.o.createdAt || cur.displayRefillStatus || !cur.displayRefillScheduledAt || sold(cur)) return undefined;
       return { ...cur, displayRefillStatus: "noSale", displayRefillNoSaleAt: nowIso, displayRefillClosedBy: "system:s34-no-sale-cleanup" };
     });
     if (tx.committed) closed++;
