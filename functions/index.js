@@ -7196,6 +7196,11 @@ exports.specialRevertOnReceipt = require("./specialRevert/specialRevert.js").spe
   const doa = require("./displayOnArrival/displayOnArrival.js");
   exports.displayOpenIndex = doa.displayOpenIndex;
   exports.displayRequestOnArrival = doa.displayRequestOnArrival;
+  // S34 (Junid, 9 Dec 2026): a wall's replacement display request is raised
+  // only when the till SELLS the partner order in the display size — never
+  // because a partner was sent. displayOnArrival/displayOnSale.js.
+  //   firebase deploy --only functions:displayReplacementOnSale
+  exports.displayReplacementOnSale = require("./displayOnArrival/displayOnSale.js").displayReplacementOnSale;
 }
 
 // ── ALTERNATIVES: automatic enrichment + per-product profile (2026-10-09) ────

@@ -221,7 +221,7 @@ import { useExplicitTargetRows } from "./components/stock/useExplicitTargetRows"
 import { SALE_RAISED_REQUESTS } from "./config/saleRaisedRequests";
 import { displayUnitsByCell, slotsAfterOrderExits, displaySlotRepairs, displayRepairKey, pendingDisplayPullsByCell, mergePromised, displaySlotStoreFor, depletedTaskRevivable } from "./components/stock/displayPairCore";
 import { sendDisplayRow, closeDisplayRow, closeDisplayRowForPartnerSale } from "./components/stock/displayRowStore";
-import { hasOpenDisplayRequest, otherOpenDisplayRequests, requestStoreFor, openRowsFor, displayRowHubs, displayRequestBadge } from "./components/stock/displayRowCore";
+import { hasOpenDisplayRequest, otherOpenDisplayRequests, requestStoreFor, openRowsFor, displayRowHubs, displayRequestBadge, awaitsDisplaySale } from "./components/stock/displayRowCore";
 import { shopUniverse, shopLabelOf, shopIdsOf } from "./utils/stores";
 import {
   clothingSoldEventsForPeriod, clothingSectionLabel, saDateOf,
@@ -12095,6 +12095,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
           // destShop when one shop pulls another's display).
           displayPairRequest: item.displayPairRequest === true,
           displayPairStore: item.displayPairRequest === true ? (item.displayPairStore || null) : null,
+          // S34: a customer partner order waits for the till's sale before the
+          // wall is cleared or a replacement raised (displayOnSale.js).
+          displayAwaitsSale: (item.requestDisplayPartner === true && item.displayPairRequest !== true) || null,
           status: STATUS.INCOMING,
           createdAt: now,
           updatedAt: now,
@@ -12131,7 +12134,10 @@ export function AssistantView({ products, onExit, orders = [] }) {
         // unrelated live display.
         {
           const slotStore = displaySlotStoreFor(order);
-          if (order.requestDisplayPartner && slotStore) {
+          // S34: a customer partner order no longer closes the wall's record
+          // here — the pair may not sell. The record closes when the till
+          // sells it (displayOnSale.js). A display-pair PULL still does.
+          if (order.requestDisplayPartner && slotStore && !awaitsDisplaySale(order)) {
             // THE LEDGER FOLLOWS THE SLOT. A Display Partner request means the
             // pair on that wall is being sold right now — which is exactly why
             // the slot is tombstoned here — so the display ROW it describes has
@@ -13919,7 +13925,16 @@ function WarehouseView({ products = [], onExit }) {
     // state so a re-sent order starts a fresh 15-min window. When the order
     // leaves READY for anything other than COLLECTED, cancel the scheduled refill.
     if (order.requestDisplayPartner) {
-      if (status === STATUS.READY) {
+      // ── S34 (Junid, 9 Dec 2026): SENDING A PARTNER RAISES NOTHING ────────
+      // A customer's display-partner order no longer schedules the wall's
+      // replacement when it goes READY: the customer often does not buy, the
+      // partner comes back, and the old display is still on the wall. The
+      // replacement is raised server-side only when the till SELLS the order
+      // in the display size (functions/displayOnArrival/displayOnSale.js).
+      // Wall-walk requests and display-pair pulls keep their own path below.
+      if (status === STATUS.READY && awaitsDisplaySale(order)) {
+        // nothing to schedule — the sale raises it
+      } else if (status === STATUS.READY) {
         // Resolved through the UNFILTERED index — an order stamped with a
         // merged-away productId must still route by its survivor's hubs.
         const product = resolveProductById(order.productId);

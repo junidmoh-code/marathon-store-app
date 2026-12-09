@@ -282,4 +282,4 @@ const displayOpenIndex = onValueWritten(
   }
 );
 
-module.exports = { divisionKey, divisionShops, divisionOrder, DIVISION_REQUEST_LABEL, displayRequestOnArrival, displayOpenIndex, handleArrival, syncOpenIndex, arrivalHub, openIndexUpdates, saDayKey, OPEN_INDEX_ROOT, AUTO_LOG_ROOT };
+module.exports = { requestOpen, divisionKey, divisionShops, divisionOrder, DIVISION_REQUEST_LABEL, displayRequestOnArrival, displayOpenIndex, handleArrival, syncOpenIndex, arrivalHub, openIndexUpdates, saDayKey, OPEN_INDEX_ROOT, AUTO_LOG_ROOT };

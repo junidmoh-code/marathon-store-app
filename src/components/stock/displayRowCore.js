@@ -710,6 +710,18 @@ export const displayRequestBadge = (order, labelOf = (s) => s) =>
   (isDivisionDisplayRequest(order) ? "Display refill"
     : `Wall · ${labelOf((order?.displayPairRequest === true && order?.displayPairStore) || order?.destShop || null)}`);
 
+/**
+ * A CUSTOMER display-partner order (S34, Junid 9 Dec 2026): sending the
+ * partner raises nothing and leaves the wall's record standing; only the
+ * till's SALE of it, in the display size, raises the replacement and closes
+ * the record (functions/displayOnArrival/displayOnSale.js). Wall-walk
+ * requests, new-stock division requests and display-pair pulls are not this.
+ */
+export const awaitsDisplaySale = (order) =>
+  !!order && order.requestDisplayPartner === true && order.displayPairRequest !== true
+  && order.wallWalk !== true && (order.displayDivision === null || order.displayDivision === undefined)
+  && order.status !== "display_request";
+
 export const requestStoreFor = (order) =>
   (order?.displayPairRequest === true && order?.displayPairStore) || order?.destShop || null;
 
