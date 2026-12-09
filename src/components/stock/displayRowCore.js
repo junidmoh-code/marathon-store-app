@@ -694,6 +694,16 @@ export const closeEffectLine = (row) =>
 /** The store whose wall this request is about. Mirrors displayPairCore's
  *  displaySlotStoreFor; kept as its own tiny function so this module stays
  *  free of the display-pair pull machinery. */
+/**
+ * A NEW-STOCK display request (Junid, 9 Dec 2026): raised server-side when
+ * sneakers arrive at a hub, ONE per division, naming NO shop. Its card reads
+ * "Display refill"; Send records the size on the order only (no shop's row —
+ * displaySlotStoreFor is null), and the shop registers the pair at "On the wall".
+ */
+export const isDivisionDisplayRequest = (order) =>
+  !!order && !order.destShop && order.displayPairRequest !== true
+  && order.displayDivision !== null && order.displayDivision !== undefined;
+
 export const requestStoreFor = (order) =>
   (order?.displayPairRequest === true && order?.displayPairStore) || order?.destShop || null;
 

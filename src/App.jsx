@@ -221,7 +221,7 @@ import { useExplicitTargetRows } from "./components/stock/useExplicitTargetRows"
 import { SALE_RAISED_REQUESTS } from "./config/saleRaisedRequests";
 import { displayUnitsByCell, slotsAfterOrderExits, displaySlotRepairs, displayRepairKey, pendingDisplayPullsByCell, mergePromised, displaySlotStoreFor, depletedTaskRevivable } from "./components/stock/displayPairCore";
 import { sendDisplayRow, closeDisplayRow, closeDisplayRowForPartnerSale } from "./components/stock/displayRowStore";
-import { hasOpenDisplayRequest, otherOpenDisplayRequests, requestStoreFor, openRowsFor, displayRowHubs } from "./components/stock/displayRowCore";
+import { hasOpenDisplayRequest, otherOpenDisplayRequests, requestStoreFor, openRowsFor, displayRowHubs, isDivisionDisplayRequest } from "./components/stock/displayRowCore";
 import { shopUniverse, shopLabelOf, shopIdsOf } from "./utils/stores";
 import {
   clothingSoldEventsForPeriod, clothingSectionLabel, saDateOf,
@@ -15673,7 +15673,10 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
                         it — say whose wall it is for, since that is the whole job. */}
                     {order.wallWalk === true && (
                       <span style={{ background:"rgba(74,127,255,.12)", color:"#4A7FFF", border:"1px solid rgba(74,127,255,.3)", borderRadius:999, padding:"1px 8px", fontSize:9, fontWeight:700, textTransform:"uppercase", letterSpacing:".5px" }}>
-                        Wall · {labelFor(displaySlotStoreFor(order) || order.destShop)}
+                        {/* A new-stock request is for the DIVISION, not a shop
+                            (Junid, 9 Dec 2026): one pair per side, registered
+                            to a shop at "On the wall". Never print a shop. */}
+                        {isDivisionDisplayRequest(order) ? "Display refill" : <>Wall · {labelFor(displaySlotStoreFor(order) || order.destShop)}</>}
                       </span>
                     )}
                     <span style={{ marginLeft:"auto", background:"rgba(255,255,255,.04)", color:"rgba(255,255,255,.55)", border:"1px solid rgba(255,255,255,.08)", borderRadius:999, padding:"1px 8px", fontSize:10, fontWeight:600 }}>
