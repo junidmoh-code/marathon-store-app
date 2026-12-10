@@ -186,6 +186,9 @@ import { buildBrandIndex, matchBrandQuery, brandResults } from "./components/ass
 import { useAssistantOrderModel, quickAddSizeState, sneakerBlockNoteText, sizesOf, fmtR, AD_PAGE } from "./components/assistant/assistantOrderModel";
 import { retailPriceOf } from "./utils/retailPrice";
 import { usePriceRecheck } from "./components/assistant/usePriceRecheck";
+import PopularRow from "./components/assistant/PopularRow.jsx";
+import { pickPopular } from "./components/assistant/popularSneakers";
+import { usePopularSneakers } from "./components/assistant/usePopularSneakers";
 import { answerStyleCodeSibling, recordLabelCodes } from "./components/stock/hubCleanupStore";
 import { extractDominantColours } from "./utils/dominantColours";
 import { displaySendNeedsSize } from "./utils/displaySend";
@@ -9408,7 +9411,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                             hubQty, servingHubLabel, clothingHubLabelOf = null, sneakerOut, sneakerOutWhy, sneakerDisplayInfo,
                             alternativesFor, onAlternativesShown, onAlternativePicked,
                             unavailableIds = null, unavailableHintFor = null,
-                            deadForOrder = isDeactivated, wallPreview = false }) {
+                            deadForOrder = isDeactivated, wallPreview = false, popular = [] }) {
   const flow = mode === "cr" ? "refill" : "order";   // the two workspace flows
   // The hub a clothing note names: the product's own back-stock hub when the
   // caller can say (a shop with a category flipped to a second hub), else the
@@ -9826,6 +9829,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
               <span style={{ color: "#4A7FFF" }}>→</span>
             </button>
           )}
+          {brand === "All" && <PopularRow products={popular} onPick={openQv} />}
           <div className="ad-count">
             {shown.length} {flow === "refill" ? "clothing item" : "product"}{shown.length !== 1 ? "s" : ""}
             {visible.length < shown.length && ` · showing ${visible.length}`}
@@ -11363,6 +11367,11 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // is handed the unsorted `filtered`. The refill list has no badge and is
   // left alone. Recomputes when stock lands, so a card moves up live.
   const photoGrid = useMemo(() => unavailableLast(filtered, unavailableIds), [filtered, unavailableIds]);
+  // "Popular this week" on top of sneaker search (Junid, 10 Dec 2026).
+  const popularItems = usePopularSneakers();
+  const popular = useMemo(
+    () => (mode === "sneaker" ? pickPopular({ items: popularItems, pool: browse, unavailableIds, query: deferredSearch }) : []),
+    [mode, popularItems, browse, unavailableIds, deferredSearch]);
   const unavailableHintFor = (p) => unavailableHint(
     shopShelfAnswers(p) ? shopHeldLabels() : sectionHubIds.map((h) => HUB_LABELS[h] || h),
     { similar: !shopShelfAnswers(p) && (p?.productType || "sneaker") !== "clothing" });
@@ -12430,7 +12439,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
           hubQty={hubQty} servingHubLabel={HUB_LABELS[servingHub] || servingHub} clothingHubLabelOf={clothingHubLabelOf} sneakerOut={sneakerOut} sneakerOutWhy={sneakerOutWhy} sneakerDisplayInfo={sneakerDisplayInfo}
           alternativesFor={alternativesFor}
           unavailableIds={unavailableIds} unavailableHintFor={unavailableHintFor}
-          onAlternativesShown={logAlternativesShown} onAlternativePicked={logAlternativePicked} />
+          onAlternativesShown={logAlternativesShown} onAlternativePicked={logAlternativePicked}
+          popular={popular} />
       )}
       {/* Responsive product-grid columns: phone stays 2-up (photo) / 1-up (refill);
           iPad (≥768px) goes 5-up (photo) / 2-up (refill). Fixed counts (not auto-fill)
@@ -12710,6 +12720,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
           </button>
         </div>
       </div>
+
+      {!isDesktop && <PopularRow products={popular} onPick={(p) => { resetSheet(); setSelected(p); }} />}
 
       {/* PRODUCT GRID — Sneakers AND clothing-for-customer use the 2-col
           tappable photo grid + size-picker sheet. CR (Clothing Refill) uses the

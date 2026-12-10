@@ -7075,6 +7075,27 @@ exports.insightsRollupSweep = onSchedule(
   },
 );
 
+// ─── POPULAR SNEAKERS — the assistant view's "Popular this week" row ──────────
+// Monday 01:10 SA, after the 00:20 rollup has closed Sunday.
+//   firebase deploy --only functions:popularSneakersWeekly
+const { buildPopular: _buildPopularSneakers } = require("./popularSneakers/core.cjs");
+
+exports.popularSneakersWeekly = onSchedule(
+  {
+    schedule: "10 1 * * 1",
+    timeZone: "Africa/Johannesburg",
+    region: "europe-west1",
+    memory: "256MiB",
+    timeoutSeconds: 120,
+    maxInstances: 1,
+    retryCount: 3,
+  },
+  async () => {
+    const res = await _buildPopularSneakers({ db: admin.database(), nowMs: Date.now() });
+    console.log(`popularSneakersWeekly: ${res.count} sneaker(s) from ${res.days} day(s), written=${res.written}`);
+  },
+);
+
 // ─── NEW ARRIVALS — upload → card → Approve (the Mac mini does the rest) ─────
 // An upload lands in the card's New tab (newArrivalsEnqueue, keyed on the
 // upload form's own createdBy stamp); the card reads and writes only through
