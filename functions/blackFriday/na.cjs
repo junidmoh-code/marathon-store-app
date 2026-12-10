@@ -318,12 +318,14 @@ async function campaignRowOfNa(db, pid, nowMs, na) {
 async function mirror(db, pid, nowMs, opts = {}) {
   // The item may move while this runs (an un-approve right after an approve): settle on the item as it ends up.
   let out = { changed: false };
+  let wrote = false; // did ANY pass of this run write the pick? (a later pass that finds it already written says "no change")
   for (let i = 0; i < 3; i++) {
     const before = await val(db, `${naCore.ITEMS}/${pid}/status`);
     out = await mirrorOnce(db, pid, nowMs, opts);
+    wrote = wrote || !!out.changed;
     if ((await val(db, `${naCore.ITEMS}/${pid}/status`)) === before) break;
   }
-  return out;
+  return { ...out, changed: wrote };
 }
 async function mirrorOnce(db, pid, nowMs, { na = require("../newArrivals/newArrivals.js"), ledger = null } = {}) {
   const item = await val(db, `${naCore.ITEMS}/${pid}`);
@@ -332,8 +334,8 @@ async function mirrorOnce(db, pid, nowMs, { na = require("../newArrivals/newArri
   // counts from no later than the server saw that receive (restock.settledFrom), so a tablet running fast can
   // never date a receive after the approval that answers it (S44, architect review).
   if (Number(item.restockAt) > 0) {
-    const [firstAt, lastAt, seenAt] = await Promise.all(["firstAt", "at", "seenAt"].map((k) => val(db, `${restock.LAST}/${pid}/${k}`)));
-    if (Number(seenAt) > 0 && Number(item.restockAt) >= Number(firstAt) && Number(item.restockAt) <= Number(lastAt)) item.restockAt = restock.settledFrom({ firstAt: item.restockAt, seenAt });
+    const [firstAt, lastAt, seenAt, firstSeenAt] = await Promise.all(["firstAt", "at", "seenAt", "firstSeenAt"].map((k) => val(db, `${restock.LAST}/${pid}/${k}`)));
+    if (Number(seenAt) > 0 && Number(item.restockAt) >= Number(firstAt) && Number(item.restockAt) <= Number(lastAt)) item.restockAt = restock.settledFrom({ firstAt: item.restockAt, seenAt, firstSeenAt });
   }
   let inWindow = String(pid) >= naCore.windowStartKey(nowMs) || (Number(item.restockAt) > 0 && await restock.inWindow(db, Number(item.restockAt), nowMs));
   // Listed by its last receive at Central (the upload's own receive too, never counted as a restock): the same

@@ -270,13 +270,15 @@ async function naRowAfter(db, pid, pick, nowMs) {
 // receive, that approval queues ONE post through the Repost record the brain already reads (repost/{pid}). One
 // receive = one approval = one post: the post moves `last` past the receive, so nothing repeats. Nothing here
 // posts by itself and no posting code changes.
-/** When the product was last RECEIVED AGAIN at Central inside the window (the list's own rule, na.cjs naTab), else 0. */
+/**
+ * When the product was last RECEIVED AGAIN at Central inside the window (the list's own rule, na.cjs naTab), else 0.
+ * A read that fails THROWS — it is never taken for "not received": before an approval that stops the tap (nothing
+ * written, he taps again); after one, queueReceivedPost tries again and records a failure.
+ */
 async function receivedAgainAt(db, pid, nowMs) {
-  try {
-    const [firstAt, again, seenAt] = await Promise.all(["firstAt", "restock", "seenAt"].map((k) => val(db, `${restockLib.LAST}/${pid}/${k}`)));
-    if (again !== true || !(Number(firstAt) > 0) || !(await restockLib.inWindow(db, Number(firstAt), nowMs))) return 0;
-    return restockLib.settledFrom({ firstAt, seenAt }); // the device's time, never later than the server saw it
-  } catch (e) { console.error(`bf: receive of ${pid} not read — ${e.message}`); return 0; }
+  const [firstAt, again, seenAt, firstSeenAt] = await Promise.all(["firstAt", "restock", "seenAt", "firstSeenAt"].map((k) => val(db, `${restockLib.LAST}/${pid}/${k}`)));
+  if (again !== true || !(Number(firstAt) > 0) || !(await restockLib.inWindow(db, Number(firstAt), nowMs))) return 0;
+  return restockLib.settledFrom({ firstAt, seenAt, firstSeenAt }); // the device's time, never later than the server first saw it
 }
 /**
  * For an approval made AFTER the product's last receive, of a product last posted BEFORE that receive: one
@@ -582,6 +584,12 @@ async function restore(db, items, uid, nowMs) {
   if (entries.length > MANY_MAX) throw new HttpsError("invalid-argument", "Too many at once.");
   for (const [pid, e] of entries) if (!core.PID_RE.test(String(pid)) || !e || !Number.isFinite(Number(e.expectAt))) throw new HttpsError("invalid-argument", "Which product?");
   const done = [], refused = [];
+  // The post that approval queued is taken back FIRST, while the pick is still what the action wrote: if that
+  // fails, nothing is undone and the same Undo can be tapped again (never "undone" with its post still waiting).
+  const unqueued = async (pid, expectAt) => {
+    try { await unqueueRepost(db, pid, expectAt); return true; }
+    catch (err) { console.error(`bf: queued post of ${pid} not taken back — ${err.message}`); refused.push({ pid, refusal: "not undone — try again" }); return false; }
+  };
   for (let i = 0; i < entries.length; i += CHUNK) {
     await Promise.all(entries.slice(i, i + CHUNK).map(async ([pid, e]) => {
       const out = {};
@@ -589,6 +597,7 @@ async function restore(db, items, uid, nowMs) {
       if (cur && cur.src === "na") {
         // A New Arrival: undone through New Arrivals (unapprove / restore), if still what the action wrote.
         if (Number(cur.at) !== Number(e.expectAt)) { refused.push({ pid, refusal: "it changed since — not undone" }); return; }
+        if (!(await unqueued(pid, e.expectAt))) return;
         const status = await val(db, `${naCore.ITEMS}/${pid}/status`);
         const r = await naTap(db, pid, "reset", { status }, uid, nowMs);
         if (r.refusal) { refused.push({ pid, refusal: r.refusal }); return; }
@@ -598,7 +607,6 @@ async function restore(db, items, uid, nowMs) {
           const back = await naTap(db, pid, "approve", { sig: prev.useCurrent ? "current" : "na", status: await val(db, `${naCore.ITEMS}/${pid}/status`) }, uid, nowMs);
           if (back.refusal) { refused.push({ pid, refusal: back.refusal }); return; }
         }
-        await unqueueRepost(db, pid, e.expectAt).catch(() => {});
         done.push(pid);
         return;
       }
@@ -606,8 +614,9 @@ async function restore(db, items, uid, nowMs) {
       if (prev && prev.state && !["approved", "rejected"].includes(prev.state)) { refused.push({ pid, refusal: "bad state" }); return; }
       const wrong = prev && prev.state === "approved" ? await priceWrong(db, pid) : null;
       if (wrong) { refused.push({ pid, refusal: wrong }); return; }
+      if (cur && Number(cur.at) === Number(e.expectAt) && !(await unqueued(pid, e.expectAt))) return;
       await revTransaction(db.ref(`${core.ROOT}/picks/${pid}`), core.restoreMutator({ prev, expectAt: Number(e.expectAt) }, out), out);
-      if (out.refusal) refused.push({ pid, refusal: out.refusal }); else { await unqueueRepost(db, pid, e.expectAt).catch(() => {}); done.push(pid); }
+      if (out.refusal) refused.push({ pid, refusal: out.refusal }); else done.push(pid);
     }));
   }
   if (done.length) {

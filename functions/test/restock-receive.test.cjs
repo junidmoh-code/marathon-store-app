@@ -497,3 +497,45 @@ test("S44 (architect): a Repost Junid pressed is never overwritten; Undo leaves 
   await bf.mirrorAndQueue(db2, OLD, NOW + 900);
   assert.equal(await read(db2, `bf_campaign_2026/repost/${OLD}`), null);
 });
+
+test("S44 (CodeRabbit): a failed receive lookup is a failure, not 'no receive'; Undo that cannot take the post back undoes nothing and can be tapped again; the mirror remembers it wrote; the first server sighting never moves", async () => {
+  const db = world();
+  await looped(db, BFOLD);
+  // 1. The lookup fails BEFORE the approval: the tap fails, nothing is written.
+  const failing = (match) => ({ ref: (p) => { if (match(p)) throw new Error("network"); return db.ref(p); } });
+  await assert.rejects(() => bf.tap(failing((p) => p.startsWith(`settings/restockLast/${BFOLD}`)), { action: "approve", pid: BFOLD, sig: G1 }, "junid", NOW), /network/);
+  assert.equal((await read(db, `bf_campaign_2026/picks/${BFOLD}`)).at, NOW - 10 * DAY, "no approval without knowing about the receive");
+  //    After an approval (New Arrivals' route): tried three times, then on record in decisions.
+  const pickNew = { state: "approved", at: NOW, src: "na" };
+  assert.equal(await bf.queueReceivedPost(failing((p) => p.startsWith(`settings/restockLast/${BFOLD}`)), BFOLD, pickNew, "junid", NOW), false);
+  assert.ok(Object.values(await read(db, "bf_campaign_2026/decisions") || {}).some((d) => d.action === "repostReceivedFailed" && d.pid === BFOLD));
+  // 2. Undo: the queued post cannot be taken back → nothing is undone; the same Undo then works.
+  const r = await bf.tap(db, { action: "approve", pid: BFOLD, sig: G1 }, "junid", NOW);
+  let broken = true;
+  const flaky = { ref: (p) => { const ref = db.ref(p); if (broken && p === `bf_campaign_2026/repost/${BFOLD}`) ref.transaction = () => { throw new Error("network"); }; return ref; } };
+  const u1 = await bf.restore(flaky, r.undo, "junid", NOW + 1000);
+  assert.deepEqual([u1.done, u1.refused.map((x) => x.pid)], [[], [BFOLD]]);
+  assert.equal((await read(db, `bf_campaign_2026/picks/${BFOLD}`)).at, NOW, "the approval still stands, with its post");
+  broken = false;
+  const u2 = await bf.restore(flaky, r.undo, "junid", NOW + 2000);
+  assert.deepEqual(u2.done, [BFOLD]);
+  assert.equal(await read(db, `bf_campaign_2026/repost/${BFOLD}`), null);
+  assert.equal((await read(db, `bf_campaign_2026/picks/${BFOLD}`)).at, NOW - 10 * DAY);
+  // 3. The mirror: the item moves on (approved → chaining) between its passes — it still reports that it wrote.
+  const db2 = world();
+  await db2.ref(`bf_campaign_2026/picks/${OLD}`).set({ state: "approved", src: "na", sig: "na", shown: "https://x/old.jpg", at: NOW - 50 * DAY, price: 650, kind: "sneakers" });
+  await db2.ref(`bf_campaign_2026/brain/sent/${OLD}`).set({ n: 1, last: NOW - 49 * DAY });
+  await rcv.handleMovement(db2, "m1", mv(OLD, NOW - 3600_000, "7", 2), NOW);
+  await bf.mirrorAndQueue(db2, OLD, NOW);
+  await na.approve(db2, { pids: [OLD] }, "junid", NOW);
+  let moved = false;
+  const moving = { ref: (p) => { const ref = db2.ref(p); if (p === `bf_campaign_2026/picks/${OLD}`) { const tx = ref.transaction.bind(ref); ref.transaction = async (...a) => { const out = await tx(...a); if (!moved) { moved = true; await db2.ref(`new_arrivals/items/${OLD}/status`).set("chaining"); } return out; }; } return ref; } };
+  const m = await bf.mirrorAndQueue(moving, OLD, NOW + 500);
+  assert.equal(m.changed, true, "a second pass that finds the pick written does not erase 'I wrote it'");
+  assert.equal((await read(db2, `bf_campaign_2026/repost/${OLD}`)).auto, "received");
+  // 4. The first server sighting of a receive stays put as more sizes are scanned.
+  let rec = restock.mergeReceive(null, "a", restock.receiveOf(mv(OLD, NOW + 2 * 3600_000, "7", 1), NOW - 60_000));
+  rec = restock.mergeReceive(rec, "b", restock.receiveOf(mv(OLD, NOW + 2 * 3600_000 + 60_000, "8", 1), NOW + 60_000));
+  assert.deepEqual([rec.firstSeenAt, rec.seenAt, restock.settledFrom(rec)], [NOW - 60_000, NOW + 60_000, NOW - 60_000]);
+  assert.equal(restock.settledFrom({ firstAt: NOW + 5, seenAt: NOW - 5 }), NOW - 5, "an older record (no firstSeenAt) uses seenAt");
+});
