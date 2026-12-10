@@ -533,7 +533,8 @@ export function netRetryDue(order, now) {
   if (conditionHeld(order)) return null;
   const tries = Number(s.netRetry?.n) || 0;
   if (tries >= NET_RETRY_MAX) return null;
-  const since = Number(s.netRetry?.at) || Number(order.attention?.at) || Number(order.updatedAt) || 0;
+  // From the later of the last try and the refusal it led to (CodeRabbit, #1155): a slow ship step never shortens the wait.
+  const since = Math.max(Number(s.netRetry?.at) || 0, Number(order.attention?.at) || 0) || Number(order.updatedAt) || 0;
   if (!(Number(now) - since >= NET_RETRY_AFTER_MS)) return null;
   return why;
 }

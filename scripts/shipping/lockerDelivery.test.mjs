@@ -1420,6 +1420,10 @@ describe("orders refused because Courier Guy was not reached: netRetryDue and cl
     // the wait counts from the last try
     expect(netRetryDue(FAILED({}, { netRetry: { n: 1, at: LATER } }), LATER + NET_RETRY_AFTER_MS - 1)).toBeNull();
     expect(netRetryDue(FAILED({}, { netRetry: { n: 1, at: LATER } }), LATER + NET_RETRY_AFTER_MS)).toBe(WHY);
+    // …and from the refusal that try led to, when that came later (CodeRabbit, #1155)
+    const slow = FAILED({ attention: { kind: "courier_failed", reason: WHY, at: LATER + 60_000 } }, { netRetry: { n: 1, at: LATER } });
+    expect(netRetryDue(slow, LATER + NET_RETRY_AFTER_MS)).toBeNull();
+    expect(netRetryDue(slow, LATER + 60_000 + NET_RETRY_AFTER_MS)).toBe(WHY);
   });
 
   it("claimNetRetry hands the order back as the POS Retry does, counts the try, and never twice for one refusal", async () => {
