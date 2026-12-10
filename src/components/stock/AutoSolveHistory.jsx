@@ -21,7 +21,7 @@ export async function undoAutoSolveRow(u, { undo = undoSneakerRequest, write = (
   const seedPaths = (u.seedPaths || []).filter((p) => { const m = SEED_RE.exec(String(p)); return !!m && m[2] === u.pid; });
   const ids = u.requestIds || [];
   if (ids.length) {
-    const r = await undo({ requestIds: ids, seedPaths, seat: u.seat || null });
+    const r = await undo({ requestIds: ids, seedPaths, seat: u.seat || null, refusePicking: true });
     if (!r.ok) return r;
   }
   if (typeof u.blockPath === "string" && BLOCK_RE.test(u.blockPath)) {

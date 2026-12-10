@@ -16,7 +16,7 @@
 // Trophy, a second tap to confirm — then the shop's refill and the Concrete
 // side's (Pine follows Trophy, Concrete follows Marathon), size by size.
 //
-// READS: the newest 20 intake records by key (pids are "p" + server ms, so
+// READS: the newest 60 intake records by key (pids are "p" + server ms, so
 // key order is time order) — never the whole node — filtered to this device.
 import { useEffect, useMemo, useState } from "react";
 import { ref, onValue, query, orderByKey, limitToLast, update } from "firebase/database";
@@ -26,7 +26,7 @@ import { deviceStamp } from "../../device/deviceStamp";
 import { serverNowMs } from "../../utils/serverTime";
 
 export const INTAKE_ROOT = "settings/autosolve/intake";
-const WATCH = 20;
+const WATCH = 60;
 const HUB_NAME = { hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3", "marathon-pe": "Marathon PE", trophy: "Trophy", concrete: "Concrete", "marathon-pine": "Pine" };
 const SHOPS = [{ id: "marathon-pe", label: "Marathon", side: "Concrete" }, { id: "trophy", label: "Trophy", side: "Pine" }];
 const rank = (s) => { const n = Number.parseFloat(String(s).replace("_", ".")); return Number.isFinite(n) ? n : 999; };
@@ -69,9 +69,13 @@ export default function IntakeRefillSheet() {
     return onValue(query(ref(database, INTAKE_ROOT), orderByKey(), limitToLast(WATCH)),
       (snap) => setRecs(snap.val() || {}), () => setRecs({}));
   }, [uid]);
-  const deviceId = useMemo(() => deviceStamp().deviceId, []);
+  // Read again on sign-in: AuthGate may adopt an enrolled device's id after mount.
+  const deviceId = useMemo(() => deviceStamp().deviceId, [uid]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // Only records with something left to tap: one whose sizes are all done is
+  // closing on the server and never hides a newer one behind it.
   const pending = useMemo(() => Object.entries(recs)
     .filter(([, r]) => mineAndPending(r, { deviceId, uid }))
+    .filter(([, r]) => r.status === "ask" || sheetSteps(r).some((st) => !stepDone(st)))
     .sort(([a], [b]) => (a < b ? -1 : 1)), [recs, deviceId, uid]);
   if (!pending.length) return null;
   const [pid, rec] = pending[0];

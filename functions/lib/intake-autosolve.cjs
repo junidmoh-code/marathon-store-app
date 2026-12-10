@@ -164,7 +164,20 @@ function splitTwo(lines, first = "a", { wholeWhenOneCovers = false } = {}) {
 }
 
 /** Per-size policy maps for one sneaker: { hub: {KEY: n}, hub3: {KEY: n} }. */
-function sneakerPolicies({ product, hub, kids, footwearRun, hub3Leg, kidsPolicy }) {
+// The adult hub run comes from the ARMED footwear-all group (the live footwear
+// policy since #646: config/refillEngine/policyGroups/footwear-all/policy/{hub}
+// .sizes); the legacy footwearRunByLocation only where the group names no size.
+const legTarget = (leg, k) => (isObj(leg?.sizes) ? num(leg.sizes[k]?.target) : num(leg?.target));
+async function loadSneakerPolicy(db, kids) {
+  const [footwearRun, group, kidsPolicy] = await Promise.all([
+    val(db, "config/refillEngine/footwearRunByLocation"),
+    val(db, "config/refillEngine/policyGroups/footwear-all"),
+    kids ? val(db, "config/refillEngine/categoryPolicy/kids-shoes") : Promise.resolve(null),
+  ]);
+  const groupPolicy = group && group.armed !== false ? group.policy || null : null;
+  return { footwearRun, groupPolicy, hub3Leg: groupPolicy?.[HUB3] || null, kidsPolicy };
+}
+function sneakerPolicies({ product, hub, kids, footwearRun, groupPolicy, hub3Leg, kidsPolicy }) {
   const sizes = realSizes(product);
   const hubRun = {}, hub3Run = {};
   for (const s of sizes) {
@@ -177,9 +190,9 @@ function sneakerPolicies({ product, hub, kids, footwearRun, hub3Leg, kidsPolicy 
       const t3 = isObj(own3?.sizes) ? num(own3.sizes[k]?.target) : num(own3?.target);
       if (t3 > 0) hub3Run[k] = t3;
     } else {
-      const t = num(footwearRun?.[hub]?.[k]);
+      const t = legTarget(groupPolicy?.[hub], k) || num(footwearRun?.[hub]?.[k]);
       if (t > 0) hubRun[k] = t;
-      const t3 = num(hub3Leg?.target);
+      const t3 = legTarget(hub3Leg, k);
       if (t3 > 0) hub3Run[k] = t3;
     }
   }
@@ -215,11 +228,70 @@ function planSneaker({ product, hub, policies, free, first = "a" }) {
 const linesMap = (lines) => Object.fromEntries((lines || []).map((l) => [l.key, { size: l.size, qty: l.qty, want: l.want }]));
 
 /** Is every planned line of the record answered? */
+function stepConfirmed(rec, step) {
+  for (const k of Object.keys(step?.lines || {})) { const d = rec?.done?.[step.loc]?.[k]; if (!d || d.claiming) return false; }
+  return true;
+}
+// A clothing shop step behind Hub 2 (Marathon PE / Trophy) raises its rows in
+// ONE write once every size is confirmed — see raiseShopBatch.
+const batchedStep = (rec, step) => rec?.kind === "clothing" && CLOTHING_SHOPS.includes(step?.loc);
+const stepNeedsBatch = (rec, step) => batchedStep(rec, step) && Object.keys(step.lines || {}).some((k) => num(rec?.done?.[step.loc]?.[k]?.qty) > 0);
 function intakeComplete(rec) {
   for (const step of Object.values(rec?.steps || {})) {
-    for (const k of Object.keys(step?.lines || {})) { const d = rec?.done?.[step.loc]?.[k]; if (!d || d.claiming) return false; }
+    if (!stepConfirmed(rec, step)) return false;
+    if (stepNeedsBatch(rec, step) && !(rec?.batch?.[step.loc]?.at && !rec.batch[step.loc].claiming)) return false;
   }
   return true;
+}
+
+// MARATHON PE / TROPHY CLOTHING ROWS IN ONE WRITE (Sonnet review, S66). The
+// first-batch trigger (first-batch.cjs) withdraws a shop row that finds Hub 2
+// cells stamped BEFORE it, or another size's open Hub 2 leg — exactly what a
+// size-by-size raise would leave behind. So the taps confirm sizes, and the
+// step's rows and seeds land together with one stamp, as the clothing Solve
+// writes them (buildFirstBatchSolveUpdate). One writer: the batch claim.
+async function raiseShopBatch({ db, pid, rec, step, product, uid, nowMs, newId }) {
+  const loc = step.loc;
+  const ref = db.ref(`${INTAKE}/${pid}/batch/${loc}`);
+  const won = await ref.transaction((cur) => {
+    if (!cur) return { claiming: true, at: nowMs, by: uid };
+    return cur.claiming && nowMs - num(cur.at) > CLAIM_STALE_MS ? { claiming: true, at: nowMs, by: uid } : undefined;
+  });
+  if (!won.committed) return false;
+  try {
+    const nowIso = new Date(nowMs).toISOString();
+    const updates = {};
+    const sizes = realSizes(product).length ? realSizes(product) : ["_"];
+    for (const where of ["hub2", loc]) {
+      const row = (await val(db, `stock/${where}/${pid}`)) || {};   // eslint-disable-line no-await-in-loop
+      for (const s of sizes) {
+        const k = sizeKeyOf(s);
+        if (row[k] != null) continue;
+        updates[`stock/${where}/${pid}/${k}`] = { qty: 0, v: 0, mv: "seed", lastType: "count", state: "live", updatedAt: nowIso, updatedBy: uid, trusted: true, trustedVia: "solve", trustedAt: nowIso };
+        updates[`${INTAKE}/${pid}/seeds/${where}/${k}`] = true;
+      }
+    }
+    const ids = {};
+    for (const [k, line] of Object.entries(step.lines || {})) {
+      const qty = num(rec.done?.[loc]?.[k]?.qty);
+      if (qty <= 0) continue;
+      const id = newId();
+      ids[k] = id;
+      updates[`refill_requests/${id}`] = {
+        productId: pid, size: line.size, qty, requestingLocation: loc, status: "open", createdAt: nowIso,
+        requestSource: "solve",
+        createdFrom: { firstBatch: true, solveId: `in_${pid}`, source: CENTRAL, store: loc, hub: "hub2", via: "missing_products_solve", intake: true, by: uid },
+        earlyRelease: { at: nowIso, by: uid, reason: INSTANT_REASON },
+      };
+      updates[`${INTAKE}/${pid}/done/${loc}/${k}/requestId`] = id;
+    }
+    updates[`${INTAKE}/${pid}/batch/${loc}`] = { at: nowMs, by: uid, requests: Object.keys(ids).length };
+    await db.ref().update(updates);
+    return ids;
+  } catch (e) {
+    await ref.remove().catch(() => {});
+    throw e;
+  }
 }
 
 // ═══ CLOTHING (Junid 22:22 §2 + 22:29) ════════════════════════════════════════
@@ -384,7 +456,7 @@ async function openRequestsFor(db, pid) {
  * The trigger's work for ONE new product. Writes at most one record (plus the
  * alternation counter). Returns what it decided, for the log.
  */
-async function decideIntake({ db, pid, product, nowMs }) {
+async function decideIntake({ db, pid, product, nowMs, retries = 0, delayMs = 5000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const clothing = isClothingProduct(product);
   if ((!isSneaker(product) && !clothing) || isDeactivated(product)) return { skipped: "not a sneaker or clothing" };
   const createdAt = num(product?.createdBy?.at);
@@ -392,8 +464,17 @@ async function decideIntake({ db, pid, product, nowMs }) {
   if ((await val(db, `${ROOT}/enabled`)) === false) return { skipped: "switched off" };
   const existing = await val(db, `${INTAKE}/${pid}`);
   if (existing) return { skipped: "already decided" };
-  const central = (await val(db, `stock/${CENTRAL}/${pid}`)) || {};
-  const units = Object.entries(central).filter(([k]) => k !== "_meta").reduce((t, [, c]) => t + Math.max(num(c?.qty), 0), 0);
+  // Opening stock can land a moment after the product (a save that writes
+  // them separately): the trigger looks again a few times before giving up.
+  let central = {}, units = 0;
+  for (let i = 0; i <= retries; i++) {
+    // eslint-disable-next-line no-await-in-loop
+    central = (await val(db, `stock/${CENTRAL}/${pid}`)) || {};
+    units = Object.entries(central).filter(([k]) => k !== "_meta").reduce((t, [, c]) => t + Math.max(num(c?.qty), 0), 0);
+    if (units > 0 || i === retries) break;
+    // eslint-disable-next-line no-await-in-loop
+    await sleep(delayMs);
+  }
   if (units <= 0) return { skipped: "nothing received at Central" };
   if (clothing) {
     if ((await val(db, `${ROOT}/clothingEnabled`)) === false) return { skipped: "clothing switched off" };
@@ -413,13 +494,8 @@ async function decideIntake({ db, pid, product, nowMs }) {
     await createOnce(db, `${INTAKE}/${pid}`, { ...base, status: "missing" });
     return { decided: "missing", reason: d.reason };
   }
-  const [footwearRun, hub3Leg, kidsPolicy, open] = await Promise.all([
-    val(db, "config/refillEngine/footwearRunByLocation"),
-    val(db, "config/refillEngine/policyGroups/footwear-all/policy/hub3"),
-    d.kids ? val(db, "config/refillEngine/categoryPolicy/kids-shoes") : Promise.resolve(null),
-    openRequestsFor(db, pid),
-  ]);
-  const policies = sneakerPolicies({ product, hub: d.hub, kids: !!d.kids, footwearRun, hub3Leg, kidsPolicy });
+  const [polSrc, open] = await Promise.all([loadSneakerPolicy(db, !!d.kids), openRequestsFor(db, pid)]);
+  const policies = sneakerPolicies({ product, hub: d.hub, kids: !!d.kids, ...polSrc });
   // Alternate per brand: whose turn is it to get the whole product / odd pair?
   const altKey = `${ALTERNATE}/sneakers/${bk || "_kids"}`;
   let first = "a";
@@ -492,17 +568,16 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs, newId 
       const [config, network] = await Promise.all([val(db, "config/refillEngine"), loadNetwork(db)]);
       want = num(clothingWants({ engine, config, network, product, pid, loc, centralRow: central || {} })[key]?.want);
     } else {
-      const [footwearRun, hub3Leg, kidsPolicy] = await Promise.all([
-        val(db, "config/refillEngine/footwearRunByLocation"),
-        val(db, "config/refillEngine/policyGroups/footwear-all/policy/hub3"),
-        isKidsSneaker(product) ? val(db, "config/refillEngine/categoryPolicy/kids-shoes") : Promise.resolve(null),
-      ]);
-      const pol = sneakerPolicies({ product, hub: rec.hub, kids: isKidsSneaker(product), footwearRun, hub3Leg, kidsPolicy });
+      const kids = isKidsSneaker(product);
+      const pol = sneakerPolicies({ product, hub: rec.hub, kids, ...(await loadSneakerPolicy(db, kids)) });
       want = num((loc === HUB3 ? pol.hub3Run : pol.hubRun)[key]);
     }
     const free = num(freeAtCentral(central, open)[key]);
+    // What the destination already holds of this size counts against its
+    // policy (stock that landed after the plan was made is never re-requested).
+    const onHand = Math.max(num((await val(db, `stock/${loc}/${pid}/${key}/qty`))), 0);
     already = open.some((r) => r.requestingLocation === loc && sizeKeyOf(r.size) === key);
-    qty = already ? 0 : Math.max(Math.min(num(line.qty), want, free), 0);
+    qty = already ? 0 : Math.max(Math.min(num(line.qty), want - onHand, free), 0);
     const nowIso = new Date(nowMs).toISOString();
     updates = {};
     const seedAt = async (where, sizes) => {
@@ -516,19 +591,18 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs, newId 
     };
     if (qty > 0) {
       requestId = newId();
-      if (clothing) {
-        // The clothing Solve's FIRST BATCH, in its own shape (firstBatchCore.js
-        // buildFirstBatchSolveUpdate): Marathon PE / Trophy from Central with
-        // Hub 2 seeded behind them (the server raises Hub 2's leg — what is
-        // left, up to its policy — once the shop's row is picked); Concrete /
-        // Pine straight from Central (direct, no hub).
-        const viaHub = CLOTHING_SHOPS.includes(loc);
-        const sizes = realSizes(product).length ? realSizes(product) : ["_"];
-        if (viaHub) { await seedAt("hub2", sizes); await seedAt(loc, sizes); } else await seedAt(loc, [line.size]);
+      if (clothing && CLOTHING_SHOPS.includes(loc)) {
+        // Marathon PE / Trophy: this tap CONFIRMS the size; the step's rows
+        // are raised together once every size is confirmed (raiseShopBatch).
+        requestId = null;
+      } else if (clothing) {
+        // Concrete / Pine: the clothing Solve's direct row, straight from
+        // Central (firstBatchCore.js buildFirstBatchSolveUpdate, direct: true).
+        await seedAt(loc, [line.size]);
         updates[`refill_requests/${requestId}`] = {
           productId: pid, size: line.size, qty, requestingLocation: loc, status: "open", createdAt: nowIso,
           requestSource: "solve",
-          createdFrom: { firstBatch: true, solveId: `in_${pid}`, source: CENTRAL, store: loc, hub: viaHub ? "hub2" : null, ...(viaHub ? {} : { direct: true }), via: "missing_products_solve", intake: true, by: uid },
+          createdFrom: { firstBatch: true, solveId: `in_${pid}`, source: CENTRAL, store: loc, hub: null, direct: true, via: "missing_products_solve", intake: true, by: uid },
           earlyRelease: { at: nowIso, by: uid, reason: INSTANT_REASON },
         };
       } else {
@@ -547,7 +621,7 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs, newId 
         };
       }
     }
-    updates[`${INTAKE}/${pid}/done/${loc}/${key}`] = { qty, at: nowMs, by: uid, ...(requestId ? { requestId } : {}), ...(qty === 0 ? { none: already ? "already queued" : "nothing free at Central" } : {}) };
+    updates[`${INTAKE}/${pid}/done/${loc}/${key}`] = { qty, at: nowMs, by: uid, ...(requestId ? { requestId } : {}), ...(qty === 0 ? { none: already ? "already queued" : free <= 0 ? "nothing free at Central" : "already holds its policy" } : {}) };
     await db.ref().update(updates);
   } catch (e) {
     await claimRef.remove().catch(() => {});   // nothing was written: let the tap be retried
@@ -556,17 +630,48 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs, newId 
   // Written. Finished? Close the record and write the History row — a failure
   // here never takes back the claim of a size that was raised.
   try {
-    const after = await val(db, `${INTAKE}/${pid}`);
-    if (after && after.status === "pending" && intakeComplete(after)) {
-      await db.ref(`${INTAKE}/${pid}`).update({ status: "done", doneAt: nowMs });
-      await writeHistory(db, pid, after, nowMs);
+    let after = await val(db, `${INTAKE}/${pid}`);
+    // Any shop step now fully confirmed and not yet raised: raise it.
+    for (const st of Object.values(after?.steps || {})) {
+      if (after?.status === "pending" && stepNeedsBatch(after, st) && stepConfirmed(after, st) && !after.batch?.[st.loc]) {
+        // eslint-disable-next-line no-await-in-loop
+        const ids = await raiseShopBatch({ db, pid, rec: after, step: st, product, uid, nowMs, newId });
+        if (ids && st.loc === loc && ids[key]) requestId = ids[key];
+        // eslint-disable-next-line no-await-in-loop
+        after = await val(db, `${INTAKE}/${pid}`);
+      }
     }
+    if (after && after.status === "pending" && intakeComplete(after)) await closeIntake(db, pid, after, nowMs);
   } catch (e) { console.warn("intake close/history failed", pid, e?.message); }
   return { ok: true, qty, requestId };
 }
 
+// Close a finished record: ONE writer (claims historyKey), and the History
+// row and status "done" land in the same write — never done without its row.
+async function closeIntake(db, pid, rec, nowMs) {
+  const key = historyKeyFor(nowMs);
+  const won = await db.ref(`${INTAKE}/${pid}/historyKey`).transaction((cur) => (cur ? undefined : key));
+  if (!won.committed) return false;
+  try {
+    await db.ref().update({ [`${SOLVED_ROOT}/${key}`]: historyRow(pid, rec, nowMs), [`${INTAKE}/${pid}/status`]: "done", [`${INTAKE}/${pid}/doneAt`]: nowMs });
+  } catch (e) {
+    await db.ref(`${INTAKE}/${pid}/historyKey`).remove().catch(() => {});   // let the next tap close it
+    throw e;
+  }
+  return true;
+}
+function historyKeyFor(nowMs) {
+  const tail = Array.from({ length: 6 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join("");
+  return `k${String(Math.floor(nowMs)).padStart(14, "0")}${tail}`;
+}
+
 /** One History row in the Solved tab: product, where it went, why, when. */
 async function writeHistory(db, pid, rec, nowMs) {
+  const key = historyKeyFor(nowMs);
+  await db.ref(`${SOLVED_ROOT}/${key}`).set(historyRow(pid, rec, nowMs));
+  await db.ref(`${INTAKE}/${pid}`).update({ historyKey: key });
+}
+function historyRow(pid, rec, nowMs) {
   const ids = [], units = {};
   for (const [loc, bySize] of Object.entries(rec.done || {})) {
     for (const d of Object.values(bySize || {})) {
@@ -579,9 +684,7 @@ async function writeHistory(db, pid, rec, nowMs) {
   for (const [where2, keys] of Object.entries(rec.seeds || {})) for (const k of Object.keys(keys || {})) seedPaths.push(`stock/${where2}/${pid}/${k}`);
   const clothing = rec.kind === "clothing";
   const blockKey = clothing ? rec.patternKey : brandKeyOf(rec.brand);
-  const tail = Array.from({ length: 6 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join("");
-  const key = `k${String(Math.floor(nowMs)).padStart(14, "0")}${tail}`;
-  await db.ref(`${SOLVED_ROOT}/${key}`).set({
+  return {
     pid, name: rec.name || pid, ...(rec.photo ? { photo: String(rec.photo).slice(0, 600) } : {}),
     at: nowMs, by: rec.by?.uid || "intake", byName: "Auto-solve at intake", status: "done", division: 2,
     kind: "autosolve", autoKind: rec.kind, hub: rec.hub, reason: rec.reason || null,
@@ -589,8 +692,7 @@ async function writeHistory(db, pid, rec, nowMs) {
     requestIds: ids, seedPaths,
     seat: !clothing && units[HUB3] > 0 ? { location: HUB3, pid, solveId: `in_${pid}` } : null,
     msg: `${rec.reason}. Sent ${where}.`,
-  });
-  await db.ref(`${INTAKE}/${pid}`).update({ historyKey: key });
+  };
 }
 
 // ── BRAND PATTERNS (settings/autosolve/patterns/sneakers/{brandKey}) ─────────
@@ -709,8 +811,8 @@ async function refreshClothingPatterns({ db, nowMs }) {
 module.exports = {
   ROOT, INTAKE, PATTERNS, BLOCKED, ALTERNATE, MIN_PATTERN, FRESH_MS, INSTANT_REASON,
   sizeKeyOf, brandKeyOf, isKidsSneaker, realSizes, isSneaker,
-  sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete,
+  sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, raiseShopBatch,
   clothingWantsForTest: (a) => clothingWants(a),
-  decideIntake, confirmIntakeSize, IntakeError, writeHistory, chooseClothingShop, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
+  decideIntake, confirmIntakeSize, IntakeError, writeHistory, closeIntake, loadSneakerPolicy, chooseClothingShop, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
   buildSneakerPatterns, qualifies, refreshSneakerPatterns, buildClothingPatterns, refreshClothingPatterns,
 };

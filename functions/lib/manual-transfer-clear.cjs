@@ -97,6 +97,10 @@ async function clearForTransfer({ db, uid, data, nowIso }) {
     // eslint-disable-next-line no-await-in-loop
     const guard = await db.ref(`refill_engine/manualClear/${mvId}`).transaction((cur) => (cur ? undefined : { at: nowIso, by: uid, qty: moved, dest }));
     if (!guard.committed) continue;   // this movement was already credited
+    // A failure before any request changed hands the movement back, so a retry
+    // credits it; after one has changed, the credit stands (never twice).
+    let appliedAny = false;
+    try {
     // Indexed per-product read (refill_requests .indexOn productId).
     // eslint-disable-next-line no-await-in-loop
     const snap = await db.ref("refill_requests").orderByChild("productId").equalTo(pid).once("value");
@@ -106,11 +110,15 @@ async function clearForTransfer({ db, uid, data, nowIso }) {
       .filter((r) => !mvMs || !(Date.parse(r.createdAt || "") > mvMs))
       // what an earlier transit move already covers is not open work
       .map((r) => ({ ...r, qty: Math.max(num(r.qty) - coveredQty(r), 0) }));
+    const planned = new Map(reqs.map((r) => [r.id, r.qty]));
     for (const step of planClear(reqs, moved)) {
       // eslint-disable-next-line no-await-in-loop
       const res = await db.ref(`refill_requests/${step.id}`).transaction((cur) => {
         if (cur == null) return null;
         if (cur.status !== "open" || cur.picking || num(cur.sentQty) > 0 || cur.fulfilledBy) return undefined;
+        // Planned against a qty that has since changed (the scan resized it):
+        // never close or lower a newer qty on an older reading.
+        if (Math.max(num(cur.qty) - coveredQty(cur), 0) !== planned.get(step.id)) return undefined;
         if (transit) {
           const tc = cur.transferCover && typeof cur.transferCover === "object" ? cur.transferCover : {};
           return { ...cur, transferCover: { ...tc, [transferId]: num(tc[transferId]) + step.qty } };
@@ -121,6 +129,7 @@ async function clearForTransfer({ db, uid, data, nowIso }) {
         }
         return { ...cur, qty: Math.max(num(cur.qty) - step.qty, 1), loweredByManualTransfer: { transferId, movementId: mvId, qty: step.qty, from: num(cur.qty), at: nowIso } };
       });
+      if (res.committed) appliedAny = true;
       const after = res.snapshot.val();
       if (transit) { if (res.committed) out.covered = (out.covered || 0) + step.qty; continue; }
       if (res.committed && after?.status === "fulfilled") out.cleared++;
@@ -136,6 +145,10 @@ async function clearForTransfer({ db, uid, data, nowIso }) {
           });
         }
       }
+    }
+    } catch (e) {
+      if (!appliedAny) await db.ref(`refill_engine/manualClear/${mvId}`).remove().catch(() => {});
+      throw e;
     }
     out.lines.push({ pid, size: ln.size, moved });
   }

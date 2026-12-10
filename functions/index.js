@@ -878,7 +878,7 @@ exports.intakeAutoSolve = onValueCreated(
   async (event) => {
     const { decideIntake } = require("./lib/intake-autosolve.cjs");
     try {
-      const res = await decideIntake({ db: admin.database(), pid: event.params.pid, product: event.data.val(), nowMs: Date.now() });
+      const res = await decideIntake({ db: admin.database(), pid: event.params.pid, product: event.data.val(), nowMs: Date.now(), retries: 4, delayMs: 5000 });
       if (!res?.skipped) console.log("intakeAutoSolve:", event.params.pid, JSON.stringify(res));
     } catch (e) {
       console.error(`intakeAutoSolve: ${event.params.pid} ${String(e?.message || e)}`);

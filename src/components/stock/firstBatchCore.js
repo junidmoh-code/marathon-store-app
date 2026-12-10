@@ -123,8 +123,17 @@ export const isHub3PullRow = (r) => !!r && r.createdFrom?.via === "hub3_pull";
 // A PINE DESIGNER row (Hub 1 / Hub 2 → Hub 3, Junid 5 Dec 2026;
 // functions/lib/pine-designer.cjs) is answered on the hub's Concrete tab.
 export const isPineDesignerRow = (r) => !!r && r.createdFrom?.via === "pine_designer";
+// S66: units a hand move out of Central already has IN TRANSIT for this row
+// (functions/lib/manual-transfer-clear.cjs). A row fully covered is not
+// Source's work — the list and the badge both leave it out.
+export const transferCoveredQty = (r) => {
+  const tc = r?.transferCover;
+  if (!tc || typeof tc !== "object") return 0;
+  return Object.values(tc).reduce((t, n) => t + (Number(n) > 0 ? Number(n) : 0), 0);
+};
 export const sourceQueueLists = (r, shopLocs) =>
   !!r && r.status === "open" && !!r.productId && !isHub3PullRow(r) && !isPineDesignerRow(r)
+  && transferCoveredQty(r) < (Number(r.qty) || 1)
   && (shopLocs && (typeof shopLocs.has === "function" ? shopLocs.has(r.requestingLocation) : shopLocs.includes?.(r.requestingLocation)) ? (isFirstBatchShopLeg(r) || isCentralShopEngineRow(r)) : true);
 // The badge counts what the list shows, minus shadow rows (listed as previews,
 // never counted as work).
@@ -743,10 +752,13 @@ export function firstBatchUndoBlockers({ liveRequests = {}, storeLabel = "the sh
 // local cache, which may be empty — returning undefined THERE aborts for good
 // (the one-shot abort), so a missing row answers "nothing to cancel" instead,
 // and a real row is re-delivered by the server for a second callback.
-export function firstBatchUndoCancelTxn({ nowIso, uid } = {}) {
+// `refusePicking` (the S66 auto-solve Undo): a row Central has claimed for
+// picking also stands — its pick is under way even before units are sent.
+export function firstBatchUndoCancelTxn({ nowIso, uid, refusePicking = false } = {}) {
   return (cur) => {
     if (cur === null || cur === undefined) return null;
     if (cur.status !== "open" || (Number(cur.sentQty) || 0) > 0) return undefined;
+    if (refusePicking && cur.picking) return undefined;
     return { ...cur, status: "cancelled", cancelReason: SOLVE_UNDONE_REASON, resolvedAt: nowIso, ...(uid ? { resolvedBy: uid } : {}) };
   };
 }

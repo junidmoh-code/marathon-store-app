@@ -164,14 +164,51 @@ test("clothing ask → two-tap answer → plan; confirm writes the first-batch s
   assert.equal(readAt(db.state.root, "settings/autosolve/answers/clothing/c4").shop, "trophy");
   const rec = readAt(db.state.root, "settings/autosolve/intake/c4");
   assert.equal(rec.status, "pending"); assert.match(rec.reason, /staff chose Trophy/);
-  const r = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c4", step: "s1", key: "M" }, nowMs: NOW, newId });
-  const rq = readAt(db.state.root, `refill_requests/${r.requestId}`);
+  // Size by size on DIFFERENT clocks: nothing is raised until the last size,
+  // then every Trophy row lands in one write with one stamp, after its seeds.
+  const keys = Object.keys(rec.steps.s1.lines);
+  const r = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c4", step: "s1", key: keys[0] }, nowMs: NOW, newId });
+  assert.equal(r.requestId, null);
+  assert.equal(readAt(db.state.root, "stock/hub2/c4/M") ?? null, null);
+  let last;
+  for (const [i, k] of keys.slice(1).entries()) last = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c4", step: "s1", key: k }, nowMs: NOW + (i + 1) * 60000, newId });
+  assert.ok(last.requestId);
+  const done = readAt(db.state.root, "settings/autosolve/intake/c4/done/trophy");
+  const rows = keys.map((k) => readAt(db.state.root, `refill_requests/${done[k].requestId}`));
+  assert.equal(new Set(rows.map((x) => x.createdAt)).size, 1);
+  const rq = rows[0];
   assert.equal(rq.requestingLocation, "trophy"); assert.equal(rq.createdFrom.firstBatch, true); assert.equal(rq.createdFrom.hub, "hub2");
   assert.equal(rq.createdFrom.via, "missing_products_solve"); assert.equal(rq.requestSource, "solve");
-  assert.ok(readAt(db.state.root, "stock/hub2/c4/M")); assert.ok(readAt(db.state.root, "stock/trophy/c4/S"));
-  for (const k of Object.keys(rec.steps.s1.lines)) await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c4", step: "s1", key: k }, nowMs: NOW, newId });
+  const seed = readAt(db.state.root, "stock/hub2/c4/M");
+  assert.ok(seed); assert.equal(seed.updatedAt, rq.createdAt); assert.ok(readAt(db.state.root, "stock/trophy/c4/S"));
+  // The real first-batch trigger keeps EVERY size's row (none withdrawn as "Hub 2 present").
+  const { processFirstBatchRequest } = require("../lib/first-batch.cjs");
+  for (const k of keys) await processFirstBatchRequest({ db, requestId: done[k].requestId, nowIso: rq.createdAt, pathEnabled: true });
+  for (const k of keys) assert.equal(readAt(db.state.root, `refill_requests/${done[k].requestId}`).status, "open", `size ${k} withdrawn`);
   const k2 = Object.keys(rec.steps.s2.lines)[0];
   const r2 = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c4", step: "s2", key: k2 }, nowMs: NOW, newId });
   const rq2 = readAt(db.state.root, `refill_requests/${r2.requestId}`);
   assert.equal(rq2.requestingLocation, "marathon-pine"); assert.equal(rq2.createdFrom.direct, true); assert.equal(rq2.createdFrom.hub ?? null, null);
+});
+
+test("adult hub run: the armed footwear-all group wins over the legacy run", () => {
+  const product = { brand: "Timberland", category: "Footwear", subcategory: "Sneakers", sizes: ["6", "7", "12"] };
+  const pol = ia.sneakerPolicies({ product, hub: "hub1", kids: false,
+    footwearRun: { hub1: { "6": 3, "7": 2, "12": 0 } },
+    groupPolicy: { hub1: { sizes: { "7": { target: 3 }, "12": { target: 2 } } } }, hub3Leg: { target: 2 } });
+  assert.deepEqual(pol.hubRun, { "6": 3, "7": 3, "12": 2 });
+  assert.deepEqual(pol.hub3Run, { "6": 2, "7": 2, "12": 2 });
+});
+
+test("confirm caps at the policy less what the destination already holds", async () => {
+  const p = { name: "Timberland boot", brand: "Timberland", category: "Footwear", subcategory: "Sneakers", sizes: ["6"], createdBy: { uid: "u1", deviceId: "d1", at: NOW - 1000 } };
+  const db = makeFakeDb({
+    users: { u1: { permissions: ["product_admin"] } },
+    settings: { autosolve: { intake: { q1: { pid: "q1", kind: "sneaker", status: "pending", hub: "hub1", steps: { s1: { loc: "hub1", lines: { "6": { size: "6", qty: 3, want: 3 } } } } } } } },
+    config: { refillEngine: { policyGroups: { "footwear-all": { armed: true, policy: { hub1: { sizes: { "6": { target: 3 } } }, hub3: { target: 2 } } } } } },
+    products: { q1: p },
+    stock: { central: { q1: { "6": { qty: 5 } } }, hub1: { q1: { "6": { qty: 2 } } } },
+  });
+  const r = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "q1", step: "s1", key: "6" }, nowMs: NOW, newId });
+  assert.equal(r.qty, 1);
 });

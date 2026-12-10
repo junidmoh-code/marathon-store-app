@@ -398,7 +398,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
         const m = /^stock\/(hub3|hub2|marathon-pe|trophy|concrete|marathon-pine)\/([^/]+)\/[^/]+$/.exec(String(p));
         return !!m && m[2] === u.pid;
       });
-      const r = await undoSneakerRequest({ requestIds: u.requestIds || [], seedPaths, seat: u.seat || null });
+      const r = await undoSneakerRequest({ requestIds: u.requestIds || [], seedPaths, seat: u.seat || null, refusePicking: true });
       // "Nothing to undo" (every size had nothing free) still blocks the brand.
       if (!r.ok && (u.requestIds || []).length) { setRow(u.key, { busy: false, err: r.msg }); return; }
       // Stop that pattern auto-solving (Junid: "until its history is clean again").
