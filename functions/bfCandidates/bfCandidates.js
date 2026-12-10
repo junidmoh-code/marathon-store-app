@@ -428,7 +428,9 @@ async function choosePhoto(db, data, uid, nowMs) {
   let photo = url;
   if (!photo) {
     // The product's own photo: the one its row shows (as Put on sale uses), else the product's now.
-    const [rowPhoto, own] = await Promise.all([val(db, `${R}/candidates/items/${pid}/photo`), val(db, `products/${pid}/photoUrl`)]);
+    // The product's own = its ORIGINAL (S65): the same rule as the row and a later price edit.
+    const [rowPhoto, photoUrl, photoUrlOriginal, photoSource] = await Promise.all([val(db, `${R}/candidates/items/${pid}/photo`), ...["photoUrl", "photoUrlOriginal", "photoSource"].map((k) => val(db, `products/${pid}/${k}`))]);
+    const own = originalPhotoOf({ photoUrl, photoUrlOriginal, photoSource });
     photo = [rowPhoto, own].find((u) => typeof u === "string" && /^https:\/\//.test(u)) || null;
     if (!photo) throw new HttpsError("failed-precondition", "This product has no photo of its own. Generate or replace one.");
   }

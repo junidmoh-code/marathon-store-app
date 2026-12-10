@@ -4437,7 +4437,13 @@ function AdminReviewPhotosTab({ products = [] }) {
         // Approve = the approved photo is the display photo everywhere (Junid, 10 Dec 2026 — S65).
         approved: true,
         // The kept original is never replaced: set only when none is kept and the proposal's is a real original.
-        by: auth.currentUser?.uid || null, extra: (() => { const pr = products.find((x) => x.id === row.id) || {}; if (pr.photoUrlOriginal) return {}; const o = [row.originalUrl, pr.photoUrl].find((u) => typeof u === "string" && u && !isAiPhotoUrl(u)); return o ? { photoUrlOriginal: o } : {}; })(),
+        by: auth.currentUser?.uid || null, extra: await (async () => {
+          // The kept original as STORED now (not the render snapshot): never replaced once kept.
+          const pr = products.find((x) => x.id === row.id) || {};
+          if ((await get(ref(database, `products/${row.id}/photoUrlOriginal`))).val()) return {};
+          const o = [row.originalUrl, pr.photoUrl].find((u) => typeof u === "string" && u && !isAiPhotoUrl(u));
+          return o ? { photoUrlOriginal: o } : {};
+        })(),
       }, { rebuildThumb: writeApprovedProposalThumb });
       if (!res.ok) throw new Error(res.message);
       await update(ref(database, `aiAssistant/photoProposals/${row.id}`), { status: "approved", decidedAt: serverNowMs() });

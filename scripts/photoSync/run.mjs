@@ -102,14 +102,18 @@ async function syncOne(pid, pickIn = undefined) {
   }
   // Decide again on the record as it is NOW (a re-shoot / Undo / edit during the thumbnail wins), and write only
   // if photoUrl is still what was decided on.
-  const after = await readProduct(pid);
-  const d3 = decide(pid, after, pick, { at, by: BY });
+  const [after, pickNow] = await Promise.all([readProduct(pid), kid(`${PICKS}/${pid}`)]);
+  // The approval as it is NOW: one withdrawn during the thumbnail never installs its photo.
+  const d3 = decide(pid, after, pickNow, { at, by: BY });
   const putBack = async () => { const cur = after.photoUrl || product.photoUrl; if (cur) await rebuildOriginal(pid, cur).catch(() => {}); };
   if (d3.action !== d.action || d3.url !== d.url || (after.photoUrl ?? null) !== (product.photoUrl ?? null)) { tally("raced"); await putBack(); return { ...d, raced: true }; }
-  const tx = await db.ref(`products/${pid}/photoUrl`).transaction((cur) => (cur === (product.photoUrl ?? null) ? cur : undefined), null, false);
+  // photoUrl itself moves INSIDE the transaction (only if it is still the photo decided on), so a re-shoot that
+  // lands a moment later is written after ours and wins; the other fields follow (none of them is photoUrl).
+  const tx = await db.ref(`products/${pid}/photoUrl`).transaction((cur) => (cur === (product.photoUrl ?? null) ? d.url : undefined), null, false);
   if (!tx.committed) { tally("raced"); await putBack(); return { ...d, raced: true }; }
+  const { photoUrl: _moved, ...rest } = d.patch;
   try {
-    await db.ref(`products/${pid}`).update(d.patch);
+    await db.ref(`products/${pid}`).update(rest);
   } catch (e) {
     tally("write-failed");
     log(`WRITE FAILED ${pid}: ${e?.message || e}`);
@@ -144,18 +148,23 @@ async function backfill() {
 }
 
 async function undo(file) {
-  const lines = readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+  // Newest first: STAFF → GEN1 → GEN2 in one ledger undoes GEN2, then GEN1.
+  const lines = readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).reverse();
   for (const e of lines) {
     if (ONLY && !ONLY.has(e.pid)) continue;
     const cur = await kid(`products/${e.pid}/photoUrl`);
     if (!samePhoto(cur, e.url)) { tally("undo-skip-changed"); continue; }
     const patch = {};
-    for (const f of ["photoUrl", "photoUrlOriginal", "studioPhotoUrl", "photoSource"]) patch[f] = e.before[f] ?? null;
+    for (const f of ["photoUrlOriginal", "studioPhotoUrl"]) patch[f] = e.before[f] ?? null;
+    // An undo is a decision: marked newer than the approval, so the watcher never switches it back.
+    const at = Math.round(now());
+    patch.photoSource = { from: "s65_undo", at, url: e.before.photoUrl ?? null };
+    patch[`photoHistory/${at}`] = { url: cur, at, by: BY, source: "s65_undo", replacedWith: e.before.photoUrl ?? null };
     if (!APPLY) { log(`DRY undo ${e.pid} → ${e.before.photoUrl}`); tally("undo"); continue; }
     // The thumbnail of the photo put back FIRST; no thumbnail, no undo (the tills would freeze the wrong picture).
     const t = e.before.photoUrl ? await rebuildOriginal(e.pid, e.before.photoUrl).catch((x) => ({ ok: false, reason: String(x) })) : { ok: true };
     if (!t?.ok) { tally("undo-thumb-failed"); log(`UNDO SKIPPED ${e.pid}: thumbnail (${t?.reason})`); continue; }
-    const tx = await db.ref(`products/${e.pid}/photoUrl`).transaction((c) => (samePhoto(c, e.url) ? c : undefined), null, false);
+    const tx = await db.ref(`products/${e.pid}/photoUrl`).transaction((c) => (samePhoto(c, e.url) ? (e.before.photoUrl ?? null) : undefined), null, false);
     if (!tx.committed) { tally("undo-skip-changed"); continue; }
     await db.ref(`products/${e.pid}`).update(patch);
     tally("undo"); log(`UNDO ${e.pid}`);

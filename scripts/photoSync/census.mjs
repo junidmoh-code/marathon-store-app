@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 const admin = createRequire(new URL("../../functions/package.json", import.meta.url))("firebase-admin");
 import { writeFileSync } from "node:fs";
 import { isAiPhotoUrl } from "../../src/utils/aiPhoto.js";
+import { samePhoto } from "../../src/utils/approvedPhoto.js";
 admin.initializeApp({ credential: admin.credential.applicationDefault(),
   databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
 const db = admin.database();
@@ -18,7 +19,7 @@ for (let i = 0; i < ids.length; i += 25) {
     const v = await Promise.all(F.map((f) => kid(`products/${pid}/${f}`)));
     const p = Object.fromEntries(F.map((f, j) => [f, v[j]]));
     rows.push({ pid, src: k.src || null, photoFrom: k.photoFrom || null, sig: k.sig, shown: k.shown || null, approvedAt: k.approvedAt || k.at, ...p,
-      showsApproved: !!k.shown && p.photoUrl === k.shown, shownIsAi: isAiPhotoUrl(k.shown) });
+      showsApproved: !!k.shown && samePhoto(p.photoUrl, k.shown), shownIsAi: isAiPhotoUrl(k.shown) });
   }));
 }
 writeFileSync(process.argv[2], JSON.stringify(rows, null, 1));
