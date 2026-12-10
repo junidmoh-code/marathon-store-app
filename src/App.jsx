@@ -3789,7 +3789,7 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       // PRINT LABELS CARD REMOVED (Junid, 9 Dec 2026, S46): Display Registration
       // and Label Print were merged. The whole Print Labels screen (batch queue,
       // quantities, any product, printer choice) now opens from inside Display
-      // Registration — its "Print labels" button — so this card was a duplicate.
+      // Registration — its "Labels" button — so this card was a duplicate.
       // Photo Replacement (Junid, 29 Nov 2026) — re-photograph every new product
       // with a good camera; the photo changes everywhere and a full-resolution
       // master is kept. UNGATED, like Stock Audit: every signed-in staff member

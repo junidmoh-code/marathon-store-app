@@ -60,6 +60,8 @@ describe("orders gap", () => {
     expect(gap.rows().has("050")).toBe(true);
     state.cursor = "c105";
     await gap.cursorMoved();
+    expect(gap.rows().has("050")).toBe(true);    // not in the same instant: the copy is re-read first
+    await settle(2000);
     expect(gap.rows().has("050")).toBe(false);
   });
 
@@ -96,7 +98,7 @@ describe("orders gap", () => {
     await settle();
     expect(gap.rows().size).toBe(0);
     fail = false;
-    await settle();
+    await settle(10_000);                        // backed off, then retried
     expect(gap.rows().get("050")).toEqual({ id: "050" });
   });
 
@@ -138,4 +140,47 @@ describe("the gap reader runs only while the mirror is behind", () => {
 });
 test("idle-suspended (nobody using the device): never runs", () => {
   expect(gapShouldRun({ at: null, nowMs: 1, running: true, busy: true, suspended: true })).toBe(false);
+});
+
+describe("bounded (architect review of #1156)", () => {
+  test("a read that keeps failing backs off instead of retrying every 2.5 s", async () => {
+    let reads = 0;
+    const st = {};
+    const gap = createOrdersGap({
+      subscribeChanges: (a, on) => { st.on = on; return () => {}; },
+      readOrder: async () => { reads += 1; throw new Error("refused"); },
+      getCursor: async () => "c100", floorKey: () => "c000",
+    });
+    await gap.start();
+    st.on("c101", { n: "orders", k: "050", t: 1 });
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(reads).toBeLessThanOrEqual(10);       // ~5 tries + one a minute, not 120
+    gap.stop();
+  });
+  test("never more than maxOrders held or waiting; the oldest is let go", async () => {
+    const st = {};
+    const gap = createOrdersGap({
+      subscribeChanges: (a, on) => { st.on = on; return () => {}; },
+      readOrder: async (k) => ({ id: k }),
+      getCursor: async () => "c100", floorKey: () => "c000", maxOrders: 3,
+    });
+    await gap.start();
+    for (let i = 1; i <= 5; i += 1) st.on(`c10${i}`, { n: "orders", k: `00${i}`, t: i });
+    await settle();
+    expect([...gap.rows().keys()].sort()).toEqual(["003", "004", "005"]);
+  });
+  test("at most `concurrency` reads in flight", async () => {
+    let inFlight = 0; let peak = 0;
+    const st = {};
+    const gap = createOrdersGap({
+      subscribeChanges: (a, on) => { st.on = on; return () => {}; },
+      readOrder: async (k) => { inFlight += 1; peak = Math.max(peak, inFlight); await new Promise((r) => setTimeout(r, 10)); inFlight -= 1; return { id: k }; },
+      getCursor: async () => "c100", floorKey: () => "c000", concurrency: 2,
+    });
+    await gap.start();
+    for (let i = 1; i <= 6; i += 1) st.on(`c10${i}`, { n: "orders", k: `00${i}`, t: i });
+    await settle(3000);
+    expect(peak).toBe(2);
+    expect(gap.rows().size).toBe(6);
+  });
 });
