@@ -111,7 +111,8 @@ async function runJob(db, pid, deps) {
   if (!job) return false;
   try {
     const res = job.na ? await deps.runNa(job, pid) : await deps.runBf(job, pid);
-    await db.ref(`${DONE}/${pid}`).set({ at: now(), startId: job.na ? "na" : (res && res.genId) || null, section: job.section || null });
+    const cost = Number(res && res.costZar);
+    await db.ref(`${DONE}/${pid}`).set({ at: now(), startId: job.na ? "na" : (res && res.genId) || null, section: job.section || null, ...(cost > 0 ? { costZar: cost, costEstimated: res.costEstimated === true } : {}) });
     await unmarkQueued(db, pid, { made: true });
   } catch (e) {
     console.error(`bfGenRun: ${pid} — ${e.message}`);
@@ -186,7 +187,7 @@ async function status(db, nowMs, deps = {}) {
     const r = await (deps.rowNow || rowNow)(db, pid, d.section, nowMs).catch((e) => { console.error(`bfGenQueue: ${pid} row — ${e.message}`); return null; });
     if (!r || !r.row) continue;
     if (r.pick && Number(r.pick.at) > d.at) { await db.ref(`${DONE}/${pid}`).remove(); continue; }
-    review.push({ pid, at: d.at, startId: d.startId || null, row: r.row });
+    review.push({ pid, at: d.at, startId: d.startId || null, row: r.row, ...(d.costZar ? { costZar: d.costZar, costEstimated: d.costEstimated === true } : {}) });
   }
   return { queued: Object.keys(q || {}), review };
 }
