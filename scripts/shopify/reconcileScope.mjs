@@ -484,8 +484,13 @@ export function applyBudgetSpent({ done, startedMs, nowMs, budgetMs = APPLY_BUDG
   return done > 0 && nowMs - startedMs >= budgetMs;
 }
 
-/** Sorts the worklist in place: retry-set pids after everything else (stable). */
-export function failedLast(worklist, retryPids) {
+/**
+ * Sorts the worklist in place: retry-set pids after everything else. Fresh work
+ * keeps its order. The retry group is shuffled each tick, so one slow failure
+ * cannot keep the retries behind it from ever getting a turn (CodeRabbit).
+ */
+export function failedLast(worklist, retryPids, random = Math.random) {
   const failed = new Set(retryPids);
-  return worklist.sort((a, b) => failed.has(a.pid) - failed.has(b.pid));
+  const rank = new Map(worklist.map((w) => [w.pid, failed.has(w.pid) ? 1 + random() : 0]));
+  return worklist.sort((a, b) => rank.get(a.pid) - rank.get(b.pid));
 }

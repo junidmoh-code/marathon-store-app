@@ -461,8 +461,14 @@ describe("applyBudgetSpent", () => {
 });
 
 describe("failedLast", () => {
-  it("moves earlier failures behind fresh work, keeping order otherwise", () => {
+  const run = (rolls) => {
     const list = ["a", "b", "c", "d"].map((pid) => ({ pid }));
-    expect(failedLast(list, ["a", "c"]).map((w) => w.pid)).toEqual(["b", "d", "a", "c"]);
+    return failedLast(list, ["a", "c"], () => rolls.shift()).map((w) => w.pid);
+  };
+  it("moves earlier failures behind fresh work, which keeps its order", () => {
+    expect(run([0.1, 0.9])).toEqual(["b", "d", "a", "c"]);
+  });
+  it("lets any of the earlier failures go first among themselves", () => {
+    expect(run([0.9, 0.1])).toEqual(["b", "d", "c", "a"]);
   });
 });
