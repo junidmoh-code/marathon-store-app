@@ -78,7 +78,7 @@ import { readAllPublishNodes, confirmLiveState, markBlocked, serverNowMs, KEEP_E
 // contract and its three backstops.
 import {
   planScan, nextRetrySet, nextWatermark, fullScanIntervalMs, isMissingIndexError,
-  removeMappingIfUnchanged,
+  removeMappingIfUnchanged, applyBudgetSpent, failedLast,
   readReconcileState, writeReconcileState,
   readChangedPublishNodes, readLivePids, makeStockLocationResolver,
 } from "./reconcileScope.mjs";
@@ -430,6 +430,10 @@ async function productIsAbsent(gid) {
 
 // ── Commit path ──────────────────────────────────────────────────────────────
 if (!worklist.length) console.log("no intents to apply — running the search-index sweep only.");
+// Previously failed products go last, so a slow repeat failure cannot use up the
+// time budget every tick and block the rest. Sorted in place, BEFORE the cap:
+// the bookkeeping at the end reads `capped` as the front of `worklist`.
+failedLast(worklist, retryPids);
 let capped = worklist;
 if (worklist.length > MAX_APPLY) {
   console.error(`⚠ ${worklist.length} intents — applying the first ${MAX_APPLY} only (hard cap; re-run for the rest)`);
@@ -615,7 +619,15 @@ const desiredCollectionFor = (pid, product) => {
   return gid;
 };
 
-for (const { pid, want } of capped) {
+const applyStartedMs = Date.now();
+for (const [done, { pid, want }] of capped.entries()) {
+  // A `--pids` run is a person asking for exactly those products: no budget.
+  if (!ONLY && applyBudgetSpent({ done, startedMs: applyStartedMs, nowMs: Date.now() })) {
+    console.log(`\n⏱ publish time budget used after ${done} product(s) — ${capped.length - done} left for the next tick, so website orders are polled first`);
+    // Everything downstream reads `capped` as "what this run attempted".
+    capped = capped.slice(0, done);
+    break;
+  }
   assertSafeSegment(pid, "productId");
   console.log(`\n▶ ${pid} → ${want.toUpperCase()}`);
   // CONTAINMENT STATE FOR THE OUTER CATCH. `gid` is scoped inside the try, so

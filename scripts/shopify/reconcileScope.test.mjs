@@ -9,6 +9,7 @@ import {
   NIGHT_START_HOUR, NIGHT_END_HOUR, WATERMARK_FUTURE_TOLERANCE_MS,
   readChangedPublishNodes, readLivePids, removeMappingIfUnchanged,
   WATERMARK_OVERLAP_MS, FULL_SCAN_DAY_MS, FULL_SCAN_NIGHT_MS, MAX_RETRY_PIDS,
+  applyBudgetSpent, APPLY_BUDGET_MS, failedLast,
 } from "./reconcileScope.mjs";
 
 // SAST is UTC+2, no DST. 2026-09-03T10:00:00Z is 12:00 in Johannesburg.
@@ -442,5 +443,32 @@ describe("removeMappingIfUnchanged", () => {
 
   it("refuses a malformed product id", async () => {
     await expect(removeMappingIfUnchanged(txnDb({ server: null }), "a/b", GID)).rejects.toThrow();
+  });
+});
+
+describe("applyBudgetSpent", () => {
+  const at = (done, ms) => applyBudgetSpent({ done, startedMs: 1000, nowMs: 1000 + ms });
+  it("always lets the first product through, however long the run has been", () => {
+    expect(at(0, APPLY_BUDGET_MS * 10)).toBe(false);
+  });
+  it("stops starting products once the budget is used", () => {
+    expect(at(5, APPLY_BUDGET_MS - 1)).toBe(false);
+    expect(at(5, APPLY_BUDGET_MS)).toBe(true);
+  });
+  it("leaves the orders watchdog (15 min) a wide margin", () => {
+    expect(APPLY_BUDGET_MS).toBeLessThanOrEqual(5 * 60 * 1000);
+  });
+});
+
+describe("failedLast", () => {
+  const run = (rolls) => {
+    const list = ["a", "b", "c", "d"].map((pid) => ({ pid }));
+    return failedLast(list, ["a", "c"], () => rolls.shift()).map((w) => w.pid);
+  };
+  it("moves earlier failures behind fresh work, which keeps its order", () => {
+    expect(run([0.1, 0.9])).toEqual(["b", "d", "a", "c"]);
+  });
+  it("lets any of the earlier failures go first among themselves", () => {
+    expect(run([0.9, 0.1])).toEqual(["b", "d", "c", "a"]);
   });
 });
