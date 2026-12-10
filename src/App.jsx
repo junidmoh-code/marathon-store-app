@@ -38,6 +38,8 @@ import { InsightsLogContext } from "./insights/InsightsLogContext";
 import { useMirroredPath, useMirrorLeg } from "./offline/useMirroredPath";
 import { MirrorDot } from "./offline/MirrorDot.jsx";
 import { ResumeUpdatingMarker } from "./offline/ResumeUpdatingMarker.jsx";
+import { useOrdersGap } from "./offline/useOrdersGap.js";
+import { applyOrdersGap } from "./offline/ordersGap.js";
 import { MirroredImg } from "./offline/MirroredImg.jsx";
 import { PrimaryPhoto } from "./components/shared/PrimaryPhoto.jsx";
 import KeepAlivePanes, { usePaneShown } from "./components/shared/KeepAlivePanes.jsx";
@@ -213,7 +215,7 @@ import {
   insightsStoreOptions, insightsBucketKey, insightsStoreMatcher,
 } from "./utils/sectionRouting";
 import { tvOrderKeyRanges, keyInOrderRanges, tvSectionFromSearch, isSharedSequenceOrderKey } from "./utils/orderNumbering";
-import { lookupOrderByNumber, rankOrdersForNumber, parseTypedOrderNumber, saDayOf, orderWhenLabel, shortCustomerName } from "./utils/orderNumberLookup";
+import { lookupOrderByNumber, rankOrdersForNumber, parseTypedOrderNumber, saDayOf, orderWhenLabel, shortCustomerName, trackableOrders } from "./utils/orderNumberLookup";
 import { siblingOrderShop, mergeSharedOrders, withSharedRange, boardShowsOrder, tvSectionForShop } from "./utils/sharedOrders";
 import { useStockCells, useStockCellsState, useDisplaySlots, useDisplaySlotsState, useDisplayRowsState, useLocations, useRefillRequests, useEngineConfig, usePathState } from "./components/stock/useStock";
 import { policyKeepFor } from "./components/stock/saleRowPolicyCap";
@@ -1110,10 +1112,14 @@ function useOrders(scopeShop = null, enabled = true) {
   // a live query, re-sent in full (4.85 MB for marathon-pe) on every wake.
   const mirroredOrders = useMirroredPath("orders", authReady, { scope: scopeShop });
   const liveOrders = mirroredOrders.verdict === "fallback";
+  // Orders the mirror has not caught up with yet, read live and laid over the
+  // copy (offline/ordersGap.js, S46): a new order is on screen in seconds
+  // even while the copy is still catching up.
+  const ordersGap = useOrdersGap(!liveOrders && mirroredOrders.settled && authReady, scopeShop);
 
   useEffect(() => {
     if (liveOrders || !mirroredOrders.settled) return;
-    const data = mirroredOrders.value;
+    const data = applyOrdersGap(mirroredOrders.value, ordersGap);
     if (!data) { setOrders(Object.assign([], { settled: true, scope: scopeShop })); return; }
     const arr = Object.values(data).filter((o) => o?.status !== "cancelled")
       // Not just filter(Boolean). The legacy {items:[...]} shape would yield
@@ -1125,7 +1131,7 @@ function useOrders(scopeShop = null, enabled = true) {
       .filter(o => !scopeShop || o?.destShop === scopeShop)
       .sort((a, b) => tsMs(b?.createdAt) - tsMs(a?.createdAt));
     setOrders(Object.assign(arr, { settled: true, scope: scopeShop }));
-  }, [liveOrders, mirroredOrders.settled, mirroredOrders.value, scopeShop]);
+  }, [liveOrders, mirroredOrders.settled, mirroredOrders.value, ordersGap, scopeShop]);
 
   useEffect(() => {
     if (!authReady || !liveOrders) return undefined;
@@ -1218,6 +1224,9 @@ function useHubOrders(hub, network) {
   const [orders, setOrders] = useState(() => Object.assign([], { settled: false, scope: hub }));
   const mirrored = useMirroredPath("orders", authReady);
   const live = mirrored.verdict === "fallback";
+  // Same gap reader as useOrders (offline/ordersGap.js, S46): the queue shows
+  // an order the moment it is placed, not when the copy has caught up.
+  const ordersGap = useOrdersGap(!live && mirrored.settled && authReady, null);
   const field = hub ? hubOrderField(network, hub) : null;
   const shape = useCallback((data) => Object.assign(
     Object.values(data || {}).filter((o) => o?.status !== "cancelled")
@@ -1229,8 +1238,8 @@ function useHubOrders(hub, network) {
 
   useEffect(() => {
     if (live || !mirrored.settled || !hub) return;
-    setOrders(shape(mirrored.value));
-  }, [live, mirrored.settled, mirrored.value, hub, shape]);
+    setOrders(shape(applyOrdersGap(mirrored.value, ordersGap)));
+  }, [live, mirrored.settled, mirrored.value, ordersGap, hub, shape]);
 
   useEffect(() => {
     if (!authReady || !live || !field) return undefined;
@@ -3777,7 +3786,10 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       // the route below still resolves. Only the way in from the home screen is
       // gone. Restoring it is this one line.
       { key:"barcodes", icon:RoleIcons.barcodes, name:"Barcodes", desc:"Print product barcodes", onClick:()=>onSelect(ROLES.BARCODES) },
-      { key:"label_print", icon:RoleIcons.label_print, name:"Print Labels", desc:"Product labels · name, price, barcode", onClick:()=>onSelect(ROLES.LABEL_PRINT) },
+      // PRINT LABELS CARD REMOVED (Junid, 9 Dec 2026, S46): Display Registration
+      // and Label Print were merged. The whole Print Labels screen (batch queue,
+      // quantities, any product, printer choice) now opens from inside Display
+      // Registration — its "Print labels" button — so this card was a duplicate.
       // Photo Replacement (Junid, 29 Nov 2026) — re-photograph every new product
       // with a good camera; the photo changes everywhere and a full-resolution
       // master is kept. UNGATED, like Stock Audit: every signed-in staff member
@@ -5723,7 +5735,6 @@ const NewArrivalsScreen = lazyScreen(() => import("./components/newArrivals/NewA
 const BlackFridayScreen = lazyScreen(() => import("./components/blackFriday/BlackFridayScreen"), "BlackFridayScreen");
 const HouseStylesPage = lazyScreen(() => import("./components/houseStyles/HouseStylesPage"), "HouseStylesPage");
 const BfCandidatesScreen = lazyScreen(() => import("./components/bfCandidates/BfCandidatesScreen"), "BfCandidatesScreen");
-const LabelPrintView = lazyScreen(() => import("./components/LabelPrintView"), "LabelPrintView");
 const HubCleanup = lazyScreen(() => import("./components/stock/HubCleanup"), "HubCleanup");
 const SocialView = lazyScreen(() => import("./components/social/SocialView"), "SocialView");
 const MarketingView = lazyScreen(() => import("./components/stock/MarketingView"), "MarketingView");
@@ -16274,7 +16285,11 @@ function CustomerView({ orders, shop = null, onExit }) {
   // 10s so the hold releases at the reveal time (mirrors the TV board).
   const [revealClock, setRevealClock] = useState(() => serverNowMs());
   useEffect(() => { const id = setInterval(() => setRevealClock(serverNowMs()), 10000); return () => clearInterval(id); }, []);
-  const heldOrders = useMemo(() => (orders || []).map(o => holdHub2Ready(o, revealClock)), [orders, revealClock]);
+  // TODAY ONLY (Junid, 9 Dec 2026): store numbers restart daily, so the tracker
+  // holds today's store orders (South African day, server clock) and website
+  // orders from any day — never a refill line (utils/orderNumberLookup.js
+  // trackableOrders). Search, the rail and Recent Orders all read this list.
+  const heldOrders = useMemo(() => trackableOrders(orders, revealClock).map(o => holdHub2Ready(o, revealClock)), [orders, revealClock]);
   // Keep an open detail pane live: re-sync `found` from heldOrders as the reveal
   // clock ticks and as orders update — else a held order never flips to Ready at
   // its reveal, and later live status changes (Ready→Collected/OOS) stay hidden
@@ -22006,6 +22021,8 @@ function AppInner() {
     // The temporary Shipment Release surface obeys the same rule.
     if (role === ROLES.STOCK_HOLD && !stockHoldRouteOpen) { setRole(null); return; }
     if (role === ROLES.DISPLAY_REGISTRATION && !displayRegRouteOpen) { setRole(null); return; }
+    // The separate Print Labels screen is gone (S46): it lives inside Display Registration.
+    if (role === ROLES.LABEL_PRINT) { setRole(null); return; }
     if (role === ROLES.STOCK_AUDIT && !stockAuditRouteOpen) { setRole(null); return; }
     // Shopify Publishing mirrors the console write rule on /shopify_publish
     // (super-admin or stockRole admin) — a stale persisted role drops home.
@@ -22404,7 +22421,7 @@ function AppInner() {
     // one-open-request guard is only as wide as the order feed it can see, so
     // it needs the scope to refuse a wall it cannot read. Same two props the
     // Stock console passed it before the move.
-    ? <DisplayRegistrationView products={products} orders={orders} ordersScope={myShop} onExit={() => setRole(null)} />
+    ? <DisplayRegistrationView products={products} orders={orders} ordersScope={myShop} myShop={myShop} onExit={() => setRole(null)} />
     : null;
   else if (role === ROLES.STOCK_AUDIT) view = stockAuditRouteOpen
     // `products` is the list App already streams for every screen — the row
@@ -22471,7 +22488,9 @@ function AppInner() {
   // GATE 2 of 2 for Card Slip: the per-till scope on the person's own record.
   else if (role === ROLES.CARD_SLIP) view = hasSlipScope(permRecord) ? <CardSlipScreen onExit={() => setRole(null)} /> : null;
   else if (role === ROLES.BARCODES)  view = <BarcodeCatalog products={products} canMint={canMint} myShop={myShop} onExit={() => setRole(null)} />;
-  else if (role === ROLES.LABEL_PRINT) view = <LabelPrintView products={products} myShop={myShop} onExit={() => setRole(null)} />;
+  // ROLES.LABEL_PRINT has no route of its own any more (S46): Print Labels opens
+  // inside Display Registration. A device that saved it as its last screen is
+  // sent home (the effect above).
   else if (role === ROLES.ASSISTANT) view = guard(ROLES.ASSISTANT,        <AssistantView products={products} orders={sharedOrders} onExit={() => setRole(null)} />);
   else if (role === ROLES.WAREHOUSE) view = guard(ROLES.WAREHOUSE,        <WarehouseView products={products} onExit={() => setRole(null)} />);
   else if (role === ROLES.CUSTOMER)  view = guard(ROLES.CUSTOMER,         <CustomerView  orders={sharedOrders} shop={myShop} onExit={() => setRole(null)} />);
