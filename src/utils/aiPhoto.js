@@ -1,4 +1,7 @@
 // ─── IS THIS A GENERATED (AI) PHOTO? (S36-PHOTOKEEP, Junid 6 Dec 2026) ──────
+// ⚠ REPLACED IN PART (Junid, 10 Dec 2026 — S65-PHOTOSYNC, src/utils/approvedPhoto.js): once a photo is
+// APPROVED it IS the display photo (photoUrl) everywhere; the original stays in photoUrlOriginal. What below
+// still stands: an UNAPPROVED generated photo never becomes photoUrl, and the original is never deleted.
 // THE STANDING RULE: "The ORIGINAL photo in the app is never deleted or
 // overwritten by anything. It stays the product's app photo. The generated
 // photo is stored separately and goes only to the website (as its only photo)

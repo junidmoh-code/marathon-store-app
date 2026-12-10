@@ -19,6 +19,7 @@
 const naCore = require("../newArrivals/core.cjs");
 const bfCore = require("./core.cjs");
 const restock = require("../newArrivals/restock.cjs");
+const { originalPhotoOf } = require("../newArrivals/sourcePhoto.cjs");
 
 const ROOT = "bf_campaign_2026";
 // The campaign began 19 Nov 2026 (SAST): an approval on the New Arrivals card from then on also posts here.
@@ -231,7 +232,9 @@ async function liveRow(db, pid, nowMs, na) {
   if (p && !p.mergedInto && !isPaperBag(p) && !isPricePlaceholder(p) && d.stock && d.stock.totalUnits > 0 && p.photoUrl) {
     v = {
       name: p.name || pid, price: naCore.stockPriceOf(p), qty: d.stock.totalUnits,
-      sizes: (d.stock.availableSizes || []).map(String).join(", "), photo: p.photoUrl, kind: kindOf(p),
+      sizes: (d.stock.availableSizes || []).map(String).join(", "),
+      // The card's "Original": after an approval switched the display photo, the kept original (S65).
+      photo: originalPhotoOf(p), kind: kindOf(p),
       uploadedAt: uploadedAtOf(pid, p),
     };
   }
@@ -312,7 +315,9 @@ async function campaignRowOfNa(db, pid, nowMs, na) {
   const live = await liveRow(db, pid, nowMs, na).catch(() => null);
   if (live) return { ...live, na: true };
   const f = await factsOf(db, pid, nowMs, na);
-  const photo = await val(db, `products/${pid}/photoUrl`);
+  // The card's "Original" (S65): the kept original once an approval switched the display photo. Child reads only.
+  const [photoUrl, photoUrlOriginal, photoSource] = await Promise.all(["photoUrl", "photoUrlOriginal", "photoSource"].map((k) => val(db, `products/${pid}/${k}`)));
+  const photo = originalPhotoOf({ photoUrl, photoUrlOriginal, photoSource });
   return { name: f.name || pid, price: f.price ?? null, kind: f.kind || "clothing", sizes: f.sizes || "", qty: Number(f.qty) || 0, photo: photo || null, na: true };
 }
 

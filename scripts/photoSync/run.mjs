@@ -1,0 +1,180 @@
+#!/usr/bin/env node
+// ─── APPROVED PHOTO → DISPLAY PHOTO, on the Mac mini (S65-PHOTOSYNC, Junid 10 Dec 2026) ─
+// The rule is src/utils/approvedPhoto.js (decide). This file only runs it:
+//
+//   --watch               the live job (launchd com.marathon.photosync, KeepAlive): listens to
+//                         bf_campaign_2026/picks child by child; every approval (Black Friday card,
+//                         New Arrivals card — both land in picks) switches products/{pid}/photoUrl
+//                         and the till thumbnail within seconds. A start (or a Mac that was off)
+//                         catches up on every approval by itself; a full re-check runs every 6 h.
+//   --backfill [--apply]  one pass over every approval (dry run without --apply).
+//   --pids=a,b --limit=N  narrow a backfill.
+//   --undo=<ledger.jsonl> [--apply]  put back the before-state of every product in a ledger whose
+//                         photoUrl is still what this job wrote.
+//
+// SAFE BY CONSTRUCTION
+//   - Only an APPROVED photo (picks/{pid}.state "approved", its exact `shown` image).
+//   - Never a whole-node read of /products: six child reads per product.
+//   - Nothing deleted. The original stays in photoUrlOriginal + photoHistory; before every write the
+//     product's photo fields and its old till thumbnail are saved to ~/marathon-rollbacks/s65-photosync/.
+//   - The till thumbnail is rebuilt BEFORE photoUrl moves (photoUrl is the offline mirror's content
+//     marker; a till that sees the new marker with the old thumbnail would keep it for ever), and put
+//     back if the write fails. Marked thumbSource "proposal" so the POS thumbnail script
+//     (marathon-pos-app scripts/thumbs/generate.mjs) never regenerates it from photo.jpg.
+//   - Kill switch: /config/photoSync/off = true stops every write (the job keeps running, idle).
+//   - serverNowMs: the server clock (/.info/serverTimeOffset) stamps every write.
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { decide, PRODUCT_FIELDS, samePhoto } from "../../src/utils/approvedPhoto.js";
+import { productPhotoThumbPath } from "../../src/utils/productPhotoPaths.js";
+import { initAdmin, serverClock, thumbRebuilder } from "../shopify/primaryPhotoNode.mjs";
+
+const arg = (k) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : null; };
+const has = (k) => process.argv.includes(`--${k}`);
+const WATCH = has("watch"), BACKFILL = has("backfill"), APPLY = WATCH || has("apply");
+const UNDO = arg("undo");
+const ONLY = arg("pids") ? new Set(arg("pids").split(",").map((s) => s.trim()).filter(Boolean)) : null;
+const LIMIT = Number(arg("limit")) || Infinity;
+const PICKS = "bf_campaign_2026/picks";
+const OFF = "config/photoSync/off";
+const BY = "script:s65-photosync";
+const SWEEP_MS = 6 * 60 * 60 * 1000;
+const DIR = join(homedir(), "marathon-rollbacks", "s65-photosync");
+mkdirSync(join(DIR, "thumbs"), { recursive: true });
+
+const { db, bucket } = initAdmin();
+const now = await serverClock(db);
+const kid = (p) => db.ref(p).once("value").then((s) => s.val());
+const log = (...a) => console.log(new Date().toISOString(), ...a);
+const day = () => new Date().toISOString().slice(0, 10);
+const ledger = () => join(DIR, `ledger-${day()}.jsonl`);
+
+async function readProduct(pid) {
+  const v = await Promise.all(PRODUCT_FIELDS.map((f) => kid(`products/${pid}/${f}`)));
+  return Object.fromEntries(PRODUCT_FIELDS.map((f, i) => [f, v[i]]));
+}
+
+let off = false;
+const rebuild = thumbRebuilder(bucket, "proposal");
+const rebuildOriginal = thumbRebuilder(bucket, "approved_revert");
+
+/** The old till thumbnail, saved locally before it is replaced (best-effort; it is a derived file). */
+async function saveOldThumb(pid, at) {
+  try {
+    const [buf] = await bucket.file(productPhotoThumbPath(pid)).download();
+    const f = join(DIR, "thumbs", `${pid}-${at}.webp`);
+    writeFileSync(f, buf);
+    return f;
+  } catch { return null; }
+}
+
+const counts = {};
+const tally = (k) => { counts[k] = (counts[k] || 0) + 1; };
+
+/** One product: decide, and (when applying) thumbnail first, then the child-key update. */
+async function syncOne(pid, pickIn = undefined) {
+  const pick = pickIn === undefined ? await kid(`${PICKS}/${pid}`) : pickIn;
+  const product = await readProduct(pid);
+  const at = Math.round(now());
+  const d = decide(pid, product, pick, { at, by: BY });
+  tally(d.action === "none" ? `none:${d.reason.split(":")[0]}` : d.action);
+  if (d.action === "none") return d;
+  if (!APPLY) { log(`DRY ${d.action} ${pid} → ${d.url}`); return d; }
+  if (off || (await kid(OFF)) === true) { tally("skipped-off"); return { ...d, skipped: "off" }; }
+  // Fresh pick right before writing: an un-approve a second ago must win.
+  if (pickIn !== undefined) {
+    const fresh = await kid(`${PICKS}/${pid}`);
+    const d2 = decide(pid, product, fresh, { at, by: BY });
+    if (d2.action !== d.action || d2.url !== d.url) return syncOne(pid, fresh);
+  }
+  const oldThumb = await saveOldThumb(pid, at);
+  appendFileSync(ledger(), JSON.stringify({ pid, at, action: d.action, reason: d.reason, url: d.url, before: product, oldThumb, pick: pick ? { state: pick.state, shown: pick.shown || null, approvedAt: pick.approvedAt || pick.at || null } : null }) + "\n");
+  const thumb = await (d.action === "revert" ? rebuildOriginal : rebuild)(pid, d.url).catch((e) => ({ ok: false, reason: String(e?.message || e) }));
+  // Write only if the photo is still what was decided on (a re-shoot during the thumbnail wins).
+  const tx = await db.ref(`products/${pid}/photoUrl`).transaction((cur) => (cur === (product.photoUrl ?? null) ? cur : undefined), null, false);
+  if (!tx.committed) {
+    tally("raced");
+    if (thumb?.ok && product.photoUrl) await rebuildOriginal(pid, (await kid(`products/${pid}/photoUrl`)) || product.photoUrl).catch(() => {});
+    return { ...d, raced: true };
+  }
+  try {
+    await db.ref(`products/${pid}`).update(d.patch);
+  } catch (e) {
+    tally("write-failed");
+    log(`WRITE FAILED ${pid}: ${e?.message || e}`);
+    if (thumb?.ok && product.photoUrl) await rebuildOriginal(pid, product.photoUrl).catch(() => {});
+    return { ...d, failed: true };
+  }
+  log(`${d.action.toUpperCase()} ${pid} (${d.reason}) thumb=${thumb?.ok ? "ok" : `no (${thumb?.reason || "?"})`}`);
+  return { ...d, thumb: !!thumb?.ok };
+}
+
+async function pool(ids, n, fn) {
+  let i = 0;
+  await Promise.all(Array.from({ length: n }, async () => { while (i < ids.length) { const id = ids[i++]; try { await fn(id); } catch (e) { tally("error"); log(`ERROR ${id}: ${e?.message || e}`); } } }));
+}
+
+async function backfill() {
+  const picks = (await kid(PICKS)) || {};
+  let ids = Object.keys(picks).filter((pid) => picks[pid] && picks[pid].state === "approved");
+  if (ONLY) ids = ids.filter((pid) => ONLY.has(pid));
+  ids = ids.slice(0, LIMIT);
+  if (APPLY) {
+    // THE BACKUP FIRST: every approved product's photo fields, before anything is written.
+    const backup = {};
+    await pool(ids, 8, async (pid) => { backup[pid] = await readProduct(pid); });
+    const f = join(DIR, `backup-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
+    writeFileSync(f, JSON.stringify(backup, null, 1));
+    log(`backup of ${Object.keys(backup).length} products' photo fields: ${f}`);
+  }
+  log(`${APPLY ? "APPLY" : "DRY RUN"}: ${ids.length} approved products`);
+  await pool(ids, 4, (pid) => syncOne(pid, picks[pid]));
+  log("done", counts);
+}
+
+async function undo(file) {
+  const lines = readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+  for (const e of lines) {
+    if (ONLY && !ONLY.has(e.pid)) continue;
+    const cur = await kid(`products/${e.pid}/photoUrl`);
+    if (!samePhoto(cur, e.url)) { tally("undo-skip-changed"); continue; }
+    const patch = {};
+    for (const f of ["photoUrl", "photoUrlOriginal", "studioPhotoUrl", "photoSource"]) patch[f] = e.before[f] ?? null;
+    if (!APPLY) { log(`DRY undo ${e.pid} → ${e.before.photoUrl}`); tally("undo"); continue; }
+    if (e.before.photoUrl) await rebuildOriginal(e.pid, e.before.photoUrl).catch(() => {});
+    await db.ref(`products/${e.pid}`).update(patch);
+    tally("undo"); log(`UNDO ${e.pid}`);
+  }
+  log("undo done", counts);
+}
+
+async function watch() {
+  db.ref(OFF).on("value", (s) => { off = s.val() === true; log(`kill switch: ${off ? "ON (idle)" : "off (running)"}`); });
+  const queue = new Map(); // pid → latest pick value
+  let running = false;
+  const drain = async () => {
+    if (running) return;
+    running = true;
+    while (queue.size) {
+      const [pid, pick] = queue.entries().next().value;
+      queue.delete(pid);
+      try { await syncOne(pid, pick); } catch (e) { tally("error"); log(`ERROR ${pid}: ${e?.message || e}`); }
+    }
+    running = false;
+  };
+  const known = new Map();
+  const push = (s) => { known.set(s.key, s.val()); queue.set(s.key, s.val()); drain(); };
+  const ref = db.ref(PICKS);
+  ref.on("child_added", push);
+  ref.on("child_changed", push);
+  ref.on("child_removed", (s) => { known.delete(s.key); queue.set(s.key, null); drain(); });
+  setInterval(() => { for (const [pid, v] of known) if (!queue.has(pid)) queue.set(pid, v); drain(); log("6-hourly re-check queued", counts); }, SWEEP_MS);
+  setInterval(() => log("alive", counts), 30 * 60 * 1000);
+  log("watching", PICKS);
+}
+
+if (UNDO) { await undo(UNDO); process.exit(0); }
+else if (BACKFILL) { await backfill(); process.exit(0); }
+else if (WATCH) await watch();
+else { console.log("usage: --watch | --backfill [--apply] [--pids=] [--limit=] | --undo=<ledger> [--apply]"); process.exit(1); }

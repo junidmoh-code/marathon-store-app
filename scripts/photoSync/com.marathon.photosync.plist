@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- S65-PHOTOSYNC (Junid 10 Dec 2026): an approved photo becomes the display photo everywhere.
+     Runs scripts/photoSync/run.mjs --watch from a detached checkout of merged main at ~/.marathon-photosync/app.
+     Install: see scripts/photoSync/README.md. Stop writes without unloading: set /config/photoSync/off = true. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.marathon.photosync</string>
+  <key>ProgramArguments</key><array><string>/opt/homebrew/bin/node</string><string>/Users/marathonclub/.marathon-photosync/app/scripts/photoSync/run.mjs</string><string>--watch</string></array>
+  <key>WorkingDirectory</key><string>/Users/marathonclub/.marathon-photosync/app</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key><string>/Users/marathonclub</string>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>GOOGLE_APPLICATION_CREDENTIALS</key><string>/Users/marathonclub/.config/marathon/shopify-reconciler-sa.json</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>60</integer>
+  <key>ProcessType</key><string>Background</string>
+  <key>StandardOutPath</key><string>/Users/marathonclub/.marathon-photosync/logs/photosync.log</string>
+  <key>StandardErrorPath</key><string>/Users/marathonclub/.marathon-photosync/logs/photosync.err.log</string>
+</dict>
+</plist>

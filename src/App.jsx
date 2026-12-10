@@ -4433,6 +4433,8 @@ function AdminReviewPhotosTab({ products = [] }) {
       // the approved proposal BEFORE photoUrl moves.
       const res = await setPrimaryPhotoInApp(row.id, {
         product: products.find((x) => x.id === row.id) || {}, newUrl: row.proposedUrl, source: "ai_studio",
+        // Approve = the approved photo is the display photo everywhere (Junid, 10 Dec 2026 — S65).
+        approved: true,
         by: auth.currentUser?.uid || null, extra: { photoUrlOriginal: row.originalUrl },
       }, { rebuildThumb: writeApprovedProposalThumb });
       if (!res.ok) throw new Error(res.message);
