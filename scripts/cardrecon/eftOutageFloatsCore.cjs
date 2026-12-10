@@ -223,16 +223,25 @@ function inProofWindow(f, rec) {
  */
 function matchFloats(floats, groups) {
   const gk = (g) => g.fingerprint ?? g.primary.key;
-  const cand = floats.map((f) => {
+  const earlier = floats.map(() => []);
+  const cand = floats.map((f, fi) => {
     const out = [];
     if (!f.reference || !Number.isInteger(f.amountCents)) return out;
     for (const g of groups) {
       const rec = g.primary.record;
-      if (!inProofWindow(f, rec)) continue;
-      // Spent before this float existed: an earlier sale's money.
-      if (rec.status === "used" && Number.isInteger(rec.used?.at) && rec.used.at < f.at) continue;
       const how = referenceMatch(f.reference, rec.reference);
       if (!how) continue;
+      const paid = paidAtOf(rec);
+      // Spent before this float existed: normally an earlier sale's money (a
+      // repeat customer) — but it is ALSO what a real double spend looks like
+      // (spent at a till, then floated by hand again). Not written; reported.
+      if (rec.status === "used" && Number.isInteger(rec.used?.at) && rec.used.at < f.at) {
+        if (rec.amountCents === f.amountCents && Number.isInteger(paid) && paid >= f.at - PROOF_DAYS_BEFORE * DAY_MS) earlier[fi].push(g);
+        continue;
+      }
+      if (!inProofWindow(f, rec)) continue;
+      // A spelling match only for a payment made within a day of the float.
+      if (how === "spelling" && Math.abs(paidAtOf(rec) - f.at) > DAY_MS) continue;
       if (rec.amountCents === f.amountCents) out.push({ group: g, how });
       else if (how === "exact" && rec.amountCents < f.amountCents) out.push({ group: g, how: "part" });
     }
@@ -251,17 +260,18 @@ function matchFloats(floats, groups) {
   }));
   return floats.map((f, i) => {
     const cs = cand[i];
-    if (!cs.length) return { float: f, verdict: "none", groups: [], why: "no proof with this reference and amount" };
+    const usedEarlier = earlier[i];
+    if (!cs.length) return { float: f, verdict: "none", groups: [], usedEarlier, why: "no proof with this reference and amount" };
     const shared = cs.some((c) => claimedBy.get(gk(c.group)).size > 1);
     const exact = cs.filter((c) => c.how === "exact");
     const spelling = cs.filter((c) => c.how === "spelling");
     const part = cs.filter((c) => c.how === "part");
-    if (!shared && exact.length === 1 && !part.length) return { float: f, verdict: "matched", groups: exact.map((c) => c.group), why: "same reference, same amount" };
-    if (!shared && !exact.length && spelling.length === 1 && !part.length) return { float: f, verdict: "spelling", groups: spelling.map((c) => c.group), why: "same amount, reference spelt one letter differently" };
+    if (!shared && exact.length === 1 && !part.length) return { float: f, verdict: "matched", groups: exact.map((c) => c.group), usedEarlier, why: "same reference, same amount" };
+    if (!shared && !exact.length && spelling.length === 1 && !part.length) return { float: f, verdict: "spelling", groups: spelling.map((c) => c.group), usedEarlier, why: "same amount, reference spelt one letter differently" };
     const why = shared ? "the same proof also fits another float"
       : part.length && !exact.length && !spelling.length ? "same reference, proof is for LESS than the float (part payment?)"
       : "more than one proof fits";
-    return { float: f, verdict: "ambiguous", groups: cs.map((c) => c.group), why };
+    return { float: f, verdict: "ambiguous", groups: cs.map((c) => c.group), usedEarlier, why };
   });
 }
 
@@ -307,8 +317,10 @@ function actionFor(m, group, claim) {
     if (!group.fingerprint) return { action: "held-no-fingerprint", key, detail: "held, but carries no fingerprint to claim — stays held" };
     if (claim && typeof claim.spentBy === "string") return { action: "already", key, detail: `held; its fingerprint is already spent by ${claim.spentBy.slice(0, 8)}` };
     // The float's own pool key is the spender. A till sale with no pool
-    // record has none: the proof's own key is (the payment is settled).
-    return { action: "claim-spent", key, spender: f.kind === "manual" ? f.id : key };
+    // record has none: a sentinel that can never equal a pool key, so
+    // claimHolderCheck refuses EVERY record, the proof included
+    // (spentBy === poolKey would let the proof itself settle — architect review).
+    return { action: "claim-spent", key, spender: f.kind === "manual" ? f.id : `sale:${f.saleId}` };
   }
   return { action: "leave", key, detail: `outcome ${rec.outcome}, status ${rec.status ?? "—"}` };
 }

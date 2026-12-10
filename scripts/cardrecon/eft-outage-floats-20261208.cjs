@@ -66,11 +66,13 @@ if (!["inventory", "plan", "apply", "verify"].includes(mode) || !OUT) {
   console.error("usage: eft-outage-floats-20261208.cjs inventory|plan|apply|verify --out=DIR");
   process.exit(2);
 }
-if (path.resolve(OUT).startsWith(path.resolve(__dirname, "../.."))) {
+fs.mkdirSync(OUT, { recursive: true });
+const REPO = fs.realpathSync(path.resolve(__dirname, "../.."));
+const OUT_REAL = fs.realpathSync(OUT);
+if (OUT_REAL === REPO || OUT_REAL.startsWith(REPO + path.sep)) {
   console.error("--out must be outside the repo (it holds customer names).");
   process.exit(2);
 }
-fs.mkdirSync(OUT, { recursive: true });
 
 function readEnv(file) {
   try {
@@ -251,6 +253,10 @@ function inventoryText(b) {
     const f = m.float;
     const acts = b.plan.filter((p) => p.floatId === f.id).map((p) => `${p.key.slice(0, 12)}: ${p.action}${p.detail ? ` — ${p.detail}` : ""}`);
     L.push(`  ${sast(f.at)} ${f.kind === "manual" ? core.entererName(f.enteredBy) : "till"} "${f.reference}" ${rand(f.amountCents)} → ${m.verdict.toUpperCase()} (${m.why})${acts.length ? `\n      ${acts.join("\n      ")}` : ""}`);
+    for (const g of m.usedEarlier ?? []) {
+      const r = g.primary.record, u = r.used ?? {};
+      L.push(`      CHECK (report only): proof ${g.primary.key.slice(0, 12)} same reference and amount was USED BEFORE this float was typed — ${u.sale?.receiptNumber ?? "outside the POS"} ${u.storeId ?? ""}/${u.tillId ?? ""} ${sast(u.at)}. A repeat customer, or a double spend.`);
+    }
   }
   return L.join("\n");
 }
@@ -290,13 +296,13 @@ async function ingestForwarded(p, at, { dry = false } = {}) {
   const decision = approvedClaimDecision({ approvedKey: key, claim, holderRecord, now: at });
   if (decision.action === "refuse") throw new Error(`claim: ${decision.code} ${decision.message}`);
   const logPath = `${MANUAL_APPROVED_LOG_PATH}/${approvedLogKeyOf(at, key)}`;
+  before[logPath] = await val(logPath);
   if (dry) return { key, before, dry: true, claimDecision: decision.action, reader: reader.id, identity: identity.bankRef ?? identity.syntheticRef, accountTail: account.tail };
   const entryId = `S47-${fw.sha256.slice(0, 20)}`;
   const built = manualApprovedRecord({ key, readerId: reader.id, parse, lines, identity, destination, actor: ACTOR, at, note: p.reason, filename: path.basename(fw.file), entryId, proof: null });
   if (!built.ok) throw new Error(`record: ${built.code}`);
   const linked = core.withFloatLink({ ok: true, value: built.value }, p.m).value;
   const record = { ...linked, used: { ...linked.used, outsidePos: { ...linked.used.outsidePos, reason: p.reason, forwardedFrom: { poolKey: fw.poolKey, from: fw.from ?? null } } } };
-  before[logPath] = await val(logPath);
   let claimed = null;
   await db.ref(claimPath).transaction(approvedClaimStep({ approvedKey: key, at, stampOver: decision.holder ?? null }, (d) => { claimed = d; }));
   if (claimed?.spentBy !== key) throw new Error(`claim moved to ${claimed?.holder}`);
@@ -308,7 +314,9 @@ async function ingestForwarded(p, at, { dry = false } = {}) {
 }
 
 async function apply(b, stamp) {
-  const rollbackFile = path.join(OUT, `S47-EFTFLOAT-rollback-${stamp}.json`);
+  // plan: the values a run WOULD change (no write is made); apply: the
+  // rollback file proper, written before the first write.
+  const rollbackFile = path.join(OUT, mode === "apply" ? `S47-EFTFLOAT-rollback-${stamp}.json` : `S47-EFTFLOAT-plan-before-${stamp}.json`);
   const todo = b.plan.filter((p) => ["mark-used", "claim-spent", "ingest-used"].includes(p.action));
   // BEFORE, for every path a write can touch — on disk before the first write.
   const entries = [];
@@ -331,7 +339,7 @@ async function apply(b, stamp) {
   }
   const save = () => fs.writeFileSync(rollbackFile, JSON.stringify({ worker: "S47-EFTFLOAT", writtenAt: new Date().toISOString(), entries }, null, 1));
   save();
-  console.log(`rollback file (before values) written: ${rollbackFile}`);
+  console.log(`${mode === "apply" ? "rollback file" : "plan (values a run would change; nothing written)"}: ${rollbackFile}`);
   if (mode !== "apply") return { rollbackFile, entries };
   for (const [i, p] of todo.entries()) {
     const e = entries[i];
@@ -458,6 +466,7 @@ function threeEntries(b) {
     const todo = b.plan.filter((p) => ["mark-used", "claim-spent", "ingest-used"].includes(p.action));
     console.log(`\n${mode === "plan" ? "PLAN (dry run)" : "APPLY"}: ${todo.length} write(s); ${b.plan.filter((p) => p.action === "double-spend").length} double spend(s) reported only.`);
     for (const p of todo) console.log(`  ${p.action}  ${p.key.slice(0, 16)}  ${p.reason}`);
+    for (const p of b.plan.filter((x) => x.action === "held-no-fingerprint")) console.log(`  UNRESOLVED (stays held, owner could release it): ${p.key.slice(0, 16)} — ${p.reason}`);
     const r = await apply(b, stamp);
     fs.writeFileSync(path.join(OUT, `S47-EFTFLOAT-${mode}-${stamp}.json`), JSON.stringify(strip(b), null, 1));
     if (mode === "apply") console.log(`\n${r.entries.filter((e) => e.ok).length}/${r.entries.length} applied. Rollback: ${r.rollbackFile}`);

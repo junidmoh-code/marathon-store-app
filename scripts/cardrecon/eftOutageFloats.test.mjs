@@ -94,6 +94,23 @@ describe("matching floats to proofs", () => {
     const earlier = proof({ bankTs: T - 86400000, status: "used", used: { at: T - 80000000, sale: { saleId: "-OLD" } } });
     const [m] = run({ rows, pool, proofs: [[k("b"), earlier, "fp1"]] });
     expect(m.verdict).toBe("none");
+    expect(m.usedEarlier.map((g) => g.primary.key)).toEqual([k("b")]); // reported, not written
+  });
+
+  it("a spelling match only for a payment made within a day of the float", () => {
+    const old = proof({ reference: "A TESTERS", bankTs: T - 30 * 3600000 });
+    const [m] = run({ rows, pool, proofs: [[k("b"), old, "fp1"]] });
+    expect(m.verdict).toBe("none");
+  });
+
+  it("a till sale's held proof is spent by a sentinel, so even the proof itself can never settle", () => {
+    const sales = { "-S1": { createdAt: T, storeId: "pe", tillId: "till-1", payments: { p1: { method: "eft", amount: 68000, eftReference: "A TESTER" } } } };
+    const floats = core.floatsOf({ manualRows: {}, pool: {}, sales });
+    const held = proof({ outcome: "held-possible-duplicate", status: undefined });
+    const [m] = core.matchFloats(floats, core.paymentGroupsOf([[k("b"), held, "fp1"]]));
+    const a = core.actionFor(m, m.groups[0], { poolKey: k("b") });
+    expect(a.spender).toBe("sale:-S1");
+    expect(claimHolderCheck({ poolKey: k("b"), holder: k("b"), spentBy: a.spender }).ok).toBe(false);
   });
 
   it("a proof that exactly fits one float is not a part-payment candidate for another", () => {
