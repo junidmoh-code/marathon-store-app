@@ -527,6 +527,9 @@ export function netRetryDue(order, now) {
   if (s.shipmentId != null || s.waybill) return null;
   const claim = s.courierBooking?.state;
   if (claim && claim !== "failed") return null;
+  // An unknown booking unknownBooking.mjs released is its own re-book (MAX_AUTO_REBOOKS): never retried here too
+  // (architect review of #1155).
+  if (s.courierBooking?.released) return null;
   if (conditionHeld(order)) return null;
   const tries = Number(s.netRetry?.n) || 0;
   if (tries >= NET_RETRY_MAX) return null;

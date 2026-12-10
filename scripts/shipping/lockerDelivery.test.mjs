@@ -1412,6 +1412,7 @@ describe("orders refused because Courier Guy was not reached: netRetryDue and cl
       FAILED({}, { waybill: "ABC123" }),
       FAILED({}, { shipmentId: 7 }),
       FAILED({}, { courierBooking: { state: "unknown" } }), // a mutation's answer unknown: unknownBooking.mjs settles it
+      FAILED({}, { courierBooking: { state: "failed", released: { at: 1 } } }), // released by unknownBooking.mjs: its own re-book
       FAILED({ incoming: { conditionHold: { at: 1 } } }),
       FAILED({}, { netRetry: { n: NET_RETRY_MAX, at: NOW } }),
     ]) expect(netRetryDue(not, LATER + 10 * NET_RETRY_AFTER_MS)).toBeNull();
