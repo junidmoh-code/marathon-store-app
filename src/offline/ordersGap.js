@@ -142,7 +142,9 @@ export function createOrdersGap({
     try {
       await refreshCursor();
       dropCoveredPending();
-      if (dropCoveredRows()) scheduleDrop();   // re-check after the delay
+      // Covered rows are NOT deleted here: they go after the delay, published
+      // (architect review of #1156).
+      if (cursor && [...rows.values()].some((r) => r.changeKey <= cursor)) scheduleDrop();
       const t = now();
       const due = [...pending].filter(([k]) => !(failures.get(k)?.retryAt > t));
       let next = 0;

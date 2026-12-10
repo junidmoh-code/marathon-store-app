@@ -184,3 +184,27 @@ describe("bounded (architect review of #1156)", () => {
     expect(gap.rows().size).toBe(6);
   });
 });
+
+test("a flush that finds a covered row lets it go after the delay, and publishes", async () => {
+  const st = { cursor: "c100" };
+  let changes = 0;
+  const gap = createOrdersGap({
+    subscribeChanges: (a, on) => { st.on = on; return () => {}; },
+    readOrder: async (k) => ({ id: k }),
+    getCursor: async () => st.cursor, floorKey: () => "c000",
+    onChange: () => { changes += 1; },
+  });
+  await gap.start();
+  st.on("c101", { n: "orders", k: "050", t: 1 });
+  await settle();
+  expect(gap.rows().has("050")).toBe(true);
+  st.cursor = "c101";                                  // the copy now has it
+  st.on("c102", { n: "orders", k: "051", t: 2 });      // another flush runs
+  await settle();
+  expect(gap.rows().has("050")).toBe(true);           // not dropped in the same instant
+  const before = changes;
+  await settle(2000);
+  expect(gap.rows().has("050")).toBe(false);          // let go after the delay…
+  expect(changes).toBeGreaterThan(before);            // …and published
+  gap.stop();
+});
