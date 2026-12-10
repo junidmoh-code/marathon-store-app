@@ -93,7 +93,10 @@ export function normalizeSolvedEntry(key, raw) {
   e.paths = arr(raw.paths);
   if (raw.firstBatch) e.firstBatch = { ...raw.firstBatch, requestIds: arr(raw.firstBatch.requestIds) };
   e.priorOpen = raw.priorOpen || {};
-  e.kind = raw.kind === "concrete" ? "concrete" : "solve";
+  // S66: an auto-solve at intake (functions/lib/intake-autosolve.cjs) keeps
+  // its own kind — its Undo cancels requests by id, never the clothing path.
+  e.kind = raw.kind === "concrete" ? "concrete" : raw.kind === "autosolve" ? "autosolve" : "solve";
+  if (e.kind === "autosolve") { e.requestIds = arr(raw.requestIds); e.seedPaths = arr(raw.seedPaths); }
   e.status = raw.status === "undone" ? "undone" : "done";
   return e;
 }

@@ -861,6 +861,77 @@ exports.seatDivisionSolve = onCall(
   },
 );
 
+// ─── S66 AUTO-SOLVE AT INTAKE (Junid, 10 Dec 2026) — lib/intake-autosolve.cjs ─
+// A new sneaker saved into Central is decided (Hub 1 / Hub 2 / Missing
+// Products) and planned here; the saving device's pop-up then raises it one
+// size per tap through intakeAutoSolveConfirm. The trigger raises nothing.
+//   firebase deploy --only functions:intakeAutoSolve,functions:intakeAutoSolveConfirm,functions:intakeAutoSolvePatterns
+exports.intakeAutoSolve = onValueCreated(
+  {
+    ref:            "/products/{pid}",
+    instance:       "marathon-club-default-rtdb",
+    region:         "europe-west1",
+    memory:         "256MiB",
+    timeoutSeconds: 60,
+    retry:          false,
+  },
+  async (event) => {
+    const { decideIntake } = require("./lib/intake-autosolve.cjs");
+    try {
+      const res = await decideIntake({ db: admin.database(), pid: event.params.pid, product: event.data.val(), nowMs: Date.now() });
+      if (!res?.skipped) console.log("intakeAutoSolve:", event.params.pid, JSON.stringify(res));
+    } catch (e) {
+      console.error(`intakeAutoSolve: ${event.params.pid} ${String(e?.message || e)}`);
+    }
+  }
+);
+
+exports.intakeAutoSolveConfirm = onCall(
+  { region: "europe-west1", timeoutSeconds: 30, memory: "256MiB" },
+  async (request) => {
+    const { confirmIntakeSize, IntakeError } = require("./lib/intake-autosolve.cjs");
+    const provider = request.auth?.token?.firebase?.sign_in_provider;
+    if (!request.auth?.uid || provider === "anonymous") throw new HttpsError("unauthenticated", "Sign in first.");
+    const db = admin.database();
+    try {
+      return await confirmIntakeSize({
+        db, uid: request.auth.uid, isSuper: isSuperAdminToken(request.auth.token), data: request.data, nowMs: Date.now(),
+        newId: () => db.ref("refill_requests").push().key,
+      });
+    } catch (e) {
+      if (e instanceof IntakeError) throw new HttpsError(e.code, e.message);
+      throw e;
+    }
+  },
+);
+
+// The brand patterns the trigger reads, rebuilt at 05:30 SA from the two
+// Marathon hubs' stock (paged) — and on demand by Junid (super admin).
+exports.intakeAutoSolvePatterns = onSchedule(
+  { schedule: "30 5 * * *", timeZone: "Africa/Johannesburg", region: "europe-west1", timeoutSeconds: 300, memory: "512MiB" },
+  async () => {
+    const { refreshSneakerPatterns, qualifies } = require("./lib/intake-autosolve.cjs");
+    const p = await refreshSneakerPatterns({ db: admin.database(), nowMs: Date.now() });
+    console.log(`intakeAutoSolvePatterns: ${Object.keys(p).length} brands, ${Object.values(p).filter(qualifies).length} qualify`);
+  }
+);
+
+// S66: a manual Central transfer clears the matching open request, size by
+// size, judged from the ledger (lib/manual-transfer-clear.cjs).
+//   firebase deploy --only functions:manualTransferClear
+exports.manualTransferClear = onCall(
+  { region: "europe-west1", timeoutSeconds: 60, memory: "256MiB" },
+  async (request) => {
+    const { clearForTransfer, ClearError } = require("./lib/manual-transfer-clear.cjs");
+    try {
+      return await clearForTransfer({ db: admin.database(), uid: request.auth?.uid || null, data: request.data, nowIso: new Date().toISOString() });
+    } catch (e) {
+      if (e instanceof ClearError) throw new HttpsError(e.code, e.message);
+      throw e;
+    }
+  },
+);
+
 exports.firstBatchLeg = onValueWritten(
   {
     ref:            "/refill_requests/{requestId}",

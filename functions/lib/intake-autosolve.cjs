@@ -1,0 +1,465 @@
+// ─── S66 AUTO-SOLVE AT INTAKE — sneakers (Junid, 10 Dec 2026 22:22 + 22:29) ──
+//
+// Junid asked for this himself and lifted the request-creation rule for
+// exactly this change: when staff Save a new sneaker that came into Central,
+// it is solved and refilled on the spot.
+//
+//   1. intakeAutoSolve (onValueCreated /products/{pid}) DECIDES where the shoe
+//      goes and PLANS the refill — it raises nothing:
+//        kids sneaker            → Hub 1, always
+//        adult, brand pattern    → the one hub holding 100% of that brand's
+//                                  products, at least 5 of them
+//        anything else           → Missing Products for Junid, as today
+//      The decision and the per-size plan are written to
+//      settings/autosolve/intake/{pid} and the saving device shows the pop-up.
+//   2. intakeAutoSolveConfirm (callable) raises ONE size per staff tap, in the
+//      shape the Missing Sneakers Solve writes (requestSource "solve", via
+//      "missing_sneakers"), so every existing guard — the source guard, the
+//      Hub 1/Hub 2 seat claim — judges it exactly like Junid's own Solve. The
+//      quantity is re-checked at the tap: never above policy, never above
+//      what Central has free right now.
+//
+// DISTRIBUTION (Junid 22:29 — "they all belong to one mother, and the mother
+// feeds every kid evenly"): the Marathon hub and Hub 3 each get their policy
+// when Central has enough. When it is short:
+//   • stock that covers only one side's policy goes WHOLE to one side, and the
+//     next such product of that brand goes to the other side (alternating);
+//   • otherwise it is split EVENLY, size by size, the odd pair alternating
+//     between the sides so neither is favoured.
+// The alternation is kept per brand, so no side is anchored on one brand.
+//
+// PURE helpers first (node-tested), then the two database entry points.
+"use strict";
+
+const ROOT = "settings/autosolve";
+const INTAKE = `${ROOT}/intake`;
+const PATTERNS = `${ROOT}/patterns`;
+const BLOCKED = `${ROOT}/blocked`;
+const SOLVED_ROOT = "settings/missingProductsSolved";
+const ALTERNATE = "refill_engine/autosolve/alternate";   // server-only
+const SEATS = "refill_engine/seats";
+const CENTRAL = "central";
+const HUB3 = "hub3";
+const MARATHON_HUBS = Object.freeze(["hub1", "hub2"]);
+const MIN_PATTERN = 5;
+// A product counts as "just saved" for this long after createdBy.at — a merge,
+// restore or script that recreates an old record must never pop a sheet.
+const FRESH_MS = 15 * 60 * 1000;
+const INSTANT_REASON = "Solved at intake — goes to Source at once (Junid, 10 Dec 2026)";
+
+const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+
+// THE canonical cell key (src/utils/sizeKey.js stockSizeKey), byte for byte.
+const ILLEGAL = /[.#$[\]/\s]/g;
+const ILLEGAL_ONE = /[.#$[\]/\s]/;
+function sizeKeyOf(size) {
+  if (size == null || size === "" || size === "Free Size") return "_";
+  return String(size).replace(ILLEGAL, "_");
+}
+const sizeRank = (s) => { const n = Number.parseFloat(String(s).replace("_", ".")); return Number.isFinite(n) ? n : 999; };
+
+/** A brand as a safe, case-free key: "Dr. Martens" → "dr_ martens" → "dr__martens". */
+function brandKeyOf(brand) {
+  const b = String(brand || "").trim().toLowerCase();
+  return b ? b.replace(ILLEGAL, "_") : null;
+}
+
+// src/utils/kidsSizeChart.js isKidsSneaker, ported unchanged.
+const KIDS_EU = new Set(["24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35"]);
+const KIDS_WORD = /\bkids?\b/i;
+function isKidsSneaker(p) {
+  if (!p) return false;
+  if (p.productType === "clothing" || p.category === "Clothing") return false;
+  if (String(p.categoryKey || "").trim() === "kids-shoes") return true;
+  if (p.category === "Accessories" || p.category === "Perfume") return false;
+  if (!(p.category === "Footwear" || p.productType === "sneaker")) return false;
+  if (KIDS_WORD.test(String(p.name || ""))) return true;
+  const sizes = realSizes(p);
+  return sizes.length > 0 && sizes.every((s) => KIDS_EU.has(s));
+}
+function realSizes(p) {
+  return (Array.isArray(p?.sizes) ? p.sizes : isObj(p?.sizes) ? Object.values(p.sizes) : [])
+    .map((s) => String(s ?? "").trim()).filter((s) => s && s !== "_" && s !== "Free Size");
+}
+const isSneaker = (p) => !!p && p.category === "Footwear" && p.productType !== "clothing";
+const isDeactivated = (p) => !!(p && (p.deactivated === true || p.deactivatedAt));
+
+/**
+ * WHERE THIS SNEAKER GOES. → { auto: true, hub, reason, pattern? } or
+ * { auto: false, reason } (Missing Products, as today).
+ * `pattern` is settings/autosolve/patterns/sneakers/{brandKey}:
+ *   { hub, n, of, brand } — n of `of` placed products of the brand sit at `hub`.
+ */
+function sneakerDecision({ product, pattern, blocked }) {
+  const brand = String(product?.brand || "").trim();
+  if (isKidsSneaker(product)) return { auto: true, hub: "hub1", kids: true, reason: "Kids sneakers always go to Hub 1" };
+  if (!brand) return { auto: false, reason: "No brand on the product — Missing Products for Junid" };
+  if (blocked) return { auto: false, reason: `${brand}: Junid undid an auto-solve — Missing Products until its history is clean` };
+  const hub = pattern && MARATHON_HUBS.includes(pattern.hub) ? pattern.hub : null;
+  const n = num(pattern?.n), of = num(pattern?.of);
+  if (!hub || of <= 0) return { auto: false, reason: `${brand}: new brand — Missing Products for Junid` };
+  if (n !== of) return { auto: false, reason: `${brand}: split between Hub 1 and Hub 2 (${n} of ${of} at ${hubName(hub)}) — Missing Products for Junid` };
+  if (of < MIN_PATTERN) return { auto: false, reason: `${brand}: only ${of} product${of === 1 ? "" : "s"} placed so far (needs ${MIN_PATTERN}) — Missing Products for Junid` };
+  return { auto: true, hub, reason: `${brand} to ${hubName(hub)}, ${n} of ${of}`, pattern: { hub, n, of } };
+}
+const hubName = (h) => ({ hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3" }[h] || h);
+
+/**
+ * THE SPLIT. `lines` = [{ size, key, avail, wantA, wantB }] (avail = Central's
+ * FREE units of that size). `first` = "a" | "b": the side the whole product
+ * goes to, or that gets the first odd pair, this time (alternates per brand).
+ * → { a: [{size,key,qty,want}], b: [...], mode: "full" | "whole" | "even" }.
+ * `wholeWhenOneCovers` (clothing only): stock that covers no more than one
+ * side's policy goes whole to `first`.
+ * Never more than a side's policy, never more than Central has; a size with
+ * nothing for a side is left out of that side entirely.
+ */
+function splitTwo(lines, first = "a", { wholeWhenOneCovers = false } = {}) {
+  const L = (lines || []).map((l) => ({ ...l, avail: Math.max(Math.floor(num(l.avail)), 0), wantA: Math.max(Math.floor(num(l.wantA)), 0), wantB: Math.max(Math.floor(num(l.wantB)), 0) }))
+    .sort((x, y) => sizeRank(x.size) - sizeRank(y.size));
+  const sumA = L.reduce((t, l) => t + l.wantA, 0), sumB = L.reduce((t, l) => t + l.wantB, 0);
+  const usable = L.reduce((t, l) => t + Math.min(l.avail, l.wantA + l.wantB), 0);
+  const out = { a: [], b: [], mode: "full" };
+  const push = (side, l, qty, want) => { if (qty > 0 && want > 0) out[side].push({ size: l.size, key: l.key, qty, want }); };
+  const full = L.every((l) => l.avail >= l.wantA + l.wantB);
+  if (full) {
+    for (const l of L) { push("a", l, l.wantA, l.wantA); push("b", l, l.wantB, l.wantB); }
+    return out;
+  }
+  // Only one side's policy covered (Junid: "6 pieces in, policy 6") — whole to
+  // one side; what that side cannot take in a size goes to the other.
+  // Sneakers never take this branch: Junid's sneaker example (16 pairs, more
+  // policy than that → 8 and 8) is always an even split. Clothing does (his
+  // "6 pieces in, policy 6" → whole to one side, the next to the other).
+  const wholeOnly = wholeWhenOneCovers && sumA > 0 && sumB > 0 && usable <= Math.min(sumA, sumB);
+  if (wholeOnly || sumA === 0 || sumB === 0) {
+    out.mode = "whole";
+    const w = sumB === 0 ? "a" : sumA === 0 ? "b" : first;
+    const o = w === "a" ? "b" : "a";
+    for (const l of L) {
+      const ww = w === "a" ? l.wantA : l.wantB, wo = w === "a" ? l.wantB : l.wantA;
+      const qw = Math.min(l.avail, ww);
+      const qo = Math.min(l.avail - qw, wo);
+      push(w, l, qw, ww); push(o, l, qo, wo);
+    }
+    return out;
+  }
+  out.mode = "even";
+  let odd = first;   // who gets the next odd pair
+  for (const l of L) {
+    if (l.avail >= l.wantA + l.wantB) { push("a", l, l.wantA, l.wantA); push("b", l, l.wantB, l.wantB); continue; }
+    const half = Math.floor(l.avail / 2), extra = l.avail % 2;
+    let qa = half + (extra && odd === "a" ? 1 : 0);
+    let qb = half + (extra && odd === "b" ? 1 : 0);
+    if (extra) odd = odd === "a" ? "b" : "a";
+    // Neither side above its policy: what one cannot take goes to the other.
+    if (qa > l.wantA) { qb += qa - l.wantA; qa = l.wantA; }
+    if (qb > l.wantB) { qa += qb - l.wantB; qb = l.wantB; }
+    qa = Math.min(qa, l.wantA); qb = Math.min(qb, l.wantB);
+    push("a", l, qa, l.wantA); push("b", l, qb, l.wantB);
+  }
+  return out;
+}
+
+/** Per-size policy maps for one sneaker: { hub: {KEY: n}, hub3: {KEY: n} }. */
+function sneakerPolicies({ product, hub, kids, footwearRun, hub3Leg, kidsPolicy }) {
+  const sizes = realSizes(product);
+  const hubRun = {}, hub3Run = {};
+  for (const s of sizes) {
+    const k = sizeKeyOf(s);
+    if (kids) {
+      const own = kidsPolicy?.[hub];
+      const t = isObj(own?.sizes) ? num(own.sizes[k]?.target) : num(own?.target);
+      if (t > 0) hubRun[k] = t;
+      const own3 = kidsPolicy?.[HUB3];
+      const t3 = isObj(own3?.sizes) ? num(own3.sizes[k]?.target) : num(own3?.target);
+      if (t3 > 0) hub3Run[k] = t3;
+    } else {
+      const t = num(footwearRun?.[hub]?.[k]);
+      if (t > 0) hubRun[k] = t;
+      const t3 = num(hub3Leg?.target);
+      if (t3 > 0) hub3Run[k] = t3;
+    }
+  }
+  return { hubRun, hub3Run };
+}
+
+/** Central's FREE units per cell key: shelf qty less what open requests still owe. */
+function freeAtCentral(centralRow, openRequests) {
+  const owed = {};
+  for (const r of openRequests || []) {
+    if (!r || r.status !== "open" || r.shadow) continue;
+    const k = sizeKeyOf(r.size);
+    owed[k] = (owed[k] || 0) + Math.max(num(r.qty) - num(r.sentQty), 0);
+  }
+  const out = {};
+  for (const [k, c] of Object.entries(centralRow || {})) {
+    if (k === "_meta") continue;
+    out[k] = Math.max(Math.max(num(c?.qty), 0) - (owed[k] || 0), 0);
+  }
+  return out;
+}
+
+/** The whole plan for one sneaker. → { hub: [lines], hub3: [lines], mode }. */
+function planSneaker({ product, hub, policies, free, first = "a" }) {
+  const lines = realSizes(product).map((s) => {
+    const key = sizeKeyOf(s);
+    return { size: s, key, avail: num(free?.[key]), wantA: num(policies.hubRun[key]), wantB: num(policies.hub3Run[key]) };
+  });
+  const sp = splitTwo(lines, first);
+  return { [hub]: sp.a, [HUB3]: sp.b, mode: sp.mode };
+}
+
+const linesMap = (lines) => Object.fromEntries((lines || []).map((l) => [l.key, { size: l.size, qty: l.qty, want: l.want }]));
+
+/** Is every planned line of the record answered? */
+function intakeComplete(rec) {
+  for (const step of Object.values(rec?.steps || {})) {
+    for (const k of Object.keys(step?.lines || {})) if (!rec?.done?.[step.loc]?.[k]) return false;
+  }
+  return true;
+}
+
+// ── DATABASE ENTRY POINTS ────────────────────────────────────────────────────
+const val = async (db, path) => (await db.ref(path).once("value")).val();
+async function openRequestsFor(db, pid) {
+  // Indexed (refill_requests .indexOn productId) — never a whole-node read.
+  const snap = await db.ref("refill_requests").orderByChild("productId").equalTo(pid).once("value");
+  return Object.entries(snap.val() || {}).map(([id, r]) => ({ id, ...r })).filter((r) => r.status === "open");
+}
+
+/**
+ * The trigger's work for ONE new product. Writes at most one record (plus the
+ * alternation counter). Returns what it decided, for the log.
+ */
+async function decideIntake({ db, pid, product, nowMs }) {
+  if (!isSneaker(product) || isDeactivated(product)) return { skipped: "not a sneaker" };
+  const createdAt = num(product?.createdBy?.at);
+  if (!createdAt || nowMs - createdAt > FRESH_MS) return { skipped: "not a fresh save" };
+  if ((await val(db, `${ROOT}/enabled`)) === false) return { skipped: "switched off" };
+  const existing = await val(db, `${INTAKE}/${pid}`);
+  if (existing) return { skipped: "already decided" };
+  const central = (await val(db, `stock/${CENTRAL}/${pid}`)) || {};
+  const units = Object.entries(central).filter(([k]) => k !== "_meta").reduce((t, [, c]) => t + Math.max(num(c?.qty), 0), 0);
+  if (units <= 0) return { skipped: "nothing received at Central" };
+
+  const bk = brandKeyOf(product.brand);
+  const [pattern, blocked] = bk ? await Promise.all([val(db, `${PATTERNS}/sneakers/${bk}`), val(db, `${BLOCKED}/sneakers/${bk}`)]) : [null, null];
+  const d = sneakerDecision({ product, pattern, blocked });
+  const base = {
+    pid, kind: "sneaker", name: String(product.name || pid).slice(0, 200), brand: product.brand || null,
+    photo: product.photoUrl || product.photo || null, at: nowMs, units,
+    by: { uid: product.createdBy?.uid || null, deviceId: product.createdBy?.deviceId || null },
+    reason: d.reason, auto: d.auto,
+  };
+  if (!d.auto) {
+    await db.ref(`${INTAKE}/${pid}`).set({ ...base, status: "missing" });
+    return { decided: "missing", reason: d.reason };
+  }
+  const [footwearRun, hub3Leg, kidsPolicy, open] = await Promise.all([
+    val(db, "config/refillEngine/footwearRunByLocation"),
+    val(db, "config/refillEngine/policyGroups/footwear-all/policy/hub3"),
+    d.kids ? val(db, "config/refillEngine/categoryPolicy/kids-shoes") : Promise.resolve(null),
+    openRequestsFor(db, pid),
+  ]);
+  const policies = sneakerPolicies({ product, hub: d.hub, kids: !!d.kids, footwearRun, hub3Leg, kidsPolicy });
+  // Alternate per brand: whose turn is it to get the whole product / odd pair?
+  const altKey = `${ALTERNATE}/sneakers/${bk || "_kids"}`;
+  let first = "a";
+  await db.ref(altKey).transaction((cur) => { first = cur === "b" ? "b" : "a"; return first === "a" ? "b" : "a"; });
+  const plan = planSneaker({ product, hub: d.hub, policies, free: freeAtCentral(central, open), first });
+  const steps = {
+    s1: { loc: d.hub, title: `${hubName(d.hub)} refill required`, lines: linesMap(plan[d.hub]) },
+    s2: { loc: HUB3, title: "Hub 3 refill required", lines: linesMap(plan[HUB3]) },
+  };
+  const rec = { ...base, status: "pending", hub: d.hub, mode: plan.mode, firstSide: first, steps, ...(d.pattern ? { pattern: d.pattern } : {}) };
+  if (!Object.keys(steps.s1.lines).length && !Object.keys(steps.s2.lines).length) rec.status = "nothing";
+  await db.ref(`${INTAKE}/${pid}`).set(rec);
+  return { decided: rec.status, hub: d.hub, mode: plan.mode, s1: plan[d.hub].length, s2: plan[HUB3].length };
+}
+
+class IntakeError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
+
+/**
+ * One staff tap: raise ONE size of one step. Idempotent per (pid, loc, size):
+ * the claim at done/{loc}/{key} is taken first, so a double tap raises once.
+ */
+async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs, newId }) {
+  if (!uid) throw new IntakeError("unauthenticated", "Sign in first.");
+  const user = await val(db, `users/${uid}`);
+  if (!user && !isSuper) throw new IntakeError("permission-denied", "Your staff record was not found.");
+  // The people who Save products (product_admin) or move stock (stockRole).
+  const perms = Array.isArray(user?.permissions) ? user.permissions : [];
+  if (!isSuper && !user?.stockRole && !perms.includes("product_admin")) throw new IntakeError("permission-denied", "You need product or stock access to confirm a refill.");
+  const pid = typeof data?.pid === "string" ? data.pid : "";
+  const key = typeof data?.key === "string" ? data.key : "";
+  const stepId = data?.step === "s2" ? "s2" : data?.step === "s1" ? "s1" : null;
+  if (!/^[-A-Za-z0-9_]{1,64}$/.test(pid) || !key || key.length > 40 || ILLEGAL_ONE.test(key) || !stepId) throw new IntakeError("invalid-argument", "Which product and size?");
+  const rec = await val(db, `${INTAKE}/${pid}`);
+  if (!rec || rec.kind !== "sneaker" || rec.status !== "pending") throw new IntakeError("failed-precondition", "This product is not waiting for a refill.");
+  const step = rec.steps?.[stepId];
+  const line = step?.lines?.[key];
+  if (!line) throw new IntakeError("failed-precondition", "That size is not on the refill.");
+  const loc = step.loc;
+  if (stepId === "s2") {
+    const s1 = rec.steps?.s1?.lines || {};
+    if (Object.keys(s1).some((k) => !rec.done?.[rec.steps.s1.loc]?.[k])) throw new IntakeError("failed-precondition", `${hubName(rec.steps.s1.loc)} first, then Hub 3.`);
+  }
+  const product = await val(db, `products/${pid}`);
+  if (!product || isDeactivated(product)) throw new IntakeError("failed-precondition", "This product was deactivated — nothing is raised for it.");
+
+  // Claim the size (a double tap, or two devices, raise it once).
+  const claimRef = db.ref(`${INTAKE}/${pid}/done/${loc}/${key}`);
+  const claim = await claimRef.transaction((cur) => (cur ? undefined : { claiming: true, at: nowMs, by: uid }));
+  if (!claim.committed) return { ok: true, already: true };
+
+  try {
+    const [central, open, footwearRun, hub3Leg, kidsPolicy] = await Promise.all([
+      val(db, `stock/${CENTRAL}/${pid}`), openRequestsFor(db, pid),
+      val(db, "config/refillEngine/footwearRunByLocation"),
+      val(db, "config/refillEngine/policyGroups/footwear-all/policy/hub3"),
+      isKidsSneaker(product) ? val(db, "config/refillEngine/categoryPolicy/kids-shoes") : Promise.resolve(null),
+    ]);
+    const pol = sneakerPolicies({ product, hub: rec.hub, kids: isKidsSneaker(product), footwearRun, hub3Leg, kidsPolicy });
+    const want = num((loc === HUB3 ? pol.hub3Run : pol.hubRun)[key]);
+    const free = num(freeAtCentral(central, open)[key]);
+    const already = open.some((r) => r.requestingLocation === loc && sizeKeyOf(r.size) === key);
+    const qty = already ? 0 : Math.max(Math.min(num(line.qty), want, free), 0);
+    const nowIso = new Date(nowMs).toISOString();
+    const updates = {};
+    let requestId = null;
+    if (qty > 0) {
+      if (loc === HUB3) {
+        // Hub 3's seat and its qty-0 seeds, exactly as the Missing Sneakers
+        // Solve's division leg writes them (seatDivisionSolve + seeds).
+        const seat = await val(db, `${SEATS}/${HUB3}/${pid}`);
+        if (!seat) updates[`${SEATS}/${HUB3}/${pid}`] = { via: "solve", at: nowIso, by: uid, solveId: `in_${pid}` };
+        const row = (await val(db, `stock/${HUB3}/${pid}`)) || {};
+        for (const s of realSizes(product)) {
+          const k = sizeKeyOf(s);
+          if (row[k] !== undefined) continue;
+          updates[`stock/${HUB3}/${pid}/${k}`] = { qty: 0, v: 0, mv: "seed", lastType: "count", state: "live", updatedAt: nowIso, updatedBy: uid, trusted: true, trustedVia: "solve", trustedAt: nowIso };
+          updates[`${INTAKE}/${pid}/seeds/${k}`] = true;   // for Undo: exactly the cells this wrote
+        }
+      }
+      requestId = newId();
+      updates[`refill_requests/${requestId}`] = {
+        productId: pid, size: line.size, qty, requestingLocation: loc, status: "open", createdAt: nowIso,
+        createdFrom: { manual: true, source: CENTRAL, via: "missing_sneakers", intake: true, by: uid, ...(loc === HUB3 ? { divisionSolve: true } : {}) },
+        requestSource: "solve",
+        earlyRelease: { at: nowIso, by: uid, reason: INSTANT_REASON },
+      };
+    }
+    updates[`${INTAKE}/${pid}/done/${loc}/${key}`] = { qty, at: nowMs, by: uid, ...(requestId ? { requestId } : {}), ...(qty === 0 ? { none: already ? "already queued" : "nothing free at Central" } : {}) };
+    await db.ref().update(updates);
+    // Finished? Close the record and write the History row (best-effort: a
+    // refused log never undoes a raised request).
+    const after = await val(db, `${INTAKE}/${pid}`);
+    if (after && after.status === "pending" && intakeComplete(after)) {
+      await db.ref(`${INTAKE}/${pid}`).update({ status: "done", doneAt: nowMs });
+      try { await writeHistory(db, pid, after, nowMs); } catch (e) { console.warn("intake history row failed", pid, e?.message); }
+    }
+    return { ok: true, qty, requestId };
+  } catch (e) {
+    await claimRef.remove().catch(() => {});   // let the tap be retried
+    throw e;
+  }
+}
+
+/** One History row in the Solved tab: product, where it went, why, when. */
+async function writeHistory(db, pid, rec, nowMs) {
+  const ids = [], units = {};
+  for (const [loc, bySize] of Object.entries(rec.done || {})) {
+    for (const d of Object.values(bySize || {})) {
+      if (d?.requestId) ids.push(d.requestId);
+      units[loc] = (units[loc] || 0) + num(d?.qty);
+    }
+  }
+  const where = Object.entries(units).filter(([, n]) => n > 0).map(([l, n]) => `${n} to ${hubName(l)}`).join(", ") || "nothing free at Central";
+  const tail = Array.from({ length: 6 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join("");
+  const key = `k${String(Math.floor(nowMs)).padStart(14, "0")}${tail}`;
+  await db.ref(`${SOLVED_ROOT}/${key}`).set({
+    pid, name: rec.name || pid, ...(rec.photo ? { photo: String(rec.photo).slice(0, 600) } : {}),
+    at: nowMs, by: rec.by?.uid || "intake", byName: "Auto-solve at intake", status: "done", division: 2,
+    kind: "autosolve", autoKind: "sneaker", hub: rec.hub, reason: rec.reason || null,
+    brandKey: brandKeyOf(rec.brand), requestIds: ids,
+    seedPaths: Object.keys(rec.seeds || {}).map((k) => `stock/${HUB3}/${pid}/${k}`),
+    seat: units[HUB3] > 0 ? { location: HUB3, pid, solveId: `in_${pid}` } : null,
+    msg: `${rec.reason}. Sent ${where}.`,
+  });
+  await db.ref(`${INTAKE}/${pid}`).update({ historyKey: key });
+}
+
+// ── BRAND PATTERNS (settings/autosolve/patterns/sneakers/{brandKey}) ─────────
+// Where each adult brand's products sit today: a product counts at a hub when
+// it has units there. 100% at one hub with ≥5 products is a pattern. Built
+// from the two Marathon hubs' own stock rows (paged) and, per product found
+// there, a few small keyed field reads — never /products whole.
+function buildSneakerPatterns({ hubRows, products }) {
+  const by = {};
+  const pids = new Set([...Object.keys(hubRows.hub1 || {}), ...Object.keys(hubRows.hub2 || {})]);
+  const units = (row) => Object.entries(row || {}).filter(([k]) => k !== "_meta").reduce((t, [, c]) => t + Math.max(num(c?.qty), 0), 0);
+  for (const pid of pids) {
+    const p = products[pid];
+    if (!p || !isSneaker(p) || isDeactivated(p) || isKidsSneaker(p)) continue;
+    const bk = brandKeyOf(p.brand);
+    if (!bk) continue;
+    const at1 = units(hubRows.hub1?.[pid]) > 0, at2 = units(hubRows.hub2?.[pid]) > 0;
+    if (!at1 && !at2) continue;
+    const o = (by[bk] ||= { brand: String(p.brand).trim(), hub1: 0, hub2: 0, both: 0 });
+    if (at1 && at2) o.both++; else if (at1) o.hub1++; else o.hub2++;
+  }
+  const out = {};
+  for (const [bk, o] of Object.entries(by)) {
+    const of = o.hub1 + o.hub2 + o.both;
+    const hub = o.hub1 >= o.hub2 ? "hub1" : "hub2";
+    out[bk] = { brand: o.brand, hub, n: hub === "hub1" ? o.hub1 : o.hub2, of, hub1: o.hub1, hub2: o.hub2, both: o.both };
+  }
+  return out;
+}
+const qualifies = (pt) => !!pt && pt.n === pt.of && pt.of >= MIN_PATTERN;
+
+async function readRowsPaged(db, path, pageSize = 300) {
+  const out = {};
+  let last = null;
+  for (;;) {
+    let q = db.ref(path).orderByKey();
+    if (last) q = q.startAt(last);
+    // eslint-disable-next-line no-await-in-loop
+    const snap = await q.limitToFirst(pageSize + (last ? 1 : 0)).once("value");
+    const keys = [];
+    snap.forEach((c) => { keys.push(c.key); if (c.key !== last) out[c.key] = c.val(); });
+    const fresh = last ? keys.slice(1) : keys;
+    if (fresh.length < pageSize) break;
+    last = keys[keys.length - 1];
+  }
+  return out;
+}
+
+async function refreshSneakerPatterns({ db, nowMs }) {
+  const hubRows = { hub1: await readRowsPaged(db, "stock/hub1"), hub2: await readRowsPaged(db, "stock/hub2") };
+  const pids = [...new Set([...Object.keys(hubRows.hub1), ...Object.keys(hubRows.hub2)])];
+  const products = {};
+  const FIELDS = ["brand", "category", "productType", "categoryKey", "name", "sizes", "deactivated", "deactivatedAt"];
+  for (let i = 0; i < pids.length; i += 50) {
+    // eslint-disable-next-line no-await-in-loop
+    await Promise.all(pids.slice(i, i + 50).map(async (pid) => {
+      const vals = await Promise.all(FIELDS.map((f) => val(db, `products/${pid}/${f}`)));
+      if (vals.every((v) => v == null)) return;
+      products[pid] = Object.fromEntries(FIELDS.map((f, j) => [f, vals[j]]).filter(([, v]) => v != null));
+    }));
+  }
+  const patterns = buildSneakerPatterns({ hubRows, products });
+  await db.ref(`${PATTERNS}/sneakers`).set(patterns);
+  await db.ref(`${PATTERNS}/meta/sneakers`).set({ at: nowMs, brands: Object.keys(patterns).length, qualifying: Object.values(patterns).filter(qualifies).length });
+  return patterns;
+}
+
+module.exports = {
+  ROOT, INTAKE, PATTERNS, BLOCKED, ALTERNATE, MIN_PATTERN, FRESH_MS, INSTANT_REASON,
+  sizeKeyOf, brandKeyOf, isKidsSneaker, realSizes, isSneaker,
+  sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete,
+  decideIntake, confirmIntakeSize, IntakeError, writeHistory,
+  buildSneakerPatterns, qualifies, refreshSneakerPatterns,
+};
