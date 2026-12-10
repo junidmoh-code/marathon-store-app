@@ -105,20 +105,30 @@ async function syncOne(pid, pickIn = undefined) {
   const [after, pickNow] = await Promise.all([readProduct(pid), kid(`${PICKS}/${pid}`)]);
   // The approval as it is NOW: one withdrawn during the thumbnail never installs its photo.
   const d3 = decide(pid, after, pickNow, { at, by: BY });
-  const putBack = async () => { const cur = after.photoUrl || product.photoUrl; if (cur) await rebuildOriginal(pid, cur).catch(() => {}); };
+  // The thumbnail back to whatever photo is shown NOW (read fresh: a racing re-shoot's photo, not ours).
+  const putBack = async () => { const cur = (await kid(`products/${pid}/photoUrl`).catch(() => null)) || after.photoUrl || product.photoUrl; if (cur) await rebuildOriginal(pid, cur).catch(() => {}); };
   if (d3.action !== d.action || d3.url !== d.url || (after.photoUrl ?? null) !== (product.photoUrl ?? null)) { tally("raced"); await putBack(); return { ...d, raced: true }; }
-  // photoUrl itself moves INSIDE the transaction (only if it is still the photo decided on), so a re-shoot that
-  // lands a moment later is written after ours and wins; the other fields follow (none of them is photoUrl).
-  const tx = await db.ref(`products/${pid}/photoUrl`).transaction((cur) => (cur === (product.photoUrl ?? null) ? d.url : undefined), null, false);
-  if (!tx.committed) { tally("raced"); await putBack(); return { ...d, raced: true }; }
+  // ORDER: the side fields FIRST (original kept, history, marker, studio photo) — none of them changes what any
+  // screen shows while photoUrl is unchanged — then photoUrl LAST, inside a transaction that moves it only if it is
+  // still the photo decided on. So a failure can never leave photoUrl moved without its original recorded, and a
+  // re-shoot that lands a moment later is written after ours and wins.
   const { photoUrl: _moved, ...rest } = d.patch;
   try {
     await db.ref(`products/${pid}`).update(rest);
   } catch (e) {
     tally("write-failed");
-    log(`WRITE FAILED ${pid}: ${e?.message || e}`);
-    if (thumb?.ok && product.photoUrl) await rebuildOriginal(pid, product.photoUrl).catch(() => {});
+    log(`WRITE FAILED ${pid}: ${e?.message || e} — photo not switched, will retry`);
+    await putBack();
     return { ...d, failed: true };
+  }
+  const tx = await db.ref(`products/${pid}/photoUrl`).transaction((cur) => (cur === (product.photoUrl ?? null) ? d.url : undefined), null, false).catch((e) => ({ committed: false, error: e }));
+  if (!tx.committed) {
+    // Raced (or the write failed): take back the marker and our history entry; the kept original / studio photo stay
+    // (both are true facts), and the thumbnail goes back to the photo shown.
+    tally("raced");
+    await db.ref(`products/${pid}`).update({ photoSource: after.photoSource ?? null, [`photoHistory/${at}`]: null }).catch(() => {});
+    await putBack();
+    return { ...d, raced: true };
   }
   log(`${d.action.toUpperCase()} ${pid} (${d.reason}) thumb=${thumb?.ok ? "ok" : `no (${thumb?.reason || "?"})`}`);
   return { ...d, thumb: !!thumb?.ok };
