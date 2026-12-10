@@ -1462,8 +1462,9 @@ async function shipOrder(ctx, id, order) {
   // NO PART-SHIPPING (Junid, 20 Nov 2026; partialFulfil.mjs partShipBlockers): a pack that left a line behind with
   // nothing settled books no courier and fulfils nothing. Re-read at the exact paths, as the hold above: a decision
   // written a moment ago (Jamie's 24 h rule settling the line) must count, and so must a pack this pass did not see.
-  const [freshLines, freshPacked] = await Promise.all([db.ref(`${ONLINE_ORDERS_PATH}/${id}/lines`).get(), db.ref(`${ONLINE_ORDERS_PATH}/${id}/packedLines`).get()]);
-  const partBlockers = partShipBlockers(id, { ...order, lines: freshLines.val() ?? order.lines, packedLines: freshPacked.val() ?? order.packedLines });
+  // Jamie's records too (THE REST SHIPS, 10 Dec 2026): a refund / credit the customer chose a moment ago counts.
+  const [freshLines, freshPacked, freshJamie] = await Promise.all([db.ref(`${ONLINE_ORDERS_PATH}/${id}/lines`).get(), db.ref(`${ONLINE_ORDERS_PATH}/${id}/packedLines`).get(), db.ref(`${ONLINE_ORDERS_PATH}/${id}/jimmyStatus`).get()]);
+  const partBlockers = partShipBlockers(id, { ...order, lines: freshLines.val() ?? order.lines, packedLines: freshPacked.val() ?? order.packedLines, jimmyStatus: freshJamie?.val?.() ?? order.jimmyStatus });
   if (partBlockers.length) {
     const why = partShipReason(partBlockers);
     await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).update({
