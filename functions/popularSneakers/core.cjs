@@ -23,7 +23,9 @@ function weekDates(nowMs) {
 function rankSneakers(events, limit = KEEP) {
   const counts = new Map();
   for (const e of events) {
-    if (!e || e.action !== "placed" || e.productType !== "sneaker" || !e.productId) continue;
+    // Category too: "sneaker" is the order lane's fallback type, so a perfume
+    // can carry it.
+    if (!e || e.action !== "placed" || e.productType !== "sneaker" || e.productCategory !== "Footwear" || !e.productId) continue;
     counts.set(e.productId, (counts.get(e.productId) || 0) + 1);
   }
   return [...counts]

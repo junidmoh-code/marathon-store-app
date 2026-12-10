@@ -3,7 +3,7 @@ const assert = require("node:assert");
 const { compactDay } = require("../insightsRollup/rollupCodec.cjs");
 const { POPULAR_PATH, weekDates, rankSneakers, buildPopular } = require("../popularSneakers/core.cjs");
 
-const placed = (productId, extra = {}) => ({ action: "placed", productType: "sneaker", productId, productName: productId, timestamp: "2026-12-08T08:00:00.000Z", ...extra });
+const placed = (productId, extra = {}) => ({ action: "placed", productType: "sneaker", productCategory: "Footwear", productId, productName: productId, timestamp: "2026-12-08T08:00:00.000Z", ...extra });
 
 function fakeDb(data) {
   const reads = [], writes = [];
@@ -21,7 +21,7 @@ test("the week is the seven SA days before today", () => {
 
 test("only placed sneaker lines count, most ordered first", () => {
   const events = [placed("b"), placed("a"), placed("b"),
-    placed("c", { productType: "clothing" }), placed("d", { action: "ready" }), placed("")];
+    placed("c", { productType: "clothing" }), placed("d", { action: "ready" }), placed(""), placed("perfume", { productCategory: "Perfume" })];
   assert.deepStrictEqual(rankSneakers(events), [{ id: "b", n: 2 }, { id: "a", n: 1 }]);
   assert.strictEqual(rankSneakers(events, 1).length, 1);
 });
