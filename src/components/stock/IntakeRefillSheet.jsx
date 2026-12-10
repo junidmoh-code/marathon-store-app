@@ -11,6 +11,11 @@
 // refuses outright (no access, product gone) does a "Leave it for Junid"
 // appear, so a phone can never be locked behind a sheet it cannot finish.
 //
+// CLOTHING (Junid 22:22 §2 + 22:29 §4): where the shop is not certain the
+// sheet first asks "Which store does this product belong to?" — Marathon or
+// Trophy, a second tap to confirm — then the shop's refill and the Concrete
+// side's (Pine follows Trophy, Concrete follows Marathon), size by size.
+//
 // READS: the newest 20 intake records by key (pids are "p" + server ms, so
 // key order is time order) — never the whole node — filtered to this device.
 import { useEffect, useMemo, useState } from "react";
@@ -22,7 +27,8 @@ import { serverNowMs } from "../../utils/serverTime";
 
 export const INTAKE_ROOT = "settings/autosolve/intake";
 const WATCH = 20;
-const HUB_NAME = { hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3" };
+const HUB_NAME = { hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3", "marathon-pe": "Marathon PE", trophy: "Trophy", concrete: "Concrete", "marathon-pine": "Pine" };
+const SHOPS = [{ id: "marathon-pe", label: "Marathon", side: "Concrete" }, { id: "trophy", label: "Trophy", side: "Pine" }];
 const rank = (s) => { const n = Number.parseFloat(String(s).replace("_", ".")); return Number.isFinite(n) ? n : 999; };
 
 /** The steps still to show for a record: [{ id, loc, title, lines: [{key,size,qty,done}] }], empty steps dropped. */
@@ -42,7 +48,9 @@ export function sheetSteps(rec) {
 const stepDone = (st) => st.lines.every((l) => l.done && !l.done.claiming);
 /** Is this record this device's, and still waiting? */
 export function mineAndPending(rec, { deviceId, uid }) {
-  if (!rec || rec.kind !== "sneaker" || rec.status !== "pending" || rec.left) return false;
+  if (!rec || rec.left) return false;
+  const waiting = (rec.kind === "sneaker" && rec.status === "pending") || (rec.kind === "clothing" && (rec.status === "pending" || rec.status === "ask"));
+  if (!waiting) return false;
   if (rec.by?.deviceId) return !!deviceId && rec.by.deviceId === deviceId;
   return !!uid && rec.by?.uid === uid;
 }
@@ -52,6 +60,8 @@ export default function IntakeRefillSheet() {
   const [busy, setBusy] = useState(null);
   const [err, setErr] = useState(null);
   const [stuck, setStuck] = useState(false);
+  const [armed, setArmed] = useState(null);     // the shop tapped once, waiting for its confirm tap
+  const [quiet, setQuiet] = useState(0);        // taps answered "already" while the size stays open
   const [uid, setUid] = useState(auth.currentUser?.uid || null);
   useEffect(() => auth.onAuthStateChanged((u) => setUid(u?.uid || null)), []);
   useEffect(() => {
@@ -66,14 +76,34 @@ export default function IntakeRefillSheet() {
   if (!pending.length) return null;
   const [pid, rec] = pending[0];
   const steps = sheetSteps(rec);
-  const current = steps.find((st) => !stepDone(st)) || null;
-  if (!current) return null;   // the server closes the record a moment later
+  const current = rec.status === "ask" ? null : steps.find((st) => !stepDone(st)) || null;
+  if (rec.status !== "ask" && !current) return null;   // the server closes the record a moment later
+
+  // CLOTHING WITH NO CERTAIN PATTERN: "Which store does this product belong
+  // to?" — Marathon or Trophy, a second tap to confirm (Junid 22:29 §4), so a
+  // stray touch can never send a product to the wrong shop.
+  const choose = async (shop) => {
+    if (busy) return;
+    if (armed !== shop) { setArmed(shop); return; }
+    setBusy(shop); setErr(null);
+    try {
+      await httpsCallable(functions, "intakeAutoSolveChoose", { timeout: 30000 })({ pid, shop });
+      setArmed(null);
+    } catch (e) {
+      setErr(e?.message || "Couldn't save — tap again.");
+      if (/permission-denied|failed-precondition|not-found/.test(String(e?.code || ""))) setStuck(true);
+    }
+    setBusy(null);
+  };
 
   const confirm = async (line) => {
     if (busy) return;
     setBusy(line.key); setErr(null);
     try {
-      await httpsCallable(functions, "intakeAutoSolveConfirm", { timeout: 30000 })({ pid, step: current.id, key: line.key });
+      const res = await httpsCallable(functions, "intakeAutoSolveConfirm", { timeout: 30000 })({ pid, step: current.id, key: line.key });
+      // "Already" while the size still shows open twice running: someone else
+      // holds it — offer the way out rather than a dead button.
+      if (res?.data?.already) { setQuiet((n) => n + 1); if (quiet >= 1) setStuck(true); } else setQuiet(0);
     } catch (e) {
       const code = String(e?.code || "");
       setErr(e?.message || "Couldn't confirm — tap again.");
@@ -86,8 +116,48 @@ export default function IntakeRefillSheet() {
     setStuck(false); setErr(null);
   };
 
+  const shell = (children) => (
+    <div data-intake-sheet style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+      <div style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
+        <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
+          {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+  const leaveButton = stuck ? (
+    <button onClick={leave} style={{ width: "100%", minHeight: 48, borderRadius: 12, border: "2px solid #ff6b6b", background: "transparent", color: "#ff6b6b", fontSize: 16, fontWeight: 900, marginTop: 6 }}>
+      Can't finish — leave it for Junid
+    </button>
+  ) : null;
+  if (rec.status === "ask") {
+    return shell(
+      <div style={{ padding: "16px 18px", flex: 1, overflowY: "auto" }}>
+        <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{rec.name}</div>
+        <div data-step-title style={{ fontSize: 28, lineHeight: 1.15, marginTop: 4 }}>Which store does this product belong to?</div>
+        <div style={{ fontSize: 13, color: "rgba(255,255,255,.6)", marginTop: 6 }}>Not sure? Screenshot this and ask Junid, then tap the answer.</div>
+        <div style={{ display: "flex", gap: 12, marginTop: 18 }}>
+          {SHOPS.map((sh) => {
+            const on = armed === sh.id;
+            return (
+              <button key={sh.id} data-shop={sh.id} disabled={!!busy} onClick={() => choose(sh.id)}
+                style={{ flex: 1, minHeight: 120, borderRadius: 18, border: on ? "3px solid #fff" : "2px solid rgba(255,255,255,.15)", background: on ? (sh.id === "trophy" ? "#a855f7" : "#3b82f6") : "rgba(255,255,255,.07)", color: "#fff", fontSize: 24, fontWeight: 900 }}>
+                {busy === sh.id ? "…" : on ? `Tap again: ${sh.label}` : sh.label}
+                <div style={{ fontSize: 13, fontWeight: 700, opacity: 0.8, marginTop: 6 }}>then {sh.side}</div>
+              </button>
+            );
+          })}
+        </div>
+        {err ? <div style={{ color: "#ff6b6b", fontSize: 14, margin: "10px 4px" }}>{err}</div> : null}
+        {leaveButton}
+      </div>,
+    );
+  }
+
   const stepNo = steps.indexOf(current) + 1;
   const units = current.lines.reduce((t, l) => t + l.qty, 0);
+  const unitWord = rec.kind === "clothing" ? (units === 1 ? "piece" : "pieces") : (units === 1 ? "pair" : "pairs");
   return (
     <div data-intake-sheet style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
       <div style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
@@ -99,8 +169,8 @@ export default function IntakeRefillSheet() {
         </div>
         <div style={{ padding: "14px 18px 6px" }}>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{rec.name}</div>
-          <div data-step-title style={{ fontSize: 30, lineHeight: 1.1, marginTop: 4, color: current.loc === "hub3" ? "#ffb020" : "#3ddc84" }}>{current.title}</div>
-          <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 6 }}>{rec.reason} · {units} pair{units === 1 ? "" : "s"} · confirm each size</div>
+          <div data-step-title style={{ fontSize: 30, lineHeight: 1.1, marginTop: 4, color: stepNo === 2 ? "#ffb020" : "#3ddc84" }}>{current.title}</div>
+          <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 6 }}>{rec.reason} · {units} {unitWord} · confirm each size</div>
         </div>
         <div style={{ flex: 1, overflowY: "auto", padding: "6px 14px 14px" }}>
           {current.lines.map((l) => {
@@ -129,11 +199,7 @@ export default function IntakeRefillSheet() {
             );
           })}
           {err ? <div style={{ color: "#ff6b6b", fontSize: 14, margin: "6px 4px" }}>{err}</div> : null}
-          {stuck ? (
-            <button onClick={leave} style={{ width: "100%", minHeight: 48, borderRadius: 12, border: "2px solid #ff6b6b", background: "transparent", color: "#ff6b6b", fontSize: 16, fontWeight: 900, marginTop: 6 }}>
-              Can't finish — leave it for Junid
-            </button>
-          ) : null}
+          {leaveButton}
         </div>
       </div>
     </div>

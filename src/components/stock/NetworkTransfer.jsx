@@ -386,19 +386,24 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
   };
   // S66: undo an AUTO-SOLVE at intake. Cancels exactly the requests it raised
   // (each stands down once Central has started on it — "Undo works until the
-  // stock is sent"), takes back Hub 3's untouched seeds and seat, and stops
-  // that brand auto-solving: settings/autosolve/blocked/sneakers/{brandKey}.
+  // stock is sent"), takes back the untouched seeds it wrote (and Hub 3's
+  // seat), and stops that pattern auto-solving (the row's blockPath).
   const undoAutosolve = async (u) => {
     if (!canAct || undoInFlight.current.has(u.key)) return;
     undoInFlight.current.add(u.key);
     setRow(u.key, { busy: true, err: null });
     try {
-      const seedPaths = (u.seedPaths || []).filter((p) => new RegExp(`^stock/hub3/${u.pid}/[^/]+$`).test(String(p)));
+      // Only this product's cells at the locations an auto-solve seeds.
+      const seedPaths = (u.seedPaths || []).filter((p) => {
+        const m = /^stock\/(hub3|hub2|marathon-pe|trophy|concrete|marathon-pine)\/([^/]+)\/[^/]+$/.exec(String(p));
+        return !!m && m[2] === u.pid;
+      });
       const r = await undoSneakerRequest({ requestIds: u.requestIds || [], seedPaths, seat: u.seat || null });
       // "Nothing to undo" (every size had nothing free) still blocks the brand.
       if (!r.ok && (u.requestIds || []).length) { setRow(u.key, { busy: false, err: r.msg }); return; }
-      if (u.brandKey && /^[^.#$[\]/]{1,80}$/.test(u.brandKey)) {
-        await update(ref(database), { [`settings/autosolve/blocked/sneakers/${u.brandKey}`]: { at: serverNowMs(), by: auth.currentUser?.uid || null, pid: u.pid } }).catch(() => {});
+      // Stop that pattern auto-solving (Junid: "until its history is clean again").
+      if (typeof u.blockPath === "string" && /^settings\/autosolve\/blocked\/(sneakers|clothing)\/[^.#$[\]/]{1,120}$/.test(u.blockPath)) {
+        await update(ref(database), { [u.blockPath]: { at: serverNowMs(), by: auth.currentUser?.uid || null, pid: u.pid } }).catch(() => {});
       }
       setRow(u.key, { busy: false, err: null });
       await finishUndo(u);

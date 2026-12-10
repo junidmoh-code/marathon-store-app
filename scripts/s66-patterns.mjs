@@ -15,4 +15,8 @@ const rows = Object.entries(p).sort((a, b) => b[1].of - a[1].of);
 const q = rows.filter(([, v]) => ia.qualifies(v));
 console.log(`${rows.length} adult sneaker brands placed at Hub 1/Hub 2; ${q.length} qualify (100% at one hub, ≥${ia.MIN_PATTERN})${dry ? " [dry]" : " — written"}`);
 for (const [k, v] of q) console.log(`  ${v.brand} → ${v.hub} ${v.n}/${v.of}`);
+const c = await ia.refreshClothingPatterns({ db: dbw, nowMs: Date.now() });
+const cq = Object.values(c).filter(ia.qualifies).sort((a, b) => b.of - a.of);
+console.log(`clothing: ${Object.keys(c).length} brand+category patterns at Marathon PE/Trophy; ${cq.length} qualify (${cq.filter((v) => v.shop === "marathon-pe").length} Marathon PE, ${cq.filter((v) => v.shop === "trophy").length} Trophy)`);
+for (const v of cq.slice(0, 30)) console.log(`  ${v.brand} ${v.categoryKey} → ${v.shop} ${v.n}/${v.of}`);
 process.exit(0);

@@ -47,3 +47,25 @@ test("clearForTransfer: judged from the ledger; size by size; never another hub 
   assert.equal(rr("r8b").status, "open");   // another destination
   assert.equal(rr("r8p").status, "open");   // being picked
 });
+
+test("in transit: the request is only COVERED (stays open, lock kept); a replayed call credits nothing twice", async () => {
+  const db = makeFakeDb({
+    users: { u1: { stockRole: "warehouse" } },
+    transfers: { T2: { to: "hub2" } },
+    stock_movements: { "T2:p2:M": { type: "transfer_out", from: "central", to: "in_transit", productId: "p2", size: "M", qty: 2, appliedAt: "2026-12-11T05:00:00.000Z" } },
+    refill_requests: {
+      a: { productId: "p2", size: "M", qty: 2, requestingLocation: "hub2", status: "open", createdAt: "2026-12-10T08:00:00Z", requestSource: "scan", createdFrom: { engine: true } },
+      late: { productId: "p2", size: "M", qty: 1, requestingLocation: "hub2", status: "open", createdAt: "2026-12-11T05:30:00Z" },
+    },
+    refill_engine: { open: { hub2: { p2: { M: { qty: 2, refillId: "a" } } } } },
+  });
+  const call = () => mtc.clearForTransfer({ db, uid: "u1", nowIso: NOW, data: { transferId: "T2", to: "hub2", lines: [{ productId: "p2", size: "M" }] } });
+  const r = await call();
+  assert.equal(r.covered, 2);
+  const a = readAt(db.state.root, "refill_requests/a");
+  assert.equal(a.status, "open"); assert.equal(a.transferCover.T2, 2);
+  assert.equal(readAt(db.state.root, "refill_engine/open/hub2/p2/M/qty"), 2);   // lock untouched
+  assert.equal(readAt(db.state.root, "refill_requests/late").transferCover, undefined);   // raised after the move
+  await call();
+  assert.equal(readAt(db.state.root, "refill_requests/a").transferCover.T2, 2);   // not credited twice
+});

@@ -109,6 +109,69 @@ test("confirm: one size per tap, Hub 1 before Hub 3, capped at what is free, rai
   assert.equal(fin.status, "done");
   assert.ok(fin.historyKey);
   const hist = readAt(db.state.root, `settings/missingProductsSolved/${fin.historyKey}`);
-  assert.equal(hist.kind, "autosolve"); assert.match(hist.msg, /Timberland to Hub 1, 43 of 43/);
+  assert.equal(hist.kind, "autosolve"); assert.match(hist.msg, /Timberland to Hub 1, 43 of 43/); assert.equal(hist.blockPath, "settings/autosolve/blocked/sneakers/timberland");
   if (readAt(db.state.root, "refill_engine/seats/hub3/p1")) assert.ok(readAt(db.state.root, "stock/hub3/p1/6"));
+});
+
+// ── CLOTHING ─────────────────────────────────────────────────────────────────
+const tee = (extra = {}) => ({ name: "Boss tee white", brand: "Boss", category: "Clothing", productType: "clothing", categoryKey: "t-shirts", sizes: ["S", "M", "L", "XL", "XXL"], createdBy: { uid: "u1", deviceId: "d1", at: NOW - 1000 }, ...extra });
+const pol = (n) => ({ target: n, minQty: 1 });
+const clothingWorld = (extra = {}) => makeFakeDb({
+  users: { u1: { permissions: ["product_admin"] } },
+  config: { refillEngine: { enabled: true, ruleBasedTargets: true, categoryPolicy: { "t-shirts": { perSize: true, "marathon-pe": pol(2), trophy: pol(2), concrete: pol(2), "marathon-pine": pol(2), hub2: pol(3) } } } },
+  settings: { autosolve: { patterns: { clothing: { "boss__t-shirts": { shop: "marathon-pe", n: 155, of: 155 } } } } },
+  ...extra,
+});
+
+test("clothing decision: 100% one shop with ≥5 → auto; split / new / undone → staff choose", () => {
+  assert.equal(ia.clothingDecision({ product: tee(), pattern: { shop: "marathon-pe", n: 155, of: 155 } }).shop, "marathon-pe");
+  assert.equal(ia.clothingDecision({ product: tee(), pattern: { shop: "marathon-pe", n: 9, of: 10 } }).auto, false);
+  assert.equal(ia.clothingDecision({ product: tee(), pattern: null }).auto, false);
+  assert.equal(ia.clothingDecision({ product: tee(), pattern: { shop: "trophy", n: 9, of: 9 }, blocked: { at: 1 } }).auto, false);
+  assert.equal(ia.SIDE_OF.trophy, "marathon-pine"); assert.equal(ia.SIDE_OF["marathon-pe"], "concrete");
+});
+
+test("clothing: 20 pieces → the shop's policy, then Concrete's, the rest stays for Hub 2", async () => {
+  const p = tee();
+  const db = clothingWorld({ products: { c1: p }, stock: { central: { c1: cells({ S: 4, M: 4, L: 4, XL: 4, XXL: 4 }) } } });
+  const r = await ia.decideIntake({ db, pid: "c1", product: p, nowMs: NOW });
+  assert.equal(r.decided, "pending"); assert.equal(r.side, "concrete");
+  const rec = readAt(db.state.root, "settings/autosolve/intake/c1");
+  const tot = (s) => Object.values(rec.steps[s].lines).reduce((t, l) => t + l.qty, 0);
+  assert.equal(rec.steps.s1.loc, "marathon-pe"); assert.equal(rec.steps.s2.loc, "concrete");
+  assert.equal(tot("s1"), 10); assert.equal(tot("s2"), 10);   // 2 per size each, 20 − 20 = 0 left
+});
+
+test("clothing short: split evenly between the shop and the Concrete side; one side's worth goes whole, alternating", async () => {
+  const p = tee();
+  const db = clothingWorld({ products: { c2: p, c3: p }, stock: { central: { c2: cells({ S: 2, M: 2, L: 2, XL: 2, XXL: 2 }), c3: cells({ S: 1, M: 1, L: 1, XL: 1, XXL: 1 }) } } });
+  await ia.decideIntake({ db, pid: "c2", product: p, nowMs: NOW });
+  const a = readAt(db.state.root, "settings/autosolve/intake/c2");
+  const tot = (rec, s) => Object.values(rec.steps[s].lines || {}).reduce((t, l) => t + l.qty, 0);
+  // 10 pieces, 10 + 10 wanted: covers exactly one side → whole to one side
+  assert.equal(a.mode, "whole"); assert.equal(tot(a, "s1") + tot(a, "s2"), 10);
+  await ia.decideIntake({ db, pid: "c3", product: p, nowMs: NOW });
+  const b = readAt(db.state.root, "settings/autosolve/intake/c3");
+  assert.notEqual(tot(a, "s1") > 0, tot(b, "s1") > 0);   // the next one goes to the other side
+});
+
+test("clothing ask → two-tap answer → plan; confirm writes the first-batch shape with seeds", async () => {
+  const p = tee({ brand: "Zara" });
+  const db = clothingWorld({ products: { c4: p }, stock: { central: { c4: cells({ S: 4, M: 4, L: 4, XL: 4, XXL: 4 }) } } });
+  assert.equal((await ia.decideIntake({ db, pid: "c4", product: p, nowMs: NOW })).decided, "ask");
+  const ch = await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "c4", shop: "trophy" }, nowMs: NOW });
+  assert.equal(ch.side, "marathon-pine");
+  assert.equal(readAt(db.state.root, "settings/autosolve/answers/clothing/c4").shop, "trophy");
+  const rec = readAt(db.state.root, "settings/autosolve/intake/c4");
+  assert.equal(rec.status, "pending"); assert.match(rec.reason, /staff chose Trophy/);
+  const r = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c4", step: "s1", key: "M" }, nowMs: NOW, newId });
+  const rq = readAt(db.state.root, `refill_requests/${r.requestId}`);
+  assert.equal(rq.requestingLocation, "trophy"); assert.equal(rq.createdFrom.firstBatch, true); assert.equal(rq.createdFrom.hub, "hub2");
+  assert.equal(rq.createdFrom.via, "missing_products_solve"); assert.equal(rq.requestSource, "solve");
+  assert.ok(readAt(db.state.root, "stock/hub2/c4/M")); assert.ok(readAt(db.state.root, "stock/trophy/c4/S"));
+  for (const k of Object.keys(rec.steps.s1.lines)) await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c4", step: "s1", key: k }, nowMs: NOW, newId });
+  const k2 = Object.keys(rec.steps.s2.lines)[0];
+  const r2 = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c4", step: "s2", key: k2 }, nowMs: NOW, newId });
+  const rq2 = readAt(db.state.root, `refill_requests/${r2.requestId}`);
+  assert.equal(rq2.requestingLocation, "marathon-pine"); assert.equal(rq2.createdFrom.direct, true); assert.equal(rq2.createdFrom.hub ?? null, null);
 });

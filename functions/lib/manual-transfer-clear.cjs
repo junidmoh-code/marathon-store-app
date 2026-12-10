@@ -13,7 +13,20 @@
 // a transfer_out FROM Central, and land at the destination (directly, or via
 // in_transit with the transfer doc naming it). Its qty is what is credited.
 //
-// HOW A REQUEST IS CLEARED — as FULFILLED, never cancelled. The scan reads a
+// IN TRANSIT (Sonnet architect review, PR #1172): almost every Central send is
+// a transit send — the stock sits at in_transit until someone receives it, and
+// the engine does not count a transfer doc as inbound. Closing the request then
+// would release its lock and the next scan would raise it again (the zombie
+// shape, #234). So a transit move only COVERS the request: it stays open (lock
+// kept, nothing re-raised), `transferCover/{transferId}` records the units, and
+// Source hides what is covered. When the box is received the destination holds
+// the stock and the scan retires the request as it does for any arrival.
+//
+// ONCE PER MOVEMENT: refill_engine/manualClear/{movementId} (server-only) is
+// claimed first, so a retried send or a replayed call never credits a movement
+// twice, and only requests raised BEFORE the movement are touched.
+//
+// HOW A DIRECT MOVE CLEARS A REQUEST — as FULFILLED, never cancelled. The scan reads a
 // cancelled request as a person's refusal (rejectStreak → refusal write-off),
 // and a hand move is the opposite: the stock went. fulfilledBy carries
 // { manualTransfer: true, transferId, movementId, qty }. Oldest request first;
@@ -27,6 +40,13 @@ const ILLEGAL = /[.#$[\]/\s]/g;
 const sizeKeyOf = (s) => (s == null || s === "" || s === "Free Size" ? "_" : String(s).replace(ILLEGAL, "_"));
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const KEY_OK = /^[-A-Za-z0-9_]{1,80}$/;
+
+/** Units of a request already covered by transit moves (transferCover map). */
+function coveredQty(r) {
+  const tc = r?.transferCover;
+  if (!tc || typeof tc !== "object") return 0;
+  return Object.values(tc).reduce((t, v) => t + Math.max(num(v), 0), 0);
+}
 
 class ClearError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 
@@ -72,23 +92,37 @@ async function clearForTransfer({ db, uid, data, nowIso }) {
     }
     const moved = num(mv.qty);
     if (moved <= 0) continue;
+    const transit = mv.to === IN_TRANSIT;
+    const mvMs = Date.parse(mv.appliedAt || mv.ts || "") || Number(mv.appliedAt || mv.ts) || 0;
+    // eslint-disable-next-line no-await-in-loop
+    const guard = await db.ref(`refill_engine/manualClear/${mvId}`).transaction((cur) => (cur ? undefined : { at: nowIso, by: uid, qty: moved, dest }));
+    if (!guard.committed) continue;   // this movement was already credited
     // Indexed per-product read (refill_requests .indexOn productId).
     // eslint-disable-next-line no-await-in-loop
     const snap = await db.ref("refill_requests").orderByChild("productId").equalTo(pid).once("value");
     const reqs = Object.entries(snap.val() || {}).map(([id, r]) => ({ id, ...r }))
-      .filter((r) => r.requestingLocation === dest && sizeKeyOf(r.size) === key);
+      .filter((r) => r.requestingLocation === dest && sizeKeyOf(r.size) === key)
+      // raised before the move (a request raised after it is new demand)
+      .filter((r) => !mvMs || !(Date.parse(r.createdAt || "") > mvMs))
+      // what an earlier transit move already covers is not open work
+      .map((r) => ({ ...r, qty: Math.max(num(r.qty) - coveredQty(r), 0) }));
     for (const step of planClear(reqs, moved)) {
       // eslint-disable-next-line no-await-in-loop
       const res = await db.ref(`refill_requests/${step.id}`).transaction((cur) => {
         if (cur == null) return null;
         if (cur.status !== "open" || cur.picking || num(cur.sentQty) > 0 || cur.fulfilledBy) return undefined;
+        if (transit) {
+          const tc = cur.transferCover && typeof cur.transferCover === "object" ? cur.transferCover : {};
+          return { ...cur, transferCover: { ...tc, [transferId]: num(tc[transferId]) + step.qty } };
+        }
         if (step.op === "fulfil") {
           return { ...cur, status: "fulfilled", resolvedAt: nowIso, resolvedBy: uid,
             fulfilledBy: { manualTransfer: true, transferId, movementId: mvId, qty: step.qty } };
         }
-        return { ...cur, qty: step.to, loweredByManualTransfer: { transferId, movementId: mvId, qty: step.qty, from: num(cur.qty), at: nowIso } };
+        return { ...cur, qty: Math.max(num(cur.qty) - step.qty, 1), loweredByManualTransfer: { transferId, movementId: mvId, qty: step.qty, from: num(cur.qty), at: nowIso } };
       });
       const after = res.snapshot.val();
+      if (transit) { if (res.committed) out.covered = (out.covered || 0) + step.qty; continue; }
       if (res.committed && after?.status === "fulfilled") out.cleared++;
       else if (res.committed && step.op === "lower") {
         out.lowered++;
@@ -98,7 +132,7 @@ async function clearForTransfer({ db, uid, data, nowIso }) {
           // eslint-disable-next-line no-await-in-loop
           await db.ref(`refill_engine/open/${dest}/${pid}/${key}`).transaction((lock) => {
             if (lock == null) return null;   // cold pass (guarded-txn.cjs) — the server then hands the real lock
-            return lock.refillId === step.id ? { ...lock, qty: step.to } : undefined;
+            return lock.refillId === step.id ? { ...lock, qty: num(after.qty) } : undefined;
           });
         }
       }
@@ -108,4 +142,4 @@ async function clearForTransfer({ db, uid, data, nowIso }) {
   return out;
 }
 
-module.exports = { planClear, clearForTransfer, ClearError, sizeKeyOf };
+module.exports = { planClear, clearForTransfer, ClearError, sizeKeyOf, coveredQty };

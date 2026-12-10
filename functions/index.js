@@ -865,7 +865,7 @@ exports.seatDivisionSolve = onCall(
 // A new sneaker saved into Central is decided (Hub 1 / Hub 2 / Missing
 // Products) and planned here; the saving device's pop-up then raises it one
 // size per tap through intakeAutoSolveConfirm. The trigger raises nothing.
-//   firebase deploy --only functions:intakeAutoSolve,functions:intakeAutoSolveConfirm,functions:intakeAutoSolvePatterns
+//   firebase deploy --only functions:intakeAutoSolve,functions:intakeAutoSolveConfirm,functions:intakeAutoSolveChoose,functions:intakeAutoSolvePatterns
 exports.intakeAutoSolve = onValueCreated(
   {
     ref:            "/products/{pid}",
@@ -905,14 +905,31 @@ exports.intakeAutoSolveConfirm = onCall(
   },
 );
 
+// Clothing with no certain pattern: staff tap Marathon or Trophy (twice).
+exports.intakeAutoSolveChoose = onCall(
+  { region: "europe-west1", timeoutSeconds: 30, memory: "256MiB" },
+  async (request) => {
+    const { chooseClothingShop, IntakeError } = require("./lib/intake-autosolve.cjs");
+    const provider = request.auth?.token?.firebase?.sign_in_provider;
+    if (!request.auth?.uid || provider === "anonymous") throw new HttpsError("unauthenticated", "Sign in first.");
+    try {
+      return await chooseClothingShop({ db: admin.database(), uid: request.auth.uid, isSuper: isSuperAdminToken(request.auth.token), data: request.data, nowMs: Date.now() });
+    } catch (e) {
+      if (e instanceof IntakeError) throw new HttpsError(e.code, e.message);
+      throw e;
+    }
+  },
+);
+
 // The brand patterns the trigger reads, rebuilt at 05:30 SA from the two
 // Marathon hubs' stock (paged) — and on demand by Junid (super admin).
 exports.intakeAutoSolvePatterns = onSchedule(
   { schedule: "30 5 * * *", timeZone: "Africa/Johannesburg", region: "europe-west1", timeoutSeconds: 300, memory: "512MiB" },
   async () => {
-    const { refreshSneakerPatterns, qualifies } = require("./lib/intake-autosolve.cjs");
+    const { refreshSneakerPatterns, refreshClothingPatterns, qualifies } = require("./lib/intake-autosolve.cjs");
     const p = await refreshSneakerPatterns({ db: admin.database(), nowMs: Date.now() });
-    console.log(`intakeAutoSolvePatterns: ${Object.keys(p).length} brands, ${Object.values(p).filter(qualifies).length} qualify`);
+    const c = await refreshClothingPatterns({ db: admin.database(), nowMs: Date.now() });
+    console.log(`intakeAutoSolvePatterns: sneakers ${Object.keys(p).length} brands, ${Object.values(p).filter(qualifies).length} qualify; clothing ${Object.keys(c).length} patterns, ${Object.values(c).filter(qualifies).length} qualify`);
   }
 );
 
