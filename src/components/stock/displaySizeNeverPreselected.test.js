@@ -119,11 +119,13 @@ describe("nothing else invents a size", () => {
 // of the change, which is exactly what a source pin is for.
 // (Spec-conformance review.)
 describe("the one-request guard cannot silently outgrow the feed it reads", () => {
-  it("nothing on the ordering screen mints a display-pair pull", () => {
-    // The flag the cross-store branch keys on. `addToCart`/quickAdd must never
-    // set it true again without the guard learning to refuse an unreadable
-    // store the way UnregisteredDisplaysTab's canRequest does.
+  it("the one pull minter names only the ordering shop's own wall", () => {
+    // Display pair selling (Junid, 10 Dec 2026) re-attached a minter. It must
+    // stay on effectiveShop's wall, the store the /orders feed covers, so the
+    // guard keeps seeing every wall it fences.
     expect(APP).not.toMatch(/displayPairRequest:\s*true/);
+    expect(APP).toContain("agedDisplayPair(displaySlotsLive, { store: effectiveShop,");
+    expect(APP).toContain("displayPullLine(pr.product, pr.size, pr.store)");
   });
 
   it("the order screen's shop IS the feed's shop — the reason the guard can see", () => {

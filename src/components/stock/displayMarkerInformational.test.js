@@ -236,7 +236,12 @@ describe("PART 2 — no size grid has a display-shaped branch left", () => {
         // of those sentences names the Display Partner request the tap must
         // NOT be confused with. Burning the explanation is not the goal.
         const handler = body.slice(i, j).split("\n")
-          .filter((l) => !/^\s*\/\//.test(l)).join("\n");
+          .filter((l) => !/^\s*\/\//.test(l))
+          // The ONE sanctioned display branch: the 14-day display-sell prompt
+          // (Junid, 10 Dec 2026). Aged walls only — the marker itself still
+          // gates nothing. Pinned separately in displaySellWiring.test.js.
+          .filter((l) => !/askAgedDisplay\(|onAgedDisplay\?\.\(/.test(l))
+          .join("\n");
         expect(handler.length, `${name}'s onClick slice came back empty`).toBeGreaterThan(40);
         expect(handler, `a display term is back in ${name}'s tap handler: ${handler}`)
           .not.toMatch(/isplay|dInfo|dispInfo/);
@@ -266,6 +271,9 @@ describe("PART 2 — no size grid has a display-shaped branch left", () => {
   // the comments where the divert is explained are the record of why it went,
   // and burning them would delete the explanation with the feature.
   const CODE = APP.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
+  // The 14-day display-sell prompt (Junid, 10 Dec 2026) is a separate,
+  // aged-only prompt in components/assistant/DisplaySell.jsx; the old
+  // last-unit divert stays deleted.
   it("neither divert panel exists any more", () => {
     expect(CODE).not.toContain("Request display pair");
     expect(CODE).not.toContain("— on display");
