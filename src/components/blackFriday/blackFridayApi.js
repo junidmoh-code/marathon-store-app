@@ -5,6 +5,7 @@ import { httpsCallable } from "firebase/functions";
 import { ref, get, query, orderByKey, limitToFirst } from "firebase/database";
 import { functions, auth, app, database } from "../../firebase";
 import { totalUnits } from "./stockTotal";
+import { createPhotoStore } from "./photoStore";
 import { streamCallable } from "../newArrivals/studioStream";
 import { photoStagesApi } from "../../utils/photoStagesApi";
 import { styleField } from "../../utils/genLook";
@@ -23,7 +24,17 @@ const stockLocs = () => (locsP ||= get(query(ref(database, "locations"), orderBy
 const val = async (path) => (await get(ref(database, path))).val();
 
 const THUMB_HOST = "firebasestorage.googleapis.com";
+const thumbFn = () => `https://europe-west1-${app.options.projectId}.cloudfunctions.net/bfThumb`;
+// The opened photos, downloaded ahead and kept on the phone (photoStore.js). One for the whole app.
+const photos = createPhotoStore({
+  resolve: async (url, signal) => {
+    const res = await fetch(`${thumbFn()}?w=1280&json=1&u=${encodeURIComponent(url)}`, { signal });
+    if (!res.ok) throw new Error(`photo ${res.status}`);
+    return (await res.json()).url;
+  },
+});
 export const blackFridayApi = {
+  photos,
   // The Concrete plates' readiness for the house-style chooser (LookAsk).
   plateStatus: concretePlateStatus,
   // THE STAGE SHEET (StageAsk): is Photoroom connected, the month's count, and his last tiles.
@@ -34,7 +45,7 @@ export const blackFridayApi = {
     try {
       const u = new URL(String(url));
       if (u.hostname !== THUMB_HOST || !/\/o\/products%2F/.test(u.pathname)) return url;
-      return `https://europe-west1-${app.options.projectId}.cloudfunctions.net/bfThumb?u=${encodeURIComponent(url)}`;
+      return `${thumbFn()}?u=${encodeURIComponent(url)}`;
     } catch { return url; }
   },
   // TOTAL STOCK (Junid, 6 Dec 2026): { pid: units across every location | null }, keyed reads per product
