@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import BlackFridayScreen, { viewerApproveKind } from "./BlackFridayScreen";
+import BlackFridayScreen, { viewerApproveKind, STEP_ARM_MS } from "./BlackFridayScreen";
 
 const gal = (pid, gen = null) => [{ id: "app", url: `https://x/${pid}.jpg`, label: "App photo" }, ...(gen ? [{ id: gen, url: `https://x/${pid}-${gen}.jpg`, label: "AI" }] : [])];
 const row = (pid, qty, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qty, sizes: "M", kind: "headwear", big: qty >= 30, na: false, photo: `https://x/${pid}.jpg`, shown: `https://x/${pid}.jpg`,
@@ -31,6 +31,7 @@ const byId = (r, id) => { const f = find(r, id); if (!f.length) throw new Error(
 const has = (r, id) => find(r, id).length > 0;
 const tap = async (r, id) => { await act(async () => { byId(r, id).props.onClick({ stopPropagation() {} }); }); await flush(); };
 const text = (n) => (typeof n === "string" ? n : (n.children || []).map(text).join(""));
+const pause = () => act(async () => { await new Promise((r) => setTimeout(r, STEP_ARM_MS + 50)); });
 const imgs = (r) => byId(r, "viewer-strip").findAll((n) => n.type === "img").map((n) => n.props.src);
 const swipe = async (r, dx, dy = 0) => { await act(async () => { const s = byId(r, "viewer-strip"); s.props.onTouchStart({ touches: [{ clientX: 200, clientY: 300 }] }); s.props.onTouchEnd({ changedTouches: [{ clientX: 200 + dx, clientY: 300 + dy }] }); }); await flush(); };
 beforeEach(() => { try { globalThis.localStorage && globalThis.localStorage.clear(); globalThis.sessionStorage && globalThis.sessionStorage.clear(); } catch { /* none */ } });
@@ -67,6 +68,12 @@ describe("the opened photo", () => {
     await tap(r, "viewer-approve");
     expect(api.approve).toHaveBeenCalledWith("a", "main", "g1");
     expect(text(byId(r, "viewer-sub"))).toContain("2 of 3");
+    // The second half of a double tap lands on the next product: ignored.
+    await tap(r, "viewer-approve");
+    await tap(r, "viewer-regenerate");
+    expect(api.approve).toHaveBeenCalledTimes(1);
+    expect(api.genQueue).not.toHaveBeenCalled();
+    await pause();
     await tap(r, "viewer-approve");
     expect(api.approve).toHaveBeenCalledWith("b", "main", "current");
   });

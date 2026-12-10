@@ -40,7 +40,6 @@ const MAX_REVIEW = 60;
 const POKE_AFTER_MS = 4 * 60_000;   // still queued after this: written again, so the runner is woken
 const DEAD_AFTER_MS = 12 * 60_000;  // running longer than a function can live (9 min): it died
 const KEEP_DONE_MS = 14 * 24 * 3600_000;
-const TAKE_MORE_MS = 240_000;       // one run starts another job only this early (a job needs up to ~4 min of 9)
 
 const val = async (db, path) => (await db.ref(path).once("value")).val();
 const bf = () => require("./blackFriday.js")._internals;
@@ -78,9 +77,11 @@ async function add(db, items, uid, nowMs) {
     };
     // The row says "Queued" first, so a runner that finishes at once never has its mark put back after it.
     const r = await db.ref(`${QUEUE}/${pid}`).once("value");
-    if (r.val()) { already.push(pid); continue; }
+    if (r.val() && r.val().state) { already.push(pid); continue; }
     await markQueued(db, pid, job.at);
-    const res = await db.ref(`${QUEUE}/${pid}`).transaction((cur) => (cur ? undefined : job));
+    let res;
+    try { res = await db.ref(`${QUEUE}/${pid}`).transaction((cur) => (cur && cur.state ? undefined : job)); }
+    catch (e) { await unmarkQueued(db, pid).catch(() => {}); throw e; } // never "Queued" with no job behind it
     if (!res.committed) { already.push(pid); continue; }
     await db.ref(`${DONE}/${pid}`).remove();
     queued.push(pid);
@@ -90,16 +91,15 @@ async function add(db, items, uid, nowMs) {
 
 /** queued → running, once. → the job, or null (someone else has it, or it is gone). */
 async function take(db, pid, nowMs) {
-  const ref = db.ref(`${QUEUE}/${pid}`);
-  const pre = (await ref.once("value")).val();
-  if (!pre) return null;
   let mine = false;
-  const res = await ref.transaction((cur) => {
-    const base = cur === null ? pre : cur;
+  const res = await db.ref(`${QUEUE}/${pid}`).transaction((cur) => {
     mine = false;
-    if (!base || base.state !== "queued") return undefined;
+    // null: the server answers with what it holds. Never rebuilt from an earlier read — a job another run has
+    // finished and removed would come back and be paid for twice.
+    if (cur === null) return null;
+    if (cur.state !== "queued") return undefined;
     mine = true;
-    return { ...base, state: "running", startedAt: nowMs };
+    return { ...cur, state: "running", startedAt: nowMs };
   });
   return mine && res.committed ? res.snapshot.val() : null;
 }
@@ -129,27 +129,24 @@ async function runJob(db, pid, deps) {
 const oldestQueued = async (db) => Object.entries((await val(db, QUEUE)) || {})
   .filter(([, j]) => j && j.state === "queued").sort((a, b) => a[1].at - b[1].at).map(([pid]) => pid)[0] || null;
 
-/** This job, then whatever else is waiting while there is time left. */
-async function drain(db, first, deps) {
-  const now = deps.now || (() => Date.now());
-  const t0 = now();
-  let pid = first;
-  while (pid) {
-    await runJob(db, pid, deps);
-    if (now() - t0 > TAKE_MORE_MS) {
-      // Out of time: the next one is woken for a fresh run.
-      const next = await oldestQueued(db);
-      if (next) await db.ref(`${QUEUE}/${next}/poke`).set(now());
-      return;
-    }
-    pid = await oldestQueued(db);
-  }
+/** Wake a waiting job (its write fires the runner). Never creates one. */
+const poke = (db, pid, nowMs) => db.ref(`${QUEUE}/${pid}`).transaction((cur) => (cur === null ? null : cur.state === "queued" ? { ...cur, poke: nowMs } : undefined));
+
+/**
+ * ONE JOB PER RUN: a photo may need most of the function's 9 minutes, so a run never starts a second one (it could
+ * be cut off after it was paid for). When it ends, the oldest one still waiting is woken for a run of its own.
+ */
+async function runOne(db, pid, deps) {
+  if (!(await runJob(db, pid, deps))) return;
+  const next = await oldestQueued(db);
+  if (next) await poke(db, next, (deps.now || Date.now)());
 }
 
 async function sweep(db, nowMs) {
   const q = (await val(db, QUEUE)) || {};
   let poked = 0, dead = 0;
   for (const [pid, j] of Object.entries(q)) {
+    if (!j || !j.state) { await db.ref(`${QUEUE}/${pid}`).remove(); await unmarkQueued(db, pid); continue; }
     if (j && j.state === "running" && nowMs - Number(j.startedAt) > DEAD_AFTER_MS) {
       // Never run again by itself: it may already have been paid for.
       await markFailed(db, pid, nowMs, "the photo service stopped before it finished — tap Regenerate to try again");
@@ -159,7 +156,7 @@ async function sweep(db, nowMs) {
   }
   const waiting = Object.entries(q).filter(([, j]) => j && j.state === "queued" && nowMs - Math.max(Number(j.at) || 0, Number(j.poke) || 0) > POKE_AFTER_MS)
     .sort((a, b) => a[1].at - b[1].at).slice(0, 2);
-  for (const [pid] of waiting) { await db.ref(`${QUEUE}/${pid}/poke`).set(nowMs); poked++; }
+  for (const [pid] of waiting) { await poke(db, pid, nowMs); poked++; }
   return { poked, dead };
 }
 
@@ -222,12 +219,12 @@ const liveDeps = (db) => ({
 });
 
 const bfGenRun = onValueWritten(
-  { ref: `/${QUEUE}/{pid}`, instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "2GiB", cpu: 2, timeoutSeconds: 540, concurrency: 1, maxInstances: 2, retry: false, secrets: [geminiApiKey, openaiApiKey, photoroomSandboxKey, photoroomLiveKey] },
+  { ref: `/${QUEUE}/{pid}`, instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "2GiB", cpu: 2, timeoutSeconds: 540, concurrency: 1, maxInstances: 3, retry: false, secrets: [geminiApiKey, openaiApiKey, photoroomSandboxKey, photoroomLiveKey] },
   async (event) => {
     const after = event.data.after.val();
     if (!after || after.state !== "queued") return;
     const db = admin.database();
-    await drain(db, event.params.pid, liveDeps(db));
+    await runOne(db, event.params.pid, liveDeps(db));
   },
 );
 
@@ -236,4 +233,4 @@ const bfGenSweep = onSchedule({ schedule: "every 5 minutes", region: "europe-wes
   if (r.poked || r.dead) console.log(`bfGenSweep: woke ${r.poked}, closed ${r.dead}`);
 });
 
-module.exports = { bfGenQueue, bfGenRun, bfGenSweep, _internals: { add, take, runJob, drain, sweep, status, rowNow } };
+module.exports = { bfGenQueue, bfGenRun, bfGenSweep, _internals: { add, take, runJob, runOne, poke, sweep, status, rowNow } };

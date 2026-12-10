@@ -108,8 +108,8 @@ const postedFor = (pick, posted) => !!posted && !!pick && posted.approvedAt === 
 /** The house style a saved photo was made in: "marathon" | "concrete" | null (unknown). Pure. */
 const houseStyleOf = (g) => (!g ? null : g.houseStyle === "concrete" || g.houseStyle === "marathon" ? g.houseStyle : g.style === "concrete" ? "concrete" : g.pipeline === "shared" ? "marathon" : null);
 
-/** Waiting in (or being made by) the generate queue (genQueue.js). A mark older than a day is a leftover. Pure. */
-const isQueued = (photo, nowMs) => !!(photo && photo.queued && nowMs - Number(photo.queued.at) < 24 * 3600_000);
+/** Waiting in (or being made by) the generate queue (genQueue.js). A mark older than 3 hours is a leftover. Pure. */
+const isQueued = (photo, nowMs) => !!(photo && photo.queued && nowMs - Number(photo.queued.at) < 3 * 3600_000);
 
 /** One product row as the card shows it. Pure. */
 function viewItem(pid, it, { pick = null, photo = null, posted = null, styles = {}, nowMs = Date.now(), sent = null, repost = null, na = false, web = null, sale = null, sending = null } = {}) {

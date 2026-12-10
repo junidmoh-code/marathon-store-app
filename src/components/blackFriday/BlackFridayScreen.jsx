@@ -51,6 +51,7 @@ const BAR_H = 64;            // the selection bar
 const BUSY_MAX_MS = 20_000;  // a tap with no answer: its buttons come back after this
 const QUEUE_POLL_MS = 10_000; // while photos are being made, how often the card asks
 const QUEUE_CHUNK = 200;     // the most the queue takes in one call
+export const STEP_ARM_MS = 700; // after the opened photo moves to the next product, Approve / Regenerate wait this long
 const BULK_CHUNK = 100;      // a bulk action goes to the server this many at a time, with progress
 const SAVE_MS = 400;         // the selection is saved this long after the last tick
 const BOTTOM_ROOM = 64 + 80; // bar + toast: the last row always stays clear of both
@@ -1333,7 +1334,12 @@ export default function BlackFridayScreen({ api, onExit }) {
     return run(() => api.use(r.pid, "generated", g.id, r.section, { approve: approved }), { pid: r.pid, undo: approved ? undoOf(`Approved ${r.name} with ${g.label}`) : null });
   };
   // Approve in the opened photo: exactly the photo on screen, then on to the next product.
+  // A DOUBLE TAP never reaches the next product: it has just appeared under the same button, unseen.
+  const steppedAt = useRef(0);
+  const tooSoon = () => Date.now() - steppedAt.current < STEP_ARM_MS;
   const approveInViewer = (r, g, kind) => {
+    if (tooSoon()) return null;
+    steppedAt.current = Date.now();
     const undo = (x) => (x && x.undo ? { text: `Approved ${r.name}`, reverse: undoWith(x.undo) } : null);
     touched.current.add(r.pid);
     stepViewer(1, { orClose: true });
@@ -1344,7 +1350,7 @@ export default function BlackFridayScreen({ api, onExit }) {
     if (kind === "app") return run(() => api.use(r.pid, "current", null, r.section, { app: true, approve: true }), { pid: r.pid, undo });
     return run(() => api.use(r.pid, "generated", g.id, r.section, { approve: true }), { pid: r.pid, undo });
   };
-  const regenerateInViewer = (r) => { stepViewer(1); dropReview(r.pid); enqueue([r]); };
+  const regenerateInViewer = (r) => { if (tooSoon()) return; steppedAt.current = Date.now(); stepViewer(1); dropReview(r.pid); enqueue([r]); };
 
   // ── the generate queue ─────────────────────────────────────────────────────
   const queueRef = useRef(queue);
@@ -1411,6 +1417,8 @@ export default function BlackFridayScreen({ api, onExit }) {
         patch(r.pid, { ...rest, queued: true, generating: true }, false);
       }
       setQueue((q) => ({ queued: [...new Set([...q.queued, ...rows.map((r) => r.pid)])], review: q.review.filter((e) => !rows.some((r) => r.pid === e.pid)) }));
+      statusTicket.current++; // an answer asked for before this was queued is out of date
+      checkRef.current();
     } catch (e) { setNote(`${rows.length === 1 ? rows[0].name : `${rows.length} products`}: ${e?.message || String(e)}`); }
     finally { clear(); for (const r of rows) genRunning.current.delete(r.pid); }
   };
@@ -1541,6 +1549,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   })() : null;
   function stepViewer(by, { orClose = false } = {}) {
     const next = viewerList[viewerIx + by];
+    if (next) steppedAt.current = Date.now();
     viewerAt.current = null;
     setNote(null);
     if (viewerIx < 0 || !next) { if (orClose) setViewer(null); return; }

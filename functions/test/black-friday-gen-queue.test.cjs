@@ -51,12 +51,20 @@ test("run: a New Arrival goes to its studio; a failure is written on the row and
   assert.equal(await db.get(`${Q}/${P}`), null);
 });
 
-test("drain: one run takes the next waiting jobs too", async () => {
+test("one job per run; the next one waiting is woken, not run here", async () => {
   const db = fakeDb();
   await q.add(db, [{ pid: P }, { pid: P2 }], "u", 1000);
   const done = [];
-  await q.drain(db, P, { now: () => 5000, runBf: async (_j, pid) => { done.push(pid); return { genId: "g1" }; } });
-  assert.deepEqual(done, [P, P2]);
+  await q.runOne(db, P, { now: () => 5000, runBf: async (_j, pid) => { done.push(pid); return { genId: "g1" }; } });
+  assert.deepEqual(done, [P]);
+  assert.equal((await db.get(`${Q}/${P2}`)).poke, 5000);
+});
+
+test("a finished job is never brought back: take and poke on a missing job write nothing", async () => {
+  const db = fakeDb();
+  assert.equal(await q.take(db, P, 1), null);
+  await q.poke(db, P, 1);
+  assert.equal(await db.get(`${Q}/${P}`), null);
 });
 
 test("sweep: wakes a job left waiting; closes one that died, without running it again", async () => {
