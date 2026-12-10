@@ -84,7 +84,7 @@ const bfThumb = onRequest(
     if (!src) { res.status(400).send("not a product photo"); return; }
     try {
       const path = await ensureThumb(src, { bucket: admin.storage().bucket(BUCKET), sharp: require("sharp") }, widthOf(q.w));
-      res.set("Cache-Control", "public, max-age=604800");
+      res.set("Cache-Control", json ? "public, max-age=3600" : "public, max-age=604800");
       if (json) res.status(200).json({ url: publicUrl(path) });
       else res.redirect(302, publicUrl(path));
     } catch (e) {

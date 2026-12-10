@@ -57,6 +57,39 @@ describe("photo store", () => {
     await settle(a.store);
     expect(a.fetch).toHaveBeenCalledTimes(3);
   });
+  it("more photos than it keeps: asking again never downloads any of them again", async () => {
+    const a = make();
+    const many = Array.from({ length: 900 }, (_, i) => U(i));
+    a.store.want(many);
+    for (let i = 0; i < 100 && !a.store.idle(); i++) await settle(a.store);
+    const n = a.fetch.mock.calls.length;
+    expect(n).toBe(600);
+    a.store.want(many);
+    await settle(a.store);
+    expect(a.fetch).toHaveBeenCalledTimes(n);
+  }, 20_000);
+  it("a server that is not answering: a few calls, then none for ten minutes", async () => {
+    let t = 1000;
+    const a = make({ fetch: vi.fn(async () => { throw new TypeError("Failed to fetch"); }), now: () => t });
+    a.store.want(Array.from({ length: 100 }, (_, i) => U(i)));
+    await new Promise((r) => setTimeout(r, 50));
+    const n = a.fetch.mock.calls.length;
+    expect(n).toBeLessThan(10);
+    a.store.want([U(500), U(501)], { urgent: true });
+    await expect(a.store.get(U(502))).rejects.toThrow("unavailable");
+    expect(a.fetch).toHaveBeenCalledTimes(n);
+    expect(a.store.ok()).toBe(false);
+    t += 11 * 60_000;
+    expect(a.store.ok()).toBe(true);
+  });
+  it("a photo that keeps failing is not tried again by swiping to it", async () => {
+    const a = make({ fetch: vi.fn(async () => ({ ok: false, status: 404 })) });
+    await expect(a.store.get(U(1))).rejects.toThrow();
+    await settle(a.store);
+    a.store.want([U(1)], { urgent: true });
+    await expect(a.store.get(U(1))).rejects.toThrow("unavailable");
+    expect(a.fetch).toHaveBeenCalledTimes(3);
+  });
   it("offline: says so at once instead of waiting", async () => {
     const a = make({ online: () => false });
     await expect(a.store.get(U(1))).rejects.toThrow("offline");

@@ -14,7 +14,10 @@ const KEEP = 700;          // photos kept on the phone (about 150 MB at most); t
 const MEMORY = 24;         // decoded addresses held open at once (iOS throws away a tab that holds too much)
 const BACKGROUND = 2;      // downloads at once; a photo he is waiting for gets one more
 const TIMEOUT_MS = 90_000; // slow internet: one photo may take this long
-const TRIES = 3;
+const TRIES = 3;           // per photo per visit; after that the photo itself is shown
+const AHEAD_MAX = 600;     // the most the background asks for in one visit (under KEEP, so it never evicts and re-asks)
+const FAILS_OFF = 6;       // this many failures in a row (server not there): no more calls for a while
+const OFF_MS = 10 * 60_000;
 
 const keyOf = (url) => `https://bf-view.invalid/?u=${encodeURIComponent(url)}`;
 
@@ -44,7 +47,12 @@ export function createPhotoStore(deps) {
   const running = new Map();   // url → promise
   const waiters = new Map();   // url → [{ ok, no }]
   const tries = new Map();
-  const have = new Set();      // known to be on the phone
+  const have = new Set();      // downloaded or found on the phone this visit (never asked for again in the background)
+  const opening = new Map();   // url → the promise of its address (never two for one photo)
+  const now = deps.now || (() => Date.now());
+  let fails = 0, offUntil = 0;
+  const off = () => now() < offUntil;
+  const spent = (url) => (tries.get(url) || 0) >= TRIES;
 
   const download = async (url) => {
     const c = await cache();
@@ -60,17 +68,23 @@ export function createPhotoStore(deps) {
       have.add(url);
     } finally { if (timer) clearTimeout(timer); }
     const keys = await c.keys();
-    for (const k of keys.slice(0, Math.max(0, keys.length - KEEP))) { await c.delete(k); have.clear(); }
+    for (const k of keys.slice(0, Math.max(0, keys.length - KEEP))) await c.delete(k);
   };
 
-  const address = async (url) => {
-    if (open.has(url)) return open.get(url);
-    const hit = await (await cache()).match(keyOf(url));
-    if (!hit) throw new Error("not on the phone");
-    const a = makeUrl(await hit.blob());
-    open.set(url, a);
-    for (const [u, old] of open) { if (open.size <= MEMORY) break; open.delete(u); dropUrl(old); }
-    return a;
+  // The newest used is the last to be let go, so a photo on screen is never revoked.
+  const touch = (url, a) => { open.delete(url); open.set(url, a); return a; };
+  const address = (url) => {
+    if (open.has(url)) return Promise.resolve(touch(url, open.get(url)));
+    if (opening.has(url)) return opening.get(url);
+    const p = (async () => {
+      const hit = await (await cache()).match(keyOf(url));
+      if (!hit) throw new Error("not on the phone");
+      const a = touch(url, makeUrl(await hit.blob()));
+      for (const [u, old] of open) { if (open.size <= MEMORY) break; open.delete(u); dropUrl(old); }
+      return a;
+    })().finally(() => opening.delete(url));
+    opening.set(url, p);
+    return p;
   };
 
   const settle = (url, err) => {
@@ -89,16 +103,17 @@ export function createPhotoStore(deps) {
     return null;
   };
   const pump = () => {
-    if (!online()) { for (const url of [...waiters.keys()]) settle(url, new Error("offline")); return; }
+    if (!online() || off()) { for (const url of [...waiters.keys()]) if (!running.has(url)) settle(url, new Error(off() ? "unavailable" : "offline")); return; }
     for (let url = next(); url; url = next()) {
       const u = url;
       queued.delete(u);
       const p = download(u).then(
-        () => { tries.delete(u); running.delete(u); settle(u); pump(); },
+        () => { fails = 0; tries.delete(u); running.delete(u); settle(u); pump(); },
         (e) => {
           running.delete(u);
           const n = (tries.get(u) || 0) + 1;
           tries.set(u, n);
+          if (online() && ++fails >= FAILS_OFF) { offUntil = now() + OFF_MS; fails = 0; }
           settle(u, e);
           if (n < TRIES && !queued.has(u)) { queued.add(u); later.push(u); }
           pump();
@@ -109,14 +124,14 @@ export function createPhotoStore(deps) {
   };
 
   const add = (url, first) => {
-    if (!viewable(url) || running.has(url)) return;
-    if (!first && (have.has(url) || queued.has(url) || (tries.get(url) || 0) >= TRIES)) return;
+    if (!viewable(url) || running.has(url) || spent(url)) return;
+    if (!first && (have.has(url) || queued.has(url) || have.size + queued.size + running.size >= AHEAD_MAX)) return;
     for (const list of [urgent, later]) { const i = list.indexOf(url); if (i >= 0) list.splice(i, 1); }
     queued.add(url);
     (first ? urgent : later).push(url);
   };
 
-  if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("online", () => { tries.clear(); pump(); });
+  if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("online", () => pump());
 
   return {
     /** urgent: in this order, ahead of everything (the last call wins the front). */
@@ -133,6 +148,7 @@ export function createPhotoStore(deps) {
     get(url) {
       return address(url).catch(() => new Promise((ok, no) => {
         if (!viewable(url)) { no(new Error("not a product photo")); return; }
+        if (off() || spent(url)) { no(new Error("unavailable")); return; }
         waiters.set(url, [...(waiters.get(url) || []), { ok, no }]);
         if (!running.has(url)) {
           have.delete(url);
@@ -143,6 +159,7 @@ export function createPhotoStore(deps) {
       }));
     },
     peek: (url) => open.get(url) || null,
+    ok: () => !off(),
     idle: () => !running.size && !urgent.length && !later.length,
   };
 }

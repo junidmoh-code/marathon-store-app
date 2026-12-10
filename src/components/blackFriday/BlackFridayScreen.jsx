@@ -51,6 +51,8 @@ const BAR_H = 64;            // the selection bar
 const BUSY_MAX_MS = 20_000;  // a tap with no answer: its buttons come back after this
 const QUEUE_POLL_MS = 10_000; // while photos are being made, how often the card asks
 const NA_PREFETCH_PAGES = 17; // New Arrivals pages read ahead for their photos (25 rows each)
+const NA_AHEAD_KEY = "bf-na-ahead-at";
+const NA_AHEAD_EVERY_MS = 6 * 3600_000;
 const QUEUE_CHUNK = 200;     // the most the queue takes in one call
 export const STEP_ARM_MS = 700; // after the opened photo moves to the next product, Approve / Regenerate wait this long
 const BULK_CHUNK = 100;      // a bulk action goes to the server this many at a time, with progress
@@ -1398,7 +1400,13 @@ export default function BlackFridayScreen({ api, onExit }) {
   const naFetched = useRef(false);
   useEffect(() => {
     if (!api.photos || !useIndex || !main || main.cached || main.full || naFetched.current || isComplete(main, "newArrivals")) return;
+    if (api.photos.ok && !api.photos.ok()) return;
     naFetched.current = true;
+    // It reads the server (cost): once in NA_AHEAD_EVERY_MS on this phone, not at every open of the card.
+    try {
+      if (Date.now() - Number(globalThis.localStorage.getItem(NA_AHEAD_KEY) || 0) < NA_AHEAD_EVERY_MS) return;
+      globalThis.localStorage.setItem(NA_AHEAD_KEY, String(Date.now()));
+    } catch { /* no storage: once per open of the card */ }
     const at = main.indexAt;
     (async () => {
       for (let from = (main.pages && main.pages.newArrivals) || 1; from < NA_PREFETCH_PAGES; from += 8) {
