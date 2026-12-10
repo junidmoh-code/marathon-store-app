@@ -186,8 +186,8 @@ import { buildBrandIndex, matchBrandQuery, brandResults } from "./components/ass
 import { useAssistantOrderModel, quickAddSizeState, sneakerBlockNoteText, sizesOf, fmtR, AD_PAGE } from "./components/assistant/assistantOrderModel";
 import { retailPriceOf } from "./utils/retailPrice";
 import { usePriceRecheck } from "./components/assistant/usePriceRecheck";
-import PopularRow from "./components/assistant/PopularRow.jsx";
-import { pickPopular } from "./components/assistant/popularSneakers";
+import { popularTopIds, popularFirst } from "./components/assistant/popularSneakers";
+import { StudioPhoto, withStudioFirst } from "./components/assistant/StudioPhoto.jsx";
 import { usePopularSneakers } from "./components/assistant/usePopularSneakers";
 import { answerStyleCodeSibling, recordLabelCodes } from "./components/stock/hubCleanupStore";
 import { extractDominantColours } from "./utils/dominantColours";
@@ -9413,7 +9413,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                             hubQty, servingHubLabel, clothingHubLabelOf = null, sneakerOut, sneakerOutWhy, sneakerDisplayInfo,
                             alternativesFor, onAlternativesShown, onAlternativePicked,
                             unavailableIds = null, unavailableHintFor = null,
-                            deadForOrder = isDeactivated, wallPreview = false, popular = [] }) {
+                            deadForOrder = isDeactivated, wallPreview = false }) {
   const flow = mode === "cr" ? "refill" : "order";   // the two workspace flows
   // The hub a clothing note names: the product's own back-stock hub when the
   // caller can say (a shop with a category flipped to a second hub), else the
@@ -9832,7 +9832,6 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
               <span style={{ color: "#4A7FFF" }}>→</span>
             </button>
           )}
-          {brand === "All" && <PopularRow products={popular} onPick={openQv} />}
           <div className="ad-count">
             {shown.length} {flow === "refill" ? "clothing item" : "product"}{shown.length !== 1 ? "s" : ""}
             {visible.length < shown.length && ` · showing ${visible.length}`}
@@ -9851,7 +9850,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                     <div className="ad-thumb">
                       <span className="ad-cat">{p.brand || p.subcategory || (mode !== "sneaker" ? "Clothing" : "Sneakers")}</span>
                       {p.photoUrl && (
-                        <button className="ad-zoom" aria-label="Quick view" onClick={e => { e.stopPropagation(); onViewPhoto(productPhotos(p)); }}>
+                        <button className="ad-zoom" aria-label="Quick view" onClick={e => { e.stopPropagation(); onViewPhoto(withStudioFirst(p, productPhotos(p))); }}>
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
                         </button>
                       )}
@@ -9860,9 +9859,10 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                           opens — not the mirror's 300px thumbnail, which is
                           its offline fallback. Called directly, not through
                           the inline Photo, so a re-render never remounts it. */}
-                      <HiResPhoto key={p.photoUrl || ""} p={p} alt={p.name}
-                                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                                  fallback={<span style={{ fontSize: 52 }}>{p.photo || "👟"}</span>} />
+                      <StudioPhoto product={p} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                                   fallback={<HiResPhoto key={p.photoUrl || ""} p={p} alt={p.name}
+                                                         style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                                                         fallback={<span style={{ fontSize: 52 }}>{p.photo || "👟"}</span>} />} />
                       {/* Deactivate / reactivate / merge, right on the card the
                           operator is looking at (owner spec 2026-08-31).
                           Renders nothing for a non-admin. */}
@@ -9981,7 +9981,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                   </div>
                 ) : groupedRefill.map(g => (
                   <div key={g.key} className="ad-line">
-                    <div className="ad-li">{g.product?.photoUrl ? <PrimaryPhoto product={g.product} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : (g.product?.photo || "👕")}</div>
+                    <div className="ad-li">{g.product?.photoUrl ? <StudioPhoto product={g.product} style={{ width: "100%", height: "100%", objectFit: "cover" }} fallback={<PrimaryPhoto product={g.product} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />} /> : (g.product?.photo || "👕")}</div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div className="ad-ln">{g.product?.name}</div>
                       <div className="ad-lm">Size {formatSize(g.size)}</div>
@@ -10030,7 +10030,9 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                               if (ph.length) onViewPhoto(genOk && i === 1 && ph.length > 1 ? [ph[1], ph[0], ...ph.slice(2)] : ph);
                             }}
                             fallback={<span style={{ fontSize: 110 }}>{qv.photo || "👟"}</span>} />
-                : <Photo p={qv} big />}
+                : <StudioPhoto product={qv} alt={qv.name} style={{ width: "100%", height: "100%", objectFit: "contain", cursor: "zoom-in" }}
+                               onClick={(e) => { e.stopPropagation(); onViewPhoto(withStudioFirst(qv, productPhotos(qv))); }}
+                               fallback={<Photo p={qv} big />} />}
             </div>
             <div className="ad-svbody">
               <div>
@@ -11414,12 +11416,24 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // The desktop overlay does the same to its own list (after its sort), so it
   // is handed the unsorted `filtered`. The refill list has no badge and is
   // left alone. Recomputes when stock lands, so a card moves up live.
-  const photoGrid = useMemo(() => unavailableLast(filtered, unavailableIds), [filtered, unavailableIds]);
-  // "Popular this week" on top of sneaker search (Junid, 10 Dec 2026).
+  // THE WEEK'S POPULAR SNEAKERS FIRST, then the newest (Junid, 10 Dec 2026),
+  // for both layouts. A shoe this shop has none of never takes a top place:
+  // Marathon PE / Trophy ask the size resolver (their unavailable set is empty).
   const popularItems = usePopularSneakers();
-  const popular = useMemo(
-    () => (mode === "sneaker" ? pickPopular({ items: popularItems, pool: browse, unavailableIds, query: deferredSearch }) : []),
-    [mode, popularItems, browse, unavailableIds, deferredSearch]);
+  const outHere = (p) => unavailableIds.has(p.id) || deadForOrder(p)
+    || (onSection2Hubs && sizesOf(p).length > 0 && sizesOf(p).every((sz) => sneakerOut(p, sz)));
+  // A typed or scanned code (digits only) keeps the search's order: the code hit leads.
+  const topKey = mode === "sneaker" && !/^\d{3,}$/.test(deferredSearch.trim())
+    ? popularTopIds({ items: popularItems, list: filtered, isOut: outHere, query: deferredSearch }).join(",")
+    : "";
+  // Keyed on the ids, not on stock: a stock tick that moves nothing must not
+  // hand the grid a new list (that resets how far it has been scrolled open).
+  const ordered = useMemo(
+    () => (mode === "sneaker"
+      ? popularFirst(filtered, topKey ? topKey.split(",") : [], { newestNext: !deferredSearch.trim() })
+      : filtered),
+    [mode, filtered, topKey, deferredSearch]);
+  const photoGrid = useMemo(() => unavailableLast(ordered, unavailableIds), [ordered, unavailableIds]);
   const unavailableHintFor = (p) => unavailableHint(
     shopShelfAnswers(p) ? shopHeldLabels() : sectionHubIds.map((h) => HUB_LABELS[h] || h),
     { similar: !shopShelfAnswers(p) && (p?.productType || "sneaker") !== "clothing" });
@@ -12484,7 +12498,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
       )}
       {isDesktop && !noStoreAccess && (
         <AssistantDesktop
-          products={browse} searchResults={filtered} effectiveShop={effectiveShop} availableShops={availableShops}
+          products={browse} searchResults={ordered} effectiveShop={effectiveShop} availableShops={availableShops}
           deadForOrder={deadForOrder}
           onSelectShop={homeShop ? requestShopSwitch : commitShopDirect} confirmShopLocally={!homeShop} shopRegistry={shopRegistry}
           search={search} setSearch={setSearch} onLabelFind={() => setLabelFinderOpen(true)}
@@ -12502,8 +12516,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           hubQty={hubQty} servingHubLabel={HUB_LABELS[servingHub] || servingHub} clothingHubLabelOf={clothingHubLabelOf} sneakerOut={sneakerOut} sneakerOutWhy={sneakerOutWhy} sneakerDisplayInfo={sneakerDisplayInfo}
           alternativesFor={alternativesFor}
           unavailableIds={unavailableIds} unavailableHintFor={unavailableHintFor}
-          onAlternativesShown={logAlternativesShown} onAlternativePicked={logAlternativePicked}
-          popular={popular} />
+          onAlternativesShown={logAlternativesShown} onAlternativePicked={logAlternativePicked} />
       )}
       {/* Responsive product-grid columns: phone stays 2-up (photo) / 1-up (refill);
           iPad (≥768px) goes 5-up (photo) / 2-up (refill). Fixed counts (not auto-fill)
@@ -12784,8 +12797,6 @@ export function AssistantView({ products, onExit, orders = [] }) {
         </div>
       </div>
 
-      {!isDesktop && <PopularRow products={popular} onPick={(p) => { resetSheet(); setSelected(p); }} />}
-
       {/* PRODUCT GRID — Sneakers AND clothing-for-customer use the 2-col
           tappable photo grid + size-picker sheet. CR (Clothing Refill) uses the
           1-col bulk list with inline qty steppers per size.
@@ -12831,7 +12842,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
                       cropped ~45% of the shoe in this 140px-tall box on phone
                       and tablet too, not just the desktop grid. */}
                   {p.photoUrl
-                    ? <PrimaryPhoto product={p} alt={p.name} style={{ width:"100%", height:"100%", objectFit:"contain", ...(unavail ? { opacity:.38 } : null) }}/>
+                    ? <StudioPhoto product={p} alt={p.name} style={{ width:"100%", height:"100%", objectFit:"contain", ...(unavail ? { opacity:.38 } : null) }}
+                        fallback={<PrimaryPhoto product={p} alt={p.name} style={{ width:"100%", height:"100%", objectFit:"contain", ...(unavail ? { opacity:.38 } : null) }}/>}/>
                     : <span>{p.photo}</span>}
                   {unavail && (
                     <span data-testid="card-unavailable" style={{ position:"absolute", bottom:8, right:8, background:"rgba(20,14,4,.82)", border:"1px solid rgba(255,170,40,.5)", color:"#FFC46B", fontSize:11, fontWeight:800, letterSpacing:".04em", padding:"3px 8px", borderRadius:999 }}>
@@ -12841,7 +12853,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                   {/* View full photo(s) — opens the gallery viewer (primary + extra
                       angles) without triggering the card's add-to-cart tap. */}
                   {p.photoUrl && (
-                    <button onClick={(e) => { e.stopPropagation(); setFullPhoto(productPhotos(p)); }}
+                    <button onClick={(e) => { e.stopPropagation(); setFullPhoto(withStudioFirst(p, productPhotos(p))); }}
                       title={p.gallery?.length ? `View ${productPhotos(p).length} photos` : "View full photo"}
                       style={{ position:"absolute", top:8, right:8, width:30, height:30, borderRadius:8, border:"none", cursor:"pointer",
                                background:"rgba(0,0,0,.55)", color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", padding:0 }}>
@@ -12896,9 +12908,12 @@ export function AssistantView({ products, onExit, orders = [] }) {
               <div style={{ display:"flex", alignItems:"center", gap:"1rem" }}>
                 {selected.photoUrl
                   ? <div style={{ position:"relative" }}>
-                      <PrimaryPhoto product={selected} alt={selected.name} onClick={() => setFullPhoto(productPhotos(selected))}
-                           title={selected.gallery?.length ? `View ${productPhotos(selected).length} photos` : "View full photo"}
-                           style={{ width:"56px", height:"56px", objectFit:"cover", borderRadius:RADIUS, cursor:"zoom-in" }} />
+                      <StudioPhoto product={selected} alt={selected.name} onClick={() => setFullPhoto(withStudioFirst(selected, productPhotos(selected)))}
+                           title="View full photo"
+                           style={{ width:"56px", height:"56px", objectFit:"cover", borderRadius:RADIUS, cursor:"zoom-in" }}
+                           fallback={<PrimaryPhoto product={selected} alt={selected.name} onClick={() => setFullPhoto(productPhotos(selected))}
+                                       title={selected.gallery?.length ? `View ${productPhotos(selected).length} photos` : "View full photo"}
+                                       style={{ width:"56px", height:"56px", objectFit:"cover", borderRadius:RADIUS, cursor:"zoom-in" }} />} />
                       {selected.gallery?.length > 0 && (
                         <span style={{ position:"absolute", bottom:-4, right:-4, background:"#4A7FFF", color:"#fff", fontSize:10, fontWeight:700, padding:"1px 6px", borderRadius:999, border:"2px solid #0b0e18" }}>{productPhotos(selected).length}</span>
                       )}
@@ -13139,7 +13154,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
               {cart.map((item, idx) => ({ item, idx })).filter(({ item }) => isCustomerLine(item)).map(({ item, idx }, i, arr) => (
                 <div key={idx} style={{ display:"flex", alignItems:"center", gap:"0.75rem", padding:"0.45rem 0", borderBottom: i < arr.length-1 ? "1px solid rgba(60,110,255,.06)" : "none" }}>
                   {item.product.photoUrl
-                    ? <PrimaryPhoto product={item.product} alt="" style={{ width:34, height:34, objectFit:"cover", borderRadius:6, flexShrink:0 }} />
+                    ? <StudioPhoto product={item.product} style={{ width:34, height:34, objectFit:"cover", borderRadius:6, flexShrink:0 }}
+                        fallback={<PrimaryPhoto product={item.product} alt="" style={{ width:34, height:34, objectFit:"cover", borderRadius:6, flexShrink:0 }} />} />
                     : <span style={{ fontSize:"1.3rem", flexShrink:0 }}>{item.product.photo}</span>}
                   <span style={{ flex:1, color:"#ccc", fontSize:"0.87rem" }}>{item.product.name}</span>
                   <span style={{ color:BLUE_L, fontWeight:"700", fontSize:"0.87rem", flexShrink:0 }}>{item.size ? `Sz ${kidsBothLabel(item.size, item.product) ?? item.size}` : "Display"}{item.qty > 1 ? ` × ${item.qty}` : ""}</span>
