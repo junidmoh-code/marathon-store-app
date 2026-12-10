@@ -316,6 +316,8 @@ async function queueReceivedPost(db, pid, pick, uid, nowMs, receivedAt = null) {
     catch (e) { err = e; await new Promise((r) => setTimeout(r, 150 * (i + 1))); }
   }
   console.error(`bf: post of ${pid} after its receive NOT queued — ${err && err.message}`);
+  // On record too (the row has left the list by now): decisions carries it, so a missed post can be found and sent with Repost.
+  await log(db, { at: nowMs, by: uid || null, action: "repostReceivedFailed", pid, why: String((err && err.message) || "").slice(0, 200) }).catch(() => {});
   return false;
 }
 /**
