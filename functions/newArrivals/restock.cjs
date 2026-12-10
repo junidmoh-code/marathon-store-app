@@ -157,6 +157,17 @@ function receiveView(rec, centralUnits = null) {
   };
 }
 
+/**
+ * When a receive counts from, for "was it approved since?" (S44, architect review): the receive's own time comes
+ * from the DEVICE that scanned it, an approval's from the server — a tablet running fast would date the receive
+ * after every approval, for ever. Never later than the server saw it (seenAt). Pure.
+ */
+function settledFrom(rec) {
+  const first = Number(rec && rec.firstAt) || 0;
+  const seen = Number(rec && rec.seenAt) || 0;
+  return seen > 0 ? Math.min(first, seen) : first;
+}
+
 /** Units on hand in one product's cells ({ sizeKey: { qty } }), negatives as 0. Pure. */
 function unitsIn(cells) {
   return Object.entries(cells || {}).reduce((t, [k, c]) => (k === "_meta" ? t : t + Math.max(Number(c && c.qty) || 0, 0)), 0);
@@ -250,6 +261,6 @@ async function inWindow(db, atMs, nowMs = Date.now()) {
 
 module.exports = {
   ROOT, LAST, INDEX, WINDOW_PATH, DEFAULT_WINDOW_DAYS, MAX_WINDOW_DAYS, DAY_MS, GROUP_GAP_MS, RESTOCK_AFTER_MS, PRUNE_DAYS, CENTRAL,
-  sizeKeyOf, uploadedAtOf, windowDaysOf, windowStartMs, indexKey, indexKeyAt, receiveOf, mergeReceive, sizesText, receiveView, unitsIn,
+  sizeKeyOf, uploadedAtOf, windowDaysOf, windowStartMs, indexKey, indexKeyAt, receiveOf, mergeReceive, sizesText, receiveView, settledFrom, unitsIn,
   readWindowDays, recordReceive, prune, recentReceives, inWindow,
 };

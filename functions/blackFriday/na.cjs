@@ -271,7 +271,8 @@ async function naTab(db, { lanes, items, picks, photos = {}, nowMs, na, underRow
     const rec = recs.get(pid) || null;
     const decided = pick && (pick.state === "rejected" || pick.state === "approved");
     // decided: Rejected list / Approved tab — unless received again since (a new receive is a new decision).
-    if (decided && !(rec && rec.restock === true && Number(rec.firstAt) > (Number(pick.at) || 0))) return;
+    // (settledFrom: never later than the server saw the receive — a fast device clock cannot outlive an approval.)
+    if (decided && !(rec && rec.restock === true && restock.settledFrom(rec) > (Number(pick.at) || 0))) return;
     const built = (items.main || {})[pid] || (items.under || {})[pid] || (await underRow(pid)) || null;
     const base = built ? { ...built, uploadedAt: uploadedAtOf(pid) } : await liveRow(db, pid, nowMs, na);
     if (!base) return;
