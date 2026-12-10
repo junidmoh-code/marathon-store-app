@@ -11331,6 +11331,13 @@ export function AssistantView({ products, onExit, orders = [] }) {
     if (!p || !s || !onSection2Hubs || !effectiveShop) return null;
     if ((p.productType || "sneaker") === "clothing" || !productIsFootwear(p) || deadForOrder(p)) return null;
     if (sneakerOut(p, s)) return null;
+    // Only what checkout's pre-flight will accept: Hub 1 read and still holding
+    // the pair, this shop's wall listed for that cell, and no display request
+    // already open for this product here (placement would drop the line).
+    if (!sneakerGateReady(DISPLAY_PAIR_HUB) || !(sneakerAvail(p.id, s, DISPLAY_PAIR_HUB) > 0)) return null;
+    const unitsHere = hub1DisplayUnits?.[promisedKey(p.id, s)];
+    if (!unitsHere || !(unitsHere.units > 0) || !(unitsHere.stores || []).includes(effectiveShop)) return null;
+    if (hasOpenDisplayRequest(orders, { store: effectiveShop, productId: p.id })) return null;
     return agedDisplayPair(displaySlotsLive, { store: effectiveShop, productId: p.id, size: s, nowMs: serverNowMs() });
   };
   // true when the prompt opened — the caller then does NOT select/add the size.
@@ -12185,7 +12192,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
         if (order.displayPairRequest === true) {
           const at = Date.parse(order.createdAt) || serverNowMs();
           const path = displaySaleEntryPath(at, order.id);
-          if (path) set(ref(database, path), displaySaleEntry({ store: order.displayPairStore, productId: order.productId, size: order.size, at: order.createdAt })).catch(() => {});
+          // Create-only: a replay must never wipe a later `cancelled`.
+          const entry = displaySaleEntry({ store: order.displayPairStore, productId: order.productId, size: order.size, at: order.createdAt });
+          if (path) runTransaction(ref(database, path), (cur) => (cur == null ? entry : undefined)).catch(() => {});
         }
         // A display-partner order means the DISPLAYED pair is being sold — the
         // display is leaving the shop floor, so its slot clears now (the
