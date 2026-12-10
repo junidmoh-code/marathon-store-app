@@ -55,6 +55,22 @@ async function readProduct(pid) {
   return Object.fromEntries(PRODUCT_FIELDS.map((f, i) => [f, v[i]]));
 }
 
+/**
+ * Compare-and-set one child. The Admin SDK runs a transaction FIRST against its local cache (null when the child
+ * was never listened to): `null` must not abort, or the guard never reaches the server value. Returning null on a
+ * cache miss makes the server reject and re-run with the real value (or, if it really is null, writes null = no
+ * change). Success = committed AND the stored value is the one we meant to write.
+ */
+async function cas(path, ok, next) {
+  const want = { v: undefined };
+  const r = await db.ref(path).transaction((cur) => {
+    if (ok(cur)) { want.v = next(cur); return want.v; }
+    return cur === null ? null : undefined;
+  }, null, false).catch(() => ({ committed: false }));
+  if (!r.committed || want.v === undefined) return false;
+  return JSON.stringify(r.snapshot.val() ?? null) === JSON.stringify(want.v ?? null);
+}
+
 let off = false;
 let retryLater = () => {};
 const rebuild = thumbRebuilder(bucket, "proposal");
@@ -121,12 +137,12 @@ async function syncOne(pid, pickIn = undefined) {
     await putBack();
     return { ...d, failed: true };
   }
-  const tx = await db.ref(`products/${pid}/photoUrl`).transaction((cur) => (cur === (product.photoUrl ?? null) ? d.url : undefined), null, false).catch((e) => ({ committed: false, error: e }));
-  if (!tx.committed) {
+  const moved = await cas(`products/${pid}/photoUrl`, (cur) => (cur ?? null) === (product.photoUrl ?? null), () => d.url);
+  if (!moved) {
     // Raced (or the write failed): take back the marker and our history entry; the kept original / studio photo stay
     // (both are true facts), and the thumbnail goes back to the photo shown.
     tally("raced");
-    await db.ref(`products/${pid}/photoSource`).transaction((cur) => (cur && cur.from === "approved" && Number(cur.at) === at ? (after.photoSource ?? null) : undefined), null, false).catch(() => {});
+    await cas(`products/${pid}/photoSource`, (cur) => !!cur && cur.from === "approved" && Number(cur.at) === at, () => after.photoSource ?? null);
     await db.ref(`products/${pid}/photoHistory/${at}`).set(null).catch(() => {});
     await putBack();
     return { ...d, raced: true };
@@ -175,8 +191,7 @@ async function undo(file) {
     // The thumbnail of the photo put back FIRST; no thumbnail, no undo (the tills would freeze the wrong picture).
     const t = e.before.photoUrl ? await rebuildOriginal(e.pid, e.before.photoUrl).catch((x) => ({ ok: false, reason: String(x) })) : { ok: true };
     if (!t?.ok) { tally("undo-thumb-failed"); log(`UNDO SKIPPED ${e.pid}: thumbnail (${t?.reason})`); continue; }
-    const tx = await db.ref(`products/${e.pid}/photoUrl`).transaction((c) => (samePhoto(c, e.url) ? (e.before.photoUrl ?? null) : undefined), null, false);
-    if (!tx.committed) { tally("undo-skip-changed"); continue; }
+    if (!(await cas(`products/${e.pid}/photoUrl`, (c) => samePhoto(c, e.url), () => e.before.photoUrl ?? null))) { tally("undo-skip-changed"); continue; }
     await db.ref(`products/${e.pid}`).update(patch);
     tally("undo"); log(`UNDO ${e.pid}`);
   }
