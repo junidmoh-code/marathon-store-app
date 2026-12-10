@@ -197,7 +197,7 @@ for (const pid of pids) {
     spent += r.costUsd;
     // The image is paid for and stored: the row write is retried rather than
     // falling into the catch, which would re-queue it and bill a second image.
-    const patch = { status: STATUS.AWAITING, ...r, generatedAt: await serverNow(), error: null, lastErrorAt: null };
+    const patch = { status: STATUS.AWAITING, qualityFlag: null, note: null, ...r, generatedAt: await serverNow(), error: null, lastErrorAt: null };
     for (let i = 0; ; i++) {
       try { await db.ref(`${HOUSE_STYLE_JOBS_PATH}/${pid}`).update(patch); break; }
       catch (e) { if (i >= 4) { log(`✗ ${pid}: generated (${r.url}) but the row could not be written: ${String(e?.message || e)}`); throw Object.assign(e, { noRequeue: true }); } await new Promise((res) => setTimeout(res, 2000 * (i + 1))); }

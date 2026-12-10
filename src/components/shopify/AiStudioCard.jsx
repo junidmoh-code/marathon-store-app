@@ -208,7 +208,7 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
           : "This deployed build of generateProductPhotos is older than the app: it ignores which photo was picked and re-shot the product's main photo instead. Nothing here has changed. Deploy functions:generateProductPhotos, then try again.");
         return;
       }
-      setCandidate({ proposedUrl: out.proposedUrl, sourceUrl, engine: out.engine, costUSD: out.costUSD, houseStyle: look });
+      setCandidate({ proposedUrl: out.proposedUrl, sourceUrl, engine: out.engine, costUSD: out.costUSD, houseStyle: look, blurred: out.blurred === true });
       setMsg(`${LOOK_LABEL[look]} · Generated${out.engine ? ` on ${out.engine}` : ""} — about $${out.costUSD.toFixed(4)}${out.costLine}. Nothing has changed yet.`);
     } catch (e) {
       const m = String(e?.message || e);
@@ -407,6 +407,7 @@ export default function AiStudioCard({ product, node = null, sourceUrl, photoCou
               <img src={candidate.proposedUrl} alt="" style={{ width: "100%", borderRadius: 9, background: "rgba(255,255,255,.08)" }} />
             </div>
           </div>
+          {candidate.blurred && <div data-testid="candidate-blurred" style={{ background: "#F59E0B", color: "#000", borderRadius: 8, padding: "6px 9px", fontSize: 11, fontWeight: 700, marginTop: 6 }}>Blurred bottom: look at the bottom of this photo before you use it.</div>}
           <div style={{ fontSize: 10, color: GRAY, marginTop: 6, lineHeight: 1.45 }}>
             Check the product itself, not the background: the item a customer receives has to be the
             item in this picture. If a logo, a colour, a shape or a design detail has changed, throw it

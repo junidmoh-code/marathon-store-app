@@ -32,8 +32,15 @@ test("a sharp photo passes; the same photo with a blurred bottom band fails", as
 test("a plain white backdrop is not judged, and a white floor across the bottom is not a blur", async () => {
   const plain = await sharp({ create: { width: W, height: H, channels: 3, background: "#fff" } }).png().toBuffer();
   assert.equal((await checkBottomBlur(plain)).blurred, false);
-  const floor = await sharp(await wall()).composite([{ input: { create: { width: W, height: 160, channels: 3, background: "#ebebeb" } }, left: 0, top: H - 160 }]).png().toBuffer();
-  assert.equal((await checkBottomBlur(floor)).blurred, false);
+  for (const colour of ["#ebebeb", "#d7d7d7", "#969696", "#202020"]) {
+    const floor = await sharp(await wall()).composite([{ input: { create: { width: W, height: 160, channels: 3, background: colour } }, left: 0, top: H - 160 }]).png().toBuffer();
+    assert.equal((await checkBottomBlur(floor)).blurred, false, colour);
+  }
+});
+
+test("a shoe's white plinth filling the bottom is not a blur", async () => {
+  const plinth = Buffer.from(`<svg width="${W}" height="${H}"><rect x="90" y="760" width="590" height="270" rx="40" fill="#d2d2d0"/><rect x="190" y="840" width="390" height="90" fill="#111"/></svg>`);
+  assert.equal((await checkBottomBlur(await sharp(await wall()).composite([{ input: plinth }]).jpeg().toBuffer())).blurred, false);
 });
 
 test("a check that cannot run never costs the photo", async () => {

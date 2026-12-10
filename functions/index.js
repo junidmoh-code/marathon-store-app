@@ -3244,7 +3244,7 @@ exports.generateProductPhotos = onCall(
               });
             }
             processed++;
-            if (sample.length < 20) sample.push({ id, name: p.name || "", proposedUrl: made.url, engine: engName, sourceUrl: srcUrlC, style: "concrete" });
+            if (sample.length < 20) sample.push({ id, name: p.name || "", proposedUrl: made.url, engine: engName, sourceUrl: srcUrlC, style: "concrete", ...(made.res.qualityFlag ? { qualityFlag: made.res.qualityFlag } : {}) });
             continue;
           }
           // The override when the caller named one, else the product's ORIGINAL photo (Junid, 29 Nov 2026:
@@ -3403,7 +3403,7 @@ exports.generateProductPhotos = onCall(
           // refuse to show a side-by-side against a different one — which is
           // what a deployed build older than this argument would produce, and
           // what a rollback would produce again.
-          if (sample.length < 20) sample.push({ id, name: p.name || "", proposedUrl, engine: engName, sourceUrl: srcUrl,
+          if (sample.length < 20) sample.push({ ...(blurred.qualityFlag ? { qualityFlag: blurred.qualityFlag } : {}), id, name: p.name || "", proposedUrl, engine: engName, sourceUrl: srcUrl,
             ...(kit ? { kit: kit.kit, kitLabel: kit.label } : {}), ...(driftInfo ? { drift: driftInfo } : {}), ...(driftFallback ? { driftFallback: "cutout" } : {}) });
         } catch (err) {
           failed++;

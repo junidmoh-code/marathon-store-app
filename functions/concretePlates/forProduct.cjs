@@ -13,16 +13,22 @@ async function concreteForProduct({ db, bucket, apiKey, pid, product, sourceUrl 
     const fx = await e.usdZarToday(db, now()).catch(() => ({ rate: e.prices.usdToZar, fallback: true }));
     return record.generationCost({ model, usage, prices: e.prices, fx, imageSize: e.generation.imageSize }).usd;
   };
+  // The bottom-blur gate (11 Dec 2026): this path calls the Concrete engine directly, so the photo is looked at here.
+  const stored = new Map();
+  const upload = async (path, buf, mime) => { const r = await e.uploadImmutable(bucket, String(path).replace("/new_arrivals/", "/concrete/"), buf, mime); if (r?.url) stored.set(r.url, buf); return r; };
   try {
-    const res = await c.concreteGenerate({
+    let res = await c.concreteGenerate({
       item: { pid, categoryKey: prod.categoryKey || null, name: prod.name || null }, product: prod, genId: `c${now()}`,
       deps: {
         fetchBytes: e.fetchBytes, cutout: e.cutout,
         image: e.atModelCall(db, (m, parts, cfg, o) => gemini.streamImage(m, parts, cfg, { ...o, apiKey })),
-        upload: (path, buf, mime) => e.uploadImmutable(bucket, String(path).replace("/new_arrivals/", "/concrete/"), buf, mime),
+        upload,
         now, generation: e.generation, loadConcretePlate: (which) => e.loadConcretePlate(db, bucket, which),
       },
     });
+    const gate = await import("../lib/bottom-blur.mjs");
+    const buf = stored.get(res.generated.url);
+    if (buf) res = { ...res, ...gate.blurFields(await gate.safeBottomBlur(buf), res.note) };
     return { url: res.generated.url, usd: await costOf(res.usage, res.model), res };
   } catch (err) {
     // Paid: the image was made (the cut-out or the plate step failed), or the model handed back the staff photo.

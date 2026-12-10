@@ -293,6 +293,8 @@ export function readGenerateResult(data, productId) {
     ok: true,
     proposedUrl: hit.proposedUrl,
     engine: hit.engine || null,
+    // The server's bottom-blur gate (11 Dec 2026).
+    ...(hit.qualityFlag === "blurred_bottom" ? { blurred: true } : {}),
     // The image the SERVER actually read. Absent from any deployed build older
     // than the `sourceUrl` argument — which is the signal a caller needs to
     // refuse a side-by-side it cannot vouch for. Deliberately NOT defaulted to
