@@ -31,7 +31,7 @@ export const APPROVED_SOURCE = "approved";
 const PID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 // Writers whose change after an approval is NOT a human decision to keep: S36's one-off restore (the
 // reversed rule) and this rule itself. Anything else newer than the approval (edit, undo, re-shoot …) wins.
-const NOT_HUMAN = new Set(["photokeep_restore", APPROVED_SOURCE]);
+const NOT_HUMAN = new Set(["photokeep_restore", APPROVED_SOURCE, `${APPROVED_SOURCE}_revert`]);
 
 const isHttp = (u) => typeof u === "string" && /^https:\/\//.test(u);
 
@@ -113,6 +113,9 @@ export function decide(pid, product, pick, { at, by = "script:s65-photosync" } =
   if (Number(p.photoUpdatedAt) > approvedAt) return { action: "none", reason: "reshot-after-approval" };
   const src = p.photoSource;
   if (src && Number(src.at) > approvedAt && !NOT_HUMAN.has(String(src.from))) return { action: "none", reason: `changed-after-approval:${src.from}` };
+  // Writers that stamp neither still leave a photoHistory entry (every photoUrl move records one).
+  const later = latestHumanHistory(p.photoHistory);
+  if (later && later.at > approvedAt) return { action: "none", reason: `changed-after-approval:history:${later.source}` };
 
   // The approval is of the ORIGINAL (he approved the app photo after a switch): bring it back.
   if (isApprovedSwitch(p) && samePhoto(url, p.photoUrlOriginal)) return revert(p, at, by, "original-approved");
@@ -134,6 +137,18 @@ export function decide(pid, product, pick, { at, by = "script:s65-photosync" } =
   return { action: "switch", reason: "approved", url, patch };
 }
 
+/** The newest photoHistory entry written by someone other than S36's restore or this rule: { at, source } | null. */
+function latestHumanHistory(h) {
+  if (!h || typeof h !== "object") return null;
+  let best = null;
+  for (const [k, v] of Object.entries(h)) {
+    if (!/^\d+$/.test(k) || !v || typeof v !== "object" || NOT_HUMAN.has(String(v.source))) continue;
+    const at = Number(k);
+    if (!best || at > best.at) best = { at, source: String(v.source || "edit") };
+  }
+  return best;
+}
+
 function revert(p, at, by, reason) {
   const orig = String(p.photoUrlOriginal);
   if (samePhoto(orig, p.photoUrl)) return { action: "none", reason: "already-original" };
@@ -143,4 +158,4 @@ function revert(p, at, by, reason) {
 }
 
 /** The fields decide() reads, for child-by-child reads (never a whole product record). */
-export const PRODUCT_FIELDS = Object.freeze(["photoUrl", "photoUrlOriginal", "studioPhotoUrl", "photoSource", "photoUpdatedAt", "mergedInto"]);
+export const PRODUCT_FIELDS = Object.freeze(["photoUrl", "photoUrlOriginal", "studioPhotoUrl", "photoSource", "photoUpdatedAt", "mergedInto", "photoHistory"]);

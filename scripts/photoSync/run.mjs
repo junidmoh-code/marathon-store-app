@@ -56,6 +56,7 @@ async function readProduct(pid) {
 }
 
 let off = false;
+let retryLater = () => {};
 const rebuild = thumbRebuilder(bucket, "proposal");
 const rebuildOriginal = thumbRebuilder(bucket, "approved_revert");
 
@@ -91,13 +92,22 @@ async function syncOne(pid, pickIn = undefined) {
   const oldThumb = await saveOldThumb(pid, at);
   appendFileSync(ledger(), JSON.stringify({ pid, at, action: d.action, reason: d.reason, url: d.url, before: product, oldThumb, pick: pick ? { state: pick.state, shown: pick.shown || null, approvedAt: pick.approvedAt || pick.at || null } : null }) + "\n");
   const thumb = await (d.action === "revert" ? rebuildOriginal : rebuild)(pid, d.url).catch((e) => ({ ok: false, reason: String(e?.message || e) }));
-  // Write only if the photo is still what was decided on (a re-shoot during the thumbnail wins).
-  const tx = await db.ref(`products/${pid}/photoUrl`).transaction((cur) => (cur === (product.photoUrl ?? null) ? cur : undefined), null, false);
-  if (!tx.committed) {
-    tally("raced");
-    if (thumb?.ok && product.photoUrl) await rebuildOriginal(pid, (await kid(`products/${pid}/photoUrl`)) || product.photoUrl).catch(() => {});
-    return { ...d, raced: true };
+  // NO THUMBNAIL, NO SWITCH: photoUrl is the tills' content marker — moving it with the old thumbnail in place
+  // would freeze the old picture on every till. Left for the next pass (watch: retried in 10 min).
+  if (!thumb?.ok) {
+    tally("thumb-failed");
+    log(`THUMB FAILED ${pid} (${thumb?.reason || "?"}) — photo not switched, will retry`);
+    if (!thumb?.downloadFailed && product.photoUrl) await rebuildOriginal(pid, product.photoUrl).catch(() => {});
+    return { ...d, thumbFailed: true };
   }
+  // Decide again on the record as it is NOW (a re-shoot / Undo / edit during the thumbnail wins), and write only
+  // if photoUrl is still what was decided on.
+  const after = await readProduct(pid);
+  const d3 = decide(pid, after, pick, { at, by: BY });
+  const putBack = async () => { const cur = after.photoUrl || product.photoUrl; if (cur) await rebuildOriginal(pid, cur).catch(() => {}); };
+  if (d3.action !== d.action || d3.url !== d.url || (after.photoUrl ?? null) !== (product.photoUrl ?? null)) { tally("raced"); await putBack(); return { ...d, raced: true }; }
+  const tx = await db.ref(`products/${pid}/photoUrl`).transaction((cur) => (cur === (product.photoUrl ?? null) ? cur : undefined), null, false);
+  if (!tx.committed) { tally("raced"); await putBack(); return { ...d, raced: true }; }
   try {
     await db.ref(`products/${pid}`).update(d.patch);
   } catch (e) {
@@ -142,7 +152,11 @@ async function undo(file) {
     const patch = {};
     for (const f of ["photoUrl", "photoUrlOriginal", "studioPhotoUrl", "photoSource"]) patch[f] = e.before[f] ?? null;
     if (!APPLY) { log(`DRY undo ${e.pid} → ${e.before.photoUrl}`); tally("undo"); continue; }
-    if (e.before.photoUrl) await rebuildOriginal(e.pid, e.before.photoUrl).catch(() => {});
+    // The thumbnail of the photo put back FIRST; no thumbnail, no undo (the tills would freeze the wrong picture).
+    const t = e.before.photoUrl ? await rebuildOriginal(e.pid, e.before.photoUrl).catch((x) => ({ ok: false, reason: String(x) })) : { ok: true };
+    if (!t?.ok) { tally("undo-thumb-failed"); log(`UNDO SKIPPED ${e.pid}: thumbnail (${t?.reason})`); continue; }
+    const tx = await db.ref(`products/${e.pid}/photoUrl`).transaction((c) => (samePhoto(c, e.url) ? c : undefined), null, false);
+    if (!tx.committed) { tally("undo-skip-changed"); continue; }
     await db.ref(`products/${e.pid}`).update(patch);
     tally("undo"); log(`UNDO ${e.pid}`);
   }
@@ -159,16 +173,20 @@ async function watch() {
     while (queue.size) {
       const [pid, pick] = queue.entries().next().value;
       queue.delete(pid);
-      try { await syncOne(pid, pick); } catch (e) { tally("error"); log(`ERROR ${pid}: ${e?.message || e}`); }
+      try { const r = await syncOne(pid, pick); if (r?.thumbFailed || r?.failed) retryLater(pid); } catch (e) { tally("error"); log(`ERROR ${pid}: ${e?.message || e}`); retryLater(pid); }
     }
     running = false;
   };
   const known = new Map();
   const push = (s) => { known.set(s.key, s.val()); queue.set(s.key, s.val()); drain(); };
+  // A listener refused (permissions, auth): exit non-zero so launchd restarts the job — never a silent stop.
+  const fail = (e) => { log(`LISTENER FAILED: ${e?.message || e}`); process.exit(1); };
   const ref = db.ref(PICKS);
-  ref.on("child_added", push);
-  ref.on("child_changed", push);
-  ref.on("child_removed", (s) => { known.delete(s.key); queue.set(s.key, null); drain(); });
+  ref.on("child_added", push, fail);
+  ref.on("child_changed", push, fail);
+  ref.on("child_removed", (s) => { known.delete(s.key); queue.set(s.key, null); drain(); }, fail);
+  // A product whose thumbnail could not be made is tried again in 10 minutes.
+  retryLater = (pid) => setTimeout(() => { if (known.has(pid) && !queue.has(pid)) { queue.set(pid, known.get(pid)); drain(); } }, 10 * 60 * 1000);
   setInterval(() => { for (const [pid, v] of known) if (!queue.has(pid)) queue.set(pid, v); drain(); log("6-hourly re-check queued", counts); }, SWEEP_MS);
   setInterval(() => log("alive", counts), 30 * 60 * 1000);
   log("watching", PICKS);

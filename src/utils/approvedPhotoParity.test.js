@@ -26,3 +26,10 @@ describe("a generated photo shown without the approved marker (AI Studio's Appro
     expect(cjs.originalPhotoOf(c)).toBe(STAFF);
   });
 });
+describe("parity on every generated-photo path (studio.jpg, cutout, black_friday stages, own upload)", () => {
+  const P = (path) => `${B}${encodeURIComponent(path)}?alt=media&token=q`;
+  it.each(["products/p1/studio.jpg", "products/p1/cutout-1.png", "products/p1/black_friday/g1795-s1.jpg", "products/p1/black_friday/src_1.jpg", "products/p1/shopify/gen_1.jpg", "products/p1/photo_proposal_x.jpg"])("%s", (path) => {
+    const c = { photoUrl: P(path), photoUrlOriginal: STAFF };
+    expect(cjs.originalPhotoOf(c)).toBe(originalPhotoOf(c));
+  });
+});

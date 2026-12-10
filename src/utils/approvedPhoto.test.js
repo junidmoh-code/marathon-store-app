@@ -95,3 +95,16 @@ describe("primaryPhotoPatch approved:true (AI Studio's Approve)", () => {
     expect(primaryPhotoPatch(PID, { photoUrl: STAFF }, GEN, { at: AT, source: "ai_studio" })).not.toHaveProperty("photoUrl");
   });
 });
+
+describe("review fixes (S65 architect)", () => {
+  it("a photoHistory entry newer than the approval by a human writer wins, even with no stamp", () => {
+    const p = { photoUrl: STAFF, photoHistory: { [AT - 10]: { url: "x", source: "shopify_publish" } } };
+    expect(decide(PID, p, pick(), { at: AT }).reason).toMatch(/changed-after-approval:history/);
+    const q = { photoUrl: STAFF, photoHistory: { [AT - 10]: { url: "x", source: "photokeep_restore" } } };
+    expect(decide(PID, q, pick(), { at: AT }).action).toBe("switch");
+  });
+  it("this rule's own revert is not a human change", () => {
+    const p = { photoUrl: STAFF, photoUrlOriginal: STAFF, photoSource: { from: "approved_revert", at: AT - 10, url: STAFF } };
+    expect(decide(PID, p, pick(), { at: AT }).action).toBe("switch");
+  });
+});

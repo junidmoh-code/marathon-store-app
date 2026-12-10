@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback, useContext, useDeferredValue, useLayoutEffect, Fragment } from "react";
 import { ref, onValue, set, update, remove, push, runTransaction, get, query, orderByChild, orderByKey, equalTo, startAt, endAt } from "firebase/database";
 import AiSpendTab from "./components/AiSpendTab";
+import { isAiPhotoUrl } from "./utils/aiPhoto";
 import { useActiveStore, requestSwitch as requestActiveStoreSwitch, activeStoreStamp } from "./utils/activeStore";
 import { ref as storageRef, uploadBytes, getDownloadURL, getBlob, deleteObject } from "firebase/storage";
 import { signInAnonymously, signInWithPopup, signOut, onAuthStateChanged } from "firebase/auth";
@@ -4435,7 +4436,8 @@ function AdminReviewPhotosTab({ products = [] }) {
         product: products.find((x) => x.id === row.id) || {}, newUrl: row.proposedUrl, source: "ai_studio",
         // Approve = the approved photo is the display photo everywhere (Junid, 10 Dec 2026 — S65).
         approved: true,
-        by: auth.currentUser?.uid || null, extra: { photoUrlOriginal: row.originalUrl },
+        // The kept original is never replaced: set only when none is kept and the proposal's is a real original.
+        by: auth.currentUser?.uid || null, extra: (() => { const pr = products.find((x) => x.id === row.id) || {}; return !pr.photoUrlOriginal && row.originalUrl && !isAiPhotoUrl(row.originalUrl) ? { photoUrlOriginal: row.originalUrl } : {}; })(),
       }, { rebuildThumb: writeApprovedProposalThumb });
       if (!res.ok) throw new Error(res.message);
       await update(ref(database, `aiAssistant/photoProposals/${row.id}`), { status: "approved", decidedAt: serverNowMs() });
