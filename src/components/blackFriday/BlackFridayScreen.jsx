@@ -48,6 +48,10 @@ const UNDO_MS = 6000;
 const BAR_ARM_MS = 700;      // the "N new" bar takes taps only this long after it appears
 const UNDONE_HOLD_MS = 10_000; // an undone row that never comes back (another tab now) stops waiting after this
 const BAR_H = 64;            // the selection bar
+const BUSY_MAX_MS = 20_000;  // a tap with no answer: its buttons come back after this
+const QUEUE_POLL_MS = 10_000; // while photos are being made, how often the card asks
+const QUEUE_CHUNK = 200;     // the most the queue takes in one call
+export const STEP_ARM_MS = 700; // after the opened photo moves to the next product, Approve / Regenerate wait this long
 const BULK_CHUNK = 100;      // a bulk action goes to the server this many at a time, with progress
 const SAVE_MS = 400;         // the selection is saved this long after the last tick
 const BOTTOM_ROOM = 64 + 80; // bar + toast: the last row always stays clear of both
@@ -129,18 +133,50 @@ export async function photoToBase64(file) {
   return btoa(bin);
 }
 
-/** Every photo a product has, one per screen width — swipe (or the arrows) — and "Use this photo". */
-export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null }) {
+/**
+ * What Approve in the opened photo does with the photo on screen: null = nothing to approve. Pure.
+ * review: the product is on the "new photos" review list (an approved product can take its new photo there).
+ */
+export function viewerApproveKind(r, g, { review = false } = {}) {
+  if (!r || !g || r.noPrice) return null;
+  const same = g.id === shownId(r);
+  if (r.tab === "approved" && !review) return null;
+  if (isApprovedTab(r.tab) && same) return null;
+  if (same) return "shown";
+  if (g.id === "na") return r.tab === "newArrivals" ? "naBack" : null;
+  if (g.id === "app") return r.tab === "newArrivals" ? "naApp" : "app";
+  return "gen";
+}
+
+const SWIPE_PX = 50;
+/**
+ * The opened photo: the photo on screen beside the original (alone when there is no other), with Approve,
+ * Regenerate and Next. Swipe = next / previous PRODUCT (Junid, 10 Dec 2026); ‹ › = this product's other photos.
+ * Nothing here scrolls or drags: the photo opens where it is and stays there.
+ */
+export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = null, onPrev = null, onApprove = null, onRegenerate = null, review = false, startId = null, position = "", message = null }) {
   const items = r.gallery && r.gallery.length ? r.gallery : (r.shown ? [{ id: "app", url: r.shown, label: "Photo" }] : []);
   const showing = shownId(r);
   // The product's original (the app photo), shown beside every other photo.
   const original = items.find((g) => g.id === "app") || null;
-  const strip = useRef(null);
-  const [i, setI] = useState(() => Math.max(0, items.findIndex((g) => g.id === (r.startId || showing))));
-  useEffect(() => { if (onPlace) onPlace(items[i] ? items[i].id : null); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const el = strip.current; if (el && el.clientWidth) el.scrollLeft = i * el.clientWidth; }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (n) => { const k = Math.max(0, Math.min(items.length - 1, n)); setI(k); const el = strip.current; if (el && el.scrollTo) el.scrollTo({ left: k * el.clientWidth, behavior: "smooth" }); };
+  const has = (id) => !!id && items.some((g) => g.id === id);
+  // Opens on: the photo asked for, else the one the row shows — and when that is the original, the newest other one.
+  const others = items.filter((g) => g.id !== "app");
+  const first = [startId, r.startId].find(has) || (showing !== "app" && has(showing) ? showing : others.length ? others[others.length - 1].id : "app");
+  const [sel, setSel] = useState(first);
+  // A NEW PHOTO REPLACES THE OLD ONE AT ONCE (Junid, 10 Dec 2026): when one lands while the product is open, it shows.
+  const latest = `${r.aiGenId || ""}|${r.generatedUrl || ""}`;
+  const seen = useRef(latest);
+  useEffect(() => {
+    if (seen.current === latest) return;
+    seen.current = latest;
+    const id = has(r.aiGenId) ? r.aiGenId : has("na") ? "na" : null;
+    if (id) setSel(id);
+  }, [latest]); // eslint-disable-line react-hooks/exhaustive-deps
+  const i = Math.max(0, items.findIndex((g) => g.id === (has(sel) ? sel : first)));
   const g = items[i] || null;
+  useEffect(() => { if (onPlace) onPlace(g ? g.id : null); }, [g && g.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const go = (n) => { const k = Math.max(0, Math.min(items.length - 1, n)); if (items[k]) setSel(items[k].id); };
   const na = r.tab === "newArrivals";
   // What "Use this photo" does for the photo on screen (null = nothing to do).
   // Approved = Select and Remove only (30 Nov 2026): the viewer only shows the photos there.
@@ -148,32 +184,49 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null }) {
     : g.id === "app" && na ? { label: r.noPrice ? null : "Approve with this photo", kind: "naApp" }
     : g.id === "na" ? (na ? { label: "Use this photo", kind: "naBack" } : null)
     : { label: isApprovedTab(r.tab) ? "Use this photo (approves it)" : "Use this photo", kind: g.id === "app" ? "app" : "gen" };
+  const kind = onApprove ? viewerApproveKind(r, g, { review }) : null;
+  const a = rowActions(r);
+  const canRegen = !!onRegenerate && (a.generate || a.regenerate || (review && r.tab === "approved"));
+  // With Approve on screen, "Use this photo" is the choose-without-approving button; the buttons that approve are Approve.
+  const showUse = !!(use && use.label) && !(onApprove && (use.kind === "naApp" || isApprovedTab(r.tab)));
+  const touch = useRef(null);
+  const onTouchStart = (e) => { const t = e.touches && e.touches[0]; touch.current = t && e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null; };
+  const onTouchEnd = (e) => {
+    const from = touch.current; touch.current = null;
+    const t = e.changedTouches && e.changedTouches[0];
+    if (!from || !t) return;
+    const dx = t.clientX - from.x, dy = t.clientY - from.y;
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy)) return;
+    const f = dx < 0 ? onNext : onPrev;
+    if (f) f();
+  };
+  const img = { objectFit: "contain", pointerEvents: "none", WebkitUserDrag: "none", ...NO_CALLOUT };
   return (
-    <div data-testid="viewer" onClick={onClose} style={{ position: "fixed", inset: 0, background: "#000", zIndex: 60, display: "flex", flexDirection: "column" }}>
+    <div data-testid="viewer" onClick={onClose} style={{ position: "fixed", inset: 0, background: "#000", zIndex: 60, display: "flex", flexDirection: "column", overscrollBehavior: "contain" }}>
       <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", alignItems: "center", gap: 8, padding: "calc(10px + env(safe-area-inset-top)) 12px 8px" }}>
-        <div style={{ flex: 1, fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
+          <div data-testid="viewer-sub" style={{ fontSize: 11, color: GRAY }}>{price(r.price)}{position ? ` · ${position}` : ""}{r.queued || r.generating ? " · new photo being made" : ""}</div>
+        </div>
         <button data-testid="viewer-close" onClick={onClose} style={{ ...bGray, minHeight: 36, padding: "0 12px" }} aria-label="Close">✕</button>
       </div>
-      <div ref={strip} data-testid="viewer-strip" onClick={(e) => e.stopPropagation()} onScroll={(e) => { const el = e.currentTarget; if (el.clientWidth) setI(Math.round(el.scrollLeft / el.clientWidth)); }}
-        style={{ flex: 1, display: "flex", overflowX: "auto", scrollSnapType: "x mandatory", WebkitOverflowScrolling: "touch", scrollbarWidth: "none" }}>
-        {items.map((x, k) => (
-          <div key={x.id} style={{ flex: "0 0 100%", scrollSnapAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", padding: 8, boxSizing: "border-box" }}>
-            {/* Full resolution only for the photo on screen and its neighbours: never every 4K photo at once. */}
-            {Math.abs(k - i) <= 1 && (original && x.id !== "app"
-              // ORIGINAL | GENERATED side by side (Junid, 6 Dec 2026): every other photo is shown beside the original.
-              ? <div data-testid="viewer-compare" style={{ display: "flex", gap: 6, width: "100%", height: "100%" }}>
-                  {[{ u: original.url, t: "Original" }, { u: x.url, t: x.label || "Generated" }].map((c, n) => (
-                    <div key={n} style={{ flex: "1 1 50%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4 }}>
-                      <div data-testid={n === 0 ? "compare-original" : "compare-generated"} style={{ fontSize: 11, color: "#fff", opacity: 0.8 }}>{c.t}</div>
-                      <img src={c.u} alt={c.t} draggable={false} decoding="async" style={{ maxWidth: "100%", maxHeight: "calc(100% - 20px)", objectFit: "contain", ...NO_CALLOUT }} />
-                    </div>
-                  ))}
+      <div data-testid="viewer-strip" onClick={(e) => e.stopPropagation()} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onDragStart={(e) => e.preventDefault()}
+        style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: 8, boxSizing: "border-box", overflow: "hidden", touchAction: "none", ...NO_CALLOUT }}>
+        {g && (original && g.id !== "app"
+          // ORIGINAL | GENERATED side by side (Junid, 6 Dec 2026): every other photo is shown beside the original.
+          ? <div data-testid="viewer-compare" style={{ display: "flex", gap: 6, width: "100%", height: "100%" }}>
+              {[{ u: original.url, t: "Original" }, { u: g.url, t: g.label || "Generated" }].map((c, n) => (
+                <div key={`${n}-${c.u}`} style={{ flex: "1 1 50%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4 }}>
+                  <div data-testid={n === 0 ? "compare-original" : "compare-generated"} style={{ fontSize: 11, color: "#fff", opacity: 0.8 }}>{c.t}</div>
+                  <img src={c.u} alt={c.t} draggable={false} decoding="async" style={{ maxWidth: "100%", maxHeight: "calc(100% - 20px)", ...img }} />
                 </div>
-              : <img src={x.url} alt={x.label} draggable={false} decoding="async" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", ...NO_CALLOUT }} />)}
-          </div>
-        ))}
+              ))}
+            </div>
+          // key = the address: a new photo never keeps the old one on screen while it loads.
+          : <img key={g.url} src={g.url} alt={g.label} draggable={false} decoding="async" style={{ maxWidth: "100%", maxHeight: "100%", ...img }} />)}
       </div>
-      <div onClick={(e) => e.stopPropagation()} style={{ padding: "8px 12px calc(12px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 8 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ padding: "8px 12px calc(12px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 8, touchAction: "manipulation" }}>
+        {message && <div data-testid="viewer-message" style={{ fontSize: 12, color: AMBER, textAlign: "center", maxHeight: 48, overflowY: "auto" }}>{message}</div>}
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <button data-testid="viewer-prev" disabled={i === 0} onClick={() => go(i - 1)} style={{ ...bGray, minHeight: 40, padding: "0 14px" }} aria-label="Previous photo">‹</button>
           <div data-testid="viewer-label" style={{ flex: 1, textAlign: "center", fontSize: 13 }}>
@@ -182,7 +235,15 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null }) {
           </div>
           <button data-testid="viewer-next" disabled={i >= items.length - 1} onClick={() => go(i + 1)} style={{ ...bGray, minHeight: 40, padding: "0 14px" }} aria-label="Next photo">›</button>
         </div>
-        {use && use.label && <button data-testid="viewer-use" disabled={busy} onClick={() => onUse(r, g, use.kind)} style={{ ...bGreen, minHeight: 48, fontSize: 15 }}>{use.label}</button>}
+        {showUse && <button data-testid="viewer-use" disabled={busy} onClick={() => onUse(r, g, use.kind)} style={{ ...(onApprove ? bGray : bGreen), minHeight: onApprove ? 40 : 48, fontSize: onApprove ? 13 : 15 }}>{use.label}</button>}
+        {onApprove && r.noPrice && <div style={{ fontSize: 12, color: AMBER, textAlign: "center" }}>No price, set price first</div>}
+        {(onApprove || onNext) && <div style={{ display: "flex", gap: 8 }}>
+          {onPrev && <button data-testid="viewer-back-product" onClick={onPrev} style={{ ...bGray, minHeight: 52, padding: "0 14px" }} aria-label="Previous product">‹</button>}
+          {canRegen && <button data-testid="viewer-regenerate" disabled={busy || !!r.generating} onClick={() => onRegenerate(r)} style={{ ...bBlue, flex: 1, minHeight: 52, fontSize: 15 }}>{r.generating ? "Queued…" : a.generate ? "Generate" : "Regenerate"}</button>}
+          {kind ? <button data-testid="viewer-approve" disabled={busy || !!r.generating} onClick={() => onApprove(r, g, kind)} style={{ ...bGreen, flex: 1, minHeight: 52, fontSize: 15 }}>Approve</button>
+            : isApprovedTab(r.tab) ? <div data-testid="viewer-approved" style={{ flex: 1, alignSelf: "center", textAlign: "center", color: GREEN, fontWeight: 800 }}>Approved ✓</div> : null}
+          <button data-testid="viewer-next-product" disabled={!onNext} onClick={() => onNext && onNext()} style={{ ...bGray, minHeight: 52, padding: "0 16px", fontSize: 15, fontWeight: 700 }}>Next ›</button>
+        </div>}
       </div>
     </div>
   );
@@ -285,7 +346,10 @@ function useTotal(store, pid) {
   return store ? store.get(pid) : undefined;
 }
 
-function Row({ r, busy, gen, on, selectMode, selected }) {
+function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
+  // Only THIS product waits for its own tap (Junid, 10 Dec 2026: buttons went dead while any request was in flight).
+  const busy = allBusy || !!(on.pending && on.pending.has(r.pid));
+  const gen = working || (r.queued ? "Queued…" : null);
   const a = rowActions(r);
   const web = webLabel(r);
   const sm = { ...bGray, padding: "4px 8px", fontSize: 11, minHeight: 28, flex: "0 0 auto", whiteSpace: "nowrap" };
@@ -643,7 +707,11 @@ export default function BlackFridayScreen({ api, onExit }) {
   const [tabPicked, setTab] = useState(su.tab || null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState(() => new Set()); // products with a tap on its way to the server
   const [note, setNote] = useState(null);
+  // THE GENERATE QUEUE (genQueue.js): made in the cloud; the card only asks how it is going.
+  const useQueue = typeof api.genQueue === "function" && typeof api.genStatus === "function";
+  const [queue, setQueue] = useState({ queued: [], review: [] });
   const [gens, setGens] = useState({});
   const [sched, setSched] = useState(false); // the Scheduling tab (from the Approved tab)
   // THE HOUSE STYLE, ASKED AT EVERY TAP (Junid, 30 Nov 2026): Marathon (as it is) or Concrete (the fixed plate).
@@ -891,8 +959,16 @@ export default function BlackFridayScreen({ api, onExit }) {
     patches.current.set(pid, { row, rejected: !!rejected, at: serverNowMs() });
     setMain(fix); setUnder(fix);
   };
-  const run = async (fn, { reload = false, undo = null } = {}) => {
-    setBusy(true); setNote(null);
+  // pid: only that product's buttons wait. Either way they come back after BUSY_MAX_MS, answer or no answer.
+  const hold = (pid) => {
+    if (pid) setPending((s) => new Set(s).add(pid)); else setBusy(true);
+    let done = false;
+    const free = () => { if (done) return; done = true; clearTimeout(t); if (pid) setPending((s) => { const n = new Set(s); n.delete(pid); return n; }); else setBusy(false); };
+    const t = setTimeout(free, BUSY_MAX_MS);
+    return free;
+  };
+  const run = async (fn, { reload = false, undo = null, pid = null } = {}) => {
+    const free = hold(pid); setNote(null);
     try {
       const r = await fn();
       // The photo truly changed since he looked (stale): that one card reloads in place with the photo it shows now.
@@ -912,7 +988,7 @@ export default function BlackFridayScreen({ api, onExit }) {
       if (reload) loadFull(); else if (r && r.pid) loadSoon();
       if (reload && showUnder) loadUnder();
     } catch (e) { setNote(e?.message || String(e)); loadFull(); }
-    finally { setBusy(false); }
+    finally { free(); }
   };
   // The row as the card shows it now (main tabs or the under-13 list), before a tap changes it.
   const findRow = (pid) => {
@@ -947,7 +1023,7 @@ export default function BlackFridayScreen({ api, onExit }) {
     const pids = Object.keys(items || {});
     const mark = (fn) => setSettled((m) => { if (!pids.some((p) => m.has(p))) return m; const n = new Map(m); for (const p of pids) if (n.has(p)) fn(n, p); return n; });
     mark((n, p) => n.set(p, { ...n.get(p), undoing: true }));
-    setBusy(true); setNote(null);
+    const free = hold(null); setNote(null);
     let refused = new Set(), failed = false;
     try {
       const r = await api.undo(items);
@@ -961,7 +1037,7 @@ export default function BlackFridayScreen({ api, onExit }) {
     // shows it back (the effect above).
     mark((n, p) => n.set(p, failed ? { ...n.get(p), undoing: false } : refused.has(p) ? { ...n.get(p), undoing: false, undo: null } : { ...n.get(p), undone: true, undoing: false, undo: null, label: "Undone ✓" }));
     if (!failed) setTimeout(() => setSettled((m) => { const n = new Map(m); let ch = false; for (const p of pids) { const e = n.get(p); if (e && e.undone) { n.delete(p); touched.current.add(p); ch = true; } } return ch ? n : m; }), UNDONE_HOLD_MS);
-    try { await loadFull(); if (showUnder) await loadUnder(); } finally { setBusy(false); }
+    try { await loadFull(); if (showUnder) await loadUnder(); } finally { free(); }
   };
   const undoOne = (items, pid) => (items && items[pid] ? undoWith({ [pid]: items[pid] }) : null);
   const sigOfRow = (r) => r.sig || (r.use === "generated" ? r.genId : "current");
@@ -1192,25 +1268,26 @@ export default function BlackFridayScreen({ api, onExit }) {
   };
   const sec = (s) => (r) => ({ ...r, section: s });
   const on = {
-    approve: (r) => run(() => api.approve(r.pid, r.section, sigOfRow(r)), { undo: (x) => (x && x.undo ? { text: `Approved ${r.name}`, reverse: undoWith(x.undo) } : null) }),
-    reject: (r) => run(() => api.reject(r.pid, r.section), { undo: (x) => (x && x.undo ? { text: `Rejected ${r.name}`, reverse: undoWith(x.undo) } : null) }),
-    reset: (r) => run(() => api.reset(r.pid)),
-    repost: (r) => run(() => api.repost([r.pid]), { reload: true }),
+    pending,
+    approve: (r) => run(() => api.approve(r.pid, r.section, sigOfRow(r)), { pid: r.pid, undo: (x) => (x && x.undo ? { text: `Approved ${r.name}`, reverse: undoWith(x.undo) } : null) }),
+    reject: (r) => run(() => api.reject(r.pid, r.section), { pid: r.pid, undo: (x) => (x && x.undo ? { text: `Rejected ${r.name}`, reverse: undoWith(x.undo) } : null) }),
+    reset: (r) => run(() => api.reset(r.pid), { pid: r.pid }),
+    repost: (r) => run(() => api.repost([r.pid]), { reload: true, pid: r.pid }),
     use: (r, use) => {
       // With his own photo on the card, "Use current photo" is THAT photo (= the replaced one); on a New Arrival it approves it.
       if (use === "current" && r.srcId && r.sig !== r.srcId) {
-        if (r.tab === "newArrivals") return run(async () => { const u = await api.use(r.pid, "generated", r.srcId, r.section); if (u && u.ok === false) return u; return api.approve(r.pid, r.section, r.srcId); }, { undo: (x) => (x && x.undo ? { text: `Approved ${r.name} (your photo)`, reverse: undoWith(x.undo) } : null) });
-        return run(() => api.use(r.pid, "generated", r.srcId, r.section));
+        if (r.tab === "newArrivals") return run(async () => { const u = await api.use(r.pid, "generated", r.srcId, r.section); if (u && u.ok === false) return u; return api.approve(r.pid, r.section, r.srcId); }, { pid: r.pid, undo: (x) => (x && x.undo ? { text: `Approved ${r.name} (your photo)`, reverse: undoWith(x.undo) } : null) });
+        return run(() => api.use(r.pid, "generated", r.srcId, r.section), { pid: r.pid });
       }
       // A New Arrival: "Use current photo" approves it with the app's photo, as on the New Arrivals card (with Undo).
-      if (r.tab === "newArrivals" && use === "current") return run(() => api.approve(r.pid, r.section, "current"), { undo: (x) => (x && x.undo ? { text: `Approved ${r.name} (current photo)`, reverse: undoWith(x.undo) } : null) });
-      return run(() => api.use(r.pid, use, use === "generated" ? (r.aiGenId || r.genId) : null, r.section));
+      if (r.tab === "newArrivals" && use === "current") return run(() => api.approve(r.pid, r.section, "current"), { pid: r.pid, undo: (x) => (x && x.undo ? { text: `Approved ${r.name} (current photo)`, reverse: undoWith(x.undo) } : null) });
+      return run(() => api.use(r.pid, use, use === "generated" ? (r.aiGenId || r.genId) : null, r.section), { pid: r.pid });
     },
-    generate,
-    retry: (r) => generate(r, null, lastBox.current[r.pid] || null),
+    generate: (r, chosen, boxKey = null) => (useQueue ? enqueue([r], { chosen, boxKey }) : generate(r, chosen, boxKey)),
+    retry: (r) => on.generate(r, null, lastBox.current[r.pid] || null),
     boxApi: api.boxFind ? api : null,
     boxOffers,
-    gallery: (r) => { viewerAt.current = null; setViewer(r); },
+    gallery: (r) => { viewerAt.current = null; setNote(null); setViewer(r); },
     thumb: api.thumb,
     // Replace photo: the iPhone's own picker (Photo Library, Take Photo, Choose File).
     replace: (r) => { replaceFor.current = r; if (fileRef.current) { fileRef.current.value = ""; fileRef.current.click(); } },
@@ -1246,16 +1323,118 @@ export default function BlackFridayScreen({ api, onExit }) {
       loadFull(); if (showUnder) loadUnder();
     } catch (e) { setFind((f) => (f ? { ...f, picking: null, error: e?.message || String(e) } : f)); }
   };
-  const useFromViewer = (r, g, kind) => {
-    setViewer(null);
+  const useFromViewer = (r, g, kind, { stay = false } = {}) => {
+    if (!stay) setViewer(null);
     touched.current.add(r.pid);
     const approved = isApprovedTab(r.tab);
     const undoOf = (text) => (x) => (x && x.undo ? { text, reverse: undoWith(x.undo) } : null);
-    if (kind === "naApp") return run(async () => { if (r.bfPhoto || r.srcId) { const u = await api.use(r.pid, "current", null, r.section, { app: true }); if (u && u.ok === false) return u; } return api.approve(r.pid, r.section, "current"); }, { undo: undoOf(`Approved ${r.name} (app photo)`) });
-    if (kind === "naBack") return run(() => api.use(r.pid, "current", null, r.section, { app: true }));
-    if (kind === "app") return run(() => api.use(r.pid, "current", null, r.section, { app: true, approve: approved }), { undo: approved ? undoOf(`Approved ${r.name} with the app photo`) : null });
-    return run(() => api.use(r.pid, "generated", g.id, r.section, { approve: approved }), { undo: approved ? undoOf(`Approved ${r.name} with ${g.label}`) : null });
+    if (kind === "naApp") return run(async () => { if (r.bfPhoto || r.srcId) { const u = await api.use(r.pid, "current", null, r.section, { app: true }); if (u && u.ok === false) return u; } return api.approve(r.pid, r.section, "current"); }, { pid: r.pid, undo: undoOf(`Approved ${r.name} (app photo)`) });
+    if (kind === "naBack") return run(() => api.use(r.pid, "current", null, r.section, { app: true }), { pid: r.pid });
+    if (kind === "app") return run(() => api.use(r.pid, "current", null, r.section, { app: true, approve: approved }), { pid: r.pid, undo: approved ? undoOf(`Approved ${r.name} with the app photo`) : null });
+    return run(() => api.use(r.pid, "generated", g.id, r.section, { approve: approved }), { pid: r.pid, undo: approved ? undoOf(`Approved ${r.name} with ${g.label}`) : null });
   };
+  // Approve in the opened photo: exactly the photo on screen, then on to the next product.
+  // A DOUBLE TAP never reaches the next product: it has just appeared under the same button, unseen.
+  const steppedAt = useRef(0);
+  const tooSoon = () => Date.now() - steppedAt.current < STEP_ARM_MS;
+  const approveInViewer = (r, g, kind) => {
+    if (tooSoon()) return null;
+    steppedAt.current = Date.now();
+    const undo = (x) => (x && x.undo ? { text: `Approved ${r.name}`, reverse: undoWith(x.undo) } : null);
+    touched.current.add(r.pid);
+    stepViewer(1, { orClose: true });
+    dropReview(r.pid);
+    if (kind === "shown") return on.approve(r);
+    if (kind === "naApp") return useFromViewer(r, g, kind, { stay: true });
+    if (kind === "naBack") return run(async () => { const u = await api.use(r.pid, "current", null, r.section, { app: true }); if (u && u.ok === false) return u; return api.approve(r.pid, r.section, u && u.row ? sigOfRow(u.row) : "na"); }, { pid: r.pid, undo });
+    if (kind === "app") return run(() => api.use(r.pid, "current", null, r.section, { app: true, approve: true }), { pid: r.pid, undo });
+    return run(() => api.use(r.pid, "generated", g.id, r.section, { approve: true }), { pid: r.pid, undo });
+  };
+  const regenerateInViewer = (r) => { if (tooSoon()) return; steppedAt.current = Date.now(); stepViewer(1); dropReview(r.pid); enqueue([r]); };
+
+  // ── the generate queue ─────────────────────────────────────────────────────
+  const queueRef = useRef(queue);
+  queueRef.current = queue;
+  const statusTicket = useRef(0);
+  const waitingFor = useRef(new Set()); // queued as far as this phone knows
+  const seenReview = useRef(new Map()); // pid → the finish time already put on the card
+  const checkQueue = async () => {
+    if (!useQueue) return;
+    const t = ++statusTicket.current;
+    let s;
+    try { s = await api.genStatus(); } catch { return; } // offline: the cloud carries on; asked again later
+    if (!s || t !== statusTicket.current) return;
+    const queued = s.queued || [], review = s.review || [];
+    // Every finished photo goes onto its row NOW, not when the server's list is next rebuilt.
+    for (const e of review) {
+      if (seenReview.current.get(e.pid) === e.at) continue;
+      seenReview.current.set(e.pid, e.at);
+      touched.current.add(e.pid);
+      if (e.row) patch(e.pid, e.row, false);
+    }
+    const finished = [...waitingFor.current].filter((pid) => !queued.includes(pid));
+    waitingFor.current = new Set(queued);
+    for (const pid of finished) touched.current.add(pid);
+    queueRef.current = { queued, review };
+    setQueue({ queued, review });
+    if (finished.length) { loadFull(); if (showUnder) loadUnder(); }
+  };
+  const checkRef = useRef(checkQueue);
+  checkRef.current = checkQueue;
+  useEffect(() => {
+    if (!useQueue) return undefined;
+    checkRef.current();
+    const vis = () => { if (typeof document !== "undefined" && document.visibilityState === "visible") checkRef.current(); };
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", vis);
+    return () => { if (typeof document !== "undefined") document.removeEventListener("visibilitychange", vis); };
+  }, [useQueue]);
+  useEffect(() => {
+    if (!useQueue || !queue.queued.length) return undefined;
+    const t = setInterval(() => { if (typeof document === "undefined" || document.visibilityState !== "hidden") checkRef.current(); }, QUEUE_POLL_MS);
+    return () => clearInterval(t);
+  }, [useQueue, queue.queued.length]);
+  // One tap starts it (Junid, 10 Dec 2026): the product's usual house style, no question. (Long-press asks.)
+  const enqueue = async (list, { chosen = null, boxKey = null } = {}) => {
+    const rows = list.filter((r) => !genRunning.current.has(r.pid) && !r.generating);
+    if (!rows.length) return;
+    for (const r of rows) { genRunning.current.add(r.pid); touched.current.add(r.pid); }
+    const items = rows.map((r) => {
+      const look = concreteCapable(r) && !boxKey ? (chosen?.look || startLookFor(r)) : "marathon";
+      return { pid: r.pid, section: r.section || "main", na: !boxKey && r.tab === "newArrivals" && !!r.naStudio, style: look, ...(chosen?.pipeline ? { pipeline: chosen.pipeline } : {}), ...(boxKey ? { boxKey } : {}) };
+    });
+    setNote(null);
+    setGens((x) => ({ ...x, ...Object.fromEntries(rows.map((r) => [r.pid, "Queued…"])) }));
+    const clear = () => setGens((x) => { const n = { ...x }; for (const r of rows) delete n[r.pid]; return n; });
+    try {
+      for (let i = 0; i < items.length; i += QUEUE_CHUNK) {
+        const res = await api.genQueue(items.slice(i, i + QUEUE_CHUNK));
+        if (!res || res.ok === false) throw new Error((res && res.refusal) || "not queued — tap again");
+      }
+      for (const r of rows) {
+        waitingFor.current.add(r.pid);
+        const now = findRow(r.pid) || r;
+        const { failed, ...rest } = now; // eslint-disable-line no-unused-vars
+        patch(r.pid, { ...rest, queued: true, generating: true }, false);
+      }
+      setQueue((q) => ({ queued: [...new Set([...q.queued, ...rows.map((r) => r.pid)])], review: q.review.filter((e) => !rows.some((r) => r.pid === e.pid)) }));
+      statusTicket.current++; // an answer asked for before this was queued is out of date
+      checkRef.current();
+    } catch (e) { setNote(`${rows.length === 1 ? rows[0].name : `${rows.length} products`}: ${e?.message || String(e)}`); }
+    finally { clear(); for (const r of rows) genRunning.current.delete(r.pid); }
+  };
+  const dropReview = (pid) => {
+    if (!queueRef.current.review.some((e) => e.pid === pid)) return;
+    setQueue((q) => ({ ...q, review: q.review.filter((e) => e.pid !== pid) }));
+  };
+  const openReview = () => {
+    const list = queueRef.current.review;
+    if (!list.length) return;
+    viewerAt.current = null;
+    setNote(null);
+    const rows = new Map(list.map((e) => [e.pid, { ...e.row, section: findRow(e.pid)?.section || "main", startId: e.startId }]));
+    setViewer({ ...rows.get(list[0].pid), review: { pids: list.map((e) => e.pid), rows } });
+  };
+
   // ── multi-select ───────────────────────────────────────────────────────────
   const picked = [...selected.values()];
   const clearSel = () => { setSelected(new Map()); setSelLabel(null); setOnlySel(false); };
@@ -1306,6 +1485,7 @@ export default function BlackFridayScreen({ api, onExit }) {
     // Never the same product twice: skip any already queued or being made.
     const queue = picked.filter((r) => !gens[r.pid] && !r.generating);
     if (!queue.length) return;
+    if (useQueue) { clearSel(); await enqueue(queue); return; }
     // One question for the whole batch (none when nothing in it is clothing: all Marathon).
     const clothes = queue.filter(concreteCapable);
     const look = await askLook({ defaultLook: !clothes.length ? "marathon" : clothes.every((x) => startLookFor(x) === "concrete") ? "concrete" : defaultLookForAll(clothes), count: queue.length, concrete: clothes.length > 0 });
@@ -1351,6 +1531,32 @@ export default function BlackFridayScreen({ api, onExit }) {
   const underView = showUnder && under && tab === "review" ? viewOf("under", under.review.map(sec("under"))) : { rows: [], fresh: 0, changed: 0 };
   const underRows = underView.rows;
   const bar = barText(mainView.fresh + underView.fresh, mainView.changed + underView.changed);
+  // THE PRODUCTS NEXT / SWIPE WALK THROUGH: the review list he opened, else the tab as it is drawn, block by block.
+  const tabOrder = () => {
+    const seen = new Set();
+    const blocks = tab === "newArrivals" ? [mainRows]
+      : tab === "approved" || tab === "posted" ? [mainRows.filter((r) => r.noPrice), mainRows.filter((r) => !r.noPrice && r.na), mainRows.filter((r) => !r.noPrice && !r.na)]
+      : [mainRows.filter((r) => r.big), mainRows.filter((r) => !r.big), underRows];
+    return blocks.flat().filter((r) => !r._gone && !seen.has(r.pid) && seen.add(r.pid));
+  };
+  const viewerList = !viewer ? [] : viewer.review ? viewer.review.pids.map((pid) => viewer.review.rows.get(pid)) : tabOrder();
+  const viewerIx = viewer ? viewerList.findIndex((r) => r.pid === viewer.pid) : -1;
+  // The row as it is NOW (never the copy taken when it was opened — that is how an old photo stayed on screen).
+  const viewerRow = viewer ? (() => {
+    const live = (d && findRow(viewer.pid)) || (viewer.review && viewer.review.rows.get(viewer.pid));
+    const fresh = viewer.review && queue.review.find((e) => e.pid === viewer.pid);
+    return { ...viewer, ...(live || {}), ...(fresh ? fresh.row : {}), section: (live && live.section) || viewer.section, startId: viewer.startId };
+  })() : null;
+  function stepViewer(by, { orClose = false } = {}) {
+    const next = viewerList[viewerIx + by];
+    if (next) steppedAt.current = Date.now();
+    viewerAt.current = null;
+    setNote(null);
+    if (viewerIx < 0 || !next) { if (orClose) setViewer(null); return; }
+    setViewer(viewer.review ? { ...next, review: viewer.review } : { ...next, startId: null });
+    // Near the end of what is loaded: the next page is fetched.
+    if (!viewer.review && by > 0 && viewerIx + by >= viewerList.length - 5) loadMore(tab);
+  }
   // A bar that has only just appeared takes no tap: a thumb on its way to a row's button never lands on it by accident.
   if (bar && !barAt.current) barAt.current = Date.now();
   if (!bar) barAt.current = 0;
@@ -1449,7 +1655,13 @@ export default function BlackFridayScreen({ api, onExit }) {
           <div onClick={(e) => e.stopPropagation()} style={{ ...GLASS, background: "#151924", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}>
             <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{quick.name}</div>
             <div style={{ display: "flex", gap: 10 }}>
-              {quick.tab !== "approved" && <button data-testid="quick-generate" disabled={!!gens[quick.pid] || quick.generating} onClick={() => { const r = quick; setQuick(null); generate(r); }} style={{ ...bBlue, flex: 1, minHeight: 56, fontSize: 16 }}>{quick.generations ? "Regenerate" : "Generate"}</button>}
+              {quick.tab !== "approved" && <button data-testid="quick-generate" disabled={!!gens[quick.pid] || quick.generating} onClick={async () => {
+                const r = quick; setQuick(null);
+                if (!useQueue) { generate(r); return; }
+                const clothing = concreteCapable(r);
+                const chosen = await askStages({ defaultLook: clothing ? startLookFor(r) : "marathon", name: r.name, need: concretePlateNeed(r), concrete: clothing });
+                if (chosen && chosen.look) enqueue([r], { chosen });
+              }} style={{ ...bBlue, flex: 1, minHeight: 56, fontSize: 16 }}>{quick.generations ? "Regenerate" : "Generate"}</button>}
               {(quick.tab === "review" || quick.tab === "newArrivals") && !quick.noPrice && <button data-testid="quick-approve" disabled={busy || quick.generating} onClick={() => { const r = quick; setQuick(null); on.approve(r); }} style={{ ...bGreen, flex: 1, minHeight: 56, fontSize: 16 }}>Approve</button>}
             </div>
           </div>
@@ -1457,12 +1669,17 @@ export default function BlackFridayScreen({ api, onExit }) {
       )}
       {lookSheet}
       <input ref={fileRef} data-testid="replace-input" type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => uploadPicked(e.target.files && e.target.files[0])} />
-      {viewer && <PhotoViewer r={viewer} busy={busy} onUse={useFromViewer} onClose={() => setViewer(null)} onPlace={(id) => { viewerAt.current = id; savePlace(); }} />}
+      {viewer && <PhotoViewer key={viewer.pid} r={viewerRow} busy={busy || pending.has(viewer.pid)} onUse={useFromViewer} onClose={() => setViewer(null)} onPlace={(id) => { viewerAt.current = id; savePlace(); }}
+        review={!!viewer.review} startId={viewer.startId || null} position={viewerIx >= 0 ? `${viewer.review ? "new photo " : ""}${viewerIx + 1} of ${viewerList.length}` : ""} message={note}
+        onNext={viewerIx >= 0 && viewerIx < viewerList.length - 1 ? () => stepViewer(1) : null} onPrev={viewerIx > 0 ? () => stepViewer(-1) : null}
+        onApprove={approveInViewer} onRegenerate={useQueue ? regenerateInViewer : null} />}
       {find && <FindOnline r={find.r} state={find} onPick={pickOnline} onClose={() => setFind(null)} />}
       {/* EVERYTHING THAT COMES AND GOES floats in one stack at the bottom, over the list (fixed), above the selection
           bar — never over the header or the tabs, never pushing a row (Junid, 6 Dec 2026). */}
-      {(bar || updateReady || error || note || toast) && (
+      {(bar || updateReady || error || note || toast || queue.review.length > 0 || queue.queued.length > 0) && (
         <div data-testid="float-stack" style={{ position: "fixed", left: 12, right: 12, bottom: `calc(${selectMode && selected.size ? BAR_H : 0}px + env(safe-area-inset-bottom) + 16px)`, margin: "0 auto", maxWidth: 520, zIndex: 40, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 6, pointerEvents: "none" }}>
+          {queue.review.length > 0 && <button data-testid="review-new" onClick={openReview} style={{ pointerEvents: "auto", alignSelf: "center", background: GREEN, color: "#000", border: "none", borderRadius: 999, padding: "8px 16px", fontSize: 13, fontWeight: 800, boxShadow: "0 6px 20px rgba(0,0,0,.45)", cursor: "pointer" }}>Review new photos ({queue.review.length})</button>}
+          {queue.queued.length > 0 && <div data-testid="queue-count" style={{ alignSelf: "center", background: "#232a3b", color: GRAY, borderRadius: 999, padding: "4px 12px", fontSize: 11 }}>{queue.queued.length} being made — you can close the app</div>}
           {bar && <button data-testid="new-bar" onClick={showHeld} style={{ pointerEvents: "auto", alignSelf: "center", background: BLUE_L, color: "#000", border: "none", borderRadius: 999, padding: "6px 14px", fontSize: 12, fontWeight: 800, boxShadow: "0 6px 20px rgba(0,0,0,.45)", cursor: "pointer" }}>↑ {bar}</button>}
           {updateReady && <button data-testid="update-ready" onClick={refreshForUpdate} style={{ ...bGray, pointerEvents: "auto", background: "#232a3b", padding: "6px 12px", fontSize: 12, color: BLUE_L, fontWeight: 700, boxShadow: "0 6px 20px rgba(0,0,0,.45)" }}>Update ready, tap to refresh — you come back to this exact spot</button>}
           {error && <div data-testid="error" style={{ pointerEvents: "auto", background: "#2a1616", border: `1px solid ${RED}`, borderRadius: 10, padding: "6px 10px", color: RED, fontSize: 13 }}>{error} <button onClick={() => load({ force: true })} style={{ ...bGray, padding: "4px 8px", fontSize: 12 }}>Retry</button></div>}

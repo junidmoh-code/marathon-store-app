@@ -154,7 +154,8 @@ function viewNaRow(pid, base, na, { nowMs = Date.now(), uploadedAt = null, photo
       shownFrom: bfCore.isSourceGen(bf) ? bf.src : "ai",
       houseStyle: bfCore.isSourceGen(bf) ? null : bfCore.houseStyleOf(bf),
       generatedUrl: aiId ? photo.gens[aiId].url : null, generations: Object.values(photo.gens).filter((g) => g && g.url && !bfCore.isSourceGen(g)).length,
-      generating: !!(photo.generating && nowMs - Number(photo.generating.at) < bfCore.CLAIM_MS),
+      generating: bfCore.isQueued(photo, nowMs) || !!(photo.generating && nowMs - Number(photo.generating.at) < bfCore.CLAIM_MS),
+      ...(bfCore.isQueued(photo, nowMs) ? { queued: true } : {}),
       styleApproved: true, canGenerate: true,
       failed: withAiRejected(photo.failed && photo.failed.at ? { at: photo.failed.at, reason: String(photo.failed.reason || "") } : null),
       tab: "newArrivals", changedSinceApproval: false, posted: null,
@@ -170,9 +171,10 @@ function viewNaRow(pid, base, na, { nowMs = Date.now(), uploadedAt = null, photo
     use: gen ? "generated" : "current", genId: gen ? (na.currentGen || null) : null, sig: gen ? (na.currentGen || "na") : "current",
     generatedUrl: gen, generations: na && na.currentGen ? 1 : 0,
     shownFrom: gen ? "na" : "app",
-    generating: bfGenerating || !!(na && naCore.requestPending(na, nowMs) && na.generateRequest && na.generateRequest.studio === true),
+    generating: bfCore.isQueued(photo, nowMs) || bfGenerating || !!(na && naCore.requestPending(na, nowMs) && na.generateRequest && na.generateRequest.studio === true),
+    ...(bfCore.isQueued(photo, nowMs) ? { queued: true } : {}),
     styleApproved: true, canGenerate: true,
-    failed: withAiRejected(photo && photo.failed && photo.failed.at && !layer.naStudio ? { at: photo.failed.at, reason: String(photo.failed.reason || "") }
+    failed: withAiRejected(photo && photo.failed && photo.failed.at && (!layer.naStudio || photo.failed.queue) ? { at: photo.failed.at, reason: String(photo.failed.reason || "") }
       : na && na.lastAttempt && na.lastAttempt.failed && !na.currentGen ? { at: na.lastAttempt.at || null, reason: String(na.lastAttempt.reason || "") } : null),
     tab: "newArrivals", changedSinceApproval: false, posted: null,
     uploadedAt: uploadedAt || uploadedAtOf(pid), ...layer,
