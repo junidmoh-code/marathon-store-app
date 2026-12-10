@@ -375,11 +375,14 @@ async function apply(b, stamp) {
 }
 
 // ─── VERIFY ──────────────────────────────────────────────────────────────────
-function spendable(rec, claim) {
+function spendable(rec, claim, key = null) {
   if (!rec) return { spendable: false, why: "no record" };
   if (rec.outcome !== "recorded") {
     if (String(rec.outcome).startsWith("held-")) {
       if (claim && typeof claim.spentBy === "string") return { spendable: false, why: `held; fingerprint spent by ${claim.spentBy.slice(0, 8)} (can never settle, even if released)` };
+      // A copy whose claim names ANOTHER record: the settle refuses it
+      // (claimHolderCheck "duplicate"), and a held duplicate is never released.
+      if (key && claim && typeof claim.poolKey === "string" && claim.poolKey !== key) return { spendable: false, why: `held copy; its fingerprint is held by ${claim.poolKey.slice(0, 8)}, so it can never settle` };
       return { spendable: false, why: "held (would settle only if the owner released it)", weak: true };
     }
     return { spendable: false, why: `not a payment (${rec.outcome})` };
@@ -413,7 +416,7 @@ async function verify(b) {
       const rec = await val(`eft_pool/${k}`);
       const fp = rec?.fingerprint ?? paymentFingerprint(rec ?? {});
       const claim = fp ? await val(`${EFT_FINGERPRINT_PATH}/${fp}`) : null;
-      const s = spendable(rec, claim);
+      const s = spendable(rec, claim, k);
       if (s.spendable) bad++;
       if (s.weak) weak++;
       L.push(`  ${p.floatId.slice(0, 8)} ${p.verdict} proof ${k.slice(0, 12)}${k === p.key ? "" : " (copy)"}: ${s.spendable ? "SPENDABLE ✗" : "not spendable"} — ${s.why}`);
