@@ -166,3 +166,29 @@ export function shortCustomerName(name) {
   if (!parts.length) return "—";
   return parts.length === 1 ? parts[0] : `${parts[0]} ${parts[parts.length - 1][0]}.`;
 }
+
+// ─── WHAT ORDER TRACKING SHOWS (Junid, 9 Dec 2026; S46) ─────────────────────
+// Store order numbers restart every day, so the tracker covers TODAY only: a
+// search for a number returns only today's order with that number, and
+// yesterday's store orders never show, in search or in Recent Orders. The day
+// is the South African day of the server-anchored clock (serverNowMs).
+// WEBSITE orders (channel "online", a three-letter code) are the exception:
+// they stay trackable across days.
+// SHOP-REFILL lines (R###-n, customer "Shop Refill") are internal stock moves
+// between hub and shop, tracked on the CR Orders tab — never in this
+// customer-facing list, on any day.
+export function isRefillLine(order) {
+  if (!order) return false;
+  if (order.customerName === "Shop Refill") return true;
+  return parseOrderKey(order.id).kind === "refill";
+}
+
+export function trackableOrders(orders, nowMs) {
+  const today = saDayOf(nowMs);
+  if (!today) return [];
+  return (Array.isArray(orders) ? orders : []).filter((o) => {
+    if (!o || isRefillLine(o)) return false;
+    if (o.channel === "online") return true;
+    return saDayOf(createdMs(o)) === today;
+  });
+}

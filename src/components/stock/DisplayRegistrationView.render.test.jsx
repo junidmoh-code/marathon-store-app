@@ -362,3 +362,12 @@ describe("print label in the display check (8 Dec 2026)", () => {
     expect(btn(t, "On the wall")).toBeTruthy();       // undone: the shoe is back
   });
 });
+
+// S46 (Junid, 9 Dec 2026): the Print Labels screen opens from inside Display
+// Registration, the home card having gone.
+describe("Print Labels inside Display Registration", () => {
+  it("the Labels button is in the header", () => {
+    const t = render();
+    expect(t.root.findAll((n) => n.type === "button").some((b) => instText(b) === "Labels")).toBe(true);
+  });
+});

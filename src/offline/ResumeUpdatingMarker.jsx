@@ -1,46 +1,40 @@
-// The small pill shown while what is on screen is a copy that is catching up
-// — see resumeFreshness.js. Sits beside the mirror's status dot, in every
-// shell, and never on the customer-facing TV board.
-//
-//   updating → "⟳ Updating…"              (bounded: UPDATE_TIMEOUT_MS)
-//   failed   → "Couldn't update. Tap to retry"   (a button)
-//   offline  → "Offline"
+// Was the small "Updating…" / "Couldn't update" / "Offline" pill shown while
+// what is on screen is a copy catching up (resumeFreshness.js). Junid had it
+// removed from every screen on 9 Dec 2026 (S46): the catch-up it stands for
+// keeps running in the background; only the visible pill is gone.
+import { useEffect } from "react";
 import { MIRROR_LEGS } from "./nodes";
 import { isLegServing } from "./serving";
 import { useResumeMarkerState, retryUpdate } from "./resumeFreshness";
-import { isTvScreen } from "../update/updateChecker";
 
 const anyLegServing = () => MIRROR_LEGS.some((l) => isLegServing(l.name));
 
-const pill = {
-  display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 9px", borderRadius: 999,
-  font: "600 11px/1.2 -apple-system, 'Segoe UI', Roboto, sans-serif", letterSpacing: "0.02em",
-};
-const amber = { background: "rgba(245,158,11,.14)", border: "1px solid rgba(245,158,11,.45)", color: "#fbbf24" };
-const red = { background: "rgba(239,68,68,.16)", border: "1px solid rgba(239,68,68,.5)", color: "#fca5a5" };
-const grey = { background: "rgba(148,163,184,.16)", border: "1px solid rgba(148,163,184,.45)", color: "#cbd5e1" };
+// With no pill there is no "Tap to retry", and that tap was the one thing that
+// reopened a socket iOS had left half-open (sharedLiveRead.js). So a catch-up
+// that fails retries by itself — the same retry the tap ran — at most once a
+// minute.
+export const AUTO_RETRY_EVERY_MS = 60 * 1000;
+let lastAutoRetryAt = 0;
+export function autoRetryIfFailed(state, nowMs = Date.now()) {
+  if (state !== "failed" || nowMs - lastAutoRetryAt < AUTO_RETRY_EVERY_MS) return false;
+  lastAutoRetryAt = nowMs;
+  retryUpdate(nowMs);
+  return true;
+}
+export function _resetAutoRetryForTests() { lastAutoRetryAt = 0; }
 
 export function ResumeUpdatingMarker() {
+  // NOTHING IS SHOWN (Junid, 9 Dec 2026: "remove the Updating sign", every
+  // screen). The hook still runs: while the copy is behind it asks the mirror
+  // for a catch-up at once instead of waiting for the next scheduled pass,
+  // and keeps the attempt window — all of it silent now.
   const state = useResumeMarkerState(anyLegServing);
-  if (state === "hidden" || isTvScreen()) return null;
-  if (state === "failed") {
-    return (
-      <button type="button" data-testid="resume-updating" data-state="failed" onClick={() => retryUpdate()}
-              style={{ ...pill, ...red, cursor: "pointer", minHeight: 28 }}>
-        <span aria-hidden="true">!</span>Couldn't update. Tap to retry
-      </button>
-    );
-  }
-  if (state === "offline") {
-    return (
-      <span role="status" aria-live="polite" data-testid="resume-updating" data-state="offline" style={{ ...pill, ...grey }}>
-        <span aria-hidden="true">○</span>Offline
-      </span>
-    );
-  }
-  return (
-    <span role="status" aria-live="polite" data-testid="resume-updating" data-state="updating" style={{ ...pill, ...amber }}>
-      <span aria-hidden="true">⟳</span>Updating…
-    </span>
-  );
+  useEffect(() => {
+    autoRetryIfFailed(state);
+    if (state !== "failed") return undefined;
+    // Still failing a minute later: try again (the state may not change).
+    const t = setInterval(() => autoRetryIfFailed(state), AUTO_RETRY_EVERY_MS);
+    return () => clearInterval(t);
+  }, [state]);
+  return null;
 }

@@ -71,6 +71,9 @@ export function setMirrorSuspended(on) {
   emit();
 }
 
+/** Is the mirror idle-suspended right now (nobody using the device)? */
+export function isMirrorSuspended() { return suspended; }
+
 export function isMirrorStale(at, nowMs) {
   return at == null || nowMs - at > RESUME_SAFE_MS;
 }

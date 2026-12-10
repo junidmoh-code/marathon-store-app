@@ -52,7 +52,7 @@
 // comes from a human tapping it, and the picker opens with nothing chosen.
 // Pinned by displaySizeNeverPreselected.test.js.
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   unregisteredAcrossHubs, hubForSize, filterCandidates, registeredDisplays, rowSizeText, openRowIndex,
 } from "./displayRowCore";
@@ -169,7 +169,27 @@ const sheet = {
           fontWeight: 600, background: "rgba(255,255,255,.07)", color: DIM, marginRight: 6 },
 };
 
-export default function DisplayRegistrationView({ products = [], orders = [], ordersScope = null, onExit }) {
+// PRINT LABELS LIVES HERE NOW (Junid, 9 Dec 2026, S46). The home screen's
+// separate Print Labels card was removed; everything it did — the batch print
+// queue with a quantity per product, any product (clothing too, not only the
+// sneakers on the wall), the printer choice and status — opens from the
+// "Labels" button in the header as the same screen, unchanged. The one-tap
+// "Print label" on a wall row stays as it was.
+const LabelPrintView = lazy(() => import("../LabelPrintView"));
+
+export default function DisplayRegistrationView({ products = [], orders = [], ordersScope = null, myShop = null, onExit }) {
+  const [labelsOpen, setLabelsOpen] = useState(false);
+  if (labelsOpen) {
+    return (
+      <Suspense fallback={null}>
+        <LabelPrintView products={products} myShop={myShop} onExit={() => setLabelsOpen(false)} />
+      </Suspense>
+    );
+  }
+  return <DisplayRegistrationWall products={products} orders={orders} ordersScope={ordersScope} onExit={onExit} onOpenLabels={() => setLabelsOpen(true)} />;
+}
+
+function DisplayRegistrationWall({ products = [], orders = [], ordersScope = null, onExit, onOpenLabels }) {
   const { permRecord, isSuperAdmin } = usePermissions();
   const isAdmin = isSuperAdmin || permRecord?.stockRole === "admin";
 
@@ -568,7 +588,10 @@ export default function DisplayRegistrationView({ products = [], orders = [], or
           <h1 style={sheet.h1}>Display Registration</h1>
           <div style={sheet.sub}>What is standing on the wall, and what is not.</div>
         </div>
-        <button onClick={onExit} style={{ ...sheet.btn(), padding: "8px 14px", color: DIM }}>Exit</button>
+        <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+          <button onClick={onOpenLabels} style={{ ...sheet.btn(), padding: "8px 14px" }}>Labels</button>
+          <button onClick={onExit} style={{ ...sheet.btn(), padding: "8px 14px", color: DIM }}>Exit</button>
+        </div>
       </div>
 
       <div style={{ marginTop: 16 }}>
