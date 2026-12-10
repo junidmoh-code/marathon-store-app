@@ -55,6 +55,24 @@ export function settledOffParcel(line) {
   const money = line.resolution?.money;
   return !!money && ["credit", "refund"].includes(String(money.kind)) && Number(money.amountCents) > 0;
 }
+// THE REST SHIPS (Junid, 10 Dec 2026, #2916: "after one item is cancelled, the remaining items are not shipped"): an
+// UNAVAILABLE line whose customer gave it up for money (Jamie's record about THIS line: refund or credit asked for or
+// done) is off the parcel too. The money stays Junid's: nothing here pays, credits or closes; the line stays open on
+// Shopify. Same rule as the POS Pack gate (marathon-pos-app lineDecision.js lineDropped).
+export const DROPPED_STATES = Object.freeze(["refund_pending", "credit_pending", "refunded", "credited"]);
+/** Is Jamie's record about this line as it stands (same product, same size)? PURE. */
+const recordIsAbout = (rec, line) => {
+  if (rec.pid && line.pid && String(rec.pid) !== String(line.pid)) return false;
+  const k = (s) => (s == null || s === "" ? null : String(s).trim().toUpperCase());
+  return !(k(rec.size) != null && k(line.size) != null && k(rec.size) !== k(line.size));
+};
+/** Has the customer given this unavailable line up for a refund / credit? PURE. */
+export function droppedByCustomer(order, i, line) {
+  if (!line || String(line.source?.status || "") !== "unavailable") return false;
+  const all = order?.jimmyStatus;
+  const rec = all && typeof all === "object" ? all[i] : null;
+  return !!rec && typeof rec === "object" && DROPPED_STATES.includes(String(rec.state)) && recordIsAbout(rec, line);
+}
 /**
  * The lines a pack left behind with nothing settled: [{ i, title, size, status }] (empty = the parcel is the whole
  * order, or everything missing from it was settled). PURE.
@@ -64,7 +82,7 @@ export function partShipBlockers(id, order) {
   const out = [];
   linesOf(order).forEach((l, i) => {
     if (!l || order.packedLines[i]) return;
-    if (!settledOffParcel(l)) out.push({ i, title: l.title || l.pid || `line ${i + 1}`, size: l.size ?? null, status: String(l.source?.status || l.status || "open") });
+    if (!settledOffParcel(l) && !droppedByCustomer(order, i, l)) out.push({ i, title: l.title || l.pid || `line ${i + 1}`, size: l.size ?? null, status: String(l.source?.status || l.status || "open") });
   });
   return out;
 }
