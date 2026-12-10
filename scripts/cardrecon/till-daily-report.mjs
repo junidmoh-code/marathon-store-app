@@ -72,6 +72,9 @@ function send(subject, text) {
 let mode = MODE;
 async function main() {
   if (!MODE) { console.error("usage: till-daily-report.mjs --report|--alert|--auto [--dry-run]"); return 2; }
+  // The day is fixed when the run starts: a run started at 23:50 that waits past
+  // midnight must not report (and mark as reported) the new, empty day (architect, #1157).
+  const startDay = sastYmd(Date.now());
   if (mode === "auto") {
     if (sastMin() < 18 * 60) { log("auto: before 18:00 — nothing to do"); return 0; }
     mode = readJson(STATE_FILE).reportedDay === sastYmd(Date.now()) ? "alert" : "report";
@@ -84,18 +87,28 @@ async function main() {
     const lock = join(SB_DIR, "run.lock");
     for (let i = 0, free = 0; i < 90 && free < 2; i++) { free = existsSync(lock) ? 0 : free + 1; if (free < 2) await sleep(10000); }
   }
+  if (sastYmd(Date.now()) !== startDay) { log(`the day changed while waiting (${startDay}) — nothing sent`); return 0; }
   const admin = req("firebase-admin");
   if (!admin.apps.length) admin.initializeApp({ credential: admin.credential.applicationDefault(), databaseURL: DATABASE_URL });
   const nowMs = Date.now();
-  const a = assessTills({ nowMs, ...(await readTillInputs(admin.database(), { nowMs })) });
+  // At boot (RunAtLoad) the network may not be up yet: a few tries, 30 s apart.
+  let inputs;
+  for (let i = 1; ; i++) {
+    try { inputs = await readTillInputs(admin.database(), { nowMs }); break; }
+    catch (err) { if (i >= 5) throw err; log(`database read failed (${String(err && err.message).split("\n")[0]}) — retry ${i}/4 in 30 s`); await sleep(30000); }
+  }
+  const a = assessTills({ nowMs, ...inputs });
   const portal = { line: portalLine(nowMs) };
   log(a.tills.map((t) => `${t.label}=${t.status}`).join(" | "));
   const day = sastYmd(nowMs);
   const st = readJson(STATE_FILE);
   if (mode === "report") {
     const r = dailyReport(a, nowMs, portal);
-    send(r.subject, r.text);
+    // Remembered BEFORE sending (as the alert is): a kill or reinstall between the
+    // two loses one report rather than repeating it; a failed send is rolled back.
     if (!DRY) writeState({ ...st, reportedDay: day });
+    try { send(r.subject, r.text); }
+    catch (err) { if (!DRY) writeState(st); throw err; }
     return 0;
   }
   const already = (st.alerted && st.alerted[day]) || [];
