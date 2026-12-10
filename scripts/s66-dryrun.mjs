@@ -49,8 +49,8 @@ if (ia.isClothingProduct(product)) {
   const d = ia.sneakerDecision({ product, pattern, blocked });
   console.log("decision:", d);
   if (d.auto) {
-    const [footwearRun, hub3Leg, kidsPolicy] = await Promise.all([val("config/refillEngine/footwearRunByLocation"), val("config/refillEngine/policyGroups/footwear-all/policy/hub3"), val("config/refillEngine/categoryPolicy/kids-shoes")]);
-    const pol = ia.sneakerPolicies({ product, hub: d.hub, kids: !!d.kids, footwearRun, hub3Leg, kidsPolicy });
+    const polSrc = await ia.loadSneakerPolicy(db, !!d.kids);
+    const pol = ia.sneakerPolicies({ product, hub: d.hub, kids: !!d.kids, ...polSrc });
     console.log(`policy ${d.hub}:`, pol.hubRun, " hub3:", pol.hub3Run);
     const plan = ia.planSneaker({ product, hub: d.hub, policies: pol, free: ia.freeAtCentral(central, []), first: "a" });
     const tot = (l) => l.reduce((t, x) => t + x.qty, 0);
