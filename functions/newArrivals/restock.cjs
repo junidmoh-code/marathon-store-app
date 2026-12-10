@@ -107,7 +107,7 @@ function mergeReceive(rec, mvId, r) {
   const fresh = () => {
     const prevAt = rec && Number(rec.at) > 0 ? Number(rec.at) : null;
     return {
-      pid: r.pid, firstAt: r.at, at: r.at, seenAt: seen,
+      pid: r.pid, firstAt: r.at, at: r.at, seenAt: seen, firstSeenAt: seen,
       sizes: { [k]: { size: r.size, qty: r.qty } }, units: r.qty,
       restock: again(r.at, prevAt), ...(prevAt ? { prevAt } : {}),
       rev: ((rec && Number(rec.rev)) || 0) + 1, mv: { [id]: true },
@@ -125,6 +125,8 @@ function mergeReceive(rec, mvId, r) {
   const first = Math.min(firstAt, r.at);
   return {
     pid: r.pid, firstAt: first, at: Math.max(lastAt, r.at), seenAt: Math.max(Number(rec.seenAt) || 0, seen), sizes,
+    // The FIRST time the server saw this receive: it never moves as more sizes are scanned (settledFrom).
+    firstSeenAt: Math.min(Number(rec.firstSeenAt) || Number(rec.seenAt) || seen, seen),
     units: (Number(rec.units) || 0) + r.qty,
     restock: again(first, rec.prevAt), ...(Number(rec.prevAt) > 0 ? { prevAt: Number(rec.prevAt) } : {}),
     rev: (Number(rec.rev) || 0) + 1, mv: { ...(rec.mv || {}), [id]: true },
@@ -155,6 +157,18 @@ function receiveView(rec, centralUnits = null) {
     sizes: sizesText(rec), units: Number(rec.units) || 0, restock: rec.restock === true,
     ...(centralUnits === null || centralUnits === undefined ? {} : { central: centralUnits }),
   };
+}
+
+/**
+ * When a receive counts from, for "was it approved since?" (S44, architect review): the receive's own time comes
+ * from the DEVICE that scanned it, an approval's from the server — a tablet running fast would date the receive
+ * after every approval, for ever. Never later than the server FIRST saw it (firstSeenAt — it does not move when
+ * another size of the same receive is scanned; older records hold only seenAt). Pure.
+ */
+function settledFrom(rec) {
+  const first = Number(rec && rec.firstAt) || 0;
+  const seen = Number(rec && rec.firstSeenAt) || Number(rec && rec.seenAt) || 0;
+  return seen > 0 ? Math.min(first, seen) : first;
 }
 
 /** Units on hand in one product's cells ({ sizeKey: { qty } }), negatives as 0. Pure. */
@@ -250,6 +264,6 @@ async function inWindow(db, atMs, nowMs = Date.now()) {
 
 module.exports = {
   ROOT, LAST, INDEX, WINDOW_PATH, DEFAULT_WINDOW_DAYS, MAX_WINDOW_DAYS, DAY_MS, GROUP_GAP_MS, RESTOCK_AFTER_MS, PRUNE_DAYS, CENTRAL,
-  sizeKeyOf, uploadedAtOf, windowDaysOf, windowStartMs, indexKey, indexKeyAt, receiveOf, mergeReceive, sizesText, receiveView, unitsIn,
+  sizeKeyOf, uploadedAtOf, windowDaysOf, windowStartMs, indexKey, indexKeyAt, receiveOf, mergeReceive, sizesText, receiveView, settledFrom, unitsIn,
   readWindowDays, recordReceive, prune, recentReceives, inWindow,
 };
