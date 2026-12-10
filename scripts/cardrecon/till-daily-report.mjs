@@ -87,10 +87,11 @@ async function main() {
     const lock = join(SB_DIR, "run.lock");
     for (let i = 0, free = 0; i < 90 && free < 2; i++) { free = existsSync(lock) ? 0 : free + 1; if (free < 2) await sleep(10000); }
   }
-  if (sastYmd(Date.now()) !== startDay) { log(`the day changed while waiting (${startDay}) — nothing sent`); return 0; }
   const admin = req("firebase-admin");
   if (!admin.apps.length) admin.initializeApp({ credential: admin.credential.applicationDefault(), databaseURL: DATABASE_URL });
   const nowMs = Date.now();
+  // Checked on the very timestamp the run reports for (CodeRabbit, #1157).
+  if (sastYmd(nowMs) !== startDay) { log(`the day changed while waiting (${startDay}) — nothing sent`); return 0; }
   // At boot (RunAtLoad) the network may not be up yet: a few tries, 30 s apart.
   let inputs;
   for (let i = 1; ; i++) {
@@ -108,7 +109,11 @@ async function main() {
     // two loses one report rather than repeating it; a failed send is rolled back.
     if (!DRY) writeState({ ...st, reportedDay: day });
     try { send(r.subject, r.text); }
-    catch (err) { if (!DRY) writeState(st); throw err; }
+    catch (err) {
+      // Undo only our own mark, on the state as it is now (another run may have written since).
+      if (!DRY) { const cur = readJson(STATE_FILE); if (cur.reportedDay === day) writeState({ ...cur, reportedDay: st.reportedDay ?? null }); }
+      throw err;
+    }
     return 0;
   }
   const already = (st.alerted && st.alerted[day]) || [];
@@ -116,7 +121,17 @@ async function main() {
   if (!alert) { log("nothing new to alert"); return 0; }
   // Remembered BEFORE sending: a crash between the two loses one alert rather than repeating it.
   if (!DRY) writeState({ ...st, alerted: { [day]: [...already, ...alert.tids] } }); // only today's day is kept
-  send(alert.subject, alert.text);
+  try { send(alert.subject, alert.text); }
+  catch (err) {
+    // A send that FAILED (not a crash) leaves those tills eligible for the next fire (CodeRabbit, #1157).
+    if (!DRY) {
+      const cur = readJson(STATE_FILE);
+      const mine = new Set(alert.tids);
+      const kept = ((cur.alerted && cur.alerted[day]) || []).filter((t) => !mine.has(t) || already.includes(t));
+      writeState({ ...cur, alerted: { [day]: kept } });
+    }
+    throw err;
+  }
   return 0;
 }
 
