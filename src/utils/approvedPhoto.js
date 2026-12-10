@@ -77,6 +77,34 @@ export function approvedUrlOf(pick) {
 
 const approvedAtOf = (pick) => Number(pick?.approvedAt) || Number(pick?.at) || 0;
 
+/**
+ * PUBLISHED COUNTS AS APPROVED (Junid, 10 Dec 2026 reopen): a studio photo that is the MAIN image of a product
+ * live on the website was approved — the app shows it too, not only card approvals. A synthetic pick for decide():
+ * the product's generated studioPhotoUrl, when shopify_publish/{pid} is live and on and its first image is exactly
+ * that photo. Approved at liveAt, so a re-shoot or edit after it went live still wins. null otherwise. Pure.
+ *   publish: { state, liveState, liveAt, media: [first two entries] }
+ */
+export function publishedPick(product, publish) {
+  const studio = product?.studioPhotoUrl;
+  if (!isAiPhotoUrl(studio) || !isHttp(studio)) return null;
+  if (!publish || publish.state !== "live" || publish.liveState !== "on") return null;
+  const media = Array.isArray(publish.media) ? publish.media : [];
+  const first = media.find((m) => m && typeof m === "object" && m.type !== "video");
+  const path = first && (first.path || objectPathOf(first.url));
+  if (!path || path !== objectPathOf(studio)) return null;
+  return { state: "approved", shown: String(studio), approvedAt: Number(publish.liveAt) || 0, via: PUBLISHED_VIA };
+}
+export const PUBLISHED_VIA = "shopify";
+
+/** The approval that decides: an approved card pick, else the published studio photo, else the card pick as is. */
+// A card REJECTION of that same studio photo is an explicit "no" and wins over the listing. (A card approval that
+// is taken back while its photo is the live listing's main image stays: published counts as approved.)
+export function effectivePick(cardPick, published) {
+  if (cardPick && cardPick.state === "approved") return cardPick;
+  if (cardPick && cardPick.state === "rejected" && published && samePhoto(cardPick.shown, published.shown)) return cardPick;
+  return published || cardPick || null;
+}
+
 function historyEntry(at, was, next, by) {
   return { url: was, at, by: by ?? null, source: APPROVED_SOURCE, replacedWith: next };
 }
@@ -103,6 +131,9 @@ export function decide(pid, product, pick, { at, by = "script:s65-photosync" } =
 
   if (!url) {
     // No approval (taken back, rejected, never): undo only a switch this rule made.
+    // A photo switched because it was PUBLISHED stays when the listing later goes off (sold out, unpublished):
+    // published once is approved; only a person changes it back.
+    if (isApprovedSwitch(p) && p.photoSource?.via === PUBLISHED_VIA) return { action: "none", reason: "published-kept" };
     if (isApprovedSwitch(p) && isHttp(p.photoUrlOriginal)) return revert(p, at, by, "approval-gone");
     return { action: "none", reason: "not-approved" };
   }
@@ -120,7 +151,7 @@ export function decide(pid, product, pick, { at, by = "script:s65-photosync" } =
   // The approval is of the ORIGINAL (he approved the app photo after a switch): bring it back.
   if (isApprovedSwitch(p) && samePhoto(url, p.photoUrlOriginal)) return revert(p, at, by, "original-approved");
 
-  const patch = { photoUrl: url, photoSource: { from: APPROVED_SOURCE, at, url, approvedAt } };
+  const patch = { photoUrl: url, photoSource: { from: APPROVED_SOURCE, at, url, approvedAt, ...(pick.via === PUBLISHED_VIA ? { via: PUBLISHED_VIA } : {}) } };
   const current = isHttp(p.photoUrl) ? p.photoUrl : null;
   // Keep the original: the photo shown now, unless it is itself an approved switch or a generated photo (then the
   // original already kept stays). Never overwrite a kept original with something else.

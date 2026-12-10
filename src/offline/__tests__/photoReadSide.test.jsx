@@ -48,7 +48,12 @@ vi.mock("../photoCache", async (orig) => {
   };
 });
 
+// The photo index the read side checks (S65): product id -> the marker its thumbnail was cached for.
+const index = {};
+vi.mock("../mirrorDbHandle", () => ({ getMirrorDbHandle: async () => ({ getMeta: async () => index }) }));
+
 import { MirroredImg } from "../MirroredImg";
+import { _resetPhotoIndexMemoForTests } from "../useMirroredPhotoSrc";
 import { photoCacheRequest } from "../photoCache";
 
 const NETWORK = "https://firebasestorage.googleapis.com/v0/b/x/o/products%2Fp1%2Fphoto.jpg";
@@ -65,6 +70,8 @@ async function render(el) {
 describe("a grid image prefers the device's own thumbnail", () => {
   it("serves the local blob when this device holds one", async () => {
     held.set(photoCacheRequest("p1").url, true);
+    index.p1 = { marker: `123|${NETWORK}`, missing: false };
+    _resetPhotoIndexMemoForTests();
     const tree = await render(<MirroredImg productId="p1" src={NETWORK} alt="" />);
     expect(tree.toJSON().props.src).toBe("blob:local-thumb");
     held.clear();
@@ -92,6 +99,25 @@ describe("a grid image prefers the device's own thumbnail", () => {
     expect(props.alt).toBe("Nike");
     expect(props.loading).toBe("lazy");
     expect(props.style).toEqual({ width: 48 });
+  });
+});
+
+describe("a thumbnail cached for an OLDER photo is never shown (S65, Junid's campus search)", () => {
+  it("serves the network url when the held thumbnail was cached for another photo", async () => {
+    held.set(photoCacheRequest("p1").url, true);
+    index.p1 = { marker: "123|https://firebasestorage.googleapis.com/v0/b/x/o/products%2Fp1%2Fold.jpg", missing: false };
+    _resetPhotoIndexMemoForTests();
+    const tree = await render(<MirroredImg productId="p1" src={NETWORK} alt="" />);
+    expect(tree.toJSON().props.src).toBe(NETWORK);
+    held.clear();
+  });
+  it("serves the network url when the index has no entry for it", async () => {
+    held.set(photoCacheRequest("p1").url, true);
+    delete index.p1;
+    _resetPhotoIndexMemoForTests();
+    const tree = await render(<MirroredImg productId="p1" src={NETWORK} alt="" />);
+    expect(tree.toJSON().props.src).toBe(NETWORK);
+    held.clear();
   });
 });
 

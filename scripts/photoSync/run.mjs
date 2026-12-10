@@ -26,7 +26,7 @@
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { decide, PRODUCT_FIELDS, samePhoto } from "../../src/utils/approvedPhoto.js";
+import { decide, effectivePick, PRODUCT_FIELDS, publishedPick, samePhoto } from "../../src/utils/approvedPhoto.js";
 import { productPhotoThumbPath } from "../../src/utils/productPhotoPaths.js";
 import { initAdmin, serverClock, thumbRebuilder } from "../shopify/primaryPhotoNode.mjs";
 
@@ -36,7 +36,10 @@ const WATCH = has("watch"), BACKFILL = has("backfill"), APPLY = WATCH || has("ap
 const UNDO = arg("undo");
 const ONLY = arg("pids") ? new Set(arg("pids").split(",").map((s) => s.trim()).filter(Boolean)) : null;
 const LIMIT = Number(arg("limit")) || Infinity;
+const PUBLISHED = process.argv.includes("--published");
 const PICKS = "bf_campaign_2026/picks";
+const PUBLISH = "shopify_publish";
+const PUBLISHED_SWEEP_MS = 60 * 60 * 1000;
 const OFF = "config/photoSync/off";
 const BY = "script:s65-photosync";
 const SWEEP_MS = 6 * 60 * 60 * 1000;
@@ -90,8 +93,20 @@ const counts = {};
 const tally = (k) => { counts[k] = (counts[k] || 0) + 1; };
 
 /** One product: decide, and (when applying) thumbnail first, then the child-key update. */
+// The approval that decides (approvedPhoto.effectivePick): the card pick when approved, else the studio photo that
+// is the main image of the live website listing (Junid, 10 Dec reopen: published counts as approved).
+async function readApproval(pid) {
+  const card = await kid(`${PICKS}/${pid}`);
+  if (card && card.state === "approved") return card;
+  const [studioPhotoUrl, state, liveState] = await Promise.all([kid(`products/${pid}/studioPhotoUrl`), kid(`${PUBLISH}/${pid}/state`), kid(`${PUBLISH}/${pid}/liveState`)]);
+  if (state !== "live" || liveState !== "on" || !studioPhotoUrl) return card;
+  const [liveAt, m0, m1] = await Promise.all([kid(`${PUBLISH}/${pid}/liveAt`), kid(`${PUBLISH}/${pid}/media/0`), kid(`${PUBLISH}/${pid}/media/1`)]);
+  return effectivePick(card, publishedPick({ studioPhotoUrl }, { state, liveState, liveAt, media: [m0, m1] }));
+}
+
 async function syncOne(pid, pickIn = undefined) {
-  const pick = pickIn === undefined ? await kid(`${PICKS}/${pid}`) : pickIn;
+  // Always the approval as stored NOW (card or live listing); pickIn only says why this product was queued.
+  const pick = await readApproval(pid);
   const product = await readProduct(pid);
   const at = Math.round(now());
   const d = decide(pid, product, pick, { at, by: BY });
@@ -101,7 +116,7 @@ async function syncOne(pid, pickIn = undefined) {
   if (off || (await kid(OFF)) === true) { tally("skipped-off"); return { ...d, skipped: "off" }; }
   // Fresh pick right before writing: an un-approve a second ago must win.
   if (pickIn !== undefined) {
-    const fresh = await kid(`${PICKS}/${pid}`);
+    const fresh = await readApproval(pid);
     const d2 = decide(pid, product, fresh, { at, by: BY });
     if (d2.action !== d.action || d2.url !== d.url) return syncOne(pid, fresh);
   }
@@ -118,7 +133,7 @@ async function syncOne(pid, pickIn = undefined) {
   }
   // Decide again on the record as it is NOW (a re-shoot / Undo / edit during the thumbnail wins), and write only
   // if photoUrl is still what was decided on.
-  const [after, pickNow] = await Promise.all([readProduct(pid), kid(`${PICKS}/${pid}`)]);
+  const [after, pickNow] = await Promise.all([readProduct(pid), readApproval(pid)]);
   // The approval as it is NOW: one withdrawn during the thumbnail never installs its photo.
   const d3 = decide(pid, after, pickNow, { at, by: BY });
   // The thumbnail back to whatever photo is shown NOW (read fresh: a racing re-shoot's photo, not ours).
@@ -156,9 +171,31 @@ async function pool(ids, n, fn) {
   await Promise.all(Array.from({ length: n }, async () => { while (i < ids.length) { const id = ids[i++]; try { await fn(id); } catch (e) { tally("error"); log(`ERROR ${id}: ${e?.message || e}`); } } }));
 }
 
+// Products live on the website (shopify_publish keys read shallow — no whole-node read — then state/liveState per
+// product): the candidates for "published counts as approved".
+async function liveListingIds() {
+  const { access_token: tok } = await db.app.options.credential.getAccessToken();
+  const res = await fetch(`${db.app.options.databaseURL}/${PUBLISH}.json?shallow=true`, { headers: { Authorization: `Bearer ${tok}` } });
+  if (!res.ok) throw new Error(`shallow ${PUBLISH}: HTTP ${res.status}`);
+  const keys = Object.keys((await res.json()) || {}).filter((k) => /^p\d+$/.test(k));
+  // Only real candidates: live and on, the first image IS the generated studio photo, and the app does not show
+  // it yet. Everything already switched costs four leaf reads per hour and never reaches the queue.
+  const live = [];
+  await pool(keys, 16, async (pid) => {
+    const [state, liveState] = await Promise.all([kid(`${PUBLISH}/${pid}/state`), kid(`${PUBLISH}/${pid}/liveState`)]);
+    if (state !== "live" || liveState !== "on") return;
+    const [studioPhotoUrl, photoUrl] = await Promise.all([kid(`products/${pid}/studioPhotoUrl`), kid(`products/${pid}/photoUrl`)]);
+    if (!studioPhotoUrl || samePhoto(photoUrl, studioPhotoUrl)) return;
+    const [m0, m1] = await Promise.all([kid(`${PUBLISH}/${pid}/media/0`), kid(`${PUBLISH}/${pid}/media/1`)]);
+    if (publishedPick({ studioPhotoUrl }, { state, liveState, media: [m0, m1] })) live.push(pid);
+  });
+  return live;
+}
+
 async function backfill() {
   const picks = (await kid(PICKS)) || {};
   let ids = Object.keys(picks).filter((pid) => picks[pid] && picks[pid].state === "approved");
+  if (PUBLISHED) ids = (await liveListingIds()).filter((pid) => !(picks[pid] && picks[pid].state === "approved"));
   if (ONLY) ids = ids.filter((pid) => ONLY.has(pid));
   ids = ids.slice(0, LIMIT);
   if (APPLY) {
@@ -169,7 +206,7 @@ async function backfill() {
     writeFileSync(f, JSON.stringify(backup, null, 1));
     log(`backup of ${Object.keys(backup).length} products' photo fields: ${f}`);
   }
-  log(`${APPLY ? "APPLY" : "DRY RUN"}: ${ids.length} approved products`);
+  log(`${APPLY ? "APPLY" : "DRY RUN"}: ${ids.length} ${PUBLISHED ? "published studio photos not yet shown (no approved card pick)" : "approved products"}`);
   await pool(ids, 4, (pid) => syncOne(pid, picks[pid]));
   log("done", counts);
 }
@@ -224,10 +261,17 @@ async function watch() {
   retryLater = (pid) => setTimeout(() => { if (known.has(pid) && !queue.has(pid)) { queue.set(pid, known.get(pid)); drain(); } }, 10 * 60 * 1000);
   setInterval(() => { for (const [pid, v] of known) if (!queue.has(pid)) queue.set(pid, v); drain(); log("6-hourly re-check queued", counts); }, SWEEP_MS);
   setInterval(() => log("alive", counts), 30 * 60 * 1000);
+  // PUBLISHED COUNTS AS APPROVED: live website listings whose main image is the studio photo, hourly (and now).
+  const sweepPublished = async () => {
+    try { const ids = await liveListingIds(); for (const pid of ids) if (!queue.has(pid)) queue.set(pid, undefined); drain(); log(`published sweep: ${ids.length} published studio photos not yet shown, queued`); }
+    catch (e) { log(`published sweep failed: ${e?.message || e}`); }
+  };
+  setTimeout(sweepPublished, 60 * 1000);
+  setInterval(sweepPublished, PUBLISHED_SWEEP_MS);
   log("watching", PICKS);
 }
 
 if (UNDO) { await undo(UNDO); process.exit(0); }
 else if (BACKFILL) { await backfill(); process.exit(0); }
 else if (WATCH) await watch();
-else { console.log("usage: --watch | --backfill [--apply] [--pids=] [--limit=] | --undo=<ledger> [--apply]"); process.exit(1); }
+else { console.log("usage: --watch | --backfill [--published] [--apply] [--pids=] [--limit=] | --undo=<ledger> [--apply]"); process.exit(1); }

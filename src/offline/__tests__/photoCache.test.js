@@ -1,6 +1,8 @@
 import { describe, test, expect, vi, beforeAll, afterAll } from "vitest";
 import { freshMirrorDb } from "./helpers";
 import {
+  markerHoldsPhoto,
+  cachedEntryIsCurrent,
   primePhotoCachePass, evictOldestUntil, clearPhotoCache, heldPhotoCount,
   readCachedPhotoUrl, fetchFullPhoto, photoCacheRequest, fullPhotoCacheRequest,
   isObjectNotFound, PHOTO_CACHE_BYTE_BUDGET, PHOTO_MISSING_RETRY_MS,
@@ -288,5 +290,24 @@ describe("eviction is structurally incapable of touching the data legs", () => {
     const index = await db.getMeta(PHOTO_CACHE_INDEX_META_KEY);
     expect(index.p0).toBeDefined();
     expect(index.p1).toBeUndefined();
+  });
+});
+
+describe("markerHoldsPhoto / cachedEntryIsCurrent (S65)", () => {
+  const U = "https://firebasestorage.googleapis.com/v0/b/x/o/products%2Fp1%2Fnew.jpg?alt=media&token=a";
+  test("matches only the exact url as one part of the marker", () => {
+    expect(markerHoldsPhoto(`17|${U}`, U)).toBe(true);
+    expect(markerHoldsPhoto(`17|${U}|t99`, U)).toBe(true);
+    expect(markerHoldsPhoto(U, U)).toBe(true);
+    expect(markerHoldsPhoto(`17|${U}x`, U)).toBe(false);
+    expect(markerHoldsPhoto("no-photo", U)).toBe(false);
+    expect(markerHoldsPhoto(undefined, U)).toBe(false);
+    expect(markerHoldsPhoto(`17|${U}`, "")).toBe(false);
+  });
+  test("a missing entry, a missing-marked entry, or no index is not current", () => {
+    expect(cachedEntryIsCurrent({ p1: { marker: `1|${U}` } }, "p1", U)).toBe(true);
+    expect(cachedEntryIsCurrent({ p1: { marker: `1|${U}`, missing: true } }, "p1", U)).toBe(false);
+    expect(cachedEntryIsCurrent({}, "p1", U)).toBe(false);
+    expect(cachedEntryIsCurrent(null, "p1", U)).toBe(false);
   });
 });
