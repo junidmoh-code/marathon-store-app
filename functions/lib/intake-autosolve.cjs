@@ -678,13 +678,18 @@ async function finishIntake({ db, pid, product, uid, nowMs, newId }) {
 // Close a finished record: ONE writer (claims historyKey), and the History
 // row and status "done" land in the same write — never done without its row.
 async function closeIntake(db, pid, rec, nowMs) {
+  if (rec.historyKey) return false;
   const key = historyKeyFor(nowMs);
-  const won = await db.ref(`${INTAKE}/${pid}/historyKey`).transaction((cur) => (cur ? undefined : key));
+  // One closer; a closer that died mid-way is taken over after a minute.
+  const won = await db.ref(`${INTAKE}/${pid}/closing`).transaction((cur) => {
+    if (!cur) return { at: nowMs, key };
+    return nowMs - num(cur.at) > CLAIM_STALE_MS ? { at: nowMs, key } : undefined;
+  });
   if (!won.committed) return false;
   try {
-    await db.ref().update({ [`${SOLVED_ROOT}/${key}`]: historyRow(pid, rec, nowMs), [`${INTAKE}/${pid}/status`]: "done", [`${INTAKE}/${pid}/doneAt`]: nowMs });
+    await db.ref().update({ [`${SOLVED_ROOT}/${key}`]: historyRow(pid, rec, nowMs), [`${INTAKE}/${pid}/historyKey`]: key, [`${INTAKE}/${pid}/status`]: "done", [`${INTAKE}/${pid}/doneAt`]: nowMs });
   } catch (e) {
-    await db.ref(`${INTAKE}/${pid}/historyKey`).remove().catch(() => {});   // let the next tap close it
+    await db.ref(`${INTAKE}/${pid}/closing`).remove().catch(() => {});   // let the next tap close it
     throw e;
   }
   return true;
