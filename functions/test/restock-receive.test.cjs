@@ -539,3 +539,33 @@ test("S44 (CodeRabbit): a failed receive lookup is a failure, not 'no receive'; 
   assert.deepEqual([rec.firstSeenAt, rec.seenAt, restock.settledFrom(rec)], [NOW - 60_000, NOW + 60_000, NOW - 60_000]);
   assert.equal(restock.settledFrom({ firstAt: NOW + 5, seenAt: NOW - 5 }), NOW - 5, "an older record (no firstSeenAt) uses seenAt");
 });
+
+test("S44 (architect 4): an Undo that takes the post back and is then refused puts the post back — approval and post exactly as they were", async () => {
+  const db = world();
+  // New Arrivals' route: approved after a receive (its post queued), then the chain moved it on — un-approve refuses.
+  await db.ref(`bf_campaign_2026/picks/${BFOLD}`).set({ state: "approved", sig: "current", at: NOW - 10 * DAY, shown: "https://x/bf.jpg", price: 650, kind: "sneakers" });
+  await db.ref(`bf_campaign_2026/brain/sent/${BFOLD}`).set({ n: 1, last: NOW - 9 * DAY });
+  await rcv.handleMovement(db, "m1", mv(BFOLD, NOW - 3600_000, "7", 2), NOW);
+  const r = await bf.tap(db, { action: "approve", pid: BFOLD, sig: "current" }, "junid", NOW);
+  const queued = await read(db, `bf_campaign_2026/repost/${BFOLD}`);
+  assert.equal(queued.auto, "received");
+  const refusing = { ref: (p) => { if (p === `new_arrivals/items/${BFOLD}`) throw new Error("moved on — cannot be taken back"); return db.ref(p); } };
+  const u = await bf.restore(refusing, r.undo, "junid", NOW + 1000);
+  assert.deepEqual([u.done, u.refused.map((x) => x.pid)], [[], [BFOLD]]);
+  assert.deepEqual(await read(db, `bf_campaign_2026/repost/${BFOLD}`), queued, "the post waits again");
+  assert.equal((await read(db, `bf_campaign_2026/picks/${BFOLD}`)).at, NOW, "the approval stands");
+  // Black Friday's route: the pick changes between the check and the write — refused, and the post is back.
+  const db2 = world();
+  await looped(db2, BFOLD);
+  const r2 = await bf.tap(db2, { action: "approve", pid: BFOLD, sig: G1 }, "junid", NOW);
+  const q2 = await read(db2, `bf_campaign_2026/repost/${BFOLD}`);
+  let raced = false;
+  const racing = { ref: (p) => { const ref = db2.ref(p); if (p === `bf_campaign_2026/picks/${BFOLD}`) { const tx = ref.transaction.bind(ref); ref.transaction = async (...a) => { if (!raced) { raced = true; await db2.ref(`${p}/at`).set(NOW + 1); } return tx(...a); }; } return ref; } };
+  const u2 = await bf.restore(racing, r2.undo, "junid", NOW + 1000);
+  assert.deepEqual([u2.done, u2.refused.map((x) => x.pid)], [[], [BFOLD]]);
+  assert.deepEqual(await read(db2, `bf_campaign_2026/repost/${BFOLD}`), q2);
+  // A Repost he pressed meanwhile is never replaced by the one put back.
+  await db2.ref(`bf_campaign_2026/repost/${BFOLD}`).set({ at: NOW + 5, by: "junid" });
+  await bf.requeueRepost(db2, BFOLD, q2);
+  assert.deepEqual(await read(db2, `bf_campaign_2026/repost/${BFOLD}`), { at: NOW + 5, by: "junid" });
+});
