@@ -126,7 +126,8 @@ async function syncOne(pid, pickIn = undefined) {
     // Raced (or the write failed): take back the marker and our history entry; the kept original / studio photo stay
     // (both are true facts), and the thumbnail goes back to the photo shown.
     tally("raced");
-    await db.ref(`products/${pid}`).update({ photoSource: after.photoSource ?? null, [`photoHistory/${at}`]: null }).catch(() => {});
+    await db.ref(`products/${pid}/photoSource`).transaction((cur) => (cur && cur.from === "approved" && Number(cur.at) === at ? (after.photoSource ?? null) : undefined), null, false).catch(() => {});
+    await db.ref(`products/${pid}/photoHistory/${at}`).set(null).catch(() => {});
     await putBack();
     return { ...d, raced: true };
   }
