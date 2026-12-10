@@ -49,6 +49,7 @@ import { StableRow, NewRowsBar, KeepHeight } from "./components/shared/StableRow
 import ShelfChecksPanel from "./components/online/ShelfChecksPanel.jsx";
 import SavingProductsList from "./createProduct/SavingProductsList.jsx";
 import PhotoQueuePill from "./createProduct/PhotoQueuePill.jsx";
+import IntakeRefillSheet from "./components/stock/IntakeRefillSheet.jsx";
 import SaveIssuesList from "./createProduct/SaveIssuesList.jsx";
 import { acceptProductDraft, startProductOutbox, outbox as productOutbox } from "./createProduct/outboxBrowser";
 import { serverCreateProductOn } from "./createProduct/flag";
@@ -23172,6 +23173,8 @@ export default function App() {
           <AppInner />
           {/* "N photos uploading" — the Add Product photo queue (S25-FASTSAVE). */}
           <PhotoQueuePill />
+          {/* S66: the refill pop-up for a sneaker this device just saved. */}
+          <IntakeRefillSheet />
         </AppErrorBoundary>
       </AuthGate>
     </>

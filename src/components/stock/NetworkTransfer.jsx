@@ -36,6 +36,7 @@ import { SizeStepperChip, CHIP_GRID } from "./healthWidgets";
 import MissingCard, { primaryBtn } from "./MissingCard";
 import { whyProduct, brandOf, categoryLabelOf } from "./missingScreenCore";
 import { serverNowMs, serverNowIso } from "../../utils/serverTime";
+import { undoSneakerRequest } from "./missingActions";
 import { seedLocations, solvePlan as computeSolvePlan, qualifyingSizes as computeQualifyingSizes, resolvedRun, ruleTargetsEnabledFor, categoryPolicyLocs } from "./solvePlan";
 import { computeMissingProducts, isClothing, cardSection } from "./missingProductsCore";
 import { useMySections } from "../../utils/useMySections";
@@ -383,7 +384,34 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
       undoInFlight.current.delete(u.key);
     }
   };
-  const undoEntry = (u) => (u.kind === "concrete" ? undoConcrete(u) : undoSolve(u));   // → { ok, msg } for a solve
+  // S66: undo an AUTO-SOLVE at intake. Cancels exactly the requests it raised
+  // (each stands down once Central has started on it — "Undo works until the
+  // stock is sent"), takes back the untouched seeds it wrote (and Hub 3's
+  // seat), and stops that pattern auto-solving (the row's blockPath).
+  const undoAutosolve = async (u) => {
+    if (!canAct || undoInFlight.current.has(u.key)) return;
+    undoInFlight.current.add(u.key);
+    setRow(u.key, { busy: true, err: null });
+    try {
+      // Only this product's cells at the locations an auto-solve seeds.
+      const seedPaths = (u.seedPaths || []).filter((p) => {
+        const m = /^stock\/(hub3|hub2|marathon-pe|trophy|concrete|marathon-pine)\/([^/]+)\/[^/]+$/.exec(String(p));
+        return !!m && m[2] === u.pid;
+      });
+      const r = await undoSneakerRequest({ requestIds: u.requestIds || [], seedPaths, seat: u.seat || null, refusePicking: true });
+      // "Nothing to undo" (every size had nothing free) still blocks the brand.
+      if (!r.ok && (u.requestIds || []).length) { setRow(u.key, { busy: false, err: r.msg }); return; }
+      // Stop that pattern auto-solving (Junid: "until its history is clean again").
+      if (typeof u.blockPath === "string" && /^settings\/autosolve\/blocked\/(sneakers|clothing)\/[^.#$[\]/]{1,120}$/.test(u.blockPath)) {
+        await update(ref(database), { [u.blockPath]: { at: serverNowMs(), by: auth.currentUser?.uid || null, pid: u.pid } }).catch(() => {});
+      }
+      setRow(u.key, { busy: false, err: null });
+      await finishUndo(u);
+    } finally {
+      undoInFlight.current.delete(u.key);
+    }
+  };
+  const undoEntry = (u) => (u.kind === "concrete" ? undoConcrete(u) : u.kind === "autosolve" ? undoAutosolve(u) : undoSolve(u));   // → { ok, msg } for a solve
   // Record actions in the session list now and in the saved history after
   // (best effort, AFTER the action committed — a refused log write must never
   // fail a Solve; solvedLog.js). A row that did not save says so.
@@ -1348,6 +1376,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
   // requested from Central for Marathon PE" / "… now carried at Trophy".
   const whereText = (u) => {
     if (u.kind === "concrete") return ": made Concrete-only — moved to the Concrete division's list";
+    if (u.kind === "autosolve") return ` — ${u.reason || "auto-solved at intake"}`;
     if (u.firstBatch) return `: ${u.firstBatch.units} unit${u.firstBatch.units === 1 ? "" : "s"} requested from Central for ${LOC_LABEL[u.store] || u.store}${u.locs[0] && u.locs[0] !== u.store ? ` (${LOC_LABEL[u.locs[0]] || u.locs[0]}'s batch follows)` : ""}`;
     return ` now carried at ${LOC_LABEL[u.store] || u.store}${u.locs.length > 1 && u.locs[0] !== u.store ? ` (via ${LOC_LABEL[u.locs[0]] || u.locs[0]})` : ""}`;
   };
@@ -1370,7 +1399,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
             </div>
           )}
           <span style={{ flex: 1, minWidth: 0, color: "rgba(255,255,255,.75)" }}>
-            {u.kind === "concrete" ? "Concrete — " : "Solved — "}<b style={{ color: "#fff" }}>{u.name}</b>{whereText(u)}
+            {u.kind === "concrete" ? "Concrete — " : u.kind === "autosolve" ? "Auto-solved — " : "Solved — "}<b style={{ color: "#fff" }}>{u.name}</b>{whereText(u)}
             {!compact && <span style={{ display: "block", fontSize: 11, color: GRAY, marginTop: 2 }}>{[u.byName, whenText(u.at)].filter(Boolean).join(" · ")}{undone ? " · Undone" : ""}</span>}
           </span>
           {!undone && canUndo(u) && (

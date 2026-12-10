@@ -84,6 +84,7 @@ import { database, auth } from "../../firebase";
 import { unhideUpdate } from "./hiddenProductsCore";
 import { usePermissions } from "../PermissionsContext";
 import HiddenProducts, { HoldSpot } from "./HiddenProducts";
+import AutoSolveHistory from "./AutoSolveHistory";
 import { PhotoLightbox } from "./healthWidgets";
 import MissingRow, { Slot, SkeletonRow, CARD_H, CARD_GAP } from "./MissingRow";
 import { searchTerms, matchesSearch } from "./missingSearch";
@@ -343,7 +344,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   const homeDivision = divisions.find((s) => listKindOf(network, s) === permRecord?.missingProductsDivision);
   const section = divisions.includes(pick) ? pick : (homeDivision ?? divisions[0]);
   const [kind, setKind] = useState("sneakers");
-  const [view, setView] = useState("list");   // "list" | "hidden" | "notlisted"
+  const [view, setView] = useState("list");   // "list" | "hidden" | "notlisted" | "history" (S66)
   const [lightbox, setLightbox] = useState(null);
   // SEARCH (Junid, 23 Nov 2026): kept across a division or kind switch and
   // applied to the new list. It only hides cards that do not match — the
@@ -1065,10 +1066,13 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
         <div style={{ display: "flex", alignItems: "center", gap: 10, height: 40, marginBottom: 4 }}>
           <button data-action="exit" onClick={() => (view !== "list" ? setView("list") : onExit?.())}
             style={{ background: "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: BLUE_L, borderRadius: 10, padding: "0 12px", height: 40, fontWeight: 700, fontSize: 13.5, cursor: "pointer", fontFamily: FONT, flexShrink: 0 }}>← Back</button>
-          <div data-title style={{ fontSize: 17, fontWeight: 800, whiteSpace: "nowrap" }}>{view === "hidden" ? `Hidden (${hiddenCount})` : view === "notlisted" ? `Not listed · ${section != null ? sectionName(network, section) : ""}${notListed ? ` (${notListed.length})` : ""}` : "Missing Products"}</div>
+          <div data-title style={{ fontSize: 17, fontWeight: 800, whiteSpace: "nowrap" }}>{view === "hidden" ? `Hidden (${hiddenCount})` : view === "history" ? "History" : view === "notlisted" ? `Not listed · ${section != null ? sectionName(network, section) : ""}${notListed ? ` (${notListed.length})` : ""}` : "Missing Products"}</div>
           {/* The hidden tab's entrance: the unlabelled press-and-hold spot
               (HiddenProducts.jsx HoldSpot — discretion, not access control). */}
           <HoldSpot onTrigger={() => setView("hidden")} />
+          {/* HISTORY (S66, Junid 10 Dec 2026): every auto-solve with its reason, Undo. */}
+          <button type="button" data-action="history" onClick={() => setView(view === "history" ? "list" : "history")}
+            style={{ flexShrink: 0, height: 40, padding: "0 10px", borderRadius: 10, cursor: "pointer", fontFamily: FONT, background: view === "history" ? "rgba(61,220,132,.18)" : "rgba(60,110,255,.08)", border: "1px solid rgba(60,110,255,.25)", color: view === "history" ? "#3ddc84" : BLUE_L, fontSize: 13, fontWeight: 800 }}>History</button>
           {/* REFRESH (Junid, 6 Dec 2026): the same as a tap on the "N new" bar —
               new rows in, rows that left and settled cards out. Always drawn
               (hidden off the list) so the header never changes shape. */}
@@ -1140,6 +1144,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
         {!divisions.length && <div style={{ padding: 18, color: GRAY, fontSize: 14 }}>No division is open to this account.</div>}
 
         {view === "hidden" && <HiddenProducts products={products} cards={hiddenCards} hiddenMap={hiddenMap} />}
+        {view === "history" && <AutoSolveHistory />}
 
         {view === "notlisted" && section != null && (
           requestsError

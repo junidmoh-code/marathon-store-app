@@ -24,7 +24,8 @@
 import { runPerCell } from "../../utils/perCellParallel";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { ref, update, push, child, get } from "firebase/database";
-import { database, auth } from "../../firebase";
+import { httpsCallable } from "firebase/functions";
+import { database, auth, functions } from "../../firebase";
 import { applyMovement } from "./applyMovement";
 import { transferMovementId, loadDraft, saveDraft, clearDraft } from "./transferDraft";
 import { useStockCells, useTransitConfig } from "./useStock";
@@ -507,6 +508,20 @@ export default function Transfer({ products, registry, actorRole }) {
     }
     if (transit && !Object.values(results).some((r) => r?.status === "sent")) {
       await update(ref(database), { [`transfers/${tId}`]: null }).catch(() => {});
+    }
+
+    // S66 (Junid, 10 Dec 2026): a hand move OUT OF CENTRAL pulls the matching
+    // open request for that product, destination and size out of Source at
+    // once — sizes not moved stay requested. The server judges each line from
+    // its ledger movement (lib/manual-transfer-clear.cjs); in the background,
+    // so a slow answer never holds the screen.
+    const movedLines = lines.filter((ln) => results[keyOf(ln.productId, ln.size)]?.status === "sent");
+    if (from === "central" && to && movedLines.length) {
+      try {
+        httpsCallable(functions, "manualTransferClear", { timeout: 60000 })({
+          transferId: tId, to, lines: movedLines.map((ln) => ({ productId: ln.productId, size: ln.size })),
+        }).catch((e) => console.warn("manualTransferClear:", e?.message || e));
+      } catch (e) { console.warn("manualTransferClear:", e?.message || e); }   // never fails the transfer
     }
 
     // Only mark the refill fulfilled when EVERY line moved — a partial transfer

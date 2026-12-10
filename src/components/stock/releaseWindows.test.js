@@ -154,3 +154,14 @@ describe("urgent override + fail-open edges", () => {
     expect(waiting.map((r) => r.id)).toEqual(["b"]);
   });
 });
+
+describe("S66 instant release — every Solve row is in Source at once", () => {
+  it("a solve row created after the last window is released; a scan row is not", async () => {
+    const { isReleased, parseReleaseTimes } = await import("./releaseWindows");
+    const w = parseReleaseTimes(["06:00", "14:00"]);
+    const now = Date.parse("2026-12-11T13:00:00Z");          // 15:00 SA, last window 14:00 SA
+    const created = "2026-12-11T12:30:00Z";                   // 14:30 SA
+    expect(isReleased({ createdAt: created, requestSource: "solve" }, now, w)).toBe(true);
+    expect(isReleased({ createdAt: created, requestSource: "scan" }, now, w)).toBe(false);
+  });
+});
