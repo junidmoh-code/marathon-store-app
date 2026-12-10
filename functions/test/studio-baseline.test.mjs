@@ -35,7 +35,7 @@ test("the image model and size are exactly the signed-off ones — and there is 
   assert.equal(gen.imageModel, lock.imageModel);
   assert.equal(gen.imageModel, "gemini-3-pro-image");
   assert.equal(gen.imageSize, lock.imageSize);
-  assert.equal(gen.imageSize, "4K"); // Junid, 20 Nov 2026: the highest quality (the 4 Oct batch asked 2K)
+  assert.equal(gen.imageSize, "2K"); // Junid, 10 Dec 2026 18:46: 2K for cost (was 4K from 20 Nov)
   assert.deepEqual(gen.layers, lock.layers);
   assert.equal(lock.approvedBy, "Junid");
   for (const f of ["studio.mjs", "gemini-stream.mjs", "prompt.mjs"]) {

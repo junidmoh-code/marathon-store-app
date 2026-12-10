@@ -159,7 +159,7 @@ test("THE LAST-GOOD PROMPTS are rebuilt byte for byte (G-0101 footwear, G-0119 c
 
 test("THE COMPOSITION is Gemini's own (the last-good setup): no plate-lock cut-and-paste; the settings are the restored ones", () => {
   assert.equal(generation.imageModel, "gemini-3-pro-image");
-  assert.equal(generation.imageSize, "4K");
+  assert.equal(generation.imageSize, "2K");
   assert.equal(generation.footwearCorrection, false, "the 5 Oct plate lock pasted the shoe small and the box floating");
   assert.equal(generation.defaultMethod, "full");
   assert.equal(generation.finish, "master-jpeg-q92");
