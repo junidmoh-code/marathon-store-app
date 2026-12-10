@@ -16,6 +16,7 @@ import { runStages, enabledStages, pipelineSummary, STAGE_GEMINI, STAGE_LABEL, S
 import { originalUrlOf, StudioRefusal } from "./studio.mjs";
 import sourcePhoto from "../sourcePhoto.cjs";
 import photoroom from "../../lib/photoroom.cjs";
+import { safeBottomBlur, blurFields, BLUR_NOTE } from "../../lib/bottom-blur.mjs";
 
 // THE WATERMARK MUST GO (Junid, 2 Dec 2026): a photo that came from Photoroom's SANDBOX key carries Photoroom's
 // watermark. When Gemini works from such a photo this is added to its request — first and last, so it is the
@@ -120,8 +121,18 @@ export async function generateStaged({ pipeline, args, generate, runners = null 
     sourceUrl: sourcePhoto.currentSourceUrl(item.pid, product, item),
     promptVersion: "photoroom-stages", layersUsed: [], box: null, draftFiles: [], usage: null, measurements: null, trace: {},
   };
+  // The bottom-blur gate on THIS chain's final photo. Gemini last: studio.generate already looked at it. A
+  // Photoroom stage last: its photo is looked at here, and an earlier Gemini photo's flag does not carry over.
+  const lastIsGemini = !!gemini && last.url === gemini.generated?.url;
+  let flagged = {};
+  if (!lastIsGemini) {
+    const buf = last.buffer || (last.url ? await inputBuffer(last).catch(() => null) : null);
+    const had = base.qualityFlag ? String(base.note || "").replace(BLUR_NOTE, "").trim() : base.note;
+    flagged = { qualityFlag: null, note: had || null, ...(buf ? blurFields(await safeBottomBlur(buf), had) : {}) };
+  }
   const res = {
     ...base,
+    ...flagged,
     generated: { url: last.url, path: last.path || null },
     stages: steps, pipeline: pipelineSummary(pipeline),
     // Gemini was told to remove the sandbox watermark (kept on the record).

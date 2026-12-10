@@ -2934,8 +2934,8 @@ async function placeOnWhiteSquare(sharp, innerBuffer) {
   return { buffer, placed: { left: left / C, top: top / C, right: (left + fit.info.width) / C, bottom: (top + fit.info.height) / C } };
 }
 
-// THE FRAME FINISH (Junid, 1 Dec 2026) on every publisher photo: the product kept out of the WhatsApp frame's bottom
-// safe area (the background extended locally when it reaches in — never a second model call) and the shared crisp
+// THE FRAME FINISH (Junid, 1 Dec 2026) on every publisher photo: the product's place against the WhatsApp frame's
+// safe area noted (nothing is ever added or blurred, 11 Dec) and the shared crisp
 // enhancement (lib/frame-headroom.mjs, the same function the frame renderer runs), one JPEG q92 4:4:4.
 // placed: where code put the product (white); else the product's outline is looked for (house). Best-effort: a
 // failure keeps the photo as it was.
@@ -2946,6 +2946,12 @@ async function frameFinishPublisher(buffer, { placed = null, outline = false } =
       placed, outline: outline ? require("./lib/product-outline.cjs").outlineMask : null, quality: 92,
       log: (m) => console.log(`generateProductPhotos: ${m}`),
     });
+    // The bottom-blur gate: if our own finish left the bottom soft and the plain photo does not, keep the plain one.
+    const { safeBottomBlur } = await import("./lib/bottom-blur.mjs");
+    if ((await safeBottomBlur(fin.buffer)).blurred) {
+      const plain = await require("sharp")(buffer).jpeg({ quality: 92, chromaSubsampling: "4:4:4" }).toBuffer();
+      if (!(await safeBottomBlur(plain)).blurred) return { buffer: plain, mime: "image/jpeg", headroom: { ...fin.headroom, plainMaster: "the finish blurred the bottom" } };
+    }
     return { buffer: fin.buffer, mime: "image/jpeg", headroom: fin.headroom };
   } catch (e) {
     console.warn("frame finish failed, photo kept as it was:", e && e.message);
@@ -3234,6 +3240,7 @@ exports.generateProductPhotos = onCall(
                 originalUrl: srcUrlC, proposedUrl: made.url, name: p.name || "", productType: p.productType || null,
                 engine: engName, costUSD: +made.usd.toFixed(6), status: "pending", at: Date.now(), by: request.auth.uid,
                 style: "concrete", houseStyle: "concrete", plate: made.res.plate, plateVersion: made.res.plateVersion || null,
+                ...(made.res.qualityFlag ? { qualityFlag: made.res.qualityFlag, note: made.res.note || null } : {}),
               });
             }
             processed++;
@@ -3337,6 +3344,9 @@ exports.generateProductPhotos = onCall(
               ? await normalizeHouseStyle(rawBuf, rawMime)
               : await normalizeForCatalogue(rawBuf, rawMime);
           const proposedUrl = await uploadProposalImage(id, outBuf, mime);
+          // THE BOTTOM-BLUR GATE (11 Dec 2026): a blurred bottom is flagged — "Approve all" leaves it out.
+          const blurGate = await import("./lib/bottom-blur.mjs");
+          const blurred = blurGate.blurFields(await blurGate.safeBottomBlur(outBuf));
           estCostUSD += costUSD;
           costByEngine[engName] = +(costByEngine[engName] + costUSD).toFixed(6);
           // ── A sourceUrl CALL WRITES NO PROPOSAL NODE ─────────────────────
@@ -3384,6 +3394,7 @@ exports.generateProductPhotos = onCall(
               ...(kit ? { style: "house", template, kit: kit.kit, kitLabel: kit.label, refsUsed: kit.refs.length } : {}),
               ...(driftInfo ? { drift: driftInfo } : {}),
               ...(driftFallback ? { driftFallback: "cutout" } : {}),
+              ...blurred,
             });
           }
           processed++;

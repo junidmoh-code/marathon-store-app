@@ -37,7 +37,8 @@ const withFraming = (parts) => [parts[0], { text: [fh.headroomPromptLine(1, 1), 
 async function finished(out) {
   try {
     const fin = await fh.finishForFrame(out.buffer, { outline: outlineMask, quality: 92, log });
-    return { ...out, buffer: fin.buffer, mime: "image/jpeg", headroom: fin.headroom };
+    const { safeBottomBlur, blurFields } = await import("../../functions/lib/bottom-blur.mjs");
+    return { ...out, buffer: fin.buffer, mime: "image/jpeg", headroom: fin.headroom, blur: blurFields(await safeBottomBlur(fin.buffer)) };
   } catch (e) { log(`frame finish failed (${String(e?.message ?? e).slice(0, 100)}) — the photo is kept as made`); return out; }
 }
 const admin = fnRequire("firebase-admin");
@@ -133,7 +134,7 @@ async function generate(pid, job, cfg, key) {
     metadata: { cacheControl: "public, max-age=31536000, immutable", metadata: { firebaseStorageDownloadTokens: token } },
   });
   const url = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
-  return { url, path, costUsd: out.costUSD, model: m.id, subjectUrl: subjects[0], refsUsed: refImgs.length, ...(out.headroom ? { frameHeadroom: out.headroom } : {}) };
+  return { url, path, costUsd: out.costUSD, model: m.id, subjectUrl: subjects[0], refsUsed: refImgs.length, ...(out.headroom ? { frameHeadroom: out.headroom } : {}), ...(out.blur || {}) };
 }
 
 const sampleArg = process.argv.find((a) => a.startsWith("--sample="))?.split("=")[1]?.split(",").filter(Boolean) || null;

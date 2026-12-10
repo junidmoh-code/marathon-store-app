@@ -479,6 +479,19 @@ async function tap(db, { action, pid, section, use, genId, sig, app = false, app
   return { ...head, rejected: core.isRejected(pick), undo, row: item ? core.viewItem(pid, item, { pick, photo, posted, styles: styles || {}, nowMs, sent, repost, na: !!naNow, web, sale, sending }) : null };
 }
 
+/** Is the photo a card row showed (its sig) flagged "blurred bottom"? Keyed reads of one flag. → boolean */
+async function blurredSig(db, pid, sig) {
+  const s = String(sig || "");
+  if (!s || s === "current") return false;
+  if (s === "na") {
+    const cur = await val(db, `${naCore.ITEMS}/${pid}/currentGen`);
+    return !!cur && naCore.isBlurredGen({ qualityFlag: await val(db, `${naCore.ITEMS}/${pid}/generations/${cur}/qualityFlag`) });
+  }
+  if (!core.GEN_RE.test(s)) return false;
+  const flags = await Promise.all([val(db, `${core.ROOT}/photos/${pid}/gens/${s}/qualityFlag`), val(db, `${naCore.ITEMS}/${pid}/generations/${s}/qualityFlag`)]);
+  return flags.some((qualityFlag) => naCore.isBlurredGen({ qualityFlag }));
+}
+
 /**
  * "Approve all 30+": every MAIN product with 30+ on hand still in To review,
  * each with the photo the card showed (sigs: { pid: sig }). One transaction per
@@ -492,6 +505,7 @@ async function approveBig(db, sigs, uid, nowMs) {
   for (let i = 0; i < todo.length; i += 25) {
     await Promise.all(todo.slice(i, i + 25).map(async ([pid, it]) => {
       if (await priceWrong(db, pid)) return;
+      if (await blurredSig(db, pid, asked[pid])) return; // blurred bottom: stays in To review
       const out = {};
       const photo = await val(db, `${core.ROOT}/photos/${pid}`);
       const res = await revTransaction(db.ref(`${core.ROOT}/picks/${pid}`), core.approveMutator({ item: it, section: "main", photo, uid, nowMs, seenSig: String(asked[pid] || "current"), onlyIfUntouched: true, source: "normal" }, out), out);
@@ -528,6 +542,8 @@ async function many(db, action, list, uid, nowMs) {
       const out = {};
       const wrong = action === "approve" ? await priceWrong(db, pid) : null;
       if (wrong) { refused.push({ pid, refusal: wrong }); return; }
+      // A multi-select never approves a photo with a blurred bottom (a selection of one is his own look at it).
+      if (action === "approve" && entries.length > 1 && (await blurredSig(db, pid, sig))) { refused.push({ pid, refusal: naCore.BLUR_REFUSAL }); return; }
       const ref = db.ref(`${core.ROOT}/picks/${pid}`);
       const photoNow = action === "approve" ? await val(db, `${core.ROOT}/photos/${pid}`) : null;
       const bfOwn = action === "approve" && bfPhotoSig(photoNow, sig);

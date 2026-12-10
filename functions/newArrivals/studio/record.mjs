@@ -120,6 +120,8 @@ export function generationEntry(res, { at, cost, model, reason, code = null, dra
     plate: res.kind ? `junid-${res.kind}` : null, kind: res.kind || null,
     // What Junid should know about this one (e.g. Split could not place it).
     ...(res.note ? { note: res.note } : {}),
+    // "blurred_bottom" (11 Dec 2026): flagged by the gate — not approved by anything automatic.
+    ...(res.qualityFlag ? { qualityFlag: res.qualityFlag } : {}),
     // The Style Kit that drove it (Catalogue, 20 Nov 2026), the drift check's answer, and the cut-out fallback.
     ...(res.styleKit ? { styleKit: res.styleKit } : {}),
     ...(res.drift ? { drift: res.drift } : {}),
