@@ -115,6 +115,13 @@ const doneLabel = (tree, pid) => { const c = host(tree, "data-card", pid)[0]; re
 const cardUndo = (tree, pid) => { const c = host(tree, "data-card", pid)[0]; return c ? c.findAll((n) => n.type === "button" && n.props["data-action"] === "card-undo")[0] : undefined; };
 const newBar = (tree) => host(tree, "data-action", "show-new")[0];
 // The bar takes no tap for its first 700 ms (a thumb on its way to a card): wait, then tap.
+// A finger on the screen (S52, 10 Dec 2026): until the first touch the list
+// follows the data; from it, the order is frozen.
+// (this file runs without a DOM: a bare event target stands in for window and
+// document, so the screen's touch and visibility listeners can be driven)
+if (typeof globalThis.window === "undefined") globalThis.window = new EventTarget();
+if (typeof globalThis.document === "undefined") globalThis.document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+const touch = async () => { await act(async () => { window.dispatchEvent(new Event("pointerdown")); }); };
 const tapBar = async (tree) => { await act(async () => { await new Promise((r) => setTimeout(r, 750)); }); await act(async () => { newBar(tree).props.onClick(); }); };
 const refreshBtn = (tree) => host(tree, "data-action", "refresh")[0];
 const card = (tree, pid) => host(tree, "data-card", pid)[0];
@@ -559,6 +566,7 @@ describe("no shake: the order is frozen and NOTHING leaves under his finger (Jun
   it("a row that only LEFT the data offers 'List changed, tap to update' — and keeps its slot until then", async () => {
     const tree = await mount();
     const before = allCardsOf(tree);
+    await touch();
     const s2 = baseStock(); delete s2.central[SHOE_C];
     await act(async () => { emit("stock", s2); });
     await act(async () => { await new Promise((r) => setTimeout(r, 1700)); });
@@ -572,6 +580,7 @@ describe("no shake: the order is frozen and NOTHING leaves under his finger (Jun
   it("the bar takes no tap for its first 700 ms — a thumb on its way to a card must not hit it", async () => {
     const tree = await mount();
     const before = allCardsOf(tree);
+    await touch();
     const s2 = baseStock(); delete s2.central[SHOE_C];
     await act(async () => { emit("stock", s2); });
     // wait for the re-worked rows WITHOUT giving the bar 700 ms: poll until it shows, then tap at once
@@ -716,6 +725,60 @@ describe("no shake: the order is frozen and NOTHING leaves under his finger (Jun
     }
     expect(updateMock).toHaveBeenCalledTimes(10);
     expect(count(tree, MARATHON)).toBe("6");
+  });
+});
+
+describe("complete and accurate on first load (Junid, 10 Dec 2026 — S52-SOLVEFIX)", () => {
+  const NEW = "p1796500000000";
+  const NEW_P = { id: NEW, name: "Brand New Runner", category: "Footwear", categoryKey: "sneakers", sizes: ["8", "9"] };
+  const settle = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 1700)); }); await act(async () => {}); };
+
+  it("untouched, a new arrival joins the list in its place and a product that left goes — no bar, no stale slot", async () => {
+    const tree = await mount();
+    const before = allCardsOf(tree);
+    const s2 = baseStock(); s2.central[NEW] = { 8: cell(4), 9: cell(4) }; delete s2.central[SHOE_C];
+    await act(async () => { tree.update(<MissingProductsScreen products={[...PRODUCTS, NEW_P]} onExit={() => {}} />); });
+    await act(async () => { emit("stock", s2); });
+    await settle();
+    expect(newBar(tree)).toBeUndefined();
+    expect(allCardsOf(tree)).toContain("Brand New Runner");
+    expect(allCardsOf(tree)).not.toContain("Samba OG");
+    expect(allCardsOf(tree)).toEqual(cardsOf(tree));             // every slot live: nothing greyed, nothing 'Off the list'
+    expect(cardsOf(tree).filter((n) => n !== "Brand New Runner")).toEqual(before.filter((n) => n !== "Samba OG"));
+  });
+
+  it("a product solved elsewhere (its request lands) leaves an untouched list", async () => {
+    const tree = await mount();
+    expect(cardsOf(tree)).toContain("Air Zoom Alpha");
+    await act(async () => { emit("refill_requests", { r1: sneakerReq() }); });
+    await settle();
+    expect(allCardsOf(tree)).not.toContain("Air Zoom Alpha");
+    expect(newBar(tree)).toBeUndefined();
+  });
+
+  it("the catalogue arriving after the screen opened: nothing is built before it, then the whole list at once", async () => {
+    let tree; await act(async () => { tree = TestRenderer.create(<MissingProductsScreen products={[]} onExit={() => {}} />); }); await act(async () => {});
+    expect(allCardsOf(tree)).toEqual([]);
+    await act(async () => { tree.update(<MissingProductsScreen products={PRODUCTS} onExit={() => {}} />); });
+    await act(async () => {}); await act(async () => {});
+    const full = await mount();
+    expect(allCardsOf(tree)).toEqual(allCardsOf(full));
+    expect(allCardsOf(tree).length).toBeGreaterThan(0);
+    expect(newBar(tree)).toBeUndefined();
+  });
+
+  it("touched, it is frozen as before; back from the background it opens on the data again", async () => {
+    const tree = await mount();
+    const before = allCardsOf(tree);
+    await touch();
+    const s2 = baseStock(); delete s2.central[SHOE_C];
+    await act(async () => { emit("stock", s2); });
+    await settle();
+    expect(allCardsOf(tree)).toEqual(before);                    // frozen under the finger
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    await act(async () => {});
+    expect(allCardsOf(tree)).toEqual(before.filter((n) => n !== "Samba OG"));
+    expect(newBar(tree)).toBeUndefined();
   });
 });
 
@@ -1263,6 +1326,7 @@ describe("the division button replaces Hide (Junid, 23 Nov 2026)", () => {
     emit("settings/concreteOnlyIndex", { [TEE]: true });
     const tree = await withProducts({ [TEE]: { concreteProduct: true } });
     expect(await listOf(tree, MARATHON, "clothing")).not.toContain("Essentials Tee Olive");
+    await touch();
     await act(async () => { emit("settings/concreteOnlyIndex", null); });
     // (a list re-works its rows after a quiet moment — useSlicedRows QUIET_MS)
     await act(async () => { await new Promise((r) => setTimeout(r, 1700)); });
