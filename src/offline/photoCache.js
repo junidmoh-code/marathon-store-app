@@ -223,6 +223,9 @@ async function totalCachedBytes(db) {
 // the blob only when that marker names the url the screen is showing now.
 // Anything else is a miss, and a miss is the network thumbnail, which is
 // versioned by the same marker, so it can never be the old picture either.
+// Known limit: a re-made thumbnail of the SAME url (thumbAt / photoUpdatedAt
+// bumped, url unchanged) still matches here until the photos pass re-fetches
+// it — the screens hold only the url. Every photo CHANGE moves the url.
 export function markerHoldsPhoto(marker, photoUrl) {
   if (typeof marker !== "string" || typeof photoUrl !== "string" || !photoUrl) return false;
   return marker.split("|").includes(photoUrl);

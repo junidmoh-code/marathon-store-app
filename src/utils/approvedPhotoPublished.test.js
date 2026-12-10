@@ -38,6 +38,8 @@ describe("published counts as approved (Junid, 10 Dec reopen)", () => {
     const pub = { state: "approved", shown: STUDIO, via: "shopify" };
     expect(effectivePick(card, pub)).toBe(card);
     expect(effectivePick({ state: "rejected" }, pub)).toBe(pub);
+    expect(effectivePick({ state: "rejected", shown: STUDIO }, pub)).toEqual({ state: "rejected", shown: STUDIO });
+    expect(effectivePick({ state: "rejected", shown: ORIG }, pub)).toBe(pub);
     expect(effectivePick({ state: "rejected" }, null)).toEqual({ state: "rejected" });
     expect(effectivePick(null, null)).toBeNull();
   });

@@ -178,10 +178,16 @@ async function liveListingIds() {
   const res = await fetch(`${db.app.options.databaseURL}/${PUBLISH}.json?shallow=true`, { headers: { Authorization: `Bearer ${tok}` } });
   if (!res.ok) throw new Error(`shallow ${PUBLISH}: HTTP ${res.status}`);
   const keys = Object.keys((await res.json()) || {}).filter((k) => /^p\d+$/.test(k));
+  // Only real candidates: live and on, the first image IS the generated studio photo, and the app does not show
+  // it yet. Everything already switched costs four leaf reads per hour and never reaches the queue.
   const live = [];
   await pool(keys, 16, async (pid) => {
     const [state, liveState] = await Promise.all([kid(`${PUBLISH}/${pid}/state`), kid(`${PUBLISH}/${pid}/liveState`)]);
-    if (state === "live" && liveState === "on") live.push(pid);
+    if (state !== "live" || liveState !== "on") return;
+    const [studioPhotoUrl, photoUrl] = await Promise.all([kid(`products/${pid}/studioPhotoUrl`), kid(`products/${pid}/photoUrl`)]);
+    if (!studioPhotoUrl || samePhoto(photoUrl, studioPhotoUrl)) return;
+    const [m0, m1] = await Promise.all([kid(`${PUBLISH}/${pid}/media/0`), kid(`${PUBLISH}/${pid}/media/1`)]);
+    if (publishedPick({ studioPhotoUrl }, { state, liveState, media: [m0, m1] })) live.push(pid);
   });
   return live;
 }
@@ -200,7 +206,7 @@ async function backfill() {
     writeFileSync(f, JSON.stringify(backup, null, 1));
     log(`backup of ${Object.keys(backup).length} products' photo fields: ${f}`);
   }
-  log(`${APPLY ? "APPLY" : "DRY RUN"}: ${ids.length} ${PUBLISHED ? "live website listings (no approved card pick)" : "approved products"}`);
+  log(`${APPLY ? "APPLY" : "DRY RUN"}: ${ids.length} ${PUBLISHED ? "published studio photos not yet shown (no approved card pick)" : "approved products"}`);
   await pool(ids, 4, (pid) => syncOne(pid, picks[pid]));
   log("done", counts);
 }
@@ -257,7 +263,7 @@ async function watch() {
   setInterval(() => log("alive", counts), 30 * 60 * 1000);
   // PUBLISHED COUNTS AS APPROVED: live website listings whose main image is the studio photo, hourly (and now).
   const sweepPublished = async () => {
-    try { const ids = await liveListingIds(); for (const pid of ids) if (!queue.has(pid)) queue.set(pid, undefined); drain(); log(`published sweep: ${ids.length} live listings queued`); }
+    try { const ids = await liveListingIds(); for (const pid of ids) if (!queue.has(pid)) queue.set(pid, undefined); drain(); log(`published sweep: ${ids.length} published studio photos not yet shown, queued`); }
     catch (e) { log(`published sweep failed: ${e?.message || e}`); }
   };
   setTimeout(sweepPublished, 60 * 1000);

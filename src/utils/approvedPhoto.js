@@ -97,8 +97,11 @@ export function publishedPick(product, publish) {
 export const PUBLISHED_VIA = "shopify";
 
 /** The approval that decides: an approved card pick, else the published studio photo, else the card pick as is. */
+// A card REJECTION of that same studio photo is an explicit "no" and wins over the listing. (A card approval that
+// is taken back while its photo is the live listing's main image stays: published counts as approved.)
 export function effectivePick(cardPick, published) {
   if (cardPick && cardPick.state === "approved") return cardPick;
+  if (cardPick && cardPick.state === "rejected" && published && samePhoto(cardPick.shown, published.shown)) return cardPick;
   return published || cardPick || null;
 }
 
