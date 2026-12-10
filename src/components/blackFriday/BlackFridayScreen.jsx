@@ -50,6 +50,9 @@ const UNDONE_HOLD_MS = 10_000; // an undone row that never comes back (another t
 const BAR_H = 64;            // the selection bar
 const BUSY_MAX_MS = 20_000;  // a tap with no answer: its buttons come back after this
 const QUEUE_POLL_MS = 10_000; // while photos are being made, how often the card asks
+const NA_PREFETCH_PAGES = 17; // New Arrivals pages read ahead for their photos (25 rows each)
+const NA_AHEAD_KEY = "bf-na-ahead-at";
+const NA_AHEAD_EVERY_MS = 6 * 3600_000;
 const QUEUE_CHUNK = 200;     // the most the queue takes in one call
 export const STEP_ARM_MS = 700; // after the opened photo moves to the next product, Approve / Regenerate wait this long
 const BULK_CHUNK = 100;      // a bulk action goes to the server this many at a time, with progress
@@ -149,12 +152,39 @@ export function viewerApproveKind(r, g, { review = false } = {}) {
 }
 
 const SWIPE_PX = 50;
+const AHEAD = 6;             // the next products' photos are downloaded before he gets to them
+
+/** The photos of one product's opened view: its generated one (when it has one) and the original. Pure. */
+export function viewPhotos(r) {
+  if (!r) return [];
+  const made = (r.use === "generated" && r.shown) || r.generatedUrl || null;
+  return [...new Set([made, r.photo || (!made ? r.shown : null)].filter(Boolean))];
+}
+/** The generated photos among rows (with the originals shown beside them), for the background download. Pure. */
+export const generatedPhotos = (rows) => (rows || []).filter((r) => r && ((r.use === "generated" && r.shown) || r.generatedUrl)).flatMap(viewPhotos);
+
+/**
+ * One photo of the opened view: from the phone when it is there; else the small one it already has (the list's)
+ * while the 1280 px copy arrives; the photo itself only when no copy can be had.
+ */
+function ViewImg({ url, photos, thumb, alt, style }) {
+  const [got, setGot] = useState(() => ({ url, src: photos ? photos.peek(url) : url }));
+  useEffect(() => {
+    if (!photos) return undefined;
+    let live = true;
+    photos.get(url).then((src) => { if (live) setGot({ url, src }); }, () => { if (live) setGot({ url, src: url }); });
+    return () => { live = false; };
+  }, [url, photos]);
+  const ready = !photos ? url : got.url === url && got.src ? got.src : photos.peek(url);
+  return <img src={ready || (thumb ? thumb(url) : url)} alt={alt} draggable={false} decoding="async" style={style}
+    onError={(e) => { if (e.currentTarget.src !== url) e.currentTarget.src = url; }} />;
+}
 /**
  * The opened photo: the photo on screen beside the original (alone when there is no other), with Approve,
  * Regenerate and Next. Swipe = next / previous PRODUCT (Junid, 10 Dec 2026); ‹ › = this product's other photos.
  * Nothing here scrolls or drags: the photo opens where it is and stays there.
  */
-export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = null, onPrev = null, onApprove = null, onRegenerate = null, review = false, startId = null, position = "", message = null }) {
+export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = null, onPrev = null, onApprove = null, onRegenerate = null, review = false, startId = null, position = "", message = null, photos = null, thumb = null }) {
   const items = r.gallery && r.gallery.length ? r.gallery : (r.shown ? [{ id: "app", url: r.shown, label: "Photo" }] : []);
   const showing = shownId(r);
   // The product's original (the app photo), shown beside every other photo.
@@ -218,12 +248,12 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = 
               {[{ u: original.url, t: "Original" }, { u: g.url, t: g.label || "Generated" }].map((c, n) => (
                 <div key={`${n}-${c.u}`} style={{ flex: "1 1 50%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4 }}>
                   <div data-testid={n === 0 ? "compare-original" : "compare-generated"} style={{ fontSize: 11, color: "#fff", opacity: 0.8 }}>{c.t}</div>
-                  <img src={c.u} alt={c.t} draggable={false} decoding="async" style={{ maxWidth: "100%", maxHeight: "calc(100% - 20px)", ...img }} />
+                  <ViewImg key={c.u} url={c.u} photos={photos} thumb={thumb} alt={c.t} style={{ maxWidth: "100%", maxHeight: "calc(100% - 20px)", ...img }} />
                 </div>
               ))}
             </div>
           // key = the address: a new photo never keeps the old one on screen while it loads.
-          : <img key={g.url} src={g.url} alt={g.label} draggable={false} decoding="async" style={{ maxWidth: "100%", maxHeight: "100%", ...img }} />)}
+          : <ViewImg key={g.url} url={g.url} photos={photos} thumb={thumb} alt={g.label} style={{ maxWidth: "100%", maxHeight: "100%", ...img }} />)}
       </div>
       <div onClick={(e) => e.stopPropagation()} style={{ padding: "8px 12px calc(12px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 8, touchAction: "manipulation" }}>
         {message && <div data-testid="viewer-message" style={{ fontSize: 12, color: AMBER, textAlign: "center", maxHeight: 48, overflowY: "auto" }}>{message}</div>}
@@ -1353,6 +1383,40 @@ export default function BlackFridayScreen({ api, onExit }) {
   const regenerateInViewer = (r) => { if (tooSoon()) return; steppedAt.current = Date.now(); stepViewer(1); dropReview(r.pid); enqueue([r]); };
 
   // ── the generate queue ─────────────────────────────────────────────────────
+  // ── photos downloaded before he asks for them (photoStore.js) ───────────────
+  const walk = useRef({ list: [], ix: -1 });
+  // The open product and the next few, ahead of everything else.
+  useEffect(() => {
+    const { list, ix } = walk.current;
+    if (!api.photos || !viewer || ix < 0) return;
+    api.photos.want(list.slice(ix, ix + 1 + AHEAD).concat(list.slice(Math.max(0, ix - 1), ix)).flatMap(viewPhotos), { urgent: true });
+  }, [api, viewer && viewer.pid]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Every generated photo on the card, as soon as it is there.
+  useEffect(() => {
+    if (!api.photos || !main) return;
+    api.photos.want(generatedPhotos(queue.review.map((e) => e.row).concat(rowsOf(main, "newArrivals"), rowsOf(main, "review"), (under && under.review) || [])));
+  }, [api, main, under, queue.review]); // eslint-disable-line react-hooks/exhaustive-deps
+  // New Arrivals beyond the first page: their rows are read once (not drawn), for their photos.
+  const naFetched = useRef(false);
+  useEffect(() => {
+    if (!api.photos || !useIndex || !main || main.cached || main.full || naFetched.current || isComplete(main, "newArrivals")) return;
+    if (api.photos.ok && !api.photos.ok()) return;
+    naFetched.current = true;
+    // It reads the server (cost): once in NA_AHEAD_EVERY_MS on this phone, not at every open of the card.
+    try {
+      if (Date.now() - Number(globalThis.localStorage.getItem(NA_AHEAD_KEY) || 0) < NA_AHEAD_EVERY_MS) return;
+      globalThis.localStorage.setItem(NA_AHEAD_KEY, String(Date.now()));
+    } catch { /* no storage: once per open of the card */ }
+    const at = main.indexAt;
+    (async () => {
+      for (let from = (main.pages && main.pages.newArrivals) || 1; from < NA_PREFETCH_PAGES; from += 8) {
+        const res = await api.pages("newArrivals", from, 8);
+        if (!res || res.rebuilt || (res.at && res.at !== at)) return;
+        api.photos.want(generatedPhotos((res.pages || []).flatMap((p) => p.rows || [])));
+        if ((res.pages || []).length < 8) return;
+      }
+    })().catch(() => {});
+  }, [api, main, useIndex]);
   const queueRef = useRef(queue);
   queueRef.current = queue;
   const statusTicket = useRef(0);
@@ -1541,6 +1605,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   };
   const viewerList = !viewer ? [] : viewer.review ? viewer.review.pids.map((pid) => viewer.review.rows.get(pid)) : tabOrder();
   const viewerIx = viewer ? viewerList.findIndex((r) => r.pid === viewer.pid) : -1;
+  walk.current = { list: viewerList, ix: viewerIx };
   // The row as it is NOW (never the copy taken when it was opened — that is how an old photo stayed on screen).
   const viewerRow = viewer ? (() => {
     const live = (d && findRow(viewer.pid)) || (viewer.review && viewer.review.rows.get(viewer.pid));
@@ -1672,7 +1737,7 @@ export default function BlackFridayScreen({ api, onExit }) {
       {viewer && <PhotoViewer key={viewer.pid} r={viewerRow} busy={busy || pending.has(viewer.pid)} onUse={useFromViewer} onClose={() => setViewer(null)} onPlace={(id) => { viewerAt.current = id; savePlace(); }}
         review={!!viewer.review} startId={viewer.startId || null} position={viewerIx >= 0 ? `${viewer.review ? "new photo " : ""}${viewerIx + 1} of ${viewerList.length}` : ""} message={note}
         onNext={viewerIx >= 0 && viewerIx < viewerList.length - 1 ? () => stepViewer(1) : null} onPrev={viewerIx > 0 ? () => stepViewer(-1) : null}
-        onApprove={approveInViewer} onRegenerate={useQueue ? regenerateInViewer : null} />}
+        onApprove={approveInViewer} onRegenerate={useQueue ? regenerateInViewer : null} photos={api.photos || null} thumb={api.thumb || null} />}
       {find && <FindOnline r={find.r} state={find} onPick={pickOnline} onClose={() => setFind(null)} />}
       {/* EVERYTHING THAT COMES AND GOES floats in one stack at the bottom, over the list (fixed), above the selection
           bar — never over the header or the tabs, never pushing a row (Junid, 6 Dec 2026). */}
