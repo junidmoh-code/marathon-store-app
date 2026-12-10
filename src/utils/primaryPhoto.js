@@ -97,20 +97,26 @@ export function photoHistoryEntries(p) {
  *             the caller moved it before overwriting its object (a re-shoot
  *             over photo.jpg); defaults to the current URL
  *   extra     more child keys written in the same update (photoUpdatedAt …)
+ *   approved  true only for an explicit approval of a generated photo: it then
+ *             becomes photoUrl (S65, Junid 10 Dec 2026); otherwise studioPhotoUrl only
  *   historyExtra  more fields on the history entry itself (e.g. `master`: the
  *             replaced photo's full-resolution master path, photoMaster.js).
  *             Cannot override url/at/by/source/replacedWith.
  */
-export function primaryPhotoPatch(pid, product, newUrl, { at, by = null, source, archived = null, extra = {}, historyExtra = null } = {}) {
+export function primaryPhotoPatch(pid, product, newUrl, { at, by = null, source, archived = null, extra = {}, historyExtra = null, approved = false } = {}) {
   if (!PID_RE.test(String(pid ?? ""))) return null;
   if (!(Number.isFinite(at) && at > 0)) return null;
   const next = typeof newUrl === "string" && newUrl ? newUrl : null;
   // THE ORIGINAL IS KEPT (Junid, 6 Dec 2026 — src/utils/aiPhoto.js): a generated photo never becomes the app
   // photo. It is kept in studioPhotoUrl (website + poster) and photoUrl, its history and `extra` stay as they are.
-  if (next && isAiPhotoUrl(next)) return studioPhotoPatch(product, next, { at, source });
+  // APPROVED (Junid, 10 Dec 2026 — S65, src/utils/approvedPhoto.js): an explicit approval (AI Studio's Approve)
+  // makes the generated photo the display photo; the original stays in photoUrlOriginal + history.
+  const aiNext = !!next && isAiPhotoUrl(next);
+  if (aiNext && approved !== true) return studioPhotoPatch(product, next, { at, source });
   const current = primaryPhotoUrl(product);
   if (next === current && !archived) return null;
   const patch = { photoUrl: next, photoSource: { from: String(source || "edit"), at }, ...extra };
+  if (aiNext) { patch.studioPhotoUrl = next; patch.studioPhotoSource = { from: String(source || "edit"), at }; }
   const was = archived || current;
   if (was) {
     patch[`${PHOTO_HISTORY_KEY}/${at}`] = {

@@ -86,4 +86,22 @@ function generationIsStale(gen, { sourceUrl = null, photoUpdatedAt = null } = {}
   return at > 0 && changed > at + CLOCK_SLACK_MS;
 }
 
-module.exports = { CLOCK_SLACK_MS, objectPath, isStaffPhoto, isGeneratedPhoto, isAiMadePhoto, currentSourceUrl, generationIsStale };
+
+/**
+ * The product's ORIGINAL photo for cards that show "Original" beside a generation (S65-PHOTOSYNC, Junid
+ * 10 Dec 2026): once an approval made the approved photo the display photo (photoSource.from "approved",
+ * src/utils/approvedPhoto.js), the original is photoUrlOriginal; otherwise photoUrl as before. Pure.
+ * Keep in step with approvedPhoto.originalPhotoOf (approvedPhotoParity.test.js).
+ */
+// src/utils/aiPhoto.js AI_PATH_RE, copied: the one "generated photo" path rule the store app uses.
+const AI_PATH_RE = /^products\/[^/]+\/(new_arrivals\/|black_friday\/(?!src_)|concrete\/|shopify\/gen_|shopify\/photo_proposal|photo_proposal|studio\.(jpe?g|png|webp)$|studio-wall\.|cutout-)/i;
+function originalPhotoOf(product) {
+  const p = product || {};
+  const s = p.photoSource;
+  const pathOrUrl = (u) => objectPath(u) || u;
+  const switched = !!s && s.from === "approved" && !!s.url && !!p.photoUrl && pathOrUrl(s.url) === pathOrUrl(p.photoUrl);
+  if ((switched || AI_PATH_RE.test(objectPath(p.photoUrl) || "")) && typeof p.photoUrlOriginal === "string" && /^https:\/\//.test(p.photoUrlOriginal)) return String(p.photoUrlOriginal);
+  return typeof p.photoUrl === "string" && p.photoUrl ? p.photoUrl : null;
+}
+
+module.exports = { originalPhotoOf, CLOCK_SLACK_MS, objectPath, isStaffPhoto, isGeneratedPhoto, isAiMadePhoto, currentSourceUrl, generationIsStale };

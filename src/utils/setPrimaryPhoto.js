@@ -77,7 +77,7 @@ async function restoreThumb(pid, url, deps) {
  * }
  * → { ok, changed, reason?, patch?, message? }
  */
-export async function setPrimaryPhoto(pid, { product, newUrl, produce = null, overwrites = null, source, by = null, extra = {}, historyExtra = null }, deps) {
+export async function setPrimaryPhoto(pid, { product, newUrl, produce = null, overwrites = null, source, by = null, extra = {}, historyExtra = null, approved = false }, deps) {
   const at = await nowOf(deps);
   if (!at) return { ok: false, changed: false, message: "The server clock could not be read — nothing was changed." };
   const cur = await fresh(pid, product, deps);
@@ -104,7 +104,7 @@ export async function setPrimaryPhoto(pid, { product, newUrl, produce = null, ov
   }
   const extraKeys = typeof extra === "function" ? (extra(next) || {}) : extra;
   const histKeys = typeof historyExtra === "function" ? (historyExtra(cur) || null) : historyExtra;
-  const base = primaryPhotoPatch(pid, cur, next, { at, by, source, archived, extra: extraKeys, historyExtra: histKeys });
+  const base = primaryPhotoPatch(pid, cur, next, { at, by, source, archived, extra: extraKeys, historyExtra: histKeys, approved });
   if (!base) return { ok: true, changed: false, reason: "no-change" };
   // A generated photo: the app photo stays (aiPhoto.js). Only studioPhotoUrl is written — no thumbnail, no
   // history — and the website still follows it (deps.after).

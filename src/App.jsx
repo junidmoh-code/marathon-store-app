@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback, useContext, useDeferredValue, useLayoutEffect, Fragment } from "react";
 import { ref, onValue, set, update, remove, push, runTransaction, get, query, orderByChild, orderByKey, equalTo, startAt, endAt } from "firebase/database";
 import AiSpendTab from "./components/AiSpendTab";
+import { isAiPhotoUrl } from "./utils/aiPhoto";
 import { useActiveStore, requestSwitch as requestActiveStoreSwitch, activeStoreStamp } from "./utils/activeStore";
 import { ref as storageRef, uploadBytes, getDownloadURL, getBlob, deleteObject } from "firebase/storage";
 import { signInAnonymously, signInWithPopup, signOut, onAuthStateChanged } from "firebase/auth";
@@ -4433,7 +4434,16 @@ function AdminReviewPhotosTab({ products = [] }) {
       // the approved proposal BEFORE photoUrl moves.
       const res = await setPrimaryPhotoInApp(row.id, {
         product: products.find((x) => x.id === row.id) || {}, newUrl: row.proposedUrl, source: "ai_studio",
-        by: auth.currentUser?.uid || null, extra: { photoUrlOriginal: row.originalUrl },
+        // Approve = the approved photo is the display photo everywhere (Junid, 10 Dec 2026 — S65).
+        approved: true,
+        // The kept original is never replaced: set only when none is kept and the proposal's is a real original.
+        by: auth.currentUser?.uid || null, extra: await (async () => {
+          // The kept original as STORED now (not the render snapshot): never replaced once kept.
+          const pr = products.find((x) => x.id === row.id) || {};
+          if ((await get(ref(database, `products/${row.id}/photoUrlOriginal`))).val()) return {};
+          const o = [row.originalUrl, pr.photoUrl].find((u) => typeof u === "string" && u && !isAiPhotoUrl(u));
+          return o ? { photoUrlOriginal: o } : {};
+        })(),
       }, { rebuildThumb: writeApprovedProposalThumb });
       if (!res.ok) throw new Error(res.message);
       await update(ref(database, `aiAssistant/photoProposals/${row.id}`), { status: "approved", decidedAt: serverNowMs() });
