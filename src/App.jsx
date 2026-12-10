@@ -10031,7 +10031,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                             }}
                             fallback={<span style={{ fontSize: 110 }}>{qv.photo || "👟"}</span>} />
                 : <StudioPhoto product={qv} alt={qv.name} style={{ width: "100%", height: "100%", objectFit: "contain", cursor: "zoom-in" }}
-                               onClick={() => onViewPhoto(withStudioFirst(qv, productPhotos(qv)))}
+                               onClick={(e) => { e.stopPropagation(); onViewPhoto(withStudioFirst(qv, productPhotos(qv))); }}
                                fallback={<Photo p={qv} big />} />}
             </div>
             <div className="ad-svbody">
@@ -11422,7 +11422,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
   const popularItems = usePopularSneakers();
   const outHere = (p) => unavailableIds.has(p.id) || deadForOrder(p)
     || (onSection2Hubs && sizesOf(p).length > 0 && sizesOf(p).every((sz) => sneakerOut(p, sz)));
-  const topKey = mode === "sneaker"
+  // A typed or scanned code (digits only) keeps the search's order: the code hit leads.
+  const topKey = mode === "sneaker" && !/^\d{3,}$/.test(deferredSearch.trim())
     ? popularTopIds({ items: popularItems, list: filtered, isOut: outHere, query: deferredSearch }).join(",")
     : "";
   // Keyed on the ids, not on stock: a stock tick that moves nothing must not
