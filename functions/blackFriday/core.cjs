@@ -282,9 +282,11 @@ const planView = (plan) => Object.entries(plan || {}).map(([album, e]) => ({ alb
  * seenSig: the photo the card showed when Junid tapped ("current" or a genId).
  * A different photo now (a generation landed meanwhile) is refused — never an
  * approval of a photo he has not seen. onlyIfUntouched: "Approve all 30+".
- * `shown` pins the exact image approved.
+ * `shown` pins the exact image approved. receivedAt: when the product was last
+ * received again at Central (0 = it was not): an approval older than that is
+ * renewed by this tap.
  */
-function approveMutator({ item, section, photo, uid, nowMs, seenSig = null, onlyIfUntouched = false, source = null }, out = {}) {
+function approveMutator({ item, section, photo, uid, nowMs, seenSig = null, onlyIfUntouched = false, source = null, receivedAt = 0 }, out = {}) {
   return (cur) => {
     const sig = sigOf(photo);
     if (seenSig && seenSig !== sig) { out.refusal = "its photo changed since the card loaded — the card shows the new photo now: look, then approve"; out.stale = true; return undefined; }
@@ -292,7 +294,11 @@ function approveMutator({ item, section, photo, uid, nowMs, seenSig = null, only
     if (!hasPrice(item && item.price)) { out.refusal = NO_PRICE; return undefined; }
     const g = sig === "current" ? null : photo.gens[sig];
     const shown = sig === "current" ? (item.photo || null) : ((g && g.url) || null);
-    if (cur && cur.state === "approved" && cur.sig === sig && cur.shown === shown) { out.noop = true; return undefined; }
+    // RECEIVED AGAIN SINCE THAT APPROVAL (S44, 9 Dec 2026): the card lists the product again (a new receive is a
+    // new decision, Junid 5 Dec), so approving the SAME photo is a new approval — never "already approved, nothing
+    // to do", which left the row on the list for ever (13 products, Approve tapped about 7 times each).
+    const again = Number(receivedAt) > 0 && !!cur && Number(receivedAt) > (Number(cur.at) || 0);
+    if (cur && cur.state === "approved" && cur.sig === sig && cur.shown === shown && !again) { out.noop = true; return undefined; }
     // THE APPROVAL'S SOURCE (Junid, 21 Nov 2026): the tab he approved it from, stored on the approval itself.
     return { state: "approved", sig, shown, at: nowMs, by: uid || null, section, source: source || (section === "newArrivals" ? "new_arrivals" : "normal"), approvedBy: uid || null, approvedAt: nowMs, price: item.price, kind: item.kind || "clothing", name: item.name || "", sizes: item.sizes || "",
       // Which photo was approved: the app's, an AI photo, or his own (upload / web).

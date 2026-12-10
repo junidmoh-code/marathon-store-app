@@ -307,3 +307,106 @@ test("S40 (CodeRabbit): Reject on a product listed by its upload's receive is a 
   assert.ok(u && u.ok !== false, JSON.stringify(u));
   assert.equal(await read(db, `new_arrivals/items/${MID}/status`), "ready", "Undo: waiting again");
 });
+
+// ── THE APPROVE LOOP (S44-APPROVELOOP, 9 Dec 2026; Junid 7 Dec 22:32) ─────────
+// Karl Lagerfeld white and gold, Diesel Big D Green Orange, Diesel Big D Slide Navy White and 10 more: approved with
+// a Black Friday photo, posted, then received again on 5 Dec — back on the New Arrivals tab, where Approve was
+// "already approved": nothing written, the row never left, nothing was posted. Tapped about 7 times each.
+const G1 = "g1795000000000";
+async function looped(db, pid, { posted = true } = {}) {
+  await db.ref(`bf_campaign_2026/photos/${pid}`).set({ use: "generated", genId: G1, gens: { [G1]: { url: "https://x/bfgen.jpg" } }, rev: 1 });
+  await db.ref(`bf_campaign_2026/picks/${pid}`).set({ state: "approved", sig: G1, shown: "https://x/bfgen.jpg", at: NOW - 10 * DAY, by: "junid", section: "main", source: "normal", price: 650, kind: "sneakers", name: "Looped", sizes: "7, 8", rev: 1 });
+  if (posted) {
+    await db.ref(`bf_campaign_2026/posted/${pid}`).set({ approvedAt: NOW - 10 * DAY, at: NOW - 9 * DAY, album: "old-album" });
+    await db.ref(`bf_campaign_2026/brain/sent/${pid}`).set({ n: 1, last: NOW - 9 * DAY, album: "old-album" });
+  }
+  await rcv.handleMovement(db, `m-${pid}`, mv(pid, NOW - 3600_000, "7", 2), NOW);
+}
+
+test("S44: approved before, received again, approved again with the SAME photo → a new approval, off the list, ONE post queued", async () => {
+  const db = world();
+  await looped(db, BFOLD);
+  let v = await bf.list(db, "main", NOW);
+  const row = v.newArrivals.find((r) => r.pid === BFOLD);
+  assert.ok(row, "received since its approval: on the New Arrivals tab again");
+  assert.equal(row.sig, G1, "with the Black Friday photo he approved");
+  const r = await bf.tap(db, { action: "approve", pid: BFOLD, sig: row.sig }, "junid", NOW);
+  assert.deepEqual([r.ok, r.noop], [true, false], "the tap is a new approval, not 'already approved'");
+  const pick = await read(db, `bf_campaign_2026/picks/${BFOLD}`);
+  assert.deepEqual([pick.state, pick.sig, pick.shown, pick.at], ["approved", G1, "https://x/bfgen.jpg", NOW], "the same photo, approved now");
+  assert.ok(await read(db, `bf_campaign_2026/approvals/${BFOLD}/${NOW}`), "kept in the permanent record");
+  const rp = await read(db, `bf_campaign_2026/repost/${BFOLD}`);
+  assert.deepEqual([rp.at, rp.auto, rp.approvedAt, rp.receivedAt], [NOW, "received", NOW, NOW - 3600_000], "one post queued through the Repost record the brain reads");
+  assert.deepEqual([r.row.tab, r.row.repostQueued], ["approved", true], "the card moves it to Approved, waiting to post");
+  v = await bf.list(db, "main", NOW + 1000);
+  assert.ok(!v.newArrivals.some((x) => x.pid === BFOLD), "it has left the New Arrivals tab");
+  assert.ok(v.approved.some((x) => x.pid === BFOLD && x.repostQueued));
+  // A second tap (an old screen) changes nothing and queues nothing more.
+  const again = await bf.tap(db, { action: "approve", pid: BFOLD, sig: G1 }, "junid", NOW + 5000);
+  assert.equal(again.noop, true);
+  assert.equal((await read(db, `bf_campaign_2026/repost/${BFOLD}`)).at, NOW, "still one post");
+  // The brain posts it: Posted, and it stays there — posted once for this receive.
+  await db.ref(`bf_campaign_2026/brain/sent/${BFOLD}`).set({ n: 2, last: NOW + 60_000, album: "new-album" });
+  v = await bf.list(db, "main", NOW + 120_000);
+  assert.ok(v.posted.some((x) => x.pid === BFOLD && x.postedN === 2) && !v.newArrivals.some((x) => x.pid === BFOLD));
+  assert.equal(await bf.repostForReceive(db, BFOLD, await read(db, `bf_campaign_2026/picks/${BFOLD}`), "junid", NOW + 130_000), false, "posted since the receive: nothing more is queued");
+});
+
+test("S44: Undo of that approval puts the old approval back and takes its queued post back; multi-select Approve settles it too", async () => {
+  const db = world();
+  await looped(db, BFOLD);
+  const r = await bf.tap(db, { action: "approve", pid: BFOLD, sig: G1 }, "junid", NOW);
+  assert.ok(r.undo && r.undo[BFOLD]);
+  const u = await bf.restore(db, r.undo, "junid", NOW + 1000);
+  assert.deepEqual(u.done, [BFOLD]);
+  assert.equal((await read(db, `bf_campaign_2026/picks/${BFOLD}`)).at, NOW - 10 * DAY, "the approval it had before");
+  assert.equal(await read(db, `bf_campaign_2026/repost/${BFOLD}`), null, "nothing left queued");
+  assert.ok((await bf.list(db, "main", NOW + 2000)).newArrivals.some((x) => x.pid === BFOLD), "back on the tab, as before the tap");
+  // A Repost Junid pressed himself is never taken back by an Undo.
+  await db.ref(`bf_campaign_2026/repost/${BFOLD}`).set({ at: NOW + 3000, by: "junid" });
+  await bf.unqueueRepost(db, BFOLD, NOW);
+  assert.equal((await read(db, `bf_campaign_2026/repost/${BFOLD}`)).at, NOW + 3000);
+  await db.ref(`bf_campaign_2026/repost/${BFOLD}`).remove();
+  const m = await bf.many(db, "approve", { [BFOLD]: G1 }, "junid", NOW + 4000);
+  assert.deepEqual([m.done, m.refused], [[BFOLD], []]);
+  assert.equal((await read(db, `bf_campaign_2026/picks/${BFOLD}`)).at, NOW + 4000);
+  assert.equal((await read(db, `bf_campaign_2026/repost/${BFOLD}`)).auto, "received");
+});
+
+test("S44: New Arrivals' own approve of a posted, received-again product also queues its one post; a never-posted one queues nothing", async () => {
+  const db = world();
+  // Posted before, then received again; approved with the app photo (New Arrivals' own move).
+  await db.ref(`bf_campaign_2026/picks/${BFOLD}`).set({ state: "approved", sig: "current", at: NOW - 10 * DAY, shown: "https://x/bf.jpg", price: 650, kind: "sneakers" });
+  await db.ref(`bf_campaign_2026/brain/sent/${BFOLD}`).set({ n: 1, last: NOW - 9 * DAY });
+  await rcv.handleMovement(db, "m1", mv(BFOLD, NOW - 3600_000, "7", 2), NOW);
+  const r = await bf.tap(db, { action: "approve", pid: BFOLD, sig: "current" }, "junid", NOW);
+  assert.equal(r.ok, true, r.refusal);
+  assert.equal((await read(db, `bf_campaign_2026/picks/${BFOLD}`)).src, "na");
+  assert.equal((await read(db, `bf_campaign_2026/repost/${BFOLD}`)).auto, "received");
+  assert.deepEqual([r.row.tab, r.row.repostQueued], ["approved", true]);
+  // Never posted: its approval posts by itself — no Repost record.
+  const db2 = world();
+  await looped(db2, OLD, { posted: false });
+  const r2 = await bf.tap(db2, { action: "approve", pid: OLD, sig: G1 }, "junid", NOW);
+  assert.deepEqual([r2.ok, r2.noop], [true, false]);
+  assert.equal(await read(db2, `bf_campaign_2026/repost/${OLD}`), null);
+  assert.equal(r2.row.tab, "approved");
+});
+
+test("S44: with no receive since, approving the same photo again is still 'already approved' — and the pure rule", async () => {
+  const db = world();
+  await db.ref(`bf_campaign_2026/photos/${BFOLD}`).set({ use: "generated", genId: G1, gens: { [G1]: { url: "https://x/bfgen.jpg" } }, rev: 1 });
+  await db.ref(`bf_campaign_2026/items/main/${BFOLD}`).set({ name: "Looped", price: 650, qty: 20, sizes: "7, 8", photo: photo(BFOLD), kind: "sneakers" });
+  await db.ref(`bf_campaign_2026/picks/${BFOLD}`).set({ state: "approved", sig: G1, shown: "https://x/bfgen.jpg", at: NOW - 10 * DAY, price: 650, kind: "sneakers", rev: 1 });
+  const r = await bf.tap(db, { action: "approve", pid: BFOLD, sig: G1 }, "junid", NOW);
+  assert.equal(r.noop, true);
+  assert.equal((await read(db, `bf_campaign_2026/picks/${BFOLD}`)).at, NOW - 10 * DAY);
+  assert.equal(await bf.receivedAgainAt(db, BFOLD, NOW), 0);
+  const bfCore = require("../blackFriday/core.cjs");
+  const ph = { use: "generated", genId: G1, gens: { [G1]: { url: "u" } } };
+  const cur = { state: "approved", sig: G1, shown: "u", at: 100 };
+  const run = (receivedAt) => { const out = {}; const next = bfCore.approveMutator({ item: { price: 5, photo: "p" }, section: "main", photo: ph, uid: "j", nowMs: 500, receivedAt }, out)(cur); return [out.noop === true, next && next.at]; };
+  assert.deepEqual(run(0), [true, undefined]);
+  assert.deepEqual(run(50), [true, undefined], "a receive BEFORE the approval is already settled by it");
+  assert.deepEqual(run(200), [false, 500], "a receive after it: this tap is the new approval");
+});
