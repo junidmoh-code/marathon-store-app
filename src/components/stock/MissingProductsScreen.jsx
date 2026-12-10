@@ -99,6 +99,7 @@ const DIVISION_ORDER = [2, 1];
 const KINDS = [["sneakers", "Sneakers"], ["clothing", "Clothing"]];
 // Cards drawn at once; the rest follow as the list is scrolled.
 const PAGE = 40;
+const PRODUCTS_WAIT_MS = 15000;
 const TOAST_MS = 7000;
 // After an Undo the card waits as "Restoring…" for the data to list it again — at most this long.
 const RESTORE_MS = 10000;
@@ -431,7 +432,15 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   // (the restock records too: a list frozen before they arrive would put the restocks at its end)
   // (the catalogue too: App's /products arrives after the screen can open, and
   // a list built before it has no cards — S52-SOLVEFIX, Junid 10 Dec 2026)
-  const ready = productsReady && stockReady && requestsSettled && !requestsError && cfgSettled && targets.settled && enginesReady && restocks.settled;
+  // Never forever: a catalogue still empty after PRODUCTS_WAIT_MS (a failed
+  // read) builds the list from what there is, as before (architect review, #1162).
+  const [productsWaitOver, setProductsWaitOver] = useState(false);
+  useEffect(() => {
+    if (productsReady) return undefined;
+    const t = setTimeout(() => setProductsWaitOver(true), PRODUCTS_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [productsReady]);
+  const ready = (productsReady || productsWaitOver) && stockReady && requestsSettled && !requestsError && cfgSettled && targets.settled && enginesReady && restocks.settled;
   // Anything a plan reads. A new identity means "work the rows out again".
   const version = useMemo(() => ({}), [buckets, allStock, requests, cfg, targets.value, heldLines, products, network, canAct, seats, liveFix, restocks.map]);
   // The products whose own figures just moved: rebuilt at once (useSlicedRows `hot`).
@@ -566,7 +575,7 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
   useEffect(() => {
     if (typeof window === "undefined" || !window.addEventListener) return undefined;
     const on = () => { touched.current = true; };
-    const back = () => { if (typeof document === "undefined" || document.visibilityState !== "hidden") { touched.current = false; repaint((n) => n + 1); } };
+    const back = () => { if ((typeof document === "undefined" || document.visibilityState !== "hidden") && touched.current) { touched.current = false; repaint((n) => n + 1); } };
     const evs = ["pointerdown", "touchstart", "wheel", "keydown", "click"];
     for (const e of evs) window.addEventListener(e, on, { capture: true, passive: true });
     if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("visibilitychange", back);
@@ -602,8 +611,13 @@ function Body({ apis, flags, divisions, network, products, allStock, targets, hi
     // (nothing moves under the finger, 6 Dec). Idempotent per render.
     // (a choice, a Solve, a Hide or an Undo on this screen is a touch too)
     if (Object.keys(picks).length || Object.keys(busy).length || Object.keys(done).length || Object.keys(gone).length) touched.current = true;
-    if (!touched.current && (pendingOf(fz, keys).length || fz.order.some((k) => !listedBy.has(k)))) {
-      mergePending(fz, keys, (k) => !!busy[k] || !!done[k]);
+    // (the data's own order too, and the chips drawn afresh: nothing of a
+    // stale first draw is kept — architect review, #1162)
+    if (!touched.current && (fz.pending.length || fz.order.length !== keys.length || fz.order.some((k, i) => k !== keys[i]))) {
+      fz.order = keys.slice();
+      fz.pending = [];
+      fz.seen = new Set(keys);
+      chipOrder.current.clear();
     }
   }
   for (const r of listed) fz.last.set(r.key, r);
