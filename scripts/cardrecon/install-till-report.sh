@@ -1,5 +1,7 @@
 #!/bin/bash
-# Install / refresh com.marathon.tillreport on the Mac mini. Idempotent. Sends nothing.
+# Install / refresh com.marathon.tillreport on the Mac mini. Idempotent. The job runs at
+# load: before 18:00 that does nothing; after 18:00 it sends today's report if none went
+# out, else the once-per-till alert (deduped).
 #   bash ~/marathon-store-app/scripts/cardrecon/install-till-report.sh
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"

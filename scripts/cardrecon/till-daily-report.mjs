@@ -72,6 +72,9 @@ function send(subject, text) {
 let mode = MODE;
 async function main() {
   if (!MODE) { console.error("usage: till-daily-report.mjs --report|--alert|--auto [--dry-run]"); return 2; }
+  // The day is fixed when the run starts: a run started at 23:50 that waits past
+  // midnight must not report (and mark as reported) the new, empty day (architect, #1157).
+  const startDay = sastYmd(Date.now());
   if (mode === "auto") {
     if (sastMin() < 18 * 60) { log("auto: before 18:00 — nothing to do"); return 0; }
     mode = readJson(STATE_FILE).reportedDay === sastYmd(Date.now()) ? "alert" : "report";
@@ -87,15 +90,30 @@ async function main() {
   const admin = req("firebase-admin");
   if (!admin.apps.length) admin.initializeApp({ credential: admin.credential.applicationDefault(), databaseURL: DATABASE_URL });
   const nowMs = Date.now();
-  const a = assessTills({ nowMs, ...(await readTillInputs(admin.database(), { nowMs })) });
+  // Checked on the very timestamp the run reports for (CodeRabbit, #1157).
+  if (sastYmd(nowMs) !== startDay) { log(`the day changed while waiting (${startDay}) — nothing sent`); return 0; }
+  // At boot (RunAtLoad) the network may not be up yet: a few tries, 30 s apart.
+  let inputs;
+  for (let i = 1; ; i++) {
+    try { inputs = await readTillInputs(admin.database(), { nowMs }); break; }
+    catch (err) { if (i >= 5) throw err; log(`database read failed (${String(err && err.message).split("\n")[0]}) — retry ${i}/4 in 30 s`); await sleep(30000); }
+  }
+  const a = assessTills({ nowMs, ...inputs });
   const portal = { line: portalLine(nowMs) };
   log(a.tills.map((t) => `${t.label}=${t.status}`).join(" | "));
   const day = sastYmd(nowMs);
   const st = readJson(STATE_FILE);
   if (mode === "report") {
     const r = dailyReport(a, nowMs, portal);
-    send(r.subject, r.text);
+    // Remembered BEFORE sending (as the alert is): a kill or reinstall between the
+    // two loses one report rather than repeating it; a failed send is rolled back.
     if (!DRY) writeState({ ...st, reportedDay: day });
+    try { send(r.subject, r.text); }
+    catch (err) {
+      // Undo only our own mark, on the state as it is now (another run may have written since).
+      if (!DRY) { const cur = readJson(STATE_FILE); if (cur.reportedDay === day) writeState({ ...cur, reportedDay: st.reportedDay ?? null }); }
+      throw err;
+    }
     return 0;
   }
   const already = (st.alerted && st.alerted[day]) || [];
@@ -103,7 +121,17 @@ async function main() {
   if (!alert) { log("nothing new to alert"); return 0; }
   // Remembered BEFORE sending: a crash between the two loses one alert rather than repeating it.
   if (!DRY) writeState({ ...st, alerted: { [day]: [...already, ...alert.tids] } }); // only today's day is kept
-  send(alert.subject, alert.text);
+  try { send(alert.subject, alert.text); }
+  catch (err) {
+    // A send that FAILED (not a crash) leaves those tills eligible for the next fire (CodeRabbit, #1157).
+    if (!DRY) {
+      const cur = readJson(STATE_FILE);
+      const mine = new Set(alert.tids);
+      const kept = ((cur.alerted && cur.alerted[day]) || []).filter((t) => !mine.has(t) || already.includes(t));
+      writeState({ ...cur, alerted: { [day]: kept } });
+    }
+    throw err;
+  }
   return 0;
 }
 
