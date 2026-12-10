@@ -108,3 +108,12 @@ describe("review fixes (S65 architect)", () => {
     expect(decide(PID, p, pick(), { at: AT }).action).toBe("switch");
   });
 });
+
+describe("history guard ignores automatic moves to a generated photo", () => {
+  it("the old chain's shopify_publish → AI entry does not block; a human edit to a real photo does", () => {
+    const auto = { photoUrl: STAFF, photoHistory: { [AT - 10]: { url: STAFF, source: "shopify_publish", replacedWith: GEN } } };
+    expect(decide(PID, auto, pick(), { at: AT }).action).toBe("switch");
+    const human = { photoUrl: STAFF, photoHistory: { [AT - 10]: { url: GEN, source: "edit", replacedWith: STAFF } } };
+    expect(decide(PID, human, pick(), { at: AT }).action).toBe("none");
+  });
+});

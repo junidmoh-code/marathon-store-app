@@ -143,6 +143,9 @@ function latestHumanHistory(h) {
   let best = null;
   for (const [k, v] of Object.entries(h)) {
     if (!/^\d+$/.test(k) || !v || typeof v !== "object" || NOT_HUMAN.has(String(v.source))) continue;
+    // A move TO a generated photo is automatic propagation (the old approval chain's shopify_publish, S12's
+    // photomain) — never a person choosing a photo. A human re-shoot / edit / Undo installs a real photo.
+    if (isAiPhotoUrl(v.replacedWith)) continue;
     const at = Number(k);
     if (!best || at > best.at) best = { at, source: String(v.source || "edit") };
   }
