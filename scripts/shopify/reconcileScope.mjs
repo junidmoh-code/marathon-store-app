@@ -472,3 +472,14 @@ export function makeStockLocationResolver(adminApp, { meter = () => {} } = {}) {
     return cached;
   };
 }
+
+// ── The publish time budget ──────────────────────────────────────────────────
+// The website-orders poll runs once per reconciler tick, so a long tick delays
+// every new order. On 10 Dec 2026 a bulk publish (25 per tick, ~21 s each) took
+// the tick to ~16 minutes and tripped the orders watchdog (15 minutes). After
+// this long, the apply loop starts no further product; the rest are deferred
+// exactly like the ones past the per-run cap. At least one is always applied.
+export const APPLY_BUDGET_MS = 3 * 60 * 1000;
+export function applyBudgetSpent({ done, startedMs, nowMs, budgetMs = APPLY_BUDGET_MS }) {
+  return done > 0 && nowMs - startedMs >= budgetMs;
+}
