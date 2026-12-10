@@ -213,6 +213,27 @@ async function totalCachedBytes(db) {
 // Read-side: a cache HIT returns an object URL for an <img src>; a MISS (or
 // the API being unavailable) returns null so the caller falls back to the
 // existing network photoUrl — never a broken image.
+// A CACHED THUMBNAIL IS ONLY THE PHOTO IF IT WAS CACHED FOR THIS PHOTO (S65,
+// Junid 10 Dec 2026). The thumbnail is keyed by product id alone, so when a
+// product's photo moved (an approved studio photo replacing the intake photo)
+// the device went on showing the old picture until its slow photos leg came
+// round to that product again: Junid searched "campus" on his phone and saw
+// eight intake photos that had been replaced hours before. The index entry
+// records the photo marker the thumbnail was fetched for; the read side uses
+// the blob only when that marker names the url the screen is showing now.
+// Anything else is a miss, and a miss is the network thumbnail, which is
+// versioned by the same marker, so it can never be the old picture either.
+export function markerHoldsPhoto(marker, photoUrl) {
+  if (typeof marker !== "string" || typeof photoUrl !== "string" || !photoUrl) return false;
+  return marker.split("|").includes(photoUrl);
+}
+
+export function cachedEntryIsCurrent(index, productId, photoUrl) {
+  const entry = index && typeof index === "object" ? index[productId] : null;
+  if (!entry || entry.missing) return false;
+  return markerHoldsPhoto(entry.marker, photoUrl);
+}
+
 export async function readCachedPhotoUrl(cache, productId) {
   try {
     const res = await cache.match(photoCacheRequest(productId));
