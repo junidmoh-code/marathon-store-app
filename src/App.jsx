@@ -221,6 +221,8 @@ import { useStockCells, useStockCellsState, useDisplaySlots, useDisplaySlotsStat
 import { policyKeepFor } from "./components/stock/saleRowPolicyCap";
 import { useExplicitTargetRows } from "./components/stock/useExplicitTargetRows";
 import { SALE_RAISED_REQUESTS } from "./config/saleRaisedRequests";
+import { DisplaySellPrompt, DisplaySellCounter } from "./components/assistant/DisplaySell";
+import { agedDisplayPair, displayPullLine, displaySaleEntryPath, displaySaleEntry, displaySellDayPath, countDisplaySales, DISPLAY_SELL_TARGET } from "./components/stock/displaySellCore";
 import { displayUnitsByCell, slotsAfterOrderExits, displaySlotRepairs, displayRepairKey, pendingDisplayPullsByCell, mergePromised, displaySlotStoreFor, depletedTaskRevivable } from "./components/stock/displayPairCore";
 import { sendDisplayRow, closeDisplayRow, closeDisplayRowForPartnerSale } from "./components/stock/displayRowStore";
 import { hasOpenDisplayRequest, otherOpenDisplayRequests, requestStoreFor, openRowsFor, displayRowHubs, displayRequestBadge, awaitsDisplaySale } from "./components/stock/displayRowCore";
@@ -9404,7 +9406,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                             customerName, setCustomerName, customerPhone, setCustomerPhone,
                             marketingOptIn, setMarketingOptIn, submitting, onPlaceOrder, submitRefusal = "",
                             customerIndex, onPickCustomer,
-                            onAddClothing, onPlaceRefill, onOpenTracking, trackingPending,
+                            onAddClothing, onPlaceRefill, onOpenTracking, trackingPending, onAgedDisplay = null, displaySoldToday = null,
                             hubQty, servingHubLabel, clothingHubLabelOf = null, sneakerOut, sneakerOutWhy, sneakerDisplayInfo,
                             alternativesFor, onAlternativesShown, onAlternativePicked,
                             unavailableIds = null, unavailableHintFor = null,
@@ -9816,6 +9818,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
             <option value="pl">Price · low</option>
             <option value="az">Name · A–Z</option>
           </select>
+          <DisplaySellCounter sold={displaySoldToday} style={{ marginLeft: 8, alignSelf: "center" }} />
         </div>
         <div className="ad-scroll" key={flow}>
           {flow === "refill" && (
@@ -10143,6 +10146,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                                 setQvNa(snk ? { size: sz, left: 0, snk: true } : { size: sz, left: 0 });
                                 return;
                               }
+                              if (!qvDP && onAgedDisplay?.(qv, sz)) { setQvNa(null); return; }
                               setQvNa(null); setQvSize(sz);
                             }}>
                             {kidsBothLabel(sz, qv) ?? (sz === "Free Size" ? "One size" : formatSize(sz))}{snkOut ? <span style={{ position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)", whiteSpace:"nowrap" }}>not available</span> : null}
@@ -11317,6 +11321,50 @@ export function AssistantView({ products, onExit, orders = [] }) {
     return hub ? (displayUnitsByHub[hub]?.[promisedKey(p.id, s)] || null) : null;
   };
 
+  // ── DISPLAY PAIR SELLING (Junid, 10 Dec 2026) ────────────────────────────
+  // A size whose display pair has stood on THIS shop's wall 14+ days opens
+  // "Display is the last size X available" with one button, even when a hub
+  // holds the same size. See components/stock/displaySellCore.js for why it is
+  // this shop's own Hub 1 wall only. Partner mode and ✕ sizes never prompt.
+  const [displaySellPrompt, setDisplaySellPrompt] = useState(null);
+  const agedDisplayFor = (p, s) => {
+    if (!p || !s || !onSection2Hubs || !effectiveShop) return null;
+    if ((p.productType || "sneaker") === "clothing" || !productIsFootwear(p) || deadForOrder(p)) return null;
+    if (sneakerOut(p, s)) return null;
+    // Only what checkout's pre-flight will accept: Hub 1 read and still holding
+    // the pair, this shop's wall listed for that cell, and no display request
+    // already open for this product here (placement would drop the line).
+    if (!sneakerGateReady(DISPLAY_PAIR_HUB) || !(sneakerAvail(p.id, s, DISPLAY_PAIR_HUB) > 0)) return null;
+    const unitsHere = hub1DisplayUnits?.[promisedKey(p.id, s)];
+    if (!unitsHere || !(unitsHere.units > 0) || !(unitsHere.stores || []).includes(effectiveShop)) return null;
+    if (hasOpenDisplayRequest(orders, { store: effectiveShop, productId: p.id })) return null;
+    return agedDisplayPair(displaySlotsLive, { store: effectiveShop, productId: p.id, size: s, nowMs: serverNowMs() });
+  };
+  // true when the prompt opened — the caller then does NOT select/add the size.
+  const askAgedDisplay = (p, s) => {
+    const aged = agedDisplayFor(p, s);
+    if (!aged) return false;
+    setDisplaySellPrompt({ product: p, size: s, store: aged.store, days: aged.days });
+    return true;
+  };
+  const orderDisplayPair = () => {
+    const pr = displaySellPrompt;
+    setDisplaySellPrompt(null);
+    if (!pr) return;
+    setCart(c => c.some(l => l.displayPairRequest === true && l.product?.id === pr.product.id && l.size === pr.size)
+      ? c : [...c, displayPullLine(pr.product, pr.size, pr.store)]);
+    resetSheet();
+  };
+  // Display pairs sold today vs the target — one tiny node per SAST day.
+  const [displaySoldToday, setDisplaySoldToday] = useState(null);
+  const displaySellDay = displaySellDayPath(serverNowMs());
+  useEffect(() => {
+    if (!onSection2Hubs) { setDisplaySoldToday(null); return undefined; }
+    return onValue(ref(database, displaySellDay),
+      (snap) => setDisplaySoldToday(countDisplaySales(snap.val())),
+      () => setDisplaySoldToday(null));
+  }, [onSection2Hubs, displaySellDay]);
+
   // ── THE CARD SAYS SO TOO, FOR A SHOP READING ITS OWN HUB (9 Nov 2026) ─────
   // Junid: when every size of a product is at zero in the assistant's own
   // division, the product card itself reads "Unavailable" — the assistant
@@ -11688,6 +11736,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
     if (isClothingCustomer) {
       reps = Math.min(reps, Math.max(0, hubQty(p.id, size) - clothingInCart(p.id, size)));
       if (reps <= 0) return 0;
+    } else if (size && askAgedDisplay(p, size)) {
+      // Display pair selling: the 14-day prompt takes the tap instead.
+      return 0;
     } else if (size && sneakerOut(p, size)) {
       // A sneaker its hub has none available of — same refusal the grid's ✕
       // makes, enforced here too so a stale hover panel can't add past it.
@@ -12135,6 +12186,16 @@ export function AssistantView({ products, onExit, orders = [] }) {
         // sell it by number with no internet. Queued + retried in the background
         // until the till acks; only orders for the paired till's shop.
         btHandoff().handOff([order]);
+        // Display pair selling (Junid, 10 Dec): a display-pair PULL is a display
+        // pair sold — one entry in today's counter, keyed by the order so a
+        // replay never counts twice. Best-effort: the order is the fact.
+        if (order.displayPairRequest === true) {
+          const at = Date.parse(order.createdAt) || serverNowMs();
+          const path = displaySaleEntryPath(at, order.id);
+          // Create-only: a replay must never wipe a later `cancelled`.
+          const entry = displaySaleEntry({ store: order.displayPairStore, productId: order.productId, size: order.size, at: order.createdAt });
+          if (path) runTransaction(ref(database, path), (cur) => (cur == null ? entry : undefined)).catch(() => {});
+        }
         // A display-partner order means the DISPLAYED pair is being sold — the
         // display is leaving the shop floor, so its slot clears now (the
         // replacement send sets the new size later via setDisplayRefillStatus).
@@ -12406,6 +12467,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           sheet and photo lightbox (rendered later) surface over it. */}
       {/* The tongue-label finder overlay — surfaces over BOTH layouts. */}
       <BtHandoffStatus />
+      <DisplaySellPrompt prompt={displaySellPrompt} onOrder={orderDisplayPair} onClose={() => setDisplaySellPrompt(null)} />
       {labelFinderOpen && (
         <AssistantLabelFinder products={base}
           onFound={(p) => { setLabelFinderOpen(false); resetSheet(); setSelected(p); }}
@@ -12418,6 +12480,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           onSelectShop={homeShop ? requestShopSwitch : commitShopDirect} confirmShopLocally={!homeShop} shopRegistry={shopRegistry}
           search={search} setSearch={setSearch} onLabelFind={() => setLabelFinderOpen(true)}
           cart={cart} onQuickAdd={quickAdd} onRemoveOne={removeOneLine} onAddDisplayPartner={addDisplayPartner}
+          onAgedDisplay={askAgedDisplay} displaySoldToday={displaySoldToday}
           onViewPhoto={setFullPhoto} onSwitchView={onExit}
           userEmail={assistantUser?.email || ""} mode={mode} setMode={setMode} wallPreview={wallPreview}
           customerName={customerName} setCustomerName={setCustomerName}
@@ -12733,7 +12796,11 @@ export function AssistantView({ products, onExit, orders = [] }) {
           ))}
         </div>
       ) : (
-        // Responsive: 2 columns on a phone, 5 on iPad (see .mc-grid-photo above).
+        <>
+        {Number.isFinite(displaySoldToday) && (
+          <div style={{ margin: "0 0 8px" }}><DisplaySellCounter sold={displaySoldToday} /></div>
+        )}
+        {/* Responsive: 2 columns on a phone, 5 on iPad (see .mc-grid-photo above). */}
         <div className="mc-grid-photo" style={{ display:"grid", gap:10 }}>
           {photoGrid.map(p => {
             const isSel = selected && selected.id === p.id;
@@ -12804,6 +12871,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
             );
           })}
         </div>
+        </>
       )}
       <div style={{ height:20 }}/>
       </div>
@@ -12946,6 +13014,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                       // A sneaker ✕ tap raises the why-note (snk flag) —
                       // reserved stock must not read as "size doesn't exist".
                       if (out) { setNaNote(clothing || deadForOrder(selected) ? { size: s, left: 0 } : { size: s, left: 0, snk: true }); return; }
+                      if (!pendingDisplayPartner && askAgedDisplay(selected, s)) { setNaNote(null); return; }
                       setNaNote(null); setPendingSize(s);
                     }}
                     style={out
@@ -13878,6 +13947,13 @@ function WarehouseView({ products = [], onExit }) {
     // would be a plain line into an empty shelf, the exact false-OOS the pull
     // exists to kill. Best-effort, like the clear it reverses.
     if (status === STATUS.OUT_OF_STOCK && order.displayPairRequest === true && order.productId && order.size) {
+      // The pair never left the wall, so it was not sold: today's display
+      // counter stops counting it (Junid, 10 Dec — display pair selling).
+      {
+        const saleAt = Date.parse(order.createdAt);
+        const salePath = Number.isFinite(saleAt) ? displaySaleEntryPath(saleAt, order.id) : null;
+        if (salePath) update(ref(database, salePath), { cancelled: true }).catch(() => {});
+      }
       const slotStore = displaySlotStoreFor(order);
       if (slotStore) {
         setDisplaySlot({

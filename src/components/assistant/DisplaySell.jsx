@@ -1,0 +1,42 @@
+// Display pair selling (Junid, 10 Dec 2026) — the pop-up and the day counter.
+// Decisions live in ../stock/displaySellCore.js; these only draw.
+import { formatSize } from "../../utils/sizeLabel";
+import { DISPLAY_SELL_TARGET } from "../stock/displaySellCore";
+
+export function DisplaySellPrompt({ prompt, onOrder, onClose }) {
+  if (!prompt) return null;
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Display pair" data-testid="display-sell-prompt"
+      onClick={onClose}
+      style={{ position: "fixed", inset: 0, zIndex: 4000, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div onClick={(e) => e.stopPropagation()}
+        style={{ position: "relative", width: "100%", maxWidth: 360, background: "#141a2b", border: "1px solid rgba(251,191,36,.5)", borderRadius: 14, padding: "20px 18px 16px", color: "#fff", fontFamily: "inherit" }}>
+        <button type="button" aria-label="Close" onClick={onClose}
+          style={{ position: "absolute", top: 6, right: 8, background: "none", border: "none", color: "rgba(255,255,255,.5)", fontSize: 20, cursor: "pointer", minWidth: 32, minHeight: 32 }}>×</button>
+        <div style={{ fontSize: 16, fontWeight: 800, color: "#FBBF24", marginBottom: 6, paddingRight: 24 }}>
+          Display is the last size {formatSize(prompt.size)} available
+        </div>
+        <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.65)", marginBottom: 14 }}>
+          {prompt.product?.name ? `${prompt.product.name} — ` : ""}on display {prompt.days} days.
+        </div>
+        <button type="button" data-testid="order-display-pair" onClick={onOrder}
+          style={{ width: "100%", padding: "12px 14px", borderRadius: 10, border: "1px solid rgba(251,191,36,.7)", background: "rgba(251,191,36,.18)", color: "#FBBF24", fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}>
+          Order display pair
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function DisplaySellCounter({ sold, style }) {
+  if (!Number.isFinite(sold)) return null;
+  const hit = sold >= DISPLAY_SELL_TARGET;
+  return (
+    <span data-testid="display-sell-counter" title="Display pairs sold today"
+      style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap",
+        border: `1px solid ${hit ? "rgba(74,222,128,.5)" : "rgba(251,191,36,.45)"}`,
+        background: hit ? "rgba(74,222,128,.12)" : "rgba(251,191,36,.1)", color: hit ? "#4ADE80" : "#FBBF24", ...style }}>
+      Display pairs today {sold} / {DISPLAY_SELL_TARGET}
+    </span>
+  );
+}
