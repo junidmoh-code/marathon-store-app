@@ -4,7 +4,7 @@
 // old booking, unchanged. No locker for the parcel → that door-to-door booking
 // instead (Junid, 24 Nov 2026).
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { bookingRef, bookShipment, cancelShipment, planShipment, returnDropOffLocker, doorRetryDue, doorHandBackDue, handBackBooked } from "./bookShipment.mjs";
+import { bookingRef, bookShipment, cancelShipment, planShipment, returnDropOffLocker, doorRetryDue, doorHandBackDue, handBackBooked, netRetryDue, claimNetRetry, NET_RETRY_AFTER_MS, NET_RETRY_MAX } from "./bookShipment.mjs";
 import { retryNoLocker } from "./retry-no-locker.mjs";
 import { lockerParcelCount, declaredParcel, oneShoe, placeAddress, NO_CODE_NOTE, lockerSizeFor, chooseLockerRate, serviceSize } from "./lockerDelivery.mjs";
 import { rebookLocker, UNCOLLECTED } from "./rebook-locker.mjs";
@@ -1385,5 +1385,60 @@ describe("a follow-up or second parcel goes to the locker its parent was deliver
     kid.shipping = { ...kid.shipping, lockerChoice: { id: "RVM01240", by: "hand" } };
     const res = await bookShipment(kid, deps(cdb("1001f1", kid, parent(LOCK)), client));
     expect(res.deliveryLocker).toMatchObject({ id: "RVM01240", chosenBy: "hand" });
+  });
+});
+
+// Courier Guy not reached (S10-MISSING, 10 Dec 2026: #2957 sat 21 hours after "door: fetch failed" until a tap on Retry).
+describe("orders refused because Courier Guy was not reached: netRetryDue and claimNetRetry", () => {
+  const WHY = "no usable rate (door: fetch failed; locker: none)";
+  const FAILED = (over = {}, shipping = {}) => {
+    const o = ORDER();
+    return { ...o, status: "packed", fulfilState: "courier_failed", courierError: WHY, attention: { kind: "courier_failed", reason: `Packed, but Courier Guy was not booked: ${WHY}`, at: NOW }, attentionOpen: true,
+      ...over, shipping: { ...o.shipping, ...shipping } };
+  };
+  const LATER = NOW + NET_RETRY_AFTER_MS;
+
+  it("due once the wait has passed, for a network failure only", () => {
+    expect(netRetryDue(FAILED(), LATER)).toBe(WHY);
+    expect(netRetryDue(FAILED({ courierError: "Courier Guy GET /pickup-points ✗ timeout 15000ms" }), LATER)).toBeTruthy();
+    expect(netRetryDue(FAILED(), LATER - 1)).toBeNull(); // too soon after the refusal
+    for (const not of [
+      FAILED({ courierError: "quote R506.09 is over the R500 ceiling" }),
+      FAILED({ courierError: "address check: no suburb or town on the address" }),
+      FAILED({ courierError: "Courier Guy POST /shipments → HTTP 400: insufficient funds for the account" }),
+      FAILED({ courierError: "no Courier Guy locker within 30 km of Ventersdorp (fetch failed)" }), // a no-locker reason: doorRetryDue's
+      FAILED({ status: "ready" }),
+      FAILED({ fulfilState: "pending" }),
+      FAILED({}, { waybill: "ABC123" }),
+      FAILED({}, { shipmentId: 7 }),
+      FAILED({}, { courierBooking: { state: "unknown" } }), // a mutation's answer unknown: unknownBooking.mjs settles it
+      FAILED({}, { courierBooking: { state: "failed", released: { at: 1 } } }), // released by unknownBooking.mjs: its own re-book
+      FAILED({ incoming: { conditionHold: { at: 1 } } }),
+      FAILED({}, { netRetry: { n: NET_RETRY_MAX, at: NOW } }),
+    ]) expect(netRetryDue(not, LATER + 10 * NET_RETRY_AFTER_MS)).toBeNull();
+    expect(netRetryDue(FAILED({}, { courierBooking: { state: "failed" } }), LATER)).toBe(WHY);
+    // the wait counts from the last try
+    expect(netRetryDue(FAILED({}, { netRetry: { n: 1, at: LATER } }), LATER + NET_RETRY_AFTER_MS - 1)).toBeNull();
+    expect(netRetryDue(FAILED({}, { netRetry: { n: 1, at: LATER } }), LATER + NET_RETRY_AFTER_MS)).toBe(WHY);
+    // …and from the refusal that try led to, when that came later (CodeRabbit, #1155)
+    const slow = FAILED({ attention: { kind: "courier_failed", reason: WHY, at: LATER + 60_000 } }, { netRetry: { n: 1, at: LATER } });
+    expect(netRetryDue(slow, LATER + NET_RETRY_AFTER_MS)).toBeNull();
+    expect(netRetryDue(slow, LATER + 60_000 + NET_RETRY_AFTER_MS)).toBe(WHY);
+  });
+
+  it("claimNetRetry hands the order back as the POS Retry does, counts the try, and never twice for one refusal", async () => {
+    const d = db(true, {}, { online_orders: { 1001: FAILED() } });
+    const v = await claimNetRetry(d, "1001", { at: LATER });
+    expect(v).toBeTruthy();
+    const o = d.root.online_orders["1001"];
+    expect(o).toMatchObject({ fulfilState: "pending", fulfil: { state: "pending" }, shipping: { netRetry: { n: 1, at: LATER, reason: WHY } } });
+    expect(o.courierError).toBeUndefined();
+    expect(o.attention).toBeUndefined();
+    expect(o.attentionOpen).toBeUndefined();
+    expect(await claimNetRetry(d, "1001", { at: LATER + 1 })).toBeNull(); // not courier_failed any more
+    // not due (too soon): nothing written
+    const d2 = db(true, {}, { online_orders: { 1001: FAILED() } });
+    expect(await claimNetRetry(d2, "1001", { at: NOW + 1 })).toBeNull();
+    expect(d2.root.online_orders["1001"].fulfilState).toBe("courier_failed");
   });
 });

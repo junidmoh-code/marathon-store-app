@@ -57,7 +57,7 @@ import {
   displayKey, displayEntry, hubOrderRecord, hubOutcome, attentionFromLines, placeName, shippingOf,
 } from "./orderModel.mjs";
 import { fetchOrdersUpdatedSince, fetchOrderById, addTrackingToOrder, fetchShippingPoint } from "./shopifyOrders.mjs";
-import { bookShipment, readLive, estimateForOrder, estimateSig, isExchangeKey, isWhatsappKey, doorRetryDue, doorHandBackDue, claimDoorRetry, handBackBooked, isOwnCourier } from "./shipping.mjs";
+import { bookShipment, readLive, estimateForOrder, estimateSig, isExchangeKey, isWhatsappKey, doorRetryDue, doorHandBackDue, claimDoorRetry, handBackBooked, netRetryDue, claimNetRetry, isOwnCourier } from "./shipping.mjs";
 import { sweepUnknownBookings, RELEASED_PATH as UNKNOWN_RELEASED_PATH } from "../../shipping/unknownBooking.mjs";
 // The held-courier text (scripts/shipping/exchangeReturn.mjs releases an order carrying exactly this when Junid says good).
 export const RETURN_ONLY_COURIER_TEXT = "this is a return-only record, or carries a returning line (store credit / refund instead of a replacement): nothing ships for it";
@@ -328,6 +328,7 @@ export async function runOrdersPoll(deps) {
     await recheckUnknownBookings(ctx);
     // "Packed, courier not booked" because there was no locker: handed back ONCE, to be booked door-to-door (Junid, 24 Nov 2026).
     await retryNoLockerOrders(ctx);
+    await retryNetFailedOrders(ctx);
     // Own courier: the customer's waybill has arrived (Jamie wrote it) — handed back to ship with it.
     await handBackOwnCourier(ctx);
     const pending = await queryEq(ctx, "fulfilState", "pending");
@@ -1319,6 +1320,35 @@ export async function retryNoLockerOrders(ctx) {
     }
   } catch (e) {
     log(`  ! no-locker retry failed — ${String(e?.message || e).slice(0, 200)}`);
+  }
+  return out;
+}
+
+/**
+ * COURIER GUY NOT REACHED (S10-MISSING, 10 Dec 2026): an order refused because a quote request got no answer is handed
+ * back to the ship step by itself (bookShipment.mjs netRetryDue / claimNetRetry: at most 3 tries, 5 minutes apart), as
+ * the POS Retry does. Nothing is handed back while /config/shipping/live is off. Never throws. → the keys handed back.
+ */
+export async function retryNetFailedOrders(ctx) {
+  const { db, log } = ctx;
+  const out = [];
+  try {
+    const failed = await queryEq(ctx, "fulfilState", "courier_failed");
+    const now = Date.now();
+    const due = Object.entries(failed).filter(([, o]) => netRetryDue(o, now));
+    if (!due.length || !(await readLive(db))) return out;
+    for (const [id, order] of due) {
+      try {
+        const v = await claimNetRetry(db, id, { at: Date.now() });
+        if (!v) continue;
+        out.push(id);
+        log(`  ↻ ${orderLabel(order) || id}: Courier Guy was not reached (${String(order.courierError).slice(0, 100)}) — handed back, try ${v.shipping.netRetry.n}`);
+      } catch (e) {
+        log(`  ! ${orderLabel(order) || id}: network retry not handed back — ${String(e?.message || e).slice(0, 160)}`);
+      }
+    }
+  } catch (e) {
+    log(`  ! network retry failed — ${String(e?.message || e).slice(0, 200)}`);
   }
   return out;
 }
