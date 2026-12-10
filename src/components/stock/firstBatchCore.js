@@ -129,6 +129,8 @@ export const isPineDesignerRow = (r) => !!r && r.createdFrom?.via === "pine_desi
 export const transferCoveredQty = (r) => {
   const tc = r?.transferCover;
   if (!tc || typeof tc !== "object") return 0;
+  // written against one qty: a resized request (units landed) is uncovered
+  if (r.transferCoverQty != null && Number(r.transferCoverQty) !== Number(r.qty)) return 0;
   return Object.values(tc).reduce((t, n) => t + (Number(n) > 0 ? Number(n) : 0), 0);
 };
 export const sourceQueueLists = (r, shopLocs) =>
@@ -754,11 +756,13 @@ export function firstBatchUndoBlockers({ liveRequests = {}, storeLabel = "the sh
 // and a real row is re-delivered by the server for a second callback.
 // `refusePicking` (the S66 auto-solve Undo): a row Central has claimed for
 // picking also stands — its pick is under way even before units are sent.
+// A pick claim older than 30 min (pickMarker.js PICK_MARKER_TTL_MS) is dead.
+const pickFresh = (p) => { const at = Number(p?.atMs); return !Number.isFinite(at) || Math.abs(Date.now() - at) < 30 * 60e3; };
 export function firstBatchUndoCancelTxn({ nowIso, uid, refusePicking = false } = {}) {
   return (cur) => {
     if (cur === null || cur === undefined) return null;
     if (cur.status !== "open" || (Number(cur.sentQty) || 0) > 0) return undefined;
-    if (refusePicking && cur.picking) return undefined;
+    if (refusePicking && cur.picking && pickFresh(cur.picking)) return undefined;
     return { ...cur, status: "cancelled", cancelReason: SOLVE_UNDONE_REASON, resolvedAt: nowIso, ...(uid ? { resolvedBy: uid } : {}) };
   };
 }

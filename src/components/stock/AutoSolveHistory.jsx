@@ -24,10 +24,13 @@ export async function undoAutoSolveRow(u, { undo = undoSneakerRequest, write = (
     const r = await undo({ requestIds: ids, seedPaths, seat: u.seat || null, refusePicking: true });
     if (!r.ok) return r;
   }
+  // The pattern block must land, or a later product auto-solves the same way:
+  // a failure here is a retryable Undo (the requests above are already
+  // cancelled, and a retry finds them so).
   if (typeof u.blockPath === "string" && BLOCK_RE.test(u.blockPath)) {
-    try { await write({ [u.blockPath]: { at: now(), by: uid(), pid: u.pid } }); } catch { /* the undo stands; the block is best-effort */ }
+    try { await write({ [u.blockPath]: { at: now(), by: uid(), pid: u.pid } }); } catch (e) { return { ok: false, retry: true, msg: `Undone, but couldn't stop the pattern — tap Undo again. (${e?.message || "error"})` }; }
   }
-  try { await mark(u.key, { at: now(), by: uid() }); } catch { /* the requests are already cancelled */ }
+  try { await mark(u.key, { at: now(), by: uid() }); } catch (e) { return { ok: false, retry: true, msg: `Couldn't mark it undone — tap Undo again. (${e?.message || "error"})` }; }
   return { ok: true };
 }
 

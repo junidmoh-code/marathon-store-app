@@ -42,9 +42,12 @@ const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const KEY_OK = /^[-A-Za-z0-9_]{1,80}$/;
 
 /** Units of a request already covered by transit moves (transferCover map). */
+// A cover speaks for the qty it was written against: once the scan resizes
+// the request (units landed, demand changed) the cover no longer applies.
 function coveredQty(r) {
   const tc = r?.transferCover;
   if (!tc || typeof tc !== "object") return 0;
+  if (r.transferCoverQty != null && num(r.transferCoverQty) !== num(r.qty)) return 0;
   return Object.values(tc).reduce((t, v) => t + Math.max(num(v), 0), 0);
 }
 
@@ -121,7 +124,9 @@ async function clearForTransfer({ db, uid, data, nowIso }) {
         if (Math.max(num(cur.qty) - coveredQty(cur), 0) !== planned.get(step.id)) return undefined;
         if (transit) {
           const tc = cur.transferCover && typeof cur.transferCover === "object" ? cur.transferCover : {};
-          return { ...cur, transferCover: { ...tc, [transferId]: num(tc[transferId]) + step.qty } };
+          const live = cur.transferCoverQty == null || num(cur.transferCoverQty) === num(cur.qty);
+          const base = live ? tc : {};
+          return { ...cur, transferCover: { ...base, [transferId]: num(base[transferId]) + step.qty }, transferCoverQty: num(cur.qty) };
         }
         if (step.op === "fulfil") {
           return { ...cur, status: "fulfilled", resolvedAt: nowIso, resolvedBy: uid,

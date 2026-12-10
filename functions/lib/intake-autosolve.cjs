@@ -271,9 +271,19 @@ async function raiseShopBatch({ db, pid, rec, step, product, uid, nowMs, newId }
         updates[`${INTAKE}/${pid}/seeds/${where}/${k}`] = true;
       }
     }
+    // Re-check every deferred size NOW: policy less what the shop holds, and
+    // what Central still has free (stock and requests may have moved since).
+    const [central, open, config, network, shopRow] = await Promise.all([
+      val(db, `stock/${CENTRAL}/${pid}`), openRequestsFor(db, pid), val(db, "config/refillEngine"),
+      require("./network-load.cjs").loadNetwork(db), val(db, `stock/${loc}/${pid}`),
+    ]);
+    const wants = clothingWants({ engine: require("./refill-engine.cjs"), config, network, product, pid, loc, centralRow: central || {} });
+    const free = freeAtCentral(central, open);
     const ids = {};
     for (const [k, line] of Object.entries(step.lines || {})) {
-      const qty = num(rec.done?.[loc]?.[k]?.qty);
+      const queued = open.some((r) => r.requestingLocation === loc && sizeKeyOf(r.size) === k);
+      const qty = queued ? 0 : Math.max(Math.min(num(rec.done?.[loc]?.[k]?.qty), num(wants[k]?.want) - Math.max(num(shopRow?.[k]?.qty), 0), num(free[k])), 0);
+      if (num(rec.done?.[loc]?.[k]?.qty) > 0 && qty !== num(rec.done[loc][k].qty)) updates[`${INTAKE}/${pid}/done/${loc}/${k}/qty`] = qty;
       if (qty <= 0) continue;
       const id = newId();
       ids[k] = id;
@@ -413,8 +423,12 @@ async function chooseClothingShop({ db, uid, isSuper = false, data, nowMs }) {
   const shop = data?.shop;
   if (!/^[-A-Za-z0-9_]{1,64}$/.test(pid) || !CLOTHING_SHOPS.includes(shop)) throw new IntakeError("invalid-argument", "Which product and shop?");
   const ref = db.ref(`${INTAKE}/${pid}`);
-  const claim = await ref.child("answer").transaction((cur) => (cur ? undefined : { shop, by: uid, at: nowMs, claiming: true }));
-  if (!claim.committed) return { ok: true, already: true };
+  const claim = await ref.child("answer").transaction((cur) => {
+    if (!cur) return { shop, by: uid, at: nowMs, claiming: true };
+    // a claim left by an instance that died mid-plan is taken over after a minute
+    return cur.claiming && nowMs - num(cur.at) > CLAIM_STALE_MS ? { shop, by: uid, at: nowMs, claiming: true } : undefined;
+  });
+  if (!claim.committed) return { ok: true, already: true, inProgress: !!claim.snapshot.val()?.claiming };
   try {
     const rec = await val(db, `${INTAKE}/${pid}`);
     if (!rec || rec.kind !== "clothing" || rec.status !== "ask") throw new IntakeError("failed-precondition", "This product is not waiting for a shop.");
@@ -556,7 +570,12 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs, newId 
     if (!cur) return { claiming: true, at: nowMs, by: uid };
     return cur.claiming && nowMs - num(cur.at) > CLAIM_STALE_MS ? { claiming: true, at: nowMs, by: uid } : undefined;
   });
-  if (!claim.committed) return { ok: true, already: true };
+  if (!claim.committed) {
+    // Already confirmed (or mid-flight): finish any batch / close a failed
+    // earlier attempt left undone, so a repeat tap is the way to resume.
+    if (!claim.snapshot.val()?.claiming) await finishIntake({ db, pid, product, uid, nowMs, newId }).catch((e) => console.warn("intake resume failed", pid, e?.message));
+    return { ok: true, already: true };
+  }
 
   let updates, requestId = null, qty = 0, already = false;
   try {
@@ -630,20 +649,30 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs, newId 
   // Written. Finished? Close the record and write the History row — a failure
   // here never takes back the claim of a size that was raised.
   try {
-    let after = await val(db, `${INTAKE}/${pid}`);
-    // Any shop step now fully confirmed and not yet raised: raise it.
-    for (const st of Object.values(after?.steps || {})) {
-      if (after?.status === "pending" && stepNeedsBatch(after, st) && stepConfirmed(after, st) && !after.batch?.[st.loc]) {
-        // eslint-disable-next-line no-await-in-loop
-        const ids = await raiseShopBatch({ db, pid, rec: after, step: st, product, uid, nowMs, newId });
-        if (ids && st.loc === loc && ids[key]) requestId = ids[key];
-        // eslint-disable-next-line no-await-in-loop
-        after = await val(db, `${INTAKE}/${pid}`);
-      }
-    }
-    if (after && after.status === "pending" && intakeComplete(after)) await closeIntake(db, pid, after, nowMs);
+    const ids = await finishIntake({ db, pid, product, uid, nowMs, newId });
+    if (ids?.[loc]?.[key]) requestId = ids[loc][key];
   } catch (e) { console.warn("intake close/history failed", pid, e?.message); }
   return { ok: true, qty, requestId };
+}
+
+// Raise any shop step now fully confirmed (or whose batch claim went stale),
+// then close the record if everything is in. Safe to run again and again.
+async function finishIntake({ db, pid, product, uid, nowMs, newId }) {
+  let after = await val(db, `${INTAKE}/${pid}`);
+  const out = {};
+  for (const st of Object.values(after?.steps || {})) {
+    const b = after?.batch?.[st.loc];
+    const open = !b || (b.claiming && nowMs - num(b.at) > CLAIM_STALE_MS);
+    if (after?.status === "pending" && stepNeedsBatch(after, st) && stepConfirmed(after, st) && open) {
+      // eslint-disable-next-line no-await-in-loop
+      const ids = await raiseShopBatch({ db, pid, rec: after, step: st, product, uid, nowMs, newId });
+      if (ids) out[st.loc] = ids;
+      // eslint-disable-next-line no-await-in-loop
+      after = await val(db, `${INTAKE}/${pid}`);
+    }
+  }
+  if (after && after.status === "pending" && intakeComplete(after)) await closeIntake(db, pid, after, nowMs);
+  return out;
 }
 
 // Close a finished record: ONE writer (claims historyKey), and the History
@@ -811,7 +840,7 @@ async function refreshClothingPatterns({ db, nowMs }) {
 module.exports = {
   ROOT, INTAKE, PATTERNS, BLOCKED, ALTERNATE, MIN_PATTERN, FRESH_MS, INSTANT_REASON,
   sizeKeyOf, brandKeyOf, isKidsSneaker, realSizes, isSneaker,
-  sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, raiseShopBatch,
+  sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, raiseShopBatch, finishIntake,
   clothingWantsForTest: (a) => clothingWants(a),
   decideIntake, confirmIntakeSize, IntakeError, writeHistory, closeIntake, loadSneakerPolicy, chooseClothingShop, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
   buildSneakerPatterns, qualifies, refreshSneakerPatterns, buildClothingPatterns, refreshClothingPatterns,

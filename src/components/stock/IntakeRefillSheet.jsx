@@ -41,11 +41,16 @@ export function sheetSteps(rec) {
       .map(([key, l]) => ({ key, size: l.size, qty: Number(l.qty) || 0, done: rec?.done?.[st.loc]?.[key] || null }))
       .filter((l) => l.qty > 0)
       .sort((a, b) => rank(a.size) - rank(b.size));
-    if (lines.length) out.push({ id, loc: st.loc, title: st.title || `${HUB_NAME[st.loc] || st.loc} refill required`, lines });
+    if (lines.length) out.push({ id, loc: st.loc, kind: rec?.kind, batch: rec?.batch?.[st.loc] || null, title: st.title || `${HUB_NAME[st.loc] || st.loc} refill required`, lines });
   }
   return out;
 }
-const stepDone = (st) => st.lines.every((l) => l.done && !l.done.claiming);
+const sizesDone = (st) => st.lines.every((l) => l.done && !l.done.claiming);
+// A Marathon PE / Trophy clothing step is raised in one write once every size
+// is confirmed (server raiseShopBatch): until rec.batch says so it is not done.
+const SHOP_BATCHED = new Set(["marathon-pe", "trophy"]);
+const needsBatch = (st) => st.kind === "clothing" && SHOP_BATCHED.has(st.loc) && st.lines.some((l) => (Number(l.done?.qty) || 0) > 0) && !(st.batch?.at && !st.batch.claiming);
+const stepDone = (st) => sizesDone(st) && !needsBatch(st);
 /** Is this record this device's, and still waiting? */
 export function mineAndPending(rec, { deviceId, uid }) {
   if (!rec || rec.left) return false;
@@ -203,6 +208,12 @@ export default function IntakeRefillSheet() {
             );
           })}
           {err ? <div style={{ color: "#ff6b6b", fontSize: 14, margin: "6px 4px" }}>{err}</div> : null}
+          {sizesDone(current) && needsBatch(current) ? (
+            <button data-finish onClick={() => confirm(current.lines[0])} disabled={!!busy}
+              style={{ width: "100%", minHeight: 56, borderRadius: 14, border: "none", background: "#3ddc84", color: "#04140a", fontSize: 18, fontWeight: 900, marginTop: 6 }}>
+              {busy ? "…" : `Finish — send to ${HUB_NAME[current.loc] || current.loc}`}
+            </button>
+          ) : null}
           {leaveButton}
         </div>
       </div>

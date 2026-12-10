@@ -77,7 +77,7 @@ import { holdActive, shipmentIdFor } from "./stockHoldCore";
 import { recordHeldLine } from "./stockHoldStore";
 import { canFulfilCard } from "../../utils/productIdentity";
 import { SizeTag } from "../SizeTag";
-import { CENTRAL_DECLINED_REASON, isFirstBatchShopLeg, sourceQueueLists } from "./firstBatchCore";
+import { CENTRAL_DECLINED_REASON, isFirstBatchShopLeg, sourceQueueLists, transferCoveredQty } from "./firstBatchCore";
 import { notePendingUpdate } from "../../offline/pendingWrites";
 import { refusalTxn, trancheMovementId, sendInFlight } from "./refusalGuard";
 import { deviceStamp, stampAt, stampPatch, stampTxn } from "../../device/deviceStamp";
@@ -388,11 +388,7 @@ function SizeLine({ row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfi
  * list, never a second list.
  */
 // Units of a request covered by in-transit manual transfers (S66).
-const transferCovered = (r) => {
-  const tc = r?.transferCover;
-  if (!tc || typeof tc !== "object") return 0;
-  return Object.values(tc).reduce((t, v) => t + Math.max(Number(v) || 0, 0), 0);
-};
+const transferCovered = (r) => transferCoveredQty(r);
 
 export default function RefillQueue({ products = [], dest = "hub2", lineFilter = null,
                                       saleRows = [], completedSale = [],
