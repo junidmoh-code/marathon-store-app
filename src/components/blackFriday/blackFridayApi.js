@@ -98,6 +98,11 @@ export const blackFridayApi = {
   repost: (pids) => set({ action: "repost", pids }),
   // A New Arrival's photo is made by New Arrivals' own studio (the same generator, the same item the
   // New Arrivals card shows) — so its photo and its approval are one.
+  // THE GENERATE QUEUE (Junid, 10 Dec 2026): one tap, made in the cloud, with the app open or closed.
+  // items: [{ pid, section, na, style, pipeline?, boxKey? }]
+  genQueue: (items) => call("bfGenQueue")({ action: "add", items }),
+  // → { queued: [pid], review: [{ pid, at, startId, row }] }
+  genStatus: () => call("bfGenQueue")({ action: "status" }),
   generateNa: (pid, { onEvent = null, look = null, pipeline = null } = {}) => streamCallable({
     url: `https://europe-west1-${app.options.projectId}.cloudfunctions.net/newArrivalsStudio`,
     data: { pid, ...styleField(look), ...(pipeline ? { pipeline } : {}) },

@@ -108,6 +108,9 @@ const postedFor = (pick, posted) => !!posted && !!pick && posted.approvedAt === 
 /** The house style a saved photo was made in: "marathon" | "concrete" | null (unknown). Pure. */
 const houseStyleOf = (g) => (!g ? null : g.houseStyle === "concrete" || g.houseStyle === "marathon" ? g.houseStyle : g.style === "concrete" ? "concrete" : g.pipeline === "shared" ? "marathon" : null);
 
+/** Waiting in (or being made by) the generate queue (genQueue.js). A mark older than a day is a leftover. Pure. */
+const isQueued = (photo, nowMs) => !!(photo && photo.queued && nowMs - Number(photo.queued.at) < 24 * 3600_000);
+
 /** One product row as the card shows it. Pure. */
 function viewItem(pid, it, { pick = null, photo = null, posted = null, styles = {}, nowMs = Date.now(), sent = null, repost = null, na = false, web = null, sale = null, sending = null } = {}) {
   const naPick = !!pick && pick.src === "na";
@@ -138,7 +141,8 @@ function viewItem(pid, it, { pick = null, photo = null, posted = null, styles = 
     ...(it.concreteProduct === true || (it.concreteProduct === undefined && it.listOnConcrete === true) ? { concrete: true } : {}),
     gallery: galleryOf(it.photo || null, photo, { extra: naPick && pick.shown && pick.shown !== it.photo ? [{ id: "na", url: pick.shown, label: "Approved in New Arrivals" }] : [] }),
     noPrice: !hasPrice(postPrice),
-    generating: !!(photo && photo.generating && nowMs - Number(photo.generating.at) < sched.CLAIM_MS),
+    generating: isQueued(photo, nowMs) || !!(photo && photo.generating && nowMs - Number(photo.generating.at) < sched.CLAIM_MS),
+    ...(isQueued(photo, nowMs) ? { queued: true } : {}),
     // Kept for older screens only: Generate is offered on EVERY product whatever its kind (Junid, 20 Nov 2026).
     styleApproved: ESTABLISHED_STYLES.includes(kind) || !!(styles[kind] && styles[kind].approvedAt), canGenerate: true,
     // The last Generate failed (photos/{pid}/failed, set by bfGenerate; the next success clears it).
@@ -441,6 +445,7 @@ function planAlbums(albums, schedule, nowMs, prevPlan = null, posted = {}) {
 }
 
 module.exports = {
+  isQueued,
   ROOT, PID_RE, GEN_RE, SIG_OK, KIND_RE, SECTIONS, BIG_QTY, ALBUM_MAX, CAPTION_MAX, ESTABLISHED_STYLES, KIND_LABEL,
   priceLabel, priceKey, captionPreview, sigOf, isApproved, isRejected, postedFor,
   hasPrice, NO_PRICE, isSourceGen, latestAiId, sourceOf, galleryOf, addSourceMutator, houseStyleOf,

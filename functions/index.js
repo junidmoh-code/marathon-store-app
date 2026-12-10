@@ -7129,6 +7129,12 @@ exports.insightsRollupSweep = onSchedule(
   exports.bfNaMirror = bf.bfNaMirror;
   // NOTHING IS EVER APPROVED AUTOMATICALLY (Junid, 21 Nov 2026): only his tap approves. bfNaAutoApprove was deleted.
   exports.bfGenerate = require("./blackFriday/generate.js").bfGenerate;
+  // THE GENERATE QUEUE (Junid, 10 Dec 2026): a photo is made in the cloud with the app closed.
+  //   firebase deploy --only functions:bfGenQueue,functions:bfGenRun,functions:bfGenSweep
+  const gq = require("./blackFriday/genQueue.js");
+  exports.bfGenQueue = gq.bfGenQueue;
+  exports.bfGenRun = gq.bfGenRun;
+  exports.bfGenSweep = gq.bfGenSweep;
   // FIND BOX (Junid, 5 Dec 2026): the brand's shoe box found online (the Mac mini searches), 3 shown, one picked,
   // kept per brand; bfGenerate's boxKey puts it in the photo.   firebase deploy --only functions:boxFind
   exports.boxFind = require("./boxFinder/boxFinder.js").boxFind;
