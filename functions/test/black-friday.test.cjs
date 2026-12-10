@@ -351,7 +351,7 @@ test("Generate (clothing): the ONE shared generator, exactly as New Arrivals run
   const image = w.calls.filter((c) => c[0] === "image");
   assert.equal(image.length, 1);
   assert.equal(image[0][2].imageSize, NA_GENERATION.imageSize, "the shared generator's size");
-  assert.equal(image[0][2].imageSize, "4K");
+  assert.equal(image[0][2].imageSize, "2K");
   const final = w.uploads.find((u) => /\/gen_\d+\.(png|jpg)$/.test(u.path));
   assert.match(final.path, /^products\/a\/black_friday\//);
   const fm = await sharp(final.buf).metadata();
@@ -368,7 +368,7 @@ test("Generate (footwear): the last-good request — 4K, Gemini composes the who
   w.deps.correct = async (args) => { seen.push(args); return { problem: "test: not placed" }; };
   await gen.bfGenerate(w.db, { pid: "a" }, "junid", w.deps).catch(() => {});
   const image = w.calls.filter((c) => c[0] === "image");
-  assert.equal(image[0][2].imageSize, "4K");
+  assert.equal(image[0][2].imageSize, "2K");
   assert.equal(seen.length, 0, "no cut-out-and-paste onto the plate: that made the shoe small and the box float");
   assert.match(image[0][3], /the shoe's heel at x=17\.8%, its toe tip at x=83\.8% \(shoe 66% of the frame width\)/, "the 2 Oct (last-good) placement");
 });
@@ -410,7 +410,7 @@ test("Generate (caps & beanies): its OWN staging on the fence plate, New Arrival
   assert.equal(out.kind, "headwear");
   const image = w.calls.find((c) => c[0] === "image");
   assert.equal(image[1], NA_GENERATION.imageModel, "New Arrivals' image model");
-  assert.equal(image[2].imageSize, "4K");
+  assert.equal(image[2].imageSize, "2K");
   assert.match(image[3], /AS HEADWEAR/);
   assert.doesNotMatch(image[3], /pedestal|hanger|side-on/i);
   assert.deepEqual(w.calls.find((c) => c[0] === "plate"), ["plate", "fence-single.png"]);
@@ -419,7 +419,7 @@ test("Generate (caps & beanies): its OWN staging on the fence plate, New Arrival
   const m = await sharp(final.buf).metadata();
   assert.deepEqual([m.width, m.height, m.format], [1728, 2304, "jpeg"], "the model's full resolution, JPEG not PNG");
   const ph = (await w.db.ref(`${core.ROOT}/photos/c`).once("value")).val();
-  assert.equal(ph.gens[ph.genId].imageSize, "4K");
+  assert.equal(ph.gens[ph.genId].imageSize, "2K");
 });
 
 test("ONE BRAIN: footwear and clothing call New Arrivals' generator with its own model and size; a known clothing category is passed unchanged", async () => {

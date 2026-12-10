@@ -69,7 +69,7 @@ test("one tap: Gemini is called once, progress is streamed, the photo lands on t
   const image = w.calls.filter((c) => c[0] === "image");
   assert.equal(image.length, 1);
   assert.equal(image[0][1], "gemini-3-pro-image");
-  assert.deepEqual(image[0][2], { aspectRatio: "3:4", imageSize: "4K" });
+  assert.deepEqual(image[0][2], { aspectRatio: "3:4", imageSize: "2K" });
   // Generated from the ORIGINAL staff photo.
   assert.deepEqual(w.calls.filter((c) => c[0] === "fetch").map((c) => c[1]), ["https://x/orig.jpg"]);
   // The card saw the thought and the draft while it worked.

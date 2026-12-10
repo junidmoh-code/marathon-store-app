@@ -1,7 +1,8 @@
 {
   "note": "LOCKED GENERATION SETUP. Baseline = the exact 2 Oct (c16080e) model, request and prompt that made the cream knit vest. A layer adds ONE paragraph before the baseline's studio brief (studio/prompt.mjs) and is switched on here only with Junid's sign-off recorded in baseline.lock.json. Never a cheaper or fallback image model.",
   "imageModel": "gemini-3-pro-image",
-  "imageSize": "4K",
+  "imageSize": "2K",
+  "imageSizeNote": "2K (Junid, 10 Dec 2026 18:46, cost: a 4K photo is $0.24, 2K about $0.13; was 4K since 20 Nov).",
   "layers": {
     "boxRules": false,
     "reshootBrief": false,
