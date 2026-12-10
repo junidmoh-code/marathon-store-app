@@ -281,9 +281,10 @@ async function receivedAgainAt(db, pid, nowMs) {
 /**
  * For an approval made AFTER the product's last receive, of a product last posted BEFORE that receive: one
  * Repost is queued ({ at, by, auto: "received", approvedAt, receivedAt }). Never for a product not posted yet
- * (it posts by itself), one already posted since the receive, or one with a Repost waiting. It only looks at
- * what is on record, so it is safe to ask again: every Approve of such a product asks (also an "already
- * approved" one), so a queueing that failed is put right by the next tap. → true when queued
+ * (it posts by itself), one already posted since the receive, or one with a Repost waiting. Asked ONLY for an
+ * approval that was just written — never on an "already approved" tap, which must stay a tap that does nothing
+ * (61 products approved after a receive before this existed sit under Posted: a stray tap must not post them).
+ * → true when queued
  */
 async function repostForReceive(db, pid, pick, uid, nowMs, receivedAt = null) {
   if (!pick || pick.state !== "approved") return false;
@@ -304,9 +305,19 @@ async function repostForReceive(db, pid, pick, uid, nowMs, receivedAt = null) {
   if (mine) await log(db, { at: nowMs, by: uid || null, action: "repostReceived", pid }).catch(() => {});
   return mine;
 }
-/** repostForReceive for a tap: a failure never fails the approval (it is logged, and the next Approve tap asks again). */
-const queueReceivedPost = (db, pid, pick, uid, nowMs, receivedAt = null) => repostForReceive(db, pid, pick, uid, nowMs, receivedAt)
-  .catch((e) => { console.error(`bf: post of ${pid} after its receive not queued — ${e.message}`); return false; });
+/**
+ * repostForReceive for a tap: tried up to three times; a failure never fails the approval — it is logged, and
+ * Repost on the Approved/Posted tab is the way to send it then. → true when queued
+ */
+async function queueReceivedPost(db, pid, pick, uid, nowMs, receivedAt = null) {
+  let err = null;
+  for (let i = 0; i < 3; i++) {
+    try { return await repostForReceive(db, pid, pick, uid, nowMs, receivedAt); }
+    catch (e) { err = e; await new Promise((r) => setTimeout(r, 150 * (i + 1))); }
+  }
+  console.error(`bf: post of ${pid} after its receive NOT queued — ${err && err.message}`);
+  return false;
+}
 /**
  * Undo of that approval takes its own queued post back: only the one this approval queued, only while it is still
  * waiting (a record the brain already posted from stays, as the record of that post), never a Repost he pressed.
@@ -393,7 +404,7 @@ async function tap(db, { action, pid, section, use, genId, sig, app = false, app
       const r = await naTap(db, pid, action, { sig, status }, uid, nowMs);
       if (r.refusal) return { ok: false, pid, refusal: r.refusal };
       if (!r.noop) await log(db, { at: nowMs, by: uid || null, action, pid, src: "na" });
-      if (action === "approve") await queueReceivedPost(db, pid, r.pick, uid, nowMs);
+      if (action === "approve" && !r.noop) await queueReceivedPost(db, pid, r.pick, uid, nowMs);
       const undo = (action === "approve" || action === "reject") && !r.noop ? { [pid]: { prev: r.prev || null, expectAt: r.pick ? Number(r.pick.at) : nowMs } } : null;
       return { ok: true, pid, noop: !!r.noop, rejected: !!(r.pick && r.pick.state === "rejected"), undo, row: await naRowAfter(db, pid, r.pick, nowMs) };
     }
@@ -414,7 +425,7 @@ async function tap(db, { action, pid, section, use, genId, sig, app = false, app
       const r2 = await revTransaction(pickRef, core.approveMutator({ item, section: sec, photo, uid, nowMs, source: sourceFor(pid, naNow, nowMs), receivedAt }, o2), o2);
       if (o2.refusal) return { ok: false, pid, refusal: o2.refusal };
       if (r2 && r2.committed && !o2.noop) { out.base = o2.base; out.noop = false; approvedToo = true; await ledger(db, pid, r2.snapshot.val()).catch(() => {}); }
-      await queueReceivedPost(db, pid, r2 && r2.committed && !o2.noop ? r2.snapshot.val() : o2.base, uid, nowMs, receivedAt);
+      if (approvedToo) await queueReceivedPost(db, pid, r2.snapshot.val(), uid, nowMs, receivedAt);
     }
   } else if (action === "approve") {
     const photo = photoNow;
@@ -424,8 +435,7 @@ async function tap(db, { action, pid, section, use, genId, sig, app = false, app
     // The record is of the approval as committed (a later tap may already have changed the pick).
     const wrote = !!(res && res.committed && !out.noop && !out.refusal);
     if (wrote) await ledger(db, pid, res.snapshot.val()).catch(() => {});
-    // (also when it was "already approved": a post that could not be queued the first time is queued by this tap)
-    if (wrote || (out.noop && !out.refusal)) await queueReceivedPost(db, pid, wrote ? res.snapshot.val() : out.base, uid, nowMs, receivedAt);
+    if (wrote) await queueReceivedPost(db, pid, res.snapshot.val(), uid, nowMs, receivedAt);
   } else if (action === "reject") {
     await revTransaction(pickRef, core.rejectMutator({ item, section: sec, uid, nowMs }, out), out);
   } else {
@@ -511,7 +521,7 @@ async function many(db, action, list, uid, nowMs) {
         const r = await naTap(db, pid, action, { sig, status }, uid, nowMs);
         if (r.refusal) refused.push({ pid, refusal: r.refusal });
         else if (!r.noop) { done.push(pid); if (action !== "reset") undo[pid] = { prev: r.prev || null, expectAt: r.pick ? Number(r.pick.at) : nowMs }; }
-        if (action === "approve" && !r.refusal) await queueReceivedPost(db, pid, r.pick, uid, nowMs);
+        if (action === "approve" && !r.refusal && !r.noop) await queueReceivedPost(db, pid, r.pick, uid, nowMs);
         return;
       }
       let res = null, receivedAt = 0;
@@ -529,7 +539,7 @@ async function many(db, action, list, uid, nowMs) {
       }
       const wrote = !!(res && res.committed && !out.noop && !out.refusal);
       if (wrote) await ledger(db, pid, res.snapshot.val()).catch(() => {});
-      if (action === "approve" && (wrote || (out.noop && !out.refusal))) await queueReceivedPost(db, pid, wrote ? res.snapshot.val() : out.base, uid, nowMs, receivedAt);
+      if (action === "approve" && wrote) await queueReceivedPost(db, pid, res.snapshot.val(), uid, nowMs, receivedAt);
       if (out.refusal) refused.push({ pid, refusal: out.refusal });
       else if (!out.noop) { done.push(pid); if (action !== "reset") undo[pid] = { prev: out.base || null, expectAt: nowMs }; }
     }));

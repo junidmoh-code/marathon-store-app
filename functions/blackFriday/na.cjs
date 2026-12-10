@@ -328,6 +328,13 @@ async function mirror(db, pid, nowMs, opts = {}) {
 async function mirrorOnce(db, pid, nowMs, { na = require("../newArrivals/newArrivals.js"), ledger = null } = {}) {
   const item = await val(db, `${naCore.ITEMS}/${pid}`);
   if (!item) return { changed: false };
+  // item.restockAt is the receive's own time — the DEVICE's clock. For "approved / skipped since the receive?" it
+  // counts from no later than the server saw that receive (restock.settledFrom), so a tablet running fast can
+  // never date a receive after the approval that answers it (S44, architect review).
+  if (Number(item.restockAt) > 0) {
+    const [firstAt, lastAt, seenAt] = await Promise.all(["firstAt", "at", "seenAt"].map((k) => val(db, `${restock.LAST}/${pid}/${k}`)));
+    if (Number(seenAt) > 0 && Number(item.restockAt) >= Number(firstAt) && Number(item.restockAt) <= Number(lastAt)) item.restockAt = restock.settledFrom({ firstAt: item.restockAt, seenAt });
+  }
   let inWindow = String(pid) >= naCore.windowStartKey(nowMs) || (Number(item.restockAt) > 0 && await restock.inWindow(db, Number(item.restockAt), nowMs));
   // Listed by its last receive at Central (the upload's own receive too, never counted as a restock): the same
   // window as the card's list and the tap (blackFriday.js naStatus), so a Reject there is a mirrored, undoable pick.

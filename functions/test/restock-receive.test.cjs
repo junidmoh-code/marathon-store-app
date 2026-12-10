@@ -429,7 +429,7 @@ test("S44 (architect): a receive stamped by a FAST device clock still settles wi
   assert.equal((await bf.tap(db, { action: "approve", pid: BFOLD, sig: G1 }, "junid", NOW + 2000)).noop, true, "not a new approval on every tap");
 });
 
-test("S44 (architect): 'Use this photo' + approve after a receive queues the post too; a queueing that failed is put right by the next tap", async () => {
+test("S44 (architect): 'Use this photo' + approve after a receive queues the post too; an 'already approved' tap never queues anything", async () => {
   const db = world();
   await looped(db, BFOLD);
   const G2 = "g1795000009999";
@@ -437,12 +437,36 @@ test("S44 (architect): 'Use this photo' + approve after a receive queues the pos
   const r = await bf.tap(db, { action: "use", pid: BFOLD, use: "generated", genId: G2, approve: true }, "junid", NOW);
   assert.equal(r.ok, true, r.refusal);
   assert.deepEqual([(await read(db, `bf_campaign_2026/picks/${BFOLD}`)).sig, (await read(db, `bf_campaign_2026/repost/${BFOLD}`)).auto], [G2, "received"]);
-  // The post was not queued the first time (a failed write): the approval stands, and the next Approve queues it.
+  // Approved after a receive with nothing queued (the 61 from before this fix): a stray Approve tap stays a tap that does nothing.
   await db.ref(`bf_campaign_2026/repost/${BFOLD}`).remove();
   const again = await bf.tap(db, { action: "approve", pid: BFOLD, sig: G2 }, "junid", NOW + 5000);
   assert.equal(again.noop, true, "already approved");
-  const rp = await read(db, `bf_campaign_2026/repost/${BFOLD}`);
-  assert.deepEqual([rp.at, rp.approvedAt], [NOW + 5000, NOW], "queued now, for the approval that stands");
+  assert.equal(await read(db, `bf_campaign_2026/repost/${BFOLD}`), null, "nothing is posted by a tap that changes nothing");
+  const m = await bf.many(db, "approve", { [BFOLD]: G2 }, "junid", NOW + 6000);
+  assert.deepEqual(m.done, []);
+  assert.equal(await read(db, `bf_campaign_2026/repost/${BFOLD}`), null);
+  // A write that fails is tried again, and never fails the approval.
+  let calls = 0;
+  const flaky = { ref: (p) => { const r = db.ref(p); if (p === `bf_campaign_2026/repost/${BFOLD}`) { const tx = r.transaction.bind(r); r.transaction = (...a) => { calls += 1; if (calls === 1) throw new Error("network"); return tx(...a); }; } return r; } };
+  assert.equal(await bf.queueReceivedPost(flaky, BFOLD, await read(db, `bf_campaign_2026/picks/${BFOLD}`), "junid", NOW + 7000), true);
+  assert.equal(calls, 2);
+});
+
+test("S44 (architect): the fast device clock on New Arrivals' own route — the approval still replaces the older Black Friday one and leaves the list", async () => {
+  const db = world();
+  await db.ref(`bf_campaign_2026/picks/${BFOLD}`).set({ state: "approved", sig: "current", at: NOW - 10 * DAY, shown: "https://x/bf.jpg", price: 650, kind: "sneakers" });
+  await db.ref(`bf_campaign_2026/brain/sent/${BFOLD}`).set({ n: 1, last: NOW - 9 * DAY });
+  // A real skewed movement: the tablet says two hours from now, the server recorded it an hour ago.
+  await rcv.handleMovement(db, "m1", mv(BFOLD, NOW + 2 * 3600_000, "7", 2), NOW, { seenMs: NOW - 3600_000 });
+  assert.equal(await read(db, `new_arrivals/items/${BFOLD}/restockAt`), NOW + 2 * 3600_000, "the receive keeps its own time");
+  assert.ok((await bf.list(db, "main", NOW)).newArrivals.some((x) => x.pid === BFOLD));
+  const r = await bf.tap(db, { action: "approve", pid: BFOLD, sig: "current" }, "junid", NOW);
+  assert.equal(r.ok, true, r.refusal);
+  const pick = await read(db, `bf_campaign_2026/picks/${BFOLD}`);
+  assert.deepEqual([pick.src, pick.at], ["na", NOW], "the new approval is the pick");
+  assert.equal((await read(db, `bf_campaign_2026/repost/${BFOLD}`)).receivedAt, NOW - 3600_000);
+  await restock.recentReceives(db, NOW + 1000, { fresh: true });
+  assert.ok(!(await bf.list(db, "main", NOW + 1000)).newArrivals.some((x) => x.pid === BFOLD), "off the list");
 });
 
 test("S44 (architect): a Repost Junid pressed is never overwritten; Undo leaves a post already sent on record; an approve on the New Arrivals card queues the same one post", async () => {
