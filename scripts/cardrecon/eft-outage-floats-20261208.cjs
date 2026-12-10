@@ -262,7 +262,7 @@ const strip = (b) => ({
 });
 
 // ─── WRITES ──────────────────────────────────────────────────────────────────
-async function ingestForwarded(p, at) {
+async function ingestForwarded(p, at, { dry = false } = {}) {
   const fw = p.g.primary.record.forwarded;
   const pdf = fs.readFileSync(fw.file);
   if (createHash("sha256").update(pdf).digest("hex") !== fw.sha256) throw new Error("the saved PDF changed since it was read");
@@ -289,12 +289,13 @@ async function ingestForwarded(p, at) {
   const holderRecord = claim && typeof claim.poolKey === "string" && claim.poolKey !== key ? await val(`eft_pool/${claim.poolKey}`) : null;
   const decision = approvedClaimDecision({ approvedKey: key, claim, holderRecord, now: at });
   if (decision.action === "refuse") throw new Error(`claim: ${decision.code} ${decision.message}`);
+  const logPath = `${MANUAL_APPROVED_LOG_PATH}/${approvedLogKeyOf(at, key)}`;
+  if (dry) return { key, before, dry: true, claimDecision: decision.action, reader: reader.id, identity: identity.bankRef ?? identity.syntheticRef, accountTail: account.tail };
   const entryId = `S47-${fw.sha256.slice(0, 20)}`;
   const built = manualApprovedRecord({ key, readerId: reader.id, parse, lines, identity, destination, actor: ACTOR, at, note: p.reason, filename: path.basename(fw.file), entryId, proof: null });
   if (!built.ok) throw new Error(`record: ${built.code}`);
   const linked = core.withFloatLink({ ok: true, value: built.value }, p.m).value;
   const record = { ...linked, used: { ...linked.used, outsidePos: { ...linked.used.outsidePos, reason: p.reason, forwardedFrom: { poolKey: fw.poolKey, from: fw.from ?? null } } } };
-  const logPath = `${MANUAL_APPROVED_LOG_PATH}/${approvedLogKeyOf(at, key)}`;
   before[logPath] = await val(logPath);
   let claimed = null;
   await db.ref(claimPath).transaction(approvedClaimStep({ approvedKey: key, at, stampOver: decision.holder ?? null }, (d) => { claimed = d; }));
@@ -315,9 +316,15 @@ async function apply(b, stamp) {
     const paths = [];
     if (p.action === "mark-used") { paths.push(`eft_pool/${p.key}`); if (p.fingerprint) paths.push(`${EFT_FINGERPRINT_PATH}/${p.fingerprint}`); }
     if (p.action === "claim-spent") paths.push(`${EFT_FINGERPRINT_PATH}/${p.fingerprint}`);
-    const before = {};
+    let before = {};
     for (const q of paths) before[q] = await val(q);
-    entries.push({ floatId: p.floatId, action: p.action, proofKey: p.key, reason: p.reason, before, after: null,
+    let check = null;
+    if (p.action === "ingest-used") {
+      try { const r = await ingestForwarded(p, await serverNowMs(), { dry: true }); before = r.before; check = r; }
+      catch (err) { check = { error: err?.message ?? String(err) }; }
+      console.log(`  ingest check for ${p.key}: ${JSON.stringify(check)}`);
+    }
+    entries.push({ check, floatId: p.floatId, action: p.action, proofKey: p.key, reason: p.reason, before, after: null,
       undo: p.action === "mark-used" ? "owner reversal (eftPoolReverse) of the proof, or restore `before`; a fingerprint claim that was absent before may be removed"
         : p.action === "claim-spent" ? "restore the claim to `before` (remove spentBy/outageFloat*)"
         : "remove the approved record, its log row and its claim (all three were absent before)" });
