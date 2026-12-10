@@ -6,6 +6,10 @@
   (once per till per day). The mini's clock is SAST. Background session, so it is
   loaded after a restart (and by com.marathon.bgensure). Read-only on the database.
   The runner picks --report or --alert from the hour, so one job serves all three times.
+  RunAtLoad (10 Dec 2026): a restart after 18:00 that missed the 18:00 fire sends that
+  day's report at boot (8 Dec: the Mac was down at 18:00 and back at 21:27, and no report
+  went out). Before 18:00 the run does nothing; after the report it is the deduped alert.
+  com.marathon.bgensure loads the job only if it is not loaded, so this fires once per boot.
   INSTALL: bash scripts/cardrecon/install-till-report.sh
 -->
 <plist version="1.0">
@@ -25,7 +29,7 @@
     <dict><key>Hour</key><integer>18</integer><key>Minute</key><integer>45</integer></dict>
     <dict><key>Hour</key><integer>21</integer><key>Minute</key><integer>0</integer></dict>
   </array>
-  <key>RunAtLoad</key><false/>
+  <key>RunAtLoad</key><true/>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
