@@ -9,7 +9,7 @@ import {
   NIGHT_START_HOUR, NIGHT_END_HOUR, WATERMARK_FUTURE_TOLERANCE_MS,
   readChangedPublishNodes, readLivePids, removeMappingIfUnchanged,
   WATERMARK_OVERLAP_MS, FULL_SCAN_DAY_MS, FULL_SCAN_NIGHT_MS, MAX_RETRY_PIDS,
-  applyBudgetSpent, APPLY_BUDGET_MS,
+  applyBudgetSpent, APPLY_BUDGET_MS, failedLast,
 } from "./reconcileScope.mjs";
 
 // SAST is UTC+2, no DST. 2026-09-03T10:00:00Z is 12:00 in Johannesburg.
@@ -457,5 +457,12 @@ describe("applyBudgetSpent", () => {
   });
   it("leaves the orders watchdog (15 min) a wide margin", () => {
     expect(APPLY_BUDGET_MS).toBeLessThanOrEqual(5 * 60 * 1000);
+  });
+});
+
+describe("failedLast", () => {
+  it("moves earlier failures behind fresh work, keeping order otherwise", () => {
+    const list = ["a", "b", "c", "d"].map((pid) => ({ pid }));
+    expect(failedLast(list, ["a", "c"]).map((w) => w.pid)).toEqual(["b", "d", "a", "c"]);
   });
 });

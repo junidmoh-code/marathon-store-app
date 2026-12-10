@@ -78,7 +78,7 @@ import { readAllPublishNodes, confirmLiveState, markBlocked, serverNowMs, KEEP_E
 // contract and its three backstops.
 import {
   planScan, nextRetrySet, nextWatermark, fullScanIntervalMs, isMissingIndexError,
-  removeMappingIfUnchanged, applyBudgetSpent,
+  removeMappingIfUnchanged, applyBudgetSpent, failedLast,
   readReconcileState, writeReconcileState,
   readChangedPublishNodes, readLivePids, makeStockLocationResolver,
 } from "./reconcileScope.mjs";
@@ -430,6 +430,10 @@ async function productIsAbsent(gid) {
 
 // ── Commit path ──────────────────────────────────────────────────────────────
 if (!worklist.length) console.log("no intents to apply — running the search-index sweep only.");
+// Previously failed products go last, so a slow repeat failure cannot use up the
+// time budget every tick and block the rest. Sorted in place, BEFORE the cap:
+// the bookkeeping at the end reads `capped` as the front of `worklist`.
+failedLast(worklist, retryPids);
 let capped = worklist;
 if (worklist.length > MAX_APPLY) {
   console.error(`⚠ ${worklist.length} intents — applying the first ${MAX_APPLY} only (hard cap; re-run for the rest)`);

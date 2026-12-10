@@ -483,3 +483,9 @@ export const APPLY_BUDGET_MS = 3 * 60 * 1000;
 export function applyBudgetSpent({ done, startedMs, nowMs, budgetMs = APPLY_BUDGET_MS }) {
   return done > 0 && nowMs - startedMs >= budgetMs;
 }
+
+/** Sorts the worklist in place: retry-set pids after everything else (stable). */
+export function failedLast(worklist, retryPids) {
+  const failed = new Set(retryPids);
+  return worklist.sort((a, b) => failed.has(a.pid) - failed.has(b.pid));
+}
