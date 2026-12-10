@@ -81,3 +81,16 @@ test("status: newest first; an entry he has decided since is removed", async () 
   assert.deepEqual(await q.status(db, 1000, { rowNow }), { queued: [], review: [{ pid: P2, at: 200, startId: "g2", row: { pid: P2 } }] });
   assert.equal(await db.get(`bf_campaign_2026/genDone/${P}`), null);
 });
+
+test("the mode he picked reaches the generator unchanged, and the cost comes back with the photo", async () => {
+  const db = fakeDb();
+  const pipeline = { v: 1, mode: "trial", stages: [{ stage: "ironing", enabled: true }, { stage: "gemini", enabled: true, style: "marathon" }, { stage: "ghost", enabled: false }] };
+  await q.add(db, [{ pid: P, section: "main", pipeline }, { pid: P2, na: true, pipeline }], "u", 1000);
+  const got = [];
+  const run = async (job) => { got.push(job.pipeline); return { genId: "g1", costZar: 4.5, costEstimated: true }; };
+  await q.runJob(db, P, { now: () => 5000, runBf: run });
+  await q.runJob(db, P2, { now: () => 5001, runNa: run });
+  assert.deepEqual(got, [pipeline, pipeline]);
+  const st = await q.status(db, 6000, { rowNow: async (_d, pid) => ({ pick: null, row: { pid } }) });
+  assert.deepEqual(st.review.map((e) => [e.costZar, e.costEstimated]), [[4.5, true], [4.5, true]]);
+});

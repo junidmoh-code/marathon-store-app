@@ -217,8 +217,7 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = 
   const kind = onApprove ? viewerApproveKind(r, g, { review }) : null;
   const a = rowActions(r);
   const canRegen = !!onRegenerate && (a.generate || a.regenerate || (review && r.tab === "approved"));
-  // With Approve on screen, "Use this photo" is the choose-without-approving button; the buttons that approve are Approve.
-  const showUse = !!(use && use.label) && !(onApprove && (use.kind === "naApp" || isApprovedTab(r.tab)));
+  const showUse = !!(use && use.label);
   const touch = useRef(null);
   const onTouchStart = (e) => { const t = e.touches && e.touches[0]; touch.current = t && e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null; };
   const onTouchEnd = (e) => {
@@ -1313,7 +1312,7 @@ export default function BlackFridayScreen({ api, onExit }) {
       if (r.tab === "newArrivals" && use === "current") return run(() => api.approve(r.pid, r.section, "current"), { pid: r.pid, undo: (x) => (x && x.undo ? { text: `Approved ${r.name} (current photo)`, reverse: undoWith(x.undo) } : null) });
       return run(() => api.use(r.pid, use, use === "generated" ? (r.aiGenId || r.genId) : null, r.section), { pid: r.pid });
     },
-    generate: (r, chosen, boxKey = null) => (useQueue ? enqueue([r], { chosen, boxKey }) : generate(r, chosen, boxKey)),
+    generate: (r, chosen, boxKey = null) => (useQueue ? askThenQueue(r, boxKey) : generate(r, chosen, boxKey)),
     retry: (r) => on.generate(r, null, lastBox.current[r.pid] || null),
     boxApi: api.boxFind ? api : null,
     boxOffers,
@@ -1380,7 +1379,27 @@ export default function BlackFridayScreen({ api, onExit }) {
     if (kind === "app") return run(() => api.use(r.pid, "current", null, r.section, { app: true, approve: true }), { pid: r.pid, undo });
     return run(() => api.use(r.pid, "generated", g.id, r.section, { approve: true }), { pid: r.pid, undo });
   };
-  const regenerateInViewer = (r) => { if (tooSoon()) return; steppedAt.current = Date.now(); stepViewer(1); dropReview(r.pid); enqueue([r]); };
+  // THE STAGE SHEET AT EVERY SINGLE TAP (Junid, 3 Dec 2026): Photoroom Ironing, Photoroom Ghost, Gemini (with the
+  // house style). He picks, taps Generate, and that is what the queue runs.
+  const askMode = (r) => {
+    const clothing = concreteCapable(r);
+    return askStages({ defaultLook: clothing ? startLookFor(r) : "marathon", name: r.name, need: concretePlateNeed(r), concrete: clothing });
+  };
+  const askThenQueue = async (r, boxKey = null) => {
+    if (genRunning.current.has(r.pid) || r.generating) return;
+    const chosen = await askMode(r);
+    if (chosen && chosen.look) await enqueue([r], { chosen, boxKey });
+  };
+  const stepRef = useRef(null);
+  const regenerateInViewer = async (r) => {
+    if (tooSoon()) return;
+    const chosen = await askMode(r);
+    if (!chosen || !chosen.look) return;
+    steppedAt.current = Date.now();
+    stepRef.current(1);
+    dropReview(r.pid);
+    enqueue([r], { chosen });
+  };
 
   // ── the generate queue ─────────────────────────────────────────────────────
   // ── photos downloaded before he asks for them (photoStore.js) ───────────────
@@ -1437,6 +1456,9 @@ export default function BlackFridayScreen({ api, onExit }) {
       if (e.row) patch(e.pid, e.row, false);
     }
     const finished = [...waitingFor.current].filter((pid) => !queued.includes(pid));
+    // WHAT THE RUN COST, on every result (Junid, 3 Dec 2026).
+    const costs = review.filter((e) => finished.includes(e.pid) && Number(e.costZar) > 0).map((e) => `${e.row?.name || e.pid}: photo made. Cost: ${e.costEstimated ? "~" : ""}R${Number(e.costZar).toFixed(2)}.`);
+    if (costs.length) setNote(costs.join(" "));
     waitingFor.current = new Set(queued);
     for (const pid of finished) touched.current.add(pid);
     queueRef.current = { queued, review };
@@ -1457,14 +1479,16 @@ export default function BlackFridayScreen({ api, onExit }) {
     const t = setInterval(() => { if (typeof document === "undefined" || document.visibilityState !== "hidden") checkRef.current(); }, QUEUE_POLL_MS);
     return () => clearInterval(t);
   }, [useQueue, queue.queued.length]);
-  // One tap starts it (Junid, 10 Dec 2026): the product's usual house style, no question. (Long-press asks.)
-  const enqueue = async (list, { chosen = null, boxKey = null } = {}) => {
+  // chosen: { look, pipeline } as picked on the sheet.
+  const enqueue = async (list, { chosen, boxKey = null }) => {
     const rows = list.filter((r) => !genRunning.current.has(r.pid) && !r.generating);
     if (!rows.length) return;
     for (const r of rows) { genRunning.current.add(r.pid); touched.current.add(r.pid); }
     const items = rows.map((r) => {
-      const look = concreteCapable(r) && !boxKey ? (chosen?.look || startLookFor(r)) : "marathon";
-      return { pid: r.pid, section: r.section || "main", na: !boxKey && r.tab === "newArrivals" && !!r.naStudio, style: look, ...(chosen?.pipeline ? { pipeline: chosen.pipeline } : {}), ...(boxKey ? { boxKey } : {}) };
+      const look = concreteCapable(r) ? chosen.look : "marathon";
+      // A Find box photo that fails: its Retry uses the same brand box.
+      if (boxKey) lastBox.current[r.pid] = boxKey; else delete lastBox.current[r.pid];
+      return { pid: r.pid, section: r.section || "main", na: !boxKey && r.tab === "newArrivals" && !!r.naStudio, style: look, ...(chosen.pipeline ? { pipeline: chosen.pipeline } : {}), ...(boxKey ? { boxKey } : {}) };
     });
     setNote(null);
     setGens((x) => ({ ...x, ...Object.fromEntries(rows.map((r) => [r.pid, "Queued…"])) }));
@@ -1549,13 +1573,14 @@ export default function BlackFridayScreen({ api, onExit }) {
     // Never the same product twice: skip any already queued or being made.
     const queue = picked.filter((r) => !gens[r.pid] && !r.generating);
     if (!queue.length) return;
-    if (useQueue) { clearSel(); await enqueue(queue); return; }
     // One question for the whole batch (none when nothing in it is clothing: all Marathon).
     const clothes = queue.filter(concreteCapable);
     const look = await askLook({ defaultLook: !clothes.length ? "marathon" : clothes.every((x) => startLookFor(x) === "concrete") ? "concrete" : defaultLookForAll(clothes), count: queue.length, concrete: clothes.length > 0 });
     if (!look) return;
-    if (look === "concrete" && clothes.length < queue.length) setNote(`${queue.length - clothes.length} not clothing: ${MARATHON_ONLY_NOTE}.`);
+    const marathonOnly = look === "concrete" && clothes.length < queue.length ? `${queue.length - clothes.length} not clothing: ${MARATHON_ONLY_NOTE}.` : null;
+    if (marathonOnly) setNote(marathonOnly);
     clearSel();
+    if (useQueue) { await enqueue(queue, { chosen: { look, pipeline: null } }); if (marathonOnly) setNote(marathonOnly); return; }
     setGens((g) => ({ ...g, ...Object.fromEntries(queue.map((r) => [r.pid, "Queued…"])) }));
     const worker = async () => { while (queue.length) { const x = queue.shift(); await generate(x, concreteCapable(x) ? look : "marathon"); } };
     await Promise.all([worker(), worker()]);
@@ -1612,6 +1637,7 @@ export default function BlackFridayScreen({ api, onExit }) {
     const fresh = viewer.review && queue.review.find((e) => e.pid === viewer.pid);
     return { ...viewer, ...(live || {}), ...(fresh ? fresh.row : {}), section: (live && live.section) || viewer.section, startId: viewer.startId };
   })() : null;
+  stepRef.current = stepViewer;
   function stepViewer(by, { orClose = false } = {}) {
     const next = viewerList[viewerIx + by];
     if (next) steppedAt.current = Date.now();
@@ -1720,13 +1746,7 @@ export default function BlackFridayScreen({ api, onExit }) {
           <div onClick={(e) => e.stopPropagation()} style={{ ...GLASS, background: "#151924", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}>
             <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{quick.name}</div>
             <div style={{ display: "flex", gap: 10 }}>
-              {quick.tab !== "approved" && <button data-testid="quick-generate" disabled={!!gens[quick.pid] || quick.generating} onClick={async () => {
-                const r = quick; setQuick(null);
-                if (!useQueue) { generate(r); return; }
-                const clothing = concreteCapable(r);
-                const chosen = await askStages({ defaultLook: clothing ? startLookFor(r) : "marathon", name: r.name, need: concretePlateNeed(r), concrete: clothing });
-                if (chosen && chosen.look) enqueue([r], { chosen });
-              }} style={{ ...bBlue, flex: 1, minHeight: 56, fontSize: 16 }}>{quick.generations ? "Regenerate" : "Generate"}</button>}
+              {quick.tab !== "approved" && <button data-testid="quick-generate" disabled={!!gens[quick.pid] || quick.generating} onClick={() => { const r = quick; setQuick(null); on.generate(r); }} style={{ ...bBlue, flex: 1, minHeight: 56, fontSize: 16 }}>{quick.generations ? "Regenerate" : "Generate"}</button>}
               {(quick.tab === "review" || quick.tab === "newArrivals") && !quick.noPrice && <button data-testid="quick-approve" disabled={busy || quick.generating} onClick={() => { const r = quick; setQuick(null); on.approve(r); }} style={{ ...bGreen, flex: 1, minHeight: 56, fontSize: 16 }}>Approve</button>}
             </div>
           </div>

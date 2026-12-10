@@ -4,6 +4,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import BlackFridayScreen, { viewerApproveKind, STEP_ARM_MS } from "./BlackFridayScreen";
+import { STAGE_GEMINI, STAGE_IRONING, STAGE_GHOST, enabledStages } from "../../../functions/lib/photo-stages.mjs";
+const on = (item) => enabledStages(item.pipeline).map((x) => x.stage);
 
 const gal = (pid, gen = null) => [{ id: "app", url: `https://x/${pid}.jpg`, label: "App photo" }, ...(gen ? [{ id: gen, url: `https://x/${pid}-${gen}.jpg`, label: "AI" }] : [])];
 const row = (pid, qty, over = {}) => ({ pid, name: `Item ${pid}`, price: 300, qty, sizes: "M", kind: "headwear", big: qty >= 30, na: false, photo: `https://x/${pid}.jpg`, shown: `https://x/${pid}.jpg`,
@@ -20,6 +22,7 @@ function fakeApi(over = {}) {
     reject: vi.fn(async (pid) => ({ ok: true, pid, rejected: true, row: null })),
     use: vi.fn(async (pid) => ({ ok: true, pid, row: row(pid, 45, { tab: "approved" }) })),
     generate: vi.fn(),
+    stages: { status: vi.fn(async () => ({ modes: { trial: true, live: false } })) },
     genQueue: vi.fn(async (items) => { state.queued.push(...items.map((i) => i.pid)); return { ok: true, queued: items.map((i) => i.pid) }; }),
     genStatus: vi.fn(async () => ({ queued: [...state.queued], review: [...state.review] })),
     ...over,
@@ -78,23 +81,44 @@ describe("the opened photo", () => {
     expect(api.approve).toHaveBeenCalledWith("b", "main", "current");
   });
 
-  it("Regenerate is one tap: queued on the server, no question asked, and he is on the next product", async () => {
+  it("Regenerate asks the mode, then one Generate tap queues it and he is on the next product", async () => {
     const api = fakeApi();
     const r = await mount(api);
     await tap(r, "thumb-a");
     await tap(r, "viewer-regenerate");
-    expect(api.genQueue).toHaveBeenCalledWith([{ pid: "a", section: "main", na: false, style: "marathon" }]);
+    expect(api.genQueue).not.toHaveBeenCalled();
+    for (const s of [STAGE_IRONING, STAGE_GHOST, STAGE_GEMINI]) expect(has(r, `stage-tile-${s}`)).toBe(true);
+    await tap(r, "stage-go");
+    const [item] = api.genQueue.mock.calls[0][0];
+    expect(item).toMatchObject({ pid: "a", section: "main", na: false, style: "marathon" });
+    expect(on(item)).toEqual([STAGE_GEMINI]);
     expect(api.generate).not.toHaveBeenCalled();
-    expect(has(r, "stage-go")).toBe(false);
     expect(text(byId(r, "viewer-sub"))).toContain("2 of 3");
     expect(text(byId(r, "queue-count"))).toContain("1 being made");
   });
 
-  it("the row's own button is one tap too", async () => {
+  it.each([["Ironing", STAGE_IRONING], ["Ghost", STAGE_GHOST]])("%s picked on the sheet is what the cloud queue is sent, from the row and from the opened photo", async (_n, stage) => {
+    for (const from of ["row", "viewer"]) {
+      const api = fakeApi();
+      const r = await mount(api);
+      if (from === "viewer") { await tap(r, "thumb-b"); await tap(r, "viewer-regenerate"); } else await tap(r, "generate-b");
+      await tap(r, `stage-tile-${stage}`);
+      await tap(r, "stage-go");
+      expect(on(api.genQueue.mock.calls[0][0][0])).toEqual([stage, STAGE_GEMINI]);
+    }
+  });
+
+  it("Cancel on the sheet queues nothing and stays on the product", async () => {
     const api = fakeApi();
     const r = await mount(api);
+    await tap(r, "thumb-a");
+    await tap(r, "viewer-regenerate");
+    await tap(r, "stage-cancel");
+    expect(api.genQueue).not.toHaveBeenCalled();
+    expect(text(byId(r, "viewer-sub"))).toContain("1 of 3");
+    await tap(r, "viewer-close");
     await tap(r, "generate-b");
-    expect(api.genQueue).toHaveBeenCalledTimes(1);
+    await tap(r, "stage-go");
     expect(byId(r, "generate-b").props.disabled).toBe(true);
   });
 
