@@ -155,17 +155,20 @@ function plan(a, W, H, { fill = FILL } = {}) {
   // of the product (a print, a logo), so a scene is never zoomed by it:
   //   the product fits the photo's short side → a short-side square is CUT,
   //     centred on the product (no extension, no seam);
-  //   it does not (a dress in a portrait shot) → the whole long side is kept
-  //     and the square is extended with a BLURRED, enlarged copy of the photo
-  //     itself — background edge to edge, no seam, no flat band.
+  //   it does not (a dress in a portrait shot) → the whole photo is kept at
+  //     its own shape. NEVER a blurred fill (Junid, 11 Dec 2026: "No blur
+  //     fill, smear or soft fade anywhere"), and never a cut through the product.
   const longest = Math.max(bx1 - bx0, by1 - by0);
   const short = Math.min(inner.width, inner.height);
   const long = Math.max(inner.width, inner.height);
   const fits = box.found && longest <= short * 0.94;
   const cutIt = !uniform && (fits || !box.found);
-  const blurIt = !uniform && !cutIt;
-  const side = cutIt ? short : blurIt ? long : Math.round(longest / fill);
-  const cx = blurIt ? inner.width / 2 : (bx0 + bx1) / 2, cy = blurIt ? inner.height / 2 : (by0 + by1) / 2;
+  const keepWhole = !uniform && !cutIt;
+  if (keepWhole) {
+    return { frame, inner, crop: { left: 0, top: 0, width: inner.width, height: inner.height }, pad: { left: 0, top: 0, right: 0, bottom: 0 }, side: long, found: box.found, fill: { mode: "whole" } };
+  }
+  const side = cutIt ? short : Math.round(longest / fill);
+  const cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2;
   let wx0 = Math.round(cx - side / 2), wy0 = Math.round(cy - side / 2);
   if (cutIt) {   // cut, never extend: clamp the window inside the photo
     wx0 = Math.min(Math.max(0, wx0), inner.width - side);
@@ -178,12 +181,12 @@ function plan(a, W, H, { fill = FILL } = {}) {
   const pad = { left: Math.max(0, -wx0), top: Math.max(0, -wy0), right: Math.max(0, wx1 - inner.width), bottom: Math.max(0, wy1 - inner.height) };
   return {
     frame, inner, crop, pad, side, found: box.found,
-    fill: uniform ? { mode: "colour", colour: { r: bg[0], g: bg[1], b: bg[2] } } : blurIt ? { mode: "blur" } : { mode: "cut" },
+    fill: uniform ? { mode: "colour", colour: { r: bg[0], g: bg[1], b: bg[2] } } : { mode: "cut" },
   };
 }
 
 /**
- * sharp → { buffer (1080² JPEG), info }. `sharp` is passed in (the trigger and
+ * sharp → { buffer (1080² JPEG; a scene whose product does not fit a square keeps its own shape), info }. `sharp` is passed in (the trigger and
  * the scripts each resolve their own copy).
  */
 async function makeMetaReady(sharp, input, { size = SIZE, fill = FILL } = {}) {
@@ -196,25 +199,20 @@ async function makeMetaReady(sharp, input, { size = SIZE, fill = FILL } = {}) {
   // Inner (frame cut) → crop (window ∩ inner) → extend (window beyond inner).
   let img = sharp(full, { raw: { width: W, height: H, channels: fi.channels } }).removeAlpha().extract(p.inner);
   img = sharp(await img.raw().toBuffer(), { raw: { width: p.inner.width, height: p.inner.height, channels: 3 } }).extract(p.crop);
-  // A flat backdrop is extended with its own colour; a scene that does not
-  // fit is laid over a blurred, enlarged copy of itself; a cut scene has pad 0.
+  // A flat backdrop is extended with its own colour; a cut scene and a whole
+  // photo have pad 0.
   let cur = { buf: await img.raw().toBuffer(), w: p.crop.width, h: p.crop.height };
   const raw3 = (buf, w, h) => sharp(buf, { raw: { width: w, height: h, channels: 3 } });
   if (p.pad.left || p.pad.right || p.pad.top || p.pad.bottom) {
-    if (p.fill.mode === "blur") {
-      const side = cur.w + p.pad.left + p.pad.right;
-      const back = await raw3(cur.buf, cur.w, cur.h).resize(side, side, { fit: "cover" }).blur(30).modulate({ brightness: 0.92 }).removeAlpha().raw().toBuffer();
-      const front = await raw3(cur.buf, cur.w, cur.h).png().toBuffer();
-      const out = await sharp(await raw3(back, side, side).composite([{ input: front, left: p.pad.left, top: p.pad.top }]).png().toBuffer()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-      cur = { buf: out.data, w: out.info.width, h: out.info.height };
-    } else {
-      const out = await raw3(cur.buf, cur.w, cur.h).extend({ ...p.pad, background: p.fill.colour }).raw().toBuffer({ resolveWithObject: true });
-      cur = { buf: out.data, w: out.info.width, h: out.info.height };
-    }
+    const out = await raw3(cur.buf, cur.w, cur.h).extend({ ...p.pad, background: p.fill.colour }).raw().toBuffer({ resolveWithObject: true });
+    cur = { buf: out.data, w: out.info.width, h: out.info.height };
   }
-  const buffer = await sharp(cur.buf, { raw: { width: cur.w, height: cur.h, channels: 3 } })
-    .resize(size, size, { fit: "fill" }).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
-  return { buffer, info: { width: size, height: size, fill: p.fill.mode, frameCut: p.frame, productFound: p.found, sourceWidth: W, sourceHeight: H } };
+  // A square, except a whole photo: its own shape, its long side at `size` × 4/3.
+  const whole = p.fill.mode === "whole";
+  const k = whole ? Math.min(1, Math.round((size * 4) / 3) / Math.max(cur.w, cur.h)) : 1;
+  const outW = whole ? Math.round(cur.w * k) : size, outH = whole ? Math.round(cur.h * k) : size;
+  const buffer = await raw3(cur.buf, cur.w, cur.h).resize(outW, outH, { fit: "fill" }).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
+  return { buffer, info: { width: outW, height: outH, fill: p.fill.mode, frameCut: p.frame, productFound: p.found, sourceWidth: W, sourceHeight: H } };
 }
 
 module.exports = { SIZE, FILL, isNearWhite, whiteFrame, background, productBox, plan, makeMetaReady };

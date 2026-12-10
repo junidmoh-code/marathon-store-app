@@ -19,7 +19,7 @@
 // So FRAME_SAFE_BOTTOM = 0.22: the bottom 22% of a 3:4 photo is kept free of product.
 import sharp from "sharp";
 
-export const FRAME_HEADROOM_VERSION = "frame-headroom-2026-12-01.1";
+export const FRAME_HEADROOM_VERSION = "frame-headroom-2026-12-11.1";
 /** The share of a 3:4 photo's height, at the bottom, kept free of product (see the measurements above). */
 export const FRAME_SAFE_BOTTOM = 0.22;
 /** The frame's card: 3:4 portrait. A photo within 10% of that is cover-fitted; any other shape is shown whole. */
@@ -150,93 +150,12 @@ export function boxToImage(box, mask, W, H) {
   return { top: Math.floor(box.top * sy), bottom: Math.min(H - 1, Math.ceil((box.bottom + 1) * sy) - 1), left: Math.floor(box.left * sx), right: Math.min(W - 1, Math.ceil((box.right + 1) * sx) - 1) };
 }
 
-// ── THE LOCAL FIX: MORE BACKGROUND BELOW, NEVER ANOTHER GEMINI CALL ─────────────────────────────────────────────
-const fastPng = (img) => img.png({ compressionLevel: 1 }).toBuffer();
-/**
- * When the product's lowest point (box.bottom, px of the W×H image) is below the safe line, the photo is EXTENDED:
- * rows are added at the bottom made ONLY from background, the sides get the few columns needed to stay the same
- * shape, and the whole is scaled back to W×H uniformly. The product is never stretched, cropped or retouched — it
- * only gets a little smaller and sits a little higher.
- *  • Below: the background rows under the product, mirrored downward (the floor continues); when there are too few
- *    of them (the product reaches the bottom), the bottom row with the product's columns replaced by the background
- *    either side of it, repeated — product pixels are never copied. Past a short seam the added rows are softened
- *    and a little darker (a floor, not a copy — the frame's shade lies over them).
- *  • Sides: on the side(s) clear of the product (mirrored). A product filling the width is not extended (said).
- * → { buffer (PNG, W×H) | null, added, before, after, sides?, why? } (bottom before/after as fractions of the height).
- */
-export async function extendForHeadroom(input, W, H, box, { line = safeBottomFor(W, H), margin = 0.005 } = {}) {
-  const lowest = box.bottom + 1;
-  // Fixed only when the product crosses the line itself; a fixed photo is then brought a hair above it (margin).
-  if (lowest <= line * H) return { buffer: null, added: 0, before: lowest / H, after: lowest / H };
-  const limit = (line - margin) * H;
-  const Hn = Math.ceil((lowest * H) / limit);
-  const E = Hn - H;
-  const Wn = Math.round((Hn * W) / H);
-  const extra = Wn - W, near = Math.ceil(0.01 * W);
-  // Where the side columns can go without copying the product.
-  const roomL = box.left - near, roomR = W - 1 - box.right - near;
-  // The side columns: mirrored on the side(s) clear of the product; when the product comes close to both sides,
-  // made from the wall ABOVE the product at each edge (background only), tiled down.
-  const topBand = box.top - near;
-  let sx, fromAbove = false;
-  if (roomL >= Math.floor(extra / 2) && roomR >= extra - Math.floor(extra / 2)) sx = Math.floor(extra / 2);
-  else if (roomR >= extra) sx = 0;
-  else if (roomL >= extra) sx = extra;
-  else if (topBand >= Math.max(8, Math.round(0.03 * H)) && extra <= W / 2) { sx = Math.floor(extra / 2); fromAbove = true; }
-  else return { buffer: null, added: 0, before: lowest / H, after: lowest / H, why: "the product fills the width and the height — not extended here" };
-  const sx2 = extra - sx;
-  const src = sharp(input).removeAlpha();
-  const bandTop = Math.min(H, lowest + Math.ceil(0.01 * H));
-  const band = H - bandTop;
-  let below;
-  if (band >= Math.max(8, Math.round(0.02 * H))) {
-    // Mirror the band downward, then the band again, … until E rows: the floor continues with no seam.
-    const strip = await fastPng(src.clone().extract({ left: 0, top: bandTop, width: W, height: band }));
-    const flipped = await fastPng(sharp(strip).flip());
-    const tiles = [];
-    for (let y = 0, i = 0; y < E; y += band, i++) tiles.push({ input: i % 2 === 0 ? flipped : strip, left: 0, top: y });
-    const tall = await fastPng(sharp({ create: { width: W, height: Math.ceil(E / band) * band, channels: 3, background: "#000" } }).composite(tiles));
-    below = await fastPng(sharp(tall).extract({ left: 0, top: 0, width: W, height: E }));
-  } else {
-    // The product reaches the bottom: the bottom row, its product columns replaced by the background either side.
-    const { data: row } = await src.clone().extract({ left: 0, top: H - 1, width: W, height: 1 }).raw().toBuffer({ resolveWithObject: true });
-    const a = Math.max(0, box.left - near), b = Math.min(W - 1, box.right + near);
-    const L = a > 0 ? a - 1 : null, R = b < W - 1 ? b + 1 : null;
-    if (L == null && R == null) return { buffer: null, added: 0, before: lowest / H, after: lowest / H, why: "no background under or beside the product — not extended here" };
-    for (let x = a; x <= b; x++) for (let c = 0; c < 3; c++) {
-      const lv = L == null ? null : row[L * 3 + c], rv = R == null ? null : row[R * 3 + c];
-      row[x * 3 + c] = lv == null ? rv : rv == null ? lv : Math.round(lv + ((rv - lv) * (x - a + 1)) / (b - a + 2));
-    }
-    below = await fastPng(sharp(row, { raw: { width: W, height: 1, channels: 3 } }).resize(W, E, { fit: "fill", kernel: "nearest" }));
-  }
-  // Soft past the seam: blurred and ~15% darker, feathered in over the first rows so the join cannot be seen.
-  const soft = await fastPng(sharp(below).blur(Math.max(2, W / 150)).modulate({ brightness: 0.85 }).ensureAlpha());
-  const fade = Math.max(1, Math.min(E, Math.round(0.04 * H)));
-  const feather = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${E}"><defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="${Math.min(1, fade / E).toFixed(4)}" stop-color="#fff" stop-opacity="1"/></linearGradient></defs><rect width="${W}" height="${E}" fill="url(#f)"/></svg>`);
-  const softened = await fastPng(sharp(below).composite([{ input: await fastPng(sharp(soft).composite([{ input: feather, blend: "dest-in" }])), left: 0, top: 0 }]));
-  const tall = await fastPng(sharp({ create: { width: W, height: Hn, channels: 3, background: "#000" } })
-    .composite([{ input: await fastPng(src.clone()), left: 0, top: 0 }, { input: softened, left: 0, top: H }]));
-  let wide = tall;
-  if (extra > 0 && !fromAbove) wide = await fastPng(sharp(tall).extend({ left: sx, right: sx2, extendWith: "mirror" }));
-  else if (extra > 0) {
-    // Each side strip: that edge's columns of the wall above the product, mirrored outward and tiled down the
-    // whole height (alternately flipped, so it has no seams), softened like the floor below.
-    const strip = async (left, width) => {
-      if (width <= 0) return null;
-      const piece = await fastPng(sharp(tall).extract({ left, top: 0, width, height: topBand }).flop());
-      const flipped = await fastPng(sharp(piece).flip());
-      const tiles = [];
-      for (let y = 0, i = 0; y < Hn; y += topBand, i++) tiles.push({ input: i % 2 === 0 ? piece : flipped, left: 0, top: y });
-      const col = await fastPng(sharp({ create: { width, height: Math.ceil(Hn / topBand) * topBand, channels: 3, background: "#000" } }).composite(tiles));
-      return fastPng(sharp(col).extract({ left: 0, top: 0, width, height: Hn }).blur(Math.max(2, W / 150)).modulate({ brightness: 0.85 }));
-    };
-    const [ls, rs] = await Promise.all([strip(0, sx), strip(W - sx2, sx2)]);
-    wide = await fastPng(sharp({ create: { width: Wn, height: Hn, channels: 3, background: "#000" } })
-      .composite([...(ls ? [{ input: ls, left: 0, top: 0 }] : []), { input: tall, left: sx, top: 0 }, ...(rs ? [{ input: rs, left: sx + W, top: 0 }] : [])]));
-  }
-  const buffer = await fastPng(sharp(wide).resize(W, H, { fit: "fill" }));
-  return { buffer, added: E, before: lowest / H, after: (lowest * (H / Hn)) / H, sides: fromAbove ? "from the wall above" : sx && sx2 ? "both" : sx ? "left" : sx2 ? "right" : "none" };
-}
+// ── NOTHING IS EVER ADDED TO THE PHOTO (Junid, 11 Dec 2026) ─────────────────────────────────────────────────────
+// Until then a product reaching into the safe area had its photo EXTENDED: the background mirrored downward, blurred,
+// darkened and feathered in. That was the blurred smear across the bottom of generated photos ("This must never happen
+// again … No blur fill, smear or soft fade anywhere in the pipeline"). The headroom is now asked of the model only
+// (headroomPromptLine) and measured here: a product that still reaches in is RECORDED (headroom.reaches), and the
+// photo stays exactly as made — full frame, sharp edge to edge.
 
 // ── PRODUCT ONLY: THE STAND, PLINTH AND RAILS ARE NOT THE PRODUCT ────────────────────────────────────────────────
 // A background-removal outline keeps everything in front of the wall — the plinth, the rails, the T-bar — so on its
@@ -318,11 +237,12 @@ export async function productOnly(input, { outline, plate = null }) {
 
 /**
  * THE GENERATOR'S FINISH, after the photo is cut to its final shape: find the product (productOnly — or `placed`,
- * its box in fractions when code placed it), extend the
- * background when the product reaches into the safe area, then crisp — ONE JPEG at the same W×H, marked crisp.
+ * its box in fractions when code placed it) and note
+ * whether it reaches into the safe area (nothing is added or blurred), then crisp — ONE JPEG at the same W×H, marked
+ * crisp.
  * The outline can never cost the photo: when it is missing or fails, the photo is only made crisp and the result
  * says the headroom was not checked, and why.
- * → { buffer (JPEG), width, height, headroom: { checked, line, bottom, fixed, added, after?, why?, from? }, crisp }
+ * → { buffer (JPEG), width, height, headroom: { checked, line, bottom, reaches, why?, from? }, crisp }
  */
 export async function finishForFrame(input, { outline = null, plate = null, placed = null, quality = 92, log = () => {} } = {}) {
   const meta = await sharp(input).metadata();
@@ -330,18 +250,15 @@ export async function finishForFrame(input, { outline = null, plate = null, plac
   if (!W || !H) throw new Error("the photo could not be read");
   const line = safeBottomFor(W, H);
   const r3 = (x) => Math.round(x * 1000) / 1000;
-  const headroom = { checked: false, line: r3(line), bottom: null, fixed: false, added: 0, version: FRAME_HEADROOM_VERSION };
-  let base = input;
+  const headroom = { checked: false, line: r3(line), bottom: null, reaches: false, version: FRAME_HEADROOM_VERSION };
+  const judge = (box, from) => {
+    Object.assign(headroom, { checked: true, from, bottom: r3((box.bottom + 1) / H), reaches: box.bottom + 1 > line * H });
+    if (headroom.reaches) log(`frame headroom: the product reaches ${(headroom.bottom * 100).toFixed(1)}% (safe line ${(line * 100).toFixed(1)}%) — the photo is left as made`);
+  };
   if (placed && line < 1) {
     // Placed by code (a Concrete plate): where the product is, is known exactly — no outline needed.
     const box = { top: Math.floor(placed.top * H), bottom: Math.min(H - 1, Math.ceil(placed.bottom * H) - 1), left: Math.floor(placed.left * W), right: Math.min(W - 1, Math.ceil(placed.right * W) - 1) };
-    Object.assign(headroom, { checked: true, from: "placed", bottom: r3((box.bottom + 1) / H) });
-    const ext = await extendForHeadroom(input, W, H, box, { line });
-    if (ext.buffer) {
-      base = ext.buffer;
-      Object.assign(headroom, { fixed: true, added: ext.added, after: r3(ext.after), sides: ext.sides });
-      log(`frame headroom: the placed product reached ${(headroom.bottom * 100).toFixed(1)}% (safe line ${(line * 100).toFixed(1)}%) — background extended ${ext.added} rows`);
-    } else if (ext.why) headroom.why = ext.why;
+    judge(box, "placed");
   } else if (!outline) headroom.why = "no outline model";
   else if (line >= 1) headroom.why = "this shape needs no headroom";
   else {
@@ -359,18 +276,11 @@ export async function finishForFrame(input, { outline = null, plate = null, plac
       else if (!plate && b.bottom + 1 >= 0.98 * m.height) { headroom.why = "the outline runs into the bottom edge (a stand or the floor) — not judged"; headroom.from = m.from; }
       else if (!plate && standAtBottom(m, b)) { headroom.why = "the outline ends in a wide stand or plinth — not judged"; headroom.from = m.from; }
       else {
-        const box = boxToImage(b, m, W, H);
-        Object.assign(headroom, { checked: true, from: m.from, bottom: r3((box.bottom + 1) / H) });
-        const ext = await extendForHeadroom(input, W, H, box, { line });
-        if (ext.buffer) {
-          base = ext.buffer;
-          Object.assign(headroom, { fixed: true, added: ext.added, after: r3(ext.after), sides: ext.sides });
-          log(`frame headroom: the product reached ${(headroom.bottom * 100).toFixed(1)}% (safe line ${(line * 100).toFixed(1)}%) — background extended ${ext.added} rows, now ${(ext.after * 100).toFixed(1)}%`);
-        } else if (ext.why) { headroom.why = ext.why; log(`frame headroom: the product reached ${(headroom.bottom * 100).toFixed(1)}% — ${ext.why}`); }
+        judge(boxToImage(b, m, W, H), m.from);
       }
     } catch (e) { headroom.checked = false; headroom.why = `outline failed (${String(e?.message ?? e).slice(0, 80)})`; }
   }
-  const buffer = await (await crisp(base, W, H)).withExif(CRISP_EXIF).jpeg({ quality, chromaSubsampling: "4:4:4" }).toBuffer();
+  const buffer = await (await crisp(input, W, H)).withExif(CRISP_EXIF).jpeg({ quality, chromaSubsampling: "4:4:4" }).toBuffer();
   return { buffer, width: W, height: H, headroom, crisp: true };
 }
 

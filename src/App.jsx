@@ -4529,22 +4529,26 @@ function AdminReviewPhotosTab({ products = [] }) {
     finally { setBusyId(null); }
   };
   const approveAll = async () => {
-    if (!pending.length) return;
+    // A photo flagged "blurred bottom" is never approved in bulk (11 Dec 2026): it stays here to look at.
+    const clear = pending.filter((r) => r.qualityFlag !== "blurred_bottom");
+    const blurredN = pending.length - clear.length;
+    if (!clear.length) { if (blurredN) setRunMsg(`Nothing approved: ${blurredN} with a blurred bottom — approve those one at a time, or Regenerate.`); return; }
     // The wear rule is a prompt, and a prompt is a request: the model can still
     // quietly tidy a scuff. On the Shopify product page a reviewer sees one
     // photo at a time beside its original; here one tap accepts everything, so
     // the dialog has to say what that means (owner ruling 2026-08-20).
     if (!window.confirm(
-      `Approve ALL ${pending.length} photos?\n\n` +
+      `Approve ALL ${clear.length} photos?\n\n` +
+      (blurredN ? `${blurredN} with a blurred bottom are left out.\n\n` : "") +
       `This swaps those products to the generated version. Originals are kept.\n\n` +
       `Wear is part of the goods: the AI is told to leave every scuff, scratch and worn edge exactly ` +
-      `as photographed, but that is an instruction, not a guarantee. Approving all ${pending.length} ` +
+      `as photographed, but that is an instruction, not a guarantee. Approving all ${clear.length} ` +
       `without looking accepts any it tidied away.`
     )) return;
     setBulkBusy(true);
     let okN = 0, failN = 0;
-    try { for (const r of pending) { (await approve(r)) ? okN++ : failN++; } }
-    finally { setBulkBusy(false); setRunMsg(`Approved ${okN}${failN ? `, ${failN} failed (see above)` : ""}.`); }
+    try { for (const r of clear) { (await approve(r)) ? okN++ : failN++; } }
+    finally { setBulkBusy(false); setRunMsg(`Approved ${okN}${failN ? `, ${failN} failed (see above)` : ""}${blurredN ? `, ${blurredN} left out (blurred bottom)` : ""}.`); }
   };
   // Re-shoot THIS one product. opts from the Regenerate popup: { note, engine }.
   // The popup's choices win; "auto"/empty fall back to the studio-level engine.
@@ -4776,6 +4780,9 @@ function AdminReviewPhotosTab({ products = [] }) {
                         style={{ background:"rgba(167,139,250,.18)", border:"1px solid rgba(167,139,250,.45)", color:"#C4B5FD", fontSize:10, fontWeight:800, padding:"2px 8px", borderRadius:999, flexShrink:0 }}>
                     ⌗ HOUSE
                   </span>
+                )}
+                {row.qualityFlag === "blurred_bottom" && (
+                  <span data-testid={`blurred-${row.id}`} style={{ background:"#F59E0B", color:"#000", fontSize:10, fontWeight:800, padding:"2px 8px", borderRadius:999, flexShrink:0 }}>Blurred bottom</span>
                 )}
                 {(row.houseStyle || row.style === "concrete") && (
                   <span data-testid={`house-${row.id}`} style={{ background: (row.houseStyle || row.style) === "concrete" ? "#E5E5E5" : "rgba(74,127,255,.25)", color: (row.houseStyle || row.style) === "concrete" ? "#000" : "#9DBCFF", fontSize:10, fontWeight:800, padding:"2px 8px", borderRadius:999, flexShrink:0 }}>

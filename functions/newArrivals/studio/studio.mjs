@@ -6,6 +6,7 @@
 //
 // Every side effect is injected (deps), so the whole path runs in tests with
 // no network, no Storage and no key.
+import { safeBottomBlur, blurFields } from "../../lib/bottom-blur.mjs";
 import sharp from "sharp";
 import {
   kindFor, UNKNOWN_FRAMING, brandKey, placementText, garmentPlacementText, layoutGuideImage, genFrameOf,
@@ -249,8 +250,8 @@ export async function generateOne({ item, product, genId, method = "full", provi
     if (!gm.width || !gm.height) throw new Error("the image model's answer was not a readable image");
     let out, mime = "image/jpeg";
     // THE ONE FINISHING STEP (20 Nov 2026): the master at the model's full resolution, JPEG q92 — for every caller.
-    // + THE FRAME FINISH (1 Dec 2026): the product kept out of the frame's bottom safe area (background extended
-    // locally when it reaches in) and the shared crisp enhancement, in the same one JPEG.
+    // + THE FRAME FINISH (1 Dec 2026): the product's place against the frame's safe area noted (nothing is added or
+    // blurred, 11 Dec) and the shared crisp enhancement, in the same one JPEG.
     try { ({ buffer: out, headroom } = await toFramedMaster(gen.buffer, plate, { outline: deps.outline || null, plate: plate.buffer, log: (m) => deps.log?.(m) })); }
     catch (e) { out = gen.buffer; mime = gen.mime || "image/png"; finishNote = `kept as ${engine} made it — the finishing step failed (${String(e.message).slice(0, 80)})`; }
     measured = out;
@@ -352,7 +353,22 @@ export const SHARED_FINISH = "master-jpeg-q92";
 
 /** One photo for one product, whatever the card. `look`: a staging kind (staging.cjs) for a product with no
  *  New Arrivals plate; omitted, the product's own category decides (footwear / clothing → generateOne). */
-export async function generate({ item, product, genId, method = "full", provider = "gemini", look = null, input = "photo", placeNote = false, secondRef = null, style = "marathon", brandBox = null, deps, emit = () => {} }) {
+export async function generate(args) {
+  // THE BOTTOM-BLUR GATE (Junid, 11 Dec 2026), on every photo this makes: the final photo's own bytes are looked at
+  // as they are stored; a blurred bottom is flagged on the result (never approved by anything automatic). Nothing is
+  // generated again — one Generate tap is one paid generation.
+  const stored = new Map();
+  const upload = args.deps.upload;
+  const deps = { ...args.deps, upload: async (path, buf, mime) => { const r = await upload(path, buf, mime); if (r?.url) stored.set(r.url, buf); return r; } };
+  const res = await generateUnchecked({ ...args, deps });
+  const buf = stored.get(res?.generated?.url);
+  if (!buf) return res;
+  const check = await safeBottomBlur(buf);
+  if (check.blurred) args.deps.log?.(`BLURRED BOTTOM: ${args.item?.pid} — flagged (${check.soft}/${check.judged} columns soft)`);
+  return { ...res, ...blurFields(check, res.note) };
+}
+
+async function generateUnchecked({ item, product, genId, method = "full", provider = "gemini", look = null, input = "photo", placeNote = false, secondRef = null, style = "marathon", brandBox = null, deps, emit = () => {} }) {
   // CONCRETE (Junid, 30 Nov 2026): the fixed Concrete plate — Gemini only steams the garment onto white, code hangs
   // it on the approved plate (concrete.mjs). Marathon (the default) is everything below, exactly as it was.
   if (styleOf(style) === "concrete") return concreteGenerate({ item, product, genId, deps, emit });

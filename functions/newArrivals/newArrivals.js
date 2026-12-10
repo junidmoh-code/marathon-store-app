@@ -537,6 +537,7 @@ async function approve(db, { pids, all, genId }, uid, nowMs) {
   if (!targets.length) throw new HttpsError("invalid-argument", "Nothing to approve.");
   if (targets.length > MAX_PIDS) throw new HttpsError("invalid-argument", "Too many at once.");
   const from = ["new", "ready", "rejected"];
+  const bulk = all === true || targets.length > 1; // "Approve all" or a multi-select: flagged photos are left out
   const approved = [];
   const skipped = [];
   for (const pid of targets) {
@@ -563,6 +564,7 @@ async function approve(db, { pids, all, genId }, uid, nowMs) {
       // stops an Approve. A generation still running lands in the item's
       // history only (studio.js landed(): it is no longer this run's claim).
       guard: (cur) => {
+        if (bulk && core.isBlurredGen(cur.generations && cur.generations[cur.currentGen])) return core.BLUR_REFUSAL;
         // No named generation: the main photo — generatedUrl, or (an older item
         // whose URL was cleared) its current generation's photo.
         // A TRIAL photo (the sandbox key, watermarked) is never approved — named or as the main photo.

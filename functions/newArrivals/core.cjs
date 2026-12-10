@@ -362,6 +362,11 @@ const REJECT_CHIPS = Object.freeze(["background wrong", "colour off", "detail ch
 // calibration counts it as an approval of THAT generation.
 // "love" / "unlove" (3 Oct evening, learning log): Junid's ❤ on one generation —
 // the strongest positive for calibration; an unlove cancels it.
+// THE BOTTOM-BLUR GATE (Junid, 11 Dec 2026; lib/bottom-blur.mjs): a flagged photo is never approved by a bulk
+// action. His own tap on that one product still approves it.
+const BLUR_REFUSAL = "blurred bottom — look at it and approve it on its own, or Regenerate";
+const isBlurredGen = (g) => !!g && g.qualityFlag === "blurred_bottom";
+
 const DECISION_ACTIONS = Object.freeze(["approve", "approve-anyway", "approve-current", "unapprove", "post-all", "regenerate", "reject", "skip", "restore", "generate", "pick", "love", "unlove"]);
 
 /**
@@ -727,6 +732,7 @@ function postAllBlock({ poster, pause, approvedCount }, nowMs) {
 }
 
 module.exports = {
+  BLUR_REFUSAL, isBlurredGen,
   LIVE_TABS, APPROVED_LANES, PHOTO_LANES, WINDOW_DAYS, DAY_MS, liveTabOf, normalizeLiveTab, windowStartKey, uploadedAt,
   DIVISIONS, SEND_MAX, divisionOf, postPlan, POSTER_STALE_MS, REQUEST_EXPIRY_MS, postAllBlock, stockPriceOf,
   parseBucketCursor, bucketRank, REQUEST_STALE_MS, requestPending,

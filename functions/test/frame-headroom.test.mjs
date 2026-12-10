@@ -8,11 +8,12 @@ import crypto from "node:crypto";
 import sharp from "sharp";
 import {
   FRAME_SAFE_BOTTOM, FRAME_REFS, safeBottomFor, headroomPromptLine, CRISP_PROMPT_LINE, crisp, isCrisp, productBox,
-  extendForHeadroom, finishForFrame, fitSpecToHeadroom, fitBoxToHeadroom, productOnly, standAtBottom, CLAHE_MAX_PIXELS,
+  finishForFrame, fitSpecToHeadroom, fitBoxToHeadroom, productOnly, standAtBottom, CLAHE_MAX_PIXELS,
 } from "../lib/frame-headroom.mjs";
+import { checkBottomBlur } from "../lib/bottom-blur.mjs";
 
 // Change this only together with FRAME_HEADROOM_SHA256 in marathon-photo-service test/frame-headroom.test.ts.
-const FRAME_HEADROOM_SHA256 = "be59fcea2fa12421c582d25d9c26132e417aaf7902dffe07ba2d459af04ce88f";
+const FRAME_HEADROOM_SHA256 = "51f83a7e530bd985c1231b9f4d4a30409f7e1fb995f1a1bce83588d64d14acbd";
 
 test("the shared file is byte for byte the one the frame renderer pins", () => {
   const sha = crypto.createHash("sha256").update(fs.readFileSync(new URL("../lib/frame-headroom.mjs", import.meta.url))).digest("hex");
@@ -67,24 +68,22 @@ const blueMask = async (buf) => {
   return { data: m, width: info.width, height: info.height };
 };
 
-test("the local fix: more background below, scaled back uniformly — the product is never stretched or covered by copies", async () => {
-  const W = 600, H = 800;
-  const img = await scene(W, H, 200, 720); // the product reaches 90%
-  const before = productBox(await blueMask(img));
-  const ext = await extendForHeadroom(img, W, H, before);
-  assert.ok(ext.buffer && ext.added > 0);
-  const m = await sharp(ext.buffer).metadata();
-  assert.deepEqual([m.width, m.height], [W, H], "same size, same shape");
-  const after = productBox(await blueMask(ext.buffer));
-  assert.ok((after.bottom + 1) / H <= 0.78, `now ends at ${((after.bottom + 1) / H).toFixed(3)}`);
-  const r0 = (before.right - before.left + 1) / (before.bottom - before.top + 1), r1 = (after.right - after.left + 1) / (after.bottom - after.top + 1);
-  assert.ok(Math.abs(r0 - r1) < 0.02, "the product's proportions are kept (uniform scale)");
-  // The added rows are background only: no product colour below it.
-  const below = await blueMask(await sharp(ext.buffer).extract({ left: 0, top: after.bottom + 3, width: W, height: H - after.bottom - 3 }).png().toBuffer());
-  assert.equal(below.data.reduce((n, v) => n + (v ? 1 : 0), 0), 0);
-  // Nothing to fix → nothing changed.
-  const ok = await extendForHeadroom(await scene(W, H, 100, 500), W, H, { top: 100, bottom: 499, left: 180, right: 419 });
-  assert.equal(ok.buffer, null);
+test("nothing is ever added to the photo: no extend step exists, and the finished bottom is as sharp as made", async () => {
+  const mod = await import("../lib/frame-headroom.mjs");
+  assert.equal(mod.extendForHeadroom, undefined);
+  // A textured wall edge to edge, the product reaching 90%: the finish must not soften, move or darken the bottom.
+  const W = 600, H = 800, raw = Buffer.alloc(W * H * 3);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const blue = x >= 180 && x < 420 && y >= 200 && y < 720;
+    const v = (Math.floor(x / 6) + Math.floor(y / 6)) % 2 ? 190 : 60;
+    raw.set(blue ? [10, 40, 220] : [v, v, v], (y * W + x) * 3);
+  }
+  const img = await sharp(raw, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+  const r = await finishForFrame(img, { placed: { left: 0.3, right: 0.7, top: 0.25, bottom: 0.9 } });
+  assert.equal(r.headroom.reaches, true);
+  assert.equal((await checkBottomBlur(r.buffer)).blurred, false);
+  const after = productBox(await blueMask(r.buffer));
+  assert.ok(Math.abs(after.bottom - 719) <= 2 && Math.abs(after.top - 200) <= 2, "the product has not moved or shrunk");
 });
 
 test("the finish: same size, JPEG, crisp mark; fixed when the product reaches in; the outline never costs the photo", async () => {
@@ -95,9 +94,9 @@ test("the finish: same size, JPEG, crisp mark; fixed when the product reaches in
   assert.deepEqual([r.width, r.height], [W, H]);
   assert.equal((await sharp(r.buffer).metadata()).format, "jpeg");
   assert.equal(await isCrisp(r.buffer), true);
-  assert.equal(r.headroom.checked, true); assert.equal(r.headroom.fixed, true);
-  assert.ok(r.headroom.bottom >= 0.89 && r.headroom.after <= 0.78);
-  assert.match(logs[0], /background extended/);
+  assert.equal(r.headroom.checked, true); assert.equal(r.headroom.reaches, true);
+  assert.ok(r.headroom.bottom >= 0.89);
+  assert.match(logs[0], /left as made/);
   // No outline model / an outline that throws / a stand to the bottom edge with no plate: crisp only, said why.
   const none = await finishForFrame(img, {});
   assert.equal(none.headroom.checked, false); assert.match(none.headroom.why, /no outline model/);
@@ -107,7 +106,7 @@ test("the finish: same size, JPEG, crisp mark; fixed when the product reaches in
   assert.equal(stand.headroom.checked, false); assert.match(stand.headroom.why, /bottom edge/);
   // Placed by code (Concrete, white catalogue): the known box, no outline.
   const placed = await finishForFrame(img, { placed: { left: 0.3, right: 0.7, top: 0.25, bottom: 0.9 } });
-  assert.equal(placed.headroom.from, "placed"); assert.equal(placed.headroom.fixed, true);
+  assert.equal(placed.headroom.from, "placed"); assert.equal(placed.headroom.reaches, true);
 });
 
 test("product only: on a known plate the stand (same as the plate) drops out of the outline", async () => {
@@ -148,34 +147,6 @@ test("crisp never pulls a lone product on white to black: the black point is bou
   assert.ok(Math.abs(r - 200) <= 20 && g <= 40 && Math.abs(b - 120) <= 20, `magenta 200,40,120 stays magenta: ${r},${g},${b}`);
   const w = ((50 * 900) + 50) * info.channels;
   assert.ok(data[w] >= 250 && data[w + 1] >= 250 && data[w + 2] >= 250, "the white stays white");
-});
-
-test("the fix never copies product pixels: a product touching the bottom gets a floor made from the background either side", async () => {
-  const W = 600, H = 800;
-  const img = await scene(W, H, 300, 800); // blue product down to the last row
-  const box = productBox(await blueMask(img));
-  assert.equal(box.bottom, H - 1);
-  const ext = await extendForHeadroom(img, W, H, box);
-  assert.ok(ext.buffer);
-  const after = productBox(await blueMask(ext.buffer));
-  const below = await blueMask(await sharp(ext.buffer).extract({ left: 0, top: after.bottom + 3, width: W, height: H - after.bottom - 3 }).png().toBuffer());
-  assert.equal(below.data.reduce((n, v) => n + (v ? 1 : 0), 0), 0, "no blue streak under the product");
-});
-
-test("a product filling the width is not extended (said); one near a side gets its columns on the clear side", async () => {
-  const W = 600, H = 800;
-  const wide = await extendForHeadroom(await scene(W, H, 200, 760), W, H, { top: 200, bottom: 759, left: 0, right: W - 1 });
-  assert.ok(wide.buffer); assert.equal(wide.sides, "from the wall above", "near both sides: the side columns come from the wall above it");
-  const wm = productBox(await blueMask(wide.buffer));
-  assert.ok((wm.bottom + 1) / H <= 0.78);
-  const full = await extendForHeadroom(await scene(W, H, 0, 760), W, H, { top: 0, bottom: 759, left: 0, right: W - 1 });
-  assert.equal(full.buffer, null); assert.match(full.why, /fills the width and the height/);
-  const img = await sharp({ create: { width: W, height: H, channels: 3, background: { r: 150, g: 150, b: 150 } } })
-    .composite([{ input: { create: { width: 300, height: 560, channels: 3, background: { r: 10, g: 40, b: 220 } } }, left: 0, top: 200 }]).png().toBuffer();
-  const side = await extendForHeadroom(img, W, H, { top: 200, bottom: 759, left: 0, right: 299 });
-  assert.equal(side.sides, "right");
-  const m = await blueMask(side.buffer), b = productBox(m);
-  assert.equal(b.left, 0, "the product still starts at the left edge (nothing mirrored in front of it)");
 });
 
 test("with no plate, an outline that ends in a wide slab (a plinth) is not judged", async () => {

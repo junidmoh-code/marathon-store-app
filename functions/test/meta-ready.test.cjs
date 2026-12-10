@@ -96,3 +96,16 @@ test("end to end with sharp: 1080² JPEG, no white left on the edges of a framed
   const share = (bottom - top + 1) / 1080;
   assert.ok(share > 0.76 && share < 0.84, `product fills ${share.toFixed(3)}`);
 });
+
+test("a scene whose product does not fit a square is kept whole at its own shape — never padded, never blurred", { skip: !sharp && "sharp not installed here" }, async () => {
+  const W = 600, H = 900, raw = Buffer.alloc(W * H * 3);
+  // A scene, not a flat backdrop: light falling off from one side to the other.
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = 105 + Math.round((x * 50) / W); raw.set([v, v, v], (y * W + x) * 3); }
+  for (let y = 40; y < 860; y++) for (let x = 220; x < 380; x++) raw.set([240, 20, 20], (y * W + x) * 3); // a tall product
+  const jpg = await sharp(raw, { raw: { width: W, height: H, channels: 3 } }).jpeg({ quality: 95 }).toBuffer();
+  const { buffer, info } = await makeMetaReady(sharp, jpg);
+  const m = await sharp(buffer).metadata();
+  assert.deepEqual([m.width, m.height], [info.width, info.height]);
+  assert.equal(info.fill, "whole");
+  assert.ok(Math.abs(m.width / m.height - W / H) < 0.02, `own shape kept: ${m.width}x${m.height}`);
+});

@@ -310,7 +310,7 @@ async function bfGenerate(db, { pid, section, input = "photo", place = false, se
     houseStyle: res.style === "concrete" ? "concrete" : "marathon",
     input: res.input || "photo", ...(res.echoFallback ? { echoFallback: true } : {}), ...(res.placeNote ? { placeNote: true } : {}), ...(res.secondRef ? { secondRef: res.secondRef } : {}),
     costZar: Number.isFinite(cost.zar) ? cost.zar : null, costEstimated: !!cost.estimated,
-    ...(final || {}), ...(res.note ? { note: res.note } : {}),
+    ...(final || {}), ...(res.note ? { note: res.note } : {}), ...(res.qualityFlag ? { qualityFlag: res.qualityFlag } : {}),
     // The stages that ran, each with its photo (the card can show them), and which Photoroom key made them.
     ...(ran ? { stages: ran.steps, chain: res.pipeline || null, photoroomMode: sandbox ? "trial" : "live", photoroomCalls: prCount.ok } : {}),
     ...(source ? { fromSrc: source.id, fromSrcKind: source.src } : {}),
