@@ -502,6 +502,56 @@ export async function handBackBooked(db, key, { at }) {
   return !!(tx?.committed && v && v.fulfilState === "pending" && v.updatedAt === at);
 }
 
+// ── COURIER GUY NOT REACHED (S10-MISSING, 10 Dec 2026) ────────────────────────────────────────────────────────────
+// A booking refused because a quote request never got an answer ("no usable rate (door: fetch failed; …)", a read that
+// timed out) is the network, not the order: #2957 sat at "Packed, courier not booked" for 21 hours after fast-ship's
+// first request after hours idle failed twice, and only a tap on Retry would have moved it ("automated or not at all").
+// Such an order is handed back to the ship step by itself, as the POS Retry does: at most NET_RETRY_MAX times, each at
+// least NET_RETRY_AFTER_MS after the refusal or the last try. A booking whose answer is unknown (a mutation that timed
+// out: courierBooking "unknown") is never one of them: unknownBooking.mjs settles it, so nothing is booked twice.
+export const NET_FAIL_REASON = /\b(?:fetch failed|timeout \d+ ?ms|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|other side closed)\b/i;
+export const NET_RETRY_AFTER_MS = 5 * 60_000;
+export const NET_RETRY_MAX = 3;
+
+/**
+ * Due for an automatic hand-back because Courier Guy could not be reached? Pure. → the reason | null.
+ *   packed + courier_failed, the current courierError a network failure (NET_FAIL_REASON) and not a no-locker one,
+ *   nothing booked, no claim held but a failed one, no "not good" hold, fewer than NET_RETRY_MAX tries taken
+ *   (shipping/netRetry.n), and NET_RETRY_AFTER_MS since the last try (or since the refusal's attention).
+ */
+export function netRetryDue(order, now) {
+  const s = order?.shipping ?? {};
+  if (order?.status !== "packed" || order?.fulfilState !== "courier_failed") return null;
+  const why = String(order.courierError ?? "");
+  if (!NET_FAIL_REASON.test(why) || NO_LOCKER_REASON.test(why)) return null;
+  if (s.shipmentId != null || s.waybill) return null;
+  const claim = s.courierBooking?.state;
+  if (claim && claim !== "failed") return null;
+  if (conditionHeld(order)) return null;
+  const tries = Number(s.netRetry?.n) || 0;
+  if (tries >= NET_RETRY_MAX) return null;
+  const since = Number(s.netRetry?.at) || Number(order.attention?.at) || Number(order.updatedAt) || 0;
+  if (!(Number(now) - since >= NET_RETRY_AFTER_MS)) return null;
+  return why;
+}
+
+/**
+ * One try taken and the hand-back written in ONE transaction on the order as it is NOW (as claimDoorRetry): only while
+ * netRetryDue still holds. → the order as committed | null.
+ */
+export async function claimNetRetry(db, key, { at }) {
+  assertSafeSegment(key, "order key");
+  const tx = await db.ref(`online_orders/${key}`).transaction((cur) => {
+    if (cur == null) return null; // the Admin SDK's cold first pass: the server's value comes back
+    const why = netRetryDue(cur, at);
+    if (!why) return undefined;
+    const n = (Number(cur.shipping?.netRetry?.n) || 0) + 1;
+    return handedBack({ ...cur, shipping: { ...(cur.shipping ?? {}), netRetry: { n, at, reason: why.slice(0, 300) } } }, at);
+  });
+  const v = tx?.snapshot?.val?.();
+  return tx?.committed && v?.shipping?.netRetry?.at === at && v.fulfilState === "pending" ? v : null;
+}
+
 /** Junid's one line for a parcel that went door-to-door because there was no locker. Pure. */
 export function doorFallbackLine(ref, shipping) {
   const f = shipping?.doorFallback;
