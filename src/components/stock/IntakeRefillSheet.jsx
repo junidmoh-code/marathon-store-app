@@ -1,0 +1,222 @@
+// ─── S66 AUTO-SOLVE AT INTAKE — THE REFILL POP-UP (Junid, 10 Dec 2026) ───────
+// When this device saves a new sneaker that the server auto-solved
+// (functions/lib/intake-autosolve.cjs), this sheet covers 80% of the screen
+// and stays until the product is done:
+//   Step 1  "Hub 1 refill required" (or Hub 2) — confirm one size at a time.
+//   Step 2  "Hub 3 refill required" — size by size again.
+// Each Confirm raises that ONE size through intakeAutoSolveConfirm, which
+// re-checks it against policy and what Central has free at that moment. Sizes
+// with nothing to send are never listed. There is no close button: the sheet
+// leaves on its own once the last size is confirmed. Only if the server
+// refuses outright (no access, product gone) does a "Leave it for Junid"
+// appear, so a phone can never be locked behind a sheet it cannot finish.
+//
+// CLOTHING (Junid 22:22 §2 + 22:29 §4): where the shop is not certain the
+// sheet first asks "Which store does this product belong to?" — Marathon or
+// Trophy, a second tap to confirm — then the shop's refill and the Concrete
+// side's (Pine follows Trophy, Concrete follows Marathon), size by size.
+//
+// READS: the newest 60 intake records by key (pids are "p" + server ms, so
+// key order is time order) — never the whole node — filtered to this device.
+import { useEffect, useMemo, useState } from "react";
+import { ref, onValue, query, orderByKey, limitToLast, update } from "firebase/database";
+import { httpsCallable } from "firebase/functions";
+import { database, functions, auth } from "../../firebase";
+import { deviceStamp } from "../../device/deviceStamp";
+import { serverNowMs } from "../../utils/serverTime";
+
+export const INTAKE_ROOT = "settings/autosolve/intake";
+const WATCH = 60;
+const HUB_NAME = { hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3", "marathon-pe": "Marathon PE", trophy: "Trophy", concrete: "Concrete", "marathon-pine": "Pine" };
+const SHOPS = [{ id: "marathon-pe", label: "Marathon", side: "Concrete" }, { id: "trophy", label: "Trophy", side: "Pine" }];
+const rank = (s) => { const n = Number.parseFloat(String(s).replace("_", ".")); return Number.isFinite(n) ? n : 999; };
+
+/** The steps still to show for a record: [{ id, loc, title, lines: [{key,size,qty,done}] }], empty steps dropped. */
+export function sheetSteps(rec) {
+  const out = [];
+  for (const id of ["s1", "s2"]) {
+    const st = rec?.steps?.[id];
+    if (!st) continue;
+    const lines = Object.entries(st.lines || {})
+      .map(([key, l]) => ({ key, size: l.size, qty: Number(l.qty) || 0, done: rec?.done?.[st.loc]?.[key] || null }))
+      .filter((l) => l.qty > 0)
+      .sort((a, b) => rank(a.size) - rank(b.size));
+    if (lines.length) out.push({ id, loc: st.loc, kind: rec?.kind, batch: rec?.batch?.[st.loc] || null, title: st.title || `${HUB_NAME[st.loc] || st.loc} refill required`, lines });
+  }
+  return out;
+}
+const sizesDone = (st) => st.lines.every((l) => l.done && !l.done.claiming);
+// A Marathon PE / Trophy clothing step is raised in one write once every size
+// is confirmed (server raiseShopBatch): until rec.batch says so it is not done.
+const SHOP_BATCHED = new Set(["marathon-pe", "trophy"]);
+const needsBatch = (st) => st.kind === "clothing" && SHOP_BATCHED.has(st.loc) && st.lines.some((l) => (Number(l.done?.qty) || 0) > 0) && !(st.batch?.at && !st.batch.claiming);
+const stepDone = (st) => sizesDone(st) && !needsBatch(st);
+/** Is this record this device's, and still waiting? */
+export function mineAndPending(rec, { deviceId, uid }) {
+  if (!rec || rec.left) return false;
+  const waiting = (rec.kind === "sneaker" && rec.status === "pending") || (rec.kind === "clothing" && (rec.status === "pending" || rec.status === "ask"));
+  if (!waiting) return false;
+  if (rec.by?.deviceId) return !!deviceId && rec.by.deviceId === deviceId;
+  return !!uid && rec.by?.uid === uid;
+}
+
+export default function IntakeRefillSheet() {
+  const [recs, setRecs] = useState({});
+  const [busy, setBusy] = useState(null);
+  const [err, setErr] = useState(null);
+  const [stuck, setStuck] = useState(false);
+  const [armed, setArmed] = useState(null);     // the shop tapped once, waiting for its confirm tap
+  const [quiet, setQuiet] = useState(0);        // taps answered "already" while the size stays open
+  const [uid, setUid] = useState(auth.currentUser?.uid || null);
+  useEffect(() => auth.onAuthStateChanged((u) => setUid(u?.uid || null)), []);
+  useEffect(() => {
+    if (!uid) return undefined;
+    return onValue(query(ref(database, INTAKE_ROOT), orderByKey(), limitToLast(WATCH)),
+      (snap) => setRecs(snap.val() || {}), () => setRecs({}));
+  }, [uid]);
+  // Read again on sign-in: AuthGate may adopt an enrolled device's id after mount.
+  const deviceId = useMemo(() => deviceStamp().deviceId, [uid]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // Only records with something left to tap: one whose sizes are all done is
+  // closing on the server and never hides a newer one behind it.
+  const pending = useMemo(() => Object.entries(recs)
+    .filter(([, r]) => mineAndPending(r, { deviceId, uid }))
+    .filter(([, r]) => r.status === "ask" || sheetSteps(r).some((st) => !stepDone(st)))
+    .sort(([a], [b]) => (a < b ? -1 : 1)), [recs, deviceId, uid]);
+  if (!pending.length) return null;
+  const [pid, rec] = pending[0];
+  const steps = sheetSteps(rec);
+  const current = rec.status === "ask" ? null : steps.find((st) => !stepDone(st)) || null;
+  if (rec.status !== "ask" && !current) return null;   // the server closes the record a moment later
+
+  // CLOTHING WITH NO CERTAIN PATTERN: "Which store does this product belong
+  // to?" — Marathon or Trophy, a second tap to confirm (Junid 22:29 §4), so a
+  // stray touch can never send a product to the wrong shop.
+  const choose = async (shop) => {
+    if (busy) return;
+    if (armed !== shop) { setArmed(shop); return; }
+    setBusy(shop); setErr(null);
+    try {
+      await httpsCallable(functions, "intakeAutoSolveChoose", { timeout: 30000 })({ pid, shop });
+      setArmed(null);
+    } catch (e) {
+      setErr(e?.message || "Couldn't save — tap again.");
+      if (/permission-denied|failed-precondition|not-found/.test(String(e?.code || ""))) setStuck(true);
+    }
+    setBusy(null);
+  };
+
+  const confirm = async (line) => {
+    if (busy) return;
+    setBusy(line.key); setErr(null);
+    try {
+      const res = await httpsCallable(functions, "intakeAutoSolveConfirm", { timeout: 30000 })({ pid, step: current.id, key: line.key });
+      // "Already" while the size still shows open twice running: someone else
+      // holds it — offer the way out rather than a dead button.
+      if (res?.data?.already) { setQuiet((n) => n + 1); if (quiet >= 1) setStuck(true); } else setQuiet(0);
+    } catch (e) {
+      const code = String(e?.code || "");
+      setErr(e?.message || "Couldn't confirm — tap again.");
+      if (/permission-denied|failed-precondition|not-found/.test(code)) setStuck(true);
+    }
+    setBusy(null);
+  };
+  const leave = async () => {
+    try { await update(ref(database, `${INTAKE_ROOT}/${pid}`), { left: { at: serverNowMs(), by: uid || null } }); } catch { /* stays up; retry */ }
+    setStuck(false); setErr(null);
+  };
+
+  const shell = (children) => (
+    <div data-intake-sheet style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+      <div style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
+        <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
+          {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+  const leaveButton = stuck ? (
+    <button onClick={leave} style={{ width: "100%", minHeight: 48, borderRadius: 12, border: "2px solid #ff6b6b", background: "transparent", color: "#ff6b6b", fontSize: 16, fontWeight: 900, marginTop: 6 }}>
+      Can't finish — leave it for Junid
+    </button>
+  ) : null;
+  if (rec.status === "ask") {
+    return shell(
+      <div style={{ padding: "16px 18px", flex: 1, overflowY: "auto" }}>
+        <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{rec.name}</div>
+        <div data-step-title style={{ fontSize: 28, lineHeight: 1.15, marginTop: 4 }}>Which store does this product belong to?</div>
+        <div style={{ fontSize: 13, color: "rgba(255,255,255,.6)", marginTop: 6 }}>Not sure? Screenshot this and ask Junid, then tap the answer.</div>
+        <div style={{ display: "flex", gap: 12, marginTop: 18 }}>
+          {SHOPS.map((sh) => {
+            const on = armed === sh.id;
+            return (
+              <button key={sh.id} data-shop={sh.id} disabled={!!busy} onClick={() => choose(sh.id)}
+                style={{ flex: 1, minHeight: 120, borderRadius: 18, border: on ? "3px solid #fff" : "2px solid rgba(255,255,255,.15)", background: on ? (sh.id === "trophy" ? "#a855f7" : "#3b82f6") : "rgba(255,255,255,.07)", color: "#fff", fontSize: 24, fontWeight: 900 }}>
+                {busy === sh.id ? "…" : on ? `Tap again: ${sh.label}` : sh.label}
+                <div style={{ fontSize: 13, fontWeight: 700, opacity: 0.8, marginTop: 6 }}>then {sh.side}</div>
+              </button>
+            );
+          })}
+        </div>
+        {err ? <div style={{ color: "#ff6b6b", fontSize: 14, margin: "10px 4px" }}>{err}</div> : null}
+        {leaveButton}
+      </div>,
+    );
+  }
+
+  const stepNo = steps.indexOf(current) + 1;
+  const units = current.lines.reduce((t, l) => t + l.qty, 0);
+  const unitWord = rec.kind === "clothing" ? (units === 1 ? "piece" : "pieces") : (units === 1 ? "pair" : "pairs");
+  return (
+    <div data-intake-sheet style={{ position: "fixed", inset: 0, zIndex: 5000, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+      <div style={{ width: "100%", maxWidth: 560, height: "80vh", background: "#0d1117", borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: "0 -10px 40px rgba(0,0,0,.6)", display: "flex", flexDirection: "column", overflow: "hidden", color: "#fff", fontWeight: 800 }}>
+        <div style={{ position: "relative", height: "32%", minHeight: 150, background: "#fff", flexShrink: 0 }}>
+          {rec.photo ? <img src={rec.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : null}
+          <div style={{ position: "absolute", left: 12, top: 12, background: "#111", color: "#fff", borderRadius: 999, padding: "6px 12px", fontSize: 13 }}>
+            Step {stepNo} of {steps.length}
+          </div>
+        </div>
+        <div style={{ padding: "14px 18px 6px" }}>
+          <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{rec.name}</div>
+          <div data-step-title style={{ fontSize: 30, lineHeight: 1.1, marginTop: 4, color: stepNo === 2 ? "#ffb020" : "#3ddc84" }}>{current.title}</div>
+          <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 6 }}>{rec.reason} · {units} {unitWord} · confirm each size</div>
+        </div>
+        <div style={{ flex: 1, overflowY: "auto", padding: "6px 14px 14px" }}>
+          {current.lines.map((l) => {
+            const ok = l.done && !l.done.claiming;
+            const sent = ok ? Number(l.done.qty) || 0 : l.qty;
+            return (
+              <div key={l.key} data-size-row={l.size} style={{ display: "flex", alignItems: "center", gap: 12, background: ok ? "rgba(61,220,132,.14)" : "rgba(255,255,255,.07)", border: `2px solid ${ok ? "#3ddc84" : "rgba(255,255,255,.12)"}`, borderRadius: 16, padding: "12px 14px", marginBottom: 10 }}>
+                <div style={{ minWidth: 70 }}>
+                  <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>SIZE</div>
+                  <div style={{ fontSize: 30 }}>{l.size}</div>
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>REQUEST</div>
+                  <div style={{ fontSize: 30 }}>× {sent}</div>
+                  {ok && l.done.none ? <div style={{ fontSize: 12, color: "#ffb020" }}>{l.done.none}</div> : null}
+                </div>
+                {ok ? (
+                  <div style={{ fontSize: 22, color: "#3ddc84" }}>✓ Done</div>
+                ) : (
+                  <button data-confirm={l.size} disabled={!!busy} onClick={() => confirm(l)}
+                    style={{ minWidth: 120, minHeight: 56, borderRadius: 14, border: "none", background: busy === l.key ? "#555" : "#3ddc84", color: "#04140a", fontSize: 18, fontWeight: 900 }}>
+                    {busy === l.key ? "…" : "Confirm"}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          {err ? <div style={{ color: "#ff6b6b", fontSize: 14, margin: "6px 4px" }}>{err}</div> : null}
+          {sizesDone(current) && needsBatch(current) ? (
+            <button data-finish onClick={() => confirm(current.lines[0])} disabled={!!busy}
+              style={{ width: "100%", minHeight: 56, borderRadius: 14, border: "none", background: "#3ddc84", color: "#04140a", fontSize: 18, fontWeight: 900, marginTop: 6 }}>
+              {busy ? "…" : `Finish — send to ${HUB_NAME[current.loc] || current.loc}`}
+            </button>
+          ) : null}
+          {leaveButton}
+        </div>
+      </div>
+    </div>
+  );
+}

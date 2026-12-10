@@ -77,7 +77,7 @@ import { holdActive, shipmentIdFor } from "./stockHoldCore";
 import { recordHeldLine } from "./stockHoldStore";
 import { canFulfilCard } from "../../utils/productIdentity";
 import { SizeTag } from "../SizeTag";
-import { CENTRAL_DECLINED_REASON, isFirstBatchShopLeg, sourceQueueLists } from "./firstBatchCore";
+import { CENTRAL_DECLINED_REASON, isFirstBatchShopLeg, sourceQueueLists, transferCoveredQty } from "./firstBatchCore";
 import { notePendingUpdate } from "../../offline/pendingWrites";
 import { refusalTxn, trancheMovementId, sendInFlight } from "./refusalGuard";
 import { deviceStamp, stampAt, stampPatch, stampTxn } from "../../device/deviceStamp";
@@ -387,6 +387,9 @@ function SizeLine({ row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfi
  * `lineFilter` is the Hub 2 SNEAKERS / CLOTHING toggle — a filter over the one
  * list, never a second list.
  */
+// Units of a request covered by in-transit manual transfers (S66).
+const transferCovered = (r) => transferCoveredQty(r);
+
 export default function RefillQueue({ products = [], dest = "hub2", lineFilter = null,
                                       saleRows = [], completedSale = [],
                                       onSaleResponse = null, onSaleProgress = null, onSaleUndo = null,
@@ -449,6 +452,10 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
     // the engine's hub2→shop rows (see SHOP_DESTS). The SAME predicate the
     // Source badges count (firstBatchCore.sourceQueueLists).
     let mine = allRequests.filter((r) => r.requestingLocation === DEST_LOC && sourceQueueLists(r, SHOP_DESTS));
+    // S66 (Junid, 10 Dec 2026): a hand move out of Central that is still in
+    // transit COVERS the request (functions/lib/manual-transfer-clear.cjs) —
+    // it stays open for the engine, but what is covered is not Source's work.
+    mine = mine.filter((r) => transferCovered(r) < (Number(r.qty) || 1));
     if (lineFilter) mine = mine.filter((r) => lineFilter(byId.get(r.productId), r.size));
     return mine.map((r) => {
       const p = byId.get(r.productId);
@@ -456,7 +463,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
         origin: "request", rowKey: `req:${r.id}`, id: r.id,
         productId: r.productId, productName: p?.name || r.productId,
         photoUrl: p?.photoUrl || null, photo: "",
-        size: String(r.size), qty: r.qty || 1, sent: Number(r.sentQty) || 0,
+        size: String(r.size), qty: Math.max((r.qty || 1) - transferCovered(r), 1), sent: Number(r.sentQty) || 0,
         createdAt: r.createdAt, createdMs: parseMs(r.createdAt),
         earlyRelease: r.earlyRelease, shadow: !!r.shadow, _r: r,
         // A website-order escalation (docs/ONLINE-ORDERS.md § Escalation):
