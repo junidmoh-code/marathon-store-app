@@ -154,7 +154,7 @@ describe("?view=wall preview shares the list", () => {
 
 describe("App.jsx wiring (phone / iPad grid and the desktop list)", () => {
   it("the phone photo grid renders the partitioned list, built from the badge's Set", () => {
-    expect(APP).toContain("const photoGrid = useMemo(() => unavailableLast(filtered, unavailableIds), [filtered, unavailableIds]);");
+    expect(APP).toContain("const photoGrid = useMemo(() => unavailableLast(ordered, unavailableIds), [ordered, unavailableIds]);");
     expect(APP).toContain("{photoGrid.map(p => {");
     expect(APP).toContain("const unavail = unavailableIds.has(p.id);");
   });
@@ -162,7 +162,7 @@ describe("App.jsx wiring (phone / iPad grid and the desktop list)", () => {
     expect(APP).toContain("return unavailableLast(list, unavailableIds);\n  }, [searchResults, catalog, brand, sort, unavailableIds]);");
   });
   it("the desktop is handed the unsorted results and the same Set", () => {
-    expect(APP).toContain("products={browse} searchResults={filtered}");
+    expect(APP).toContain("products={browse} searchResults={ordered}");
     expect(APP).toContain("unavailableIds={unavailableIds} unavailableHintFor={unavailableHintFor}");
   });
   it("there is exactly one availability Set in the view", () => {
