@@ -6883,13 +6883,23 @@ function AdminView({ products, orders, onExit }) {
   };
   // Stock that arrived with a new product: the same two follow-ups the old
   // save opened (distribute from Central; print labels), from the saved row.
-  const openReceivedFollowUp = (d) => {
+  const openReceivedFollowUp = async (d) => {
     const r = d && d.result;
     if (!r || !r.received || !r.received.length) return;
     const product = products.find((x) => x.id === r.productId) || { id: r.productId, name: r.name, sizes: r.sizes, photoUrl: null };
     setLastReceived({ productId: r.productId, productName: r.name, photoUrl: product.photoUrl ?? null, items: r.received });
     setDistribUsesPrintedBarcode(!!r.printedBarcode);
-    if (r.recvLoc === "central") setDistribProduct(product);
+    // S67 (Junid, 11 Dec 2026): a sneaker or clothing item is distributed by
+    // the intake pop-up — never the old wizard. A product not yet in the list
+    // is asked its kind with two tiny keyed reads.
+    let kind = { category: product.category, productType: product.productType };
+    if (r.recvLoc === "central" && kind.category == null && kind.productType == null) {
+      try {
+        const [c, t] = await Promise.all([get(ref(database, `products/${r.productId}/category`)), get(ref(database, `products/${r.productId}/productType`))]);
+        kind = { category: c.val(), productType: t.val() };
+      } catch { /* unknown kind: the wizard, as before */ }
+    }
+    if (r.recvLoc === "central" && !intakeDistributes(kind)) setDistribProduct(product);
     else if (!r.printedBarcode) setPrintOpen(true);
   };
   const openReceivedRef = useRef(openReceivedFollowUp);
