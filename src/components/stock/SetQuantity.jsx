@@ -29,6 +29,7 @@ import { formatSize } from "../../utils/sizeLabel";
 import { SizeTag } from "../SizeTag";
 import BarcodePrint from "./BarcodePrint";
 import InitialDistributionWizard from "./InitialDistributionWizard";
+import { requestIntakePopup } from "./intakeRestock";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 
@@ -149,8 +150,10 @@ export default function SetQuantity({ products, registry, actorRole, isAdmin, ca
     }
     // Offer barcode printing for the sizes that saved (count defaults to units added).
     if (savedItems.length) setLastSaved({ productId: product.id, productName: product.name, photoUrl: product.photoUrl ?? null, items: savedItems });
-    // A receipt into Central → offer initial distribution (adjustments don't qualify).
-    if (savedItems.length && intent.additive && loc === "central") setDistribOpen(true);
+    // S69 (Junid 11 Dec 12:36): a receipt into Central never opens the old
+    // Initial Distribution wizard; a sneaker or clothing item gets the intake
+    // pop-up (adjustments don't qualify).
+    if (savedItems.length && intent.additive && loc === "central") requestIntakePopup(product);
     if (!fail) { setTargets({}); setNote(""); flash("ok", `${intent.label}: ${ok} size${ok > 1 ? "s" : ""} updated — print barcodes below`); }
     else flash("err", `${ok} done, ${fail} failed — ${failed.join("; ")}`);
   };

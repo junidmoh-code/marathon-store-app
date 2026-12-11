@@ -242,7 +242,7 @@ import {
 import { LocationPicker } from "./components/stock/widgets";
 import BarcodePrint from "./components/stock/BarcodePrint";
 import InitialDistributionWizard from "./components/stock/InitialDistributionWizard";
-import { intakeDistributes } from "./components/stock/intakeKinds";
+import { requestIntakePopup } from "./components/stock/intakeRestock";
 import { ensureBarcodes } from "./components/stock/barcodeStore";
 import { attachPrintedBarcode, readBarcodeOwners, inspectPrintedBarcode, labelIsRedundant } from "./components/stock/printedBarcodeStore";
 import { PRINTED_ALREADY, PRINTED_CONFLICT, PRINTED_SIZE_MISMATCH } from "./utils/eanBarcode";
@@ -6900,8 +6900,12 @@ function AdminView({ products, orders, onExit }) {
         kind = { category: c.val(), productType: t.val() };
       } catch { /* unknown kind: the wizard, as before */ }
     }
-    if (r.recvLoc === "central" && !intakeDistributes(kind)) setDistribProduct(product);
-    else if (!r.printedBarcode) setPrintOpen(true);
+    // S69 (Junid 11 Dec 12:36): the old Initial Distribution wizard never opens
+    // on a receive into Central. A sneaker or clothing item gets the intake
+    // pop-up (the save trigger for a new product, the restock call for stock
+    // added to an existing one); everything else goes straight to labels.
+    if (r.recvLoc === "central") requestIntakePopup({ id: r.productId, ...kind });
+    if (!r.printedBarcode) setPrintOpen(true);
   };
   const openReceivedRef = useRef(openReceivedFollowUp);
   useLayoutEffect(() => { openReceivedRef.current = openReceivedFollowUp; });
@@ -7476,8 +7480,8 @@ function AdminView({ products, orders, onExit }) {
             // distributed by the intake pop-up (IntakeRefillSheet) — the old
             // Initial Distribution Wizard no longer opens for it; the print
             // sheet opens straight away, under the pop-up.
-            if (recvLoc === "central" && !intakeDistributes(newProduct)) setDistribProduct(newProduct);
-            else if (!usesPrintedBarcode) setPrintOpen(true);
+            // S69 (Junid 11 Dec 12:36): never the old wizard on a receive into Central.
+            if (!usesPrintedBarcode) setPrintOpen(true);
           }
         }
       } catch (recErr) {
@@ -8577,9 +8581,11 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
       // become unscannable in the meantime would get no label at all. Keep the
       // payload; let the gate decide when to OPEN. (Codex review, PR #340.)
       setLastReceived({ productId: product.id, productName: product.name, photoUrl: product.photoUrl ?? null, items: savedItems });
-      // Receive into Central → offer initial distribution first; print follows.
-      if (recvLoc === "central") setDistribOpen(true);
-      else if (!usesPrintedBarcode) setPrintOpen(true);
+      // S69 (Junid 11 Dec 12:36): a receive into Central never opens the old
+      // Initial Distribution wizard. A sneaker or clothing item gets the intake
+      // pop-up (restock call); labels follow as for any other receive.
+      if (recvLoc === "central") requestIntakePopup(product);
+      if (!usesPrintedBarcode) setPrintOpen(true);
     }
   };
 
