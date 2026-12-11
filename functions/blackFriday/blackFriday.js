@@ -745,10 +745,15 @@ async function brainPause(db, paused, uid, nowMs) {
 async function brainPostNow(db, uid, nowMs) {
   // A pause waiting for Junid's OK to new frame samples (pausedFor "frame-v2") is NOT lifted by a press: that OK comes
   // from his own chat. The press is still recorded and runs once that pause is lifted.
-  const framePause = (await val(db, `${core.ROOT}/brain/control/pausedFor`)) === "frame-v2";
-  const upd = { postNow: { at: nowMs, by: uid || null } };
-  if (!framePause) Object.assign(upd, { paused: false, pausedFor: null, pausedAt: null, resumedAt: nowMs, resumedBy: "Done approving - post now" });
-  await db.ref(`${core.ROOT}/brain/control`).update(upd);
+  // One transaction: a Pause or frame-sample hold landing at the same moment is read and kept, never overwritten.
+  let framePause = false;
+  await db.ref(`${core.ROOT}/brain/control`).transaction((cur) => {
+    const c = cur || {};
+    framePause = c.pausedFor === "frame-v2";
+    const next = { ...c, postNow: { at: nowMs, by: uid || null } };
+    if (!framePause) Object.assign(next, { paused: false, pausedFor: null, pausedAt: null, resumedAt: nowMs, resumedBy: "Done approving - post now" });
+    return next;
+  });
   await log(db, { at: nowMs, by: uid || null, action: "brainPostNow" });
   return { ok: true, postNowAt: nowMs, ...(framePause ? { heldFor: "frame samples: posting starts after your OK to them" } : {}) };
 }

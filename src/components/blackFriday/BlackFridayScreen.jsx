@@ -669,10 +669,11 @@ export function PostNowButton({ api, busy, run, lastAt }) {
     const t = setTimeout(() => setArmed(false), POST_NOW_ARM_MS);
     return () => clearTimeout(t);
   }, [armed]);
+  const [note, setNote] = useState(null);
   const tap = () => {
     if (!armed) { setArmed(true); return; }
     setArmed(false);
-    run(() => api.brainPostNow(), { reload: true });
+    run(async () => { const r = await api.brainPostNow(); setNote(r && r.heldFor ? r.heldFor : null); return r; }, { reload: true });
   };
   const when = Number(lastAt) > 0 ? new Date(Number(lastAt)).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
   return (
@@ -680,6 +681,7 @@ export function PostNowButton({ api, busy, run, lastAt }) {
       <button data-testid="post-now" aria-pressed={armed} disabled={busy} onClick={tap} style={{ ...(armed ? { ...bGreen, background: AMBER, color: "#111" } : bGreen), width: "100%", padding: "12px 10px", fontSize: 15, fontWeight: 800 }}>
         {armed ? "Tap again to post" : "Done approving - post now"}
       </button>
+      {note ? <div data-testid="post-now-held" style={{ fontSize: 12, color: AMBER, marginTop: 4, textAlign: "center" }}>Pressed. Waiting: {note}.</div> : null}
       {when ? <div data-testid="post-now-last" style={{ fontSize: 11, color: GRAY, marginTop: 4, textAlign: "center" }}>Last pressed {when}. Anything approved after that waits for the next press.</div> : null}
     </div>
   );
