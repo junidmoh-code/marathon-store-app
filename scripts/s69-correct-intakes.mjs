@@ -90,8 +90,10 @@ const once = async (p) => (await db.ref(p).once("value")).val();
   for (const p of plan) {
     const nowIso = new Date().toISOString();
     const c = { dest: p.loc, pid: p.pid, sizeKey: engineKey(p.size), refillId: p.requestId, reason: REASON, cancelReason: REASON, rrStatus: "cancelled", requireUntouched: true };
-    const res = await db.ref(`refill_requests/${p.requestId}`).transaction((cur) => {
-      if (cur === null) return p.request === null ? null : undefined;   // cold-null: re-run on the server value
+    const res = await db.ref(`refill_requests/${p.requestId}`).transaction((raw) => {
+      // COLD-NULL: the first callback sees null; judge the pre-read instead — a
+      // mismatch with the server re-runs this on the real value.
+      const cur = raw === null ? p.request : raw;
       const out = closeRequestTxn(cur, c, nowIso);
       return out && typeof out === "object" ? { ...out, cancelNote: "S69-INTAKEFIX: staff carried this at intake; the stock was moved Central → shop by stock movement (Junid, 11 Dec 2026). Backed up first; never fulfilled." } : out;
     });
