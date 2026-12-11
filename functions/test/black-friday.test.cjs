@@ -641,3 +641,56 @@ test("THE CURRENT STOCK PRICE (Junid, 11 Dec 2026): the list and Approve read pr
   const v2 = await _internals.list(db2, "main", 90000);
   assert.equal(v2.review[0].noPrice, true, "a product whose price was removed shows No price");
 });
+
+test("POST / PAUSE / RESUME (S71): the run state is read live from the press slot", async () => {
+  const db = seed();
+  const C = `${core.ROOT}/brain/control`;
+  const at = Date.parse("2026-12-11T08:00:00Z");
+  assert.equal((await _internals.brainRun(db)).state, "idle");
+  await _internals.brainPostNow(db, "junid", at);
+  assert.equal((await _internals.brainRun(db)).state, "starting", "pressed, not planned yet");
+  await db.ref(`${C}/postNowUsed`).set(at);
+  await db.ref(`${core.ROOT}/brain/slots/2026-12-11-p${at}`).set({ status: "running", albums: [
+    { status: "sent", pids: ["a", "b", "c"] }, { status: "planned", pids: ["d", "e"] }, { status: "closed", pids: ["x"] },
+    { status: "planned", pids: ["f"], parts: {} } ] });
+  let r = await _internals.brainRun(db);
+  assert.deepEqual([r.state, r.sent, r.total], ["posting", 3, 6]);
+  // pause: the button's pause, marked so the Mac finishes the album being sent
+  const p = await _internals.brainPauseRun(db, "junid", at + 1000);
+  assert.equal(p.run.state, "paused");
+  let c = (await db.ref(C).once("value")).val();
+  assert.equal(c.paused, true); assert.equal(c.pausedFor, "button");
+  // resume = a new press: lifts the pause; the Mac plans what is left plus anything approved since
+  await _internals.brainPostNow(db, "junid", at + 5000);
+  c = (await db.ref(C).once("value")).val();
+  assert.equal(c.paused, false); assert.ok(!c.pausedFor);
+  assert.equal((await _internals.brainRun(db)).state, "starting");
+  // everything sent: idle
+  await db.ref(`${C}/postNowUsed`).set(at + 5000);
+  await db.ref(`${core.ROOT}/brain/slots/2026-12-11-p${at + 5000}`).set({ status: "done", albums: [{ status: "sent", pids: ["d", "e", "f"] }] });
+  assert.equal((await _internals.brainRun(db)).state, "idle");
+});
+
+test("POST / PAUSE (S71): a pause already in force is kept; the Scheduling switch clears a button pause", async () => {
+  const db = seed();
+  const C = `${core.ROOT}/brain/control`;
+  await db.ref(C).set({ paused: true, pausedFor: "frame-v2" });
+  const r = await _internals.brainPauseRun(db, "junid", 10);
+  assert.equal(r.already, true);
+  assert.equal((await db.ref(`${C}/pausedFor`).once("value")).val(), "frame-v2");
+  await db.ref(C).set({ paused: true, pausedFor: "button" });
+  await _internals.brainPause(db, true, "junid", 11);
+  assert.ok(!(await db.ref(`${C}/pausedFor`).once("value")).val(), "the switch stops at once, not after the album");
+});
+
+test("POST / PAUSE (S71): the run is found by the slot id the Mac records, counted by what can still go", async () => {
+  const db = seed();
+  const C = `${core.ROOT}/brain/control`;
+  const at = Date.parse("2026-12-11T17:00:00Z");
+  await db.ref(C).set({ postNow: { at, by: "junid" }, postNowUsed: at, postNowSlot: `2026-12-13-p${at}` });
+  await db.ref(`${core.ROOT}/brain/slots/2026-12-13-p${at}`).set({ status: "running", albums: [
+    { status: "partly sent", pids: ["a", "b"] }, { status: "short", pids: ["c"] }, { status: "skipped", pids: ["d"] },
+    { status: "planned", pids: ["e", "f", "g", "h"], parts: { a: { status: "sent", pids: ["e", "f"] } } } ] });
+  const r = await _internals.brainRun(db, Date.parse("2026-12-13T19:00:00Z"));
+  assert.deepEqual([r.state, r.sent, r.total, r.waitsTill], ["posting", 4, 6, "08:00"]);
+});
