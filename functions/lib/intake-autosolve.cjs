@@ -795,8 +795,10 @@ function buildSneakerPatterns({ hubRows, products, manual = {} }) {
     // Lone stray at BRAND level (§4, the Adidas case: 1 Solve to Hub 1 beside
     // 48 to Hub 2): one product or Solve on one side while the other holds 20+
     // is a mistake too, and is dropped before the brand is judged.
-    if (o.m1 === 1 && o.m2 >= STRAY_OTHER_MIN) { o.m1 = 0; o.strays++; for (const it of o.items) it.m1 = false; }
-    else if (o.m2 === 1 && o.m1 >= STRAY_OTHER_MIN) { o.m2 = 0; o.strays++; for (const it of o.items) it.m2 = false; }
+    // The 20+ on the other side may be Solves or products stocked there.
+    const onlyAt1 = o.items.filter((it) => it.at1 && !it.at2).length, onlyAt2 = o.items.filter((it) => it.at2 && !it.at1).length;
+    if (o.m1 === 1 && Math.max(o.m2, onlyAt2) >= STRAY_OTHER_MIN) { o.m1 = 0; o.strays++; for (const it of o.items) it.m1 = false; }
+    else if (o.m2 === 1 && Math.max(o.m1, onlyAt1) >= STRAY_OTHER_MIN) { o.m2 = 0; o.strays++; for (const it of o.items) it.m2 = false; }
     if (!o.both && o.hub1 === 1 && o.hub2 >= STRAY_OTHER_MIN) { o.hub1 = 0; o.strays++; for (const it of o.items) if (it.at1 && !it.at2) it.at1 = false; }
     else if (!o.both && o.hub2 === 1 && o.hub1 >= STRAY_OTHER_MIN) { o.hub2 = 0; o.strays++; for (const it of o.items) if (it.at2 && !it.at1) it.at2 = false; }
     const stockOf = o.hub1 + o.hub2 + o.both;

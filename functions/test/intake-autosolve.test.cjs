@@ -328,3 +328,12 @@ test("§2 a one-size watch is asked about its \"_\" cell: Trophy's watch policy 
   assert.deepEqual(want("trophy"), { _: { size: "_", want: 3 } });
   assert.deepEqual(want("marathon-pine"), { _: { size: "_", want: 3 } });
 });
+test("§4 brand level: one Solve to Hub 1 while 20+ of the brand's products are STOCKED at Hub 2 (no Solves there) is a stray", () => {
+  const products = {}; const hub2 = {};
+  for (let i = 0; i < 25; i++) { products[`s${i}`] = sneakerP("Saucony"); hub2[`s${i}`] = cells({ 8: 2 }); }
+  products.x = sneakerP("Saucony");
+  const pt = ia.buildSneakerPatterns({ hubRows: { hub1: { x: cells({ 8: 2, 9: 1 }) }, hub2 }, products, manual: { x: { hub1: 1, hub2: 0 } } }).saucony;
+  // the Solve is dropped, then the lone product at Hub 1 beside 25 at Hub 2 is a stray too
+  assert.equal(pt.manual1, 0); assert.equal(pt.strays, 2);
+  assert.equal(pt.hub, "hub2"); assert.equal(pt.n, 25); assert.equal(pt.of, 25); assert.equal(ia.qualifies(pt), true);
+});
