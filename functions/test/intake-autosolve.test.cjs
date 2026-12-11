@@ -180,6 +180,26 @@ test("S68 Sonnet: a failed move takes back the trust it put on an existing empty
   assert.equal(c.v, 3);   // the cell itself is kept
 });
 
+test("S68 CodeRabbit round 2: a hand transfer that lands on the empty cell during the move leaves it untrusted", async () => {
+  const p = shoe();
+  const db = world({ products: { p9: p }, stock: { central: { p9: cells({ 6: 5 }) }, "marathon-pine": { p9: { 6: { qty: 0, v: 3, mv: "x" } } } } });
+  const am = require("../lib/admin-movement.cjs");
+  const real = am.applyMovementAdmin;
+  am.applyMovementAdmin = async (...a) => {
+    const r = await real(...a);
+    const c = readAt(db.state.root, "stock/marathon-pine/p9/6");
+    await db.ref("stock/marathon-pine/p9/6").set({ ...c, qty: c.qty + 3, mv: "hand_1" });   // uncounted units arrive
+    return r;
+  };
+  try {
+    const r = await ia.moveNow(db, { pid: "p9", size: "6", key: "6", qty: 2, loc: "marathon-pine", uid: "u1", nowIso: new Date(NOW).toISOString() });
+    assert.equal(r.ok, true);
+  } finally { am.applyMovementAdmin = real; }
+  const c = readAt(db.state.root, "stock/marathon-pine/p9/6");
+  assert.equal(c.qty, 5);
+  assert.equal(c.trusted ?? false, false);
+});
+
 test("S68 CodeRabbit: a writer that throws takes its fresh seed back and the error reaches the tap", async () => {
   const p = shoe();
   const db = world({ products: { p6: p }, stock: { central: { p6: cells({ 6: 5 }) } } });

@@ -86,7 +86,10 @@ export default function IntakeRefillSheet() {
   const [err, setErr] = useState(null);
   const [stuck, setStuck] = useState(false);
   const [armed, setArmed] = useState(null);     // the shop tapped once, waiting for its confirm tap
-  const [quiet, setQuiet] = useState(0);        // taps answered "already" while the size stays open
+  const [quiet, setQuiet] = useState(0);
+  // S68 (CodeRabbit): fewer moved than shown — held on screen until staff tap
+  // OK, even when that tap finished the step or the whole record.
+  const [putBack, setPutBack] = useState(null);   // { name, size, moved, back }        // taps answered "already" while the size stays open
   const [uid, setUid] = useState(auth.currentUser?.uid || null);
   useEffect(() => auth.onAuthStateChanged((u) => setUid(u?.uid || null)), []);
   useEffect(() => {
@@ -119,6 +122,20 @@ export default function IntakeRefillSheet() {
     .filter(([, r]) => mineAndPending(r, { deviceId, uid }))
     .filter(([, r]) => r.status === "ask" || sheetSteps(r).some((st) => !stepDone(st)))
     .sort(newestFirst), [allRecs, deviceId, uid]);
+  if (putBack) {
+    return (
+      <div data-intake-sheet data-put-back-notice style={{ position: "fixed", inset: 0, zIndex: 5001, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}>
+        <div style={{ width: "100%", maxWidth: 480, background: "#0d1117", border: "3px solid #ff6b6b", borderRadius: 20, padding: "20px 18px", color: "#fff", fontWeight: 900 }}>
+          <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{putBack.name}</div>
+          <div style={{ fontSize: 28, lineHeight: 1.15, marginTop: 6, color: "#ff6b6b" }}>Size {putBack.size}: only {putBack.moved} moved</div>
+          <div style={{ fontSize: 22, marginTop: 10 }}>Put {putBack.back} back at Central</div>
+          <button data-put-back-ok onClick={() => setPutBack(null)} style={{ width: "100%", minHeight: 56, borderRadius: 14, border: "none", background: "#ff6b6b", color: "#1a0505", fontSize: 18, fontWeight: 900, marginTop: 18 }}>
+            OK — {putBack.back} back at Central
+          </button>
+        </div>
+      </div>
+    );
+  }
   if (!pending.length) return null;
   const [pid, rec] = pending[0];
   const steps = sheetSteps(rec);
@@ -150,6 +167,8 @@ export default function IntakeRefillSheet() {
       // "Already" while the size still shows open twice running: someone else
       // holds it — offer the way out rather than a dead button.
       if (res?.data?.already) { setQuiet((n) => n + 1); if (quiet >= 1) setStuck(true); } else setQuiet(0);
+      const moved = Number(res?.data?.qty);
+      if (!res?.data?.already && Number.isFinite(moved) && moved < line.qty) setPutBack({ name: rec.name, size: line.size, moved, back: line.qty - moved });
     } catch (e) {
       const code = String(e?.code || "");
       setErr(e?.message || "Couldn't confirm — tap again.");

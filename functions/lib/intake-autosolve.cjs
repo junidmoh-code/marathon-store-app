@@ -274,20 +274,10 @@ async function moveNow(db, { pid, size, key, qty, loc, uid, nowIso, round = 0 })
   const cellPath = `stock/${loc}/${pid}/${key}`;
   const seedCell = { qty: 0, v: 0, mv: "seed", lastType: "count", state: "live", updatedAt: nowIso, updatedBy: uid || "system:intake", trusted: true, trustedVia: "solve", trustedAt: nowIso };
   const pre = await val(db, cellPath);
-  let seeded = false, trustedNow = false;
+  let seeded = false;
   if (pre == null) {
     const t = await db.ref(cellPath).transaction((cur) => (cur == null ? seedCell : undefined));
     seeded = t.committed && t.snapshot.val()?.mv === "seed";
-  } else if (pre && pre.trusted !== true && !(num(pre.qty) > 0)) {
-    // An EMPTY untrusted cell already there (CodeRabbit, S68): it holds no
-    // uncounted stock, so the Solve trust goes on it now. A cell holding
-    // units nobody counted is left for the count workflow. Cold-null safe.
-    const emptyUntrusted = (c) => !!c && c.trusted !== true && !(num(c.qty) > 0);
-    const t = await db.ref(cellPath).transaction((raw) => {
-      const cur = raw === null ? pre : raw;
-      return emptyUntrusted(cur) ? { ...cur, trusted: true, trustedVia: "solve", trustedAt: nowIso } : undefined;
-    });
-    trustedNow = t.committed && t.snapshot.val()?.trustedAt === nowIso;
   }
   let res;
   try {
@@ -308,18 +298,18 @@ async function moveNow(db, { pid, size, key, qty, loc, uid, nowIso, round = 0 })
     const untouchedSeed = (c) => !!c && c.mv === "seed" && num(c.qty) === 0 && num(c.v) === 0;
     await db.ref(cellPath).transaction((raw) => { const cur = raw === null ? laid : raw; return untouchedSeed(cur) ? null : (raw === null ? null : undefined); }).catch(() => {});
   }
-  if (!res.ok && trustedNow) {
-    // Nothing moved: take back the trust stamp this call put on the existing
-    // empty cell (only while it is still that empty cell with this stamp), so
-    // no empty trusted cell reads as "placed" (Sonnet review, S68).
-    const now = await val(db, cellPath);
-    const ours = (c) => !!c && !(num(c.qty) > 0) && c.trustedVia === "solve" && c.trustedAt === nowIso;
+  if (res.ok && pre && pre.trusted !== true && !(num(pre.qty) > 0)) {
+    // An EMPTY untrusted cell was already there (CodeRabbit, S68): the units
+    // that just landed are the intake's own, counted at the Central save, so
+    // the Solve trust goes on — AFTER the move, and only while this move was
+    // the cell's last writer and the cell holds exactly what it moved. A hand
+    // transfer that slipped in meanwhile brings units nobody counted: no trust.
+    const after = await val(db, cellPath);
+    const ours = (c) => !!c && c.trusted !== true && c.mv === movementId && num(c.qty) === num(pre.qty) + num(qty);
     await db.ref(cellPath).transaction((raw) => {
-      const cur = raw === null ? now : raw;
-      if (!ours(cur)) return raw === null ? null : undefined;
-      const { trusted, trustedVia, trustedAt, ...rest } = cur;
-      return rest;
-    }).catch(() => {});
+      const cur = raw === null ? after : raw;
+      return ours(cur) ? { ...cur, trusted: true, trustedVia: "solve", trustedAt: nowIso } : (raw === null ? null : undefined);
+    }).catch((e) => console.warn("intake trust stamp failed", pid, e?.message));
   }
   if (res.error) throw res.error;
   if (res.ok) await writeCentralDispatch(db, { pid, size, qty, loc, movementId, uid, nowIso }).catch((e) => console.warn("intake dispatch row failed", pid, e?.message));
