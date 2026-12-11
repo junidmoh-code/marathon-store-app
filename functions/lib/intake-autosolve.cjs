@@ -256,7 +256,12 @@ const intakeMovementId = (pid, loc, key) => `intake_${pid}_${loc}_${key}`;
 async function moveNow(db, { pid, size, key, qty, loc, uid, nowIso }) {
   const movementId = intakeMovementId(pid, loc, key);
   const landed = await val(db, `stock_movements/${movementId}`);
-  if (landed) return { ok: true, qty: num(landed.qty), movementId, idempotent: true };
+  if (landed) {
+    // A move whose dispatch row was lost (instance died after the ledger row):
+    // write it now — create-once, so a repeat is harmless.
+    await writeCentralDispatch(db, { pid, size, qty: num(landed.qty), loc, movementId, uid, nowIso }).catch((e) => console.warn("intake dispatch row failed", pid, e?.message));
+    return { ok: true, qty: num(landed.qty), movementId, idempotent: true };
+  }
   const { applyMovementAdmin } = require("./admin-movement.cjs");
   // TRUST (stock-trust.cjs): this is a Solve placement, so the destination
   // cell must carry trustedVia "solve" as the Solve's seed always did — at a
@@ -286,7 +291,7 @@ async function moveNow(db, { pid, size, key, qty, loc, uid, nowIso }) {
     const untouchedSeed = (c) => !!c && c.mv === "seed" && num(c.qty) === 0 && num(c.v) === 0;
     await db.ref(cellPath).transaction((raw) => { const cur = raw === null ? laid : raw; return untouchedSeed(cur) ? null : (raw === null ? null : undefined); }).catch(() => {});
   }
-  if (res.ok && !res.idempotent) await writeCentralDispatch(db, { pid, size, qty, loc, movementId, uid, nowIso }).catch((e) => console.warn("intake dispatch row failed", pid, e?.message));
+  if (res.ok) await writeCentralDispatch(db, { pid, size, qty, loc, movementId, uid, nowIso }).catch((e) => console.warn("intake dispatch row failed", pid, e?.message));
   return res.ok ? { ok: true, qty, movementId } : { ok: false, reason: res.reason, available: res.available };
 }
 
@@ -421,10 +426,14 @@ async function raiseShopBatch({ db, pid, step, uid, nowMs }) {
   for (const [key, line] of Object.entries(step.lines || {})) {
     const d = rec?.done?.[step.loc]?.[key];
     if (!d || d.claiming || !(num(d.qty) > 0) || d.movementId || d.requestId || d.none) continue;
+    const mvId = intakeMovementId(pid, step.loc, key);
     // eslint-disable-next-line no-await-in-loop
-    const free = num(await val(db, `stock/${CENTRAL}/${pid}/${key}/qty`));
-    const landed = await val(db, `stock_movements/${intakeMovementId(pid, step.loc, key)}`);   // eslint-disable-line no-await-in-loop
-    const qty = landed ? num(landed.qty) : Math.min(num(d.qty), Math.max(free, 0));
+    const cell = await val(db, `stock/${CENTRAL}/${pid}/${key}`);
+    const landed = await val(db, `stock_movements/${mvId}`);   // eslint-disable-line no-await-in-loop
+    // A batch that died after Central's leg (the cell carries this move's
+    // stamp): the held qty IS the plan — resume it, never re-judge it.
+    const halfApplied = !landed && !!cell && (cell.relMv === mvId || cell.lastRelMv === mvId);
+    const qty = landed ? num(landed.qty) : halfApplied ? num(d.qty) : Math.min(num(d.qty), Math.max(num(cell?.qty), 0));
     const res = qty > 0 ? await moveNow(db, { pid, size: line.size, key, qty, loc: step.loc, uid, nowIso }) : { ok: false, reason: "insufficient_stock" };   // eslint-disable-line no-await-in-loop
     const patch = res.ok ? { qty: res.qty, movementId: res.movementId } : { qty: 0, none: "nothing free at Central" };
     await db.ref(`${INTAKE}/${pid}/done/${step.loc}/${key}`).update(patch);   // eslint-disable-line no-await-in-loop

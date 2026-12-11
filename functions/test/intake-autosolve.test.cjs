@@ -541,3 +541,29 @@ test("S69 the intake move writes the central_dispatch row a manual transfer writ
   const row = readAt(db.state.root, `central_dispatch/intake_c7_trophy_${k}`);
   assert.equal(row.from, "central"); assert.equal(row.to, "trophy"); assert.equal(row.qty, 2); assert.equal(row.costValue, 300);
 });
+
+test("S69 a held-size batch that died after Central's leg resumes with the held qty", async () => {
+  const p = tee({ brand: "Zara" });
+  const db = clothingWorld({ products: { c6: p }, stock: { central: { c6: cells({ S: 4, M: 4, L: 4, XL: 4, XXL: 4 }) } } });
+  await ia.decideIntake({ db, pid: "c6", product: p, nowMs: NOW });
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "c6", shop: "trophy" }, nowMs: NOW });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/c6");
+  const keys = Object.keys(rec.steps.s1.lines);
+  for (const k of keys.slice(0, -1)) await db.ref(`settings/autosolve/intake/c6/done/trophy/${k}`).set({ qty: rec.steps.s1.lines[k].qty, at: NOW, by: "u1" });
+  const k0 = keys[0], mvId = `intake_c6_trophy_${k0}`;
+  // Central's leg for k0 already applied (and a sale since leaves 0), Trophy not credited.
+  await db.ref(`stock/central/c6/${k0}`).set({ qty: 0, v: 3, mv: "sale9", relMv: mvId, relBefore: 4 });
+  await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c6", step: "s1", key: keys.at(-1) }, nowMs: NOW + 1000 });
+  assert.equal(readAt(db.state.root, `stock/trophy/c6/${k0}`).qty, rec.steps.s1.lines[k0].qty);
+  assert.equal(readAt(db.state.root, `stock/central/c6/${k0}`).qty, 0);
+});
+
+test("S69 a retried move whose dispatch row was lost writes it on the retry", async () => {
+  const db = clothingWorld({ products: { c5: tee({ brand: "Zara" }) }, stock: { central: { c5: cells({ S: 4 }) } } });
+  const r1 = await ia.moveNow(db, { pid: "c5", size: "S", key: "S", qty: 2, loc: "trophy", uid: "u1", nowIso: new Date(NOW).toISOString() });
+  await db.ref(`central_dispatch/${r1.movementId}`).remove();
+  const r2 = await ia.moveNow(db, { pid: "c5", size: "S", key: "S", qty: 2, loc: "trophy", uid: "u1", nowIso: new Date(NOW).toISOString() });
+  assert.equal(r2.idempotent, true);
+  assert.equal(readAt(db.state.root, `central_dispatch/${r1.movementId}`).qty, 2);
+  assert.equal(readAt(db.state.root, "stock/trophy/c5/S").qty, 2);
+});
