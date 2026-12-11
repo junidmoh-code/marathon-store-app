@@ -567,3 +567,17 @@ test("S69 a retried move whose dispatch row was lost writes it on the retry", as
   assert.equal(readAt(db.state.root, `central_dispatch/${r1.movementId}`).qty, 2);
   assert.equal(readAt(db.state.root, "stock/trophy/c5/S").qty, 2);
 });
+
+test("S69 a held-size resume never moves more than Central held before the first run", async () => {
+  const p = tee({ brand: "Zara" });
+  const db = clothingWorld({ products: { c4b: p }, stock: { central: { c4b: cells({ S: 4, M: 4, L: 4, XL: 4, XXL: 4 }) } } });
+  await ia.decideIntake({ db, pid: "c4b", product: p, nowMs: NOW });
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "c4b", shop: "trophy" }, nowMs: NOW });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/c4b");
+  const keys = Object.keys(rec.steps.s1.lines);
+  for (const k of keys.slice(0, -1)) await db.ref(`settings/autosolve/intake/c4b/done/trophy/${k}`).set({ qty: 2, at: NOW, by: "u1" });
+  const k0 = keys[0], mvId = `intake_c4b_trophy_${k0}`;
+  await db.ref(`stock/central/c4b/${k0}`).set({ qty: 0, v: 1, mv: mvId, relMv: mvId, relBefore: 1 });   // first run moved 1 (Central had 1)
+  await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c4b", step: "s1", key: keys.at(-1) }, nowMs: NOW + 1000 });
+  assert.equal(readAt(db.state.root, `stock/trophy/c4b/${k0}`).qty, 1);
+});

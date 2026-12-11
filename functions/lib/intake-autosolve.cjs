@@ -433,7 +433,9 @@ async function raiseShopBatch({ db, pid, step, uid, nowMs }) {
     // A batch that died after Central's leg (the cell carries this move's
     // stamp): the held qty IS the plan — resume it, never re-judge it.
     const halfApplied = !landed && !!cell && (cell.relMv === mvId || cell.lastRelMv === mvId);
-    const qty = landed ? num(landed.qty) : halfApplied ? num(d.qty) : Math.min(num(d.qty), Math.max(num(cell?.qty), 0));
+    // The first run moved min(held, Central then) — relBefore is "Central then".
+    const firstQty = typeof cell?.relBefore === "number" ? Math.min(num(d.qty), Math.max(cell.relBefore, 0)) : num(d.qty);
+    const qty = landed ? num(landed.qty) : halfApplied ? firstQty : Math.min(num(d.qty), Math.max(num(cell?.qty), 0));
     const res = qty > 0 ? await moveNow(db, { pid, size: line.size, key, qty, loc: step.loc, uid, nowIso }) : { ok: false, reason: "insufficient_stock" };   // eslint-disable-line no-await-in-loop
     const patch = res.ok ? { qty: res.qty, movementId: res.movementId } : { qty: 0, none: "nothing free at Central" };
     await db.ref(`${INTAKE}/${pid}/done/${step.loc}/${key}`).update(patch);   // eslint-disable-line no-await-in-loop
