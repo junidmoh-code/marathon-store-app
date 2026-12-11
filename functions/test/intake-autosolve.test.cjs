@@ -146,6 +146,19 @@ test("S68 a tap whose bookkeeping failed after the move landed records what real
   assert.equal(readAt(db.state.root, "stock/central/p9/6").qty, 2);
 });
 
+test("S68 the moved cell is trusted as a Solve placement (solved-only places refill and deduct it); a failed move leaves no cell", async () => {
+  const p = shoe();
+  const db = world({ products: { p8: p }, stock: { central: { p8: cells({ 6: 5 }) } } });
+  const iso = new Date(NOW).toISOString();
+  const ok = await ia.moveNow(db, { pid: "p8", size: "6", key: "6", qty: 2, loc: "marathon-pine", uid: "u1", nowIso: iso });
+  assert.equal(ok.ok, true);
+  const c = readAt(db.state.root, "stock/marathon-pine/p8/6");
+  assert.equal(c.qty, 2); assert.equal(c.trusted, true); assert.equal(c.trustedVia, "solve");
+  const bad = await ia.moveNow(db, { pid: "p8", size: "7", key: "7", qty: 2, loc: "marathon-pine", uid: "u1", nowIso: iso });
+  assert.equal(bad.ok, false); assert.equal(bad.reason, "insufficient_stock");
+  assert.equal(readAt(db.state.root, "stock/marathon-pine/p8/7") ?? null, null);
+});
+
 test("S68 open refill requests reserve nothing: Central's whole shelf is free to the intake plan", () => {
   const free = ia.freeAtCentral({ S: { qty: 5 }, M: { qty: -1 }, _meta: { x: 1 } }, [{ status: "open", size: "S", qty: 4 }]);
   assert.deepEqual(free, { S: 5, M: 0 });

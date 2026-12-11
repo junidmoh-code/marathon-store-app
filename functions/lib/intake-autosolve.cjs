@@ -258,11 +258,34 @@ async function moveNow(db, { pid, size, key, qty, loc, uid, nowIso }) {
   const landed = await val(db, `stock_movements/${movementId}`);
   if (landed) return { ok: true, qty: num(landed.qty), movementId, idempotent: true };
   const { applyMovementAdmin } = require("./admin-movement.cjs");
+  // TRUST (stock-trust.cjs): this is a Solve placement, so the destination
+  // cell must carry trustedVia "solve" as the Solve's seed always did — at a
+  // "solved products only" place (Pine) an untrusted cell is never refilled
+  // and its sales are not deducted. A hand transfer never trusts, so the
+  // marker is laid as the qty-0 seed of THIS size only, created if absent,
+  // and the move lands on it (the writer keeps the cell's other fields).
+  const cellPath = `stock/${loc}/${pid}/${key}`;
+  const seedCell = { qty: 0, v: 0, mv: "seed", lastType: "count", state: "live", updatedAt: nowIso, updatedBy: uid || "system:intake", trusted: true, trustedVia: "solve", trustedAt: nowIso };
+  const pre = await val(db, cellPath);
+  let seeded = false;
+  if (pre == null) {
+    const t = await db.ref(cellPath).transaction((cur) => (cur == null ? seedCell : undefined));
+    seeded = t.committed && t.snapshot.val()?.mv === "seed";
+  }
   const res = await applyMovementAdmin(db, {
     type: "transfer_out", productId: pid, size: String(size), sizeKey: key, qty, from: CENTRAL, to: loc,
     movementId, actor: uid || "system:intake", actorRole: "intake", reason: MOVE_REASON,
     link: { intake: pid },
   }, { nowIso });
+  if (!res.ok && seeded) {
+    // Nothing moved: take back the seed this call laid (only while it is
+    // still that untouched seed), so no empty cell places the product there.
+    // Cold-null safe (admin-movement.cjs): the first callback may see null
+    // with the cell present; the pre-read stands in, a mismatch re-runs it.
+    const laid = await val(db, cellPath);
+    const untouchedSeed = (c) => !!c && c.mv === "seed" && num(c.qty) === 0 && num(c.v) === 0;
+    await db.ref(cellPath).transaction((raw) => { const cur = raw === null ? laid : raw; return untouchedSeed(cur) ? null : (raw === null ? null : undefined); }).catch(() => {});
+  }
   return res.ok ? { ok: true, qty, movementId } : { ok: false, reason: res.reason, available: res.available };
 }
 
