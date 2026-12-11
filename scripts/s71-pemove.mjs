@@ -75,8 +75,9 @@ async function plan(out) {
   const unc = inWin.filter((m) => m.type === "received");
   const uncSrc = {};
   await Promise.all(unc.map(async (m) => { const rr = m.link && m.link.refillId ? await val(`refill_requests/${m.link.refillId}`) : null; uncSrc[m.id] = rr ? (rr.createdFrom && rr.createdFrom.source) || rr.source || null : null; }));
-  const notCentral = unc.filter((m) => uncSrc[m.id] && uncSrc[m.id] !== "central").map((m) => ({ id: m.id, src: uncSrc[m.id] }));
-  const refills = inWin.filter((m) => m.type !== "received" || !uncSrc[m.id] || uncSrc[m.id] === "central");
+  // Only a leg whose request is VERIFIED central counts; anything else is listed, not moved.
+  const notCentral = unc.filter((m) => uncSrc[m.id] !== "central").map((m) => ({ id: m.id, pid: m.productId, size: m.size, qty: num(m.qty), src: uncSrc[m.id] || "unverified" }));
+  const refills = inWin.filter((m) => m.type !== "received" || uncSrc[m.id] === "central");
   const pids = [...new Set([...refills, ...after].map((m) => m.productId))];
   const prod = {};
   for (let i = 0; i < pids.length; i += 40) await Promise.all(pids.slice(i, i + 40).map(async (pid) => { prod[pid] = await val(`products/${pid}`); }));
@@ -109,7 +110,8 @@ async function plan(out) {
     const snap = await db.ref("orders").orderByChild("destShop").equalTo(shop).once("value");
     snap.forEach((c) => {
       const o = c.val(); if (!o || !o.productId || o.size == null) return;
-      const hub = o.placedAtHub || o.hub; if (hub !== FROM) return;
+      // hub1/hub2 orders key on `hub`, hub3/hubC on `placedAtHub` (order-push.cjs): either naming hub2 holds a unit.
+      if (o.hub !== FROM && o.placedAtHub !== FROM) return;
       const st = String(o.status || "");
       if (DONE.has(st.toLowerCase()) || o.clothingRefillStatus != null || o.sentAt || o.cancelledAt) return;
       orderStatuses[st] = (orderStatuses[st] || 0) + 1;
@@ -166,7 +168,9 @@ async function execute(planFile, rollbackFile) {
   const routes = (await val("config/refillEngine/routes")) || {};
   const dests = [...new Set([...Object.entries(routes).filter(([, s]) => s === FROM).map(([d]) => d), "marathon-pe", "trophy", "marathon-pine", "hub3", "hub1"])];
   for (const [i, l] of P.lines.entries()) {
-    let r = { ok: false, reason: "planned_zero" }, qty = 0, row = null;
+    let r = { ok: false, reason: "planned_zero" }, qty = 0, row = await val(`stock_movements/${l.movementId}`);
+    // Re-run safety: a line that already landed is recorded from its ledger row, never re-moved or lost from the rollback.
+    if (row) { Object.assign(rb.entries[i], { moved: num(row.qty), status: "moved", before: row.before, after: row.after, error: null, alreadyLanded: true }); writeFileSync(rollbackFile, JSON.stringify(rb, null, 1)); continue; }
     for (let a = 0; a < 3 && l.qty > 0; a++) {
       // Re-read now: a sale, hold or new request since the plan is never overridden; never more than the plan.
       const [cell, holds, ...locks] = await Promise.all([val(`stock/${FROM}/${l.pid}/${l.sizeKey}`), val(`online_reservations/${l.pid}/${l.sizeKey}`), ...dests.map((d) => val(`refill_engine/open/${d}/${l.pid}/${l.sizeKey}`))]);
