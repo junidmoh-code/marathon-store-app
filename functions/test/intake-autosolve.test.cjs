@@ -581,3 +581,59 @@ test("S69 a held-size resume never moves more than Central held before the first
   await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c4b", step: "s1", key: keys.at(-1) }, nowMs: NOW + 1000 });
   assert.equal(readAt(db.state.root, `stock/trophy/c4b/${k0}`).qty, 1);
 });
+
+// ── S69 RESTOCK AT CENTRAL (Junid 11 Dec 12:36) ─────────────────────────────
+const OLD = NOW - 30 * 24 * 3600e3;
+test("S69 restock of an existing clothing product: same pop-up, round 1, own movement ids; what the shop holds counts", async () => {
+  const p = tee({ createdBy: { uid: "u1", deviceId: "d1", at: OLD } });
+  const db = clothingWorld({ products: { r1: p }, stock: { central: { r1: cells({ S: 4, M: 4, L: 4, XL: 4, XXL: 4 }) }, "marathon-pe": { r1: cells({ S: 2, M: 1 }) } },
+    settings: { autosolve: { patterns: { clothing: { "boss__t-shirts": { shop: "marathon-pe", n: 155, of: 155 } } }, intake: { r1: { pid: "r1", kind: "clothing", status: "done", at: OLD + 1000 } } } } });
+  const out = await ia.restockIntake({ db, uid: "u1", data: { pid: "r1", deviceId: "dev-123456" }, nowMs: NOW });
+  assert.equal(out.round, 1);
+  const rec = readAt(db.state.root, "settings/autosolve/intake/r1");
+  assert.equal(rec.status, "pending"); assert.equal(rec.round, 1); assert.equal(rec.by.deviceId, "dev-123456");
+  assert.equal(readAt(db.state.root, `settings/autosolve/intakeArchive/r1/${OLD + 1000}`).status, "done");
+  assert.equal(rec.steps.s1.lines.S, undefined);            // Marathon PE already holds its 2 S
+  assert.equal(rec.steps.s1.lines.M.qty, 1);                 // holds 1 M of 2
+  const r = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "r1", step: "s1", key: "M" }, nowMs: NOW + 1000 });
+  assert.equal(r.movementId, "intake_r1_r1_marathon-pe_M");
+  assert.equal(readAt(db.state.root, "stock/marathon-pe/r1/M").qty, 2);
+  noRequests(db);
+});
+test("S69 restock: a fresh save is the trigger's; a waiting record is left alone; a non-intake kind is skipped", async () => {
+  const db = clothingWorld({ products: { f1: tee(), w1: tee({ createdBy: { at: OLD } }), x1: { name: "Perfume", category: "Perfume", createdBy: { at: OLD } } },
+    stock: { central: { f1: cells({ S: 4 }), w1: cells({ S: 4 }), x1: cells({ _: 3 }) } },
+    settings: { autosolve: { intake: { w1: { status: "pending", at: OLD } } } } });
+  assert.match((await ia.restockIntake({ db, uid: "u1", data: { pid: "f1" }, nowMs: NOW })).skipped, /trigger/);
+  assert.match((await ia.restockIntake({ db, uid: "u1", data: { pid: "w1" }, nowMs: OLD + 3600e3 })).skipped, /waiting/);
+  assert.match((await ia.restockIntake({ db, uid: "u1", data: { pid: "x1" }, nowMs: NOW })).skipped, /not a sneaker/);
+});
+test("S69 restock of a sneaker: the hub's and Hub 3's stock counts against their runs", async () => {
+  const p = shoe({ createdBy: { uid: "u1", deviceId: "d1", at: OLD } });
+  const db = world({ products: { k1: p }, stock: { central: { k1: cells({ 6: 6, 7: 6 }) }, hub1: { k1: cells({ 6: 3 }) } } });
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "k1" }, nowMs: NOW });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/k1");
+  assert.equal(rec.hub, "hub1"); assert.equal(rec.round, 1);           // a restock is always round 1+
+  assert.equal(rec.steps.s1.lines["6"], undefined);                    // Hub 1 already holds its 3 of size 6
+  assert.equal(rec.steps.s1.lines["7"].qty, 2);
+});
+test("S69 restock lists the product for the pop-up and prunes entries older than 6 h", async () => {
+  const db = clothingWorld({ products: { r2: tee({ createdBy: { at: OLD } }) }, stock: { central: { r2: cells({ S: 4, M: 4 }) } },
+    settings: { autosolve: { patterns: { clothing: { "boss__t-shirts": { shop: "marathon-pe", n: 155, of: 155 } } }, intakeRestocks: { old1: { at: NOW - 7 * 3600e3 } } } } });
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "r2", deviceId: "dca2c759-317b-4d38" }, nowMs: NOW });
+  assert.deepEqual(readAt(db.state.root, "settings/autosolve/intakeRestocks/r2"), { at: NOW, deviceId: "dca2c759-317b-4d38" });
+  assert.equal(readAt(db.state.root, "settings/autosolve/intakeRestocks/old1") ?? null, null);
+});
+test("S69 restock: the round never goes back (a decide that writes nothing still spends it); a left or stale record is archived", async () => {
+  const p = tee({ createdBy: { at: OLD } });
+  const db = clothingWorld({ products: { r3: p }, stock: { central: { r3: cells({ S: 4, M: 4 }) } },
+    settings: { autosolve: { patterns: { clothing: { "boss__t-shirts": { shop: "marathon-pe", n: 155, of: 155 } } }, intake: { r3: { status: "pending", left: true, at: NOW - 60e3, round: 2 } }, intakeRound: { r3: 2 } } } });
+  const a = await ia.restockIntake({ db, uid: "u1", data: { pid: "r3" }, nowMs: NOW });
+  assert.equal(a.round, 3); assert.equal(readAt(db.state.root, "settings/autosolve/intake/r3").round, 3);
+  assert.equal(readAt(db.state.root, `settings/autosolve/intakeArchive/r3/${NOW - 60e3}`).left, true);
+  // the live record vanishes and Central empties: nothing written, yet the next round is 5, never 0/1
+  db.state.root.settings.autosolve.intake.r3.status = "done"; db.state.root.stock.central.r3 = cells({ S: 0 });
+  assert.ok((await ia.restockIntake({ db, uid: "u1", data: { pid: "r3" }, nowMs: NOW + 1 })).skipped);
+  db.state.root.stock.central.r3 = cells({ S: 4 });
+  assert.equal((await ia.restockIntake({ db, uid: "u1", data: { pid: "r3" }, nowMs: NOW + 2 })).round, 5);
+});

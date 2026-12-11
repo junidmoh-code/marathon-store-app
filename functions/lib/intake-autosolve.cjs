@@ -246,15 +246,17 @@ function freeAtCentral(centralRow, openRequests) {   // eslint-disable-line no-u
 // server writer (admin-movement.cjs) — never a refill request. The movement id
 // is fixed per (product, place, size), so a retried tap can never move twice.
 const MOVE_REASON = "Moved on the spot at intake (Junid, 11 Dec 2026)";
-const intakeMovementId = (pid, loc, key) => `intake_${pid}_${loc}_${key}`;
+// A RESTOCK of a product already distributed once is round 1, 2, … (S69): its
+// moves get their own ids, so the first intake's ledger rows never answer for it.
+const intakeMovementId = (pid, loc, key, round = 0) => (num(round) > 0 ? `intake_${pid}_r${num(round)}_${loc}_${key}` : `intake_${pid}_${loc}_${key}`);
 /**
  * Move `qty` of one size from Central to `loc`, now. → { ok, qty, movementId }
  * or { ok:false, reason } (insufficient_stock when Central no longer has it).
  * A movement already in the ledger answers with ITS qty (a retry after a
  * half-finished tap records what really moved).
  */
-async function moveNow(db, { pid, size, key, qty, loc, uid, nowIso }) {
-  const movementId = intakeMovementId(pid, loc, key);
+async function moveNow(db, { pid, size, key, qty, loc, uid, nowIso, round = 0 }) {
+  const movementId = intakeMovementId(pid, loc, key, round);
   const landed = await val(db, `stock_movements/${movementId}`);
   if (landed) {
     // A move whose dispatch row was lost (instance died after the ledger row):
@@ -426,7 +428,7 @@ async function raiseShopBatch({ db, pid, step, uid, nowMs }) {
   for (const [key, line] of Object.entries(step.lines || {})) {
     const d = rec?.done?.[step.loc]?.[key];
     if (!d || d.claiming || !(num(d.qty) > 0) || d.movementId || d.requestId || d.none) continue;
-    const mvId = intakeMovementId(pid, step.loc, key);
+    const mvId = intakeMovementId(pid, step.loc, key, rec?.round);
     // eslint-disable-next-line no-await-in-loop
     const cell = await val(db, `stock/${CENTRAL}/${pid}/${key}`);
     const landed = await val(db, `stock_movements/${mvId}`);   // eslint-disable-line no-await-in-loop
@@ -436,7 +438,7 @@ async function raiseShopBatch({ db, pid, step, uid, nowMs }) {
     // The first run moved min(held, Central then) — relBefore is "Central then".
     const firstQty = typeof cell?.relBefore === "number" ? Math.min(num(d.qty), Math.max(cell.relBefore, 0)) : num(d.qty);
     const qty = landed ? num(landed.qty) : halfApplied ? firstQty : Math.min(num(d.qty), Math.max(num(cell?.qty), 0));
-    const res = qty > 0 ? await moveNow(db, { pid, size: line.size, key, qty, loc: step.loc, uid, nowIso }) : { ok: false, reason: "insufficient_stock" };   // eslint-disable-line no-await-in-loop
+    const res = qty > 0 ? await moveNow(db, { pid, size: line.size, key, qty, loc: step.loc, uid, nowIso, round: rec?.round }) : { ok: false, reason: "insufficient_stock" };   // eslint-disable-line no-await-in-loop
     const patch = res.ok ? { qty: res.qty, movementId: res.movementId } : { qty: 0, none: "nothing free at Central" };
     await db.ref(`${INTAKE}/${pid}/done/${step.loc}/${key}`).update(patch);   // eslint-disable-line no-await-in-loop
     if (res.ok) moved += res.qty;
@@ -522,14 +524,29 @@ function planClothing({ product, shop, side, wantsShop, wantsSide, free, first }
   return { [shop]: sp.a, [side]: sp.b, mode: sp.mode };
 }
 
+/** { KEY: { size, want } } less what `row` already holds of each size (never below 0). */
+function lessOnHand(wants, row) {
+  const out = {};
+  for (const [k, w] of Object.entries(wants || {})) out[k] = { ...w, want: Math.max(num(w.want) - Math.max(num(row?.[k]?.qty), 0), 0) };
+  return out;
+}
+/** A policy run { KEY: n } less what `row` already holds. */
+function runLessOnHand(run, row) {
+  const out = {};
+  for (const [k, n] of Object.entries(run || {})) out[k] = Math.max(num(n) - Math.max(num(row?.[k]?.qty), 0), 0);
+  return out;
+}
 const stepsHaveLines = (steps) => Object.values(steps || {}).some((st) => Object.keys(st?.lines || {}).length > 0);
 async function planClothingRecord({ db, pid, product, shop, central }) {
   const engine = require("./refill-engine.cjs");
   const { loadNetwork } = require("./network-load.cjs");
   const [config, network] = await Promise.all([val(db, "config/refillEngine"), loadNetwork(db)]);
   const side = SIDE_OF[shop];
-  const wantsShop = clothingWants({ engine, config, network, product, pid, loc: shop, centralRow: central });
-  const wantsSide = clothingWants({ engine, config, network, product, pid, loc: side, centralRow: central });
+  // What the place already holds counts against its policy (S69: a restock of
+  // a product the shops already stock; a new product holds nothing anywhere).
+  const [shopRow, sideRow] = await Promise.all([val(db, `stock/${shop}/${pid}`), val(db, `stock/${side}/${pid}`)]);
+  const wantsShop = lessOnHand(clothingWants({ engine, config, network, product, pid, loc: shop, centralRow: central }), shopRow);
+  const wantsSide = lessOnHand(clothingWants({ engine, config, network, product, pid, loc: side, centralRow: central }), sideRow);
   const altKey = `${ALTERNATE}/clothing/${clothingPatternKey(product) || "_none"}`;
   let first = "a";
   await db.ref(altKey).transaction((cur) => { first = cur === "b" ? "b" : "a"; return first === "a" ? "b" : "a"; });
@@ -550,7 +567,7 @@ async function planClothingRecord({ db, pid, product, shop, central }) {
   };
 }
 
-async function decideClothing({ db, pid, product, nowMs, central, units }) {
+async function decideClothing({ db, pid, product, nowMs, central, units, extra = {} }) {
   const pk = clothingPatternKey(product);
   const [pattern, blocked] = pk ? await Promise.all([val(db, `${PATTERNS}/clothing/${pk}`), val(db, `${BLOCKED}/clothing/${pk}`)]) : [null, null];
   const d = clothingDecision({ product, pattern, blocked });
@@ -558,6 +575,7 @@ async function decideClothing({ db, pid, product, nowMs, central, units }) {
     pid, kind: "clothing", name: String(product.name || pid).slice(0, 200), brand: product.brand || null, categoryKey: product.categoryKey || null,
     photo: product.photoUrl || product.photo || null, at: nowMs, units,
     by: { uid: product.createdBy?.uid || null, deviceId: product.createdBy?.deviceId || null },
+    ...extra,
     reason: d.reason, auto: d.auto, ...(pk ? { patternKey: pk } : {}),
   };
   if (!d.auto) {
@@ -620,7 +638,7 @@ async function createOnce(db, path, rec) {
  * The trigger's work for ONE new product. Writes at most one record (plus the
  * alternation counter). Returns what it decided, for the log.
  */
-async function decideIntake({ db, pid, product, nowMs, retries = 0, delayMs = 5000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+async function decideIntake({ db, pid, product, nowMs, extra = {}, retries = 0, delayMs = 5000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const clothing = isClothingProduct(product);
   if ((!isSneaker(product) && !clothing) || isDeactivated(product)) return { skipped: "not a sneaker or clothing" };
   const createdAt = num(product?.createdBy?.at);
@@ -642,7 +660,7 @@ async function decideIntake({ db, pid, product, nowMs, retries = 0, delayMs = 50
   if (units <= 0) return { skipped: "nothing received at Central" };
   if (clothing) {
     if ((await val(db, `${ROOT}/clothingEnabled`)) === false) return { skipped: "clothing switched off" };
-    return decideClothing({ db, pid, product, nowMs, central, units });
+    return decideClothing({ db, pid, product, nowMs, central, units, extra });
   }
 
   const bk = brandKeyOf(product.brand);
@@ -659,6 +677,7 @@ async function decideIntake({ db, pid, product, nowMs, retries = 0, delayMs = 50
     pid, kind: "sneaker", name: String(product.name || pid).slice(0, 200), brand: product.brand || null,
     photo: product.photoUrl || product.photo || null, at: nowMs, units,
     by: { uid: product.createdBy?.uid || null, deviceId: product.createdBy?.deviceId || null },
+    ...extra,
     reason: d.reason, auto: d.auto,
   };
   if (!d.auto) {
@@ -671,7 +690,9 @@ async function decideIntake({ db, pid, product, nowMs, retries = 0, delayMs = 50
   const altKey = `${ALTERNATE}/sneakers/${bk || "_kids"}`;
   let first = "a";
   await db.ref(altKey).transaction((cur) => { first = cur === "b" ? "b" : "a"; return first === "a" ? "b" : "a"; });
-  const plan = planSneaker({ product, hub: d.hub, policies, free: freeAtCentral(central), first });
+  const [hubRow, hub3Row] = await Promise.all([val(db, `stock/${d.hub}/${pid}`), val(db, `stock/${HUB3}/${pid}`)]);
+  const held = { ...policies, hubRun: runLessOnHand(policies.hubRun, hubRow), hub3Run: runLessOnHand(policies.hub3Run, hub3Row) };
+  const plan = planSneaker({ product, hub: d.hub, policies: held, free: freeAtCentral(central), first });
   const steps = {
     // Marathon first, then Concrete — the clothing pop-up's order. Sneakers
     // sell from the hubs (shops hold none), so each side's step IS its hub.
@@ -682,6 +703,64 @@ async function decideIntake({ db, pid, product, nowMs, retries = 0, delayMs = 50
   if (!Object.keys(steps.s1.lines).length && !Object.keys(steps.s2.lines).length) rec.status = "nothing";
   if (!(await createOnce(db, `${INTAKE}/${pid}`, rec))) return { skipped: "already decided" };
   return { decided: rec.status, hub: d.hub, mode: plan.mode, s1: plan[d.hub].length, s2: plan[HUB3].length };
+}
+
+// ═══ S69 RESTOCK AT CENTRAL (Junid 11 Dec 12:36) ═════════════════════════════
+// The pop-up ran only when a NEW product was created (the trigger above). Stock
+// received at Central into an EXISTING sneaker or clothing product opened the
+// old "Initial distribution / Start Distribution" wizard instead — the flow
+// Junid stopped using. Now the receiving phone calls this right after the
+// receive lands: the same decision, plan, pop-up and move-on-Confirm as a new
+// product. An earlier, finished record of the product is archived first (its
+// History row stays), and the new record is round N+1 so its moves carry their
+// own movement ids. A record still waiting (pending / ask) is left alone — the
+// pop-up already shows it. A product saved in the last 15 minutes is the
+// trigger's (no double record).
+const ARCHIVE = `${ROOT}/intakeArchive`;
+const RESTOCKS = `${ROOT}/intakeRestocks`;
+const RESTOCK_TTL_MS = 6 * 3600e3;
+const ROUNDS = `${ROOT}/intakeRound`;
+const STALE_WAIT_MS = 2 * 3600e3;
+async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
+  await assertMayConfirm(db, uid, isSuper);
+  const pid = typeof data?.pid === "string" ? data.pid : "";
+  const deviceId = typeof data?.deviceId === "string" && /^[-A-Za-z0-9_]{6,64}$/.test(data.deviceId) ? data.deviceId : null;
+  if (!/^[-A-Za-z0-9_]{1,64}$/.test(pid)) throw new IntakeError("invalid-argument", "Which product?");
+  const product = await val(db, `products/${pid}`);
+  if (!product) throw new IntakeError("not-found", "Product not found.");
+  if ((!isSneaker(product) && !isClothingProduct(product)) || isDeactivated(product)) return { skipped: "not a sneaker or clothing" };
+  if (nowMs - num(product?.createdBy?.at) <= FRESH_MS) return { skipped: "new product — the save trigger handles it" };
+  const existing = await val(db, `${INTAKE}/${pid}`);
+  // A record still being worked is left alone. One staff left ("leave it"),
+  // or untouched for 2 hours, no longer shows anyone anything: it is archived
+  // and the stock still at Central is planned afresh (on-hand counted).
+  const waiting = existing && (existing.status === "pending" || existing.status === "ask");
+  if (waiting && !existing.left && nowMs - Math.max(num(existing.at), num(existing.restock?.at)) < STALE_WAIT_MS) return { skipped: "already waiting", status: existing.status };
+  // The round only ever goes UP (a counter per product, never the live record),
+  // so a restock's movement ids can never repeat an earlier round's.
+  let round = 1;
+  await db.ref(`${ROUNDS}/${pid}`).transaction((cur) => { round = Math.max(num(cur), num(existing?.round)) + 1; return round; });
+  if (existing) {
+    // Archive, then clear — only while the record is still the one we read.
+    await db.ref(`${ARCHIVE}/${pid}/${num(existing.at) || nowMs}`).set(existing);
+    const cleared = await db.ref(`${INTAKE}/${pid}`).transaction((raw) => {
+      const cur = raw === null ? existing : raw;
+      return cur && num(cur.at) === num(existing.at) && cur.status === existing.status ? null : undefined;
+    });
+    if (!cleared.committed) return { skipped: "changed meanwhile" };
+  }
+  const view = { ...product, createdBy: { uid, deviceId, at: nowMs } };
+  // round + restock ride IN the record's create, so no tap can see it without them.
+  const out = await decideIntake({ db, pid, product: view, nowMs, extra: { round, restock: { at: nowMs, by: uid, round } } });
+  // The pop-up watches only the newest records by product id; an older
+  // product's restock is listed here (pruned after 6 hours) so it shows too.
+  if (out && !out.skipped) {
+    const list = (await val(db, RESTOCKS)) || {};
+    const upd = { [pid]: { at: nowMs, deviceId: deviceId || null } };
+    for (const [k, v] of Object.entries(list)) if (nowMs - num(v?.at) > RESTOCK_TTL_MS) upd[k] = null;
+    await db.ref(RESTOCKS).update(upd);
+  }
+  return { ...(out || {}), round };
 }
 
 class IntakeError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
@@ -768,7 +847,7 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
     const onHand = Math.max(num((await val(db, `stock/${loc}/${pid}/${key}/qty`))), 0);
     // A move of this very size that already landed (a tap whose bookkeeping
     // failed) is what moved — never re-judged against the new on-hand.
-    const mvId = intakeMovementId(pid, loc, key);
+    const mvId = intakeMovementId(pid, loc, key, rec.round);
     const landed = await val(db, `stock_movements/${mvId}`);
     // A half-applied move of this id (Central's cell carries its stamp) resumes
     // with the qty planned for it.
@@ -779,7 +858,7 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
     updates = {};
     if (qty > 0 && !landed) await claimRef.update({ plan: { qty } });
     if (qty > 0) {
-      const res = await moveNow(db, { pid, size: line.size, key, qty, loc, uid, nowIso });
+      const res = await moveNow(db, { pid, size: line.size, key, qty, loc, uid, nowIso, round: rec.round });
       if (res.ok) { movementId = res.movementId; qty = res.qty; } else { none = res.reason === "insufficient_stock" ? "nothing free at Central" : `not moved (${res.reason})`; qty = 0; }
     } else {
       none = free <= 0 ? "nothing free at Central" : "already holds its policy";
@@ -1094,7 +1173,7 @@ async function refreshClothingPatterns({ db, nowMs }) {
 module.exports = {
   ROOT, INTAKE, PATTERNS, BLOCKED, ALTERNATE, MIN_PATTERN, FRESH_MS, FORCED_SNEAKER_HUB, STRAY_MAX, STRAY_OTHER_MIN,
   sizeKeyOf, brandKeyOf, isKidsSneaker, realSizes, isSneaker,
-  sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, stepsComplete, raiseShopBatch, finishIntake, hubLegLines, planHubLeg, moveNow, intakeMovementId, MOVE_REASON,
+  sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, stepsComplete, raiseShopBatch, finishIntake, hubLegLines, planHubLeg, restockIntake, lessOnHand, runLessOnHand, moveNow, intakeMovementId, MOVE_REASON,
   clothingWantsForTest: (a) => clothingWants(a),
   decideIntake, confirmIntakeSize, IntakeError, writeHistory, closeIntake, loadSneakerPolicy, chooseClothingShop, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
   buildSneakerPatterns, manualSneakerSolves, qualifies, refreshSneakerPatterns, buildClothingPatterns, refreshClothingPatterns,

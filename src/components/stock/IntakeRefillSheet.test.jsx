@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 vi.mock("../../firebase", () => ({ database: {}, functions: {}, auth: { currentUser: null, onAuthStateChanged: () => () => {} } }));
 vi.mock("../../device/deviceStamp", () => ({ deviceStamp: () => ({ deviceId: "d1" }) }));
-import { sheetSteps, mineAndPending, newestFirst } from "./IntakeRefillSheet";
+import { sheetSteps, mineAndPending, newestFirst, newestRestocks } from "./IntakeRefillSheet";
 
 const rec = {
   kind: "sneaker", status: "pending", by: { uid: "u1", deviceId: "d1" },
@@ -48,5 +48,19 @@ describe("S69 the product just saved comes first", () => {
   it("orders pending records newest save first, so an older Hub 2 step never hides a new Save", () => {
     const entries = [["p1796982035000", {}], ["p1796984395380", {}], ["p1796982408665", {}]];
     expect(entries.sort(newestFirst).map(([k]) => k)).toEqual(["p1796984395380", "p1796982408665", "p1796982035000"]);
+  });
+});
+describe("S69 a restock of an older product sorts by when it was decided", () => {
+  it("an old product id restocked now comes before a newer product saved earlier", () => {
+    const e = [["p1796984395380", { at: 1796984395380 }], ["p1793024597110", { at: 1793024597110, restock: { at: 1796986000000 } }]];
+    expect(e.sort(newestFirst).map(([k]) => k)).toEqual(["p1793024597110", "p1796984395380"]);
+  });
+});
+describe("S69 restock watch list", () => {
+  it("keeps this device's restocks and then the newest by restock time, max 20", () => {
+    const list = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`p${100 + i}`, { at: 1000 - i, deviceId: "x" }]));
+    list.p1 = { at: 1, deviceId: "me" };
+    const ids = newestRestocks(list, "me");
+    expect(ids.length).toBe(20); expect(ids).toContain("p1"); expect(ids).toContain("p100"); expect(ids).not.toContain("p124");
   });
 });

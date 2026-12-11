@@ -921,6 +921,24 @@ exports.intakeAutoSolveChoose = onCall(
   },
 );
 
+// S69 (Junid 11 Dec 12:36): stock received at Central into an EXISTING sneaker
+// or clothing product gets the same intake pop-up (never the old wizard).
+//   firebase deploy --only functions:intakeAutoSolveRestock
+exports.intakeAutoSolveRestock = onCall(
+  { region: "europe-west1", timeoutSeconds: 60, memory: "256MiB" },
+  async (request) => {
+    const { restockIntake, IntakeError } = require("./lib/intake-autosolve.cjs");
+    const provider = request.auth?.token?.firebase?.sign_in_provider;
+    if (!request.auth?.uid || provider === "anonymous") throw new HttpsError("unauthenticated", "Sign in first.");
+    try {
+      return await restockIntake({ db: admin.database(), uid: request.auth.uid, isSuper: isSuperAdminToken(request.auth.token), data: request.data, nowMs: Date.now() });
+    } catch (e) {
+      if (e instanceof IntakeError) throw new HttpsError(e.code, e.message);
+      throw e;
+    }
+  },
+);
+
 // The brand patterns the trigger reads, rebuilt at 05:30 SA from the two
 // Marathon hubs' stock (paged) — and on demand by Junid (super admin).
 exports.intakeAutoSolvePatterns = onSchedule(
