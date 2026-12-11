@@ -174,6 +174,8 @@ async function list(db, section = "main", nowMs = Date.now()) {
     naRows = await naLib.naTab(db, { lanes, items: { main: node.items.main || {} }, picks, photos: node.photos || {}, nowMs, na: naMod(), underRow });
   }
   const v = core.viewSection(node, section, { postingPaused: paused === true, extraApproved, naSet, naRows, nowMs });
+  // The CURRENT stock price on every row he can act on (New Arrivals, To review, Approved): never a saved copy.
+  await naLib.livePrices(db, ["newArrivals", "review", "approved"].flatMap((k) => (Array.isArray(v[k]) ? v[k] : [])), nowMs);
   await withPostedGroups(db, v, node.posted || {});
   // The restock window (settings/restockWindowDays, default 40): the card's New Arrivals title says it.
   v.restockWindowDays = await restockLib.readWindowDays(db, nowMs).catch(() => restockLib.DEFAULT_WINDOW_DAYS);
@@ -379,7 +381,8 @@ async function findItem(db, pid, hint, nowMs = Date.now()) {
   const order = core.SECTIONS.includes(hint) ? [hint, ...core.SECTIONS.filter((s) => s !== hint)] : core.SECTIONS;
   for (const section of order) {
     const item = await val(db, `${core.ROOT}/items/${section}/${pid}`);
-    if (item) return { item, section };
+    // Approve checks the product's CURRENT stock price (Junid, 11 Dec 2026), never the build's copy.
+    if (item) { const live = await naLib.livePrice(db, pid, nowMs); return { item: live === undefined ? item : { ...item, price: live }, section }; }
   }
   const na = await naLib.campaignRowOfNa(db, pid, nowMs, naMod()).catch(() => null);
   if (na) return { item: na, section: "newArrivals" };

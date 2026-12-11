@@ -29,9 +29,12 @@ export function rowShape(r) {
   ].join("|");
 }
 
-// The block a row is drawn in is decided when it is frozen: a row whose count crosses 30, or that gets a price,
-// does not jump to another block under him.
-const BLOCK_KEYS = ["big", "na", "noPrice"];
+// The block a row is drawn in is decided when it is frozen: a row whose count crosses 30 does not jump to another
+// block under him. THE PRICE IS NEVER HELD (Junid, 11 Dec 2026): a row that gets a price (or a new one) shows it at
+// once, with Approve — "No price, set price first" never outlives the price being set.
+const BLOCK_KEYS = ["big", "na"];
+const PRICE_KEYS = ["price", "noPrice"];
+const withPrice = (row, cur) => { const out = { ...row }; for (const k of PRICE_KEYS) if (k in cur) out[k] = cur[k]; else delete out[k]; return out; };
 const keepBlock = (cur, was) => {
   if (!was) return cur;
   const out = { ...cur };
@@ -91,7 +94,7 @@ export function stableView(fz, rows, { settled = null, touched = null } = {}) {
       // NO FROZEN CARD (S38, Junid 7 Dec 2026 22:31): a held row keeps its old look, but never an old "a photo is
       // being made" — that one flag disables Approve, Generate, Find box and Upload box, and it does not change the
       // row's height. A row held from while its photo was being made would otherwise stay frozen until the bar.
-      out.push(was.generating === c.r.generating ? was : { ...was, generating: c.r.generating });
+      out.push(withPrice(was.generating === c.r.generating ? was : { ...was, generating: c.r.generating }, c.r));
     }
   }
   return { rows: out, fresh, changed, fz: { order, snap, cached: fz.cached } };

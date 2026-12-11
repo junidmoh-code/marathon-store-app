@@ -48,7 +48,7 @@ describe("stableRows (pure)", () => {
   it("a row that would grow keeps its old look unless he acted on it; its block never changes", () => {
     const grown = { ...b, failed: { reason: "x" }, big: false };
     const v = stableView(freeze([a, b]), [a, grown]);
-    expect(v.rows[1]).toBe(b);
+    expect(v.rows[1]).toEqual(b); // its old look (only the price follows the data, and it has not changed)
     expect(v.changed).toBe(1);
     const t = stableView(freeze([a, b]), [a, grown], { touched: new Set(["b"]) });
     expect(t.rows[1].failed).toBeTruthy();
@@ -198,5 +198,23 @@ describe("the card: five approvals in a row move nothing", () => {
     await flush();
     expect(text(byId(r, "total-p00"))).toBe("Total 42");
     expect(text(byId(r, "row-p00"))).not.toMatch(/on hand|Central now/);
+  });
+});
+
+describe("the price is never held (Junid, 11 Dec 2026)", () => {
+  it("a row that gets a price shows it at once, with Approve, even while its order is frozen", () => {
+    const r0 = { pid: "a", tab: "newArrivals", price: null, noPrice: true, uploadedAt: 1 };
+    const fz = freeze([r0]);
+    const v = stableView(fz, [{ ...r0, price: 600, noPrice: false }]);
+    expect(v.rows[0].price).toBe(600);
+    expect(v.rows[0].noPrice).toBe(false);
+  });
+  it("a held row (its shape changed) still shows the new price", () => {
+    const r0 = { pid: "a", tab: "approved", price: 500, noPrice: false };
+    const fz = freeze([r0]);
+    const v = stableView(fz, [{ ...r0, price: 700, repostQueued: true }]);
+    expect(v.changed).toBe(1);
+    expect(v.rows[0].price).toBe(700);
+    expect(v.rows[0].repostQueued).toBeUndefined();
   });
 });
