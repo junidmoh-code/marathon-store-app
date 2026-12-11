@@ -279,11 +279,16 @@ async function moveNow(db, { pid, size, key, qty, loc, uid, nowIso, round = 0 })
     const t = await db.ref(cellPath).transaction((cur) => (cur == null ? seedCell : undefined));
     seeded = t.committed && t.snapshot.val()?.mv === "seed";
   }
-  const res = await applyMovementAdmin(db, {
-    type: "transfer_out", productId: pid, size: String(size), sizeKey: key, qty, from: CENTRAL, to: loc,
-    movementId, actor: uid || "system:intake", actorRole: "intake", reason: MOVE_REASON,
-    link: { intake: pid },
-  }, { nowIso });
+  let res;
+  try {
+    res = await applyMovementAdmin(db, {
+      type: "transfer_out", productId: pid, size: String(size), sizeKey: key, qty, from: CENTRAL, to: loc,
+      movementId, actor: uid || "system:intake", actorRole: "intake", reason: MOVE_REASON,
+      link: { intake: pid },
+    }, { nowIso });
+  } catch (e) {
+    res = { ok: false, reason: "write_failed", error: e };   // the fresh seed is taken back below, then the error rethrown (CodeRabbit, S68)
+  }
   if (!res.ok && seeded) {
     // Nothing moved: take back the seed this call laid (only while it is
     // still that untouched seed), so no empty cell places the product there.
@@ -293,6 +298,22 @@ async function moveNow(db, { pid, size, key, qty, loc, uid, nowIso, round = 0 })
     const untouchedSeed = (c) => !!c && c.mv === "seed" && num(c.qty) === 0 && num(c.v) === 0;
     await db.ref(cellPath).transaction((raw) => { const cur = raw === null ? laid : raw; return untouchedSeed(cur) ? null : (raw === null ? null : undefined); }).catch(() => {});
   }
+  if (res.ok && pre && pre.trusted !== true && !(num(pre.qty) > 0)) {
+    // An EMPTY untrusted cell was already there (CodeRabbit, S68): the units
+    // that just landed are the intake's own, counted at the Central save, so
+    // the Solve trust goes on — AFTER the move, and only while this move was
+    // the cell's last writer and the cell holds exactly what it moved. A hand
+    // transfer that slipped in meanwhile brings units nobody counted: no trust.
+    // Only the server's own value is stamped: a cold-null first callback
+    // answers null (a no-op guess the server re-runs with the real cell), so a
+    // cell a merge removed meanwhile is never written back (CodeRabbit, S68).
+    const ours = (c) => !!c && c.trusted !== true && c.mv === movementId && num(c.qty) === Math.max(num(pre.qty), 0) + num(qty);   // a negative base is cleared by the writer (clampsNegativeBase)
+    await db.ref(cellPath).transaction((raw) => {
+      if (raw === null) return null;
+      return ours(raw) ? { ...raw, trusted: true, trustedVia: "solve", trustedAt: nowIso } : undefined;
+    }).catch((e) => console.warn("intake trust stamp failed", pid, e?.message));
+  }
+  if (res.error) throw res.error;
   if (res.ok) await writeCentralDispatch(db, { pid, size, qty, loc, movementId, uid, nowIso }).catch((e) => console.warn("intake dispatch row failed", pid, e?.message));
   return res.ok ? { ok: true, qty, movementId } : { ok: false, reason: res.reason, available: res.available };
 }
@@ -399,7 +420,7 @@ async function planHubLeg({ db, pid, product, shop, central, plannedOut, config,
   if (cfg.enabled !== true || (cfg.mode && engine.networkRouting(cfg, network).modeOf(hub) !== "live")) return { hub, none: "engine_off" };
   if (isLocationPaused(cfg, hub)) return { hub, none: "location_paused" };
   const hubRow = (await val(db, `stock/${hub}/${pid}`)) || {};
-  const wants = clothingWants({ engine, config: cfg, network, product, pid, loc: hub, centralRow: central || {} });
+  const wants = clothingWants({ engine, config: cfg, network, product, pid, loc: hub, centralRow: central || {}, targetRow: await val(db, `stock_targets/${hub}/${pid}`) });
   const left = {};
   for (const [k, f] of Object.entries(freeAtCentral(central))) left[k] = Math.max(f - num(plannedOut?.[k]), 0);
   const cap = num(cfg.maxUnitsPerIntent) > 0 ? num(cfg.maxUnitsPerIntent) : 20;
@@ -486,7 +507,7 @@ function clothingDecision({ product, pattern, blocked }) {
 }
 
 /** The engine's own targets for this product at `loc`, as if it were seeded there. */
-function clothingWants({ engine, config, network, product, pid, loc, centralRow }) {
+function clothingWants({ engine, config, network, product, pid, loc, centralRow, targetRow = null }) {
   const { resolveTarget } = engine;
   const { withPolicyTemplates } = require("./policy-template.cjs");
   const { divisionContext } = require("./concrete-division.cjs");
@@ -497,7 +518,8 @@ function clothingWants({ engine, config, network, product, pid, loc, centralRow 
     config: withPolicyTemplates(config || {}, network),
     network,
     products: { [pid]: product },
-    targets: {},
+    // The place's own explicit /stock_targets row, as the scan reads it (CodeRabbit, S68).
+    targets: targetRow ? { [loc]: { [pid]: targetRow } } : {},
     stock: { [loc]: { [pid]: seeded }, central: { [pid]: centralRow || {} } },
     division: divisionContext({ config: config || {}, seats: { [loc]: { [pid]: { via: "solve", at: "1970-01-01T00:00:00.000Z" } } } }),
   };
@@ -544,9 +566,10 @@ async function planClothingRecord({ db, pid, product, shop, central }) {
   const side = SIDE_OF[shop];
   // What the place already holds counts against its policy (S69: a restock of
   // a product the shops already stock; a new product holds nothing anywhere).
-  const [shopRow, sideRow] = await Promise.all([val(db, `stock/${shop}/${pid}`), val(db, `stock/${side}/${pid}`)]);
-  const wantsShop = lessOnHand(clothingWants({ engine, config, network, product, pid, loc: shop, centralRow: central }), shopRow);
-  const wantsSide = lessOnHand(clothingWants({ engine, config, network, product, pid, loc: side, centralRow: central }), sideRow);
+  // Each place's own explicit /stock_targets row reaches the plan (CodeRabbit, S68).
+  const [shopRow, sideRow, tShop, tSide] = await Promise.all([val(db, `stock/${shop}/${pid}`), val(db, `stock/${side}/${pid}`), val(db, `stock_targets/${shop}/${pid}`), val(db, `stock_targets/${side}/${pid}`)]);
+  const wantsShop = lessOnHand(clothingWants({ engine, config, network, product, pid, loc: shop, centralRow: central, targetRow: tShop }), shopRow);
+  const wantsSide = lessOnHand(clothingWants({ engine, config, network, product, pid, loc: side, centralRow: central, targetRow: tSide }), sideRow);
   const altKey = `${ALTERNATE}/clothing/${clothingPatternKey(product) || "_none"}`;
   let first = "a";
   await db.ref(altKey).transaction((cur) => { first = cur === "b" ? "b" : "a"; return first === "a" ? "b" : "a"; });
@@ -835,7 +858,7 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
       const engine = require("./refill-engine.cjs");
       const { loadNetwork } = require("./network-load.cjs");
       const [config, network] = await Promise.all([val(db, "config/refillEngine"), loadNetwork(db)]);
-      want = num(clothingWants({ engine, config, network, product, pid, loc, centralRow: central || {} })[key]?.want);
+      want = num(clothingWants({ engine, config, network, product, pid, loc, centralRow: central || {}, targetRow: await val(db, `stock_targets/${loc}/${pid}`) })[key]?.want);
     } else {
       const kids = isKidsSneaker(product);
       const pol = sneakerPolicies({ product, hub: rec.hub, kids, ...(await loadSneakerPolicy(db, kids)) });

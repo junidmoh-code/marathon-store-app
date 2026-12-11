@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 vi.mock("../../firebase", () => ({ database: {}, functions: {}, auth: { currentUser: null, onAuthStateChanged: () => () => {} } }));
 vi.mock("../../device/deviceStamp", () => ({ deviceStamp: () => ({ deviceId: "d1" }) }));
-import { sheetSteps, mineAndPending, newestFirst, newestRestocks } from "./IntakeRefillSheet";
+import { sheetSteps, mineAndPending, newestFirst, newestRestocks, putBackNotices, putBackKey } from "./IntakeRefillSheet";
 
 const rec = {
   kind: "sneaker", status: "pending", by: { uid: "u1", deviceId: "d1" },
@@ -62,5 +62,29 @@ describe("S69 restock watch list", () => {
     list.p1 = { at: 1, deviceId: "me" };
     const ids = newestRestocks(list, "me");
     expect(ids.length).toBe(20); expect(ids).toContain("p1"); expect(ids).toContain("p100"); expect(ids).not.toContain("p124");
+  });
+});
+
+describe("S68 put-back notice — from the record, held until OK", () => {
+  const T = Date.parse("2026-12-11T13:00:00Z");
+  const base = (over = {}) => ({
+    kind: "sneaker", status: "done", name: "Shoe", by: { deviceId: "d1" },
+    steps: { s1: { loc: "hub1", lines: { "6": { size: "6", qty: 3 }, "7": { size: "7", qty: 2 } } } },
+    done: { hub1: { "6": { qty: 1, at: T }, "7": { qty: 2, at: T } } }, ...over,
+  });
+  it("a closed record with fewer moved than planned still raises the notice", () => {
+    const n = putBackNotices({ p1: base() }, { deviceId: "d1", nowMs: T + 60e3 });
+    expect(n).toEqual([expect.objectContaining({ pid: "p1", size: "6", moved: 1, back: 2 })]);
+  });
+  it("is gone once acknowledged, on another device, or for old taps", () => {
+    const rec = base();
+    expect(putBackNotices({ p1: { ...rec, putBackAck: { [putBackKey(rec, "hub1", "6")]: { at: T } } } }, { deviceId: "d1", nowMs: T })).toEqual([]);
+    expect(putBackNotices({ p1: rec }, { deviceId: "d2", nowMs: T })).toEqual([]);
+    expect(putBackNotices({ p1: rec }, { deviceId: "d1", nowMs: T + 7 * 3600e3 })).toEqual([]);
+    expect(putBackNotices({ p1: base({ done: { hub1: { "6": { qty: 1, at: Date.parse("2026-12-11T09:00:00Z") } } } }) }, { deviceId: "d1", nowMs: T })).toEqual([]);
+  });
+  it("a restock round keys its own acknowledgement", () => {
+    expect(putBackKey({ round: 2 }, "hub1", "6")).toBe("r2_hub1_6");
+    expect(putBackKey({}, "hub1", "6")).toBe("r0_hub1_6");
   });
 });

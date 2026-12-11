@@ -71,13 +71,44 @@ export function newestRestocks(list, deviceId) {
     .sort(([, a], [, b]) => ((b?.deviceId === deviceId) - (a?.deviceId === deviceId)) || (Number(b?.at) || 0) - (Number(a?.at) || 0))
     .slice(0, 20).map(([k]) => k).sort();
 }
+/** Was this record raised on this device (or by this account on a device-less one)? */
+const isMine = (rec, { deviceId, uid }) => (rec?.by?.deviceId ? !!deviceId && rec.by.deviceId === deviceId : !!uid && rec?.by?.uid === uid);
+// S68 (CodeRabbit): "only N moved — put X back at Central" is rebuilt from the
+// RECORD (its done qty against the planned qty), never from the tap's reply,
+// so a lost reply or a step that closed on that tap still shows it — held
+// until staff tap OK (putBackAck on the record). Taps from before this
+// shipped, or older than 6 h, are not raised again.
+const PUT_BACK_SINCE = Date.parse("2026-12-11T12:00:00Z");
+const PUT_BACK_WINDOW = 6 * 3600e3;
+export const putBackKey = (rec, loc, key) => `r${Number(rec?.round) || 0}_${loc}_${key}`;
+export function putBackNotices(recs, { deviceId, uid, nowMs }) {
+  const out = [];
+  for (const [pid, rec] of Object.entries(recs || {})) {
+    if (!rec || !isMine(rec, { deviceId, uid })) continue;
+    for (const id of ["s1", "s2", "s3"]) {
+      const st = rec.steps?.[id];
+      if (!st) continue;
+      for (const [key, l] of Object.entries(st.lines || {})) {
+        const planned = Number(l?.qty) || 0;
+        const d = rec.done?.[st.loc]?.[key];
+        if (!d || d.claiming || planned <= 0) continue;
+        const moved = Number(d.qty) || 0;
+        const at = Number(d.at) || 0;
+        if (moved >= planned || at < PUT_BACK_SINCE || nowMs - at > PUT_BACK_WINDOW) continue;
+        const ack = putBackKey(rec, st.loc, key);
+        if (rec.putBackAck?.[ack]) continue;
+        out.push({ pid, ack, name: rec.name, size: l.size, moved, back: planned - moved, at });
+      }
+    }
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
 /** Is this record this device's, and still waiting? */
 export function mineAndPending(rec, { deviceId, uid }) {
   if (!rec || rec.left) return false;
   const waiting = (rec.kind === "sneaker" && rec.status === "pending") || (rec.kind === "clothing" && (rec.status === "pending" || rec.status === "ask"));
   if (!waiting) return false;
-  if (rec.by?.deviceId) return !!deviceId && rec.by.deviceId === deviceId;
-  return !!uid && rec.by?.uid === uid;
+  return isMine(rec, { deviceId, uid });
 }
 
 export default function IntakeRefillSheet() {
@@ -87,6 +118,7 @@ export default function IntakeRefillSheet() {
   const [stuck, setStuck] = useState(false);
   const [armed, setArmed] = useState(null);     // the shop tapped once, waiting for its confirm tap
   const [quiet, setQuiet] = useState(0);        // taps answered "already" while the size stays open
+  const [acked, setAcked] = useState({});        // put-back notices OK'd on this screen (the record write may lag)
   const [uid, setUid] = useState(auth.currentUser?.uid || null);
   useEffect(() => auth.onAuthStateChanged((u) => setUid(u?.uid || null)), []);
   useEffect(() => {
@@ -119,6 +151,25 @@ export default function IntakeRefillSheet() {
     .filter(([, r]) => mineAndPending(r, { deviceId, uid }))
     .filter(([, r]) => r.status === "ask" || sheetSteps(r).some((st) => !stepDone(st)))
     .sort(newestFirst), [allRecs, deviceId, uid]);
+  const putBack = putBackNotices(allRecs, { deviceId, uid, nowMs: serverNowMs() }).find((n) => !acked[`${n.pid}/${n.ack}`]) || null;
+  const ackPutBack = async (n) => {
+    setAcked((cur) => ({ ...cur, [`${n.pid}/${n.ack}`]: true }));
+    try { await update(ref(database, `${INTAKE_ROOT}/${n.pid}/putBackAck`), { [n.ack]: { at: serverNowMs(), by: uid || null } }); } catch { /* shown again on the next load until it saves */ }
+  };
+  if (putBack) {
+    return (
+      <div data-intake-sheet data-put-back-notice style={{ position: "fixed", inset: 0, zIndex: 5001, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}>
+        <div style={{ width: "100%", maxWidth: 480, background: "#0d1117", border: "3px solid #ff6b6b", borderRadius: 20, padding: "20px 18px", color: "#fff", fontWeight: 900 }}>
+          <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{putBack.name}</div>
+          <div style={{ fontSize: 28, lineHeight: 1.15, marginTop: 6, color: "#ff6b6b" }}>Size {putBack.size}: only {putBack.moved} moved</div>
+          <div style={{ fontSize: 22, marginTop: 10 }}>Put {putBack.back} back at Central</div>
+          <button data-put-back-ok onClick={() => ackPutBack(putBack)} style={{ width: "100%", minHeight: 56, borderRadius: 14, border: "none", background: "#ff6b6b", color: "#1a0505", fontSize: 18, fontWeight: 900, marginTop: 18 }}>
+            OK — {putBack.back} back at Central
+          </button>
+        </div>
+      </div>
+    );
+  }
   if (!pending.length) return null;
   const [pid, rec] = pending[0];
   const steps = sheetSteps(rec);
@@ -232,6 +283,9 @@ export default function IntakeRefillSheet() {
                   <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>{ok ? "MOVED" : "TAKE NOW"}</div>
                   <div style={{ fontSize: 30 }}>× {sent}</div>
                   {ok && l.done.none ? <div style={{ fontSize: 12, color: "#ffb020" }}>{l.done.none}</div> : null}
+                  {/* S68 (CodeRabbit): the server moves what policy and Central allow at the tap.
+                      Fewer than shown → say exactly how many go back to Central. */}
+                  {ok && sent < l.qty ? <div data-put-back={l.size} style={{ fontSize: 14, color: "#ff6b6b", fontWeight: 900 }}>Only {sent} moved — put {l.qty - sent} back at Central</div> : null}
                 </div>
                 {ok ? (
                   <div style={{ fontSize: 22, color: "#3ddc84" }}>✓ Done</div>
