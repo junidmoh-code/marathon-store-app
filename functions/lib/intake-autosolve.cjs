@@ -304,11 +304,13 @@ async function moveNow(db, { pid, size, key, qty, loc, uid, nowIso, round = 0 })
     // the Solve trust goes on — AFTER the move, and only while this move was
     // the cell's last writer and the cell holds exactly what it moved. A hand
     // transfer that slipped in meanwhile brings units nobody counted: no trust.
-    const after = await val(db, cellPath);
+    // Only the server's own value is stamped: a cold-null first callback
+    // answers null (a no-op guess the server re-runs with the real cell), so a
+    // cell a merge removed meanwhile is never written back (CodeRabbit, S68).
     const ours = (c) => !!c && c.trusted !== true && c.mv === movementId && num(c.qty) === num(pre.qty) + num(qty);
     await db.ref(cellPath).transaction((raw) => {
-      const cur = raw === null ? after : raw;
-      return ours(cur) ? { ...cur, trusted: true, trustedVia: "solve", trustedAt: nowIso } : (raw === null ? null : undefined);
+      if (raw === null) return null;
+      return ours(raw) ? { ...raw, trusted: true, trustedVia: "solve", trustedAt: nowIso } : undefined;
     }).catch((e) => console.warn("intake trust stamp failed", pid, e?.message));
   }
   if (res.error) throw res.error;
