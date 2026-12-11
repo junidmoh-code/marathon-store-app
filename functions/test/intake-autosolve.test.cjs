@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { makeFakeDb, readAt } = require("./helpers/fake-rtdb.cjs");
 const ia = require("../lib/intake-autosolve.cjs");
+ia.HUB_LEG_WAIT.tries = 0;   // no first-batch trigger runs in the fake
 
 const NOW = 1_796_940_000_000;
 const RUN = { "3": 2, "4": 2, "5": 2, "6": 3, "7": 2, "8": 2, "9": 2, "10": 2, "11": 1, "5_5": 2 };
@@ -465,4 +466,43 @@ test("S67 sneaker, 3 pairs: all 3 go out, split between Marathon's hub and Hub 3
   assert.ok(by("hub1") > 0 && by("hub3") > 0);
   for (const r of rows) assert.equal(r.requestSource, "solve");
   assert.equal(rec.status, "done");
+});
+
+test("S67 review: a crashed earlier attempt's pending lock is finished, not skipped; nothing-records close with History", async () => {
+  const p = tee();
+  const db = clothingWorld({ products: { h7: p }, stock: { central: { h7: cells({ S: 24, M: 24, L: 24, XL: 24, XXL: 24 }) } },
+    refill_engine: { open: { hub2: { h7: { S: { qty: 3, source: "central", runId: "first_batch:in_h7", pending: true, createdAt: "x" } } } } } });
+  const { hub2 } = await runClothing(db, "h7", p);
+  assert.equal(hub2.find(([, r]) => r.size === "S")[1].qty, 3);
+  assert.equal(readAt(db.state.root, "refill_engine/open/hub2/h7/S").refillId, hub2.find(([, r]) => r.size === "S")[0]);
+  const p2 = tee();
+  const db2 = clothingWorld({ products: { h8: p2 }, stock: { central: { h8: cells({ S: 6 }) } } });
+  db2.state.root.config.refillEngine.categoryPolicy["t-shirts"]["marathon-pe"] = { target: 0 };
+  db2.state.root.config.refillEngine.categoryPolicy["t-shirts"].concrete = { target: 0 };
+  await ia.decideIntake({ db: db2, pid: "h8", product: p2, nowMs: NOW });
+  const rec = readAt(db2.state.root, "settings/autosolve/intake/h8");
+  assert.equal(rec.status, "done"); assert.match(readAt(db2.state.root, `settings/missingProductsSolved/${rec.historyKey}`).msg, /3 to Hub 2/);
+  assert.equal(rec.seeds.hub2.S, true);
+});
+test("S67 review: with the product-index flag ON the leg waits for the trigger to judge the shop rows, so none is withdrawn", async () => {
+  const p = tee();
+  const db = clothingWorld({ products: { h9: p }, stock: { central: { h9: cells({ S: 5, M: 5 }) } } });
+  db.state.root.config.refillEngine.refillRequestsProductIdIndex = true;
+  db.state.root.config.refillEngine.categoryPolicy["t-shirts"].concrete = { target: 0 };
+  await ia.decideIntake({ db, pid: "h9", product: p, nowMs: NOW });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/h9");
+  ia.HUB_LEG_WAIT.tries = 0;   // first: confirm every size, the batch lands, the leg is skipped by a held claim
+  await db.ref("settings/autosolve/intake/h9/hubLeg").set({ claiming: true, at: NOW + 999_999_999 });
+  for (const k of Object.keys(rec.steps.s1.lines)) await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "h9", step: "s1", key: k }, nowMs: NOW + 1000, newId });
+  await db.ref("settings/autosolve/intake/h9/hubLeg").remove();
+  const { processFirstBatchRequest } = require("../lib/first-batch.cjs");
+  const shopRows = () => Object.entries(readAt(db.state.root, "refill_requests")).filter(([, r]) => r.productId === "h9" && r.requestingLocation === "marathon-pe");
+  let slept = 0;
+  const sleep = async () => { slept++; for (const [id, r] of shopRows()) await processFirstBatchRequest({ db, requestId: id, nowIso: r.createdAt }); };
+  const after = readAt(db.state.root, "settings/autosolve/intake/h9");
+  await ia.raiseHubLeg({ db, pid: "h9", rec: after, product: p, uid: "u1", nowMs: NOW + 2000, newId, waitTries: 5, waitMs: 0, sleep });
+  assert.equal(slept, 1);   // waited once, until every shop row held its lock
+  for (const [id] of shopRows()) { await processFirstBatchRequest({ db, requestId: id, nowIso: new Date(NOW + 3000).toISOString() }); assert.equal(readAt(db.state.root, `refill_requests/${id}`).status, "open"); }
+  const hub2 = Object.values(readAt(db.state.root, "refill_requests")).filter((r) => r.productId === "h9" && r.requestingLocation === "hub2");
+  assert.equal(hub2.reduce((t, r) => t + r.qty, 0), 6);   // 3 left a size, Hub 2 policy 3
 });

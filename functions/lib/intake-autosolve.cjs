@@ -302,6 +302,7 @@ function intakeComplete(rec) {
 //     engine's hub-presence rule reads it as "Hub 2 held it before".
 // A size whose Hub 2 cell is already bookkept (an engine lock, an open Hub 2
 // row) is left to that request. Engine off / hub not live / paused → nothing.
+const HUB_LEG_WAIT = { tries: 10, ms: 1000 };   // tests set tries 0
 const FIRST_BATCH_RUN = (pid) => `first_batch:in_${pid}`;   // first-batch.cjs firstBatchRunId(`in_${pid}`)
 /**
  * PURE. The hub leg's quantities. `wants` = { KEY: { size, want } } (the hub's
@@ -321,7 +322,7 @@ function hubLegLines({ wants, hubRow, free, queued = new Set(), cap = 20 }) {
   return out.sort((a, b) => sizeRank(a.size) - sizeRank(b.size));
 }
 
-async function raiseHubLeg({ db, pid, rec, product, uid, nowMs, newId }) {
+async function raiseHubLeg({ db, pid, rec, product, uid, nowMs, newId, waitTries = HUB_LEG_WAIT.tries, waitMs = HUB_LEG_WAIT.ms, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const ref = db.ref(`${INTAKE}/${pid}/hubLeg`);
   const won = await ref.transaction((cur) => {
     if (!cur) return { claiming: true, at: nowMs, by: uid || null };
@@ -342,6 +343,20 @@ async function raiseHubLeg({ db, pid, rec, product, uid, nowMs, newId }) {
     const cfg = config || {};
     if (cfg.enabled !== true || (cfg.mode && engine.networkRouting(cfg, network).modeOf(hub) !== "live")) { await finish({ none: "engine_off", hub }); return {}; }
     if (isLocationPaused(cfg, hub)) { await finish({ none: "location_paused", hub }); return {}; }
+    // Sonnet review (S67): the first-batch trigger judges each new shop row's
+    // hub presence BEFORE it claims the shop lock; were the product-index flag
+    // on, an open Hub 2 row (an id, undated) would read as presence and
+    // withdraw the shop row. So the leg waits — a few seconds at most — until
+    // every open intake shop row holds its lock (the trigger has judged it).
+    for (let i = 0; i < waitTries; i++) {
+      // eslint-disable-next-line no-await-in-loop
+      const rows = (await openRequestsFor(db, pid)).filter((r) => r.requestingLocation === shop && r.createdFrom?.intake === true);
+      // eslint-disable-next-line no-await-in-loop
+      const locks = await Promise.all(rows.map((r) => val(db, `refill_engine/open/${shop}/${pid}/${engine.encodeSizeKey(r.size)}/refillId`)));
+      if (rows.every((r, j) => locks[j] === r.id || r.firstBatch?.lock)) break;
+      // eslint-disable-next-line no-await-in-loop
+      await sleep(waitMs);
+    }
     const [central, open, hubRow, hubLocks] = await Promise.all([
       val(db, `stock/${CENTRAL}/${pid}`), openRequestsFor(db, pid), val(db, `stock/${hub}/${pid}`), val(db, `refill_engine/open/${hub}/${pid}`),
     ]);
@@ -349,21 +364,26 @@ async function raiseHubLeg({ db, pid, rec, product, uid, nowMs, newId }) {
     const free = freeAtCentral(central, open);
     const queued = new Set();
     for (const r of open) if (r.requestingLocation === hub) queued.add(sizeKeyOf(r.size));
-    for (const k of Object.keys(wants)) if (hubLocks && hubLocks[engine.encodeSizeKey(wants[k].size)]) queued.add(k);
+    const runId = FIRST_BATCH_RUN(pid);
+    // A pending lock of OUR run with no request is a crashed earlier attempt:
+    // ours to finish, never "already bookkept" (Sonnet review, S67).
+    const ownPending = (l) => !!l && l.runId === runId && !l.refillId;
+    for (const k of Object.keys(wants)) { const l = hubLocks && hubLocks[engine.encodeSizeKey(wants[k].size)]; if (l && !ownPending(l)) queued.add(k); }
     const cap = num(cfg.maxUnitsPerIntent) > 0 ? num(cfg.maxUnitsPerIntent) : 20;
     const lines = hubLegLines({ wants, hubRow, free, queued, cap });
     const nowIso = new Date(nowMs).toISOString();
-    const runId = FIRST_BATCH_RUN(pid);
     const ids = {};
     const updates = {};
     for (const l of lines) {
       const lockPath = `refill_engine/open/${hub}/${pid}/${engine.encodeSizeKey(l.size)}`;
       // The engine's own create-if-absent claim; a lock that lands first wins.
       // eslint-disable-next-line no-await-in-loop
-      const claim = await db.ref(lockPath).transaction((cur) => (cur ? undefined : { qty: l.qty, source: CENTRAL, createdAt: nowIso, runId, pending: true }));
+      const claim = await db.ref(lockPath).transaction((cur) => (cur && !ownPending(cur) ? undefined : { qty: l.qty, source: CENTRAL, createdAt: nowIso, runId, pending: true }));
       if (!claim.committed) continue;
       // eslint-disable-next-line no-await-in-loop
-      await seedIfAbsent(db, `stock/${hub}/${pid}/${l.key}`, nowIso, network);
+      const hadCell = hubRow && hubRow[l.key] != null;
+      // eslint-disable-next-line no-await-in-loop
+      if (await seedIfAbsent(db, `stock/${hub}/${pid}/${l.key}`, nowIso, network) && !hadCell) updates[`${INTAKE}/${pid}/seeds/${hub}/${l.key}`] = true;   // for Undo
       const id = newId();
       ids[l.key] = id;
       updates[`refill_requests/${id}`] = {
@@ -839,11 +859,19 @@ async function finishIntake({ db, pid, product, uid, nowMs, newId }) {
   // S67: the shop and the Concrete side are in → Hub 2 takes what is left.
   const legOpen = !after?.hubLeg || (after.hubLeg.claiming && nowMs - num(after.hubLeg.at) > CLAIM_STALE_MS);
   if (after && (after.status === "pending" || after.status === "nothing") && hubLegNeeded(after) && stepsComplete(after) && legOpen) {
-    const ids = await raiseHubLeg({ db, pid, rec: after, product, uid, nowMs, newId });
+    let ids = null;
+    try { ids = await raiseHubLeg({ db, pid, rec: after, product, uid, nowMs, newId }); } catch (e) {
+      // One more go: no staff tap follows a finished pop-up (Sonnet review, S67).
+      console.warn("intake hub leg retry", pid, e?.message);
+      ids = await raiseHubLeg({ db, pid, rec: after, product, uid, nowMs, newId });
+    }
     if (ids) Object.assign(out, ids);
     after = await val(db, `${INTAKE}/${pid}`);
   }
-  if (after && after.status === "pending" && intakeComplete(after)) await closeIntake(db, pid, after, nowMs);
+  // A "nothing" record whose hub leg raised rows closes too — its History row
+  // then names the Hub 2 units (Sonnet review, S67).
+  const closable = after && (after.status === "pending" || (after.status === "nothing" && num(after.hubLeg?.requests) > 0));
+  if (closable && intakeComplete(after)) await closeIntake(db, pid, after, nowMs);
   return out;
 }
 
@@ -1107,7 +1135,7 @@ async function refreshClothingPatterns({ db, nowMs }) {
 module.exports = {
   ROOT, INTAKE, PATTERNS, BLOCKED, ALTERNATE, INTAKE_ROWS, MIN_PATTERN, FRESH_MS, INSTANT_REASON, FORCED_SNEAKER_HUB, STRAY_MAX, STRAY_OTHER_MIN,
   sizeKeyOf, brandKeyOf, isKidsSneaker, realSizes, isSneaker,
-  sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, stepsComplete, raiseShopBatch, finishIntake, hubLegLines, raiseHubLeg,
+  sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, stepsComplete, raiseShopBatch, finishIntake, hubLegLines, raiseHubLeg, HUB_LEG_WAIT,
   clothingWantsForTest: (a) => clothingWants(a),
   decideIntake, confirmIntakeSize, IntakeError, writeHistory, closeIntake, loadSneakerPolicy, chooseClothingShop, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
   buildSneakerPatterns, manualSneakerSolves, qualifies, refreshSneakerPatterns, buildClothingPatterns, refreshClothingPatterns,
