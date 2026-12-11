@@ -43,6 +43,15 @@ const CENTRAL = "central";
 const HUB3 = "hub3";
 const MARATHON_HUBS = Object.freeze(["hub1", "hub2"]);
 const MIN_PATTERN = 5;
+// JUNID'S FORCED BRANDS (11 Dec 2026 07:19 §3): adult sneakers of these brands
+// go to the named hub whatever the pattern says; kids still go to Hub 1.
+const FORCED_SNEAKER_HUB = Object.freeze({ adidas: "hub2" });
+// LONE STRAYS (11 Dec 2026 07:19 §4, every brand): one item at a hub while the
+// other side holds 20 or more of that same product is a mistake — the product
+// belongs to the side holding the 20+, and the stray never splits a pattern.
+const STRAY_MAX = 1;
+const STRAY_OTHER_MIN = 20;
+const strayFree = (mine, other) => mine <= STRAY_MAX && other >= STRAY_OTHER_MIN;
 // A product counts as "just saved" for this long after createdBy.at — a merge,
 // restore or script that recreates an old record must never pop a sheet.
 const FRESH_MS = 15 * 60 * 1000;
@@ -98,6 +107,8 @@ function sneakerDecision({ product, pattern, blocked }) {
   if (isKidsSneaker(product)) return { auto: true, hub: "hub1", kids: true, reason: "Kids sneakers always go to Hub 1" };
   if (!brand) return { auto: false, reason: "No brand on the product — Missing Products for Junid" };
   if (blocked) return { auto: false, reason: `${brand}: Junid undid an auto-solve — Missing Products until its history is clean` };
+  const forced = FORCED_SNEAKER_HUB[brandKeyOf(brand)];
+  if (forced) return { auto: true, hub: forced, forced: true, reason: `${brand} adult sneakers always go to ${hubName(forced)} (Junid, 11 Dec)`, pattern: { hub: forced, n: num(pattern?.n), of: num(pattern?.of) } };
   const hub = pattern && MARATHON_HUBS.includes(pattern.hub) ? pattern.hub : null;
   const n = num(pattern?.n), of = num(pattern?.of);
   if (!hub || of <= 0) return { auto: false, reason: `${brand}: new brand — Missing Products for Junid` };
@@ -363,9 +374,16 @@ function clothingWants({ engine, config, network, product, pid, loc, centralRow 
     division: divisionContext({ config: config || {}, seats: { [loc]: { [pid]: { via: "solve", at: "1970-01-01T00:00:00.000Z" } } } }),
   };
   const out = {};
-  for (const s of (sizes.length ? sizes : [null])) {
+  // A one-size product is asked about its "_" cell, as the scan asks (stock
+  // cell "_", catalogue size "_"); before 11 Dec it was asked about size null,
+  // which the subcategory rule refuses, so a watch resolved nothing at Trophy.
+  // Null stays the fallback for a product whose catalogue lists no size at all.
+  for (const s of (sizes.length ? sizes : ["_"])) {
     let t = null;
     try { t = resolveTarget(ctx, loc, pid, s); } catch { t = null; }
+    if (!(t && num(t.target) > 0) && s === "_") {
+      try { t = resolveTarget(ctx, loc, pid, null); } catch { t = null; }
+    }
     if (t && num(t.target) > 0) out[sizeKeyOf(s)] = { size: s == null ? "_" : s, want: Math.floor(num(t.target)) };
   }
   return out;
@@ -756,18 +774,35 @@ function buildSneakerPatterns({ hubRows, products, manual = {} }) {
     if (!p || !isSneaker(p) || isDeactivated(p) || isKidsSneaker(p)) continue;
     const bk = brandKeyOf(p.brand);
     if (!bk) continue;
-    const o = (by[bk] ||= { brand: String(p.brand).trim(), hub1: 0, hub2: 0, both: 0, items: [], m1: 0, m2: 0 });
+    const o = (by[bk] ||= { brand: String(p.brand).trim(), hub1: 0, hub2: 0, both: 0, items: [], m1: 0, m2: 0, strays: 0 });
+    const u1 = units(hubRows.hub1?.[pid]), u2 = units(hubRows.hub2?.[pid]);
+    // A lone stray (≤1 at one hub, 20+ at the other) is a mistake: neither its
+    // stock nor a Solve that sent it there counts for that hub.
+    const stray1 = strayFree(u1, u2), stray2 = strayFree(u2, u1);
     const m = manual?.[pid];
-    if (m) { if (num(m.hub1) > 0) o.m1++; if (num(m.hub2) > 0) o.m2++; }
-    const at1 = units(hubRows.hub1?.[pid]) > 0, at2 = units(hubRows.hub2?.[pid]) > 0;
-    o.items.push({ at1, at2, m1: num(m?.hub1) > 0, m2: num(m?.hub2) > 0 });
+    const sm1 = num(m?.hub1) > 0 && !stray1, sm2 = num(m?.hub2) > 0 && !stray2;
+    if ((u1 > 0 || num(m?.hub1) > 0) && stray1) o.strays++;
+    if ((u2 > 0 || num(m?.hub2) > 0) && stray2) o.strays++;
+    if (sm1) o.m1++;
+    if (sm2) o.m2++;
+    const at1 = u1 > 0 && !stray1, at2 = u2 > 0 && !stray2;
+    o.items.push({ at1, at2, m1: sm1, m2: sm2 });
     if (!at1 && !at2) continue;
     if (at1 && at2) o.both++; else if (at1) o.hub1++; else o.hub2++;
   }
   const out = {};
   for (const [bk, o] of Object.entries(by)) {
+    // Lone stray at BRAND level (§4, the Adidas case: 1 Solve to Hub 1 beside
+    // 48 to Hub 2): one product or Solve on one side while the other holds 20+
+    // is a mistake too, and is dropped before the brand is judged.
+    // The 20+ on the other side may be Solves or products stocked there.
+    const onlyAt1 = o.items.filter((it) => it.at1 && !it.at2).length, onlyAt2 = o.items.filter((it) => it.at2 && !it.at1).length;
+    if (o.m1 === 1 && Math.max(o.m2, onlyAt2) >= STRAY_OTHER_MIN) { o.m1 = 0; o.strays++; for (const it of o.items) it.m1 = false; }
+    else if (o.m2 === 1 && Math.max(o.m1, onlyAt1) >= STRAY_OTHER_MIN) { o.m2 = 0; o.strays++; for (const it of o.items) it.m2 = false; }
+    if (!o.both && o.hub1 === 1 && o.hub2 >= STRAY_OTHER_MIN) { o.hub1 = 0; o.strays++; for (const it of o.items) if (it.at1 && !it.at2) it.at1 = false; }
+    else if (!o.both && o.hub2 === 1 && o.hub1 >= STRAY_OTHER_MIN) { o.hub2 = 0; o.strays++; for (const it of o.items) if (it.at2 && !it.at1) it.at2 = false; }
     const stockOf = o.hub1 + o.hub2 + o.both;
-    const base = { brand: o.brand, hub1: o.hub1, hub2: o.hub2, both: o.both, manual1: o.m1, manual2: o.m2 };
+    const base = { brand: o.brand, hub1: o.hub1, hub2: o.hub2, both: o.both, manual1: o.m1, manual2: o.m2, ...(o.strays ? { strays: o.strays } : {}), ...(FORCED_SNEAKER_HUB[bk] ? { forced: FORCED_SNEAKER_HUB[bk] } : {}) };
     if (o.m1 > 0 && o.m2 > 0) {
       // Junid himself sent this brand to both hubs: split.
       out[bk] = { ...base, hub: o.m1 >= o.m2 ? "hub1" : "hub2", n: Math.max(o.m1, o.m2), of: o.m1 + o.m2, by: "manual" };
@@ -793,7 +828,7 @@ function buildSneakerPatterns({ hubRows, products, manual = {} }) {
   }
   return out;
 }
-const qualifies = (pt) => !!pt && pt.n === pt.of && pt.of >= MIN_PATTERN;
+const qualifies = (pt) => !!pt && (!!pt.forced || (pt.n === pt.of && pt.of >= MIN_PATTERN));
 
 async function readRowsPaged(db, path, pageSize = 300) {
   const out = {};
@@ -864,21 +899,34 @@ function buildClothingPatterns({ shopRows, products }) {
   const by = {};
   const pids = new Set([...Object.keys(shopRows["marathon-pe"] || {}), ...Object.keys(shopRows.trophy || {})]);
   const carried = (row) => !!row && typeof row === "object" && Object.keys(row).some((k) => k !== "_meta");
+  const units = (row) => Object.entries(row || {}).filter(([k]) => k !== "_meta").reduce((t, [, c]) => t + Math.max(num(c?.qty), 0), 0);
   for (const pid of pids) {
     const p = products[pid];
     if (!p || !isClothingProduct(p) || isDeactivated(p)) continue;
     const pk = clothingPatternKey(p);
     if (!pk) continue;
-    const m = carried(shopRows["marathon-pe"]?.[pid]), t = carried(shopRows.trophy?.[pid]);
+    let m = carried(shopRows["marathon-pe"]?.[pid]), t = carried(shopRows.trophy?.[pid]);
     if (!m && !t) continue;
-    const o = (by[pk] ||= { brand: String(p.brand).trim(), categoryKey: p.categoryKey, m: 0, t: 0, both: 0 });
+    const o = (by[pk] ||= { brand: String(p.brand).trim(), categoryKey: p.categoryKey, m: 0, t: 0, both: 0, strays: 0, mStocked: 0, tStocked: 0 });
+    // Lone stray (§4): carried at both, ≤1 at one shop and 20+ at the other.
+    if (m && t) {
+      const um = units(shopRows["marathon-pe"][pid]), ut = units(shopRows.trophy[pid]);
+      if (strayFree(um, ut)) { m = false; o.strays++; } else if (strayFree(ut, um)) { t = false; o.strays++; }
+    }
+    if (m && !t && units(shopRows["marathon-pe"][pid]) > 0) o.mStocked++;
+    if (t && !m && units(shopRows.trophy[pid]) > 0) o.tStocked++;
     if (m && t) o.both++; else if (m) o.m++; else o.t++;
   }
   const out = {};
   for (const [pk, o] of Object.entries(by)) {
+    // Brand level (§4): one product at one shop beside 20+ at the other.
+    // The 20+ must be products actually STOCKED there — a seed or sold-out
+    // cell (qty 0) is carriage, not evidence (CodeRabbit, PR #1175).
+    if (!o.both && o.m === 1 && o.tStocked >= STRAY_OTHER_MIN) { o.m = 0; o.strays++; }
+    else if (!o.both && o.t === 1 && o.mStocked >= STRAY_OTHER_MIN) { o.t = 0; o.strays++; }
     const of = o.m + o.t + o.both;
     const shop = o.m >= o.t ? "marathon-pe" : "trophy";
-    out[pk] = { brand: o.brand, categoryKey: o.categoryKey, shop, n: shop === "marathon-pe" ? o.m : o.t, of, m: o.m, t: o.t, both: o.both };
+    out[pk] = { brand: o.brand, categoryKey: o.categoryKey, shop, n: shop === "marathon-pe" ? o.m : o.t, of, m: o.m, t: o.t, both: o.both, ...(o.strays ? { strays: o.strays } : {}) };
   }
   return out;
 }
@@ -907,7 +955,7 @@ async function refreshClothingPatterns({ db, nowMs }) {
 }
 
 module.exports = {
-  ROOT, INTAKE, PATTERNS, BLOCKED, ALTERNATE, INTAKE_ROWS, MIN_PATTERN, FRESH_MS, INSTANT_REASON,
+  ROOT, INTAKE, PATTERNS, BLOCKED, ALTERNATE, INTAKE_ROWS, MIN_PATTERN, FRESH_MS, INSTANT_REASON, FORCED_SNEAKER_HUB, STRAY_MAX, STRAY_OTHER_MIN,
   sizeKeyOf, brandKeyOf, isKidsSneaker, realSizes, isSneaker,
   sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, raiseShopBatch, finishIntake,
   clothingWantsForTest: (a) => clothingWants(a),
