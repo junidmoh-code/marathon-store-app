@@ -241,7 +241,7 @@ test("patterns: Junid's 60-day manual solves weigh above where stock sits", () =
   for (let i = 0; i < 4; i++) { p2[`a1${i}`] = P("Reebok"); h1[`a1${i}`] = cellQ(1); }
   for (let i = 0; i < 100; i++) { p2[`a2${i}`] = P("Reebok"); h2[`a2${i}`] = cellQ(1); }
   const few = ia.buildSneakerPatterns({ hubRows: { hub1: h1, hub2: h2 }, products: p2, manual: { a10: { hub1: 1, hub2: 0 } } });
-  assert.equal(ia.qualifies(few.adidas), false);
+  assert.ok(few.reebok); assert.equal(ia.qualifies(few.reebok), false);
   // Without manual evidence Nike would be split.
   const plain = ia.buildSneakerPatterns({ hubRows: { hub1, hub2 }, products });
   assert.equal(ia.qualifies(plain.nike), false);
@@ -336,4 +336,16 @@ test("§4 brand level: one Solve to Hub 1 while 20+ of the brand's products are 
   // the Solve is dropped, then the lone product at Hub 1 beside 25 at Hub 2 is a stray too
   assert.equal(pt.manual1, 0); assert.equal(pt.strays, 2);
   assert.equal(pt.hub, "hub2"); assert.equal(pt.n, 25); assert.equal(pt.of, 25); assert.equal(ia.qualifies(pt), true);
+});
+test("§4 clothing brand level: one Trophy product beside 20+ STOCKED at PE is a stray; beside 20 empty seeds it is not", () => {
+  const mk = (q) => {
+    const products = {}; const pe = {}; const tr = {};
+    for (let i = 0; i < 20; i++) { products[`c${i}`] = { brand: "Alo", category: "Clothing", productType: "clothing", categoryKey: "leggings" }; pe[`c${i}`] = cells({ M: q }); }
+    products.t = { brand: "Alo", category: "Clothing", productType: "clothing", categoryKey: "leggings" }; tr.t = cells({ M: 5 });
+    return ia.buildClothingPatterns({ shopRows: { "marathon-pe": pe, trophy: tr }, products }).alo__leggings;
+  };
+  const stocked = mk(2);
+  assert.equal(stocked.n, 20); assert.equal(stocked.of, 20); assert.equal(stocked.strays, 1);
+  const seeds = mk(0);
+  assert.equal(seeds.of, 21); assert.equal(seeds.strays, undefined);
 });

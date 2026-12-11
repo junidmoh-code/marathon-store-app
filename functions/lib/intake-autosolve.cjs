@@ -907,19 +907,23 @@ function buildClothingPatterns({ shopRows, products }) {
     if (!pk) continue;
     let m = carried(shopRows["marathon-pe"]?.[pid]), t = carried(shopRows.trophy?.[pid]);
     if (!m && !t) continue;
-    const o = (by[pk] ||= { brand: String(p.brand).trim(), categoryKey: p.categoryKey, m: 0, t: 0, both: 0, strays: 0 });
+    const o = (by[pk] ||= { brand: String(p.brand).trim(), categoryKey: p.categoryKey, m: 0, t: 0, both: 0, strays: 0, mStocked: 0, tStocked: 0 });
     // Lone stray (§4): carried at both, ≤1 at one shop and 20+ at the other.
     if (m && t) {
       const um = units(shopRows["marathon-pe"][pid]), ut = units(shopRows.trophy[pid]);
       if (strayFree(um, ut)) { m = false; o.strays++; } else if (strayFree(ut, um)) { t = false; o.strays++; }
     }
+    if (m && !t && units(shopRows["marathon-pe"][pid]) > 0) o.mStocked++;
+    if (t && !m && units(shopRows.trophy[pid]) > 0) o.tStocked++;
     if (m && t) o.both++; else if (m) o.m++; else o.t++;
   }
   const out = {};
   for (const [pk, o] of Object.entries(by)) {
     // Brand level (§4): one product at one shop beside 20+ at the other.
-    if (!o.both && o.m === 1 && o.t >= STRAY_OTHER_MIN) { o.m = 0; o.strays++; }
-    else if (!o.both && o.t === 1 && o.m >= STRAY_OTHER_MIN) { o.t = 0; o.strays++; }
+    // The 20+ must be products actually STOCKED there — a seed or sold-out
+    // cell (qty 0) is carriage, not evidence (CodeRabbit, PR #1175).
+    if (!o.both && o.m === 1 && o.tStocked >= STRAY_OTHER_MIN) { o.m = 0; o.strays++; }
+    else if (!o.both && o.t === 1 && o.mStocked >= STRAY_OTHER_MIN) { o.t = 0; o.strays++; }
     const of = o.m + o.t + o.both;
     const shop = o.m >= o.t ? "marathon-pe" : "trophy";
     out[pk] = { brand: o.brand, categoryKey: o.categoryKey, shop, n: shop === "marathon-pe" ? o.m : o.t, of, m: o.m, t: o.t, both: o.both, ...(o.strays ? { strays: o.strays } : {}) };

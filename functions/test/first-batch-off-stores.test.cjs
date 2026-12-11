@@ -137,7 +137,8 @@ test("200 arrive, Marathon 10, Concrete 10, Hub 2 policy 10: Hub 2 gets 10, 170 
   const legs = legOf(db);
   assert.equal(legs.length, 1);
   assert.equal(legs[0].qty, 10, "never above Hub 2's own policy");
-  assert.equal(190 - 10 - legs[0].qty, 170);
+  assert.equal(db.state.root.stock.central.p1.M.qty, 190, "requests reserve, they never move stock");
+  assert.equal(190 - 10 - legs[0].qty, 170, "unreserved remainder left at Central");
 });
 
 test("25 arrive, Marathon 10, Concrete 10: Hub 2 gets the 5 left (below its policy, so all of it)", async () => {
