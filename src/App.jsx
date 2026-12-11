@@ -13502,6 +13502,8 @@ function WarehouseView({ products = [], onExit }) {
       return p && p.createdAt === (o.createdAt ?? null) && (o.status === STATUS.INCOMING || o.status === STATUS.COMING_TOMORROW) ? { ...o, ...p.patch } : o;
     }), { settled: liveOrders?.settled, scope: liveOrders?.scope, error: liveOrders?.error });
   }, [liveOrders, optimisticSent]);
+  // S68: this hub's orders plus every open display request elsewhere — guards only.
+  const guardOrders = useMemo(() => withIndexedRequests(orders, openDisplayIndex), [orders, openDisplayIndex]);
   // Drop entries the live list has caught up with.
   useEffect(() => {
     const keys = Object.keys(optimisticSent);
@@ -13715,10 +13717,10 @@ function WarehouseView({ products = [], onExit }) {
     for (const o of depletedCards) {
       const reqStore = requestStoreFor(o);
       if (!o.productId) continue;
-      if (hasOpenDisplayRequest(withIndexedRequests(orders, openDisplayIndex), { store: reqStore, division: o.displayDivision, productId: o.productId, exceptId: o.id, network: whNet })) out[o.id] = true;
+      if (hasOpenDisplayRequest(guardOrders, { store: reqStore, division: o.displayDivision, productId: o.productId, exceptId: o.id, network: whNet })) out[o.id] = true;
     }
     return out;
-  }, [depletedCards, orders, openDisplayIndex, whNet]);
+  }, [depletedCards, guardOrders, whNet]);
   const revivalBlockedKey = Object.keys(revivalBlockedIds).sort().join(",");
   const [revivedIds, setRevivedIds] = useState({});
   useEffect(() => {
@@ -14112,7 +14114,7 @@ function WarehouseView({ products = [], onExit }) {
         // real — it simply does not schedule a duplicate refill.
         // (Spec-conformance review.)
         const reqStore = requestStoreFor(order);
-        const blockers = otherOpenDisplayRequests(withIndexedRequests(orders, openDisplayIndex), { store: reqStore, division: order.displayDivision, productId: order.productId, exceptId: order.id, network: whNet });
+        const blockers = otherOpenDisplayRequests(guardOrders, { store: reqStore, division: order.displayDivision, productId: order.productId, exceptId: order.id, network: whNet });
         //
         // NO EARLY RETURN. The order still goes READY and everything the
         // CUSTOMER's half depends on still happens — the insight log, the
@@ -14684,7 +14686,7 @@ function WarehouseView({ products = [], onExit }) {
     // message names the order to look at instead of sending them hunting.
     // (Spec-conformance review.)
     const undoStore = requestStoreFor(order);
-    const undoBlockers = otherOpenDisplayRequests(withIndexedRequests(orders, openDisplayIndex), { store: undoStore, division: order.displayDivision, productId: order.productId, exceptId: order.id, network: whNet });
+    const undoBlockers = otherOpenDisplayRequests(guardOrders, { store: undoStore, division: order.displayDivision, productId: order.productId, exceptId: order.id, network: whNet });
     if (undoBlockers.length) {
       window.alert(`Order #${undoBlockers[0].id} already has an open display request for this shoe${undoStore ? ` at ${SHOP_LABELS[undoStore] || undoStore}` : ""}. Undoing this one would send a second pair to the same wall — resolve that task instead. Nothing was changed.`);
       return;

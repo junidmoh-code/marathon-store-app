@@ -385,3 +385,33 @@ describe("Send registers the display — replaces, never adds", () => {
     expect(isOpenDisplayRequest(read(`orders/${req.orderId}`))).toBe(false);
   });
 });
+
+// S68 (Junid, 11 Dec 2026): a new-stock request names a DIVISION, not a shop.
+describe("an open request with no shop still blocks a second one", () => {
+  const args = (orders = []) => ({ orders, store: "trophy", product, hubData: hubData({ 8: { qty: 3 } }, null) });
+  const mirror = (key, id = "005") => { write(`settings/displayRows_meta/openRequests/${key}/${PID}/${id}`, { open: true, hub: "hub2" }); };
+
+  it("in the device's own feed", async () => {
+    const res = await raiseDisplayRequest(args([{ id: "005", productId: PID, requestDisplayPartner: true,
+      destShop: null, displayDivision: 2, status: WALL_WALK_STATUS }]));
+    expect(res).toMatchObject({ ok: false, already: true, orderId: "005" });
+    expect(wallRequests()).toHaveLength(0);
+  });
+
+  it("only in the mirror — a shop-bound device never receives that order", async () => {
+    mirror("division_2");
+    expect(await raiseDisplayRequest(args())).toMatchObject({ ok: false, already: true, orderId: "005" });
+    expect(wallRequests()).toHaveLength(0);
+  });
+
+  it("the other division's request does not block", async () => {
+    mirror("division_1");
+    expect((await raiseDisplayRequest(args())).ok).toBe(true);
+  });
+
+  it("the division's fence blocks before its order reaches the mirror", async () => {
+    write(`settings/displayRows_meta/requestLocks/division_2/${PID}`, { claimAt: NOW - 5000, by: "auto-arrival" });
+    expect(await raiseDisplayRequest(args())).toMatchObject({ ok: false, already: true });
+    expect(wallRequests()).toHaveLength(0);
+  });
+});

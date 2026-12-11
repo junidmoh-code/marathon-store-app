@@ -165,7 +165,7 @@ describe("the re-openers ask the guard before they re-open", () => {
     // The stamp must not be an unconditional `= now` any more: it lives in the
     // ELSE of the blocker check, so a blocked READY reaches none of it.
     expect(APP).toMatch(/if \(blockers\.length\) \{[\s\S]{0,300}?\} else \{\s*\n\s*patch\.displayRefillScheduledAt\s+= now;/);
-    expect(APP).toMatch(/otherOpenDisplayRequests\(orders, \{ store: reqStore, productId: order\.productId, exceptId: order\.id \}\)/);
+    expect(APP).toMatch(/otherOpenDisplayRequests\(guardOrders, \{ store: reqStore, division: order\.displayDivision, productId: order\.productId, exceptId: order\.id, network: whNet \}\)/);
   });
 
   it("a BLOCKED ready touches no display-refill field at all", () => {
@@ -189,14 +189,14 @@ describe("the re-openers ask the guard before they re-open", () => {
     // Withholding the wall's task must never swallow the order_ready WhatsApp
     // or the insight log. An early return in that branch would do both.
     // Same anchoring rule: code, not comments.
-    const s2 = APP.indexOf("const blockers = reqStore");
+    const s2 = APP.indexOf("const blockers = otherOpenDisplayRequests(");
     expect(s2).toBeGreaterThan(0);
     const readyBranch = APP.slice(s2, APP.indexOf("} else if (status !== STATUS.COLLECTED) {", s2));
     expect(readyBranch).not.toMatch(/\breturn;/);
   });
 
   it("the refill undo refuses when another request holds the wall", () => {
-    expect(APP).toMatch(/otherOpenDisplayRequests\(orders, \{ store: undoStore, productId: order\.productId, exceptId: order\.id \}\)/);
+    expect(APP).toMatch(/otherOpenDisplayRequests\(guardOrders, \{ store: undoStore, division: order\.displayDivision, productId: order\.productId, exceptId: order\.id, network: whNet \}\)/);
     expect(APP).toMatch(/if \(undoBlockers\.length\) \{[\s\S]{0,400}?return;/);
   });
 

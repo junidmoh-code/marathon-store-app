@@ -146,9 +146,12 @@ test("the day key matches the app's saTodayKey and a same-day number is never re
 
 test("the open index covers shop requests and division requests, from the order as it is now", async () => {
   const open = { productId: "p1", destShop: "trophy", requestDisplayPartner: true, status: "display_request", displayRefillScheduledAt: "x", displayRefillStatus: null };
-  assert.deepEqual(openIndexUpdates("042", null, open), { "display_requests_open/trophy/p1/042": true });
-  assert.deepEqual(openIndexUpdates("044", null, { ...open, destShop: null, displayDivision: 1 }), { "display_requests_open/division_1/p1/044": true });
-  assert.deepEqual(openIndexUpdates("042", open, { ...open, displayRefillStatus: "refilled" }), { "display_requests_open/trophy/p1/042": null });
+  const M = "settings/displayRows_meta/openRequests";
+  const entry = { open: true, at: null, due: "x", hub: null };
+  assert.deepEqual(openIndexUpdates("042", null, open), { "display_requests_open/trophy/p1/042": true, [`${M}/trophy/p1/042`]: entry });
+  assert.deepEqual(openIndexUpdates("044", null, { ...open, destShop: null, displayDivision: 1 }), { "display_requests_open/division_1/p1/044": true, [`${M}/division_1/p1/044`]: entry });
+  // Closed: both copies go.
+  assert.deepEqual(openIndexUpdates("042", open, { ...open, displayRefillStatus: "refilled" }), { "display_requests_open/trophy/p1/042": null, [`${M}/trophy/p1/042`]: null });
   let db = fakeDb({ orders: { "042": { productId: "zz", destShop: "trophy", status: "incoming" } }, display_requests_open: { trophy: { p1: { "042": true } } } });
   await syncOpenIndex(db, "042", open, db.root.orders["042"]);
   assert.equal(db.root.display_requests_open?.trophy?.p1?.["042"], undefined);
