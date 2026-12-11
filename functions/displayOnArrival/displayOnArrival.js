@@ -271,16 +271,29 @@ const displayRequestOnArrival = onValueCreated(
 // event's before/after, so out-of-order delivery cannot leave it wrong; a
 // failed write throws and is retried. (Fable review.)
 async function syncOpenIndex(db, orderId, before, after) {
-  const current = await val(db, `orders/${orderId}`);
-  const u = {};
-  for (const stale of [before, after]) {
-    const k = openIndexUpdates(orderId, stale, null);
-    if (k) Object.assign(u, k);
+  let current = await val(db, `orders/${orderId}`);
+  const stales = [before, after];
+  let u = {};
+  // Two events for one order can run at once, and the one holding the older
+  // read can write last — which would leave a closed request in the mirror and
+  // its shoe off the shops' lists. So read again after writing, and redo it if
+  // the order moved. (S68, Opus review.)
+  for (let attempt = 0; attempt < 3; attempt++) {
+    u = {};
+    for (const stale of stales) {
+      const k = openIndexUpdates(orderId, stale, null);
+      if (k) Object.assign(u, k);
+    }
+    const now = openIndexUpdates(orderId, null, current);
+    if (now) Object.assign(u, now);
+    if (!Object.keys(u).length) return u;
+    await db.ref().update(u);
+    const again = await val(db, `orders/${orderId}`);
+    if (JSON.stringify(openIndexUpdates(orderId, null, again)) === JSON.stringify(now)) return u;
+    stales.push(current);
+    current = again;
   }
-  const now = openIndexUpdates(orderId, null, current);
-  if (now) Object.assign(u, now);
-  if (Object.keys(u).length) await db.ref().update(u);
-  return u;
+  throw new Error(`open index for order ${orderId} kept changing`);   // retried by the trigger
 }
 
 const displayOpenIndex = onValueWritten(

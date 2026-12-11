@@ -173,3 +173,24 @@ test("syncOpenIndex: an unrelated order update writes nothing; a late 'closed' a
   await syncOpenIndex(db, "051", div, db.root.orders["051"]);
   assert.equal(db.root.display_requests_open?.division_1?.p1?.["051"], undefined);
 });
+
+test("S68: an order that closes while its entry is being written ends up closed in both copies", async () => {
+  const open = { productId: "p1", destShop: null, displayDivision: 1, requestDisplayPartner: true, status: "display_request", displayRefillScheduledAt: "x", displayRefillStatus: null };
+  const db = fakeDb({ orders: { "060": open } });
+  const real = db.ref.bind(db);
+  let closed = false;
+  db.ref = (p) => {
+    const r = real(p);
+    if (p) return r;
+    const update = r.update.bind(r);
+    r.update = async (u) => {
+      // The close lands (and its own event finishes) just before this write.
+      if (!closed) { closed = true; db.root.orders["060"] = { ...open, displayRefillStatus: "refilled" }; }
+      return update(u);
+    };
+    return r;
+  };
+  await syncOpenIndex(db, "060", null, open);
+  assert.equal(db.root.display_requests_open?.division_1?.p1?.["060"], undefined);
+  assert.equal(db.root.settings?.displayRows_meta?.openRequests?.division_1?.p1?.["060"], undefined);
+});
