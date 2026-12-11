@@ -203,6 +203,12 @@ export async function toMaster(buf, { width, height }) {
 // How long the whole frame finish may take on one photo (2 Dec 2026: at Gemini's 4K it once took 8–9 minutes and
 // every Generate ran into the function's limit). Past it the plain master is kept and the reason is recorded.
 export const FRAME_FINISH_LIMIT_MS = 90_000;
+// THE CONTRAST STEP STAYS OFF GEMINI'S PHOTOS AT 2K (11 Dec 2026, S59). Gemini went from 4K to 2K (cost). At 4K the
+// shared CLAHE limit (2048×2731) left CLAHE out; Gemini's 2K sizes (1792×2400, 2048×2048, … all over 4.1 M pixels)
+// are under it, so CLAHE came back: the finish went from 13–24 s to 27–39 s, and 4 of the first 7 passed the 90 s
+// limit and kept the plain master. CLAHE changes at most 1 level at this width (2 Dec measurement). Gemini's photos
+// get exactly the finish they had at 4K; the frame renderer and the publisher keep the shared limit.
+export const GEMINI_CLAHE_MAX_PIXELS = 1536 * 2048;
 export async function toFramedMaster(buf, { width, height }, { outline = null, plate = null, log = () => {}, limitMs = FRAME_FINISH_LIMIT_MS, finish = finishForFrame } = {}) {
   const m = await sharp(buf).metadata();
   const r = width / height;
@@ -212,7 +218,7 @@ export async function toFramedMaster(buf, { width, height }, { outline = null, p
     const cut = await sharp(buf).resize(w, h, { fit: "cover", position: "centre" }).removeAlpha().png({ compressionLevel: 1 }).toBuffer();
     let timer;
     const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`the frame finish took more than ${Math.round(limitMs / 1000)}s`)), limitMs); });
-    const done = await Promise.race([finish(cut, { outline, plate, quality: MASTER_JPEG_QUALITY, log }), late]).finally(() => clearTimeout(timer));
+    const done = await Promise.race([finish(cut, { outline, plate, quality: MASTER_JPEG_QUALITY, log, claheMaxPixels: GEMINI_CLAHE_MAX_PIXELS }), late]).finally(() => clearTimeout(timer));
     // THE BOTTOM-BLUR GATE (11 Dec 2026): if our own finish left the bottom soft and the plain master does not,
     // the plain master is kept — a free local re-run, never another generation.
     if ((await safeBottomBlur(done.buffer)).blurred) {
