@@ -198,6 +198,14 @@ async function windowLanes(db, nowMs) {
   // settings/restockWindowDays days, whatever its upload date — by the receive's time index and one
   // status scalar each (never a whole lane).
   const receives = await recentReceives(db, nowMs);
+  // ALWAYS ON THE TAB (Junid, 11 Dec 2026: the paper bags): bf_campaign_2026/naExtra/{pid} = true lists a waiting
+  // product whatever its upload date (a small keyed list; one status scalar each). Paper bags are allowed for these.
+  const extra = new Set(Object.keys((await val(db, `${ROOT}/naExtra`).catch(() => null)) || {}).filter((k) => /^p\d{6,}$/.test(k)));
+  await inBatches([...extra].filter((k) => !out.has(k)), 50, async (k) => {
+    const st = await val(db, `${naCore.ITEMS}/${k}/status`);
+    if (st) out.set(k, st);
+  });
+  out.extra = extra;
   // (capped, newest receive first: the read stays bounded however many receives the window holds)
   await inBatches([...receives.keys()].filter((k) => !out.has(k)).slice(0, 2500), 50, async (k) => {
     const st = await val(db, `${naCore.ITEMS}/${k}/status`);
@@ -223,14 +231,15 @@ async function centralUnits(db, pid, nowMs) {
 // A product not in the 05:00 build (uploaded since, or out of stock then): read live, cached 3 minutes per instance.
 const LIVE_TTL_MS = 3 * 60 * 1000;
 const liveCache = new Map();
-async function liveRow(db, pid, nowMs, na) {
-  const hit = liveCache.get(pid);
+async function liveRow(db, pid, nowMs, na, { allowBag = false } = {}) {
+  const key = allowBag ? `${pid}|bag` : pid;
+  const hit = liveCache.get(key);
   if (hit && nowMs - hit.at < LIVE_TTL_MS) return hit.v;
   const locs = await na._internals.stockLocations(db);
   const d = await na._internals.productDetail(db, pid, locs);
   const p = d.raw;
   let v = null;
-  if (p && !p.mergedInto && !isPaperBag(p) && !isPricePlaceholder(p) && d.stock && d.stock.totalUnits > 0 && p.photoUrl) {
+  if (p && !p.mergedInto && (allowBag || !isPaperBag(p)) && !isPricePlaceholder(p) && d.stock && d.stock.totalUnits > 0 && p.photoUrl) {
     v = {
       name: p.name || pid, price: naCore.stockPriceOf(p), qty: d.stock.totalUnits,
       sizes: (d.stock.availableSizes || []).map(String).join(", "),
@@ -239,9 +248,34 @@ async function liveRow(db, pid, nowMs, na) {
       uploadedAt: uploadedAtOf(pid, p),
     };
   }
-  liveCache.set(pid, { v, at: nowMs });
+  liveCache.set(key, { v, at: nowMs });
   if (liveCache.size > 3000) for (const k of [...liveCache.keys()].slice(0, 1000)) liveCache.delete(k);
   return v;
+}
+
+// THE CURRENT STOCK PRICE (Junid, 11 Dec 2026): what the card shows and Approve checks is the product's stock price
+// now, never a copy saved at the 05:00 build, upload or intake. One keyed read each (products/{pid}/stockPrice; the
+// name only when there is no price, to tell "no price" from "no product record"). Never cached: a price just set
+// counts at once (a write to products/{pid}/stockPrice also rebuilds the card's stored list, cardIndex.js).
+// → the price, null (no price), or undefined (no product record / the read failed: keep the row's own).
+async function livePrice(db, pid) {
+  try {
+    const sp = await val(db, `products/${pid}/stockPrice`);
+    if (sp === null || sp === undefined) { const name = await val(db, `products/${pid}/name`); if (name === null || name === undefined) return undefined; }
+    return naCore.stockPriceOf({ stockPrice: sp });
+  } catch (e) { return undefined; }
+}
+/**
+ * Every row of these tabs shows the live stock price. noPrice follows it, except on an APPROVED row: there it stays
+ * what posts (the approval's own price, core.viewItem), so the block and the post never disagree. Mutates the rows.
+ */
+async function livePrices(db, rows) {
+  await inBatches(rows.filter((r) => r && r.pid), 50, async (r) => {
+    const v = await livePrice(db, r.pid);
+    if (v === undefined) return;
+    r.price = v;
+    if (r.tab !== "approved") r.noPrice = !bfCore.hasPrice(v);
+  });
 }
 
 /** The few New Arrivals fields a row needs — keyed scalars, never the item's generations. */
@@ -280,7 +314,7 @@ async function naTab(db, { lanes, items, picks, photos = {}, nowMs, na, underRow
     // (settledFrom: never later than the server saw the receive — a fast device clock cannot outlive an approval.)
     if (decided && !(rec && rec.restock === true && restock.settledFrom(rec) > (Number(pick.at) || 0))) return;
     const built = (items.main || {})[pid] || (items.under || {})[pid] || (await underRow(pid)) || null;
-    const base = built ? { ...built, uploadedAt: uploadedAtOf(pid) } : await liveRow(db, pid, nowMs, na);
+    const base = built ? { ...built, uploadedAt: uploadedAtOf(pid) } : await liveRow(db, pid, nowMs, na, { allowBag: !!(lanes.extra && lanes.extra.has(pid)) });
     if (!base) return;
     const f = await naFields(db, pid, lanes.get(pid));
     if (!f.status || !NEW.includes(f.status)) return;
@@ -298,9 +332,9 @@ async function naTab(db, { lanes, items, picks, photos = {}, nowMs, na, underRow
 /** The facts a mirrored pick carries: the build's row, else the product read live. */
 async function factsOf(db, pid, nowMs, na) {
   const built = (await val(db, `${ROOT}/items/main/${pid}`)) || (await val(db, `${ROOT}/items/under/${pid}`));
-  if (built) return { price: built.price, kind: built.kind, name: built.name, sizes: built.sizes, qty: built.qty };
-  const live = await liveRow(db, pid, nowMs, na).catch(() => null);
-  if (live) return live;
+  if (built) { const lp = await livePrice(db, pid); return { price: lp === undefined ? built.price : lp, kind: built.kind, name: built.name, sizes: built.sizes, qty: built.qty }; }
+  const live = await liveRow(db, pid, nowMs, na, { allowBag: !!(await val(db, `${ROOT}/naExtra/${pid}`).catch(() => null)) }).catch(() => null);
+  if (live) { const lp = await livePrice(db, pid); return lp === undefined ? live : { ...live, price: lp }; } // (the row may be cached; the price never)
   const [name, stockPrice, categoryKey, category, subcategory] = await Promise.all(["name", "stockPrice", "categoryKey", "category", "subcategory"].map((k) => val(db, `products/${pid}/${k}`)));
   return { name: name || pid, price: naCore.stockPriceOf({ stockPrice }), kind: kindOf({ name, categoryKey, category, subcategory }), sizes: "" };
 }
@@ -370,6 +404,7 @@ async function mirrorOnce(db, pid, nowMs, { na = require("../newArrivals/newArri
 }
 
 module.exports = {
+  livePrice, livePrices,
   ROOT, CAMPAIGN_START_MS, kindOf, isPaperBag, isPricePlaceholder, naCanGenerate, uploadedAtOf,
   mirrorPick, viewNaRow, windowLanes, naTab, naFields, liveRow, factsOf, mirror, campaignRowOfNa, recentReceives,
 };

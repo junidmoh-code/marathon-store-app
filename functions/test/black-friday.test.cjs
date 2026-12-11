@@ -626,3 +626,18 @@ test("Posted rows carry the groups their last album reached — one read per alb
   assert.equal(v.posted[1].postedGroupsN, 2);
   assert.equal(v.posted[2].postedGroups, undefined); // no album recorded: nothing invented
 });
+
+
+test("THE CURRENT STOCK PRICE (Junid, 11 Dec 2026): the list and Approve read products/{pid}/stockPrice, never the build's copy", async () => {
+  const db = makeFakeDb({ bf_campaign_2026: { meta: { builtAt: 1 }, items: { main: { lpA: it_("Tee A", null, 45), lpB: it_("Shoe B", 500, 31, "sneakers") } } },
+    products: { lpA: { name: "Tee A", stockPrice: 600 }, lpB: { name: "Shoe B", stockPrice: 700 } } });
+  const v = await _internals.list(db, "main", 5000);
+  const by = Object.fromEntries(v.review.map((r) => [r.pid, r]));
+  assert.equal(by.lpA.price, 600); assert.equal(by.lpA.noPrice, false);
+  assert.equal(by.lpB.price, 700);
+  const f = await _internals.findItem(db, "lpA", "main", 5000);
+  assert.equal(f.item.price, 600);
+  const db2 = makeFakeDb({ bf_campaign_2026: { meta: { builtAt: 1 }, items: { main: { lpC: it_("Tee C", 300, 45) } } }, products: { lpC: { name: "Tee C" } } });
+  const v2 = await _internals.list(db2, "main", 90000);
+  assert.equal(v2.review[0].noPrice, true, "a product whose price was removed shows No price");
+});

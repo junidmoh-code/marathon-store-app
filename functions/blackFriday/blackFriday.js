@@ -174,6 +174,8 @@ async function list(db, section = "main", nowMs = Date.now()) {
     naRows = await naLib.naTab(db, { lanes, items: { main: node.items.main || {} }, picks, photos: node.photos || {}, nowMs, na: naMod(), underRow });
   }
   const v = core.viewSection(node, section, { postingPaused: paused === true, extraApproved, naSet, naRows, nowMs });
+  // The CURRENT stock price on every row he can act on (New Arrivals, To review, Approved): never a saved copy.
+  await naLib.livePrices(db, ["newArrivals", "review", "approved"].flatMap((k) => (Array.isArray(v[k]) ? v[k] : [])));
   await withPostedGroups(db, v, node.posted || {});
   // The restock window (settings/restockWindowDays, default 40): the card's New Arrivals title says it.
   v.restockWindowDays = await restockLib.readWindowDays(db, nowMs).catch(() => restockLib.DEFAULT_WINDOW_DAYS);
@@ -251,13 +253,17 @@ async function naRowAfter(db, pid, pick, nowMs) {
     const it = built || { name: pick.name, price: pick.price, kind: pick.kind, sizes: pick.sizes, photo: pick.shown, qty: 0 };
     const [sent, repost, web, posted, sale, sending] = await Promise.all([val(db, `${core.ROOT}/brain/sent/${pid}`), val(db, `${core.ROOT}/repost/${pid}`), val(db, `${core.ROOT}/web/${pid}`),
       val(db, `${core.ROOT}/posted/${pid}`), val(db, `${SALE_POSTED}/${pid}`), val(db, `${core.ROOT}/brain/sending/${pid}`)]);
-    return core.viewItem(pid, it, { pick, photo: null, nowMs, sent, repost, na: true, web, posted, sale, sending });
+    const row = core.viewItem(pid, it, { pick, photo: null, nowMs, sent, repost, na: true, web, posted, sale, sending });
+    await naLib.livePrices(db, [row]);
+    return row;
   }
   if (pick && pick.state === "rejected") return null;
   const built = (await val(db, `${core.ROOT}/items/main/${pid}`)) || (await val(db, `${core.ROOT}/items/under/${pid}`));
-  const base = built || await naLib.liveRow(db, pid, nowMs, naMod());
+  const base = built || await naLib.liveRow(db, pid, nowMs, naMod(), { allowBag: !!(await val(db, `${core.ROOT}/naExtra/${pid}`).catch(() => null)) });
   if (!base) return null;
-  return naLib.viewNaRow(pid, base, await naLib.naFields(db, pid), { nowMs });
+  const row = naLib.viewNaRow(pid, base, await naLib.naFields(db, pid), { nowMs });
+  await naLib.livePrices(db, [row]);
+  return row;
 }
 
 // ── RECEIVED AGAIN: ONE APPROVAL SETTLES IT, AND IT POSTS ONCE (S44, 9 Dec 2026) ──
@@ -379,7 +385,8 @@ async function findItem(db, pid, hint, nowMs = Date.now()) {
   const order = core.SECTIONS.includes(hint) ? [hint, ...core.SECTIONS.filter((s) => s !== hint)] : core.SECTIONS;
   for (const section of order) {
     const item = await val(db, `${core.ROOT}/items/${section}/${pid}`);
-    if (item) return { item, section };
+    // Approve checks the product's CURRENT stock price (Junid, 11 Dec 2026), never the build's copy.
+    if (item) { const live = await naLib.livePrice(db, pid); return { item: live === undefined ? item : { ...item, price: live }, section }; }
   }
   const na = await naLib.campaignRowOfNa(db, pid, nowMs, naMod()).catch(() => null);
   if (na) return { item: na, section: "newArrivals" };
