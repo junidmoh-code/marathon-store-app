@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 vi.mock("../../firebase", () => ({ database: {}, functions: {}, auth: { currentUser: null, onAuthStateChanged: () => () => {} } }));
 vi.mock("../../device/deviceStamp", () => ({ deviceStamp: () => ({ deviceId: "d1" }) }));
-import { sheetSteps, mineAndPending, newestFirst, newestRestocks, putBackNotices, putBackKey } from "./IntakeRefillSheet";
+import { sheetSteps, mineAndPending, newestFirst, newestRestocks, putBackNotices, putBackKey, needsHubChoice } from "./IntakeRefillSheet";
 
 const rec = {
   kind: "sneaker", status: "pending", by: { uid: "u1", deviceId: "d1" },
@@ -86,5 +86,27 @@ describe("S68 put-back notice — from the record, held until OK", () => {
   it("a restock round keys its own acknowledgement", () => {
     expect(putBackKey({ round: 2 }, "hub1", "6")).toBe("r2_hub1_6");
     expect(putBackKey({}, "hub1", "6")).toBe("r0_hub1_6");
+  });
+});
+
+// S70-DIVISION (Junid, 11 Dec 2026): ask first, then Hub 1 / Hub 2 for sneakers, then Hub 3.
+describe("S70 division pop-up", () => {
+  const me = { deviceId: "d1", uid: "u1" };
+  const base = { kind: "sneaker", flow: "division", by: { deviceId: "d1", uid: "u1" } };
+  it("a division-flow sneaker waiting for Marathon or Trophy shows", () => {
+    expect(mineAndPending({ ...base, status: "ask" }, me)).toBe(true);
+    expect(mineAndPending({ kind: "sneaker", status: "ask", by: base.by }, me)).toBe(false);   // a pre-S70 sneaker "ask" never existed
+  });
+  it("the hub choice comes up only once both shop steps are done", () => {
+    const steps = { s1: { loc: "trophy", lines: { 6: { size: "6", qty: 1 } } }, s2: { loc: "marathon-pine", lines: { 6: { size: "6", qty: 1 } } } };
+    expect(needsHubChoice({ ...base, status: "pending", steps })).toBe(false);
+    const done = { trophy: { 6: { qty: 1 } }, "marathon-pine": { 6: { qty: 1 } } };
+    expect(needsHubChoice({ ...base, status: "pending", steps, done })).toBe(true);
+    expect(needsHubChoice({ ...base, status: "pending", steps, done, hubChoice: { hub: "hub2" } })).toBe(false);
+    expect(needsHubChoice({ ...base, kind: "clothing", status: "pending", steps, done })).toBe(false);
+  });
+  it("step 4 (Hub 3) is listed after the chosen hub", () => {
+    const r = { ...base, status: "pending", steps: { s3: { loc: "hub2", lines: { 6: { size: "6", qty: 3 } } }, s4: { loc: "hub3", lines: { 6: { size: "6", qty: 2 } } } } };
+    expect(sheetSteps(r).map((s) => s.loc)).toEqual(["hub2", "hub3"]);
   });
 });

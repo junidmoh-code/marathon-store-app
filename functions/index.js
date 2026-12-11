@@ -909,10 +909,12 @@ exports.intakeAutoSolveConfirm = onCall(
 exports.intakeAutoSolveChoose = onCall(
   { region: "europe-west1", timeoutSeconds: 30, memory: "256MiB" },
   async (request) => {
-    const { chooseClothingShop, IntakeError } = require("./lib/intake-autosolve.cjs");
+    const { chooseClothingShop, chooseSneakerHub, IntakeError } = require("./lib/intake-autosolve.cjs");
     const provider = request.auth?.token?.firebase?.sign_in_provider;
     if (!request.auth?.uid || provider === "anonymous") throw new HttpsError("unauthenticated", "Sign in first.");
     try {
+      // S70: { pid, shop } answers "Marathon or Trophy?"; { pid, hub } is a sneaker's Hub 1 / Hub 2 choice.
+      if (request.data && request.data.hub !== undefined) return await chooseSneakerHub({ db: admin.database(), uid: request.auth.uid, isSuper: isSuperAdminToken(request.auth.token), data: request.data, nowMs: Date.now() });
       return await chooseClothingShop({ db: admin.database(), uid: request.auth.uid, isSuper: isSuperAdminToken(request.auth.token), data: request.data, nowMs: Date.now() });
     } catch (e) {
       if (e instanceof IntakeError) throw new HttpsError(e.code, e.message);

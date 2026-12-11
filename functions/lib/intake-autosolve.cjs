@@ -368,8 +368,11 @@ function stepsComplete(rec) {
 }
 // S68: the Hub 2 leftover is step 3 (planned with the record), so a record is
 // finished when every step is. No server-raised leg follows any more.
+// S70: a division-flow sneaker also waits for staff to choose Hub 1 or Hub 2
+// (then Hub 3 follows); until that choice it is never finished.
+const needsHubChoice = (rec) => rec?.flow === DIVISION_FLOW && rec?.kind === "sneaker" && (!rec?.hubChoice || !!rec.hubChoice.claiming);
 function intakeComplete(rec) {
-  return stepsComplete(rec);
+  return !needsHubChoice(rec) && stepsComplete(rec);
 }
 
 // ═══ THE HUB 2 LEG AT INTAKE (S67, Junid 11 Dec 2026; on the spot since S68) ══
@@ -482,6 +485,12 @@ async function raiseShopBatch({ db, pid, step, uid, nowMs }) {
 // between the shop and the Concrete side; stock that covers only one side's
 // policy goes whole to one side, alternating per brand + category.
 const CLOTHING_SHOPS = Object.freeze(["marathon-pe", "trophy"]);
+// S70 (Junid, 11 Dec 2026): every save first asks "Marathon or Trophy?" —
+// sneakers and clothing alike, no auto-guess. Records made this way carry
+// flow "division"; records opened before S70 keep their old steps and finish
+// on them unchanged.
+const DIVISION_FLOW = "division";
+const SHOP_LOCS = Object.freeze(["marathon-pe", "concrete", "trophy", "marathon-pine"]);
 const SIDE_OF = Object.freeze({ "marathon-pe": "concrete", trophy: "marathon-pine" });
 const LOC_NAME = { hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3", "marathon-pe": "Marathon PE", trophy: "Trophy", concrete: "Concrete", "marathon-pine": "Pine" };
 const locName = (l) => LOC_NAME[l] || l;
@@ -559,7 +568,7 @@ function runLessOnHand(run, row) {
   return out;
 }
 const stepsHaveLines = (steps) => Object.values(steps || {}).some((st) => Object.keys(st?.lines || {}).length > 0);
-async function planClothingRecord({ db, pid, product, shop, central }) {
+async function planClothingRecord({ db, pid, product, shop, central, sneaker = false }) {
   const engine = require("./refill-engine.cjs");
   const { loadNetwork } = require("./network-load.cjs");
   const [config, network] = await Promise.all([val(db, "config/refillEngine"), loadNetwork(db)]);
@@ -570,7 +579,7 @@ async function planClothingRecord({ db, pid, product, shop, central }) {
   const [shopRow, sideRow, tShop, tSide] = await Promise.all([val(db, `stock/${shop}/${pid}`), val(db, `stock/${side}/${pid}`), val(db, `stock_targets/${shop}/${pid}`), val(db, `stock_targets/${side}/${pid}`)]);
   const wantsShop = lessOnHand(clothingWants({ engine, config, network, product, pid, loc: shop, centralRow: central, targetRow: tShop }), shopRow);
   const wantsSide = lessOnHand(clothingWants({ engine, config, network, product, pid, loc: side, centralRow: central, targetRow: tSide }), sideRow);
-  const altKey = `${ALTERNATE}/clothing/${clothingPatternKey(product) || "_none"}`;
+  const altKey = sneaker ? `${ALTERNATE}/sneakerShops/${brandKeyOf(product?.brand) || "_none"}` : `${ALTERNATE}/clothing/${clothingPatternKey(product) || "_none"}`;
   let first = "a";
   await db.ref(altKey).transaction((cur) => { first = cur === "b" ? "b" : "a"; return first === "a" ? "b" : "a"; });
   const plan = planClothing({ product, shop, side, wantsShop, wantsSide, free: freeAtCentral(central), first });
@@ -578,15 +587,17 @@ async function planClothingRecord({ db, pid, product, shop, central }) {
   const plannedOut = {};
   for (const l of [...plan[shop], ...plan[side]]) plannedOut[l.key] = (plannedOut[l.key] || 0) + num(l.qty);
   let leg = { hub: null, none: "not_planned" };
-  try { leg = await planHubLeg({ db, pid, product, shop, central, plannedOut, config, network }); } catch (e) { console.warn("intake hub leg plan failed", pid, e?.message); }
+  // S70: a sneaker's hub leg is staff's choice (Hub 1 / Hub 2) after the shop
+  // steps, then Hub 3 — planned by chooseSneakerHub, never here.
+  if (!sneaker) try { leg = await planHubLeg({ db, pid, product, shop, central, plannedOut, config, network }); } catch (e) { console.warn("intake hub leg plan failed", pid, e?.message); }
   const steps = {
     s1: { loc: shop, title: `Take to ${locName(shop)} now`, lines: linesMap(plan[shop]) },
     s2: { loc: side, title: `Take to ${locName(side)} now`, lines: linesMap(plan[side]) },
   };
-  if (leg.lines && leg.lines.length) steps.s3 = { loc: leg.hub, title: `Take to ${locName(leg.hub)} now`, lines: linesMap(leg.lines) };
+  if (!sneaker && leg.lines && leg.lines.length) steps.s3 = { loc: leg.hub, title: `Take to ${locName(leg.hub)} now`, lines: linesMap(leg.lines) };
   return {
     shop, side, mode: plan.mode, firstSide: first, steps,
-    hubLeg: { planned: true, hub: leg.hub || null, ...(leg.none ? { none: leg.none } : {}) },
+    ...(sneaker ? {} : { hubLeg: { planned: true, hub: leg.hub || null, ...(leg.none ? { none: leg.none } : {}) } }),
   };
 }
 
@@ -627,24 +638,101 @@ async function chooseClothingShop({ db, uid, isSuper = false, data, nowMs }) {
   if (!claim.committed) return { ok: true, already: true, inProgress: !!claim.snapshot.val()?.claiming };
   try {
     const rec = await val(db, `${INTAKE}/${pid}`);
-    if (!rec || rec.kind !== "clothing" || rec.status !== "ask") throw new IntakeError("failed-precondition", "This product is not waiting for a shop.");
+    const sneaker = rec?.kind === "sneaker" && rec?.flow === DIVISION_FLOW;
+    if (!rec || !(rec.kind === "clothing" || sneaker) || rec.status !== "ask") throw new IntakeError("failed-precondition", "This product is not waiting for a shop.");
     const product = await val(db, `products/${pid}`);
     if (!product || isDeactivated(product)) throw new IntakeError("failed-precondition", "This product was deactivated.");
     const central = await val(db, `stock/${CENTRAL}/${pid}`);
-    const planned = await planClothingRecord({ db, pid, product, shop, central: central || {} });
+    const planned = await planClothingRecord({ db, pid, product, shop, central: central || {}, sneaker });
     const empty = !stepsHaveLines(planned.steps);
+    const division = shop === "trophy" ? "Trophy" : "Marathon";
     await ref.update({
-      ...planned, hub: shop, status: empty ? "nothing" : "pending",
+      ...planned, status: sneaker ? "pending" : empty ? "nothing" : "pending",
+      // A sneaker's hub is chosen after the shop steps (S70); clothing's "hub" stays its shop.
+      ...(sneaker ? { shop } : { hub: shop }),
       answer: { shop, by: uid, at: nowMs },
-      reason: `${rec.reason.replace(/ — staff choose$/, "")} — staff chose ${locName(shop)}`,
+      reason: rec.flow === DIVISION_FLOW ? `Staff chose ${division}` : `${rec.reason.replace(/ — staff choose$/, "")} — staff chose ${locName(shop)}`,
     });
     // The answer is history: the system learns it (Junid 22:22 §2b).
-    await db.ref(`${ROOT}/answers/clothing/${pid}`).set({ shop, by: uid, at: nowMs, patternKey: rec.patternKey || null });
+    await db.ref(`${ROOT}/answers/${sneaker ? "sneakers" : "clothing"}/${pid}`).set({ shop, by: uid, at: nowMs, patternKey: rec.patternKey || null });
+    // Nothing for either shop: the hub choice comes up at once.
     return { ok: true, shop, side: planned.side };
   } catch (e) {
     await ref.child("answer").remove().catch(() => {});
     throw e;
   }
+}
+
+/**
+ * S70 (Junid, 11 Dec 2026 §3–4): after a sneaker's shop steps, staff choose
+ * Hub 1 or Hub 2 (two buttons). That hub gets its policy run (less what it
+ * holds) capped by what Central holds now; Hub 3 then follows automatically,
+ * its policy run capped by what is left after the chosen hub. Both are steps
+ * of the same pop-up, moved on the spot at each tap like every other step.
+ */
+const PLAN_HUB_CLAIM_MS = CLAIM_STALE_MS;
+async function chooseSneakerHub({ db, uid, isSuper = false, data, nowMs }) {
+  await assertMayConfirm(db, uid, isSuper);
+  const pid = typeof data?.pid === "string" ? data.pid : "";
+  const hub = data?.hub;
+  if (!/^[-A-Za-z0-9_]{1,64}$/.test(pid) || !MARATHON_HUBS.includes(hub)) throw new IntakeError("invalid-argument", "Which product and hub?");
+  const ref = db.ref(`${INTAKE}/${pid}`);
+  const claim = await ref.child("hubChoice").transaction((cur) => {
+    if (!cur) return { hub, by: uid, at: nowMs, claiming: true };
+    return cur.claiming && nowMs - num(cur.at) > PLAN_HUB_CLAIM_MS ? { hub, by: uid, at: nowMs, claiming: true } : undefined;
+  });
+  if (!claim.committed) return { ok: true, already: true, inProgress: !!claim.snapshot.val()?.claiming };
+  try {
+    const rec = await val(db, `${INTAKE}/${pid}`);
+    if (!rec || rec.kind !== "sneaker" || rec.flow !== DIVISION_FLOW || rec.status !== "pending") throw new IntakeError("failed-precondition", "This product is not waiting for a hub.");
+    for (const id of ["s1", "s2"]) {
+      const st = rec.steps?.[id];
+      if (st && !stepConfirmed(rec, st)) throw new IntakeError("failed-precondition", `${locName(st.loc)} first, then the hub.`);
+    }
+    const product = await val(db, `products/${pid}`);
+    if (!product || isDeactivated(product)) throw new IntakeError("failed-precondition", "This product was deactivated.");
+    const kids = isKidsSneaker(product);
+    const policies = sneakerPolicies({ product, hub, kids, ...(await loadSneakerPolicy(db, kids)) });
+    const [central, hubRow, hub3Row] = await Promise.all([val(db, `stock/${CENTRAL}/${pid}`), val(db, `stock/${hub}/${pid}`), val(db, `stock/${HUB3}/${pid}`)]);
+    const lines = planHubThenHub3({ product, free: freeAtCentral(central || {}), hubRun: runLessOnHand(policies.hubRun, hubRow), hub3Run: runLessOnHand(policies.hub3Run, hub3Row) });
+    const upd = {
+      hub, hubChoice: { hub, by: uid, at: nowMs },
+      "steps/s3": { loc: hub, title: `Take to ${hubName(hub)} now`, lines: linesMap(lines.hub) },
+      "steps/s4": { loc: HUB3, title: "Take to Hub 3 now", lines: linesMap(lines.hub3) },
+      reason: `${rec.reason || "Staff chose"} · ${hubName(hub)}`,
+    };
+    // Only while the claim is still OURS (Opus review): a slow call whose claim
+    // another device took over after a minute never overwrites that plan.
+    const mine = (c) => !!c && c.claiming && c.by === uid && num(c.at) === nowMs;
+    const seenClaim = await val(db, `${INTAKE}/${pid}/hubChoice`);
+    const still = await ref.child("hubChoice").transaction((raw) => { const cur = raw === null ? seenClaim : raw; return mine(cur) ? { ...cur, writing: true } : (raw === null ? null : undefined); });
+    if (!still.committed || !mine(still.snapshot.val())) return { ok: true, already: true };
+    await ref.update(upd);
+    await db.ref(`${ROOT}/answers/sneakers/${pid}/hub`).set(hub).catch(() => {});
+    await finishIntake({ db, pid, uid, nowMs }).catch((e) => console.warn("intake close after hub failed", pid, e?.message));
+    return { ok: true, hub, hubUnits: lines.hub.reduce((t, l) => t + l.qty, 0), hub3Units: lines.hub3.reduce((t, l) => t + l.qty, 0) };
+  } catch (e) {
+    // Take back only our own claim — never a choice another device saved.
+    // Cold-null safe: the first callback may see null with the claim present.
+    const ownClaim = (c) => !!c && c.claiming && c.by === uid && num(c.at) === nowMs;
+    const seen = await val(db, `${INTAKE}/${pid}/hubChoice`).catch(() => null);
+    await ref.child("hubChoice").transaction((raw) => { const cur = raw === null ? seen : raw; return ownClaim(cur) ? null : (raw === null ? null : undefined); }).catch(() => {});
+    throw e;
+  }
+}
+/** PURE. Chosen hub first (policy less on hand, capped by Central), Hub 3 from what is left. */
+function planHubThenHub3({ product, free, hubRun, hub3Run }) {
+  const out = { hub: [], hub3: [] };
+  for (const s of realSizes(product).sort((a, b) => sizeRank(a) - sizeRank(b))) {
+    const key = sizeKeyOf(s);
+    let left = Math.max(Math.floor(num(free?.[key])), 0);
+    const wh = Math.max(Math.floor(num(hubRun?.[key])), 0), w3 = Math.max(Math.floor(num(hub3Run?.[key])), 0);
+    const qh = Math.min(wh, left); left -= qh;
+    const q3 = Math.min(w3, left);
+    if (qh > 0) out.hub.push({ size: s, key, qty: qh, want: wh });
+    if (q3 > 0) out.hub3.push({ size: s, key, qty: q3, want: w3 });
+  }
+  return out;
 }
 
 // ── DATABASE ENTRY POINTS ────────────────────────────────────────────────────
@@ -681,6 +769,20 @@ async function decideIntake({ db, pid, product, nowMs, extra = {}, retries = 0, 
     await sleep(delayMs);
   }
   if (units <= 0) return { skipped: "nothing received at Central" };
+  if (clothing && (await val(db, `${ROOT}/clothingEnabled`)) === false) return { skipped: "clothing switched off" };
+  // S70 (Junid, 11 Dec 2026): the FIRST step of every save is "Marathon or
+  // Trophy?" — staff answer, no pattern or auto-guess replaces it.
+  if ((await val(db, `${ROOT}/divisionAsk`)) !== false) {
+    const rec = {
+      pid, kind: clothing ? "clothing" : "sneaker", flow: DIVISION_FLOW, name: String(product.name || pid).slice(0, 200), brand: product.brand || null,
+      ...(clothing ? { categoryKey: product.categoryKey || null, ...(clothingPatternKey(product) ? { patternKey: clothingPatternKey(product) } : {}) } : {}),
+      photo: product.photoUrl || product.photo || null, at: nowMs, units,
+      by: { uid: product.createdBy?.uid || null, deviceId: product.createdBy?.deviceId || null },
+      ...extra, reason: "Staff choose Marathon or Trophy", auto: false, status: "ask",
+    };
+    if (!(await createOnce(db, `${INTAKE}/${pid}`, rec))) return { skipped: "already decided" };
+    return { decided: "ask", flow: DIVISION_FLOW };
+  }
   if (clothing) {
     if ((await val(db, `${ROOT}/clothingEnabled`)) === false) return { skipped: "clothing switched off" };
     return decideClothing({ db, pid, product, nowMs, central, units, extra });
@@ -786,6 +888,7 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
   return { ...(out || {}), round };
 }
 
+const STEP_IDS = Object.freeze(["s1", "s2", "s3", "s4"]);
 class IntakeError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 
 async function assertMayConfirm(db, uid, isSuper) {
@@ -808,7 +911,7 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
   await assertMayConfirm(db, uid, isSuper);
   const pid = typeof data?.pid === "string" ? data.pid : "";
   const key = typeof data?.key === "string" ? data.key : "";
-  const stepId = ["s1", "s2", "s3"].includes(data?.step) ? data.step : null;
+  const stepId = STEP_IDS.includes(data?.step) ? data.step : null;
   if (!/^[-A-Za-z0-9_]{1,64}$/.test(pid) || !key || key.length > 40 || ILLEGAL_ONE.test(key) || !stepId) throw new IntakeError("invalid-argument", "Which product and size?");
   const rec = await val(db, `${INTAKE}/${pid}`);
   if (!rec || (rec.kind !== "sneaker" && rec.kind !== "clothing") || rec.status !== "pending") throw new IntakeError("failed-precondition", "This product is not waiting for a refill.");
@@ -819,7 +922,7 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
   const loc = step.loc;
   // In order: every earlier step's sizes first (Marathon, then Concrete, then Hub 2).
   const doneOk = (d) => !!d && !d.claiming;
-  for (const prev of ["s1", "s2"].slice(0, ["s1", "s2", "s3"].indexOf(stepId))) {
+  for (const prev of STEP_IDS.slice(0, STEP_IDS.indexOf(stepId))) {
     const st = rec.steps?.[prev];
     if (st && Object.keys(st.lines || {}).some((k) => !doneOk(rec.done?.[st.loc]?.[k]))) throw new IntakeError("failed-precondition", `${locName(st.loc)} first, then ${locName(loc)}.`);
   }
@@ -854,7 +957,9 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
   try {
     const central = await val(db, `stock/${CENTRAL}/${pid}`);
     let want = 0;
-    if (clothing) {
+    // A shop step (clothing, or a division-flow sneaker's shop) is judged on
+    // the engine's own target there; a sneaker hub step on its policy run.
+    if (clothing || SHOP_LOCS.includes(loc)) {
       const engine = require("./refill-engine.cjs");
       const { loadNetwork } = require("./network-load.cjs");
       const [config, network] = await Promise.all([val(db, "config/refillEngine"), loadNetwork(db)]);
@@ -1198,6 +1303,6 @@ module.exports = {
   sizeKeyOf, brandKeyOf, isKidsSneaker, realSizes, isSneaker,
   sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, stepsComplete, raiseShopBatch, finishIntake, hubLegLines, planHubLeg, restockIntake, lessOnHand, runLessOnHand, moveNow, intakeMovementId, MOVE_REASON,
   clothingWantsForTest: (a) => clothingWants(a),
-  decideIntake, confirmIntakeSize, IntakeError, writeHistory, closeIntake, loadSneakerPolicy, chooseClothingShop, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
+  decideIntake, confirmIntakeSize, IntakeError, writeHistory, closeIntake, loadSneakerPolicy, chooseClothingShop, chooseSneakerHub, planHubThenHub3, DIVISION_FLOW, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
   buildSneakerPatterns, manualSneakerSolves, qualifies, refreshSneakerPatterns, buildClothingPatterns, refreshClothingPatterns,
 };

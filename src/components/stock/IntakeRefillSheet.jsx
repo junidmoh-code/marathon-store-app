@@ -36,12 +36,22 @@ export const RESTOCKS_ROOT = "settings/autosolve/intakeRestocks";
 const WATCH = 60;
 const HUB_NAME = { hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3", "marathon-pe": "Marathon PE", trophy: "Trophy", concrete: "Concrete", "marathon-pine": "Pine" };
 const SHOPS = [{ id: "marathon-pe", label: "Marathon", side: "Concrete" }, { id: "trophy", label: "Trophy", side: "Pine" }];
+const STEP_IDS = ["s1", "s2", "s3", "s4"];
+// S70 (Junid, 11 Dec 2026): every save asks "Marathon or Trophy?" first; a
+// sneaker then asks Hub 1 or Hub 2 after its shop steps, and Hub 3 follows.
+const HUBS = [{ id: "hub1", label: "Hub 1" }, { id: "hub2", label: "Hub 2" }];
+/** Does this sneaker wait for the Hub 1 / Hub 2 choice now (shop steps done)? */
+export function needsHubChoice(rec) {
+  if (rec?.flow !== "division" || rec?.kind !== "sneaker" || rec?.status !== "pending") return false;
+  if (rec.hubChoice && !rec.hubChoice.claiming) return false;
+  return sheetSteps(rec).filter((st) => st.id === "s1" || st.id === "s2").every((st) => stepDone(st));
+}
 const rank = (s) => { const n = Number.parseFloat(String(s).replace("_", ".")); return Number.isFinite(n) ? n : 999; };
 
 /** The steps still to show for a record: [{ id, loc, title, lines: [{key,size,qty,done}] }], empty steps dropped. */
 export function sheetSteps(rec) {
   const out = [];
-  for (const id of ["s1", "s2", "s3"]) {
+  for (const id of STEP_IDS) {
     const st = rec?.steps?.[id];
     if (!st) continue;
     const lines = Object.entries(st.lines || {})
@@ -85,7 +95,7 @@ export function putBackNotices(recs, { deviceId, uid, nowMs }) {
   const out = [];
   for (const [pid, rec] of Object.entries(recs || {})) {
     if (!rec || !isMine(rec, { deviceId, uid })) continue;
-    for (const id of ["s1", "s2", "s3"]) {
+    for (const id of STEP_IDS) {
       const st = rec.steps?.[id];
       if (!st) continue;
       for (const [key, l] of Object.entries(st.lines || {})) {
@@ -106,7 +116,7 @@ export function putBackNotices(recs, { deviceId, uid, nowMs }) {
 /** Is this record this device's, and still waiting? */
 export function mineAndPending(rec, { deviceId, uid }) {
   if (!rec || rec.left) return false;
-  const waiting = (rec.kind === "sneaker" && rec.status === "pending") || (rec.kind === "clothing" && (rec.status === "pending" || rec.status === "ask"));
+  const waiting = (rec.kind === "sneaker" && (rec.status === "pending" || (rec.status === "ask" && rec.flow === "division"))) || (rec.kind === "clothing" && (rec.status === "pending" || rec.status === "ask"));
   if (!waiting) return false;
   return isMine(rec, { deviceId, uid });
 }
@@ -149,7 +159,7 @@ export default function IntakeRefillSheet() {
   // closing on the server and never hides a newer one behind it.
   const pending = useMemo(() => Object.entries(allRecs)
     .filter(([, r]) => mineAndPending(r, { deviceId, uid }))
-    .filter(([, r]) => r.status === "ask" || sheetSteps(r).some((st) => !stepDone(st)))
+    .filter(([, r]) => r.status === "ask" || needsHubChoice(r) || sheetSteps(r).some((st) => !stepDone(st)))
     .sort(newestFirst), [allRecs, deviceId, uid]);
   const putBack = putBackNotices(allRecs, { deviceId, uid, nowMs: serverNowMs() }).find((n) => !acked[`${n.pid}/${n.ack}`]) || null;
   const ackPutBack = async (n) => {
@@ -173,8 +183,9 @@ export default function IntakeRefillSheet() {
   if (!pending.length) return null;
   const [pid, rec] = pending[0];
   const steps = sheetSteps(rec);
-  const current = rec.status === "ask" ? null : steps.find((st) => !stepDone(st)) || null;
-  if (rec.status !== "ask" && !current) return null;   // the server closes the record a moment later
+  const askHub = rec.status !== "ask" && needsHubChoice(rec);
+  const current = rec.status === "ask" || askHub ? null : steps.find((st) => !stepDone(st)) || null;
+  if (rec.status !== "ask" && !askHub && !current) return null;   // the server closes the record a moment later
 
   // CLOTHING WITH NO CERTAIN PATTERN: "Which store does this product belong
   // to?" — Marathon or Trophy, a second tap to confirm (Junid 22:29 §4), so a
@@ -185,6 +196,20 @@ export default function IntakeRefillSheet() {
     setBusy(shop); setErr(null);
     try {
       await httpsCallable(functions, "intakeAutoSolveChoose", { timeout: 30000 })({ pid, shop });
+      setArmed(null);
+    } catch (e) {
+      setErr(e?.message || "Couldn't save — tap again.");
+      if (/permission-denied|failed-precondition|not-found/.test(String(e?.code || ""))) setStuck(true);
+    }
+    setBusy(null);
+  };
+
+  const chooseHub = async (hub) => {
+    if (busy) return;
+    if (armed !== hub) { setArmed(hub); return; }
+    setBusy(hub); setErr(null);
+    try {
+      await httpsCallable(functions, "intakeAutoSolveChoose", { timeout: 30000 })({ pid, hub });
       setArmed(null);
     } catch (e) {
       setErr(e?.message || "Couldn't save — tap again.");
@@ -232,7 +257,7 @@ export default function IntakeRefillSheet() {
     return shell(
       <div style={{ padding: "16px 18px", flex: 1, overflowY: "auto" }}>
         <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{rec.name}</div>
-        <div data-step-title style={{ fontSize: 28, lineHeight: 1.15, marginTop: 4 }}>Which store does this product belong to?</div>
+        <div data-step-title style={{ fontSize: 28, lineHeight: 1.15, marginTop: 4 }}>{rec.flow === "division" ? "Marathon or Trophy?" : "Which store does this product belong to?"}</div>
         <div style={{ fontSize: 13, color: "rgba(255,255,255,.6)", marginTop: 6 }}>Not sure? Screenshot this and ask Junid, then tap the answer.</div>
         <div style={{ display: "flex", gap: 12, marginTop: 18 }}>
           {SHOPS.map((sh) => {
@@ -242,6 +267,29 @@ export default function IntakeRefillSheet() {
                 style={{ flex: 1, minHeight: 120, borderRadius: 18, border: on ? "3px solid #fff" : "2px solid rgba(255,255,255,.15)", background: on ? (sh.id === "trophy" ? "#a855f7" : "#3b82f6") : "rgba(255,255,255,.07)", color: "#fff", fontSize: 24, fontWeight: 900 }}>
                 {busy === sh.id ? "…" : on ? `Tap again: ${sh.label}` : sh.label}
                 <div style={{ fontSize: 13, fontWeight: 700, opacity: 0.8, marginTop: 6 }}>then {sh.side}</div>
+              </button>
+            );
+          })}
+        </div>
+        {err ? <div style={{ color: "#ff6b6b", fontSize: 14, margin: "10px 4px" }}>{err}</div> : null}
+        {leaveButton}
+      </div>,
+    );
+  }
+
+  if (askHub) {
+    return shell(
+      <div style={{ padding: "16px 18px", flex: 1, overflowY: "auto" }}>
+        <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{rec.name}</div>
+        <div data-step-title style={{ fontSize: 28, lineHeight: 1.15, marginTop: 4 }}>Hub 1 or Hub 2?</div>
+        <div style={{ fontSize: 13, color: "rgba(255,255,255,.6)", marginTop: 6 }}>Choose the hub for this sneaker. Hub 3 comes after.</div>
+        <div style={{ display: "flex", gap: 12, marginTop: 18 }}>
+          {HUBS.map((h) => {
+            const on = armed === h.id;
+            return (
+              <button key={h.id} data-hub={h.id} disabled={!!busy} onClick={() => chooseHub(h.id)}
+                style={{ flex: 1, minHeight: 120, borderRadius: 18, border: on ? "3px solid #fff" : "2px solid rgba(255,255,255,.15)", background: on ? "#3ddc84" : "rgba(255,255,255,.07)", color: on ? "#04140a" : "#fff", fontSize: 24, fontWeight: 900 }}>
+                {busy === h.id ? "…" : on ? `Tap again: ${h.label}` : h.label}
               </button>
             );
           })}
@@ -266,7 +314,7 @@ export default function IntakeRefillSheet() {
         </div>
         <div style={{ padding: "14px 18px 6px" }}>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{rec.name}</div>
-          <div data-step-title style={{ fontSize: 30, lineHeight: 1.1, marginTop: 4, color: stepNo === 2 ? "#ffb020" : stepNo === 3 ? "#60a5fa" : "#3ddc84" }}>{current.title}</div>
+          <div data-step-title style={{ fontSize: 30, lineHeight: 1.1, marginTop: 4, color: stepNo === 2 ? "#ffb020" : stepNo === 3 ? "#60a5fa" : stepNo === 4 ? "#f472b6" : "#3ddc84" }}>{current.title}</div>
           <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 6 }}>{rec.reason} · {units} {unitWord} · take each size there now, then confirm it</div>
         </div>
         <div style={{ flex: 1, overflowY: "auto", padding: "6px 14px 14px" }}>
