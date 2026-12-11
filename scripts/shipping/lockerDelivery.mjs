@@ -331,7 +331,7 @@ export async function planLockerDelivery({ order, key = "<orderKey>", cfg, clien
   const chosenId = str(order?.shipping?.lockerChoice?.id);
   let lockers;
   // A locker a person named may be a little beyond the automatic limit: searched out to 50 km.
-  try { lockers = await nearestLockers(client, at, size, { maxKm: chosenId ? Math.max(limit, 50) : limit }); }
+  try { lockers = await nearestLockers(client, at, size, { maxKm: chosenId ? Math.max(limit, 50) : limit, want: chosenId || null }); }
   catch (err) { return { ok: false, transient: true, parcel, reason: `the locker list could not be read (${str(err?.message || err).slice(0, 200)})` }; }
   let candidates;
   if (chosenId) {

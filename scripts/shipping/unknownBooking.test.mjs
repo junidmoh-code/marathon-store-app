@@ -317,6 +317,19 @@ describe("placing the customer (#2181: a Limpopo customer was placed in Cape Tow
     expect(list.map((l) => l.id)).toEqual(["CG249"]);
     expect(asked[1]).toMatchObject({ max_distance: 30 });
   });
+
+  it("nearestLockers asks out to the limit when the locker a person chose is not in Courier Guy's own answer (#2894-EX)", async () => {
+    const NEAR = { ...GIYANI, pickup_point_id: "CG1" };
+    const asked = [];
+    const client = { getPickupPoints: async (q) => { asked.push(q); return { pickup_points: q.max_distance ? [NEAR, GIYANI] : [NEAR] }; } };
+    expect((await nearestLockers(client, AT, "L", { maxKm: 50, want: "CG249" })).map((l) => l.id)).toContain("CG249");
+    expect(asked[1]).toMatchObject({ max_distance: 50 });
+    // already in the first answer, or no locker chosen: one call, as before
+    asked.length = 0;
+    await nearestLockers(client, AT, "L", { maxKm: 50, want: "CG1" });
+    await nearestLockers(client, AT, "L", { maxKm: 50 });
+    expect(asked.length).toBe(2);
+  });
 });
 
 describe("the unknown wait", () => {
