@@ -493,3 +493,51 @@ test("S68 sneaker, 3 pairs: all 3 go out, split between Marathon's hub and Hub 3
   assert.equal(rec.status, "done");
   assert.equal(readAt(db.state.root, "refill_requests") ?? null, null);
 });
+
+// ── S69 (Opus review of #1178) ──────────────────────────────────────────────
+test("S69 an old pop-up's HELD shop sizes (done qty, no request, no move) are moved when the step finishes", async () => {
+  const p = tee({ brand: "Zara" });
+  const db = clothingWorld({ products: { c9: p }, stock: { central: { c9: cells({ S: 4, M: 4, L: 4, XL: 4, XXL: 4 }) } } });
+  await ia.decideIntake({ db, pid: "c9", product: p, nowMs: NOW });
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "c9", shop: "trophy" }, nowMs: NOW });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/c9");
+  const keys = Object.keys(rec.steps.s1.lines);
+  // The OLD code held the first sizes' confirms: done {qty} with no request.
+  for (const k of keys.slice(0, -1)) await db.ref(`settings/autosolve/intake/c9/done/trophy/${k}`).set({ qty: rec.steps.s1.lines[k].qty, at: NOW, by: "u1" });
+  // The last size is tapped after the deploy.
+  await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c9", step: "s1", key: keys.at(-1) }, nowMs: NOW + 1000 });
+  assert.equal(held(db, "trophy", "c9"), 10);   // every confirmed size moved, not only the last
+  for (const k of keys) assert.equal(readAt(db.state.root, `settings/autosolve/intake/c9/done/trophy/${k}`).movementId, `intake_c9_trophy_${k}`);
+  assert.equal(readAt(db.state.root, "settings/autosolve/intake/c9/batch/trophy").heldMoved, 8);
+  noRequests(db);
+});
+
+test("S69 a tap that died after Central's leg resumes with its PLANNED qty — no units lost", async () => {
+  const p = tee({ brand: "Zara" });
+  const db = clothingWorld({ products: { c8: p }, stock: { central: { c8: cells({ S: 4, M: 4, L: 4, XL: 4, XXL: 4 }) } } });
+  await ia.decideIntake({ db, pid: "c8", product: p, nowMs: NOW });
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "c8", shop: "trophy" }, nowMs: NOW });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/c8");
+  const k = Object.keys(rec.steps.s1.lines)[0];
+  const mvId = `intake_c8_trophy_${k}`;
+  // State left by a crash: claim with plan 2, Central's leg applied and stamped (and a sale since took
+  // one more, so Central shows 1), Trophy not credited, no ledger row. Re-judged, only 1 would move.
+  await db.ref(`settings/autosolve/intake/c8/done/trophy/${k}`).set({ claiming: true, at: NOW - 120000, by: "u1", plan: { qty: 2 } });
+  await db.ref(`stock/central/c8/${k}`).set({ qty: 1, v: 2, mv: "sale1", relMv: mvId, relBefore: 4 });
+  const r = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c8", step: "s1", key: k }, nowMs: NOW });
+  assert.equal(r.qty, 2);
+  assert.equal(readAt(db.state.root, `stock/central/c8/${k}`).qty, 1);    // Central's leg not applied twice
+  assert.equal(readAt(db.state.root, `stock/trophy/c8/${k}`).qty, 2);     // Trophy gets the planned 2
+  assert.equal(readAt(db.state.root, `stock_movements/${mvId}`).qty, 2);
+});
+
+test("S69 the intake move writes the central_dispatch row a manual transfer writes", async () => {
+  const p = tee({ brand: "Zara", stockPrice: 150 });
+  const db = clothingWorld({ products: { c7: p }, stock: { central: { c7: cells({ S: 4, M: 4, L: 4, XL: 4, XXL: 4 }) } } });
+  await ia.decideIntake({ db, pid: "c7", product: p, nowMs: NOW });
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "c7", shop: "trophy" }, nowMs: NOW });
+  const k = Object.keys(readAt(db.state.root, "settings/autosolve/intake/c7").steps.s1.lines)[0];
+  await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c7", step: "s1", key: k }, nowMs: NOW });
+  const row = readAt(db.state.root, `central_dispatch/intake_c7_trophy_${k}`);
+  assert.equal(row.from, "central"); assert.equal(row.to, "trophy"); assert.equal(row.qty, 2); assert.equal(row.costValue, 300);
+});

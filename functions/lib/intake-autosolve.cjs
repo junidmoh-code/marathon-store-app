@@ -286,7 +286,26 @@ async function moveNow(db, { pid, size, key, qty, loc, uid, nowIso }) {
     const untouchedSeed = (c) => !!c && c.mv === "seed" && num(c.qty) === 0 && num(c.v) === 0;
     await db.ref(cellPath).transaction((raw) => { const cur = raw === null ? laid : raw; return untouchedSeed(cur) ? null : (raw === null ? null : undefined); }).catch(() => {});
   }
+  if (res.ok && !res.idempotent) await writeCentralDispatch(db, { pid, size, qty, loc, movementId, uid, nowIso }).catch((e) => console.warn("intake dispatch row failed", pid, e?.message));
   return res.ok ? { ok: true, qty, movementId } : { ok: false, reason: res.reason, available: res.available };
+}
+
+// S69 (Opus review): a manual transfer out of Central also writes one
+// append-only central_dispatch/{movementId} row (src/components/stock/
+// applyMovement.js centralDispatchOf — the record inter-company invoicing will
+// read). The server writer does not, so the intake move writes the same row
+// here, create-once, best effort: it never holds up or undoes the stock move.
+async function writeCentralDispatch(db, { pid, size, qty, loc, movementId, uid, nowIso }) {
+  const networkRegistry = require("./network-registry.cjs");
+  const { loadNetwork } = require("./network-load.cjs");
+  const network = await loadNetwork(db);
+  const dest = networkRegistry.locationOf(network, loc);
+  if (!dest || dest.type === "central") return;
+  const c = await val(db, `products/${pid}/stockPrice`);
+  const unitCost = typeof c === "number" && Number.isFinite(c) && c > 0 ? c : null;
+  const row = { productId: pid, size: String(size), qty, unitCost, costValue: unitCost === null ? null : Math.round(unitCost * qty * 100) / 100,
+    from: CENTRAL, to: dest.id, section: dest.section ?? null, ts: nowIso, actor: uid || "system:intake", movementId };
+  await db.ref(`central_dispatch/${movementId}`).transaction((cur) => (cur == null ? row : undefined));
 }
 
 /** The whole plan for one sneaker. → { hub: [lines], hub3: [lines], mode }. */
@@ -390,7 +409,28 @@ async function raiseShopBatch({ db, pid, step, uid, nowMs }) {
     return cur.claiming && nowMs - num(cur.at) > CLAIM_STALE_MS ? { claiming: true, at: nowMs, by: uid } : undefined;
   });
   if (!won.committed) return false;
-  await ref.set({ at: nowMs, by: uid, requests: 0, moved: true });
+  // S69 (Opus review): a pop-up opened under the OLD code confirmed this shop
+  // step's sizes one by one but HELD them (done {qty} with no request) until
+  // the step was finished, when this function raised them all. Since S68 it
+  // raises nothing, so those held sizes would show "moved" and never move.
+  // Move each such size now — the staff confirmed carrying it — with the same
+  // fixed movement id a tap uses, capped by what Central holds.
+  const rec = await val(db, `${INTAKE}/${pid}`);
+  const nowIso = new Date(nowMs).toISOString();
+  let moved = 0;
+  for (const [key, line] of Object.entries(step.lines || {})) {
+    const d = rec?.done?.[step.loc]?.[key];
+    if (!d || d.claiming || !(num(d.qty) > 0) || d.movementId || d.requestId || d.none) continue;
+    // eslint-disable-next-line no-await-in-loop
+    const free = num(await val(db, `stock/${CENTRAL}/${pid}/${key}/qty`));
+    const landed = await val(db, `stock_movements/${intakeMovementId(pid, step.loc, key)}`);   // eslint-disable-line no-await-in-loop
+    const qty = landed ? num(landed.qty) : Math.min(num(d.qty), Math.max(free, 0));
+    const res = qty > 0 ? await moveNow(db, { pid, size: line.size, key, qty, loc: step.loc, uid, nowIso }) : { ok: false, reason: "insufficient_stock" };   // eslint-disable-line no-await-in-loop
+    const patch = res.ok ? { qty: res.qty, movementId: res.movementId } : { qty: 0, none: "nothing free at Central" };
+    await db.ref(`${INTAKE}/${pid}/done/${step.loc}/${key}`).update(patch);   // eslint-disable-line no-await-in-loop
+    if (res.ok) moved += res.qty;
+  }
+  await ref.set({ at: nowMs, by: uid, requests: 0, moved: true, ...(moved ? { heldMoved: moved } : {}) });
   return {};
 }
 
@@ -677,9 +717,18 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
   // by an instance that died mid-flight is taken over after a minute, so a
   // phone is never stuck behind a size nobody can confirm.
   const claimRef = db.ref(`${INTAKE}/${pid}/done/${loc}/${key}`);
+  // S69 (Opus review): the claim carries the PLANNED qty once it is known, so
+  // a tap that died between the writer's Central leg and its destination leg
+  // resumes with the same qty — never re-judged against Central's already
+  // reduced count (which would lose the units in between).
+  let priorPlan = null;
   const claim = await claimRef.transaction((cur) => {
-    if (!cur) return { claiming: true, at: nowMs, by: uid };
-    return cur.claiming && nowMs - num(cur.at) > CLAIM_STALE_MS ? { claiming: true, at: nowMs, by: uid } : undefined;
+    if (!cur) { priorPlan = null; return { claiming: true, at: nowMs, by: uid }; }
+    if (cur.claiming && nowMs - num(cur.at) > CLAIM_STALE_MS) {
+      priorPlan = isObj(cur.plan) ? cur.plan : null;
+      return { claiming: true, at: nowMs, by: uid, ...(priorPlan ? { plan: priorPlan } : {}) };
+    }
+    return undefined;
   });
   if (!claim.committed) {
     // Already confirmed (or mid-flight): finish any batch / close a failed
@@ -708,10 +757,16 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
     const onHand = Math.max(num((await val(db, `stock/${loc}/${pid}/${key}/qty`))), 0);
     // A move of this very size that already landed (a tap whose bookkeeping
     // failed) is what moved — never re-judged against the new on-hand.
-    const landed = await val(db, `stock_movements/${intakeMovementId(pid, loc, key)}`);
-    qty = landed ? num(landed.qty) : Math.max(Math.min(num(line.qty), want - onHand, free), 0);
+    const mvId = intakeMovementId(pid, loc, key);
+    const landed = await val(db, `stock_movements/${mvId}`);
+    // A half-applied move of this id (Central's cell carries its stamp) resumes
+    // with the qty planned for it.
+    const centralCell = central?.[key];
+    const halfApplied = !landed && priorPlan && num(priorPlan.qty) > 0 && !!centralCell && (centralCell.relMv === mvId || centralCell.lastRelMv === mvId);
+    qty = landed ? num(landed.qty) : halfApplied ? num(priorPlan.qty) : Math.max(Math.min(num(line.qty), want - onHand, free), 0);
     const nowIso = new Date(nowMs).toISOString();
     updates = {};
+    if (qty > 0 && !landed) await claimRef.update({ plan: { qty } });
     if (qty > 0) {
       const res = await moveNow(db, { pid, size: line.size, key, qty, loc, uid, nowIso });
       if (res.ok) { movementId = res.movementId; qty = res.qty; } else { none = res.reason === "insufficient_stock" ? "nothing free at Central" : `not moved (${res.reason})`; qty = 0; }
@@ -731,7 +786,12 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
     updates[`${INTAKE}/${pid}/done/${loc}/${key}`] = { qty, at: nowMs, by: uid, ...(movementId ? { movementId } : {}), ...(none ? { none } : {}) };
     await db.ref().update(updates);
   } catch (e) {
-    await claimRef.remove().catch(() => {});   // let the tap be retried (the move id makes a retry safe)
+    // Let the tap be retried at once (the move id makes a retry safe). A claim
+    // that already carries its plan is kept, marked stale, so the retry
+    // resumes with the planned qty (S69).
+    const cur = await val(db, `${INTAKE}/${pid}/done/${loc}/${key}`).catch(() => null);
+    if (cur?.claiming && isObj(cur.plan)) await claimRef.update({ at: 0 }).catch(() => {});
+    else await claimRef.remove().catch(() => {});
     throw e;
   }
   // Written. Finished? Close the record and write the History row — a failure
