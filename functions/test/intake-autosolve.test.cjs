@@ -212,3 +212,28 @@ test("confirm caps at the policy less what the destination already holds", async
   const r = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "q1", step: "s1", key: "6" }, nowMs: NOW, newId });
   assert.equal(r.qty, 1);
 });
+
+test("patterns: Junid's 60-day manual solves weigh above where stock sits", () => {
+  const ia = require("../lib/intake-autosolve.cjs");
+  const P = (brand) => ({ brand, category: "Footwear", productType: "sneaker", name: `${brand} runner`, sizes: ["8", "9"] });
+  const cellQ = (q) => ({ "8": { qty: q } });
+  const products = {}; const hub1 = {}; const hub2 = {};
+  // Nike: 5 at Hub 2, 1 old one still at Hub 1 → split on stock alone…
+  for (let i = 0; i < 5; i++) { products[`n${i}`] = P("Nike"); hub2[`n${i}`] = cellQ(1); }
+  products.nOld = P("Nike"); hub1.nOld = cellQ(1);
+  // …but Junid solved two Nikes to Hub 2 in the last 60 days → Hub 2, certain.
+  const manual = { n0: { hub1: 0, hub2: 1 }, n1: { hub1: 0, hub2: 1 } };
+  // Puma: 6 at Hub 1 on stock, Junid solved one to each hub → split.
+  for (let i = 0; i < 6; i++) { products[`p${i}`] = P("Puma"); hub1[`p${i}`] = cellQ(1); }
+  manual.p0 = { hub1: 1, hub2: 0 }; manual.p1 = { hub1: 0, hub2: 1 };
+  // Vans: no manual solves, 5 at Hub 1 → stock decides.
+  for (let i = 0; i < 5; i++) { products[`v${i}`] = P("Vans"); hub1[`v${i}`] = cellQ(1); }
+  const pt = ia.buildSneakerPatterns({ hubRows: { hub1, hub2 }, products, manual });
+  assert.equal(pt.nike.hub, "hub2"); assert.equal(pt.nike.by, "manual"); assert.equal(ia.qualifies(pt.nike), true); assert.equal(pt.nike.of, 5);
+  assert.equal(ia.qualifies(pt.puma), false);
+  assert.equal(pt.vans.by, "stock"); assert.equal(ia.qualifies(pt.vans), true);
+  // Without manual evidence Nike would be split.
+  const plain = ia.buildSneakerPatterns({ hubRows: { hub1, hub2 }, products });
+  assert.equal(ia.qualifies(plain.nike), false);
+  assert.match(ia.sneakerDecision({ product: P("Nike"), pattern: pt.nike }).reason, /Junid's solves/);
+});
