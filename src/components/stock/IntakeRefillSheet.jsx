@@ -57,6 +57,11 @@ const sizesDone = (st) => st.lines.every((l) => l.done && !l.done.claiming);
 const SHOP_BATCHED = new Set(["marathon-pe", "trophy"]);
 const needsBatch = (st) => st.kind === "clothing" && SHOP_BATCHED.has(st.loc) && st.lines.some((l) => (Number(l.done?.qty) || 0) > 0) && !(st.batch?.at && !st.batch.claiming);
 const stepDone = (st) => sizesDone(st) && !needsBatch(st);
+// S69 (Junid 11 Dec 12:30): the product JUST SAVED comes first. Oldest-first
+// put an earlier product's unfinished Hub 2 step in front of every new Save,
+// so staff never saw the pop-up for the product in their hands. Record keys
+// are the product ids (p + save time), so a later key is a later save.
+export const newestFirst = ([a], [b]) => (a < b ? 1 : a > b ? -1 : 0);
 /** Is this record this device's, and still waiting? */
 export function mineAndPending(rec, { deviceId, uid }) {
   if (!rec || rec.left) return false;
@@ -87,7 +92,7 @@ export default function IntakeRefillSheet() {
   const pending = useMemo(() => Object.entries(recs)
     .filter(([, r]) => mineAndPending(r, { deviceId, uid }))
     .filter(([, r]) => r.status === "ask" || sheetSteps(r).some((st) => !stepDone(st)))
-    .sort(([a], [b]) => (a < b ? -1 : 1)), [recs, deviceId, uid]);
+    .sort(newestFirst), [recs, deviceId, uid]);
   if (!pending.length) return null;
   const [pid, rec] = pending[0];
   const steps = sheetSteps(rec);
