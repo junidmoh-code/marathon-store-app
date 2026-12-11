@@ -701,12 +701,22 @@ async function chooseSneakerHub({ db, uid, isSuper = false, data, nowMs }) {
       "steps/s4": { loc: HUB3, title: "Take to Hub 3 now", lines: linesMap(lines.hub3) },
       reason: `${rec.reason || "Staff chose"} · ${hubName(hub)}`,
     };
+    // Only while the claim is still OURS (Opus review): a slow call whose claim
+    // another device took over after a minute never overwrites that plan.
+    const mine = (c) => !!c && c.claiming && c.by === uid && num(c.at) === nowMs;
+    const seenClaim = await val(db, `${INTAKE}/${pid}/hubChoice`);
+    const still = await ref.child("hubChoice").transaction((raw) => { const cur = raw === null ? seenClaim : raw; return mine(cur) ? { ...cur, writing: true } : (raw === null ? null : undefined); });
+    if (!still.committed || !mine(still.snapshot.val())) return { ok: true, already: true };
     await ref.update(upd);
     await db.ref(`${ROOT}/answers/sneakers/${pid}/hub`).set(hub).catch(() => {});
     await finishIntake({ db, pid, uid, nowMs }).catch((e) => console.warn("intake close after hub failed", pid, e?.message));
     return { ok: true, hub, hubUnits: lines.hub.reduce((t, l) => t + l.qty, 0), hub3Units: lines.hub3.reduce((t, l) => t + l.qty, 0) };
   } catch (e) {
-    await ref.child("hubChoice").remove().catch(() => {});
+    // Take back only our own claim — never a choice another device saved.
+    // Cold-null safe: the first callback may see null with the claim present.
+    const ownClaim = (c) => !!c && c.claiming && c.by === uid && num(c.at) === nowMs;
+    const seen = await val(db, `${INTAKE}/${pid}/hubChoice`).catch(() => null);
+    await ref.child("hubChoice").transaction((raw) => { const cur = raw === null ? seen : raw; return ownClaim(cur) ? null : (raw === null ? null : undefined); }).catch(() => {});
     throw e;
   }
 }

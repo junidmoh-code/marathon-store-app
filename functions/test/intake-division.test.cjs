@@ -134,3 +134,17 @@ test("planHubThenHub3: chosen hub first, Hub 3 from what is left", () => {
   const out = ia.planHubThenHub3({ product: { sizes: ["6", "7"] }, free: { 6: 4, 7: 1 }, hubRun: { 6: 3, 7: 3 }, hub3Run: { 6: 2, 7: 2 } });
   assert.deepEqual(out.hub.map((l) => l.qty), [3, 1]); assert.deepEqual(out.hub3.map((l) => l.qty), [1]);
 });
+
+test("a hub choice whose claim another device took over never overwrites that plan", async () => {
+  const p = shoe();
+  const db = world({ products: { pr: p }, stock: { central: { pr: cells({ 6: 10 }) } } });
+  await ia.decideIntake({ db, pid: "pr", product: p, nowMs: NOW });
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "pr", shop: "marathon-pe" }, nowMs: NOW });
+  await tapStep(db, "pr", "s1"); await tapStep(db, "pr", "s2");
+  const later = NOW + 10 * 3600e3;
+  await ia.chooseSneakerHub({ db, uid: "u1", data: { pid: "pr", hub: "hub2" }, nowMs: later });
+  assert.equal(rec(db, "pr").hub, "hub2");
+  const again = await ia.chooseSneakerHub({ db, uid: "u1", data: { pid: "pr", hub: "hub1" }, nowMs: later + 1 });
+  assert.equal(again.already, true); assert.equal(rec(db, "pr").hub, "hub2");
+  noRequests(db);
+});
