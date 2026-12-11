@@ -129,7 +129,7 @@ test("S68 confirm: each tap MOVES that size Central → Hub 1 on the spot, Hub 1
   const hist = readAt(db.state.root, `settings/missingProductsSolved/${fin.historyKey}`);
   assert.equal(hist.kind, "autosolve"); assert.match(hist.msg, /Timberland to Hub 1, 43 of 43\. Moved on the spot/); assert.equal(hist.blockPath, "settings/autosolve/blocked/sneakers/timberland");
   assert.equal((hist.requestIds || []).length, 0); assert.ok(hist.movementIds.includes("intake_p1_hub1_6"));
-  if (readAt(db.state.root, "refill_engine/seats/hub3/p1")) assert.ok(readAt(db.state.root, "stock/hub3/p1/6"));
+  for (const [k, c] of Object.entries(readAt(db.state.root, "stock/hub3/p1") || {})) assert.ok(c.qty > 0, `hub3 ${k} is an empty seed`);
   assert.equal(readAt(db.state.root, "refill_requests") ?? null, null);
 });
 
@@ -479,6 +479,8 @@ test("S68 sneaker, 100 pairs: Marathon's hub gets its policy, Hub 3 its policy, 
   assert.equal(by("central"), 100 - 17);
   assert.equal(rec.status, "done");
   assert.equal(readAt(db.state.root, "refill_requests") ?? null, null);
+  // Only real stock lands: no qty-0 seed at either hub for any size (a seed reads as "placed, 0 on hand").
+  for (const loc of ["hub1", "hub3"]) for (const [k, c] of Object.entries(readAt(db.state.root, `stock/${loc}/s100`) || {})) assert.ok(c.qty > 0, `${loc} ${k} is an empty seed`);
 });
 test("S68 sneaker, 3 pairs: all 3 go out, split between Marathon's hub and Hub 3, never above policy", async () => {
   const p = shoe({ brand: "Puma" });

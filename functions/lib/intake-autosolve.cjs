@@ -719,18 +719,14 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
       none = free <= 0 ? "nothing free at Central" : "already holds its policy";
     }
     if (qty > 0 && !clothing && loc === HUB3) {
-      // Hub 3's seat and its qty-0 seeds, exactly as the Missing Sneakers
-      // Solve's division leg writes them (seatDivisionSolve + seeds): the
-      // product is placed there, so its later refills follow sales.
+      // Hub 3's seat, as the Missing Sneakers Solve's division leg writes it
+      // (seatDivisionSolve): the product belongs to Hub 3's division, so the
+      // sizes moved here are refilled after they sell. No qty-0 seeds for the
+      // sizes NOT sent (S68, Sonnet review): an empty seed reads as "placed,
+      // 0 on hand" and the scan would raise a Source request for a product
+      // that was just added — exactly what Junid ruled out.
       const seat = await val(db, `${SEATS}/${HUB3}/${pid}`);
       if (!seat) updates[`${SEATS}/${HUB3}/${pid}`] = { via: "solve", at: nowIso, by: uid, solveId: `in_${pid}` };
-      const row = (await val(db, `stock/${HUB3}/${pid}`)) || {};
-      for (const s of realSizes(product)) {
-        const k = sizeKeyOf(s);
-        if (row[k] != null || k === key) continue;
-        updates[`stock/${HUB3}/${pid}/${k}`] = { qty: 0, v: 0, mv: "seed", lastType: "count", state: "live", updatedAt: nowIso, updatedBy: uid, trusted: true, trustedVia: "solve", trustedAt: nowIso };
-        updates[`${INTAKE}/${pid}/seeds/${HUB3}/${k}`] = true;   // for Undo: exactly the cells this wrote
-      }
     }
     updates[`${INTAKE}/${pid}/done/${loc}/${key}`] = { qty, at: nowMs, by: uid, ...(movementId ? { movementId } : {}), ...(none ? { none } : {}) };
     await db.ref().update(updates);
