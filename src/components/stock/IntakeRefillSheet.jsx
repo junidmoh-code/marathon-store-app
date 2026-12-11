@@ -117,8 +117,8 @@ export default function IntakeRefillSheet() {
   const [err, setErr] = useState(null);
   const [stuck, setStuck] = useState(false);
   const [armed, setArmed] = useState(null);     // the shop tapped once, waiting for its confirm tap
-  const [quiet, setQuiet] = useState(0);
-  const [acked, setAcked] = useState({});        // put-back notices OK'd on this screen (the record write may lag)        // taps answered "already" while the size stays open
+  const [quiet, setQuiet] = useState(0);        // taps answered "already" while the size stays open
+  const [acked, setAcked] = useState({});        // put-back notices OK'd on this screen (the record write may lag)
   const [uid, setUid] = useState(auth.currentUser?.uid || null);
   useEffect(() => auth.onAuthStateChanged((u) => setUid(u?.uid || null)), []);
   useEffect(() => {

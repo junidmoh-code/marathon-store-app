@@ -307,7 +307,7 @@ async function moveNow(db, { pid, size, key, qty, loc, uid, nowIso, round = 0 })
     // Only the server's own value is stamped: a cold-null first callback
     // answers null (a no-op guess the server re-runs with the real cell), so a
     // cell a merge removed meanwhile is never written back (CodeRabbit, S68).
-    const ours = (c) => !!c && c.trusted !== true && c.mv === movementId && num(c.qty) === num(pre.qty) + num(qty);
+    const ours = (c) => !!c && c.trusted !== true && c.mv === movementId && num(c.qty) === Math.max(num(pre.qty), 0) + num(qty);   // a negative base is cleared by the writer (clampsNegativeBase)
     await db.ref(cellPath).transaction((raw) => {
       if (raw === null) return null;
       return ours(raw) ? { ...raw, trusted: true, trustedVia: "solve", trustedAt: nowIso } : undefined;
