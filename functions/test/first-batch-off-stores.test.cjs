@@ -77,43 +77,22 @@ test("a central-fed entry for a switched-off shop does not reopen Central → sh
   assert.equal(db.state.root.refill_requests.r1.cancelReason, PATH_OFF_REASON);
 });
 
-// ─── S66 (Junid 10 Dec 2026 22:29): new stock at intake goes to the shop first ──
+// ─── S68 (Junid 11 Dec 2026): the S66 intake exception is gone ──────────────
+// New stock moves on the spot at intake and never comes through as a request;
+// a row that still claims to be an intake row gets the 5 Dec rule like any other.
 const intakeRow = (store, over = {}) => shopRow(store, {
   createdFrom: { firstBatch: true, solveId: "in_p1", source: "central", store, hub: "hub2", via: "missing_products_solve", intake: true },
   ...over,
 });
-const intakeWorld = (rr, markId, mark = { pid: "p1", loc: rr.requestingLocation }) => {
-  const db = world(rr, { "marathon-pe": true, trophy: true });
-  // a staff-forgeable /settings record alone proves nothing
-  db.state.root.settings = { autosolve: { intake: { p1: { done: { [rr.requestingLocation]: { M: { qty: 2, requestId: "r1" } } } } } } };
-  if (markId) db.state.root.refill_engine = { ...(db.state.root.refill_engine || {}), autosolve: { intakeRows: { [markId]: mark } } };
-  return db;
-};
 for (const store of ["marathon-pe", "trophy"]) {
-  test(`${store} switched off: the intake auto-solve's own row is NOT withdrawn (shop first, straight from Central)`, async () => {
-    const db = intakeWorld(intakeRow(store), "r1");
+  test(`${store} switched off: an intake-tagged row is withdrawn like every first batch, even with the old S66 server marker`, async () => {
+    const db = world(intakeRow(store), { "marathon-pe": true, trophy: true });
+    db.state.root.refill_engine = { ...(db.state.root.refill_engine || {}), autosolve: { intakeRows: { r1: { pid: "p1", loc: store } } } };
     const res = await processFirstBatchRequest({ db, requestId: "r1", nowIso: T1 });
-    assert.notEqual(res.withdrawn, true);
-    assert.equal(db.state.root.refill_requests.r1.status, "open");
-    assert.notEqual(db.state.root.refill_requests.r1.cancelReason, PATH_OFF_REASON);
+    assert.equal(res.withdrawn, true);
+    assert.equal(db.state.root.refill_requests.r1.cancelReason, PATH_OFF_REASON);
   });
 }
-test("a row CLAIMING to be intake, with a forged /settings record but no server marker, is still withdrawn", async () => {
-  const db = intakeWorld(intakeRow("trophy"), null);
-  const res = await processFirstBatchRequest({ db, requestId: "r1", nowIso: T1 });
-  assert.equal(res.withdrawn, true);
-  assert.equal(db.state.root.refill_requests.r1.cancelReason, PATH_OFF_REASON);
-});
-test("an intake row with the wrong solveId is still withdrawn", async () => {
-  const db = intakeWorld(intakeRow("trophy", { createdFrom: { firstBatch: true, solveId: "fb_p1_1", source: "central", store: "trophy", hub: "hub2", intake: true } }), "r1");
-  const res = await processFirstBatchRequest({ db, requestId: "r1", nowIso: T1 });
-  assert.equal(res.withdrawn, true);
-});
-test("a server marker for another shop does not let the row through", async () => {
-  const db = intakeWorld(intakeRow("trophy"), "r1", { pid: "p1", loc: "marathon-pe" });
-  const res = await processFirstBatchRequest({ db, requestId: "r1", nowIso: T1 });
-  assert.equal(res.withdrawn, true);
-});
 
 // ─── S66 corrections (Junid 11 Dec 2026 07:19 §1): Hub 2 gets up to ITS OWN policy ──
 // After the shop and the Concrete side, Hub 2 takes what is left only up to
@@ -121,11 +100,12 @@ test("a server marker for another shop does not let the row through", async () =
 const capWorld = ({ centralAfterShop, concreteOpen }) => {
   const rr = intakeRow("marathon-pe", { qty: 10, status: "fulfilled", resolvedAt: T1 });
   const db = makeFakeDb({
-    config: { refillEngine: { ...CONFIG, routes: { ...CONFIG.routes, concrete: "central" }, defaultRunByStore: { ...CONFIG.defaultRunByStore, hub2: { M: 10 } }, [FIRST_BATCH_OFF_KEY]: { "marathon-pe": true, trophy: true } } },
+    // S68: Marathon PE ON for first batches here — the Hub 2 cap is what is tested, not the 5 Dec switch.
+    config: { refillEngine: { ...CONFIG, routes: { ...CONFIG.routes, concrete: "central" }, defaultRunByStore: { ...CONFIG.defaultRunByStore, hub2: { M: 10 } } } },
     products: { p1: { id: "p1", name: "Tee", productType: "clothing", category: "Clothing", subcategory: "T-Shirts", categoryKey: "t-shirts", sizes: ["M"] } },
     stock: { central: { p1: { M: cell(centralAfterShop) } }, "marathon-pe": { p1: { M: cell(10) } }, concrete: { p1: { M: seed() } } },
     refill_requests: { r1: rr, rc: { productId: "p1", size: "M", qty: concreteOpen, requestingLocation: "concrete", status: "open", createdAt: "2026-12-05T12:00:00.000Z" } },
-    refill_engine: { autosolve: { intakeRows: { r1: { pid: "p1", loc: "marathon-pe" } } }, open: { concrete: { p1: { M: { refillId: "rc", qty: concreteOpen, source: "central", runId: "fb_x" } } } } },
+    refill_engine: { open: { concrete: { p1: { M: { refillId: "rc", qty: concreteOpen, source: "central", runId: "fb_x" } } } } },
   });
   return db;
 };
