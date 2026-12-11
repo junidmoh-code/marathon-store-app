@@ -502,6 +502,20 @@ test("POSTING BRAIN: the card reads brain/view and writes only brain/control (Pa
   await assert.rejects(_internals.brainSlot(db, { day: "2026-12-01", i: 8, at: "10:00" }, "junid", 3), /Slot 0–7/);
 });
 
+test("Done approving - post now: records the press and lifts a pause (Junid, 11 Dec 2026)", async () => {
+  const db = seed();
+  await db.ref(`${core.ROOT}/brain/view`).set({ posted: 0, days: {} });
+  await _internals.brainPause(db, true, "junid", 1);
+  const r = await _internals.brainPostNow(db, "junid", 5000);
+  assert.deepEqual(r, { ok: true, postNowAt: 5000 });
+  const c = (await db.ref(`${core.ROOT}/brain/control`).once("value")).val();
+  assert.deepEqual(c.postNow, { at: 5000, by: "junid" });
+  assert.equal(c.paused, false);
+  const v = await _internals.brainView(db);
+  assert.equal(v.postNowAt, 5000);
+  assert.equal(v.paused, false);
+});
+
 test("CAPTION (Junid 20 Nov): two lines, every in-stock size, never a range", () => {
   const cap = require("../blackFriday/caption.cjs");
   assert.equal(core.captionPreview(750, [{ sizes: "6-11" }]), "R750\nAvailable sizes: 6, 7, 8, 9, 10, 11");
