@@ -285,8 +285,10 @@ async function claimShopLock({ db, rr, requestId, pid, sizeKey, store, runId, no
 async function isIntakeShopRow(db, requestId, rr) {
   const cf = rr && rr.createdFrom;
   if (!cf || cf.intake !== true || cf.solveId !== `in_${rr.productId}`) return false;
-  const done = (await db.ref(`settings/autosolve/intake/${rr.productId}/done/${rr.requestingLocation}`).once("value")).val() || {};
-  return Object.values(done).some((d) => !!d && d.requestId === requestId);
+  // Written by intake-autosolve.cjs raiseShopBatch in the same update as the
+  // row, under refill_engine (client-unwritable) — a staff account cannot forge it.
+  const mark = (await db.ref(`refill_engine/autosolve/intakeRows/${requestId}`).once("value")).val();
+  return !!mark && mark.pid === rr.productId && mark.loc === rr.requestingLocation;
 }
 
 async function processFirstBatchRequest({ db, requestId, nowIso, pathEnabled = FIRST_BATCH_PATH_ENABLED }) {
@@ -329,9 +331,9 @@ async function processFirstBatchRequest({ db, requestId, nowIso, pathEnabled = F
   // S66 (Junid 10 Dec 2026 22:29, "shops first, Hub 2 last" for NEW STOCK AT
   // INTAKE): a row the intake auto-solve raised for a product just saved at
   // Central goes straight to Marathon PE / Trophy even while the shop is
-  // switched off for every other first batch. Proved by the server-written
-  // intake record (settings/autosolve/intake/{pid}/done/{store}/{size}
-  // .requestId === this row), never by the row's own fields alone.
+  // switched off for every other first batch. Proved by the server-only marker
+  // refill_engine/autosolve/intakeRows/{requestId}, never by the row's own
+  // fields or by /settings (staff-writable).
   if (shopOff && !(await isIntakeShopRow(db, requestId, rr))) pathEnabled = false;
   // ── CENTRAL-FED CLOTHING (lib/central-fed.cjs, owner 8 Oct 2026) ──────────
   // A store that keeps its clothing in the shop (Concrete) gets its first

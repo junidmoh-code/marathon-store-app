@@ -182,8 +182,12 @@ test("clothing ask → two-tap answer → plan; confirm writes the first-batch s
   const seed = readAt(db.state.root, "stock/hub2/c4/M");
   assert.ok(seed); assert.equal(seed.updatedAt, rq.createdAt); assert.ok(readAt(db.state.root, "stock/trophy/c4/S"));
   // The real first-batch trigger keeps EVERY size's row (none withdrawn as "Hub 2 present").
+  // …even with Trophy switched off for first batches (S27, 5 Dec): the
+  // intake rows carry the server-only marker and go straight to the shop.
+  for (const k of keys) assert.deepEqual(readAt(db.state.root, `refill_engine/autosolve/intakeRows/${done[k].requestId}`).loc, "trophy");
+  db.state.root.config.refillEngine.firstBatchOffStores = { trophy: true, "marathon-pe": true };
   const { processFirstBatchRequest } = require("../lib/first-batch.cjs");
-  for (const k of keys) await processFirstBatchRequest({ db, requestId: done[k].requestId, nowIso: rq.createdAt, pathEnabled: true });
+  for (const k of keys) await processFirstBatchRequest({ db, requestId: done[k].requestId, nowIso: rq.createdAt });
   for (const k of keys) assert.equal(readAt(db.state.root, `refill_requests/${done[k].requestId}`).status, "open", `size ${k} withdrawn`);
   const k2 = Object.keys(rec.steps.s2.lines)[0];
   const r2 = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c4", step: "s2", key: k2 }, nowMs: NOW, newId });
@@ -232,6 +236,12 @@ test("patterns: Junid's 60-day manual solves weigh above where stock sits", () =
   assert.equal(pt.nike.hub, "hub2"); assert.equal(pt.nike.by, "manual"); assert.equal(ia.qualifies(pt.nike), true); assert.equal(pt.nike.of, 5);
   assert.equal(ia.qualifies(pt.puma), false);
   assert.equal(pt.vans.by, "stock"); assert.equal(ia.qualifies(pt.vans), true);
+  // 1 solve to Hub 1 never beats 100 Adidas at Hub 2 (architect review).
+  const p2 = {}; const h1 = {}; const h2 = {};
+  for (let i = 0; i < 4; i++) { p2[`a1${i}`] = P("Adidas"); h1[`a1${i}`] = cellQ(1); }
+  for (let i = 0; i < 100; i++) { p2[`a2${i}`] = P("Adidas"); h2[`a2${i}`] = cellQ(1); }
+  const few = ia.buildSneakerPatterns({ hubRows: { hub1: h1, hub2: h2 }, products: p2, manual: { a10: { hub1: 1, hub2: 0 } } });
+  assert.equal(ia.qualifies(few.adidas), false);
   // Without manual evidence Nike would be split.
   const plain = ia.buildSneakerPatterns({ hubRows: { hub1, hub2 }, products });
   assert.equal(ia.qualifies(plain.nike), false);

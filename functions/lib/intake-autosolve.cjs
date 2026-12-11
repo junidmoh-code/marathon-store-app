@@ -37,6 +37,7 @@ const PATTERNS = `${ROOT}/patterns`;
 const BLOCKED = `${ROOT}/blocked`;
 const SOLVED_ROOT = "settings/missingProductsSolved";
 const ALTERNATE = "refill_engine/autosolve/alternate";   // server-only
+const INTAKE_ROWS = "refill_engine/autosolve/intakeRows";   // server-only: {requestId: {pid, loc, at}}
 const SEATS = "refill_engine/seats";
 const CENTRAL = "central";
 const HUB3 = "hub3";
@@ -294,6 +295,9 @@ async function raiseShopBatch({ db, pid, rec, step, product, uid, nowMs, newId }
         earlyRelease: { at: nowIso, by: uid, reason: INSTANT_REASON },
       };
       updates[`${INTAKE}/${pid}/done/${loc}/${k}/requestId`] = id;
+      // The proof first-batch.cjs reads to let this row past a shop switched
+      // off for first batches: client-unwritable (refill_engine .write false).
+      updates[`${INTAKE_ROWS}/${id}`] = { pid, loc, at: nowMs };
     }
     updates[`${INTAKE}/${pid}/batch/${loc}`] = { at: nowMs, by: uid, requests: Object.keys(ids).length };
     await db.ref().update(updates);
@@ -771,10 +775,16 @@ function buildSneakerPatterns({ hubRows, products, manual = {} }) {
     }
     if (o.m1 > 0 || o.m2 > 0) {
       const hub = o.m1 > 0 ? "hub1" : "hub2";
-      const own = hub === "hub1" ? "1" : "2";
-      // His hub, every product of the brand that is there or that he solved there.
-      const n = o.items.filter((it) => it[`m${own}`] || it[`at${own}`]).length;
-      out[bk] = { ...base, hub, n, of: n, by: "manual" };
+      const own = hub === "hub1" ? "1" : "2", other = own === "1" ? "2" : "1";
+      const mine = o.items.filter((it) => it[`m${own}`] || it[`at${own}`]).length;
+      // Products of the brand sitting ONLY at the other hub, that he did not solve there.
+      const contrary = o.items.filter((it) => !it[`m${own}`] && !it[`at${own}`] && it[`at${other}`]).length;
+      const manualN = own === "1" ? o.m1 : o.m2;
+      // His recent solves outweigh older placements only when they are at least
+      // as many: 2 solves to Hub 2 beat 1 old pair at Hub 1; 1 solve never beats 100.
+      out[bk] = contrary <= manualN
+        ? { ...base, hub, n: mine, of: mine, overridden: contrary, by: "manual" }
+        : { ...base, hub, n: mine, of: mine + contrary, by: "manual" };
       continue;
     }
     if (!stockOf) continue;
@@ -895,7 +905,7 @@ async function refreshClothingPatterns({ db, nowMs }) {
 }
 
 module.exports = {
-  ROOT, INTAKE, PATTERNS, BLOCKED, ALTERNATE, MIN_PATTERN, FRESH_MS, INSTANT_REASON,
+  ROOT, INTAKE, PATTERNS, BLOCKED, ALTERNATE, INTAKE_ROWS, MIN_PATTERN, FRESH_MS, INSTANT_REASON,
   sizeKeyOf, brandKeyOf, isKidsSneaker, realSizes, isSneaker,
   sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, raiseShopBatch, finishIntake,
   clothingWantsForTest: (a) => clothingWants(a),

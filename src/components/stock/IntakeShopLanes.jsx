@@ -7,7 +7,7 @@
 // need a place on Central's pick list, so this strip shows them above the
 // tabs — and ONLY while one is open. No tab comes back; with no intake row
 // open nothing renders at all. Each lane is the ordinary RefillQueue for that
-// shop (same Fulfil / Out of Stock), limited to the intake rows.
+// shop (same Fulfil / Out of Stock), limited to the intake rows by RefillQueue requestFilter.
 import { useMemo } from "react";
 import RefillQueue from "./RefillQueue";
 import { useRefillRequests } from "./useStock";
@@ -41,7 +41,7 @@ export default function IntakeShopLanes({ products, fulfilCtx }) {
             <div style={{ fontWeight: 600, fontSize: 12, color: "rgba(255,255,255,.6)" }}>Just saved at Central — send straight to the shop, not via Hub 2.</div>
           </div>
           <RefillQueue products={products} dest={l.loc} listKey="intake" fulfilCtx={fulfilCtx}
-            lineFilter={null} />
+            requestFilter={isIntakeShopRow} />
         </div>
       ))}
     </div>

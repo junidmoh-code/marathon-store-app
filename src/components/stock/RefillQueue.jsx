@@ -393,7 +393,9 @@ const transferCovered = (r) => transferCoveredQty(r);
 export default function RefillQueue({ products = [], dest = "hub2", lineFilter = null,
                                       saleRows = [], completedSale = [],
                                       onSaleResponse = null, onSaleProgress = null, onSaleUndo = null,
-                                      fulfilCtx = null, listKey = null }) {
+                                      fulfilCtx = null, listKey = null,
+                                      // S66: an extra row predicate (IntakeShopLanes lists intake rows only). null → unchanged.
+                                      requestFilter = null }) {
   const DEST_LOC = dest;
   const destLabel = HUB_LABEL[dest] || nameOf(dest);
   const { permRecord, isSuperAdmin } = usePermissions();
@@ -456,6 +458,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
     // transit COVERS the request (functions/lib/manual-transfer-clear.cjs) —
     // it stays open for the engine, but what is covered is not Source's work.
     mine = mine.filter((r) => transferCovered(r) < (Number(r.qty) || 1));
+    if (requestFilter) mine = mine.filter(requestFilter);
     if (lineFilter) mine = mine.filter((r) => lineFilter(byId.get(r.productId), r.size));
     return mine.map((r) => {
       const p = byId.get(r.productId);
@@ -478,7 +481,7 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
         // record for the engine; nothing here renders it.
       };
     });
-  }, [allRequests, DEST_LOC, lineFilter, byId]);
+  }, [allRequests, DEST_LOC, lineFilter, requestFilter, byId]);
 
   // SALE ROWS NEVER ASK PAST JUNID'S POLICY (saleRowPolicyCap.js — the 23 Oct
   // ×3 incident). A footwear cell's sale rows may together ask only for
