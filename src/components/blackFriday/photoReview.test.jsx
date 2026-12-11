@@ -208,7 +208,7 @@ describe("zoom in the opened photo", () => {
   });
 
   it("the maths: pan stays inside the picture, one finger does not pan at 1x", () => {
-    expect(clampZoom({ k: 9, x: 999, y: -999 }, 400, 800)).toEqual({ k: 4, x: 600, y: -1200 });
+    expect(clampZoom({ k: 9, x: 999, y: -2000 }, 400, 800)).toEqual({ k: 4, x: 600, y: -1200 });
     expect(clampZoom({ k: 1, x: 50, y: 50 }, 400, 800)).toEqual({ k: 1, x: 0, y: 0 });
     expect(zoomAbout({ k: 1, x: 0, y: 0 }, 2, 100, 0, 400, 800)).toEqual({ k: 2, x: -100, y: 0 });
   });
