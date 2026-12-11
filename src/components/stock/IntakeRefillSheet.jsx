@@ -16,6 +16,12 @@
 // Trophy, a second tap to confirm — then the shop's refill and the Concrete
 // side's (Pine follows Trophy, Concrete follows Marathon), size by size.
 //
+// S68 (Junid, 11 Dec 2026): ON THE SPOT. Each Confirm is that size physically
+// taken there now — the server MOVES it Central → the step's place at the tap
+// (a stock transfer), and never raises a refill request: a new product never
+// sits in Source. Clothing has a step 3 when Central has units left over: Hub
+// 2 takes them up to its policy, confirmed the same way by whoever carries them.
+//
 // READS: the newest 60 intake records by key (pids are "p" + server ms, so
 // key order is time order) — never the whole node — filtered to this device.
 import { useEffect, useMemo, useState } from "react";
@@ -34,7 +40,7 @@ const rank = (s) => { const n = Number.parseFloat(String(s).replace("_", ".")); 
 /** The steps still to show for a record: [{ id, loc, title, lines: [{key,size,qty,done}] }], empty steps dropped. */
 export function sheetSteps(rec) {
   const out = [];
-  for (const id of ["s1", "s2"]) {
+  for (const id of ["s1", "s2", "s3"]) {
     const st = rec?.steps?.[id];
     if (!st) continue;
     const lines = Object.entries(st.lines || {})
@@ -178,8 +184,8 @@ export default function IntakeRefillSheet() {
         </div>
         <div style={{ padding: "14px 18px 6px" }}>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{rec.name}</div>
-          <div data-step-title style={{ fontSize: 30, lineHeight: 1.1, marginTop: 4, color: stepNo === 2 ? "#ffb020" : "#3ddc84" }}>{current.title}</div>
-          <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 6 }}>{rec.reason} · {units} {unitWord} · confirm each size</div>
+          <div data-step-title style={{ fontSize: 30, lineHeight: 1.1, marginTop: 4, color: stepNo === 2 ? "#ffb020" : stepNo === 3 ? "#60a5fa" : "#3ddc84" }}>{current.title}</div>
+          <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 6 }}>{rec.reason} · {units} {unitWord} · take each size there now, then confirm it</div>
         </div>
         <div style={{ flex: 1, overflowY: "auto", padding: "6px 14px 14px" }}>
           {current.lines.map((l) => {
@@ -192,7 +198,7 @@ export default function IntakeRefillSheet() {
                   <div style={{ fontSize: 30 }}>{l.size}</div>
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>REQUEST</div>
+                  <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>{ok ? "MOVED" : "TAKE NOW"}</div>
                   <div style={{ fontSize: 30 }}>× {sent}</div>
                   {ok && l.done.none ? <div style={{ fontSize: 12, color: "#ffb020" }}>{l.done.none}</div> : null}
                 </div>
@@ -201,7 +207,7 @@ export default function IntakeRefillSheet() {
                 ) : (
                   <button data-confirm={l.size} disabled={!!busy} onClick={() => confirm(l)}
                     style={{ minWidth: 120, minHeight: 56, borderRadius: 14, border: "none", background: busy === l.key ? "#555" : "#3ddc84", color: "#04140a", fontSize: 18, fontWeight: 900 }}>
-                    {busy === l.key ? "…" : "Confirm"}
+                    {busy === l.key ? "…" : "Taken ✓"}
                   </button>
                 )}
               </div>
@@ -211,7 +217,7 @@ export default function IntakeRefillSheet() {
           {sizesDone(current) && needsBatch(current) ? (
             <button data-finish onClick={() => confirm(current.lines[0])} disabled={!!busy}
               style={{ width: "100%", minHeight: 56, borderRadius: 14, border: "none", background: "#3ddc84", color: "#04140a", fontSize: 18, fontWeight: 900, marginTop: 6 }}>
-              {busy ? "…" : `Finish — send to ${HUB_NAME[current.loc] || current.loc}`}
+              {busy ? "…" : `Finish ${HUB_NAME[current.loc] || current.loc}`}
             </button>
           ) : null}
           {leaveButton}

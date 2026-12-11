@@ -20,6 +20,20 @@ describe("sheetSteps", () => {
     expect(st[0].lines[0].done).toEqual({ qty: 3 });
   });
 });
+describe("S68 step 3 — Hub 2 takes what is left, on the spot", () => {
+  it("shows s3 after s1 and s2", () => {
+    const st = sheetSteps({
+      kind: "clothing", status: "pending",
+      steps: {
+        s1: { loc: "marathon-pe", title: "Take to Marathon PE now", lines: { S: { size: "S", qty: 2 } } },
+        s2: { loc: "concrete", title: "Take to Concrete now", lines: { S: { size: "S", qty: 2 } } },
+        s3: { loc: "hub2", title: "Take to Hub 2 now", lines: { S: { size: "S", qty: 1 } } },
+      },
+    });
+    expect(st.map((s) => s.id)).toEqual(["s1", "s2", "s3"]);
+    expect(st[2].title).toBe("Take to Hub 2 now");
+  });
+});
 describe("mineAndPending", () => {
   it("only this device's pending sneaker records; left / done / other device never", () => {
     expect(mineAndPending(rec, { deviceId: "d1", uid: "u9" })).toBe(true);

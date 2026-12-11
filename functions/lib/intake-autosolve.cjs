@@ -1,23 +1,29 @@
 // ─── S66 AUTO-SOLVE AT INTAKE — sneakers (Junid, 10 Dec 2026 22:22 + 22:29) ──
 //
-// Junid asked for this himself and lifted the request-creation rule for
-// exactly this change: when staff Save a new sneaker that came into Central,
-// it is solved and refilled on the spot.
+// ── S68 (Junid, 11 Dec 2026 10:25 + 10:47) — ON THE SPOT, NEVER IN SOURCE ──
+// "New product at intake: the refill happens ON THE SPOT. When a product is
+// saved at Central, its first distribution to the shops (and the hub
+// leftover) is pulled and moved right there, during intake. A new product
+// NEVER also gets a request in Source." Until S68 each tap below RAISED a
+// refill request ("goes to Source at once"), so a product the staff had just
+// carried across also sat in Source waiting to be picked a second time (the G
+// star 5221 card, 11 Dec 10:25). Now each tap MOVES that size Central → the
+// step's place (moveNow, a transfer_out by the server writer with a fixed id)
+// and no request is written anywhere in this file. Auto-solved products and
+// staff-chosen ones (the Marathon/Trophy question) run the same taps. The Hub
+// 2 leftover is step 3 of the same pop-up, confirmed by whoever carries it.
 //
-//   1. intakeAutoSolve (onValueCreated /products/{pid}) DECIDES where the shoe
-//      goes and PLANS the refill — it raises nothing:
+//   1. intakeAutoSolve (onValueCreated /products/{pid}) DECIDES where the
+//      product goes and PLANS the moves — it moves nothing:
 //        kids sneaker            → Hub 1, always
-//        adult, brand pattern    → the one hub holding 100% of that brand's
-//                                  products, at least 5 of them
-//        anything else           → Missing Products for Junid, as today
+//        adult sneaker           → its brand's hub (pattern / forced brands)
+//        clothing                → Marathon PE or Trophy by pattern, else staff
+//                                  choose (intakeAutoSolveChoose)
 //      The decision and the per-size plan are written to
 //      settings/autosolve/intake/{pid} and the saving device shows the pop-up.
-//   2. intakeAutoSolveConfirm (callable) raises ONE size per staff tap, in the
-//      shape the Missing Sneakers Solve writes (requestSource "solve", via
-//      "missing_sneakers"), so every existing guard — the source guard, the
-//      Hub 1/Hub 2 seat claim — judges it exactly like Junid's own Solve. The
-//      quantity is re-checked at the tap: never above policy, never above
-//      what Central has free right now.
+//   2. intakeAutoSolveConfirm (callable) moves ONE size per staff tap. The
+//      quantity is re-checked at the tap: never above policy less what the
+//      place already holds, never above what Central holds right now.
 //
 // DISTRIBUTION (Junid 22:29 — "they all belong to one mother, and the mother
 // feeds every kid evenly"): the Marathon hub and Hub 3 each get their policy
@@ -37,7 +43,6 @@ const PATTERNS = `${ROOT}/patterns`;
 const BLOCKED = `${ROOT}/blocked`;
 const SOLVED_ROOT = "settings/missingProductsSolved";
 const ALTERNATE = "refill_engine/autosolve/alternate";   // server-only
-const INTAKE_ROWS = "refill_engine/autosolve/intakeRows";   // server-only: {requestId: {pid, loc, at}}
 const SEATS = "refill_engine/seats";
 const CENTRAL = "central";
 const HUB3 = "hub3";
@@ -56,7 +61,6 @@ const strayFree = (mine, other) => mine <= STRAY_MAX && other >= STRAY_OTHER_MIN
 // restore or script that recreates an old record must never pop a sheet.
 const FRESH_MS = 15 * 60 * 1000;
 const CLAIM_STALE_MS = 60 * 1000;
-const INSTANT_REASON = "Solved at intake — goes to Source at once (Junid, 10 Dec 2026)";
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -219,20 +223,94 @@ function sneakerPolicies({ product, hub, kids, footwearRun, groupPolicy, hub3Leg
   return { hubRun, hub3Run };
 }
 
-/** Central's FREE units per cell key: shelf qty less what open requests still owe. */
-function freeAtCentral(centralRow, openRequests) {
-  const owed = {};
-  for (const r of openRequests || []) {
-    if (!r || r.status !== "open" || r.shadow) continue;
-    const k = sizeKeyOf(r.size);
-    owed[k] = (owed[k] || 0) + Math.max(num(r.qty) - num(r.sentQty), 0);
-  }
+/**
+ * Central's FREE units per cell key: what the shelf holds. S68 (Junid, 11 Dec
+ * 2026 10:49): "NO RESERVES, except for real customer orders" — an open refill
+ * request never holds stock, so it is not subtracted (a website unit sent for
+ * its order has already left the cell, online_reserve). `openRequests` is
+ * accepted and ignored so older callers need no change.
+ */
+function freeAtCentral(centralRow, openRequests) {   // eslint-disable-line no-unused-vars
   const out = {};
   for (const [k, c] of Object.entries(centralRow || {})) {
     if (k === "_meta") continue;
-    out[k] = Math.max(Math.max(num(c?.qty), 0) - (owed[k] || 0), 0);
+    out[k] = Math.max(num(c?.qty), 0);
   }
   return out;
+}
+
+// ═══ S68 ON THE SPOT (Junid, 11 Dec 2026 10:25 + 10:47) ══════════════════════
+// "New product at intake: the refill happens ON THE SPOT … A new product NEVER
+// also gets a request in Source." Each staff tap is the size physically taken
+// there now, so it is a STOCK MOVE Central → destination, written by the
+// server writer (admin-movement.cjs) — never a refill request. The movement id
+// is fixed per (product, place, size), so a retried tap can never move twice.
+const MOVE_REASON = "Moved on the spot at intake (Junid, 11 Dec 2026)";
+const intakeMovementId = (pid, loc, key) => `intake_${pid}_${loc}_${key}`;
+/**
+ * Move `qty` of one size from Central to `loc`, now. → { ok, qty, movementId }
+ * or { ok:false, reason } (insufficient_stock when Central no longer has it).
+ * A movement already in the ledger answers with ITS qty (a retry after a
+ * half-finished tap records what really moved).
+ */
+async function moveNow(db, { pid, size, key, qty, loc, uid, nowIso }) {
+  const movementId = intakeMovementId(pid, loc, key);
+  const landed = await val(db, `stock_movements/${movementId}`);
+  if (landed) {
+    // A move whose dispatch row was lost (instance died after the ledger row):
+    // write it now — create-once, so a repeat is harmless.
+    await writeCentralDispatch(db, { pid, size, qty: num(landed.qty), loc, movementId, uid, nowIso }).catch((e) => console.warn("intake dispatch row failed", pid, e?.message));
+    return { ok: true, qty: num(landed.qty), movementId, idempotent: true };
+  }
+  const { applyMovementAdmin } = require("./admin-movement.cjs");
+  // TRUST (stock-trust.cjs): this is a Solve placement, so the destination
+  // cell must carry trustedVia "solve" as the Solve's seed always did — at a
+  // "solved products only" place (Pine) an untrusted cell is never refilled
+  // and its sales are not deducted. A hand transfer never trusts, so the
+  // marker is laid as the qty-0 seed of THIS size only, created if absent,
+  // and the move lands on it (the writer keeps the cell's other fields).
+  const cellPath = `stock/${loc}/${pid}/${key}`;
+  const seedCell = { qty: 0, v: 0, mv: "seed", lastType: "count", state: "live", updatedAt: nowIso, updatedBy: uid || "system:intake", trusted: true, trustedVia: "solve", trustedAt: nowIso };
+  const pre = await val(db, cellPath);
+  let seeded = false;
+  if (pre == null) {
+    const t = await db.ref(cellPath).transaction((cur) => (cur == null ? seedCell : undefined));
+    seeded = t.committed && t.snapshot.val()?.mv === "seed";
+  }
+  const res = await applyMovementAdmin(db, {
+    type: "transfer_out", productId: pid, size: String(size), sizeKey: key, qty, from: CENTRAL, to: loc,
+    movementId, actor: uid || "system:intake", actorRole: "intake", reason: MOVE_REASON,
+    link: { intake: pid },
+  }, { nowIso });
+  if (!res.ok && seeded) {
+    // Nothing moved: take back the seed this call laid (only while it is
+    // still that untouched seed), so no empty cell places the product there.
+    // Cold-null safe (admin-movement.cjs): the first callback may see null
+    // with the cell present; the pre-read stands in, a mismatch re-runs it.
+    const laid = await val(db, cellPath);
+    const untouchedSeed = (c) => !!c && c.mv === "seed" && num(c.qty) === 0 && num(c.v) === 0;
+    await db.ref(cellPath).transaction((raw) => { const cur = raw === null ? laid : raw; return untouchedSeed(cur) ? null : (raw === null ? null : undefined); }).catch(() => {});
+  }
+  if (res.ok) await writeCentralDispatch(db, { pid, size, qty, loc, movementId, uid, nowIso }).catch((e) => console.warn("intake dispatch row failed", pid, e?.message));
+  return res.ok ? { ok: true, qty, movementId } : { ok: false, reason: res.reason, available: res.available };
+}
+
+// S69 (Opus review): a manual transfer out of Central also writes one
+// append-only central_dispatch/{movementId} row (src/components/stock/
+// applyMovement.js centralDispatchOf — the record inter-company invoicing will
+// read). The server writer does not, so the intake move writes the same row
+// here, create-once, best effort: it never holds up or undoes the stock move.
+async function writeCentralDispatch(db, { pid, size, qty, loc, movementId, uid, nowIso }) {
+  const networkRegistry = require("./network-registry.cjs");
+  const { loadNetwork } = require("./network-load.cjs");
+  const network = await loadNetwork(db);
+  const dest = networkRegistry.locationOf(network, loc);
+  if (!dest || dest.type === "central") return;
+  const c = await val(db, `products/${pid}/stockPrice`);
+  const unitCost = typeof c === "number" && Number.isFinite(c) && c > 0 ? c : null;
+  const row = { productId: pid, size: String(size), qty, unitCost, costValue: unitCost === null ? null : Math.round(unitCost * qty * 100) / 100,
+    from: CENTRAL, to: dest.id, section: dest.section ?? null, ts: nowIso, actor: uid || "system:intake", movementId };
+  await db.ref(`central_dispatch/${movementId}`).transaction((cur) => (cur == null ? row : undefined));
 }
 
 /** The whole plan for one sneaker. → { hub: [lines], hub3: [lines], mode }. */
@@ -253,11 +331,11 @@ function stepConfirmed(rec, step) {
   return true;
 }
 // A clothing shop step behind Hub 2 (Marathon PE / Trophy) raises its rows in
-// ONE write once every size is confirmed — see raiseShopBatch.
+// ONE write once every size is confirmed — see raiseShopBatch (since S68 a
+// finished-marker only: every size moved on its own tap).
 const batchedStep = (rec, step) => rec?.kind === "clothing" && CLOTHING_SHOPS.includes(step?.loc);
 const stepNeedsBatch = (rec, step) => batchedStep(rec, step) && Object.keys(step.lines || {}).some((k) => num(rec?.done?.[step.loc]?.[k]?.qty) > 0);
-// Every step confirmed and every shop batch raised — the shop and the Concrete
-// side are in. (Clothing's hub leg comes after this; see intakeComplete.)
+// Every step confirmed (and every shop step's finished-marker written).
 function stepsComplete(rec) {
   for (const step of Object.values(rec?.steps || {})) {
     if (!stepConfirmed(rec, step)) return false;
@@ -265,49 +343,28 @@ function stepsComplete(rec) {
   }
   return true;
 }
-const hubLegNeeded = (rec) => rec?.kind === "clothing" && CLOTHING_SHOPS.includes(rec?.hub);
-const hubLegDone = (rec) => !!(rec?.hubLeg?.at && !rec.hubLeg.claiming);
+// S68: the Hub 2 leftover is step 3 (planned with the record), so a record is
+// finished when every step is. No server-raised leg follows any more.
 function intakeComplete(rec) {
-  if (!stepsComplete(rec)) return false;
-  // S67: a clothing record is finished only once its hub leg (Hub 2 takes
-  // what is left) has been raised or found nothing to raise.
-  if (hubLegNeeded(rec) && !hubLegDone(rec)) return false;
-  return true;
+  return stepsComplete(rec);
 }
 
-// ═══ S67 THE HUB 2 LEG AT INTAKE (Junid, 11 Dec 2026) ══════════════════════════
-// "After the Marathon and Concrete distribution, whatever quantity remains must
-// automatically raise a Hub 2 request up to Hub 2's engine policy for that
-// product, capped by what is left: if 3 remain, send 3; if 100 remain, send
-// only Hub 2's policy quantity." Junid asked for this request-creation change
-// himself (S67-DISTRIB prompt).
+// ═══ THE HUB 2 LEG AT INTAKE (S67, Junid 11 Dec 2026; on the spot since S68) ══
+// "After the Marathon and Concrete distribution, whatever quantity remains …
+// goes to Hub 2 up to Hub 2's engine policy for that product, capped by what
+// is left: if 3 remain, send 3; if 100 remain, send only Hub 2's policy."
 //
-// WHAT WAS WRONG: S66 left this leg to the first-batch trigger
-// (lib/first-batch.cjs), which raises the shop's hub leg only once Central has
-// PICKED the shop's row — so at intake no Hub 2 request appeared at all, and
-// the engine's half-hourly scan raised one later on its own.
-//
-// NOW: the moment the shop and the Concrete side are in, Hub 2 (the shop's
-// back-stock hub — hubForShop, Hub 2 for Marathon PE and Trophy) gets, size by
-// size, min(Hub 2's engine target − what Hub 2 holds, what Central still has
-// FREE after every open request, the engine's per-intent cap). It is written in
-// EXACTLY the first-batch hub leg's shape (lib/first-batch.cjs: the request
-// "via first_batch_hub2_leg", an engine lock under the same first-batch runId,
-// the qty-0 seed), so:
-//   • the engine bookkeeps it like any leg (resize, close on fulfil) and never
-//     raises a second hub2←central row beside it (the lock);
-//   • when Central later picks the shop row, the first-batch trigger finds its
-//     own runId's finished lock and records "already_finalised" — no second leg;
-//   • it is stamped AFTER the shop rows, so neither the trigger's nor the
-//     engine's hub-presence rule reads it as "Hub 2 held it before".
-// A size whose Hub 2 cell is already bookkept (an engine lock, an open Hub 2
-// row) is left to that request. Engine off / hub not live / paused → nothing.
-const HUB_LEG_WAIT = { tries: 10, ms: 1000 };   // tests set tries 0
-const FIRST_BATCH_RUN = (pid) => `first_batch:in_${pid}`;   // first-batch.cjs firstBatchRunId(`in_${pid}`)
+// S67 raised that share as a Hub 2 REQUEST the moment the shop and the
+// Concrete side were in. S68 (Junid 10:47: "its first distribution to the
+// shops (and the hub leftover) is pulled and moved right there, during
+// intake"): the leftover is STEP 3 of the same pop-up — planned with the
+// other two steps (planClothingRecord), confirmed size by size by the person
+// who carries it, and moved Central → Hub 2 on each tap like any other step.
+// The server never moves a unit nobody confirmed carrying.
 /**
  * PURE. The hub leg's quantities. `wants` = { KEY: { size, want } } (the hub's
- * engine targets), `hubRow` = the hub's stock row, `free` = Central's free
- * units per key, `queued` = Set of keys already bookkept at the hub.
+ * engine targets), `hubRow` = the hub's stock row, `free` = Central's units
+ * left per key after the shop and Concrete steps.
  * → [{ key, size, qty, want, have, free }] with qty > 0 only.
  */
 function hubLegLines({ wants, hubRow, free, queued = new Set(), cap = 20 }) {
@@ -322,158 +379,70 @@ function hubLegLines({ wants, hubRow, free, queued = new Set(), cap = 20 }) {
   return out.sort((a, b) => sizeRank(a.size) - sizeRank(b.size));
 }
 
-async function raiseHubLeg({ db, pid, rec, product, uid, nowMs, newId, waitTries = HUB_LEG_WAIT.tries, waitMs = HUB_LEG_WAIT.ms, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-  const ref = db.ref(`${INTAKE}/${pid}/hubLeg`);
-  const won = await ref.transaction((cur) => {
-    if (!cur) return { claiming: true, at: nowMs, by: uid || null };
-    return cur.claiming && nowMs - num(cur.at) > CLAIM_STALE_MS ? { claiming: true, at: nowMs, by: uid || null } : undefined;
-  });
-  if (!won.committed) return null;
-  const finish = (fields) => ref.set({ at: nowMs, by: uid || null, ...fields });
-  try {
-    const engine = require("./refill-engine.cjs");
-    const { loadNetwork } = require("./network-load.cjs");
-    const networkRegistry = require("./network-registry.cjs");
-    const { hubForShop, seedIfAbsent } = require("./first-batch.cjs");
-    const { isLocationPaused } = require("./paused-locations.cjs");
-    const shop = rec.hub;
-    const [config, network] = await Promise.all([val(db, "config/refillEngine"), loadNetwork(db)]);
-    const hub = hubForShop(network, shop, product, pid);
-    if (!hub || !networkRegistry.autoRouteAllowed(network, CENTRAL, hub)) { await finish({ none: "no_route", hub: hub || null }); return {}; }
-    const cfg = config || {};
-    if (cfg.enabled !== true || (cfg.mode && engine.networkRouting(cfg, network).modeOf(hub) !== "live")) { await finish({ none: "engine_off", hub }); return {}; }
-    if (isLocationPaused(cfg, hub)) { await finish({ none: "location_paused", hub }); return {}; }
-    // Sonnet review (S67): the first-batch trigger judges each new shop row's
-    // hub presence BEFORE it claims the shop lock; were the product-index flag
-    // on, an open Hub 2 row (an id, undated) would read as presence and
-    // withdraw the shop row. So the leg waits — a few seconds at most — until
-    // every open intake shop row holds its lock (the trigger has judged it).
-    let judged = false;
-    for (let i = 0; i <= waitTries; i++) {
-      // eslint-disable-next-line no-await-in-loop
-      const rows = (await openRequestsFor(db, pid)).filter((r) => r.requestingLocation === shop && r.createdFrom?.intake === true);
-      // eslint-disable-next-line no-await-in-loop
-      const locks = await Promise.all(rows.map((r) => val(db, `refill_engine/open/${shop}/${pid}/${engine.encodeSizeKey(r.size)}/refillId`)));
-      if (rows.every((r, j) => locks[j] === r.id || r.firstBatch?.lock)) { judged = true; break; }
-      if (i < waitTries) await sleep(waitMs);   // eslint-disable-line no-await-in-loop
-    }
-    // Still unjudged with the flag ON: raising now could withdraw a shop row
-    // (CodeRabbit, S67). Raise nothing — the engine's scan raises Hub 2's
-    // share from the seeded cells, as it did before S67.
-    if (!judged && cfg.refillRequestsProductIdIndex === true) { await finish({ none: "shop_rows_unjudged", hub }); return {}; }
-    const [central, open, hubRow, hubLocks] = await Promise.all([
-      val(db, `stock/${CENTRAL}/${pid}`), openRequestsFor(db, pid), val(db, `stock/${hub}/${pid}`), val(db, `refill_engine/open/${hub}/${pid}`),
-    ]);
-    const wants = clothingWants({ engine, config: cfg, network, product, pid, loc: hub, centralRow: central || {} });
-    const free = freeAtCentral(central, open);
-    const queued = new Set();
-    for (const r of open) if (r.requestingLocation === hub) queued.add(sizeKeyOf(r.size));
-    const runId = FIRST_BATCH_RUN(pid);
-    // A pending lock of OUR run with no request is a crashed earlier attempt:
-    // ours to finish, never "already bookkept" (Sonnet review, S67).
-    const ownPending = (l) => !!l && l.runId === runId && !l.refillId;
-    for (const k of Object.keys(wants)) { const l = hubLocks && hubLocks[engine.encodeSizeKey(wants[k].size)]; if (l && !ownPending(l)) queued.add(k); }
-    const cap = num(cfg.maxUnitsPerIntent) > 0 ? num(cfg.maxUnitsPerIntent) : 20;
-    const lines = hubLegLines({ wants, hubRow, free, queued, cap });
-    const nowIso = new Date(nowMs).toISOString();
-    const ids = {};
-    const updates = {};
-    for (const l of lines) {
-      const lockPath = `refill_engine/open/${hub}/${pid}/${engine.encodeSizeKey(l.size)}`;
-      // The engine's own create-if-absent claim; a lock that lands first wins.
-      // eslint-disable-next-line no-await-in-loop
-      const claim = await db.ref(lockPath).transaction((cur) => (cur && !ownPending(cur) ? undefined : { qty: l.qty, source: CENTRAL, createdAt: nowIso, runId, pending: true }));
-      if (!claim.committed) continue;
-      // eslint-disable-next-line no-await-in-loop
-      // The Undo marker lands BEFORE the seed (CodeRabbit, S67): a seed whose
-      // final update failed is still named on the retry. Undo only removes a
-      // cell that is still the untouched seed, so an extra name is harmless.
-      // eslint-disable-next-line no-await-in-loop
-      if (!(hubRow && hubRow[l.key] != null)) await db.ref(`${INTAKE}/${pid}/seeds/${hub}/${l.key}`).set(true);
-      // eslint-disable-next-line no-await-in-loop
-      await seedIfAbsent(db, `stock/${hub}/${pid}/${l.key}`, nowIso, network);
-      const id = newId();
-      ids[l.key] = id;
-      updates[`refill_requests/${id}`] = {
-        productId: pid, size: l.size, qty: l.qty, requestingLocation: hub, status: "open", createdAt: nowIso,
-        createdFrom: { firstBatch: true, solveId: `in_${pid}`, source: CENTRAL, store: shop, via: "first_batch_hub2_leg", intake: true, by: uid || "intake" },
-        requestSource: "solve",
-        earlyRelease: { at: nowIso, by: uid || "intake", reason: INSTANT_REASON },
-      };
-      updates[lockPath] = { qty: l.qty, source: CENTRAL, createdAt: nowIso, runId, refillId: id, orderId: null, orderCreatedAt: null };
-      updates[`${INTAKE}/${pid}/done/${hub}/${l.key}`] = { qty: l.qty, at: nowMs, by: uid || "intake", requestId: id, want: l.want };
-      updates[`${INTAKE_ROWS}/${id}`] = { pid, loc: hub, at: nowMs };
-    }
-    updates[`${INTAKE}/${pid}/hubLeg`] = { at: nowMs, by: uid || null, hub, requests: Object.keys(ids).length, units: lines.filter((l) => ids[l.key]).reduce((t, l) => t + l.qty, 0) };
-    await db.ref().update(updates);
-    return { [hub]: ids };
-  } catch (e) {
-    await ref.remove().catch(() => {});
-    throw e;
-  }
+/**
+ * Step 3's lines: the hub behind `shop` (hubForShop — Hub 2 for Marathon PE and
+ * Trophy) gets min(its engine target − what it holds, what Central has left
+ * after steps 1 and 2, the engine's per-intent cap). Nothing when the hub has
+ * no route from Central, the engine is off for it, or it is paused.
+ * → { hub, lines: [...] } | { hub, none }
+ */
+async function planHubLeg({ db, pid, product, shop, central, plannedOut, config, network }) {
+  const engine = require("./refill-engine.cjs");
+  const networkRegistry = require("./network-registry.cjs");
+  const { hubForShop } = require("./first-batch.cjs");
+  const { isLocationPaused } = require("./paused-locations.cjs");
+  const hub = hubForShop(network, shop, product, pid);
+  if (!hub || !networkRegistry.autoRouteAllowed(network, CENTRAL, hub)) return { hub: hub || null, none: "no_route" };
+  const cfg = config || {};
+  if (cfg.enabled !== true || (cfg.mode && engine.networkRouting(cfg, network).modeOf(hub) !== "live")) return { hub, none: "engine_off" };
+  if (isLocationPaused(cfg, hub)) return { hub, none: "location_paused" };
+  const hubRow = (await val(db, `stock/${hub}/${pid}`)) || {};
+  const wants = clothingWants({ engine, config: cfg, network, product, pid, loc: hub, centralRow: central || {} });
+  const left = {};
+  for (const [k, f] of Object.entries(freeAtCentral(central))) left[k] = Math.max(f - num(plannedOut?.[k]), 0);
+  const cap = num(cfg.maxUnitsPerIntent) > 0 ? num(cfg.maxUnitsPerIntent) : 20;
+  return { hub, lines: hubLegLines({ wants, hubRow, free: left, cap }) };
 }
 
-// MARATHON PE / TROPHY CLOTHING ROWS IN ONE WRITE (Sonnet review, S66). The
-// first-batch trigger (first-batch.cjs) withdraws a shop row that finds Hub 2
-// cells stamped BEFORE it, or another size's open Hub 2 leg — exactly what a
-// size-by-size raise would leave behind. So the taps confirm sizes, and the
-// step's rows and seeds land together with one stamp, as the clothing Solve
-// writes them (buildFirstBatchSolveUpdate). One writer: the batch claim.
-async function raiseShopBatch({ db, pid, rec, step, product, uid, nowMs, newId }) {
-  const loc = step.loc;
-  const ref = db.ref(`${INTAKE}/${pid}/batch/${loc}`);
+// MARATHON PE / TROPHY: since S68 each size moves on its own tap. The step's
+// "batch" is now only the marker that the step is finished — pop-ups still on
+// an older build wait for it before showing the next step. One writer.
+async function raiseShopBatch({ db, pid, step, uid, nowMs }) {
+  const ref = db.ref(`${INTAKE}/${pid}/batch/${step.loc}`);
   const won = await ref.transaction((cur) => {
     if (!cur) return { claiming: true, at: nowMs, by: uid };
     return cur.claiming && nowMs - num(cur.at) > CLAIM_STALE_MS ? { claiming: true, at: nowMs, by: uid } : undefined;
   });
   if (!won.committed) return false;
-  try {
-    const nowIso = new Date(nowMs).toISOString();
-    const updates = {};
-    const sizes = realSizes(product).length ? realSizes(product) : ["_"];
-    for (const where of ["hub2", loc]) {
-      const row = (await val(db, `stock/${where}/${pid}`)) || {};   // eslint-disable-line no-await-in-loop
-      for (const s of sizes) {
-        const k = sizeKeyOf(s);
-        if (row[k] != null) continue;
-        updates[`stock/${where}/${pid}/${k}`] = { qty: 0, v: 0, mv: "seed", lastType: "count", state: "live", updatedAt: nowIso, updatedBy: uid, trusted: true, trustedVia: "solve", trustedAt: nowIso };
-        updates[`${INTAKE}/${pid}/seeds/${where}/${k}`] = true;
-      }
-    }
-    // Re-check every deferred size NOW: policy less what the shop holds, and
-    // what Central still has free (stock and requests may have moved since).
-    const [central, open, config, network, shopRow] = await Promise.all([
-      val(db, `stock/${CENTRAL}/${pid}`), openRequestsFor(db, pid), val(db, "config/refillEngine"),
-      require("./network-load.cjs").loadNetwork(db), val(db, `stock/${loc}/${pid}`),
-    ]);
-    const wants = clothingWants({ engine: require("./refill-engine.cjs"), config, network, product, pid, loc, centralRow: central || {} });
-    const free = freeAtCentral(central, open);
-    const ids = {};
-    for (const [k, line] of Object.entries(step.lines || {})) {
-      const queued = open.some((r) => r.requestingLocation === loc && sizeKeyOf(r.size) === k);
-      const qty = queued ? 0 : Math.max(Math.min(num(rec.done?.[loc]?.[k]?.qty), num(wants[k]?.want) - Math.max(num(shopRow?.[k]?.qty), 0), num(free[k])), 0);
-      if (num(rec.done?.[loc]?.[k]?.qty) > 0 && qty !== num(rec.done[loc][k].qty)) updates[`${INTAKE}/${pid}/done/${loc}/${k}/qty`] = qty;
-      if (qty <= 0) continue;
-      const id = newId();
-      ids[k] = id;
-      updates[`refill_requests/${id}`] = {
-        productId: pid, size: line.size, qty, requestingLocation: loc, status: "open", createdAt: nowIso,
-        requestSource: "solve",
-        createdFrom: { firstBatch: true, solveId: `in_${pid}`, source: CENTRAL, store: loc, hub: "hub2", via: "missing_products_solve", intake: true, by: uid },
-        earlyRelease: { at: nowIso, by: uid, reason: INSTANT_REASON },
-      };
-      updates[`${INTAKE}/${pid}/done/${loc}/${k}/requestId`] = id;
-      // The proof first-batch.cjs reads to let this row past a shop switched
-      // off for first batches: client-unwritable (refill_engine .write false).
-      updates[`${INTAKE_ROWS}/${id}`] = { pid, loc, at: nowMs };
-    }
-    updates[`${INTAKE}/${pid}/batch/${loc}`] = { at: nowMs, by: uid, requests: Object.keys(ids).length };
-    await db.ref().update(updates);
-    return ids;
-  } catch (e) {
-    await ref.remove().catch(() => {});
-    throw e;
+  // S69 (Opus review): a pop-up opened under the OLD code confirmed this shop
+  // step's sizes one by one but HELD them (done {qty} with no request) until
+  // the step was finished, when this function raised them all. Since S68 it
+  // raises nothing, so those held sizes would show "moved" and never move.
+  // Move each such size now — the staff confirmed carrying it — with the same
+  // fixed movement id a tap uses, capped by what Central holds.
+  const rec = await val(db, `${INTAKE}/${pid}`);
+  const nowIso = new Date(nowMs).toISOString();
+  let moved = 0;
+  for (const [key, line] of Object.entries(step.lines || {})) {
+    const d = rec?.done?.[step.loc]?.[key];
+    if (!d || d.claiming || !(num(d.qty) > 0) || d.movementId || d.requestId || d.none) continue;
+    const mvId = intakeMovementId(pid, step.loc, key);
+    // eslint-disable-next-line no-await-in-loop
+    const cell = await val(db, `stock/${CENTRAL}/${pid}/${key}`);
+    const landed = await val(db, `stock_movements/${mvId}`);   // eslint-disable-line no-await-in-loop
+    // A batch that died after Central's leg (the cell carries this move's
+    // stamp): the held qty IS the plan — resume it, never re-judge it.
+    const halfApplied = !landed && !!cell && (cell.relMv === mvId || cell.lastRelMv === mvId);
+    // The first run moved min(held, Central then) — relBefore is "Central then".
+    const firstQty = typeof cell?.relBefore === "number" ? Math.min(num(d.qty), Math.max(cell.relBefore, 0)) : num(d.qty);
+    const qty = landed ? num(landed.qty) : halfApplied ? firstQty : Math.min(num(d.qty), Math.max(num(cell?.qty), 0));
+    const res = qty > 0 ? await moveNow(db, { pid, size: line.size, key, qty, loc: step.loc, uid, nowIso }) : { ok: false, reason: "insufficient_stock" };   // eslint-disable-line no-await-in-loop
+    const patch = res.ok ? { qty: res.qty, movementId: res.movementId } : { qty: 0, none: "nothing free at Central" };
+    await db.ref(`${INTAKE}/${pid}/done/${step.loc}/${key}`).update(patch);   // eslint-disable-line no-await-in-loop
+    if (res.ok) moved += res.qty;
   }
+  await ref.set({ at: nowMs, by: uid, requests: 0, moved: true, ...(moved ? { heldMoved: moved } : {}) });
+  return {};
 }
 
 // ═══ CLOTHING (Junid 22:22 §2 + 22:29) ════════════════════════════════════════
@@ -553,7 +522,8 @@ function planClothing({ product, shop, side, wantsShop, wantsSide, free, first }
   return { [shop]: sp.a, [side]: sp.b, mode: sp.mode };
 }
 
-async function planClothingRecord({ db, pid, product, shop, central, open }) {
+const stepsHaveLines = (steps) => Object.values(steps || {}).some((st) => Object.keys(st?.lines || {}).length > 0);
+async function planClothingRecord({ db, pid, product, shop, central }) {
   const engine = require("./refill-engine.cjs");
   const { loadNetwork } = require("./network-load.cjs");
   const [config, network] = await Promise.all([val(db, "config/refillEngine"), loadNetwork(db)]);
@@ -563,13 +533,20 @@ async function planClothingRecord({ db, pid, product, shop, central, open }) {
   const altKey = `${ALTERNATE}/clothing/${clothingPatternKey(product) || "_none"}`;
   let first = "a";
   await db.ref(altKey).transaction((cur) => { first = cur === "b" ? "b" : "a"; return first === "a" ? "b" : "a"; });
-  const plan = planClothing({ product, shop, side, wantsShop, wantsSide, free: freeAtCentral(central, open), first });
+  const plan = planClothing({ product, shop, side, wantsShop, wantsSide, free: freeAtCentral(central), first });
+  // Step 3 (S68): Hub 2 takes what is left after steps 1 and 2, on the spot.
+  const plannedOut = {};
+  for (const l of [...plan[shop], ...plan[side]]) plannedOut[l.key] = (plannedOut[l.key] || 0) + num(l.qty);
+  let leg = { hub: null, none: "not_planned" };
+  try { leg = await planHubLeg({ db, pid, product, shop, central, plannedOut, config, network }); } catch (e) { console.warn("intake hub leg plan failed", pid, e?.message); }
+  const steps = {
+    s1: { loc: shop, title: `Take to ${locName(shop)} now`, lines: linesMap(plan[shop]) },
+    s2: { loc: side, title: `Take to ${locName(side)} now`, lines: linesMap(plan[side]) },
+  };
+  if (leg.lines && leg.lines.length) steps.s3 = { loc: leg.hub, title: `Take to ${locName(leg.hub)} now`, lines: linesMap(leg.lines) };
   return {
-    shop, side, mode: plan.mode, firstSide: first,
-    steps: {
-      s1: { loc: shop, title: `${locName(shop)} refill required`, lines: linesMap(plan[shop]) },
-      s2: { loc: side, title: `${locName(side)} refill required`, lines: linesMap(plan[side]) },
-    },
+    shop, side, mode: plan.mode, firstSide: first, steps,
+    hubLeg: { planned: true, hub: leg.hub || null, ...(leg.none ? { none: leg.none } : {}) },
   };
 }
 
@@ -587,14 +564,10 @@ async function decideClothing({ db, pid, product, nowMs, central, units }) {
     await createOnce(db, `${INTAKE}/${pid}`, { ...base, status: "ask" });
     return { decided: "ask", reason: d.reason };
   }
-  const open = await openRequestsFor(db, pid);
-  const planned = await planClothingRecord({ db, pid, product, shop: d.shop, central, open });
+  const planned = await planClothingRecord({ db, pid, product, shop: d.shop, central });
   const rec = { ...base, status: "pending", hub: d.shop, ...planned };
-  if (!Object.keys(planned.steps.s1.lines).length && !Object.keys(planned.steps.s2.lines).length) rec.status = "nothing";
+  if (!stepsHaveLines(planned.steps)) rec.status = "nothing";
   if (!(await createOnce(db, `${INTAKE}/${pid}`, rec))) return { skipped: "already decided" };
-  // S67: nothing for the shop or the Concrete side — Hub 2 still takes what is
-  // left, at once (no staff tap: there is nothing for staff to confirm).
-  if (rec.status === "nothing") await finishIntake({ db, pid, product, uid: product.createdBy?.uid || null, nowMs, newId: newIdFor(db) }).catch((e) => console.warn("intake hub leg failed", pid, e?.message));
   return { decided: rec.status, shop: d.shop, side: planned.side, mode: planned.mode };
 }
 
@@ -616,9 +589,9 @@ async function chooseClothingShop({ db, uid, isSuper = false, data, nowMs }) {
     if (!rec || rec.kind !== "clothing" || rec.status !== "ask") throw new IntakeError("failed-precondition", "This product is not waiting for a shop.");
     const product = await val(db, `products/${pid}`);
     if (!product || isDeactivated(product)) throw new IntakeError("failed-precondition", "This product was deactivated.");
-    const [central, open] = await Promise.all([val(db, `stock/${CENTRAL}/${pid}`), openRequestsFor(db, pid)]);
-    const planned = await planClothingRecord({ db, pid, product, shop, central: central || {}, open });
-    const empty = !Object.keys(planned.steps.s1.lines).length && !Object.keys(planned.steps.s2.lines).length;
+    const central = await val(db, `stock/${CENTRAL}/${pid}`);
+    const planned = await planClothingRecord({ db, pid, product, shop, central: central || {} });
+    const empty = !stepsHaveLines(planned.steps);
     await ref.update({
       ...planned, hub: shop, status: empty ? "nothing" : "pending",
       answer: { shop, by: uid, at: nowMs },
@@ -626,7 +599,6 @@ async function chooseClothingShop({ db, uid, isSuper = false, data, nowMs }) {
     });
     // The answer is history: the system learns it (Junid 22:22 §2b).
     await db.ref(`${ROOT}/answers/clothing/${pid}`).set({ shop, by: uid, at: nowMs, patternKey: rec.patternKey || null });
-    if (empty) await finishIntake({ db, pid, product, uid, nowMs, newId: newIdFor(db) }).catch((e) => console.warn("intake hub leg failed", pid, e?.message));   // S67: Hub 2 takes what is left
     return { ok: true, shop, side: planned.side };
   } catch (e) {
     await ref.child("answer").remove().catch(() => {});
@@ -635,7 +607,6 @@ async function chooseClothingShop({ db, uid, isSuper = false, data, nowMs }) {
 }
 
 // ── DATABASE ENTRY POINTS ────────────────────────────────────────────────────
-const newIdFor = (db) => () => db.ref("refill_requests").push().key;
 const val = async (db, path) => (await db.ref(path).once("value")).val();
 // Create a record only if none exists (a redelivered trigger never overwrites
 // one, nor the sizes already confirmed under it). Cold pass hands back `rec`;
@@ -643,11 +614,6 @@ const val = async (db, path) => (await db.ref(path).once("value")).val();
 async function createOnce(db, path, rec) {
   const res = await db.ref(path).transaction((cur) => (cur ? undefined : rec));
   return res.committed;
-}
-async function openRequestsFor(db, pid) {
-  // Indexed (refill_requests .indexOn productId) — never a whole-node read.
-  const snap = await db.ref("refill_requests").orderByChild("productId").equalTo(pid).once("value");
-  return Object.entries(snap.val() || {}).map(([id, r]) => ({ id, ...r })).filter((r) => r.status === "open");
 }
 
 /**
@@ -699,18 +665,18 @@ async function decideIntake({ db, pid, product, nowMs, retries = 0, delayMs = 50
     await createOnce(db, `${INTAKE}/${pid}`, { ...base, status: "missing" });
     return { decided: "missing", reason: d.reason };
   }
-  const [polSrc, open] = await Promise.all([loadSneakerPolicy(db, !!d.kids), openRequestsFor(db, pid)]);
+  const polSrc = await loadSneakerPolicy(db, !!d.kids);
   const policies = sneakerPolicies({ product, hub: d.hub, kids: !!d.kids, ...polSrc });
   // Alternate per brand: whose turn is it to get the whole product / odd pair?
   const altKey = `${ALTERNATE}/sneakers/${bk || "_kids"}`;
   let first = "a";
   await db.ref(altKey).transaction((cur) => { first = cur === "b" ? "b" : "a"; return first === "a" ? "b" : "a"; });
-  const plan = planSneaker({ product, hub: d.hub, policies, free: freeAtCentral(central, open), first });
+  const plan = planSneaker({ product, hub: d.hub, policies, free: freeAtCentral(central), first });
   const steps = {
     // Marathon first, then Concrete — the clothing pop-up's order. Sneakers
     // sell from the hubs (shops hold none), so each side's step IS its hub.
-    s1: { loc: d.hub, title: `Marathon — ${hubName(d.hub)} refill required`, lines: linesMap(plan[d.hub]) },
-    s2: { loc: HUB3, title: "Concrete — Hub 3 refill required", lines: linesMap(plan[HUB3]) },
+    s1: { loc: d.hub, title: `Marathon — take to ${hubName(d.hub)} now`, lines: linesMap(plan[d.hub]) },
+    s2: { loc: HUB3, title: "Concrete — take to Hub 3 now", lines: linesMap(plan[HUB3]) },
   };
   const rec = { ...base, status: "pending", hub: d.hub, mode: plan.mode, firstSide: first, steps, ...(d.pattern ? { pattern: d.pattern } : {}) };
   if (!Object.keys(steps.s1.lines).length && !Object.keys(steps.s2.lines).length) rec.status = "nothing";
@@ -731,14 +697,16 @@ async function assertMayConfirm(db, uid, isSuper) {
 }
 
 /**
- * One staff tap: raise ONE size of one step. Idempotent per (pid, loc, size):
- * the claim at done/{loc}/{key} is taken first, so a double tap raises once.
+ * One staff tap: ONE size of one step is taken there now — moved Central →
+ * the step's place on the spot (S68). Idempotent per (pid, loc, size): the
+ * claim at done/{loc}/{key} is taken first and the movement id is fixed, so a
+ * double tap moves once.
  */
-async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs, newId }) {
+async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
   await assertMayConfirm(db, uid, isSuper);
   const pid = typeof data?.pid === "string" ? data.pid : "";
   const key = typeof data?.key === "string" ? data.key : "";
-  const stepId = data?.step === "s2" ? "s2" : data?.step === "s1" ? "s1" : null;
+  const stepId = ["s1", "s2", "s3"].includes(data?.step) ? data.step : null;
   if (!/^[-A-Za-z0-9_]{1,64}$/.test(pid) || !key || key.length > 40 || ILLEGAL_ONE.test(key) || !stepId) throw new IntakeError("invalid-argument", "Which product and size?");
   const rec = await val(db, `${INTAKE}/${pid}`);
   if (!rec || (rec.kind !== "sneaker" && rec.kind !== "clothing") || rec.status !== "pending") throw new IntakeError("failed-precondition", "This product is not waiting for a refill.");
@@ -747,10 +715,11 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs, newId 
   const line = step?.lines?.[key];
   if (!line) throw new IntakeError("failed-precondition", "That size is not on the refill.");
   const loc = step.loc;
-  if (stepId === "s2") {
-    const s1 = rec.steps?.s1?.lines || {};
-    const doneOk = (d) => !!d && !d.claiming;
-    if (Object.keys(s1).some((k) => !doneOk(rec.done?.[rec.steps.s1.loc]?.[k]))) throw new IntakeError("failed-precondition", `${locName(rec.steps.s1.loc)} first, then ${locName(loc)}.`);
+  // In order: every earlier step's sizes first (Marathon, then Concrete, then Hub 2).
+  const doneOk = (d) => !!d && !d.claiming;
+  for (const prev of ["s1", "s2"].slice(0, ["s1", "s2", "s3"].indexOf(stepId))) {
+    const st = rec.steps?.[prev];
+    if (st && Object.keys(st.lines || {}).some((k) => !doneOk(rec.done?.[st.loc]?.[k]))) throw new IntakeError("failed-precondition", `${locName(st.loc)} first, then ${locName(loc)}.`);
   }
   const product = await val(db, `products/${pid}`);
   if (!product || isDeactivated(product)) throw new IntakeError("failed-precondition", "This product was deactivated — nothing is raised for it.");
@@ -759,20 +728,29 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs, newId 
   // by an instance that died mid-flight is taken over after a minute, so a
   // phone is never stuck behind a size nobody can confirm.
   const claimRef = db.ref(`${INTAKE}/${pid}/done/${loc}/${key}`);
+  // S69 (Opus review): the claim carries the PLANNED qty once it is known, so
+  // a tap that died between the writer's Central leg and its destination leg
+  // resumes with the same qty — never re-judged against Central's already
+  // reduced count (which would lose the units in between).
+  let priorPlan = null;
   const claim = await claimRef.transaction((cur) => {
-    if (!cur) return { claiming: true, at: nowMs, by: uid };
-    return cur.claiming && nowMs - num(cur.at) > CLAIM_STALE_MS ? { claiming: true, at: nowMs, by: uid } : undefined;
+    if (!cur) { priorPlan = null; return { claiming: true, at: nowMs, by: uid }; }
+    if (cur.claiming && nowMs - num(cur.at) > CLAIM_STALE_MS) {
+      priorPlan = isObj(cur.plan) ? cur.plan : null;
+      return { claiming: true, at: nowMs, by: uid, ...(priorPlan ? { plan: priorPlan } : {}) };
+    }
+    return undefined;
   });
   if (!claim.committed) {
     // Already confirmed (or mid-flight): finish any batch / close a failed
     // earlier attempt left undone, so a repeat tap is the way to resume.
-    if (!claim.snapshot.val()?.claiming) await finishIntake({ db, pid, product, uid, nowMs, newId }).catch((e) => console.warn("intake resume failed", pid, e?.message));
+    if (!claim.snapshot.val()?.claiming) await finishIntake({ db, pid, uid, nowMs }).catch((e) => console.warn("intake resume failed", pid, e?.message));
     return { ok: true, already: true };
   }
 
-  let updates, requestId = null, qty = 0, already = false;
+  let updates, qty = 0, movementId = null, none = null;
   try {
-    const [central, open] = await Promise.all([val(db, `stock/${CENTRAL}/${pid}`), openRequestsFor(db, pid)]);
+    const central = await val(db, `stock/${CENTRAL}/${pid}`);
     let want = 0;
     if (clothing) {
       const engine = require("./refill-engine.cjs");
@@ -784,103 +762,73 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs, newId 
       const pol = sneakerPolicies({ product, hub: rec.hub, kids, ...(await loadSneakerPolicy(db, kids)) });
       want = num((loc === HUB3 ? pol.hub3Run : pol.hubRun)[key]);
     }
-    const free = num(freeAtCentral(central, open)[key]);
+    const free = num(freeAtCentral(central)[key]);
     // What the destination already holds of this size counts against its
-    // policy (stock that landed after the plan was made is never re-requested).
+    // policy (stock that landed after the plan was made is never sent twice).
     const onHand = Math.max(num((await val(db, `stock/${loc}/${pid}/${key}/qty`))), 0);
-    already = open.some((r) => r.requestingLocation === loc && sizeKeyOf(r.size) === key);
-    qty = already ? 0 : Math.max(Math.min(num(line.qty), want - onHand, free), 0);
+    // A move of this very size that already landed (a tap whose bookkeeping
+    // failed) is what moved — never re-judged against the new on-hand.
+    const mvId = intakeMovementId(pid, loc, key);
+    const landed = await val(db, `stock_movements/${mvId}`);
+    // A half-applied move of this id (Central's cell carries its stamp) resumes
+    // with the qty planned for it.
+    const centralCell = central?.[key];
+    const halfApplied = !landed && priorPlan && num(priorPlan.qty) > 0 && !!centralCell && (centralCell.relMv === mvId || centralCell.lastRelMv === mvId);
+    qty = landed ? num(landed.qty) : halfApplied ? num(priorPlan.qty) : Math.max(Math.min(num(line.qty), want - onHand, free), 0);
     const nowIso = new Date(nowMs).toISOString();
     updates = {};
-    const seedAt = async (where, sizes) => {
-      const row = (await val(db, `stock/${where}/${pid}`)) || {};
-      for (const s of sizes) {
-        const k = sizeKeyOf(s);
-        if (row[k] != null || updates[`stock/${where}/${pid}/${k}`]) continue;
-        updates[`stock/${where}/${pid}/${k}`] = { qty: 0, v: 0, mv: "seed", lastType: "count", state: "live", updatedAt: nowIso, updatedBy: uid, trusted: true, trustedVia: "solve", trustedAt: nowIso };
-        updates[`${INTAKE}/${pid}/seeds/${where}/${k}`] = true;   // for Undo: exactly the cells this wrote
-      }
-    };
+    if (qty > 0 && !landed) await claimRef.update({ plan: { qty } });
     if (qty > 0) {
-      requestId = newId();
-      if (clothing && CLOTHING_SHOPS.includes(loc)) {
-        // Marathon PE / Trophy: this tap CONFIRMS the size; the step's rows
-        // are raised together once every size is confirmed (raiseShopBatch).
-        requestId = null;
-      } else if (clothing) {
-        // Concrete / Pine: the clothing Solve's direct row, straight from
-        // Central (firstBatchCore.js buildFirstBatchSolveUpdate, direct: true).
-        await seedAt(loc, [line.size]);
-        updates[`refill_requests/${requestId}`] = {
-          productId: pid, size: line.size, qty, requestingLocation: loc, status: "open", createdAt: nowIso,
-          requestSource: "solve",
-          createdFrom: { firstBatch: true, solveId: `in_${pid}`, source: CENTRAL, store: loc, hub: null, direct: true, via: "missing_products_solve", intake: true, by: uid },
-          earlyRelease: { at: nowIso, by: uid, reason: INSTANT_REASON },
-        };
-      } else {
-        if (loc === HUB3) {
-          // Hub 3's seat and its qty-0 seeds, exactly as the Missing Sneakers
-          // Solve's division leg writes them (seatDivisionSolve + seeds).
-          const seat = await val(db, `${SEATS}/${HUB3}/${pid}`);
-          if (!seat) updates[`${SEATS}/${HUB3}/${pid}`] = { via: "solve", at: nowIso, by: uid, solveId: `in_${pid}` };
-          await seedAt(HUB3, realSizes(product));
-        }
-        updates[`refill_requests/${requestId}`] = {
-          productId: pid, size: line.size, qty, requestingLocation: loc, status: "open", createdAt: nowIso,
-          createdFrom: { manual: true, source: CENTRAL, via: "missing_sneakers", intake: true, by: uid, ...(loc === HUB3 ? { divisionSolve: true } : {}) },
-          requestSource: "solve",
-          earlyRelease: { at: nowIso, by: uid, reason: INSTANT_REASON },
-        };
-      }
+      const res = await moveNow(db, { pid, size: line.size, key, qty, loc, uid, nowIso });
+      if (res.ok) { movementId = res.movementId; qty = res.qty; } else { none = res.reason === "insufficient_stock" ? "nothing free at Central" : `not moved (${res.reason})`; qty = 0; }
+    } else {
+      none = free <= 0 ? "nothing free at Central" : "already holds its policy";
     }
-    updates[`${INTAKE}/${pid}/done/${loc}/${key}`] = { qty, at: nowMs, by: uid, ...(requestId ? { requestId } : {}), ...(qty === 0 ? { none: already ? "already queued" : free <= 0 ? "nothing free at Central" : "already holds its policy" } : {}) };
+    if (qty > 0 && !clothing && loc === HUB3) {
+      // Hub 3's seat, as the Missing Sneakers Solve's division leg writes it
+      // (seatDivisionSolve): the product belongs to Hub 3's division, so the
+      // sizes moved here are refilled after they sell. No qty-0 seeds for the
+      // sizes NOT sent (S68, Sonnet review): an empty seed reads as "placed,
+      // 0 on hand" and the scan would raise a Source request for a product
+      // that was just added — exactly what Junid ruled out.
+      const seat = await val(db, `${SEATS}/${HUB3}/${pid}`);
+      if (!seat) updates[`${SEATS}/${HUB3}/${pid}`] = { via: "solve", at: nowIso, by: uid, solveId: `in_${pid}` };
+    }
+    updates[`${INTAKE}/${pid}/done/${loc}/${key}`] = { qty, at: nowMs, by: uid, ...(movementId ? { movementId } : {}), ...(none ? { none } : {}) };
     await db.ref().update(updates);
   } catch (e) {
-    await claimRef.remove().catch(() => {});   // nothing was written: let the tap be retried
+    // Let the tap be retried at once (the move id makes a retry safe). A claim
+    // that already carries its plan is kept, marked stale, so the retry
+    // resumes with the planned qty (S69).
+    const cur = await val(db, `${INTAKE}/${pid}/done/${loc}/${key}`).catch(() => null);
+    if (cur?.claiming && isObj(cur.plan)) await claimRef.update({ at: 0 }).catch(() => {});
+    else await claimRef.remove().catch(() => {});
     throw e;
   }
   // Written. Finished? Close the record and write the History row — a failure
   // here never takes back the claim of a size that was raised.
   try {
-    const ids = await finishIntake({ db, pid, product, uid, nowMs, newId });
-    if (ids?.[loc]?.[key]) requestId = ids[loc][key];
+    await finishIntake({ db, pid, uid, nowMs });
   } catch (e) { console.warn("intake close/history failed", pid, e?.message); }
-  return { ok: true, qty, requestId };
+  return { ok: true, qty, movementId, ...(none ? { none } : {}) };
 }
 
-// Raise any shop step now fully confirmed (or whose batch claim went stale),
+// Mark any shop step now fully confirmed (or whose marker claim went stale),
 // then close the record if everything is in. Safe to run again and again.
-async function finishIntake({ db, pid, product, uid, nowMs, newId }) {
+async function finishIntake({ db, pid, uid, nowMs }) {
   let after = await val(db, `${INTAKE}/${pid}`);
-  const out = {};
   for (const st of Object.values(after?.steps || {})) {
     const b = after?.batch?.[st.loc];
     const open = !b || (b.claiming && nowMs - num(b.at) > CLAIM_STALE_MS);
     if (after?.status === "pending" && stepNeedsBatch(after, st) && stepConfirmed(after, st) && open) {
       // eslint-disable-next-line no-await-in-loop
-      const ids = await raiseShopBatch({ db, pid, rec: after, step: st, product, uid, nowMs, newId });
-      if (ids) out[st.loc] = ids;
+      await raiseShopBatch({ db, pid, step: st, uid, nowMs });
       // eslint-disable-next-line no-await-in-loop
       after = await val(db, `${INTAKE}/${pid}`);
     }
   }
-  // S67: the shop and the Concrete side are in → Hub 2 takes what is left.
-  const legOpen = !after?.hubLeg || (after.hubLeg.claiming && nowMs - num(after.hubLeg.at) > CLAIM_STALE_MS);
-  if (after && (after.status === "pending" || after.status === "nothing") && hubLegNeeded(after) && stepsComplete(after) && legOpen) {
-    let ids = null;
-    try { ids = await raiseHubLeg({ db, pid, rec: after, product, uid, nowMs, newId }); } catch (e) {
-      // One more go: no staff tap follows a finished pop-up (Sonnet review, S67).
-      console.warn("intake hub leg retry", pid, e?.message);
-      ids = await raiseHubLeg({ db, pid, rec: after, product, uid, nowMs, newId });
-    }
-    if (ids) Object.assign(out, ids);
-    after = await val(db, `${INTAKE}/${pid}`);
-  }
-  // A "nothing" record whose hub leg raised rows closes too — its History row
-  // then names the Hub 2 units (Sonnet review, S67).
-  const closable = after && (after.status === "pending" || (after.status === "nothing" && num(after.hubLeg?.requests) > 0));
-  if (closable && intakeComplete(after)) await closeIntake(db, pid, after, nowMs);
-  return out;
+  if (after && after.status === "pending" && intakeComplete(after)) await closeIntake(db, pid, after, nowMs);
+  return {};
 }
 
 // Close a finished record: ONE writer (claims historyKey), and the History
@@ -914,10 +862,11 @@ async function writeHistory(db, pid, rec, nowMs) {
   await db.ref(`${INTAKE}/${pid}`).update({ historyKey: key });
 }
 function historyRow(pid, rec, nowMs) {
-  const ids = [], units = {};
+  const ids = [], moves = [], units = {};
   for (const [loc, bySize] of Object.entries(rec.done || {})) {
     for (const d of Object.values(bySize || {})) {
       if (d?.requestId) ids.push(d.requestId);
+      if (d?.movementId) moves.push(d.movementId);
       units[loc] = (units[loc] || 0) + num(d?.qty);
     }
   }
@@ -931,9 +880,11 @@ function historyRow(pid, rec, nowMs) {
     at: nowMs, by: rec.by?.uid || "intake", byName: "Auto-solve at intake", status: "done", division: 2,
     kind: "autosolve", autoKind: rec.kind, hub: rec.hub, reason: rec.reason || null,
     ...(blockKey ? { blockPath: `${BLOCKED}/${clothing ? "clothing" : "sneakers"}/${blockKey}` } : {}),
-    requestIds: ids, seedPaths,
+    // S68: what moved on the spot (stock_movements ids). Undo stops the
+    // pattern; stock that was physically carried stays where it went.
+    requestIds: ids, movementIds: moves, seedPaths,
     seat: !clothing && units[HUB3] > 0 ? { location: HUB3, pid, solveId: `in_${pid}` } : null,
-    msg: `${rec.reason}. Sent ${where}.`,
+    msg: `${rec.reason}. ${moves.length ? "Moved on the spot" : "Sent"}: ${where}.`,
   };
 }
 
@@ -1141,9 +1092,9 @@ async function refreshClothingPatterns({ db, nowMs }) {
 }
 
 module.exports = {
-  ROOT, INTAKE, PATTERNS, BLOCKED, ALTERNATE, INTAKE_ROWS, MIN_PATTERN, FRESH_MS, INSTANT_REASON, FORCED_SNEAKER_HUB, STRAY_MAX, STRAY_OTHER_MIN,
+  ROOT, INTAKE, PATTERNS, BLOCKED, ALTERNATE, MIN_PATTERN, FRESH_MS, FORCED_SNEAKER_HUB, STRAY_MAX, STRAY_OTHER_MIN,
   sizeKeyOf, brandKeyOf, isKidsSneaker, realSizes, isSneaker,
-  sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, stepsComplete, raiseShopBatch, finishIntake, hubLegLines, raiseHubLeg, HUB_LEG_WAIT,
+  sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, stepsComplete, raiseShopBatch, finishIntake, hubLegLines, planHubLeg, moveNow, intakeMovementId, MOVE_REASON,
   clothingWantsForTest: (a) => clothingWants(a),
   decideIntake, confirmIntakeSize, IntakeError, writeHistory, closeIntake, loadSneakerPolicy, chooseClothingShop, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
   buildSneakerPatterns, manualSneakerSolves, qualifies, refreshSneakerPatterns, buildClothingPatterns, refreshClothingPatterns,
