@@ -749,23 +749,30 @@ export function PostNowButton({ api, busy, run, lastAt, runState = null }) {
     const t = setTimeout(() => setArmed(false), POST_NOW_ARM_MS);
     return () => clearTimeout(t);
   }, [armed]);
-  // Live: the poster's state now (a pause from the Scheduling switch or the Mac shows at once too).
+  // Live: the poster's state now (a pause from the Scheduling switch or the Mac shows at once too). A check that
+  // started before his last tap is dropped (it would flip the button back to the old state); coming back to the
+  // page checks at once.
+  const taps = useRef(0);
   useEffect(() => {
     if (!api || typeof api.brainRun !== "function") return undefined;
     let stop = false;
     const poll = async () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-      try { const r = await api.brainRun(); if (!stop && r) setLive(r); } catch (e) { /* the next poll tries again */ }
+      const seq = taps.current;
+      try { const r = await api.brainRun(); if (!stop && r && seq === taps.current) setLive(r); } catch (e) { /* the next poll tries again */ }
     };
     poll();
     const t = setInterval(poll, RUN_POLL_MS);
-    return () => { stop = true; clearInterval(t); };
+    const onVis = () => { if (document.visibilityState === "visible") poll(); };
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVis);
+    return () => { stop = true; clearInterval(t); if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVis); };
   }, [api]);
   const [note, setNote] = useState(null);
   const mode = RUN_MODE[live && live.state] || "post";
   const tap = () => {
     if (!armed) { setArmed(true); return; }
     setArmed(false);
+    taps.current += 1;
     if (mode === "pause") {
       run(async () => { const r = await api.brainPauseRun(); setNote(null); if (r && r.run) setLive(r.run); return r; }, { reload: false });
       return;
@@ -782,8 +789,9 @@ export function PostNowButton({ api, busy, run, lastAt, runState = null }) {
   const label = mode === "pause" ? (armed ? "Tap again to pause" : "Pause posting")
     : mode === "resume" ? (armed ? "Tap again to resume" : "Resume posting")
     : (armed ? "Tap again to post" : "Done approving - post now");
-  const status = mode === "pause" ? (live.state === "starting" || !count ? "Starting - tap twice to pause" : `Posting ${count} - tap twice to pause`)
-    : mode === "resume" ? `Paused${count ? `: ${count} posted` : ""}. ${live.pausedFor === "button" ? "The album being sent finishes, then nothing more goes out. " : ""}Resume posts the rest and anything approved since.`
+  const later = live && live.waitsTill ? ` - continues at ${live.waitsTill}` : "";
+  const status = mode === "pause" ? (live.state === "starting" || !count ? `Starting${later} - tap twice to pause` : `Posting ${count}${later} - tap twice to pause`)
+    : mode === "resume" ? `Paused${count ? `: ${count} posted` : ""}. Nothing more goes out${live.pausedFor === "button" ? " (an album already being sent finishes first)" : ""}. Resume posts the rest and anything approved since.`
     : null;
   const look = armed ? { ...bGreen, background: AMBER, color: "#111" } : mode === "pause" ? { ...bGray, color: AMBER, border: `1px solid ${AMBER}` } : bGreen;
   return (

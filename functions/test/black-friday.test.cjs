@@ -682,3 +682,15 @@ test("POST / PAUSE (S71): a pause already in force is kept; the Scheduling switc
   await _internals.brainPause(db, true, "junid", 11);
   assert.ok(!(await db.ref(`${C}/pausedFor`).once("value")).val(), "the switch stops at once, not after the album");
 });
+
+test("POST / PAUSE (S71): the run is found by the slot id the Mac records, counted by what can still go", async () => {
+  const db = seed();
+  const C = `${core.ROOT}/brain/control`;
+  const at = Date.parse("2026-12-11T17:00:00Z");
+  await db.ref(C).set({ postNow: { at, by: "junid" }, postNowUsed: at, postNowSlot: `2026-12-13-p${at}` });
+  await db.ref(`${core.ROOT}/brain/slots/2026-12-13-p${at}`).set({ status: "running", albums: [
+    { status: "partly sent", pids: ["a", "b"] }, { status: "short", pids: ["c"] }, { status: "skipped", pids: ["d"] },
+    { status: "planned", pids: ["e", "f", "g", "h"], parts: { a: { status: "sent", pids: ["e", "f"] } } } ] });
+  const r = await _internals.brainRun(db, Date.parse("2026-12-13T19:00:00Z"));
+  assert.deepEqual([r.state, r.sent, r.total, r.waitsTill], ["posting", 4, 6, "08:00"]);
+});

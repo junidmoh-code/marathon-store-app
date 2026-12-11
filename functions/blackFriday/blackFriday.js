@@ -735,21 +735,30 @@ async function brainView(db) {
 //          "posting" (the press run has albums still to go) · "paused" (posting is paused with a run or press left)
 //   sent / total: photos of the press run posted / in it (albums closed by a newer press not counted)
 const sastDay = (ms) => new Date(Number(ms) + 2 * 3600_000).toISOString().slice(0, 10);
-const ALBUM_LEFT = new Set(["planned", "partly sent"]);
-async function brainRun(db) {
+const sastHour = (ms) => new Date(Number(ms) + 2 * 3600_000).getUTCHours();
+async function brainRun(db, nowMs = Date.now()) {
   const C = `${core.ROOT}/brain/control`;
-  const [paused, pausedFor, postNow, used] = await Promise.all(["paused", "pausedFor", "postNow", "postNowUsed"].map((k) => val(db, `${C}/${k}`)));
+  const [paused, pausedFor, postNow, used, slotId] = await Promise.all(["paused", "pausedFor", "postNow", "postNowUsed", "postNowSlot"].map((k) => val(db, `${C}/${k}`)));
   const pressAt = Number(postNow && postNow.at) || 0, usedAt = Number(used) || 0;
   let slot = null;
-  if (usedAt) for (const day of [sastDay(usedAt), sastDay(usedAt + 86_400_000)]) { slot = await val(db, `${core.ROOT}/brain/slots/${day}-p${usedAt}`); if (slot) break; }
-  const albums = slot ? (Array.isArray(slot.albums) ? slot.albums : Object.values(slot.albums || {})).filter((a) => a && typeof a === "object" && a.status !== "closed") : [];
+  // The run's own slot (the Mac records its id when it plans the press); else its usual name (the day it was planned).
+  if (usedAt && typeof slotId === "string" && slotId.endsWith(`-p${usedAt}`)) slot = await val(db, `${core.ROOT}/brain/slots/${slotId}`);
+  if (!slot && usedAt) for (const day of [sastDay(usedAt), sastDay(usedAt + 86_400_000)]) { slot = await val(db, `${core.ROOT}/brain/slots/${day}-p${usedAt}`); if (slot) break; }
+  const albums = slot ? (Array.isArray(slot.albums) ? slot.albums : Object.values(slot.albums || {})).filter((a) => a && typeof a === "object") : [];
   const count = (x) => (Array.isArray(x) ? x.filter(Boolean).length : x && typeof x === "object" ? Object.keys(x).length : 0);
-  const total = albums.reduce((n, a) => n + count(a.pids), 0);
-  const sent = albums.reduce((n, a) => n + (a.status === "sent" ? count(a.pids) : Object.values(a.parts || {}).filter((x) => x && (x.status === "sent" || x.status === "partly sent")).reduce((m, x) => m + count(x.pids), 0)), 0);
-  const left = !!slot && slot.status !== "done" && albums.some((a) => ALBUM_LEFT.has(a.status));
+  const partsSent = (a) => Object.values(a.parts || {}).filter((x) => x && (x.status === "sent" || x.status === "partly sent")).reduce((m, x) => m + count(x.pids), 0);
+  // sent: albums that went (a "partly sent" album is finished too); still to go: the planned ones (less their parts out).
+  // Albums closed by a newer press, held short, empty or skipped are not in the count (they are not going in this run).
+  let sent = 0, toGo = 0;
+  for (const a of albums) {
+    if (a.status === "sent" || a.status === "partly sent") sent += count(a.pids);
+    else if (a.status === "planned") { const out = Math.min(partsSent(a), count(a.pids)); sent += out; toGo += count(a.pids) - out; }
+  }
+  const left = !!slot && slot.status !== "done" && albums.some((a) => a.status === "planned");
   const pending = pressAt > usedAt;
   const state = paused === true ? (left || pending ? "paused" : "idle") : pending ? "starting" : left ? "posting" : "idle";
-  return { state, sent: Math.min(sent, total), total, pausedFor: paused === true ? pausedFor || null : null, pressAt: pressAt || null };
+  const h = sastHour(nowMs);
+  return { state, sent, total: sent + toGo, pausedFor: paused === true ? pausedFor || null : null, pressAt: pressAt || null, ...(h < 8 || h >= 20 ? { waitsTill: "08:00" } : {}) };
 }
 // SCHEDULING TAB (Junid, 30 Nov 2026): the most photos in one album (one posting window), 5–30. Writes only
 // brain/control/albumSize, the setting the posting brain already reads (marathon-group-poster bin/bf-brain.mjs

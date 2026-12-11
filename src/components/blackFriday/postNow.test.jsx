@@ -76,7 +76,7 @@ describe("PostNowButton as a start / pause / resume toggle", () => {
     await flush();
     expect(api.brainPauseRun).toHaveBeenCalledTimes(1);
     expect(label(t)).toBe("Resume posting");
-    expect(status(t)).toMatch(/^Paused: 12 of 40 posted\. The album being sent finishes/);
+    expect(status(t)).toBe("Paused: 12 of 40 posted. Nothing more goes out (an album already being sent finishes first). Resume posts the rest and anything approved since.");
     // resume = a new press
     act(() => btn(t).props.onClick()); expect(label(t)).toBe("Tap again to resume");
     await act(async () => { btn(t).props.onClick(); });
@@ -95,7 +95,7 @@ describe("PostNowButton as a start / pause / resume toggle", () => {
     await act(async () => { vi.advanceTimersByTime(RUN_POLL_MS + 5); });
     await flush();
     expect(label(t)).toBe("Resume posting");
-    expect(status(t)).toBe("Paused: 3 of 9 posted. Resume posts the rest and anything approved since.");
+    expect(status(t)).toBe("Paused: 3 of 9 posted. Nothing more goes out. Resume posts the rest and anything approved since.");
   });
   it("nothing to post and paused: the plain Done approving button", async () => {
     const api = { brainRun: vi.fn(async () => ({ state: "idle", sent: 0, total: 0 })), brainPostNow: vi.fn(), brainPauseRun: vi.fn() };
@@ -103,5 +103,31 @@ describe("PostNowButton as a start / pause / resume toggle", () => {
     await act(async () => { t = TestRenderer.create(<PostNowButton api={api} busy={false} run={(fn) => fn()} lastAt={null} runState={{ state: "idle" }} />); });
     await flush();
     expect(label(t)).toBe("Done approving - post now");
+  });
+});
+
+describe("PostNowButton live state never goes back in time", () => {
+  afterEach(() => vi.useRealTimers());
+  it("a check that started before the tap is dropped", async () => {
+    let resolveOld;
+    const api = {
+      brainRun: vi.fn().mockImplementationOnce(() => new Promise((r) => { resolveOld = r; })).mockImplementation(async () => ({ state: "paused", sent: 4, total: 8, pausedFor: "button" })),
+      brainPostNow: vi.fn(), brainPauseRun: vi.fn(async () => ({ ok: true, run: { state: "paused", sent: 4, total: 8, pausedFor: "button" } })),
+    };
+    let t;
+    await act(async () => { t = TestRenderer.create(<PostNowButton api={api} busy={false} run={(fn) => fn()} lastAt={null} runState={{ state: "posting", sent: 4, total: 8 }} />); });
+    expect(label(t)).toBe("Pause posting");
+    act(() => btn(t).props.onClick());
+    await act(async () => { btn(t).props.onClick(); });
+    expect(label(t)).toBe("Resume posting");
+    await act(async () => { resolveOld({ state: "posting", sent: 4, total: 8 }); });
+    expect(label(t)).toBe("Resume posting");
+  });
+  it("overnight it says when it continues", async () => {
+    const api = { brainRun: vi.fn(async () => ({ state: "posting", sent: 5, total: 14, waitsTill: "08:00" })), brainPostNow: vi.fn(), brainPauseRun: vi.fn() };
+    let t;
+    await act(async () => { t = TestRenderer.create(<PostNowButton api={api} busy={false} run={(fn) => fn()} lastAt={null} />); });
+    await act(async () => { await Promise.resolve(); });
+    expect(t.root.findByProps({ "data-testid": "post-now-status" }).props.children).toBe("Posting 5 of 14 - continues at 08:00 - tap twice to pause");
   });
 });
