@@ -114,3 +114,36 @@ test("a server marker for another shop does not let the row through", async () =
   const res = await processFirstBatchRequest({ db, requestId: "r1", nowIso: T1 });
   assert.equal(res.withdrawn, true);
 });
+
+// ─── S66 corrections (Junid 11 Dec 2026 07:19 §1): Hub 2 gets up to ITS OWN policy ──
+// After the shop and the Concrete side, Hub 2 takes what is left only up to
+// its own policy; anything beyond stays at Central.
+const capWorld = ({ centralAfterShop, concreteOpen }) => {
+  const rr = intakeRow("marathon-pe", { qty: 10, status: "fulfilled", resolvedAt: T1 });
+  const db = makeFakeDb({
+    config: { refillEngine: { ...CONFIG, routes: { ...CONFIG.routes, concrete: "central" }, defaultRunByStore: { ...CONFIG.defaultRunByStore, hub2: { M: 10 } }, [FIRST_BATCH_OFF_KEY]: { "marathon-pe": true, trophy: true } } },
+    products: { p1: { id: "p1", name: "Tee", productType: "clothing", category: "Clothing", subcategory: "T-Shirts", categoryKey: "t-shirts", sizes: ["M"] } },
+    stock: { central: { p1: { M: cell(centralAfterShop) } }, "marathon-pe": { p1: { M: cell(10) } }, concrete: { p1: { M: seed() } } },
+    refill_requests: { r1: rr, rc: { productId: "p1", size: "M", qty: concreteOpen, requestingLocation: "concrete", status: "open", createdAt: "2026-12-05T12:00:00.000Z" } },
+    refill_engine: { autosolve: { intakeRows: { r1: { pid: "p1", loc: "marathon-pe" } } }, open: { concrete: { p1: { M: { refillId: "rc", qty: concreteOpen, source: "central", runId: "fb_x" } } } } },
+  });
+  return db;
+};
+const legOf = (db) => Object.values(db.state.root.refill_requests).filter((r) => r.requestingLocation === "hub2");
+
+test("200 arrive, Marathon 10, Concrete 10, Hub 2 policy 10: Hub 2 gets 10, 170 stay at Central", async () => {
+  const db = capWorld({ centralAfterShop: 190, concreteOpen: 10 });
+  await processFirstBatchRequest({ db, requestId: "r1", nowIso: T1 });
+  const legs = legOf(db);
+  assert.equal(legs.length, 1);
+  assert.equal(legs[0].qty, 10, "never above Hub 2's own policy");
+  assert.equal(190 - 10 - legs[0].qty, 170);
+});
+
+test("25 arrive, Marathon 10, Concrete 10: Hub 2 gets the 5 left (below its policy, so all of it)", async () => {
+  const db = capWorld({ centralAfterShop: 15, concreteOpen: 10 });
+  await processFirstBatchRequest({ db, requestId: "r1", nowIso: T1 });
+  const legs = legOf(db);
+  assert.equal(legs.length, 1);
+  assert.equal(legs[0].qty, 5, "Concrete's 10 are held back for Concrete");
+});

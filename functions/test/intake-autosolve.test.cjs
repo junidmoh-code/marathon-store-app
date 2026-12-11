@@ -236,10 +236,10 @@ test("patterns: Junid's 60-day manual solves weigh above where stock sits", () =
   assert.equal(pt.nike.hub, "hub2"); assert.equal(pt.nike.by, "manual"); assert.equal(ia.qualifies(pt.nike), true); assert.equal(pt.nike.of, 5);
   assert.equal(ia.qualifies(pt.puma), false);
   assert.equal(pt.vans.by, "stock"); assert.equal(ia.qualifies(pt.vans), true);
-  // 1 solve to Hub 1 never beats 100 Adidas at Hub 2 (architect review).
+  // 1 solve to Hub 1 never beats 100 at Hub 2 (Reebok; Adidas is forced since 11 Dec) (architect review).
   const p2 = {}; const h1 = {}; const h2 = {};
-  for (let i = 0; i < 4; i++) { p2[`a1${i}`] = P("Adidas"); h1[`a1${i}`] = cellQ(1); }
-  for (let i = 0; i < 100; i++) { p2[`a2${i}`] = P("Adidas"); h2[`a2${i}`] = cellQ(1); }
+  for (let i = 0; i < 4; i++) { p2[`a1${i}`] = P("Reebok"); h1[`a1${i}`] = cellQ(1); }
+  for (let i = 0; i < 100; i++) { p2[`a2${i}`] = P("Reebok"); h2[`a2${i}`] = cellQ(1); }
   const few = ia.buildSneakerPatterns({ hubRows: { hub1: h1, hub2: h2 }, products: p2, manual: { a10: { hub1: 1, hub2: 0 } } });
   assert.equal(ia.qualifies(few.adidas), false);
   // Without manual evidence Nike would be split.
@@ -264,4 +264,67 @@ test("manual solves: day-paged createdAt read; undone and seat-refused solves do
   const m = await ia.manualSneakerSolves({ db, nowMs: NOWMS });
   assert.deepEqual(m, { x1: { hub1: 0, hub2: 1 }, x6: { hub1: 1, hub2: 0 } });
   assert.equal(calls, 60);
+});
+
+// ─── S66 corrections (Junid, 11 Dec 2026 07:19) ─────────────────────────────
+test("§3 Adidas: adult sneakers forced to Hub 2 even when the pattern is split; kids Adidas still Hub 1", () => {
+  const adult = ia.sneakerDecision({ product: shoe({ brand: "Adidas", name: "Adidas campus", sizes: ["6", "7"] }), pattern: { hub: "hub2", n: 48, of: 49 } });
+  assert.equal(adult.auto, true); assert.equal(adult.hub, "hub2"); assert.equal(adult.forced, true);
+  assert.match(adult.reason, /Adidas adult sneakers always go to Hub 2/);
+  assert.equal(ia.sneakerDecision({ product: shoe({ brand: " adidas ", sizes: ["8"] }), pattern: null }).hub, "hub2", "no pattern at all, any spelling");
+  const kids = ia.sneakerDecision({ product: shoe({ brand: "Adidas", name: "Kids Adidas campus grey", sizes: ["30", "31"] }), pattern: { hub: "hub2", n: 48, of: 48 } });
+  assert.equal(kids.hub, "hub1"); assert.equal(kids.kids, true);
+  assert.equal(ia.sneakerDecision({ product: shoe({ brand: "Adidas" }), pattern: null, blocked: true }).auto, false, "Junid's own Undo still blocks");
+  assert.equal(ia.qualifies({ hub: "hub2", n: 1, of: 3, forced: "hub2" }), true);
+});
+
+const sneakerP = (brand) => ({ brand, category: "Footwear", productType: "sneaker", sizes: ["8", "9"], name: `${brand} shoe` });
+test("§4 a lone stray pair at one hub while the other holds 20+ of that product never splits the brand", () => {
+  const products = {}; const hub1 = {}; const hub2 = {};
+  for (let i = 0; i < 5; i++) { products[`v${i}`] = sneakerP("Vans"); hub2[`v${i}`] = cells({ 8: 2, 9: 2 }); }
+  hub2.v0 = cells({ 8: 10, 9: 10 });   // 20 at Hub 2
+  hub1.v0 = cells({ 8: 1 });           // the one stray at Hub 1
+  const pt = ia.buildSneakerPatterns({ hubRows: { hub1, hub2 }, products }).vans;
+  assert.equal(pt.hub, "hub2"); assert.equal(pt.n, 5); assert.equal(pt.of, 5); assert.equal(pt.strays, 1);
+  assert.equal(ia.qualifies(pt), true);
+  // not strays: 2 pairs beside 20, or 1 beside 19
+  hub1.v0 = cells({ 8: 2 });
+  assert.equal(ia.qualifies(ia.buildSneakerPatterns({ hubRows: { hub1, hub2 }, products }).vans), false);
+  hub1.v0 = cells({ 8: 1 }); hub2.v0 = cells({ 8: 10, 9: 9 });
+  assert.equal(ia.qualifies(ia.buildSneakerPatterns({ hubRows: { hub1, hub2 }, products }).vans), false);
+});
+test("§4 a Solve that sent a lone stray to the other hub is not one of Junid's solves", () => {
+  const products = {}; const hub2 = {};
+  for (let i = 0; i < 5; i++) { products[`n${i}`] = sneakerP("Puma"); hub2[`n${i}`] = cells({ 8: 2 }); }
+  hub2.n0 = cells({ 8: 10, 9: 10 });
+  const hub1 = { n0: cells({ 9: 1 }) };
+  const pt = ia.buildSneakerPatterns({ hubRows: { hub1, hub2 }, products, manual: { n0: { hub1: 1, hub2: 0 }, n1: { hub1: 0, hub2: 1 } } }).puma;
+  assert.equal(pt.hub, "hub2"); assert.equal(pt.manual1, 0); assert.equal(ia.qualifies(pt), true);
+});
+test("§4 brand level: one Solve to one hub beside 20+ to the other is dropped (the Adidas case); 1 beside 19 is not", () => {
+  const build = (n2) => {
+    const products = {}; const hub2 = {}; const manual = {};
+    for (let i = 0; i < n2; i++) { products[`a${i}`] = sneakerP("Asics"); hub2[`a${i}`] = cells({ 8: 2 }); manual[`a${i}`] = { hub1: 0, hub2: 1 }; }
+    products.x = sneakerP("Asics"); manual.x = { hub1: 1, hub2: 0 };
+    return ia.buildSneakerPatterns({ hubRows: { hub1: {}, hub2 }, products, manual }).asics;
+  };
+  const p20 = build(20);
+  assert.equal(p20.hub, "hub2"); assert.equal(p20.manual1, 0); assert.equal(p20.strays, 1); assert.equal(ia.qualifies(p20), true);
+  assert.equal(ia.qualifies(build(19)), false, "1 vs 19 is a real split");
+});
+test("§4 clothing: a lone stray at the other shop never splits a brand + category", () => {
+  const products = {}; const pe = {}; const tr = {};
+  for (let i = 0; i < 5; i++) { products[`c${i}`] = { brand: "Nike", category: "Clothing", productType: "clothing", categoryKey: "t-shirts" }; pe[`c${i}`] = cells({ M: 2 }); }
+  pe.c0 = cells({ S: 10, M: 10 }); tr.c0 = cells({ M: 1 });
+  const pt = ia.buildClothingPatterns({ shopRows: { "marathon-pe": pe, trophy: tr }, products })["nike__t-shirts"];
+  assert.equal(pt.shop, "marathon-pe"); assert.equal(pt.n, 5); assert.equal(pt.of, 5); assert.equal(pt.strays, 1);
+});
+
+test("§2 a one-size watch is asked about its \"_\" cell: Trophy's watch policy reaches the intake plan, and Pine follows Trophy", () => {
+  const engine = require("../lib/refill-engine.cjs");
+  const watch = { name: "Watch", brand: "Casio", category: "Accessories", productType: "clothing", categoryKey: "watches", subcategory: "Watches", sizes: ["_"] };
+  const config = { enabled: true, ruleBasedTargets: true, subcategoryRunByLocation: { trophy: { Watches: 3 } }, policyFollow: { "marathon-pine": "trophy" } };
+  const want = (loc) => ia.clothingWantsForTest({ engine, config, network: null, product: watch, pid: "w1", loc, centralRow: { _: { qty: 9 } } });
+  assert.deepEqual(want("trophy"), { _: { size: "_", want: 3 } });
+  assert.deepEqual(want("marathon-pine"), { _: { size: "_", want: 3 } });
 });
