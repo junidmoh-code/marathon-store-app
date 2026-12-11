@@ -179,6 +179,76 @@ function ViewImg({ url, photos, thumb, alt, style }) {
   return <img src={ready || (thumb ? thumb(url) : url)} alt={alt} draggable={false} decoding="async" style={style}
     onError={(e) => { if (e.currentTarget.src !== url) e.currentTarget.src = url; }} />;
 }
+// ── ZOOM (Junid, 11 Dec 2026): tap a photo in the opened view → full screen; pinch up to 4x, drag to pan, double-tap
+// toggles, ✕ closes back to the same product. Pure maths here; the view below only feeds it touches.
+export const ZOOM_MAX = 4;
+export const ZOOM_DOUBLE = 2.5;
+const DOUBLE_TAP_MS = 320, TAP_PX = 10;
+/** Keep the picture covering the screen: pan limited to what the zoom makes bigger than the box. Pure. */
+export function clampZoom(z, w, h) {
+  const k = Math.min(ZOOM_MAX, Math.max(1, z.k));
+  const mx = (w * (k - 1)) / 2, my = (h * (k - 1)) / 2;
+  return { k, x: k === 1 ? 0 : Math.min(mx, Math.max(-mx, z.x)), y: k === 1 ? 0 : Math.min(my, Math.max(-my, z.y)) };
+}
+/** Zoom to k keeping the point (px, py), measured from the box centre, where it is. Pure. */
+export function zoomAbout(z, k, px, py, w, h) {
+  const nk = Math.min(ZOOM_MAX, Math.max(1, k));
+  const r = nk / z.k;
+  return clampZoom({ k: nk, x: px - (px - z.x) * r, y: py - (py - z.y) * r }, w, h);
+}
+function ZoomView({ url, alt, photos, thumb, onClose }) {
+  const [z, setZ] = useState({ k: 1, x: 0, y: 0 });
+  const box = useRef(null);
+  const g = useRef({ mode: null });   // current gesture
+  const last = useRef({ at: 0, x: 0, y: 0 });
+  const zr = useRef(z); zr.current = z;
+  const size = () => { const b = box.current && box.current.getBoundingClientRect ? box.current.getBoundingClientRect() : null; return { w: (b && b.width) || 1, h: (b && b.height) || 1, l: (b && b.left) || 0, t: (b && b.top) || 0 }; };
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const onStart = (e) => {
+    const t = e.touches || [];
+    if (t.length === 2) { g.current = { mode: "pinch", d: dist(t) || 1, z: zr.current }; return; }
+    if (t.length === 1) g.current = { mode: "pan", x: t[0].clientX, y: t[0].clientY, z: zr.current, moved: false };
+  };
+  const onMove = (e) => {
+    const t = e.touches || [], c = g.current, { w, h, l, t: top } = size();
+    if (c.mode === "pinch" && t.length === 2) {
+      const mx = (t[0].clientX + t[1].clientX) / 2 - l - w / 2, my = (t[0].clientY + t[1].clientY) / 2 - top - h / 2;
+      setZ(zoomAbout(c.z, c.z.k * (dist(t) / c.d), mx, my, w, h));
+    } else if (c.mode === "pan" && t.length === 1) {
+      const dx = t[0].clientX - c.x, dy = t[0].clientY - c.y;
+      if (Math.hypot(dx, dy) > TAP_PX) c.moved = true;
+      if (c.z.k > 1) setZ(clampZoom({ k: c.z.k, x: c.z.x + dx, y: c.z.y + dy }, w, h));
+    }
+  };
+  const onEnd = (e) => {
+    const c = g.current, left = (e.touches || []).length;
+    if (c.mode === "pan" && !c.moved && left === 0) {
+      // A tap: the second one close behind the first toggles the zoom, about the finger.
+      const p = (e.changedTouches || [])[0] || { clientX: c.x, clientY: c.y };
+      const now = Date.now(), { w, h, l, t: top } = size();
+      if (now - last.current.at < DOUBLE_TAP_MS && Math.hypot(p.clientX - last.current.x, p.clientY - last.current.y) < 40) {
+        const cur = zr.current;
+        setZ(cur.k > 1 ? { k: 1, x: 0, y: 0 } : zoomAbout(cur, ZOOM_DOUBLE, p.clientX - l - w / 2, p.clientY - top - h / 2, w, h));
+        last.current = { at: 0, x: 0, y: 0 };
+      } else last.current = { at: now, x: p.clientX, y: p.clientY };
+    }
+    if (left === 1) { const t = e.touches[0]; g.current = { mode: "pan", x: t.clientX, y: t.clientY, z: zr.current, moved: true }; }
+    else if (left === 0) { g.current = { mode: null }; setZ((cur) => (cur.k <= 1.02 ? { k: 1, x: 0, y: 0 } : cur)); }
+  };
+  return (
+    <div data-testid="zoom" onClick={(e) => e.stopPropagation()} style={{ position: "fixed", inset: 0, background: "#000", zIndex: 70, display: "flex", flexDirection: "column", overscrollBehavior: "contain", ...NO_CALLOUT }}>
+      <div style={{ display: "flex", justifyContent: "flex-end", padding: "calc(10px + env(safe-area-inset-top)) 12px 8px" }}>
+        <button data-testid="zoom-close" onClick={onClose} style={{ ...bGray, minHeight: 44, minWidth: 44, padding: "0 14px" }} aria-label="Close zoom">✕</button>
+      </div>
+      <div ref={box} data-testid="zoom-box" onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onEnd} onDragStart={(e) => e.preventDefault()}
+        style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", touchAction: "none", padding: "0 8px calc(8px + env(safe-area-inset-bottom))", boxSizing: "border-box" }}>
+        <div data-testid="zoom-pic" data-k={z.k.toFixed(2)} style={{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.k})`, transformOrigin: "center", maxWidth: "100%", maxHeight: "100%", display: "flex", willChange: "transform" }}>
+          <ViewImg url={url} photos={photos} thumb={thumb} alt={alt} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", pointerEvents: "none", WebkitUserDrag: "none", ...NO_CALLOUT }} />
+        </div>
+      </div>
+    </div>
+  );
+}
 /**
  * The opened photo: the photo on screen beside the original (alone when there is no other), with Approve,
  * Regenerate and Next. Swipe = next / previous PRODUCT (Junid, 10 Dec 2026); ‹ › = this product's other photos.
@@ -194,6 +264,7 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = 
   const others = items.filter((g) => g.id !== "app");
   const first = [startId, r.startId].find(has) || (showing !== "app" && has(showing) ? showing : others.length ? others[others.length - 1].id : "app");
   const [sel, setSel] = useState(first);
+  const [zoom, setZoom] = useState(null);   // { url, alt } while a photo is open full screen
   // A NEW PHOTO REPLACES THE OLD ONE AT ONCE (Junid, 10 Dec 2026): when one lands while the product is open, it shows.
   const latest = `${r.aiGenId || ""}|${r.generatedUrl || ""}`;
   const seen = useRef(latest);
@@ -239,13 +310,13 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = 
         </div>
         <button data-testid="viewer-close" onClick={onClose} style={{ ...bGray, minHeight: 36, padding: "0 12px" }} aria-label="Close">✕</button>
       </div>
-      <div data-testid="viewer-strip" onClick={(e) => e.stopPropagation()} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onDragStart={(e) => e.preventDefault()}
+      <div data-testid="viewer-strip" onClick={(e) => { e.stopPropagation(); if (!(original && g && g.id !== "app") && g) setZoom({ url: g.url, alt: g.label }); }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onDragStart={(e) => e.preventDefault()}
         style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: 8, boxSizing: "border-box", overflow: "hidden", touchAction: "none", ...NO_CALLOUT }}>
         {g && (original && g.id !== "app"
           // ORIGINAL | GENERATED side by side (Junid, 6 Dec 2026): every other photo is shown beside the original.
           ? <div data-testid="viewer-compare" style={{ display: "flex", gap: 6, width: "100%", height: "100%" }}>
               {[{ u: original.url, t: "Original" }, { u: g.url, t: g.label || "Generated" }].map((c, n) => (
-                <div key={`${n}-${c.u}`} style={{ flex: "1 1 50%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4 }}>
+                <div key={`${n}-${c.u}`} data-testid={`viewer-tap-${n}`} onClick={(e) => { e.stopPropagation(); setZoom({ url: c.u, alt: c.t }); }} style={{ flex: "1 1 50%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4 }}>
                   <div data-testid={n === 0 ? "compare-original" : "compare-generated"} style={{ fontSize: 11, color: "#fff", opacity: 0.8 }}>{c.t}</div>
                   <ViewImg key={c.u} url={c.u} photos={photos} thumb={thumb} alt={c.t} style={{ maxWidth: "100%", maxHeight: "calc(100% - 20px)", ...img }} />
                 </div>
@@ -274,6 +345,7 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = 
           <button data-testid="viewer-next-product" disabled={!onNext} onClick={() => onNext && onNext()} style={{ ...bGray, minHeight: 52, padding: "0 16px", fontSize: 15, fontWeight: 700 }}>Next ›</button>
         </div>}
       </div>
+      {zoom && <ZoomView key={zoom.url} url={zoom.url} alt={zoom.alt} photos={photos} thumb={thumb} onClose={() => setZoom(null)} />}
     </div>
   );
 }
