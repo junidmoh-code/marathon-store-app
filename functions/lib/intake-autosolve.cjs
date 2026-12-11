@@ -348,15 +348,19 @@ async function raiseHubLeg({ db, pid, rec, product, uid, nowMs, newId, waitTries
     // on, an open Hub 2 row (an id, undated) would read as presence and
     // withdraw the shop row. So the leg waits — a few seconds at most — until
     // every open intake shop row holds its lock (the trigger has judged it).
-    for (let i = 0; i < waitTries; i++) {
+    let judged = false;
+    for (let i = 0; i <= waitTries; i++) {
       // eslint-disable-next-line no-await-in-loop
       const rows = (await openRequestsFor(db, pid)).filter((r) => r.requestingLocation === shop && r.createdFrom?.intake === true);
       // eslint-disable-next-line no-await-in-loop
       const locks = await Promise.all(rows.map((r) => val(db, `refill_engine/open/${shop}/${pid}/${engine.encodeSizeKey(r.size)}/refillId`)));
-      if (rows.every((r, j) => locks[j] === r.id || r.firstBatch?.lock)) break;
-      // eslint-disable-next-line no-await-in-loop
-      await sleep(waitMs);
+      if (rows.every((r, j) => locks[j] === r.id || r.firstBatch?.lock)) { judged = true; break; }
+      if (i < waitTries) await sleep(waitMs);   // eslint-disable-line no-await-in-loop
     }
+    // Still unjudged with the flag ON: raising now could withdraw a shop row
+    // (CodeRabbit, S67). Raise nothing — the engine's scan raises Hub 2's
+    // share from the seeded cells, as it did before S67.
+    if (!judged && cfg.refillRequestsProductIdIndex === true) { await finish({ none: "shop_rows_unjudged", hub }); return {}; }
     const [central, open, hubRow, hubLocks] = await Promise.all([
       val(db, `stock/${CENTRAL}/${pid}`), openRequestsFor(db, pid), val(db, `stock/${hub}/${pid}`), val(db, `refill_engine/open/${hub}/${pid}`),
     ]);
@@ -381,9 +385,13 @@ async function raiseHubLeg({ db, pid, rec, product, uid, nowMs, newId, waitTries
       const claim = await db.ref(lockPath).transaction((cur) => (cur && !ownPending(cur) ? undefined : { qty: l.qty, source: CENTRAL, createdAt: nowIso, runId, pending: true }));
       if (!claim.committed) continue;
       // eslint-disable-next-line no-await-in-loop
-      const hadCell = hubRow && hubRow[l.key] != null;
+      // The Undo marker lands BEFORE the seed (CodeRabbit, S67): a seed whose
+      // final update failed is still named on the retry. Undo only removes a
+      // cell that is still the untouched seed, so an extra name is harmless.
       // eslint-disable-next-line no-await-in-loop
-      if (await seedIfAbsent(db, `stock/${hub}/${pid}/${l.key}`, nowIso, network) && !hadCell) updates[`${INTAKE}/${pid}/seeds/${hub}/${l.key}`] = true;   // for Undo
+      if (!(hubRow && hubRow[l.key] != null)) await db.ref(`${INTAKE}/${pid}/seeds/${hub}/${l.key}`).set(true);
+      // eslint-disable-next-line no-await-in-loop
+      await seedIfAbsent(db, `stock/${hub}/${pid}/${l.key}`, nowIso, network);
       const id = newId();
       ids[l.key] = id;
       updates[`refill_requests/${id}`] = {

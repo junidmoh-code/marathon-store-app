@@ -506,3 +506,13 @@ test("S67 review: with the product-index flag ON the leg waits for the trigger t
   const hub2 = Object.values(readAt(db.state.root, "refill_requests")).filter((r) => r.productId === "h9" && r.requestingLocation === "hub2");
   assert.equal(hub2.reduce((t, r) => t + r.qty, 0), 6);   // 3 left a size, Hub 2 policy 3
 });
+test("S67 CodeRabbit: flag ON and the shop rows still unjudged when the wait ends → no Hub 2 row (the scan raises it later)", async () => {
+  const p = tee();
+  const db = clothingWorld({ products: { h10: p }, stock: { central: { h10: cells({ S: 5 }) } } });
+  db.state.root.config.refillEngine.refillRequestsProductIdIndex = true;
+  db.state.root.config.refillEngine.categoryPolicy["t-shirts"].concrete = { target: 0 };
+  const { hub2, rec } = await runClothing(db, "h10", p);
+  assert.equal(hub2.length, 0);
+  assert.equal(rec.hubLeg.none, "shop_rows_unjudged");
+  assert.equal(rec.status, "done");
+});
