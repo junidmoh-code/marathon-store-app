@@ -24,6 +24,10 @@
 // (functions/displayOnArrival/displayOnSale.js). The checkout literal gained
 // displayAwaitsSale. TIMING (the 15-minute due rule) is unchanged.
 //
+// RE-DERIVED ON PURPOSE (S68, Junid 11 Dec 2026): the one-open-request guard
+// in this block now also sees new-stock requests (no shop) and other hubs'.
+// What the block writes is unchanged.
+//
 // And the wall walk's new request is checked against the TRIGGER's own field
 // list, so "lands on the same card, in the same shape" is read off the code
 // rather than restated in a test.
@@ -51,8 +55,8 @@ const TIMING = slice("  const DISPLAY_REFILL_DELAY_MS", "  }, [orders, selectedH
 describe("the automatic display refill, byte for byte", () => {
   it("TRIGGER — the READY scheduling block, with Junid's S34 change", () => {
     expect(TRIGGER).not.toBeNull();
-    expect(TRIGGER.length).toBe(5107);
-    expect(sha(TRIGGER)).toBe("8f89d60fe54ec3bf1c21d8459e621b07718e20b43beb7b470862c876d554affc");
+    expect(TRIGGER.length).toBe(5125);
+    expect(sha(TRIGGER)).toBe("0476c316b43bb5b100ed6431d5ad1cd3125a6bac45150e6eee93a319f0ee00fb");
     // S34: a customer partner order going READY schedules nothing.
     expect(TRIGGER).toContain("if (status === STATUS.READY && awaitsDisplaySale(order) && productIsFootwear(resolveProductById(order.productId))) {");
   });

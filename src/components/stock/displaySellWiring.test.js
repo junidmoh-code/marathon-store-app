@@ -16,7 +16,7 @@ describe("display pair selling wiring", () => {
   it("a ✕ size, clothing and partner mode never prompt; only Marathon's walls", () => {
     expect(APP).toContain("if (!p || !s || !onSection2Hubs || !effectiveShop) return null;");
     expect(APP).toContain("if (sneakerOut(p, s)) return null;");
-    expect(APP).toContain("if (hasOpenDisplayRequest(orders, { store: effectiveShop, productId: p.id })) return null;");
+    expect(APP).toContain("if (hasOpenDisplayRequest(withIndexedRequests(orders, openDisplayIndex), { store: effectiveShop, productId: p.id, network: sectionNet })) return null;");
     expect(APP).toContain("!(unitsHere.stores || []).includes(effectiveShop)");
   });
   it("a pull counts once per order, and a failed pull is taken off the count", () => {

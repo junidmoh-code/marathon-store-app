@@ -229,13 +229,25 @@ function divisionOrder({ orderId, division, hub, product, nowIso, movementId }) 
 function openIndexUpdates(orderId, before, after) {
   const at = (o) => S.requestStoreFor(o) || (o.displayDivision !== null && o.displayDivision !== undefined ? divisionKey(o.displayDivision) : null);
   const key = (o) => (o && S.isOpenDisplayRequest(o) && o.productId && at(o)
-    && SAFE.test(o.productId) && SAFE.test(at(o)) ? `${OPEN_INDEX_ROOT}/${at(o)}/${o.productId}/${orderId}` : null);
+    && SAFE.test(o.productId) && SAFE.test(at(o)) ? `${at(o)}/${o.productId}/${orderId}` : null);
   const b = key(before), a = key(after);
   if (b === a) return null;
   const u = {};
-  if (b) u[b] = null;
-  if (a) u[a] = true;
+  if (b) {
+    u[`${OPEN_INDEX_ROOT}/${b}`] = null;
+    u[`${S.OPEN_REQUEST_MIRROR_ROOT}/${b}`] = null;
+  }
+  if (a) {
+    u[`${OPEN_INDEX_ROOT}/${a}`] = true;
+    u[`${S.OPEN_REQUEST_MIRROR_ROOT}/${a}`] = mirrorEntry(after);
+  }
   return u;
+}
+
+/** What a shop screen needs to know about an open request (S68): the app reads
+ *  this copy because it may not read /display_requests_open or the order. */
+function mirrorEntry(o) {
+  return { open: true, at: o.createdAt || null, due: o.displayRefillScheduledAt || null, hub: o.displayRefillHub || null };
 }
 
 const displayRequestOnArrival = onValueCreated(
@@ -259,16 +271,29 @@ const displayRequestOnArrival = onValueCreated(
 // event's before/after, so out-of-order delivery cannot leave it wrong; a
 // failed write throws and is retried. (Fable review.)
 async function syncOpenIndex(db, orderId, before, after) {
-  const current = await val(db, `orders/${orderId}`);
-  const u = {};
-  for (const stale of [before, after]) {
-    const k = openIndexUpdates(orderId, stale, null);
-    if (k) Object.assign(u, k);
+  let current = await val(db, `orders/${orderId}`);
+  const stales = [before, after];
+  let u = {};
+  // Two events for one order can run at once, and the one holding the older
+  // read can write last — which would leave a closed request in the mirror and
+  // its shoe off the shops' lists. So read again after writing, and redo it if
+  // the order moved. (S68, Opus review.)
+  for (let attempt = 0; attempt < 3; attempt++) {
+    u = {};
+    for (const stale of stales) {
+      const k = openIndexUpdates(orderId, stale, null);
+      if (k) Object.assign(u, k);
+    }
+    const now = openIndexUpdates(orderId, null, current);
+    if (now) Object.assign(u, now);
+    if (!Object.keys(u).length) return u;
+    await db.ref().update(u);
+    const again = await val(db, `orders/${orderId}`);
+    if (JSON.stringify(openIndexUpdates(orderId, null, again)) === JSON.stringify(now)) return u;
+    stales.push(current);
+    current = again;
   }
-  const now = openIndexUpdates(orderId, null, current);
-  if (now) Object.assign(u, now);
-  if (Object.keys(u).length) await db.ref().update(u);
-  return u;
+  throw new Error(`open index for order ${orderId} kept changing`);   // retried by the trigger
 }
 
 const displayOpenIndex = onValueWritten(

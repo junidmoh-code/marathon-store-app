@@ -371,3 +371,19 @@ describe("Print Labels inside Display Registration", () => {
     expect(t.root.findAll((n) => n.type === "button").some((b) => instText(b) === "Labels")).toBe(true);
   });
 });
+
+describe("S68: a shoe with an open new-stock request is off the list", () => {
+  const request = { id: "005", productId: "p1", requestDisplayPartner: true, destShop: null, displayDivision: 2,
+    status: "display_request", createdAt: "2026-12-11T05:54:00.000Z", displayRefillScheduledAt: "2026-12-11T05:54:00.000Z", displayRefillStatus: null };
+  const offered = (t) => t.root.findAll((n) => n.type === "button").some((b) => instText(b).includes("Not on the wall"));
+
+  it("no walk buttons while it is open — it is under Requested", () => {
+    const t = render({ orders: [request] });
+    expect(offered(t)).toBe(false);
+    expect(text(t)).toMatch(/Requested for Marathon PE · 1/);
+  });
+
+  it("back on the list once closed", () => {
+    expect(offered(render({ orders: [{ ...request, displayRefillStatus: "stockDepleted" }] }))).toBe(true);
+  });
+});

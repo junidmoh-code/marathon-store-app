@@ -146,9 +146,12 @@ test("the day key matches the app's saTodayKey and a same-day number is never re
 
 test("the open index covers shop requests and division requests, from the order as it is now", async () => {
   const open = { productId: "p1", destShop: "trophy", requestDisplayPartner: true, status: "display_request", displayRefillScheduledAt: "x", displayRefillStatus: null };
-  assert.deepEqual(openIndexUpdates("042", null, open), { "display_requests_open/trophy/p1/042": true });
-  assert.deepEqual(openIndexUpdates("044", null, { ...open, destShop: null, displayDivision: 1 }), { "display_requests_open/division_1/p1/044": true });
-  assert.deepEqual(openIndexUpdates("042", open, { ...open, displayRefillStatus: "refilled" }), { "display_requests_open/trophy/p1/042": null });
+  const M = "settings/displayRows_meta/openRequests";
+  const entry = { open: true, at: null, due: "x", hub: null };
+  assert.deepEqual(openIndexUpdates("042", null, open), { "display_requests_open/trophy/p1/042": true, [`${M}/trophy/p1/042`]: entry });
+  assert.deepEqual(openIndexUpdates("044", null, { ...open, destShop: null, displayDivision: 1 }), { "display_requests_open/division_1/p1/044": true, [`${M}/division_1/p1/044`]: entry });
+  // Closed: both copies go.
+  assert.deepEqual(openIndexUpdates("042", open, { ...open, displayRefillStatus: "refilled" }), { "display_requests_open/trophy/p1/042": null, [`${M}/trophy/p1/042`]: null });
   let db = fakeDb({ orders: { "042": { productId: "zz", destShop: "trophy", status: "incoming" } }, display_requests_open: { trophy: { p1: { "042": true } } } });
   await syncOpenIndex(db, "042", open, db.root.orders["042"]);
   assert.equal(db.root.display_requests_open?.trophy?.p1?.["042"], undefined);
@@ -169,4 +172,25 @@ test("syncOpenIndex: an unrelated order update writes nothing; a late 'closed' a
   db.root.orders["051"] = { ...div, displayRefillStatus: "refilled" };
   await syncOpenIndex(db, "051", div, db.root.orders["051"]);
   assert.equal(db.root.display_requests_open?.division_1?.p1?.["051"], undefined);
+});
+
+test("S68: an order that closes while its entry is being written ends up closed in both copies", async () => {
+  const open = { productId: "p1", destShop: null, displayDivision: 1, requestDisplayPartner: true, status: "display_request", displayRefillScheduledAt: "x", displayRefillStatus: null };
+  const db = fakeDb({ orders: { "060": open } });
+  const real = db.ref.bind(db);
+  let closed = false;
+  db.ref = (p) => {
+    const r = real(p);
+    if (p) return r;
+    const update = r.update.bind(r);
+    r.update = async (u) => {
+      // The close lands (and its own event finishes) just before this write.
+      if (!closed) { closed = true; db.root.orders["060"] = { ...open, displayRefillStatus: "refilled" }; }
+      return update(u);
+    };
+    return r;
+  };
+  await syncOpenIndex(db, "060", null, open);
+  assert.equal(db.root.display_requests_open?.division_1?.p1?.["060"], undefined);
+  assert.equal(db.root.settings?.displayRows_meta?.openRequests?.division_1?.p1?.["060"], undefined);
 });

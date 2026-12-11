@@ -227,6 +227,8 @@ import { policyKeepFor } from "./components/stock/saleRowPolicyCap";
 import { useExplicitTargetRows } from "./components/stock/useExplicitTargetRows";
 import { SALE_RAISED_REQUESTS } from "./config/saleRaisedRequests";
 import { DisplaySellPrompt, DisplaySellCounter } from "./components/assistant/DisplaySell";
+import { withIndexedRequests } from "./components/stock/displayRequestCore";
+import { useOpenDisplayIndex, useAllOpenDisplayIndex, readOpenIndexSoon } from "./components/stock/displayOpenIndexStore";
 import { agedDisplayPair, displayPullLine, displaySaleEntryPath, displaySaleEntry, displaySellDayPath, countDisplaySales, DISPLAY_SELL_TARGET } from "./components/stock/displaySellCore";
 import { displayUnitsByCell, slotsAfterOrderExits, displaySlotRepairs, displayRepairKey, pendingDisplayPullsByCell, mergePromised, displaySlotStoreFor, depletedTaskRevivable } from "./components/stock/displayPairCore";
 import { sendDisplayRow, closeDisplayRow, closeDisplayRowForPartnerSale } from "./components/stock/displayRowStore";
@@ -11366,6 +11368,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // holds the same size. See components/stock/displaySellCore.js for why it is
   // this shop's own Hub 1 wall only. Partner mode and ✕ sizes never prompt.
   const [displaySellPrompt, setDisplaySellPrompt] = useState(null);
+  // S68: open display requests this shop's feed cannot hold (new-stock requests
+  // name no shop) — for the one-open-request guard here and at checkout.
+  const openDisplayIndex = useOpenDisplayIndex(effectiveShop, sectionNet);
   const agedDisplayFor = (p, s) => {
     if (!p || !s || !onSection2Hubs || !effectiveShop) return null;
     if ((p.productType || "sneaker") === "clothing" || !productIsFootwear(p) || deadForOrder(p)) return null;
@@ -11376,7 +11381,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
     if (!sneakerGateReady(DISPLAY_PAIR_HUB) || !(sneakerAvail(p.id, s, DISPLAY_PAIR_HUB) > 0)) return null;
     const unitsHere = hub1DisplayUnits?.[promisedKey(p.id, s)];
     if (!unitsHere || !(unitsHere.units > 0) || !(unitsHere.stores || []).includes(effectiveShop)) return null;
-    if (hasOpenDisplayRequest(orders, { store: effectiveShop, productId: p.id })) return null;
+    if (hasOpenDisplayRequest(withIndexedRequests(orders, openDisplayIndex), { store: effectiveShop, productId: p.id, network: sectionNet })) return null;
     return agedDisplayPair(displaySlotsLive, { store: effectiveShop, productId: p.id, size: s, nowMs: serverNowMs() });
   };
   // true when the prompt opened — the caller then does NOT select/add the size.
@@ -12081,6 +12086,14 @@ export function AssistantView({ products, onExit, orders = [] }) {
       // afterwards, so nobody is left wondering.
       const raisedHere = new Set();
       const skippedRequests = [];
+      // S68: the mirror read NOW — a request raised while this checkout was
+      // waiting on its checks above is not in what the screen last rendered.
+      let guardOrders = withIndexedRequests(orders, openDisplayIndex);
+      for (const item of customerCart) {
+        if (!item.requestDisplayPartner) continue;
+        const store = (item.displayPairRequest === true && item.displayPairStore) || effectiveShop;
+        guardOrders = withIndexedRequests(guardOrders, await readOpenIndexSoon({ store }, item.product.id, sectionNet));
+      }
       // ── WHY THIS GUARD IS NOT BLIND, AND WHAT WOULD MAKE IT SO ────────────
       // /orders is store-scoped at the rule layer (useOrders(myShop)), so a
       // guard that reads it can only fence a store the feed can SEE. The wall
@@ -12106,7 +12119,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
         if (!item.requestDisplayPartner) return false;
         const store = (item.displayPairRequest === true && item.displayPairStore) || effectiveShop;
         const k = `${store}::${item.product.id}`;
-        if (raisedHere.has(k) || hasOpenDisplayRequest(orders, { store, productId: item.product.id })) return true;
+        if (raisedHere.has(k) || hasOpenDisplayRequest(guardOrders, { store, productId: item.product.id, network: sectionNet })) return true;
         raisedHere.add(k);
         return false;
       };
@@ -13477,6 +13490,7 @@ function WarehouseView({ products = [], onExit }) {
   // This hub's orders only (useHubOrders) — the app-wide whole-node read is
   // switched off while this card is open (Junid 26 Nov 2026).
   const liveOrders = useHubOrders(selectedHub, whNet);
+  const openDisplayIndex = useAllOpenDisplayIndex(whNet);   // S68: other hubs' open display requests, for the guards
   // Orders this device has just sent, shown as sent at once while the write
   // runs (markSentAndPrint). An entry stops applying the moment the live
   // record has left Incoming, or if it is a different order (number reused).
@@ -13495,6 +13509,8 @@ function WarehouseView({ products = [], onExit }) {
       return p && p.createdAt === (o.createdAt ?? null) && (o.status === STATUS.INCOMING || o.status === STATUS.COMING_TOMORROW) ? { ...o, ...p.patch } : o;
     }), { settled: liveOrders?.settled, scope: liveOrders?.scope, error: liveOrders?.error });
   }, [liveOrders, optimisticSent]);
+  // S68: this hub's orders plus every open display request elsewhere — guards only.
+  const guardOrders = useMemo(() => withIndexedRequests(orders, openDisplayIndex), [orders, openDisplayIndex]);
   // Drop entries the live list has caught up with.
   useEffect(() => {
     const keys = Object.keys(optimisticSent);
@@ -13707,11 +13723,11 @@ function WarehouseView({ products = [], onExit }) {
     const out = {};
     for (const o of depletedCards) {
       const reqStore = requestStoreFor(o);
-      if (!reqStore || !o.productId) continue;
-      if (hasOpenDisplayRequest(orders, { store: reqStore, productId: o.productId })) out[o.id] = true;
+      if (!o.productId) continue;
+      if (hasOpenDisplayRequest(guardOrders, { store: reqStore, division: o.displayDivision, productId: o.productId, exceptId: o.id, network: whNet })) out[o.id] = true;
     }
     return out;
-  }, [depletedCards, orders]);
+  }, [depletedCards, guardOrders, whNet]);
   const revivalBlockedKey = Object.keys(revivalBlockedIds).sort().join(",");
   const [revivedIds, setRevivedIds] = useState({});
   useEffect(() => {
@@ -14105,9 +14121,7 @@ function WarehouseView({ products = [], onExit }) {
         // real — it simply does not schedule a duplicate refill.
         // (Spec-conformance review.)
         const reqStore = requestStoreFor(order);
-        const blockers = reqStore
-          ? otherOpenDisplayRequests(orders, { store: reqStore, productId: order.productId, exceptId: order.id })
-          : [];
+        const blockers = otherOpenDisplayRequests(guardOrders, { store: reqStore, division: order.displayDivision, productId: order.productId, exceptId: order.id, network: whNet });
         //
         // NO EARLY RETURN. The order still goes READY and everything the
         // CUSTOMER's half depends on still happens — the insight log, the
@@ -14679,11 +14693,11 @@ function WarehouseView({ products = [], onExit }) {
     // message names the order to look at instead of sending them hunting.
     // (Spec-conformance review.)
     const undoStore = requestStoreFor(order);
-    const undoBlockers = undoStore
-      ? otherOpenDisplayRequests(orders, { store: undoStore, productId: order.productId, exceptId: order.id })
-      : [];
+    // Read now as well: the live mirror may not have answered yet.
+    const fresh = await readOpenIndexSoon({ store: undoStore, division: order.displayDivision }, order.productId, whNet);
+    const undoBlockers = otherOpenDisplayRequests(withIndexedRequests(guardOrders, fresh), { store: undoStore, division: order.displayDivision, productId: order.productId, exceptId: order.id, network: whNet });
     if (undoBlockers.length) {
-      window.alert(`Order #${undoBlockers[0].id} already has an open display request for this shoe at ${SHOP_LABELS[undoStore] || undoStore}. Undoing this one would send a second pair to the same wall — resolve that task instead. Nothing was changed.`);
+      window.alert(`Order #${undoBlockers[0].id} already has an open display request for this shoe${undoStore ? ` at ${SHOP_LABELS[undoStore] || undoStore}` : ""}. Undoing this one would send a second pair to the same wall — resolve that task instead. Nothing was changed.`);
       return;
     }
     // THE SAME READINESS GATE THE SEND HAS, for the same reason and in the

@@ -67,6 +67,7 @@
 
 import { stockSizeKey, decodeSizeKey } from "../../utils/sizeKey";
 import { GATED_SNEAKER_HUBS, gatedSneakerHubs } from "./availabilityCore";
+import { sectionOf, listLocations } from "../../utils/networkRegistry";
 
 export const DISPLAY_ROWS_ROOT = "settings/displayRows";
 /** Where the sale-close function parks its idempotency leases. */
@@ -760,13 +761,40 @@ export function isOpenDisplayRequest(order) {
   return true;
 }
 
-/** Open requests keyed `${store}::${productId}`. */
+// ── WHO A REQUEST IS FOR (S68, Junid 11 Dec 2026) ────────────────────────────
+// A request names a SHOP, or — when new stock raised it (displayOnArrival.js) —
+// a DIVISION and no shop: one pair for either wall of that side. Matching on the
+// shop alone made those invisible, so the Display Register still offered the
+// shoe and every guard let a second request through.
+export const divisionRequestKey = (n) => `division_${n}`;
+
+export function requestKeyFor(order) {
+  const store = requestStoreFor(order);
+  if (store) return store;
+  const d = order?.displayDivision;
+  return d === null || d === undefined ? null : divisionRequestKey(d);
+}
+
+/** Every key whose open request already covers this target: a shop is covered
+ *  by its own requests and its division's; a division by its own and either
+ *  shop's. `network` is the location registry (null → the built-in one). */
+export function requestClashKeys({ store = null, division = null } = {}, network = null) {
+  if (store) {
+    const s = sectionOf(network, store);
+    return s === null || s === undefined ? [store] : [store, divisionRequestKey(s)];
+  }
+  if (division === null || division === undefined) return [];
+  return [divisionRequestKey(division),
+    ...listLocations(network, { type: "store", section: division }).map((l) => l.id)];
+}
+
+/** Open requests keyed `${store or division_n}::${productId}`. */
 export function openRequestIndex(orders) {
   const m = new Map();
   for (const [id, o] of Object.entries(orders || {})) {
     const order = o && typeof o === "object" ? { id, ...o } : null;
     if (!isOpenDisplayRequest(order)) continue;
-    const store = requestStoreFor(order);
+    const store = requestKeyFor(order);
     if (!store || !order.productId) continue;
     const k = `${store}::${order.productId}`;
     if (!m.has(k)) m.set(k, []);
@@ -785,22 +813,22 @@ export function openRequestIndex(orders) {
  * already getting one) is cheap to get wrong in the safe direction — the
  * operator can always raise it again once the first resolves.
  */
-export function hasOpenDisplayRequest(orders, { store, productId, exceptId = null }) {
-  if (!store || !productId) return false;
-  const list = openRequestIndex(orders).get(`${store}::${productId}`) || [];
-  // `exceptId` is for the paths that RE-OPEN an existing request rather than
-  // raise a new one — the READY re-stamp and the refill undo. They have to ask
-  // "is any OTHER request open for this wall", because the order in their hand
-  // is the one they are about to open and would otherwise block itself.
-  return list.some((o) => !exceptId || String(o.id) !== String(exceptId));
+export function hasOpenDisplayRequest(orders, target) {
+  return otherOpenDisplayRequests(orders, target).length > 0;
 }
 
 /** The other open requests for this wall, so a refusal can NAME the one that
  *  blocked it. A message that says which order to look at is actionable; "there
  *  is already one" sends an operator hunting. */
-export function otherOpenDisplayRequests(orders, { store, productId, exceptId = null }) {
-  if (!store || !productId) return [];
-  return (openRequestIndex(orders).get(`${store}::${productId}`) || [])
+export function otherOpenDisplayRequests(orders, { store = null, division = null, productId, exceptId = null, network = null }) {
+  const keys = productId ? requestClashKeys({ store, division }, network) : [];
+  if (!keys.length) return [];
+  const index = openRequestIndex(orders);
+  // `exceptId` is for the paths that RE-OPEN an existing request rather than
+  // raise a new one — the READY re-stamp and the refill undo. They have to ask
+  // "is any OTHER request open for this wall", because the order in their hand
+  // is the one they are about to open and would otherwise block itself.
+  return keys.flatMap((k) => index.get(`${k}::${productId}`) || [])
     .filter((o) => !exceptId || String(o.id) !== String(exceptId));
 }
 
