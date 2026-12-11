@@ -126,7 +126,7 @@ export async function raiseDisplayRequest({ orders, store, product, hubData, net
     // ── THE ORDINARY GUARD: an open request from EITHER path blocks. ──────
     // The mirror is read at the tap too (S68): a shop-bound device's feed
     // never holds a division request.
-    const indexed = await readOpenIndexNow(store, productId, network);
+    const indexed = await readOpenIndexNow({ store }, productId, network);
     const blocker = otherOpenDisplayRequests(withIndexedRequests(orders, indexed), { store, productId, network })[0];
     if (blocker) {
       return note({ ok: false, already: true, orderId: blocker.id,

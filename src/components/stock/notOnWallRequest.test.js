@@ -15,6 +15,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 let TREE = {};
+let FAIL_READ = null;                        // a path prefix whose reads reject
 let NOW = Date.parse("2026-09-24T10:00:00.000Z");
 let AUTO_TICK = 0;                           // ms the clock advances on every read of it
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -62,7 +63,7 @@ const locks = new Map();                     // path -> tail promise (serialise 
 vi.mock("firebase/database", () => ({
   ref: (_db, path = "") => path,
   child: (base, path) => [base, path].filter(Boolean).join("/"),
-  get: async (path) => { await tick(); const v = read(path); return { val: () => v, exists: () => v != null }; },
+  get: async (path) => { await tick(); if (FAIL_READ && String(path).startsWith(FAIL_READ)) throw new Error("offline"); const v = read(path); return { val: () => v, exists: () => v != null }; },
   set: async (path, value) => { await tick(); write(path, value); },
   update: async (path, patch) => {
     await tick();
@@ -402,6 +403,15 @@ describe("an open request with no shop still blocks a second one", () => {
     mirror("division_2");
     expect(await raiseDisplayRequest(args())).toMatchObject({ ok: false, already: true, orderId: "005" });
     expect(wallRequests()).toHaveLength(0);
+  });
+
+  it("a mirror that cannot be read raises nothing", async () => {
+    FAIL_READ = "settings/displayRows_meta/openRequests/division_2";
+    try {
+      const res = await raiseDisplayRequest(args());
+      expect(res.ok).toBe(false);
+      expect(wallRequests()).toHaveLength(0);
+    } finally { FAIL_READ = null; }
   });
 
   it("the other division's request does not block", async () => {

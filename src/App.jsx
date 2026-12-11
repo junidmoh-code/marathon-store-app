@@ -229,7 +229,7 @@ import { useExplicitTargetRows } from "./components/stock/useExplicitTargetRows"
 import { SALE_RAISED_REQUESTS } from "./config/saleRaisedRequests";
 import { DisplaySellPrompt, DisplaySellCounter } from "./components/assistant/DisplaySell";
 import { withIndexedRequests } from "./components/stock/displayRequestCore";
-import { useOpenDisplayIndex, useAllOpenDisplayIndex } from "./components/stock/displayOpenIndexStore";
+import { useOpenDisplayIndex, useAllOpenDisplayIndex, readOpenIndexSoon } from "./components/stock/displayOpenIndexStore";
 import { agedDisplayPair, displayPullLine, displaySaleEntryPath, displaySaleEntry, displaySellDayPath, countDisplaySales, DISPLAY_SELL_TARGET } from "./components/stock/displaySellCore";
 import { displayUnitsByCell, slotsAfterOrderExits, displaySlotRepairs, displayRepairKey, pendingDisplayPullsByCell, mergePromised, displaySlotStoreFor, depletedTaskRevivable } from "./components/stock/displayPairCore";
 import { sendDisplayRow, closeDisplayRow, closeDisplayRowForPartnerSale } from "./components/stock/displayRowStore";
@@ -12087,6 +12087,14 @@ export function AssistantView({ products, onExit, orders = [] }) {
       // afterwards, so nobody is left wondering.
       const raisedHere = new Set();
       const skippedRequests = [];
+      // S68: the mirror read NOW — a request raised while this checkout was
+      // waiting on its checks above is not in what the screen last rendered.
+      let guardOrders = withIndexedRequests(orders, openDisplayIndex);
+      for (const item of customerCart) {
+        if (!item.requestDisplayPartner) continue;
+        const store = (item.displayPairRequest === true && item.displayPairStore) || effectiveShop;
+        guardOrders = withIndexedRequests(guardOrders, await readOpenIndexSoon({ store }, item.product.id, sectionNet));
+      }
       // ── WHY THIS GUARD IS NOT BLIND, AND WHAT WOULD MAKE IT SO ────────────
       // /orders is store-scoped at the rule layer (useOrders(myShop)), so a
       // guard that reads it can only fence a store the feed can SEE. The wall
@@ -12112,7 +12120,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
         if (!item.requestDisplayPartner) return false;
         const store = (item.displayPairRequest === true && item.displayPairStore) || effectiveShop;
         const k = `${store}::${item.product.id}`;
-        if (raisedHere.has(k) || hasOpenDisplayRequest(withIndexedRequests(orders, openDisplayIndex), { store, productId: item.product.id, network: sectionNet })) return true;
+        if (raisedHere.has(k) || hasOpenDisplayRequest(guardOrders, { store, productId: item.product.id, network: sectionNet })) return true;
         raisedHere.add(k);
         return false;
       };
@@ -14686,7 +14694,9 @@ function WarehouseView({ products = [], onExit }) {
     // message names the order to look at instead of sending them hunting.
     // (Spec-conformance review.)
     const undoStore = requestStoreFor(order);
-    const undoBlockers = otherOpenDisplayRequests(guardOrders, { store: undoStore, division: order.displayDivision, productId: order.productId, exceptId: order.id, network: whNet });
+    // Read now as well: the live mirror may not have answered yet.
+    const fresh = await readOpenIndexSoon({ store: undoStore, division: order.displayDivision }, order.productId, whNet);
+    const undoBlockers = otherOpenDisplayRequests(withIndexedRequests(guardOrders, fresh), { store: undoStore, division: order.displayDivision, productId: order.productId, exceptId: order.id, network: whNet });
     if (undoBlockers.length) {
       window.alert(`Order #${undoBlockers[0].id} already has an open display request for this shoe${undoStore ? ` at ${SHOP_LABELS[undoStore] || undoStore}` : ""}. Undoing this one would send a second pair to the same wall — resolve that task instead. Nothing was changed.`);
       return;

@@ -61,6 +61,11 @@ describe("the mirror fills what a shop-bound feed cannot hold", () => {
     expect(hasOpenDisplayRequest(merged, { store: "trophy", productId: "p1" })).toBe(false);
   });
 
+  it("a newer order under a reused number is not hidden by yesterday's closed one", () => {
+    const old = { ...shop, id: "005", productId: "zz", createdAt: "2026-12-10T05:00:00.000Z", displayRefillStatus: "refilled" };
+    expect(hasOpenDisplayRequest(withIndexedRequests([old], index), { store: "trophy", productId: "p1" })).toBe(true);
+  });
+
   it("nothing mirrored hands back the same list", () => {
     const orders = [shop];
     expect(withIndexedRequests(orders, {})).toBe(orders);

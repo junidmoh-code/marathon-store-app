@@ -34,16 +34,26 @@ function useOpenDisplayKeys(list) {
   return index;
 }
 
-/** The same shape, read NOW for one product — the check at the tap. */
-export async function readOpenIndexNow(store, productId, network) {
+/** The same shape, read NOW for one product — the check at the tap. THROWS if
+ *  any key cannot be read: half an answer must not read as "nothing open". */
+export async function readOpenIndexNow({ store = null, division = null }, productId, network) {
   const out = {};
-  await Promise.all(requestClashKeys({ store }, network).map(async (k) => {
-    try {
-      const ids = (await get(ref(database, `${OPEN_REQUEST_MIRROR_ROOT}/${k}/${productId}`))).val();
-      if (ids) out[k] = { [productId]: ids };
-    } catch (err) {
-      console.warn(`Open display requests for ${k} not read:`, err?.message || err);
-    }
+  await Promise.all(requestClashKeys({ store, division }, network).map(async (k) => {
+    const ids = (await get(ref(database, `${OPEN_REQUEST_MIRROR_ROOT}/${k}/${productId}`))).val();
+    if (ids) out[k] = { [productId]: ids };
   }));
   return out;
+}
+
+/** The same read for a path that must not stall or fail on it (a customer's
+ *  checkout, offline): after `ms`, or on an error, answers "nothing more". */
+export function readOpenIndexSoon(target, productId, network, ms = 2500) {
+  let timer;
+  return Promise.race([
+    readOpenIndexNow(target, productId, network),
+    new Promise((resolve) => { timer = setTimeout(() => resolve({}), ms); }),
+  ]).catch((err) => {
+    console.warn("Open display requests not read:", err?.message || err);
+    return {};
+  }).finally(() => clearTimeout(timer));
 }

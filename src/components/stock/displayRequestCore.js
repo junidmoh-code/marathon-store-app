@@ -64,16 +64,20 @@ export const REQUEST_LOCK_MS = 2 * 60 * 1000;
 export const OPEN_REQUEST_MIRROR_ROOT = "settings/displayRows_meta/openRequests";
 
 /** The orders a screen streams, plus a stand-in for each mirrored open request
- *  it does not hold. An order the screen DOES hold always wins over the mirror. */
+ *  it does not hold. An order the screen DOES hold wins over the mirror —
+ *  unless the mirror's is a NEWER order under the same number (/orders ids are
+ *  reused daily, and a feed can lag). */
 export function withIndexedRequests(orders, index) {
-  const have = new Set((orders || []).map((o) => String(o?.id)));
+  const have = new Map((orders || []).map((o) => [String(o?.id), o?.createdAt || ""]));
   const extra = [];
   for (const [key, byProduct] of Object.entries(index || {})) {
     const m = /^division_(.+)$/.exec(key);
     for (const [productId, ids] of Object.entries(byProduct || {})) {
       for (const [id, v] of Object.entries(ids || {})) {
-        if (!v || have.has(id)) continue;
-        have.add(id);
+        if (!v) continue;
+        const heldAt = have.get(id);
+        if (heldAt !== undefined && !(heldAt && v.at && String(v.at) > String(heldAt))) continue;
+        have.set(id, v.at || "");
         extra.push({
           id, productId, requestDisplayPartner: true, status: WALL_WALK_STATUS,
           destShop: m ? null : key, displayDivision: m ? Number(m[1]) : null,

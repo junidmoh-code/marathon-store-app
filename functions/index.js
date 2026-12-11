@@ -7317,6 +7317,7 @@ exports.specialRevertOnReceipt = require("./specialRevert/specialRevert.js").spe
 // See functions/displayOnArrival/. Deploy by name, index FIRST, backfill, then trigger:
 //   firebase deploy --only functions:displayOpenIndex
 //   node scripts/display/display-on-arrival-backlog.mjs --backfill
+//   node scripts/display/fill-open-request-mirror.cjs --apply   (S68: the app's copy)
 //   firebase deploy --only functions:displayRequestOnArrival
 {
   const doa = require("./displayOnArrival/displayOnArrival.js");

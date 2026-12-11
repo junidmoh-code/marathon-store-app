@@ -196,12 +196,12 @@ describe("the re-openers ask the guard before they re-open", () => {
   });
 
   it("the refill undo refuses when another request holds the wall", () => {
-    expect(APP).toMatch(/otherOpenDisplayRequests\(guardOrders, \{ store: undoStore, division: order\.displayDivision, productId: order\.productId, exceptId: order\.id, network: whNet \}\)/);
+    expect(APP).toMatch(/otherOpenDisplayRequests\(withIndexedRequests\(guardOrders, fresh\), \{ store: undoStore, division: order\.displayDivision, productId: order\.productId, exceptId: order\.id, network: whNet \}\)/);
     expect(APP).toMatch(/if \(undoBlockers\.length\) \{[\s\S]{0,400}?return;/);
   });
 
   it("both re-openers exclude the order in hand, or they would block themselves", () => {
-    const uses = APP.match(/otherOpenDisplayRequests\([^)]*\)/g) || [];
+    const uses = APP.match(/otherOpenDisplayRequests\([^{]*\{[^}]*\}\)/g) || [];
     expect(uses.length).toBeGreaterThanOrEqual(2);
     for (const u of uses) expect(u).toMatch(/exceptId: order\.id/);
   });
