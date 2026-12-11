@@ -281,16 +281,6 @@ async function claimShopLock({ db, rr, requestId, pid, sizeKey, store, runId, no
  * @param requestId the /refill_requests key that was written
  * @param nowIso    injectable clock
  */
-// S66: is this the intake auto-solve's own straight-to-shop row?
-async function isIntakeShopRow(db, requestId, rr) {
-  const cf = rr && rr.createdFrom;
-  if (!cf || cf.intake !== true || cf.solveId !== `in_${rr.productId}`) return false;
-  // Written by intake-autosolve.cjs raiseShopBatch in the same update as the
-  // row, under refill_engine (client-unwritable) — a staff account cannot forge it.
-  const mark = (await db.ref(`refill_engine/autosolve/intakeRows/${requestId}`).once("value")).val();
-  return !!mark && mark.pid === rr.productId && mark.loc === rr.requestingLocation;
-}
-
 async function processFirstBatchRequest({ db, requestId, nowIso, pathEnabled = FIRST_BATCH_PATH_ENABLED }) {
   const now = nowIso || new Date().toISOString();
   const reqRef = db.ref(`refill_requests/${requestId}`);
@@ -328,13 +318,10 @@ async function processFirstBatchRequest({ db, requestId, nowIso, pathEnabled = F
   // Junid, 5 Dec 2026: this shop takes no first batch any more (see FIRST_BATCH_OFF_KEY). Judged BEFORE the
   // central-fed branch, so a later central-fed entry for the same shop cannot reopen Central → shop.
   const shopOff = (await db.ref(`config/refillEngine/${FIRST_BATCH_OFF_KEY}/${store}`).once("value")).val() === true;
-  // S66 (Junid 10 Dec 2026 22:29, "shops first, Hub 2 last" for NEW STOCK AT
-  // INTAKE): a row the intake auto-solve raised for a product just saved at
-  // Central goes straight to Marathon PE / Trophy even while the shop is
-  // switched off for every other first batch. Proved by the server-only marker
-  // refill_engine/autosolve/intakeRows/{requestId}, never by the row's own
-  // fields or by /settings (staff-writable).
-  if (shopOff && !(await isIntakeShopRow(db, requestId, rr))) pathEnabled = false;
+  // S68 (Junid, 11 Dec 2026): the S66 exception that let intake rows past this
+  // switch is gone — new stock now moves on the spot at intake and never comes
+  // through here as a request, so the 5 Dec rule stands with no exception.
+  if (shopOff) pathEnabled = false;
   // ── CENTRAL-FED CLOTHING (lib/central-fed.cjs, owner 8 Oct 2026) ──────────
   // A store that keeps its clothing in the shop (Concrete) gets its first
   // batch straight from Central and NOTHING at any hub: no hub seed, no hub
@@ -708,6 +695,6 @@ module.exports = {
   centralReservations,
   seedCell,
   FIRST_BATCH_HUB, FIRST_BATCH_RUN_PREFIX, SOLVE_UNDONE_REASON, CENTRAL_DECLINED_REASON, firstBatchRunId,
-  FIRST_BATCH_PATH_ENABLED, PATH_OFF_REASON, FIRST_BATCH_OFF_KEY, firstBatchOffFor, isIntakeShopRow, HUB2_PRESENT_REASON, hub2PresenceSignals, openHub2RequestIds, clientCellKey,
+  FIRST_BATCH_PATH_ENABLED, PATH_OFF_REASON, FIRST_BATCH_OFF_KEY, firstBatchOffFor, HUB2_PRESENT_REASON, hub2PresenceSignals, openHub2RequestIds, clientCellKey,
   hubForShop, NON_HUB_FLOW_KEYS,
 };

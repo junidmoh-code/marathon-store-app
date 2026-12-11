@@ -862,9 +862,10 @@ exports.seatDivisionSolve = onCall(
 );
 
 // ─── S66 AUTO-SOLVE AT INTAKE (Junid, 10 Dec 2026) — lib/intake-autosolve.cjs ─
-// A new sneaker saved into Central is decided (Hub 1 / Hub 2 / Missing
-// Products) and planned here; the saving device's pop-up then raises it one
-// size per tap through intakeAutoSolveConfirm. The trigger raises nothing.
+// A new sneaker or clothing item saved into Central is decided and planned
+// here; the saving device's pop-up then MOVES it one size per tap through
+// intakeAutoSolveConfirm — on the spot, never a refill request (S68, Junid
+// 11 Dec 2026). The trigger moves nothing.
 //   firebase deploy --only functions:intakeAutoSolve,functions:intakeAutoSolveConfirm,functions:intakeAutoSolveChoose,functions:intakeAutoSolvePatterns
 exports.intakeAutoSolve = onValueCreated(
   {
@@ -896,7 +897,6 @@ exports.intakeAutoSolveConfirm = onCall(
     try {
       return await confirmIntakeSize({
         db, uid: request.auth.uid, isSuper: isSuperAdminToken(request.auth.token), data: request.data, nowMs: Date.now(),
-        newId: () => db.ref("refill_requests").push().key,
       });
     } catch (e) {
       if (e instanceof IntakeError) throw new HttpsError(e.code, e.message);
