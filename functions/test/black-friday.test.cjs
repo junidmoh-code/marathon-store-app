@@ -516,6 +516,17 @@ test("Done approving - post now: records the press and lifts a pause (Junid, 11 
   assert.equal(v.paused, false);
 });
 
+test("Done approving - post now never lifts the frame-sample pause", async () => {
+  const db = seed();
+  await db.ref(`${core.ROOT}/brain/control`).set({ paused: true, pausedFor: "frame-v2" });
+  const r = await _internals.brainPostNow(db, "junid", 7000);
+  assert.ok(r.heldFor);
+  const c = (await db.ref(`${core.ROOT}/brain/control`).once("value")).val();
+  assert.equal(c.paused, true);
+  assert.equal(c.pausedFor, "frame-v2");
+  assert.equal(c.postNow.at, 7000);
+});
+
 test("CAPTION (Junid 20 Nov): two lines, every in-stock size, never a range", () => {
   const cap = require("../blackFriday/caption.cjs");
   assert.equal(core.captionPreview(750, [{ sizes: "6-11" }]), "R750\nAvailable sizes: 6, 7, 8, 9, 10, 11");

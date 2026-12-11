@@ -743,9 +743,14 @@ async function brainPause(db, paused, uid, nowMs) {
 // everything approved up to this moment (the Mac's bin/bf-brain.mjs plans it); approvals after it wait for the next
 // press. The press also lifts a Pause (the press is the go-ahead); Pause still stops a run that is going.
 async function brainPostNow(db, uid, nowMs) {
-  await db.ref(`${core.ROOT}/brain/control`).update({ postNow: { at: nowMs, by: uid || null }, paused: false, pausedFor: null, pausedAt: null, resumedAt: nowMs, resumedBy: "Done approving - post now" });
+  // A pause waiting for Junid's OK to new frame samples (pausedFor "frame-v2") is NOT lifted by a press: that OK comes
+  // from his own chat. The press is still recorded and runs once that pause is lifted.
+  const framePause = (await val(db, `${core.ROOT}/brain/control/pausedFor`)) === "frame-v2";
+  const upd = { postNow: { at: nowMs, by: uid || null } };
+  if (!framePause) Object.assign(upd, { paused: false, pausedFor: null, pausedAt: null, resumedAt: nowMs, resumedBy: "Done approving - post now" });
+  await db.ref(`${core.ROOT}/brain/control`).update(upd);
   await log(db, { at: nowMs, by: uid || null, action: "brainPostNow" });
-  return { ok: true, postNowAt: nowMs };
+  return { ok: true, postNowAt: nowMs, ...(framePause ? { heldFor: "frame samples: posting starts after your OK to them" } : {}) };
 }
 async function brainSlot(db, { day, i, at }, uid, nowMs) {
   // Ongoing daily plan (Junid, 20 Nov): any day from the start on (no end date); slot ids 0–7.
