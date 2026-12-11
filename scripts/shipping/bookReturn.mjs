@@ -196,6 +196,7 @@ const lockerShape = ({ p, d }) => {
  * Every Courier Guy locker the parcel fits near `at`, online and listed, nearest first. → [{ id, provider, name, address, hours, description, km }]
  * `maxKm`: Courier Guy's own search radius is ~25 km and answers `pickup_points: null` beyond it (#2181: the nearest
  * lockers were 27–30 km away). With nothing found, the search is asked once more out to maxKm (`max_distance`, km).
+ * `want`: the id of a locker a person chose; when the first answer does not list it, the search is asked out to maxKm too.
  */
 export async function nearestLockers(client, at, size, { maxKm = null, want = null } = {}) {
   const ask = (extra) => client.getPickupPoints({ lat: at.lat, lng: at.lng, order_closest: "true", type: "locker", ...extra });

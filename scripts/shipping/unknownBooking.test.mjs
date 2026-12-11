@@ -327,8 +327,10 @@ describe("placing the customer (#2181: a Limpopo customer was placed in Cape Tow
     // already in the first answer, or no locker chosen: one call, as before
     asked.length = 0;
     await nearestLockers(client, AT, "L", { maxKm: 50, want: "CG1" });
+    expect(asked).toHaveLength(1);
+    asked.length = 0;
     await nearestLockers(client, AT, "L", { maxKm: 50 });
-    expect(asked.length).toBe(2);
+    expect(asked).toHaveLength(1);
   });
 });
 
