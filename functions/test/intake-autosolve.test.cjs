@@ -349,3 +349,80 @@ test("§4 clothing brand level: one Trophy product beside 20+ STOCKED at PE is a
   const seeds = mk(0);
   assert.equal(seeds.of, 21); assert.equal(seeds.strays, undefined);
 });
+
+// ── S67 THE HUB 2 LEG AT INTAKE (Junid, 11 Dec 2026) ───────────────────────────
+// After Marathon PE and Concrete, whatever remains raises Hub 2 up to Hub 2's
+// engine policy, capped by what is left.
+async function runClothing(db, pid, p) {
+  await ia.decideIntake({ db, pid, product: p, nowMs: NOW });
+  let t = NOW;
+  for (const step of ["s1", "s2"]) {
+    const rec = readAt(db.state.root, `settings/autosolve/intake/${pid}`);
+    for (const k of Object.keys(rec.steps[step].lines || {})) await ia.confirmIntakeSize({ db, uid: "u1", data: { pid, step, key: k }, nowMs: (t += 1000), newId });
+  }
+  const rec = readAt(db.state.root, `settings/autosolve/intake/${pid}`);
+  const rows = Object.entries(readAt(db.state.root, "refill_requests") || {}).filter(([, r]) => r.productId === pid);
+  return { rec, rows, hub2: rows.filter(([, r]) => r.requestingLocation === "hub2") };
+}
+test("S67 clothing: 3 remain after Marathon PE + Concrete → Hub 2 gets exactly those 3", async () => {
+  const p = tee();
+  // S/M/L: 5 each → 2 PE + 2 Concrete + 1 left; XL/XXL: 4 each → nothing left. 3 remain.
+  const db = clothingWorld({ products: { h3: p }, stock: { central: { h3: cells({ S: 5, M: 5, L: 5, XL: 4, XXL: 4 }) } } });
+  const { rec, hub2 } = await runClothing(db, "h3", p);
+  assert.equal(hub2.reduce((t, [, r]) => t + r.qty, 0), 3);
+  assert.deepEqual(hub2.map(([, r]) => r.size).sort(), ["L", "M", "S"]);
+  for (const [id, r] of hub2) {
+    assert.equal(r.requestSource, "solve"); assert.equal(r.createdFrom.via, "first_batch_hub2_leg"); assert.equal(r.createdFrom.firstBatch, true);
+    assert.equal(r.createdFrom.store, "marathon-pe"); assert.ok(r.earlyRelease);
+    const lock = readAt(db.state.root, `refill_engine/open/hub2/h3/${r.size}`);
+    assert.equal(lock.refillId, id); assert.equal(lock.runId, "first_batch:in_h3"); assert.equal(lock.source, "central");
+  }
+  assert.equal(rec.status, "done"); assert.equal(rec.hubLeg.hub, "hub2"); assert.equal(rec.hubLeg.units, 3);
+  const hist = readAt(db.state.root, `settings/missingProductsSolved/${rec.historyKey}`);
+  assert.match(hist.msg, /3 to Hub 2/);
+});
+test("S67 clothing: 100 remain → Hub 2 gets only its policy (3 a size), the rest stays at Central", async () => {
+  const p = tee();
+  const db = clothingWorld({ products: { h4: p }, stock: { central: { h4: cells({ S: 24, M: 24, L: 24, XL: 24, XXL: 24 }) } } });
+  const { rec, hub2, rows } = await runClothing(db, "h4", p);
+  const by = (loc) => rows.filter(([, r]) => r.requestingLocation === loc).reduce((t, [, r]) => t + r.qty, 0);
+  assert.equal(by("marathon-pe"), 10); assert.equal(by("concrete"), 10);
+  assert.equal(hub2.length, 5); assert.equal(by("hub2"), 15);
+  for (const [, r] of hub2) assert.equal(r.qty, 3);
+  assert.equal(rec.status, "done");
+});
+test("S67 clothing: Hub 2's stock and an engine-held Hub 2 size count; the pick of the shop row raises no second leg", async () => {
+  const p = tee();
+  const db = clothingWorld({ products: { h5: p }, stock: { central: { h5: cells({ S: 24, M: 24, L: 24, XL: 24, XXL: 24 }) }, hub2: { h5: cells({ S: 2 }) } },
+    refill_engine: { open: { hub2: { h5: { M: { qty: 3, source: "central", runId: "2026-12-11T07-00", refillId: "engineRow", createdAt: "2026-12-11T07:00:00.000Z" } } } } } });
+  const { hub2, rows } = await runClothing(db, "h5", p);
+  const q = Object.fromEntries(hub2.map(([, r]) => [r.size, r.qty]));
+  assert.equal(q.S, 1);          // policy 3 − 2 already at Hub 2
+  assert.equal(q.M, undefined);  // the engine already bookkeeps Hub 2's M
+  assert.equal(q.L, 3);
+  // Central picks the Marathon PE row for L: the first-batch trigger sees its own finished lock.
+  const { processFirstBatchRequest } = require("../lib/first-batch.cjs");
+  const [peId, pe] = rows.find(([, r]) => r.requestingLocation === "marathon-pe" && r.size === "L");
+  await db.ref(`refill_requests/${peId}`).update({ status: "fulfilled", sentQty: pe.qty });
+  const res = await processFirstBatchRequest({ db, requestId: peId, nowIso: new Date(NOW + 60_000).toISOString() });
+  assert.notEqual(res.raised, true);
+  const after = Object.values(readAt(db.state.root, "refill_requests")).filter((r) => r.productId === "h5" && r.requestingLocation === "hub2" && r.size === "L");
+  assert.equal(after.length, 1);
+});
+test("S67 clothing: nothing planned for the shop or Concrete → Hub 2 still raised at once, no tap", async () => {
+  const p = tee();
+  const db = clothingWorld({ products: { h6: p }, stock: { central: { h6: cells({ S: 6 }) } } });
+  db.state.root.config.refillEngine.categoryPolicy["t-shirts"]["marathon-pe"] = { target: 0 };
+  db.state.root.config.refillEngine.categoryPolicy["t-shirts"].concrete = { target: 0 };
+  const r = await ia.decideIntake({ db, pid: "h6", product: p, nowMs: NOW });
+  assert.equal(r.decided, "nothing");
+  const rec = readAt(db.state.root, "settings/autosolve/intake/h6");
+  const hub2 = Object.values(readAt(db.state.root, "refill_requests") || {}).filter((x) => x.productId === "h6" && x.requestingLocation === "hub2");
+  assert.equal(hub2.length, 1); assert.equal(hub2[0].qty, 3); assert.equal(hub2[0].size, "S"); assert.ok(rec.hubLeg.at);
+});
+test("S67 hubLegLines: min(policy − on hand, free, cap); bookkept sizes skipped", () => {
+  const wants = { S: { size: "S", want: 3 }, M: { size: "M", want: 3 }, L: { size: "L", want: 30 } };
+  const out = ia.hubLegLines({ wants, hubRow: { S: { qty: 1 } }, free: { S: 100, M: 1, L: 100 }, queued: new Set(["M"]), cap: 20 });
+  assert.deepEqual(out.map((l) => [l.key, l.qty]), [["S", 2], ["L", 20]]);
+});
+
