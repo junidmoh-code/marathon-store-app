@@ -58,7 +58,8 @@ import {
 } from "./displayRowCore";
 import { registerDisplayRow, closeDisplayRow } from "./displayRowStore";
 import { raiseDisplayRequest } from "./displayRequestStore";
-import { wallRequestsFor, pickDisplaySourceHub } from "./displayRequestCore";
+import { wallRequestsFor, pickDisplaySourceHub, withIndexedRequests } from "./displayRequestCore";
+import { useOpenDisplayIndex } from "./displayOpenIndexStore";
 import { readyPromisedByCell } from "./availabilityCore";
 import { serverNowMs } from "../../utils/serverTime";
 import { useDisplayRowsState, useStockCellsState } from "./useStock";
@@ -103,7 +104,8 @@ export function requestLine(r) {
   const hub = r.order?.displayRefillHub || r.hub || null;
   const from = hub ? ` · ${labelFor(hub)}` : "";
   if (r.state === "sent") {
-    return `Sent · size ${formatSize(String(r.size ?? "?"))} · ${hhmm(r.at)}${from} — on the wall`;
+    const after = r.order?.displayDivision != null ? "confirm On the wall when it arrives" : "on the wall";
+    return `Sent · size ${formatSize(String(r.size ?? "?"))} · ${hhmm(r.at)}${from} — ${after}`;
   }
   if (r.state === "depleted") return `Stock depleted${from} · ${hhmm(r.at)} — nothing was sent`;
   const at = hhmm(r.order?.raisedAt || r.order?.createdAt || r.at);
@@ -258,9 +260,14 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   // requests, from either path) and the two hubs' cells. The ready promises
   // are netted off exactly as the order screen nets them, so "holds stock"
   // means a pair the picker can actually send.
+  // The feed plus the open-request mirror (S68): a request with no shop (new
+  // stock) is not in a shop-bound device's feed, and its shoe must still leave
+  // the list.
+  const openIndex = useOpenDisplayIndex(store, network);
+  const requestOrders = useMemo(() => withIndexedRequests(orders, openIndex), [orders, openIndex]);
   const requests = useMemo(
-    () => wallRequestsFor(orders, store, serverNowMs()),
-    [orders, store]
+    () => wallRequestsFor(requestOrders, store, serverNowMs(), { network }),
+    [requestOrders, store, network]
   );
   const requestedIds = useMemo(() => {
     const ids = new Set(requests.filter((r) => r.state === "requested").map((r) => r.productId));
@@ -507,7 +514,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
     setBusy(candidate.productId); setNote(null);
     const key = `${store}::${candidate.productId}`;
     const res = await raiseDisplayRequest({
-      orders, store, hubData,
+      orders: requestOrders, store, hubData, network,
       product: candidate.product || { id: candidate.productId, name: candidate.productName },
     });
     setBusy(null);

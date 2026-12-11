@@ -229,13 +229,25 @@ function divisionOrder({ orderId, division, hub, product, nowIso, movementId }) 
 function openIndexUpdates(orderId, before, after) {
   const at = (o) => S.requestStoreFor(o) || (o.displayDivision !== null && o.displayDivision !== undefined ? divisionKey(o.displayDivision) : null);
   const key = (o) => (o && S.isOpenDisplayRequest(o) && o.productId && at(o)
-    && SAFE.test(o.productId) && SAFE.test(at(o)) ? `${OPEN_INDEX_ROOT}/${at(o)}/${o.productId}/${orderId}` : null);
+    && SAFE.test(o.productId) && SAFE.test(at(o)) ? `${at(o)}/${o.productId}/${orderId}` : null);
   const b = key(before), a = key(after);
   if (b === a) return null;
   const u = {};
-  if (b) u[b] = null;
-  if (a) u[a] = true;
+  if (b) {
+    u[`${OPEN_INDEX_ROOT}/${b}`] = null;
+    u[`${S.OPEN_REQUEST_MIRROR_ROOT}/${b}`] = null;
+  }
+  if (a) {
+    u[`${OPEN_INDEX_ROOT}/${a}`] = true;
+    u[`${S.OPEN_REQUEST_MIRROR_ROOT}/${a}`] = mirrorEntry(after);
+  }
   return u;
+}
+
+/** What a shop screen needs to know about an open request (S68): the app reads
+ *  this copy because it may not read /display_requests_open or the order. */
+function mirrorEntry(o) {
+  return { open: true, at: o.createdAt || null, due: o.displayRefillScheduledAt || null, hub: o.displayRefillHub || null };
 }
 
 const displayRequestOnArrival = onValueCreated(

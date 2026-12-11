@@ -64,10 +64,11 @@ import { ref, get, set, update, runTransaction } from "firebase/database";
 import { database, auth } from "../../firebase";
 import { serverNowIso, serverNowMs } from "../../utils/serverTime";
 import { getNextOrderNumber } from "../../utils/orderCounter";
-import { otherOpenDisplayRequests, isOpenDisplayRequest, requestStoreFor, openRowsFor } from "./displayRowCore";
+import { otherOpenDisplayRequests, isOpenDisplayRequest, requestKeyFor, requestClashKeys, openRowsFor } from "./displayRowCore";
+import { readOpenIndexNow } from "./displayOpenIndexStore";
 import { closeDisplayRow, readRowsNow } from "./displayRowStore";
 import { clearDisplaySlot } from "./displaySlots";
-import { pickDisplaySourceHub, wallWalkOrder, requestLockPath, lockHeld } from "./displayRequestCore";
+import { pickDisplaySourceHub, wallWalkOrder, requestLockPath, lockHeld, withIndexedRequests } from "./displayRequestCore";
 import { labelFor } from "./locations";
 import { stampRecord } from "../../device/deviceStamp";
 
@@ -110,7 +111,7 @@ export async function clearWallRecord({ store, productId }) {
  *   | { ok: false, noStock: true, message }
  *   | { ok: false, message }
  */
-export async function raiseDisplayRequest({ orders, store, product, hubData }) {
+export async function raiseDisplayRequest({ orders, store, product, hubData, network = null }) {
   try {
     if (!store || !product?.id) return { ok: false, message: "Store and product are required." };
     const productId = product.id;
@@ -123,7 +124,10 @@ export async function raiseDisplayRequest({ orders, store, product, hubData }) {
     const note = (r) => (cleared.warning ? { ...r, message: `${r.message || ""} ${cleared.warning}`.trim(), warning: cleared.warning } : r);
 
     // ── THE ORDINARY GUARD: an open request from EITHER path blocks. ──────
-    const blocker = otherOpenDisplayRequests(orders, { store, productId })[0];
+    // The mirror is read at the tap too (S68): a shop-bound device's feed
+    // never holds a division request.
+    const indexed = await readOpenIndexNow(store, productId, network);
+    const blocker = otherOpenDisplayRequests(withIndexedRequests(orders, indexed), { store, productId, network })[0];
     if (blocker) {
       return note({ ok: false, already: true, orderId: blocker.id,
         message: `Order #${blocker.id} already asks for a display of ${product.name} at ${labelFor(store)}.` });
@@ -137,6 +141,17 @@ export async function raiseDisplayRequest({ orders, store, product, hubData }) {
     }
 
     // ── THE DOUBLE-TAP FENCE ──────────────────────────────────────────────
+    // The division's fence too: the arrival raise claims it, and its order may
+    // not have reached the mirror yet. (S68.)
+    for (const key of requestClashKeys({ store }, network).filter((k) => k !== store)) {
+      const path = requestLockPath(key, productId);
+      // eslint-disable-next-line no-await-in-loop
+      const other = path ? (await get(ref(database, path))).val() : null;
+      if (lockHeld(other, serverNowMs())) {
+        return note({ ok: false, already: true,
+          message: `A display of ${product.name} for ${labelFor(store)} was requested a moment ago.` });
+      }
+    }
     const lockPath = requestLockPath(store, productId);
     if (!lockPath) return { ok: false, message: "That product id cannot be stored as a path. Nothing was requested." };
     const lockRef = ref(database, lockPath);
@@ -145,9 +160,11 @@ export async function raiseDisplayRequest({ orders, store, product, hubData }) {
     // order is still open be named by its keyed read — one order, never /orders.
     const prior = (await get(lockRef)).val();
     if (prior?.orderId) {
-      const o = (await get(ref(database, `orders/${prior.orderId}`))).val();
+      // A shop-bound account may not read one order by key; the guard above
+      // has already answered from its feed and the mirror. (S68.)
+      const o = await get(ref(database, `orders/${prior.orderId}`)).then((s) => s.val(), () => null);
       if (o && o.createdAt === prior.orderCreatedAt && o.productId === productId
-          && requestStoreFor(o) === store && isOpenDisplayRequest(o)) {
+          && requestKeyFor(o) === store && isOpenDisplayRequest(o)) {
         return note({ ok: false, already: true, orderId: prior.orderId,
           message: `Order #${prior.orderId} already asks for a display of ${product.name} at ${labelFor(store)}.` });
       }

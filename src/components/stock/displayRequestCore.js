@@ -41,7 +41,7 @@ import { availableUnits, promisedKey, gatedSneakerHubs } from "./availabilityCor
 import { shopUniverse } from "../../utils/stores";
 import { wallAllows } from "../../utils/networkRegistry";
 import { net } from "./sectionRouting";
-import { isOpenDisplayRequest, requestStoreFor } from "./displayRowCore";
+import { isOpenDisplayRequest, requestKeyFor, requestClashKeys } from "./displayRowCore";
 import { labelFor } from "./locations";
 
 /** The status a wall-walk display request carries. Not a customer status. */
@@ -55,6 +55,36 @@ export const REQUEST_LOCK_ROOT = "settings/displayRows_meta/requestLocks";
 /** How long a claim fences a second request by itself. After this the order is
  *  in every device's /orders stream and the ordinary guard answers instead. */
 export const REQUEST_LOCK_MS = 2 * 60 * 1000;
+
+/** The client-readable copy of /display_requests_open (S68), written only by
+ *  the displayOpenIndex function: {shop | division_n}/{productId}/{orderId}.
+ *  A shop-bound device's /orders feed holds only its own destShop, so it can
+ *  never see a division request (no shop) any other way. Under /settings, so
+ *  no rules change. */
+export const OPEN_REQUEST_MIRROR_ROOT = "settings/displayRows_meta/openRequests";
+
+/** The orders a screen streams, plus a stand-in for each mirrored open request
+ *  it does not hold. An order the screen DOES hold always wins over the mirror. */
+export function withIndexedRequests(orders, index) {
+  const have = new Set((orders || []).map((o) => String(o?.id)));
+  const extra = [];
+  for (const [key, byProduct] of Object.entries(index || {})) {
+    const m = /^division_(.+)$/.exec(key);
+    for (const [productId, ids] of Object.entries(byProduct || {})) {
+      for (const [id, v] of Object.entries(ids || {})) {
+        if (!v || have.has(id)) continue;
+        have.add(id);
+        extra.push({
+          id, productId, requestDisplayPartner: true, status: WALL_WALK_STATUS,
+          destShop: m ? null : key, displayDivision: m ? Number(m[1]) : null,
+          createdAt: v.at || null, displayRefillScheduledAt: v.due || null,
+          displayRefillHub: v.hub || null, fromIndex: true,
+        });
+      }
+    }
+  }
+  return extra.length ? [...(orders || []), ...extra] : (orders || []);
+}
 
 const SAFE = /^[^.#$/[\]\s]+$/;
 export const requestLockPath = (store, productId) =>
@@ -194,7 +224,8 @@ export function wallWalkOrder({ orderId, store, hub, product, nowIso, by }) {
  *
  * The newest order wins. Read off the orders the screen already streams.
  */
-export function wallRequestState(orders, { store, productId }, delayMs = 15 * 60 * 1000) {
+export function wallRequestState(orders, { store, productId, network = null }, delayMs = 15 * 60 * 1000) {
+  const keys = new Set(requestClashKeys({ store }, network));
   let best = null;
   // EVERY open request for this wall, not only the newest. Two can exist: the
   // wall walk and the fifteen-minute path each refuse to open a second one, but
@@ -205,7 +236,7 @@ export function wallRequestState(orders, { store, productId }, delayMs = 15 * 60
   const openIds = [];
   for (const o of orders || []) {
     if (!o || o.requestDisplayPartner !== true || o.productId !== productId) continue;
-    if (requestStoreFor(o) !== store) continue;
+    if (!keys.has(requestKeyFor(o))) continue;
     const open = isOpenDisplayRequest(o);
     if (open) openIds.push(String(o.id));
     const t = Date.parse(o.createdAt || "") || 0;
@@ -233,15 +264,16 @@ export function wallRequestState(orders, { store, productId }, delayMs = 15 * 60
  * the operator sees "sent, size 8, 12:03" before the pair reaches the wall.
  * Newest first. One entry per product (wallRequestState's newest-wins rule).
  */
-export function wallRequestsFor(orders, store, nowMs, { windowMs = 24 * 60 * 60 * 1000, delayMs } = {}) {
+export function wallRequestsFor(orders, store, nowMs, { windowMs = 24 * 60 * 60 * 1000, delayMs, network = null } = {}) {
+  const keys = new Set(requestClashKeys({ store }, network));
   const mine = (orders || []).filter((o) => o && o.requestDisplayPartner === true && o.productId
-    && requestStoreFor(o) === store);
+    && keys.has(requestKeyFor(o)));
   const seen = new Set();
   const out = [];
   for (const o of mine) {
     if (seen.has(o.productId)) continue;
     seen.add(o.productId);
-    const st = wallRequestState(mine, { store, productId: o.productId }, delayMs);
+    const st = wallRequestState(mine, { store, productId: o.productId, network }, delayMs);
     if (!st) continue;
     if (st.state !== "requested") {
       const at = Date.parse(st.at || "");

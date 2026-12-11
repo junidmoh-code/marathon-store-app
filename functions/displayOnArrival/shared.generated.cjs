@@ -22,6 +22,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var displayAutoShared_exports = {};
 __export(displayAutoShared_exports, {
   DISPLAY_ROWS_ROOT: () => DISPLAY_ROWS_ROOT,
+  OPEN_REQUEST_MIRROR_ROOT: () => OPEN_REQUEST_MIRROR_ROOT,
   REQUEST_LOCK_MS: () => REQUEST_LOCK_MS,
   REQUEST_LOCK_ROOT: () => REQUEST_LOCK_ROOT,
   WALL_WALK_STATUS: () => WALL_WALK_STATUS,
@@ -856,6 +857,7 @@ function labelFor(locationId, registry) {
 var WALL_WALK_STATUS = "display_request";
 var REQUEST_LOCK_ROOT = "settings/displayRows_meta/requestLocks";
 var REQUEST_LOCK_MS = 2 * 60 * 1e3;
+var OPEN_REQUEST_MIRROR_ROOT = "settings/displayRows_meta/openRequests";
 var SAFE = /^[^.#$/[\]\s]+$/;
 var requestLockPath = (store, productId) => SAFE.test(String(store ?? "")) && SAFE.test(String(productId ?? "")) ? `${REQUEST_LOCK_ROOT}/${store}/${productId}` : null;
 function lockHeld(lock, nowMs) {
@@ -944,6 +946,7 @@ function formatOrderKey(prefix, counter) {
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   DISPLAY_ROWS_ROOT,
+  OPEN_REQUEST_MIRROR_ROOT,
   REQUEST_LOCK_MS,
   REQUEST_LOCK_ROOT,
   WALL_WALK_STATUS,
