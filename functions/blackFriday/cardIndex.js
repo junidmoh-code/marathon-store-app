@@ -226,7 +226,16 @@ const bfCardIndexSending = onChange(`/${core.ROOT}/brain/sending/{pid}`);
 const bfCardIndexSale = onChange("/bf_sales_2026/posted/{pid}");
 // THE CURRENT STOCK PRICE (Junid, 11 Dec 2026): the rows show products/{pid}/stockPrice live — a price set or changed
 // rebuilds the list (a burst settles into one rebuild), so "No price" goes and Approve appears without waiting.
-const bfCardIndexPrice = onChange("/products/{pid}/stockPrice");
+// (only a product the card can show: in the build, picked, or in the New Arrivals queue — a price edit anywhere else
+// in the store never touches the shared dirty/lease nodes; keyed reads only)
+const onCardProduct = async (db, pid) => {
+  if (!/^p\d{6,}$/.test(String(pid || ""))) return false;
+  const hits = await Promise.all([`${core.ROOT}/items/main/${pid}/name`, `${core.ROOT}/items/under/${pid}/name`, `${core.ROOT}/picks/${pid}/state`, `new_arrivals/items/${pid}/status`].map((q) => val(db, q).catch(() => null)));
+  return hits.some((x) => x !== null && x !== undefined);
+};
+const bfCardIndexPrice = onValueWritten({ ...TRIGGER, ref: "/products/{pid}/stockPrice" }, async (event) => {
+  try { const db = admin.database(); if (await onCardProduct(db, event.params && event.params.pid)) await changed(db, eventMs(event)); } catch (e) { console.error(`bfCardIndexPrice: ${e.message}`); }
+});
 // Products always listed on the New Arrivals tab (bf_campaign_2026/naExtra: the paper bags, 11 Dec 2026).
 const bfCardIndexExtra = onChange(`/${core.ROOT}/naExtra/{pid}`);
 const bfCardIndexTick = onSchedule({ schedule: "every 10 minutes", region: "europe-west1", memory: "512MiB", timeoutSeconds: 300, retryCount: 0 }, async () => {
