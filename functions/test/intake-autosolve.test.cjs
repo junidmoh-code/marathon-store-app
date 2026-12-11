@@ -14,7 +14,7 @@ const world = (extra = {}) => makeFakeDb({
   users: { u1: { permissions: ["product_admin"] }, nobody: { permissions: ["sales"] } },
   config: { refillEngine: { footwearRunByLocation: { hub1: RUN, hub2: RUN }, policyGroups: { "footwear-all": { policy: { hub3: { target: 2 } } } },
     categoryPolicy: { "kids-shoes": { hub1: { sizes: { "30": { target: 2 }, "31": { target: 2 } } }, hub3: { sizes: { "30": { target: 2 }, "31": { target: 2 } } } } } } },
-  settings: { autosolve: { patterns: { sneakers: { timberland: { hub: "hub1", n: 43, of: 43 }, nike: { hub: "hub1", n: 281, of: 291 }, alo: { hub: "hub2", n: 4, of: 4 } } } } },
+  settings: { autosolve: { divisionAsk: false, patterns: { sneakers: { timberland: { hub: "hub1", n: 43, of: 43 }, nike: { hub: "hub1", n: 281, of: 291 }, alo: { hub: "hub2", n: 4, of: 4 } } } } },
   ...extra,
 });
 let seq = 0;
@@ -230,7 +230,7 @@ const pol = (n) => ({ target: n, minQty: 1 });
 const clothingWorld = (extra = {}) => makeFakeDb({
   users: { u1: { permissions: ["product_admin"] } },
   config: { refillEngine: { enabled: true, ruleBasedTargets: true, categoryPolicy: { "t-shirts": { perSize: true, "marathon-pe": pol(2), trophy: pol(2), concrete: pol(2), "marathon-pine": pol(2), hub2: pol(3) } } } },
-  settings: { autosolve: { patterns: { clothing: { "boss__t-shirts": { shop: "marathon-pe", n: 155, of: 155 } } } } },
+  settings: { autosolve: { divisionAsk: false, patterns: { clothing: { "boss__t-shirts": { shop: "marathon-pe", n: 155, of: 155 } } } } },
   ...extra,
 });
 
@@ -647,7 +647,7 @@ const OLD = NOW - 30 * 24 * 3600e3;
 test("S69 restock of an existing clothing product: same pop-up, round 1, own movement ids; what the shop holds counts", async () => {
   const p = tee({ createdBy: { uid: "u1", deviceId: "d1", at: OLD } });
   const db = clothingWorld({ products: { r1: p }, stock: { central: { r1: cells({ S: 4, M: 4, L: 4, XL: 4, XXL: 4 }) }, "marathon-pe": { r1: cells({ S: 2, M: 1 }) } },
-    settings: { autosolve: { patterns: { clothing: { "boss__t-shirts": { shop: "marathon-pe", n: 155, of: 155 } } }, intake: { r1: { pid: "r1", kind: "clothing", status: "done", at: OLD + 1000 } } } } });
+    settings: { autosolve: { divisionAsk: false, patterns: { clothing: { "boss__t-shirts": { shop: "marathon-pe", n: 155, of: 155 } } }, intake: { r1: { pid: "r1", kind: "clothing", status: "done", at: OLD + 1000 } } } } });
   const out = await ia.restockIntake({ db, uid: "u1", data: { pid: "r1", deviceId: "dev-123456" }, nowMs: NOW });
   assert.equal(out.round, 1);
   const rec = readAt(db.state.root, "settings/autosolve/intake/r1");
@@ -679,7 +679,7 @@ test("S69 restock of a sneaker: the hub's and Hub 3's stock counts against their
 });
 test("S69 restock lists the product for the pop-up and prunes entries older than 6 h", async () => {
   const db = clothingWorld({ products: { r2: tee({ createdBy: { at: OLD } }) }, stock: { central: { r2: cells({ S: 4, M: 4 }) } },
-    settings: { autosolve: { patterns: { clothing: { "boss__t-shirts": { shop: "marathon-pe", n: 155, of: 155 } } }, intakeRestocks: { old1: { at: NOW - 7 * 3600e3 } } } } });
+    settings: { autosolve: { divisionAsk: false, patterns: { clothing: { "boss__t-shirts": { shop: "marathon-pe", n: 155, of: 155 } } }, intakeRestocks: { old1: { at: NOW - 7 * 3600e3 } } } } });
   await ia.restockIntake({ db, uid: "u1", data: { pid: "r2", deviceId: "dca2c759-317b-4d38" }, nowMs: NOW });
   assert.deepEqual(readAt(db.state.root, "settings/autosolve/intakeRestocks/r2"), { at: NOW, deviceId: "dca2c759-317b-4d38" });
   assert.equal(readAt(db.state.root, "settings/autosolve/intakeRestocks/old1") ?? null, null);
@@ -687,7 +687,7 @@ test("S69 restock lists the product for the pop-up and prunes entries older than
 test("S69 restock: the round never goes back (a decide that writes nothing still spends it); a left or stale record is archived", async () => {
   const p = tee({ createdBy: { at: OLD } });
   const db = clothingWorld({ products: { r3: p }, stock: { central: { r3: cells({ S: 4, M: 4 }) } },
-    settings: { autosolve: { patterns: { clothing: { "boss__t-shirts": { shop: "marathon-pe", n: 155, of: 155 } } }, intake: { r3: { status: "pending", left: true, at: NOW - 60e3, round: 2 } }, intakeRound: { r3: 2 } } } });
+    settings: { autosolve: { divisionAsk: false, patterns: { clothing: { "boss__t-shirts": { shop: "marathon-pe", n: 155, of: 155 } } }, intake: { r3: { status: "pending", left: true, at: NOW - 60e3, round: 2 } }, intakeRound: { r3: 2 } } } });
   const a = await ia.restockIntake({ db, uid: "u1", data: { pid: "r3" }, nowMs: NOW });
   assert.equal(a.round, 3); assert.equal(readAt(db.state.root, "settings/autosolve/intake/r3").round, 3);
   assert.equal(readAt(db.state.root, `settings/autosolve/intakeArchive/r3/${NOW - 60e3}`).left, true);
