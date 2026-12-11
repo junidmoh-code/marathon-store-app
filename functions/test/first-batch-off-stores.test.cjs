@@ -76,3 +76,41 @@ test("a central-fed entry for a switched-off shop does not reopen Central → sh
   assert.equal(res.withdrawn, true);
   assert.equal(db.state.root.refill_requests.r1.cancelReason, PATH_OFF_REASON);
 });
+
+// ─── S66 (Junid 10 Dec 2026 22:29): new stock at intake goes to the shop first ──
+const intakeRow = (store, over = {}) => shopRow(store, {
+  createdFrom: { firstBatch: true, solveId: "in_p1", source: "central", store, hub: "hub2", via: "missing_products_solve", intake: true },
+  ...over,
+});
+const intakeWorld = (rr, markId, mark = { pid: "p1", loc: rr.requestingLocation }) => {
+  const db = world(rr, { "marathon-pe": true, trophy: true });
+  // a staff-forgeable /settings record alone proves nothing
+  db.state.root.settings = { autosolve: { intake: { p1: { done: { [rr.requestingLocation]: { M: { qty: 2, requestId: "r1" } } } } } } };
+  if (markId) db.state.root.refill_engine = { ...(db.state.root.refill_engine || {}), autosolve: { intakeRows: { [markId]: mark } } };
+  return db;
+};
+for (const store of ["marathon-pe", "trophy"]) {
+  test(`${store} switched off: the intake auto-solve's own row is NOT withdrawn (shop first, straight from Central)`, async () => {
+    const db = intakeWorld(intakeRow(store), "r1");
+    const res = await processFirstBatchRequest({ db, requestId: "r1", nowIso: T1 });
+    assert.notEqual(res.withdrawn, true);
+    assert.equal(db.state.root.refill_requests.r1.status, "open");
+    assert.notEqual(db.state.root.refill_requests.r1.cancelReason, PATH_OFF_REASON);
+  });
+}
+test("a row CLAIMING to be intake, with a forged /settings record but no server marker, is still withdrawn", async () => {
+  const db = intakeWorld(intakeRow("trophy"), null);
+  const res = await processFirstBatchRequest({ db, requestId: "r1", nowIso: T1 });
+  assert.equal(res.withdrawn, true);
+  assert.equal(db.state.root.refill_requests.r1.cancelReason, PATH_OFF_REASON);
+});
+test("an intake row with the wrong solveId is still withdrawn", async () => {
+  const db = intakeWorld(intakeRow("trophy", { createdFrom: { firstBatch: true, solveId: "fb_p1_1", source: "central", store: "trophy", hub: "hub2", intake: true } }), "r1");
+  const res = await processFirstBatchRequest({ db, requestId: "r1", nowIso: T1 });
+  assert.equal(res.withdrawn, true);
+});
+test("a server marker for another shop does not let the row through", async () => {
+  const db = intakeWorld(intakeRow("trophy"), "r1", { pid: "p1", loc: "marathon-pe" });
+  const res = await processFirstBatchRequest({ db, requestId: "r1", nowIso: T1 });
+  assert.equal(res.withdrawn, true);
+});

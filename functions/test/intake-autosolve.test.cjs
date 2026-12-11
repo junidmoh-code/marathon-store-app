@@ -182,8 +182,12 @@ test("clothing ask → two-tap answer → plan; confirm writes the first-batch s
   const seed = readAt(db.state.root, "stock/hub2/c4/M");
   assert.ok(seed); assert.equal(seed.updatedAt, rq.createdAt); assert.ok(readAt(db.state.root, "stock/trophy/c4/S"));
   // The real first-batch trigger keeps EVERY size's row (none withdrawn as "Hub 2 present").
+  // …even with Trophy switched off for first batches (S27, 5 Dec): the
+  // intake rows carry the server-only marker and go straight to the shop.
+  for (const k of keys) assert.deepEqual(readAt(db.state.root, `refill_engine/autosolve/intakeRows/${done[k].requestId}`).loc, "trophy");
+  db.state.root.config.refillEngine.firstBatchOffStores = { trophy: true, "marathon-pe": true };
   const { processFirstBatchRequest } = require("../lib/first-batch.cjs");
-  for (const k of keys) await processFirstBatchRequest({ db, requestId: done[k].requestId, nowIso: rq.createdAt, pathEnabled: true });
+  for (const k of keys) await processFirstBatchRequest({ db, requestId: done[k].requestId, nowIso: rq.createdAt });
   for (const k of keys) assert.equal(readAt(db.state.root, `refill_requests/${done[k].requestId}`).status, "open", `size ${k} withdrawn`);
   const k2 = Object.keys(rec.steps.s2.lines)[0];
   const r2 = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "c4", step: "s2", key: k2 }, nowMs: NOW, newId });
@@ -211,4 +215,53 @@ test("confirm caps at the policy less what the destination already holds", async
   });
   const r = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "q1", step: "s1", key: "6" }, nowMs: NOW, newId });
   assert.equal(r.qty, 1);
+});
+
+test("patterns: Junid's 60-day manual solves weigh above where stock sits", () => {
+  const ia = require("../lib/intake-autosolve.cjs");
+  const P = (brand) => ({ brand, category: "Footwear", productType: "sneaker", name: `${brand} runner`, sizes: ["8", "9"] });
+  const cellQ = (q) => ({ "8": { qty: q } });
+  const products = {}; const hub1 = {}; const hub2 = {};
+  // Nike: 5 at Hub 2, 1 old one still at Hub 1 → split on stock alone…
+  for (let i = 0; i < 5; i++) { products[`n${i}`] = P("Nike"); hub2[`n${i}`] = cellQ(1); }
+  products.nOld = P("Nike"); hub1.nOld = cellQ(1);
+  // …but Junid solved two Nikes to Hub 2 in the last 60 days → Hub 2, certain.
+  const manual = { n0: { hub1: 0, hub2: 1 }, n1: { hub1: 0, hub2: 1 } };
+  // Puma: 6 at Hub 1 on stock, Junid solved one to each hub → split.
+  for (let i = 0; i < 6; i++) { products[`p${i}`] = P("Puma"); hub1[`p${i}`] = cellQ(1); }
+  manual.p0 = { hub1: 1, hub2: 0 }; manual.p1 = { hub1: 0, hub2: 1 };
+  // Vans: no manual solves, 5 at Hub 1 → stock decides.
+  for (let i = 0; i < 5; i++) { products[`v${i}`] = P("Vans"); hub1[`v${i}`] = cellQ(1); }
+  const pt = ia.buildSneakerPatterns({ hubRows: { hub1, hub2 }, products, manual });
+  assert.equal(pt.nike.hub, "hub2"); assert.equal(pt.nike.by, "manual"); assert.equal(ia.qualifies(pt.nike), true); assert.equal(pt.nike.of, 5);
+  assert.equal(ia.qualifies(pt.puma), false);
+  assert.equal(pt.vans.by, "stock"); assert.equal(ia.qualifies(pt.vans), true);
+  // 1 solve to Hub 1 never beats 100 Adidas at Hub 2 (architect review).
+  const p2 = {}; const h1 = {}; const h2 = {};
+  for (let i = 0; i < 4; i++) { p2[`a1${i}`] = P("Adidas"); h1[`a1${i}`] = cellQ(1); }
+  for (let i = 0; i < 100; i++) { p2[`a2${i}`] = P("Adidas"); h2[`a2${i}`] = cellQ(1); }
+  const few = ia.buildSneakerPatterns({ hubRows: { hub1: h1, hub2: h2 }, products: p2, manual: { a10: { hub1: 1, hub2: 0 } } });
+  assert.equal(ia.qualifies(few.adidas), false);
+  // Without manual evidence Nike would be split.
+  const plain = ia.buildSneakerPatterns({ hubRows: { hub1, hub2 }, products });
+  assert.equal(ia.qualifies(plain.nike), false);
+  assert.match(ia.sneakerDecision({ product: P("Nike"), pattern: pt.nike }).reason, /Junid's solves/);
+});
+
+test("manual solves: day-paged createdAt read; undone and seat-refused solves do not count; products without hub stock are found", async () => {
+  const ia = require("../lib/intake-autosolve.cjs");
+  const NOWMS = Date.parse("2026-12-11T00:00:00.000Z");
+  const rows = {
+    a: { productId: "x1", requestingLocation: "hub2", createdAt: "2026-12-01T10:00:00.000Z", status: "open", createdFrom: { via: "missing_sneakers" } },
+    b: { productId: "x2", requestingLocation: "hub1", createdAt: "2026-12-02T10:00:00.000Z", status: "cancelled", cancelReason: "seated_at_other_marathon_hub", createdFrom: { via: "missing_sneakers" } },
+    c: { productId: "x3", requestingLocation: "hub1", createdAt: "2026-12-03T10:00:00.000Z", status: "cancelled", cancelReason: "solve_undone", createdFrom: { via: "missing_sneakers" } },
+    d: { productId: "x4", requestingLocation: "hub2", createdAt: "2026-12-04T10:00:00.000Z", status: "open", createdFrom: { via: "missing_sneakers", intake: true } },
+    e: { productId: "x5", requestingLocation: "hub1", createdAt: "2026-09-01T10:00:00.000Z", status: "open", createdFrom: { via: "missing_sneakers" } },
+    f: { productId: "x6", requestingLocation: "hub1", createdAt: "2026-12-05T10:00:00.000Z", status: "fulfilled", createdFrom: { via: "missing_sneakers" } },
+  };
+  let calls = 0;
+  const db = { ref: () => ({ orderByChild: () => ({ startAt: (a) => ({ endAt: (b) => ({ once: async () => { calls++; return { val: () => Object.fromEntries(Object.entries(rows).filter(([, r]) => r.createdAt >= a && r.createdAt <= b)) }; } }) }) }) }) };
+  const m = await ia.manualSneakerSolves({ db, nowMs: NOWMS });
+  assert.deepEqual(m, { x1: { hub1: 0, hub2: 1 }, x6: { hub1: 1, hub2: 0 } });
+  assert.equal(calls, 60);
 });

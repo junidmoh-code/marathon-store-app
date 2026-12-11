@@ -37,6 +37,7 @@ const PATTERNS = `${ROOT}/patterns`;
 const BLOCKED = `${ROOT}/blocked`;
 const SOLVED_ROOT = "settings/missingProductsSolved";
 const ALTERNATE = "refill_engine/autosolve/alternate";   // server-only
+const INTAKE_ROWS = "refill_engine/autosolve/intakeRows";   // server-only: {requestId: {pid, loc, at}}
 const SEATS = "refill_engine/seats";
 const CENTRAL = "central";
 const HUB3 = "hub3";
@@ -100,9 +101,9 @@ function sneakerDecision({ product, pattern, blocked }) {
   const hub = pattern && MARATHON_HUBS.includes(pattern.hub) ? pattern.hub : null;
   const n = num(pattern?.n), of = num(pattern?.of);
   if (!hub || of <= 0) return { auto: false, reason: `${brand}: new brand — Missing Products for Junid` };
-  if (n !== of) return { auto: false, reason: `${brand}: split between Hub 1 and Hub 2 (${n} of ${of} at ${hubName(hub)}) — Missing Products for Junid` };
+  if (n !== of) return { auto: false, reason: `${brand}: split between Hub 1 and Hub 2 (${n} of ${of} at ${hubName(hub)}${num(pattern.manual1) > 0 && num(pattern.manual2) > 0 ? ", Junid solved it to both" : ""}) — Missing Products for Junid` };
   if (of < MIN_PATTERN) return { auto: false, reason: `${brand}: only ${of} product${of === 1 ? "" : "s"} placed so far (needs ${MIN_PATTERN}) — Missing Products for Junid` };
-  return { auto: true, hub, reason: `${brand} to ${hubName(hub)}, ${n} of ${of}`, pattern: { hub, n, of } };
+  return { auto: true, hub, reason: `${brand} to ${hubName(hub)}, ${n} of ${of}${pattern.by === "manual" ? " (Junid's solves, 60 days)" : ""}`, pattern: { hub, n, of } };
 }
 const hubName = (h) => ({ hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3" }[h] || h);
 
@@ -294,6 +295,9 @@ async function raiseShopBatch({ db, pid, rec, step, product, uid, nowMs, newId }
         earlyRelease: { at: nowIso, by: uid, reason: INSTANT_REASON },
       };
       updates[`${INTAKE}/${pid}/done/${loc}/${k}/requestId`] = id;
+      // The proof first-batch.cjs reads to let this row past a shop switched
+      // off for first batches: client-unwritable (refill_engine .write false).
+      updates[`${INTAKE_ROWS}/${id}`] = { pid, loc, at: nowMs };
     }
     updates[`${INTAKE}/${pid}/batch/${loc}`] = { at: nowMs, by: uid, requests: Object.keys(ids).length };
     await db.ref().update(updates);
@@ -734,25 +738,58 @@ function historyRow(pid, rec, nowMs) {
 // it has units there. 100% at one hub with ≥5 products is a pattern. Built
 // from the two Marathon hubs' own stock rows (paged) and, per product found
 // there, a few small keyed field reads — never /products whole.
-function buildSneakerPatterns({ hubRows, products }) {
+// JUNID'S MANUAL SOLVES WEIGH ABOVE WHERE STOCK SITS (22:22 §1a: "judged on
+// the last 60 days, with Junid's manual solves weighted above where stock
+// currently sits"). `manual` = { pid: { hub1: n, hub2: n } } — his Missing
+// Sneakers Solve rows (via "missing_sneakers", never intake) of the last 60
+// days. For a brand he solved in that window:
+//   • all his solves to ONE hub → that hub is the brand's hub; a product of the
+//     brand still sitting at the other hub (older placement) does not break it;
+//   • solves to BOTH hubs → split, never certain.
+// A brand he did not solve in 60 days is judged on where its stock sits.
+function buildSneakerPatterns({ hubRows, products, manual = {} }) {
   const by = {};
-  const pids = new Set([...Object.keys(hubRows.hub1 || {}), ...Object.keys(hubRows.hub2 || {})]);
+  const pids = new Set([...Object.keys(hubRows.hub1 || {}), ...Object.keys(hubRows.hub2 || {}), ...Object.keys(manual || {})]);
   const units = (row) => Object.entries(row || {}).filter(([k]) => k !== "_meta").reduce((t, [, c]) => t + Math.max(num(c?.qty), 0), 0);
   for (const pid of pids) {
     const p = products[pid];
     if (!p || !isSneaker(p) || isDeactivated(p) || isKidsSneaker(p)) continue;
     const bk = brandKeyOf(p.brand);
     if (!bk) continue;
+    const o = (by[bk] ||= { brand: String(p.brand).trim(), hub1: 0, hub2: 0, both: 0, items: [], m1: 0, m2: 0 });
+    const m = manual?.[pid];
+    if (m) { if (num(m.hub1) > 0) o.m1++; if (num(m.hub2) > 0) o.m2++; }
     const at1 = units(hubRows.hub1?.[pid]) > 0, at2 = units(hubRows.hub2?.[pid]) > 0;
+    o.items.push({ at1, at2, m1: num(m?.hub1) > 0, m2: num(m?.hub2) > 0 });
     if (!at1 && !at2) continue;
-    const o = (by[bk] ||= { brand: String(p.brand).trim(), hub1: 0, hub2: 0, both: 0 });
     if (at1 && at2) o.both++; else if (at1) o.hub1++; else o.hub2++;
   }
   const out = {};
   for (const [bk, o] of Object.entries(by)) {
-    const of = o.hub1 + o.hub2 + o.both;
+    const stockOf = o.hub1 + o.hub2 + o.both;
+    const base = { brand: o.brand, hub1: o.hub1, hub2: o.hub2, both: o.both, manual1: o.m1, manual2: o.m2 };
+    if (o.m1 > 0 && o.m2 > 0) {
+      // Junid himself sent this brand to both hubs: split.
+      out[bk] = { ...base, hub: o.m1 >= o.m2 ? "hub1" : "hub2", n: Math.max(o.m1, o.m2), of: o.m1 + o.m2, by: "manual" };
+      continue;
+    }
+    if (o.m1 > 0 || o.m2 > 0) {
+      const hub = o.m1 > 0 ? "hub1" : "hub2";
+      const own = hub === "hub1" ? "1" : "2", other = own === "1" ? "2" : "1";
+      const mine = o.items.filter((it) => it[`m${own}`] || it[`at${own}`]).length;
+      // Products of the brand sitting ONLY at the other hub, that he did not solve there.
+      const contrary = o.items.filter((it) => !it[`m${own}`] && !it[`at${own}`] && it[`at${other}`]).length;
+      const manualN = own === "1" ? o.m1 : o.m2;
+      // His recent solves outweigh older placements only when they are at least
+      // as many: 2 solves to Hub 2 beat 1 old pair at Hub 1; 1 solve never beats 100.
+      out[bk] = contrary <= manualN
+        ? { ...base, hub, n: mine, of: mine, overridden: contrary, by: "manual" }
+        : { ...base, hub, n: mine, of: mine + contrary, by: "manual" };
+      continue;
+    }
+    if (!stockOf) continue;
     const hub = o.hub1 >= o.hub2 ? "hub1" : "hub2";
-    out[bk] = { brand: o.brand, hub, n: hub === "hub1" ? o.hub1 : o.hub2, of, hub1: o.hub1, hub2: o.hub2, both: o.both };
+    out[bk] = { ...base, hub, n: hub === "hub1" ? o.hub1 : o.hub2, of: stockOf, by: "stock" };
   }
   return out;
 }
@@ -775,9 +812,36 @@ async function readRowsPaged(db, path, pageSize = 300) {
   return out;
 }
 
+const MANUAL_WINDOW_MS = 60 * 24 * 3600 * 1000;
+const DAY_MS = 24 * 3600 * 1000;
+// A Solve the seat guard refused, or one undone, is not a solve.
+const NOT_A_SOLVE = /undo|seated_at_other_marathon_hub/i;
+/** Junid's Missing Sneakers Solves of the last 60 days, per product and hub:
+ *  { pid: { hub1: n, hub2: n } }. Read one day at a time on the live
+ *  refill_requests createdAt index — never the whole node — so a solved
+ *  product is found whether or not it has a hub stock row. */
+async function manualSneakerSolves({ db, nowMs }) {
+  const out = {};
+  for (let t = nowMs - MANUAL_WINDOW_MS; t < nowMs; t += DAY_MS) {
+    const a = new Date(t).toISOString(), b = new Date(Math.min(t + DAY_MS, nowMs)).toISOString();
+    // eslint-disable-next-line no-await-in-loop
+    const snap = await db.ref("refill_requests").orderByChild("createdAt").startAt(a).endAt(b).once("value");
+    for (const r of Object.values(snap.val() || {})) {
+      const cf = r && r.createdFrom;
+      if (!cf || cf.via !== "missing_sneakers" || cf.intake === true || !r.productId) continue;
+      if (!(String(r.createdAt) >= a && String(r.createdAt) < b)) continue;   // each day once (endAt is inclusive)
+      if (!MARATHON_HUBS.includes(r.requestingLocation)) continue;
+      if (r.status === "cancelled" && NOT_A_SOLVE.test(String(r.cancelReason || ""))) continue;
+      (out[r.productId] ||= { hub1: 0, hub2: 0 })[r.requestingLocation]++;
+    }
+  }
+  return out;
+}
+
 async function refreshSneakerPatterns({ db, nowMs }) {
   const hubRows = { hub1: await readRowsPaged(db, "stock/hub1"), hub2: await readRowsPaged(db, "stock/hub2") };
-  const pids = [...new Set([...Object.keys(hubRows.hub1), ...Object.keys(hubRows.hub2)])];
+  const manual = await manualSneakerSolves({ db, nowMs });
+  const pids = [...new Set([...Object.keys(hubRows.hub1), ...Object.keys(hubRows.hub2), ...Object.keys(manual)])];
   const products = {};
   const FIELDS = ["brand", "category", "productType", "categoryKey", "name", "sizes", "deactivated", "deactivatedAt"];
   for (let i = 0; i < pids.length; i += 50) {
@@ -788,7 +852,7 @@ async function refreshSneakerPatterns({ db, nowMs }) {
       products[pid] = Object.fromEntries(FIELDS.map((f, j) => [f, vals[j]]).filter(([, v]) => v != null));
     }));
   }
-  const patterns = buildSneakerPatterns({ hubRows, products });
+  const patterns = buildSneakerPatterns({ hubRows, products, manual });
   await db.ref(`${PATTERNS}/sneakers`).set(patterns);
   await db.ref(`${PATTERNS}/meta/sneakers`).set({ at: nowMs, brands: Object.keys(patterns).length, qualifying: Object.values(patterns).filter(qualifies).length });
   return patterns;
@@ -843,10 +907,10 @@ async function refreshClothingPatterns({ db, nowMs }) {
 }
 
 module.exports = {
-  ROOT, INTAKE, PATTERNS, BLOCKED, ALTERNATE, MIN_PATTERN, FRESH_MS, INSTANT_REASON,
+  ROOT, INTAKE, PATTERNS, BLOCKED, ALTERNATE, INTAKE_ROWS, MIN_PATTERN, FRESH_MS, INSTANT_REASON,
   sizeKeyOf, brandKeyOf, isKidsSneaker, realSizes, isSneaker,
   sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, raiseShopBatch, finishIntake,
   clothingWantsForTest: (a) => clothingWants(a),
   decideIntake, confirmIntakeSize, IntakeError, writeHistory, closeIntake, loadSneakerPolicy, chooseClothingShop, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
-  buildSneakerPatterns, qualifies, refreshSneakerPatterns, buildClothingPatterns, refreshClothingPatterns,
+  buildSneakerPatterns, manualSneakerSolves, qualifies, refreshSneakerPatterns, buildClothingPatterns, refreshClothingPatterns,
 };

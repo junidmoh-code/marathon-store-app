@@ -142,6 +142,7 @@ import { FIX_PRESETS, PHOTO_ENGINES, NOTE_MAX, buildGenerateRequest, costByEngin
 import StockHoldRelease from "./components/stock/StockHoldRelease";
 import { STOCK_HOLD_ENABLED } from "./config/stockHold";
 import RefillQueue from "./components/stock/RefillQueue";
+import IntakeShopLanes from "./components/stock/IntakeShopLanes";
 import Hub3PullTab from "./components/stock/Hub3PullTab";
 import WarehouseTabRow from "./components/stock/WarehouseTabRow";
 import { countByDest } from "./components/stock/hub3PullCore";
@@ -18525,6 +18526,12 @@ function SourceView({ onExit, orders, returnsLog, products }) {
             gets shorter while Source is open, so a row handled or gone never pulls the refill list up under the finger. */}
         <KeepHeight testid="source-web-strip-space">
         <ShelfChecksPanel loc="central" stripOnly />
+        </KeepHeight>
+        {/* S66 (Junid 10 Dec 2026 22:29): NEW STOCK AT INTAKE goes to Marathon PE / Trophy straight from Central.
+            Shown only while such a row is open; no Marathon / Trophy tab comes back (S27, 5 Dec). */}
+        {/* Kept space, like the website strip: a lane whose last row closes never pulls the list up under the finger. */}
+        <KeepHeight testid="source-intake-lanes-space">
+        <IntakeShopLanes products={products} fulfilCtx={fulfilCtx} canSee={canSeeSrc} />
         </KeepHeight>
         {/* EVERY SECTION VISITED STAYS MOUNTED, HIDDEN (Junid, 1 Dec 2026 — "go to the Hub 1 section, come
             back: it loads again from scratch"). The lines inside are unchanged; KeepAlivePanes keeps the

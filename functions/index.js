@@ -924,7 +924,7 @@ exports.intakeAutoSolveChoose = onCall(
 // The brand patterns the trigger reads, rebuilt at 05:30 SA from the two
 // Marathon hubs' stock (paged) — and on demand by Junid (super admin).
 exports.intakeAutoSolvePatterns = onSchedule(
-  { schedule: "30 5 * * *", timeZone: "Africa/Johannesburg", region: "europe-west1", timeoutSeconds: 300, memory: "512MiB" },
+  { schedule: "30 5 * * *", timeZone: "Africa/Johannesburg", region: "europe-west1", timeoutSeconds: 540, memory: "512MiB" },
   async () => {
     const { refreshSneakerPatterns, refreshClothingPatterns, qualifies } = require("./lib/intake-autosolve.cjs");
     const p = await refreshSneakerPatterns({ db: admin.database(), nowMs: Date.now() });
