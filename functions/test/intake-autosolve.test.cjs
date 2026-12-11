@@ -170,6 +170,16 @@ test("S68 CodeRabbit: an existing EMPTY untrusted cell gets the Solve trust; a c
   assert.equal(readAt(db.state.root, "stock/marathon-pine/p7/7").qty, 6);
 });
 
+test("S68 Sonnet: a failed move takes back the trust it put on an existing empty cell", async () => {
+  const p = shoe();
+  const db = world({ products: { p8: p }, stock: { central: { p8: cells({ 6: 0 }) }, "marathon-pine": { p8: { 6: { qty: 0, v: 3, mv: "x" } } } } });
+  const r = await ia.moveNow(db, { pid: "p8", size: "6", key: "6", qty: 2, loc: "marathon-pine", uid: "u1", nowIso: new Date(NOW).toISOString() });
+  assert.equal(r.ok, false);
+  const c = readAt(db.state.root, "stock/marathon-pine/p8/6");
+  assert.equal(c.trusted ?? false, false);
+  assert.equal(c.v, 3);   // the cell itself is kept
+});
+
 test("S68 CodeRabbit: a writer that throws takes its fresh seed back and the error reaches the tap", async () => {
   const p = shoe();
   const db = world({ products: { p6: p }, stock: { central: { p6: cells({ 6: 5 }) } } });
