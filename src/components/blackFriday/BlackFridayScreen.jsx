@@ -729,6 +729,37 @@ function Block({ title, rows, testid, children, heights, total = null, ...rest }
 
 
 /**
+ * DONE APPROVING - POST NOW (Junid, 11 Dec 2026): the only thing that starts group posting. Double tap: the first tap
+ * arms it ("Tap again to post"), a second tap within 4 seconds confirms, otherwise it disarms. One press posts
+ * everything approved up to that moment; anything approved after it waits for the next press.
+ */
+export const POST_NOW_ARM_MS = 4000;
+export function PostNowButton({ api, busy, run, lastAt }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return undefined;
+    const t = setTimeout(() => setArmed(false), POST_NOW_ARM_MS);
+    return () => clearTimeout(t);
+  }, [armed]);
+  const [note, setNote] = useState(null);
+  const tap = () => {
+    if (!armed) { setArmed(true); return; }
+    setArmed(false);
+    run(async () => { const r = await api.brainPostNow(); setNote(r && r.heldFor ? r.heldFor : null); return r; }, { reload: true });
+  };
+  const when = Number(lastAt) > 0 ? new Date(Number(lastAt)).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
+  return (
+    <div style={{ marginBottom: 10 }}>
+      <button data-testid="post-now" aria-pressed={armed} disabled={busy} onClick={tap} style={{ ...(armed ? { ...bGreen, background: AMBER, color: "#111" } : bGreen), width: "100%", padding: "12px 10px", fontSize: 15, fontWeight: 800 }}>
+        {armed ? "Tap again to post" : "Done approving - post now"}
+      </button>
+      {note ? <div data-testid="post-now-held" style={{ fontSize: 12, color: AMBER, marginTop: 4, textAlign: "center" }}>Pressed. Waiting: {note}.</div> : null}
+      {when ? <div data-testid="post-now-last" style={{ fontSize: 11, color: GRAY, marginTop: 4, textAlign: "center" }}>Last pressed {when}. Anything approved after that waits for the next press.</div> : null}
+    </div>
+  );
+}
+
+/**
  * THE SCHEDULING TAB (Junid, 30 Nov 2026), opened from the Approved tab: posting on/off, the posting times, and the
  * most photos per album (one posting window). It reads the posting brain's existing settings (brain/view and
  * brain/control) and writes only those controls — Pause, a slot time, the album size. Same day: everything
@@ -1780,10 +1811,11 @@ export default function BlackFridayScreen({ api, onExit }) {
               // APPROVED CLEANUP (Junid, 30 Nov 2026): no daily plan, category rotation or time slots here — one
               // Scheduling button opens its own simple tab. Everything approved is posted the same day.
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-                <div style={{ flex: 1, fontSize: 12, color: "#dfe7ff" }}>Everything you approve is posted the same day{d.brain && d.brain.paused ? <b style={{ color: AMBER }}> · posting is OFF</b> : null}.</div>
+                <div style={{ flex: 1, fontSize: 12, color: "#dfe7ff" }}>Approved photos post only when you tap Done approving{d.brain && d.brain.paused ? <b style={{ color: AMBER }}> · posting is OFF</b> : null}.</div>
                 <button data-testid="scheduling-open" onClick={() => setSched(true)} style={{ ...bGray, padding: "6px 12px", fontSize: 12 }}>Scheduling</button>
               </div>
             )}
+            {tab === "approved" && !sched && <PostNowButton api={api} busy={busy} run={run} lastAt={d.brain && d.brain.postNowAt} />}
             {sched && <SchedulingPanel brain={d.brain} api={api} busy={busy} run={run} onClose={() => setSched(false)} />}
             {tab === "newArrivals" && naRows.length === 0 && <div data-testid="na-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>No New Arrivals waiting — everything uploaded in the past 20 days{d?.restockWindowDays ? ` or received at Central in the past ${d.restockWindowDays} days` : ""} has been approved or rejected.</div>}
             <Block testid="block-na" title={naTitle(d?.restockWindowDays)} rows={naRows} total={tot("newArrivals")} {...shared} />

@@ -101,6 +101,8 @@ export const blackFridayApi = {
   clearSchedule: () => set({ action: "clearSchedule" }),
   // The posting brain: Pause / resume, and a slot moved to another time (null = back to the brain's time).
   brainPause: (paused) => set({ action: "brainPause", paused: paused === true }),
+  // Done approving - post now (Junid, 11 Dec 2026): the only thing that starts group posting.
+  brainPostNow: () => set({ action: "brainPostNow" }),
   brainSlot: (day, i, at) => set({ action: "brainSlot", day, i, at: at || null }),
   brainDayCat: (day, cat) => set({ action: "brainDayCat", day, cat: cat || null }),
   // Scheduling tab: the most photos in one album / posting window (5–30).
