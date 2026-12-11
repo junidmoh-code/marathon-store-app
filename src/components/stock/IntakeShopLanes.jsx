@@ -23,14 +23,16 @@ const LANE_LOCS = new Set(INTAKE_SHOP_LANES.map((l) => l.loc));
 export const isIntakeShopRow = (r) => !!r && r.createdFrom?.intake === true && r.createdFrom?.firstBatch === true
   && LANE_LOCS.has(r.requestingLocation) && sourceQueueLists(r, LANE_LOCS);
 
-export default function IntakeShopLanes({ products, fulfilCtx }) {
+// `canSee` (useMySections): a lane for a shop outside the viewer's sections is
+// never drawn — the same rule as Source's tabs. No predicate → every lane.
+export default function IntakeShopLanes({ products, fulfilCtx, canSee = null }) {
   const all = useRefillRequests();
   const counts = useMemo(() => {
     const c = {};
     for (const r of all || []) if (isIntakeShopRow(r)) c[r.requestingLocation] = (c[r.requestingLocation] || 0) + 1;
     return c;
   }, [all]);
-  const lanes = INTAKE_SHOP_LANES.filter((l) => counts[l.loc] > 0);
+  const lanes = INTAKE_SHOP_LANES.filter((l) => counts[l.loc] > 0 && (typeof canSee !== "function" || canSee(l.loc)));
   if (!lanes.length) return null;
   return (
     <div data-intake-shop-lanes style={{ marginBottom: 14 }}>

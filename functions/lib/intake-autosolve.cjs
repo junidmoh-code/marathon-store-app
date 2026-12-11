@@ -101,7 +101,7 @@ function sneakerDecision({ product, pattern, blocked }) {
   const hub = pattern && MARATHON_HUBS.includes(pattern.hub) ? pattern.hub : null;
   const n = num(pattern?.n), of = num(pattern?.of);
   if (!hub || of <= 0) return { auto: false, reason: `${brand}: new brand — Missing Products for Junid` };
-  if (n !== of) return { auto: false, reason: `${brand}: split between Hub 1 and Hub 2 (${n} of ${of} at ${hubName(hub)}${pattern.by === "manual" ? ", Junid solved it to both" : ""}) — Missing Products for Junid` };
+  if (n !== of) return { auto: false, reason: `${brand}: split between Hub 1 and Hub 2 (${n} of ${of} at ${hubName(hub)}${num(pattern.manual1) > 0 && num(pattern.manual2) > 0 ? ", Junid solved it to both" : ""}) — Missing Products for Junid` };
   if (of < MIN_PATTERN) return { auto: false, reason: `${brand}: only ${of} product${of === 1 ? "" : "s"} placed so far (needs ${MIN_PATTERN}) — Missing Products for Junid` };
   return { auto: true, hub, reason: `${brand} to ${hubName(hub)}, ${n} of ${of}${pattern.by === "manual" ? " (Junid's solves, 60 days)" : ""}`, pattern: { hub, n, of } };
 }
@@ -813,32 +813,35 @@ async function readRowsPaged(db, path, pageSize = 300) {
 }
 
 const MANUAL_WINDOW_MS = 60 * 24 * 3600 * 1000;
-/** Junid's Missing Sneakers Solves of the last 60 days, per product and hub.
- *  One indexed read per product (refill_requests .indexOn productId). */
-async function manualSneakerSolves({ db, pids, nowMs }) {
-  const since = nowMs - MANUAL_WINDOW_MS;
+const DAY_MS = 24 * 3600 * 1000;
+// A Solve the seat guard refused, or one undone, is not a solve.
+const NOT_A_SOLVE = /undo|seated_at_other_marathon_hub/i;
+/** Junid's Missing Sneakers Solves of the last 60 days, per product and hub:
+ *  { pid: { hub1: n, hub2: n } }. Read one day at a time on the live
+ *  refill_requests createdAt index — never the whole node — so a solved
+ *  product is found whether or not it has a hub stock row. */
+async function manualSneakerSolves({ db, nowMs }) {
   const out = {};
-  for (let i = 0; i < pids.length; i += 25) {
+  for (let t = nowMs - MANUAL_WINDOW_MS; t < nowMs; t += DAY_MS) {
+    const a = new Date(t).toISOString(), b = new Date(Math.min(t + DAY_MS, nowMs)).toISOString();
     // eslint-disable-next-line no-await-in-loop
-    await Promise.all(pids.slice(i, i + 25).map(async (pid) => {
-      const snap = await db.ref("refill_requests").orderByChild("productId").equalTo(pid).once("value");
-      for (const r of Object.values(snap.val() || {})) {
-        const cf = r && r.createdFrom;
-        if (!cf || cf.via !== "missing_sneakers" || cf.intake === true) continue;
-        if (!MARATHON_HUBS.includes(r.requestingLocation)) continue;
-        if (r.status === "cancelled" && /undo/i.test(String(r.cancelReason || ""))) continue;   // an undone Solve is not a solve
-        const t = Date.parse(r.createdAt);
-        if (!Number.isFinite(t) || t < since) continue;
-        (out[pid] ||= { hub1: 0, hub2: 0 })[r.requestingLocation]++;
-      }
-    }));
+    const snap = await db.ref("refill_requests").orderByChild("createdAt").startAt(a).endAt(b).once("value");
+    for (const r of Object.values(snap.val() || {})) {
+      const cf = r && r.createdFrom;
+      if (!cf || cf.via !== "missing_sneakers" || cf.intake === true || !r.productId) continue;
+      if (!(String(r.createdAt) >= a && String(r.createdAt) < b)) continue;   // each day once (endAt is inclusive)
+      if (!MARATHON_HUBS.includes(r.requestingLocation)) continue;
+      if (r.status === "cancelled" && NOT_A_SOLVE.test(String(r.cancelReason || ""))) continue;
+      (out[r.productId] ||= { hub1: 0, hub2: 0 })[r.requestingLocation]++;
+    }
   }
   return out;
 }
 
 async function refreshSneakerPatterns({ db, nowMs }) {
   const hubRows = { hub1: await readRowsPaged(db, "stock/hub1"), hub2: await readRowsPaged(db, "stock/hub2") };
-  const pids = [...new Set([...Object.keys(hubRows.hub1), ...Object.keys(hubRows.hub2)])];
+  const manual = await manualSneakerSolves({ db, nowMs });
+  const pids = [...new Set([...Object.keys(hubRows.hub1), ...Object.keys(hubRows.hub2), ...Object.keys(manual)])];
   const products = {};
   const FIELDS = ["brand", "category", "productType", "categoryKey", "name", "sizes", "deactivated", "deactivatedAt"];
   for (let i = 0; i < pids.length; i += 50) {
@@ -849,7 +852,6 @@ async function refreshSneakerPatterns({ db, nowMs }) {
       products[pid] = Object.fromEntries(FIELDS.map((f, j) => [f, vals[j]]).filter(([, v]) => v != null));
     }));
   }
-  const manual = await manualSneakerSolves({ db, pids, nowMs });
   const patterns = buildSneakerPatterns({ hubRows, products, manual });
   await db.ref(`${PATTERNS}/sneakers`).set(patterns);
   await db.ref(`${PATTERNS}/meta/sneakers`).set({ at: nowMs, brands: Object.keys(patterns).length, qualifying: Object.values(patterns).filter(qualifies).length });

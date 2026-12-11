@@ -18529,7 +18529,10 @@ function SourceView({ onExit, orders, returnsLog, products }) {
         </KeepHeight>
         {/* S66 (Junid 10 Dec 2026 22:29): NEW STOCK AT INTAKE goes to Marathon PE / Trophy straight from Central.
             Shown only while such a row is open; no Marathon / Trophy tab comes back (S27, 5 Dec). */}
-        <IntakeShopLanes products={products} fulfilCtx={fulfilCtx} />
+        {/* Kept space, like the website strip: a lane whose last row closes never pulls the list up under the finger. */}
+        <KeepHeight testid="source-intake-lanes-space">
+        <IntakeShopLanes products={products} fulfilCtx={fulfilCtx} canSee={canSeeSrc} />
+        </KeepHeight>
         {/* EVERY SECTION VISITED STAYS MOUNTED, HIDDEN (Junid, 1 Dec 2026 — "go to the Hub 1 section, come
             back: it loads again from scratch"). The lines inside are unchanged; KeepAlivePanes keeps the
             section you leave, with its open cards, its line toggle and its scroll, and shows it again at

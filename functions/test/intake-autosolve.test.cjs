@@ -247,3 +247,21 @@ test("patterns: Junid's 60-day manual solves weigh above where stock sits", () =
   assert.equal(ia.qualifies(plain.nike), false);
   assert.match(ia.sneakerDecision({ product: P("Nike"), pattern: pt.nike }).reason, /Junid's solves/);
 });
+
+test("manual solves: day-paged createdAt read; undone and seat-refused solves do not count; products without hub stock are found", async () => {
+  const ia = require("../lib/intake-autosolve.cjs");
+  const NOWMS = Date.parse("2026-12-11T00:00:00.000Z");
+  const rows = {
+    a: { productId: "x1", requestingLocation: "hub2", createdAt: "2026-12-01T10:00:00.000Z", status: "open", createdFrom: { via: "missing_sneakers" } },
+    b: { productId: "x2", requestingLocation: "hub1", createdAt: "2026-12-02T10:00:00.000Z", status: "cancelled", cancelReason: "seated_at_other_marathon_hub", createdFrom: { via: "missing_sneakers" } },
+    c: { productId: "x3", requestingLocation: "hub1", createdAt: "2026-12-03T10:00:00.000Z", status: "cancelled", cancelReason: "solve_undone", createdFrom: { via: "missing_sneakers" } },
+    d: { productId: "x4", requestingLocation: "hub2", createdAt: "2026-12-04T10:00:00.000Z", status: "open", createdFrom: { via: "missing_sneakers", intake: true } },
+    e: { productId: "x5", requestingLocation: "hub1", createdAt: "2026-09-01T10:00:00.000Z", status: "open", createdFrom: { via: "missing_sneakers" } },
+    f: { productId: "x6", requestingLocation: "hub1", createdAt: "2026-12-05T10:00:00.000Z", status: "fulfilled", createdFrom: { via: "missing_sneakers" } },
+  };
+  let calls = 0;
+  const db = { ref: () => ({ orderByChild: () => ({ startAt: (a) => ({ endAt: (b) => ({ once: async () => { calls++; return { val: () => Object.fromEntries(Object.entries(rows).filter(([, r]) => r.createdAt >= a && r.createdAt <= b)) }; } }) }) }) }) };
+  const m = await ia.manualSneakerSolves({ db, nowMs: NOWMS });
+  assert.deepEqual(m, { x1: { hub1: 0, hub2: 1 }, x6: { hub1: 1, hub2: 0 } });
+  assert.equal(calls, 60);
+});
