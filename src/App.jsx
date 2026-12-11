@@ -241,6 +241,7 @@ import {
 import { LocationPicker } from "./components/stock/widgets";
 import BarcodePrint from "./components/stock/BarcodePrint";
 import InitialDistributionWizard from "./components/stock/InitialDistributionWizard";
+import { intakeDistributes } from "./components/stock/intakeKinds";
 import { ensureBarcodes } from "./components/stock/barcodeStore";
 import { attachPrintedBarcode, readBarcodeOwners, inspectPrintedBarcode, labelIsRedundant } from "./components/stock/printedBarcodeStore";
 import { PRINTED_ALREADY, PRINTED_CONFLICT, PRINTED_SIZE_MISMATCH } from "./utils/eanBarcode";
@@ -7460,7 +7461,11 @@ function AdminView({ products, orders, onExit }) {
             // print sheet opens when the wizard closes. Other locations keep
             // the original save → print flow.
             setDistribUsesPrintedBarcode(usesPrintedBarcode);
-            if (recvLoc === "central") setDistribProduct(newProduct);
+            // S67 (Junid, 11 Dec 2026): a sneaker or clothing item is
+            // distributed by the intake pop-up (IntakeRefillSheet) — the old
+            // Initial Distribution Wizard no longer opens for it; the print
+            // sheet opens straight away, under the pop-up.
+            if (recvLoc === "central" && !intakeDistributes(newProduct)) setDistribProduct(newProduct);
             else if (!usesPrintedBarcode) setPrintOpen(true);
           }
         }

@@ -26,11 +26,16 @@ test("decision: kids always Hub 1, whatever the brand", () => {
 test("decision: 100% at one hub with ≥5 products auto-solves; split, small, new, undone do not", () => {
   assert.deepEqual(ia.sneakerDecision({ product: shoe(), pattern: { hub: "hub1", n: 43, of: 43 } }).hub, "hub1");
   assert.match(ia.sneakerDecision({ product: shoe(), pattern: { hub: "hub1", n: 43, of: 43 } }).reason, /Timberland to Hub 1, 43 of 43/);
-  assert.equal(ia.sneakerDecision({ product: shoe(), pattern: { hub: "hub1", n: 281, of: 291 } }).auto, false);
-  assert.equal(ia.sneakerDecision({ product: shoe(), pattern: { hub: "hub2", n: 4, of: 4 } }).auto, false);
-  assert.equal(ia.sneakerDecision({ product: shoe(), pattern: null }).auto, false);
+  // S67 (Junid, 11 Dec): split, small and new brands now follow the existing
+  // routing (majority hub, else the registry's Marathon sneaker hub) and get
+  // the pop-up; only Junid's own undo still sends a brand to him.
+  assert.equal(ia.sneakerDecision({ product: shoe(), pattern: { hub: "hub1", n: 281, of: 291 } }).hub, "hub1");
+  assert.equal(ia.sneakerDecision({ product: shoe(), pattern: { hub: "hub2", n: 4, of: 4 } }).hub, "hub2");
+  assert.equal(ia.sneakerDecision({ product: shoe(), pattern: null }).hub, "hub1");
+  assert.equal(ia.sneakerDecision({ product: shoe(), pattern: null, defaultHub: "hub2" }).hub, "hub2");
+  assert.equal(ia.sneakerDecision({ product: shoe({ brand: "" }), pattern: null }).auto, true);
   assert.equal(ia.sneakerDecision({ product: shoe(), pattern: { hub: "hub1", n: 43, of: 43 }, blocked: { at: 1 } }).auto, false);
-  assert.equal(ia.sneakerDecision({ product: shoe(), pattern: { hub: "hub3", n: 9, of: 9 } }).auto, false);
+  assert.equal(ia.sneakerDecision({ product: shoe(), pattern: { hub: "hub3", n: 9, of: 9 } }).hub, "hub1");
 });
 
 test("split: enough for both → each gets its policy, the rest stays at Central", () => {
@@ -73,11 +78,15 @@ test("decideIntake: a qualifying brand gets a two-step plan; free stock only", a
   const tot = (s) => Object.values(rec.steps[s].lines).reduce((t, l) => t + l.qty, 0);
   assert.ok(tot("s1") + tot("s2") <= 10);
 });
-test("decideIntake: split brand → Missing Products record, no plan; non-fresh / clothing / no stock → nothing", async () => {
+test("decideIntake: split brand → the majority hub's pop-up (S67); undone brand → Missing Products; non-fresh / clothing / no stock → nothing", async () => {
   const nike = shoe({ brand: "Nike" });
-  const db = world({ products: { p2: nike }, stock: { central: { p2: cells({ 6: 5 }) } } });
-  assert.equal((await ia.decideIntake({ db, pid: "p2", product: nike, nowMs: NOW })).decided, "missing");
-  assert.equal(readAt(db.state.root, "settings/autosolve/intake/p2").steps, undefined);
+  const db = world({ products: { p2: nike, p2b: shoe({ brand: "Puma" }) }, stock: { central: { p2: cells({ 6: 5 }), p2b: cells({ 6: 5 }) } } });
+  assert.equal((await ia.decideIntake({ db, pid: "p2", product: nike, nowMs: NOW })).decided, "pending");
+  const recN = readAt(db.state.root, "settings/autosolve/intake/p2");
+  assert.equal(recN.hub, "hub1"); assert.equal(recN.steps.s1.title, "Marathon — Hub 1 refill required"); assert.equal(recN.steps.s2.title, "Concrete — Hub 3 refill required");
+  await db.ref("settings/autosolve/blocked/sneakers/puma").set({ at: 1 });
+  assert.equal((await ia.decideIntake({ db, pid: "p2b", product: shoe({ brand: "Puma" }), nowMs: NOW })).decided, "missing");
+  assert.equal(readAt(db.state.root, "settings/autosolve/intake/p2b").steps, undefined);
   const old = shoe({ createdBy: { uid: "u1", at: NOW - 3_600_000 } });
   assert.ok((await ia.decideIntake({ db, pid: "p3", product: old, nowMs: NOW })).skipped);
   assert.ok((await ia.decideIntake({ db, pid: "p4", product: { ...shoe(), category: "Clothing" }, nowMs: NOW })).skipped);
@@ -426,3 +435,34 @@ test("S67 hubLegLines: min(policy − on hand, free, cap); bookkept sizes skippe
   assert.deepEqual(out.map((l) => [l.key, l.qty]), [["S", 2], ["L", 20]]);
 });
 
+// ── S67 SNEAKERS: the clothing pop-up's flow — Marathon (its hub), then Concrete (Hub 3) ──
+async function runSneaker(db, pid, p) {
+  const d = await ia.decideIntake({ db, pid, product: p, nowMs: NOW });
+  let t = NOW;
+  for (const step of ["s1", "s2"]) {
+    const rec = readAt(db.state.root, `settings/autosolve/intake/${pid}`);
+    for (const k of Object.keys(rec.steps?.[step]?.lines || {})) await ia.confirmIntakeSize({ db, uid: "u1", data: { pid, step, key: k }, nowMs: (t += 1000), newId });
+  }
+  const rows = Object.values(readAt(db.state.root, "refill_requests") || {}).filter((r) => r.productId === pid);
+  const by = (loc) => rows.filter((r) => r.requestingLocation === loc).reduce((s, r) => s + r.qty, 0);
+  return { d, rec: readAt(db.state.root, `settings/autosolve/intake/${pid}`), rows, by };
+}
+test("S67 sneaker, 100 pairs: Marathon's hub gets its policy, Hub 3 its policy, the rest stays at Central", async () => {
+  const p = shoe({ brand: "Nike" });   // split brand: before S67 this went to Missing Products with no pop-up
+  const db = world({ products: { s100: p }, stock: { central: { s100: cells({ 6: 25, 7: 25, 8: 25, 9: 25 }) } } });
+  const { d, rec, by } = await runSneaker(db, "s100", p);
+  assert.equal(d.decided, "pending"); assert.equal(rec.hub, "hub1");
+  assert.equal(by("hub1"), 3 + 2 + 2 + 2);   // RUN 6:3 7:2 8:2 9:2
+  assert.equal(by("hub3"), 8);               // 2 a size
+  assert.equal(rec.status, "done");
+});
+test("S67 sneaker, 3 pairs: all 3 go out, split between Marathon's hub and Hub 3, never above policy", async () => {
+  const p = shoe({ brand: "Puma" });   // new brand: the registry's Marathon sneaker hub
+  const db = world({ products: { s3: p }, stock: { central: { s3: cells({ 6: 1, 7: 1, 8: 1 }) } } });
+  const { rec, by, rows } = await runSneaker(db, "s3", p);
+  assert.equal(rec.hub, "hub1");
+  assert.equal(by("hub1") + by("hub3"), 3);
+  assert.ok(by("hub1") > 0 && by("hub3") > 0);
+  for (const r of rows) assert.equal(r.requestSource, "solve");
+  assert.equal(rec.status, "done");
+});

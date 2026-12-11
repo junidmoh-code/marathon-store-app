@@ -102,18 +102,26 @@ const isDeactivated = (p) => !!(p && (p.deactivated === true || p.deactivatedAt)
  * `pattern` is settings/autosolve/patterns/sneakers/{brandKey}:
  *   { hub, n, of, brand } — n of `of` placed products of the brand sit at `hub`.
  */
-function sneakerDecision({ product, pattern, blocked }) {
+// S67 (Junid, 11 Dec 2026 — "when a sneaker is saved today, nothing is asked:
+// it saves and is gone"): every sneaker now gets the same pop-up clothing gets,
+// Marathon first (its sneaker hub), then Concrete (Hub 3). A brand that is not
+// 100% one hub no longer goes to Missing Products: it follows the EXISTING
+// routing — the hub holding most of the brand (the pattern's own majority),
+// and for a brand with no history (or no brand) the network registry's
+// sneaker hub for Marathon PE (`defaultHub`, Hub 1 today). Only a brand Junid
+// himself undid an auto-solve for still goes to him.
+function sneakerDecision({ product, pattern, blocked, defaultHub = "hub1" }) {
   const brand = String(product?.brand || "").trim();
+  const dflt = MARATHON_HUBS.includes(defaultHub) ? defaultHub : "hub1";
   if (isKidsSneaker(product)) return { auto: true, hub: "hub1", kids: true, reason: "Kids sneakers always go to Hub 1" };
-  if (!brand) return { auto: false, reason: "No brand on the product — Missing Products for Junid" };
+  if (!brand) return { auto: true, hub: dflt, routed: true, reason: `No brand on the product — Marathon sneakers go to ${hubName(dflt)}` };
   if (blocked) return { auto: false, reason: `${brand}: Junid undid an auto-solve — Missing Products until its history is clean` };
   const forced = FORCED_SNEAKER_HUB[brandKeyOf(brand)];
   if (forced) return { auto: true, hub: forced, forced: true, reason: `${brand} adult sneakers always go to ${hubName(forced)} (Junid, 11 Dec)`, pattern: { hub: forced, n: num(pattern?.n), of: num(pattern?.of) } };
   const hub = pattern && MARATHON_HUBS.includes(pattern.hub) ? pattern.hub : null;
   const n = num(pattern?.n), of = num(pattern?.of);
-  if (!hub || of <= 0) return { auto: false, reason: `${brand}: new brand — Missing Products for Junid` };
-  if (n !== of) return { auto: false, reason: `${brand}: split between Hub 1 and Hub 2 (${n} of ${of} at ${hubName(hub)}${num(pattern.manual1) > 0 && num(pattern.manual2) > 0 ? ", Junid solved it to both" : ""}) — Missing Products for Junid` };
-  if (of < MIN_PATTERN) return { auto: false, reason: `${brand}: only ${of} product${of === 1 ? "" : "s"} placed so far (needs ${MIN_PATTERN}) — Missing Products for Junid` };
+  if (!hub || of <= 0) return { auto: true, hub: dflt, routed: true, reason: `${brand}: new brand — Marathon sneakers go to ${hubName(dflt)}` };
+  if (n !== of || of < MIN_PATTERN) return { auto: true, hub, routed: true, reason: `${brand} to ${hubName(hub)}, where most of it is (${n} of ${of})`, pattern: { hub, n, of } };
   return { auto: true, hub, reason: `${brand} to ${hubName(hub)}, ${n} of ${of}${pattern.by === "manual" ? " (Junid's solves, 60 days)" : ""}`, pattern: { hub, n, of } };
 }
 const hubName = (h) => ({ hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3" }[h] || h);
@@ -645,7 +653,14 @@ async function decideIntake({ db, pid, product, nowMs, retries = 0, delayMs = 50
 
   const bk = brandKeyOf(product.brand);
   const [pattern, blocked] = bk ? await Promise.all([val(db, `${PATTERNS}/sneakers/${bk}`), val(db, `${BLOCKED}/sneakers/${bk}`)]) : [null, null];
-  const d = sneakerDecision({ product, pattern, blocked });
+  // The registry's sneaker hub for Marathon PE (Hub 1 today) — the existing
+  // routing a brand with no history follows.
+  let defaultHub = "hub1";
+  try {
+    const { loadNetwork } = require("./network-load.cjs");
+    defaultHub = require("./network-registry.cjs").backStockFor(await loadNetwork(db), "marathon-pe", "sneakers", pid) || "hub1";
+  } catch { defaultHub = "hub1"; }
+  const d = sneakerDecision({ product, pattern, blocked, defaultHub });
   const base = {
     pid, kind: "sneaker", name: String(product.name || pid).slice(0, 200), brand: product.brand || null,
     photo: product.photoUrl || product.photo || null, at: nowMs, units,
@@ -664,8 +679,10 @@ async function decideIntake({ db, pid, product, nowMs, retries = 0, delayMs = 50
   await db.ref(altKey).transaction((cur) => { first = cur === "b" ? "b" : "a"; return first === "a" ? "b" : "a"; });
   const plan = planSneaker({ product, hub: d.hub, policies, free: freeAtCentral(central, open), first });
   const steps = {
-    s1: { loc: d.hub, title: `${hubName(d.hub)} refill required`, lines: linesMap(plan[d.hub]) },
-    s2: { loc: HUB3, title: "Hub 3 refill required", lines: linesMap(plan[HUB3]) },
+    // Marathon first, then Concrete — the clothing pop-up's order. Sneakers
+    // sell from the hubs (shops hold none), so each side's step IS its hub.
+    s1: { loc: d.hub, title: `Marathon — ${hubName(d.hub)} refill required`, lines: linesMap(plan[d.hub]) },
+    s2: { loc: HUB3, title: "Concrete — Hub 3 refill required", lines: linesMap(plan[HUB3]) },
   };
   const rec = { ...base, status: "pending", hub: d.hub, mode: plan.mode, firstSide: first, steps, ...(d.pattern ? { pattern: d.pattern } : {}) };
   if (!Object.keys(steps.s1.lines).length && !Object.keys(steps.s2.lines).length) rec.status = "nothing";
