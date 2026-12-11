@@ -717,6 +717,10 @@ async function decideIntake({ db, pid, product, nowMs, extra = {}, retries = 0, 
 // pop-up already shows it. A product saved in the last 15 minutes is the
 // trigger's (no double record).
 const ARCHIVE = `${ROOT}/intakeArchive`;
+const RESTOCKS = `${ROOT}/intakeRestocks`;
+const RESTOCK_TTL_MS = 6 * 3600e3;
+const ROUNDS = `${ROOT}/intakeRound`;
+const STALE_WAIT_MS = 2 * 3600e3;
 async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
   await assertMayConfirm(db, uid, isSuper);
   const pid = typeof data?.pid === "string" ? data.pid : "";
@@ -727,8 +731,15 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
   if ((!isSneaker(product) && !isClothingProduct(product)) || isDeactivated(product)) return { skipped: "not a sneaker or clothing" };
   if (nowMs - num(product?.createdBy?.at) <= FRESH_MS) return { skipped: "new product — the save trigger handles it" };
   const existing = await val(db, `${INTAKE}/${pid}`);
-  if (existing && (existing.status === "pending" || existing.status === "ask")) return { skipped: "already waiting", status: existing.status };
-  const round = existing ? num(existing.round) + 1 : 0;
+  // A record still being worked is left alone. One staff left ("leave it"),
+  // or untouched for 2 hours, no longer shows anyone anything: it is archived
+  // and the stock still at Central is planned afresh (on-hand counted).
+  const waiting = existing && (existing.status === "pending" || existing.status === "ask");
+  if (waiting && !existing.left && nowMs - Math.max(num(existing.at), num(existing.restock?.at)) < STALE_WAIT_MS) return { skipped: "already waiting", status: existing.status };
+  // The round only ever goes UP (a counter per product, never the live record),
+  // so a restock's movement ids can never repeat an earlier round's.
+  let round = 1;
+  await db.ref(`${ROUNDS}/${pid}`).transaction((cur) => { round = Math.max(num(cur), num(existing?.round)) + 1; return round; });
   if (existing) {
     // Archive, then clear — only while the record is still the one we read.
     await db.ref(`${ARCHIVE}/${pid}/${num(existing.at) || nowMs}`).set(existing);
@@ -740,7 +751,15 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
   }
   const view = { ...product, createdBy: { uid, deviceId, at: nowMs } };
   // round + restock ride IN the record's create, so no tap can see it without them.
-  const out = await decideIntake({ db, pid, product: view, nowMs, extra: { ...(round > 0 ? { round } : {}), restock: { at: nowMs, by: uid, round } } });
+  const out = await decideIntake({ db, pid, product: view, nowMs, extra: { round, restock: { at: nowMs, by: uid, round } } });
+  // The pop-up watches only the newest records by product id; an older
+  // product's restock is listed here (pruned after 6 hours) so it shows too.
+  if (out && !out.skipped) {
+    const list = (await val(db, RESTOCKS)) || {};
+    const upd = { [pid]: { at: nowMs, deviceId: deviceId || null } };
+    for (const [k, v] of Object.entries(list)) if (nowMs - num(v?.at) > RESTOCK_TTL_MS) upd[k] = null;
+    await db.ref(RESTOCKS).update(upd);
+  }
   return { ...(out || {}), round };
 }
 

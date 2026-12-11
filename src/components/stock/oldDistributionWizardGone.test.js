@@ -1,20 +1,19 @@
 // S69 (Junid 11 Dec 12:36): the old "Initial distribution / Start Distribution /
-// Skip for Now" wizard must never open on a receive into Central again.
+// Skip for Now" wizard never opens for a sneaker or clothing item received into
+// Central — the intake pop-up does. Every other category keeps the wizard.
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import { join } from "path";
 
 const src = (p) => readFileSync(join(__dirname, p), "utf8");
-describe("old Initial Distribution wizard is gone from every intake path", () => {
-  it("nothing in the app opens it (App.jsx, SetQuantity.jsx)", () => {
-    for (const f of ["../../App.jsx", "./SetQuantity.jsx"]) {
-      const s = src(f);
-      expect(s).not.toMatch(/setDistribOpen\(\s*true\s*\)/);
-      expect(s).not.toMatch(/setDistribProduct\(\s*(?!null)[A-Za-z]/);
-    }
+describe("the old wizard is gated off for sneakers and clothing on every Central receive", () => {
+  it("every place that opens it is behind !intakeDistributes", () => {
+    const app = src("../../App.jsx");
+    for (const m of app.matchAll(/^.*(setDistribOpen\(\s*true\s*\)|setDistribProduct\(\s*(?!null)[A-Za-z]+\s*\)).*$/gm)) expect(m[0]).toMatch(/!intakeDistributes\(/);
+    expect(app.match(/^.*setDistribOpen\(\s*true\s*\).*$/m)[0]).toMatch(/!intakeDistributes\(product\)/);
+    expect(src("./SetQuantity.jsx")).toMatch(/if \(intakeDistributes\(product\)\) requestIntakePopup\(product\);\s*else setDistribOpen\(true\);/);
   });
-  it("every receive into Central asks for the intake pop-up instead", () => {
-    expect(src("../../App.jsx").match(/requestIntakePopup\(/g).length).toBe(2);
-    expect(src("./SetQuantity.jsx")).toMatch(/requestIntakePopup\(product\)/);
+  it("every Central receive of a sneaker or clothing item asks for the intake pop-up", () => {
+    expect(src("../../App.jsx").match(/intakeDistributes\([a-z]+\)\) requestIntakePopup\(/g).length).toBe(2);
   });
 });

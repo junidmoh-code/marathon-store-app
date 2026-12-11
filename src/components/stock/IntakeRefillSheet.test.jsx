@@ -50,3 +50,9 @@ describe("S69 the product just saved comes first", () => {
     expect(entries.sort(newestFirst).map(([k]) => k)).toEqual(["p1796984395380", "p1796982408665", "p1796982035000"]);
   });
 });
+describe("S69 a restock of an older product sorts by when it was decided", () => {
+  it("an old product id restocked now comes before a newer product saved earlier", () => {
+    const e = [["p1796984395380", { at: 1796984395380 }], ["p1793024597110", { at: 1793024597110, restock: { at: 1796986000000 } }]];
+    expect(e.sort(newestFirst).map(([k]) => k)).toEqual(["p1793024597110", "p1796984395380"]);
+  });
+});

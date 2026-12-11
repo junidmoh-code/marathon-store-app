@@ -32,6 +32,7 @@ import { deviceStamp } from "../../device/deviceStamp";
 import { serverNowMs } from "../../utils/serverTime";
 
 export const INTAKE_ROOT = "settings/autosolve/intake";
+export const RESTOCKS_ROOT = "settings/autosolve/intakeRestocks";
 const WATCH = 60;
 const HUB_NAME = { hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3", "marathon-pe": "Marathon PE", trophy: "Trophy", concrete: "Concrete", "marathon-pine": "Pine" };
 const SHOPS = [{ id: "marathon-pe", label: "Marathon", side: "Concrete" }, { id: "trophy", label: "Trophy", side: "Pine" }];
@@ -61,7 +62,9 @@ const stepDone = (st) => sizesDone(st) && !needsBatch(st);
 // put an earlier product's unfinished Hub 2 step in front of every new Save,
 // so staff never saw the pop-up for the product in their hands. Record keys
 // are the product ids (p + save time), so a later key is a later save.
-export const newestFirst = ([a], [b]) => (a < b ? 1 : a > b ? -1 : 0);
+// A restock (S69) keeps its old product id, so its decision time counts first.
+const decidedAt = (k, r) => Number(r?.restock?.at) || Number(r?.at) || Number(String(k).replace(/^p/, "")) || 0;
+export const newestFirst = ([a, ra], [b, rb]) => (decidedAt(b, rb) - decidedAt(a, ra)) || (a < b ? 1 : a > b ? -1 : 0);
 /** Is this record this device's, and still waiting? */
 export function mineAndPending(rec, { deviceId, uid }) {
   if (!rec || rec.left) return false;
@@ -85,14 +88,31 @@ export default function IntakeRefillSheet() {
     return onValue(query(ref(database, INTAKE_ROOT), orderByKey(), limitToLast(WATCH)),
       (snap) => setRecs(snap.val() || {}), () => setRecs({}));
   }, [uid]);
+  // S69: a RESTOCK of an older product keeps its old id, so it is not among the
+  // newest keys above — the server lists recent restocks (settings/autosolve/
+  // intakeRestocks, pruned after 6 h) and each listed record is watched too.
+  const [restockIds, setRestockIds] = useState([]);
+  const [restockRecs, setRestockRecs] = useState({});
+  useEffect(() => {
+    if (!uid) return undefined;
+    return onValue(ref(database, RESTOCKS_ROOT), (snap) => setRestockIds(Object.keys(snap.val() || {}).sort().slice(-20)), () => setRestockIds([]));
+  }, [uid]);
+  const restockKey = restockIds.join(",");
+  useEffect(() => {
+    if (!uid || !restockIds.length) { setRestockRecs({}); return undefined; }
+    const offs = restockIds.map((pid) => onValue(ref(database, `${INTAKE_ROOT}/${pid}`),
+      (snap) => setRestockRecs((cur) => ({ ...cur, [pid]: snap.val() })), () => {}));
+    return () => offs.forEach((off) => off());
+  }, [uid, restockKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const allRecs = useMemo(() => ({ ...restockRecs, ...recs }), [recs, restockRecs]);
   // Read again on sign-in: AuthGate may adopt an enrolled device's id after mount.
   const deviceId = useMemo(() => deviceStamp().deviceId, [uid]);   // eslint-disable-line react-hooks/exhaustive-deps
   // Only records with something left to tap: one whose sizes are all done is
   // closing on the server and never hides a newer one behind it.
-  const pending = useMemo(() => Object.entries(recs)
+  const pending = useMemo(() => Object.entries(allRecs)
     .filter(([, r]) => mineAndPending(r, { deviceId, uid }))
     .filter(([, r]) => r.status === "ask" || sheetSteps(r).some((st) => !stepDone(st)))
-    .sort(newestFirst), [recs, deviceId, uid]);
+    .sort(newestFirst), [allRecs, deviceId, uid]);
   if (!pending.length) return null;
   const [pid, rec] = pending[0];
   const steps = sheetSteps(rec);
