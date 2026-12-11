@@ -23,7 +23,7 @@
 // blackFriday.js) — this file reads nothing new and changes no campaign data:
 // no generation, captions, posting, approvals or Signal Studio.
 // Deploy BY NAME:
-//   firebase deploy --only functions:bfCampaignList,functions:bfCardIndexPick,functions:bfCardIndexPhoto,functions:bfCardIndexItem,functions:bfCardIndexRepost,functions:bfCardIndexSent,functions:bfCardIndexPosted,functions:bfCardIndexNa,functions:bfCardIndexRestock,functions:bfCardIndexWeb,functions:bfCardIndexSending,functions:bfCardIndexSale,functions:bfCardIndexTick
+//   firebase deploy --only functions:bfCampaignList,functions:bfCardIndexPrice,functions:bfCardIndexExtra,functions:bfCardIndexPick,functions:bfCardIndexPhoto,functions:bfCardIndexItem,functions:bfCardIndexRepost,functions:bfCardIndexSent,functions:bfCardIndexPosted,functions:bfCardIndexNa,functions:bfCardIndexRestock,functions:bfCardIndexWeb,functions:bfCardIndexSending,functions:bfCardIndexSale,functions:bfCardIndexTick
 "use strict";
 
 const { onValueWritten } = require("firebase-functions/v2/database");
@@ -224,6 +224,11 @@ const bfCardIndexWeb = onChange(`/${core.ROOT}/web/{pid}`);
 // Posted vs Approved (Junid, 30 Nov 2026): a send starting (its markers) and the SALE's posted record move a row.
 const bfCardIndexSending = onChange(`/${core.ROOT}/brain/sending/{pid}`);
 const bfCardIndexSale = onChange("/bf_sales_2026/posted/{pid}");
+// THE CURRENT STOCK PRICE (Junid, 11 Dec 2026): the rows show products/{pid}/stockPrice live — a price set or changed
+// rebuilds the list (a burst settles into one rebuild), so "No price" goes and Approve appears without waiting.
+const bfCardIndexPrice = onChange("/products/{pid}/stockPrice");
+// Products always listed on the New Arrivals tab (bf_campaign_2026/naExtra: the paper bags, 11 Dec 2026).
+const bfCardIndexExtra = onChange(`/${core.ROOT}/naExtra/{pid}`);
 const bfCardIndexTick = onSchedule({ schedule: "every 10 minutes", region: "europe-west1", memory: "512MiB", timeoutSeconds: 300, retryCount: 0 }, async () => {
   const db = admin.database();
   const [at, dirtyAt, v] = await Promise.all([val(db, `${IDX}/main/at`), val(db, `${IDX}/dirtyAt`), val(db, `${IDX}/main/v`)]);
@@ -232,7 +237,7 @@ const bfCardIndexTick = onSchedule({ schedule: "every 10 minutes", region: "euro
 });
 
 module.exports = {
-  bfCardIndexPick, bfCardIndexPhoto, bfCardIndexItem, bfCardIndexRepost, bfCardIndexSent, bfCardIndexPosted, bfCardIndexNa, bfCardIndexRestock, bfCardIndexWeb, bfCardIndexSending, bfCardIndexSale, bfCardIndexTick,
+  bfCardIndexPick, bfCardIndexPhoto, bfCardIndexItem, bfCardIndexRepost, bfCardIndexSent, bfCardIndexPosted, bfCardIndexNa, bfCardIndexRestock, bfCardIndexWeb, bfCardIndexSending, bfCardIndexSale, bfCardIndexPrice, bfCardIndexExtra, bfCardIndexTick,
   readHead, readPages,
   _internals: { isOlder, isDirty, SKEW_MS, eventMs, splitView, approvedInBlocks, build, refresh, changed, takeLease, freeLease, readHead, readPages, PAGE, PAGES_MAX, TABS, IDX, FORMAT },
 };

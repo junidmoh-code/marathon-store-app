@@ -254,30 +254,27 @@ async function liveRow(db, pid, nowMs, na, { allowBag = false } = {}) {
 }
 
 // THE CURRENT STOCK PRICE (Junid, 11 Dec 2026): what the card shows and Approve checks is the product's stock price
-// now, never a copy saved at the 05:00 build, upload or intake. One keyed read each (products/{pid}/stockPrice),
-// cached 60 seconds per instance. A read that fails gives undefined (the row keeps the price it had).
-const PRICE_TTL_MS = 60 * 1000;
-const priceCache = new Map();
-async function livePrice(db, pid, nowMs = Date.now()) {
-  const hit = priceCache.get(pid);
-  if (hit && nowMs - hit.at < PRICE_TTL_MS) return hit.v;
-  let v;
+// now, never a copy saved at the 05:00 build, upload or intake. One keyed read each (products/{pid}/stockPrice; the
+// name only when there is no price, to tell "no price" from "no product record"). Never cached: a price just set
+// counts at once (a write to products/{pid}/stockPrice also rebuilds the card's stored list, cardIndex.js).
+// → the price, null (no price), or undefined (no product record / the read failed: keep the row's own).
+async function livePrice(db, pid) {
   try {
-    const [sp, name] = await Promise.all([val(db, `products/${pid}/stockPrice`), val(db, `products/${pid}/name`)]);
-    if ((sp === null || sp === undefined) && (name === null || name === undefined)) return undefined; // no product record: keep the row's own
-    v = naCore.stockPriceOf({ stockPrice: sp });
+    const sp = await val(db, `products/${pid}/stockPrice`);
+    if (sp === null || sp === undefined) { const name = await val(db, `products/${pid}/name`); if (name === null || name === undefined) return undefined; }
+    return naCore.stockPriceOf({ stockPrice: sp });
   } catch (e) { return undefined; }
-  priceCache.set(pid, { v, at: nowMs });
-  if (priceCache.size > 6000) for (const k of [...priceCache.keys()].slice(0, 2000)) priceCache.delete(k);
-  return v;
 }
-/** Every row of these tabs gets the live stock price, and noPrice from it. Mutates the rows. */
-async function livePrices(db, rows, nowMs = Date.now()) {
+/**
+ * Every row of these tabs shows the live stock price. noPrice follows it, except on an APPROVED row: there it stays
+ * what posts (the approval's own price, core.viewItem), so the block and the post never disagree. Mutates the rows.
+ */
+async function livePrices(db, rows) {
   await inBatches(rows.filter((r) => r && r.pid), 50, async (r) => {
-    const v = await livePrice(db, r.pid, nowMs);
+    const v = await livePrice(db, r.pid);
     if (v === undefined) return;
     r.price = v;
-    r.noPrice = !bfCore.hasPrice(v);
+    if (r.tab !== "approved") r.noPrice = !bfCore.hasPrice(v);
   });
 }
 
@@ -335,8 +332,8 @@ async function naTab(db, { lanes, items, picks, photos = {}, nowMs, na, underRow
 /** The facts a mirrored pick carries: the build's row, else the product read live. */
 async function factsOf(db, pid, nowMs, na) {
   const built = (await val(db, `${ROOT}/items/main/${pid}`)) || (await val(db, `${ROOT}/items/under/${pid}`));
-  if (built) return { price: built.price, kind: built.kind, name: built.name, sizes: built.sizes, qty: built.qty };
-  const live = await liveRow(db, pid, nowMs, na).catch(() => null);
+  if (built) { const lp = await livePrice(db, pid); return { price: lp === undefined ? built.price : lp, kind: built.kind, name: built.name, sizes: built.sizes, qty: built.qty }; }
+  const live = await liveRow(db, pid, nowMs, na, { allowBag: !!(await val(db, `${ROOT}/naExtra/${pid}`).catch(() => null)) }).catch(() => null);
   if (live) return live;
   const [name, stockPrice, categoryKey, category, subcategory] = await Promise.all(["name", "stockPrice", "categoryKey", "category", "subcategory"].map((k) => val(db, `products/${pid}/${k}`)));
   return { name: name || pid, price: naCore.stockPriceOf({ stockPrice }), kind: kindOf({ name, categoryKey, category, subcategory }), sizes: "" };
