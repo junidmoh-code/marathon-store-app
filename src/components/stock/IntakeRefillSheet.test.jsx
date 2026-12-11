@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 vi.mock("../../firebase", () => ({ database: {}, functions: {}, auth: { currentUser: null, onAuthStateChanged: () => () => {} } }));
 vi.mock("../../device/deviceStamp", () => ({ deviceStamp: () => ({ deviceId: "d1" }) }));
-import { sheetSteps, mineAndPending } from "./IntakeRefillSheet";
+import { sheetSteps, mineAndPending, newestFirst } from "./IntakeRefillSheet";
 
 const rec = {
   kind: "sneaker", status: "pending", by: { uid: "u1", deviceId: "d1" },
@@ -41,5 +41,12 @@ describe("mineAndPending", () => {
     expect(mineAndPending({ ...rec, status: "done" }, { deviceId: "d1" })).toBe(false);
     expect(mineAndPending({ ...rec, left: { at: 1 } }, { deviceId: "d1" })).toBe(false);
     expect(mineAndPending({ ...rec, by: { uid: "u1" } }, { deviceId: "d1", uid: "u1" })).toBe(true);
+  });
+});
+
+describe("S69 the product just saved comes first", () => {
+  it("orders pending records newest save first, so an older Hub 2 step never hides a new Save", () => {
+    const entries = [["p1796982035000", {}], ["p1796984395380", {}], ["p1796982408665", {}]];
+    expect(entries.sort(newestFirst).map(([k]) => k)).toEqual(["p1796984395380", "p1796982408665", "p1796982035000"]);
   });
 });
