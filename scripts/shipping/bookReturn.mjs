@@ -196,8 +196,9 @@ const lockerShape = ({ p, d }) => {
  * Every Courier Guy locker the parcel fits near `at`, online and listed, nearest first. → [{ id, provider, name, address, hours, description, km }]
  * `maxKm`: Courier Guy's own search radius is ~25 km and answers `pickup_points: null` beyond it (#2181: the nearest
  * lockers were 27–30 km away). With nothing found, the search is asked once more out to maxKm (`max_distance`, km).
+ * `want`: the id of a locker a person chose; when the first answer does not list it, the search is asked out to maxKm too.
  */
-export async function nearestLockers(client, at, size, { maxKm = null } = {}) {
+export async function nearestLockers(client, at, size, { maxKm = null, want = null } = {}) {
   const ask = (extra) => client.getPickupPoints({ lat: at.lat, lng: at.lng, order_closest: "true", type: "locker", ...extra });
   // A reply with no pickup_points list at all is a broken answer, not "no locker here" (CodeRabbit, #984): since
   // 24 Nov 2026 "no locker" books door-to-door, so it throws (the callers' failed-lookup path, tried again later).
@@ -208,7 +209,11 @@ export async function nearestLockers(client, at, size, { maxKm = null } = {}) {
     return list || [];
   };
   let list = listOf(await ask({}));
-  if (!list.length && Number.isFinite(Number(maxKm)) && Number(maxKm) > 0) list = listOf(await ask({ max_distance: Math.ceil(Number(maxKm)) }));
+  // A locker a person chose (`want`) may lie beyond Courier Guy's own radius while that radius still found others
+  // (#2894-EX: CG1060 25.8 km away, the default answer held 45 nearer lockers): asked again out to the limit.
+  const wanted = String(want ?? "").trim();
+  const widen = !list.length || (wanted && !list.some((p) => p?.pickup_point_id === wanted));
+  if (widen && Number.isFinite(Number(maxKm)) && Number(maxKm) > 0) list = listOf(await ask({ max_distance: Math.ceil(Number(maxKm)) }));
   return list
     .filter((p) => p?.pickup_point_id && p.type === "locker" && !p.is_hidden && (p.status == null || p.status === "online") && fitsCompartment(p, size))
     .map((p) => ({ p, d: Number.isFinite(Number(p.lat)) ? km(at, { lat: Number(p.lat), lng: Number(p.lng) }) : Infinity }))
