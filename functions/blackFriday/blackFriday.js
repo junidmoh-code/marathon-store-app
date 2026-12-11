@@ -727,7 +727,29 @@ async function brainView(db) {
   // albumMax: the photos-per-album ceiling in force (control/albumSize/max, which the brain also steps down by
   // itself on trouble); null = the brain's own 30. Shown and set on the card's Scheduling tab.
   const albumMax = control && control.albumSize && Number(control.albumSize.max) > 0 ? Number(control.albumSize.max) : null;
-  return view ? { ...view, paused: !!(control && control.paused), postNowAt: (control && control.postNow && Number(control.postNow.at)) || null, overrides: (control && control.slots) || {}, albumMax } : null;
+  return view ? { ...view, paused: !!(control && control.paused), postNowAt: (control && control.postNow && Number(control.postNow.at)) || null, overrides: (control && control.slots) || {}, albumMax, run: await brainRun(db) } : null;
+}
+// THE POST / PAUSE / RESUME BUTTON (S71-POSTTOGGLE, Junid 11 Dec 2026): what the posting run is doing NOW, read live
+// from the brain's own records (keyed reads: four control fields and the one press slot), never a saved copy.
+//   state: "idle" (nothing to post / nothing pressed) · "starting" (pressed, the Mac has not planned it yet) ·
+//          "posting" (the press run has albums still to go) · "paused" (posting is paused with a run or press left)
+//   sent / total: photos of the press run posted / in it (albums closed by a newer press not counted)
+const sastDay = (ms) => new Date(Number(ms) + 2 * 3600_000).toISOString().slice(0, 10);
+const ALBUM_LEFT = new Set(["planned", "partly sent"]);
+async function brainRun(db) {
+  const C = `${core.ROOT}/brain/control`;
+  const [paused, pausedFor, postNow, used] = await Promise.all(["paused", "pausedFor", "postNow", "postNowUsed"].map((k) => val(db, `${C}/${k}`)));
+  const pressAt = Number(postNow && postNow.at) || 0, usedAt = Number(used) || 0;
+  let slot = null;
+  if (usedAt) for (const day of [sastDay(usedAt), sastDay(usedAt + 86_400_000)]) { slot = await val(db, `${core.ROOT}/brain/slots/${day}-p${usedAt}`); if (slot) break; }
+  const albums = slot ? (Array.isArray(slot.albums) ? slot.albums : Object.values(slot.albums || {})).filter((a) => a && typeof a === "object" && a.status !== "closed") : [];
+  const count = (x) => (Array.isArray(x) ? x.filter(Boolean).length : x && typeof x === "object" ? Object.keys(x).length : 0);
+  const total = albums.reduce((n, a) => n + count(a.pids), 0);
+  const sent = albums.reduce((n, a) => n + (a.status === "sent" ? count(a.pids) : Object.values(a.parts || {}).filter((x) => x && (x.status === "sent" || x.status === "partly sent")).reduce((m, x) => m + count(x.pids), 0)), 0);
+  const left = !!slot && slot.status !== "done" && albums.some((a) => ALBUM_LEFT.has(a.status));
+  const pending = pressAt > usedAt;
+  const state = paused === true ? (left || pending ? "paused" : "idle") : pending ? "starting" : left ? "posting" : "idle";
+  return { state, sent: Math.min(sent, total), total, pausedFor: paused === true ? pausedFor || null : null, pressAt: pressAt || null };
 }
 // SCHEDULING TAB (Junid, 30 Nov 2026): the most photos in one album (one posting window), 5–30. Writes only
 // brain/control/albumSize, the setting the posting brain already reads (marathon-group-poster bin/bf-brain.mjs
@@ -742,7 +764,11 @@ async function brainAlbumMax(db, max, uid, nowMs) {
   return { ok: true, albumMax: n };
 }
 async function brainPause(db, paused, uid, nowMs) {
-  await db.ref(`${core.ROOT}/brain/control`).update({ paused: paused === true, pausedAt: nowMs, pausedBy: uid || null });
+  // (the Scheduling switch: an immediate stop, as always — a button pause it replaces stops at once too)
+  await db.ref(`${core.ROOT}/brain/control`).transaction((cur) => {
+    const c = cur || {};
+    return { ...c, paused: paused === true, pausedAt: nowMs, pausedBy: uid || null, pausedFor: c.pausedFor === "button" ? null : (c.pausedFor === undefined ? null : c.pausedFor) };
+  });
   await log(db, { at: nowMs, by: uid || null, action: paused === true ? "brainPause" : "brainResume" });
   return { ok: true, paused: paused === true };
 }
@@ -763,6 +789,19 @@ async function brainPostNow(db, uid, nowMs) {
   });
   await log(db, { at: nowMs, by: uid || null, action: "brainPostNow" });
   return { ok: true, postNowAt: nowMs, ...(framePause ? { heldFor: "frame samples: posting starts after your OK to them" } : {}) };
+}
+// PAUSE POSTING (S71-POSTTOGGLE): the button's pause. pausedFor "button" tells the Mac to FINISH the album it is
+// sending (every part and its price text: an album is never cut in half), then stop; nothing more goes out. A pause
+// already in force (the Scheduling switch, a frame-sample hold, an emergency stop) is kept as it is.
+async function brainPauseRun(db, uid, nowMs) {
+  let already = false;
+  await db.ref(`${core.ROOT}/brain/control`).transaction((cur) => {
+    const c = cur || {};
+    already = c.paused === true;
+    return already ? c : { ...c, paused: true, pausedFor: "button", pausedAt: nowMs, pausedBy: uid || null };
+  });
+  await log(db, { at: nowMs, by: uid || null, action: "brainPauseRun" });
+  return { ok: true, paused: true, run: await brainRun(db), ...(already ? { already: true } : {}) };
 }
 async function brainSlot(db, { day, i, at }, uid, nowMs) {
   // Ongoing daily plan (Junid, 20 Nov): any day from the start on (no end date); slot ids 0–7.
@@ -801,6 +840,7 @@ const bfCampaignList = onCall(listOpts, async (request) => {
     try { return await cardIndex.readPages(db, d.tab, d.from, d.n); }
     catch (e) { throw new HttpsError(e.code === "invalid-argument" ? "invalid-argument" : "internal", e.message); }
   }
+  if (d.view === "run") return { run: await brainRun(db) };
   if (d.view === "head") {
     const [h, selection, brain] = await Promise.all([cardIndex.readHead(db), loadSelection(db, request.auth && request.auth.uid), brainView(db)]);
     return { ...h, selection, brain };
@@ -821,6 +861,7 @@ const bfCampaignSet = onCall(callableOpts, async (request) => {
   const now = Date.now();
   if (d.action === "brainPause") return brainPause(db, d.paused, uid, now);
   if (d.action === "brainPostNow") return brainPostNow(db, uid, now);
+  if (d.action === "brainPauseRun") return brainPauseRun(db, uid, now);
   if (d.action === "brainDayCat") return brainDayCat(db, { day: d.day, cat: d.cat === undefined ? null : d.cat }, uid, now);
   if (d.action === "brainAlbumMax") return brainAlbumMax(db, d.max, uid, now);
   if (d.action === "brainSlot") return brainSlot(db, { day: d.day, i: d.i, at: d.at === undefined ? null : d.at }, uid, now);
@@ -861,4 +902,4 @@ const bfNaMirror = onValueWritten(
   },
 );
 
-module.exports = { bfCampaignList, bfCampaignSet, bfNaMirror, _internals: { receivedAgainAt, repostForReceive, queueReceivedPost, unqueueRepost, requeueRepost, mirrorAndQueue, underReader, builtReader, sourceFor, bfPhotoSig, findItem, repost, naTap, naStatus, ledger, brainView, brainPause, brainPostNow, brainSlot, brainDayCat, brainAlbumMax, withPostedGroups, list, tap, saveSelection, loadSelection, approveBig, many, restore, approveStyle, schedule, clearSchedule, replan, revTransaction, assertJunid } };
+module.exports = { bfCampaignList, bfCampaignSet, bfNaMirror, _internals: { receivedAgainAt, repostForReceive, queueReceivedPost, unqueueRepost, requeueRepost, mirrorAndQueue, underReader, builtReader, sourceFor, bfPhotoSig, findItem, repost, naTap, naStatus, ledger, brainView, brainRun, brainPause, brainPauseRun, brainPostNow, brainSlot, brainDayCat, brainAlbumMax, withPostedGroups, list, tap, saveSelection, loadSelection, approveBig, many, restore, approveStyle, schedule, clearSchedule, replan, revTransaction, assertJunid } };

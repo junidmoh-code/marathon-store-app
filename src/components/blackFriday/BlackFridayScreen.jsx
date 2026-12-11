@@ -732,29 +732,68 @@ function Block({ title, rows, testid, children, heights, total = null, ...rest }
  * DONE APPROVING - POST NOW (Junid, 11 Dec 2026): the only thing that starts group posting. Double tap: the first tap
  * arms it ("Tap again to post"), a second tap within 4 seconds confirms, otherwise it disarms. One press posts
  * everything approved up to that moment; anything approved after it waits for the next press.
+ * ONE BUTTON, START / PAUSE / RESUME (S71-POSTTOGGLE, Junid 11 Dec 2026): while a run posts it is "Pause posting"
+ * with a live count; a double tap pauses after the album being sent (never half an album). Paused with a run left it
+ * is "Resume posting": the rest of that run plus anything approved since, by the same album rules (a new press).
+ * Its state is the poster's real one, read live every few seconds (paused anywhere else shows here too).
  */
 export const POST_NOW_ARM_MS = 4000;
-export function PostNowButton({ api, busy, run, lastAt }) {
+export const RUN_POLL_MS = 8000;
+const RUN_MODE = { posting: "pause", starting: "pause", paused: "resume" };
+export function PostNowButton({ api, busy, run, lastAt, runState = null }) {
   const [armed, setArmed] = useState(false);
+  const [live, setLive] = useState(runState);
+  useEffect(() => { if (runState) setLive(runState); }, [runState]);
   useEffect(() => {
     if (!armed) return undefined;
     const t = setTimeout(() => setArmed(false), POST_NOW_ARM_MS);
     return () => clearTimeout(t);
   }, [armed]);
+  // Live: the poster's state now (a pause from the Scheduling switch or the Mac shows at once too).
+  useEffect(() => {
+    if (!api || typeof api.brainRun !== "function") return undefined;
+    let stop = false;
+    const poll = async () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      try { const r = await api.brainRun(); if (!stop && r) setLive(r); } catch (e) { /* the next poll tries again */ }
+    };
+    poll();
+    const t = setInterval(poll, RUN_POLL_MS);
+    return () => { stop = true; clearInterval(t); };
+  }, [api]);
   const [note, setNote] = useState(null);
+  const mode = RUN_MODE[live && live.state] || "post";
   const tap = () => {
     if (!armed) { setArmed(true); return; }
     setArmed(false);
-    run(async () => { const r = await api.brainPostNow(); setNote(r && r.heldFor ? r.heldFor : null); return r; }, { reload: true });
+    if (mode === "pause") {
+      run(async () => { const r = await api.brainPauseRun(); setNote(null); if (r && r.run) setLive(r.run); return r; }, { reload: false });
+      return;
+    }
+    run(async () => {
+      const r = await api.brainPostNow();
+      setNote(r && r.heldFor ? r.heldFor : null);
+      setLive((l) => ({ ...(l || {}), state: r && r.heldFor ? "paused" : "starting" }));
+      return r;
+    }, { reload: true });
   };
   const when = Number(lastAt) > 0 ? new Date(Number(lastAt)).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
+  const count = live && Number(live.total) > 0 ? `${Number(live.sent) || 0} of ${Number(live.total)}` : null;
+  const label = mode === "pause" ? (armed ? "Tap again to pause" : "Pause posting")
+    : mode === "resume" ? (armed ? "Tap again to resume" : "Resume posting")
+    : (armed ? "Tap again to post" : "Done approving - post now");
+  const status = mode === "pause" ? (live.state === "starting" || !count ? "Starting - tap twice to pause" : `Posting ${count} - tap twice to pause`)
+    : mode === "resume" ? `Paused${count ? `: ${count} posted` : ""}. ${live.pausedFor === "button" ? "The album being sent finishes, then nothing more goes out. " : ""}Resume posts the rest and anything approved since.`
+    : null;
+  const look = armed ? { ...bGreen, background: AMBER, color: "#111" } : mode === "pause" ? { ...bGray, color: AMBER, border: `1px solid ${AMBER}` } : bGreen;
   return (
     <div style={{ marginBottom: 10 }}>
-      <button data-testid="post-now" aria-pressed={armed} disabled={busy} onClick={tap} style={{ ...(armed ? { ...bGreen, background: AMBER, color: "#111" } : bGreen), width: "100%", padding: "12px 10px", fontSize: 15, fontWeight: 800 }}>
-        {armed ? "Tap again to post" : "Done approving - post now"}
+      <button data-testid="post-now" data-mode={mode} aria-pressed={armed} disabled={busy} onClick={tap} style={{ ...look, width: "100%", padding: "12px 10px", fontSize: 15, fontWeight: 800 }}>
+        {label}
       </button>
+      {status ? <div data-testid="post-now-status" style={{ fontSize: 12, color: mode === "pause" ? "#dfe7ff" : AMBER, marginTop: 4, textAlign: "center" }}>{status}</div> : null}
       {note ? <div data-testid="post-now-held" style={{ fontSize: 12, color: AMBER, marginTop: 4, textAlign: "center" }}>Pressed. Waiting: {note}.</div> : null}
-      {when ? <div data-testid="post-now-last" style={{ fontSize: 11, color: GRAY, marginTop: 4, textAlign: "center" }}>Last pressed {when}. Anything approved after that waits for the next press.</div> : null}
+      {when && mode === "post" ? <div data-testid="post-now-last" style={{ fontSize: 11, color: GRAY, marginTop: 4, textAlign: "center" }}>Last pressed {when}. Anything approved after that waits for the next press.</div> : null}
     </div>
   );
 }
@@ -1815,7 +1854,7 @@ export default function BlackFridayScreen({ api, onExit }) {
                 <button data-testid="scheduling-open" onClick={() => setSched(true)} style={{ ...bGray, padding: "6px 12px", fontSize: 12 }}>Scheduling</button>
               </div>
             )}
-            {tab === "approved" && !sched && <PostNowButton api={api} busy={busy} run={run} lastAt={d.brain && d.brain.postNowAt} />}
+            {tab === "approved" && !sched && <PostNowButton api={api} busy={busy} run={run} lastAt={d.brain && d.brain.postNowAt} runState={(d.brain && d.brain.run) || null} />}
             {sched && <SchedulingPanel brain={d.brain} api={api} busy={busy} run={run} onClose={() => setSched(false)} />}
             {tab === "newArrivals" && naRows.length === 0 && <div data-testid="na-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>No New Arrivals waiting — everything uploaded in the past 20 days{d?.restockWindowDays ? ` or received at Central in the past ${d.restockWindowDays} days` : ""} has been approved or rejected.</div>}
             <Block testid="block-na" title={naTitle(d?.restockWindowDays)} rows={naRows} total={tot("newArrivals")} {...shared} />

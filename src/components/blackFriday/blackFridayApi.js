@@ -103,6 +103,9 @@ export const blackFridayApi = {
   brainPause: (paused) => set({ action: "brainPause", paused: paused === true }),
   // Done approving - post now (Junid, 11 Dec 2026): the only thing that starts group posting.
   brainPostNow: () => set({ action: "brainPostNow" }),
+  // The same button while a run posts (S71-POSTTOGGLE): pause after the album being sent; and the run's live state.
+  brainPauseRun: () => set({ action: "brainPauseRun" }),
+  brainRun: async () => (await call("bfCampaignList")({ view: "run" })).run,
   brainSlot: (day, i, at) => set({ action: "brainSlot", day, i, at: at || null }),
   brainDayCat: (day, cat) => set({ action: "brainDayCat", day, cat: cat || null }),
   // Scheduling tab: the most photos in one album / posting window (5–30).
