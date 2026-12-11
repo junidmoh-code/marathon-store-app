@@ -19,7 +19,7 @@
 // So FRAME_SAFE_BOTTOM = 0.22: the bottom 22% of a 3:4 photo is kept free of product.
 import sharp from "sharp";
 
-export const FRAME_HEADROOM_VERSION = "frame-headroom-2026-12-11.1";
+export const FRAME_HEADROOM_VERSION = "frame-headroom-2026-12-11.2";
 /** The share of a 3:4 photo's height, at the bottom, kept free of product (see the measurements above). */
 export const FRAME_SAFE_BOTTOM = 0.22;
 /** The frame's card: 3:4 portrait. A photo within 10% of that is cover-fitted; any other shape is shown whole. */
@@ -85,8 +85,9 @@ export async function crispLevels(input) {
 }
 /** The largest photo, in pixels, that still gets CLAHE (see crisp): 2048×2731, a 2K photo at 3:4. */
 export const CLAHE_MAX_PIXELS = 2048 * 2731;
-/** The crisp operations on an image (buffer) of W×H → a sharp pipeline (the caller picks the output). */
-export async function crisp(input, W, H) {
+/** The crisp operations on an image (buffer) of W×H → a sharp pipeline (the caller picks the output). maxPixels: the
+ * CLAHE limit, CLAHE_MAX_PIXELS unless the caller asks for a lower one (the generator's Gemini photos, 11 Dec 2026). */
+export async function crisp(input, W, H, maxPixels = CLAHE_MAX_PIXELS) {
   const { lo, hi } = await crispLevels(input);
   const k = 255 / Math.max(1, hi - lo);
   // One linear: the black/white point, then the gentle lift with deeper blacks (×1.06, −9).
@@ -95,7 +96,7 @@ export async function crisp(input, W, H) {
   // Gemini's 4K (3584×4800) it changes NONE — while taking over a minute on a fast machine and 8–9 minutes on the
   // function's two CPUs, so every Generate ran into the 9-minute limit at "Finishing the photo…". Past
   // CLAHE_MAX_PIXELS (its cost grows with the pixel count) it is left out: the same pixels, without the wait. At or under it, exactly as before.
-  const img = W * H > CLAHE_MAX_PIXELS ? sharp(input) : sharp(input).clahe({ width: Math.max(32, Math.round(W / 8)), height: Math.max(32, Math.round(H / 8)), maxSlope: 2 });
+  const img = W * H > maxPixels ? sharp(input) : sharp(input).clahe({ width: Math.max(32, Math.round(W / 8)), height: Math.max(32, Math.round(H / 8)), maxSlope: 2 });
   return img
     .linear(1.06 * k, -1.06 * k * lo - 9)
     .modulate({ saturation: 1.08 })
@@ -244,7 +245,7 @@ export async function productOnly(input, { outline, plate = null }) {
  * says the headroom was not checked, and why.
  * → { buffer (JPEG), width, height, headroom: { checked, line, bottom, reaches, why?, from? }, crisp }
  */
-export async function finishForFrame(input, { outline = null, plate = null, placed = null, quality = 92, log = () => {} } = {}) {
+export async function finishForFrame(input, { outline = null, plate = null, placed = null, quality = 92, log = () => {}, claheMaxPixels = CLAHE_MAX_PIXELS } = {}) {
   const meta = await sharp(input).metadata();
   const W = meta.width, H = meta.height;
   if (!W || !H) throw new Error("the photo could not be read");
@@ -280,7 +281,7 @@ export async function finishForFrame(input, { outline = null, plate = null, plac
       }
     } catch (e) { headroom.checked = false; headroom.why = `outline failed (${String(e?.message ?? e).slice(0, 80)})`; }
   }
-  const buffer = await (await crisp(input, W, H)).withExif(CRISP_EXIF).jpeg({ quality, chromaSubsampling: "4:4:4" }).toBuffer();
+  const buffer = await (await crisp(input, W, H, claheMaxPixels)).withExif(CRISP_EXIF).jpeg({ quality, chromaSubsampling: "4:4:4" }).toBuffer();
   return { buffer, width: W, height: H, headroom, crisp: true };
 }
 

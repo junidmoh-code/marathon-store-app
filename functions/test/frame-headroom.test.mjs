@@ -13,7 +13,7 @@ import {
 import { checkBottomBlur } from "../lib/bottom-blur.mjs";
 
 // Change this only together with FRAME_HEADROOM_SHA256 in marathon-photo-service test/frame-headroom.test.ts.
-const FRAME_HEADROOM_SHA256 = "51f83a7e530bd985c1231b9f4d4a30409f7e1fb995f1a1bce83588d64d14acbd";
+const FRAME_HEADROOM_SHA256 = "9a6a950aa136f6f93daa931854d749c32f1c5c5a52bca2d5a2523a34ef218ed7";
 
 test("the shared file is byte for byte the one the frame renderer pins", () => {
   const sha = crypto.createHash("sha256").update(fs.readFileSync(new URL("../lib/frame-headroom.mjs", import.meta.url))).digest("hex");
@@ -192,6 +192,25 @@ test("crisp at Gemini's 4K size: no CLAHE past 2K wide, done in seconds, same si
   const want = await sharp(small).clahe({ width: 75, height: 100, maxSlope: 2 }).linear(1.06 * k, -1.06 * k * lo - 9).modulate({ saturation: 1.08 }).sharpen({ sigma: 0.9, m1: 0.5, m2: 1.4, x1: 2, y2: 8, y3: 16 }).raw().toBuffer();
   const got = await (await crisp(small, 600, 800)).raw().toBuffer();
   assert.ok(want.equals(got), "crisp under 2K wide changed");
+});
+
+// 11 Dec 2026: Gemini makes 2K now. Its photos keep the 4K-era finish (no CLAHE); the shared limit is unchanged.
+test("Gemini's 2K photos: the generator's lower CLAHE limit covers every 2K size; the frame and publisher sizes keep CLAHE", async () => {
+  const { GEMINI_CLAHE_MAX_PIXELS } = await import("../newArrivals/studio/compose.mjs");
+  assert.equal(CLAHE_MAX_PIXELS, 2048 * 2731);
+  for (const [w, h] of [[2048, 2048], [1792, 2400], [1536, 2752], [2752, 1536]]) assert.ok(w * h > GEMINI_CLAHE_MAX_PIXELS, `${w}x${h} would take CLAHE`);
+  for (const [w, h] of [[1086, 1448], [1500, 1500], [2048, 2731]]) assert.ok(w * h <= CLAHE_MAX_PIXELS, `${w}x${h} lost CLAHE`);
+  const img = await sharp({ create: { width: 600, height: 800, channels: 3, background: "#8a7a6a", noise: { type: "gaussian", mean: 128, sigma: 30 } } }).png().toBuffer();
+  const withLimit = await (await crisp(img, 600, 800, 600 * 800 - 1)).raw().toBuffer();
+  const { lo, hi } = await (await import("../lib/frame-headroom.mjs")).crispLevels(img);
+  const k = 255 / Math.max(1, hi - lo);
+  const noClahe = await sharp(img).linear(1.06 * k, -1.06 * k * lo - 9).modulate({ saturation: 1.08 }).sharpen({ sigma: 0.9, m1: 0.5, m2: 1.4, x1: 2, y2: 8, y3: 16 }).raw().toBuffer();
+  assert.ok(withLimit.equals(noClahe), "over the caller's limit, crisp is the 4K-era pipeline without CLAHE");
+  // The generator passes its limit through the frame finish.
+  const seen = [];
+  const { toFramedMaster } = await import("../newArrivals/studio/compose.mjs");
+  await toFramedMaster(img, { width: 3, height: 4 }, { finish: async (b, o) => { seen.push(o.claheMaxPixels); return { buffer: b, headroom: {} }; } });
+  assert.deepEqual(seen, [GEMINI_CLAHE_MAX_PIXELS]);
 });
 
 test("the frame finish is time-limited: past the limit the plain master is kept and the reason is recorded", async () => {
