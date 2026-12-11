@@ -25,7 +25,10 @@ const LOCS = ["central", "marathon-pe", "concrete", "hub2", "trophy", "marathon-
     const pid = arg;
     const backup = { product: await once(`products/${pid}`), intake: await once(`settings/autosolve/intake/${pid}`), stock: {}, movements: {}, dispatch: {} };
     for (const l of LOCS) backup.stock[l] = await once(`stock/${l}/${pid}`);
-    const mv = (await db.ref("stock_movements").orderByChild("productId").equalTo(pid).once("value")).val() || {};
+    // No productId index on stock_movements: probe the known ids only (no whole-node read).
+    const ids = []; for (const k of ["M", "L"]) { ids.push(`s69test_recv_${pid}_${k}`); for (const l of LOCS) { ids.push(`intake_${pid}_${l}_${k}`); ids.push(`s69rev_intake_${pid}_${l}_${k}`); } }
+    const probe = async () => { const o = {}; for (const id of ids) { const m = await once(`stock_movements/${id}`); if (m) o[id] = m; } return o; };
+    const mv = await probe();
     backup.movements = mv;
     for (const id of Object.keys(mv)) backup.dispatch[id] = await once(`central_dispatch/${id}`);
     const f = join(process.env.HOME, "brain/reports", `S69-test-reverse-backup-${pid}.json`); writeFileSync(f, JSON.stringify(backup, null, 1)); console.log("backup", f);
@@ -38,10 +41,10 @@ const LOCS = ["central", "marathon-pe", "concrete", "hub2", "trophy", "marathon-
     console.log("stock after move-back:", JSON.stringify(after));
     const del = { [`products/${pid}`]: null, [`settings/autosolve/intake/${pid}`]: null };
     for (const l of LOCS) del[`stock/${l}/${pid}`] = null;
-    const all = (await db.ref("stock_movements").orderByChild("productId").equalTo(pid).once("value")).val() || {};
+    const all = await probe();
     for (const id of Object.keys(all)) { del[`stock_movements/${id}`] = null; del[`central_dispatch/${id}`] = null; }
     await db.ref().update(del);
-    const left = { product: await once(`products/${pid}`), intake: await once(`settings/autosolve/intake/${pid}`), movements: Object.keys((await db.ref("stock_movements").orderByChild("productId").equalTo(pid).once("value")).val() || {}).length };
+    const left = { product: await once(`products/${pid}`), intake: await once(`settings/autosolve/intake/${pid}`), movements: Object.keys(await probe()).length };
     for (const l of LOCS) if (await once(`stock/${l}/${pid}`)) left[l] = "STILL THERE";
     console.log("after removal:", JSON.stringify(left)); process.exit(0);
   }
