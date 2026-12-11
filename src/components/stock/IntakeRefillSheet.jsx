@@ -65,6 +65,12 @@ const stepDone = (st) => sizesDone(st) && !needsBatch(st);
 // A restock (S69) keeps its old product id, so its decision time counts first.
 const decidedAt = (k, r) => Number(r?.restock?.at) || Number(r?.at) || Number(String(k).replace(/^p/, "")) || 0;
 export const newestFirst = ([a, ra], [b, rb]) => (decidedAt(b, rb) - decidedAt(a, ra)) || (a < b ? 1 : a > b ? -1 : 0);
+/** The restocks to watch: this device's first, then the newest by restock time; at most 20. */
+export function newestRestocks(list, deviceId) {
+  return Object.entries(list || {})
+    .sort(([, a], [, b]) => ((b?.deviceId === deviceId) - (a?.deviceId === deviceId)) || (Number(b?.at) || 0) - (Number(a?.at) || 0))
+    .slice(0, 20).map(([k]) => k).sort();
+}
 /** Is this record this device's, and still waiting? */
 export function mineAndPending(rec, { deviceId, uid }) {
   if (!rec || rec.left) return false;
@@ -95,7 +101,7 @@ export default function IntakeRefillSheet() {
   const [restockRecs, setRestockRecs] = useState({});
   useEffect(() => {
     if (!uid) return undefined;
-    return onValue(ref(database, RESTOCKS_ROOT), (snap) => setRestockIds(Object.keys(snap.val() || {}).sort().slice(-20)), () => setRestockIds([]));
+    return onValue(ref(database, RESTOCKS_ROOT), (snap) => setRestockIds(newestRestocks(snap.val(), deviceStamp().deviceId)), () => setRestockIds([]));
   }, [uid]);
   const restockKey = restockIds.join(",");
   useEffect(() => {
