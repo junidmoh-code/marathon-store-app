@@ -232,6 +232,9 @@ export default function IntakeRefillSheet() {
                   <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>{ok ? "MOVED" : "TAKE NOW"}</div>
                   <div style={{ fontSize: 30 }}>× {sent}</div>
                   {ok && l.done.none ? <div style={{ fontSize: 12, color: "#ffb020" }}>{l.done.none}</div> : null}
+                  {/* S68 (CodeRabbit): the server moves what policy and Central allow at the tap.
+                      Fewer than shown → say exactly how many go back to Central. */}
+                  {ok && sent < l.qty ? <div data-put-back={l.size} style={{ fontSize: 14, color: "#ff6b6b", fontWeight: 900 }}>Only {sent} moved — put {l.qty - sent} back at Central</div> : null}
                 </div>
                 {ok ? (
                   <div style={{ fontSize: 22, color: "#3ddc84" }}>✓ Done</div>

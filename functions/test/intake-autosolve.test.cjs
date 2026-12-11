@@ -159,6 +159,36 @@ test("S68 the moved cell is trusted as a Solve placement (solved-only places ref
   assert.equal(readAt(db.state.root, "stock/marathon-pine/p8/7") ?? null, null);
 });
 
+test("S68 CodeRabbit: an existing EMPTY untrusted cell gets the Solve trust; a cell holding uncounted units does not", async () => {
+  const p = shoe();
+  const db = world({ products: { p7: p }, stock: { central: { p7: cells({ 6: 5, 7: 5 }) }, "marathon-pine": { p7: { 6: { qty: 0, v: 3, mv: "x" }, 7: { qty: 4, v: 2, mv: "y" } } } } });
+  const iso = new Date(NOW).toISOString();
+  await ia.moveNow(db, { pid: "p7", size: "6", key: "6", qty: 2, loc: "marathon-pine", uid: "u1", nowIso: iso });
+  await ia.moveNow(db, { pid: "p7", size: "7", key: "7", qty: 2, loc: "marathon-pine", uid: "u1", nowIso: iso });
+  assert.equal(readAt(db.state.root, "stock/marathon-pine/p7/6").trusted, true);
+  assert.equal(readAt(db.state.root, "stock/marathon-pine/p7/7").trusted ?? false, false);
+  assert.equal(readAt(db.state.root, "stock/marathon-pine/p7/7").qty, 6);
+});
+
+test("S68 CodeRabbit: a writer that throws takes its fresh seed back and the error reaches the tap", async () => {
+  const p = shoe();
+  const db = world({ products: { p6: p }, stock: { central: { p6: cells({ 6: 5 }) } } });
+  const am = require("../lib/admin-movement.cjs");
+  const real = am.applyMovementAdmin;
+  am.applyMovementAdmin = async () => { throw new Error("boom"); };
+  try {
+    await assert.rejects(ia.moveNow(db, { pid: "p6", size: "6", key: "6", qty: 2, loc: "hub1", uid: "u1", nowIso: new Date(NOW).toISOString() }), /boom/);
+  } finally { am.applyMovementAdmin = real; }
+  assert.equal(readAt(db.state.root, "stock/hub1/p6/6") ?? null, null);
+});
+
+test("S68 CodeRabbit: an explicit /stock_targets row reaches the intake plan", async () => {
+  const p = tee();
+  const db = clothingWorld({ products: { t1: p }, stock: { central: { t1: cells({ S: 9 }) } }, stock_targets: { hub2: { t1: { S: { target: 5 } } } } });
+  const wants = ia.clothingWantsForTest({ engine: require("../lib/refill-engine.cjs"), config: db.state.root.config.refillEngine, network: await require("../lib/network-load.cjs").loadNetwork(db), product: p, pid: "t1", loc: "hub2", centralRow: { S: { qty: 9 } }, targetRow: { S: { target: 5 } } });
+  assert.equal(wants.S.want, 5);   // the explicit row (5), not the category policy (3)
+});
+
 test("S68 open refill requests reserve nothing: Central's whole shelf is free to the intake plan", () => {
   const free = ia.freeAtCentral({ S: { qty: 5 }, M: { qty: -1 }, _meta: { x: 1 } }, [{ status: "open", size: "S", qty: 4 }]);
   assert.deepEqual(free, { S: 5, M: 0 });
