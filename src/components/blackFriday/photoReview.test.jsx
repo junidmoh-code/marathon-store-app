@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import BlackFridayScreen, { viewerApproveKind, STEP_ARM_MS } from "./BlackFridayScreen";
+import BlackFridayScreen, { viewerApproveKind, STEP_ARM_MS, clampZoom, zoomAbout } from "./BlackFridayScreen";
 import { STAGE_GEMINI, STAGE_IRONING, STAGE_GHOST, enabledStages } from "../../../functions/lib/photo-stages.mjs";
 const on = (item) => enabledStages(item.pipeline).map((x) => x.stage);
 
@@ -161,5 +161,55 @@ describe("the opened photo", () => {
     expect(viewerApproveKind({ ...a, noPrice: true }, a.gallery[1])).toBe(null);
     expect(viewerApproveKind({ ...a, tab: "approved" }, a.gallery[0])).toBe(null);
     expect(viewerApproveKind({ ...a, tab: "approved" }, a.gallery[0], { review: true })).toBe("app");
+  });
+});
+
+describe("zoom in the opened photo", () => {
+  const T = (x, y) => ({ clientX: x, clientY: y });
+  const touch = async (r, kind, touches, changed) => { await act(async () => { byId(r, "zoom-box").props[kind]({ touches, changedTouches: changed || touches }); }); };
+  const k = (r) => Number(byId(r, "zoom-pic").props["data-k"]);
+
+  it("tapping a photo opens it full screen; X closes back to the same product and photo", async () => {
+    const r = await mount(fakeApi());
+    await tap(r, "thumb-b");
+    expect(has(r, "zoom")).toBe(false);
+    await tap(r, "viewer-strip");
+    expect(has(r, "zoom")).toBe(true);
+    await tap(r, "zoom-close");
+    expect(has(r, "zoom")).toBe(false);
+    expect(text(byId(r, "viewer-sub"))).toContain("2 of 3");
+    await swipe(r, -120);
+    expect(text(byId(r, "viewer-sub"))).toContain("3 of 3");
+  });
+
+  it("with Original | Generated, each side opens on its own photo", async () => {
+    const r = await mount(fakeApi());
+    await tap(r, "thumb-a");
+    await tap(r, "viewer-tap-1");
+    expect(byId(r, "zoom").findAll((n) => n.type === "img")[0].props.src).toContain("a-g1");
+    await tap(r, "zoom-close");
+    await tap(r, "viewer-tap-0");
+    expect(byId(r, "zoom").findAll((n) => n.type === "img")[0].props.src).toBe("https://x/a.jpg");
+    expect(has(r, "viewer-approve")).toBe(true);
+  });
+
+  it("double-tap zooms in and out; a pinch goes up to 4x and no further", async () => {
+    const r = await mount(fakeApi());
+    await tap(r, "thumb-b"); await tap(r, "viewer-strip");
+    for (let n = 0; n < 2; n++) { await touch(r, "onTouchStart", [T(100, 100)]); await touch(r, "onTouchEnd", [], [T(100, 100)]); }
+    expect(k(r)).toBe(2.5);
+    for (let n = 0; n < 2; n++) { await touch(r, "onTouchStart", [T(100, 100)]); await touch(r, "onTouchEnd", [], [T(100, 100)]); }
+    expect(k(r)).toBe(1);
+    await touch(r, "onTouchStart", [T(100, 100), T(200, 100)]);
+    await touch(r, "onTouchMove", [T(0, 100), T(300, 100)]);
+    expect(k(r)).toBe(3);
+    await touch(r, "onTouchMove", [T(-500, 100), T(900, 100)]);
+    expect(k(r)).toBe(4);
+  });
+
+  it("the maths: pan stays inside the picture, one finger does not pan at 1x", () => {
+    expect(clampZoom({ k: 9, x: 999, y: -999 }, 400, 800)).toEqual({ k: 4, x: 600, y: -1200 });
+    expect(clampZoom({ k: 1, x: 50, y: 50 }, 400, 800)).toEqual({ k: 1, x: 0, y: 0 });
+    expect(zoomAbout({ k: 1, x: 0, y: 0 }, 2, 100, 0, 400, 800)).toEqual({ k: 2, x: -100, y: 0 });
   });
 });
