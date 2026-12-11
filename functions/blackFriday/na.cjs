@@ -334,7 +334,7 @@ async function factsOf(db, pid, nowMs, na) {
   const built = (await val(db, `${ROOT}/items/main/${pid}`)) || (await val(db, `${ROOT}/items/under/${pid}`));
   if (built) { const lp = await livePrice(db, pid); return { price: lp === undefined ? built.price : lp, kind: built.kind, name: built.name, sizes: built.sizes, qty: built.qty }; }
   const live = await liveRow(db, pid, nowMs, na, { allowBag: !!(await val(db, `${ROOT}/naExtra/${pid}`).catch(() => null)) }).catch(() => null);
-  if (live) return live;
+  if (live) { const lp = await livePrice(db, pid); return lp === undefined ? live : { ...live, price: lp }; } // (the row may be cached; the price never)
   const [name, stockPrice, categoryKey, category, subcategory] = await Promise.all(["name", "stockPrice", "categoryKey", "category", "subcategory"].map((k) => val(db, `products/${pid}/${k}`)));
   return { name: name || pid, price: naCore.stockPriceOf({ stockPrice }), kind: kindOf({ name, categoryKey, category, subcategory }), sizes: "" };
 }

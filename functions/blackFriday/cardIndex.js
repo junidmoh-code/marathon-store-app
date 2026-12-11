@@ -230,7 +230,7 @@ const bfCardIndexSale = onChange("/bf_sales_2026/posted/{pid}");
 // in the store never touches the shared dirty/lease nodes; keyed reads only)
 const onCardProduct = async (db, pid) => {
   if (!/^p\d{6,}$/.test(String(pid || ""))) return false;
-  const hits = await Promise.all([`${core.ROOT}/items/main/${pid}/name`, `${core.ROOT}/items/under/${pid}/name`, `${core.ROOT}/picks/${pid}/state`, `new_arrivals/items/${pid}/status`].map((q) => val(db, q).catch(() => null)));
+  const hits = await Promise.all([`${core.ROOT}/items/main/${pid}/name`, `${core.ROOT}/items/under/${pid}/name`, `${core.ROOT}/picks/${pid}/state`, `new_arrivals/items/${pid}/status`].map((q) => val(db, q).catch(() => true))); // a read that fails counts as on the card (rebuild rather than miss)
   return hits.some((x) => x !== null && x !== undefined);
 };
 const bfCardIndexPrice = onValueWritten({ ...TRIGGER, ref: "/products/{pid}/stockPrice" }, async (event) => {
