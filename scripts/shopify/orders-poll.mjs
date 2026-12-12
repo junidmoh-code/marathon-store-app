@@ -25,7 +25,7 @@ import { serverNowMs } from "./publishNode.mjs";
 import { runOrdersPoll } from "./onlineOrders/poll.mjs";
 import { recordingDb } from "./onlineOrders/recordingDb.mjs";
 import { heldMailSender } from "../lib/quietHeld.mjs";
-import { REFUND_ACTIVE, wholeCancels } from "../shipping/stopCancelled.mjs";
+import { REFUND_PAID } from "../shipping/stopCancelled.mjs";
 
 const COMMIT = process.argv.includes("--commit");
 // Dry run only: --pretend-go-live=2026-10-20T00:00:00Z shows how orders from
@@ -107,27 +107,20 @@ void whatsappJunid;
 // when this machine has no mail sender for it (Sonnet review, #1016).
 if (COMMIT && !mailSender()) console.error("⚠ NO MAIL SENDER (CARD_RECON_IMAP_USER / _PASSWORD or nodemailer missing): a refund that could not be paid out would be HELD, not emailed to Junid — fix .env");
 
-// Standing refunds on orders not delivered yet (Jamie's state is 'shipped' from the booking on), from Jamie's refund list. Read only; nothing when it is not on this machine.
+// Refunds actually paid or being paid on orders not delivered yet (Jamie's state is 'shipped' from the booking on), from
+// Jamie's refund list. Read only; nothing when it is not on this machine. A request is not here (Junid, 12 Dec 2026).
 async function refundCases() {
   if (!existsSync(JIMMY_DB)) return Object.assign([], { partial: true });
   const { DatabaseSync } = await import("node:sqlite");
   const db = new DatabaseSync(JIMMY_DB, { readOnly: true });
   try {
-    // Whole-order cancels in the chat, the last 60 days of Jamie's refund log. A problem here never stops the refund rule below.
-    let whole = [], partial = false;
-    try {
-      const log = db.prepare("SELECT case_id, at, event, detail FROM jamie_refund_log WHERE at > ? AND case_id LIKE 'R-%' ORDER BY at, id").all(Date.now() - 60 * 86400e3)
-        .map((r) => ({ n: /^R-(\d+)-/.exec(r.case_id)?.[1], all: r.case_id.endsWith("-ALL"), at: r.at, event: r.event, detail: r.detail })).filter((r) => r.n);
-      const keys = db.prepare("SELECT order_key k FROM jimmy_orders WHERE order_number = ? AND state <> 'delivered'");
-      whole = [...wholeCancels(log)].flatMap(([n, at]) => keys.all(n).map(({ k }) => ({ orderKey: k, wholeCancel: true, askedAt: at })));
-    } catch (e) { partial = true; console.log(`  ⚠ whole-order cancels not read: ${String(e?.message || e).slice(0, 160)}`); }
-    return Object.assign(whole.concat(db.prepare(`SELECT c.order_key orderKey, c.line_index lineIndex, c.amount_cents amountCents, COALESCE(c.quote_at, c.created_at) askedAt, c.dossier FROM jamie_refund_cases c
-      JOIN jimmy_orders o ON o.order_key = c.order_key WHERE c.choice = 'refund' AND o.state <> 'delivered' AND c.state IN (${REFUND_ACTIVE.map(() => "?").join(", ")})`)
-      .all(...REFUND_ACTIVE).map(({ dossier, ...c }) => {
+    return db.prepare(`SELECT c.order_key orderKey, c.state, c.line_index lineIndex, c.amount_cents amountCents, COALESCE(c.quote_at, c.created_at) askedAt, c.dossier FROM jamie_refund_cases c
+      JOIN jimmy_orders o ON o.order_key = c.order_key WHERE c.choice = 'refund' AND o.state <> 'delivered' AND c.state IN (${REFUND_PAID.map(() => "?").join(", ")})`)
+      .all(...REFUND_PAID).map(({ dossier, ...c }) => {
         let s = null;
         try { s = JSON.parse(dossier || "{}")?.shopify; } catch { /* not readable: an order-level refund then never counts */ }
         return { ...c, itemsPaidCents: s ? (Number(s.receivedCents) || 0) - (Number(s.shippingCents) || 0) : 0 };
-      })), { partial });
+      });
   } finally { db.close(); }
 }
 
