@@ -121,9 +121,11 @@ export function sneakerBlockNoteText(size, w) {
 //   dInfo      — the informational "on a display" glyph; never on an out or
 //                deactivated tile (the ✕ is authoritative — the drift rule)
 //   title      — the hover text naming the real reason
-export function quickAddSizeState(p, sz, { clothingOrder, hubQty, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, deadForOrder, hubLabelFor }) {
+export function quickAddSizeState(p, sz, { clothingOrder, hubQty, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, deadForOrder, hubLabelFor, sneakerLoading = null }) {
   const dead = deadForOrder(p);
-  const snk = !clothingOrder && !!sneakerOut?.(p, sz);
+  // S70: a size whose stock is still loading is never ✕ — it is `loading`.
+  const loading = !clothingOrder && !dead && !!sneakerLoading?.(p, sz);
+  const snk = !clothingOrder && !loading && !!sneakerOut?.(p, sz);
   const out = orderSizeOut(p, { clothingOrder, hubQty: hubQty(p.id, sz), deactivated: deadForOrder(p) }) || snk;
   const dInfo = !clothingOrder && !out && !dead ? sneakerDisplayInfo?.(p, sz) : null;
   const tappable = out && !clothingOrder && !dead && snk;
@@ -132,8 +134,8 @@ export function quickAddSizeState(p, sz, { clothingOrder, hubQty, sneakerOut, sn
       // Sneaker ✕: name the real reason — a cell whose stock is reserved for
       // an uncollected order must not read as "doesn't exist".
       : sneakerBlockNoteText(sz, sneakerOutWhy?.(p, sz)))
-    : dInfo ? "This size is on a display" : undefined;
-  return { out, tappable, dInfo, title };
+    : loading ? "Checking stock…" : dInfo ? "This size is on a display" : undefined;
+  return { out, tappable, dInfo, title, loading };
 }
 
 // The layouts' shared derived state. `shown` is the list the screen renders

@@ -391,7 +391,9 @@ describe("the display-pair lane did not follow the gate to Hub 2", () => {
     // The serving hub's OWN map. Not hub1DisplayUnits, and not a merge of all
     // three: a Hub 2 size marked by a Hub 1 slot would claim a wall that has
     // nothing to do with the shelf the pair would come off.
-    expect(app()).toContain('return hub ? (displayUnitsByHub[hub]?.[promisedKey(p.id, s)] || null) : null;');
+    // S70: still the serving hub's own map first; the extra sources are this
+    // shop's side only (sectionMarkerUnits) and never feed the pull lane.
+    expect(app()).toContain('servingMap: hub ? displayUnitsByHub[hub] : null,');
     expect(app()).not.toContain('sneakerServedByHub1(p, s) ? hub1DisplayUnits');
   });
   // ONE MAP PER GATED HUB, AND THE LIST IS NOT WRITTEN TWICE. The first cut

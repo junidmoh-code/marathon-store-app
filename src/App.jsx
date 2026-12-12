@@ -197,7 +197,7 @@ import { displaySendNeedsSize } from "./utils/displaySend";
 import { sendFlowInit, sendFlowReduce, sendConfirmCopy, sentBannerCopy } from "./utils/sendConfirm";
 import { applyMovement, setCellState } from "./components/stock/applyMovement";
 import { fetchCentralAvailability, tomorrowTapOutcome, centralFedRow } from "./components/stock/tomorrowGate";
-import { readyPromisedByCell, cellAvailability, cellBlockInfo, isFootwearProduct, promisedKey, availableUnits, gatedSneakerHub, resolveSneakerSourcing, resolveSneakerSourcingHub, allocateSneakerCart, GATED_SNEAKER_HUBS, DISPLAY_PAIR_HUB } from "./components/stock/availabilityCore";
+import { readyPromisedByCell, cellAvailability, cellBlockInfo, isFootwearProduct, promisedKey, availableUnits, gatedSneakerHub, resolveSneakerSourcing, resolveSneakerSourcingHub, allocateSneakerCart, GATED_SNEAKER_HUBS, DISPLAY_PAIR_HUB, sneakerAlternates } from "./components/stock/availabilityCore";
 import { alternativesForSize, alternativeSelection, MAX_ALTERNATIVES_SHOWN } from "./components/stock/alternativesCore";
 import { NEIGHBOURS_FIELD } from "./utils/productNeighbours";
 import { phoneSizeChipStyle, quickViewSizeChipStyle, hoverGridSizeChipStyle } from "./components/stock/sizeChipTheme";
@@ -211,7 +211,7 @@ import { tvBoardOrders, tvDivisionForSection } from "./utils/tvBoardOrders";
 import { listenerRetryDelay, subscribeRangesWithRetry } from "./utils/listenerRetry";
 import { feedAnswered, REFUSED_SHOW_MS } from "./components/tv/boardHealth";
 import { currentNetwork } from "./utils/networkStore";
-import { wallAllows, storesOf, backStockHubsOf } from "./utils/networkRegistry";
+import { wallAllows, storesOf, backStockHubsOf, sectionOf as registrySectionOf } from "./utils/networkRegistry";
 import { useMySections } from "./utils/useMySections";
 import {
   fallbackHub, hubOfRecord, placementHub, servingHubFor, usesSection2Hubs, stockHubIds, crHubIds, hubLabel as registryHubLabel,
@@ -232,7 +232,9 @@ import { useOpenDisplayIndex, useAllOpenDisplayIndex, readOpenIndexSoon } from "
 import { agedDisplayPair, displayPullLine, displaySaleEntryPath, displaySaleEntry, displaySellDayPath, countDisplaySales, DISPLAY_SELL_TARGET } from "./components/stock/displaySellCore";
 import { displayUnitsByCell, slotsAfterOrderExits, displaySlotRepairs, displayRepairKey, pendingDisplayPullsByCell, mergePromised, displaySlotStoreFor, depletedTaskRevivable } from "./components/stock/displayPairCore";
 import { sendDisplayRow, closeDisplayRow, closeDisplayRowForPartnerSale } from "./components/stock/displayRowStore";
-import { hasOpenDisplayRequest, otherOpenDisplayRequests, requestStoreFor, openRowsFor, displayRowHubs, displayRequestBadge, awaitsDisplaySale } from "./components/stock/displayRowCore";
+import { hasOpenDisplayRequest, otherOpenDisplayRequests, requestStoreFor, openRowsFor, displayRowHubs, displayRequestBadge, awaitsDisplaySale, isDivisionDisplayRequest } from "./components/stock/displayRowCore";
+import { recordDivisionSend, clearDivisionSend } from "./components/stock/displaySentStore";
+import { DISPLAY_SENT_ROOT, sectionMarkerUnits, divisionSentUnits, displayMarkerFor, lastPairDisplay } from "./components/stock/displayMarkerCore";
 import { shopUniverse, shopLabelOf, shopIdsOf } from "./utils/stores";
 import {
   clothingSoldEventsForPeriod, clothingSectionLabel, saDateOf,
@@ -9456,6 +9458,16 @@ function RefillTrackingPage({ orders, shop, registry, products, onViewPhoto, onC
 // AD_PAGE, sneakerBlockNoteText and the cart grouping live in
 // components/assistant/assistantOrderModel.js (shared with the sneaker wall).
 
+// S70: a size whose stock has not loaded yet — dimmed and pulsing, never ✕.
+const SIZE_LOADING_STYLE = { opacity: 0.45, cursor: "progress", animation: "mcSizeLoading 1.1s ease-in-out infinite" };
+const SIZE_LOADING_NOTE_STYLE = { color: "rgba(255,255,255,.6)", fontSize: "0.8rem", fontWeight: 600, marginBottom: "0.5rem" };
+if (typeof document !== "undefined" && !document.getElementById("mc-size-loading-kf")) {
+  const st = document.createElement("style");
+  st.id = "mc-size-loading-kf";
+  st.textContent = "@keyframes mcSizeLoading{0%,100%{opacity:.35}50%{opacity:.7}}";
+  document.head.appendChild(st);
+}
+
 // Exported for orderViewRestore.render.test.jsx only.
 export function AssistantDesktop({ products, searchResults, effectiveShop, availableShops, onSelectShop, confirmShopLocally = true, shopRegistry,
                             search, setSearch, onLabelFind, cart, onQuickAdd, onRemoveOne, onAddDisplayPartner,
@@ -9464,7 +9476,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                             marketingOptIn, setMarketingOptIn, submitting, onPlaceOrder, submitRefusal = "",
                             customerIndex, onPickCustomer,
                             onAddClothing, onPlaceRefill, onOpenTracking, trackingPending, onAgedDisplay = null, displaySoldToday = null,
-                            hubQty, servingHubLabel, clothingHubLabelOf = null, sneakerOut, sneakerOutWhy, sneakerDisplayInfo,
+                            hubQty, servingHubLabel, clothingHubLabelOf = null, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, sneakerLoading = null,
                             alternativesFor, onAlternativesShown, onAlternativePicked,
                             unavailableIds = null, unavailableHintFor = null,
                             deadForOrder = isDeactivated, wallPreview = false }) {
@@ -9486,9 +9498,9 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
   const previewToggle = canTogglePreview(userEmail);
   // The classic grid's size gate (quickAddSizeState), memoised.
   const sizeGate = useMemo(
-    () => ({ clothingOrder, hubQty, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, deadForOrder, hubLabelFor }),
+    () => ({ clothingOrder, hubQty, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, deadForOrder, hubLabelFor, sneakerLoading }),
     // hubLabelFor is derived from the last two.
-    [clothingOrder, hubQty, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, deadForOrder, clothingHubLabelOf, servingHubLabel]);
+    [clothingOrder, hubQty, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, deadForOrder, clothingHubLabelOf, servingHubLabel, sneakerLoading]);
   // Cart units of a clothing product+size — mirrors AssistantView's helper so
   // the quick-view can explain adds blocked by cart-vs-hub availability.
   const clothingInCart = (pid, size) =>
@@ -9955,7 +9967,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                               // SIZE-CHIP SURFACE: an out sneaker chip stays
                               // tappable and opens the quick-view's note with the
                               // alternatives already up (#456's route).
-                              const { out, tappable: snkTappable, dInfo, title } = quickAddSizeState(p, sz, sizeGate);
+                              const { out, tappable: snkTappable, dInfo, title, loading: szLoading } = quickAddSizeState(p, sz, sizeGate);
                               return (
                                 <button key={sz} className="ad-sz" disabled={out && !snkTappable}
                                   // No tooltip on a no-stock pill (Junid,
@@ -9969,9 +9981,12 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                                   // this tile reading as an ordinary blue chip
                                   // at 32%, a fifth of a signal (CodeRabbit).
                                   style={out ? hoverGridSizeChipStyle({ out: true, tappable: snkTappable })
+                                    : szLoading ? SIZE_LOADING_STYLE
                                     : dInfo ? { position:"relative" } : undefined}
+                                  aria-busy={szLoading || undefined}
                                   onClick={e => {
                                     e.stopPropagation();
+                                    if (szLoading) return;   // S70: stock still loading
                                     // The unavailable tap OPENS the quick-view's
                                     // note. It still selects nothing and still
                                     // cannot raise a request — openQv clears
@@ -10172,7 +10187,9 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                         // tappable (✕). The Display Partner toggle lifts the
                         // ✕ — a partner request exists to ask for what Hub 1
                         // lacks, and that lane stays Hub 1's.
-                        const snkOut = !clothingOrder && !qvDP && !deadForOrder(qv) && !!sneakerOut?.(qv, sz);
+                        // S70: still loading → never ✕, and the tap waits.
+                        const szLoading = !clothingOrder && !qvDP && !deadForOrder(qv) && !!sneakerLoading?.(qv, sz);
+                        const snkOut = !clothingOrder && !qvDP && !deadForOrder(qv) && !szLoading && !!sneakerOut?.(qv, sz);
                         const out = orderSizeOut(qv, { clothingOrder, hubQty: hubQty(qv.id, sz), deactivated: deadForOrder(qv) }) || snkOut;
                         // Informational glyph only — same rule as the phone
                         // sheet and the hover grid: never on a ✕/deactivated
@@ -10189,8 +10206,10 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                             // corner is the whole difference (it is absolutely
                             // positioned, and quickViewSizeChipStyle already
                             // carries the position:relative it needs).
-                            style={quickViewSizeChipStyle({ out })}
+                            style={szLoading ? { ...quickViewSizeChipStyle({ out: false }), ...SIZE_LOADING_STYLE } : quickViewSizeChipStyle({ out })}
+                            aria-busy={szLoading || undefined} title={szLoading ? "Checking stock…" : undefined}
                             onClick={() => {
+                              if (szLoading) return;
                               // Deselect FIRST — before the out gate — so a
                               // size that went ✕ while selected can still be
                               // un-stuck.
@@ -10791,6 +10810,24 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // (displayPairCore's own header says so); widening the marker did not and
   // must not be read as having done so.
   const hub1DisplayUnits = displayUnitsByHub.hub1;
+  // ── S70: THE MARKER'S TWO EXTRA SOURCES (displayMarkerCore.js) ────────────
+  // Registered walls of THIS side booked at no hub / another hub, and division
+  // sends no shop has registered yet. Marker-only: nothing below gates a size
+  // or feeds the pull lane, which keep reading the serving hub's map above.
+  const mySection = onSection2Hubs ? registrySectionOf(sectionNet, effectiveShop) : null;
+  const mySectionStores = useMemo(
+    () => (mySection == null ? [] : storesOf(sectionNet, { section: mySection }).map((l) => l.id)),
+    [sectionNet, mySection]);
+  const sectionDisplayUnits = useMemo(
+    () => sectionMarkerUnits(displaySlotsLive, mySectionStores),
+    [displaySlotsLive, mySectionStores]);
+  // A small node (one entry per product per division); read live, whole.
+  const displaySentState = usePathState(onSection2Hubs ? DISPLAY_SENT_ROOT : null);
+  const sentDisplayUnits = useMemo(
+    () => divisionSentUnits(displaySentState.value, {
+      division: mySection, slots: displaySlotsLive, divisionStores: mySectionStores, nowMs: serverNowMs(),
+    }),
+    [displaySentState.value, mySection, displaySlotsLive, mySectionStores]);
   // ── AND THE REPAIR IS PERSISTED, because the projection alone cannot hold ──
   // Two reasons a derived-only fix un-fixes itself, both found in review:
   //   • /orders IS EPHEMERAL — ids recycle daily. When the order that proves
@@ -11296,6 +11333,28 @@ export function AssistantView({ products, onExit, orders = [] }) {
     // into "out of stock" for every one of them.
     return sneakerGateReady(hub) && Number.isFinite(available) && available <= 0;
   };
+  // ── S70: "NO SIZE" IS NEVER SHOWN WHILE STOCK IS STILL LOADING ────────────
+  // The resolver reads silence as "not our business" for the TAGGED hub (no ✕),
+  // but once the tagged hub says 0 it skips an alternate hub that has not
+  // answered yet and returns 0 — a ✕ on a size the other hub may well hold.
+  // Staff read that ✕ as out of stock and moved on. A size is LOADING while
+  // its tagged hub, or (when the tagged hub has none) any alternate that could
+  // still supply it, has not answered. Tiles draw a loading state then, and
+  // the ✕ only once every hub that could answer has answered. Appearance and
+  // tap only: sneakerOut, the cart belt and checkout's pre-flight are unchanged.
+  const sneakerLoading = (p, s) => {
+    if (!p || !s || (p.productType || "sneaker") === "clothing") return false;
+    if (shopShelfLine(p, s)) return false;
+    const tagged = gatedSneakerHub(p, computeHubForItem({ product: p }));
+    if (!tagged) return false;
+    const st = sneakerCellsOf(tagged);
+    if (st.error) return false;
+    if (!st.settled) return true;
+    const { available } = sneakerSourcing(p, s);
+    if (!(Number.isFinite(available) && available <= 0)) return false;
+    const data = sneakerHubData();
+    return sneakerAlternates(tagged).some((h) => data[h] && !sneakerCellsOf(h).settled);
+  };
   // WHY that ✕ — booked vs reserved vs in-cart, for the explanatory note. An
   // ✕ whose cell holds real stock reserved for an uncollected order looked
   // identical to "this size doesn't exist", and staff read it exactly that
@@ -11378,7 +11437,13 @@ export function AssistantView({ products, onExit, orders = [] }) {
   const sneakerDisplayInfo = (p, s) => {
     if (!s) return null;
     const hub = sneakerHubOf(p, s);
-    return hub ? (displayUnitsByHub[hub]?.[promisedKey(p.id, s)] || null) : null;
+    // S70: the serving hub's own slots first (unchanged), then this side's
+    // registered walls whatever hub they name, then a sent division display.
+    return displayMarkerFor(promisedKey(p.id, s), {
+      servingMap: hub ? displayUnitsByHub[hub] : null,
+      sectionMap: sectionDisplayUnits,
+      sentMap: sentDisplayUnits,
+    });
   };
 
   // ── DISPLAY PAIR SELLING (Junid, 10 Dec 2026) ────────────────────────────
@@ -11403,8 +11468,30 @@ export function AssistantView({ products, onExit, orders = [] }) {
     if (hasOpenDisplayRequest(withIndexedRequests(orders, openDisplayIndex), { store: effectiveShop, productId: p.id, network: sectionNet })) return null;
     return agedDisplayPair(displaySlotsLive, { store: effectiveShop, productId: p.id, size: s, nowMs: serverNowMs() });
   };
+  // ── S70: THE LAST PAIR IS THE DISPLAY (Junid, 12 Dec 2026) ──────────────
+  // The hub serving this shop holds exactly ONE of this size and this shop's
+  // registered display IS this size: that one unit is the pair on the wall.
+  // Same pop-up as the 14-day rule, new trigger (real stock, not the timer),
+  // and the order can only go as a DISPLAY PARTNER request: at Hub 1 the
+  // existing display-pair pull line (warehouse "take it off the display"), at
+  // any other serving hub the classic Display Partner line — the same line
+  // the Request Display Partner button makes. Never a plain size order.
+  // Sizes with more than one unit are untouched (marker informational only).
+  const lastPairFor = (p, s) => {
+    if (!p || !s || !onSection2Hubs || !effectiveShop || !displayLaneReady) return null;
+    if ((p.productType || "sneaker") === "clothing" || !productIsFootwear(p) || deadForOrder(p)) return null;
+    const hub = sneakerHubOf(p, s);
+    if (!hub || !sneakerGateReady(hub)) return null;
+    const { booked } = cellBlockInfo({ cells: sneakerCellsOf(hub).cells, promised: sneakerPromisedOf(hub), productId: p.id, size: s });
+    return lastPairDisplay({ slots: displaySlotsLive, store: effectiveShop, productId: p.id, size: s, hub, cellQty: booked });
+  };
   // true when the prompt opened — the caller then does NOT select/add the size.
   const askAgedDisplay = (p, s) => {
+    const last = lastPairFor(p, s);
+    if (last) {
+      setDisplaySellPrompt({ product: p, size: s, store: last.store, hub: last.hub, lastPair: true });
+      return true;
+    }
     const aged = agedDisplayFor(p, s);
     if (!aged) return false;
     setDisplaySellPrompt({ product: p, size: s, store: aged.store, days: aged.days });
@@ -11414,8 +11501,13 @@ export function AssistantView({ products, onExit, orders = [] }) {
     const pr = displaySellPrompt;
     setDisplaySellPrompt(null);
     if (!pr) return;
-    setCart(c => c.some(l => l.displayPairRequest === true && l.product?.id === pr.product.id && l.size === pr.size)
-      ? c : [...c, displayPullLine(pr.product, pr.size, pr.store)]);
+    // A last pair served by a hub other than Hub 1 cannot ride the pull lane
+    // (Hub 1 only, by construction): it goes as a Display Partner request.
+    const line = pr.lastPair && pr.hub !== DISPLAY_PAIR_HUB
+      ? { product: pr.product, size: pr.size, requestDisplay: false, requestDisplayPartner: true, displayLastPair: true }
+      : { ...displayPullLine(pr.product, pr.size, pr.store), ...(pr.lastPair ? { displayLastPair: true } : {}) };
+    setCart(c => c.some(l => l.requestDisplayPartner === true && l.product?.id === pr.product.id && l.size === pr.size)
+      ? c : [...c, line]);
     resetSheet();
   };
   // Display pairs sold today vs the target — one tiny node per SAST day.
@@ -11760,6 +11852,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
     // quantity larger than the serving hub can still give out (net of cart
     // lines) is clamped down, the same promise the clothing path makes.
     if (pendingSize && !pendingDisplayPartner && sneakerOut(selected, pendingSize)) { setPendingSize(""); return; }
+    // S70: a size that became the last (display) pair while selected goes
+    // through the display pop-up, never as a plain size line.
+    if (pendingSize && !pendingDisplayPartner && lastPairFor(selected, pendingSize)) { askAgedDisplay(selected, pendingSize); setPendingSize(""); return; }
     // Quantity expansion: pendingQty > 1 → push N identical cart lines so the
     // warehouse fulfils one box per pair (no "qty" multiplier on a single
     // line). Display Partner rows ignore qty (one-off by nature).
@@ -12578,7 +12673,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           customerIndex={customerIndex} onPickCustomer={pickCustomer}
           onAddClothing={addClothingLines} onPlaceRefill={placeRefillRequests}
           onOpenTracking={() => setTrackingOpen(true)} trackingPending={trackingPending}
-          hubQty={hubQty} servingHubLabel={HUB_LABELS[servingHub] || servingHub} clothingHubLabelOf={clothingHubLabelOf} sneakerOut={sneakerOut} sneakerOutWhy={sneakerOutWhy} sneakerDisplayInfo={sneakerDisplayInfo}
+          hubQty={hubQty} servingHubLabel={HUB_LABELS[servingHub] || servingHub} clothingHubLabelOf={clothingHubLabelOf} sneakerOut={sneakerOut} sneakerOutWhy={sneakerOutWhy} sneakerDisplayInfo={sneakerDisplayInfo} sneakerLoading={sneakerLoading}
           alternativesFor={alternativesFor}
           unavailableIds={unavailableIds} unavailableHintFor={unavailableHintFor}
           onAlternativesShown={logAlternativesShown} onAlternativePicked={logAlternativePicked} />
@@ -13053,6 +13148,10 @@ export function AssistantView({ products, onExit, orders = [] }) {
             })()}
             {/* An unavailable product (every size out at this shop's own hub):
                 say so before a size is tapped, and say what a tap will do. */}
+            {!pendingDisplayPartner && (selected.productType || "sneaker") !== "clothing" && !deadForOrder(selected)
+              && selectedSizes.some((sz) => sneakerLoading(selected, sz)) && (
+              <div data-testid="sheet-stock-loading" style={SIZE_LOADING_NOTE_STYLE}>Checking stock…</div>
+            )}
             {!naNote && !pendingDisplayPartner && unavailableIds.has(selected.id) && (
               <div data-testid="sheet-unavailable" style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:"0.82rem", fontWeight:600, marginBottom:"0.65rem" }}>
                 {unavailableHintFor(selected)}
@@ -13071,7 +13170,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
                 // becomes a request, not a pull), so the partner toggle lifts
                 // the ✕ — the addToCart belt has the same exemption.
                 const clothing = (selected.productType || "sneaker") === "clothing";
-                const snkOut = !clothing && !pendingDisplayPartner && !deadForOrder(selected) && sneakerOut(selected, s);
+                // S70: a size still loading is never drawn ✕ ("no size").
+                const sizeLoading = !clothing && !pendingDisplayPartner && !deadForOrder(selected) && sneakerLoading(selected, s);
+                const snkOut = !clothing && !pendingDisplayPartner && !deadForOrder(selected) && !sizeLoading && sneakerOut(selected, s);
                 const out = orderSizeOut(selected, { clothingOrder: clothing, hubQty: hubQty(selected.id, s), deactivated: deadForOrder(selected) }) || snkOut;
                 // ── THE MARKER IS INFORMATIONAL, FULL STOP ──────────────
                 // Any AVAILABLE size that has a unit standing on a floor
@@ -13105,6 +13206,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                       }
                       // A sneaker ✕ tap raises the why-note (snk flag) —
                       // reserved stock must not read as "size doesn't exist".
+                      if (sizeLoading) return;   // stock still loading: no order on a guess
                       if (out) { setNaNote(clothing || deadForOrder(selected) ? { size: s, left: 0 } : { size: s, left: 0, snk: true }); return; }
                       if (!pendingDisplayPartner && askAgedDisplay(selected, s)) { setNaNote(null); return; }
                       setNaNote(null); setPendingSize(s);
@@ -13121,7 +13223,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
                       ? phoneSizeChipStyle({ out: true, selected: pendingSize === s })
                       // ONE STYLE FOR EVERY AVAILABLE CHIP — marked or not.
                       // The glyph is the whole difference.
-                      : phoneSizeChipStyle({ out: false, selected: pendingSize === s })}>
+                      : sizeLoading ? { ...phoneSizeChipStyle({ out: false, selected: false }), ...SIZE_LOADING_STYLE }
+                      : phoneSizeChipStyle({ out: false, selected: pendingSize === s })}
+                    aria-busy={sizeLoading || undefined} title={sizeLoading ? "Checking stock…" : undefined}>
                     {kidsBothLabel(s, selected) ?? <SizeTag size={s} />}{snkOut ? <span className="sr-only" style={{ position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)", whiteSpace:"nowrap" }}>not available</span> : null}
                     {dispInfo ? (
                       <span aria-label="this size is on a display" style={{ position:"absolute", top:2, right:3, lineHeight:1 }}>
@@ -14664,6 +14768,17 @@ function WarehouseView({ products = [], onExit }) {
           source: "display_refill", orderId: order.id, at: now,
         }).catch(() => {});
       }
+      // S70: a DIVISION "Display refill" names no shop, so the lines above
+      // write no slot and the assistant view had nothing to mark until a wall
+      // walk. The picked size is recorded per division for the marker only.
+      if (status === "refilled" && refillSize && !rowStore && order.productId && isDivisionDisplayRequest(order)
+          && productIsFootwear(resolveProductById(order.productId))) {
+        recordDivisionSend({
+          division: order.displayDivision, productId: order.productId,
+          productName: order.productName || "", size: String(refillSize),
+          bookedHub: rowHub, orderId: order.id, at: now,
+        }).catch(() => {});
+      }
     }
 
     // Stock-deplete: append an insights_log entry so the Stock Depleted tab
@@ -14769,6 +14884,10 @@ function WarehouseView({ products = [], onExit }) {
       displayRefilledBy:            null,
       updatedAt:                    now,
     });
+    // S70: the pair did not go out, so the sent-display marker it left goes too.
+    if (isDivisionDisplayRequest(order)) {
+      clearDivisionSend({ division: order.displayDivision, productId: order.productId, orderId: order.id }).catch(() => {});
+    }
   };
 
   // ── Display Refills data (Phase 9 / 9.5) ─────────────────────────────────

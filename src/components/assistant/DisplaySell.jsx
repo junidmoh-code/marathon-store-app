@@ -13,15 +13,21 @@ export function DisplaySellPrompt({ prompt, onOrder, onClose }) {
         style={{ position: "relative", width: "100%", maxWidth: 360, background: "#141a2b", border: "1px solid rgba(251,191,36,.5)", borderRadius: 14, padding: "20px 18px 16px", color: "#fff", fontFamily: "inherit" }}>
         <button type="button" aria-label="Close" onClick={onClose}
           style={{ position: "absolute", top: 6, right: 8, background: "none", border: "none", color: "rgba(255,255,255,.5)", fontSize: 20, cursor: "pointer", minWidth: 32, minHeight: 32 }}>×</button>
+        {/* S70 (Junid, 12 Dec): the same pop-up, a second trigger — the hub's
+            ONE unit of this size is the display pair itself. */}
         <div style={{ fontSize: 16, fontWeight: 800, color: "#FBBF24", marginBottom: 6, paddingRight: 24 }}>
-          Display is the last size {formatSize(prompt.size)} available
+          {prompt.lastPair
+            ? "Display is the last pair — tell the customer."
+            : `Display is the last size ${formatSize(prompt.size)} available`}
         </div>
         <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.65)", marginBottom: 14 }}>
-          {prompt.product?.name ? `${prompt.product.name} — ` : ""}on display {prompt.days} days.
+          {prompt.lastPair
+            ? `${prompt.product?.name ? `${prompt.product.name} — ` : ""}size ${formatSize(prompt.size)}. It goes to the warehouse as a display partner request.`
+            : `${prompt.product?.name ? `${prompt.product.name} — ` : ""}on display ${prompt.days} days.`}
         </div>
         <button type="button" data-testid="order-display-pair" onClick={onOrder}
           style={{ width: "100%", padding: "12px 14px", borderRadius: 10, border: "1px solid rgba(251,191,36,.7)", background: "rgba(251,191,36,.18)", color: "#FBBF24", fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}>
-          Order display pair
+          {prompt.lastPair ? "Request display partner" : "Order display pair"}
         </button>
       </div>
     </div>

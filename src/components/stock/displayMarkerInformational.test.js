@@ -348,8 +348,10 @@ describe("PART 3 — the Request Display Partner button is untouched", () => {
   // partner toggle lifts the ✕. That exemption predates this change and must
   // survive it — removing the divert must not have narrowed the button.
   it("partner mode still lifts the ✕ on both surfaces", () => {
-    expect(APP).toContain("const snkOut = !clothing && !pendingDisplayPartner && !deadForOrder(selected) && sneakerOut(selected, s);");
-    expect(APP).toContain("const snkOut = !clothingOrder && !qvDP && !deadForOrder(qv) && !!sneakerOut?.(qv, sz);");
+    // S70 adds the loading exemption (a loading size is never ✕); partner
+    // mode still lifts the ✕ exactly as before.
+    expect(APP).toContain("const snkOut = !clothing && !pendingDisplayPartner && !deadForOrder(selected) && !sizeLoading && sneakerOut(selected, s);");
+    expect(APP).toContain("const snkOut = !clothingOrder && !qvDP && !deadForOrder(qv) && !szLoading && !!sneakerOut?.(qv, sz);");
   });
   // A size is optional on a partner request — the requester is not holding the
   // shoe; the picker names the size at send (displaySend.js owns that rule).

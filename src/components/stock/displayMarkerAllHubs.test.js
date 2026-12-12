@@ -137,7 +137,11 @@ describe("every hub's walls are readable, and each map holds only its own", () =
 describe("the wiring keeps the two lanes apart", () => {
   it("the marker reads the SERVING hub's map", () => {
     expect(APP).toContain("const sneakerDisplayInfo = (p, s) => {");
-    expect(APP).toContain("return hub ? (displayUnitsByHub[hub]?.[promisedKey(p.id, s)] || null) : null;");
+    // S70 (Junid, 12 Dec): the serving hub's map is still asked FIRST; this
+    // side's registered walls and unregistered division sends follow it.
+    expect(APP).toContain("servingMap: hub ? displayUnitsByHub[hub] : null,");
+    expect(APP).toContain("sectionMap: sectionDisplayUnits,");
+    expect(APP).toContain("sentMap: sentDisplayUnits,");
   });
   // DERIVED FROM THE GATE, NOT LISTED BESIDE IT. The first cut wrote hub1,
   // hub2 and hub3 out by hand, and the hub3 entry was unreachable — a map no
