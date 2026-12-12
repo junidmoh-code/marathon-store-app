@@ -11347,6 +11347,10 @@ export function AssistantView({ products, onExit, orders = [] }) {
     if (shopShelfLine(p, s)) return false;
     const tagged = gatedSneakerHub(p, computeHubForItem({ product: p }));
     if (!tagged) return false;
+    // The last-pair rule needs the display slots: until they answer, a size
+    // could be the display and must not be ordered as a plain size. A read
+    // ERROR settles (no display known) so it can never stick.
+    if (onSection2Hubs && !displaySlotsState.settled) return true;
     const st = sneakerCellsOf(tagged);
     if (st.error) return false;
     if (!st.settled) return true;
@@ -11504,8 +11508,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
     // A last pair served by a hub other than Hub 1 cannot ride the pull lane
     // (Hub 1 only, by construction): it goes as a Display Partner request.
     const line = pr.lastPair && pr.hub !== DISPLAY_PAIR_HUB
-      ? { product: pr.product, size: pr.size, requestDisplay: false, requestDisplayPartner: true, displayLastPair: true }
-      : { ...displayPullLine(pr.product, pr.size, pr.store), ...(pr.lastPair ? { displayLastPair: true } : {}) };
+      ? { product: pr.product, size: pr.size, requestDisplay: false, requestDisplayPartner: true }
+      : displayPullLine(pr.product, pr.size, pr.store);
     setCart(c => c.some(l => l.requestDisplayPartner === true && l.product?.id === pr.product.id && l.size === pr.size)
       ? c : [...c, line]);
     resetSheet();
@@ -11854,6 +11858,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
     if (pendingSize && !pendingDisplayPartner && sneakerOut(selected, pendingSize)) { setPendingSize(""); return; }
     // S70: a size that became the last (display) pair while selected goes
     // through the display pop-up, never as a plain size line.
+    if (pendingSize && !pendingDisplayPartner && sneakerLoading(selected, pendingSize)) return;
     if (pendingSize && !pendingDisplayPartner && lastPairFor(selected, pendingSize)) { askAgedDisplay(selected, pendingSize); setPendingSize(""); return; }
     // Quantity expansion: pendingQty > 1 → push N identical cart lines so the
     // warehouse fulfils one box per pair (no "qty" multiplier on a single
@@ -11911,6 +11916,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
     if (isClothingCustomer) {
       reps = Math.min(reps, Math.max(0, hubQty(p.id, size) - clothingInCart(p.id, size)));
       if (reps <= 0) return 0;
+    } else if (size && sneakerLoading(p, size)) {
+      // S70: stock or display data still loading — no add on a guess.
+      return 0;
     } else if (size && askAgedDisplay(p, size)) {
       // Display pair selling: the 14-day prompt takes the tap instead.
       return 0;
