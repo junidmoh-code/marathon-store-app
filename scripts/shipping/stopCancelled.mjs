@@ -14,7 +14,7 @@
 // refund for some of the parcel. An order is stopped ONCE (shipping/stop): sent again on purpose afterwards (hold lifted,
 // rebook-locker.mjs), it is left alone.
 // An order not shipped yet whose money has all gone back is taken off the pack list (refundedAway).
-import { holdOrder } from "../shopify/onlineOrders/courierHold.mjs";
+import { holdOrder, liftHold } from "../shopify/onlineOrders/courierHold.mjs";
 import { cancelShipment, readLive } from "./bookShipment.mjs";
 
 export const MAX_TRIES = 5;
@@ -59,6 +59,9 @@ export function refundCoversUnshipped(order, cases) {
   return live.some(paid) && live.every((e) => paid(e) || settled(e));
 }
 
+const PAYOUT_NOTE = "A refund payout for this order has been started.";
+// The orders held for a payout under way, so a failed one is found again and the hold comes off.
+export const PAYOUT_HOLDS_PATH = "online_orders_meta/payoutHolds";
 const UNSHIPPED = new Set(["new", "picking", "ready", "needs_attention", "awaiting_payment"]);
 /**
  * An order not shipped yet whose money has all gone back (a DONE refund case, or Shopify shows it REFUNDED) leaves the
@@ -69,6 +72,14 @@ const UNSHIPPED = new Set(["new", "picking", "ready", "needs_attention", "awaiti
 export async function refundedAway({ db, get, cases, full = new Set(), now, log = () => {} }) {
   const by = new Map([...full].map((id) => [String(id), []]));
   for (const c of cases) if (/^\d+$/.test(String(c.orderKey || ""))) by.set(String(c.orderKey), [...(by.get(String(c.orderKey)) || []), c]);
+  // A payout that failed (no paid case left, not refunded on Shopify): the order is packable again. Never on a tick
+  // where Jamie's records could not be read.
+  if (!cases.partial) for (const id of Object.keys((await get(PAYOUT_HOLDS_PATH)) || {})) {
+    if (by.has(id)) continue;
+    const r = await db.ref(`online_orders/${id}`).transaction((o) => (o == null ? null : o.courierHold?.note === PAYOUT_NOTE && !o.courierHold.refunded ? liftHold(o) : undefined));
+    await db.ref(`${PAYOUT_HOLDS_PATH}/${id}`).set(null);
+    if (r.committed && r.snapshot.val()) log(`  + #${r.snapshot.val().orderNumber}: the refund payout did not go through, hold lifted`);
+  }
   const done = [];
   for (const [id, mine] of by) {
     const at = `online_orders/${id}`;
@@ -83,9 +94,10 @@ export async function refundedAway({ db, get, cases, full = new Set(), now, log 
     const r = await db.ref(at).transaction((o) => {
       if (o == null) return null;
       if (o.courierHold) return gone ? { ...o, courierHold: { ...o.courierHold, refunded: true } } : undefined;
-      return holdOrder(o, { note: gone ? "Refunded in full: nothing is sent." : "A refund payout for this order has been started.", now, refunded: gone }) ?? undefined;
+      return holdOrder(o, { note: gone ? "Refunded in full: nothing is sent." : PAYOUT_NOTE, now, refunded: gone }) ?? undefined;
     });
     if (!r.committed || !r.snapshot.val()) continue;
+    if (!gone) await db.ref(`${PAYOUT_HOLDS_PATH}/${id}`).set(true);
     done.push(id);
     log(`  − #${order.orderNumber}: ${gone ? "refunded in full, off the packing list" : "refund payout started, held"}`);
   }

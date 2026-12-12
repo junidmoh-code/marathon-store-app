@@ -149,6 +149,18 @@ describe("only a refund actually paid blocks (Junid, 12 Dec 2026)", () => {
     const off = await refundedAway({ db, get: async (p) => (await db.ref(p).get()).val(), cases, full, now: NOW });
     return { off, order: db.root.online_orders[1] };
   };
+  it("a payout that fails lifts its hold, and leaves any other hold alone", async () => {
+    const db = fakeDb({ online_orders: { 1: two(), 2: two({ courierHold: { at: 1, note: "by hand" } }) }, online_orders_meta: { payoutHolds: { 2: true } } });
+    const get = async (p) => (await db.ref(p).get()).val();
+    const run = (cases) => refundedAway({ db, get, cases, now: NOW });
+    await run([{ ...all, state: "EXECUTING" }]);
+    expect(db.root.online_orders[1].courierHold).toBeTruthy();
+    await run(Object.assign([], { partial: true }));
+    expect(db.root.online_orders[1].courierHold).toBeTruthy();
+    await run([]);
+    expect(db.root.online_orders[1].courierHold).toBeFalsy();
+    expect(db.root.online_orders[2].courierHold.note).toBe("by hand");
+  });
   it("asked, approved or waiting cases are not paid states", () => {
     expect(REFUND_PAID).toEqual(["EXECUTING", "DONE"]);
   });
