@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatPrice, wrapText, tsplPriceLabel, priceLabelHtml, phomemoFrame, printPriceLabels } from "./priceLabel";
+import { formatPrice, wrapText, tsplPriceLabel, priceLabelHtml, phomemoFrame, printPriceLabels, toJob } from "./priceLabel";
 
 describe("price labels", () => {
   it("formats rands", () => {
@@ -20,8 +20,8 @@ describe("price labels", () => {
     expect(t).not.toContain('"Air"');
   });
   it("makes one escaped system-print page per copy", () => {
-    const h = priceLabelHtml({ name: "<b>", price: "R 5" }, 4);
-    expect(h.match(/<section/g)).toHaveLength(4);
+    const h = priceLabelHtml([{ name: "<b>", price: "R 5", copies: 4 }, { name: "Bag", price: "R 300", copies: 1 }]);
+    expect(h.match(/<section/g)).toHaveLength(5);
     expect(h).not.toContain("<b>");
   });
   it("frames the Phomemo raster like phomemo.js", () => {
@@ -30,7 +30,10 @@ describe("price labels", () => {
     expect(f.slice(-4)).toEqual([31, 240, 5, 0]);
   });
   it("refuses a bad quantity before touching a printer", async () => {
-    const res = await printPriceLabels({ name: "x", price: "5", count: 0, transport: "phomemo" });
-    expect(res.ok).toBe(false);
+    const good = { name: "x", price: "5", count: "1" };
+    for (const lines of [[], [{ ...good, count: "0" }], [good, { ...good, price: "" }]]) {
+      expect((await printPriceLabels({ lines, transport: "phomemo" })).ok).toBe(false);
+    }
+    expect(toJob({ name: " Bag ", price: "300", count: "1" })).toEqual({ name: "Bag", price: "R 300", copies: 1 });
   });
 });

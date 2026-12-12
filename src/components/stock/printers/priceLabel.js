@@ -162,9 +162,12 @@ function usbBytes(label, copies, language) {
 // ── System print (no USB device could be claimed) ────────────────────────────
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function priceLabelHtml({ name, price }, copies) {
-  const nameMm = name.length <= 18 ? 4.6 : name.length <= 36 ? 3.6 : 2.8;
-  const one = `<section class="label"><div class="name" style="font-size:${nameMm}mm">${esc(name)}</div><div class="price">${esc(price)}</div></section>`;
+// jobs: [{ name, price, copies }] — one page per label, in list order.
+export function priceLabelHtml(jobs) {
+  const pages = jobs.map(({ name, price, copies }) => {
+    const nameMm = name.length <= 18 ? 4.6 : name.length <= 36 ? 3.6 : 2.8;
+    return `<section class="label"><div class="name" style="font-size:${nameMm}mm">${esc(name)}</div><div class="price">${esc(price)}</div></section>`.repeat(copies);
+  }).join("");
   return `<!doctype html><html><head><meta charset="utf-8"><title>Price labels</title><style>
 @page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }
 html, body { margin: 0; padding: 0; background: #fff; color: #000; }
@@ -175,57 +178,74 @@ html, body { margin: 0; padding: 0; background: #fff; color: #000; }
 .name { line-height: 1.12; max-width: 100%; overflow: hidden; word-break: break-word;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .price { font-size: 8mm; line-height: 1; white-space: nowrap; }
-</style></head><body>${one.repeat(copies)}</body></html>`;
+</style></head><body>${pages}</body></html>`;
 }
 
-async function printOs(label, copies) {
+async function printOs(jobs, total) {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
   await new Promise((resolve, reject) => {
     frame.onload = resolve;
     frame.onerror = () => reject(new Error("label page failed to load"));
-    frame.srcdoc = priceLabelHtml(label, copies);
+    frame.srcdoc = priceLabelHtml(jobs);
     document.body.appendChild(frame);
   });
   frame.contentWindow.focus();
   frame.contentWindow.print();
   setTimeout(() => frame.remove(), 60000);
-  return { ok: true, printed: copies, routeLabel: "system print (check the labels came out)" };
+  return { ok: true, printed: total, routeLabel: "system print (check the labels came out)" };
+}
+
+/** A list line → a print job, or null when it cannot be printed as typed. */
+export function toJob(line) {
+  const name = String(line?.name || "").trim();
+  const price = formatPrice(line?.price);
+  const copies = Number(line?.count);
+  if (!name || !price || !Number.isInteger(copies) || copies < 1 || copies > MAX_PRICE_LABELS) return null;
+  return { name, price, copies };
 }
 
 /**
- * Print `count` copies. Call straight from the tap: the connect is the first
- * await, so the Bluetooth / USB picker keeps its user gesture. Never throws.
+ * Print every line, each its own quantity, in one run over one connection.
+ * Call straight from the tap: the connect is the first await, so the
+ * Bluetooth / USB picker keeps its user gesture. Never throws.
  */
-export async function printPriceLabels({ name, price, count, transport }) {
-  const label = { name: String(name || "").trim(), price: formatPrice(price) };
-  const copies = Math.floor(Number(count));
-  if (!label.name || !label.price) return { ok: false, error: "Enter a product name and a price." };
-  if (!(copies >= 1 && copies <= MAX_PRICE_LABELS)) return { ok: false, error: `Quantity must be 1 to ${MAX_PRICE_LABELS}.` };
+export async function printPriceLabels({ lines, transport }) {
+  const jobs = (lines || []).map(toJob);
+  if (!jobs.length || jobs.includes(null)) {
+    return { ok: false, error: `Each ticked line needs a name, a price and a quantity of 1 to ${MAX_PRICE_LABELS}.` };
+  }
+  const total = jobs.reduce((n, j) => n + j.copies, 0);
   let printed = 0;
   try {
     if (transport === "phomemo") {
       const conn = await connectPhomemo();
-      const frame = phomemoFrame(renderPriceBitmap(label, PHOMEMO));
-      for (; printed < copies; printed++) await writeBle(conn.characteristic, frame);
+      for (const job of jobs) {
+        const frame = phomemoFrame(renderPriceBitmap(job, PHOMEMO));
+        for (let i = 0; i < job.copies; i++, printed++) await writeBle(conn.characteristic, frame);
+      }
       return { ok: true, printed, routeLabel: "Phomemo" };
     }
     const usb = await connectXprinter();
     if (usb.route === "usb") {
+      let sent = 0;
       try {
-        await sendBulk(usb.device, usb.endpointNumber, usbBytes(label, copies, usb.language));
+        for (const job of jobs) {
+          sent += await sendBulk(usb.device, usb.endpointNumber, usbBytes(job, job.copies, usb.language));
+          printed += job.copies;
+        }
         setPrinterStatus({ printed: "usb" });
-        return { ok: true, printed: copies, routeLabel: `USB → ${usb.name}` };
+        return { ok: true, printed, routeLabel: `USB → ${usb.name}` };
       } catch (err) {
         // Fall back to system print only if not one byte reached the printer,
         // or the labels that did come out would print twice.
-        if (err?.sentBytes > 0) return { ok: false, error: `${err.message || err} — stopped part-way; check what printed before retrying.` };
+        if (sent + (err?.sentBytes || 0) > 0) return { ok: false, error: `${err.message || err} — stopped part-way; check what printed before retrying.` };
       }
     }
-    return await printOs(label, copies);
+    return await printOs(jobs, total);
   } catch (err) {
-    const after = printed ? ` (${printed} of ${copies} printed)` : "";
+    const after = printed ? ` (${printed} of ${total} printed)` : "";
     return { ok: false, error: `${err?.message || err}${after}` };
   }
 }
