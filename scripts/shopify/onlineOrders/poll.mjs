@@ -620,14 +620,17 @@ async function stopParcel(ctx, id, order) {
 async function takeOffRefunded(ctx) {
   const { db, get, now, log, graphql } = ctx;
   if (!IS_MARATHON) return;
-  const cases = ctx.refundCases ? await ctx.refundCases() : [];
+  let cases = ctx.refundCases ? await ctx.refundCases() : [];
   const full = new Set();
   if (graphql) {
     try {
       const since = new Date(now - 60 * 86400e3).toISOString().slice(0, 10);
       const d = await graphql("query($q:String!){orders(first:100,query:$q,sortKey:UPDATED_AT,reverse:true){nodes{legacyResourceId displayFinancialStatus}}}", { q: `financial_status:refunded updated_at:>${since}` });
       for (const o of d?.orders?.nodes ?? []) if (o.displayFinancialStatus === "REFUNDED") full.add(String(o.legacyResourceId));
-    } catch (e) { log(`  ⚠ Shopify refunds not read: ${String(e?.message || e).slice(0, 160)}`); }
+    } catch (e) {
+      cases = Object.assign([...cases], { partial: true }); // no hold is lifted on a tick that cannot see Shopify's refunds
+      log(`  ⚠ Shopify refunds not read: ${String(e?.message || e).slice(0, 160)}`);
+    }
   }
   await refundedAway({ db, get, cases, full, now, log });
 }
