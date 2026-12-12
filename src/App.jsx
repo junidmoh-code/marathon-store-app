@@ -518,7 +518,7 @@ function GalleryLightbox({ photos, onClose }) {
   );
 }
 
-const ROLES = { ADMIN: "admin", ASSISTANT: "assistant", WAREHOUSE: "warehouse", CUSTOMER: "customer", DISPLAY: "display", INSIGHTS: "insights", SOURCE: "source", RETURNS: "returns", CUSTOMERS_DB: "customers_db", BROADCAST_GROUPS: "broadcast_groups", USER_MANAGEMENT: "user_management", STOCK: "stock", HEALTH: "health", ATTENTION: "attention", MARKETING: "marketing", BARCODES: "barcodes", LABEL_PRINT: "label_print", AI_STUDIO: "ai_studio", DISPLAY_CHECKS: "display_checks", HUB_SNEAKER_COUNT: "hub_sneaker_count", STOCK_HOLD: "stock_hold", DISPLAY_REGISTRATION: "display_registration", SHOPIFY_PUBLISH: "shopify_publish", ENGINE_POLICY: "engine_policy", MISSING_PRODUCTS: "missing_products", TOTAL_STOCK: "total_stock", SOCIAL: "social", CARD_RECON: "card_recon", CARD_SLIP: "card_slip", TV_AD: "tv_ad", STOCK_AUDIT: "stock_audit" };
+const ROLES = { ADMIN: "admin", ASSISTANT: "assistant", WAREHOUSE: "warehouse", CUSTOMER: "customer", DISPLAY: "display", INSIGHTS: "insights", SOURCE: "source", RETURNS: "returns", CUSTOMERS_DB: "customers_db", BROADCAST_GROUPS: "broadcast_groups", USER_MANAGEMENT: "user_management", STOCK: "stock", HEALTH: "health", ATTENTION: "attention", MARKETING: "marketing", BARCODES: "barcodes", LABEL_PRINT: "label_print", AI_STUDIO: "ai_studio", DISPLAY_CHECKS: "display_checks", HUB_SNEAKER_COUNT: "hub_sneaker_count", STOCK_HOLD: "stock_hold", DISPLAY_REGISTRATION: "display_registration", SHOPIFY_PUBLISH: "shopify_publish", ENGINE_POLICY: "engine_policy", MISSING_PRODUCTS: "missing_products", TOTAL_STOCK: "total_stock", SOCIAL: "social", CARD_RECON: "card_recon", CARD_SLIP: "card_slip", TV_AD: "tv_ad", STOCK_AUDIT: "stock_audit", PRICE_LABELS: "price_labels" };
 
 // Each role tile maps to a permission string. Tiles are hidden when the
 // signed-in user lacks the permission. Super-admin (isSuperAdmin — Junid or Jafer)
@@ -3543,6 +3543,13 @@ const RoleIcons = {
       <rect x="7" y="15" width="10" height="6" rx="1"/>
     </svg>
   ),
+  price_labels: (
+    // A swing tag with its string hole.
+    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 13.5 13.5 20a2 2 0 0 1-2.8 0L3 12.3V3h9.3L20 10.7a2 2 0 0 1 0 2.8z"/>
+      <circle cx="7.8" cy="7.8" r="1.4"/>
+    </svg>
+  ),
 };
 
 // Section header svg icons
@@ -3797,6 +3804,7 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       // the route below still resolves. Only the way in from the home screen is
       // gone. Restoring it is this one line.
       { key:"barcodes", icon:RoleIcons.barcodes, name:"Barcodes", desc:"Print product barcodes", onClick:()=>onSelect(ROLES.BARCODES) },
+      { key:"price_labels", icon:RoleIcons.price_labels, name:"Price Labels", desc:"Print name & price labels", onClick:()=>onSelect(ROLES.PRICE_LABELS) },
       // PRINT LABELS CARD REMOVED (Junid, 9 Dec 2026, S46): Display Registration
       // and Label Print were merged. The whole Print Labels screen (batch queue,
       // quantities, any product, printer choice) now opens from inside Display
@@ -5766,6 +5774,7 @@ const HubCleanup = lazyScreen(() => import("./components/stock/HubCleanup"), "Hu
 const SocialView = lazyScreen(() => import("./components/social/SocialView"), "SocialView");
 const MarketingView = lazyScreen(() => import("./components/stock/MarketingView"), "MarketingView");
 const BarcodeCatalog = lazyScreen(() => import("./components/stock/BarcodeCatalog"), "BarcodeCatalog");
+const PriceLabels = lazyScreen(() => import("./components/stock/PriceLabels"), "PriceLabels");
 
 // Missing-Prices category chips: All + the real top-levels (so a new category
 // appears automatically) + an Uncategorized catch-all. Keys match typeOf()
@@ -22651,6 +22660,7 @@ function AppInner() {
   // GATE 2 of 2 for Card Slip: the per-till scope on the person's own record.
   else if (role === ROLES.CARD_SLIP) view = hasSlipScope(permRecord) ? <CardSlipScreen onExit={() => setRole(null)} /> : null;
   else if (role === ROLES.BARCODES)  view = <BarcodeCatalog products={products} canMint={canMint} myShop={myShop} onExit={() => setRole(null)} />;
+  else if (role === ROLES.PRICE_LABELS) view = <PriceLabels onExit={() => setRole(null)} />;
   // ROLES.LABEL_PRINT has no route of its own any more (S46): Print Labels opens
   // inside Display Registration. A device that saved it as its last screen is
   // sent home (the effect above).
