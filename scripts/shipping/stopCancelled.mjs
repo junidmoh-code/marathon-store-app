@@ -61,9 +61,10 @@ export function refundCoversUnshipped(order, cases) {
 
 const UNSHIPPED = new Set(["new", "picking", "ready", "needs_attention", "awaiting_payment"]);
 /**
- * An order not shipped yet whose money has all gone back (a paid refund case, or Shopify shows it REFUNDED) leaves the
- * packing list: courierHold.refunded, which the till hides and which nothing packs or books. `full` = Set of order ids
- * Shopify shows as fully refunded. → the ids newly taken off.
+ * An order not shipped yet whose money has all gone back (a DONE refund case, or Shopify shows it REFUNDED) leaves the
+ * packing list: courierHold.refunded, which the till hides and which nothing packs or books. A payout only STARTED
+ * (EXECUTING) holds it with a card that stays on screen, so a payout that then fails never vanishes an order. `full` =
+ * Set of order ids Shopify shows as fully refunded. → the ids newly held.
  */
 export async function refundedAway({ db, get, cases, full = new Set(), now, log = () => {} }) {
   const by = new Map([...full].map((id) => [String(id), []]));
@@ -75,16 +76,18 @@ export async function refundedAway({ db, get, cases, full = new Set(), now, log 
     const status = await get(`${at}/status`);
     if (!UNSHIPPED.has(status) && !(status === "packed" && await get(`${at}/fulfilState`) === "pending" && !(await get(`${at}/shipping/waybill`)))) continue;
     if (await get(`${at}/courierHold/refunded`)) continue;
+    const gone = full.has(id) || mine.every((c) => c.state !== "EXECUTING");
+    if (!gone && await get(`${at}/courierHold`)) continue; // held already, waiting for the payout
     const order = await get(at);
     if (!order || !(full.has(id) || refundCoversUnshipped(order, mine))) continue;
     const r = await db.ref(at).transaction((o) => {
       if (o == null) return null;
-      if (o.courierHold) return { ...o, courierHold: { ...o.courierHold, refunded: true } };
-      return holdOrder(o, { note: "Refunded in full: nothing is sent.", now, refunded: true }) ?? undefined;
+      if (o.courierHold) return gone ? { ...o, courierHold: { ...o.courierHold, refunded: true } } : undefined;
+      return holdOrder(o, { note: gone ? "Refunded in full: nothing is sent." : "A refund payout for this order has been started.", now, refunded: gone }) ?? undefined;
     });
     if (!r.committed || !r.snapshot.val()) continue;
     done.push(id);
-    log(`  − #${order.orderNumber}: refunded in full, off the packing list`);
+    log(`  − #${order.orderNumber}: ${gone ? "refunded in full, off the packing list" : "refund payout started, held"}`);
   }
   return done;
 }
@@ -101,9 +104,9 @@ export function liveWaybills(order) {
  * Put an order on the queue. A refund stop (refund: true) is refreshed on every tick and pauses when nothing asks for it (refundStops);
  * a Shopify cancel replaces it and never changes. keep: what is queued stays as it is (Jamie's log could not be read).
  */
-export async function requestStop(db, path, id, why, at, { askedAt = null, tell = false, refund = false, keep = false } = {}) {
+export async function requestStop(db, path, id, why, at, { askedAt = null, tell = false, refund = false, keep = false, paid = false } = {}) {
   await db.ref(`${path}/${id}`).transaction((cur) => (cur && (!cur.refund || keep) ? cur : {
-    why, at: cur?.at ?? at, ...(askedAt ? { askedAt } : {}), ...(tell ? { tell } : {}), ...(refund ? { refund } : {}),
+    why, at: cur?.at ?? at, ...(askedAt ? { askedAt } : {}), ...(tell ? { tell } : {}), ...(refund ? { refund } : {}), ...(paid ? { paid } : {}),
     ...(cur?.tries ? { tries: cur.tries } : {}), ...(cur?.error ? { error: cur.error } : {}),
   }));
 }
@@ -122,7 +125,7 @@ export async function refundStops({ db, get, path, cases, now }) {
     if (order?.status !== "packed" || order.shipping?.stop || !liveWaybills(order).length || !refundCoversParcel(order, mine)) continue;
     if (!(Number(order.shipping.bookedAt) >= REFUND_RULE_FROM)) continue;
     wanted.add(id);
-    await requestStop(db, path, id, "everything in its parcel has been refunded", now, { askedAt: Math.max(...mine.map((c) => Number(c.askedAt) || 0)), refund: true, keep: !!cases.partial });
+    await requestStop(db, path, id, "everything in its parcel has been refunded", now, { askedAt: Math.max(...mine.map((c) => Number(c.askedAt) || 0)), refund: true, keep: !!cases.partial, paid: mine.every((c) => c.state !== "EXECUTING") });
   }
   // Queued on an earlier tick and not asked for now ("just send it", or the refund is being judged again): it waits, see
   // PAUSE_MS. Never when Jamie's records could not be read. Asked for again: requestStop writes it without the pause.
@@ -160,12 +163,15 @@ async function workOne({ db, get, client, send, now, log, cancel }, id, entry, f
   if (!order || order.status !== "packed") return true; // not packed: the cancel itself released it, and nothing was booked
   const done = async (stop) => {
     await db.ref(`${at}/shipping/stop`).set({ at: now, why: entry.why, ...stop });
+    // Off the packing list only once nothing can leave: paid back AND no live waybill (cancelled, or never booked). A
+    // parcel whose waybill is still live, or with the courier, keeps its card on the till.
+    if (entry.refund && entry.paid && ["cancelled", "held"].includes(stop.state)) await db.ref(`${at}/courierHold/refunded`).set(true);
     if (!stop.mail) return true;
     await send(mailFor(order, { why: entry.why, ...stop })); // a failed email throws: sent on the next tick, from the record
     await db.ref(`${at}/shipping/stop/mailedAt`).set(now);
     return true;
   };
-  const hold = () => db.ref(at).transaction((o) => (o == null ? null : holdOrder(o, { note: `Cancelled: ${entry.why}. Do not hand to the courier.`, now, refunded: entry.refund === true }) ?? undefined));
+  const hold = () => db.ref(at).transaction((o) => (o == null ? null : holdOrder(o, { note: `Cancelled: ${entry.why}. Do not hand to the courier.`, now }) ?? undefined));
   const old = order.shipping?.stop;
   if (old) {
     if (old.mail && !old.mailedAt) { await send(mailFor(order, old)); await db.ref(`${at}/shipping/stop/mailedAt`).set(now); }

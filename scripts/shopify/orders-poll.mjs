@@ -114,7 +114,7 @@ async function refundCases() {
   const { DatabaseSync } = await import("node:sqlite");
   const db = new DatabaseSync(JIMMY_DB, { readOnly: true });
   try {
-    return db.prepare(`SELECT c.order_key orderKey, c.line_index lineIndex, c.amount_cents amountCents, COALESCE(c.quote_at, c.created_at) askedAt, c.dossier FROM jamie_refund_cases c
+    return db.prepare(`SELECT c.order_key orderKey, c.state, c.line_index lineIndex, c.amount_cents amountCents, COALESCE(c.quote_at, c.created_at) askedAt, c.dossier FROM jamie_refund_cases c
       JOIN jimmy_orders o ON o.order_key = c.order_key WHERE c.choice = 'refund' AND o.state <> 'delivered' AND c.state IN (${REFUND_PAID.map(() => "?").join(", ")})`)
       .all(...REFUND_PAID).map(({ dossier, ...c }) => {
         let s = null;

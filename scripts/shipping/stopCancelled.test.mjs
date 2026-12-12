@@ -178,9 +178,21 @@ describe("only a refund actually paid blocks (Junid, 12 Dec 2026)", () => {
   it("a shipped order is left alone", async () => {
     expect((await go(two({ status: "packed", fulfilState: "done" }), { cases: [all] })).off).toEqual([]);
   });
-  it("a refund stop's hold on a packed parcel says it is refunded; a Shopify cancel's does not", async () => {
-    expect((await run({ entry: { why: "x", at: NOW, refund: true } })).order.courierHold.refunded).toBe(true);
+  it("a packed parcel leaves the list only once its waybill is cancelled; with a live one its card stays", async () => {
+    const e = { why: "x", at: NOW, refund: true, paid: true };
+    expect((await run({ entry: e })).order.courierHold.refunded).toBe(true);
+    expect((await run({ entry: e, seen: inTransit })).order.courierHold.refunded).toBeUndefined();
+    const failed = await run({ entry: e, cancelFails: true });
+    for (let i = 1; i < MAX_TRIES; i++) await failed.tick();
+    expect(failed.db.root.online_orders[1].courierHold.refunded).toBeUndefined();
+    expect((await run({ entry: { ...e, paid: false } })).order.courierHold.refunded).toBeUndefined();
     expect((await run()).order.courierHold.refunded).toBeUndefined();
+  });
+  it("a payout only started holds an unshipped order where it can be seen, and hides it once DONE", async () => {
+    const started = await go(two(), { cases: [{ ...all, state: "EXECUTING" }] });
+    expect(started.order.courierHold).toMatchObject({ note: "A refund payout for this order has been started." });
+    expect(started.order.courierHold.refunded).toBeUndefined();
+    expect((await go(started.order, { cases: [{ ...all, state: "DONE" }] })).order.courierHold.refunded).toBe(true);
   });
 });
 
