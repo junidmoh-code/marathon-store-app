@@ -70,7 +70,7 @@ export function sectionMarkerUnits(slots, stores) {
 
 /**
  * Sent division displays nobody has registered yet. An entry stops counting
- * the moment ANY shop of its division holds a live slot for that product (the
+ * the moment ANY shop of its division holds a live slot for that product AT THAT SIZE (the
  * wall walk registered it, so the slot is now the marker's source), and after
  * DISPLAY_SENT_MAX_AGE_MS.
  */
@@ -82,7 +82,9 @@ export function divisionSentUnits(sentNode, { division, slots, divisionStores, n
     if (!e || typeof e.sizeKey !== "string" || !e.sizeKey || e.sizeKey === "_") continue;
     const t = Date.parse(e.at);
     if (!Number.isFinite(t) || (Number.isFinite(nowMs) && nowMs - t > DISPLAY_SENT_MAX_AGE_MS)) continue;
-    if ((divisionStores || []).some((s) => slotIsLive(slots?.[s]?.[pid]))) continue;
+    // Registered at THIS size by a shop of the division: the slot now marks it.
+    // A wall holding the product at another size does not cancel this pair.
+    if ((divisionStores || []).some((s) => { const sl = slots?.[s]?.[pid]; return slotIsLive(sl) && sl.sizeKey === e.sizeKey; })) continue;
     bump(out, keyOf(pid, e.sizeKey), null);
   }
   return out;

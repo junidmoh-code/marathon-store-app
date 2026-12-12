@@ -56,7 +56,8 @@ for (const o of sends.values()) {
   const stores = DIVISION_STORES[div] || [];
   const at = o.displayRefilledAt;
   if (!at || now - Date.parse(at) > MAX_AGE_MS) { report.push(["skip-old", o.id, o.productName, at]); continue; }
-  if (stores.some((s) => live(slots?.[s]?.[o.productId]))) { report.push(["registered", o.id, o.productName]); continue; }
+  const sk = sizeKey(o.displayRefillSize);
+  if (stores.some((s) => live(slots?.[s]?.[o.productId]) && slots[s][o.productId].sizeKey === sk)) { report.push(["registered", o.id, o.productName]); continue; }
   if (!SAFE.test(o.productId)) continue;
   const path = `settings/displaySent/division_${div}/${o.productId}`;
   const existing = await get(path);
@@ -68,5 +69,13 @@ for (const o of sends.values()) {
 }
 for (const r of report) console.log(r.join(" · "));
 console.log(`${Object.keys(writes).length} entr${Object.keys(writes).length === 1 ? "y" : "ies"} ${APPLY ? "written" : "would be written (dry run)"}`);
-if (APPLY && Object.keys(writes).length) await db.ref().update(writes);
+// One transaction per path: a live Send (newer `at`) or an Undo landing while
+// this runs always wins over the backfill. (CodeRabbit, PR #1193.)
+if (APPLY) {
+  for (const [path, entry] of Object.entries(writes)) {
+    // eslint-disable-next-line no-await-in-loop
+    const r = await db.ref(path).transaction((cur) => (cur && String(cur.at) >= String(entry.at) ? undefined : entry));
+    console.log(r.committed ? "written" : "kept newer", path);
+  }
+}
 process.exit(0);

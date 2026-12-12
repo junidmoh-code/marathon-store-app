@@ -10827,7 +10827,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
     () => divisionSentUnits(displaySentState.value, {
       division: mySection, slots: displaySlotsLive, divisionStores: mySectionStores, nowMs: serverNowMs(),
     }),
-    [displaySentState.value, mySection, displaySlotsLive, mySectionStores]);
+    // promiseTick: the screen's periodic tick, so a sent marker past its two
+    // weeks drops while the screen stays open (CodeRabbit).
+    [displaySentState.value, mySection, displaySlotsLive, mySectionStores, promiseTick]);
   // ── AND THE REPAIR IS PERSISTED, because the projection alone cannot hold ──
   // Two reasons a derived-only fix un-fixes itself, both found in review:
   //   • /orders IS EPHEMERAL — ids recycle daily. When the order that proves
@@ -11476,10 +11478,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // The hub serving this shop holds exactly ONE of this size and this shop's
   // registered display IS this size: that one unit is the pair on the wall.
   // Same pop-up as the 14-day rule, new trigger (real stock, not the timer),
-  // and the order can only go as a DISPLAY PARTNER request: at Hub 1 the
-  // existing display-pair pull line (warehouse "take it off the display"), at
-  // any other serving hub the classic Display Partner line — the same line
-  // the Request Display Partner button makes. Never a plain size order.
+  // and the order can only go as a DISPLAY PARTNER request: the
+  // classic Display Partner line — the same line the Request Display Partner
+  // button makes — at every hub. Never a plain size order.
   // Sizes with more than one unit are untouched (marker informational only).
   const lastPairFor = (p, s) => {
     if (!p || !s || !onSection2Hubs || !effectiveShop || !displayLaneReady) return null;
@@ -11505,9 +11506,12 @@ export function AssistantView({ products, onExit, orders = [] }) {
     const pr = displaySellPrompt;
     setDisplaySellPrompt(null);
     if (!pr) return;
-    // A last pair served by a hub other than Hub 1 cannot ride the pull lane
-    // (Hub 1 only, by construction): it goes as a Display Partner request.
-    const line = pr.lastPair && pr.hub !== DISPLAY_PAIR_HUB
+    // A LAST PAIR goes as the classic Display Partner line — byte-for-byte the
+    // line the Request Display Partner button makes — at every hub. Not the
+    // pull line: a pull schedules its display refill at READY, while a partner
+    // order raises the replacement only when the till actually sells the
+    // display (the 9 Dec rule, awaitsDisplaySale). CodeRabbit, PR #1193.
+    const line = pr.lastPair
       ? { product: pr.product, size: pr.size, requestDisplay: false, requestDisplayPartner: true }
       : displayPullLine(pr.product, pr.size, pr.store);
     setCart(c => c.some(l => l.requestDisplayPartner === true && l.product?.id === pr.product.id && l.size === pr.size)

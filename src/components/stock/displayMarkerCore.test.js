@@ -33,6 +33,9 @@ describe("S70 marker sources", () => {
     expect(divisionSentUnits(sent, { division: 2, slots: {}, divisionStores: stores, nowMs: NOW })["p9::6"].units).toBe(1);
     const registered = { trophy: { p9: slot("6", "hub2") } };
     expect(divisionSentUnits(sent, { division: 2, slots: registered, divisionStores: stores, nowMs: NOW })).toEqual({});
+    // a wall holding the product at ANOTHER size does not cancel the sent pair
+    const otherSize = { trophy: { p9: slot("5", "hub2") } };
+    expect(divisionSentUnits(sent, { division: 2, slots: otherSize, divisionStores: stores, nowMs: NOW })["p9::6"].units).toBe(1);
     // another division's entry is not this side's
     expect(divisionSentUnits(sent, { division: 1, slots: {}, divisionStores: ["concrete"], nowMs: NOW })).toEqual({});
   });

@@ -5,7 +5,7 @@
 // Marker-only and best-effort: a failed write costs a glyph, never the send.
 // The wall walk's "On the wall" registration supersedes it (the reader skips an
 // entry once a shop of the division holds a live slot for the product).
-import { ref, update, get } from "firebase/database";
+import { ref, update, runTransaction } from "firebase/database";
 import { database } from "../../firebase";
 import { stockSizeKey } from "../../utils/sizeKey";
 import { displaySentPath } from "./displayMarkerCore";
@@ -29,9 +29,11 @@ export async function recordDivisionSend({ division, ...rest }) {
 export async function clearDivisionSend({ division, productId, orderId = null }) {
   const path = displaySentPath(division, productId);
   if (!path) return { ok: false };
-  // Only the send this order made — a later send for the same product keeps its entry.
-  const cur = (await get(ref(database, path))).val();
-  if (!cur || (orderId != null && String(cur.orderId) !== String(orderId))) return { ok: true, skipped: true };
-  await update(ref(database), { [path]: null });
+  // Only the send this order made — a later send for the same product keeps
+  // its entry. One transaction, so a send landing mid-undo is never removed.
+  await runTransaction(ref(database, path), (cur) => {
+    if (!cur || (orderId != null && String(cur.orderId) !== String(orderId))) return undefined;
+    return null;
+  });
   return { ok: true };
 }
