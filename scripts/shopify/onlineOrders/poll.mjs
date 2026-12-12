@@ -67,7 +67,7 @@ import { normalizeNetwork, locationOf, SEED_REGISTRY } from "../../../src/utils/
 import { escalateOrder, ESCALATIONS_PATH, withdrawRequest } from "./escalate.mjs";
 import { fulfilParcel, partShipBlockers, partShipReason } from "./partialFulfil.mjs";
 import { createCourierClient } from "../../shipping/courier-client.mjs";
-import { refundStops, requestStop, workStops } from "../../shipping/stopCancelled.mjs";
+import { refundStops, refundedAway, requestStop, workStops } from "../../shipping/stopCancelled.mjs";
 import { costAlertMail, costAlertThreshold } from "../../shipping/costAlert.mjs";
 import { applySwapRequests, mailLineMoneyChanges } from "./swapRequests.mjs";
 import { applyOrderNowRequests, clearAttentionIfSettled } from "./orderNowRequests.mjs";
@@ -319,6 +319,10 @@ export async function runOrdersPoll(deps) {
     try { await releaseFulfilledElsewhere(ctx, id, null, { why: "marked rung by hand at a till (Settings)" }); }
     catch (e) { ctx.summary.errors.push(`${id}: ${String(e?.message || e)}`); log(`  ✗ ${id}: ${String(e?.message || e)}`); }
   }
+
+  // Money all gone back on an order not shipped yet: off the packing list, before anything is booked.
+  try { await takeOffRefunded(ctx); }
+  catch (e) { ctx.summary.errors.push(`refunded orders: ${String(e?.message || e)}`); log(`  ✗ refunded orders: ${String(e?.message || e)}`); }
 
   // ── 3. SHIP ────────────────────────────────────────────────────────────────
   if (graphql) {
@@ -612,6 +616,22 @@ async function stopParcel(ctx, id, order) {
   // With no waybill yet too: the hold then stops the booking that is still to come.
   if (IS_MARATHON && order && !order.shipping?.stop) await requestStop(ctx.db, STOPS_PATH, id, "cancelled on Shopify", ctx.now);
 }
+// Orders Shopify shows as refunded IN FULL (a recorded refund), looked at for 60 days.
+async function takeOffRefunded(ctx) {
+  const { db, get, now, log, graphql } = ctx;
+  if (!IS_MARATHON) return;
+  const cases = ctx.refundCases ? await ctx.refundCases() : [];
+  const full = new Set();
+  if (graphql) {
+    try {
+      const since = new Date(now - 60 * 86400e3).toISOString().slice(0, 10);
+      const d = await graphql("query($q:String!){orders(first:100,query:$q,sortKey:UPDATED_AT,reverse:true){nodes{legacyResourceId displayFinancialStatus}}}", { q: `financial_status:refunded updated_at:>${since}` });
+      for (const o of d?.orders?.nodes ?? []) if (o.displayFinancialStatus === "REFUNDED") full.add(String(o.legacyResourceId));
+    } catch (e) { log(`  ⚠ Shopify refunds not read: ${String(e?.message || e).slice(0, 160)}`); }
+  }
+  await refundedAway({ db, get, cases, full, now, log });
+}
+
 async function stopCancelledParcels(ctx) {
   const { db, get, now, log } = ctx;
   if (!IS_MARATHON || !ctx.sendStop) return; // Marathon only; on a dry run, or a machine that can't email, nothing is cancelled at the courier

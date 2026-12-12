@@ -5,10 +5,10 @@ export const isHeld = (o) => !!o?.courierHold;
 const CLOSED = new Set(["cancelled", "closed"]);
 
 /** → the held order | null (nothing to change). Pure. */
-export function holdOrder(o, { note = "", now }) {
+export function holdOrder(o, { note = "", now, refunded = false }) {
   if (!o || isHeld(o) || CLOSED.has(o.status)) return null;
   const packed = o.status === "packed";
-  return { ...o, courierHold: { at: now, ...(note ? { note } : {}), ...(packed && o.fulfilState ? { before: o.fulfilState } : {}), ...(packed && o.shipping?.waybill ? { waybill: o.shipping.waybill } : {}) }, ...(packed ? { fulfilState: COURIER_HOLD } : {}) };
+  return { ...o, courierHold: { at: now, ...(note ? { note } : {}), ...(refunded ? { refunded: true } : {}), ...(packed && o.fulfilState ? { before: o.fulfilState } : {}), ...(packed && o.shipping?.waybill ? { waybill: o.shipping.waybill } : {}) }, ...(packed ? { fulfilState: COURIER_HOLD } : {}) };
 }
 
 /** The hold lifted, the courier step as it was before. → the order | null. Pure. */

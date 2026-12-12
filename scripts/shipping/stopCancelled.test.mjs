@@ -1,6 +1,6 @@
 // A cancelled order's waybill is cancelled at once (#2275, 4 Dec 2026) — fakes only, never the network.
 import { describe, it, expect } from "vitest";
-import { liveWaybills, parcelLines, refundCoversParcel, refundStops, requestStop, waybillState, wholeCancels, workStops, LOST_MS, MAX_TRIES, PAUSE_MS, REFUND_RULE_FROM } from "./stopCancelled.mjs";
+import { liveWaybills, parcelLines, refundCoversParcel, refundStops, requestStop, waybillState, workStops, refundedAway, refundCoversUnshipped, LOST_MS, MAX_TRIES, PAUSE_MS, REFUND_PAID, REFUND_RULE_FROM } from "./stopCancelled.mjs";
 import { fakeDb } from "./fakeDb.testutil.mjs";
 
 const PATH = "online_orders_meta/waybillStops";
@@ -108,35 +108,7 @@ describe("workStops", () => {
   });
 });
 
-describe("a whole-order cancel in the chat (wholeCancels)", () => {
-  const req = (item, choice = "refund") => ["requested", JSON.stringify({ choice, item })];
-  const whole = req("The whole order: both pairs of shoes and the NY cap blue");
-  const ALL = ["due", "R1380", true]; // the whole order was judged due once
-  const log = (...ev) => [...wholeCancels([ALL, ...ev].map(([event, detail, all = false], i) => ({ n: "2275", all, at: i, event, detail }))).entries()];
-  it("#2275: cancelled, its case replaced by item cases, asked again, a refund still due", () => {
-    expect(log(["superseded", "replaced by the line's own case"], whole, ["due", "R600"])).toEqual([["2275", 2]]);
-  });
-  it("never an order that is meant to ship", () => {
-    expect(log(whole)).toEqual([]); // #2473: asked, nothing judged due
-    expect(log(whole, ["due", "R180"], req("Nike cap black, send the rest", "credit"))).toEqual([]); // #2809: "just send the orders"
-    expect(log(whole, ["due", "R1"], ["superseded", "The newest decision wins"])).toEqual([]);
-    expect(log(whole, ["due", "R1"], ["declined", "not refunded"])).toEqual([]); // #2771
-    expect(log(whole, ["due", "R1"], ["none", "nothing owed"])).toEqual([]);
-    expect(log(req("The whole order except the cap"), ["due", "R1"])).toEqual([]);
-    expect(log(whole, ["due", "R1"], ["held", "alternatives are with the customer"])).toEqual([]);
-    expect(wholeCancels([{ n: "1", at: 1, event: whole[0], detail: whole[1] }, { n: "1", at: 2, event: "due", detail: "R180, one item" }]).size).toBe(0); // only an item was ever due
-    expect(log(req("Adidas Samba size 5"), ["due", "R600"])).toEqual([]);
-  });
-  it("stops the parcel from the customer's own request time, and Junid is told", async () => {
-    const db = fakeDb({ config: { shipping: { live: true } }, online_orders: { 1: ORDER() } }), mails = [];
-    const get = async (p) => (await db.ref(p).get()).val();
-    await refundStops({ db, get, path: PATH, now: NOW, cases: [{ orderKey: "1", lineIndex: 1, askedAt: NOW }, { orderKey: "1", wholeCancel: true, askedAt: 5 }] });
-    expect(db.root.online_orders_meta.waybillStops[1]).toMatchObject({ askedAt: 5, tell: true });
-    const client = { trackShipment: async () => ({ shipments: [uncollected] }), cancelShipment: async () => ({}) };
-    await workStops({ db, get, path: PATH, client, now: NOW, send: async (m) => mails.push(m), lock: async () => "t", unlock: async () => {} });
-    expect(db.root.online_orders[1].shipping.stop).toMatchObject({ state: "cancelled", mailedAt: NOW });
-    expect(mails).toHaveLength(1);
-  });
+describe("a queued refund stop", () => {
   it("no longer asked for while it waited: cancels nothing, keeps its hold, and Junid is told once after two hours", async () => {
     const held = ORDER({ fulfilState: "courier_hold", courierHold: { at: 1, before: "done", note: "Cancelled: x. Do not hand to the courier." } });
     const go = async (entry, { cases = [], order = held, now = NOW } = {}) => {
@@ -151,7 +123,7 @@ describe("a whole-order cancel in the chat (wholeCancels)", () => {
     expect(await go(e)).toEqual([0, 0, "courier_hold", true]);
     expect(await go({ ...e, pausedAt: NOW - PAUSE_MS })).toEqual([0, 1, "courier_hold", false]);
     expect(await go({ ...e, pausedAt: NOW - PAUSE_MS }, { order: ORDER() })).toEqual([0, 0, "done", false]); // never held: ships as usual
-    expect(await go({ ...e, pausedAt: NOW - 1 }, { cases: [{ orderKey: "1", wholeCancel: true, askedAt: 5 }] })).toEqual([1, 1, "courier_hold", false]); // asked for again
+    expect(await go({ ...e, pausedAt: NOW - 1 }, { cases: [{ orderKey: "1", lineIndex: 0, askedAt: 5 }] })).toEqual([1, 0, "courier_hold", false]); // asked for again
     expect(await go(e, { cases: Object.assign([], { partial: true }) })).toEqual([1, 0, "courier_hold", false]); // Jamie's records not readable: worked as queued
     expect(await go({ why: "cancelled on Shopify", at: 1 })).toEqual([1, 0, "courier_hold", false]);
   });
@@ -166,8 +138,49 @@ describe("a whole-order cancel in the chat (wholeCancels)", () => {
     await requestStop(db, PATH, "1", "items", 4, { askedAt: 30, refund: true });
     expect(db.root.online_orders_meta.waybillStops[1]).toEqual({ why: "cancelled on Shopify", at: 1 });
   });
-  it("covers the whole parcel", () => {
-    expect(refundCoversParcel(ORDER({ packedLines: [true, true] }), [{ orderKey: "1", wholeCancel: true }])).toBe(true);
+});
+
+describe("only a refund actually paid blocks (Junid, 12 Dec 2026)", () => {
+  const two = (over = {}) => ({ orderNumber: 2487, status: "ready", lines: [{ source: { status: "handed" } }, { source: { status: "handed" } }], ...over });
+  const paid = (lineIndex) => ({ orderKey: "1", lineIndex, amountCents: 70000, itemsPaidCents: 140000 });
+  const all = { orderKey: "1", lineIndex: null, amountCents: 140000, itemsPaidCents: 140000 };
+  const go = async (order, { cases = [], full = new Set() } = {}) => {
+    const db = fakeDb({ online_orders: { 1: order } });
+    const off = await refundedAway({ db, get: async (p) => (await db.ref(p).get()).val(), cases, full, now: NOW });
+    return { off, order: db.root.online_orders[1] };
+  };
+  it("asked, approved or waiting cases are not paid states", () => {
+    expect(REFUND_PAID).toEqual(["EXECUTING", "DONE"]);
+  });
+  it("nothing paid and Shopify not refunded: nothing is touched", async () => {
+    expect((await go(two())).order.courierHold).toBeUndefined();
+  });
+  it("the whole unshipped order refunded (a paid case, every line, or Shopify REFUNDED): off the list", async () => {
+    for (const how of [{ cases: [all] }, { cases: [paid(0), paid(1)] }, { full: new Set(["1"]) }]) {
+      const r = await go(two(), how);
+      expect(r.off).toEqual(["1"]);
+      expect(r.order.courierHold).toMatchObject({ at: NOW, refunded: true });
+    }
+  });
+  it("one line refunded while the rest ships: the order stays", async () => {
+    expect((await go(two(), { cases: [paid(1)] })).off).toEqual([]);
+    expect(refundCoversUnshipped(two(), [paid(1)])).toBe(false);
+  });
+  it("an order held earlier on a request only is marked refunded once the money has gone", async () => {
+    const r = await go(two({ courierHold: { at: 1, note: "x" } }), { cases: [all] });
+    expect(r.order.courierHold).toEqual({ at: 1, note: "x", refunded: true });
+  });
+  it("lines given up in store credit are no refund", () => {
+    const credit = { source: { status: "resolved" }, resolution: { outcome: { kind: "store_credit" } } };
+    expect(refundCoversUnshipped(two({ lines: [credit, credit] }), [])).toBe(false);
+    expect(refundCoversUnshipped(two({ lines: [credit, { source: { status: "handed" } }] }), [paid(1)])).toBe(true);
+  });
+  it("a shipped order is left alone", async () => {
+    expect((await go(two({ status: "packed", fulfilState: "done" }), { cases: [all] })).off).toEqual([]);
+  });
+  it("a refund stop's hold on a packed parcel says it is refunded; a Shopify cancel's does not", async () => {
+    expect((await run({ entry: { why: "x", at: NOW, refund: true } })).order.courierHold.refunded).toBe(true);
+    expect((await run()).order.courierHold.refunded).toBeUndefined();
   });
 });
 
