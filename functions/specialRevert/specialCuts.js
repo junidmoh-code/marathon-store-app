@@ -56,8 +56,9 @@ async function handleBatch(db, batchId, rec, { nowMs = Date.now(), registry = nu
         out = r;
         return r.changed ? r.value : (cur === undefined ? null : cur);
       }, undefined, false);
-      if (!(out && out.changed)) return;
-      done.push(pid);
+      if (out && out.changed) done.push(pid);
+      // Reconcile from the COMMITTED record, not from "changed this time" (architect review): a retry whose
+      // tracking write is a replay must still reconcile. handleCutSpecial's claim stops a second revert.
       // a cut of this batch now tracked → was the delivery quicker than us?
       const now = tx && tx.snapshot ? tx.snapshot.val() : out.value;
       const starts = PRICE_FIELDS.map((f) => now && now[f] && now[f].batchId === batchId ? Number(now[f].setAtMs) : NaN).filter(Number.isFinite);
