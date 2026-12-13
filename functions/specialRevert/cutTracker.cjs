@@ -56,8 +56,9 @@ function nextCuts({ pid, cur, line, action, atMs, batchId }) {
     // the tracked state and changes nothing.
     const lastAt = c ? Number(c.lastAtMs ?? c.setAtMs) : NaN;
     if (c && Number.isFinite(atMs) && Number.isFinite(lastAt) && atMs <= lastAt) {
+      // same test as a first cut (CodeRabbit #1196): a fresh-product fix or a small change never extends it
       if (CUT_ACTIONS.has(action) && from !== null && to !== null && to < from && to === num(c.original)
-          && atMs < Number(c.setAtMs)) {
+          && atMs < Number(c.setAtMs) && !fresh && to <= from * (1 - MIN_CUT)) {
         next[f] = { ...c, original: from, setAtMs: atMs };
         changed = true;
       }

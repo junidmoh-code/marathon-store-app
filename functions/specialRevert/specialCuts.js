@@ -66,10 +66,15 @@ async function handleBatch(db, batchId, rec, { nowMs = Date.now(), registry = nu
       // Reconcile errors are logged, never retried (architect review): only the tracking write is retried.
       try {
         const reg = registry || await loadNetwork(db);
+        // Every receipt in the window, in order (CodeRabbit #1196): a receipt may put back only the field cut
+        // before it, and a later one the other field. Each field-set is claimed once, so this never reverts twice.
+        let any = false;
         for (const [mvId, m] of await receiptsSince(db, pid, Math.min(...starts), nowMs, reg)) {
           const r = await handleCutSpecial(db, mvId, m, { nowMs });
-          if (r.reverted || r.skip === "already_ended") { reconciled.push(pid); break; }
+          if (r.reverted) any = true;
+          if (r.skip === "not_on_special") break; // nothing tracked any more
         }
+        if (any) reconciled.push(pid);
       } catch (e) {
         console.error(`specialCutOnPriceBatch ${batchId} ${pid}: reconcile failed: ${String(e?.message || e)}`);
       }
