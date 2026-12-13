@@ -13,7 +13,15 @@
 // attachMedia polls the read-back until every file is READY (or fails loudly
 // on FAILED) — "created" alone does not prove the image landed.
 import { createHash } from "node:crypto";
-import { studioPhotoOf } from "../../src/utils/aiPhoto.js";
+import { studioPhotoOf, isAiPhotoUrl } from "../../src/utils/aiPhoto.js";
+
+/** The record's hero for a listing that does not take the studio photo: the original behind an approved
+ *  generated main (S33-PHOTOMAIN), else photoUrl. Pure. */
+export function listingHeroOf(product) {
+  const u = product?.photoUrl;
+  if (isAiPhotoUrl(u) && typeof product?.photoUrlOriginal === "string" && product.photoUrlOriginal && !isAiPhotoUrl(product.photoUrlOriginal)) return product.photoUrlOriginal;
+  return u;
+}
 
 // → [{ originalSource, alt, mediaContentType: "IMAGE" }] — the publishing set
 // in its reviewed order when given, else hero first then gallery angles,
@@ -32,7 +40,9 @@ export function buildMediaPlan(product, cleanTitle, publishPhotos = null, { stud
     // Marathon only: a Concrete listing never takes Marathon's studio photo (studio: false).
     push(studioPhotoOf(product));
   } else {
-    push(product?.photoUrl);
+    // An APPROVED generated photo is the app's main photo since S33-PHOTOMAIN (8 Dec), the original kept in
+    // photoUrlOriginal: a listing without the studio photo (Concrete) still leads with the original.
+    push(listingHeroOf(product));
     for (const u of Array.isArray(product?.gallery) ? product.gallery : []) push(u);
   }
   if (urls.length === 0) {

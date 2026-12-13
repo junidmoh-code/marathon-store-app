@@ -19,3 +19,20 @@ describe("buildMediaPlan and the studio photo", () => {
     expect(JSON.stringify(buildMediaPlan({ photoUrl: STAFF }, "Shoe"))).toContain("photo.jpg");
   });
 });
+
+// S33-PHOTOMAIN (8 Dec 2026): an approved generated photo is the app's main photo; a listing that does not take
+// the studio photo (Concrete) still leads with the original, and Marathon still shows the generated photo alone.
+import { listingHeroOf as heroS33, buildMediaPlan as planS33 } from "./media.mjs";
+describe("S33-PHOTOMAIN listing hero", () => {
+  const B = "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/";
+  const orig = `${B}products%2Fp1%2Fphoto.jpg?alt=media`;
+  const gen = `${B}products%2Fp1%2Fblack_friday%2Fgen_1.jpg?alt=media`;
+  const p = { photoUrl: gen, photoUrlOriginal: orig, gallery: [orig], studioPhotoUrl: gen };
+  it("Concrete leads with the original, once", () => {
+    expect(heroS33(p)).toBe(orig);
+    expect(planS33(p, "T", null, { studio: false }).map((m) => m.originalSource)).toEqual([orig]);
+  });
+  it("Marathon shows the generated photo alone", () => {
+    expect(planS33(p, "T", null, { studio: true }).map((m) => m.originalSource)).toEqual([gen]);
+  });
+});
