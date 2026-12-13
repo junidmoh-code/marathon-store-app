@@ -183,8 +183,9 @@ async function productsFor(db, order) {
 
 /** The locker record's own map point, when it carries one: { lat, lng } | null. Pure. */
 function lockerPoint(l) {
-  const lat = Number(l?.lat), lng = Number(l?.lng);
-  return l?.lat != null && l?.lng != null && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+  const num = (v) => (typeof v === "number" || (typeof v === "string" && v.trim() !== "") ? Number(v) : NaN);
+  const lat = num(l?.lat), lng = num(l?.lng);
+  return Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0) ? { lat, lng } : null;
 }
 
 // SAME LOCKER BACK (Junid, 5 Dec 2026, STANDING RULE: "replacements and exchanges go to the same locker the customer
