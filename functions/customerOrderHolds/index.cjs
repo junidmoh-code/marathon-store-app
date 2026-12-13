@@ -42,7 +42,7 @@ async function syncOrderHold(db, orderId, { nowMs = Date.now() } = {}) {
       ? await val(db, `${L.HOLDS_PATH}/${prevIndex.pid}/${prevIndex.sizeKey}/${prevIndex.holdKey}`) : null;
     const plan = L.planHold({ orderId, order, hold, prevIndex, prevRow, nowMs });
     if (!plan.changed) return { changed: false, hold };
-    await db.ref().update(plan.updates);
+    await applyPlan(db, orderId, plan.updates);
     // No Shopify dirty mark (S76-RESERVE-SHIP, Junid 13 Dec): the website listing quantity does not read these holds,
     // so it stays exactly as it was. The website ROUTER reads them (a held unit is never picked for a website order).
     // Settle a race with a second write to the same order: if the order moved while this pass worked, look once more.
@@ -50,6 +50,30 @@ async function syncOrderHold(db, orderId, { nowMs = Date.now() } = {}) {
     if (L.holdFingerprint(again) === L.holdFingerprint(order)) return { changed: true, hold };
   }
   return { changed: true, settled: false };
+}
+
+/**
+ * Apply a plan so that two overlapping syncs of one order can never strand a row the index no longer names
+ * (CodeRabbit, #1203): 1) write the new row, 2) swap the index entry in a transaction and learn what it named
+ * before, 3) delete that earlier row unless it is the one just written. Whoever replaces an index entry deletes
+ * the row it named, and that row was always written before its index entry, so every row ends up indexed or gone.
+ */
+async function applyPlan(db, orderId, updates) {
+  const idxPath = `${L.INDEX_PATH}/${orderId}`;
+  const rows = {};
+  let newRowPath = null;
+  for (const [k, v] of Object.entries(updates)) {
+    if (k.startsWith(`${L.HOLDS_PATH}/`) && v != null) { rows[k] = v; newRowPath = k; }
+  }
+  if (Object.keys(rows).length) await db.ref().update(rows);
+  const nextIdx = Object.prototype.hasOwnProperty.call(updates, idxPath) ? updates[idxPath] : null;
+  let prior = null;
+  await db.ref(idxPath).transaction((cur) => { prior = cur; return nextIdx; });
+  const stale = new Set();
+  for (const [k, v] of Object.entries(updates)) if (k.startsWith(`${L.HOLDS_PATH}/`) && v == null) stale.add(k);
+  if (prior && typeof prior === "object" && prior.pid && prior.sizeKey && prior.holdKey) stale.add(`${L.HOLDS_PATH}/${prior.pid}/${prior.sizeKey}/${prior.holdKey}`);
+  stale.delete(newRowPath);
+  if (stale.size) await db.ref().update(Object.fromEntries([...stale].map((k) => [k, null])));
 }
 
 async function run(orderId, why, { rethrow = false } = {}) {
@@ -82,4 +106,5 @@ exports.customerOrderHoldSweep = onSchedule({ schedule: "*/15 * * * *", timeZone
   for (const orderId of Object.keys(index)) await run(orderId, "sweep");
 });
 
-exports._syncOrderHold = syncOrderHold; // tests and the backfill script
+exports._syncOrderHold = syncOrderHold;
+exports._applyPlan = applyPlan; // tests and the backfill script

@@ -235,6 +235,9 @@ on; retried by Functions if a pass fails, so an order's first hold is never lost
 re-reads the order and writes row and index in one multi-path update. It does NOT mark the product for a Shopify push:
 the website listing quantity does not read these holds (Junid, 13 Dec 2026: no change to website quantities).
 Switch: `/config/onlineOrders/customerHoldsOff = true` stops new holds and releases open ones on their next pass.
+Clearing the switch does NOT bring the released holds back on its own (the sweep only walks the index): run
+`node scripts/audit/customer-order-holds-backfill.mjs --apply` right after clearing it, or each open order is held again
+only when it is next written.
 
 Deploy, by name only (marathon-club functions are shared with marathon-pos-app):
 `firebase deploy --only functions:customerOrderHold,functions:customerOrderHoldSweep`.

@@ -171,3 +171,24 @@ test("customer orders with a store prefix still hold (P001 Pine, C001 Concrete)"
   assert.equal(L.orderIdHoldable("C014"), true);
   assert.equal(L.orderIdHoldable("RP001-1"), false);
 });
+
+test("two overlapping syncs of one order never strand an unindexed row (CodeRabbit, #1203)", async () => {
+  const db = world();
+  // A syncs the order as it was (dunk); before A swaps the index, the order changes to another size and B syncs it.
+  const before = JSON.parse(JSON.stringify(readAt(db.state.root, "orders/042")));
+  await sync(db, "042", deps());
+  const firstIdx = idx(db);
+  await db.ref("orders/042").update({ size: "10" });
+  await sync(db, "042", deps());
+  const secondIdx = idx(db);
+  assert.notDeepEqual(secondIdx, firstIdx);
+  // Replay A's stale plan on top (its prevIndex was null): the row it writes must be deleted again, not stranded.
+  const { _applyPlan } = require("../customerOrderHolds/index.cjs");
+  const stalePlan = L.planHold({ orderId: "042", order: before, hold: L.holdFor("042", before, { isStockLocation: () => true }), prevIndex: null, nowMs: 1 });
+  await _applyPlan(db, "042", stalePlan.updates);
+  // B's plan then runs again (its order still says size 10) and settles it.
+  await sync(db, "042", deps());
+  const cells = readAt(db.state.root, "customer_order_holds/dunk") || {};
+  const rows = Object.values(cells).flatMap((c) => Object.keys(c));
+  assert.equal(rows.length, 1, `one row only, got ${JSON.stringify(cells)}`);
+});
