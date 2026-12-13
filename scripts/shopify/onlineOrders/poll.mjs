@@ -465,8 +465,6 @@ async function resolveVariant(ctx, variantGid, productGid, variantTitle) {
 // POS "Order it now": a person who has the item in their hand is newer
 // evidence than a rejection made BEFORE they said so, so holds stamped up to
 // that moment are not applied. A rejection made after it still is.
-/** One hold cell: the website rows as they are, the store customer-order rows under a "store:" prefix. PURE. */
-
 async function availabilityFor(ctx, orderId, resolvedList, ownOther = {}, { trustBefore = null } = {}) {
   const out = {};
   const rules = await readPickableRules(ctx.get, ctx.now);
