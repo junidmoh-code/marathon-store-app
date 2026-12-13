@@ -958,10 +958,12 @@ export default function BlackFridayScreen({ api, onExit }) {
   // BACK AFTER A LONG TIME AWAY (13 Dec 2026): the held order is hours old — 63 New Arrivals sat behind the
   // "N new" bar and the tab looked like 4. Away QUIET_AFTER_HIDDEN_MS or more: the read made on coming back
   // (and only that one) takes the newest order, as on opening the card — while he is still at the top with
-  // nothing ticked, approved or changed on screen. Otherwise nothing moves (the bar), and Undo stays.
+  // nothing ticked, tapped, approved or changed on screen. Otherwise nothing moves (the bar), and Undo stays.
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
-  const mayRetake = () => !selectedRef.current.size && !settledRef.current.size && !touched.current.size && !(typeof window !== "undefined" && (window.scrollY || 0) >= 50);
+  const tapRef = useRef(false); // a tap still on its way to the server (its row is not settled yet)
+  tapRef.current = busy || pending.size > 0;
+  const mayRetake = () => !tapRef.current && !selectedRef.current.size && !settledRef.current.size && !touched.current.size && !(typeof window !== "undefined" && (window.scrollY || 0) >= 50);
   // (the data first, then the order let go: the other way round, a render in between would freeze the old rows again)
   const swapIn = (d, wantRetake = false) => { const retake = wantRetake && mayRetake(); keepAnchor.current = retake ? null : visibleAnchor(); setMain(d); setError(null); if (retake) resync([tabRef.current, "under"]); };
   // The whole main view computed now (bfCampaignList, no view): after an action whose answer carries no row

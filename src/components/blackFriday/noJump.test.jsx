@@ -221,12 +221,12 @@ describe("the price is never held (Junid, 11 Dec 2026)", () => {
 
 // BACK AFTER A LONG TIME AWAY (13 Dec 2026): 13 new watches sat behind the "N new" bar on a screen left open since morning.
 describe("the card: coming back to it", () => {
-  async function awayFor(ms, { scrollY = 0, tick = false, approve = false } = {}) {
+  async function awayFor(ms, { scrollY = 0, tick = false, approve = false, waiting = false } = {}) {
     let onVis = null;
     let visibility = "visible";
     globalThis.document = { get visibilityState() { return visibility; }, addEventListener: (e, f) => { if (e === "visibilitychange") onVis = [...(onVis || []), f]; }, removeEventListener: () => {}, querySelector: () => null, querySelectorAll: () => [] };
     globalThis.window = { scrollY, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
-    const api = fakeApi();
+    const api = fakeApi(waiting ? { approve: vi.fn(() => new Promise(() => {})) } : {});
     // The real card reads the precomputed list (head + pages): a new time on it = a rebuilt list.
     let at = 1;
     api.head = vi.fn(async () => ({ at: at++, v: 4, pageSize: 25, counts: { newArrivals: 0, review: api.st.review.length, approved: 0, posted: 0 }, first: { newArrivals: [], review: api.st.review, approved: [], posted: [] }, totals: {}, rejected: [], styles: {}, meta: {} }));
@@ -237,6 +237,7 @@ describe("the card: coming back to it", () => {
       await act(async () => { byId(r, "row-p01").props.onClick(); });
     }
     if (approve) { await act(async () => { byId(r, "approve-p02").props.onClick(); }); await flush(); }
+    if (waiting) await act(async () => { byId(r, "approve-p02").props.onClick(); });
     api.st.review = [row("new1", 200), ...api.st.review];
     const now = vi.spyOn(Date, "now");
     const t0 = 1797000000000;
@@ -271,6 +272,11 @@ describe("the card: coming back to it", () => {
     const r = await awayFor(11 * 60 * 1000, { approve: true });
     expect(has(r, "settled-undo-p02")).toBe(true);
     expect(order(r)[0]).toBe("p00");
+  });
+  it("an Approve still waiting for its answer: nothing moves", async () => {
+    const r = await awayFor(11 * 60 * 1000, { waiting: true });
+    expect(order(r)[0]).toBe("p00");
+    expect(has(r, "new-bar")).toBe(true);
   });
   it("something ticked: nothing moves", async () => {
     const r = await awayFor(11 * 60 * 1000, { tick: true });
