@@ -12,7 +12,9 @@
 const { onValueCreated } = require("firebase-functions/v2/database");
 const admin = require("firebase-admin");
 const { isSupplierReceipt } = require("./supplierReceipt.cjs");
-const { buildAutoRevert, specialSetAtOf } = require("./revertCore.cjs");
+const { buildAutoRevert, specialSetAtOf, batchIdFor } = require("./revertCore.cjs");
+const { buildPriceBatch } = require("./priceBatch.generated.cjs");
+const { planCutRevert } = require("./cutTracker.cjs");
 const { loadNetwork } = require("../lib/network-load.cjs");
 const { locationOf } = require("../lib/network-registry.cjs");
 
@@ -24,10 +26,80 @@ const CLAIM_TTL_MS = 5 * 60 * 1000;
 const sameSpecial = (a, b) => !!a && !!b && a.startedAt === b.startedAt && (a.batchId ?? null) === (b.batchId ?? null)
   && a.price === b.price && (a.originalPrice ?? a.wasPrice) === (b.originalPrice ?? b.wasPrice);
 
+// S74 (13 Dec): a receipt ends BOTH kinds of special — the Specials card's
+// /specials entry (retail, below) and a special made as a plain price cut
+// (/special_cuts, stock + retail: cutTracker.cjs). The card's flow runs first;
+// the cut flow then re-reads the live prices, so the two never fight.
 async function handleMovement(db, movementId, m, { nowMs = Date.now(), registry = null } = {}) {
   if (!m || m.type !== "received") return { skip: "not_received" };
   const reg = registry || await loadNetwork(db);
   if (!isSupplierReceipt(m, (id) => locationOf(reg, id))) return { skip: "not_supplier_receipt" };
+  const card = await handleCardSpecial(db, movementId, m, { nowMs });
+  const cut = await handleCutSpecial(db, movementId, m, { nowMs });
+  if (card.reverted) return { ...card, cut, card };
+  if (cut.reverted) return { ...cut, cut, card };
+  return { skip: card.skip === "not_on_special" ? cut.skip : card.skip, card, cut };
+}
+
+async function handleCutSpecial(db, movementId, m, { nowMs = Date.now() } = {}) {
+  const pid = m.productId;
+  const cuts = (await db.ref(`special_cuts/${pid}`).once("value")).val();
+  if (!cuts) return { skip: "not_on_special" };
+  const skip = async (why) => {
+    await db.ref(`price_reverts/skipped_${movementId}_cut`).set({ kind: "skipped", source: "price_cut", pid, why, movementId, atMs: nowMs });
+    return { skip: why };
+  };
+  const readLive = () => Promise.all(["stockPrice", "retailPrice", "name"].map((f) => db.ref(`products/${pid}/${f}`).once("value").then((x) => x.val())))
+    .then(([stockPrice, retailPrice, name]) => ({ stockPrice, retailPrice, name }));
+  const receiptMs = Date.parse(m.ts || m.appliedAt || "");
+  const live = await readLive();
+  const plan = planCutRevert({ cuts, live, receiptMs });
+  if (plan.skip) {
+    // a tracked field that moved since its cut no longer counts: drop it so it never reverts later by surprise
+    // compare-and-set (architect review): only if the node is still exactly what we planned against
+    if (plan.skip === "price_changed_since_special") {
+      await db.ref(`special_cuts/${pid}`).transaction((cur) => (cur === null ? null : JSON.stringify(cur) === JSON.stringify(cuts) ? null : cur), undefined, false).catch(() => {});
+    }
+    return skip(plan.skip);
+  }
+  const claimRef = db.ref(`price_reverts/claims/${pid}_cut_${plan.setAtMs ?? "unset"}`);
+  const tx = await claimRef.transaction((cur) =>
+    (cur && !cur.done && nowMs - Number(cur.atMs) < CLAIM_TTL_MS) || (cur && cur.done) ? undefined : { movementId, atMs: nowMs });
+  if (!tx.committed) return { skip: "already_ended" };
+  const [nowCuts, nowLive] = await Promise.all([db.ref(`special_cuts/${pid}`).once("value").then((x) => x.val()), readLive()]);
+  const again = planCutRevert({ cuts: nowCuts, live: nowLive, receiptMs });
+  if (again.skip || JSON.stringify(again.to) !== JSON.stringify(plan.to) || JSON.stringify(again.from) !== JSON.stringify(plan.from)) {
+    await claimRef.remove().catch(() => {});
+    return skip("special_changed_during_revert");
+  }
+  const at = new Date(nowMs).toISOString();
+  const batchId = batchIdFor(nowMs, `${movementId}c`);
+  const where = m.to ? ` into ${m.to}` : "";
+  // bulk_change (not special_end): the Price History card can undo it like any batch.
+  const built = buildPriceBatch({
+    batchId, action: "bulk_change", at, atMs: nowMs, by: null, byEmail: null,
+    label: `Back to full price — new stock received${where}`,
+    lines: { [pid]: { name: live.name || "", from: plan.from, to: plan.to } },
+  });
+  const log = {
+    kind: "auto", source: "price_cut", pid, name: live.name || "", fields: plan.fields,
+    from: plan.from, to: plan.to, specialSetAtMs: plan.setAtMs, movementId,
+    receivedAt: m.ts || null, receivedAt_location: m.to || null, receivedQty: Number(m.qty) || null, receivedSize: m.size || null,
+    batchId, at, atMs: nowMs,
+  };
+  try {
+    // only the fields put back: a newer cut of the other field stays tracked (architect review)
+    const clear = Object.fromEntries(plan.fields.map((f) => [`special_cuts/${pid}/${f}`, null]));
+    await db.ref().update({ ...built.updates, ...clear, [`price_reverts/autocut_${movementId}`]: log,
+      [`price_reverts/claims/${pid}_cut_${plan.setAtMs ?? "unset"}/done`]: true });
+  } catch (e) {
+    await claimRef.remove().catch(() => {});
+    throw e;
+  }
+  return { reverted: true, pid, batchId, from: plan.from, to: plan.to };
+}
+
+async function handleCardSpecial(db, movementId, m, { nowMs = Date.now() } = {}) {
   const pid = m.productId;
 
   // One small read first: almost no receipt is for a product on special.
@@ -90,11 +162,12 @@ const specialRevertOnReceipt = onValueCreated(
   async (event) => {
     try {
       const r = await handleMovement(admin.database(), event.params.mvId, event.data.val());
-      if (r && r.reverted) console.log(`specialRevertOnReceipt: ${r.pid} R${r.from} → R${r.to} (${r.batchId})`);
+      if (r && r.card && r.card.reverted) console.log(`specialRevertOnReceipt: ${r.card.pid} R${r.card.from} → R${r.card.to} (${r.card.batchId})`);
+      if (r && r.cut && r.cut.reverted) console.log(`specialRevertOnReceipt (price cut): ${r.cut.pid} ${JSON.stringify(r.cut.from)} → ${JSON.stringify(r.cut.to)} (${r.cut.batchId})`);
     } catch (e) {
       console.error(`specialRevertOnReceipt ${event.params.mvId}: ${String(e?.message || e)}`);
     }
   }
 );
 
-module.exports = { specialRevertOnReceipt, handleMovement };
+module.exports = { specialRevertOnReceipt, handleMovement, handleCardSpecial, handleCutSpecial };
