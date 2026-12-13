@@ -82,9 +82,9 @@ async function run({ product, pid, central, division, hub }) {
   return { db, moved, start };
 }
 
-test("Marathon clothing, 100 units: Marathon PE, Concrete, Hub 2 at policy; rest stays at Central", async () => {
+test("Marathon clothing, 100 units: Marathon PE, Concrete, Hub 2 at its OWN policy (3 less Marathon PE's 2 = 1 a size, Junid 13 Dec); rest stays at Central", async () => {
   const { moved } = await run({ product: tee(), pid: "pmc", central: { S: 34, M: 33, L: 33 }, division: "marathon-pe" });
-  assert.deepEqual(moved, { "marathon-pe": 6, concrete: 6, hub2: 9 });
+  assert.deepEqual(moved, { "marathon-pe": 6, concrete: 6, hub2: 3 });
 });
 test("Trophy clothing, 3 units: Trophy and Pine only, capped by Central", async () => {
   const { moved } = await run({ product: tee({ brand: "Zara" }), pid: "ptc", central: { S: 1, M: 1, L: 1 }, division: "trophy" });

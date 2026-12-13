@@ -393,6 +393,23 @@ function intakeComplete(rec) {
  * left per key after the shop and Concrete steps.
  * → [{ key, size, qty, want, have, free }] with qty > 0 only.
  */
+// HUB 2'S OWN POLICY AT INTAKE (Junid, 13 Dec 2026 15:23). Hub 2's engine
+// targets were set when Marathon PE and Trophy were stocked only from Hub 2, so
+// they hold the shop's policy too (caps-beanies: Hub 2 10 = Marathon PE 5 +
+// Hub 2's own 5). At intake the shop has just had its own policy straight from
+// Central (step 1), so step 3 takes Hub 2's OWN part only: Hub 2's target less
+// the chosen shop's policy for that size, never below 0. The engine targets
+// themselves are untouched. `shopPolicy` = { key: { want } } (the shop's
+// policy, before anything it already holds is taken off).
+function hubOwnWants(wants, shopPolicy) {
+  const out = {};
+  for (const [key, w] of Object.entries(wants || {})) {
+    const own = Math.max(num(w.want) - Math.max(num(shopPolicy?.[key]?.want), 0), 0);
+    if (own > 0) out[key] = { ...w, want: own, target: num(w.want) };
+  }
+  return out;
+}
+
 function hubLegLines({ wants, hubRow, free, queued = new Set(), cap = 20 }) {
   const out = [];
   for (const [key, w] of Object.entries(wants || {})) {
@@ -400,7 +417,7 @@ function hubLegLines({ wants, hubRow, free, queued = new Set(), cap = 20 }) {
     const have = Math.max(num(hubRow?.[key]?.qty), 0);
     const f = Math.max(num(free?.[key]), 0);
     const qty = Math.max(Math.min(num(w.want) - have, f, cap), 0);
-    if (qty > 0) out.push({ key, size: w.size, qty, want: num(w.want), have, free: f });
+    if (qty > 0) out.push({ key, size: w.size, qty, want: num(w.want), have, free: f, ...(w.target != null ? { target: num(w.target) } : {}) });
   }
   return out.sort((a, b) => sizeRank(a.size) - sizeRank(b.size));
 }
@@ -412,7 +429,7 @@ function hubLegLines({ wants, hubRow, free, queued = new Set(), cap = 20 }) {
  * no route from Central, the engine is off for it, or it is paused.
  * → { hub, lines: [...] } | { hub, none }
  */
-async function planHubLeg({ db, pid, product, shop, central, plannedOut, config, network }) {
+async function planHubLeg({ db, pid, product, shop, central, plannedOut, config, network, shopPolicy = {} }) {
   const engine = require("./refill-engine.cjs");
   const networkRegistry = require("./network-registry.cjs");
   const { hubForShop } = require("./first-batch.cjs");
@@ -423,7 +440,7 @@ async function planHubLeg({ db, pid, product, shop, central, plannedOut, config,
   if (cfg.enabled !== true || (cfg.mode && engine.networkRouting(cfg, network).modeOf(hub) !== "live")) return { hub, none: "engine_off" };
   if (isLocationPaused(cfg, hub)) return { hub, none: "location_paused" };
   const hubRow = (await val(db, `stock/${hub}/${pid}`)) || {};
-  const wants = clothingWants({ engine, config: cfg, network, product, pid, loc: hub, centralRow: central || {}, targetRow: await val(db, `stock_targets/${hub}/${pid}`) });
+  const wants = hubOwnWants(clothingWants({ engine, config: cfg, network, product, pid, loc: hub, centralRow: central || {}, targetRow: await val(db, `stock_targets/${hub}/${pid}`) }), shopPolicy);
   const left = {};
   for (const [k, f] of Object.entries(freeAtCentral(central))) left[k] = Math.max(f - num(plannedOut?.[k]), 0);
   const cap = num(cfg.maxUnitsPerIntent) > 0 ? num(cfg.maxUnitsPerIntent) : 20;
@@ -577,7 +594,8 @@ async function planClothingRecord({ db, pid, product, shop, central, sneaker = f
   // a product the shops already stock; a new product holds nothing anywhere).
   // Each place's own explicit /stock_targets row reaches the plan (CodeRabbit, S68).
   const [shopRow, sideRow, tShop, tSide] = await Promise.all([val(db, `stock/${shop}/${pid}`), val(db, `stock/${side}/${pid}`), val(db, `stock_targets/${shop}/${pid}`), val(db, `stock_targets/${side}/${pid}`)]);
-  const wantsShop = lessOnHand(clothingWants({ engine, config, network, product, pid, loc: shop, centralRow: central, targetRow: tShop }), shopRow);
+  const shopPolicy = clothingWants({ engine, config, network, product, pid, loc: shop, centralRow: central, targetRow: tShop });
+  const wantsShop = lessOnHand(shopPolicy, shopRow);
   const wantsSide = lessOnHand(clothingWants({ engine, config, network, product, pid, loc: side, centralRow: central, targetRow: tSide }), sideRow);
   const altKey = sneaker ? `${ALTERNATE}/sneakerShops/${brandKeyOf(product?.brand) || "_none"}` : `${ALTERNATE}/clothing/${clothingPatternKey(product) || "_none"}`;
   let first = "a";
@@ -589,7 +607,7 @@ async function planClothingRecord({ db, pid, product, shop, central, sneaker = f
   let leg = { hub: null, none: "not_planned" };
   // S70: a sneaker's hub leg is staff's choice (Hub 1 / Hub 2) after the shop
   // steps, then Hub 3 — planned by chooseSneakerHub, never here.
-  if (!sneaker) try { leg = await planHubLeg({ db, pid, product, shop, central, plannedOut, config, network }); } catch (e) { console.warn("intake hub leg plan failed", pid, e?.message); }
+  if (!sneaker) try { leg = await planHubLeg({ db, pid, product, shop, central, plannedOut, config, network, shopPolicy }); } catch (e) { console.warn("intake hub leg plan failed", pid, e?.message); }
   const steps = {
     s1: { loc: shop, title: `Take to ${locName(shop)} now`, lines: linesMap(plan[shop]) },
     s2: { loc: side, title: `Take to ${locName(side)} now`, lines: linesMap(plan[side]) },
@@ -963,7 +981,12 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
       const engine = require("./refill-engine.cjs");
       const { loadNetwork } = require("./network-load.cjs");
       const [config, network] = await Promise.all([val(db, "config/refillEngine"), loadNetwork(db)]);
-      want = num(clothingWants({ engine, config, network, product, pid, loc, centralRow: central || {}, targetRow: await val(db, `stock_targets/${loc}/${pid}`) })[key]?.want);
+      const wants = clothingWants({ engine, config, network, product, pid, loc, centralRow: central || {}, targetRow: await val(db, `stock_targets/${loc}/${pid}`) });
+      // A clothing record's hub step (Hub 2) is held to Hub 2's OWN policy here
+      // too, so a pop-up planned before 13 Dec never sends the combined number.
+      const hubStep = clothing && rec.kind === "clothing" && !SHOP_LOCS.includes(loc) && CLOTHING_SHOPS.includes(rec.shop);
+      const shopPolicy = hubStep ? clothingWants({ engine, config, network, product, pid, loc: rec.shop, centralRow: central || {}, targetRow: await val(db, `stock_targets/${rec.shop}/${pid}`) }) : null;
+      want = num((hubStep ? hubOwnWants(wants, shopPolicy) : wants)[key]?.want);
     } else {
       const kids = isKidsSneaker(product);
       const pol = sneakerPolicies({ product, hub: rec.hub, kids, ...(await loadSneakerPolicy(db, kids)) });
@@ -1301,7 +1324,7 @@ async function refreshClothingPatterns({ db, nowMs }) {
 module.exports = {
   ROOT, INTAKE, PATTERNS, BLOCKED, ALTERNATE, MIN_PATTERN, FRESH_MS, FORCED_SNEAKER_HUB, STRAY_MAX, STRAY_OTHER_MIN,
   sizeKeyOf, brandKeyOf, isKidsSneaker, realSizes, isSneaker,
-  sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, stepsComplete, raiseShopBatch, finishIntake, hubLegLines, planHubLeg, restockIntake, lessOnHand, runLessOnHand, moveNow, intakeMovementId, MOVE_REASON,
+  sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, stepsComplete, raiseShopBatch, finishIntake, hubLegLines, hubOwnWants, planHubLeg, restockIntake, lessOnHand, runLessOnHand, moveNow, intakeMovementId, MOVE_REASON,
   clothingWantsForTest: (a) => clothingWants(a),
   decideIntake, confirmIntakeSize, IntakeError, writeHistory, closeIntake, loadSneakerPolicy, chooseClothingShop, chooseSneakerHub, planHubThenHub3, DIVISION_FLOW, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
   buildSneakerPatterns, manualSneakerSolves, qualifies, refreshSneakerPatterns, buildClothingPatterns, refreshClothingPatterns,
