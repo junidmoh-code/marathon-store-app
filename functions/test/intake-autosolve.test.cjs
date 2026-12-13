@@ -648,7 +648,8 @@ const OLD = NOW - 30 * 24 * 3600e3;
 test("S69 restock of an existing clothing product: same pop-up, round 1, own movement ids; what the shop holds counts", async () => {
   const p = tee({ createdBy: { uid: "u1", deviceId: "d1", at: OLD } });
   const db = clothingWorld({ products: { r1: p }, stock: { central: { r1: cells({ S: 4, M: 4, L: 4, XL: 4, XXL: 4 }) }, "marathon-pe": { r1: cells({ S: 2, M: 1 }) } },
-    settings: { autosolve: { divisionAsk: false, patterns: { clothing: { "boss__t-shirts": { shop: "marathon-pe", n: 155, of: 155 } } }, intake: { r1: { pid: "r1", kind: "clothing", status: "done", at: OLD + 1000 } } } } });
+    settings: { autosolve: { divisionAsk: false, patterns: { clothing: { "boss__t-shirts": { shop: "marathon-pe", n: 155, of: 155 } } }, intake: { r1: { pid: "r1", kind: "clothing", status: "done", at: OLD + 1000 } } } },
+    stock_movements: Object.fromEntries(["S", "M", "L", "XL", "XXL"].map((z) => [`rcv_${z}`, { type: "received", to: "central", productId: "r1", size: z, qty: 4, ts: new Date(NOW - 60e3).toISOString() }])) });
   const out = await ia.restockIntake({ db, uid: "u1", data: { pid: "r1", deviceId: "dev-123456" }, nowMs: NOW });
   assert.equal(out.round, 1);
   const rec = readAt(db.state.root, "settings/autosolve/intake/r1");
@@ -740,4 +741,70 @@ test("planHubLeg without a shop policy (the S69 repair script) still gives Hub 2
   const leg = await ia.planHubLeg({ db, pid: "hat4", product: hat(), shop: "marathon-pe", central: { _: { qty: 19 } }, plannedOut: {}, config: { ...engineCfg, mode: undefined }, network: null });
   if (leg.lines) assert.deepEqual(leg.lines.map((l) => [l.key, l.qty, l.want]), [["_", 5, 5]]);
   else assert.fail(`no lines: ${leg.none}`);
+});
+
+// ─── ONLY WHAT REALLY EXISTS (Junid, 13 Dec 2026 15:56) ──────────────────────
+const rcv = (pid, size, qty, atMs, extra = {}) => ({ type: "received", to: "central", productId: pid, size, qty, ts: new Date(atMs).toISOString(), ...extra });
+const oldHat = () => hat({ createdBy: { uid: "u1", deviceId: "d1", at: OLD } });
+const hatRestockWorld = (pid, { centralQty, movements }) => {
+  const db = hatWorld(pid, centralQty, { stock_movements: movements });
+  db.state.root.products[pid] = oldHat();
+  db.state.root.settings.autosolve.divisionAsk = false;
+  return db;
+};
+test("THE KHAKI HAT, REAL STOCK: Central shows 19 (4 old on paper + 15 received) → only the 15 are split: PE 5, Concrete 5, Hub 2 5; the 4 old stay at Central", async () => {
+  const db = hatRestockWorld("hk", { centralQty: 19, movements: { m1: rcv("hk", "_", 15, NOW - 2000), old: rcv("hk", "_", 15, NOW - 24 * 864e5) } });
+  const out = await ia.restockIntake({ db, uid: "u1", data: { pid: "hk" }, nowMs: NOW });
+  assert.equal(out.decided, "pending");
+  let rec = readAt(db.state.root, "settings/autosolve/intake/hk");
+  assert.deepEqual(rec.budget, { _: 15 }); assert.equal(rec.units, 15); assert.equal(rec.centralUnits, 19);
+  assert.equal(rec.steps.s1.lines._.qty, 5); assert.equal(rec.steps.s2.lines._.qty, 5); assert.equal(rec.steps.s3.lines._.qty, 5);
+  let t = NOW;
+  for (const step of ["s1", "s2", "s3"]) await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "hk", step, key: "_" }, nowMs: (t += 1000) });
+  assert.equal(held(db, "marathon-pe", "hk"), 5); assert.equal(held(db, "concrete", "hk"), 5); assert.equal(held(db, "hub2", "hk"), 5);
+  assert.equal(held(db, "central", "hk"), 4);
+  rec = readAt(db.state.root, "settings/autosolve/intake/hk");
+  assert.equal(rec.status, "done");
+});
+test("real stock: 12 received onto 4 old → PE 5, Concrete 5, Hub 2 only the 2 left of the 12 (never the old 4)", async () => {
+  const db = hatRestockWorld("hk2", { centralQty: 16, movements: { m1: rcv("hk2", "_", 12, NOW - 2000) } });
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "hk2" }, nowMs: NOW });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/hk2");
+  assert.equal(rec.steps.s3.lines._.qty, 2);
+});
+test("real stock: no receipt found → nothing is split, Central keeps everything", async () => {
+  const db = hatRestockWorld("hk3", { centralQty: 19, movements: { m1: rcv("hk3", "_", 15, NOW - 5 * 3600e3), x: rcv("other", "_", 15, NOW - 2000), t: { type: "transfer_out", from: "hub2", to: "central", productId: "hk3", size: "_", qty: 5, ts: new Date(NOW - 1000).toISOString() } } });
+  const out = await ia.restockIntake({ db, uid: "u1", data: { pid: "hk3" }, nowMs: NOW });
+  assert.equal(out.decided, "nothing");
+  assert.equal(readAt(db.state.root, "settings/autosolve/intake/hk3").status, "nothing");
+  assert.equal(held(db, "central", "hk3"), 19);
+});
+test("real stock: receipts already split by the previous record are not counted again", async () => {
+  const db = hatRestockWorld("hk4", { centralQty: 25, movements: { a: rcv("hk4", "_", 15, NOW - 3600e3), b: rcv("hk4", "_", 6, NOW - 1000) } });
+  (db.state.root.settings.autosolve.intake ||= {}).hk4 = { pid: "hk4", kind: "clothing", status: "done", at: NOW - 3500e3, doneAt: NOW - 3000e3 };
+  db.state.root.stock_movements.c = rcv("hk4", "_", 3, NOW - 3200e3);   // received while that record was still open: new
+  db.state.root.stock_movements.d = rcv("hk4", "_", 2, NOW + 30e3);     // a phone clock 30 s ahead
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "hk4" }, nowMs: NOW });
+  assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/hk4").budget, { _: 11 });
+});
+test("real stock at the tap: a stale plan asking more than is left of the budget moves only what is left", async () => {
+  const db = hatRestockWorld("hk5", { centralQty: 19, movements: { m1: rcv("hk5", "_", 15, NOW - 2000) } });
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "hk5" }, nowMs: NOW });
+  let t = NOW;
+  for (const step of ["s1", "s2"]) await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "hk5", step, key: "_" }, nowMs: (t += 1000) });
+  db.state.root.settings.autosolve.intake.hk5.steps.s3.lines._ = { size: "_", qty: 9, want: 10 };
+  db.state.root.config.refillEngine.categoryPolicy["caps-beanies"].hub2 = pol(20);   // even with a bigger policy
+  await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "hk5", step: "s3", key: "_" }, nowMs: (t += 1000) });
+  assert.equal(held(db, "hub2", "hk5"), 5); assert.equal(held(db, "central", "hk5"), 4);
+});
+test("a NEW product's budget is its opening stock at the Save", async () => {
+  const db = hatWorld("hn", 19);
+  await ia.decideIntake({ db, pid: "hn", product: hat(), nowMs: NOW });
+  assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/hn").budget, { _: 19 });
+});
+test("real stock: a 'nothing' record (receipt not yet landed) does not hide the receipt from the next restock", async () => {
+  const db = hatRestockWorld("hk6", { centralQty: 19, movements: { m1: rcv("hk6", "_", 15, NOW - 5000) } });
+  (db.state.root.settings.autosolve.intake ||= {}).hk6 = { pid: "hk6", kind: "clothing", status: "nothing", units: 0, at: NOW - 2000 };
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "hk6" }, nowMs: NOW });
+  assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/hk6").budget, { _: 15 });
 });
