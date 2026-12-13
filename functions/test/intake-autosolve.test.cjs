@@ -782,8 +782,10 @@ test("real stock: no receipt found → nothing is split, Central keeps everythin
 test("real stock: receipts already split by the previous record are not counted again", async () => {
   const db = hatRestockWorld("hk4", { centralQty: 25, movements: { a: rcv("hk4", "_", 15, NOW - 3600e3), b: rcv("hk4", "_", 6, NOW - 1000) } });
   (db.state.root.settings.autosolve.intake ||= {}).hk4 = { pid: "hk4", kind: "clothing", status: "done", at: NOW - 3500e3, doneAt: NOW - 3000e3 };
+  db.state.root.stock_movements.c = rcv("hk4", "_", 3, NOW - 3200e3);   // received while that record was still open: new
+  db.state.root.stock_movements.d = rcv("hk4", "_", 2, NOW + 30e3);     // a phone clock 30 s ahead
   await ia.restockIntake({ db, uid: "u1", data: { pid: "hk4" }, nowMs: NOW });
-  assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/hk4").budget, { _: 6 });
+  assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/hk4").budget, { _: 11 });
 });
 test("real stock at the tap: a stale plan asking more than is left of the budget moves only what is left", async () => {
   const db = hatRestockWorld("hk5", { centralQty: 19, movements: { m1: rcv("hk5", "_", 15, NOW - 2000) } });
@@ -799,4 +801,10 @@ test("a NEW product's budget is its opening stock at the Save", async () => {
   const db = hatWorld("hn", 19);
   await ia.decideIntake({ db, pid: "hn", product: hat(), nowMs: NOW });
   assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/hn").budget, { _: 19 });
+});
+test("real stock: a 'nothing' record (receipt not yet landed) does not hide the receipt from the next restock", async () => {
+  const db = hatRestockWorld("hk6", { centralQty: 19, movements: { m1: rcv("hk6", "_", 15, NOW - 5000) } });
+  (db.state.root.settings.autosolve.intake ||= {}).hk6 = { pid: "hk6", kind: "clothing", status: "nothing", units: 0, at: NOW - 2000 };
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "hk6" }, nowMs: NOW });
+  assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/hk6").budget, { _: 15 });
 });

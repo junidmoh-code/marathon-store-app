@@ -251,9 +251,12 @@ function freeAtCentral(centralRow, openRequests) {   // eslint-disable-line no-u
 // the normal refill. Every step and every tap draws from what is left of it.
 const RECEIPT_TYPES = Object.freeze(["received", "opening"]);
 const RECEIPT_WINDOW_MS = 2 * 3600e3;
+// A receipt's ts is the receiving phone's clock; a phone a little ahead of the
+// server must not drop out of the window.
+const RECEIPT_CLOCK_SLACK_MS = 60e3;
 const budgetOf = (centralRow) => freeAtCentral(centralRow);
 async function receivedAtCentral({ db, pid, sinceMs, nowMs }) {
-  const a = new Date(Math.max(num(sinceMs), nowMs - RECEIPT_WINDOW_MS)).toISOString(), b = new Date(nowMs + 1000).toISOString();
+  const a = new Date(Math.max(num(sinceMs), nowMs - RECEIPT_WINDOW_MS)).toISOString(), b = new Date(nowMs + RECEIPT_CLOCK_SLACK_MS).toISOString();
   const snap = await db.ref("stock_movements").orderByChild("ts").startAt(a).endAt(b).once("value");
   const out = {};
   for (const m of Object.values(snap.val() || {})) {
@@ -968,7 +971,11 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
   // What was just received at Central — the only stock this pop-up splits
   // (Junid 13 Dec 15:56). Receipts already split by the earlier record are not
   // counted again: the window starts after it.
-  const since = existing ? Math.max(num(existing.doneAt), num(existing.at), num(existing.restock?.at)) : 0;
+  // The previous record budgeted the receipts made BEFORE it was created; a
+  // receipt after that (even while it was still open) is new. A "nothing"
+  // record that found no receipt budgeted nothing, so it sets no bound — a
+  // receipt that landed just after it is still found (the 2-hour cap bounds it).
+  const since = !existing || (existing.status === "nothing" && !(num(existing.units) > 0)) ? 0 : num(existing.at);
   const budget = isClothingProduct(product) ? await receivedAtCentral({ db, pid, sinceMs: since, nowMs }) : null;
   // round + restock ride IN the record's create, so no tap can see it without them.
   const out = await decideIntake({ db, pid, product: view, nowMs, extra: { round, restock: { at: nowMs, by: uid, round }, ...(budget ? { budget } : {}) } });
