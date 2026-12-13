@@ -18,8 +18,8 @@ describe("reservedUnitsAt", () => {
     expect(reservedUnitsAt(web, store, "hub1")).toEqual({ held: 1, readyHeld: 0 });
     expect(reservedUnitsAt(null, null, "hub2")).toEqual({ held: 0, readyHeld: 0 });
   });
-  it("skips released rows", () => {
-    expect(reservedUnitsAt({ o1: { qty: 1, locs: { hub2: 1 }, released: true } }, null, "hub2").held).toBe(0);
+  it("a released row (fulfilled in Shopify, not yet packed) is still held", () => {
+    expect(reservedUnitsAt({ o1: { qty: 1, locs: { hub2: 1 }, released: 1 } }, null, "hub2").held).toBe(1);
   });
 });
 

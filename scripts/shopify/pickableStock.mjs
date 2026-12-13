@@ -518,7 +518,9 @@ export function sellableQty({ loc, qty, held = 0, customer = 0, touchMs = null, 
 export function holdUnitsAt(holdCell, loc) {
   let n = 0;
   for (const row of Object.values(holdCell || {})) {
-    if (!row || typeof row !== "object" || Number(row.released) > 0) continue;
+    // A `released` row (Shopify already fulfilled the order) is still on its shelf until the pack, so it is
+    // still held here; onlineHoldAdjustment takes it off the pushed total afterwards (architect review, S76).
+    if (!row || typeof row !== "object") continue;
     const q = Number(row.locs?.[loc]);
     if (Number.isFinite(q) && q > 0) n += q;
   }

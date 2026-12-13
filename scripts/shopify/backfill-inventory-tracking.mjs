@@ -48,7 +48,7 @@ import {
   untrackedVariants, enforceTracking,
 } from "./inventory.mjs";
 import { readAllPublishNodes } from "./publishNode.mjs";
-import { readUnverified, withoutUnverified } from "./pickableStock.mjs";
+import { readUnverified, withoutUnverified, readPickableRules, sellableFor } from "./pickableStock.mjs";
 
 const flags = process.argv.slice(2);
 const COMMIT = flags.includes("--commit");
@@ -247,7 +247,11 @@ for (const pid of pids) {
     // the guard above has established that equals encodeSizeKey, which is how
     // the ID map is keyed — so the two line up by proof, not by assumption.
     // Unverified units (Junid, 5 Dec 2026) never reach the website, on this path too. Unreadable throws: nothing pushed.
-    const { tree: cellsOnline } = withoutUnverified(cells, pid, await readUnverified((p) => db.ref(p).get().then((s) => s.val()), pid));
+    const getVal = (p) => db.ref(p).get().then((s) => s.val());
+    const { tree: verified } = withoutUnverified(cells, pid, await readUnverified(getVal, pid));
+    // S76-WEBSTOCK: the website-sellable quantity, the same step both live push paths apply, so this script never
+    // writes raw on-hand over them (architect review). Unreadable customer-order holds throw: nothing pushed.
+    const { tree: cellsOnline } = await sellableFor(getVal, verified, pid, await getVal(`online_reservations/${pid}`), await readPickableRules(getVal), Date.now());
     const totals = networkTotals(cellsOnline, pid, rawSizes);
     const items = rawSizes.map((t) => ({
       inventoryItemId: variantMap[encodeSizeKey(t)].shopifyInventoryItemId,

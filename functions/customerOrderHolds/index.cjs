@@ -13,7 +13,9 @@ const admin = require("firebase-admin");
 const L = require("../lib/customer-order-holds.cjs");
 const { DIRTY_PATH, CONCRETE_DIRTY_PATH, isLiveOn } = require("../lib/shopify-inventory-dirty.cjs");
 
-const OPTS = { instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "256MiB", timeoutSeconds: 120, retry: false };
+// retry: a failed first pass would leave the order with no index entry, which the sweep never sees. The sync is
+// idempotent (it re-reads the order and writes the whole row), so a retried event is safe (architect review, S76).
+const OPTS = { instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "256MiB", timeoutSeconds: 120, retry: true };
 const SWITCH_PATH = "config/onlineOrders/customerHoldsOff";
 
 const val = async (db, path) => (await db.ref(path).once("value")).val();
@@ -61,12 +63,13 @@ async function markDirty(db, pid, log, increment) {
   }
 }
 
-async function run(orderId, why) {
+async function run(orderId, why, { rethrow = false } = {}) {
   try {
     const r = await syncOrderHold(admin.database(), orderId, { log: (m) => console.log(m) });
     if (r.changed) console.log(`customerOrderHold ${orderId} (${why}): ${r.hold ? `held at ${r.hold.loc} (${r.hold.status})` : "released"}`);
   } catch (e) {
     console.error(`customerOrderHold ${orderId} (${why}): ${String((e && e.message) || e)}`);
+    if (rethrow) throw e; // the trigger: let Functions retry the event
   }
 }
 
@@ -78,11 +81,12 @@ exports.customerOrderHold = onValueWritten({ ...OPTS, ref: "/orders/{orderId}" }
   const b = event.data.before.val();
   const a = event.data.after.val();
   if (L.holdFingerprint(b) === L.holdFingerprint(a)) return;
-  await run(orderId, `${(b && b.status) || "∅"}→${(a && a.status) || "∅"}`);
+  await run(orderId, `${(b && b.status) || "∅"}→${(a && a.status) || "∅"}`, { rethrow: true });
 });
 
 // Every 15 minutes: every standing hold is checked against its order again (a missed trigger, a deleted order, the
-// switch turned off). Reads only the small index node, then one exact order read per hold.
+// switch turned off). An order whose FIRST pass failed has no index entry; the trigger's retry covers that one.
+// Reads only the small index node, then one exact order read per hold.
 exports.customerOrderHoldSweep = onSchedule({ schedule: "*/15 * * * *", timeZone: "Africa/Johannesburg", region: "europe-west1", memory: "256MiB", timeoutSeconds: 300 }, async () => {
   const db = admin.database();
   const index = (await val(db, L.INDEX_PATH)) || {};

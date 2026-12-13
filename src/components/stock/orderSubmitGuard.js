@@ -92,18 +92,18 @@ export async function findSubmitShortfall({ lines, readCell, isOnline = null, pr
   // Every cell read at once — a cart of five shoes is five small reads, not
   // five round trips in a row in front of the customer.
   const checks = [...demand.values()].map(async (d) => {
+    // The hold read starts with the cell read, so it adds no round trip in front of the customer.
+    const holdRead = heldFor
+      ? withTimeout(heldFor(d.hub, d.productId, d.size), timeoutMs).catch(() => null)
+      : Promise.resolve(null);
     try {
       const cell = await withTimeout(readCell(d.hub, d.productId, d.size), timeoutMs);
       const qty = cell && typeof cell === "object" ? cell.qty : null;
       const promised = promisedFor ? Number(promisedFor(d.hub, d.productId, d.size)) || 0 : 0;
       let held = 0, readyHeld = 0;
-      if (heldFor) {
-        try {
-          const h = await withTimeout(heldFor(d.hub, d.productId, d.size), timeoutMs);
-          held = Math.max(0, Number(h?.held) || 0);
-          readyHeld = Math.max(0, Number(h?.readyHeld) || 0);
-        } catch { held = 0; readyHeld = 0; }
-      }
+      const h = await holdRead;
+      held = Math.max(0, Number(h?.held) || 0);
+      readyHeld = Math.max(0, Number(h?.readyHeld) || 0);
       const have = availableUnits(typeof qty === "number" ? qty : 0, held + Math.max(promised, readyHeld));
       if (have >= d.want) return null;
       // Reserved: without the holds this cell would have covered more.
@@ -152,7 +152,8 @@ function withTimeout(promise, ms) {
 // counted by the ready-order promises, so it is returned apart (readyHeld).
 export function reservedUnitsAt(webCell, storeCell, loc) {
   const at = (row) => {
-    if (!row || typeof row !== "object" || row.released) return 0;
+    // A released row (fulfilled in Shopify, not yet packed) is still on the shelf for its order.
+    if (!row || typeof row !== "object") return 0;
     const q = Number(row.locs?.[loc]);
     return Number.isFinite(q) && q > 0 ? q : 0;
   };

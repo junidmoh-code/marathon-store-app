@@ -18,6 +18,7 @@ import { judgeOrder, linesOf, lineIsHere, PLACE } from "./judge.mjs";
 import { isReturnOnlyLine, isReturnOnlyOrder } from "../../../src/utils/onlineOrders.js";
 import { dayKey, hhmm, sast, SUMMARY_HOUR } from "./hours.mjs";
 import { CELL_HOLDS_PATH, cellHeld, readPickableRules } from "../../shopify/pickableStock.mjs";
+import { readHoldsCell } from "../../shopify/onlineOrders/holdsCell.mjs";
 
 /** Junid's quiet rule (26 Nov 2026): the day's summary is not sent to Jamie. */
 export const DAILY_SUMMARY_TO_JAMIE = false;
@@ -96,7 +97,7 @@ async function lineFacts(db, id, order, i, line) {
     // at — the same picture the poller's router has, so the agent never asks for
     // a re-pick the poller would answer "not in stock".
     const [holdsRaw, centralCell, shelfHolds, rules, ...cells] = await Promise.all([
-      get(db, `online_reservations/${line.pid}/${sk}`),
+      readHoldsCell((p) => get(db, p), line.pid, sk), // website + store customer-order holds (S76)
       get(db, `stock/central/${line.pid}/${sk}`),
       get(db, `${CELL_HOLDS_PATH}/${line.pid}/${sk}`).catch(() => null),
       readPickableRules((p) => get(db, p)),

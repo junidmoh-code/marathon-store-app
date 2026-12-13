@@ -53,6 +53,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { routeLine, availableAt, ROUTED_LOCATIONS, STRIP_SHOPS } from "../shopify/onlineOrders/routing.mjs";
+import { readHoldsCell } from "../shopify/onlineOrders/holdsCell.mjs";
 import { placeName, linesOf, holdRowsFor, displayKey } from "../shopify/onlineOrders/orderModel.mjs";
 import { withdrawRequest, ESCALATIONS_PATH } from "../shopify/onlineOrders/escalate.mjs";
 import { paidCents, rands, lineLedger, swapResolution } from "../online/agent/core.mjs";
@@ -145,7 +146,8 @@ export function swappedLine(cur, item, { swappedFrom, outcome, resolution, at = 
 async function defaultAvailable({ get, orderKey, order, i, pid, sizeKey, displayFeedOn }) {
   const stockQty = {};
   for (const loc of ROUTED_LOCATIONS) stockQty[loc] = Number(await get(`stock/${loc}/${pid}/${sizeKey}/qty`)) || 0;
-  const holdsCell = await get(`${ONLINE_RESERVATIONS_PATH}/${pid}/${sizeKey}`);
+  // Website AND store customer-order holds (S76): a swap never lands on a reserved unit.
+  const holdsCell = await readHoldsCell(get, pid, sizeKey);
   const free = availableAt({ stockQty, holdsCell, orderId: String(orderKey) });
   linesOf(order).forEach((l, k) => {
     if (k === i || l?.pid !== pid || String(l.sizeKey) !== sizeKey) return;

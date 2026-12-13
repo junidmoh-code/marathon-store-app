@@ -35,6 +35,9 @@
 // matches a row (order number + product + size), whatever the cache says, and
 // rows that match no replayed line are listed so nothing is silently dropped.
 //
+// WHAT IT DOES NOT REPLAY: the live push's earlier steps (shelf holds, unverified units, the 60-day old-single rule),
+// which already hid some of these lines; so "prevented" is what the NEW rules add on top of raw on-hand, read with that.
+//
 // WHAT IT CANNOT KNOW:
 //   • store customer-order holds before 13 Dec 2026 (the node did not exist);
 //     they are counted as 0, so the replay slightly UNDER-states prevention;
@@ -45,7 +48,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import { parseRefOwner, parseCheckKey } from "./model.mjs";
 import { ROUTED_LOCATIONS } from "../../shopify/onlineOrders/routing.mjs";
-import { sellableQty, sellableRulesFrom } from "../../shopify/pickableStock.mjs";
+import { sellableQty, sellableRulesFrom, FOOTWEAR_ROUTE_LOCATIONS, OTHER_ROUTE_LOCATIONS } from "../../shopify/pickableStock.mjs";
 
 const argv = process.argv.slice(2);
 const opt = (n) => { const i = argv.indexOf(n); return i < 0 ? null : argv[i + 1]; };
@@ -178,23 +181,39 @@ if (need.size && FETCH) {
 }
 
 // ── The replay ───────────────────────────────────────────────────────────────
-/** What the website would have listed for this line's size at its order time, under `rules`. null = unknown. */
+/** Footwear or not: the order line's own flag (what routing used); the place it went decides when the flag is missing. */
+function isFootwearLine(a) {
+  const L = orders[a.orderId]?.lines;
+  const line = Array.isArray(L) ? L[a.line] : L?.[a.line];
+  if (typeof line?.isFootwear === "boolean") return line.isFootwear;
+  return ["hub1", "hub3"].includes(a.loc) ? true : a.loc !== "hub2" ? false : false;
+}
+
+/**
+ * What the website would have listed for this line's size at its order time, under `rules`. null = unknown.
+ * Summed over the places the live push sums (pickableStock.mjs routableTree: the footwear or the other chain).
+ * `fallback` says the line's own place had no ledger row around T, so today's cell (or the forced 1) stood in.
+ */
 function listedAt(a, rules) {
   const T = orderAt(a.orderId);
   if (!cellsOf(a.pid) && !(mvBy.get(`${a.pid}|${a.size}`) || []).length) return null;
-  let total = 0;
+  let total = 0, fallback = false;
   const why = {};
-  for (const loc of ROUTED_LOCATIONS) {
+  for (const loc of isFootwearLine(a) ? FOOTWEAR_ROUTE_LOCATIONS : OTHER_ROUTE_LOCATIONS) {
     let q = stockAt(a.pid, a.size, loc, T) ?? 0;
     // The order WAS routed here, so the system showed at least one here then.
-    if (loc === a.loc) q = Math.max(1, q);
+    if (loc === a.loc) {
+      const fromLedger = (mvBy.get(`${a.pid}|${a.size}`) || []).some((m) => (m.after && m.after[loc] != null) || (m.before && m.before[loc] != null));
+      if (!fromLedger || q < 1) fallback = true;
+      q = Math.max(1, q);
+    }
     if (q <= 0) continue;
     const held = heldByOthers(a.pid, a.size, loc, T, a.orderId);
     const r = sellableQty({ loc, qty: q, held, customer: 0, touchMs: touchAt(a.pid, a.size, loc, T), nowMs: T }, rules);
     total += r.sellable;
     if (r.why) why[loc] = r.why;
   }
-  return { total, why };
+  return { total, why, fallback };
 }
 
 const SETTINGS = [];
@@ -212,7 +231,7 @@ let unknown = 0;
 const failedLines = first.filter((a) => !a.ok), okLines = first.filter((a) => a.ok);
 for (const s of SETTINGS) {
   const rules = sellableRulesFrom(s.config);
-  let prevented = 0, failedKnown = 0, hidden = 0, okKnown = 0;
+  let prevented = 0, failedKnown = 0, hidden = 0, okKnown = 0, fallbackLines = 0;
   const byWhy = {};
   const examples = [];
   unknown = 0;
@@ -220,6 +239,7 @@ for (const s of SETTINGS) {
     const l = listedAt(a, rules);
     if (!l) { unknown += 1; continue; }
     if (a.ok) okKnown += 1; else failedKnown += 1;
+    if (l.fallback) fallbackLines += 1;
     if (l.total >= 1) continue;
     if (a.ok) hidden += 1; else prevented += 1;
     const w = Object.values(l.why).join("+") || "none";
@@ -230,7 +250,7 @@ for (const s of SETTINGS) {
     setting: s.name, config: s.config,
     failed: failedKnown, prevented, preventedPct: pct(prevented, failedKnown),
     picked: okKnown, hidden, hiddenPct: pct(hidden, okKnown),
-    reasons: byWhy, examples,
+    reasons: byWhy, examples, fallbackLines,
   });
 }
 const defaults = results.find((r) => r.setting === "stale 30d, central 14d");
@@ -242,6 +262,9 @@ const summary = {
   atSpecDefaults: defaults ? { preventedPct: defaults.preventedPct, hiddenPct: defaults.hiddenPct } : null,
   goal: "60–70% prevented; under 50% at every setting = stop and report",
   reachesFifty: results.some((r) => r.config.off !== true && (r.preventedPct ?? 0) >= 50),
+  // Lines whose own place had no ledger row around the order (today's cell, or a forced 1, stood in): read the
+  // grid with these in mind; a large share means collect with an earlier --from.
+  linesOnFallback: results[0]?.fallbackLines ?? 0,
   grid: results.map((r) => ({ setting: r.setting, preventedPct: r.preventedPct, prevented: r.prevented, failed: r.failed, hiddenPct: r.hiddenPct, hidden: r.hidden, picked: r.picked })),
 };
 writeFileSync(join(OUT, "replay-sellable.json"), JSON.stringify({ summary, results }, null, 1));

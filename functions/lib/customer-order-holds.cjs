@@ -78,10 +78,13 @@ function productIsFootwear(product) {
 }
 const isFootwearLine = (product, size) => productIsFootwear(product) && sizeLooksLikeShoe(size);
 
-/** Is this /orders id a store customer order's (not a refill row, not a shadow row)? */
+/**
+ * Is this /orders id a store customer order's (not a refill row, not a shadow row)? Refill keys always start with "R"
+ * and always carry a "-": R001-1 (shared), RP001-1 (Pine), RC001-1 (Concrete) — src/utils/orderNumbering.js.
+ */
 function orderIdHoldable(orderId) {
   const id = String(orderId ?? "");
-  return keyOk(id) && !/^R\d/i.test(id) && !/^SHDW-/i.test(id);
+  return keyOk(id) && !/^R[A-Z]{0,3}\d{1,4}-/i.test(id) && !/^R\d/i.test(id) && !/^SHDW-/i.test(id);
 }
 
 /** The size the unit physically is: the sent size once sent, else the ordered one (POS sentPhysicalSize). */
@@ -105,6 +108,8 @@ function holdFor(orderId, order, { isStockLocation, product = null }) {
   if (order.channel === "online" || order.onlineOrderId) return null;
   if (order.requestDisplay === true || order.requestDisplayPartner === true || order.displayPairRequest === true) return null;
   if (!order.customerName && !order.customerPhone && !order.customerId) return null;
+  // A shop-refill line (src/utils/orderNumberLookup.js isRefillLine) is a stock move, not a customer's order.
+  if (order.customerName === "Shop Refill") return null;
   const pid = order.productId;
   if (!keyOk(pid)) return null;
   const sizeKey = stockSizeKey(physicalSize(order));

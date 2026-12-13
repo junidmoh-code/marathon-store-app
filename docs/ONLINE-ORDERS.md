@@ -230,7 +230,8 @@ by the website row), display orders (`requestDisplay*`, `displayPairRequest`), o
 (`R###-n`), shadow rows (`SHDW-…`), and a location that is not under `/locations` (e.g. `hubC`).
 
 Functions: `customerOrderHold` (`onValueWritten /orders/{orderId}`; skips writes that change nothing a hold depends
-on) and `customerOrderHoldSweep` (every 15 min, re-syncs every indexed hold, so a missed trigger heals). Each pass
+on; retried by Functions if a pass fails, so an order's first hold is never lost) and `customerOrderHoldSweep` (every
+15 min, re-syncs every indexed hold). Each pass
 re-reads the order, writes row and index in one multi-path update, and marks the product dirty for the Shopify push.
 Switch: `/config/onlineOrders/customerHoldsOff = true` stops new holds and releases open ones on their next pass.
 
@@ -262,8 +263,8 @@ both need read on `/customer_order_holds`, the same as `/online_reservations`:
 ```
 
 Backfill: open orders placed before the deploy get their hold on their next change, or at once with
-`node scripts/audit/customer-order-holds-backfill.mjs --apply` (Mac mini; reads `/orders` one status at a time with an
-indexed query, never the whole node).
+`node scripts/audit/customer-order-holds-backfill.mjs --apply` (Mac mini; reads `/orders` one shop at a time with the
+`destShop` index, never the whole node).
 
 ## Routing (`routeLine`, pure) — the chains, the most trustworthy place first (Junid, 24 Nov 2026)
 

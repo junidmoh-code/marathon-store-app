@@ -67,11 +67,21 @@ describe("cellTouchMs / holdUnitsAt", () => {
     expect(cellTouchMs({ qty: 1 })).toBeNull();
     expect(cellTouchMs(4)).toBeNull();
   });
-  it("only the units held at that location, released rows excluded", () => {
+  it("only the units held at that location; a released row is still on its shelf, so still held", () => {
     const cell = { a: { qty: 2, locs: { trophy: 1, hub2: 1 } }, b: { qty: 1, locs: { trophy: 1 }, released: 1 }, c: { qty: 1, locs: { trophy: 1 } } };
-    expect(holdUnitsAt(cell, "trophy")).toBe(2);
+    expect(holdUnitsAt(cell, "trophy")).toBe(3);
     expect(holdUnitsAt(cell, "hub2")).toBe(1);
     expect(holdUnitsAt(null, "hub2")).toBe(0);
+  });
+});
+
+describe("a released hold (architect review, S76)", () => {
+  it("2 on the shelf, 1 fulfilled in Shopify but not packed: the lone free piece counts 0", () => {
+    const tree = { trophy: { p: { 9: { qty: 2, updatedAt: new Date(Date.parse("2026-12-13T10:00:00Z") - 864e5).toISOString() } } } };
+    const web = { 9: { o1: { qty: 1, locs: { trophy: 1 }, released: 1 } } };
+    const { tree: out } = sellableTree(tree, "p", web, null, sellableRulesFrom(null), Date.parse("2026-12-13T10:00:00Z"));
+    // The held unit stays in the cell (onlineHoldAdjustment takes the released unit off the total); nothing else is offered.
+    expect(out.trophy.p[9].qty).toBe(1);
   });
 });
 

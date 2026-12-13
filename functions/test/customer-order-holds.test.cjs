@@ -125,6 +125,9 @@ test("the website quantity is marked to be pushed again when a hold changes", as
 test("never held: refill rows, shadow rows, website hub units, display orders, no customer, hubC", async () => {
   const cases = [
     ["R123-1", order()],
+    ["RP001-1", order()],          // Pine refill line (architect review, S76)
+    ["RC014-2", order()],          // Concrete refill line
+    ["048", order({ customerName: "Shop Refill" })],
     ["SHDW-9", order()],
     ["QGZ", order({ channel: "online", onlineOrderId: "o1" })],
     ["043", order({ requestDisplayPartner: true })],
@@ -160,4 +163,10 @@ test("the footwear rule is the store app's, exactly (src/utils/footwearLine.js)"
 test("stockSizeKey is the store app's", async () => {
   const { stockSizeKey } = await import("../../src/utils/sizeKey.js");
   for (const s of ["9.5", "M", null, "", "Free Size", "one size", 10]) assert.equal(L.stockSizeKey(s), stockSizeKey(s), String(s));
+});
+
+test("customer orders with a store prefix still hold (P001 Pine, C001 Concrete)", () => {
+  assert.equal(L.orderIdHoldable("P001"), true);
+  assert.equal(L.orderIdHoldable("C014"), true);
+  assert.equal(L.orderIdHoldable("RP001-1"), false);
 });
