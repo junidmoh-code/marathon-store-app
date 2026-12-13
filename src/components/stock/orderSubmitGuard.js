@@ -60,7 +60,17 @@ export const SUBMIT_GUARD_READ_TIMEOUT_MS = 10_000;
 // since (CodeRabbit, PR #671). Offline → every line is "unreadable": refused.
 // While connected, a cache answer is kept current by the live listener that
 // put it there, which is the floor this guard claims and no more.
-export async function findSubmitShortfall({ lines, readCell, isOnline = null, promisedFor = null, timeoutMs = SUBMIT_GUARD_READ_TIMEOUT_MS }) {
+//
+// RESERVED UNITS (S76-WEBSTOCK, Junid 13 Dec 2026). `heldFor(hub, pid, size)`
+// (optional) resolves to { held, readyHeld }: units at `hub` reserved for a
+// website order or for another store customer order that is not yet sent
+// (`held`), and units reserved for store orders already marked ready there
+// (`readyHeld`). A reserved unit can never fill a new customer order, so both
+// come off. `readyHeld` overlaps `promisedFor` (the same ready footwear
+// orders), so the larger of the two is taken, never their sum. A failed hold
+// read counts 0: the cell read above is still the floor, and a missing
+// database rule must not stop every shop placing orders.
+export async function findSubmitShortfall({ lines, readCell, isOnline = null, promisedFor = null, heldFor = null, timeoutMs = SUBMIT_GUARD_READ_TIMEOUT_MS }) {
   // Demand per cell, in first-appearance order so the refusal names the line
   // the assistant added first.
   const demand = new Map();
@@ -86,8 +96,19 @@ export async function findSubmitShortfall({ lines, readCell, isOnline = null, pr
       const cell = await withTimeout(readCell(d.hub, d.productId, d.size), timeoutMs);
       const qty = cell && typeof cell === "object" ? cell.qty : null;
       const promised = promisedFor ? Number(promisedFor(d.hub, d.productId, d.size)) || 0 : 0;
-      const have = availableUnits(typeof qty === "number" ? qty : 0, promised);
-      return have >= d.want ? null : { reason: "short", ...d, have };
+      let held = 0, readyHeld = 0;
+      if (heldFor) {
+        try {
+          const h = await withTimeout(heldFor(d.hub, d.productId, d.size), timeoutMs);
+          held = Math.max(0, Number(h?.held) || 0);
+          readyHeld = Math.max(0, Number(h?.readyHeld) || 0);
+        } catch { held = 0; readyHeld = 0; }
+      }
+      const have = availableUnits(typeof qty === "number" ? qty : 0, held + Math.max(promised, readyHeld));
+      if (have >= d.want) return null;
+      // Reserved: without the holds this cell would have covered more.
+      const reserved = availableUnits(typeof qty === "number" ? qty : 0, promised) > have;
+      return { reason: "short", ...d, have, reserved };
     } catch (error) {
       return { reason: "unreadable", ...d, error: String(error?.message || error) };
     }
@@ -106,6 +127,9 @@ export function submitShortfallMessage(refusal, hubLabel = (h) => h, formatSize 
   if (refusal.reason === "unreadable") {
     return `Couldn't confirm stock for ${what} at ${where} — check the connection and try again. Nothing was placed.`;
   }
+  if (refusal.have <= 0 && refusal.reserved) {
+    return `${what} at ${where} is reserved for another customer order — remove it from the cart to place the rest. Nothing was placed.`;
+  }
   if (refusal.have <= 0) {
     return `${what} is out of stock at ${where} — remove it from the cart to place the rest. Nothing was placed.`;
   }
@@ -118,4 +142,25 @@ function withTimeout(promise, ms) {
     timer = setTimeout(() => reject(new Error("stock check timed out")), ms);
   });
   return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
+}
+
+// ─── RESERVED UNITS AT ONE HUB (S76-WEBSTOCK) ────────────────────────────────
+// `webCell` is online_reservations/{pid}/{sizeKey} (website orders, S22);
+// `storeCell` is customer_order_holds/{pid}/{sizeKey} (store customer orders,
+// written by functions/customerOrderHolds). Each row names the units it holds
+// per location in `locs`. A store row whose order is already "ready" is also
+// counted by the ready-order promises, so it is returned apart (readyHeld).
+export function reservedUnitsAt(webCell, storeCell, loc) {
+  const at = (row) => {
+    if (!row || typeof row !== "object" || row.released) return 0;
+    const q = Number(row.locs?.[loc]);
+    return Number.isFinite(q) && q > 0 ? q : 0;
+  };
+  let held = 0, readyHeld = 0;
+  for (const row of Object.values(webCell || {})) held += at(row);
+  for (const row of Object.values(storeCell || {})) {
+    if (row && row.status === "ready") readyHeld += at(row);
+    else held += at(row);
+  }
+  return { held, readyHeld };
 }

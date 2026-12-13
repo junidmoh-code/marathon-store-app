@@ -73,7 +73,7 @@ import { applySwapRequests, mailLineMoneyChanges } from "./swapRequests.mjs";
 import { applyOrderNowRequests, clearAttentionIfSettled } from "./orderNowRequests.mjs";
 import { applyWaitingReroutes } from "./waitingReroute.mjs";
 import { applyAgentRepicks } from "./agentRepick.mjs";
-import { CELL_HOLDS_PATH, cellHeld, cellQty, holdRow, readPickableRules } from "../pickableStock.mjs";
+import { CELL_HOLDS_PATH, CUSTOMER_ORDER_HOLDS_PATH, cellHeld, cellQty, holdRow, readPickableRules } from "../pickableStock.mjs";
 
 // Per store: Marathon keeps /online_orders_meta exactly as before; the
 // Concrete process (SHOPIFY_STORE=concrete) keeps its own cursor and retry
@@ -463,6 +463,14 @@ async function resolveVariant(ctx, variantGid, productGid, variantTitle) {
 // POS "Order it now": a person who has the item in their hand is newer
 // evidence than a rejection made BEFORE they said so, so holds stamped up to
 // that moment are not applied. A rejection made after it still is.
+/** One hold cell: the website rows as they are, the store customer-order rows under a "store:" prefix. PURE. */
+export function mergeStoreHolds(webHolds, storeHolds) {
+  if (!storeHolds || typeof storeHolds !== "object") return webHolds;
+  const out = { ...(webHolds && typeof webHolds === "object" ? webHolds : {}) };
+  for (const [k, row] of Object.entries(storeHolds)) out[`store:${k}`] = row;
+  return out;
+}
+
 async function availabilityFor(ctx, orderId, resolvedList, ownOther = {}, { trustBefore = null } = {}) {
   const out = {};
   const rules = await readPickableRules(ctx.get, ctx.now);
@@ -491,7 +499,13 @@ async function availabilityFor(ctx, orderId, resolvedList, ownOther = {}, { trus
         if (cellHeld(holds, loc, { qty: stockQty[loc], updatedAt: await stampOf(loc) }, rules)) stockQty[loc] = 0;
       }
     }
-    const holdsCell = await ctx.get(`${ONLINE_RESERVATIONS_PATH}/${r.pid}/${r.sizeKey}`);
+    // Website holds, and the units store customer orders reserve (S76, functions/lib/customer-order-holds.cjs): a
+    // reserved unit is never routed to a website order. Same row shape; keyed apart so no website order id can match.
+    const [webHolds, storeHolds] = await Promise.all([
+      ctx.get(`${ONLINE_RESERVATIONS_PATH}/${r.pid}/${r.sizeKey}`),
+      ctx.get(`${CUSTOMER_ORDER_HOLDS_PATH}/${r.pid}/${r.sizeKey}`),
+    ]);
+    const holdsCell = mergeStoreHolds(webHolds, storeHolds);
     const free = availableAt({ stockQty, holdsCell, orderId });
     // A shop whose Display Checks are switched off has no feed to show the
     // entry on and cannot close it (completeDisplayCheck refuses), so it is
