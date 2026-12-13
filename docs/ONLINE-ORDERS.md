@@ -417,6 +417,19 @@ the same size sold again from a shelf that had already rejected it.
   `cell-holds.mjs --old-single [--was <old file>]` lists what the rule hides now
   (with `--commit`: a rollback file, and the website is told at once);
   `--old-single-off <file> --commit` switches it off.
+- **The website-sellable quantity** (S76-WEBSTOCK, Junid 13 Dec 2026; `pickableStock.mjs sellableQty`, the one
+  function both push paths and the replay use). Per product, size and place, from what is free after website and
+  store customer-order holds, never below 0; the sum over the places online orders pick from is what Shopify gets:
+  1. Hub 2 and Marathon PE keep 1 back (taken first).
+  2. Central counts 0 unless the size was scanned or counted there in the last 14 days (any movement at Central).
+  3. A size with no stock movement at a place for 30 days counts 0 there until it next moves (sale, scan in,
+     transfer, count; a shelf check's `checkedAt` counts too). A cell with no stamp counts as stale.
+  4. A place left with exactly 1 counts 0.
+  Tills still see and sell the real on-hand. Settings, one node:
+  `/config/onlineOrders/pickable/sellable = { off?, singleOff?, staleOff?, centralOff?, staleDays?, centralDays?,
+  centralLocations?, buffer?: { [loc]: n } }` (absent = the defaults above). The 30-day replay that set them:
+  `scripts/audit/web-unavailable/replay-sellable.mjs` (header says how to run it). The first nightly stock sweep after
+  the change may refuse to take this many units off sale at once (its 25% guard) and email; that is expected.
 - A hold row whose shelf has moved hides nothing, but stays for 45 days as the
   router's "rejected a website pick lately" note; `--prune` clears older ones.
 - `scripts/shopify/onlineOrders/cell-holds.mjs`: `--list`, `--prune` (run by
