@@ -202,6 +202,75 @@ Readers:
 - **POS walk-in guard**: exact-path read of `{pid}/{sizeKey}`, counting the rows'
   `locs[deductingLocation]`.
 
+## `/customer_order_holds/{pid}/{sizeKey}/{holdKey}` — store customer orders (S76, Junid 13 Dec 2026)
+
+Why, in Junid's words: stop any customer order, website or shop-placed, from being sold to someone else after it is
+placed. Website orders already hold their unit (`/online_reservations` above). This node does the same for orders a
+shop places for a customer (`/orders/{id}`), in its own node so nothing that reads `/online_reservations` (the refill
+engine's hub-3 pull, Pine designer) changes.
+
+Row: `{ qty, ref: "#<orderId>", locs: { [loc]: qty }, at, kind: "store_order", orderId, createdAt, status }`.
+`holdKey` = `o<orderId>_<createdAt ms>` (order ids recycle daily, so the placement time keeps two days' #042 apart).
+Index: `/customer_order_holds_index/{orderId}` = `{ pid, sizeKey, holdKey }`. Server-only writer
+(`functions/customerOrderHolds`, Admin SDK).
+
+Where the unit is held (`functions/lib/customer-order-holds.cjs holdFor`):
+
+| Order status | Held at |
+|---|---|
+| `incoming`, `coming_tomorrow` | the source: `placedAtHub`, else `hub` |
+| `ready`, footwear (Send writes no transfer; the pair stays on the hub's books until the POS sells it) | the source |
+| `ready`, clothing, `transferFailed` | the source |
+| `ready`, clothing, transfer recorded | `destShop` |
+| `collected`, `out_of_stock`, `cancelled`, deleted | released (row and index removed) |
+
+A reject is `out_of_stock` (released). When the order is re-placed at another hub (`hub`/`placedAtHub` change), the
+row moves there on the same write. Never held: website hub units (`channel: "online"` / `onlineOrderId`, already held
+by the website row), display orders (`requestDisplay*`, `displayPairRequest`), orders with no customer, refill rows
+(`R###-n`), shadow rows (`SHDW-…`), and a location that is not under `/locations` (e.g. `hubC`).
+
+Functions: `customerOrderHold` (`onValueWritten /orders/{orderId}`; skips writes that change nothing a hold depends
+on; retried by Functions if a pass fails, so an order's first hold is never lost) and `customerOrderHoldSweep` (every
+15 min, re-syncs every indexed hold). Each pass
+re-reads the order and writes row and index in one multi-path update. It does NOT mark the product for a Shopify push:
+the website listing quantity does not read these holds (Junid, 13 Dec 2026: no change to website quantities).
+Switch: `/config/onlineOrders/customerHoldsOff = true` stops new holds and releases open ones on their next pass.
+Clearing the switch does NOT bring the released holds back on its own (the sweep only walks the index): run
+`node scripts/audit/customer-order-holds-backfill.mjs --apply` right after clearing it, or each open order is held again
+only when it is next written.
+
+Deploy, by name only (marathon-club functions are shared with marathon-pos-app):
+`firebase deploy --only functions:customerOrderHold,functions:customerOrderHoldSweep`.
+
+Readers:
+
+- **Website router** (`scripts/shopify/onlineOrders/poll.mjs availabilityFor`): merged with the website rows
+  (`store:` key prefix), so a held unit is never routed to a website order.
+- **Store app placement** (`src/components/stock/orderSubmitGuard.js heldFor`): website and store holds at the hub come
+  off before a new customer order may draw from it. A `ready` store row is the same order as the ready-order promise
+  the guard already nets, so the larger of the two counts. A failed hold read counts 0 here: the cell read is still the
+  floor, and a missing database rule must not stop every shop placing orders.
+- **POS till** (marathon-pos-app `walkinGuard`): a held unit cannot be sold; the till says "Reserved for order #X" and
+  blocks with no override. The order's own collection is exempt.
+
+Holds move no stock: `/stock/{loc}/{pid}/{size}.qty` is unchanged, so the refill scan, targets and requests see exactly
+what they saw before.
+
+Database rule (console-managed, NOT in `database.rules.json` here): the store app and the POS read single cells, so
+both need read on `/customer_order_holds/{pid}/{sizeKey}`, exactly like `/online_reservations`. Nobody but the Admin SDK
+writes, and the index stays unreadable (no rule = denied):
+
+```json
+"customer_order_holds": { "$pid": { "$sizeKey": { ".read": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('users').child(auth.uid).exists()" } } }
+```
+
+Until it is added the server side works (holds are written, the website router respects them) but the till and the store
+app's placement guard cannot read the cell: they fail open, as before this change, and the till logs `store_read_failed`.
+
+Backfill: open orders placed before the deploy get their hold on their next change, or at once with
+`node scripts/audit/customer-order-holds-backfill.mjs --apply` (Mac mini; reads `/orders` one shop at a time with the
+`destShop` index, never the whole node).
+
 ## Routing (`routeLine`, pure) — the chains, the most trustworthy place first (Junid, 24 Nov 2026)
 
 Live cell quantity minus units other orders already hold at that location:

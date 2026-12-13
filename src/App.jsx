@@ -270,7 +270,7 @@ import { catByKey, isOneSize, legacyFor, needsAssignment, isAssignable } from ".
 import { headwearCategoryKeyFor, headwearRenamePatch } from "./utils/headwearCategory.js";
 import { sizesForCat, sizeRunsOf, runSizes, compareSizes, sizeFamily } from "./utils/sizeRuns";
 import { orderSizesForDisplay } from "./utils/sizeDisplayOrder";
-import { findSubmitShortfall, submitShortfallMessage } from "./components/stock/orderSubmitGuard";
+import { findSubmitShortfall, submitShortfallMessage, reservedUnitsAt } from "./components/stock/orderSubmitGuard";
 import { sectionSneakerHubs, sneakerPlacementHub, clothingHubFor, extraClothingHub, shopShelfFor, readsShopShelf, shopHeldView, shopHeldBookings } from "./utils/sectionSneakerHubs";
 import { buildNewProduct, stampStyleCodeProvenance } from "./utils/newProductRecord";
 import { saveFailureMessage } from "./utils/saveFailureMessage";
@@ -12165,6 +12165,14 @@ export function AssistantView({ products, onExit, orders = [] }) {
             ? (sectionSneaker[hub].promised[promisedKey(pid, size)] || 0)
             : GATED_SNEAKER_HUBS.includes(hub)
             ? (sneakerPromisedMap(hub)[promisedKey(pid, size)] || 0) : 0),
+          // S76-WEBSTOCK: a unit reserved for a website order or another
+          // customer order can't fill this one. Two single-cell reads.
+          heldFor: (hub, pid, size) => {
+            const sk = stockSizeKey(String(size));
+            const one = (path) => get(ref(database, path)).then((snap) => snap.val()).catch(() => null);
+            return Promise.all([one(`online_reservations/${pid}/${sk}`), one(`customer_order_holds/${pid}/${sk}`)])
+              .then(([web, store]) => reservedUnitsAt(web, store, hub));
+          },
           // Offline, `get` answers from cache — refuse rather than trust it.
           // A one-shot onValue on .info/connected: the SDK answers it from its
           // own connection state, never the network (the guard times it out).

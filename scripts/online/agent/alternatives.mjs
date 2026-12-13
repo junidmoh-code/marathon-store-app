@@ -8,6 +8,7 @@
 // there. No whole-node read anywhere.
 import { stockSizeKey } from "../../../src/utils/sizeKey.js";
 import { availableAt, routeFor } from "../../shopify/onlineOrders/routing.mjs";
+import { readHoldsCell } from "../../shopify/onlineOrders/holdsCell.mjs";
 import { MAX_OFFERS, productUrl } from "./core.mjs";
 
 const tail = (gid) => String(gid ?? "").split("/").pop();
@@ -68,7 +69,7 @@ export async function findAlternatives({ graphql, get, line, orderId }) {
     const isFootwear = line.isFootwear === true;
     const stockQty = {};
     for (const step of routeFor(isFootwear)) stockQty[step.locationId] = Number(await get(`stock/${step.locationId}/${pid}/${sizeKey}/qty`)) || 0;
-    const holdsCell = await get(`online_reservations/${pid}/${sizeKey}`);
+    const holdsCell = await readHoldsCell(get, pid, sizeKey); // website + store customer-order holds (S76)
     const free = availableAt({ stockQty, holdsCell, orderId });
     const where = routeFor(isFootwear).find((s) => (free[s.locationId] || 0) >= qty);
     if (!where) continue;
@@ -96,6 +97,6 @@ export async function listingTitle(graphql, line) {
 export async function offerStillAvailable({ get, offer, line, orderId }) {
   const qty = Number(line.qty) || 1;
   const stockQty = { [offer.locationId]: Number(await get(`stock/${offer.locationId}/${offer.pid}/${offer.sizeKey}/qty`)) || 0 };
-  const free = availableAt({ stockQty, holdsCell: await get(`online_reservations/${offer.pid}/${offer.sizeKey}`), orderId });
+  const free = availableAt({ stockQty, holdsCell: await readHoldsCell(get, offer.pid, offer.sizeKey), orderId });
   return (free[offer.locationId] || 0) >= qty;
 }
