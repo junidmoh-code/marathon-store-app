@@ -181,6 +181,13 @@ async function productsFor(db, order) {
   return out;
 }
 
+/** The locker record's own map point, when it carries one: { lat, lng } | null. Pure. */
+function lockerPoint(l) {
+  const num = (v) => (typeof v === "number" || (typeof v === "string" && v.trim() !== "") ? Number(v) : NaN);
+  const lat = num(l?.lat), lng = num(l?.lng);
+  return Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0) ? { lat, lng } : null;
+}
+
 // SAME LOCKER BACK (Junid, 5 Dec 2026, STANDING RULE: "replacements and exchanges go to the same locker the customer
 // used to drop off. That is where they collect."). The drop-off locker of an exchange's return is on its own record,
 // returnShipping.locker (written by bookReturn.mjs, mode "locker_dropoff"; older records have no mode). A door
@@ -195,7 +202,8 @@ export function returnDropOffLocker(order) {
   if (!id) return { reason: "the return carries no drop-off locker id (returnShipping/locker/id)" };
   const provider = String(rs.locker?.provider ?? "").trim();
   if (provider && provider !== "tcg-locker") return { reason: `the drop-off locker is not a Courier Guy locker (${provider})` };
-  return { id };
+  const at = lockerPoint(rs.locker);
+  return at ? { id, at } : { id };
 }
 
 /**
@@ -224,7 +232,8 @@ export async function sameLockerFor(order, db) {
   if (!id) return { reason: `the parent order ${parent} was not delivered to a locker (no shipping/deliveryLocker)` };
   const provider = String(dl?.provider ?? "").trim();
   if (provider && provider !== "tcg-locker") return { reason: `the parent's locker is not a Courier Guy locker (${provider})` };
-  return { id };
+  const at = lockerPoint(dl);
+  return at ? { id, at } : { id };
 }
 
 /**
@@ -282,7 +291,7 @@ async function planShipmentWith(order, { db, client, products = null, geocoder }
   // SAME LOCKER (Junid, 5 Dec 2026): a replacement parcel (dropOff, decided once in planShipment) goes to the locker the
   // customer used, whatever the delivery mode, so toLocker is set too. The locker is pinned like a person-named one, which
   // means lockerGate (the address-area check) is bypassed ON PURPOSE: the customer chose that locker themselves.
-  if (dropOff?.id) order = { ...order, shipping: { ...order.shipping, lockerChoice: { id: dropOff.id, by: isExchangeKey(keyOf(order)) ? "return-dropoff" : "parent-locker" } } };
+  if (dropOff?.id) order = { ...order, shipping: { ...order.shipping, lockerChoice: { id: dropOff.id, by: isExchangeKey(keyOf(order)) ? "return-dropoff" : "parent-locker", ...(dropOff.at ? { at: dropOff.at } : {}) } } };
   const toLocker = cfg.deliveryMode !== "door" || !!order?.shipping?.lockerAsked?.at || !!dropOff?.id;
   const liveBlockers = [
     ...(!collectionContact.mobile_number && !collectionContact.email ? ["collection_contact"] : []),

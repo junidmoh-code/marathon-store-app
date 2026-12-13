@@ -1253,6 +1253,39 @@ describe("an exchange's replacement goes to the locker its return was dropped at
     }
   });
 
+  it("the customer's address cannot be placed on the map (#2781-EX, a misspelt town): searched around the drop-off locker's own point, booked there", async () => {
+    const client = fakeClient();
+    const logs = [];
+    const rs = dropped("CG648"); rs.locker.lat = -26.31; rs.locker.lng = 26.81;
+    const order = EX(rs);
+    const res = await bookShipment(order, deps(xdb(order, { deliveryMode: "door" }), client, { logs, geocoder: geo(null) }));
+    expect(res).toMatchObject({ deliveryMode: "locker" });
+    expect(client.of("createShipment")[0]).toMatchObject({ delivery_pickup_point_id: "CG648" });
+    expect(res.deliveryLocker).toMatchObject({ id: "CG648", chosenBy: "return-dropoff", placedBy: "locker" });
+    expect(JSON.stringify(client.of("getPickupPoints")[0])).toMatch(/-26\.31/);
+    expect(res.deliveryLocker).not.toHaveProperty("at");
+  });
+
+  it("a drop-off locker whose point is empty or (0, 0) is not used as a point: refused as before", async () => {
+    for (const [lat, lng] of [["", ""], [0, 0], [null, 26.8]]) {
+      const client = fakeClient();
+      const rs = dropped("CG648"); rs.locker.lat = lat; rs.locker.lng = lng;
+      const order = EX(rs);
+      const res = await bookShipment(order, deps(xdb(order, { deliveryMode: "door" }), client, { geocoder: geo(null) }));
+      expect(res.reason).toMatch(/could not be placed on the map/);
+      expect(client.shipmentCalls()).toEqual([]);
+    }
+  });
+
+  it("the address cannot be placed and the drop-off locker has no point of its own: still refused as before", async () => {
+    const client = fakeClient();
+    const order = EX(dropped("CG648"));
+    const res = await bookShipment(order, deps(xdb(order, { deliveryMode: "door" }), client, { geocoder: geo(null) }));
+    expect(res.skipped).toBe(true);
+    expect(res.reason).toMatch(/could not be placed on the map/);
+    expect(client.shipmentCalls()).toEqual([]);
+  });
+
   it("a person who named a locker on the replacement still wins", async () => {
     const client = fakeClient();
     const order = EX(dropped("CG648"), {});
@@ -1308,6 +1341,14 @@ describe("a follow-up or second parcel goes to the locker its parent was deliver
     expect(res.deliveryLocker).toBeUndefined();
     expect(client.of("createShipment")[0]).not.toHaveProperty("delivery_pickup_point_id");
     expect(logs.join("\n")).toMatch(/no same-locker booking: the parent order 1001 was not delivered to a locker/);
+  });
+
+  it("follow-up whose address cannot be placed: searched around the parent's locker point, booked there", async () => {
+    const client = fakeClient();
+    const kid = child("1001f1");
+    const res = await bookShipment(kid, deps(cdb("1001f1", kid, parent({ ...LOCK, lat: -26.31, lng: 26.81 }), { deliveryMode: "door" }), client, { geocoder: geo(null) }));
+    expect(client.of("createShipment")[0]).toMatchObject({ delivery_pickup_point_id: "CG648" });
+    expect(res.deliveryLocker).toMatchObject({ id: "CG648", chosenBy: "parent-locker", placedBy: "locker" });
   });
 
   it("second parcel (reship) with a parent locker: booked there", async () => {
