@@ -202,6 +202,70 @@ Readers:
 - **POS walk-in guard**: exact-path read of `{pid}/{sizeKey}`, counting the rows'
   `locs[deductingLocation]`.
 
+## `/customer_order_holds/{pid}/{sizeKey}/{holdKey}` — store customer orders (S76-WEBSTOCK, Junid 13 Dec 2026)
+
+Why, in Junid's words: stop any customer order, website or shop-placed, from being sold to someone else after it is
+placed. Website orders already hold their unit (`/online_reservations` above). This node does the same for orders a
+shop places for a customer (`/orders/{id}`), in its own node so nothing that reads `/online_reservations` (the refill
+engine's hub-3 pull, Pine designer) changes.
+
+Row: `{ qty, ref: "#<orderId>", locs: { [loc]: qty }, at, kind: "store_order", orderId, createdAt, status }`.
+`holdKey` = `o<orderId>_<createdAt ms>` (order ids recycle daily, so the placement time keeps two days' #042 apart).
+Index: `/customer_order_holds_index/{orderId}` = `{ pid, sizeKey, holdKey }`. Server-only writer
+(`functions/customerOrderHolds`, Admin SDK).
+
+Where the unit is held (`functions/lib/customer-order-holds.cjs holdFor`):
+
+| Order status | Held at |
+|---|---|
+| `incoming`, `coming_tomorrow` | the source: `placedAtHub`, else `hub` |
+| `ready`, footwear (Send writes no transfer; the pair stays on the hub's books until the POS sells it) | the source |
+| `ready`, clothing, `transferFailed` | the source |
+| `ready`, clothing, transfer recorded | `destShop` |
+| `collected`, `out_of_stock`, `cancelled`, deleted | released (row and index removed) |
+
+A reject is `out_of_stock` (released). When the order is re-placed at another hub (`hub`/`placedAtHub` change), the
+row moves there on the same write. Never held: website hub units (`channel: "online"` / `onlineOrderId`, already held
+by the website row), display orders (`requestDisplay*`, `displayPairRequest`), orders with no customer, refill rows
+(`R###-n`), shadow rows (`SHDW-…`), and a location that is not under `/locations` (e.g. `hubC`).
+
+Functions: `customerOrderHold` (`onValueWritten /orders/{orderId}`; skips writes that change nothing a hold depends
+on; retried by Functions if a pass fails, so an order's first hold is never lost) and `customerOrderHoldSweep` (every
+15 min, re-syncs every indexed hold). Each pass
+re-reads the order, writes row and index in one multi-path update, and marks the product dirty for the Shopify push.
+Switch: `/config/onlineOrders/customerHoldsOff = true` stops new holds and releases open ones on their next pass.
+
+Deploy, by name only (marathon-club functions are shared with marathon-pos-app):
+`firebase deploy --only functions:customerOrderHold,functions:customerOrderHoldSweep`.
+
+Readers:
+
+- **Website quantity** (`scripts/shopify/pickableStock.mjs sellableFor`): subtracted at the held location. A failed
+  read refuses the push for that product (never over-sells).
+- **Website router** (`scripts/shopify/onlineOrders/poll.mjs availabilityFor`): merged with the website rows
+  (`store:` key prefix), so a held unit is never routed to a website order.
+- **Store app placement** (`src/components/stock/orderSubmitGuard.js heldFor`): website and store holds at the hub come
+  off before a new customer order may draw from it. A `ready` store row is the same order as the ready-order promise
+  the guard already nets, so the larger of the two counts. A failed hold read counts 0 here: the cell read is still the
+  floor, and a missing database rule must not stop every shop placing orders.
+- **POS till** (marathon-pos-app `walkinGuard`): a held unit cannot be sold; the till says "Reserved for order #X" and
+  blocks with no override. The order's own collection is exempt.
+
+Holds move no stock: `/stock/{loc}/{pid}/{size}.qty` is unchanged, so the refill scan, targets and requests see exactly
+what they saw before.
+
+Database rule (console-managed, NOT in `database.rules.json` here): the store app and the POS read single cells, so
+both need read on `/customer_order_holds`, the same as `/online_reservations`:
+
+```json
+"customer_order_holds": { ".read": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous'", ".write": false },
+"customer_order_holds_index": { ".read": false, ".write": false }
+```
+
+Backfill: open orders placed before the deploy get their hold on their next change, or at once with
+`node scripts/audit/customer-order-holds-backfill.mjs --apply` (Mac mini; reads `/orders` one shop at a time with the
+`destShop` index, never the whole node).
+
 ## Routing (`routeLine`, pure) — the chains, the most trustworthy place first (Junid, 24 Nov 2026)
 
 Live cell quantity minus units other orders already hold at that location:
@@ -354,6 +418,19 @@ the same size sold again from a shelf that had already rejected it.
   `cell-holds.mjs --old-single [--was <old file>]` lists what the rule hides now
   (with `--commit`: a rollback file, and the website is told at once);
   `--old-single-off <file> --commit` switches it off.
+- **The website-sellable quantity** (S76-WEBSTOCK, Junid 13 Dec 2026; `pickableStock.mjs sellableQty`, the one
+  function both push paths and the replay use). Per product, size and place, from what is free after website and
+  store customer-order holds, never below 0; the sum over the places online orders pick from is what Shopify gets:
+  1. Hub 2 and Marathon PE keep 1 back (taken first).
+  2. Central counts 0 unless the size was scanned or counted there in the last 14 days (any movement at Central).
+  3. A size with no stock movement at a place for 30 days counts 0 there until it next moves (sale, scan in,
+     transfer, count; a shelf check's `checkedAt` counts too). A cell with no stamp counts as stale.
+  4. A place left with exactly 1 counts 0.
+  Tills still see and sell the real on-hand. Settings, one node:
+  `/config/onlineOrders/pickable/sellable = { off?, singleOff?, staleOff?, centralOff?, staleDays?, centralDays?,
+  centralLocations?, buffer?: { [loc]: n } }` (absent = the defaults above). The 30-day replay that set them:
+  `scripts/audit/web-unavailable/replay-sellable.mjs` (header says how to run it). The first nightly stock sweep after
+  the change may refuse to take this many units off sale at once (its 25% guard) and email; that is expected.
 - A hold row whose shelf has moved hides nothing, but stays for 45 days as the
   router's "rejected a website pick lately" note; `--prune` clears older ones.
 - `scripts/shopify/onlineOrders/cell-holds.mjs`: `--list`, `--prune` (run by

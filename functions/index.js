@@ -7384,6 +7384,18 @@ exports.syncStaffClaim = require("./security/staffClaim.js").syncStaffClaim;
   exports.onlineReservePackRelease = onlineReserve.onlineReservePackRelease;
 }
 
+// ─── STORE CUSTOMER ORDERS RESERVE THEIR UNIT (Junid, 13 Dec 2026 — S76-WEBSTOCK) ─
+// A customer order placed in a shop holds its unit at the source from placement until it is collected, cancelled or
+// rejected: not on the website, not for another order, not at any till. A note beside the stock — no movement.
+// functions/customerOrderHolds/index.cjs, lib/customer-order-holds.cjs, docs/ONLINE-ORDERS.md.
+// Deploy scoped:
+//   firebase deploy --only functions:customerOrderHold,functions:customerOrderHoldSweep
+{
+  const customerOrderHolds = require("./customerOrderHolds/index.cjs");
+  exports.customerOrderHold = customerOrderHolds.customerOrderHold;
+  exports.customerOrderHoldSweep = customerOrderHolds.customerOrderHoldSweep;
+}
+
 // ─── HUB 1 / HUB 2 PULL SNEAKERS FROM HUB 3 (Junid, 5 Dec 2026 — S30-HUB3PULL) ─
 // Hub 3 answers a request from its order-management tab: send all, fewer, or
 // reject per size; the stock movement is written here. lib/hub3-pull.cjs.
