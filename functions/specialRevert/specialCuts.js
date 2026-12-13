@@ -5,12 +5,12 @@
 //
 // Safe to run twice (CodeRabbit #1195): nextCuts ignores a batch it has already
 // applied and any batch older than the newest one applied, so the event is
-// retried when a line fails (retry: true) instead of leaving a cut untracked.
+// retried when a tracking write fails (retry: true, for at most an hour) instead of leaving a cut untracked.
 //
 // A delivery can land in the seconds between the price cut and this write; the
 // receipt trigger then found nothing to end. So after a cut is recorded, the
 // supplier receipts since the cut started are looked at (ts index, a window of
-// at most RECONCILE_WINDOW_MS) and the first one ends the special — through the
+// at most RECONCILE_WINDOW_MS, 30 min) and the first one ends the special — through the
 // same handleCutSpecial, whose claim makes a double revert impossible.
 "use strict";
 
@@ -26,7 +26,9 @@ if (!admin.apps.length) {
   admin.initializeApp({ databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
 }
 
-const RECONCILE_WINDOW_MS = 6 * 60 * 60 * 1000;
+// The race is seconds wide; a receipt older than this ran after tracking existed (architect review).
+const RECONCILE_WINDOW_MS = 30 * 60 * 1000;
+const RETRY_FOR_MS = 60 * 60 * 1000;
 
 /** Supplier receipts of pid since sinceMs (ts index, bounded window). */
 async function receiptsSince(db, pid, sinceMs, nowMs, registry) {
@@ -60,10 +62,15 @@ async function handleBatch(db, batchId, rec, { nowMs = Date.now(), registry = nu
       const now = tx && tx.snapshot ? tx.snapshot.val() : out.value;
       const starts = PRICE_FIELDS.map((f) => now && now[f] && now[f].batchId === batchId ? Number(now[f].setAtMs) : NaN).filter(Number.isFinite);
       if (!starts.length) return;
-      const reg = registry || await loadNetwork(db);
-      for (const [mvId, m] of await receiptsSince(db, pid, Math.min(...starts), nowMs, reg)) {
-        const r = await handleCutSpecial(db, mvId, m, { nowMs });
-        if (r.reverted || r.skip === "already_ended") { reconciled.push(pid); break; }
+      // Reconcile errors are logged, never retried (architect review): only the tracking write is retried.
+      try {
+        const reg = registry || await loadNetwork(db);
+        for (const [mvId, m] of await receiptsSince(db, pid, Math.min(...starts), nowMs, reg)) {
+          const r = await handleCutSpecial(db, mvId, m, { nowMs });
+          if (r.reverted || r.skip === "already_ended") { reconciled.push(pid); break; }
+        }
+      } catch (e) {
+        console.error(`specialCutOnPriceBatch ${batchId} ${pid}: reconcile failed: ${String(e?.message || e)}`);
       }
     }));
     res.forEach((r, k) => { if (r.status === "rejected") failed.push([entries[i + k][0], String(r.reason?.message || r.reason)]); });
@@ -75,7 +82,7 @@ const specialCutOnPriceBatch = onValueCreated(
   { ref: "/price_history/{batchId}", instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "256MiB", timeoutSeconds: 120, retry: true },
   async (event) => {
     const ageMs = Date.now() - Date.parse(event.time || "");
-    if (Number.isFinite(ageMs) && ageMs > 24 * 60 * 60 * 1000) { console.error(`specialCutOnPriceBatch ${event.params.batchId}: gave up retrying after a day`); return; }
+    if (Number.isFinite(ageMs) && ageMs > RETRY_FOR_MS) { console.error(`specialCutOnPriceBatch ${event.params.batchId}: gave up retrying after an hour`); return; }
     const r = await handleBatch(admin.database(), event.params.batchId, event.data.val());
     if (r.updated && r.updated.length) console.log(`specialCutOnPriceBatch ${event.params.batchId}: ${r.updated.join(", ")}`);
     if (r.reconciled && r.reconciled.length) console.log(`specialCutOnPriceBatch ${event.params.batchId}: delivery came first, special ended for ${r.reconciled.join(", ")}`);
@@ -83,4 +90,4 @@ const specialCutOnPriceBatch = onValueCreated(
   }
 );
 
-module.exports = { specialCutOnPriceBatch, handleBatch, receiptsSince, RECONCILE_WINDOW_MS };
+module.exports = { specialCutOnPriceBatch, handleBatch, receiptsSince, RECONCILE_WINDOW_MS, RETRY_FOR_MS };
