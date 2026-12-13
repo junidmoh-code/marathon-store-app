@@ -1253,6 +1253,27 @@ describe("an exchange's replacement goes to the locker its return was dropped at
     }
   });
 
+  it("the customer's address cannot be placed on the map (#2781-EX, a misspelt town): searched around the drop-off locker's own point, booked there", async () => {
+    const client = fakeClient();
+    const logs = [];
+    const rs = dropped("CG648"); rs.locker.lat = -26.31; rs.locker.lng = 26.81;
+    const order = EX(rs);
+    const res = await bookShipment(order, deps(xdb(order, { deliveryMode: "door" }), client, { logs, geocoder: geo(null) }));
+    expect(res).toMatchObject({ deliveryMode: "locker" });
+    expect(client.of("createShipment")[0]).toMatchObject({ delivery_pickup_point_id: "CG648" });
+    expect(res.deliveryLocker).toMatchObject({ id: "CG648", chosenBy: "return-dropoff", placedBy: "locker" });
+    expect(JSON.stringify(client.of("getPickupPoints")[0])).toMatch(/-26\.31/);
+  });
+
+  it("the address cannot be placed and the drop-off locker has no point of its own: still refused as before", async () => {
+    const client = fakeClient();
+    const order = EX(dropped("CG648"));
+    const res = await bookShipment(order, deps(xdb(order, { deliveryMode: "door" }), client, { geocoder: geo(null) }));
+    expect(res.skipped).toBe(true);
+    expect(res.reason).toMatch(/could not be placed on the map/);
+    expect(client.shipmentCalls()).toEqual([]);
+  });
+
   it("a person who named a locker on the replacement still wins", async () => {
     const client = fakeClient();
     const order = EX(dropped("CG648"), {});

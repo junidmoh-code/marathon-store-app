@@ -320,7 +320,14 @@ export async function planLockerDelivery({ order, key = "<orderKey>", cfg, clien
 
   // Shopify's point for this address, when there is one, goes to the geocoder first (placeAddress checks its province).
   const geo = shopifyGeo(order);
-  const at = await geocoder(address, ...(geo ? [{ geo }] : []));
+  const placed = await geocoder(address, ...(geo ? [{ geo }] : []));
+  // A locker already chosen for this parcel (the same-locker rule) whose own point is known: when the customer's address
+  // cannot be placed (#2781-EX: a misspelt town), the search is made around that locker instead. Only that locker is
+  // then taken (chosenId below), so nothing is guessed about the customer's address.
+  const chosenAt = order?.shipping?.lockerChoice?.at;
+  const at = placed ?? (chosenAt && Number.isFinite(Number(chosenAt.lat)) && Number.isFinite(Number(chosenAt.lng))
+    ? { lat: Number(chosenAt.lat), lng: Number(chosenAt.lng), from: `locker ${str(order.shipping.lockerChoice.id)}`, by: "locker" }
+    : null);
   // No line to Junid for this one: the map service being down looks the same, and the order's own attention says it.
   if (!at) return refuse(`no Courier Guy locker could be chosen for ${town}: the address could not be placed on the map`, { transient: true, junidLine: null });
   const size = shoe.size;
