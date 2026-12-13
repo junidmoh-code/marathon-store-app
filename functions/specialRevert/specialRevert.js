@@ -56,7 +56,10 @@ async function handleCutSpecial(db, movementId, m, { nowMs = Date.now() } = {}) 
   const plan = planCutRevert({ cuts, live, receiptMs });
   if (plan.skip) {
     // a tracked field that moved since its cut no longer counts: drop it so it never reverts later by surprise
-    if (plan.skip === "price_changed_since_special") await db.ref(`special_cuts/${pid}`).remove().catch(() => {});
+    // compare-and-set (architect review): only if the node is still exactly what we planned against
+    if (plan.skip === "price_changed_since_special") {
+      await db.ref(`special_cuts/${pid}`).transaction((cur) => (cur === null ? null : JSON.stringify(cur) === JSON.stringify(cuts) ? null : cur), undefined, false).catch(() => {});
+    }
     return skip(plan.skip);
   }
   const claimRef = db.ref(`price_reverts/claims/${pid}_cut_${plan.setAtMs ?? "unset"}`);
@@ -85,7 +88,9 @@ async function handleCutSpecial(db, movementId, m, { nowMs = Date.now() } = {}) 
     batchId, at, atMs: nowMs,
   };
   try {
-    await db.ref().update({ ...built.updates, [`special_cuts/${pid}`]: null, [`price_reverts/autocut_${movementId}`]: log,
+    // only the fields put back: a newer cut of the other field stays tracked (architect review)
+    const clear = Object.fromEntries(plan.fields.map((f) => [`special_cuts/${pid}/${f}`, null]));
+    await db.ref().update({ ...built.updates, ...clear, [`price_reverts/autocut_${movementId}`]: log,
       [`price_reverts/claims/${pid}_cut_${plan.setAtMs ?? "unset"}/done`]: true });
   } catch (e) {
     await claimRef.remove().catch(() => {});

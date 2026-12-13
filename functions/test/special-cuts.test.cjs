@@ -26,11 +26,13 @@ function fakeDb(seed) {
         once: async () => ({ val: () => get(p) }),
         set: async (v) => set(p, v),
         update: async (u) => { for (const [k, v] of Object.entries(u)) set(p ? `${p}/${k}` : k, v); },
+        // Admin SDK shape: a NULL guess first; an abort (undefined) ends it there
+        // with no re-run; otherwise, if the guess was wrong, re-run with the real value.
         transaction: async (fn) => {
           const real = get(p);
           let nv = fn(null);
-          if (real !== null) nv = fn(real);
           if (nv === undefined) return { committed: false };
+          if (real !== null) { nv = fn(JSON.parse(JSON.stringify(real))); if (nv === undefined) return { committed: false }; }
           set(p, nv); return { committed: true };
         },
         remove: async () => set(p, null),
@@ -102,7 +104,7 @@ test("receipt into Central puts stock AND retail back, through an undoable price
   assert.equal(r.reverted, true);
   assert.equal(db.root.products[PID].stockPrice, 650);
   assert.equal(db.root.products[PID].retailPrice, 700);
-  assert.equal(db.root.special_cuts?.[PID], undefined);
+  assert.equal(Object.keys(db.root.special_cuts?.[PID] || {}).length, 0, "tracking cleared (RTDB drops the empty parent)");
   const [id] = Object.keys(db.root.price_history);
   assert.equal(db.root.price_history[id].action, "bulk_change");
   assert.deepEqual(db.root.price_history[id].lines[PID].to, { stockPrice: 650, retailPrice: 700 });
@@ -127,4 +129,21 @@ test("Junid's WhatsApp stock-in counts at a shop too", () => {
   assert.equal(isSupplierReceipt({ ...RECEIPT, to: "trophy", reason: "stock-in from Junid's WhatsApp (x)" }, loc), true);
   assert.equal(isSupplierReceipt({ ...RECEIPT, to: "trophy", reason: null }, loc), false);
   assert.equal(isSupplierReceipt({ ...RECEIPT, to: "hub2", reason: null }, loc), true);
+});
+
+test("trigger: a raise of a tracked field clears it even with a null first guess", async () => {
+  const db = fakeDb({});
+  await handleBatch(db, "pb_1", { action: "single_edit", atMs: CUT_MS, at: "x", lines: { [PID]: NIZZA_CUT } });
+  await handleBatch(db, "pb_2", { action: "single_edit", atMs: CUT_MS + 5, at: "y", lines: { [PID]: { name: "Nizza", from: { stockPrice: 450 }, to: { stockPrice: 600 } } } });
+  assert.equal(db.root.special_cuts[PID].stockPrice, undefined);
+  assert.ok(db.root.special_cuts[PID].retailPrice, "the other field stays tracked");
+});
+
+test("a revert of one field leaves a newer cut of the other field tracked", async () => {
+  const db = fakeDb({ products: { [PID]: { name: "Nizza", stockPrice: 450, retailPrice: 500 } },
+    special_cuts: { [PID]: { stockPrice: { original: 650, special: 450, setAtMs: CUT_MS }, retailPrice: { original: 700, special: 400, setAtMs: CUT_MS } } } });
+  const r = await handleMovement(db, "mv9", RECEIPT, { registry: REG, nowMs: Date.parse("2026-12-12T10:36:30Z") });
+  assert.equal(r.reverted, true);
+  assert.equal(db.root.products[PID].stockPrice, 650);
+  assert.equal(db.root.products[PID].retailPrice, 500, "retail moved since its cut: left alone");
 });
