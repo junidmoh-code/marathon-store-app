@@ -7394,3 +7394,8 @@ exports.hub3PullSend = require("./hub3Pull/index.cjs").hub3PullSend;
 // written here. lib/pine-designer.cjs.
 // Deploy scoped:  firebase deploy --only functions:pineDesignerSend
 exports.pineDesignerSend = require("./pineDesigner/index.cjs").pineDesignerSend;
+
+// S74 (Junid 13 Dec 2026): specials made as plain price cuts are remembered at
+// /special_cuts so specialRevertOnReceipt ends them on new stock too.
+//   firebase deploy --only functions:specialCutOnPriceBatch
+exports.specialCutOnPriceBatch = require("./specialRevert/specialCuts.js").specialCutOnPriceBatch;

@@ -34,7 +34,12 @@ function isSupplierReceipt(m, locationOf) {
   if (!(Number(m.qty) > 0)) return false;
   if (!isSupplierReason(m.reason)) return false;
   const loc = locationOf ? locationOf(m.to) : null;
-  return !!loc && (loc.type === "central" || loc.type === "hub");
+  if (!loc) return false;
+  if (loc.type === "central" || loc.type === "hub") return true;
+  // S74 (13 Dec): Junid's WhatsApp stock-in is new stock wherever it lands,
+  // a shop included. A plain receive at a shop stays out: the shop loads
+  // (e.g. Marathon Pine's opening count, 15-16 Nov) used the same button.
+  return loc.type === "store" && typeof m.reason === "string" && /^stock-in from /.test(m.reason);
 }
 
 module.exports = { isSupplierReceipt, isSupplierReason };
