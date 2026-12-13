@@ -472,12 +472,13 @@ test("S68 clothing: 3 remain after Marathon PE + Concrete → step 3 moves exact
   assert.match(hist.msg, /3 to Hub 2/);
   noRequests(db);
 });
-test("S68 clothing: 100 remain → Hub 2 gets only its policy (3 a size), the rest stays at Central", async () => {
+test("S68 clothing: 100 remain → Hub 2 gets only its OWN policy (target 3 less Marathon PE's 2 = 1 a size), the rest stays at Central", async () => {
   const p = tee();
   const db = clothingWorld({ products: { h4: p }, stock: { central: { h4: cells({ S: 24, M: 24, L: 24, XL: 24, XXL: 24 }) } } });
   const { rec } = await runClothing(db, "h4", p);
-  assert.equal(held(db, "marathon-pe", "h4"), 10); assert.equal(held(db, "concrete", "h4"), 10); assert.equal(held(db, "hub2", "h4"), 15);
-  assert.equal(held(db, "central", "h4"), 120 - 35);
+  assert.equal(held(db, "marathon-pe", "h4"), 10); assert.equal(held(db, "concrete", "h4"), 10); assert.equal(held(db, "hub2", "h4"), 5);
+  assert.equal(held(db, "central", "h4"), 120 - 25);
+  assert.equal(rec.steps.s3.lines.S.want, 1);
   assert.equal(rec.status, "done");
   noRequests(db);
 });
@@ -487,9 +488,9 @@ test("S68 clothing: Hub 2's own stock counts against its policy; an open Hub 2 r
     refill_requests: { engineRow: { productId: "h5", size: "M", qty: 3, requestingLocation: "hub2", status: "open", createdFrom: { engine: true } } } });
   const { rec } = await runClothing(db, "h5", p);
   const q = Object.fromEntries(Object.entries(rec.steps.s3.lines).map(([k, l]) => [k, l.qty]));
-  assert.equal(q.S, 1);   // policy 3 − 2 already at Hub 2
-  assert.equal(q.M, 3);   // the open engine row reserves nothing — the scan withdraws it once Hub 2 holds the stock
-  assert.equal(q.L, 3);
+  assert.equal(q.S, undefined);   // own policy 1 (3 − Marathon PE's 2), and Hub 2 already holds 2
+  assert.equal(q.M, 1);   // the open engine row reserves nothing — the scan withdraws it once Hub 2 holds the stock
+  assert.equal(q.L, 1);
   assert.equal(readAt(db.state.root, "refill_requests/engineRow").status, "open");   // intake never touches a request
 });
 test("S68 clothing: nothing for the shop or Concrete → only step 3, and nothing moves until someone confirms carrying it", async () => {
@@ -696,4 +697,47 @@ test("S69 restock: the round never goes back (a decide that writes nothing still
   assert.ok((await ia.restockIntake({ db, uid: "u1", data: { pid: "r3" }, nowMs: NOW + 1 })).skipped);
   db.state.root.stock.central.r3 = cells({ S: 4 });
   assert.equal((await ia.restockIntake({ db, uid: "u1", data: { pid: "r3" }, nowMs: NOW + 2 })).round, 5);
+});
+
+// ─── Hub 2's OWN policy at intake (Junid, 13 Dec 2026 15:23) ────────────────
+test("hubOwnWants: Hub 2's target less the chosen shop's policy, never below 0; sizes without a shop policy keep Hub 2's whole target", () => {
+  const out = ia.hubOwnWants({ _: { size: "_", want: 10 }, S: { size: "S", want: 2 }, M: { size: "M", want: 3 }, XS: { size: "XS", want: 2 } }, { _: { want: 5 }, S: { want: 2 }, M: { want: 2 } });
+  assert.deepEqual(out, { _: { size: "_", want: 5, target: 10 }, M: { size: "M", want: 1, target: 3 }, XS: { size: "XS", want: 2, target: 2 } });
+});
+const hat = (extra = {}) => ({ name: "Lacoste bucket hat khaki", brand: "Lacoste", category: "Clothing", productType: "clothing", categoryKey: "caps-beanies", sizes: ["_"], createdBy: { uid: "u1", deviceId: "d1", at: NOW - 1000 }, ...extra });
+const hatWorld = (pid, centralQty, extra = {}) => {
+  const db = clothingWorld({ products: { [pid]: hat() }, stock: { central: { [pid]: cells({ _: centralQty }) } }, ...extra });
+  // the live caps-beanies policy (11 Dec): Hub 2 10 (the old combined number), Marathon PE 5; Concrete 5 per design (division)
+  db.state.root.config.refillEngine.categoryPolicy["caps-beanies"] = { hub2: pol(10), "marathon-pe": pol(5), concrete: pol(5) };
+  db.state.root.settings.autosolve.patterns.clothing["lacoste__caps-beanies"] = { shop: "marathon-pe", n: 20, of: 20 };
+  return db;
+};
+test("THE KHAKI BUCKET HAT: 19 arrive → Marathon PE 5, Concrete 5, Hub 2 its own 5 (not 9), 4 stay at Central", async () => {
+  const db = hatWorld("hat1", 19);
+  const { rec } = await runClothing(db, "hat1", hat());
+  assert.equal(held(db, "marathon-pe", "hat1"), 5); assert.equal(held(db, "concrete", "hat1"), 5);
+  assert.equal(rec.steps.s3.lines._.qty, 5); assert.equal(rec.steps.s3.lines._.want, 5);
+  assert.equal(held(db, "hub2", "hat1"), 5); assert.equal(held(db, "central", "hat1"), 4);
+  noRequests(db);
+});
+test("hat, short: 12 arrive → Marathon PE 5, Concrete 5, Hub 2 the 2 left", async () => {
+  const db = hatWorld("hat2", 12);
+  await runClothing(db, "hat2", hat());
+  assert.equal(held(db, "hub2", "hat2"), 2); assert.equal(held(db, "central", "hat2"), 0);
+});
+test("a pop-up planned before the fix (step 3 says 9) moves only Hub 2's own 5 at the tap", async () => {
+  const db = hatWorld("hat3", 19);
+  await ia.decideIntake({ db, pid: "hat3", product: hat(), nowMs: NOW });
+  let t = NOW;
+  for (const step of ["s1", "s2"]) for (const k of Object.keys(readAt(db.state.root, `settings/autosolve/intake/hat3`).steps[step].lines)) await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "hat3", step, key: k }, nowMs: (t += 1000) });
+  db.state.root.settings.autosolve.intake.hat3.steps.s3 = { loc: "hub2", title: "Take to Hub 2 now", lines: { _: { size: "_", qty: 9, want: 10 } } };
+  await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "hat3", step: "s3", key: "_" }, nowMs: (t += 1000) });
+  assert.equal(held(db, "hub2", "hat3"), 5); assert.equal(held(db, "central", "hat3"), 4);
+});
+test("planHubLeg without a shop policy (the S69 repair script) still gives Hub 2 only its own part", async () => {
+  const db = hatWorld("hat4", 19);
+  const engineCfg = db.state.root.config.refillEngine;
+  const leg = await ia.planHubLeg({ db, pid: "hat4", product: hat(), shop: "marathon-pe", central: { _: { qty: 19 } }, plannedOut: {}, config: { ...engineCfg, mode: undefined }, network: null });
+  if (leg.lines) assert.deepEqual(leg.lines.map((l) => [l.key, l.qty, l.want]), [["_", 5, 5]]);
+  else assert.fail(`no lines: ${leg.none}`);
 });
