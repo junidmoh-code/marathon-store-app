@@ -734,3 +734,10 @@ test("a pop-up planned before the fix (step 3 says 9) moves only Hub 2's own 5 a
   await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "hat3", step: "s3", key: "_" }, nowMs: (t += 1000) });
   assert.equal(held(db, "hub2", "hat3"), 5); assert.equal(held(db, "central", "hat3"), 4);
 });
+test("planHubLeg without a shop policy (the S69 repair script) still gives Hub 2 only its own part", async () => {
+  const db = hatWorld("hat4", 19);
+  const engineCfg = db.state.root.config.refillEngine;
+  const leg = await ia.planHubLeg({ db, pid: "hat4", product: hat(), shop: "marathon-pe", central: { _: { qty: 19 } }, plannedOut: {}, config: { ...engineCfg, mode: undefined }, network: null });
+  if (leg.lines) assert.deepEqual(leg.lines.map((l) => [l.key, l.qty, l.want]), [["_", 5, 5]]);
+  else assert.fail(`no lines: ${leg.none}`);
+});

@@ -401,6 +401,7 @@ function intakeComplete(rec) {
 // the chosen shop's policy for that size, never below 0. The engine targets
 // themselves are untouched. `shopPolicy` = { key: { want } } (the shop's
 // policy, before anything it already holds is taken off).
+const HUB2_OWN = "hub2";
 function hubOwnWants(wants, shopPolicy) {
   const out = {};
   for (const [key, w] of Object.entries(wants || {})) {
@@ -429,7 +430,7 @@ function hubLegLines({ wants, hubRow, free, queued = new Set(), cap = 20 }) {
  * no route from Central, the engine is off for it, or it is paused.
  * → { hub, lines: [...] } | { hub, none }
  */
-async function planHubLeg({ db, pid, product, shop, central, plannedOut, config, network, shopPolicy = {} }) {
+async function planHubLeg({ db, pid, product, shop, central, plannedOut, config, network, shopPolicy = null }) {
   const engine = require("./refill-engine.cjs");
   const networkRegistry = require("./network-registry.cjs");
   const { hubForShop } = require("./first-batch.cjs");
@@ -440,7 +441,14 @@ async function planHubLeg({ db, pid, product, shop, central, plannedOut, config,
   if (cfg.enabled !== true || (cfg.mode && engine.networkRouting(cfg, network).modeOf(hub) !== "live")) return { hub, none: "engine_off" };
   if (isLocationPaused(cfg, hub)) return { hub, none: "location_paused" };
   const hubRow = (await val(db, `stock/${hub}/${pid}`)) || {};
-  const wants = hubOwnWants(clothingWants({ engine, config: cfg, network, product, pid, loc: hub, centralRow: central || {}, targetRow: await val(db, `stock_targets/${hub}/${pid}`) }), shopPolicy);
+  const hubWants = clothingWants({ engine, config: cfg, network, product, pid, loc: hub, centralRow: central || {}, targetRow: await val(db, `stock_targets/${hub}/${pid}`) });
+  // Hub 2 only: its targets are the old shop + Hub 2 numbers. A caller that
+  // does not pass the shop's policy (the S69 repair script) gets it read here.
+  let wants = hubWants;
+  if (hub === HUB2_OWN && CLOTHING_SHOPS.includes(shop)) {
+    const sp = shopPolicy || clothingWants({ engine, config: cfg, network, product, pid, loc: shop, centralRow: central || {}, targetRow: await val(db, `stock_targets/${shop}/${pid}`) });
+    wants = hubOwnWants(hubWants, sp);
+  }
   const left = {};
   for (const [k, f] of Object.entries(freeAtCentral(central))) left[k] = Math.max(f - num(plannedOut?.[k]), 0);
   const cap = num(cfg.maxUnitsPerIntent) > 0 ? num(cfg.maxUnitsPerIntent) : 20;
@@ -984,7 +992,7 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
       const wants = clothingWants({ engine, config, network, product, pid, loc, centralRow: central || {}, targetRow: await val(db, `stock_targets/${loc}/${pid}`) });
       // A clothing record's hub step (Hub 2) is held to Hub 2's OWN policy here
       // too, so a pop-up planned before 13 Dec never sends the combined number.
-      const hubStep = clothing && rec.kind === "clothing" && !SHOP_LOCS.includes(loc) && CLOTHING_SHOPS.includes(rec.shop);
+      const hubStep = clothing && rec.kind === "clothing" && loc === HUB2_OWN && CLOTHING_SHOPS.includes(rec.shop);
       const shopPolicy = hubStep ? clothingWants({ engine, config, network, product, pid, loc: rec.shop, centralRow: central || {}, targetRow: await val(db, `stock_targets/${rec.shop}/${pid}`) }) : null;
       want = num((hubStep ? hubOwnWants(wants, shopPolicy) : wants)[key]?.want);
     } else {
