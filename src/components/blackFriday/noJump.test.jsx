@@ -1,5 +1,5 @@
 // Black Friday card — NOTHING MOVES UNDER HIS FINGER + ONE TOTAL (Junid, 6 Dec 2026).
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import "fake-indexeddb/auto";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -216,5 +216,71 @@ describe("the price is never held (Junid, 11 Dec 2026)", () => {
     expect(v.changed).toBe(1);
     expect(v.rows[0].price).toBe(700);
     expect(v.rows[0].repostQueued).toBeUndefined();
+  });
+});
+
+// BACK AFTER A LONG TIME AWAY (13 Dec 2026): 13 new watches sat behind the "N new" bar on a screen left open since morning.
+describe("the card: coming back to it", () => {
+  async function awayFor(ms, { scrollY = 0, tick = false, approve = false, waiting = false } = {}) {
+    let onVis = null;
+    let visibility = "visible";
+    globalThis.document = { get visibilityState() { return visibility; }, addEventListener: (e, f) => { if (e === "visibilitychange") onVis = [...(onVis || []), f]; }, removeEventListener: () => {}, querySelector: () => null, querySelectorAll: () => [] };
+    globalThis.window = { scrollY, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    const api = fakeApi(waiting ? { approve: vi.fn(() => new Promise(() => {})) } : {});
+    // The real card reads the precomputed list (head + pages): a new time on it = a rebuilt list.
+    let at = 1;
+    api.head = vi.fn(async () => ({ at: at++, v: 4, pageSize: 25, counts: { newArrivals: 0, review: api.st.review.length, approved: 0, posted: 0 }, first: { newArrivals: [], review: api.st.review, approved: [], posted: [] }, totals: {}, rejected: [], styles: {}, meta: {} }));
+    api.pages = vi.fn(async (tab, from) => ({ tab, from, at: at - 1, pages: [] }));
+    const r = await mount(api);
+    if (tick) {
+      await act(async () => { byId(r, "select-toggle").props.onClick(); });
+      await act(async () => { byId(r, "row-p01").props.onClick(); });
+    }
+    if (approve) { await act(async () => { byId(r, "approve-p02").props.onClick(); }); await flush(); }
+    if (waiting) await act(async () => { byId(r, "approve-p02").props.onClick(); });
+    api.st.review = [row("new1", 200), ...api.st.review];
+    const now = vi.spyOn(Date, "now");
+    const t0 = 1797000000000;
+    now.mockReturnValue(t0);
+    visibility = "hidden";
+    await act(async () => { onVis.forEach((f) => f()); });
+    now.mockReturnValue(t0 + ms);
+    visibility = "visible";
+    await act(async () => { onVis.forEach((f) => f()); });
+    await flush();
+    now.mockRestore();
+    return r;
+  }
+  afterEach(() => { delete globalThis.document; delete globalThis.window; });
+
+  it("10 minutes or more, at the top, nothing ticked: the new rows are shown, no bar", async () => {
+    const r = await awayFor(11 * 60 * 1000);
+    expect(order(r)[0]).toBe("new1");
+    expect(has(r, "new-bar")).toBe(false);
+  });
+  it("a short while away: held behind the bar as before", async () => {
+    const r = await awayFor(2 * 60 * 1000);
+    expect(order(r)[0]).toBe("p00");
+    expect(has(r, "new-bar")).toBe(true);
+  });
+  it("scrolled down: nothing moves", async () => {
+    const r = await awayFor(11 * 60 * 1000, { scrollY: 400 });
+    expect(order(r)[0]).toBe("p00");
+    expect(has(r, "new-bar")).toBe(true);
+  });
+  it("a row approved on screen keeps its Undo: nothing moves", async () => {
+    const r = await awayFor(11 * 60 * 1000, { approve: true });
+    expect(has(r, "settled-undo-p02")).toBe(true);
+    expect(order(r)[0]).toBe("p00");
+  });
+  it("an Approve still waiting for its answer: nothing moves", async () => {
+    const r = await awayFor(11 * 60 * 1000, { waiting: true });
+    expect(order(r)[0]).toBe("p00");
+    expect(has(r, "new-bar")).toBe(true);
+  });
+  it("something ticked: nothing moves", async () => {
+    const r = await awayFor(11 * 60 * 1000, { tick: true });
+    expect(order(r)[0]).toBe("p00");
+    expect(has(r, "new-bar")).toBe(true);
   });
 });

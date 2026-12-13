@@ -955,37 +955,49 @@ export default function BlackFridayScreen({ api, onExit }) {
   // Every re-read is QUIET: the rows are replaced in place and the screen stays on the same row.
   const keepAnchor = useRef(null);
   const patches = useRef(new Map()); // taps the server's list may not hold yet (withPatches)
-  const swapIn = (d) => { keepAnchor.current = visibleAnchor(); setMain(d); setError(null); };
+  // BACK AFTER A LONG TIME AWAY (13 Dec 2026): the held order is hours old — 63 New Arrivals sat behind the
+  // "N new" bar and the tab looked like 4. Away QUIET_AFTER_HIDDEN_MS or more: the read made on coming back
+  // (and only that one) takes the newest order, as on opening the card — while he is still at the top with
+  // nothing ticked, tapped, approved or changed on screen. Otherwise nothing moves (the bar), and Undo stays.
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  const tapRef = useRef(false); // a tap still on its way to the server (its row is not settled yet)
+  tapRef.current = busy || pending.size > 0;
+  const mayRetake = () => !tapRef.current && !selectedRef.current.size && !settledRef.current.size && !touched.current.size && !(typeof window !== "undefined" && (window.scrollY || 0) >= 50);
+  // (the data first, then the order let go: the other way round, a render in between would freeze the old rows again)
+  const swapIn = (d, wantRetake = false) => { const retake = wantRetake && mayRetake(); keepAnchor.current = retake ? null : visibleAnchor(); setMain(d); setError(null); if (retake) resync([tabRef.current, "under"]); };
   // The whole main view computed now (bfCampaignList, no view): after an action whose answer carries no row
   // (bulk, Approve all 30+, Undo, a new photo), on ↻, and when the precomputed list cannot be read.
-  const loadFull = useCallback(() => {
+  const loadFull = useCallback(({ retake = false } = {}) => {
     const t = ++ticket.current;
     const asked = serverNowMs();
     return api.list("main").then((d) => {
       if (t !== ticket.current) return null;
       for (const [pid, p] of [...patches.current]) if (p.at < asked) patches.current.delete(pid); // computed after those taps
-      swapIn(withPatches({ ...d, full: true }, patches.current, null));
+      swapIn(withPatches({ ...d, full: true }, patches.current, null), retake);
       return null;
     }, (e) => { if (t === ticket.current) setError(e?.message || String(e)); return null; });
   }, [api]); // eslint-disable-line react-hooks/exhaustive-deps
   // The precomputed list: the head (counts + first page of each tab). On a refresh, the pages that were on
   // the card come back too and swap in one go; when the server's list has not changed, no rows are read.
   // → the head (or null).
-  const load = useCallback(({ force = false, again = false } = {}) => {
-    if (!useIndex) return loadFull();
+  const load = useCallback(({ force = false, again = false, retake = false } = {}) => {
+    if (!useIndex) return loadFull({ retake });
     const t = ++ticket.current;
     return api.head().then(async (h) => {
       if (t !== ticket.current) return h;
       // A server without the precomputed list answers with the whole list: use it as it is.
       if (!h || !h.first || !h.counts) {
-        if (h && Array.isArray(h.review)) { swapIn({ ...h, full: true }); return null; }
+        if (h && Array.isArray(h.review)) { swapIn({ ...h, full: true }, retake); return null; }
         throw new Error("no list");
       }
       const base = mainRef.current;
       const live = { selection: h.selection || null, brain: h.brain || null, dirty: !!h.dirty };
       if (base && !base.full && base.indexAt === h.at && !force) {
+        const letGo = retake && mayRetake(); // no newer list, but rows may still be held back from before
         setMain((d) => (d ? { ...d, ...live, totals: h.totals || d.totals, cached: false } : d));
         setError(null);
+        if (letGo) resync([tabRef.current, "under"]);
         return h;
       }
       let next = fromHead(h);
@@ -998,15 +1010,15 @@ export default function BlackFridayScreen({ api, onExit }) {
             const res = await api.pages(tb, from, n);
             if (t !== ticket.current) return h;
             const nx = addPages(next, { ...res, n });
-            if (nx === null) { if (!again) return load({ force, again: true }); break; } // rebuilt meanwhile: once more
+            if (nx === null) { if (!again) return load({ force, again: true, retake }); break; } // rebuilt meanwhile: once more
             next = nx;
           }
         }
       }
       if (t !== ticket.current) return h;
-      swapIn(withPatches(next, patches.current, h.at));
+      swapIn(withPatches(next, patches.current, h.at), retake);
       return h;
-    }).catch(() => (t === ticket.current ? loadFull() : null));
+    }).catch(() => (t === ticket.current ? loadFull({ retake }) : null));
   }, [api, useIndex, loadFull]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { if (keepAnchor.current) { scrollToAnchor(keepAnchor.current); keepAnchor.current = null; } }, [main, syncN]);
   // More rows of a tab as he scrolls (n pages at a time). A list rebuilt meanwhile: one quiet refresh.
@@ -1274,7 +1286,7 @@ export default function BlackFridayScreen({ api, onExit }) {
       hiddenAt.current = null;
       // A photo waited for since before he left, for longer than a photo takes: the card stops waiting (NO FROZEN CARD).
       if (away >= GEN_BACK_MS) for (const [, g] of genRelease.current) if (Date.now() - g.at >= GEN_BACK_MS) g.release();
-      if (away >= (useIndex ? BACK_REFRESH_MS : QUIET_AFTER_HIDDEN_MS)) load();
+      if (away >= (useIndex ? BACK_REFRESH_MS : QUIET_AFTER_HIDDEN_MS)) load({ retake: away >= QUIET_AFTER_HIDDEN_MS });
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     const onHide = () => { savePlace(); flushSel(); };
