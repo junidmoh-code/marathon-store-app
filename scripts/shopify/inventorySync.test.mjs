@@ -26,8 +26,12 @@ import { createRequire } from "node:module";
 // against the CURRENT value and applies the result, which is what makes the
 // mid-flight race expressible: a test can mutate the store between the read and
 // the clear and see what the transaction decides.
+// These fixtures predate the website-sellable step (S76) and pin OTHER rules, so they run with it switched off unless a
+// test sets the config itself; the step has its own tests (pickableStock.sellable.test.mjs).
+const S76_OFF = { sellable: { off: true } };
 function fakeDb(store, { onTransaction } = {}) {
   const at = (path) => {
+    if (path === "config/onlineOrders/pickable" && store?.config?.onlineOrders?.pickable === undefined) return S76_OFF;
     const parts = path.split("/");
     let node = store;
     for (const p of parts) { node = node?.[p]; if (node === undefined) return undefined; }

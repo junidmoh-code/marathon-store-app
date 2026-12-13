@@ -107,7 +107,7 @@ const sweepSearchIndex = (...a) => (IS_MARATHON ? sweepSearchIndexRaw(...a) : Pr
 // its storefront quantity in step with the shops. Without it the shop was
 // offering 220 variants it had none of. See inventorySync.mjs.
 import { sweepDirty as sweepInventoryDirty, sweepBacklog as sweepInventoryBacklog, syncProduct as syncInventoryProduct, isListedOnShopify, HEALTH_PATH, locationNames as inventoryLocationNames, reservedBySize, releasedBySize, onlineHoldAdjustment, withoutForeignHolds } from "./inventorySync.mjs";
-import { pickableTree, routableFor, readCellHolds, readPickableRules, readPipeline, readUnverified, withoutUnverified } from "./pickableStock.mjs";
+import { pickableTree, routableFor, readCellHolds, readPickableRules, readPipeline, readUnverified, withoutUnverified, sellableFor } from "./pickableStock.mjs";
 import { productIsFootwear } from "../../src/utils/footwearLine.js";
 import { sweepMovements } from "./movementSync.mjs";
 // PRICE. The app owns it; this module is the only place that decides the
@@ -1343,7 +1343,10 @@ for (const [done, { pid, want }] of capped.entries()) {
     const { tree: routable } = await routableFor(pickGet, held, pid, pickRules, productIsFootwear);
     // …and unverified units (reversed reject write-offs, Junid 5 Dec 2026) — the same helper desiredFor uses. Unreadable
     // THROWS: the publish is refused and retried rather than offering units nobody has confirmed.
-    const { tree: pickable } = withoutUnverified(routable, pid, await readUnverified(pickGet, pid));
+    const { tree: verified } = withoutUnverified(routable, pid, await readUnverified(pickGet, pid));
+    // …and what the website may SELL (S76, pickableStock.mjs sellableFor) — the same step desiredFor applies last.
+    // Unreadable store customer-order holds THROW: the publish is refused and retried.
+    const { tree: pickable } = await sellableFor(pickGet, verified, pid, holdsNode, pickRules, await serverNowMs(db));
     const totals = withoutForeignHolds(networkTotals(pickable, pid, sizes), holdsNode, pendingForeign);
     const heldBySize = reservedBySize(holdsNode);
     const releasedHeld = releasedBySize(holdsNode);

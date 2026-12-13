@@ -198,10 +198,13 @@ describe("readers", () => {
 describe("desiredFor — what the website is told", () => {
   beforeEach(() => forgetPickableRules());
   const db = (store) => ({ ref: (path) => ({ get: async () => ({ val: () => path.split("/").reduce((n, p) => (n == null ? undefined : n[p]), store) ?? null }) }) });
+  // The S76 sellable step is off here (these pin the shelf holds and routes); it has its own file.
   const store = (extra = {}) => ({
+    config: { onlineOrders: { pickable: { sellable: { off: true }, ...(extra.config?.onlineOrders?.pickable || {}) } } },
     shopify_sync: { P: { shopifyProductId: "gid://shopify/Product/1", variants: { 8: { shopifyVariantId: "v8" }, 9: { shopifyVariantId: "v9" } } } },
     stock: { hub1: { P: { 8: cell(1, T - 20 * 864e5), 9: cell(1, T - 864e5) } }, central: { P: { 8: cell(2, T - 864e5) } } },
     ...extra,
+    config: { onlineOrders: { pickable: { sellable: { off: true }, ...(extra.config?.onlineOrders?.pickable || {}) } } },
   });
   it("a held cell is not counted, and is named in `hidden`", async () => {
     const r = await desiredFor(db(store({ [CELL_HOLDS_PATH]: { P: { 8: { hub1: { at: T, kind: "shop_not_found" } } } } })), "P", ["hub1", "central"]);

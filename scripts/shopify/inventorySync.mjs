@@ -43,7 +43,7 @@ import {
   ONLINE_EXCLUDED_LOCATIONS,
 } from "./inventory.mjs";
 import { ONLINE_RESERVATIONS_PATH, heldUnits } from "../../src/utils/onlineOrders.js";
-import { pickableTree, routableFor, readCellHolds, readPickableRules, readPipeline, loneCells, heldCells, readUnverified, withoutUnverified } from "./pickableStock.mjs";
+import { pickableTree, routableFor, readCellHolds, readPickableRules, readPipeline, loneCells, heldCells, readUnverified, withoutUnverified, sellableFor } from "./pickableStock.mjs";
 import { productIsFootwear } from "../../src/utils/footwearLine.js";
 
 // The node the trigger writes to and this sweep drains.
@@ -116,8 +116,12 @@ export async function desiredFor(db, pid, locNames = null) {
   const { tree: routable, hidden: offRoute } = await routableFor(get, held, pid, pickRules, productIsFootwear);
   // Unverified units (reversed reject write-offs, Junid 5 Dec 2026) never reach the website. readUnverified THROWS when
   // the node cannot be read: no push for this product this tick (fail closed, pickableStock.mjs).
-  const { tree: pickable, hidden: unverified } = withoutUnverified(routable, pid, await readUnverified(get, pid));
-  const hidden = [...heldHidden, ...offRoute, ...unverified];
+  const { tree: verified, hidden: unverified } = withoutUnverified(routable, pid, await readUnverified(get, pid));
+  // What the website may SELL (S76, Junid 13 Dec 2026): free stock after holds, the Hub 2 / Marathon PE buffer, no
+  // lone last piece, nothing stale, Central only when recently scanned — pickableStock.mjs sellableFor. Store
+  // customer-order holds THROW when unreadable: no push for this product this tick (fail closed).
+  const { tree: pickable, hidden: unsellable } = await sellableFor(get, verified, pid, holds, pickRules, Date.now());
+  const hidden = [...heldHidden, ...offRoute, ...unverified, ...unsellable];
   // `singles`: this product's lone pieces at shops and hubs, from the cells just read (no extra read) — the nightly
   // sweep hands them to the daily shelf-check list (scripts/online/shelf-checks.mjs).
   return { map, totals: withoutForeignHolds(networkTotals(pickable, pid, sizes), holds), reserved: reservedBySize(holds), released: releasedBySize(holds), hidden, singles: loneCells(tree, pid, sizes), held: heldCells(tree, pid) };

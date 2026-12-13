@@ -23,10 +23,14 @@ import { summarize, oversell, exceedsZeroGuard, rollbackEntries, keysNeedingGidL
 const require = createRequire(import.meta.url);
 
 // ── Fake RTDB ────────────────────────────────────────────────────────────────
+// These fixtures predate the website-sellable step (S76) and pin OTHER rules, so they run with it switched off unless a
+// test sets the config itself; the step has its own tests (pickableStock.sellable.test.mjs).
+const S76_OFF = { sellable: { off: true } };
 function fakeRtdb(store) {
   const reads = [];
   const parts = (p) => p.split("/").filter(Boolean);
   const at = (p) => {
+    if (p === "config/onlineOrders/pickable" && store?.config?.onlineOrders?.pickable === undefined) return S76_OFF;
     let n = store;
     for (const k of parts(p)) { n = n?.[k]; if (n === undefined) return null; }
     return n ?? null;

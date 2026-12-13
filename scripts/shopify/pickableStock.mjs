@@ -97,6 +97,8 @@ export function rulesFrom(config) {
     staleSingle: null,
     oldSingle: os.off === true ? null : { days: Number.isFinite(days) && days >= 1 ? days : OLD_SINGLE_DEFAULT.days },
     routableOnly: c.unroutableOff !== true,
+    // Website-sellable quantity (S76, Junid 13 Dec 2026) — see "WHAT THE WEBSITE MAY SELL" below.
+    sellable: sellableRulesFrom(c.sellable),
   };
 }
 
@@ -413,4 +415,157 @@ export function withoutUnverified(tree, pid, node) {
     }
   }
   return hidden.length ? { tree: out, hidden } : { tree, hidden };
+}
+
+// ── WHAT THE WEBSITE MAY SELL (S76-WEBSTOCK, Junid 13 Dec 2026) ──────────────
+// The steps above leave out shelves that said "not here", shelves no route picks
+// and unverified units. This last step turns what is left into the number a web
+// customer may buy, per product, size and location, and the website is told the
+// SUM over the locations online orders pick from (routableFor already dropped the
+// rest). It is the ONE function that decides it: both push paths
+// (inventorySync.mjs desiredFor, reconcile.mjs publish/relist) call
+// sellableFor, and the 30-day replay (scripts/audit/web-unavailable/
+// replay-sellable.mjs) calls the same pure sellableQty, so the replay measures
+// exactly what ships.
+//
+// Per location, in this order (all thresholds in /config/onlineOrders/pickable/sellable):
+//   free  = on hand − website-order holds there − store customer-order holds there
+//   Hub 2, Marathon PE  free − 1                          (buffer, before the rules below)
+//   Central             0 unless scanned/counted there in the last centralDays (14)
+//   any location        0 when untouched for staleDays (30) — no sale, scan in,
+//                        transfer in or out, count or shelf check — until it next moves
+//   any location        0 when exactly 1 is left
+// never below 0.
+//
+// "Touched" = the later of the cell's `updatedAt` (stamped by every stock movement
+// and by the shelf check) and `checkedAt`. A cell with no stamp has never been
+// moved by the ledger: it counts as untouched. At Central every movement is a scan
+// (receiving, picking, transfer in) or a count, so the same stamp answers "scanned
+// or counted"; Central never sells.
+//
+// THE ARITHMETIC WITH WEBSITE HOLDS. The pushed on_hand later loses this store's
+// own website holds (onlineHoldAdjustment, netted against Shopify's committed)
+// and other stores' holds (withoutForeignHolds). Those units must therefore STAY
+// in the cell here, or they would be taken off twice: a cell leaves this step at
+//   min(on hand, website-held there) + sellable
+// Store customer-order holds are not subtracted anywhere else, so they are simply
+// never added back. The tills, the refill engine and every count still see the
+// real on-hand: nothing here writes a cell.
+//
+// Fail closed: an unreadable customer-order hold node throws (no push for that
+// product this tick), like readUnverified.
+export const SELLABLE_DEFAULT = Object.freeze({
+  single: true,
+  staleDays: 30,
+  centralDays: 14,
+  centralLocations: Object.freeze(["central"]),
+  buffer: Object.freeze({ hub2: 1, "marathon-pe": 1 }),
+});
+
+const posInt = (v, dflt) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= 1 ? n : dflt; };
+
+/** /config/onlineOrders/pickable/sellable → the rules in force. Absent = the defaults (ON). */
+export function sellableRulesFrom(config) {
+  const c = config && typeof config === "object" ? config : {};
+  if (c.off === true) return null;
+  let buffer = SELLABLE_DEFAULT.buffer;
+  if (c.buffer && typeof c.buffer === "object") {
+    buffer = {};
+    for (const [loc, n] of Object.entries(c.buffer)) { const b = Math.floor(Number(n)); if (keyOk(loc) && Number.isFinite(b) && b > 0) buffer[loc] = b; }
+  }
+  const centralLocations = Array.isArray(c.centralLocations) ? c.centralLocations.filter(keyOk) : SELLABLE_DEFAULT.centralLocations;
+  return {
+    single: c.singleOff !== true,
+    staleDays: c.staleOff === true ? null : posInt(c.staleDays, SELLABLE_DEFAULT.staleDays),
+    centralDays: c.centralOff === true ? null : posInt(c.centralDays, SELLABLE_DEFAULT.centralDays),
+    centralLocations,
+    buffer,
+  };
+}
+
+/** When a cell was last touched (a movement or a shelf check), in ms; null when it carries no stamp. */
+export function cellTouchMs(cell) {
+  if (cell === null || typeof cell !== "object") return null;
+  const a = Date.parse(cell.updatedAt), b = Date.parse(cell.checkedAt);
+  const t = Math.max(Number.isFinite(a) ? a : -Infinity, Number.isFinite(b) ? b : -Infinity);
+  return Number.isFinite(t) ? t : null;
+}
+
+/**
+ * THE rule, one cell. PURE. Shared with the replay.
+ *   qty        units on hand after the earlier steps
+ *   held       units website orders hold at this location (they stay counted — see the header)
+ *   customer   units store customer orders hold at this location
+ *   touchMs    cellTouchMs(cell) — or, in the replay, the last movement before the order
+ * → { sellable, why } where why is null (nothing taken) or the last rule that took units off
+ *   ("customer_order" | "buffer" | "central_unscanned" | "stale" | "single").
+ */
+export function sellableQty({ loc, qty, held = 0, customer = 0, touchMs = null, nowMs }, rules = sellableRulesFrom(null)) {
+  const onHand = Math.max(0, Math.floor(Number(qty) || 0));
+  const free = onHand - Math.max(0, Number(held) || 0) - Math.max(0, Number(customer) || 0);
+  if (!rules) return { sellable: Math.max(0, free), why: free <= 0 && customer > 0 && onHand > 0 ? "customer_order" : null };
+  if (free <= 0) return { sellable: 0, why: customer > 0 && onHand > 0 ? "customer_order" : null };
+  const after = free - (Number(rules.buffer?.[loc]) || 0);
+  if (after <= 0) return { sellable: 0, why: "buffer" };
+  const age = touchMs == null || !Number.isFinite(nowMs) ? Infinity : nowMs - touchMs;
+  if (rules.centralDays != null && rules.centralLocations.includes(loc) && age > rules.centralDays * 864e5) return { sellable: 0, why: "central_unscanned" };
+  if (rules.staleDays != null && age > rules.staleDays * 864e5) return { sellable: 0, why: "stale" };
+  if (rules.single && after === 1) return { sellable: 0, why: "single" };
+  return { sellable: after, why: after < free ? "buffer" : customer > 0 ? "customer_order" : null };
+}
+
+/** Units a hold cell (/online_reservations or /customer_order_holds, one size) keeps at one location, released rows excluded. */
+export function holdUnitsAt(holdCell, loc) {
+  let n = 0;
+  for (const row of Object.values(holdCell || {})) {
+    if (!row || typeof row !== "object" || Number(row.released) > 0) continue;
+    const q = Number(row.locs?.[loc]);
+    if (Number.isFinite(q) && q > 0) n += q;
+  }
+  return n;
+}
+
+/**
+ * One product's tree with every cell set to what the website may sell. PURE.
+ *   webHolds       /online_reservations/{pid}
+ *   customerHolds  /customer_order_holds/{pid}
+ * → { tree, hidden: [{ loc, sizeKey, qty, why }] } — qty is the units the rules took off (holds excluded).
+ */
+export function sellableTree(tree, pid, webHolds, customerHolds, rules, nowMs) {
+  const hidden = [];
+  if (!tree) return { tree, hidden };
+  const out = {};
+  for (const [loc, perProduct] of Object.entries(tree)) {
+    const cells = perProduct?.[pid];
+    if (!cells || typeof cells !== "object") { out[loc] = perProduct; continue; }
+    const next = {};
+    for (const [sizeKey, cell] of Object.entries(cells)) {
+      const qty = cellQty(cell);
+      const held = Math.min(qty, holdUnitsAt(webHolds?.[sizeKey], loc));
+      const customer = holdUnitsAt(customerHolds?.[sizeKey], loc);
+      const { sellable, why } = sellableQty({ loc, qty, held, customer, touchMs: cellTouchMs(cell), nowMs }, rules);
+      const keep = held + sellable;
+      if (keep < qty && why) hidden.push({ loc, sizeKey, qty: qty - keep, why });
+      next[sizeKey] = keep === qty ? cell : cell !== null && typeof cell === "object" ? { ...cell, qty: keep } : keep;
+    }
+    out[loc] = { ...perProduct, [pid]: next };
+  }
+  return { tree: out, hidden };
+}
+
+export const CUSTOMER_ORDER_HOLDS_PATH = "customer_order_holds";
+
+/** /customer_order_holds/{pid} → the node; THROWS when unreadable (fail closed: a reserved unit must never be offered). */
+export async function readCustomerHolds(get, pid) {
+  const v = await get(`${CUSTOMER_ORDER_HOLDS_PATH}/${pid}`);
+  return v && typeof v === "object" ? v : null;
+}
+
+/**
+ * THE ONE PLACE both website push paths apply the sellable step (last, after withoutUnverified).
+ * Customer-order holds come off even when the sellable rules are switched off: a reserved unit is never offered.
+ */
+export async function sellableFor(get, tree, pid, webHolds, rules, nowMs = Date.now()) {
+  const customer = await readCustomerHolds(get, pid);
+  return sellableTree(tree, pid, webHolds, customer, rules?.sellable ?? null, nowMs);
 }
