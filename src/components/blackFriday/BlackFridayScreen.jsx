@@ -43,6 +43,7 @@ const EST_ROW = 150;
 const OVERSCAN = 1000;
 const FIRST_ROWS = 30;        // drawn before anything can be measured (and in tests)
 const QUIET_AFTER_HIDDEN_MS = 10 * 60 * 1000; // back after this long: the list is refreshed quietly, in place
+const RETAKE_WAIT_MS = 30_000; // …and its newest order is taken, if the server answers within this
 const TAP_REFRESH_MS = 4000;  // after taps: one quiet refresh of totals, this long after the last tap
 const UNDO_MS = 6000;
 const BAR_ARM_MS = 700;      // the "N new" bar takes taps only this long after it appears
@@ -955,7 +956,19 @@ export default function BlackFridayScreen({ api, onExit }) {
   // Every re-read is QUIET: the rows are replaced in place and the screen stays on the same row.
   const keepAnchor = useRef(null);
   const patches = useRef(new Map()); // taps the server's list may not hold yet (withPatches)
-  const swapIn = (d) => { keepAnchor.current = visibleAnchor(); setMain(d); setError(null); };
+  // BACK AFTER A LONG TIME AWAY (13 Dec 2026): the held order is hours old — 63 New Arrivals sat behind the
+  // "N new" bar and the tab looked like 4. Away QUIET_AFTER_HIDDEN_MS or more, still at the top and nothing
+  // ticked: the newest order is taken, as on opening the card. Scrolled or ticked: nothing moves (the bar).
+  const retakeUntil = useRef(0);
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  const retakeDue = () => {
+    const due = Date.now() < retakeUntil.current;
+    retakeUntil.current = 0;
+    return due && !selectedRef.current.size && !(typeof window !== "undefined" && (window.scrollY || 0) >= 50);
+  };
+  // (the data first, then the order let go: the other way round, a render in between would freeze the old rows again)
+  const swapIn = (d) => { const retake = retakeDue(); keepAnchor.current = retake ? null : visibleAnchor(); setMain(d); setError(null); if (retake) resync([tabRef.current, "under"]); };
   // The whole main view computed now (bfCampaignList, no view): after an action whose answer carries no row
   // (bulk, Approve all 30+, Undo, a new photo), on ↻, and when the precomputed list cannot be read.
   const loadFull = useCallback(() => {
@@ -984,8 +997,10 @@ export default function BlackFridayScreen({ api, onExit }) {
       const base = mainRef.current;
       const live = { selection: h.selection || null, brain: h.brain || null, dirty: !!h.dirty };
       if (base && !base.full && base.indexAt === h.at && !force) {
+        const retake = retakeDue(); // no newer list, but rows may still be held back from before
         setMain((d) => (d ? { ...d, ...live, totals: h.totals || d.totals, cached: false } : d));
         setError(null);
+        if (retake) resync([tabRef.current, "under"]);
         return h;
       }
       let next = fromHead(h);
@@ -1274,6 +1289,7 @@ export default function BlackFridayScreen({ api, onExit }) {
       hiddenAt.current = null;
       // A photo waited for since before he left, for longer than a photo takes: the card stops waiting (NO FROZEN CARD).
       if (away >= GEN_BACK_MS) for (const [, g] of genRelease.current) if (Date.now() - g.at >= GEN_BACK_MS) g.release();
+      if (away >= QUIET_AFTER_HIDDEN_MS) retakeUntil.current = Date.now() + RETAKE_WAIT_MS;
       if (away >= (useIndex ? BACK_REFRESH_MS : QUIET_AFTER_HIDDEN_MS)) load();
     };
     window.addEventListener("scroll", onScroll, { passive: true });
