@@ -77,6 +77,10 @@ writeFileSync(backup, JSON.stringify({ runId, since: SINCE, apply: APPLY, live: 
   specialCutsBefore: Object.fromEntries(await Promise.all(Object.keys(cuts).map(async (p) => [p, (await db.ref(`special_cuts/${p}`).get()).val()]))) }, null, 1));
 console.log(`backup: ${backup.pathname}`);
 if (!APPLY) process.exit(0);
+// ONE-TIME (CodeRabbit #1196): applied once on 13 Dec 2026 (run s74_1797145035962, backup in backups/). Since then
+// specialCutOnPriceBatch keeps /special_cuts current, and a second --apply would write from a stale read (its
+// price write is not conditional on the tracking it planned from). Dry runs stay allowed for checking.
+if (!process.env.S74_BACKFILL_AGAIN) { console.log("refused: this backfill was applied on 13 Dec 2026; set S74_BACKFILL_AGAIN=1 only after reading the note above"); process.exit(1); }
 
 const nowMs = Date.now();
 // Conditional writes (CodeRabbit #1195): each product is written only if its /special_cuts node and live

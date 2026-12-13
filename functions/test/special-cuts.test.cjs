@@ -198,3 +198,25 @@ function fakeDbWithTs(seed) {
   };
   return db;
 }
+
+test("a backward extension needs a real special: not a fresh-product fix, not a small change", () => {
+  const fresh = "p" + Date.parse("2026-12-01T00:00:00Z");
+  const B2 = { from: { stockPrice: 650 }, to: { stockPrice: 450 } };
+  const A2 = { from: { stockPrice: 1000 }, to: { stockPrice: 650 } };
+  const b = nextCuts({ pid: fresh, cur: null, line: B2, action: "single_edit", atMs: Date.parse("2026-12-05T00:00:00Z"), batchId: "B" }).value;
+  const a = nextCuts({ pid: fresh, cur: b, line: A2, action: "single_edit", atMs: Date.parse("2026-12-02T00:00:00Z"), batchId: "A" });
+  assert.equal(a.changed, false, "a cut made while the product was new does not extend the special");
+  const small = nextCuts({ pid: PID, cur: b, line: { from: { stockPrice: 680 }, to: { stockPrice: 650 } }, action: "single_edit", atMs: Date.parse("2026-12-02T00:00:00Z"), batchId: "S" });
+  assert.equal(small.changed, false, "a small earlier change does not extend it");
+});
+
+test("reconcile goes on after a partial revert: each field ends on its own receipt", async () => {
+  const t0 = Date.parse("2026-12-13T08:00:00Z");
+  const db = fakeDbWithTs({ products: { [PID]: { name: "Nizza", stockPrice: 450, retailPrice: 450 } },
+    special_cuts: { [PID]: { retailPrice: { original: 700, special: 450, setAtMs: t0 + 60000, lastAtMs: t0 + 60000, batchId: "R" } } },
+    stock_movements: { m1: { ...RECEIPT, ts: "2026-12-13T08:00:30Z" }, m2: { ...RECEIPT, ts: "2026-12-13T08:02:00Z" } } });
+  const r = await handleBatch(db, "S", { action: "single_edit", atMs: t0, at: "x", lines: { [PID]: { name: "Nizza", from: { stockPrice: 650 }, to: { stockPrice: 450 } } } }, { registry: REG, nowMs: t0 + 180000 });
+  assert.deepEqual(r.reconciled, [PID]);
+  assert.equal(db.root.products[PID].stockPrice, 650, "stock: cut at 08:00, received 08:00:30");
+  assert.equal(db.root.products[PID].retailPrice, 700, "retail: cut at 08:01, received 08:02");
+});
