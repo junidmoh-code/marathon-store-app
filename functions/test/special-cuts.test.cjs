@@ -53,8 +53,8 @@ test("createdMsOf reads the id's timestamp", () => {
 test("a >=10% single edit on stock and retail is remembered as a special", () => {
   const r = nextCuts({ pid: PID, cur: null, line: NIZZA_CUT, action: "single_edit", atMs: CUT_MS, batchId: "b1" });
   assert.equal(r.changed, true);
-  assert.deepEqual(r.value.stockPrice, { original: 650, special: 450, setAtMs: CUT_MS, batchId: "b1" });
-  assert.deepEqual(r.value.retailPrice, { original: 700, special: 450, setAtMs: CUT_MS, batchId: "b1" });
+  assert.deepEqual(r.value.stockPrice, { original: 650, special: 450, setAtMs: CUT_MS, lastAtMs: CUT_MS, batchId: "b1" });
+  assert.deepEqual(r.value.retailPrice, { original: 700, special: 450, setAtMs: CUT_MS, lastAtMs: CUT_MS, batchId: "b1" });
 });
 
 test("small cuts, fills, fresh products and raises are not specials", () => {
@@ -68,7 +68,7 @@ test("small cuts, fills, fresh products and raises are not specials", () => {
 test("a further cut keeps the first original; a raise or restore stops tracking", () => {
   const a = nextCuts({ pid: PID, cur: null, line: NIZZA_CUT, action: "single_edit", atMs: CUT_MS, batchId: "b1" }).value;
   const b = nextCuts({ pid: PID, cur: a, line: { from: { stockPrice: 450 }, to: { stockPrice: 430 } }, action: "single_edit", atMs: CUT_MS + 1, batchId: "b2" });
-  assert.deepEqual(b.value.stockPrice, { original: 650, special: 430, setAtMs: CUT_MS, batchId: "b2" });
+  assert.deepEqual(b.value.stockPrice, { original: 650, special: 430, setAtMs: CUT_MS, lastAtMs: CUT_MS + 1, batchId: "b2" });
   assert.deepEqual(b.value.retailPrice, a.retailPrice, "untouched field kept");
   const c = nextCuts({ pid: PID, cur: b.value, line: { from: { stockPrice: 430 }, to: { stockPrice: 600 } }, action: "single_edit", atMs: CUT_MS + 2 });
   assert.equal(c.value.stockPrice, undefined);
@@ -147,3 +147,54 @@ test("a revert of one field leaves a newer cut of the other field tracked", asyn
   assert.equal(db.root.products[PID].stockPrice, 650);
   assert.equal(db.root.products[PID].retailPrice, 500, "retail moved since its cut: left alone");
 });
+
+// ── CodeRabbit #1195 follow-ups ─────────────────────────────────────────────
+const A = { name: "x", from: { stockPrice: 650 }, to: { stockPrice: 450 } };
+const B = { name: "x", from: { stockPrice: 450 }, to: { stockPrice: 400 } };
+
+test("replaying a batch never replaces the original price", () => {
+  const a = nextCuts({ pid: PID, cur: null, line: A, action: "single_edit", atMs: CUT_MS, batchId: "A" }).value;
+  const b = nextCuts({ pid: PID, cur: a, line: B, action: "single_edit", atMs: CUT_MS + 10, batchId: "B" }).value;
+  assert.deepEqual([b.stockPrice.original, b.stockPrice.special], [650, 400]);
+  const again = nextCuts({ pid: PID, cur: b, line: B, action: "single_edit", atMs: CUT_MS + 10, batchId: "B" });
+  assert.equal(again.changed, false);
+  const oldA = nextCuts({ pid: PID, cur: b, line: A, action: "single_edit", atMs: CUT_MS, batchId: "A" });
+  assert.equal(oldA.changed, false, "a replay of the older batch changes nothing");
+});
+
+test("batches out of order end with the first original and the latest special", () => {
+  const b = nextCuts({ pid: PID, cur: null, line: B, action: "single_edit", atMs: CUT_MS + 10, batchId: "B" }).value;
+  const a = nextCuts({ pid: PID, cur: b, line: A, action: "single_edit", atMs: CUT_MS, batchId: "A" }).value;
+  assert.deepEqual([a.stockPrice.original, a.stockPrice.special, a.stockPrice.setAtMs], [650, 400, CUT_MS]);
+  // an older RAISE arriving late does not clear a newer cut
+  const raise = nextCuts({ pid: PID, cur: a, line: { from: { stockPrice: 600 }, to: { stockPrice: 650 } }, action: "single_edit", atMs: CUT_MS - 5, batchId: "R" });
+  assert.equal(raise.changed, false);
+});
+
+test("a delivery that landed before the cut was recorded still ends the special", async () => {
+  const cutMs = Date.parse("2026-12-13T08:00:00Z");
+  const db = fakeDbWithTs({ products: { [PID]: { name: "Nizza", stockPrice: 450, retailPrice: 450 } },
+    stock_movements: { mvEarly: { ...RECEIPT, ts: "2026-12-13T08:00:05Z" } } });
+  // the receipt trigger ran first and found nothing
+  const first = await handleMovement(db, "mvEarly", { ...RECEIPT, ts: "2026-12-13T08:00:05Z" }, { registry: REG, nowMs: cutMs + 6000 });
+  assert.notEqual(first.reverted, true);
+  const r = await handleBatch(db, "pb_late", { action: "single_edit", atMs: cutMs, at: "x", lines: { [PID]: NIZZA_CUT } }, { registry: REG, nowMs: cutMs + 20000 });
+  assert.deepEqual(r.reconciled, [PID]);
+  assert.equal(db.root.products[PID].stockPrice, 650);
+  assert.equal(db.root.products[PID].retailPrice, 700);
+});
+
+// fakeDb + a ts-ordered query over /stock_movements (what receiptsSince uses)
+function fakeDbWithTs(seed) {
+  const db = fakeDb(seed);
+  const ref = db.ref.bind(db);
+  db.ref = (p = "") => {
+    const r = ref(p);
+    if (p !== "stock_movements") return r;
+    return { ...r, orderByChild: () => ({ startAt: (iso) => ({ once: async () => {
+      const rows = Object.entries(db.root.stock_movements || {}).filter(([, m]) => String(m.ts) >= iso);
+      return { forEach: (fn) => rows.forEach(([key, m]) => fn({ key, val: () => m })) };
+    } }) }) };
+  };
+  return db;
+}

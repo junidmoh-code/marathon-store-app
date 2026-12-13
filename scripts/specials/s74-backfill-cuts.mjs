@@ -51,12 +51,21 @@ const mv = Number.isFinite(firstCut) ? (await db.ref("stock_movements").orderByC
 const receipts = {};
 for (const [id, m] of Object.entries(mv)) if (m && cuts[m.productId] && isSupplierReceipt(m, (l) => locationOf(registry, l))) (receipts[m.productId] ||= []).push({ id, ...m });
 
+// Per field (CodeRabbit #1195): the first receipt after a field's own cut puts THAT field back; a field
+// with no receipt after its cut stays tracked for the next delivery.
 const revert = [], track = {};
 for (const [pid, c] of Object.entries(cuts)) {
   const rs = (receipts[pid] || []).sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
-  const hit = rs.map((r) => ({ r, plan: planCutRevert({ cuts: c, live: live[pid], receiptMs: Date.parse(r.ts) }) })).find((x) => !x.plan.skip);
-  if (hit) revert.push({ pid, name: live[pid].name, plan: hit.plan, receipt: { id: hit.r.id, ts: hit.r.ts, to: hit.r.to, size: hit.r.size, qty: hit.r.qty } });
-  else track[pid] = c;
+  const from = {}, to = {}, fields = [], keep = {};
+  let receipt = null;
+  for (const f of PRICE_FIELDS) {
+    if (!c[f]) continue;
+    const r = rs.find((x) => !planCutRevert({ cuts: { [f]: c[f] }, live: live[pid], receiptMs: Date.parse(x.ts) }).skip);
+    if (r) { from[f] = c[f].special; to[f] = c[f].original; fields.push(f); receipt ||= { id: r.id, ts: r.ts, to: r.to, size: r.size, qty: r.qty }; }
+    else keep[f] = c[f];
+  }
+  if (fields.length) revert.push({ pid, name: live[pid].name, plan: { from, to, fields }, receipt, keep });
+  if (Object.keys(keep).length) track[pid] = keep;
 }
 console.log(`cut specials live now: ${Object.keys(cuts).length}; already restocked → put back now: ${revert.length}; tracked for the next receipt: ${Object.keys(track).length}`);
 for (const x of revert) console.log(`  REVERT ${x.pid} ${x.name}: ${JSON.stringify(x.plan.from)} → ${JSON.stringify(x.plan.to)} (received ${x.receipt.ts} into ${x.receipt.to})`);
@@ -70,18 +79,26 @@ console.log(`backup: ${backup.pathname}`);
 if (!APPLY) process.exit(0);
 
 const nowMs = Date.now();
-const updates = {};
-if (revert.length) {
-  const lines = Object.fromEntries(revert.map((x) => [x.pid, { name: x.name || "", from: x.plan.from, to: x.plan.to }]));
-  const built = buildPriceBatch({ batchId: batchIdFor(nowMs, runId), action: "bulk_change", at: new Date(nowMs).toISOString(), atMs: nowMs, by: null, byEmail: null,
-    label: `[S74] Back to full price — new stock received since the special (${runId})`, lines });
-  Object.assign(updates, built.updates);
-  for (const x of revert) {
-    updates[`special_cuts/${x.pid}`] = null;
-    updates[`price_reverts/s74_${x.pid}`] = { kind: "backfill", source: "price_cut", pid: x.pid, name: x.name || "", from: x.plan.from, to: x.plan.to, receipt: x.receipt, runId, atMs: nowMs };
-  }
+// Conditional writes (CodeRabbit #1195): each product is written only if its /special_cuts node and live
+// prices are still what this run read; anything that moved since is skipped and reported, never overwritten.
+let applied = 0, tracked = 0; const skipped = [];
+for (const x of revert) {
+  const nowLive = Object.fromEntries(await Promise.all(x.plan.fields.map(async (f) => [f, (await db.ref(`products/${x.pid}/${f}`).get()).val()])));
+  if (x.plan.fields.some((f) => nowLive[f] !== x.plan.from[f])) { skipped.push(`${x.pid} price moved`); continue; }
+  const built = buildPriceBatch({ batchId: batchIdFor(nowMs, `${runId}${x.pid}`), action: "bulk_change", at: new Date(nowMs).toISOString(), atMs: nowMs, by: null, byEmail: null,
+    label: `[S74] Back to full price — new stock received since the special (${runId})`, lines: { [x.pid]: { name: x.name || "", from: x.plan.from, to: x.plan.to } } });
+  await db.ref().update({ ...built.updates, [`price_reverts/s74_${x.pid}`]: { kind: "backfill", source: "price_cut", pid: x.pid, name: x.name || "", from: x.plan.from, to: x.plan.to, receipt: x.receipt, runId, atMs: nowMs } });
+  applied++;
 }
-for (const [pid, c] of Object.entries(track)) updates[`special_cuts/${pid}`] = c;
-await db.ref().update(updates);
-console.log(`applied: ${revert.length} put back, ${Object.keys(track).length} tracked`);
+const readAtStart = JSON.parse((await import("fs")).readFileSync(backup, "utf8")).specialCutsBefore || {};
+for (const pid of new Set([...revert.map((x) => x.pid), ...Object.keys(track)])) {
+  const want = track[pid] || null;
+  const tx = await db.ref(`special_cuts/${pid}`).transaction((cur) => {
+    const was = readAtStart[pid] ?? null;
+    if (cur !== null && JSON.stringify(cur) !== JSON.stringify(was)) return; // changed since read: leave it
+    return want;
+  }, undefined, false);
+  if (!tx.committed) skipped.push(`${pid} special_cuts changed since read`); else if (want) tracked++;
+}
+console.log(`applied: ${applied} put back, ${tracked} tracked, ${skipped.length} skipped${skipped.length ? `: ${skipped.join("; ")}` : ""}`);
 process.exit(0);

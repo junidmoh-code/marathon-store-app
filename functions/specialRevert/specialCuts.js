@@ -1,52 +1,86 @@
 // ─── specialCutOnPriceBatch — remember specials made as plain price cuts (S74) ─
 // Fires on every new /price_history batch and updates /special_cuts/{pid} for
-// each product in it (cutTracker.cjs decides). One small transaction per
-// product; nothing else is read or written. Deploy BY NAME:
+// each product in it (cutTracker.cjs decides). Deploy BY NAME:
 //   firebase deploy --only functions:specialCutOnPriceBatch
+//
+// Safe to run twice (CodeRabbit #1195): nextCuts ignores a batch it has already
+// applied and any batch older than the newest one applied, so the event is
+// retried when a line fails (retry: true) instead of leaving a cut untracked.
+//
+// A delivery can land in the seconds between the price cut and this write; the
+// receipt trigger then found nothing to end. So after a cut is recorded, the
+// supplier receipts since the cut started are looked at (ts index, a window of
+// at most RECONCILE_WINDOW_MS) and the first one ends the special — through the
+// same handleCutSpecial, whose claim makes a double revert impossible.
 "use strict";
 
 const { onValueCreated } = require("firebase-functions/v2/database");
 const admin = require("firebase-admin");
-const { nextCuts } = require("./cutTracker.cjs");
+const { nextCuts, PRICE_FIELDS } = require("./cutTracker.cjs");
+const { isSupplierReceipt } = require("./supplierReceipt.cjs");
+const { handleCutSpecial } = require("./specialRevert.js");
+const { loadNetwork } = require("../lib/network-load.cjs");
+const { locationOf } = require("../lib/network-registry.cjs");
 
 if (!admin.apps.length) {
   admin.initializeApp({ databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
 }
 
-async function handleBatch(db, batchId, rec) {
+const RECONCILE_WINDOW_MS = 6 * 60 * 60 * 1000;
+
+/** Supplier receipts of pid since sinceMs (ts index, bounded window). */
+async function receiptsSince(db, pid, sinceMs, nowMs, registry) {
+  if (!(nowMs - sinceMs <= RECONCILE_WINDOW_MS)) return [];
+  const snap = await db.ref("stock_movements").orderByChild("ts").startAt(new Date(sinceMs).toISOString()).once("value");
+  const out = [];
+  snap.forEach((ch) => {
+    const m = ch.val();
+    if (m && m.productId === pid && isSupplierReceipt(m, (id) => locationOf(registry, id))) out.push([ch.key, m]);
+  });
+  return out.sort((a, b) => String(a[1].ts).localeCompare(String(b[1].ts)));
+}
+
+async function handleBatch(db, batchId, rec, { nowMs = Date.now(), registry = null } = {}) {
   if (!rec || typeof rec !== "object" || !rec.lines || typeof rec.lines !== "object") return { skip: "no_lines" };
-  const atMs = Number(rec.atMs) || Date.parse(rec.at || "") || Date.now();
-  const done = [];
-  // Products in parallel, a few at a time: a store-wide Bulk Price Change must
-  // finish well inside the 60 s timeout (architect review).
+  const atMs = Number(rec.atMs) || Date.parse(rec.at || "") || nowMs;
+  const done = [], failed = [], reconciled = [];
   const entries = Object.entries(rec.lines).filter(([pid]) => /^[A-Za-z0-9_-]+$/.test(pid));
   for (let i = 0; i < entries.length; i += 25) {
-    await Promise.all(entries.slice(i, i + 25).map(async ([pid, line]) => {
+    const res = await Promise.allSettled(entries.slice(i, i + 25).map(async ([pid, line]) => {
       let out = null;
-      // Never abort (architect review): the Admin SDK may run this with a null
-      // guess first, and an abort would never see the real value. "No change"
-      // returns what it was given; a wrong guess is re-run with the real value.
-      await db.ref(`special_cuts/${pid}`).transaction((cur) => {
+      // Never abort (architect review): "no change" returns what it was given.
+      const tx = await db.ref(`special_cuts/${pid}`).transaction((cur) => {
         const r = nextCuts({ pid, cur, line, action: rec.action, atMs, batchId });
         out = r;
         return r.changed ? r.value : (cur === undefined ? null : cur);
       }, undefined, false);
-      if (out && out.changed) done.push(pid);
+      if (!(out && out.changed)) return;
+      done.push(pid);
+      // a cut of this batch now tracked → was the delivery quicker than us?
+      const now = tx && tx.snapshot ? tx.snapshot.val() : out.value;
+      const starts = PRICE_FIELDS.map((f) => now && now[f] && now[f].batchId === batchId ? Number(now[f].setAtMs) : NaN).filter(Number.isFinite);
+      if (!starts.length) return;
+      const reg = registry || await loadNetwork(db);
+      for (const [mvId, m] of await receiptsSince(db, pid, Math.min(...starts), nowMs, reg)) {
+        const r = await handleCutSpecial(db, mvId, m, { nowMs });
+        if (r.reverted || r.skip === "already_ended") { reconciled.push(pid); break; }
+      }
     }));
+    res.forEach((r, k) => { if (r.status === "rejected") failed.push([entries[i + k][0], String(r.reason?.message || r.reason)]); });
   }
-  return { updated: done };
+  return { updated: done, failed, reconciled };
 }
 
 const specialCutOnPriceBatch = onValueCreated(
-  { ref: "/price_history/{batchId}", instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "256MiB", timeoutSeconds: 60, retry: false },
+  { ref: "/price_history/{batchId}", instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "256MiB", timeoutSeconds: 120, retry: true },
   async (event) => {
-    try {
-      const r = await handleBatch(admin.database(), event.params.batchId, event.data.val());
-      if (r.updated && r.updated.length) console.log(`specialCutOnPriceBatch ${event.params.batchId}: ${r.updated.join(", ")}`);
-    } catch (e) {
-      console.error(`specialCutOnPriceBatch ${event.params.batchId}: ${String(e?.message || e)}`);
-    }
+    const ageMs = Date.now() - Date.parse(event.time || "");
+    if (Number.isFinite(ageMs) && ageMs > 24 * 60 * 60 * 1000) { console.error(`specialCutOnPriceBatch ${event.params.batchId}: gave up retrying after a day`); return; }
+    const r = await handleBatch(admin.database(), event.params.batchId, event.data.val());
+    if (r.updated && r.updated.length) console.log(`specialCutOnPriceBatch ${event.params.batchId}: ${r.updated.join(", ")}`);
+    if (r.reconciled && r.reconciled.length) console.log(`specialCutOnPriceBatch ${event.params.batchId}: delivery came first, special ended for ${r.reconciled.join(", ")}`);
+    if (r.failed && r.failed.length) throw new Error(`specialCutOnPriceBatch ${event.params.batchId}: ${r.failed.length} line(s) failed (${r.failed.map(([p, e]) => `${p}: ${e}`).join("; ").slice(0, 300)}) — retried`);
   }
 );
 
-module.exports = { specialCutOnPriceBatch, handleBatch };
+module.exports = { specialCutOnPriceBatch, handleBatch, receiptsSince, RECONCILE_WINDOW_MS };

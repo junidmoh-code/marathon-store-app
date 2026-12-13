@@ -5,7 +5,8 @@
 // 8 Dec — "anything on special goes back to its original price the moment new
 // stock comes in" — covers these too, so every such cut is remembered here:
 //
-//   /special_cuts/{pid}/{stockPrice|retailPrice} = { original, special, setAtMs, batchId }
+//   /special_cuts/{pid}/{stockPrice|retailPrice} = { original, special, setAtMs, lastAtMs, batchId }
+//   (setAtMs: when the special started; lastAtMs/batchId: the newest batch applied — replay/order guard)
 //
 // written by specialCutOnPriceBatch from each new /price_history batch, and
 // read by specialRevertOnReceipt, which puts every field whose live price still
@@ -47,15 +48,30 @@ function nextCuts({ pid, cur, line, action, atMs, batchId }) {
     const from = num(line.from && line.from[f]);
     const c = next[f] && typeof next[f] === "object" ? next[f] : null;
     if (c && to !== null && to === num(c.special) && from === to) continue; // no change to this field
+    // REPLAY (CodeRabbit #1195): a batch already applied to this field changes nothing the second time.
+    if (c && batchId && c.batchId === batchId) continue;
+    // OUT OF ORDER / REPLAY OF AN OLDER BATCH (CodeRabbit #1195): a batch no newer than the last one applied to
+    // this field. A cut that ends exactly where the tracked special started, and is older than its start,
+    // extends it backwards (same special price, the older original and start). Anything else was overtaken by
+    // the tracked state and changes nothing.
+    const lastAt = c ? Number(c.lastAtMs ?? c.setAtMs) : NaN;
+    if (c && Number.isFinite(atMs) && Number.isFinite(lastAt) && atMs <= lastAt) {
+      if (CUT_ACTIONS.has(action) && from !== null && to !== null && to < from && to === num(c.original)
+          && atMs < Number(c.setAtMs)) {
+        next[f] = { ...c, original: from, setAtMs: atMs };
+        changed = true;
+      }
+      continue;
+    }
     if (CUT_ACTIONS.has(action) && from !== null && to !== null && to < from) {
       if (c && num(c.special) === from) {
         // a further cut of a price already on special: same original, same start
-        next[f] = { original: num(c.original), special: to, setAtMs: c.setAtMs ?? atMs, batchId };
+        next[f] = { original: num(c.original), special: to, setAtMs: c.setAtMs ?? atMs, lastAtMs: atMs, batchId };
         changed = true;
         continue;
       }
       if (!fresh && to <= from * (1 - MIN_CUT)) {
-        next[f] = { original: from, special: to, setAtMs: atMs, batchId };
+        next[f] = { original: from, special: to, setAtMs: atMs, lastAtMs: atMs, batchId };
         changed = true;
         continue;
       }
