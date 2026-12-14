@@ -16,7 +16,9 @@
 import { writeFileSync, existsSync } from "fs";
 import { dirname, join } from "path"; import { fileURLToPath } from "url"; import { adminRequire } from "./adminRequire.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const argv = process.argv.slice(2); const EXECUTE = argv.includes("--execute"); const LOG = argv[argv.indexOf("--log") + 1];
+const argv = process.argv.slice(2); const EXECUTE = argv.includes("--execute");
+const LOG = argv.includes("--log") ? argv[argv.indexOf("--log") + 1] : null;
+if (LOG != null && (!LOG || LOG.startsWith("--") || /^p\d+$/.test(LOG))) { console.error("--log needs a file name"); process.exit(1); }
 const PIDS = argv.filter((a, i) => /^p\d+$/.test(a) && argv[i - 1] !== "--log");
 if (EXECUTE && (!LOG || existsSync(LOG))) { console.error("--execute needs a new --log file"); process.exit(1); }
 const req = adminRequire(import.meta.url); const admin = req("firebase-admin");
@@ -33,6 +35,13 @@ const num = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0);
   const log = { at: new Date().toISOString(), records: {} };
   for (const pid of PIDS) {
     const rec = await once(`${INTAKE}/${pid}`); const product = await once(`products/${pid}`);
+    // A belt this script already re-opened (still waiting): only make sure the
+    // loading phone lists it — the marker write may have failed last time.
+    if (rec?.status === "pending" && rec?.repair?.by === BY) {
+      console.log(pid, "already re-opened — restock marker", EXECUTE ? "re-written" : "would be re-written");
+      if (EXECUTE) await db.ref(`settings/autosolve/intakeRestocks/${pid}`).set({ at: Date.now(), deviceId: rec.by?.deviceId || null });
+      continue;
+    }
     const trophyAsked = Object.values(rec?.steps?.s1?.lines || {}).some((l) => num(l?.qty) > 0) || !!rec?.done?.trophy;
     if (!rec || rec.kind !== "clothing" || rec.shop !== "trophy" || product?.categoryKey !== "belts" || trophyAsked || (rec.status !== "done" && rec.status !== "nothing")) {
       console.log(pid, "SKIP", { status: rec?.status, shop: rec?.shop, cat: product?.categoryKey, trophyAsked }); continue;
