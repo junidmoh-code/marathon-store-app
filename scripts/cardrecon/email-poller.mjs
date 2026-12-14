@@ -79,7 +79,7 @@ import {
 import {
   EFT_POOL_PATH, eftMessageRoute, authenticationVerdict, htmlToText, linkedIngestDecision, EFT_LINK_WINDOW,
   eftMessageKey, createOnlyStep, eftPoolRecord,
-  paymentFingerprint, fingerprintClaimStep, EFT_FINGERPRINT_PATH, applyFingerprintHold, HELD_OUTCOMES,
+  paymentFingerprint, fingerprintClaimStep, EFT_FINGERPRINT_PATH, applyFingerprintHold, claimIngestFingerprint, HELD_OUTCOMES,
   refusalFingerprint, applyRefusalFingerprint,
   redactAccountDigits, domainOfAddress, parseAccountPolicies, accountPolicyProblems,
   destinationVerdict, immediacyVerdict, enforcesImmediateOnly, parsePaymentDateCutoff, EFT_CUTOFF_ENV_VAR, DEFAULT_EFT_PAYMENT_DATE_CUTOFF,
@@ -1782,13 +1782,10 @@ async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, 
       // syntheticRef (29 Oct 2026): an Absa notice with no transaction number
       // identifies itself by payer + account + day + amount + reference and
       // is claimed the same way; a second claim is held-possible-duplicate.
-      const fingerprint = paymentFingerprint({ reader: candidate.reader, bankRef: candidate.bankRef, syntheticRef: candidate.syntheticRef });
-      let holder = null, manualApproved = false, spentBy = null;
-      if (fingerprint) {
-        await db.ref(`${EFT_FINGERPRINT_PATH}/${fingerprint}`)
-          .transaction(fingerprintClaimStep(poolKey, serverNowMs(), (d) => { holder = d.holder; manualApproved = d.manualApproved === true; spentBy = d.spentBy ?? null; }));
-      }
-      record = applyFingerprintHold(candidate, { fingerprint, holder, poolKey, manualApproved, spentBy });
+      // CAPITEC REUSES ITS 6-DIGIT NUMBER (14 Dec 2026): the v1 claim and, when
+      // the holder is a materially different payment, the v2 (scoped) claim
+      // both happen inside claimIngestFingerprint (eftCore.mjs).
+      record = await claimIngestFingerprint({ db, candidate, poolKey, now: serverNowMs, log: (m) => console.log(m) });
       // LINKED COPIES (7 Nov 2026): the same money under another fingerprint
       // — a hand entry already floated, or the blank-number copy of a numbered
       // Absa payment — is held here, automatically, for the owner's review.
