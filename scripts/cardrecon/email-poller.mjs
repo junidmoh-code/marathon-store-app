@@ -51,6 +51,7 @@ import { readFileSync, writeFileSync, renameSync, appendFileSync, mkdirSync } fr
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
+import { homedir } from "node:os";
 
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
@@ -90,6 +91,7 @@ import {
 import { EFT_READERS, noReaderReason, unreadSummary } from "./eftBanks.mjs";
 import { envelopeCandidateKeys, groupEftPayments, eftPaymentKey, applyEvictions } from "./eftCore.mjs";
 import { appendQuietHeld } from "../lib/quietHeld.mjs";
+import { createGmailReader, loadTokenFile, runGmailPass, INCONTACT_SENDER } from "./gmailReadonly.mjs";
 
 // firebase-admin is BORROWED from functions/, the way every other script on the
 // mini borrows it (scripts/shopify, scripts/social). One copy, one version.
@@ -283,6 +285,9 @@ function config() {
     // EFT_INCONTACT_ACCOUNTS: the account digits inContact covers (six digits, as the alert prints them).
     inContactMode: String(env.EFT_INCONTACT_MODE ?? "").trim().toLowerCase() === "live" ? "live" : "shadow",
     inContactAccounts: inContact.parseCoveredAccounts(env.EFT_INCONTACT_ACCOUNTS),
+    // The second mailbox (gunidmoh), read-only. Unset = no gmail pass at all.
+    inContactGmailToken: String(env.EFT_INCONTACT_GMAIL_TOKEN ?? "").trim().replace(/^~(?=\/)/, homedir()),
+    inContactGmailAccount: String(env.EFT_INCONTACT_GMAIL_ACCOUNT ?? "").trim(),
     dryRun: process.argv.includes("--dry-run"),
   };
 }
@@ -863,6 +868,14 @@ async function run() {
     await sendVerdicts();
   }
 
+  // ── THE SECOND (READ-ONLY) MAILBOX — after the IMAP pass, never in its way.
+  // Its failures are logged inside and cannot reach the heartbeat or card recon.
+  {
+    const tally = { eftRecorded: 0, eftHeld: 0, eftRefusedParse: 0 };
+    await runGmailInContactPass({ db, cfg, tally });
+    eftRecorded += tally.eftRecorded; eftHeld += tally.eftHeld; eftRefusedParse += tally.eftRefusedParse;
+  }
+
   // WRITTEN EVEN WHEN THE TICK FOUND NOTHING — that is the entire point of it.
   // A failure to write the heartbeat must not fail the tick: the slips are
   // already recorded, and the next tick writes it again.
@@ -958,6 +971,20 @@ async function keepEvidence({ intakeId, refusedFiles }) {
   return { record: evidenceRecord({ items, at: serverNowMs(), parserVersion: PARSER_VERSION }), paths };
 }
 
+function messageOfParsed(parsed) {
+  const message = {
+    messageId: clip(parsed.messageId, 200),
+    from: clip(parsed.from?.text, 200),
+    subject: clip(parsed.subject, 200),
+    receivedAt: parsed.date instanceof Date && !Number.isNaN(parsed.date.getTime()) ? parsed.date.getTime() : null,
+  };
+  // The subject as LOGS may show it: FNB subject lines can carry an account
+  // number, and the launchd log must not. Records sweep separately
+  // (eftPoolRecord); this is for every console line. (CodeRabbit, this PR.)
+  message.logSubject = redactAccountDigits(message.subject) || "(no subject)";
+  return message;
+}
+
 async function handleMessage({ client, uid, db, getToken, cfg, releasedFrom = {} }) {
   const empty = { processed: false, recorded: 0, refused: 0, unrelated: 0 };
   // imapflow takes a RANGE, and a range is a string ("12", "1:5") — not the
@@ -979,16 +1006,7 @@ async function handleMessage({ client, uid, db, getToken, cfg, releasedFrom = {}
     throw new Error(`could not be read as an email (${err.message})`);
   }
 
-  const message = {
-    messageId: clip(parsed.messageId, 200),
-    from: clip(parsed.from?.text, 200),
-    subject: clip(parsed.subject, 200),
-    receivedAt: parsed.date instanceof Date && !Number.isNaN(parsed.date.getTime()) ? parsed.date.getTime() : null,
-  };
-  // The subject as LOGS may show it: FNB subject lines can carry an account
-  // number, and the launchd log must not. Records sweep separately
-  // (eftPoolRecord); this is for every console line. (CodeRabbit, this PR.)
-  message.logSubject = redactAccountDigits(message.subject) || "(no subject)";
+  const message = messageOfParsed(parsed);
   message.key = messageKey({
     messageId: parsed.messageId, from: message.from, subject: message.subject,
     // imapflow's DownloadObject.meta names it expectedSize; `size` is always
@@ -1372,6 +1390,26 @@ async function sendVerdictEmails() {
   } catch (err) {
     console.warn(`  ⚠ EFT verdict emails failed this tick (${err?.message || err}) — the outbox keeps them for the next tick`);
   }
+}
+
+// The Gmail path's copy of handleEftMessage's verdict + key block (that one is
+// pinned inline by source-scan tests). They MUST stay identical: the IMAP path and the
+// read-only Gmail path (handleGmailInContactRaw) must judge and key a message
+// identically, or a copy of one alert arriving by both routes would be two.
+// The auth verdict is part of the key so a forgery carrying a guessed genuine
+// Message-ID cannot occupy the key the genuine notification will need. With a
+// Message-ID the key ignores uid/size/date, so both mailboxes agree.
+function eftVerdictAndKey({ parsed, message, fromAddress, bodyText, size, uid, uidValidity }) {
+  const verdict = senderTrustVerdict({
+    verdict: authenticationVerdict({ headerLines: parsed.headerLines, fromAddress }),
+    fromAddress, fromAddressCount: Array.isArray(parsed.from?.value) ? parsed.from.value.filter((v) => v?.address).length : 0,
+    subject: message.subject, headerLines: parsed.headerLines, bodyText,
+  });
+  const key = eftMessageKey({
+    messageId: parsed.messageId, from: message.from, subject: message.subject,
+    date: message.receivedAt, size, uid, uidValidity, authPass: verdict.pass,
+  });
+  return { verdict, key };
 }
 
 async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, uidValidity, size }) {
@@ -1882,6 +1920,49 @@ async function poolSince(db, days, cap) {
   const n = Object.keys(val).length;
   if (n >= cap) console.warn(`  ⚠ EFT_INCONTACT: ${n} pool records in ${days} days reached the cap — the oldest may be outside the link window`);
   return Object.entries(val);
+}
+
+// ─── THE SECOND MAILBOX (gunidmoh), READ-ONLY ────────────────────────────────
+// A raw RFC822 source from the Gmail API goes through the SAME verdict, key and
+// handleInContactMessage as an IMAP message. The "client" it is given can set
+// no flag: nothing is ever written to that mailbox.
+const READ_ONLY_CLIENT = { messageFlagsAdd: async () => {} };
+const GMAIL_SEEN_FILE = join(REPO, "logs", "gmail-incontact-seen.json");
+
+async function handleGmailInContactRaw({ raw, db, cfg }) {
+  const parsed = await simpleParser(raw);
+  const fromAddress = parsed.from?.value?.[0]?.address || null;
+  // Not from inContact (the query should make this impossible): done, unread further.
+  if (String(fromAddress ?? "").trim().toLowerCase() !== INCONTACT_SENDER.toLowerCase()) {
+    return { done: true, skipped: "sender" };
+  }
+  if (!cfg.eftPaymentDateCutoff.ok) throw new Error(cfg.eftPaymentDateCutoff.reason);
+  const message = messageOfParsed(parsed);
+  const bodyText = (parsed.text || "").trim() || htmlToText(parsed.html || "");
+  const { verdict, key } = eftVerdictAndKey({ parsed, message, fromAddress, bodyText, size: raw.length, uid: undefined, uidValidity: "" });
+  if (!(verdict.pass && verdict.sender?.reader === inContact.INCONTACT_READER)) {
+    console.log(`  · gunidmoh inContact "${message.logSubject}" — not a verified inContact alert; skipped`);
+    return { done: true, skipped: "unverified" };
+  }
+  const r = await handleInContactMessage({ client: READ_ONLY_CLIENT, range: undefined, db, message, cfg, key, verdict, bodyText });
+  return r;
+}
+
+async function runGmailInContactPass({ db, cfg, tally }) {
+  if (!cfg.inContactGmailToken) return;
+  try {
+    const reader = createGmailReader({ token: loadTokenFile(cfg.inContactGmailToken), expectedAccount: cfg.inContactGmailAccount });
+    await runGmailPass({
+      reader, seenFile: GMAIL_SEEN_FILE, days: 3,
+      handleRaw: async (raw) => {
+        const r = await handleGmailInContactRaw({ raw, db, cfg });
+        tally.eftRecorded += r.eftRecorded || 0; tally.eftHeld += r.eftHeld || 0; tally.eftRefusedParse += r.eftRefusedParse || 0;
+        return r;
+      },
+    });
+  } catch (err) {
+    console.error(`  ✗ gunidmoh inContact pass: ${err.message}`);
+  }
 }
 
 async function handleInContactMessage({ client, range, db, message, cfg, key, verdict, bodyText }) {
