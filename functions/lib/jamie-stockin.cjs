@@ -91,7 +91,7 @@ function brandFirst(name, brand) {
   const b = String(brand || "").trim().replace(/\s+/g, " ");
   if (!n || !b) return n;
   const lower = n.toLowerCase(), lead = b.toLowerCase();
-  if (lower === lead || (lower.startsWith(lead) && !/[a-z0-9]/.test(lower[lead.length]))) return n;
+  if (lower === lead || (lower.startsWith(lead) && !/[\p{L}\p{N}]/u.test(lower[lead.length]))) return n;
   return `${b} ${n}`;
 }
 
@@ -180,7 +180,7 @@ async function stockIn(spec, deps) {
       // A code that is another product's: only when that product is plausibly the same thing (a word of its name
       // in the new name: brand or model). Otherwise nothing is merged; the owner is asked (Sonnet review).
       const holder = await read(db, `products/${held.productId}/name`);
-      if (!plausiblySame(holder, c.name)) return fail(db, s.ref, "style_code_held_by_other_product", { holder: { productId: held.productId, name: holder || null } });
+      if (!plausiblySame(holder, brandFirst(c.name, c.brand))) return fail(db, s.ref, "style_code_held_by_other_product", { holder: { productId: held.productId, name: holder || null } });
       productId = held.productId; existingBy = "style_code";
     }
   }

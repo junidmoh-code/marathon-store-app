@@ -163,6 +163,7 @@ test("a new product's name starts with the brand when one is given", async () =>
   assert.equal(lib.brandFirst("tag heuer Monaco", "TAG Heuer"), "tag heuer Monaco");
   assert.equal(lib.brandFirst("Onyx Ring", "On"), "On Onyx Ring");
   assert.equal(lib.brandFirst("Plain tee", undefined), "Plain tee");
+  assert.equal(lib.brandFirst("Oné Ring", "On"), "On Oné Ring");
   const db = makeFakeDb(seed());
   const w = watch();
   const r = await lib.stockIn({ ...w, create: { ...w.create, name: "Carrera Chrono", brand: "TAG Heuer" } }, deps(db));
