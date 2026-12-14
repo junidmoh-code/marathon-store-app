@@ -157,3 +157,16 @@ test("an add to an existing product is logged done, and its undo takes back exac
   assert.equal(u.ok, true);
   assert.equal(readAt(db.state.root, "stock/trophy/p1700000000001/8/qty"), 0);
 });
+
+test("a new product's name starts with the brand when one is given", async () => {
+  assert.equal(lib.brandFirst("Carrera Heuer 01 Chrono", "TAG Heuer"), "TAG Heuer Carrera Heuer 01 Chrono");
+  assert.equal(lib.brandFirst("tag heuer Monaco", "TAG Heuer"), "tag heuer Monaco");
+  assert.equal(lib.brandFirst("Onyx Ring", "On"), "On Onyx Ring");
+  assert.equal(lib.brandFirst("Plain tee", undefined), "Plain tee");
+  assert.equal(lib.brandFirst("Oné Ring", "On"), "On Oné Ring");
+  const db = makeFakeDb(seed());
+  const w = watch();
+  const r = await lib.stockIn({ ...w, create: { ...w.create, name: "Carrera Chrono", brand: "TAG Heuer" } }, deps(db));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(readAt(db.state.root, `products/${r.productId}/name`), "TAG Heuer Carrera Chrono");
+});

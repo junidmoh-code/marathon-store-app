@@ -84,6 +84,17 @@ function plausiblySame(holderName, newName) {
   return words(newName).some((w) => a.has(w));
 }
 
+// Junid, 14 Dec 2026: every branded product name starts with the brand (staff search the till by brand).
+/** `name` with `brand` put first, unless it already starts with it. No brand: the name as given. Pure. */
+function brandFirst(name, brand) {
+  const n = String(name || "").trim().replace(/\s+/g, " ");
+  const b = String(brand || "").trim().replace(/\s+/g, " ");
+  if (!n || !b) return n;
+  const lower = n.toLowerCase(), lead = b.toLowerCase();
+  if (lower === lead || (lower.startsWith(lead) && !/[\p{L}\p{N}]/u.test(lower[lead.length]))) return n;
+  return `${b} ${n}`;
+}
+
 async function findByStyleCode(db, code) {
   const norm = normaliseStyleCode(code);
   if (!norm) return null;
@@ -127,7 +138,7 @@ async function placePhoto({ db, bucket, sharp, now }, productId, photoPath) {
  *   location,                  a /locations id, e.g. "trophy"
  *   qtys,                      { size: n } — { "_": n } for one size
  *   productId?,                add to this existing product, OR
- *   create?: { name, categoryKey, sizeRun?, styleCode?, codeSource?: "internet"|"made_up", codeUrl?,
+ *   create?: { name, brand? (put first in the name), categoryKey, sizeRun?, styleCode?, codeSource?: "internet"|"made_up", codeUrl?,
  *              stockPrice?, retailPrice? },
  *   photoPath?,                Junid's photo (create only)
  *   by,                        "jamie" | a worker tag
@@ -169,7 +180,7 @@ async function stockIn(spec, deps) {
       // A code that is another product's: only when that product is plausibly the same thing (a word of its name
       // in the new name: brand or model). Otherwise nothing is merged; the owner is asked (Sonnet review).
       const holder = await read(db, `products/${held.productId}/name`);
-      if (!plausiblySame(holder, c.name)) return fail(db, s.ref, "style_code_held_by_other_product", { holder: { productId: held.productId, name: holder || null } });
+      if (!plausiblySame(holder, brandFirst(c.name, c.brand))) return fail(db, s.ref, "style_code_held_by_other_product", { holder: { productId: held.productId, name: holder || null } });
       productId = held.productId; existingBy = "style_code";
     }
   }
@@ -204,7 +215,7 @@ async function stockIn(spec, deps) {
       stockPrice: product.stockPrice ?? null, retailPrice: product.retailPrice ?? null, photo: { placed: false, why: "existing_product" } };
   } else {
     // ── A NEW PRODUCT, THROUGH THE ADD PRODUCT SAVE ITSELF ────────────────
-    const name = String(c.name || "").trim();
+    const name = String(c.name || "").trim() ? brandFirst(c.name, c.brand) : "";
     if (!name) return fail(db, s.ref, "no_name");
     const stockPrice = cleanPrice(c.stockPrice), retailPrice = cleanPrice(c.retailPrice);
     if (Number.isNaN(stockPrice) || Number.isNaN(retailPrice)) return fail(db, s.ref, "bad_price");
@@ -297,4 +308,4 @@ async function undoStockIn({ db, now }, ref, { by = "jamie" } = {}) {
   return { ok: !refused.length, undone };
 }
 
-module.exports = { stockIn, fillMissingPrice, undoStockIn, findByStyleCode, refFor, normaliseStyleCode, plausiblySame, ACTOR, LOG_ROOT, BUCKET_NAME };
+module.exports = { stockIn, fillMissingPrice, undoStockIn, findByStyleCode, brandFirst, refFor, normaliseStyleCode, plausiblySame, ACTOR, LOG_ROOT, BUCKET_NAME };
