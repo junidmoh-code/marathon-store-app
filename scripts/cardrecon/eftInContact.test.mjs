@@ -80,6 +80,10 @@ describe("credits the owner must look at", () => {
     expect(held.outcome).toBe(ic.REVIEW);
     expect(failedCheck(held)).toMatch(/reversal/);
   });
+  it("a customer's reference that merely says unpaid/return is an ordinary credit", () => {
+    expect(parse(`FNB :-) R500.00 paid to Current a/c..${ACCT} @ Payshap. Ref.Unpaid invoice 12. 14Dec 09:46`).kind).toBe("credit");
+    expect(parse(`FNB :-) R500.00 paid to Current a/c..${ACCT} @ Payshap. Ref.Return shoes. 14Dec 09:46`).kind).toBe("credit");
+  });
 });
 
 describe("covered accounts", () => {

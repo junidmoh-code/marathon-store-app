@@ -75,7 +75,9 @@ export function switchPlan(poolEntries, credits, coveredAccounts) {
   const alreadyPaid = (c) => poolEntries.some(([, r]) => r && r.reader !== ic.INCONTACT_READER && r.outcome === "recorded"
     && (r.status === "used" || r.bankConfirmed) && ic.recordAccountCovered(r, coveredAccounts) && ic.sameMoney(c, r));
   const record = credits.filter((c) => c.shadowRow && !used.has(c.identity) && !alreadyPaid(c));
-  return { plan, record };
+  // Listed, never silent: a shadow credit that looks already paid may still be a genuine second payment.
+  const skipped = credits.filter((c) => c.shadowRow && !used.has(c.identity) && alreadyPaid(c));
+  return { plan, record, skipped };
 }
 
 const sast = (ms) => `${new Date(ms + 7200e3).toISOString().slice(0, 16).replace("T", " ")} SAST`;
@@ -106,12 +108,13 @@ const main = async () => {
   const snap = await db.ref(POOL).orderByChild("at").startAt(Date.now() - DAYS * 86400000).limitToLast(CAP).once("value");
   const entries = Object.entries(snap.val() || {});
   if (entries.length >= CAP) { console.error(`STOP: ${entries.length} records in ${DAYS} days reached the cap — raise CAP before running`); process.exit(1); }
-  const { plan, record } = switchPlan(entries, credits, covered);
+  const { plan, record, skipped } = switchPlan(entries, credits, covered);
 
   const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15);
   const lines = [
     ...plan.map((p) => `${p.action.toUpperCase().padEnd(8)} ${p.key}  R${(p.record.amountCents / 100).toFixed(2)}  ref "${p.record.reference ?? ""}"  ${p.record.reader}  bank ${sast(p.record.bankTs ?? p.record.at)}${p.credit ? `  credit ${p.credit.id}` : ""}`),
     ...record.map((c) => `RECORD   ${c.shadowRow.key}  R${(c.amountCents / 100).toFixed(2)}  ref "${c.reference}"  inContact ${sast(c.bankTs)} (shadow credit, no payment in the pool)`),
+    ...skipped.map((c) => `SKIPPED  ${c.shadowRow.key}  R${(c.amountCents / 100).toFixed(2)}  ref "${c.reference}"  inContact ${sast(c.bankTs)} (looks already paid by a used payment — Junid to check it is not a second payment)`),
   ];
   console.log(`${entries.length} pool records in ${DAYS} days; ${plan.length} unused PoP payment(s) on covered accounts; ${record.length} shadow credit(s) to record`);
   console.log(lines.join("\n") || "(nothing to do)");

@@ -62,6 +62,9 @@ function alertTimestamp({ day, mon, hh, mm }, receivedAt) {
 }
 
 const REVIEW_WORDS = /\b(?:revers\w*|refund\w*|return\w*|unpaid|chargeback|recall\w*|dishonou?r\w*)\b/i;
+// In the customer's own reference only the unmistakable bank words count —
+// "Unpaid invoice 12" or "Return of shoes" is a customer's note, not a reversal.
+const REVIEW_REF_WORDS = /\b(?:reversal|reversed|chargeback|recall(?:ed)?|dishonou?red)\b/i;
 
 /** Is this a card-machine settlement rather than an EFT? */
 function isCardSettlement({ channel, reference }) {
@@ -103,7 +106,7 @@ function parseInContactAlert({ subject, bodyText, receivedAt }) {
   const kind = a.direction === "from" ? "debit" : isCardSettlement(a) ? "card-settlement"
     // A credit that names a reversal, refund or returned payment is money the
     // owner must look at — held, never spendable (architect review, #1206).
-    : REVIEW_WORDS.test(`${a.channel} ${a.reference}`) ? "credit-review" : "credit";
+    : (REVIEW_WORDS.test(a.channel) || REVIEW_REF_WORDS.test(a.reference)) ? "credit-review" : "credit";
   return {
     ok: true, kind,
     amountCents: a.amountCents, accountDigits: a.accountDigits, accountTail: a.accountDigits.slice(-4),
