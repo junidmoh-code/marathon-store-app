@@ -194,12 +194,14 @@ describe("GENUINE automated notifications from the real addresses still confirm"
     expect(opened).toEqual(["PaymentConfirmation.pdf"]);
     expect(records.map((r) => r.outcome)).toEqual(["recorded"]);
   });
-  it("the trusted list is exactly the five senders the history proved, each with its own reader", () => {
+  it("the trusted list is exactly the five senders the history proved, each with its own reader, plus FNB inContact (14 Dec 2026)", () => {
     expect(TRUSTED_NOTIFICATION_SENDERS.map((t) => `${t.address}:${t.dkimDomain}:${t.reader}`)).toEqual([
       "paymentsemail@fnb.co.za:fnb.co.za:fnb", "noreply@capitecbank.co.za:capitecbank.co.za:capitec", "notification@nedbank.co.za:nedbank.co.za:nedbank",
       "noreply@standardbank.co.za:standardbank.co.za:standardbank", "ibreply@absa.co.za:absa.co.za:absa",
+      "incontact@fnb.co.za:fnb.co.za:fnbincontact",
     ]);
-    for (const t of TRUSTED_NOTIFICATION_SENDERS) expect(EFT_READERS.some((r) => r.id === t.reader), t.address).toBe(true);
+    // inContact has no PDF reader: the poller's own inContact path reads its one-line alert.
+    for (const t of TRUSTED_NOTIFICATION_SENDERS.filter((x) => x.reader !== "fnbincontact")) expect(EFT_READERS.some((r) => r.id === t.reader), t.address).toBe(true);
     expect(EFT_ALLOWED_DOMAINS).toContain("tymebank.co.za"); // authenticated, but no proven sender yet
     expect(trustedSenderOf("noreply@tymebank.co.za")).toBe(null);
     expect(CARD_REPORT_SENDERS).toEqual(["noreplytransreport@fnb.co.za"]);

@@ -174,6 +174,12 @@ export const TRUSTED_NOTIFICATION_SENDERS = Object.freeze([
   Object.freeze({ address: "notification@nedbank.co.za", dkimDomain: "nedbank.co.za", reader: "nedbank", attachments: Object.freeze([/^Proof_Of_Payment\.pdf$/i]) }),
   Object.freeze({ address: "noreply@standardbank.co.za", dkimDomain: "standardbank.co.za", reader: "standardbank", attachments: Object.freeze([/^PaymentConfirmation\.pdf$/i]) }),
   Object.freeze({ address: "ibreply@absa.co.za", dkimDomain: "absa.co.za", reader: "absa", attachments: Object.freeze([/^Absa\.pdf$/i]) }),
+  // FNB inContact (Junid, 14 Dec 2026): the shop's OWN account alerts — the
+  // bank saying money landed (or left). No PDF: the alert is one line in the
+  // subject and body, read by functions/lib/eft-incontact.cjs and handled by
+  // the poller's inContact path, never by the PDF readers. Before this entry
+  // every inContact alert was refused as "Untrusted sender".
+  Object.freeze({ address: "incontact@fnb.co.za", dkimDomain: "fnb.co.za", reader: "fnbincontact", attachments: Object.freeze([]) }),
 ]);
 
 // FNB's terminal batch-report sender: card slips, never payments. Its mail is
