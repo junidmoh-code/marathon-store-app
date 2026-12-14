@@ -81,6 +81,8 @@ const CHECKS = {
   "held-duplicate": "Duplicate — bank transaction id already seen",
   "held-no-bankref": "No bank transaction id",
   "pop-waiting-bank": "Proof of payment only — waiting for FNB inContact",
+  "incontact-confirmation": "Bank confirmation of a payment already in the pool (not a second payment)",
+  "held-incontact-review": "inContact credit naming a reversal/refund — held for your review",
   "held-possible-duplicate": "Possible duplicate — the same money is already in the pool (identical Absa notice, a hand entry, or another copy); held for your review",
 };
 

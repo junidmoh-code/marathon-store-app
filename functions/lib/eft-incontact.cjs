@@ -61,6 +61,8 @@ function alertTimestamp({ day, mon, hh, mm }, receivedAt) {
   return null;
 }
 
+const REVIEW_WORDS = /\b(?:revers\w*|refund\w*|return\w*|unpaid|chargeback|recall\w*|dishonou?r\w*)\b/i;
+
 /** Is this a card-machine settlement rather than an EFT? */
 function isCardSettlement({ channel, reference }) {
   return /^speedpoint/i.test(oneLine(reference)) || /^gts\b/i.test(oneLine(channel));
@@ -98,7 +100,10 @@ function parseInContactAlert({ subject, bodyText, receivedAt }) {
   }
   if (!Number.isInteger(a.amountCents) || a.amountCents <= 0) return { ok: false, kind: "unreadable", reason: "The inContact amount could not be read." };
   if (!Number.isInteger(a.bankTs)) return { ok: false, kind: "unreadable", reason: "The inContact date/time could not be read." };
-  const kind = a.direction === "from" ? "debit" : isCardSettlement(a) ? "card-settlement" : "credit";
+  const kind = a.direction === "from" ? "debit" : isCardSettlement(a) ? "card-settlement"
+    // A credit that names a reversal, refund or returned payment is money the
+    // owner must look at — held, never spendable (architect review, #1206).
+    : REVIEW_WORDS.test(`${a.channel} ${a.reference}`) ? "credit-review" : "credit";
   return {
     ok: true, kind,
     amountCents: a.amountCents, accountDigits: a.accountDigits, accountTail: a.accountDigits.slice(-4),
@@ -108,13 +113,14 @@ function parseInContactAlert({ subject, bodyText, receivedAt }) {
 
 /** The accounts inContact covers: EFT_INCONTACT_ACCOUNTS="654321,…" (digits as the alert prints them). */
 function parseCoveredAccounts(raw) {
-  return String(raw ?? "").split(/[,\s]+/).map((s) => s.replace(/\D/g, "")).filter((s) => s.length >= 4);
+  // Six digits at least — what the alert prints; four would match other accounts.
+  return String(raw ?? "").split(/[,\s]+/).map((s) => s.replace(/\D/g, "")).filter((s) => s.length >= 6);
 }
 
 /** Does an alert's account (…654321) belong to a covered account? Every printed digit must match. */
 function alertAccountCovered(accountDigits, covered) {
   const d = String(accountDigits ?? "").replace(/\D/g, "");
-  return d.length >= 4 && (covered ?? []).some((c) => c.endsWith(d) || d.endsWith(c));
+  return d.length >= 6 && (covered ?? []).some((c) => c.length >= 6 && (c.endsWith(d) || d.endsWith(c)));
 }
 
 /** Does a pool record's destination (accountTail, last four) fall in a covered account? */
@@ -139,7 +145,7 @@ function inContactSyntheticRef(p) {
 // Same money = same amount, the same depositor reference, and the proof dated
 // no later than shortly after the credit and no earlier than a few days
 // before it (a normal EFT clears in 1-3 working days; a weekend adds two).
-const LINK_BEFORE_MS = 6 * DAY_MS;
+const LINK_BEFORE_MS = 10 * DAY_MS; // the year-end slow-clearing weeks included
 const LINK_AFTER_MS = 2 * 60 * 60 * 1000;
 
 /** References agree: equal once normalised, or one the start of the other (FNB can shorten one), at least 3 characters. */
@@ -168,26 +174,55 @@ const byTime = ([ka, a], [kb, b]) => ((a.bankTs ?? a.at ?? 0) - (b.bankTs ?? b.a
  * Otherwise, the oldest unlinked proof waiting for the bank is its evidence.
  * @returns {{confirms:string|null, evidence:string|null}}
  */
-function creditLinkDecision(credit, siblings, { covered } = {}) {
+function creditLinkDecision(credit, siblings, opts = {}) {
+  const { payments, evidence } = creditLinkCandidates(credit, siblings, opts);
+  return { confirms: payments[0] ?? null, evidence: payments.length ? null : (evidence[0] ?? null) };
+}
+
+/**
+ * Every candidate, best first, so the caller can CLAIM one (create-only) and
+ * fall to the next when another run claimed it first.
+ *   payments — live or used payments already in the pool for this money (a
+ *              FROZEN one is not: its money waits for exactly this credit, so
+ *              it becomes evidence and the credit the payment).
+ *   evidence — proofs waiting for the bank, and frozen proofs.
+ * A hand entry counts when it is for a covered account or names no account.
+ */
+function creditLinkCandidates(credit, siblings, { covered } = {}) {
   const rows = (siblings ?? []).filter(([, r]) => r && typeof r === "object" && r.reader !== INCONTACT_READER && sameMoney(credit, r));
-  const payment = rows
-    .filter(([, r]) => r.outcome === "recorded" && !r.bankConfirmed
-      && (r.reader === "manual" || recordAccountCovered(r, covered)))
-    .sort(byTime)[0];
-  if (payment) return { confirms: payment[0], evidence: null };
-  const waiting = rows.filter(([, r]) => r.outcome === POP_WAITING && !r.confirmedBy && recordAccountCovered(r, covered)).sort(byTime)[0];
-  return { confirms: null, evidence: waiting ? waiting[0] : null };
+  const handEntryHere = (r) => (r.reader === "manual" || r.manualEntry) && (!r.accountTail && !r.destination?.accountMask ? true : recordAccountCovered(r, covered));
+  const payments = rows
+    .filter(([, r]) => r.outcome === "recorded" && (r.status === "unmatched" || r.status === "used") && !r.bankConfirmed
+      && (handEntryHere(r) || recordAccountCovered(r, covered)))
+    .sort(byTime).map(([k]) => k);
+  const evidence = rows
+    .filter(([, r]) => !r.confirmedBy && recordAccountCovered(r, covered)
+      && (r.outcome === POP_WAITING || (r.outcome === "recorded" && r.status === "frozen")))
+    .sort(byTime).map(([k]) => k);
+  return { payments, evidence };
+}
+
+/** The identity of a credit for de-duplication across sources (mail export, shadow log). */
+function creditIdentity(c) {
+  if (!Number.isInteger(c?.amountCents) || !Number.isInteger(c?.bankTs)) return null;
+  return `${String(c.accountDigits ?? "").replace(/\D/g, "").slice(-4)}|${Math.floor(c.bankTs / 60000)}|${c.amountCents}|${normText(c.reference)}`;
 }
 
 /** INGEST OF A PROOF (live mode, covered account): the inContact credit it matches, if that arrived first. */
 function proofLinkDecision(proof, siblings) {
-  const hit = (siblings ?? [])
+  return proofLinkCandidates(proof, siblings)[0] ?? null;
+}
+
+/** Every inContact credit this proof could be the evidence of, best first. */
+function proofLinkCandidates(proof, siblings) {
+  return (siblings ?? [])
     .filter(([, r]) => r && r.reader === INCONTACT_READER && r.outcome === "recorded" && !r.popEvidence && sameMoney(r, proof))
-    .sort(byTime)[0];
-  return hit ? hit[0] : null;
+    .sort(byTime).map(([k]) => k);
 }
 
 const POP_WAITING = "pop-waiting-bank";
+const CONFIRMATION = "incontact-confirmation";
+const REVIEW = "held-incontact-review";
 
 /**
  * A proof of payment into a covered account, in live mode: never spendable.
@@ -226,12 +261,18 @@ function inContactRecord({ base, parsed, syntheticRef }) {
   };
 }
 
+/** A credit naming a reversal/refund/return: held for the owner, never spendable. */
+function asReviewHold(record) {
+  const { status, ...rest } = record;
+  return { ...rest, outcome: REVIEW, reason: "An FNB inContact credit whose channel or reference names a reversal, refund or returned payment — held for Junid, never spendable." };
+}
+
 /** A credit that is the bank's confirmation of a payment already in the pool. */
 function asConfirmation(record, confirms) {
   const { status, ...rest } = record;
   return {
     ...rest,
-    outcome: "held-duplicate",
+    outcome: CONFIRMATION,
     duplicateOf: confirms,
     confirmsPayment: confirms,
     reason: `FNB inContact confirms the money of pool record ${confirms}, which is already a payment — recorded as its bank confirmation, never a second payment.`,
@@ -242,6 +283,12 @@ module.exports = {
   INCONTACT_READER,
   INCONTACT_SENDER,
   POP_WAITING,
+  CONFIRMATION,
+  REVIEW,
+  asReviewHold,
+  creditLinkCandidates,
+  proofLinkCandidates,
+  creditIdentity,
   parseInContactAlert,
   alertTimestamp,
   isCardSettlement,

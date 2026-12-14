@@ -47,7 +47,7 @@
 //
 // See docs/CARD-RECON.md ("The email poller") for setup, and
 // scripts/cardrecon/install-card-recon-poller.sh for the launchd agent.
-import { readFileSync, writeFileSync, renameSync, appendFileSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, appendFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -1758,9 +1758,11 @@ async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, 
       // inContact covers is never spendable — evidence, linked to the credit
       // if that already arrived; otherwise "waiting for bank".
       if (record.outcome === "recorded" && cfg.inContactMode === "live" && inContact.recordAccountCovered(record, cfg.inContactAccounts)) {
-        const creditKey = inContact.proofLinkDecision(record, await siblingsNow());
+        let creditKey = null;
+        for (const k of inContact.proofLinkCandidates(record, await siblingsNow())) {
+          if (await claimLink(db, k, "popEvidence", poolKey)) { creditKey = k; break; }
+        }
         record = inContact.asProofEvidence(record, { confirmedBy: creditKey });
-        if (creditKey) linkUpdates.push({ key: creditKey, value: { popEvidence: poolKey, popEvidenceAt: serverNowMs() } });
         console.log(`  · EFT_INCONTACT: proof ${poolKey} into a covered account kept as evidence${creditKey ? ` (credit ${creditKey})` : " — waiting for bank"}`);
       }
     } else {
@@ -1851,11 +1853,35 @@ const INCONTACT_SHADOW_FILE = join(REPO, "logs", "incontact-shadow.jsonl");
 async function writeLinkStamps(db, updates) {
   for (const { key, value } of updates) {
     for (const [field, v] of Object.entries(value)) {
-      // Field-only, create-only: never a money field, never overwriting a link.
       await db.ref(`${EFT_POOL_PATH}/${key}/${field}`).transaction((cur) => (cur === null || cur === undefined ? v : undefined))
         .catch((err) => console.warn(`  ⚠ EFT_INCONTACT: link stamp ${field} on ${key} not written (${err.message})`));
     }
   }
+}
+
+/**
+ * CLAIM a link field on another pool record BEFORE this record is written
+ * (architect review, #1206): create-only, so two runs (or a crash and its
+ * retry) can never both link one payment. True when the field now names
+ * `value` — claimed now, or by this same record on an earlier try.
+ */
+async function claimLink(db, key, field, value) {
+  let holder = null;
+  const res = await db.ref(`${EFT_POOL_PATH}/${key}/${field}`).transaction((cur) => {
+    if (cur === null || cur === undefined) { holder = value; return value; }
+    holder = cur; return undefined;
+  });
+  const now = res?.snapshot?.val?.() ?? holder;
+  return now === value;
+}
+
+/** The pool records of the last `days` days by "at", capped — never the node. */
+async function poolSince(db, days, cap) {
+  const snap = await db.ref(EFT_POOL_PATH).orderByChild("at").startAt(serverNowMs() - days * 86400000).limitToLast(cap).once("value");
+  const val = snap.val() || {};
+  const n = Object.keys(val).length;
+  if (n >= cap) console.warn(`  ⚠ EFT_INCONTACT: ${n} pool records in ${days} days reached the cap — the oldest may be outside the link window`);
+  return Object.entries(val);
 }
 
 async function handleInContactMessage({ client, range, db, message, cfg, key, verdict, bodyText }) {
@@ -1864,7 +1890,7 @@ async function handleInContactMessage({ client, range, db, message, cfg, key, ve
   const covered = parsed.ok && inContact.alertAccountCovered(parsed.accountDigits, cfg.inContactAccounts);
   const ignoreWhy = !parsed.ok
     ? (parsed.kind === "not-an-alert" ? "not a payment alert" : null)
-    : parsed.kind !== "credit" ? parsed.kind
+    : parsed.kind !== "credit" && parsed.kind !== "credit-review" ? parsed.kind
       : !covered ? "credit into an account inContact does not cover" : null;
   if (cfg.dryRun) {
     console.log(`  · would read as FNB inContact (${ignoreWhy ? `ignore: ${ignoreWhy}` : parsed.ok ? `credit, ${cfg.inContactMode}` : "unreadable"}): "${message.logSubject}"`);
@@ -1894,18 +1920,28 @@ async function handleInContactMessage({ client, range, db, message, cfg, key, ve
     if (d?.write) { console.log(`  · EFT_INCONTACT: ${refusal.outcome} — ${refusal.reason}`); emailVerdict(refusal, key); }
     return { ...empty, done: true, eftRefusedParse: d?.write ? 1 : 0 };
   }
-  const tail = (await db.ref(EFT_POOL_PATH).orderByChild("at").limitToLast(EFT_LINK_WINDOW).once("value")).val() || {};
-  const siblings = Object.entries(tail);
+  // The link window is by DATE (11 days, capped), not the newest N records: a
+  // proof approved a week before a slow EFT clears must still be found.
+  const siblings = await poolSince(db, 11, 5000);
   const credit = { amountCents: parsed.amountCents, reference: parsed.reference, bankTs: parsed.bankTs };
   const link = inContact.creditLinkDecision(credit, siblings, { covered: cfg.inContactAccounts });
 
   if (cfg.inContactMode !== "live") {
+    // Everything the cutover needs to record this credit live without
+    // re-reading the mailbox (incontact-switch.mjs): the alert's own fields
+    // and the message's identity — account digits as the alert prints them.
     const row = {
       at, key, amountCents: parsed.amountCents, reference: parsed.reference, channel: parsed.channel,
-      bankTs: parsed.bankTs, accountTail: parsed.accountTail, matchedPoolKey: link.confirms, waitingProof: link.evidence,
+      bankTs: parsed.bankTs, accountTail: parsed.accountTail, accountDigits: parsed.accountDigits,
+      matchedPoolKey: link.confirms, waitingProof: link.evidence,
+      messageId: clip(message.messageId, 200), receivedAt: Number.isInteger(message.receivedAt) ? message.receivedAt : null,
+      from: clip(message.from, 200), subject: clip(redactAccountDigits(message.subject), 200),
+      dkimDomain: verdict.dkimDomain || null,
     };
-    try { appendFileSync(INCONTACT_SHADOW_FILE, `${JSON.stringify(row)}\n`); }
-    catch (err) { console.warn(`  ⚠ EFT_INCONTACT shadow log not written (${err.message})`); }
+    // A shadow row that cannot be written must not be lost: throwing leaves
+    // the claim to go stale and the message is read again (architect review).
+    mkdirSync(dirname(INCONTACT_SHADOW_FILE), { recursive: true });
+    appendFileSync(INCONTACT_SHADOW_FILE, `${JSON.stringify({ ...row, kind: parsed.kind })}\n`);
     console.log(`  · EFT_INCONTACT shadow: credit R${(parsed.amountCents / 100).toFixed(2)} ${link.confirms ? `matches pool ${link.confirms}` : "NO matching PoP payment"}`);
     await finish({ shadow: true });
     return { ...empty, done: true };
@@ -1930,18 +1966,26 @@ async function handleInContactMessage({ client, range, db, message, cfg, key, ve
   }
   record = applyFingerprintHold(record, { fingerprint, holder, poolKey: key, manualApproved, spentBy });
   const linkUpdates = [];
-  if (record.outcome === "recorded") {
-    if (link.confirms) {
-      record = inContact.asConfirmation(record, link.confirms);
-      linkUpdates.push({ key: link.confirms, value: { bankConfirmed: key, bankConfirmedAt: serverNowMs() } });
-    } else if (link.evidence) {
-      record = { ...record, popEvidence: link.evidence };
-      linkUpdates.push({ key: link.evidence, value: { confirmedBy: key, confirmedAt: serverNowMs() } });
+  if (record.outcome === "recorded" && parsed.kind === "credit-review") {
+    record = inContact.asReviewHold(record);
+  } else if (record.outcome === "recorded") {
+    // CLAIM the link before writing this record: the first payment (or proof)
+    // this run wins is the one it links; one already linked elsewhere is skipped.
+    const { payments, evidence } = inContact.creditLinkCandidates(credit, siblings, { covered: cfg.inContactAccounts });
+    let confirms = null, proof = null;
+    for (const k of payments) if (await claimLink(db, k, "bankConfirmed", key)) { confirms = k; break; }
+    if (!confirms) for (const k of evidence) if (await claimLink(db, k, "confirmedBy", key)) { proof = k; break; }
+    if (confirms) {
+      record = inContact.asConfirmation(record, confirms);
+      linkUpdates.push({ key: confirms, value: { bankConfirmedAt: serverNowMs() } });
+    } else if (proof) {
+      record = { ...record, popEvidence: proof };
+      linkUpdates.push({ key: proof, value: { confirmedAt: serverNowMs() } });
     }
   }
   let decision = null;
   await db.ref(`${EFT_POOL_PATH}/${key}`).transaction(createOnlyStep(record, (d) => { decision = d; }));
-  if (decision?.write) await writeLinkStamps(db, linkUpdates);
+  await writeLinkStamps(db, linkUpdates);
   await finish();
   if (!decision?.write) {
     console.log(`  · EFT_INCONTACT "${message.logSubject}" — its record already exists`);

@@ -71,7 +71,22 @@ describe("reading an alert", () => {
   });
 });
 
+describe("credits the owner must look at", () => {
+  it("a credit naming a reversal or refund is held, never spendable", () => {
+    const p = parse(`FNB :-) R500.00 paid to Current a/c..${ACCT} @ Payshap. Ref.Reversal 123. 14Dec 09:46`);
+    expect(p.kind).toBe("credit-review");
+    const held = ic.asReviewHold(ic.inContactRecord({ base: {}, parsed: p, syntheticRef: "x" }));
+    expect(held.status).toBeUndefined();
+    expect(held.outcome).toBe(ic.REVIEW);
+    expect(failedCheck(held)).toMatch(/reversal/);
+  });
+});
+
 describe("covered accounts", () => {
+  it("needs six digits — four would match other accounts", () => {
+    expect(ic.parseCoveredAccounts("4321, 654321")).toEqual(["654321"]);
+    expect(ic.alertAccountCovered("4321", ["654321"])).toBe(false);
+  });
   it("only the covered account counts", () => {
     expect(ic.alertAccountCovered(ACCT, COVERED)).toBe(true);
     expect(ic.alertAccountCovered("999999", COVERED)).toBe(false);
@@ -117,7 +132,7 @@ describe("the same money already in the pool (the R1,480 case)", () => {
     expect(d).toEqual({ confirms: "popKey", evidence: null });
     const rec = ic.asConfirmation(ic.inContactRecord({ base: {}, parsed: p, syntheticRef: "x" }), "popKey");
     expect(rec.status).toBeUndefined();
-    expect(rec.outcome).toBe("held-duplicate");
+    expect(rec.outcome).toBe(ic.CONFIRMATION);
     expect(settleDecision(rec, { attemptId: "a", cashierUid: "u", cashierName: "C", appliedCents: 1, fingerprintExempt: true, outsidePos: true }).ok).toBe(false);
     expect(failedCheck(rec)).toMatch(/Bank confirmation/);
     expect(verdictMail(rec, { poolKey: "k" }).text).toMatch(/Source: FNB inContact/);
@@ -131,8 +146,18 @@ describe("the same money already in the pool (the R1,480 case)", () => {
   it("a payment already confirmed by another credit is not confirmed twice", () => {
     expect(ic.creditLinkDecision(c, [["popKey", { ...pop, bankConfirmed: "other" }]], { covered: COVERED }).confirms).toBeNull();
   });
+  it("a FROZEN proof is not a payment: the credit becomes the payment, the proof its evidence", () => {
+    expect(ic.creditLinkDecision(c, [["f", { ...pop, status: "frozen" }]], { covered: COVERED })).toEqual({ confirms: null, evidence: "f" });
+  });
+  it("candidates come best first, so a lost claim falls to the next", () => {
+    const { payments } = ic.creditLinkCandidates(c, [["b", { ...pop, bankTs: T0946 }], ["a", { ...pop, bankTs: T0946 - 60e3 }]], { covered: COVERED });
+    expect(payments).toEqual(["a", "b"]);
+  });
+  it("a hand entry for ANOTHER account is not this money", () => {
+    expect(ic.creditLinkDecision(c, [["m", { outcome: "recorded", status: "unmatched", reader: "manual", amountCents: 148000, reference: "a sample", at: T0946, accountTail: "6625" }]], { covered: COVERED }).confirms).toBeNull();
+  });
   it("different amount, reference, or account, or too far apart, is not the same money", () => {
-    for (const o of [{ ...pop, amountCents: 78000 }, { ...pop, reference: "SOMEONE ELSE" }, { ...pop, accountTail: "6625" }, { ...pop, bankTs: T0946 - 7 * 864e5 }, { ...pop, bankTs: T0946 + 3 * 3600e3 }]) {
+    for (const o of [{ ...pop, amountCents: 78000 }, { ...pop, reference: "SOMEONE ELSE" }, { ...pop, accountTail: "6625" }, { ...pop, bankTs: T0946 - 11 * 864e5 }, { ...pop, bankTs: T0946 + 3 * 3600e3 }]) {
       expect(ic.creditLinkDecision(c, [["o", o]], { covered: COVERED }).confirms).toBeNull();
     }
   });
@@ -171,17 +196,34 @@ describe("a proof of payment after the switch", () => {
 });
 
 describe("the cutover plan", async () => {
-  const { switchPlan } = await import("./incontact-switch.mjs");
+  const { switchPlan, dedupeCredits } = await import("./incontact-switch.mjs");
   const T = Date.UTC(2026, 11, 14, 7, 46);
   const pop = (o) => ({ outcome: "recorded", status: "unmatched", reader: "capitec", amountCents: 148000, reference: "A SAMPLE", bankTs: T, accountTail: "4321", ...o });
   it("an unused PoP payment with an inContact credit stays; one without is frozen; other accounts and used ones untouched", () => {
     const pool = [["match", pop()], ["nomatch", pop({ amountCents: 99900, reference: "NOBODY" })], ["otheracct", pop({ accountTail: "6625" })], ["used", pop({ status: "used" })], ["manual", pop({ reader: "manual" })]];
-    const credits = [{ id: "c1", amountCents: 148000, reference: "A Sample", bankTs: T, accountDigits: "654321" }];
-    const plan = switchPlan(pool, credits, ["654321"]);
-    expect(plan.map((p) => [p.key, p.action, p.credit ?? null])).toEqual([["match", "confirm", "c1"], ["nomatch", "freeze", null]]);
+    const credits = dedupeCredits([{ id: "c1", amountCents: 148000, reference: "A Sample", bankTs: T, accountDigits: "654321" }]);
+    const { plan } = switchPlan(pool, credits, ["654321"]);
+    expect(plan.map((p) => [p.key, p.action, p.credit?.id ?? null])).toEqual([["match", "confirm", "c1"], ["nomatch", "freeze", null]]);
   });
   it("one credit confirms one payment only", () => {
-    const plan = switchPlan([["a", pop()], ["b", pop({ bankTs: T + 60e3 })]], [{ id: "c1", amountCents: 148000, reference: "A Sample", bankTs: T, accountDigits: "654321" }], ["654321"]);
+    const { plan } = switchPlan([["a", pop()], ["b", pop({ bankTs: T + 60e3 })]], dedupeCredits([{ id: "c1", amountCents: 148000, reference: "A Sample", bankTs: T, accountDigits: "654321" }]), ["654321"]);
     expect(plan.map((p) => p.action)).toEqual(["confirm", "freeze"]);
+  });
+  it("the same credit from the mail export AND the shadow log is ONE credit — never a second payment", () => {
+    const row = { key: "msgkey", amountCents: 148000, reference: "A Sample", bankTs: T };
+    const credits = dedupeCredits([
+      { id: "gmail:1", amountCents: 148000, reference: "A Sample", bankTs: T, accountDigits: "654321", channel: "Payshap" },
+      { id: "shadow:msgkey", amountCents: 148000, reference: "A Sample", bankTs: T, accountDigits: "654321", channel: "Payshap", shadowRow: row },
+    ]);
+    expect(credits).toHaveLength(1);
+    const { plan, record } = switchPlan([["p", pop()]], credits, ["654321"]);
+    expect(plan.map((p) => p.action)).toEqual(["confirm"]);
+    expect(record).toEqual([]);
+  });
+  it("a shadow credit with no payment is recorded live; one already used in the pool is not", () => {
+    const row = { key: "k2", amountCents: 50000, reference: "Paid No Proof", bankTs: T };
+    const credits = dedupeCredits([{ id: "shadow:k2", amountCents: 50000, reference: "Paid No Proof", bankTs: T, accountDigits: "654321", channel: "Payshap", shadowRow: row }]);
+    expect(switchPlan([], credits, ["654321"]).record.map((c) => c.shadowRow.key)).toEqual(["k2"]);
+    expect(switchPlan([["u", pop({ amountCents: 50000, reference: "PAID NO PROOF", status: "used" })]], credits, ["654321"]).record).toEqual([]);
   });
 });
