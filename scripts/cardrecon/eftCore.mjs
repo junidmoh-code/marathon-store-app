@@ -50,8 +50,8 @@ const require = createRequire(new URL("../../functions/package.json", import.met
 const { parseRandsToCents } = require("./lib/card-recon.cjs");
 // The payment fingerprint is SHARED with the settle callable — one definition,
 // so what the poller claims is exactly what the till's settle re-checks.
-const { paymentFingerprint, fingerprintClaimStep, EFT_FINGERPRINT_PATH, absaSyntheticRef, isSyntheticIdentity, syntheticIdentityOf } = require("./lib/eft-fingerprint.cjs");
-export { paymentFingerprint, fingerprintClaimStep, EFT_FINGERPRINT_PATH, absaSyntheticRef, isSyntheticIdentity, syntheticIdentityOf };
+const { normaliseBankRef, paymentFingerprint, scopedFingerprint, fingerprintCollisionDecision, orphanTakeoverStep, fingerprintClaimStep, EFT_FINGERPRINT_PATH, absaSyntheticRef, isSyntheticIdentity, syntheticIdentityOf } = require("./lib/eft-fingerprint.cjs");
+export { paymentFingerprint, scopedFingerprint, fingerprintCollisionDecision, orphanTakeoverStep, fingerprintClaimStep, EFT_FINGERPRINT_PATH, absaSyntheticRef, isSyntheticIdentity, syntheticIdentityOf };
 // The bank-timestamp parser, the account-digit sweep and the SAST day moved to
 // functions/lib/eft-text.cjs on 29 Oct 2026 so the per-bank readers (now
 // functions/lib/eft-banks.cjs, shared with eftPoolManualApprove) can use them
@@ -1346,7 +1346,9 @@ export function applyFingerprintHold(record, { fingerprint, holder, poolKey, man
       outcome: "held-duplicate",
       fingerprint,
       duplicateOf: holder ?? null,
-      reason: holder
+      reason: holder && record.fingerprintScoped === true
+        ? "A second notification for a payment the pool already holds (same amount, day and bank transaction id; the bank reused this transaction number for a different, earlier payment) — a resent proof of payment. HELD, never spendable: the first copy holds this money."
+        : holder
         ? "A second notification for a payment the pool already holds (same bank transaction id) — a resent proof of payment. HELD, never spendable: the original record holds this money."
         : "The bank transaction id's claim could not be read cleanly — HELD rather than risk a second spendable copy.",
     };
@@ -1370,6 +1372,56 @@ export function applyFingerprintHold(record, { fingerprint, holder, poolKey, man
     };
   }
   return { ...record, fingerprint };
+}
+
+/**
+ * INGEST CLAIM for a RECORDED payment (the poller's step, injected `db` so it
+ * is testable). Claims the v1 fingerprint; when another key holds it, ONE
+ * bounded read of that holder (eft_pool/{holder}) decides via
+ * fingerprintCollisionDecision:
+ *   different-payment → the bank reused its number: scope the record (v2),
+ *                       claim v2 the same way, hold against v2's holder;
+ *   orphan            → the holder was never written: take the claim over
+ *                       (transaction, only while it still names that holder);
+ *   same-payment/wait → unchanged (held-duplicate).
+ * @returns {Promise<object>} the record after applyFingerprintHold
+ */
+export async function claimIngestFingerprint({ db, candidate, poolKey, now, log = () => {} }) {
+  const claim = async (fingerprint) => {
+    let d = { holder: null, manualApproved: false, spentBy: null };
+    await db.ref(`${EFT_FINGERPRINT_PATH}/${fingerprint}`)
+      .transaction(fingerprintClaimStep(poolKey, now(), (x) => { d = { holder: x.holder, manualApproved: x.manualApproved === true, spentBy: x.spentBy ?? null }; }));
+    return d;
+  };
+  const fingerprint = paymentFingerprint(candidate);
+  if (!fingerprint) return applyFingerprintHold(candidate, { fingerprint, holder: null, poolKey });
+  let c = await claim(fingerprint);
+  const collided = c.holder && c.holder !== poolKey && !c.manualApproved && !c.spentBy && candidate.fingerprintScoped !== true
+    && !!normaliseBankRef(candidate.bankRef);
+  if (collided) {
+    // Two bounded reads of single children: the holder's record, and (only if
+    // it is missing) the claim itself, for its age.
+    const holderRecord = (await db.ref(`eft_pool/${c.holder}`).once("value")).val();
+    const claimAt = holderRecord ? null : (await db.ref(`${EFT_FINGERPRINT_PATH}/${fingerprint}`).once("value")).val()?.at;
+    const decision = fingerprintCollisionDecision({ record: candidate, holderKey: c.holder, holderRecord, claimAt, now: now() });
+    if (decision === "different-payment") {
+      const scoped = { ...candidate, fingerprintScoped: true };
+      const fp2 = paymentFingerprint(scoped);
+      log(`  · EFT_FP_SCOPED: ${poolKey} reuses the bank number of ${c.holder} but is a different payment — v2 fingerprint`);
+      if (!fp2) return applyFingerprintHold(scoped, { fingerprint: null, holder: null, poolKey });
+      c = await claim(fp2);
+      return applyFingerprintHold(scoped, { fingerprint: fp2, holder: c.holder, poolKey, manualApproved: c.manualApproved, spentBy: c.spentBy });
+    }
+    if (decision === "orphan") {
+      let tookOver = false;
+      await db.ref(`${EFT_FINGERPRINT_PATH}/${fingerprint}`).transaction(orphanTakeoverStep(poolKey, now(), c.holder, (x) => { tookOver = x.tookOver; }));
+      if (tookOver) {
+        log(`  · EFT_FP_ORPHAN: claim ${fingerprint} named missing record ${c.holder} (older than 10 min) — taken over by ${poolKey}`);
+        c = { holder: poolKey, manualApproved: false, spentBy: null };
+      }
+    }
+  }
+  return applyFingerprintHold(candidate, { fingerprint, holder: c.holder, poolKey, manualApproved: c.manualApproved, spentBy: c.spentBy });
 }
 
 // ─── A TRANSACTION ID SEEN ONCE IS SEEN FOR GOOD (Junid, 25 Oct 2026) ────────

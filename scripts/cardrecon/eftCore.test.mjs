@@ -522,11 +522,12 @@ describe("ingest dedupe on the bank's transaction id (fix 1)", () => {
 
   it("the poller wires it: the claim runs before the create-only pool write", () => {
     const src = readFileSync(new URL("./email-poller.mjs", import.meta.url), "utf8");
-    const claim = src.indexOf("fingerprintClaimStep(poolKey");
+    const claim = src.indexOf("claimIngestFingerprint({");
     const write = src.indexOf("transaction(createOnlyStep(record, (d) => { decision = d; }))");
     expect(claim).toBeGreaterThan(-1);
     expect(write).toBeGreaterThan(claim);
-    expect(src).toMatch(/record = applyFingerprintHold\(candidate/);
+    // the claim + hold run inside claimIngestFingerprint (eftFpCollision.test.mjs)
+    expect(src).toMatch(/record = await claimIngestFingerprint\(\{ db, candidate, poolKey/);
   });
 });
 
