@@ -870,10 +870,15 @@ async function run() {
 
   // ── THE SECOND (READ-ONLY) MAILBOX — after the IMAP pass, never in its way.
   // Its failures are logged inside and cannot reach the heartbeat or card recon.
+  let gmailSummary = null;
   {
     const tally = { eftRecorded: 0, eftHeld: 0, eftRefusedParse: 0 };
-    await runGmailInContactPass({ db, cfg, tally });
+    gmailSummary = await runGmailInContactPass({ db, cfg, tally });
     eftRecorded += tally.eftRecorded; eftHeld += tally.eftHeld; eftRefusedParse += tally.eftRefusedParse;
+    // A message that threw is an EFT error (left unread, retried), as on IMAP.
+    if (gmailSummary) eftErrors += gmailSummary.errors;
+    // Verdict emails the Gmail pass queued go out now, not next tick.
+    await sendVerdicts();
   }
 
   // WRITTEN EVEN WHEN THE TICK FOUND NOTHING — that is the entire point of it.
@@ -916,6 +921,9 @@ async function run() {
       // Messages the EFT reader THREW on this tick (left unread, retried) — a
       // persistent environment failure must not hide behind a healthy beat.
       eftErrors,
+      // The second (read-only) mailbox: present only when it is configured.
+      // ok:false = the pass itself failed (setup, token, list), not a message.
+      ...(gmailSummary ? { gmailInContact: { ok: gmailSummary.ok, listed: gmailSummary.listed, errors: gmailSummary.errors } } : {}),
       mailbox: cfg.mailbox,
     });
   } catch (err) {
@@ -1948,14 +1956,14 @@ async function handleGmailInContactRaw({ raw, db, cfg }) {
     return { done: false, skipped: "unverified" };
   }
   const r = await handleInContactMessage({ client: READ_ONLY_CLIENT, range: undefined, db, message, cfg, key, verdict, bodyText });
-  return r;
+  return { ...r, key };
 }
 
 async function runGmailInContactPass({ db, cfg, tally }) {
-  if (!cfg.inContactGmailToken) return;
+  if (!cfg.inContactGmailToken) return null;
   try {
     const reader = createGmailReader({ token: loadTokenFile(cfg.inContactGmailToken), expectedAccount: cfg.inContactGmailAccount });
-    await runGmailPass({
+    const out = await runGmailPass({
       reader, seenFile: GMAIL_SEEN_FILE, days: 3,
       handleRaw: async (raw) => {
         const r = await handleGmailInContactRaw({ raw, db, cfg });
@@ -1963,8 +1971,10 @@ async function runGmailInContactPass({ db, cfg, tally }) {
         return r;
       },
     });
+    return { ok: !out.failed, listed: out.listed, errors: out.errors };
   } catch (err) {
     console.error(`  ✗ gunidmoh inContact pass: ${err.message}`);
+    return { ok: false, listed: 0, errors: 0 };
   }
 }
 

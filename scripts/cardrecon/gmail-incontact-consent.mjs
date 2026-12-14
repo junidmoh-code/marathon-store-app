@@ -49,8 +49,10 @@ async function main() {
   console.log(`Open this URL and sign in as ${account}:\n${url}`);
   if (args.includes("--open")) spawn("open", [url], { stdio: "ignore", detached: true }).unref();
 
+  let timer;
   try {
-    const code = await Promise.race([codePromise, new Promise((_, rej) => setTimeout(() => rej(new Error("timed out waiting for consent")), 10 * 60000))]);
+    const code = await Promise.race([codePromise, new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("timed out waiting for consent")), 10 * 60000); })]);
+    clearTimeout(timer);
     const res = await fetch(TOKEN_URL, { signal: AbortSignal.timeout(15000),
       method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ code, client_id: c.client_id, client_secret: c.client_secret, redirect_uri: redirect, grant_type: "authorization_code", code_verifier: verifier }).toString(),
@@ -72,6 +74,6 @@ async function main() {
     chmodSync(tmp, 0o600);
     renameSync(tmp, file);
     console.log(`saved token for ${account}`);
-  } finally { server.close(); }
+  } finally { clearTimeout(timer); server.close(); }
 }
 main().catch((e) => { console.error(`consent failed: ${e.message}`); process.exit(1); });

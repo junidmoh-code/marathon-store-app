@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createGmailReader, runGmailPass, loadSeen, GMAIL_READONLY_SCOPE, TOKEN_URL } from "./gmailReadonly.mjs";
+import { createGmailReader, runGmailPass, loadSeen, saveSeen, forgetSeenByKey, GMAIL_READONLY_SCOPE, TOKEN_URL } from "./gmailReadonly.mjs";
 import { eftMessageKey } from "./eftCore.mjs";
 
 const TOKEN = { client_id: "cid", client_secret: "sec", refresh_token: "rt", account: "box@example.com" };
@@ -72,7 +72,7 @@ describe("the pass", () => {
     const ok = createGmailReader({ token: TOKEN, fetchImpl: fakeFetch().f });
     const o2 = await runGmailPass({ reader: ok, seenFile, handleRaw: async () => { throw new Error("boom"); }, log: () => {} });
     expect(o2.errors).toBe(2);
-    expect(loadSeen(seenFile)).toEqual({});
+    expect(Object.values(loadSeen(seenFile)).every((e) => e.done === false)).toBe(true);
   });
   it("one Message-ID via IMAP and via Gmail is one ledger key, so processed once", async () => {
     const mid = "<abc123@fnb.example>";
@@ -83,5 +83,33 @@ describe("the pass", () => {
     const claim = (k) => { if (ledger.has(k)) return false; ledger.add(k); return true; };
     for (const k of [imap, gmail]) if (claim(k)) payments++;
     expect(payments).toBe(1);
+  });
+
+  it("loads the old numeric seen format as done", () => {
+    const f = join(dir, "old.json");
+    writeFileSync(f, JSON.stringify({ aa11bb: 123 }));
+    expect(loadSeen(f).aa11bb).toMatchObject({ done: true, at: 123, key: null });
+  });
+  it("stores the key and lastTry; pending ids rotate and never-tried come first, with slots reserved", async () => {
+    const seenFile = join(dir, "rot.json");
+    const ids = ["n1aaaa", "n2aaaa", "n3aaaa", "n4aaaa", "p1aaaa", "p2aaaa"];
+    saveSeen(seenFile, { p1aaaa: { at: 1, key: "k1", done: false, lastTry: 50 }, p2aaaa: { at: 1, key: "k2", done: false, lastTry: 10 } });
+    const r = createGmailReader({ token: TOKEN, fetchImpl: fakeFetch({ ids }).f });
+    const order = [];
+    await runGmailPass({ reader: r, seenFile, maxNew: 5, now: () => 1000, log: () => {}, handleRaw: async (b, id) => { order.push(id); return { done: id.startsWith("n"), key: `key-${id}` }; } });
+    // maxNew 5, reserve ceil(5/5)=1 pending slot: 4 never-tried first, then the oldest-tried pending
+    expect(order).toEqual(["n1aaaa", "n2aaaa", "n3aaaa", "n4aaaa", "p2aaaa"]);
+    const s = loadSeen(seenFile);
+    expect(s.n1aaaa).toEqual({ at: 1000, key: "key-n1aaaa", done: true, lastTry: 1000 });
+    expect(s.p2aaaa).toMatchObject({ done: false, lastTry: 1000 });
+    expect(s.p1aaaa.lastTry).toBe(50);
+  });
+  it("forgetSeenByKey: dry run counts, execute removes", () => {
+    const f = join(dir, "forget.json");
+    saveSeen(f, { aa11bb: { at: 1, key: "K", done: true, lastTry: 1 }, cc22dd: { at: 1, key: "other", done: true, lastTry: 1 } });
+    expect(forgetSeenByKey(f, "K")).toBe(1);
+    expect(Object.keys(loadSeen(f))).toHaveLength(2);
+    expect(forgetSeenByKey(f, "K", { execute: true })).toBe(1);
+    expect(Object.keys(loadSeen(f))).toEqual(["cc22dd"]);
   });
 });

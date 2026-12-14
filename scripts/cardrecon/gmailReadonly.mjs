@@ -117,18 +117,40 @@ export function createGmailReader({ token, expectedAccount = "", fetchImpl = glo
 }
 
 // ── The local list of ids already handled — atomic, bounded ──────────────────
+// Entries are { at, key, done, lastTry }. The old format was a bare number
+// (the time it was done); it still loads, as done.
+function normEntry(v) {
+  if (typeof v === "number") return { at: v, key: null, done: true, lastTry: v };
+  if (v && typeof v === "object") return { at: Number(v.at) || 0, key: v.key ?? null, done: v.done === true, lastTry: Number(v.lastTry) || Number(v.at) || 0 };
+  return null;
+}
 export function loadSeen(path) {
   try {
     const v = JSON.parse(readFileSync(path, "utf8"));
-    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    const out = {};
+    for (const [id, e] of Object.entries(v)) { const n = normEntry(e); if (n) out[id] = n; }
+    return out;
   } catch { return {}; }
 }
 export function saveSeen(path, seen) {
-  const entries = Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, SEEN_MAX);
+  const entries = Object.entries(seen).sort((a, b) => b[1].lastTry - a[1].lastTry).slice(0, SEEN_MAX);
   mkdirSync(dirname(path), { recursive: true });
   const tmp = `${path}.${process.pid}.tmp`;
   writeFileSync(tmp, JSON.stringify(Object.fromEntries(entries)));
   renameSync(tmp, path);
+}
+
+/**
+ * Forget the seen entries whose stored message key is `key`, so the next tick
+ * reads that message again (used by retry-eft-message.mjs). Returns how many
+ * entries match; removes them only when `execute`.
+ */
+export function forgetSeenByKey(path, key, { execute = false } = {}) {
+  const seen = loadSeen(path);
+  const hit = Object.keys(seen).filter((id) => key && seen[id].key === key);
+  if (execute && hit.length) { for (const id of hit) delete seen[id]; saveSeen(path, seen); }
+  return hit.length;
 }
 
 /**
@@ -144,16 +166,26 @@ export async function runGmailPass({ reader, seenFile, days = 3, handleRaw, log 
     const ids = await reader.listInContactIds({ days });
     out.listed = ids.length;
     const seen = loadSeen(seenFile);
-    const fresh = ids.filter((id) => !seen[id]).slice(0, maxNew);
+    // ORDER: never-tried ids first (newest first, as Gmail lists them), then
+    // pending ones by oldest lastTry. Some slots are reserved for pending ids
+    // so a flood of new mail cannot starve them, and every try stamps lastTry
+    // so pending ids rotate.
+    const never = ids.filter((id) => !seen[id]);
+    const pending = ids.filter((id) => seen[id] && !seen[id].done).sort((x, y) => seen[x].lastTry - seen[y].lastTry);
+    const reserve = Math.min(pending.length, Math.ceil(maxNew / 5));
+    const fresh = [...never.slice(0, maxNew - reserve), ...pending].slice(0, maxNew);
     out.fresh = fresh.length;
     for (const id of fresh) {
       if (Date.now() > stopAt) { out.pending += 1; log("  ⚠ gunidmoh inContact: pass deadline reached — the rest next tick"); break; }
+      const t = now();
       try {
         const raw = await reader.getRaw(id);
         const r = await handleRaw(raw, id);
-        if (r?.done) { seen[id] = now(); out.done++; } else out.pending++;
+        seen[id] = { at: t, key: r?.key ?? seen[id]?.key ?? null, done: !!r?.done, lastTry: t };
+        if (r?.done) out.done++; else out.pending++;
       } catch (err) {
         out.errors++;
+        seen[id] = { at: seen[id]?.at ?? t, key: seen[id]?.key ?? null, done: false, lastTry: t };
         log(`  ✗ gunidmoh inContact message: ${err.message} — retried next tick`);
       }
     }

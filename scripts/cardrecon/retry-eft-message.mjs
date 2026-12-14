@@ -36,6 +36,7 @@ import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { ImapFlow } from "imapflow";
 import { parseEnvText } from "./intakeCore.mjs";
+import { forgetSeenByKey } from "./gmailReadonly.mjs";
 import { EFT_POOL_PATH, eftRetryPlan, envelopeCandidateKeys, mergeEvictions, applyEvictions } from "./eftCore.mjs";
 
 const require = createRequire(new URL("../../functions/package.json", import.meta.url));
@@ -122,6 +123,10 @@ console.log(`Refused record ${target}: ${record.outcome} — ${record.reason}`);
 console.log(`  from ${record.from}, Message-ID ${plan.messageId}`);
 console.log(`\n${EXECUTE ? "MOVING" : "WOULD move"} the refused record to /${EFT_POOL_PATH}/${plan.archiveKey} (stamped retriedAt)`);
 console.log(`${EXECUTE ? "CLEARING" : "WOULD clear"} the claim at /${plan.seenPath}`);
+// The gunidmoh (read-only Gmail) pass keeps its own seen list; forget this key there too.
+const GMAIL_SEEN = join(REPO, "logs", "gmail-incontact-seen.json");
+const gmailHits = forgetSeenByKey(GMAIL_SEEN, target, { execute: false });
+console.log(`${EXECUTE ? "FORGETTING" : "WOULD forget"} ${gmailHits} gunidmoh seen entr${gmailHits === 1 ? "y" : "ies"} for this key`);
 console.log(`${EXECUTE ? "MARKING" : "WOULD mark"} Message-ID ${plan.messageId} unread in ${user}`);
 if (!EXECUTE) {
   console.log("\nDRY RUN — nothing changed. Re-run with --execute; the next tick (≤2 min) picks it up with the readers that exist now.");
@@ -167,6 +172,7 @@ console.log("refused record archived under its retried key; the original key is 
 
 await db.ref(plan.seenPath).remove();
 console.log("claim cleared");
+if (forgetSeenByKey(GMAIL_SEEN, target, { execute: true })) console.log("gunidmoh seen entries forgotten");
 
 // THE CACHE LAST, after the claim is gone. Evicting first opened a window: a
 // tick reading the ledger between the eviction and the clear still found
