@@ -200,6 +200,9 @@ function fingerprintCollisionDecision({ record, holderKey, holderRecord, claimAt
  */
 function orphanTakeoverStep(poolKey, at, missingHolder, capture = () => {}) {
   return (existing) => {
+    // Cold cache: the first call sees null. Returning null lets the server's
+    // compare-and-swap fail against the real claim and re-run with it.
+    if (existing === null || existing === undefined) { capture({ tookOver: false }); return null; }
     if (existing && typeof existing === "object" && existing.poolKey === missingHolder && !existing.spentBy && existing.manualApproved !== true) {
       capture({ tookOver: true });
       return { poolKey, at, tookOverFrom: missingHolder };

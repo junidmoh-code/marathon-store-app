@@ -71,5 +71,15 @@ test("orphanTakeoverStep replaces only a claim still naming the same missing hol
   assert.equal(step({ poolKey: "someone-else", at: 1 }), undefined);
   assert.equal(seen.tookOver, false);
   assert.equal(step({ poolKey: "ghost", at: 1, spentBy: "x" }), undefined);
-  assert.equal(step(null), undefined);
+  assert.equal(step(null), null); // cold cache: never aborts on the first null
+});
+
+test("orphanTakeoverStep: a cold-cache null first call does not abort (returns null so the server value re-runs it)", () => {
+  const { orphanTakeoverStep } = require("../lib/eft-fingerprint.cjs");
+  let cap = null;
+  const step = orphanTakeoverStep("NEW", 5, "GONE", (x) => { cap = x; });
+  assert.strictEqual(step(null), null);
+  assert.deepStrictEqual(step({ poolKey: "GONE", at: 1 }), { poolKey: "NEW", at: 5, tookOverFrom: "GONE" });
+  assert.strictEqual(cap.tookOver, true);
+  assert.strictEqual(step({ poolKey: "OTHER", at: 1 }), undefined);
 });
