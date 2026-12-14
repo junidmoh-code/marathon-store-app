@@ -836,6 +836,13 @@ test("BELTS: never more than exists — 3 at Central → Trophy 1, Pine 2, Hub 2
   await runClothing(db, "bt2", belt());
   assert.equal(held(db, "trophy", "bt2"), 1); assert.equal(held(db, "marathon-pine", "bt2"), 2); assert.equal(held(db, "hub2", "bt2"), 0); assert.equal(held(db, "central", "bt2"), 0);
 });
+test("BELTS: an explicit Trophy row of 0 (a stop) stands — the pop-up never asks Trophy", async () => {
+  const db = beltWorld("bt3", 15);
+  db.state.root.stock_targets = { trophy: { bt3: { _: { target: 0 } } } };
+  const { rec } = await runClothing(db, "bt3", belt());
+  assert.equal(Object.keys(rec.steps.s1?.lines || {}).length, 0); assert.equal(held(db, "trophy", "bt3"), 0);
+  assert.equal(held(db, "marathon-pine", "bt3"), 5);
+});
 test("one-size reading: never a per-size MAP, never Pine/Concrete, never a location that never keeps the category, never a deactivated product", () => {
   const engine = require("../lib/refill-engine.cjs");
   const p = belt();
@@ -845,6 +852,7 @@ test("one-size reading: never a per-size MAP, never Pine/Concrete, never a locat
   assert.equal(ia.oneSizeOfPerSizePolicy({ engine, ctx: ctx({ perSize: true, "marathon-pine": pol(1) }), loc: "marathon-pine", pid: "b", product: p }), null);
   assert.equal(ia.oneSizeOfPerSizePolicy({ engine, ctx: ctx({ trophy: pol(1) }), loc: "trophy", pid: "b", product: p }), null);   // not per size: the engine answers itself
   assert.equal(ia.oneSizeOfPerSizePolicy({ engine, ctx: ctx({ perSize: true, trophy: pol(1) }), loc: "trophy", pid: "b", product: { ...p, deactivated: true } }), null);
+  assert.equal(ia.oneSizeOfPerSizePolicy({ engine, ctx: { ...ctx({ perSize: true, trophy: pol(1) }), targets: { trophy: { b: { _: { target: 0 } } } } }, loc: "trophy", pid: "b", product: p }), null);   // an explicit 0 is a stop
   const perfume = { ...p, categoryKey: "perfumes", category: "Accessories", subcategory: "Perfumes" };
   assert.equal(ia.oneSizeOfPerSizePolicy({ engine, ctx: { config: { categoryPolicy: { perfumes: { perSize: true, concrete: pol(4) } } }, products: { b: perfume }, stock: {} }, loc: "concrete", pid: "b", product: perfume }), null);
 });

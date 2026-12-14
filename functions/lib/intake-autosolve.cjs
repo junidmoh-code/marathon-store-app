@@ -640,6 +640,9 @@ function clothingWants({ engine, config, network, product, pid, loc, centralRow,
 const ONE_SIZE_POLICY_LOCS = Object.freeze(["marathon-pe", "trophy", "hub2"]);
 function oneSizeOfPerSizePolicy({ engine, ctx, loc, pid, product }) {
   if (!ONE_SIZE_POLICY_LOCS.includes(loc) || isDeactivated(product)) return null;
+  // An explicit row for the cell (a 0 is Junid's stop) always stands.
+  const row = ctx.targets?.[loc]?.[pid]?.["_"];
+  if (row && typeof row.target === "number") return null;
   if (typeof engine.categoryPolicyEntry !== "function") return null;
   const { divisionNeverKeeps } = require("./concrete-division.cjs");
   if (divisionNeverKeeps(loc, product)) return null;
