@@ -38,12 +38,17 @@ export function listQuery(days) {
 /**
  * @param {{ token: {client_id,client_secret,refresh_token,account}, expectedAccount?: string, fetchImpl?: typeof fetch }} opts
  */
+// A stalled connection must never hold the tick (heartbeat, next launchd run).
+export const REQUEST_TIMEOUT_MS = 15000;
+export const PASS_DEADLINE_MS = 90000;
+
 export function createGmailReader({ token, expectedAccount = "", fetchImpl = globalThis.fetch }) {
   let access = null;     // { value, expiresAt }
   let verified = false;
 
   async function refresh() {
     const res = await fetchImpl(TOKEN_URL, {
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -66,7 +71,7 @@ export function createGmailReader({ token, expectedAccount = "", fetchImpl = glo
   async function get(path, query) {
     if (!access || Date.now() >= access.expiresAt) await refresh();
     const url = `${GMAIL_BASE}${path}${query ? `?${new URLSearchParams(query)}` : ""}`;
-    const res = await fetchImpl(url, { method: "GET", headers: { authorization: `Bearer ${access.value}` } });
+    const res = await fetchImpl(url, { method: "GET", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS), headers: { authorization: `Bearer ${access.value}` } });
     if (!res.ok) throw new Error(`gmail GET ${path.split("/")[1] || path} failed (HTTP ${res.status})`);
     return res.json();
   }
@@ -132,7 +137,8 @@ export function saveSeen(path, seen) {
  * outcome is durably recorded (or the message is not ours), so the id is not
  * fetched again; a throw or done:false leaves it for the next tick.
  */
-export async function runGmailPass({ reader, seenFile, days = 3, handleRaw, log = console.log, maxNew = 50, now = Date.now }) {
+export async function runGmailPass({ reader, seenFile, days = 3, handleRaw, log = console.log, maxNew = 50, now = Date.now, deadlineMs = PASS_DEADLINE_MS }) {
+  const stopAt = Date.now() + deadlineMs;
   const out = { listed: 0, fresh: 0, done: 0, pending: 0, errors: 0, failed: false };
   try {
     const ids = await reader.listInContactIds({ days });
@@ -141,6 +147,7 @@ export async function runGmailPass({ reader, seenFile, days = 3, handleRaw, log 
     const fresh = ids.filter((id) => !seen[id]).slice(0, maxNew);
     out.fresh = fresh.length;
     for (const id of fresh) {
+      if (Date.now() > stopAt) { out.pending += 1; log("  ⚠ gunidmoh inContact: pass deadline reached — the rest next tick"); break; }
       try {
         const raw = await reader.getRaw(id);
         const r = await handleRaw(raw, id);

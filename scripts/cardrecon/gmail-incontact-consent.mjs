@@ -7,7 +7,7 @@
 // token file mode 0600. The token itself is never printed.
 import { createServer } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
-import { readFileSync, writeFileSync, mkdirSync, chmodSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, chmodSync, renameSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { homedir } from "node:os";
 import { spawn } from "node:child_process";
@@ -51,7 +51,7 @@ async function main() {
 
   try {
     const code = await Promise.race([codePromise, new Promise((_, rej) => setTimeout(() => rej(new Error("timed out waiting for consent")), 10 * 60000))]);
-    const res = await fetch(TOKEN_URL, {
+    const res = await fetch(TOKEN_URL, { signal: AbortSignal.timeout(15000),
       method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ code, client_id: c.client_id, client_secret: c.client_secret, redirect_uri: redirect, grant_type: "authorization_code", code_verifier: verifier }).toString(),
     });
@@ -60,14 +60,17 @@ async function main() {
     const scopes = String(t.scope || "").split(/\s+/).filter(Boolean);
     if (scopes.length !== 1 || scopes[0] !== GMAIL_READONLY_SCOPE) throw new Error("the granted scope is not gmail.readonly only; nothing saved");
     if (!t.refresh_token || !t.access_token) throw new Error("no refresh token returned; nothing saved");
-    const pr = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/profile", { headers: { authorization: `Bearer ${t.access_token}` } });
+    const pr = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/profile", { signal: AbortSignal.timeout(15000), headers: { authorization: `Bearer ${t.access_token}` } });
     if (!pr.ok) throw new Error(`profile check failed (HTTP ${pr.status})`);
     const email = String((await pr.json()).emailAddress || "").trim().toLowerCase();
     if (email !== account) throw new Error("signed in as a different mailbox than --account; nothing saved");
     const file = expand(out);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify({ client_id: c.client_id, client_secret: c.client_secret, refresh_token: t.refresh_token, account }), { mode: 0o600 });
-    chmodSync(file, 0o600);
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+    // Written to a fresh 0600 temp file, then renamed: never world-readable, even for a moment.
+    const tmp = `${file}.tmp-${process.pid}`;
+    writeFileSync(tmp, JSON.stringify({ client_id: c.client_id, client_secret: c.client_secret, refresh_token: t.refresh_token, account }), { mode: 0o600, flag: "wx" });
+    chmodSync(tmp, 0o600);
+    renameSync(tmp, file);
     console.log(`saved token for ${account}`);
   } finally { server.close(); }
 }
