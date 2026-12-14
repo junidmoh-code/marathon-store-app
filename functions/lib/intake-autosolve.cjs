@@ -620,9 +620,36 @@ function clothingWants({ engine, config, network, product, pid, loc, centralRow,
     if (!(t && num(t.target) > 0) && s === "_") {
       try { t = resolveTarget(ctx, loc, pid, null); } catch { t = null; }
     }
+    if (!(t && num(t.target) > 0) && s === "_") t = oneSizeOfPerSizePolicy({ engine, ctx, loc, pid, product });
     if (t && num(t.target) > 0) out[sizeKeyOf(s)] = { size: s == null ? "_" : s, want: Math.floor(num(t.target)) };
   }
   return out;
+}
+
+// ── A ONE-SIZE PRODUCT UNDER A "PER SIZE" CATEGORY POLICY (Junid 14 Dec 12:05) ──
+// Belts are kept at Trophy and Pine, but Trophy's belts policy (and Hub 2's)
+// is written "per size" with one flat number. The engine refuses the one-size
+// "_" cell under a per-size policy, so every one-size belt resolved NOTHING at
+// Trophy and the intake pop-up never asked Trophy, while Pine (Concrete
+// division, 5 per design) was asked. The intake reads the location's own flat
+// number as the per-design count for a one-size product — the same number a
+// sized product gets per size. Intake only: the engine and its policies are
+// untouched. Never a per-size MAP (its rows name real sizes), never Pine or
+// Concrete (the division answers there), never a product the location never
+// keeps or a deactivated one.
+const ONE_SIZE_POLICY_LOCS = Object.freeze(["marathon-pe", "trophy", "hub2"]);
+function oneSizeOfPerSizePolicy({ engine, ctx, loc, pid, product }) {
+  if (!ONE_SIZE_POLICY_LOCS.includes(loc) || isDeactivated(product)) return null;
+  // An explicit row for the cell (a 0 is Junid's stop) always stands.
+  const row = ctx.targets?.[loc]?.[pid]?.["_"];
+  if (row && typeof row.target === "number") return null;
+  if (typeof engine.categoryPolicyEntry !== "function") return null;
+  const { divisionNeverKeeps } = require("./concrete-division.cjs");
+  if (divisionNeverKeeps(loc, product)) return null;
+  const entry = engine.categoryPolicyEntry(ctx.config, ctx.products, ctx.stock, pid, loc);
+  if (!entry || !entry.perSize || entry.sizes) return null;
+  const target = num(entry.target);
+  return Number.isFinite(target) && target > 0 ? { target, source: "category_policy_one_size" } : null;
 }
 
 function planClothing({ product, shop, side, wantsShop, wantsSide, free, first }) {
@@ -1411,6 +1438,7 @@ module.exports = {
   sizeKeyOf, brandKeyOf, isKidsSneaker, realSizes, isSneaker,
   sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, stepsComplete, raiseShopBatch, finishIntake, hubLegLines, hubOwnWants, planHubLeg, receivedAtCentral, capToBudget, budgetLeft, restockIntake, lessOnHand, runLessOnHand, moveNow, intakeMovementId, MOVE_REASON,
   clothingWantsForTest: (a) => clothingWants(a),
+  oneSizeOfPerSizePolicy, ONE_SIZE_POLICY_LOCS,
   decideIntake, confirmIntakeSize, IntakeError, writeHistory, closeIntake, loadSneakerPolicy, chooseClothingShop, chooseSneakerHub, planHubThenHub3, DIVISION_FLOW, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
   buildSneakerPatterns, manualSneakerSolves, qualifies, refreshSneakerPatterns, buildClothingPatterns, refreshClothingPatterns,
 };

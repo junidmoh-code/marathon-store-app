@@ -808,3 +808,51 @@ test("real stock: a 'nothing' record (receipt not yet landed) does not hide the 
   await ia.restockIntake({ db, uid: "u1", data: { pid: "hk6" }, nowMs: NOW });
   assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/hk6").budget, { _: 15 });
 });
+
+// ─── BELTS: TROPHY WAS NEVER ASKED (Junid, 14 Dec 2026 12:05) ────────────────
+// The live belts policy is "per size" (Trophy 1, Hub 2 5) and the engine
+// refuses a one-size belt's "_" cell under it, so Trophy resolved nothing and
+// only Pine was asked. The intake reads the flat number per design.
+const belt = (extra = {}) => ({ name: "Belt Lacoste L-brown 110cm", brand: "Lacoste", category: "Accessories", subcategory: "Belts", productType: "clothing", categoryKey: "belts", sizes: ["_"], createdBy: { uid: "u1", deviceId: "d1", at: NOW - 1000 }, ...extra });
+const beltWorld = (pid, centralQty) => {
+  const db = clothingWorld({ products: { [pid]: belt() }, stock: { central: { [pid]: cells({ _: centralQty }) } } });
+  // the live belts policy (Trophy 1, Hub 2 5, "per size"); Pine is the Concrete division's 5 per design
+  db.state.root.config.refillEngine.categoryPolicy.belts = { perSize: true, hub2: { ...pol(5), minQty: 3 }, trophy: pol(1) };
+  db.state.root.config.refillEngine.concreteDivision = { shopOnly: { oneSize: 5, perSize: 2 } };
+  db.state.root.settings.autosolve.patterns.clothing["lacoste__belts"] = { shop: "trophy", n: 20, of: 20 };
+  return db;
+};
+test("BELTS: a one-size belt under a per-size policy → Trophy asked its own 1 first, then Pine, then Hub 2 its own share (5 − 1)", async () => {
+  const db = beltWorld("bt1", 15);
+  const { rec } = await runClothing(db, "bt1", belt());
+  assert.equal(rec.shop, "trophy");
+  assert.equal(rec.steps.s1.loc, "trophy"); assert.equal(rec.steps.s1.lines._.qty, 1);
+  assert.equal(held(db, "trophy", "bt1"), 1); assert.equal(held(db, "marathon-pine", "bt1"), 5);
+  assert.equal(held(db, "hub2", "bt1"), 4); assert.equal(held(db, "central", "bt1"), 5);
+  noRequests(db);
+});
+test("BELTS: never more than exists — 3 at Central → Trophy 1, Pine 2, Hub 2 nothing", async () => {
+  const db = beltWorld("bt2", 3);
+  await runClothing(db, "bt2", belt());
+  assert.equal(held(db, "trophy", "bt2"), 1); assert.equal(held(db, "marathon-pine", "bt2"), 2); assert.equal(held(db, "hub2", "bt2"), 0); assert.equal(held(db, "central", "bt2"), 0);
+});
+test("BELTS: an explicit Trophy row of 0 (a stop) stands — the pop-up never asks Trophy", async () => {
+  const db = beltWorld("bt3", 15);
+  db.state.root.stock_targets = { trophy: { bt3: { _: { target: 0 } } } };
+  const { rec } = await runClothing(db, "bt3", belt());
+  assert.equal(Object.keys(rec.steps.s1?.lines || {}).length, 0); assert.equal(held(db, "trophy", "bt3"), 0);
+  assert.equal(held(db, "marathon-pine", "bt3"), 5);
+});
+test("one-size reading: never a per-size MAP, never Pine/Concrete, never a location that never keeps the category, never a deactivated product", () => {
+  const engine = require("../lib/refill-engine.cjs");
+  const p = belt();
+  const ctx = (cp) => ({ config: { categoryPolicy: { belts: cp } }, products: { b: p }, stock: { trophy: { b: { _: { qty: 0 } } } } });
+  assert.deepEqual(ia.oneSizeOfPerSizePolicy({ engine, ctx: ctx({ perSize: true, trophy: pol(1) }), loc: "trophy", pid: "b", product: p }).target, 1);
+  assert.equal(ia.oneSizeOfPerSizePolicy({ engine, ctx: ctx({ perSize: true, trophy: { sizes: { M: pol(1) } } }), loc: "trophy", pid: "b", product: p }), null);
+  assert.equal(ia.oneSizeOfPerSizePolicy({ engine, ctx: ctx({ perSize: true, "marathon-pine": pol(1) }), loc: "marathon-pine", pid: "b", product: p }), null);
+  assert.equal(ia.oneSizeOfPerSizePolicy({ engine, ctx: ctx({ trophy: pol(1) }), loc: "trophy", pid: "b", product: p }), null);   // not per size: the engine answers itself
+  assert.equal(ia.oneSizeOfPerSizePolicy({ engine, ctx: ctx({ perSize: true, trophy: pol(1) }), loc: "trophy", pid: "b", product: { ...p, deactivated: true } }), null);
+  assert.equal(ia.oneSizeOfPerSizePolicy({ engine, ctx: { ...ctx({ perSize: true, trophy: pol(1) }), targets: { trophy: { b: { _: { target: 0 } } } } }, loc: "trophy", pid: "b", product: p }), null);   // an explicit 0 is a stop
+  const perfume = { ...p, categoryKey: "perfumes", category: "Accessories", subcategory: "Perfumes" };
+  assert.equal(ia.oneSizeOfPerSizePolicy({ engine, ctx: { config: { categoryPolicy: { perfumes: { perSize: true, concrete: pol(4) } } }, products: { b: perfume }, stock: {} }, loc: "concrete", pid: "b", product: perfume }), null);
+});
