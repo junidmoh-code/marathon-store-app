@@ -71,7 +71,8 @@ const num = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0);
       hubLeg: { hub: "hub2", planned: true, none: "Trophy repair only (S66 belts)" },
       repair: { by: BY, at: nowMs, archivedAt: num(rec.at) || nowMs },
     };
-    const swapped = await db.ref(`${INTAKE}/${pid}`).transaction((cur) => (cur && num(cur.at) === num(rec.at) && cur.status === rec.status ? next : undefined));
+    // A cold first pass sees null: judge it against the record just read (as restockIntake does).
+    const swapped = await db.ref(`${INTAKE}/${pid}`).transaction((raw) => { const cur = raw === null ? rec : raw; return cur && num(cur.at) === num(rec.at) && cur.status === rec.status ? next : undefined; });
     if (!swapped.committed) { console.log("   changed meanwhile — skipped"); log.records[pid].skipped = "changed"; continue; }
     await db.ref(`settings/autosolve/intakeRestocks/${pid}`).set({ at: nowMs, deviceId: rec.by?.deviceId || null });
     log.records[pid].reopened = { round, at: nowMs };
