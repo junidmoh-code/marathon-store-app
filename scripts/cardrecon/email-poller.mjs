@@ -1941,8 +1941,11 @@ async function handleGmailInContactRaw({ raw, db, cfg }) {
   const bodyText = (parsed.text || "").trim() || htmlToText(parsed.html || "");
   const { verdict, key } = eftVerdictAndKey({ parsed, message, fromAddress, bodyText, size: raw.length, uid: undefined, uidValidity: "" });
   if (!(verdict.pass && verdict.sender?.reader === inContact.INCONTACT_READER)) {
-    console.log(`  · gunidmoh inContact "${message.logSubject}" — not a verified inContact alert; skipped`);
-    return { done: true, skipped: "unverified" };
+    // NOT marked seen: if a genuine alert ever fails here (e.g. a missing
+    // Authentication-Results header), it must be re-read once that is fixed,
+    // never dropped. The 3-day query window bounds the retries.
+    console.log(`  ⚠ gunidmoh inContact "${message.logSubject}" — NOT a verified inContact alert (${verdict.reason || "failed check"}); left unread, retried next tick`);
+    return { done: false, skipped: "unverified" };
   }
   const r = await handleInContactMessage({ client: READ_ONLY_CLIENT, range: undefined, db, message, cfg, key, verdict, bodyText });
   return r;
