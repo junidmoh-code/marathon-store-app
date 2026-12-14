@@ -98,3 +98,47 @@ describe("a reused Capitec notification number", () => {
     expect(r).toMatchObject({ outcome: "held-duplicate", approvedByHand: "hand1" });
   });
 });
+
+describe("PR #1210 review follow-ups", () => {
+  it("a used payment whose claim the backfill stamped (spentBy = holder) still lets a DIFFERENT payment on the same number through", async () => {
+    const db = fakeDb();
+    await ingest(db, "old1", rec({}), T_OLD);
+    const fp1 = paymentFingerprint(rec({}));
+    db.data["eft_pool/old1"] = { ...db.data["eft_pool/old1"], status: "used" };
+    db.data[`eft_pool_fingerprints/${fp1}`] = { ...db.data[`eft_pool_fingerprints/${fp1}`], spentBy: "old1", backfilledAt: T_OLD };
+    const fresh = await ingest(db, "new1", rec({ amountCents: 110000, bankTs: T_NEW }));
+    expect(fresh).toMatchObject({ outcome: "recorded", fingerprintScoped: true });
+    // a genuine resend of the old payment is still held
+    const resendOld = await ingest(db, "old2", rec({ bankTs: T_OLD + 60_000 }));
+    expect(resendOld.outcome).toBe("held-duplicate");
+  });
+
+  it("a claim settled by hand under ANOTHER record (spentBy != holder) stays held — never classified", async () => {
+    const db = fakeDb();
+    const fp1 = paymentFingerprint(rec({}));
+    db.data[`eft_pool_fingerprints/${fp1}`] = { poolKey: "refusal1", at: T_OLD, spentBy: "manual1" };
+    db.data["eft_pool/refusal1"] = rec({ outcome: "refused-parse" });
+    const r = await ingest(db, "new1", rec({ amountCents: 110000, bankTs: T_NEW }));
+    expect(r.outcome).toBe("held-duplicate");
+  });
+
+  it("an orphaned v2 claim (record never written, older than 10 min) is taken over", async () => {
+    const db = fakeDb();
+    await ingest(db, "old1", rec({}), T_OLD);
+    const scoped = rec({ amountCents: 110000, bankTs: T_NEW, fingerprintScoped: true });
+    const fp2 = paymentFingerprint(scoped);
+    db.data[`eft_pool_fingerprints/${fp2}`] = { poolKey: "ghost", at: NOW - 11 * 60_000 };
+    const r = await ingest(db, "new1", rec({ amountCents: 110000, bankTs: T_NEW }));
+    expect(r).toMatchObject({ outcome: "recorded", fingerprintScoped: true });
+    expect(db.data[`eft_pool_fingerprints/${fp2}`].poolKey).toBe("new1");
+  });
+
+  it("a young orphaned v2 claim (under 10 min) is left alone and the copy held", async () => {
+    const db = fakeDb();
+    await ingest(db, "old1", rec({}), T_OLD);
+    const fp2 = paymentFingerprint(rec({ amountCents: 110000, bankTs: T_NEW, fingerprintScoped: true }));
+    db.data[`eft_pool_fingerprints/${fp2}`] = { poolKey: "ghost", at: NOW - 60_000 };
+    const r = await ingest(db, "new1", rec({ amountCents: 110000, bankTs: T_NEW }));
+    expect(r.outcome).toBe("held-duplicate");
+  });
+});

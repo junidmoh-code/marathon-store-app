@@ -1393,33 +1393,47 @@ export async function claimIngestFingerprint({ db, candidate, poolKey, now, log 
       .transaction(fingerprintClaimStep(poolKey, now(), (x) => { d = { holder: x.holder, manualApproved: x.manualApproved === true, spentBy: x.spentBy ?? null }; }));
     return d;
   };
+  // Held by ANOTHER key, and not money Junid settled/approved by hand under a
+  // different record. A spentBy naming the holder itself (the one-time backfill
+  // stamps every used payment that way) is still the holder's own payment, so
+  // the different-payment check must still run (CodeRabbit, PR #1210).
+  const contested = (c) => c.holder && c.holder !== poolKey && !c.manualApproved && (!c.spentBy || c.spentBy === c.holder);
+  const decide = async (fingerprint, c) => {
+    const holderRecord = (await db.ref(`eft_pool/${c.holder}`).once("value")).val();
+    const claimAt = holderRecord ? null : (await db.ref(`${EFT_FINGERPRINT_PATH}/${fingerprint}`).once("value")).val()?.at;
+    return fingerprintCollisionDecision({ record: candidate, holderKey: c.holder, holderRecord, claimAt, now: now() });
+  };
+  // A claim whose record was never written (the process died between claim
+  // and write) is taken over after 10 minutes — for v1 and v2 alike.
+  const takeOverOrphan = async (fingerprint, c) => {
+    let tookOver = false;
+    await db.ref(`${EFT_FINGERPRINT_PATH}/${fingerprint}`).transaction(orphanTakeoverStep(poolKey, now(), c.holder, (x) => { tookOver = x.tookOver; }));
+    if (!tookOver) return c;
+    log(`  · EFT_FP_ORPHAN: claim ${fingerprint} named missing record ${c.holder} (older than 10 min) — taken over by ${poolKey}`);
+    return { holder: poolKey, manualApproved: false, spentBy: null };
+  };
   const fingerprint = paymentFingerprint(candidate);
   if (!fingerprint) return applyFingerprintHold(candidate, { fingerprint, holder: null, poolKey });
   let c = await claim(fingerprint);
-  const collided = c.holder && c.holder !== poolKey && !c.manualApproved && !c.spentBy && candidate.fingerprintScoped !== true
-    && !!normaliseBankRef(candidate.bankRef);
-  if (collided) {
-    // Two bounded reads of single children: the holder's record, and (only if
-    // it is missing) the claim itself, for its age.
-    const holderRecord = (await db.ref(`eft_pool/${c.holder}`).once("value")).val();
-    const claimAt = holderRecord ? null : (await db.ref(`${EFT_FINGERPRINT_PATH}/${fingerprint}`).once("value")).val()?.at;
-    const decision = fingerprintCollisionDecision({ record: candidate, holderKey: c.holder, holderRecord, claimAt, now: now() });
+  if (contested(c) && candidate.fingerprintScoped !== true && !!normaliseBankRef(candidate.bankRef)) {
+    const decision = await decide(fingerprint, c);
     if (decision === "different-payment") {
       const scoped = { ...candidate, fingerprintScoped: true };
       const fp2 = paymentFingerprint(scoped);
       log(`  · EFT_FP_SCOPED: ${poolKey} reuses the bank number of ${c.holder} but is a different payment — v2 fingerprint`);
       if (!fp2) return applyFingerprintHold(scoped, { fingerprint: null, holder: null, poolKey });
-      c = await claim(fp2);
-      return applyFingerprintHold(scoped, { fingerprint: fp2, holder: c.holder, poolKey, manualApproved: c.manualApproved, spentBy: c.spentBy });
-    }
-    if (decision === "orphan") {
-      let tookOver = false;
-      await db.ref(`${EFT_FINGERPRINT_PATH}/${fingerprint}`).transaction(orphanTakeoverStep(poolKey, now(), c.holder, (x) => { tookOver = x.tookOver; }));
-      if (tookOver) {
-        log(`  · EFT_FP_ORPHAN: claim ${fingerprint} named missing record ${c.holder} (older than 10 min) — taken over by ${poolKey}`);
-        c = { holder: poolKey, manualApproved: false, spentBy: null };
+      let c2 = await claim(fp2);
+      // v2 orphan only: a live v2 holder is the first copy of this same payment (held).
+      if (c2.holder && c2.holder !== poolKey && !c2.manualApproved && !c2.spentBy) {
+        const holderRecord = (await db.ref(`eft_pool/${c2.holder}`).once("value")).val();
+        if (!holderRecord) {
+          const claimAt = (await db.ref(`${EFT_FINGERPRINT_PATH}/${fp2}`).once("value")).val()?.at;
+          if (fingerprintCollisionDecision({ record: scoped, holderKey: c2.holder, holderRecord: null, claimAt, now: now() }) === "orphan") c2 = await takeOverOrphan(fp2, c2);
+        }
       }
+      return applyFingerprintHold(scoped, { fingerprint: fp2, holder: c2.holder, poolKey, manualApproved: c2.manualApproved, spentBy: c2.spentBy });
     }
+    if (decision === "orphan" && !c.spentBy) c = await takeOverOrphan(fingerprint, c);
   }
   return applyFingerprintHold(candidate, { fingerprint, holder: c.holder, poolKey, manualApproved: c.manualApproved, spentBy: c.spentBy });
 }
