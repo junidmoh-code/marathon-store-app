@@ -159,8 +159,10 @@ function stopSizeKeys({ product, peCells, peLocks, peRequests }) {
 
 // The stop row — byte-for-byte the shape of the app's "Exclude here" button
 // (NoTargetQueue.jsx excludeHere), with this session named as the batch.
-function stopRow(approvedAt) {
-  return { target: 0, minQty: 0, source: "excluded", batchId: BATCH_ID, approvedBy: "Junid (S50-WATCH-PE)", approvedAt };
+// runId names the one --apply that wrote the row, so a rollback file can only
+// ever undo its own rows (never a later apply's).
+function stopRow(approvedAt, runId) {
+  return { target: 0, minQty: 0, source: "excluded", batchId: BATCH_ID, runId: runId || null, approvedBy: "Junid (S50-WATCH-PE)", approvedAt };
 }
 
 // One watch, judged. The verdicts:
@@ -227,9 +229,9 @@ function cancelRequestTxn(cur, { nowIso, runId }) {
 
 // Rollback of one stop row: put back exactly what was there before, only while
 // the row is still ours. A cold null (fresh process) must not abort for good.
-function rollbackRowTxn(cur, before) {
+function rollbackRowTxn(cur, before, runId) {
   if (cur == null) return null;
-  if (cur.batchId !== BATCH_ID) return undefined;
+  if (cur.batchId !== BATCH_ID || !runId || cur.runId !== runId) return undefined;
   return before == null ? null : before;
 }
 function rollbackRequestTxn(cur, before, runId) {
@@ -239,11 +241,11 @@ function rollbackRequestTxn(cur, before, runId) {
 }
 
 // The one multi-path update the apply writes: stop rows only, PE only.
-function stopUpdate(judged, approvedAt) {
+function stopUpdate(judged, approvedAt, runId) {
   const upd = {};
   for (const j of judged) {
     if (j.verdict !== "stop") continue;
-    for (const k of j.rowKeys || []) upd[`stock_targets/${PE}/${j.pid}/${k}`] = stopRow(approvedAt);
+    for (const k of j.rowKeys || []) upd[`stock_targets/${PE}/${j.pid}/${k}`] = stopRow(approvedAt, runId);
   }
   // Belt and braces: refuse anything that is not exactly a PE stop row —
   // stock_targets/marathon-pe/{pid}/{sizeKey}, each segment a plain RTDB key.
@@ -285,6 +287,27 @@ function returnMovements(saved, peCellsNow, returned, actor) {
   return out;
 }
 
+// Every --apply writes its own file, and a later apply records a watch it
+// finds already stopped as "already_stopped". So --return and --verify read
+// ALL apply files and merge them per watch: a watch counts as requested if
+// any apply saw a PE request for it, and its S50 requests are the union by id.
+function mergeApplies(files) {
+  const byPid = {};
+  for (const f of files || []) {
+    for (const j of (f && f.judged) || []) {
+      if (!j || !j.pid) continue;
+      const m = byPid[j.pid] || (byPid[j.pid] = { pid: j.pid, name: j.name, requested: false, verdict: "already_stopped", sizes: [], rowKeys: [], requests: [], trophyOpen: j.trophyOpen || [] });
+      if (j.verdict === "stop") m.verdict = "stop";
+      if (j.requested) m.requested = true;
+      m.sizes = [...new Set([...m.sizes, ...(j.sizes || [])])].sort();
+      m.rowKeys = [...new Set([...m.rowKeys, ...(j.rowKeys || [])])].sort();
+      for (const r of j.requests || []) if (!m.requests.some((x) => x.id === r.id)) m.requests.push(r);
+    }
+  }
+  for (const m of Object.values(byPid)) m.requestedQty = m.requests.reduce((t, r) => t + num(r.qty), 0);
+  return Object.values(byPid).sort((a, b) => (a.pid < b.pid ? -1 : 1));
+}
+
 // After the scan: is any WATCH still asked for at Marathon PE?
 function verifyPe({ refillRequests, products }) {
   const stillOpen = [];
@@ -297,5 +320,5 @@ function verifyPe({ refillRequests, products }) {
 module.exports = {
   PE, TROPHY, BATCH_ID, sizeKey, isWatch, unitsIn, openPeRequestsByPid, candidatePids,
   orderStarted, requestProgress, clearPath, stopSizeKeys, stopRow, judgeWatch, directCancels,
-  cancelRequestTxn, rollbackRowTxn, rollbackRequestTxn, stopUpdate, returnMovements, verifyPe,
+  cancelRequestTxn, rollbackRowTxn, rollbackRequestTxn, stopUpdate, returnMovements, mergeApplies, verifyPe,
 };

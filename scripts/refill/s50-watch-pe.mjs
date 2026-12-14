@@ -89,10 +89,12 @@ async function query(path, child, value) {
 }
 const openRequests = () => query("refill_requests", "status", "open");
 
-function latestApplyFile() {
+// Every apply file, merged per watch (a later apply never hides an earlier
+// apply's watches or requests — core.mergeApplies).
+function allApplies() {
   const files = readdirSync(DIR).filter((f) => f.startsWith("s50-watch-pe-") && f.endsWith(".json")).sort();
   if (!files.length) throw new Error(`no ${BATCH_ID} apply file in ${DIR} — run --apply first`);
-  return join(DIR, files[files.length - 1]);
+  return core.mergeApplies(files.map((f) => JSON.parse(readFileSync(join(DIR, f), "utf8"))));
 }
 
 async function survey() {
@@ -116,6 +118,8 @@ async function survey() {
     }
   } catch (e) {
     if (!(e instanceof IndexMissing)) throw e;
+    // An apply must not stop only half the watches: refuse before any write.
+    if (APPLY) throw e;
     otherNote = `other watches with a PE cell NOT checked: ${e.message}`;
   }
   const watches = [...requestedPids.filter((pid) => core.isWatch(products[pid])), ...cellOnly.sort()];
@@ -179,7 +183,7 @@ try {
     let n = 0, m = 0;
     for (const p of Object.keys(saved.rows || {})) {
       const before = saved.before?.[p] ?? null;
-      const res = await db.ref(p).transaction((cur) => core.rollbackRowTxn(cur, before));
+      const res = await db.ref(p).transaction((cur) => core.rollbackRowTxn(cur, before, saved.runId));
       if (res.committed && JSON.stringify(res.snapshot.val()) === JSON.stringify(before)) n++;
     }
     for (const [id, before] of Object.entries(saved.cancelled || {})) {
@@ -188,32 +192,33 @@ try {
     }
     console.log(`rolled back ${n} of ${Object.keys(saved.rows || {}).length} stop row(s), reopened ${m} of ${Object.keys(saved.cancelled || {}).length} request(s)`);
   } else if (VERIFY) {
-    const saved = JSON.parse(readFileSync(latestApplyFile(), "utf8"));
+    const judgedAll = allApplies();
     const reqs = await openRequests();
     const products = {};
-    const pids = new Set([...saved.judged.map((j) => j.pid), ...Object.values(reqs).filter((r) => r && r.requestingLocation === PE).map((r) => r.productId)]);
+    const pids = new Set([...judgedAll.map((j) => j.pid), ...Object.values(reqs).filter((r) => r && r.requestingLocation === PE).map((r) => r.productId)]);
     await Promise.all([...pids].map(async (pid) => { products[pid] = await get(`products/${pid}`); }));
     const still = core.verifyPe({ refillRequests: reqs, products });
     console.log(`open WATCH requests at Marathon PE now: ${still.length}${still.length ? `\n${still.map((s) => `  ${s.id} ${s.name} ${s.size || "_"}`).join("\n")}` : ""}`);
-    for (const j of saved.judged) {
+    let missingRows = 0;
+    for (const j of judgedAll) {
       for (const r of j.requests) {
         const now = await get(`refill_requests/${r.id}`);
         console.log(`  ${r.id} ${j.name}: ${now?.status || "gone"}${now?.cancelReason ? ` (${now.cancelReason})` : ""}${now?.s50WatchPe ? " — cancelled by this script" : ""}`);
       }
       const rows = await get(`stock_targets/${PE}/${j.pid}`);
       const ok = (j.rowKeys || []).every((k) => rows?.[k]?.target === 0);
+      if (!ok) missingRows++;
       console.log(`  stop rows for ${j.name}: ${ok ? "in place" : "MISSING"}`);
       const trophyNow = Object.entries(reqs).filter(([, r]) => r && r.requestingLocation === TROPHY && r.productId === j.pid).map(([id]) => id).sort();
       const trophyThen = (j.trophyOpen || []).map((r) => r.id).sort();
       const same = JSON.stringify(trophyNow) === JSON.stringify(trophyThen);
       console.log(`  Trophy requests for ${j.name}: ${same ? "unchanged" : `then ${trophyThen.join(",") || "none"} · now ${trophyNow.join(",") || "none"} (normal Trophy refills may have moved on)`}`);
     }
-    if (still.length) process.exitCode = 4;
+    if (still.length || missingRows) process.exitCode = 4;
+    console.log(still.length || missingRows ? `VERIFY FAILED: ${still.length} open request(s), ${missingRows} watch(es) missing stop rows` : "VERIFY OK");
   } else if (RETURN) {
-    const file = latestApplyFile();
-    const saved = JSON.parse(readFileSync(file, "utf8"));
     const moves = [];
-    for (const j of saved.judged) {
+    for (const j of allApplies()) {
       if (!j.requested || j.verdict !== "stop") continue;
       const peCellsNow = (await get(`stock/${PE}/${j.pid}`)) || {};
       // S50 returns already written, read back by id (scoped, one each).
@@ -248,7 +253,7 @@ try {
       const atMs = await serverNowMs();
       const approvedAt = new Date(atMs).toISOString();
       const runId = `s50-watch-pe-${approvedAt.replace(/[:.]/g, "-")}`;
-      const upd = core.stopUpdate(s.judged, approvedAt);
+      const upd = core.stopUpdate(s.judged, approvedAt, runId);
       const cancels = core.directCancels(s.judged);
       mkdirSync(DIR, { recursive: true });
       const file = join(DIR, `${runId}.json`);

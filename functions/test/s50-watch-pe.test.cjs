@@ -82,7 +82,7 @@ function stopRows() {
     peLocks: INFLIGHT.openIndex["marathon-pe"][pid], peRequests: core.openPeRequestsByPid(INFLIGHT.refillRequests)[pid] || [],
     peTargets: {}, movementsSeen: {},
   }));
-  const upd = core.stopUpdate(judged, iso(0));
+  const upd = core.stopUpdate(judged, iso(0), "run1");
   const targets = {};
   for (const [p, v] of Object.entries(upd)) {
     const [, loc, pid, k] = p.split("/");
@@ -214,13 +214,27 @@ test("scan: an open PE watch request with NO engine lock is not withdrawn by the
 
 test("core: rollback restores the row it replaced and survives the cold null", () => {
   const prior = { target: 3, minQty: 1, placedBy: "someone" };
-  assert.equal(core.rollbackRowTxn(null, prior), null, "cold null does not abort");
-  assert.deepEqual(core.rollbackRowTxn({ target: 0, batchId: "S50-WATCH-PE" }, prior), prior, "the earlier row comes back");
-  assert.equal(core.rollbackRowTxn({ target: 0, batchId: "S50-WATCH-PE" }, null), null, "a row that was absent is removed");
-  assert.equal(core.rollbackRowTxn({ target: 4 }, prior), undefined, "a row someone changed since is left");
+  const ours = { target: 0, batchId: "S50-WATCH-PE", runId: "runA" };
+  assert.equal(core.rollbackRowTxn(null, prior, "runA"), null, "cold null does not abort");
+  assert.deepEqual(core.rollbackRowTxn(ours, prior, "runA"), prior, "the earlier row comes back");
+  assert.equal(core.rollbackRowTxn(ours, null, "runA"), null, "a row that was absent is removed");
+  assert.equal(core.rollbackRowTxn({ target: 4 }, prior, "runA"), undefined, "a row someone changed since is left");
+  assert.equal(core.rollbackRowTxn({ ...ours, runId: "runB" }, prior, "runA"), undefined, "an old file never undoes a later apply's row");
   const before = req("gw1", "_", "marathon-pe");
   assert.deepEqual(core.rollbackRequestTxn({ ...before, status: "cancelled", s50WatchPe: { run: "run1" } }, before, "run1"), before);
   assert.equal(core.rollbackRequestTxn({ ...before, status: "cancelled" }, before, "run1"), undefined);
+});
+
+test("core: a later apply never hides an earlier apply's watch from --return and --verify", () => {
+  const a = { judged: [{ pid: "gw1", name: "G", requested: true, verdict: "stop", sizes: ["_"], rowKeys: ["_"], requests: [{ id: "rpe1", qty: 2 }] }] };
+  const b = { judged: [{ pid: "gw1", name: "G", requested: false, verdict: "already_stopped", sizes: ["_"], rowKeys: [], requests: [] },
+                       { pid: "ck1", name: "C", requested: true, verdict: "stop", sizes: ["_"], rowKeys: ["_"], requests: [{ id: "rpe3", qty: 2 }] }] };
+  const m = core.mergeApplies([a, b]);
+  const gw = m.find((x) => x.pid === "gw1");
+  assert.equal(gw.requested, true); assert.equal(gw.verdict, "stop"); assert.equal(gw.requestedQty, 2);
+  assert.deepEqual(gw.rowKeys, ["_"]);
+  assert.equal(m.find((x) => x.pid === "ck1").requestedQty, 2);
+  assert.equal(core.mergeApplies([a, a])[0].requestedQty, 2, "the same request is counted once");
 });
 
 test("core: the return works from the apply record, caps at what was asked for, and never repeats", () => {
