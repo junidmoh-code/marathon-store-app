@@ -149,24 +149,90 @@ test("core: stopUpdate refuses any path outside stock_targets/marathon-pe", () =
 });
 
 test("core: a watch with units at PE that no PE request sent is homed there — stop and report", () => {
-  const j = core.judgeWatch({ pid: "gw1", product: PRODUCTS.gw1, peCells: { _: { qty: 2 } }, trophyCells: {}, peLocks: {}, peRequests: [], peTargets: {}, movementsSeen: {} });
+  const j = core.judgeWatch({ pid: "gw1", product: PRODUCTS.gw1, peCells: { _: { qty: 2 } }, trophyCells: {}, peLocks: {},
+    peRequests: [{ id: "rpe1", size: "_", qty: 2, status: "open" }], peTargets: {}, movementsSeen: {} });
   assert.equal(j.verdict, "homed_at_pe");
+  assert.equal(j.requested, true);
   assert.deepEqual(core.stopUpdate([j], iso(0)), {}, "nothing written for it");
 });
 
-test("core: a watch already stopped at PE writes nothing; a non-watch is never judged a watch", () => {
+test("core: a watch already stopped at PE writes nothing", () => {
   const j = core.judgeWatch({ pid: "gw1", product: PRODUCTS.gw1, peCells: { _: { qty: 0 } }, trophyCells: {}, peLocks: {}, peRequests: [], peTargets: { _: { target: 0 } }, movementsSeen: {} });
   assert.equal(j.verdict, "already_stopped");
-  assert.equal(core.isWatch(PRODUCTS.tf1), false);
-  assert.equal(core.isWatch({ name: "Watch Dog Sneaker", category: "Footwear" }), false);
-  assert.equal(core.isWatch({ name: "Gucci watch cream gold" }), true);
+  assert.equal(j.requested, false);
 });
 
-test("core: units that reached PE on a request become a PE → Trophy transfer", () => {
-  const j = core.judgeWatch({ pid: "gw1", product: PRODUCTS.gw1, peCells: { _: { qty: 2 } }, trophyCells: { _: { qty: 0 } }, peLocks: {},
-    peRequests: [{ id: "rpe1", size: "_", qty: 2, sentQty: 2 }], peTargets: {}, movementsSeen: { rpe1: true } });
-  assert.equal(j.verdict, "stop_and_return");
-  const m = core.returnMovements([j], { uid: "system:s50", name: "t", role: "admin" });
+test("core: isWatch follows categoryKey when set; the name only decides when it is empty", () => {
+  assert.equal(core.isWatch(PRODUCTS.tf1), false);
+  assert.equal(core.isWatch({ name: "Watch Dog Sneaker", category: "Footwear" }), false);
+  assert.equal(core.isWatch({ name: "Watch Out tee", categoryKey: "tshirts" }), false);
+  assert.equal(core.isWatch({ name: "Gucci watch cream gold" }), true);
+  assert.equal(core.isWatch({ name: "Gucci GG", categoryKey: "watches" }), true);
+});
+
+test("core: the stop rows always cover the one-size '_' cell", () => {
+  const keys = core.stopSizeKeys({ product: { sizes: ["One Size"] }, peCells: { One_Size: { qty: 0 } }, peLocks: {}, peRequests: [] });
+  assert.ok(keys.includes("_") && keys.includes("One_Size"), JSON.stringify(keys));
+});
+
+test("core: each open PE request gets the right clearing path", () => {
+  const j = core.judgeWatch({ pid: "gw1", product: PRODUCTS.gw1, peCells: { _: { qty: 0 } }, trophyCells: {},
+    peLocks: { _: { refillId: "rLock", orderId: "R1" } },
+    peRequests: [
+      { id: "rLock", size: "_", qty: 2, status: "open" },
+      { id: "rFree", size: "_", qty: 2, status: "open" },
+      { id: "rHold", size: "_", qty: 1, status: "open", createdFrom: { via: "on_hold" } },
+      { id: "rShadow", size: "_", qty: 1, status: "open", shadow: true },
+    ],
+    peTargets: {}, movementsSeen: {}, peOrders: { rLock: { status: "incoming", clothingRefillStatus: null } } });
+  const path = Object.fromEntries(j.requests.map((r) => [r.id, r.path]));
+  assert.deepEqual(path, { rLock: "scan", rFree: "cancel", rHold: "customer", rShadow: "sweep" });
+  assert.deepEqual(core.directCancels([j]).map((c) => c.id), ["rFree"], "only the lock-less AUTO row is cancelled by the script");
+});
+
+test("core: a locked request whose R### card has started is left to finish, not counted as clearable", () => {
+  const j = core.judgeWatch({ pid: "gw1", product: PRODUCTS.gw1, peCells: { _: { qty: 0 } }, trophyCells: {},
+    peLocks: { _: { refillId: "rLock", orderId: "R1" } }, peRequests: [{ id: "rLock", size: "_", qty: 2, status: "open" }],
+    peTargets: {}, movementsSeen: {}, peOrders: { rLock: { status: "incoming", clothingPlanGen: 3 } } });
+  assert.equal(j.requests[0].path, "in_progress");
+  assert.equal(j.verdict, "stop", "the stop row still goes in so it is never raised again");
+});
+
+test("scan: an open PE watch request with NO engine lock is not withdrawn by the scan — the script's cancel does it", () => {
+  const { targets } = stopRows();
+  const lockless = { refillRequests: { rFree: req("gw1", "_", "marathon-pe") } };
+  const plan = computeRefillPlan(snapshot({ ...lockless, targets }));
+  assert.ok(!(plan.closes || []).some((c) => c.refillId === "rFree"), "the scan leaves a lock-less row alone");
+  const nowIso = iso(0);
+  const out = core.cancelRequestTxn(lockless.refillRequests.rFree, { nowIso, runId: "run1" });
+  assert.equal(out.status, "cancelled"); assert.equal(out.cancelReason, "no_longer_needed");
+  assert.equal(out.s50WatchPe.run, "run1");
+  assert.equal(core.cancelRequestTxn(null, { nowIso, runId: "run1" }), null, "cold null writes nothing and retries");
+  assert.equal(core.cancelRequestTxn({ ...lockless.refillRequests.rFree, sentQty: 1 }, { nowIso, runId: "run1" }), undefined, "touched → left");
+  assert.equal(core.cancelRequestTxn(req("gw1", "_", "trophy"), { nowIso, runId: "run1" }), undefined, "never a Trophy row");
+});
+
+test("core: rollback restores the row it replaced and survives the cold null", () => {
+  const prior = { target: 3, minQty: 1, placedBy: "someone" };
+  assert.equal(core.rollbackRowTxn(null, prior), null, "cold null does not abort");
+  assert.deepEqual(core.rollbackRowTxn({ target: 0, batchId: "S50-WATCH-PE" }, prior), prior, "the earlier row comes back");
+  assert.equal(core.rollbackRowTxn({ target: 0, batchId: "S50-WATCH-PE" }, null), null, "a row that was absent is removed");
+  assert.equal(core.rollbackRowTxn({ target: 4 }, prior), undefined, "a row someone changed since is left");
+  const before = req("gw1", "_", "marathon-pe");
+  assert.deepEqual(core.rollbackRequestTxn({ ...before, status: "cancelled", s50WatchPe: { run: "run1" } }, before, "run1"), before);
+  assert.equal(core.rollbackRequestTxn({ ...before, status: "cancelled" }, before, "run1"), undefined);
+});
+
+test("core: the return works from the apply record, caps at what was asked for, and never repeats", () => {
+  const saved = { pid: "gw1", requested: true, verdict: "stop", requestedQty: 2, sizes: ["_"] };
+  const m = core.returnMovements(saved, { _: { qty: 3 } }, {}, { uid: "system:s50", name: "t", role: "admin" });
   assert.equal(m.length, 1);
-  assert.equal(m[0].from, "marathon-pe"); assert.equal(m[0].to, "trophy"); assert.equal(m[0].qty, 2);
+  assert.equal(m[0].type, "transfer_out"); assert.equal(m[0].from, "marathon-pe"); assert.equal(m[0].to, "trophy");
+  assert.equal(m[0].qty, 2, "never more than the S50 requests asked for");
+  assert.equal(m[0].movementId, "s50wpe_gw1___1");
+  assert.deepEqual(core.returnMovements(saved, { _: { qty: 1 } }, { _: [2] }, {}), [], "already returned → nothing more");
+  const later = core.returnMovements({ ...saved, requestedQty: 4 }, { _: { qty: 2 } }, { _: [2] }, {});
+  assert.equal(later[0].movementId, "s50wpe_gw1___2", "a later tranche gets its own id");
+  assert.equal(later[0].qty, 2);
+  assert.deepEqual(core.returnMovements({ ...saved, requested: false }, { _: { qty: 2 } }, {}, {}), [], "a watch found only by its PE cell is never moved");
 });
