@@ -80,13 +80,18 @@ const CHECKS = {
   "refused-bank-mismatch": "Bank/sender mismatch",
   "held-duplicate": "Duplicate — bank transaction id already seen",
   "held-no-bankref": "No bank transaction id",
+  "pop-waiting-bank": "Proof of payment only — waiting for FNB inContact",
   "held-possible-duplicate": "Possible duplicate — the same money is already in the pool (identical Absa notice, a hand entry, or another copy); held for your review",
 };
 
 const BANK_NAMES = {
   fnb: "FNB", standardbank: "Standard Bank", absa: "Absa",
   capitec: "Capitec", nedbank: "Nedbank", tymebank: "TymeBank",
+  fnbincontact: "FNB inContact",
 };
+
+/** Is this record an FNB inContact alert (14 Dec 2026)? */
+export const isInContact = (record) => record?.reader === "fnbincontact" || record?.source === "fnb-incontact";
 const DOMAIN_BANKS = {
   "fnb.co.za": "FNB", "standardbank.co.za": "Standard Bank", "absa.co.za": "Absa",
   "capitecbank.co.za": "Capitec", "nedbank.co.za": "Nedbank", "tymebank.co.za": "TymeBank",
@@ -109,11 +114,15 @@ export function failedCheck(record) {
   // printed that is before the cutoff, and a date that could not be read at
   // all (bankTs null). The label must not call the second "dated before".
   if (record?.outcome === "refused-stale-date" && !Number.isInteger(record?.bankTs)) return "Payment date unreadable (cutoff check)";
+  if (record?.confirmsPayment) return "Bank confirmation of a payment already in the pool (not a second payment)";
   return CHECKS[record?.outcome] || `Not approved (outcome "${clip(String(record?.outcome ?? "none"), 40)}")`;
 }
 
 /** Plain-English deciding reason: one line, account digits struck out. */
 export function decidingReason(record) {
+  if (eftVerdict(record) === "APPROVED" && isInContact(record)) {
+    return "FNB inContact says this money landed in the shop's account — genuine FNB signature (DKIM), and this alert was not seen before. It is now a spendable payment in the pool.";
+  }
   if (eftVerdict(record) === "APPROVED") {
     return "All checks passed — genuine bank signature (DKIM), paid into the shop's own account, an immediate payment, dated by the bank on or after the cutoff, and a bank transaction id not seen before. It is now a spendable payment in the pool.";
   }
@@ -196,6 +205,7 @@ export function verdictMail(record, { poolKey } = {}) {
   // usually a phone number or an invoice, but a payer can type anything.
   const sweep = (s, n) => (s ? oneLine(redactAccountDigits(unref(String(s))), n) : null);
   const details = [
+    ["Source", isInContact(record) ? "FNB inContact" : (record?.proofOnly ? "Customer proof of payment (evidence only)" : null)],
     ["Bank", bank],
     ["Amount", amount],
     ["Reference", maskReference(unref(record?.reference))],
@@ -216,6 +226,9 @@ export function verdictMail(record, { poolKey } = {}) {
       ? `${record.auth.verdict === "not-checked" ? "not checked (a bank this pool is not set up for)" : record.auth.verdict}${record.auth.dkimDomain ? ` — signed by ${oneLine(record.auth.dkimDomain, 80)}` : ""}`
       : null],
     ["Duplicate of", record?.duplicateOf ? oneLine(record.duplicateOf, 120) : null],
+    ["Channel", record?.channel ? oneLine(record.channel, 60) : null],
+    ["Proof of payment linked", record?.popEvidence ? oneLine(record.popEvidence, 120) : null],
+    ["Confirmed by inContact credit", record?.confirmedBy ? oneLine(record.confirmedBy, 120) : null],
     ["Pool record", poolKey ? oneLine(poolKey, 160) : null],
   ].filter(([, v]) => v);
 

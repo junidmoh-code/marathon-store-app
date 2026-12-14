@@ -47,7 +47,7 @@
 //
 // See docs/CARD-RECON.md ("The email poller") for setup, and
 // scripts/cardrecon/install-card-recon-poller.sh for the launchd agent.
-import { readFileSync, writeFileSync, renameSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -102,6 +102,9 @@ const admin = require("firebase-admin");
 // present in functions/node_modules on the mini.
 const { pdfToLines } = require("./cardRecon/pdfText.js");
 const { detectReportFormat, PARSER_VERSION } = require("./lib/card-recon-pdf.cjs");
+// FNB inContact (Junid, 14 Dec 2026) — the only source of spendable EFT on the
+// accounts it covers. Pure decisions in functions/lib/eft-incontact.cjs.
+const inContact = require("./lib/eft-incontact.cjs");
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "../..");
@@ -273,6 +276,13 @@ function config() {
     // FNB account from 2026-11-10), resolved against the allowlist: bank +
     // last four out, full numbers never.
     eftAccountFloors: resolveAccountFloors(parseAccountPolicies(env.EFT_ALLOWED_ACCOUNTS)),
+    // FNB inContact (14 Dec 2026). EFT_INCONTACT_MODE: "shadow" (default —
+    // credits are compared with the pool and logged, nothing written, PoPs
+    // decide as before) or "live" (inContact credits are the spendable
+    // payments on the covered accounts; PoPs there are evidence only).
+    // EFT_INCONTACT_ACCOUNTS: the account digits inContact covers (six digits, as the alert prints them).
+    inContactMode: String(env.EFT_INCONTACT_MODE ?? "").trim().toLowerCase() === "live" ? "live" : "shadow",
+    inContactAccounts: inContact.parseCoveredAccounts(env.EFT_INCONTACT_ACCOUNTS),
     dryRun: process.argv.includes("--dry-run"),
   };
 }
@@ -1429,6 +1439,10 @@ async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, 
     messageId: parsed.messageId, from: message.from, subject: message.subject,
     date: message.receivedAt, size, uid, uidValidity, authPass: verdict.pass,
   });
+  // FNB inContact: the shop's own account alerts. Their own path, below.
+  if (verdict.pass && verdict.sender?.reader === inContact.INCONTACT_READER) {
+    return handleInContactMessage({ client, range, db, message, cfg, key, verdict, bodyText });
+  }
 
 
   // ── CONTENT INSPECTION, BEFORE ANY CLAIM ───────────────────────────────────
@@ -1701,6 +1715,9 @@ async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, 
   // already written aborts its transaction — never doubled, never reset.
   const written = [];
   const writtenKeys = [];
+  // Field stamps on OTHER pool records that link a proof and its credit —
+  // written only after this message's own records land (never money fields).
+  const linkUpdates = [];
   // The pool's newest records, read ONCE per message and only when a payment
   // is to be recorded — never the node (orderByChild "at", the settle's index).
   let tail = null;
@@ -1737,6 +1754,15 @@ async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, 
           console.warn(`  ⚠ EFT_POSSIBLE_CROSS_BANK_DUPLICATE: ${poolKey} (${record.reader}, R${(record.amountCents / 100).toFixed(2)}) resembles proof ${linked.crossBank.approvedKey} approved from a ${linked.crossBank.approvedReader} document (reference ${linked.crossBank.sameReference ? "same" : "different"}, payer ${linked.crossBank.samePayer ? "same" : "different"}) — recorded, flagged for review, not held`);
         }
       }
+      // FNB inContact LIVE (14 Dec 2026): a proof of payment into an account
+      // inContact covers is never spendable — evidence, linked to the credit
+      // if that already arrived; otherwise "waiting for bank".
+      if (record.outcome === "recorded" && cfg.inContactMode === "live" && inContact.recordAccountCovered(record, cfg.inContactAccounts)) {
+        const creditKey = inContact.proofLinkDecision(record, await siblingsNow());
+        record = inContact.asProofEvidence(record, { confirmedBy: creditKey });
+        if (creditKey) linkUpdates.push({ key: creditKey, value: { popEvidence: poolKey, popEvidenceAt: serverNowMs() } });
+        console.log(`  · EFT_INCONTACT: proof ${poolKey} into a covered account kept as evidence${creditKey ? ` (credit ${creditKey})` : " — waiting for bank"}`);
+      }
     } else {
       // A refusal claims its transaction id too (eftCore refusalFingerprint):
       // a copy resent once the reason no longer applies is held, not fresh.
@@ -1753,6 +1779,7 @@ async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, 
     await db.ref(`${EFT_POOL_PATH}/${poolKey}`).transaction(createOnlyStep(record, (d) => { decision = d; }));
     if (decision?.write) { written.push(record); writtenKeys.push(poolKey); }
   }
+  await writeLinkStamps(db, linkUpdates);
   // The claim flips to done AFTER the pool writes. A crash between costs a
   // stale-claim delay; the create-only transactions make the retry land on
   // the existing records instead of doubling them.
@@ -1796,6 +1823,136 @@ async function handleEftMessage({ client, range, db, parsed, message, cfg, uid, 
     eftRefusedMismatch: count("refused-bank-mismatch"),
     eftUntrusted: count("refused-untrusted-sender"),
     eftHeld: written.filter((r) => HELD_OUTCOMES.includes(r.outcome)).length,
+  };
+}
+
+// ─── FNB inContact (Junid, 14 Dec 2026) ──────────────────────────────────────
+// The shop's own account alerts from inContact@fnb.co.za, already through the
+// DKIM check and the sender gate (eftCore TRUSTED_NOTIFICATION_SENDERS). The
+// decisions are functions/lib/eft-incontact.cjs's; this is the wiring.
+//
+//   · a debit ("paid from"), a card-machine settlement (Speedpoint / Gts), a
+//     credit into an account inContact is not set to cover, or bank mail that
+//     is not an alert: IGNORED SILENTLY — ledger done, marked read, no record,
+//     no email.
+//   · a credit alert that cannot be read: a refused-parse record + email.
+//   · a credit into a covered account:
+//       SHADOW — compared with the pool (does a PoP-approved payment match?),
+//                one line in logs/incontact-shadow.jsonl; nothing written to
+//                the pool, no email. PoPs keep deciding as before.
+//       LIVE   — the spendable payment, identified synthetically and claimed
+//                like a bank id (the same alert twice is one payment). Money
+//                ALREADY a payment in the pool (a proof approved before the
+//                switch, a hand entry) is CONFIRMED instead — this credit is
+//                then filed as that payment's bank confirmation, never a
+//                second payment. A proof waiting for the bank is linked to it.
+const INCONTACT_SHADOW_FILE = join(REPO, "logs", "incontact-shadow.jsonl");
+
+async function writeLinkStamps(db, updates) {
+  for (const { key, value } of updates) {
+    for (const [field, v] of Object.entries(value)) {
+      // Field-only, create-only: never a money field, never overwriting a link.
+      await db.ref(`${EFT_POOL_PATH}/${key}/${field}`).transaction((cur) => (cur === null || cur === undefined ? v : undefined))
+        .catch((err) => console.warn(`  ⚠ EFT_INCONTACT: link stamp ${field} on ${key} not written (${err.message})`));
+    }
+  }
+}
+
+async function handleInContactMessage({ client, range, db, message, cfg, key, verdict, bodyText }) {
+  const empty = { processed: false, recorded: 0, refused: 0, unrelated: 0, eftRecorded: 0, eftRefusedAuth: 0, eftRefusedParse: 0, eftRefusedAccount: 0, eftRefusedTiming: 0, eftRefusedStale: 0, eftHeld: 0 };
+  const parsed = inContact.parseInContactAlert({ subject: message.subject, bodyText, receivedAt: message.receivedAt });
+  const covered = parsed.ok && inContact.alertAccountCovered(parsed.accountDigits, cfg.inContactAccounts);
+  const ignoreWhy = !parsed.ok
+    ? (parsed.kind === "not-an-alert" ? "not a payment alert" : null)
+    : parsed.kind !== "credit" ? parsed.kind
+      : !covered ? "credit into an account inContact does not cover" : null;
+  if (cfg.dryRun) {
+    console.log(`  · would read as FNB inContact (${ignoreWhy ? `ignore: ${ignoreWhy}` : parsed.ok ? `credit, ${cfg.inContactMode}` : "unreadable"}): "${message.logSubject}"`);
+    return empty;
+  }
+  const claim = await claimMessage(db, key);
+  if (!claim.taken) {
+    console.log(`  · EFT_INCONTACT "${message.logSubject}" — ${claim.why}`);
+    if (claim.done) await client.messageFlagsAdd(range, ["\\Seen"], { uid: true }).catch(() => {});
+    return { ...empty, done: claim.done === true };
+  }
+  const finish = async (extra = {}) => {
+    await db.ref(`${SEEN_PATH}/${key}`).set({ state: "done", at: serverNowMs(), eft: true, incontact: true, ...extra });
+    await client.messageFlagsAdd(range, ["\\Seen"], { uid: true }).catch(() => {});
+  };
+  if (ignoreWhy) {
+    console.log(`  · EFT_INCONTACT ignored (${ignoreWhy})`);
+    await finish({ ignored: clip(ignoreWhy, 80) });
+    return { ...empty, done: true };
+  }
+  const at = serverNowMs();
+  if (!parsed.ok) {
+    const refusal = { ...eftPoolRecord({ message, verdict, parsed: { ok: false, reason: parsed.reason }, account: null, reader: inContact.INCONTACT_READER, rawText: bodyText, at }), source: "fnb-incontact" };
+    let d = null;
+    await db.ref(`${EFT_POOL_PATH}/${key}`).transaction(createOnlyStep(refusal, (x) => { d = x; }));
+    await finish();
+    if (d?.write) { console.log(`  · EFT_INCONTACT: ${refusal.outcome} — ${refusal.reason}`); emailVerdict(refusal, key); }
+    return { ...empty, done: true, eftRefusedParse: d?.write ? 1 : 0 };
+  }
+  const tail = (await db.ref(EFT_POOL_PATH).orderByChild("at").limitToLast(EFT_LINK_WINDOW).once("value")).val() || {};
+  const siblings = Object.entries(tail);
+  const credit = { amountCents: parsed.amountCents, reference: parsed.reference, bankTs: parsed.bankTs };
+  const link = inContact.creditLinkDecision(credit, siblings, { covered: cfg.inContactAccounts });
+
+  if (cfg.inContactMode !== "live") {
+    const row = {
+      at, key, amountCents: parsed.amountCents, reference: parsed.reference, channel: parsed.channel,
+      bankTs: parsed.bankTs, accountTail: parsed.accountTail, matchedPoolKey: link.confirms, waitingProof: link.evidence,
+    };
+    try { appendFileSync(INCONTACT_SHADOW_FILE, `${JSON.stringify(row)}\n`); }
+    catch (err) { console.warn(`  ⚠ EFT_INCONTACT shadow log not written (${err.message})`); }
+    console.log(`  · EFT_INCONTACT shadow: credit R${(parsed.amountCents / 100).toFixed(2)} ${link.confirms ? `matches pool ${link.confirms}` : "NO matching PoP payment"}`);
+    await finish({ shadow: true });
+    return { ...empty, done: true };
+  }
+
+  const base = {
+    at,
+    receivedAt: Number.isInteger(message.receivedAt) ? message.receivedAt : null,
+    messageId: clip(message.messageId, 200),
+    from: clip(message.from, 200),
+    subject: clip(redactAccountDigits(message.subject), 200),
+    auth: { verdict: "pass", fromDomain: verdict.fromDomain || null, dkimDomain: verdict.dkimDomain || null, detail: clip(verdict.detail, 300) },
+    rawText: clip(redactAccountDigits(bodyText), 4000),
+  };
+  const syntheticRef = inContact.inContactSyntheticRef(parsed);
+  let record = inContact.inContactRecord({ base, parsed, syntheticRef });
+  const fingerprint = paymentFingerprint({ reader: record.reader, bankRef: record.bankRef, syntheticRef });
+  let holder = null, manualApproved = false, spentBy = null;
+  if (fingerprint) {
+    await db.ref(`${EFT_FINGERPRINT_PATH}/${fingerprint}`)
+      .transaction(fingerprintClaimStep(key, serverNowMs(), (d) => { holder = d.holder; manualApproved = d.manualApproved === true; spentBy = d.spentBy ?? null; }));
+  }
+  record = applyFingerprintHold(record, { fingerprint, holder, poolKey: key, manualApproved, spentBy });
+  const linkUpdates = [];
+  if (record.outcome === "recorded") {
+    if (link.confirms) {
+      record = inContact.asConfirmation(record, link.confirms);
+      linkUpdates.push({ key: link.confirms, value: { bankConfirmed: key, bankConfirmedAt: serverNowMs() } });
+    } else if (link.evidence) {
+      record = { ...record, popEvidence: link.evidence };
+      linkUpdates.push({ key: link.evidence, value: { confirmedBy: key, confirmedAt: serverNowMs() } });
+    }
+  }
+  let decision = null;
+  await db.ref(`${EFT_POOL_PATH}/${key}`).transaction(createOnlyStep(record, (d) => { decision = d; }));
+  if (decision?.write) await writeLinkStamps(db, linkUpdates);
+  await finish();
+  if (!decision?.write) {
+    console.log(`  · EFT_INCONTACT "${message.logSubject}" — its record already exists`);
+    return { ...empty, done: true };
+  }
+  console.log(`  · EFT_INCONTACT: ${record.outcome === "recorded" ? `payment recorded (status unmatched)${record.popEvidence ? `, proof ${record.popEvidence} linked` : ""}` : `${record.outcome} — ${record.reason ?? ""}`}`);
+  emailVerdict(record, key);
+  return {
+    ...empty, done: true,
+    eftRecorded: record.outcome === "recorded" ? 1 : 0,
+    eftHeld: HELD_OUTCOMES.includes(record.outcome) ? 1 : 0,
   };
 }
 

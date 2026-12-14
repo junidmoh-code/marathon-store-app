@@ -436,7 +436,8 @@ describe("createOnlyStep — the create-only transaction body (fix 6)", () => {
     const src = readFileSync(new URL("./email-poller.mjs", import.meta.url), "utf8");
     expect(src).not.toMatch(/\.transaction\(\s*\(\w*\)\s*=>\s*poolWriteDecision\(/);
     expect(src).not.toMatch(/poolWriteDecision\(/);
-    expect((src.match(/\.transaction\(createOnlyStep\(/g) ?? []).length).toBe(3);
+    // 3 + the inContact path's two (refusal, credit), 14 Dec 2026.
+    expect((src.match(/\.transaction\(createOnlyStep\(/g) ?? []).length).toBe(5);
   });
 });
 
