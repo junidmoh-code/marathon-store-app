@@ -202,8 +202,10 @@ test("Hub 2 -> Hub 3 and Hub 3 -> Hub 2 moves raise no request, by any path", as
     { ...ARRIVAL, type: "transfer_out", from: "hub3", to: "hub2" },            // Hub 3 pull
     { ...ARRIVAL, type: "transfer_in", from: "in_transit", transitFrom: "hub2", to: "hub3" }, // manual, received
     { ...ARRIVAL, type: "transfer_in", from: "in_transit", transitFrom: "hub3", to: "hub2" },
+    // As the app really stores it: transitFrom dropped, origin only on the transfer record.
+    { ...ARRIVAL, type: "transfer_in", from: "in_transit", link: { transferId: "t1" }, to: "hub3" },
   ]) {
-    const db = fakeDb(seed());
+    const db = fakeDb(seed({ transfers: { t1: { from: "hub2", to: "hub3" } } }));
     const r = await handleArrival(db, "mvh", m, { registry: REG, nowMs: NOW });
     assert.equal(r.skip, "hub2_hub3_move", JSON.stringify(m));
     assert.equal(orders(db).length, 0, JSON.stringify(m));
@@ -216,10 +218,12 @@ test("new stock from Central, Hub 1 moves and a sale replacement path still rais
     { ...ARRIVAL, type: "transfer_out", from: "central", to: "hub3" },
     { ...ARRIVAL, type: "transfer_out", from: "central", to: "hub2" },
     { ...ARRIVAL, type: "transfer_in", from: "in_transit", transitFrom: "central", to: "hub3" },
+    { ...ARRIVAL, type: "transfer_in", from: "in_transit", link: { transferId: "t2" }, to: "hub3" },  // Central transfer
+    { ...ARRIVAL, type: "transfer_in", from: "in_transit", link: { holdLineId: "x" }, to: "hub3" },  // stock-hold release
     { ...ARRIVAL, type: "transfer_out", from: "hub1", to: "hub3" },
     { ...ARRIVAL, type: "transfer_out", from: "hub3", to: "hub1" },
   ]) {
-    const db = fakeDb(seed());
+    const db = fakeDb(seed({ transfers: { t2: { from: "central", to: "hub3" } } }));
     const r = await handleArrival(db, "mvn", m, { registry: REG, nowMs: NOW });
     assert.equal(r.raised, true, JSON.stringify(m));
   }

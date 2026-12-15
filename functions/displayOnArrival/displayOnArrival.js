@@ -89,11 +89,22 @@ function arrivalHub(m, registry) {
  * new stock (Central, a supplier receipt) and Hub 1 moves are untouched.
  */
 const HUB_2_3 = new Set(["hub2", "hub3"]);
-function movedBetweenHub2AndHub3(m, hub, registry) {
+/**
+ * Where the stock came from. A direct send names it in `from`. A receipt out of
+ * in_transit names it in `transitFrom` only when the writer kept it; the app's
+ * ledger write drops that field, so the receipt's own transfer record
+ * (/transfers/{link.transferId}/from — one keyed read) is the fallback.
+ */
+async function originOf(db, m) {
+  if (m.from !== "in_transit") return m.from;
+  if (m.transitFrom) return m.transitFrom;
+  const tid = m.link && m.link.transferId;
+  if (typeof tid !== "string" || !SAFE.test(tid)) return null;
+  return val(db, `transfers/${tid}/from`);
+}
+async function movedBetweenHub2AndHub3(db, m, hub, registry) {
   if (!m || !HUB_2_3.has(hub)) return false;
-  // transfer_in out of in_transit names the real origin in transitFrom;
-  // a direct transfer_out names it in from.
-  const raw = m.from === "in_transit" ? m.transitFrom : m.from;
+  const raw = await originOf(db, m);
   if (!raw || typeof raw !== "string") return false;
   const origin = resolveLocationId(registry, raw);
   return HUB_2_3.has(origin) && origin !== hub;
@@ -168,7 +179,7 @@ async function handleArrival(db, movementId, m, { nowMs = Date.now(), registry =
   const reg = registry || await loadNetwork(db);
   const hub = arrivalHub(m, reg);
   if (!hub) return { skip: "not_hub_arrival" };
-  if (movedBetweenHub2AndHub3(m, hub, reg)) return { hub, skip: "hub2_hub3_move" };
+  if (await movedBetweenHub2AndHub3(db, m, hub, reg)) return { hub, skip: "hub2_hub3_move" };
   // Only a hub the app sends sneakers from (the button's own hub list).
   if (!S.gatedSneakerHubs(reg).includes(hub)) return { skip: "hub_not_gated" };
   const pid = m.productId;
