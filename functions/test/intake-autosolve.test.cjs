@@ -971,8 +971,8 @@ test("EVERY CATEGORY: a new save at Central opens the Marathon-or-Trophy questio
 const perfume = (extra = {}) => ({ name: "Kay Ali eau de parfum", brand: "Kay Ali", category: "Perfume", subcategory: "Perfume", categoryKey: "perfumes", sizes: ["_"], photoUrl: "https://x/p.jpg", createdBy: { uid: "u1", deviceId: "d1", at: NOW - 1000 }, ...extra });
 const perfumeWorld = (pid, qty) => {
   const db = clothingWorld({ products: { [pid]: perfume() }, stock: { central: { [pid]: cells({ _: qty }) } } });
-  // the live perfumes policy: Marathon PE 8, Hub 2 10; no Trophy number; Concrete never keeps perfume
-  db.state.root.config.refillEngine.categoryPolicy.perfumes = { "marathon-pe": pol(8), hub2: pol(10) };
+  // the live perfumes policy: Marathon PE 8, Hub 2 10, Concrete 10 (Hub 2's numbers — Junid 15 Dec 13:38); no Trophy number
+  db.state.root.config.refillEngine.categoryPolicy.perfumes = { "marathon-pe": pol(8), hub2: pol(10), concrete: pol(10) };
   db.state.root.settings.autosolve.divisionAsk = true;
   return db;
 };
@@ -982,17 +982,25 @@ test("PERFUME: a new perfume asks Marathon or Trophy, with its photo", async () 
   const rec = readAt(db.state.root, "settings/autosolve/intake/pf1");
   assert.equal(rec.status, "ask"); assert.equal(rec.kind, "clothing"); assert.equal(rec.photo, "https://x/p.jpg");
 });
-test("PERFUME, Marathon chosen: Marathon PE its 8, Concrete nothing (never keeps perfume), Hub 2 its own part 2, the rest stays at Central", async () => {
+test("PERFUME, Marathon chosen: Marathon PE its 8, Concrete its own 10 (Junid 15 Dec), Hub 2 its own part 2, the rest stays at Central", async () => {
   const db = perfumeWorld("pf2", 48);
   await ia.decideIntake({ db, pid: "pf2", product: perfume(), nowMs: NOW });
   await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "pf2", shop: "marathon-pe" }, nowMs: NOW + 1000 });
   let rec = readAt(db.state.root, "settings/autosolve/intake/pf2");
   assert.equal(rec.notice, undefined);
-  assert.equal(Object.keys(rec.steps.s2.lines || {}).length, 0);
+  assert.equal(rec.steps.s2.loc, "concrete"); assert.equal(rec.steps.s2.lines._.qty, 10);
   let t = NOW + 2000;
   for (const step of ["s1", "s2", "s3"]) for (const k of Object.keys(rec.steps[step]?.lines || {})) await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "pf2", step, key: k }, nowMs: (t += 1000) });
-  assert.equal(held(db, "marathon-pe", "pf2"), 8); assert.equal(held(db, "concrete", "pf2"), 0);
-  assert.equal(held(db, "hub2", "pf2"), 2); assert.equal(held(db, "central", "pf2"), 38);
+  assert.equal(held(db, "marathon-pe", "pf2"), 8); assert.equal(held(db, "concrete", "pf2"), 10);
+  assert.equal(held(db, "hub2", "pf2"), 2); assert.equal(held(db, "central", "pf2"), 28);
+});
+test("PERFUME short, Marathon chosen: 12 at Central → the Marathon PE / Concrete sharing rule, never more than Central holds", async () => {
+  const db = perfumeWorld("pf5", 12);
+  await ia.decideIntake({ db, pid: "pf5", product: perfume(), nowMs: NOW });
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "pf5", shop: "marathon-pe" }, nowMs: NOW + 1000 });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/pf5");
+  const q = (st) => Object.values(rec.steps[st]?.lines || {}).reduce((t, l) => t + l.qty, 0);
+  assert.equal(q("s1") + q("s2") + q("s3"), 12); assert.ok(q("s2") > 0, "Concrete shares");
 });
 test("PERFUME, Trophy chosen: the choice is kept and the pop-up says plainly that Trophy has no perfume number; Hub 2 takes its own part", async () => {
   const db = perfumeWorld("pf3", 48);

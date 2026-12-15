@@ -1910,7 +1910,7 @@ export function PolicyFollowPanel({ location, follows, options = [], busy, onSav
       </div>
       <div style={{ color: GRAY, fontSize: ".85rem", lineHeight: 1.5 }}>
         {follows
-          ? <>Every product {name} already carries keeps what {locLabel(follows)}'s policy says for it: the same keep, minimum and ask-at, by category, by size and by product. Change {locLabel(follows)}'s numbers and {name} follows at the next scan. Nothing is added to {name}, a product switched off at {name} stays off, and its stock still comes from Central (sneakers from Hub 3). Where {locLabel(follows)} has no policy for a category, Marathon PE's applies; where neither has one, {name} keeps the Concrete division numbers.{location === "concrete" ? " Concrete never keeps perfumes." : ""}</>
+          ? <>Every product {name} already carries keeps what {locLabel(follows)}'s policy says for it: the same keep, minimum and ask-at, by category, by size and by product. Change {locLabel(follows)}'s numbers and {name} follows at the next scan. Nothing is added to {name}, a product switched off at {name} stays off, and its stock still comes from Central (sneakers from Hub 3). Where {locLabel(follows)} has no policy for a category, Marathon PE's applies; where neither has one, {name} keeps the Concrete division numbers.{location === "concrete" ? " Perfume is the exception: Concrete keeps every perfume at its own perfume number." : ""}</>
           : <>{name} is on its own numbers. Switch this on and every product {name} already carries keeps what {locLabel(leader)}'s policy says for it.</>}
       </div>
       <div style={{ marginTop: ".6rem" }}>
@@ -1932,7 +1932,7 @@ export function ConcreteDivisionPanel({ policy, keeps = null }) {
     <div data-concrete-division-panel style={{ ...GLASS, padding: ".9rem 1rem", marginBottom: "1rem" }}>
       <div style={{ fontWeight: 700, color: "#fff", marginBottom: ".3rem" }}>Concrete division — everything except footwear</div>
       <div style={{ color: GRAY, fontSize: ".85rem", marginTop: ".25rem" }}>
-        <b style={{ color: "#fff" }}>Kept in the shop, from Central:</b> {shop.perSize ?? "—"} per size, {shop.oneSize ?? "—"} per design with no size. Pine and Concrete. No perfume at Concrete.
+        <b style={{ color: "#fff" }}>Kept in the shop, from Central:</b> {shop.perSize ?? "—"} per size, {shop.oneSize ?? "—"} per design with no size. Pine and Concrete. Perfume at Concrete: its own perfume number.
       </div>
       <div data-hub3-footwear-only style={{ color: GRAY, fontSize: ".85rem", marginTop: ".25rem" }}>
         <b style={{ color: "#fff" }}>Hub 3:</b> footwear only. Its sneakers are on the footwear policy.

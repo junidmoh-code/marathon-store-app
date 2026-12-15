@@ -4,7 +4,7 @@
 //     config/refillEngine/policyFollow = { "marathon-pine": "trophy", concrete: "trophy" }
 // and where Trophy has no policy for a CATEGORY, Marathon PE's is the shop
 // policy (POLICY_FOLLOW_FALLBACK; followOrder decides per category). Concrete
-// still never keeps perfume (resolveTarget's first gate, above any link), and
+// keeps perfume at its OWN perfume row, above any link (Junid, 15 Dec 2026), and
 // the one-owner rule still picks Pine or Concrete before any link is read.
 //
 // Junid, 22 Nov 2026: Marathon Pine and Trophy are the same kind of shop, so

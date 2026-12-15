@@ -37,15 +37,31 @@ function divisionSizes(product) {
 }
 const isDivisionOneSize = (product) => divisionSizes(product)[0] === "_";
 
-// WHAT A LOCATION NEVER KEEPS (Junid, 10 Nov 2026): Concrete never keeps
-// perfume. Never seated there, never a keep, whatever any other rule says.
-const DIVISION_NEVER_KEEPS = Object.freeze({ concrete: Object.freeze(["perfumes"]) });
-function divisionNeverKeeps(loc, product) {
-  const keys = DIVISION_NEVER_KEEPS[loc];
+// WHAT A LOCATION NEVER KEEPS. Empty since 15 Dec 2026: Junid's 10 Nov rule
+// "Concrete never keeps perfume" is REPLACED ("Concrete now keeps perfume",
+// Junid 15 Dec 2026 13:38). Do not put perfume back. Twin of
+// functions/lib/concrete-division.cjs.
+const DIVISION_NEVER_KEEPS = Object.freeze({});
+const categoryMatches = (keys, product) => {
   if (!keys || !product) return false;
   const key = divisionCategoryKey(product);
   if (key && keys.includes(key)) return true;
   return keys.includes("perfumes") && String(product.category || "").trim().toLowerCase() === "perfume";
+};
+function divisionNeverKeeps(loc, product) {
+  return categoryMatches(DIVISION_NEVER_KEEPS[loc], product);
+}
+// Concrete keeps EVERY perfume at its own perfume policy (Hub 2's numbers),
+// stocked there before or not, from Central (Junid, 15 Dec 2026).
+const DIVISION_KEEPS_WHOLE = Object.freeze({ concrete: Object.freeze(["perfumes"]) });
+function divisionKeepsWhole(loc, product) {
+  return !!product && !product.deactivated && categoryMatches(DIVISION_KEEPS_WHOLE[loc], product);
+}
+/** The shop's own one-size category number for a kept-whole product, or null. */
+function divisionOwnKeep(cfg, loc, product) {
+  if (!divisionKeepsWhole(loc, product)) return null;
+  const row = cfg?.categoryPolicy?.perfumes?.[loc];
+  return row && typeof row.target === "number" && row.target > 0 ? row.target : null;
 }
 
 // HUB 3 IS SNEAKERS ONLY (Junid, 12 Nov 2026: "Hub 3 holds NO non-footwear
@@ -178,6 +194,6 @@ function marathonSolveRefusal(hub) {
 export {
   CONCRETE_DIVISION_KEY, DIVISION_HUB, DIVISION_SHOPS, DIVISION_LOCATIONS, SEATS_PATH, DIVISION_MAX, DIVISION_FOOTWEAR_KEYS,
   isDivisionFootwear, divisionSizes, isDivisionOneSize, concreteDivisionPolicy, isDivisionLocation,
-  DIVISION_NEVER_KEEPS, divisionNeverKeeps, hub3Refuses, divisionRefuses, divisionTargetShape, isSeatedAtShop, divisionShopCarries, divisionTarget, divisionSourceFor, divisionManagedPids,
+  DIVISION_NEVER_KEEPS, divisionNeverKeeps, DIVISION_KEEPS_WHOLE, divisionKeepsWhole, divisionOwnKeep, hub3Refuses, divisionRefuses, divisionTargetShape, isSeatedAtShop, divisionShopCarries, divisionTarget, divisionSourceFor, divisionManagedPids,
   SNEAKER_SOLVE_HUBS, sneakerSolvePairAllowed, otherMarathonHub, marathonHubSeated, marathonSolveRefusal,
 };

@@ -76,14 +76,14 @@ const POLICY_FOLLOW_PATH = `config/refillEngine/${POLICY_FOLLOW_KEY}`;
 // policy (Junid, 24 Nov 2026): Trophy's category entry, else Marathon PE's
 // (policyFollowChain), else the division's own keep — asked with the engine's
 // own test (locationPolicyFor: a usable entry, positive target), so the chip
-// names the shop the scan reads. Concrete never keeps perfumes, so it follows
-// nobody's perfume row. Display only.
+// names the shop the scan reads. Concrete keeps perfume at its OWN perfume
+// row (Junid, 15 Dec 2026), so it follows nobody's perfume row. Display only.
 function linkedFollows(cfg, categoryKey, effEntry, base) {
   const out = { ...(base || {}) };
   if (FOOTWEAR_CATEGORY_KEYS.includes(categoryKey)) return out;
   for (const loc of Object.keys(policyFollowMap(cfg))) {
     const from = isPlainObject(effEntry) ? policyFollowChain(cfg, loc).find((l) => !!locationPolicyFor(cfg, categoryKey, l)) : undefined;
-    if (loc === "concrete" && categoryKey === "perfumes") delete out[loc];
+    if (loc === "concrete" && categoryKey === "perfumes") delete out[loc];   // its own row (DIVISION_KEEPS_WHOLE)
     else if (from) out[loc] = from;
     else if (concreteDivisionPolicy(cfg)) delete out[loc];
   }

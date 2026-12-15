@@ -449,13 +449,13 @@ test("Concrete resolves Trophy's numbers for what it carries; Marathon PE's wher
   assert.deepEqual(three(ask(cfg({ policyFollow: LINK }), "concrete", "bag", "")), [5, 4, null]);
 });
 
-test("Concrete never keeps perfume, link or no link", () => {
+test("Concrete keeps perfume at ITS OWN perfume row, never the followed shop's (Junid 15 Dec 2026)", () => {
   const st = stock();
   st.concrete.perf = full("perf", 0, shelf);
   const config = cfg({ policyFollow: BOTH });
-  assert.equal(ask(config, "concrete", "perf", "", { st }), null);
-  const p = plan({ config, st });
-  assert.equal(p.intents.some((i) => i.dest === "concrete" && i.productId === "perf"), false);
+  const own = { ...config, categoryPolicy: { ...config.categoryPolicy, perfumes: { ...(config.categoryPolicy.perfumes || {}), concrete: { target: 10, minQty: 5, reorderPoint: 5 } } } };
+  const t = ask(own, "concrete", "perf", "", { st });
+  assert.deepEqual([t.target, t.reorderPoint, t.source], [10, 5, "category_policy"]);
 });
 
 test("a category only Marathon PE has a policy for is PE's at the follower, not Trophy's size run", () => {
@@ -487,7 +487,8 @@ test("a product carried at Trophy and not at Concrete raises nothing for Concret
   assert.equal(ask(config, "concrete", "trophyOnly", ""), null);
   const p = plan({ config });
   const seated = new Set(Object.keys(stock().concrete));
-  assert.deepEqual(p.intents.filter((i) => i.dest === "concrete" && !seated.has(i.productId)), []);
+  // (a perfume is Concrete's whether it stocked it or not — Junid 15 Dec 2026)
+  assert.deepEqual(p.intents.filter((i) => i.dest === "concrete" && !seated.has(i.productId) && i.productId !== "perf"), []);
 });
 
 test("setPolicyFollow: Concrete follows Trophy with a history entry; Revert sends it back", async () => {

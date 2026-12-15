@@ -319,7 +319,7 @@ function followCarries({ config, products }, stock, dest, pid, size) {
 // refill-engine.cjs:467 — the whole precedence, in its load-bearing order.
 export function resolveTarget({ targets, config, products, stock, network }, dest, pid, size) {
   // Above every row, as the engine (refill-engine.cjs resolveTarget): Concrete
-  // never keeps perfume; with the division key on, Hub 3 keeps no non-footwear.
+  // keeps perfume since 15 Dec 2026 (Junid); with the division key on, Hub 3 keeps no non-footwear.
   if (divisionNeverKeeps(dest, products?.[pid])) return null;
   if (concreteDivisionPolicy(config) && hub3Refuses(dest, products?.[pid])) return null;
   const explicit = targets?.[dest]?.[pid]?.[engineSizeKey(size)];

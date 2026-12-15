@@ -34,6 +34,7 @@ const { locationPolicyFor, armedGroupForCategory, effectivePolicyFor, FOOTWEAR_C
 const { forbiddenShopSource, shopCentralWithdrawal, requestUntouched, pickInProgress, SHOP_HUB_PRESENT_REASON } = require("./shop-source-rule.cjs");
 const { withPolicyTemplates } = require("./policy-template.cjs");
 const { centralFedPerSize, centralFedIsClothing, centralFedSizes, centralFedTarget } = require("./central-fed.cjs");
+const { divisionKeepsWhole } = require("./concrete-division.cjs");
 const { DIVISION_HUB, DIVISION_SHOPS, DIVISION_LOCATIONS, divisionContext, divisionTarget, divisionSourceFor, divisionManagedPids, divisionSizes, isDivisionFootwear, isSeatedAtShop, divisionExpectedTarget, divisionAuditVerdict, divisionNeverKeeps, hub3Refuses, concreteDivisionPolicy, divisionShopCarries, divisionNotOwner, divisionRefusesNewRequest } = require("./concrete-division.cjs");
 const { policyFollowOf, followedTarget } = require("./policy-follow.cjs");
 
@@ -598,9 +599,9 @@ function resolveTarget({ targets, config, products, stock: baseStock, network, d
   // Deactivated products resolve NOTHING — before the explicit row, so no
   // stored policy of any kind can raise a request for a finished line.
   if (isDeactivated(products?.[pid])) return null;
-  // A category a location NEVER keeps (Concrete: perfume — Junid, 10 Nov 2026;
-  // Hub 3: anything that is not footwear — Junid, 12 Nov 2026) resolves nothing
-  // there, above every row, policy and rule.
+  // A category a location NEVER keeps (Hub 3: anything that is not footwear —
+  // Junid, 12 Nov 2026) resolves nothing there, above every row, policy and
+  // rule. (Concrete's 10 Nov perfume exclusion is gone: Junid, 15 Dec 2026.)
   if (divisionNeverKeeps(dest, products?.[pid]) || (division && hub3Refuses(dest, products?.[pid]))) return null;
   const explicit = targets?.[dest]?.[pid]?.[encodeSizeKey(size)];
   if (explicit && typeof explicit.target === "number") {
@@ -617,6 +618,15 @@ function resolveTarget({ targets, config, products, stock: baseStock, network, d
       reorderPoint: typeof rp === "number" && Number.isFinite(rp) && rp >= 0 ? rp : null,
       source: "explicit",
     };
+  }
+  // ── CONCRETE KEEPS EVERY PERFUME (Junid, 15 Dec 2026 13:38) ─────────────────
+  // At its OWN perfume policy (Hub 2's numbers), under an explicit row and
+  // above the owner rule, the Follow-Trophy link and the division's 5 per
+  // design. The product reads as seated there (computeRefillPlan), so a
+  // missing stock record never hides it. No policy row = keeps none.
+  if (divisionKeepsWhole(dest, products?.[pid])) {
+    const sv = stock?.[dest]?.[pid] ? stock : { ...stock, [dest]: { ...(stock?.[dest] || {}), [pid]: { _: { qty: 0 } } } };
+    return categoryPolicyTarget(config, products, sv, dest, pid, size) || null;
   }
   // ── ONE SHOP PER PRODUCT: PINE OR CONCRETE (Junid, 24 Nov 2026) ──────────
   // A non-footwear product seated at both shops is supplied to its owner only
@@ -978,6 +988,7 @@ function computeRefillPlan(snapshot) {
   const division = divisionContext({ config: rawConfig, rawStock, seats: snapshot.seats, owners: snapshot.divisionOwners, openIndex: snapshot.openIndex, heldLines: snapshot.heldLines, refillRequests: snapshot.refillRequests, hub3View: stock[DIVISION_HUB], nowMs });
   const seatedHub3Footwear = new Set();
   let seatedStock = stock;
+  const keepsWholeAt = new Set();
   if (division) {
     for (const pid of Object.keys(division.seats[DIVISION_HUB] || {})) {
       if (isDivisionFootwear(products?.[pid]) && rawStock[DIVISION_HUB]?.[pid]) seatedHub3Footwear.add(pid);
@@ -998,11 +1009,18 @@ function computeRefillPlan(snapshot) {
         if (isDivisionFootwear(products?.[pid])) continue;
         if (rawStock[shop]?.[pid]) view[pid] = rawStock[shop][pid]; else delete view[pid];
       }
+      // Concrete keeps every perfume (Junid, 15 Dec 2026): read as seated —
+      // its real shelf, or an empty one when Concrete never stocked it.
+      for (const [pid, p] of Object.entries(products || {})) {
+        if (!divisionKeepsWhole(shop, p)) continue;
+        keepsWholeAt.add(`${shop}/${pid}`);
+        view[pid] = rawStock[shop]?.[pid] || Object.fromEntries(divisionSizes(p).map((s) => [s === "_" ? "_" : encodeSizeKey(s), { qty: 0 }]));
+      }
       seatedStock[shop] = view;
     }
   }
   const isSeatedHub3 = (dest, pid) => dest === DIVISION_HUB && seatedHub3Footwear.has(pid);
-  const isSeatedShop = (dest, pid) => !!division && isSeatedAtShop(division, dest, pid) && !isDivisionFootwear(products?.[pid]);
+  const isSeatedShop = (dest, pid) => !!division && (isSeatedAtShop(division, dest, pid) || keepsWholeAt.has(`${dest}/${pid}`)) && !isDivisionFootwear(products?.[pid]);
   const viewOf = (dest, pid) => (division && ((dest === DIVISION_HUB && isDivisionFootwear(products?.[pid])) || isSeatedShop(dest, pid)) ? seatedStock : stock);
   const trustedCell = (loc, pid, sizeKey) => isSeatedHub3(loc, pid) || isSeatedShop(loc, pid) || maskTrustedCell(loc, pid, sizeKey);
   const routing = networkRouting(rawConfig, network, division);
@@ -3239,7 +3257,7 @@ function computeRefillPlan(snapshot) {
       const tally = (perLoc[loc] = { products: 0, correct: 0, mismatched: 0, cells: 0, switchedOff: 0 });
       for (const pid of Object.keys(division.seats[loc] || {})) {
         const p = products?.[pid];
-        if (!p) continue;
+        if (!p || divisionKeepsWhole(loc, p)) continue;   // its own category policy, not the division's number
         const fw = isDivisionFootwear(p);
         const sizes = fw ? productSizes(products, pid) : divisionSizes(p);
         if (!sizes.length) continue;
