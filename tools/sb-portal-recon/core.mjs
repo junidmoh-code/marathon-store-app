@@ -250,11 +250,14 @@ export function classifyPage(facts) {
 }
 
 /**
- * Should the "SimplyBLU needs a fresh login" email go now? ONCE per outage:
- * not again until a run has succeeded since the last one was sent.
+ * Should the "SimplyBLU needs a fresh login" email go now? ONCE A DAY while the
+ * outage lasts (Junid, 15 Dec 2026: one email on 4 Dec, then eleven days with
+ * no pull). Never twice inside 20 hours, whichever of the day's runs sends it.
  */
-export function shouldAlert(state) {
+const LOGIN_ALERT_EVERY_MS = 20 * 3600000;
+export function shouldAlert(state, nowMs = Date.now()) {
   if (!state || !Number.isFinite(state.loginAlertAt)) return true;
+  if (nowMs - state.loginAlertAt >= LOGIN_ALERT_EVERY_MS) return true;
   return Number.isFinite(state.lastOkAt) && state.lastOkAt > state.loginAlertAt;
 }
 
@@ -272,10 +275,12 @@ export function loginAlert({ kind, host = "the Mac mini" }) {
       "Until someone signs in again, the Standard Bank tills (Marathon PE Till 2, Trophy Till 2, Concrete Till 1 and 2) show \"Awaiting portal data\" in Card Recon — nothing is marked clean or short in the meantime.",
       "",
       `To fix: at ${host}'s screen (or Screen Sharing), run in Terminal`,
-      "  bash ~/marathon-store-app/tools/sb-portal-recon/sign-in.sh",
-      "A Chrome window opens at SimplyBLU: sign in there, on SimplyBLU's own page (no script sees the password). The last ten days are pulled at once in that window. The session does not last, so the next scheduled pull may need this again.",
+      "  bash ~/marathon-store-app/tools/sb-portal-recon/save-login.sh",
+      "Type the SimplyBLU email, then the current password twice (nothing shows while you type). It goes into the Mac's Keychain only. The script then signs in at once to prove it works, and pulls every missed day. After that each pull signs in by itself.",
       "",
-      "This email is sent once; it is not repeated until a pull has worked again.",
+      "Only for today, without saving a password: sign-in.sh in the same folder opens a Chrome window to sign in by hand. SimplyBLU ends that session within about 20 minutes, so tomorrow's pull stops again.",
+      "",
+      "This email comes once a day until a pull has worked again.",
     ].join("\n"),
   };
 }
