@@ -46,6 +46,7 @@ import { centralId, isCentral, storeIds, solveHubFor, solveHubsOfSection } from 
 import { engineConfigView } from "./policyTemplate";
 import { effectiveCategoryKey } from "../../utils/productTaxonomy.js";
 import { solveBlocks, allocationOrder, planSectionSolve, mergeSolveUpdates, undoablePaths } from "./solveSections";
+import { trophyFirstSize, TROPHY_FIRST_SHOP, TROPHY_FIRST_SIDE } from "./trophyFirst";
 import { HIDDEN_ROOT, HIDE_REASONS, hideEntry, bulkHideUpdate } from "./hiddenProductsCore";
 import { undoCellTxn, solveUndoBlockers } from "./solveUndo";
 // FIRST BATCH DIRECT TO SHOP (owner spec 2026-09-17) — see firstBatchCore.js.
@@ -1033,11 +1034,23 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
   // the write) puts every store on the old seed-only path.
   const planFor = (card, ticks, openByLoc = openLocks[card.pid], { firstBatchOk = true } = {}) => {
     const reserved = cfg ? centralReservedBySize({ openByLoc: openByLoc || {}, routes: cfg.routes }) : {};
+    const run = runAt(card, ticks);
+    const free = (sz) => centralFreeFor({ qtyAt: (x) => qtyAt(CENTRAL, card.pid, x), reserved, size: sz });
+    // TROPHY FIRST, THEN PINE (Junid, 15 Dec 2026 11:52 — trophyFirst.js, the
+    // intake pop-up's own function): a Pine Solve takes only Pine's turn of
+    // each size; Trophy's share (its policy less what it holds) stays at
+    // Central for Trophy. Sneakers and slides are not touched.
+    const trophyFirst = (ticks || []).includes(TROPHY_FIRST_SIDE) && !isSneakerOrSlide(byId.get(card.pid));
+    const tRun = trophyFirst ? (runFor(card.pid)?.[TROPHY_FIRST_SHOP] || {}) : {};
+    const pRun = run?.[TROPHY_FIRST_SIDE] || {};
+    const want = (r, loc, sz) => Math.max((Number(r[String(sz).toUpperCase()]) || 0) - qtyAt(loc, card.pid, sz), 0);
     return planSectionSolve({
       stores: ticks,
-      run: runAt(card, ticks),
+      run,
       maxUnitsPerIntent: cfg?.maxUnitsPerIntent,
-      centralFree: (sz) => centralFreeFor({ qtyAt: (x) => qtyAt(CENTRAL, card.pid, x), reserved, size: sz }),
+      centralFree: trophyFirst
+        ? (sz) => trophyFirstSize(free(sz), want(tRun, TROPHY_FIRST_SHOP, sz), want(pRun, TROPHY_FIRST_SIDE, sz)).pine
+        : free,
       storeInfo: (store) => {
         const cf = cfAt(card, store);
         const hub = cf ? null : hubOf(card, store);
