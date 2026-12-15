@@ -1085,7 +1085,7 @@ async function reraiseBlock({ db, pid, rec }) {
 // `sinceMs`: when the stock that was never asked about arrived. A record made
 // at or after it means the question WAS asked (answered, closed or undone):
 // never brought back. A record staff left ("leave it") is never brought back.
-async function reraiseIntake({ db, pid, deviceId, sinceMs = Infinity, uid = "system:s66-reraise", nowMs, why = "never asked" }) {
+async function reraiseIntake({ db, pid, deviceId, sinceMs = 0, uid = "system:s66-reraise", nowMs, why = "never asked" }) {
   if (!/^[-A-Za-z0-9_]{1,64}$/.test(pid)) return { skipped: "bad id" };
   if (!(typeof deviceId === "string" && /^[-A-Za-z0-9_]{6,64}$/.test(deviceId))) return { skipped: "loading phone unknown" };
   const product = await val(db, `products/${pid}`);
