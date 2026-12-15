@@ -12,6 +12,11 @@ export function useOpenDisplayIndex(store, network) {
   return useOpenDisplayKeys(requestClashKeys({ store }, network));
 }
 
+/** Explicit keys — a division screen reads the division's key and both its shops'. */
+export function useOpenDisplayKeysFor(list) {
+  return useOpenDisplayKeys(list);
+}
+
 /** Every wall's keys — the warehouse, whose feed is one hub's orders only. */
 export function useAllOpenDisplayIndex(network) {
   return useOpenDisplayKeys([...new Set(listLocations(network, { type: "store" })

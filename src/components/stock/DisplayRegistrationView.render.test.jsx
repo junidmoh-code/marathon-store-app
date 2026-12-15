@@ -32,7 +32,7 @@ vi.mock("./displayRowStore", () => ({
 const printFn = vi.fn(async () => ({ ok: true }));
 const startLabelPrint = vi.fn(() => printFn);
 vi.mock("./productLabel", () => ({ startLabelPrint: (...a) => startLabelPrint(...a) }));
-vi.mock("./displayRequestStore", () => ({ raiseDisplayRequest: (...a) => raiseDisplayRequest(...a) }));
+vi.mock("./displayRequestStore", () => ({ raiseDivisionDisplayRequest: (...a) => raiseDisplayRequest(...a) }));
 vi.mock("./useStock", () => ({
   useDisplayRowsState: () => ({ value: ROWS, settled: true, error: false }),
   useStockCellsState: (hub) => ({ cells: hub === "hub1" ? CELLS1 : CELLS2, settled: true, error: false }),
@@ -104,11 +104,14 @@ beforeEach(() => {
 });
 
 describe("the screen is one lane, and it mounts", () => {
-  it("renders the two walls and a single search box — no hubs, no brands, no scan", () => {
+  it("renders the two divisions and a single search box — no hubs, no brands, no scan", () => {
     const t = render();
     const s = text(t);
-    expect(s).toMatch(/Marathon PE/);
-    expect(s).toMatch(/Trophy/);
+    // S78: the picker offers divisions, never a shop.
+    expect(s).toMatch(/Marathon/);
+    expect(s).toMatch(/Concrete/);
+    expect(s).not.toMatch(/Trophy/);
+    expect(s).not.toMatch(/Marathon PE/);
     // the four tabs are gone
     expect(s).not.toMatch(/Hub 1/);
     expect(s).not.toMatch(/Hub 2/);
@@ -159,7 +162,7 @@ describe("the two answers the walk needs", () => {
     const t = render();
     act(() => { btn(t, "Not on the wall").props.onClick(); });
     expect(raiseDisplayRequest).toHaveBeenCalledTimes(1);
-    expect(raiseDisplayRequest.mock.calls[0][0].store).toBe("marathon-pe");
+    expect(raiseDisplayRequest.mock.calls[0][0].division.label).toBe("Marathon");   // S78: the request is for the division, no shop
   });
 
   it("NOT ON THE WALL hands the store's hub stock over, so the SOURCE hub is chosen by stock", () => {
@@ -250,9 +253,10 @@ describe("the two answers the walk needs", () => {
     expect(text(t)).not.toMatch(/Stock depleted/);             // one row per shoe
   });
 
-  it("a store-scoped device cannot request for the OTHER wall", () => {
+  it("a store-scoped device cannot request for the OTHER division", () => {
+    CELLS2 = { p1: { 6: { qty: 2 } } };   // Hub 3 holds it
     const t = render({ ordersScope: "trophy" });
-    act(() => { btn(t, "Marathon PE").props.onClick(); });
+    act(() => { btn(t, "Concrete").props.onClick(); });
     expect(btn(t, "Not on the wall").props.disabled).toBe(true);
   });
 });
@@ -347,7 +351,7 @@ describe("print label in the display check (8 Dec 2026)", () => {
     expect(registerDisplayRow).toHaveBeenCalledTimes(1);
     expect(printFn).toHaveBeenCalledTimes(1);
     const s = text(t);
-    expect(s).toMatch(/is on Marathon PE's record/);
+    expect(s).toMatch(/is on Marathon's record/);
     expect(s).toMatch(/Label did not print: no printer/);
   });
 
@@ -380,7 +384,7 @@ describe("S68: a shoe with an open new-stock request is off the list", () => {
   it("no walk buttons while it is open — it is under Requested", () => {
     const t = render({ orders: [request] });
     expect(offered(t)).toBe(false);
-    expect(text(t)).toMatch(/Requested for Marathon PE · 1/);
+    expect(text(t)).toMatch(/Requested for Marathon · 1/);
   });
 
   it("back on the list once closed", () => {

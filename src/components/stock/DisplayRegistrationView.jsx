@@ -57,9 +57,11 @@ import {
   unregisteredAcrossHubs, hubForSize, filterCandidates, registeredDisplays, rowSizeText, openRowIndex,
 } from "./displayRowCore";
 import { registerDisplayRow, closeDisplayRow } from "./displayRowStore";
-import { raiseDisplayRequest } from "./displayRequestStore";
+import { raiseDivisionDisplayRequest } from "./displayRequestStore";
 import { wallRequestsFor, pickDisplaySourceHub, withIndexedRequests } from "./displayRequestCore";
-import { useOpenDisplayIndex } from "./displayOpenIndexStore";
+import { useOpenDisplayKeysFor } from "./displayOpenIndexStore";
+import { requestClashKeys, divisionRequestKey } from "./displayRowCore";
+import { displayDivisions, divisionHubs, mergeMissing, mergeRegistered, mergeRequests, registerShopFor, sameShopDuplicates } from "./displayDivisions";
 import { readyPromisedByCell } from "./availabilityCore";
 import { serverNowMs } from "../../utils/serverTime";
 import { useDisplayRowsState, useStockCellsState } from "./useStock";
@@ -69,7 +71,7 @@ import { productIsFootwear } from "../../utils/footwearLine";
 import { codeMatchesQuery } from "../../utils/productSearch";
 import { displayStores, displayHubsForStore } from "./hubCleanupCore";
 import { useMySections } from "../../utils/useMySections";
-import { wallAllows } from "../../utils/networkRegistry";
+import { sectionOf } from "../../utils/networkRegistry";
 import { isDeactivated } from "../../utils/deactivation";
 import { labelFor } from "./locations";
 import { formatSize } from "../../utils/sizeLabel";
@@ -198,18 +200,29 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   // The viewer's own sections only: a Pine account opens on Pine's wall, never
   // on Marathon PE's. An owner or a two-section account sees every store.
   const { registry: network, canSee } = useMySections();
-  const STORES = useMemo(() => displayStores(network).filter((s) => canSee(s)), [network, canSee]);
-  const [storePick, setStore] = useState(() => ordersScope || null);
-  const store = storePick && STORES.includes(storePick) ? storePick : STORES[0];
+  // TWO DIVISIONS, NOT SHOPS (S78, Junid 15 Dec 2026): Marathon = Marathon PE + Trophy, Concrete =
+  // Concrete + Pine. `STORES` keeps its old name for the picker's list but now holds divisions.
+  const DIVISIONS = useMemo(() => displayDivisions(network, displayStores(network), canSee), [network, canSee]);
+  const STORES = useMemo(() => DIVISIONS.map((d) => d.key), [DIVISIONS]);
+  const [storePick, setStore] = useState(() => {
+    const sec = ordersScope ? sectionOf(network, ordersScope) : null;
+    const own = sec === null || sec === undefined ? null : divisionRequestKey(sec);
+    return own || null;
+  });
+  const division = DIVISIONS.find((d) => d.key === storePick) || DIVISIONS[0] || { n: null, key: null, label: "", shops: [] };
+  const shops = division.shops;
+  // `store` is the division's wall key for the screen's own bookkeeping (taps, pending writes). The
+  // stored RECORD still names a shop: see registerShopFor.
+  const store = division.key;
   // The (at most two) gated hubs that can supply this wall. Two fixed hooks
   // below read them; Hub 1 and Hub 2 for Marathon PE and Trophy, Hub 3 for Pine
   // and Concrete. A wall with no gated hub (its hub out of service) is read
   // against the hubs that feed it, for recording only: `requestable` is false.
-  const GATED_PAIR = useMemo(() => gatedSneakerHubs(network).filter((h) => wallAllows(network, store, h)).slice(0, 2), [network, store]);
+  const GATED_PAIR = useMemo(() => divisionHubs(network, division, gatedSneakerHubs(network)).slice(0, 2), [network, division]);
   const requestable = GATED_PAIR.length > 0;
   const HUB_PAIR = useMemo(
-    () => (GATED_PAIR.length ? GATED_PAIR : displayHubsForStore(store, network).slice(0, 2)),
-    [GATED_PAIR, network, store]
+    () => (GATED_PAIR.length ? GATED_PAIR : [...new Set(shops.flatMap((s) => displayHubsForStore(s, network)))].slice(0, 2)),
+    [GATED_PAIR, network, shops]
   );
   // SEARCH WAITS 150 ms after the last key (Junid, 8 Dec 2026), and runs on
   // what is already in memory — the box shows every key at once.
@@ -263,11 +276,12 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   // The feed plus the open-request mirror (S68): a request with no shop (new
   // stock) is not in a shop-bound device's feed, and its shoe must still leave
   // the list.
-  const openIndex = useOpenDisplayIndex(store, network);
+  const openIndex = useOpenDisplayKeysFor(requestClashKeys({ division: division.n }, network));
   const requestOrders = useMemo(() => withIndexedRequests(orders, openIndex), [orders, openIndex]);
+  // One list for the division: either shop's request, or the division's own, once per shoe.
   const requests = useMemo(
-    () => wallRequestsFor(requestOrders, store, serverNowMs(), { network }),
-    [requestOrders, store, network]
+    () => mergeRequests(shops.map((sh) => wallRequestsFor(requestOrders, sh, serverNowMs(), { network }))),
+    [requestOrders, shops, network]
   );
   const requestedIds = useMemo(() => {
     const ids = new Set(requests.filter((r) => r.state === "requested").map((r) => r.productId));
@@ -305,21 +319,17 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   // the screen itself.
   const ready = rowsLoaded && HUB_PAIR.length > 0 && hub1.settled && (!HUB_PAIR[1] || hub2.settled);
 
+  // A shoe is on the missing list only if NEITHER shop of the division has it registered.
   const candidates = useMemo(
     () => (ready
-      ? unregisteredAcrossHubs({
+      ? mergeMissing(shops.map((sh) => unregisteredAcrossHubs({
           cellsByHub: Object.fromEntries([[HUB_PAIR[0], hub1.cells], [HUB_PAIR[1], hub2.cells]].filter(([h]) => !!h)),
-          rows, store, productsById, hubs: HUB_PAIR,
-          // A DEACTIVATED line is never offered a new display. It still holds
-          // warehouse stock, so it would otherwise sit at the top of a wall walk
-          // asking to be put on a shelf the business has retired it from.
-          // (deactivationRead.test.js pins this shape across every list.)
-          // SNEAKERS ONLY (Junid, 8 Dec 2026): productIsFootwear, which
-          // includes soccer boots. No category picker on this screen.
+          rows, store: sh, productsById, hubs: HUB_PAIR,
+          // A DEACTIVATED line is never offered a new display; SNEAKERS ONLY (productIsFootwear).
           predicate: (p) => productIsFootwear(p) && !isDeactivated(p),
-        })
+        })))
       : []),
-    [ready, hub1.cells, hub2.cells, rows, store, productsById, HUB_PAIR]
+    [ready, hub1.cells, hub2.cells, rows, shops, productsById, HUB_PAIR]
   );
 
   // Typing searches BOTH sides at once: shoes with no record, and shoes that
@@ -338,10 +348,10 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   );
   const searched = useMemo(
     () => (ready
-      ? registeredDisplays({ rows, store, productsById, q, alsoMatch: codeHit })
-          .filter((g) => !g.product || productIsFootwear(g.product))
+      ? mergeRegistered(shops.map((sh) => registeredDisplays({ rows, store: sh, productsById, q, alsoMatch: codeHit })
+          .filter((g) => !g.product || productIsFootwear(g.product))), shops)
       : []),
-    [ready, rows, store, productsById, q, codeHit]
+    [ready, rows, shops, productsById, q, codeHit]
   );
 
   // ── MORE THAN ONE RECORD FOR ONE SHOE ON THIS WALL (owner, 2026-09-24) ───
@@ -355,15 +365,12 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   const duplicates = useMemo(() => {
     if (!ready) return [];
     const out = [];
-    for (const [key, list] of openRowIndex(rows)) {
-      const i = key.indexOf("::");
-      if (key.slice(0, i) !== store || list.length < 2) continue;
-      const productId = key.slice(i + 2);
-      const product = productsById.get(productId) || null;
-      out.push({ productId, product, productName: product?.name || list[0].productName || "(name not on file)", rows: list });
+    for (const d of sameShopDuplicates(rows, shops)) {
+      const product = productsById.get(d.productId) || null;
+      out.push({ productId: d.productId, product, productName: product?.name || d.rows[0].productName || "(name not on file)", rows: d.rows });
     }
     return out.sort((a, b) => String(a.productName).localeCompare(String(b.productName)));
-  }, [ready, rows, store, productsById]);
+  }, [ready, rows, shops, productsById]);
   // Duplicates sit in their own collapsed bar at the BOTTOM (Junid, 8 Dec
   // 2026: low priority, dealt with as they go); the main list keeps the rest.
   const onRecord = useMemo(() => {
@@ -378,7 +385,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   // only while the live cells still say so; the moment either hub can give a
   // pair out, the row and the button come back. (CodeRabbit.)
   const noneAnywhere = (c) => !!tapped[`${store}::${c.productId}`]?.noStock
-    && !pickDisplaySourceHub({ product: c.product || { id: c.productId }, hubData, store, network }).hub;
+    && !pickDisplaySourceHub({ product: c.product || { id: c.productId }, hubData, store: shops[0], network }).hub;
 
   // The Requested list: the stream's answer, plus a tap the stream has not
   // delivered yet (so the row moves the instant the request is written).
@@ -415,7 +422,11 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   // /orders is store-scoped at the rule layer, so a shop-scoped device cannot
   // see another wall's open requests and must not raise one it cannot fence.
   // A wall with no gated hub raises nothing at all (see the header).
-  const canRequest = requestable && (!ordersScope || ordersScope === store);
+  // A shop-bound device raises only for ITS OWN division (either shop of it): the open-request mirror,
+  // read at the tap for the division's key and both shops', is what guards it, not the orders feed.
+  const ownDivision = ordersScope && sectionOf(network, ordersScope) !== null && sectionOf(network, ordersScope) !== undefined
+    ? divisionRequestKey(sectionOf(network, ordersScope)) : null;
+  const canRequest = requestable && (!ordersScope || ownDivision === store);
 
   // ── WRITES GO THROUGH THE DEVICE OUTBOX (displayOutbox.js) ───────────────
   // The screen changes at once and the sheet closes; the outbox sends in the
@@ -445,12 +456,12 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   useEffect(() => subscribeOutbox(() => {
     const mine = myOutboxEntries();
     setPendingN(mine.length);
-    setPendingKeys(new Set(mine.map((e) => `${e.store}::${e.productId || e.row?.productId}`)));
+    setPendingKeys(new Set(mine.map((e) => `${e.wallKey || e.store}::${e.productId || e.row?.productId}`)));
   }), [uidNow]);
   useEffect(() => {
     const undo = (e) => {
       if (e.kind === "close") setClosedIds((s0) => { const n = new Set(s0); n.delete(e.row?.rowId); return n; });
-      else setOptimistic((o) => { const k = `${e.store}::${e.productId}`; if (o[k]?.entryId !== e.id) return o; const n = { ...o }; delete n[k]; return n; });
+      else setOptimistic((o) => { const k = `${e.wallKey || e.store}::${e.productId}`; if (o[k]?.entryId !== e.id) return o; const n = { ...o }; delete n[k]; return n; });
     };
     const offReject = onOutboxReject((e, msg) => {
       undo(e);
@@ -471,9 +482,12 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
     // For a correction the row keeps the hub it already had, including null.
     const bookedHub = existingRow ? (existingRow.bookedHub ?? null) : hubForSize(candidate, size);
     const productName = candidate.productName || candidate.product?.name || "";
-    const e = enqueueDisplayWrite({ kind: "register", store, productId: candidate.productId, productName, size, bookedHub });
+    // The record keeps a shop (the tills and sale triggers read it): the shop that has had a record for
+    // this shoe, else the division's first. A correction keeps its own row's shop.
+    const shop = registerShopFor(division, rowsRef.current, candidate.productId, existingRow);
+    const e = enqueueDisplayWrite({ kind: "register", store: shop, wallKey: store, productId: candidate.productId, productName, size, bookedHub });
     if (!existingRow) setOptimistic((o) => ({ ...o, [`${store}::${candidate.productId}`]: { size, entryId: e.id } }));
-    setNote({ tone: "ok", text: `${productName} · size ${formatSize(size)} is on ${labelFor(store)}'s record. No stock moved.` });
+    setNote({ tone: "ok", text: `${productName} · size ${formatSize(size)} is on ${division.label}'s record. No stock moved.` });
     return true;
   };
 
@@ -513,8 +527,8 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
     if (!canRequest) return;
     setBusy(candidate.productId); setNote(null);
     const key = `${store}::${candidate.productId}`;
-    const res = await raiseDisplayRequest({
-      orders: requestOrders, store, hubData, network,
+    const res = await raiseDivisionDisplayRequest({
+      orders: requestOrders, division, hubData, network,
       product: candidate.product || { id: candidate.productId, name: candidate.productName },
     });
     setBusy(null);
@@ -535,7 +549,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
 
   const closeRow = (row, reason) => {
     setNote(null); setActing(null);
-    enqueueDisplayWrite({ kind: "close", store, row, reason, productName: row.productName || "" });
+    enqueueDisplayWrite({ kind: "close", store: row.store || shops[0], wallKey: store, row, reason, productName: row.productName || "" });
     setClosedIds((s0) => new Set(s0).add(row.rowId));
     setNote({ tone: "ok", text: `Closed the size ${formatSize(rowSizeText(row))} record. No stock moved.` });
   };
@@ -553,7 +567,9 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
             <div style={sheet.name}>{g.productName}</div>
             <div style={sheet.meta}>
               {g.rows.map((r) => <span key={r.rowId} style={sheet.pill}>Size {formatSize(rowSizeText(r))}</span>)}
-              {g.rows.length > 1
+              {g.rows.length > 1 && new Set(g.rows.map((r) => r.store)).size > 1
+                ? `registered at ${[...new Set(g.rows.map((r) => labelFor(r.store)))].join(" and ")} — close the one that is not there`
+                : g.rows.length > 1
                 ? "more than one record — close the ones that are not there"
                 : g.rows[0].openedVia === "send"
                   ? `on the record · sent${g.rows[0].bookedHub ? ` from ${labelFor(g.rows[0].bookedHub)}` : ""} at ${hhmm(g.rows[0].openedAt)}`
@@ -576,7 +592,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
                 {g.rows.map((r) => (
                   <button key={r.rowId} style={sheet.btn()} disabled={!!busy || pendingKeys.has(`${store}::${g.productId}`)}
                           onClick={() => closeRow(r, "returned")}>
-                    {g.rows.length > 1 ? `Not there — size ${formatSize(rowSizeText(r))}` : "Not on the wall any more"}
+                    {g.rows.length > 1 ? `Not there — size ${formatSize(rowSizeText(r))}${new Set(g.rows.map((x) => x.store)).size > 1 ? ` (${labelFor(r.store)})` : ""}` : "Not on the wall any more"}
                   </button>
                 ))}
                 <button style={sheet.btn()} disabled={!!busy || !g.product}
@@ -604,7 +620,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
       <div style={{ marginTop: 16 }}>
         <button type="button" style={sheet.bar} aria-expanded={storeMenu}
                 onClick={() => STORES.length > 1 && setStoreMenu((o) => !o)}>
-          <span>{labelFor(store)}{pendingN > 0 && (
+          <span>{division.label}{pendingN > 0 && (
             <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 500, color: DIM }}>
               <span style={{ display: "inline-block", width: 7, height: 7, borderRadius: 7, background: ACCENT, marginRight: 5 }} />
               {pendingN} pending
@@ -614,10 +630,10 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
         </button>
         {storeMenu && (
           <div style={sheet.menu} role="listbox">
-            {STORES.map((s) => (
-              <button key={s} type="button" role="option" aria-selected={store === s} style={sheet.menuItem(store === s)}
-                      onClick={() => { setStore(s); setStoreMenu(false); setActing(null); setNote(null); setPage(0); }}>
-                {labelFor(s)}
+            {DIVISIONS.map((d) => (
+              <button key={d.key} type="button" role="option" aria-selected={store === d.key} style={sheet.menuItem(store === d.key)}
+                      onClick={() => { setStore(d.key); setStoreMenu(false); setActing(null); setNote(null); setPage(0); }}>
+                {d.label}
               </button>
             ))}
           </div>
@@ -634,7 +650,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
       {/* ── REQUESTED — in flight to this wall, and sent in the last day ───── */}
       {ready && requestList.length > 0 && (
         <button type="button" style={sheet.bar} aria-expanded={reqOpen} onClick={() => setReqOpen((o) => !o)}>
-          <span>{`Requested for ${labelFor(store)} · ${requestList.length}`}</span>
+          <span>{`Requested for ${division.label} · ${requestList.length}`}</span>
           <span style={{ color: DIM }}>{reqOpen ? "▾" : "▸"}</span>
         </button>
       )}
@@ -688,8 +704,8 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
                 <button style={sheet.btn("primary")} disabled={!!busy} onClick={() => setActing(c.productId)}>On the wall</button>
                 <button style={sheet.btn()} disabled={!!busy || !canRequest || noneAnywhere(c)}
                         title={canRequest ? "" : requestable
-                          ? `Switch to ${labelFor(store)} on that device to request for this wall.`
-                          : `Display requests are not switched on for ${labelFor(store)}.`}
+                          ? `Switch to ${division.label} on that device to request for this wall.`
+                          : `Display requests are not switched on for ${division.label}.`}
                         onClick={() => notOnWall(c)}>Not on the wall</button>
                 <button style={sheet.btn()} disabled={!!busy || !c.product}
                         onClick={() => setActing(`print-${c.productId}`)}>Print label</button>
@@ -709,7 +725,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
         <div style={sheet.empty}>
           {q
             ? "Nothing matches that here."
-            : `Every shoe in the warehouse already has a display record for ${labelFor(store)}. Search to correct one.`}
+            : `Every shoe in the warehouse already has a display record for ${division.label}. Search to correct one.`}
           <div style={{ marginTop: 10, color: "rgba(245,246,248,.24)" }}>
             This list can only see shoes the warehouse still holds. A display whose warehouse stock has run out is real and is not here.
           </div>
