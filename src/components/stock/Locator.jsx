@@ -115,7 +115,7 @@ export default function Locator({ products, registry }) {
                                                background: n < 0 ? "rgba(248,113,113,.12)" : n > 0 ? "rgba(74,222,128,.10)" : "transparent",
                                                border: `1px solid ${n < 0 ? "rgba(248,113,113,.35)" : n > 0 ? "rgba(74,222,128,.3)" : "rgba(255,255,255,.08)"}`,
                                                color: n < 0 ? RED : n > 0 ? GREEN : "rgba(233,238,255,.3)" }}>
-                          <SizeTag size={s} />·{n}
+                          <SizeTag size={s} item={product} />·{n}
                         </span>
                       );
                     })}

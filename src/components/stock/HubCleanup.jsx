@@ -2785,7 +2785,7 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
         <>
           <div style={{ display: "flex", alignItems: "center", gap: 14, margin: "20px 0" }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: "rgba(233,238,255,.8)", flex: 1 }}>
-              How many size <SizeTag size={size} /> on display?
+              How many size <SizeTag size={size} item={product} /> on display?
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <button type="button" disabled={busy || qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))}
@@ -2823,7 +2823,7 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
         <div style={{ marginTop: 20 }}>
           <div style={{ background: "rgba(74,222,128,.08)", border: "1px solid rgba(74,222,128,.3)", borderRadius: 13,
                         padding: "12px 14px", margin: "18px 0 12px", fontSize: 14, color: "#B7F0CC" }}>
-            ✓ Already registered — {existing.qty} unit{existing.qty > 1 ? "s" : ""} of size <SizeTag size={size} />.
+            ✓ Already registered — {existing.qty} unit{existing.qty > 1 ? "s" : ""} of size <SizeTag size={size} item={product} />.
             Registering it again adds nothing.
           </div>
           {/* Attaching the store to an existing registration is the supported
