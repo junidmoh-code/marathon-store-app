@@ -1131,7 +1131,7 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
   const got = isClothingProduct(product) ? await receiptsAtCentral({ db, pid, sinceMs: since, nowMs, counted: prevIds }) : null;
   const budget = got ? got.by : null;
   // round + restock ride IN the record's create, so no tap can see it without them.
-  const out = await decideIntake({ db, pid, product: view, nowMs, extra: { round, restock: { at: nowMs, by: uid, round }, ...(budget ? { budget, budgetIds: got.ids } : {}) } });
+  const out = await decideIntake({ db, pid, product: view, nowMs, extra: { round, restock: { at: nowMs, by: uid, round }, ...(budget ? { budget, budgetIds: [...new Set([...prevIds, ...got.ids])].slice(-200) } : {}) } });
   // The pop-up watches only the newest records by product id; an older
   // product's restock is listed here (pruned after 6 hours) so it shows too.
   if (out && !out.skipped) {
