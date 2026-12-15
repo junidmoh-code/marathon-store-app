@@ -1047,8 +1047,12 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
   const product = await val(db, `products/${pid}`);
   if (!product) throw new IntakeError("not-found", "Product not found.");
   if ((!isSneaker(product) && !isClothingProduct(product)) || isDeactivated(product)) return { skipped: "not a sneaker or clothing" };
-  if (nowMs - num(product?.createdBy?.at) <= FRESH_MS) return { skipped: "new product — the save trigger handles it" };
   const existing = await val(db, `${INTAKE}/${pid}`);
+  // A fresh save is the trigger's — until the trigger has made its record. A
+  // receive minutes after the save (the Diesel tee 11 Dec, the Calvin Klein
+  // watch 12 Dec) then joins the save's open question, or, once that was
+  // answered, is asked about afresh: only what arrived after it (Junid 15 Dec).
+  if (nowMs - num(product?.createdBy?.at) <= FRESH_MS && !existing) return { skipped: "new product — the save trigger handles it" };
   // A record still being worked is left alone. One staff left ("leave it"),
   // or untouched for 2 hours, no longer shows anyone anything: it is archived
   // and the stock still at Central is planned afresh (on-hand counted).

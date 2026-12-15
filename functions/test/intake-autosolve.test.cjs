@@ -1202,3 +1202,22 @@ test("RE-RAISE A RECEIVE: already in the shops with an open request is NOT a ski
   const db2 = perfRecvWorld("rr8"); db2.state.root.stock["marathon-pe"] = { rr8: cells({ _: 2 }) };
   assert.match((await ia.reraiseIntake({ db: db2, pid: "rr8", deviceId: "phone-123456", nowMs: NOW })).skipped, /already at/);
 });
+test("RECEIVE minutes after the SAVE (Diesel tee / Calvin Klein watch): once the save's question was answered, the new receipt is asked about — only what arrived after it", async () => {
+  const pid = "fs1";
+  const db = perfumeWorld(pid, 48);
+  await ia.decideIntake({ db, pid, product: perfume(), nowMs: NOW });
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid, shop: "marathon-pe" }, nowMs: NOW + 1000 });
+  let t = NOW + 2000;
+  for (const step of ["s1", "s2", "s3"]) for (const k of Object.keys(readAt(db.state.root, `settings/autosolve/intake/${pid}`).steps[step]?.lines || {})) await ia.confirmIntakeSize({ db, uid: "u1", data: { pid, step, key: k }, nowMs: (t += 1000) });
+  assert.equal(readAt(db.state.root, `settings/autosolve/intake/${pid}`).status, "done");
+  db.state.root.stock.central[pid] = cells({ _: Number(readAt(db.state.root, `stock/central/${pid}/_/qty`)) + 6 });
+  db.state.root.stock_movements = { ...(db.state.root.stock_movements || {}), late: rcvMv(pid, "_", 6, NOW + 240e3) };
+  const out = await ia.restockIntake({ db, uid: "u1", data: { pid, deviceId: "phone-123456" }, nowMs: NOW + 300e3 });   // 5 min after the save
+  assert.equal(out.skipped, undefined, JSON.stringify(out));
+  const rec = readAt(db.state.root, `settings/autosolve/intake/${pid}`);
+  assert.equal(rec.status, "ask"); assert.deepEqual(rec.budget, { _: 6 });
+});
+test("a receive before the save trigger has run is still the trigger's (never two questions)", async () => {
+  const db = perfumeWorld("fs2", 48);
+  assert.match((await ia.restockIntake({ db, uid: "u1", data: { pid: "fs2" }, nowMs: NOW })).skipped, /save trigger/);
+});
