@@ -216,3 +216,106 @@ export async function raiseDisplayRequest({ orders, store, product, hubData, net
     return { ok: false, message: String(err?.message || err) };
   }
 }
+
+/**
+ * "NOT ON THE WALL" FOR A WHOLE DIVISION (S78, Junid 15 Dec 2026): ONE display request for the
+ * division, no shop named, to the hub that holds the shoe — the same order the arrival rule raises
+ * (functions/displayOnArrival divisionOrder: destShop null, displayDivision n, "Display refill"), so
+ * the warehouse's Display Refill card and the Send path treat it exactly as before.
+ * ONE per shoe per division: an open request at the division OR at either shop blocks it, and the
+ * division's fence (the same lock path the arrival raise claims) stops two phones tapping together.
+ * @param division { n, key, shops }  from displayDivisions()
+ * @param store    a shop of the division (the hub choice and the order-number sequence need none)
+ */
+export async function raiseDivisionDisplayRequest({ orders, division, product, hubData, network = null }) {
+  try {
+    if (!division || !product?.id) return { ok: false, message: "Division and product are required." };
+    const productId = product.id;
+    const label = division.label || "this division";
+    const shops = division.shops || [];
+
+    // The shoe is not on either wall: clear any leftover record at each shop (normally nothing).
+    for (const store of shops) {
+      // eslint-disable-next-line no-await-in-loop
+      const cleared = await clearWallRecord({ store, productId });
+      if (!cleared.ok) return { ok: false, message: `The display record could not be cleared (${cleared.message}). Nothing was requested.` };
+    }
+
+    // The open-request guard: the division's own key and BOTH shops'. Read now, from the mirror.
+    const indexed = await readOpenIndexNow({ division: division.n }, productId, network);
+    const blocker = otherOpenDisplayRequests(withIndexedRequests(orders, indexed), { division: division.n, productId, network })[0];
+    if (blocker) {
+      return { ok: false, already: true, orderId: blocker.id,
+        message: `Order #${blocker.id} already asks for a display of ${product.name} for ${label}.` };
+    }
+
+    const pick = pickDisplaySourceHub({ product, hubData, store: shops[0], network });
+    if (!pick.hub) {
+      return pick.unread
+        ? { ok: false, message: "The warehouse stock has not loaded yet — try again in a moment. Nothing was requested." }
+        : { ok: false, noStock: true, message: "None in any warehouse — nothing was requested." };
+    }
+
+    // THE DOUBLE-TAP FENCE: the division's lock (shared with the arrival raise) and either shop's.
+    for (const key of shops) {
+      const path = requestLockPath(key, productId);
+      // eslint-disable-next-line no-await-in-loop
+      const other = path ? (await get(ref(database, path))).val() : null;
+      if (lockHeld(other, serverNowMs())) {
+        return { ok: false, already: true, message: `A display of ${product.name} for ${label} was requested a moment ago.` };
+      }
+    }
+    const lockPath = requestLockPath(division.key, productId);
+    if (!lockPath) return { ok: false, message: "That product id cannot be stored as a path. Nothing was requested." };
+    const lockRef = ref(database, lockPath);
+    const prior = (await get(lockRef)).val();
+    if (prior?.orderId) {
+      const o = await get(ref(database, `orders/${prior.orderId}`)).then((s) => s.val(), () => null);
+      if (o && o.createdAt === prior.orderCreatedAt && o.productId === productId
+          && requestKeyFor(o) === division.key && isOpenDisplayRequest(o)) {
+        return { ok: false, already: true, orderId: prior.orderId,
+          message: `Order #${prior.orderId} already asks for a display of ${product.name} for ${label}.` };
+      }
+    }
+    const by = auth.currentUser?.uid || null;
+    const claimAt = serverNowMs();
+    const claim = await runTransaction(lockRef, (cur) =>
+      (lockHeld(cur, claimAt) ? undefined : { claimAt, by, orderId: null, orderCreatedAt: null }));
+    if (!claim.committed) {
+      return { ok: false, already: true, message: `A display of ${product.name} for ${label} was requested a moment ago.` };
+    }
+
+    const nowIso = serverNowIso();
+    let orderId = null;
+    let order = null;
+    try {
+      orderId = await getNextOrderNumber(null);          // no shop: the shared number sequence
+      order = {
+        ...wallWalkOrder({ orderId, store: null, hub: pick.hub, product, nowIso, by }),
+        customerName: "Display refill",
+        destShop: null, placedStore: null,
+        displayDivision: division.n,
+        raisedVia: "division_wall_walk",
+        raisedByEmail: auth.currentUser?.email || null,
+      };
+      order = stampRecord(order, "display-request");
+      await set(ref(database, `orders/${orderId}`), order);
+    } catch (err) {
+      let landed;
+      try {
+        landed = orderId ? (await get(ref(database, `orders/${orderId}`))).val() : null;
+      } catch {
+        return { ok: false, message: `The request may or may not have been saved (${err?.message || err}). Check the Requested list in two minutes before tapping again.` };
+      }
+      if (!(landed && landed.createdAt === nowIso && landed.productId === productId)) {
+        await runTransaction(lockRef, (cur) =>
+          (cur && cur.claimAt === claimAt && cur.by === by && !cur.orderId ? null : undefined)).catch(() => {});
+        throw err;
+      }
+    }
+    await update(lockRef, { orderId, orderCreatedAt: nowIso }).catch(() => {});
+    return { ok: true, orderId, hub: pick.hub, order };
+  } catch (err) {
+    return { ok: false, message: String(err?.message || err) };
+  }
+}
