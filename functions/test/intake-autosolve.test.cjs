@@ -482,14 +482,14 @@ test("S68 clothing: 100 remain → Hub 2 gets only its OWN policy (target 3 less
   assert.equal(rec.status, "done");
   noRequests(db);
 });
-test("S68 clothing: Hub 2's own stock counts against its policy; an open Hub 2 request holds nothing back", async () => {
+test("S68 + 15 Dec: Hub 2's own stock AND an open Hub 2 request count against its policy (Junid 15 Dec 14:15 replaces 11 Dec 'holds nothing back')", async () => {
   const p = tee();
   const db = clothingWorld({ products: { h5: p }, stock: { central: { h5: cells({ S: 24, M: 24, L: 24, XL: 24, XXL: 24 }) }, hub2: { h5: cells({ S: 2 }) } },
     refill_requests: { engineRow: { productId: "h5", size: "M", qty: 3, requestingLocation: "hub2", status: "open", createdFrom: { engine: true } } } });
   const { rec } = await runClothing(db, "h5", p);
   const q = Object.fromEntries(Object.entries(rec.steps.s3.lines).map(([k, l]) => [k, l.qty]));
   assert.equal(q.S, undefined);   // own policy 1 (3 − Marathon PE's 2), and Hub 2 already holds 2
-  assert.equal(q.M, 1);   // the open engine row reserves nothing — the scan withdraws it once Hub 2 holds the stock
+  assert.equal(q.M, undefined);   // an open request already brings M (never the same stock twice)
   assert.equal(q.L, 1);
   assert.equal(readAt(db.state.root, "refill_requests/engineRow").status, "open");   // intake never touches a request
 });
@@ -1093,4 +1093,112 @@ test("SWEEP: a staff answer between the sweep's read and its close is never over
   db.state.root.settings.autosolve.intake.rc1.answer = { shop: "marathon-pe", at: NOW + 1 };   // answered meanwhile
   await ia.reraiseSweep({ db, nowMs: NOW + 60e3 });
   assert.equal(readAt(db.state.root, "settings/autosolve/intake/rc1").status, "ask");
+});
+
+// ─── PRODUCT RECEIVE OF AN EXISTING PRODUCT (Junid, 15 Dec 2026 14:15) ───────
+// Through the restock path (intakeAutoSolveRestock → restockIntake), which every
+// receive screen calls: an EXISTING product of every category, received at
+// Central, opens the Marathon-or-Trophy question. Fails for any category,
+// including one added later, that skips the pop-up on receive.
+const rcvMv = (pid, size, qty, at) => ({ type: "received", to: "central", productId: pid, size, qty, ts: new Date(at).toISOString() });
+test("EVERY CATEGORY ON RECEIVE: an existing product received at Central asks Marathon or Trophy (seed + live-only + one added later)", async () => {
+  const { TAXONOMY_SEED, legacyFor, sizesOf } = await import("../../src/utils/productTaxonomy.js");
+  const cases = [];
+  for (const key of Object.keys(TAXONOMY_SEED.cats)) {
+    const legacy = legacyFor(TAXONOMY_SEED, key);
+    if (legacy) cases.push([key, { ...Object.fromEntries(Object.entries(legacy).filter(([, v]) => v != null)), sizes: sizesOf(TAXONOMY_SEED.cats[key]) }]);
+  }
+  for (const [key, f] of Object.entries(LIVE_ONLY)) cases.push([key, f]);
+  const failed = [];
+  for (const [key, f] of cases) {
+    const sizes = (f.sizes && f.sizes.length ? f.sizes : ["_"]).map(String);
+    const product = { name: `Old ${key}`, brand: "Testbrand", categoryKey: key, ...f, sizes, createdBy: { uid: "u1", deviceId: "d0", at: OLD } };
+    const pid = `rc_${key.replace(/[^a-z0-9]/g, "_")}`;
+    const db = clothingWorld({ products: { [pid]: product }, stock: { central: { [pid]: cells(Object.fromEntries(sizes.map((s) => [s, 3]))) } },
+      stock_movements: Object.fromEntries(sizes.map((s, i) => [`m${i}`, rcvMv(pid, s, 3, NOW - 5000)])) });
+    db.state.root.settings.autosolve.divisionAsk = true;
+    const out = await ia.restockIntake({ db, uid: "u1", data: { pid, deviceId: "phone-123456" }, nowMs: NOW });
+    const rec = readAt(db.state.root, `settings/autosolve/intake/${pid}`);
+    if (out?.skipped || rec?.status !== "ask" || rec?.by?.deviceId !== "phone-123456") failed.push(`${key}: ${out?.skipped || rec?.status}`);
+  }
+  assert.deepEqual(failed, []);
+});
+const perfRecvWorld = (pid, { central = 60, received = 48, extra = {} } = {}) => {
+  const db = perfumeWorld(pid, central);
+  db.state.root.products[pid] = perfume({ createdBy: { uid: "u1", deviceId: "d0", at: OLD } });
+  db.state.root.stock_movements = { r1: rcvMv(pid, "_", received, NOW - 5000) };
+  Object.assign(db.state.root, extra);
+  return db;
+};
+test("RECEIVE PERFUME: only what was received is split; each place only what it is SHORT after what it holds and its open requests", async () => {
+  const db = perfRecvWorld("rp1", { central: 60, received: 48, extra: {
+    refill_requests: { q1: { productId: "rp1", size: "", qty: 10, requestingLocation: "concrete", status: "open", source: "central" } } } });
+  db.state.root.stock["marathon-pe"] = { rp1: cells({ _: 5 }) };
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "rp1", deviceId: "phone-123456" }, nowMs: NOW });
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "rp1", shop: "marathon-pe" }, nowMs: NOW + 1000 });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/rp1");
+  assert.deepEqual(rec.budget, { _: 48 });
+  assert.equal(rec.steps.s1.lines._.qty, 3);   // PE 8, holds 5
+  assert.equal(Object.keys(rec.steps.s2.lines || {}).length, 0);   // Concrete 10 already on an open request
+  assert.equal(rec.steps.s3.lines._.qty, 2);   // Hub 2's own part
+  // the open request still stands; nothing moved yet
+  assert.equal(readAt(db.state.root, "refill_requests/q1").status, "open"); assert.equal(held(db, "central", "rp1"), 60);
+});
+test("RECEIVE: Central's free stock is what it holds less open requests drawn from it — never more", async () => {
+  const db = perfRecvWorld("rp2", { central: 12, received: 12, extra: {
+    refill_requests: { q1: { productId: "rp2", size: "", qty: 10, requestingLocation: "marathon-pine", status: "open", source: "central" } } } });
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "rp2", deviceId: "phone-123456" }, nowMs: NOW });
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "rp2", shop: "marathon-pe" }, nowMs: NOW + 1000 });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/rp2");
+  const q = (st) => Object.values(rec.steps[st]?.lines || {}).reduce((t, l) => t + l.qty, 0);
+  assert.equal(q("s1") + q("s2") + q("s3"), 2);   // 12 − 10 already promised to Pine
+});
+test("RECEIVE: every place already full → the screen says so (distinct from 'no number set'), never a silent close", async () => {
+  const db = perfRecvWorld("rp3", { central: 48, received: 48 });
+  db.state.root.stock["marathon-pe"] = { rp3: cells({ _: 8 }) }; db.state.root.stock.concrete = { rp3: cells({ _: 10 }) }; db.state.root.stock.hub2 = { rp3: cells({ _: 2 }) };
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "rp3", deviceId: "phone-123456" }, nowMs: NOW });
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "rp3", shop: "marathon-pe" }, nowMs: NOW + 1000 });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/rp3");
+  assert.equal(rec.status, "nothing"); assert.equal(rec.notice, ia.FULL_NOTICE);
+  assert.doesNotMatch(rec.notice, /number set/);
+});
+test("RECEIVE: the tap counts an open request that appeared after the plan (never sent twice)", async () => {
+  const db = perfRecvWorld("rp4", { central: 48, received: 48 });
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "rp4", deviceId: "phone-123456" }, nowMs: NOW });
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "rp4", shop: "marathon-pe" }, nowMs: NOW + 1000 });
+  db.state.root.refill_requests = { q9: { productId: "rp4", size: "", qty: 10, requestingLocation: "concrete", status: "open", source: "central" } };   // the 15:00 scan
+  await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "rp4", step: "s1", key: "_" }, nowMs: NOW + 1500 });
+  await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "rp4", step: "s2", key: "_" }, nowMs: NOW + 2000 });
+  assert.equal(held(db, "marathon-pe", "rp4"), 8);
+  assert.equal(held(db, "concrete", "rp4"), 0);
+  assert.match(readAt(db.state.root, "settings/autosolve/intake/rp4").done.concrete._.none, /open request/);
+});
+test("RECEIVE twice while the question is open: the second receipt joins the same question (one pop-up, budget 48 + 12)", async () => {
+  const db = perfRecvWorld("rp5", { central: 60, received: 48 });
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "rp5", deviceId: "phone-123456" }, nowMs: NOW });
+  db.state.root.stock_movements.r2 = rcvMv("rp5", "_", 12, NOW + 30e3);
+  const out = await ia.restockIntake({ db, uid: "u1", data: { pid: "rp5", deviceId: "phone-123456" }, nowMs: NOW + 60e3 });
+  assert.match(out.skipped, /joined/);
+  assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/rp5").budget, { _: 60 });
+  // a third call with nothing new adds nothing
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "rp5", deviceId: "phone-123456" }, nowMs: NOW + 90e3 });
+  assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/rp5").budget, { _: 60 });
+});
+test("RE-RAISE A RECEIVE: already in the shops with an open request is NOT a skip; only what that receive brought; stops only when every place is full", async () => {
+  const db = perfRecvWorld("rr9", { central: 60, received: 48, extra: {
+    refill_requests: { q1: { productId: "rr9", size: "", qty: 10, requestingLocation: "hub2", status: "open", source: "central" } } } });
+  db.state.root.stock["marathon-pe"] = { rr9: cells({ _: 2 }) };
+  const out = await ia.reraiseIntake({ db, pid: "rr9", deviceId: "phone-123456", sinceMs: NOW - 5000, nowMs: NOW, mode: "receive", why: "receive never asked" });
+  assert.equal(out.decided, "ask");
+  assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/rr9").budget, { _: 48 });
+  assert.equal(readAt(db.state.root, "settings/autosolve/reraise/rr9").mode, "receive");
+  let o = await ia.reraiseSweep({ db, nowMs: NOW + 60e3 });
+  assert.equal(o.kept, 1, JSON.stringify(o));   // at a shop + open request: still asked
+  // every place filled → stops by itself
+  db.state.root.stock["marathon-pe"].rr9 = cells({ _: 8 }); db.state.root.stock.concrete = { rr9: cells({ _: 10 }) }; db.state.root.stock.trophy = {}; db.state.root.stock["marathon-pine"] = { rr9: cells({ _: 8 }) };
+  o = await ia.reraiseSweep({ db, nowMs: NOW + 120e3 });
+  assert.match(o.stopped.rr9, /every place is full/);
+  // a NEW-product re-raise keeps today's rules (at a shop → skipped)
+  const db2 = perfRecvWorld("rr8"); db2.state.root.stock["marathon-pe"] = { rr8: cells({ _: 2 }) };
+  assert.match((await ia.reraiseIntake({ db: db2, pid: "rr8", deviceId: "phone-123456", nowMs: NOW })).skipped, /already at/);
 });

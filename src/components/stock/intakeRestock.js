@@ -12,11 +12,16 @@ import { functions } from "../../firebase";
 import { deviceStamp } from "../../device/deviceStamp";
 import { intakeDistributes } from "./intakeKinds";
 
+export const RETRY_MS = 8000;
 export function requestIntakePopup(product) {
   if (!product?.id || !intakeDistributes(product)) return Promise.resolve({ skipped: "not a sneaker or clothing" });
   let deviceId = null;
   try { deviceId = deviceStamp().deviceId || null; } catch { deviceId = null; }
-  return httpsCallable(functions, "intakeAutoSolveRestock", { timeout: 60000 })({ pid: product.id, deviceId })
-    .then((r) => r?.data || {})
+  // S66 (15 Dec 2026): a receive at 14:13 got no pop-up — its one call was
+  // lost while the function was being redeployed. One retry, 8 s later; the
+  // server's own "already waiting" check makes a double call harmless.
+  const call = () => httpsCallable(functions, "intakeAutoSolveRestock", { timeout: 60000 })({ pid: product.id, deviceId }).then((r) => r?.data || {});
+  return call()
+    .catch(() => new Promise((res) => setTimeout(res, RETRY_MS)).then(call))
     .catch((e) => { console.warn("intake pop-up request failed", product.id, e?.message || e); return { error: String(e?.message || e) }; });
 }
