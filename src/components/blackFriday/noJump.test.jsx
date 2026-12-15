@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import "fake-indexeddb/auto";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import BlackFridayScreen, { LIVE_CHECK_MS } from "./BlackFridayScreen";
+import BlackFridayScreen, { LIVE_CHECK_MS, IDLE_MS } from "./BlackFridayScreen";
 import { stableView, freeze, rowShape, barText, settledLabel } from "./stableRows";
 import { totalUnits, totalText, createTotalsStore } from "./stockTotal";
 import { receiveText } from "../newArrivals/newArrivalsView";
@@ -287,14 +287,15 @@ describe("the card: coming back to it", () => {
 
 // THE CARD UPDATES BY ITSELF (Junid, 15 Dec 2026): it used to ask the server only on opening, after a tap, or after a minute away.
 describe("the card left open", () => {
-  async function leftOpen({ scrollY = 0, touch = false, tick = false, slow = false } = {}) {
+  async function leftOpen({ scrollY = 0, touch = false, tick = false, slow = false, touchDuring = 0, box = false } = {}) {
     const on = {};
     globalThis.document = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {}, querySelector: () => null, querySelectorAll: () => [] };
     globalThis.window = { scrollY, scrollTo: () => {}, scrollBy: () => {}, addEventListener: (e, f) => { (on[e] ||= []).push(f); }, removeEventListener: () => {} };
     const ticks = [];
     const si = vi.spyOn(globalThis, "setInterval").mockImplementation((f, ms) => { ticks.push({ f, ms }); return ticks.length; });
     const ci = vi.spyOn(globalThis, "clearInterval").mockImplementation((id) => { if (ticks[id - 1]) ticks[id - 1].off = true; });
-    const api = fakeApi();
+    const api = fakeApi(box ? { boxFind: vi.fn(() => new Promise(() => {})) } : {});
+    if (box) api.st.review = api.st.review.map((x) => ({ ...x, kind: "footwear", category: "Footwear", name: "Nike Sneaker" }));
     let at = 1, hang = false;
     api.head = vi.fn(() => (hang ? new Promise(() => {}) : Promise.resolve({ at: at++, v: 4, pageSize: 25, counts: { newArrivals: 0, review: api.st.review.length, approved: 0, posted: 0 }, first: { newArrivals: [], review: api.st.review, approved: [], posted: [] }, totals: {}, rejected: [], styles: {}, meta: {} })));
     api.pages = vi.fn(async (tab, from) => ({ tab, from, at: at - 1, pages: [] }));
@@ -308,6 +309,16 @@ describe("the card left open", () => {
     if (touch) await act(async () => { (on.pointerdown || []).forEach((f) => f()); });
     const before = api.head.mock.calls.length;
     hang = slow;
+    if (box) await act(async () => { byId(r, "findbox-p01").props.onClick(); });
+    if (touchDuring) {
+      // He touches the screen while the answer is on its way; it lands `touchDuring` ms later.
+      const head = api.head.getMockImplementation();
+      const t0 = Date.now(), now = vi.spyOn(Date, "now").mockReturnValue(t0);
+      api.head.mockImplementation(async () => { on.pointerdown.forEach((f) => f()); now.mockReturnValue(t0 + touchDuring); return head(); });
+      await fire();
+      now.mockRestore(); si.mockRestore(); ci.mockRestore();
+      return { r };
+    }
     await fire();
     if (slow) await fire();
     si.mockRestore(); ci.mockRestore();
@@ -326,6 +337,15 @@ describe("the card left open", () => {
       expect(order(r)[0]).toBe("p00");
       expect(has(r, "new-bar")).toBe(true);
     }
+  });
+  it("touched while the answer was on its way: it waits, until the screen has been still for IDLE_MS", async () => {
+    expect(order((await leftOpen({ touchDuring: 4000 })).r)[0]).toBe("p00");
+    expect(order((await leftOpen({ touchDuring: IDLE_MS + 1 })).r)[0]).toBe("new1");
+  });
+  it("a Find box panel open on a row: nothing moves", async () => {
+    const { r } = await leftOpen({ box: true });
+    expect(has(r, "findbox-panel-p01")).toBe(true);
+    expect(order(r)[0]).toBe("p00");
   });
   it("a slow answer is waited for, never overtaken by the next check", async () => {
     expect((await leftOpen({ slow: true })).asked).toBe(1);
