@@ -7,5 +7,8 @@
 // other category keeps the wizard. Twin of the server's isSneaker /
 // isClothingProduct (intake-autosolve.cjs), pinned by test.
 export const isIntakeSneaker = (p) => !!p && p.category === "Footwear" && p.productType !== "clothing";
-export const isIntakeClothing = (p) => !!p && !isIntakeSneaker(p) && (p.category === "Clothing" || p.productType === "clothing");
+// S66 (Junid, 15 Dec 2026 12:42): EVERY non-sneaker category opens the pop-up —
+// a perfume (category "Perfume", no productType) and an iPhone were skipped and
+// fell back to the old wizard. Any category, including one added later.
+export const isIntakeClothing = (p) => !!p && !isIntakeSneaker(p) && ((typeof p.category === "string" && p.category.trim() !== "") || p.productType === "clothing");
 export const intakeDistributes = (p) => isIntakeSneaker(p) || isIntakeClothing(p);

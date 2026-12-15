@@ -573,7 +573,14 @@ const SIDE_OF = Object.freeze({ "marathon-pe": "concrete", trophy: "marathon-pin
 const LOC_NAME = { hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3", "marathon-pe": "Marathon PE", trophy: "Trophy", concrete: "Concrete", "marathon-pine": "Pine" };
 const locName = (l) => LOC_NAME[l] || l;
 
-const isClothingProduct = (p) => !!p && !isSneaker(p) && (p.category === "Clothing" || p.productType === "clothing");
+// EVERY NON-SNEAKER CATEGORY (Junid, 15 Dec 2026 12:42): a perfume (category
+// "Perfume", no productType — the taxonomy writes none for it) and an iPhone
+// (Accessories, no productType) were skipped as "not a sneaker or clothing",
+// so the Marathon-or-Trophy question never opened. Anything with a category
+// that is not a sneaker is distributed by the pop-up — including a category
+// added to the registry later. Twin: src/components/stock/intakeKinds.js.
+const hasCategory = (p) => typeof p?.category === "string" && p.category.trim() !== "";
+const isClothingProduct = (p) => !!p && !isSneaker(p) && (hasCategory(p) || p.productType === "clothing");
 function clothingPatternKey(product) {
   const bk = brandKeyOf(product?.brand);
   const ck = String(product?.categoryKey || "").trim().toLowerCase().replace(ILLEGAL, "_");
@@ -714,10 +721,20 @@ async function planClothingRecord({ db, pid, product, shop, central: centralRaw,
     s2: { loc: side, title: `Take to ${locName(side)} now`, lines: linesMap(plan[side]) },
   };
   if (!sneaker && leg.lines && leg.lines.length) steps.s3 = { loc: leg.hub, title: `Take to ${locName(leg.hub)} now`, lines: linesMap(leg.lines) };
+  // The chosen shop has no number for this category (Junid 15 Dec: Trophy has
+  // no perfume policy): never fail silently — the pop-up says so plainly.
+  const notice = !sneaker && !Object.keys(shopPolicy).length ? noPolicyNotice({ product, shop, steps }) : null;
   return {
-    shop, side, mode: plan.mode, firstSide: first, steps,
+    shop, side, mode: plan.mode, firstSide: first, steps, ...(notice ? { notice } : {}),
     ...(sneaker ? {} : { hubLeg: { planned: true, hub: leg.hub || null, ...(leg.none ? { none: leg.none } : {}) } }),
   };
+}
+
+const categoryWord = (product) => String(product?.categoryKey || product?.subcategory || product?.category || "this item").replace(/-/g, " ");
+function noPolicyNotice({ product, shop, steps }) {
+  const shopName = locName(shop);
+  const anywhere = stepsHaveLines(steps);
+  return `${shopName} has no ${categoryWord(product)} number set — nothing goes to ${shopName}.` + (anywhere ? "" : " No other place has a number either: it all stays at Central.") + " Junid decides the number.";
 }
 
 async function decideClothing({ db, pid, product, nowMs, central, units, extra = {} }) {
@@ -775,7 +792,7 @@ async function chooseClothingShop({ db, uid, isSuper = false, data, nowMs }) {
     // The answer is history: the system learns it (Junid 22:22 §2b).
     await db.ref(`${ROOT}/answers/${sneaker ? "sneakers" : "clothing"}/${pid}`).set({ shop, by: uid, at: nowMs, patternKey: rec.patternKey || null });
     // Nothing for either shop: the hub choice comes up at once.
-    return { ok: true, shop, side: planned.side };
+    return { ok: true, shop, side: planned.side, ...(planned.notice ? { notice: planned.notice } : {}) };
   } catch (e) {
     await ref.child("answer").remove().catch(() => {});
     throw e;
@@ -1028,6 +1045,116 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
     await db.ref(RESTOCKS).update(upd);
   }
   return { ...(out || {}), round };
+}
+
+// ── RAISE THE POP-UP AGAIN FOR A PRODUCT IT SKIPPED (Junid, 15 Dec 2026 12:42) ──
+// A product whose question was never asked (a perfume before the fix) gets a
+// fresh pop-up on the phone that loaded it, planned from what Central holds
+// NOW. It only asks: stock moves when staff tap. Skipped — nothing raised —
+// when the product already reached a shop, has an open request, has nothing
+// at Central, is already waiting, or is one of the 23 belts raised on 14 Dec.
+// The record is registered under RERAISE so the sweep below keeps it showing
+// until staff answer it (the phone's restock list drops entries after 6 h).
+const RERAISE = `${ROOT}/reraise`;
+const RERAISE_REFRESH_MS = 4 * 3600e3;            // well inside the phone's 6 h window
+const RERAISE_MAX_PER_PHONE = 15;                   // the phone watches its 20 newest restock entries
+const BELTS_REPAIR_BY = "system:s66-belts";
+const reachedShop = async (db, pid) => {
+  for (const loc of SHOP_LOCS) {
+    // eslint-disable-next-line no-await-in-loop
+    const row = await val(db, `stock/${loc}/${pid}`);
+    if (Object.entries(row || {}).some(([k, c]) => k !== "_meta" && num(c?.qty) > 0)) return loc;
+  }
+  return null;
+};
+const openRequestFor = async (db, pid) => {
+  const all = (await db.ref("refill_requests").orderByChild("productId").equalTo(pid).once("value")).val() || {};
+  return Object.keys(all).find((id) => all[id]?.status === "open") || null;
+};
+/** Why this product must NOT be asked again right now, or null. */
+async function reraiseBlock({ db, pid, rec }) {
+  if (rec?.repair?.by === BELTS_REPAIR_BY) return "belt already raised (14 Dec)";
+  const shop = await reachedShop(db, pid);
+  if (shop) return `already at ${locName(shop)}`;
+  const req = await openRequestFor(db, pid);
+  if (req) return "has an open request";
+  const free = freeAtCentral((await val(db, `stock/${CENTRAL}/${pid}`)) || {});
+  if (!(sumOf(free) > 0)) return "nothing at Central";
+  return null;
+}
+// `sinceMs`: when the stock that was never asked about arrived. A record made
+// at or after it means the question WAS asked (answered, closed or undone):
+// never brought back. A record staff left ("leave it") is never brought back.
+async function reraiseIntake({ db, pid, deviceId, sinceMs = 0, uid = "system:s66-reraise", nowMs, why = "never asked" }) {
+  if (!/^[-A-Za-z0-9_]{1,64}$/.test(pid)) return { skipped: "bad id" };
+  if (!(typeof deviceId === "string" && /^[-A-Za-z0-9_]{6,64}$/.test(deviceId))) return { skipped: "loading phone unknown" };
+  const product = await val(db, `products/${pid}`);
+  if (!product || isDeactivated(product) || (!isSneaker(product) && !isClothingProduct(product))) return { skipped: "not distributed by the pop-up" };
+  const existing = await val(db, `${INTAKE}/${pid}`);
+  if (existing && (existing.status === "pending" || existing.status === "ask") && !existing.left) return { skipped: "already waiting" };
+  if (existing?.repair?.by === BELTS_REPAIR_BY) return { skipped: "belt already raised (14 Dec)" };
+  if (existing?.left) return { skipped: "staff left it" };
+  if (existing && !(num(existing.at) < num(sinceMs))) return { skipped: "already asked" };
+  const waitingHere = Object.values((await val(db, RERAISE)) || {}).filter((e) => e?.deviceId === deviceId).length;
+  if (waitingHere >= RERAISE_MAX_PER_PHONE) return { skipped: `that phone already has ${RERAISE_MAX_PER_PHONE} waiting` };
+  const block = await reraiseBlock({ db, pid, rec: existing });
+  if (block) return { skipped: block };
+  let round = 1;
+  await db.ref(`${ROUNDS}/${pid}`).transaction((cur) => { round = Math.max(num(cur), num(existing?.round)) + 1; return round; });
+  if (existing) {
+    await db.ref(`${ARCHIVE}/${pid}/${num(existing.at) || nowMs}`).set(existing);
+    const cleared = await db.ref(`${INTAKE}/${pid}`).transaction((raw) => {
+      const cur = raw === null ? existing : raw;
+      return cur && num(cur.at) === num(existing.at) && cur.status === existing.status ? null : undefined;
+    });
+    if (!cleared.committed) return { skipped: "changed meanwhile" };
+  }
+  const central = (await val(db, `stock/${CENTRAL}/${pid}`)) || {};
+  const view = { ...product, createdBy: { uid: product.createdBy?.uid || null, deviceId, at: nowMs } };
+  const out = await decideIntake({ db, pid, product: view, nowMs, extra: { round, reraise: { at: nowMs, by: uid, why }, ...(isClothingProduct(product) ? { budget: budgetOf(central) } : {}) } });
+  if (!out || out.skipped) return { skipped: out?.skipped || "not decided", round };
+  await db.ref().update({
+    [`${RESTOCKS}/${pid}`]: { at: nowMs, deviceId },
+    [`${RERAISE}/${pid}`]: { at: nowMs, refreshedAt: nowMs, round, deviceId, why },
+  });
+  return { ...out, round };
+}
+/** Every 30 min: keep each re-raised pop-up showing until it is answered; stop
+ *  by itself once staff answer, skip ("leave it") or undo it, once Central has
+ *  none left, or once the product reached a shop or has an open request. */
+async function reraiseSweep({ db, nowMs }) {
+  const list = (await val(db, RERAISE)) || {};
+  const out = { kept: 0, refreshed: 0, stopped: {} };
+  for (const [pid, e] of Object.entries(list)) {
+    // eslint-disable-next-line no-await-in-loop
+    const rec = await val(db, `${INTAKE}/${pid}`);
+    const answered = !rec || num(rec.round) !== num(e?.round) || rec.left || !(rec.status === "ask" || rec.status === "pending") || !!rec.answer || Object.keys(rec.done || {}).length > 0;
+    // eslint-disable-next-line no-await-in-loop
+    const block = answered ? null : await reraiseBlock({ db, pid, rec });
+    if (answered || block) {
+      // An unanswered question with nothing left to share is closed, saying
+      // why — only while it is still unanswered (a tap in between wins).
+      if (!answered && rec.status === "ask") {
+        // eslint-disable-next-line no-await-in-loop
+        await db.ref(`${INTAKE}/${pid}`).transaction((raw) => {
+          const cur = raw === null ? rec : raw;
+          if (!cur || cur.status !== "ask" || cur.answer || cur.left || num(cur.round) !== num(e?.round)) return undefined;
+          return { ...cur, status: "nothing", reason: `Not asked again — ${block}` };
+        });
+      }
+      // eslint-disable-next-line no-await-in-loop
+      await db.ref(`${RERAISE}/${pid}`).remove();
+      out.stopped[pid] = answered ? "answered or closed" : block;
+      continue;
+    }
+    out.kept++;
+    if (nowMs - num(e?.refreshedAt) >= RERAISE_REFRESH_MS) {
+      // eslint-disable-next-line no-await-in-loop
+      await db.ref().update({ [`${RESTOCKS}/${pid}`]: { at: nowMs, deviceId: e.deviceId || null }, [`${RERAISE}/${pid}/refreshedAt`]: nowMs });
+      out.refreshed++;
+    }
+  }
+  return out;
 }
 
 const STEP_IDS = Object.freeze(["s1", "s2", "s3", "s4"]);
@@ -1467,7 +1594,7 @@ module.exports = {
   sizeKeyOf, brandKeyOf, isKidsSneaker, realSizes, isSneaker,
   sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, stepsComplete, raiseShopBatch, finishIntake, hubLegLines, hubOwnWants, planHubLeg, receivedAtCentral, capToBudget, budgetLeft, restockIntake, lessOnHand, runLessOnHand, moveNow, intakeMovementId, MOVE_REASON,
   clothingWantsForTest: (a) => clothingWants(a),
-  oneSizeOfPerSizePolicy, ONE_SIZE_POLICY_LOCS,
+  oneSizeOfPerSizePolicy, ONE_SIZE_POLICY_LOCS, reraiseIntake, reraiseSweep, reraiseBlock, RERAISE, noPolicyNotice,
   decideIntake, confirmIntakeSize, IntakeError, writeHistory, closeIntake, loadSneakerPolicy, chooseClothingShop, chooseSneakerHub, planHubThenHub3, DIVISION_FLOW, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
   buildSneakerPatterns, manualSneakerSolves, qualifies, refreshSneakerPatterns, buildClothingPatterns, refreshClothingPatterns,
 };

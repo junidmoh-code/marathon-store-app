@@ -663,7 +663,7 @@ test("S69 restock of an existing clothing product: same pop-up, round 1, own mov
   noRequests(db);
 });
 test("S69 restock: a fresh save is the trigger's; a waiting record is left alone; a non-intake kind is skipped", async () => {
-  const db = clothingWorld({ products: { f1: tee(), w1: tee({ createdBy: { at: OLD } }), x1: { name: "Perfume", category: "Perfume", createdBy: { at: OLD } } },
+  const db = clothingWorld({ products: { f1: tee(), w1: tee({ createdBy: { at: OLD } }), x1: { name: "No category at all", createdBy: { at: OLD } } },
     stock: { central: { f1: cells({ S: 4 }), w1: cells({ S: 4 }), x1: cells({ _: 3 }) } },
     settings: { autosolve: { intake: { w1: { status: "pending", at: OLD } } } } });
   assert.match((await ia.restockIntake({ db, uid: "u1", data: { pid: "f1" }, nowMs: NOW })).skipped, /trigger/);
@@ -927,4 +927,162 @@ test("TROPHY FIRST does not touch Marathon PE / Concrete: a lone piece still alt
   // a sneaker's Trophy/Pine shop split is not touched either
   const sn = ia.planClothing({ product: tee(), shop: "trophy", side: "marathon-pine", wantsShop: w, wantsSide: w, free: { M: 1 }, first: "b", sneaker: true });
   assert.notEqual(sn.mode, "trophy_first");
+});
+
+// ─── EVERY CATEGORY OPENS THE POP-UP (Junid, 15 Dec 2026 12:42) ─────────────
+// Through the Save trigger's own decision (decideIntake), for every category
+// staff can pick — the taxonomy seed, the categories only the live registry
+// has (14 Dec), and one added later — one-size and sized: the save must open
+// the "Marathon or Trophy?" question. Fails for any category that does not.
+const LIVE_ONLY = {
+  "designer-shoes": { category: "Footwear", subcategory: "Sneakers", productType: "sneaker", sizes: ["8", "9"] },
+  suits: { category: "Clothing", productType: "clothing", sizes: ["M", "L"] },
+  "ladies-tracksuits": { category: "Clothing", subcategory: "Tracksuits & Sets", productType: "clothing", sizes: ["M", "L"] },
+  shirts: { category: "Clothing", productType: "clothing", sizes: ["M", "L"] },
+  iphone: { category: "Accessories", subcategory: "iPhone", sizes: ["_"] },
+  packaging: { category: "Accessories", subcategory: "Bags", productType: "clothing", sizes: ["_"] },
+  "added-later": { category: "Accessories", sizes: ["_"] },
+};
+test("EVERY CATEGORY: a new save at Central opens the Marathon-or-Trophy question (seed + live-only + one added later)", async () => {
+  const { TAXONOMY_SEED, legacyFor, sizesOf } = await import("../../src/utils/productTaxonomy.js");
+  const cases = [];
+  for (const key of Object.keys(TAXONOMY_SEED.cats)) {
+    const legacy = legacyFor(TAXONOMY_SEED, key);
+    if (!legacy) continue;
+    cases.push([key, { ...Object.fromEntries(Object.entries(legacy).filter(([, v]) => v != null)), sizes: sizesOf(TAXONOMY_SEED.cats[key]) }]);
+  }
+  for (const [key, f] of Object.entries(LIVE_ONLY)) cases.push([key, f]);
+  assert.ok(cases.length >= 30);
+  const failed = [];
+  for (const [key, f] of cases) {
+    const sizes = (f.sizes && f.sizes.length ? f.sizes : ["_"]).map(String);
+    const product = { name: `New ${key}`, brand: "Testbrand", categoryKey: key, ...f, sizes, createdBy: { uid: "u1", deviceId: "d1", at: NOW - 1000 } };
+    const pid = `cat_${key.replace(/[^a-z0-9]/g, "_")}`;
+    const db = clothingWorld({ products: { [pid]: product }, stock: { central: { [pid]: cells(Object.fromEntries(sizes.map((s) => [s, 3]))) } } });
+    db.state.root.settings.autosolve.divisionAsk = true;
+    const out = await ia.decideIntake({ db, pid, product, nowMs: NOW });
+    const rec = readAt(db.state.root, `settings/autosolve/intake/${pid}`);
+    if (out?.skipped || rec?.status !== "ask") failed.push(`${key}: ${out?.skipped || rec?.status}`);
+  }
+  assert.deepEqual(failed, []);
+});
+
+// ─── PERFUME (Junid, 15 Dec 2026 12:42) ─────────────────────────────────────
+const perfume = (extra = {}) => ({ name: "Kay Ali eau de parfum", brand: "Kay Ali", category: "Perfume", subcategory: "Perfume", categoryKey: "perfumes", sizes: ["_"], photoUrl: "https://x/p.jpg", createdBy: { uid: "u1", deviceId: "d1", at: NOW - 1000 }, ...extra });
+const perfumeWorld = (pid, qty) => {
+  const db = clothingWorld({ products: { [pid]: perfume() }, stock: { central: { [pid]: cells({ _: qty }) } } });
+  // the live perfumes policy: Marathon PE 8, Hub 2 10; no Trophy number; Concrete never keeps perfume
+  db.state.root.config.refillEngine.categoryPolicy.perfumes = { "marathon-pe": pol(8), hub2: pol(10) };
+  db.state.root.settings.autosolve.divisionAsk = true;
+  return db;
+};
+test("PERFUME: a new perfume asks Marathon or Trophy, with its photo", async () => {
+  const db = perfumeWorld("pf1", 48);
+  await ia.decideIntake({ db, pid: "pf1", product: perfume(), nowMs: NOW });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/pf1");
+  assert.equal(rec.status, "ask"); assert.equal(rec.kind, "clothing"); assert.equal(rec.photo, "https://x/p.jpg");
+});
+test("PERFUME, Marathon chosen: Marathon PE its 8, Concrete nothing (never keeps perfume), Hub 2 its own part 2, the rest stays at Central", async () => {
+  const db = perfumeWorld("pf2", 48);
+  await ia.decideIntake({ db, pid: "pf2", product: perfume(), nowMs: NOW });
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "pf2", shop: "marathon-pe" }, nowMs: NOW + 1000 });
+  let rec = readAt(db.state.root, "settings/autosolve/intake/pf2");
+  assert.equal(rec.notice, undefined);
+  assert.equal(Object.keys(rec.steps.s2.lines || {}).length, 0);
+  let t = NOW + 2000;
+  for (const step of ["s1", "s2", "s3"]) for (const k of Object.keys(rec.steps[step]?.lines || {})) await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "pf2", step, key: k }, nowMs: (t += 1000) });
+  assert.equal(held(db, "marathon-pe", "pf2"), 8); assert.equal(held(db, "concrete", "pf2"), 0);
+  assert.equal(held(db, "hub2", "pf2"), 2); assert.equal(held(db, "central", "pf2"), 38);
+});
+test("PERFUME, Trophy chosen: the choice is kept and the pop-up says plainly that Trophy has no perfume number; Hub 2 takes its own part", async () => {
+  const db = perfumeWorld("pf3", 48);
+  await ia.decideIntake({ db, pid: "pf3", product: perfume(), nowMs: NOW });
+  const out = await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "pf3", shop: "trophy" }, nowMs: NOW + 1000 });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/pf3");
+  assert.equal(rec.answer.shop, "trophy");
+  assert.match(rec.notice, /Trophy has no perfumes number set/); assert.equal(out.notice, rec.notice);
+  assert.equal(Object.keys(rec.steps.s1.lines || {}).length, 0);
+  assert.equal(rec.status, "pending"); assert.equal(rec.steps.s3.loc, "hub2"); assert.equal(rec.steps.s3.lines._.qty, 10);
+});
+test("PERFUME, Trophy chosen and no place has a number: status 'nothing' WITH the notice, never silent", async () => {
+  const db = perfumeWorld("pf4", 5);
+  db.state.root.config.refillEngine.categoryPolicy.perfumes = { hub1: pol(1) };   // a category with no shop or Hub 2 number
+  await ia.decideIntake({ db, pid: "pf4", product: perfume(), nowMs: NOW });
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "pf4", shop: "trophy" }, nowMs: NOW + 1000 });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/pf4");
+  assert.equal(rec.status, "nothing", JSON.stringify(rec.steps)); assert.match(rec.notice, /it all stays at Central/);
+  assert.equal(held(db, "central", "pf4"), 5);
+});
+
+// ─── RAISED AGAIN, AND KEPT SHOWING UNTIL ANSWERED ───────────────────────────
+const oldPerfume = () => perfume({ createdBy: { uid: "u1", deviceId: "d1", at: OLD } });
+const reraiseWorld = (pid, qty, extra = {}) => {
+  const db = perfumeWorld(pid, qty);
+  db.state.root.products[pid] = oldPerfume();
+  Object.assign(db.state.root, extra);
+  return db;
+};
+test("RE-RAISE: a skipped perfume gets the question again on the loading phone, from what Central holds NOW; registered for the sweep", async () => {
+  const db = reraiseWorld("rr1", 30);
+  const out = await ia.reraiseIntake({ db, pid: "rr1", deviceId: "dev-abc123", nowMs: NOW });
+  assert.equal(out.decided, "ask");
+  const rec = readAt(db.state.root, "settings/autosolve/intake/rr1");
+  assert.equal(rec.status, "ask"); assert.equal(rec.by.deviceId, "dev-abc123"); assert.deepEqual(rec.budget, { _: 30 }); assert.ok(rec.reraise);
+  assert.deepEqual(readAt(db.state.root, "settings/autosolve/intakeRestocks/rr1"), { at: NOW, deviceId: "dev-abc123" });
+  assert.equal(readAt(db.state.root, "settings/autosolve/reraise/rr1").round, rec.round);
+  assert.equal(held(db, "central", "rr1"), 30);   // it only asks
+  // never twice at once
+  assert.match((await ia.reraiseIntake({ db, pid: "rr1", deviceId: "dev-abc123", nowMs: NOW + 1 })).skipped, /already waiting/);
+});
+test("RE-RAISE is refused: phone unknown, already at a shop, an open request, nothing at Central, a belt raised on 14 Dec", async () => {
+  assert.match((await ia.reraiseIntake({ db: reraiseWorld("rr2", 5), pid: "rr2", deviceId: null, nowMs: NOW })).skipped, /phone unknown/);
+  const atShop = reraiseWorld("rr3", 5); atShop.state.root.stock["marathon-pe"] = { rr3: cells({ _: 2 }) };
+  assert.match((await ia.reraiseIntake({ db: atShop, pid: "rr3", deviceId: "dev-abc123", nowMs: NOW })).skipped, /already at Marathon PE/);
+  const req = reraiseWorld("rr4", 5, { refill_requests: { q1: { productId: "rr4", status: "open", requestingLocation: "hub2", size: "_", qty: 3 } } });
+  assert.match((await ia.reraiseIntake({ db: req, pid: "rr4", deviceId: "dev-abc123", nowMs: NOW })).skipped, /open request/);
+  assert.match((await ia.reraiseIntake({ db: reraiseWorld("rr5", 0), pid: "rr5", deviceId: "dev-abc123", nowMs: NOW })).skipped, /nothing at Central/);
+  const belt = reraiseWorld("rr6", 5); (belt.state.root.settings.autosolve.intake ||= {}).rr6 = { status: "done", kind: "clothing", at: NOW - 9e6, repair: { by: "system:s66-belts" } };
+  assert.match((await ia.reraiseIntake({ db: belt, pid: "rr6", deviceId: "dev-abc123", nowMs: NOW })).skipped, /belt/);
+});
+test("SWEEP: refreshes an unanswered question every 5 h; stops once answered, skipped, or Central is empty (closing the question with the reason)", async () => {
+  const db = reraiseWorld("rs1", 30);
+  await ia.reraiseIntake({ db, pid: "rs1", deviceId: "dev-abc123", nowMs: NOW });
+  let o = await ia.reraiseSweep({ db, nowMs: NOW + 3600e3 });
+  assert.deepEqual([o.kept, o.refreshed], [1, 0]);
+  o = await ia.reraiseSweep({ db, nowMs: NOW + 4.5 * 3600e3 });
+  assert.deepEqual([o.kept, o.refreshed], [1, 1]);
+  assert.equal(readAt(db.state.root, "settings/autosolve/intakeRestocks/rs1").at, NOW + 4.5 * 3600e3);
+  // answered → stops
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "rs1", shop: "marathon-pe" }, nowMs: NOW + 6 * 3600e3 });
+  o = await ia.reraiseSweep({ db, nowMs: NOW + 7 * 3600e3 });
+  assert.equal(o.stopped.rs1, "answered or closed"); assert.equal(readAt(db.state.root, "settings/autosolve/reraise/rs1") ?? null, null);
+  // skipped ("leave it") → stops
+  const db2 = reraiseWorld("rs2", 30);
+  await ia.reraiseIntake({ db: db2, pid: "rs2", deviceId: "dev-abc123", nowMs: NOW });
+  db2.state.root.settings.autosolve.intake.rs2.left = { at: NOW + 1 };
+  assert.equal((await ia.reraiseSweep({ db: db2, nowMs: NOW + 60e3 })).stopped.rs2, "answered or closed");
+  // Central emptied by a sale → stops and closes the question, saying why
+  const db3 = reraiseWorld("rs3", 30);
+  await ia.reraiseIntake({ db: db3, pid: "rs3", deviceId: "dev-abc123", nowMs: NOW });
+  db3.state.root.stock.central.rs3 = cells({ _: 0 });
+  assert.equal((await ia.reraiseSweep({ db: db3, nowMs: NOW + 60e3 })).stopped.rs3, "nothing at Central");
+  const r3 = readAt(db3.state.root, "settings/autosolve/intake/rs3");
+  assert.equal(r3.status, "nothing"); assert.match(r3.reason, /nothing at Central/);
+});
+test("RE-RAISE never brings back a question staff answered, closed or left", async () => {
+  const answered = reraiseWorld("ra1", 5); (answered.state.root.settings.autosolve.intake ||= {}).ra1 = { status: "nothing", kind: "clothing", at: NOW - 1000, answer: { shop: "trophy" }, noticeAck: { at: NOW } };
+  assert.match((await ia.reraiseIntake({ db: answered, pid: "ra1", deviceId: "dev-abc123", sinceMs: NOW - 5000, nowMs: NOW })).skipped, /already asked/);
+  const left = reraiseWorld("ra2", 5); (left.state.root.settings.autosolve.intake ||= {}).ra2 = { status: "pending", kind: "clothing", at: NOW - 9e6, left: { at: NOW - 8e6 } };
+  assert.match((await ia.reraiseIntake({ db: left, pid: "ra2", deviceId: "dev-abc123", sinceMs: NOW - 1000, nowMs: NOW })).skipped, /left it/);
+  // an older record from BEFORE the stock arrived does not block it
+  const older = reraiseWorld("ra3", 5); (older.state.root.settings.autosolve.intake ||= {}).ra3 = { status: "done", kind: "clothing", at: NOW - 9e6 };
+  assert.equal((await ia.reraiseIntake({ db: older, pid: "ra3", deviceId: "dev-abc123", sinceMs: NOW - 1000, nowMs: NOW })).decided, "ask");
+});
+test("SWEEP: a staff answer between the sweep's read and its close is never overwritten", async () => {
+  const db = reraiseWorld("rc1", 30);
+  await ia.reraiseIntake({ db, pid: "rc1", deviceId: "dev-abc123", nowMs: NOW });
+  db.state.root.stock.central.rc1 = cells({ _: 0 });
+  db.state.root.settings.autosolve.intake.rc1.answer = { shop: "marathon-pe", at: NOW + 1 };   // answered meanwhile
+  await ia.reraiseSweep({ db, nowMs: NOW + 60e3 });
+  assert.equal(readAt(db.state.root, "settings/autosolve/intake/rc1").status, "ask");
 });
