@@ -46,6 +46,7 @@ import { centralId, isCentral, storeIds, solveHubFor, solveHubsOfSection } from 
 import { engineConfigView } from "./policyTemplate";
 import { effectiveCategoryKey } from "../../utils/productTaxonomy.js";
 import { solveBlocks, allocationOrder, planSectionSolve, mergeSolveUpdates, undoablePaths } from "./solveSections";
+import { trophyFirstSize, TROPHY_FIRST_SHOP, TROPHY_FIRST_SIDE } from "./trophyFirst";
 import { HIDDEN_ROOT, HIDE_REASONS, hideEntry, bulkHideUpdate } from "./hiddenProductsCore";
 import { undoCellTxn, solveUndoBlockers } from "./solveUndo";
 // FIRST BATCH DIRECT TO SHOP (owner spec 2026-09-17) — see firstBatchCore.js.
@@ -1033,19 +1034,33 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
   // the write) puts every store on the old seed-only path.
   const planFor = (card, ticks, openByLoc = openLocks[card.pid], { firstBatchOk = true } = {}) => {
     const reserved = cfg ? centralReservedBySize({ openByLoc: openByLoc || {}, routes: cfg.routes }) : {};
+    const run = runAt(card, ticks);
+    const free = (sz) => centralFreeFor({ qtyAt: (x) => qtyAt(CENTRAL, card.pid, x), reserved, size: sz });
+    // TROPHY FIRST, THEN PINE (Junid, 15 Dec 2026 11:52 — trophyFirst.js, the
+    // intake pop-up's own function): when Trophy was chosen for the product
+    // (it carries a cell for it — Trophy's own Solve only seeds, 5 Dec), a
+    // Pine Solve takes only Pine's turn of each size; Trophy's share (its
+    // policy less what it holds) stays at Central for Trophy. Pine's lines
+    // only — every other store plans exactly as before. Not sneakers/slides.
+    const trophyFirst = (ticks || []).includes(TROPHY_FIRST_SIDE) && !isSneakerOrSlide(byId.get(card.pid)) && !!allStock?.[TROPHY_FIRST_SHOP]?.[card.pid];
+    const tRun = trophyFirst ? (runFor(card.pid)?.[TROPHY_FIRST_SHOP] || {}) : {};
+    const pRun = run?.[TROPHY_FIRST_SIDE] || {};
+    const want = (r, loc, sz) => Math.max((Number(r[String(sz).toUpperCase()]) || 0) - qtyAt(loc, card.pid, sz), 0);
+    const pineCap = (sz, avail) => trophyFirstSize(avail, want(tRun, TROPHY_FIRST_SHOP, sz), want(pRun, TROPHY_FIRST_SIDE, sz)).pine;
     return planSectionSolve({
       stores: ticks,
-      run: runAt(card, ticks),
+      run,
       maxUnitsPerIntent: cfg?.maxUnitsPerIntent,
-      centralFree: (sz) => centralFreeFor({ qtyAt: (x) => qtyAt(CENTRAL, card.pid, x), reserved, size: sz }),
+      centralFree: free,
       storeInfo: (store) => {
         const cf = cfAt(card, store);
         const hub = cf ? null : hubOf(card, store);
         const sizes = qualifyingSizes(card, store);
         const eligible = firstBatchOk && eligibleAt(card, store, openByLoc);
-        if (cf) return { hub: null, sizes, eligible, centralFed: true };
+        const capFree = trophyFirst && store === TROPHY_FIRST_SIDE ? pineCap : undefined;
+        if (cf) return { hub: null, sizes, eligible, centralFed: true, capFree };
         return {
-          hub, sizes, eligible,
+          hub, sizes, eligible, capFree,
           // LOCATION HISTORY informs the split (firstBatchCore.
           // firstBatchSizeHints): a size the shop's own history says does not
           // belong there stays at its hub first — the normal route serves it.

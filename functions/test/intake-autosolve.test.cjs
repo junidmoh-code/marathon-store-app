@@ -856,3 +856,75 @@ test("one-size reading: never a per-size MAP, never Pine/Concrete, never a locat
   const perfume = { ...p, categoryKey: "perfumes", category: "Accessories", subcategory: "Perfumes" };
   assert.equal(ia.oneSizeOfPerSizePolicy({ engine, ctx: { config: { categoryPolicy: { perfumes: { perSize: true, concrete: pol(4) } } }, products: { b: perfume }, stock: {} }, loc: "concrete", pid: "b", product: perfume }), null);
 });
+
+// ─── TROPHY FIRST, THEN PINE, ONE PIECE AT A TIME (Junid, 15 Dec 2026 11:52) ──
+// t-shirts policy in clothingWorld: Trophy 2, Pine 2, Hub 2 3 per size (Hub 2's own part 3 − 2 = 1).
+const casa = (sizes) => tee({ name: "Golf T-shirts Casablanca green", brand: "Casablanca", sizes });
+const cell = (db, loc, pid, k) => Math.max(Number(readAt(db.state.root, `stock/${loc}/${pid}/${k}/qty`)) || 0, 0);
+const casaWorld = (pid, central) => {
+  const db = clothingWorld({ products: { [pid]: casa(Object.keys(central)) }, stock: { central: { [pid]: cells(central) } } });
+  db.state.root.settings.autosolve.patterns.clothing["casablanca__t-shirts"] = { shop: "trophy", n: 20, of: 20 };
+  return db;
+};
+const sizesAt = (db, loc, pid, keys) => Object.fromEntries(keys.map((k) => [k, cell(db, loc, pid, k)]));
+test("TROPHY FIRST: 1, 2, 3, 4 and 10 pieces of a size → T1 P0 · T1 P1 · T2 P1 · T2 P2 · T2 P2; Hub 2 its own 1 only from what is left", async () => {
+  const keys = ["S", "M", "L", "XL", "XXL"];
+  const db = casaWorld("tf1", { S: 1, M: 2, L: 3, XL: 4, XXL: 10 });
+  const { rec } = await runClothing(db, "tf1", casa(keys));
+  assert.equal(rec.shop, "trophy"); assert.equal(rec.mode, "trophy_first");
+  assert.deepEqual(sizesAt(db, "trophy", "tf1", keys), { S: 1, M: 1, L: 2, XL: 2, XXL: 2 });
+  assert.deepEqual(sizesAt(db, "marathon-pine", "tf1", keys), { S: 0, M: 1, L: 1, XL: 2, XXL: 2 });
+  assert.deepEqual(sizesAt(db, "hub2", "tf1", keys), { S: 0, M: 0, L: 0, XL: 0, XXL: 1 });
+  assert.deepEqual(sizesAt(db, "central", "tf1", keys), { S: 0, M: 0, L: 0, XL: 0, XXL: 5 });
+  noRequests(db);
+});
+test("TROPHY FIRST: only 1 XL and 1 XXL → both to Trophy; Pine and Hub 2 nothing", async () => {
+  const db = casaWorld("tf2", { XL: 1, XXL: 1 });
+  await runClothing(db, "tf2", casa(["XL", "XXL"]));
+  assert.deepEqual(sizesAt(db, "trophy", "tf2", ["XL", "XXL"]), { XL: 1, XXL: 1 });
+  assert.equal(held(db, "marathon-pine", "tf2"), 0); assert.equal(held(db, "hub2", "tf2"), 0); assert.equal(held(db, "central", "tf2"), 0);
+});
+test("TROPHY FIRST: uneven sizes (the Casablanca run: M 6, L 6, XL 2, XXL 1) → Trophy M2 L2 XL1 XXL1, Pine M2 L2 XL1, Hub 2 M1 L1, Central M1 L1", async () => {
+  const keys = ["M", "L", "XL", "XXL"];
+  const db = casaWorld("tf3", { M: 6, L: 6, XL: 2, XXL: 1 });
+  await runClothing(db, "tf3", casa(keys));
+  assert.deepEqual(sizesAt(db, "trophy", "tf3", keys), { M: 2, L: 2, XL: 1, XXL: 1 });
+  assert.deepEqual(sizesAt(db, "marathon-pine", "tf3", keys), { M: 2, L: 2, XL: 1, XXL: 0 });
+  assert.deepEqual(sizesAt(db, "hub2", "tf3", keys), { M: 1, L: 1, XL: 0, XXL: 0 });
+  assert.deepEqual(sizesAt(db, "central", "tf3", keys), { M: 1, L: 1, XL: 0, XXL: 0 });
+});
+test("TROPHY FIRST: Pine tapped before Trophy is refused; Trophy's piece is never Pine's", async () => {
+  const db = casaWorld("tf4", { XL: 2, XXL: 1 });
+  await ia.decideIntake({ db, pid: "tf4", product: casa(["XL", "XXL"]), nowMs: NOW });
+  await assert.rejects(ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "tf4", step: "s2", key: "XL" }, nowMs: NOW + 1000 }), /Trophy first/);
+  assert.equal(held(db, "marathon-pine", "tf4"), 0); assert.equal(held(db, "central", "tf4"), 3);
+});
+test("TROPHY FIRST: a pop-up already open at deploy (old even split gave the lone XXL to Pine) — Pine's tap moves nothing of it; it stays at Central for Trophy", async () => {
+  const keys = ["XL", "XXL"];
+  const db = casaWorld("tf5", { XL: 2, XXL: 1 });
+  (db.state.root.settings.autosolve.intake ||= {}).tf5 = { pid: "tf5", kind: "clothing", status: "pending", shop: "trophy", side: "marathon-pine", mode: "even", at: NOW, round: 1,
+    by: { uid: "u1", deviceId: "d1" },
+    steps: { s1: { loc: "trophy", title: "Take to Trophy now", lines: { XL: { size: "XL", qty: 1, want: 2 } } },
+      s2: { loc: "marathon-pine", title: "Take to Pine now", lines: { XL: { size: "XL", qty: 1, want: 2 }, XXL: { size: "XXL", qty: 1, want: 2 } } } } };
+  let t = NOW;
+  await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "tf5", step: "s1", key: "XL" }, nowMs: (t += 1000) });
+  await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "tf5", step: "s2", key: "XL" }, nowMs: (t += 1000) });
+  const r = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "tf5", step: "s2", key: "XXL" }, nowMs: (t += 1000) });
+  assert.equal(r.qty, 0); assert.equal(r.none, "kept for Trophy (Trophy first)");
+  assert.deepEqual(sizesAt(db, "trophy", "tf5", keys), { XL: 1, XXL: 0 });
+  assert.deepEqual(sizesAt(db, "marathon-pine", "tf5", keys), { XL: 1, XXL: 0 });
+  assert.equal(cell(db, "central", "tf5", "XXL"), 1);
+});
+test("TROPHY FIRST does not touch Marathon PE / Concrete: a lone piece still alternates there (old behaviour, unchanged)", () => {
+  const w = { M: { size: "M", want: 2 } };
+  const a = ia.planClothing({ product: tee(), shop: "marathon-pe", side: "concrete", wantsShop: w, wantsSide: w, free: { M: 1 }, first: "a" });
+  const b = ia.planClothing({ product: tee(), shop: "marathon-pe", side: "concrete", wantsShop: w, wantsSide: w, free: { M: 1 }, first: "b" });
+  assert.deepEqual([a["marathon-pe"].length, a.concrete.length, a.mode], [1, 0, "whole"]);
+  assert.deepEqual([b["marathon-pe"].length, b.concrete.length, b.mode], [0, 1, "whole"]);
+  const even = ia.planClothing({ product: tee(), shop: "marathon-pe", side: "concrete", wantsShop: { M: { size: "M", want: 2 }, L: { size: "L", want: 2 } }, wantsSide: { M: { size: "M", want: 2 }, L: { size: "L", want: 2 } }, free: { M: 3, L: 3 }, first: "b" });
+  assert.equal(even.mode, "even");
+  assert.deepEqual([even["marathon-pe"].map((l) => l.qty), even.concrete.map((l) => l.qty)], [[1, 2], [2, 1]]);
+  // a sneaker's Trophy/Pine shop split is not touched either
+  const sn = ia.planClothing({ product: tee(), shop: "trophy", side: "marathon-pine", wantsShop: w, wantsSide: w, free: { M: 1 }, first: "b", sneaker: true });
+  assert.notEqual(sn.mode, "trophy_first");
+});

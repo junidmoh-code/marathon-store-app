@@ -453,6 +453,7 @@ function intakeComplete(rec) {
 // the chosen shop's policy for that size, never below 0. The engine targets
 // themselves are untouched. `shopPolicy` = { key: { want } } (the shop's
 // policy, before anything it already holds is taken off).
+const { trophyFirstSize, TROPHY_FIRST_SHOP, TROPHY_FIRST_SIDE } = require("./trophy-first.cjs");
 const HUB2_OWN = "hub2";
 function hubOwnWants(wants, shopPolicy) {
   const out = {};
@@ -652,9 +653,21 @@ function oneSizeOfPerSizePolicy({ engine, ctx, loc, pid, product }) {
   return Number.isFinite(target) && target > 0 ? { target, source: "category_policy_one_size" } : null;
 }
 
-function planClothing({ product, shop, side, wantsShop, wantsSide, free, first }) {
+function planClothing({ product, shop, side, wantsShop, wantsSide, free, first, sneaker = false }) {
   const keys = [...new Set([...Object.keys(wantsShop), ...Object.keys(wantsSide)])];
   const lines = keys.map((key) => ({ size: (wantsShop[key] || wantsSide[key]).size, key, avail: num(free?.[key]), wantA: num(wantsShop[key]?.want), wantB: num(wantsSide[key]?.want) }));
+  // Trophy chosen (clothing): Trophy first, then Pine, one piece at a time,
+  // size by size (Junid 15 Dec 11:52) — replaces the even split and the
+  // alternating lone piece for this pair. Marathon PE / Concrete unchanged.
+  if (!sneaker && shop === TROPHY_FIRST_SHOP && side === TROPHY_FIRST_SIDE) {
+    const a = [], b = [];
+    for (const l of [...lines].sort((x, y) => sizeRank(x.size) - sizeRank(y.size))) {
+      const sh = trophyFirstSize(l.avail, l.wantA, l.wantB);
+      if (sh.trophy > 0 && l.wantA > 0) a.push({ size: l.size, key: l.key, qty: sh.trophy, want: l.wantA });
+      if (sh.pine > 0 && l.wantB > 0) b.push({ size: l.size, key: l.key, qty: sh.pine, want: l.wantB });
+    }
+    return { [shop]: a, [side]: b, mode: "trophy_first" };
+  }
   const sp = splitTwo(lines, first, { wholeWhenOneCovers: true });
   return { [shop]: sp.a, [side]: sp.b, mode: sp.mode };
 }
@@ -688,7 +701,7 @@ async function planClothingRecord({ db, pid, product, shop, central: centralRaw,
   const altKey = sneaker ? `${ALTERNATE}/sneakerShops/${brandKeyOf(product?.brand) || "_none"}` : `${ALTERNATE}/clothing/${clothingPatternKey(product) || "_none"}`;
   let first = "a";
   await db.ref(altKey).transaction((cur) => { first = cur === "b" ? "b" : "a"; return first === "a" ? "b" : "a"; });
-  const plan = planClothing({ product, shop, side, wantsShop, wantsSide, free: freeAtCentral(central), first });
+  const plan = planClothing({ product, shop, side, wantsShop, wantsSide, free: freeAtCentral(central), first, sneaker });
   // Step 3 (S68): Hub 2 takes what is left after steps 1 and 2, on the spot.
   const plannedOut = {};
   for (const l of [...plan[shop], ...plan[side]]) plannedOut[l.key] = (plannedOut[l.key] || 0) + num(l.qty);
@@ -1085,7 +1098,7 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
   let updates, qty = 0, movementId = null, none = null;
   try {
     const central = await val(db, `stock/${CENTRAL}/${pid}`);
-    let want = 0;
+    let want = 0, pineCap = Infinity;
     // A shop step (clothing, or a division-flow sneaker's shop) is judged on
     // the engine's own target there; a sneaker hub step on its policy run.
     if (clothing || SHOP_LOCS.includes(loc)) {
@@ -1098,6 +1111,22 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
       const hubStep = clothing && rec.kind === "clothing" && loc === HUB2_OWN && CLOTHING_SHOPS.includes(rec.shop);
       const shopPolicy = hubStep ? clothingWants({ engine, config, network, product, pid, loc: rec.shop, centralRow: central || {}, targetRow: await val(db, `stock_targets/${rec.shop}/${pid}`) }) : null;
       want = num((hubStep ? hubOwnWants(wants, shopPolicy) : wants)[key]?.want);
+      // PINE'S NUMBER COMES FROM THE SAME SHARED COUNT (Junid 15 Dec 11:52): on
+      // a Trophy record Pine's tap is judged again, Trophy first — the pool is
+      // what Trophy took of this size on this record plus what is still free
+      // here, and Pine gets only its turn of it. A pop-up planned before the
+      // rule (even split, a lone piece to Pine) is held to it the same way;
+      // Trophy's share never moves to Pine, whether Trophy's step moved it,
+      // was skipped or held its policy already — it stays at Central.
+      if (clothing && rec.kind === "clothing" && rec.shop === TROPHY_FIRST_SHOP && loc === TROPHY_FIRST_SIDE) {
+        const tWants = clothingWants({ engine, config, network, product, pid, loc: TROPHY_FIRST_SHOP, centralRow: central || {}, targetRow: await val(db, `stock_targets/${TROPHY_FIRST_SHOP}/${pid}`) });
+        const tDone = rec.done?.[TROPHY_FIRST_SHOP]?.[key];
+        const tTook = Math.max(num(tDone?.qty), tDone?.claiming ? num(tDone?.plan?.qty) : 0);
+        const tHeldBefore = Math.max(num(await val(db, `stock/${TROPHY_FIRST_SHOP}/${pid}/${key}/qty`)), 0) - tTook;
+        const pHeld = Math.max(num(await val(db, `stock/${loc}/${pid}/${key}/qty`)), 0);
+        const pool = tTook + Math.min(num(freeAtCentral(central)[key]), budgetLeft(rec, key, loc));
+        pineCap = trophyFirstSize(pool, Math.max(num(tWants[key]?.want) - Math.max(tHeldBefore, 0), 0), Math.max(want - pHeld, 0)).pine;
+      }
     } else {
       const kids = isKidsSneaker(product);
       const pol = sneakerPolicies({ product, hub: rec.hub, kids, ...(await loadSneakerPolicy(db, kids)) });
@@ -1116,7 +1145,7 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
     // with the qty planned for it.
     const centralCell = central?.[key];
     const halfApplied = !landed && priorPlan && num(priorPlan.qty) > 0 && !!centralCell && (centralCell.relMv === mvId || centralCell.lastRelMv === mvId);
-    qty = landed ? num(landed.qty) : halfApplied ? num(priorPlan.qty) : Math.max(Math.min(num(line.qty), want - onHand, free), 0);
+    qty = landed ? num(landed.qty) : halfApplied ? num(priorPlan.qty) : Math.max(Math.min(num(line.qty), want - onHand, free, pineCap), 0);
     const nowIso = new Date(nowMs).toISOString();
     updates = {};
     if (qty > 0 && !landed) await claimRef.update({ plan: { qty } });
@@ -1124,7 +1153,7 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
       const res = await moveNow(db, { pid, size: line.size, key, qty, loc, uid, nowIso, round: rec.round });
       if (res.ok) { movementId = res.movementId; qty = res.qty; } else { none = res.reason === "insufficient_stock" ? "nothing free at Central" : `not moved (${res.reason})`; qty = 0; }
     } else {
-      none = free <= 0 ? "nothing free at Central" : "already holds its policy";
+      none = free <= 0 ? "nothing free at Central" : pineCap <= 0 && want - onHand > 0 ? "kept for Trophy (Trophy first)" : "already holds its policy";
     }
     if (qty > 0 && !clothing && loc === HUB3) {
       // Hub 3's seat, as the Missing Sneakers Solve's division leg writes it
