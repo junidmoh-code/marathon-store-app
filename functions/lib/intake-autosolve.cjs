@@ -267,6 +267,24 @@ async function receivedAtCentral({ db, pid, sinceMs, nowMs }) {
   }
   return out;
 }
+/** Like receivedAtCentral, but skips receipt movements already counted and
+ *  returns the ids it counted — the watermark a record keeps, so a retried
+ *  call never counts a receipt twice and a real second receive seconds later
+ *  is never missed (architect review, 15 Dec). */
+async function receiptsAtCentral({ db, pid, sinceMs, nowMs, counted = [] }) {
+  const a = new Date(Math.max(num(sinceMs), nowMs - RECEIPT_WINDOW_MS)).toISOString(), b = new Date(nowMs + RECEIPT_CLOCK_SLACK_MS).toISOString();
+  const skip = new Set(Array.isArray(counted) ? counted : Object.keys(counted || {}));
+  const snap = await db.ref("stock_movements").orderByChild("ts").startAt(a).endAt(b).once("value");
+  const by = {}, ids = [];
+  for (const [id, m] of Object.entries(snap.val() || {})) {
+    if (skip.has(id) || !m || m.productId !== pid || m.to !== CENTRAL || !RECEIPT_TYPES.includes(m.type) || m.from) continue;
+    if (!(String(m.ts) >= a && String(m.ts) <= b)) continue;
+    const q = Math.floor(num(m.qty));
+    if (q > 0) { by[sizeKeyOf(m.size)] = (by[sizeKeyOf(m.size)] || 0) + q; ids.push(id); }
+  }
+  return { by, ids };
+}
+const countedOf = (rec) => (Array.isArray(rec?.budgetIds) ? rec.budgetIds : []);
 /** Central's row with each size capped at the intake's budget (no budget → unchanged). */
 function capToBudget(centralRow, budget) {
   if (!isObj(budget)) return centralRow || {};
@@ -1062,15 +1080,16 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
     // joins the same question (one pop-up, never two for the same stock).
     // Once answered, the next receive asks afresh for what arrived after it.
     if (existing.status === "ask" && existing.kind === "clothing" && existing.budget) {
-      const through = num(existing.budgetThrough) || num(existing.at);
-      const more = await receivedAtCentral({ db, pid, sinceMs: through + 1, nowMs });
-      if (more && sumOf(more) > 0) {
+      const counted = countedOf(existing);
+      const got = await receiptsAtCentral({ db, pid, sinceMs: num(existing.at) - RECEIPT_CLOCK_SLACK_MS, nowMs, counted });
+      const more = got.by;
+      if (got.ids.length && sumOf(more) > 0) {
         const r = await db.ref(`${INTAKE}/${pid}`).transaction((raw) => {
           const cur = raw === null ? existing : raw;
-          if (!cur || cur.status !== "ask" || num(cur.at) !== num(existing.at) || (num(cur.budgetThrough) || num(cur.at)) !== through) return undefined;
+          if (!cur || cur.status !== "ask" || num(cur.at) !== num(existing.at) || countedOf(cur).length !== counted.length) return undefined;
           const b = { ...(cur.budget || {}) };
           for (const [k, q] of Object.entries(more)) b[k] = num(b[k]) + num(q);
-          return { ...cur, budget: b, budgetThrough: nowMs + RECEIPT_CLOCK_SLACK_MS, units: sumOf(b) };
+          return { ...cur, budget: b, budgetIds: [...counted, ...got.ids], units: sumOf(b) };
         });
         if (r.committed) return { skipped: "already waiting — the new receipt joined it", status: "ask", added: more };
       }
@@ -1101,13 +1120,18 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
   // receipt after that (even while it was still open) is new. A "nothing"
   // record that found no receipt budgeted nothing, so it sets no bound — a
   // receipt that landed just after it is still found (the 2-hour cap bounds it).
-  // A record's receipts are counted up to its budgetThrough (now + the clock
-  // slack the window reads); the next window starts strictly after it, so a
-  // retried call or a quick second receive never counts a receipt twice.
-  const since = !existing || (existing.status === "nothing" && !(num(existing.units) > 0)) ? 0 : (num(existing.budgetThrough) || num(existing.at)) + 1;
-  const budget = isClothingProduct(product) ? await receivedAtCentral({ db, pid, sinceMs: since, nowMs }) : null;
+  // A record remembers the receipt movements it counted (budgetIds); the next
+  // window starts a clock-slack before that record and skips those ids — a
+  // retried call never counts a receipt twice, a real second receive seconds
+  // later is never missed.
+  // Receipts the previous record counted (its movement ids) are never counted
+  // again; an older record without ids bounds the window by its time.
+  const prevIds = countedOf(existing);
+  const since = !existing || (existing.status === "nothing" && !(num(existing.units) > 0)) ? 0 : prevIds.length ? num(existing.at) - RECEIPT_CLOCK_SLACK_MS : num(existing.at);
+  const got = isClothingProduct(product) ? await receiptsAtCentral({ db, pid, sinceMs: since, nowMs, counted: prevIds }) : null;
+  const budget = got ? got.by : null;
   // round + restock ride IN the record's create, so no tap can see it without them.
-  const out = await decideIntake({ db, pid, product: view, nowMs, extra: { round, restock: { at: nowMs, by: uid, round }, ...(budget ? { budget, budgetThrough: nowMs + RECEIPT_CLOCK_SLACK_MS } : {}) } });
+  const out = await decideIntake({ db, pid, product: view, nowMs, extra: { round, restock: { at: nowMs, by: uid, round }, ...(budget ? { budget, budgetIds: got.ids } : {}) } });
   // The pop-up watches only the newest records by product id; an older
   // product's restock is listed here (pruned after 6 hours) so it shows too.
   if (out && !out.skipped) {

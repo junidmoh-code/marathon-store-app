@@ -1249,3 +1249,13 @@ test("RECEIVE after staff chose the shop: followed up — asked about once that 
   assert.equal(rec.status, "ask"); assert.deepEqual(rec.budget, { _: 6 }); assert.equal(rec.by.deviceId, "phone-123456");
   assert.equal(readAt(db.state.root, "settings/autosolve/intakeFollowUp/rf1") ?? null, null);
 });
+test("RECEIVE: a genuine second receive 30 s after the first is counted (movement-id watermark, not time)", async () => {
+  const db = perfRecvWorld("rd2", { central: 60, received: 48 });
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "rd2", deviceId: "phone-123456" }, nowMs: NOW });
+  db.state.root.stock_movements.r2 = rcvMv("rd2", "_", 12, NOW + 30e3);
+  const r = await ia.restockIntake({ db, uid: "u1", data: { pid: "rd2", deviceId: "phone-123456" }, nowMs: NOW + 31e3 });
+  assert.match(r.skipped, /joined/);
+  assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/rd2").budget, { _: 60 });
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "rd2", deviceId: "phone-123456" }, nowMs: NOW + 39e3 });   // the phone's retry
+  assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/rd2").budget, { _: 60 });
+});
