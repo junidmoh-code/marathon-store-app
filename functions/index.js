@@ -950,9 +950,13 @@ exports.intakeAutoSolveRestock = onCall(
 exports.intakeReraiseSweep = onSchedule(
   { schedule: "every 30 minutes", timeZone: "Africa/Johannesburg", region: "europe-west1", timeoutSeconds: 120, memory: "256MiB" },
   async () => {
-    const { reraiseSweep } = require("./lib/intake-autosolve.cjs");
+    const { reraiseSweep, followUpSweep } = require("./lib/intake-autosolve.cjs");
     const out = await reraiseSweep({ db: admin.database(), nowMs: Date.now() });
     if (out.kept || Object.keys(out.stopped).length) console.log("intakeReraiseSweep", JSON.stringify(out));
+    // A receipt that landed while its product's question was being carried
+    // is asked about once that question is finished (Junid 15 Dec 14:15).
+    const fu = await followUpSweep({ db: admin.database(), nowMs: Date.now() });
+    if (fu.asked || fu.waiting || fu.dropped) console.log("intakeFollowUp", JSON.stringify(fu));
   },
 );
 

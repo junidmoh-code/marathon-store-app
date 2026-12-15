@@ -267,6 +267,24 @@ async function receivedAtCentral({ db, pid, sinceMs, nowMs }) {
   }
   return out;
 }
+/** Like receivedAtCentral, but skips receipt movements already counted and
+ *  returns the ids it counted — the watermark a record keeps, so a retried
+ *  call never counts a receipt twice and a real second receive seconds later
+ *  is never missed (architect review, 15 Dec). */
+async function receiptsAtCentral({ db, pid, sinceMs, nowMs, counted = [] }) {
+  const a = new Date(Math.max(num(sinceMs), nowMs - RECEIPT_WINDOW_MS)).toISOString(), b = new Date(nowMs + RECEIPT_CLOCK_SLACK_MS).toISOString();
+  const skip = new Set(Array.isArray(counted) ? counted : Object.keys(counted || {}));
+  const snap = await db.ref("stock_movements").orderByChild("ts").startAt(a).endAt(b).once("value");
+  const by = {}, ids = [];
+  for (const [id, m] of Object.entries(snap.val() || {})) {
+    if (skip.has(id) || !m || m.productId !== pid || m.to !== CENTRAL || !RECEIPT_TYPES.includes(m.type) || m.from) continue;
+    if (!(String(m.ts) >= a && String(m.ts) <= b)) continue;
+    const q = Math.floor(num(m.qty));
+    if (q > 0) { by[sizeKeyOf(m.size)] = (by[sizeKeyOf(m.size)] || 0) + q; ids.push(id); }
+  }
+  return { by, ids };
+}
+const countedOf = (rec) => (Array.isArray(rec?.budgetIds) ? rec.budgetIds : []);
 /** Central's row with each size capped at the intake's budget (no budget → unchanged). */
 function capToBudget(centralRow, budget) {
   if (!isObj(budget)) return centralRow || {};
@@ -483,7 +501,7 @@ function hubLegLines({ wants, hubRow, free, queued = new Set(), cap = 20 }) {
  * no route from Central, the engine is off for it, or it is paused.
  * → { hub, lines: [...] } | { hub, none }
  */
-async function planHubLeg({ db, pid, product, shop, central, plannedOut, config, network, shopPolicy = null }) {
+async function planHubLeg({ db, pid, product, shop, central, plannedOut, config, network, shopPolicy = null, open = NO_OPEN }) {
   const engine = require("./refill-engine.cjs");
   const networkRegistry = require("./network-registry.cjs");
   const { hubForShop } = require("./first-batch.cjs");
@@ -493,7 +511,7 @@ async function planHubLeg({ db, pid, product, shop, central, plannedOut, config,
   const cfg = config || {};
   if (cfg.enabled !== true || (cfg.mode && engine.networkRouting(cfg, network).modeOf(hub) !== "live")) return { hub, none: "engine_off" };
   if (isLocationPaused(cfg, hub)) return { hub, none: "location_paused" };
-  const hubRow = (await val(db, `stock/${hub}/${pid}`)) || {};
+  const hubRow = withOpen((await val(db, `stock/${hub}/${pid}`)) || {}, open.to?.[hub]);
   const hubWants = clothingWants({ engine, config: cfg, network, product, pid, loc: hub, centralRow: central || {}, targetRow: await val(db, `stock_targets/${hub}/${pid}`) });
   // Hub 2 only: its targets are the old shop + Hub 2 numbers. A caller that
   // does not pass the shop's policy (the S69 repair script) gets it read here.
@@ -685,6 +703,40 @@ function lessOnHand(wants, row) {
   for (const [k, w] of Object.entries(wants || {})) out[k] = { ...w, want: Math.max(num(w.want) - Math.max(num(row?.[k]?.qty), 0), 0) };
   return out;
 }
+// ── RECEIVE: NEVER THE SAME STOCK TWICE (Junid, 15 Dec 2026 14:15) ──────────
+// "Each place is offered only what it is short of its own live policy, after
+// counting what it holds and what is already on an open request." Open refill
+// requests for one product (refill_requests, read on productId): what is on
+// its way to each place, and what is drawn from Central. Clothing-kind records
+// only (every non-sneaker category); the sneaker hub flow is unchanged.
+const openKeyOf = (size) => (size === null || size === undefined || String(size).trim() === "" ? "_" : sizeKeyOf(size));
+async function openRequestsOf(db, pid) {
+  const all = (await db.ref("refill_requests").orderByChild("productId").equalTo(pid).once("value")).val() || {};
+  const to = {}, fromCentral = {};
+  for (const r of Object.values(all)) {
+    if (!r || r.status !== "open") continue;
+    const k = openKeyOf(r.size);
+    const q = Math.max(num(r.qty), 0);
+    if (typeof r.requestingLocation === "string") { to[r.requestingLocation] ||= {}; to[r.requestingLocation][k] = (to[r.requestingLocation][k] || 0) + q; }
+    if ((r.source || r.createdFrom?.source) === CENTRAL) fromCentral[k] = (fromCentral[k] || 0) + q;
+  }
+  return { to, fromCentral };
+}
+/** A stock row with what is already on its way there added to each cell. */
+function withOpen(row, open) {
+  if (!open || !Object.keys(open).length) return row;
+  const out = { ...(row || {}) };
+  for (const [k, q] of Object.entries(open)) out[k] = { ...(out[k] || {}), qty: Math.max(num(out[k]?.qty), 0) + num(q) };
+  return out;
+}
+/** Central's row less what open requests already draw from it. */
+function lessOpenFromCentral(row, fromCentral) {
+  if (!fromCentral || !Object.keys(fromCentral).length) return row;
+  const out = { ...(row || {}) };
+  for (const [k, q] of Object.entries(fromCentral)) if (out[k]) out[k] = { ...out[k], qty: Math.max(num(out[k].qty) - num(q), 0) };
+  return out;
+}
+const NO_OPEN = Object.freeze({ to: Object.freeze({}), fromCentral: Object.freeze({}) });
 /** A policy run { KEY: n } less what `row` already holds. */
 function runLessOnHand(run, row) {
   const out = {};
@@ -693,7 +745,8 @@ function runLessOnHand(run, row) {
 }
 const stepsHaveLines = (steps) => Object.values(steps || {}).some((st) => Object.keys(st?.lines || {}).length > 0);
 async function planClothingRecord({ db, pid, product, shop, central: centralRaw, sneaker = false, budget = null }) {
-  const central = capToBudget(centralRaw, budget);
+  const open = sneaker ? NO_OPEN : await openRequestsOf(db, pid);
+  const central = capToBudget(lessOpenFromCentral(centralRaw, open.fromCentral), budget);
   const engine = require("./refill-engine.cjs");
   const { loadNetwork } = require("./network-load.cjs");
   const [config, network] = await Promise.all([val(db, "config/refillEngine"), loadNetwork(db)]);
@@ -703,8 +756,8 @@ async function planClothingRecord({ db, pid, product, shop, central: centralRaw,
   // Each place's own explicit /stock_targets row reaches the plan (CodeRabbit, S68).
   const [shopRow, sideRow, tShop, tSide] = await Promise.all([val(db, `stock/${shop}/${pid}`), val(db, `stock/${side}/${pid}`), val(db, `stock_targets/${shop}/${pid}`), val(db, `stock_targets/${side}/${pid}`)]);
   const shopPolicy = clothingWants({ engine, config, network, product, pid, loc: shop, centralRow: central, targetRow: tShop });
-  const wantsShop = lessOnHand(shopPolicy, shopRow);
-  const wantsSide = lessOnHand(clothingWants({ engine, config, network, product, pid, loc: side, centralRow: central, targetRow: tSide }), sideRow);
+  const wantsShop = lessOnHand(shopPolicy, withOpen(shopRow, open.to[shop]));
+  const wantsSide = lessOnHand(clothingWants({ engine, config, network, product, pid, loc: side, centralRow: central, targetRow: tSide }), withOpen(sideRow, open.to[side]));
   const altKey = sneaker ? `${ALTERNATE}/sneakerShops/${brandKeyOf(product?.brand) || "_none"}` : `${ALTERNATE}/clothing/${clothingPatternKey(product) || "_none"}`;
   let first = "a";
   await db.ref(altKey).transaction((cur) => { first = cur === "b" ? "b" : "a"; return first === "a" ? "b" : "a"; });
@@ -715,7 +768,7 @@ async function planClothingRecord({ db, pid, product, shop, central: centralRaw,
   let leg = { hub: null, none: "not_planned" };
   // S70: a sneaker's hub leg is staff's choice (Hub 1 / Hub 2) after the shop
   // steps, then Hub 3 — planned by chooseSneakerHub, never here.
-  if (!sneaker) try { leg = await planHubLeg({ db, pid, product, shop, central, plannedOut, config, network, shopPolicy }); } catch (e) { console.warn("intake hub leg plan failed", pid, e?.message); }
+  if (!sneaker) try { leg = await planHubLeg({ db, pid, product, shop, central, plannedOut, config, network, shopPolicy, open }); } catch (e) { console.warn("intake hub leg plan failed", pid, e?.message); }
   const steps = {
     s1: { loc: shop, title: `Take to ${locName(shop)} now`, lines: linesMap(plan[shop]) },
     s2: { loc: side, title: `Take to ${locName(side)} now`, lines: linesMap(plan[side]) },
@@ -723,13 +776,21 @@ async function planClothingRecord({ db, pid, product, shop, central: centralRaw,
   if (!sneaker && leg.lines && leg.lines.length) steps.s3 = { loc: leg.hub, title: `Take to ${locName(leg.hub)} now`, lines: linesMap(leg.lines) };
   // The chosen shop has no number for this category (Junid 15 Dec: Trophy has
   // no perfume policy): never fail silently — the pop-up says so plainly.
-  const notice = !sneaker && !Object.keys(shopPolicy).length ? noPolicyNotice({ product, shop, steps }) : null;
+  // Every place already full (it holds its number or has it on an open
+  // request), or Central has nothing free: said plainly, never a silent close
+  // (Junid 15 Dec 14:15) — and distinct from "no number set".
+  const notice = sneaker ? null
+    : !Object.keys(shopPolicy).length ? noPolicyNotice({ product, shop, steps })
+    : stepsHaveLines(steps) ? null
+    : sumOf(freeAtCentral(central)) <= 0 ? NOTHING_FREE_NOTICE : FULL_NOTICE;
   return {
     shop, side, mode: plan.mode, firstSide: first, steps, ...(notice ? { notice } : {}),
     ...(sneaker ? {} : { hubLeg: { planned: true, hub: leg.hub || null, ...(leg.none ? { none: leg.none } : {}) } }),
   };
 }
 
+const FULL_NOTICE = "Every place is already full: each one holds its number or has it on an open request. Nothing to move — the stock stays at Central.";
+const NOTHING_FREE_NOTICE = "Nothing free at Central: what it holds is already on open requests or was not just received. Nothing to move.";
 const categoryWord = (product) => String(product?.categoryKey || product?.subcategory || product?.category || "this item").replace(/-/g, " ");
 function noPolicyNotice({ product, shop, steps }) {
   const shopName = locName(shop);
@@ -1004,13 +1065,40 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
   const product = await val(db, `products/${pid}`);
   if (!product) throw new IntakeError("not-found", "Product not found.");
   if ((!isSneaker(product) && !isClothingProduct(product)) || isDeactivated(product)) return { skipped: "not a sneaker or clothing" };
-  if (nowMs - num(product?.createdBy?.at) <= FRESH_MS) return { skipped: "new product — the save trigger handles it" };
   const existing = await val(db, `${INTAKE}/${pid}`);
+  // A fresh save is the trigger's — until the trigger has made its record. A
+  // receive minutes after the save (the Diesel tee 11 Dec, the Calvin Klein
+  // watch 12 Dec) then joins the save's open question, or, once that was
+  // answered, is asked about afresh: only what arrived after it (Junid 15 Dec).
+  if (nowMs - num(product?.createdBy?.at) <= FRESH_MS && !existing) return { skipped: "new product — the save trigger handles it" };
   // A record still being worked is left alone. One staff left ("leave it"),
   // or untouched for 2 hours, no longer shows anyone anything: it is archived
   // and the stock still at Central is planned afresh (on-hand counted).
   const waiting = existing && (existing.status === "pending" || existing.status === "ask");
-  if (waiting && !existing.left && nowMs - Math.max(num(existing.at), num(existing.restock?.at)) < STALE_WAIT_MS) return { skipped: "already waiting", status: existing.status };
+  if (waiting && !existing.left && nowMs - Math.max(num(existing.at), num(existing.restock?.at)) < STALE_WAIT_MS) {
+    // A second receive while the question is still unanswered: what it added
+    // joins the same question (one pop-up, never two for the same stock).
+    // Once answered, the next receive asks afresh for what arrived after it.
+    if (existing.status === "ask" && existing.kind === "clothing" && existing.budget) {
+      const counted = countedOf(existing);
+      const got = await receiptsAtCentral({ db, pid, sinceMs: num(existing.at) - RECEIPT_CLOCK_SLACK_MS, nowMs, counted });
+      const more = got.by;
+      if (got.ids.length && sumOf(more) > 0) {
+        const r = await db.ref(`${INTAKE}/${pid}`).transaction((raw) => {
+          const cur = raw === null ? existing : raw;
+          if (!cur || cur.status !== "ask" || num(cur.at) !== num(existing.at) || countedOf(cur).length !== counted.length) return undefined;
+          const b = { ...(cur.budget || {}) };
+          for (const [k, q] of Object.entries(more)) b[k] = num(b[k]) + num(q);
+          return { ...cur, budget: b, budgetIds: [...counted, ...got.ids], units: sumOf(b) };
+        });
+        if (r.committed) return { skipped: "already waiting — the new receipt joined it", status: "ask", added: more };
+      }
+    }
+    // Already answered and being carried: this receipt is asked about once
+    // that question is finished (the 30-minute check follows it up).
+    if (existing.kind === "clothing") await db.ref(`${FOLLOWUP}/${pid}`).set({ at: nowMs, deviceId: deviceId || existing.by?.deviceId || null, after: num(existing.at) });
+    return { skipped: "already waiting", status: existing.status, ...(existing.kind === "clothing" ? { followUp: true } : {}) };
+  }
   // The round only ever goes UP (a counter per product, never the live record),
   // so a restock's movement ids can never repeat an earlier round's.
   let round = 1;
@@ -1032,10 +1120,18 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
   // receipt after that (even while it was still open) is new. A "nothing"
   // record that found no receipt budgeted nothing, so it sets no bound — a
   // receipt that landed just after it is still found (the 2-hour cap bounds it).
-  const since = !existing || (existing.status === "nothing" && !(num(existing.units) > 0)) ? 0 : num(existing.at);
-  const budget = isClothingProduct(product) ? await receivedAtCentral({ db, pid, sinceMs: since, nowMs }) : null;
+  // A record remembers the receipt movements it counted (budgetIds); the next
+  // window starts a clock-slack before that record and skips those ids — a
+  // retried call never counts a receipt twice, a real second receive seconds
+  // later is never missed.
+  // Receipts the previous record counted (its movement ids) are never counted
+  // again; an older record without ids bounds the window by its time.
+  const prevIds = countedOf(existing);
+  const since = !existing || (existing.status === "nothing" && !(num(existing.units) > 0)) ? 0 : prevIds.length ? num(existing.at) - RECEIPT_CLOCK_SLACK_MS : num(existing.at);
+  const got = isClothingProduct(product) ? await receiptsAtCentral({ db, pid, sinceMs: since, nowMs, counted: prevIds }) : null;
+  const budget = got ? got.by : null;
   // round + restock ride IN the record's create, so no tap can see it without them.
-  const out = await decideIntake({ db, pid, product: view, nowMs, extra: { round, restock: { at: nowMs, by: uid, round }, ...(budget ? { budget } : {}) } });
+  const out = await decideIntake({ db, pid, product: view, nowMs, extra: { round, restock: { at: nowMs, by: uid, round }, ...(budget ? { budget, budgetIds: [...new Set([...prevIds, ...got.ids])].slice(-200) } : {}) } });
   // The pop-up watches only the newest records by product id; an older
   // product's restock is listed here (pruned after 6 hours) so it shows too.
   if (out && !out.skipped) {
@@ -1056,6 +1152,7 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
 // The record is registered under RERAISE so the sweep below keeps it showing
 // until staff answer it (the phone's restock list drops entries after 6 h).
 const RERAISE = `${ROOT}/reraise`;
+const FOLLOWUP = `${ROOT}/intakeFollowUp`;   // receipts that landed while a question was being carried
 const RERAISE_REFRESH_MS = 4 * 3600e3;            // well inside the phone's 6 h window
 const RERAISE_MAX_PER_PHONE = 15;                   // the phone watches its 20 newest restock entries
 const BELTS_REPAIR_BY = "system:s66-belts";
@@ -1071,9 +1168,38 @@ const openRequestFor = async (db, pid) => {
   const all = (await db.ref("refill_requests").orderByChild("productId").equalTo(pid).once("value")).val() || {};
   return Object.keys(all).find((id) => all[id]?.status === "open") || null;
 };
+// RECEIVE (Junid 15 Dec 14:15): an existing product received at Central is
+// normally in the shops already and may have open requests — that is no
+// reason to skip it. It is asked about unless EVERY place is full: holds its
+// number or has it on an open request (the same netting the plan uses).
+const SHORT_CHECK_LOCS = Object.freeze(["marathon-pe", "concrete", "trophy", "marathon-pine", HUB2_OWN]);
+async function everyPlaceFull({ db, pid, product }) {
+  const engine = require("./refill-engine.cjs");
+  const { loadNetwork } = require("./network-load.cjs");
+  const [config, network, central, open] = await Promise.all([val(db, "config/refillEngine"), loadNetwork(db), val(db, `stock/${CENTRAL}/${pid}`), openRequestsOf(db, pid)]);
+  const peWants = clothingWants({ engine, config, network, product, pid, loc: "marathon-pe", centralRow: central || {}, targetRow: await val(db, `stock_targets/marathon-pe/${pid}`) });
+  for (const loc of SHORT_CHECK_LOCS) {
+    // eslint-disable-next-line no-await-in-loop
+    let wants = clothingWants({ engine, config, network, product, pid, loc, centralRow: central || {}, targetRow: await val(db, `stock_targets/${loc}/${pid}`) });
+    if (loc === HUB2_OWN) wants = hubOwnWants(wants, peWants);
+    // eslint-disable-next-line no-await-in-loop
+    const short = lessOnHand(wants, withOpen((await val(db, `stock/${loc}/${pid}`)) || {}, open.to[loc]));
+    if (Object.values(short).some((w) => num(w.want) > 0)) return false;
+  }
+  return true;
+}
 /** Why this product must NOT be asked again right now, or null. */
-async function reraiseBlock({ db, pid, rec }) {
+async function reraiseBlock({ db, pid, rec, mode = "new" }) {
   if (rec?.repair?.by === BELTS_REPAIR_BY) return "belt already raised (14 Dec)";
+  if (mode === "receive") {
+    const product = await val(db, `products/${pid}`);
+    const clothing = !!product && isClothingProduct(product);
+    const open = clothing ? await openRequestsOf(db, pid) : NO_OPEN;
+    const free = freeAtCentral(lessOpenFromCentral((await val(db, `stock/${CENTRAL}/${pid}`)) || {}, open.fromCentral));
+    if (!(sumOf(free) > 0)) return "nothing at Central";
+    if (clothing && await everyPlaceFull({ db, pid, product })) return "every place is full or covered by open requests";
+    return null;
+  }
   const shop = await reachedShop(db, pid);
   if (shop) return `already at ${locName(shop)}`;
   const req = await openRequestFor(db, pid);
@@ -1085,7 +1211,7 @@ async function reraiseBlock({ db, pid, rec }) {
 // `sinceMs`: when the stock that was never asked about arrived. A record made
 // at or after it means the question WAS asked (answered, closed or undone):
 // never brought back. A record staff left ("leave it") is never brought back.
-async function reraiseIntake({ db, pid, deviceId, sinceMs = 0, uid = "system:s66-reraise", nowMs, why = "never asked" }) {
+async function reraiseIntake({ db, pid, deviceId, sinceMs = 0, uid = "system:s66-reraise", nowMs, why = "never asked", mode = "new" }) {
   if (!/^[-A-Za-z0-9_]{1,64}$/.test(pid)) return { skipped: "bad id" };
   if (!(typeof deviceId === "string" && /^[-A-Za-z0-9_]{6,64}$/.test(deviceId))) return { skipped: "loading phone unknown" };
   const product = await val(db, `products/${pid}`);
@@ -1097,8 +1223,16 @@ async function reraiseIntake({ db, pid, deviceId, sinceMs = 0, uid = "system:s66
   if (existing && !(num(existing.at) < num(sinceMs))) return { skipped: "already asked" };
   const waitingHere = Object.values((await val(db, RERAISE)) || {}).filter((e) => e?.deviceId === deviceId).length;
   if (waitingHere >= RERAISE_MAX_PER_PHONE) return { skipped: `that phone already has ${RERAISE_MAX_PER_PHONE} waiting` };
-  const block = await reraiseBlock({ db, pid, rec: existing });
+  const block = await reraiseBlock({ db, pid, rec: existing, mode });
   if (block) return { skipped: block };
+  // A receive splits only what that receive brought in, never more than
+  // Central holds now (Junid 13 Dec 15:56 / 15 Dec 14:15).
+  let received = null;
+  if (mode === "receive" && isClothingProduct(product)) {
+    // the receive at sinceMs (its movements, within 10 minutes of it)
+    received = await receivedAtCentral({ db, pid, sinceMs: Math.max(num(sinceMs) - 1, 0), nowMs: num(sinceMs) + 10 * 60e3 });
+    if (!received || !(sumOf(received) > 0)) return { skipped: "no receipt found" };
+  }
   let round = 1;
   await db.ref(`${ROUNDS}/${pid}`).transaction((cur) => { round = Math.max(num(cur), num(existing?.round)) + 1; return round; });
   if (existing) {
@@ -1111,13 +1245,35 @@ async function reraiseIntake({ db, pid, deviceId, sinceMs = 0, uid = "system:s66
   }
   const central = (await val(db, `stock/${CENTRAL}/${pid}`)) || {};
   const view = { ...product, createdBy: { uid: product.createdBy?.uid || null, deviceId, at: nowMs } };
-  const out = await decideIntake({ db, pid, product: view, nowMs, extra: { round, reraise: { at: nowMs, by: uid, why }, ...(isClothingProduct(product) ? { budget: budgetOf(central) } : {}) } });
+  const budget = received ? capToBudget(central, received) : budgetOf(central);
+  const out = await decideIntake({ db, pid, product: view, nowMs, extra: { round, reraise: { at: nowMs, by: uid, why, mode }, ...(isClothingProduct(product) ? { budget: received ? budgetOf(budget) : budget } : {}) } });
   if (!out || out.skipped) return { skipped: out?.skipped || "not decided", round };
   await db.ref().update({
     [`${RESTOCKS}/${pid}`]: { at: nowMs, deviceId },
-    [`${RERAISE}/${pid}`]: { at: nowMs, refreshedAt: nowMs, round, deviceId, why },
+    [`${RERAISE}/${pid}`]: { at: nowMs, refreshedAt: nowMs, round, deviceId, why, mode },
   });
   return { ...out, round };
+}
+/** A receipt that landed while its product's question was being carried is
+ *  asked about once that question is finished — through the receive path,
+ *  which counts only receipts after the finished record. Dropped after 2 h. */
+async function followUpSweep({ db, nowMs }) {
+  const list = (await val(db, FOLLOWUP)) || {};
+  const out = { asked: 0, waiting: 0, dropped: 0 };
+  for (const [pid, f] of Object.entries(list)) {
+    // eslint-disable-next-line no-await-in-loop
+    const rec = await val(db, `${INTAKE}/${pid}`);
+    const busy = rec && (rec.status === "pending" || rec.status === "ask") && !rec.left && nowMs - Math.max(num(rec.at), num(rec.restock?.at)) < STALE_WAIT_MS;
+    if (busy && nowMs - num(f?.at) < RECEIPT_WINDOW_MS) { out.waiting++; continue; }
+    if (!busy) {
+      // eslint-disable-next-line no-await-in-loop
+      const r = await restockIntake({ db, uid: "system:s66-followup", isSuper: true, data: { pid, deviceId: f?.deviceId || null }, nowMs }).catch((e) => ({ skipped: String(e?.message || e) }));
+      if (!r.skipped) out.asked++;
+    } else out.dropped++;
+    // eslint-disable-next-line no-await-in-loop
+    await db.ref(`${FOLLOWUP}/${pid}`).remove();
+  }
+  return out;
 }
 /** Every 30 min: keep each re-raised pop-up showing until it is answered; stop
  *  by itself once staff answer, skip ("leave it") or undo it, once Central has
@@ -1130,7 +1286,7 @@ async function reraiseSweep({ db, nowMs }) {
     const rec = await val(db, `${INTAKE}/${pid}`);
     const answered = !rec || num(rec.round) !== num(e?.round) || rec.left || !(rec.status === "ask" || rec.status === "pending") || !!rec.answer || Object.keys(rec.done || {}).length > 0;
     // eslint-disable-next-line no-await-in-loop
-    const block = answered ? null : await reraiseBlock({ db, pid, rec });
+    const block = answered ? null : await reraiseBlock({ db, pid, rec, mode: e?.mode === "receive" ? "receive" : "new" });
     if (answered || block) {
       // An unanswered question with nothing left to share is closed, saying
       // why — only while it is still unanswered (a tap in between wins).
@@ -1225,6 +1381,7 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
   let updates, qty = 0, movementId = null, none = null;
   try {
     const central = await val(db, `stock/${CENTRAL}/${pid}`);
+    const open = rec.kind === "clothing" ? await openRequestsOf(db, pid) : NO_OPEN;
     let want = 0, pineCap = Infinity;
     // A shop step (clothing, or a division-flow sneaker's shop) is judged on
     // the engine's own target there; a sneaker hub step on its policy run.
@@ -1249,9 +1406,9 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
         const tWants = clothingWants({ engine, config, network, product, pid, loc: TROPHY_FIRST_SHOP, centralRow: central || {}, targetRow: await val(db, `stock_targets/${TROPHY_FIRST_SHOP}/${pid}`) });
         const tDone = rec.done?.[TROPHY_FIRST_SHOP]?.[key];
         const tTook = Math.max(num(tDone?.qty), tDone?.claiming ? num(tDone?.plan?.qty) : 0);
-        const tHeldBefore = Math.max(num(await val(db, `stock/${TROPHY_FIRST_SHOP}/${pid}/${key}/qty`)), 0) - tTook;
-        const pHeld = Math.max(num(await val(db, `stock/${loc}/${pid}/${key}/qty`)), 0);
-        const pool = tTook + Math.min(num(freeAtCentral(central)[key]), budgetLeft(rec, key, loc));
+        const tHeldBefore = Math.max(num(await val(db, `stock/${TROPHY_FIRST_SHOP}/${pid}/${key}/qty`)), 0) + num(open.to[TROPHY_FIRST_SHOP]?.[key]) - tTook;
+        const pHeld = Math.max(num(await val(db, `stock/${loc}/${pid}/${key}/qty`)), 0) + num(open.to[loc]?.[key]);
+        const pool = tTook + Math.min(Math.max(num(freeAtCentral(central)[key]) - num(open.fromCentral[key]), 0), budgetLeft(rec, key, loc));
         pineCap = trophyFirstSize(pool, Math.max(num(tWants[key]?.want) - Math.max(tHeldBefore, 0), 0), Math.max(want - pHeld, 0)).pine;
       }
     } else {
@@ -1259,11 +1416,12 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
       const pol = sneakerPolicies({ product, hub: rec.hub, kids, ...(await loadSneakerPolicy(db, kids)) });
       want = num((loc === HUB3 ? pol.hub3Run : pol.hubRun)[key]);
     }
-    // Never more than is left of what this intake added (Junid 13 Dec 15:56).
-    const free = Math.min(num(freeAtCentral(central)[key]), budgetLeft(rec, key, loc));
-    // What the destination already holds of this size counts against its
-    // policy (stock that landed after the plan was made is never sent twice).
-    const onHand = Math.max(num((await val(db, `stock/${loc}/${pid}/${key}/qty`))), 0);
+    // Never more than is left of what this intake added (Junid 13 Dec 15:56),
+    // nor more than Central holds less its open requests (Junid 15 Dec 14:15).
+    const free = Math.min(Math.max(num(freeAtCentral(central)[key]) - num(open.fromCentral[key]), 0), budgetLeft(rec, key, loc));
+    // What the destination already holds of this size, and what is already on
+    // an open request to it, counts against its policy (never sent twice).
+    const onHand = Math.max(num((await val(db, `stock/${loc}/${pid}/${key}/qty`))), 0) + num(open.to[loc]?.[key]);
     // A move of this very size that already landed (a tap whose bookkeeping
     // failed) is what moved — never re-judged against the new on-hand.
     const mvId = intakeMovementId(pid, loc, key, rec.round);
@@ -1280,7 +1438,7 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
       const res = await moveNow(db, { pid, size: line.size, key, qty, loc, uid, nowIso, round: rec.round });
       if (res.ok) { movementId = res.movementId; qty = res.qty; } else { none = res.reason === "insufficient_stock" ? "nothing free at Central" : `not moved (${res.reason})`; qty = 0; }
     } else {
-      none = free <= 0 ? "nothing free at Central" : pineCap <= 0 && want - onHand > 0 ? "kept for Trophy (Trophy first)" : "already holds its policy";
+      none = free <= 0 ? "nothing free at Central" : pineCap <= 0 && want - onHand > 0 ? "kept for Trophy (Trophy first)" : "already holds its policy or has it on an open request";
     }
     if (qty > 0 && !clothing && loc === HUB3) {
       // Hub 3's seat, as the Missing Sneakers Solve's division leg writes it
@@ -1594,7 +1752,7 @@ module.exports = {
   sizeKeyOf, brandKeyOf, isKidsSneaker, realSizes, isSneaker,
   sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, stepsComplete, raiseShopBatch, finishIntake, hubLegLines, hubOwnWants, planHubLeg, receivedAtCentral, capToBudget, budgetLeft, restockIntake, lessOnHand, runLessOnHand, moveNow, intakeMovementId, MOVE_REASON,
   clothingWantsForTest: (a) => clothingWants(a),
-  oneSizeOfPerSizePolicy, ONE_SIZE_POLICY_LOCS, reraiseIntake, reraiseSweep, reraiseBlock, RERAISE, noPolicyNotice,
+  oneSizeOfPerSizePolicy, ONE_SIZE_POLICY_LOCS, reraiseIntake, reraiseSweep, reraiseBlock, RERAISE, noPolicyNotice, openRequestsOf, FULL_NOTICE, NOTHING_FREE_NOTICE, everyPlaceFull, followUpSweep, FOLLOWUP,
   decideIntake, confirmIntakeSize, IntakeError, writeHistory, closeIntake, loadSneakerPolicy, chooseClothingShop, chooseSneakerHub, planHubThenHub3, DIVISION_FLOW, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
   buildSneakerPatterns, manualSneakerSolves, qualifies, refreshSneakerPatterns, buildClothingPatterns, refreshClothingPatterns,
 };
