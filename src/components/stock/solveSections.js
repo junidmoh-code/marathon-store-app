@@ -108,7 +108,10 @@ export function planSectionSolve({ stores = [], storeInfo, run, centralFree, max
     const sizes = info.sizes || [];
     let split = null;
     if (info.eligible && sizes.length) {
-      split = firstBatchSplit({ sizes, run, store, centralAvail: free, maxUnitsPerIntent, sizeHints: info.sizeHints });
+      // A store-only cap (Trophy first: Pine's turn of each size) limits THIS
+      // store's take; the pool the other stores see is untouched.
+      const avail = typeof info.capFree === "function" ? (sz) => Math.min(free(sz), Math.max(Number(info.capFree(sz, free(sz))) || 0, 0)) : free;
+      split = firstBatchSplit({ sizes, run, store, centralAvail: avail, maxUnitsPerIntent, sizeHints: info.sizeHints });
       for (const l of split.firstBatch) taken[String(l.size)] = (taken[String(l.size)] || 0) + l.qty;
     }
     const got = split ? split.firstBatch.map((l) => ({ size: l.size, qty: l.qty })) : [];
