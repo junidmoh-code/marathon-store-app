@@ -266,6 +266,7 @@ import { printOrderSlips } from "./print/orderSlip";
 // The registry lives at /settings/productTaxonomy and is read LIVE, so adding a
 // category later is a data edit — no code change, no deploy. `legacyFor` is the
 // derivation that keeps newly-created products inside every existing automation.
+import { isFittedCap, fittedCapChoices, canAddFittedCapSize, fittedCapSizesValid } from "./utils/fittedCapSizes";
 import { catByKey, isOneSize, legacyFor, needsAssignment, isAssignable } from "./utils/productTaxonomy";
 import { headwearCategoryKeyFor, headwearRenamePatch } from "./utils/headwearCategory.js";
 import { sizesForCat, sizeRunsOf, runSizes, compareSizes, sizeFamily } from "./utils/sizeRuns";
@@ -6946,6 +6947,7 @@ function AdminView({ products, orders, onExit }) {
     // and POS browse. Refuse rather than half-type it.
     if (!form.name.trim() || !form.categoryKey || !selectedCat || !formLegacy) return;
     if (!formSizes.length) return;
+    if (form.categoryKey === "fitted-caps" && !fittedCapSizesValid(formSizes)) { alert("A fitted cap is saved with sizes 55 to 63 only."); return; }
     // ── A CAP, BEANIE OR BUCKET HAT IS CAPS & BEANIES, ONE SIZE (Junid, 20 Nov
     // 2026 — utils/headwearCategory.js). From another one-size category the
     // builder re-files it silently (same "_" size, nothing typed is lost).
@@ -8130,7 +8132,8 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
   const detailCatSizes = detailCat ? sizesForCat(detailTaxonomy.registry, detailCat) : [];
   const familyMatches = detailCatSizes.length > 0 &&
     (productSizes.length === 0 || sizeFamily(detailCatSizes) === sizeFamily(productSizes));
-  const sizeChoices = familyMatches ? detailCatSizes
+  const sizeChoices = isFittedCap(product) ? fittedCapChoices(productSizes)
+    : familyMatches ? detailCatSizes
     : isClothing
     ? (isWaistSizeSet(productSizes) ? BOTTOMS_SIZES : (apparelRun.length ? apparelRun : CLOTHING_SIZES))
     : isKidsSizeSet(productSizes) ? KIDS_SIZES
@@ -8405,6 +8408,11 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
   };
 
   const toggleSize = (s) => {
+    // Fitted caps: a new size must be 55-63 (old letters can still be removed).
+    if (isFittedCap(product) && !productSizes.includes(s) && !canAddFittedCapSize(s)) {
+      setSaveError("A fitted cap is saved with 55 to 63 only.");
+      return;
+    }
     const next = productSizes.includes(s)
       ? productSizes.filter(x => x !== s)
       : [...productSizes, s];
