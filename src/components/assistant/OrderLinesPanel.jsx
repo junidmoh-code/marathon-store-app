@@ -30,8 +30,8 @@ export default function OrderLinesPanel({ grouped, units, onRemoveOne, onQuickAd
               <div className="ad-ln">{g.product?.name}</div>
               <div className="ad-lm">
                 {g.dp
-                  ? <span style={{ color: "#9DBCFF" }}>Display Partner{g.size ? ` · Sz ${kidsBothLabel(g.size, g.product) ?? formatSize(g.size)}` : ""}</span>
-                  : `Size ${kidsBothLabel(g.size, g.product) ?? (g.size === "Free Size" ? "OS" : formatSize(g.size))} · ${retailPriceOf(g.product) !== null ? fmtR(retailPriceOf(g.product)) : "—"}`}
+                  ? <span style={{ color: "#9DBCFF" }}>Display Partner{g.size ? ` · Sz ${kidsBothLabel(g.size, g.product) ?? formatSize(g.size, g.product)}` : ""}</span>
+                  : `Size ${kidsBothLabel(g.size, g.product) ?? (g.size === "Free Size" ? "OS" : formatSize(g.size, g.product))} · ${retailPriceOf(g.product) !== null ? fmtR(retailPriceOf(g.product)) : "—"}`}
               </div>
               <div className="ad-step">
                 <button onClick={() => onRemoveOne(g.product.id, g.size, g.dp, g.pull)}>−</button>

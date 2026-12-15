@@ -89,9 +89,9 @@ export default function WallAlternatives({ rows, requestedSize, line, onShown, o
             const sz = r.matchedSize ?? requestedSize;
             return (
               <button key={r.product.id} type="button" className="alt-tile"
-                      aria-label={`${r.product.name}, size ${formatSize(sz)} available`}
+                      aria-label={`${r.product.name}, size ${formatSize(sz, r.product)} available`}
                       onClick={() => onPicked?.(r)}>
-                <span className="alt-sz">{sz === "Free Size" ? "OS" : formatSize(sz)}</span>
+                <span className="alt-sz">{sz === "Free Size" ? "OS" : formatSize(sz, r.product)}</span>
                 <TilePhoto key={r.product.photoUrl || ""} p={r.product} />
               </button>
             );
