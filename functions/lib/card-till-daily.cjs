@@ -70,11 +70,14 @@ function movedGroups(tills, stands, pos) {
   const groups = [];
   for (const t of tills) {
     const keys = new Set(stands.get(t.tid).map((s) => `${s.storeId}/${s.tillId}`));
-    const g = { keys, tills: [t], movedAts: stands.get(t.tid).slice(1).map((s) => s.fromMs) };
+    // Named by every till the money is from, not only where the machines stand now (CodeRabbit, #1221).
+    const labelOf = new Map(stands.get(t.tid).map((s) => [`${s.storeId}/${s.tillId}`, String(s.label || `${s.storeId}/${s.tillId}`)]));
+    const g = { keys, labelOf, tills: [t], movedAts: stands.get(t.tid).slice(1).map((s) => s.fromMs) };
     for (let i = groups.length - 1; i >= 0; i--) {
       if (![...groups[i].keys].some((k) => keys.has(k))) continue;
       const [o] = groups.splice(i, 1);
       for (const k of o.keys) g.keys.add(k);
+      for (const [k, label] of o.labelOf) if (!g.labelOf.has(k)) g.labelOf.set(k, label);
       g.tills.push(...o.tills); g.movedAts.push(...o.movedAts);
     }
     groups.push(g);
@@ -84,7 +87,7 @@ function movedGroups(tills, stands, pos) {
     for (const k of g.keys) { const v = pos.get(k); if (v) { sum.count += v.count; sum.cents += v.cents; } }
     const complete = g.tills.every((t) => t.status === "reported" || t.status === "no-sales");
     return {
-      labels: g.tills.map((t) => t.label).sort((a, b) => a.localeCompare(b)),
+      labels: [...g.labelOf.values()].sort((a, b) => a.localeCompare(b)),
       tids: g.tills.map((t) => t.tid),
       movedAts: [...new Set(g.movedAts)].sort((a, b) => a - b),
       complete,

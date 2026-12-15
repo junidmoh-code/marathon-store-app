@@ -131,3 +131,8 @@ test("one swapped machine's slip missing: it is named, and the pair is not judge
   const next = assessTills({ nowMs: now + 86400000, terminals: swapped, events: [], perTid: {} });
   assert.deepEqual(next.moved, []);
 });
+
+test("a machine carried one way: both tills its slip covers are named", () => {
+  const a = assessTills({ nowMs: D15("18:00"), terminals: { A: swapped.A }, events: swapEvents, perTid: {} });
+  assert.deepEqual(a.moved[0].labels, ["Marathon Till 3", "Trophy Till 1"]);
+});
