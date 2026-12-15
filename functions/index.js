@@ -943,6 +943,19 @@ exports.intakeAutoSolveRestock = onCall(
 
 // The brand patterns the trigger reads, rebuilt at 05:30 SA from the two
 // Marathon hubs' stock (paged) — and on demand by Junid (super admin).
+// S66 (Junid, 15 Dec 2026 12:42): a pop-up raised again for a product it
+// skipped stays showing on the loading phone until staff answer it — and stops
+// by itself once answered, skipped, undone, empty at Central, at a shop, or
+// requested. Deploy scoped: firebase deploy --only functions:intakeReraiseSweep
+exports.intakeReraiseSweep = onSchedule(
+  { schedule: "every 30 minutes", timeZone: "Africa/Johannesburg", region: "europe-west1", timeoutSeconds: 120, memory: "256MiB" },
+  async () => {
+    const { reraiseSweep } = require("./lib/intake-autosolve.cjs");
+    const out = await reraiseSweep({ db: admin.database(), nowMs: Date.now() });
+    if (out.kept || Object.keys(out.stopped).length) console.log("intakeReraiseSweep", JSON.stringify(out));
+  },
+);
+
 exports.intakeAutoSolvePatterns = onSchedule(
   { schedule: "30 5 * * *", timeZone: "Africa/Johannesburg", region: "europe-west1", timeoutSeconds: 540, memory: "512MiB" },
   async () => {

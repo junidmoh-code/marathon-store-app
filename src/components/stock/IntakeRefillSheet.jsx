@@ -30,12 +30,17 @@ import { httpsCallable } from "firebase/functions";
 import { database, functions, auth } from "../../firebase";
 import { deviceStamp } from "../../device/deviceStamp";
 import { serverNowMs } from "../../utils/serverTime";
+import { divisionNeverKeeps } from "./concreteDivision";
 
 export const INTAKE_ROOT = "settings/autosolve/intake";
 export const RESTOCKS_ROOT = "settings/autosolve/intakeRestocks";
 const WATCH = 60;
 const HUB_NAME = { hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3", "marathon-pe": "Marathon PE", trophy: "Trophy", concrete: "Concrete", "marathon-pine": "Pine" };
-const SHOPS = [{ id: "marathon-pe", label: "Marathon", side: "Concrete" }, { id: "trophy", label: "Trophy", side: "Pine" }];
+const SHOPS = [{ id: "marathon-pe", label: "Marathon", side: "Concrete", sideId: "concrete" }, { id: "trophy", label: "Trophy", side: "Pine", sideId: "marathon-pine" }];
+// S66 (Junid 15 Dec 12:42): a shop with no number for the category says so on
+// the record (rec.notice). When nothing at all could be planned the record is
+// "nothing" — it stays on screen until staff tap OK, so it never fails silently.
+export const noticeWaiting = (rec) => !!rec && rec.kind === "clothing" && rec.status === "nothing" && !!rec.notice && !rec.noticeAck;
 const STEP_IDS = ["s1", "s2", "s3", "s4"];
 // S70 (Junid, 11 Dec 2026): every save asks "Marathon or Trophy?" first; a
 // sneaker then asks Hub 1 or Hub 2 after its shop steps, and Hub 3 follows.
@@ -116,7 +121,7 @@ export function putBackNotices(recs, { deviceId, uid, nowMs }) {
 /** Is this record this device's, and still waiting? */
 export function mineAndPending(rec, { deviceId, uid }) {
   if (!rec || rec.left) return false;
-  const waiting = (rec.kind === "sneaker" && (rec.status === "pending" || (rec.status === "ask" && rec.flow === "division"))) || (rec.kind === "clothing" && (rec.status === "pending" || rec.status === "ask"));
+  const waiting = (rec.kind === "sneaker" && (rec.status === "pending" || (rec.status === "ask" && rec.flow === "division"))) || (rec.kind === "clothing" && (rec.status === "pending" || rec.status === "ask")) || noticeWaiting(rec);
   if (!waiting) return false;
   return isMine(rec, { deviceId, uid });
 }
@@ -159,7 +164,7 @@ export default function IntakeRefillSheet() {
   // closing on the server and never hides a newer one behind it.
   const pending = useMemo(() => Object.entries(allRecs)
     .filter(([, r]) => mineAndPending(r, { deviceId, uid }))
-    .filter(([, r]) => r.status === "ask" || needsHubChoice(r) || sheetSteps(r).some((st) => !stepDone(st)))
+    .filter(([, r]) => r.status === "ask" || noticeWaiting(r) || needsHubChoice(r) || sheetSteps(r).some((st) => !stepDone(st)))
     .sort(newestFirst), [allRecs, deviceId, uid]);
   const putBack = putBackNotices(allRecs, { deviceId, uid, nowMs: serverNowMs() }).find((n) => !acked[`${n.pid}/${n.ack}`]) || null;
   const ackPutBack = async (n) => {
@@ -253,6 +258,19 @@ export default function IntakeRefillSheet() {
       Can't finish — leave it for Junid
     </button>
   ) : null;
+  if (noticeWaiting(rec)) {
+    const ackNotice = async () => {
+      try { await update(ref(database, `${INTAKE_ROOT}/${pid}`), { noticeAck: { at: serverNowMs(), by: uid || null } }); } catch { /* shown again until it saves */ }
+    };
+    return shell(
+      <div data-intake-notice style={{ padding: "16px 18px", flex: 1, overflowY: "auto" }}>
+        <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)" }}>{rec.name}</div>
+        <div style={{ fontSize: 22, lineHeight: 1.2, marginTop: 6, color: "#ffb020" }}>{rec.notice}</div>
+        <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 10 }}>Nothing to move now. The stock stays at Central.</div>
+        <button onClick={ackNotice} style={{ width: "100%", minHeight: 56, borderRadius: 14, border: "none", background: "#3ddc84", color: "#04140a", fontSize: 20, fontWeight: 900, marginTop: 18 }}>OK</button>
+      </div>,
+    );
+  }
   if (rec.status === "ask") {
     return shell(
       <div style={{ padding: "16px 18px", flex: 1, overflowY: "auto" }}>
@@ -266,7 +284,7 @@ export default function IntakeRefillSheet() {
               <button key={sh.id} data-shop={sh.id} disabled={!!busy} onClick={() => choose(sh.id)}
                 style={{ flex: 1, minHeight: 120, borderRadius: 18, border: on ? "3px solid #fff" : "2px solid rgba(255,255,255,.15)", background: on ? (sh.id === "trophy" ? "#a855f7" : "#3b82f6") : "rgba(255,255,255,.07)", color: "#fff", fontSize: 24, fontWeight: 900 }}>
                 {busy === sh.id ? "…" : on ? `Tap again: ${sh.label}` : sh.label}
-                <div style={{ fontSize: 13, fontWeight: 700, opacity: 0.8, marginTop: 6 }}>then {sh.side}</div>
+                <div style={{ fontSize: 13, fontWeight: 700, opacity: 0.8, marginTop: 6 }}>then {divisionNeverKeeps(sh.sideId, { categoryKey: rec.categoryKey }) ? "Hub 2" : sh.side}</div>
               </button>
             );
           })}
@@ -316,6 +334,7 @@ export default function IntakeRefillSheet() {
           <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{rec.name}</div>
           <div data-step-title style={{ fontSize: 30, lineHeight: 1.1, marginTop: 4, color: stepNo === 2 ? "#ffb020" : stepNo === 3 ? "#60a5fa" : stepNo === 4 ? "#f472b6" : "#3ddc84" }}>{current.title}</div>
           <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)", marginTop: 6 }}>{rec.reason} · {units} {unitWord} · take each size there now, then confirm it</div>
+          {rec.notice ? <div data-intake-notice style={{ fontSize: 14, color: "#ffb020", marginTop: 6 }}>{rec.notice}</div> : null}
         </div>
         <div style={{ flex: 1, overflowY: "auto", padding: "6px 14px 14px" }}>
           {current.lines.map((l) => {
