@@ -298,6 +298,8 @@ function chooseDivisionOwner({ seats, rawStock, openIndex, refillRequests, pid }
   return { shop: OWNER_DEFAULT, why: "default", units, inbound };
 }
 
+// Kept whole at some division shop (Concrete: perfume) — outside the one-owner rule.
+const keepsWholeAnywhere = (p) => !!p && DIVISION_SHOPS.some((s) => divisionKeepsWhole(s, p));
 /**
  * The owners this scan reads, and what to write. Pure.
  *   seats   the scan's effective seats (planSeats().effective)
@@ -312,7 +314,7 @@ function planDivisionOwners({ seats, rawStock, openIndex = {}, refillRequests = 
   const both = new Set(Object.keys(seats?.[DIVISION_SHOPS[0]] || {}).filter((pid) => seatedAtBothShops(seats, pid)));
   for (const pid of both) {
     const p = products?.[pid];
-    if (!p || isDivisionFootwear(p) || SEAT_PID_BAD.test(pid)) continue;
+    if (!p || isDivisionFootwear(p) || SEAT_PID_BAD.test(pid) || keepsWholeAnywhere(p)) continue;
     const have = kept[pid];
     if (divisionIsObj(have) && DIVISION_SHOPS.includes(have.shop)) { effective[pid] = have; continue; }
     const c = chooseDivisionOwner({ seats, rawStock, openIndex, refillRequests, pid });
@@ -325,7 +327,7 @@ function planDivisionOwners({ seats, rawStock, openIndex = {}, refillRequests = 
   for (const [pid, have] of Object.entries(kept)) {
     if (effective[pid] || SEAT_PID_BAD.test(pid)) continue;
     const p = products?.[pid];
-    if (seatedAtBothShops(seats, pid) && !(p && isDivisionFootwear(p))) {
+    if (seatedAtBothShops(seats, pid) && !(p && (isDivisionFootwear(p) || keepsWholeAnywhere(p)))) {
       if (divisionIsObj(have) && DIVISION_SHOPS.includes(have.shop)) effective[pid] = have;
       continue;
     }
@@ -342,6 +344,9 @@ function planDivisionOwners({ seats, rawStock, openIndex = {}, refillRequests = 
  */
 function divisionNotOwner(division, dest, pid, size, products, { ignoreLocks = false } = {}) {
   if (!division || !DIVISION_SHOPS.includes(dest)) return false;
+  // A product a shop keeps WHOLE (Concrete: every perfume, Junid 15 Dec 2026)
+  // has no single owner: Concrete keeps its own number and Pine its own.
+  if (keepsWholeAnywhere(products?.[pid])) return false;
   const owner = division.owners?.[pid];
   // HELD: a fresh owner decision the scan could not save — neither shop gets a
   // new request for it until a scan saves one (the scan sets { hold: true }).

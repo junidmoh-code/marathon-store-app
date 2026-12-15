@@ -100,6 +100,23 @@ test("CONCRETE KEEPS PERFUME (Junid 15 Dec): its own row (10, ask at 5) — abov
   assert.equal(dv.divisionKeepsWhole("concrete", { category: "Clothing", categoryKey: "t-shirts" }), false, "perfume only");
 });
 
+test("a perfume SEATED AT BOTH Pine and Concrete has no single owner: Concrete gets its own 10, Pine keeps its own number (review, PR #1219)", () => {
+  const w = bigWorld(0);
+  w.stock.concrete.pf = { _: shelf(0) }; w.stock["marathon-pine"].pf = { _: shelf(0) };
+  w.seats.concrete.pf = seat; w.seats["marathon-pine"].pf = seat;
+  const o = dv.planDivisionOwners({ seats: w.seats, rawStock: w.stock, owners: {}, products: w.products, nowIso: ISO });
+  assert.equal(o.effective.pf, undefined, "no owner decided");
+  const stale = dv.planDivisionOwners({ seats: w.seats, rawStock: w.stock, owners: { pf: { shop: "marathon-pine", why: "units", at: ISO } }, products: w.products, nowIso: ISO });
+  assert.equal(stale.writes.pf, null, "a stale owner record is cleared");
+  const cfgP = cfgC({ categoryPolicy: { perfumes: { "marathon-pe": { target: 8, minQty: 4, reorderPoint: 3 }, hub2: CONC, concrete: CONC } } });
+  for (const owner of ["marathon-pine", "concrete"]) {
+    const p = plan(w, cfgP, { divisionOwners: { pf: { shop: owner, why: "units", at: ISO } } });
+    const q = (d) => p.intents.filter((i) => i.dest === d && i.productId === "pf").map((i) => i.qty);
+    assert.deepEqual(q("concrete"), [10], `owner ${owner}: Concrete still gets its own 10`);
+    assert.deepEqual(q("marathon-pine"), [8], `owner ${owner}: Pine unchanged (follows PE's 8)`);
+  }
+});
+
 test("Concrete seats perfume like any non-footwear item; an existing perfume seat stays", () => {
   const products = { pf: PERF };
   const r = dv.planSeats({ rawStock: { concrete: { pf: { _: shelf(3) } } }, seats: { concrete: {} }, movements: [], products, nowIso: ISO });
