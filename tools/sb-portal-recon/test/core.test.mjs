@@ -52,19 +52,21 @@ test("which page: the report, the sign-in form, or a PIN prompt", () => {
   assert.equal(classifyPage({}), "unknown");
 });
 
-test("the login alert goes ONCE per outage", () => {
+test("the login alert goes once a day while the outage lasts", () => {
   assert.equal(shouldAlert({}), true);
-  assert.equal(shouldAlert({ loginAlertAt: 10 }), false);
-  assert.equal(shouldAlert({ loginAlertAt: 10, lastOkAt: 5 }), false);
-  assert.equal(shouldAlert({ loginAlertAt: 10, lastOkAt: 20 }), true);
+  assert.equal(shouldAlert({ loginAlertAt: 10 }, 20), false);
+  assert.equal(shouldAlert({ loginAlertAt: 10, lastOkAt: 5 }, 20), false);
+  assert.equal(shouldAlert({ loginAlertAt: 10, lastOkAt: 20 }, 30), true);
+  // 15 Dec 2026: still out the next day, so it is said again.
+  assert.equal(shouldAlert({ loginAlertAt: 10, lastOkAt: 5 }, 10 + 20 * 3600000), true);
   const m = loginAlert({ kind: "otp" });
   assert.equal(m.to, "gunidmoh@gmail.com");
   assert.equal(m.subject, "SimplyBLU needs a fresh login on the Mac mini");
-  // Junid signs in by hand in a Chrome window; no step asks him to type a password into a script.
+  // The lasting fix is the saved Keychain login (15 Dec 2026); the hand sign-in is named as a one-day one.
   for (const kind of ["otp", "login"]) {
     const t = loginAlert({ kind }).text;
     assert.match(t, /sign-in\.sh/);
-    assert.doesNotMatch(t, /save-login|Keychain asks/);
+    assert.match(t, /save-login\.sh/);
   }
 });
 
