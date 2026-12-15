@@ -194,3 +194,33 @@ test("S68: an order that closes while its entry is being written ends up closed 
   assert.equal(db.root.display_requests_open?.division_1?.p1?.["060"], undefined);
   assert.equal(db.root.settings?.displayRows_meta?.openRequests?.division_1?.p1?.["060"], undefined);
 });
+
+// S78 — Hub 2 <-> Hub 3 moves are not new stock (Junid, 15 Dec 2026).
+test("Hub 2 -> Hub 3 and Hub 3 -> Hub 2 moves raise no request, by any path", async () => {
+  for (const m of [
+    { ...ARRIVAL, type: "transfer_out", from: "hub2", to: "hub3" },            // direct send / designer move
+    { ...ARRIVAL, type: "transfer_out", from: "hub3", to: "hub2" },            // Hub 3 pull
+    { ...ARRIVAL, type: "transfer_in", from: "in_transit", transitFrom: "hub2", to: "hub3" }, // manual, received
+    { ...ARRIVAL, type: "transfer_in", from: "in_transit", transitFrom: "hub3", to: "hub2" },
+  ]) {
+    const db = fakeDb(seed());
+    const r = await handleArrival(db, "mvh", m, { registry: REG, nowMs: NOW });
+    assert.equal(r.skip, "hub2_hub3_move", JSON.stringify(m));
+    assert.equal(orders(db).length, 0, JSON.stringify(m));
+    assert.equal(db.root.display_requests_auto, undefined);
+  }
+});
+
+test("new stock from Central, Hub 1 moves and a sale replacement path still raise", async () => {
+  for (const m of [
+    { ...ARRIVAL, type: "transfer_out", from: "central", to: "hub3" },
+    { ...ARRIVAL, type: "transfer_out", from: "central", to: "hub2" },
+    { ...ARRIVAL, type: "transfer_in", from: "in_transit", transitFrom: "central", to: "hub3" },
+    { ...ARRIVAL, type: "transfer_out", from: "hub1", to: "hub3" },
+    { ...ARRIVAL, type: "transfer_out", from: "hub3", to: "hub1" },
+  ]) {
+    const db = fakeDb(seed());
+    const r = await handleArrival(db, "mvn", m, { registry: REG, nowMs: NOW });
+    assert.equal(r.raised, true, JSON.stringify(m));
+  }
+});

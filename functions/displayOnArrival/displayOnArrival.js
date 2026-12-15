@@ -80,6 +80,25 @@ function arrivalHub(m, registry) {
   return null;
 }
 
+/**
+ * HUB 2 <-> HUB 3 MOVES NEVER ASK FOR A DISPLAY (Junid, 15 Dec 2026, S78).
+ * Stock moved between those two hubs is not new stock: the shoe is already on
+ * the network, so no automatic display request, by any path (manual transfer,
+ * in-transit receipt, Hub 3 pull, designer move). Decided from where the stock
+ * CAME FROM, never from whether the hub has held the product before. Genuinely
+ * new stock (Central, a supplier receipt) and Hub 1 moves are untouched.
+ */
+const HUB_2_3 = new Set(["hub2", "hub3"]);
+function movedBetweenHub2AndHub3(m, hub, registry) {
+  if (!m || !HUB_2_3.has(hub)) return false;
+  // transfer_in out of in_transit names the real origin in transitFrom;
+  // a direct transfer_out names it in from.
+  const raw = m.from === "in_transit" ? m.transitFrom : m.from;
+  if (!raw || typeof raw !== "string") return false;
+  const origin = resolveLocationId(registry, raw);
+  return HUB_2_3.has(origin) && origin !== hub;
+}
+
 /** SA calendar-day key, exactly as the app's saTodayKey (month is 0-based there). */
 function saDayKey(nowMs) {
   const d = new Date(nowMs + 2 * 3600 * 1000);
@@ -149,6 +168,7 @@ async function handleArrival(db, movementId, m, { nowMs = Date.now(), registry =
   const reg = registry || await loadNetwork(db);
   const hub = arrivalHub(m, reg);
   if (!hub) return { skip: "not_hub_arrival" };
+  if (movedBetweenHub2AndHub3(m, hub, reg)) return { hub, skip: "hub2_hub3_move" };
   // Only a hub the app sends sneakers from (the button's own hub list).
   if (!S.gatedSneakerHubs(reg).includes(hub)) return { skip: "hub_not_gated" };
   const pid = m.productId;
@@ -307,4 +327,4 @@ const displayOpenIndex = onValueWritten(
   }
 );
 
-module.exports = { requestOpen, divisionKey, divisionShops, divisionOrder, DIVISION_REQUEST_LABEL, displayRequestOnArrival, displayOpenIndex, handleArrival, syncOpenIndex, arrivalHub, openIndexUpdates, saDayKey, OPEN_INDEX_ROOT, AUTO_LOG_ROOT };
+module.exports = { requestOpen, divisionKey, divisionShops, divisionOrder, DIVISION_REQUEST_LABEL, displayRequestOnArrival, displayOpenIndex, handleArrival, syncOpenIndex, arrivalHub, movedBetweenHub2AndHub3, openIndexUpdates, saDayKey, OPEN_INDEX_ROOT, AUTO_LOG_ROOT };
