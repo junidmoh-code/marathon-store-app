@@ -54,12 +54,23 @@ export async function fileToJpegBase64(file, max = 1600) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+/** Tells the list that this row's panel is open (true) and closed or gone (false): nothing may move meanwhile. */
+function useOpenSignal(open, onOpenChange) {
+  const cb = useRef(onOpenChange);
+  cb.current = onOpenChange;
+  useEffect(() => {
+    if (!open) return undefined;
+    if (cb.current) cb.current(true);
+    return () => { if (cb.current) cb.current(false); };
+  }, [open]);
+}
+
 /**
  * UPLOAD BOX — a button; the phone's own picker (Take Photo / Photo Library / Choose File); then a tick
  * "Use for all <brand> shoes" and Save. props: pid, brand (shown in the tick, may be null), api ({ boxFind }),
  * onDone(view), style, disabled, encode (tests).
  */
-export function UploadBox({ pid, brand = null, kind = "shoe", api, onDone = () => {}, style = null, disabled = false, encode = fileToJpegBase64, panelTarget = null }) {
+export function UploadBox({ pid, brand = null, kind = "shoe", api, onDone = () => {}, style = null, disabled = false, encode = fileToJpegBase64, panelTarget = null, onOpenChange = null }) {
   const plural = PLURAL[kind] || PLURAL.shoe;
   const fileRef = useRef(null);
   const [file, setFile] = useState(null);
@@ -68,6 +79,7 @@ export function UploadBox({ pid, brand = null, kind = "shoe", api, onDone = () =
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(null);
+  useOpenSignal(!!file || busy, onOpenChange); // (the "saved" note alone is not an open panel)
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   const pick = (e) => {
     const f = e.target.files && e.target.files[0];
@@ -119,8 +131,9 @@ export function UploadBox({ pid, brand = null, kind = "shoe", api, onDone = () =
  * disabled, style (the button's look, to match Generate), panelTarget (an element under the row's fixed-height
  * button strip — the open panel is drawn there, so the strip never changes height), uploadStyle.
  */
-export default function FindBox({ r, api, onGenerate = null, offer = null, disabled = false, style = null, panelTarget = null, kind: kindProp = null }) {
+export default function FindBox({ r, api, onGenerate = null, offer = null, disabled = false, style = null, panelTarget = null, kind: kindProp = null, onOpenChange = null }) {
   const [open, setOpen] = useState(false);
+  useOpenSignal(open, onOpenChange);
   const [view, setView] = useState(null);     // the brand view from boxFind
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(null);     // the box id being picked

@@ -525,8 +525,8 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
               {a.repost && <button data-testid={`repost-${r.pid}`} disabled={busy} onClick={() => on.repost(r)} style={btn({ ...bGreen, padding: "4px 10px", fontSize: 11, minHeight: 28 })}>Repost</button>}
               {a.remove && <button data-testid={`remove-${r.pid}`} disabled={busy} onClick={() => on.reset(r)} title="Back to To review — it is not posted" style={sm}>Remove</button>}
               {/* APPROVED (Junid, 7 Dec 2026): Find box and Upload box here too — the box is kept for the product. */}
-              {!tools && on.boxApi && hasBoxTools(r) && <FindBox r={r} kind={boxKindOf(r)} api={on.boxApi} disabled={busy} style={sm} panelTarget={panelEl} />}
-              {!tools && on.boxApi && hasBoxTools(r) && <UploadBox pid={r.pid} kind={boxKindOf(r)} api={on.boxApi} disabled={busy} style={sm} panelTarget={panelEl} />}
+              {!tools && on.boxApi && hasBoxTools(r) && <FindBox r={r} kind={boxKindOf(r)} api={on.boxApi} disabled={busy} style={sm} panelTarget={panelEl} onOpenChange={on.boxOpen} />}
+              {!tools && on.boxApi && hasBoxTools(r) && <UploadBox pid={r.pid} kind={boxKindOf(r)} api={on.boxApi} disabled={busy} style={sm} panelTarget={panelEl} onOpenChange={on.boxOpen} />}
               {a.reject && <button data-testid={`reject-${r.pid}`} disabled={busy} onClick={() => on.reject(r)} style={{ ...sm, color: RED }}>Reject</button>}
               {a.useCurrent && <button data-testid={`use-current-${r.pid}`} disabled={busy} onClick={() => on.use(r, "current")} style={a.useCurrentPrimary ? btn({ ...bBlue, padding: "4px 8px", fontSize: 11, minHeight: 28 }) : sm}>Use current photo</button>}
               {a.useAi && <button data-testid={`use-ai-${r.pid}`} disabled={busy} onClick={() => on.use(r, "generated")} style={sm}>Use AI photo</button>}
@@ -536,8 +536,8 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
               {/* FIND BOX (Junid, 5 Dec 2026): the brand's box found online, 3 shown, the one he taps replaces the plain/brown box.
                   EVERY PRODUCT THAT IS NOT CLOTHING (Junid, 7 Dec 2026): watches, glasses, perfume, bags, caps, jewellery …
                   get Find box and Upload box too (their own kind of box). Generate with this box: shoes, as before. */}
-              {on.boxApi && hasBoxTools(r) && <FindBox r={r} kind={boxKindOf(r)} api={on.boxApi} offer={isShoeRow(r) ? on.boxOffers && on.boxOffers[r.pid] : null} disabled={!!gen || r.generating} onGenerate={isShoeRow(r) && (a.generate || a.regenerate) ? (row, boxKey) => on.generate(row, null, boxKey) : null} style={sm} panelTarget={panelEl} />}
-              {on.boxApi && hasBoxTools(r) && <UploadBox pid={r.pid} kind={boxKindOf(r)} api={on.boxApi} disabled={!!gen || r.generating} style={sm} panelTarget={panelEl} />}
+              {on.boxApi && hasBoxTools(r) && <FindBox r={r} kind={boxKindOf(r)} api={on.boxApi} offer={isShoeRow(r) ? on.boxOffers && on.boxOffers[r.pid] : null} disabled={!!gen || r.generating} onGenerate={isShoeRow(r) && (a.generate || a.regenerate) ? (row, boxKey) => on.generate(row, null, boxKey) : null} style={sm} panelTarget={panelEl} onOpenChange={on.boxOpen} />}
+              {on.boxApi && hasBoxTools(r) && <UploadBox pid={r.pid} kind={boxKindOf(r)} api={on.boxApi} disabled={!!gen || r.generating} style={sm} panelTarget={panelEl} onOpenChange={on.boxOpen} />}
               {a.replace && <button data-testid={`replace-${r.pid}`} disabled={!!gen} onClick={() => on.replace(r)} style={sm}>Replace photo</button>}
               {a.findOnline && <button data-testid={`find-${r.pid}`} disabled={!!gen} onClick={() => on.findOnline(r)} style={sm}>Find online</button>}
             </div>}
@@ -968,11 +968,13 @@ export default function BlackFridayScreen({ api, onExit }) {
   selectedRef.current = selected;
   const lastTouch = useRef(0);    // his last touch or scroll (a finger on the screen: nothing moves)
   const openNow = useRef(false);  // a photo, popup, the stage sheet, Scheduling or Select mode is open
+  const boxesOpen = useRef(0);    // Find box / Upload box panels open on the rows
   const tapRef = useRef(false); // a tap still on its way to the server (its row is not settled yet)
   tapRef.current = busy || pending.size > 0;
-  const mayRetake = () => !openNow.current && Date.now() - lastTouch.current >= 1500 && !tapRef.current && !selectedRef.current.size && !settledRef.current.size && !touched.current.size && !(typeof window !== "undefined" && (window.scrollY || 0) >= 50);
+  // retake: true (coming back to the card), or the ms without a touch it needs, judged when the answer is in hand
+  const mayRetake = (retake) => !openNow.current && boxesOpen.current === 0 && Date.now() - lastTouch.current >= (retake === true ? 1500 : retake) && !tapRef.current && !selectedRef.current.size && !settledRef.current.size && !touched.current.size && !(typeof window !== "undefined" && (window.scrollY || 0) >= 50);
   // (the data first, then the order let go: the other way round, a render in between would freeze the old rows again)
-  const swapIn = (d, wantRetake = false) => { const retake = wantRetake && mayRetake(); keepAnchor.current = retake ? null : visibleAnchor(); setMain(d); setError(null); if (retake) resync([tabRef.current, "under"]); };
+  const swapIn = (d, wantRetake = false) => { const retake = wantRetake && mayRetake(wantRetake); keepAnchor.current = retake ? null : visibleAnchor(); setMain(d); setError(null); if (retake) resync([tabRef.current, "under"]); };
   // The whole main view computed now (bfCampaignList, no view): after an action whose answer carries no row
   // (bulk, Approve all 30+, Undo, a new photo), on ↻, and when the precomputed list cannot be read.
   const reading = useRef(0); // reads on their way: the live check never overtakes (and so drops) one on a slow line
@@ -1003,7 +1005,7 @@ export default function BlackFridayScreen({ api, onExit }) {
       const base = mainRef.current;
       const live = { selection: h.selection || null, brain: h.brain || null, dirty: !!h.dirty };
       if (base && !base.full && base.indexAt === h.at && !force) {
-        const letGo = retake && mayRetake(); // no newer list, but rows may still be held back from before
+        const letGo = retake && mayRetake(retake); // no newer list, but rows may still be held back from before
         setMain((d) => (d ? { ...d, ...live, totals: h.totals || d.totals, cached: false } : d));
         setError(null);
         if (letGo) resync([tabRef.current, "under"]);
@@ -1487,6 +1489,7 @@ export default function BlackFridayScreen({ api, onExit }) {
     generate: (r, chosen, boxKey = null) => (useQueue ? askThenQueue(r, boxKey) : generate(r, chosen, boxKey)),
     retry: (r) => on.generate(r, null, lastBox.current[r.pid] || null),
     boxApi: api.boxFind ? api : null,
+    boxOpen: (o) => { boxesOpen.current += o ? 1 : -1; },
     boxOffers,
     gallery: (r) => { viewerAt.current = null; setNote(null); setViewer(r); },
     thumb: api.thumb,
@@ -1779,7 +1782,7 @@ export default function BlackFridayScreen({ api, onExit }) {
     const iv = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       if (reading.current > 0 || tapRef.current) return;
-      load({ retake: !openNow.current && Date.now() - lastTouch.current >= IDLE_MS });
+      load({ retake: IDLE_MS });
     }, LIVE_CHECK_MS);
     return () => clearInterval(iv);
   }, [useIndex, load]);
