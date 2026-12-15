@@ -1049,9 +1049,9 @@ test("SWEEP: refreshes an unanswered question every 5 h; stops once answered, sk
   await ia.reraiseIntake({ db, pid: "rs1", deviceId: "dev-abc123", nowMs: NOW });
   let o = await ia.reraiseSweep({ db, nowMs: NOW + 3600e3 });
   assert.deepEqual([o.kept, o.refreshed], [1, 0]);
-  o = await ia.reraiseSweep({ db, nowMs: NOW + 5.5 * 3600e3 });
+  o = await ia.reraiseSweep({ db, nowMs: NOW + 4.5 * 3600e3 });
   assert.deepEqual([o.kept, o.refreshed], [1, 1]);
-  assert.equal(readAt(db.state.root, "settings/autosolve/intakeRestocks/rs1").at, NOW + 5.5 * 3600e3);
+  assert.equal(readAt(db.state.root, "settings/autosolve/intakeRestocks/rs1").at, NOW + 4.5 * 3600e3);
   // answered → stops
   await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "rs1", shop: "marathon-pe" }, nowMs: NOW + 6 * 3600e3 });
   o = await ia.reraiseSweep({ db, nowMs: NOW + 7 * 3600e3 });
@@ -1068,4 +1068,21 @@ test("SWEEP: refreshes an unanswered question every 5 h; stops once answered, sk
   assert.equal((await ia.reraiseSweep({ db: db3, nowMs: NOW + 60e3 })).stopped.rs3, "nothing at Central");
   const r3 = readAt(db3.state.root, "settings/autosolve/intake/rs3");
   assert.equal(r3.status, "nothing"); assert.match(r3.reason, /nothing at Central/);
+});
+test("RE-RAISE never brings back a question staff answered, closed or left", async () => {
+  const answered = reraiseWorld("ra1", 5); (answered.state.root.settings.autosolve.intake ||= {}).ra1 = { status: "nothing", kind: "clothing", at: NOW - 1000, answer: { shop: "trophy" }, noticeAck: { at: NOW } };
+  assert.match((await ia.reraiseIntake({ db: answered, pid: "ra1", deviceId: "dev-abc123", sinceMs: NOW - 5000, nowMs: NOW })).skipped, /already asked/);
+  const left = reraiseWorld("ra2", 5); (left.state.root.settings.autosolve.intake ||= {}).ra2 = { status: "pending", kind: "clothing", at: NOW - 9e6, left: { at: NOW - 8e6 } };
+  assert.match((await ia.reraiseIntake({ db: left, pid: "ra2", deviceId: "dev-abc123", sinceMs: NOW - 1000, nowMs: NOW })).skipped, /left it/);
+  // an older record from BEFORE the stock arrived does not block it
+  const older = reraiseWorld("ra3", 5); (older.state.root.settings.autosolve.intake ||= {}).ra3 = { status: "done", kind: "clothing", at: NOW - 9e6 };
+  assert.equal((await ia.reraiseIntake({ db: older, pid: "ra3", deviceId: "dev-abc123", sinceMs: NOW - 1000, nowMs: NOW })).decided, "ask");
+});
+test("SWEEP: a staff answer between the sweep's read and its close is never overwritten", async () => {
+  const db = reraiseWorld("rc1", 30);
+  await ia.reraiseIntake({ db, pid: "rc1", deviceId: "dev-abc123", nowMs: NOW });
+  db.state.root.stock.central.rc1 = cells({ _: 0 });
+  db.state.root.settings.autosolve.intake.rc1.answer = { shop: "marathon-pe", at: NOW + 1 };   // answered meanwhile
+  await ia.reraiseSweep({ db, nowMs: NOW + 60e3 });
+  assert.equal(readAt(db.state.root, "settings/autosolve/intake/rc1").status, "ask");
 });

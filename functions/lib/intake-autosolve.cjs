@@ -1056,7 +1056,8 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
 // The record is registered under RERAISE so the sweep below keeps it showing
 // until staff answer it (the phone's restock list drops entries after 6 h).
 const RERAISE = `${ROOT}/reraise`;
-const RERAISE_REFRESH_MS = 5 * 3600e3;            // inside the phone's 6 h window
+const RERAISE_REFRESH_MS = 4 * 3600e3;            // well inside the phone's 6 h window
+const RERAISE_MAX_PER_PHONE = 15;                   // the phone watches its 20 newest restock entries
 const BELTS_REPAIR_BY = "system:s66-belts";
 const reachedShop = async (db, pid) => {
   for (const loc of SHOP_LOCS) {
@@ -1081,13 +1082,21 @@ async function reraiseBlock({ db, pid, rec }) {
   if (!(sumOf(free) > 0)) return "nothing at Central";
   return null;
 }
-async function reraiseIntake({ db, pid, deviceId, uid = "system:s66-reraise", nowMs, why = "never asked" }) {
+// `sinceMs`: when the stock that was never asked about arrived. A record made
+// at or after it means the question WAS asked (answered, closed or undone):
+// never brought back. A record staff left ("leave it") is never brought back.
+async function reraiseIntake({ db, pid, deviceId, sinceMs = Infinity, uid = "system:s66-reraise", nowMs, why = "never asked" }) {
   if (!/^[-A-Za-z0-9_]{1,64}$/.test(pid)) return { skipped: "bad id" };
   if (!(typeof deviceId === "string" && /^[-A-Za-z0-9_]{6,64}$/.test(deviceId))) return { skipped: "loading phone unknown" };
   const product = await val(db, `products/${pid}`);
   if (!product || isDeactivated(product) || (!isSneaker(product) && !isClothingProduct(product))) return { skipped: "not distributed by the pop-up" };
   const existing = await val(db, `${INTAKE}/${pid}`);
   if (existing && (existing.status === "pending" || existing.status === "ask") && !existing.left) return { skipped: "already waiting" };
+  if (existing?.repair?.by === BELTS_REPAIR_BY) return { skipped: "belt already raised (14 Dec)" };
+  if (existing?.left) return { skipped: "staff left it" };
+  if (existing && !(num(existing.at) < num(sinceMs))) return { skipped: "already asked" };
+  const waitingHere = Object.values((await val(db, RERAISE)) || {}).filter((e) => e?.deviceId === deviceId).length;
+  if (waitingHere >= RERAISE_MAX_PER_PHONE) return { skipped: `that phone already has ${RERAISE_MAX_PER_PHONE} waiting` };
   const block = await reraiseBlock({ db, pid, rec: existing });
   if (block) return { skipped: block };
   let round = 1;
@@ -1123,11 +1132,18 @@ async function reraiseSweep({ db, nowMs }) {
     // eslint-disable-next-line no-await-in-loop
     const block = answered ? null : await reraiseBlock({ db, pid, rec });
     if (answered || block) {
-      const upd = { [`${RERAISE}/${pid}`]: null };
-      // An unanswered question with nothing left to share is closed, saying why.
-      if (!answered && rec.status === "ask") Object.assign(upd, { [`${INTAKE}/${pid}/status`]: "nothing", [`${INTAKE}/${pid}/reason`]: `Not asked again — ${block}` });
+      // An unanswered question with nothing left to share is closed, saying
+      // why — only while it is still unanswered (a tap in between wins).
+      if (!answered && rec.status === "ask") {
+        // eslint-disable-next-line no-await-in-loop
+        await db.ref(`${INTAKE}/${pid}`).transaction((raw) => {
+          const cur = raw === null ? rec : raw;
+          if (!cur || cur.status !== "ask" || cur.answer || cur.left || num(cur.round) !== num(e?.round)) return undefined;
+          return { ...cur, status: "nothing", reason: `Not asked again — ${block}` };
+        });
+      }
       // eslint-disable-next-line no-await-in-loop
-      await db.ref().update(upd);
+      await db.ref(`${RERAISE}/${pid}`).remove();
       out.stopped[pid] = answered ? "answered or closed" : block;
       continue;
     }
