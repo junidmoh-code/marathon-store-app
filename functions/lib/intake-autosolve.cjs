@@ -1063,19 +1063,22 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
     // Once answered, the next receive asks afresh for what arrived after it.
     if (existing.status === "ask" && existing.kind === "clothing" && existing.budget) {
       const through = num(existing.budgetThrough) || num(existing.at);
-      const more = await receivedAtCentral({ db, pid, sinceMs: through, nowMs });
+      const more = await receivedAtCentral({ db, pid, sinceMs: through + 1, nowMs });
       if (more && sumOf(more) > 0) {
         const r = await db.ref(`${INTAKE}/${pid}`).transaction((raw) => {
           const cur = raw === null ? existing : raw;
           if (!cur || cur.status !== "ask" || num(cur.at) !== num(existing.at) || (num(cur.budgetThrough) || num(cur.at)) !== through) return undefined;
           const b = { ...(cur.budget || {}) };
           for (const [k, q] of Object.entries(more)) b[k] = num(b[k]) + num(q);
-          return { ...cur, budget: b, budgetThrough: nowMs, units: sumOf(b) };
+          return { ...cur, budget: b, budgetThrough: nowMs + RECEIPT_CLOCK_SLACK_MS, units: sumOf(b) };
         });
         if (r.committed) return { skipped: "already waiting — the new receipt joined it", status: "ask", added: more };
       }
     }
-    return { skipped: "already waiting", status: existing.status };
+    // Already answered and being carried: this receipt is asked about once
+    // that question is finished (the 30-minute check follows it up).
+    if (existing.kind === "clothing") await db.ref(`${FOLLOWUP}/${pid}`).set({ at: nowMs, deviceId: deviceId || existing.by?.deviceId || null, after: num(existing.at) });
+    return { skipped: "already waiting", status: existing.status, ...(existing.kind === "clothing" ? { followUp: true } : {}) };
   }
   // The round only ever goes UP (a counter per product, never the live record),
   // so a restock's movement ids can never repeat an earlier round's.
@@ -1098,10 +1101,13 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
   // receipt after that (even while it was still open) is new. A "nothing"
   // record that found no receipt budgeted nothing, so it sets no bound — a
   // receipt that landed just after it is still found (the 2-hour cap bounds it).
-  const since = !existing || (existing.status === "nothing" && !(num(existing.units) > 0)) ? 0 : num(existing.at);
+  // A record's receipts are counted up to its budgetThrough (now + the clock
+  // slack the window reads); the next window starts strictly after it, so a
+  // retried call or a quick second receive never counts a receipt twice.
+  const since = !existing || (existing.status === "nothing" && !(num(existing.units) > 0)) ? 0 : (num(existing.budgetThrough) || num(existing.at)) + 1;
   const budget = isClothingProduct(product) ? await receivedAtCentral({ db, pid, sinceMs: since, nowMs }) : null;
   // round + restock ride IN the record's create, so no tap can see it without them.
-  const out = await decideIntake({ db, pid, product: view, nowMs, extra: { round, restock: { at: nowMs, by: uid, round }, ...(budget ? { budget } : {}) } });
+  const out = await decideIntake({ db, pid, product: view, nowMs, extra: { round, restock: { at: nowMs, by: uid, round }, ...(budget ? { budget, budgetThrough: nowMs + RECEIPT_CLOCK_SLACK_MS } : {}) } });
   // The pop-up watches only the newest records by product id; an older
   // product's restock is listed here (pruned after 6 hours) so it shows too.
   if (out && !out.skipped) {
@@ -1122,6 +1128,7 @@ async function restockIntake({ db, uid, isSuper = false, data, nowMs }) {
 // The record is registered under RERAISE so the sweep below keeps it showing
 // until staff answer it (the phone's restock list drops entries after 6 h).
 const RERAISE = `${ROOT}/reraise`;
+const FOLLOWUP = `${ROOT}/intakeFollowUp`;   // receipts that landed while a question was being carried
 const RERAISE_REFRESH_MS = 4 * 3600e3;            // well inside the phone's 6 h window
 const RERAISE_MAX_PER_PHONE = 15;                   // the phone watches its 20 newest restock entries
 const BELTS_REPAIR_BY = "system:s66-belts";
@@ -1161,10 +1168,12 @@ async function everyPlaceFull({ db, pid, product }) {
 async function reraiseBlock({ db, pid, rec, mode = "new" }) {
   if (rec?.repair?.by === BELTS_REPAIR_BY) return "belt already raised (14 Dec)";
   if (mode === "receive") {
-    const free = freeAtCentral((await val(db, `stock/${CENTRAL}/${pid}`)) || {});
-    if (!(sumOf(free) > 0)) return "nothing at Central";
     const product = await val(db, `products/${pid}`);
-    if (product && await everyPlaceFull({ db, pid, product })) return "every place is full or covered by open requests";
+    const clothing = !!product && isClothingProduct(product);
+    const open = clothing ? await openRequestsOf(db, pid) : NO_OPEN;
+    const free = freeAtCentral(lessOpenFromCentral((await val(db, `stock/${CENTRAL}/${pid}`)) || {}, open.fromCentral));
+    if (!(sumOf(free) > 0)) return "nothing at Central";
+    if (clothing && await everyPlaceFull({ db, pid, product })) return "every place is full or covered by open requests";
     return null;
   }
   const shop = await reachedShop(db, pid);
@@ -1220,6 +1229,27 @@ async function reraiseIntake({ db, pid, deviceId, sinceMs = 0, uid = "system:s66
     [`${RERAISE}/${pid}`]: { at: nowMs, refreshedAt: nowMs, round, deviceId, why, mode },
   });
   return { ...out, round };
+}
+/** A receipt that landed while its product's question was being carried is
+ *  asked about once that question is finished — through the receive path,
+ *  which counts only receipts after the finished record. Dropped after 2 h. */
+async function followUpSweep({ db, nowMs }) {
+  const list = (await val(db, FOLLOWUP)) || {};
+  const out = { asked: 0, waiting: 0, dropped: 0 };
+  for (const [pid, f] of Object.entries(list)) {
+    // eslint-disable-next-line no-await-in-loop
+    const rec = await val(db, `${INTAKE}/${pid}`);
+    const busy = rec && (rec.status === "pending" || rec.status === "ask") && !rec.left && nowMs - Math.max(num(rec.at), num(rec.restock?.at)) < STALE_WAIT_MS;
+    if (busy && nowMs - num(f?.at) < RECEIPT_WINDOW_MS) { out.waiting++; continue; }
+    if (!busy) {
+      // eslint-disable-next-line no-await-in-loop
+      const r = await restockIntake({ db, uid: "system:s66-followup", isSuper: true, data: { pid, deviceId: f?.deviceId || null }, nowMs }).catch((e) => ({ skipped: String(e?.message || e) }));
+      if (!r.skipped) out.asked++;
+    } else out.dropped++;
+    // eslint-disable-next-line no-await-in-loop
+    await db.ref(`${FOLLOWUP}/${pid}`).remove();
+  }
+  return out;
 }
 /** Every 30 min: keep each re-raised pop-up showing until it is answered; stop
  *  by itself once staff answer, skip ("leave it") or undo it, once Central has
@@ -1327,6 +1357,7 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
   let updates, qty = 0, movementId = null, none = null;
   try {
     const central = await val(db, `stock/${CENTRAL}/${pid}`);
+    const open = rec.kind === "clothing" ? await openRequestsOf(db, pid) : NO_OPEN;
     let want = 0, pineCap = Infinity;
     // A shop step (clothing, or a division-flow sneaker's shop) is judged on
     // the engine's own target there; a sneaker hub step on its policy run.
@@ -1351,9 +1382,9 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
         const tWants = clothingWants({ engine, config, network, product, pid, loc: TROPHY_FIRST_SHOP, centralRow: central || {}, targetRow: await val(db, `stock_targets/${TROPHY_FIRST_SHOP}/${pid}`) });
         const tDone = rec.done?.[TROPHY_FIRST_SHOP]?.[key];
         const tTook = Math.max(num(tDone?.qty), tDone?.claiming ? num(tDone?.plan?.qty) : 0);
-        const tHeldBefore = Math.max(num(await val(db, `stock/${TROPHY_FIRST_SHOP}/${pid}/${key}/qty`)), 0) - tTook;
-        const pHeld = Math.max(num(await val(db, `stock/${loc}/${pid}/${key}/qty`)), 0);
-        const pool = tTook + Math.min(num(freeAtCentral(central)[key]), budgetLeft(rec, key, loc));
+        const tHeldBefore = Math.max(num(await val(db, `stock/${TROPHY_FIRST_SHOP}/${pid}/${key}/qty`)), 0) + num(open.to[TROPHY_FIRST_SHOP]?.[key]) - tTook;
+        const pHeld = Math.max(num(await val(db, `stock/${loc}/${pid}/${key}/qty`)), 0) + num(open.to[loc]?.[key]);
+        const pool = tTook + Math.min(Math.max(num(freeAtCentral(central)[key]) - num(open.fromCentral[key]), 0), budgetLeft(rec, key, loc));
         pineCap = trophyFirstSize(pool, Math.max(num(tWants[key]?.want) - Math.max(tHeldBefore, 0), 0), Math.max(want - pHeld, 0)).pine;
       }
     } else {
@@ -1363,7 +1394,6 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
     }
     // Never more than is left of what this intake added (Junid 13 Dec 15:56),
     // nor more than Central holds less its open requests (Junid 15 Dec 14:15).
-    const open = rec.kind === "clothing" ? await openRequestsOf(db, pid) : NO_OPEN;
     const free = Math.min(Math.max(num(freeAtCentral(central)[key]) - num(open.fromCentral[key]), 0), budgetLeft(rec, key, loc));
     // What the destination already holds of this size, and what is already on
     // an open request to it, counts against its policy (never sent twice).
@@ -1698,7 +1728,7 @@ module.exports = {
   sizeKeyOf, brandKeyOf, isKidsSneaker, realSizes, isSneaker,
   sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, stepsComplete, raiseShopBatch, finishIntake, hubLegLines, hubOwnWants, planHubLeg, receivedAtCentral, capToBudget, budgetLeft, restockIntake, lessOnHand, runLessOnHand, moveNow, intakeMovementId, MOVE_REASON,
   clothingWantsForTest: (a) => clothingWants(a),
-  oneSizeOfPerSizePolicy, ONE_SIZE_POLICY_LOCS, reraiseIntake, reraiseSweep, reraiseBlock, RERAISE, noPolicyNotice, openRequestsOf, FULL_NOTICE, NOTHING_FREE_NOTICE, everyPlaceFull,
+  oneSizeOfPerSizePolicy, ONE_SIZE_POLICY_LOCS, reraiseIntake, reraiseSweep, reraiseBlock, RERAISE, noPolicyNotice, openRequestsOf, FULL_NOTICE, NOTHING_FREE_NOTICE, everyPlaceFull, followUpSweep, FOLLOWUP,
   decideIntake, confirmIntakeSize, IntakeError, writeHistory, closeIntake, loadSneakerPolicy, chooseClothingShop, chooseSneakerHub, planHubThenHub3, DIVISION_FLOW, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
   buildSneakerPatterns, manualSneakerSolves, qualifies, refreshSneakerPatterns, buildClothingPatterns, refreshClothingPatterns,
 };

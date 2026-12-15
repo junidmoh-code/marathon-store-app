@@ -15,7 +15,9 @@ import { dirname, join } from "path"; import { fileURLToPath } from "url"; impor
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
 const opt = (k) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : null);
-const EXECUTE = argv.includes("--execute"); const RECEIVE = argv.includes("--receive");   // a receive of an existing product (Junid 15 Dec 14:15) const LOG = opt("--log"); const SINCE = opt("--since");
+// --receive: a receive of an existing product (Junid 15 Dec 14:15)
+const EXECUTE = argv.includes("--execute"); const RECEIVE = argv.includes("--receive");
+const LOG = opt("--log"); const SINCE = opt("--since");
 const PIDS = argv.filter((a, i) => /^p\d+$/.test(a) && !["--log", "--since"].includes(argv[i - 1]));
 if (!SINCE || !Number.isFinite(Date.parse(SINCE))) { console.error("--since <date> is required"); process.exit(1); }
 if (EXECUTE && (!LOG || LOG.startsWith("--") || existsSync(LOG) || existsSync(`${LOG}.rollback.json`))) { console.error("--execute needs a new --log file"); process.exit(1); }

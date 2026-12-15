@@ -1176,12 +1176,12 @@ test("RECEIVE: the tap counts an open request that appeared after the plan (neve
 test("RECEIVE twice while the question is open: the second receipt joins the same question (one pop-up, budget 48 + 12)", async () => {
   const db = perfRecvWorld("rp5", { central: 60, received: 48 });
   await ia.restockIntake({ db, uid: "u1", data: { pid: "rp5", deviceId: "phone-123456" }, nowMs: NOW });
-  db.state.root.stock_movements.r2 = rcvMv("rp5", "_", 12, NOW + 30e3);
-  const out = await ia.restockIntake({ db, uid: "u1", data: { pid: "rp5", deviceId: "phone-123456" }, nowMs: NOW + 60e3 });
+  db.state.root.stock_movements.r2 = rcvMv("rp5", "_", 12, NOW + 90e3);
+  const out = await ia.restockIntake({ db, uid: "u1", data: { pid: "rp5", deviceId: "phone-123456" }, nowMs: NOW + 120e3 });
   assert.match(out.skipped, /joined/);
   assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/rp5").budget, { _: 60 });
   // a third call with nothing new adds nothing
-  await ia.restockIntake({ db, uid: "u1", data: { pid: "rp5", deviceId: "phone-123456" }, nowMs: NOW + 90e3 });
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "rp5", deviceId: "phone-123456" }, nowMs: NOW + 150e3 });
   assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/rp5").budget, { _: 60 });
 });
 test("RE-RAISE A RECEIVE: already in the shops with an open request is NOT a skip; only what that receive brought; stops only when every place is full", async () => {
@@ -1220,4 +1220,32 @@ test("RECEIVE minutes after the SAVE (Diesel tee / Calvin Klein watch): once the
 test("a receive before the save trigger has run is still the trigger's (never two questions)", async () => {
   const db = perfumeWorld("fs2", 48);
   assert.match((await ia.restockIntake({ db, uid: "u1", data: { pid: "fs2" }, nowMs: NOW })).skipped, /save trigger/);
+});
+test("RECEIVE retried (phone retry) or a receipt stamped at the window's edge: never counted twice", async () => {
+  const db = perfRecvWorld("rd1", { central: 60, received: 48 });
+  db.state.root.stock_movements.ahead = rcvMv("rd1", "_", 12, NOW + 30e3);   // stamped 30 s ahead of the server clock
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "rd1", deviceId: "phone-123456" }, nowMs: NOW });
+  assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/rd1").budget, { _: 60 });
+  const r = await ia.restockIntake({ db, uid: "u1", data: { pid: "rd1", deviceId: "phone-123456" }, nowMs: NOW + 8000 });   // the retry
+  assert.equal(r.added, undefined);
+  assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/rd1").budget, { _: 60 });
+});
+test("RECEIVE after staff chose the shop: followed up — asked about once that question is finished, only the new receipt", async () => {
+  const db = perfRecvWorld("rf1", { central: 48, received: 48 });
+  await ia.restockIntake({ db, uid: "u1", data: { pid: "rf1", deviceId: "phone-123456" }, nowMs: NOW });
+  await ia.chooseClothingShop({ db, uid: "u1", data: { pid: "rf1", shop: "marathon-pe" }, nowMs: NOW + 1000 });
+  db.state.root.stock.central.rf1 = cells({ _: 54 });
+  db.state.root.stock_movements.r2 = rcvMv("rf1", "_", 6, NOW + 120e3);
+  const r = await ia.restockIntake({ db, uid: "u1", data: { pid: "rf1", deviceId: "phone-123456" }, nowMs: NOW + 130e3 });
+  assert.equal(r.followUp, true);
+  let f = await ia.followUpSweep({ db, nowMs: NOW + 200e3 });
+  assert.equal(f.waiting, 1);   // still being carried
+  let t = NOW + 300e3;
+  for (const step of ["s1", "s2", "s3"]) for (const k of Object.keys(readAt(db.state.root, "settings/autosolve/intake/rf1").steps[step]?.lines || {})) await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "rf1", step, key: k }, nowMs: (t += 1000) });
+  assert.equal(readAt(db.state.root, "settings/autosolve/intake/rf1").status, "done");
+  f = await ia.followUpSweep({ db, nowMs: NOW + 900e3 });
+  assert.equal(f.asked, 1, JSON.stringify(f));
+  const rec = readAt(db.state.root, "settings/autosolve/intake/rf1");
+  assert.equal(rec.status, "ask"); assert.deepEqual(rec.budget, { _: 6 }); assert.equal(rec.by.deviceId, "phone-123456");
+  assert.equal(readAt(db.state.root, "settings/autosolve/intakeFollowUp/rf1") ?? null, null);
 });
