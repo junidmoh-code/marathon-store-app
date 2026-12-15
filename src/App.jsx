@@ -5743,7 +5743,7 @@ function AdminReviewCategoriesTab({ products = [] }) {
   );
 }
 
-import { needsCost, needsRetail, needsAny, typeOf, createdAt, updatedAt, buildUpdates, validatePrices } from "./utils/missingPrices";
+import { needsCost, needsRetail, needsAny, typeOf, createdAt, updatedAt, buildUpdates, validatePrices, emptyKind, clampPage } from "./utils/missingPrices";
 // EVERY product price write goes through the guarded batch path (audit trail +
 // specials interlock + restore-by-batchId) — never a bare update() on
 // products/{id}/stockPrice|retailPrice. See priceStore.js.
@@ -5793,7 +5793,7 @@ function MissingPricesTab({ products = [] }) {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("newest"); // "newest" | "oldest"
   const [filter, setFilter] = useState("all"); // "all" | a TOP_CATEGORIES value | "Uncategorized"
-  const [page, setPage] = useState(1);
+  const [pageWanted, setPage] = useState(1);
   const [editProduct, setEditProduct] = useState(null); // product being priced
   const [costDraft, setCostDraft] = useState("");
   const [retailDraft, setRetailDraft] = useState("");
@@ -5832,6 +5832,7 @@ function MissingPricesTab({ products = [] }) {
   }, [products, filter, search, sort]);
 
   const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  const page = clampPage(pageWanted, totalPages); // a list that got shorter never leaves a blank page
   const pageItems = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   // Category summary counts (across ALL missing-price products, before filter)
@@ -5841,6 +5842,8 @@ function MissingPricesTab({ products = [] }) {
     for (const [k] of CATEGORY_FILTERS.slice(1)) counts[k] = items.filter(p => typeOf(p) === k).length;
     return counts;
   }, [products]);
+
+  const empty = emptyKind({ productCount: (products || []).length, rowCount: list.length, missingCount: summary.all });
 
   const fmtDate = (ts) => {
     if (!ts) return "—";
@@ -6032,9 +6035,9 @@ function MissingPricesTab({ products = [] }) {
       )}
 
       {/* Empty state */}
-      {list.length === 0 && (
-        <div style={{ textAlign: "center", padding: "60px 20px", color: "#4ACA7A", fontSize: 15, fontWeight: 600 }}>
-          ✅ All products have prices.
+      {empty && (
+        <div style={{ textAlign: "center", padding: "60px 20px", color: empty === "allPriced" ? "#4ACA7A" : "rgba(255,255,255,.6)", fontSize: 15, fontWeight: 600 }}>
+          {empty === "loading" ? "Loading products…" : empty === "noMatch" ? "Nothing here matches. Other products still need a price: tap All or clear the search." : "✅ All products have prices."}
         </div>
       )}
 
@@ -6073,12 +6076,12 @@ function MissingPricesTab({ products = [] }) {
           {/* Pagination */}
           {totalPages > 1 && (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 16 }}>
-              <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
+              <button onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1}
                 style={{ background: page === 1 ? "rgba(255,255,255,.03)" : "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: page === 1 ? "rgba(255,255,255,.3)" : "#fff", padding: "7px 12px", fontSize: 12, cursor: page === 1 ? "default" : "pointer" }}>
                 ← Prev
               </button>
               <span style={{ fontSize: 12, color: "rgba(255,255,255,.5)" }}>Page {page} of {totalPages} · {list.length} products</span>
-              <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}
+              <button onClick={() => setPage(Math.min(totalPages, page + 1))} disabled={page === totalPages}
                 style={{ background: page === totalPages ? "rgba(255,255,255,.03)" : "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: page === totalPages ? "rgba(255,255,255,.3)" : "#fff", padding: "7px 12px", fontSize: 12, cursor: page === totalPages ? "default" : "pointer" }}>
                 Next →
               </button>

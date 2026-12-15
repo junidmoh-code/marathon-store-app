@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import "fake-indexeddb/auto";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import BlackFridayScreen from "./BlackFridayScreen";
+import BlackFridayScreen, { LIVE_CHECK_MS } from "./BlackFridayScreen";
 import { stableView, freeze, rowShape, barText, settledLabel } from "./stableRows";
 import { totalUnits, totalText, createTotalsStore } from "./stockTotal";
 import { receiveText } from "../newArrivals/newArrivalsView";
@@ -282,5 +282,52 @@ describe("the card: coming back to it", () => {
     const r = await awayFor(11 * 60 * 1000, { tick: true });
     expect(order(r)[0]).toBe("p00");
     expect(has(r, "new-bar")).toBe(true);
+  });
+});
+
+// THE CARD UPDATES BY ITSELF (Junid, 15 Dec 2026): it used to ask the server only on opening, after a tap, or after a minute away.
+describe("the card left open", () => {
+  async function leftOpen({ scrollY = 0, touch = false, tick = false, slow = false } = {}) {
+    const on = {};
+    globalThis.document = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {}, querySelector: () => null, querySelectorAll: () => [] };
+    globalThis.window = { scrollY, scrollTo: () => {}, scrollBy: () => {}, addEventListener: (e, f) => { (on[e] ||= []).push(f); }, removeEventListener: () => {} };
+    const ticks = [];
+    const si = vi.spyOn(globalThis, "setInterval").mockImplementation((f, ms) => { ticks.push({ f, ms }); return ticks.length; });
+    const ci = vi.spyOn(globalThis, "clearInterval").mockImplementation((id) => { if (ticks[id - 1]) ticks[id - 1].off = true; });
+    const api = fakeApi();
+    let at = 1, hang = false;
+    api.head = vi.fn(() => (hang ? new Promise(() => {}) : Promise.resolve({ at: at++, v: 4, pageSize: 25, counts: { newArrivals: 0, review: api.st.review.length, approved: 0, posted: 0 }, first: { newArrivals: [], review: api.st.review, approved: [], posted: [] }, totals: {}, rejected: [], styles: {}, meta: {} })));
+    api.pages = vi.fn(async (tab, from) => ({ tab, from, at: at - 1, pages: [] }));
+    const r = await mount(api);
+    const fire = async () => { await act(async () => { ticks.filter((x) => x.ms === LIVE_CHECK_MS && !x.off).forEach((x) => x.f()); }); await flush(); };
+    if (tick) {
+      await act(async () => { byId(r, "select-toggle").props.onClick(); });
+      await act(async () => { byId(r, "row-p01").props.onClick(); });
+    }
+    api.st.review = [row("new1", 200), ...api.st.review];
+    if (touch) await act(async () => { (on.pointerdown || []).forEach((f) => f()); });
+    const before = api.head.mock.calls.length;
+    hang = slow;
+    await fire();
+    if (slow) await fire();
+    si.mockRestore(); ci.mockRestore();
+    return { r, asked: api.head.mock.calls.length - before };
+  }
+  afterEach(() => { delete globalThis.document; delete globalThis.window; });
+
+  it("at the top, untouched: a new row comes in by itself", async () => {
+    const { r } = await leftOpen();
+    expect(order(r)[0]).toBe("new1");
+    expect(has(r, "new-bar")).toBe(false);
+  });
+  it("just touched, scrolled down, or ticked: it waits behind the bar", async () => {
+    for (const o of [{ touch: true }, { scrollY: 400 }, { tick: true }]) {
+      const { r } = await leftOpen(o);
+      expect(order(r)[0]).toBe("p00");
+      expect(has(r, "new-bar")).toBe(true);
+    }
+  });
+  it("a slow answer is waited for, never overtaken by the next check", async () => {
+    expect((await leftOpen({ slow: true })).asked).toBe(1);
   });
 });

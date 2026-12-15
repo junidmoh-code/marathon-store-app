@@ -59,6 +59,11 @@ const BULK_CHUNK = 100;      // a bulk action goes to the server this many at a 
 const SAVE_MS = 400;         // the selection is saved this long after the last tick
 const BOTTOM_ROOM = 64 + 80; // bar + toast: the last row always stays clear of both
 const BACK_REFRESH_MS = 60 * 1000;    // back after this long: one quiet check of the server's list (changed rows only)
+// THE CARD UPDATES BY ITSELF (Junid, 15 Dec 2026): while it is open and looked at, the server's list is checked this
+// often. New rows are put in by themselves only while he is at the top and has not touched the screen for IDLE_MS
+// (and has nothing ticked, approved, open or on its way): otherwise they wait behind the "N new" bar, as before.
+export const LIVE_CHECK_MS = 30 * 1000;
+export const IDLE_MS = 10 * 1000;
 const MORE_AHEAD_PX = 1500;  // the next rows are fetched when the end of the loaded ones is this close
 const SOON_TRIES = 6;        // after a tap: re-check the server's list this many times while it is still being rebuilt
 const rand = (n) => `R${(Number(n) || 0).toFixed(2)}`;
@@ -961,22 +966,26 @@ export default function BlackFridayScreen({ api, onExit }) {
   // nothing ticked, tapped, approved or changed on screen. Otherwise nothing moves (the bar), and Undo stays.
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
+  const lastTouch = useRef(0);    // his last touch or scroll (a finger on the screen: nothing moves)
+  const openNow = useRef(false);  // a photo, popup, the stage sheet, Scheduling or Select mode is open
   const tapRef = useRef(false); // a tap still on its way to the server (its row is not settled yet)
   tapRef.current = busy || pending.size > 0;
-  const mayRetake = () => !tapRef.current && !selectedRef.current.size && !settledRef.current.size && !touched.current.size && !(typeof window !== "undefined" && (window.scrollY || 0) >= 50);
+  const mayRetake = () => !openNow.current && Date.now() - lastTouch.current >= 1500 && !tapRef.current && !selectedRef.current.size && !settledRef.current.size && !touched.current.size && !(typeof window !== "undefined" && (window.scrollY || 0) >= 50);
   // (the data first, then the order let go: the other way round, a render in between would freeze the old rows again)
   const swapIn = (d, wantRetake = false) => { const retake = wantRetake && mayRetake(); keepAnchor.current = retake ? null : visibleAnchor(); setMain(d); setError(null); if (retake) resync([tabRef.current, "under"]); };
   // The whole main view computed now (bfCampaignList, no view): after an action whose answer carries no row
   // (bulk, Approve all 30+, Undo, a new photo), on ↻, and when the precomputed list cannot be read.
+  const reading = useRef(0); // reads on their way: the live check never overtakes (and so drops) one on a slow line
+  const counted = (p) => { reading.current += 1; return p.finally(() => { reading.current -= 1; }); };
   const loadFull = useCallback(({ retake = false } = {}) => {
     const t = ++ticket.current;
     const asked = serverNowMs();
-    return api.list("main").then((d) => {
+    return counted(api.list("main").then((d) => {
       if (t !== ticket.current) return null;
       for (const [pid, p] of [...patches.current]) if (p.at < asked) patches.current.delete(pid); // computed after those taps
       swapIn(withPatches({ ...d, full: true }, patches.current, null), retake);
       return null;
-    }, (e) => { if (t === ticket.current) setError(e?.message || String(e)); return null; });
+    }, (e) => { if (t === ticket.current) setError(e?.message || String(e)); return null; }));
   }, [api]); // eslint-disable-line react-hooks/exhaustive-deps
   // The precomputed list: the head (counts + first page of each tab). On a refresh, the pages that were on
   // the card come back too and swap in one go; when the server's list has not changed, no rows are read.
@@ -984,7 +993,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   const load = useCallback(({ force = false, again = false, retake = false } = {}) => {
     if (!useIndex) return loadFull({ retake });
     const t = ++ticket.current;
-    return api.head().then(async (h) => {
+    return counted(api.head().then(async (h) => {
       if (t !== ticket.current) return h;
       // A server without the precomputed list answers with the whole list: use it as it is.
       if (!h || !h.first || !h.counts) {
@@ -1018,7 +1027,7 @@ export default function BlackFridayScreen({ api, onExit }) {
       if (t !== ticket.current) return h;
       swapIn(withPatches(next, patches.current, h.at), retake);
       return h;
-    }).catch(() => (t === ticket.current ? loadFull({ retake }) : null));
+    }).catch(() => (t === ticket.current ? loadFull({ retake }) : null)));
   }, [api, useIndex, loadFull]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { if (keepAnchor.current) { scrollToAnchor(keepAnchor.current); keepAnchor.current = null; } }, [main, syncN]);
   // More rows of a tab as he scrolls (n pages at a time). A list rebuilt meanwhile: one quiet refresh.
@@ -1756,6 +1765,24 @@ export default function BlackFridayScreen({ api, onExit }) {
     resync([tabRef.current, "under"]);
   };
   const pull = usePullToRefresh(() => { if (!busy) refreshAll(); }, { enabled: !viewer && !find && !quick && !lookSheet });
+  // The live check (LIVE_CHECK_MS). Only the precomputed list is asked: unchanged, it reads no rows.
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const on = () => { lastTouch.current = Date.now(); };
+    const evs = ["pointerdown", "touchstart", "touchmove", "wheel", "keydown", "scroll"];
+    for (const e of evs) window.addEventListener(e, on, { passive: true });
+    return () => { for (const e of evs) window.removeEventListener(e, on); };
+  }, []);
+  openNow.current = !!(viewer || find || quick || lookSheet || sched || selectMode);
+  useEffect(() => {
+    if (!useIndex) return undefined;
+    const iv = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      if (reading.current > 0 || tapRef.current) return;
+      load({ retake: !openNow.current && Date.now() - lastTouch.current >= IDLE_MS });
+    }, LIVE_CHECK_MS);
+    return () => clearInterval(iv);
+  }, [useIndex, load]);
   const d = main;
   const t = d?.totals || {};
   // The tab as it stands still (stableRows.js): frozen order, settled rows in place, late changes held for the bar.

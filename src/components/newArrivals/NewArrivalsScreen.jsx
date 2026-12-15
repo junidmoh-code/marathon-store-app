@@ -62,6 +62,7 @@ import {
 } from "./newArrivalsView";
 
 const REFRESH_MS = 60_000;   // the quiet refresh of everything on screen
+const BACK_REFRESH_MS = 30_000; // away this long: the list is read again on coming back
 const RELOAD_CHUNK = 100;    // the list callable's page ceiling
 const LONG_LIST_EVERY = 5;   // a list longer than one page: re-read every 5th minute
 const PAGE = 30;
@@ -699,7 +700,17 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
       if ((dataRef.current.items || []).length > PAGE && tick % LONG_LIST_EVERY !== 0) return;
       load(tab, group, { quiet: true });
     }, REFRESH_MS);
-    return () => clearInterval(t);
+    // Back on the screen (Junid, 15 Dec 2026: "not updating by itself"): the list is read at once, however long it
+    // is — a phone stops the timer above while the app is in the background.
+    let hiddenAt = 0;
+    const onVis = () => {
+      if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt >= BACK_REFRESH_MS) load(tab, group, { quiet: true });
+      hiddenAt = 0;
+    };
+    const canSee = typeof document !== "undefined" && typeof document.addEventListener === "function";
+    if (canSee) document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(t); if (canSee) document.removeEventListener("visibilitychange", onVis); };
   }, [tab, group, load]);
 
   // ── instant taps ───────────────────────────────────────────────────────────
