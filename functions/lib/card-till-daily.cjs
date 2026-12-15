@@ -16,7 +16,7 @@
 // slip log (one day key) and today's job count (one leaf). Never a whole node.
 "use strict";
 
-const { tillAt } = require("./card-terminal-placements.cjs");
+const { tillAt, terminalPlacements } = require("./card-terminal-placements.cjs");
 const { isRetiredTerminal, reportSource } = require("./card-terminals.cjs");
 const { formatCents } = require("./card-recon.cjs");
 
@@ -41,12 +41,69 @@ function whenText(ms, nowMs) {
 const HOW = { email: "FNB, emailed slip", photo: "Standard Bank, photographed slip", portal: "Standard Bank, SimplyBLU portal" };
 
 /**
+ * Every till a machine stood on between startMs and nowMs, in order:
+ * [{ storeId, tillId, label, fromMs }]. One entry on an ordinary day; more on
+ * the day a machine is carried to another till (15 Dec 2026, 14:42: Trophy
+ * Till 1 and Marathon PE Till 3 swapped speedpoints).
+ */
+function standsOn(row, startMs, nowMs) {
+  const at = (ms) => {
+    const h = tillAt(row, ms) || {};
+    return { storeId: h.storeId || row.storeId, tillId: h.tillId || row.tillId, label: h.label || row.label || null, fromMs: ms };
+  };
+  const out = [at(startMs)];
+  for (const p of terminalPlacements(row)) {
+    if (p.effectiveFrom <= startMs || p.effectiveFrom > nowMs) continue;
+    const next = at(p.effectiveFrom), last = out[out.length - 1];
+    if (next.storeId !== last.storeId || next.tillId !== last.tillId) out.push(next);
+  }
+  return out;
+}
+
+/**
+ * THE DAY A MACHINE MOVES, its one slip holds the sales of two tills, so its
+ * total can never be set against one till's POS: that prints a false short on
+ * one till and a false over on the other. The tills the move joined are judged
+ * TOGETHER — all their machines' slips against all their POS card money.
+ */
+function movedGroups(tills, stands, pos) {
+  const groups = [];
+  for (const t of tills) {
+    const keys = new Set(stands.get(t.tid).map((s) => `${s.storeId}/${s.tillId}`));
+    // Named by every till the money is from, not only where the machines stand now (CodeRabbit, #1221).
+    const labelOf = new Map(stands.get(t.tid).map((s) => [`${s.storeId}/${s.tillId}`, String(s.label || `${s.storeId}/${s.tillId}`)]));
+    const g = { keys, labelOf, tills: [t], movedAts: stands.get(t.tid).slice(1).map((s) => s.fromMs) };
+    for (let i = groups.length - 1; i >= 0; i--) {
+      if (![...groups[i].keys].some((k) => keys.has(k))) continue;
+      const [o] = groups.splice(i, 1);
+      for (const k of o.keys) g.keys.add(k);
+      for (const [k, label] of o.labelOf) if (!g.labelOf.has(k)) g.labelOf.set(k, label);
+      g.tills.push(...o.tills); g.movedAts.push(...o.movedAts);
+    }
+    groups.push(g);
+  }
+  return groups.filter((g) => g.movedAts.length).map((g) => {
+    const sum = { count: 0, cents: 0 };
+    for (const k of g.keys) { const v = pos.get(k); if (v) { sum.count += v.count; sum.cents += v.cents; } }
+    const complete = g.tills.every((t) => t.status === "reported" || t.status === "no-sales");
+    return {
+      labels: [...g.labelOf.values()].sort((a, b) => a.localeCompare(b)),
+      tids: g.tills.map((t) => t.tid),
+      movedAts: [...new Set(g.movedAts)].sort((a, b) => a - b),
+      complete,
+      reportCents: complete ? g.tills.reduce((s, t) => s + (t.reportCents || 0), 0) : null,
+      posCount: sum.count, posCents: sum.cents,
+    };
+  });
+}
+
+/**
  * @param {object} p
  * @param {number} p.nowMs
  * @param {object} p.terminals          /config/cardTerminals
  * @param {object|object[]} p.events    today's /pos/paymentEvents
  * @param {Object<string,object>} p.perTid tid → { records, latest, staffSlips, jobsToday }
- * @returns {{ dayYmd: string, tills: object[], unmapped: object[] }}
+ * @returns {{ dayYmd: string, tills: object[], unmapped: object[], moved: object[] }}
  */
 function assessTills({ nowMs, terminals, events, perTid = {} }) {
   const dayYmd = sastYmd(nowMs);
@@ -54,6 +111,7 @@ function assessTills({ nowMs, terminals, events, perTid = {} }) {
   const end = start + DAY_MS;
   // POS card legs today, by store/till.
   const pos = new Map();
+  const legs = [];
   for (const e of vals(events)) {
     const at = Number(e.at);
     if (e.method !== "card" || !Number.isFinite(at) || at < start || at >= end || !Number.isInteger(e.amount)) continue;
@@ -62,8 +120,10 @@ function assessTills({ nowMs, terminals, events, perTid = {} }) {
     cur.count += e.amount > 0 ? 1 : 0;
     cur.cents += e.amount;
     pos.set(k, cur);
+    legs.push({ k, at });
   }
   const claimed = new Set();
+  const stands = new Map();
   const tills = [];
   for (const [tid, row] of Object.entries(terminals || {})) {
     if (!row || typeof row !== "object" || !row.storeId || isRetiredTerminal(row)) continue;
@@ -71,7 +131,15 @@ function assessTills({ nowMs, terminals, events, perTid = {} }) {
     const storeId = here.storeId || row.storeId;
     const tillId = here.tillId || row.tillId;
     const key = `${storeId}/${tillId}`;
-    claimed.add(key);
+    const stood = standsOn(row, start, nowMs);
+    stands.set(tid, stood);
+    for (const s of stood) claimed.add(`${s.storeId}/${s.tillId}`);
+    const moved = stood.length > 1;
+    // On a moving day: did any POS card sale happen on the till this machine stood on at that time?
+    const tookCard = moved && legs.some(({ k, at }) => {
+      const s = stood.filter((x) => x.fromMs <= at).pop();
+      return s && `${s.storeId}/${s.tillId}` === k;
+    });
     const p = perTid[tid] || {};
     const source = reportSource(row);
     // "Closed today" fits these shops: from 28 Nov to 4 Dec every FNB batch
@@ -102,19 +170,22 @@ function assessTills({ nowMs, terminals, events, perTid = {} }) {
     let status;
     if (reports.length) status = "reported";
     else if (slips.length || Number(p.jobsToday) > 0) status = "arrived-unread";
-    else if (posDay.cents === 0 && posDay.count === 0) status = "no-sales";
+    else if (moved ? !tookCard : posDay.cents === 0 && posDay.count === 0) status = "no-sales";
     else status = "missing";
     tills.push({
       tid, label: here.label || row.label || key, storeId, tillId, source, how: HOW[source] || source,
       status, reportCount: countKnown ? count : null, reportCents: reports.length ? cents : null,
       posCount: posDay.count, posCents: posDay.cents, lastReportAt: lastAt || null,
+      movedAt: moved ? stood[stood.length - 1].fromMs : null,
       reportedVia: [...new Set(reports.map((r) => r.capturedVia).filter(Boolean))],
     });
   }
   // POS card money on a till no machine stands on: said, never dropped.
   const unmapped = [...pos.entries()].filter(([k, v]) => !claimed.has(k) && v.cents !== 0).map(([k, v]) => ({ key: k, ...v }));
   tills.sort((a, b) => a.label.localeCompare(b.label));
-  return { dayYmd, tills, unmapped };
+  const groups = movedGroups(tills, stands, pos);
+  for (const g of groups) for (const t of tills) if (g.tids.includes(t.tid)) t.judgedTogether = true;
+  return { dayYmd, tills, unmapped, moved: groups };
 }
 
 /** True when a till should have reported today and has not: it took card money and nothing arrived. */
@@ -125,12 +196,23 @@ function tillLine(t, nowMs) {
   const last = `last report ${whenText(t.lastReportAt, nowMs)}`;
   if (t.status === "reported") {
     const rep = `${t.reportCount == null ? "?" : t.reportCount} payment${t.reportCount === 1 ? "" : "s"}, ${formatCents(t.reportCents)}`;
+    // A slip from a till whose machine moved today is judged in movedLine, never here.
+    if (t.judgedTogether) return `${t.label}: REPORTED. The slip of the machine there now: ${rep}${t.movedAt ? `, for both tills it stood on today (moved ${whenText(t.movedAt, nowMs)})` : ""}. This till's ${posTxt}. ${last}. [${t.how}]`;
     const diff = t.reportCents - t.posCents;
     return `${t.label}: REPORTED. ${rep} (${posTxt}${diff ? `; differs by ${formatCents(Math.abs(diff))}` : ""}). ${last}. [${t.how}]`;
   }
   if (t.status === "no-sales") return `${t.label}: no card sales today, nothing to report. ${last}. [${t.how}]`;
   if (t.status === "arrived-unread") return `${t.label}: NOT REPORTED: a slip arrived but no total has been read yet. ${posTxt}. ${last}. [${t.how}]`;
   return `${t.label}: NOT REPORTED. ${posTxt}. ${last}. [${t.how}]`;
+}
+
+/** The tills a move joined today, judged together. */
+function movedLine(g, nowMs) {
+  const head = `${g.labels.join(" + ")} together (card machine moved at ${g.movedAts.map((m) => whenText(m, nowMs)).join(", ")})`;
+  const posTxt = `POS ${g.posCount} card payment${g.posCount === 1 ? "" : "s"}, ${formatCents(g.posCents)}`;
+  if (!g.complete) return `${head}: not judged until every slip is in. ${posTxt}.`;
+  const diff = g.reportCents - g.posCents;
+  return `${head}: slips ${formatCents(g.reportCents)}, ${posTxt}${diff ? `; differs by ${formatCents(Math.abs(diff))}` : "; no difference"}.`;
 }
 
 /**
@@ -148,6 +230,7 @@ function dailyReport(a, nowMs, portal = null) {
     "",
     ...active.map((t) => `- ${tillLine(t, nowMs)}`),
   ];
+  if (a.moved && a.moved.length) lines.push("", ...a.moved.map((g) => `- ${movedLine(g, nowMs)}`));
   if (a.unmapped.length) {
     lines.push("", "Card sales on a till with no card machine registered:");
     for (const u of a.unmapped) lines.push(`- ${u.key}: ${u.count} card payment${u.count === 1 ? "" : "s"}, ${formatCents(u.cents)}`);
