@@ -60,7 +60,7 @@ import { registerDisplayRow, closeDisplayRow } from "./displayRowStore";
 import { raiseDivisionDisplayRequest } from "./displayRequestStore";
 import { wallRequestsFor, pickDisplaySourceHub, withIndexedRequests } from "./displayRequestCore";
 import { useOpenDisplayKeysFor } from "./displayOpenIndexStore";
-import { requestClashKeys, divisionRequestKey, openRowIndex } from "./displayRowCore";
+import { requestClashKeys, divisionRequestKey } from "./displayRowCore";
 import { displayDivisions, divisionHubs, mergeMissing, mergeRegistered, mergeRequests, registerShopFor, sameShopDuplicates } from "./displayDivisions";
 import { readyPromisedByCell } from "./availabilityCore";
 import { serverNowMs } from "../../utils/serverTime";
