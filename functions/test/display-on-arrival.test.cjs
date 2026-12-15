@@ -2,7 +2,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { handleArrival, openIndexUpdates, syncOpenIndex, saDayKey, divisionOrder } = require("../displayOnArrival/displayOnArrival.js");
+const { crossesSides, handleArrival, openIndexUpdates, syncOpenIndex, saDayKey, divisionOrder } = require("../displayOnArrival/displayOnArrival.js");
 const S = require("../displayOnArrival/shared.generated.cjs");
 const { normalizeNetwork } = require("../lib/network-registry.cjs");
 
@@ -195,36 +195,59 @@ test("S68: an order that closes while its entry is being written ends up closed 
   assert.equal(db.root.settings?.displayRows_meta?.openRequests?.division_1?.p1?.["060"], undefined);
 });
 
-// S78 — Hub 2 <-> Hub 3 moves are not new stock (Junid, 15 Dec 2026).
-test("Hub 2 -> Hub 3 and Hub 3 -> Hub 2 moves raise no request, by any path", async () => {
-  for (const m of [
-    { ...ARRIVAL, type: "transfer_out", from: "hub2", to: "hub3" },            // direct send / designer move
-    { ...ARRIVAL, type: "transfer_out", from: "hub3", to: "hub2" },            // Hub 3 pull
-    { ...ARRIVAL, type: "transfer_in", from: "in_transit", transitFrom: "hub2", to: "hub3" }, // manual, received
-    { ...ARRIVAL, type: "transfer_in", from: "in_transit", transitFrom: "hub3", to: "hub2" },
-    // As the app really stores it: transitFrom dropped, origin only on the transfer record.
-    { ...ARRIVAL, type: "transfer_in", from: "in_transit", link: { transferId: "t1" }, to: "hub3" },
-  ]) {
+// S78 (11:52 rule, replaces the 08:47 one) — stock that crosses sides asks for a display on the receiving side.
+const OPEN_ROW = { status: "open", sizeKey: "8" };
+const CROSS = [
+  ["Hub 2 -> Hub 3", { ...ARRIVAL, type: "transfer_out", from: "hub2", to: "hub3" }, 1],      // Concrete division
+  ["Hub 3 -> Hub 2", { ...ARRIVAL, type: "transfer_out", from: "hub3", to: "hub2" }, 2],      // Marathon division
+  ["Hub 1 -> Hub 3", { ...ARRIVAL, type: "transfer_out", from: "hub1", to: "hub3" }, 1],
+  ["Hub 3 -> Hub 1", { ...ARRIVAL, type: "transfer_out", from: "hub3", to: "hub1" }, 2],
+  ["in-transit Hub 2 -> Hub 3 (origin on the transfer record only)", { ...ARRIVAL, type: "transfer_in", from: "in_transit", link: { transferId: "t1" }, to: "hub3" }, 1],
+];
+test("a move to the other side, product not registered there: ONE request for the receiving division", async () => {
+  for (const [name, m, division] of CROSS) {
     const db = fakeDb(seed({ transfers: { t1: { from: "hub2", to: "hub3" } } }));
-    const r = await handleArrival(db, "mvh", m, { registry: REG, nowMs: NOW });
-    assert.equal(r.skip, "hub2_hub3_move", JSON.stringify(m));
-    assert.equal(orders(db).length, 0, JSON.stringify(m));
-    assert.equal(db.root.display_requests_auto, undefined);
+    const r = await handleArrival(db, "mvc", m, { registry: REG, nowMs: NOW });
+    assert.equal(r.raised, true, name);
+    assert.equal(r.division, division, name);
+    const o = orders(db);
+    assert.equal(o.length, 1, name);
+    assert.equal(o[0].destShop, null, name);
+    assert.equal(o[0].displayDivision, division, name);
+    assert.equal(o[0].displayRefillHub, m.to === "in_transit" ? undefined : (m.to), name);   // the hub that received it
   }
 });
-
-test("new stock from Central, Hub 1 moves and a sale replacement path still raise", async () => {
-  for (const m of [
-    { ...ARRIVAL, type: "transfer_out", from: "central", to: "hub3" },
-    { ...ARRIVAL, type: "transfer_out", from: "central", to: "hub2" },
-    { ...ARRIVAL, type: "transfer_in", from: "in_transit", transitFrom: "central", to: "hub3" },
-    { ...ARRIVAL, type: "transfer_in", from: "in_transit", link: { transferId: "t2" }, to: "hub3" },  // Central transfer
-    { ...ARRIVAL, type: "transfer_in", from: "in_transit", link: { holdLineId: "x" }, to: "hub3" },  // stock-hold release
-    { ...ARRIVAL, type: "transfer_out", from: "hub1", to: "hub3" },
-    { ...ARRIVAL, type: "transfer_out", from: "hub3", to: "hub1" },
-  ]) {
-    const db = fakeDb(seed({ transfers: { t2: { from: "central", to: "hub3" } } }));
-    const r = await handleArrival(db, "mvn", m, { registry: REG, nowMs: NOW });
-    assert.equal(r.raised, true, JSON.stringify(m));
+test("the same move, already registered at EITHER shop of the receiving side: nothing", async () => {
+  for (const [name, m, division] of CROSS) {
+    for (const shop of division === 1 ? ["concrete", "marathon-pine"] : ["marathon-pe", "trophy"]) {
+      const db = fakeDb(seed({ transfers: { t1: { from: "hub2", to: "hub3" } }, settings: { displayRows: { [shop]: { p1: { r1: OPEN_ROW } } } } }));
+      const r = await handleArrival(db, "mvc", m, { registry: REG, nowMs: NOW });
+      assert.equal(r.skip, "display_standing", `${name} / ${shop}`);
+      assert.equal(orders(db).length, 0, name);
+    }
   }
+});
+test("a registration on the SENDING side does not count; and a second size makes no second request", async () => {
+  const db = fakeDb(seed({ settings: { displayRows: { trophy: { p1: { r1: OPEN_ROW } } } } }));   // Marathon side
+  const m = { ...ARRIVAL, type: "transfer_out", from: "hub2", to: "hub3" };
+  assert.equal((await handleArrival(db, "mvA", m, { registry: REG, nowMs: NOW })).raised, true);
+  const again = await handleArrival(db, "mvB", { ...m, size: "9" }, { registry: REG, nowMs: NOW + 5000 });
+  assert.ok(again.skip, "second size");
+  assert.equal(orders(db).length, 1);
+});
+test("an open request on the receiving side blocks (even one raised by hand at a shop)", async () => {
+  const db = fakeDb(seed({ orders: { 900: { id: "900", productId: "p1", requestDisplayPartner: true, status: "display_request", destShop: "concrete", displayRefillScheduledAt: "2026-12-15T09:00:00Z" } },
+    display_requests_open: { concrete: { p1: { 900: true } } } }));
+  const r = await handleArrival(db, "mvh", { ...ARRIVAL, type: "transfer_out", from: "hub2", to: "hub3" }, { registry: REG, nowMs: NOW });
+  assert.equal(r.skip, "request_open");
+});
+test("inside one side (Hub 1 -> Hub 2) and from Central: behave as before", async () => {
+  for (const m of [{ ...ARRIVAL, type: "transfer_out", from: "hub1", to: "hub2" }, { ...ARRIVAL, type: "transfer_out", from: "central", to: "hub3" }]) {
+    const db = fakeDb(seed());
+    assert.equal((await handleArrival(db, "mvs", m, { registry: REG, nowMs: NOW })).raised, true);
+  }
+  const db = fakeDb(seed());
+  assert.equal(await crossesSides(db, { from: "hub1", to: "hub2" }, "hub2", REG), false);
+  assert.equal(await crossesSides(db, { from: "central", to: "hub3" }, "hub3", REG), false);
+  assert.equal(await crossesSides(db, { from: "hub2", to: "hub3" }, "hub3", REG), true);
 });
