@@ -762,7 +762,7 @@ export default function Transfer({ products, registry, actorRole }) {
                 return (
                   <button key={sz} onClick={() => { scanAdd(sizePrompt.product, sz); setSizePrompt(null); scanRef.current?.focus(); }}
                           style={{ ...chip(false), padding: "10px 8px", display: "flex", flexDirection: "column", gap: 2, alignItems: "center" }}>
-                    <SizeTag size={sz} />
+                    <SizeTag size={sz} item={sizePrompt.product} />
                     <span style={{ fontSize: 9, color: GRAY }}>{here} here</span>
                   </button>
                 );

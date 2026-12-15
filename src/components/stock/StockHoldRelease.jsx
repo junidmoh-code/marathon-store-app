@@ -217,7 +217,7 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.productName || l.productId}</div>
                               <div style={{ fontSize: 10.5, color: GRAY }}>
-                                Size <SizeTag size={l.size} /> · {l.qty} unit{l.qty === 1 ? "" : "s"}
+                                Size <SizeTag size={l.size} item={l} /> · {l.qty} unit{l.qty === 1 ? "" : "s"}
                                 {l.uncounted && " · sent uncounted"}
                                 {l.carriedFrom && <span style={{ color: AMBER }}> · missed the {String(l.carriedFrom).slice(11, 13)}:{String(l.carriedFrom).slice(13)} box on {String(l.carriedFrom).slice(0, 10)}</span>}
                               </div>

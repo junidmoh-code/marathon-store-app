@@ -354,7 +354,7 @@ function SizeLine({ row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfi
           line of its own under Fulfil on a phone. */}
       <div data-line-actions style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap" }}>
         <span style={{ display: "inline-flex", alignItems: "baseline", gap: 7, minWidth: 0, flex: "1 1 auto", overflow: "hidden", whiteSpace: "nowrap" }}>
-          <span style={{ fontSize: 14, fontWeight: 700, color: "#fff" }}><SizeTag size={row.size} /></span>
+          <span style={{ fontSize: 14, fontWeight: 700, color: "#fff" }}><SizeTag size={row.size} item={row} /></span>
           <span style={{ fontSize: 12.5, fontWeight: 700, color: BLUE, fontVariantNumeric: "tabular-nums" }}>×{remaining}</span>
           {sent > 0 && <span style={{ fontSize: 11, color: GRAY }}>· {sent} sent</span>}
           {row.policyCap && <span data-policy-cap style={{ fontSize: 11, color: GRAY }}>· keeps {row.policyCap.keep}</span>}

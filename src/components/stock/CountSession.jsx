@@ -150,7 +150,7 @@ export default function CountSession({ products, registry, actorRole }) {
               return (
                 <div key={s}>
                   <div style={{ fontSize: 12, color: "#fff", marginBottom: 2, textAlign: "center" }}>
-                    <SizeTag size={s} /> <span style={{ fontSize: 9, color: live ? GREEN : AMBER }}>{live ? "live" : curState(s)[0]}</span>
+                    <SizeTag size={s} item={product} /> <span style={{ fontSize: 9, color: live ? GREEN : AMBER }}>{live ? "live" : curState(s)[0]}</span>
                   </div>
                   <div style={{ fontSize: 9, color: GRAY, textAlign: "center", marginBottom: 2 }}>sys {curQty(s)}</div>
                   <NumberInput value={counts[s] ?? ""} onChange={(v) => setCounts(c => ({ ...c, [s]: v }))} placeholder="count" />

@@ -8761,7 +8761,7 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
             const on = productSizes.includes(s);
             return (
               <button key={s} onClick={() => toggleSize(s)}
-                      style={{ padding:"7px 14px", borderRadius:8, border:`1px solid ${on ? "#4A7FFF" : "rgba(255,255,255,.1)"}`, background: on ? "rgba(60,110,255,.18)" : "rgba(255,255,255,.03)", color: on ? "#4A7FFF" : "rgba(255,255,255,.7)", cursor:"pointer", fontSize:13, fontWeight:600 }}><SizeTag size={s} /></button>
+                      style={{ padding:"7px 14px", borderRadius:8, border:`1px solid ${on ? "#4A7FFF" : "rgba(255,255,255,.1)"}`, background: on ? "rgba(60,110,255,.18)" : "rgba(255,255,255,.03)", color: on ? "#4A7FFF" : "rgba(255,255,255,.7)", cursor:"pointer", fontSize:13, fontWeight:600 }}><SizeTag size={s} item={product} /></button>
             );
           })}
         </div>
@@ -9222,7 +9222,7 @@ function ShopStockList({ shopId, products, registry }) {
               <span key={sz} style={{ fontSize:11, color: qty > 0 ? "#fff" : "rgba(255,255,255,.35)",
                 background: qty > 0 ? "rgba(60,110,255,.12)" : "rgba(255,255,255,.03)",
                 border:"1px solid rgba(60,110,255,.18)", borderRadius:7, padding:"2px 7px" }}>
-                <SizeTag size={sz} />: {qty}
+                <SizeTag size={sz} item={r} />: {qty}
               </span>
             ))}
           </div>
@@ -9362,7 +9362,7 @@ function RefillTrackingProductCard({ group, onViewPhoto }) {
             return (
               <span key={c.key} title={s.label}
                     style={{ display:"inline-flex", alignItems:"center", gap:5, fontSize:12, fontWeight:700, color:s.fg, background:s.bg, border:`1px solid ${s.bd}`, borderRadius:8, padding:"4px 9px" }}>
-                <SizeTag size={c.size} /><span style={{ fontSize:10.5 }}>{qtyText}</span>
+                <SizeTag size={c.size} item={group} /><span style={{ fontSize:10.5 }}>{qtyText}</span>
               </span>
             );
           })}
@@ -15536,14 +15536,14 @@ function WarehouseView({ products = [], onExit }) {
                               <button onClick={() => commitSub(below)}
                                       style={{ flex:1, padding:"11px 8px", borderRadius:10, fontSize:12, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5, background:"rgba(245,158,11,.15)", border:"1px solid rgba(245,158,11,.4)", color:"#F59E0B" }}>
                                 <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="19 12 12 19 5 12"/><line x1="12" y1="5" x2="12" y2="19"/></svg>
-                                Size <SizeTag size={below} />
+                                Size <SizeTag size={below} item={order} />
                               </button>
                             )}
                             {above && (
                               <button onClick={() => commitSub(above)}
                                       style={{ flex:1, padding:"11px 8px", borderRadius:10, fontSize:12, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5, background:"rgba(245,158,11,.15)", border:"1px solid rgba(245,158,11,.4)", color:"#F59E0B" }}>
                                 <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="5 12 12 5 19 12"/><line x1="12" y1="19" x2="12" y2="5"/></svg>
-                                Size <SizeTag size={above} />
+                                Size <SizeTag size={above} item={order} />
                               </button>
                             )}
                             <button onClick={() => setPickerOpenId(null)}
@@ -15966,7 +15966,7 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
                              color: on ? "#fff" : "#9DBCFF",
                              boxShadow: on ? "0 0 16px rgba(74,127,255,.35)" : "none",
                              transition:"background .12s, border-color .12s" }}>
-                    <SizeTag size={sz} />
+                    <SizeTag size={sz} item={sizeSheet.order} />
                   </button>
                 );
               }) : (
@@ -16859,7 +16859,7 @@ function CustomerView({ orders, shop = null, onExit }) {
                   {detailRow("Customer", found.customerName)}
                   {detailRow("Phone", found.customerPhone)}
                   {detailRow("Ordered from", shopLabel)}
-                  {subbed && detailRow("Sent instead", <span style={{ color: "#FBBF24" }}><SizeTag size={subbed} /></span>)}
+                  {subbed && detailRow("Sent instead", <span style={{ color: "#FBBF24" }}><SizeTag size={subbed} item={found} /></span>)}
                   {detailRow("Placed", absTime(found.createdAt))}
                 </div>
               </div>
@@ -16939,7 +16939,7 @@ function CustomerView({ orders, shop = null, onExit }) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 16, fontWeight: 700, color: "#fff", lineHeight: 1.25 }}>{found.productName}</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 7, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#cfe0ff", background: "rgba(74,127,255,.12)", border: "1px solid rgba(74,127,255,.25)", borderRadius: 7, padding: "2px 9px" }}>Size <SizeTag size={found.size} /></span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "#cfe0ff", background: "rgba(74,127,255,.12)", border: "1px solid rgba(74,127,255,.25)", borderRadius: 7, padding: "2px 9px" }}>Size <SizeTag size={found.size} item={found} /></span>
                   {found.qty > 1 && <span style={{ fontSize: 12, fontWeight: 700, color: "rgba(233,238,255,.6)", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 7, padding: "2px 9px" }}>×{found.qty}</span>}
                 </div>
               </div>
@@ -17630,7 +17630,7 @@ function ClothingRefillSheet({ group, fromLoc, fromLabel, availAt, storeQtyAt, a
           const q = qtys[s.size] || 0;
           return (
             <div key={s.size} style={{ display:"flex", alignItems:"center", gap:10 }}>
-              <div style={{ minWidth:56 }}><span style={{ fontSize:13, fontWeight:700, color:"#fff" }}>Size <SizeTag size={s.size} /></span></div>
+              <div style={{ minWidth:56 }}><span style={{ fontSize:13, fontWeight:700, color:"#fff" }}>Size <SizeTag size={s.size} item={group} /></span></div>
               <div style={{ fontSize:11, color: avail > 0 ? "rgba(255,255,255,.45)" : "#F5A623", flex:1 }}>
                 need {s.outstanding}{s.refilled > 0 ? ` · ${s.refilled} done` : ""} · {avail} at {fromLabel}
               </div>
@@ -17738,7 +17738,7 @@ function ClothingSoldCard({ group, showStore, onViewPhoto, allCells, registry, a
           return (
             <div key={s.size} title={`sold ${s.sold} · refilled ${s.refilled}${s.outHub ? ` · out at ${labelFor(s.outHub, registry)}` : ""}${refillFrom ? ` · ${availAt(s.size)} at ${hubLabel}` : ""}`}
                  style={{ display:"inline-flex", alignItems:"center", gap:5, background:bg, border:`1px solid ${border}`, borderRadius:8, padding:"4px 8px", opacity: zero ? 0.75 : 1 }}>
-              <span style={{ fontSize:12, fontWeight:700, color:"#fff" }}><SizeTag size={s.size} /></span>
+              <span style={{ fontSize:12, fontWeight:700, color:"#fff" }}><SizeTag size={s.size} item={group} /></span>
               {zero
                 ? <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
                 : <span style={{ fontSize:11, color:BLUE_L, fontWeight:700 }}>×{s.outstanding}{s.refilled > 0 ? <span style={{ color:"rgba(255,255,255,.35)" }}> /{s.sold}</span> : null}</span>}
@@ -17781,7 +17781,7 @@ function ClothingSoldCard({ group, showStore, onViewPhoto, allCells, registry, a
             <button key={s.size} onClick={() => onClearOut(group.store, group.productId, s.size)}
                     title={`Out at ${labelFor(s.outHub, registry)} — tap to clear`}
                     style={{ display:"inline-flex", alignItems:"center", gap:4, padding:"3px 8px", borderRadius:999, border:"1px solid rgba(245,166,35,.4)", background:"rgba(245,166,35,.08)", color:"#F5A623", fontSize:10.5, fontWeight:700, cursor:"pointer" }}>
-              <SizeTag size={s.size} /> @{labelFor(s.outHub, registry)} ✕
+              <SizeTag size={s.size} item={group} /> @{labelFor(s.outHub, registry)} ✕
             </button>
           ))}
         </div>
@@ -19725,7 +19725,7 @@ function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, f
                 <div style={{ borderTop:"1px solid rgba(60,110,255,.1)", padding:"10px 14px 14px", display:"flex", flexWrap:"wrap", gap:6 }}>
                   {sizes.map(([size, count]) => (
                     <div key={size} style={{ background:"rgba(60,110,255,.08)", border:"1px solid rgba(255,255,255,.08)", borderRadius:8, padding:"6px 10px", display:"flex", alignItems:"center", gap:6 }}>
-                      <span style={{ fontSize:12, fontWeight:700, color:"#fff" }}>Size <SizeTag size={size} /></span>
+                      <span style={{ fontSize:12, fontWeight:700, color:"#fff" }}>Size <SizeTag size={size} item={p} /></span>
                       <span style={{ background:"rgba(60,110,255,.2)", color:"#4A7FFF", borderRadius:999, padding:"2px 7px", fontSize:10, fontWeight:700 }}>×{count}</span>
                     </div>
                   ))}
@@ -20122,7 +20122,7 @@ function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, 
                   <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginTop:10 }}>
                     {sizeEntries.map(([sz, count]) => (
                       <span key={sz} style={{ display:"inline-flex", alignItems:"center", gap:5, background:"rgba(60,110,255,.08)", border:"1px solid rgba(60,110,255,.22)", borderRadius:7, padding:"3px 9px", fontSize:11, fontWeight:600, color:"#fff" }}>
-                        <span><SizeTag size={sz} /></span>
+                        <span><SizeTag size={sz} item={r} /></span>
                         <span style={{ background:"rgba(60,110,255,.2)", color:BLUE_L, borderRadius:999, padding:"0 6px", fontSize:10, fontWeight:700 }}>{count}</span>
                       </span>
                     ))}
@@ -20273,7 +20273,7 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontWeight:700, fontSize:13, color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{r.productName}</div>
                 <div style={{ display:"flex", alignItems:"center", gap:6, marginTop:4, flexWrap:"wrap" }}>
-                  <span style={{ background:"rgba(60,110,255,.1)", border:"1px solid rgba(255,255,255,.08)", color:"#fff", borderRadius:8, padding:"2px 8px", fontSize:11, fontWeight:600 }}>Size <SizeTag size={r.size} /></span>
+                  <span style={{ background:"rgba(60,110,255,.1)", border:"1px solid rgba(255,255,255,.08)", color:"#fff", borderRadius:8, padding:"2px 8px", fontSize:11, fontWeight:600 }}>Size <SizeTag size={r.size} item={r} /></span>
                   {r.hubs.map(h => (
                     <span key={h} style={{ background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.1)", color:"rgba(255,255,255,.6)", borderRadius:8, padding:"2px 8px", fontSize:10, fontWeight:600 }}>{hubLabel(h)}</span>
                   ))}
@@ -20751,7 +20751,7 @@ function InsightReorderTab({ productPhotoMap }) {
                           <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginTop:10 }}>
                             {sizes.map(([sz, count]) => (
                               <span key={sz} style={{ display:"inline-flex", alignItems:"center", gap:5, background:"rgba(60,110,255,.08)", border:"1px solid rgba(60,110,255,.22)", borderRadius:7, padding:"3px 9px", fontSize:11, fontWeight:600, color:"#fff" }}>
-                                <span><SizeTag size={sz} /></span>
+                                <span><SizeTag size={sz} item={rec} /></span>
                                 <span style={{ background:"rgba(60,110,255,.2)", color:BLUE_L, borderRadius:999, padding:"0 6px", fontSize:10, fontWeight:700 }}>{count}</span>
                               </span>
                             ))}
