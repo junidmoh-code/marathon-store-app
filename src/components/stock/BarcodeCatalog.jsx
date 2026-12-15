@@ -330,7 +330,7 @@ export default function BarcodeCatalog({ products, canMint, onExit, myShop = nul
                               <div key={s} style={{ background: picked ? "rgba(74,222,128,.06)" : "rgba(255,255,255,.02)", border: picked ? "1px solid rgba(74,222,128,.5)" : "1px solid rgba(255,255,255,.08)", borderRadius: 10, padding: 8 }}>
                                 <label style={{ display: "flex", alignItems: "center", gap: 7, cursor: "pointer" }}>
                                   <input type="checkbox" checked={picked} onChange={() => { toggle(p, s); setLastKey(k); }} style={{ accentColor: "#4A7FFF", width: 15, height: 15 }} />
-                                  <span style={{ fontSize: 12.5, color: BLUE_L, fontWeight: 700 }}><SizeTag size={s} /></span>
+                                  <span style={{ fontSize: 12.5, color: BLUE_L, fontWeight: 700 }}><SizeTag size={s} item={p} /></span>
                                 </label>
                                 <div style={{ fontSize: 9, textAlign: "center", margin: "5px 0" }}>on hand <span style={{ color: ohColor(oh), fontWeight: 700 }}>{oh}</span></div>
                                 {picked && (

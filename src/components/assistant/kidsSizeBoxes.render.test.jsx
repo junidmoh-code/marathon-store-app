@@ -109,7 +109,7 @@ describe("kids' sneaker size boxes show both sizes (display only)", () => {
   });
   it("phone-sheet box wiring is pinned in source (same guard, same setPendingSize(s))", () => {
     const sheet = APP.slice(APP.indexOf("{selectedSizes.map(s => {"));
-    expect(sheet).toContain("{kidsBothLabel(s, selected) ?? <SizeTag size={s} />}");
+    expect(sheet).toContain("{kidsBothLabel(s, selected) ?? <SizeTag size={s} item={selected} />}");
     expect(sheet).toContain("setNaNote(null); setPendingSize(s);");
   });
 });

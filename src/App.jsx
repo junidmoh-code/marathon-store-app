@@ -9136,7 +9136,7 @@ function ClothingCard({ product, onAdd, onViewPhoto, allProducts = [] }) {
               const n = qty[sz] || 0;
               return (
                 <div key={sz} style={{ display:"flex", alignItems:"center", gap:8 }}>
-                  <div style={{ minWidth:42, padding:"3px 8px", borderRadius:7, background:"rgba(60,110,255,.1)", border:"1px solid rgba(60,110,255,.25)", color:BLUE_L, fontSize:12, fontWeight:700, textAlign:"center" }}><SizeTag size={sz} /></div>
+                  <div style={{ minWidth:42, padding:"3px 8px", borderRadius:7, background:"rgba(60,110,255,.1)", border:"1px solid rgba(60,110,255,.25)", color:BLUE_L, fontSize:12, fontWeight:700, textAlign:"center" }}><SizeTag size={sz} item={product} /></div>
                   <button onClick={() => bump(sz, -1)} disabled={n === 0}
                     style={{ width:28, height:28, borderRadius:7, border:"1px solid rgba(255,255,255,.12)", background: n === 0 ? "rgba(255,255,255,.02)" : "rgba(60,110,255,.08)", color: n === 0 ? "rgba(255,255,255,.25)" : BLUE_L, fontSize:16, fontWeight:700, cursor: n === 0 ? "not-allowed" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", lineHeight:1 }}>
                     −
@@ -10053,7 +10053,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                     <div className="ad-li">{g.product?.photoUrl ? <StudioPhoto product={g.product} style={{ width: "100%", height: "100%", objectFit: "cover" }} fallback={<PrimaryPhoto product={g.product} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />} /> : (g.product?.photo || "👕")}</div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div className="ad-ln">{g.product?.name}</div>
-                      <div className="ad-lm">Size {formatSize(g.size)}</div>
+                      <div className="ad-lm">Size {formatSize(g.size, g.product)}</div>
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                       <span style={{ fontSize: 13, fontWeight: 800, color: "#9DBCFF", fontVariantNumeric: "tabular-nums" }}>×{g.qty}</span>
@@ -10164,10 +10164,10 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                       const text = deadForOrder(qv)
                         ? `${qv.name} is deactivated — a finished line. Its sizes can't be ordered.`
                         : have <= 0
-                        ? `Size ${formatSize(qvNa.size)} isn't available at ${hubLabelFor(qv.id)} right now — it can't be ordered.`
+                        ? `Size ${formatSize(qvNa.size, qv)} isn't available at ${hubLabelFor(qv.id)} right now — it can't be ordered.`
                         : rem <= 0
-                          ? `Your cart already has all ${have} of size ${formatSize(qvNa.size)} that ${hubLabelFor(qv.id)} holds.`
-                          : `Only ${rem} more of size ${formatSize(qvNa.size)} can be added — ${hubLabelFor(qv.id)} holds ${have}.`;
+                          ? `Your cart already has all ${have} of size ${formatSize(qvNa.size, qv)} that ${hubLabelFor(qv.id)} holds.`
+                          : `Only ${rem} more of size ${formatSize(qvNa.size, qv)} can be added — ${hubLabelFor(qv.id)} holds ${have}.`;
                       return (
                         <div style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600, marginBottom:8 }}>
                           {text}
@@ -10228,7 +10228,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                               if (!qvDP && onAgedDisplay?.(qv, sz)) { setQvNa(null); return; }
                               setQvNa(null); setQvSize(sz);
                             }}>
-                            {kidsBothLabel(sz, qv) ?? (sz === "Free Size" ? "One size" : formatSize(sz))}{snkOut ? <span style={{ position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)", whiteSpace:"nowrap" }}>not available</span> : null}
+                            {kidsBothLabel(sz, qv) ?? (sz === "Free Size" ? "One size" : formatSize(sz, qv))}{snkOut ? <span style={{ position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)", whiteSpace:"nowrap" }}>not available</span> : null}
                             {dInfo ? (
                               <span aria-label="this size is on a display" style={{ position:"absolute", top:1, right:2, lineHeight:1 }}>
                                 <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="rgba(157,188,255,.75)" strokeWidth="3"><rect x="3" y="5" width="18" height="12" rx="2"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
@@ -10297,8 +10297,8 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                       setQv(null);
                     };
                     const label = dp
-                      ? (qvSize ? `Add size ${formatSize(qvSize)} + Display Partner` : "Add Display Partner request")
-                      : (qvSize ? `Add ${qvQty} × ${qvSize === "Free Size" ? "OS" : formatSize(qvSize)} to order` : (clothingOrder ? "Select a size" : "Select a size or Display Partner"));
+                      ? (qvSize ? `Add size ${formatSize(qvSize, qv)} + Display Partner` : "Add Display Partner request")
+                      : (qvSize ? `Add ${qvQty} × ${qvSize === "Free Size" ? "OS" : formatSize(qvSize, qv)} to order` : (clothingOrder ? "Select a size" : "Select a size or Display Partner"));
                     return (
                       <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: "auto" }}>
                         <div className="ad-step" style={{ height: 48, opacity: dp ? .4 : 1 }}>
@@ -10322,7 +10322,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                         const setN = v => setQvRefill(q => ({ ...q, [sz]: Math.max(0, Math.min(99, Math.floor(Number(v) || 0))) }));
                         return (
                           <div key={sz} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, background: "rgba(255,255,255,.03)", border: `1px solid ${n ? "rgba(74,222,128,.4)" : "rgba(255,255,255,.1)"}`, borderRadius: 10, padding: "6px 8px" }}>
-                            <span style={{ fontSize: 12.5, fontWeight: 700, color: "#dfe7ff" }}>{sz === "Free Size" ? "OS" : formatSize(sz)}</span>
+                            <span style={{ fontSize: 12.5, fontWeight: 700, color: "#dfe7ff" }}>{sz === "Free Size" ? "OS" : formatSize(sz, qv)}</span>
                             <div className="ad-rqty">
                               <button onClick={() => setN(n - 1)}>−</button>
                               <input value={n || ""} placeholder="0" inputMode="numeric" onChange={e => setN(e.target.value)} />
@@ -10373,7 +10373,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                 {grouped.map(g => (
                   <div key={g.key} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12.5, color: "#dfe7ff", padding: "4px 0" }}>
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.product?.name}</span>
-                    <span style={{ color: "#9DBCFF", fontWeight: 700, flexShrink: 0 }}>{g.dp ? "Display" : `Sz ${formatSize(g.size)}`}{g.qty > 1 ? ` ×${g.qty}` : ""}</span>
+                    <span style={{ color: "#9DBCFF", fontWeight: 700, flexShrink: 0 }}>{g.dp ? "Display" : `Sz ${formatSize(g.size, g.product)}`}{g.qty > 1 ? ` ×${g.qty}` : ""}</span>
                   </div>
                 ))}
               </div>
@@ -12131,7 +12131,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
         return sneakerAvail(item.product.id, item.size, DISPLAY_PAIR_HUB) <= 0;
       });
       if (gone) {
-        alert(`The display pair of ${gone.product.name} size ${formatSize(gone.size)} can no longer be confirmed at ${HUB_LABELS[DISPLAY_PAIR_HUB] || DISPLAY_PAIR_HUB} — somebody else may have taken it. Remove that line to place the rest.`);
+        alert(`The display pair of ${gone.product.name} size ${formatSize(gone.size, gone.product)} can no longer be confirmed at ${HUB_LABELS[DISPLAY_PAIR_HUB] || DISPLAY_PAIR_HUB} — somebody else may have taken it. Remove that line to place the rest.`);
         return;
       }
     }
@@ -12931,7 +12931,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
               </div>
               {lastOrders.map(o => (
                 <div key={o.id} style={{ color:"#888", fontSize:"0.82rem" }}>
-                  <strong style={{ color:"#ccc" }}>#{o.id}</strong> — {o.productName}{o.size ? ` Sz ${formatSize(o.size)}` : ""}{o.qty && o.qty > 1 ? ` × ${o.qty}` : ""}
+                  <strong style={{ color:"#ccc" }}>#{o.id}</strong> — {o.productName}{o.size ? ` Sz ${formatSize(o.size, o)}` : ""}{o.qty && o.qty > 1 ? ` × ${o.qty}` : ""}
                 </div>
               ))}
             </div>
@@ -13156,10 +13156,10 @@ export function AssistantView({ products, onExit, orders = [] }) {
               const text = deadForOrder(selected)
                 ? `${selected.name} is deactivated — a finished line. Its sizes can't be ordered.`
                 : have <= 0
-                ? `Size ${formatSize(naNote.size)} isn't available at ${label} right now — it can't be ordered.`
+                ? `Size ${formatSize(naNote.size, selected)} isn't available at ${label} right now — it can't be ordered.`
                 : rem <= 0
-                  ? `Your cart already has all ${have} of size ${formatSize(naNote.size)} that ${label} holds.`
-                  : `Only ${rem} more of size ${formatSize(naNote.size)} can be added — ${label} holds ${have}.`;
+                  ? `Your cart already has all ${have} of size ${formatSize(naNote.size, selected)} that ${label} holds.`
+                  : `Only ${rem} more of size ${formatSize(naNote.size, selected)} can be added — ${label} holds ${have}.`;
               return (
                 <div style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:"0.82rem", fontWeight:600, marginBottom:"0.65rem" }}>
                   {text}
@@ -13246,7 +13246,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                       : sizeLoading ? { ...phoneSizeChipStyle({ out: false, selected: false }), ...SIZE_LOADING_STYLE }
                       : phoneSizeChipStyle({ out: false, selected: pendingSize === s })}
                     aria-busy={sizeLoading || undefined} title={sizeLoading ? "Checking stock…" : undefined}>
-                    {kidsBothLabel(s, selected) ?? <SizeTag size={s} />}{snkOut ? <span className="sr-only" style={{ position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)", whiteSpace:"nowrap" }}>not available</span> : null}
+                    {kidsBothLabel(s, selected) ?? <SizeTag size={s} item={selected} />}{snkOut ? <span className="sr-only" style={{ position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)", whiteSpace:"nowrap" }}>not available</span> : null}
                     {dispInfo ? (
                       <span aria-label="this size is on a display" style={{ position:"absolute", top:2, right:3, lineHeight:1 }}>
                         <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="rgba(157,188,255,.75)" strokeWidth="3"><rect x="3" y="5" width="18" height="12" rx="2"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
@@ -13297,12 +13297,12 @@ export function AssistantView({ products, onExit, orders = [] }) {
               // prefix so the CTA doesn't promise a quantity the cart will ignore.
               const btnLabel = pendingDisplayPartner
                 ? (pendingSize
-                    ? `Add Size ${formatSize(pendingSize)} + Display Partner to Cart`
+                    ? `Add Size ${formatSize(pendingSize, selected)} + Display Partner to Cart`
                     : "Add Display Partner Request to Cart")
                 : pendingSize
                   ? (qtyOnly && pendingQty > 1
-                      ? `Add ${pendingQty} × Size ${formatSize(pendingSize)} to Cart`
-                      : `Add Size ${formatSize(pendingSize)} to Cart`)
+                      ? `Add ${pendingQty} × Size ${formatSize(pendingSize, selected)} to Cart`
+                      : `Add Size ${formatSize(pendingSize, selected)} to Cart`)
                   : ((selected.productType || "sneaker") === "clothing" ? "Select a size" : "Select a size or display option");
               return (
                 <button onClick={addToCart} disabled={!canAdd}
@@ -13422,7 +13422,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                 : !phoneOk
                   ? "Enter a valid phone number"
                   : singleSku && sample.size
-                    ? (n > 1 ? `Place order${shopTag} — size ${formatSize(sample.size)} × ${n}` : `Place order${shopTag} — size ${formatSize(sample.size)}`)
+                    ? (n > 1 ? `Place order${shopTag} — size ${formatSize(sample.size, sample.product)} × ${n}` : `Place order${shopTag} — size ${formatSize(sample.size, sample.product)}`)
                     : `Place ${n} Order${n > 1 ? "s" : ""}${shopTag} →`;
               return (<>
                 {submitRefusal && <div role="alert" style={SUBMIT_REFUSAL_STYLE}>{submitRefusal}</div>}
@@ -15444,7 +15444,7 @@ function WarehouseView({ products = [], onExit }) {
                                            background: String(order.size) === s ? "rgba(74,222,128,.16)" : "rgba(60,110,255,.14)",
                                            border: String(order.size) === s ? "1px solid rgba(74,222,128,.55)" : "1px solid rgba(74,127,255,.45)",
                                            color: String(order.size) === s ? "#B7F0CC" : "#9DBCFF", minWidth:56 }}>
-                                  {kidsBothLabel(s, guardProduct) ?? <SizeTag size={s} />}
+                                  {kidsBothLabel(s, guardProduct) ?? <SizeTag size={s} item={guardProduct} />}
                                 </button>
                               )) : (
                                 <div style={{ fontSize:11.5, color:"rgba(255,255,255,.45)", fontStyle:"italic" }}>
@@ -15521,7 +15521,7 @@ function WarehouseView({ products = [], onExit }) {
                         <div style={{ background:"rgba(245,158,11,.06)", border:"1px solid rgba(245,158,11,.25)", borderRadius:10, padding:"10px 10px 8px" }}>
                           <div style={{ fontSize:11, fontWeight:600, color:"#F59E0B", marginBottom:8, display:"flex", alignItems:"center", gap:6 }}>
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-                            Pick a substitute for Size <SizeTag size={order.size} />
+                            Pick a substitute for Size <SizeTag size={order.size} item={order} />
                           </div>
                           <div style={{ display:"flex", gap:8 }}>
                             {below && (
@@ -16020,7 +16020,7 @@ function DisplayRefillsTab({ dueRefills, completedRefills, showCompleted, setSho
                       waiting {fmtWaiting(order.displayRefillScheduledAt)}
                     </span>
                   </div>
-                  <div style={{ fontWeight:700, color:"#fff", fontSize:13 }}>{order.productName}{order.size || order.sentSize ? ` — Size ${formatSize(sourceDisplaySize(order))}` : ""}</div>
+                  <div style={{ fontWeight:700, color:"#fff", fontSize:13 }}>{order.productName}{order.size || order.sentSize ? ` — Size ${formatSize(sourceDisplaySize(order), order)}` : ""}</div>
                 </div>
               </div>
               {/* A revived Stock Depleted task: the engine's replenishment has
@@ -16159,7 +16159,7 @@ function SizeStatusChips({ items }) {
                      :        { c:BLUE_L, t:`×${it.qty}` };
         return (
           <span key={it.orderId} style={{ display:"inline-flex", alignItems:"center", gap:5, background:bg, border:`1px solid ${border}`, borderRadius:7, padding:"3px 8px", fontSize:11, fontWeight:600, color:"#fff" }}>
-            <SizeTag size={it.size} />
+            <SizeTag size={it.size} item={it} />
             <span style={{ color:badge.c, fontSize:10, fontWeight:700 }}>{badge.t}</span>
           </span>
         );
@@ -16334,7 +16334,7 @@ function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onView
                     ✕
                   </button>
                   <div style={{ display:"flex", alignItems:"baseline", justifyContent:"space-between", marginBottom:5 }}>
-                    <span style={{ fontSize:12, color:BLUE_L, fontWeight:700 }}><SizeTag size={it.size} />{it.webRef && <span data-web-ref style={{ marginLeft:4, fontSize:8.5, fontWeight:800, color:"#4ACA7A" }}>{it.webRef}</span>}</span>
+                    <span style={{ fontSize:12, color:BLUE_L, fontWeight:700 }}><SizeTag size={it.size} item={it} />{it.webRef && <span data-web-ref style={{ marginLeft:4, fontSize:8.5, fontWeight:800, color:"#4ACA7A" }}>{it.webRef}</span>}</span>
                     <span style={{ fontSize:9, color:"rgba(255,255,255,.4)" }}>×{it.qty}</span>
                   </div>
                   {rejected ? (
@@ -16805,7 +16805,7 @@ function CustomerView({ orders, shop = null, onExit }) {
                   </div>
                   <div style={{ fontSize: 22, fontWeight: 800, color: "#fff", marginTop: 7, lineHeight: 1.2 }}>{found.productName}</div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 12 }}>
-                    <span style={{ fontSize: 11.5, fontWeight: 700, color: "#cfe0ff", background: "rgba(74,127,255,.14)", border: "1px solid rgba(74,127,255,.28)", borderRadius: 8, padding: "3px 10px" }}>Size <SizeTag size={found.size} /></span>
+                    <span style={{ fontSize: 11.5, fontWeight: 700, color: "#cfe0ff", background: "rgba(74,127,255,.14)", border: "1px solid rgba(74,127,255,.28)", borderRadius: 8, padding: "3px 10px" }}>Size <SizeTag item={found} size={found.size} /></span>
                     {found.qty > 1 && <span style={{ fontSize: 11.5, fontWeight: 700, color: "rgba(233,238,255,.7)", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 8, padding: "3px 10px" }}>×{found.qty}</span>}
                     {shopLabel && <span style={{ fontSize: 11.5, fontWeight: 700, color: "rgba(233,238,255,.7)", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 8, padding: "3px 10px" }}>{shopLabel}</span>}
                     {tags.map(t => <span key={t} style={{ fontSize: 11.5, fontWeight: 700, color: "#FBBF24", background: "rgba(251,191,36,.12)", border: "1px solid rgba(251,191,36,.3)", borderRadius: 8, padding: "3px 10px" }}>{t}</span>)}
@@ -19055,7 +19055,7 @@ function ReturnsView({ orders, products = [], onExit }) {
             </div>
             <div style={{ fontSize:14, fontWeight:600, color:"#fff", marginTop:3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{order.productName}</div>
             <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:6, minWidth:0 }}>
-              <span style={{ flexShrink:0, fontSize:11, fontWeight:700, color:"#cfe0ff", background:"rgba(74,127,255,.12)", border:"1px solid rgba(74,127,255,.25)", borderRadius:7, padding:"2px 8px" }}>Size <SizeTag size={order.size}/></span>
+              <span style={{ flexShrink:0, fontSize:11, fontWeight:700, color:"#cfe0ff", background:"rgba(74,127,255,.12)", border:"1px solid rgba(74,127,255,.25)", borderRadius:7, padding:"2px 8px" }}>Size <SizeTag item={order} size={order.size}/></span>
               <span style={{ fontSize:11.5, color:"rgba(233,238,255,.5)", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", minWidth:0 }}>{order.customerName || "—"}</span>
             </div>
           </div>
@@ -20015,7 +20015,7 @@ function InsightReturnsTab({ returnsLog, productPhotoMap, filterStart, filterEnd
                         <span style={{ fontWeight:800, fontSize:14, color:"#6A9FFF", letterSpacing:"0.5px" }}>#{r.orderNumber}</span>
                         <span style={{ color:"#ccc", fontWeight:600, fontSize:13 }}>{r.productName}</span>
                       </div>
-                      <span style={{ color:"rgba(255,255,255,.4)", fontSize:11 }}>Size <SizeTag size={r.size} /></span>
+                      <span style={{ color:"rgba(255,255,255,.4)", fontSize:11 }}>Size <SizeTag size={r.size} item={r} /></span>
                     </div>
                   </div>
                   <div style={{ textAlign:"right", flexShrink:0 }}>
@@ -21320,7 +21320,7 @@ function AuditModal({ audit, onClose }) {
                 <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)", color:"#6A9FFF", fontWeight:700 }}>{o.id}</td>
                 <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)", color: o.status ? "#fff" : "#F87171" }}>{o.status === undefined ? "(undefined)" : (o.status || "(empty)")}</td>
                 <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)" }}>{o.customerName || "—"}</td>
-                <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)" }}>{(o.productName || "—") + (o.size ? ` Sz${formatSize(o.size)}` : "")}</td>
+                <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)" }}>{(o.productName || "—") + (o.size ? ` Sz${formatSize(o.size, o)}` : "")}</td>
                 <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)" }}>{fmt(o.createdAt)}</td>
                 <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)" }}>{fmt(o.readyAt)}</td>
                 <td style={{ padding:"4px 6px", borderBottom:"1px solid rgba(255,255,255,.04)" }}>{fmt(o.collectedAt)}</td>
