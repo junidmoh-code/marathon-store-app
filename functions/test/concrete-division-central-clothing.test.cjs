@@ -97,7 +97,7 @@ test("the policy key: the shop keep alone; an older key's Hub 3 fields are ignor
   assert.equal(dv.concreteDivisionPolicy({}), null);
 });
 
-test("hub3Refuses / divisionRefuses: Hub 3 refuses every non-footwear item (uncategorised included); Concrete refuses perfume", () => {
+test("hub3Refuses / divisionRefuses: Hub 3 refuses every non-footwear item (uncategorised included); Concrete keeps perfume (Junid 15 Dec)", () => {
   const SHOE = { category: "Footwear", categoryKey: "sneakers" };
   const LEGACY = { category: "Footwear", subcategory: "Boots" };
   assert.equal(dv.hub3Refuses("hub3", TEE), true);
@@ -107,7 +107,7 @@ test("hub3Refuses / divisionRefuses: Hub 3 refuses every non-footwear item (unca
   assert.equal(dv.hub3Refuses("hub3", LEGACY), false);
   assert.equal(dv.hub3Refuses("concrete", TEE), false);
   assert.equal(dv.hub3Refuses("hub3", null), false);
-  assert.equal(dv.divisionRefuses("concrete", PERF), true);
+  assert.equal(dv.divisionRefuses("concrete", PERF), false, "Concrete keeps perfume since 15 Dec 2026");
   assert.equal(dv.divisionRefuses("marathon-pine", PERF), false);
   assert.equal(dv.divisionNeverKeeps("hub3", TEE), false, "the perfume rule is untouched and key-independent");
 });

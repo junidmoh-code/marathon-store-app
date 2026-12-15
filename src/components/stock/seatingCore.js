@@ -59,7 +59,7 @@
 
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { centralFedPerSize, centralFedIsClothing, centralFedSizes, centralFedTarget } from "./centralFed";
-import { concreteDivisionPolicy, divisionTarget, isDivisionLocation, isDivisionFootwear, divisionNeverKeeps, hub3Refuses, divisionSizes, divisionShopCarries, DIVISION_SHOPS } from "./concreteDivision";
+import { concreteDivisionPolicy, divisionTarget, isDivisionLocation, isDivisionFootwear, divisionNeverKeeps, divisionKeepsWhole, divisionOwnKeep, hub3Refuses, divisionSizes, divisionShopCarries, DIVISION_SHOPS } from "./concreteDivision";
 import { policyFollowOf, followedTarget } from "./policyFollow";
 import { SEED_REGISTRY, autoRouteAllowed } from "../../utils/networkRegistry";
 import { effectiveCategoryKey } from "../../utils/productTaxonomy";
@@ -319,7 +319,7 @@ function followCarries({ config, products }, stock, dest, pid, size) {
 // refill-engine.cjs:467 — the whole precedence, in its load-bearing order.
 export function resolveTarget({ targets, config, products, stock, network }, dest, pid, size) {
   // Above every row, as the engine (refill-engine.cjs resolveTarget): Concrete
-  // never keeps perfume; with the division key on, Hub 3 keeps no non-footwear.
+  // keeps perfume since 15 Dec 2026 (Junid); with the division key on, Hub 3 keeps no non-footwear.
   if (divisionNeverKeeps(dest, products?.[pid])) return null;
   if (concreteDivisionPolicy(config) && hub3Refuses(dest, products?.[pid])) return null;
   const explicit = targets?.[dest]?.[pid]?.[engineSizeKey(size)];
@@ -335,6 +335,16 @@ export function resolveTarget({ targets, config, products, stock, network }, des
       reorderPoint: typeof rp === "number" && Number.isFinite(rp) && rp >= 0 ? rp : null,
       source: "explicit",
     };
+  }
+  // CONCRETE KEEPS EVERY PERFUME at its own perfume row (Junid 15 Dec 2026;
+  // engine twin refill-engine.cjs resolveTarget): above the follow link and
+  // the division's 5; no row = keeps none.
+  if (divisionKeepsWhole(dest, products?.[pid])) {
+    const n = divisionOwnKeep(config, dest, products?.[pid]);
+    if (!n) return null;
+    const row = config?.categoryPolicy?.perfumes?.[dest] || {};
+    const rp = row.reorderPoint;
+    return { target: n, minQty: num(row.minQty), reorderPoint: typeof rp === "number" && Number.isFinite(rp) && rp >= 0 ? rp : null, source: "category_policy" };
   }
   // PINE FOLLOWS TROPHY (policyFollow.js; engine twin refill-engine.cjs): a
   // product Pine carries keeps what Trophy's policy says for it — under Pine's

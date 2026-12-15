@@ -51,7 +51,7 @@ import { HIDDEN_ROOT, HIDE_REASONS, hideEntry, bulkHideUpdate } from "./hiddenPr
 import { undoCellTxn, solveUndoBlockers } from "./solveUndo";
 // FIRST BATCH DIRECT TO SHOP (owner spec 2026-09-17) — see firstBatchCore.js.
 import { isCentralFedProduct, centralFedPerSize, centralFedSizes } from "./centralFed";
-import { concreteDivisionPolicy, isDivisionFootwear, isDivisionOneSize, divisionNeverKeeps } from "./concreteDivision";
+import { concreteDivisionPolicy, isDivisionFootwear, isDivisionOneSize, divisionNeverKeeps, divisionKeepsWhole, divisionOwnKeep } from "./concreteDivision";
 import { firstBatchEligible, buildFirstBatchSolveUpdate, trustExistingEmptyUpdates, firstBatchEstimate, firstBatchUndoBlockers, firstBatchUndoCancelTxn, solveIdFor, firstBatchRunId, buildPlacementIndex, firstBatchHistory, firstBatchStoreChoice, firstBatchSizeHints, centralReservedBySize, centralFreeFor, pruneClosedLocks, lockRefillIds, isSneakerOrSlide, hub2PresenceSignals, FIRST_BATCH_OFF_KEY } from "./firstBatchCore";
 import { solveReason, solveConfirmReason, moveReason, centralFedNoPlanReason, centralFedNothingSentReason } from "./actionReasons";
 import { policyFollowChain, followOrder, followRows } from "./policyFollow";
@@ -732,11 +732,14 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
   // engine's own precedence (resolveTarget: explicit row, then the followed
   // policy, then the division's keep).
   const cfTargetAt = (card, st, sz) => {
-    // A category the shop NEVER keeps (Concrete: perfume) keeps nothing, above
-    // every row and policy — the engine's own first gate (resolveTarget).
+    // A category the shop NEVER keeps keeps nothing, above every row and
+    // policy — the engine's own first gate (resolveTarget). None since 15 Dec.
     if (divisionNeverKeeps(st, byId.get(card.pid))) return 0;
     const row = targetRows?.[st]?.[card.pid]?.[encodeSizeKey(sz)];
     if (row && typeof row.target === "number") return row.target;
+    // Concrete keeps perfume at its OWN perfume row (Junid 15 Dec 2026), above
+    // the followed shop and the division's 5 — the engine's order.
+    if (divisionKeepsWhole(st, byId.get(card.pid))) return divisionOwnKeep(pcfg, st, byId.get(card.pid)) ?? 0;
     const followed = followedKeep(card, st, sz);
     if (followed !== null) return followed;
     return divisionCard(card, st) ? divisionShopKeep(card) : centralFedPerSize(cfg, network, st);
