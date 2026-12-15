@@ -80,3 +80,54 @@ test("times read in SAST", () => {
   assert.equal(whenText(Date.parse("2026-12-04T17:36:00+02:00"), NOW), "4 Dec 17:36");
   assert.equal(whenText(null, NOW), "never");
 });
+
+// 15 Dec 2026, 14:42 SAST: Trophy Till 1 and Marathon PE Till 3 swapped speedpoints.
+const D15 = (hm) => Date.parse(`2026-12-15T${hm}:00+02:00`);
+const SWAP = D15("14:42");
+const swapped = {
+  A: { storeId: "pe", tillId: "till-3", label: "Marathon Till 3", placements: {
+    a: { storeId: "trophy", tillId: "till-1", effectiveFrom: 1, label: "Trophy Till 1" },
+    b: { storeId: "pe", tillId: "till-3", effectiveFrom: SWAP, label: "Marathon Till 3" } } },
+  B: { storeId: "pe", tillId: "till-3", label: "Trophy Till 1", placements: {
+    a: { storeId: "pe", tillId: "till-3", effectiveFrom: 1, label: "Marathon Till 3" },
+    b: { storeId: "trophy", tillId: "till-1", effectiveFrom: SWAP, label: "Trophy Till 1" } } },
+  P: { storeId: "pine", tillId: "till-1", label: "Pine Till 1" },
+};
+const sale = (storeId, tillId, amount, hm) => ({ storeId, tillId, amount, at: D15(hm), method: "card" });
+const swapEvents = [
+  sale("trophy", "till-1", 50000, "10:00"), sale("trophy", "till-1", 7000, "15:00"),
+  sale("pe", "till-3", 20000, "11:00"), sale("pe", "till-3", 3000, "16:00"),
+  sale("pine", "till-1", 1000, "12:00"),
+];
+const slip = (txnCount, totalCents) => ({ records: { 1: { batchNo: 1, submittedAt: D15("17:45"), slip: { closedAt: D15("17:43"), txnCount, totalCents } } } });
+
+test("the day two machines swap tills, their slips are judged together, with no false difference on either till", () => {
+  const now = D15("18:00");
+  const per = { A: slip(2, 53000), B: slip(2, 27000), P: slip(1, 900) };
+  const a = assessTills({ nowMs: now, terminals: swapped, events: swapEvents, perTid: per });
+  assert.equal(a.moved.length, 1);
+  assert.deepEqual([a.moved[0].labels, a.moved[0].reportCents, a.moved[0].posCents], [["Marathon Till 3", "Trophy Till 1"], 80000, 80000]);
+  const text = dailyReport(a, now).text;
+  const line = (l) => text.split("\n").find((x) => x.startsWith(`- ${l}`));
+  assert.doesNotMatch(line("Trophy Till 1:"), /differs/);
+  assert.doesNotMatch(line("Marathon Till 3:"), /differs/);
+  assert.match(line("Marathon Till 3 + Trophy Till 1 together (card machine moved at 14:42)"), /no difference/);
+  assert.match(line("Pine Till 1:"), /differs by/, "a till whose machine did not move is judged as before");
+  // A real difference still shows, on the two together.
+  const b = assessTills({ nowMs: now, terminals: swapped, events: swapEvents, perTid: { ...per, B: slip(2, 26000) } });
+  assert.match(dailyReport(b, now).text, /together .*differs by R\s?10[.,]00/);
+});
+
+test("one swapped machine's slip missing: it is named, and the pair is not judged yet", () => {
+  const now = D15("18:45");
+  const a = assessTills({ nowMs: now, terminals: swapped, events: swapEvents, perTid: { A: slip(2, 53000), P: slip(1, 1000) } });
+  assert.match(dailyReport(a, now).text, /together .*not judged until every slip is in/);
+  assert.deepEqual(sameDayAlert(a, now).tids, ["B"]);
+  // Card money taken only BEFORE the move still makes the machine owe a slip.
+  const only = assessTills({ nowMs: now, terminals: swapped, events: [swapEvents[0]], perTid: {} });
+  assert.equal(only.tills.find((t) => t.tid === "A").status, "missing");
+  assert.equal(only.tills.find((t) => t.tid === "B").status, "no-sales");
+  // The next day the swap is history: each till is judged on its own again.
+  const next = assessTills({ nowMs: now + 86400000, terminals: swapped, events: [], perTid: {} });
+  assert.deepEqual(next.moved, []);
+});
