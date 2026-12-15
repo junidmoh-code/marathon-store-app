@@ -10053,7 +10053,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                     <div className="ad-li">{g.product?.photoUrl ? <StudioPhoto product={g.product} style={{ width: "100%", height: "100%", objectFit: "cover" }} fallback={<PrimaryPhoto product={g.product} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />} /> : (g.product?.photo || "👕")}</div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div className="ad-ln">{g.product?.name}</div>
-                      <div className="ad-lm">Size {formatSize(g.size)}</div>
+                      <div className="ad-lm">Size {formatSize(g.size, g.product)}</div>
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                       <span style={{ fontSize: 13, fontWeight: 800, color: "#9DBCFF", fontVariantNumeric: "tabular-nums" }}>×{g.qty}</span>
@@ -10164,10 +10164,10 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                       const text = deadForOrder(qv)
                         ? `${qv.name} is deactivated — a finished line. Its sizes can't be ordered.`
                         : have <= 0
-                        ? `Size ${formatSize(qvNa.size)} isn't available at ${hubLabelFor(qv.id)} right now — it can't be ordered.`
+                        ? `Size ${formatSize(qvNa.size, qv)} isn't available at ${hubLabelFor(qv.id)} right now — it can't be ordered.`
                         : rem <= 0
-                          ? `Your cart already has all ${have} of size ${formatSize(qvNa.size)} that ${hubLabelFor(qv.id)} holds.`
-                          : `Only ${rem} more of size ${formatSize(qvNa.size)} can be added — ${hubLabelFor(qv.id)} holds ${have}.`;
+                          ? `Your cart already has all ${have} of size ${formatSize(qvNa.size, qv)} that ${hubLabelFor(qv.id)} holds.`
+                          : `Only ${rem} more of size ${formatSize(qvNa.size, qv)} can be added — ${hubLabelFor(qv.id)} holds ${have}.`;
                       return (
                         <div style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600, marginBottom:8 }}>
                           {text}
@@ -10373,7 +10373,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                 {grouped.map(g => (
                   <div key={g.key} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12.5, color: "#dfe7ff", padding: "4px 0" }}>
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.product?.name}</span>
-                    <span style={{ color: "#9DBCFF", fontWeight: 700, flexShrink: 0 }}>{g.dp ? "Display" : `Sz ${formatSize(g.size)}`}{g.qty > 1 ? ` ×${g.qty}` : ""}</span>
+                    <span style={{ color: "#9DBCFF", fontWeight: 700, flexShrink: 0 }}>{g.dp ? "Display" : `Sz ${formatSize(g.size, g.product)}`}{g.qty > 1 ? ` ×${g.qty}` : ""}</span>
                   </div>
                 ))}
               </div>
@@ -12131,7 +12131,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
         return sneakerAvail(item.product.id, item.size, DISPLAY_PAIR_HUB) <= 0;
       });
       if (gone) {
-        alert(`The display pair of ${gone.product.name} size ${formatSize(gone.size)} can no longer be confirmed at ${HUB_LABELS[DISPLAY_PAIR_HUB] || DISPLAY_PAIR_HUB} — somebody else may have taken it. Remove that line to place the rest.`);
+        alert(`The display pair of ${gone.product.name} size ${formatSize(gone.size, gone.product)} can no longer be confirmed at ${HUB_LABELS[DISPLAY_PAIR_HUB] || DISPLAY_PAIR_HUB} — somebody else may have taken it. Remove that line to place the rest.`);
         return;
       }
     }
@@ -13156,10 +13156,10 @@ export function AssistantView({ products, onExit, orders = [] }) {
               const text = deadForOrder(selected)
                 ? `${selected.name} is deactivated — a finished line. Its sizes can't be ordered.`
                 : have <= 0
-                ? `Size ${formatSize(naNote.size)} isn't available at ${label} right now — it can't be ordered.`
+                ? `Size ${formatSize(naNote.size, selected)} isn't available at ${label} right now — it can't be ordered.`
                 : rem <= 0
-                  ? `Your cart already has all ${have} of size ${formatSize(naNote.size)} that ${label} holds.`
-                  : `Only ${rem} more of size ${formatSize(naNote.size)} can be added — ${label} holds ${have}.`;
+                  ? `Your cart already has all ${have} of size ${formatSize(naNote.size, selected)} that ${label} holds.`
+                  : `Only ${rem} more of size ${formatSize(naNote.size, selected)} can be added — ${label} holds ${have}.`;
               return (
                 <div style={{ background:"rgba(255,170,40,.1)", border:"1px solid rgba(255,170,40,.35)", color:"#FFC46B", borderRadius:10, padding:"9px 12px", fontSize:"0.82rem", fontWeight:600, marginBottom:"0.65rem" }}>
                   {text}
@@ -13422,7 +13422,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                 : !phoneOk
                   ? "Enter a valid phone number"
                   : singleSku && sample.size
-                    ? (n > 1 ? `Place order${shopTag} — size ${formatSize(sample.size)} × ${n}` : `Place order${shopTag} — size ${formatSize(sample.size)}`)
+                    ? (n > 1 ? `Place order${shopTag} — size ${formatSize(sample.size, sample.product)} × ${n}` : `Place order${shopTag} — size ${formatSize(sample.size, sample.product)}`)
                     : `Place ${n} Order${n > 1 ? "s" : ""}${shopTag} →`;
               return (<>
                 {submitRefusal && <div role="alert" style={SUBMIT_REFUSAL_STYLE}>{submitRefusal}</div>}

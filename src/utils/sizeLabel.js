@@ -22,7 +22,7 @@ const CLOTHING_SIZE_LABELS = {
 // ─── HEADWEAR HAS NO WAIST NUMBER ────────────────────────────────────────────
 // A cap's letter is not a trouser size. isHeadwear() says yes ONLY on a positive
 // signal; with no information it says no, so clothing keeps S-30, M-32, L-34.
-// MIRROR: marathon-store-app/src/utils/sizeLabel.js — KEEP THE TWO IN SYNC.
+// MIRROR: marathon-pos-app/src/shared/sizeLabel.js — KEEP THE TWO IN SYNC.
 const HEADWEAR_KEYS = new Set(["fitted-caps", "caps-beanies", "visors", "bucket-hats", "beanies", "caps", "hats"]);
 const HEADWEAR_TEXT = new Set(["caps & hats", "caps & beanies", "caps", "hats", "beanies", "headwear", "fitted caps", "bucket hats", "visors"]);
 const HEADWEAR_NAME = /\b(59fifty|9fifty|9forty|39thirty|fitted cap|snapback|beanie|bucket hat|trucker cap|visor)\b/i;
