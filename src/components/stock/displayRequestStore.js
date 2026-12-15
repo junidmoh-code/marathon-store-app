@@ -257,8 +257,7 @@ export async function raiseDivisionDisplayRequest({ orders, division, product, h
     }
 
     // THE DOUBLE-TAP FENCE: the division's lock (shared with the arrival raise) and either shop's.
-    for (const key of [...shops, division.key]) {
-      if (key === division.key) continue;
+    for (const key of shops) {
       const path = requestLockPath(key, productId);
       // eslint-disable-next-line no-await-in-loop
       const other = path ? (await get(ref(database, path))).val() : null;
