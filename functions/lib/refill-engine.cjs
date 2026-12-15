@@ -626,7 +626,10 @@ function resolveTarget({ targets, config, products, stock: baseStock, network, d
   // missing stock record never hides it. No policy row = keeps none.
   if (divisionKeepsWhole(dest, products?.[pid])) {
     const sv = stock?.[dest]?.[pid] ? stock : { ...stock, [dest]: { ...(stock?.[dest] || {}), [pid]: { _: { qty: 0 } } } };
-    return categoryPolicyTarget(config, products, sv, dest, pid, size) || null;
+    // A perfume filed by category name only (no categoryKey) is still Concrete's perfume (CodeRabbit, #1219).
+    const p = products[pid];
+    const pv = policyCategoryKey(p) ? products : { ...products, [pid]: { ...p, categoryKey: "perfumes" } };
+    return categoryPolicyTarget(config, pv, sv, dest, pid, size) || null;
   }
   // ── ONE SHOP PER PRODUCT: PINE OR CONCRETE (Junid, 24 Nov 2026) ──────────
   // A non-footwear product seated at both shops is supplied to its owner only

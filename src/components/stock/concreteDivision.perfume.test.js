@@ -25,4 +25,10 @@ describe("Concrete and perfume (15 Dec 2026)", () => {
     expect(divisionOwnKeep(cfg, "concrete", { category: "Perfume" })).toBe(10);
     expect(divisionOwnKeep({}, "concrete", { category: "Perfume" })).toBe(null);
   });
+  it("the Seating screen's resolver gives Concrete its own perfume number, not the division's 5", async () => {
+    const { resolveTarget } = await import("./seatingCore");
+    const config = { concreteDivision: { shopOnly: { perSize: 2, oneSize: 5 } }, categoryPolicy: { perfumes: { concrete: { target: 10, minQty: 5, reorderPoint: 5 } } } };
+    const t = resolveTarget({ targets: {}, config, products: { pf: { category: "Perfume", categoryKey: "perfumes" } }, stock: { concrete: { pf: { _: { qty: 1 } } } } }, "concrete", "pf", "");
+    expect([t.target, t.reorderPoint]).toEqual([10, 5]);
+  });
 });

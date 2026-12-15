@@ -739,7 +739,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
     if (row && typeof row.target === "number") return row.target;
     // Concrete keeps perfume at its OWN perfume row (Junid 15 Dec 2026), above
     // the followed shop and the division's 5 — the engine's order.
-    if (divisionKeepsWhole(st, byId.get(card.pid))) return divisionOwnKeep(cfg, st, byId.get(card.pid)) ?? 0;
+    if (divisionKeepsWhole(st, byId.get(card.pid))) return divisionOwnKeep(pcfg, st, byId.get(card.pid)) ?? 0;
     const followed = followedKeep(card, st, sz);
     if (followed !== null) return followed;
     return divisionCard(card, st) ? divisionShopKeep(card) : centralFedPerSize(cfg, network, st);

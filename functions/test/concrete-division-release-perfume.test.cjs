@@ -96,6 +96,8 @@ test("CONCRETE KEEPS PERFUME (Junid 15 Dec): its own row (10, ask at 5) — abov
   assert.equal(resolveTarget({ targets, config: cfgC(), products: w.products, stock: w.stock }, "concrete", "pf", "").target, 3);
   assert.equal(dv.divisionNeverKeeps("concrete", PERF), false);
   assert.equal(dv.divisionKeepsWhole("concrete", { category: "Perfume" }), true, "by category name too");
+  const onlyCat = { ...w.products, pc: { id: "pc", name: "Old perfume", category: "Perfume", sizes: [] } };
+  assert.equal(resolveTarget({ targets: {}, config: cfgC(), products: onlyCat, stock: w.stock }, "concrete", "pc", "").target, 10, "a category-only perfume gets Concrete's row too");
   assert.equal(dv.divisionKeepsWhole("marathon-pine", PERF), false, "Pine unchanged");
   assert.equal(dv.divisionKeepsWhole("concrete", { category: "Clothing", categoryKey: "t-shirts" }), false, "perfume only");
 });
