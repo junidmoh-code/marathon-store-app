@@ -15,7 +15,7 @@ import { dirname, join } from "path"; import { fileURLToPath } from "url"; impor
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
 const opt = (k) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : null);
-const EXECUTE = argv.includes("--execute"); const LOG = opt("--log"); const SINCE = opt("--since");
+const EXECUTE = argv.includes("--execute"); const RECEIVE = argv.includes("--receive");   // a receive of an existing product (Junid 15 Dec 14:15) const LOG = opt("--log"); const SINCE = opt("--since");
 const PIDS = argv.filter((a, i) => /^p\d+$/.test(a) && !["--log", "--since"].includes(argv[i - 1]));
 if (!SINCE || !Number.isFinite(Date.parse(SINCE))) { console.error("--since <date> is required"); process.exit(1); }
 if (EXECUTE && (!LOG || LOG.startsWith("--") || existsSync(LOG) || existsSync(`${LOG}.rollback.json`))) { console.error("--execute needs a new --log file"); process.exit(1); }
@@ -31,7 +31,7 @@ const S = "settings/autosolve";
   for (;;) {
     const v = (await db.ref("stock_movements").orderByChild("ts").startAfter(start).limitToFirst(2000).once("value")).val() || {};
     const e = Object.entries(v); if (!e.length) break;
-    for (const [id, m] of e) if (want.has(m.productId) && m.to === "central" && !m.from && (m.type === "received" || m.type === "opening")) if (!last[m.productId] || m.ts > last[m.productId].ts) last[m.productId] = { id, ts: m.ts, deviceId: m.by?.deviceId || null, person: m.by?.personName || null };
+    for (const [id, m] of e) if (want.has(m.productId) && m.to === "central" && !m.from && (m.type === "received" || m.type === "opening") && !(RECEIVE && id.startsWith("np_"))) if (!last[m.productId] || m.ts > last[m.productId].ts) last[m.productId] = { id, ts: m.ts, deviceId: m.by?.deviceId || null, person: m.by?.personName || null };
     start = e.map(([, m]) => m.ts).sort().pop(); if (e.length < 2000) break;
   }
   const plan = [];
@@ -49,7 +49,7 @@ const S = "settings/autosolve";
   const log = { at: rollback.at, results: {} };
   for (const x of plan) {
     if (!x.deviceId) { log.results[x.pid] = { skipped: "loading phone unknown" }; continue; }
-    const out = await ia.reraiseIntake({ db, pid: x.pid, deviceId: x.deviceId, sinceMs: Date.parse(x.receipt.ts), nowMs: Date.now() });
+    const out = await ia.reraiseIntake({ db, pid: x.pid, deviceId: x.deviceId, sinceMs: Date.parse(x.receipt.ts), nowMs: Date.now(), ...(RECEIVE ? { mode: "receive", why: "receive never asked" } : {}) });
     log.results[x.pid] = { name: x.name, centralNow: x.centralNow, phone: x.deviceId, person: x.person, ...out };
     console.log("  →", x.pid, out.skipped ? `skipped: ${out.skipped}` : `raised (${out.decided}, round ${out.round})`);
     writeFileSync(LOG, JSON.stringify(log, null, 1));
