@@ -60,7 +60,7 @@ import { registerDisplayRow, closeDisplayRow } from "./displayRowStore";
 import { raiseDivisionDisplayRequest } from "./displayRequestStore";
 import { wallRequestsFor, pickDisplaySourceHub, withIndexedRequests } from "./displayRequestCore";
 import { useOpenDisplayKeysFor } from "./displayOpenIndexStore";
-import { requestClashKeys, divisionRequestKey } from "./displayRowCore";
+import { requestClashKeys, divisionRequestKey, openRowIndex } from "./displayRowCore";
 import { displayDivisions, divisionHubs, mergeMissing, mergeRegistered, mergeRequests, registerShopFor, sameShopDuplicates } from "./displayDivisions";
 import { readyPromisedByCell } from "./availabilityCore";
 import { serverNowMs } from "../../utils/serverTime";
@@ -365,9 +365,12 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   const duplicates = useMemo(() => {
     if (!ready) return [];
     const out = [];
+    const idx = openRowIndex(rows);
     for (const d of sameShopDuplicates(rows, shops)) {
       const product = productsById.get(d.productId) || null;
-      out.push({ productId: d.productId, product, productName: product?.name || d.rows[0].productName || "(name not on file)", rows: d.rows });
+      // ALL of the division's open rows for the shoe, so the other shop's size is not hidden.
+      const all = shops.flatMap((sh) => (idx.get(`${sh}::${d.productId}`) || []).map((r) => ({ ...r, store: r.store || sh })));
+      out.push({ productId: d.productId, product, productName: product?.name || d.rows[0].productName || "(name not on file)", rows: all });
     }
     return out.sort((a, b) => String(a.productName).localeCompare(String(b.productName)));
   }, [ready, rows, shops, productsById]);
@@ -432,6 +435,10 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   // The screen changes at once and the sheet closes; the outbox sends in the
   // background with the same store functions, retries when signal returns,
   // and a refusal undoes the change with a toast.
+  // A write queued before wallKey existed names only its shop: map it to its division's key.
+  const networkRef = useRef(network);
+  networkRef.current = network;
+  const wallKeyOf = (shop) => { const n = sectionOf(networkRef.current, shop); return n === null || n === undefined ? shop : divisionRequestKey(n); };
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
   // The uid source is set BEFORE the sender, so the first kick on mount can
@@ -456,12 +463,12 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   useEffect(() => subscribeOutbox(() => {
     const mine = myOutboxEntries();
     setPendingN(mine.length);
-    setPendingKeys(new Set(mine.map((e) => `${e.wallKey || e.store}::${e.productId || e.row?.productId}`)));
+    setPendingKeys(new Set(mine.map((e) => `${e.wallKey || wallKeyOf(e.store)}::${e.productId || e.row?.productId}`)));
   }), [uidNow]);
   useEffect(() => {
     const undo = (e) => {
       if (e.kind === "close") setClosedIds((s0) => { const n = new Set(s0); n.delete(e.row?.rowId); return n; });
-      else setOptimistic((o) => { const k = `${e.wallKey || e.store}::${e.productId}`; if (o[k]?.entryId !== e.id) return o; const n = { ...o }; delete n[k]; return n; });
+      else setOptimistic((o) => { const k = `${e.wallKey || wallKeyOf(e.store)}::${e.productId}`; if (o[k]?.entryId !== e.id) return o; const n = { ...o }; delete n[k]; return n; });
     };
     const offReject = onOutboxReject((e, msg) => {
       undo(e);

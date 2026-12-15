@@ -62,7 +62,8 @@ export function mergeRequests(lists) {
     const prev = by.get(e.productId);
     if (!prev) { by.set(e.productId, { ...e }); continue; }
     const ids = [...new Set([...(prev.openIds || []), ...(e.openIds || [])])].sort();
-    const better = (e.state === "requested" && prev.state !== "requested") || (e.state === prev.state && when(e) > when(prev));
+    // An open request outranks any resolved one; otherwise the newest wins, whatever its state.
+    const better = e.state === "requested" ? (prev.state !== "requested" || when(e) > when(prev)) : (prev.state !== "requested" && when(e) > when(prev));
     by.set(e.productId, { ...(better ? e : prev), ...(ids.length ? { openIds: ids } : {}) });
   }
   return [...by.values()].sort((a, b) => when(b) - when(a));
