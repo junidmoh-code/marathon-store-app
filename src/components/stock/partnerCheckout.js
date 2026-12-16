@@ -30,8 +30,12 @@ export function refusedDisplayLines(lines, { storeOf, hasOpen }) {
     const key = pull ? `pull::${storeOf(line)}::${line.product.id}`
       : `partner::${line.product.id}::${line.size ?? ""}`;
     if (seen.has(key)) { refused.set(line, "repeat"); continue; }
-    if (pull && hasOpen(line)) { refused.set(line, "open_request"); continue; }
+    const wall = `wall::${storeOf(line)}::${line.product.id}`;
+    // A partner accepted earlier in THIS cart is an open request too; the
+    // orders `hasOpen` reads do not hold it yet. (CodeRabbit, PR #1225.)
+    if (pull && (seen.has(wall) || hasOpen(line))) { refused.set(line, "open_request"); continue; }
     seen.add(key);
+    if (!pull) seen.add(wall);
   }
   return { refused };
 }

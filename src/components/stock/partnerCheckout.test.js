@@ -41,6 +41,11 @@ describe("what still holds", () => {
     expect(run([pull()], []).size).toBe(0);
     expect(run([pull(), pull()], []).size).toBe(1);
   });
+  it("a pull after a partner of the same shoe in this cart is refused, the partner goes", () => {
+    const lines = [partner("7"), pull()];
+    expect([...run(lines)]).toEqual([[lines[1], "open_request"]]);
+    expect(run([partner("7"), pull("trophy")]).size).toBe(0);
+  });
   it("ordinary lines are never looked at, and nothing refused says nothing", () => {
     expect(run([{ product: AF1, size: "7" }], [NEW_STOCK]).size).toBe(0);
     expect(refusedLinesMessage(new Map())).toBe("");
