@@ -228,6 +228,7 @@ import { useExplicitTargetRows } from "./components/stock/useExplicitTargetRows"
 import { SALE_RAISED_REQUESTS } from "./config/saleRaisedRequests";
 import { DisplaySellPrompt, DisplaySellCounter } from "./components/assistant/DisplaySell";
 import { withIndexedRequests } from "./components/stock/displayRequestCore";
+import { isPullLine, refusedDisplayLines, refusedLinesMessage } from "./components/stock/partnerCheckout";
 import { useOpenDisplayIndex, useAllOpenDisplayIndex, readOpenIndexSoon } from "./components/stock/displayOpenIndexStore";
 import { agedDisplayPair, displayPullLine, displaySaleEntryPath, displaySaleEntry, displaySellDayPath, countDisplaySales, DISPLAY_SELL_TARGET } from "./components/stock/displaySellCore";
 import { displayUnitsByCell, slotsAfterOrderExits, displaySlotRepairs, displayRepairKey, pendingDisplayPullsByCell, mergePromised, displaySlotStoreFor, depletedTaskRevivable } from "./components/stock/displayPairCore";
@@ -12214,30 +12215,19 @@ export function AssistantView({ products, onExit, orders = [] }) {
       // lines stay in the cart and get placed via the floating Place Refill
       // Request bar (different shape, no customer info).
       const customerCart = cart.filter(isCustomerLine);
-      // ── CLAUSE 1 — AT MOST ONE OPEN DISPLAY REQUEST PER PRODUCT PER STORE ──
-      // (Owner directive, 2026-09-08.) A second open request walks a second
-      // pair to a wall that is already getting one, and the operator sending
-      // them has no way to see the first from the refill card. The guard reads
-      // the orders this screen already streams — a guard that needs a round
-      // trip is a guard that gets skipped on a slow tab.
-      //
-      // It also fences the CURRENT BATCH against itself (`raisedHere`): two
-      // Display Partner lines for the same shoe in one cart are the same
-      // duplicate, and the live orders map cannot see the first one because it
-      // has not been written yet.
-      //
-      // The line is SKIPPED, not the checkout REFUSED — the rest of the
-      // customer's order is real and must go through. What was skipped is named
-      // afterwards, so nobody is left wondering.
-      const raisedHere = new Set();
-      const skippedRequests = [];
+      // ── A CUSTOMER'S PARTNER ORDER IS NEVER REFUSED FOR AN OPEN REQUEST ──
+      // (S86, Junid 16 Dec 2026.) Another customer's partner order, a new-stock
+      // refill or a sold display's refill used to drop this customer's line.
+      // Only a display-pair PULL is still held to one open request per wall;
+      // the rule and its reasons: components/stock/partnerCheckout.js.
+      // A refused line is SKIPPED, not the checkout REFUSED, and named after.
+      const pullStoreOf = (item) => item.displayPairStore || effectiveShop;
       // S68: the mirror read NOW — a request raised while this checkout was
       // waiting on its checks above is not in what the screen last rendered.
       let guardOrders = withIndexedRequests(orders, openDisplayIndex);
       for (const item of customerCart) {
-        if (!item.requestDisplayPartner) continue;
-        const store = (item.displayPairRequest === true && item.displayPairStore) || effectiveShop;
-        guardOrders = withIndexedRequests(guardOrders, await readOpenIndexSoon({ store }, item.product.id, sectionNet));
+        if (!item.requestDisplayPartner || !isPullLine(item)) continue;
+        guardOrders = withIndexedRequests(guardOrders, await readOpenIndexSoon({ store: pullStoreOf(item) }, item.product.id, sectionNet));
       }
       // ── WHY THIS GUARD IS NOT BLIND, AND WHAT WOULD MAKE IT SO ────────────
       // /orders is store-scoped at the rule layer (useOrders(myShop)), so a
@@ -12260,17 +12250,12 @@ export function AssistantView({ products, onExit, orders = [] }) {
       // this guard starts passing silently on a wall it cannot read. Pinned by
       // displaySizeNeverPreselected.test.js so the reintroduction is a red test
       // rather than two pairs walked to one wall. (Spec-conformance review.)
-      const alreadyRequested = (item) => {
-        if (!item.requestDisplayPartner) return false;
-        const store = (item.displayPairRequest === true && item.displayPairStore) || effectiveShop;
-        const k = `${store}::${item.product.id}`;
-        if (raisedHere.has(k) || hasOpenDisplayRequest(guardOrders, { store, productId: item.product.id, network: sectionNet })) return true;
-        raisedHere.add(k);
-        return false;
-      };
+      const { refused } = refusedDisplayLines(customerCart, {
+        storeOf: pullStoreOf,
+        hasOpen: (item) => hasOpenDisplayRequest(guardOrders, { store: pullStoreOf(item), productId: item.product.id, network: sectionNet }),
+      });
       for (const item of customerCart) {
-        if (alreadyRequested(item)) {
-          skippedRequests.push(item);
+        if (refused.has(item)) {
           setCart(prev => prev.filter(it => it !== item));
           continue;
         }
@@ -12483,11 +12468,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
         // productId/size key) so qty>1 duplicate lines prune individually.
         setCart(prev => prev.filter(it => it !== item));
       }
-      if (skippedRequests.length) {
-        const names = [...new Set(skippedRequests.map((i) => i.product.name))].join(", ");
-        alert(`A display partner is already on its way for ${names}, so it was not requested again. `
-          + `Everything else on this order was placed. The wall gets one pair, not two — ask again once this one arrives.`);
-      }
+      const refusedNote = refusedLinesMessage(refused);
+      if (refusedNote) alert(refusedNote);
       setLastOrders(placed);
       // Print the customer order slip(s) — one per order, in a single 80mm print
       // job (thermal via the browser dialog, same as the POS). Fire-and-forget so
