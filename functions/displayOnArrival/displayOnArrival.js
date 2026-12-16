@@ -51,6 +51,12 @@ const AUTO_LOG_ROOT = "display_requests_auto";
 const DIVISION_REQUEST_LABEL = "Display refill";
 const SAFE = /^[^.#$/[\]\s]+$/;
 const ARRIVAL_TYPES = new Set(["transfer_in", "transfer_out", "received"]);
+/** RefillQueue.jsx SOURCE_UNCOUNTED_REASON — the Source tab's uncounted send. */
+const SOURCE_UNCOUNTED_REASON = "source_uncounted_send";
+/** Numbers tried before giving up. Each try costs one counter step and one keyed read. */
+const MAX_NUMBER_TRIES = 150;
+/** A failed arrival is retried, but not for ever. */
+const MAX_EVENT_AGE_MS = 6 * 3600 * 1000;
 
 /**
  * The hub this movement put sneakers INTO, or null. Every arrival shape the
@@ -59,6 +65,9 @@ const ARRIVAL_TYPES = new Set(["transfer_in", "transfer_out", "received"]);
  *   transfer_out from a real location → hub    (direct sends: hub refill,
  *                Transfer, Network Transfer, Move Excess, Initial Distribution)
  *   received     reason "{hub}_refill_uncounted" → hub  (uncounted refill send)
+ *   received     reason "source_uncounted_send" → hub (the Source tab's send when the
+ *                place it was picked from was never counted — S87: this one was
+ *                missed, so those arrivals never asked for a display)
  *   received     supplier receipt into the hub (supplierReceipt.cjs)
  * A transfer_out INTO in_transit, or OUT of the hub, is not an arrival.
  */
@@ -74,7 +83,7 @@ function arrivalHub(m, registry) {
     return from && from !== hub && lof(m.from) ? hub : null;
   }
   if (m.type === "received") {
-    if (!m.from && m.reason === `${hub}_refill_uncounted`) return hub;
+    if (!m.from && (m.reason === `${hub}_refill_uncounted` || m.reason === SOURCE_UNCOUNTED_REASON)) return hub;
     if (isSupplierReceipt(m, lof)) return hub;
   }
   return null;
@@ -127,12 +136,15 @@ async function drawOrderNumber(db, registry, store, nowMs) {
   // The counter wraps 999 → 1 within a day. Never take a number that already
   // names an order created TODAY (Fable review): draw again, a few times, then
   // give up rather than overwrite a live customer order.
-  for (let i = 0; i < 5; i++) {
+  // Nor one that still holds an OPEN display request from an earlier day (S87):
+  // numbers restart at 1 every morning, and taking it would wipe that request.
+  for (let i = 0; i < MAX_NUMBER_TRIES; i++) {
     const tx = await db.ref(path).transaction((cur) => S.nextCounterValue(cur, day));
     const n = (tx.snapshot.val() && tx.snapshot.val().counter) || 1;
     const id = S.formatOrderKey(prefix, n);
-    const existing = await val(db, `orders/${id}/createdAt`);
-    const exMs = Date.parse(existing || "");
+    const existing = await val(db, `orders/${id}`);
+    if (S.isOpenDisplayRequest(existing)) continue;
+    const exMs = Date.parse((existing && existing.createdAt) || "");
     if (!Number.isFinite(exMs) || saDayKey(exMs) !== day) return id;
   }
   throw new Error(`no free order number for ${store} today`);
@@ -193,10 +205,21 @@ async function handleArrival(db, movementId, m, { nowMs = Date.now(), registry =
   if (!product || !S.productIsFootwear(product)) return { skip: "not_sneakers" };
   if (product.deactivated) return { skip: "deactivated" };
 
+  return raiseForDivision(db, { reg, hub, division, pid, product, movementId, nowMs,
+    logKey: `${AUTO_LOG_ROOT}/${movementId}_${divisionKey(division)}`,
+    log: { movementId, movementType: m.type, from: m.from || null, size: m.size || null, qty: Number(m.qty) || null } });
+}
+
+/**
+ * The raise itself, behind every guard: one request for the division unless a
+ * display stands at either shop or a request is already open. Shared by the
+ * arrival rule, the re-raise of a wiped request, and the catch-up script.
+ * `logKey` makes it idempotent: written in the same update as the order.
+ */
+async function raiseForDivision(db, { reg, hub, division, pid, product, movementId = null, nowMs, logKey, log = {}, patch = {} }) {
   const dkey = divisionKey(division);
   const shops = divisionShops(reg, division);
   const done = (skip, extra = {}) => ({ hub, pid, division, skip, ...extra });
-  const logKey = `${AUTO_LOG_ROOT}/${movementId}_${dkey}`;
   if (await val(db, logKey)) return done("already_raised_for_this_movement");
   for (const shop of shops) if (await displayStanding(db, shop, pid)) return done("display_standing", { shop });
   for (const key of [dkey, ...shops]) {
@@ -222,14 +245,14 @@ async function handleArrival(db, movementId, m, { nowMs = Date.now(), registry =
   try {
     // No shop → the shared number sequence (a shop's own prefix would name it).
     orderId = await drawOrderNumber(db, reg, null, nowMs);
-    const order = divisionOrder({ orderId, division, hub, product: { ...product, id: pid }, nowIso, movementId });
+    const order = { ...divisionOrder({ orderId, division, hub, product: { ...product, id: pid }, nowIso, movementId }), ...patch };
     await db.ref().update({
       [`orders/${orderId}`]: order,
       [`${lockPath}/orderId`]: orderId,
       [`${lockPath}/orderCreatedAt`]: nowIso,
       [`${OPEN_INDEX_ROOT}/${dkey}/${pid}/${orderId}`]: true,
-      [logKey]: { movementId, movementType: m.type, from: m.from || null, hub, division, store: null, productId: pid, productName: product.name || "",
-                  size: m.size || null, qty: Number(m.qty) || null, orderId, at: nowIso, atMs: nowMs },
+      [logKey]: { ...log, hub, division, store: null, productId: pid, productName: product.name || "",
+                  orderId, at: nowIso, atMs: nowMs },
     });
   } catch (e) {
     await release();
@@ -257,6 +280,43 @@ function divisionOrder({ orderId, division, hub, product, nowIso, movementId }) 
     raisedVia: "arrival",
     autoRaisedFromMovement: movementId,
   };
+}
+
+/**
+ * A DISPLAY REQUEST WIPED BY A REUSED ORDER NUMBER COMES BACK (S87, Junid 16 Dec 2026).
+ * Order numbers restart at 1 every morning, and a new order is written straight over
+ * whatever held its number. A division request the hub had not sent by closing time was
+ * therefore erased the next day by an unrelated customer order, and nothing asked again:
+ * the arrival that raised it had long passed. This sees the overwrite itself (an open
+ * division request replaced by an order with another createdAt) and raises the same
+ * request again under a free number, keeping the time it was first asked.
+ * A request that was sent, marked out of stock or cancelled is not open, so it never
+ * returns; a deleted order is a deliberate act and is left alone.
+ */
+function wipedDivisionRequest(before, after) {
+  return !!before && !!after && S.isOpenDisplayRequest(before)
+    && !S.requestStoreFor(before) && before.displayDivision !== null && before.displayDivision !== undefined
+    && !!before.productId && SAFE.test(before.productId)
+    && !!before.createdAt && !!after.createdAt && after.createdAt !== before.createdAt;
+}
+
+async function reraiseWiped(db, orderId, before, after, { nowMs = Date.now(), registry = null } = {}) {
+  if (!wipedDivisionRequest(before, after)) return { skip: "not_wiped" };
+  const reg = registry || await loadNetwork(db);
+  const hub = before.displayRefillHub;
+  const division = before.displayDivision;
+  const pid = before.productId;
+  if (!hub || !S.gatedSneakerHubs(reg).includes(hub)) return { skip: "no_hub" };
+  const product = await val(db, `products/${pid}`);
+  if (!product || !S.productIsFootwear(product)) return { skip: "not_sneakers" };
+  if (product.deactivated) return { skip: "deactivated" };
+  const movementId = before.autoRaisedFromMovement || null;
+  return raiseForDivision(db, { reg, hub, division, pid, product, movementId, nowMs,
+    logKey: `${AUTO_LOG_ROOT}/wiped_${orderId}_${Date.parse(before.createdAt)}_${divisionKey(division)}`,
+    log: { movementId, reraisedFrom: orderId, reraisedFromCreatedAt: before.createdAt },
+    patch: { displayRefillScheduledAt: before.displayRefillScheduledAt || before.createdAt,
+      raisedVia: before.raisedVia || "arrival", raisedByEmail: before.raisedByEmail || null,
+      reraisedFrom: orderId, reraisedFromCreatedAt: before.createdAt } });
 }
 
 /** Keep /display_requests_open in step with /orders: one keyed write per change. */
@@ -288,15 +348,22 @@ const displayRequestOnArrival = onValueCreated(
   // ONE AT A TIME (Fable review): a big delivery is hundreds of arrivals; in
   // series they share the order counter politely with the tills and the lock
   // + index checks see each other's writes.
-  { ref: "/stock_movements/{mvId}", instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "256MiB", timeoutSeconds: 120, retry: false, maxInstances: 1, concurrency: 1 },
+  // RETRIED (S87): with one instance a big delivery can be turned away as busy,
+  // and a failed arrival was only logged. Either way its request was lost. The
+  // raise is idempotent (logKey + the division's lock), so a retry is safe.
+  { ref: "/stock_movements/{mvId}", instance: "marathon-club-default-rtdb", region: "europe-west1", memory: "256MiB", timeoutSeconds: 120, retry: true, maxInstances: 1, concurrency: 1 },
   async (event) => {
     const m = event.data.val();
     if (!m || !ARRIVAL_TYPES.has(m.type)) return; // no read for the rest
+    const age = Date.now() - Date.parse(event.time || "");
+    if (age > MAX_EVENT_AGE_MS) { console.error(`displayRequestOnArrival ${event.params.mvId}: gave up after ${Math.round(age / 60000)} min`); return; }
     try {
       const r = await handleArrival(admin.database(), event.params.mvId, m);
       if (r && r.raised) console.log(`displayRequestOnArrival: #${r.orderId} ${r.pid} → division ${r.division} from ${r.hub}`);
+      else if (r && r.hub) console.log(`displayRequestOnArrival: ${r.pid} at ${r.hub} raised nothing: ${r.skip}${r.shop ? ` (${r.shop})` : ""}${r.orderId ? ` (#${r.orderId})` : ""}`);
     } catch (e) {
       console.error(`displayRequestOnArrival ${event.params.mvId}: ${String(e?.message || e)}`);
+      throw e;   // retried
     }
   }
 );
@@ -338,7 +405,11 @@ const displayOpenIndex = onValueWritten(
     const b = event.data.before.val(), a = event.data.after.val();
     if (!openIndexUpdates(id, b, null) && !openIndexUpdates(id, null, a)) return; // neither side is an open display request: no read
     await syncOpenIndex(admin.database(), id, b, a);
+    if (wipedDivisionRequest(b, a)) {
+      const r = await reraiseWiped(admin.database(), id, b, a);   // a throw is retried by the trigger
+      console.log(`displayOpenIndex: #${id} ${b.productId} was overwritten by a new order: ${r.raised ? `asked again as #${r.orderId}` : `not asked again, ${r.skip}`}`);
+    }
   }
 );
 
-module.exports = { requestOpen, divisionKey, divisionShops, divisionOrder, DIVISION_REQUEST_LABEL, displayRequestOnArrival, displayOpenIndex, handleArrival, syncOpenIndex, arrivalHub, originOf, crossesSides, openIndexUpdates, saDayKey, OPEN_INDEX_ROOT, AUTO_LOG_ROOT };
+module.exports = { requestOpen, divisionKey, divisionShops, divisionOrder, DIVISION_REQUEST_LABEL, displayRequestOnArrival, displayOpenIndex, handleArrival, raiseForDivision, reraiseWiped, wipedDivisionRequest, syncOpenIndex, arrivalHub, originOf, crossesSides, openIndexUpdates, saDayKey, OPEN_INDEX_ROOT, AUTO_LOG_ROOT };
