@@ -323,3 +323,21 @@ test("S87: a new request never takes a number that still holds an open display r
   assert.equal(r.orderId, "008");
   for (const id of Object.keys(held)) assert.deepEqual(db.root.orders[id], JSON.parse(JSON.stringify(held[id])));
 });
+
+test("S87: a lock with no order behind it is tried again; one with an order is settled; a failed re-check frees the lock", async () => {
+  const lock = S.requestLockPath("division_1", "p1");
+  const m = { ...ARRIVAL, to: "hub3" };
+  let db = fakeDb(seed());
+  await db.ref(lock).set({ claimAt: NOW - 1000, by: "x", orderId: null });
+  const busy = await handleArrival(db, "mvp", m, { registry: REG, nowMs: NOW });
+  assert.equal(busy.skip, "lock_held");
+  assert.throws(() => DOA.retryIfPending(busy));
+  await db.ref(lock).set({ claimAt: NOW - 1000, by: "x", orderId: "009" });
+  assert.equal(DOA.retryIfPending(await handleArrival(db, "mvp", m, { registry: REG, nowMs: NOW })).skip, "lock_held");
+  // A read that fails after the claim.
+  db = fakeDb(seed());
+  const real = db.ref.bind(db); let reads = 0;
+  db.ref = (p) => { const r = real(p); if (p === "display_requests_open/division_1/p1") { const once = r.once; r.once = async () => { if (++reads === 2) throw new Error("network"); return once(); }; } return r; };
+  await assert.rejects(handleArrival(db, "mvq", m, { registry: REG, nowMs: NOW }), /network/);
+  assert.equal((await handleArrival(db, "mvq", m, { registry: REG, nowMs: NOW + 1000 })).raised, true, "the retry raises it");
+});

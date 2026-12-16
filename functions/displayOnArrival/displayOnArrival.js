@@ -123,6 +123,13 @@ async function crossesSides(db, m, hub, registry) {
   return a !== null && a !== undefined && b !== null && b !== undefined && a !== b;
 }
 
+/** Someone holds the lock but has no order yet: they may still fail, so come back
+ *  (the trigger retries) until there is an order or the two-minute lock expires. */
+function retryIfPending(r) {
+  if (r && r.skip === "lock_held" && r.pending) throw new Error(`${r.pid}: another request is being written; will look again`);
+  return r;
+}
+
 /** SA calendar-day key, exactly as the app's saTodayKey (month is 0-based there). */
 function saDayKey(nowMs) {
   const d = new Date(nowMs + 2 * 3600 * 1000);
@@ -162,7 +169,7 @@ async function displayStanding(db, store, pid) {
 async function requestOpen(db, store, pid, nowMs, { ignoreLock = false } = {}) {
   const ids = new Set(Object.keys((await val(db, `${OPEN_INDEX_ROOT}/${store}/${pid}`)) || {}));
   const lock = ignoreLock ? null : await val(db, S.requestLockPath(store, pid));
-  if (lock && S.lockHeld(lock, nowMs)) return { open: true, why: "lock_held" };
+  if (lock && S.lockHeld(lock, nowMs)) return { open: true, why: "lock_held", pending: !lock.orderId };
   if (lock && lock.orderId) ids.add(String(lock.orderId));
   for (const id of ids) {
     if (!SAFE.test(id)) continue;
@@ -224,7 +231,7 @@ async function raiseForDivision(db, { reg, hub, division, pid, product, movement
   for (const shop of shops) if (await displayStanding(db, shop, pid)) return done("display_standing", { shop });
   for (const key of [dkey, ...shops]) {
     const open = await requestOpen(db, key, pid, nowMs);
-    if (open.open) return done(open.why, { orderId: open.orderId, at: key });
+    if (open.open) return done(open.why, { orderId: open.orderId, at: key, pending: open.pending === true });
   }
 
   // THE FENCE: the request lock, keyed by the division.
@@ -232,17 +239,16 @@ async function raiseForDivision(db, { reg, hub, division, pid, product, movement
   const claimAt = nowMs;
   const release = () => db.ref(lockPath).transaction((cur) => (cur && cur.claimAt === claimAt && cur.by === "auto-arrival" && !cur.orderId ? null : undefined)).catch(() => {});
   const claim = await db.ref(lockPath).transaction((cur) => (S.lockHeld(cur, claimAt) ? undefined : { claimAt, by: "auto-arrival", orderId: null, orderCreatedAt: null }));
-  if (!claim.committed) return done("lock_held");
+  if (!claim.committed) return done("lock_held", { pending: !(claim.snapshot.val() || {}).orderId });
   // Re-check under our claim: an assistant's display-partner order takes no
   // lock and reaches the index a moment after it is written.
-  for (const key of [dkey, ...shops]) {
-    const again = await requestOpen(db, key, pid, nowMs, { ignoreLock: true });
-    if (again.open) { await release(); return done(again.why, { orderId: again.orderId, at: key }); }
-  }
-
   const nowIso = new Date(nowMs).toISOString();
   let orderId;
   try {
+    for (const key of [dkey, ...shops]) {
+      const again = await requestOpen(db, key, pid, nowMs, { ignoreLock: true });
+      if (again.open) { await release(); return done(again.why, { orderId: again.orderId, at: key }); }
+    }
     // No shop → the shared number sequence (a shop's own prefix would name it).
     orderId = await drawOrderNumber(db, reg, null, nowMs);
     const order = { ...divisionOrder({ orderId, division, hub, product: { ...product, id: pid }, nowIso, movementId }), ...patch };
@@ -358,7 +364,7 @@ const displayRequestOnArrival = onValueCreated(
     const age = Date.now() - Date.parse(event.time || "");
     if (age > MAX_EVENT_AGE_MS) { console.error(`displayRequestOnArrival ${event.params.mvId}: gave up after ${Math.round(age / 60000)} min`); return; }
     try {
-      const r = await handleArrival(admin.database(), event.params.mvId, m);
+      const r = retryIfPending(await handleArrival(admin.database(), event.params.mvId, m));
       if (r && r.raised) console.log(`displayRequestOnArrival: #${r.orderId} ${r.pid} → division ${r.division} from ${r.hub}`);
       else if (r && r.hub) console.log(`displayRequestOnArrival: ${r.pid} at ${r.hub} raised nothing: ${r.skip}${r.shop ? ` (${r.shop})` : ""}${r.orderId ? ` (#${r.orderId})` : ""}`);
     } catch (e) {
@@ -406,10 +412,10 @@ const displayOpenIndex = onValueWritten(
     if (!openIndexUpdates(id, b, null) && !openIndexUpdates(id, null, a)) return; // neither side is an open display request: no read
     await syncOpenIndex(admin.database(), id, b, a);
     if (wipedDivisionRequest(b, a)) {
-      const r = await reraiseWiped(admin.database(), id, b, a);   // a throw is retried by the trigger
+      const r = retryIfPending(await reraiseWiped(admin.database(), id, b, a));   // a throw is retried by the trigger
       console.log(`displayOpenIndex: #${id} ${b.productId} was overwritten by a new order: ${r.raised ? `asked again as #${r.orderId}` : `not asked again, ${r.skip}`}`);
     }
   }
 );
 
-module.exports = { requestOpen, divisionKey, divisionShops, divisionOrder, DIVISION_REQUEST_LABEL, displayRequestOnArrival, displayOpenIndex, handleArrival, raiseForDivision, reraiseWiped, wipedDivisionRequest, syncOpenIndex, arrivalHub, originOf, crossesSides, openIndexUpdates, saDayKey, OPEN_INDEX_ROOT, AUTO_LOG_ROOT };
+module.exports = { requestOpen, divisionKey, divisionShops, divisionOrder, DIVISION_REQUEST_LABEL, displayRequestOnArrival, displayOpenIndex, handleArrival, raiseForDivision, reraiseWiped, retryIfPending, wipedDivisionRequest, syncOpenIndex, arrivalHub, originOf, crossesSides, openIndexUpdates, saDayKey, OPEN_INDEX_ROOT, AUTO_LOG_ROOT };
