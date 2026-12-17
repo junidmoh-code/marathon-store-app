@@ -93,8 +93,11 @@ export function divisionSentUnits(sentNode, { division, slots, divisionStores, n
 /** The glyph's answer for one size: the serving hub's own slots first (the
  *  behaviour before S70), then this side's registered walls, then a sent pair
  *  still waiting for its wall walk. */
-export function displayMarkerFor(key, { servingMap, sectionMap, sentMap }) {
-  return servingMap?.[key] || sectionMap?.[key] || sentMap?.[key] || null;
+export function displayMarkerFor(key, { servingMap, sectionMap, sentMap, outSize = false }) {
+  // S95: on an OUT size the sign must come from a LIVE slot only. A sent
+  // marker is never cleared when its pair sells, so on a size with no stock it
+  // could outlive the display for up to two weeks (S95-DISPLAYSIGN).
+  return servingMap?.[key] || sectionMap?.[key] || (outSize ? null : sentMap?.[key]) || null;
 }
 
 // ─── THE LAST PAIR IS THE DISPLAY (Junid, 12 Dec 2026) ───────────────────────

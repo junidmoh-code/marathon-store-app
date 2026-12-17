@@ -10006,6 +10006,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                                     // cannot raise a request — openQv clears
                                     // qvSize, and the note is raised through the
                                     // same qvNa the quick-view's own out-tap uses.
+                                    if (snkTappable && dInfo && onAgedDisplay?.(p, sz)) return;   // S95: out size with the sign
                                     if (snkTappable) { openQv(p); setQvNa({ size: sz, left: 0, snk: true }); return; }
                                     if (out) return;
                                     // quickAdd returns 0 when the cart already
@@ -10205,11 +10206,12 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                         const szLoading = !clothingOrder && !qvDP && !deadForOrder(qv) && !!sneakerLoading?.(qv, sz);
                         const snkOut = !clothingOrder && !qvDP && !deadForOrder(qv) && !szLoading && !!sneakerOut?.(qv, sz);
                         const out = orderSizeOut(qv, { clothingOrder, hubQty: hubQty(qv.id, sz), deactivated: deadForOrder(qv) }) || snkOut;
-                        // Informational glyph only — same rule as the phone
-                        // sheet and the hover grid: never on a ✕/deactivated
-                        // tile, and it gates nothing.
-                        const dInfo = !clothingOrder && !out && !deadForOrder(qv)
-                          ? sneakerDisplayInfo?.(qv, sz) : null;
+                        // The glyph gates nothing. S95 (Junid, 17 Dec 2026):
+                        // it IS drawn on a ✕ size (never a deactivated one), and
+                        // a tap on that size opens the display pop-up.
+                        // S95: drawn on an out size too (Junid, 17 Dec 2026).
+                        const dInfo = !clothingOrder && !deadForOrder(qv)
+                          ? sneakerDisplayInfo?.(qv, sz, out) : null;
                         return (
                           <button key={sz} aria-pressed={qvSize === sz} aria-disabled={out}
                             // The ✕ is gone here too. sizeChipTheme carries the
@@ -10234,6 +10236,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                               // A sneaker ✕ tap raises the why-note (snk flag)
                               // instead of dying silently — reserved stock
                               // otherwise reads as "size doesn't exist".
+                              if (out && snkOut && dInfo && onAgedDisplay?.(qv, sz)) { setQvNa(null); return; }
                               if (out) {
                                 const snk = !(clothingOrder || deadForOrder(qv));
                                 setQvNa(snk ? { size: sz, left: 0, snk: true } : { size: sz, left: 0 });
@@ -11454,7 +11457,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // suppresses it on a ✕ tile, so an unresolved hub simply means no glyph —
   // which is also what a Hub 3 shoe gets, because this screen maps slots
   // for hub1 and hub2 only and the glyph may not outrun the availability lane.
-  const sneakerDisplayInfo = (p, s) => {
+  const sneakerDisplayInfo = (p, s, outSize = false) => {
     if (!s) return null;
     const hub = sneakerHubOf(p, s);
     // S70: the serving hub's own slots first (unchanged), then this side's
@@ -11463,6 +11466,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
       servingMap: hub ? displayUnitsByHub[hub] : null,
       sectionMap: sectionDisplayUnits,
       sentMap: sentDisplayUnits,
+      outSize,
     });
   };
 
@@ -11506,6 +11510,26 @@ export function AssistantView({ products, onExit, orders = [] }) {
   };
   // true when the prompt opened — the caller then does NOT select/add the size.
   const askAgedDisplay = (p, s) => {
+    // ── S95 (Junid, 17 Dec 2026): AN OUT SIZE THAT CARRIES THE SIGN ─────────
+    // The display pair is standing in a shop, so "out of stock" is wrong for
+    // the customer. Tapping it opens the last-pair pop-up; its button adds the
+    // classic Display Partner line with this size. Never a plain order, and a
+    // request already open for the shoe is said, not raised again. A size with
+    // no live display sign returns false and the caller's note/alternatives
+    // run exactly as before.
+    if (p && s && sneakerOut(p, s)) {
+      if ((p.productType || "sneaker") === "clothing" || !productIsFootwear(p) || deadForOrder(p)) return false;
+      const sign = sneakerDisplayInfo(p, s, true);
+      if (!sign) return false;
+      const open = !!effectiveShop
+        && hasOpenDisplayRequest(withIndexedRequests(orders, openDisplayIndex), { store: effectiveShop, productId: p.id, network: sectionNet });
+      setDisplaySellPrompt({
+        product: p, size: s, lastPair: true, outSize: true,
+        stores: (sign.stores || []).map((st) => labelFor(st)),
+        openRequest: open,
+      });
+      return true;
+    }
     const last = lastPairFor(p, s);
     if (last) {
       setDisplaySellPrompt({ product: p, size: s, store: last.store, hub: last.hub, lastPair: true });
@@ -11520,6 +11544,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
     const pr = displaySellPrompt;
     setDisplaySellPrompt(null);
     if (!pr) return;
+    // S95: a display request for this shoe is already open — say so (the
+    // pop-up did), raise nothing.
+    if (pr.openRequest) return;
     // A LAST PAIR goes as the classic Display Partner line — byte-for-byte the
     // line the Request Display Partner button makes — at every hub. Not the
     // pull line: a pull schedules its display refill at READY, while a partner
@@ -13197,12 +13224,15 @@ export function AssistantView({ products, onExit, orders = [] }) {
                 // alone. A display pair IS hub stock (#324), so one pair out
                 // on a wall must never cost the shop the other three in the
                 // box — which is precisely what the old divert did.
-                // Never on a ✕/deactivated tile: the ✕ is authoritative
-                // (displayPairCore's drift rule — a cell the books call empty
-                // must not advertise a display), and the two on one 34px tile
-                // say opposite things.
-                const dispInfo = !clothing && !out && !deadForOrder(selected)
-                  ? sneakerDisplayInfo(selected, s) : null;
+                // S95 (Junid, 17 Dec 2026) REVERSES the old "never on a ✕ tile"
+                // rule: a size with no stock but a LIVE display pair on a wall
+                // keeps its dashed ✕ look AND carries the glyph, because the
+                // pair is standing in a shop and may be sold. The ✕ still wins
+                // for ordering: the size can never be added as a plain order.
+                // Do not put the old rule back.
+                // S95: the sign IS drawn on an out size (Junid, 17 Dec 2026).
+                const dispInfo = !clothing && !deadForOrder(selected)
+                  ? sneakerDisplayInfo(selected, s, out) : null;
                 return (
                   // No `disabled` on a ✕ tile: the tap must land so it can
                   // raise the why-note below (selection is still blocked by
@@ -13222,6 +13252,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                       // A sneaker ✕ tap raises the why-note (snk flag) —
                       // reserved stock must not read as "size doesn't exist".
                       if (sizeLoading) return;   // stock still loading: no order on a guess
+                      if (out && snkOut && dispInfo && askAgedDisplay(selected, s)) { setNaNote(null); return; }
                       if (out) { setNaNote(clothing || deadForOrder(selected) ? { size: s, left: 0 } : { size: s, left: 0, snk: true }); return; }
                       if (!pendingDisplayPartner && askAgedDisplay(selected, s)) { setNaNote(null); return; }
                       setNaNote(null); setPendingSize(s);

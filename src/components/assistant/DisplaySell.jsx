@@ -22,13 +22,20 @@ export function DisplaySellPrompt({ prompt, onOrder, onClose }) {
         </div>
         <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.65)", marginBottom: 14 }}>
           {prompt.lastPair
-            ? `${prompt.product?.name ? `${prompt.product.name} — ` : ""}size ${formatSize(prompt.size)}. It goes to the warehouse as a display partner request.`
+            ? `${prompt.product?.name ? `${prompt.product.name} — ` : ""}size ${formatSize(prompt.size)}.${prompt.outSize && prompt.stores?.length ? ` On display at ${prompt.stores.join(" and ")}.` : ""} ${prompt.outSize && prompt.openRequest ? "A display partner request for this shoe is already open." : "It goes to the warehouse as a display partner request."}`
             : `${prompt.product?.name ? `${prompt.product.name} — ` : ""}on display ${prompt.days} days.`}
         </div>
+        {prompt.outSize && prompt.openRequest ? (
+          <button type="button" data-testid="display-request-already-open" onClick={onClose}
+            style={{ width: "100%", padding: "12px 14px", borderRadius: 10, border: "1px solid rgba(255,255,255,.25)", background: "rgba(255,255,255,.06)", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}>
+            OK
+          </button>
+        ) : (
         <button type="button" data-testid="order-display-pair" onClick={onOrder}
           style={{ width: "100%", padding: "12px 14px", borderRadius: 10, border: "1px solid rgba(251,191,36,.7)", background: "rgba(251,191,36,.18)", color: "#FBBF24", fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}>
           {prompt.lastPair ? "Request display partner" : "Order display pair"}
         </button>
+        )}
       </div>
     </div>
   );
