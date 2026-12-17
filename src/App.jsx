@@ -9,7 +9,7 @@ import { httpsCallable } from "firebase/functions";
 import { database, storage, auth, googleProvider, functions, functionsUS } from "./firebase";
 import FindBox, { UploadBox, hasBoxTools, boxKindOf } from "./components/shared/FindBox";
 import Fuse from "fuse.js";
-import { productMatchesQuery } from "./utils/productSearch";
+import { labelNumberFirst, numberRank, productMatchesQuery } from "./utils/productSearch";
 import { isDeactivated, orderSizeOut, browsableProducts, REACTIVATED_EVENT } from "./utils/deactivation";
 import { ProductActionsButton, DeactivatedChip } from "./components/stock/ProductActions.jsx";
 import { showsDeactivated } from "./config/assistantVisibility";
@@ -4376,7 +4376,7 @@ function AdminReviewPhotosTab({ products = [] }) {
         .sort((a, b) => uploadTs(b) - uploadTs(a))
         .slice(0, RECENT_CAP);
     }
-    return avail.sort((a, b) => a.name.localeCompare(b.name));
+    return labelNumberFirst(avail.sort((a, b) => a.name.localeCompare(b.name)), q);
   }, [products, pickSearch, pickFilter, handledIds, includeDone]);
   // Day-grouped view of the Recent list: [{ day:"2026-07-06", items:[…] }, …].
   // pickList is already newest-first, so groups come out in display order.
@@ -5209,7 +5209,7 @@ function StyleKitPanel({ products = [] }) {
     const q = prodQ.trim().toLowerCase();
     if (q.length < 2) return [];
     const words = q.split(/\s+/);
-    return products.filter(p => p && p.id && !p.deleted && words.every(w => `${p.name || ""} ${p.sku || ""} ${p.barcode || ""}`.toLowerCase().includes(w))).slice(0, 12);
+    return labelNumberFirst(products.filter(p => p && p.id && !p.deleted && (numberRank(p, q) || words.every(w => `${p.name || ""} ${p.sku || ""} ${p.barcode || ""}`.toLowerCase().includes(w)))), q).slice(0, 12);
   }, [products, prodQ]);
   const catRows = useMemo(() => {
     const byCat = {};
@@ -5526,8 +5526,8 @@ function AdminReviewCategoriesTab({ products = [] }) {
   // Search-filtered, name-sorted view.
   const list = useMemo(() => {
     const query = q.trim().toLowerCase();
-    const filtered = query ? allUncat.filter(p => (p.name || "").toLowerCase().includes(query)) : allUncat;
-    return [...filtered].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+    const filtered = query ? allUncat.filter(p => numberRank(p, query) || (p.name || "").toLowerCase().includes(query)) : allUncat;
+    return labelNumberFirst([...filtered].sort((a, b) => (a.name || "").localeCompare(b.name || "")), query);
   }, [allUncat, q]);
 
   // Count of products currently sitting in a given subcategory (for before/after).
@@ -5834,11 +5834,12 @@ function MissingPricesTab({ products = [] }) {
       items = items.filter(p =>
         (p.name || "").toLowerCase().includes(q) ||
         (p.sku || "").toLowerCase().includes(q) ||
-        (p.barcode || "").toLowerCase().includes(q)
+        (p.barcode || "").toLowerCase().includes(q) ||
+        numberRank(p, q)
       );
     }
     items.sort((a, b) => sort === "newest" ? createdAt(b) - createdAt(a) : createdAt(a) - createdAt(b));
-    return items;
+    return labelNumberFirst(items, q);
   }, [products, filter, search, sort]);
 
   const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
@@ -7591,12 +7592,13 @@ function AdminView({ products, orders, onExit }) {
   // Sneakers/Clothing; products with no category fall into "Uncategorized".
   const filteredProducts = useMemo(() => {
     const q = productSearch.trim();
-    return products.filter(p => {
-      if (topCategory(p) !== typeFilter) return false;
+    return labelNumberFirst(products.filter(p => {
+      // The whole number on a posted photo is that product, in whichever tab it is.
+      if (topCategory(p) !== typeFilter) return numberRank(p, q) === 2;
       // Forgiving search: fuzzy name + barcode/sku/per-size codes (see productSearch.js).
       if (q && !productMatchesQuery(p, q)) return false;
       return true;
-    });
+    }), q);
   }, [products, productSearch, typeFilter]);
 
   // THE LIST'S ROWS, BUILT ONCE PER LIST — not once per keystroke. Every tap
@@ -11194,14 +11196,16 @@ export function AssistantView({ products, onExit, orders = [] }) {
     // per-size code (products/{id}/barcodes/{sizeKey}, carried on the product). Exact
     // match for a full scan; 3+ digit substring for partial typing. Code hits come
     // first so a scan jumps straight to the product.
-    const codeHits = /\d/.test(q) ? base.filter(p => {
+    // The number on a posted photo (41487 = label 00041487) is first of all (Junid, 17 Dec 2026).
+    const codeHits = /\d/.test(q) ? labelNumberFirst(base.filter(p => {
+      if (numberRank(p, q)) return true;
       const codes = [];
       if (p.barcode != null) codes.push(String(p.barcode));
       if (p.sku != null) codes.push(String(p.sku));
       if (p.barcodes && typeof p.barcodes === "object")
         for (const c of Object.values(p.barcodes)) if (c != null) codes.push(String(c));
       return codes.some(c => c === q || (q.length >= 3 && c.includes(q)));
-    }) : [];
+    }), q) : [];
     const merge = (rest) => {
       if (!codeHits.length) return rest;
       const seen = new Set(codeHits.map(p => p.id));

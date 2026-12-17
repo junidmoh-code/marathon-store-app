@@ -28,6 +28,7 @@ import { useMySections } from "../../utils/useMySections";
 import { computeMoveExcessCards, excessSources, isBufferHub } from "./moveExcessCore";
 import { nameOf, centralId } from "./sectionRouting";
 import { isLive } from "../../utils/networkRegistry";
+import { numberRank } from "../../utils/productSearch";
 
 const STORE_EXCESS_MIN = 2;   // keep in sync with config.storeExcessMinUnits
 // Numeric-aware ordering via hubSizeRank (imported at top): letters keep their
@@ -157,7 +158,7 @@ export default function MoveExcess({ products = [], actorRole }) {
   }), [cards]);
   const shown = (locFilter === "all" ? cards : cards.filter((c) => c.loc === locFilter))
     .filter((c) => (destView === "hub" ? !bufferHub(c.loc) && hubSum(c) > 0 : centralSum(c) > 0))
-    .filter((c) => !search.trim() || c.name.toLowerCase().includes(search.trim().toLowerCase()));
+    .filter((c) => !search.trim() || c.name.toLowerCase().includes(search.trim().toLowerCase()) || numberRank(byId.get(c.pid), search) > 0);
   const locCount = (loc) => cards.filter((c) => c.loc === loc &&
     (destView === "hub" ? !bufferHub(c.loc) && hubSum(c) > 0 : centralSum(c) > 0)).length;
   // Shelf-order grouping: one category section at a time.
