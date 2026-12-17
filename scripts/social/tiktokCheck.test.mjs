@@ -97,8 +97,8 @@ describe("evaluate: price drawn into the picture", () => {
     const c = (o = {}) => cand({ drawn: { state: "ocr" }, urls: ["u"], ...o });
     const live = liveOf({ h1: body("h1", 85000) });
     it("asks for a reading when everything else passes", () => expect(evaluate(c(), live)).toMatchObject({ ok: null, needRead: true }));
-    it("passes when every pass reads exactly the live price (at least two do)", () => expect(evaluate(c(), live, [[850], [850], [], []]).ok).toBe(true));
-    it("holds when one pass reads another figure, even if the rest read the live price", () => expect(evaluate(c(), live, [[850], [850], [650], [850]])).toMatchObject({ ok: false, hold: { kind: "drawn" } }));
+    it("passes when every pass that reads anything reads exactly the live price (3 of 4 do)", () => { expect(evaluate(c(), live, [[850], [850], [850], []]).ok).toBe(true); expect(evaluate(c(), live, [[850], [850], [], []]).ok).toBe(false); });
+    it("holds when one pass reads another figure, even if the rest read the live price", () => expect(evaluate(c(), live, [[850], [850], [650], [850], [850], [850]])).toMatchObject({ ok: false, hold: { kind: "drawn" } }));
     it("holds when the picture shows an old price", () => { const r = evaluate(c(), live, [[750], [750], [750], [750]]); expect(r.ok).toBe(false); expect(r.hold.reason).toMatch(/R750.*R850/); });
     it("holds when the price cannot be read (nothing, or only one pass)", () => {
       expect(evaluate(c(), live, [[], [], [], []]).ok).toBe(false);
@@ -110,7 +110,7 @@ describe("evaluate: price drawn into the picture", () => {
     });
     it("checkCandidate reads the picture only after the stock check passes, and never without a reader", async () => {
       const f = async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => body("h1", 85000) });
-      const io = { fetch: f, sleep: async () => {} }; const readDrawn = vi.fn(async () => [[850], [850], [850], [850]]);
+      const io = { fetch: f, sleep: async () => {} }; const readDrawn = vi.fn(async () => [[850], [850], [850], [850], [850], [850], [850], [850]]);
       expect((await checkCandidate(c(), { io, readDrawn })).ok).toBe(true); expect(readDrawn).toHaveBeenCalledTimes(1);
       expect((await checkCandidate(c(), { io })).ok).toBe(false); // no reader: never passes
       const gone = async () => ({ status: 404, ok: false, headers: { get: () => null }, text: async () => '{"status":404}' });
@@ -137,7 +137,12 @@ describe("evaluate: caption guards", () => {
     expect(run("Only R1 000 online").caption).toBe("Only R1 299 online");
     expect(run("R999, sizes 6-11").caption).toBe("R1299, sizes 6-11");
   });
-  it("compares in cents, not floats", () => { const c = cand({ caption: "All three R0.30 total", products: [prod(1), prod(2), prod(3)] }); expect(evaluate(c, liveOf({ h1: body("h1", 10), h2: body("h2", 10), h3: body("h3", 10) })).ok).toBe(true); });
+  it("holds cents in a caption (R850.99), lower-case r850, 'R299 100% cotton' stays whole", () => {
+    expect(run("only R850.99").ok).toBe(false); expect(run("now r850").ok).toBe(false);
+    expect(run("Only R299 100% cotton", 29900).caption).toBe("Only R299 100% cotton");
+    expect(run("Tee R450 500ml bottle", 45000).caption).toBe("Tee R450 500ml bottle");
+  });
+  it("holds 2 for R1500 and a voucher", () => { expect(run("2 pairs for R1500").ok).toBe(false); expect(run("R100 voucher with every order").ok).toBe(false); });
 });
 
 describe("fetchProduct", () => {
@@ -145,7 +150,7 @@ describe("fetchProduct", () => {
   const io = (f) => ({ fetch: f, sleep: async () => {} });
   it("reads a product", async () => expect((await fetchProduct("h1", io(async () => res(200, body("h1", 100))))).state).toBe("ok"));
   it("a 404 is 'gone' (unpublished)", async () => expect(await fetchProduct("h1", io(async () => res(404, { status: 404, description: "Not Found" })))).toEqual({ state: "gone" }));
-  it("a 404 that looks like an outage page is not 'unpublished'", async () => { await expect(fetchProduct("h1", io(async () => ({ ...res(404, undefined), text: async () => "Service temporarily unavailable" })))).rejects.toBeInstanceOf(CheckUnavailable); });
+  it("a 404 that looks like an outage page is not 'unpublished'", async () => { await expect(fetchProduct("h1", io(async () => ({ ...res(404, undefined), text: async () => "<html>cloudflare error 1015</html>" })))).rejects.toBeInstanceOf(CheckUnavailable); });
   it("a 429 that clears is retried", async () => { let n = 0; const r = await fetchProduct("h1", io(async () => (++n < 3 ? res(429, undefined, { "retry-after": "1" }) : res(200, body("h1", 100))))); expect(r.state).toBe("ok"); expect(n).toBe(3); });
   it("a 429 that never clears means the check could not run", async () => { await expect(fetchProduct("h1", io(async () => res(429, undefined)))).rejects.toThrow(/check could not run: HTTP 429/); });
   it("a 503 or a timeout means the check could not run", async () => {

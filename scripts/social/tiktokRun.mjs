@@ -11,16 +11,21 @@
 // A check that COULD NOT RUN stops the run at once, before any post: nothing is ever posted without a passed check.
 import { CheckUnavailable } from "./tiktokCheck.mjs";
 
-export async function slotLoop({ queue, ledger, want, pickNext, check, post, gap, sleep, log, touch = () => {}, onAbort = () => {}, maxHeld = 1000 }) {
-  const run = { posted: 0, failed: [], held: [] };
-  const skip = new Set();
+// maxHeld / scanMs bound how long a slot spends on items that do not pass (each costs website reads and a picture read):
+// past either limit the slot ends short instead of walking the whole backlog. `skipInit` = keys held recently by an earlier
+// run (poster's holds.json), `onHold(c, hold)` lets the poster remember a hold. Neither touches the ledger.
+export async function slotLoop({ queue, ledger, want, pickNext, check, post, gap, sleep, log, touch = () => {}, onAbort = () => {}, maxHeld = 40, scanMs = 30 * 60000, now = Date.now, skipInit = [], onHold = () => {} }) {
+  const run = { posted: 0, failed: [], held: [], checked: 0, skippedKnown: skipInit.length };
+  const skip = new Set(skipInit);
+  let scanFrom = now();
   let tries = 0;
-  const hold = (c, h, where) => { run.held.push({ key: c.key, kind: h.kind, reason: h.reason }); skip.add(c.key); log(`HELD ${c.key} ${c.media} (${h.kind}${where ? `, ${where}` : ""}): ${h.reason}`); };
-  while (run.posted < want && tries < want + 3 && run.held.length < maxHeld) {
+  const hold = (c, h, where) => { run.held.push({ key: c.key, kind: h.kind, reason: h.reason }); skip.add(c.key); try { onHold(c, h); } catch { /* remembering is best effort */ } log(`HELD ${c.key} ${c.media} (${h.kind}${where ? `, ${where}` : ""}): ${h.reason}`); };
+  while (run.posted < want && tries < want + 3) {
+    if (run.held.length >= maxHeld || now() - scanFrom > scanMs) { run.short = true; run.scanLimit = true; log(`TikTok: stopped looking after ${run.held.length} held item(s); ${run.posted} of ${want} posted`); break; }
     const c = pickNext(queue, ledger, ledger.last?.media, skip);
     if (!c) { run.short = true; log(`TikTok: no more postable items; ${run.posted} of ${want} posted (${run.held.length} held)`); break; }
     let chk;
-    try { chk = await check(c); }
+    try { chk = await check(c); run.checked++; }
     catch (e) {
       if (!(e instanceof CheckUnavailable)) throw e;
       run.checkFailed = e.message; run.reason = e.message; run.stopped = e.message;
@@ -32,10 +37,10 @@ export async function slotLoop({ queue, ledger, want, pickNext, check, post, gap
     touch();
     if (r.held) { hold(c, r.held, "re-checked just before posting"); continue; }
     if (r.checkFailed) { run.checkFailed = r.reason; run.reason = r.reason; run.stopped = r.reason; break; }
-    tries++;
+    tries++; scanFrom = now();
     if (r.failed) run.failed.push(r.failed);
     if (r.abort || r.unknown) { run.reason = r.reason; await onAbort(r, run); break; }
-    if (r.ok) { run.posted++; run.privacy = r.privacy; if (run.posted < want) await sleep(gap()); }
+    if (r.ok) { run.posted++; run.privacy = r.privacy; if (run.posted < want) { await sleep(gap()); scanFrom = now(); } }
     else skip.add(c.key);
   }
   return run;

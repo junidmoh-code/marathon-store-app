@@ -76,6 +76,7 @@ export function drawnPrice(members, urls, media) {
     || members.find((m) => images(m).some((i) => urls.includes(i.url)));
   if (!src) return { state: "unknown" };
   const prods = Array.isArray(src.products) ? src.products : [];
+  if (src.engine === "none" || src.kind === "new_arrivals") return { state: "none" }; // product photographs, no design layer
   if (src.engine === "reuse-relabelled" || src.weekly?.relabel) {
     const arr = [].concat(src.weekly?.priceRand ?? []);
     if (!arr.length || arr.length !== prods.length || !prods.every((p) => p?.pid) || arr.some((x) => !Number.isFinite(Number(x)))) return { state: "unknown" };

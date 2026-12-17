@@ -61,6 +61,7 @@ const LOG = join(HERE, "..", "..", "logs", "tiktok-poster.log");
 const STATE_DIR = process.env.TIKTOK_POSTER_STATE || join(homedir(), ".marathon-tiktok");
 const LEDGER = join(STATE_DIR, "ledger.json");
 const LOCK = join(STATE_DIR, "run.lock");
+const HOLDS = join(STATE_DIR, "holds.json");   // items the check held recently: not looked at again until it expires (NOT the ledger; no hold ever blocks a post for good)
 const MEMORY = join(STATE_DIR, "alerts.json"); // quiet-rule memory: what was already said today, connection history
 const RETRY_WAIT_MS = Number(process.env.TIKTOK_RETRY_WAIT_MS || 10 * 60000);
 const RETRIES = 2; // a slot whose run stopped on a short outage is tried twice more, 10 minutes apart
@@ -88,6 +89,15 @@ function token() {
   } catch { return null; }
 }
 
+const HOLD_TTL = { stock: 90 * 60000, default: 8 * 3600000 };
+function readHolds() { try { const h = JSON.parse(readFileSync(HOLDS, "utf8")); return h && typeof h === "object" && !Array.isArray(h) ? h : {}; } catch { return {}; } }
+function rememberHold(c, h) {
+  if (DRY || STATUS || AUDIT) return;
+  const all = readHolds(), t = Date.now();
+  for (const k of Object.keys(all)) if (!(all[k]?.until > t)) delete all[k];
+  all[c.key] = { until: t + (HOLD_TTL[h.kind] || HOLD_TTL.default), kind: h.kind, reason: String(h.reason).slice(0, 200) };
+  try { mkdirSync(STATE_DIR, { recursive: true }); writeFileSync(`${HOLDS}.tmp`, JSON.stringify(all, null, 1)); renameSync(`${HOLDS}.tmp`, HOLDS); } catch { /* best effort */ }
+}
 function readMemory() { try { return JSON.parse(readFileSync(MEMORY, "utf8")); } catch { return { sent: {} }; } }
 function saveMemory(m) { try { mkdirSync(STATE_DIR, { recursive: true }); writeFileSync(MEMORY, JSON.stringify(m, null, 1)); } catch { /* best effort */ } }
 
@@ -398,7 +408,7 @@ async function dryRun(queue, ledger) {
     const j = await judge(c, cache);
     if (j.error) { console.log(`\nCHECK COULD NOT RUN: ${j.error}\nA real run would post nothing and email Junid.`); return; }
     const { title, description } = tiktokText(j.picked ? { ...c, caption: j.caption } : c);
-    console.log(`\n${j.picked ? `PICK ${++picked}` : "HELD"}: ${c.key} ${c.media} ${c.kind} (${(c.products || []).length} product(s)${c.drawn?.state === "none" ? "" : `, drawn price ${c.drawn?.state}`})${j.picked ? "" : `\n  held (${j.kind}): ${j.reason}`}${j.picked && j.changes.length ? `\n  caption price changed: ${j.changes.map((x) => `${x.from} -> ${x.to}`).join(", ")}` : ""}\n  title: ${title}\n  ${description.replace(/\n/g, "\n  ")}`);
+    console.log(`\n${j.picked ? `PICK ${++picked}` : "HELD"}: ${c.key} ${c.media} ${c.kind} (${(c.products || []).length} product(s)${c.drawn?.state === "none" ? "" : `, drawn price: ${c.drawn?.state}`})${j.picked ? "" : `\n  held (${j.kind}): ${j.reason}`}${j.picked && j.changes.length ? `\n  caption price changed: ${j.changes.map((x) => `${x.from} -> ${x.to}`).join(", ")}` : ""}\n  title: ${title}\n  ${description.replace(/\n/g, "\n  ")}`);
   }
   console.log(`\ndry run: ${picked} would be posted, ${seen - picked} held on the way. Nothing was posted or written.`);
 }
@@ -443,6 +453,7 @@ async function runOnce(admin, want) {
     const cache = new Map();
     const r = await slotLoop({
       queue, ledger, want, pickNext, log, gap, sleep, touch: touchLock,
+      skipInit: Object.entries(readHolds()).filter(([, v]) => v?.until > Date.now()).map(([k]) => k), onHold: rememberHold,
       check: (c) => checkCandidate(c, { cache, readDrawn: readDrawnPrices }),
       post: (c) => postOne(c, ledger),
       onAbort: async (res, rn) => { // an outcome TikTok never confirmed ends the slot too (CodeRabbit, PR #1023)
@@ -450,7 +461,7 @@ async function runOnce(admin, want) {
         else if (!res.unknown) rn.stopped = res.reason; // a post whose outcome is unknown is never followed by a retry
       },
     });
-    run.checkRan = !r.checkFailed; run.posted = r.posted; run.failed.push(...r.failed); run.held = r.held; run.short = !!r.short; run.checkFailed = r.checkFailed || null;
+    run.checkRan = r.checked > 0 && !r.checkFailed; run.scanLimit = !!r.scanLimit; run.posted = r.posted; run.failed.push(...r.failed); run.held = r.held; run.short = !!r.short; run.checkFailed = r.checkFailed || null;
     if (r.privacy) run.privacy = r.privacy;
     if (r.reason) run.reason = r.reason;
     if (r.stopped) run.stopped = r.stopped;
@@ -503,7 +514,7 @@ async function main() {
     // ONE email per slot, after any retries: the check could not run (and so nothing more was posted), or too few postable items.
     const heldLine = total.held.length ? ` Held this slot: ${total.held.length} item(s), e.g. ${total.held.slice(0, 5).map((h) => `${h.key} (${h.reason})`).join("; ")}.` : "";
     if (total.checkFailed) emailJunid("[TikTok poster] check could not run - posts held", `${total.posted} of ${want} TikTok post(s) went out at ${stamp()} SAST. The stock/price check could not run (${total.checkFailed}), so nothing further was posted: the poster never posts without the check. It tries again at the next slot.${heldLine}`);
-    else if (total.short && total.posted < want) emailJunid("[TikTok poster] fewer than 3 good items", `Only ${total.posted} of ${want} TikTok post(s) went out at ${stamp()} SAST: no more backlog items passed the stock/price check.${heldLine}`);
+    else if (total.short && total.posted < want) emailJunid("[TikTok poster] fewer than 3 good items", `Only ${total.posted} of ${want} TikTok post(s) went out at ${stamp()} SAST: ${total.scanLimit ? "the slot stopped looking after too many held items" : "no more backlog items passed the stock/price check"}.${heldLine}`);
     await report(total);
     return;
   }

@@ -1,9 +1,9 @@
 // ── READ THE PRICE DRAWN INTO A TIKTOK PICTURE (S102) ────────────────────────
 // compositeSocialDesign draws the product name and price on the left rail of the picture. The post record does not keep
 // what it drew, so the check reads it back with tesseract (the same free local tool relabel-priced.mjs reads prices
-// with): left 62% of the picture, grayscale, 2000 px wide, light-on-dark and dark-on-light, two page modes = 4 passes.
-// Returns [[rand figures per pass], ...]. The caller (tiktokCheck.evaluate) passes a picture only when EVERY figure in
-// EVERY pass is the current price and at least two passes read it, so a misread can hold an item but not pass a wrong one.
+// with): left 62% of the picture, grayscale, at 1600 and 2400 px wide, light-on-dark and dark-on-light, two page modes = 8 passes.
+// Returns [[rand figures per pass], ...] ([] when the picture cannot be decoded: the item holds). The caller
+// (tiktokCheck.evaluate) passes a picture only when EVERY figure in EVERY pass is the current price and at least 3 of 4 passes read it, so a misread can hold an item but not pass a wrong one.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,15 +32,20 @@ export async function readDrawnPrices(c, { fetchImpl = fetch } = {}) {
   const sharp = adminRequire(import.meta.url)("sharp");
   const dir = mkdtempSync(join(tmpdir(), "tiktok-ocr-"));
   try {
-    const meta = await sharp(buf).metadata();
-    const left = sharp(buf).extract({ left: 0, top: Math.floor(meta.height * 0.2), width: Math.floor(meta.width * 0.62), height: Math.floor(meta.height * 0.8) });
     const passes = [];
-    for (const neg of [false, true]) {
-      let p = left.clone().grayscale().normalise().resize({ width: 2000 }); if (neg) p = p.negate();
-      const f = join(dir, `p${neg ? 1 : 0}.png`); writeFileSync(f, await p.png().toBuffer());
+    let left;
+    try {
+      const meta = await sharp(buf).metadata();
+      left = sharp(buf).extract({ left: 0, top: Math.floor(meta.height * 0.2), width: Math.floor(meta.width * 0.62), height: Math.floor(meta.height * 0.8) });
+      await left.clone().resize({ width: 64 }).toBuffer(); // proves the picture decodes before the slow part
+    } catch { return []; }                         // not a usable picture: the item holds, the run goes on
+    for (const width of [1600, 2400]) for (const neg of [false, true]) {
+      let png;
+      try { let p = left.clone().grayscale().normalise().resize({ width }); if (neg) p = p.negate(); png = await p.png().toBuffer(); } catch { return []; }
+      const f = join(dir, `p${width}${neg ? "n" : "p"}.png`); writeFileSync(f, png);
       for (const psm of [6, 11]) {
         let out;
-        try { out = execFileSync(TESS, [f, "stdout", "--psm", String(psm), "-c", "tessedit_char_whitelist=R0123456789,. ABCDEFGHIJKLMNOPQRSTUVWXYZ"], { stdio: ["ignore", "pipe", "ignore"], timeout: 60000 }).toString(); }
+        try { out = execFileSync(TESS, [f, "stdout", "--psm", String(psm), "-c", "tessedit_char_whitelist=R0123456789,. ABCDEFGHIJKLMNOPQRSTUVWXYZ"], { stdio: ["ignore", "pipe", "ignore"], timeout: 30000 }).toString(); }
         catch (e) { throw new CheckUnavailable(`picture reader failed (${e?.code || e?.message})`); }
         passes.push(figuresIn(out));
       }

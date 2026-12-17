@@ -46,7 +46,7 @@ export async function fetchProduct(handle, io = {}) {
     if (r.status === 404) {
       // The storefront's answer for an unpublished or unknown handle. An outage page that happens to be a 404 proves nothing.
       let text = ""; try { text = await r.text(); } catch { /* unreadable */ }
-      if (/rate.?limit|cloudflare|maintenance|unavailable|temporar|try again/i.test(text)) throw new CheckUnavailable("website answered 404 with an outage-looking reply");
+      if (/cloudflare|local_rate_limited|rate.?limit|maintenance|web server is down|bad gateway|gateway time-?out/i.test(text)) throw new CheckUnavailable("website answered 404 with an outage-looking reply");
       return { state: "gone" };
     }
     if (!r.ok) throw new CheckUnavailable(`website answered HTTP ${r.status}`);
@@ -69,9 +69,10 @@ export function liveFacts(body) {
 
 // ── prices in words ──────────────────────────────────────────────────────────
 // R before digits, not glued to a word, a model code (NMD_R1) or a hashtag; thousands as 1,300 or 1 300.
-const PRICE = /(?<![A-Za-z0-9_#])R\s?(\d{1,3}(?:[, ]\d{3})+(?!\d)|\d+)(?:\.\d{2}(?!\d))?(?!\d|\s?[kKmM]\b)/g;
-const OTHER_PRICE = /(?<![A-Za-z0-9])(?:ZAR\s?\d|\d[\d,. ]*\s?(?:rand|zar)\b)|(?<![A-Za-z0-9_#])R\s?\d[\d,]*(?:\.\d+)?\s?[kKmM]\b/i;
-const NOT_THE_PRICE = /\b(save|saving|off|over|under|above|below|min(?:imum)?|spend|deposit|instal+ments?|per month|discount|free delivery|delivery|shipping|worth|was|usually|rrp|reduced)\W{0,12}$/i;
+const PRICE = /(?<![A-Za-z0-9_#])R\s?(\d{1,3}(?:,\d{3})+(?!\d)|\d{1,2}(?: \d{3})+(?!\d)|\d+)(?![\d%.]\d*|\s?[kKmM]\b|[A-Za-z])/g;
+// a price in a form we do not rewrite: ZAR / "rand" / R1.2k / lower-case r850 / cents (R850.99)
+const OTHER_PRICE = /(?<![A-Za-z0-9])(?:ZAR\s?\d|\d[\d,. ]*\s?(?:rand|zar)\b)|(?<![A-Za-z0-9_#])R\s?\d[\d,]*(?:\.\d+)?\s?[kKmM]\b|(?<![A-Za-z0-9_#])r\s?\d{2,}|(?<![A-Za-z0-9_#])R\s?\d[\d,]*\.\d/
+const NOT_THE_PRICE = /\b(save|saving|off|over|under|above|below|min(?:imum)?|spend|deposit|instal+ments?|per month|per|discount|free delivery|delivery|shipping|worth|was|usually|rrp|reduced|voucher|cashback|gift|credit|each|\d+\s+(?:(?:pairs?|items?|pieces?|tees?)\s+)?for)\W{0,12}$/i;
 const TOTAL_WORDS = /\b(total|all in|all-in|altogether|the lot|whole (fit|look|outfit)|full (fit|look|outfit)|complete (fit|look|outfit)|entire (fit|look|outfit))\b/i;
 const num = (s) => Number(String(s).replace(/[, ]/g, ""));
 /** "R1,300" style: sep "," or " " for thousands (the style the caption used) or "". Cents only when not zero. */
@@ -98,6 +99,7 @@ export function prefilter(c) {
   for (const p of products) if (!p || !p.pid || !p.handle) return hold("unknown", `a product cannot be identified (${p?.pid || p?.name || "no pid/handle"})`);
   const d = c.drawn || { state: "unknown" };
   if (d.state === "unknown") return hold("drawn", c.media === "VIDEO" ? "a price may be drawn into the video frames and is not read" : "a price is drawn into the picture and cannot be traced");
+  if (d.state === "ocr" && (c.urls?.length || 0) > 1) return hold("drawn", "a picture set: only the first picture would be read");
   if (d.state === "ocr" && products.length > 1) return hold("drawn", `prices are drawn into the picture for ${products.length} products and their values are not recorded`);
   return null;
 }
@@ -135,7 +137,7 @@ export function evaluate(c, live, reads) {
     const flat = figs.flat();
     const other = flat.filter((x) => x !== want);
     if (other.length) return hold("drawn", `picture reads ${[...new Set(flat)].map((x) => money(x / 100)).join(" / ")}, the website says ${money(facts[0].price)}`);
-    if (figs.filter((p) => p.includes(want)).length < 2) return hold("drawn", `the price drawn in the picture could not be read with certainty (website says ${money(facts[0].price)})`);
+    if (figs.length < 4 || figs.filter((p) => p.includes(want)).length < Math.ceil(figs.length * 0.75)) return hold("drawn", `the price drawn in the picture could not be read with certainty (website says ${money(facts[0].price)})`);
   }
 
   // 2. prices in the caption
@@ -145,7 +147,7 @@ export function evaluate(c, live, reads) {
   const toks = [...caption.matchAll(PRICE)];
   if (toks.length) {
     if (!priced) return hold("price", "the caption states a price but sizes are priced differently on the website");
-    for (const t of toks) if (NOT_THE_PRICE.test(caption.slice(Math.max(0, t.index - 30), t.index)) || /^\s*(off|discount|saving|deposit)\b/i.test(caption.slice(t.index + t[0].length, t.index + t[0].length + 12))) return hold("caption", `the caption has "${t[0].trim()}" but not as the product's price`);
+    for (const t of toks) if (NOT_THE_PRICE.test(caption.slice(Math.max(0, t.index - 30), t.index)) || /^\s*(off|discount|saving|deposit|each|voucher|cashback|per\b|a pair|\/)/i.test(caption.slice(t.index + t[0].length, t.index + t[0].length + 12))) return hold("caption", `the caption has "${t[0].trim()}" but not as the product's price`);
     const currents = new Set([...facts.map((f) => cents(f.price)), cents(total)]);
     let plan = null; // new value (rand) per token, in order
     if (products.length === 1 && toks.length === 1) plan = [facts[0].price];
