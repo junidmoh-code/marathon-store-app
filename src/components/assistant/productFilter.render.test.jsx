@@ -126,7 +126,7 @@ describe("S100 wiring (phone layout is inside AssistantView, held by source pins
     expect(APP).toContain("useEffect(() => { setFilter(emptyFilter()); setFilterOpen(false); }, [effectiveShop, mode, wantsClothing]);");
   });
   it("the size test is the size sheet's own gate and opens no listener or read", () => {
-    expect(APP).toContain("const filterSizeState = (p, sz) => sizeOrderState(p, sz, {");
+    expect(APP).toContain("return sizeOrderState(p, sz, { clothingOrder: clothing, hubQty, sneakerOut, sneakerDisplayInfo, deadForOrder, sneakerLoading });");
     const block = APP.slice(APP.indexOf("// ── S100-FILTER (Junid"), APP.indexOf("const filtered = filterShown.list;"));
     expect(block).not.toMatch(/\b(onValue|get\(|usePathState|useStockCells|ref\(database)/);
   });
