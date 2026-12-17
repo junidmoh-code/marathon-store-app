@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { runOrdersPoll, attentionMail, ATTENTION_SWEEP_MS } from "./poll.mjs";
+import { runOrdersPoll, attentionMail, ATTENTION_SWEEP_MS, SHIP_LOCKS_PATH, FUNDS_START_BY_MS } from "./poll.mjs";
 import { fundsRefused, fundsRetryRound, claimFundsRetry, fundsMailRepeats, FUNDS_RETRY_AFTER_MS, FUNDS_MAIL_EVERY_MS } from "../../shipping/bookShipment.mjs";
 import { candidateCode } from "./orderRefs.mjs";
 // The hub-unit code poll.mjs mints for order 9001 line i, unit u, routeGen g (attempt k).
@@ -943,6 +943,63 @@ describe("Shopify fulfilment after the pack", () => {
           expect(fundsRefused({ ...one, shipping: { ...one.shipping, ...s } })).toBeNull();
         expect(fundsRefused({ ...one, status: "ready" })).toBeNull();
         expect(fundsRefused({ ...one, fulfilState: "courier_hold" })).toBeNull();
+      });
+
+      // A write or read made just before the poller's own at `path` (the first time only).
+      const before = (f, path, fn) => {
+        const real = f.db.ref.bind(f.db);
+        let done = false;
+        f.db.ref = (p) => { if (!done && p === path) { done = true; fn(real); } return real(p); };
+      };
+      const LOCK9002 = `${SHIP_LOCKS_PATH}/9002`;
+      const otherShipper = (real) => real(LOCK9002).set({ owner: "fast", host: "other-mac", pid: 1, token: "t", at: Date.now() });
+
+      it("fast-ship has the order (the ship lock) and gives no answer in time: the round ends, the tick books nothing", async () => {
+        const f = fakeDb(waiting());
+        await otherShipper(f.db.ref.bind(f.db));
+        const courier = account(99);
+        await runOrdersPoll(deps(f, shopify({ fos }), { courier, fundsWaitUntilMs: 0 }).deps);
+        expect(courier.creates).toEqual([]);
+        expect(states(f)).toEqual(["courier_failed", "pending", "courier_failed"]);
+      });
+
+      it("fast-ship's own answer is waited for: refused again ends the round, booked lets the others follow", async () => {
+        for (const [answer, creates] of [[{ fulfilState: "courier_failed", courierError: WHY }, 0], [{ fulfilState: "done", "shipping/waybill": "FAST1" }, 2]]) {
+          const f = fakeDb(waiting());
+          await otherShipper(f.db.ref.bind(f.db));
+          const courier = account(99);
+          const ticking = runOrdersPoll(deps(f, shopify({ fos }), { courier, fundsPollMs: 5 }).deps);
+          const watch = setInterval(() => { if (order(f, "9002").fulfilState === "pending") { clearInterval(watch); f.db.ref("online_orders/9002").update(answer); } }, 5);
+          await ticking;
+          clearInterval(watch);
+          expect([answer.fulfilState, courier.creates.length]).toEqual([answer.fulfilState, creates]);
+        }
+      });
+
+      it("the ship step throws after the hand-back: the order is not stranded (the tick's own SHIP books it), the round ends", async () => {
+        const f = fakeDb(waiting());
+        before(f, "online_orders/9002/jimmyStatus", () => { throw new Error("database gone"); });
+        const courier = account(99);
+        await runOrdersPoll(deps(f, shopify({ fos }), { courier }).deps);
+        expect(courier.creates).toHaveLength(1);
+        expect(states(f)).toEqual(["courier_failed", "done", "courier_failed"]);
+      });
+
+      it("stopped by a person between the hand-back and the booking: never booked; the others go on", async () => {
+        const f = fakeDb(waiting());
+        before(f, LOCK9002, (real) => { real("online_orders/9002").update({ fulfilState: "courier_hold" }); });
+        const courier = account(99);
+        await runOrdersPoll(deps(f, shopify({ fos }), { courier }).deps);
+        expect(courier.creates).toHaveLength(2);
+        expect(states(f)).toEqual(["done", "courier_hold", "done"]);
+      });
+
+      it("late in the tick (the runner kills it at 3 minutes) nothing is started", async () => {
+        const f = fakeDb(waiting());
+        const courier = account(99);
+        await runOrdersPoll(deps(f, shopify({ fos }), { courier, startedAtMs: Date.now() - FUNDS_START_BY_MS }).deps);
+        expect(courier.creates).toEqual([]);
+        expect(states(f)).toEqual(["courier_failed", "courier_failed", "courier_failed"]);
       });
 
       it("the wait counts from the newest refusal of the whole group, so one fresh refusal holds them all", () => {

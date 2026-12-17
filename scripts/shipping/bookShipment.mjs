@@ -532,7 +532,7 @@ export function netRetryDue(order, now) {
   const s = order?.shipping ?? {};
   if (order?.status !== "packed" || order?.fulfilState !== "courier_failed") return null;
   const why = String(order.courierError ?? "");
-  if (!NET_FAIL_REASON.test(why) || NO_LOCKER_REASON.test(why)) return null;
+  if (!NET_FAIL_REASON.test(why) || NO_LOCKER_REASON.test(why) || FUNDS_REASON.test(why)) return null; // no funds: fundsRetryRound's
   if (s.shipmentId != null || s.waybill) return null;
   const claim = s.courierBooking?.state;
   if (claim && claim !== "failed") return null;

@@ -152,7 +152,7 @@ export async function runOrdersPoll(deps) {
   const { db, graphql, log = () => {} } = deps;
   const get = async (path) => (await db.ref(path).get()).val();
   const now = await deps.nowMs();
-  const ctx = { ...deps, get, now, touched: new Set(), summary: { ingested: 0, cancelled: 0, flagged: 0, kept: 0, entries: 0, holds: 0, fulfilled: 0, fulfilFailed: 0, mailed: 0, errors: [], missingIndex: new Set() } };
+  const ctx = { startedAtMs: Date.now(), ...deps, get, now, touched: new Set(), summary: { ingested: 0, cancelled: 0, flagged: 0, kept: 0, entries: 0, holds: 0, fulfilled: 0, fulfilFailed: 0, mailed: 0, errors: [], missingIndex: new Set() } };
   ctx.enabled = (await get(`${ONLINE_ORDERS_CONFIG_PATH}/enabled`)) === true;
   // Escalation (escalate.mjs) raises requests staff see: only with the feeds
   // on, and never while Junid's kill switch says off.
@@ -1392,18 +1392,23 @@ export async function retryNetFailedOrders(ctx) {
 /**
  * COURIER GUY ACCOUNT OUT OF FUNDS (S10-MISSING, 17 Dec 2026; the rule is in bookShipment.mjs): the longest-waiting
  * refused order is handed back and shipped here; while each one gets through, the next follows. The first refused for
- * funds again ends the round, and the next round is FUNDS_RETRY_AFTER_MS later. At most FUNDS_ROUND_MAX a tick (the rest
- * follow on the next one). Nothing while /config/shipping/live is off. Never throws. → the keys handed back.
+ * funds again ends the round, and the next round is FUNDS_RETRY_AFTER_MS later. Nothing while /config/shipping/live is
+ * off. Never throws. → the keys handed back.
+ * THE TICK'S TIME (architect review, #1236): reconcile-runner.mjs kills a tick after 3 minutes, and a kill between Courier
+ * Guy's create and our record would leave a paid parcel nobody knows of. So no order is started later than
+ * FUNDS_START_BY_MS into the tick and nothing is waited for past FUNDS_WAIT_BY_MS; the rest follow on the next tick.
  */
-export const FUNDS_ROUND_MAX = 15;
-const FUNDS_SETTLE_MS = 45_000;
+export const FUNDS_START_BY_MS = 120_000;
+export const FUNDS_WAIT_BY_MS = 140_000;
 export async function retryFundsRefusedOrders(ctx) {
   const { db, log } = ctx;
   const out = [];
   try {
     const round = fundsRetryRound(await queryEq(ctx, "fulfilState", "courier_failed"), Date.now());
     if (!round.length) return out;
-    for (const [id, order] of round.slice(0, FUNDS_ROUND_MAX)) {
+    const startedAt = Number(ctx.startedAtMs) || Date.now();
+    for (const [id, order] of round) {
+      if (Date.now() - startedAt >= FUNDS_START_BY_MS) return out;
       if (!(await readLive(db))) return out; // read again each time: switched off mid-round stops the round
       const v = await claimFundsRetry(db, id, { at: Date.now() });
       if (!v) continue; // a person retried it, or it changed meanwhile
@@ -1411,10 +1416,10 @@ export async function retryFundsRefusedOrders(ctx) {
       log(`  ↻ ${orderLabel(order) || id}: refused for lack of Courier Guy funds — handed back, try ${v.shipping.fundsRetry.n}`);
       await shipOrderLocked(ctx, id, v, { owner: "tick" });
       // fast-ship may have taken it (the lock): its answer is waited for, so an empty account is never asked again at once.
-      const until = Date.now() + (ctx.fundsSettleMs ?? FUNDS_SETTLE_MS);
+      const until = ctx.fundsWaitUntilMs ?? startedAt + FUNDS_WAIT_BY_MS;
       let after = (await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).get()).val();
       while (after?.fulfilState === "pending" && Date.now() < until) {
-        await new Promise((r) => setTimeout(r, 1000));
+        await new Promise((r) => setTimeout(r, ctx.fundsPollMs ?? 1000));
         after = (await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).get()).val();
       }
       if (after?.fulfilState === "pending") return out; // no answer yet
