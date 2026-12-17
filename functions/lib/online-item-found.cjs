@@ -62,6 +62,9 @@ function cannotFind(order, orderKey, lineIndex, line) {
   for (const key of ["orderNowRequests", "agentRepicks"]) {
     if (requestsFor(order, key, lineIndex).some(([, r]) => r.state === "applying")) return { why: "A search for it is being set up right now — try again in a minute." };
   }
+  // Jamie holds a dearer replacement the customer has been sent a payment link for: shipping the original now would leave that link live.
+  const js = Array.isArray(order.jimmyStatus) ? order.jimmyStatus : Object.values(order.jimmyStatus || {});
+  if (js.some((r) => r && r.pid === line.pid && r.state === "awaiting_payment" && Number(r.diffCents) > 0)) return { why: "The customer has been sent a payment link for a replacement. Wait for the answer, or ask Junid." };
   for (const [, r] of requestsFor(order, "unavailableRequests", lineIndex)) {
     if (r.state === "pending" || r.state === "committing" || r.state === "stuck") return { why: "It is still being recorded as not available — try again in a minute." };
     if (r.state === "committed" && r.reason === "damaged") return { why: "It was marked damaged, so it is not shipped. Ask Junid." };

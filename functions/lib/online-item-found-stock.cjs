@@ -19,6 +19,7 @@ async function runDirective(db, { orderKey, line, directive, by, nowIso }) {
   if (directive.kind === "writedown") {
     const r = await restoreFound(db, { pid: line.pid, sizeKey, loc: directive.loc, why: "item_found", by, ...(directive.expectMvId ? { expectMvId: directive.expectMvId } : {}) }, { nowIso });
     if (!r.ok) throw new Error(`put-back refused: ${r.reason}`);
+    if (r.retry) throw new Error("the shelf moved while putting it back — retried on the next pass"); // stays pending, never recorded as settled
     return r.restored ? "restored" : "settled";
   }
   // The packer's Not here mark: put that one piece back — only while the shelf is still exactly as that write-down left it (or below
@@ -26,11 +27,12 @@ async function runDirective(db, { orderKey, line, directive, by, nowIso }) {
   const cellP = `stock/${directive.loc}/${line.pid}/${sizeKey}`;
   const cell = await val(db, cellP);
   const seen = await val(db, `stock_movements/${directive.movementId}`); // our own put-back, made by an earlier run
-  if (!seen && !(cell && (cell.mv === directive.undoes || cellQty(cell) < 0))) return "settled";
+  const mine = cell && (cell.relMv === directive.movementId || cell.lastRelMv === directive.movementId); // an earlier run wrote the cell but died before the ledger row
+  if (!seen && !mine && !(cell && (cell.mv === directive.undoes || cellQty(cell) < 0))) return "settled";
   const label = `#${(await val(db, `online_orders/${orderKey}/orderNumber`)) ?? orderKey}`;
   const res = await applyMovementAdmin(db, {
     type: "adjustment", productId: line.pid, size: line.size == null || line.size === "" ? "_" : String(line.size), sizeKey, qty: 1, to: directive.loc,
-    ...(seen ? {} : { expectQty: cellQty(cell), expectMv: cell?.mv ?? null }),
+    ...(seen || mine ? {} : { expectQty: cellQty(cell), expectMv: cell?.mv ?? null }),
     movementId: directive.movementId, actor: by, actorRole: "admin", reason: `item found: online pick ${label} was in the packer's hands (undoes ${directive.undoes})`,
     link: { orderId: String(orderKey) },
   }, { nowIso });

@@ -200,3 +200,9 @@ test("the Mac mini's queue row is written first, so a lost claim still finds the
   await handle(db, req(), { now: NOW, canPack: yes });
   assert.deepEqual(root(db).online_item_found_queue["9001__1"], { orderKey: "9001", lineIndex: 1, at: NOW });
 });
+
+test("a payment link for a replacement is open (Jamie awaiting_payment): refused in plain words", async () => {
+  const db = makeFakeDb(world());
+  root(db).online_orders[9001].jimmyStatus = [{ pid: "p9", state: "awaiting_payment", diffCents: 15000 }];
+  await assert.rejects(handle(db, req(), { now: NOW, canPack: yes }), /payment link/);
+});

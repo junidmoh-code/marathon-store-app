@@ -70,8 +70,11 @@ export async function applyItemFoundCleanups(ctx, id, order) {
       }
       if (esc) await ctx.db.ref(`${ESCALATIONS_PATH}/${id}_${i}`).set(null);
       if (sentOn.length) {
-        await ctx.db.ref(`${ONLINE_ORDERS_PATH}/${id}/itemFoundSent`).set(clean({ at: ctx.now, pieces: sentOn }));
-        await ctx.db.ref(`${ONLINE_ORDERS_PATH}/${id}/attention`).set({ kind: "item_found_extra", reason: `Item found at Marathon PE, but ${sentOn.map((s) => `${s.key} was already sent from ${s.hub ?? "the hub"}`).join(", ")} — return it to the hub`, at: ctx.now });
+        // Merged, and opened for the attention mailer (attentionOpen), on an order of any status; never replaces another line's note.
+        await ctx.db.ref(`${ONLINE_ORDERS_PATH}/${id}/itemFoundSent/${i}`).set(clean({ at: ctx.now, pieces: sentOn }));
+        const reason = `Item found at Marathon PE, but ${sentOn.map((s) => `${s.key} was already sent from ${s.hub ?? "the hub"}`).join(", ")} — return it to the hub`;
+        await ctx.db.ref(`${ONLINE_ORDERS_PATH}/${id}/attention`).transaction((cur) => (cur && cur.kind && cur.kind !== "item_found_extra" ? { ...cur, reason: `${cur.reason ? `${cur.reason}; ` : ""}${reason}` } : { kind: "item_found_extra", reason, at: ctx.now }));
+        await ctx.db.ref(`${ONLINE_ORDERS_PATH}/${id}/attentionOpen`).set(true);
       }
       // 4. The order no longer needs a person for this line; the stock hold follows the line as it is now.
       await clearAttentionIfSettled(ctx, id);
