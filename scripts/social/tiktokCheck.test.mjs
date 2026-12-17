@@ -1,7 +1,8 @@
 // ── TIKTOK CHECK-BEFORE-POST: tests (tiktokCheck.mjs, tiktokRun.mjs, buildQueue's products/drawn) ──
 // No network and no TikTok: the website is a fake `fetch`, "posting" is a counter. Nothing here can reach TikTok's post endpoint.
 import { describe, it, expect, vi } from "vitest";
-import { CheckUnavailable, evaluate, fetchProduct, checkCandidate, liveFacts, money } from "./tiktokCheck.mjs";
+import { CheckUnavailable, evaluate, fetchProduct, fetchLive, _resetBlock, checkCandidate, liveFacts, money } from "./tiktokCheck.mjs";
+import { shapeAdmin } from "./tiktokAdmin.mjs";
 import { figuresIn } from "./tiktokOcr.mjs";
 import { slotLoop } from "./tiktokRun.mjs";
 import { buildQueue, pickNext, retryable } from "./tiktokQueue.mjs";
@@ -171,6 +172,35 @@ describe("checkCandidate reads every product fresh when no cache is given", () =
     const r = await checkCandidate(c, { io: { fetch: f, sleep: async () => {} } });
     expect(r.ok).toBe(true); expect(f).toHaveBeenCalledTimes(2);
     await checkCandidate(c, { io: { fetch: f, sleep: async () => {} } }); expect(f).toHaveBeenCalledTimes(4); // a second check re-reads
+  });
+});
+
+
+describe("second source: Shopify admin when the storefront cannot be read", () => {
+  const res = (status, json, headers = {}) => ({ status, ok: status >= 200 && status < 300, headers: { get: (k) => headers[k.toLowerCase()] ?? null }, json: async () => json, text: async () => "" });
+  const blocked = { fetch: async () => res(429, undefined, { "retry-after": "1" }), sleep: async () => {} };
+  const adminOk = vi.fn(async (h) => ({ state: "ok", body: body(h, 85000) }));
+  it("reads the product from admin after a storefront 429 that will not clear, then skips the storefront for a while", async () => {
+    _resetBlock(); const f = vi.fn(blocked.fetch);
+    const r = await fetchLive("h1", { ...blocked, fetch: f, admin: adminOk }); expect(r.state).toBe("ok");
+    const calls = f.mock.calls.length; await fetchLive("h2", { ...blocked, fetch: f, admin: adminOk });
+    expect(f.mock.calls.length).toBe(calls); // storefront not asked again
+  });
+  it("without admin, or when admin fails too, the check could not run", async () => {
+    _resetBlock(); await expect(fetchLive("h1", blocked)).rejects.toThrow(/check could not run: HTTP 429/);
+    _resetBlock(); await expect(fetchLive("h1", { ...blocked, admin: async () => { throw new CheckUnavailable("Shopify admin read failed (x)"); } })).rejects.toThrow(/429.*admin read failed/);
+  });
+  it("a healthy storefront is used and admin is not asked", async () => {
+    _resetBlock(); const admin = vi.fn();
+    expect((await fetchLive("h1", { fetch: async () => res(200, body("h1", 100)), sleep: async () => {}, admin })).state).toBe("ok"); expect(admin).not.toHaveBeenCalled();
+  });
+  it("shapeAdmin: archived, draft or not on the Online Store = gone; availableForSale per size", () => {
+    expect(shapeAdmin(null)).toBeNull(); expect(shapeAdmin({ status: "ARCHIVED", onlineStoreUrl: "u", variants: { nodes: [] } })).toBeNull();
+    expect(shapeAdmin({ status: "ACTIVE", onlineStoreUrl: null, variants: { nodes: [{ price: "9.00", availableForSale: true }] } })).toBeNull();
+    const b = shapeAdmin({ handle: "h", status: "ACTIVE", onlineStoreUrl: "u", variants: { nodes: [{ price: "850.00", availableForSale: false }, { price: "850.00", availableForSale: true }] } });
+    expect(b).toMatchObject({ available: true, variants: [{ price: 85000, available: false }, { price: 85000, available: true }] });
+    expect(liveFacts(b)).toEqual({ available: true, price: 850 });
+    expect(liveFacts(shapeAdmin({ handle: "h", status: "ACTIVE", onlineStoreUrl: "u", variants: { nodes: [{ price: "850.00", availableForSale: false }] } })).available).toBe(false);
   });
 });
 

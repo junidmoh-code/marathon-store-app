@@ -47,6 +47,7 @@ import {
 import { CheckUnavailable, checkCandidate } from "./tiktokCheck.mjs";
 import { slotLoop } from "./tiktokRun.mjs";
 import { readDrawnPrices } from "./tiktokOcr.mjs";
+import { adminProduct } from "./tiktokAdmin.mjs";
 
 const args = process.argv.slice(2);
 const DRY = args.includes("--dry-run");
@@ -338,7 +339,7 @@ async function postOne(c, ledger) {
   // THE CHECK, immediately before this item's own post call: every product read fresh (no cache) from the live website.
   // Held now (sold out meanwhile, price moved under a drawn price): nothing was written, the run takes the next item.
   let fin;
-  try { fin = await checkCandidate(c, { readDrawn: readDrawnPrices }); }
+  try { fin = await checkCandidate(c, { readDrawn: readDrawnPrices, admin: adminProduct }); }
   catch (e) {
     if (!(e instanceof CheckUnavailable)) throw e;
     log(`TikTok run stopped before posting ${c.key}: ${e.message}`);
@@ -394,7 +395,7 @@ async function verifyPicks(queue, ledger, n) {
 /** Check one candidate for a dry run / audit: the same check a post gets, with the caption change shown. */
 async function judge(c, cache) {
   try {
-    const r = await checkCandidate(c, { cache, readDrawn: readDrawnPrices });
+    const r = await checkCandidate(c, { cache, readDrawn: readDrawnPrices, admin: adminProduct });
     return r.ok ? { picked: true, changes: r.changes, caption: r.caption } : { picked: false, kind: r.hold.kind, reason: r.hold.reason };
   } catch (e) { if (e instanceof CheckUnavailable) return { error: e.message }; throw e; }
 }
@@ -454,7 +455,7 @@ async function runOnce(admin, want) {
     const r = await slotLoop({
       queue, ledger, want, pickNext, log, gap, sleep, touch: touchLock,
       skipInit: Object.entries(readHolds()).filter(([, v]) => v?.until > Date.now()).map(([k]) => k), onHold: rememberHold,
-      check: (c) => checkCandidate(c, { cache, readDrawn: readDrawnPrices }),
+      check: (c) => checkCandidate(c, { cache, readDrawn: readDrawnPrices, admin: adminProduct }),
       post: (c) => postOne(c, ledger),
       onAbort: async (res, rn) => { // an outcome TikTok never confirmed ends the slot too (CodeRabbit, PR #1023)
         if (/unaudited/.test(res.reason || "")) { rn.unaudited = true; await verifyPicks(queue, ledger, want - rn.posted); }

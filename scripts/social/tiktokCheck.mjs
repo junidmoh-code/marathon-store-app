@@ -35,14 +35,15 @@ let lastCall = 0;
 export async function fetchProduct(handle, io = {}) {
   const f = io.fetch || fetch, sleep = io.sleep || sleepReal;
   let last = "no answer";
-  for (let t = 0; t < 5; t++) {
+  const tries = io.quick ? 1 : 5; // quick: a second source exists, so do not sit out a Retry-After here
+  for (let t = 0; t < tries; t++) {
     const wait = lastCall + MIN_GAP_MS - Date.now(); if (wait > 0) await sleep(wait);
     lastCall = Date.now();
     let r;
     try { r = await f(`${SITE}/products/${encodeURIComponent(handle)}.js`, { signal: AbortSignal.timeout(20000), headers: { accept: "application/json" } }); }
-    catch (e) { last = /timeout|abort/i.test(`${e?.name} ${e?.message}`) ? "timeout" : `not reachable (${e?.message || e})`; await sleep(2000 * (t + 1)); continue; }
-    if (r.status === 429) { const ra = Number(r.headers?.get?.("retry-after")); last = "HTTP 429 rate-limited"; await sleep(Math.min(70000, (Number.isFinite(ra) && ra > 0 ? ra : 15) * 1000)); continue; }
-    if (r.status >= 500) { last = `HTTP ${r.status}`; await sleep(3000 * (t + 1)); continue; }
+    catch (e) { last = /timeout|abort/i.test(`${e?.name} ${e?.message}`) ? "timeout" : `not reachable (${e?.message || e})`; if (!io.quick) await sleep(2000 * (t + 1)); continue; }
+    if (r.status === 429) { const ra = Number(r.headers?.get?.("retry-after")); last = "HTTP 429 rate-limited"; if (io.quick) break; await sleep(Math.min(70000, (Number.isFinite(ra) && ra > 0 ? ra : 15) * 1000)); continue; }
+    if (r.status >= 500) { last = `HTTP ${r.status}`; if (!io.quick) await sleep(3000 * (t + 1)); continue; }
     if (r.status === 404) {
       // The storefront's answer for an unpublished or unknown handle. An outage page that happens to be a 404 proves nothing.
       let text = ""; try { text = await r.text(); } catch { /* unreadable */ }
@@ -55,6 +56,25 @@ export async function fetchProduct(handle, io = {}) {
     return { state: "ok", body };
   }
   throw new CheckUnavailable(last);
+}
+
+/**
+ * The storefront first; when it cannot be read (429 that will not clear, outage, timeout) the same product from Shopify's
+ * Admin API (io.admin, tiktokAdmin.adminProduct). After a storefront 429 it is not asked again for 10 minutes. Without
+ * io.admin, or when both fail, the check could not run.
+ */
+let storefrontBlockedUntil = 0;
+export const _resetBlock = () => { storefrontBlockedUntil = 0; };
+export async function fetchLive(handle, io = {}) {
+  const admin = io.admin;
+  if (admin && Date.now() < storefrontBlockedUntil) return admin(handle);
+  try { return await fetchProduct(handle, admin ? { ...io, quick: true } : io); }
+  catch (e) {
+    if (!(e instanceof CheckUnavailable) || !admin) throw e;
+    if (/429|rate/i.test(e.message)) storefrontBlockedUntil = Date.now() + 10 * 60000;
+    try { return await admin(handle); }
+    catch (e2) { throw new CheckUnavailable(`${e.message.replace(/^check could not run: /, "")}; and ${String(e2.message).replace(/^check could not run: /, "")}`); }
+  }
 }
 
 const cents = (n) => Math.round(Number(n) * 100);
@@ -179,13 +199,13 @@ export const handlesOf = (c) => [...new Set((c.products || []).map((p) => p?.han
  * `readDrawn(c)` reads the figures off the picture (tiktokOcr.mjs); without it a drawn price can never be confirmed.
  * Returns evaluate()'s result. Throws CheckUnavailable when the check could not run.
  */
-export async function checkCandidate(c, { cache, io, readDrawn, now = Date.now } = {}) {
+export async function checkCandidate(c, { cache, io, readDrawn, admin, now = Date.now } = {}) {
   const early = prefilter(c); if (early) return early;
   const live = new Map();
   for (const h of handlesOf(c)) {
     const hit = cache?.get(h);
     if (hit && now() - hit.at < 60000) { live.set(h, hit.v); continue; }
-    const v = await fetchProduct(h, io);
+    const v = await fetchLive(h, { ...io, admin: admin || io?.admin });
     live.set(h, v);
     cache?.set(h, { at: now(), v });
   }
