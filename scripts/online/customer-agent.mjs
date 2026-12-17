@@ -30,6 +30,7 @@ import { recordingDb } from "../shopify/onlineOrders/recordingDb.mjs";
 import { fakeDb } from "../shopify/onlineOrders/fakeDb.testutil.mjs";
 import { runCustomerAgent, AGENT_META } from "./agent/run.mjs";
 import { findAlternatives, listingTitle, offerStillAvailable } from "./agent/alternatives.mjs";
+import { websitePriceFor } from "../../functions/lib/web-price-rule.mjs";
 import { grantedScopes } from "./agent/money.mjs";
 import { heldMailSender } from "../lib/quietHeld.mjs";
 
@@ -192,7 +193,10 @@ async function synthetic() {
   const product = (await liveDb.ref(`products/${pid}`).get()).val();
   const sync = (await liveDb.ref(`shopify_sync/${pid}/shopifyProductId`).get()).val();
   if (!product || !sync) { console.error(`✗ ${pid} is not a synced product`); process.exit(2); }
-  const priceCents = Math.round(Number(product.price ?? product.retailPrice ?? 0) * 100) || 50000;
+  // The ceiling is the WEBSITE price (the one rule, functions/lib/web-price-rule.mjs), never the store price; unreadable → stop.
+  const web = await websitePriceFor((p) => liveDb.ref(p).get().then((x) => x.val()), pid).catch(() => null);
+  if (!web?.cents) { console.error(`✗ the website price of ${pid} could not be read; not guessing the store price`); process.exit(2); }
+  const priceCents = web.cents;
   const line = { lineId: "l0", shopifyLineItemId: "gid://shopify/LineItem/0", productGid: sync, pid, size, sizeKey: size, qty: 1, title: product.name, unitPriceCents: priceCents, isFootwear: /foot|sneaker|slide/i.test(`${product.category} ${product.categoryKey}`), source: { status: "unavailable" }, escalation: { phase: "unavailable" } };
   const mem = fakeDb({
     online_orders: { SYNTH: { ref: "TST", shopifyGid: "gid://shopify/Order/0", shopifyName: "#TEST", status: "picking", customer: { name: "Junid Test", email: to }, totals: { currency: "ZAR" }, lines: [line] } },

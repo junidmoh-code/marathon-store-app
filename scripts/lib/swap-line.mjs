@@ -167,7 +167,7 @@ async function defaultAvailable({ get, orderKey, order, i, pid, sizeKey, display
  * `summary` is the one line Jimmy relays ("#1776 updated: …" / "#1776 NOT changed: …").
  */
 export async function swapOnlineOrderLine({
-  orderKey, lineIndex, newPid, size, dry = false, allowHigher = false, priceDecision = null, paidInCents = null, paidInRef = null,
+  orderKey, lineIndex, newPid, size, dry = false, allowHigher = false, priceDecision = null, paidInCents = null, paidInRef = null, refuseIfFound = false,
   by = null, via = "cli", requestId = null, expect = null, db = null, admin = null, increment = null, now = Date.now(), log = () => {}, displayFeedOn = null,
 }) {
   // A payment amount, when given, is a positive whole number of cents (CodeRabbit on #848); null/0 means none.
@@ -197,6 +197,8 @@ export async function swapOnlineOrderLine({
   if (order.status === "packed") return refuse("the order is packed: a swap now ships as a follow-up (the store customer agent's path)");
   if (CLOSED_ORDER.has(order.status)) return refuse(`the order is ${order.status}`);
   if (NOT_SWAPPABLE.has(line.source?.status)) return refuse(`line ${i} is ${line.source.status}`);
+  // ITEM FOUND (17 Dec 2026): the packer has the original in hand. Jamie (the CLI, --refuse-if-found) never swaps such a line; the POS Replace (a person) may.
+  if (refuseIfFound && line.itemFound) return refuse(`line ${i}: the packer found the item (Item found) — the original ships; no swap`);
   if (expect && (expect.pid !== line.pid || String(expect.sizeKey ?? "") !== String(line.sizeKey ?? ""))) return refuse("the line changed since it was looked at (someone swapped or rerouted it)");
   const product = await get(`products/${newPid}`);
   if (!product) return refuse(`no product ${newPid}`);
@@ -280,6 +282,7 @@ export async function swapOnlineOrderLine({
     if (ord.status === "packed" || CLOSED_ORDER.has(ord.status)) { why = `the order is ${ord.status}`; return undefined; }
     if (ord.packClaim || ord.pack) { why = "the order is being packed"; return undefined; }
     const cur = linesOf(ord)[i];
+    if (refuseIfFound && cur?.itemFound) { why = "the packer found the item (Item found) — the original ships; no swap"; return undefined; } // found between the read and this write
     if (!cur || `${cur.pid}|${cur.sizeKey ?? ""}|${cur.source?.status ?? ""}|${Number(cur.routeGen) || 0}` !== expectKey) { why = "the line changed meanwhile"; return undefined; }
     // An open customer-agent conversation is closed: the line is settled by this swap.
     const conv = cur.resolution?.conversation;

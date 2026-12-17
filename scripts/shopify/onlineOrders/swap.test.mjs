@@ -827,3 +827,33 @@ describe("Item found: the search for the line is cancelled, once, for that line 
     expect(f.read("stock/marathon-pe/TEE/M/qty")).toBe(1); // nothing moved
   });
 });
+
+describe("Jamie's swap never touches a line the packer found (--refuse-if-found, 17 Dec 2026)", () => {
+  const mk = (found) => fakeDb({
+    products: { OLD: { name: "A", retailPrice: 350, sizes: ["XL"] }, NEW: { name: "B", retailPrice: 350, sizes: ["XL"] } },
+    stock: { "marathon-pe": { NEW: { XL: { qty: 2 } } } },
+    online_orders: { 9100: { status: "picking", orderNumber: 9100, lines: [{ lineId: "l0", pid: "OLD", size: "XL", sizeKey: "XL", qty: 1, title: "A", unitPriceCents: 38000, source: { locationId: "marathon-pe", status: "handed" }, ...(found ? { itemFound: { rid: "if_1", at: NOW, by: { name: "yusuf" } } } : {}) }] } },
+  });
+  it("a found line is refused for Jamie, in words, and nothing is written", async () => {
+    const f = mk(true);
+    const r = await swapOnlineOrderLine({ orderKey: "9100", lineIndex: 0, newPid: "NEW", size: "XL", refuseIfFound: true, db: f.db, now: NOW });
+    expect(r.ok).toBe(false);
+    expect(r.summary).toMatch(/Item found/);
+    expect(f.read("online_orders/9100/lines/0/pid")).toBe("OLD");
+  });
+  it("found between his read and his write: refused inside the transaction", async () => {
+    const f = mk(false);
+    const real = f.db.ref.bind(f.db);
+    let flipped = false;
+    const db = { ...f.db, ref: (p) => { const r = real(p); if (p === "online_orders/9100" && !flipped) { const tx = r.transaction.bind(r); r.transaction = async (fn) => { flipped = true; await real("online_orders/9100/lines/0/itemFound").set({ rid: "if_2", at: NOW }); return tx(fn); }; } return r; } };
+    const r = await swapOnlineOrderLine({ orderKey: "9100", lineIndex: 0, newPid: "NEW", size: "XL", refuseIfFound: true, db, now: NOW });
+    expect(r.ok).toBe(false);
+    expect(f.read("online_orders/9100/lines/0/pid")).toBe("OLD");
+  });
+  it("a person's Replace (no flag) is unchanged, and a line without itemFound swaps for Jamie as before", async () => {
+    const a = await swapOnlineOrderLine({ orderKey: "9100", lineIndex: 0, newPid: "NEW", size: "XL", dry: true, db: mk(true).db, now: NOW });
+    expect(a.summary || "").not.toMatch(/Item found/);
+    const b = await swapOnlineOrderLine({ orderKey: "9100", lineIndex: 0, newPid: "NEW", size: "XL", dry: true, refuseIfFound: true, db: mk(false).db, now: NOW });
+    expect(b.summary || "").not.toMatch(/Item found/);
+  });
+});
