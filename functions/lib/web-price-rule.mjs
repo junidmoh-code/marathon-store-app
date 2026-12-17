@@ -7,6 +7,8 @@
 // Never edit one of these in a copy: change it here.
 
 export const WEB_UPLIFT = "shopify_web_uplift";
+/** Each store has its own uplift node (scripts/shopify/storeConfig.mjs storeNode): an order says which store it came from. */
+export const upliftPathFor = (sourceStore) => (sourceStore === "concrete" ? `${WEB_UPLIFT}_concrete` : WEB_UPLIFT);
 
 /**
  * The uplift in rands, or 0 for anything that is not a sensible one. An uplift

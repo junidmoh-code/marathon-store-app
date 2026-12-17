@@ -24,9 +24,16 @@ async function handle(db, request, { canPack = canPackWebOrders, rule } = {}) {
   let allowed;
   try { allowed = await canPack(db, uid, request.auth.token); } catch { throw new HttpsError("unavailable", "Could not check access. Try again."); }
   if (!allowed) throw new HttpsError("permission-denied", "Website orders are not on this login.");
-  const { websitePriceFor } = rule || (await import("../lib/web-price-rule.mjs"));
+  const { websitePriceFor, upliftPathFor } = rule || (await import("../lib/web-price-rule.mjs"));
+  const get = async (p) => (await db.ref(p).get()).val();
+  const orderKey = request.data?.orderKey == null ? null : String(request.data.orderKey);
+  if (orderKey != null && !/^[A-Za-z0-9_-]{1,120}$/.test(orderKey)) throw new HttpsError("invalid-argument", "Which order?");
   let r;
-  try { r = await websitePriceFor(async (p) => (await db.ref(p).get()).val(), pid); } catch (e) {
+  try {
+    // The order's own store decides which uplift node prices it (a Concrete order carries sourceStore: "concrete").
+    const sourceStore = orderKey ? await get(`online_orders/${orderKey}/sourceStore`) : null;
+    r = await websitePriceFor(get, pid, { uplift: upliftPathFor(sourceStore) });
+  } catch (e) {
     console.error("webPriceFor read failed", pid, e?.message || e);
     throw new HttpsError("unavailable", "The website price could not be read. Try again.");
   }

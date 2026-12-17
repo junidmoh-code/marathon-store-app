@@ -36,3 +36,10 @@ test("no retail price: refused; anonymous and not-a-packer refused; bad pid refu
   await assert.rejects(handle(fakeDb({}), req("p1"), { canPack: async () => false }), (e) => e.code === "permission-denied");
   await assert.rejects(handle(fakeDb({}), req("../x"), { canPack: yes }), (e) => e.code === "invalid-argument");
 });
+
+test("a Concrete order is priced from Concrete's own uplift node; orderKey must be a plain key", async () => {
+  const db = fakeDb({ products: { p5: { retailPrice: 350 } }, shopify_web_uplift: { p5: 30 }, shopify_web_uplift_concrete: {}, online_orders: { o1: { sourceStore: "concrete" }, o2: {} } });
+  assert.equal((await handle(db, { auth: { uid: "u1", token: {} }, data: { pid: "p5", orderKey: "o1" } }, { canPack: yes })).cents, 35000);
+  assert.equal((await handle(db, { auth: { uid: "u1", token: {} }, data: { pid: "p5", orderKey: "o2" } }, { canPack: yes })).cents, 38000);
+  await assert.rejects(handle(db, { auth: { uid: "u1", token: {} }, data: { pid: "p5", orderKey: "../x" } }, { canPack: yes }), (e) => e.code === "invalid-argument");
+});

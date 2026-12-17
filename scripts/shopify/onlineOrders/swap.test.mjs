@@ -741,3 +741,28 @@ describe("swap priced at the website price (17 Dec 2026)", () => {
     expect(r.refused).toMatch(/website price/);
   });
 });
+
+describe("swap price: same product and the order's own store (17 Dec 2026)", () => {
+  it("another size of the SAME product stays free: priced at what was paid, not today's website price", async () => {
+    const f = fakeDb({
+      products: { NEW: { name: "Lacoste", retailPrice: 350, sizes: ["L", "XL"] } },
+      stock: { "marathon-pe": { NEW: { L: { qty: 2 } } } },
+      shopify_web_uplift: { NEW: 60 }, // the website price has risen since: R410
+      online_orders: { 9200: { status: "picking", orderNumber: 9200, lines: [{ lineId: "l0", pid: "NEW", size: "XL", sizeKey: "XL", qty: 1, title: "Lacoste", unitPriceCents: 38000, source: { locationId: "marathon-pe", status: "display" } }] } },
+    });
+    const r = await swapOnlineOrderLine({ orderKey: "9200", lineIndex: 0, newPid: "NEW", size: "L", dry: true, db: f.db, now: NOW });
+    expect(r.ok).toBe(true);
+    expect(r.plan.price.newCents).toBe(38000);
+    expect(r.creditCents).toBe(0);
+  });
+  it("a Concrete order is priced from Concrete's own uplift node", async () => {
+    const f = fakeDb({
+      products: { NEW: { name: "Lacoste", retailPrice: 350, sizes: ["XL"] }, OLD: { name: "Old", retailPrice: 350, sizes: ["XL"] } },
+      stock: { "marathon-pe": { NEW: { XL: { qty: 2 } } } },
+      shopify_web_uplift: { NEW: 30 }, shopify_web_uplift_concrete: {},
+      online_orders: { 9201: { status: "picking", sourceStore: "concrete", orderNumber: 9201, lines: [{ lineId: "l0", pid: "OLD", size: "XL", sizeKey: "XL", qty: 1, title: "Old", unitPriceCents: 35000, source: { locationId: "marathon-pe", status: "display" } }] } },
+    });
+    const r = await swapOnlineOrderLine({ orderKey: "9201", lineIndex: 0, newPid: "NEW", size: "XL", dry: true, db: f.db, now: NOW });
+    expect(r.plan.price.newCents).toBe(35000); // Concrete adds nothing: Marathon's R30 is not used
+  });
+});

@@ -56,8 +56,7 @@ import { routeLine, availableAt, ROUTED_LOCATIONS, STRIP_SHOPS } from "../shopif
 import { readHoldsCell } from "../shopify/onlineOrders/holdsCell.mjs";
 import { placeName, linesOf, holdRowsFor, displayKey } from "../shopify/onlineOrders/orderModel.mjs";
 import { withdrawRequest, ESCALATIONS_PATH } from "../shopify/onlineOrders/escalate.mjs";
-import { websitePriceFor } from "../../functions/lib/web-price-rule.mjs";
-import { WEB_UPLIFT_PATH } from "../shopify/priceSync.mjs";
+import { websitePriceFor, upliftPathFor } from "../../functions/lib/web-price-rule.mjs";
 import { paidCents, rands, lineLedger, swapResolution } from "../online/agent/core.mjs";
 import { ONLINE_ORDERS_PATH, ONLINE_RESERVATIONS_PATH, PACKING_STORE, LINE_STATUS, ONLINE_RETURN_KIND } from "../../src/utils/onlineOrders.js";
 import { stockSizeKey } from "../../src/utils/sizeKey.js";
@@ -210,10 +209,13 @@ export async function swapOnlineOrderLine({
   // THE WEBSITE PRICE (Junid, 17 Dec 2026): the customer paid the website price, so the replacement is priced at what a website
   // customer would pay for it today (functions/lib/web-price-rule.mjs — the rule that publishes), never its store price. A price
   // that cannot be read stops the swap: it is never worked out at the store price instead.
+  // The order's OWN store decides which uplift node prices it (Concrete has its own), not the process that applies the swap.
   let web;
-  try { web = await websitePriceFor(get, newPid, { uplift: WEB_UPLIFT_PATH, product }); } catch (e) { return refuse(`the website price of ${product.name} could not be read (${String(e?.message || e)}): try again in a minute`); }
+  try { web = await websitePriceFor(get, newPid, { uplift: upliftPathFor(order.sourceStore), product }); } catch (e) { return refuse(`the website price of ${product.name} could not be read (${String(e?.message || e)}): try again in a minute`); }
   if (!web) return refuse(`${product.name} has no retail price`);
-  const priceCents = web.cents;
+  // A same-product swap (another size of what they ordered) stays free: priced at what they paid, whatever the website price is today.
+  const sameProduct = line.pid === newPid || (line.originalPid && line.originalPid === newPid);
+  const priceCents = sameProduct && paidCents(line) > 0 ? Math.round(paidCents(line) / Math.max(1, Number(line.qty) || 1)) : web.cents;
   const ledger = lineLedger(line, { priceCents, now });
   // MONEY NEVER BLOCKS PACKING (Junid, 15 Nov 2026). A payment being made this very minute only DELAYS the swap (the POS
   // request stays pending and is tried again next tick). An unsettled credit/refund task (manual for Junid, a lost answer,
