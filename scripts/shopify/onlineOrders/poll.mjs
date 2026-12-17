@@ -71,6 +71,7 @@ import { refundStops, refundedAway, requestStop, workStops } from "../../shippin
 import { costAlertMail, costAlertThreshold } from "../../shipping/costAlert.mjs";
 import { applySwapRequests, mailLineMoneyChanges } from "./swapRequests.mjs";
 import { applyOrderNowRequests, clearAttentionIfSettled } from "./orderNowRequests.mjs";
+import { applyItemFoundCleanups, pendingFoundLines } from "./itemFoundCleanup.mjs";
 import { applyWaitingReroutes } from "./waitingReroute.mjs";
 import { applyAgentRepicks } from "./agentRepick.mjs";
 import { CELL_HOLDS_PATH, cellHeld, cellQty, holdRow, readPickableRules } from "../pickableStock.mjs";
@@ -234,6 +235,11 @@ export async function runOrdersPoll(deps) {
           await keepReturnOnly(ctx, id, order);
           ctx.summary.kept++;
           continue;
+        }
+        // "Item found" (itemFoundCleanup.mjs): the packer has the item; the search its unavailable mark started is cancelled for
+        // that line only, before anything below routes or escalates the order again.
+        if (pendingFoundLines(order).length && await applyItemFoundCleanups(ctx, id, order)) {
+          order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
         }
         // The POS "Replace" (swapRequests.mjs) first: the rest of the pass
         // then raises the new line's hub order / strip entry and its hold.

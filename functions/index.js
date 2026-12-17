@@ -7413,6 +7413,11 @@ exports.syncStaffClaim = require("./security/staffClaim.js").syncStaffClaim;
   exports.customerOrderHoldSweep = customerOrderHolds.customerOrderHoldSweep;
 }
 
+// ─── "ITEM FOUND" ON THE PACKING LIST (Junid, 17 Dec 2026 — S90-PACKFIX) ─────────────────────────────────────
+// One atomic claim per line, the stock put back at most once. functions/onlineItemFound/index.cjs; the Mac mini cancels the search
+// (scripts/shopify/onlineOrders/itemFoundCleanup.mjs). Deploy scoped:  firebase deploy --only functions:onlineItemFound
+exports.onlineItemFound = require("./onlineItemFound/index.cjs").onlineItemFound;
+
 // ─── WEBSITE PRICE OF A PRODUCT FOR THE POS REPLACE SCREEN (Junid, 17 Dec 2026 — S90-PACKFIX) ───
 // functions/webPriceFor/index.cjs; the rule is functions/lib/web-price-rule.mjs (shared with the Shopify price push).
 // Deploy scoped:  firebase deploy --only functions:webPriceFor

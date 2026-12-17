@@ -766,3 +766,52 @@ describe("swap price: same product and the order's own store (17 Dec 2026)", () 
     expect(r.plan.price.newCents).toBe(35000); // Concrete adds nothing: Marathon's R30 is not used
   });
 });
+
+// ── 17 Dec 2026 (S90-PACKFIX): "Item found" — the Mac mini cancels the search its mark started, for that line only ──────────
+import { createRequire } from "node:module";
+const requireCjs = createRequire(import.meta.url);
+describe("Item found: the search for the line is cancelled, once, for that line only", () => {
+  const found = requireCjs("../../../functions/lib/online-item-found.cjs");
+  async function claim(f, i) {
+    const o = order(f);
+    const l = o.lines[i];
+    const rid = found.foundId("9001", i, l);
+    const next = found.foundOrder({ ...o, lines: o.lines }, i, { rid, now: NOW, by: { uid: "u-yusuf", name: "yusuf" }, plan: { loc: l.source.locationId, restore: null, why: "none" } });
+    await f.db.ref("online_orders/9001").set(next);
+  }
+  it("the old hub order still incoming goes; the other line's pick is untouched; a second tick does nothing more", async () => {
+    const { f, h } = await ingested();
+    expect(f.read(`orders/${C(0)}`)).toMatchObject({ status: "incoming", channel: "online" });
+    await claim(f, 0);
+    expect(line(f, 0).source.status).toBe("handed");
+    await h.tick();
+    expect(f.read(`orders/${C(0)}`)).toBeNull(); // cancelled from the hub's queue
+    expect(line(f, 0).itemFound.cleanup).toMatchObject({ state: "done" });
+    expect(line(f, 0).itemFound.cleanup.notes.join(" ")).toMatch(/hub order .* cancelled/);
+    expect(line(f, 0).resolution.log[`item_found_${line(f, 0).itemFound.rid}`]).toMatchObject({ action: "item_found" });
+    // The other line is still waiting on its strip entry: not touched.
+    expect(f.read("displayChecks_active/marathon-pe/online__9001__1")).toMatchObject({ status: "open" });
+    expect(line(f, 1).source.status).toBe("display");
+    // The handed line stays handed, never routed again.
+    expect(line(f, 0).source).toMatchObject({ status: "handed", foundVia: "item_found" });
+    const doneAt = line(f, 0).itemFound.cleanup.at;
+    await h.tick();
+    expect(line(f, 0).itemFound.cleanup.at).toBe(doneAt);
+    expect(line(f, 0).source.status).toBe("handed");
+  });
+  it("a hub order the hub already sent is LEFT (its movement is never undone) and listed", async () => {
+    const { f, h } = await ingested();
+    await f.db.ref(`orders/${C(0)}/status`).set("ready");
+    await claim(f, 0);
+    await h.tick();
+    expect(f.read(`orders/${C(0)}`)).toMatchObject({ status: "ready" });
+    expect(line(f, 0).itemFound.cleanup.notes.join(" ")).toMatch(/left as it is \(ready/);
+  });
+  it("a strip entry still open is closed 'cancelled'; one already handed over is left", async () => {
+    const { f, h } = await ingested();
+    await claim(f, 1);
+    await h.tick();
+    expect(f.read("displayChecks_active/marathon-pe/online__9001__1")).toMatchObject({ status: "completed", result: "cancelled" });
+    expect(f.read("stock/marathon-pe/TEE/M/qty")).toBe(1); // nothing moved
+  });
+});
