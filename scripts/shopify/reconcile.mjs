@@ -101,7 +101,13 @@ import { indexProductLive as indexProductLiveRaw, unindexProduct as unindexProdu
 // a product off on Concrete would otherwise un-list it from Marathon's search.
 const indexProductLive = (...a) => (IS_MARATHON ? indexProductLiveRaw(...a) : Promise.resolve("skipped — Concrete store"));
 // The product's label number on a copy of each NEW website photo (Junid, 17 Dec 2026). Marathon's own shop only.
-const photoSourceFor = (pid) => (IS_MARATHON ? (url) => websitePhotoSource({ db, pid, url, log: (l) => console.log(l) }) : null);
+// One time limit for all of a product's photos (PRODUCT_BUDGET_MS): after it the rest go clean, so a run is never held.
+const PHOTO_NUMBER_BUDGET_MS = 60_000;
+const photoSourceFor = (pid) => {
+  if (!IS_MARATHON) return null;
+  const until = Date.now() + PHOTO_NUMBER_BUDGET_MS;
+  return (url) => websitePhotoSource({ db, pid, url, until, log: (l) => console.log(l) });
+};
 const unindexProduct = (...a) => (IS_MARATHON ? unindexProductRaw(...a) : Promise.resolve(null));
 const sweepSearchIndex = (...a) => (IS_MARATHON ? sweepSearchIndexRaw(...a) : Promise.resolve({ skipped: false, capped: false, missing: 0, orphans: 0 }));
 // The continuous inventory push. reconcile.mjs writes a product's quantity to
@@ -1243,7 +1249,9 @@ for (const [done, { pid, want }] of capped.entries()) {
           ? await metaReadyFirstPhoto({ db, nowMs: await serverNowMs(db), pid, firstUrl: mediaPlan[0]?.originalSource, log: (l) => console.log(l) })
           : null;
         const sent = metaFirst ? [{ ...mediaPlan[0], originalSource: metaFirst }, ...mediaPlan.slice(1)] : [...mediaPlan];
-        const numbered = photoSourceFor(pid); // a copy with the product's number; the fingerprint stays the reviewed set's
+        // A copy with the product's number, on a FIRST attach only: a set re-attached after a change holds photos that
+        // were on the shop already, and those stay as they were (Junid). The fingerprint stays the reviewed set's.
+        const numbered = mediaCount === 0 ? photoSourceFor(pid) : null;
         if (numbered) for (let k = 0; k < sent.length; k++) sent[k] = { ...sent[k], originalSource: await numbered(sent[k].originalSource) };
         const { count } = await attachMedia(graphql, gid, sent);
         // The count rides beside the fingerprint so the media-list path can

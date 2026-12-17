@@ -179,6 +179,10 @@ describe("the website copy", () => {
     expect(await websitePhotoSource({ db, pid: "a", url, deps })).toBe(one);
     expect(n()).toBe(1);
   });
+  it("goes on clean once the product's time for numbers is used up", async () => {
+    const s = await setup();
+    expect(await websitePhotoSource({ db: s.db, pid: "a", url, until: Date.now() - 1, deps: s.deps })).toBe(url); expect(s.n()).toBe(0);
+  });
   it("falls back to the photo itself: switch off, not our photo, download or product trouble", async () => {
     const off = await setup({ config: { photoNumber: { website: false } }, products: { a: product("A", "00041487") } });
     expect(await websitePhotoSource({ db: off.db, pid: "a", url, deps: off.deps })).toBe(url); expect(off.n()).toBe(0);

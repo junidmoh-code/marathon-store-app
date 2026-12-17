@@ -156,9 +156,11 @@ export default function MoveExcess({ products = [], actorRole }) {
     hub: cards.reduce((t, c) => t + hubSum(c), 0),
     central: cards.reduce((t, c) => t + centralSum(c), 0),
   }), [cards]);
-  const shown = (locFilter === "all" ? cards : cards.filter((c) => c.loc === locFilter))
+  const shownRaw = (locFilter === "all" ? cards : cards.filter((c) => c.loc === locFilter))
     .filter((c) => (destView === "hub" ? !bufferHub(c.loc) && hubSum(c) > 0 : centralSum(c) > 0))
     .filter((c) => !search.trim() || c.name.toLowerCase().includes(search.trim().toLowerCase()) || numberRank(byId.get(c.pid), search) > 0);
+  // The number on a posted photo: its product first.
+  const shown = [...shownRaw.filter((c) => numberRank(byId.get(c.pid), search) > 0), ...shownRaw.filter((c) => !(numberRank(byId.get(c.pid), search) > 0))];
   const locCount = (loc) => cards.filter((c) => c.loc === loc &&
     (destView === "hub" ? !bufferHub(c.loc) && hubSum(c) > 0 : centralSum(c) > 0)).length;
   // Shelf-order grouping: one category section at a time.

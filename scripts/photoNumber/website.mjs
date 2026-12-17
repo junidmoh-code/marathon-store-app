@@ -18,7 +18,7 @@ export const copyPath = (pid, url) => `photo_number/${pid}/${createHash("sha1").
 const publicUrl = (path, token) => `${PREFIX}${encodeURIComponent(path)}?alt=media&token=${token}`;
 
 /** → the URL to hand Shopify for this photo: the stamped copy's, or `url` itself. */
-export async function websitePhotoSource({ db, pid, url, log = () => {}, deps = {} }) {
+export async function websitePhotoSource({ db, pid, url, until = Infinity, log = () => {}, deps = {} }) {
   const d = { fetch, stampForPost, ...deps };
   let t;
   const work = async () => {
@@ -41,7 +41,9 @@ export async function websitePhotoSource({ db, pid, url, log = () => {}, deps = 
     return publicUrl(path, token);
   };
   try {
-    return await Promise.race([work(), new Promise((_, no) => { t = setTimeout(() => no(new Error("took too long")), TOTAL_MS); })]);
+    const ms = Math.min(TOTAL_MS, until - Date.now());
+    if (!(ms > 0)) { log(`  photo number: ${pid} — the product's time for numbers is used up, this photo goes on clean`); return url; }
+    return await Promise.race([work(), new Promise((_, no) => { t = setTimeout(() => no(new Error("took too long")), ms); })]);
   } catch (e) {
     log(`  photo number: ${pid} goes on the website WITHOUT it (${String(e?.message || e).slice(0, 140)})`);
     return url;
