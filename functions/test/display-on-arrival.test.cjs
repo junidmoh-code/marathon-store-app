@@ -251,3 +251,93 @@ test("inside one side (Hub 1 -> Hub 2) and from Central: behave as before", asyn
   assert.equal(await crossesSides(db, { from: "central", to: "hub3" }, "hub3", REG), false);
   assert.equal(await crossesSides(db, { from: "hub2", to: "hub3" }, "hub3", REG), true);
 });
+
+// S87 (Junid, 16 Dec 2026): new stock reached Hub 3 and no display was asked for.
+const DOA = require("../displayOnArrival/displayOnArrival.js");
+const YDAY = NOW - 24 * 3600 * 1000;
+const iso = (ms) => new Date(ms).toISOString();
+const openReq = (id, extra = {}) => ({ ...divisionOrder({ orderId: id, division: CONCRETE, hub: "hub3", product: { ...SHOE, id: "p1" }, nowIso: iso(YDAY), movementId: "mvOld" }), ...extra });
+const CUSTOMER = { id: "001", createdAt: iso(NOW - 1000), status: "incoming", productId: "other", destShop: "trophy" };
+
+test("S87: the Source tab's uncounted send into Hub 3 is an arrival", async () => {
+  const db = fakeDb(seed());
+  const r = await handleArrival(db, "mvu", { ...ARRIVAL, type: "received", from: null, to: "hub3", reason: "source_uncounted_send" }, { registry: REG, nowMs: NOW });
+  assert.equal(r.raised, true);
+  assert.equal(orders(db)[0].displayRefillHub, "hub3");
+  const shop = fakeDb(seed());
+  assert.ok((await handleArrival(shop, "mvu", { ...ARRIVAL, type: "received", from: null, to: "concrete", reason: "source_uncounted_send" }, { registry: REG, nowMs: NOW })).skip);
+});
+
+test("S87: the reason string is the one the Source tab writes", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/components/stock/RefillQueue.jsx"), "utf8");
+  assert.match(src, /const SOURCE_UNCOUNTED_REASON = "source_uncounted_send";/);
+});
+
+test("S87: a request overwritten by the next day's customer order is asked again, once, and the customer's order is untouched", async () => {
+  const before = openReq("001");
+  const db = fakeDb(seed({ orderCounter: { day: saDayKey(NOW), counter: 1 }, orders: { "001": CUSTOMER } }));
+  const r = await DOA.reraiseWiped(db, "001", before, CUSTOMER, { registry: REG, nowMs: NOW });
+  assert.equal(r.raised, true);
+  assert.equal(r.orderId, "002");
+  const o = db.root.orders["002"];
+  assert.equal(o.productId, "p1");
+  assert.equal(o.displayDivision, CONCRETE);
+  assert.equal(o.displayRefillHub, "hub3");
+  assert.equal(o.destShop, null);
+  assert.equal(o.createdAt, iso(NOW), "today's record, so today's numbers cannot take it");
+  assert.equal(o.displayRefillScheduledAt, before.displayRefillScheduledAt, "the first time of asking is kept");
+  assert.deepEqual(db.root.orders["001"], CUSTOMER);
+  const again = await DOA.reraiseWiped(db, "001", before, CUSTOMER, { registry: REG, nowMs: NOW + 10 * 60_000 });
+  assert.ok(again.skip, "a retried event asks for nothing more");
+  assert.equal(orders(db).length, 2);
+});
+
+test("S87: sent, depleted, cancelled, deleted, or simply updated requests never come back", async () => {
+  const b = openReq("001");
+  for (const [name, before, after] of [
+    ["sent", { ...b, displayRefillStatus: "refilled" }, CUSTOMER],
+    ["depleted", { ...b, displayRefillStatus: "stockDepleted" }, CUSTOMER],
+    ["cancelled", { ...b, cancelled: true }, CUSTOMER],
+    ["deleted", b, null],
+    ["being sent", b, { ...b, displayRefillStatus: "refilled" }],
+    ["a customer's own order", { ...CUSTOMER, createdAt: iso(YDAY) }, CUSTOMER],
+  ]) {
+    const db = fakeDb(seed());
+    assert.equal((await DOA.reraiseWiped(db, "001", before, after, { registry: REG, nowMs: NOW })).skip, "not_wiped", name);
+    assert.equal(orders(db).length, 0, name);
+  }
+});
+
+test("S87: a wiped request is not asked again when a display now stands, or another request is open", async () => {
+  const b = openReq("001");
+  let db = fakeDb(seed({ settings: { displayRows: { concrete: { p1: { r1: { status: "open", sizeKey: "8" } } } } } }));
+  assert.equal((await DOA.reraiseWiped(db, "001", b, CUSTOMER, { registry: REG, nowMs: NOW })).skip, "display_standing");
+  db = fakeDb(seed({ orders: { "050": openReq("050") }, display_requests_open: { division_1: { p1: { "050": true } } } }));
+  assert.equal((await DOA.reraiseWiped(db, "001", b, CUSTOMER, { registry: REG, nowMs: NOW })).skip, "request_open");
+});
+
+test("S87: a new request never takes a number that still holds an open display request", async () => {
+  const held = Object.fromEntries(["001", "002", "003", "004", "005", "006", "007"].map((id) => [id, openReq(id, { productId: `x${id}` })]));
+  const db = fakeDb(seed({ orders: held }));
+  const r = await handleArrival(db, "mvn", { ...ARRIVAL, to: "hub3" }, { registry: REG, nowMs: NOW });
+  assert.equal(r.orderId, "008");
+  for (const id of Object.keys(held)) assert.deepEqual(db.root.orders[id], JSON.parse(JSON.stringify(held[id])));
+});
+
+test("S87: a lock with no order behind it is tried again; one with an order is settled; a failed re-check frees the lock", async () => {
+  const lock = S.requestLockPath("division_1", "p1");
+  const m = { ...ARRIVAL, to: "hub3" };
+  let db = fakeDb(seed());
+  await db.ref(lock).set({ claimAt: NOW - 1000, by: "x", orderId: null });
+  const busy = await handleArrival(db, "mvp", m, { registry: REG, nowMs: NOW });
+  assert.equal(busy.skip, "lock_held");
+  assert.throws(() => DOA.retryIfPending(busy));
+  await db.ref(lock).set({ claimAt: NOW - 1000, by: "x", orderId: "009" });
+  assert.equal(DOA.retryIfPending(await handleArrival(db, "mvp", m, { registry: REG, nowMs: NOW })).skip, "lock_held");
+  // A read that fails after the claim.
+  db = fakeDb(seed());
+  const real = db.ref.bind(db); let reads = 0;
+  db.ref = (p) => { const r = real(p); if (p === "display_requests_open/division_1/p1") { const once = r.once; r.once = async () => { if (++reads === 2) throw new Error("network"); return once(); }; } return r; };
+  await assert.rejects(handleArrival(db, "mvq", m, { registry: REG, nowMs: NOW }), /network/);
+  assert.equal((await handleArrival(db, "mvq", m, { registry: REG, nowMs: NOW + 1000 })).raised, true, "the retry raises it");
+});
