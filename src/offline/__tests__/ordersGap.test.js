@@ -211,7 +211,7 @@ test("a flush that finds a covered row lets it go after the delay, and publishes
 
 // S89 (17 Dec 2026): a phone far behind shows the top of the list right first.
 describe("newest first", () => {
-  it("the newest orders in the gap are read before the older ones", async () => {
+  test("the newest orders in the gap are read before the older ones", async () => {
     let onRec; const asked = []; const timers = [];
     const gap = createOrdersGap({
       subscribeChanges: (_a, cb) => { onRec = cb; return () => {}; },
