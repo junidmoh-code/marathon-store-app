@@ -132,5 +132,6 @@ describe("S100 stability and typing", () => {
   it("a thousands comma is dropped while typing, so 1,200 means 1200", () => {
     expect(setPriceBox(emptyFilter(), "from", "1,200").price.from).toBe("1200");
     expect(priceBounds(setPriceBox(emptyFilter(), "from", "1,200").price).min).toBe(1200);
+    expect(setPriceBox(emptyFilter(), "from", "449,99").price.from).toBe("449.99");
   });
 });

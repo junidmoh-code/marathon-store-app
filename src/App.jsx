@@ -11683,7 +11683,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // list (it would send the scroll back to page one): keep the last one if the
   // same products came back in the same order.
   const filterStableRef = useRef(null);
-  const filterShown = (filterStableRef.current && sameFilterResult(filterStableRef.current, filterResult))
+  const filterShown = (filterOn && filterStableRef.current && sameFilterResult(filterStableRef.current, filterResult))
     ? filterStableRef.current : filterResult;
   filterStableRef.current = filterShown;
   const filtered = filterShown.list;

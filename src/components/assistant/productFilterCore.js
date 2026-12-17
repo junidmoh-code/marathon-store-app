@@ -68,7 +68,9 @@ const toggle = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [.
 export const toggleBrand = (f, b) => ({ ...f, brands: toggle(f.brands, b) });
 export const toggleSize = (f, s) => ({ ...f, sizes: toggle(f.sizes, s) });
 export const setRange = (f, id) => ({ ...f, price: f.price.range === id ? { from: "", to: "", range: null } : { from: "", to: "", range: id } });
-export const setPriceBox = (f, which, value) => ({ ...f, price: { ...f.price, range: null, [which]: String(value ?? "").replace(/[^\d.]/g, "").slice(0, 7) } });
+// A comma before one or two final digits is a decimal ("449,99"); any other comma is a thousands mark ("1,200").
+const cleanPrice = (v) => String(v ?? "").replace(/,(\d{1,2})$/, ".$1").replace(/[^\d.]/g, "").slice(0, 8);
+export const setPriceBox = (f, which, value) => ({ ...f, price: { ...f.price, range: null, [which]: cleanPrice(value) } });
 export const clearPrice = (f) => ({ ...f, price: { from: "", to: "", range: null } });
 
 /** Brands with products in `list`, most common first. Products with no brand are not options. */
