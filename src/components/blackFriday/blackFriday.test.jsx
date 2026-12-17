@@ -924,4 +924,9 @@ describe("posted by a sale, with no approval standing (Junid, 17 Dec 2026)", () 
     expect(a.approve).toBe(true);
     expect(rowActions({ ...r0, tab: "posted" })).toMatchObject({ approve: false, repost: true, backToReview: true });
   });
+  it("a tap anywhere keeps Posted newest first", () => {
+    const p = (pid, postedLast, qty) => ({ pid, name: pid, qty, big: qty >= 30, tab: "posted", postedLast });
+    const d = { newArrivals: [], review: [{ pid: "r", name: "r", qty: 5, tab: "review" }], approved: [], posted: [p("new", 900, 1), p("old", 100, 99)] };
+    expect(applyRow(d, "r", { pid: "r", name: "r", qty: 5, tab: "approved" }).posted.map((x) => x.pid)).toEqual(["new", "old"]);
+  });
 });

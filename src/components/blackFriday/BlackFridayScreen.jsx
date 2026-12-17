@@ -625,6 +625,8 @@ export function addPages(d, res) {
   const ended = (res.pages || []).length < (Number(res.n) || 1);
   return { ...d, [tab]: [...rowsOf(d, tab), ...add], pages: { ...d.pages, [tab]: res.from + (res.pages || []).length }, ends: { ...(d.ends || {}), ...(ended ? { [tab]: true } : {}) } };
 }
+/** When a product last went out to the groups (the Posted tab's order, newest first). Pure. */
+const outAt = (r) => Math.max(Number(r.postedLast) || 0, Number(r.sendingAt) || 0);
 /** The count a row adds to: its tab's and its block's ("big", "mid", "apprNoPrice", "apprNa", "apprNormal", "postNoPrice", …). Pure. */
 export function countKeys(r) {
   if (!r || !TABS3.includes(r.tab)) return [];
@@ -657,7 +659,7 @@ export function applyRow(d, pid, row, rejected, { always = false } = {}) {
   if (!rejected && row) (row.tab === "approved" ? approved : row.tab === "posted" ? posted : row.tab === "newArrivals" ? newArrivals : review).push(row);
   const order = (l) => l.sort((x, y) => (Number(y.big) - Number(x.big)) || (y.qty - x.qty) || String(x.name).localeCompare(String(y.name)));
   newArrivals.sort((x, y) => (y.sortAt || y.uploadedAt || 0) - (x.sortAt || x.uploadedAt || 0));
-  return { ...d, newArrivals, review: order(review), approved: order(approved), posted: order(posted), ...(d.counts && old ? { counts: moveCounts(d.counts, old, rejected ? null : row) } : {}) };
+  return { ...d, newArrivals, review: order(review), approved: order(approved), posted: [...posted].sort((a, b) => outAt(b) - outAt(a)), ...(d.counts && old ? { counts: moveCounts(d.counts, old, rejected ? null : row) } : {}) };
 }
 const PATCH_SKEW_MS = 2000;
 /**
