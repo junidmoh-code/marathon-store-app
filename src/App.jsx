@@ -212,7 +212,8 @@ import { tvBoardOrders, tvDivisionForSection } from "./utils/tvBoardOrders";
 import { listenerRetryDelay, subscribeRangesWithRetry } from "./utils/listenerRetry";
 import { feedAnswered, REFUSED_SHOW_MS } from "./components/tv/boardHealth";
 import { currentNetwork } from "./utils/networkStore";
-import { wallAllows, storesOf, backStockHubsOf, sectionOf as registrySectionOf } from "./utils/networkRegistry";
+import { wallAllows, storesOf, backStockHubsOf, sectionOf as registrySectionOf, listLocations as registryListLocations } from "./utils/networkRegistry";
+import { divisionSendShop } from "./components/stock/displayDivisions";
 import { useMySections } from "./utils/useMySections";
 import {
   fallbackHub, hubOfRecord, placementHub, servingHubFor, usesSection2Hubs, stockHubIds, crHubIds, hubLabel as registryHubLabel,
@@ -14692,7 +14693,14 @@ function WarehouseView({ products = [], onExit }) {
     //
     // Both still write the display SLOT exactly as they always did, so the
     // count and the marker are unaffected for them.
-    const rowStore = displaySlotStoreFor(order);
+    // S94: a DIVISION send (a request that names a division and no shop) is registered in the same
+    // write as the send, stored under the division's shop that already has a record for the shoe,
+    // else its first shop. Picked size only: no size, no row.
+    const divisionSendN = !displaySlotStoreFor(order) && isDivisionDisplayRequest(order)
+      && productIsFootwear(resolveProductById(order.productId)) ? order.displayDivision : null;
+    const rowStore = displaySlotStoreFor(order)
+      || (divisionSendN !== null && refillSize
+        ? divisionSendShop(whNet, displayRows, divisionSendN, order.productId) : null);
     // `selectedHub` is last in the chain and it matters: the first three fields
     // can be absent on an older order, or hold a SHOP id rather than a hub, and
     // when they did, a genuine footwear display refill fell through the gate
@@ -14738,6 +14746,7 @@ function WarehouseView({ products = [], onExit }) {
         size: String(refillSize),
         bookedHub: rowHub,
         orderId: order.id,
+        divisionSend: divisionSendN,
         // The order's OWN instant for the "requested" timeline entry — the
         // request happened when the customer asked, not when the pair went out.
         // Stamping the send instant made every timeline read "requested and
@@ -14760,6 +14769,15 @@ function WarehouseView({ products = [], onExit }) {
         return;
       }
       if (res.warning) console.warn(res.warning);
+      // S70 marker kept for a division send: it stops counting once the slot above is live, and it
+      // is the fallback if the slot write did not land.
+      if (divisionSendN !== null) {
+        recordDivisionSend({
+          division: order.displayDivision, productId: order.productId,
+          productName: order.productName || "", size: String(refillSize),
+          bookedHub: rowHub, orderId: order.id, at: now,
+        }).catch(() => {});
+      }
     } else {
       // Stock Depleted, an undo, clothing, Pine, and a footwear refill with no
       // size to record: the write this has always been. (Product-level
@@ -14865,7 +14883,13 @@ function WarehouseView({ products = [], onExit }) {
     // taken back, and the Duplicate tab would show it as a second pair the next
     // time a real one goes out. Found by the row's own requestOrderId; a row
     // opened by a wall walk has none and is untouched.
-    const openForOrder = openRowsFor(displayRows, displaySlotStoreFor(order), order.productId)
+    // S94: a division send stored its row under one shop of the division, so look at both.
+    const undoRowStores = displaySlotStoreFor(order)
+      ? [displaySlotStoreFor(order)]
+      : (isDivisionDisplayRequest(order)
+        ? registryListLocations(whNet, { type: "store", section: order.displayDivision }).map((l) => l.id) : []);
+    const openForOrder = undoRowStores
+      .flatMap((st) => openRowsFor(displayRows, st, order.productId))
       .filter((r) => r.requestOrderId === order.id);
     let closedSoFar = 0;
     for (const row of openForOrder) {

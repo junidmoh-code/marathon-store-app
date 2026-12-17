@@ -157,3 +157,17 @@ test("a row registered AFTER the sale is never closed as sold", async () => {
   assert.equal(db.root.settings.displayRows.trophy.p1.r1.status, "open");
   assert.equal(db.root.settings.displaySlots.trophy.p1.sizeKey, "8");
 });
+
+// S94-DISPLAYSEND: a division send is stored under ONE shop of the division; a sale at the OTHER shop closes it.
+test("S94: partner sold at Trophy closes the division-send row stored under Marathon PE", async () => {
+  const DROW = { ...ROW, divisionSend: 2, openedAt: "2026-12-01T08:00:00.000Z" };
+  const db = fakeDb(seed(SOLD, { settings: { displayRows: { "marathon-pe": { p1: { sv1: DROW } } }, displaySlots: { "marathon-pe": { p1: SLOT } } } }));
+  const r = await run(db, SOLD);
+  assert.equal(r.raised, true);
+  assert.equal(db.root.settings.displayRows["marathon-pe"].p1.sv1.status, "closed");
+});
+test("S94: a wall-walk row at the OTHER shop (no divisionSend) is not closed by a sale at this shop", async () => {
+  const db = fakeDb(seed(SOLD, { settings: { displayRows: { "marathon-pe": { p1: { w1: ROW } } }, displaySlots: {} } }));
+  await run(db, SOLD);
+  assert.equal(db.root.settings.displayRows["marathon-pe"].p1.w1.status, "open");
+});

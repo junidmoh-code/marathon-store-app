@@ -520,7 +520,7 @@ export const evId = (what, stamp) => `${what}_${String(stamp).replace(/[.#$/[\]\
  */
 export function sendPlan({ rows, store, productId, productName = "", size, bookedHub,
                           rowId, at, by = null, orderId = null, requestedAt = null,
-                          orderPatch = null, via = "send" }) {
+                          orderPatch = null, via = "send", divisionSend = null }) {
   const raw = String(size ?? "").trim();
   const sizeKey = stockSizeKey(raw);
   if (!store || !productId) return { ok: false, message: "Store and product are required." };
@@ -566,6 +566,9 @@ export function sendPlan({ rows, store, productId, productName = "", size, booke
     status: "open",
     openedAt: at, openedBy: by, openedVia: via,
     requestOrderId: orderId || null,
+    // S94: a division send names no shop, so the record is stored under ONE shop of the division.
+    // This marks it, so a sale at the OTHER shop of the division still closes it.
+    ...(divisionSend !== null && divisionSend !== undefined ? { divisionSend } : {}),
     closedAt: null, closedBy: null, closedReason: null, closedVia: null, closedRef: null,
     events,
   };

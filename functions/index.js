@@ -7370,6 +7370,11 @@ exports.specialRevertOnReceipt = require("./specialRevert/specialRevert.js").spe
   exports.displayReplacementOnSale = require("./displayOnArrival/displayOnSale.js").displayReplacementOnSale;
 }
 
+// S94-DISPLAYSEND (Junid, 17 Dec 2026): a display sent to a DIVISION registers itself at the picked size.
+// The new app does it in the send's own write; this covers phones still on the old version.
+//   firebase deploy --only functions:displayRegisterOnSend
+exports.displayRegisterOnSend = require("./displayRows/displayRegisterOnSend.js").displayRegisterOnSend;
+
 // ── ALTERNATIVES: automatic enrichment + per-product profile (2026-10-09) ────
 // See alternativesProfile.js. Deploy by name:
 //   firebase deploy --only functions:alternativesProfile,functions:alternativesProfileFromAttributes,functions:alternativesEnrichSweep
