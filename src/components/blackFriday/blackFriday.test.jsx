@@ -547,8 +547,7 @@ describe("Black Friday card: New Arrivals tab, Approved split, Repost (Junid, 20
     expect(byId(r, "tab-posted").props["aria-pressed"]).toBe(true);
     expect(has(r, "row-e")).toBe(false);
     expect(has(r, "row-f")).toBe(false);
-    expect(text(byId(r, "block-post-na"))).toContain("New Arrivals (1)");
-    expect(text(byId(r, "block-post-normal"))).toContain("Normal (3)");
+    expect(text(byId(r, "block-posted"))).toContain("Posted, newest first (4)"); // one list (Junid, 17 Dec 2026)
     expect(text(byId(r, "posted-d"))).toMatch(/^Posted 2× · last 18 Nov/);
     expect(text(byId(r, "sending-x"))).toBe("Being sent to the groups");
     // A Repost being sent keeps its history line beside the in-flight label (CodeRabbit #1044).
@@ -914,5 +913,20 @@ describe("Black Friday card: per-product house style (Junid, 30 Nov 2026, second
     const api = fakeApi({ list: vi.fn(async () => view({ review: [row("f", 40, { failed: { at: 1, reason: "Concrete's PLATE-SINGLE is not approved yet — make and approve it on House Style" } })] })) });
     const r = await mount(api);
     expect(text(byId(r, "failed-f"))).toBe("Failed: Concrete has no background plate yet — upload the Concrete reference photos on House Styles and approve the plates · tap to retry");
+  });
+});
+
+describe("posted by a sale, with no approval standing (Junid, 17 Dec 2026)", () => {
+  it("its row in Posted offers what To review offered: Approve, Reject and the photo buttons; no Repost until approved", () => {
+    const r0 = { pid: "p", tab: "review", use: "current", sig: "current", generations: 0 };
+    const a = rowActions({ ...r0, tab: "posted", needsApproval: true });
+    expect(a).toEqual({ ...rowActions(r0), repost: false });
+    expect(a.approve).toBe(true);
+    expect(rowActions({ ...r0, tab: "posted" })).toMatchObject({ approve: false, repost: true, backToReview: true });
+  });
+  it("a tap anywhere keeps Posted newest first", () => {
+    const p = (pid, postedLast, qty) => ({ pid, name: pid, qty, big: qty >= 30, tab: "posted", postedLast });
+    const d = { newArrivals: [], review: [{ pid: "r", name: "r", qty: 5, tab: "review" }], approved: [], posted: [p("new", 900, 1), p("old", 100, 99)] };
+    expect(applyRow(d, "r", { pid: "r", name: "r", qty: 5, tab: "approved" }).posted.map((x) => x.pid)).toEqual(["new", "old"]);
   });
 });

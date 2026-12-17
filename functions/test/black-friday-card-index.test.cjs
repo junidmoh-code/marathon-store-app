@@ -132,14 +132,14 @@ test("a dirty mark within the clock margin of a rebuild still counts", () => {
 });
 
 // ── POSTED TAB (Junid, 30 Nov 2026) ──────────────────────────────────────────
-test("splitView: the Posted tab has its own count, blocks and pages", () => {
+test("splitView: the Posted tab has its own count and pages, in the order given (newest first)", () => {
   const posted = Array.from({ length: 30 }, (_, i) => ({ pid: `q${String(i).padStart(2, "0")}`, tab: "posted", na: i === 0, noPrice: i === 1 }));
   const v = { review: [], approved: [{ pid: "w", tab: "approved" }], posted, newArrivals: [], totals: {}, rejected: [], meta: {} };
   const s = ci.splitView(v, 9);
   const h = JSON.parse(s.head);
   assert.ok(ci.TABS.includes("posted"));
   assert.deepEqual([h.counts.approved, h.counts.posted, h.counts.postNoPrice, h.counts.postNa, h.counts.postNormal], [1, 30, 1, 1, 28]);
-  assert.deepEqual(h.first.posted.slice(0, 2).map((r) => r.pid), ["q01", "q00"], "block order: no price, New Arrivals, Normal");
+  assert.deepEqual(h.first.posted.slice(0, 2).map((r) => r.pid), ["q00", "q01"], "one list, never regrouped");
   assert.equal(h.first.posted.length, ci.PAGE);
   assert.equal(s.pages.posted.length, 2);
   assert.equal(new Set(s.pages.posted.flatMap((p) => JSON.parse(p).rows.map((r) => r.pid))).size, 30);

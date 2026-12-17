@@ -175,7 +175,7 @@ async function list(db, section = "main", nowMs = Date.now()) {
   }
   const v = core.viewSection(node, section, { postingPaused: paused === true, extraApproved, naSet, naRows, nowMs });
   // The CURRENT stock price on every row he can act on (New Arrivals, To review, Approved): never a saved copy.
-  await naLib.livePrices(db, ["newArrivals", "review", "approved"].flatMap((k) => (Array.isArray(v[k]) ? v[k] : [])));
+  await naLib.livePrices(db, [...["newArrivals", "review", "approved"].flatMap((k) => (Array.isArray(v[k]) ? v[k] : [])), ...(v.posted || []).filter((r) => r.needsApproval)]);
   await withPostedGroups(db, v, node.posted || {});
   // The restock window (settings/restockWindowDays, default 40): the card's New Arrivals title says it.
   v.restockWindowDays = await restockLib.readWindowDays(db, nowMs).catch(() => restockLib.DEFAULT_WINDOW_DAYS);

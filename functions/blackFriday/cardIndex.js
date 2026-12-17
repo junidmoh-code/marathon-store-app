@@ -69,7 +69,7 @@ function approvedInBlocks(rows) {
 
 /** One list view (list("main")) → { head, pages: { tab: [json] }, at }. Pure. */
 function splitView(v, at) {
-  const lists = { newArrivals: v.newArrivals || [], review: v.review || [], approved: approvedInBlocks(v.approved), posted: approvedInBlocks(v.posted) };
+  const lists = { newArrivals: v.newArrivals || [], review: v.review || [], approved: approvedInBlocks(v.approved), posted: v.posted || [] }; // posted: newest first, one list
   const review = lists.review, approved = lists.approved, posted = lists.posted;
   const counts = {
     newArrivals: lists.newArrivals.length,

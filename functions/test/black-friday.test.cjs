@@ -694,3 +694,22 @@ test("POST / PAUSE (S71): the run is found by the slot id the Mac records, count
   const r = await _internals.brainRun(db, Date.parse("2026-12-13T19:00:00Z"));
   assert.deepEqual([r.state, r.sent, r.total, r.waitsTill], ["posting", 4, 6, "08:00"]);
 });
+
+// ── POSTED IS POSTED, NEWEST FIRST (Junid, 17 Dec 2026) ──────────────────────
+test("posted by a sale with no approval standing: Posted, not To review; never hides a product received again; under 13 keeps it", () => {
+  const items = { a: { name: "A", price: 100, qty: 20, photo: "u" }, b: { name: "B", price: 100, qty: 20, photo: "u" }, c: { name: "C", price: 100, qty: 20, photo: "u" }, d: { name: "D", price: 100, qty: 20, photo: "u" } };
+  const ok = (at) => ({ state: "approved", at, sig: "current", price: 100, shown: "u" });
+  const node = { meta: {}, items: { main: items, under: { a: items.a } }, picks: { b: ok(1), c: ok(1) }, posted: { b: { at: 900, approvedAt: 1 }, c: { at: 300, approvedAt: 1 } }, salePosted: { a: { at: 500, album: "S" } } };
+  const v = core.viewSection(node, "main", { nowMs: 1000 });
+  assert.deepEqual(v.posted.map((r) => r.pid), ["b", "a", "c"], "newest post first");
+  assert.deepEqual(v.review.map((r) => r.pid), ["d"]);
+  assert.equal(v.posted[1].needsApproval, true);
+  assert.equal(v.posted[0].needsApproval, undefined);
+  assert.deepEqual(core.viewSection(node, "under", { nowMs: 1000 }).review.map((r) => r.pid), ["a"]);
+  // Received again since: it is on New Arrivals only.
+  const na = core.viewSection(node, "main", { nowMs: 1000, naSet: new Set(["a"]), naRows: [{ pid: "a", tab: "newArrivals" }] });
+  assert.deepEqual(na.posted.map((r) => r.pid), ["b", "c"]);
+  // Back to review on a product the campaign posted still works: no approval, so To review.
+  const back = core.viewSection({ ...node, picks: { c: ok(1) } }, "main", { nowMs: 1000 });
+  assert.ok(back.review.some((r) => r.pid === "b"));
+});
