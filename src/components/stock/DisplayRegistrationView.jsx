@@ -107,7 +107,7 @@ export function requestLine(r) {
   const from = hub ? ` · ${labelFor(hub)}` : "";
   if (r.state === "sent") {
     // S94: a division send registers itself at the picked size, so there is nothing left to confirm.
-    const after = r.order?.displayDivision != null ? "registered on the wall at this size (tap Not on the wall to correct it)" : "on the wall";
+    const after = r.order?.displayDivision != null ? "registered on the wall at this size (use Different size or Not on the wall any more to correct it)" : "on the wall";
     return `Sent · size ${formatSize(String(r.size ?? "?"))} · ${hhmm(r.at)}${from} — ${after}`;
   }
   if (r.state === "depleted") return `Stock depleted${from} · ${hhmm(r.at)} — nothing was sent`;

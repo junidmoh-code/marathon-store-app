@@ -171,3 +171,12 @@ test("S94: a wall-walk row at the OTHER shop (no divisionSend) is not closed by 
   await run(db, SOLD);
   assert.equal(db.root.settings.displayRows["marathon-pe"].p1.w1.status, "open");
 });
+test("S94 review: sibling division-send row of the SOLD size counts when the local wall has another size; sibling wall-walk row is not closed", async () => {
+  const D8 = { ...ROW, divisionSend: 2, sizeKey: "8", size: "8" };
+  const W8 = { ...ROW, sizeKey: "8", size: "8", openedAt: "2026-12-01T07:00:00.000Z" };
+  const db = fakeDb(seed(SOLD, { settings: { displayRows: { trophy: { p1: { t9: { ...ROW, sizeKey: "9", size: "9" } } }, "marathon-pe": { p1: { w: W8, d: D8 } } }, displaySlots: {} } }));
+  const r = await run(db, SOLD);
+  assert.equal(r.raised, true);
+  assert.equal(db.root.settings.displayRows["marathon-pe"].p1.d.status, "closed");
+  assert.equal(db.root.settings.displayRows["marathon-pe"].p1.w.status, "open");
+});

@@ -78,7 +78,7 @@ async function registerDivisionSend(db, orderId, order, { registry, via = "send_
 
   const hub = order.displayRefillHub || order.placedAtHub || order.hub || null;
   // Same gate as the app: a send registers only at an in-service hub.
-  if (!hub || !SAFE.test(hub) || !["hub1", "hub2", "hub3", ...displayHubs(registry)].includes(hub)) return { skip: "hub_not_in_service" };
+  if (!hub || !SAFE.test(hub) || !["hub1", "hub2", ...displayHubs(registry)].includes(hub)) return { skip: "hub_not_in_service" };
   const store = resizeStore || pickShop(shops, rowsByShop);
   const rowId = rowIdFor(orderId, at);
   const row = {
