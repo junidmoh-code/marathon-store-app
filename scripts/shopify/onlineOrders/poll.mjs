@@ -71,6 +71,7 @@ import { refundStops, refundedAway, requestStop, workStops } from "../../shippin
 import { costAlertMail, costAlertThreshold } from "../../shipping/costAlert.mjs";
 import { applySwapRequests, mailLineMoneyChanges } from "./swapRequests.mjs";
 import { applyOrderNowRequests, clearAttentionIfSettled } from "./orderNowRequests.mjs";
+import { applyItemFoundCleanups, pendingFoundLines, sweepItemFound } from "./itemFoundCleanup.mjs";
 import { applyWaitingReroutes } from "./waitingReroute.mjs";
 import { applyAgentRepicks } from "./agentRepick.mjs";
 import { CELL_HOLDS_PATH, cellHeld, cellQty, holdRow, readPickableRules } from "../pickableStock.mjs";
@@ -235,6 +236,11 @@ export async function runOrdersPoll(deps) {
           ctx.summary.kept++;
           continue;
         }
+        // "Item found" (itemFoundCleanup.mjs): the packer has the item; the search its unavailable mark started is cancelled for
+        // that line only, before anything below routes or escalates the order again.
+        if (pendingFoundLines(order).length && await applyItemFoundCleanups(ctx, id, order)) {
+          order = await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`);
+        }
         // The POS "Replace" (swapRequests.mjs) first: the rest of the pass
         // then raises the new line's hub order / strip entry and its hold.
         if (order?.swapRequests && await applySwapRequests(ctx, id, order)) {
@@ -361,6 +367,7 @@ export async function runOrdersPoll(deps) {
   // LAST, after every order is kept, shipped and told: a written-down shelf whose piece was sold or picked after
   // all puts itself back (writeDown.mjs). Housekeeping never stands in front of a parcel.
   if (IS_MARATHON) await sweepWriteDowns(ctx, META_PATH);
+  if (IS_MARATHON) await sweepItemFound(ctx).catch((e) => ctx.log?.(`  ✗ item-found sweep: ${String(e?.message || e)}`)); // "Item found": finish any put-back / cancelled search, on an order of ANY status
   return ctx.summary;
 }
 
