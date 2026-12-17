@@ -58,14 +58,14 @@ export function familyProducts(members) {
 
 /**
  * Is a price DRAWN INTO the picture/video that goes to TikTok, and what does it say?
- *   none     no price drawn (reels and plain studio renders: the design layer is the only code that draws one)
- *   known    drawn, and the record stored it: { prices: {pid: rand}, total? }
- *   unknown  drawn (design-layer artwork) but its value was not stored: cannot be confirmed
- * The design layer (functions/lib/social-design.cjs) draws name + price + outfit total onto artwork.story; relabel-priced.mjs
- * redraws a price on an old picture and records it in weekly.priceRand (one per product, in order).
+ *   known    relabel-priced.mjs redraws a price on an old picture and records it (weekly.priceRand, one per product, in order)
+ *   ocr      a designed picture (compositeSocialDesign draws name + price + outfit total on every generated post and
+ *            stores none of it): the picture is read at check time
+ *   unknown  a video (its frames are not read) or a picture that cannot be traced to a record
+ * Looked at on 17 Dec 2026: the designed pictures in the backlog show "R850", "WHOLE OUTFIT R...", etc.
  */
 export function drawnPrice(members, urls, media) {
-  if (media === "VIDEO") return { state: "none" };
+  if (media === "VIDEO") return { state: "unknown" };
   const src = members.find((m) => m?.artwork?.story?.url && urls[0] === m.artwork.story.url)
     || members.find((m) => images(m).some((i) => urls.includes(i.url)));
   if (!src) return { state: "unknown" };
@@ -75,13 +75,7 @@ export function drawnPrice(members, urls, media) {
     if (!arr.length || arr.length !== prods.length || !prods.every((p) => p?.pid) || arr.some((x) => !Number.isFinite(Number(x)))) return { state: "unknown" };
     return { state: "known", prices: Object.fromEntries(prods.map((p, i) => [p.pid, Number(arr[i])])) };
   }
-  if (src.artwork?.story?.url && urls[0] === src.artwork.story.url) {
-    if (prods.length && prods.every((p) => p?.pid && Number.isFinite(Number(p.price)) && p.price != null) && Number.isFinite(Number(src.total))) {
-      return { state: "known", prices: Object.fromEntries(prods.map((p) => [p.pid, Number(p.price)])), total: Number(src.total) };
-    }
-    return { state: "unknown" };
-  }
-  return { state: "none" };
+  return { state: "ocr" };
 }
 
 /** One TikTok candidate per family, oldest first. `posts` is [{ id, ...record }]. */

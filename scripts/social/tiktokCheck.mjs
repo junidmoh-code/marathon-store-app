@@ -10,13 +10,22 @@
 //             next one. Nothing is written to the ledger; a stock hold clears itself when the product is back.
 //   · COULD NOT RUN  CheckUnavailable is thrown (site down, 429 that will not clear, timeout, unreadable reply): the
 //             run stops, nothing is posted, Junid gets one email.
+//
+// DRAWN PRICES (Junid: "a price drawn into the picture cannot be corrected in the caption"). The design layer
+// (functions/lib/social-design.cjs, compositeSocialDesign) draws name + price (+ an outfit total) onto generated
+// pictures, and the post record does NOT store what it drew. So (tiktokQueue.drawnPrice):
+//   known    relabel-priced.mjs pictures: the drawn price is recorded (weekly.priceRand): compared with the website.
+//   ocr      a designed picture whose price is not recorded: the picture is READ (tesseract, several passes). Only a
+//            one-product picture whose every price reads as exactly the current price passes. Several products, an
+//            unreadable picture, any other figure: held.
+//   unknown  a video (the price is in its frames and is not read), or a picture we cannot trace: held.
 export class CheckUnavailable extends Error {
   constructor(msg) { super(`check could not run: ${msg}`); this.name = "CheckUnavailable"; }
 }
 
 const SITE = process.env.TIKTOK_CHECK_SITE || "https://marathonclub.co.za";
 const sleepReal = (ms) => new Promise((r) => setTimeout(r, ms));
-export const MIN_GAP_MS = 1100;   // the site rate-limits (Cloudflare 429, Retry-After: 60): be gentle
+export const MIN_GAP_MS = 1100;   // the site rate-limits (Shopify 429 "local_rate_limited", Retry-After 60): be gentle
 let lastCall = 0;
 
 /**
@@ -31,14 +40,14 @@ export async function fetchProduct(handle, io = {}) {
     lastCall = Date.now();
     let r;
     try { r = await f(`${SITE}/products/${encodeURIComponent(handle)}.js`, { signal: AbortSignal.timeout(20000), headers: { accept: "application/json" } }); }
-    catch (e) { last = /timeout|abort/i.test(e?.name + e?.message) ? "timeout" : `not reachable (${e?.message || e})`; await sleep(2000 * (t + 1)); continue; }
+    catch (e) { last = /timeout|abort/i.test(`${e?.name} ${e?.message}`) ? "timeout" : `not reachable (${e?.message || e})`; await sleep(2000 * (t + 1)); continue; }
     if (r.status === 429) { const ra = Number(r.headers?.get?.("retry-after")); last = "HTTP 429 rate-limited"; await sleep(Math.min(70000, (Number.isFinite(ra) && ra > 0 ? ra : 15) * 1000)); continue; }
     if (r.status >= 500) { last = `HTTP ${r.status}`; await sleep(3000 * (t + 1)); continue; }
     if (r.status === 404) {
-      // A real Shopify 404 for a product is JSON ({"status":404,...}); anything else (an outage or maintenance page) proves nothing.
-      let j = null; try { j = await r.json(); } catch { /* not JSON */ }
-      if (j && Number(j.status) === 404) return { state: "gone" };
-      throw new CheckUnavailable("website answered 404 with an unreadable reply");
+      // The storefront's answer for an unpublished or unknown handle. An outage page that happens to be a 404 proves nothing.
+      let text = ""; try { text = await r.text(); } catch { /* unreadable */ }
+      if (/rate.?limit|cloudflare|maintenance|unavailable|temporar|try again/i.test(text)) throw new CheckUnavailable("website answered 404 with an outage-looking reply");
+      return { state: "gone" };
     }
     if (!r.ok) throw new CheckUnavailable(`website answered HTTP ${r.status}`);
     let body; try { body = await r.json(); } catch { throw new CheckUnavailable("website reply for a product was not JSON"); }
@@ -48,33 +57,55 @@ export async function fetchProduct(handle, io = {}) {
   throw new CheckUnavailable(last);
 }
 
-/** Live facts from a /products/<handle>.js body: { available, price } where price is rand (one price on every variant) or null (sizes differ). */
+const cents = (n) => Math.round(Number(n) * 100);
+
+/** Live facts from a /products/<handle>.js body: price (rand) is set only when every available size has ONE price. */
 export function liveFacts(body) {
   const avail = body.variants.filter((v) => v && v.available !== false && Number(v.price) > 0);
   const available = body.available !== false && avail.length > 0;
-  const cents = [...new Set(avail.map((v) => Number(v.price)))];
-  const price = cents.length === 1 ? cents[0] / 100 : null;
-  return { available, price, range: cents.length ? [Math.min(...cents) / 100, Math.max(...cents) / 100] : null };
+  const cs = [...new Set(avail.map((v) => Math.round(Number(v.price))))];
+  return { available, price: cs.length === 1 ? cs[0] / 100 : null };
 }
 
 // ── prices in words ──────────────────────────────────────────────────────────
-const PRICE = /(?<![A-Za-z0-9])R\s?(\d[\d,]*(?:\.\d+)?)(\s?[kKmM](?![A-Za-z]))?/g;
-const OTHER_PRICE = /(?<![A-Za-z0-9])(?:ZAR\s?\d|\d[\d,. ]*\s?(?:rand|zar)\b)|\bR\s?\d[\d,]*(?:\.\d+)?\s?[kKmM]\b/i;
-const TOTAL_WORDS = /\b(total|all in|all-in|altogether|the lot|whole (fit|look|outfit)|full (fit|look|outfit)|complete (fit|look|outfit)|entire (fit|look|outfit)|together)\b/i;
-const num = (s) => Number(String(s).replace(/,/g, ""));
-export const money = (n, comma) => { const t = Number.isInteger(n) ? String(n) : n.toFixed(2); const [i, d] = t.split("."); return `R${comma ? i.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : i}${d ? `.${d}` : ""}`; };
+// R before digits, not glued to a word, a model code (NMD_R1) or a hashtag; thousands as 1,300 or 1 300.
+const PRICE = /(?<![A-Za-z0-9_#])R\s?(\d{1,3}(?:[, ]\d{3})+(?!\d)|\d+)(?:\.\d{2}(?!\d))?(?!\d|\s?[kKmM]\b)/g;
+const OTHER_PRICE = /(?<![A-Za-z0-9])(?:ZAR\s?\d|\d[\d,. ]*\s?(?:rand|zar)\b)|(?<![A-Za-z0-9_#])R\s?\d[\d,]*(?:\.\d+)?\s?[kKmM]\b/i;
+const NOT_THE_PRICE = /\b(save|saving|off|over|under|above|below|min(?:imum)?|spend|deposit|instal+ments?|per month|discount|free delivery|delivery|shipping|worth|was|usually|rrp|reduced)\W{0,12}$/i;
+const TOTAL_WORDS = /\b(total|all in|all-in|altogether|the lot|whole (fit|look|outfit)|full (fit|look|outfit)|complete (fit|look|outfit)|entire (fit|look|outfit))\b/i;
+const num = (s) => Number(String(s).replace(/[, ]/g, ""));
+/** "R1,300" style: sep "," or " " for thousands (the style the caption used) or "". Cents only when not zero. */
+export const money = (n, sep = "") => {
+  const c = Math.round(n * 100), t = c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2); const [i, d] = t.split(".");
+  return `R${sep ? i.replace(/\B(?=(\d{3})+(?!\d))/g, sep) : i}${d ? `.${d}` : ""}`;
+};
+
+/** The figures a picture reading shows, as integers: reads = [[ints per pass], ...]. */
+const priceInts = (toks) => toks.map((t) => num(String(t).replace(/^R/, "")));
 
 /**
- * Candidate c = { products:[{pid,handle,price?}], drawn:{state,prices?,total?}, caption }. live = Map handle -> {state, body}.
- * Returns { ok:true, caption, changes:[{from,to}], total? } or { ok:false, hold:{ kind, reason } }.
- * kind: "stock" (sold out or unpublished: may come back) | "unknown" (products cannot be identified) |
- *       "drawn" (price in the picture) | "caption" (a price we cannot place) | "price" (sizes priced differently).
+ * Candidate c = { products:[{pid,handle}], drawn:{state,prices?}, caption, urls }. live = Map handle -> {state, body}.
+ * reads = the picture reading for a drawn.state "ocr" item (array of passes, each an array of rand figures), or undefined.
+ * Returns { ok:true, caption, changes:[{from,to}] } | { ok:false, hold:{kind,reason} } | { ok:null, needRead:true }
+ * (needRead: everything else passes; read the picture and call again).
+ * kind: "stock" (sold out / unpublished: may come back) | "unknown" (products cannot be identified) | "drawn" (price in
+ *       the picture) | "caption" (a price we cannot place) | "price" (sizes priced differently).
  */
-export function evaluate(c, live) {
+export function prefilter(c) {
   const hold = (kind, reason) => ({ ok: false, hold: { kind, reason } });
   const products = Array.isArray(c.products) ? c.products : [];
   if (!products.length) return hold("unknown", "no products recorded on the post");
-  for (const p of products) if (!p || !p.pid || !p.handle) return hold("unknown", `a product cannot be identified (${p?.pid || p?.displayName || "no pid/handle"})`);
+  for (const p of products) if (!p || !p.pid || !p.handle) return hold("unknown", `a product cannot be identified (${p?.pid || p?.name || "no pid/handle"})`);
+  const d = c.drawn || { state: "unknown" };
+  if (d.state === "unknown") return hold("drawn", c.media === "VIDEO" ? "a price may be drawn into the video frames and is not read" : "a price is drawn into the picture and cannot be traced");
+  if (d.state === "ocr" && products.length > 1) return hold("drawn", `prices are drawn into the picture for ${products.length} products and their values are not recorded`);
+  return null;
+}
+
+export function evaluate(c, live, reads) {
+  const hold = (kind, reason) => ({ ok: false, hold: { kind, reason } });
+  const early = prefilter(c); if (early) return early;
+  const products = c.products;
   const facts = [];
   for (const p of products) {
     const l = live.get(p.handle);
@@ -84,21 +115,27 @@ export function evaluate(c, live) {
     if (!f.available) return hold("stock", `${p.pid} (${p.handle}) is sold out`);
     facts.push({ p, ...f });
   }
-  const sum = (a) => a.reduce((s, x) => s + x, 0);
   const priced = facts.every((f) => f.price != null);
-  const total = priced ? sum(facts.map((f) => f.price)) : null;
+  const total = priced ? facts.reduce((s, f) => s + cents(f.price), 0) / 100 : null;
 
   // 1. a price drawn into the picture
-  const d = c.drawn || { state: "unknown" };
-  if (d.state === "unknown") return hold("drawn", "a price is drawn into the picture and its value is not recorded");
+  const d = c.drawn;
   if (d.state === "known") {
     if (!priced) return hold("price", "sizes are priced differently on the website; the drawn price cannot match them all");
     for (const f of facts) {
       const was = d.prices?.[f.p.pid];
       if (was == null) return hold("drawn", `drawn price of ${f.p.pid} is not recorded`);
-      if (Number(was) !== f.price) return hold("drawn", `price drawn in the picture for ${f.p.pid} is ${money(Number(was))}, the website says ${money(f.price)}`);
+      if (cents(was) !== cents(f.price)) return hold("drawn", `price drawn in the picture for ${f.p.pid} is ${money(Number(was))}, the website says ${money(f.price)}`);
     }
-    if (d.total != null && Number(d.total) !== total) return hold("drawn", `total drawn in the picture is ${money(Number(d.total))}, the website says ${money(total)}`);
+  } else if (d.state === "ocr") {
+    if (!priced) return hold("price", "sizes are priced differently on the website; the drawn price cannot be matched");
+    if (!reads) return { ok: null, needRead: true };
+    const want = cents(facts[0].price);
+    const figs = reads.map((pass) => priceInts(pass).map(cents));
+    const flat = figs.flat();
+    const other = flat.filter((x) => x !== want);
+    if (other.length) return hold("drawn", `picture reads ${[...new Set(flat)].map((x) => money(x / 100)).join(" / ")}, the website says ${money(facts[0].price)}`);
+    if (figs.filter((p) => p.includes(want)).length < 2) return hold("drawn", `the price drawn in the picture could not be read with certainty (website says ${money(facts[0].price)})`);
   }
 
   // 2. prices in the caption
@@ -108,36 +145,40 @@ export function evaluate(c, live) {
   const toks = [...caption.matchAll(PRICE)];
   if (toks.length) {
     if (!priced) return hold("price", "the caption states a price but sizes are priced differently on the website");
-    const currents = new Set([...facts.map((f) => f.price), total]);
-    let plan = null; // token index -> new value
+    for (const t of toks) if (NOT_THE_PRICE.test(caption.slice(Math.max(0, t.index - 30), t.index)) || /^\s*(off|discount|saving|deposit)\b/i.test(caption.slice(t.index + t[0].length, t.index + t[0].length + 12))) return hold("caption", `the caption has "${t[0].trim()}" but not as the product's price`);
+    const currents = new Set([...facts.map((f) => cents(f.price)), cents(total)]);
+    let plan = null; // new value (rand) per token, in order
     if (products.length === 1 && toks.length === 1) plan = [facts[0].price];
     else if (toks.length === 1) {
-      const v = num(toks[0][1]), isTotal = TOTAL_WORDS.test(caption), isOne = facts.some((f) => f.price === v);
+      const v = cents(num(toks[0][1])), isTotal = TOTAL_WORDS.test(caption), isOne = facts.some((f) => cents(f.price) === v);
       if (isTotal && !isOne) plan = [total];                       // says "total" and matches no single product: the outfit total
-      else if (v === total || (isOne && !isTotal)) plan = [v];     // already current
-    }
-    else if (toks.every((t) => currents.has(num(t[1])))) plan = toks.map((t) => num(t[1])); // already current: nothing to change
+      else if (v === cents(total) || (isOne && !isTotal)) plan = [num(toks[0][1])]; // already current
+    } else if (toks.every((t) => currents.has(cents(num(t[1]))))) plan = toks.map((t) => num(t[1])); // all already current
     if (!plan) return hold("caption", `the caption states ${toks.map((t) => t[0].trim()).join(", ")} and it cannot be told for certain which of ${products.length} product(s) each refers to`);
     let i = 0;
     caption = caption.replace(PRICE, (m, n) => {
-      const to = plan[i++], from = num(n);
-      if (from === to) return m;
-      const text = money(to, n.includes(",")); changes.push({ from: m.trim(), to: text });
+      const to = plan[i++];
+      if (cents(num(n)) === cents(to)) return m;
+      const sep = n.includes(",") ? "," : n.includes(" ") ? " " : "";
+      const text = money(to, sep); changes.push({ from: m.trim(), to: text });
       return /^R\s/.test(m) ? `R ${text.slice(1)}` : text;
     });
   }
-  return { ok: true, caption, changes, total, prices: Object.fromEntries(facts.map((f) => [f.p.pid, f.price])) };
+  return { ok: true, caption, changes };
 }
 
 /** Distinct handles of a candidate. */
 export const handlesOf = (c) => [...new Set((c.products || []).map((p) => p?.handle).filter(Boolean))];
 
 /**
- * Check one candidate against the live website. `cache` (a Map, optional) lets a scan reuse product reads for
- * a minute; a check immediately before a post passes no cache, so every product is read fresh.
+ * Check one candidate against the live website. Pure holds (unidentified products, a price drawn in a video or a
+ * multi-product picture) are decided BEFORE any network call. `cache` (a Map, optional) lets a scan reuse reads for a
+ * minute; the check immediately before a post passes no cache, so every product (and the picture) is read fresh.
+ * `readDrawn(c)` reads the figures off the picture (tiktokOcr.mjs); without it a drawn price can never be confirmed.
  * Returns evaluate()'s result. Throws CheckUnavailable when the check could not run.
  */
-export async function checkCandidate(c, { cache, io, now = Date.now } = {}) {
+export async function checkCandidate(c, { cache, io, readDrawn, now = Date.now } = {}) {
+  const early = prefilter(c); if (early) return early;
   const live = new Map();
   for (const h of handlesOf(c)) {
     const hit = cache?.get(h);
@@ -146,5 +187,12 @@ export async function checkCandidate(c, { cache, io, now = Date.now } = {}) {
     live.set(h, v);
     cache?.set(h, { at: now(), v });
   }
-  return evaluate(c, live);
+  let r = evaluate(c, live);
+  if (r.needRead) {
+    if (!readDrawn) return { ok: false, hold: { kind: "drawn", reason: "a price is drawn into the picture and no reader is available" } };
+    const ck = `ocr:${c.urls?.[0]}`; let reads = cache?.get(ck)?.v;
+    if (!reads) { reads = await readDrawn(c); cache?.set(ck, { at: now(), v: reads }); }
+    r = evaluate(c, live, reads);
+  }
+  return r;
 }

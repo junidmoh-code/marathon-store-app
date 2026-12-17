@@ -2,6 +2,7 @@
 // No network and no TikTok: the website is a fake `fetch`, "posting" is a counter. Nothing here can reach TikTok's post endpoint.
 import { describe, it, expect, vi } from "vitest";
 import { CheckUnavailable, evaluate, fetchProduct, checkCandidate, liveFacts, money } from "./tiktokCheck.mjs";
+import { figuresIn } from "./tiktokOcr.mjs";
 import { slotLoop } from "./tiktokRun.mjs";
 import { buildQueue, pickNext, retryable } from "./tiktokQueue.mjs";
 
@@ -74,37 +75,77 @@ describe("evaluate: price in the caption", () => {
     expect(evaluate(cand({ caption: "Tee R900" }), liveOf({ h1: b }))).toMatchObject({ ok: false, hold: { kind: "price" } });
   });
   it("does not mistake a model code or hashtag for a price", () => {
-    expect(evaluate(cand({ caption: "The R15 trainer #R900 UR15" }), liveOf({ h1: body("h1", 100) })).ok).toBe(false); // R15 stand-alone is a price token: held, never guessed
+    expect(evaluate(cand({ caption: "The trainer #R900 UR15" }), liveOf({ h1: body("h1", 100) })).caption).toBe("The trainer #R900 UR15");
     expect(evaluate(cand({ caption: "Nike W689# tee #MarathonClub" }), liveOf({ h1: body("h1", 100) })).ok).toBe(true);
   });
 });
 
 describe("evaluate: price drawn into the picture", () => {
-  const drawnOne = (p) => cand({ drawn: { state: "known", prices: { p1: p } } });
-  it("passes when the drawn price is the live price", () => expect(evaluate(drawnOne(850), liveOf({ h1: body("h1", 85000) })).ok).toBe(true));
+  const known = (p) => cand({ drawn: { state: "known", prices: { p1: p } } });
+  it("passes when a recorded drawn price is the live price", () => expect(evaluate(known(850), liveOf({ h1: body("h1", 85000) })).ok).toBe(true));
   it("holds when the drawn price is not the live price", () => {
-    const r = evaluate(drawnOne(850), liveOf({ h1: body("h1", 95000) }));
+    const r = evaluate(known(850), liveOf({ h1: body("h1", 95000) }));
     expect(r).toMatchObject({ ok: false, hold: { kind: "drawn" } }); expect(r.hold.reason).toMatch(/R850.*R950/);
   });
-  it("holds when a price is drawn and its value is unknown", () => {
+  it("holds when a price is drawn and the picture cannot be traced (unknown)", () => {
     expect(evaluate(cand({ drawn: { state: "unknown" } }), liveOf({ h1: body("h1", 100) }))).toMatchObject({ ok: false, hold: { kind: "drawn" } });
   });
-  it("holds when the drawn outfit total is stale even if each piece matches", () => {
-    const c = cand({ products: [prod(1), prod(2)], drawn: { state: "known", prices: { p1: 100, p2: 200 }, total: 350 } });
-    expect(evaluate(c, liveOf({ h1: body("h1", 10000), h2: body("h2", 20000) }))).toMatchObject({ ok: false, hold: { kind: "drawn" } });
+  it("a drawn price cannot be fixed in the caption: the caption is corrected but the picture still holds", () => {
+    expect(evaluate(cand({ caption: "Tee R900", drawn: { state: "known", prices: { p1: 900 } } }), liveOf({ h1: body("h1", 98000) })).ok).toBe(false);
   });
-  it("a drawn price cannot be fixed in the caption: a caption price is corrected but the picture still holds", () => {
-    const c = cand({ caption: "Tee R900", drawn: { state: "known", prices: { p1: 900 } } });
-    expect(evaluate(c, liveOf({ h1: body("h1", 98000) })).ok).toBe(false);
+  describe("read from the picture (ocr)", () => {
+    const c = (o = {}) => cand({ drawn: { state: "ocr" }, urls: ["u"], ...o });
+    const live = liveOf({ h1: body("h1", 85000) });
+    it("asks for a reading when everything else passes", () => expect(evaluate(c(), live)).toMatchObject({ ok: null, needRead: true }));
+    it("passes when every pass reads exactly the live price (at least two do)", () => expect(evaluate(c(), live, [[850], [850], [], []]).ok).toBe(true));
+    it("holds when one pass reads another figure, even if the rest read the live price", () => expect(evaluate(c(), live, [[850], [850], [650], [850]])).toMatchObject({ ok: false, hold: { kind: "drawn" } }));
+    it("holds when the picture shows an old price", () => { const r = evaluate(c(), live, [[750], [750], [750], [750]]); expect(r.ok).toBe(false); expect(r.hold.reason).toMatch(/R750.*R850/); });
+    it("holds when the price cannot be read (nothing, or only one pass)", () => {
+      expect(evaluate(c(), live, [[], [], [], []]).ok).toBe(false);
+      expect(evaluate(c(), live, [[850], [], [], []]).ok).toBe(false);
+    });
+    it("holds a picture with several products: their drawn prices and total are not read", () => {
+      const r = evaluate(c({ products: [prod(1), prod(2)] }), liveOf({ h1: body("h1", 100), h2: body("h2", 100) }), [[100]]);
+      expect(r).toMatchObject({ ok: false, hold: { kind: "drawn" } });
+    });
+    it("checkCandidate reads the picture only after the stock check passes, and never without a reader", async () => {
+      const f = async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => body("h1", 85000) });
+      const io = { fetch: f, sleep: async () => {} }; const readDrawn = vi.fn(async () => [[850], [850], [850], [850]]);
+      expect((await checkCandidate(c(), { io, readDrawn })).ok).toBe(true); expect(readDrawn).toHaveBeenCalledTimes(1);
+      expect((await checkCandidate(c(), { io })).ok).toBe(false); // no reader: never passes
+      const gone = async () => ({ status: 404, ok: false, headers: { get: () => null }, text: async () => '{"status":404}' });
+      readDrawn.mockClear(); expect((await checkCandidate(c(), { io: { fetch: gone, sleep: async () => {} }, readDrawn })).ok).toBe(false); expect(readDrawn).not.toHaveBeenCalled();
+    });
+    it("holds without any network call when the products cannot be identified or the price is in a video", async () => {
+      const f = vi.fn();
+      expect((await checkCandidate(cand({ products: [] }), { io: { fetch: f } })).ok).toBe(false);
+      expect((await checkCandidate(cand({ media: "VIDEO", drawn: { state: "unknown" } }), { io: { fetch: f } })).ok).toBe(false);
+      expect(f).not.toHaveBeenCalled();
+    });
   });
+  it("figuresIn reads rand figures off tesseract text", () => { expect(figuresIn("NIKE\nTIEMPO\nR850\nSHOP IT ONLINE R 1,300 and R1 299")).toEqual([850, 1300, 1299]); expect(figuresIn("NMD_R1 AR15")).toEqual([]); });
+});
+
+describe("evaluate: caption guards", () => {
+  const run = (caption, cents = 129900) => evaluate(cand({ caption }), liveOf({ h1: body("h1", cents) }));
+  it("never rewrites a model code, hashtag or glued R", () => { for (const t of ["Adidas NMD_R1 just landed", "#R500 fits", "Puma AR78 in stock"]) expect(run(t).caption).toBe(t); });
+  it("holds a figure that is not the product's price (save, over, delivery)", () => {
+    for (const t of ["Save R200 today", "Free delivery over R1000", "R300 off this week"]) expect(run(t)).toMatchObject({ ok: false, hold: { kind: "caption" } });
+  });
+  it("holds a space-separated or k-style price it would corrupt, and keeps a comma after the number", () => {
+    expect(run("Only R1 299 online").caption).toBe("Only R1 299 online");
+    expect(run("Only R1 000 online").caption).toBe("Only R1 299 online");
+    expect(run("R999, sizes 6-11").caption).toBe("R1299, sizes 6-11");
+  });
+  it("compares in cents, not floats", () => { const c = cand({ caption: "All three R0.30 total", products: [prod(1), prod(2), prod(3)] }); expect(evaluate(c, liveOf({ h1: body("h1", 10), h2: body("h2", 10), h3: body("h3", 10) })).ok).toBe(true); });
 });
 
 describe("fetchProduct", () => {
-  const res = (status, json, headers = {}) => ({ status, ok: status >= 200 && status < 300, headers: { get: (k) => headers[k.toLowerCase()] ?? null }, json: async () => { if (json === undefined) throw new Error("not json"); return json; } });
+  const res = (status, json, headers = {}) => ({ status, ok: status >= 200 && status < 300, headers: { get: (k) => headers[k.toLowerCase()] ?? null }, json: async () => { if (json === undefined) throw new Error("not json"); return json; }, text: async () => (json === undefined ? "" : JSON.stringify(json)) });
   const io = (f) => ({ fetch: f, sleep: async () => {} });
   it("reads a product", async () => expect((await fetchProduct("h1", io(async () => res(200, body("h1", 100))))).state).toBe("ok"));
-  it("404 with Shopify's JSON is 'gone' (unpublished)", async () => expect(await fetchProduct("h1", io(async () => res(404, { status: 404, description: "Not Found" })))).toEqual({ state: "gone" }));
-  it("404 that is not Shopify's JSON is an outage, not 'unpublished'", async () => { await expect(fetchProduct("h1", io(async () => res(404, undefined)))).rejects.toBeInstanceOf(CheckUnavailable); });
+  it("a 404 is 'gone' (unpublished)", async () => expect(await fetchProduct("h1", io(async () => res(404, { status: 404, description: "Not Found" })))).toEqual({ state: "gone" }));
+  it("a 404 that looks like an outage page is not 'unpublished'", async () => { await expect(fetchProduct("h1", io(async () => ({ ...res(404, undefined), text: async () => "Service temporarily unavailable" })))).rejects.toBeInstanceOf(CheckUnavailable); });
   it("a 429 that clears is retried", async () => { let n = 0; const r = await fetchProduct("h1", io(async () => (++n < 3 ? res(429, undefined, { "retry-after": "1" }) : res(200, body("h1", 100))))); expect(r.state).toBe("ok"); expect(n).toBe(3); });
   it("a 429 that never clears means the check could not run", async () => { await expect(fetchProduct("h1", io(async () => res(429, undefined)))).rejects.toThrow(/check could not run: HTTP 429/); });
   it("a 503 or a timeout means the check could not run", async () => {
@@ -182,7 +223,7 @@ const img = (u) => ({ type: "image", url: `https://x/${u}.jpg` });
 describe("buildQueue: products and drawn prices", () => {
   it("keeps every product of an outfit, not only a single pid", () => {
     const q = buildQueue([{ id: "a", status: "posted", results: ok, format: "feed", kind: "outfit", media: [img("a")], products: [P(1), P(2), P(3)] }]);
-    expect(q[0].products.map((p) => p.pid)).toEqual(["p1", "p2", "p3"]); expect(q[0].drawn.state).toBe("none");
+    expect(q[0].products.map((p) => p.pid)).toEqual(["p1", "p2", "p3"]);
   });
   it("merges the products of the family's records (story + feed twin)", () => {
     const q = buildQueue([
@@ -190,27 +231,28 @@ describe("buildQueue: products and drawn prices", () => {
       { id: "f", status: "posted", results: ok, format: "feed", twinOf: "s", media: [img("f")], products: [P(1), P(2)] }]);
     expect(q[0].products.map((p) => p.pid).sort()).toEqual(["p1", "p2"]);
   });
-  it("a design-layer picture with no stored price is drawn/unknown", () => {
-    const q = buildQueue([{ id: "a", status: "posted", results: ok, format: "feed", media: [img("a")], artwork: { story: { url: "https://x/art.jpg" } }, products: [P(1)] }]);
-    expect(q[0].urls[0]).toBe("https://x/art.jpg"); expect(q[0].drawn.state).toBe("unknown");
-  });
-  it("a lookbook picture with stored prices and a total is drawn/known", () => {
-    const q = buildQueue([{ id: "a", status: "posted", results: ok, format: "feed", kind: "lookbook", total: 300, media: [img("a")], artwork: { story: { url: "https://x/art.jpg" } }, products: [P(1, 100), P(2, 200)] }]);
-    expect(q[0].drawn).toEqual({ state: "known", prices: { p1: 100, p2: 200 }, total: 300 });
+  it("a designed picture (any generated post) is read at check time: drawn/ocr", () => {
+    for (const rec of [
+      { format: "feed", engine: "nbpro", media: [img("a")] },
+      { format: "feed", engine: "nbpro", media: [img("a")], artwork: { story: { url: "https://x/art.jpg" } } },
+      { format: "feed", kind: "lookbook", total: 300, media: [img("a")], artwork: { story: { url: "https://x/art.jpg" } } }]) {
+      const q = buildQueue([{ id: "a", status: "posted", results: ok, products: [P(1, 100)], ...rec }]);
+      expect(q[0].drawn.state).toBe("ocr");
+    }
   });
   it("a relabelled picture's drawn price is the recorded weekly.priceRand", () => {
     const q = buildQueue([{ id: "a", status: "posted", results: ok, format: "feed", engine: "reuse-relabelled", weekly: { priceRand: [1300], oldPrices: [1200], relabel: "r" }, media: [img("a")], products: [P(1)] }]);
     expect(q[0].drawn).toEqual({ state: "known", prices: { p1: 1300 } });
   });
-  it("a reel carries no drawn price", () => {
-    const q = buildQueue([{ id: "a", status: "posted", results: ok, format: "reel", media: [{ type: "video", url: "https://x/a.mp4" }], products: [P(1)] }]);
-    expect(q[0].drawn.state).toBe("none");
+  it("a relabelled picture whose prices are not recorded is unknown", () => {
+    const q = buildQueue([{ id: "a", status: "posted", results: ok, format: "feed", engine: "reuse-relabelled", media: [img("a")], products: [P(1)] }]);
+    expect(q[0].drawn.state).toBe("unknown");
   });
-  it("a plain studio render (no design layer) carries no drawn price", () => {
-    const q = buildQueue([{ id: "a", status: "posted", results: ok, format: "feed", engine: "nbpro", media: [img("a")], products: [P(1)] }]);
-    expect(q[0].drawn.state).toBe("none");
+  it("a reel is held: its frames may carry the drawn price and are not read", () => {
+    const q = buildQueue([{ id: "a", status: "posted", results: ok, format: "reel", media: [{ type: "video", url: "https://x/a.mp4" }], products: [P(1)] }]);
+    expect(q[0].drawn.state).toBe("unknown");
   });
 });
 
-describe("misc", () => { it("money()", () => { expect(money(1300, true)).toBe("R1,300"); expect(money(980, false)).toBe("R980"); expect(money(99.5, false)).toBe("R99.50"); });
+describe("misc", () => { it("money()", () => { expect(money(1300, ",")).toBe("R1,300"); expect(money(980, false)).toBe("R980"); expect(money(99.5, false)).toBe("R99.50"); });
   it("liveFacts: price is null when sizes differ", () => { expect(liveFacts({ available: true, variants: [{ price: 100, available: true }, { price: 200, available: true }] }).price).toBeNull(); }); });

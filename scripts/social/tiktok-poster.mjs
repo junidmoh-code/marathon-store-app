@@ -44,6 +44,7 @@ import {
 } from "./tiktokQueue.mjs";
 import { CheckUnavailable, checkCandidate } from "./tiktokCheck.mjs";
 import { slotLoop } from "./tiktokRun.mjs";
+import { readDrawnPrices } from "./tiktokOcr.mjs";
 
 const args = process.argv.slice(2);
 const DRY = args.includes("--dry-run");
@@ -312,7 +313,7 @@ async function postOne(c, ledger) {
   // THE CHECK, immediately before this item's own post call: every product read fresh (no cache) from the live website.
   // Held now (sold out meanwhile, price moved under a drawn price): nothing was written, the run takes the next item.
   let fin;
-  try { fin = await checkCandidate(c); }
+  try { fin = await checkCandidate(c, { readDrawn: readDrawnPrices }); }
   catch (e) {
     if (!(e instanceof CheckUnavailable)) throw e;
     log(`TikTok run stopped before posting ${c.key}: ${e.message}`);
@@ -368,8 +369,8 @@ async function verifyPicks(queue, ledger, n) {
 /** Check one candidate for a dry run / audit: the same check a post gets, with the caption change shown. */
 async function judge(c, cache) {
   try {
-    const r = await checkCandidate(c, { cache });
-    return r.ok ? { picked: true, changes: r.changes } : { picked: false, kind: r.hold.kind, reason: r.hold.reason };
+    const r = await checkCandidate(c, { cache, readDrawn: readDrawnPrices });
+    return r.ok ? { picked: true, changes: r.changes, caption: r.caption } : { picked: false, kind: r.hold.kind, reason: r.hold.reason };
   } catch (e) { if (e instanceof CheckUnavailable) return { error: e.message }; throw e; }
 }
 
@@ -381,7 +382,7 @@ async function dryRun(queue, ledger) {
     seen++; skip.add(c.key);
     const j = await judge(c, cache);
     if (j.error) { console.log(`\nCHECK COULD NOT RUN: ${j.error}\nA real run would post nothing and email Junid.`); return; }
-    const { title, description } = tiktokText(c);
+    const { title, description } = tiktokText(j.picked ? { ...c, caption: j.caption } : c);
     console.log(`\n${j.picked ? `PICK ${++picked}` : "HELD"}: ${c.key} ${c.media} ${c.kind} (${(c.products || []).length} product(s)${c.drawn?.state === "none" ? "" : `, drawn price ${c.drawn?.state}`})${j.picked ? "" : `\n  held (${j.kind}): ${j.reason}`}${j.picked && j.changes.length ? `\n  caption price changed: ${j.changes.map((x) => `${x.from} -> ${x.to}`).join(", ")}` : ""}\n  title: ${title}\n  ${description.replace(/\n/g, "\n  ")}`);
   }
   console.log(`\ndry run: ${picked} would be posted, ${seen - picked} held on the way. Nothing was posted or written.`);
@@ -427,14 +428,14 @@ async function runOnce(admin, want) {
     const cache = new Map();
     const r = await slotLoop({
       queue, ledger, want, pickNext, log, gap, sleep, touch: touchLock,
-      check: (c) => checkCandidate(c, { cache }),
+      check: (c) => checkCandidate(c, { cache, readDrawn: readDrawnPrices }),
       post: (c) => postOne(c, ledger),
       onAbort: async (res, rn) => { // an outcome TikTok never confirmed ends the slot too (CodeRabbit, PR #1023)
         if (/unaudited/.test(res.reason || "")) { rn.unaudited = true; await verifyPicks(queue, ledger, want - rn.posted); }
         else if (!res.unknown) rn.stopped = res.reason; // a post whose outcome is unknown is never followed by a retry
       },
     });
-    run.posted = r.posted; run.failed.push(...r.failed); run.held = r.held; run.short = !!r.short; run.checkFailed = r.checkFailed || null;
+    run.checkRan = !r.checkFailed; run.posted = r.posted; run.failed.push(...r.failed); run.held = r.held; run.short = !!r.short; run.checkFailed = r.checkFailed || null;
     if (r.privacy) run.privacy = r.privacy;
     if (r.reason) run.reason = r.reason;
     if (r.stopped) run.stopped = r.stopped;
@@ -472,7 +473,12 @@ async function main() {
       let run;
       try { run = await runOnce(admin, want - total.posted); }
       catch (e) { log(`TikTok run error: ${e?.stack || e}`); unlock(); run = { connected: total.connected, posted: 0, failed: [], crashed: e?.message || String(e) }; }
-      Object.assign(total, run, { posted: total.posted + run.posted, failed: [...total.failed, ...run.failed], held: [...total.held, ...(run.held || [])], checkFailed: run.checkFailed || null, short: !!run.short });
+      const heldSeen = new Set(total.held.map((h) => h.key));
+      Object.assign(total, { reason: undefined, stopped: undefined, unaudited: undefined }, run, {
+        posted: total.posted + run.posted, failed: [...total.failed, ...run.failed],
+        held: [...total.held, ...(run.held || []).filter((h) => !heldSeen.has(h.key))],
+        // sticky: a failed check stays the slot's outcome until a later attempt actually completes a check
+        checkFailed: run.checkFailed || (run.checkRan ? null : total.checkFailed || null), short: !!run.short });
       const why = run.crashed ? null : run.unreachable ? run.reason : run.stopped;
       if (!why || !retryable(why) || attempt >= RETRIES || total.posted >= want) break;
       log(`TikTok: run stopped on a short outage (${why}); trying again in ${Math.round(RETRY_WAIT_MS / 60000)} min (retry ${attempt + 1}/${RETRIES})`);
