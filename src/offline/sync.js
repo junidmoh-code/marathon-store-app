@@ -1413,6 +1413,7 @@ export function createSyncEngine({
     // Has the feed read to the END of the log in this pass? The census is only
     // comparable with a copy that has (checkCensus).
     let feedCaughtUp = false;
+    let lineDown = false;
     const feedGate = legGate(FEED_LEDGER);
     if (!feedGate.ok) {
       report.feed = { applied: 0, deleted: 0, paths: [], skipped: feedGate.benched ? "benched" : "backing-off" };
@@ -1480,7 +1481,7 @@ export function createSyncEngine({
       }
       // `caughtUp`: read to the END of the log, not merely "this pass worked".
       report.feed = { applied, deleted, paths, caughtUp };
-      if (caughtUp) feedPageSize = CHANGE_PAGE_SIZE;
+      feedPageSize = CHANGE_PAGE_SIZE; // a whole pass got through: full pages again
       failures.delete(FEED_LEDGER);
       // A row this account was refused means the leg's copy can no longer be
       // kept current FOR THIS ACCOUNT: it stops being served, never deleted.
@@ -1528,7 +1529,7 @@ export function createSyncEngine({
         if (!legGate(FEED_LEDGER).ok && legGate(FEED_LEDGER).benched) await unserveChangeFedLegs(err);
         report.errors.push({ where: "feed", reason: err.name, message: err.message });
       } else {
-        if (err?.name === "OfflineTimeoutError") feedPageSize = FEED_SMALL_PAGE;
+        if (err?.name === "OfflineTimeoutError") { feedPageSize = FEED_SMALL_PAGE; lineDown = true; }
         if (applied + deleted > 0) report.feed = { applied, deleted, paths, skipped: "failed" };
         report.errors.push({ where: "feed", reason: err.name, message: err.message });
       }
@@ -1549,6 +1550,10 @@ export function createSyncEngine({
       report.repaired = null;
       return report;
     }
+
+    // The log timed out: the histories would each wait on the same line (up to
+    // 90 s), and reopening it comes after this pass. The retry walks them.
+    if (lineDown) return report;
 
     // 2. The two forward walks.
     const feedPaths = report.feed?.paths ?? [];

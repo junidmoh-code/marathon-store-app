@@ -66,7 +66,7 @@ export const SIGNAL_DEBOUNCE_MS = 400;
 export const PASS_BACKOFF_MS = 5 * 60 * 1000;
 // A change-log read that TIMED OUT is tried again sooner than that, each time
 // a little later: nothing is wrong with the copy, only with the line (S89).
-export const FEED_RETRY_MS = [15 * 1000, 30 * 1000, 60 * 1000, 2 * 60 * 1000, PASS_BACKOFF_MS];
+export const FEED_RETRY_MS = [15 * 1000, 30 * 1000, 60 * 1000];
 const PHOTO_YIELD_MS = 1000;
 // The photo leg runs LAST and only once the data legs are complete: a picture
 // must never be downloading while a number is missing.
@@ -363,6 +363,9 @@ export async function startOfflineMirror({
         if (state.behind) markMirrorFeedProgress(state.feedOkAt);
         else { state.caughtUpAt = state.feedOkAt; markMirrorFeedOk(state.feedOkAt); }
       } else {
+        // Pages that did land before one failed are progress: the copy is still
+        // being kept (servingDecision), it is just not current.
+        if (feed?.skipped === "failed") { state.feedOkAt = now(); state.behind = true; }
         markMirrorFeedFailed(now());
       }
     };
@@ -473,7 +476,10 @@ export async function startOfflineMirror({
         // The log itself did not answer: the line is dead, not slow (a phone
         // that slept). Reopen it now; the retry also asks for a pass.
         if (/key page/.test(feedError.message ?? "")) autoRetryUpdate(now());
-      } else if (report.errors.length) ms = PASS_BACKOFF_MS;
+      } else {
+        feedTimeouts = 0;
+        if (report.errors.length) ms = PASS_BACKOFF_MS;
+      }
     } catch (err) {
       state.lastError = { where: "pass", reason: err.name, message: err.message };
       ms = PASS_BACKOFF_MS;
@@ -508,7 +514,9 @@ export async function startOfflineMirror({
     const after = (await db.getMeta(FEED_CURSOR_META)) ?? null;
     if (stopped || suspended || signalUnsub) return;
     signalUnsub = adapter.subscribeNewChanges(CHANGES_ROOT, after, () => {
-      if (stopped) return;
+      // After a timeout the retry already on its way reads this too: a busy
+      // shop must not turn a slow line into back-to-back attempts.
+      if (stopped || feedTimeouts > 0) return;
       // Debounced: a refill run writes hundreds of records and they should
       // cost one pass, not hundreds.
       clearTimeoutFn(signalTimer);
@@ -797,6 +805,7 @@ export async function startOfflineMirror({
     // "Updating…" marker comes down in seconds rather than at the next tick.
     catchUp() {
       if (stopped || suspended || !wanted) return false;
+      signalled = true; // the changes only; the histories keep their own cadence
       schedule(0);
       return true;
     },

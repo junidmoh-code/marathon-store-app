@@ -96,9 +96,11 @@ describe("a phone that slept at order 100 with the shop at 320", () => {
     let dead = 1, lost = 3;
     p.w.adapter.readKeyPage = (path, o) => (path === CHANGES_ROOT && dead-- > 0 ? Promise.reject(timeout(`${path} (key page)`)) : realPage(path, o));
     p.w.adapter.readPath = (path, o) => (String(path).startsWith("customers/c7") && lost-- > 0 ? Promise.reject(timeout(path)) : realRow(path, o));
+    const walks = p.w.calls.readChildPage.length;
     await p.rt.tickOnce();
     expect(bounced).toHaveBeenCalledTimes(1);            // the dead line is reopened by itself
     expect(currentEmptyListState(() => true, p.tick())).toBe("loading"); // trying again already: never "no orders"
+    expect(p.w.calls.readChildPage.length).toBe(walks);  // and nothing else waited on the dead line first
     const waits = [];
     for (let i = 0; i < 40 && (await p.newest()) < 320; i += 1) waits.push(await p.next());
     expect(await p.newest()).toBe(320);
