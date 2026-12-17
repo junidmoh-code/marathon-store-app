@@ -73,7 +73,11 @@ export async function fetchLive(handle, io = {}) {
     if (!(e instanceof CheckUnavailable) || !admin) throw e;
     if (/429|rate/i.test(e.message)) storefrontBlockedUntil = Date.now() + 10 * 60000;
     try { return await admin(handle); }
-    catch (e2) { throw new CheckUnavailable(`${e.message.replace(/^check could not run: /, "")}; and ${String(e2.message).replace(/^check could not run: /, "")}`); }
+    catch (e2) {
+      // admin failed too: give the storefront its full patience before the check is called unable to run
+      try { return await fetchProduct(handle, io); }
+      catch (e3) { throw new CheckUnavailable(`${e.message.replace(/^check could not run: /, "")}; admin: ${String(e2.message).replace(/^check could not run: /, "")}${e3 instanceof CheckUnavailable ? "" : `; ${e3.message}`}`); }
+    }
   }
 }
 
@@ -113,7 +117,7 @@ const priceInts = (toks) => toks.map((t) => num(String(t).replace(/^R/, "")));
  *       the picture) | "caption" (a price we cannot place) | "price" (sizes priced differently).
  */
 export function prefilter(c) {
-  const hold = (kind, reason) => ({ ok: false, hold: { kind, reason } });
+  const hold = (kind, reason) => ({ ok: false, hold: { kind, reason, cheap: true } }); // cheap: decided without any network call
   const products = Array.isArray(c.products) ? c.products : [];
   if (!products.length) return hold("unknown", "no products recorded on the post");
   for (const p of products) if (!p || !p.pid || !p.handle) return hold("unknown", `a product cannot be identified (${p?.pid || p?.name || "no pid/handle"})`);

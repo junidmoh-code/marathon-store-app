@@ -90,13 +90,16 @@ function token() {
   } catch { return null; }
 }
 
-const HOLD_TTL = { stock: 90 * 60000, default: 8 * 3600000 };
+// A stock hold is looked at again after 90 minutes; any other costly hold after 36 h, or at once if the post record changed
+// (fingerprint of picture, products and caption). Holds decided without a network call are free to repeat and are not kept.
+const HOLD_TTL = { stock: 90 * 60000, default: 36 * 3600000 };
+const fingerprint = (c) => `${c.urls?.[0]}|${(c.products || []).map((p) => p?.pid).join(",")}|${c.caption}`;
 function readHolds() { try { const h = JSON.parse(readFileSync(HOLDS, "utf8")); return h && typeof h === "object" && !Array.isArray(h) ? h : {}; } catch { return {}; } }
 function rememberHold(c, h) {
-  if (DRY || STATUS || AUDIT) return;
+  if (DRY || STATUS || AUDIT || h.cheap) return;
   const all = readHolds(), t = Date.now();
   for (const k of Object.keys(all)) if (!(all[k]?.until > t)) delete all[k];
-  all[c.key] = { until: t + (HOLD_TTL[h.kind] || HOLD_TTL.default), kind: h.kind, reason: String(h.reason).slice(0, 200) };
+  all[c.key] = { until: t + (HOLD_TTL[h.kind] || HOLD_TTL.default), fp: fingerprint(c), kind: h.kind, reason: String(h.reason).slice(0, 200) };
   try { mkdirSync(STATE_DIR, { recursive: true }); writeFileSync(`${HOLDS}.tmp`, JSON.stringify(all, null, 1)); renameSync(`${HOLDS}.tmp`, HOLDS); } catch { /* best effort */ }
 }
 function readMemory() { try { return JSON.parse(readFileSync(MEMORY, "utf8")); } catch { return { sent: {} }; } }
@@ -451,10 +454,10 @@ async function runOnce(admin, want) {
     const n = counts(queue, ledger);
     const gap = () => (KICKOFF ? 3 * 60000 : slotGap());
     log(`TikTok run: ${want} post(s) as @${st.username} (${st.nickname}), privacy options ${JSON.stringify(st.privacyOptions)}; queue ${n.total} (${n.photos} photos, ${n.videos} videos): ${n.posted} live, ${n.pending} pending, ${n.failed} failed, ${n.waiting} waiting`);
-    const cache = new Map();
+    const cache = new Map(), holds = readHolds();
     const r = await slotLoop({
       queue, ledger, want, pickNext, log, gap, sleep, touch: touchLock,
-      skipInit: Object.entries(readHolds()).filter(([, v]) => v?.until > Date.now()).map(([k]) => k), onHold: rememberHold,
+      skipInit: queue.filter((c) => { const v = holds[c.key]; return v?.until > Date.now() && v.until < Date.now() + 48 * 3600000 && v.fp === fingerprint(c); }).map((c) => c.key), onHold: rememberHold,
       check: (c) => checkCandidate(c, { cache, readDrawn: readDrawnPrices, admin: adminProduct }),
       post: (c) => postOne(c, ledger),
       onAbort: async (res, rn) => { // an outcome TikTok never confirmed ends the slot too (CodeRabbit, PR #1023)

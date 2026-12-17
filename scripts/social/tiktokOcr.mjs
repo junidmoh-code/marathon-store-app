@@ -3,7 +3,7 @@
 // what it drew, so the check reads it back with tesseract (the same free local tool relabel-priced.mjs reads prices
 // with): left 62% of the picture, grayscale, at 1600 and 2400 px wide, light-on-dark and dark-on-light, two page modes = 8 passes.
 // Returns [[rand figures per pass], ...] ([] when the picture cannot be decoded: the item holds). The caller
-// (tiktokCheck.evaluate) passes a picture only when EVERY figure in EVERY pass is the current price and at least 3 of 4 passes read it, so a misread can hold an item but not pass a wrong one.
+// (tiktokCheck.evaluate) passes a picture only when EVERY figure in EVERY pass is the current price and at least 6 of 8 passes read it, so a misread can hold an item but not pass a wrong one.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { adminRequire } from "../adminRequire.mjs";
@@ -27,7 +27,8 @@ export async function readDrawnPrices(c, { fetchImpl = fetch } = {}) {
     if (e instanceof CheckUnavailable) throw e;
     throw new CheckUnavailable(`picture could not be fetched (${e?.message || e})`);
   }
-  const sharp = adminRequire(import.meta.url)("sharp");
+  let sharp;
+  try { sharp = adminRequire(import.meta.url)("sharp"); } catch (e) { throw new CheckUnavailable(`picture reader unavailable (${String(e?.message || e).slice(0, 100)})`); }
   {
     const passes = [];
     let left;
@@ -42,7 +43,11 @@ export async function readDrawnPrices(c, { fetchImpl = fetch } = {}) {
       for (const psm of [6, 11]) {
         let out;
         try { out = execFileSync(TESS, ["stdin", "stdout", "--psm", String(psm), "-c", "tessedit_char_whitelist=R0123456789,. ABCDEFGHIJKLMNOPQRSTUVWXYZ"], { input: png, stdio: ["pipe", "pipe", "pipe"], timeout: 30000 }).toString(); }
-        catch (e) { throw new CheckUnavailable(`picture reader failed (${e?.code || String(e?.stderr || e?.message).slice(0, 160)})`); }
+        catch (e) {
+          // tesseract missing = the check cannot run; a timeout or error on THIS picture = this picture cannot be read: the item holds
+          if (e?.code === "ENOENT" || e?.code === "EACCES") throw new CheckUnavailable(`picture reader missing (${e.code})`);
+          return [];
+        }
         passes.push(figuresIn(out));
       }
     }

@@ -8,13 +8,14 @@ import { CheckUnavailable } from "./tiktokCheck.mjs";
 
 const QUERY = `query ($h: String!) { productByIdentifier(identifier: { handle: $h }) {
   handle status onlineStoreUrl
-  variants(first: 100) { nodes { price availableForSale } }
+  variants(first: 250) { pageInfo { hasNextPage } nodes { price availableForSale } }
 } }`;
 
 /** Admin product -> the storefront-shaped body evaluate() reads, or null (not on the Online Store: the website does not have it). */
 export function shapeAdmin(p) {
   if (!p) return null;
   if (p.status !== "ACTIVE" || !p.onlineStoreUrl) return null;
+  if (p.variants?.pageInfo?.hasNextPage) throw new CheckUnavailable("Shopify admin: a product has more than 250 sizes");
   const vs = (p.variants?.nodes || []).map((v) => ({ price: Math.round(Number(v.price) * 100), available: v.availableForSale === true }));
   if (!vs.length || vs.some((v) => !Number.isFinite(v.price))) throw new CheckUnavailable("Shopify admin reply for a product was unreadable");
   return { handle: p.handle, available: vs.some((v) => v.available), variants: vs };
@@ -23,8 +24,10 @@ export function shapeAdmin(p) {
 let gql = null;
 export async function adminProduct(handle) {
   try {
+    const { STORE } = await import("../shopify/storeConfig.mjs");
+    if (STORE.key !== "marathon") throw new CheckUnavailable("Shopify admin is not pointed at the Marathon store");
     gql ||= (await import("../shopify/client.mjs")).graphql;
-    const data = await gql(QUERY, { h: handle });
+    const data = await Promise.race([gql(QUERY, { h: handle }), new Promise((_, no) => setTimeout(() => no(new Error("timeout after 30 s")), 30000).unref())]);
     const body = shapeAdmin(data?.productByIdentifier);
     return body ? { state: "ok", body } : { state: "gone" };
   } catch (e) {

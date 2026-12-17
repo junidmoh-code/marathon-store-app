@@ -251,6 +251,27 @@ describe("slotLoop", () => {
   });
 });
 
+
+describe("slotLoop limits", () => {
+  const base = (o) => { const ledger = { families: {}, last: null }; return { ledger, want: 3, pickNext, post: async (c) => { ledger.families[c.key] = { state: "live" }; return { ok: true }; }, gap: () => 0, sleep: async () => {}, log: () => {}, ...o }; };
+  it("holds decided without a network call (cheap) do not count toward the scan limit", async () => {
+    const r = await slotLoop(base({ queue: mkQueue(60), maxHeld: 5, check: async (c) => (Number(c.key.slice(1)) < 50 ? { ok: false, hold: { kind: "drawn", reason: "x", cheap: true } } : { ok: true, caption: "" }) }));
+    expect(r.held).toHaveLength(50); expect(r.posted).toBe(3);
+  });
+  it("costly holds stop the slot short after maxHeld, with the scan limit flagged", async () => {
+    const r = await slotLoop(base({ queue: mkQueue(60), maxHeld: 5, check: async () => ({ ok: false, hold: { kind: "drawn", reason: "x" } }) }));
+    expect(r.held).toHaveLength(5); expect(r.short).toBe(true); expect(r.scanLimit).toBe(true); expect(r.posted).toBe(0);
+  });
+  it("skipInit items (held recently) are not looked at again", async () => {
+    const seen = []; await slotLoop(base({ queue: mkQueue(6), skipInit: ["k0", "k1"], check: async (c) => { seen.push(c.key); return { ok: true, caption: "" }; } }));
+    expect(seen).toEqual(["k2", "k3", "k4"]);
+  });
+  it("a slot that has been scanning past scanMs ends short", async () => {
+    let t = 0; const r = await slotLoop(base({ queue: mkQueue(10), scanMs: 1000, now: () => (t += 600), check: async () => ({ ok: false, hold: { kind: "stock", reason: "x" } }) }));
+    expect(r.scanLimit).toBe(true);
+  });
+});
+
 // ── what buildQueue records for the check ────────────────────────────────────
 const ok = { instagram: { state: "ok" } };
 const P = (n, price) => ({ pid: `p${n}`, handle: `h${n}`, name: `n${n}`, ...(price != null ? { price } : {}) });
