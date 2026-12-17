@@ -20,10 +20,10 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
 const { canPackWebOrders } = require("../lib/web-order-packer.cjs");
-const { restoreFound } = require("../lib/web-writedown.cjs");
-const { applyMovementAdmin } = require("../lib/admin-movement.cjs");
+const { resumeStock } = require("../lib/online-item-found-stock.cjs");
 const logic = require("../lib/online-item-found.cjs");
 
+const QUEUE_PATH = "online_item_found_queue";
 const val = async (db, path) => (await db.ref(path).get()).val();
 
 /** A transaction that survives the cold-null trap (a function has no cache): the node is read first and judged. */
@@ -58,24 +58,6 @@ async function readPlan(db, orderKey, lineIndex, order, line) {
   return logic.stockPlan({ orderKey, lineIndex, line, writeDowns, committed, ledgerHas: (id) => ledger.has(id) });
 }
 
-/** The put-back, once, from the directive the claim recorded. → "restored" | "settled". Idempotent: a second run finds the movement made / the row closed. */
-async function runStock(db, { orderKey, line, directive, uid, nowIso }) {
-  const sizeKey = String(line.sizeKey ?? "_");
-  if (directive.kind === "writedown") {
-    const r = await restoreFound(db, { pid: line.pid, sizeKey, loc: directive.loc, why: "item_found", by: `item_found:${uid}` }, { nowIso });
-    if (!r.ok) throw new Error(`put-back refused: ${r.reason}`);
-    return r.restored ? "restored" : "settled";
-  }
-  const label = `#${(await val(db, `online_orders/${orderKey}/orderNumber`)) ?? orderKey}`;
-  const res = await applyMovementAdmin(db, {
-    type: "adjustment", productId: line.pid, size: line.size == null || line.size === "" ? "_" : String(line.size), sizeKey, qty: 1, to: directive.loc,
-    movementId: directive.movementId, actor: `item_found:${uid}`, actorRole: "admin", reason: `item found: online pick ${label} was in the packer's hands (undoes ${directive.undoes})`,
-    link: { orderId: String(orderKey) },
-  }, { nowIso });
-  if (!res.ok) throw new Error(`put-back refused: ${res.reason}`);
-  return "restored";
-}
-
 async function handle(db, request, { now = Date.now(), canPack = canPackWebOrders } = {}) {
   const uid = request.auth && request.auth.uid;
   if (!uid || request.auth.token?.firebase?.sign_in_provider === "anonymous") throw new HttpsError("unauthenticated", "Sign in first.");
@@ -98,6 +80,8 @@ async function handle(db, request, { now = Date.now(), canPack = canPackWebOrder
 
   let state = "already";
   let plan;
+  // The index row FIRST (like Not available's queue): if this function dies after the claim, the Mac mini's sweep still finds the line.
+  if (!early?.already) await db.ref(`${QUEUE_PATH}/${orderKey}__${lineIndex}`).set({ orderKey, lineIndex, at: now });
   if (!early) {
     plan = await readPlan(db, orderKey, lineIndex, order0, line0);
     let refused = null;
@@ -116,19 +100,14 @@ async function handle(db, request, { now = Date.now(), canPack = canPackWebOrder
     state = mine ? "found" : "already";
   }
 
-  // THE STOCK STEP — a retry or the second caller resumes it; the directive and its movement ids make it at most once.
-  const fresh = await val(db, orderPath);
-  const line = fresh ? logic.lineAt(fresh, lineIndex) : null;
-  const rec = line?.itemFound?.stock || { state: "none" };
-  let stock = rec.state === "pending" ? null : rec.state;
-  if (stock == null) {
-    stock = await runStock(db, { orderKey, line, directive: rec, uid, nowIso });
-    await db.ref(`${orderPath}/lines/${lineIndex}/itemFound/stock`).update({ state: stock, doneAt: now });
-  }
-  return { ok: true, state, loc: line?.itemFound?.loc ?? null, stock, serverNow: now };
+  // THE STOCK STEP — a retry, the second caller or the Mac mini's sweep resumes it; the directive and its movement ids make it at most once.
+  const stock = (await resumeStock(db, { orderKey, lineIndex, by: `item_found:${uid}`, now })) ?? "none";
+  const loc = logic.lineAt(await val(db, orderPath), lineIndex)?.itemFound?.loc ?? null;
+  return { ok: true, state, loc, stock, serverNow: now };
 }
 
 exports.handle = handle;
+exports.QUEUE_PATH = QUEUE_PATH;
 exports.txn = txn;
 exports.onlineItemFound = onCall({ region: "europe-west1", memory: "256MiB", timeoutSeconds: 60 }, async (request) => {
   try { return await handle(admin.database(), request); } catch (err) {

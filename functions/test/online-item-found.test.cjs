@@ -75,7 +75,7 @@ test("the packer's 'Not here' mark wrote the count down: exactly that one piece 
     unavailableRequests: { l1_p9_XL: { rid: "l1_p9_XL", lineIndex: 1, pid: "p9", sizeKey: "XL", reason: "not_here", fromLoc: "marathon-pe", gen: 1, state: "committed", committedAt: NOW - 600e3,
       steps: { stock: { state: "done", movements: [{ id: "online_unavail_9001_l1_p9_XL_g1_notfound", type: "adjustment", from: "marathon-pe", to: null }] } } } },
   }, { source: { status: "unavailable" }, unavailable: { reason: "not_here", rid: "l1_p9_XL", gen: 1, fromSource: { locationId: "marathon-pe", status: "display" } } }));
-  root(db).stock["marathon-pe"].p9.XL = cell(0);
+  root(db).stock["marathon-pe"].p9.XL = { ...cell(0), mv: "online_unavail_9001_l1_p9_XL_g1_notfound" }; // the shelf is exactly as that write-down left it
   root(db).stock_movements = { online_unavail_9001_l1_p9_XL_g1_notfound: { type: "adjustment", productId: "p9" } };
   const r = await handle(db, req(), { now: NOW, canPack: yes });
   assert.equal(r.stock, "restored");
@@ -155,4 +155,48 @@ test("the door: not a packer is refused; anonymous refused; bad keys refused", a
   await assert.rejects(handle(db, req({ orderKey: "../x" }), { now: NOW, canPack: yes }), (e) => e.code === "invalid-argument");
   await assert.rejects(handle(db, req({ lineIndex: -1 }), { now: NOW, canPack: yes }), (e) => e.code === "invalid-argument");
   assert.equal(L1(db).source.status, "not_found");
+});
+
+test("a recount or delivery since the 'Not here' write-down already settled the count: nothing is added", async () => {
+  const db = makeFakeDb(world({
+    unavailableRequests: { l1_p9_XL: { rid: "l1_p9_XL", lineIndex: 1, pid: "p9", sizeKey: "XL", reason: "not_here", fromLoc: "marathon-pe", gen: 1, state: "committed",
+      steps: { stock: { state: "done", movements: [{ id: "mv_nf", type: "adjustment", from: "marathon-pe", to: null }] } } } },
+  }, { source: { status: "unavailable" } }));
+  root(db).stock["marathon-pe"].p9.XL = { ...cell(1), mv: "a_later_count" }; // counted since: the piece is already on the books
+  root(db).stock_movements = { mv_nf: { type: "adjustment" } };
+  const r = await handle(db, req(), { now: NOW, canPack: yes });
+  assert.equal(r.stock, "settled");
+  assert.equal(root(db).stock["marathon-pe"].p9.XL.qty, 1);
+});
+
+test("no proven write-down on a line being searched at a hub: the piece is at Marathon PE, so packing deducts there, not at the hub", async () => {
+  const db = makeFakeDb(world({}, { source: { locationId: "hub1", status: "resolving", orderKeys: ["KQZ"] } }));
+  const r = await handle(db, req(), { now: NOW, canPack: yes });
+  assert.equal(r.loc, "marathon-pe");
+  assert.equal(L1(db).source.locationId, "marathon-pe");
+});
+
+test("a first run that died after the claim: the next call (even once the order is packed) finishes the put-back, once", async () => {
+  const db = makeFakeDb(world());
+  await W.writeDownSingle(db, { pid: "p9", sizeKey: "XL", size: "XL", loc: "marathon-pe", kind: "shop_not_found", orderId: "9001", orderNumber: 3054, line: 1, gen: 0, by: "u-z", at: NOW - 1800e3 }, { nowIso: iso(NOW - 1700e3) });
+  // The claim landed but the stock step never ran (simulated by running only the claim half).
+  const logic = require("../lib/online-item-found.cjs");
+  const o = root(db).online_orders[9001];
+  const plan = logic.stockPlan({ orderKey: "9001", lineIndex: 1, line: o.lines[1], writeDowns: root(db).online_writedowns.p9.XL });
+  await db.ref("online_orders/9001").set(logic.foundOrder(o, 1, { rid: logic.foundId("9001", 1, o.lines[1]), now: NOW, by: { uid: "u-yusuf", name: "yusuf" }, plan }));
+  assert.equal(root(db).stock["marathon-pe"].p9.XL.qty, 0);
+  assert.equal(L1(db).itemFound.stock.state, "pending");
+  await db.ref("online_orders/9001/status").set("packed"); // the order was packed in between
+  const r = await handle(db, req(), { now: NOW + 60e3, canPack: yes });
+  assert.deepEqual({ ok: r.ok, state: r.state, stock: r.stock }, { ok: true, state: "already", stock: "restored" });
+  assert.equal(root(db).stock["marathon-pe"].p9.XL.qty, 1);
+  await handle(db, req(), { now: NOW + 90e3, canPack: yes });
+  assert.equal(root(db).stock["marathon-pe"].p9.XL.qty, 1);
+  assert.equal(Object.values(root(db).stock_movements).filter((m) => m.type === "web_found").length, 1);
+});
+
+test("the Mac mini's queue row is written first, so a lost claim still finds the line", async () => {
+  const db = makeFakeDb(world());
+  await handle(db, req(), { now: NOW, canPack: yes });
+  assert.deepEqual(root(db).online_item_found_queue["9001__1"], { orderKey: "9001", lineIndex: 1, at: NOW });
 });

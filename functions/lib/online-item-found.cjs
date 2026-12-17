@@ -41,10 +41,12 @@ const requestsFor = (order, key, lineIndex) => Object.entries(order?.[key] || {}
  */
 function cannotFind(order, orderKey, lineIndex, line) {
   if (!order) return { why: "That order could not be found." };
+  // Claimed already (a double tap, a second tablet, or a retry after a failed stock step): never a refusal — even once the order is packed,
+  // so the put-back a failed first run left pending can still be finished.
+  if (line?.itemFound && line.itemFound.rid === foundId(orderKey, lineIndex, line)) return { already: true };
   if (!OPEN_STATUSES.includes(order.status)) return { why: order.status === "packed" ? "This order is already packed." : "This order is not open any more." };
   if (order.pack || order.packClaim) return { why: "This order is being packed right now." };
   if (!line || !line.pid) return { why: "That line is not on the order any more." };
-  if (line.itemFound && line.itemFound.rid === foundId(orderKey, lineIndex, line)) return { already: true };
   if (line.reship) return { why: "That item was already sold in the first parcel." };
   const st = line.source?.status ?? null;
   if (st === "resolved") return { why: "This line is already settled — refunded or credited." };
@@ -78,7 +80,7 @@ function cannotFind(order, orderKey, lineIndex, line) {
 function stockPlan({ orderKey, lineIndex, line, writeDowns = {}, committed = null, ledgerHas = () => false }) {
   // 1. A website not-found wrote this shelf down for THIS line: that is the proof, and that shelf is where the piece goes back.
   for (const [loc, row] of Object.entries(writeDowns || {})) {
-    if (row && row.mvId && String(row.orderId) === String(orderKey) && Number(row.line) === Number(lineIndex)) return { loc, restore: { kind: "writedown", loc }, why: "the shelf that was written down for this line" };
+    if (row && row.mvId && String(row.orderId) === String(orderKey) && Number(row.line) === Number(lineIndex)) return { loc, restore: { kind: "writedown", loc, expectMvId: row.mvId }, why: "the shelf that was written down for this line" };
   }
   // 2. The packer's "Not here" mark wrote the source's count down by one (an adjustment out): put exactly that back.
   if (committed && committed.reason === "not_here" && committed.steps?.stock?.state === "done") {
@@ -86,8 +88,8 @@ function stockPlan({ orderKey, lineIndex, line, writeDowns = {}, committed = nul
     if (mv && mv.id && ledgerHas(mv.id)) return { loc: mv.from, restore: { kind: "unavailable", loc: mv.from, movementId: `item_found_${keySafe(orderKey)}_${committed.rid}_g${Number(committed.gen) || 1}`, rid: committed.rid, gen: Number(committed.gen) || 1, undoes: mv.id }, why: "the count the Not here mark wrote down" };
   }
   // 3. No write-down can be proven: no count changes. The piece is at the place the line was sent to, else here at Marathon PE.
-  const prev = line?.unavailable?.fromSource?.locationId || null;
-  return { loc: line?.source?.locationId || prev || PACKING_LOC, restore: null, why: "no write-down to put back" };
+  // (Not the place the line is being SEARCHED at now: the piece is in the packer's hands at Marathon PE.)
+  return { loc: line?.unavailable?.fromSource?.locationId || PACKING_LOC, restore: null, why: "no write-down to put back" };
 }
 
 /**

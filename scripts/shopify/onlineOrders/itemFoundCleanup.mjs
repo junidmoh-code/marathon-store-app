@@ -10,11 +10,14 @@
 //   • the escalation registry row, the order's attention flag once no line needs a person, and the stock hold for the product.
 // Idempotent: every step is a transaction that finds its own work done; a crash leaves cleanup "pending" and the next tick
 // finishes it. Nothing here moves stock or messages anyone.
+import { createRequire } from "node:module";
 import { ONLINE_ORDERS_PATH, ONLINE_RESERVATIONS_PATH, LINE_STATUS } from "../../../src/utils/onlineOrders.js";
 import { linesOf, holdRowsFor, placeName } from "./orderModel.mjs";
 import { ESCALATIONS_PATH, withdrawRequest } from "./escalate.mjs";
 import { clearAttentionIfSettled } from "./orderNowRequests.mjs";
 
+const { resumeStock } = createRequire(import.meta.url)("../../../functions/lib/online-item-found-stock.cjs");
+const QUEUE_PATH = "online_item_found_queue";
 const MAX_ATTEMPTS = 5;
 const saDate = (ms) => new Date(ms + 2 * 3600e3).toISOString().slice(0, 10);
 const clean = (o) => JSON.parse(JSON.stringify(o ?? null));
@@ -32,6 +35,7 @@ export async function applyItemFoundCleanups(ctx, id, order) {
     const f = line.itemFound;
     const base = `${ONLINE_ORDERS_PATH}/${id}/lines/${i}/itemFound/cleanup`;
     const notes = [];
+    const sentOn = []; // a hub already sent its piece: it is not undone — a person is told to send it back
     try {
       const prev = f.prevSource || {};
       // 1. Hub orders still incoming: gone from the hub's queue. One already sent stays (the normal path takes it).
@@ -43,8 +47,9 @@ export async function applyItemFoundCleanups(ctx, id, order) {
           return undefined;
         });
         const left = r.snapshot?.val();
+        if (left) sentOn.push({ key: k, hub: left.hub });
         if (!left) notes.push(`hub order ${k} cancelled (removed from ${placeName(prev.locationId)}'s queue)`);
-        else notes.push(`hub order ${k} left as it is (${left.status}: ${placeName(left.hub) } already answered it) — its movement is not undone`);
+        if (left) notes.push(`hub order ${k} left as it is (${left.status}: ${placeName(left.hub) } already answered it) — its movement is not undone`);
       }
       // 2. The shop's strip entry still open.
       if (typeof prev.entryKey === "string" && prev.entryKey.startsWith("displayChecks_active/")) {
@@ -64,6 +69,10 @@ export async function applyItemFoundCleanups(ctx, id, order) {
         notes.push(`${esc.request.kind} request ${esc.request.key} ${said[rel.action] || rel.action}`);
       }
       if (esc) await ctx.db.ref(`${ESCALATIONS_PATH}/${id}_${i}`).set(null);
+      if (sentOn.length) {
+        await ctx.db.ref(`${ONLINE_ORDERS_PATH}/${id}/itemFoundSent`).set(clean({ at: ctx.now, pieces: sentOn }));
+        await ctx.db.ref(`${ONLINE_ORDERS_PATH}/${id}/attention`).set({ kind: "item_found_extra", reason: `Item found at Marathon PE, but ${sentOn.map((s) => `${s.key} was already sent from ${s.hub ?? "the hub"}`).join(", ")} — return it to the hub`, at: ctx.now });
+      }
       // 4. The order no longer needs a person for this line; the stock hold follows the line as it is now.
       await clearAttentionIfSettled(ctx, id);
       const fresh = (await ctx.get(`${ONLINE_ORDERS_PATH}/${id}`)) || order;
@@ -83,6 +92,36 @@ export async function applyItemFoundCleanups(ctx, id, order) {
     }
   }
   return any;
+}
+
+/**
+ * Every tick, for EVERY order whatever its status (the packer packs within minutes of the tap): finish what a claim left to do — the
+ * stock put-back a callable that died after the claim never ran, and the cancelling of the search. The queue row the callable writes
+ * BEFORE its claim is the index; a row whose claim never landed is dropped after 10 minutes. → number of lines worked on.
+ */
+export async function sweepItemFound(ctx) {
+  let rows = {}; // the queue is tiny work, not data: a row is deleted as soon as its line is done
+  try { rows = (await ctx.db.ref(QUEUE_PATH).get()).val() || {}; } catch (e) { ctx.log?.(`  ✗ item-found queue unreadable (${String(e?.message || e)})`); return 0; }
+  let n = 0;
+  for (const [key, row] of Object.entries(rows).slice(0, 50)) {
+    const { orderKey, lineIndex } = row || {};
+    if (!orderKey || !Number.isInteger(lineIndex)) { await ctx.db.ref(`${QUEUE_PATH}/${key}`).set(null); continue; }
+    try {
+      const line = (await ctx.db.ref(`${ONLINE_ORDERS_PATH}/${orderKey}/lines/${lineIndex}`).get()).val();
+      if (!line?.itemFound) { if (ctx.now - (Number(row.at) || 0) > 10 * 60e3) await ctx.db.ref(`${QUEUE_PATH}/${key}`).set(null); continue; }
+      if (line.itemFound.stock?.state === "pending") {
+        const out = await resumeStock(ctx.db, { orderKey, lineIndex, by: "item_found:sweep", now: ctx.now });
+        ctx.log?.(`  ✓ ${orderKey} line ${lineIndex + 1}: Item found put-back finished (${out})`); n++;
+      }
+      if (line.itemFound.cleanup?.state === "pending") {
+        const order = (await ctx.get(`${ONLINE_ORDERS_PATH}/${orderKey}`)) || null;
+        if (order && await applyItemFoundCleanups(ctx, orderKey, order)) n++;
+      }
+      const after = (await ctx.db.ref(`${ONLINE_ORDERS_PATH}/${orderKey}/lines/${lineIndex}/itemFound`).get()).val();
+      if (after && after.stock?.state !== "pending" && after.cleanup?.state !== "pending") await ctx.db.ref(`${QUEUE_PATH}/${key}`).set(null);
+    } catch (e) { ctx.log?.(`  ✗ item-found sweep ${key}: ${String(e?.message || e)}`); }
+  }
+  return n;
 }
 
 export const _test = { LINE_STATUS };

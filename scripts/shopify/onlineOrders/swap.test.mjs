@@ -83,7 +83,7 @@ function harness(f, { orders = [shopifyOrder()] } = {}) {
   };
   const deps = {
     db: f.db, graphql, nowMs: async () => NOW, send: async (m) => { mails.push(m); }, increment,
-    saDate: () => "2026-10-24", log: () => {}, courier: { getRates: async () => { throw new Error("no rates"); } }, courierLog: () => {},
+    saDate: () => "2026-10-24", log: (m) => { if (process.env.DBG) console.log(m); }, courier: { getRates: async () => { throw new Error("no rates"); } }, courierLog: () => {},
   };
   return { mails, tick: (over = {}) => runOrdersPoll({ ...deps, ...over }) };
 }
@@ -806,6 +806,18 @@ describe("Item found: the search for the line is cancelled, once, for that line 
     await h.tick();
     expect(f.read(`orders/${C(0)}`)).toMatchObject({ status: "ready" });
     expect(line(f, 0).itemFound.cleanup.notes.join(" ")).toMatch(/left as it is \(ready/);
+    expect(order(f).attention).toMatchObject({ kind: "item_found_extra" }); // a person is told to send it back
+    expect(order(f).attention.reason).toMatch(/return it to the hub/);
+  });
+  it("the order is packed before the Mac mini's next pass: the sweep still cancels the search and finishes a pending put-back", async () => {
+    const { f, h } = await ingested();
+    await claim(f, 0);
+    await f.db.ref("online_item_found_queue/9001__0").set({ orderKey: "9001", lineIndex: 0, at: NOW });
+    await f.db.ref("online_orders/9001/status").set("packed");
+    await h.tick();
+    expect(f.read(`orders/${C(0)}`)).toBeNull();
+    expect(line(f, 0).itemFound.cleanup).toMatchObject({ state: "done" });
+    expect(f.read("online_item_found_queue/9001__0")).toBeNull();
   });
   it("a strip entry still open is closed 'cancelled'; one already handed over is left", async () => {
     const { f, h } = await ingested();
