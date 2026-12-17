@@ -129,9 +129,10 @@ describe("S100 stability and typing", () => {
     expect(sameFilterResult(run(f), run(f))).toBe(true);
     expect(sameFilterResult(run(f), run(toggleBrand(emptyFilter(), "Jordan")))).toBe(false);
   });
-  it("a thousands comma is dropped while typing, so 1,200 means 1200", () => {
-    expect(setPriceBox(emptyFilter(), "from", "1,200").price.from).toBe("1200");
+  it("the box keeps what is typed; a thousands comma means 1200, a decimal comma means 449.99", () => {
+    expect(setPriceBox(emptyFilter(), "from", "1,200").price.from).toBe("1,200");
+    expect(setPriceBox(emptyFilter(), "from", "449,").price.from).toBe("449,");
     expect(priceBounds(setPriceBox(emptyFilter(), "from", "1,200").price).min).toBe(1200);
-    expect(setPriceBox(emptyFilter(), "from", "449,99").price.from).toBe("449.99");
+    expect(priceBounds(setPriceBox(emptyFilter(), "from", "449,99").price).min).toBe(449.99);
   });
 });
