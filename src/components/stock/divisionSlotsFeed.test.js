@@ -14,6 +14,9 @@ describe("S99 the per-division slot feed", () => {
     expect(divisionSlotPath("a/b")).toBeNull();
     expect(divisionSlotPath(undefined)).toBeNull();
   });
+  it("the device's own shop is never dropped", () => {
+    expect(divisionSlotShops(["a", "b", "z"], { ownShop: "z" })).toEqual(["a", "z"]);
+  });
   it("unsafe or missing ids and extra shops are dropped", () => {
     expect(divisionSlotShops(["a/b", "x", "y", "z"])).toEqual(["x", "y"]);
     expect(divisionSlotShops(null)).toEqual([]);

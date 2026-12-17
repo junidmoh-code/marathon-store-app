@@ -16,10 +16,12 @@ export const DIVISION_SLOT_SHOPS_MAX = 2;
 /** The shop ids whose slots a device outside Section 2 should read: its own
  *  division's stores, at most two, in a stable order. [] when the device is a
  *  Section 2 device (it has the whole-node feed already) or has no division. */
-export function divisionSlotShops(storeIds, { onSection2Hubs = false } = {}) {
+export function divisionSlotShops(storeIds, { onSection2Hubs = false, ownShop = null } = {}) {
   if (onSection2Hubs || !Array.isArray(storeIds)) return [];
-  return [...new Set(storeIds.filter((s) => typeof s === "string" && SAFE.test(s)))]
-    .sort().slice(0, DIVISION_SLOT_SHOPS_MAX);
+  const ids = [...new Set(storeIds.filter((s) => typeof s === "string" && SAFE.test(s)))].sort();
+  // The device's own shop always stays in, even if the registry ever lists more than two.
+  const own = ids.includes(ownShop) ? [ownShop] : [];
+  return [...own, ...ids.filter((s) => s !== ownShop)].slice(0, DIVISION_SLOT_SHOPS_MAX).sort();
 }
 
 /** The path of one shop's slots, or null (hooks take null as "do not read"). */
