@@ -14,7 +14,7 @@ const src = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
 
 test("the rule names every part of Junid's request and nothing that adds a glove", () => {
   for (const w of ["black knitted glove", "brand new", "no holes", "no skin showing through", "loose threads", "pulls", "fluff", "stains",
-    "same hand position and grip", "never cover any more of the product", "never change the product itself", "overrides any reference photo", "do not add a glove"]) {
+    "same hand position and grip", "never cover any more of the product", "never change the product itself", "overrides any reference photo", "never adds a hand or a glove", "never keeps a hand that the other instructions remove"]) {
     assert.ok(GLOVE_PROMPT_LINE.includes(w), `missing: ${w}`);
   }
 });
