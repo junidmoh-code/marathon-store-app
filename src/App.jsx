@@ -179,6 +179,7 @@ import AttentionView from "./components/stock/AttentionView";
 import { hasStockAccess } from "./components/stock/stockAccess";
 import AssistantLabelFinder from "./components/assistant/AssistantLabelFinder";
 import OrderLinesPanel from "./components/assistant/OrderLinesPanel.jsx";
+import { nameSuggestionsAllowed } from "./components/assistant/nameSuggestionRule";
 import SneakerWall from "./components/assistant/SneakerWall.jsx";
 import { HiResPhoto } from "./components/assistant/HiResPhoto.jsx";
 import { WallPair } from "./components/assistant/WallPair.jsx";
@@ -2474,7 +2475,9 @@ function matchCustomers(customers, query, mode) {
 
 // Floating dropdown rendered absolutely under an input. `onPick` receives
 // the chosen customer; `onAddNew` is the manual-entry escape hatch.
-function CustomerSuggestionDropdown({ query, mode, customers, onPick, onAddNew }) {
+export function CustomerSuggestionDropdown({ query, mode, customers, onPick, onAddNew, phone = "" }) {
+  // S97: a name box beside a filled phone box suggests nothing (shared rule).
+  if (mode === "name" && !nameSuggestionsAllowed(phone)) return null;
   const matches = matchCustomers(customers, query, mode);
   if (!query || query.trim().length === 0) return null;
   return (
@@ -10399,7 +10402,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                 <input value={customerName} placeholder="e.g. Ahmed" style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
                        onChange={e => { setCustomerName(e.target.value); setNameDD(true); }}
                        onFocus={() => setNameDD(true)} onBlur={() => setTimeout(() => setNameDD(false), 150)} />
-                {nameDD && <CustomerSuggestionDropdown query={customerName} mode="name" customers={customerIndex} onPick={p => { onPickCustomer(p); setNameDD(false); }} onAddNew={() => setNameDD(false)} />}
+                {nameDD && <CustomerSuggestionDropdown query={customerName} mode="name" phone={customerPhone} customers={customerIndex} onPick={p => { onPickCustomer(p); setNameDD(false); }} onAddNew={() => setNameDD(false)} />}
               </div>
               <div style={{ position: "relative" }}>
                 <div className="ad-qlab">Phone *</div>
@@ -13388,7 +13391,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                      style={inputStyle} />
               {nameDropdownOpen && (
                 <CustomerSuggestionDropdown
-                  query={customerName} mode="name" customers={customerIndex}
+                  query={customerName} mode="name" phone={customerPhone} customers={customerIndex}
                   onPick={pickCustomer}
                   onAddNew={() => setNameDropdownOpen(false)}
                 />
