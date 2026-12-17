@@ -68,7 +68,8 @@ async function registerDivisionSend(db, orderId, order, { registry, via = "send_
   for (const s of shops) for (const [id, r] of Object.entries(rowsByShop[s])) {
     if (!r || r.requestOrderId !== String(orderId) || (Date.parse(r.openedAt || "") || 0) < createdMs) continue;
     if (r.status === "open" && r.sizeKey !== sizeKey) { resizeStore = s; continue; }
-    if (r.status === "open" || r.closedReason !== "cancelled") return { skip: "already_registered", rowId: id, store: s };
+    // Only an open row, or one a sale closed, is this send's registration; cancelled / replaced / corrected rows are not.
+    if (r.status === "open" || r.closedReason === "sold") return { skip: "already_registered", rowId: id, store: s };
   }
   if (via === "catchup") {
     // A catch-up only fills a gap: any open row in the division means a record already exists.
@@ -77,7 +78,7 @@ async function registerDivisionSend(db, orderId, order, { registry, via = "send_
 
   const hub = order.displayRefillHub || order.placedAtHub || order.hub || null;
   // Same gate as the app: a send registers only at an in-service hub.
-  if (!hub || !SAFE.test(hub) || !displayHubs(registry).includes(hub)) return { skip: "hub_not_in_service" };
+  if (!hub || !SAFE.test(hub) || !["hub1", "hub2", "hub3", ...displayHubs(registry)].includes(hub)) return { skip: "hub_not_in_service" };
   const store = resizeStore || pickShop(shops, rowsByShop);
   const rowId = rowIdFor(orderId, at);
   const row = {
@@ -108,4 +109,27 @@ async function registerDivisionSend(db, orderId, order, { registry, via = "send_
   return { ok: true, rowId, store, size: sizeRaw };
 }
 
-module.exports = { registerDivisionSend, rowIdFor, pickShop, shopsOfDivision };
+/** The old app's UNDO of a division send writes only the order, and closes no row. Cancel what this
+ *  send opened (open rows of the same order, opened on/after the order was created). */
+async function cancelDivisionSend(db, orderId, order, { registry }) {
+  if (!order || !SAFE.test(String(orderId)) || order.destShop || order.displayPairRequest === true) return { skip: "not_division" };
+  const n = order.displayDivision; const pid = order.productId;
+  if (n === null || n === undefined || !pid || !SAFE.test(pid)) return { skip: "not_division" };
+  const createdMs = Date.parse(order.createdAt || "") || 0;
+  const at = new Date().toISOString(); const closed = [];
+  for (const s of shopsOfDivision(registry, Number(n))) {
+    const rows = (await val(db, `${ROWS}/${s}/${pid}`)) || {};
+    for (const r of openRowsInOrder(rows)) {
+      if (r.requestOrderId !== String(orderId) || (Date.parse(r.openedAt || "") || 0) < createdMs) continue;
+      const res = await db.ref(`${ROWS}/${s}/${pid}/${r.rowId}`).transaction((cur) => claimClose(cur, { at, reason: "cancelled", via: "undo", movementId: orderId, inferred: null }));
+      if (res.committed) closed.push(`${s}/${r.rowId}`);
+    }
+    if (closed.some((c) => c.startsWith(`${s}/`)) && !openRowsInOrder((await val(db, `${ROWS}/${s}/${pid}`)) || {}).length) {
+      await db.ref(`${SLOTS}/${s}/${pid}`).transaction((cur) => (!cur || cur.sizeKey == null ? undefined
+        : { ...cur, size: null, sizeKey: null, source: "display_undo", at, by: null, orderId: String(orderId), prevSize: cur.size || null }));
+    }
+  }
+  return closed.length ? { ok: true, closed } : { skip: "nothing_open" };
+}
+
+module.exports = { cancelDivisionSend, registerDivisionSend, rowIdFor, pickShop, shopsOfDivision };

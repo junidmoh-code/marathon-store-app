@@ -2,7 +2,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { registerDivisionSend } = require("../displayRows/divisionSend.cjs");
+const { registerDivisionSend, cancelDivisionSend } = require("../displayRows/divisionSend.cjs");
 const { turnedRefilled } = require("../displayRows/displayRegisterOnSend.js");
 const { siblingStores, divisionSendRows, decideCloses } = require("../displayRows/lib.cjs");
 const { normalizeNetwork } = require("../lib/network-registry.cjs");
@@ -111,4 +111,20 @@ test("S94 review: undo then resend registers again; a resize replaces; a hub out
   assert.equal(open.length, 1); assert.equal(open[0].size, "10");
   const db3 = fakeDb(seed());
   assert.equal((await registerDivisionSend(db3, "103", order({ displayRefillHub: "hub9" }), { registry: REG })).skip, "hub_not_in_service");
+});
+
+test("S94 review 2: an old phone's undo cancels the row; resend at an earlier size registers; reused number untouched", async () => {
+  const db = fakeDb(seed());
+  await registerDivisionSend(db, "103", order({ displayRefillSize: "9", displayRefilledAt: "2026-12-17T13:00:00.000Z" }), { registry: REG });
+  await registerDivisionSend(db, "103", order({ displayRefillSize: "10", displayRefilledAt: "2026-12-17T14:00:00.000Z" }), { registry: REG });
+  const u = await cancelDivisionSend(db, "103", order({ displayRefillStatus: null }), { registry: REG });
+  assert.equal(u.ok, true);
+  assert.equal(rowsAt(db, "marathon-pe").filter((x) => x.status === "open").length, 0);
+  assert.equal(db.root.settings.displaySlots["marathon-pe"].p1.sizeKey, null);
+  const r = await registerDivisionSend(db, "103", order({ displayRefillSize: "9", displayRefilledAt: "2026-12-17T15:00:00.000Z" }), { registry: REG });
+  assert.equal(r.ok, true);
+  assert.equal(rowsAt(db, "marathon-pe").filter((x) => x.status === "open")[0].size, "9");
+  // an older order that reused the number is not cancelled
+  const db2 = fakeDb(seed({ settings: { displayRows: { trophy: { p1: { o: { status: "open", sizeKey: "6", requestOrderId: "103", openedAt: "2026-12-10T10:00:00.000Z" } } } } } }));
+  assert.equal((await cancelDivisionSend(db2, "103", order({ displayRefillStatus: null }), { registry: REG })).skip, "nothing_open");
 });
