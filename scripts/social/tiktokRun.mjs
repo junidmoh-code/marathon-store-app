@@ -14,7 +14,7 @@ import { CheckUnavailable } from "./tiktokCheck.mjs";
 // maxHeld / scanMs bound how long a slot spends on items that do not pass (each costs website reads and a picture read):
 // past either limit the slot ends short instead of walking the whole backlog. `skipInit` = keys held recently by an earlier
 // run (poster's holds.json), `onHold(c, hold)` lets the poster remember a hold. Neither touches the ledger.
-export async function slotLoop({ queue, ledger, want, pickNext, check, post, gap, sleep, log, touch = () => {}, onAbort = () => {}, maxHeld = 40, scanMs = 30 * 60000, now = Date.now, skipInit = [], onHold = () => {} }) {
+export async function slotLoop({ queue, ledger, want, pickNext, check, post, gap, sleep, log, touch = () => {}, onAbort = () => {}, maxHeld = 150, scanMs = 45 * 60000, now = Date.now, skipInit = [], onHold = () => {} }) {
   const run = { posted: 0, failed: [], held: [], checked: 0, skippedKnown: skipInit.length, costly: 0 };
   const skip = new Set(skipInit);
   let scanFrom = now();

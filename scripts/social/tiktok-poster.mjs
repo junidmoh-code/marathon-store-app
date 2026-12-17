@@ -424,7 +424,7 @@ async function audit(queue, ledger) {
   for (const c of open) {
     n++; const j = await judge(c, cache);
     if (j.error) { console.log(`CHECK COULD NOT RUN after ${n - 1} of ${open.length}: ${j.error}`); break; }
-    if (j.picked) ok++; else { const k = `${j.kind}: ${j.reason.replace(/p\d{10,}/g, "<pid>").replace(/\(.*?\)/g, "").replace(/R[\d,.]+/g, "R#")}`; by[k] = (by[k] || 0) + 1; }
+    if (j.picked) { ok++; console.log(`  pass ${c.key} ${c.media} ${c.kind}${j.changes.length ? ` caption ${j.changes.map((x) => `${x.from} -> ${x.to}`).join(", ")}` : ""}`); } else { const k = `${j.kind}: ${j.reason.replace(/p\d{10,}/g, "<pid>").replace(/\(.*?\)/g, "").replace(/R[\d,.]+/g, "R#")}`; by[k] = (by[k] || 0) + 1; }
   }
   console.log(`audit of ${n}/${open.length} pending items: ${ok} pass, ${n - ok} held`);
   for (const [k, v] of Object.entries(by).sort((a, b) => b[1] - a[1])) console.log(`  ${v}  ${k}`);
