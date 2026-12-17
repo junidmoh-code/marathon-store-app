@@ -7413,6 +7413,11 @@ exports.syncStaffClaim = require("./security/staffClaim.js").syncStaffClaim;
   exports.customerOrderHoldSweep = customerOrderHolds.customerOrderHoldSweep;
 }
 
+// ─── WEBSITE PRICE OF A PRODUCT FOR THE POS REPLACE SCREEN (Junid, 17 Dec 2026 — S90-PACKFIX) ───
+// functions/webPriceFor/index.cjs; the rule is functions/lib/web-price-rule.mjs (shared with the Shopify price push).
+// Deploy scoped:  firebase deploy --only functions:webPriceFor
+exports.webPriceFor = require("./webPriceFor/index.cjs").webPriceFor;
+
 // ─── HUB 1 / HUB 2 PULL SNEAKERS FROM HUB 3 (Junid, 5 Dec 2026 — S30-HUB3PULL) ─
 // Hub 3 answers a request from its order-management tab: send all, fewer, or
 // reject per size; the stock movement is written here. lib/hub3-pull.cjs.
