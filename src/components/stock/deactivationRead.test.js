@@ -68,7 +68,7 @@ describe("the ordering grid (App.jsx AssistantView) — phone AND desktop", () =
   });
   it("a TYPED query searches `base` — which the gate has already narrowed", () => {
     expect(app).toContain("const fuse = useMemo(() => new Fuse(base, {");
-    expect(app).toContain("const codeHits = /\\d/.test(q) ? base.filter(p => {");
+    expect(app).toContain("const codeHits = /\\d/.test(q) ? labelNumberFirst(base.filter(p => {"); // (S98: the photo's number first, still from `base`)
   });
   it("the tongue-label finder is handed the same gated pool", () => {
     expect(app).toContain("<AssistantLabelFinder products={base}");
