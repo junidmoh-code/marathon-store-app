@@ -85,7 +85,8 @@ export async function stampForPost({ db, sharp, bytes, pid, channel, region = nu
     return r;
   };
   try {
-    if (!(await channelOn(db, channel))) return out({ bytes, stamped: false, why: "off" });
+    // (a post drawn before, code and side given, is finished as it began: the switch is for new ones)
+    if (!(isLabelCode(code) && side) && !(await channelOn(db, channel))) return out({ bytes, stamped: false, why: "off" });
     const on = await numberOn(sharp, bytes);
     if (on) return out({ bytes, stamped: false, number: on, why: "already" });
     const label = isLabelCode(code) ? code : (await within(d.ensureLabelCode(db, pid), STEP_MS, "the label number")).code;
