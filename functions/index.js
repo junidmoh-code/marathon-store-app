@@ -3333,6 +3333,7 @@ exports.generateProductPhotos = onCall(
     const drift = style === "house" ? await styleKitDrift() : null;
     const cat = style === "house" ? await styleKitCatalogue() : null;
     const fh = await import("./lib/frame-headroom.mjs"); // the frame + crisp lines (1 Dec 2026)
+    const { GLOVE_PROMPT_LINE } = await import("./lib/glove-rule.mjs"); // the new-glove rule (S92-GLOVE)
     const sharpLib = style === "house" ? require("sharp") : null;
 
     let processed = 0, failed = 0, estCostUSD = 0;
@@ -3399,7 +3400,7 @@ exports.generateProductPhotos = onCall(
           // name-aware + optional per-run fix note; house swaps in the template's locked prompt
           // + THE FRAME + CRISP LINES (Junid, 1 Dec 2026) on a Gemini engine: the house scene (square) leaves its bottom
           // clear for the WhatsApp group frame; white is placed by code, so it gets the crisp line only.
-          const framing = engName === "openai" ? "" : [kit ? fh.headroomPromptLine(1, 1) : "", fh.CRISP_PROMPT_LINE].filter(Boolean).join(" ");
+          const framing = [engName === "openai" ? "" : [kit ? fh.headroomPromptLine(1, 1) : "", fh.CRISP_PROMPT_LINE].filter(Boolean).join(" "), GLOVE_PROMPT_LINE].filter(Boolean).join(" "); // (the new-glove rule goes to every engine: S92-GLOVE)
           const composeWith = (n) => [buildPhotoPrompt(p.name, n, basePrompt || PHOTO_PROMPT, garment ? { garmentSteam: cat.GARMENT_STEAM } : {}), framing].filter(Boolean).join("\n\n");
           const prompt = composeWith(note);
           // Sneaker house shots include the product's own box photo when one is

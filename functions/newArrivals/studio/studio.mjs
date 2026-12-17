@@ -13,6 +13,7 @@ import {
   RATIOS, closestAspect, toMaster, toFramedMaster, forModel, inputOf,
 } from "./compose.mjs";
 import { headroomPromptLine, CRISP_PROMPT_LINE, fitSpecToHeadroom } from "../../lib/frame-headroom.mjs";
+import { GLOVE_PROMPT_LINE } from "../../lib/glove-rule.mjs";
 import { studioPrompt, setupName } from "./prompt.mjs";
 import { imagePart, textPart } from "./gemini-stream.mjs";
 import { objectiveMeasurements } from "./measure.mjs";
@@ -33,7 +34,7 @@ const PROVIDER_NAME = { gemini: "Gemini", openai: "OpenAI" };
  * frame-headroom.mjs), and come out sharp. Composition and finish only — the product, steam and fit wording are
  * not touched. Pure.
  */
-export const framingNote = (w, h) => [headroomPromptLine(w, h), CRISP_PROMPT_LINE].filter(Boolean).join(" ");
+export const framingNote = (w, h) => [headroomPromptLine(w, h), CRISP_PROMPT_LINE, GLOVE_PROMPT_LINE].filter(Boolean).join(" ");
 
 /** The engine for this generation: the tap's choice, else the item's, else the default (Gemini). Pure. */
 export function providerFor(item, { asked = null, defaultProvider = "gemini" } = {}) {
