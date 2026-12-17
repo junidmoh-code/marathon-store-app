@@ -115,6 +115,8 @@ async function cancelDivisionSend(db, orderId, order, { registry }) {
   if (!order || !SAFE.test(String(orderId)) || order.destShop || order.displayPairRequest === true) return { skip: "not_division" };
   const n = order.displayDivision; const pid = order.productId;
   if (n === null || n === undefined || !pid || !SAFE.test(pid)) return { skip: "not_division" };
+  // An undo quickly followed by a resend arrives as two events: never cancel a send that is live again.
+  if ((await val(db, `orders/${orderId}/displayRefillStatus`)) === "refilled") return { skip: "refilled_again" };
   const createdMs = Date.parse(order.createdAt || "") || 0;
   const at = new Date().toISOString(); const closed = [];
   for (const s of shopsOfDivision(registry, Number(n))) {
