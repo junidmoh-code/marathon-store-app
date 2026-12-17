@@ -59,6 +59,7 @@ import {
   validatePayload,
 } from "./compliance.mjs";
 import { buildMediaPlan, preflightPhotoUrls, attachMedia, mediaFingerprint } from "./media.mjs";
+import { websitePhotoSource } from "../photoNumber/website.mjs";
 // Photos AND videos, per item, in Junid's order — for every product whose node
 // carries the media list (publishShared.js). Nodes without one keep the
 // fingerprint path above, unchanged. See mediaSync.mjs.
@@ -99,6 +100,8 @@ import { indexProductLive as indexProductLiveRaw, unindexProduct as unindexProdu
 // (SHOPIFY_STORE=concrete) must never add or remove a document there — turning
 // a product off on Concrete would otherwise un-list it from Marathon's search.
 const indexProductLive = (...a) => (IS_MARATHON ? indexProductLiveRaw(...a) : Promise.resolve("skipped — Concrete store"));
+// The product's label number on a copy of each NEW website photo (Junid, 17 Dec 2026). Marathon's own shop only.
+const photoSourceFor = (pid) => (IS_MARATHON ? (url) => websitePhotoSource({ db, pid, url, log: (l) => console.log(l) }) : null);
 const unindexProduct = (...a) => (IS_MARATHON ? unindexProductRaw(...a) : Promise.resolve(null));
 const sweepSearchIndex = (...a) => (IS_MARATHON ? sweepSearchIndexRaw(...a) : Promise.resolve({ skipped: false, capped: false, missing: 0, orphans: 0 }));
 // The continuous inventory push. reconcile.mjs writes a product's quantity to
@@ -1185,7 +1188,7 @@ for (const [done, { pid, want }] of capped.entries()) {
         const firstPhotoSource = createdNow
           ? await metaReadyFirstPhoto({ db, nowMs: await serverNowMs(db), pid, firstUrl: desiredPushItems(fresh, product)[0]?.url, log: (l) => console.log(l) })
           : null;
-        res = await syncProductMedia({ graphql, db, pid, gid, node: fresh, product, title, mode: "on", firstPhotoSource,
+        res = await syncProductMedia({ graphql, db, pid, gid, node: fresh, product, title, mode: "on", firstPhotoSource, photoSource: photoSourceFor(pid),
                                        log: (line) => console.log(line) });
       } catch (e) {
         res = { ok: false, error: String(e?.message || e) };
@@ -1239,7 +1242,10 @@ for (const [done, { pid, want }] of capped.entries()) {
         const metaFirst = createdNow
           ? await metaReadyFirstPhoto({ db, nowMs: await serverNowMs(db), pid, firstUrl: mediaPlan[0]?.originalSource, log: (l) => console.log(l) })
           : null;
-        const { count } = await attachMedia(graphql, gid, metaFirst ? [{ ...mediaPlan[0], originalSource: metaFirst }, ...mediaPlan.slice(1)] : mediaPlan);
+        const sent = metaFirst ? [{ ...mediaPlan[0], originalSource: metaFirst }, ...mediaPlan.slice(1)] : [...mediaPlan];
+        const numbered = photoSourceFor(pid); // a copy with the product's number; the fingerprint stays the reviewed set's
+        if (numbered) for (let k = 0; k < sent.length; k++) sent[k] = { ...sent[k], originalSource: await numbered(sent[k].originalSource) };
+        const { count } = await attachMedia(graphql, gid, sent);
         // The count rides beside the fingerprint so the media-list path can
         // later prove exactly which set this attached (mediaSync.mjs).
         await db.ref(`${SYNC_PATH}/${pid}`).update({ mediaFingerprint: planFp, mediaCount: mediaPlan.length });
@@ -1967,7 +1973,7 @@ if (COMMIT) try {
       if (!title) { console.error(`  ⚠ media ${pid}: no valid listing name for the alt text — not pushed`); continue; }
       console.log(`\n▶ ${pid} media (live)`);
       touched += 1;
-      const res = await syncProductMedia({ graphql, db, pid, gid, node, product, title, mode: "live",
+      const res = await syncProductMedia({ graphql, db, pid, gid, node, product, title, mode: "live", photoSource: photoSourceFor(pid),
                                            log: (line) => console.log(line) });
       for (const n of res.notes || []) console.log(`  media note: ${n}`);
       if (!res.ok && res.retryable === false) {

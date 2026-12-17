@@ -62,7 +62,7 @@ import {
 import { describeOff } from "./publishAudit";
 import { RECONCILE_MAX_APPLY } from "./publishShared";
 import { topCategory, UNCATEGORIZED_TOP } from "../../utils/productCategory.js";
-import { productMatchesQuery } from "../../utils/productSearch.js";
+import { labelNumberFirst, productMatchesQuery } from "../../utils/productSearch.js";
 import {
   loadPipelineNodes, loadPublishKeys, loadReviewHidden, loadNodesFor, publishProduct, setCondition,
 } from "./shopifyPublishStore";
@@ -575,8 +575,8 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
       if (!p || !matchesQuery(p)) continue;
       out.push(p);
     }
-    return out.sort(byCatalogueName);
-  }, [filter, nodes, productById, matchesQuery, byCatalogueName]);
+    return labelNumberFirst(out.sort(byCatalogueName), q);
+  }, [filter, nodes, productById, matchesQuery, byCatalogueName, q]);
 
   // AWAITING REVIEW — everything that is not on the shop. Never reviewed,
   // reviewed and unpublished, refused, and ON SHOPIFY BUT OFF: that last group
@@ -652,15 +652,15 @@ export default function ShopifyPublishView({ products = [], onExit, topSlot = nu
 
   const awaitingList = useMemo(() => {
     if (!awaitingAll) return null;
-    return awaitingAll.filter((p) => {
+    return labelNumberFirst(awaitingAll.filter((p) => {
       if (catTop !== "all" && topCategory(p) !== catTop) return false;
       if (catSub !== "all") {
         const s = String(p.subcategory || "").trim() || "No shelf";
         if (s !== catSub) return false;
       }
       return matchesQuery(p);
-    }).sort(byCatalogueName);
-  }, [awaitingAll, catTop, catSub, matchesQuery, byCatalogueName]);
+    }).sort(byCatalogueName), q);
+  }, [awaitingAll, catTop, catSub, matchesQuery, byCatalogueName, q]);
 
   const fullList = liveList || awaitingList;
 

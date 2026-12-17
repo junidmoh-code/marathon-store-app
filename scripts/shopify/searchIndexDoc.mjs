@@ -38,6 +38,12 @@
 //   sku / barcode / barcodes   internal codes. The app's own search matches on
 //                              them; a public storefront must not, or the
 //                              endpoint becomes a barcode-to-product oracle.
+//                              ONE EXCEPTION, and it is not in here either: a
+//                              shopper may type the whole label number that is
+//                              on the posted photo (Junid, 17 Dec 2026). The
+//                              endpoint looks that one label up itself
+//                              (functions/lib/storefront-search.cjs labelHit),
+//                              so no code is ever stored in a document.
 //   productId                  the pid is the key to every other RTDB node.
 //                              The index is KEYED by it, so it is a path
 //                              segment — it is never a FIELD, and never

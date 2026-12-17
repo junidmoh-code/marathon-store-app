@@ -189,6 +189,45 @@ function search(docs, query, { limit = 24 } = {}) {
   return hits.slice(0, limit);
 }
 
+// ── A PRODUCT'S LABEL NUMBER (Junid, 17 Dec 2026) ────────────────────────────
+// The number on the product's printed label is now on its posted photos, zeros
+// removed, so a shopper types "41487" for label 00041487. This reverses, on his
+// decision, the rule that no code may be searched here — and only this far: the
+// WHOLE number, one product, published, under its website name. The number is
+// not in the index: the endpoint looks this one label up (labelHit below).
+
+/** "41487", "00041487", "#41487" → "00041487"; anything that is not one whole number of at most 8 digits → null. */
+function labelCodeOf(query) {
+  const m = /^\s*#?\s*(\d{1,8})\s*$/.exec(String(query ?? ""));
+  return m && Number(m[1]) > 0 ? m[1].padStart(8, "0") : null;
+}
+
+/**
+ * The published product whose LABEL carries this number, or null.
+ *   read(path) → value   three point reads at most, and only for a whole number
+ * A per-size code, a maker's barcode and the SKU never answer: the code must be
+ * the one in the product's own label slot (/products/{pid}/barcodes/_).
+ */
+async function labelHit(query, read, docOf) {
+  const code = labelCodeOf(query);
+  if (!code) return null;
+  const pid = (await read(`barcodes/${code}`))?.productId;
+  if (typeof pid !== "string" || !pid || /[.#$/[\]]/.test(pid)) return null;
+  if ((await read(`products/${pid}/barcodes/_`)) !== code) return null;
+  const doc = docOf(pid);
+  return doc ? { doc, score: 1 } : null;
+}
+
+/**
+ * Text hits for a query that is one whole number: only products that really
+ * have that number in their name ("574", "NB574", "2002"). Never a near miss — a number
+ * one digit out would otherwise show some other product.
+ */
+function numberInName(hits, query) {
+  const t = normWords(query);
+  return hits.filter(({ doc }) => FIELDS.some(([f]) => doc.ctx?.[f]?.squash.includes(t)));
+}
+
 // ── THE PUBLIC SHAPE ─────────────────────────────────────────────────────────
 // ASSUME THIS RESPONSE IS PUBLIC. It is the whole of what a search result may
 // carry, and it is an ALLOW-LIST built field by field rather than a stored doc
@@ -231,6 +270,9 @@ module.exports = {
   scoreDoc,
   search,
   publicResult,
+  labelCodeOf,
+  labelHit,
+  numberInName,
   FIELDS,
   Q_EXACT, Q_PREFIX, Q_SUBSTR, Q_ACRONYM, Q_FUZZY,
 };

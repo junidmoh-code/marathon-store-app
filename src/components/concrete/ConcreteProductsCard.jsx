@@ -22,7 +22,7 @@
 // flips the moment it is tapped; a failed save flips it back and says why in
 // red (never silent). A small toast offers Undo for a few seconds.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { productMatchesQuery } from "../../utils/productSearch";
+import { labelNumberFirst, productMatchesQuery } from "../../utils/productSearch";
 import { topCategory, isPriceRecord } from "../../utils/productCategory";
 import { effectiveCategoryKey, labelForKey, TAXONOMY_SEED } from "../../utils/productTaxonomy";
 import { productIsFootwear } from "../../utils/footwearLine";
@@ -57,13 +57,13 @@ export function subcategoryOf(p, registry = TAXONOMY_SEED) {
 export function cardList(products, { q = "", category = "all", sub = "all", mode = "all", overrides = {}, registry = TAXONOMY_SEED } = {}) {
   const query = q.trim();
   const on = (p) => (p.id in overrides ? overrides[p.id] : isConcreteProduct(p));
-  return (products || [])
+  return labelNumberFirst((products || [])
     .filter(isCardClothing)
     .filter((p) => category === "all" || topCategory(p) === category)
     .filter((p) => sub === "all" || subcategoryOf(p, registry) === sub)
     .filter((p) => mode === "all" || (mode === "on" ? on(p) : !on(p)))
     .filter((p) => !query || productMatchesQuery(p, query))
-    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)), query);
 }
 
 const chip = (sel) => ({

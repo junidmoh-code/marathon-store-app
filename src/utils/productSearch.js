@@ -96,11 +96,29 @@ function productCodes(p) {
 export function codeMatchesQuery(p, rawQuery) {
   const q = String(rawQuery ?? "").trim();
   if (!q || !/\d/.test(q)) return false;
+  if (numberRank(p, q)) return true;
   const ql = q.toLowerCase();
   return productCodes(p).some((c) => {
     const cl = c.toLowerCase();
     return cl === ql || (q.length >= 3 && cl.includes(ql));
   });
+}
+
+// THE LABEL NUMBER (Junid, 17 Dec 2026): posted photos carry the product's own label number with the zeros removed, so
+// "41487" means label 00041487. 2 = this product's label number is exactly what was typed, 1 = another of its own codes
+// is, 0 = neither. Only for a query that is one whole number; zeros in front make no difference.
+export function numberRank(p, rawQuery) {
+  const m = /^#?0*([1-9]\d{0,7})$/.exec(String(rawQuery ?? "").trim());
+  if (!m || !p) return 0;
+  const same = (c) => /^\d{8}$/.test(String(c ?? "")) && String(c).replace(/^0+/, "") === m[1];
+  if (same(p.barcodes?._)) return 2;
+  return same(p.barcode) || Object.values(p.barcodes || {}).some(same) ? 1 : 0;
+}
+
+/** The same list with the product whose label number was typed first; nothing else moves. */
+export function labelNumberFirst(list, rawQuery) {
+  const top = [2, 1].flatMap((r) => (list || []).filter((p) => numberRank(p, rawQuery) === r));
+  return top.length ? [...top, ...list.filter((p) => !top.includes(p))] : list;
 }
 
 // Name match: EVERY query token must occur somewhere in the product name.
@@ -138,7 +156,7 @@ export function searchProducts(products, rawQuery, { limit = 50, predicate } = {
   nameHits.sort((a, b) => a.name.localeCompare(b.name));
   const out = [];
   const seen = new Set();
-  for (const p of codeHits.concat(nameHits)) {
+  for (const p of labelNumberFirst(codeHits.concat(nameHits), q)) {
     if (seen.has(p.id)) continue;
     seen.add(p.id);
     out.push(p);

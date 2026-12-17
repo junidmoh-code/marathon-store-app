@@ -13,6 +13,9 @@
 // from the browser. The response is built by `publicResult`, an ALLOW-LIST that
 // constructs each field by name — never a stored document with fields deleted
 // from it, because a delete-list silently leaks whatever gets added later.
+// One code can be SEARCHED (never returned): the whole label number printed on
+// the product and on its posted photos (Junid, 17 Dec 2026) — labelHit in
+// ../lib/storefront-search.cjs. Three point reads, only for a whole number.
 // Never leaves here: the TRUE brand-carrying name, stockPrice, cost, supplier,
 // SKU, barcode, the internal product id, or any per-location quantity.
 //
@@ -41,7 +44,7 @@
 
 const { onRequest } = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
-const { searchContext, search, publicResult } = require("../lib/storefront-search.cjs");
+const { searchContext, search, publicResult, labelCodeOf, labelHit, numberInName } = require("../lib/storefront-search.cjs");
 
 if (!admin.apps.length) {
   admin.initializeApp({
@@ -107,7 +110,7 @@ function rateLimited(ip, now) {
 // read pattern this project has a bandwidth incident over, and it would have
 // been live from the moment the endpoint deployed until the first build.
 // (Review finding, 2026-08-17.)
-let cache = { version: null, docs: [], checkedAt: 0, loaded: false };
+let cache = { version: null, docs: [], byPid: new Map(), checkedAt: 0, loaded: false };
 
 async function loadIndex(now) {
   if (cache.loaded && now - cache.checkedAt < META_TTL_MS) return cache.docs;
@@ -125,7 +128,8 @@ async function loadIndex(now) {
   // The search contexts are computed ONCE here, not per query. The pid is the
   // KEY, and it is deliberately not copied onto the document — nothing that
   // reaches publicResult should be able to carry it.
-  cache.docs = Object.values(raw).map((d) => ({
+  // (byPid: pid → its document, for a label number's hit only; the pid stays a map key.)
+  const entries = Object.entries(raw).map(([pid, d]) => [pid, {
     ...d,
     ctx: {
       name: searchContext(d.name),
@@ -135,7 +139,9 @@ async function loadIndex(now) {
       extras: searchContext(d.extras),
       aliases: searchContext(d.aliases),
     },
-  }));
+  }]);
+  cache.docs = entries.map(([, d]) => d);
+  cache.byPid = new Map(entries);
   cache.version = version;
   cache.loaded = true;
   cache.checkedAt = now;
@@ -198,7 +204,17 @@ exports.storefrontSearch = onRequest(
       return res.status(503).json({ error: "search is unavailable" });
     }
 
-    const hits = search(docs, q, { limit });
+    let hits = search(docs, q, { limit });
+    if (labelCodeOf(q)) {
+      // A whole number: the one product whose label carries it (Junid, 17 Dec 2026). A short one is also how shoppers
+      // ask for a model ("574", "2002"), so those names still follow it; from 5 digits it is the label number alone.
+      let hit = null;
+      try {
+        hit = await labelHit(q, async (p) => (await admin.database().ref(p).get()).val(), (pid) => cache.byPid.get(pid));
+      } catch (e) { console.error("[storefrontSearch] label read failed:", e?.message || e); }
+      const named = numberInName(hits, q);
+      hits = hit ? [hit, ...(q.replace(/\D/g, "").replace(/^0+/, "").length <= 4 ? named.filter((h) => h.doc !== hit.doc) : [])].slice(0, limit) : named;
+    }
     // Cache-Control is the cheapest tier of all: the same query from the same
     // shopper never reaches this function again inside the window.
     res.set("Cache-Control", `public, max-age=${CACHE_SECONDS}`);
