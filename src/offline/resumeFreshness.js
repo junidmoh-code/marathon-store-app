@@ -48,8 +48,22 @@ const subs = new Set();
 const retries = new Set();
 const emit = () => { for (const fn of [...subs]) { try { fn(); } catch { /* a subscriber's bug */ } } };
 
-/** The mirror read the change feed successfully at `at` (bootstrap.runOnePass). */
+/**
+ * The mirror read the change feed TO ITS END at `at` (bootstrap.runOnePass).
+ * NOT "a pass worked" (S89, 17 Dec 2026). A pass reads at most 2,000 changes; a
+ * phone with a night or a morning behind it has up to 11,000. It used to be
+ * called current after the first 2,000, which switched off everything that
+ * brings the newest orders in (ordersGap.js, the catch-up on return, the
+ * retry) while the copy was still hours old: Junid's Warehouse stood at order
+ * 100-something with the shop past 300.
+ */
 export function markMirrorFeedOk(at) { feedOkAt = at; feedFailedAt = null; emit(); }
+/** It is working through a backlog: not current yet, but not stuck either. */
+export function markMirrorFeedProgress(at) {
+  feedFailedAt = null;
+  if (updatingSince != null) updatingSince = at;
+  emit();
+}
 /** The mirror tried to read the change feed at `at` and could not. */
 export function markMirrorFeedFailed(at) { feedFailedAt = at; emit(); }
 /** The mirror stopped: no read vouches for anything any more. */
@@ -107,6 +121,32 @@ export function retryUpdate(nowMs = Date.now()) {
   feedFailedAt = null;
   runRetries(true);
   emit();
+}
+
+// The same retry by itself, at most once a minute whoever asks for it.
+export const AUTO_RETRY_EVERY_MS = 60 * 1000;
+let lastAutoRetryAt = 0;
+export function autoRetryUpdate(nowMs = Date.now()) {
+  if (nowMs - lastAutoRetryAt < AUTO_RETRY_EVERY_MS) return false;
+  lastAutoRetryAt = nowMs;
+  retryUpdate(nowMs);
+  return true;
+}
+export function _resetAutoRetryForTests() { lastAutoRetryAt = 0; }
+
+/**
+ * Pure: what may an EMPTY list say? null = it really is empty.
+ * A list that is empty because its copy is behind, or could not be brought up
+ * to date, says so (Junid, 17 Dec 2026). Nothing else ever shows this.
+ */
+export function emptyListState({ serving, feedOkAt: at, failedAt, offline, nowMs }) {
+  if (!serving || !isMirrorStale(at, nowMs)) return null;
+  return offline || failedAt != null ? "failed" : "loading";
+}
+export function currentEmptyListState(isServing, nowMs = Date.now()) {
+  let serving = false;
+  try { serving = !!isServing(); } catch { /* not served */ }
+  return emptyListState({ serving, feedOkAt, failedAt: feedFailedAt, offline: browserOffline() || connected === false, nowMs });
 }
 
 /**
@@ -204,6 +244,6 @@ export function useResumeUpdating(isServing) {
 }
 
 export function _resetResumeFreshnessForTests() {
-  feedOkAt = null; feedFailedAt = null; connected = null; suspended = false; updatingSince = null;
+  feedOkAt = null; feedFailedAt = null; connected = null; suspended = false; updatingSince = null; lastAutoRetryAt = 0;
   saved.clear(); subs.clear(); retries.clear();
 }

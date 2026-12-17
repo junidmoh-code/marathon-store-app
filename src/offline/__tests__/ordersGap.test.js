@@ -208,3 +208,22 @@ test("a flush that finds a covered row lets it go after the delay, and publishes
   expect(changes).toBeGreaterThan(before);            // …and published
   gap.stop();
 });
+
+// S89 (17 Dec 2026): a phone far behind shows the top of the list right first.
+describe("newest first", () => {
+  it("the newest orders in the gap are read before the older ones", async () => {
+    let onRec; const asked = []; const timers = [];
+    const gap = createOrdersGap({
+      subscribeChanges: (_a, cb) => { onRec = cb; return () => {}; },
+      readOrder: async (k) => { asked.push(k); return { id: k }; },
+      getCursor: async () => null, floorKey: () => "",
+      setTimeoutFn: (fn) => { timers.push(fn); return timers.length; }, clearTimeoutFn: () => {},
+      concurrency: 1,
+    });
+    await gap.start();
+    for (const n of [101, 102, 320]) onRec(`-k${n}`, { n: "orders", k: String(n) });
+    await timers[0]();
+    expect(asked).toEqual(["320", "102", "101"]);
+    gap.stop();
+  });
+});

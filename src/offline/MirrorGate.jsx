@@ -27,7 +27,7 @@ import {
   offlineMirrorEnabled, subscribeMirrorSwitch, watchMirrorSwitchLive,
 } from "./killSwitch";
 import { setOfflineMirrorRuntime } from "./mirrorRuntime";
-import { isMirrorStale, mirrorFeedOkAt, registerUpdateRetry } from "./resumeFreshness";
+import { mirrorFeedOkAt, registerUpdateRetry } from "./resumeFreshness";
 
 // PR #618 raced the start against an 8-second bound, because a start that
 // hung left the app behind a setup screen that could never finish. Nothing is
@@ -45,6 +45,8 @@ import { isMirrorStale, mirrorFeedOkAt, registerUpdateRetry } from "./resumeFres
 // consent now, and turning it off still stops every device within a second.
 // The longest the mirror waits for the person's own record before starting anyway.
 export const PROFILE_WAIT_MS = 20000;
+// Back in the app with a copy last confirmed longer ago than this: check now.
+export const RETURN_CHECK_MS = 10 * 1000;
 
 const autoConsent = (rt) => rt.consentAndDownload().catch((err) => {
   console.warn("offline mirror: could not start the download —", err);
@@ -280,7 +282,10 @@ export function MirrorGate({ auth, storage, children }) {
     if (!enabled || !runtime || typeof document === "undefined") return undefined;
     const onVis = () => {
       if (document.visibilityState !== "visible") return;
-      if (isMirrorStale(mirrorFeedOkAt(), Date.now())) runtime.catchUp?.();
+      // Any return to the app asks (S89): the question is one tiny read, and it
+      // is also what finds out that the phone left the line dead while it slept.
+      const at = mirrorFeedOkAt();
+      if (at == null || Date.now() - at > RETURN_CHECK_MS) runtime.catchUp?.();
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);

@@ -5,7 +5,9 @@
 import { useEffect } from "react";
 import { MIRROR_LEGS } from "./nodes";
 import { isLegServing } from "./serving";
-import { useResumeMarkerState, retryUpdate } from "./resumeFreshness";
+import { useResumeMarkerState, autoRetryUpdate, AUTO_RETRY_EVERY_MS } from "./resumeFreshness";
+
+export { AUTO_RETRY_EVERY_MS, _resetAutoRetryForTests } from "./resumeFreshness";
 
 const anyLegServing = () => MIRROR_LEGS.some((l) => isLegServing(l.name));
 
@@ -13,15 +15,9 @@ const anyLegServing = () => MIRROR_LEGS.some((l) => isLegServing(l.name));
 // reopened a socket iOS had left half-open (sharedLiveRead.js). So a catch-up
 // that fails retries by itself — the same retry the tap ran — at most once a
 // minute.
-export const AUTO_RETRY_EVERY_MS = 60 * 1000;
-let lastAutoRetryAt = 0;
 export function autoRetryIfFailed(state, nowMs = Date.now()) {
-  if (state !== "failed" || nowMs - lastAutoRetryAt < AUTO_RETRY_EVERY_MS) return false;
-  lastAutoRetryAt = nowMs;
-  retryUpdate(nowMs);
-  return true;
+  return state === "failed" && autoRetryUpdate(nowMs);
 }
-export function _resetAutoRetryForTests() { lastAutoRetryAt = 0; }
 
 export function ResumeUpdatingMarker() {
   // NOTHING IS SHOWN (Junid, 9 Dec 2026: "remove the Updating sign", every

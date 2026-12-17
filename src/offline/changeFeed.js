@@ -208,12 +208,13 @@ export function rowsFromChangePage(page) {
 export async function mapWithLimit(items, limit, fn) {
   const out = new Array(items.length);
   let next = 0;
+  let failed = false; // one has failed: the result is thrown away, so nothing more is read for it
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
     for (;;) {
       const i = next;
       next += 1;
-      if (i >= items.length) return;
-      out[i] = await fn(items[i], i);
+      if (i >= items.length || failed) return;
+      try { out[i] = await fn(items[i], i); } catch (err) { failed = true; throw err; }
     }
   });
   await Promise.all(workers);
@@ -290,7 +291,11 @@ export async function runChangeFeedPage({
   // Every row's current value, fetched once each however many records named
   // it. A rejection here abandons the page WITHOUT moving the cursor.
   const values = await mapWithLimit(rows, concurrency, ({ leg, key }) =>
-    Promise.resolve().then(() => readRow(leg, key)).then((value) => screenRow(leg, value), (err) => {
+    // ONE SLOW ROW IS ASKED FOR AGAIN before it costs the whole page (S89, 17 Dec 2026).
+    Promise.resolve().then(() => readRow(leg, key)).catch((err) => {
+      if (isPermissionDenied(err)) throw err;
+      return readRow(leg, key);
+    }).then((value) => screenRow(leg, value), (err) => {
       if (isPermissionDenied(err)) return NOT_PERMITTED;
       throw err;
     }));
