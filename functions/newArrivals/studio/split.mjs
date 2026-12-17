@@ -16,6 +16,7 @@ import { classifyFootwear, composeOnPlate, unionPieces, trimPng, fitShoe } from 
 export { fitShoe };
 import { inputOf } from "./compose.mjs";
 import { CRISP_PROMPT_LINE, fitSpecToHeadroom, finishForFrame } from "../../lib/frame-headroom.mjs";
+import { GLOVE_PROMPT_LINE } from "../../lib/glove-rule.mjs";
 import { imagePart, textPart } from "./gemini-stream.mjs";
 import { withRetries, keepDraft, expectedBox, SOURCE_BOX } from "./studio.mjs";
 import { objectiveMeasurements } from "./measure.mjs";
@@ -56,7 +57,7 @@ export async function splitGenerate(ctx) {
   // already a clean cut-out and is placed by code, never redrawn.
   const ownBox = boxMode === "own" ? box : null;
   const parts = [
-    textPart(prompt), textPart(CRISP_PROMPT_LINE), // the crisp line (1 Dec 2026); code does the composition here
+    textPart(prompt), textPart(CRISP_PROMPT_LINE), textPart(GLOVE_PROMPT_LINE), // the crisp line (1 Dec 2026); code does the composition here
     textPart(kind === "footwear" ? "SHOE PHOTO — the real shoe:" : "GARMENT PHOTO — the real garment(s):"), imagePart(orig),
     ...(ownBox ? [textPart("BOX PHOTO — this shoe's own box:"), imagePart(ownBox)] : []),
   ];

@@ -28,6 +28,7 @@ import { cutProblem } from "./split.mjs";
 import { sourceFor, refuseEcho, withRetries, originalUrlOf, StudioRefusal } from "./studio.mjs";
 import sourcePhoto from "../sourcePhoto.cjs";
 import { CRISP_PROMPT_LINE, CRISP_EXIF, crisp, fitBoxToHeadroom, safeBottomFor } from "../../lib/frame-headroom.mjs";
+import { GLOVE_PROMPT_LINE } from "../../lib/glove-rule.mjs";
 
 export const STYLES = Object.freeze(["marathon", "concrete"]);
 /** "concrete" or "marathon" (anything else, or nothing, is Marathon — the house style as it is now). Pure. */
@@ -271,7 +272,7 @@ export async function concreteGenerate({ item, product, genId, deps, emit = () =
   const promptText = concretePrompt(which, product?.name || item.name || "");
   // The crisp line (Junid, 1 Dec 2026) as its own text — the steam prompt above stays word for word. (No headroom
   // line: code places the product on the plate, held above the frame's safe line by composeSpec.)
-  const parts = [textPart(promptText), textPart(CRISP_PROMPT_LINE), textPart(stand ? PRODUCT_PHOTO_LABEL : CONCRETE_PHOTO_LABEL), imagePart(src.orig)];
+  const parts = [textPart(promptText), textPart(CRISP_PROMPT_LINE), textPart(GLOVE_PROMPT_LINE), textPart(stand ? PRODUCT_PHOTO_LABEL : CONCRETE_PHOTO_LABEL), imagePart(src.orig)];
   const imageConfig = { aspectRatio: aspectOf(which), imageSize: generation.imageSize };
   const inputs = [await inputOf("source", src.orig, { url: originalUrl }), await inputOf("plate", plate.buffer, { url: plate.url || null })];
 
@@ -362,7 +363,7 @@ export async function concreteGenerate({ item, product, genId, deps, emit = () =
     promptVersion: CONCRETE_VERSION, layersUsed: [], box: null, draftFiles: [], usage: gen.usage || null, measurements: null,
     placed: composed.placed, ...(headroom ? { frameHeadroom: headroom } : {}),
     trace: {
-      promptText, framingText: CRISP_PROMPT_LINE, inputs, request: gen.request || null, usage: gen.usage || null, requestMs: gen.requestMs ?? null,
+      promptText, framingText: `${CRISP_PROMPT_LINE} ${GLOVE_PROMPT_LINE}`, inputs, request: gen.request || null, usage: gen.usage || null, requestMs: gen.requestMs ?? null,
       thoughts: gen.thoughts ?? null, concrete: { plate: which, plateVersion: plate.version || null, placed: composed.placed, specSource: plate.specSource || null },
     },
   };
