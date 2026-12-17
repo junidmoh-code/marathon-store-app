@@ -9994,7 +9994,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                                   // other two surfaces use — opacity alone left
                                   // this tile reading as an ordinary blue chip
                                   // at 32%, a fifth of a signal (CodeRabbit).
-                                  style={out ? hoverGridSizeChipStyle({ out: true, tappable: snkTappable })
+                                  style={out ? { ...hoverGridSizeChipStyle({ out: true, tappable: snkTappable }), ...(dInfo ? { position:"relative" } : null) }
                                     : szLoading ? SIZE_LOADING_STYLE
                                     : dInfo ? { position:"relative" } : undefined}
                                   aria-busy={szLoading || undefined}
@@ -11964,7 +11964,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
     } else if (size && sneakerLoading(p, size)) {
       // S70: stock or display data still loading — no add on a guess.
       return 0;
-    } else if (size && askAgedDisplay(p, size)) {
+    } else if (size && !sneakerOut(p, size) && askAgedDisplay(p, size)) {
       // Display pair selling: the 14-day prompt takes the tap instead.
       return 0;
     } else if (size && sneakerOut(p, size)) {

@@ -82,4 +82,8 @@ describe("S95 wiring pins", () => {
     expect(order).toContain("if (pr.openRequest) return;");
     expect(order).not.toMatch(/requestDisplayPartner: false/);
   });
+  it("quickAdd refuses an out size before any pop-up, and the out hover tile is positioned for the glyph", () => {
+    expect(APP).toContain("size && !sneakerOut(p, size) && askAgedDisplay(p, size)");
+    expect(APP).toMatch(/hoverGridSizeChipStyle\(\{ out: true, tappable: snkTappable \}\), \.\.\.\(dInfo \? \{ position:"relative" \}/);
+  });
 });
