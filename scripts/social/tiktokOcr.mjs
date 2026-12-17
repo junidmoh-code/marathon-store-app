@@ -5,9 +5,7 @@
 // Returns [[rand figures per pass], ...] ([] when the picture cannot be decoded: the item holds). The caller
 // (tiktokCheck.evaluate) passes a picture only when EVERY figure in EVERY pass is the current price and at least 3 of 4 passes read it, so a misread can hold an item but not pass a wrong one.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
 import { adminRequire } from "../adminRequire.mjs";
 import { CheckUnavailable } from "./tiktokCheck.mjs";
 
@@ -30,8 +28,7 @@ export async function readDrawnPrices(c, { fetchImpl = fetch } = {}) {
     throw new CheckUnavailable(`picture could not be fetched (${e?.message || e})`);
   }
   const sharp = adminRequire(import.meta.url)("sharp");
-  const dir = mkdtempSync(join(tmpdir(), "tiktok-ocr-"));
-  try {
+  {
     const passes = [];
     let left;
     try {
@@ -42,14 +39,13 @@ export async function readDrawnPrices(c, { fetchImpl = fetch } = {}) {
     for (const width of [1600, 2400]) for (const neg of [false, true]) {
       let png;
       try { let p = left.clone().grayscale().normalise().resize({ width }); if (neg) p = p.negate(); png = await p.png().toBuffer(); } catch { return []; }
-      const f = join(dir, `p${width}${neg ? "n" : "p"}.png`); writeFileSync(f, png);
       for (const psm of [6, 11]) {
         let out;
-        try { out = execFileSync(TESS, [f, "stdout", "--psm", String(psm), "-c", "tessedit_char_whitelist=R0123456789,. ABCDEFGHIJKLMNOPQRSTUVWXYZ"], { stdio: ["ignore", "pipe", "ignore"], timeout: 30000 }).toString(); }
-        catch (e) { throw new CheckUnavailable(`picture reader failed (${e?.code || e?.message})`); }
+        try { out = execFileSync(TESS, ["stdin", "stdout", "--psm", String(psm), "-c", "tessedit_char_whitelist=R0123456789,. ABCDEFGHIJKLMNOPQRSTUVWXYZ"], { input: png, stdio: ["pipe", "pipe", "pipe"], timeout: 30000 }).toString(); }
+        catch (e) { throw new CheckUnavailable(`picture reader failed (${e?.code || String(e?.stderr || e?.message).slice(0, 160)})`); }
         passes.push(figuresIn(out));
       }
     }
     return passes;
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
 }
