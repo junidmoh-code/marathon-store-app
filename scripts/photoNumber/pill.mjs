@@ -119,6 +119,6 @@ export async function stampPhoto(sharp, bytes, { code, region = null, side = "ri
   const out = await sharp(data, { raw: { width, height, channels: info.channels } })
     .composite([{ input: Buffer.from(pillSvg(width, height, box, text)), left: 0, top: 0 }])
     .withExif({ IFD0: { ...numberExif(text).IFD0, ...(crisp ? { ImageDescription: crisp[0] } : {}) } })
-    .jpeg({ quality, mozjpeg, ...(mozjpeg ? { progressive: true } : {}), chromaSubsampling: "4:4:4" }).toBuffer();
+    .jpeg({ quality, mozjpeg, ...(mozjpeg ? { progressive: true } : {}), chromaSubsampling: mozjpeg ? "4:2:0" : "4:4:4" }).toBuffer();
   return { bytes: out, width, height, number: text, side, already: false };
 }

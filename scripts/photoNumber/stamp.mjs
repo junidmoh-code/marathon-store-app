@@ -100,17 +100,20 @@ export async function stampForPost({ db, sharp, bytes, pid, channel, region = nu
   }
 }
 
-/** The ledger since a moment: { stamped, left, unchecked, failed: [{ channel, pid, why }] }. Never throws. */
+/** The ledger since a moment, each product once per channel (its last try): { stamped, left, unchecked, failed: [{ channel, pid, why }] }. Never throws. */
 export function summary(sinceMs, file = LEDGER) {
-  const s = { stamped: 0, left: 0, unchecked: 0, failed: [] };
+  const last = new Map();
   for (const f of [`${file}.1`, file]) {
     let text = "";
     try { text = fs.readFileSync(f, "utf8"); } catch { continue; }
     for (const line of text.split("\n")) {
       let e; try { e = JSON.parse(line); } catch { continue; }
-      if (!(Date.parse(e.at) >= sinceMs) || e.why === "already") continue;
-      if (e.ok) { s.stamped++; if (e.side === "left") s.left++; if (!e.checked) s.unchecked++; } else s.failed.push({ channel: e.channel, pid: e.pid, why: e.why });
+      if (Date.parse(e.at) >= sinceMs && e.why !== "already") last.set(`${e.channel}/${e.pid}`, e);
     }
+  }
+  const s = { stamped: 0, left: 0, unchecked: 0, failed: [] };
+  for (const e of last.values()) {
+    if (e.ok) { s.stamped++; if (e.side === "left") s.left++; if (!e.checked) s.unchecked++; } else s.failed.push({ channel: e.channel, pid: e.pid, why: e.why });
   }
   return s;
 }

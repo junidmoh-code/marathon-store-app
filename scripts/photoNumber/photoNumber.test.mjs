@@ -139,7 +139,7 @@ describe("a post never waits on it", () => {
     ["too small a picture", { products: { a: product("A", "00041487") } }, { small: true }],
     ["the drawing failing", { products: { a: product("A", "00041487") } }, { deps: { stampPhoto: async () => { throw new Error("boom"); } } }],
   ])("posts the photo as it was on %s, and reports it", async (_, tree, o) => {
-    const from = Date.now(), bytes = o.bytes || (o.small ? await picture(12, 4) : await picture());
+    const from = Date.now(), bytes = o.bytes || (o.small ? await picture(1200, 30) : await picture());
     const r = await stampForPost({ ...base, db: fakeDb(tree), bytes, deps: o.deps });
     expect(r.stamped).toBe(false); expect(r.bytes).toBe(bytes); expect(r.why).toBeTruthy();
     expect(summary(from, ledger).failed.at(-1)).toMatchObject({ channel: "whatsapp", pid: "a", why: r.why });
