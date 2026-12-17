@@ -180,3 +180,22 @@ test("S94 review: sibling division-send row of the SOLD size counts when the loc
   assert.equal(db.root.settings.displayRows["marathon-pe"].p1.d.status, "closed");
   assert.equal(db.root.settings.displayRows["marathon-pe"].p1.w.status, "open");
 });
+
+// S99 trace (read-only, no live data): a Display Partner request raised for a shoe whose display stands at the
+// OTHER shop of the division. It is the ordering shop's own order: it keeps its shop and its hub, and the other
+// shop's wall-walk record is never closed by it.
+for (const [division, hub, orderShop, otherShop] of [
+  ["Marathon", "hub2", "trophy", "marathon-pe"], ["Marathon", "hub1", "marathon-pe", "trophy"],
+  ["Concrete", "hub3", "concrete", "marathon-pine"], ["Concrete", "hub3", "marathon-pine", "concrete"],
+]) {
+  test(`S99 trace: ${division} — request at ${orderShop}, display at ${otherShop}: stays ${orderShop}, hub ${hub}, other wall untouched`, async () => {
+    const sold = { ...SOLD, destShop: orderShop, placedAtHub: hub, hub };
+    const db = fakeDb(seed(sold, { settings: { displayRows: { [otherShop]: { p1: { w: { ...ROW, bookedHub: hub } } } }, displaySlots: {} } }));
+    const r = await handlePartnerSale(db, "101", sold, { registry: REG, nowMs: NOW });
+    assert.equal(r.raised, true);
+    const o = db.root.orders["101"];
+    assert.equal(o.destShop, orderShop);
+    assert.equal(o.displayRefillHub, hub);
+    assert.equal(db.root.settings.displayRows[otherShop].p1.w.status, "open", "the other shop's wall-walk record is not closed by this order");
+  });
+}

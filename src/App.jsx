@@ -121,6 +121,7 @@ import { hubSneakerCountVisibleForViewer } from "./config/hubSneakerCount";
 // Shipment Release surface for the central→hub held-credit lane — the card and
 // route render nothing once STOCK_HOLD_ENABLED is off.
 import { setDisplaySlot, clearDisplaySlot } from "./components/stock/displaySlots";
+import { divisionSlotShops, divisionSlotPath, combineDivisionSlots } from "./components/stock/divisionSlotsFeed";
 import StockHoldCard from "./components/stock/StockHoldCard";
 import DisplayRegistrationCard from "./components/stock/DisplayRegistrationCard";
 // Stock Audit — the daily shelf-walk lists (Out of Stock / Not Selling). Both
@@ -10788,9 +10789,25 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // events from the orders this screen already streams and lets the newer of
   // the two win, so the marker clears at the sale and moves at the replacement
   // whether or not the slot write landed. No listener, no write, no cleanup.
+  // ── S99: PINE AND CONCRETE READ THEIR OWN DIVISION'S SLOTS ────────────────
+  // Two shared per-shop listeners (settings/displaySlots/<shop>), never the
+  // whole node, and never started on a Marathon PE / Trophy device (their
+  // shops list is empty there, so both paths are null and nothing opens).
+  // usePathState keeps ONE listener per path for the whole app, so this is not
+  // opened again per shoe or screen, and it closes when the device leaves.
+  const slotShops = useMemo(
+    () => divisionSlotShops(
+      (registrySectionOf(sectionNet, effectiveShop) == null ? [] : storesOf(sectionNet, { section: registrySectionOf(sectionNet, effectiveShop) }).map((l) => l.id)),
+      { onSection2Hubs }),
+    [sectionNet, effectiveShop, onSection2Hubs]);
+  const divSlotsA = usePathState(divisionSlotPath(slotShops[0]));
+  const divSlotsB = usePathState(divisionSlotPath(slotShops[1]));
+  const divisionSlotsState = useMemo(
+    () => combineDivisionSlots(slotShops, [divSlotsA, divSlotsB]),
+    [slotShops, divSlotsA, divSlotsB]);
   const displaySlotsLive = useMemo(
-    () => slotsAfterOrderExits(displaySlots, ordersForExits),
-    [displaySlots, ordersForExits]
+    () => slotsAfterOrderExits(onSection2Hubs ? displaySlots : divisionSlotsState.value, ordersForExits),
+    [onSection2Hubs, displaySlots, divisionSlotsState.value, ordersForExits]
   );
   // ── TWO LANES, TWO MAPS, AND THE NAMES SAY WHICH IS WHICH ─────────────────
   // A display slot answers two different questions and they must not be
@@ -10834,7 +10851,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // Registered walls of THIS side booked at no hub / another hub, and division
   // sends no shop has registered yet. Marker-only: nothing below gates a size
   // or feeds the pull lane, which keep reading the serving hub's map above.
-  const mySection = onSection2Hubs ? registrySectionOf(sectionNet, effectiveShop) : null;
+  const mySection = (onSection2Hubs || slotShops.length) ? registrySectionOf(sectionNet, effectiveShop) : null;
   const mySectionStores = useMemo(
     () => (mySection == null ? [] : storesOf(sectionNet, { section: mySection }).map((l) => l.id)),
     [sectionNet, mySection]);
