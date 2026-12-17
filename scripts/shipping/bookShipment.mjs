@@ -610,7 +610,8 @@ export async function claimFundsRetry(db, key, { at }) {
   const tx = await db.ref(`online_orders/${key}`).transaction((cur) => {
     if (cur == null) return null; // the Admin SDK's cold first pass: the server's value comes back
     const why = fundsRefused(cur);
-    if (!why) return undefined;
+    // Refused again since the round was read (a person's Retry): it waits its time like any other (CodeRabbit, #1236).
+    if (!why || !(Number(at) - fundsTriedAt(cur) >= FUNDS_RETRY_AFTER_MS)) return undefined;
     const prev = cur.shipping?.fundsRetry ?? {};
     const mailedAt = (cur.attention?.repeat ? null : Number(cur.attention?.mailedAt)) || Number(prev.mailedAt) || null;
     const fundsRetry = { n: (Number(prev.n) || 0) + 1, at, reason: why.slice(0, 300), ...(mailedAt ? { mailedAt } : {}) };

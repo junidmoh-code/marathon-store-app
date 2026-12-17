@@ -985,6 +985,19 @@ describe("Shopify fulfilment after the pack", () => {
         expect(states(f)).toEqual(["courier_failed", "done", "courier_failed"]);
       });
 
+      it("…and when that throw comes after the start limit, the order waits for the next tick", async () => {
+        const f = fakeDb(waiting());
+        const d = deps(f, shopify({ fos }), { courier: account(99), startedAtMs: Date.now() - FUNDS_START_BY_MS + 60_000 }).deps;
+        const realNow = Date.now;
+        before(f, "online_orders/9002/jimmyStatus", () => { const late = realNow() + 61_000; vi.spyOn(Date, "now").mockImplementation(() => late); throw new Error("database gone"); });
+        try { await runOrdersPoll(d); } finally { Date.now.mockRestore?.(); }
+        expect(d.courier.creates).toEqual([]);
+        expect(states(f)).toEqual(["courier_failed", "pending", "courier_failed"]);
+        const courier = account(99);
+        await runOrdersPoll(deps(f, shopify({ fos }), { courier }).deps);
+        expect(order(f, "9002").fulfilState).toBe("done");
+      });
+
       it("stopped by a person between the hand-back and the booking: never booked; the others go on", async () => {
         const f = fakeDb(waiting());
         before(f, LOCK9002, (real) => { real("online_orders/9002").update({ fulfilState: "courier_hold" }); });
@@ -1019,7 +1032,9 @@ describe("Shopify fulfilment after the pack", () => {
         // a repeat's own stamp never moves the day on
         const w = waiting({ attention: { kind: "courier_failed", reason: WHY, at: NOW, mailedAt: NOW + 9, repeat: true } });
         w.online_orders[9001].shipping.fundsRetry = { n: 1, at: 1, mailedAt: NOW - 77 };
-        const v = await claimFundsRetry(fakeDb(w).db, "9001", { at: NOW + 10 });
+        // refused again a moment ago (a person's Retry): not claimed until its wait is over
+        expect(await claimFundsRetry(fakeDb(w).db, "9001", { at: NOW + FUNDS_RETRY_AFTER_MS - 1 })).toBeNull();
+        const v = await claimFundsRetry(fakeDb(w).db, "9001", { at: NOW + FUNDS_RETRY_AFTER_MS });
         expect(v.shipping.fundsRetry).toMatchObject({ n: 2, mailedAt: NOW - 77 });
       });
     });

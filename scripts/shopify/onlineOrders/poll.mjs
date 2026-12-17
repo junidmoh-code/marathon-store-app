@@ -347,6 +347,8 @@ export async function runOrdersPoll(deps) {
     await handBackOwnCourier(ctx);
     const pending = await queryEq(ctx, "fulfilState", "pending");
     for (const [id, order] of Object.entries(pending)) {
+      // Handed back by this tick's funds round and left pending (a throw): the same start limit holds (CodeRabbit, #1236).
+      if (Number(order?.shipping?.fundsRetry?.at) >= ctx.startedAtMs && Date.now() - ctx.startedAtMs >= FUNDS_START_BY_MS) continue;
       // Under the ship lock, on a FRESH read (fast-ship.mjs may have shipped it since the query): never twice.
       try { await shipOrderLocked(ctx, id, order, { owner: "tick" }); }
       catch (e) {
