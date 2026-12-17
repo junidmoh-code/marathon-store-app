@@ -37,11 +37,22 @@ export function pillSize(W, text) {
 }
 
 /**
+ * The part of a photo the WhatsApp frame keeps: its card is 3:4, and a photo within 10% of that is cut to it around the
+ * centre (waframe2.ts fitMode/fullBleed); any other shape is shown whole. null = all of it. Pure.
+ */
+export function framedRegion(width, height) {
+  const ratio = 3 / 4, off = Math.abs(width / height - ratio) / ratio;
+  if (off > 0.1) return null;
+  const w = Math.min(width, height * ratio), h = Math.min(height, width / ratio);
+  return { x: (width - w) / 2, y: (height - h) / 2, w, h };
+}
+
+/**
  * Where the pill goes. region: the part of the picture that is the photo (a story has blurred bands above and below it);
  * side "right" | "left"; framed: the WhatsApp frame is drawn over this photo afterwards. Pure.
  */
 export function pillBox({ width, height, region = null, side = "right", framed = false, text }) {
-  const a = region || { x: 0, y: 0, w: width, h: height };
+  const a = region || (framed && framedRegion(width, height)) || { x: 0, y: 0, w: width, h: height };
   const s = pillSize(a.w, text), inset = framed ? FRAME_INSET : DESIGN;
   const dx = inset.right * a.w, y = a.y + inset.top * a.w;
   const x = side === "left" ? a.x + dx : a.x + a.w - dx - s.w;
