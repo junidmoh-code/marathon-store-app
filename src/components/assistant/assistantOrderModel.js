@@ -121,15 +121,23 @@ export function sneakerBlockNoteText(size, w) {
 //   dInfo      — the "on a display" glyph; drawn on an out size too (S95), never
 //                on a deactivated one. It never makes a size orderable.
 //   title      — the hover text naming the real reason
-export function quickAddSizeState(p, sz, { clothingOrder, hubQty, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, deadForOrder, hubLabelFor, sneakerLoading = null }) {
+// S100: the size gate's three booleans, once. quickAddSizeState (the chips) and
+// the product filter (productFilterCore) both ask THIS, so a size the filter
+// calls orderable is exactly a size the chip lets staff add.
+export function sizeOrderState(p, sz, { clothingOrder, hubQty, sneakerOut, sneakerDisplayInfo, deadForOrder, sneakerLoading = null }) {
   const dead = deadForOrder(p);
   // S70: a size whose stock is still loading is never ✕ — it is `loading`.
   const loading = !clothingOrder && !dead && !!sneakerLoading?.(p, sz);
   const snk = !clothingOrder && !loading && !!sneakerOut?.(p, sz);
   const out = orderSizeOut(p, { clothingOrder, hubQty: hubQty(p.id, sz), deactivated: deadForOrder(p) }) || snk;
-  // S95: the sign is drawn on an out size too (Junid, 17 Dec 2026); the
-  // caller passes `out` so a sent-only marker is never trusted on one.
+  // S95: the sign is drawn on an out size too; the caller passes `out` so a
+  // sent-only marker is never trusted on one.
   const dInfo = !clothingOrder && !dead ? sneakerDisplayInfo?.(p, sz, out) : null;
+  return { dead, loading, snk, out, dInfo };
+}
+
+export function quickAddSizeState(p, sz, { clothingOrder, hubQty, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, deadForOrder, hubLabelFor, sneakerLoading = null }) {
+  const { dead, loading, snk, out, dInfo } = sizeOrderState(p, sz, { clothingOrder, hubQty, sneakerOut, sneakerDisplayInfo, deadForOrder, sneakerLoading });
   const tappable = out && !clothingOrder && !dead && snk;
   const title = out ? (dead ? "Deactivated — finished line"
       : clothingOrder ? `Not available at ${hubLabelFor(p.id)}`
