@@ -33,7 +33,7 @@
 // it says there is not.
 
 import { markMirrorFeedOk, markMirrorFeedFailed, markMirrorFeedProgress, autoRetryUpdate, resetMirrorFreshness, setMirrorSuspended } from "./resumeFreshness";
-import { openMirrorDb } from "./db";
+import { openMirrorDb, isLostTransaction } from "./db";
 import { createRtdbAdapter } from "./rtdbAdapter";
 import { createConnectionTracker } from "./connection";
 import { createSyncEngine, SCOPED_REWALK_JITTER_MS } from "./sync";
@@ -469,7 +469,7 @@ export async function startOfflineMirror({
         // READ ON AT ONCE. The cursor moved, so this always ends.
         signalled = true;
         ms = 0;
-      } else if (feedError?.reason === "OfflineTimeoutError") {
+      } else if (feedError && (feedError.reason === "OfflineTimeoutError" || isLostTransaction(feedError))) {
         ms = FEED_RETRY_MS[Math.min(feedTimeouts, FEED_RETRY_MS.length - 1)];
         feedTimeouts += 1;
         signalled = true;
