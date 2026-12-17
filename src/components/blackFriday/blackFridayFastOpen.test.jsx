@@ -342,4 +342,40 @@ describe("a phone whose copy is a day old", () => {
     await flush();
     expect(has(r, "row-n00")).toBe(true);
   });
+  it("Refresh with many rows loaded: the new stock is on top at once, not behind the bar, while the older rows are still on their way", async () => {
+    onTab("newArrivals");
+    const t = today();
+    const old = { ...t.head, at: 4000, counts: { ...t.head.counts, newArrivals: 60 }, first: { ...t.head.first, newArrivals: t.rows.slice(9, 34) } };
+    let cur = old, hang = false;
+    const api = { ...fakeApi(makeServer()), head: vi.fn(async () => cur), list: vi.fn(() => new Promise(() => {})),
+      pages: vi.fn((tab, from, n) => (hang ? new Promise(() => {}) : Promise.resolve({ tab, from, at: cur.at, pages: Array.from({ length: n }, (_, i) => ({ at: cur.at, rows: t.rows.slice(9 + (from + i) * PAGE, 9 + (from + i + 1) * PAGE) })) }))) };
+    await saveListIdb({ ...fromHead(old), newArrivals: t.rows.slice(9), pages: { newArrivals: 3, review: 1, approved: 1, posted: 1 } });
+    const r2 = await mount(api);
+    hang = true; cur = { ...t.head, at: Date.now() };
+    await act(async () => { byId(r2, "refresh").props.onClick(); });
+    await flush();
+    expect(has(r2, "row-n00")).toBe(true);
+    expect(has(r2, "new-bar")).toBe(false);
+    expect(api.list).not.toHaveBeenCalled(); // a list this fresh needs no 4 MB read
+  });
+  it("older rows whose re-read failed are asked for again by themselves", async () => {
+    onTab("posted");
+    globalThis.window = { scrollY: 900, scrollTo: () => {}, scrollBy: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    globalThis.requestAnimationFrame = () => 0;
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      await saveListIdb(yesterday());
+      const t = today();
+      let release; const api = { ...fakeApi(makeServer()), head: vi.fn(() => new Promise((ok) => { release = () => ok(t.head); })), pages: vi.fn(async () => { throw new Error("no line"); }) };
+      await mount(api);
+      await act(async () => { release(); });
+      await flush();
+      const asked = api.pages.mock.calls.length;
+      expect(asked).toBeGreaterThan(0);
+      await act(async () => { vi.advanceTimersByTime(ERROR_RETRY_MS + 10); });
+      await act(async () => { release(); });
+      await flush();
+      expect(api.pages.mock.calls.length).toBeGreaterThan(asked);
+    } finally { vi.useRealTimers(); delete globalThis.window; delete globalThis.requestAnimationFrame; }
+  });
 });

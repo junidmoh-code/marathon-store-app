@@ -998,7 +998,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   // The precomputed list: the head (counts + first page of each tab). On a refresh, the pages that were on
   // the card come back too and swap in one go; when the server's list has not changed, no rows are read.
   // → the head (or null).
-  const load = useCallback(({ force = false, again = false, retake = false, headRetry = false } = {}) => {
+  const load = useCallback(({ force = false, again = false, retake = false, headRetry = false, noFull = false, fullIf = null } = {}) => {
     if (!useIndex) return loadFull({ retake });
     const t = ++ticket.current;
     return counted(api.head().then(async (h) => {
@@ -1028,9 +1028,11 @@ export default function BlackFridayScreen({ api, onExit }) {
       const fresh = fromHead(h);
       // The order is about to be taken afresh (nothing on screen to keep): no older rows are needed below.
       const atStart = !base || (base.cached ? untouchedAtTop() : !!retake && mayRetake(retake));
-      if (want <= 1 || atStart) { swapIn(withPatches(fresh, patches.current, h.at), retake); return h; }
+      const full = !!fullIf && fullIf(h); // (↻ on a list that is behind: the whole list comes next, so no pages are read for it)
+      if (want <= 1 || atStart) { swapIn(withPatches(fresh, patches.current, h.at), retake); if (full) await loadFull(); return h; }
       const inHead = new Set(allRowsOf(fresh).map((r) => r.pid));
-      swapIn(withPatches({ ...fresh, partial: cur, [cur]: [...rowsOf(fresh, cur), ...rowsOf(base, cur).filter((r) => !inHead.has(r.pid))] }, patches.current, h.at), retake);
+      swapIn(withPatches({ ...fresh, partial: cur, headRows: rowsOf(fresh, cur).length, [cur]: [...rowsOf(fresh, cur), ...rowsOf(base, cur).filter((r) => !inHead.has(r.pid))] }, patches.current, h.at), retake);
+      if (full) { await loadFull(); return h; }
       try {
         let next = fresh;
         for (let from = 1; from < want; from += 8) {
@@ -1038,7 +1040,7 @@ export default function BlackFridayScreen({ api, onExit }) {
           const res = await api.pages(cur, from, n);
           if (t !== ticket.current) return h;
           const nx = addPages(next, { ...res, n });
-          if (nx === null) return again ? h : load({ force, again: true, retake }); // rebuilt meanwhile: once more
+          if (nx === null) return again ? h : load({ force, again: true, retake, noFull }); // rebuilt meanwhile: once more
           next = nx;
         }
         // Onto the card as it is now: another tab may have loaded more of its rows meanwhile.
@@ -1046,7 +1048,11 @@ export default function BlackFridayScreen({ api, onExit }) {
         swapIn(withPatches({ ...now, [cur]: next[cur], pages: { ...now.pages, [cur]: next.pages[cur] }, ends: { ...(now.ends || {}), [cur]: !!(next.ends && next.ends[cur]) }, partial: null }, patches.current, h.at), retake);
       } catch { /* the new list is on the card already; the older rows are read again at the next check */ }
       return h;
-    }).catch(() => (t !== ticket.current ? null : headRetry ? loadFull({ retake }) : load({ force, again, retake, headRetry: true }))));
+    }).catch((e) => {
+      if (t !== ticket.current) return null;
+      if (noFull) { setError(e?.message || String(e)); return null; } // (its own retry: the 4 MB list is not asked for each time)
+      return headRetry ? loadFull({ retake }) : load({ force, again, retake, fullIf, headRetry: true });
+    }));
   }, [api, useIndex, loadFull]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { if (keepAnchor.current) { scrollToAnchor(keepAnchor.current); keepAnchor.current = null; } }, [main, syncN]);
   // More rows of a tab as he scrolls (n pages at a time). A list rebuilt meanwhile: one quiet refresh.
@@ -1068,7 +1074,8 @@ export default function BlackFridayScreen({ api, onExit }) {
   }, [api, useIndex, load]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Every row of a tab (before Approve all 30+, a recovered selection on its own, or a row to come back to). */
   const ensureAll = useCallback(async (tb) => {
-    for (let i = 0; i < 60 && !isComplete(mainRef.current, tb); i++) {
+    // (waiting for a read already on its way counts less: a slow line is not a failure)
+    for (let i = 0; i < 60 && !isComplete(mainRef.current, tb); i += reading.current > 0 ? 0.25 : 1) {
       const before = rowsOf(mainRef.current, tb).length;
       await loadMore(tb, 8);
       if (rowsOf(mainRef.current, tb).length === before && !isComplete(mainRef.current, tb)) await new Promise((r) => setTimeout(r, 300));
@@ -1301,7 +1308,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   useEffect(() => { if (find && find.result) saveFind(find.r.pid, find.result); }, [find]);
   // The list the server last sent, for an instant first paint after a reload (saved a moment after it changes).
   // Also kept in IndexedDB, so reopening the app draws it at once.
-  const listToKeep = (d) => { const { cached, ...rest } = d; return rest; }; // eslint-disable-line no-unused-vars
+  const listToKeep = (d) => { const { cached, headRows, ...rest } = d; const p = rest.partial; return p ? { ...rest, partial: null, [p]: rowsOf(rest, p).slice(0, headRows) } : rest; }; // eslint-disable-line no-unused-vars
   useEffect(() => { if (!main || main.cached) return undefined; const t = setTimeout(() => { const k = listToKeep(main); saveList(k); saveListIdb(k); }, 1500); return () => clearTimeout(t); }, [main]);
   const hiddenAt = useRef(null);
   useEffect(() => {
@@ -1785,10 +1792,8 @@ export default function BlackFridayScreen({ api, onExit }) {
     if (totals) totals.stale();
     // The short list first (the counts and the first rows of every tab, in one small answer): on screen at once. The
     // whole list (4 MB) is computed only when the short one is behind, or old enough to miss a stock change.
-    const [h] = await Promise.all([useIndex ? load({ force: true }) : null, showUnder ? loadUnder() : null]);
-    resync([tabRef.current, "under"]);
-    if (useIndex && h && !h.dirty && serverNowMs() - Number(h.at || 0) < FRESH_LIST_MS) return;
-    await loadFull();
+    const fullIf = (h) => { resync([tabRef.current, "under"]); return !!h.dirty || serverNowMs() - Number(h.at || 0) >= FRESH_LIST_MS; };
+    await Promise.all([load({ force: true, fullIf }), showUnder ? loadUnder() : null]);
     if (!useIndex || mayRetake(true)) resync([tabRef.current, "under"]);
   };
   const pull = usePullToRefresh(() => { if (!busy) refreshAll(); }, { enabled: !viewer && !find && !quick && !lookSheet });
@@ -1810,16 +1815,21 @@ export default function BlackFridayScreen({ api, onExit }) {
     }, LIVE_CHECK_MS);
     return () => clearInterval(iv);
   }, [useIndex, load]);
-  // Could not load: asked again by itself, not left for him to refresh.
+  // Could not load: asked again by itself, not left for him to refresh (the short list only; 5 s, 10 s … 60 s apart).
+  // The same for older rows whose re-read stopped half way (main.partial).
+  const partial = main ? main.partial || null : null;
+  const errTry = useRef({ n: 0, at: 0 });
   useEffect(() => {
-    if (!error) return undefined;
+    if (!error && !partial) { errTry.current = { n: 0, at: 0 }; return undefined; }
     const iv = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-      if (reading.current > 0 || tapRef.current) return;
-      load();
+      if (reading.current > 0 || tapRef.current || Date.now() < errTry.current.at) return;
+      const n = errTry.current.n;
+      errTry.current = { n: n + 1, at: Date.now() + Math.min(60_000, ERROR_RETRY_MS * 2 ** n) };
+      load({ noFull: true });
     }, ERROR_RETRY_MS);
     return () => clearInterval(iv);
-  }, [error, load]);
+  }, [error, partial, load]);
   const d = main;
   const t = d?.totals || {};
   // The tab as it stands still (stableRows.js): frozen order, settled rows in place, late changes held for the bar.
