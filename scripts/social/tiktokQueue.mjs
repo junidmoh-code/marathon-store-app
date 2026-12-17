@@ -41,6 +41,12 @@ export const postedOk = (p) =>
   !!p && p.status === "posted" && ["instagram", "facebook"].some((k) => p.results?.[k]?.state === "ok");
 
 const formatOf = (p) => p?.format || "feed";
+/** The one product every member of the family shows, or null (a flat lay, a pairing): whose number goes on the photo. */
+const onePid = (members) => {
+  const pids = new Set(members.flatMap((m) => (Array.isArray(m.products) ? m.products : []).map((x) => x?.pid)));
+  const [pid] = pids;
+  return pids.size === 1 && typeof pid === "string" && pid ? pid : null;
+};
 const images = (p) => (Array.isArray(p?.media) ? p.media : []).filter((m) => m && m.type === "image" && typeof m.url === "string" && m.url);
 const videos = (p) => (Array.isArray(p?.media) ? p.media : []).filter((m) => m && m.type === "video" && typeof m.url === "string" && m.url);
 
@@ -107,7 +113,7 @@ export function buildQueue(posts) {
     let urls = art ? [art] : story && images(story).length ? images(story).map((m) => m.url) : [];
     if (!urls.length) { const any = members.find((m) => images(m).length); urls = any ? images(any).map((m) => m.url) : []; }
     if (!urls.length) continue;
-    out.push({ key, media: "PHOTO", urls: urls.slice(0, 35), caption, kind, isAigc, at, ids: members.map((m) => m.id), products: familyProducts(members), drawn: drawnPrice(members, urls.slice(0, 35), "PHOTO") });
+    out.push({ key, media: "PHOTO", urls: urls.slice(0, 35), caption, kind, isAigc, at, ids: members.map((m) => m.id), pid: onePid(members), products: familyProducts(members), drawn: drawnPrice(members, urls.slice(0, 35), "PHOTO") });
   }
   return out.sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : 1));
 }

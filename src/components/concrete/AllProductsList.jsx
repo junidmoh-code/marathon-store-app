@@ -11,7 +11,7 @@
 //
 // Writes go through concreteStore → src/utils/concreteListing.js only.
 import React, { useMemo, useState } from "react";
-import { productMatchesQuery } from "../../utils/productSearch";
+import { labelNumberFirst, productMatchesQuery } from "../../utils/productSearch";
 import { topCategory, TOP_CATEGORIES, UNCATEGORIZED_TOP } from "../../utils/productCategory";
 import { isOnConcrete } from "../../utils/concreteListing";
 import { markProducts } from "./concreteStore";
@@ -21,12 +21,12 @@ export const PAGE = 60;
 /** PURE: the filtered list, newest first. */
 export function filterProducts(products, { q = "", category = "all", concrete = "all" } = {}) {
   const query = q.trim();
-  return (products || [])
+  return labelNumberFirst((products || [])
     .filter((p) => p && p.id)
     .filter((p) => category === "all" || topCategory(p) === category)
     .filter((p) => concrete === "all" || (concrete === "on" ? isOnConcrete(p) : !isOnConcrete(p)))
     .filter((p) => !query || productMatchesQuery(p, query))
-    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)), query);
 }
 
 const chip = (on) => ({

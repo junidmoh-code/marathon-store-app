@@ -68,7 +68,7 @@ import { useDisplayRowsState, useStockCellsState } from "./useStock";
 import { usePermissions } from "../PermissionsContext";
 import { gatedSneakerHubs } from "./availabilityCore";
 import { productIsFootwear } from "../../utils/footwearLine";
-import { codeMatchesQuery } from "../../utils/productSearch";
+import { codeMatchesQuery, numberRank } from "../../utils/productSearch";
 import { displayStores, displayHubsForStore } from "./hubCleanupCore";
 import { useMySections } from "../../utils/useMySections";
 import { sectionOf } from "../../utils/networkRegistry";
@@ -344,7 +344,8 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   const codeHit = useCallback((p) => codeMatchesQuery(p, q), [q]);
   const found = useMemo(
     () => filterCandidates(candidates, { q, alsoMatch: codeHit })
-      .filter((c) => !requestedIds.has(c.productId) && !optimistic[`${store}::${c.productId}`]),
+      .filter((c) => !requestedIds.has(c.productId) && !optimistic[`${store}::${c.productId}`])
+      .sort((x, y) => numberRank(y.product, q) - numberRank(x.product, q)), // the exact label number first
     [candidates, q, codeHit, requestedIds, optimistic, store]
   );
   const searched = useMemo(

@@ -34,7 +34,7 @@ import { isTransitLane } from "./transitLanes";
 import { stockSizeKey } from "../../utils/sizeKey";
 import { Toast, Empty } from "./widgets";
 import { GLASS, GLASS_SOLID, CARD, BLUE_L, GREEN, GRAY, AMBER, BORDER, FONT, input, bGreen, bGhost } from "./ui";
-import { searchProducts } from "../../utils/productSearch";
+import { labelNumberFirst, searchProducts } from "../../utils/productSearch";
 import { SizeTag } from "../SizeTag";
 import { resolveScan, realSizesOf, forgivingBarcodeCandidates } from "./scanResolve";
 import { installBarcodeListener, subscribeBarcode } from "./barcodeListener";
@@ -178,7 +178,7 @@ export default function Transfer({ products, registry, actorRole }) {
     const atSource = (products || []).filter((p) => p && p.id && p.name && srcCells?.[p.id] && srcTotal(p.id) > 0);
     const predicate = (p) => cat === "all" || p.category === cat;
     const base = searchProducts(atSource, search, { predicate, limit: 500 });
-    return [...base].sort((a, b) => a.name.localeCompare(b.name));
+    return labelNumberFirst([...base].sort((a, b) => a.name.localeCompare(b.name)), search);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [products, srcCells, cat, search]);
 

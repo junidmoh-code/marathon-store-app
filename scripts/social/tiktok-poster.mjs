@@ -39,6 +39,8 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { adminRequire } from "../adminRequire.mjs";
+import { stampForPost } from "../photoNumber/stamp.mjs";
+import { socialRegion } from "../photoNumber/social.mjs";
 import {
   MAX_ATTEMPTS, PER_SLOT, PHOTO_MAX_H, PHOTO_MAX_W, STUCK_MS, VIDEO_MAX_S, VIDEO_MIN_S, alertsFor, backoff, buildQueue, classifyPost, counts, pickNext, retryable, slotGap, tiktokText,
 } from "./tiktokQueue.mjs";
@@ -236,6 +238,19 @@ async function download(url) {
   }
 }
 
+/**
+ * The product's label number on the photo (scripts/photoNumber, Junid 17 Dec 2026). A photo that already went to Instagram
+ * with it carries a mark and is left alone; a picture of several products has no one number. Any trouble: the photo as it was.
+ */
+let numberDb = null; // set in main
+async function numbered(raw, pid) {
+  if (!pid || !numberDb) return raw;
+  try {
+    const sharp = adminRequire(import.meta.url)("sharp");
+    return (await stampForPost({ db: numberDb, sharp, bytes: raw, pid, channel: "tiktok", region: await socialRegion(sharp, raw), modules: join(HERE, "..", "..", "functions"), log })).bytes;
+  } catch (e) { log(`photo number: ${pid} goes out WITHOUT its number (${e.message})`); return raw; }
+}
+
 /** JPEG within 1080x1920, whatever came in (PNG, WebP, oversize). */
 async function photoBytes(buf) {
   const sharp = adminRequire(import.meta.url)("sharp");
@@ -290,7 +305,7 @@ async function postOne(c, ledger) {
     for (const url of c.urls) {
       const raw = await download(url);
       let bytes = raw;
-      if (c.media === "PHOTO") bytes = await photoBytes(raw);
+      if (c.media === "PHOTO") bytes = await photoBytes(await numbered(raw, c.pid));
       else { const bad = checkVideo(raw); if (bad) throw new Error(`video not usable: ${bad}`); }
       const up = await retrying("upload", () => local(`/tiktok/media?type=${c.media === "PHOTO" ? "jpg" : "mp4"}`, { method: "POST", body: bytes, type: "application/octet-stream" }));
       if (up.status !== 200) { const e = new Error(`upload refused: HTTP ${up.status} ${up.json?.error || ""}`.trim()); e.service = up.status !== 400; throw e; }
@@ -462,6 +477,7 @@ async function main() {
   const require = adminRequire(import.meta.url);
   const admin = require("firebase-admin");
   if (!admin.apps.length) admin.initializeApp({ databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
+  numberDb = admin.database();
 
   if (!DRY && !STATUS && !AUDIT) {
     // Posting: one run, and on a short outage (Signal Studio or TikTok briefly unavailable) up to RETRIES more,
