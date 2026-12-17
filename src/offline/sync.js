@@ -127,6 +127,9 @@ export const CENSUS_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 // rather than monopolising one; nothing here is urgent enough to be worth
 // holding the tab.
 export const FEED_PAGES_PER_PASS = 4;
+// After a page timed out, pages this size until the end of the log is reached:
+// on a slow line a small page gets through and is kept, a big one is lost whole.
+export const FEED_SMALL_PAGE = 100;
 // Append-only pages per leg per pass, in the steady state. Setup ignores this
 // and walks to the end.
 export const RANGE_PAGES_PER_PASS = 2;
@@ -1396,14 +1399,21 @@ export function createSyncEngine({
   // them on a busy afternoon, each of which used to pay two range reads that
   // came back with the one row the cursor already named. The floor-cadence
   // pass (no signal) walks them every time, as before.
+  let feedPageSize = CHANGE_PAGE_SIZE;
   async function runPass({ signal = false, onFeed = null } = {}) {
     const report = { feed: null, range: [], census: null, errors: [] };
+    // Counted outside the try: pages already applied when a later one fails
+    // are on disk, and their screens must hear of them.
+    let applied = 0;
+    let deleted = 0;
+    const paths = [];
 
     // 1. The change feed, which is what keeps eighteen legs true — unless it
     // is backing off or benched after stuck pages (FEED_LEDGER).
     // Has the feed read to the END of the log in this pass? The census is only
     // comparable with a copy that has (checkCensus).
     let feedCaughtUp = false;
+    let lineDown = false;
     const feedGate = legGate(FEED_LEDGER);
     if (!feedGate.ok) {
       report.feed = { applied: 0, deleted: 0, paths: [], skipped: feedGate.benched ? "benched" : "backing-off" };
@@ -1419,10 +1429,7 @@ export function createSyncEngine({
           "this device had no change cursor, so changes may have been missed.");
         if (marked.length) report.errors.push({ where: "feed", reason: "cursor-lost" });
       }
-      let applied = 0;
-      let deleted = 0;
       let caughtUp = false;
-      const paths = [];
       const refusedLegs = [];
       const lastFences = new Map();
       for (let i = 0; i < FEED_PAGES_PER_PASS; i += 1) {
@@ -1435,7 +1442,7 @@ export function createSyncEngine({
         for (const name of pageScopes.keys()) pageFences.set(name, await captureFence(LEG_BY_NAME[name]));
         for (const [name, f] of pageFences) lastFences.set(name, f);
         const res = await runChangeFeedPage({
-          db, adapter, now,
+          db, adapter, now, pageSize: feedPageSize,
           readRow: (leg, key) => (pageScopes.has(leg.name)
             ? adapter.readPath(rowPath(leg, key), { scope: pageScopes.get(leg.name) })
             : adapter.readPath(rowPath(leg, key))),
@@ -1472,7 +1479,9 @@ export function createSyncEngine({
         caughtUp = res.done;
         if (res.done) break;
       }
-      report.feed = { applied, deleted, paths };
+      // `caughtUp`: read to the END of the log, not merely "this pass worked".
+      report.feed = { applied, deleted, paths, caughtUp };
+      feedPageSize = CHANGE_PAGE_SIZE; // a whole pass got through: full pages again
       failures.delete(FEED_LEDGER);
       // A row this account was refused means the leg's copy can no longer be
       // kept current FOR THIS ACCOUNT: it stops being served, never deleted.
@@ -1512,7 +1521,7 @@ export function createSyncEngine({
         // are on disk: say so, so their readers are woken (the cursor, and the
         // feed's freshness, are not touched).
         const c = err.committed ?? {};
-        report.feed = { applied: c.applied ?? 0, deleted: c.deleted ?? 0, paths: c.paths ?? [], skipped: "scope-changed" };
+        report.feed = { applied: applied + (c.applied ?? 0), deleted: deleted + (c.deleted ?? 0), paths: [...paths, ...(c.paths ?? [])], skipped: "scope-changed" };
       } else if (err instanceof FeedCursorStuckError) {
         // Counted like a leg; a timeout is not (it costs no page, and the
         // pass backoff already spaces it).
@@ -1520,6 +1529,8 @@ export function createSyncEngine({
         if (!legGate(FEED_LEDGER).ok && legGate(FEED_LEDGER).benched) await unserveChangeFedLegs(err);
         report.errors.push({ where: "feed", reason: err.name, message: err.message });
       } else {
+        if (err?.name === "OfflineTimeoutError") { feedPageSize = FEED_SMALL_PAGE; lineDown = true; }
+        if (applied + deleted > 0) report.feed = { applied, deleted, paths, skipped: "failed" };
         report.errors.push({ where: "feed", reason: err.name, message: err.message });
       }
     }
@@ -1530,6 +1541,19 @@ export function createSyncEngine({
     if (onFeed) {
       try { onFeed(report.feed, report.errors.some((e) => e.where === "feed")); } catch { /* the pass goes on */ }
     }
+
+    // MORE OF THE LOG IS WAITING: the next pass reads on at once (bootstrap),
+    // and nothing else stands in its way. The histories, the census and any
+    // repair are done by the pass that reaches the end.
+    if (report.feed && !report.feed.skipped && !feedCaughtUp) {
+      report.census = { skipped: "feed-behind" };
+      report.repaired = null;
+      return report;
+    }
+
+    // The log timed out: the histories would each wait on the same line (up to
+    // 90 s), and reopening it comes after this pass. The retry walks them.
+    if (lineDown) return report;
 
     // 2. The two forward walks.
     const feedPaths = report.feed?.paths ?? [];

@@ -112,6 +112,7 @@ export function deviceRecord({
   bytes = { date: null, bytes: 0, reads: 0 }, photos = null, pending = 0,
   failing = [],
   storage = null,
+  cursorAt = null, caughtUpAt = null, behind = false,
   now = Date.now,
 }) {
   const rows = legs.reduce((n, l) => n + (l.rows ?? 0), 0);
@@ -134,6 +135,13 @@ export function deviceRecord({
     pending,
     lastSyncAt: lastSyncAt ?? null,
     lastPassAt: lastPassAt ?? null,
+    // HOW LEVEL WITH THE SERVER (S89): the time of the last change this copy
+    // holds, when it last read to the end of the change log, and whether more
+    // was known to be waiting. "Last pass" alone looked healthy on a phone
+    // that was hours behind.
+    cursorAt: cursorAt ?? null,
+    caughtUpAt: caughtUpAt ?? null,
+    behind: !!behind,
     bytesToday: bytes?.bytes ?? 0,
     bytesDate: bytes?.date ?? null,
     reads: bytes?.reads ?? 0,
@@ -187,7 +195,7 @@ export function deviceRecord({
 export function worthWriting(prev, next, { every = WRITE_EVERY_MS } = {}) {
   if (!prev) return true;
   const key = (r) => [
-    r.complete, r.serving, r.downloading, r.switchOn, r.build,
+    r.complete, r.serving, r.downloading, r.switchOn, r.build, !!r.behind,
     r.guard ? `${r.guard.leg}:${r.guard.reason}` : "",
     (r.scopedRefused ?? []).join(","),
     (r.failing ?? []).map((f) => `${f.leg}:${f.attempts}:${f.benched}:${f.reason}`).join(","),

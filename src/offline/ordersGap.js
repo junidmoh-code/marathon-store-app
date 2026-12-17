@@ -146,7 +146,9 @@ export function createOrdersGap({
       // (architect review of #1156).
       if (cursor && [...rows.values()].some((r) => r.changeKey <= cursor)) scheduleDrop();
       const t = now();
-      const due = [...pending].filter(([k]) => !(failures.get(k)?.retryAt > t));
+      // NEWEST FIRST: the top of the list is right first.
+      const due = [...pending].filter(([k]) => !(failures.get(k)?.retryAt > t))
+        .sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0));
       let next = 0;
       const worker = async () => {
         for (;;) {

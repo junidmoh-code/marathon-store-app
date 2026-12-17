@@ -32,7 +32,7 @@
 // so nothing starts until auth says there is a user, and everything stops when
 // it says there is not.
 
-import { markMirrorFeedOk, markMirrorFeedFailed, resetMirrorFreshness, setMirrorSuspended } from "./resumeFreshness";
+import { markMirrorFeedOk, markMirrorFeedFailed, markMirrorFeedProgress, autoRetryUpdate, resetMirrorFreshness, setMirrorSuspended } from "./resumeFreshness";
 import { openMirrorDb } from "./db";
 import { createRtdbAdapter } from "./rtdbAdapter";
 import { createConnectionTracker } from "./connection";
@@ -41,7 +41,7 @@ import { offlineMirrorEnabled } from "./killSwitch";
 import { bumpLegs } from "./mirrorSignal";
 import { MIRROR_LEGS } from "./nodes";
 import { confirmPending } from "./pendingWrites";
-import { FEED_CURSOR_META, CHANGES_ROOT } from "./changeFeed";
+import { FEED_CURSOR_META, CHANGES_ROOT, msFromPushKey } from "./changeFeed";
 import { primePhotoCachePass, isPhotoCacheApiAvailable, openPhotoCache, heldPhotoCount } from "./photoCache";
 import { readWholeLeg, MISS } from "./localReads";
 import { setServingLegs, notifyServingChanged, isLegServing } from "./serving";
@@ -64,6 +64,10 @@ export const PASS_INTERVAL_MS = 60 * 1000;
 export const SIGNAL_DEBOUNCE_MS = 400;
 // After a failed pass, back off rather than hammering a line that is down.
 export const PASS_BACKOFF_MS = 5 * 60 * 1000;
+// A change-log read that TIMED OUT is tried again sooner than that, each time
+// a little later: nothing is wrong with the copy, only with the line (S89).
+export const FEED_RETRY_MS = [15 * 1000, 30 * 1000, 60 * 1000];
+const PHOTO_YIELD_MS = 1000;
 // The photo leg runs LAST and only once the data legs are complete: a picture
 // must never be downloading while a number is missing.
 export const PHOTO_PASS_EVERY = 2;
@@ -193,6 +197,8 @@ export async function startOfflineMirror({
     setupProgress: null, setupDone: [], setupError: null, downloading: false,
     setupCensus: null,
     feedOkAt: null,
+    caughtUpAt: null,
+    behind: false,
   };
 
   // The setup screen listens here. The engine takes ONE onProgress at
@@ -349,9 +355,17 @@ export async function startOfflineMirror({
           bumpLegs(MIRROR_LEGS.filter((l) => l.feed === "changes").map((l) => l.name));
         }
         if (feed.paths?.length) confirmPending(feed.paths);
+        // Two facts, not one. The feed ANSWERS (servingDecision: the copy is
+        // being kept, do not fall back to whole-node live reads); and the copy
+        // is CURRENT, which is true only at the end of the log.
         state.feedOkAt = now();
-        markMirrorFeedOk(state.feedOkAt);
+        state.behind = feed.caughtUp === false;
+        if (state.behind) markMirrorFeedProgress(state.feedOkAt);
+        else { state.caughtUpAt = state.feedOkAt; markMirrorFeedOk(state.feedOkAt); }
       } else {
+        // Pages that did land before one failed are progress: the copy is still
+        // being kept (servingDecision), it is just not current.
+        if (feed?.skipped === "failed") { state.feedOkAt = now(); state.behind = true; }
         markMirrorFeedFailed(now());
       }
     };
@@ -379,13 +393,18 @@ export async function startOfflineMirror({
 
     await refreshServing();
     passes += 1;
-    if (passes % PHOTO_PASS_EVERY === 0) await runPhotoPass();
+    // Behind the data, never in front of it: not while changes are waiting,
+    // and not awaited (it can take 90 s, and the next read of the log waited
+    // for it). It pauses by itself while a pass is running.
+    if (!state.behind && passes % PHOTO_PASS_EVERY === 0) runPhotoPass();
     await reportHealth();
     return report;
   }
 
+  let photosRunning = false;
   async function runPhotoPass() {
-    if (!isPhotoCacheApiAvailable() || !storage) return;
+    if (photosRunning || !isPhotoCacheApiAvailable() || !storage) return;
+    photosRunning = true;
     try {
       const products = await readWholeLeg(db, "products");
       if (products === MISS || !products) return;
@@ -393,12 +412,13 @@ export async function startOfflineMirror({
       state.photos = await primePhotoCachePass({
         db, storage, cache: await openPhotoCache(), products: list, now,
         setTimeoutFn,
+        isBusy: () => passRunning || stopped || suspended, busyPollMs: PHOTO_YIELD_MS,
       });
     } catch (err) {
       // A photo problem must NEVER disable the data legs. It is recorded and
       // the pass goes on.
       state.photos = { error: err.message };
-    }
+    } finally { photosRunning = false; }
   }
 
   function schedule(ms) {
@@ -414,6 +434,7 @@ export async function startOfflineMirror({
   // A tick that arrives meanwhile (a resume's catch-up) is not dropped: it
   // runs as soon as the pass in flight has finished.
   let passRunning = false;
+  let feedTimeouts = 0; // in a row
   let passAgain = false;
   async function tick() {
     if (stopped) return;
@@ -442,7 +463,23 @@ export async function startOfflineMirror({
       // recorded against whoever signs in next): skip it, and try again soon.
       if (liveUid() !== uidBefore) { ms = PASS_BACKOFF_MS; return; }
       const report = await runOnePass();
-      if (report.errors.length) ms = PASS_BACKOFF_MS;
+      const feedError = report.errors.find((e) => e.where === "feed");
+      if (!feedError) feedTimeouts = 0;
+      if (report.feed && !report.feed.skipped && report.feed.caughtUp === false) {
+        // READ ON AT ONCE. The cursor moved, so this always ends.
+        signalled = true;
+        ms = 0;
+      } else if (feedError?.reason === "OfflineTimeoutError") {
+        ms = FEED_RETRY_MS[Math.min(feedTimeouts, FEED_RETRY_MS.length - 1)];
+        feedTimeouts += 1;
+        signalled = true;
+        // The log itself did not answer: the line is dead, not slow (a phone
+        // that slept). Reopen it now; the retry also asks for a pass.
+        if (/key page/.test(feedError.message ?? "")) autoRetryUpdate(now());
+      } else {
+        feedTimeouts = 0;
+        if (report.errors.length) ms = PASS_BACKOFF_MS;
+      }
     } catch (err) {
       state.lastError = { where: "pass", reason: err.name, message: err.message };
       ms = PASS_BACKOFF_MS;
@@ -477,7 +514,9 @@ export async function startOfflineMirror({
     const after = (await db.getMeta(FEED_CURSOR_META)) ?? null;
     if (stopped || suspended || signalUnsub) return;
     signalUnsub = adapter.subscribeNewChanges(CHANGES_ROOT, after, () => {
-      if (stopped) return;
+      // After a timeout the retry already on its way reads this too: a busy
+      // shop must not turn a slow line into back-to-back attempts.
+      if (stopped || feedTimeouts > 0) return;
       // Debounced: a refill run writes hundreds of records and they should
       // cost one pass, not hundreds.
       clearTimeoutFn(signalTimer);
@@ -766,6 +805,7 @@ export async function startOfflineMirror({
     // "Updating…" marker comes down in seconds rather than at the next tick.
     catchUp() {
       if (stopped || suspended || !wanted) return false;
+      signalled = true; // the changes only; the histories keep their own cadence
       schedule(0);
       return true;
     },
@@ -850,6 +890,8 @@ export async function startOfflineMirror({
         pending: pendingCount(),
         failing: engine.legFailures(),
         storage: await storageSnapshot({ now }).catch(() => null),
+        cursorAt: msFromPushKey(await db.getMeta(FEED_CURSOR_META).catch(() => null)),
+        caughtUpAt: state.caughtUpAt, behind: state.behind,
       });
       const written = await reportDeviceHealth({
         write: (path, value) => adapter.writePath(path, value),

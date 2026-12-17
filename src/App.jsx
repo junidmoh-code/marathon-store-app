@@ -39,6 +39,7 @@ import { InsightsLogContext } from "./insights/InsightsLogContext";
 import { useMirroredPath, useMirrorLeg } from "./offline/useMirroredPath";
 import { MirrorDot } from "./offline/MirrorDot.jsx";
 import { ResumeUpdatingMarker } from "./offline/ResumeUpdatingMarker.jsx";
+import { EmptyListText } from "./offline/EmptyListText.jsx";
 import { useOrdersGap } from "./offline/useOrdersGap.js";
 import { applyOrdersGap } from "./offline/ordersGap.js";
 import { MirroredImg } from "./offline/MirroredImg.jsx";
@@ -1660,7 +1661,7 @@ function dateStrToLocal(s) {
 //   emptyMessage — string shown when all buckets are empty
 //   includeOlder — when true, items older than 2-days-ago land in an "Older"
 //                  bucket (default collapsed). When false, they're dropped.
-function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMessage, includeOlder = false, keyOf = null, columns = 1, overflowing = null }) {
+function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMessage, includeOlder = false, keyOf = null, columns = 1, overflowing = null, loading = false, failed = false }) {
   // Read initial open state from sessionStorage. Default: today open, rest closed.
   const STORAGE_KEY = `dayCollapsible:${sectionKey}`;
   const [openMap, setOpenMap] = useState(() => {
@@ -1705,7 +1706,7 @@ function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMessage, i
   if (totalShown === 0) {
     return (
       <div style={{ textAlign:"center", color:"#444", padding:"3rem 1rem", fontSize:"0.95rem" }}>
-        {emptyMessage || "Nothing to show."}
+        <EmptyListText loading={loading} failed={failed}>{emptyMessage || "Nothing to show."}</EmptyListText>
       </div>
     );
   }
@@ -15224,6 +15225,8 @@ function WarehouseView({ products = [], onExit }) {
               keyOf={(o) => (o.isLayby ? `layby:${o._pull?.pullId || o._pull?.key || o.id}` : `${queueDateOf(o) || ""}:${o.id}`)}
               overflowing={(o) => menuOpenId === o.id || pickerOpenId === o.id}
               emptyMessage="No orders in the last 3 days."
+              loading={liveOrders.settled === false}
+              failed={liveOrders.error === true}
               renderItem={(order) => {
             // Layby pull request — render the real PullCard inline (same L-xxxxx
             // invoice + Sent/Reject/Return); it actions via markPullSent, never the
@@ -17514,7 +17517,7 @@ function ClothingSoldSections({ items, sectionOf, renderItem, emptyMessage }) {
     .sort((a, b) => orderIdx(a[0]) - orderIdx(b[0]) || a[0].localeCompare(b[0]));
 
   if (!sections.length) {
-    return <div style={{ textAlign:"center", color:"#444", padding:"3rem 1rem", fontSize:"0.95rem" }}>{emptyMessage || "Nothing to show."}</div>;
+    return <div style={{ textAlign:"center", color:"#444", padding:"3rem 1rem", fontSize:"0.95rem" }}><EmptyListText>{emptyMessage || "Nothing to show."}</EmptyListText></div>;
   }
 
   return (
