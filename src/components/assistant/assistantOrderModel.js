@@ -118,8 +118,8 @@ export function sneakerBlockNoteText(size, w) {
 //   out        — the size cannot be added from a quick-add chip
 //   tappable   — an out SNEAKER chip the hover grid lets you tap to open the
 //                quick-view's why-note (clothing/deactivated never are)
-//   dInfo      — the informational "on a display" glyph; never on an out or
-//                deactivated tile (the ✕ is authoritative — the drift rule)
+//   dInfo      — the "on a display" glyph; drawn on an out size too (S95), never
+//                on a deactivated one. It never makes a size orderable.
 //   title      — the hover text naming the real reason
 export function quickAddSizeState(p, sz, { clothingOrder, hubQty, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, deadForOrder, hubLabelFor, sneakerLoading = null }) {
   const dead = deadForOrder(p);
@@ -127,7 +127,9 @@ export function quickAddSizeState(p, sz, { clothingOrder, hubQty, sneakerOut, sn
   const loading = !clothingOrder && !dead && !!sneakerLoading?.(p, sz);
   const snk = !clothingOrder && !loading && !!sneakerOut?.(p, sz);
   const out = orderSizeOut(p, { clothingOrder, hubQty: hubQty(p.id, sz), deactivated: deadForOrder(p) }) || snk;
-  const dInfo = !clothingOrder && !out && !dead ? sneakerDisplayInfo?.(p, sz) : null;
+  // S95: the sign is drawn on an out size too (Junid, 17 Dec 2026); the
+  // caller passes `out` so a sent-only marker is never trusted on one.
+  const dInfo = !clothingOrder && !dead ? sneakerDisplayInfo?.(p, sz, out) : null;
   const tappable = out && !clothingOrder && !dead && snk;
   const title = out ? (dead ? "Deactivated — finished line"
       : clothingOrder ? `Not available at ${hubLabelFor(p.id)}`
