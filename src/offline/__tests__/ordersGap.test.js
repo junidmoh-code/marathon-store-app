@@ -222,7 +222,7 @@ describe("newest first", () => {
     });
     await gap.start();
     for (const n of [101, 102, 320]) onRec(`-k${n}`, { n: "orders", k: String(n) });
-    await timers[0]();
+    timers[0](); await new Promise((r) => setTimeout(r, 10));
     expect(asked).toEqual(["320", "102", "101"]);
     gap.stop();
   });
