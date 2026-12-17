@@ -130,9 +130,9 @@ async function handlePartnerSale(db, orderId, order, { nowMs = Date.now(), regis
     for (const sib of siblingStores(reg, shop)) {
       const rows = divisionSendRows((await val(db, `${S.DISPLAY_ROWS_ROOT}/${sib}/${pid}`)) || {});
       const open = openRowsInOrder(rows).filter((r) => predates(r, saleIso));
-      // A local row of the right size stays first choice (above); a sibling division-send row counts when
-      // this wall has nothing of that size.
-      if (open.length && open.some((r) => r.sizeKey === soldKey || !disp.keys.length)) {
+      // A local row of the right size stays first choice (above); a sibling division-send row counts only
+      // when it is of the SOLD size; otherwise the sale is judged exactly as before.
+      if (open.some((r) => r.sizeKey === soldKey)) {
         disp = { keys: [...new Set(open.map((r) => r.sizeKey))], open, how: "row" }; rowShop = sib; onlyDivisionSend = true; break;
       }
     }
