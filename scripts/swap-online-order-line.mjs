@@ -2,7 +2,7 @@
 // Swap one line of a website order for another product, on the live records the till app reads
 // (scripts/lib/swap-line.mjs has the rules and is what the dm-agent calls in-process).
 //
-//   node scripts/swap-online-order-line.mjs --order <orderKey> --line <index> --pid <newPid> --size <size|_> [--dry] [--allow-higher] [--paid-in-cents <n> --paid-ref <ref>]
+//   node scripts/swap-online-order-line.mjs --order <orderKey> --line <index> --pid <newPid> --size <size|_> [--dry] [--allow-higher] [--refuse-if-found] [--paid-in-cents <n> --paid-ref <ref>]
 //
 // Prints Junid's one line: "#1776 updated: <old> → <new>, pick raised at <place>".
 import { swapOnlineOrderLine } from "./lib/swap-line.mjs";
@@ -21,7 +21,7 @@ if (args["paid-in-cents"] !== undefined || args["paid-ref"] !== undefined) {
   if (args["paid-ref"] === undefined) { console.error("--paid-in-cents needs --paid-ref (the payment it came from)"); process.exit(2); }
   paidIn = { paidInCents: c, paidInRef: args["paid-ref"] !== undefined ? String(args["paid-ref"]) : null };
 }
-const r = await swapOnlineOrderLine({ orderKey: String(args.order), lineIndex: Number(args.line), newPid: String(args.pid), size: args.size ?? "_", dry: args.dry === "true", allowHigher: args["allow-higher"] === "true", ...paidIn, via: "cli" });
+const r = await swapOnlineOrderLine({ orderKey: String(args.order), lineIndex: Number(args.line), newPid: String(args.pid), size: args.size ?? "_", dry: args.dry === "true", allowHigher: args["allow-higher"] === "true", refuseIfFound: args["refuse-if-found"] === "true", ...paidIn, via: "cli" });
 console.log(r.summary);
 if (r.plan) {
   const p = r.plan;
