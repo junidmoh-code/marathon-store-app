@@ -153,6 +153,14 @@ function openConnection(indexedDBFactory, dbName) {
 class TxnOpenFailed extends Error {
   constructor(cause) { super("mirror db transaction could not open"); this.cause = cause; }
 }
+/**
+ * Safari threw the transaction away under us: an iPhone put to sleep in the
+ * middle of a read answers "Attempt to get count from database without an
+ * in-progress transaction" when it wakes (a staff iPhone, 17 Dec 2026, S89).
+ * Nothing is wrong with the copy. Pure.
+ */
+export const isLostTransaction = (err) =>
+  /without an in-progress transaction|connection to indexed ?database server lost/i.test(String(err?.message ?? ""));
 const isClosedConnectionError = (err) =>
   err?.name === "InvalidStateError" || /closing|closed|connection.*lost/i.test(String(err?.message ?? ""));
 
@@ -172,7 +180,10 @@ function wrap(initial, reopen = null) {
   async function freshConnection() {
     if (!reopen) throw new Error("mirror db connection closed");
     if (!reopening) {
-      reopening = reopen().then((conn) => { db = conn; closed = false; watch(conn); return conn; })
+      reopening = reopen().then((conn) => {
+        // OUR close() while this was opening is still final.
+        if (!reopen) { try { conn.close(); } catch { /* ignore */ } throw new Error("mirror db connection closed"); }
+        db = conn; closed = false; watch(conn); return conn; })
         .finally(() => { reopening = null; });
     }
     return reopening;
@@ -183,9 +194,19 @@ function wrap(initial, reopen = null) {
   // leaves the store consistent" rests on.
   async function txn(storeNames, mode, body) {
     if (closed && reopen) await freshConnection();
+    const conn = db;
     try {
-      return await txnOn(db, storeNames, mode, body, { retryable: !!reopen });
+      return await txnOn(conn, storeNames, mode, body, { retryable: !!reopen });
     } catch (err) {
+      if (reopen && isLostTransaction(err)) {
+        // The connection is spent: nothing more is asked of it. A READ is asked
+        // again on a fresh one; a write fails, whole, and its pass tries again.
+        // (Another read may have met the same loss first and replaced it already.)
+        if (db === conn && !closed) { closed = true; try { conn.close(); } catch { /* already gone */ } }
+        if (mode !== "readonly") throw err;
+        if (closed) await freshConnection();
+        return txnOn(db, storeNames, mode, body, { retryable: false });
+      }
       if (!(err instanceof TxnOpenFailed)) throw err;
       await freshConnection();
       return txnOn(db, storeNames, mode, body, { retryable: false });
