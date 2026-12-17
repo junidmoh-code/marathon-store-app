@@ -242,11 +242,13 @@ describe("Hub 2 clothing behaves exactly as it did before this change", () => {
     // A sneaker never gets the clothing zero-test — that is the sneaker gate's job.
     expect(orderSizeOut(SNEAKER, { clothingOrder: false, hubQty: 0 })).toBe(false);
   });
-  it("the clothing cell LOOKUP was left alone — raw declared size, not decodedCellKey", () => {
-    // Deliberate, and the one thing that must not be "tidied up": the sneaker
-    // lane resolves "Free Size" to the "_" cell, clothing does not. Merging
-    // them would change which cell a live Hub 2 clothing size reads.
-    expect(app()).toContain("const hubQty = (pid, size) => availableUnits(servingHubCells?.[pid]?.[size]?.qty);");
+  it("the clothing cell LOOKUP reads the decoded cell key (owner decision 2026-09-10, #600)", () => {
+    // This pin used to demand the RAW declared size. That was changed on
+    // purpose on 2026-09-10: the one-size "Free Size" chip lives in the "_"
+    // cell and half sizes in "5.5" (decoded), so the raw lookup greyed every
+    // one-size accessory out. The lookup now goes through decodedCellKey and
+    // through clothingCellsOf (per-product hub). Out-of-date test, not a fault.
+    expect(app()).toContain("const hubQty = (pid, size) => availableUnits(clothingCellsOf(pid)?.[pid]?.[decodedCellKey(size)]?.qty);");
   });
   it("the clothing grey-out still reads the SERVING hub, chosen by universe", () => {
     const a = app();
