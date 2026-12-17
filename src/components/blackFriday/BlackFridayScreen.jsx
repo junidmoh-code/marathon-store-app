@@ -73,6 +73,8 @@ const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number
 
 /** Approved or Posted: an approved product (Posted = approved and already posted by the brain). Pure. */
 export const isApprovedTab = (tab) => tab === "approved" || tab === "posted";
+/** …and its approval stands. Posted by a sale without one (needsApproval): the row offers what To review offers. Pure. */
+export const isApprovedRow = (r) => isApprovedTab(r.tab) && !r.needsApproval;
 
 /**
  * Which buttons a product offers. Pure.
@@ -87,7 +89,7 @@ export function rowActions(r) {
     return { approve: false, approveDisabled: false, noPrice: !!r.noPrice, reject: false, backToReview: false, remove: true, useCurrent: false, useCurrentPrimary: false, useAi: false, generate: false, regenerate: false, replace: false, findOnline: false };
   }
   const na = r.tab === "newArrivals";
-  const review = r.tab === "review" || na;
+  const review = r.tab === "review" || na || !!r.needsApproval;
   const noPrice = !!r.noPrice;
   // A New Arrival with no Black Friday photo chosen: its buttons are New Arrivals' own.
   const naOwn = na && !r.bfPhoto && !r.srcId;
@@ -111,14 +113,14 @@ export function rowActions(r) {
     replace: true,
     findOnline: true,
     // Posted: Repost puts it back in the queue (back to Approved until it goes out). Nothing reposts by itself.
-    repost: r.tab === "posted" && !r.repostQueued,
+    repost: r.tab === "posted" && !r.repostQueued && !r.needsApproval,
   };
 }
 
 /** The id of the photo the row shows, as the photo viewer names them ("app", "na", or a photo id). Pure. */
 export function shownId(r) {
   if (r.tab === "newArrivals" && !r.bfPhoto) return r.generatedUrl ? "na" : "app";
-  if (r.src === "na" && isApprovedTab(r.tab)) return r.shown === r.photo ? "app" : "na";
+  if (r.src === "na" && isApprovedRow(r)) return r.shown === r.photo ? "app" : "na";
   return r.use === "generated" && r.sig && r.sig !== "current" ? r.sig : "app";
 }
 
@@ -151,7 +153,7 @@ export function viewerApproveKind(r, g, { review = false } = {}) {
   if (!r || !g || r.noPrice) return null;
   const same = g.id === shownId(r);
   if (r.tab === "approved" && !review) return null;
-  if (isApprovedTab(r.tab) && same) return null;
+  if (isApprovedRow(r) && same) return null;
   if (same) return "shown";
   if (g.id === "na") return r.tab === "newArrivals" ? "naBack" : null;
   if (g.id === "app") return r.tab === "newArrivals" ? "naApp" : "app";
@@ -291,7 +293,7 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = 
   const use = !g || g.id === showing || r.tab === "approved" ? null
     : g.id === "app" && na ? { label: r.noPrice ? null : "Approve with this photo", kind: "naApp" }
     : g.id === "na" ? (na ? { label: "Use this photo", kind: "naBack" } : null)
-    : { label: isApprovedTab(r.tab) ? "Use this photo (approves it)" : "Use this photo", kind: g.id === "app" ? "app" : "gen" };
+    : { label: isApprovedRow(r) ? "Use this photo (approves it)" : "Use this photo", kind: g.id === "app" ? "app" : "gen" };
   const kind = onApprove ? viewerApproveKind(r, g, { review }) : null;
   const a = rowActions(r);
   const canRegen = !!onRegenerate && (a.generate || a.regenerate || (review && r.tab === "approved"));
@@ -348,7 +350,7 @@ export function PhotoViewer({ r, busy, onUse, onClose, onPlace = null, onNext = 
           {onPrev && <button data-testid="viewer-back-product" onClick={onPrev} style={{ ...bGray, minHeight: 52, padding: "0 14px" }} aria-label="Previous product">‹</button>}
           {canRegen && <button data-testid="viewer-regenerate" disabled={busy || !!r.generating} onClick={() => onRegenerate(r)} style={{ ...bBlue, flex: 1, minHeight: 52, fontSize: 15 }}>{r.generating ? "Queued…" : a.generate ? "Generate" : "Regenerate"}</button>}
           {kind ? <button data-testid="viewer-approve" disabled={busy || !!r.generating} onClick={() => onApprove(r, g, kind)} style={{ ...bGreen, flex: 1, minHeight: 52, fontSize: 15 }}>Approve</button>
-            : isApprovedTab(r.tab) ? <div data-testid="viewer-approved" style={{ flex: 1, alignSelf: "center", textAlign: "center", color: GREEN, fontWeight: 800 }}>Approved ✓</div> : null}
+            : isApprovedRow(r) ? <div data-testid="viewer-approved" style={{ flex: 1, alignSelf: "center", textAlign: "center", color: GREEN, fontWeight: 800 }}>Approved ✓</div> : null}
           <button data-testid="viewer-next-product" disabled={!onNext} onClick={() => onNext && onNext()} style={{ ...bGray, minHeight: 52, padding: "0 16px", fontSize: 15, fontWeight: 700 }}>Next ›</button>
         </div>}
       </div>
@@ -429,7 +431,7 @@ export function useLongPress(onLong) {
  * → { text, color } | null (not approved). Pure.
  */
 export function webLabel(r) {
-  if (!r || !isApprovedTab(r.tab)) return null;
+  if (!r || !isApprovedRow(r)) return null;
   const w = r.web || { s: "pub" };
   if (w.s === "live") return { text: "On website ✓", color: GREEN };
   if (w.s === "fail" || w.s === "oos") return { text: `Website failed: ${w.why || (w.s === "oos" ? "out of stock" : "no reason given")}`, color: RED };
@@ -508,7 +510,7 @@ function Row({ r, busy: allBusy, gen: working, on, selectMode, selected }) {
             ? <div data-testid={`sending-${r.pid}`} style={{ fontSize: 11, color: AMBER, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Delivery not confirmed since {new Date(Number(r.sendingAt)).toLocaleString("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · Repost to send again</div>
             : <div data-testid={`sending-${r.pid}`} style={{ fontSize: 11, color: GREEN }}>Being sent to the groups</div>) : null}
         {/* The website status: always one line on an Approved/Posted row (never appears late). */}
-        {isApprovedTab(r.tab) && <div data-testid={web ? `web-${r.pid}` : undefined} title={web ? web.text : ""} style={{ fontSize: 11, height: 15, color: web ? web.color : GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{web ? web.text : ""}</div>}
+        {isApprovedRow(r) && <div data-testid={web ? `web-${r.pid}` : undefined} title={web ? web.text : ""} style={{ fontSize: 11, height: 15, color: web ? web.color : GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{web ? web.text : ""}</div>}
         {r.repostQueued && <div data-testid={`repost-queued-${r.pid}`} style={{ fontSize: 11, color: BLUE_L }}>Repost queued — posts today</div>}
         </div>
         {still ? (
@@ -1556,7 +1558,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   const useFromViewer = (r, g, kind, { stay = false } = {}) => {
     if (!stay) setViewer(null);
     touched.current.add(r.pid);
-    const approved = isApprovedTab(r.tab);
+    const approved = isApprovedRow(r);
     const undoOf = (text) => (x) => (x && x.undo ? { text, reverse: undoWith(x.undo) } : null);
     if (kind === "naApp") return run(async () => { if (r.bfPhoto || r.srcId) { const u = await api.use(r.pid, "current", null, r.section, { app: true }); if (u && u.ok === false) return u; } return api.approve(r.pid, r.section, "current"); }, { pid: r.pid, undo: undoOf(`Approved ${r.name} (app photo)`) });
     if (kind === "naBack") return run(() => api.use(r.pid, "current", null, r.section, { app: true }), { pid: r.pid });
@@ -1861,7 +1863,8 @@ export default function BlackFridayScreen({ api, onExit }) {
   const tabOrder = () => {
     const seen = new Set();
     const blocks = tab === "newArrivals" ? [mainRows]
-      : tab === "approved" || tab === "posted" ? [mainRows.filter((r) => r.noPrice), mainRows.filter((r) => !r.noPrice && r.na), mainRows.filter((r) => !r.noPrice && !r.na)]
+      : tab === "posted" ? [mainRows]
+      : tab === "approved" ? [mainRows.filter((r) => r.noPrice), mainRows.filter((r) => !r.noPrice && r.na), mainRows.filter((r) => !r.noPrice && !r.na)]
       : [mainRows.filter((r) => r.big), mainRows.filter((r) => !r.big), underRows];
     return blocks.flat().filter((r) => !r._gone && !seen.has(r.pid) && seen.add(r.pid));
   };
@@ -1894,9 +1897,8 @@ export default function BlackFridayScreen({ api, onExit }) {
   // Approved with no price: held back from posting, listed on their own (Junid, 20 Nov).
   const apprNoPrice = tab === "approved" ? mainRows.filter((r) => r.noPrice) : [];
   const apprNa = tab === "approved" ? mainRows.filter((r) => r.na && !r.noPrice) : [], apprNormal = tab === "approved" ? mainRows.filter((r) => !r.na && !r.noPrice) : [];
-  // Posted: approved products the brain already posted, in the same blocks (Junid, 30 Nov 2026).
-  const postNoPrice = tab === "posted" ? mainRows.filter((r) => r.noPrice) : [];
-  const postNa = tab === "posted" ? mainRows.filter((r) => r.na && !r.noPrice) : [], postNormal = tab === "posted" ? mainRows.filter((r) => !r.na && !r.noPrice) : [];
+  // Posted: one list, newest first (Junid, 17 Dec 2026).
+  const postRows = tab === "posted" ? mainRows : [];
   const cn = (d && d.counts) || null;
   const bigToReview = d ? (cn && !isComplete(d, "review") ? cn.big : d.review.filter((r) => r.big).length) : 0;
   const nReview = t.review ?? 0;
@@ -1959,9 +1961,7 @@ export default function BlackFridayScreen({ api, onExit }) {
             <Block testid="block-appr-normal" title="Normal" rows={apprNormal} total={tot("apprNormal")} {...shared} />
             {tab === "posted" && <div data-testid="posted-split" style={{ fontSize: 12, color: "#dfe7ff", margin: "0 0 8px" }}>Already posted to the groups — never posted again unless you tick it and tap Repost (it moves back to Approved until it goes out).</div>}
             {tab === "posted" && mainRows.length === 0 && tabDone && !d.cached && !error && <div data-testid="posted-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>Nothing posted yet.</div>}
-            <Block testid="block-post-noprice" title="No price" rows={postNoPrice} total={tot("postNoPrice")} {...shared} />
-            <Block testid="block-post-na" title="New Arrivals" rows={postNa} total={tot("postNa")} {...shared} />
-            <Block testid="block-post-normal" title="Normal" rows={postNormal} total={tot("postNormal")} {...shared} />
+            <Block testid="block-posted" title="Posted, newest first" rows={postRows} total={tot("posted")} {...shared} />
             <Block testid="block-big" title="30+ on hand" rows={big} total={tot("big")} {...shared}>
               {tab === "review" && bigToReview > 0 && <button data-testid="approve-big" disabled={busy} onClick={async () => { if (!(await ensureAll("review"))) { setNote("Not every 30+ product could be loaded — nothing approved. Tap again."); return; } const dd = mainRef.current || d; run(() => api.approveBig(Object.fromEntries(dd.review.filter((x) => x.big).map((x) => [x.pid, sigOfRow(x)]))), { reload: true, undo: (x) => { if (!x || !x.pids || !x.pids.length) return null; settle(x.pids.map((pid) => ({ pid, row: findRow(pid) || { pid, name: pid, tab: "review", big: true }, label: "Approved ✓", undo: undoOne(x.undo, pid) }))); return { text: `Approved ${x.pids.length} with 30+`, reverse: undoWith(x.undo || {}) }; } }); }} style={{ ...bGreen, padding: "6px 10px", fontSize: 12 }}>Approve all 30+ ({bigToReview})</button>}
             </Block>

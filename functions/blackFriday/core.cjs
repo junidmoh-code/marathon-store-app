@@ -124,6 +124,7 @@ function viewItem(pid, it, { pick = null, photo = null, posted = null, styles = 
   // The price that posts: the approved price (as the poster reads it), else the build's stock price.
   const postPrice = pick && pick.state === "approved" ? (pick.price ?? it.price) : it.price;
   const posting = postingOf(sent, repost, posted, { sale, sending });
+  const saleOnly = Number(sale && sale.at) > 0 && !(Number(sent && sent.n) > 0) && !(Number(posted && posted.at) > 0) && !posting.sendingAt && !posting.repostQueued;
   return {
     pid, name: it.name || pid, price: it.price, qty: Number(it.qty) || 0, sizes: it.sizes || "", kind,
     // An approval carries its source (the tab Junid approved it from): that decides New Arrivals vs Normal.
@@ -152,7 +153,10 @@ function viewItem(pid, it, { pick = null, photo = null, posted = null, styles = 
     failed: photo && photo.failed && photo.failed.at ? { at: photo.failed.at, reason: String(photo.failed.reason || ""), ...(/^AI photo rejected/.test(String(photo.failed.reason || "")) ? { aiRejected: true } : {}) } : null,
     // POSTED TAB (Junid, 30 Nov 2026): an approval the posting brain already counts as posted (it will not post it
     // again) is listed under Posted, not Approved; a Repost not yet sent keeps it in Approved (it is waiting to post).
-    tab: approved ? (posting.postedBrain && !posting.repostQueued ? "posted" : "approved") : "review",
+    // POSTED IS POSTED (Junid, 17 Dec 2026): a product a sale already posted, with no approval standing, is in Posted too
+    // (it sat in To review for weeks). needsApproval: its row offers Approve and the photo buttons there, as To review did.
+    tab: approved ? (posting.postedBrain && !posting.repostQueued ? "posted" : "approved") : saleOnly ? "posted" : "review",
+    ...(!approved && saleOnly ? { needsApproval: true } : {}),
     changedSinceApproval: !!pick && pick.state === "approved" && !approved,
     posted: approved && postedFor(pick, posted) ? (posted.at || true) : null,
     // The permanent posting record (the brain's brain/sent/{pid}): how many times and when last; a Repost queued since.
@@ -219,7 +223,9 @@ function viewSection(node, section = "main", { postingPaused = false, nowMs = Da
     if (!it || isRejected(picks[pid])) continue;
     const row = viewItem(pid, it, { pick: picks[pid], photo: photos[pid], posted: posted[pid], styles, nowMs, sent: sent[pid], repost: reposts[pid], na: isNa(pid), web: webs[pid], sale: sales[pid], sending: sending[pid] });
     // A product that is both new and 13+ is reviewed ONLY on the New Arrivals tab.
-    if (row.tab === "review" && isNa(pid)) continue;
+    if ((row.tab === "review" || row.needsApproval) && isNa(pid)) continue;
+    // The under-13 view has no Posted list of its own: such a row stays where it can be seen.
+    if (row.needsApproval && section !== "main") { row.tab = "review"; delete row.needsApproval; }
     rows.push(row);
   }
   const ordered = orderRows(rows);
@@ -230,7 +236,9 @@ function viewSection(node, section = "main", { postingPaused = false, nowMs = Da
     .sort((a, b) => (b.at || 0) - (a.at || 0));
   const review = ordered.filter((r) => r.tab === "review" && !extraApproved[r.pid]);
   const approved = ordered.filter((r) => r.tab === "approved");
-  const postedRows = ordered.filter((r) => r.tab === "posted");
+  // Newest first (Junid, 17 Dec 2026): what has just gone out is at the top.
+  const outAt = (r) => Math.max(Number(r.postedLast) || 0, Number(r.sendingAt) || 0);
+  const postedRows = ordered.filter((r) => r.tab === "posted").sort((a, b) => outAt(b) - outAt(a));
   const totals = totalsOf(n, picks, photos);
   // Approved with no price: held back from posting (the poster skips them too) and listed for Junid.
   totals.noPriceApproved = approved.filter((r) => r.noPrice).length;
