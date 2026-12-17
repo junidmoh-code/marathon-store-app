@@ -11,7 +11,7 @@
 // Pure of the firebase-functions runtime: takes an admin `db`.
 "use strict";
 
-const { stockSizeKey, claimClose, openRowsInOrder } = require("./lib.cjs");
+const { stockSizeKey, claimClose, openRowsInOrder, displayHubs } = require("./lib.cjs");
 const { listLocations, sectionOf } = require("../lib/network-registry.cjs");
 const S = require("../displayOnArrival/shared.generated.cjs");
 
@@ -30,8 +30,9 @@ function pickShop(shops, rowsByShop) {
   return shops[0] || null;
 }
 
-/** Deterministic: two executions for one order write ONE row. */
-const rowIdFor = (orderId, createdAt) => `sv${String(Date.parse(createdAt) || 0)}_${orderId}`;
+/** Deterministic: two executions for one SEND write ONE row (the send's own instant is in the id,
+ *  so a resend at another size, or a reused order number, gets its own row). */
+const rowIdFor = (orderId, at) => `sv${String(Date.parse(at) || 0)}_${orderId}`;
 
 /**
  * Register one division send. `order` is the resolved /orders record.
@@ -60,19 +61,25 @@ async function registerDivisionSend(db, orderId, order, { registry, via = "send_
   const rowsByShop = {};
   for (const s of shops) rowsByShop[s] = (await val(db, `${ROWS}/${s}/${pid}`)) || {};
 
-  // Already registered by THIS send (the new app, an earlier run) — open or since closed.
+  // Already registered by THIS send (the new app, an earlier run). Rows closed as "cancelled" are an
+  // undo and do not count; an OPEN row of another size is the old send being resized: it is replaced.
   const createdMs = Date.parse(order.createdAt || "") || 0;
+  let resizeStore = null;
   for (const s of shops) for (const [id, r] of Object.entries(rowsByShop[s])) {
-    if (r && r.requestOrderId === String(orderId) && (Date.parse(r.openedAt || "") || 0) >= createdMs) return { skip: "already_registered", rowId: id, store: s };
+    if (!r || r.requestOrderId !== String(orderId) || (Date.parse(r.openedAt || "") || 0) < createdMs) continue;
+    if (r.status === "open" && r.sizeKey !== sizeKey) { resizeStore = s; continue; }
+    if (r.status === "open" || r.closedReason !== "cancelled") return { skip: "already_registered", rowId: id, store: s };
   }
   if (via === "catchup") {
     // A catch-up only fills a gap: any open row in the division means a record already exists.
     for (const s of shops) if (openRowsInOrder(rowsByShop[s]).length) return { skip: "open_row_exists", store: s };
   }
 
-  const store = pickShop(shops, rowsByShop);
-  const rowId = rowIdFor(orderId, order.createdAt);
   const hub = order.displayRefillHub || order.placedAtHub || order.hub || null;
+  // Same gate as the app: a send registers only at an in-service hub.
+  if (!hub || !SAFE.test(hub) || !displayHubs(registry).includes(hub)) return { skip: "hub_not_in_service" };
+  const store = resizeStore || pickShop(shops, rowsByShop);
+  const rowId = rowIdFor(orderId, at);
   const row = {
     rowId, store, productId: pid, productName: order.productName || product.name || "",
     size: sizeRaw, sizeKey, bookedHub: hub && SAFE.test(hub) ? hub : null,

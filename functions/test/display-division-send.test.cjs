@@ -22,6 +22,7 @@ function fakeDb(seed) {
 const SHOE = { name: "Nike offline 2.0 mule sandal", categoryKey: "sneakers" };
 const order = (o = {}) => ({ id: "103", productId: "p1", productName: SHOE.name, displayDivision: 2, destShop: null, displayRefillStatus: "refilled",
   displayRefillSize: "6", displayRefilledAt: "2026-12-17T13:44:19.273Z", createdAt: "2026-12-16T15:34:57.606Z", displayRefillHub: "hub2", ...o });
+const gate = (o) => o;
 const seed = (extra = {}) => ({ products: { p1: SHOE, bag: { name: "Paper bag", categoryKey: "bags" } }, ...extra });
 const rowsAt = (db, s) => Object.values(db.root.settings?.displayRows?.[s]?.p1 || {});
 
@@ -97,4 +98,17 @@ test("a sale at EITHER shop closes the division-send row; a wall-walk row at the
   const byRow = { s: { status: "open", sizeKey: "6", openedAt: "2026-12-17T13:44:19Z", divisionSend: 2 }, w: { status: "open", sizeKey: "6", openedAt: "2026-12-10T00:00:00Z" } };
   assert.deepEqual(Object.keys(divisionSendRows(byRow)), ["s"]);
   assert.equal(decideCloses(divisionSendRows(byRow), "6", 1, "2026-12-17T15:00:00Z").length, 1);
+});
+
+test("S94 review: undo then resend registers again; a resize replaces; a hub out of service registers nothing", async () => {
+  const db = fakeDb(seed({ settings: { displayRows: { "marathon-pe": { p1: { c: { status: "closed", closedReason: "cancelled", sizeKey: "6", requestOrderId: "103", openedAt: "2026-12-17T13:00:00.000Z" } } } } } }));
+  assert.equal((await registerDivisionSend(db, "103", order(), { registry: REG })).ok, true);
+  const db2 = fakeDb(seed());
+  await registerDivisionSend(db2, "103", order({ displayRefillSize: "9", displayRefilledAt: "2026-12-17T13:00:00.000Z" }), { registry: REG });
+  const r = await registerDivisionSend(db2, "103", order({ displayRefillSize: "10", displayRefilledAt: "2026-12-17T14:00:00.000Z" }), { registry: REG });
+  assert.equal(r.ok, true);
+  const open = rowsAt(db2, "marathon-pe").filter((x) => x.status === "open");
+  assert.equal(open.length, 1); assert.equal(open[0].size, "10");
+  const db3 = fakeDb(seed());
+  assert.equal((await registerDivisionSend(db3, "103", order({ displayRefillHub: "hub9" }), { registry: REG })).skip, "hub_not_in_service");
 });

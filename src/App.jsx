@@ -14698,9 +14698,6 @@ function WarehouseView({ products = [], onExit }) {
     // else its first shop. Picked size only: no size, no row.
     const divisionSendN = !displaySlotStoreFor(order) && isDivisionDisplayRequest(order)
       && productIsFootwear(resolveProductById(order.productId)) ? order.displayDivision : null;
-    const rowStore = displaySlotStoreFor(order)
-      || (divisionSendN !== null && refillSize
-        ? divisionSendShop(whNet, displayRows, divisionSendN, order.productId) : null);
     // `selectedHub` is last in the chain and it matters: the first three fields
     // can be absent on an older order, or hold a SHOP id rather than a hub, and
     // when they did, a genuine footwear display refill fell through the gate
@@ -14732,6 +14729,10 @@ function WarehouseView({ products = [], onExit }) {
       .find((h) => rowHubs.includes(h)) || selectedHub || null;
     const rowEligible = productIsFootwear(resolveProductById(order.productId))
       && rowHubs.includes(rowHub);
+    // A division send is registered only where a shop-named one would be: at an in-service hub.
+    const rowStore = displaySlotStoreFor(order)
+      || (divisionSendN !== null && refillSize && rowEligible
+        ? divisionSendShop(whNet, displayRows, divisionSendN, order.productId) : null);
     if (status === "refilled" && refillSize && rowStore && order.productId && rowEligible) {
       // The ledger must have ANSWERED. See the subscription's own note.
       if (!displayRowsState.settled || displayRowsState.error) {
@@ -14890,7 +14891,10 @@ function WarehouseView({ products = [], onExit }) {
         ? registryListLocations(whNet, { type: "store", section: order.displayDivision }).map((l) => l.id) : []);
     const openForOrder = undoRowStores
       .flatMap((st) => openRowsFor(displayRows, st, order.productId))
-      .filter((r) => r.requestOrderId === order.id);
+      // Order numbers are reused daily: a row for the same number but opened BEFORE this order
+      // existed belongs to an older order (S94 review).
+      .filter((r) => r.requestOrderId === order.id
+        && !(Date.parse(order.createdAt || "") > (Date.parse(r.openedAt || "") || 0)));
     let closedSoFar = 0;
     for (const row of openForOrder) {
       // eslint-disable-next-line no-await-in-loop
