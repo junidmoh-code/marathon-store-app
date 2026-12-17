@@ -99,8 +99,10 @@ describe("nothing else invents a size", () => {
 
   it("the wall walk's request carries no size either", () => {
     // The wall walk's request passes a product and a hub, never a size.
-    expect(VIEW).toMatch(/raiseDisplayRequest\(\{[\s\S]{0,200}?product:/);
-    expect(VIEW).not.toMatch(/raiseDisplayRequest\([\s\S]{0,200}?size:/);
+    // Since #1212 the wall walk raises ONE division request through
+    // raiseDivisionDisplayRequest; it still passes a product and never a size.
+    expect(VIEW).toMatch(/raiseDivisionDisplayRequest\(\{[\s\S]{0,200}?product:/);
+    expect(VIEW).not.toMatch(/raiseDivisionDisplayRequest\([\s\S]{0,200}?size:/);
   });
 });
 
@@ -140,7 +142,9 @@ describe("the one-request guard cannot silently outgrow the feed it reads", () =
   });
 
   it("the wall walk still refuses what it cannot verify", () => {
-    expect(VIEW).toContain("const canRequest = requestable && (!ordersScope || ordersScope === store);");
+    // #1212: a shop-bound device raises only for ITS OWN division (the open-request
+    // mirror guards it); a device with no scope raises as before.
+    expect(VIEW).toContain("const canRequest = requestable && (!ordersScope || ownDivision === store);");
     // `requestable` is "this wall has a gated hub" — the request path never
     // opens for a wall fed only by a hub that is not live (Pine, Concrete).
     expect(VIEW).toContain("const requestable = GATED_PAIR.length > 0;");

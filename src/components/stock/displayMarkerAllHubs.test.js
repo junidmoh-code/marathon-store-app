@@ -136,7 +136,7 @@ describe("every hub's walls are readable, and each map holds only its own", () =
 // wiring has not moved, never that the screen behaves.
 describe("the wiring keeps the two lanes apart", () => {
   it("the marker reads the SERVING hub's map", () => {
-    expect(APP).toContain("const sneakerDisplayInfo = (p, s) => {");
+    expect(APP).toContain("const sneakerDisplayInfo = (p, s, outSize = false) => {");
     // S70 (Junid, 12 Dec): the serving hub's map is still asked FIRST; this
     // side's registered walls and unregistered division sends follow it.
     expect(APP).toContain("servingMap: hub ? displayUnitsByHub[hub] : null,");

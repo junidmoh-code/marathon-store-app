@@ -297,7 +297,7 @@ describe("the display-pair lane did not follow the gate to Hub 2", () => {
     expect(a).toContain("const hub1DisplayUnits = displayUnitsByHub.hub1;");
     expect((a.match(/hub1DisplayUnits\[/g) || []).length,
       "hub1DisplayUnits grew a reader — if that is the marker, the lanes have merged").toBe(1);
-    expect(a).toContain('slotsAfterOrderExits(displaySlots, ordersForExits)');
+    expect(a).toContain('slotsAfterOrderExits(onSection2Hubs ? displaySlots : divisionSlotsState.value, ordersForExits)');
     // An /orders read error means "cannot verify" for EVERY order-derived gate,
     // not just this one — folded into ordersSettled so all three inherit it.
     expect(a).toContain("const ordersSettled = orders?.settled === true && orders?.error !== true;");
@@ -387,7 +387,7 @@ describe("the display-pair lane did not follow the gate to Hub 2", () => {
   // What this fence is actually for survives intact and is now stated where it
   // belongs: the PULL may not leave Hub 1. So the two are pinned apart.
   it("the MARKER reads the hub that serves the size — every hub's walls, not just Hub 1's", () => {
-    expect(app()).toContain('const sneakerDisplayInfo = (p, s) => {');
+    expect(app()).toContain('const sneakerDisplayInfo = (p, s, outSize = false) => {');
     // The serving hub's OWN map. Not hub1DisplayUnits, and not a merge of all
     // three: a Hub 2 size marked by a Hub 1 slot would claim a wall that has
     // nothing to do with the shelf the pair would come off.

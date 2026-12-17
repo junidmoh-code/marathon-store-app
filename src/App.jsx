@@ -121,6 +121,7 @@ import { hubSneakerCountVisibleForViewer } from "./config/hubSneakerCount";
 // Shipment Release surface for the central→hub held-credit lane — the card and
 // route render nothing once STOCK_HOLD_ENABLED is off.
 import { setDisplaySlot, clearDisplaySlot } from "./components/stock/displaySlots";
+import { divisionSlotShops, divisionSlotPath, combineDivisionSlots } from "./components/stock/divisionSlotsFeed";
 import StockHoldCard from "./components/stock/StockHoldCard";
 import DisplayRegistrationCard from "./components/stock/DisplayRegistrationCard";
 // Stock Audit — the daily shelf-walk lists (Out of Stock / Not Selling). Both
@@ -10788,9 +10789,25 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // events from the orders this screen already streams and lets the newer of
   // the two win, so the marker clears at the sale and moves at the replacement
   // whether or not the slot write landed. No listener, no write, no cleanup.
+  // ── S99: PINE AND CONCRETE READ THEIR OWN DIVISION'S SLOTS ────────────────
+  // Two shared per-shop listeners (settings/displaySlots/<shop>), never the
+  // whole node, and never started on a Marathon PE / Trophy device (their
+  // shops list is empty there, so both paths are null and nothing opens).
+  // usePathState keeps ONE listener per path for the whole app, so this is not
+  // opened again per shoe or screen, and it closes when the device leaves.
+  const slotShops = useMemo(
+    () => divisionSlotShops(
+      (registrySectionOf(sectionNet, effectiveShop) == null ? [] : storesOf(sectionNet, { section: registrySectionOf(sectionNet, effectiveShop) }).map((l) => l.id)),
+      { onSection2Hubs, ownShop: effectiveShop }),
+    [sectionNet, effectiveShop, onSection2Hubs]);
+  const divSlotsA = usePathState(divisionSlotPath(slotShops[0]));
+  const divSlotsB = usePathState(divisionSlotPath(slotShops[1]));
+  const divisionSlotsState = useMemo(
+    () => combineDivisionSlots(slotShops, [divSlotsA, divSlotsB]),
+    [slotShops, divSlotsA, divSlotsB]);
   const displaySlotsLive = useMemo(
-    () => slotsAfterOrderExits(displaySlots, ordersForExits),
-    [displaySlots, ordersForExits]
+    () => slotsAfterOrderExits(onSection2Hubs ? displaySlots : divisionSlotsState.value, ordersForExits),
+    [onSection2Hubs, displaySlots, divisionSlotsState.value, ordersForExits]
   );
   // ── TWO LANES, TWO MAPS, AND THE NAMES SAY WHICH IS WHICH ─────────────────
   // A display slot answers two different questions and they must not be
@@ -10816,11 +10833,11 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // widening one can never quietly widen the other.
   //
   // ── ONE MAP PER MARATHON HUB, AND HUB 3 IS NOT ONE OF THEM ────────────────
-  // The glyph asks the SERVING hub. A Pine or Concrete device has no display
-  // slots feed (displaySlotsState above): the node is read whole, carries every
-  // division's walls, and arrives with a repair effect that writes it. So since
-  // Hub 3 joined the availability gate (9 Nov 2026) its sizes are gated but
-  // carry no glyph. Marking them needs a per-store read first.
+  // The glyph asks the SERVING hub. The whole-node feed (displaySlotsState)
+  // is Section 2 only: it carries every division's walls and arrives with a
+  // repair effect that writes it. A Pine or Concrete device (S99, 17 Dec 2026)
+  // gets its glyph from the per-shop division feed instead (divisionSlotsFeed),
+  // through the section map below, so hub3 needs no map of its own here.
   const displayUnitsByHub = useMemo(() => Object.fromEntries(
     GATED_SNEAKER_HUBS.map((h) => [h, displayUnitsByCell(displaySlotsLive, h)])
   ), [displaySlotsLive]);
@@ -10834,7 +10851,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // Registered walls of THIS side booked at no hub / another hub, and division
   // sends no shop has registered yet. Marker-only: nothing below gates a size
   // or feeds the pull lane, which keep reading the serving hub's map above.
-  const mySection = onSection2Hubs ? registrySectionOf(sectionNet, effectiveShop) : null;
+  const mySection = (onSection2Hubs || slotShops.length) ? registrySectionOf(sectionNet, effectiveShop) : null;
   const mySectionStores = useMemo(
     () => (mySection == null ? [] : storesOf(sectionNet, { section: mySection }).map((l) => l.id)),
     [sectionNet, mySection]);
@@ -11456,10 +11473,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // a Hub 2 slot, never by a Hub 1 one, so the marker cannot claim a wall that
   // has nothing to do with the shelf the pair would come off.
   //
-  // Still appearance-only. It nets nothing into availability and the caller
-  // suppresses it on a ✕ tile, so an unresolved hub simply means no glyph —
-  // which is also what a Hub 3 shoe gets, because this screen maps slots
-  // for hub1 and hub2 only and the glyph may not outrun the availability lane.
+  // Still appearance-only. It nets nothing into availability. An unresolved
+  // hub simply means no serving-hub map; a Hub 3 shoe (Pine / Concrete, S99)
+  // is marked by the division's own slots through the section map instead.
   const sneakerDisplayInfo = (p, s, outSize = false) => {
     if (!s) return null;
     const hub = sneakerHubOf(p, s);
