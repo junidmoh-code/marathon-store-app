@@ -68,7 +68,7 @@ const toggle = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [.
 export const toggleBrand = (f, b) => ({ ...f, brands: toggle(f.brands, b) });
 export const toggleSize = (f, s) => ({ ...f, sizes: toggle(f.sizes, s) });
 export const setRange = (f, id) => ({ ...f, price: f.price.range === id ? { from: "", to: "", range: null } : { from: "", to: "", range: id } });
-export const setPriceBox = (f, which, value) => ({ ...f, price: { ...f.price, range: null, [which]: String(value ?? "").replace(/[^\d.,]/g, "").slice(0, 7) } });
+export const setPriceBox = (f, which, value) => ({ ...f, price: { ...f.price, range: null, [which]: String(value ?? "").replace(/[^\d.]/g, "").slice(0, 7) } });
 export const clearPrice = (f) => ({ ...f, price: { from: "", to: "", range: null } });
 
 /** Brands with products in `list`, most common first. Products with no brand are not options. */
@@ -109,6 +109,14 @@ export function defaultSizeOrder(labels) {
     const A = key(a), B = key(b);
     return A[0] - B[0] || A[1] - B[1] || String(A[2]).localeCompare(String(B[2]));
   });
+}
+
+/** Same products in the same order? (A stock tick must not hand the grid a new list.) */
+export function sameFilterResult(a, b) {
+  if (!a || !b || a.loading !== b.loading || a.list.length !== b.list.length || a.lastPairIds.size !== b.lastPairIds.size) return false;
+  for (let i = 0; i < a.list.length; i++) if (a.list[i] !== b.list[i]) return false;
+  for (const id of a.lastPairIds) if (!b.lastPairIds.has(id)) return false;
+  return true;
 }
 
 const NONE = Object.freeze({ list: null, lastPairIds: new Set(), loading: false, active: false });

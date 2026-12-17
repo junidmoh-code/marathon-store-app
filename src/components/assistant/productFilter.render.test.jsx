@@ -97,6 +97,18 @@ describe("S100 desktop bar", () => {
   });
 });
 
+describe("S100 desktop wall + clothing guards", () => {
+  it("a filter left on follows nobody onto the wall preview", () => {
+    expect(APP).toContain("if (wall && filterUi && filterActiveCount(filterUi.filter) > 0) filterUi.setFilter(emptyFilter());");
+  });
+  it("clothing with no cells yet is Checking stock, not a miss", () => {
+    expect(APP).toContain("return { dead: false, loading: true, snk: false, out: false, dInfo: null };");
+  });
+  it("the desktop panel's count is the grid's own count", () => {
+    expect(APP).toContain("count={shown.length} loading={filterUi.loading}");
+  });
+});
+
 describe("S100 wiring (phone layout is inside AssistantView, held by source pins)", () => {
   it("the phone bar uses the filter button, keeps the camera in Clothing Refill, and the panel carries the label finder", () => {
     expect(APP).toContain("<FilterButton filter={filter} onClick={() => setFilterOpen(true)} />");
@@ -106,7 +118,8 @@ describe("S100 wiring (phone layout is inside AssistantView, held by source pins
   it("no filter set (or Clothing Refill) hands back the typed-search list untouched", () => {
     expect(APP).toContain("const filterOn = !isRefillMode && filterIsActive(filter);");
     expect(APP).toContain("{ list: textFiltered, lastPairIds: NO_LAST_PAIR, loading: false, active: false }");
-    expect(APP).toContain("const filtered = filterResult.list;");
+    expect(APP).toContain("const filtered = filterShown.list;");
+    expect(APP).toContain("sameFilterResult(filterStableRef.current, filterResult)");
   });
   it("the filter clears after an order, and when the shop or the category changes", () => {
     expect(APP).toContain("setFilter(emptyFilter()); setFilterOpen(false);   // S100: the filter clears after an order");
@@ -114,7 +127,7 @@ describe("S100 wiring (phone layout is inside AssistantView, held by source pins
   });
   it("the size test is the size sheet's own gate and opens no listener or read", () => {
     expect(APP).toContain("const filterSizeState = (p, sz) => sizeOrderState(p, sz, {");
-    const block = APP.slice(APP.indexOf("// ── S100-FILTER (Junid"), APP.indexOf("const filtered = filterResult.list;"));
+    const block = APP.slice(APP.indexOf("// ── S100-FILTER (Junid"), APP.indexOf("const filtered = filterShown.list;"));
     expect(block).not.toMatch(/\b(onValue|get\(|usePathState|useStockCells|ref\(database)/);
   });
   it("price is the price the cards print", () => {

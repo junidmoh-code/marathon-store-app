@@ -182,7 +182,7 @@ import AssistantLabelFinder from "./components/assistant/AssistantLabelFinder";
 import OrderLinesPanel from "./components/assistant/OrderLinesPanel.jsx";
 import { nameSuggestionsAllowed } from "./components/assistant/nameSuggestionRule";
 import { FilterButton, FilterPanel, FilterChips, DisplayOnlyBadge } from "./components/assistant/ProductFilter";
-import { applyProductFilter, emptyFilter, brandOptions, sizeOptions, isActive as filterIsActive } from "./components/assistant/productFilterCore";
+import { applyProductFilter, emptyFilter, brandOptions, sizeOptions, sameFilterResult, activeCount as filterActiveCount, isActive as filterIsActive } from "./components/assistant/productFilterCore";
 import SneakerWall from "./components/assistant/SneakerWall.jsx";
 import { HiResPhoto } from "./components/assistant/HiResPhoto.jsx";
 import { WallPair } from "./components/assistant/WallPair.jsx";
@@ -9665,6 +9665,9 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
   // order and the CR fallback keep the three-pane layout below, untouched.
   // Both share this root's quick-view, checkout and shop-switch confirm.
   const wall = wallMode;
+  // S100: the wall preview has no filter button or chips, so a filter set on the
+  // grid must not follow staff onto it unseen.
+  useEffect(() => { if (wall && filterUi && filterActiveCount(filterUi.filter) > 0) filterUi.setFilter(emptyFilter()); }, [wall, filterUi?.filter]);   // eslint-disable-line react-hooks/exhaustive-deps
   // An alternative tapped in the wall popup's strip swaps the popup to that
   // shoe in place, remembering where it came from for the back link. One
   // level: from a second swap, back goes to the shoe before it, not the first.
@@ -9897,7 +9900,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
               <span style={{ position: "relative", marginLeft: 8, display: "inline-flex" }}>
                 <FilterButton filter={filterUi.filter} onClick={() => filterUi.setOpen(!filterUi.open)} style={{ borderRadius: 10, minHeight: 32 }} />
                 <FilterPanel open={filterUi.open} onClose={() => filterUi.setOpen(false)} filter={filterUi.filter} setFilter={filterUi.setFilter}
-                  brands={filterUi.brands} sizes={filterUi.sizes} count={filterUi.count} loading={filterUi.loading}
+                  brands={filterUi.brands} sizes={filterUi.sizes} count={shown.length} loading={filterUi.loading}
                   noun={mode === "clothing" ? "item" : "shoe"} onLabelFind={onLabelFind} placement="popover" />
               </span>
             ) : onLabelFind && (
@@ -11651,9 +11654,15 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // order, same reference. The size test is the size sheet's own gate
   // (sizeOrderState): orderable now, OR out but carrying the live display sign.
   const filterOn = !isRefillMode && filterIsActive(filter);
-  const filterSizeState = (p, sz) => sizeOrderState(p, sz, {
-    clothingOrder: (p.productType || "sneaker") === "clothing",
-    hubQty, sneakerOut, sneakerDisplayInfo, deadForOrder, sneakerLoading });
+  const filterSizeState = (p, sz) => {
+    const clothing = (p.productType || "sneaker") === "clothing";
+    // A clothing size reads 0 until its hub's cells land, which would look like
+    // "out". No cells at all yet = still loading ("Checking stock…"), never a miss.
+    if (clothing && !deadForOrder(p) && !Object.keys(clothingCellsOf(p.id) || {}).length) {
+      return { dead: false, loading: true, snk: false, out: false, dInfo: null };
+    }
+    return sizeOrderState(p, sz, { clothingOrder: clothing, hubQty, sneakerOut, sneakerDisplayInfo, deadForOrder, sneakerLoading });
+  };
   const filterLabelOf = (p, sz) => kidsBothLabel(sz, p) ?? (sz === "Free Size" ? "One size" : formatSize(sz, p));
   const filterBrands = useMemo(() => brandOptions(browse), [browse]);
   const filterSizes = useMemo(
@@ -11668,8 +11677,16 @@ export function AssistantView({ products, onExit, orders = [] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [filterOn, filter, textFiltered, cart, hub1CellsState, hub2CellsState, hub1Promised, hub2ReadyPromised,
      sectionCellsA, sectionCellsB, sectionPromisedA, sectionPromisedB, servingHubCells, extraHubCells, shopHeld,
-     displaySlotsLive, displaySlotsState.settled, sectionNet, effectiveShop, onSection2Hubs, deadForOrder]);
-  const filtered = filterResult.list;
+     displaySlotsLive, displaySlotsState.settled, sentDisplayUnits, sectionDisplayUnits, displayUnitsByHub, products,
+     sectionNet, effectiveShop, onSection2Hubs, deadForOrder]);
+  // A stock tick or a cart change that moves nothing must not hand the grid a new
+  // list (it would send the scroll back to page one): keep the last one if the
+  // same products came back in the same order.
+  const filterStableRef = useRef(null);
+  const filterShown = (filterStableRef.current && sameFilterResult(filterStableRef.current, filterResult))
+    ? filterStableRef.current : filterResult;
+  filterStableRef.current = filterShown;
+  const filtered = filterShown.list;
   // A new shop or category starts clean; so does a placed order (placeOrders).
   useEffect(() => { setFilter(emptyFilter()); setFilterOpen(false); }, [effectiveShop, mode, wantsClothing]);
   // The alternatives sheet is footwear's (computeAlternatives), so only a shoe
@@ -12773,8 +12790,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
           cart={cart} onQuickAdd={quickAdd} onRemoveOne={removeOneLine} onAddDisplayPartner={addDisplayPartner}
           onAgedDisplay={askAgedDisplay} displaySoldToday={displaySoldToday}
           filterUi={{ filter, setFilter, open: filterOpen, setOpen: setFilterOpen, brands: filterBrands, sizes: filterSizes,
-                      count: filtered.length, loading: filterResult.loading && filtered.length === 0,
-                      lastPairIds: filterResult.lastPairIds }}
+                      count: filtered.length, loading: filterShown.loading && filtered.length === 0,
+                      lastPairIds: filterShown.lastPairIds }}
           onViewPhoto={setFullPhoto} onSwitchView={onExit}
           userEmail={assistantUser?.email || ""} mode={mode} setMode={setMode} wallPreview={wallPreview}
           customerName={customerName} setCustomerName={setCustomerName}
@@ -13076,7 +13093,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
         {!isRefillMode && <FilterChips filter={filter} setFilter={setFilter} style={{ marginTop: 8 }} />}
         {!isRefillMode && (
           <FilterPanel open={filterOpen} onClose={() => setFilterOpen(false)} filter={filter} setFilter={setFilter}
-            brands={filterBrands} sizes={filterSizes} count={filtered.length} loading={filterResult.loading && filtered.length === 0}
+            brands={filterBrands} sizes={filterSizes} count={filtered.length} loading={filterShown.loading && filtered.length === 0}
             noun={wantsClothing ? "item" : "shoe"} onLabelFind={() => setLabelFinderOpen(true)} placement="sheet" />
         )}
       </div>
@@ -13091,7 +13108,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           render for both. */}
       {isDesktop ? null : filtered.length === 0 ? (
         <div style={{ textAlign:"center", color:"#444", padding:"3rem 1rem", fontSize:14 }}>
-          {filterResult.loading
+          {filterShown.loading
             ? "Checking stock…"
             : filterOn ? "No products match this filter."
             : wantsClothing
@@ -13132,7 +13149,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                     ? <StudioPhoto product={p} alt={p.name} style={{ width:"100%", height:"100%", objectFit:"contain", ...(unavail ? { opacity:.38 } : null) }}
                         fallback={<PrimaryPhoto product={p} alt={p.name} style={{ width:"100%", height:"100%", objectFit:"contain", ...(unavail ? { opacity:.38 } : null) }}/>}/>
                     : <span>{p.photo}</span>}
-                  {filterResult.lastPairIds.has(p.id) && <DisplayOnlyBadge style={{ bottom: 40, left: 8 }} />}
+                  {filterShown.lastPairIds.has(p.id) && <DisplayOnlyBadge style={{ bottom: 40, left: 8 }} />}
                   {unavail && (
                     <span data-testid="card-unavailable" style={{ position:"absolute", bottom:8, right:8, background:"rgba(20,14,4,.82)", border:"1px solid rgba(255,170,40,.5)", color:"#FFC46B", fontSize:11, fontWeight:800, letterSpacing:".04em", padding:"3px 8px", borderRadius:999 }}>
                       UNAVAILABLE

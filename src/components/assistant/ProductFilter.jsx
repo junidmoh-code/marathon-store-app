@@ -16,7 +16,7 @@ export function FilterButton({ filter, onClick, style }) {
     <button type="button" data-testid="filter-button" onClick={onClick} title="Filter by brand, price and size" aria-label={n ? `Filter, ${n} active` : "Filter"}
       style={{ background: n ? "rgba(74,127,255,.3)" : "rgba(74,127,255,.12)", border: "1px solid rgba(74,127,255,.45)", color: n ? "#fff" : BLUE,
                borderRadius: 12, minWidth: 40, minHeight: 34, fontSize: 13, fontWeight: 700, cursor: "pointer", flexShrink: 0, position: "relative", padding: "0 10px", ...style }}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ verticalAlign: "middle" }}><path d="M3 5h18l-7 8v6l-4-2v-4z" /></svg>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ verticalAlign: "middle", position: "static", opacity: 1, transform: "none", left: "auto", top: "auto" }}><path d="M3 5h18l-7 8v6l-4-2v-4z" /></svg>
       {n > 0 ? <span data-testid="filter-badge" style={{ marginLeft: 5, verticalAlign: "middle" }}>{n}</span> : null}
     </button>
   );

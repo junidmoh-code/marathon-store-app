@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  applyProductFilter, emptyFilter, toggleBrand, toggleSize, setRange, setPriceBox, clearPrice, activeCount, priceBounds,
+  sameFilterResult, applyProductFilter, emptyFilter, toggleBrand, toggleSize, setRange, setPriceBox, clearPrice, activeCount, priceBounds,
   brandOptions, sizeOptions, defaultSizeOrder,
 } from "./productFilterCore";
 import { retailPriceOf } from "../../utils/retailPrice";
@@ -120,5 +120,17 @@ describe("S100 filter — chips, options, labels", () => {
     const labels = sizeOptions([tee], { sizesOf, labelOf }).map((o) => o.label);   // what staff see (e.g. "Medium")
     expect(labels).toHaveLength(3);
     expect(ids(run(toggleSize(emptyFilter(), labels[1]), [tee]))).toEqual(["t"]);
+  });
+});
+
+describe("S100 stability and typing", () => {
+  it("the same products in the same order are the same result (no new list for a stock tick)", () => {
+    const f = toggleBrand(emptyFilter(), "Nike");
+    expect(sameFilterResult(run(f), run(f))).toBe(true);
+    expect(sameFilterResult(run(f), run(toggleBrand(emptyFilter(), "Jordan")))).toBe(false);
+  });
+  it("a thousands comma is dropped while typing, so 1,200 means 1200", () => {
+    expect(setPriceBox(emptyFilter(), "from", "1,200").price.from).toBe("1200");
+    expect(priceBounds(setPriceBox(emptyFilter(), "from", "1,200").price).min).toBe(1200);
   });
 });
