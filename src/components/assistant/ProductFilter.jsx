@@ -27,7 +27,7 @@ export function FilterPanel({ open, onClose, filter, setFilter, brands, sizes, c
   if (!open) return null;
   const f = filter || emptyFilter();
   const shell = placement === "popover"
-    ? { position: "absolute", top: "calc(100% + 8px)", left: 0, width: 420, maxWidth: "92vw", maxHeight: "70vh", zIndex: 3000, borderRadius: 14 }
+    ? { position: "absolute", top: "calc(100% + 8px)", right: 0, width: 420, maxWidth: "92vw", maxHeight: "70vh", zIndex: 3000, borderRadius: 14 }
     : { position: "fixed", left: 0, right: 0, bottom: 0, maxHeight: "82vh", zIndex: 4000, borderRadius: "18px 18px 0 0", paddingBottom: "calc(14px + env(safe-area-inset-bottom, 0px))" };
   return (
     <>
