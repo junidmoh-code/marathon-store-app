@@ -219,6 +219,16 @@ describe("a connection the browser closed", () => {
     expect(raw.length).toBe(3);
   });
 
+  test("OUR close() while a lost connection is being replaced is final too", async () => {
+    const { db, raw } = await openCounting();
+    raw.at(-1).transaction = () => { throw new Error("Attempt to get count from database without an in-progress transaction"); };
+    const read = db.getMeta("k").catch((e) => e);
+    await Promise.resolve(); await Promise.resolve();
+    db.close();
+    expect(await read).toBeInstanceOf(Error);
+    await expect(db.getMeta("k")).rejects.toThrow();
+  });
+
   test("OUR close() is final — nothing reopens behind it", async () => {
     const { db, raw } = await openCounting();
     db.close();

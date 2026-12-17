@@ -62,6 +62,7 @@ import {
 } from "./newArrivalsView";
 
 const REFRESH_MS = 60_000;   // the quiet refresh of everything on screen
+export const FAILED_RETRY_MS = 10 * 1000; // a list that could not be loaded: asked for again this often
 const BACK_REFRESH_MS = 30_000; // away this long: the list is read again on coming back
 const RELOAD_CHUNK = 100;    // the list callable's page ceiling
 const LONG_LIST_EVERY = 5;   // a list longer than one page: re-read every 5th minute
@@ -621,7 +622,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
           res = { ...res, items: all, nextCursor: cursor };
         } catch (e) {
           if (!alive.current || seq !== loadSeq.current || key !== activeView.current) return;
-          if (!quiet) { say(null, `Couldn't load: ${e?.message || e}`); setData((d) => ({ ...d, items: d.items || [] })); }
+          if (!quiet) { say(null, `Couldn't load: ${e?.message || e}`); setData((d) => ({ ...d, items: d.items || [], loadFailed: !(d.items && d.items.length) })); }
           return;
         }
         if (!alive.current || seq !== loadSeq.current || key !== activeView.current) return;
@@ -654,6 +655,15 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
       }
     } finally { if (!quiet) fullLoads.current -= 1; }
   }, [api, say]);
+  // A list that could not be loaded is asked for again by itself (S89, 17 Dec 2026), not left looking empty.
+  useEffect(() => {
+    if (!data.loadFailed) return undefined;
+    const t = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      load(viewRef.current.tab, viewRef.current.group, { quiet: true });
+    }, FAILED_RETRY_MS);
+    return () => clearInterval(t);
+  }, [data.loadFailed, load]);
   /** Show what the server has now (after an answer that never arrived). */
   const reload = () => load(viewRef.current.tab, viewRef.current.group);
   // The Refresh button: read the list again, then show it as it is (greyed cards go, new ones join).
@@ -1121,7 +1131,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
           </div>
         )}
         {items === null && <div style={{ color: GRAY }}>Loading…</div>}
-        {items && list.rows.length === 0 && <div style={{ color: GRAY }}>Nothing here.</div>}
+        {items && list.rows.length === 0 && <div data-testid="list-empty" style={{ color: GRAY }}>{data.loadFailed ? "Could not load the list. Trying again…" : "Nothing here."}</div>}
         {items && list.rows.map(({ item: it, ...row }) => (
           <StableRow key={it.pid} row={row} goneText="Moved on"
             undo={row.done === "Skipped ✓" && undo?.entries?.some((e) => e.item.pid === it.pid) ? { onClick: () => undoOne(it.pid) } : null}>

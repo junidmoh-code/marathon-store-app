@@ -180,7 +180,10 @@ function wrap(initial, reopen = null) {
   async function freshConnection() {
     if (!reopen) throw new Error("mirror db connection closed");
     if (!reopening) {
-      reopening = reopen().then((conn) => { db = conn; closed = false; watch(conn); return conn; })
+      reopening = reopen().then((conn) => {
+        // OUR close() while this was opening is still final.
+        if (!reopen) { try { conn.close(); } catch { /* ignore */ } throw new Error("mirror db connection closed"); }
+        db = conn; closed = false; watch(conn); return conn; })
         .finally(() => { reopening = null; });
     }
     return reopening;
