@@ -67,3 +67,26 @@ describe("display registration by division", () => {
     expect(mergeRequests(MARATHON.shops.map((sh) => wallRequestsFor([cOrder], sh, Date.parse("2026-12-15T09:00:00Z"), {})))).toHaveLength(0);
   });
 });
+
+// ── S94-DISPLAYSEND ─────────────────────────────────────────────────────────
+import { divisionSendShop } from "./displayDivisions";
+import { sendPlan } from "./displayRowCore";
+import { normalizeNetwork } from "../../utils/networkRegistry";
+
+describe("S94 division send registers at one shop of the division", () => {
+  const net = normalizeNetwork(null);
+  it("the shop that has had a record for the shoe, else the division's first shop (Marathon and Concrete)", () => {
+    expect(divisionSendShop(net, {}, 2, "p1")).toBe("marathon-pe");
+    expect(divisionSendShop(net, { trophy: { p1: { r: {} } } }, 2, "p1")).toBe("trophy");
+    const concrete = divisionSendShop(net, {}, 1, "p1");
+    expect(["concrete", "marathon-pine"]).toContain(concrete);
+  });
+  it("sendPlan opens ONE row at the picked size, marks it divisionSend, and refuses a send with no size", () => {
+    const base = { rows: {}, store: "marathon-pe", productId: "p1", productName: "N", bookedHub: "hub2", rowId: "r1", at: "2026-12-17T10:00:00.000Z", orderId: "103", divisionSend: 2 };
+    const ok = sendPlan({ ...base, size: "6" });
+    expect(ok.ok).toBe(true);
+    expect(ok.updates["settings/displayRows/marathon-pe/p1/r1"]).toMatchObject({ size: "6", status: "open", divisionSend: 2, requestOrderId: "103" });
+    expect(sendPlan({ ...base, size: "" }).ok).toBe(false);
+    expect(sendPlan({ ...base, size: "6", divisionSend: null }).updates["settings/displayRows/marathon-pe/p1/r1"].divisionSend).toBeUndefined();
+  });
+});

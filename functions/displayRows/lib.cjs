@@ -74,6 +74,16 @@ const displayStoresForHub = (network, hub) => {
   const section = sectionOf(reg, hub);
   return storesOf(reg).filter(inService).filter((l) => l.section === section).map((l) => l.id);
 };
+/** S94: the OTHER in-service shops of a shop's own division. */
+const siblingStores = (network, shop) => {
+  const reg = network || SEED_REGISTRY;
+  const section = sectionOf(reg, shop);
+  return storesOf(reg).filter(inService).filter((l) => l.section === section && l.id !== shop).map((l) => l.id);
+};
+/** S94: only the rows a DIVISION send stored (they carry `divisionSend`) — the only rows a sale at the
+ *  other shop of the division may close. A wall-walk row at a shop is that shop's own. */
+const divisionSendRows = (byRow) => Object.fromEntries(
+  Object.entries(byRow || {}).filter(([, r]) => r && r.divisionSend !== undefined && r.divisionSend !== null));
 const DISPLAY_STORES = displayStores(SEED_REGISTRY);
 
 /** The hubs a display may be booked at. */
@@ -602,6 +612,6 @@ function leaseDecision({ cur, nowMs }) {
 }
 
 module.exports = {
-  DISPLAY_STORES, DISPLAY_HUBS, displayStores, displayHubs, displayStoresForHub, LEASE_MS, HUB_INFERENCE_MAX_AGE_MS,
+  DISPLAY_STORES, DISPLAY_HUBS, displayStores, displayHubs, displayStoresForHub, siblingStores, divisionSendRows, LEASE_MS, HUB_INFERENCE_MAX_AGE_MS,
   encodeSizeKey, stockSizeKey, classifyMovement, rowIsOpen, decideCloses, closeUpdates, claimClose, resolveHubSale, hubSaleTooOld, splitByHub, rowPredatesSale, rowAgeVsSale, ageRefusalReason, openRowsInOrder, decodeSizeKey, rowSizeText, leaseDecision,
 };

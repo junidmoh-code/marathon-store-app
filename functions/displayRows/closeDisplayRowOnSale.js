@@ -56,7 +56,7 @@ const { onValueCreated } = require("firebase-functions/v2/database");
 const admin = require("firebase-admin");
 const {
   classifyMovement, decideCloses, claimClose, resolveHubSale, hubSaleTooOld, splitByHub,
-  leaseDecision, rowIsOpen, ageRefusalReason, openRowsInOrder, rowSizeText, displayStoresForHub,
+  leaseDecision, rowIsOpen, ageRefusalReason, openRowsInOrder, rowSizeText, displayStoresForHub, siblingStores, divisionSendRows,
 } = require("./lib.cjs");
 const { loadNetwork } = require("../lib/network-load.cjs");
 
@@ -239,6 +239,17 @@ exports.closeDisplayRowOnSale = onValueCreated(
         }
       }
     }
+    // S94: a DIVISION send is stored under one shop of the division but can end up on either wall,
+    // so a sale at the other shop closes it too. Only rows a division send wrote (`divisionSend`).
+    let onSibling = false;                  // the retry below must keep to division-send rows there
+    if (!closes.length && kind !== "sold_hub") {
+      for (const sib of siblingStores(network, store)) {
+        // eslint-disable-next-line no-await-in-loop
+        const sibRows = divisionSendRows((await db.ref(`${ROWS}/${sib}/${productId}`).get()).val());
+        const sibCloses = decideCloses(sibRows, sizeKey, qty, m.ts);
+        if (sibCloses.length) { store = sib; closes = sibCloses; onSibling = true; break; }
+      }
+    }
     // Nothing on the wall to close — the overwhelmingly common case: an
     // ordinary shelf sale of a size no display is registered at.
     if (!closes.length) { await done([], "no display record for this product at this size"); return; }
@@ -276,7 +287,8 @@ exports.closeDisplayRowOnSale = onValueCreated(
       // (Adversarial review of the fix round.)
       const candidates = pass === 0 ? closes
         : inferred ? []
-        : decideCloses((await db.ref(`${ROWS}/${store}/${productId}`).get()).val(), sizeKey, wanted, m.ts);
+        : decideCloses(onSibling ? divisionSendRows((await db.ref(`${ROWS}/${store}/${productId}`).get()).val())
+                       : (await db.ref(`${ROWS}/${store}/${productId}`).get()).val(), sizeKey, wanted, m.ts);
       if (!candidates.length) break;
       for (const { rowId } of candidates) {
         if (wanted <= 0) break;

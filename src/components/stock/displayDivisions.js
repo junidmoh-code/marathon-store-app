@@ -89,3 +89,12 @@ export function sameShopDuplicates(rows, shops) {
   }
   return out;
 }
+
+/** S94: the shop a DIVISION send (a request naming a division and no shop) is stored under: the shop
+ *  of the division that has had a record for the shoe, else the division's first shop. Null when the
+ *  division has no shop. */
+export function divisionSendShop(network, rows, divisionN, productId) {
+  const shops = listLocations(network, { type: "store", section: divisionN }).map((l) => l.id);
+  if (!shops.length) return null;
+  return registerShopFor({ shops }, rows, productId);
+}

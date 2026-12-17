@@ -36,7 +36,7 @@ const { onValueWritten } = require("firebase-functions/v2/database");
 const admin = require("firebase-admin");
 const S = require("./shared.generated.cjs");
 const { requestOpen, divisionKey } = require("./displayOnArrival.js");
-const { stockSizeKey, claimClose, openRowsInOrder, rowSizeText } = require("../displayRows/lib.cjs");
+const { stockSizeKey, claimClose, openRowsInOrder, rowSizeText, siblingStores, divisionSendRows } = require("../displayRows/lib.cjs");
 const { loadNetwork } = require("../lib/network-load.cjs");
 const { sectionOf } = require("../lib/network-registry.cjs");
 
@@ -120,7 +120,23 @@ async function handlePartnerSale(db, orderId, order, { nowMs = Date.now(), regis
   // cleared it) → the size sold is the size the wall is owed.
   const nowIso = new Date(nowMs).toISOString();
   const saleIso = Number.isFinite(soldMs) ? new Date(soldMs).toISOString() : nowIso;
-  const disp = await displaySizeAt(db, shop, pid, saleIso);
+  const reg = registry || await loadNetwork(db);
+  let disp = await displaySizeAt(db, shop, pid, saleIso);
+  // S94: a division send is stored under ONE shop of the division — a sale at the other shop is that
+  // same display. Only rows a division send wrote count at the sibling.
+  let rowShop = shop;
+  let onlyDivisionSend = false;
+  if (!disp.keys.includes(soldKey)) {
+    for (const sib of siblingStores(reg, shop)) {
+      const rows = divisionSendRows((await val(db, `${S.DISPLAY_ROWS_ROOT}/${sib}/${pid}`)) || {});
+      const open = openRowsInOrder(rows).filter((r) => predates(r, saleIso));
+      // A local row of the right size stays first choice (above); a sibling division-send row counts only
+      // when it is of the SOLD size; otherwise the sale is judged exactly as before.
+      if (open.some((r) => r.sizeKey === soldKey)) {
+        disp = { keys: [...new Set(open.map((r) => r.sizeKey))], open, how: "row" }; rowShop = sib; onlyDivisionSend = true; break;
+      }
+    }
+  }
   if (disp.keys.length && !disp.keys.includes(soldKey)) {
     return { skip: "different_size", shop, pid, soldKey, displayKeys: disp.keys };
   }
@@ -141,7 +157,6 @@ async function handlePartnerSale(db, orderId, order, { nowMs = Date.now(), regis
   if (!claim.committed) return { skip: "already_handled", shop, pid };
   const finish = (patch) => db.ref(logPath).update({ ...patch, state: "done", doneAt: new Date().toISOString() });
 
-  const reg = registry || await loadNetwork(db);
   const division = sectionOf(reg, shop);
   const keys = [shop, ...(division === null || division === undefined ? [] : [divisionKey(division)])];
   for (const key of keys) {
@@ -179,7 +194,7 @@ async function handlePartnerSale(db, orderId, order, { nowMs = Date.now(), regis
   // THE RECORD FOLLOWS THE SALE: the matching open row closes, the slot
   // mirrors what is left. Best-effort — the request is the fact.
   let closed = null;
-  try { closed = await closeSoldRow(db, { shop, pid, soldKey, at: nowIso, saleIso, saleId: order.collectedSaleId, orderId }); }
+  try { closed = await closeSoldRow(db, { shop: rowShop, onlyDivisionSend, pid, soldKey, at: nowIso, saleIso, saleId: order.collectedSaleId, orderId }); }
   catch (e) { console.warn(`displayReplacementOnSale #${orderId}: record not closed (${String(e?.message || e)})`); }
 
   await finish({ raised: true, hub, closedRow: closed });
@@ -187,9 +202,10 @@ async function handlePartnerSale(db, orderId, order, { nowMs = Date.now(), regis
 }
 
 /** Close the oldest open row at the sold size (CAS), then mirror the slot. */
-async function closeSoldRow(db, { shop, pid, soldKey, at, saleIso = at, saleId, orderId }) {
+async function closeSoldRow(db, { shop, onlyDivisionSend = false, pid, soldKey, at, saleIso = at, saleId, orderId }) {
   const base = `${S.DISPLAY_ROWS_ROOT}/${shop}/${pid}`;
-  const rows = (await val(db, base)) || {};
+  const rows0 = (await val(db, base)) || {};
+  const rows = onlyDivisionSend ? divisionSendRows(rows0) : rows0;   // a sibling's wall-walk rows are never closed
   let closed = null;
   for (const r of openRowsInOrder(rows).filter((x) => x.sizeKey === soldKey && predates(x, saleIso))) {
     const res = await db.ref(`${base}/${r.rowId}`).transaction((cur) => (cur === null ? null
