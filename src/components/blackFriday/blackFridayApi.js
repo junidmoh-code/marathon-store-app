@@ -68,8 +68,9 @@ export const blackFridayApi = {
   list: (section = "main") => call("bfCampaignList")({ section }),
   // FAST OPEN (21 Nov 2026): the server's precomputed list. head → counts + the first page of every tab
   // (+ selection, brain); pages → more rows of one tab as he scrolls: { tab, from, at, pages: [{ at, rows }] }.
-  head: () => call("bfCampaignList")({ view: "head" }),
-  pages: (tab, from, n = 2) => call("bfCampaignList")({ view: "pages", tab, from, n }),
+  // (a timeout of their own: a request left hanging when the phone slept must not hold the next one back for 70 s)
+  head: () => call("bfCampaignList", { timeout: 20_000 })({ view: "head" }),
+  pages: (tab, from, n = 2) => call("bfCampaignList", { timeout: 30_000 })({ view: "pages", tab, from, n }),
   // sig: the photo the card showed ("current" or a genId) — a different photo now is refused.
   approve: (pid, section, sig) => set({ action: "approve", pid, section, ...(sig ? { sig } : {}) }),
   reject: (pid, section) => set({ action: "reject", pid, section }),

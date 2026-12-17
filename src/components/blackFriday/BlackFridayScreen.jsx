@@ -64,6 +64,8 @@ const BACK_REFRESH_MS = 60 * 1000;    // back after this long: one quiet check o
 // (and has nothing ticked, approved, open or on its way): otherwise they wait behind the "N new" bar, as before.
 export const LIVE_CHECK_MS = 30 * 1000;
 export const IDLE_MS = 10 * 1000;
+const FRESH_LIST_MS = 10 * 60 * 1000; // ↻: the server's ready list is used as it is when no older than this
+export const ERROR_RETRY_MS = 5 * 1000; // a list that could not be loaded is asked for again by itself
 const MORE_AHEAD_PX = 1500;  // the next rows are fetched when the end of the loaded ones is this close
 const SOON_TRIES = 6;        // after a tap: re-check the server's list this many times while it is still being rebuilt
 const rand = (n) => `R${(Number(n) || 0).toFixed(2)}`;
@@ -593,6 +595,7 @@ export const allRowsOf = (d) => TABS3.flatMap((tb) => rowsOf(d, tb));
 export function isComplete(d, tab) {
   if (!d) return false;
   if (d.full || !d.counts) return true;
+  if (d.partial === tab) return false; // its older rows are still to be read again
   return !!(d.ends && d.ends[tab]) || rowsOf(d, tab).length >= (Number(d.counts[tab]) || 0);
 }
 /** The card's model from the server's head. Pure. */
@@ -611,7 +614,7 @@ export function fromHead(h) {
  */
 export function addPages(d, res) {
   if (!d || !res) return d;
-  if (d.full) return d;
+  if (d.full || d.partial === res.tab) return d; // (partial: that tab's older rows are being re-read by load)
   if (res.rebuilt || (res.at && res.at !== d.indexAt) || (res.pages || []).some((p) => p.at !== d.indexAt)) return null;
   const tab = res.tab;
   if (!TABS3.includes(tab) || ((d.pages && d.pages[tab]) || 0) !== res.from) return d;
@@ -938,7 +941,8 @@ export default function BlackFridayScreen({ api, onExit }) {
   const tabRef = useRef(tab);
   tabRef.current = tab;
   // Chosen once, on the first load: approving the last New Arrival never flips the screen to another tab.
-  useEffect(() => { if (main && !tabPicked) setTab(tab); }, [main]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (the server's first answer, never the phone's older copy: yesterday's copy says "no New Arrivals")
+  useEffect(() => { if (main && !main.cached && !tabPicked) setTab(tab); }, [main]); // eslint-disable-line react-hooks/exhaustive-deps
   // Leaving a tab, refresh, pull to refresh, the "N new" bar: the settled rows go and the order is taken afresh.
   const resync = (keys) => {
     const ks = new Set(keys);
@@ -973,6 +977,8 @@ export default function BlackFridayScreen({ api, onExit }) {
   tapRef.current = busy || pending.size > 0;
   // retake: true (coming back to the card), or the ms without a touch it needs, judged when the answer is in hand
   const mayRetake = (retake) => !openNow.current && boxesOpen.current === 0 && Date.now() - lastTouch.current >= (retake === true ? 1500 : retake) && !tapRef.current && !selectedRef.current.size && !settledRef.current.size && !touched.current.size && !(typeof window !== "undefined" && (window.scrollY || 0) >= 50);
+  // The first paint was the phone's own copy and he has done nothing on it yet: the server's answer may take the order.
+  const untouchedAtTop = () => !settledRef.current.size && !touched.current.size && !selectedRef.current.size && !(typeof window !== "undefined" && (window.scrollY || 0) >= 50) && !(Number(su.scrollY) >= 50 && !placeApplied.current);
   // (the data first, then the order let go: the other way round, a render in between would freeze the old rows again)
   const swapIn = (d, wantRetake = false) => { const retake = wantRetake && mayRetake(wantRetake); keepAnchor.current = retake ? null : visibleAnchor(); setMain(d); setError(null); if (retake) resync([tabRef.current, "under"]); };
   // The whole main view computed now (bfCampaignList, no view): after an action whose answer carries no row
@@ -992,7 +998,7 @@ export default function BlackFridayScreen({ api, onExit }) {
   // The precomputed list: the head (counts + first page of each tab). On a refresh, the pages that were on
   // the card come back too and swap in one go; when the server's list has not changed, no rows are read.
   // → the head (or null).
-  const load = useCallback(({ force = false, again = false, retake = false } = {}) => {
+  const load = useCallback(({ force = false, again = false, retake = false, headRetry = false } = {}) => {
     if (!useIndex) return loadFull({ retake });
     const t = ++ticket.current;
     return counted(api.head().then(async (h) => {
@@ -1004,32 +1010,43 @@ export default function BlackFridayScreen({ api, onExit }) {
       }
       const base = mainRef.current;
       const live = { selection: h.selection || null, brain: h.brain || null, dirty: !!h.dirty };
-      if (base && !base.full && base.indexAt === h.at && !force) {
+      if (base && !base.full && !base.partial && base.indexAt === h.at && !force) {
         const letGo = retake && mayRetake(retake); // no newer list, but rows may still be held back from before
         setMain((d) => (d ? { ...d, ...live, totals: h.totals || d.totals, cached: false } : d));
         setError(null);
         if (letGo) resync([tabRef.current, "under"]);
         return h;
       }
-      let next = fromHead(h);
-      if (base) {
-        const size = Number(h.pageSize) || 25;
-        for (const tb of TABS3) {
-          const want = Math.min(Math.ceil((Number(h.counts && h.counts[tb]) || 0) / size), Math.max(1, Math.ceil(rowsOf(base, tb).length / size)));
-          for (let from = 1; from < want; from += 8) {
-            const n = Math.min(8, want - from);
-            const res = await api.pages(tb, from, n);
-            if (t !== ticket.current) return h;
-            const nx = addPages(next, { ...res, n });
-            if (nx === null) { if (!again) return load({ force, again: true, retake }); break; } // rebuilt meanwhile: once more
-            next = nx;
-          }
+      // SHOWN THE MOMENT IT ARRIVES (S89, 17 Dec 2026). This used to wait until every row ever loaded, in every tab,
+      // had been read again: 2,022 Posted rows, ~4 MB in 12 steps, one after the other. On 16 Dec none of those runs
+      // finished before he left or refreshed (each retry began again from nothing), so the day's new stock was in his
+      // phone's hand and never drawn. Now the answer is drawn at once. Only the tab he is LOOKING AT has its further
+      // rows read again (its older ones stay below meanwhile); the other tabs load theirs as he scrolls, as on opening.
+      const cur = tabRef.current;
+      const size = Number(h.pageSize) || 25;
+      const want = base ? Math.min(Math.ceil((Number(h.counts && h.counts[cur]) || 0) / size), Math.ceil(rowsOf(base, cur).length / size)) : 1;
+      const fresh = fromHead(h);
+      // The order is about to be taken afresh (nothing on screen to keep): no older rows are needed below.
+      const atStart = !base || (base.cached ? untouchedAtTop() : !!retake && mayRetake(retake));
+      if (want <= 1 || atStart) { swapIn(withPatches(fresh, patches.current, h.at), retake); return h; }
+      const inHead = new Set(allRowsOf(fresh).map((r) => r.pid));
+      swapIn(withPatches({ ...fresh, partial: cur, [cur]: [...rowsOf(fresh, cur), ...rowsOf(base, cur).filter((r) => !inHead.has(r.pid))] }, patches.current, h.at), retake);
+      try {
+        let next = fresh;
+        for (let from = 1; from < want; from += 8) {
+          const n = Math.min(8, want - from);
+          const res = await api.pages(cur, from, n);
+          if (t !== ticket.current) return h;
+          const nx = addPages(next, { ...res, n });
+          if (nx === null) return again ? h : load({ force, again: true, retake }); // rebuilt meanwhile: once more
+          next = nx;
         }
-      }
-      if (t !== ticket.current) return h;
-      swapIn(withPatches(next, patches.current, h.at), retake);
+        // Onto the card as it is now: another tab may have loaded more of its rows meanwhile.
+        const now = mainRef.current;
+        swapIn(withPatches({ ...now, [cur]: next[cur], pages: { ...now.pages, [cur]: next.pages[cur] }, ends: { ...(now.ends || {}), [cur]: !!(next.ends && next.ends[cur]) }, partial: null }, patches.current, h.at), retake);
+      } catch { /* the new list is on the card already; the older rows are read again at the next check */ }
       return h;
-    }).catch(() => (t === ticket.current ? loadFull({ retake }) : null)));
+    }).catch(() => (t !== ticket.current ? null : headRetry ? loadFull({ retake }) : load({ force, again, retake, headRetry: true }))));
   }, [api, useIndex, loadFull]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { if (keepAnchor.current) { scrollToAnchor(keepAnchor.current); keepAnchor.current = null; } }, [main, syncN]);
   // More rows of a tab as he scrolls (n pages at a time). A list rebuilt meanwhile: one quiet refresh.
@@ -1037,6 +1054,8 @@ export default function BlackFridayScreen({ api, onExit }) {
   const loadMore = useCallback(async (tb, n = 2) => {
     const d = mainRef.current;
     if (!useIndex || !d || isComplete(d, tb) || loadingMore.current[tb]) return;
+    // This tab's older rows are still to be read again: load does it (one already on its way is left to finish).
+    if (d.partial === tb) { if (reading.current > 0) return; loadingMore.current[tb] = true; try { await load(); } finally { loadingMore.current[tb] = false; } return; }
     loadingMore.current[tb] = true;
     try {
       const from = (d.pages && d.pages[tb]) || 0;
@@ -1764,8 +1783,13 @@ export default function BlackFridayScreen({ api, onExit }) {
   // ↻ and pull to refresh: the list read again, the settled rows go, the order is taken afresh.
   const refreshAll = async () => {
     if (totals) totals.stale();
-    await Promise.all([loadFull(), showUnder ? loadUnder() : null]);
+    // The short list first (the counts and the first rows of every tab, in one small answer): on screen at once. The
+    // whole list (4 MB) is computed only when the short one is behind, or old enough to miss a stock change.
+    const [h] = await Promise.all([useIndex ? load({ force: true }) : null, showUnder ? loadUnder() : null]);
     resync([tabRef.current, "under"]);
+    if (useIndex && h && !h.dirty && serverNowMs() - Number(h.at || 0) < FRESH_LIST_MS) return;
+    await loadFull();
+    if (!useIndex || mayRetake(true)) resync([tabRef.current, "under"]);
   };
   const pull = usePullToRefresh(() => { if (!busy) refreshAll(); }, { enabled: !viewer && !find && !quick && !lookSheet });
   // The live check (LIVE_CHECK_MS). Only the precomputed list is asked: unchanged, it reads no rows.
@@ -1786,6 +1810,16 @@ export default function BlackFridayScreen({ api, onExit }) {
     }, LIVE_CHECK_MS);
     return () => clearInterval(iv);
   }, [useIndex, load]);
+  // Could not load: asked again by itself, not left for him to refresh.
+  useEffect(() => {
+    if (!error) return undefined;
+    const iv = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      if (reading.current > 0 || tapRef.current) return;
+      load();
+    }, ERROR_RETRY_MS);
+    return () => clearInterval(iv);
+  }, [error, load]);
   const d = main;
   const t = d?.totals || {};
   // The tab as it stands still (stableRows.js): frozen order, settled rows in place, late changes held for the bar.
@@ -1906,13 +1940,15 @@ export default function BlackFridayScreen({ api, onExit }) {
             )}
             {tab === "approved" && !sched && <PostNowButton api={api} busy={busy} run={run} lastAt={d.brain && d.brain.postNowAt} runState={(d.brain && d.brain.run) || null} />}
             {sched && <SchedulingPanel brain={d.brain} api={api} busy={busy} run={run} onClose={() => setSched(false)} />}
-            {tab === "newArrivals" && naRows.length === 0 && <div data-testid="na-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>No New Arrivals waiting — everything uploaded in the past 20 days{d?.restockWindowDays ? ` or received at Central in the past ${d.restockWindowDays} days` : ""} has been approved or rejected.</div>}
+            {/* An empty tab is only ever called empty on the SERVER's word (S89): the phone's older copy, or a load that failed, says so. */}
+            {mainRows.length === 0 && (d.cached || error) && <div data-testid="not-loaded" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>{error ? "Could not load the latest list. Trying again…" : "Loading the latest list…"}</div>}
+            {tab === "newArrivals" && naRows.length === 0 && !d.cached && !error && <div data-testid="na-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>No New Arrivals waiting — everything uploaded in the past 20 days{d?.restockWindowDays ? ` or received at Central in the past ${d.restockWindowDays} days` : ""} has been approved or rejected.</div>}
             <Block testid="block-na" title={naTitle(d?.restockWindowDays)} rows={naRows} total={tot("newArrivals")} {...shared} />
             <Block testid="block-noprice" title="No price — not posting until a price is set (then Back to review and approve again)" rows={apprNoPrice} total={tot("apprNoPrice")} {...shared} />
             <Block testid="block-appr-na" title="New Arrivals" rows={apprNa} total={tot("apprNa")} {...shared} />
             <Block testid="block-appr-normal" title="Normal" rows={apprNormal} total={tot("apprNormal")} {...shared} />
             {tab === "posted" && <div data-testid="posted-split" style={{ fontSize: 12, color: "#dfe7ff", margin: "0 0 8px" }}>Already posted to the groups — never posted again unless you tick it and tap Repost (it moves back to Approved until it goes out).</div>}
-            {tab === "posted" && mainRows.length === 0 && tabDone && <div data-testid="posted-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>Nothing posted yet.</div>}
+            {tab === "posted" && mainRows.length === 0 && tabDone && !d.cached && !error && <div data-testid="posted-empty" style={{ color: GRAY, fontSize: 13, margin: "10px 0" }}>Nothing posted yet.</div>}
             <Block testid="block-post-noprice" title="No price" rows={postNoPrice} total={tot("postNoPrice")} {...shared} />
             <Block testid="block-post-na" title="New Arrivals" rows={postNa} total={tot("postNa")} {...shared} />
             <Block testid="block-post-normal" title="Normal" rows={postNormal} total={tot("postNormal")} {...shared} />
