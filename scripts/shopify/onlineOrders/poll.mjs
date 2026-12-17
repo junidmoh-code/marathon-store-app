@@ -57,7 +57,7 @@ import {
   displayKey, displayEntry, hubOrderRecord, hubOutcome, attentionFromLines, placeName, shippingOf,
 } from "./orderModel.mjs";
 import { fetchOrdersUpdatedSince, fetchOrderById, addTrackingToOrder, fetchShippingPoint } from "./shopifyOrders.mjs";
-import { bookShipment, readLive, estimateForOrder, estimateSig, isExchangeKey, isWhatsappKey, doorRetryDue, doorHandBackDue, claimDoorRetry, handBackBooked, netRetryDue, claimNetRetry, isOwnCourier } from "./shipping.mjs";
+import { bookShipment, readLive, estimateForOrder, estimateSig, isExchangeKey, isWhatsappKey, doorRetryDue, doorHandBackDue, claimDoorRetry, handBackBooked, netRetryDue, claimNetRetry, fundsRefused, fundsRetryRound, claimFundsRetry, fundsMailRepeats, isOwnCourier } from "./shipping.mjs";
 import { sweepUnknownBookings, RELEASED_PATH as UNKNOWN_RELEASED_PATH } from "../../shipping/unknownBooking.mjs";
 // The held-courier text (scripts/shipping/exchangeReturn.mjs releases an order carrying exactly this when Junid says good).
 export const RETURN_ONLY_COURIER_TEXT = "this is a return-only record, or carries a returning line (store credit / refund instead of a replacement): nothing ships for it";
@@ -152,7 +152,7 @@ export async function runOrdersPoll(deps) {
   const { db, graphql, log = () => {} } = deps;
   const get = async (path) => (await db.ref(path).get()).val();
   const now = await deps.nowMs();
-  const ctx = { ...deps, get, now, touched: new Set(), summary: { ingested: 0, cancelled: 0, flagged: 0, kept: 0, entries: 0, holds: 0, fulfilled: 0, fulfilFailed: 0, mailed: 0, errors: [], missingIndex: new Set() } };
+  const ctx = { startedAtMs: Date.now(), ...deps, get, now, touched: new Set(), summary: { ingested: 0, cancelled: 0, flagged: 0, kept: 0, entries: 0, holds: 0, fulfilled: 0, fulfilFailed: 0, mailed: 0, errors: [], missingIndex: new Set() } };
   ctx.enabled = (await get(`${ONLINE_ORDERS_CONFIG_PATH}/enabled`)) === true;
   // Escalation (escalate.mjs) raises requests staff see: only with the feeds
   // on, and never while Junid's kill switch says off.
@@ -341,10 +341,14 @@ export async function runOrdersPoll(deps) {
     // "Packed, courier not booked" because there was no locker: handed back ONCE, to be booked door-to-door (Junid, 24 Nov 2026).
     await retryNoLockerOrders(ctx);
     await retryNetFailedOrders(ctx);
+    // Refused because the Courier Guy account was empty: one is tried, and the rest follow once it books.
+    await retryFundsRefusedOrders(ctx);
     // Own courier: the customer's waybill has arrived (Jamie wrote it) — handed back to ship with it.
     await handBackOwnCourier(ctx);
     const pending = await queryEq(ctx, "fulfilState", "pending");
     for (const [id, order] of Object.entries(pending)) {
+      // Handed back by this tick's funds round and left pending (a throw): the same start limit holds (CodeRabbit, #1236).
+      if (Number(order?.shipping?.fundsRetry?.at) >= ctx.startedAtMs && Date.now() - ctx.startedAtMs >= FUNDS_START_BY_MS) continue;
       // Under the ship lock, on a FRESH read (fast-ship.mjs may have shipped it since the query): never twice.
       try { await shipOrderLocked(ctx, id, order, { owner: "tick" }); }
       catch (e) {
@@ -1387,6 +1391,48 @@ export async function retryNetFailedOrders(ctx) {
   return out;
 }
 
+/**
+ * COURIER GUY ACCOUNT OUT OF FUNDS (S10-MISSING, 17 Dec 2026; the rule is in bookShipment.mjs): the longest-waiting
+ * refused order is handed back and shipped here; while each one gets through, the next follows. The first refused for
+ * funds again ends the round, and the next round is FUNDS_RETRY_AFTER_MS later. Nothing while /config/shipping/live is
+ * off. Never throws. → the keys handed back.
+ * THE TICK'S TIME (architect review, #1236): reconcile-runner.mjs kills a tick after 3 minutes, and a kill between Courier
+ * Guy's create and our record would leave a paid parcel nobody knows of. So no order is started later than
+ * FUNDS_START_BY_MS into the tick and nothing is waited for past FUNDS_WAIT_BY_MS; the rest follow on the next tick.
+ */
+export const FUNDS_START_BY_MS = 120_000;
+export const FUNDS_WAIT_BY_MS = 140_000;
+export async function retryFundsRefusedOrders(ctx) {
+  const { db, log } = ctx;
+  const out = [];
+  try {
+    const round = fundsRetryRound(await queryEq(ctx, "fulfilState", "courier_failed"), Date.now());
+    if (!round.length) return out;
+    const startedAt = Number(ctx.startedAtMs) || Date.now();
+    for (const [id, order] of round) {
+      if (Date.now() - startedAt >= FUNDS_START_BY_MS) return out;
+      if (!(await readLive(db))) return out; // read again each time: switched off mid-round stops the round
+      const v = await claimFundsRetry(db, id, { at: Date.now() });
+      if (!v) continue; // a person retried it, or it changed meanwhile
+      out.push(id);
+      log(`  ↻ ${orderLabel(order) || id}: refused for lack of Courier Guy funds — handed back, try ${v.shipping.fundsRetry.n}`);
+      await shipOrderLocked(ctx, id, v, { owner: "tick" });
+      // fast-ship may have taken it (the lock): its answer is waited for, so an empty account is never asked again at once.
+      const until = ctx.fundsWaitUntilMs ?? startedAt + FUNDS_WAIT_BY_MS;
+      let after = (await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).get()).val();
+      while (after?.fulfilState === "pending" && Date.now() < until) {
+        await new Promise((r) => setTimeout(r, ctx.fundsPollMs ?? 1000));
+        after = (await db.ref(`${ONLINE_ORDERS_PATH}/${id}`).get()).val();
+      }
+      if (after?.fulfilState === "pending") return out; // no answer yet
+      if (fundsRefused(after)) { log(`  · Courier Guy still has no funds — ${round.length} order(s) wait`); return out; }
+    }
+  } catch (e) {
+    log(`  ! funds retry failed — ${String(e?.message || e).slice(0, 200)}`);
+  }
+  return out;
+}
+
 // ── OWN COURIER (Junid, 24 Nov 2026) ─────────────────────────────────────────
 // A WhatsApp order the customer ships with their OWN courier (Shopify tag "own-courier" → shipping/ownCourier at
 // ingestion). The ship step never books Courier Guy for it: until Jamie writes shipping/ownCourier/waybill
@@ -1791,7 +1837,9 @@ async function sendAttentionMails(ctx, unmailed) {
   let unsent = 0;
   for (const [id, order] of unmailed) {
     const at = order.attention.at;
-    try {
+    // The automatic funds retry was refused again: Junid has this email already (once a day per order, not per try).
+    const repeat = order.attention.kind === ATTENTION_KIND.COURIER_FAILED && fundsMailRepeats(order, ctx.now);
+    if (!repeat) try {
       await send(attentionMail(order));
     } catch (e) {
       unsent++;
@@ -1802,8 +1850,9 @@ async function sendAttentionMails(ctx, unmailed) {
     await db.ref(`${ONLINE_ORDERS_PATH}/${id}/attention`).transaction((cur) => {
       if (cur == null) return null;
       if (cur.at !== at || cur.mailedAt) return undefined;
-      return { ...cur, mailedAt: ctx.now };
+      return { ...cur, mailedAt: ctx.now, ...(repeat ? { repeat: true } : {}) };
     });
+    if (repeat) continue;
     ctx.summary.mailed++;
     log(`  ✉ ${orderLabel(order)}: Junid emailed (${order.attention.kind})`);
   }

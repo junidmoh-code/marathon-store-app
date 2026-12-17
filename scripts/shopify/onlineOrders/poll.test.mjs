@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { runOrdersPoll, attentionMail, ATTENTION_SWEEP_MS } from "./poll.mjs";
+import { runOrdersPoll, attentionMail, ATTENTION_SWEEP_MS, SHIP_LOCKS_PATH, FUNDS_START_BY_MS } from "./poll.mjs";
+import { fundsRefused, fundsRetryRound, claimFundsRetry, fundsMailRepeats, FUNDS_RETRY_AFTER_MS, FUNDS_MAIL_EVERY_MS } from "../../shipping/bookShipment.mjs";
 import { candidateCode } from "./orderRefs.mjs";
 // The hub-unit code poll.mjs mints for order 9001 line i, unit u, routeGen g (attempt k).
 const C = (i, u = 0, g = 0, k = 0, id = "9001") => candidateCode(`${id}:${i}:${u}:${g}`, k);
@@ -856,6 +857,186 @@ describe("Shopify fulfilment after the pack", () => {
       expect(order(f)).toMatchObject({ fulfilState: "done", shipping: { waybill: "RTY777" } });
       expect(order(f).attention).toBeUndefined();
       expect(order(f).courierError).toBeUndefined();
+    });
+
+    // COURIER GUY ACCOUNT OUT OF FUNDS (17 Dec 2026: 35 packed orders waited for a tap on Retry after the top-up).
+    describe("refused for lack of Courier Guy funds: retried by itself", () => {
+      const WHY = "Courier Guy POST /shipments → HTTP 400: insufficient funds for the account";
+      const noFunds = () => { throw Object.assign(new Error(WHY), { status: 400 }); };
+      const IDS = ["9001", "9002", "9003"];
+      // Three refused orders, 9002 the longest waiting.
+      const waiting = (over = {}, cfg = {}) => {
+        const w = liveOrder(cfg);
+        const base = w.online_orders[9001];
+        const at = { 9001: NOW - 2000, 9002: NOW - 3000, 9003: NOW - 1000 };
+        for (const id of IDS) {
+          w.online_orders[id] = JSON.parse(JSON.stringify({
+            ...base, shopifyGid: `gid://shopify/Order/${id}`, hubOrders: null, fulfilState: "courier_failed", fulfil: { ...base.fulfil, state: "courier_failed" }, courierError: WHY,
+            attention: { kind: "courier_failed", reason: `Packed, but Courier Guy was not booked: ${WHY}`, at: at[id], mailedAt: NOW - 500 }, attentionOpen: true,
+            shipping: { ...base.shipping, geoAsked: 1, courierBooking: { state: "failed", at: at[id], error: WHY } }, ...over,
+          }));
+        }
+        return w;
+      };
+      // Courier Guy with money for `n` parcels.
+      const account = (n) => {
+        const creates = [];
+        return { creates, ...fakeCourier(), createShipment: async (b) => { creates.push(b); if (creates.length > n) noFunds(); return { id: creates.length, short_tracking_reference: `WB${creates.length}`, charged_amount: 100 }; } };
+      };
+      const states = (f) => IDS.map((id) => order(f, id).fulfilState);
+
+      it("the account still empty: ONE request for the whole group, the longest-waiting order, and no second email", async () => {
+        const f = fakeDb(waiting());
+        const courier = account(0);
+        const d = deps(f, shopify({ fos }), { courier });
+        await runOrdersPoll(d.deps);
+        expect(courier.creates).toHaveLength(1);
+        expect(states(f)).toEqual(["courier_failed", "courier_failed", "courier_failed"]);
+        expect(order(f, "9002").shipping.fundsRetry).toMatchObject({ n: 1, mailedAt: NOW - 500 });
+        expect(order(f, "9001").shipping.fundsRetry).toBeUndefined();
+        expect(order(f, "9002").attention).toMatchObject({ kind: "courier_failed", repeat: true });
+        expect(d.mails).toEqual([]);
+        // The next tick, moments later, asks nothing: the wait counts from the group's newest try.
+        await runOrdersPoll(deps(f, shopify({ fos }), { courier }).deps);
+        expect(courier.creates).toHaveLength(1);
+      });
+
+      it("topped up: every waiting order is booked once and fulfilled in the same tick", async () => {
+        const f = fakeDb(waiting());
+        const courier = account(99);
+        const sh = shopify({ fos });
+        await runOrdersPoll(deps(f, sh, { courier }).deps);
+        expect(courier.creates).toHaveLength(3);
+        expect(states(f)).toEqual(["done", "done", "done"]);
+        expect(order(f, "9002").shipping.waybill).toBe("WB1"); // the longest waiting first
+        for (const id of IDS) { expect(order(f, id).courierError).toBeUndefined(); expect(order(f, id).attention).toBeUndefined(); }
+        await runOrdersPoll(deps(f, sh, { courier }).deps);
+        expect(courier.creates).toHaveLength(3); // never twice
+      });
+
+      it("money for one parcel only: one booked, the next refusal ends the round", async () => {
+        const f = fakeDb(waiting());
+        const courier = account(1);
+        await runOrdersPoll(deps(f, shopify({ fos }), { courier }).deps);
+        expect(courier.creates).toHaveLength(2);
+        expect(states(f)).toEqual(["courier_failed", "done", "courier_failed"]);
+      });
+
+      it("left alone: live off, a person's hold, a held or unknown claim, already booked, another reason", async () => {
+        const ship = (x) => ({ shipping: { ...waiting().online_orders[9001].shipping, ...x } });
+        const cases = [
+          waiting({}, { live: false }),
+          waiting({ incoming: { conditionHold: { at: 1, by: "junid" } } }),
+          waiting(ship({ courierBooking: { state: "booking", at: Date.now() } })),
+          waiting({ courierError: "quote R506.09 is over the R500 ceiling" }),
+        ];
+        for (const [n, w] of cases.entries()) {
+          const f = fakeDb(w);
+          const courier = account(99);
+          await runOrdersPoll(deps(f, shopify({ fos }), { courier }).deps);
+          expect([n, courier.creates.length]).toEqual([n, 0]);
+          expect(states(f)).toEqual(["courier_failed", "courier_failed", "courier_failed"]);
+        }
+        const one = waiting().online_orders[9001];
+        expect(fundsRefused(one)).toBe(WHY);
+        for (const s of [{ courierBooking: { state: "unknown" } }, { courierBooking: { state: "failed", released: { at: 1 } } }, { waybill: "X1" }, { shipmentId: 4 }])
+          expect(fundsRefused({ ...one, shipping: { ...one.shipping, ...s } })).toBeNull();
+        expect(fundsRefused({ ...one, status: "ready" })).toBeNull();
+        expect(fundsRefused({ ...one, fulfilState: "courier_hold" })).toBeNull();
+      });
+
+      // A write or read made just before the poller's own at `path` (the first time only).
+      const before = (f, path, fn) => {
+        const real = f.db.ref.bind(f.db);
+        let done = false;
+        f.db.ref = (p) => { if (!done && p === path) { done = true; fn(real); } return real(p); };
+      };
+      const LOCK9002 = `${SHIP_LOCKS_PATH}/9002`;
+      const otherShipper = (real) => real(LOCK9002).set({ owner: "fast", host: "other-mac", pid: 1, token: "t", at: Date.now() });
+
+      it("fast-ship has the order (the ship lock) and gives no answer in time: the round ends, the tick books nothing", async () => {
+        const f = fakeDb(waiting());
+        await otherShipper(f.db.ref.bind(f.db));
+        const courier = account(99);
+        await runOrdersPoll(deps(f, shopify({ fos }), { courier, fundsWaitUntilMs: 0 }).deps);
+        expect(courier.creates).toEqual([]);
+        expect(states(f)).toEqual(["courier_failed", "pending", "courier_failed"]);
+      });
+
+      it("fast-ship's own answer is waited for: refused again ends the round, booked lets the others follow", async () => {
+        for (const [answer, creates] of [[{ fulfilState: "courier_failed", courierError: WHY }, 0], [{ fulfilState: "done", "shipping/waybill": "FAST1" }, 2]]) {
+          const f = fakeDb(waiting());
+          await otherShipper(f.db.ref.bind(f.db));
+          const courier = account(99);
+          const ticking = runOrdersPoll(deps(f, shopify({ fos }), { courier, fundsPollMs: 5 }).deps);
+          const watch = setInterval(() => { if (order(f, "9002").fulfilState === "pending") { clearInterval(watch); f.db.ref("online_orders/9002").update(answer); } }, 5);
+          await ticking;
+          clearInterval(watch);
+          expect([answer.fulfilState, courier.creates.length]).toEqual([answer.fulfilState, creates]);
+        }
+      });
+
+      it("the ship step throws after the hand-back: the order is not stranded (the tick's own SHIP books it), the round ends", async () => {
+        const f = fakeDb(waiting());
+        before(f, "online_orders/9002/jimmyStatus", () => { throw new Error("database gone"); });
+        const courier = account(99);
+        await runOrdersPoll(deps(f, shopify({ fos }), { courier }).deps);
+        expect(courier.creates).toHaveLength(1);
+        expect(states(f)).toEqual(["courier_failed", "done", "courier_failed"]);
+      });
+
+      it("…and when that throw comes after the start limit, the order waits for the next tick", async () => {
+        const f = fakeDb(waiting());
+        const d = deps(f, shopify({ fos }), { courier: account(99), startedAtMs: Date.now() - FUNDS_START_BY_MS + 60_000 }).deps;
+        const realNow = Date.now;
+        before(f, "online_orders/9002/jimmyStatus", () => { const late = realNow() + 61_000; vi.spyOn(Date, "now").mockImplementation(() => late); throw new Error("database gone"); });
+        try { await runOrdersPoll(d); } finally { Date.now.mockRestore?.(); }
+        expect(d.courier.creates).toEqual([]);
+        expect(states(f)).toEqual(["courier_failed", "pending", "courier_failed"]);
+        const courier = account(99);
+        await runOrdersPoll(deps(f, shopify({ fos }), { courier }).deps);
+        expect(order(f, "9002").fulfilState).toBe("done");
+      });
+
+      it("stopped by a person between the hand-back and the booking: never booked; the others go on", async () => {
+        const f = fakeDb(waiting());
+        before(f, LOCK9002, (real) => { real("online_orders/9002").update({ fulfilState: "courier_hold" }); });
+        const courier = account(99);
+        await runOrdersPoll(deps(f, shopify({ fos }), { courier }).deps);
+        expect(courier.creates).toHaveLength(2);
+        expect(states(f)).toEqual(["done", "courier_hold", "done"]);
+      });
+
+      it("late in the tick (the runner kills it at 3 minutes) nothing is started", async () => {
+        const f = fakeDb(waiting());
+        const courier = account(99);
+        await runOrdersPoll(deps(f, shopify({ fos }), { courier, startedAtMs: Date.now() - FUNDS_START_BY_MS }).deps);
+        expect(courier.creates).toEqual([]);
+        expect(states(f)).toEqual(["courier_failed", "courier_failed", "courier_failed"]);
+      });
+
+      it("the wait counts from the newest refusal of the whole group, so one fresh refusal holds them all", () => {
+        const o = waiting().online_orders;
+        const due = NOW - 1000 + FUNDS_RETRY_AFTER_MS;
+        expect(fundsRetryRound(o, due - 1)).toEqual([]);
+        expect(fundsRetryRound(o, due).map(([id]) => id)).toEqual(["9002", "9001", "9003"]);
+      });
+
+      it("the email: said again only after a day, and an unsent one is still owed", async () => {
+        const o = waiting().online_orders[9001];
+        const said = (mailedAt) => ({ ...o, shipping: { ...o.shipping, fundsRetry: { n: 1, at: 1, ...(mailedAt ? { mailedAt } : {}) } } });
+        expect(fundsMailRepeats(said(NOW), NOW + FUNDS_MAIL_EVERY_MS - 1)).toBe(true);
+        expect(fundsMailRepeats(said(NOW), NOW + FUNDS_MAIL_EVERY_MS)).toBe(false);
+        expect(fundsMailRepeats(said(null), NOW)).toBe(false);
+        expect(fundsMailRepeats({ ...said(NOW), courierError: "address check: no town" }, NOW + 1)).toBe(false); // another reason is news
+        // a repeat's own stamp never moves the day on
+        const w = waiting({ attention: { kind: "courier_failed", reason: WHY, at: NOW, mailedAt: NOW + 9, repeat: true } });
+        w.online_orders[9001].shipping.fundsRetry = { n: 1, at: 1, mailedAt: NOW - 77 };
+        // refused again a moment ago (a person's Retry): not claimed until its wait is over
+        expect(await claimFundsRetry(fakeDb(w).db, "9001", { at: NOW + FUNDS_RETRY_AFTER_MS - 1 })).toBeNull();
+        const v = await claimFundsRetry(fakeDb(w).db, "9001", { at: NOW + FUNDS_RETRY_AFTER_MS });
+        expect(v.shipping.fundsRetry).toMatchObject({ n: 2, mailedAt: NOW - 77 });
+      });
     });
 
     it("an already-booked order fulfils with the waybill it has", async () => {
