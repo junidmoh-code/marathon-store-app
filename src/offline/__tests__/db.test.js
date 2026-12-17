@@ -202,6 +202,33 @@ describe("a connection the browser closed", () => {
     expect(raw.length).toBe(2);
   });
 
+  // An iPhone put to sleep in the middle of a read (S89, 17 Dec 2026).
+  test("a transaction Safari dropped: reads are asked again on ONE fresh connection; a write fails whole and the next one works", async () => {
+    const { db, raw } = await openCounting();
+    await db.setMeta("k", 42);
+    const lost = () => Object.assign(new Error("Attempt to get count from database without an in-progress transaction"), { name: "UnknownError" });
+    const breakIt = (conn) => { conn.transaction = () => { throw lost(); }; };
+    breakIt(raw.at(-1));
+    expect(await Promise.all([db.getMeta("k"), db.count("products"), db.getMeta("k")])).toEqual([42, 0, 42]);
+    expect(raw.length).toBe(2);
+    breakIt(raw.at(-1));
+    await expect(db.setMeta("k", 43)).rejects.toThrow("in-progress transaction");
+    await expect(db.getMeta("k")).resolves.toBe(42);
+    await db.setMeta("k", 43);
+    await expect(db.getMeta("k")).resolves.toBe(43);
+    expect(raw.length).toBe(3);
+  });
+
+  test("OUR close() while a lost connection is being replaced is final too", async () => {
+    const { db, raw } = await openCounting();
+    raw.at(-1).transaction = () => { throw new Error("Attempt to get count from database without an in-progress transaction"); };
+    const read = db.getMeta("k").catch((e) => e);
+    await Promise.resolve(); await Promise.resolve();
+    db.close();
+    expect(await read).toBeInstanceOf(Error);
+    await expect(db.getMeta("k")).rejects.toThrow();
+  });
+
   test("OUR close() is final — nothing reopens behind it", async () => {
     const { db, raw } = await openCounting();
     db.close();

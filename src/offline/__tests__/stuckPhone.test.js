@@ -108,4 +108,15 @@ describe("a phone that slept at order 100 with the shop at 320", () => {
     expect(pendingCount()).toBe(echoes);                 // nothing of this phone's own was dropped
     p.rt.stop();
   }, 60_000);
+
+  test("put to sleep in the middle of a read (Safari drops its storage transaction): tried again in seconds, not five minutes", async () => {
+    const p = await phoneAtOrder100({ others: 10 });
+    const real = p.db.putPage; let lost = 1;
+    p.db.putPage = (...a) => (lost-- > 0 ? Promise.reject(Object.assign(new Error("Attempt to put a record into database without an in-progress transaction"), { name: "UnknownError" })) : real(...a));
+    await p.rt.tickOnce();
+    expect(await p.newest()).toBe(100);
+    expect(await p.next()).toBeLessThanOrEqual(15_000);
+    expect(await p.newest()).toBe(320);
+    p.rt.stop();
+  }, 60_000);
 });
