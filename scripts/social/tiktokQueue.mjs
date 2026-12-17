@@ -50,6 +50,41 @@ const onePid = (members) => {
 const images = (p) => (Array.isArray(p?.media) ? p.media : []).filter((m) => m && m.type === "image" && typeof m.url === "string" && m.url);
 const videos = (p) => (Array.isArray(p?.media) ? p.media : []).filter((m) => m && m.type === "video" && typeof m.url === "string" && m.url);
 
+
+/** Every distinct product (by pid) across a family's records, with the price the record stored, if any. */
+export function familyProducts(members) {
+  const seen = new Map();
+  for (const m of members) for (const p of Array.isArray(m?.products) ? m.products : []) {
+    if (!p || typeof p !== "object") continue;
+    const k = p.pid || `?${seen.size}`;
+    if (!seen.has(k)) seen.set(k, { pid: p.pid || null, handle: p.handle || null, name: p.displayName || p.name || null, price: Number.isFinite(Number(p.price)) && p.price != null ? Number(p.price) : null });
+  }
+  return [...seen.values()];
+}
+
+/**
+ * Is a price DRAWN INTO the picture/video that goes to TikTok, and what does it say?
+ *   known    relabel-priced.mjs redraws a price on an old picture and records it (weekly.priceRand, one per product, in order)
+ *   ocr      a designed picture (compositeSocialDesign draws name + price + outfit total on every generated post and
+ *            stores none of it): the picture is read at check time
+ *   unknown  a video (its frames are not read) or a picture that cannot be traced to a record
+ * Looked at on 17 Dec 2026: the designed pictures in the backlog show "R850", "WHOLE OUTFIT R...", etc.
+ */
+export function drawnPrice(members, urls, media) {
+  if (media === "VIDEO") return { state: "unknown" };
+  const src = members.find((m) => m?.artwork?.story?.url && urls[0] === m.artwork.story.url)
+    || members.find((m) => images(m).some((i) => urls.includes(i.url)));
+  if (!src) return { state: "unknown" };
+  const prods = Array.isArray(src.products) ? src.products : [];
+  if (src.engine === "none" || src.kind === "new_arrivals") return { state: "none" }; // product photographs, no design layer
+  if (src.engine === "reuse-relabelled" || src.weekly?.relabel) {
+    const arr = [].concat(src.weekly?.priceRand ?? []);
+    if (!arr.length || arr.length !== prods.length || !prods.every((p) => p?.pid) || arr.some((x) => !Number.isFinite(Number(x)))) return { state: "unknown" };
+    return { state: "known", prices: Object.fromEntries(prods.map((p, i) => [p.pid, Number(arr[i])])) };
+  }
+  return { state: "ocr" };
+}
+
 /** One TikTok candidate per family, oldest first. `posts` is [{ id, ...record }]. */
 export function buildQueue(posts) {
   // Resolve chains (a feed twin of a reel's story twin) to the one root, over every record, posted or not.
@@ -71,7 +106,7 @@ export function buildQueue(posts) {
     const isAigc = !/arrival/i.test(kind);
     const withVideo = members.find((m) => videos(m).length);
     if (withVideo) {
-      out.push({ key, media: "VIDEO", urls: [videos(withVideo)[0].url], caption, kind, isAigc, at, ids: members.map((m) => m.id) });
+      out.push({ key, media: "VIDEO", urls: [videos(withVideo)[0].url], caption, kind, isAigc, at, ids: members.map((m) => m.id), products: familyProducts(members), drawn: drawnPrice(members, [videos(withVideo)[0].url], "VIDEO") });
       continue;
     }
     const story = members.find((m) => formatOf(m) === "story");
@@ -79,7 +114,7 @@ export function buildQueue(posts) {
     let urls = art ? [art] : story && images(story).length ? images(story).map((m) => m.url) : [];
     if (!urls.length) { const any = members.find((m) => images(m).length); urls = any ? images(any).map((m) => m.url) : []; }
     if (!urls.length) continue;
-    out.push({ key, media: "PHOTO", urls: urls.slice(0, 35), caption, kind, isAigc, at, ids: members.map((m) => m.id), pid: onePid(members) });
+    out.push({ key, media: "PHOTO", urls: urls.slice(0, 35), caption, kind, isAigc, at, ids: members.map((m) => m.id), pid: onePid(members), products: familyProducts(members), drawn: drawnPrice(members, urls.slice(0, 35), "PHOTO") });
   }
   return out.sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : 1));
 }
@@ -105,7 +140,7 @@ export function pickNext(queue, ledger, _lastMedia, skip = new Set()) {
 export function retryable(reason) {
   const r = String(reason || "");
   if (/unaudited|not connected|disconnected|spam_risk|too_many|another run/i.test(r)) return false;
-  return /not reachable|ECONNREFUSED|fetch failed|timeout|aborted|HTTP 5\d\d|internal_error|rate_limit|transient|download failed/i.test(r);
+  return /check could not run|not reachable|ECONNREFUSED|fetch failed|timeout|aborted|HTTP 5\d\d|internal_error|rate_limit|transient|download failed/i.test(r);
 }
 
 /**
