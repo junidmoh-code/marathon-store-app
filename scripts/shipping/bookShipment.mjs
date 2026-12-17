@@ -565,6 +565,68 @@ export async function claimNetRetry(db, key, { at }) {
   return tx?.committed && v?.shipping?.netRetry?.at === at && v.fulfilState === "pending" ? v : null;
 }
 
+// ── COURIER GUY ACCOUNT OUT OF FUNDS (S10-MISSING, 17 Dec 2026) ───────────────────────────────────────────────────────
+// Every booking is refused while the account is empty ("HTTP 400: insufficient funds for the account"): 13 orders on 8 Dec
+// and 35 on 17 Dec stayed "Packed, courier not booked" after the top-up, until staff tapped Retry on each. The refusal is
+// about the account, not the order, so the orders are tried as ONE group: one order is handed back FUNDS_RETRY_AFTER_MS
+// after the group's newest refusal, and only when it books do the others follow (poll.mjs retryFundsRefusedOrders). An
+// empty account therefore gets one refused request per wait, however many orders are waiting. There is no limit on tries:
+// the order waits for money, however long that takes. The refusal is a definite 4xx, so nothing was made and nothing can
+// be booked twice. Every check of the booking itself (address, ceiling, holds) runs again on each try.
+export const FUNDS_REASON = /HTTP 4\d\d\b[\s\S]*\binsufficient funds\b/i;
+export const FUNDS_RETRY_AFTER_MS = 10 * 60_000;
+
+/** Packed, nothing booked, and refused only because the Courier Guy account had no money? → the reason | null. Pure. */
+export function fundsRefused(order) {
+  const s = order?.shipping ?? {};
+  if (order?.status !== "packed" || order?.fulfilState !== "courier_failed") return null;
+  const why = String(order.courierError ?? "");
+  if (!FUNDS_REASON.test(why)) return null;
+  if (s.shipmentId != null || s.waybill) return null;
+  const claim = s.courierBooking?.state;
+  if (claim && claim !== "failed") return null;
+  if (s.courierBooking?.released) return null; // unknownBooking.mjs's own re-book, as netRetryDue
+  if (conditionHeld(order)) return null;
+  return why;
+}
+
+const fundsTriedAt = (o) => Math.max(Number(o?.shipping?.fundsRetry?.at) || 0, Number(o?.attention?.at) || 0) || Number(o?.updatedAt) || 0;
+
+/** The funds-refused orders to try now, the longest untried first; [] while the group's newest refusal is too recent. Pure. */
+export function fundsRetryRound(orders, now) {
+  const waiting = Object.entries(orders ?? {}).filter(([, o]) => fundsRefused(o));
+  if (!waiting.length) return [];
+  if (!(Number(now) - Math.max(...waiting.map(([, o]) => fundsTriedAt(o))) >= FUNDS_RETRY_AFTER_MS)) return [];
+  return waiting.sort(([, a], [, b]) => fundsTriedAt(a) - fundsTriedAt(b));
+}
+
+/**
+ * The hand-back of one funds-refused order, in ONE transaction on the order as it is NOW. `mailedAt` keeps when Junid was
+ * last emailed about this refusal (the hand-back removes the attention that said so): fundsMailRepeats reads it.
+ * → the order as committed | null.
+ */
+export async function claimFundsRetry(db, key, { at }) {
+  assertSafeSegment(key, "order key");
+  const tx = await db.ref(`online_orders/${key}`).transaction((cur) => {
+    if (cur == null) return null; // the Admin SDK's cold first pass: the server's value comes back
+    const why = fundsRefused(cur);
+    if (!why) return undefined;
+    const prev = cur.shipping?.fundsRetry ?? {};
+    const mailedAt = (cur.attention?.repeat ? null : Number(cur.attention?.mailedAt)) || Number(prev.mailedAt) || null;
+    const fundsRetry = { n: (Number(prev.n) || 0) + 1, at, reason: why.slice(0, 300), ...(mailedAt ? { mailedAt } : {}) };
+    return handedBack({ ...cur, shipping: { ...(cur.shipping ?? {}), fundsRetry } }, at);
+  });
+  const v = tx?.snapshot?.val?.();
+  return tx?.committed && v?.shipping?.fundsRetry?.at === at && v.fulfilState === "pending" ? v : null;
+}
+
+export const FUNDS_MAIL_EVERY_MS = 24 * 60 * 60_000;
+/** Is this attention the same funds refusal Junid was already emailed about in the last day? Pure. */
+export function fundsMailRepeats(order, now) {
+  const last = Number(order?.shipping?.fundsRetry?.mailedAt) || 0;
+  return !!fundsRefused(order) && last > 0 && Number(now) - last < FUNDS_MAIL_EVERY_MS;
+}
+
 /** Junid's one line for a parcel that went door-to-door because there was no locker. Pure. */
 export function doorFallbackLine(ref, shipping) {
   const f = shipping?.doorFallback;
