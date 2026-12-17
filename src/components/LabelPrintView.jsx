@@ -11,7 +11,7 @@
 // sticky queue); mobile keeps a single column with the queue inline.
 
 import React, { useMemo, useState } from "react";
-import { searchProducts } from "../utils/productSearch";
+import { labelNumberFirst, searchProducts } from "../utils/productSearch";
 import { isDeactivated } from "../utils/deactivation";
 import { ensureBarcode } from "./stock/barcodeStore";
 import { TRANSPORTS, connectTransport, printLabels, defaultTransportId, rememberTransport } from "./stock/printers";
@@ -87,7 +87,7 @@ export default function LabelPrintView({ products = [], onExit, myShop = null })
     const base = query.trim() === ""
       ? (products || []).filter((p) => p && p.id && p.name && predicate(p))
       : searchProducts(products, query, { predicate, limit: 2000 });
-    return [...base].sort(byName);
+    return labelNumberFirst([...base].sort(byName), query);
   }, [products, query, cat, storeId, storeCells]);
 
   // ── Cart (print queue) ─────────────────────────────────────────────────────

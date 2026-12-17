@@ -20,6 +20,7 @@ import BulkPricePreview from "./BulkPricePreview";
 import { serverNowIso } from "../../utils/serverTime";
 import { auth } from "../../firebase";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+import { labelNumberFirst, numberRank } from "../../utils/productSearch";
 
 const fmt = (v) => (typeof v === "number" ? `R${v.toLocaleString("en-ZA", { maximumFractionDigits: 2 })}` : "—");
 const INPUT = { background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 12 };
@@ -62,9 +63,9 @@ export default function SpecialsTab({ products = [] }) {
   const candidates = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return [];
-    return products
+    return labelNumberFirst(products
       .filter((p) => p && p.id && !(specials || {})[p.id])
-      .filter((p) => (p.name || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q) || (p.barcode || "").toLowerCase().includes(q))
+      .filter((p) => (p.name || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q) || (p.barcode || "").toLowerCase().includes(q) || numberRank(p, q)), q)
       .slice(0, 30);
   }, [products, specials, search]);
   const selectedProducts = useMemo(() => {

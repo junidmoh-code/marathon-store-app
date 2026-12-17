@@ -23,6 +23,7 @@ import { serverNowIso } from "../../utils/serverTime";
 import BulkPricePreview from "./BulkPricePreview";
 import { typeOf } from "../../utils/missingPrices";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+import { labelNumberFirst, numberRank } from "../../utils/productSearch";
 
 const fmt = (v) => (typeof v === "number" ? `R${v.toLocaleString("en-ZA", { maximumFractionDigits: 2 })}` : "—");
 const PAGE_SIZE = 50;
@@ -83,7 +84,9 @@ export default function BulkPricingTab({ products = [] }) {
       items = items.filter((p) =>
         (p.name || "").toLowerCase().includes(q) ||
         (p.sku || "").toLowerCase().includes(q) ||
-        (p.barcode || "").toLowerCase().includes(q));
+        (p.barcode || "").toLowerCase().includes(q) ||
+        numberRank(p, q));
+      items = labelNumberFirst(items, q);
     }
     return items;
   }, [products, filter, search]);

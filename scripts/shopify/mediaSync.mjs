@@ -424,7 +424,7 @@ export async function sendNextQueuedVideo({ graphql, db, pid, node, product = nu
  * → { ok, error?, retryable, pending, notes[], writes }
  */
 export async function syncProductMedia({ graphql, db, pid, gid, node, product, title, mode = "live",
-                                         log = () => {}, pollMs = 2000, pollTries = 15, firstPhotoSource = null }) {
+                                         log = () => {}, pollMs = 2000, pollTries = 15, firstPhotoSource = null, photoSource = null }) {
   const alt = String(title ?? "").trim();
   if (!alt) return { ok: false, retryable: false, error: "media alt text requires the validated listing name", pending: false, notes: [], writes: 0 };
   const listed = resolveMediaList(node, forStore(product)).items;
@@ -468,10 +468,16 @@ export async function syncProductMedia({ graphql, db, pid, gid, node, product, t
     // 1. New photos — one call, ids back in input order.
     if (plan.createPhotos.length) {
       for (const m of plan.createPhotos) rec[m.id].createAttempts = (rec[m.id].createAttempts || 0) + 1;
+      // firstPhotoSource: a NEW product's Meta-ready file for its first photo
+      // (reconcile.mjs, from 28 Oct) — the list item, its id and the sig are unchanged.
+      const sources = plan.createPhotos.map((m) => (firstPhotoSource && m.id === desired[0].id ? firstPhotoSource : m.url));
+      // photoSource: the product's number on a copy (scripts/photoNumber/website.mjs, Junid 17 Dec 2026), for photos the
+      // shop does not have yet. A live product whose OLD photos are only being sent again under the media list (first
+      // contact, the legacy entries) keeps them clean: photos already on the shop stay as they are.
+      const resend = mode === "live" && Object.values(rec).some((r) => r.legacy);
+      if (photoSource && !resend) for (let k = 0; k < sources.length; k++) sources[k] = (await photoSource(sources[k])) || sources[k];
       const made = await create(plan.createPhotos, "photo",
-        // firstPhotoSource: a NEW product's Meta-ready file for its first photo
-        // (reconcile.mjs, from 28 Oct) — the list item, its id and the sig are unchanged.
-        plan.createPhotos.map((m) => ({ originalSource: firstPhotoSource && m.id === desired[0].id ? firstPhotoSource : m.url, alt, mediaContentType: "IMAGE" })));
+        sources.map((originalSource) => ({ originalSource, alt, mediaContentType: "IMAGE" })));
       log(`  media: +${made.length} photo(s)`);
     }
     // 2. Videos whose bytes Shopify already holds (sent once, by the runner).

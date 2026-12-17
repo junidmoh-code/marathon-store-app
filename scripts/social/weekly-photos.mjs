@@ -6,6 +6,10 @@
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import { stampForPost } from "../photoNumber/stamp.mjs";
+import { socialRegion } from "../photoNumber/social.mjs";
+import { numberExif, numberOn } from "../photoNumber/pill.mjs";
 const require = createRequire(new URL("../../functions/package.json", import.meta.url));
 const admin = require("firebase-admin");
 const sharp = require("sharp");
@@ -43,12 +47,17 @@ async function fetchPrice(handle) {
   } catch (e) { return { price: null, why: `price unreadable: ${String(e.message).slice(0, 60)}` }; }
 }
 
-/** Blurred full-bleed background + the whole photo contained: nothing is cropped, no text added. */
-async function compose(buf, format) {
+/** The product's label number on a copy (scripts/photoNumber, Junid 17 Dec 2026). Any trouble: the same bytes, `stamped` false. */
+const numbered = async (bytes, pid, region = null) => stampForPost({ db, sharp, bytes, pid, channel: "social", region,
+  modules: fileURLToPath(new URL("../../functions", import.meta.url)), log });
+
+/** Blurred full-bleed background + the whole photo contained: nothing is cropped, no text added (front: the copy with its number). */
+async function compose(buf, format, front = buf) {
   const [W, H] = format === "story" ? [1080, 1920] : [1080, 1350];
   const bg = await sharp(buf).rotate().resize(W, H, { fit: "cover" }).blur(40).modulate({ brightness: 0.8 }).toBuffer();
-  const fg = await sharp(buf).rotate().resize(W, H, { fit: "inside" }).toBuffer();
-  return sharp(bg).composite([{ input: fg, gravity: "centre" }]).jpeg({ quality: 92 }).toBuffer();
+  const fg = await sharp(front).rotate().resize(W, H, { fit: "inside" }).toBuffer();
+  const number = await numberOn(sharp, front); // the mark stays with the finished picture, so TikTok never adds a second one
+  return sharp(bg).composite([{ input: fg, gravity: "centre" }]).withExif(numberExif(number)).jpeg({ quality: 92 }).toBuffer();
 }
 
 async function getBytes(url) {
@@ -167,7 +176,9 @@ try {
     if (Math.abs(meta.width / meta.height - 9 / 16) > 0.02) throw new Error(`relabelled art is ${meta.width}x${meta.height}, not 9:16`);
     const k = meta.height / 1920, ch = Math.round(1350 * k);   // central 4:5 window of the 9:16 art, scaled to the art's own size
     const buf = format === "feed" ? await sharp(art).extract({ left: 0, top: Math.round(235 * k), width: meta.width, height: Math.min(ch, meta.height - Math.round(235 * k)) }).resize(1080, 1350, { fit: "cover" }).jpeg({ quality: 92 }).toBuffer() : art;
-    const imageUrl = format === "feed" ? await upload(buf, `${slot.key}-rl-${rl.relabel}.jpg`) : rl.r.newUrl;
+    // One product: its number goes on the copy that is posted. Several products in one picture have no one number.
+    const st = rl.r.pids.length === 1 ? await numbered(buf, rl.r.pids[0], await socialRegion(sharp, buf)) : { bytes: buf, stamped: false };
+    const imageUrl = format === "feed" || st.stamped ? await upload(st.bytes, `${slot.key}-rl-${rl.relabel}.jpg`) : rl.r.newUrl;
     const caption = rl.pieces.map((p) => `${p.title} — ${w.rand(p.price)}`).join("\n") + "\nonline now.";
     const first = rl.pieces[0];
     const rec = { ...w.buildRecord({ format, at: slot.at, photo: { pid: rl.r.pids[0], url: rl.r.originalUrl }, cand: first.cand, price: first.price, title: first.title, imageUrl, nowMs }),
@@ -190,7 +201,8 @@ try {
     process.exit(0);
   }
   const nowMs = Date.now();
-  const imageUrl = await upload(await compose(await getBytes(pick.photo.url), format), `${slot.key}-${pick.photo.pid}.jpg`);
+  const clean = await getBytes(pick.photo.url);
+  const imageUrl = await upload(await compose(clean, format, (await numbered(clean, pick.photo.pid)).bytes), `${slot.key}-${pick.photo.pid}.jpg`);
   const rec = w.buildRecord({ format, at: slot.at, photo: pick.photo, cand: pick.cand, price: pick.price, priceTo: pick.priceTo, title: pick.title, imageUrl, nowMs });
   const postKey = db.ref("social_posts").push().key;
   await db.ref().update({
