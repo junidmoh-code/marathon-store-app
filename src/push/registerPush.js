@@ -244,7 +244,13 @@ export async function ensurePushRegistration({ uid, wanted, buckets = [], prompt
       const snap = await get(ref(database, pushTokenPath(uid, tokenId)));
       if (!snap.exists()) {
         const last = readLastToken();
-        if (last && last.uid === uid && last.tokenId === tokenId && last.token === token) {
+        // A browser already caught in the loop before this fix has no lastToken
+        // record yet; its registered marker (cleared on every deliberate revoke)
+        // says it wrote a row for this uid, so a missing row means a prune too.
+        const pruned = last
+          ? (last.uid === uid && last.tokenId === tokenId && last.token === token)
+          : registeredMarker() === uid;
+        if (pruned) {
           try { await deleteToken(getMessaging()); }
           catch (err) { console.warn("[push] could not delete the pruned token:", err); }
           token = await getToken(getMessaging(), tokenOptions);

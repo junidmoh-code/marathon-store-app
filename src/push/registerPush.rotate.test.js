@@ -90,6 +90,16 @@ describe("dead-token rotation", () => {
     expect(written.token).toBe("tokA");
   });
 
+  it("browser already stuck before this fix (no lastToken, registered marker set, row missing): rotates", async () => {
+    store["marathon.push.registered"] = "u1";
+    m.get.mockResolvedValue({ exists: () => false });
+    m.getToken.mockResolvedValueOnce("deadTok").mockResolvedValueOnce("freshTok");
+    const res = await run();
+    expect(res.state).toBe("on");
+    expect(m.deleteToken).toHaveBeenCalledTimes(1);
+    expect(written.token).toBe("freshTok");
+  });
+
   it("get() throws: no rotation, registration still succeeds", async () => {
     store[LAST] = JSON.stringify({ uid: "u1", tokenId: "dev1", token: "tokA" });
     m.get.mockRejectedValue(new Error("offline"));
