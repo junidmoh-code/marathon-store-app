@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { handleMovement } = require("../specialRevert/specialRevert.js");
-const { isSupplierReceipt } = require("../specialRevert/supplierReceipt.cjs");
+const { isSupplierReceipt, isPlainReceiveAtBranch } = require("../specialRevert/supplierReceipt.cjs");
 const { normalizeNetwork, locationOf } = require("../lib/network-registry.cjs");
 
 const REG = normalizeNetwork(null);
@@ -68,12 +68,11 @@ test("a transfer into a hub does NOT revert", async () => {
   assert.ok(db.root.specials.p1);
 });
 
-test("refill / display bookkeeping 'received' rows, returns, sales and shop receipts do NOT revert", async () => {
+test("refill / display bookkeeping 'received' rows, returns and sales do NOT revert", async () => {
   for (const m of [
     { ...RECEIPT, to: "hub2", reason: "hub2_refill_uncounted" },
     { ...RECEIPT, to: "hub3", reason: "display_registration" },
     { ...RECEIPT, reason: "source_uncounted_send" },
-    { ...RECEIPT, to: "marathon-pe" },
     { ...RECEIPT, type: "return" },
     { ...RECEIPT, type: "sold", from: "marathon-pe", to: null },
     { ...RECEIPT, type: "adjustment", reason: "stock-take" },
@@ -88,7 +87,7 @@ test("refill / display bookkeeping 'received' rows, returns, sales and shop rece
 });
 
 test("one receipt reverts once; a second receipt (or a retry) finds nothing to do", async () => {
-  const db = fakeDb(seed());
+  const db = fakeDb({ ...seed(), special_revert: { openingUntilMs: { hub1: 0 } } }); // S112: hub1 seeded, opening over
   await handleMovement(db, "mv1", RECEIPT, { registry: REG, nowMs: 1796700000000 });
   db.root.products.p1.retailPrice = 800; // Junid reprices afterwards
   const again = await handleMovement(db, "mv1", RECEIPT, { registry: REG, nowMs: 1796700001000 });
@@ -117,6 +116,31 @@ test("isSupplierReceipt: hubs and Central only, intake reasons only", () => {
   assert.equal(isSupplierReceipt({ ...RECEIPT, from: "hub1" }, loc), false);
   assert.equal(isSupplierReceipt({ ...RECEIPT, reason: "layby cancel" }, loc), false);
   assert.equal(isSupplierReceipt({ ...RECEIPT, reason: "merge" }, loc), false);
+});
+
+test("isSupplierReceipt with openingUntilOf (S112): hubs/shops count only after their opening period", () => {
+  const t = Date.parse(RECEIPT.ts);
+  const at = (to, reason, until) => isSupplierReceipt({ ...RECEIPT, to, reason }, loc, () => until);
+  assert.equal(at("concrete", null, t - 1), true, "shop, opening over");
+  assert.equal(at("concrete", null, t), true, "shop, opening ends exactly at receipt");
+  assert.equal(at("concrete", null, t + 1), false, "shop, inside opening");
+  assert.equal(at("hub3", "received", t + 1), false, "hub, inside opening");
+  assert.equal(at("hub1", "received", 0), true);
+  assert.equal(at("concrete", null, null), false, "no node: caller starts the period");
+  assert.equal(at("concrete", null, undefined), false);
+  assert.equal(at("concrete", "stock-in from Junid's WhatsApp (x)", t + 1e9), true, "WhatsApp stock-in always counts");
+  assert.equal(at("central", null, t + 1e9), true, "Central always counts");
+  assert.equal(at("concrete", "display_registration", 0), false);
+  assert.equal(at("concrete", "hub1_refill_uncounted", 0), false);
+  // no openingUntilOf: today's behaviour (hubs yes, shops no)
+  assert.equal(isSupplierReceipt({ ...RECEIPT, to: "concrete" }, loc), false);
+  assert.equal(isSupplierReceipt({ ...RECEIPT, to: "hub1" }, loc), true);
+  assert.equal(isPlainReceiveAtBranch({ ...RECEIPT, to: "concrete" }, loc), true);
+  assert.equal(isPlainReceiveAtBranch({ ...RECEIPT, to: "hub1" }, loc), true);
+  assert.equal(isPlainReceiveAtBranch(RECEIPT, loc), false, "central");
+  assert.equal(isPlainReceiveAtBranch({ ...RECEIPT, to: "concrete", reason: "stock-in from x" }, loc), false);
+  assert.equal(isPlainReceiveAtBranch({ ...RECEIPT, to: "concrete", from: "hub1" }, loc), false);
+  assert.equal(isPlainReceiveAtBranch({ ...RECEIPT, to: "concrete", reason: "display_registration" }, loc), false);
 });
 
 test("a receipt booked BEFORE the special was set does not end it", async () => {

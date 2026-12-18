@@ -14,7 +14,9 @@
 //
 // A CUT is a single_edit or bulk_change that lowers a field by at least 10%,
 // on a product that is more than 3 days old at the time (a fresh product
-// repriced = fixing a typo) — the same test S32 used on 8 Dec. A further cut
+// repriced = fixing a typo) — the same test S32 used on 8 Dec — and by no more
+// than MAX_CUT (S112: more than 75% off, e.g. R6009 -> R600, is a typo fix too;
+// a further cut that lands below 25% of the tracked original ends tracking). A further cut
 // of a field already on special keeps the first original. ANY other change to
 // a tracked field (a raise, a restore, a Specials-card batch, a small change)
 // stops tracking that field: the price was set on purpose since.
@@ -23,6 +25,7 @@
 const PRICE_FIELDS = ["stockPrice", "retailPrice"];
 const CUT_ACTIONS = new Set(["single_edit", "bulk_change"]);
 const MIN_CUT = 0.10;
+const MAX_CUT = 0.75; // deeper than this is a typo fix (R6009 -> R600), not a special
 const NEW_PRODUCT_MS = 3 * 24 * 60 * 60 * 1000;
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
@@ -58,7 +61,7 @@ function nextCuts({ pid, cur, line, action, atMs, batchId }) {
     if (c && Number.isFinite(atMs) && Number.isFinite(lastAt) && atMs <= lastAt) {
       // same test as a first cut (CodeRabbit #1196): a fresh-product fix or a small change never extends it
       if (CUT_ACTIONS.has(action) && from !== null && to !== null && to < from && to === num(c.original)
-          && atMs < Number(c.setAtMs) && !fresh && to <= from * (1 - MIN_CUT)) {
+          && atMs < Number(c.setAtMs) && !fresh && to <= from * (1 - MIN_CUT) && to >= from * (1 - MAX_CUT)) {
         next[f] = { ...c, original: from, setAtMs: atMs };
         changed = true;
       }
@@ -66,12 +69,13 @@ function nextCuts({ pid, cur, line, action, atMs, batchId }) {
     }
     if (CUT_ACTIONS.has(action) && from !== null && to !== null && to < from) {
       if (c && num(c.special) === from) {
+        if (to < num(c.original) * (1 - MAX_CUT)) { delete next[f]; changed = true; continue; } // typo-deep: not a special
         // a further cut of a price already on special: same original, same start
         next[f] = { original: num(c.original), special: to, setAtMs: c.setAtMs ?? atMs, lastAtMs: atMs, batchId };
         changed = true;
         continue;
       }
-      if (!fresh && to <= from * (1 - MIN_CUT)) {
+      if (!fresh && to <= from * (1 - MIN_CUT) && to >= from * (1 - MAX_CUT)) {
         next[f] = { original: from, special: to, setAtMs: atMs, lastAtMs: atMs, batchId };
         changed = true;
         continue;
@@ -109,4 +113,4 @@ function planCutRevert({ cuts, live, receiptMs }) {
   return { from, to, fields, setAtMs };
 }
 
-module.exports = { PRICE_FIELDS, CUT_ACTIONS, MIN_CUT, NEW_PRODUCT_MS, createdMsOf, nextCuts, planCutRevert };
+module.exports = { PRICE_FIELDS, CUT_ACTIONS, MIN_CUT, MAX_CUT, NEW_PRODUCT_MS, createdMsOf, nextCuts, planCutRevert };
