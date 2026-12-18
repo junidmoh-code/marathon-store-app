@@ -10262,7 +10262,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                               // A sneaker ✕ tap raises the why-note (snk flag)
                               // instead of dying silently — reserved stock
                               // otherwise reads as "size doesn't exist".
-                              if (out && snkOut && dInfo && onAgedDisplay?.(qv, sz, () => setQvNa({ size: sz, left: 0, snk: true }))) { setQvNa(null); return; }
+                              if (out && snkOut && dInfo && onAgedDisplay?.(qv, sz, () => { setQv((cur) => cur || qv); setQvNa({ size: sz, left: 0, snk: true }); })) { setQvNa(null); return; }
                               if (out) {
                                 const snk = !(clothingOrder || deadForOrder(qv));
                                 setQvNa(snk ? { size: sz, left: 0, snk: true } : { size: sz, left: 0 });

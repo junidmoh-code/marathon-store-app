@@ -70,7 +70,7 @@ describe("S95 wiring pins", () => {
   });
   it("all three surfaces send an out marked size to the pop-up before the note", () => {
     expect(APP).toMatch(/out && snkOut && dispInfo && askAgedDisplay\(selected, s, \(\) => setNaNote\(\{ size: s, left: 0, snk: true \}\)\)/);
-    expect(APP).toMatch(/out && snkOut && dInfo && onAgedDisplay\?\.\(qv, sz, \(\) => setQvNa\(\{ size: sz, left: 0, snk: true \}\)\)/);
+    expect(APP).toContain(\"out && snkOut && dInfo && onAgedDisplay?.(qv, sz, () => { setQv((cur) => cur || qv); setQvNa({ size: sz, left: 0, snk: true }); })\");   // Escape may have closed the quick view: put it back
     expect(APP).toMatch(/snkTappable && dInfo && onAgedDisplay\?\.\(p, sz, \(\) => \{ openQv\(p\); setQvNa\(\{ size: sz, left: 0, snk: true \}\); \}\)/);
   });
   it("the out-size branch opens the last-pair pop-up and the button is the partner line, never a plain size line", () => {
