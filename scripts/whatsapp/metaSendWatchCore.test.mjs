@@ -174,11 +174,11 @@ test("staff-silent business-hours gate: every day 08:00-17:30 JHB", () => {
 });
 
 test("staff-devices-<hub>: newest send with 0 delivered or <=1 token", () => {
-  assert.deepEqual(sk({ entries: [sent(MIN, { tokens: 1, delivered: 1 })] }), ["staff-devices-hub1"]);
+  assert.deepEqual(sk({ entries: [sent(MIN, { tokens: 1, delivered: 1 })] }), []); // one device is legitimate
   assert.deepEqual(sk({ entries: [sent(MIN, { delivered: 0 })] }), ["staff-devices-hub1"]);
   assert.deepEqual(sk({ entries: [sent(MIN, { hub: "hub2", tokens: 0, delivered: 0 }), sent(MIN, { tokens: 4, delivered: 4 })] }), ["staff-devices-hub2"]);
   // only the NEWEST send per hub counts
-  assert.deepEqual(sk({ entries: [sent(9 * MIN, { tokens: 1 }), sent(MIN)] }), []);
+  assert.deepEqual(sk({ entries: [sent(9 * MIN, { tokens: 0, delivered: 0 }), sent(MIN)] }), []);
 });
 
 test("staff-tokenfail: more than 5 unpruned token-fails in 10 min; pruned ones do not count", () => {

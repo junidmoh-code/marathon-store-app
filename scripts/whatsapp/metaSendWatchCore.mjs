@@ -83,7 +83,7 @@ export function judgeStaff({ entries, nowMs, ordersPlaced20m } = {}) {
   const newest = {};
   for (const e of sent) if (e.hub && (!newest[e.hub] || e.timestampMs > newest[e.hub].timestampMs)) newest[e.hub] = e;
   for (const [hub, e] of Object.entries(newest)) {
-    if (Number(e.delivered) === 0 || Number(e.tokens) <= 1) {
+    if (Number(e.delivered) === 0 || Number(e.tokens) === 0) { // a hub with one device is legitimate; none is not
       causes.push({ key: `staff-devices-${hub}`, line: `Staff push for ${hub}: last send reached ${e.delivered ?? "?"} of ${e.tokens ?? "?"} device(s); few or no staff devices registered` });
     }
   }

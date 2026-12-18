@@ -888,7 +888,8 @@ async function deliver({ db, messaging, hub, count, captured, closedAt, registry
     failures.push({
       uid: row.uid, tokenId: row.tokenId, device: row.device || null,
       code: code || null,
-      message: String((r && r.error && r.error.message) || "").slice(0, 120),
+      // A long token-like run is redacted, in case a provider message ever echoes the token.
+      message: String((r && r.error && r.error.message) || "").replace(/[A-Za-z0-9_:-]{40,}/g, "[redacted]").slice(0, 120),
       pruned: isDead,
     });
   });

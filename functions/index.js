@@ -4376,7 +4376,7 @@ exports.orderPlacedPush = onValueWritten(
     // Visibility only (S114): which token failed and why, and why nothing was sent.
     for (const f of res.failures || []) {
       console.warn(`orderPlacedPush token-fail: ${JSON.stringify({
-        hub: res.hub, uid: String(f.uid || "").slice(0, 6), tokenId: String(f.tokenId || "").slice(0, 8),
+        hub: res.hub, uid: String(f.uid || "").slice(0, 6), tokenId: String(f.tokenId || "").startsWith("t_") ? "t_" : String(f.tokenId || "").slice(0, 8), // a t_ id is built from the token itself
         device: f.device, code: f.code, message: f.message, pruned: f.pruned,
       })}`);
     }
