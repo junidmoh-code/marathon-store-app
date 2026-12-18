@@ -108,7 +108,8 @@ export async function findSubmitShortfall({ lines, readCell, isOnline = null, pr
       if (have >= d.want) return null;
       // Reserved: without the holds this cell would have covered more.
       const reserved = availableUnits(typeof qty === "number" ? qty : 0, promised) > have;
-      return { reason: "short", ...d, have, reserved };
+      const holders = reserved && Array.isArray(h?.holders) ? h.holders : [];
+      return { reason: "short", ...d, have, reserved, ...(holders.length ? { holders } : {}) };
     } catch (error) {
       return { reason: "unreadable", ...d, error: String(error?.message || error) };
     }
@@ -128,6 +129,8 @@ export function submitShortfallMessage(refusal, hubLabel = (h) => h, formatSize 
     return `Couldn't confirm stock for ${what} at ${where} — check the connection and try again. Nothing was placed.`;
   }
   if (refusal.have <= 0 && refusal.reserved) {
+    const who = reservedHoldersPhrase(refusal.holders);
+    if (who) return `${what} at ${where} is reserved for ${who} — remove it from the cart to place the rest. Nothing was placed.`;
     return `${what} at ${where} is reserved for another customer order — remove it from the cart to place the rest. Nothing was placed.`;
   }
   if (refusal.have <= 0) {
@@ -150,6 +153,8 @@ function withTimeout(promise, ms) {
 // written by functions/customerOrderHolds). Each row names the units it holds
 // per location in `locs`. A store row whose order is already "ready" is also
 // counted by the ready-order promises, so it is returned apart (readyHeld).
+// `holders` (S115) names who holds them: [{ ref, channel, sinceMs, qty }] for
+// every row with units at `loc`, so a refusal / size note can say which order.
 export function reservedUnitsAt(webCell, storeCell, loc) {
   const at = (row) => {
     // A released row (fulfilled in Shopify, not yet packed) is still on the shelf for its order.
@@ -158,10 +163,52 @@ export function reservedUnitsAt(webCell, storeCell, loc) {
     return Number.isFinite(q) && q > 0 ? q : 0;
   };
   let held = 0, readyHeld = 0;
-  for (const row of Object.values(webCell || {})) held += at(row);
-  for (const row of Object.values(storeCell || {})) {
-    if (row && row.status === "ready") readyHeld += at(row);
-    else held += at(row);
+  const holders = [];
+  for (const [key, row] of Object.entries(webCell || {})) {
+    const q = at(row);
+    if (!q) continue;
+    held += q;
+    const channel = String(key).startsWith("exchange-") ? "exchange"
+      : String(key).startsWith("whatsapp-") ? "WhatsApp order" : "website";
+    holders.push({ ref: String(row.ref || ""), channel, sinceMs: Number(row.at) || 0, qty: q });
   }
-  return { held, readyHeld };
+  for (const row of Object.values(storeCell || {})) {
+    const q = at(row);
+    if (!q) continue;
+    if (row.status === "ready") readyHeld += q;
+    else held += q;
+    holders.push({ ref: String(row.ref || ""), channel: "shop order", sinceMs: Date.parse(row.createdAt) || Number(row.at) || 0, qty: q });
+  }
+  return { held, readyHeld, holders };
+}
+
+// "18 Dec 07:31" in Johannesburg time (24h, en-GB). "" for no usable time.
+export function formatHolderSince(ms) {
+  const n = Number(ms);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Johannesburg", day: "numeric", month: "short",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(n));
+  const g = (t) => parts.find((x) => x.type === t)?.value || "";
+  return `${g("day")} ${g("month")} ${g("hour")}:${g("minute")}`;
+}
+
+// "website order #3678 since 18 Dec 07:31", or for several (max 3 listed):
+// "website order #3678 (since …) and shop order #326 (since …)". "" when no holders known.
+export function reservedHoldersPhrase(holders, max = 3) {
+  const list = (Array.isArray(holders) ? holders : []).filter((h) => h && (h.ref || h.channel)).slice(0, max);
+  if (!list.length) return "";
+  const name = (h) => {
+    const base = h.channel === "website" || h.channel === "shop order" || h.channel === "WhatsApp order"
+      ? (h.channel === "website" ? "website order" : h.channel) : (h.channel || "order");
+    return h.ref ? `${base} ${h.ref}` : base;
+  };
+  const since = (h) => formatHolderSince(h.sinceMs);
+  if (list.length === 1) {
+    const t = since(list[0]);
+    return t ? `${name(list[0])} since ${t}` : name(list[0]);
+  }
+  const parts = list.map((h) => { const t = since(h); return t ? `${name(h)} (since ${t})` : name(h); });
+  return parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1];
 }

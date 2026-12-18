@@ -10,6 +10,7 @@
 // layouts call with AssistantView's props.
 
 import { useEffect, useMemo, useState } from "react";
+import { reservedSizeNote } from "../stock/reservedSizes";
 import { orderSizeOut } from "../../utils/deactivation";
 import { orderSizesForDisplay } from "../../utils/sizeDisplayOrder";
 import { formatSize } from "../../utils/sizeLabel";
@@ -102,6 +103,8 @@ export function sneakerBlockNoteText(size, w) {
     ? `Size ${sz} isn't at Hub 1 or Hub 2 right now — it can't be ordered.`
     : `Size ${sz} isn't available at ${hub} right now — it can't be ordered.`;
   if (w.available <= 0) {
+    // S115: every unit here is held by a website / shop order — name it.
+    if (w.reservedHolders?.length) return reservedSizeNote(sz, hub, w.reservedHolders);
     if (w.pullOnly)
       return `Size ${sz} at ${hub} is claimed by a pending display-pair request — it can't be ordered.`;
     return w.booked === 1
