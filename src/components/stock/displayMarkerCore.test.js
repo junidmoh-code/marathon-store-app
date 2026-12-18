@@ -31,11 +31,14 @@ describe("S70 marker sources", () => {
     const sent = { division_2: { p9: { productId: "p9", size: "6", sizeKey: "6", at: "2026-12-12T10:30:25.989Z" } } };
     const stores = ["marathon-pe", "trophy"];
     expect(divisionSentUnits(sent, { division: 2, slots: {}, divisionStores: stores, nowMs: NOW })["p9::6"].units).toBe(1);
-    const registered = { trophy: { p9: slot("6", "hub2") } };
+    const registered = { trophy: { p9: slot("6", "hub2", "2026-12-12T10:31:00.000Z") } };
     expect(divisionSentUnits(sent, { division: 2, slots: registered, divisionStores: stores, nowMs: NOW })).toEqual({});
-    // S107: a wall holding the product at ANOTHER size is the division's one display, so it cancels the sent pair
-    const otherSize = { trophy: { p9: slot("5", "hub2") } };
+    // S107: a wall registered at or after the send, at ANOTHER size, is the division's one display: it cancels the sent pair
+    const otherSize = { trophy: { p9: slot("5", "hub2", "2026-12-12T10:31:00.000Z") } };
     expect(divisionSentUnits(sent, { division: 2, slots: otherSize, divisionStores: stores, nowMs: NOW })).toEqual({});
+    // ...but an OLDER wall does not hide a newer send whose slot write never landed
+    const olderWall = { trophy: { p9: slot("5", "hub2", "2026-12-12T07:35:52.112Z") } };
+    expect(divisionSentUnits(sent, { division: 2, slots: olderWall, divisionStores: stores, nowMs: NOW })["p9::6"].units).toBe(1);
     // another division's entry is not this side's
     expect(divisionSentUnits(sent, { division: 1, slots: {}, divisionStores: ["concrete"], nowMs: NOW })).toEqual({});
   });

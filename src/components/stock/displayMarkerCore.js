@@ -112,8 +112,8 @@ export function oneDisplayPerDivision(slots, sectionOfStore) {
  * Sent division displays nobody has registered yet. S107: sends are registered
  * as slots (S94) and a division has ONE display per product, so the entry stops
  * counting the moment ANY shop of its division holds a live slot for that
- * product, at ANY size: that slot is the division's current display and the
- * sent pair is no longer it. Also stops after DISPLAY_SENT_MAX_AGE_MS.
+ * product, at ANY size, registered at or after the send: that slot is the
+ * division's current display. An older slot does not hide a newer send. Also stops after DISPLAY_SENT_MAX_AGE_MS.
  */
 export function divisionSentUnits(sentNode, { division, slots, divisionStores, nowMs }) {
   const out = Object.create(null);
@@ -123,7 +123,10 @@ export function divisionSentUnits(sentNode, { division, slots, divisionStores, n
     if (!e || typeof e.sizeKey !== "string" || !e.sizeKey || e.sizeKey === "_") continue;
     const t = Date.parse(e.at);
     if (!Number.isFinite(t) || (Number.isFinite(nowMs) && nowMs - t > DISPLAY_SENT_MAX_AGE_MS)) continue;
-    if ((divisionStores || []).some((s) => slotIsLive(slots?.[s]?.[pid]))) continue;
+    // A live slot at least as new as the send is the division's current display (S94 registers
+    // every send as a slot). An OLDER slot does not hide a newer send whose slot write never landed.
+    if ((divisionStores || []).some((s) => { const sl = slots?.[s]?.[pid];
+      return slotIsLive(sl) && typeof sl.at === "string" && typeof e.at === "string" && sl.at >= e.at; })) continue;
     bump(out, keyOf(pid, e.sizeKey), null);
   }
   return out;
