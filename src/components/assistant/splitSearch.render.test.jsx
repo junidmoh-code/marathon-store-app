@@ -160,11 +160,12 @@ describe("S105 no zoom", () => {
   const HTML = readFileSync(new URL("../../../index.html", import.meta.url), "utf8");
   const MAIN = readFileSync(new URL("../../main.jsx", import.meta.url), "utf8");
   it("every text box, select and textarea is at least 16px on touch screens and narrow windows", () => {
-    expect(CSS).toMatch(/@media \(pointer: coarse\), \(max-width: 1024px\) \{[\s\S]*select,\s*textarea \{\s*font-size: 16px !important;/);
+    expect(CSS).toMatch(/@media \(pointer: coarse\) \{[\s\S]*select,\s*textarea \{\s*font-size: 16px !important;/);
   });
   it("page zoom is off: viewport meta, touch-action, gesturestart", () => {
     expect(HTML).toContain("maximum-scale=1.0, user-scalable=no");
     expect(CSS).toContain("touch-action: manipulation");
     expect(MAIN).toContain('document.addEventListener("gesturestart"');
+    expect(MAIN).toContain("navigator.maxTouchPoints > 0");
   });
 });

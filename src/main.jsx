@@ -2,9 +2,6 @@ import { isFirebaseArgumentError } from "./utils/withoutUndefined";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./appShell.css";
-
-// S105: iOS Safari pinch-zoom starts with a gesturestart event; the viewport meta alone is ignored there.
-document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
 import App from "./App.jsx";
 import { startUpdateChecker } from "./update/updateChecker.js";
 import { applyPushDeepLink } from "./push/deepLink.js";
@@ -13,6 +10,13 @@ import { MirrorGate } from "./offline/MirrorGate.jsx";
 import DeviceQuarantine from "./device/DeviceQuarantine.jsx";
 import { auth, storage } from "./firebase.js";
 import { consumeAssignHash } from "./components/cardrecon/portalAssign.js";
+
+// S105: iOS Safari pinch-zoom starts with a gesturestart event; the viewport meta alone is ignored
+// there. Touch devices only (an iPad in desktop mode reports touch points too), so a Mac trackpad
+// pinch is left alone.
+if (typeof navigator !== "undefined" && (navigator.maxTouchPoints > 0 || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches))) {
+  document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+}
 
 // Last-resort crash surface: show ANY uncaught error / promise rejection as a
 // fixed banner on screen, so a failure can never be a silent black screen with
