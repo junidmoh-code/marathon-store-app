@@ -9,7 +9,7 @@ import { httpsCallable } from "firebase/functions";
 import { database, storage, auth, googleProvider, functions, functionsUS } from "./firebase";
 import FindBox, { UploadBox, hasBoxTools, boxKindOf } from "./components/shared/FindBox";
 import Fuse from "fuse.js";
-import { labelNumberFirst, numberRank, productMatchesQuery } from "./utils/productSearch";
+import { labelNumberFirst, numberRank } from "./utils/productSearch";
 import { adminListFilter, missingPricesFilter, reviewCategoriesFilter, reviewPhotosPick } from "./components/admin/adminSearch";
 import { isDeactivated, orderSizeOut, browsableProducts, REACTIVATED_EVENT } from "./utils/deactivation";
 import { ProductActionsButton, DeactivatedChip } from "./components/stock/ProductActions.jsx";
