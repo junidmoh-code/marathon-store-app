@@ -325,6 +325,53 @@ async function reraiseWiped(db, orderId, before, after, { nowMs = Date.now(), re
       reraisedFrom: orderId, reraisedFromCreatedAt: before.createdAt } });
 }
 
+/**
+ * HUBS WHERE A SOLD (OR OVERWRITTEN SHOP) DISPLAY ASKS FOR ITS REPLACEMENT (S111, owner's order).
+ * Hub 3 / the Concrete division only. Hub 1 and Hub 2 behave exactly as before.
+ * EXTENDING THIS LIST IS JUNID'S DECISION, not a code-review nicety.
+ */
+const REPLACE_ON_SOLD_HUBS = ["hub3"];
+
+/** Units at a hub for one product, summed over its size cells (a cell is a number or {qty}). */
+async function hubUnits(db, hub, pid) {
+  const cells = (await val(db, `stock/${hub}/${pid}`)) || {};
+  return Object.values(cells).reduce((n, c) => n + Math.max(0, Number(c && typeof c === "object" ? c.qty : c) || 0), 0);
+}
+
+/**
+ * A SHOP-NAMED OPEN DISPLAY REQUEST WIPED BY A REUSED ORDER NUMBER (S111). The twin of
+ * wipedDivisionRequest for a request that names a shop (e.g. a customer's display-partner
+ * order for Concrete): it was overwritten and nothing asked again. Same test, but WITH a shop.
+ */
+function wipedShopRequest(before, after) {
+  return !!before && !!after && S.isOpenDisplayRequest(before)
+    && !!S.requestStoreFor(before)
+    && !!before.productId && SAFE.test(before.productId)
+    && !!before.createdAt && !!after.createdAt && after.createdAt !== before.createdAt;
+}
+
+/** Raises a DIVISION request (no customer data copied) for a wiped shop request. Hub 3 only. */
+async function reraiseWipedShop(db, orderId, before, after, { nowMs = Date.now(), registry = null } = {}) {
+  if (!wipedShopRequest(before, after)) return { skip: "not_wiped" };
+  const shop = S.requestStoreFor(before);
+  const hub = before.displayRefillHub || before.hub || before.placedAtHub;
+  if (!hub || !REPLACE_ON_SOLD_HUBS.includes(hub)) return { skip: "hub_not_in_scope" };   // before any read
+  const reg = registry || await loadNetwork(db);
+  if (!S.gatedSneakerHubs(reg).includes(hub)) return { skip: "hub_not_in_scope" };
+  const division = sectionOf(reg, hub);
+  if (division === null || division === undefined) return { skip: "hub_has_no_division" };
+  if (!divisionShops(reg, division).includes(shop)) return { skip: "shop_not_in_division" };
+  const pid = before.productId;
+  const product = await val(db, `products/${pid}`);
+  if (!product || !S.productIsFootwear(product)) return { skip: "not_sneakers" };
+  if (product.deactivated) return { skip: "deactivated" };
+  if (!(await hubUnits(db, hub, pid) > 0)) return { skip: "nothing_at_hub" };
+  return raiseForDivision(db, { reg, hub, division, pid, product, movementId: null, nowMs,
+    logKey: `${AUTO_LOG_ROOT}/wipedshop_${orderId}_${Date.parse(before.createdAt)}_${divisionKey(division)}`,
+    log: { reraisedFrom: orderId, reraisedFromCreatedAt: before.createdAt, wipedShop: shop },
+    patch: { raisedVia: "wiped_shop_request", reraisedFrom: orderId, reraisedFromCreatedAt: before.createdAt } });
+}
+
 /** Keep /display_requests_open in step with /orders: one keyed write per change. */
 function openIndexUpdates(orderId, before, after) {
   const at = (o) => S.requestStoreFor(o) || (o.displayDivision !== null && o.displayDivision !== undefined ? divisionKey(o.displayDivision) : null);
@@ -414,8 +461,11 @@ const displayOpenIndex = onValueWritten(
     if (wipedDivisionRequest(b, a)) {
       const r = retryIfPending(await reraiseWiped(admin.database(), id, b, a));   // a throw is retried by the trigger
       console.log(`displayOpenIndex: #${id} ${b.productId} was overwritten by a new order: ${r.raised ? `asked again as #${r.orderId}` : `not asked again, ${r.skip}`}`);
+    } else if (wipedShopRequest(b, a)) {
+      const r = retryIfPending(await reraiseWipedShop(admin.database(), id, b, a));
+      console.log(`displayOpenIndex: #${id} ${b.productId} (shop request for ${S.requestStoreFor(b)}) was overwritten by a new order: ${r.raised ? `asked again as #${r.orderId}` : `not asked again, ${r.skip}`}`);
     }
   }
 );
 
-module.exports = { requestOpen, divisionKey, divisionShops, divisionOrder, DIVISION_REQUEST_LABEL, displayRequestOnArrival, displayOpenIndex, handleArrival, raiseForDivision, reraiseWiped, retryIfPending, wipedDivisionRequest, syncOpenIndex, arrivalHub, originOf, crossesSides, openIndexUpdates, saDayKey, OPEN_INDEX_ROOT, AUTO_LOG_ROOT };
+module.exports = { requestOpen, divisionKey, divisionShops, divisionOrder, DIVISION_REQUEST_LABEL, displayRequestOnArrival, displayOpenIndex, handleArrival, raiseForDivision, reraiseWiped, reraiseWipedShop, wipedShopRequest, hubUnits, REPLACE_ON_SOLD_HUBS, retryIfPending, wipedDivisionRequest, syncOpenIndex, arrivalHub, originOf, crossesSides, openIndexUpdates, saDayKey, OPEN_INDEX_ROOT, AUTO_LOG_ROOT };
