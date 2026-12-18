@@ -66,8 +66,24 @@ function registeredMarker() {
   try { return localStorage.getItem(REGISTERED_KEY); } catch { return null; }
 }
 function setRegisteredMarker(uid) {
+  if (!uid) writeLastToken(null);
   try { if (uid) localStorage.setItem(REGISTERED_KEY, uid); else localStorage.removeItem(REGISTERED_KEY); }
   catch { /* private mode: revoke simply stops being able to skip its writes */ }
+}
+
+// The last token this browser wrote, as JSON {uid, tokenId, token}. The server
+// deletes a row whose token FCM reports as not-registered, but getToken() keeps
+// returning that same dead token from IndexedDB, so it would be re-written and
+// re-pruned forever. If the row is gone and this record says we wrote exactly
+// that token, the server pruned it as dead and we must mint a fresh one.
+const LAST_TOKEN_KEY = "marathon.push.lastToken";
+
+function readLastToken() {
+  try { return JSON.parse(localStorage.getItem(LAST_TOKEN_KEY) || "null"); } catch { return null; }
+}
+function writeLastToken(v) {
+  try { if (v) localStorage.setItem(LAST_TOKEN_KEY, JSON.stringify(v)); else localStorage.removeItem(LAST_TOKEN_KEY); }
+  catch { /* private mode: rotation simply cannot be detected */ }
 }
 
 // Every non-registering outcome is a NAMED state rather than a bare false, so
@@ -205,16 +221,14 @@ export async function ensurePushRegistration({ uid, wanted, buckets = [], prompt
   }
 
   try {
-    const [{ getMessaging, getToken, isSupported }, swReg] = await Promise.all([
+    const [{ getMessaging, getToken, deleteToken, isSupported }, swReg] = await Promise.all([
       import("firebase/messaging"),
       registerMessagingWorker(),
     ]);
     if (!(await isSupported())) return { state: PUSH_STATE.UNSUPPORTED };
 
-    const token = await getToken(getMessaging(), {
-      vapidKey: VAPID_PUBLIC_KEY,
-      serviceWorkerRegistration: swReg,
-    });
+    const tokenOptions = { vapidKey: VAPID_PUBLIC_KEY, serviceWorkerRegistration: swReg };
+    let token = await getToken(getMessaging(), tokenOptions);
     if (!token) return { state: PUSH_STATE.ERROR, reason: "no_token" };
 
     const deviceId = getDeviceId();
@@ -222,6 +236,26 @@ export async function ensurePushRegistration({ uid, wanted, buckets = [], prompt
     // is not a legal RTDB path. Fall back to a hash of the token itself: stable
     // for as long as the token is, which is exactly the row's lifetime anyway.
     const tokenId = deviceId || `t_${token.slice(-24).replace(/[^A-Za-z0-9_-]/g, "")}`;
+
+    // Did the server prune THIS exact token as dead? The row is gone, yet we
+    // wrote this very token last time. Re-writing it would just be pruned again.
+    // A failed read never blocks registration.
+    try {
+      const snap = await get(ref(database, pushTokenPath(uid, tokenId)));
+      if (!snap.exists()) {
+        const last = readLastToken();
+        if (last && last.uid === uid && last.tokenId === tokenId && last.token === token) {
+          try { await deleteToken(getMessaging()); }
+          catch (err) { console.warn("[push] could not delete the pruned token:", err); }
+          token = await getToken(getMessaging(), tokenOptions);
+          if (!token) return { state: PUSH_STATE.ERROR, reason: "no_token" };
+          console.warn("[push] token was pruned by the server as dead; minted a fresh one");
+        }
+      }
+    } catch (err) {
+      console.warn("[push] could not check for a pruned token (continuing):", err);
+    }
+
     const nowMs = serverNowMs();
     const label = describeDevice({ deviceId: tokenId, standalone: isStandalone() });
 
@@ -236,6 +270,7 @@ export async function ensurePushRegistration({ uid, wanted, buckets = [], prompt
       lastSeenAt: nowMs,
     }));
 
+    writeLastToken({ uid, tokenId, token });
     await update(ref(database), audienceUpdates(uid, buckets, nowMs));
     setRegisteredMarker(uid);
     return { state: PUSH_STATE.ON, token };
