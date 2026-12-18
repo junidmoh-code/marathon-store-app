@@ -5,6 +5,7 @@
 import { useEffect } from "react";
 import { MIRROR_LEGS } from "./nodes";
 import { isLegServing } from "./serving";
+import { wireResumeReconnect } from "./resumeReconnect";
 import { useResumeMarkerState, autoRetryUpdate, AUTO_RETRY_EVERY_MS } from "./resumeFreshness";
 
 export { AUTO_RETRY_EVERY_MS, _resetAutoRetryForTests } from "./resumeFreshness";
@@ -25,6 +26,8 @@ export function ResumeUpdatingMarker() {
   // for a catch-up at once instead of waiting for the next scheduled pass,
   // and keeps the attempt window — all of it silent now.
   const state = useResumeMarkerState(anyLegServing);
+  // Once: reopen a half-open socket when the page comes back (resumeReconnect.js).
+  useEffect(() => wireResumeReconnect(), []);
   useEffect(() => {
     autoRetryIfFailed(state);
     if (state !== "failed") return undefined;

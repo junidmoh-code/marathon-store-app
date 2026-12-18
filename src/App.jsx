@@ -43,6 +43,7 @@ import { ResumeUpdatingMarker } from "./offline/ResumeUpdatingMarker.jsx";
 import { EmptyListText } from "./offline/EmptyListText.jsx";
 import { useOrdersGap } from "./offline/useOrdersGap.js";
 import { applyOrdersGap } from "./offline/ordersGap.js";
+import { useNewestOrdersWindow } from "./offline/newestOrdersWindow.js";
 import { MirroredImg } from "./offline/MirroredImg.jsx";
 import { PrimaryPhoto } from "./components/shared/PrimaryPhoto.jsx";
 import KeepAlivePanes, { usePaneShown } from "./components/shared/KeepAlivePanes.jsx";
@@ -1252,6 +1253,11 @@ function useHubOrders(hub, network) {
   // Same gap reader as useOrders (offline/ordersGap.js, S46): the queue shows
   // an order the moment it is placed, not when the copy has caught up.
   const ordersGap = useOrdersGap(!live && mirrored.settled && authReady, null);
+  // Live newest-orders window over the copy (offline/newestOrdersWindow.js, S118):
+  // a new order shows the moment it is written, whatever the mirror or socket is doing.
+  const windowRows = useNewestOrdersWindow(!live && mirrored.settled && authReady);
+  const [hubRetryTick, setHubRetryTick] = useState(0);
+  const hubRetryTries = useRef(0);
   const field = hub ? hubOrderField(network, hub) : null;
   const shape = useCallback((data) => Object.assign(
     Object.values(data || {}).filter((o) => o?.status !== "cancelled")
@@ -1263,20 +1269,26 @@ function useHubOrders(hub, network) {
 
   useEffect(() => {
     if (live || !mirrored.settled || !hub) return;
-    setOrders(shape(applyOrdersGap(mirrored.value, ordersGap)));
-  }, [live, mirrored.settled, mirrored.value, ordersGap, hub, shape]);
+    setOrders(shape(applyOrdersGap(applyOrdersGap(mirrored.value, ordersGap), windowRows)));
+  }, [live, mirrored.settled, mirrored.value, ordersGap, windowRows, hub, shape]);
 
   useEffect(() => {
     if (!authReady || !live || !field) return undefined;
     const readRef = query(ref(database, "orders"), orderByChild(field), equalTo(hub));
+    let retryTimer = null;
     const unsub = subscribeLiveQuery(childQueryKey("orders", field, hub), () => readRef,
-      (snap) => setOrders(shape(snap.val())),
+      (snap) => { hubRetryTries.current = 0; setOrders(shape(snap.val())); },
       (err) => {
         console.warn(`Firebase read error on /orders (${field}=${hub}):`, err);
         setOrders((prev) => (prev.scope === hub ? Object.assign(prev.slice(), { settled: prev.settled === true, error: true, scope: hub }) : Object.assign([], { settled: false, error: true, scope: hub })));
+        // A cancelled listener is never re-opened by the SDK: open it again on
+        // the backoff, the rows above stay on screen meanwhile.
+        const delay = listenerRetryDelay(hubRetryTries.current);
+        hubRetryTries.current += 1;
+        retryTimer = setTimeout(() => setHubRetryTick((n) => n + 1), delay);
       });
-    return () => unsub();
-  }, [authReady, live, field, hub, shape]);
+    return () => { if (retryTimer) clearTimeout(retryTimer); unsub(); };
+  }, [authReady, live, field, hub, shape, hubRetryTick]);
 
   const pending = useMemo(() => Object.assign([], { settled: false, scope: hub }), [hub]);
   return orders.scope === hub ? orders : pending;
