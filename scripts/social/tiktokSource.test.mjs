@@ -111,3 +111,10 @@ describe("order, price and the run of 3 on the generated library", () => {
     expect(r.held.map((h) => [h.key, h.kind])).toEqual([["vid-wrong", "drawn"], ["vid-soldout", "stock"], ["vid-gallery", "gallery"]]);
   });
 });
+
+describe("frameOf (video frame for the price read)", () => {
+  it("a missing frame at one seek position is not 'ffmpeg missing': it tries the next position, and a clip that will not decode gives null", async () => {
+    const { frameOf } = await import("./tiktokOcr.mjs");
+    expect(frameOf(Buffer.from("not a video"))).toBeNull(); // ffmpeg runs, fails to decode: null, never a CheckUnavailable
+  });
+});

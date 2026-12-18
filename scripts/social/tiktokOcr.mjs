@@ -22,7 +22,9 @@ export function frameOf(video) {
   try {
     writeFileSync(join(dir, "in.mp4"), video);
     for (const at of ["1.5", "0.5", "0"]) { // a clip shorter than 1.5 s still gives a frame
-      try { execFileSync(FFMPEG, ["-v", "error", "-y", "-ss", at, "-i", join(dir, "in.mp4"), "-frames:v", "1", join(dir, "f.png")], { timeout: 60000, stdio: "ignore" }); return readFileSync(join(dir, "f.png")); } catch (e) { if (e?.code === "ENOENT") throw new CheckUnavailable("video frame reader missing (ffmpeg)"); }
+      try { execFileSync(FFMPEG, ["-v", "error", "-y", "-ss", at, "-i", join(dir, "in.mp4"), "-frames:v", "1", join(dir, "f.png")], { timeout: 60000, stdio: "ignore" }); }
+      catch (e) { if (e?.code === "ENOENT" || e?.code === "EACCES") throw new CheckUnavailable(`video frame reader missing (${e.code})`); continue; } // only a missing ffmpeg stops the check; a clip that will not decode just tries the next position
+      try { return readFileSync(join(dir, "f.png")); } catch { /* ffmpeg wrote no frame at this position: try the next one */ }
     }
     return null;
   } finally { rmSync(dir, { recursive: true, force: true }); }
