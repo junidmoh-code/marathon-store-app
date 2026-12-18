@@ -735,7 +735,6 @@ async function brainView(db) {
 //          "posting" (the press run has albums still to go) · "paused" (posting is paused with a run or press left)
 //   sent / total: photos of the press run posted / in it (albums closed by a newer press not counted)
 const sastDay = (ms) => new Date(Number(ms) + 2 * 3600_000).toISOString().slice(0, 10);
-const sastHour = (ms) => new Date(Number(ms) + 2 * 3600_000).getUTCHours();
 async function brainRun(db, nowMs = Date.now()) {
   const C = `${core.ROOT}/brain/control`;
   const [paused, pausedFor, postNow, used, slotId] = await Promise.all(["paused", "pausedFor", "postNow", "postNowUsed", "postNowSlot"].map((k) => val(db, `${C}/${k}`)));
@@ -757,8 +756,8 @@ async function brainRun(db, nowMs = Date.now()) {
   const left = !!slot && slot.status !== "done" && albums.some((a) => a.status === "planned");
   const pending = pressAt > usedAt;
   const state = paused === true ? (left || pending ? "paused" : "idle") : pending ? "starting" : left ? "posting" : "idle";
-  const h = sastHour(nowMs);
-  return { state, sent, total: sent + toGo, pausedFor: paused === true ? pausedFor || null : null, pressAt: pressAt || null, ...(h < 8 || h >= 20 ? { waitsTill: "08:00" } : {}) };
+  // No "waitsTill": the queue has no time window (Junid, 3 Dec / 17 Dec), so it never waits for 08:00 (S103).
+  return { state, sent, total: sent + toGo, pausedFor: paused === true ? pausedFor || null : null, pressAt: pressAt || null };
 }
 // SCHEDULING TAB (Junid, 30 Nov 2026): the most photos in one album (one posting window), 5–30. Writes only
 // brain/control/albumSize, the setting the posting brain already reads (marathon-group-poster bin/bf-brain.mjs

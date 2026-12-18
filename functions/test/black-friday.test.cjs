@@ -692,7 +692,7 @@ test("POST / PAUSE (S71): the run is found by the slot id the Mac records, count
     { status: "partly sent", pids: ["a", "b"] }, { status: "short", pids: ["c"] }, { status: "skipped", pids: ["d"] },
     { status: "planned", pids: ["e", "f", "g", "h"], parts: { a: { status: "sent", pids: ["e", "f"] } } } ] });
   const r = await _internals.brainRun(db, Date.parse("2026-12-13T19:00:00Z"));
-  assert.deepEqual([r.state, r.sent, r.total, r.waitsTill], ["posting", 4, 6, "08:00"]);
+  assert.deepEqual([r.state, r.sent, r.total, r.waitsTill], ["posting", 4, 6, undefined]); // S103: never "continues at 08:00"
 });
 
 // ── POSTED IS POSTED, NEWEST FIRST (Junid, 17 Dec 2026) ──────────────────────
