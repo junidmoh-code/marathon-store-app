@@ -10032,7 +10032,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                                     // cannot raise a request — openQv clears
                                     // qvSize, and the note is raised through the
                                     // same qvNa the quick-view's own out-tap uses.
-                                    if (snkTappable && dInfo && onAgedDisplay?.(p, sz)) return;   // S95: out size with the sign
+                                    if (snkTappable && dInfo && onAgedDisplay?.(p, sz, () => { openQv(p); setQvNa({ size: sz, left: 0, snk: true }); })) return;   // S95: out size with the sign
                                     if (snkTappable) { openQv(p); setQvNa({ size: sz, left: 0, snk: true }); return; }
                                     if (out) return;
                                     // quickAdd returns 0 when the cart already
@@ -10262,7 +10262,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                               // A sneaker ✕ tap raises the why-note (snk flag)
                               // instead of dying silently — reserved stock
                               // otherwise reads as "size doesn't exist".
-                              if (out && snkOut && dInfo && onAgedDisplay?.(qv, sz)) { setQvNa(null); return; }
+                              if (out && snkOut && dInfo && onAgedDisplay?.(qv, sz, () => setQvNa({ size: sz, left: 0, snk: true }))) { setQvNa(null); return; }
                               if (out) {
                                 const snk = !(clothingOrder || deadForOrder(qv));
                                 setQvNa(snk ? { size: sz, left: 0, snk: true } : { size: sz, left: 0 });
@@ -11558,7 +11558,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
     return lastPairDisplay({ slots: displaySlotsLive, store: effectiveShop, productId: p.id, size: s, hub, cellQty: booked });
   };
   // true when the prompt opened — the caller then does NOT select/add the size.
-  const askAgedDisplay = (p, s) => {
+  const askAgedDisplay = (p, s, showAlternatives = null) => {
     // ── S95 (Junid, 17 Dec 2026): AN OUT SIZE THAT CARRIES THE SIGN ─────────
     // The display pair is standing in a shop, so "out of stock" is wrong for
     // the customer. Tapping it opens the last-pair pop-up; its button adds the
@@ -11576,6 +11576,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
         product: p, size: s, lastPair: true, outSize: true,
         stores: (sign.stores || []).map((st) => labelFor(st)),
         openRequest: open,
+        // S108-DISPLAYCHOICE (Junid, 18 Dec 2026): the out-size pop-up offers Show alternatives too; the caller supplies its own alternatives action, nothing is written.
+        showAlternatives,
       });
       return true;
     }
@@ -12783,7 +12785,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
           sheet and photo lightbox (rendered later) surface over it. */}
       {/* The tongue-label finder overlay — surfaces over BOTH layouts. */}
       <BtHandoffStatus />
-      <DisplaySellPrompt prompt={displaySellPrompt} onOrder={orderDisplayPair} onClose={() => setDisplaySellPrompt(null)} />
+      <DisplaySellPrompt prompt={displaySellPrompt} onOrder={orderDisplayPair} onClose={() => setDisplaySellPrompt(null)}
+        onShowAlternatives={() => { const pr = displaySellPrompt; setDisplaySellPrompt(null); pr?.showAlternatives?.(); }} />
       {labelFinderOpen && (
         <AssistantLabelFinder products={base}
           onFound={(p) => { setLabelFinderOpen(false); resetSheet(); setSelected(p); }}
@@ -13356,7 +13359,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                       // A sneaker ✕ tap raises the why-note (snk flag) —
                       // reserved stock must not read as "size doesn't exist".
                       if (sizeLoading) return;   // stock still loading: no order on a guess
-                      if (out && snkOut && dispInfo && askAgedDisplay(selected, s)) { setNaNote(null); return; }
+                      if (out && snkOut && dispInfo && askAgedDisplay(selected, s, () => setNaNote({ size: s, left: 0, snk: true }))) { setNaNote(null); return; }
                       if (out) { setNaNote(clothing || deadForOrder(selected) ? { size: s, left: 0 } : { size: s, left: 0, snk: true }); return; }
                       if (!pendingDisplayPartner && askAgedDisplay(selected, s)) { setNaNote(null); return; }
                       setNaNote(null); setPendingSize(s);

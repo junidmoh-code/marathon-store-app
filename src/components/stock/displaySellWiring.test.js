@@ -11,7 +11,7 @@ describe("display pair selling wiring", () => {
   it("every size grid asks the 14-day prompt before selecting or adding", () => {
     expect(APP).toContain("if (!pendingDisplayPartner && askAgedDisplay(selected, s)) { setNaNote(null); return; }");
     expect(APP).toContain("if (!qvDP && onAgedDisplay?.(qv, sz)) { setQvNa(null); return; }");
-    expect(APP).toMatch(/\} else if \(size && askAgedDisplay\(p, size\)\) \{[\s\S]{0,120}?return 0;/);
+    expect(APP).toMatch(/\} else if \(size && !sneakerOut\(p, size\) && askAgedDisplay\(p, size\)\) \{[\s\S]{0,120}?return 0;/);
   });
   it("a ✕ size, clothing and partner mode never prompt; only Marathon's walls", () => {
     expect(APP).toContain("if (!p || !s || !onSection2Hubs || !effectiveShop) return null;");
