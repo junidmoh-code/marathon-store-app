@@ -71,7 +71,9 @@ function ProductRow({ product, onOpen }) {
 function ProductResult({ product, registry, online, onRetry }) {
   const { cellsByLoc, settled, settledIds, errorIds } = useLocatorStock(product.id);
   const view = useMemo(() => locatorView(product, cellsByLoc, registry), [product, cellsByLoc, registry]);
-  const [sel, setSel] = useState(null); // selected size key — pure UI state
+  const [selRaw, setSel] = useState(null); // selected size key — pure UI state
+  // A selected size that sells out while on screen drops out of the strip: forget it then.
+  const sel = selRaw != null && view.bySize.some((s) => s.key === selRaw) ? selRaw : null;
   const num = labelNumberOf(product);
   const meta = [num ? `#${num}` : null, product.sku ? String(product.sku) : null, priceText(product)].filter(Boolean).join(" · ");
   const brand = brandOf(product);
@@ -194,6 +196,13 @@ export default function StockLocator({ products = [], onExit }) {
   // products' exact numbers on the way, and those were never looked at.
 
   const change = (v) => { setQuery(v); setOpenId(null); };
+  // Back: a product opened from the list → back to the list. A product shown
+  // because its exact code was typed → back to an empty search. Otherwise leave.
+  const goBack = () => {
+    if (openId && openId !== search.exact?.id) setOpenId(null);
+    else if (product) { change(""); inputRef.current?.focus?.(); }
+    else onExit?.();
+  };
   const openFirst = () => { if (search.exact) open(search.exact.id); else if (search.items.length) open(search.items[0].id); };
   const recentProducts = recent.map((id) => byId.get(id)).filter(Boolean).slice(0, 6);
   const q = query.replace(/\s+/g, " ").trim();
@@ -220,7 +229,7 @@ export default function StockLocator({ products = [], onExit }) {
         <div className="sl-inner">
           <div className="sl-top">
             <div className="sl-slot">
-              <button type="button" aria-label="Back" className="sl-back sl-glass" onClick={() => { if (openId) setOpenId(null); else onExit?.(); }}><ChevronLeft /></button>
+              <button type="button" aria-label="Back" className="sl-back sl-glass" onClick={goBack}><ChevronLeft /></button>
             </div>
             <div className="sl-title">
               <b>{STOCK_LOCATOR_NAME}</b>

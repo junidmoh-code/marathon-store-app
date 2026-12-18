@@ -142,6 +142,23 @@ describe("Stock Locator", () => {
     expect(screen(tree)).not.toMatch(/display history/i);
   });
 
+  it("round back button: a product shown by its exact code goes back to an empty search, not out", async () => {
+    const onExit = vi.fn();
+    let tree;
+    await act(async () => { tree = TestRenderer.create(<StockLocator products={PRODUCTS} onExit={onExit} />, { createNodeMock: () => ({ focus() {} }) }); });
+    await settle();
+    await type(tree, "41487");
+    expect(rows(tree).length).toBeGreaterThan(0);
+    const back = tree.root.findByProps({ "aria-label": "Back" });
+    await act(async () => { back.props.onClick(); });
+    await settle();
+    expect(rows(tree)).toHaveLength(0);
+    expect(tree.root.findAll((n) => n.type === "input")[0].props.value).toBe("");
+    expect(onExit).not.toHaveBeenCalled();
+    await act(async () => { back.props.onClick(); });
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
   it("round back button: from an opened product goes to results, otherwise onExit", async () => {
     const onExit = vi.fn();
     let tree;
