@@ -18,7 +18,13 @@
 //   ocr      a designed picture whose price is not recorded: the picture is READ (tesseract, several passes). Only a
 //            one-product picture whose every price reads as exactly the current price passes. Several products, an
 //            unreadable picture, any other figure: held.
-//   unknown  a video (the price is in its frames and is not read), or a picture we cannot trace: held.
+//   unknown  a picture or video we cannot trace to its record: held.
+// S106 (18 Dec 2026): a generated reel carries the same design layer, so ONE FRAME of it is read like a picture; and a
+// picture or reel of several products is passed when every figure drawn is a current price of one of them (or their
+// total) and every product's current price is read in it. Anything else holds. Source rule first: media that is not
+// generated social content (tiktokSource.mjs) is refused here too, and in the poster right before its upload.
+import { candidateRefusal } from "./tiktokSource.mjs";
+
 export class CheckUnavailable extends Error {
   constructor(msg) { super(`check could not run: ${msg}`); this.name = "CheckUnavailable"; }
 }
@@ -118,13 +124,14 @@ const priceInts = (toks) => toks.map((t) => num(String(t).replace(/^R/, "")));
  */
 export function prefilter(c) {
   const hold = (kind, reason) => ({ ok: false, hold: { kind, reason, cheap: true } }); // cheap: decided without any network call
+  const notGenerated = candidateRefusal(c);
+  if (notGenerated) return hold("gallery", `NEVER POSTED: ${notGenerated}`);
   const products = Array.isArray(c.products) ? c.products : [];
   if (!products.length) return hold("unknown", "no products recorded on the post");
   for (const p of products) if (!p || !p.pid || !p.handle) return hold("unknown", `a product cannot be identified (${p?.pid || p?.name || "no pid/handle"})`);
   const d = c.drawn || { state: "unknown" };
-  if (d.state === "unknown") return hold("drawn", c.media === "VIDEO" ? "a price may be drawn into the video frames and is not read" : "a price is drawn into the picture and cannot be traced");
+  if (d.state === "unknown") return hold("drawn", `a price may be drawn into the ${c.media === "VIDEO" ? "video" : "picture"} and it cannot be traced to its record`);
   if (d.state === "ocr" && (c.urls?.length || 0) > 1) return hold("drawn", "a picture set: only the first picture would be read");
-  if (d.state === "ocr" && products.length > 1) return hold("drawn", `prices are drawn into the picture for ${products.length} products and their values are not recorded`);
   return null;
 }
 
@@ -158,12 +165,32 @@ export function evaluate(c, live, reads) {
   } else if (d.state === "ocr") {
     if (!priced) return hold("price", "sizes are priced differently on the website; the drawn price cannot be matched");
     if (!reads) return { ok: null, needRead: true };
-    const want = cents(facts[0].price);
+    // What a picture/reel may show: exactly the current prices of this item's products, in the order they are drawn (the
+    // products' order), plus optionally the total when there are several. Checked pass by pass (the passes alternate
+    // psm 6 = reading order, psm 11 = sparse), so a stale figure that happens to equal another product's price or the
+    // total, a missing price, a price with cents, or two prices swapped can never pass.
+    const prices = facts.map((f) => cents(f.price));
+    const several = facts.length > 1;
+    const key = (a) => [...a].sort((x, y) => x - y).join(",");
+    const wantKey = key(prices), wantTotalKey = several ? key([...prices, cents(total)]) : null;
+    const inOrder = (fig) => { const v = several && fig.length === prices.length + 1 && fig[fig.length - 1] === cents(total) ? fig.slice(0, -1) : fig; return v.length === prices.length && v.every((x, i) => x === prices[i]); };
+    const distinct = new Set(prices).size > 1;
     const figs = reads.map((pass) => priceInts(pass).map(cents));
-    const flat = figs.flat();
-    const other = flat.filter((x) => x !== want);
-    if (other.length) return hold("drawn", `picture reads ${[...new Set(flat)].map((x) => money(x / 100)).join(" / ")}, the website says ${money(facts[0].price)}`);
-    if (figs.length < 4 || figs.filter((p) => p.includes(want)).length < Math.ceil(figs.length * 0.75)) return hold("drawn", `the price drawn in the picture could not be read with certainty (website says ${money(facts[0].price)})`);
+    const live = [...new Set(prices)].map((x) => money(x / 100)).join(" / ");
+    const shown = (a) => [...new Set(a.flat())].map((x) => money(x / 100)).join(" / ");
+    // whole-frame figures under R50 are specks of the picture read as "R2"/"R5"; nothing in the shop costs that, so they are not prices
+    const outside = (reads.outside || []).map((pass) => priceInts(pass).map(cents).filter((x) => x >= 5000));
+    const okFig = new Set(several ? [...prices, cents(total)] : prices);
+    const bad = [...figs.flat(), ...outside.flat()].filter((x) => !okFig.has(x));
+    if (bad.length) return hold("drawn", `picture reads ${shown([...figs, ...outside])}, the website says ${live}${several ? ` (total ${money(total)})` : ""}`);
+    const reading = figs.filter((p) => p.length);
+    const matches = (p) => (several ? key(p) === wantKey || key(p) === wantTotalKey : p.every((x) => x === prices[0]));
+    if (reading.some((p) => !matches(p))) return hold("drawn", `picture reads ${shown(reading.filter((p) => !matches(p)))} but the website says ${live}${several ? ` (total ${money(total)})` : ""}: the drawn prices do not match the products' current prices`);
+    if (figs.length < 4 || reading.length < Math.ceil(figs.length * 0.75)) return hold("drawn", `the price drawn in the picture could not be read with certainty (website says ${live})`);
+    if (several && distinct) { // the same prices in a different order (A and B swapped) look alike to a set: the reading order must match
+      const ordered = figs.filter((p, i) => i % 2 === 0 && p.length); // psm 6 passes
+      if (ordered.length < 3 || ordered.some((p) => !inOrder(p))) return hold("drawn", `the drawn prices could not be matched to the products in order (website says ${prices.map((x) => money(x / 100)).join(", ")})`);
+    }
   }
 
   // 2. prices in the caption

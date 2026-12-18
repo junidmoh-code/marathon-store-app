@@ -10,8 +10,8 @@
 //
 // SOURCE: the same family queue the Signal Studio poster uses
 // (tiktokQueue.buildQueue): everything that really went out on Instagram or
-// Facebook, one entry per family, photo posts first, oldest first (Junid,
-// 28 Nov 2026). A post_id IS the family key, so the poster and this queue
+// Facebook, one entry per family, videos first, oldest first (Junid,
+// 18 Dec 2026). A post_id IS the family key, so the poster and this queue
 // agree on what "the same post" means.
 //
 // NEVER A REPEAT: a family is left out when
@@ -183,7 +183,7 @@ export function carryOver(prev, queue, state) {
  * The candidates for one batch, best first (the builder takes the first `n`
  * whose media it can prepare):
  *   1. `carry`: the previous batch's unconfirmed posts (carryOver)
- *   2. never-offered families, photos first, oldest first
+ *   2. never-offered families, videos first (Junid, 18 Dec 2026), oldest first
  *   3. families offered before and never confirmed, least-offered first
  *   queue  tiktokQueue.buildQueue output
  *   state  { posted, skipped, rejects, ledger, offered: { [post_id]: earlier offers } }
@@ -194,7 +194,7 @@ export function pickBatch(queue, state, n = PER_BATCH, carry = []) {
   const open = queue.filter((c) => !carried.has(c.key) && !blocked(c.key, state));
   const fresh = open.filter((c) => !offered[c.key]);
   const again = open.filter((c) => offered[c.key]).sort((a, b) => offered[a.key] - offered[b.key]);
-  const order = (list) => [...list.filter((c) => c.media === "PHOTO"), ...list.filter((c) => c.media !== "PHOTO")];
+  const order = (list) => [...list.filter((c) => c.media === "VIDEO"), ...list.filter((c) => c.media !== "VIDEO")];
   return [...carry, ...order(fresh), ...order(again)].slice(0, n);
 }
 

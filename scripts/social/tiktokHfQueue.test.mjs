@@ -95,8 +95,8 @@ describe("pickBatch", () => {
     { key: "v1", media: "VIDEO" }, { key: "p1", media: "PHOTO" }, { key: "p2", media: "PHOTO" },
     { key: "p3", media: "PHOTO" }, { key: "p4", media: "PHOTO" },
   ];
-  it("photos first, in queue order, three at a time", () => {
-    expect(pickBatch(q, {}).map((c) => c.key)).toEqual(["p1", "p2", "p3"]);
+  it("videos first, then photos in queue order, three at a time", () => {
+    expect(pickBatch(q, {}).map((c) => c.key)).toEqual(["v1", "p1", "p2"]);
   });
   it("never offers posted, skipped, rejected or poster-sent families", () => {
     const state = { posted: { p1: {} }, skipped: { p2: {} }, rejects: { p3: {} }, ledger: { families: { p4: { state: "live" } } } };
@@ -108,7 +108,7 @@ describe("pickBatch", () => {
   });
   it("families offered before come after fresh ones, least-offered first", () => {
     const state = { offered: { p1: 2, p2: 1 } };
-    expect(pickBatch(q, state, 5).map((c) => c.key)).toEqual(["p3", "p4", "v1", "p2", "p1"]);
+    expect(pickBatch(q, state, 5).map((c) => c.key)).toEqual(["v1", "p3", "p4", "p2", "p1"]);
   });
 });
 
