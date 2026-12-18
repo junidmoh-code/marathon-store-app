@@ -12,9 +12,15 @@ export const REALERT_MS = 60 * 60e3;
 export const REALERT_BY_KEY = { token: 24 * 3600e3 };
 // Input -> cause key it is responsible for. When the input could not be read, that key is "held":
 // its alert state is left untouched and it is never reported as cleared.
-export const INPUT_KEY = { failures: "send-failures", tokenInfo: "token", health: "health", analytics: "delivery" };
+// A key ending in "*" is a prefix: every alert key starting with it is held (staff has per-hub keys).
+export const INPUT_KEY = { failures: "send-failures", tokenInfo: "token", health: "health", analytics: "delivery", staff: "staff-*" };
 export const TOKEN_REJECTED_LINE = "Meta WhatsApp token rejected (code 190): rotate in Business Settings > System users https://business.facebook.com/settings/system-users , then `gcloud secrets versions add meta-whatsapp-token`";
-export const INPUTS = ["failures", "tokenInfo", "health", "analytics"];
+export const INPUTS = ["failures", "tokenInfo", "health", "analytics", "staff"];
+export const STAFF_ALARM_MS = 10 * 60e3;
+export const STAFF_SILENT_MS = 20 * 60e3;
+export const STAFF_MIN_ORDERS = 3;
+export const STAFF_TOKENFAIL_MAX = 5; // alert when count > 5
+const JHB_OFFSET_MS = 2 * 3600e3; // Africa/Johannesburg is UTC+2 all year (no DST)
 
 export function countFailures(logEntries, nowMs, windowMs = WINDOW_MS) {
   const byOutcome = {};
@@ -51,16 +57,56 @@ const hasErr = (x) => x && typeof x === "object" && "error" in x && x.error;
 // Meta says the token is bad: error code 190 or HTTP 401 (kept on the settled value by the runner).
 const isAuthErr = (x) => hasErr(x) && (Number(x.code) === 190 || Number(x.status) === 401);
 
-export function judge({ failures, tokenInfo, health, analytics, nowMs, consecutiveErrors = {} } = {}) {
+// Mon-Sat 08:00-17:30 Africa/Johannesburg.
+export function isStaffHours(nowMs) {
+  const d = new Date(nowMs + JHB_OFFSET_MS);
+  const day = d.getUTCDay(), min = d.getUTCHours() * 60 + d.getUTCMinutes();
+  return day >= 1 && day <= 6 && min >= 8 * 60 && min <= 17 * 60 + 30;
+}
+
+// entries: {timestampMs, kind: "sent"|"alarm"|"tokenfail"|"skip", hub, delivered, tokens, code, text?, pruned?}
+export function judgeStaff({ entries, nowMs, ordersPlaced20m } = {}) {
+  const causes = [];
+  const inWin = (e, ms) => { const t = Number(e?.timestampMs); return Number.isFinite(t) && t >= nowMs - ms && t <= nowMs; };
+  const all = (entries || []).filter((e) => e && Number.isFinite(Number(e.timestampMs)) && Number(e.timestampMs) <= nowMs);
+
+  const alarms = all.filter((e) => e.kind === "alarm" && inWin(e, STAFF_ALARM_MS)).sort((a, b) => a.timestampMs - b.timestampMs);
+  if (alarms.length) {
+    causes.push({ key: "staff-alarm", line: `Staff new-order push: ${alarms.length} alarm(s) in 10 min, e.g. ${String(alarms[0].text ?? "").slice(0, 300)}` });
+  }
+
+  const sent = all.filter((e) => e.kind === "sent");
+  if (isStaffHours(nowMs) && Number(ordersPlaced20m) >= STAFF_MIN_ORDERS && !sent.some((e) => inWin(e, STAFF_SILENT_MS))) {
+    causes.push({ key: "staff-silent", line: `Staff new-order push silent: ${ordersPlaced20m} orders placed in 20 min but no staff push sent` });
+  }
+
+  const newest = {};
+  for (const e of sent) if (e.hub && (!newest[e.hub] || e.timestampMs > newest[e.hub].timestampMs)) newest[e.hub] = e;
+  for (const [hub, e] of Object.entries(newest)) {
+    if (Number(e.delivered) === 0 || Number(e.tokens) <= 1) {
+      causes.push({ key: `staff-devices-${hub}`, line: `Staff push for ${hub}: last send reached ${e.delivered ?? "?"} of ${e.tokens ?? "?"} device(s); few or no staff devices registered` });
+    }
+  }
+
+  const transient = all.filter((e) => e.kind === "tokenfail" && !e.pruned && inWin(e, STAFF_ALARM_MS));
+  if (transient.length > STAFF_TOKENFAIL_MAX) {
+    const codes = [...new Set(transient.map((e) => e.code || "?"))].slice(0, 3).join(", ");
+    causes.push({ key: "staff-tokenfail", line: `Staff push: ${transient.length} transient token failures in 10 min (${codes})` });
+  }
+  return causes;
+}
+
+export function judge({ failures, tokenInfo, health, analytics, staff, nowMs, consecutiveErrors = {} } = {}) {
   const causes = [];
   const next = {};
   const held = [];
-  const inputs = { failures, tokenInfo, health, analytics };
+  const inputs = { failures, tokenInfo, health, analytics, staff };
   const tokenRejected = [tokenInfo, health, analytics].some(isAuthErr);
   if (tokenRejected) causes.push({ key: "token-rejected", line: TOKEN_REJECTED_LINE }); // own key: an earlier 24 h expiry warning must not hide it
 
   for (const name of INPUTS) {
     const v = inputs[name];
+    if (name === "staff" && v === undefined) continue; // optional input
     if (isAuthErr(v)) { next[name] = 0; held.push(INPUT_KEY[name]); continue; } // held: no "back to normal" while the token is dead // reported as the token cause, not as a watch error
     if (hasErr(v)) {
       held.push(INPUT_KEY[name]);
@@ -77,6 +123,8 @@ export function judge({ failures, tokenInfo, health, analytics, nowMs, consecuti
     const eg = s ? `, e.g. ${s.templateName || "?"}: ${String(s.error ?? "").slice(0, 200)}` : "";
     causes.push({ key: "send-failures", line: `Meta WhatsApp sends failed ${failures.count} times in the last 10 minutes (${outs})${eg}` });
   }
+
+  if (staff && !hasErr(staff)) causes.push(...judgeStaff({ ...staff, nowMs }));
 
   if (tokenInfo && !hasErr(tokenInfo)) {
     const d = tokenInfo.data ?? tokenInfo;
@@ -120,6 +168,8 @@ export function judge({ failures, tokenInfo, health, analytics, nowMs, consecuti
 // state: {lastAlert: {key: ms}}
 export function dueAlerts(causes, state, nowMs, held = []) {
   const lastAlert = { ...(state?.lastAlert || {}) };
+  const prefixes = held.filter((k) => k.endsWith("*")).map((k) => k.slice(0, -1));
+  const isHeld = (k) => prefixes.some((p) => k.startsWith(p));
   const present = new Set([...causes.map((c) => c.key), ...held]);
   const due = [];
   for (const c of causes) {
@@ -131,7 +181,7 @@ export function dueAlerts(causes, state, nowMs, held = []) {
   }
   const cleared = [];
   for (const k of Object.keys(lastAlert)) {
-    if (!present.has(k)) { cleared.push(k); delete lastAlert[k]; }
+    if (!present.has(k) && !isHeld(k)) { cleared.push(k); delete lastAlert[k]; }
   }
   return { due, cleared, state: { ...(state || {}), lastAlert } };
 }

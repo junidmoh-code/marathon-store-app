@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { countFailures, judge, dueAlerts, analyticsTotals, WINDOW_MS } from "./metaSendWatchCore.mjs";
+import { STAFF_SILENT_MS, countFailures, judge, dueAlerts, analyticsTotals, WINDOW_MS } from "./metaSendWatchCore.mjs";
 
 const run = promisify(execFile);
 const DRY = process.argv.includes("--dry-run");
@@ -53,6 +53,33 @@ async function readFailures(nowMs) {
     } catch { /* unparseable line: ignore */ }
   }
   return countFailures(entries, nowMs);
+}
+
+// Staff new-order push (orderPlacedPush) log lines, last 30 min, parsed into core entries.
+async function gcloudRead(filter, limit) {
+  const { stdout } = await run("gcloud", ["logging", "read", filter, `--project=${PROJECT}`, `--limit=${limit}`, "--format=json"], { timeout: 60e3, maxBuffer: 64e6 });
+  return JSON.parse(stdout || "[]");
+}
+async function readStaff(nowMs) {
+  const since = new Date(nowMs - 30 * 60e3).toISOString();
+  const staffRows = await gcloudRead(`resource.type="cloud_run_revision" AND resource.labels.service_name="orderplacedpush" AND textPayload:("orderPlacedPush:" OR "PUSH_ALARM" OR "token-fail") AND timestamp>="${since}"`, 1000);
+  const entries = [];
+  for (const e of staffRows) {
+    const tp = String(e.textPayload || ""), timestampMs = Date.parse(e.timestamp);
+    if (tp.includes("PUSH_ALARM")) { entries.push({ timestampMs, kind: "alarm", text: tp.replace(/^.*?PUSH_ALARM\s*/, "").slice(0, 300) }); continue; }
+    const tf = tp.indexOf("token-fail:");
+    if (tf >= 0) {
+      try { const j = JSON.parse(tp.slice(tf + "token-fail:".length).trim()); entries.push({ timestampMs, kind: "tokenfail", hub: j.hub, code: j.code, pruned: !!j.pruned }); } catch { /* ignore */ }
+      continue;
+    }
+    const m = tp.match(/orderPlacedPush: (\S+) \d+ order\(s\) -> (\d+)\/(\d+) devices/);
+    if (m) entries.push({ timestampMs, kind: "sent", hub: m[1], delivered: Number(m[2]), tokens: Number(m[3]) });
+  }
+  // Order proxy: sendWhatsApp "WhatsApp enqueued:" lines for order_placed in the last 20 min.
+  const orderSince = new Date(nowMs - STAFF_SILENT_MS).toISOString();
+  const orderRows = await gcloudRead(`resource.type="cloud_run_revision" AND resource.labels.service_name="sendwhatsapp" AND textPayload:"WhatsApp enqueued:" AND textPayload:"order_placed" AND timestamp>="${orderSince}"`, 500);
+  const ordersPlaced20m = orderRows.filter((e) => /templateName\W+order_placed/.test(String(e.textPayload || ""))).length;
+  return { entries, ordersPlaced20m };
 }
 
 async function readToken() {
@@ -109,6 +136,7 @@ async function main() {
   state.pending = Array.isArray(state.pending) ? state.pending : state.pending && typeof state.pending === "object" ? [state.pending] : [];
 
   const failures = await settle(() => readFailures(nowMs));
+  const staff = await settle(() => readStaff(nowMs));
   let tokenInfo, health, analytics;
   try { TOKEN = await readToken(); } catch (e) { const er = { error: "token secret unreadable: " + errMsg(e) }; tokenInfo = health = analytics = er; }
   if (TOKEN) {
@@ -119,7 +147,7 @@ async function main() {
     analytics = await settle(async () => (await graph(`${G}/${WABA_ID}?fields=${encodeURIComponent(fields)}`)).analytics ?? {});
   }
 
-  const verdict = judge({ failures, tokenInfo, health, analytics, nowMs, consecutiveErrors: state.consecutiveErrors });
+  const verdict = judge({ failures, tokenInfo, health, analytics, staff, nowMs, consecutiveErrors: state.consecutiveErrors });
   state.consecutiveErrors = verdict.consecutiveErrors;
 
   // Retry every mail that failed earlier (files already written, never rewritten).
