@@ -4,7 +4,7 @@ import { assistantCodeHits } from "./assistantCodeLookup";
 const P = [
   { id: "a", name: "A", barcode: "6001234567890", sku: "NK-AF1-W", barcodes: { "7": "111222333", "8": "111222444" } },
   { id: "b", name: "B", barcodes: { _: "00041487" } },
-  { id: "c", name: "C", barcode: 12345, barcodes: "oops" },
+  { id: "c", name: "C", barcode: 98765, barcodes: "oops" },
   { id: "d", name: "D", sku: "AB" },
 ];
 const ids = (l) => l.map((p) => p.id);
@@ -21,6 +21,6 @@ describe("assistantCodeHits", () => {
   });
   it("no digit -> []", () => expect(assistantCodeHits(P, "nike")).toEqual([]));
   it("non-object barcodes ignored, numeric barcode stringified", () => {
-    expect(ids(assistantCodeHits(P, "12345"))).toEqual(["c"]);
+    expect(ids(assistantCodeHits(P, "98765"))).toEqual(["c"]);
   });
 });

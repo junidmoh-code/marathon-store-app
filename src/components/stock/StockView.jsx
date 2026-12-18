@@ -11,7 +11,6 @@ import { useSyncStatus } from "./offlineQueue";
 import { FONT, BG, BLUE_L, GRAY, GREEN, AMBER, tabOn, tabOff } from "./ui";
 
 import Transfer from "./Transfer";
-import Locator from "./Locator";
 import Adjust from "./Adjust";
 import MovementHistory from "./MovementHistory";
 import CountSession from "./CountSession";
@@ -23,16 +22,15 @@ import InTransit from "./InTransit";
 import DuplicatesTab from "./DuplicatesTab";
 import DisplayRecordsTab from "./DisplayRecordsTab";
 
-// Stock rework: Transfer (assistant-style) + Locator are primary;
+// Stock rework: Transfer (assistant-style) is primary;
 // History/Adjust/Count retained. Receiving moved into the admin product-add
 // form. In Transit returned 2026-07-19 (transit lanes for cross-building sends
 // from Central — see transitLanes.js); same-building transfers stay one-step.
-// Locator is admin-only for now (gated below).
+// Locator moved to its own home card, Stock Locator, 18 Dec 2026.
 const BASE_TABS = [
   ["transfer",  "Transfer"],
   ["intransit", "In Transit"],
   // "Health" moved to its own home-screen module (HealthView) — owner decision.
-  ["locate",    "Where is it"],
   ["setqty",    "Set Qty"],
   ["history",   "History"],
   ["adjust",    "Adjust"],
@@ -61,7 +59,6 @@ const TAB_ICON = {
   transfer: <path d="M20 7h-9M14 17H5M17 3l3 4-3 4M7 21l-3-4 3-4" />,
   intransit: <><path d="M10 17h4V5H2v12h3" /><path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1" /><circle cx="7.5" cy="17.5" r="2.5" /><circle cx="17.5" cy="17.5" r="2.5" /></>,
   excess:   <><path d="M12 3v11" /><path d="m8 10 4 4 4-4" /><path d="M4 21h16" /></>,
-  locate:   <><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.3-4.3" /></>,
   setqty:   <path d="M12 5v14M5 12h14" />,
   history:  <><path d="M3 3v5h5" /><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8" /><path d="M12 7v5l4 2" /></>,
   adjust:   <><path d="M20 7h-9M4 7h3M14 17h6M4 17h6" /><circle cx="9" cy="7" r="2.5" /><circle cx="14" cy="17" r="2.5" /></>,
@@ -77,7 +74,6 @@ const TAB_META = {
   transfer: ["Transfer", "Move stock between locations."],
   intransit: ["In Transit", "Cross-building sends awaiting receive."],
   excess:   ["Move Excess", "Bulk hub 2 → central rebalance (admin)."],
-  locate:   ["Where is it", "Find any product across every location."],
   setqty:   ["Set Qty", "Set received / opening on-hand."],
   history:  ["History", "The full movement ledger."],
   adjust:   ["Adjust", "Admin stock corrections."],
@@ -87,7 +83,7 @@ const TAB_META = {
   displayrecs: ["Display Records", "A hub display record the shop floor contradicts — retire the one that is wrong."],
 };
 const TAB_GROUPS = [
-  ["Move & find", ["transfer", "intransit", "locate", "setqty"]],
+  ["Move & find", ["transfer", "intransit", "setqty"]],
   ["Audit", ["history", "adjust", "count", "recount", "excess"]],
   ["Catalogue", ["duplicates"]],
   ["Displays", ["displayrecs"]],
@@ -123,7 +119,6 @@ export default function StockView({ products = [], orders = [], ordersScope = nu
       {tab === "transfer" && <Transfer {...shared} />}
       {tab === "intransit" && <InTransit {...shared} />}
       {tab === "excess"   && isAdmin && <MoveExcess {...shared} />}
-      {tab === "locate"   && <Locator {...shared} />}
       {tab === "setqty"   && canStock && <SetQuantity {...shared} canStock={canStock} isAdmin={isAdmin} />}
       {tab === "adjust"   && <Adjust {...shared} isAdmin={isAdmin} />}
       {tab === "history"  && <MovementHistory {...shared} />}
