@@ -18,7 +18,7 @@
 // caption that explains it can never drift apart.
 //
 // ── WHY THIS EXISTS SEPARATELY FROM THE LOCATOR ──────────────────────────────
-// Locator answers "where is it" — it sums `product.sizes`, the sizes the product
+// The old locator card (now Stock Locator) summed `product.sizes`, the sizes the product
 // RECORD declares. That is right for a per-size breakdown and WRONG for a total:
 // a cell can exist at a size the record no longer lists (a size run was edited, a
 // collapse moved a product to one-size, a merge landed a survivor's cells) and

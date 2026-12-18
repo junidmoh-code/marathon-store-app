@@ -180,6 +180,8 @@ import HealthView from "./components/stock/HealthView";
 import MissingProductsScreen from "./components/stock/MissingProductsScreen";
 import { isMissingProductsHash } from "./utils/missingProductsRoute";
 import NetworkTotals from "./components/stock/NetworkTotals";
+import StockLocator from "./components/stockLocator/StockLocator";
+import { assistantCodeHits } from "./components/assistant/assistantCodeLookup";
 import AttentionView from "./components/stock/AttentionView";
 import { hasStockAccess } from "./components/stock/stockAccess";
 import AssistantLabelFinder from "./components/assistant/AssistantLabelFinder";
@@ -534,7 +536,7 @@ function GalleryLightbox({ photos, onClose }) {
   );
 }
 
-const ROLES = { ADMIN: "admin", ASSISTANT: "assistant", WAREHOUSE: "warehouse", CUSTOMER: "customer", DISPLAY: "display", INSIGHTS: "insights", SOURCE: "source", RETURNS: "returns", CUSTOMERS_DB: "customers_db", BROADCAST_GROUPS: "broadcast_groups", USER_MANAGEMENT: "user_management", STOCK: "stock", HEALTH: "health", ATTENTION: "attention", MARKETING: "marketing", BARCODES: "barcodes", LABEL_PRINT: "label_print", AI_STUDIO: "ai_studio", DISPLAY_CHECKS: "display_checks", HUB_SNEAKER_COUNT: "hub_sneaker_count", STOCK_HOLD: "stock_hold", DISPLAY_REGISTRATION: "display_registration", SHOPIFY_PUBLISH: "shopify_publish", ENGINE_POLICY: "engine_policy", MISSING_PRODUCTS: "missing_products", TOTAL_STOCK: "total_stock", SOCIAL: "social", CARD_RECON: "card_recon", CARD_SLIP: "card_slip", TV_AD: "tv_ad", STOCK_AUDIT: "stock_audit", PRICE_LABELS: "price_labels" };
+const ROLES = { ADMIN: "admin", ASSISTANT: "assistant", WAREHOUSE: "warehouse", CUSTOMER: "customer", DISPLAY: "display", INSIGHTS: "insights", SOURCE: "source", RETURNS: "returns", CUSTOMERS_DB: "customers_db", BROADCAST_GROUPS: "broadcast_groups", USER_MANAGEMENT: "user_management", STOCK: "stock", HEALTH: "health", ATTENTION: "attention", MARKETING: "marketing", BARCODES: "barcodes", LABEL_PRINT: "label_print", AI_STUDIO: "ai_studio", DISPLAY_CHECKS: "display_checks", HUB_SNEAKER_COUNT: "hub_sneaker_count", STOCK_HOLD: "stock_hold", DISPLAY_REGISTRATION: "display_registration", SHOPIFY_PUBLISH: "shopify_publish", ENGINE_POLICY: "engine_policy", MISSING_PRODUCTS: "missing_products", TOTAL_STOCK: "total_stock", STOCK_LOCATOR: "stock_locator", SOCIAL: "social", CARD_RECON: "card_recon", CARD_SLIP: "card_slip", TV_AD: "tv_ad", STOCK_AUDIT: "stock_audit", PRICE_LABELS: "price_labels" };
 
 // Each role tile maps to a permission string. Tiles are hidden when the
 // signed-in user lacks the permission. Super-admin (isSuperAdmin — Junid or Jafer)
@@ -3461,6 +3463,12 @@ const RoleIcons = {
       <path d="M5 4h12l-2.5 4L17 12H5z"/>
     </svg>
   ),
+  stock_locator: (
+    // A map pin over a box: find a product, and where it sits.
+    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 2a4 4 0 0 1 4 4c0 2.6-4 6-4 6s-4-3.4-4-6a4 4 0 0 1 4-4z"/><circle cx="12" cy="6" r="1.2"/><path d="M4 15l8-3 8 3v6l-8 2-8-2z"/><path d="M4 15l8 3 8-3M12 18v5"/>
+    </svg>
+  ),
   total_stock: (
     // Three boxes stacked — units of goods piled up, which is the one thing this
     // screen reports. Checked against the tiles it sits nearest before choosing:
@@ -3820,11 +3828,13 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
 
   // Shared, permission-gated role data — rendered as a desktop tile grid or the
   // mobile RoleCard list.
+  const stockLocatorVisible = canAccessStock && !isCardHidden("stock", homePerm, isSuperAdmin);
   const groups = [
     { label: "Operations", cards: [
       hasPermission(ROLE_TO_PERMISSION[ROLES.ASSISTANT]) && { key:"assistant", icon:RoleIcons.assistant, name:"Store Assistant", desc:"Place customer orders", badge:assistantBadge, onClick:()=>onSelect(ROLES.ASSISTANT) },
       hasPermission(ROLE_TO_PERMISSION[ROLES.WAREHOUSE]) && { key:"warehouse", icon:RoleIcons.warehouse, name:"Warehouse", desc:"Manage order queue", badge:incoming, onClick:()=>onSelect(ROLES.WAREHOUSE) },
       hasPermission(ROLE_TO_PERMISSION[ROLES.SOURCE])    && { key:"source", icon:RoleIcons.source, name:"Source", desc:"Restock requests", badge:sourceBadge, onClick:()=>onSelect(ROLES.SOURCE) },
+      stockLocatorVisible && { key:"stock_locator", icon:RoleIcons.stock_locator, name:"Stock Locator", desc:"Find any product in every location", onClick:()=>onSelect(ROLES.STOCK_LOCATOR) },
       // ── RETURNS TILE REMOVED (2026-07-29, owner) ─────────────────────────
       // Nothing goes back to a hub any more, so there is nothing to log:
       // sneakers were never transferred off their hub, and clothing that reaches
@@ -11208,15 +11218,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
     // match for a full scan; 3+ digit substring for partial typing. Code hits come
     // first so a scan jumps straight to the product.
     // The number on a posted photo (41487 = label 00041487) is first of all (Junid, 17 Dec 2026).
-    const codeHits = /\d/.test(q) ? labelNumberFirst(base.filter(p => {
-      if (numberRank(p, q)) return true;
-      const codes = [];
-      if (p.barcode != null) codes.push(String(p.barcode));
-      if (p.sku != null) codes.push(String(p.sku));
-      if (p.barcodes && typeof p.barcodes === "object")
-        for (const c of Object.values(p.barcodes)) if (c != null) codes.push(String(c));
-      return codes.some(c => c === q || (q.length >= 3 && c.includes(q)));
-    }), q) : [];
+    // (the lookup itself lives in components/assistant/assistantCodeLookup.js, shared with Stock Locator)
+    const codeHits = assistantCodeHits(base, q);
     const merge = (rest) => {
       if (!codeHits.length) return rest;
       const seen = new Set(codeHits.map(p => p.id));
@@ -22520,7 +22523,8 @@ function AppInner() {
     // Attention once would keep landing straight back on it every time they
     // opened the app, tile or no tile.
     if (isRoleHidden(role, permRecord, isSuperAdmin)) { setRole(null); return; }
-    if ((role === ROLES.STOCK || role === ROLES.HEALTH || role === ROLES.MISSING_PRODUCTS || role === ROLES.ATTENTION || role === ROLES.MARKETING || role === ROLES.TOTAL_STOCK) && !canAccessStock) { setRole(null); return; }
+    if ((role === ROLES.STOCK || role === ROLES.HEALTH || role === ROLES.MISSING_PRODUCTS || role === ROLES.ATTENTION || role === ROLES.MARKETING || role === ROLES.TOTAL_STOCK || role === ROLES.STOCK_LOCATOR) && !canAccessStock) { setRole(null); return; }
+    if (role === ROLES.STOCK_LOCATOR && isCardHidden("stock", permRecord, isSuperAdmin)) { setRole(null); return; }
     // AI Studio is isSuperAdmin-gated (not permission-mapped) — drop anyone
     // else (e.g. a stale persisted role) back to the selector instead of
     // leaving them on the null view.
@@ -22949,6 +22953,7 @@ function AppInner() {
   else if (role === ROLES.MISSING_PRODUCTS) view = canAccessStock ? <MissingProductsScreen products={products} onExit={() => setRole(null)}
     onOpenEnginePolicy={enginePolicyVisibleForViewer({ email: authUser?.email, permFlags: permRecord?.permFlags }) ? () => setRole(ROLES.ENGINE_POLICY) : null} /> : null;
   else if (role === ROLES.TOTAL_STOCK) view = canAccessStock ? <NetworkTotals products={products} onExit={() => setRole(null)} /> : null;
+  else if (role === ROLES.STOCK_LOCATOR) view = canAccessStock ? <StockLocator products={products} onExit={() => setRole(null)} /> : null;
   else if (role === ROLES.ATTENTION) view = canAccessStock ? <AttentionView products={products} onExit={() => setRole(null)} /> : null;
   else if (role === ROLES.MARKETING) view = canAccessStock ? <MarketingView products={products} onExit={() => setRole(null)} /> : null;
   // The Display Register route is GONE (2026-08-06): displays are hub stock and
