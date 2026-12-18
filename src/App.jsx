@@ -9924,7 +9924,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
             <option value="pl">Price · low</option>
             <option value="az">Name · A–Z</option>
           </select>
-          <DisplaySellCounter sold={displaySoldToday} style={{ marginLeft: 8, alignSelf: "center" }} />
+          <DisplaySellCounter sold={displaySoldToday} style={{ marginLeft: 8, alignSelf: splitUi?.split.open && flow !== "refill" ? "flex-start" : "center" }} />
         </div>
         <div className="ad-scroll" key={flow}>
           {flow === "refill" && (

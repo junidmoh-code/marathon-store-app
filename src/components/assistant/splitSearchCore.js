@@ -9,6 +9,7 @@ export const emptySplit = () => ({ open: false, left: "", right: "" });
 const fold = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[’'`]/g, "").replace(/[^a-z0-9&~]+/g, " ").trim();
 const NO_LAST_PAIR = new Set();
 const LETTER_SIZES = new Set(["xxs", "xs", "s", "m", "l", "xl", "xxl", "2xl", "xxxl", "3xl", "4xl"]);
+const LETTER_NORM = { "2xl": "xxl", "3xl": "xxxl" };
 const SIZE_WORDS = new Set(["size", "sizes", "sz", "siz"]);
 
 // Canonical brand for a typed phrase, or null. Exact alias or brand name first,
@@ -31,17 +32,25 @@ export function brandFromTyped(phrase) {
 
 /** Read the left half → { brand, size, text } (brand canonical or null; size normalised or null). */
 export function parseLeft(text) {
-  const words = fold(String(text ?? "").replace(/(\d)[.,](\d)/g, "$1~$2")).split(" ").filter(Boolean).map((w) => w.replace("~", "."));
+  let words = fold(String(text ?? "").replace(/(\d)[.,](\d)/g, "$1~$2")).split(" ").filter(Boolean).map((w) => w.replace("~", "."));
+  // "Nike6" → "nike 6" (only when the letters are a brand, so "Yishanhou1261" stays one junk word)
+  words = words.flatMap((w) => {
+    const m = /^([a-z]{3,})(\d{1,2}(?:\.\d)?)$/.exec(w);
+    return m && brandFromTyped(m[1]) ? [m[1], m[2]] : [w];
+  });
   let size = null;
   const rest = [];
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
     if (SIZE_WORDS.has(w)) {
       const nxt = words[i + 1];
-      if (nxt && (/^\d+(\.\d)?$/.test(nxt) || LETTER_SIZES.has(nxt))) { size = nxt; i++; }
+      if (nxt && (/^\d+(\.\d)?$/.test(nxt) || LETTER_SIZES.has(nxt))) { size = LETTER_NORM[nxt] || nxt; i++; }
+      else if (nxt === "free" || nxt === "one") { size = "free"; i++; if (words[i + 1] === "size") i++; }
       continue;
     }
+    if ((w === "free" || w === "one") && words[i + 1] === "size") { size = "free"; i++; continue; }
     if (/^\d+(\.\d)?$/.test(w)) { size = w; continue; }
+    if (LETTER_SIZES.has(w)) { size = LETTER_NORM[w] || w; continue; }
     rest.push(w);
   }
   const phrase = rest.join(" ");
@@ -65,6 +74,8 @@ export function sizeMatches(typed, sz, label) {
   const t = normSize(typed);
   if (!t) return false;
   if (normSize(sz) === t) return true;
+  if (t === "free") return /^(free|one) ?size$|^onesize$/.test(normSize(sz)) || /^(free|one) ?size$/.test(String(label ?? "").toLowerCase().trim());
+  if (LETTER_NORM[normSize(sz)] === t) return true;
   return String(label ?? "").toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean).some((w) => normSize(w) === t);
 }
 

@@ -155,3 +155,18 @@ describe("warmBrands", () => {
     cancel();
   });
 });
+
+describe("letter sizes and glued words", () => {
+  it("clothing letter sizes without the word size, and free size", () => {
+    expect(parseLeft("Nike M")).toMatchObject({ brand: "Nike", size: "m" });
+    expect(parseLeft("Nike 2XL")).toMatchObject({ size: "xxl" });
+    expect(parseLeft("size xl")).toMatchObject({ brand: null, size: "xl" });
+    expect(parseLeft("Nike free size")).toMatchObject({ brand: "Nike", size: "free" });
+    expect(sizeMatches("xxl", "XXL", "XXL")).toBe(true);
+    expect(sizeMatches("free", "Free Size", "One size")).toBe(true);
+  });
+  it("Nike6 reads as Nike size 6; a supplier code stays junk", () => {
+    expect(parseLeft("Nike6")).toMatchObject({ brand: "Nike", size: "6" });
+    expect(parseLeft("Yishanhou1261")).toMatchObject({ brand: null, size: null });
+  });
+});
