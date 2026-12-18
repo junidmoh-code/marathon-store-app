@@ -64,3 +64,34 @@ describe("locatorSearch", () => {
   });
   it("skips deleted", () => expect(locatorSearch([{ id: "x", name: "Gone Shoe", deleted: true }], "gone").kind).toBe("none"));
 });
+
+describe("substitute-review fixes", () => {
+  const cat = [
+    { id: "nb", name: "New Balance 990v6 Grey" },
+    { id: "cap", name: "Random Cap", barcodes: { _: "00000990" } },
+    { id: "dior", name: "Dior Sauvage EDP", printedBarcode: "3348901250146" },
+    { id: "sku", name: "Plain Tee", sku: "ABC123" },
+    { id: "lab", name: "Lab Shoe", barcodes: { _: "00041487" } },
+  ];
+  it("a short number that is also a model name lists both and opens neither", () => {
+    const r = locatorSearch(cat, "990");
+    expect(r.exact).toBe(null);
+    expect(r.items.map((p) => p.id)).toEqual(expect.arrayContaining(["nb", "cap"]));
+  });
+  it("a 1-3 digit label number never auto-opens", () => {
+    expect(locatorSearch([{ id: "x", name: "X", barcodes: { _: "00000005" } }], "5").exact).toBe(null);
+  });
+  it("a whole label number with no name match opens its product", () => {
+    expect(locatorSearch(cat, "41487").exact?.id).toBe("lab");
+  });
+  it("a perfume box's printed barcode finds and opens the product", () => {
+    const r = locatorSearch(cat, "3348901250146");
+    expect(r.items[0].id).toBe("dior");
+    expect(r.exact?.id).toBe("dior");
+  });
+  it("a code typed in lower case still finds it", () => {
+    const r = locatorSearch(cat, "abc123");
+    expect(r.items.map((p) => p.id)).toContain("sku");
+    expect(r.exact?.id).toBe("sku");
+  });
+});

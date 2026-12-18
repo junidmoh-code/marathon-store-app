@@ -1,7 +1,8 @@
 // ─── STOCK LOCATOR — SEARCH ───────────────────────────────────────────────────
 // Pure. Codes go through the Store Assistant's own lookup; names through the
 // app's shared matcher (utils/productSearch.js), then ranked by relevance.
-import { numberRank, nameMatchesQuery } from "../../utils/productSearch";
+import { numberRank, nameMatchesQuery, codeMatchesQuery } from "../../utils/productSearch";
+import { indexCodesFor } from "../../utils/eanBarcode.js";
 import { assistantCodeHits } from "../assistant/assistantCodeLookup";
 
 const squash = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -41,7 +42,8 @@ function dice(qa, qLen, b) {
 
 const codeOf = (p) => {
   const out = [];
-  for (const c of [p.barcode, p.sku, p.printedBarcode]) if (c != null) out.push(String(c));
+  for (const c of [p.barcode, p.sku]) if (c != null) out.push(String(c));
+  if (p.printedBarcode != null) out.push(...indexCodesFor(String(p.printedBarcode)));
   if (p.barcodes && typeof p.barcodes === "object") for (const c of Object.values(p.barcodes)) if (c != null) out.push(String(c));
   return out;
 };
@@ -52,13 +54,19 @@ export function locatorSearch(products, rawQuery, { limit = 30 } = {}) {
   if (!q) return { kind: "empty", items: [], total: 0, exact: null };
   const eligible = (products || []).filter((p) => p && p.id && p.name && !p.deleted);
 
-  const codeHits = assistantCodeHits(eligible, q);
-  let exact = null;
-  if (codeHits.length) {
-    let pick = codeHits.filter((p) => numberRank(p, q) === 2);
-    if (!pick.length) pick = codeHits.filter((p) => codeOf(p).some((c) => c === q));
-    if (pick.length === 1) exact = pick[0];
-  }
+  // The Store Assistant's own lookup first (the same products, in the same
+  // order, as its search box). Then the app's shared code matcher adds what the
+  // assistant's does not cover: a manufacturer's printed barcode (perfume box
+  // EAN, in every UPC/EAN spelling) and a code typed in the other case.
+  const assistantHits = assistantCodeHits(eligible, q);
+  const inAssistant = new Set(assistantHits.map((p) => p.id));
+  const codeHits = /\d/.test(q)
+    ? [...assistantHits, ...eligible.filter((p) => !inAssistant.has(p.id) && codeMatchesQuery(p, q))]
+    : assistantHits;
+  const ql = q.toLowerCase();
+  let pick = codeHits.filter((p) => numberRank(p, q) === 2);
+  if (!pick.length) pick = codeHits.filter((p) => codeOf(p).some((c) => c.toLowerCase() === ql));
+  const exactCandidate = pick.length === 1 ? pick[0] : null;
 
   const sq = squash(q);
   const tokens = words(q);
@@ -84,6 +92,12 @@ export function locatorSearch(products, rawQuery, { limit = 30 } = {}) {
     if (seen.has(p.id)) continue;
     seen.add(p.id); all.push(p);
   }
+  // A code opens its product straight away only when it can mean nothing else:
+  // no product NAME matches it ("990" is a New Balance model as well as label
+  // 00000990) and it is at least 4 characters (each digit of a longer code
+  // typed one by one is somebody's short label number on the way). Otherwise
+  // the code's product is simply listed first.
+  const exact = exactCandidate && scored.length === 0 && q.replace(/\s/g, "").length >= 4 ? exactCandidate : null;
   if (all.length) {
     return { kind: codeHits.length ? "code" : "results", items: all.slice(0, limit), total: all.length, exact };
   }
