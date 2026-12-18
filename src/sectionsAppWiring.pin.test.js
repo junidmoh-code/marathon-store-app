@@ -118,7 +118,9 @@ describe("the order screen's sneaker lane follows the shop's own section", () =>
   });
   it("the gate, the availability read and the ✕ note read the section hub's own cells and promises", () => {
     expect(APP).toContain("const sneakerCellsOf = (hub) => sectionSneaker[hub]?.state || sneakerCellsState(hub);");
-    expect(APP).toContain("const sneakerPromisedOf = (hub) => sectionSneaker[hub]?.promised || sneakerPromisedMap(hub);");
+    expect(APP).toContain("const basePromisedOf = (hub) => sectionSneaker[hub]?.promised || sneakerPromisedMap(hub);");
+    // S115: the grid's promises also net website / other-shop reservations; checkout's promisedFor does not (below).
+    expect(APP).toContain("const sneakerPromisedOf = (hub) => reservedPromisedMaps[hub] || basePromisedOf(hub);");
     const ready = between("const sneakerGateReady = (hub) => {", "};");
     expect(ready).toContain("const st = sneakerCellsOf(hub);");
     expect(APP).toContain("cellAvailability({ cells: sneakerCellsOf(hub).cells, promised: sneakerPromisedOf(hub), productId: pid, size });");
@@ -127,8 +129,8 @@ describe("the order screen's sneaker lane follows the shop's own section", () =>
   it("the resolver and the cart allocation are handed ONLY this shop's hubs beside the Hub 1 / Hub 2 pair", () => {
     const data = between("const sneakerHubData = () => ({", "\n  });");
     expect(data).not.toBeNull();
-    expect(data).toContain('hub1: { cells: hub1CellsState.cells, promised: hub1Promised, ready: sneakerGateReady("hub1") },');
-    expect(data).toContain('hub2: { cells: hub2CellsState.cells, promised: hub2ReadyPromised, ready: sneakerGateReady("hub2") },');
+    expect(data).toContain('hub1: { cells: hub1CellsState.cells, promised: reservedPromisedMaps.hub1, ready: sneakerGateReady("hub1") },');
+    expect(data).toContain('hub2: { cells: hub2CellsState.cells, promised: reservedPromisedMaps.hub2, ready: sneakerGateReady("hub2") },');
     expect(data).toContain("...Object.fromEntries(Object.keys(sectionSneaker).map((h) => [h, {");
     // one hubData for both walks, so the tile and the checkout cannot disagree
     expect(APP.split("hubData: sneakerHubData(),").length - 1).toBe(2);
