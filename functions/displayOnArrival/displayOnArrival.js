@@ -353,10 +353,11 @@ function wipedShopRequest(before, after) {
 /** Raises a DIVISION request (no customer data copied) for a wiped shop request. Hub 3 only. */
 async function reraiseWipedShop(db, orderId, before, after, { nowMs = Date.now(), registry = null } = {}) {
   if (!wipedShopRequest(before, after)) return { skip: "not_wiped" };
-  const reg = registry || await loadNetwork(db);
   const shop = S.requestStoreFor(before);
   const hub = before.displayRefillHub || before.hub || before.placedAtHub;
-  if (!hub || !REPLACE_ON_SOLD_HUBS.includes(hub) || !S.gatedSneakerHubs(reg).includes(hub)) return { skip: "hub_not_in_scope" };
+  if (!hub || !REPLACE_ON_SOLD_HUBS.includes(hub)) return { skip: "hub_not_in_scope" };   // before any read
+  const reg = registry || await loadNetwork(db);
+  if (!S.gatedSneakerHubs(reg).includes(hub)) return { skip: "hub_not_in_scope" };
   const division = sectionOf(reg, hub);
   if (division === null || division === undefined) return { skip: "hub_has_no_division" };
   if (!divisionShops(reg, division).includes(shop)) return { skip: "shop_not_in_division" };

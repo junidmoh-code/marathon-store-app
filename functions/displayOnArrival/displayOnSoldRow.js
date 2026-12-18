@@ -8,6 +8,10 @@
 // through raiseForDivision, which skips when a display stands at either shop or
 // a request is open and is idempotent through its logKey.
 // NOT a partner-sale close (displayReplacementOnSale schedules its own).
+// PARTNER SALE: displayReplacementOnSale fires on the order write at sale time and its request is
+// in the open index well before the till's movement-driven close (~2 min later), so
+// raiseForDivision's shop-key open check skips. If both ever land within the same second, the
+// worst case is two display requests for one shoe (staff send one), never a lost one.
 // SCOPE: REPLACE_ON_SOLD_HUBS only (Hub 3). Hub 1 / Hub 2 are untouched.
 //
 // DEPLOY BY NAME (functions are shared with marathon-pos-app):
@@ -33,9 +37,10 @@ function soldRowNeedsReplacement(before, after) {
 
 async function handleSoldRow(db, { store, pid, rowId, before, after, nowMs = Date.now(), registry = null }) {
   if (!soldRowNeedsReplacement(before, after)) return { skip: "not_a_sold_display" };
-  const reg = registry || await loadNetwork(db);
   const hub = after.bookedHub || before.bookedHub;
-  if (!hub || !REPLACE_ON_SOLD_HUBS.includes(hub) || !S.gatedSneakerHubs(reg).includes(hub)) return { skip: "hub_not_in_scope" };
+  if (!hub || !REPLACE_ON_SOLD_HUBS.includes(hub)) return { skip: "hub_not_in_scope" };   // before any read
+  const reg = registry || await loadNetwork(db);
+  if (!S.gatedSneakerHubs(reg).includes(hub)) return { skip: "hub_not_in_scope" };
   const division = sectionOf(reg, hub);
   if (division === null || division === undefined) return { skip: "hub_has_no_division" };
   if (!divisionShops(reg, division).includes(store)) return { skip: "shop_not_in_division", hub, pid, division };

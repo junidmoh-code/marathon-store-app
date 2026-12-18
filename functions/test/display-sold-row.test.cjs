@@ -36,7 +36,7 @@ const SHOE = { name: "Nike Dunk Low Panda", categoryKey: "sneakers", photoUrl: "
 const seed = (extra = {}) => ({ products: { p1: SHOE }, stock: { hub3: { p1: { 8: 2, 9: { qty: 1 } } }, hub1: { p1: { 8: 1 } } }, ...extra });
 const orders = (db) => Object.values(db.root.orders || {});
 const OPEN = { status: "open", sizeKey: "8", bookedHub: "hub3" };
-const SOLD = { ...OPEN, status: "closed", closedReason: "sold", closedVia: "sale", closedRef: "ord9" };
+const SOLD = { ...OPEN, status: "closed", closedReason: "sold", closedVia: "pos_sale", closedRef: "ord9" };
 const ev = (store, before, after, extra = {}) => ({ store, pid: "p1", rowId: "r1", before, after, nowMs: NOW, registry: REG, ...extra });
 
 test("soldRowNeedsReplacement truth table", () => {
@@ -168,4 +168,28 @@ test("a wiped Marathon-shop request booked to Hub 3 is out of the division: skip
   const r = await DOA.reraiseWipedShop(db, "001", shopReq({ destShop: "marathon-pe", displayRefillHub: "hub3" }), NEWORDER, { registry: REG, nowMs: NOW });
   assert.equal(r.skip, "shop_not_in_division");
   assert.equal(JSON.stringify(db.root), before);
+});
+
+test("till close via pos_sale_hub also raises", async () => {
+  const db = fakeDb(seed());
+  assert.equal((await handleSoldRow(db, ev("concrete", OPEN, { ...SOLD, closedVia: "pos_sale_hub" }))).raised, true);
+});
+
+test("a manual close as sold raises too: a sold display asks for its replacement however it was closed", async () => {
+  const db = fakeDb(seed());
+  assert.equal((await handleSoldRow(db, ev("concrete", OPEN, { ...SOLD, closedVia: "manual" }))).raised, true);
+});
+
+test("a partner order already scheduled for the same shop+product: pos_sale close skips, no new order", async () => {
+  const partner = { id: "010", createdAt: iso(NOW - 120000), status: "incoming", requestDisplayPartner: true, productId: "p1", destShop: "concrete", displayRefillHub: "hub3", displayRefillScheduledAt: iso(NOW) };
+  const db = fakeDb(seed({ orders: { "010": partner }, display_requests_open: { concrete: { p1: { "010": true } } } }));
+  const r = await handleSoldRow(db, ev("concrete", OPEN, SOLD));
+  assert.equal(r.skip, "request_open");
+  assert.equal(orders(db).length, 1);
+});
+
+test("hub outside scope costs no read (no registry load)", async () => {
+  const db = { ref() { throw new Error("read"); } };
+  assert.equal((await handleSoldRow(db, { store: "trophy", pid: "p1", rowId: "r1", before: { ...OPEN, bookedHub: "hub1" }, after: { ...SOLD, bookedHub: "hub1" }, nowMs: NOW })).skip, "hub_not_in_scope");
+  assert.equal((await DOA.reraiseWipedShop(db, "001", shopReq({ destShop: "trophy", displayRefillHub: "hub1" }), NEWORDER, { nowMs: NOW })).skip, "hub_not_in_scope");
 });
