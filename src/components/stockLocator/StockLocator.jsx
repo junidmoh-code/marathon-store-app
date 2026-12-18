@@ -74,6 +74,7 @@ function ProductResult({ product, registry, online, onRetry }) {
   const [selRaw, setSel] = useState(null); // selected size key — pure UI state
   // A selected size that sells out while on screen drops out of the strip: forget it then.
   const sel = selRaw != null && view.bySize.some((s) => s.key === selRaw) ? selRaw : null;
+  useEffect(() => { if (selRaw != null && sel == null) setSel(null); }, [selRaw, sel]);
   const num = labelNumberOf(product);
   const meta = [num ? `#${num}` : null, product.sku ? String(product.sku) : null, priceText(product)].filter(Boolean).join(" · ");
   const brand = brandOf(product);
