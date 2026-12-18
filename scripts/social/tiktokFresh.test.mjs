@@ -45,7 +45,7 @@ describe("a fresh post", () => {
     _resetBlock();
     const store = mk(); const e = entryFor(store, 2);
     const r = await checkCandidate(candidateFromEntry(e), { io: web({ h2: { cents: 85000, avail: false } }) });
-    expect(r).toMatchObject({ ok: false, hold: { kind: "stock" } });
+    expect(r).toMatchObject({ ok: false, hold: { kind: "stock" } }); // a price is drawn in the picture
   });
   it("is held when the price changed after it was made (the drawn price no longer matches)", async () => {
     _resetBlock();
