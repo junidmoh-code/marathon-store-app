@@ -123,7 +123,7 @@ describe("evaluate: price drawn into the picture", () => {
     });
     it("holds a picture with several products: their drawn prices and total are not read", () => {
       const r = evaluate(c({ products: [prod(1), prod(2)] }), liveOf({ h1: body("h1", 100), h2: body("h2", 100) }), [[100]]);
-      expect(r).toMatchObject({ ok: false, hold: { kind: "stock" } });
+      expect(r).toMatchObject({ ok: false, hold: { kind: "drawn" } });
     });
     it("checkCandidate reads the picture only after the stock check passes, and never without a reader", async () => {
       const f = async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => body("h1", 85000) });
