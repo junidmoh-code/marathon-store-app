@@ -889,3 +889,24 @@ Known edges, accepted (architect review, 5 Dec 2026):
   the release: the sale and the reserve both deduct for a few minutes, then `online_reserve_net` gives one back.
 - The release checks the online-orders flag and the order's claim `saleId`, not which login made the claim.
 
+## Releasing a finished order's holds (S115-RESERVED, 18 Dec 2026)
+
+Why: website order #3678 was cancelled but its hold row stayed, so Hub 1's only size 4 stayed "reserved" and a shop
+order for it was refused at checkout. A hold row now goes when its order ends.
+
+Rule (`onlineReservationRelease`, trigger on `/online_orders/{orderId}/status`): when the status becomes `cancelled`,
+`closed` or `fulfilled_elsewhere` (never `packed`: a packed order still holds the lines it resolves), the function
+re-reads the status (does nothing if it is no longer terminal), reads the order's `lines`, and for each distinct
+pid/sizeKey reads the exact row `online_reservations/{pid}/{sizeKey}/{orderId}`.
+
+- A row with `out` units is left alone: those units are off the shelf and `onlineReserveSweep` returns them.
+- Any other row is removed (in a transaction, so a row that gains `out` meanwhile is kept). Before it goes, it is
+  written to `/online_reservations_released/{orderId}/{pid}__{sizeKey}` = `{ row, status, releasedAt, by }` (the undo
+  record: put `row` back to restore), and `shopify_inventory_dirty/{pid}` and `shopify_inventory_dirty_concrete/{pid}`
+  are bumped so the website count updates.
+- Order ids must match `/^[A-Za-z0-9_-]{1,120}$/`.
+
+Deploy: `firebase deploy --only functions:onlineReservationRelease`. Holds already stale today are cleared once with
+`scripts/online/release-stale-reservations.mjs` (dry run by default; `--apply --log <file>` writes a rollback file first;
+`--undo <file>` restores).
+
