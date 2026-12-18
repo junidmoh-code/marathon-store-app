@@ -17,7 +17,7 @@
 const { onValueCreated } = require("firebase-functions/v2/database");
 const admin = require("firebase-admin");
 const { nextCuts, PRICE_FIELDS } = require("./cutTracker.cjs");
-const { isSupplierReceipt } = require("./supplierReceipt.cjs");
+const { isSupplierReceipt, isPlainReceiveAtBranch } = require("./supplierReceipt.cjs");
 const { handleCutSpecial } = require("./specialRevert.js");
 const { loadNetwork } = require("../lib/network-load.cjs");
 const { locationOf } = require("../lib/network-registry.cjs");
@@ -34,11 +34,20 @@ const RETRY_FOR_MS = 60 * 60 * 1000;
 async function receiptsSince(db, pid, sinceMs, nowMs, registry) {
   if (!(nowMs - sinceMs <= RECONCILE_WINDOW_MS)) return [];
   const snap = await db.ref("stock_movements").orderByChild("ts").startAt(new Date(sinceMs).toISOString()).once("value");
-  const out = [];
+  const locOf = (id) => locationOf(registry, id);
+  const rows = [];
   snap.forEach((ch) => {
     const m = ch.val();
-    if (m && m.productId === pid && isSupplierReceipt(m, (id) => locationOf(registry, id))) out.push([ch.key, m]);
+    if (m && m.productId === pid) rows.push([ch.key, m]);
   });
+  // S112: a plain hub/shop receive counts only after that location's opening period (a missing node = not counting here;
+  // only the live trigger starts a period). One leaf read per distinct location.
+  const until = new Map();
+  for (const loc of new Set(rows.filter(([, m]) => isPlainReceiveAtBranch(m, locOf)).map(([, m]) => m.to))) {
+    const v = (await db.ref(`special_revert/openingUntilMs/${loc}`).once("value")).val();
+    until.set(loc, typeof v === "number" ? v : null);
+  }
+  const out = rows.filter(([, m]) => isSupplierReceipt(m, locOf, (id) => until.get(id)));
   return out.sort((a, b) => String(a[1].ts).localeCompare(String(b[1].ts)));
 }
 

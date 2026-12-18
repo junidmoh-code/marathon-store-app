@@ -1,17 +1,23 @@
-// ─── specialRevertOnReceipt — a special ends when new stock arrives (S32) ────
-// Fires on every new /stock_movements row. Only a SUPPLIER RECEIPT into Central
-// or a hub (supplierReceipt.cjs — an allow-list) for a product with a
-// /specials entry does anything: the entry is CLAIMED in a transaction (so one
-// receipt — or a burst of them — ends the special once), then the special_end
-// price batch + /price_reverts log land in one atomic update. Transfers, sales,
+// ─── specialRevertOnReceipt — a special ends when new stock arrives (S32, S112) ─
+// Fires on every new /stock_movements row. Only a SUPPLIER RECEIPT
+// (supplierReceipt.cjs — an allow-list) for a product with a /specials or
+// /special_cuts entry does anything: the entry is CLAIMED in a transaction (so
+// one receipt — or a burst of them — ends the special once), then the price
+// batch + /price_reverts log land in one atomic update. Transfers, sales,
 // returns, counts, merges, refill/display registrations never match.
+// S112 (Junid, 18 Dec): EVERY receive path counts — Central, hubs and shops.
+// The opening-period guard replaces the old blanket shop exclusion: a plain
+// receive at a hub/shop before /special_revert/openingUntilMs/{loc} is a load
+// count and does not end a special; a location with no node yet starts its
+// period (receipt time + 30 days) on its first plain receive. WhatsApp
+// stock-in and Central receives always count.
 // Deploy BY NAME (functions are shared with marathon-pos-app):
 //   firebase deploy --only functions:specialRevertOnReceipt
 "use strict";
 
 const { onValueCreated } = require("firebase-functions/v2/database");
 const admin = require("firebase-admin");
-const { isSupplierReceipt } = require("./supplierReceipt.cjs");
+const { isSupplierReceipt, isPlainReceiveAtBranch, OPENING_MS } = require("./supplierReceipt.cjs");
 const { buildAutoRevert, specialSetAtOf, batchIdFor } = require("./revertCore.cjs");
 const { buildPriceBatch } = require("./priceBatch.generated.cjs");
 const { planCutRevert } = require("./cutTracker.cjs");
@@ -33,7 +39,31 @@ const sameSpecial = (a, b) => !!a && !!b && a.startedAt === b.startedAt && (a.ba
 async function handleMovement(db, movementId, m, { nowMs = Date.now(), registry = null } = {}) {
   if (!m || m.type !== "received") return { skip: "not_received" };
   const reg = registry || await loadNetwork(db);
-  if (!isSupplierReceipt(m, (id) => locationOf(reg, id))) return { skip: "not_supplier_receipt" };
+  const locOf = (id) => locationOf(reg, id);
+  let until = null;
+  if (isPlainReceiveAtBranch(m, locOf)) {
+    // one tiny leaf read, only for a plain hub/shop receive
+    const leaf = db.ref(`special_revert/openingUntilMs/${m.to}`);
+    const v = (await leaf.once("value")).val();
+    if (typeof v === "number") until = v;
+    else {
+      // a new location: its first plain receive starts the opening period and is not new stock itself
+      const receiptMs = Date.parse(m.ts || m.appliedAt || "");
+      const start = (Number.isFinite(receiptMs) ? receiptMs : nowMs) + OPENING_MS;
+      await leaf.transaction((cur) => (cur === null || cur === undefined ? start : undefined), undefined, false);
+      return { skip: "opening_period_started" };
+    }
+  }
+  if (!isSupplierReceipt(m, locOf, until === null ? undefined : () => until)) {
+    if (until !== null && isPlainReceiveAtBranch(m, locOf)) {
+      // inside the opening period: visible only for a product that is on special
+      const pid = m.productId;
+      const [cuts, card] = await Promise.all([`special_cuts/${pid}`, `specials/${pid}`].map((p) => db.ref(p).once("value").then((x) => x.val())));
+      if (cuts || card) await db.ref(`price_reverts/skipped_${movementId}_cut`).set({ kind: "skipped", source: "opening_period", pid, why: "opening_period", movementId, atMs: nowMs });
+      return { skip: "opening_period" };
+    }
+    return { skip: "not_supplier_receipt" };
+  }
   const card = await handleCardSpecial(db, movementId, m, { nowMs });
   const cut = await handleCutSpecial(db, movementId, m, { nowMs });
   if (card.reverted) return { ...card, cut, card };
