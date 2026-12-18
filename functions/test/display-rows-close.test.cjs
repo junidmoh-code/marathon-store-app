@@ -477,3 +477,21 @@ test("ageRefusalReason: plural rows read as plural, and never as one", () => {
   };
   assert.match(ageRefusalReason(byRow, "9", SALE_TS), /records .* were all registered after/);
 });
+
+test("S107: cellQtyAtSale reads m.after[hub] only when it is a finite number >= 0", () => {
+  const { cellQtyAtSale } = require("../displayRows/lib.cjs");
+  assert.equal(cellQtyAtSale({ after: { hub2: 0 } }, "hub2"), 0);
+  assert.equal(cellQtyAtSale({ after: { hub2: 3 } }, "hub2"), 3);
+  for (const m of [{}, null, { after: null }, { after: [] }, { after: { hub2: "1" } }, { after: { hub2: -1 } }, { after: { hub2: NaN } }, { after: { hub1: 0 } }]) {
+    assert.equal(cellQtyAtSale(m, "hub2"), undefined, JSON.stringify(m));
+  }
+});
+
+test("S107: resolveHubSale with cellQtyAtSale skips the age bound and ignores cellQty", () => {
+  const old = { openRowsByStore: { trophy: [{ rowId: "a" }] }, movementTs: new Date(NOW - 10 * 60 * 1000).toISOString(), nowMs: NOW };
+  const ok = resolveHubSale({ ...old, cellQty: 7, cellQtyAtSale: 0 });
+  assert.equal(ok.ok, true); assert.match(ok.why, /from the sale record/);
+  assert.match(resolveHubSale({ ...old, cellQtyAtSale: 1 }).why, /still holds 1/);
+  assert.match(resolveHubSale({ ...old, cellQty: 0, cellQtyAtSale: undefined }).why, /too long to attribute/);
+  assert.match(resolveHubSale({ ...old, cellQty: 0, cellQtyAtSale: "0" }).why, /too long to attribute/);
+});
