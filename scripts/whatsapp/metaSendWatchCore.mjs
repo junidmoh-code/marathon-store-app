@@ -57,11 +57,11 @@ export function judge({ failures, tokenInfo, health, analytics, nowMs, consecuti
   const held = [];
   const inputs = { failures, tokenInfo, health, analytics };
   const tokenRejected = [tokenInfo, health, analytics].some(isAuthErr);
-  if (tokenRejected) causes.push({ key: "token", line: TOKEN_REJECTED_LINE });
+  if (tokenRejected) causes.push({ key: "token-rejected", line: TOKEN_REJECTED_LINE }); // own key: an earlier 24 h expiry warning must not hide it
 
   for (const name of INPUTS) {
     const v = inputs[name];
-    if (isAuthErr(v)) { next[name] = 0; continue; } // reported as the token cause, not as a watch error
+    if (isAuthErr(v)) { next[name] = 0; held.push(INPUT_KEY[name]); continue; } // held: no "back to normal" while the token is dead // reported as the token cause, not as a watch error
     if (hasErr(v)) {
       held.push(INPUT_KEY[name]);
       next[name] = (consecutiveErrors[name] || 0) + 1;

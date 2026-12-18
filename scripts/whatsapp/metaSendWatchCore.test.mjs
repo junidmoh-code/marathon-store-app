@@ -131,11 +131,14 @@ test("token realert is 24 h, others 60 min", () => {
 test("Meta code 190 or HTTP 401 gives an immediate token cause, once, with no watch-error", () => {
   for (const bad of [{ error: "x", code: 190 }, { error: "x", status: 401 }]) {
     const r = judge({ failures: fails(0), tokenInfo: bad, health: bad, analytics: bad, nowMs: NOW });
-    assert.deepEqual(keys(r), ["token"]);
+    assert.deepEqual(keys(r), ["token-rejected"]);
     assert.match(r.causes[0].line, /rejected \(code 190\).*system-users.*gcloud secrets versions add/);
-    assert.deepEqual(r.held, []);
+    assert.deepEqual(r.held.sort(), ["delivery", "health", "token"]); // no false "back to normal" while the token is dead
     assert.deepEqual(r.consecutiveErrors, { failures: 0, tokenInfo: 0, health: 0, analytics: 0 });
   }
+  // a rejection is not hidden by an expiry warning mailed earlier under "token"
+  const st = dueAlerts([{ key: "token", line: "expires" }], {}, NOW).state;
+  assert.deepEqual(dueAlerts([{ key: "token-rejected", line: "R" }], st, NOW + 30 * MIN).due.map((c) => c.key), ["token-rejected"]);
   // a non-auth error code does not
   assert.deepEqual(keys(judge({ health: { error: "x", code: 100 }, nowMs: NOW })), []);
 });
