@@ -9,6 +9,11 @@ export const MIN_SENT = 30;
 export const MIN_RATIO = 0.6;
 export const ERROR_RUNS = 3;
 export const REALERT_MS = 60 * 60e3;
+export const REALERT_BY_KEY = { token: 24 * 3600e3 };
+// Input -> cause key it is responsible for. When the input could not be read, that key is "held":
+// its alert state is left untouched and it is never reported as cleared.
+export const INPUT_KEY = { failures: "send-failures", tokenInfo: "token", health: "health", analytics: "delivery" };
+export const TOKEN_REJECTED_LINE = "Meta WhatsApp token rejected (code 190): rotate in Business Settings > System users https://business.facebook.com/settings/system-users , then `gcloud secrets versions add meta-whatsapp-token`";
 export const INPUTS = ["failures", "tokenInfo", "health", "analytics"];
 
 export function countFailures(logEntries, nowMs, windowMs = WINDOW_MS) {
@@ -43,15 +48,22 @@ export function analyticsTotals(analytics, nowMs) {
 }
 
 const hasErr = (x) => x && typeof x === "object" && "error" in x && x.error;
+// Meta says the token is bad: error code 190 or HTTP 401 (kept on the settled value by the runner).
+const isAuthErr = (x) => hasErr(x) && (Number(x.code) === 190 || Number(x.status) === 401);
 
 export function judge({ failures, tokenInfo, health, analytics, nowMs, consecutiveErrors = {} } = {}) {
   const causes = [];
   const next = {};
+  const held = [];
   const inputs = { failures, tokenInfo, health, analytics };
+  const tokenRejected = [tokenInfo, health, analytics].some(isAuthErr);
+  if (tokenRejected) causes.push({ key: "token", line: TOKEN_REJECTED_LINE });
 
   for (const name of INPUTS) {
     const v = inputs[name];
+    if (isAuthErr(v)) { next[name] = 0; continue; } // reported as the token cause, not as a watch error
     if (hasErr(v)) {
+      held.push(INPUT_KEY[name]);
       next[name] = (consecutiveErrors[name] || 0) + 1;
       if (next[name] >= ERROR_RUNS) {
         causes.push({ key: `watch-error-${name}`, line: `Meta send watchdog could not read ${name} for ${next[name]} runs in a row: ${String(v.error).slice(0, 200)}` });
@@ -69,7 +81,9 @@ export function judge({ failures, tokenInfo, health, analytics, nowMs, consecuti
   if (tokenInfo && !hasErr(tokenInfo)) {
     const d = tokenInfo.data ?? tokenInfo;
     const exp = Number(d.expires_at) || 0;
-    if (d.is_valid === false) {
+    if (tokenRejected) {
+      // already reported as rejected
+    } else if (d.is_valid === false) {
       causes.push({ key: "token", line: "Meta WhatsApp token is no longer valid (debug_token is_valid=false)" });
     } else if (exp > 0 && exp * 1000 - nowMs <= TOKEN_WARN_MS) {
       const days = Math.max(0, (exp * 1000 - nowMs) / 86400e3).toFixed(1);
@@ -100,17 +114,17 @@ export function judge({ failures, tokenInfo, health, analytics, nowMs, consecuti
     }
   }
 
-  return { causes, consecutiveErrors: next };
+  return { causes, consecutiveErrors: next, held };
 }
 
 // state: {lastAlert: {key: ms}}
-export function dueAlerts(causes, state, nowMs) {
+export function dueAlerts(causes, state, nowMs, held = []) {
   const lastAlert = { ...(state?.lastAlert || {}) };
-  const present = new Set(causes.map((c) => c.key));
+  const present = new Set([...causes.map((c) => c.key), ...held]);
   const due = [];
   for (const c of causes) {
     const last = lastAlert[c.key];
-    if (last === undefined || nowMs - last >= REALERT_MS) {
+    if (last === undefined || nowMs - last >= (REALERT_BY_KEY[c.key] ?? REALERT_MS)) {
       due.push(c);
       lastAlert[c.key] = nowMs;
     }

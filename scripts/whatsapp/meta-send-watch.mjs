@@ -37,7 +37,7 @@ const errMsg = (e) => scrub(e?.message || e).split("\n")[0].slice(0, 300);
 
 function logFilter(nowMs) {
   const since = new Date(nowMs - WINDOW_MS).toISOString();
-  return `resource.type="cloud_run_revision" AND resource.labels.service_name=("outboxinstantsend" OR "metafallbacksweep") AND textPayload:"meta-send:" AND timestamp>="${since}"`;
+  return `resource.type="cloud_run_revision" AND resource.labels.service_name=("outboxinstantsend" OR "metafallbacksweep") AND textPayload:"meta-send:" AND -textPayload:"\\"outcome\\":\\"sent\\"" AND timestamp>="${since}"`;
 }
 
 async function readFailures(nowMs) {
@@ -63,13 +63,27 @@ async function readToken() {
 async function graph(url) {
   const r = await fetch(url, { headers: { Authorization: `Bearer ${TOKEN}` }, signal: AbortSignal.timeout(30e3) });
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`HTTP ${r.status} ${body?.error?.message || ""}`);
+  if (!r.ok) {
+    const e = new Error(`HTTP ${r.status} ${body?.error?.message || ""}`);
+    e.status = r.status; e.code = body?.error?.code;
+    throw e;
+  }
   return body;
 }
 
-const settle = async (fn) => { try { return await fn(); } catch (e) { return { error: errMsg(e) }; } };
+const settle = async (fn) => { try { return await fn(); } catch (e) { return { error: errMsg(e), code: e?.code, status: e?.status }; } };
 
-function readJson(f, dflt) { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return dflt; } }
+function readJson(f, dflt) {
+  try { const v = JSON.parse(fs.readFileSync(f, "utf8")); return v && typeof v === "object" && !Array.isArray(v) ? v : dflt; } catch { return dflt; }
+}
+function writeJsonAtomic(f, v) {
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  const tmp = `${f}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(v, null, 2));
+  fs.renameSync(tmp, f);
+}
+// Local writes must never stop the state from being saved: log and carry on.
+function tryWrite(what, fn) { try { fn(); return true; } catch (e) { console.error(`write failed (${what}): ${errMsg(e)}`); return false; } }
 
 function appendStatus(line) {
   fs.mkdirSync(path.dirname(STATUS_FILE), { recursive: true });
@@ -90,7 +104,9 @@ async function sendMail(subject, file) {
 async function main() {
   const now = new Date(), nowMs = now.getTime();
   const state = readJson(STATE_FILE, {});
-  state.lastAlert ||= {}; state.consecutiveErrors ||= {}; state.pending ||= null;
+  state.lastAlert = state.lastAlert && typeof state.lastAlert === "object" ? state.lastAlert : {};
+  state.consecutiveErrors = state.consecutiveErrors && typeof state.consecutiveErrors === "object" ? state.consecutiveErrors : {};
+  state.pending = Array.isArray(state.pending) ? state.pending : state.pending && typeof state.pending === "object" ? [state.pending] : [];
 
   const failures = await settle(() => readFailures(nowMs));
   let tokenInfo, health, analytics;
@@ -106,20 +122,20 @@ async function main() {
   const verdict = judge({ failures, tokenInfo, health, analytics, nowMs, consecutiveErrors: state.consecutiveErrors });
   state.consecutiveErrors = verdict.consecutiveErrors;
 
-  // Retry a mail that failed earlier (files already written, never rewritten).
-  if (state.pending) {
-    if (DRY) console.log(`[dry-run] would retry pending mail ${state.pending.file}`);
-    else {
-      try { await sendMail(state.pending.subject, state.pending.file); for (const k of state.pending.keys || []) state.lastAlert[k] = nowMs; state.pending = null; }
-      catch (e) { console.error(`pending mail retry failed: ${errMsg(e)}`); }
-    }
+  // Retry every mail that failed earlier (files already written, never rewritten).
+  const origLast = { ...state.lastAlert };
+  const stillPending = [];
+  for (const p of state.pending) {
+    if (DRY) { console.log(`[dry-run] would retry pending mail ${p.file}`); stillPending.push(p); continue; }
+    try { await sendMail(p.subject, p.file); for (const k of p.keys || []) state.lastAlert[k] = nowMs; }
+    catch (e) { console.error(`pending mail retry failed: ${errMsg(e)}`); stillPending.push(p); }
   }
-  const pendingKeys = new Set(state.pending?.keys || []);
+  const pendingKeys = new Set(stillPending.flatMap((p) => p.keys || []));
   const causes = verdict.causes;
-  const d = dueAlerts(causes, state, nowMs);
+  const d = dueAlerts(causes, state, nowMs, verdict.held);
   const due = d.due.filter((c) => !pendingKeys.has(c.key));
-  const newState = { ...state, lastAlert: d.state.lastAlert };
-  for (const k of pendingKeys) if (state.lastAlert[k] === undefined) delete newState.lastAlert[k]; // still unsent
+  const newState = { ...state, lastAlert: d.state.lastAlert, pending: stillPending };
+  for (const k of pendingKeys) { if (origLast[k] === undefined) delete newState.lastAlert[k]; else newState.lastAlert[k] = origLast[k]; } // still unsent
 
   const tot = analytics && !analytics.error ? analyticsTotals(analytics, nowMs) : null;
   const fc = failures?.error ? `ERR(${failures.error})` : failures.count;
@@ -134,14 +150,16 @@ async function main() {
       console.log(`[dry-run] would write ${file} and email "${subject}":\n${body}`);
       for (const c of due) console.log(`[dry-run] would append: ALERT ${ts} S114 META: ${c.line}`);
     } else {
-      for (const c of due) appendStatus(`ALERT ${ts} S114 META: ${c.line}`);
-      fs.mkdirSync(INBOX, { recursive: true });
-      fs.writeFileSync(file, body);
-      try { await sendMail(subject, file); }
-      catch (e) {
-        console.error(`alert mail failed, will retry: ${errMsg(e)}`);
-        for (const c of due) delete newState.lastAlert[c.key];
-        newState.pending = { file, subject, keys: due.map((c) => c.key) };
+      tryWrite("status", () => { for (const c of due) appendStatus(`ALERT ${ts} S114 META: ${c.line}`); });
+      const wrote = tryWrite("inbox", () => { fs.mkdirSync(INBOX, { recursive: true }); fs.writeFileSync(file, body); });
+      let sent = false;
+      if (wrote) {
+        try { await sendMail(subject, file); sent = true; }
+        catch (e) { console.error(`alert mail failed, will retry: ${errMsg(e)}`); }
+      }
+      if (!sent) {
+        for (const c of due) { if (origLast[c.key] === undefined) delete newState.lastAlert[c.key]; else newState.lastAlert[c.key] = origLast[c.key]; }
+        if (wrote) newState.pending.push({ file, subject, keys: due.map((c) => c.key) });
       }
     }
   }
@@ -150,16 +168,14 @@ async function main() {
     const note = `Meta WhatsApp back to normal: ${d.cleared.join(", ")} no longer firing as of ${ts}.\n`;
     if (DRY) { console.log(`[dry-run] would email back-to-normal: ${d.cleared.join(", ")}`); }
     else {
-      for (const k of d.cleared) appendStatus(`OK ${ts} S114 META: ${k} back to normal`);
-      fs.writeFileSync(file, note);
-      try { await sendMail("[S114-METANOTIFY] Meta WhatsApp back to normal", file); }
-      catch (e) { console.error(`back-to-normal mail failed: ${errMsg(e)}`); }
+      tryWrite("status", () => { for (const k of d.cleared) appendStatus(`OK ${ts} S114 META: ${k} back to normal`); });
+      if (tryWrite("inbox", () => { fs.mkdirSync(INBOX, { recursive: true }); fs.writeFileSync(file, note); })) {
+        try { await sendMail("[S114-METANOTIFY] Meta WhatsApp back to normal", file); }
+        catch (e) { console.error(`back-to-normal mail failed: ${errMsg(e)}`); }
+      }
     }
   }
-  if (!DRY) {
-    fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
-    fs.writeFileSync(STATE_FILE, JSON.stringify(newState, null, 2));
-  }
+  if (!DRY) tryWrite("state", () => writeJsonAtomic(STATE_FILE, newState));
 }
 
 main().catch((e) => { console.error(`meta-send-watch crashed: ${errMsg(e)}`); process.exit(1); });

@@ -101,3 +101,41 @@ test("cleared: reported once when a previously alerted cause is gone", () => {
   // never-alerted cause does not produce cleared
   assert.deepEqual(dueAlerts([], {}, NOW).cleared, []);
 });
+
+test("held keys: an unreadable input keeps its alert state and is never cleared", () => {
+  let r = dueAlerts([{ key: "send-failures", line: "F" }], {}, NOW);
+  const j = judge({ failures: { error: "gcloud timeout" }, nowMs: NOW });
+  assert.deepEqual(j.held, ["send-failures"]);
+  const r2 = dueAlerts(j.causes, r.state, NOW + 5 * MIN, j.held);
+  assert.deepEqual(r2.cleared, []);
+  assert.equal(r2.state.lastAlert["send-failures"], NOW);
+  // no re-alert at the next interval boundary either way; and once readable and healthy it clears
+  const r3 = dueAlerts([], r2.state, NOW + 10 * MIN, []);
+  assert.deepEqual(r3.cleared, ["send-failures"]);
+});
+
+test("held maps every input to its cause key", () => {
+  const e = { error: "x" };
+  const j = judge({ failures: e, tokenInfo: e, health: e, analytics: e, nowMs: NOW });
+  assert.deepEqual(j.held.sort(), ["delivery", "health", "send-failures", "token"]);
+});
+
+test("token realert is 24 h, others 60 min", () => {
+  let r = dueAlerts([{ key: "token", line: "T" }, { key: "health", line: "H" }], {}, NOW);
+  r = dueAlerts([{ key: "token", line: "T" }, { key: "health", line: "H" }], r.state, NOW + 61 * MIN);
+  assert.deepEqual(r.due.map((c) => c.key), ["health"]);
+  r = dueAlerts([{ key: "token", line: "T" }], r.state, NOW + 24 * 60 * MIN);
+  assert.deepEqual(r.due.map((c) => c.key), ["token"]);
+});
+
+test("Meta code 190 or HTTP 401 gives an immediate token cause, once, with no watch-error", () => {
+  for (const bad of [{ error: "x", code: 190 }, { error: "x", status: 401 }]) {
+    const r = judge({ failures: fails(0), tokenInfo: bad, health: bad, analytics: bad, nowMs: NOW });
+    assert.deepEqual(keys(r), ["token"]);
+    assert.match(r.causes[0].line, /rejected \(code 190\).*system-users.*gcloud secrets versions add/);
+    assert.deepEqual(r.held, []);
+    assert.deepEqual(r.consecutiveErrors, { failures: 0, tokenInfo: 0, health: 0, analytics: 0 });
+  }
+  // a non-auth error code does not
+  assert.deepEqual(keys(judge({ health: { error: "x", code: 100 }, nowMs: NOW })), []);
+});
