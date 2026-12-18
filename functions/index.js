@@ -7417,6 +7417,12 @@ exports.syncStaffClaim = require("./security/staffClaim.js").syncStaffClaim;
   exports.onlineReservePackRelease = onlineReserve.onlineReservePackRelease;
 }
 
+// ─── STALE WEBSITE HOLDS RELEASE BY THEMSELVES (S115-RESERVED, 18 Dec 2026) ───
+// A website order that ends cancelled / closed / fulfilled_elsewhere stops reserving its units.
+// functions/onlineReservationRelease/index.cjs, docs/ONLINE-ORDERS.md. Deploy scoped:
+//   firebase deploy --only functions:onlineReservationRelease
+exports.onlineReservationRelease = require("./onlineReservationRelease/index.cjs").onlineReservationRelease;
+
 // ─── STORE CUSTOMER ORDERS RESERVE THEIR UNIT (Junid, 13 Dec 2026 — S76-WEBSTOCK) ─
 // A customer order placed in a shop holds its unit at the source from placement until it is collected, cancelled or
 // rejected: not on the website, not for another order, not at any till. A note beside the stock — no movement.

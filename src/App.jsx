@@ -280,6 +280,8 @@ import { headwearCategoryKeyFor, headwearRenamePatch } from "./utils/headwearCat
 import { sizesForCat, sizeRunsOf, runSizes, compareSizes, sizeFamily } from "./utils/sizeRuns";
 import { orderSizesForDisplay } from "./utils/sizeDisplayOrder";
 import { findSubmitShortfall, submitShortfallMessage, reservedUnitsAt } from "./components/stock/orderSubmitGuard";
+import { mergeReservedPromised, reservedCellInfo } from "./components/stock/reservedSizes";
+import { useReservedSizes } from "./components/stock/useReservedSizes";
 import { sectionSneakerHubs, sneakerPlacementHub, clothingHubFor, extraClothingHub, shopShelfFor, readsShopShelf, shopHeldView, shopHeldBookings } from "./utils/sectionSneakerHubs";
 import { buildNewProduct, stampStyleCodeProvenance } from "./utils/newProductRecord";
 import { saveFailureMessage } from "./utils/saveFailureMessage";
@@ -9483,6 +9485,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                             customerIndex, onPickCustomer,
                             onAddClothing, onPlaceRefill, onOpenTracking, trackingPending, onAgedDisplay = null, displaySoldToday = null, splitUi = null,
                             hubQty, servingHubLabel, clothingHubLabelOf = null, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, sneakerLoading = null,
+                            onQuickViewProduct = null,
                             alternativesFor, onAlternativesShown, onAlternativePicked,
                             unavailableIds = null, unavailableHintFor = null,
                             deadForOrder = isDeactivated, wallPreview = false }) {
@@ -9514,6 +9517,9 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
   const [brand, setBrand] = useState("All");
   const [sort, setSort]   = useState("feat");
   const [qv, setQv]       = useState(null);   // quick-view product
+  // S115: tell the owner which product's size sheet is open so it can read that
+  // product's reservations (and no other).
+  useEffect(() => { onQuickViewProduct?.(qv || null); return () => onQuickViewProduct?.(null); }, [qv?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // The quick view holds the product as it was when opened. Its PRICE is read
   // from the current catalogue, so a price that lands while it is open (the
   // change feed, or the one-row recheck) shows at once. If the product has
@@ -10254,7 +10260,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                               if (!qvDP && onAgedDisplay?.(qv, sz)) { setQvNa(null); return; }
                               setQvNa(null); setQvSize(sz);
                             }}>
-                            {kidsBothLabel(sz, qv) ?? (sz === "Free Size" ? "One size" : formatSize(sz, qv))}{snkOut ? <span style={{ position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)", whiteSpace:"nowrap" }}>not available</span> : null}
+                            {kidsBothLabel(sz, qv) ?? (sz === "Free Size" ? "One size" : formatSize(sz, qv))}{snkOut && sneakerOutWhy?.(qv, sz)?.reservedHolders?.length ? <span style={{ display:"block", fontSize:"0.55rem", fontWeight:700, lineHeight:1.1, opacity:.85 }}>Reserved</span> : null}{snkOut ? <span style={{ position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)", whiteSpace:"nowrap" }}>not available</span> : null}
                             {dInfo ? (
                               <span aria-label="this size is on a display" style={{ position:"absolute", top:1, right:2, lineHeight:1 }}>
                                 <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="rgba(157,188,255,.75)" strokeWidth="3"><rect x="3" y="5" width="18" height="12" rx="2"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
@@ -10982,6 +10988,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
     pending?.run?.();
   };
   const [selected, setSelected]                         = useState(null);   // product in size picker
+  const [qvSheetProduct, setQvSheetProduct]             = useState(null);   // S115: desktop quick-view product (reported by the child)
   // Tapping a product photo opens a full-screen lightbox so staff can see the
   // complete (uncropped) image. Holds the photo URL to show, or null.
   const [fullPhoto, setFullPhoto]                       = useState(null);
@@ -11268,7 +11275,28 @@ export function AssistantView({ products, onExit, orders = [] }) {
     ...(shopShelf ? { [shopShelf]: { state: shopHeld, promised: {} } } : {}),
   };
   const sneakerCellsOf = (hub) => sectionSneaker[hub]?.state || sneakerCellsState(hub);
-  const sneakerPromisedOf = (hub) => sectionSneaker[hub]?.promised || sneakerPromisedMap(hub);
+  const basePromisedOf = (hub) => sectionSneaker[hub]?.promised || sneakerPromisedMap(hub);
+  // S115-RESERVED: the grid nets units reserved for website / other shop orders
+  // for the product whose size sheet (phone sheet or desktop quick-view) is open.
+  // Same rule as checkout's heldFor: held + max(promised, readyHeld). The merged
+  // maps feed ONLY the grid (sneakerOut / sourcing / why / cart allocation);
+  // checkout's promisedFor below stays on the un-merged maps (heldFor nets holds).
+  const reservedSheetEntries = useMemo(() => {
+    const out = [];
+    for (const p of [selected, qvSheetProduct]) {
+      if (p && p.id && isFootwearProduct(p) && !out.some((e) => e.pid === p.id)) out.push({ pid: p.id, sizes: sizesOf(p) });
+    }
+    return out;
+  }, [selected, qvSheetProduct]);
+  const reservedByHub = useReservedSizes(reservedSheetEntries);
+  const reservedPromisedMaps = useMemo(() => ({
+    hub1: mergeReservedPromised(hub1Promised, reservedByHub.hub1),
+    hub2: mergeReservedPromised(hub2ReadyPromised, reservedByHub.hub2),
+    ...(sectionHubA ? { [sectionHubA]: mergeReservedPromised(sectionPromisedA, reservedByHub[sectionHubA]) } : {}),
+    ...(sectionHubB ? { [sectionHubB]: mergeReservedPromised(sectionPromisedB, reservedByHub[sectionHubB]) } : {}),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [reservedByHub, hub1Promised, hub2ReadyPromised, sectionHubA, sectionHubB, sectionPromisedA, sectionPromisedB]);
+  const sneakerPromisedOf = (hub) => reservedPromisedMaps[hub] || basePromisedOf(hub);
   const sneakerGateReady = (hub) => {
     const st = sneakerCellsOf(hub);
     return !!hub && st.settled && !st.error;
@@ -11289,14 +11317,14 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // question, so a tile and the order line placed from it cannot disagree
   // about which hub picks. Passing no size yields the tag, unchanged.
   const sneakerHubData = () => ({
-    hub1: { cells: hub1CellsState.cells, promised: hub1Promised, ready: sneakerGateReady("hub1") },
-    hub2: { cells: hub2CellsState.cells, promised: hub2ReadyPromised, ready: sneakerGateReady("hub2") },
+    hub1: { cells: hub1CellsState.cells, promised: reservedPromisedMaps.hub1, ready: sneakerGateReady("hub1") },
+    hub2: { cells: hub2CellsState.cells, promised: reservedPromisedMaps.hub2, ready: sneakerGateReady("hub2") },
     // Section 1: ONLY the hubs that serve this shop are present, and a hub
     // that is absent can never be chosen (the resolver treats it as unread).
     // That is what keeps Pine off the Concrete Stockroom and every Section 1
     // shop off Hub 1 / Hub 2, whose entries above are never ready for them.
     ...Object.fromEntries(Object.keys(sectionSneaker).map((h) => [h, {
-      cells: sectionSneaker[h].state.cells, promised: sectionSneaker[h].promised, ready: sneakerGateReady(h),
+      cells: sectionSneaker[h].state.cells, promised: reservedPromisedMaps[h] || sectionSneaker[h].promised, ready: sneakerGateReady(h),
     }])),
   });
   // Units of this product+size already in the cart. Classic partner rows are
@@ -11335,7 +11363,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
     hubData: sneakerHubData(),
     taggedHubFor: (p) => gatedSneakerHub(p, computeHubForItem({ product: p })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [cart, hub1CellsState, hub2CellsState, hub1Promised, hub2ReadyPromised, effectiveStoreMode,
+  }), [cart, hub1CellsState, hub2CellsState, hub1Promised, hub2ReadyPromised, reservedPromisedMaps, effectiveStoreMode,
        effectiveShop, sectionNet, sectionCellsA, sectionCellsB, sectionPromisedA, sectionPromisedB]);
 
   // ── ROUTING AND AVAILABILITY ARE ONE ANSWER ──────────────────────────────
@@ -11431,6 +11459,11 @@ export function AssistantView({ products, onExit, orders = [] }) {
       pullOnly: hub === "hub1"
         && !(hub1ReadyPromised[promisedKey(p.id, s)] > 0) && hub1PullPromised[promisedKey(p.id, s)] > 0,
       hubLabel: HUB_LABELS[hub] || hub,
+      // S115: who holds the units (website / shop order), when every unit here is held.
+      ...(() => {
+        const r = reservedCellInfo(reservedByHub[hub], p.id, s, sneakerCellsOf(hub).cells?.[p.id]?.[decodedCellKey(String(s))]?.qty);
+        return r && r.allHeld ? { reservedHolders: r.holders, reservedUnits: r.units } : {};
+      })(),
       // Did the sourcing resolver actually READ both gated hubs and find
       // nothing at either? Only then may the note say so. `hub` is the
       // RESOLVED hub, so it staying put while the other hub is settled and
@@ -11664,7 +11697,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
       : { list: textFiltered, lastPairIds: NO_LAST_PAIR, loading: false, active: false, priceOrder: false }),
     // The size gate reads exactly what cartAllocation and the sign read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [splitOn, split, textFiltered, cart, hub1CellsState, hub2CellsState, hub1Promised, hub2ReadyPromised,
+    [splitOn, split, textFiltered, cart, hub1CellsState, hub2CellsState, hub1Promised, hub2ReadyPromised, reservedPromisedMaps,
      sectionCellsA, sectionCellsB, sectionPromisedA, sectionPromisedB, servingHubCells, extraHubCells, shopHeld,
      displaySlotsLive, displaySlotsState.settled, sentDisplayUnits, sectionDisplayUnits, displayUnitsByHub, products,
      sectionNet, effectiveShop, onSection2Hubs, deadForOrder]);
@@ -12278,7 +12311,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           // (clothing nets none: readyPromisedByCell is footwear-only).
           // A Section 1 shop's own hub nets its own ready orders the same way.
           promisedFor: (hub, pid, size) => (sectionSneaker[hub]
-            ? (sectionSneaker[hub].promised[promisedKey(pid, size)] || 0)
+            ? (sectionSneaker[hub].promised[promisedKey(pid, size)] || 0)   // un-merged: heldFor nets holds
             : GATED_SNEAKER_HUBS.includes(hub)
             ? (sneakerPromisedMap(hub)[promisedKey(pid, size)] || 0) : 0),
           // S76-WEBSTOCK: a unit reserved for a website order or another
@@ -12794,7 +12827,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
           customerIndex={customerIndex} onPickCustomer={pickCustomer}
           onAddClothing={addClothingLines} onPlaceRefill={placeRefillRequests}
           onOpenTracking={() => setTrackingOpen(true)} trackingPending={trackingPending}
-          hubQty={hubQty} servingHubLabel={HUB_LABELS[servingHub] || servingHub} clothingHubLabelOf={clothingHubLabelOf} sneakerOut={sneakerOut} sneakerOutWhy={sneakerOutWhy} sneakerDisplayInfo={sneakerDisplayInfo} sneakerLoading={sneakerLoading}
+          hubQty={hubQty} servingHubLabel={HUB_LABELS[servingHub] || servingHub} clothingHubLabelOf={clothingHubLabelOf} sneakerOut={sneakerOut} sneakerOutWhy={sneakerOutWhy} sneakerDisplayInfo={sneakerDisplayInfo} sneakerLoading={sneakerLoading} onQuickViewProduct={setQvSheetProduct}
           alternativesFor={alternativesFor}
           unavailableIds={unavailableIds} unavailableHintFor={unavailableHintFor}
           onAlternativesShown={logAlternativesShown} onAlternativePicked={logAlternativePicked} />
@@ -13362,7 +13395,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                       : sizeLoading ? { ...phoneSizeChipStyle({ out: false, selected: false }), ...SIZE_LOADING_STYLE }
                       : phoneSizeChipStyle({ out: false, selected: pendingSize === s })}
                     aria-busy={sizeLoading || undefined} title={sizeLoading ? "Checking stock…" : undefined}>
-                    {kidsBothLabel(s, selected) ?? <SizeTag size={s} item={selected} />}{snkOut ? <span className="sr-only" style={{ position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)", whiteSpace:"nowrap" }}>not available</span> : null}
+                    {kidsBothLabel(s, selected) ?? <SizeTag size={s} item={selected} />}{snkOut && sneakerOutWhy(selected, s).reservedHolders?.length ? <span style={{ display:"block", fontSize:"0.58rem", fontWeight:700, letterSpacing:".04em", lineHeight:1.1, marginTop:2, opacity:.85 }}>Reserved</span> : null}{snkOut ? <span className="sr-only" style={{ position:"absolute", width:1, height:1, overflow:"hidden", clip:"rect(0 0 0 0)", whiteSpace:"nowrap" }}>not available</span> : null}
                     {dispInfo ? (
                       <span aria-label="this size is on a display" style={{ position:"absolute", top:2, right:3, lineHeight:1 }}>
                         <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="rgba(157,188,255,.75)" strokeWidth="3"><rect x="3" y="5" width="18" height="12" rx="2"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
