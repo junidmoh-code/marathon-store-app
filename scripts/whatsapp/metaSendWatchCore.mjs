@@ -57,11 +57,11 @@ const hasErr = (x) => x && typeof x === "object" && "error" in x && x.error;
 // Meta says the token is bad: error code 190 or HTTP 401 (kept on the settled value by the runner).
 const isAuthErr = (x) => hasErr(x) && (Number(x.code) === 190 || Number(x.status) === 401);
 
-// Mon-Sat 08:00-17:30 Africa/Johannesburg.
+// Every day 08:00-17:30 Africa/Johannesburg (shops trade on Sundays too: ~300 orders on Sun 13 Dec).
 export function isStaffHours(nowMs) {
   const d = new Date(nowMs + JHB_OFFSET_MS);
   const day = d.getUTCDay(), min = d.getUTCHours() * 60 + d.getUTCMinutes();
-  return day >= 1 && day <= 6 && min >= 8 * 60 && min <= 17 * 60 + 30;
+  return day >= 0 && min >= 8 * 60 && min <= 17 * 60 + 30;
 }
 
 // entries: {timestampMs, kind: "sent"|"alarm"|"tokenfail"|"skip", hub, delivered, tokens, code, text?, pruned?}

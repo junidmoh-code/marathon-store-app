@@ -162,14 +162,14 @@ test("staff-silent: 3 orders and no send in 20 min alerts; 2 orders or a recent 
   assert.deepEqual(sk({ entries: [sent(21 * MIN)], ordersPlaced20m: 5 }), ["staff-silent"]);
 });
 
-test("staff-silent business-hours gate: Mon-Sat 08:00-17:30 JHB only", () => {
+test("staff-silent business-hours gate: every day 08:00-17:30 JHB", () => {
   const at = (iso) => judgeStaff({ nowMs: Date.parse(iso), entries: [], ordersPlaced20m: 9 }).map((c) => c.key);
   assert.deepEqual(at("2026-12-18T06:00:00Z"), ["staff-silent"]); // Fri 08:00
   assert.deepEqual(at("2026-12-18T05:59:00Z"), []);               // Fri 07:59
   assert.deepEqual(at("2026-12-18T15:30:00Z"), ["staff-silent"]); // Fri 17:30
   assert.deepEqual(at("2026-12-18T15:31:00Z"), []);               // Fri 17:31
   assert.deepEqual(at("2026-12-19T10:00:00Z"), ["staff-silent"]); // Sat
-  assert.deepEqual(at("2026-12-20T10:00:00Z"), []);               // Sun
+  assert.deepEqual(at("2026-12-20T10:00:00Z"), ["staff-silent"]); // Sun (shops trade)
   assert.equal(isStaffHours(Date.parse("2026-12-21T06:00:00Z")), true); // Mon
 });
 

@@ -167,7 +167,7 @@ async function main() {
 
   const tot = analytics && !analytics.error ? analyticsTotals(analytics, nowMs) : null;
   const fc = failures?.error ? `ERR(${failures.error})` : failures.count;
-  console.log(`${stamp(now)} S114 META failures=${fc} delivered/sent=${tot ? `${tot.delivered}/${tot.sent}` : "n/a"} causes=[${causes.map((c) => c.key).join(",")}]${DRY ? " (dry-run)" : ""}`);
+  console.log(`${stamp(now)} S114 META failures=${fc} delivered/sent=${tot ? `${tot.delivered}/${tot.sent}` : "n/a"} staff=${staff?.error ? `ERR(${staff.error})` : `pushes30m:${(staff?.entries || []).filter((e) => e.kind === "sent").length},orders20m:${staff?.ordersPlaced20m}`} causes=[${causes.map((c) => c.key).join(",")}]${DRY ? " (dry-run)" : ""}`);
 
   const ts = stamp(now);
   if (due.length) {
