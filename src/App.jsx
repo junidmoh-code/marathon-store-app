@@ -181,8 +181,8 @@ import { hasStockAccess } from "./components/stock/stockAccess";
 import AssistantLabelFinder from "./components/assistant/AssistantLabelFinder";
 import OrderLinesPanel from "./components/assistant/OrderLinesPanel.jsx";
 import { nameSuggestionsAllowed } from "./components/assistant/nameSuggestionRule";
-import { FilterButton, FilterPanel, FilterChips, DisplayOnlyBadge } from "./components/assistant/ProductFilter";
-import { applyProductFilter, emptyFilter, brandOptions, sizeOptions, sameFilterResult, activeCount as filterActiveCount, isActive as filterIsActive } from "./components/assistant/productFilterCore";
+import { SplitButton, SplitBar, DisplayOnlyBadge, toggledSplit } from "./components/assistant/SplitSearch";
+import { applySplit, emptySplit, sameSplitResult, isSplitActive, warmBrands } from "./components/assistant/splitSearchCore";
 import SneakerWall from "./components/assistant/SneakerWall.jsx";
 import { HiResPhoto } from "./components/assistant/HiResPhoto.jsx";
 import { WallPair } from "./components/assistant/WallPair.jsx";
@@ -9498,7 +9498,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                             customerName, setCustomerName, customerPhone, setCustomerPhone,
                             marketingOptIn, setMarketingOptIn, submitting, onPlaceOrder, submitRefusal = "",
                             customerIndex, onPickCustomer,
-                            onAddClothing, onPlaceRefill, onOpenTracking, trackingPending, onAgedDisplay = null, displaySoldToday = null, filterUi = null,
+                            onAddClothing, onPlaceRefill, onOpenTracking, trackingPending, onAgedDisplay = null, displaySoldToday = null, splitUi = null,
                             hubQty, servingHubLabel, clothingHubLabelOf = null, sneakerOut, sneakerOutWhy, sneakerDisplayInfo, sneakerLoading = null,
                             alternativesFor, onAlternativesShown, onAlternativePicked,
                             unavailableIds = null, unavailableHintFor = null,
@@ -9605,8 +9605,9 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
     else if (sort === "az") list = [...list].sort((a, b) => a.name.localeCompare(b.name));
     // UNAVAILABLE LAST (Junid, 27 Nov 2026), after the chosen sort so each
     // group keeps it. Same Set as the card badge; the wall shares this list.
-    return unavailableLast(list, unavailableIds);
-  }, [searchResults, catalog, brand, sort, unavailableIds]);
+    // S104: with a price in the second bar the order is nearest price first, kept as is.
+    return splitUi?.priceOrder && sort === "feat" ? list : unavailableLast(list, unavailableIds);
+  }, [searchResults, catalog, brand, sort, unavailableIds, splitUi?.priceOrder]);
 
   // Reset the brand filter when switching modes (brands differ per catalog).
   // The wall has neither control, so entering it drops a sort left over from
@@ -9667,9 +9668,9 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
   // order and the CR fallback keep the three-pane layout below, untouched.
   // Both share this root's quick-view, checkout and shop-switch confirm.
   const wall = wallMode;
-  // S100: the wall preview has no filter button or chips, so a filter set on the
-  // grid must not follow staff onto it unseen.
-  useEffect(() => { if (wall && filterUi && filterActiveCount(filterUi.filter) > 0) filterUi.setFilter(emptyFilter()); }, [wall, filterUi?.filter]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // S104: the wall preview has no second search bar, so one left open on the grid
+  // must not follow staff onto it unseen.
+  useEffect(() => { if (wall && splitUi && (splitUi.split.open || isSplitActive(splitUi.split))) splitUi.setSplit(emptySplit()); }, [wall, splitUi?.split]);   // eslint-disable-line react-hooks/exhaustive-deps
   // An alternative tapped in the wall popup's strip swaps the popup to that
   // shoe in place, remembering where it came from for the back link. One
   // level: from a second swap, back goes to the shoe before it, not the first.
@@ -9892,26 +9893,27 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
 
       {/* MAIN */}
       <div className="ad-main">
-        <div className="ad-top">
-          <div className="ad-search">
+        <div className="ad-top" style={splitUi?.split.open && flow !== "refill" ? { alignItems: "flex-start" } : undefined}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="ad-search" style={{ flex: "none" }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
             <input ref={searchRef} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products…  ( / )" autoComplete="off" />
-            {filterUi && flow !== "refill" ? (
-              // S100: the camera button became the filter button; "Find by the
-              // tongue label" lives inside its panel. Clothing Refill keeps its camera.
-              <span style={{ position: "relative", marginLeft: 8, display: "inline-flex" }}>
-                <FilterButton filter={filterUi.filter} onClick={() => filterUi.setOpen(!filterUi.open)} style={{ borderRadius: 10, minHeight: 32 }} />
-                <FilterPanel open={filterUi.open} onClose={() => filterUi.setOpen(false)} filter={filterUi.filter} setFilter={filterUi.setFilter}
-                  brands={filterUi.brands} sizes={filterUi.sizes} count={shown.length} loading={filterUi.loading}
-                  noun={mode === "clothing" ? "item" : "shoe"} onLabelFind={onLabelFind} placement="popover" />
+            {splitUi && flow !== "refill" && (
+              // S104: the S100 pop-up is gone; this button shows/hides the second bar
+              // under this one (hiding it clears it).
+              <span style={{ marginLeft: 8, display: "inline-flex" }}>
+                <SplitButton split={splitUi.split} onToggle={() => splitUi.setSplit(toggledSplit(splitUi.split))} style={{ borderRadius: 10, minHeight: 32 }} />
               </span>
-            ) : onLabelFind && (
+            )}
+            {onLabelFind && (
               <button type="button" onClick={onLabelFind} title="Find by the tongue label" aria-label="Find by the tongue label"
                 style={{ background:"rgba(74,127,255,.12)", border:"1px solid rgba(74,127,255,.3)", color:"#9DBCFF",
                          borderRadius:10, minWidth:38, minHeight:32, fontSize:14, cursor:"pointer", marginLeft:8, flexShrink:0 }}>
                 📷
               </button>
             )}
+          </div>
+          {splitUi && flow !== "refill" && <SplitBar split={splitUi.split} setSplit={splitUi.setSplit} variant="desktop" style={{ marginTop: 8 }} />}
           </div>
           <select className="ad-sel" value={brand} onChange={e => setBrand(e.target.value)} aria-label="Brand">
             {brandOpts.map(([b, n]) => <option key={b} value={b}>{b === "All" ? "All brands" : b} ({n})</option>)}
@@ -9922,9 +9924,8 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
             <option value="pl">Price · low</option>
             <option value="az">Name · A–Z</option>
           </select>
-          <DisplaySellCounter sold={displaySoldToday} style={{ marginLeft: 8, alignSelf: "center" }} />
+          <DisplaySellCounter sold={displaySoldToday} style={{ marginLeft: 8, alignSelf: splitUi?.split.open && flow !== "refill" ? "flex-start" : "center" }} />
         </div>
-        {filterUi && flow !== "refill" && <FilterChips filter={filterUi.filter} setFilter={filterUi.setFilter} style={{ padding: "0 4px 10px" }} />}
         <div className="ad-scroll" key={flow}>
           {flow === "refill" && (
             <button className="ad-trackbar" onClick={onOpenTracking}>
@@ -9939,7 +9940,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
             {visible.length < shown.length && ` · showing ${visible.length}`}
           </div>
           {shown.length === 0 ? (
-            <div style={{ textAlign: "center", color: "#444", padding: "3rem", fontSize: 14 }}>{flow === "refill" ? "No clothing products yet." : filterUi?.loading ? "Checking stock…" : "No products match."}</div>
+            <div style={{ textAlign: "center", color: "#444", padding: "3rem", fontSize: 14 }}>{flow === "refill" ? "No clothing products yet." : splitUi?.loading ? "Checking stock…" : "No products match."}</div>
           ) : (
             <div className="ad-grid">
               {visible.map(p => {
@@ -9974,7 +9975,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                           Concrete only (the set is empty for Marathon PE and
                           Trophy). The card still opens: the sizes inside say
                           why, and a tap on one lists what IS there. */}
-                      {filterUi?.lastPairIds?.has(p.id) && <DisplayOnlyBadge style={{ bottom: 8, left: 8 }} />}
+                      {splitUi?.lastPairIds?.has(p.id) && <DisplayOnlyBadge style={{ bottom: 8, left: 8 }} />}
                       {unavailableIds?.has(p.id) && (
                         <span data-testid="card-unavailable" style={{ position: "absolute", bottom: 8, right: 8, zIndex: 3, background: "rgba(20,14,4,.82)", border: "1px solid rgba(255,170,40,.5)", color: "#FFC46B", fontSize: 11, fontWeight: 800, letterSpacing: ".04em", padding: "3px 8px", borderRadius: 999 }}>
                           UNAVAILABLE
@@ -11036,10 +11037,10 @@ export function AssistantView({ products, onExit, orders = [] }) {
   //   sneaker: { product, size, requestDisplay, requestDisplayPartner }
   //   clothing: { product, size, qty, productType:"clothing" }
   const [cart, setCart]                                 = useState([]);
-  // S100-FILTER: the brand / price / size filter. Lives here (not in a layout)
-  // so the phone grid and the desktop overlay read the same list.
-  const [filter, setFilter]                               = useState(emptyFilter);
-  const [filterOpen, setFilterOpen]                       = useState(false);
+  // S104-SPLITSEARCH: the second search bar (left brand + size, right price).
+  // Lives here (not in a layout) so the phone grid and the desktop overlay read
+  // the same list.
+  const [split, setSplit]                                 = useState(emptySplit);
   // Units of a clothing product+size already in the cart — availability checks
   // compare against hubQty MINUS these, so stacked adds (stepper, repeated
   // quick-adds) can never order more than the hub actually holds.
@@ -11651,14 +11652,14 @@ export function AssistantView({ products, onExit, orders = [] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, onSection2Hubs, sectionHubIds, sectionCellsA, sectionCellsB, sectionPromisedA, sectionPromisedB,
       servingHubCells, extraHubCells, shopHeld, sectionNet, effectiveShop, deadForOrder]);
-  // ── S100-FILTER (Junid, 17 Dec 2026) ─────────────────────────────────────
-  // Brand / price / size on top of the typed search. Everything here reads data
-  // the screen already holds — no listener, no read. With no filter set (and
+  // ── S104-SPLITSEARCH (Junid, 18 Dec 2026) ────────────────────────────────
+  // The second bar on top of the typed search. Everything here reads data the
+  // screen already holds — no listener, no read. With both halves empty (and
   // always in Clothing Refill) `filtered` IS `textFiltered`: same list, same
   // order, same reference. The size test is the size sheet's own gate
   // (sizeOrderState): orderable now, OR out but carrying the live display sign.
-  const filterOn = !isRefillMode && filterIsActive(filter);
-  const filterSizeState = (p, sz) => {
+  const splitOn = !isRefillMode && isSplitActive(split);
+  const splitSizeState = (p, sz) => {
     const clothing = (p.productType || "sneaker") === "clothing";
     // A clothing size reads 0 until its hub's cells land, which would look like
     // "out". No cells at all yet = still loading ("Checking stock…"), never a miss.
@@ -11667,32 +11668,29 @@ export function AssistantView({ products, onExit, orders = [] }) {
     }
     return sizeOrderState(p, sz, { clothingOrder: clothing, hubQty, sneakerOut, sneakerDisplayInfo, deadForOrder, sneakerLoading });
   };
-  const filterLabelOf = (p, sz) => kidsBothLabel(sz, p) ?? (sz === "Free Size" ? "One size" : formatSize(sz, p));
-  const filterBrands = useMemo(() => brandOptions(browse), [browse]);
-  const filterSizes = useMemo(
-    () => sizeOptions(browse, { sizesOf, labelOf: filterLabelOf }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [browse]);
-  const filterResult = useMemo(
-    () => (filterOn
-      ? applyProductFilter(textFiltered, filter, { retailPriceOf, sizesOf, labelOf: filterLabelOf, sizeState: filterSizeState })
-      : { list: textFiltered, lastPairIds: NO_LAST_PAIR, loading: false, active: false }),
+  const splitLabelOf = (p, sz) => kidsBothLabel(sz, p) ?? (sz === "Free Size" ? "One size" : formatSize(sz, p));
+  const splitResult = useMemo(
+    () => (splitOn
+      ? applySplit(textFiltered, split, { retailPriceOf, sizesOf, labelOf: splitLabelOf, sizeState: splitSizeState })
+      : { list: textFiltered, lastPairIds: NO_LAST_PAIR, loading: false, active: false, priceOrder: false }),
     // The size gate reads exactly what cartAllocation and the sign read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filterOn, filter, textFiltered, cart, hub1CellsState, hub2CellsState, hub1Promised, hub2ReadyPromised,
+    [splitOn, split, textFiltered, cart, hub1CellsState, hub2CellsState, hub1Promised, hub2ReadyPromised,
      sectionCellsA, sectionCellsB, sectionPromisedA, sectionPromisedB, servingHubCells, extraHubCells, shopHeld,
      displaySlotsLive, displaySlotsState.settled, sentDisplayUnits, sectionDisplayUnits, displayUnitsByHub, products,
      sectionNet, effectiveShop, onSection2Hubs, deadForOrder]);
   // A stock tick or a cart change that moves nothing must not hand the grid a new
   // list (it would send the scroll back to page one): keep the last one if the
   // same products came back in the same order.
-  const filterStableRef = useRef(null);
-  const filterShown = (filterOn && filterStableRef.current && sameFilterResult(filterStableRef.current, filterResult))
-    ? filterStableRef.current : filterResult;
-  filterStableRef.current = filterShown;
-  const filtered = filterShown.list;
+  const splitStableRef = useRef(null);
+  const splitShown = (splitOn && splitStableRef.current && sameSplitResult(splitStableRef.current, splitResult))
+    ? splitStableRef.current : splitResult;
+  splitStableRef.current = splitShown;
+  const filtered = splitShown.list;
   // A new shop or category starts clean; so does a placed order (placeOrders).
-  useEffect(() => { setFilter(emptyFilter()); setFilterOpen(false); }, [effectiveShop, mode, wantsClothing]);
+  useEffect(() => { setSplit(emptySplit()); }, [effectiveShop, mode, wantsClothing]);
+  // Warm the brand cache while the bar is open (a slice at a time) so typing never stalls.
+  useEffect(() => (split.open ? warmBrands(browse) : undefined), [split.open, browse]);
   // The alternatives sheet is footwear's (computeAlternatives), so only a shoe
   // is promised "similar shoes"; clothing is told where it is not.
   // UNAVAILABLE LAST on the phone / iPad photo grid (Junid, 27 Nov 2026):
@@ -11713,11 +11711,13 @@ export function AssistantView({ products, onExit, orders = [] }) {
   // Keyed on the ids, not on stock: a stock tick that moves nothing must not
   // hand the grid a new list (that resets how far it has been scrolled open).
   const ordered = useMemo(
-    () => (mode === "sneaker"
+    () => (mode === "sneaker" && !splitShown.priceOrder
       ? popularFirst(filtered, topKey ? topKey.split(",") : [], { newestNext: !deferredSearch.trim() })
       : filtered),
-    [mode, filtered, topKey, deferredSearch]);
-  const photoGrid = useMemo(() => unavailableLast(ordered, unavailableIds), [ordered, unavailableIds]);
+    [mode, filtered, topKey, deferredSearch, splitShown.priceOrder]);
+  // A price in the second bar means "nearest price first": that order is kept (no
+  // popular-first, no unavailable-last re-sort on top of it).
+  const photoGrid = useMemo(() => (splitShown.priceOrder ? filtered : unavailableLast(ordered, unavailableIds)), [ordered, unavailableIds, splitShown.priceOrder, filtered]);
   const unavailableHintFor = (p) => unavailableHint(
     shopShelfAnswers(p) ? shopHeldLabels() : sectionHubIds.map((h) => HUB_LABELS[h] || h),
     { similar: !shopShelfAnswers(p) && (p?.productType || "sneaker") !== "clothing" });
@@ -12598,7 +12598,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
       // (sneakers + clothing-customer) drop out.
       setCart(prev => prev.filter(it => !isCustomerLine(it)));
       closeCheckout();
-      setFilter(emptyFilter()); setFilterOpen(false);   // S100: the filter clears after an order
+      setSplit(emptySplit());   // S104: the second bar clears after an order
     } catch (e) {
       console.error("Failed to place orders:", e);
       // Surface the REAL reason instead of always blaming the connection — a
@@ -12793,9 +12793,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
           search={search} setSearch={setSearch} onLabelFind={() => setLabelFinderOpen(true)}
           cart={cart} onQuickAdd={quickAdd} onRemoveOne={removeOneLine} onAddDisplayPartner={addDisplayPartner}
           onAgedDisplay={askAgedDisplay} displaySoldToday={displaySoldToday}
-          filterUi={{ filter, setFilter, open: filterOpen, setOpen: setFilterOpen, brands: filterBrands, sizes: filterSizes,
-                      count: filtered.length, loading: filterShown.loading && filtered.length === 0,
-                      lastPairIds: filterShown.lastPairIds }}
+          splitUi={{ split, setSplit, priceOrder: splitShown.priceOrder, loading: splitShown.loading && filtered.length === 0,
+                     lastPairIds: splitShown.lastPairIds }}
           onViewPhoto={setFullPhoto} onSwitchView={onExit}
           userEmail={assistantUser?.email || ""} mode={mode} setMode={setMode} wallPreview={wallPreview}
           customerName={customerName} setCustomerName={setCustomerName}
@@ -13089,17 +13088,20 @@ export function AssistantView({ products, onExit, orders = [] }) {
               📷
             </button>
           ) : (
-            // S100: the camera button became the filter button; "Find by the
-            // tongue label" lives inside its panel and works as before.
-            <FilterButton filter={filter} onClick={() => setFilterOpen(true)} />
+            <>
+              {/* S104: this button shows/hides the second bar under this one (hiding
+                  clears it). The tongue-label camera is back where it was. */}
+              <SplitButton split={split} onToggle={() => setSplit(toggledSplit(split))} />
+              <button type="button" onClick={() => setLabelFinderOpen(true)} title="Find by the tongue label"
+                aria-label="Find by the tongue label"
+                style={{ background:"rgba(74,127,255,.12)", border:"1px solid rgba(74,127,255,.3)", color:"#9DBCFF",
+                         borderRadius:14, minWidth:40, minHeight:34, fontSize:15, cursor:"pointer", flexShrink:0 }}>
+                📷
+              </button>
+            </>
           )}
         </div>
-        {!isRefillMode && <FilterChips filter={filter} setFilter={setFilter} style={{ marginTop: 8 }} />}
-        {!isRefillMode && (
-          <FilterPanel open={filterOpen} onClose={() => setFilterOpen(false)} filter={filter} setFilter={setFilter}
-            brands={filterBrands} sizes={filterSizes} count={filtered.length} loading={filterShown.loading && filtered.length === 0}
-            noun={wantsClothing ? "item" : "shoe"} onLabelFind={() => setLabelFinderOpen(true)} placement="sheet" />
-        )}
+        {!isRefillMode && <SplitBar split={split} setSplit={setSplit} variant="phone" style={{ marginTop: 8 }} />}
       </div>
 
       {/* PRODUCT GRID — Sneakers AND clothing-for-customer use the 2-col
@@ -13112,9 +13114,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
           render for both. */}
       {isDesktop ? null : filtered.length === 0 ? (
         <div style={{ textAlign:"center", color:"#444", padding:"3rem 1rem", fontSize:14 }}>
-          {filterShown.loading
+          {splitShown.loading
             ? "Checking stock…"
-            : filterOn ? "No products match this filter."
+            : splitOn ? "No products match this search."
             : wantsClothing
             ? "No clothing products yet. Add one from Admin."
             : "No products match your search."}
@@ -13153,7 +13155,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
                     ? <StudioPhoto product={p} alt={p.name} style={{ width:"100%", height:"100%", objectFit:"contain", ...(unavail ? { opacity:.38 } : null) }}
                         fallback={<PrimaryPhoto product={p} alt={p.name} style={{ width:"100%", height:"100%", objectFit:"contain", ...(unavail ? { opacity:.38 } : null) }}/>}/>
                     : <span>{p.photo}</span>}
-                  {filterShown.lastPairIds.has(p.id) && <DisplayOnlyBadge style={{ bottom: 40, left: 8 }} />}
+                  {splitShown.lastPairIds.has(p.id) && <DisplayOnlyBadge style={{ bottom: 40, left: 8 }} />}
                   {unavail && (
                     <span data-testid="card-unavailable" style={{ position:"absolute", bottom:8, right:8, background:"rgba(20,14,4,.82)", border:"1px solid rgba(255,170,40,.5)", color:"#FFC46B", fontSize:11, fontWeight:800, letterSpacing:".04em", padding:"3px 8px", borderRadius:999 }}>
                       UNAVAILABLE
