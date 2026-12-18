@@ -32,7 +32,7 @@ export function SplitBar({ split, setSplit, onLabelFind, variant = "phone", styl
   return (
     <div data-testid="split-bar"
       style={{ background: desk ? "rgba(255,255,255,.05)" : "rgba(255,255,255,.04)", border: desk ? "1px solid rgba(255,255,255,.12)" : "1px solid rgba(60,110,255,.3)",
-               borderRadius: desk ? 12 : 22, padding: desk ? "6px 10px 6px 14px" : "12px 16px", display: "flex", alignItems: "center", gap: 10, boxSizing: "border-box", minHeight: desk ? 40 : 58, ...style }}>
+               borderRadius: desk ? 12 : 22, padding: desk ? "6px 10px 6px 14px" : "12px 16px", display: "flex", alignItems: "center", gap: 10, boxSizing: "border-box", minHeight: desk ? 40 : 60, ...style }}>
       <input data-testid="split-left" value={split.left} onChange={(e) => setSplit({ ...split, left: e.target.value })}
         placeholder="Brand and size, e.g. Nike size 6" autoComplete="off" autoCorrect="off" aria-label="Brand and size"
         style={{ ...field, flex: 1.4, fontSize: desk ? 13.5 : 14 }} />

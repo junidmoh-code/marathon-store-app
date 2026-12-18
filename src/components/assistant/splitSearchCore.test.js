@@ -165,6 +165,7 @@ describe("letter sizes and glued words", () => {
     expect(sizeMatches("xxl", "XXL", "XXL")).toBe(true);
     expect(sizeMatches("free", "Free Size", "One size")).toBe(true);
   });
+  it("Jordan1 stays the brand (it is an alias)", () => { expect(parseLeft("Jordan1")).toMatchObject({ brand: "Jordan", size: null }); });
   it("Nike6 reads as Nike size 6; a supplier code stays junk", () => {
     expect(parseLeft("Nike6")).toMatchObject({ brand: "Nike", size: "6" });
     expect(parseLeft("Yishanhou1261")).toMatchObject({ brand: null, size: null });

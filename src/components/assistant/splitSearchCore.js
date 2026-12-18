@@ -36,7 +36,7 @@ export function parseLeft(text) {
   // "Nike6" → "nike 6" (only when the letters are a brand, so "Yishanhou1261" stays one junk word)
   words = words.flatMap((w) => {
     const m = /^([a-z]{3,})(\d{1,2}(?:\.\d)?)$/.exec(w);
-    return m && brandFromTyped(m[1]) ? [m[1], m[2]] : [w];
+    return m && !brandFromTyped(w) && brandFromTyped(m[1]) ? [m[1], m[2]] : [w];
   });
   let size = null;
   const rest = [];
