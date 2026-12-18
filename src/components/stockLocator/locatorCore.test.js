@@ -72,3 +72,11 @@ describe("helpers", () => {
     expect(locationKind("in_transit")).toBe("On the road");
   });
 });
+
+describe("one size declared as the '_' sentinel", () => {
+  it("labels the '_' cell null (shown as One size), never '_'", async () => {
+    const { locatorView } = await import("./locatorCore");
+    const v = locatorView({ id: "p", sizes: ["_"] }, { central: { _: { qty: 3 } } }, undefined);
+    expect(v.rows[0].sizes).toEqual([{ key: "_", label: null, qty: 3 }]);
+  });
+});

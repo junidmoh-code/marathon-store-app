@@ -169,12 +169,12 @@ export default function StockLocator({ products = [], onExit }) {
   }, [showOsk, query]);
 
   const open = (id) => { setOpenId(id); pushRecent(id); setRecent(readRecent()); };
-  // An exact code shows its product at once, with no tap — remember it too.
-  const exactId = search.exact?.id;
-  useEffect(() => { if (exactId && !openId) { pushRecent(exactId); setRecent(readRecent()); } }, [exactId, openId]);
+  // An exact code shows its product at once, with no tap. It is NOT added to
+  // Recent here: a longer code typed digit by digit passes through other
+  // products' exact numbers on the way, and those were never looked at.
 
   const change = (v) => { setQuery(v); setOpenId(null); };
-  const openFirst = () => { if (search.items.length) open(search.items[0].id); };
+  const openFirst = () => { if (search.exact) open(search.exact.id); else if (search.items.length) open(search.items[0].id); };
   const recentProducts = recent.map((id) => byId.get(id)).filter(Boolean).slice(0, 6);
   const q = query.replace(/\s+/g, " ").trim();
 

@@ -60,7 +60,7 @@ export function locatorView(product, cellsByLoc, registry) {
         const shown = Math.max(0, qty);
         if (shown <= 0) continue;
         const key = decodeSizeKey(k);
-        const label = spelling.has(key) ? spelling.get(key) : (key === "_" ? null : key);
+        const label = key === "_" ? null : (spelling.has(key) ? spelling.get(key) : key);
         sizes.push({ key, label, qty: shown });
       }
     }
