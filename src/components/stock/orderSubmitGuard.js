@@ -70,7 +70,36 @@ export const SUBMIT_GUARD_READ_TIMEOUT_MS = 10_000;
 // orders), so the larger of the two is taken, never their sum. A failed hold
 // read counts 0: the cell read above is still the floor, and a missing
 // database rule must not stop every shop placing orders.
-export async function findSubmitShortfall({ lines, readCell, isOnline = null, promisedFor = null, heldFor = null, timeoutMs = SUBMIT_GUARD_READ_TIMEOUT_MS }) {
+//
+// ONE RECONNECT BEFORE "COULDN'T CONFIRM" (S117-CHECKOUTBLOCK, Junid 18 Dec
+// 2026). On a phone on LTE, or a tablet back from the background, the socket
+// can be half-open: .info/connected says false for a moment, or a cell `get`
+// never answers. Every cart then failed with "Couldn't confirm stock … check
+// the connection" while the stock was there. `reconnect()` (optional) drops
+// and reopens the database connection; the whole check then runs once more,
+// and only a second unreadable answer refuses. A hold read never refuses
+// (above), and is given less time than the cell so a hung hold read cannot
+// hold the Place button.
+export const SUBMIT_GUARD_FIRST_TRY_MS = 6_000;
+export const SUBMIT_GUARD_HOLD_READ_MS = 4_000;
+export const SUBMIT_GUARD_RECONNECT_MS = 2_000;
+export async function findSubmitShortfall(opts) {
+  const { reconnect = null, timeoutMs = SUBMIT_GUARD_READ_TIMEOUT_MS } = opts || {};
+  if (!reconnect) return checkOnce({ ...opts, timeoutMs });
+  // One deadline per try, over the connection check AND the cell reads, so
+  // the worst case is first try + reconnect + retry (≈ 6 + 2 + 10 s).
+  const attempt = (ms) => withTimeout(checkOnce({ ...opts, timeoutMs: ms }), ms)
+    .catch((error) => {
+      const first = (opts.lines || []).find((l) => l && l.hub && l.productId && l.size != null && l.size !== "");
+      return first ? { reason: "unreadable", hub: first.hub, productId: first.productId, size: first.size, label: first.label || "", want: 1, error: String(error?.message || error) } : null;
+    });
+  const first = await attempt(Math.min(timeoutMs, SUBMIT_GUARD_FIRST_TRY_MS));
+  if (!first || first.reason !== "unreadable") return first;
+  try { await withTimeout(Promise.resolve().then(() => reconnect()), SUBMIT_GUARD_RECONNECT_MS); } catch { /* the retry decides */ }
+  return attempt(timeoutMs);
+}
+
+async function checkOnce({ lines, readCell, isOnline = null, promisedFor = null, heldFor = null, timeoutMs = SUBMIT_GUARD_READ_TIMEOUT_MS }) {
   // Demand per cell, in first-appearance order so the refusal names the line
   // the assistant added first.
   const demand = new Map();
@@ -94,7 +123,7 @@ export async function findSubmitShortfall({ lines, readCell, isOnline = null, pr
   const checks = [...demand.values()].map(async (d) => {
     // The hold read starts with the cell read, so it adds no round trip in front of the customer.
     const holdRead = heldFor
-      ? withTimeout(heldFor(d.hub, d.productId, d.size), timeoutMs).catch(() => null)
+      ? withTimeout(Promise.resolve().then(() => heldFor(d.hub, d.productId, d.size)), Math.min(timeoutMs, SUBMIT_GUARD_HOLD_READ_MS)).catch(() => null)
       : Promise.resolve(null);
     try {
       const cell = await withTimeout(readCell(d.hub, d.productId, d.size), timeoutMs);
