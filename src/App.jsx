@@ -5404,7 +5404,7 @@ function StyleKitPanel({ products = [] }) {
         </div>
       )}
       <input value={prodQ} onChange={e => setProdQ(e.target.value)} placeholder={`Find a product to put in ${selDef.label}…`}
-             style={{ width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.13)", borderRadius:10, color:"#fff", padding:"9px 12px", fontSize:12.5 }}/>
+             style={{ width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.13)", borderRadius:10, color:"#fff", padding:"9px 12px", fontSize:16 }}/>
       {prodHits.map(p => {
         const here = productRoutes[p.id] === sel;
         const now = skCoveringKit(p, p.id, kit);
