@@ -45,7 +45,7 @@ describe("a fresh post", () => {
     _resetBlock();
     const store = mk(); const e = entryFor(store, 2);
     const r = await checkCandidate(candidateFromEntry(e), { io: web({ h2: { cents: 85000, avail: false } }) });
-    expect(r).toMatchObject({ ok: false, hold: { kind: "stock" } });
+    expect(r).toMatchObject({ ok: false, hold: { kind: "drawn" } }); // a price is drawn in the picture
   });
   it("is held when the price changed after it was made (the drawn price no longer matches)", async () => {
     _resetBlock();
@@ -56,7 +56,7 @@ describe("a fresh post", () => {
   it("is held when the product was unpublished (404)", async () => {
     _resetBlock();
     const store = mk(); const r = await checkCandidate(candidateFromEntry(entryFor(store, 4)), { io: web({}) });
-    expect(r).toMatchObject({ ok: false, hold: { kind: "stock" } });
+    expect(r).toMatchObject({ ok: false, hold: { kind: "drawn" } });
   });
 });
 
@@ -76,7 +76,7 @@ describe("the buffer", () => {
     await refill({ store, target: 5, deps: { check: check(s), excluded: () => new Set(), products: () => prods(ns), make: maker(store, s) } });
     s.h1.cents = 99000; s.h2.avail = false;
     const r = await refill({ store, target: 5, deps: { check: check(s), excluded: () => new Set(), products: () => prods(ns), make: maker(store, s) } });
-    expect(r.ready).toBe(5); expect(r.kept).toBe(1); expect(r.discarded).toBe(1);
+    expect(r.ready).toBe(5); expect(r.discarded).toBe(2); // the moved price and the sold-out one (a price is drawn in it)
     const prices = Object.fromEntries(freshQueue(store).map((c) => [c.pid, c.drawn.prices[c.pid]]));
     expect(prices.p1).toBe(990); // made again at the new price
   });

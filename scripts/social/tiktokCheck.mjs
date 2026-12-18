@@ -136,16 +136,18 @@ export function evaluate(c, live, reads) {
   for (const p of products) {
     const l = live.get(p.handle);
     if (!l) throw new CheckUnavailable(`no live data for ${p.handle}`);
-    if (l.state === "gone") return hold("stock", `${p.pid} (${p.handle}) is not on the website (unpublished)`);
-    const f = liveFacts(l.body);
-    if (!f.available) return hold("stock", `${p.pid} (${p.handle}) is sold out`);
-    facts.push({ p, ...f });
+    // JUNID 18 Dec 06:43: a post may go out for a sold-out or unpublished product (it drives people to browse the site).
+    // What stays honest: no price is shown for it (caption: removed below; picture: a drawn price holds the post).
+    if (l.state === "gone") { facts.push({ p, available: false, gone: true, price: null }); continue; }
+    facts.push({ p, ...liveFacts(l.body) });
   }
-  const priced = facts.every((f) => f.price != null);
+  const priced = facts.every((f) => f.price != null && f.available);
+  const soldOut = facts.find((f) => !f.available);
   const total = priced ? facts.reduce((s, f) => s + cents(f.price), 0) / 100 : null;
 
   // 1. a price drawn into the picture
   const d = c.drawn;
+  if ((d.state === "known" || d.state === "ocr") && soldOut) return hold("drawn", `${soldOut.p.pid} (${soldOut.p.handle}) is ${soldOut.gone ? "not on the website" : "sold out"} and a price is drawn into the picture`);
   if (d.state === "known") {
     if (!priced) return hold("price", "sizes are priced differently on the website; the drawn price cannot match them all");
     for (const f of facts) {
@@ -167,6 +169,11 @@ export function evaluate(c, live, reads) {
   // 2. prices in the caption
   let caption = String(c.caption || "");
   const changes = [];
+  if (!priced) { // some product is sold out, unpublished or has no single live price: NO price in the caption, never an old one
+    const r = stripPrices(caption, facts.some((f) => f.gone));
+    if (!r.ok) return hold("caption", r.reason);
+    return { ok: true, caption: r.caption, changes: r.changes };
+  }
   if (OTHER_PRICE.test(caption)) return hold("caption", "the caption states a price in a form that cannot be corrected safely");
   const toks = [...caption.matchAll(PRICE)];
   if (toks.length) {
@@ -191,6 +198,22 @@ export function evaluate(c, live, reads) {
     });
   }
   return { ok: true, caption, changes };
+}
+
+/**
+ * Remove every price from a caption (a product is sold out / unpublished / has no live price), tidy what was around it,
+ * and point a dead product-page link at the shop. Holds (ok:false) when a price is still there afterwards.
+ */
+export function stripPrices(caption, deadLink) {
+  let t = String(caption || "");
+  const changes = [];
+  const LEAD = "(?:(?:from|only|just|for|at|now|was|price|prices|priced|costs?|is|are|@|=|[:-])\\s*)*";
+  const ANY = new RegExp(`${LEAD}(?:${PRICE.source}|ZAR\\s?\\d[\\d,. ]*|\\d[\\d,. ]*\\s?(?:rand|zar)\\b|(?<![A-Za-z0-9_#])R\\s?\\d[\\d,.]*\\s?[kKmM]\\b|(?<![A-Za-z0-9_#])r\\s?\\d{2,})`, "giu");
+  t = t.replace(ANY, (m) => { changes.push({ from: m.trim(), to: "(removed)" }); return ""; });
+  t = t.replace(/[ \t]+([.,!?;:])/g, "$1").replace(/([—–-])\s*(?=[\n.!?]|$)/g, "").replace(/\(\s*\)/g, "").replace(/[ \t]{2,}/g, " ").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").replace(/([^.])\.\.(?!\.)/g, "$1.").trim();
+  if (deadLink) t = t.replace(/(?:https?:\/\/)?(?:www\.)?marathonclub\.co\.za\/products\/\S*/gi, "marathonclub.co.za");
+  if ([...t.matchAll(PRICE)].length || new RegExp(OTHER_PRICE.source, OTHER_PRICE.flags.replace("g", "")).test(t)) return { ok: false, reason: "a price in the caption could not be removed cleanly" };
+  return { ok: true, caption: t, changes };
 }
 
 /** Distinct handles of a candidate. */

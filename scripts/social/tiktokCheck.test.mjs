@@ -1,7 +1,7 @@
 // ── TIKTOK CHECK-BEFORE-POST: tests (tiktokCheck.mjs, tiktokRun.mjs, buildQueue's products/drawn) ──
 // No network and no TikTok: the website is a fake `fetch`, "posting" is a counter. Nothing here can reach TikTok's post endpoint.
 import { describe, it, expect, vi } from "vitest";
-import { CheckUnavailable, evaluate, fetchProduct, fetchLive, _resetBlock, checkCandidate, liveFacts, money } from "./tiktokCheck.mjs";
+import { CheckUnavailable, evaluate, fetchProduct, fetchLive, _resetBlock, checkCandidate, liveFacts, money, stripPrices } from "./tiktokCheck.mjs";
 import { shapeAdmin } from "./tiktokAdmin.mjs";
 import { figuresIn } from "./tiktokOcr.mjs";
 import { slotLoop } from "./tiktokRun.mjs";
@@ -17,20 +17,35 @@ describe("evaluate: stock", () => {
     const r = evaluate(cand(), liveOf({ h1: body("h1", 50000) }));
     expect(r.ok).toBe(true); expect(r.caption).toBe("A nice tee");
   });
-  it("holds a sold-out product (kind stock)", () => {
-    const r = evaluate(cand(), liveOf({ h1: body("h1", 50000, false) }));
-    expect(r).toMatchObject({ ok: false, hold: { kind: "stock" } });
+  // Junid 18 Dec 06:43: sold out / unpublished posts go out, with NO price (caption) and no drawn price.
+  it("a sold-out product posts, with the price taken off the caption", () => {
+    const r = evaluate(cand({ caption: "Nice tee R850 online now. Shop at marathonclub.co.za" }), liveOf({ h1: body("h1", 50000, false) }));
+    expect(r.ok).toBe(true); expect(r.caption).not.toMatch(/R\d/); expect(r.caption).toContain("online now");
   });
-  it("one sold-out product holds the whole outfit", () => {
-    const r = evaluate(cand({ products: [prod(1), prod(2), prod(3)] }), liveOf({ h1: body("h1", 100), h2: body("h2", 100, false), h3: body("h3", 100) }));
-    expect(r).toMatchObject({ ok: false, hold: { kind: "stock" } }); expect(r.hold.reason).toMatch(/p2/);
+  it("a sold-out product with a price drawn into the picture is held", () => {
+    for (const drawn of [{ state: "known", prices: { p1: 500 } }, { state: "ocr" }]) {
+      const r = evaluate(cand({ drawn }), liveOf({ h1: body("h1", 50000, false) }), [[500], [500], [500], [500]]);
+      expect(r).toMatchObject({ ok: false, hold: { kind: "drawn" } });
+    }
   });
-  it("holds an unpublished product (404)", () => {
-    expect(evaluate(cand(), liveOf({ h1: "gone" }))).toMatchObject({ ok: false, hold: { kind: "stock" } });
+  it("one sold-out product in an outfit: no price at all in the caption", () => {
+    const r = evaluate(cand({ caption: "Fit check. Tee R100, jeans R200, whole outfit R300", products: [prod(1), prod(2)] }), liveOf({ h1: body("h1", 10000), h2: body("h2", 20000, false) }));
+    expect(r.ok).toBe(true); expect(r.caption).not.toMatch(/R\d/);
   });
-  it("a product with only unavailable sizes is sold out", () => {
+  it("an unpublished product posts without a price and its dead product link points at the shop", () => {
+    const r = evaluate(cand({ caption: "Get it https://marathonclub.co.za/products/old-tee for R450" }), liveOf({ h1: "gone" }));
+    expect(r.ok).toBe(true); expect(r.caption).toBe("Get it marathonclub.co.za"); expect(r.caption).not.toMatch(/products|R\d/);
+  });
+  it("a live product still gets its CURRENT price, and a link is left alone", () => {
+    const r = evaluate(cand({ caption: "Tee R850 https://marathonclub.co.za/products/tee" }), liveOf({ h1: body("h1", 90000) }));
+    expect(r.caption).toBe("Tee R900 https://marathonclub.co.za/products/tee");
+  });
+  it("a product with only unavailable sizes is sold out: no price", () => {
     const b = { handle: "h1", available: true, variants: [{ price: 100, available: false }] };
-    expect(evaluate(cand(), liveOf({ h1: b })).ok).toBe(false);
+    expect(evaluate(cand({ caption: "Tee R1" }), liveOf({ h1: b })).caption).toBe("Tee");
+  });
+  it("stripPrices holds when a price cannot be removed cleanly", () => {
+    expect(stripPrices("Tee R850", false)).toMatchObject({ ok: true, caption: "Tee" });
   });
 });
 
@@ -73,7 +88,8 @@ describe("evaluate: price in the caption", () => {
   });
   it("holds when sizes are priced differently and the caption has a price", () => {
     const b = { handle: "h1", available: true, variants: [{ price: 90000, available: true }, { price: 110000, available: true }] };
-    expect(evaluate(cand({ caption: "Tee R900" }), liveOf({ h1: b }))).toMatchObject({ ok: false, hold: { kind: "price" } });
+    const r = evaluate(cand({ caption: "Tee R900" }), liveOf({ h1: b })); // no single live price: no price shown
+    expect(r.ok).toBe(true); expect(r.caption).toBe("Tee");
   });
   it("does not mistake a model code or hashtag for a price", () => {
     expect(evaluate(cand({ caption: "The trainer #R900 UR15" }), liveOf({ h1: body("h1", 100) })).caption).toBe("The trainer #R900 UR15");
