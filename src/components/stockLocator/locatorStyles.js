@@ -1,6 +1,6 @@
 // CSS for the Stock Locator (one <style> block; every class is prefixed sl-).
 export const LOCATOR_CSS = `
-.sl-page{position:relative;min-height:100vh;overflow-x:hidden;color:#fff;background:linear-gradient(180deg,#0b1020 0%,#070a14 55%,#05070f 100%);-webkit-font-smoothing:antialiased}
+.sl-page{position:relative;min-height:100vh;overflow-x:hidden;overflow-x:clip;color:#fff;background:linear-gradient(180deg,#0b1020 0%,#070a14 55%,#05070f 100%);-webkit-font-smoothing:antialiased}
 .sl-wave{-webkit-mask-image:linear-gradient(180deg,#000 55%,transparent);mask-image:linear-gradient(180deg,#000 55%,transparent);position:absolute;top:0;left:0;right:0;height:380px;pointer-events:none;overflow:hidden;z-index:0}
 .sl-wave i{position:absolute;display:block;border-radius:50%;filter:blur(34px)}
 .sl-wave .w1{width:150%;height:300px;left:-20%;top:-150px;background:radial-gradient(closest-side,rgba(120,140,185,.34),rgba(120,140,185,0));transform:rotate(-8deg)}
@@ -14,8 +14,8 @@ export const LOCATOR_CSS = `
 .sl-slot.r{left:auto;right:0}
 .sl-title{text-align:center;pointer-events:none}
 .sl-title b{display:block;font-size:22px;font-weight:800;letter-spacing:-.2px;line-height:32px;padding:0 90px}
-.sl-title span{display:block;font-size:13px;color:rgba(255,255,255,.6);margin-top:2px;line-height:1.25;white-space:nowrap}
-.sl-glass{background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.12);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);box-shadow:0 8px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06)}
+.sl-title span{display:block;font-size:13px;color:rgba(255,255,255,.6);margin-top:2px;line-height:1.25;white-space:nowrap;padding:0 50px;overflow:hidden;text-overflow:ellipsis}
+.sl-glass{background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06)}
 .sl-back{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer;padding:0;font-family:inherit}
 .sl-live{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:16px;font-size:14px;font-weight:600;color:#4ade80;background:linear-gradient(180deg,rgba(34,120,70,.34),rgba(20,80,50,.22));border:1px solid rgba(74,222,128,.45);box-shadow:0 4px 16px rgba(0,0,0,.3)}
 .sl-live i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
@@ -34,7 +34,7 @@ export const LOCATOR_CSS = `
 .sl-mid{flex:1;min-width:0;position:relative}
 .sl-brand{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:rgba(255,255,255,.72);margin-bottom:4px}
 .sl-name{font-size:17px;font-weight:800;line-height:1.2;letter-spacing:-.2px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
-.sl-meta{font-size:14px;color:rgba(255,255,255,.6);margin-top:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sl-meta{font-size:14px;color:rgba(255,255,255,.6);margin-top:6px;font-variant-numeric:tabular-nums;white-space:normal}
 .sl-total{flex-shrink:0;width:96px;box-sizing:border-box;border-radius:20px;padding:12px 6px;text-align:center;background:linear-gradient(135deg,rgba(255,255,255,.07),rgba(6,10,20,.55));border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.1);position:relative}
 .sl-total b{display:block;font-size:40px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-1px}
 .sl-total .a{font-size:12px;color:rgba(255,255,255,.72);margin-top:6px}
@@ -94,7 +94,7 @@ export const LOCATOR_CSS = `
   .sl-chip{padding:0 7px}
   .sl-qty{font-size:26px;min-width:26px}
   .sl-title b{font-size:20px;padding:0 84px}
-  .sl-title span{font-size:12px}
+  .sl-title span{font-size:11.5px;padding:0 48px;white-space:normal;text-wrap:balance}
   .sl-pill{padding:0 14px}
 }
 `;
