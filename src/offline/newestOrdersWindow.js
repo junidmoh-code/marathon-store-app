@@ -23,7 +23,8 @@ const EMPTY = new Map();
 export function windowForCounter(counter) {
   const c = Math.max(1, Math.min(999, Math.floor(Number(counter)) || 1));
   const blockStart = Math.max(1, Math.floor((c - 1) / WINDOW_BLOCK) * WINDOW_BLOCK - 24);
-  return [pad3(blockStart), pad3(Math.min(999, blockStart + 99))];
+  // +54: the counter tops out at blockStart+49 before the window moves; 5 keys of slack.
+  return [pad3(blockStart), pad3(Math.min(999, blockStart + 54))];
 }
 
 /** Pure: a snapshot value as a Map of present rows only (never a delete). */

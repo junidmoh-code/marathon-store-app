@@ -5,7 +5,7 @@ import { windowForCounter, rowsFromSnapshot, watchdogShouldBounce, WATCHDOG_MS }
 import { shouldBounceOnResume, bounceSocket, _resetBounceForTests, wireResumeReconnect, AWAY_MIN_MS, BOUNCE_EVERY_MS } from "../resumeReconnect";
 
 describe("windowForCounter", () => {
-  test.each([[1, ["001", "100"]], [25, ["001", "100"]], [26, ["001", "100"]], [594, ["551", "650"]], [999, ["951", "999"]]])("counter %i", (c, w) => {
+  test.each([[1, ["001", "055"]], [25, ["001", "055"]], [26, ["001", "055"]], [50, ["001", "055"]], [51, ["026", "080"]], [594, ["551", "605"]], [999, ["951", "999"]]])("counter %i", (c, w) => {
     expect(windowForCounter(c)).toEqual(w);
   });
   test("stable within a block and always covers 25 back", () => {
