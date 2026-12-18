@@ -1,0 +1,165 @@
+#!/usr/bin/env node
+// S114 Meta WhatsApp send watchdog (18 Dec 2026).
+// Why: order notifications were reported down. The Meta path (outboxInstantSend /
+// metaFallbackSweep -> Meta Cloud API) turned out healthy, but nothing alarmed on it,
+// and Meta's per-message delivery statuses for this number are not stored anywhere,
+// so the delivered/sent ratio from WABA analytics is the only view of silent delivery
+// failures. Runs once and exits (launchd, every 5 min). Flags: --dry-run (read-only,
+// writes and sends nothing, state included). Decision logic: metaSendWatchCore.mjs.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { countFailures, judge, dueAlerts, analyticsTotals, WINDOW_MS } from "./metaSendWatchCore.mjs";
+
+const run = promisify(execFile);
+const DRY = process.argv.includes("--dry-run");
+const HOME = os.homedir();
+const BRAIN = path.join(HOME, "brain");
+const STATE_FILE = path.join(BRAIN, "state", "s114-meta-watch.json");
+const STATUS_FILE = path.join(BRAIN, "status", "S114-METANOTIFY-WATCH.md");
+const INBOX = path.join(BRAIN, "inbox");
+const MAIL = path.join(BRAIN, "bin", "mail.mjs");
+const PROJECT = "marathon-club";
+const PHONE_ID = "1100352259829109", WABA_ID = "1625835505311366", DISPLAY = "27677594437";
+const G = "https://graph.facebook.com/v20.0";
+const MAX_STATUS_LINES = 25;
+const WABA_URL = `https://business.facebook.com/wa/manage/phone-numbers/?waba_id=${WABA_ID}`;
+
+const pad = (n) => String(n).padStart(2, "0");
+const stamp = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const mmddhhmm = (d) => `${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+
+let TOKEN = "";
+const scrub = (s) => { let t = String(s); if (TOKEN) t = t.split(TOKEN).join("[token]"); return t; };
+const errMsg = (e) => scrub(e?.message || e).split("\n")[0].slice(0, 300);
+
+function logFilter(nowMs) {
+  const since = new Date(nowMs - WINDOW_MS).toISOString();
+  return `resource.type="cloud_run_revision" AND resource.labels.service_name=("outboxinstantsend" OR "metafallbacksweep") AND textPayload:"meta-send:" AND timestamp>="${since}"`;
+}
+
+async function readFailures(nowMs) {
+  const { stdout } = await run("gcloud", ["logging", "read", logFilter(nowMs), `--project=${PROJECT}`, "--limit=500", "--format=json"], { timeout: 60e3, maxBuffer: 64e6 });
+  const entries = [];
+  for (const e of JSON.parse(stdout || "[]")) {
+    const tp = e.textPayload || "";
+    const i = tp.indexOf("meta-send:");
+    if (i < 0) continue;
+    try {
+      const j = JSON.parse(tp.slice(i + "meta-send:".length).trim());
+      entries.push({ timestampMs: Date.parse(e.timestamp), outcome: j.outcome, templateName: j.templateName, error: j.error });
+    } catch { /* unparseable line: ignore */ }
+  }
+  return countFailures(entries, nowMs);
+}
+
+async function readToken() {
+  const { stdout } = await run("gcloud", ["secrets", "versions", "access", "latest", "--secret=meta-whatsapp-token", `--project=${PROJECT}`], { timeout: 60e3 });
+  return stdout.trim();
+}
+
+async function graph(url) {
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${TOKEN}` }, signal: AbortSignal.timeout(30e3) });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`HTTP ${r.status} ${body?.error?.message || ""}`);
+  return body;
+}
+
+const settle = async (fn) => { try { return await fn(); } catch (e) { return { error: errMsg(e) }; } };
+
+function readJson(f, dflt) { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return dflt; } }
+
+function appendStatus(line) {
+  fs.mkdirSync(path.dirname(STATUS_FILE), { recursive: true });
+  let lines = fs.existsSync(STATUS_FILE) ? fs.readFileSync(STATUS_FILE, "utf8").split("\n").filter((l) => l !== "") : [];
+  if (!lines.length) lines = ["STATE: watching", "# S114 Meta WhatsApp send watch: newest entries last (max 25 lines)"];
+  lines.push(line);
+  while (lines.length > MAX_STATUS_LINES) {
+    const i = lines.findIndex((l, k) => k >= 2 && /^(ALERT|OK) /.test(l));
+    lines.splice(i < 0 ? 2 : i, 1);
+  }
+  fs.writeFileSync(STATUS_FILE, lines.join("\n") + "\n");
+}
+
+async function sendMail(subject, file) {
+  await run("node", [MAIL, "send", subject, file], { timeout: 60e3 });
+}
+
+async function main() {
+  const now = new Date(), nowMs = now.getTime();
+  const state = readJson(STATE_FILE, {});
+  state.lastAlert ||= {}; state.consecutiveErrors ||= {}; state.pending ||= null;
+
+  const failures = await settle(() => readFailures(nowMs));
+  let tokenInfo, health, analytics;
+  try { TOKEN = await readToken(); } catch (e) { const er = { error: "token secret unreadable: " + errMsg(e) }; tokenInfo = health = analytics = er; }
+  if (TOKEN) {
+    tokenInfo = await settle(() => graph(`${G}/debug_token?input_token=${encodeURIComponent(TOKEN)}`));
+    health = await settle(() => graph(`${G}/${PHONE_ID}?fields=health_status`));
+    const s = Math.floor(nowMs / 1000) - 4 * 3600, e = Math.floor(nowMs / 1000);
+    const fields = `analytics.start(${s}).end(${e}).granularity(HALF_HOUR).phone_numbers(["${DISPLAY}"])`;
+    analytics = await settle(async () => (await graph(`${G}/${WABA_ID}?fields=${encodeURIComponent(fields)}`)).analytics ?? {});
+  }
+
+  const verdict = judge({ failures, tokenInfo, health, analytics, nowMs, consecutiveErrors: state.consecutiveErrors });
+  state.consecutiveErrors = verdict.consecutiveErrors;
+
+  // Retry a mail that failed earlier (files already written, never rewritten).
+  if (state.pending) {
+    if (DRY) console.log(`[dry-run] would retry pending mail ${state.pending.file}`);
+    else {
+      try { await sendMail(state.pending.subject, state.pending.file); for (const k of state.pending.keys || []) state.lastAlert[k] = nowMs; state.pending = null; }
+      catch (e) { console.error(`pending mail retry failed: ${errMsg(e)}`); }
+    }
+  }
+  const pendingKeys = new Set(state.pending?.keys || []);
+  const causes = verdict.causes;
+  const d = dueAlerts(causes, state, nowMs);
+  const due = d.due.filter((c) => !pendingKeys.has(c.key));
+  const newState = { ...state, lastAlert: d.state.lastAlert };
+  for (const k of pendingKeys) if (state.lastAlert[k] === undefined) delete newState.lastAlert[k]; // still unsent
+
+  const tot = analytics && !analytics.error ? analyticsTotals(analytics, nowMs) : null;
+  const fc = failures?.error ? `ERR(${failures.error})` : failures.count;
+  console.log(`${stamp(now)} S114 META failures=${fc} delivered/sent=${tot ? `${tot.delivered}/${tot.sent}` : "n/a"} causes=[${causes.map((c) => c.key).join(",")}]${DRY ? " (dry-run)" : ""}`);
+
+  const ts = stamp(now);
+  if (due.length) {
+    const file = path.join(INBOX, `to-S0-BRAIN-from-S114-METANOTIFY-${mmddhhmm(now)}.txt`);
+    const body = [...due.map((c) => c.line), "", `Check: gcloud logging read '${logFilter(nowMs).replace(/timestamp>=.*$/, "timestamp>=<recent>")}' --project=${PROJECT} --limit=50`, `Meta Business Suite ${WABA_URL}`, ""].join("\n");
+    const subject = `[S114-METANOTIFY] Meta WhatsApp alert: ${due.map((c) => c.key).join(", ")}`;
+    if (DRY) {
+      console.log(`[dry-run] would write ${file} and email "${subject}":\n${body}`);
+      for (const c of due) console.log(`[dry-run] would append: ALERT ${ts} S114 META: ${c.line}`);
+    } else {
+      for (const c of due) appendStatus(`ALERT ${ts} S114 META: ${c.line}`);
+      fs.mkdirSync(INBOX, { recursive: true });
+      fs.writeFileSync(file, body);
+      try { await sendMail(subject, file); }
+      catch (e) {
+        console.error(`alert mail failed, will retry: ${errMsg(e)}`);
+        for (const c of due) delete newState.lastAlert[c.key];
+        newState.pending = { file, subject, keys: due.map((c) => c.key) };
+      }
+    }
+  }
+  if (d.cleared.length) {
+    const file = path.join(INBOX, `to-S0-BRAIN-from-S114-METANOTIFY-${mmddhhmm(now)}-ok.txt`);
+    const note = `Meta WhatsApp back to normal: ${d.cleared.join(", ")} no longer firing as of ${ts}.\n`;
+    if (DRY) { console.log(`[dry-run] would email back-to-normal: ${d.cleared.join(", ")}`); }
+    else {
+      for (const k of d.cleared) appendStatus(`OK ${ts} S114 META: ${k} back to normal`);
+      fs.writeFileSync(file, note);
+      try { await sendMail("[S114-METANOTIFY] Meta WhatsApp back to normal", file); }
+      catch (e) { console.error(`back-to-normal mail failed: ${errMsg(e)}`); }
+    }
+  }
+  if (!DRY) {
+    fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
+    fs.writeFileSync(STATE_FILE, JSON.stringify(newState, null, 2));
+  }
+}
+
+main().catch((e) => { console.error(`meta-send-watch crashed: ${errMsg(e)}`); process.exit(1); });
