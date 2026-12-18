@@ -22,7 +22,6 @@ test("rowsFromSnapshot keeps only present rows", () => {
   expect(rowsFromSnapshot(null).size).toBe(0);
 });
 
-
 describe("resume reconnect", () => {
   test("decision", () => {
     const d = { awaySince: 0, nowMs: AWAY_MIN_MS, lastBounceAt: 0, suspended: false };
