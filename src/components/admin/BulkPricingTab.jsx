@@ -23,7 +23,7 @@ import { serverNowIso } from "../../utils/serverTime";
 import BulkPricePreview from "./BulkPricePreview";
 import { typeOf } from "../../utils/missingPrices";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
-import { labelNumberFirst, numberRank } from "../../utils/productSearch";
+import { bulkPricingSearch } from "./adminSearch";
 
 const fmt = (v) => (typeof v === "number" ? `R${v.toLocaleString("en-ZA", { maximumFractionDigits: 2 })}` : "—");
 const PAGE_SIZE = 50;
@@ -79,16 +79,7 @@ export default function BulkPricingTab({ products = [] }) {
   const list = useMemo(() => {
     let items = products.filter((p) => p && p.id);
     if (filter !== "all") items = items.filter((p) => typeOf(p) === filter);
-    const q = search.trim().toLowerCase();
-    if (q) {
-      items = items.filter((p) =>
-        (p.name || "").toLowerCase().includes(q) ||
-        (p.sku || "").toLowerCase().includes(q) ||
-        (p.barcode || "").toLowerCase().includes(q) ||
-        numberRank(p, q));
-      items = labelNumberFirst(items, q);
-    }
-    return items;
+    return bulkPricingSearch(items, search);
   }, [products, filter, search]);
 
   const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
@@ -227,7 +218,7 @@ export default function BulkPricingTab({ products = [] }) {
         ))}
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search name, SKU, barcode…" style={{ ...INPUT, flex: 1, minWidth: 150 }} />
+        <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search name, SKU, barcode…" style={{ ...INPUT, flex: 1, minWidth: 150, fontSize: 16 }} />
         <button onClick={togglePage} style={BTN(false)}>{pageAllSelected ? "Unselect page" : "Select page"}</button>
       </div>
 

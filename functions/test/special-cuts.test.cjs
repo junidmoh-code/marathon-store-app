@@ -2,7 +2,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { nextCuts, planCutRevert, createdMsOf } = require("../specialRevert/cutTracker.cjs");
+const { nextCuts, planCutRevert, createdMsOf, MAX_CUT } = require("../specialRevert/cutTracker.cjs");
 const { handleBatch } = require("../specialRevert/specialCuts.js");
 const { handleMovement } = require("../specialRevert/specialRevert.js");
 const { isSupplierReceipt } = require("../specialRevert/supplierReceipt.cjs");
@@ -219,4 +219,178 @@ test("reconcile goes on after a partial revert: each field ends on its own recei
   assert.deepEqual(r.reconciled, [PID]);
   assert.equal(db.root.products[PID].stockPrice, 650, "stock: cut at 08:00, received 08:00:30");
   assert.equal(db.root.products[PID].retailPrice, 700, "retail: cut at 08:01, received 08:02");
+});
+
+// ── S112: every receive path, opening-period guard, typo cuts ───────────────
+const PAST = Date.parse("2026-11-20T00:00:00Z");
+const FUTURE = Date.parse("2027-01-31T00:00:00Z");
+const RECV_MS = Date.parse(RECEIPT.ts);
+const NOW = Date.parse("2026-12-12T10:36:30Z");
+const cutSeed = (extra = {}) => ({
+  products: { [PID]: { name: "Nizza", stockPrice: 450, retailPrice: 450 } },
+  special_cuts: { [PID]: { stockPrice: { original: 650, special: 450, setAtMs: CUT_MS }, retailPrice: { original: 700, special: 450, setAtMs: CUT_MS } } },
+  ...extra,
+});
+const opening = (o) => ({ special_revert: { openingUntilMs: o } });
+async function expectRevert(seed, movement, id = "mvS") {
+  const db = fakeDb(seed);
+  const r = await handleMovement(db, id, movement, { registry: REG, nowMs: NOW });
+  assert.equal(r.reverted, true, JSON.stringify(movement));
+  assert.equal(db.root.products[PID].stockPrice, 650);
+  assert.equal(db.root.products[PID].retailPrice, 700);
+  assert.equal(Object.keys(db.root.special_cuts?.[PID] || {}).length, 0, "special_cuts cleared");
+  const [bid] = Object.keys(db.root.price_history);
+  assert.equal(db.root.price_history[bid].action, "bulk_change");
+  assert.ok(db.root.price_reverts[`autocut_${id}`]);
+  return db;
+}
+const untouched = (db) => {
+  assert.equal(db.root.products[PID].stockPrice, 450);
+  assert.equal(db.root.products[PID].retailPrice, 450);
+  assert.ok(db.root.special_cuts[PID].stockPrice);
+  assert.equal(db.root.price_history, undefined);
+};
+
+test("S112 a. Central intake/receive (reason absent) reverts", async () => { await expectRevert(cutSeed(), RECEIPT); });
+test("S112 b. Set Quantity -> Received at Central, with and without a note, reverts", async () => {
+  await expectRevert(cutSeed(), { ...RECEIPT, reason: "received" });
+  await expectRevert(cutSeed(), { ...RECEIPT, reason: "received — box 2" });
+});
+test("S112 c. hub receive (hub1, openingUntilMs 0) reverts", async () => {
+  await expectRevert(cutSeed(opening({ hub1: 0 })), { ...RECEIPT, to: "hub1" });
+});
+test("S112 d. shop receive (concrete, opening in the past) reverts", async () => {
+  await expectRevert(cutSeed(opening({ concrete: PAST })), { ...RECEIPT, to: "concrete" });
+});
+test("S112 e. Set Quantity -> Received at a shop reverts", async () => {
+  await expectRevert(cutSeed(opening({ concrete: PAST })), { ...RECEIPT, to: "concrete", reason: "received" });
+  await expectRevert(cutSeed(opening({ concrete: PAST })), { ...RECEIPT, to: "concrete", reason: "received — box 2" });
+});
+test("S112 f. WhatsApp stock-in counts at a shop (even in its opening period) and at a hub", async () => {
+  const wa = { ...RECEIPT, reason: "stock-in from Junid's WhatsApp (x)" };
+  await expectRevert(cutSeed(opening({ concrete: FUTURE })), { ...wa, to: "concrete" });
+  await expectRevert(cutSeed(opening({ hub3: FUTURE })), { ...wa, to: "hub3" });
+  await expectRevert(cutSeed(), { ...wa, to: "trophy" }); // no node at all: still counts, no period started
+});
+test("S112 g. new product initial stock at Central (reason absent) reverts", async () => {
+  await expectRevert(cutSeed(), { ...RECEIPT, size: "9", qty: 12 });
+});
+
+test("S112 h. shop plain receive during its opening period: skipped, prices untouched, skip logged", async () => {
+  const db = fakeDb(cutSeed(opening({ concrete: FUTURE })));
+  const r = await handleMovement(db, "mvO", { ...RECEIPT, to: "concrete" }, { registry: REG, nowMs: NOW });
+  assert.equal(r.skip, "opening_period");
+  untouched(db);
+  assert.equal(db.root.price_reverts.skipped_mvO_cut.why, "opening_period");
+  assert.equal(db.root.special_revert.openingUntilMs.concrete, FUTURE, "period not extended");
+});
+test("S112 i. first plain receive at a location with no opening node starts a 30 day period and does not count", async () => {
+  const db = fakeDb(cutSeed());
+  const r = await handleMovement(db, "mvN", { ...RECEIPT, to: "marathon-pe" }, { registry: REG, nowMs: NOW });
+  assert.equal(r.skip, "opening_period_started");
+  assert.equal(db.root.special_revert.openingUntilMs["marathon-pe"], RECV_MS + 30 * 24 * 3600 * 1000);
+  untouched(db);
+  assert.equal(db.root.price_reverts.skipped_mvN_cut.why, "opening_period_started", "visible for a product on special");
+  // the next plain receive there is inside the period
+  const r2 = await handleMovement(db, "mvN2", { ...RECEIPT, to: "marathon-pe", ts: "2026-12-13T10:00:00Z" }, { registry: REG, nowMs: NOW });
+  assert.equal(r2.skip, "opening_period");
+  untouched(db);
+});
+test("S112 i2. a failed opening-node read fails closed: no revert, no period started", async () => {
+  const db = fakeDb(cutSeed(opening({ concrete: PAST })));
+  const realRef = db.ref.bind(db);
+  db.ref = (path) => (String(path).startsWith("special_revert/") ? { once: async () => { throw new Error("network"); }, transaction: async () => { throw new Error("must not start"); } } : realRef(path));
+  const r = await handleMovement(db, "mvF", { ...RECEIPT, to: "concrete" }, { registry: REG, nowMs: NOW });
+  assert.equal(r.skip, "opening_check_failed");
+  untouched(db);
+});
+test("S112 m2. odd prices at the 75% line: 333.33 -> 83.34 is a special, 333.33 -> 83.32 is a typo", () => {
+  assert.equal(nextCuts({ pid: PID, cur: null, line: { from: { retailPrice: 333.33 }, to: { retailPrice: 83.34 } }, action: "single_edit", atMs: CUT_MS }).changed, true);
+  assert.equal(nextCuts({ pid: PID, cur: null, line: { from: { retailPrice: 333.33 }, to: { retailPrice: 83.32 } }, action: "single_edit", atMs: CUT_MS }).changed, false);
+});
+test("S112 j. hub plain receive during the hub's opening period does not revert", async () => {
+  const db = fakeDb(cutSeed(opening({ hub3: FUTURE })));
+  const r = await handleMovement(db, "mvH", { ...RECEIPT, to: "hub3" }, { registry: REG, nowMs: NOW });
+  assert.equal(r.skip, "opening_period");
+  untouched(db);
+});
+test("S112 k. transfers, refill/display bookkeeping, returns, adjustments, in_transit never revert", async () => {
+  for (const m of [
+    { ...RECEIPT, type: "transfer_out", from: "central", to: "hub1" },
+    { ...RECEIPT, type: "transfer_in", from: "in_transit", to: "hub1" },
+    { ...RECEIPT, to: "hub1", reason: "hub1_refill_uncounted" },
+    { ...RECEIPT, to: "concrete", reason: "display_registration" },
+    { ...RECEIPT, type: "return" },
+    { ...RECEIPT, type: "adjustment", reason: "stock-take" },
+    { ...RECEIPT, to: "in_transit" },
+    { ...RECEIPT, qty: 0 },
+  ]) {
+    const db = fakeDb(cutSeed(opening({ hub1: 0, concrete: PAST })));
+    const r = await handleMovement(db, "mvK", m, { registry: REG, nowMs: NOW });
+    assert.ok(r.skip, JSON.stringify(m));
+    untouched(db);
+  }
+});
+test("S112 l. product not on special: Central reads nothing extra; a branch plain receive reads only the opening leaf", async () => {
+  const reads = [];
+  const spy = (db) => { const ref = db.ref.bind(db); db.ref = (p = "") => { const r = ref(p); const once = r.once; r.once = (...a) => { reads.push(p); return once(...a); }; return r; }; return db; };
+  let db = spy(fakeDb({ special_revert: { openingUntilMs: { concrete: PAST } } }));
+  await handleMovement(db, "mvL1", RECEIPT, { registry: REG, nowMs: NOW });
+  assert.deepEqual(reads.filter((p) => p.startsWith("special_revert")), []);
+  reads.length = 0;
+  db = spy(fakeDb({ special_revert: { openingUntilMs: { concrete: PAST } } }));
+  const r = await handleMovement(db, "mvL2", { ...RECEIPT, to: "concrete" }, { registry: REG, nowMs: NOW });
+  assert.equal(r.skip, "not_on_special");
+  assert.deepEqual(reads.filter((p) => p.startsWith("special_revert")), ["special_revert/openingUntilMs/concrete"]);
+  // in an opening period a product that is not on special logs nothing
+  db = fakeDb({ special_revert: { openingUntilMs: { concrete: FUTURE } } });
+  assert.equal((await handleMovement(db, "mvL3", { ...RECEIPT, to: "concrete" }, { registry: REG, nowMs: NOW })).skip, "opening_period");
+  assert.equal(db.root.price_reverts, undefined);
+  // a brand-new location starts its period even for a product that is not on special
+  db = fakeDb({});
+  assert.equal((await handleMovement(db, "mvL4", { ...RECEIPT, to: "trophy" }, { registry: REG, nowMs: NOW })).skip, "opening_period_started");
+  assert.equal(db.root.special_revert.openingUntilMs.trophy, RECV_MS + 30 * 24 * 3600 * 1000);
+});
+
+test("S112 m. a typo fix (more than 75% off) is not a special; a 30% cut is; a tracked field cut below 25% of its original stops", () => {
+  assert.equal(MAX_CUT, 0.75);
+  const typo = nextCuts({ pid: PID, cur: null, line: { from: { retailPrice: 6009 }, to: { retailPrice: 600 } }, action: "single_edit", atMs: CUT_MS });
+  assert.equal(typo.changed, false);
+  const ok = nextCuts({ pid: PID, cur: null, line: { from: { retailPrice: 650 }, to: { retailPrice: 450 } }, action: "single_edit", atMs: CUT_MS });
+  assert.equal(ok.changed, true);
+  // exactly 75% off still counts
+  assert.equal(nextCuts({ pid: PID, cur: null, line: { from: { retailPrice: 800 }, to: { retailPrice: 200 } }, action: "single_edit", atMs: CUT_MS }).changed, true);
+  // typo on a tracked field stops tracking it
+  const a = nextCuts({ pid: PID, cur: null, line: NIZZA_CUT, action: "single_edit", atMs: CUT_MS, batchId: "b1" }).value;
+  const t1 = nextCuts({ pid: PID, cur: a, line: { from: { retailPrice: 450 }, to: { retailPrice: 45 } }, action: "single_edit", atMs: CUT_MS + 1, batchId: "b2" });
+  assert.equal(t1.changed, true);
+  assert.equal(t1.value.retailPrice, undefined, "retail no longer tracked (45 < 25% of original 700)");
+  assert.ok(t1.value.stockPrice, "other field kept");
+  // a further cut that stays above 25% of the original keeps tracking
+  const t2 = nextCuts({ pid: PID, cur: a, line: { from: { retailPrice: 450 }, to: { retailPrice: 200 } }, action: "single_edit", atMs: CUT_MS + 1, batchId: "b3" });
+  assert.equal(t2.value.retailPrice.special, 200);
+  assert.equal(t2.value.retailPrice.original, 700);
+  // a deep cut of an already-reduced tracked price vs the NEW from (450 -> 100 is 78% off) is also not a special
+  const t3 = nextCuts({ pid: PID, cur: a, line: { from: { stockPrice: 450 }, to: { stockPrice: 100 } }, action: "single_edit", atMs: CUT_MS + 2, batchId: "b4" });
+  assert.equal(t3.value.stockPrice, undefined);
+});
+
+test("S112 n. reconcile path: a shop plain receive counts outside its opening period, not inside", async () => {
+  const t0 = Date.parse("2026-12-13T08:00:00Z");
+  const line = { name: "Nizza", from: { stockPrice: 650 }, to: { stockPrice: 450 } };
+  const mv = { stock_movements: { m1: { ...RECEIPT, to: "concrete", ts: "2026-12-13T08:00:30Z" } } };
+  const base = { products: { [PID]: { name: "Nizza", stockPrice: 450, retailPrice: 450 } }, ...mv };
+  let db = fakeDbWithTs({ ...base, ...opening({ concrete: PAST }) });
+  let r = await handleBatch(db, "S", { action: "single_edit", atMs: t0, at: "x", lines: { [PID]: line } }, { registry: REG, nowMs: t0 + 60000 });
+  assert.deepEqual(r.reconciled, [PID]);
+  assert.equal(db.root.products[PID].stockPrice, 650);
+  db = fakeDbWithTs({ ...base, ...opening({ concrete: FUTURE }) });
+  r = await handleBatch(db, "S", { action: "single_edit", atMs: t0, at: "x", lines: { [PID]: line } }, { registry: REG, nowMs: t0 + 60000 });
+  assert.deepEqual(r.reconciled, []);
+  assert.equal(db.root.products[PID].stockPrice, 450);
+  // missing node: not counting, and the reconcile path never starts a period
+  db = fakeDbWithTs(base);
+  r = await handleBatch(db, "S", { action: "single_edit", atMs: t0, at: "x", lines: { [PID]: line } }, { registry: REG, nowMs: t0 + 60000 });
+  assert.deepEqual(r.reconciled, []);
+  assert.equal(db.root.special_revert, undefined);
 });

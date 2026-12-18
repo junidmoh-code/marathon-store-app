@@ -9,7 +9,8 @@ import { httpsCallable } from "firebase/functions";
 import { database, storage, auth, googleProvider, functions, functionsUS } from "./firebase";
 import FindBox, { UploadBox, hasBoxTools, boxKindOf } from "./components/shared/FindBox";
 import Fuse from "fuse.js";
-import { labelNumberFirst, numberRank, productMatchesQuery } from "./utils/productSearch";
+import { labelNumberFirst, numberRank } from "./utils/productSearch";
+import { adminListFilter, missingPricesFilter, reviewCategoriesFilter, reviewPhotosPick } from "./components/admin/adminSearch";
 import { isDeactivated, orderSizeOut, browsableProducts, REACTIVATED_EVENT } from "./utils/deactivation";
 import { ProductActionsButton, DeactivatedChip } from "./components/stock/ProductActions.jsx";
 import { showsDeactivated } from "./config/assistantVisibility";
@@ -4366,17 +4367,11 @@ function AdminReviewPhotosTab({ products = [] }) {
     let avail = (products || []).filter(p => p && p.id && p.name && p.photoUrl && (includeDone || !handledIds.has(p.id)));
     if (pickFilter.startsWith("cat:")) { const c = pickFilter.slice(4); avail = avail.filter(p => p.category === c); }
     else if (pickFilter.startsWith("sub:")) { const s = pickFilter.slice(4); avail = avail.filter(p => p.subcategory === s); }
-    const q = pickSearch.trim();
-    if (q) avail = avail.filter(p => productMatchesQuery(p, q));
-    if (pickFilter === "recent") {
-      // Newest uploads across all categories: last RECENT_DAYS days, newest
-      // first, capped at RECENT_CAP for the grid.
-      const cutoff = serverNowMs() - RECENT_DAYS * 864e5;
-      return avail.filter(p => uploadTs(p) >= cutoff)
-        .sort((a, b) => uploadTs(b) - uploadTs(a))
-        .slice(0, RECENT_CAP);
-    }
-    return labelNumberFirst(avail.sort((a, b) => a.name.localeCompare(b.name)), q);
+    // Newest uploads across all categories (recent): last RECENT_DAYS days, newest
+    // first, capped at RECENT_CAP for the grid. Label-number product ranks first.
+    return reviewPhotosPick(avail, pickSearch, {
+      recent: pickFilter === "recent", cutoff: serverNowMs() - RECENT_DAYS * 864e5, uploadTs, cap: RECENT_CAP,
+    });
   }, [products, pickSearch, pickFilter, handledIds, includeDone]);
   // Day-grouped view of the Recent list: [{ day:"2026-07-06", items:[…] }, …].
   // pickList is already newest-first, so groups come out in display order.
@@ -4688,7 +4683,7 @@ function AdminReviewPhotosTab({ products = [] }) {
             })}
           </div>
           <input value={pickSearch} onChange={e => setPickSearch(e.target.value)} placeholder="Search products by name or barcode…"
-                 style={{ width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.15)", borderRadius:8, color:"#fff", padding:"9px 11px", fontSize:13.5, marginBottom:8 }}/>
+                 style={{ width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.15)", borderRadius:8, color:"#fff", padding:"9px 11px", fontSize:16, marginBottom:8 }}/>
           {/* Category filter — ONE grouped dropdown: every top-level AND every subcategory
               (Caps & Hats, T-Shirts, Sneakers…) directly pickable, grouped by top level. */}
           {pickFilter !== "recent" && (
@@ -5409,7 +5404,7 @@ function StyleKitPanel({ products = [] }) {
         </div>
       )}
       <input value={prodQ} onChange={e => setProdQ(e.target.value)} placeholder={`Find a product to put in ${selDef.label}…`}
-             style={{ width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.13)", borderRadius:10, color:"#fff", padding:"9px 12px", fontSize:12.5 }}/>
+             style={{ width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.13)", borderRadius:10, color:"#fff", padding:"9px 12px", fontSize:16 }}/>
       {prodHits.map(p => {
         const here = productRoutes[p.id] === sel;
         const now = skCoveringKit(p, p.id, kit);
@@ -5525,9 +5520,7 @@ function AdminReviewCategoriesTab({ products = [] }) {
 
   // Search-filtered, name-sorted view.
   const list = useMemo(() => {
-    const query = q.trim().toLowerCase();
-    const filtered = query ? allUncat.filter(p => numberRank(p, query) || (p.name || "").toLowerCase().includes(query)) : allUncat;
-    return labelNumberFirst([...filtered].sort((a, b) => (a.name || "").localeCompare(b.name || "")), query);
+    return reviewCategoriesFilter(allUncat, q);
   }, [allUncat, q]);
 
   // Count of products currently sitting in a given subcategory (for before/after).
@@ -5627,7 +5620,7 @@ function AdminReviewCategoriesTab({ products = [] }) {
       </div>
 
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search these items… (e.g. “bag”)"
-             style={{ width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.15)", borderRadius:9, color:"#fff", padding:"9px 12px", fontSize:13, marginBottom:10 }}/>
+             style={{ width:"100%", boxSizing:"border-box", background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.15)", borderRadius:9, color:"#fff", padding:"9px 12px", fontSize:16, marginBottom:10 }}/>
 
       {/* Select-all-matching row */}
       {list.length > 0 && (
@@ -5830,17 +5823,7 @@ function MissingPricesTab({ products = [] }) {
   const list = useMemo(() => {
     let items = (products || []).filter(p => p && p.id && needsAny(p));
     if (filter !== "all") items = items.filter(p => typeOf(p) === filter);
-    const q = search.trim().toLowerCase();
-    if (q) {
-      items = items.filter(p =>
-        (p.name || "").toLowerCase().includes(q) ||
-        (p.sku || "").toLowerCase().includes(q) ||
-        (p.barcode || "").toLowerCase().includes(q) ||
-        numberRank(p, q)
-      );
-    }
-    items.sort((a, b) => sort === "newest" ? createdAt(b) - createdAt(a) : createdAt(a) - createdAt(b));
-    return labelNumberFirst(items, q);
+    return missingPricesFilter(items, search, sort);
   }, [products, filter, search, sort]);
 
   const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
@@ -6026,7 +6009,7 @@ function MissingPricesTab({ products = [] }) {
           <option value="oldest">Oldest First</option>
         </select>
         <input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search name, SKU, barcode…"
-          style={{ flex: 1, minWidth: 140, background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 12 }} />
+          style={{ flex: 1, minWidth: 140, background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "#fff", padding: "8px 10px", fontSize: 16 }} />
         {list.length > 0 && (
           <button onClick={togglePage}
             style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.15)", borderRadius: 8, color: "rgba(255,255,255,.75)", padding: "8px 10px", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
@@ -7598,14 +7581,7 @@ function AdminView({ products, orders, onExit }) {
   // perfumes and accessories land in their own tabs instead of hiding under
   // Sneakers/Clothing; products with no category fall into "Uncategorized".
   const filteredProducts = useMemo(() => {
-    const q = productSearch.trim();
-    return labelNumberFirst(products.filter(p => {
-      // The whole number on a posted photo is that product, in whichever tab it is.
-      if (topCategory(p) !== typeFilter) return numberRank(p, q) === 2;
-      // Forgiving search: fuzzy name + barcode/sku/per-size codes (see productSearch.js).
-      if (q && !productMatchesQuery(p, q)) return false;
-      return true;
-    }), q);
+    return adminListFilter(products, productSearch, typeFilter);
   }, [products, productSearch, typeFilter]);
 
   // THE LIST'S ROWS, BUILT ONCE PER LIST — not once per keystroke. Every tap
@@ -7883,10 +7859,10 @@ function AdminView({ products, orders, onExit }) {
       {/* PRODUCT SEARCH BAR (Phase 12A) */}
       <div style={{ marginBottom:14 }}>
         <input
-          placeholder="Search products by name…"
+          placeholder="Search name, code or photo number…"
           value={productSearch}
           onChange={e => setProductSearch(e.target.value)}
-          style={{ ...inputStyle, fontSize:14, padding:"10px 14px" }}
+          style={{ ...inputStyle, fontSize:16, padding:"10px 14px" }}
         />
       </div>
 
