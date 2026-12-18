@@ -11,11 +11,17 @@ export function SplitButton({ split, onToggle, style }) {
   const on = open || isSplitActive(split);
   return (
     <button type="button" data-testid="filter-button" aria-pressed={open} onClick={onToggle}
-      title="Search by brand, size and price" aria-label={open ? "Hide the brand, size and price search" : "Show the brand, size and price search"}
+      title="Search by size and price" aria-label={open ? "Hide the brand, size and price search" : "Show the brand, size and price search"}
       style={{ background: on ? "rgba(74,127,255,.3)" : "rgba(74,127,255,.12)", border: "1px solid rgba(74,127,255,.45)", color: on ? "#fff" : BLUE,
-               borderRadius: 12, minWidth: 40, minHeight: 34, fontSize: 13, fontWeight: 700, cursor: "pointer", flexShrink: 0, position: "relative", padding: "0 10px", ...style }}>
+               borderRadius: 12, minWidth: 40, minHeight: 34, fontSize: 13, display: "inline-flex", alignItems: "center", fontWeight: 700, cursor: "pointer", flexShrink: 0, position: "relative", padding: "0 10px", ...style }}>
+      {/* S105: a sliders (adjust) icon + a short label, so staff see it is a size and price search */}
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-        style={{ verticalAlign: "middle", position: "static", opacity: 1, transform: "none", left: "auto", top: "auto" }}><path d="M3 5h18l-7 8v6l-4-2v-4z" /></svg>
+        style={{ verticalAlign: "middle", position: "static", opacity: 1, transform: "none", left: "auto", top: "auto", marginRight: 6 }}>
+        <line x1="4" y1="6" x2="20" y2="6" /><circle cx="9" cy="6" r="2.4" fill="#141a2b" />
+        <line x1="4" y1="12" x2="20" y2="12" /><circle cx="15" cy="12" r="2.4" fill="#141a2b" />
+        <line x1="4" y1="18" x2="20" y2="18" /><circle cx="8" cy="18" r="2.4" fill="#141a2b" />
+      </svg>
+      <span data-testid="filter-button-label" style={{ verticalAlign: "middle", whiteSpace: "nowrap" }}>Size · R</span>
     </button>
   );
 }
@@ -34,7 +40,7 @@ export function SplitBar({ split, setSplit, onLabelFind, variant = "phone", styl
       style={{ background: desk ? "rgba(255,255,255,.05)" : "rgba(255,255,255,.04)", border: desk ? "1px solid rgba(255,255,255,.12)" : "1px solid rgba(60,110,255,.3)",
                borderRadius: desk ? 12 : 22, padding: desk ? "6px 10px 6px 14px" : "12px 16px", display: "flex", alignItems: "center", gap: 10, boxSizing: "border-box", minHeight: desk ? 40 : 60, ...style }}>
       <input data-testid="split-left" value={split.left} onChange={(e) => setSplit({ ...split, left: e.target.value })}
-        placeholder="Brand and size, e.g. Nike size 6" autoComplete="off" autoCorrect="off" aria-label="Brand and size"
+        placeholder="Brand, size e.g. Nike 6" autoComplete="off" autoCorrect="off" aria-label="Brand and size"
         style={{ ...field, flex: 1.4, fontSize: desk ? 13.5 : 14 }} />
       <span aria-hidden="true" style={{ alignSelf: "stretch", width: 1, background: "rgba(255,255,255,.18)" }} />
       <input data-testid="split-right" value={split.right} onChange={(e) => setSplit({ ...split, right: e.target.value })}

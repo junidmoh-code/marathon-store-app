@@ -11,6 +11,13 @@ import DeviceQuarantine from "./device/DeviceQuarantine.jsx";
 import { auth, storage } from "./firebase.js";
 import { consumeAssignHash } from "./components/cardrecon/portalAssign.js";
 
+// S105: iOS Safari pinch-zoom starts with a gesturestart event; the viewport meta alone is ignored
+// there. Touch devices only (an iPad in desktop mode reports touch points too), so a Mac trackpad
+// pinch is left alone.
+if (typeof navigator !== "undefined" && (navigator.maxTouchPoints > 0 || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches))) {
+  document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+}
+
 // Last-resort crash surface: show ANY uncaught error / promise rejection as a
 // fixed banner on screen, so a failure can never be a silent black screen with
 // no clue (which is what the Returns view showed). Sits below React's error

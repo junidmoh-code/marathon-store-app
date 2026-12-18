@@ -9905,7 +9905,9 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
                 <SplitButton split={splitUi.split} onToggle={() => splitUi.setSplit(toggledSplit(splitUi.split))} style={{ borderRadius: 10, minHeight: 32 }} />
               </span>
             )}
-            {onLabelFind && (
+            {onLabelFind && !(splitUi && flow !== "refill") && (
+              // S105: with the second bar available the camera lives at its right end;
+              // Clothing Refill keeps it here as before.
               <button type="button" onClick={onLabelFind} title="Find by the tongue label" aria-label="Find by the tongue label"
                 style={{ background:"rgba(74,127,255,.12)", border:"1px solid rgba(74,127,255,.3)", color:"#9DBCFF",
                          borderRadius:10, minWidth:38, minHeight:32, fontSize:14, cursor:"pointer", marginLeft:8, flexShrink:0 }}>
@@ -9913,7 +9915,7 @@ export function AssistantDesktop({ products, searchResults, effectiveShop, avail
               </button>
             )}
           </div>
-          {splitUi && flow !== "refill" && <SplitBar split={splitUi.split} setSplit={splitUi.setSplit} variant="desktop" style={{ marginTop: 8 }} />}
+          {splitUi && flow !== "refill" && <SplitBar split={splitUi.split} setSplit={splitUi.setSplit} onLabelFind={onLabelFind} variant="desktop" style={{ marginTop: 8 }} />}
           </div>
           <select className="ad-sel" value={brand} onChange={e => setBrand(e.target.value)} aria-label="Brand">
             {brandOpts.map(([b, n]) => <option key={b} value={b}>{b === "All" ? "All brands" : b} ({n})</option>)}
@@ -13088,20 +13090,11 @@ export function AssistantView({ products, onExit, orders = [] }) {
               📷
             </button>
           ) : (
-            <>
-              {/* S104: this button shows/hides the second bar under this one (hiding
-                  clears it). The tongue-label camera is back where it was. */}
-              <SplitButton split={split} onToggle={() => setSplit(toggledSplit(split))} />
-              <button type="button" onClick={() => setLabelFinderOpen(true)} title="Find by the tongue label"
-                aria-label="Find by the tongue label"
-                style={{ background:"rgba(74,127,255,.12)", border:"1px solid rgba(74,127,255,.3)", color:"#9DBCFF",
-                         borderRadius:14, minWidth:40, minHeight:34, fontSize:15, cursor:"pointer", flexShrink:0 }}>
-                📷
-              </button>
-            </>
+            // S105: ONE button in the camera's place; the camera moved to the right end of the second bar.
+            <SplitButton split={split} onToggle={() => setSplit(toggledSplit(split))} />
           )}
         </div>
-        {!isRefillMode && <SplitBar split={split} setSplit={setSplit} variant="phone" style={{ marginTop: 8 }} />}
+        {!isRefillMode && <SplitBar split={split} setSplit={setSplit} onLabelFind={() => setLabelFinderOpen(true)} variant="phone" style={{ marginTop: 8 }} />}
       </div>
 
       {/* PRODUCT GRID — Sneakers AND clothing-for-customer use the 2-col
