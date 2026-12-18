@@ -7368,6 +7368,12 @@ exports.specialRevertOnReceipt = require("./specialRevert/specialRevert.js").spe
   // because a partner was sent. displayOnArrival/displayOnSale.js.
   //   firebase deploy --only functions:displayReplacementOnSale
   exports.displayReplacementOnSale = require("./displayOnArrival/displayOnSale.js").displayReplacementOnSale;
+  // S111 (Junid): a SOLD Hub 3 / Concrete display row asks for its replacement; Hub 1/2
+  // unchanged (REPLACE_ON_SOLD_HUBS). Also in displayOpenIndex: an overwritten shop-named
+  // display request at Hub 3 asks again for the division. displayOnArrival/displayOnSoldRow.js.
+  // DEPLOY BY NAME:
+  //   firebase deploy --only functions:displayReplacementOnSoldRow,functions:displayOpenIndex
+  exports.displayReplacementOnSoldRow = require("./displayOnArrival/displayOnSoldRow.js").displayReplacementOnSoldRow;
 }
 
 // S94-DISPLAYSEND (Junid, 17 Dec 2026): a display sent to a DIVISION registers itself at the picked size.
