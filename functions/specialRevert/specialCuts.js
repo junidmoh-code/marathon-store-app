@@ -41,7 +41,8 @@ async function receiptsSince(db, pid, sinceMs, nowMs, registry) {
     if (m && m.productId === pid) rows.push([ch.key, m]);
   });
   // S112: a plain hub/shop receive counts only after that location's opening period (a missing node = not counting here;
-  // only the live trigger starts a period). One leaf read per distinct location.
+  // only the live trigger starts a period; every existing hub/shop was seeded by scripts/specials/s112-seed-opening.mjs
+  // before deploy, so this agrees with the trigger). One leaf read per distinct location.
   const until = new Map();
   for (const loc of new Set(rows.filter(([, m]) => isPlainReceiveAtBranch(m, locOf)).map(([, m]) => m.to))) {
     const v = (await db.ref(`special_revert/openingUntilMs/${loc}`).once("value")).val();

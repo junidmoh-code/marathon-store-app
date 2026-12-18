@@ -290,10 +290,23 @@ test("S112 i. first plain receive at a location with no opening node starts a 30
   assert.equal(r.skip, "opening_period_started");
   assert.equal(db.root.special_revert.openingUntilMs["marathon-pe"], RECV_MS + 30 * 24 * 3600 * 1000);
   untouched(db);
+  assert.equal(db.root.price_reverts.skipped_mvN_cut.why, "opening_period_started", "visible for a product on special");
   // the next plain receive there is inside the period
   const r2 = await handleMovement(db, "mvN2", { ...RECEIPT, to: "marathon-pe", ts: "2026-12-13T10:00:00Z" }, { registry: REG, nowMs: NOW });
   assert.equal(r2.skip, "opening_period");
   untouched(db);
+});
+test("S112 i2. a failed opening-node read fails closed: no revert, no period started", async () => {
+  const db = fakeDb(cutSeed(opening({ concrete: PAST })));
+  const realRef = db.ref.bind(db);
+  db.ref = (path) => (String(path).startsWith("special_revert/") ? { once: async () => { throw new Error("network"); }, transaction: async () => { throw new Error("must not start"); } } : realRef(path));
+  const r = await handleMovement(db, "mvF", { ...RECEIPT, to: "concrete" }, { registry: REG, nowMs: NOW });
+  assert.equal(r.skip, "opening_check_failed");
+  untouched(db);
+});
+test("S112 m2. odd prices at the 75% line: 333.33 -> 83.34 is a special, 333.33 -> 83.32 is a typo", () => {
+  assert.equal(nextCuts({ pid: PID, cur: null, line: { from: { retailPrice: 333.33 }, to: { retailPrice: 83.34 } }, action: "single_edit", atMs: CUT_MS }).changed, true);
+  assert.equal(nextCuts({ pid: PID, cur: null, line: { from: { retailPrice: 333.33 }, to: { retailPrice: 83.32 } }, action: "single_edit", atMs: CUT_MS }).changed, false);
 });
 test("S112 j. hub plain receive during the hub's opening period does not revert", async () => {
   const db = fakeDb(cutSeed(opening({ hub3: FUTURE })));

@@ -41,25 +41,34 @@ async function handleMovement(db, movementId, m, { nowMs = Date.now(), registry 
   const reg = registry || await loadNetwork(db);
   const locOf = (id) => locationOf(reg, id);
   let until = null;
+  // a skip at a hub/shop is recorded only for a product on special (architect review): Junid can see why
+  const logIfOnSpecial = async (why) => {
+    const pid = m.productId;
+    const [cuts, card] = await Promise.all([`special_cuts/${pid}`, `specials/${pid}`].map((p) => db.ref(p).once("value").then((x) => x.val())));
+    if (cuts || card) await db.ref(`price_reverts/skipped_${movementId}_cut`).set({ kind: "skipped", source: why, pid, why, movementId, atMs: nowMs });
+  };
   if (isPlainReceiveAtBranch(m, locOf)) {
-    // one tiny leaf read, only for a plain hub/shop receive
+    // one tiny leaf read, only for a plain hub/shop receive. A failed read fails CLOSED (no revert), logged.
     const leaf = db.ref(`special_revert/openingUntilMs/${m.to}`);
-    const v = (await leaf.once("value")).val();
+    let v;
+    try { v = (await leaf.once("value")).val(); } catch (e) {
+      console.error(`specialRevertOnReceipt ${movementId}: opening_check_failed at ${m.to}: ${String(e?.message || e)}`);
+      return { skip: "opening_check_failed" };
+    }
     if (typeof v === "number") until = v;
     else {
       // a new location: its first plain receive starts the opening period and is not new stock itself
       const receiptMs = Date.parse(m.ts || m.appliedAt || "");
       const start = (Number.isFinite(receiptMs) ? receiptMs : nowMs) + OPENING_MS;
       await leaf.transaction((cur) => (cur === null || cur === undefined ? start : undefined), undefined, false);
+      await logIfOnSpecial("opening_period_started");
       return { skip: "opening_period_started" };
     }
   }
   if (!isSupplierReceipt(m, locOf, until === null ? undefined : () => until)) {
     if (until !== null && isPlainReceiveAtBranch(m, locOf)) {
-      // inside the opening period: visible only for a product that is on special
-      const pid = m.productId;
-      const [cuts, card] = await Promise.all([`special_cuts/${pid}`, `specials/${pid}`].map((p) => db.ref(p).once("value").then((x) => x.val())));
-      if (cuts || card) await db.ref(`price_reverts/skipped_${movementId}_cut`).set({ kind: "skipped", source: "opening_period", pid, why: "opening_period", movementId, atMs: nowMs });
+      // inside the opening period: a load count, not new stock
+      await logIfOnSpecial("opening_period");
       return { skip: "opening_period" };
     }
     return { skip: "not_supplier_receipt" };
