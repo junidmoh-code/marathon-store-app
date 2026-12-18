@@ -54,6 +54,9 @@ export function useNewestOrdersWindow(enabled) {
   const tries = useRef(0);
   const win = counter == null ? null : windowForCounter(counter).join("|");
 
+  // Switched off: drop the rows, so a later re-enable never lays old ones over the copy.
+  useEffect(() => { if (!enabled) setRows(EMPTY); }, [enabled]);
+
   // The counter node: tiny, live, retried on error.
   useEffect(() => {
     if (!enabled) return undefined;

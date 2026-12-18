@@ -53,6 +53,13 @@ describe("resume reconnect", () => {
     expect(bounceSocket(100000 + BOUNCE_EVERY_MS, io)).toBe(true);
     expect(io.goOffline).toHaveBeenCalledTimes(2);
   });
+  test("never bounces an idle-suspended line (its goOffline is on purpose)", () => {
+    _resetBounceForTests();
+    const io = { goOffline: vi.fn(), goOnline: vi.fn() };
+    expect(bounceSocket(100000, io, () => true)).toBe(false);
+    expect(io.goOffline).not.toHaveBeenCalled();
+    expect(bounceSocket(100000, io, () => false)).toBe(true);
+  });
   test("wiring: hidden 20 s then visible bounces and catches up once", () => {
     _resetBounceForTests();
     let t = 1_000_000;

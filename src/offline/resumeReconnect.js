@@ -27,7 +27,9 @@ export function shouldBounceOnResume({ awaySince, nowMs, lastBounceAt = 0, suspe
 
 let lastBounceAt = 0;
 /** Close and reopen the socket, at most once per BOUNCE_EVERY_MS. Returns whether it did. */
-export function bounceSocket(nowMs = Date.now(), io = { goOffline: () => goOffline(database), goOnline: () => goOnline(database) }) {
+export function bounceSocket(nowMs = Date.now(), io = { goOffline: () => goOffline(database), goOnline: () => goOnline(database) }, suspended = isMirrorSuspended) {
+  // Never undo an idle suspend (its goOffline is on purpose; its own resume reopens).
+  try { if (suspended()) return false; } catch { /* unknown: bounce as usual */ }
   if (nowMs - lastBounceAt < BOUNCE_EVERY_MS) return false;
   lastBounceAt = nowMs;
   try { io.goOffline(); io.goOnline(); } catch { /* nothing to bounce */ }

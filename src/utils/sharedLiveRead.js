@@ -7,7 +7,8 @@
 // path with every other hook, and that listener survives a screen switch.
 // See sharedLiveReadCore.js for why, with the measurements.
 
-import { ref, onValue, goOffline, goOnline } from "firebase/database";
+import { ref, onValue } from "firebase/database";
+import { bounceSocket } from "../offline/resumeReconnect";
 import { database } from "../firebase";
 import { createSharedLiveReads, createHideGrace, LINGER_MS, SHORT_LINGER_MS } from "./sharedLiveReadCore";
 import { onIdentityChange } from "./identityChange";
@@ -161,7 +162,8 @@ function wireConnection() {
     // the SDK re-sends every listen, and the settle above confirms them.
     registerUpdateRetry(({ manual }) => {
       if (!manual) return;
-      try { goOffline(database); goOnline(database); } catch { /* nothing to bounce */ }
+      // Through the shared 10 s debounce (S118): a resume has usually just bounced it.
+      bounceSocket();
     });
   } catch { /* no connection state — idle entries still go on hide and by their hold */ }
 }
