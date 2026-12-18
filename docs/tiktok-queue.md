@@ -119,7 +119,7 @@ untouched: a mark never replaces the history.
 ## How the posts are chosen
 
 - **Source:** the same family queue as the Signal Studio poster (`tiktokQueue.buildQueue`). That is every post that really went out on Instagram or Facebook, once per family (a feed post, its story twin and its reel count as one), with no stories. `post_id` is the family key.
-- **Order:** photo posts first, oldest first, then videos (Junid, 28 Nov 2026).
+- **Order:** videos first, oldest first, then the generated photos (Junid, 18 Dec 2026). Only generated social content (`tiktokSource.mjs`); never an app-gallery photo.
 - **Never a repeat:** a family is never offered again once it is marked posted or skipped, rejected for unusable media, or recorded in the poster's ledger as having reached TikTok (`~/.marathon-tiktok/ledger.json`).
 - **Rollover:** the previous batch's unconfirmed posts come first in the next batch, with the same `post_id` and the same files. After 4 offers without a confirmation, a post goes behind every never-offered family so it can't block the queue.
 - **When the audit passes:** the Signal Studio poster (`tiktok-poster.mjs`) never posts a family in `posted.json` or `skipped.json`. It re-reads both right before each post call. The queue server in turn shows anything the poster sent as `posted`.

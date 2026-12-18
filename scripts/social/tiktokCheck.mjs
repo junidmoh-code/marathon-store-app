@@ -18,7 +18,13 @@
 //   ocr      a designed picture whose price is not recorded: the picture is READ (tesseract, several passes). Only a
 //            one-product picture whose every price reads as exactly the current price passes. Several products, an
 //            unreadable picture, any other figure: held.
-//   unknown  a video (the price is in its frames and is not read), or a picture we cannot trace: held.
+//   unknown  a picture or video we cannot trace to its record: held.
+// S106 (18 Dec 2026): a generated reel carries the same design layer, so ONE FRAME of it is read like a picture; and a
+// picture or reel of several products is passed when every figure drawn is a current price of one of them (or their
+// total) and every product's current price is read in it. Anything else holds. Source rule first: media that is not
+// generated social content (tiktokSource.mjs) is refused here too, and in the poster right before its upload.
+import { candidateRefusal } from "./tiktokSource.mjs";
+
 export class CheckUnavailable extends Error {
   constructor(msg) { super(`check could not run: ${msg}`); this.name = "CheckUnavailable"; }
 }
@@ -118,13 +124,14 @@ const priceInts = (toks) => toks.map((t) => num(String(t).replace(/^R/, "")));
  */
 export function prefilter(c) {
   const hold = (kind, reason) => ({ ok: false, hold: { kind, reason, cheap: true } }); // cheap: decided without any network call
+  const notGenerated = candidateRefusal(c);
+  if (notGenerated) return hold("gallery", `NEVER POSTED: ${notGenerated}`);
   const products = Array.isArray(c.products) ? c.products : [];
   if (!products.length) return hold("unknown", "no products recorded on the post");
   for (const p of products) if (!p || !p.pid || !p.handle) return hold("unknown", `a product cannot be identified (${p?.pid || p?.name || "no pid/handle"})`);
   const d = c.drawn || { state: "unknown" };
-  if (d.state === "unknown") return hold("drawn", c.media === "VIDEO" ? "a price may be drawn into the video frames and is not read" : "a price is drawn into the picture and cannot be traced");
+  if (d.state === "unknown") return hold("drawn", `a price may be drawn into the ${c.media === "VIDEO" ? "video" : "picture"} and it cannot be traced to its record`);
   if (d.state === "ocr" && (c.urls?.length || 0) > 1) return hold("drawn", "a picture set: only the first picture would be read");
-  if (d.state === "ocr" && products.length > 1) return hold("drawn", `prices are drawn into the picture for ${products.length} products and their values are not recorded`);
   return null;
 }
 
@@ -158,12 +165,16 @@ export function evaluate(c, live, reads) {
   } else if (d.state === "ocr") {
     if (!priced) return hold("price", "sizes are priced differently on the website; the drawn price cannot be matched");
     if (!reads) return { ok: null, needRead: true };
-    const want = cents(facts[0].price);
+    // every figure drawn must be a CURRENT price of one of this item's products (or, for several products, their total),
+    // and each product's current price must be read in at least 3 of 4 passes (a price that is not read proves nothing).
+    const wants = [...new Set(facts.map((f) => cents(f.price)))];
+    const okFig = new Set(facts.length > 1 ? [...wants, cents(total)] : wants);
     const figs = reads.map((pass) => priceInts(pass).map(cents));
     const flat = figs.flat();
-    const other = flat.filter((x) => x !== want);
-    if (other.length) return hold("drawn", `picture reads ${[...new Set(flat)].map((x) => money(x / 100)).join(" / ")}, the website says ${money(facts[0].price)}`);
-    if (figs.length < 4 || figs.filter((p) => p.includes(want)).length < Math.ceil(figs.length * 0.75)) return hold("drawn", `the price drawn in the picture could not be read with certainty (website says ${money(facts[0].price)})`);
+    const other = flat.filter((x) => !okFig.has(x));
+    const live = wants.map((x) => money(x / 100)).join(" / ");
+    if (other.length) return hold("drawn", `picture reads ${[...new Set(flat)].map((x) => money(x / 100)).join(" / ")}, the website says ${live}${facts.length > 1 ? ` (total ${money(total)})` : ""}`);
+    if (figs.length < 4 || wants.some((w) => figs.filter((p) => p.includes(w)).length < Math.ceil(figs.length * 0.75))) return hold("drawn", `the price drawn in the picture could not be read with certainty (website says ${live})`);
   }
 
   // 2. prices in the caption

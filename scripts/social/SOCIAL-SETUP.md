@@ -222,9 +222,15 @@ Secret Manager posts them.
 
 **Current way:** `scripts/social/tiktok-poster.mjs`, launchd `com.marathon.tiktokposter` (plist beside it).
 It posts every past Instagram/Facebook post to @marathon.club7, one per family (a feed post and its story
-twin, or a reel and its story twin, go once): **photo posts first** (oldest first), videos once no photo post
-is left, **no stories** (a family made only of stories is skipped; a story twin still gives its feed post the
+twin, or a reel and its story twin, go once): **videos first** (oldest first; they were paid for), generated
+studio photos once no video is left (Junid, 18 Dec 2026; was photos first), **no stories** (a family made only of stories is skipped; a story twin still gives its feed post the
 9:16 render). 6 a day: 3 from 08:30 and 3 from 18:30 SAST, 15-20 minutes apart. New posts join by themselves.
+**Source rule (Junid, 18 Dec 2026, standing):** only the content generated for social media (files under
+`aiStudio/social/` in the project bucket: the generated reels and studio pictures Instagram/Facebook post from).
+Never a photo from the app's product gallery: `tiktokSource.mjs` keeps such an item out of the queue
+(`buildQueue`) and the poster refuses it again right before any download. The "fresh supply" built from gallery
+photos (S103) is removed. Stock is not a filter; the caption shows a price only when there is a live one, and a
+picture or reel whose drawn price is not the live price (or whose item has no live price) is held (`tiktokCheck.mjs`).
 
 - **Retries:** a slot whose run stops on a short outage (Signal Studio not answering, TikTok 5xx/rate limit, a
   Storage download failing) runs again twice, 10 minutes apart, for the posts still owed. The audit refusal, a

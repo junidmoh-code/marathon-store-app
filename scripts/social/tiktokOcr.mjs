@@ -5,18 +5,33 @@
 // Returns [[rand figures per pass], ...] ([] when the picture cannot be decoded: the item holds). The caller
 // (tiktokCheck.evaluate) passes a picture only when EVERY figure in EVERY pass is the current price and at least 6 of 8 passes read it, so a misread can hold an item but not pass a wrong one.
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { adminRequire } from "../adminRequire.mjs";
 import { CheckUnavailable } from "./tiktokCheck.mjs";
 
 const TESS = process.env.TESSERACT || (existsSync("/opt/homebrew/bin/tesseract") ? "/opt/homebrew/bin/tesseract" : "tesseract");
+const FFMPEG = process.env.FFMPEG || (existsSync("/opt/homebrew/bin/ffmpeg") ? "/opt/homebrew/bin/ffmpeg" : "ffmpeg");
 const FIG = /(?<![A-Za-z0-9_#])R\s?(\d{1,3}(?:[, ]\d{3})+|\d+)(?!\d)/g;
+
+/** One frame of a generated reel as a PNG (the design layer is on every frame; 1.5 s in, clear of any fade). null when it cannot be decoded. */
+export function frameOf(video) {
+  const dir = mkdtempSync(join(tmpdir(), "tiktok-frame-"));
+  try {
+    writeFileSync(join(dir, "in.mp4"), video);
+    for (const at of ["1.5", "0.5", "0"]) { // a clip shorter than 1.5 s still gives a frame
+      try { execFileSync(FFMPEG, ["-v", "error", "-y", "-ss", at, "-i", join(dir, "in.mp4"), "-frames:v", "1", join(dir, "f.png")], { timeout: 60000, stdio: "ignore" }); return readFileSync(join(dir, "f.png")); } catch (e) { if (e?.code === "ENOENT") throw new CheckUnavailable("video frame reader missing (ffmpeg)"); }
+    }
+    return null;
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
 
 export const figuresIn = (text) => [...String(text).matchAll(FIG)].map((m) => Number(m[1].replace(/[, ]/g, "")));
 
 export async function readDrawnPrices(c, { fetchImpl = fetch } = {}) {
   const url = c.urls?.[0];
-  if (!url || c.media !== "PHOTO") return [];
+  if (!url || (c.media !== "PHOTO" && c.media !== "VIDEO")) return [];
   let buf;
   try {
     const r = await fetchImpl(url, { signal: AbortSignal.timeout(60000) });
@@ -27,6 +42,7 @@ export async function readDrawnPrices(c, { fetchImpl = fetch } = {}) {
     if (e instanceof CheckUnavailable) throw e;
     throw new CheckUnavailable(`picture could not be fetched (${e?.message || e})`);
   }
+  if (c.media === "VIDEO") { buf = frameOf(buf); if (!buf) return []; } // a reel: read one frame like a picture
   let sharp;
   try { sharp = adminRequire(import.meta.url)("sharp"); } catch (e) { throw new CheckUnavailable(`picture reader unavailable (${String(e?.message || e).slice(0, 100)})`); }
   {
