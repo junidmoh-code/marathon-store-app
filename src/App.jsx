@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback, useContext, useDeferredValue, useLayoutEffect, Fragment } from "react";
-import { ref, onValue, set, update, remove, push, runTransaction, get, query, orderByChild, orderByKey, equalTo, startAt, endAt } from "firebase/database";
+import { ref, onValue, set, update, remove, push, runTransaction, get, query, orderByChild, orderByKey, equalTo, startAt, endAt, goOffline, goOnline } from "firebase/database";
 import AiSpendTab from "./components/AiSpendTab";
 import { isAiPhotoUrl } from "./utils/aiPhoto";
 import { useActiveStore, requestSwitch as requestActiveStoreSwitch, activeStoreStamp } from "./utils/activeStore";
@@ -12337,13 +12337,23 @@ export function AssistantView({ products, onExit, orders = [] }) {
               .then(([web, store]) => reservedUnitsAt(web, store, hub));
           },
           // Offline, `get` answers from cache — refuse rather than trust it.
-          // A one-shot onValue on .info/connected: the SDK answers it from its
-          // own connection state, never the network (the guard times it out).
+          // onValue on .info/connected: the SDK answers it from its own
+          // connection state, never the network. It waits for TRUE (a phone
+          // back from the background reports false while it reconnects); the
+          // guard's timeout turns a connection that never comes into a refusal.
           isOnline: () => new Promise((resolve) => {
             let unsub = null, done = false;
             const finish = (v) => { if (done) return; done = true; resolve(v); setTimeout(() => unsub?.(), 0); };
-            unsub = onValue(ref(database, ".info/connected"), (snap) => finish(snap.val() === true), () => finish(false));
+            unsub = onValue(ref(database, ".info/connected"), (snap) => { if (snap.val() === true) finish(true); }, () => finish(false));
           }),
+          // S117-CHECKOUTBLOCK: a half-open socket (LTE, back from the
+          // background) answers nothing. Before refusing, drop and reopen the
+          // connection once and check again. Listeners re-sync by themselves.
+          reconnect: async () => {
+            goOffline(database);
+            await new Promise((r) => setTimeout(r, 300));
+            goOnline(database);
+          },
         });
         if (refusal) {
           setSubmitRefusal(submitShortfallMessage(refusal, (h) => HUB_LABELS[h] || h, formatSize));
