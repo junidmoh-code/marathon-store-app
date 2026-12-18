@@ -279,6 +279,13 @@ describe("S117-CHECKOUTBLOCK: a dropped connection or a failed hold read does no
     expect(r).toMatchObject({ reason: "unreadable" });
     expect(reconnects).toBe(1);
   });
+  it("a connection check that hangs on both tries refuses within the deadlines", async () => {
+    const t0 = Date.now();
+    const r = await findSubmitShortfall({ lines: [line("hub1", "7")], readCell: reader(liveDb()),
+      isOnline: () => new Promise(() => {}), reconnect: async () => {}, timeoutMs: 40 });
+    expect(r).toMatchObject({ reason: "unreadable", size: "7" });
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
   it("no reconnect for a real shortfall", async () => {
     let reconnects = 0;
     const db = liveDb(); db.set(`stock/hub1/${PID}/9`, { qty: 0 });
@@ -288,8 +295,7 @@ describe("S117-CHECKOUTBLOCK: a dropped connection or a failed hold read does no
   });
   it("the screen passes a reconnect", () => {
     const APP = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
-    expect(APP).toContain("goOffline(database);");
-    expect(APP).toContain("goOnline(database);");
+    expect(APP).toContain("reconnect: () => { bounceSocket(); },");
   });
 });
 

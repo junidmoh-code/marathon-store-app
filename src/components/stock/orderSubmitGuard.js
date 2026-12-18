@@ -82,13 +82,21 @@ export const SUBMIT_GUARD_READ_TIMEOUT_MS = 10_000;
 // hold the Place button.
 export const SUBMIT_GUARD_FIRST_TRY_MS = 6_000;
 export const SUBMIT_GUARD_HOLD_READ_MS = 4_000;
+export const SUBMIT_GUARD_RECONNECT_MS = 2_000;
 export async function findSubmitShortfall(opts) {
   const { reconnect = null, timeoutMs = SUBMIT_GUARD_READ_TIMEOUT_MS } = opts || {};
   if (!reconnect) return checkOnce({ ...opts, timeoutMs });
-  const first = await checkOnce({ ...opts, timeoutMs: Math.min(timeoutMs, SUBMIT_GUARD_FIRST_TRY_MS) });
+  // One deadline per try, over the connection check AND the cell reads, so
+  // the worst case is first try + reconnect + retry (≈ 6 + 2 + 10 s).
+  const attempt = (ms) => withTimeout(checkOnce({ ...opts, timeoutMs: ms }), ms)
+    .catch((error) => {
+      const first = (opts.lines || []).find((l) => l && l.hub && l.productId && l.size != null && l.size !== "");
+      return first ? { reason: "unreadable", hub: first.hub, productId: first.productId, size: first.size, label: first.label || "", want: 1, error: String(error?.message || error) } : null;
+    });
+  const first = await attempt(Math.min(timeoutMs, SUBMIT_GUARD_FIRST_TRY_MS));
   if (!first || first.reason !== "unreadable") return first;
-  try { await withTimeout(reconnect(), timeoutMs); } catch { /* the retry decides */ }
-  return checkOnce({ ...opts, timeoutMs });
+  try { await withTimeout(Promise.resolve().then(() => reconnect()), SUBMIT_GUARD_RECONNECT_MS); } catch { /* the retry decides */ }
+  return attempt(timeoutMs);
 }
 
 async function checkOnce({ lines, readCell, isOnline = null, promisedFor = null, heldFor = null, timeoutMs = SUBMIT_GUARD_READ_TIMEOUT_MS }) {
