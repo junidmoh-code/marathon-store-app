@@ -5753,6 +5753,7 @@ function AdminReviewCategoriesTab({ products = [] }) {
   );
 }
 
+import { draftsFor, outOfLineWithKind } from "./utils/priceCarryOver";
 import { needsCost, needsRetail, needsAny, typeOf, createdAt, updatedAt, buildUpdates, validatePrices, emptyKind, clampPage } from "./utils/missingPrices";
 // EVERY product price write goes through the guarded batch path (audit trail +
 // specials interlock + restore-by-batchId) — never a bare update() on
@@ -5864,8 +5865,9 @@ function MissingPricesTab({ products = [] }) {
 
   const openEdit = (p) => {
     setEditProduct(p);
-    setCostDraft(needsCost(p) ? "" : String(p.stockPrice));
-    setRetailDraft(needsRetail(p) ? "" : String(p.retailPrice));
+    const d = draftsFor(p);
+    setCostDraft(d.cost);
+    setRetailDraft(d.retail);
   };
 
   const savePrice = async () => {
@@ -5883,6 +5885,11 @@ function MissingPricesTab({ products = [] }) {
         alert(first.error);
         return;
       }
+    }
+    // Ask before saving a stock price far from the usual for its own kind.
+    if (needsCost(editProduct)) {
+      const hit = outOfLineWithKind({ product: editProduct, stockPrice: Number(costDraft), products });
+      if (hit && !window.confirm(`R${Number(costDraft)} is far from the usual R${hit.median} for the ${hit.count} other ${hit.kindLabel} from this upload. Save R${Number(costDraft)} anyway?`)) return;
     }
 
     setSaving(true);
