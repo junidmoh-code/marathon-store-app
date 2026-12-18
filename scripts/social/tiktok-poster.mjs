@@ -48,10 +48,14 @@ import { CheckUnavailable, checkCandidate } from "./tiktokCheck.mjs";
 import { slotLoop } from "./tiktokRun.mjs";
 import { readDrawnPrices } from "./tiktokOcr.mjs";
 import { adminProduct } from "./tiktokAdmin.mjs";
+import { FreshStore, FRESH_MIN, freshQueue, markPosted, refill } from "./tiktokFresh.mjs";
+import { makeFresh, studioProducts } from "./tiktokFreshMake.mjs";
+import { eligible } from "./tiktokQueue.mjs";
 
 const args = process.argv.slice(2);
 const DRY = args.includes("--dry-run");
 const STATUS = args.includes("--status");
+const REFILL = args.includes("--refill"); // top the fresh buffer up now (and show it); posts nothing
 const AUDIT = args.includes("--audit"); // like --dry-run, for the whole backlog: counts only, posts nothing
 const SLOT = args.includes("--slot");
 const kickIdx = args.indexOf("--kickoff");
@@ -63,6 +67,8 @@ const STATE_DIR = process.env.TIKTOK_POSTER_STATE || join(homedir(), ".marathon-
 const LEDGER = join(STATE_DIR, "ledger.json");
 const LOCK = join(STATE_DIR, "run.lock");
 const HOLDS = join(STATE_DIR, "holds.json");   // items the check held recently: not looked at again until it expires (NOT the ledger; no hold ever blocks a post for good)
+const FRESH = new FreshStore(STATE_DIR);       // fresh pictures made from live in-stock products (tiktokFresh.mjs)
+const BACKLOG_SCAN = { maxHeld: 60, scanMs: 12 * 60000 }; // the backlog gets this much looking; then the fresh supply
 const MEMORY = join(STATE_DIR, "alerts.json"); // quiet-rule memory: what was already said today, connection history
 const RETRY_WAIT_MS = Number(process.env.TIKTOK_RETRY_WAIT_MS || 10 * 60000);
 const RETRIES = 2; // a slot whose run stopped on a short outage is tried twice more, 10 minutes apart
@@ -233,6 +239,9 @@ async function retrying(what, fn, tries = 4) {
 }
 
 async function download(url) {
+  if (url.startsWith("file://")) { // a fresh picture made on this Mac (tiktokFresh.mjs)
+    try { return readFileSync(new URL(url)); } catch (e) { const err = new Error(`download failed: ${e.message}`); err.service = false; throw err; }
+  }
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(url, { signal: AbortSignal.timeout(120000) });
@@ -405,9 +414,11 @@ async function judge(c, cache) {
 
 /** --dry-run: walk the queue in posting order exactly as a slot would, until 10 would be posted; nothing posted, nothing written. */
 async function dryRun(queue, ledger) {
-  const sim = JSON.parse(JSON.stringify(ledger)); const skip = new Set(); const cache = new Map(); let picked = 0, seen = 0;
-  while (picked < 10 && seen < 80) {
-    const c = pickNext(queue, sim, sim.last?.media, skip); if (!c) break;
+  const sim = JSON.parse(JSON.stringify(ledger)); const skip = new Set(); const cache = new Map(); let picked = 0, seen = 0, phase = "backlog", q = queue;
+  while (picked < 10 && seen < 140) {
+    const c = pickNext(q, sim, sim.last?.media, skip);
+    if (!c) { if (phase === "backlog") { phase = "fresh"; q = freshQueue(FRESH); console.log(`\n-- backlog has nothing more to try; the fresh supply (${q.length} ready) --`); continue; } break; }
+    if (phase === "backlog" && seen >= BACKLOG_SCAN.maxHeld) { phase = "fresh"; q = freshQueue(FRESH); console.log(`\n-- backlog looked at ${seen}; the fresh supply (${q.length} ready) --`); continue; }
     seen++; skip.add(c.key);
     const j = await judge(c, cache);
     if (j.error) { console.log(`\nCHECK COULD NOT RUN: ${j.error}\nA real run would post nothing and email Junid.`); return; }
@@ -428,6 +439,34 @@ async function audit(queue, ledger) {
   }
   console.log(`audit of ${n}/${open.length} pending items: ${ok} pass, ${n - ok} held`);
   for (const [k, v] of Object.entries(by).sort((a, b) => b[1] - a[1])) console.log(`  ${v}  ${k}`);
+}
+
+/** Pids already posted (or sent) to TikTok, from the backlog's products and the ledger: a fresh picture is never made for them. */
+function postedPids(queue, ledger) {
+  const out = new Set();
+  for (const c of queue) if (!eligible(ledger.families[c.key])) for (const p of c.products || []) if (p.pid) out.add(p.pid);
+  for (const [k, e] of Object.entries(ledger.families)) if (k.startsWith("fresh-") && !eligible(e)) out.add(k.slice(6));
+  return out;
+}
+
+/** Bring the fresh buffer to its target. Any failure is logged and never stops a run (the buffer just stays as it was). */
+async function refillFresh(admin, queue, ledger, show = false) {
+  try {
+    const db = admin.database();
+    const { loadCandidatesByPid } = (await import("node:module")).createRequire(import.meta.url)("../../functions/lookbook/load.cjs");
+    const store = FRESH;
+    const r = await refill({
+      store, log,
+      deps: {
+        check: (c) => checkCandidate(c, { readDrawn: readDrawnPrices, admin: adminProduct }),
+        excluded: () => postedPids(queue, ledger),
+        products: () => studioProducts(db, { skip: postedPids(queue, ledger) }),
+        make: makeFresh({ db, store, admin: adminProduct, loadCandidatesByPid, log }),
+      },
+    });
+    log(`TikTok fresh buffer: ${r.ready} ready${r.made ? ` (${r.made} made now)` : ""}${r.kept ? `, ${r.kept} sold out and kept` : ""}${r.discarded ? `, ${r.discarded} discarded` : ""}${r.skipped ? `, ${r.skipped} products skipped` : ""}${r.unavailable ? `; refill stopped, ${r.unavailable}` : ""}${r.ready < FRESH_MIN ? ` (BELOW ${FRESH_MIN})` : ""}`);
+    return r;
+  } catch (e) { log(`TikTok fresh buffer: refill failed (${String(e?.message || e).slice(0, 200)}); the buffer is as it was`); return null; }
 }
 
 /** One slot run. Returns what happened, for the retry decision and the quiet-rule report. */
@@ -455,16 +494,29 @@ async function runOnce(admin, want) {
     const gap = () => (KICKOFF ? 3 * 60000 : slotGap());
     log(`TikTok run: ${want} post(s) as @${st.username} (${st.nickname}), privacy options ${JSON.stringify(st.privacyOptions)}; queue ${n.total} (${n.photos} photos, ${n.videos} videos): ${n.posted} live, ${n.pending} pending, ${n.failed} failed, ${n.waiting} waiting`);
     const cache = new Map(), holds = readHolds();
-    const r = await slotLoop({
-      queue, ledger, want, pickNext, log, gap, sleep, touch: touchLock,
-      skipInit: queue.filter((c) => { const v = holds[c.key]; return v?.until > Date.now() && v.until < Date.now() + 48 * 3600000 && v.fp === fingerprint(c); }).map((c) => c.key), onHold: rememberHold,
+    await refillFresh(admin, queue, ledger); // before each slot: the fresh buffer back to its target (a failure here never stops the run)
+    const common = {
+      ledger, pickNext, log, gap, sleep, touch: touchLock, onHold: rememberHold,
       check: (c) => checkCandidate(c, { cache, readDrawn: readDrawnPrices, admin: adminProduct }),
-      post: (c) => postOne(c, ledger),
+      post: async (c) => { const res = await postOne(c, ledger); if (c.fresh && res.ok) markPosted(FRESH, c.key); return res; },
       onAbort: async (res, rn) => { // an outcome TikTok never confirmed ends the slot too (CodeRabbit, PR #1023)
         if (/unaudited/.test(res.reason || "")) { rn.unaudited = true; await verifyPicks(queue, ledger, want - rn.posted); }
-        else if (!res.unknown) rn.stopped = res.reason; // a post whose outcome is unknown is never followed by a retry
+        else if (!res.unknown) rn.stopped = res.reason;
       },
-    });
+    };
+    const skipOf = (q) => q.filter((c) => { const v = holds[c.key]; return v?.until > Date.now() && v.until < Date.now() + 48 * 3600000 && v.fp === fingerprint(c); }).map((c) => c.key);
+    // 1. the checked backlog first (bounded looking), 2. then the fresh supply, so a run still reaches `want`
+    const r = await slotLoop({ ...common, queue, want, skipInit: skipOf(queue), ...BACKLOG_SCAN });
+    const fq = freshQueue(FRESH);
+    const ended = r.stopped || r.checkFailed || r.unaudited || r.unknown || r.reason; // an abort or failed check: no second phase
+    if (r.posted < want && !ended && fq.length) {
+      log(`TikTok: ${r.posted} of ${want} from the backlog; using the fresh supply (${fq.length} ready)`);
+      const r2 = await slotLoop({ ...common, queue: fq, want: want - r.posted, skipInit: skipOf(fq) });
+      r.posted += r2.posted; r.failed.push(...r2.failed); r.held.push(...r2.held); r.checked += r2.checked;
+      r.short = r2.short; r.scanLimit = r2.scanLimit; r.privacy = r2.privacy || r.privacy;
+      for (const k of ["checkFailed", "reason", "stopped", "unaudited"]) if (r2[k]) r[k] = r2[k];
+    } else if (r.posted < want && !ended) { log("TikTok: the fresh supply is empty"); r.short = true; }
+    else if (r.posted < want && r.scanLimit) r.short = true;
     run.checkRan = r.checked > 0 && !r.checkFailed; run.scanLimit = !!r.scanLimit; run.posted = r.posted; run.failed.push(...r.failed); run.held = r.held; run.short = !!r.short; run.checkFailed = r.checkFailed || null;
     if (r.privacy) run.privacy = r.privacy;
     if (r.reason) run.reason = r.reason;
@@ -477,7 +529,7 @@ async function runOnce(admin, want) {
 }
 
 async function main() {
-  if (!DRY && !STATUS && !AUDIT && !SLOT && !KICKOFF) { console.log("usage: tiktok-poster.mjs --slot | --kickoff N | --dry-run | --audit | --status"); return; }
+  if (!DRY && !STATUS && !AUDIT && !SLOT && !KICKOFF && !REFILL) { console.log("usage: tiktok-poster.mjs --slot | --kickoff N | --dry-run | --audit | --status | --refill"); return; }
   const t = token();
   if (!t && !DRY && !AUDIT) { log("TikTok: SIGNAL_LOCAL_POST_TOKEN is not in ~/.env; skipped"); return; }
 
@@ -494,6 +546,13 @@ async function main() {
   if (!admin.apps.length) admin.initializeApp({ databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
   numberDb = admin.database();
 
+  if (REFILL) { // make the fresh pictures now; reads + local files only, never posts
+    const snap = await admin.database().ref("social_posts").once("value");
+    const queue = notPostedViaHandoff(buildQueue(Object.entries(snap.val() || {}).map(([id, p]) => ({ id, ...p }))));
+    const r = await refillFresh(admin, queue, readLedger());
+    console.log(JSON.stringify(r));
+    return;
+  }
   if (!DRY && !STATUS && !AUDIT) {
     // Posting: one run, and on a short outage (Signal Studio or TikTok briefly unavailable) up to RETRIES more,
     // RETRY_WAIT_MS apart, for what is still owed. The audit refusal, a missing connection and spam limits are never
