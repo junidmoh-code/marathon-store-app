@@ -145,6 +145,7 @@ describe("evaluate: price drawn into the picture", () => {
       const ok = Array.from({ length: 8 }, () => [850]);
       expect(evaluate(c(), live, Object.assign([...ok], { outside: [[], []] })).ok).toBe(true);
       expect(evaluate(c(), live, Object.assign([...ok], { outside: [[750], []] }))).toMatchObject({ ok: false, hold: { kind: "drawn" } });
+      expect(evaluate(c(), live, Object.assign([...ok], { outside: [[2, 5], [850]] })).ok).toBe(true); // specks read as R2 / R5 are not prices
     });
 
     it("checkCandidate reads the picture only after the stock check passes, and never without a reader", async () => {

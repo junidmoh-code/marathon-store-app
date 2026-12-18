@@ -178,7 +178,8 @@ export function evaluate(c, live, reads) {
     const figs = reads.map((pass) => priceInts(pass).map(cents));
     const live = [...new Set(prices)].map((x) => money(x / 100)).join(" / ");
     const shown = (a) => [...new Set(a.flat())].map((x) => money(x / 100)).join(" / ");
-    const outside = (reads.outside || []).map((pass) => priceInts(pass).map(cents));
+    // whole-frame figures under R50 are specks of the picture read as "R2"/"R5"; nothing in the shop costs that, so they are not prices
+    const outside = (reads.outside || []).map((pass) => priceInts(pass).map(cents).filter((x) => x >= 5000));
     const okFig = new Set(several ? [...prices, cents(total)] : prices);
     const bad = [...figs.flat(), ...outside.flat()].filter((x) => !okFig.has(x));
     if (bad.length) return hold("drawn", `picture reads ${shown([...figs, ...outside])}, the website says ${live}${several ? ` (total ${money(total)})` : ""}`);
