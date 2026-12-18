@@ -158,7 +158,7 @@ describe("S104 phone wiring and removal (AssistantView holds these; pinned in so
 describe("S105 no zoom", () => {
   const CSS = readFileSync(new URL("../../appShell.css", import.meta.url), "utf8");
   const HTML = readFileSync(new URL("../../../index.html", import.meta.url), "utf8");
-  const MAIN = readFileSync(new URL("../../main.jsx", import.meta.url), "utf8");
+  const MAIN = readFileSync(new URL("../../pageZoom.js", import.meta.url), "utf8"); // S124: the guard now lives here
   it("every text box, select and textarea is at least 16px on touch screens and narrow windows", () => {
     expect(CSS).toMatch(/@media \(pointer: coarse\) \{[\s\S]*select,\s*textarea \{\s*font-size: 16px !important;/);
   });

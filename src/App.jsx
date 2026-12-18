@@ -148,6 +148,7 @@ import StockHoldRelease from "./components/stock/StockHoldRelease";
 import { STOCK_HOLD_ENABLED } from "./config/stockHold";
 import RefillQueue from "./components/stock/RefillQueue";
 import Hub3PullTab from "./components/stock/Hub3PullTab";
+import { allowPageZoom } from "./pageZoom.js";
 import WarehouseTabRow from "./components/stock/WarehouseTabRow";
 import { countByDest } from "./components/stock/hub3PullCore";
 import PineDesignerTab from "./components/stock/PineDesignerTab";
@@ -13777,6 +13778,8 @@ function TomorrowActionButton({ order, product, onOutcome, hideWhenOOS = false }
 
 const SEND_CONFIRM_MS = 15000;
 function WarehouseView({ products = [], onExit }) {
+  // S124: pinch-zoom (incl. product pictures) works here only; leaving puts the lock back at 1x.
+  useEffect(() => allowPageZoom(), []);
   const [mainTab, setMainTab] = usePersistedTab("warehouse", "queue");
   // The display ROW LEDGER (/settings/displayRows). The send closes whatever is
   // open for that wall in the same write that opens the new row, so it needs to
