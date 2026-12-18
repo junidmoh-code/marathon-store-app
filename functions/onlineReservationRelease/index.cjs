@@ -37,6 +37,10 @@ async function releaseOrder(db, orderId, deps = {}) {
   for (const { pid, sizeKey } of plan.remove) {
     // Re-check status right before each removal: a reopened order keeps its hold.
     if (!L.isTerminalStatus(await read(db, `online_orders/${orderId}/status`))) break;
+    // The undo copy goes down FIRST, so a crash after the removal can never lose the row.
+    const logPath = `online_reservations_released/${orderId}/${pid}__${sizeKey}`;
+    const planned = plan.remove.find((x) => x.pid === pid && x.sizeKey === sizeKey);
+    await db.ref(logPath).set({ row: planned.row, status, releasedAt: timestamp, by: BY, state: "releasing" });
     let removed = null;
     const res = await db.ref(`online_reservations/${pid}/${sizeKey}/${orderId}`).transaction((cur) => {
       removed = null;
@@ -45,8 +49,8 @@ async function releaseOrder(db, orderId, deps = {}) {
       removed = cur;
       return null;
     });
-    if (!res.committed || !removed) continue;
-    await db.ref(`online_reservations_released/${orderId}/${pid}__${sizeKey}`).set({ row: removed, status, releasedAt: timestamp, by: BY });
+    if (!res.committed || !removed) { await db.ref(logPath).set(null).catch(() => {}); continue; }
+    await db.ref(logPath).set({ row: removed, status, releasedAt: timestamp, by: BY });
     const up = {};
     for (const p of DIRTY_PATHS) up[`${p}/${pid}`] = increment(1);
     await db.ref().update(up).catch(() => {});

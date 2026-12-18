@@ -57,7 +57,8 @@ export function reservedCellInfo(reservedForHub, pid, size, booked = 0) {
   if (!r) return null;
   const units = (Number(r.held) || 0) + (Number(r.readyHeld) || 0);
   if (units <= 0) return null;
-  return { units, holders: r.holders || [], allHeld: units >= Math.max(Number(booked) || 0, 1) };
+  const b = Math.max(Number(booked) || 0, 0);
+  return { units, holders: r.holders || [], allHeld: b > 0 && units >= b };
 }
 
 // "Size 4 at Hub 1 is reserved for website order #3678 since 18 Dec 07:31 — it can't be used for a new order."
