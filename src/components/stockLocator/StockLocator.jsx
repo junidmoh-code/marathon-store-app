@@ -22,7 +22,9 @@ import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { retailPriceOf } from "../../utils/retailPrice";
 import OnScreenKeyboard, { isTouchOnlyDevice } from "../OnScreenKeyboard";
 import { locatorSearch } from "./locatorSearch";
-import { locatorView, labelNumberOf, locationKind } from "./locatorCore";
+import { locatorView, labelNumberOf, locationKind, READ_LOCATION_IDS } from "./locatorCore";
+
+const order = (id) => READ_LOCATION_IDS.indexOf(id);
 import { useLocatorStock, useOnline } from "./useLocatorStock";
 
 const RECENT_KEY = "marathon.stockLocator.recent";
@@ -77,9 +79,9 @@ function ProductResult({ product, registry, online, onRetry }) {
           <div style={{ fontSize: 12.5, color: GRAY, marginTop: 3 }}>{meta}</div>
         </div>
         <div style={{ textAlign: "right", flexShrink: 0 }}>
-          <div style={{ fontSize: 32, fontWeight: 800, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{settled ? view.total : "…"}</div>
+          <div style={{ fontSize: 32, fontWeight: 800, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{!settled ? "…" : errorIds.length ? `${view.total}+` : view.total}</div>
           <div style={{ fontSize: 11, color: GRAY, marginTop: 4 }}>in stock</div>
-          {settled && <div style={{ fontSize: 11, color: GRAY }}>at {view.inStockCount} location{view.inStockCount === 1 ? "" : "s"}</div>}
+          {settled && <div style={{ fontSize: 11, color: errorIds.length ? AMBER : GRAY }}>{errorIds.length ? "incomplete — see below" : `at ${view.inStockCount} location${view.inStockCount === 1 ? "" : "s"}`}</div>}
         </div>
       </div>
 
@@ -107,7 +109,9 @@ function ProductResult({ product, registry, online, onRetry }) {
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {view.rows.map((r) => {
+        {/* Fixed location order until every location has answered, so rows do
+            not jump as the reads land; then in-stock first. */}
+        {(settled ? view.rows : [...view.rows].sort((a, b) => order(a.id) - order(b.id))).map((r) => {
           const answered = settledIds.has(r.id);
           const bad = failed.has(r.id);
           const zero = answered && !bad && r.total <= 0;

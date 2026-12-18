@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { usePathState } from "../stock/useStock";
 import { READ_LOCATION_IDS } from "./locatorCore";
 
-export function useLocatorStock(productId, _nonce = 0) {
+export function useLocatorStock(productId) {
   const enabled = !!productId;
   // READ_LOCATION_IDS is a module constant of fixed length 9, so this calls
   // usePathState the same number of times on every render — the rules of hooks
