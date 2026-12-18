@@ -147,7 +147,7 @@ export function evaluate(c, live, reads) {
 
   // 1. a price drawn into the picture
   const d = c.drawn;
-  if ((d.state === "known" || d.state === "ocr") && soldOut) return hold("drawn", `${soldOut.p.pid} (${soldOut.p.handle}) is ${soldOut.gone ? "not on the website" : "sold out"} and a price is drawn into the picture`);
+  if ((d.state === "known" || d.state === "ocr") && soldOut) return hold("stock", `${soldOut.p.pid} (${soldOut.p.handle}) is ${soldOut.gone ? "not on the website" : "sold out"} and a price is drawn into the picture (held: it would show a price for an item that cannot be bought)`);
   if (d.state === "known") {
     if (!priced) return hold("price", "sizes are priced differently on the website; the drawn price cannot match them all");
     for (const f of facts) {
@@ -205,14 +205,28 @@ export function evaluate(c, live, reads) {
  * and point a dead product-page link at the shop. Holds (ok:false) when a price is still there afterwards.
  */
 export function stripPrices(caption, deadLink) {
-  let t = String(caption || "");
+  const original = String(caption || "");
+  let t = original;
   const changes = [];
-  const LEAD = "(?:(?:from|only|just|for|at|now|was|price|prices|priced|costs?|is|are|@|=|[:-])\\s*)*";
-  const ANY = new RegExp(`${LEAD}(?:${PRICE.source}|ZAR\\s?\\d[\\d,. ]*|\\d[\\d,. ]*\\s?(?:rand|zar)\\b|(?<![A-Za-z0-9_#])R\\s?\\d[\\d,.]*\\s?[kKmM]\\b|(?<![A-Za-z0-9_#])r\\s?\\d{2,})`, "giu");
-  t = t.replace(ANY, (m) => { changes.push({ from: m.trim(), to: "(removed)" }); return ""; });
-  t = t.replace(/[ \t]+([.,!?;:])/g, "$1").replace(/([—–-])\s*(?=[\n.!?]|$)/g, "").replace(/\(\s*\)/g, "").replace(/[ \t]{2,}/g, " ").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").replace(/([^.])\.\.(?!\.)/g, "$1.").trim();
-  if (deadLink) t = t.replace(/(?:https?:\/\/)?(?:www\.)?marathonclub\.co\.za\/products\/\S*/gi, "marathonclub.co.za");
-  if ([...t.matchAll(PRICE)].length || new RegExp(OTHER_PRICE.source, OTHER_PRICE.flags.replace("g", "")).test(t)) return { ok: false, reason: "a price in the caption could not be removed cleanly" };
+  const NUM = String.raw`\d{1,3}(?:[ ,.]?\d{3})*(?:[.,]\d{1,2})?`;
+  const LEAD = String.raw`(?:\b(?:from|only|just|for|at|now|was|price|prices|priced|costs?|is|are)\b[ \t]*|@[ \t]*|=[ \t]*|[:-][ \t]*)*`;
+  const MONEY = [
+    String.raw`(?<![A-Za-z0-9_#])R[ \t]?\d(?:[\d,.]|[ ](?=\d))*(?:[ \t]?[kKmM]\b)?`,   // R850, R1,299.99, R 1 299, R1.2k (greedy: never a part left)
+    String.raw`ZAR[ \t]?\d(?:[\d,.]|[ ](?=\d))*`,
+    String.raw`(?<![A-Za-z0-9])${NUM}[ \t]?(?:rand|zar)\b`,
+    String.raw`(?<![A-Za-z0-9_#])r[ \t]?\d{2,}`,
+  ].join("|");
+  const ANY = new RegExp(`${LEAD}(?:${MONEY})`, "giu");
+  t = t.replace(ANY, (m) => {
+    const tail = /[.,]+$/.exec(m)?.[0] || ""; // a sentence's own full stop or comma is not part of the price
+    changes.push({ from: m.slice(0, m.length - tail.length).trim(), to: "(removed)" });
+    return tail;
+  });
+  if (changes.length) {
+    t = t.replace(/[ \t]+([.,!?;:])/g, "$1").replace(/([—–-])[ \t]*(?=[\n.!?]|$)/g, "").replace(/\([ \t]*\)/g, "").replace(/[ \t]{2,}/g, " ").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").replace(/([^.])\.\.(?!\.)/g, "$1.").replace(/,\s*,/g, ",").trim();
+  }
+  if (deadLink) t = t.replace(/(?:https?:\/\/)?(?:www\.)?marathonclub\.co\.za\/(?:collections\/[^\s/]+\/)?products\/[^\s)\]]*/gi, "marathonclub.co.za");
+  if ([...t.matchAll(PRICE)].length || new RegExp(OTHER_PRICE.source, OTHER_PRICE.flags.replace("g", "")).test(t) || /(^|\s)[,.]\d{2,}\b/.test(t)) return { ok: false, reason: "a price in the caption could not be removed cleanly" };
   return { ok: true, caption: t, changes };
 }
 
