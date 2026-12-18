@@ -76,7 +76,7 @@ export default function AllProductsList({ products, ProductPhoto, canVerify, liv
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "0 14px" }}>
       <input value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} placeholder="Search name, code, barcode…"
-        style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.12)", color: "#fff", borderRadius: 10, padding: "10px 12px", fontSize: 14 }} />
+        style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.12)", color: "#fff", borderRadius: 10, padding: "10px 12px", fontSize: 16 }} />
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         {cats.map((c) => <button key={c} style={chip(category === c)} onClick={() => { setCategory(c); setShown(PAGE); }}>{c === "all" ? "All" : c}</button>)}
       </div>
