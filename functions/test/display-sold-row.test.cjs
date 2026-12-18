@@ -153,3 +153,19 @@ test("a wiped Concrete shop request with nothing at Hub 3 asks for nothing", asy
   const db = fakeDb(seed({ stock: { hub3: { p1: { 8: 0 } } }, orders: { "001": NEWORDER } }));
   assert.equal((await DOA.reraiseWipedShop(db, "001", shopReq(), NEWORDER, { registry: REG, nowMs: NOW })).skip, "nothing_at_hub");
 });
+
+test("a sold row at a Marathon shop booked to Hub 3 is out of the division: skip, no writes", async () => {
+  const db = fakeDb(seed());
+  const before = JSON.stringify(db.root);
+  const r = await handleSoldRow(db, ev("marathon-pe", OPEN, SOLD));
+  assert.equal(r.skip, "shop_not_in_division");
+  assert.equal(JSON.stringify(db.root), before);
+});
+
+test("a wiped Marathon-shop request booked to Hub 3 is out of the division: skip, no writes", async () => {
+  const db = fakeDb(seed({ orders: { "001": NEWORDER } }));
+  const before = JSON.stringify(db.root);
+  const r = await DOA.reraiseWipedShop(db, "001", shopReq({ destShop: "marathon-pe", displayRefillHub: "hub3" }), NEWORDER, { registry: REG, nowMs: NOW });
+  assert.equal(r.skip, "shop_not_in_division");
+  assert.equal(JSON.stringify(db.root), before);
+});
