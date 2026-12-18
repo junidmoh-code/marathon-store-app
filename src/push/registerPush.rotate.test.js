@@ -100,6 +100,15 @@ describe("dead-token rotation", () => {
     expect(written.token).toBe("freshTok");
   });
 
+  it("re-mint after delete fails: returns ERROR and never re-writes the dead token", async () => {
+    store["marathon.push.registered"] = "u1";
+    m.get.mockResolvedValue({ exists: () => false });
+    m.getToken.mockResolvedValueOnce("deadTok").mockRejectedValueOnce(new Error("subscribe failed"));
+    const res = await run();
+    expect(res.state).toBe("error");
+    expect(m.runTransaction).not.toHaveBeenCalled();
+  });
+
   it("get() throws: no rotation, registration still succeeds", async () => {
     store[LAST] = JSON.stringify({ uid: "u1", tokenId: "dev1", token: "tokA" });
     m.get.mockRejectedValue(new Error("offline"));

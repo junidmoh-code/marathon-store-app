@@ -235,11 +235,15 @@ export async function ensurePushRegistration({ uid, wanted, buckets = [], prompt
     // A browser with no storage returns null from getDeviceId, and a null key
     // is not a legal RTDB path. Fall back to a hash of the token itself: stable
     // for as long as the token is, which is exactly the row's lifetime anyway.
-    const tokenId = deviceId || `t_${token.slice(-24).replace(/[^A-Za-z0-9_-]/g, "")}`;
+    const fallbackId = (t) => `t_${t.slice(-24).replace(/[^A-Za-z0-9_-]/g, "")}`;
+    let tokenId = deviceId || fallbackId(token);
 
     // Did the server prune THIS exact token as dead? The row is gone, yet we
     // wrote this very token last time. Re-writing it would just be pruned again.
-    // A failed read never blocks registration.
+    // Only the READ is allowed to fail quietly; a failed re-mint must surface
+    // (the outer catch returns ERROR) rather than fall through and re-write the
+    // dead token (CodeRabbit #1260).
+    let pruned = false;
     try {
       const snap = await get(ref(database, pushTokenPath(uid, tokenId)));
       if (!snap.exists()) {
@@ -247,19 +251,22 @@ export async function ensurePushRegistration({ uid, wanted, buckets = [], prompt
         // A browser already caught in the loop before this fix has no lastToken
         // record yet; its registered marker (cleared on every deliberate revoke)
         // says it wrote a row for this uid, so a missing row means a prune too.
-        const pruned = last
+        pruned = last
           ? (last.uid === uid && last.tokenId === tokenId && last.token === token)
           : registeredMarker() === uid;
-        if (pruned) {
-          try { await deleteToken(getMessaging()); }
-          catch (err) { console.warn("[push] could not delete the pruned token:", err); }
-          token = await getToken(getMessaging(), tokenOptions);
-          if (!token) return { state: PUSH_STATE.ERROR, reason: "no_token" };
-          console.warn("[push] token was pruned by the server as dead; minted a fresh one");
-        }
       }
     } catch (err) {
       console.warn("[push] could not check for a pruned token (continuing):", err);
+    }
+    if (pruned) {
+      try { await deleteToken(getMessaging()); }
+      catch (err) { console.warn("[push] could not delete the pruned token:", err); }
+      token = await getToken(getMessaging(), tokenOptions);
+      if (!token) return { state: PUSH_STATE.ERROR, reason: "no_token" };
+      // The fallback key is derived from the token, so it must follow the new one
+      // (else the old key holds the new token and the next load adds a twin row).
+      if (!deviceId) tokenId = fallbackId(token);
+      console.warn("[push] token was pruned by the server as dead; minted a fresh one");
     }
 
     const nowMs = serverNowMs();
