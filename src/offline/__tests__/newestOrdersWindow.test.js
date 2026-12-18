@@ -1,7 +1,7 @@
 import { describe, test, expect, vi } from "vitest";
 vi.mock("../../firebase", () => ({ database: {} }));
 vi.mock("firebase/database", () => ({ ref: vi.fn(), onValue: vi.fn(), query: vi.fn(), orderByKey: vi.fn(), startAt: vi.fn(), endAt: vi.fn(), goOffline: vi.fn(), goOnline: vi.fn() }));
-import { windowForCounter, rowsFromSnapshot, watchdogShouldBounce, isRefused, WATCHDOG_MS } from "../newestOrdersWindow";
+import { windowForCounter, rowsFromSnapshot, isRefused } from "../newestOrdersWindow";
 import { shouldBounceOnResume, bounceSocket, _resetBounceForTests, wireResumeReconnect, AWAY_MIN_MS, BOUNCE_EVERY_MS } from "../resumeReconnect";
 
 describe("windowForCounter", () => {
@@ -20,20 +20,6 @@ describe("windowForCounter", () => {
 test("rowsFromSnapshot keeps only present rows", () => {
   expect([...rowsFromSnapshot({ "001": { id: 1 }, "002": null }).keys()]).toEqual(["001"]);
   expect(rowsFromSnapshot(null).size).toBe(0);
-});
-
-describe("watchdog", () => {
-  const base = { openedAt: 1000, lastSnapAt: null, connected: true, visible: true };
-  test("bounces after 20 s of silence", () => {
-    expect(watchdogShouldBounce({ ...base, nowMs: 1000 + WATCHDOG_MS })).toBe(true);
-    expect(watchdogShouldBounce({ ...base, nowMs: 1000 + WATCHDOG_MS - 1 })).toBe(false);
-  });
-  test("not when answered, hidden or disconnected", () => {
-    const nowMs = 1000 + WATCHDOG_MS;
-    expect(watchdogShouldBounce({ ...base, lastSnapAt: 1500, nowMs })).toBe(false);
-    expect(watchdogShouldBounce({ ...base, visible: false, nowMs })).toBe(false);
-    expect(watchdogShouldBounce({ ...base, connected: false, nowMs })).toBe(false);
-  });
 });
 
 describe("resume reconnect", () => {
@@ -60,7 +46,7 @@ describe("resume reconnect", () => {
     expect(io.goOffline).not.toHaveBeenCalled();
     expect(bounceSocket(100000, io, () => false)).toBe(true);
   });
-  test("wiring: hidden 20 s then visible bounces and catches up once", () => {
+  test("wiring: hidden past AWAY_MIN_MS then visible bounces and catches up once", () => {
     _resetBounceForTests();
     let t = 1_000_000;
     const handlers = {};
@@ -69,7 +55,7 @@ describe("resume reconnect", () => {
     const bounce = vi.fn(() => true); const catchUp = vi.fn();
     wireResumeReconnect({ doc, win, now: () => t, bounce, catchUp, suspended: () => false });
     doc.visibilityState = "hidden"; handlers.visibilitychange();
-    t += 20000; doc.visibilityState = "visible"; handlers.visibilitychange();
+    t += AWAY_MIN_MS + 5000; doc.visibilityState = "visible"; handlers.visibilitychange();
     expect(bounce).toHaveBeenCalledTimes(1); expect(catchUp).toHaveBeenCalledTimes(1);
     handlers.online();   // no absence recorded: nothing more
     expect(bounce).toHaveBeenCalledTimes(1);
@@ -85,7 +71,7 @@ describe("resume reconnect", () => {
     doc.visibilityState = "hidden"; handlers.visibilitychange();
     t += 5000; handlers.online();
     expect(bounce).not.toHaveBeenCalled();
-    t += 15000; doc.visibilityState = "visible"; handlers.visibilitychange();
+    t += AWAY_MIN_MS; doc.visibilityState = "visible"; handlers.visibilitychange();
     expect(bounce).toHaveBeenCalledTimes(1);
   });
 });

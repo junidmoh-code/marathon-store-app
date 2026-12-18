@@ -10,8 +10,8 @@ import { goOffline, goOnline } from "firebase/database";
 import { database } from "../firebase";
 import { isMirrorSuspended, retryUpdate } from "./resumeFreshness";
 
-export const AWAY_MIN_MS = 15 * 1000;       // shorter trips leave the socket alone
-export const BOUNCE_EVERY_MS = 10 * 1000;   // shared by resume and the window watchdog
+export const AWAY_MIN_MS = 60 * 1000;       // shorter trips leave the socket alone (a bounce restarts any download in flight)
+export const BOUNCE_EVERY_MS = 10 * 1000;   // shared by the resume reconnect and sharedLiveRead's retry
 
 /**
  * Pure: should the socket be bounced now?
