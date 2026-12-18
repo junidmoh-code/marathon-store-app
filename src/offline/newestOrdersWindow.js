@@ -76,6 +76,7 @@ export function useNewestOrdersWindow(enabled) {
       }
     }, 5000);
     const open = () => {
+      openedAt = Date.now();   // each attempt gets its own 20 s (CodeRabbit, #1261)
       unsub = onValue(ref(database, ORDER_COUNTER_PATH),
         (snap) => { n = 0; lastSnapAt = Date.now(); const c = snap.val()?.counter; if (c != null) setCounter(Number(c)); },
         (err) => {
