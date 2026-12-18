@@ -7375,6 +7375,10 @@ exports.specialRevertOnReceipt = require("./specialRevert/specialRevert.js").spe
 //   firebase deploy --only functions:displayRegisterOnSend
 exports.displayRegisterOnSend = require("./displayRows/displayRegisterOnSend.js").displayRegisterOnSend;
 
+// S107-DOUBLEDISPLAY (Junid): ONE live display per product per division; a new registration replaces the old one (history kept).
+//   firebase deploy --only functions:displayOnePerDivision
+exports.displayOnePerDivision = require("./displayRows/displayOnePerDivision.js").displayOnePerDivision;
+
 // ── ALTERNATIVES: automatic enrichment + per-product profile (2026-10-09) ────
 // See alternativesProfile.js. Deploy by name:
 //   firebase deploy --only functions:alternativesProfile,functions:alternativesProfileFromAttributes,functions:alternativesEnrichSweep

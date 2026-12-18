@@ -240,6 +240,13 @@ function rowIsOpen(row) {
  * @param qty     how many units moved
  * → [{ rowId, row }] — oldest first, at most `qty` of them, possibly empty.
  */
+/** The admin SDK calls a transaction fn FIRST with the local cache, null when nothing is cached; returning
+ *  undefined then ABORTS without asking the server. Returning null sends it: the server rejects on hash
+ *  mismatch and re-runs fn with the real value. Wrap every fn that returns undefined on null. */
+const coldSafe = (fn) => (cur) => (cur === null ? null : fn(cur));
+/** A cold null write that "commits" against truly-null data is not a real commit. */
+const committedReal = (res) => !!(res && res.committed && res.snapshot && res.snapshot.val() !== null);
+
 function decideCloses(byRow, sizeKey, qty, movementTs = null) {
   const open = Object.entries(byRow || {})
     .map(([rowId, row]) => ({ rowId, row }))
@@ -613,5 +620,5 @@ function leaseDecision({ cur, nowMs }) {
 
 module.exports = {
   DISPLAY_STORES, DISPLAY_HUBS, displayStores, displayHubs, displayStoresForHub, siblingStores, divisionSendRows, LEASE_MS, HUB_INFERENCE_MAX_AGE_MS,
-  encodeSizeKey, stockSizeKey, classifyMovement, rowIsOpen, decideCloses, closeUpdates, claimClose, resolveHubSale, hubSaleTooOld, splitByHub, rowPredatesSale, rowAgeVsSale, ageRefusalReason, openRowsInOrder, decodeSizeKey, rowSizeText, leaseDecision,
+  encodeSizeKey, stockSizeKey, classifyMovement, rowIsOpen, decideCloses, closeUpdates, claimClose, coldSafe, committedReal, resolveHubSale, hubSaleTooOld, splitByHub, rowPredatesSale, rowAgeVsSale, ageRefusalReason, openRowsInOrder, decodeSizeKey, rowSizeText, leaseDecision,
 };

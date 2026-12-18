@@ -241,7 +241,7 @@ import { displayUnitsByCell, slotsAfterOrderExits, displaySlotRepairs, displayRe
 import { sendDisplayRow, closeDisplayRow, closeDisplayRowForPartnerSale } from "./components/stock/displayRowStore";
 import { hasOpenDisplayRequest, otherOpenDisplayRequests, requestStoreFor, openRowsFor, displayRowHubs, displayRequestBadge, awaitsDisplaySale, isDivisionDisplayRequest } from "./components/stock/displayRowCore";
 import { recordDivisionSend, clearDivisionSend } from "./components/stock/displaySentStore";
-import { DISPLAY_SENT_ROOT, sectionMarkerUnits, divisionSentUnits, displayMarkerFor, lastPairDisplay } from "./components/stock/displayMarkerCore";
+import { DISPLAY_SENT_ROOT, oneDisplayPerDivision, sectionMarkerUnits, divisionSentUnits, displayMarkerFor, lastPairDisplay } from "./components/stock/displayMarkerCore";
 import { shopUniverse, shopLabelOf, shopIdsOf } from "./utils/stores";
 import {
   clothingSoldEventsForPeriod, clothingSectionLabel, saDateOf,
@@ -10828,8 +10828,10 @@ export function AssistantView({ products, onExit, orders = [] }) {
     () => combineDivisionSlots(slotShops, [divSlotsA, divSlotsB]),
     [slotShops, divSlotsA, divSlotsB]);
   const displaySlotsLive = useMemo(
-    () => slotsAfterOrderExits(onSection2Hubs ? displaySlots : divisionSlotsState.value, ordersForExits),
-    [onSection2Hubs, displaySlots, divisionSlotsState.value, ordersForExits]
+    () => oneDisplayPerDivision(
+      slotsAfterOrderExits(onSection2Hubs ? displaySlots : divisionSlotsState.value, ordersForExits),
+      (s) => registrySectionOf(sectionNet, s)),
+    [onSection2Hubs, displaySlots, divisionSlotsState.value, ordersForExits, sectionNet]
   );
   // ── TWO LANES, TWO MAPS, AND THE NAMES SAY WHICH IS WHICH ─────────────────
   // A display slot answers two different questions and they must not be

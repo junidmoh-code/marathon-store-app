@@ -11,7 +11,7 @@
 // Pure of the firebase-functions runtime: takes an admin `db`.
 "use strict";
 
-const { stockSizeKey, claimClose, openRowsInOrder, displayHubs } = require("./lib.cjs");
+const { stockSizeKey, claimClose, coldSafe, committedReal, openRowsInOrder, displayHubs } = require("./lib.cjs");
 const { listLocations, sectionOf } = require("../lib/network-registry.cjs");
 const S = require("../displayOnArrival/shared.generated.cjs");
 
@@ -98,7 +98,7 @@ async function registerDivisionSend(db, orderId, order, { registry, via = "send_
   if (!tx.committed) return { skip: "already_registered", rowId, store };
   // A send replaces the wall's earlier record, as the app's send does.
   for (const o of openRowsInOrder(rowsByShop[store]).filter((x) => x.rowId !== rowId)) {
-    await db.ref(`${ROWS}/${store}/${pid}/${o.rowId}`).transaction((cur) => claimClose(cur, { at, reason: "replaced", via: "send", movementId: rowId, inferred: null }));
+    await db.ref(`${ROWS}/${store}/${pid}/${o.rowId}`).transaction(coldSafe((cur) => claimClose(cur, { at, reason: "replaced", via: "send", movementId: rowId, inferred: null })));
   }
   // The count's display-slot mirror, never over a newer transition.
   await db.ref(`${SLOTS}/${store}/${pid}`).transaction((cur) => {
@@ -123,12 +123,12 @@ async function cancelDivisionSend(db, orderId, order, { registry }) {
     const rows = (await val(db, `${ROWS}/${s}/${pid}`)) || {};
     for (const r of openRowsInOrder(rows)) {
       if (r.requestOrderId !== String(orderId) || (Date.parse(r.openedAt || "") || 0) < createdMs) continue;
-      const res = await db.ref(`${ROWS}/${s}/${pid}/${r.rowId}`).transaction((cur) => claimClose(cur, { at, reason: "cancelled", via: "undo", movementId: orderId, inferred: null }));
-      if (res.committed) closed.push(`${s}/${r.rowId}`);
+      const res = await db.ref(`${ROWS}/${s}/${pid}/${r.rowId}`).transaction(coldSafe((cur) => claimClose(cur, { at, reason: "cancelled", via: "undo", movementId: orderId, inferred: null })));
+      if (committedReal(res)) closed.push(`${s}/${r.rowId}`);
     }
     if (closed.some((c) => c.startsWith(`${s}/`)) && !openRowsInOrder((await val(db, `${ROWS}/${s}/${pid}`)) || {}).length) {
-      await db.ref(`${SLOTS}/${s}/${pid}`).transaction((cur) => (!cur || cur.sizeKey == null ? undefined
-        : { ...cur, size: null, sizeKey: null, source: "display_undo", at, by: null, orderId: String(orderId), prevSize: cur.size || null }));
+      await db.ref(`${SLOTS}/${s}/${pid}`).transaction(coldSafe((cur) => (!cur || cur.sizeKey == null ? undefined
+        : { ...cur, size: null, sizeKey: null, source: "display_undo", at, by: null, orderId: String(orderId), prevSize: cur.size || null })));
     }
   }
   return closed.length ? { ok: true, closed } : { skip: "nothing_open" };
