@@ -33,6 +33,7 @@ vi.mock("firebase/auth", () => ({ onAuthStateChanged: (_a, cb) => { cb({ uid: "u
 vi.mock("../../firebase", () => ({ database: {}, auth: { currentUser: { uid: "u1" } } }));
 
 const { default: StockLocator } = await import("./StockLocator.jsx");
+const { STOCK_LOCATOR_NAME } = await import("./locatorName.js");
 
 const PRODUCTS = [
   { id: "p1", name: "Nike Air Force 1 White", sizes: ["6", "7", "7.5"], barcodes: { _: "00041487" }, retailPrice: 1299 },
@@ -61,8 +62,11 @@ const type = async (tree, q) => {
   await act(async () => { box.props.onChange({ target: { value: q } }); });
   await settle();
 };
-const rows = (tree) => tree.root.findAll((n) => n.props && n.props.className === "sl-row");
+const hasCls = (n, c) => typeof n.type === "string" && typeof n.props.className === "string" && n.props.className.split(" ").includes(c);
+const rows = (tree) => tree.root.findAll((n) => hasCls(n, "sl-row"));
+const byClass = (tree, c) => tree.root.findAll((n) => hasCls(n, c));
 const rowText = (tree, label) => textOf(rows(tree).find((r) => textOf(r.props.children).includes(label)).props.children);
+const rowOf = (tree, label) => rows(tree).find((r) => textOf(r.props.children).includes(label));
 
 beforeEach(() => { readCalls.length = 0; for (const s of Object.values(writeSpies)) s.mockClear(); });
 
@@ -98,10 +102,10 @@ describe("Stock Locator", () => {
     await type(tree, "41487");
     const r = rows(tree).find((x) => textOf(x.props.children).includes("Concrete"));
     expect(r).toBeTruthy();
-    expect(r.props.style.opacity).toBeLessThan(1);
+    expect(r.props.className).toContain("sl-zero");
     expect(textOf(r.props.children)).toContain("None");
-    const pe = rows(tree).find((x) => textOf(x.props.children).includes("Marathon PE"));
-    expect(pe.props.style.opacity).toBeLessThan(1);   // -2 shows as none
+    expect(textOf(r.props.children)).toMatch(/0$/);
+    expect(rowOf(tree, "Marathon PE").props.className).toContain("sl-zero");   // -2 shows as none
   });
 
   it("every stock read is stock/{loc}/{pid} — never stock or stock/{loc}", async () => {
@@ -126,5 +130,87 @@ describe("Stock Locator", () => {
     expect(screen(tree)).toContain("Stock Locator");
     await type(tree, "41487");
     expect(screen(tree)).not.toMatch(/where is it/i);
+  });
+
+  it("title, subtitle and Live pill; no Exit button, no Display History", async () => {
+    const tree = await mount();
+    expect(screen(tree)).toContain(STOCK_LOCATOR_NAME);
+    expect(screen(tree)).toContain("Find and track stock across all locations");
+    expect(screen(tree)).toContain("Live");
+    expect(screen(tree)).not.toContain("Exit");
+    await type(tree, "41487");
+    expect(screen(tree)).not.toMatch(/display history/i);
+  });
+
+  it("round back button: a product shown by its exact code goes back to an empty search, not out", async () => {
+    const onExit = vi.fn();
+    let tree;
+    await act(async () => { tree = TestRenderer.create(<StockLocator products={PRODUCTS} onExit={onExit} />, { createNodeMock: () => ({ focus() {} }) }); });
+    await settle();
+    await type(tree, "41487");
+    expect(rows(tree).length).toBeGreaterThan(0);
+    const back = tree.root.findByProps({ "aria-label": "Back" });
+    await act(async () => { back.props.onClick(); });
+    await settle();
+    expect(rows(tree)).toHaveLength(0);
+    expect(tree.root.findAll((n) => n.type === "input")[0].props.value).toBe("");
+    expect(onExit).not.toHaveBeenCalled();
+    await act(async () => { back.props.onClick(); });
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it("round back button: from an opened product goes to results, otherwise onExit", async () => {
+    const onExit = vi.fn();
+    let tree;
+    await act(async () => { tree = TestRenderer.create(<StockLocator products={PRODUCTS} onExit={onExit} />, { createNodeMock: () => ({ focus() {} }) }); });
+    await settle();
+    await type(tree, "air force");
+    const hit = byClass(tree, "sl-hit")[0];
+    await act(async () => { hit.props.onClick(); });
+    await settle();
+    expect(rows(tree).length).toBeGreaterThan(0);
+    const back = tree.root.findByProps({ "aria-label": "Back" });
+    await act(async () => { back.props.onClick(); });
+    await settle();
+    expect(rows(tree)).toHaveLength(0);
+    expect(onExit).not.toHaveBeenCalled();
+    await act(async () => { back.props.onClick(); });
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it("brand text: product.brand wins, else derived from the name", async () => {
+    let tree = await mount();
+    await type(tree, "41487");
+    expect(textOf(byClass(tree, "sl-brand")[0].props.children)).toBe("Nike");
+    const withBrand = [{ ...PRODUCTS[0], brand: "Custom Co" }];
+    await act(async () => { tree = TestRenderer.create(<StockLocator products={withBrand} onExit={() => {}} />, { createNodeMock: () => ({ focus() {} }) }); });
+    await settle();
+    await type(tree, "41487");
+    expect(textOf(byClass(tree, "sl-brand")[0].props.children)).toBe("Custom Co");
+  });
+
+  it("top in-stock row has the warm class; only one", async () => {
+    const tree = await mount();
+    await type(tree, "41487");
+    const tops = rows(tree).filter((r) => r.props.className.includes("sl-top"));
+    expect(tops).toHaveLength(1);
+    expect(textOf(tops[0].props.children)).toMatch(/^(Central|Trophy|Hub 1)/);
+  });
+
+  it("size pill selects, highlights the matching chips, dims the rest and deselects", async () => {
+    const tree = await mount();
+    await type(tree, "41487");
+    expect(byClass(tree, "sl-pill").some((p) => p.props.className.includes("on"))).toBe(false);
+    const pills = byClass(tree, "sl-pill");
+    const six = pills[0]; // declared order: 6 first
+    await act(async () => { six.props.onClick(); });
+    expect(byClass(tree, "sl-pill").filter((p) => p.props.className.includes(" on"))).toHaveLength(1);
+    const hi = byClass(tree, "sl-chip").filter((c) => hasCls(c, "hi"));
+    expect(hi.length).toBeGreaterThan(0);
+    for (const c of hi) expect(textOf(c.props.children)).toMatch(/×(2|5)$/); // central 6×2 / hub1 6×5
+    expect(byClass(tree, "sl-chip").some((c) => hasCls(c, "dim"))).toBe(true);
+    expect(rows(tree).some((r) => r.props.className.includes("sl-nosize"))).toBe(true);
+    await act(async () => { byClass(tree, "sl-pill")[0].props.onClick(); });
+    expect(byClass(tree, "sl-chip").some((c) => (hasCls(c, "hi") || hasCls(c, "dim")))).toBe(false);
   });
 });
