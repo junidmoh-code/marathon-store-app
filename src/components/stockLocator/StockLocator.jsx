@@ -203,7 +203,18 @@ export default function StockLocator({ products = [], onExit }) {
       <style>{LOCATOR_CSS}</style>
       <div className="sl-wave" aria-hidden="true">
         <i className="w1" /><i className="w2" /><i className="w3" />
-        <svg viewBox="0 0 430 380" preserveAspectRatio="none"><path d="M120 0C170 70 215 130 330 150C390 160 430 120 430 120V0Z" fill="rgba(150,165,205,.07)" /><path d="M0 210C90 170 180 200 260 150" fill="none" stroke="rgba(190,205,240,.10)" strokeWidth="1.5" /></svg>
+        <svg viewBox="0 0 430 380" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="sl-g1" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stopColor="rgb(150,170,220)" stopOpacity=".24" /><stop offset="1" stopColor="rgb(150,170,220)" stopOpacity="0" /></linearGradient>
+            <linearGradient id="sl-g2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stopColor="rgb(170,185,235)" stopOpacity=".18" /><stop offset="1" stopColor="rgb(170,185,235)" stopOpacity="0" /></linearGradient>
+            <filter id="sl-bl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9" /></filter>
+          </defs>
+          <g filter="url(#sl-bl)">
+            <path d="M150 -10C185 70 235 135 330 168C385 186 430 160 450 140V-10Z" fill="url(#sl-g1)" />
+            <path d="M270 -10C290 50 330 95 400 112C425 118 440 114 450 108V-10Z" fill="url(#sl-g2)" />
+          </g>
+          <path d="M150 -10C185 70 235 135 330 168C385 186 430 160 450 140" fill="none" stroke="rgba(200,215,250,.12)" strokeWidth="1" />
+        </svg>
       </div>
       <div className="sl-header">
         <div className="sl-inner">
