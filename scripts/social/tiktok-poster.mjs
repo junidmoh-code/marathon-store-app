@@ -498,7 +498,7 @@ async function runOnce(admin, want) {
     const common = {
       ledger, pickNext, log, gap, sleep, touch: touchLock, onHold: rememberHold,
       check: (c) => checkCandidate(c, { cache, readDrawn: readDrawnPrices, admin: adminProduct }),
-      post: async (c) => { const res = await postOne(c, ledger); if (c.fresh && res.ok) markPosted(FRESH, c.key); return res; },
+      post: async (c) => { const res = await postOne(c, ledger); if (c.fresh && (res.ok || res.unknown || res.failed || !eligible(ledger.families[c.key]))) markPosted(FRESH, c.key); return res; }, // sent in any way: never made or posted again
       onAbort: async (res, rn) => { // an outcome TikTok never confirmed ends the slot too (CodeRabbit, PR #1023)
         if (/unaudited/.test(res.reason || "")) { rn.unaudited = true; await verifyPicks(queue, ledger, want - rn.posted); }
         else if (!res.unknown) rn.stopped = res.reason;
@@ -513,7 +513,7 @@ async function runOnce(admin, want) {
       log(`TikTok: ${r.posted} of ${want} from the backlog; using the fresh supply (${fq.length} ready)`);
       const r2 = await slotLoop({ ...common, queue: fq, want: want - r.posted, skipInit: skipOf(fq) });
       r.posted += r2.posted; r.failed.push(...r2.failed); r.held.push(...r2.held); r.checked += r2.checked;
-      r.short = r2.short; r.scanLimit = r2.scanLimit; r.privacy = r2.privacy || r.privacy;
+      r.short = r2.short; r.scanLimit = r.scanLimit || r2.scanLimit; r.freshShort = r2.short; r.privacy = r2.privacy || r.privacy;
       for (const k of ["checkFailed", "reason", "stopped", "unaudited"]) if (r2[k]) r[k] = r2[k];
     } else if (r.posted < want && !ended) { log("TikTok: the fresh supply is empty"); r.short = true; }
     else if (r.posted < want && r.scanLimit) r.short = true;
@@ -546,11 +546,14 @@ async function main() {
   if (!admin.apps.length) admin.initializeApp({ databaseURL: "https://marathon-club-default-rtdb.europe-west1.firebasedatabase.app" });
   numberDb = admin.database();
 
-  if (REFILL) { // make the fresh pictures now; reads + local files only, never posts
+  if (REFILL) { // make the fresh pictures now; reads + local files only, never posts. Takes the run lock so it never overlaps a slot.
+    if (!lock()) { console.log("another run is in progress; not refilling now"); return; }
+    try {
     const snap = await admin.database().ref("social_posts").once("value");
     const queue = notPostedViaHandoff(buildQueue(Object.entries(snap.val() || {}).map(([id, p]) => ({ id, ...p }))));
     const r = await refillFresh(admin, queue, readLedger());
     console.log(JSON.stringify(r));
+    } finally { unlock(); }
     return;
   }
   if (!DRY && !STATUS && !AUDIT) {
@@ -577,7 +580,7 @@ async function main() {
     // ONE email per slot, after any retries: the check could not run (and so nothing more was posted), or too few postable items.
     const heldLine = total.held.length ? ` Held this slot: ${total.held.length} item(s), e.g. ${total.held.slice(0, 5).map((h) => `${h.key} (${h.reason})`).join("; ")}.` : "";
     if (total.checkFailed) emailJunid("[TikTok poster] check could not run - posts held", `${total.posted} of ${want} TikTok post(s) went out at ${stamp()} SAST. The stock/price check could not run (${total.checkFailed}), so nothing further was posted: the poster never posts without the check. It tries again at the next slot.${heldLine}`);
-    else if (total.short && total.posted < want) emailJunid("[TikTok poster] fewer than 3 good items", `Only ${total.posted} of ${want} TikTok post(s) went out at ${stamp()} SAST: ${total.scanLimit ? "the slot stopped looking after too many held items" : "no more backlog items passed the stock/price check"}.${heldLine}`);
+    else if (total.short && total.posted < want) emailJunid("[TikTok poster] fewer than 3 good items", `Only ${total.posted} of ${want} TikTok post(s) went out at ${stamp()} SAST: ${total.scanLimit ? "the slot stopped looking after too many held items" : "no more checked items were left (backlog and fresh supply)"}.${heldLine}`);
     await report(total);
     return;
   }

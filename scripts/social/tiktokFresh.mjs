@@ -19,6 +19,7 @@ import { CheckUnavailable } from "./tiktokCheck.mjs";
 export const FRESH_TARGET = 15;
 export const FRESH_MIN = 12;
 export const SOLD_OUT_KEEP_MS = 3 * 24 * 3600000;
+export const MAX_REFILL_MS = 6 * 60000; // a refill never delays a slot by more than this
 export const MAX_MAKE_TRIES = 60;      // products looked at per refill (each costs a few reads); never an unbounded walk
 
 /** Caption: name and the live price, once. tiktokCheck rewrites the price again at post time if it moved. */
@@ -84,13 +85,16 @@ export function markPosted(store, key) {
  *   deps.make(prod)      -> { entry } (the picture is written, entry has key/pid/handle/name/price/file/caption/madeAt) | { skip: why }
  * Returns { ready, made, discarded, skipped, unavailable? }. Never throws for a check that could not run: it stops and says so.
  */
-export async function refill({ store, deps, target = FRESH_TARGET, now = Date.now, log = () => {}, maxTries = MAX_MAKE_TRIES }) {
+export async function refill({ store, deps, target = FRESH_TARGET, now = Date.now, log = () => {}, maxTries = MAX_MAKE_TRIES, maxMs = MAX_REFILL_MS }) {
+  const t0 = now();
   const out = { ready: 0, made: 0, discarded: 0, kept: 0, skipped: 0 };
   const j = store.read();
   const keep = [];
+  const gone = deps.excluded(); // already sent to TikTok (any outcome): such a picture can never post, so it never counts as ready
   try {
     for (const e of j.entries) {
       if (!e?.file || !existsSync(e.file)) { out.discarded++; continue; }
+      if (gone.has(e.pid)) { store.drop(e); if (!j.used.includes(e.pid)) j.used.push(e.pid); out.discarded++; continue; }
       const r = await deps.check(candidateFromEntry(e));
       if (r.ok) { keep.push(e); out.ready++; continue; }
       const k = r.hold?.kind;
@@ -109,11 +113,11 @@ export async function refill({ store, deps, target = FRESH_TARGET, now = Date.no
   if (out.ready >= target) return out;
 
   const held = new Set(keep.map((e) => e.pid));
-  const ex = deps.excluded();
+  const ex = gone;
   let tries = 0;
   try {
     for await (const prod of deps.products()) {
-      if (out.ready >= target || tries >= maxTries) break;
+      if (out.ready >= target || tries >= maxTries || now() - t0 > maxMs) break;
       if (ex.has(prod.pid) || held.has(prod.pid) || j.used.includes(prod.pid)) continue;
       tries++;
       let m;

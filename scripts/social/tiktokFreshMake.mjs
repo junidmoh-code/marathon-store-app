@@ -10,6 +10,14 @@ import { CheckUnavailable, fetchLive, liveFacts } from "./tiktokCheck.mjs";
 import { freshCaption } from "./tiktokFresh.mjs";
 
 const require = createRequire(import.meta.url);
+/** The storefront title (what customers see), not the internal stock name; cut at a word so the design never overflows. */
+export function niceName(t) {
+  const s = String(t || "").replace(/\s+/g, " ").trim();
+  if (!s) return "";
+  if (s.length <= 46) return s;
+  const cut = s.slice(0, 46), at = cut.lastIndexOf(" ");
+  return (at > 20 ? cut.slice(0, at) : cut).replace(/[\s,.;:-]+$/, "");
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Studio photos not yet used, as an async stream { pid, url, cat }, pid order, read lazily (point reads). */
@@ -56,10 +64,10 @@ export function makeFresh({ db, store, admin, loadCandidatesByPid, log = () => {
     if (f.price == null || !Number.isInteger(f.price)) return { skip: "sizes priced differently or a price with cents" };
     const r = await fetchImpl(prod.url, { signal: AbortSignal.timeout(30000) });
     if (!r.ok) return { skip: `photo HTTP ${r.status}` };
-    const jpg = await design(Buffer.from(await r.arrayBuffer()), cand, f.price);
+    const name = niceName(live.body.title) || niceName(cand.displayName || cand.name);
+    const jpg = await design(Buffer.from(await r.arrayBuffer()), { displayName: name }, f.price);
     const file = store.pictureFor(prod.pid);
     writeFileSync(file, jpg);
-    const name = cand.displayName || cand.name;
     await sleep(300);
     return { entry: { key: `fresh-${prod.pid}`, pid: prod.pid, handle: cand.handle, name, price: f.price, file, caption: freshCaption(name, f.price), madeAt: Date.now() } };
   };

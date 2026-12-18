@@ -7,7 +7,7 @@
 import { CheckUnavailable } from "./tiktokCheck.mjs";
 
 const QUERY = `query ($h: String!) { productByIdentifier(identifier: { handle: $h }) {
-  handle status onlineStoreUrl
+  handle title status onlineStoreUrl
   variants(first: 250) { pageInfo { hasNextPage } nodes { price availableForSale } }
 } }`;
 
@@ -18,7 +18,7 @@ export function shapeAdmin(p) {
   if (p.variants?.pageInfo?.hasNextPage) throw new CheckUnavailable("Shopify admin: a product has more than 250 sizes");
   const vs = (p.variants?.nodes || []).map((v) => ({ price: Math.round(Number(v.price) * 100), available: v.availableForSale === true }));
   if (!vs.length || vs.some((v) => !Number.isFinite(v.price))) throw new CheckUnavailable("Shopify admin reply for a product was unreadable");
-  return { handle: p.handle, available: vs.some((v) => v.available), variants: vs };
+  return { handle: p.handle, title: p.title, available: vs.some((v) => v.available), variants: vs };
 }
 
 let gql = null;
