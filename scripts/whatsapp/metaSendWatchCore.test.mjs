@@ -1,7 +1,7 @@
 // Run: node --test scripts/whatsapp/metaSendWatchCore.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countFailures, judge, dueAlerts, analyticsTotals } from "./metaSendWatchCore.mjs";
+import { countFailures, judge, judgeStaff, isStaffHours, dueAlerts, analyticsTotals } from "./metaSendWatchCore.mjs";
 
 const NOW = Date.parse("2026-12-18T12:00:00Z");
 const MIN = 60e3;
@@ -141,4 +141,65 @@ test("Meta code 190 or HTTP 401 gives an immediate token cause, once, with no wa
   assert.deepEqual(dueAlerts([{ key: "token-rejected", line: "R" }], st, NOW + 30 * MIN).due.map((c) => c.key), ["token-rejected"]);
   // a non-auth error code does not
   assert.deepEqual(keys(judge({ health: { error: "x", code: 100 }, nowMs: NOW })), []);
+});
+
+// ── staff new-order push ─────────────────────────────────────────────────────
+// NOW is Fri 14:00 Africa/Johannesburg.
+const sent = (agoMs, o = {}) => ({ timestampMs: NOW - agoMs, kind: "sent", hub: "hub1", delivered: 8, tokens: 8, ...o });
+const sk = (r) => judgeStaff({ nowMs: NOW, ordersPlaced20m: 0, ...r }).map((c) => c.key);
+
+test("staff-alarm: PUSH_ALARM in 10 min fires with first text, 11 min old does not", () => {
+  const c = judgeStaff({ nowMs: NOW, entries: [{ timestampMs: NOW - 2 * MIN, kind: "alarm", text: "orderPlacedPush skipped: no_tokens" }, { timestampMs: NOW - 11 * MIN, kind: "alarm", text: "old" }] });
+  assert.deepEqual(c.map((x) => x.key), ["staff-alarm"]);
+  assert.match(c[0].line, /1 alarm\(s\) in 10 min, e\.g\. orderPlacedPush skipped: no_tokens/);
+  assert.deepEqual(sk({ entries: [{ timestampMs: NOW - 11 * MIN, kind: "alarm", text: "old" }, sent(MIN)] }), []);
+});
+
+test("staff-silent: 3 orders and no send in 20 min alerts; 2 orders or a recent send does not", () => {
+  assert.deepEqual(sk({ entries: [], ordersPlaced20m: 3 }), ["staff-silent"]);
+  assert.deepEqual(sk({ entries: [], ordersPlaced20m: 2 }), []);
+  assert.deepEqual(sk({ entries: [sent(19 * MIN)], ordersPlaced20m: 5 }), []);
+  assert.deepEqual(sk({ entries: [sent(21 * MIN)], ordersPlaced20m: 5 }), ["staff-silent"]);
+});
+
+test("staff-silent business-hours gate: every day 08:00-17:30 JHB", () => {
+  const at = (iso) => judgeStaff({ nowMs: Date.parse(iso), entries: [], ordersPlaced20m: 9 }).map((c) => c.key);
+  assert.deepEqual(at("2026-12-18T06:00:00Z"), ["staff-silent"]); // Fri 08:00
+  assert.deepEqual(at("2026-12-18T05:59:00Z"), []);               // Fri 07:59
+  assert.deepEqual(at("2026-12-18T15:30:00Z"), ["staff-silent"]); // Fri 17:30
+  assert.deepEqual(at("2026-12-18T15:31:00Z"), []);               // Fri 17:31
+  assert.deepEqual(at("2026-12-19T10:00:00Z"), ["staff-silent"]); // Sat
+  assert.deepEqual(at("2026-12-20T10:00:00Z"), ["staff-silent"]); // Sun (shops trade)
+  assert.equal(isStaffHours(Date.parse("2026-12-21T06:00:00Z")), true); // Mon
+});
+
+test("staff-devices-<hub>: newest send with 0 delivered or <=1 token", () => {
+  assert.deepEqual(sk({ entries: [sent(MIN, { tokens: 1, delivered: 1 })] }), []); // one device is legitimate
+  assert.deepEqual(sk({ entries: [sent(MIN, { delivered: 0 })] }), ["staff-devices-hub1"]);
+  assert.deepEqual(sk({ entries: [sent(MIN, { hub: "hub2", tokens: 0, delivered: 0 }), sent(MIN, { tokens: 4, delivered: 4 })] }), ["staff-devices-hub2"]);
+  // only the NEWEST send per hub counts
+  assert.deepEqual(sk({ entries: [sent(9 * MIN, { tokens: 0, delivered: 0 }), sent(MIN)] }), []);
+});
+
+test("staff-tokenfail: more than 5 unpruned token-fails in 10 min; pruned ones do not count", () => {
+  const tf = (n, o = {}) => Array.from({ length: n }, () => ({ timestampMs: NOW - MIN, kind: "tokenfail", hub: "hub1", code: "messaging/server-unavailable", pruned: false, ...o }));
+  assert.deepEqual(sk({ entries: tf(5) }), []);
+  assert.deepEqual(sk({ entries: tf(6) }), ["staff-tokenfail"]);
+  assert.deepEqual(sk({ entries: tf(6, { pruned: true }) }), []);
+});
+
+test("staff read failure holds every staff-* key by prefix, and reports nothing cleared", () => {
+  const r = judge({ staff: { error: "gcloud down" }, nowMs: NOW });
+  assert.deepEqual(r.held, ["staff-*"]);
+  const state = { lastAlert: { "staff-devices-hub1": 1, "staff-alarm": 1, "send-failures": 1 } };
+  const d = dueAlerts(r.causes, state, NOW, r.held);
+  assert.deepEqual(d.cleared, ["send-failures"]);
+  assert.deepEqual(Object.keys(d.state.lastAlert).sort(), ["staff-alarm", "staff-devices-hub1"]);
+  // with a good read and no causes, the staff keys do clear
+  assert.deepEqual(dueAlerts([], state, NOW, []).cleared.sort(), ["send-failures", "staff-alarm", "staff-devices-hub1"]);
+});
+
+test("staff causes flow through judge", () => {
+  const r = judge({ staff: { entries: [], ordersPlaced20m: 4 }, nowMs: NOW });
+  assert.deepEqual(keys(r), ["staff-silent"]);
 });

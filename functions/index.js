@@ -4373,6 +4373,20 @@ exports.orderPlacedPush = onValueWritten(
         + (res.pruned ? `, pruned ${res.pruned} dead token(s)` : ""),
       );
     }
+    // Visibility only (S114): which token failed and why, and why nothing was sent.
+    for (const f of res.failures || []) {
+      console.warn(`orderPlacedPush token-fail: ${JSON.stringify({
+        hub: res.hub, uid: String(f.uid || "").slice(0, 6), tokenId: String(f.tokenId || "").startsWith("t_") ? "t_" : String(f.tokenId || "").slice(0, 8), // a t_ id is built from the token itself
+        device: f.device, code: f.code, message: f.message, pruned: f.pruned,
+      })}`);
+    }
+    if (!res.sent && ["no_recipients", "all_muted", "other_section", "no_tokens", "send_failed"].includes(res.skipped)) {
+      const line = `orderPlacedPush skipped: ${JSON.stringify({
+        orderId, hub: res.hub, count: res.count, skipped: res.skipped, error: res.error,
+      })}`;
+      if (res.skipped === "no_tokens" || res.skipped === "no_recipients") console.error(`PUSH_ALARM ${line}`);
+      else console.log(line);
+    }
   }
 );
 

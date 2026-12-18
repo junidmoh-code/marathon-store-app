@@ -523,7 +523,7 @@ async function collectTokens(db, uids) {
     if (!val || typeof val !== "object") return;
     for (const [tokenId, rec] of Object.entries(val)) {
       const token = rec && typeof rec.token === "string" ? rec.token : null;
-      if (token) rows.push({ uid: uids[i], tokenId, token });
+      if (token) rows.push({ uid: uids[i], tokenId, token, device: typeof rec.device === "string" ? rec.device : null });
     }
   });
   return rows;
@@ -793,7 +793,7 @@ async function notifyOrderPlaced({ db, messaging, orderId, record, createdAt, no
     // marker a Monitoring alert can match, so a lost-and-restored burst is
     // visible rather than merely survivable.
     console.error(`PUSH_ALARM orderPlacedPush send failed for ${hub} (${count} order(s), count restored):`, err && err.message);
-    return { sent: false, skipped: "send_failed", hub, count, error: err && err.message };
+    return { sent: false, skipped: "send_failed", hub, count, error: err && err.message, failures: (err && err.failures) || [] };
   }
 }
 
@@ -831,21 +831,21 @@ async function restoreBurst({ burstRef, count, captured, closedAt }) {
  *  failure in here as one recoverable unit. */
 async function deliver({ db, messaging, hub, count, captured, closedAt, registry }) {
   const assigned = await resolveRecipients(db, hub);
-  if (!assigned.length) return { sent: false, skipped: "no_recipients", count };
+  if (!assigned.length) return { sent: false, skipped: "no_recipients", hub, count };
 
   // ASSIGNED AND NOT MUTED. A muted uid never reaches collectTokens, so its
   // token is never in the multicast, so it can never appear in `dead` and can
   // never be pruned for being muted — the row stays live and unmuting works
   // instantly, with nothing to re-register.
   const audible = await dropMuted(db, assigned);
-  if (!audible.length) return { sent: false, skipped: "all_muted", count };
+  if (!audible.length) return { sent: false, skipped: "all_muted", hub, count };
 
   // …AND IN THIS HUB'S SECTION. See dropOtherSections.
   const recipients = await dropOtherSections(db, registry, hub, audible);
-  if (!recipients.length) return { sent: false, skipped: "other_section", count };
+  if (!recipients.length) return { sent: false, skipped: "other_section", hub, count };
 
   const rows = await collectTokens(db, recipients);
-  if (!rows.length) return { sent: false, skipped: "no_tokens", count };
+  if (!rows.length) return { sent: false, skipped: "no_tokens", hub, count };
 
   const { title, body } = await composeMessage(db, hub, count, captured.sample, registry);
   const link = orderLink(captured.sample, count, registry);
@@ -877,10 +877,21 @@ async function deliver({ db, messaging, hub, count, captured, closedAt, registry
   const res = await messaging.sendEachForMulticast(message);
   const responses = (res && res.responses) || [];
   const dead = [];
+  // Visibility only: one entry per failed token. NEVER carries the token string.
+  const failures = [];
   responses.forEach((r, i) => {
     if (r && r.success) return;
     const code = r && r.error && (r.error.code || r.error.errorInfo?.code);
-    if (code && DEAD_TOKEN_CODES.has(code)) dead.push(rows[i]);
+    const isDead = !!(code && DEAD_TOKEN_CODES.has(code));
+    if (isDead) dead.push(rows[i]);
+    const row = rows[i] || {};
+    failures.push({
+      uid: row.uid, tokenId: row.tokenId, device: row.device || null,
+      code: code || null,
+      // A long token-like run is redacted, in case a provider message ever echoes the token.
+      message: String((r && r.error && r.error.message) || "").replace(/[A-Za-z0-9_:-]{40,}/g, "[redacted]").slice(0, 120),
+      pruned: isDead,
+    });
   });
   // NEVER fatal. This runs AFTER the multicast has already been delivered, and
   // the caller's catch treats a throw as "the send failed" and puts the whole
@@ -900,7 +911,9 @@ async function deliver({ db, messaging, hub, count, captured, closedAt, registry
   // devices that did get it.
   const delivered = (res && res.successCount) || 0;
   if (!delivered && rows.length) {
-    throw new Error(`multicast delivered 0 of ${rows.length} tokens`);
+    const e = new Error(`multicast delivered 0 of ${rows.length} tokens`);
+    e.failures = failures;
+    throw e;
   }
 
   return {
@@ -910,6 +923,7 @@ async function deliver({ db, messaging, hub, count, captured, closedAt, registry
     tokens: rows.length,
     delivered,
     pruned: dead.length,
+    failures,
     title,
     body,
     link,
