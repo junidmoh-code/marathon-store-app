@@ -154,12 +154,13 @@ describe("?view=wall preview shares the list", () => {
 
 describe("App.jsx wiring (phone / iPad grid and the desktop list)", () => {
   it("the phone photo grid renders the partitioned list, built from the badge's Set", () => {
-    expect(APP).toContain("const photoGrid = useMemo(() => unavailableLast(ordered, unavailableIds), [ordered, unavailableIds]);");
+    // S104: a price in the second bar keeps nearest-first, otherwise exactly as before.
+    expect(APP).toContain("(splitShown.priceOrder ? filtered : unavailableLast(ordered, unavailableIds)), [ordered, unavailableIds, splitShown.priceOrder, filtered]);");
     expect(APP).toContain("{photoGrid.map(p => {");
     expect(APP).toContain("const unavail = unavailableIds.has(p.id);");
   });
   it("the desktop list partitions after its own sort, live on the Set", () => {
-    expect(APP).toContain("return unavailableLast(list, unavailableIds);\n  }, [searchResults, catalog, brand, sort, unavailableIds]);");
+    expect(APP).toContain("return splitUi?.priceOrder && sort === \"feat\" ? list : unavailableLast(list, unavailableIds);\n  }, [searchResults, catalog, brand, sort, unavailableIds, splitUi?.priceOrder]);");
   });
   it("the desktop is handed the unsorted results and the same Set", () => {
     expect(APP).toContain("products={browse} searchResults={ordered}");
