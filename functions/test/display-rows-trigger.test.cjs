@@ -554,3 +554,45 @@ test("two Hub 3 walls claiming the size: refused, nothing closes", async () => {
   await run(db, soldAt("hub3"));
   for (const store of ["concrete", "marathon-pine"]) assert.equal(db._get(`${ROWS}/${store}/p1/a`).status, "open");
 });
+
+// ── S107: the cell AT THE SALE (m.after[hub]) replaces the age bound and the live read ──
+const OLD = { ts: "2026-09-08T09:50:00.000Z" };   // 10 minutes old
+const wall = () => { const db = makeDb(); db._set(`${ROWS}/trophy/p1/a`, openRow({ rowId: "a" })); return db; };
+
+test("S107: a 10-minute-old sale with after[hub]=0 and one wall closes, without reading the cell", async () => {
+  const db = wall();
+  db._set("stock/hub1/p1/9/qty", 5);   // the live cell is irrelevant now
+  await run(db, soldAt("hub1", { ...OLD, before: { hub1: 1 }, after: { hub1: 0 } }));
+  assert.equal(db._get(`${ROWS}/trophy/p1/a`).status, "closed");
+  assert.match(db._get(`${ROWS}/trophy/p1/a`).events ? JSON.stringify(db._get(`${ROWS}/trophy/p1/a`).events) : "", /from the sale record/);
+});
+
+test("S107: the same with after[hub]=1 refuses (hub still holds)", async () => {
+  const db = wall();
+  db._set("stock/hub1/p1/9/qty", 0);
+  await run(db, soldAt("hub1", { ...OLD, after: { hub1: 1 } }));
+  assert.equal(db._get(`${ROWS}/trophy/p1/a`).status, "open");
+  assert.match(db._get("settings/displayRows_meta/hub1/processed/m1").refused, /still holds 1/);
+});
+
+test("S107: no `after` and 10 minutes old is still refused as too old", async () => {
+  const db = wall();
+  db._set("stock/hub1/p1/9/qty", 0);
+  await run(db, soldAt("hub1", OLD));
+  assert.equal(db._get(`${ROWS}/trophy/p1/a`).status, "open");
+  assert.match(db._get("settings/displayRows_meta/hub1/processed/m1").refused, /too long to attribute/);
+});
+
+test("S107: a non-numeric after[hub] falls back to the old behaviour", async () => {
+  for (const bad of ["0", null, -1, NaN, {}]) {
+    const db = wall();
+    db._set("stock/hub1/p1/9/qty", 0);
+    await run(db, soldAt("hub1", { ...OLD, after: { hub1: bad } }));
+    assert.equal(db._get(`${ROWS}/trophy/p1/a`).status, "open", String(bad));
+    assert.match(db._get("settings/displayRows_meta/hub1/processed/m1").refused, /too long to attribute/);
+  }
+  const db = wall();   // fresh + non-numeric after: the live cell decides, as before
+  db._set("stock/hub1/p1/9/qty", 0);
+  await run(db, soldAt("hub1", { after: { hub1: "x" } }));
+  assert.equal(db._get(`${ROWS}/trophy/p1/a`).status, "closed");
+});

@@ -55,7 +55,7 @@
 const { onValueCreated } = require("firebase-functions/v2/database");
 const admin = require("firebase-admin");
 const {
-  classifyMovement, decideCloses, claimClose, resolveHubSale, hubSaleTooOld, splitByHub,
+  classifyMovement, decideCloses, claimClose, resolveHubSale, hubSaleTooOld, cellQtyAtSale, splitByHub,
   leaseDecision, rowIsOpen, ageRefusalReason, openRowsInOrder, rowSizeText, displayStoresForHub, siblingStores, divisionSendRows,
   coldSafe, committedReal,
 } = require("./lib.cjs");
@@ -158,7 +158,9 @@ exports.closeDisplayRowOnSale = onValueCreated(
       // THE AGE GATE FIRST, so a stale movement costs no reads at all. It is
       // re-checked inside resolveHubSale (a helper must not depend on its
       // caller's discipline), and this is the cheap version of the same test.
-      const tooOld = hubSaleTooOld(m.ts, nowMs);
+      // S107: a movement that carries the cell at the sale (`after[hub]`) is judged on that, at any age.
+      const atSale = cellQtyAtSale(m, hit.hub);
+      const tooOld = atSale === undefined ? hubSaleTooOld(m.ts, nowMs) : null;
       if (tooOld) {
         console.log(`closeDisplayRowOnSale: hub sale ${movementId} closed nothing — ${tooOld}`);
         await done([], tooOld);
@@ -193,7 +195,7 @@ exports.closeDisplayRowOnSale = onValueCreated(
       if (!candidates && !hublessCount && !postSaleCount && !unknownAgeCount) {
         await done([], "no display record for this size at this hub"); return;
       }
-      const cellQty = (await db.ref(`stock/${hit.hub}/${productId}/${sizeKey}/qty`).get()).val();
+      const cellQty = atSale === undefined ? (await db.ref(`stock/${hit.hub}/${productId}/${sizeKey}/qty`).get()).val() : undefined;
       // `candidates` counts only the CLOSABLE rows; the three blocker kinds are
       // counted separately so the refusal can name the one it actually hit.
       // Any blocker at all means something on a wall is an unattributable
@@ -201,7 +203,7 @@ exports.closeDisplayRowOnSale = onValueCreated(
       // pinned on the row that happens to name a hub.
       const verdict = resolveHubSale({
         openRowsByStore: perStore, cellQty, movementTs: m.ts, nowMs,
-        hublessCount, postSaleCount, unknownAgeCount,
+        hublessCount, postSaleCount, unknownAgeCount, cellQtyAtSale: atSale,
       });
       if (!verdict.ok) {
         // A refusal is the CORRECT outcome, not a failure — but it is recorded

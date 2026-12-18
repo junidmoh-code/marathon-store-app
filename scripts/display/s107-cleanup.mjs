@@ -154,7 +154,7 @@ const clearSlot = async (path, expect, source, extra) => {
   const t = await db.ref(path).transaction(coldSafe((cur) => (!live(cur) || cur.sizeKey !== expect.sizeKey || cur.at !== expect.at ? undefined
     : { ...cur, size: null, sizeKey: null, source, at: now, by: BY, orderId: null, prevSize: cur.size || null, ...extra })));
   const after = t.snapshot && t.snapshot.val();
-  return t.committed && after && after.sizeKey === null && after.at === now ? { path, before, after } : null;
+  return t.committed && after && after.sizeKey == null && after.at === now ? { path, before, after } : null;
 };
 
 for (const s of plan.sold) {
