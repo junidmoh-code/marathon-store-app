@@ -3834,7 +3834,7 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       hasPermission(ROLE_TO_PERMISSION[ROLES.ASSISTANT]) && { key:"assistant", icon:RoleIcons.assistant, name:"Store Assistant", desc:"Place customer orders", badge:assistantBadge, onClick:()=>onSelect(ROLES.ASSISTANT) },
       hasPermission(ROLE_TO_PERMISSION[ROLES.WAREHOUSE]) && { key:"warehouse", icon:RoleIcons.warehouse, name:"Warehouse", desc:"Manage order queue", badge:incoming, onClick:()=>onSelect(ROLES.WAREHOUSE) },
       hasPermission(ROLE_TO_PERMISSION[ROLES.SOURCE])    && { key:"source", icon:RoleIcons.source, name:"Source", desc:"Restock requests", badge:sourceBadge, onClick:()=>onSelect(ROLES.SOURCE) },
-      stockLocatorVisible && { key:"stock_locator", icon:RoleIcons.stock_locator, name:"Stock Locator", desc:"Find any product in every location", onClick:()=>onSelect(ROLES.STOCK_LOCATOR) },
+      stockLocatorVisible && { key:"stock_locator", icon:RoleIcons.stock_locator, name: STOCK_LOCATOR_NAME, desc:"Find any product in every location", onClick:()=>onSelect(ROLES.STOCK_LOCATOR) },
       // ── RETURNS TILE REMOVED (2026-07-29, owner) ─────────────────────────
       // Nothing goes back to a hub any more, so there is nothing to log:
       // sneakers were never transferred off their hub, and clothing that reaches
@@ -5789,6 +5789,7 @@ import BulkPricingTab from "./components/admin/BulkPricingTab";
 import SpecialsTab from "./components/admin/SpecialsTab";
 import { btHandoff } from "./btHandoff/handoff.js";
 import BtHandoffStatus from "./btHandoff/BtHandoffStatus.jsx";
+import { STOCK_LOCATOR_NAME } from "./components/stockLocator/locatorName.js";
 // The Style Kit Catalogue's routing — the SAME module the generators import (functions/lib).
 import {
   kitDefs as skKitDefs, kitCounts as skKitCounts, enabledRefs as skEnabledRefs, promptFor as skPromptFor,
