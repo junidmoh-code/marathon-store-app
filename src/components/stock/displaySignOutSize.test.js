@@ -69,18 +69,26 @@ describe("S95 wiring pins", () => {
     expect(APP).not.toMatch(/dInfo = !clothingOrder && !out/);
   });
   it("all three surfaces send an out marked size to the pop-up before the note", () => {
-    expect(APP).toMatch(/out && snkOut && dispInfo && askAgedDisplay\(selected, s\)/);
-    expect(APP).toMatch(/out && snkOut && dInfo && onAgedDisplay\?\.\(qv, sz\)/);
-    expect(APP).toMatch(/snkTappable && dInfo && onAgedDisplay\?\.\(p, sz\)/);
+    expect(APP).toMatch(/out && snkOut && dispInfo && askAgedDisplay\(selected, s, \(\) => setNaNote\(\{ size: s, left: 0, snk: true \}\)\)/);
+    expect(APP).toContain("out && snkOut && dInfo && onAgedDisplay?.(qv, sz, () => { setQv((cur) => cur || qv); setQvNa({ size: sz, left: 0, snk: true }); })");   // Escape may have closed the quick view: put it back
+    expect(APP).toMatch(/snkTappable && dInfo && onAgedDisplay\?\.\(p, sz, \(\) => \{ openQv\(p\); setQvNa\(\{ size: sz, left: 0, snk: true \}\); \}\)/);
   });
   it("the out-size branch opens the last-pair pop-up and the button is the partner line, never a plain size line", () => {
-    const body = APP.slice(APP.indexOf("const askAgedDisplay = (p, s) => {"), APP.indexOf("const orderDisplayPair"));
+    const body = APP.slice(APP.indexOf("const askAgedDisplay = (p, s, showAlternatives = null) => {"), APP.indexOf("const orderDisplayPair"));
     expect(body).toContain("sneakerOut(p, s)");
     expect(body).toContain("lastPair: true, outSize: true");
     const order = APP.slice(APP.indexOf("const orderDisplayPair"), APP.indexOf("// Display pairs sold today vs the target"));
     expect(order).toContain("requestDisplayPartner: true");
     expect(order).toContain("if (pr.openRequest) return;");
     expect(order).not.toMatch(/requestDisplayPartner: false/);
+  });
+  it("S108: the S95 branch carries showAlternatives; the render clears the prompt before calling it; orderDisplayPair ignores it", () => {
+    const body = APP.slice(APP.indexOf("const askAgedDisplay = (p, s, showAlternatives = null) => {"), APP.indexOf("const orderDisplayPair"));
+    const s95 = body.slice(0, body.indexOf("const last = lastPairFor"));
+    expect(s95).toMatch(/openRequest: open,[\s\S]*showAlternatives,/);
+    expect(APP).toContain("onShowAlternatives={() => { const pr = displaySellPrompt; setDisplaySellPrompt(null); pr?.showAlternatives?.(); }}");
+    const order = APP.slice(APP.indexOf("const orderDisplayPair"), APP.indexOf("// Display pairs sold today vs the target"));
+    expect(order).not.toContain("showAlternatives");
   });
   it("quickAdd refuses an out size before any pop-up, and the out hover tile is positioned for the glyph", () => {
     expect(APP).toContain("size && !sneakerOut(p, size) && askAgedDisplay(p, size)");
