@@ -69,10 +69,51 @@ export function sectionMarkerUnits(slots, stores) {
 }
 
 /**
- * Sent division displays nobody has registered yet. An entry stops counting
- * the moment ANY shop of its division holds a live slot for that product AT THAT SIZE (the
- * wall walk registered it, so the slot is now the marker's source), and after
- * DISPLAY_SENT_MAX_AGE_MS.
+ * S107 (Junid): ONE display per product per division. Among the stores of one
+ * section only the NEWEST live slot of a product survives (newest `at`; a tie
+ * goes to the greater store id; a slot with no `at` loses to one that has it).
+ * Mirrors functions/displayRows/divisionOneDisplay.cjs so the sign is right
+ * even before the server has cleared the older slot. Non-live slots pass through,
+ * as do stores whose section is unknown. Pure: returns a NEW object, never mutates.
+ */
+export function oneDisplayPerDivision(slots, sectionOfStore) {
+  const out = {};
+  const best = new Map(); // `${section}\u0000${pid}` -> { store, at }
+  const beats = (a, b) => {
+    const ah = typeof a.at === "string" && a.at.length > 0, bh = typeof b.at === "string" && b.at.length > 0;
+    if (ah !== bh) return ah;
+    if (ah && a.at !== b.at) return a.at > b.at;
+    return a.store > b.store;
+  };
+  for (const [store, byPid] of Object.entries(slots || {})) {
+    const sec = sectionOfStore ? sectionOfStore(store) : null;
+    if (sec === null || sec === undefined) continue;
+    for (const [pid, slot] of Object.entries(byPid || {})) {
+      if (!slotIsLive(slot)) continue;
+      const k = `${sec}\u0000${pid}`;
+      const cand = { store, at: slot.at };
+      const cur = best.get(k);
+      if (!cur || beats(cand, cur)) best.set(k, cand);
+    }
+  }
+  for (const [store, byPid] of Object.entries(slots || {})) {
+    const sec = sectionOfStore ? sectionOfStore(store) : null;
+    const next = {};
+    for (const [pid, slot] of Object.entries(byPid || {})) {
+      if (sec !== null && sec !== undefined && slotIsLive(slot) && best.get(`${sec}\u0000${pid}`)?.store !== store) continue;
+      next[pid] = slot;
+    }
+    out[store] = next;
+  }
+  return out;
+}
+
+/**
+ * Sent division displays nobody has registered yet. S107: sends are registered
+ * as slots (S94) and a division has ONE display per product, so the entry stops
+ * counting the moment ANY shop of its division holds a live slot for that
+ * product, at ANY size: that slot is the division's current display and the
+ * sent pair is no longer it. Also stops after DISPLAY_SENT_MAX_AGE_MS.
  */
 export function divisionSentUnits(sentNode, { division, slots, divisionStores, nowMs }) {
   const out = Object.create(null);
@@ -82,9 +123,7 @@ export function divisionSentUnits(sentNode, { division, slots, divisionStores, n
     if (!e || typeof e.sizeKey !== "string" || !e.sizeKey || e.sizeKey === "_") continue;
     const t = Date.parse(e.at);
     if (!Number.isFinite(t) || (Number.isFinite(nowMs) && nowMs - t > DISPLAY_SENT_MAX_AGE_MS)) continue;
-    // Registered at THIS size by a shop of the division: the slot now marks it.
-    // A wall holding the product at another size does not cancel this pair.
-    if ((divisionStores || []).some((s) => { const sl = slots?.[s]?.[pid]; return slotIsLive(sl) && sl.sizeKey === e.sizeKey; })) continue;
+    if ((divisionStores || []).some((s) => slotIsLive(slots?.[s]?.[pid]))) continue;
     bump(out, keyOf(pid, e.sizeKey), null);
   }
   return out;

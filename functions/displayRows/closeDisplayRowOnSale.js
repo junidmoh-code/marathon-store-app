@@ -57,6 +57,7 @@ const admin = require("firebase-admin");
 const {
   classifyMovement, decideCloses, claimClose, resolveHubSale, hubSaleTooOld, splitByHub,
   leaseDecision, rowIsOpen, ageRefusalReason, openRowsInOrder, rowSizeText, displayStoresForHub, siblingStores, divisionSendRows,
+  coldSafe, committedReal,
 } = require("./lib.cjs");
 const { loadNetwork } = require("../lib/network-load.cjs");
 
@@ -295,9 +296,9 @@ exports.closeDisplayRowOnSale = onValueCreated(
         if (closed.includes(rowId)) continue;
         // eslint-disable-next-line no-await-in-loop
         const res = await db.ref(`${ROWS}/${store}/${productId}/${rowId}`).transaction(
-          (cur) => claimClose(cur, { at, reason: REASON[kind], via, movementId, inferred })
+          coldSafe((cur) => claimClose(cur, { at, reason: REASON[kind], via, movementId, inferred }))
         );
-        if (res.committed) { closed.push(rowId); wanted--; continue; }
+        if (committedReal(res)) { closed.push(rowId); wanted--; continue; }
         // WHO BEAT US DECIDES WHETHER TO TRY THE NEXT ROW. The retry is right
         // when another SALE took this row — there was a second pair on that
         // wall and it is the one this sale is about. It is WRONG when a human
@@ -365,12 +366,12 @@ exports.closeDisplayRowOnSale = onValueCreated(
       // instant (a registration racing the sale) is not erased by it — the same
       // staleness fence displaySlots.js carries, restated here because a
       // function cannot import it.
-      await slotRef.transaction((cur) => {
+      await slotRef.transaction(coldSafe((cur) => {
         if (!cur || cur.sizeKey == null) return undefined;               // nothing out there
         if (typeof cur.at === "string" && cur.at > at) return undefined; // newer truth won
         return { ...cur, size: null, sizeKey: null, source: "display_sold",
                  at, by: `system:closeDisplayRowOnSale`, orderId: null, prevSize: cur.size || null };
-      });
+      }));
     } else {
       // THE NEWEST SURVIVOR, and the reason is `decideCloses`. That closes the
       // OLDEST matching row first, on the ground that the longest-standing
