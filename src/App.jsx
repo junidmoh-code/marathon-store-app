@@ -1269,7 +1269,9 @@ function useHubOrders(hub, network) {
 
   useEffect(() => {
     if (live || !mirrored.settled || !hub) return;
-    setOrders(shape(applyOrdersGap(applyOrdersGap(mirrored.value, ordersGap), windowRows)));
+    // Window first, gap last: the window never carries a delete, so a removal the
+    // gap has read must win over a window row the retry is still holding.
+    setOrders(shape(applyOrdersGap(applyOrdersGap(mirrored.value, windowRows), ordersGap)));
   }, [live, mirrored.settled, mirrored.value, ordersGap, windowRows, hub, shape]);
 
   useEffect(() => {

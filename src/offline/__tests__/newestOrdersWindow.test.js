@@ -1,7 +1,7 @@
 import { describe, test, expect, vi } from "vitest";
 vi.mock("../../firebase", () => ({ database: {} }));
 vi.mock("firebase/database", () => ({ ref: vi.fn(), onValue: vi.fn(), query: vi.fn(), orderByKey: vi.fn(), startAt: vi.fn(), endAt: vi.fn(), goOffline: vi.fn(), goOnline: vi.fn() }));
-import { windowForCounter, rowsFromSnapshot, watchdogShouldBounce, WATCHDOG_MS } from "../newestOrdersWindow";
+import { windowForCounter, rowsFromSnapshot, watchdogShouldBounce, isRefused, WATCHDOG_MS } from "../newestOrdersWindow";
 import { shouldBounceOnResume, bounceSocket, _resetBounceForTests, wireResumeReconnect, AWAY_MIN_MS, BOUNCE_EVERY_MS } from "../resumeReconnect";
 
 describe("windowForCounter", () => {
@@ -74,4 +74,25 @@ describe("resume reconnect", () => {
     handlers.online();   // no absence recorded: nothing more
     expect(bounce).toHaveBeenCalledTimes(1);
   });
+  test("an online event while still hidden keeps the absence; the real return bounces", () => {
+    _resetBounceForTests();
+    let t = 2_000_000;
+    const handlers = {};
+    const doc = { visibilityState: "visible", addEventListener: (e, f) => { handlers[e] = f; }, removeEventListener() {} };
+    const win = { addEventListener: (e, f) => { handlers[e] = f; }, removeEventListener() {} };
+    const bounce = vi.fn(() => true); const catchUp = vi.fn();
+    wireResumeReconnect({ doc, win, now: () => t, bounce, catchUp, suspended: () => false });
+    doc.visibilityState = "hidden"; handlers.visibilitychange();
+    t += 5000; handlers.online();
+    expect(bounce).not.toHaveBeenCalled();
+    t += 15000; doc.visibilityState = "visible"; handlers.visibilitychange();
+    expect(bounce).toHaveBeenCalledTimes(1);
+  });
+});
+
+test("isRefused: a permission refusal is final, anything else is retried", () => {
+  expect(isRefused({ code: "PERMISSION_DENIED" })).toBe(true);
+  expect(isRefused({ message: "permission_denied at /orders" })).toBe(true);
+  expect(isRefused({ code: "NETWORK_ERROR" })).toBe(false);
+  expect(isRefused(null)).toBe(false);
 });

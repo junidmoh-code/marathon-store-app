@@ -55,6 +55,8 @@ export function wireResumeReconnect({
   let awaySince = doc?.visibilityState === "hidden" ? now() : null;
   const away = () => { if (awaySince == null) awaySince = now(); };
   const back = () => {
+    // Still hidden (e.g. "online" while in the background): not back yet, keep the record.
+    if (doc?.visibilityState === "hidden") return;
     const at = now();
     const since = awaySince;
     awaySince = null;

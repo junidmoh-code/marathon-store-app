@@ -46,6 +46,13 @@ export function watchdogShouldBounce({ openedAt, lastSnapAt, nowMs, connected, v
   return nowMs - openedAt >= WATCHDOG_MS;
 }
 
+const lineLooksUp = () => typeof navigator === "undefined" || navigator.onLine !== false;
+const pageVisible = () => typeof document === "undefined" || document.visibilityState !== "hidden";
+/** Pure: a permission refusal is final (retrying cannot change a rule). */
+export function isRefused(err) {
+  return err?.code === "PERMISSION_DENIED" || /permission/i.test(err?.message || "");
+}
+
 /** Live rows (Map key → order) of the newest-orders window while `enabled`. */
 export function useNewestOrdersWindow(enabled) {
   const [rows, setRows] = useState(EMPTY);
@@ -57,17 +64,29 @@ export function useNewestOrdersWindow(enabled) {
   // Switched off: drop the rows, so a later re-enable never lays old ones over the copy.
   useEffect(() => { if (!enabled) setRows(EMPTY); }, [enabled]);
 
-  // The counter node: tiny, live, retried on error.
+  // The counter node: tiny, live, retried on error; a refusal is final. If it
+  // stays silent (a half-open line), the same watchdog reopens the socket.
   useEffect(() => {
     if (!enabled) return undefined;
     let timer = null; let unsub = null; let n = 0; let stopped = false;
+    let openedAt = Date.now(); let lastSnapAt = null;
+    const dog = setInterval(() => {
+      if (watchdogShouldBounce({ openedAt, lastSnapAt, nowMs: Date.now(), connected: lineLooksUp(), visible: pageVisible() })) {
+        if (bounceSocket()) openedAt = Date.now();
+      }
+    }, 5000);
     const open = () => {
       unsub = onValue(ref(database, ORDER_COUNTER_PATH),
-        (snap) => { n = 0; const c = snap.val()?.counter; if (c != null) setCounter(Number(c)); },
-        () => { unsub = null; if (!stopped) { timer = setTimeout(open, listenerRetryDelay(n)); n += 1; } });
+        (snap) => { n = 0; lastSnapAt = Date.now(); const c = snap.val()?.counter; if (c != null) setCounter(Number(c)); },
+        (err) => {
+          unsub = null;
+          if (stopped) return;
+          if (isRefused(err)) { clearInterval(dog); return; }
+          timer = setTimeout(open, listenerRetryDelay(n)); n += 1;
+        });
     };
     open();
-    return () => { stopped = true; if (timer) clearTimeout(timer); if (unsub) unsub(); };
+    return () => { stopped = true; clearInterval(dog); if (timer) clearTimeout(timer); if (unsub) unsub(); };
   }, [enabled]);
 
   // The key-range window itself, with its retry and watchdog.
@@ -77,9 +96,7 @@ export function useNewestOrdersWindow(enabled) {
     let unsub = null; let timer = null; let stopped = false;
     let openedAt = Date.now(); let lastSnapAt = null;
     const dog = setInterval(() => {
-      const connected = typeof navigator === "undefined" || navigator.onLine !== false;
-      const visible = typeof document === "undefined" || document.visibilityState !== "hidden";
-      if (watchdogShouldBounce({ openedAt, lastSnapAt, nowMs: Date.now(), connected, visible })) {
+      if (watchdogShouldBounce({ openedAt, lastSnapAt, nowMs: Date.now(), connected: lineLooksUp(), visible: pageVisible() })) {
         if (bounceSocket()) openedAt = Date.now();   // give the reopened line a fresh 20 s
       }
     }, 5000);
@@ -88,7 +105,8 @@ export function useNewestOrdersWindow(enabled) {
       (err) => {
         // A shop-pinned account is refused: the hub queue is for hub staff, give up quietly.
         unsub = null;
-        if (stopped || err?.code === "PERMISSION_DENIED" || /permission/i.test(err?.message || "")) { setRows(EMPTY); return; }
+        if (stopped) return;
+        if (isRefused(err)) { clearInterval(dog); setRows(EMPTY); return; }
         timer = setTimeout(() => setTick((t) => t + 1), listenerRetryDelay(tries.current));
         tries.current += 1;      // last rows stay on screen meanwhile
       });
