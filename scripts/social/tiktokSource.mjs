@@ -3,12 +3,18 @@
 // Instagram/Facebook post from). The product photos of the app's gallery (POS/store app, hanger on the mesh rack, Shopify
 // product images) never go to TikTok, from any queue.
 //
-// Allow-list, not a block-list: a media URL passes only when it is a file in the project's Firebase Storage bucket under
-// aiStudio/social/ (aiStudio/social/posts/<post>/..., aiStudio/social/weekly/...: where the social generator and the weekly
-// relabel put what they make). Everything else is refused: the app gallery (any other storage path, Shopify's CDN, a
-// POS/store app URL), a local file, a URL that cannot be read, another host.
+// Allow-list, not a block-list: a media URL passes only when it is a file in the project's Firebase Storage bucket in
+// one of the places the social GENERATOR writes its output:
+//   aiStudio/social/posts/<post>/...        the generated pictures and reels (social generator)
+//   aiStudio/social/relabelled/...          a generated picture with its price redrawn (relabel-priced.mjs)
+//   aiStudio/social/weekly/<..>-rl-<..>.jpg a generated picture with its price redrawn (weekly-photos relabel)
+// NOT allowed even though they sit under aiStudio/social/: weekly/ files that are not relabels (weekly-photos.mjs "reuse"
+// puts new_arrivals STUDIO PHOTOS OF PRODUCTS there: product photographs), lookbook/ (product cut-outs, models, samples),
+// stylist-review/ and anything else. Everything else is refused too: the app gallery (any other storage path, Shopify's
+// CDN, a POS/store app URL), a local file, a URL that cannot be read, another host.
 const BUCKETS = new Set(["marathon-club.firebasestorage.app", "marathon-club.appspot.com"]);
 export const GENERATED_PREFIX = "aiStudio/social/";
+const ALLOWED = [/^aiStudio\/social\/posts\/[^/]+\/[^/]+$/, /^aiStudio\/social\/relabelled\/[^/]+$/, /^aiStudio\/social\/weekly\/[^/]*-rl-[^/]+\.jpg$/];
 
 /** null when this one media URL is generated social content; otherwise the reason it must never go out. */
 export function sourceRefusal(url) {
@@ -20,7 +26,7 @@ export function sourceRefusal(url) {
   let path;
   try { path = decodeURIComponent(m[2]); } catch { return "media path is not readable"; }
   if (path.split("/").includes("..")) return "media path is not a plain library path";
-  if (!path.startsWith(GENERATED_PREFIX)) return `media is not generated social content (storage path ${path.split("/").slice(0, 2).join("/")}/…: product gallery or other)`;
+  if (!ALLOWED.some((re) => re.test(path))) return `media is not generated social content (storage path ${path.split("/").slice(0, 3).join("/")}/…: product gallery, studio photo of a product or other)`;
   return null;
 }
 

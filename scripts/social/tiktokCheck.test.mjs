@@ -6,11 +6,12 @@ import { shapeAdmin } from "./tiktokAdmin.mjs";
 import { figuresIn } from "./tiktokOcr.mjs";
 import { slotLoop } from "./tiktokRun.mjs";
 import { buildQueue, pickNext, retryable } from "./tiktokQueue.mjs";
+import { figuresIn } from "./tiktokOcr.mjs";
 
 const body = (handle, cents, avail = true, extra = {}) => ({ handle, available: avail, variants: [{ price: cents, available: avail }, { price: cents, available: avail }], ...extra });
 const liveOf = (obj) => new Map(Object.entries(obj).map(([h, v]) => [h, v === "gone" ? { state: "gone" } : { state: "ok", body: v }]));
 const prod = (n, price) => ({ pid: `p${n}`, handle: `h${n}`, price: price ?? null });
-const GEN = "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2F";
+const GEN = "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2FP1%2F";
 const cand = (o = {}) => ({ key: "k", media: "PHOTO", kind: "single", caption: "A nice tee", products: [prod(1)], drawn: { state: "none" }, urls: [`${GEN}a.jpg`], ...o });
 
 describe("evaluate: stock", () => {
@@ -122,14 +123,28 @@ describe("evaluate: price drawn into the picture", () => {
       expect(evaluate(c(), live, [[], [], [], []]).ok).toBe(false);
       expect(evaluate(c(), live, [[850], [], [], []]).ok).toBe(false);
     });
-    it("several products: passes only when every figure is a current price (or the total) and every price is read", () => {
+    it("several products: passes only when the drawn prices ARE the current prices (and total), in order", () => {
+      const four = (x) => [x, x, x, x, x, x, x, x];
       const two = c({ products: [prod(1), prod(2)] }), l2 = liveOf({ h1: body("h1", 85000), h2: body("h2", 85000) });
-      expect(evaluate(two, l2, [[850, 850, 1700], [850, 850, 1700], [850, 1700], [850, 850, 1700]]).ok).toBe(true);
-      expect(evaluate(two, l2, [[850, 850, 1650], [850, 850, 1650], [850, 850, 1650], [850, 850, 1650]])).toMatchObject({ ok: false, hold: { kind: "drawn" } }); // total of old prices
+      expect(evaluate(two, l2, four([850, 850, 1700])).ok).toBe(true);
+      expect(evaluate(two, l2, [...four([850, 850, 1700]).slice(0, 6), [], []]).ok).toBe(true); // 6 of 8 passes read, the rest nothing
+      expect(evaluate(two, l2, four([850, 850, 1650]))).toMatchObject({ ok: false, hold: { kind: "drawn" } }); // total of old prices
       const mixed = c({ products: [prod(1), prod(2)] }), lm = liveOf({ h1: body("h1", 85000), h2: body("h2", 90000) });
-      expect(evaluate(mixed, lm, [[850, 900, 1750], [850, 900, 1750], [850, 900, 1750], [850, 900, 1750]]).ok).toBe(true);
-      expect(evaluate(mixed, lm, [[850, 850, 1700], [850, 850, 1700], [850, 850, 1700], [850, 850, 1700]]).ok).toBe(false); // second product drawn at its old price
-      expect(evaluate(mixed, lm, [[850], [850], [850], [850]]).ok).toBe(false); // the second price is not drawn/read: nothing proves it
+      expect(evaluate(mixed, lm, four([850, 900, 1750])).ok).toBe(true);
+      expect(evaluate(mixed, lm, four([850, 850, 1700])).ok).toBe(false); // second product drawn at its old price
+      expect(evaluate(mixed, lm, four([850])).ok).toBe(false);            // the second price is not drawn/read: nothing proves it
+      expect(evaluate(mixed, lm, four([900, 850, 1750]))).toMatchObject({ ok: false, hold: { kind: "drawn" } }); // prices swapped between the two products
+    });
+    it("a stale price equal to another product's price or the total does not pass (review: A=B=R300, B was R600)", () => {
+      const two = c({ products: [prod(1), prod(2)] }), l2 = liveOf({ h1: body("h1", 30000), h2: body("h2", 30000) });
+      expect(evaluate(two, l2, [[300, 600], [300, 600], [300, 600], [300, 600], [300, 600], [300, 600], [300, 600], [300, 600]]).ok).toBe(false);
+    });
+    it("a price with cents is not the whole-rand price; a stray figure outside the rail holds", () => {
+      expect(figuresIn("R299.99 R850 R1,300")).toEqual([299.99, 850, 1300]);
+      expect(evaluate(c(), liveOf({ h1: body("h1", 29900) }), [[299.99], [299.99], [299.99], [299.99], [299.99], [299.99], [299.99], [299.99]]).ok).toBe(false);
+      const ok = Array.from({ length: 8 }, () => [850]);
+      expect(evaluate(c(), live, Object.assign([...ok], { outside: [[], []] })).ok).toBe(true);
+      expect(evaluate(c(), live, Object.assign([...ok], { outside: [[750], []] }))).toMatchObject({ ok: false, hold: { kind: "drawn" } });
     });
 
     it("checkCandidate reads the picture only after the stock check passes, and never without a reader", async () => {
@@ -298,7 +313,7 @@ describe("slotLoop limits", () => {
 // ── what buildQueue records for the check ────────────────────────────────────
 const ok = { instagram: { state: "ok" } };
 const P = (n, price) => ({ pid: `p${n}`, handle: `h${n}`, name: `n${n}`, ...(price != null ? { price } : {}) });
-const img = (u) => ({ type: "image", url: `https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2F${u}.jpg` });
+const img = (u) => ({ type: "image", url: `https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2FP1%2F${u}.jpg` });
 describe("buildQueue: products and drawn prices", () => {
   it("keeps every product of an outfit, not only a single pid", () => {
     const q = buildQueue([{ id: "a", status: "posted", results: ok, format: "feed", kind: "outfit", media: [img("a")], products: [P(1), P(2), P(3)] }]);
@@ -313,8 +328,8 @@ describe("buildQueue: products and drawn prices", () => {
   it("a designed picture (any generated post) is read at check time: drawn/ocr", () => {
     for (const rec of [
       { format: "feed", engine: "nbpro", media: [img("a")] },
-      { format: "feed", engine: "nbpro", media: [img("a")], artwork: { story: { url: "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2Fart.jpg" } } },
-      { format: "feed", kind: "lookbook", total: 300, media: [img("a")], artwork: { story: { url: "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2Fart.jpg" } } }]) {
+      { format: "feed", engine: "nbpro", media: [img("a")], artwork: { story: { url: "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2FP1%2Fart.jpg" } } },
+      { format: "feed", kind: "lookbook", total: 300, media: [img("a")], artwork: { story: { url: "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2FP1%2Fart.jpg" } } }]) {
       const q = buildQueue([{ id: "a", status: "posted", results: ok, products: [P(1, 100)], ...rec }]);
       expect(q[0].drawn.state).toBe("ocr");
     }
@@ -328,7 +343,7 @@ describe("buildQueue: products and drawn prices", () => {
     expect(q[0].drawn.state).toBe("unknown");
   });
   it("a generated reel is read like a picture (one frame): drawn/ocr", () => {
-    const q = buildQueue([{ id: "a", status: "posted", results: ok, format: "reel", media: [{ type: "video", url: "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2Fa.mp4" }], products: [P(1)] }]);
+    const q = buildQueue([{ id: "a", status: "posted", results: ok, format: "reel", media: [{ type: "video", url: "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/aiStudio%2Fsocial%2Fposts%2FP1%2Fa.mp4" }], products: [P(1)] }]);
     expect(q[0].drawn.state).toBe("ocr");
   });
 });

@@ -122,8 +122,12 @@ export function buildQueue(posts, { onRefused = () => {} } = {}) {
     if (!urls.length) continue;
     out.push({ key, media: "PHOTO", urls: urls.slice(0, 35), caption, kind, isAigc, at, ids: members.map((m) => m.id), pid: onePid(members), products: familyProducts(members), drawn: drawnPrice(members, urls.slice(0, 35), "PHOTO") });
   }
-  // THE SOURCE RULE: nothing that is not generated social content is ever a candidate (tiktokSource.mjs).
-  return out.filter((c) => { const why = candidateRefusal(c); if (why) onRefused(c, why); return !why; }).sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : 1));
+  // THE SOURCE RULE: nothing that is not generated social content is ever a candidate (tiktokSource.mjs): neither by where
+  // its files are stored nor by what its record says it is (a "new arrivals" post or an engine:"none"/"reuse" post is a
+  // photograph of the product itself, the app-gallery kind of picture).
+  const byKey = new Map(fams);
+  const productPhoto = (c) => (byKey.get(c.key) || []).some((m) => m?.kind === "new_arrivals" || m?.engine === "none" || m?.engine === "reuse");
+  return out.filter((c) => { const why = candidateRefusal(c) || (productPhoto(c) ? "the post is a product photograph (new arrivals / no design), not generated social content" : null); if (why) onRefused(c, why); return !why; }).sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : 1));
 }
 
 /** May this family still be posted? Anything that reached TikTok, or may have, never goes again. */

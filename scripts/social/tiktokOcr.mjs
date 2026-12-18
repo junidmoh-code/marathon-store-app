@@ -13,7 +13,7 @@ import { CheckUnavailable } from "./tiktokCheck.mjs";
 
 const TESS = process.env.TESSERACT || (existsSync("/opt/homebrew/bin/tesseract") ? "/opt/homebrew/bin/tesseract" : "tesseract");
 const FFMPEG = process.env.FFMPEG || (existsSync("/opt/homebrew/bin/ffmpeg") ? "/opt/homebrew/bin/ffmpeg" : "ffmpeg");
-const FIG = /(?<![A-Za-z0-9_#])R\s?(\d{1,3}(?:[, ]\d{3})+|\d+)(?!\d)/g;
+const FIG = /(?<![A-Za-z0-9_#])R\s?(\d{1,3}(?:[, ]\d{3})+|\d+)(?:[.,](\d{1,2}))?(?!\d)/g;
 
 /** One frame of a generated reel as a PNG (the design layer is on every frame; 1.5 s in, clear of any fade). null when it cannot be decoded. */
 export function frameOf(video) {
@@ -27,7 +27,8 @@ export function frameOf(video) {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-export const figuresIn = (text) => [...String(text).matchAll(FIG)].map((m) => Number(m[1].replace(/[, ]/g, "")));
+/** Figures as numbers: R299.99 is 299.99 (never read as R299: a price with cents is not the whole-rand price). */
+export const figuresIn = (text) => [...String(text).matchAll(FIG)].map((m) => Number(`${m[1].replace(/[, ]/g, "")}${m[2] ? `.${m[2]}` : ""}`));
 
 export async function readDrawnPrices(c, { fetchImpl = fetch } = {}) {
   const url = c.urls?.[0];
@@ -66,6 +67,20 @@ export async function readDrawnPrices(c, { fetchImpl = fetch } = {}) {
         }
         passes.push(figuresIn(out));
       }
+    }
+    // The whole picture/frame too (the price rail is on the left, but a price anywhere else must be a current price as
+    // well): figures found outside the rail are returned as passes.outside and may only be current prices.
+    passes.outside = [];
+    for (const neg of [false, true]) {
+      let png;
+      try { let p = sharp(buf).grayscale().normalise().resize({ width: 2400 }); if (neg) p = p.negate(); png = await p.png().toBuffer(); } catch { return []; }
+      let out;
+      try { out = execFileSync(TESS, ["stdin", "stdout", "--psm", "11", "-c", "tessedit_char_whitelist=R0123456789,. ABCDEFGHIJKLMNOPQRSTUVWXYZ"], { input: png, stdio: ["pipe", "pipe", "pipe"], timeout: 45000 }).toString(); }
+      catch (e) {
+        if (e?.code === "ENOENT" || e?.code === "EACCES") throw new CheckUnavailable(`picture reader missing (${e.code})`);
+        return [];
+      }
+      passes.outside.push(figuresIn(out));
     }
     return passes;
   }

@@ -8,6 +8,8 @@ import { slotLoop } from "./tiktokRun.mjs";
 
 const B = "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/";
 const gen = (n, ext = "jpg") => `${B}aiStudio%2Fsocial%2Fposts%2F${n}%2F0.${ext}?alt=media&token=t`;
+const REUSE_STUDIO = `${B}aiStudio%2Fsocial%2Fweekly%2F2026-12-04-feed-p1793526278482.jpg?alt=media`;   // weekly "reuse": a studio photo of a product
+const NOT_GENERATED_IN_PREFIX = [REUSE_STUDIO, `${B}aiStudio%2Fsocial%2Flookbook%2Fthumbs%2Fp1.png?alt=media`, `${B}aiStudio%2Fsocial%2Fsamples%2Fa.jpg?alt=media`, `${B}aiStudio%2Fsocial%2Fposts%2Fa.jpg?alt=media`, `${B}aiStudio%2Fsocial%2Fweekly%2Fx-rl-y.png?alt=media`];
 const GALLERY = [
   `${B}products%2Fp1778%2Fphoto1.jpg?alt=media&token=t`,            // the app's product gallery in the same bucket
   `${B}new_arrivals%2Fp1793526278482%2Fgenerated.jpg?alt=media`,     // studio photograph of a product (what the fresh supply used)
@@ -26,7 +28,8 @@ describe("source rule: a gallery item can never be posted", () => {
   it("generated library files pass; every gallery-like address is refused", () => {
     expect(sourceRefusal(gen("-Pabc"))).toBeNull();
     expect(sourceRefusal(`${B}aiStudio%2Fsocial%2Fweekly%2F2026-12-04-feed-rl--P18.jpg?alt=media`)).toBeNull();
-    for (const u of GALLERY) expect(sourceRefusal(u), u).toBeTruthy();
+    expect(sourceRefusal(`${B}aiStudio%2Fsocial%2Frelabelled%2Fk-1797.jpg?alt=media`)).toBeNull();
+    for (const u of [...GALLERY, ...NOT_GENERATED_IN_PREFIX]) expect(sourceRefusal(u), u).toBeTruthy();
   });
   it("a candidate with ANY gallery file among its pictures is refused; no media is refused", () => {
     expect(candidateRefusal({ urls: [gen("a"), GALLERY[0]] })).toBeTruthy();

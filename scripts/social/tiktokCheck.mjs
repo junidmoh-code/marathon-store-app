@@ -165,16 +165,31 @@ export function evaluate(c, live, reads) {
   } else if (d.state === "ocr") {
     if (!priced) return hold("price", "sizes are priced differently on the website; the drawn price cannot be matched");
     if (!reads) return { ok: null, needRead: true };
-    // every figure drawn must be a CURRENT price of one of this item's products (or, for several products, their total),
-    // and each product's current price must be read in at least 3 of 4 passes (a price that is not read proves nothing).
-    const wants = [...new Set(facts.map((f) => cents(f.price)))];
-    const okFig = new Set(facts.length > 1 ? [...wants, cents(total)] : wants);
+    // What a picture/reel may show: exactly the current prices of this item's products, in the order they are drawn (the
+    // products' order), plus optionally the total when there are several. Checked pass by pass (the passes alternate
+    // psm 6 = reading order, psm 11 = sparse), so a stale figure that happens to equal another product's price or the
+    // total, a missing price, a price with cents, or two prices swapped can never pass.
+    const prices = facts.map((f) => cents(f.price));
+    const several = facts.length > 1;
+    const key = (a) => [...a].sort((x, y) => x - y).join(",");
+    const wantKey = key(prices), wantTotalKey = several ? key([...prices, cents(total)]) : null;
+    const inOrder = (fig) => { const v = several && fig.length === prices.length + 1 && fig[fig.length - 1] === cents(total) ? fig.slice(0, -1) : fig; return v.length === prices.length && v.every((x, i) => x === prices[i]); };
+    const distinct = new Set(prices).size > 1;
     const figs = reads.map((pass) => priceInts(pass).map(cents));
-    const flat = figs.flat();
-    const other = flat.filter((x) => !okFig.has(x));
-    const live = wants.map((x) => money(x / 100)).join(" / ");
-    if (other.length) return hold("drawn", `picture reads ${[...new Set(flat)].map((x) => money(x / 100)).join(" / ")}, the website says ${live}${facts.length > 1 ? ` (total ${money(total)})` : ""}`);
-    if (figs.length < 4 || wants.some((w) => figs.filter((p) => p.includes(w)).length < Math.ceil(figs.length * 0.75))) return hold("drawn", `the price drawn in the picture could not be read with certainty (website says ${live})`);
+    const live = [...new Set(prices)].map((x) => money(x / 100)).join(" / ");
+    const shown = (a) => [...new Set(a.flat())].map((x) => money(x / 100)).join(" / ");
+    const outside = (reads.outside || []).map((pass) => priceInts(pass).map(cents));
+    const okFig = new Set(several ? [...prices, cents(total)] : prices);
+    const bad = [...figs.flat(), ...outside.flat()].filter((x) => !okFig.has(x));
+    if (bad.length) return hold("drawn", `picture reads ${shown([...figs, ...outside])}, the website says ${live}${several ? ` (total ${money(total)})` : ""}`);
+    const reading = figs.filter((p) => p.length);
+    const matches = (p) => (several ? key(p) === wantKey || key(p) === wantTotalKey : p.every((x) => x === prices[0]));
+    if (reading.some((p) => !matches(p))) return hold("drawn", `picture reads ${shown(reading.filter((p) => !matches(p)))} but the website says ${live}${several ? ` (total ${money(total)})` : ""}: the drawn prices do not match the products' current prices`);
+    if (figs.length < 4 || reading.length < Math.ceil(figs.length * 0.75)) return hold("drawn", `the price drawn in the picture could not be read with certainty (website says ${live})`);
+    if (several && distinct) { // the same prices in a different order (A and B swapped) look alike to a set: the reading order must match
+      const ordered = figs.filter((p, i) => i % 2 === 0 && p.length); // psm 6 passes
+      if (ordered.length < 3 || ordered.some((p) => !inOrder(p))) return hold("drawn", `the drawn prices could not be matched to the products in order (website says ${prices.map((x) => money(x / 100)).join(", ")})`);
+    }
   }
 
   // 2. prices in the caption
