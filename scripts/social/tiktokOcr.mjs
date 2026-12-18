@@ -1,7 +1,8 @@
 // ── READ THE PRICE DRAWN INTO A TIKTOK PICTURE (S102) ────────────────────────
 // compositeSocialDesign draws the product name and price on the left rail of the picture. The post record does not keep
 // what it drew, so the check reads it back with tesseract (the same free local tool relabel-priced.mjs reads prices
-// with): left 62% of the picture, grayscale, at 1600 and 2400 px wide, light-on-dark and dark-on-light, two page modes = 8 passes.
+// with): left 62% of the picture, grayscale, at 1600 and 2400 px wide, light-on-dark and dark-on-light, two page modes = 8 passes
+// (even index = psm 6, reading order; odd = psm 11), then the WHOLE picture twice (passes.outside; S106). A reel is read from one frame.
 // Returns [[rand figures per pass], ...] ([] when the picture cannot be decoded: the item holds). The caller
 // (tiktokCheck.evaluate) passes a picture only when EVERY figure in EVERY pass is the current price and at least 6 of 8 passes read it, so a misread can hold an item but not pass a wrong one.
 import { execFileSync } from "node:child_process";
@@ -13,7 +14,7 @@ import { CheckUnavailable } from "./tiktokCheck.mjs";
 
 const TESS = process.env.TESSERACT || (existsSync("/opt/homebrew/bin/tesseract") ? "/opt/homebrew/bin/tesseract" : "tesseract");
 const FFMPEG = process.env.FFMPEG || (existsSync("/opt/homebrew/bin/ffmpeg") ? "/opt/homebrew/bin/ffmpeg" : "ffmpeg");
-const FIG = /(?<![A-Za-z0-9_#])R\s?(\d{1,3}(?:[, ]\d{3})+|\d+)(?:[.,](\d{1,2}))?(?!\d)/g;
+const FIG = /(?<![A-Za-z0-9_#])R\s?(\d{1,3}(?:[, ]\d{3})+|\d+)(?:[.,](\d{1,2}))?(?!\d|[.,]\d)/g;
 
 /** One frame of a generated reel as a PNG (the design layer is on every frame; 1.5 s in, clear of any fade). null when it cannot be decoded. */
 export function frameOf(video) {

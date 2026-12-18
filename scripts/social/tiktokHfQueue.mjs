@@ -10,8 +10,8 @@
 //
 // SOURCE: the same family queue the Signal Studio poster uses
 // (tiktokQueue.buildQueue): everything that really went out on Instagram or
-// Facebook, one entry per family, photo posts first, oldest first (Junid,
-// 28 Nov 2026). A post_id IS the family key, so the poster and this queue
+// Facebook, one entry per family, videos first, oldest first (Junid,
+// 18 Dec 2026). A post_id IS the family key, so the poster and this queue
 // agree on what "the same post" means.
 //
 // NEVER A REPEAT: a family is left out when
