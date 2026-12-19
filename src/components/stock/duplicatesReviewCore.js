@@ -9,23 +9,44 @@ import { totalQty } from "./hubCleanupCore";
 
 export const PAGE_SIZE = 10;
 
-/** Groups object → array of { id, ...group }, with every group that can no longer
- *  be merged dropped (a pid missing from the catalogue, merged away, deactivated).
- *  Strongest first. Needs no extra read: `products` is the App catalogue. */
-export function visibleGroups(groups, products) {
+/** The two pids a pair id joins. Pids may contain "__", so ends come from the group's own pids. */
+export function pairEnds(pairId, pids) {
+  const id = String(pairId);
+  for (const p of pids || []) {
+    if (!id.startsWith(`${p}__`)) continue;
+    const rest = id.slice(p.length + 2);
+    if ((pids || []).includes(rest)) return [p, rest];
+  }
+  const i = id.indexOf("__");
+  return i < 0 ? [id, ""] : [id.slice(0, i), id.slice(i + 2)];
+}
+
+/** Groups object → array of { id, ...group }. Products that can no longer be merged
+ *  (missing from the catalogue, merged away, deactivated, or in `extraGone`) are
+ *  REMOVED from their group, with their pairs; a group stays while ≥2 products and
+ *  at least one pair among them remain. Strongest first. No extra read: `products`
+ *  is the App catalogue. */
+export function visibleGroups(groups, products, extraGone) {
   const byId = new Map();
   for (const p of products || []) if (p && p.id) byId.set(p.id, p);
   const out = [];
   for (const [id, g] of Object.entries(groups || {})) {
     if (!g || typeof g !== "object") continue;
-    const pids = Array.isArray(g.pids) ? g.pids : Object.values(g.pids || {});
-    if (pids.length < 2) continue;
-    const ok = pids.every((pid) => {
+    const all = Array.isArray(g.pids) ? g.pids : Object.values(g.pids || {});
+    const pids = all.filter((pid) => {
       const p = byId.get(pid);
-      return p && !isMergedAway(p) && !isDeactivated(p);
+      return p && !isMergedAway(p) && !isDeactivated(p) && !(extraGone && extraGone.has(pid));
     });
-    if (!ok) continue;
-    out.push({ ...g, id, pids });
+    if (pids.length < 2) continue;
+    const pairs = {};
+    for (const [pairId, m] of Object.entries(g.pairs || {})) {
+      const [a, b] = pairEnds(pairId, all);
+      if (pids.includes(a) && pids.includes(b)) pairs[pairId] = m;
+    }
+    if (Object.keys(pairs).length === 0) continue;
+    const prods = {};
+    for (const pid of pids) if (g.products?.[pid]) prods[pid] = g.products[pid];
+    out.push({ ...g, id, pids, pairs, products: prods });
   }
   out.sort((a, b) => (Number(b.strength) || 0) - (Number(a.strength) || 0) || (a.id < b.id ? -1 : 1));
   return out;

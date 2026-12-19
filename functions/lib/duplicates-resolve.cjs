@@ -123,7 +123,13 @@ const sameKeys = (a, b) => {
  */
 function groupTxBody(cur, action, pid, origPairs) {
   if (!cur || typeof cur !== "object") return null;
-  if (action === "dismissed" || action === "merged") return sameKeys(cur.pairs, origPairs) ? null : cur;
+  if (action === "merged") return sameKeys(cur.pairs, origPairs) ? null : cur;
+  if (action === "dismissed") {
+    // Every pair still there was part of the decision (a subset, e.g. after a
+    // concurrent exclude) → remove. Any pair the person never saw → leave it.
+    const orig = origPairs || {};
+    return Object.keys(cur.pairs || {}).every((k) => Object.prototype.hasOwnProperty.call(orig, k)) ? null : cur;
+  }
   if (action === "exclude") {
     const pids = asPids(cur);
     if (!pids.includes(pid)) return cur;

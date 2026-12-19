@@ -127,3 +127,13 @@ test("groupTxBody exclude recomputes from the current group", () => {
   const two = { pids: ["a", "b"], pairs: { a__b: {} }, products: {} };
   assert.strictEqual(groupTxBody(two, "exclude", "a", two.pairs), null);
 });
+
+test("groupTxBody dismissed: removes on a subset of the decided pairs, keeps on an unseen pair", () => {
+  const orig = group().pairs;
+  const subset = group(); delete subset.pairs.a__b;          // a concurrent exclude took a pair out
+  assert.strictEqual(groupTxBody(subset, "dismissed", null, orig), null);
+  const unseen = group(); unseen.pairs.c__d = { confidence: 0.4, reason: "new" };
+  assert.strictEqual(groupTxBody(unseen, "dismissed", null, orig), unseen);
+  // merged stays strict
+  assert.strictEqual(groupTxBody(subset, "merged", null, orig), subset);
+});

@@ -30,3 +30,13 @@ export async function resolveGroup({ groupId, action, pid }) {
   const res = await resolveFn(pid ? { groupId, action, pid } : { groupId, action });
   return res.data;
 }
+
+/** Which of these products now carry mergedInto — narrow field reads, one per pid.
+ *  A failed read counts as "not merged" (the group simply stays on the list). */
+export async function loadMergedFlags(pids) {
+  const out = new Set();
+  await Promise.all((pids || []).map(async (pid) => {
+    try { if (await one(`products/${pid}/mergedInto`)) out.add(pid); } catch { /* keep */ }
+  }));
+  return out;
+}

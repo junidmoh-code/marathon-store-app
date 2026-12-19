@@ -47,7 +47,12 @@ async function runResolve(db, data, actor, at) {
   const additive = {};
   for (const [k, v] of Object.entries(plan.updates)) if (k.startsWith(`${DISMISSED}/`)) additive[k] = v;
   if (Object.keys(additive).length) await db.ref().update(additive);
-  await db.ref(`${READY}/${groupId}`).transaction((cur) => groupTxBody(cur, action, pid, group.pairs));
+  const tx = await db.ref(`${READY}/${groupId}`).transaction((cur) => groupTxBody(cur, action, pid, group.pairs));
+  // dismissed / merged must have removed the group; if a value is still there the
+  // group changed under the person — say so, the card reloads and shows it again.
+  if ((action === "dismissed" || action === "merged") && tx && tx.snapshot && tx.snapshot.val() != null) {
+    return { ok: false, reason: "changed" };
+  }
   return { ok: true };
 }
 

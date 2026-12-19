@@ -12,23 +12,28 @@ const READY = {
   },
 };
 let FAIL_PB = false;
+const REG_A = { hub1: {}, central: {} };
+const REG_B = { hub1: {}, central: {}, trophy: {} };
+let REG = REG_A;
+let HOLD_FULL = null;   // promise the 3-location read waits on
 vi.mock("./duplicatesReviewStore", () => ({
   loadReady: vi.fn(async () => READY),
   loadStats: vi.fn(async () => ({ scanned: { footwear: 5, rest: 1 }, waiting: 2 })),
-  loadStockForPid: vi.fn(async (pid) => {
+  loadStockForPid: vi.fn(async (pid, locs) => {
     if (pid === "pb" && FAIL_PB) throw new Error("denied");
+    if (HOLD_FULL && locs.length === 3) await HOLD_FULL;
     return pid === "pb" ? { hub1: { "8": { qty: 3 } } } : {};
   }),
   clearStockCache: vi.fn(), resolveGroup: vi.fn(async () => ({ ok: true })),
 }));
-vi.mock("./useStock", () => ({ useLocations: () => ({}) }));
+vi.mock("./useStock", () => ({ useLocations: () => REG }));
 vi.mock("./MergeProducts.jsx", () => ({ default: () => <div>MERGE-OVERLAY</div> }));
 
 const DuplicatesReview = (await import("./DuplicatesReview")).default;
 const PRODUCTS = [{ id: "pa", name: "AF1 White", styleCode: "CW2288111" }, { id: "pb", name: "Air Force 1 '07" }];
 const textIn = (n) => (typeof n === "string" ? n : (n?.children || []).map(textIn).join(""));
 
-beforeEach(() => { vi.clearAllMocks(); FAIL_PB = false; });
+beforeEach(() => { vi.clearAllMocks(); FAIL_PB = false; REG = REG_A; HOLD_FULL = null; });
 
 describe("DuplicatesReview", () => {
   it("shows two columns, MERGE and NOT THE SAME, keeper = the one with a code", async () => {
@@ -63,5 +68,22 @@ describe("DuplicatesReview", () => {
     expect(textIn(tree.root)).not.toContain("Could not read stock");
     const merge2 = tree.root.findAll((n) => n.type === "button").find((b) => textIn(b) === "MERGE");
     expect(merge2.props.disabled).toBeFalsy();
+  });
+
+  it("re-reads for the full location list when the registry grows; MERGE waits for it", async () => {
+    const store = await import("./duplicatesReviewStore");
+    let release; HOLD_FULL = new Promise((r) => { release = r; });
+    let tree;
+    await act(async () => { tree = create(<DuplicatesReview products={PRODUCTS} />); });
+    await act(async () => {});
+    const mergeBtn = () => tree.root.findAll((n) => n.type === "button").find((b) => textIn(b) === "MERGE");
+    expect(mergeBtn().props.disabled).toBeFalsy();
+    REG = REG_B;
+    await act(async () => { tree.update(<DuplicatesReview products={PRODUCTS} />); });
+    expect(store.loadStockForPid.mock.calls.some(([, l]) => l.length === 3)).toBe(true);
+    expect(mergeBtn().props.disabled).toBe(true);
+    await act(async () => { release(); });
+    await act(async () => {});
+    expect(mergeBtn().props.disabled).toBeFalsy();
   });
 });

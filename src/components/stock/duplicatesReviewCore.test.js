@@ -18,6 +18,25 @@ describe("visibleGroups", () => {
   });
 });
 
+describe("visibleGroups prunes instead of dropping", () => {
+  const products = [{ id: "a" }, { id: "b" }, { id: "c", mergedInto: "a" }, { id: "d", deactivated: true }];
+  const g3 = (pids, pairs) => ({ pids, strength: 0.5, pairs, products: Object.fromEntries(pids.map((p) => [p, { name: p }])) });
+  it("removes the merged pid and its pairs; keeps a group with ≥2 pids and a pair", () => {
+    const out = visibleGroups({ g: g3(["a", "b", "c"], { a__b: { confidence: 1 }, a__c: { confidence: 1 }, b__c: { confidence: 1 } }) }, products);
+    expect(out).toHaveLength(1);
+    expect(out[0].pids).toEqual(["a", "b"]);
+    expect(Object.keys(out[0].pairs)).toEqual(["a__b"]);
+    expect(Object.keys(out[0].products)).toEqual(["a", "b"]);
+  });
+  it("drops the group when <2 pids remain or no pair is left among them", () => {
+    expect(visibleGroups({ g: g3(["a", "c"], { a__c: {} }) }, products)).toHaveLength(0);
+    expect(visibleGroups({ g: g3(["a", "b", "d"], { a__d: {}, b__d: {} }) }, products)).toHaveLength(0);
+  });
+  it("extraGone hides a pid the catalogue has not caught up on", () => {
+    expect(visibleGroups({ g: g3(["a", "b"], { a__b: {} }) }, products, new Set(["b"]))).toHaveLength(0);
+  });
+});
+
 describe("defaultKeeper", () => {
   const group = { pids: ["p_1700000000001", "p_1600000000001"] };
   it("a style code wins first", () => {
