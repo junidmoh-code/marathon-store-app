@@ -18,9 +18,10 @@
 // resolvedAt and every fulfilled / cancelled / closed one has it (1,699 / 66,812
 // rows, no exceptions), and the open query returns 0.49 MB.
 //
-// The whole-node subscription stays as the safety net: if either query errors
-// (an index dropped from the console rules, a permission change) the caller falls
-// back to it, exactly as before this change.
+// The whole-node subscription stays as the safety net: if either query is
+// CANCELLED (a permission change) the caller falls back to it, exactly as before
+// this change. A dropped index does not cancel a listener — the SDK warns and
+// downloads the node to filter on the device, i.e. the old cost, not a failure.
 
 const SA_OFFSET_MS = 2 * 60 * 60 * 1000; // SA is UTC+2 year-round, no DST (same constant as serverTime.js)
 const DAY_MS = 24 * 60 * 60 * 1000;

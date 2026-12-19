@@ -74,7 +74,7 @@ export function usePathState(path, enabled = true, narrowLive = null) {
   const authReady = useAuthReady();
   const mirrored = useMirroredPath(path, enabled && authReady);
   const live = mirrored.verdict === "fallback";
-  const narrowLiveKey = narrowLive ? Object.values(narrowLive).map((x) => x.key).join("|") : "";
+  const narrowLiveKey = narrowLive ? Object.values(narrowLive).map((x) => x.key || "").join("|") : "";
   // Tagged with the path it answers for, so a render for a new path is never
   // handed the old path's snapshot before the effect below has reset it.
   const [state, setState] = useState({ path, answer: UNSETTLED });
@@ -114,18 +114,19 @@ export function usePathState(path, enabled = true, narrowLive = null) {
         subs.forEach((u) => u());
         unsub = openWhole();
       };
-      const names = Object.keys(narrowLive);
+      const names = Object.keys(narrowLive).filter((n) => n !== "merge");
       for (const name of names) {
+        if (fellBack) break;   // a synchronous error already switched to the whole node: open nothing more
         const { key, make } = narrowLive[name];
         subs.push(subscribeLiveQuery(key, make, (snap) => {
           if (fellBack) return;
           got[name] = snap.val() || {};
           if (names.every((n) => n in got)) {
-            setState({ path, answer: { value: mergeRefillAnswers(got.open, got.recent), settled: true, error: false } });
+            setState({ path, answer: { value: narrowLive.merge(got), settled: true, error: false } });
           }
         }, fallBack));
       }
-      return () => { if (fellBack) unsub(); else subs.forEach((u) => u()); };
+      return () => { subs.forEach((u) => u()); if (fellBack) unsub(); };   // both idempotent
     }
     unsub = openWhole();
     return () => unsub();
@@ -308,7 +309,8 @@ export function useTransfers(status) {
 // OFF under the test runner, as the listener hold is (utils/sharedLiveRead.js
 // holdsInMode): the chokepoint tests use this hook as their sample whole-node
 // read. The narrow read has its own tests, which switch it on.
-let narrowRefill = !(typeof import.meta !== "undefined" && import.meta.env && import.meta.env.MODE === "test");
+export const narrowRefillInMode = (mode) => mode !== "test";
+let narrowRefill = narrowRefillInMode(import.meta.env && import.meta.env.MODE);
 export function _setNarrowRefillForTests(on) { narrowRefill = !!on; }
 function refillNarrowLive() {
   if (!narrowRefill) return null;
@@ -317,6 +319,7 @@ function refillNarrowLive() {
   return {
     open: { key: k.open, make: q(equalTo(null)) },
     recent: { key: k.recent, make: q(startAt(k.from)) },
+    merge: (got) => mergeRefillAnswers(got.open, got.recent),
   };
 }
 

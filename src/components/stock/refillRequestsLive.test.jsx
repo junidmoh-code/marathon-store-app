@@ -22,7 +22,7 @@ vi.mock("firebase/database", () => ({
 vi.mock("firebase/auth", () => ({ onAuthStateChanged: (_a, cb) => { cb({ uid: "u1" }); return () => {}; } }));
 vi.mock("../../firebase", () => ({ database: {}, auth: { currentUser: { uid: "u1" } } }));
 
-const { useRefillRequests, _setNarrowRefillForTests } = await import("./useStock.js");
+const { useRefillRequests, _setNarrowRefillForTests, narrowRefillInMode } = await import("./useStock.js");
 const { _resetSharedLiveReadsForTests } = await import("../../utils/sharedLiveRead.js");
 
 let seen;
@@ -56,10 +56,15 @@ describe("recentWindowStartIso", () => {
 });
 
 describe("the narrow read is a production-only mode, like the listener hold", () => {
-  it("is off under the test runner by default and switchable", async () => {
+  it("is on in every mode but the test runner", () => {
+    expect(narrowRefillInMode("production")).toBe(true);
+    expect(narrowRefillInMode("development")).toBe(true);
+    expect(narrowRefillInMode("test")).toBe(false);
+  });
+  it("switched off, the hook reads the whole node (what the chokepoint tests expect)", () => {
     _setNarrowRefillForTests(false);
     mount("open");
-    expect(subs["refill_requests"]).toBeTruthy();   // the whole node, as the chokepoint tests expect
+    expect(subs["refill_requests"]).toBeTruthy();
     expect(openKey()).toBeUndefined();
   });
 });
@@ -98,6 +103,30 @@ describe("useRefillRequests on a device the mirror is not serving", () => {
     expect(subs["refill_requests"]).toBeTruthy();   // the old whole-node read is open
     act(() => { subs["refill_requests"].cb(snap({ w1: { status: "open" }, w2: { status: "fulfilled" } })); });
     expect(seen.map((r) => r.id).sort()).toEqual(["w1", "w2"]);
+    warn.mockRestore();
+  });
+  it("an error on the RECENT query falls back too", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mount();
+    act(() => { subs[recentKey()].errCb(new Error("permission_denied")); });
+    expect(subs["refill_requests"]).toBeTruthy();
+    warn.mockRestore();
+  });
+  it("unmount releases both narrow queries", () => {
+    const t = mount();
+    expect(openKey() && recentKey()).toBeTruthy();
+    act(() => { t.unmount(); });
+    expect(openKey()).toBeUndefined();
+    expect(recentKey()).toBeUndefined();
+  });
+  it("unmount after a fallback releases the whole-node listener too", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const t = mount();
+    act(() => { subs[openKey()].errCb(new Error("permission_denied")); });
+    expect(subs["refill_requests"]).toBeTruthy();
+    act(() => { t.unmount(); });
+    expect(subs["refill_requests"]).toBeUndefined();
+    expect(recentKey()).toBeUndefined();
     warn.mockRestore();
   });
 });
