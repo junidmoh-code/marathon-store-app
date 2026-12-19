@@ -352,6 +352,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
   const [sessionNowMs, setSessionNowMs] = useState(() => serverNowMs());
   useEffect(() => {
     if (!session?.active) return undefined;
+    setSessionNowMs(serverNowMs());
     const id = setInterval(() => setSessionNowMs(serverNowMs()), 60_000);
     return () => clearInterval(id);
   }, [session?.active]);
@@ -899,8 +900,8 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
                   <div style={{ color: sessionTime.overdue ? AMBER : GRAY, fontSize: 11, marginTop: 2, fontWeight: 700 }}>
                     {`Open for ${fmtDuration(sessionTime.openForMs)} · `}
                     {sessionTime.overdue
-                      ? "closes itself at the next scan (no receiving for 2 h, or past 19:00)"
-                      : `closes itself at ${fmtTs(new Date(sessionTime.closesAtMs).toISOString())} unless receiving carries on`}
+                      ? "closes itself at the next scan unless receiving has just resumed"
+                      : `closes itself at ${fmtTs(new Date(sessionTime.closesAtMs).toISOString())} if no more is received (earliest)`}
                   </div>
                 )}
               </div>

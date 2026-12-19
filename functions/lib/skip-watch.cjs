@@ -13,9 +13,13 @@ async function noteSkip(db, runId, reason) {
     snap.forEach((c) => { rows.push([c.key, c.val() || {}]); });
     const prior = rows.filter(([k]) => k < runId).pop();
     if (!prior || !prior[1].skipped) return false;
-    const streakStart = prior[0];
     const cur = (await db.ref("refill_engine/skipAlert").once("value")).val();
-    if (cur && cur.streakStart === streakStart) return false; // already raised for this streak
+    // One alert per streak: if the alert already names the previous run, the streak is continuing.
+    if (cur && (cur.runId === prior[0] || cur.streakStart === prior[0])) {
+      await db.ref("refill_engine/skipAlert/lastRunId").set(runId).catch(() => {});
+      return false;
+    }
+    const streakStart = prior[0];
     const rec = { streakStart, runId, reason, previousReason: String(prior[1].skipped).slice(0, 200), at: new Date().toISOString() };
     await db.ref("refill_engine/skipAlert").set(rec);
     console.error(`REFILL_SCAN_SKIPPED_TWICE: runs ${streakStart} and ${runId} both skipped — ${reason}`);

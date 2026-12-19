@@ -105,10 +105,10 @@ test("skip watch: two skipped runs in a row raise ONE alert per streak; a first 
     await db.ref("refill_engine/runs/2026-12-19T06-00").set({ skipped: "paused — x" });
     assert.equal(await skipWatch.noteSkip(db, "2026-12-19T06-00", "receiving session open"), true);
     await db.ref("refill_engine/runs/2026-12-19T07-00").set({ skipped: "paused — x" });
-    assert.equal(await skipWatch.noteSkip(db, "2026-12-19T07-00", "receiving session open"), true, "third in a row: streak start moved, still one record");
+    assert.equal(await skipWatch.noteSkip(db, "2026-12-19T07-00", "receiving session open"), false, "third in a row: same streak, no second alert");
   } finally { console.error = orig; }
   const a = await read(db, "refill_engine/skipAlert");
-  assert.equal(a.runId, "2026-12-19T07-00");
+  assert.equal(a.runId, "2026-12-19T06-00"); assert.equal(a.lastRunId, "2026-12-19T07-00");
   assert.ok(spy.some((m) => /REFILL_SCAN_SKIPPED_TWICE/.test(m)));
 });
 
@@ -116,4 +116,42 @@ test("skip watch: a real run in between breaks the streak", async () => {
   const db = makeFakeDb({ refill_engine: { runs: { "2026-12-19T05-00": { skipped: "x" }, "2026-12-19T06-00": { counts: {}, finishedAt: "t" } } } });
   await db.ref("refill_engine/runs/2026-12-19T07-00").set({ skipped: "x" });
   assert.equal(await skipWatch.noteSkip(db, "2026-12-19T07-00", "x"), false);
+});
+
+test("a failed activity read keeps a session in use paused (never closes it on a guess)", async () => {
+  const now = SA("2026-12-19T10:00:00Z");
+  const db = makeFakeDb({ receiving_session: { active: true, openedAt: iso(now - 5 * H) } });
+  const real = db.ref.bind(db);
+  db.ref = (p) => p === "stock_movements" ? { orderByChild: () => ({ startAt: () => ({ once: async () => { throw new Error("boom"); } }) }) } : real(p);
+  const warn = console.warn; console.warn = () => {};
+  try {
+    const r = await rs.resolveReceivingSession(db, now);
+    assert.equal(r.paused, true); assert.equal(r.closed, false);
+    // ...but not forever: past 12 h it closes
+    const old = makeFakeDb({ receiving_session: { active: true, openedAt: iso(now - 13 * H) } });
+    const o = old.ref.bind(old); old.ref = (p) => p === "stock_movements" ? { orderByChild: () => ({ startAt: () => ({ once: async () => { throw new Error("boom"); } }) }) } : o(p);
+    assert.equal((await rs.resolveReceivingSession(old, now)).closed, true);
+  } finally { console.warn = warn; }
+});
+
+test("only receiving INTO central counts (a delivery received at a hub does not keep Central's session open)", async () => {
+  const now = SA("2026-12-19T10:00:00Z");
+  const db = makeFakeDb({ receiving_session: { active: true, openedAt: iso(now - 5 * H) }, stock_movements: { a: mv(now - 0.2 * H, { to: "hub2" }) } });
+  assert.equal((await rs.resolveReceivingSession(db, now)).closed, true);
+});
+
+test("the 19:00 scan starting a few seconds early still closes the session", async () => {
+  const now = SA("2026-12-19T18:59:30Z");
+  const db = makeFakeDb({ receiving_session: { active: true, openedAt: iso(now - 4 * H) }, stock_movements: { a: mv(now - 0.3 * H) } });
+  assert.equal((await rs.resolveReceivingSession(db, now)).closed, true);
+});
+
+test("a re-open between the check and the card stamp keeps its own clock (no stale stamp)", async () => {
+  const now = SA("2026-12-19T10:00:00Z");
+  const db = makeFakeDb({ receiving_session: { active: true, openedAt: iso(now - 1 * H) } });
+  const real = db.ref.bind(db); let n = 0;
+  db.ref = (p) => { const r = real(p); if (p === "receiving_session") { const t = r.transaction.bind(r); r.transaction = async (fn) => { if (!n++) await real("receiving_session").set({ active: true, openedAt: iso(now) }); return t(fn); }; } return r; };
+  await rs.resolveReceivingSession(db, now);
+  const s = await read(db, "receiving_session");
+  assert.equal(s.openedAt, iso(now)); assert.equal(s.autoCloseAt, undefined, "the old clock was not written onto the new session");
 });
