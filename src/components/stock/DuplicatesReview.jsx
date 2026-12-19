@@ -154,6 +154,9 @@ export default function DuplicatesReview({ products = [] }) {
 
   // Lazy narrow stock reads for the groups on screen only.
   useEffect(() => {
+    // [S127 review] wait for the locations registry: reading with no locations
+    // would cache "no stock anywhere" for these products.
+    if (!locs.length) return;
     for (const g of shown) for (const pid of g.pids) {
       if (requested.current.has(pid)) continue;
       requested.current.add(pid);
@@ -192,11 +195,12 @@ export default function DuplicatesReview({ products = [] }) {
 
   const startMerge = (g) => {
     const keeper = keeperOf(g);
-    setMerge({ groupId: g.id, keeper, queue: g.pids.filter((p) => p !== keeper) });
+    // The group is kept in the merge state: once the first loser carries
+    // mergedInto, the catalogue drops the group from `groups`.
+    setMerge({ groupId: g.id, group: g, keeper, queue: g.pids.filter((p) => p !== keeper) });
   };
-  const mergeGroup = merge && groups.find((g) => g.id === merge.groupId);
   const afterMerged = async () => {
-    const m = merge; const g = mergeGroup;
+    const m = merge; const g = m.group;
     clearStockCache(m.queue[0]); clearStockCache(m.keeper);
     const rest = m.queue.slice(1);
     if (rest.length) { setMerge({ ...m, queue: rest }); return; }

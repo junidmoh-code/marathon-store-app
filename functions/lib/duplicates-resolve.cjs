@@ -74,7 +74,10 @@ function planResolve(group, action, pid, actor, opts) {
       updates[`${groupPath}/pairs/${pairId}`] = null;
     }
     const left = pids.filter((p) => p !== pid);
-    if (left.length < 2) {
+    // A group left with no confirmed pair between the remaining products (A~B,
+    // A~C, exclude A) is no longer a duplicate suggestion: it goes too.
+    const pairsLeft = Object.keys(pairs).filter((pairId) => { const [a, b] = pairParts(pairId); return a !== pid && b !== pid; });
+    if (left.length < 2 || pairsLeft.length === 0) {
       updates[groupPath] = null;
       // the whole group goes; drop the child writes that would resurrect it
       for (const k of Object.keys(updates)) if (k.startsWith(`${groupPath}/`)) delete updates[k];

@@ -89,3 +89,13 @@ test("validateInput", () => {
   assert.strictEqual(validateInput({ groupId: "g", action: "nuke" }).ok, false);
   assert.strictEqual(validateInput(null).ok, false);
 });
+
+// [S127 review] A~B, A~C: excluding A leaves B and C with no confirmed pair → the group goes.
+test("exclude: group left with no pair between the rest is removed", () => {
+  const star = { ...group(), pairs: { a__b: { confidence: 0.9, reason: "x" }, a__c: { confidence: 0.8, reason: "y" } } };
+  const r = planResolve(star, "exclude", "a", ACTOR, { groupId: "g1", at: AT });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.updates["config/duplicates/ready/groups/g1"], null);
+  assert.ok(r.updates["config/duplicates/dismissed/a__b"] && r.updates["config/duplicates/dismissed/a__c"]);
+  assert.ok(!Object.keys(r.updates).some((k) => k.startsWith("config/duplicates/ready/groups/g1/")));
+});
