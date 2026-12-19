@@ -5,11 +5,13 @@
 // and does NOT auto-retry on permission errors.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ref, onValue, query, orderByKey, limitToLast } from "firebase/database";
+import { ref, onValue, query, orderByKey, orderByChild, equalTo, startAt, limitToLast } from "firebase/database";
 import { onAuthStateChanged } from "firebase/auth";
 import { database, auth } from "../../firebase";
 import { useMirroredPath } from "../../offline/useMirroredPath";
-import { subscribeLivePath } from "../../utils/sharedLiveRead";
+import { subscribeLivePath, subscribeLiveQuery } from "../../utils/sharedLiveRead";
+import { REFILL_REQUESTS_PATH, refillLiveKeys, mergeRefillAnswers } from "./refillRequestsLive";
+import { serverNowMs } from "../../utils/serverTime";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { STOCK_HOLD_ROOT } from "../../config/stockHold";
 import { DISPLAY_SLOTS_ROOT } from "./displaySlots";
@@ -68,10 +70,11 @@ function usePath(path, enabled = true) {
 //             unreadable node means "this input is unknown", not "stop".
 const UNSETTLED = Object.freeze({ value: null, settled: false, error: false });
 
-export function usePathState(path, enabled = true) {
+export function usePathState(path, enabled = true, narrowLive = null) {
   const authReady = useAuthReady();
   const mirrored = useMirroredPath(path, enabled && authReady);
   const live = mirrored.verdict === "fallback";
+  const narrowLiveKey = narrowLive ? Object.values(narrowLive).map((x) => x.key || "").join("|") : "";
   // Tagged with the path it answers for, so a render for a new path is never
   // handed the old path's snapshot before the effect below has reset it.
   const [state, setState] = useState({ path, answer: UNSETTLED });
@@ -87,7 +90,7 @@ export function usePathState(path, enabled = true) {
     // ONE listener per path for the whole app, kept across a screen switch
     // (utils/sharedLiveRead.js): leaving a screen and opening the next one
     // that reads this node no longer downloads the node again.
-    const unsub = subscribeLivePath(
+    const openWhole = () => subscribeLivePath(
       path,
       (snap) => setState({ path, answer: { value: snap.val(), settled: true, error: false } }),
       (err) => {
@@ -95,8 +98,41 @@ export function usePathState(path, enabled = true) {
         setState({ path, answer: { value: null, settled: true, error: true } });
       },
     );
+    // A caller that can say what it shows (S125: the Refill queue) is handed
+    // the narrow queries instead of the whole node. If any of them fails, the
+    // whole-node subscription below takes over — exactly the read this
+    // replaced, so a dropped index can never blank the screen.
+    let unsub;
+    if (narrowLive) {
+      const subs = [];
+      const got = {};
+      let fellBack = false;
+      const fallBack = (err) => {
+        if (fellBack) return;
+        fellBack = true;
+        console.warn(`Narrow read failed on /${path}; reading the whole node:`, err);
+        subs.forEach((u) => u());
+        unsub = openWhole();
+      };
+      const names = Object.keys(narrowLive).filter((n) => n !== "merge");
+      for (const name of names) {
+        if (fellBack) break;   // a synchronous error already switched to the whole node: open nothing more
+        const { key, make } = narrowLive[name];
+        subs.push(subscribeLiveQuery(key, make, (snap) => {
+          if (fellBack) return;
+          got[name] = snap.val() || {};
+          if (names.every((n) => n in got)) {
+            setState({ path, answer: { value: narrowLive.merge(got), settled: true, error: false } });
+          }
+        }, fallBack));
+      }
+      return () => { subs.forEach((u) => u()); if (fellBack) unsub(); };   // both idempotent
+    }
+    unsub = openWhole();
     return () => unsub();
-  }, [authReady, enabled, path, live]);
+    // narrowLive is rebuilt every render; its keys name it completely.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, enabled, path, live, narrowLiveKey]);
   // "pending" reports settled:false — the same thing a live read reports
   // before its first snapshot — so every caller that gates on `settled`
   // behaves identically whichever source it is on.
@@ -266,8 +302,29 @@ export function useTransfers(status) {
   return status ? arr.filter(t => t.status === status) : arr;
 }
 
+// The narrow queries a device the mirror is NOT serving opens instead of the
+// whole node (see refillRequestsLive.js). Built from the server clock once per
+// SA day so the listener keys are stable between renders.
+//
+// OFF under the test runner, as the listener hold is (utils/sharedLiveRead.js
+// holdsInMode): the chokepoint tests use this hook as their sample whole-node
+// read. The narrow read has its own tests, which switch it on.
+export const narrowRefillInMode = (mode) => mode !== "test";
+let narrowRefill = narrowRefillInMode(import.meta.env && import.meta.env.MODE);
+export function _setNarrowRefillForTests(on) { narrowRefill = !!on; }
+function refillNarrowLive() {
+  if (!narrowRefill) return null;
+  const k = refillLiveKeys(serverNowMs());
+  const q = (fn) => () => query(ref(database, REFILL_REQUESTS_PATH), orderByChild("resolvedAt"), fn);
+  return {
+    open: { key: k.open, make: q(equalTo(null)) },
+    recent: { key: k.recent, make: q(startAt(k.from)) },
+    merge: (got) => mergeRefillAnswers(got.open, got.recent),
+  };
+}
+
 export function useRefillRequests(status) {
-  const val = usePath("refill_requests");
+  const val = usePathState("refill_requests", true, refillNarrowLive()).value;
   const arr = val ? Object.entries(val).map(([id, r]) => ({ id, ...r })) : [];
   return status ? arr.filter(r => r.status === status) : arr;
 }
