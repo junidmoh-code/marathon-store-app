@@ -90,3 +90,30 @@ test("live receive: the one-shot division release is not claimed, and previous C
     assert.equal((await read(db, "refill_engine/shadow")).hub2.pZ.M.qty, 3, "the Central-sourced shadow entry survived");
   } finally { Date.now = realNow; console.log = log; console.warn = warn; }
 });
+
+test("a distribution that lands BETWEEN the movements read and the stock reads is still guarded (CodeRabbit #1276)", async () => {
+  const w = world();
+  w.stock.hub2.pB = { M: cell(20) };
+  let injected = false;
+  const db = makeFakeDb(w, { beforeRead: async (path, state) => {
+    // fires when the scan reads stock/hub2 — AFTER its movements read has resolved
+    if (path === "stock/hub2" && !injected) {
+      injected = true;
+      state.root.stock_movements.mx = { type: "transfer_out", from: "central", to: "hub2", productId: "pB", size: "M", qty: 6, ts: iso(T0 - 30e3), reason: "initial_distribution" };
+    }
+  } });
+  try { admin.initializeApp({ projectId: "t" }); } catch (e) { /* already */ }
+  const fn = () => db; fn.ServerValue = admin.database.ServerValue;
+  Object.defineProperty(admin, "database", { value: fn, configurable: true, writable: true });
+  const realNow = Date.now; Date.now = () => T0;
+  const log = console.log, warn = console.warn; console.log = () => {}; console.warn = () => {};
+  try {
+    const { _runScan } = require("../refill-scan.cjs");
+    await _runScan();
+    assert.ok(injected, "fixture: the late movement was injected during the stock reads");
+    const rows = await requests(db);
+    assert.deepEqual(bySource(rows, "pB"), [], "marathon-pe is not asked of hub2 for a cell Central just distributed into");
+    const run = Object.values(await read(db, "refill_engine/runs"))[0];
+    assert.equal(run.counts.receivingHold.hubCellGuard, 1);
+  } finally { Date.now = realNow; console.log = log; console.warn = warn; }
+});

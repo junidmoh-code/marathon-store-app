@@ -925,10 +925,23 @@ async function runScan(opts) {
     const holdSources = liveReceive ? new Set([receivingHold.CENTRAL]) : new Set();
     // The guard must never switch itself off: an unreadable open time falls back to 12 h ago.
     const sessionOpenedMs = liveReceive ? receivingHold.sessionOpenedMs(receiving.openedAt, nowMs) : null;
+    // The movements above were read in the SAME batch as the stock cells, and Central's
+    // distribution does not take the run lock: a credit can be in a stock cell that this
+    // snapshot holds with no movement beside it (CodeRabbit, #1276). So while a receive is
+    // live, read this session's movements again NOW, after every stock read, and guard on both.
+    let guardMovements = movements;
+    if (liveReceive) {
+      try {
+        const fresh = (await db.ref("stock_movements").orderByChild("ts").startAt(new Date(sessionOpenedMs).toISOString()).once("value")).val();
+        guardMovements = [...movements, ...Object.values(fresh || {})];
+      } catch (e) {
+        counts.errors.push(`receiving hold movements re-read: ${String(e && e.message ? e.message : e)}`);
+      }
+    }
     const holdCells = liveReceive
-      ? receivingHold.centralFedCells({ movements, openedAtMs: sessionOpenedMs, encodeSizeKey: engine.encodeSizeKey })
+      ? receivingHold.centralFedCells({ movements: guardMovements, openedAtMs: sessionOpenedMs, encodeSizeKey: engine.encodeSizeKey })
       : new Set();
-    const holdPids = liveReceive ? receivingHold.receivedPids({ movements, openedAtMs: sessionOpenedMs }) : new Set();
+    const holdPids = liveReceive ? receivingHold.receivedPids({ movements: guardMovements, openedAtMs: sessionOpenedMs }) : new Set();
     const plan = pausedLocations.withoutPausedDestinations(engine.computeRefillPlan({
       nowMs, config, targets, stock, products, openIndex, refillRequests, orders, movements, targetDecisions, rejectStreak, retryState, heldLines, locations,
       network, holdSources, holdCells, ...seatArgs,
