@@ -15,7 +15,7 @@ async function noteSkip(db, runId, reason) {
     if (!prior || !prior[1].skipped) return false;
     const cur = (await db.ref("refill_engine/skipAlert").once("value")).val();
     // One alert per streak: if the alert already names the previous run, the streak is continuing.
-    if (cur && (cur.runId === prior[0] || cur.streakStart === prior[0])) {
+    if (cur && (cur.lastRunId === prior[0] || cur.runId === prior[0] || cur.streakStart === prior[0])) {
       await db.ref("refill_engine/skipAlert/lastRunId").set(runId).catch(() => {});
       return false;
     }

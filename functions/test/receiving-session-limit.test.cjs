@@ -107,8 +107,9 @@ test("skip watch: two skipped runs in a row raise ONE alert per streak; a first 
     await db.ref("refill_engine/runs/2026-12-19T07-00").set({ skipped: "paused — x" });
     assert.equal(await skipWatch.noteSkip(db, "2026-12-19T07-00", "receiving session open"), false, "third in a row: same streak, no second alert");
   } finally { console.error = orig; }
+  for (const h of ["08", "09", "10"]) { await db.ref(`refill_engine/runs/2026-12-19T${h}-00`).set({ skipped: "x" }); assert.equal(await skipWatch.noteSkip(db, `2026-12-19T${h}-00`, "r"), false, `skip ${h} in the same streak`); }
   const a = await read(db, "refill_engine/skipAlert");
-  assert.equal(a.runId, "2026-12-19T06-00"); assert.equal(a.lastRunId, "2026-12-19T07-00");
+  assert.equal(a.runId, "2026-12-19T06-00"); assert.equal(a.lastRunId, "2026-12-19T10-00");
   assert.ok(spy.some((m) => /REFILL_SCAN_SKIPPED_TWICE/.test(m)));
 });
 
