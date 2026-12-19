@@ -3353,7 +3353,7 @@ function computeRefillPlan(snapshot) {
     // asked for. Applied by its own loop (status write only, no lock touch).
     satisfiedClosures: appliedSatisfied,
     // Held while a Central receive is live (empty otherwise): see holdSources.
-    held: { intents: heldIntents, closes: heldCloses, satisfied: heldSatisfied },
+    ...(holdSources.size > 0 || holdCells.size > 0 ? { held: { intents: heldIntents, closes: heldCloses, satisfied: heldSatisfied } } : {}),
     // Hub 1 / Hub 2 cells the Hub 3 sneaker leg may serve (uncapped; see above).
     hub3PullCandidates,
     resizes,

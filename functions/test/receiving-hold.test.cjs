@@ -40,7 +40,7 @@ test("identity: empty hold sets give exactly today's plan", () => {
   const a = computeRefillPlan(base());
   const b = computeRefillPlan(base({ holdSources: new Set(), holdCells: new Set() }));
   assert.deepStrictEqual(JSON.parse(JSON.stringify(b)), JSON.parse(JSON.stringify(a)));
-  assert.deepStrictEqual(a.held, { intents: [], closes: [], satisfied: [] });
+  assert.strictEqual(a.held, undefined, "no hold requested: the plan carries no held key");
   assert.ok(keys(a).includes("hub2<-central:pA") && keys(a).includes("marathon-pe<-hub2:pB"), keys(a).join());
 });
 

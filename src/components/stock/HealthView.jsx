@@ -889,12 +889,12 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
             <div style={{ ...GLASS, padding: "11px 14px", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, border: session?.active ? "1px solid rgba(251,191,36,.45)" : undefined }}>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 800, color: session?.active ? AMBER : "#fff" }}>
-                  Receiving session {session?.active ? "OPEN — engine paused" : "closed"}
+                  Receiving session {session?.active ? "OPEN — Central refills paused" : "closed"}
                 </div>
                 <div style={{ color: GRAY, fontSize: 11, marginTop: 2 }}>
                   {session?.active
-                    ? `Since ${fmtTs(session.openedAt)} — receive · count · QC · distribute, then close to resume automation`
-                    : "Open when a supplier shipment arrives at Central — pauses all automatic requests and balancing"}
+                    ? `Central receiving: shop and hub refills still running, Central refills resume when receiving ends. Since ${fmtTs(session.openedAt)} — receive · count · QC · distribute, then close`
+                    : "Open when a supplier shipment arrives at Central — pauses only Central's own automatic refills until it closes"}
                 </div>
                 {sessionTime && (
                   <div style={{ color: sessionTime.overdue ? AMBER : GRAY, fontSize: 11, marginTop: 2, fontWeight: 700 }}>
@@ -911,7 +911,7 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
                                  border: session?.active ? "1px solid rgba(0,150,70,.5)" : "1px solid rgba(251,191,36,.45)",
                                  background: session?.active ? "rgba(0,150,70,.15)" : "rgba(251,191,36,.1)",
                                  color: session?.active ? GREEN : AMBER }}>
-                  {session?.active ? "Close session — resume engine" : "Open session"}
+                  {session?.active ? "Close session — resume Central refills" : "Open session"}
                 </button>
               )}
             </div>

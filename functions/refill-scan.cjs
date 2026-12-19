@@ -1347,7 +1347,9 @@ async function runScan(opts) {
     // are wrong mid-receive (units sit in boxes, distribution credits hubs first). They
     // are render caches, so the last snapshot stays until the first run after close.
     if (liveReceive && counts.receivingHold) counts.receivingHold.writesHeld = ["exceptions", "confidence", "stockAudit"];
-    if (!divisionOnly && !liveReceive) await safeSet(db, "stock_exceptions/latest", { computedAt: startedAt, runId, stats: plan.stats, ...plan.exceptions }, "exceptions snapshot");
+    if (!liveReceive) {
+    if (!divisionOnly) await safeSet(db, "stock_exceptions/latest", { computedAt: startedAt, runId, stats: plan.stats, ...plan.exceptions }, "exceptions snapshot");
+    }
 
     // ── STOCK AUDIT — the once-a-day shelf-walk lists ────────────────────────
     // Rides on the snapshot this run already holds (orders, stock, products,
@@ -1358,7 +1360,8 @@ async function runScan(opts) {
     // WRAPPED, and deliberately not rethrown: these lists are a render cache
     // recomputed from live state on the next pass, so a failure here must never
     // stop the thing that restocks the shops. Same contract as safeUpdate.
-    if (!divisionOnly && !liveReceive) try {
+    if (!liveReceive) {
+    if (!divisionOnly) try {
       const auditRes = await runStockAuditPass({
         db, app: admin.app(), nowMs,
         stock, products, orders, movements,
@@ -1368,9 +1371,10 @@ async function runScan(opts) {
     } catch (e) {
       console.error("[refill-scan] stock audit pass failed:", e && e.message ? e.message : e);
     }
-    if (!divisionOnly && !liveReceive && new Date(nowMs).getUTCMinutes() < 15) {
+    if (!divisionOnly && new Date(nowMs).getUTCMinutes() < 15) {
       const confidence = engine.computeConfidence({ nowMs, stock, movements, openIndex, products });
       await safeSet(db, "stock_confidence", { computedAt: startedAt, byLocation: confidence }, "confidence");
+    }
     }
 
     // ── run record + prune old runs (keys are time-sortable) ─────────────────
