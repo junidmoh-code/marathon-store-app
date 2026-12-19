@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // [S127-DUPLICATES] The nightly entry: lock → collect → photos → embed → shortlist → judge (budget) → publish → runs.jsonl → unlock.
 // Flags: --no-judge  --no-publish  --max-judge N  --dry-run  --only-step X  --limit N (collect smoke runs)
+//   --dino-min X (default 0.80)  --score-min X (default 0.80): the shortlist thresholds
 //   --only-step: collect | photos | embed | shortlist | judge | publish. Any failing step stops the run, exit 1 (publish never runs).
 import fs from "node:fs";
 import { ensureDirs, makeLogger, paths, releaseLock, takeLock } from "./state.mjs";
@@ -8,7 +9,7 @@ import { ensureDirs, makeLogger, paths, releaseLock, takeLock } from "./state.mj
 export const STEPS = ["collect", "photos", "embed", "shortlist", "judge", "publish"];
 
 export function parseArgs(argv) {
-  const f = { noJudge: false, noPublish: false, dryRun: false, maxJudge: null, only: null, limit: null };
+  const f = { noJudge: false, noPublish: false, dryRun: false, maxJudge: null, only: null, limit: null, dinoMin: null, scoreMin: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--no-judge") f.noJudge = true;
@@ -16,10 +17,13 @@ export function parseArgs(argv) {
     else if (a === "--dry-run") f.dryRun = true;
     else if (a === "--max-judge") f.maxJudge = Number(argv[++i]);
     else if (a === "--limit") f.limit = Number(argv[++i]);
+    else if (a === "--dino-min") f.dinoMin = Number(argv[++i]);
+    else if (a === "--score-min") f.scoreMin = Number(argv[++i]);
     else if (a === "--only-step") f.only = argv[++i];
     else throw new Error(`unknown flag ${a}`);
   }
   if (f.only && !STEPS.includes(f.only)) throw new Error(`--only-step must be one of ${STEPS.join(", ")}`);
+  for (const k of ["dinoMin", "scoreMin"]) if (f[k] != null && !(f[k] > 0 && f[k] <= 1.2)) throw new Error(`--${k === "dinoMin" ? "dino-min" : "score-min"} needs a number in (0, 1.2]`);
   for (const k of ["maxJudge", "limit"]) if (f[k] != null && !(f[k] > 0)) throw new Error(`--${k === "maxJudge" ? "max-judge" : "limit"} needs a positive number`);
   return f;
 }
@@ -48,7 +52,7 @@ async function main() {
       if (step === "collect") res = (await import("./collect.mjs")).run({ rtdb: await getRtdb(), p, log, limit: f.limit });
       else if (step === "photos") res = (await import("./photos.mjs")).run({ p, log });
       else if (step === "embed") res = (await import("./embed.mjs")).run({ p, log });
-      else if (step === "shortlist") res = (await import("./shortlist.mjs")).run({ rtdb: await getRtdb(), p, log });
+      else if (step === "shortlist") res = (await import("./shortlist.mjs")).run({ rtdb: await getRtdb(), p, log, ...(f.dinoMin ? { dinoMin: f.dinoMin } : {}), ...(f.scoreMin ? { scoreMin: f.scoreMin } : {}) });
       else if (step === "judge") res = (await import("./judge.mjs")).run({ p, log, ...(f.maxJudge ? { maxJudge: f.maxJudge } : {}) });
       else res = (await import("./publish.mjs")).run({ rtdb: await getRtdb(), p, log, dryRun: f.dryRun });
       res = await res;

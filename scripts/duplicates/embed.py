@@ -86,9 +86,9 @@ def main():
     summary = {"existing": len(rows), "dropped": dropped, "new": 0, "failed": 0, "device": None, "seconds": 0}
     t0 = time.time()
     if todo:
-        import torch, timm
         if os.environ.get("HF_HUB_OFFLINE") is None:
-            os.environ["HF_HUB_OFFLINE"] = "1"  # the weights are already downloaded; never reach for the network
+            os.environ["HF_HUB_OFFLINE"] = "1"  # the weights are already downloaded; never reach for the network (set BEFORE the imports read it)
+        import torch, timm
         try:
             model = timm.create_model(MODEL, pretrained=True, num_classes=0, img_size=224)
         except Exception:

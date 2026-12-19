@@ -124,7 +124,7 @@ describe("run flags + lock", () => {
     expect(plan(parseArgs([]))).toEqual(["collect", "photos", "embed", "shortlist", "judge", "publish"]);
     expect(plan(parseArgs(["--no-judge", "--no-publish"]))).toEqual(["collect", "photos", "embed", "shortlist"]);
     expect(plan(parseArgs(["--only-step", "embed"]))).toEqual(["embed"]);
-    expect(parseArgs(["--max-judge", "5", "--limit", "30", "--dry-run"])).toMatchObject({ maxJudge: 5, limit: 30, dryRun: true });
+    expect(parseArgs(["--max-judge", "5", "--limit", "30", "--dry-run", "--dino-min", "0.85"])).toMatchObject({ maxJudge: 5, limit: 30, dryRun: true, dinoMin: 0.85 });
     expect(() => parseArgs(["--only-step", "nope"])).toThrow();
     expect(() => parseArgs(["--bogus"])).toThrow();
   });
