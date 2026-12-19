@@ -131,7 +131,7 @@ async function resolveReceivingSession(db, nowMs) {
   }
   // Someone re-opened/changed it in the meantime: honour what is there now.
   const now = (await ref.once("value")).val();
-  return { paused: !!(now && now.active === true), closed: false };
+  return { paused: !!(now && now.active === true), closed: false, openedAt: now ? now.openedAt : undefined };
 }
 
 module.exports = {

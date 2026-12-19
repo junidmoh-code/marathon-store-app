@@ -171,7 +171,13 @@ const touches = (m, loc) => m && (m.from === loc || m.to === loc);
  * → { mode, intents, withdrawals, provenWrites, skipped, considered }
  */
 function planHub3Pull(snapshot) {
-  const { nowMs, config, products = {}, stock = {}, candidates = [], refillRequests = {}, openIndex = {}, movements = [], reservations = {}, proven = {}, ledgerDays = 45, idle = false } = snapshot;
+  const { nowMs, config, products = {}, stock = {}, candidates = [], refillRequests = {}, openIndex = {}, movements = [], reservations = {}, proven = {}, ledgerDays = 45, idle = false,
+    // CENTRAL RECEIVE HOLD (S125 Part 3): while Central is mid-receive its cells are
+    // temporarily high. holdCentralFirst stops the central_has_stock WITHDRAWAL of open
+    // Hub 3 rows (they stay inbound; the normal withdrawal happens after the session
+    // closes). holdCells = Set of "source|pid|sizeKey" cells Central's distribution
+    // credited this session: a Hub 3 cell in it is not pulled from. Defaults: no change.
+    holdCentralFirst = false, holdCells = new Set(), holdPids = new Set() } = snapshot;
   const cfg = hub3PullConfig(config, ledgerDays);
   const staleMs = (num(config?.staleIntentHours) || 48) * 3600e3;
   const nowIso = new Date(nowMs).toISOString();
@@ -324,7 +330,7 @@ function planHub3Pull(snapshot) {
     const asked = Math.max(Math.floor(num(r.qty)), 1);
     let why = null;
     if (guard.pineTouched.has(pid)) why = PINE_REASON;
-    else if (centralAvail(pid, sk) > 0) why = CENTRAL_FIRST_REASON;
+    else if (!holdCentralFirst && centralAvail(pid, sk) > 0) why = CENTRAL_FIRST_REASON;
     else if ((cf.target != null && destNow >= num(cf.target)) || destNow - Math.max(num(cf.destHave), 0) >= asked) why = "no_longer_needed";
     else if (cellQ(stock, HUB3, pid, sk) <= 0) why = "hub3_empty";
     else if (nowMs - tsMs(r.createdAt) > staleMs) why = "hub3_unanswered";
@@ -367,6 +373,8 @@ function planHub3Pull(snapshot) {
       const product = products?.[pid];
       if (!isSneaker(product) || product?.deactivated || guard.pineTouched.has(pid)) continue;
       if (cellQ(stock, dest, pid, sk) > 0 || !holds(dest, pid) || centralAvail(pid, sk) > 0) continue;
+      // CENTRAL RECEIVE HOLD: no bigger replacement from a Hub 3 cell Central fed, or for a product being received.
+      if ((holdCells.size && holdCells.has(`${HUB3}|${pid}|${sk}`)) || (holdPids.size && holdPids.has(pid))) continue;
       const asked = Math.max(Math.floor(num(r.qty)), 1);
       const target = Math.floor(num(r.createdFrom?.target));
       if (!(target > 0)) continue;
@@ -397,6 +405,12 @@ function planHub3Pull(snapshot) {
       if (deficit <= 0) { skip("no_deficit"); continue; }
       if (openPullByCell.has(`${dest}|${pid}|${sk}`)) { skip("already_open"); continue; }
       if (centralAvail(pid, sk) > 0) { skip("central_has_stock"); continue; }
+      // CENTRAL RECEIVE HOLD: Hub 3's units here were credited by Central's distribution
+      // this session; they may still be in boxes. Not pulled from, takes no hub slot.
+      if (holdCells.size && holdCells.has(`${HUB3}|${pid}|${sk}`)) { skip("hub3_received_from_central_this_session"); continue; }
+      // A product Central is receiving right now: its Central cell may still read 0 (not scanned in yet)
+      // while the wizard is about to send it to the hubs. No Hub 3 pull for it until the session closes.
+      if (holdPids.size && holdPids.has(pid)) { skip("central_receiving_this_product"); continue; }
       const h3 = hub3Avail(pid, sk);
       if (h3 <= 0) { skip("hub3_none"); continue; }
       if (answeredBlocks(dest, pid, sk)) { skip("hub3_answered_no_change"); continue; }

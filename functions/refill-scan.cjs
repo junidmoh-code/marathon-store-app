@@ -30,6 +30,7 @@
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const receivingSession = require("./lib/receiving-session.cjs");
 const skipWatch = require("./lib/skip-watch.cjs");
+const receivingHold = require("./lib/receiving-hold.cjs");
 const admin = require("firebase-admin");
 const engine = require("./lib/refill-engine.cjs");
 const networkRegistry = require("./lib/network-registry.cjs");
@@ -570,7 +571,7 @@ function scopePlanToDivision(plan) {
 // Reads: keyed only — Hub 3's cells for candidate products when the scan did
 // not load Hub 3, the website reservations of those products, and its own
 // small proven node. Never throws: a failure is logged on the run record.
-async function applyHub3Pull({ db, plan, config, products, stock, refillRequests, openIndex, movements, runId, startedAt, nowMs, paused, ledgerDays = MOVEMENTS_WINDOW_DAYS }) {
+async function applyHub3Pull({ db, plan, config, products, stock, refillRequests, openIndex, movements, runId, startedAt, nowMs, paused, ledgerDays = MOVEMENTS_WINDOW_DAYS, receivingHold: rhold = null }) {
   const cfg = hub3Pull.hub3PullConfig(config, ledgerDays);
   // The mirror of open rows is kept whatever the mode, so rows raised before a
   // switch-off can still be answered from the Hub 3 tab.
@@ -606,7 +607,7 @@ async function applyHub3Pull({ db, plan, config, products, stock, refillRequests
     if (res) reservations[pid] = res;
   }));
   const proven = (await db.ref(hub3Pull.PROVEN_PATH).once("value")).val() || {};
-  const p = hub3Pull.planHub3Pull({ nowMs, config, products, stock: view, candidates: cands, refillRequests, openIndex, movements, reservations, proven, ledgerDays, idle });
+  const p = hub3Pull.planHub3Pull({ nowMs, config, products, stock: view, candidates: cands, refillRequests, openIndex, movements, reservations, proven, ledgerDays, idle, ...(rhold ? { holdCentralFirst: true, holdCells: rhold.holdCells, holdPids: rhold.holdPids } : {}) });
   const summary = { mode: cfg.mode, candidates: cands.length, considered: p.considered, planned: p.intents.length, capped: p.capped, cappedByHub: p.cappedByHub, plannedByHub: { hub1: p.intents.filter((i) => i.dest === "hub1").length, hub2: p.intents.filter((i) => i.dest === "hub2").length }, withdrawals: p.withdrawals.length, skipped: p.skipped, byStep: {} };
   for (const i of p.intents) summary.byStep[i.step] = (summary.byStep[i.step] || 0) + 1;
   if (Object.keys(p.provenWrites).length) {
@@ -779,28 +780,26 @@ async function runScan(opts) {
       return;
     }
     // RECEIVING SESSION (owner decision 2026-07-12 v6): while Central is
-    // receiving/counting/distributing a supplier shipment, the engine stands
-    // completely down — no requests, no shadow sync, no excess/exception
-    // recalculation — so automation never interrupts the receiving process.
-    // The first scan after the session closes recomputes everything fresh.
+    // receiving/counting/distributing a supplier shipment, automation must not
+    // interrupt the receiving process. S125 Part 3 (Junid, 19 Dec 2026) narrowed
+    // the stand-down to what that needs: only legs whose SOURCE is Central (and
+    // hub cells Central's distribution credited this session) are held, plus the
+    // Central write-offs, exceptions/confidence/audit writes and the one-shot
+    // division release. Shop-from-hub and hub-from-hub work keeps flowing every
+    // hour. Nothing is stored for a held leg: the first scan after the session
+    // closes recomputes it, and the lock/inbound dedupe raises it once.
     // S125 (Junid, 19 Dec 2026): the pause is never open-ended. A session with no
     // receiving activity for 2 h, or still open at 19:00, is closed here the way
     // the Health button closes it, and THIS run carries on as a normal run.
     const receiving = await receivingSession.resolveReceivingSession(db, nowMs);
     if (receiving.closed) counts.receivingSessionAutoClosed = receiving.reason;
-    if (receiving.paused) {
-      await db.ref(`refill_engine/runs/${runId}`).set({
-        startedAt, skipped: `paused — receiving session open since ${receiving.openedAt || "?"} (closes itself by ${new Date(receiving.deadlineMs).toISOString()})`,
-      });
-      await skipWatch.noteSkip(db, runId, "receiving session open");
-      return;
-    }
+    const liveReceive = receiving.paused === true;
     // ONE-SHOT DIVISION RELEASE (Junid, 10 Nov 2026): a person writes
     // config/refillEngine/divisionReleaseOnce = { requested: true } and runs the
     // scheduler job once; THIS run claims the flag (transaction — two runs can
     // never both claim it) and goes division-only. The flag is spent. Claimed only past the
     // early exits (engine off, receiving session), so a skipped run never burns it.
-    if (!divisionOnly && config?.divisionReleaseOnce?.requested === true && !config.divisionReleaseOnce.consumedAt) {
+    if (!divisionOnly && !liveReceive && config?.divisionReleaseOnce?.requested === true && !config.divisionReleaseOnce.consumedAt) {
       if (await claimDivisionReleaseOnce(db, runId, startedAt)) divisionOnly = true;
     }
     // The network registry: sections, and which locations are LIVE. Only the
@@ -862,6 +861,8 @@ async function runScan(opts) {
       // A paused location (Hub 3 being counted) takes no write-off: the count
       // is the truth there, never a refusal history.
       wo.writeoffs = pausedLocations.withoutPausedWriteoffs(wo.writeoffs, pausedLocations.pausedLocationSet(config));
+      // CENTRAL RECEIVE HOLD: a Central cell is being counted; no write-off erases it now.
+      if (liveReceive) wo.writeoffs = pausedLocations.withoutPausedWriteoffs(wo.writeoffs, new Set([receivingHold.CENTRAL]));
       if (wo.writeoffs.length) {
         const r = await refusalWriteoff.applyRefusalWriteoffs({
           db, writeoffs: wo.writeoffs, snapshot: woSnap, nowMs, runId,
@@ -919,10 +920,36 @@ async function runScan(opts) {
       }
     }
     const seatArgs = seatPlan ? { seats: seatPlan.effective, divisionOwners: ownerPlan ? ownerPlan.effective : {} } : {};
+    // CENTRAL RECEIVE HOLD: sources whose legs wait, and the hub cells Central's
+    // distribution credited this session (units that may still be in boxes).
+    const holdSources = liveReceive ? new Set([receivingHold.CENTRAL]) : new Set();
+    // The guard must never switch itself off: an unreadable open time falls back to 12 h ago.
+    const sessionOpenedMs = liveReceive ? receivingHold.sessionOpenedMs(receiving.openedAt, nowMs) : null;
+    // The movements above were read in the SAME batch as the stock cells, and Central's
+    // distribution does not take the run lock: a credit can be in a stock cell that this
+    // snapshot holds with no movement beside it (CodeRabbit, #1276). So while a receive is
+    // live, read this session's movements again NOW, after every stock read, and guard on both.
+    let guardMovements = movements;
+    if (liveReceive) {
+      try {
+        const fresh = (await db.ref("stock_movements").orderByChild("ts").startAt(new Date(sessionOpenedMs).toISOString()).once("value")).val();
+        guardMovements = [...movements, ...Object.values(fresh || {})];
+      } catch (e) {
+        counts.errors.push(`receiving hold movements re-read: ${String(e && e.message ? e.message : e)}`);
+      }
+    }
+    const holdCells = liveReceive
+      ? receivingHold.centralFedCells({ movements: guardMovements, openedAtMs: sessionOpenedMs, encodeSizeKey: engine.encodeSizeKey })
+      : new Set();
+    const holdPids = liveReceive ? receivingHold.receivedPids({ movements: guardMovements, openedAtMs: sessionOpenedMs }) : new Set();
     const plan = pausedLocations.withoutPausedDestinations(engine.computeRefillPlan({
       nowMs, config, targets, stock, products, openIndex, refillRequests, orders, movements, targetDecisions, rejectStreak, retryState, heldLines, locations,
-      network, ...seatArgs,
+      network, holdSources, holdCells, ...seatArgs,
     }), paused);
+    if (liveReceive) counts.receivingHold = receivingHold.holdSummary({
+      session: { openedAt: receiving.openedAt, deadlineMs: receiving.deadlineMs },
+      held: plan.held || {},
+    });
     if (seatPlan && Object.keys(seatPlan.writes).length) {
       const seatUpd = Object.fromEntries([
         ...Object.entries(seatPlan.writes).map(([k, v]) => [`${concreteDivision.SEATS_PATH}/${k}`, v]),
@@ -1161,6 +1188,13 @@ async function runScan(opts) {
     }
     // Shadow is a full replace each run, so satisfied plans disappear on their own.
     // (A division-only run leaves the shadow and its queue copies to the schedule.)
+    // CENTRAL RECEIVE HOLD: Central-sourced shadow entries are not recomputed while
+    // Central receives; keep the previous ones so their queue copies are not swept.
+    if (liveReceive && !divisionOnly) {
+      const prevShadow = (await db.ref("refill_engine/shadow").once("value")).val();
+      const frozen = receivingHold.freezeCentralShadow(prevShadow, shadowNode);
+      if (frozen && counts.receivingHold) counts.receivingHold.shadowCentralFrozen = frozen;
+    }
     if (!divisionOnly) await safeSet(db, "refill_engine/shadow", Object.keys(shadowNode).length ? shadowNode : null, "shadow");
 
     // ── SHADOW COPIES in the REAL queues (owner decision 2026-07-12 v4) ───────
@@ -1306,7 +1340,7 @@ async function runScan(opts) {
 
     // ── HUB 3 → HUB 1 / HUB 2 sneaker leg (Junid 5 Dec 2026) ─────────────────
     if (!divisionOnly) try {
-      counts.hub3Pull = await applyHub3Pull({ db, plan, config, products, stock, refillRequests, openIndex, movements, runId, startedAt, nowMs, paused, ledgerDays: windowDays });
+      counts.hub3Pull = await applyHub3Pull({ db, plan, config, products, stock, refillRequests, openIndex, movements, runId, startedAt, nowMs, paused, ledgerDays: windowDays, receivingHold: liveReceive ? { holdCells, holdPids } : null });
     } catch (e) {
       counts.errors.push(`hub3Pull: ${String(e && e.message ? e.message : e)}`);
     }
@@ -1325,7 +1359,13 @@ async function runScan(opts) {
     // counts object as resizeDropped so both halves of the resize pipeline are
     // visible on one run record, present only when non-zero.
     if (plan.stats?.resizeSuppressed) counts.resizeSuppressed = plan.stats.resizeSuppressed;
+    // CENTRAL RECEIVE HOLD: exceptions / audit / confidence describe Central's cells and
+    // are wrong mid-receive (units sit in boxes, distribution credits hubs first). They
+    // are render caches, so the last snapshot stays until the first run after close.
+    if (liveReceive && counts.receivingHold) counts.receivingHold.writesHeld = ["exceptions", "confidence", "stockAudit"];
+    if (!liveReceive) {
     if (!divisionOnly) await safeSet(db, "stock_exceptions/latest", { computedAt: startedAt, runId, stats: plan.stats, ...plan.exceptions }, "exceptions snapshot");
+    }
 
     // ── STOCK AUDIT — the once-a-day shelf-walk lists ────────────────────────
     // Rides on the snapshot this run already holds (orders, stock, products,
@@ -1336,6 +1376,7 @@ async function runScan(opts) {
     // WRAPPED, and deliberately not rethrown: these lists are a render cache
     // recomputed from live state on the next pass, so a failure here must never
     // stop the thing that restocks the shops. Same contract as safeUpdate.
+    if (!liveReceive) {
     if (!divisionOnly) try {
       const auditRes = await runStockAuditPass({
         db, app: admin.app(), nowMs,
@@ -1349,6 +1390,7 @@ async function runScan(opts) {
     if (!divisionOnly && new Date(nowMs).getUTCMinutes() < 15) {
       const confidence = engine.computeConfidence({ nowMs, stock, movements, openIndex, products });
       await safeSet(db, "stock_confidence", { computedAt: startedAt, byLocation: confidence }, "confidence");
+    }
     }
 
     // ── run record + prune old runs (keys are time-sortable) ─────────────────
