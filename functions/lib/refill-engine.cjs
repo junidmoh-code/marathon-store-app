@@ -953,7 +953,21 @@ function computeRefillPlan(snapshot) {
     // A census replaying a saved snapshot needs every cell, so it passes true.
     // The scan never sets it.
     uncapped = false,
+    // CENTRAL RECEIVE HOLD (S125 Part 3, Junid 19 Dec 2026). While Central is
+    // receiving, the scan names the sources whose legs must wait (holdSources:
+    // Set of location ids, in practice {central}) and the source cells that were
+    // credited by Central's distribution this session (holdCells: Set of
+    // "source|pid|sizeKey"). Everything held is computed as normal and then kept
+    // OUT of the plan before the caps are dealt, so it never takes a slot, never
+    // writes retry/streak state and never closes or resizes anything. Both empty
+    // (the default) -> every branch below is skipped and the plan is unchanged.
+    holdSources = new Set(),
+    holdCells = new Set(),
   } = snapshot;
+  const isHeldLeg = (source, pid, sizeKey) =>
+    (holdSources.size > 0 && holdSources.has(source)) ||
+    (holdCells.size > 0 && holdCells.has(`${source}|${pid}|${sizeKey}`));
+  const heldIntents = [], heldCloses = [];
 
   const errors = [];
   // ── SECTIONS: only LIVE routes on ONE side of the wall are routes ──────────
@@ -1299,6 +1313,16 @@ function computeRefillPlan(snapshot) {
             closes.push({ dest, pid, sizeKey, refillId: null, reason: "orphaned_pending" });
           }
           continue;
+        }
+        // CENTRAL RECEIVE HOLD: a lock whose source is held (Central mid-receive)
+        // is left exactly as it is — no close, no resize, no streak, no release of
+        // its inbound — so the plan is the one the lock being present produces.
+        {
+          const heldSrc = entry.source || srcOf(dest, pid);
+          if (holdSources.size > 0 && holdSources.has(heldSrc)) {
+            heldCloses.push({ dest, pid, sizeKey, refillId: entry.refillId || null, source: heldSrc });
+            continue;
+          }
         }
         const rr = entry.refillId ? refillRequests[entry.refillId] : null;
         const order = entry.orderId ? orders[entry.orderId] : null;
@@ -2355,7 +2379,7 @@ function computeRefillPlan(snapshot) {
         // Denier no longer claims stock, stock arrived after the last strike,
         // or the streak went stale — evidence changed; clear it and resume
         // normal cooldown handling below.
-        if (st.resetWorthy) streakOps.push({ dest, pid, sizeKey, op: "reset" });
+        if (st.resetWorthy && !isHeldLeg(src, pid, sizeKey)) streakOps.push({ dest, pid, sizeKey, op: "reset" });
         // 24h auto-retry (owner rule 2026-07-21): a rejected cell retries
         // every 24h while the destination still needs stock and the source
         // still has inventory. It is the cooldown policy for ORDINARY
@@ -2487,7 +2511,7 @@ function computeRefillPlan(snapshot) {
         // firstRejectedAt/lastRejectedAt made them `undefined` at write time and
         // crashed every scan for 26h (outage 2026-07-24; same class as #269).
         // Carry them forward from the previous state, never leave them absent.
-        if (rt && rt.retryCount > 0) {
+        if (rt && rt.retryCount > 0 && !isHeldLeg(src, pid, sizeKey)) {
           retryOps.push({
             dest, pid, sizeKey, op: "retry",
             retryCount: rt.retryCount,
@@ -2605,6 +2629,11 @@ function computeRefillPlan(snapshot) {
   // locks say (lib/concrete-division.cjs divisionRefusesNewRequest).
   const routedIntents = intents.filter((i) => {
     if (pausedDests.size && pausedDests.has(i.dest)) return false;
+    // CENTRAL RECEIVE HOLD: held legs leave HERE, before the cap is dealt.
+    if (isHeldLeg(i.source, i.productId, i.sizeKey)) {
+      heldIntents.push({ ...i, heldReason: holdSources.has(i.source) ? "central_receiving" : "hub_cell_fed_by_central_this_session" });
+      return false;
+    }
     if (division && divisionRefusesNewRequest(division, i, products, targets)) return false;
     if (!forbiddenShopSource({ dest: i.dest, source: i.source, routes, locations, routing, product: products?.[i.productId], pid: i.productId, size: i.size })) return true;
     errors.push(`intent refused: ${i.dest} ← ${i.source} for ${i.productId} ${i.size} — a shop refills from its hub`);
@@ -2728,7 +2757,8 @@ function computeRefillPlan(snapshot) {
       return out;
     };
     const plannedKeys = keysOf(plannedIntents);
-    const computedKeys = keysOf(routedIntents);
+    const computedKeys = keysOf(heldIntents.length ? [...routedIntents, ...heldIntents] : routedIntents);
+    const heldKeys = keysOf(heldIntents);
     for (const b of belowTarget) {
       const hub = srcOf(b.loc, b.pid, b.size);
       const up = hub ? routes[hub] : null;
@@ -2743,7 +2773,7 @@ function computeRefillPlan(snapshot) {
       shortNotRequested.push({
         loc: b.loc, pid: b.pid, size: b.size, have: avail(b.have), keep: b.target,
         hub, hubHas, upstream: up, upHas,
-        reason: computedKeys.has(k) ? "throttled" : (parkReason.get(k) || "unclassified"),
+        reason: heldKeys.has(k) ? "held_central_receiving" : computedKeys.has(k) ? "throttled" : (parkReason.get(k) || "unclassified"),
       });
     }
     // HUB 3 PULL CANDIDATES (lib/hub3-pull.cjs, Junid 5 Dec 2026): Hub 1 / Hub 2
@@ -3306,12 +3336,24 @@ function computeRefillPlan(snapshot) {
   })();
 
   const cap = (arr, n = 300) => ({ count: arr.length, items: uncapped ? arr : arr.slice(0, n) });
+  // CENTRAL RECEIVE HOLD: lock-less rows whose source is held keep their request
+  // untouched (the apply loop never sees them). Nothing in this plan reads
+  // satisfiedClosures after it is built, so splitting at the return is exact.
+  const heldSatisfied = [];
+  const appliedSatisfied = holdSources.size === 0 ? satisfiedClosures : satisfiedClosures.filter((c) => {
+    const r = refillRequests[c.refillId];
+    const rowSrc = r ? (r.createdFrom?.source || r.source || srcOf(r.requestingLocation, r.productId, r.size)) : null;
+    if (rowSrc && holdSources.has(rowSrc)) { heldSatisfied.push({ refillId: c.refillId, dest: c.dest, pid: c.pid, sizeKey: c.sizeKey, source: rowSrc }); return false; }
+    return true;
+  });
   return {
     intents: plannedIntents,
     closes,
     // Lock-less open requests whose destination cell already holds what they
     // asked for. Applied by its own loop (status write only, no lock touch).
-    satisfiedClosures,
+    satisfiedClosures: appliedSatisfied,
+    // Held while a Central receive is live (empty otherwise): see holdSources.
+    held: { intents: heldIntents, closes: heldCloses, satisfied: heldSatisfied },
     // Hub 1 / Hub 2 cells the Hub 3 sneaker leg may serve (uncapped; see above).
     hub3PullCandidates,
     resizes,
