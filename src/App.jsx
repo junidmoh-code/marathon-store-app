@@ -5812,6 +5812,8 @@ const BlackFridayScreen = lazyScreen(() => import("./components/blackFriday/Blac
 const HouseStylesPage = lazyScreen(() => import("./components/houseStyles/HouseStylesPage"), "HouseStylesPage");
 const BfCandidatesScreen = lazyScreen(() => import("./components/bfCandidates/BfCandidatesScreen"), "BfCandidatesScreen");
 const HubCleanup = lazyScreen(() => import("./components/stock/HubCleanup"), "HubCleanup");
+// [S127-DUPLICATES] the route wrapper: Duplicates list + the unchanged HubCleanup.
+const DuplicatesHome = lazyScreen(() => import("./components/stock/DuplicatesHome"), "DuplicatesHome");
 const SocialView = lazyScreen(() => import("./components/social/SocialView"), "SocialView");
 const MarketingView = lazyScreen(() => import("./components/stock/MarketingView"), "MarketingView");
 const BarcodeCatalog = lazyScreen(() => import("./components/stock/BarcodeCatalog"), "BarcodeCatalog");
@@ -22929,7 +22931,7 @@ function AppInner() {
   // about the client super-admin list, so the write gate must be told the truth or it would
   // promise corrections it cannot deliver.
   else if (role === ROLES.HUB_SNEAKER_COUNT) view = hubCountRouteOpen
-    ? <HubCleanup products={products} actorRole={stockRole}
+    ? <DuplicatesHome products={products} actorRole={stockRole}
         viewer={{ email: authUser?.email, stockRole: permRecord?.stockRole || null }}
         onExit={() => setRole(null)} />
     : null;
