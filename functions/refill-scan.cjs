@@ -28,6 +28,8 @@
 //   firebase deploy --only functions:refillHealthScan
 
 const { onSchedule } = require("firebase-functions/v2/scheduler");
+const receivingSession = require("./lib/receiving-session.cjs");
+const skipWatch = require("./lib/skip-watch.cjs");
 const admin = require("firebase-admin");
 const engine = require("./lib/refill-engine.cjs");
 const networkRegistry = require("./lib/network-registry.cjs");
@@ -773,6 +775,7 @@ async function runScan(opts) {
     }
     if (!config || config.enabled !== true) {
       await db.ref(`refill_engine/runs/${runId}`).set({ startedAt, skipped: "engine disabled" });
+      await skipWatch.noteSkip(db, runId, "engine disabled");
       return;
     }
     // RECEIVING SESSION (owner decision 2026-07-12 v6): while Central is
@@ -780,11 +783,16 @@ async function runScan(opts) {
     // completely down — no requests, no shadow sync, no excess/exception
     // recalculation — so automation never interrupts the receiving process.
     // The first scan after the session closes recomputes everything fresh.
-    const session = (await db.ref("receiving_session").once("value")).val();
-    if (session?.active) {
+    // S125 (Junid, 19 Dec 2026): the pause is never open-ended. A session with no
+    // receiving activity for 2 h, or still open at 19:00, is closed here the way
+    // the Health button closes it, and THIS run carries on as a normal run.
+    const receiving = await receivingSession.resolveReceivingSession(db, nowMs);
+    if (receiving.closed) counts.receivingSessionAutoClosed = receiving.reason;
+    if (receiving.paused) {
       await db.ref(`refill_engine/runs/${runId}`).set({
-        startedAt, skipped: `paused — receiving session open since ${session.openedAt || "?"}`,
+        startedAt, skipped: `paused — receiving session open since ${receiving.openedAt || "?"} (closes itself by ${new Date(receiving.deadlineMs).toISOString()})`,
       });
+      await skipWatch.noteSkip(db, runId, "receiving session open");
       return;
     }
     // ONE-SHOT DIVISION RELEASE (Junid, 10 Nov 2026): a person writes
