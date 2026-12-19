@@ -41,44 +41,59 @@ export function summarise(products) {
   return s;
 }
 
-export async function run({ rtdb, p, log = () => {}, now = Date.now(), limit = null, concurrency = 16 }) {
+export const FULL_REFILL_MS = 7 * 24 * 3600e3; // a full refresh at least weekly, whatever the feed says
+const PROGRESS_EVERY = 500;
+
+export async function run({ rtdb, p, log = () => {}, now = Date.now(), limit = null, concurrency = 48 }) {
   const cursor = readJson(p.cursor);
   const products = readJson(p.products, {}) || {};
-  const full = !cursor || cursor.partial || !Number.isFinite(cursor.at) || now - cursor.at > CURSOR_MAX_AGE_MS || Object.keys(products).length === 0;
+  const fullAt = Number(cursor?.fullAt ?? cursor?.at);
+  const full = !cursor || cursor.partial || !Number.isFinite(cursor.at) || now - cursor.at > CURSOR_MAX_AGE_MS
+    || !Number.isFinite(fullAt) || now - fullAt > FULL_REFILL_MS || Object.keys(products).length === 0;
+  // Every run takes the shallow key list (keys only): it self-heals a product the feed never named (a missed or
+  // expired change record) and finds the ones that vanished.
+  let keys = await rtdb.shallowKeys("products");
+  if (limit) keys = keys.sort().slice(0, limit);
+  const here = new Set(keys);
   let pids, newCursor, mode;
   if (full) {
     mode = "full";
     const head = await rtdb.feedHead(); // taken BEFORE the fill: anything written during it is replayed next run
-    let keys = await rtdb.shallowKeys("products");
-    if (limit) keys = keys.sort().slice(0, limit);
     pids = keys;
-    newCursor = { key: head, at: now, ...(limit ? { partial: true } : {}) };
-    if (!limit) { // a product that vanished since the last fill
-      const here = new Set(keys);
-      for (const pid of Object.keys(products)) if (!here.has(pid)) products[pid] = { ...products[pid], gone: true, seenAt: now };
-    }
+    newCursor = { key: head, at: now, fullAt: now, ...(limit ? { partial: true } : {}) };
   } else {
     mode = "incremental";
     const feed = await readFeed(rtdb, cursor.key);
-    pids = [...feed.pids];
-    newCursor = { key: feed.lastKey, at: now };
+    const set = new Set(feed.pids);
+    for (const k of keys) if (!products[k] || products[k].gone) set.add(k); // in Firebase, not (or no longer) in products.json
+    pids = [...set].filter((k) => here.has(k) || products[k]); // a feed pid that vanished is handled below
+    newCursor = { key: feed.lastKey, at: now, fullAt };
   }
-  log(`collect: ${mode}, ${pids.length} products to read${limit ? ` (limit ${limit})` : ""}`);
-  // flat (pid, field) task list so the 16 slots stay full
-  const tasks = pids.flatMap((pid) => FIELDS.map((f) => [pid, f]));
-  const vals = await pmap(tasks, concurrency, ([pid, f]) => rtdb.get(`products/${pid}/${f}`));
-  const byPid = new Map(pids.map((pid) => [pid, {}]));
-  tasks.forEach(([pid, f], i) => { byPid.get(pid)[f] = vals[i]; });
-  let changedPhoto = 0;
-  for (const [pid, fields] of byPid) {
-    const rec = buildRecord(fields, now);
-    if (!rec) { if (products[pid]) products[pid] = { ...products[pid], gone: true, seenAt: now }; continue; }
-    if (products[pid] && products[pid].photoKey !== rec.photoKey) changedPhoto++;
-    products[pid] = rec;
+  let vanished = 0;
+  if (!limit) {
+    for (const pid of Object.keys(products)) if (!here.has(pid) && !products[pid].gone) { products[pid] = { ...products[pid], gone: true, seenAt: now }; vanished++; }
+    pids = pids.filter((k) => here.has(k));
+  }
+  log(`collect: ${mode}, ${pids.length} products to read, ${vanished} vanished${limit ? ` (limit ${limit})` : ""}`);
+  let changedPhoto = 0, done = 0;
+  for (let i = 0; i < pids.length; i += PROGRESS_EVERY) {
+    const chunk = pids.slice(i, i + PROGRESS_EVERY);
+    const tasks = chunk.flatMap((pid) => FIELDS.map((f) => [pid, f]));
+    const vals = await pmap(tasks, concurrency, ([pid, f]) => rtdb.get(`products/${pid}/${f}`)); // field-by-field: never a whole node
+    const byPid = new Map(chunk.map((pid) => [pid, {}]));
+    tasks.forEach(([pid, f], k) => { byPid.get(pid)[f] = vals[k]; });
+    for (const [pid, fields] of byPid) {
+      const rec = buildRecord(fields, now);
+      if (!rec) { if (products[pid]) products[pid] = { ...products[pid], gone: true, seenAt: now }; continue; }
+      if (products[pid] && products[pid].photoKey !== rec.photoKey) changedPhoto++;
+      products[pid] = rec;
+    }
+    done += chunk.length;
+    log(`collect: ${done}/${pids.length} read`);
   }
   writeJsonAtomic(p.products, products);
   writeJsonAtomic(p.cursor, newCursor); // cursor last: a crash before this just re-reads the same changes
   const sum = summarise(products);
-  log("collect: done", { mode, read: pids.length, changedPhoto, ...sum });
-  return { mode, read: pids.length, changedPhoto, ...sum };
+  log("collect: done", { mode, read: pids.length, vanished, changedPhoto, ...sum });
+  return { mode, read: pids.length, vanished, changedPhoto, ...sum };
 }

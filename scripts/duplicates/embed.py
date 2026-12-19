@@ -6,6 +6,7 @@ import json, os, re, subprocess, sys, time
 
 MIN_FREE_PCT = 30
 BATCH = 16
+CHECKPOINT_BATCHES = 20
 MODEL = "vit_base_patch14_dinov2.lvd142m"
 
 
@@ -75,14 +76,30 @@ def main():
     if os.path.exists(rows_path) and os.path.exists(dino_path) and os.path.exists(col_path):
         rows = json.load(open(rows_path))
         dino, col = np.load(dino_path), np.load(col_path)
-        if not (len(rows) == len(dino) == len(col)):
+        # a checkpoint writes the vectors first and rows.json LAST, so after a crash the arrays may be LONGER than rows:
+        # the extra tail has no row and is cut off. Shorter than rows means a damaged store: start over.
+        if len(dino) >= len(rows) and len(col) >= len(rows):
+            dino, col = dino[:len(rows)], col[:len(rows)]
+        else:
             rows, dino, col = [], dino[:0], col[:0]
     files = {f for f in os.listdir(photos) if f.endswith(".jpg") and not f.startswith(".")} if os.path.isdir(photos) else set()
     keep = [i for i, r in enumerate(rows) if r["file"] in files]
     dropped = len(rows) - len(keep)
     rows, dino, col = [rows[i] for i in keep], dino[keep], col[keep]
     have = {r["file"] for r in rows}
-    todo = sorted(files - have)
+    # photos that could not be read are skipped until their file changes (size + mtime signature)
+    unread_path = os.path.join(emb, "unreadable.json")
+    try:
+        unread = json.load(open(unread_path))
+    except Exception:  # noqa
+        unread = {}
+
+    def sig(f):
+        st = os.stat(os.path.join(photos, f))
+        return "%d-%d" % (st.st_size, int(st.st_mtime))
+
+    unread = {f: v for f, v in unread.items() if f in files and v == sig(f)}
+    todo = sorted(f for f in files - have if f not in unread)
     summary = {"existing": len(rows), "dropped": dropped, "new": 0, "failed": 0, "device": None, "seconds": 0}
     t0 = time.time()
     if todo:
@@ -102,6 +119,20 @@ def main():
         cfg["input_size"] = (3, 224, 224)
         tf = timm.data.create_transform(**cfg)
         new_rows, new_d, new_c = [], [], []
+
+        def checkpoint():
+            """Vectors first, rows.json LAST (see the loader: a longer-than-rows tail is simply cut off after a crash)."""
+            nonlocal rows, dino, col, new_rows, new_d, new_c
+            if new_rows:
+                rows = rows + new_rows
+                dino = np.concatenate([dino, np.stack(new_d)]) if len(dino) else np.stack(new_d)
+                col = np.concatenate([col, np.stack(new_c)]) if len(col) else np.stack(new_c)
+                summary["new"] += len(new_rows)
+                new_rows, new_d, new_c = [], [], []
+            atomic_save_npy(np, dino_path, dino.astype(np.float16)); atomic_save_npy(np, col_path, col.astype(np.float32))
+            tmp = rows_path + ".tmp"; json.dump(rows, open(tmp, "w")); os.replace(tmp, rows_path)
+            tmp = unread_path + ".tmp"; json.dump(unread, open(tmp, "w")); os.replace(tmp, unread_path)
+
         for s in range(0, len(todo), BATCH):
             chunk, tensors, cols = [], [], []
             for f in todo[s:s + BATCH]:
@@ -110,6 +141,10 @@ def main():
                     tensors.append(tf(img.convert("RGB"))); cols.append(colour_descriptor(img)); chunk.append(f)
                 except Exception as e:  # noqa
                     summary["failed"] += 1
+                    try:
+                        unread[f] = sig(f)
+                    except Exception:  # noqa
+                        pass
                     print("embed: %s unreadable: %s" % (f, str(e)[:80]), file=sys.stderr)
             if not chunk:
                 continue
@@ -119,13 +154,11 @@ def main():
             for f, vec, c in zip(chunk, v, cols):
                 pid, _, key = f[:-4].rpartition("-")
                 new_rows.append({"pid": pid, "photoKey": key, "file": f}); new_d.append(vec.astype(np.float16)); new_c.append(c)
-        if new_rows:
-            rows = rows + new_rows
-            dino = np.concatenate([dino, np.stack(new_d)]) if len(dino) else np.stack(new_d)
-            col = np.concatenate([col, np.stack(new_c)]) if len(col) else np.stack(new_c)
-        summary["new"] = len(new_rows)
+            if ((s // BATCH) + 1) % CHECKPOINT_BATCHES == 0:
+                checkpoint()
+        checkpoint()
     summary["seconds"] = round(time.time() - t0, 1)
-    if todo or dropped:
+    if not todo and dropped:
         atomic_save_npy(np, dino_path, dino.astype(np.float16)); atomic_save_npy(np, col_path, col.astype(np.float32))
         tmp = rows_path + ".tmp"; json.dump(rows, open(tmp, "w")); os.replace(tmp, rows_path)  # rows last
     summary["total"] = len(rows)

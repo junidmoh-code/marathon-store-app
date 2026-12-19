@@ -13,7 +13,7 @@ export function paths(dir = stateDir()) {
     rows: path.join(dir, "emb", "rows.json"), dino: path.join(dir, "emb", "dino.npy"), colour: path.join(dir, "emb", "colour.npy"),
     shortlistInput: path.join(dir, "shortlist-input.json"), pairs: path.join(dir, "pairs.json"),
     shortlist: path.join(dir, "shortlist.json"), identity: path.join(dir, "identity.json"),
-    judged: path.join(dir, "judged.json"), runs: path.join(dir, "runs.jsonl"), logs: path.join(dir, "logs"),
+    judged: path.join(dir, "judged.json"), failures: path.join(dir, "failures.json"), runs: path.join(dir, "runs.jsonl"), logs: path.join(dir, "logs"),
     judgeRaw: path.join(dir, "judge-raw"), judgeSystem: path.join(dir, "judge-system.txt"),
     published: path.join(dir, "published.json"), lock: path.join(dir, "lock"),
   };
@@ -34,15 +34,33 @@ export function writeJsonAtomic(file, value, mode = 0o644) {
   fs.renameSync(tmp, file);
 }
 
-export const LOCK_STALE_MS = 6 * 3600e3;
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
 
-/** → true when taken, false when a live (non-stale) lock exists. */
+/**
+ * Atomic create (O_EXCL). A lock whose pid is ALIVE is never stolen, however old; it is stale only when its pid is dead
+ * (or the file is unreadable and over a minute old). → true when taken, false when someone live holds it.
+ */
 export function takeLock(file, now = Date.now()) {
-  const cur = readJson(file);
-  if (cur && Number.isFinite(cur.pid) && now - Number(cur.at) < LOCK_STALE_MS && alive(cur.pid) && cur.pid !== process.pid) return false;
-  fs.writeFileSync(file, JSON.stringify({ pid: process.pid, at: now }));
-  return true;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const fd = fs.openSync(file, "wx");
+      fs.writeSync(fd, JSON.stringify({ pid: process.pid, at: now }));
+      fs.closeSync(fd);
+      return true;
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+    }
+    const cur = readJson(file);
+    if (cur && Number.isFinite(cur.pid)) {
+      if (alive(cur.pid)) return false;
+    } else {
+      let age = 0;
+      try { age = now - fs.statSync(file).mtimeMs; } catch { /* vanished: retry */ }
+      if (age < 60e3) return false; // being written right now
+    }
+    try { fs.unlinkSync(file); } catch { /* someone else removed it */ }
+  }
+  return false;
 }
 export function releaseLock(file) {
   const cur = readJson(file);

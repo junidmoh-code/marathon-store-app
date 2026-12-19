@@ -20,7 +20,8 @@ export const MIN_CONFIDENCE = 0.6;
 export const CURSOR_MAX_AGE_MS = 25 * 24 * 3600e3;
 
 export const sha1 = (s) => crypto.createHash("sha1").update(String(s)).digest("hex");
-export const photoKeyOf = (url) => sha1(url).slice(0, 12);
+// The key changes when the URL changes OR the photo was re-shot at the same URL (photoUpdatedAt / studioPhotoSource.at).
+export const photoKeyOf = (url, photoUpdatedAt = 0, studioAt = 0) => sha1(`${url}|${Number(photoUpdatedAt) || 0}|${Number(studioAt) || 0}`).slice(0, 12);
 /** Same id the app's /duplicate_candidates uses. */
 export const pairId = (a, b) => [a, b].sort().join("__");
 
@@ -54,7 +55,7 @@ export function buildRecord(fields, now = Date.now()) {
     retailPrice: Number.isFinite(Number(f.retailPrice)) && f.retailPrice !== null && f.retailPrice !== "" ? Number(f.retailPrice) : null,
     mergedInto: f.mergedInto ? String(f.mergedInto) : null,
     deactivated: !!f.deactivated,
-    photo, photoKey: photo ? photoKeyOf(photo) : null, studio: !!studio,
+    photo, photoKey: photo ? photoKeyOf(photo, f.photoUpdatedAt, f.studioPhotoSource?.at) : null, studio: !!studio,
     footwear: isFootwearProduct(f), seenAt: now,
   };
 }
@@ -182,7 +183,7 @@ export function selectConfirmed({ judged, shortlistById, products, fresh = {}, d
     if (!j || j.verdict !== "same" || !(Number(j.confidence) >= MIN_CONFIDENCE)) continue;
     const row = shortlistById.get(id);
     if (!row) continue;
-    const [p1, p2] = id.split("__");
+    const p1 = row.a, p2 = row.b; // shortlist rows carry a < b (pairId order); never re-split the id
     const r1 = products[p1], r2 = products[p2];
     if (!isEligible(r1) || !isEligible(r2)) continue;
     const f1 = fresh[p1], f2 = fresh[p2];
@@ -194,28 +195,57 @@ export function selectConfirmed({ judged, shortlistById, products, fresh = {}, d
   return out;
 }
 
-/** Confirmed pairs → the /config/duplicates/ready groups (top MAX_GROUPS by strength). Pure. */
-export function buildGroups(confirmed, products, max = MAX_GROUPS) {
-  const comps = connectedComponents(confirmed);
-  const groups = comps.map((pids) => {
+/**
+ * Every CURRENT verdict (photoKeys still match) as [{a, b, verdict}] — the evidence a group is checked against.
+ * Entries carry a/b (judge.mjs stores them); older entries fall back to the shortlist row.
+ */
+export function currentVerdicts({ judged, shortlistById, products }) {
+  const out = [];
+  for (const [id, j] of Object.entries(judged || {})) {
+    const a = j?.a ?? shortlistById.get(id)?.a, b = j?.b ?? shortlistById.get(id)?.b;
+    if (!a || !b || !j.verdict) continue;
+    if (!Array.isArray(j.photoKeys) || j.photoKeys[0] !== products[a]?.photoKey || j.photoKeys[1] !== products[b]?.photoKey) continue;
+    out.push({ a, b, verdict: j.verdict });
+  }
+  return out;
+}
+
+const mkGroup = (pids, mine, products) => {
+  const pairs = {};
+  let strength = 0;
+  for (const p of mine) {
+    pairs[p.pairId] = { confidence: p.confidence, reason: p.reason };
+    strength = Math.max(strength, p.confidence * p.score);
+  }
+  const prods = {};
+  for (const pid of pids) {
+    const r = products[pid] || {};
+    prods[pid] = { name: r.name ?? null, brand: r.brand ?? null, code: r.styleCodeNormalised ?? r.styleCode ?? null, price: r.retailPrice ?? null, photo: r.photo ?? null, studio: !!r.studio };
+  }
+  return { groupId: groupIdOf(pids), pids, pairs, strength: Math.round(strength * 1e4) / 1e4, footwear: pids.some((p) => products[p]?.footwear), products: prods };
+};
+
+/**
+ * Confirmed pairs → groups (array, strongest first, top `max`). A connected component is published whole ONLY
+ * when every pair between its pids that has a verdict says "same". If any pair inside it was judged otherwise
+ * (different / unsure) the component is split: each confirmed pair is published as its own 2-group. Pure.
+ * verdicts: currentVerdicts(...) (optional; without it nothing can veto).
+ */
+export function buildGroups(confirmed, products, max = MAX_GROUPS, verdicts = []) {
+  const groups = [];
+  for (const pids of connectedComponents(confirmed)) {
     const set = new Set(pids);
     const mine = confirmed.filter((p) => set.has(p.a));
-    const pairs = {};
-    let strength = 0;
-    for (const p of mine) {
-      pairs[p.pairId] = { confidence: p.confidence, reason: p.reason };
-      strength = Math.max(strength, p.confidence * p.score);
-    }
-    const prods = {};
-    for (const pid of pids) {
-      const r = products[pid] || {};
-      prods[pid] = { name: r.name ?? null, brand: r.brand ?? null, code: r.styleCodeNormalised ?? r.styleCode ?? null, price: r.retailPrice ?? null, photo: r.photo ?? null, studio: !!r.studio };
-    }
-    return { groupId: groupIdOf(pids), pids, pairs, strength: Math.round(strength * 1e4) / 1e4, footwear: pids.some((p) => products[p]?.footwear), products: prods };
-  });
+    const contested = verdicts.some((v) => v.verdict !== "same" && set.has(v.a) && set.has(v.b));
+    if (!contested) { groups.push(mkGroup(pids, mine, products)); continue; }
+    for (const p of mine) groups.push(mkGroup([p.a, p.b].sort(), [p], products));
+  }
   groups.sort((x, y) => y.strength - x.strength || (x.groupId < y.groupId ? -1 : 1));
   return groups.slice(0, max);
 }
+
+/** The /config/duplicates/ready `groups` value: a MAP keyed by groupId (RTDB-safe), insertion order = strength order. */
+export const groupsMap = (groups) => Object.fromEntries(groups.map((g) => [g.groupId, g]));
 
 /** Comparable form of a ready doc (no updatedAt) for the "changed?" check. */
 export const readyFingerprint = (ready) => JSON.stringify({ v: ready.v, groups: ready.groups });

@@ -1,7 +1,7 @@
 // [S127-DUPLICATES] tests: pure core (lib.mjs)
 import { describe, expect, it } from "vitest";
 import {
-  MAX_GROUPS, buildGroups, buildRecord, buildShortlist, connectedComponents, groupIdOf, isDismissed, isEligible,
+  MAX_GROUPS, buildGroups, buildRecord, currentVerdicts, groupsMap, buildShortlist, connectedComponents, groupIdOf, isDismissed, isEligible,
   pairId, photoKeyOf, planPhotos, productPidOfFeedEntry, readyFingerprint, selectConfirmed, siblingPairSet,
 } from "./lib.mjs";
 
@@ -143,7 +143,7 @@ describe("grouping", () => {
 
 describe("publish payload", () => {
   const products = { a: rec({ photoKey: "ka", name: "A", styleCodeNormalised: "CODE1", retailPrice: 100, studio: true }), b: rec({ photoKey: "kb", name: "B" }), c: rec({ photoKey: "kc" }), d: rec({ photoKey: "kd", footwear: false }) };
-  const row = (id, score = 0.9, footwear = true) => [id, { pairId: id, score, footwear }];
+  const row = (id, score = 0.9, footwear = true) => [id, { pairId: id, a: id.split("__")[0], b: id.split("__")[1], score, footwear }];
   const shortlistById = new Map([row("a__b"), row("b__c", 0.85), row("c__d", 0.9, false)]);
   const j = (conf, keys, verdict = "same") => ({ verdict, confidence: conf, reason: "same shoe", photoKeys: keys });
   const judged = { a__b: j(0.9, ["ka", "kb"]), b__c: j(0.8, ["kb", "kc"]), c__d: j(0.7, ["kc", "kd"]) };
@@ -177,11 +177,40 @@ describe("publish payload", () => {
   it("a judged pair that fell off the shortlist is not published", () => {
     expect(sel({ shortlistById: new Map([row("a__b")]) }).map((x) => x.pairId)).toEqual(["a__b"]);
   });
+  it("a component with a 'different' pair inside is split into its confirmed pairs as 2-groups", () => {
+    const confirmed = sel().filter((x) => x.pairId !== "c__d"); // chain a-b-c
+    const verdicts = [{ a: "a", b: "b", verdict: "same" }, { a: "b", b: "c", verdict: "same" }, { a: "a", b: "c", verdict: "different" }];
+    const groups = buildGroups(confirmed, products, MAX_GROUPS, verdicts);
+    expect(groups.map((g) => g.pids)).toEqual([["a", "b"], ["b", "c"]]);
+    expect(groups.map((g) => g.groupId).sort()).toEqual(["a__b", "b__c"]);
+    // an 'unsure' inside blocks the merge too; all-same (or no contrary verdict) keeps the whole component
+    expect(buildGroups(confirmed, products, MAX_GROUPS, [{ a: "a", b: "c", verdict: "unsure" }])).toHaveLength(2);
+    expect(buildGroups(confirmed, products, MAX_GROUPS, [{ a: "a", b: "c", verdict: "same" }])).toHaveLength(1);
+    expect(buildGroups(confirmed, products, MAX_GROUPS, [{ a: "a", b: "z", verdict: "different" }])).toHaveLength(1);
+  });
+  it("currentVerdicts uses stored a/b (or the shortlist row) and ignores entries whose photos changed", () => {
+    const v = currentVerdicts({ judged: { a__b: { verdict: "different", photoKeys: ["ka", "kb"], a: "a", b: "b" }, b__c: { verdict: "different", photoKeys: ["OLD", "kc"] } }, shortlistById, products });
+    expect(v).toEqual([{ a: "a", b: "b", verdict: "different" }]);
+  });
+  it("groupsMap keys groups by groupId, order preserved", () => {
+    const g = buildGroups(sel(), products);
+    const m = groupsMap(g);
+    expect(Object.keys(m)).toEqual(g.map((x) => x.groupId));
+    expect(m[g[0].groupId].pids).toEqual(["a", "b", "c", "d"]);
+  });
   it("caps at 300, strongest first", () => {
     const confirmed = Array.from({ length: 305 }, (_, i) => ({ pairId: `p${i}__q${i}`, a: `p${i}`, b: `q${i}`, confidence: 0.6 + (i % 100) / 1000, score: 0.9, footwear: true, reason: "" }));
     const groups = buildGroups(confirmed, {});
     expect(groups).toHaveLength(MAX_GROUPS);
     for (let i = 1; i < groups.length; i++) expect(groups[i - 1].strength).toBeGreaterThanOrEqual(groups[i].strength);
+  });
+  it("photoKey changes when the photo was re-shot at the same URL", () => {
+    const a = buildRecord({ name: "A", photoUrl: "https://x/a.jpg" }), b = buildRecord({ name: "A", photoUrl: "https://x/a.jpg", photoUpdatedAt: 5 });
+    const c = buildRecord({ name: "A", studioPhotoUrl: "https://firebasestorage.googleapis.com/v0/b/x/o/products%2Fp1%2Fstudio.jpg?alt=media", studioPhotoSource: { at: 9 } });
+    const d = buildRecord({ name: "A", studioPhotoUrl: "https://firebasestorage.googleapis.com/v0/b/x/o/products%2Fp1%2Fstudio.jpg?alt=media", studioPhotoSource: { at: 10 } });
+    expect(a.photoKey).not.toBe(b.photoKey);
+    expect(c.photoKey).not.toBe(d.photoKey);
+    expect(a.photoKey).toBe(photoKeyOf("https://x/a.jpg"));
   });
   it("fingerprint ignores updatedAt", () => {
     const g = buildGroups(sel(), products);

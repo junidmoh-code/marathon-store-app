@@ -4,6 +4,7 @@
 //   --dino-min X (default 0.80)  --score-min X (default 0.80): the shortlist thresholds
 //   --only-step: collect | photos | embed | shortlist | judge | publish. Any failing step stops the run, exit 1 (publish never runs).
 import fs from "node:fs";
+import { pathToFileURL } from "node:url";
 import { ensureDirs, makeLogger, paths, releaseLock, takeLock } from "./state.mjs";
 
 export const STEPS = ["collect", "photos", "embed", "shortlist", "judge", "publish"];
@@ -22,6 +23,7 @@ export function parseArgs(argv) {
     else if (a === "--only-step") f.only = argv[++i];
     else throw new Error(`unknown flag ${a}`);
   }
+  if (f.dryRun) f.noJudge = true; // a dry run never spends the subscription
   if (f.only && !STEPS.includes(f.only)) throw new Error(`--only-step must be one of ${STEPS.join(", ")}`);
   for (const k of ["dinoMin", "scoreMin"]) if (f[k] != null && !(f[k] > 0 && f[k] <= 1.2)) throw new Error(`--${k === "dinoMin" ? "dino-min" : "score-min"} needs a number in (0, 1.2]`);
   for (const k of ["maxJudge", "limit"]) if (f[k] != null && !(f[k] > 0)) throw new Error(`--${k === "maxJudge" ? "max-judge" : "limit"} needs a positive number`);
@@ -30,7 +32,7 @@ export function parseArgs(argv) {
 
 /** Which steps run for these flags. */
 export function plan(f) {
-  if (f.only) return [f.only];
+  if (f.only) return f.only === "judge" && f.noJudge ? [] : [f.only];
   return STEPS.filter((s) => !(s === "judge" && f.noJudge) && !(s === "publish" && f.noPublish));
 }
 
@@ -54,7 +56,7 @@ async function main() {
       else if (step === "embed") res = (await import("./embed.mjs")).run({ p, log });
       else if (step === "shortlist") res = (await import("./shortlist.mjs")).run({ rtdb: await getRtdb(), p, log, ...(f.dinoMin ? { dinoMin: f.dinoMin } : {}), ...(f.scoreMin ? { scoreMin: f.scoreMin } : {}) });
       else if (step === "judge") res = (await import("./judge.mjs")).run({ p, log, ...(f.maxJudge ? { maxJudge: f.maxJudge } : {}) });
-      else res = (await import("./publish.mjs")).run({ rtdb: await getRtdb(), p, log, dryRun: f.dryRun });
+      else res = (await import("./publish.mjs")).run({ rtdb: await getRtdb(), p, log, dryRun: f.dryRun, status: summary.steps.judge?.stopped || "ok" });
       res = await res;
       summary.steps[step] = { ms: Date.now() - s0, ...res };
       if (step === "embed" && res?.stopped === "memory") { summary.status = "stopped-memory"; log("run: memory pressure — stopping cleanly, nothing published"); process.exitCode = 3; break; }
@@ -73,4 +75,4 @@ async function main() {
   return process.exitCode || 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main().then((c) => process.exit(c || 0));
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) main().then((c) => process.exit(c || 0));

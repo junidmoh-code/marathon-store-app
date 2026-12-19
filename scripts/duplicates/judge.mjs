@@ -38,6 +38,7 @@ export function usageOf(j) {
   return {
     input: Number(u.input_tokens) || 0, output: Number(u.output_tokens) || 0,
     providers: models.map(([, v]) => v?.provider).filter(Boolean),
+    models: models.map(([k]) => k),
     fallbackCredit: u.fallback_credit ?? null, // non-null = stop
   };
 }
@@ -79,6 +80,10 @@ export function evaluateCall({ out = "", code = 0 }, { usageStop = USAGE_STOP } 
   if (rateLimit?.status === "rejected") return { ...base, hardStop: "rate limit rejected" };
   if (rateLimit?.usingOverage) return { ...base, hardStop: "overage in use" };
   if (usage.fallbackCredit != null) return { ...base, hardStop: "fallback_credit" };
+  const fable = usage.models.find((m) => /fable/i.test(m));
+  if (fable) return { ...base, hardStop: `model ${fable} is Fable, never allowed` };
+  const notOpus = usage.models.find((m) => !/opus/i.test(m));
+  if (notOpus) return { ...base, hardStop: `model ${notOpus} is not Opus` };
   if (usage.providers.some((p) => p !== "firstParty")) return { ...base, hardStop: `provider ${usage.providers.join(",")} is not firstParty` };
   if (!j || code !== 0) return { ...base, failure: !j ? "no result in the stream" : `exit ${code}` };
   return { ...base, softStop: utilization != null && utilization >= usageStop ? `utilization ${utilization} >= ${usageStop}` : null };
@@ -110,11 +115,28 @@ export function readUsagePct(bin = USAGE_PCT_BIN) {
   return { pct: parseUsagePct(r.stdout, r.status), raw: String(r.stdout || r.stderr || "").trim().split("\n")[0] };
 }
 
+/** `claude auth status` stdout → { ok, why }. Copied from dm-agent subscription.js parseLogin. Pure. */
+export function parseLogin(stdout) {
+  let st = null;
+  try { st = JSON.parse(stdout); } catch { st = null; }
+  if (!st?.loggedIn) return { ok: false, why: "claude is not logged in on this Mac mini" };
+  if (st.authMethod !== "claude.ai") return { ok: false, why: `claude is logged in by ${st.authMethod}, not the claude.ai subscription` };
+  if (st.apiProvider && st.apiProvider !== "firstParty") return { ok: false, why: `claude answers through ${st.apiProvider}, not the subscription` };
+  return { ok: true, plan: st.planTier || st.subscriptionType || "subscription" };
+}
+
 // ── I/O ──
 function findClaude() {
   if (process.env.DUP_CLAUDE_BIN) return process.env.DUP_CLAUDE_BIN;
   for (const c of [path.join(os.homedir(), ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]) if (fs.existsSync(c)) return c;
   return "claude";
+}
+
+/** Preflight: `claude auth status` (no model call). Judging does not start unless it is the claude.ai subscription. */
+export function loginStatus() {
+  const r = spawnSync(findClaude(), ["auth", "status"], { env: subscriptionEnv(), encoding: "utf8", timeout: 30e3 });
+  if (r.error) return { ok: false, why: `claude could not be run (${r.error.message})` };
+  return parseLogin(r.stdout);
 }
 
 /** One `claude -p` call. cwd = an empty temp dir. → { out, err, code, ms }. The raw stream is kept (0600) by the caller. */
@@ -150,42 +172,54 @@ const factsOf = (pid, rec, identity) => ({
  * deps are injectable for tests: invoke, usage, now.
  * → { judged, failed, skipped, missingImages, stopped: string|null, usagePct }
  */
+export const NO_READING_STOP = 5; // calls in a row without any usage reading (usage-pct value or the call's own)
+export const PAIR_FAILS_SKIP = 3;    // same photoKeys failed this often: skipped until a photo changes
+
 export async function run({ p, log = () => {}, maxJudge = DEFAULT_MAX_JUDGE, maxMinutes = MAX_MINUTES, usageStop = USAGE_STOP,
-  invoke = invokeClaude, usage = readUsagePct, now = () => Date.now() }) {
+  invoke = invokeClaude, usage = readUsagePct, login = loginStatus, now = () => Date.now() }) {
   const t0 = now();
   const products = readJson(p.products, {}) || {};
   const shortlist = readJson(p.shortlist, []) || [];
   const identity = readJson(p.identity, {}) || {};
   const judged = readJson(p.judged, {}) || {};
+  const failures = readJson(p.failures, {}) || {};
   const res = { judged: 0, failed: 0, skipped: 0, missingImages: 0, stopped: null, usagePct: null };
   const stop = (why) => { res.stopped = why; log(`judge: STOP — ${why}`); return res; };
+
+  const lg = login();
+  if (!lg.ok) return stop(`login check failed: ${lg.why}: judging nothing this run`);
 
   const u0 = usage();
   res.usagePct = u0.pct;
   // usage-pct goes STALE when Jamie has made no call for 30 min (common at night). Then the judge measures
   // for itself: every call's own rate_limit_event must carry a utilization, or judging stops.
-  const measureOnly = u0.pct == null;
-  if (measureOnly) log(`judge: usage-pct unknown (${u0.raw || "usage-pct failed"}): judging on each call's own rate-limit reading`);
+  let haveReading = u0.pct != null;
+  let sinceReading = 0; // calls since the last real reading
+  if (!haveReading) log(`judge: usage-pct unknown (${u0.raw || "usage-pct failed"}): judging on each call's own rate-limit reading`);
   if (u0.pct >= usageStop * 100) return stop(`usage ${u0.pct}% >= ${usageStop * 100}%: judging nothing this run`);
 
   fs.mkdirSync(p.judgeRaw, { recursive: true, mode: 0o700 });
   pruneRaw(p.judgeRaw, now());
   fs.writeFileSync(p.judgeSystem, SYSTEM_PROMPT, { mode: 0o600 });
 
-  let streak = 0, sinceCheck = 0;
+  let transportStreak = 0, sinceCheck = 0, calls = 0;
+  const saveFailures = () => writeJsonAtomic(p.failures, failures);
   for (const row of shortlist) {
-    const [pa, pb] = row.pairId.split("__"); // pairId order: sorted pids — photoKeys are stored in this order
+    const { a: pa, b: pb } = row; // never re-split the pairId
     const ra = products[pa], rb = products[pb];
     if (!ra?.photoKey || !rb?.photoKey) continue;
     const keys = [ra.photoKey, rb.photoKey];
+    const same = (k) => k?.[0] === keys[0] && k?.[1] === keys[1];
     const prior = judged[row.pairId];
-    if (prior && prior.photoKeys?.[0] === keys[0] && prior.photoKeys?.[1] === keys[1]) { res.skipped++; continue; }
-    if (res.judged + res.failed >= maxJudge) return stop(`reached --max-judge ${maxJudge}`);
+    if (prior && same(prior.photoKeys)) { res.skipped++; continue; }
+    const fl = failures[row.pairId];
+    if (fl && same(fl.photoKeys) && fl.fails >= PAIR_FAILS_SKIP) { res.skipped++; continue; }
+    if (calls >= maxJudge) return stop(`reached --max-judge ${maxJudge}`);
     if (now() - t0 > maxMinutes * 60e3) return stop(`wall clock past ${maxMinutes} min`);
     if (sinceCheck >= USAGE_RECHECK_EVERY) {
       sinceCheck = 0;
       const u = usage();
-      if (u.pct != null) res.usagePct = u.pct; else res.usagePct = res.usagePct ?? null;
+      if (u.pct != null) { res.usagePct = u.pct; haveReading = true; sinceReading = 0; }
       if (u.pct != null && u.pct >= usageStop * 100) return stop(`usage ${u.pct}% on re-check`);
     }
     let imgA, imgB;
@@ -193,31 +227,38 @@ export async function run({ p, log = () => {}, maxJudge = DEFAULT_MAX_JUDGE, max
       imgA = fs.readFileSync(path.join(p.photos, `${pa}-${ra.photoKey}.jpg`)).toString("base64");
       imgB = fs.readFileSync(path.join(p.photos, `${pb}-${rb.photoKey}.jpg`)).toString("base64");
     } catch { res.missingImages++; continue; }
-    sinceCheck++;
+    sinceCheck++; calls++;
     const content = buildJudgeContent({ a: factsOf(pa, ra, identity), b: factsOf(pb, rb, identity), imgA, imgB });
     const call = await invoke({ content, sysFile: p.judgeSystem });
     fs.writeFileSync(path.join(p.judgeRaw, `${row.pairId}.jsonl`), call.out || call.err || "", { mode: 0o600 });
     const ev = evaluateCall(call, { usageStop });
-    if (ev.utilization != null) res.usagePct = Math.round(ev.utilization * 100);
     if (ev.hardStop) return stop(ev.hardStop);
-    if (ev.utilization == null && (measureOnly || res.usagePct == null)) return stop("no usage reading from usage-pct or from the call: stopping to protect Jamie's share");
+    if (ev.utilization != null) { res.usagePct = Math.round(ev.utilization * 100); haveReading = true; sinceReading = 0; } else sinceReading++;
     let failure = ev.failure || null, verdict = null;
+    const transport = !!ev.failure;
     if (!failure) {
       const v = parseVerdict(ev.text);
       if (v.ok) verdict = v.verdict; else failure = v.why;
     }
     if (failure) {
-      res.failed++; streak++;
+      res.failed++;
+      failures[row.pairId] = { fails: same(fl?.photoKeys) ? fl.fails + 1 : 1, lastWhy: failure, photoKeys: keys };
+      saveFailures();
       log(`judge: ${row.pairId} failed: ${failure}`);
-      if (streak >= FAIL_STREAK_STOP) return stop(`${FAIL_STREAK_STOP} failures in a row`);
-      continue;
+      // only TRANSPORT failures (no result / non-zero exit) count toward the streak: a model that answers badly is not an outage
+      if (transport) { if (++transportStreak >= FAIL_STREAK_STOP) return stop(`${FAIL_STREAK_STOP} failures in a row`); } else transportStreak = 0;
+    } else {
+      transportStreak = 0;
+      if (failures[row.pairId]) { delete failures[row.pairId]; saveFailures(); }
+      judged[row.pairId] = { ...verdict, a: pa, b: pb, photoKeys: keys, at: now(), model: "opus", ms: call.ms, utilization: ev.utilization };
+      writeJsonAtomic(p.judged, judged); // after every pair: a crash loses nothing
+      res.judged++;
+      log(`judge: ${row.pairId} → ${verdict.verdict} ${verdict.confidence}`);
     }
-    streak = 0;
-    judged[row.pairId] = { ...verdict, photoKeys: keys, at: now(), model: "opus", ms: call.ms, utilization: ev.utilization };
-    writeJsonAtomic(p.judged, judged); // after every pair: a crash loses nothing
-    res.judged++;
-    log(`judge: ${row.pairId} → ${verdict.verdict} ${verdict.confidence}`);
+    // the call's answer (if it parsed) is already paid for and kept above; now the guards
     if (ev.softStop) return stop(ev.softStop);
+    if (!haveReading) return stop("no usage reading from usage-pct or from the call: stopping to protect Jamie's share");
+    if (sinceReading >= NO_READING_STOP) return stop(`${NO_READING_STOP} calls without a usage reading`);
   }
   log("judge: done", res);
   return res;

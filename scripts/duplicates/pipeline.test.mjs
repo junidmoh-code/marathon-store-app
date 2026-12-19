@@ -30,7 +30,7 @@ describe("collect", () => {
     expect(r1).toMatchObject({ mode: "full", read: 4, eligible: 1, merged: 1, noPhoto: 1, deactivated: 1 });
     expect(rtdb.calls.get.every((x) => /^products\/p\d\/\w+$/.test(x))).toBe(true); // narrow reads only
     expect(rtdb.calls.get).not.toContain("products");
-    expect(readJson(p.cursor)).toEqual({ key: "-N001", at: 1000 });
+    expect(readJson(p.cursor)).toEqual({ key: "-N001", at: 1000, fullAt: 1000 });
     // change p2 (un-merge), p5 is new, a stock row change is ignored, then run again
     rtdb.root.products.p2 = prod(2);
     rtdb.root.products.p5 = prod(5);
@@ -63,6 +63,19 @@ describe("collect", () => {
     expect((await collect({ rtdb, p, now: 3000 })).mode).toBe("incremental");
     expect((await collect({ rtdb, p, now: 3000 + 26 * 24 * 3600e3 })).mode).toBe("full");
   });
+  it("self-heals: a product the feed never named is picked up, a vanished one is marked gone, a full refresh after 7 days", async () => {
+    const rtdb = fakeRtdb({ products: { p1: prod(1), p2: prod(2) } });
+    const p = tmp();
+    await collect({ rtdb, p, now: 1000 });
+    rtdb.root.products.p9 = prod(9); // no feed entry at all
+    delete rtdb.root.products.p2;    // vanished, no feed entry
+    const r = await collect({ rtdb, p, now: 2000 });
+    expect(r).toMatchObject({ mode: "incremental", read: 1, vanished: 1 });
+    expect(readJson(p.products).p9.photo).toBeTruthy();
+    expect(readJson(p.products).p2.gone).toBe(true);
+    expect(readJson(p.cursor).fullAt).toBe(1000);
+    expect((await collect({ rtdb, p, now: 1000 + 8 * 24 * 3600e3 })).mode).toBe("full");
+  });
   it("readFeed pages through more than one page", async () => {
     const mc = {};
     for (let i = 0; i < 4500; i++) mc[`-N${String(i).padStart(6, "0")}`] = { n: "products", k: `p${i % 7}`, t: i };
@@ -88,11 +101,30 @@ describe("publish", () => {
     expect(r1).toMatchObject({ groups: 1, changed: true, confirmedPairs: 1 });
     expect(rtdb.calls.set).toEqual(["config/duplicates/ready", "config/duplicates/stats"]);
     expect(rtdb.root.config.duplicates.ready.v).toBe(1);
-    expect(rtdb.root.config.duplicates.stats).toMatchObject({ judged: 1, confirmed: 1, waiting: 0, readyGroups: 1, scanned: { footwear: 2, rest: 0 } });
+    expect(rtdb.root.config.duplicates.ready.groups["a__b"]).toMatchObject({ groupId: "a__b" });
+    expect(Array.isArray(rtdb.root.config.duplicates.ready.groups)).toBe(false);
+    expect(rtdb.root.config.duplicates.stats).toMatchObject({ status: "ok", lastRunAt: 1, judged: 1, confirmed: 1, waiting: 0, readyGroups: 1, scanned: { footwear: 2, rest: 0 } });
     rtdb.calls.set.length = 0;
     const r2 = await publish({ rtdb, p, ServerValue: TS });
     expect(r2.changed).toBe(false);
     expect(rtdb.calls.set).toEqual(["config/duplicates/stats"]);
+  });
+  it("stats carry the stop reason as status every run", async () => {
+    const p = tmp(); seed(p);
+    const rtdb = fakeRtdb({ products: { a: { name: "A" }, b: { name: "B" } } });
+    await publish({ rtdb, p, ServerValue: TS, status: "usage 80% on re-check" });
+    expect(rtdb.root.config.duplicates.stats).toMatchObject({ status: "usage 80% on re-check", lastRunAt: 1 });
+  });
+  it("a 'different' verdict inside a chain splits it: only confirmed pairs are published, as 2-groups", async () => {
+    const p = tmp();
+    const mk = (n, k) => ({ name: n, brand: "Nike", photo: `https://x/${n}.jpg`, photoKey: k, studio: false, footwear: true });
+    fs.writeFileSync(p.products, JSON.stringify({ a: mk("A", "ka"), b: mk("B", "kb"), c: mk("C", "kc") }));
+    fs.writeFileSync(p.shortlist, JSON.stringify(["a__b", "b__c", "a__c"].map((id) => ({ pairId: id, a: id[0], b: id[3], score: 0.9, footwear: true }))));
+    const j = (v, keys) => ({ verdict: v, confidence: 0.9, reason: "r", photoKeys: keys });
+    fs.writeFileSync(p.judged, JSON.stringify({ a__b: j("same", ["ka", "kb"]), b__c: j("same", ["kb", "kc"]), a__c: j("different", ["ka", "kc"]) }));
+    const rtdb = fakeRtdb({ products: { a: { name: "A" }, b: { name: "B" }, c: { name: "C" } } });
+    await publish({ rtdb, p, ServerValue: TS });
+    expect(Object.keys(rtdb.root.config.duplicates.ready.groups).sort()).toEqual(["a__b", "b__c"]);
   });
   it("a product merged live since judging is not published", async () => {
     const p = tmp(); seed(p);
@@ -128,15 +160,20 @@ describe("run flags + lock", () => {
     expect(() => parseArgs(["--only-step", "nope"])).toThrow();
     expect(() => parseArgs(["--bogus"])).toThrow();
   });
-  it("a live lock blocks, a stale or dead one does not", () => {
+  it("dry-run implies no judge", () => {
+    expect(plan(parseArgs(["--dry-run"]))).toEqual(["collect", "photos", "embed", "shortlist", "publish"]);
+    expect(plan(parseArgs(["--dry-run", "--only-step", "judge"]))).toEqual([]);
+    expect(plan(parseArgs(["--dry-run", "--only-step", "publish"]))).toEqual(["publish"]);
+  });
+  it("lock: atomic create; a live pid is never stolen (however old); a dead pid's lock is taken over", () => {
     const p = tmp();
     expect(takeLock(p.lock)).toBe(true);
-    fs.writeFileSync(p.lock, JSON.stringify({ pid: process.ppid, at: Date.now() }));
+    expect(takeLock(p.lock)).toBe(false); // our own pid is alive
+    fs.writeFileSync(p.lock, JSON.stringify({ pid: process.ppid, at: Date.now() - 30 * 3600e3 }));
     expect(takeLock(p.lock)).toBe(false);
-    fs.writeFileSync(p.lock, JSON.stringify({ pid: process.ppid, at: Date.now() - 7 * 3600e3 }));
-    expect(takeLock(p.lock)).toBe(true);
     fs.writeFileSync(p.lock, JSON.stringify({ pid: 999999, at: Date.now() }));
     expect(takeLock(p.lock)).toBe(true);
+    expect(readJson(p.lock).pid).toBe(process.pid);
     releaseLock(p.lock);
     expect(fs.existsSync(p.lock)).toBe(false);
   });
