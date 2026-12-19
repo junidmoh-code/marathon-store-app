@@ -4529,6 +4529,13 @@ exports.processStyleCodeCapture = require("./styleCode/processCapture.js").proce
 //   firebase deploy --only functions:mergeProducts
 exports.mergeProducts = require("./productMerge/mergeProducts.js").mergeProducts;
 
+// ─── DUPLICATES — duplicatesResolve (decide one group on the Duplicates card) ─
+// [S127-DUPLICATES] Same access as mergeProducts. Dismisses / excludes / closes a
+// group of /config/duplicates/ready; the dismissed pairs are never suggested
+// again. Pure plan in lib/duplicates-resolve.cjs. Never touches /products or /stock.
+//   firebase deploy --only functions:duplicatesResolve
+exports.duplicatesResolve = require("./duplicates/duplicatesResolve.js").duplicatesResolve;
+
 // ─── LABEL ALIASES — labelAlias (fuzzy label identity: match / add) ──────────
 // A label reading is an ALIAS, not a key: identity is assigned once at
 // registration and every later scan is a fuzzy token-overlap LOOKUP with a
