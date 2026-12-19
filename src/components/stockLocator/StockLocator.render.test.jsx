@@ -159,6 +159,96 @@ describe("Stock Locator", () => {
     expect(onExit).toHaveBeenCalledTimes(1);
   });
 
+  describe("phone keyboard only, results stacked from the bottom (19 Dec)", () => {
+    const NIKES = [
+      { id: "n1", name: "Nike Air Max 90 White", sizes: ["8"], retailPrice: 1500 },
+      { id: "n2", name: "Nike Air Force 1 Low", sizes: ["8"], retailPrice: 1300 },
+      { id: "n3", name: "Nike Dunk Low Panda", sizes: ["8"], retailPrice: 1400 },
+    ];
+    const mountWith = async (products) => {
+      let tree;
+      await act(async () => { tree = TestRenderer.create(<StockLocator products={products} onExit={() => {}} />, { createNodeMock: () => ({ focus() {}, blur() {} }) }); });
+      await settle();
+      return tree;
+    };
+    const names = (tree) => byClass(tree, "sl-rname").map((n) => textOf(n.props.children));
+
+    it("our on-screen keyboard is gone and nothing blocks the phone's own keyboard", async () => {
+      const tree = await mount();
+      expect(byClass(tree, "sl-osk")).toHaveLength(0);
+      expect(screen(tree)).not.toMatch(/\bOpen\b/);
+      const box = tree.root.findAll((n) => n.type === "input")[0];
+      expect(box.props.inputMode).toBeUndefined();
+      expect(box.props.readOnly).toBeUndefined();
+      expect(box.props.type).toBe("search");
+      expect(box.props.enterKeyHint).toBe("search");
+      expect(box.props.autoFocus).toBe(true);
+      // the only focus handler just notes that the keyboard is up; it never prevents anything
+      const ev = { preventDefault: vi.fn() };
+      await act(async () => { box.props.onFocus(ev); });
+      expect(ev.preventDefault).not.toHaveBeenCalled();
+    });
+
+    it("the search results list is stacked from the bottom: best match is the LOWEST row", async () => {
+      const { locatorSearch } = await import("./locatorSearch");
+      const tree = await mountWith(NIKES);
+      await type(tree, "nike");
+      const { items } = locatorSearch(NIKES, "nike");
+      expect(items.length).toBe(3);
+      expect(names(tree)).toEqual([...items].reverse().map((p) => p.name));
+      expect(names(tree).at(-1)).toBe(items[0].name);
+    });
+
+    it("the page fills the visible screen for the search step and releases it when a product opens", async () => {
+      const tree = await mountWith(NIKES);
+      const page = () => tree.root.find((n) => hasCls(n, "sl-page"));
+      expect(page().props.className).toContain("sl-fit");
+      await type(tree, "nike");
+      expect(page().props.className).toContain("sl-fit");
+      await act(async () => { byClass(tree, "sl-hit")[0].props.onClick(); });
+      await settle();
+      expect(page().props.className).not.toContain("sl-fit");
+    });
+
+    it("the search step follows the visible viewport (phone keyboard open) and cleans up", async () => {
+      const listeners = {};
+      const vv = { height: 500, offsetTop: 0, addEventListener: (n, f) => { listeners[n] = f; }, removeEventListener: (n) => { delete listeners[n]; } };
+      vi.stubGlobal("window", { visualViewport: vv, localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, removeEventListener() {} });
+      try {
+        const tree = await mountWith(NIKES);
+        const page = () => tree.root.find((n) => hasCls(n, "sl-page"));
+        expect(page().props.style.height).toBe(500);
+        vv.height = 300; vv.offsetTop = 12;
+        await act(async () => { listeners.resize(); });
+        expect(page().props.style.height).toBe(300);
+        expect(page().props.style.top).toBe(12);
+        await act(async () => { tree.unmount(); });
+        expect(Object.keys(listeners)).toHaveLength(0);
+      } finally { vi.unstubAllGlobals(); }
+    });
+
+    it("Recent on the empty screen: most recent is the LOWEST row", async () => {
+      const mem = { "marathon.stockLocator.recent": JSON.stringify(["n3", "n1", "n2"]) };
+      vi.stubGlobal("window", { localStorage: { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } }, addEventListener() {}, removeEventListener() {} });
+      try {
+        const tree = await mountWith(NIKES);
+        expect(names(tree)).toEqual(["Nike Air Force 1 Low", "Nike Air Max 90 White", "Nike Dunk Low Panda"]);
+      } finally { vi.unstubAllGlobals(); }
+    });
+
+    it("Enter on the phone keyboard still opens the best match", async () => {
+      const { locatorSearch } = await import("./locatorSearch");
+      const tree = await mountWith(NIKES);
+      await type(tree, "nike");
+      const best = locatorSearch(NIKES, "nike").items[0];
+      const form = tree.root.find((n) => n.type === "form");
+      await act(async () => { form.props.onSubmit({ preventDefault() {} }); });
+      await settle();
+      expect(screen(tree)).toContain(best.name);
+      expect(rows(tree).length).toBeGreaterThan(0);
+    });
+  });
+
   it("round back button: from an opened product goes to results, otherwise onExit", async () => {
     const onExit = vi.fn();
     let tree;

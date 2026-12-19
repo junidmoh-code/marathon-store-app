@@ -13,13 +13,12 @@
 // for the product on screen (useLocatorStock.js). Never a whole location.
 import React, { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathState } from "../stock/useStock";
-import { FONT, BLUE } from "../stock/ui";
+import { FONT } from "../stock/ui";
 import { SizeTag } from "../SizeTag";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { retailPriceOf } from "../../utils/retailPrice";
 import { brandInfo } from "../../utils/brands";
-import OnScreenKeyboard, { isTouchOnlyDevice } from "../OnScreenKeyboard";
 import { locatorSearch } from "./locatorSearch";
 import { locatorView, labelNumberOf, locationKind, READ_LOCATION_IDS } from "./locatorCore";
 import { useLocatorStock, useOnline } from "./useLocatorStock";
@@ -161,6 +160,23 @@ function ProductResult({ product, registry, online, onRetry }) {
   );
 }
 
+// The part of the screen the user can actually see: it shrinks when the phone's
+// own keyboard opens (iPhone Safari and Android Chrome shrink the VISUAL viewport,
+// not the layout one). Null where unsupported — CSS then falls back to 100dvh.
+function useVisibleViewport(active) {
+  const [vp, setVp] = useState(null);
+  useEffect(() => {
+    const v = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!active || !v) { setVp(null); return undefined; }
+    const on = () => setVp({ h: Math.round(v.height), top: Math.round(v.offsetTop) });
+    on();
+    v.addEventListener("resize", on);
+    v.addEventListener("scroll", on);
+    return () => { v.removeEventListener("resize", on); v.removeEventListener("scroll", on); };
+  }, [active]);
+  return vp;
+}
+
 export default function StockLocator({ products = [], onExit }) {
   // Read through usePathState (not a bare null) so a denied /locations read just
   // falls back to the seed labels instead of blocking the screen.
@@ -172,10 +188,10 @@ export default function StockLocator({ products = [], onExit }) {
   const [openId, setOpenId] = useState(null);
   const [nonce, setNonce] = useState(0);
   const [recent, setRecent] = useState(readRecent);
-  const [osk] = useState(isTouchOnlyDevice);
   const inputRef = useRef(null);
-  const oskRef = useRef(null);
-  const [oskH, setOskH] = useState(280);
+  const bodyRef = useRef(null);
+  const nearBottom = useRef(true);
+  const [typing, setTyping] = useState(false); // the phone keyboard is up (input focused)
 
   useEffect(() => { inputRef.current?.focus?.(); }, []);
 
@@ -185,13 +201,19 @@ export default function StockLocator({ products = [], onExit }) {
 
   const shownId = openId || search.exact?.id || null;
   const product = shownId ? byId.get(shownId) || (search.exact?.id === shownId ? search.exact : null) : null;
-  const showOsk = osk && !openId;
+  // The search step fills the VISIBLE screen (above the phone's own keyboard)
+  // and stacks its list from the bottom. The product screen scrolls as before.
+  const fit = !product;
+  const vp = useVisibleViewport(fit);
 
-  useLayoutEffect(() => {
-    if (showOsk && oskRef.current?.offsetHeight) setOskH(oskRef.current.offsetHeight);
-  }, [showOsk, query]);
+  // Keep the best match (the lowest row) in view as the list changes.
+  const pin = () => { const el = bodyRef.current; if (el) el.scrollTop = el.scrollHeight; };
+  useLayoutEffect(() => { if (fit) { nearBottom.current = true; pin(); } }, [fit, search, recent]);
+  // The keyboard opening or closing re-pins only if the user had not scrolled up.
+  useLayoutEffect(() => { if (fit && nearBottom.current) pin(); }, [fit, vp?.h]);
+  const onBodyScroll = (e) => { const el = e.currentTarget; nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; };
 
-  const open = (id) => { setOpenId(id); pushRecent(id); setRecent(readRecent()); };
+  const open = (id) => { inputRef.current?.blur?.(); setOpenId(id); pushRecent(id); setRecent(readRecent()); };
   // An exact code shows its product at once, with no tap. It is NOT added to
   // Recent here: a longer code typed digit by digit passes through other
   // products' exact numbers on the way, and those were never looked at.
@@ -209,7 +231,8 @@ export default function StockLocator({ products = [], onExit }) {
   const q = query.replace(/\s+/g, " ").trim();
 
   return (
-    <div className="sl-page" style={{ fontFamily: FONT, paddingBottom: showOsk ? oskH + 16 : 24 }}>
+    <div className={`sl-page${fit ? " sl-fit" : ""}`}
+         style={{ fontFamily: FONT, ...(fit && vp ? { top: vp.top, height: vp.h } : null) }}>
       <style>{LOCATOR_CSS}</style>
       <div className="sl-wave" aria-hidden="true">
         <i className="w1" /><i className="w2" /><i className="w3" />
@@ -244,9 +267,9 @@ export default function StockLocator({ products = [], onExit }) {
             <span className="ic"><SearchIcon /></span>
             <input ref={inputRef} value={query} onChange={(e) => change(e.target.value)}
                    className="sl-input sl-glass"
-                   onFocus={() => { if (osk && openId) setOpenId(null); }}
-                   autoFocus autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
-                   enterKeyHint="search" inputMode={osk ? "none" : undefined}
+                   type="search" autoFocus autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+                   onFocus={() => setTyping(true)} onBlur={() => setTyping(false)}
+                   enterKeyHint="search"
                    placeholder="Name, brand or code" />
             {query && (
               <button type="button" aria-label="Clear" className="sl-clear" onClick={() => { change(""); inputRef.current?.focus?.(); }}><span><CloseIcon /></span></button>
@@ -255,45 +278,39 @@ export default function StockLocator({ products = [], onExit }) {
         </div>
       </div>
 
-      <div className="sl-inner sl-body">
+      <div ref={bodyRef} onScroll={onBodyScroll} className="sl-inner sl-body"
+           style={!fit && typing ? { paddingBottom: 360 } : undefined}>
         {product ? (
           <ProductResult key={`${product.id}:${nonce}`} product={product} registry={registry} online={online} onRetry={() => setNonce((n) => n + 1)} />
         ) : search.kind === "empty" ? (
-          <div>
+          <div className="sl-stack">
             <div className="sl-hint">Type a product name, a brand, or a code.</div>
             {recentProducts.length > 0 && (
               <div>
                 <div className="sl-h">Recent</div>
+                {/* most recent LOWEST, nearest the thumb */}
                 <div className="sl-list">
-                  {recentProducts.map((p) => <ProductRow key={p.id} product={p} onOpen={open} />)}
+                  {[...recentProducts].reverse().map((p) => <ProductRow key={p.id} product={p} onOpen={open} />)}
                 </div>
               </div>
             )}
           </div>
         ) : search.kind === "none" ? (
-          <div className="sl-hint">Nothing matches “{q}”. Check the spelling or try the code on the label.</div>
+          <div className="sl-stack"><div className="sl-hint">Nothing matches “{q}”. Check the spelling or try the code on the label.</div></div>
         ) : (
-          <div>
-            {search.kind === "suggest" && <div className="sl-hint">No exact match for “{q}”. Did you mean:</div>}
-            <div className="sl-list">
-              {search.items.map((p) => <ProductRow key={p.id} product={p} onOpen={open} />)}
-            </div>
+          <div className="sl-stack">
             {search.total > search.items.length && (
               <div className="sl-hint" style={{ fontSize: 12.5 }}>Showing {search.items.length} of {search.total} — keep typing to narrow</div>
             )}
+            {search.kind === "suggest" && <div className="sl-hint">No exact match for “{q}”. Did you mean:</div>}
+            {/* best match LOWEST (nearest the thumb), the rest stacked above it */}
+            <div className="sl-list">
+              {[...search.items].reverse().map((p) => <ProductRow key={p.id} product={p} onOpen={open} />)}
+            </div>
           </div>
         )}
       </div>
 
-      {showOsk && (
-        <div ref={oskRef} className="sl-osk">
-          <OnScreenKeyboard layout="text"
-                            onKey={(ch) => change(query + ch)}
-                            onBackspace={() => change(query.slice(0, -1))}
-                            onSubmit={openFirst}
-                            submitLabel="Open" canSubmit={search.items.length > 0} accent={BLUE} />
-        </div>
-      )}
     </div>
   );
 }

@@ -22,12 +22,18 @@ export const LOCATOR_CSS = `
 .sl-live.off{color:#fbbf24;background:linear-gradient(180deg,rgba(150,100,20,.34),rgba(100,70,15,.22));border-color:rgba(251,191,36,.45)}
 .sl-search{position:relative;display:block}
 .sl-search .ic{position:absolute;left:18px;top:50%;transform:translateY(-50%);color:rgba(255,255,255,.7);pointer-events:none;display:flex}
-.sl-input{width:100%;box-sizing:border-box;height:54px;border-radius:27px;color:#fff;font-size:17px;padding:0 56px 0 52px;outline:none;font-family:inherit}
+.sl-input{width:100%;box-sizing:border-box;height:54px;border-radius:27px;color:#fff;font-size:17px;padding:0 56px 0 52px;outline:none;-webkit-appearance:none;appearance:none;font-family:inherit}
 .sl-input::placeholder{color:rgba(255,255,255,.42)}
 .sl-input:focus{border-color:rgba(255,255,255,.28)}
 .sl-clear{position:absolute;right:9px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:none;background:transparent;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .sl-clear span{width:28px;height:28px;border-radius:50%;background:#d6d8de;color:#1b1f2a;display:flex;align-items:center;justify-content:center}
-.sl-body{padding:6px 14px 0}
+.sl-body{padding:6px 14px 24px}
+/* Search step: fill the visible screen, header on top, list stacked from the bottom. */
+.sl-fit{position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
+.sl-fit .sl-header{position:relative;flex:0 0 auto}
+.sl-fit .sl-body{flex:1 1 auto;min-height:0;width:100%;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;padding-bottom:12px}
+.sl-stack{margin-top:auto}
+.sl-input::-webkit-search-cancel-button,.sl-input::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
 .sl-card{border-radius:28px;padding:16px;display:flex;align-items:center;gap:12px;margin:8px 0 16px;position:relative;overflow:hidden;background:linear-gradient(135deg,rgba(255,255,255,.15),rgba(255,255,255,.05) 50%,rgba(60,80,130,.10));box-shadow:0 8px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 40px rgba(150,170,230,.05)}
 .sl-card:before{content:"";position:absolute;right:-60px;top:-70px;width:240px;height:170px;border-radius:50%;background:radial-gradient(closest-side,rgba(170,190,240,.2),rgba(170,190,240,0));pointer-events:none}
 .sl-photo{width:104px;height:104px;border-radius:18px;object-fit:cover;flex-shrink:0;background:rgba(255,255,255,.06)}
@@ -79,7 +85,6 @@ export const LOCATOR_CSS = `
 .sl-hit .sl-rname{font-size:16px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .sl-hit .sl-rmeta{font-size:13px;color:rgba(255,255,255,.55);margin-top:2px;font-variant-numeric:tabular-nums}
 .sl-thumb{width:52px;height:52px;border-radius:14px;object-fit:cover;flex-shrink:0;background:rgba(255,255,255,.06)}
-.sl-osk{position:fixed;bottom:0;left:0;right:0;z-index:20;background:linear-gradient(180deg,#0b1020,#070a14)}
 @media (max-width:400px){
   .sl-card{gap:8px;padding:12px}
   .sl-photo{width:76px;height:76px;border-radius:16px}
