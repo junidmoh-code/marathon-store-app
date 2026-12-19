@@ -24,6 +24,18 @@ function centralFedCells({ movements, openedAtMs, encodeSizeKey, central = CENTR
   return out;
 }
 
+/** Products received INTO Central this session: Set(pid). */
+function receivedPids({ movements, openedAtMs, central = CENTRAL }) {
+  const out = new Set();
+  if (!Number.isFinite(openedAtMs)) return out;
+  for (const m of movements || []) {
+    if (!m || m.type !== "received" || m.to !== central || !m.productId) continue;
+    const t = Date.parse(m.ts || "");
+    if (Number.isFinite(t) && t >= openedAtMs) out.add(m.productId);
+  }
+  return out;
+}
+
 /** The run-record summary of what was held and why (small; samples capped). */
 function holdSummary({ session, held, extras = {} }) {
   const byDest = {}, closesByReason = {};
@@ -62,4 +74,4 @@ function freezeCentralShadow(prevShadow, shadowNode, central = CENTRAL) {
   return n;
 }
 
-module.exports = { CENTRAL, centralFedCells, holdSummary, freezeCentralShadow };
+module.exports = { CENTRAL, receivedPids, centralFedCells, holdSummary, freezeCentralShadow };

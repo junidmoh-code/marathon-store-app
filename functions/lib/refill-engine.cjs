@@ -1509,6 +1509,9 @@ function computeRefillPlan(snapshot) {
           const availForMe = Math.max(srcHave2 - ((sourceReserved.get(srcKey2) || 0) - ownQty), 0);
           let expected = Math.min(desired, availForMe);
           if (expected === 0 && desired > 0) expected = Math.min(desired, ownQty);
+          // CENTRAL RECEIVE HOLD: never GROW into a source cell Central's distribution credited
+          // this session (units may still be in boxes). Shrinking stays allowed.
+          if (holdCells.size > 0 && holdCells.has(srcKey2)) expected = Math.min(expected, ownQty);
           if (expected > 0 && expected !== ownQty) {
             bump(sourceReserved, srcKey2, expected - ownQty);   // thread the decision
             resizes.push({ dest, pid, sizeKey, refillId: entry.refillId || null, orderId: orderIsOurs ? entry.orderId : null, from: ownQty, to: expected });
@@ -2379,7 +2382,7 @@ function computeRefillPlan(snapshot) {
         // Denier no longer claims stock, stock arrived after the last strike,
         // or the streak went stale — evidence changed; clear it and resume
         // normal cooldown handling below.
-        if (st.resetWorthy && !isHeldLeg(src, pid, sizeKey)) streakOps.push({ dest, pid, sizeKey, op: "reset" });
+        if (st.resetWorthy && !holdSources.has(denier) && !isHeldLeg(src, pid, sizeKey)) streakOps.push({ dest, pid, sizeKey, op: "reset" });
         // 24h auto-retry (owner rule 2026-07-21): a rejected cell retries
         // every 24h while the destination still needs stock and the source
         // still has inventory. It is the cooldown policy for ORDINARY
@@ -2629,15 +2632,18 @@ function computeRefillPlan(snapshot) {
   // locks say (lib/concrete-division.cjs divisionRefusesNewRequest).
   const routedIntents = intents.filter((i) => {
     if (pausedDests.size && pausedDests.has(i.dest)) return false;
-    // CENTRAL RECEIVE HOLD: held legs leave HERE, before the cap is dealt.
+    if (division && divisionRefusesNewRequest(division, i, products, targets)) return false;
+    if (forbiddenShopSource({ dest: i.dest, source: i.source, routes, locations, routing, product: products?.[i.productId], pid: i.productId, size: i.size })) {
+      errors.push(`intent refused: ${i.dest} ← ${i.source} for ${i.productId} ${i.size} — a shop refills from its hub`);
+      return false;
+    }
+    // CENTRAL RECEIVE HOLD: held legs leave HERE, before the cap is dealt (after the
+    // refusals above, so only legs that WOULD have been raised are counted as held).
     if (isHeldLeg(i.source, i.productId, i.sizeKey)) {
       heldIntents.push({ ...i, heldReason: holdSources.has(i.source) ? "central_receiving" : "hub_cell_fed_by_central_this_session" });
       return false;
     }
-    if (division && divisionRefusesNewRequest(division, i, products, targets)) return false;
-    if (!forbiddenShopSource({ dest: i.dest, source: i.source, routes, locations, routing, product: products?.[i.productId], pid: i.productId, size: i.size })) return true;
-    errors.push(`intent refused: ${i.dest} ← ${i.source} for ${i.productId} ${i.size} — a shop refills from its hub`);
-    return false;
+    return true;
   });
   const clothingIntents = routedIntents.filter((i) => !isFootwearIntent(i));
   const footwearIntents = routedIntents.filter(isFootwearIntent);

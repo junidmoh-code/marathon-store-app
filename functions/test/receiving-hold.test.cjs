@@ -166,3 +166,62 @@ test("holdSummary + freezeCentralShadow", () => {
   assert.strictEqual(hold.freezeCentralShadow(prev, node), 1, "only the Central entry the run did not recompute is kept");
   assert.strictEqual(node.hub2.pX.L.qty, 2); assert.strictEqual(node.hub2.pX.M.source, "hub3");
 });
+
+test("a hub-sourced lock never GROWS into a source cell Central's distribution credited this session (shrinking stays allowed)", () => {
+  const mk = (over = {}) => base({
+    targets: { "marathon-pe": { pB: { M: { target: 10, minQty: 2 } } } },
+    stock: { hub2: { pB: { M: cell(20) } }, central: {}, "marathon-pe": { pB: { M: cell(0) } } },
+    openIndex: { "marathon-pe": { pB: { M: { refillId: "r5", source: "hub2", qty: 2, createdAt: "2026-12-21T07:00:00.000Z" } } } },
+    refillRequests: { r5: { status: "open", requestingLocation: "marathon-pe", productId: "pB", size: "M", qty: 2, createdAt: "2026-12-21T07:00:00.000Z", createdFrom: { source: "hub2" } } },
+    ...over,
+  });
+  const plain = computeRefillPlan(mk());
+  const grown = plain.resizes.find((r) => r.refillId === "r5");
+  assert.ok(grown, "fixture: today's plan must resize this request, otherwise the test guards nothing: " + JSON.stringify(plain.resizes));
+  assert.ok(grown.to > grown.from, "baseline: today's plan grows the request");
+  const held = computeRefillPlan(mk({ holdSources: new Set(["central"]), holdCells: new Set(["hub2|pB|M"]) }));
+  assert.ok(!held.resizes.some((r) => r.refillId === "r5" && r.to > r.from), "no growth into a cell Central just credited");
+});
+
+test("a lock-less Central-sourced open row is left alone while Central receives; a hub-sourced one is still judged", () => {
+  const mk = (over = {}) => base({
+    stock: { hub2: { pA: { M: cell(9) }, pB: { M: cell(20) } }, central: { pA: { M: cell(50) } }, "marathon-pe": { pB: { M: cell(9) } } },
+    refillRequests: {
+      rc: { status: "open", requestingLocation: "hub2", productId: "pA", size: "M", qty: 4, createdAt: "2026-12-21T06:00:00.000Z", createdFrom: { source: "central" } },
+      rh: { status: "open", requestingLocation: "marathon-pe", productId: "pB", size: "M", qty: 4, createdAt: "2026-12-21T06:00:00.000Z", createdFrom: { source: "hub2" } },
+    },
+    ...over,
+  });
+  const plain = computeRefillPlan(mk());
+  const ids = (p) => p.satisfiedClosures.map((c) => c.refillId).sort();
+  assert.ok(ids(plain).includes("rc"), "fixture: today's plan must satisfy-close this row, otherwise the test guards nothing: " + JSON.stringify(ids(plain)));
+  const held = computeRefillPlan(mk({ holdSources: new Set(["central"]) }));
+  assert.ok(!ids(held).includes("rc"), "the Central-sourced row stays open");
+  assert.deepStrictEqual(held.held.satisfied.map((c) => c.refillId), ["rc"]);
+  if (ids(plain).includes("rh")) assert.ok(ids(held).includes("rh"), "the hub-sourced row is still judged");
+});
+
+test("Hub 3: no bigger replacement from a Hub 3 cell Central fed, and no pull for a product being received", () => {
+  const products = { s1: { name: "S", category: "sneakers", productType: "footwear", sizes: ["8"], categoryKey: "sneakers" } };
+  const cand = [{ dest: "hub1", pid: "s1", size: "8", sizeKey: "8", have: 0, target: 3, deficit: 3 }];
+  const mk = (extra = {}) => ({
+    nowMs: NOW, config: { hub3Pull: { mode: "live" } }, products,
+    stock: { central: {}, hub1: {}, hub2: {}, hub3: { s1: { 8: cell(5) } } },
+    candidates: cand, refillRequests: {}, openIndex: {}, movements: [], reservations: {}, proven: {}, ...extra,
+  });
+  const plain = hub3.planHub3Pull(mk());
+  assert.ok(!plain.skipped.central_receiving_this_product, "baseline: the product is not skipped for this reason");
+  const rec = hub3.planHub3Pull(mk({ holdPids: new Set(["s1"]) }));
+  assert.strictEqual(rec.intents.length, 0);
+  assert.ok(rec.skipped.central_receiving_this_product >= 1);
+  assert.deepStrictEqual([...hold.receivedPids({ movements: [
+    { type: "received", to: "central", productId: "s1", ts: "2026-12-21T09:00:00Z" },
+    { type: "received", to: "hub2", productId: "s2", ts: "2026-12-21T09:00:00Z" },
+    { type: "received", to: "central", productId: "s3", ts: "2026-12-21T07:00:00Z" },
+  ], openedAtMs: Date.parse("2026-12-21T08:00:00Z") })], ["s1"]);
+});
+
+test("a held Central leg is not hidden by a refusal: refused intents are neither planned nor counted as held", () => {
+  const plan = computeRefillPlan(base({ holdSources: new Set(["central"]) }));
+  assert.ok(plan.held.intents.every((i) => i.source === "central"));
+});

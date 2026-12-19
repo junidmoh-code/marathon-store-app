@@ -71,3 +71,22 @@ test("live Central receive: shop request raised, Central leg held, real run, no 
     assert.equal(last.counts.receivingHold, undefined, "no hold once the session is closed");
   } finally { Date.now = realNow; console.log = log; console.warn = warn; }
 });
+
+test("live receive: the one-shot division release is not claimed, and previous Central shadow entries are kept", async () => {
+  const w = world();
+  w.config.refillEngine.divisionReleaseOnce = { requested: true };
+  w.refill_engine = { shadow: { hub2: { pZ: { M: { qty: 3, source: "central", priority: "normal", runId: "old" } } } } };
+  const db = makeFakeDb(w);
+  try { admin.initializeApp({ projectId: "t" }); } catch (e) { /* already */ }
+  const fn = () => db; fn.ServerValue = admin.database.ServerValue;
+  Object.defineProperty(admin, "database", { value: fn, configurable: true, writable: true });
+  const realNow = Date.now; Date.now = () => T0;
+  const log = console.log, warn = console.warn; console.log = () => {}; console.warn = () => {};
+  try {
+    const { _runScan } = require("../refill-scan.cjs");
+    await _runScan();
+    const cfg = await read(db, "config/refillEngine");
+    assert.equal(cfg.divisionReleaseOnce.consumedAt, undefined, "the one-shot flag is still unspent");
+    assert.equal((await read(db, "refill_engine/shadow")).hub2.pZ.M.qty, 3, "the Central-sourced shadow entry survived");
+  } finally { Date.now = realNow; console.log = log; console.warn = warn; }
+});
