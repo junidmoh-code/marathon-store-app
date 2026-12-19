@@ -67,8 +67,11 @@ describe("verdict parsing", () => {
     expect(parseVerdict('{"verdict":"same","confidence":0.8,"reason":"same shoe"}')).toEqual({ ok: true, verdict: { verdict: "same", confidence: 0.8, reason: "same shoe" } });
     expect(parseVerdict(' {"verdict":"unsure","confidence":0,"reason":""} \n').ok).toBe(true);
   });
+  it("a ```json fence around the one object is tolerated", () => {
+    expect(parseVerdict("```json\n{\"verdict\":\"same\",\"confidence\":1,\"reason\":\"x\"}\n```").ok).toBe(true);
+  });
   it("junk fails", () => {
-    for (const t of ["", "same", "Sure! {\"verdict\":\"same\",\"confidence\":1,\"reason\":\"x\"}", "```json\n{\"verdict\":\"same\",\"confidence\":1,\"reason\":\"x\"}\n```",
+    for (const t of ["", "same", "Sure! {\"verdict\":\"same\",\"confidence\":1,\"reason\":\"x\"}",
       '{"verdict":"maybe","confidence":0.5,"reason":"x"}', '{"verdict":"same","confidence":"high","reason":"x"}', '{"verdict":"same","confidence":1.5,"reason":"x"}',
       '{"verdict":"same","confidence":0.5}', "[]", "null", undefined]) expect(parseVerdict(t).ok).toBe(false);
   });
@@ -141,12 +144,26 @@ describe("the loop (fake invoke)", () => {
     const r = await run({ p, invoke: mk([goodOut()]).invoke, usage: usageOk });
     expect(r.judged).toBe(1);
   });
-  it("judges nothing when usage-pct is unknown or >= 74", async () => {
+  it("judges nothing when usage-pct is >= 74", async () => {
     const { p } = setup(2);
     const f = mk([goodOut()]);
-    expect((await run({ p, invoke: f.invoke, usage: () => ({ pct: null, raw: "stale" }) })).stopped).toMatch(/unknown/);
     expect((await run({ p, invoke: f.invoke, usage: () => ({ pct: 74, raw: "74%" }) })).stopped).toMatch(/74/);
     expect(f.calls).toHaveLength(0);
+  });
+  it("usage-pct stale: judges on each call's own reading; stops when a call carries none or crosses 74", async () => {
+    const stale = () => ({ pct: null, raw: "stale" });
+    let { p } = setup(3);
+    const r1 = await run({ p, invoke: mk([goodOut(0.5)]).invoke, usage: stale });
+    expect(r1.judged).toBe(3);
+    ({ p } = setup(3));
+    const none = mk([stream({ status: "allowed" })]);
+    const r2 = await run({ p, invoke: none.invoke, usage: stale });
+    expect(r2.stopped).toMatch(/no usage reading/);
+    expect(none.calls).toHaveLength(1);
+    ({ p } = setup(3));
+    const r3 = await run({ p, invoke: mk([goodOut(0.75)]).invoke, usage: stale });
+    expect(r3.judged).toBe(1);
+    expect(r3.stopped).toMatch(/utilization/);
   });
   it("--max-judge caps the run", async () => {
     const { p } = setup(5);

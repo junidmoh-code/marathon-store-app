@@ -87,7 +87,9 @@ export function evaluateCall({ out = "", code = 0 }, { usageStop = USAGE_STOP } 
 /** The model's answer → { ok, verdict } | { ok:false, why }. ONE strict JSON object; anything else fails. */
 export function parseVerdict(text) {
   let o;
-  try { o = JSON.parse(String(text ?? "").trim()); } catch { return { ok: false, why: "not JSON" }; }
+  // One JSON object; a ```json fence around it is tolerated (stripped), nothing else is.
+  const t = String(text ?? "").trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, "$1");
+  try { o = JSON.parse(t); } catch { return { ok: false, why: "not JSON" }; }
   if (!o || typeof o !== "object" || Array.isArray(o)) return { ok: false, why: "not an object" };
   if (!["same", "different", "unsure"].includes(o.verdict)) return { ok: false, why: "bad verdict" };
   const c = o.confidence;
@@ -160,7 +162,10 @@ export async function run({ p, log = () => {}, maxJudge = DEFAULT_MAX_JUDGE, max
 
   const u0 = usage();
   res.usagePct = u0.pct;
-  if (u0.pct == null) return stop(`usage unknown (${u0.raw || "usage-pct failed"}): judging nothing this run`);
+  // usage-pct goes STALE when Jamie has made no call for 30 min (common at night). Then the judge measures
+  // for itself: every call's own rate_limit_event must carry a utilization, or judging stops.
+  const measureOnly = u0.pct == null;
+  if (measureOnly) log(`judge: usage-pct unknown (${u0.raw || "usage-pct failed"}): judging on each call's own rate-limit reading`);
   if (u0.pct >= usageStop * 100) return stop(`usage ${u0.pct}% >= ${usageStop * 100}%: judging nothing this run`);
 
   fs.mkdirSync(p.judgeRaw, { recursive: true, mode: 0o700 });
@@ -180,8 +185,8 @@ export async function run({ p, log = () => {}, maxJudge = DEFAULT_MAX_JUDGE, max
     if (sinceCheck >= USAGE_RECHECK_EVERY) {
       sinceCheck = 0;
       const u = usage();
-      res.usagePct = u.pct;
-      if (u.pct == null || u.pct >= usageStop * 100) return stop(`usage ${u.pct == null ? "unknown" : `${u.pct}%`} on re-check`);
+      if (u.pct != null) res.usagePct = u.pct; else res.usagePct = res.usagePct ?? null;
+      if (u.pct != null && u.pct >= usageStop * 100) return stop(`usage ${u.pct}% on re-check`);
     }
     let imgA, imgB;
     try {
@@ -195,6 +200,7 @@ export async function run({ p, log = () => {}, maxJudge = DEFAULT_MAX_JUDGE, max
     const ev = evaluateCall(call, { usageStop });
     if (ev.utilization != null) res.usagePct = Math.round(ev.utilization * 100);
     if (ev.hardStop) return stop(ev.hardStop);
+    if (ev.utilization == null && (measureOnly || res.usagePct == null)) return stop("no usage reading from usage-pct or from the call: stopping to protect Jamie's share");
     let failure = ev.failure || null, verdict = null;
     if (!failure) {
       const v = parseVerdict(ev.text);
