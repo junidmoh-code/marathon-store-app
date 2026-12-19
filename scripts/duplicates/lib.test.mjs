@@ -174,17 +174,26 @@ describe("publish payload", () => {
     expect(sel({ products: { ...products, a: { ...products.a, photoKey: "NEW" } } }).map((x) => x.pairId)).not.toContain("a__b");
     expect(sel({ fresh: {} })).toHaveLength(0); // no fresh read = not confirmed
   });
-  it("a judged pair that fell off the shortlist is not published", () => {
-    expect(sel({ shortlistById: new Map([row("a__b")]) }).map((x) => x.pairId)).toEqual(["a__b"]);
+  it("publishes from judged.json: a pair that fell off the shortlist stays published while its photos and products hold", () => {
+    expect(sel({ shortlistById: new Map() })).toHaveLength(0); // old entries without a/b/score need the shortlist row
+    const own = { a__b: { ...j(0.9, ["ka", "kb"]), a: "a", b: "b", score: 0.88, footwear: true } };
+    const [x] = selectConfirmed({ judged: own, products, fresh });
+    expect(x).toMatchObject({ pairId: "a__b", score: 0.88, footwear: true });
+    expect(selectConfirmed({ judged: { a__b: { ...own.a__b, score: undefined } }, products, fresh })).toHaveLength(0); // no score anywhere
   });
-  it("a component with a 'different' pair inside is split into its confirmed pairs as 2-groups", () => {
+  it("a deleted product (no name on the fresh read) is excluded", () => {
+    expect(sel({ fresh: { ...fresh, a: { deleted: true } } }).map((x) => x.pairId)).not.toContain("a__b");
+  });
+  it("a component with a 'different' pair inside publishes a non-overlapping set of confirmed pairs as 2-groups", () => {
     const confirmed = sel().filter((x) => x.pairId !== "c__d"); // chain a-b-c
     const verdicts = [{ a: "a", b: "b", verdict: "same" }, { a: "b", b: "c", verdict: "same" }, { a: "a", b: "c", verdict: "different" }];
     const groups = buildGroups(confirmed, products, MAX_GROUPS, verdicts);
-    expect(groups.map((g) => g.pids)).toEqual([["a", "b"], ["b", "c"]]);
-    expect(groups.map((g) => g.groupId).sort()).toEqual(["a__b", "b__c"]);
+    // greedy by confidence × score: a__b (0.9 × 0.9) beats b__c (0.8 × 0.85); b__c would reuse b, so it is left out
+    expect(groups.map((g) => g.pids)).toEqual([["a", "b"]]);
+    const all = groups.flatMap((g) => g.pids);
+    expect(new Set(all).size).toBe(all.length);
     // an 'unsure' inside blocks the merge too; all-same (or no contrary verdict) keeps the whole component
-    expect(buildGroups(confirmed, products, MAX_GROUPS, [{ a: "a", b: "c", verdict: "unsure" }])).toHaveLength(2);
+    expect(buildGroups(confirmed, products, MAX_GROUPS, [{ a: "a", b: "c", verdict: "unsure" }])).toHaveLength(1);
     expect(buildGroups(confirmed, products, MAX_GROUPS, [{ a: "a", b: "c", verdict: "same" }])).toHaveLength(1);
     expect(buildGroups(confirmed, products, MAX_GROUPS, [{ a: "a", b: "z", verdict: "different" }])).toHaveLength(1);
   });

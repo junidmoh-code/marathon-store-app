@@ -177,20 +177,21 @@ export const groupIdOf = (pids) => { const s = [...pids].sort().join("__"); retu
  *  products: products.json; fresh: {pid: {mergedInto, deactivated}} (narrow live reads); dismissed: node.
  * photoKeys are in pairId order (sorted pids) — the same order the judge stored them.
  */
-export function selectConfirmed({ judged, shortlistById, products, fresh = {}, dismissed = null }) {
+export function selectConfirmed({ judged, shortlistById = new Map(), products, fresh = {}, dismissed = null }) {
   const out = [];
   for (const [id, j] of Object.entries(judged || {})) {
     if (!j || j.verdict !== "same" || !(Number(j.confidence) >= MIN_CONFIDENCE)) continue;
-    const row = shortlistById.get(id);
-    if (!row) continue;
-    const p1 = row.a, p2 = row.b; // shortlist rows carry a < b (pairId order); never re-split the id
+    const row = shortlistById.get(id); // only for entries written before judged.json carried a/b/score
+    const p1 = j.a ?? row?.a, p2 = j.b ?? row?.b; // never re-split the id
+    const score = Number.isFinite(j.score) ? j.score : row?.score;
+    if (!p1 || !p2 || !Number.isFinite(score)) continue;
     const r1 = products[p1], r2 = products[p2];
     if (!isEligible(r1) || !isEligible(r2)) continue;
     const f1 = fresh[p1], f2 = fresh[p2];
-    if (!f1 || !f2 || f1.mergedInto || f1.deactivated || f2.mergedInto || f2.deactivated) continue;
+    if (!f1 || !f2 || f1.mergedInto || f1.deactivated || f1.deleted || f2.mergedInto || f2.deactivated || f2.deleted) continue;
     if (!Array.isArray(j.photoKeys) || j.photoKeys[0] !== r1.photoKey || j.photoKeys[1] !== r2.photoKey) continue;
     if (isDismissed(dismissed, p1, p2)) continue;
-    out.push({ pairId: id, a: p1, b: p2, confidence: Number(j.confidence), reason: String(j.reason || ""), score: row.score, footwear: !!row.footwear });
+    out.push({ pairId: id, a: p1, b: p2, confidence: Number(j.confidence), reason: String(j.reason || ""), score, footwear: !!(j.footwear ?? row?.footwear ?? r1.footwear) });
   }
   return out;
 }
@@ -238,7 +239,13 @@ export function buildGroups(confirmed, products, max = MAX_GROUPS, verdicts = []
     const mine = confirmed.filter((p) => set.has(p.a));
     const contested = verdicts.some((v) => v.verdict !== "same" && set.has(v.a) && set.has(v.b));
     if (!contested) { groups.push(mkGroup(pids, mine, products)); continue; }
-    for (const p of mine) groups.push(mkGroup([p.a, p.b].sort(), [p], products));
+    // contested: a NON-OVERLAPPING set of confirmed pairs, strongest (confidence × score) first — no pid in two groups
+    const used = new Set();
+    for (const p of [...mine].sort((x, y) => y.confidence * y.score - x.confidence * x.score || (x.pairId < y.pairId ? -1 : 1))) {
+      if (used.has(p.a) || used.has(p.b)) continue;
+      used.add(p.a); used.add(p.b);
+      groups.push(mkGroup([p.a, p.b].sort(), [p], products));
+    }
   }
   groups.sort((x, y) => y.strength - x.strength || (x.groupId < y.groupId ? -1 : 1));
   return groups.slice(0, max);

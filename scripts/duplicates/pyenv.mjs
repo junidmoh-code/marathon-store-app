@@ -2,9 +2,10 @@
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 export const VENV_PYTHON = process.env.DUP_PYTHON || path.join(os.homedir(), "marathon-dm-agent/.venv/bin/python");
-const HERE = path.dirname(new URL(import.meta.url).pathname);
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 /** → { code, out, err, last: parsed last stdout JSON line | null } */
 export function runPython(script, args, { timeoutMs = 3 * 3600e3, onErr = () => {} } = {}) {

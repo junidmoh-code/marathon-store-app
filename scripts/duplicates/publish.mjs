@@ -30,8 +30,8 @@ export async function run({ rtdb, p, log = () => {}, dryRun = false, status = "o
   const pids = [...new Set(pre.flatMap((x) => [x.a, x.b]))];
   const fresh = {};
   await pmap(pids, 16, async (pid) => {
-    const [mergedInto, deactivated] = await Promise.all([rtdb.get(`products/${pid}/mergedInto`), rtdb.get(`products/${pid}/deactivated`)]);
-    fresh[pid] = { mergedInto: mergedInto || null, deactivated: !!deactivated };
+    const [mergedInto, deactivated, name] = await Promise.all([rtdb.get(`products/${pid}/mergedInto`), rtdb.get(`products/${pid}/deactivated`), rtdb.get(`products/${pid}/name`)]);
+    fresh[pid] = { mergedInto: mergedInto || null, deactivated: !!deactivated, deleted: name == null }; // no name = the product is gone
   });
   const dismissed = await rtdb.get("config/duplicates/dismissed");
   const confirmed = selectConfirmed({ judged, shortlistById, products, fresh, dismissed });
@@ -39,7 +39,9 @@ export async function run({ rtdb, p, log = () => {}, dryRun = false, status = "o
   const groupMap = groupsMap(groups); // a MAP keyed by groupId, strongest first
   const stats = { ...buildStats({ products, shortlist, judged, confirmed, groups }), status: String(status || "ok").slice(0, 200) };
   const last = readJson(p.published, null);
-  const changed = !last || last.fingerprint !== readyFingerprint({ v: 1, groups: groupMap });
+  let changed = !last || last.fingerprint !== readyFingerprint({ v: 1, groups: groupMap });
+  // the local fingerprint says "unchanged": make sure the node is still really there (one tiny read) — rewrite it if not
+  if (!changed && !dryRun && (await rtdb.get(`${READY_PATH}/v`)) == null) changed = true;
   const result = { candidates: pre.length, confirmedPairs: confirmed.length, groups: groups.length, changed, stats, dryRun };
   if (dryRun) {
     console.log("[dry-run] would write", READY_PATH, changed ? "(changed)" : "(unchanged: skipped)", JSON.stringify(redact({ v: 1, updatedAt: "<server timestamp>", groups: groupsMap(groups.slice(0, 5)) }), null, 1).slice(0, 4000));

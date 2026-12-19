@@ -97,11 +97,11 @@ describe("parseLogin", () => {
 });
 
 describe("usage-pct", () => {
-  it("highest percentage; non-zero exit or no reading = unknown", () => {
-    expect(parseUsagePct("66% seven_day resets Fri (read 12 min ago, allowed)\n12% five_hour resets x\n", 0)).toBe(66);
-    expect(parseUsagePct("80% seven_day (read 40 min ago, STALE)", 2)).toBeNull();
-    expect(parseUsagePct("unknown: no current reading", 2)).toBeNull();
-    expect(parseUsagePct("", 0)).toBeNull();
+  it("highest percentage, whatever the exit code; fresh only on exit 0", () => {
+    expect(parseUsagePct("66% seven_day resets Fri (read 12 min ago, allowed)\n12% five_hour resets x\n", 0)).toEqual({ pct: 66, fresh: true });
+    expect(parseUsagePct("80% seven_day (read 40 min ago, STALE)", 2)).toEqual({ pct: 80, fresh: false });
+    expect(parseUsagePct("unknown: no current reading", 2)).toEqual({ pct: null, fresh: false });
+    expect(parseUsagePct("", 0)).toEqual({ pct: null, fresh: true });
   });
 });
 
@@ -168,6 +168,27 @@ describe("the loop (fake invoke)", () => {
     const f = mk([goodOut()]);
     expect((await run({ login, p, invoke: f.invoke, usage: () => ({ pct: 74, raw: "74%" }) })).stopped).toMatch(/74/);
     expect(f.calls).toHaveLength(0);
+  });
+  it("usage-pct STALE at 76% judges nothing; stale below 74 judges on each call's own reading", async () => {
+    const { p } = setup(3);
+    const f = mk([goodOut()]);
+    const r = await run({ login, p, invoke: f.invoke, usage: () => ({ pct: 76, fresh: false, raw: "76% STALE" }) });
+    expect(r.stopped).toMatch(/76%/);
+    expect(f.calls).toHaveLength(0);
+    const f2 = mk([goodOut(0.5)]);
+    const r2 = await run({ login, p, invoke: f2.invoke, usage: () => ({ pct: 50, fresh: false, raw: "50% STALE" }) });
+    expect(r2.judged).toBe(3);
+    const { p: p3 } = setup(3);
+    const none = mk([stream({ status: "allowed" })]);
+    expect((await run({ login, p: p3, invoke: none.invoke, usage: () => ({ pct: 50, fresh: false, raw: "" }) })).stopped).toMatch(/no usage reading/);
+  });
+  it("a call that FAILED but carried utilization >= 0.74 stops the run", async () => {
+    const { p } = setup(4);
+    const f = { calls: [], invoke: async () => { f.calls.push(1); return { out: rl({ ...ok, unifiedWindows: { seven_day: { utilization: 0.8 } } }), err: "", code: 1, ms: 1 }; } };
+    const r = await run({ login, p, invoke: f.invoke, usage: usageOk });
+    expect(f.calls).toHaveLength(1);
+    expect(r.stopped).toMatch(/utilization/);
+    expect(evaluateCall({ out: rl({ ...ok, unifiedWindows: { seven_day: { utilization: 0.8 } } }), code: 1 })).toMatchObject({ failure: expect.any(String), softStop: expect.stringMatching(/0\.8/) });
   });
   it("usage-pct stale: judges on each call's own reading; stops when a call carries none or crosses 74", async () => {
     const stale = () => ({ pct: null, raw: "stale" });
@@ -250,7 +271,7 @@ describe("the loop (fake invoke)", () => {
   it("judged entries carry a and b", async () => {
     const { p } = setup(1);
     await run({ login, p, invoke: mk([goodOut()]).invoke, usage: usageOk });
-    expect(JSON.parse(fs.readFileSync(p.judged, "utf8")).a00__b00).toMatchObject({ a: "a00", b: "b00" });
+    expect(JSON.parse(fs.readFileSync(p.judged, "utf8")).a00__b00).toMatchObject({ a: "a00", b: "b00", score: 0.9, footwear: true });
   });
   it("a hard stop discards that answer and keeps what was judged; a soft stop keeps its answer", async () => {
     const { p } = setup(4);

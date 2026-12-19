@@ -85,8 +85,9 @@ export function evaluateCall({ out = "", code = 0 }, { usageStop = USAGE_STOP } 
   const notOpus = usage.models.find((m) => !/opus/i.test(m));
   if (notOpus) return { ...base, hardStop: `model ${notOpus} is not Opus` };
   if (usage.providers.some((p) => p !== "firstParty")) return { ...base, hardStop: `provider ${usage.providers.join(",")} is not firstParty` };
-  if (!j || code !== 0) return { ...base, failure: !j ? "no result in the stream" : `exit ${code}` };
-  return { ...base, softStop: utilization != null && utilization >= usageStop ? `utilization ${utilization} >= ${usageStop}` : null };
+  const softStop = utilization != null && utilization >= usageStop ? `utilization ${utilization} >= ${usageStop}` : null;
+  if (!j || code !== 0) return { ...base, softStop, failure: !j ? "no result in the stream" : `exit ${code}` }; // the reading counts even when the call failed
+  return { ...base, softStop };
 }
 
 /** The model's answer → { ok, verdict } | { ok:false, why }. ONE strict JSON object; anything else fails. */
@@ -103,16 +104,15 @@ export function parseVerdict(text) {
   return { ok: true, verdict: { verdict: o.verdict, confidence: c, reason: o.reason.replace(/\s+/g, " ").trim().slice(0, 300) } };
 }
 
-/** `usage-pct` stdout/exit → highest % or null (non-zero exit / unparsable = unknown = judge nothing). */
+/** `usage-pct` stdout/exit → { pct: highest % or null, fresh: exit 0 }. A STALE value (exit 2) still counts for the 74 % ceiling. */
 export function parseUsagePct(stdout, code) {
-  if (code !== 0) return null;
   const pcts = [...String(stdout).matchAll(/^\s*(\d+(?:\.\d+)?)%/gm)].map((m) => Number(m[1]));
-  return pcts.length ? Math.max(...pcts) : null;
+  return { pct: pcts.length ? Math.max(...pcts) : null, fresh: code === 0 };
 }
 
 export function readUsagePct(bin = USAGE_PCT_BIN) {
   const r = spawnSync(bin, [], { encoding: "utf8", timeout: 30e3 });
-  return { pct: parseUsagePct(r.stdout, r.status), raw: String(r.stdout || r.stderr || "").trim().split("\n")[0] };
+  return { ...parseUsagePct(r.stdout, r.status), raw: String(r.stdout || r.stderr || "").trim().split("\n")[0] };
 }
 
 /** `claude auth status` stdout → { ok, why }. Copied from dm-agent subscription.js parseLogin. Pure. */
@@ -193,10 +193,10 @@ export async function run({ p, log = () => {}, maxJudge = DEFAULT_MAX_JUDGE, max
   res.usagePct = u0.pct;
   // usage-pct goes STALE when Jamie has made no call for 30 min (common at night). Then the judge measures
   // for itself: every call's own rate_limit_event must carry a utilization, or judging stops.
-  let haveReading = u0.pct != null;
+  let haveReading = u0.pct != null && u0.fresh !== false; // a stale value is no reading — but it still caps at 74 %
   let sinceReading = 0; // calls since the last real reading
-  if (!haveReading) log(`judge: usage-pct unknown (${u0.raw || "usage-pct failed"}): judging on each call's own rate-limit reading`);
-  if (u0.pct >= usageStop * 100) return stop(`usage ${u0.pct}% >= ${usageStop * 100}%: judging nothing this run`);
+  if (!haveReading) log(`judge: usage-pct ${u0.pct == null ? "unknown" : `stale (${u0.pct}%)`} (${u0.raw || "usage-pct failed"}): judging on each call's own rate-limit reading`);
+  if (u0.pct != null && u0.pct >= usageStop * 100) return stop(`usage ${u0.pct}% >= ${usageStop * 100}%: judging nothing this run`);
 
   fs.mkdirSync(p.judgeRaw, { recursive: true, mode: 0o700 });
   pruneRaw(p.judgeRaw, now());
@@ -219,7 +219,7 @@ export async function run({ p, log = () => {}, maxJudge = DEFAULT_MAX_JUDGE, max
     if (sinceCheck >= USAGE_RECHECK_EVERY) {
       sinceCheck = 0;
       const u = usage();
-      if (u.pct != null) { res.usagePct = u.pct; haveReading = true; sinceReading = 0; }
+      if (u.pct != null) { res.usagePct = u.pct; if (u.fresh !== false) { haveReading = true; sinceReading = 0; } }
       if (u.pct != null && u.pct >= usageStop * 100) return stop(`usage ${u.pct}% on re-check`);
     }
     let imgA, imgB;
@@ -250,7 +250,7 @@ export async function run({ p, log = () => {}, maxJudge = DEFAULT_MAX_JUDGE, max
     } else {
       transportStreak = 0;
       if (failures[row.pairId]) { delete failures[row.pairId]; saveFailures(); }
-      judged[row.pairId] = { ...verdict, a: pa, b: pb, photoKeys: keys, at: now(), model: "opus", ms: call.ms, utilization: ev.utilization };
+      judged[row.pairId] = { ...verdict, a: pa, b: pb, score: row.score, footwear: !!row.footwear, photoKeys: keys, at: now(), model: "opus", ms: call.ms, utilization: ev.utilization };
       writeJsonAtomic(p.judged, judged); // after every pair: a crash loses nothing
       res.judged++;
       log(`judge: ${row.pairId} → ${verdict.verdict} ${verdict.confidence}`);

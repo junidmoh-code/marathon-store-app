@@ -109,13 +109,28 @@ describe("publish", () => {
     expect(r2.changed).toBe(false);
     expect(rtdb.calls.set).toEqual(["config/duplicates/stats"]);
   });
+  it("an unchanged fingerprint still rewrites ready when the node is missing in Firebase", async () => {
+    const p = tmp(); seed(p);
+    const rtdb = fakeRtdb({ products: { a: { name: "A" }, b: { name: "B" } } });
+    await publish({ rtdb, p, ServerValue: TS });
+    delete rtdb.root.config.duplicates.ready;
+    rtdb.calls.set.length = 0;
+    const r = await publish({ rtdb, p, ServerValue: TS });
+    expect(r.changed).toBe(true);
+    expect(rtdb.calls.set).toContain("config/duplicates/ready");
+  });
+  it("a product with no name in Firebase (deleted) is not published", async () => {
+    const p = tmp(); seed(p);
+    const rtdb = fakeRtdb({ products: { a: { name: "A" }, b: { price: 1 } } });
+    expect((await publish({ rtdb, p, ServerValue: TS })).groups).toBe(0);
+  });
   it("stats carry the stop reason as status every run", async () => {
     const p = tmp(); seed(p);
     const rtdb = fakeRtdb({ products: { a: { name: "A" }, b: { name: "B" } } });
     await publish({ rtdb, p, ServerValue: TS, status: "usage 80% on re-check" });
     expect(rtdb.root.config.duplicates.stats).toMatchObject({ status: "usage 80% on re-check", lastRunAt: 1 });
   });
-  it("a 'different' verdict inside a chain splits it: only confirmed pairs are published, as 2-groups", async () => {
+  it("a 'different' verdict inside a chain splits it: only a non-overlapping set of confirmed pairs is published", async () => {
     const p = tmp();
     const mk = (n, k) => ({ name: n, brand: "Nike", photo: `https://x/${n}.jpg`, photoKey: k, studio: false, footwear: true });
     fs.writeFileSync(p.products, JSON.stringify({ a: mk("A", "ka"), b: mk("B", "kb"), c: mk("C", "kc") }));
@@ -124,7 +139,7 @@ describe("publish", () => {
     fs.writeFileSync(p.judged, JSON.stringify({ a__b: j("same", ["ka", "kb"]), b__c: j("same", ["kb", "kc"]), a__c: j("different", ["ka", "kc"]) }));
     const rtdb = fakeRtdb({ products: { a: { name: "A" }, b: { name: "B" }, c: { name: "C" } } });
     await publish({ rtdb, p, ServerValue: TS });
-    expect(Object.keys(rtdb.root.config.duplicates.ready.groups).sort()).toEqual(["a__b", "b__c"]);
+    expect(Object.keys(rtdb.root.config.duplicates.ready.groups).sort()).toEqual(["a__b"]); // b__c shares pid b with the stronger a__b
   });
   it("a product merged live since judging is not published", async () => {
     const p = tmp(); seed(p);
@@ -165,15 +180,18 @@ describe("run flags + lock", () => {
     expect(plan(parseArgs(["--dry-run", "--only-step", "judge"]))).toEqual([]);
     expect(plan(parseArgs(["--dry-run", "--only-step", "publish"]))).toEqual(["publish"]);
   });
-  it("lock: atomic create; a live pid is never stolen (however old); a dead pid's lock is taken over", () => {
+  it("lock: atomic create; live = pid alive AND same start time AND under 12 h (injectable probe)", () => {
     const p = tmp();
-    expect(takeLock(p.lock)).toBe(true);
-    expect(takeLock(p.lock)).toBe(false); // our own pid is alive
-    fs.writeFileSync(p.lock, JSON.stringify({ pid: process.ppid, at: Date.now() - 30 * 3600e3 }));
-    expect(takeLock(p.lock)).toBe(false);
-    fs.writeFileSync(p.lock, JSON.stringify({ pid: 999999, at: Date.now() }));
-    expect(takeLock(p.lock)).toBe(true);
-    expect(readJson(p.lock).pid).toBe(process.pid);
+    const probe = (alive, lstart) => ({ alive: (pid) => alive.includes(pid), lstart: () => lstart });
+    expect(takeLock(p.lock, 1e9, probe([process.pid], "Mon 1"))).toBe(true);
+    expect(readJson(p.lock)).toMatchObject({ pid: process.pid, startedAt: 1e9, lstart: "Mon 1" });
+    expect(takeLock(p.lock, 1e9 + 1000, probe([process.pid], "Mon 1"))).toBe(false); // alive, same start: live
+    expect(takeLock(p.lock, 1e9 + 1000, probe([process.pid], "Tue 2"))).toBe(true);  // pid reused by another process: stale
+    fs.writeFileSync(p.lock, JSON.stringify({ pid: 4242, startedAt: 1e9, lstart: "Mon 1" }));
+    expect(takeLock(p.lock, 1e9 + 1000, probe([4242], "Mon 1"))).toBe(false);
+    expect(takeLock(p.lock, 1e9 + 13 * 3600e3, probe([4242, process.pid], "Mon 1"))).toBe(true); // older than 12 h
+    fs.writeFileSync(p.lock, JSON.stringify({ pid: 4242, startedAt: 1e9, lstart: "Mon 1" }));
+    expect(takeLock(p.lock, 1e9 + 1000, probe([], "Mon 1"))).toBe(true); // dead pid
     releaseLock(p.lock);
     expect(fs.existsSync(p.lock)).toBe(false);
   });

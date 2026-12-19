@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 
 export const stateDir = () => process.env.DUP_STATE_DIR || path.join(os.homedir(), ".marathon-duplicates");
 
@@ -34,17 +35,27 @@ export function writeJsonAtomic(file, value, mode = 0o644) {
   fs.renameSync(tmp, file);
 }
 
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
+export const LOCK_MAX_AGE_MS = 12 * 3600e3;
+/** The process probe (injectable for tests): is the pid alive, and what is its start time (`ps -o lstart=`)? */
+export const defaultProbe = {
+  alive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } },
+  lstart(pid) { const r = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8", timeout: 5e3 }); return r.status === 0 ? String(r.stdout).trim() || null : null; },
+};
 
-/**
- * Atomic create (O_EXCL). A lock whose pid is ALIVE is never stolen, however old; it is stale only when its pid is dead
- * (or the file is unreadable and over a minute old). → true when taken, false when someone live holds it.
- */
-export function takeLock(file, now = Date.now()) {
+/** A lock is live only if its pid is alive AND that pid started when the lock says (pid reuse), and it is under 12 h old. */
+export function lockIsLive(cur, now, probe = defaultProbe) {
+  if (!cur || !Number.isFinite(cur.pid)) return false;
+  if (now - Number(cur.startedAt ?? cur.at) > LOCK_MAX_AGE_MS) return false;
+  if (!probe.alive(cur.pid)) return false;
+  return cur.lstart ? probe.lstart(cur.pid) === cur.lstart : true;
+}
+
+/** Atomic create (O_EXCL). → true when taken, false when a live run holds it. */
+export function takeLock(file, now = Date.now(), probe = defaultProbe) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const fd = fs.openSync(file, "wx");
-      fs.writeSync(fd, JSON.stringify({ pid: process.pid, at: now }));
+      fs.writeSync(fd, JSON.stringify({ pid: process.pid, startedAt: now, lstart: probe.lstart(process.pid) }));
       fs.closeSync(fd);
       return true;
     } catch (e) {
@@ -52,7 +63,7 @@ export function takeLock(file, now = Date.now()) {
     }
     const cur = readJson(file);
     if (cur && Number.isFinite(cur.pid)) {
-      if (alive(cur.pid)) return false;
+      if (lockIsLive(cur, now, probe)) return false;
     } else {
       let age = 0;
       try { age = now - fs.statSync(file).mtimeMs; } catch { /* vanished: retry */ }
