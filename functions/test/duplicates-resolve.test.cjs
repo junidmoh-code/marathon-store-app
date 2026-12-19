@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
-const { planResolve, validateInput } = require("../lib/duplicates-resolve.cjs");
+const { planResolve, validateInput, groupTxBody, pairParts } = require("../lib/duplicates-resolve.cjs");
 
 const ACTOR = { uid: "u1", email: "a@b.co" };
 const AT = 12345;
@@ -98,4 +98,32 @@ test("exclude: group left with no pair between the rest is removed", () => {
   assert.strictEqual(r.updates["config/duplicates/ready/groups/g1"], null);
   assert.ok(r.updates["config/duplicates/dismissed/a__b"] && r.updates["config/duplicates/dismissed/a__c"]);
   assert.ok(!Object.keys(r.updates).some((k) => k.startsWith("config/duplicates/ready/groups/g1/")));
+});
+
+test("pairParts uses group pids when a pid contains __", () => {
+  assert.deepStrictEqual(pairParts("a__b__c", ["a__b", "c"]), ["a__b", "c"]);
+  assert.deepStrictEqual(pairParts("a__b", undefined), ["a", "b"]);
+  const g = { pids: ["x__y", "z"], pairs: { "x__y__z": { confidence: 1, reason: "r" } }, products: { "x__y": {}, z: {} } };
+  const r = planResolve(g, "dismissed", null, ACTOR, { groupId: "g1", at: AT });
+  assert.deepStrictEqual(r.updates["config/duplicates/dismissed/x__y__z"], { a: "x__y", b: "z", at: AT, by: "u1", byEmail: "a@b.co" });
+});
+
+test("groupTxBody: null stays null; dismissed/merged remove only an unchanged pair set", () => {
+  const orig = group().pairs;
+  assert.strictEqual(groupTxBody(null, "dismissed", null, orig), null);
+  assert.strictEqual(groupTxBody(group(), "dismissed", null, orig), null);
+  assert.strictEqual(groupTxBody(group(), "merged", null, orig), null);
+  const changed = group(); changed.pairs.a__d = { confidence: 0.5, reason: "new" };
+  assert.strictEqual(groupTxBody(changed, "dismissed", null, orig), changed);
+});
+
+test("groupTxBody exclude recomputes from the current group", () => {
+  const cur = group(); cur.pids.push("d"); cur.products.d = {}; cur.pairs.b__d = { confidence: 0.6, reason: "n" };
+  const out = groupTxBody(cur, "exclude", "a", group().pairs);
+  assert.deepStrictEqual(out.pids, ["b", "c", "d"]);
+  assert.deepStrictEqual(Object.keys(out.pairs).sort(), ["b__c", "b__d"]);
+  assert.strictEqual(out.products.a, undefined);
+  assert.strictEqual(groupTxBody(cur, "exclude", "zzz", {}), cur);
+  const two = { pids: ["a", "b"], pairs: { a__b: {} }, products: {} };
+  assert.strictEqual(groupTxBody(two, "exclude", "a", two.pairs), null);
 });

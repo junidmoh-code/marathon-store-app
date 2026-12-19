@@ -34,13 +34,22 @@ function validateInput(data) {
   return { ok: true, groupId, action, pid: action === "exclude" ? pid : null };
 }
 
-function pairParts(pairId) {
-  const i = String(pairId).indexOf("__");
-  return i < 0 ? [pairId, ""] : [pairId.slice(0, i), pairId.slice(i + 2)];
+function pairParts(pairId, pids) {
+  const id = String(pairId);
+  // A pid may itself contain "__": derive a/b from the group's own pids first.
+  if (Array.isArray(pids)) {
+    for (const p of pids) {
+      if (!id.startsWith(`${p}__`)) continue;
+      const rest = id.slice(p.length + 2);
+      if (pids.includes(rest)) return [p, rest];
+    }
+  }
+  const i = id.indexOf("__");
+  return i < 0 ? [id, ""] : [id.slice(0, i), id.slice(i + 2)];
 }
 
-function dismissRecord(pairId, actor, at) {
-  const [a, b] = pairParts(pairId);
+function dismissRecord(pairId, actor, at, pids) {
+  const [a, b] = pairParts(pairId, pids);
   return { a, b, at, by: actor.uid, byEmail: actor.email || null };
 }
 
@@ -60,7 +69,7 @@ function planResolve(group, action, pid, actor, opts) {
   const updates = {};
 
   if (action === "dismissed") {
-    for (const pairId of Object.keys(pairs)) updates[`${DISMISSED}/${pairId}`] = dismissRecord(pairId, actor, at);
+    for (const pairId of Object.keys(pairs)) updates[`${DISMISSED}/${pairId}`] = dismissRecord(pairId, actor, at, pids);
     updates[groupPath] = null;
     return { ok: true, updates };
   }
@@ -68,15 +77,15 @@ function planResolve(group, action, pid, actor, opts) {
   if (action === "exclude") {
     if (!pids.includes(pid)) return { ok: false, reason: "pid-not-in-group" };
     for (const pairId of Object.keys(pairs)) {
-      const [a, b] = pairParts(pairId);
+      const [a, b] = pairParts(pairId, pids);
       if (a !== pid && b !== pid) continue;
-      updates[`${DISMISSED}/${pairId}`] = dismissRecord(pairId, actor, at);
+      updates[`${DISMISSED}/${pairId}`] = dismissRecord(pairId, actor, at, pids);
       updates[`${groupPath}/pairs/${pairId}`] = null;
     }
     const left = pids.filter((p) => p !== pid);
     // A group left with no confirmed pair between the remaining products (A~B,
     // A~C, exclude A) is no longer a duplicate suggestion: it goes too.
-    const pairsLeft = Object.keys(pairs).filter((pairId) => { const [a, b] = pairParts(pairId); return a !== pid && b !== pid; });
+    const pairsLeft = Object.keys(pairs).filter((pairId) => { const [a, b] = pairParts(pairId, pids); return a !== pid && b !== pid; });
     if (left.length < 2 || pairsLeft.length === 0) {
       updates[groupPath] = null;
       // the whole group goes; drop the child writes that would resurrect it
@@ -98,4 +107,38 @@ function planResolve(group, action, pid, actor, opts) {
   return { ok: false, reason: "bad-action" };
 }
 
-module.exports = { planResolve, validateInput, READY, DISMISSED, pairParts };
+const asPids = (g) => (Array.isArray(g.pids) ? g.pids : Object.values(g.pids || {}));
+const sameKeys = (a, b) => {
+  const x = Object.keys(a || {}).sort(); const y = Object.keys(b || {}).sort();
+  return x.length === y.length && x.every((k, i) => k === y[i]);
+};
+
+/**
+ * The body of the transaction on the group node. Re-plans against `cur` (the
+ * group as it is NOW — the nightly publisher may have rewritten it since the
+ * callable read it). `origPairs` is the pair set the person decided on.
+ *   cur null            → null (nothing to change)
+ *   dismissed / merged  → null only if cur still holds the same pair set, else cur unchanged
+ *   exclude             → recomputed from cur
+ */
+function groupTxBody(cur, action, pid, origPairs) {
+  if (!cur || typeof cur !== "object") return null;
+  if (action === "dismissed" || action === "merged") return sameKeys(cur.pairs, origPairs) ? null : cur;
+  if (action === "exclude") {
+    const pids = asPids(cur);
+    if (!pids.includes(pid)) return cur;
+    const pairs = cur.pairs && typeof cur.pairs === "object" ? cur.pairs : {};
+    const keep = {};
+    for (const [id, m] of Object.entries(pairs)) {
+      const [a, b] = pairParts(id, pids);
+      if (a !== pid && b !== pid) keep[id] = m;
+    }
+    const left = pids.filter((p) => p !== pid);
+    if (left.length < 2 || Object.keys(keep).length === 0) return null;
+    const products = { ...(cur.products || {}) }; delete products[pid];
+    return { ...cur, pids: left, pairs: keep, products };
+  }
+  return cur;
+}
+
+module.exports = { groupTxBody, planResolve, validateInput, READY, DISMISSED, pairParts };

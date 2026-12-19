@@ -19,6 +19,10 @@ describe("DuplicatesHome", () => {
     await act(async () => { hubBtn.props.onClick(); });
     expect(textIn(tree.root)).toContain("HUB-CLEANUP");
     expect(seen.at(-1)).toEqual(props);
+    const outer = tree.root.findByProps({ "data-testid": "dup-hub-wrap" });
+    const inner = tree.root.findByProps({ "data-testid": "dup-hub-scroll" });
+    expect(outer.props.style).toMatchObject({ transform: "translateZ(0)", overflow: "hidden", position: "relative" });
+    expect(inner.props.style).toMatchObject({ height: "100%", overflowY: "auto" });
   });
   it("opens on the hub when the card asked for it", async () => {
     requestScreen("hub");

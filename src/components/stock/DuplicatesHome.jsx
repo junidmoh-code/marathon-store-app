@@ -29,7 +29,16 @@ export default function DuplicatesHome(props) {
         {seg("hub", "Hub count & displays")}
       </div>
       {screen === "hub"
-        ? <div data-testid="dup-hub-wrap" style={{ flex: 1, position: "relative", transform: "translateZ(0)", minHeight: 0 }}><HubCleanup {...props} /></div>
+        ? (
+          // OUTER: containing block for HubCleanup's own fixed Panel / CameraScanner
+          // (transform), clipped so they stay under the bar. INNER: the scroller —
+          // HubCleanup's main screens are normal-flow minHeight:100vh divs.
+          <div data-testid="dup-hub-wrap" style={{ flex: 1, position: "relative", transform: "translateZ(0)", overflow: "hidden", minHeight: 0 }}>
+            <div data-testid="dup-hub-scroll" style={{ height: "100%", overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
+              <HubCleanup {...props} />
+            </div>
+          </div>
+        )
         : (
           <div style={{ flex: 1, overflowY: "auto", padding: "4px 12px 28px", minHeight: 0 }}>
             <div onClick={() => props.onExit && props.onExit()} style={{ cursor: "pointer", color: "#9DBCFF", fontSize: 13, fontWeight: 700, padding: "8px 0" }}>← Back</div>

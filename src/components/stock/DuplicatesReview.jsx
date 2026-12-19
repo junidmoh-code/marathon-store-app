@@ -41,7 +41,11 @@ function Photo({ product, meta, onZoom }) {
   );
 }
 
-function StockLines({ pid, allStock, registry, loaded }) {
+function StockLines({ pid, allStock, registry, loaded, failed, onRetry }) {
+  if (failed) return (
+    <div style={{ fontSize: 11.5, color: AMBER }}>Could not read stock — <button type="button" onClick={(e) => { e.stopPropagation(); onRetry(pid); }}
+      style={{ background: "none", border: "none", color: AMBER, textDecoration: "underline", cursor: "pointer", fontFamily: FONT, fontSize: 11.5, padding: 0 }}>Retry</button></div>
+  );
   if (!loaded) return <div style={{ fontSize: 11, color: GRAY }}>Reading stock…</div>;
   const locs = locationsHolding(pid, allStock);
   if (!locs.length) return <div style={{ fontSize: 11.5, color: GRAY }}>No stock anywhere.</div>;
@@ -57,7 +61,7 @@ function StockLines({ pid, allStock, registry, loaded }) {
   );
 }
 
-function GroupCard({ group, products, productById, registry, allStock, stockLoaded, keeper, onKeeper, onMerge, onNotSame, onNotThisOne, onZoom, busy, error }) {
+function GroupCard({ group, products, productById, registry, allStock, loadedPids, failedPids, onRetry, stockLoaded, keeper, onKeeper, onMerge, onNotSame, onNotThisOne, onZoom, busy, error }) {
   const [confirming, setConfirming] = useState(false);
   const nameOf = (pid) => productById.get(pid)?.name || group.products?.[pid]?.name || pid;
   const many = group.pids.length > 2;
@@ -82,7 +86,7 @@ function GroupCard({ group, products, productById, registry, allStock, stockLoad
               <div style={{ fontSize: 13, fontWeight: 800, color: "#fff", lineHeight: 1.3, marginTop: 7 }}>{nameOf(pid)}</div>
               <div style={{ fontSize: 11.5, color: GRAY, marginTop: 3 }}>{code ? `Code ${code}` : "No style code"}</div>
               {price && <div style={{ fontSize: 12.5, fontWeight: 700, color: "#fff", marginTop: 2 }}>{price}</div>}
-              <div style={{ marginTop: 6 }}><StockLines pid={pid} allStock={allStock} registry={registry} loaded={stockLoaded} /></div>
+              <div style={{ marginTop: 6 }}><StockLines pid={pid} allStock={allStock} registry={registry} loaded={loadedPids.has(pid)} failed={failedPids.has(pid)} onRetry={onRetry} /></div>
               {many && (
                 <button type="button" disabled={busy} onClick={(e) => { e.stopPropagation(); onNotThisOne(pid); }}
                         style={{ marginTop: 8, background: "none", border: "none", color: GRAY, textDecoration: "underline", fontSize: 11.5, cursor: "pointer", fontFamily: FONT, padding: 0 }}>
@@ -113,8 +117,8 @@ function GroupCard({ group, products, productById, registry, allStock, stockLoad
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }}>
-          <button type="button" disabled={busy} onClick={onMerge}
-                  style={{ ...bigBtn, background: "rgba(74,222,128,.2)", border: "1px solid rgba(74,222,128,.55)", color: GREEN }}>MERGE</button>
+          <button type="button" disabled={busy || !stockLoaded} onClick={onMerge}
+                  style={{ ...bigBtn, background: "rgba(74,222,128,.2)", border: "1px solid rgba(74,222,128,.55)", color: GREEN, opacity: stockLoaded ? 1 : .45 }}>MERGE</button>
           <button type="button" disabled={busy} onClick={() => setConfirming(true)}
                   style={{ ...bigBtn, background: "transparent", border: "1px solid rgba(248,113,113,.5)", color: RED }}>NOT THE SAME</button>
         </div>
@@ -133,7 +137,8 @@ export default function DuplicatesReview({ products = [] }) {
   const [gone, setGone] = useState(() => new Set());
   const [picked, setPicked] = useState({});
   const [stockByPid, setStockByPid] = useState({});
-  const [loadedPids, setLoadedPids] = useState(() => new Set());
+  const [loadedPids, setLoadedPids] = useState(() => new Set());   // read OK
+  const [failedPids, setFailedPids] = useState(() => new Set());   // read failed — never "empty"
   const [merge, setMerge] = useState(null);   // { groupId, keeper, queue }
   const [zoom, setZoom] = useState(null);
   const [busy, setBusy] = useState({});
@@ -152,20 +157,42 @@ export default function DuplicatesReview({ products = [] }) {
   const groups = useMemo(() => visibleGroups(ready?.groups, products).filter((g) => !gone.has(g.id)), [ready, products, gone]);
   const shown = groups.slice(0, limit);
 
+  // One narrow read of a product's stock. A FAILED read is recorded as failed —
+  // never as loaded/empty. Resolves true on success.
+  const readPid = useCallback((pid) => {
+    requested.current.add(pid);
+    return loadStockForPid(pid, locs)
+      .then((s) => {
+        setStockByPid((m) => ({ ...m, [pid]: s }));
+        setFailedPids((f) => { const n = new Set(f); n.delete(pid); return n; });
+        setLoadedPids((l) => new Set(l).add(pid));
+        return true;
+      })
+      .catch(() => {
+        clearStockCache(pid);
+        setFailedPids((f) => new Set(f).add(pid));
+        return false;
+      });
+  }, [locs]);
+
+  // Forget everything known about these pids so they are read afresh.
+  const forgetPids = (pids) => {
+    for (const pid of pids) { clearStockCache(pid); requested.current.delete(pid); }
+    setStockByPid((m) => { const n = { ...m }; for (const p of pids) delete n[p]; return n; });
+    setLoadedPids((l) => { const n = new Set(l); for (const p of pids) n.delete(p); return n; });
+    setFailedPids((f) => { const n = new Set(f); for (const p of pids) n.delete(p); return n; });
+  };
+  const retryPid = (pid) => { forgetPids([pid]); readPid(pid); };
+
   // Lazy narrow stock reads for the groups on screen only.
   useEffect(() => {
     // [S127 review] wait for the locations registry: reading with no locations
     // would cache "no stock anywhere" for these products.
     if (!locs.length) return;
     for (const g of shown) for (const pid of g.pids) {
-      if (requested.current.has(pid)) continue;
-      requested.current.add(pid);
-      loadStockForPid(pid, locs)
-        .then((s) => { setStockByPid((m) => ({ ...m, [pid]: s })); })
-        .catch(() => {})
-        .finally(() => setLoadedPids((s) => new Set(s).add(pid)));
+      if (!requested.current.has(pid)) readPid(pid);
     }
-  }, [shown, locs]);
+  }, [shown, locs, readPid]);
 
   const allStock = useMemo(() => allStockFrom(stockByPid), [stockByPid]);
   const keeperOf = (g) => (picked[g.id] && g.pids.includes(picked[g.id]) ? picked[g.id] : defaultKeeper(g, stockByPid, products));
@@ -176,7 +203,11 @@ export default function DuplicatesReview({ products = [] }) {
 
   const call = useCallback(async (g, args, okMsg) => {
     setErr(g.id, ""); setBusyFor(g.id, true);
-    try { await resolveGroup({ groupId: g.id, ...args }); return true; }
+    try {
+      const r = await resolveGroup({ groupId: g.id, ...args });
+      if (r && r.ok === false) { setErr(g.id, `${okMsg}: ${r.reason === "not-merged" ? "the products are not merged yet" : (r.reason || "refused")}`); return false; }
+      return true;
+    }
     catch (e) { setErr(g.id, `${okMsg}: ${String(e?.message || e)}`); return false; }
     finally { setBusyFor(g.id, false); }
   }, []);
@@ -193,7 +224,9 @@ export default function DuplicatesReview({ products = [] }) {
     }
   };
 
+  const groupReady = (g) => g.pids.every((p) => loadedPids.has(p) && !failedPids.has(p));
   const startMerge = (g) => {
+    if (!groupReady(g)) return;   // never open the merge on a stock picture missing a product
     const keeper = keeperOf(g);
     // The group is kept in the merge state: once the first loser carries
     // mergedInto, the catalogue drops the group from `groups`.
@@ -201,12 +234,27 @@ export default function DuplicatesReview({ products = [] }) {
   };
   const afterMerged = async () => {
     const m = merge; const g = m.group;
-    clearStockCache(m.queue[0]); clearStockCache(m.keeper);
     const rest = m.queue.slice(1);
-    if (rest.length) { setMerge({ ...m, queue: rest }); return; }
+    if (rest.length) {
+      // Re-read the loser and the keeper (the merge moved stock into the keeper);
+      // only open the next loser once the keeper's stock is back.
+      setMerge({ ...m, refreshing: true });
+      forgetPids([m.queue[0], m.keeper]);
+      const [, keeperOk] = await Promise.all([readPid(m.queue[0]), readPid(m.keeper)]);
+      if (!keeperOk) { setMerge(null); if (g) setErr(g.id, "Merged one product, but could not re-read stock — retry before merging the next."); return; }
+      setMerge({ ...m, queue: rest, refreshing: false });
+      return;
+    }
+    forgetPids([m.queue[0], m.keeper]);
     setMerge(null);
-    if (g) { hide(g.id); await call(g, { action: "merged" }, "Merged, but the list was not updated"); }
+    if (g) {
+      hide(g.id);
+      const ok = await call(g, { action: "merged" }, "Merged, but the list was not updated");
+      if (!ok) setGone((x) => { const n = new Set(x); n.delete(g.id); return n; });   // un-hide
+    }
   };
+
+  if (merge && merge.refreshing) return <div style={{ padding: 24, color: GRAY, fontSize: 13, fontFamily: FONT }}>Refreshing stock…</div>;
 
   if (merge && productById.get(merge.queue[0]) && productById.get(merge.keeper)) {
     return (
@@ -216,7 +264,6 @@ export default function DuplicatesReview({ products = [] }) {
     );
   }
 
-  const stockLoaded = (g) => g.pids.every((p) => loadedPids.has(p));
 
   return (
     <div style={{ fontFamily: FONT, maxWidth: 860 }}>
@@ -241,7 +288,7 @@ export default function DuplicatesReview({ products = [] }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         {shown.map((g) => (
           <GroupCard key={g.id} group={g} products={products} productById={productById} registry={registry}
-                     allStock={allStock} stockLoaded={stockLoaded(g)} keeper={keeperOf(g)}
+                     allStock={allStock} loadedPids={loadedPids} failedPids={failedPids} onRetry={retryPid} stockLoaded={groupReady(g)} keeper={keeperOf(g)}
                      onKeeper={(pid) => setPicked((p) => ({ ...p, [g.id]: pid }))}
                      onMerge={() => startMerge(g)} onNotSame={() => notSame(g)} onNotThisOne={(pid) => notThisOne(g, pid)}
                      onZoom={setZoom} busy={!!busy[g.id]} error={errors[g.id]} />
