@@ -190,6 +190,8 @@ export default function StockLocator({ products = [], onExit }) {
   const [recent, setRecent] = useState(readRecent);
   const inputRef = useRef(null);
   const bodyRef = useRef(null);
+  const nearBottom = useRef(true);
+  const [typing, setTyping] = useState(false); // the phone keyboard is up (input focused)
 
   useEffect(() => { inputRef.current?.focus?.(); }, []);
 
@@ -205,10 +207,11 @@ export default function StockLocator({ products = [], onExit }) {
   const vp = useVisibleViewport(fit);
 
   // Keep the best match (the lowest row) in view as the list changes.
-  useLayoutEffect(() => {
-    const el = bodyRef.current;
-    if (fit && el) el.scrollTop = el.scrollHeight;
-  }, [fit, search, recent, vp?.h]);
+  const pin = () => { const el = bodyRef.current; if (el) el.scrollTop = el.scrollHeight; };
+  useLayoutEffect(() => { if (fit) { nearBottom.current = true; pin(); } }, [fit, search, recent]);
+  // The keyboard opening or closing re-pins only if the user had not scrolled up.
+  useLayoutEffect(() => { if (fit && nearBottom.current) pin(); }, [fit, vp?.h]);
+  const onBodyScroll = (e) => { const el = e.currentTarget; nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; };
 
   const open = (id) => { inputRef.current?.blur?.(); setOpenId(id); pushRecent(id); setRecent(readRecent()); };
   // An exact code shows its product at once, with no tap. It is NOT added to
@@ -265,6 +268,7 @@ export default function StockLocator({ products = [], onExit }) {
             <input ref={inputRef} value={query} onChange={(e) => change(e.target.value)}
                    className="sl-input sl-glass"
                    type="search" autoFocus autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+                   onFocus={() => setTyping(true)} onBlur={() => setTyping(false)}
                    enterKeyHint="search"
                    placeholder="Name, brand or code" />
             {query && (
@@ -274,7 +278,8 @@ export default function StockLocator({ products = [], onExit }) {
         </div>
       </div>
 
-      <div ref={bodyRef} className="sl-inner sl-body">
+      <div ref={bodyRef} onScroll={onBodyScroll} className="sl-inner sl-body"
+           style={!fit && typing ? { paddingBottom: 360 } : undefined}>
         {product ? (
           <ProductResult key={`${product.id}:${nonce}`} product={product} registry={registry} online={online} onRetry={() => setNonce((n) => n + 1)} />
         ) : search.kind === "empty" ? (

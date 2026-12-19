@@ -29,7 +29,7 @@ export const LOCATOR_CSS = `
 .sl-clear span{width:28px;height:28px;border-radius:50%;background:#d6d8de;color:#1b1f2a;display:flex;align-items:center;justify-content:center}
 .sl-body{padding:6px 14px 24px}
 /* Search step: fill the visible screen, header on top, list stacked from the bottom. */
-.sl-fit{position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.sl-fit{position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
 .sl-fit .sl-header{position:relative;flex:0 0 auto}
 .sl-fit .sl-body{flex:1 1 auto;min-height:0;width:100%;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;padding-bottom:12px}
 .sl-stack{margin-top:auto}

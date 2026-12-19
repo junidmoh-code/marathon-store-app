@@ -183,7 +183,10 @@ describe("Stock Locator", () => {
       expect(box.props.type).toBe("search");
       expect(box.props.enterKeyHint).toBe("search");
       expect(box.props.autoFocus).toBe(true);
-      expect(box.props.onFocus).toBeUndefined();
+      // the only focus handler just notes that the keyboard is up; it never prevents anything
+      const ev = { preventDefault: vi.fn() };
+      await act(async () => { box.props.onFocus(ev); });
+      expect(ev.preventDefault).not.toHaveBeenCalled();
     });
 
     it("the search results list is stacked from the bottom: best match is the LOWEST row", async () => {
@@ -205,6 +208,23 @@ describe("Stock Locator", () => {
       await act(async () => { byClass(tree, "sl-hit")[0].props.onClick(); });
       await settle();
       expect(page().props.className).not.toContain("sl-fit");
+    });
+
+    it("the search step follows the visible viewport (phone keyboard open) and cleans up", async () => {
+      const listeners = {};
+      const vv = { height: 500, offsetTop: 0, addEventListener: (n, f) => { listeners[n] = f; }, removeEventListener: (n) => { delete listeners[n]; } };
+      vi.stubGlobal("window", { visualViewport: vv, localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, removeEventListener() {} });
+      try {
+        const tree = await mountWith(NIKES);
+        const page = () => tree.root.find((n) => hasCls(n, "sl-page"));
+        expect(page().props.style.height).toBe(500);
+        vv.height = 300; vv.offsetTop = 12;
+        await act(async () => { listeners.resize(); });
+        expect(page().props.style.height).toBe(300);
+        expect(page().props.style.top).toBe(12);
+        await act(async () => { tree.unmount(); });
+        expect(Object.keys(listeners)).toHaveLength(0);
+      } finally { vi.unstubAllGlobals(); }
     });
 
     it("Recent on the empty screen: most recent is the LOWEST row", async () => {
