@@ -4107,12 +4107,9 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
             })}
           </div>
 
-          {/* TEMPORARY — hub sneaker stock-take. Above Workspaces because it is
-              the current job, and outside the anyCards branch so it still shows
-              for an admin with no other tiles. */}
-          {hubCountCard && <div className="hm-r" style={{ maxWidth:430, marginBottom:26, animationDelay:".18s" }}>{hubCountCard}</div>}
-          {stockHoldCard && <div className="hm-r" style={{ maxWidth:430, marginBottom:26, animationDelay:".19s" }}>{stockHoldCard}</div>}
-          {displayRegCard && <div className="hm-r" style={{ maxWidth:430, marginBottom:26, animationDelay:".2s" }}>{displayRegCard}</div>}
+          {/* [S127-DUPLICATES] Display Registration is the top card on the home
+              page (Junid, 19 Dec 2026). */}
+          {displayRegCard && <div className="hm-r" style={{ maxWidth:430, marginBottom:26, animationDelay:".18s" }}>{displayRegCard}</div>}
 
           {!anyCards ? (
             <div style={{ textAlign:"center", color:"#555", padding:"4rem 1rem", fontSize:14 }}>
@@ -4136,6 +4133,11 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
               ))}
             </>
           )}
+          {/* [S127-DUPLICATES] TEMPORARY — hub sneaker stock-take and Shipment
+              Release now sit below the groups (Junid, 19 Dec 2026). Still
+              outside the anyCards branch so an admin with no other tiles sees them. */}
+          {hubCountCard && <div className="hm-r" style={{ maxWidth:430, marginTop:8, marginBottom:26, animationDelay:".4s" }}>{hubCountCard}</div>}
+          {stockHoldCard && <div className="hm-r" style={{ maxWidth:430, marginBottom:26, animationDelay:".42s" }}>{stockHoldCard}</div>}
           <NotificationSettingsRow push={push} mute={mute} />
           <HomeSignOutRow name={name} onSignOut={homeSignOut} />
         </div>
@@ -4173,9 +4175,8 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
           Empty groups are hidden so staff with limited permissions don't see
           empty headings. Inventory Health lives in the Administration group above. */}
       <div style={{ padding:"10px 14px 36px", background:"#000" }}>
-        {/* TEMPORARY — hub sneaker stock-take (see the desktop branch above). */}
-        {hubCountCard}
-        {stockHoldCard}
+        {/* [S127-DUPLICATES] Display Registration first (Junid, 19 Dec 2026);
+            hub count and Shipment Release follow the groups below. */}
         {displayRegCard}
         {anyCards ? groups.filter(g => g.cards.length > 0).map(g => (
           <GroupSection key={g.label} label={g.label}>
@@ -4188,6 +4189,10 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
             No tools assigned to your account yet. Ask an admin to update your permissions.
           </div>
         )}
+        {/* [S127-DUPLICATES] TEMPORARY — hub sneaker stock-take + Shipment Release,
+            lower down, outside the anyCards branch (Junid, 19 Dec 2026). */}
+        {hubCountCard}
+        {stockHoldCard}
         <NotificationSettingsRow push={push} mute={mute} />
         <HomeSignOutRow name={name} onSignOut={homeSignOut} />
       </div>
