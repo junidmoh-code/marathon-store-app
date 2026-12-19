@@ -49,6 +49,7 @@ import { currentNetwork } from "../../utils/networkStore";
 import NoTargetQueue from "./NoTargetQueue";
 import { serverNowIso, serverNowMs } from "../../utils/serverTime";
 import { sizeRank } from "./hubSizeRank";
+import { sessionClock, fmtDuration } from "./receivingSessionLimit";
 
 const LOC_LABEL = { "marathon-pe": "Marathon PE", trophy: "Trophy", hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3", "marathon-pine": "Pine", central: "Central" };
 // A location this map does not name (Concrete, the Concrete Stockroom, any
@@ -347,6 +348,14 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
     : null;
   const writeoffList = useMemo(() => writeoffRows(writeoffState.value), [writeoffState.value]);
   const canRunSession = ["store", "warehouse", "admin"].includes(actorRole);
+  // Receiving session clock — the minute tick above re-renders it.
+  const [sessionNowMs, setSessionNowMs] = useState(() => serverNowMs());
+  useEffect(() => {
+    if (!session?.active) return undefined;
+    const id = setInterval(() => setSessionNowMs(serverNowMs()), 60_000);
+    return () => clearInterval(id);
+  }, [session?.active]);
+  const sessionTime = sessionClock(session, sessionNowMs);
 
   const toggleSession = async () => {
     if (!canRunSession) return;
@@ -886,6 +895,14 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
                     ? `Since ${fmtTs(session.openedAt)} — receive · count · QC · distribute, then close to resume automation`
                     : "Open when a supplier shipment arrives at Central — pauses all automatic requests and balancing"}
                 </div>
+                {sessionTime && (
+                  <div style={{ color: sessionTime.overdue ? AMBER : GRAY, fontSize: 11, marginTop: 2, fontWeight: 700 }}>
+                    {`Open for ${fmtDuration(sessionTime.openForMs)} · `}
+                    {sessionTime.overdue
+                      ? "closes itself at the next scan (no receiving for 2 h, or past 19:00)"
+                      : `closes itself at ${fmtTs(new Date(sessionTime.closesAtMs).toISOString())} unless receiving carries on`}
+                  </div>
+                )}
               </div>
               {canRunSession && (
                 <button onClick={toggleSession}
