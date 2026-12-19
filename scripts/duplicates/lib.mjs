@@ -13,6 +13,11 @@ export const FIELDS = Object.freeze([
 
 export const DINO_MIN = 0.8;
 export const SCORE_MIN = 0.8;
+// [S127 tuning, 19 Dec, on the live catalogue] On the cropped product, a pair is judged only if it looks this alike
+// AND its colours agree (a different colourway is never a duplicate); a shared style code lowers the look bar.
+export const LOOK_MIN = { footwear: 0.90, rest: 0.94 };
+export const COLOUR_MIN = 0.90;
+export const SAME_CODE_LOOK_MIN = 0.80;
 export const BRAND_CONFLICT_KEEP = 0.95;
 export const CATEGORY_CONFLICT_KEEP = 0.93;
 export const MAX_GROUPS = 300;
@@ -128,6 +133,7 @@ export function evaluatePair({ a, b, recA, recB, dino, colour, codesA, codesB, s
   if (recA.categoryKey && recB.categoryKey && recA.categoryKey !== recB.categoryKey && dino < CATEGORY_CONFLICT_KEEP) return { keep: false, drop: "categoryKey" };
   const sameCode = [...codesA].some((c) => codesB.has(c));
   const sameBrand = !!(bA && bB && bA === bB);
+  if (sameCode ? dino < SAME_CODE_LOOK_MIN : (dino < LOOK_MIN[recA.footwear ? "footwear" : "rest"] || colour < COLOUR_MIN)) return { keep: false, drop: "lookOrColour" };
   const score = 0.75 * dino + 0.25 * colour + (sameCode ? 0.1 : 0) + (sameBrand ? 0.02 : 0);
   return { keep: true, score, signals: { sameCode, sameBrand } };
 }

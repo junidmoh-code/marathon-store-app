@@ -108,7 +108,7 @@ describe("shortlist signals", () => {
   it("names are never a signal: identical names, weak photos → not shortlisted", () => {
     const r = buildShortlist(base({ pairs: [[A, B, 0.8, 0.3]] }));
     expect(r.shortlist).toHaveLength(0);
-    expect(r.drops.belowScore).toBe(1);
+    expect(r.drops.lookOrColour).toBe(1);
     // and different names with the same photo evidence score identically
     const x = buildShortlist(base({ products: { pa: rec({ name: "Totally Different" }), pb: rec({ name: "Other Thing" }) } })).shortlist[0];
     const y = buildShortlist(base()).shortlist[0];
@@ -116,10 +116,17 @@ describe("shortlist signals", () => {
   });
   it("dismissed, ineligible and sub-threshold pairs are left out; footwear sorts first, then score", () => {
     const products = { a1: rec({ footwear: false }), a2: rec({ footwear: false }), f1: rec(), f2: rec(), f3: rec(), m: rec({ mergedInto: "f1" }) };
-    const pairs = [["a1", "a2", 0.99, 0.99], ["f1", "f2", 0.85, 0.9], ["f1", "f3", 0.97, 0.97], ["f2", "m", 0.99, 0.99], ["f2", "f3", 0.99, 0.99]];
+    const pairs = [["a1", "a2", 0.99, 0.99], ["f1", "f2", 0.91, 0.9], ["f1", "f3", 0.97, 0.97], ["f2", "m", 0.99, 0.99], ["f2", "f3", 0.99, 0.99]];
     const { shortlist, drops } = buildShortlist({ pairs, products, dismissed: { f2__f3: { at: 1 } } });
     expect(shortlist.map((r) => r.pairId)).toEqual(["f1__f3", "f1__f2", "a1__a2"]);
     expect(drops).toMatchObject({ ineligible: 1, dismissed: 1 });
+  });
+  it("[S127 tuning] a different colour or a weak look is not shortlisted; a shared style code lowers the look bar", () => {
+    const products = { f1: rec(), f2: rec(), f3: rec({ styleCodeNormalised: "DD1391100" }), f4: rec({ styleCodeNormalised: "DD1391100" }), a1: rec({ footwear: false }), a2: rec({ footwear: false }) };
+    const pairs = [["f1", "f2", 0.97, 0.6], ["f1", "f3", 0.89, 0.95], ["f3", "f4", 0.82, 0.5], ["a1", "a2", 0.93, 0.95]];
+    const { shortlist, drops } = buildShortlist({ pairs, products });
+    expect(shortlist.map((r) => r.pairId)).toEqual(["f3__f4"]);
+    expect(drops.lookOrColour).toBe(3);
   });
   it("isDismissed accepts a pairId key or a groupId key", () => {
     expect(isDismissed({ a__b: true }, "b", "a")).toBe(true);
