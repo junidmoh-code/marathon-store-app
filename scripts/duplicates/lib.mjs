@@ -14,7 +14,9 @@ export const FIELDS = Object.freeze([
 export const DINO_MIN = 0.8;
 export const SCORE_MIN = 0.8;
 // [S127 tuning, 19 Dec, on the live catalogue] On the cropped product, a pair is judged only if it looks this alike
-// AND its colours agree (a different colourway is never a duplicate); a shared style code lowers the look bar.
+// AND its colours agree (a different colourway is never a duplicate). A shared style code replaces BOTH bars (look and
+// colour) with SAME_CODE_LOOK_MIN: style codes are colourway-specific, so colour noise (lighting, crop) must not hide a
+// code match; Opus still judges colour.
 export const LOOK_MIN = { footwear: 0.90, rest: 0.94 };
 export const COLOUR_MIN = 0.90;
 export const SAME_CODE_LOOK_MIN = 0.80;

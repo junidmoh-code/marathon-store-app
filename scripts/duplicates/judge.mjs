@@ -242,7 +242,8 @@ export async function run({ p, log = () => {}, maxJudge = DEFAULT_MAX_JUDGE, max
     }
     if (failure) {
       res.failed++;
-      failures[row.pairId] = { fails: same(fl?.photoKeys) ? fl.fails + 1 : 1, lastWhy: failure, photoKeys: keys };
+      // only an unusable ANSWER counts toward the permanent skip; a transport failure (no result / non-zero exit) is not the pair's fault
+      failures[row.pairId] = { fails: (same(fl?.photoKeys) ? fl.fails : 0) + (transport ? 0 : 1), lastWhy: failure, photoKeys: keys };
       saveFailures();
       log(`judge: ${row.pairId} failed: ${failure}`);
       // only TRANSPORT failures (no result / non-zero exit) count toward the streak: a model that answers badly is not an outage

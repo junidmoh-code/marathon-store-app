@@ -28,6 +28,13 @@ export function readJson(file, fallback = null) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
 }
 
+/** → { exists, value }. THROWS when the file exists but cannot be read or parsed (a read failure must never look like "empty"). */
+export function readJsonStrict(file) {
+  let txt;
+  try { txt = fs.readFileSync(file, "utf8"); } catch (e) { if (e.code === "ENOENT") return { exists: false, value: null }; throw e; }
+  try { return { exists: true, value: JSON.parse(txt) }; } catch (e) { throw new Error(`${path.basename(file)} exists but cannot be parsed: ${e.message}`); }
+}
+
 /** tmp + rename, so a reader never sees half a file. */
 export function writeJsonAtomic(file, value, mode = 0o644) {
   const tmp = `${file}.tmp-${process.pid}`;
@@ -47,7 +54,9 @@ export function lockIsLive(cur, now, probe = defaultProbe) {
   if (!cur || !Number.isFinite(cur.pid)) return false;
   if (now - Number(cur.startedAt ?? cur.at) > LOCK_MAX_AGE_MS) return false;
   if (!probe.alive(cur.pid)) return false;
-  return cur.lstart ? probe.lstart(cur.pid) === cur.lstart : true;
+  if (!cur.lstart) return true;
+  const now_ = probe.lstart(cur.pid);
+  return now_ == null ? true : now_ === cur.lstart; // `ps` failed or timed out while the pid is alive: assume LIVE, never steal
 }
 
 /** Atomic create (O_EXCL). → true when taken, false when a live run holds it. */

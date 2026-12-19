@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { fakeRtdb, rtdbNormalise } from "./fakeRtdb.mjs";
 import { readFeed, run as collect } from "./collect.mjs";
-import { run as publish } from "./publish.mjs";
+import { buildStats, run as publish } from "./publish.mjs";
 import { parseArgs, plan } from "./run.mjs";
 import { paths, readJson, takeLock, releaseLock } from "./state.mjs";
 
@@ -124,6 +124,30 @@ describe("publish", () => {
     const rtdb = fakeRtdb({ products: { a: { name: "A" }, b: { price: 1 } } });
     expect((await publish({ rtdb, p, ServerValue: TS })).groups).toBe(0);
   });
+  it("publish refuses (throws, writes nothing) when judged.json is corrupt, or missing while a shortlist exists", async () => {
+    const p = tmp(); seed(p);
+    const rtdb = fakeRtdb({ products: { a: { name: "A" }, b: { name: "B" } } });
+    await publish({ rtdb, p, ServerValue: TS });
+    const before = JSON.stringify(rtdb.root.config.duplicates.ready);
+    rtdb.calls.set.length = 0;
+    fs.writeFileSync(p.judged, "{ not json");
+    await expect(publish({ rtdb, p, ServerValue: TS })).rejects.toThrow(/judged.json/);
+    fs.rmSync(p.judged);
+    await expect(publish({ rtdb, p, ServerValue: TS })).rejects.toThrow(/missing/);
+    expect(rtdb.calls.set).toEqual([]);
+    expect(JSON.stringify(rtdb.root.config.duplicates.ready)).toBe(before);
+    // missing judged.json is fine when the shortlist is empty too
+    fs.writeFileSync(p.shortlist, "[]");
+    expect((await publish({ rtdb, p, ServerValue: TS })).groups).toBe(0);
+  });
+  it("stats: judged counts only entries whose photoKeys still match; repeated-failure pairs are failedSkipped, not waiting", () => {
+    const products = { a: { photoKey: "ka" }, b: { photoKey: "kb" }, c: { photoKey: "kc" }, d: { photoKey: "kd" }, e: { photoKey: "ke" }, f: { photoKey: "kf" } };
+    const sl = [["a", "b"], ["c", "d"], ["e", "f"]].map(([a, b]) => ({ pairId: `${a}__${b}`, a, b, footwear: true }));
+    const judged = { a__b: { photoKeys: ["ka", "kb"] }, c__d: { photoKeys: ["OLD", "kd"] } };
+    const failures = { e__f: { fails: 3, photoKeys: ["ke", "kf"] }, c__d: { fails: 3, photoKeys: ["OLD", "kd"] } };
+    const s = buildStats({ products, shortlist: sl, judged, confirmed: [], groups: [], failures });
+    expect(s).toMatchObject({ judged: 1, failedSkipped: 1, waiting: 1 }); // c__d: stale judgement and stale failures → waiting again
+  });
   it("stats carry the stop reason as status every run", async () => {
     const p = tmp(); seed(p);
     const rtdb = fakeRtdb({ products: { a: { name: "A" }, b: { name: "B" } } });
@@ -156,11 +180,12 @@ describe("publish", () => {
   });
   it("--dry-run writes nothing, and never prints a photo URL query string", async () => {
     const p = tmp(); seed(p);
-    const rtdb = fakeRtdb({ products: { a: {}, b: {} } });
+    const rtdb = fakeRtdb({ products: { a: { name: "A" }, b: { name: "B" } } }); // real names: a group exists, so the redaction assertion can fail
     const lines = []; const orig = console.log; console.log = (...a) => lines.push(a.join(" "));
     try { await publish({ rtdb, p, dryRun: true }); } finally { console.log = orig; }
     expect(rtdb.calls.set).toEqual([]);
     expect(fs.existsSync(p.published)).toBe(false);
+    expect(lines.join("\n")).toContain("https://x/a.jpg");
     expect(lines.join("\n")).not.toContain("secret");
     expect(lines.join("\n")).toContain("would write");
   });
@@ -174,6 +199,19 @@ describe("run flags + lock", () => {
     expect(parseArgs(["--max-judge", "5", "--limit", "30", "--dry-run", "--dino-min", "0.85"])).toMatchObject({ maxJudge: 5, limit: 30, dryRun: true, dinoMin: 0.85 });
     expect(() => parseArgs(["--only-step", "nope"])).toThrow();
     expect(() => parseArgs(["--bogus"])).toThrow();
+  });
+  it("--only-step needs a value; --only-step publish with --no-publish is an error", () => {
+    expect(() => parseArgs(["--only-step"])).toThrow(/needs a step name/);
+    expect(() => parseArgs(["--only-step", "--dry-run"])).toThrow(/needs a step name/);
+    expect(() => parseArgs(["--only-step", "publish", "--no-publish"])).toThrow(/--no-publish/);
+    expect(plan(parseArgs(["--only-step", "publish"]))).toEqual(["publish"]);
+  });
+  it("lock: a live pid whose start time cannot be read (ps failed) is treated as live, until 12 h", () => {
+    const p = tmp();
+    fs.writeFileSync(p.lock, JSON.stringify({ pid: 4242, startedAt: 1e9, lstart: "Mon 1" }));
+    const noPs = { alive: () => true, lstart: () => null };
+    expect(takeLock(p.lock, 1e9 + 1000, noPs)).toBe(false);
+    expect(takeLock(p.lock, 1e9 + 13 * 3600e3, noPs)).toBe(true);
   });
   it("dry-run implies no judge", () => {
     expect(plan(parseArgs(["--dry-run"]))).toEqual(["collect", "photos", "embed", "shortlist", "publish"]);
@@ -194,5 +232,19 @@ describe("run flags + lock", () => {
     expect(takeLock(p.lock, 1e9 + 1000, probe([], "Mon 1"))).toBe(true); // dead pid
     releaseLock(p.lock);
     expect(fs.existsSync(p.lock)).toBe(false);
+  });
+});
+
+describe("photos: sips output is renamed on success", () => {
+  it("leaves no temp file on failure and the final file only on success", async () => {
+    const { run: photos } = await import("./photos.mjs");
+    const p = tmp();
+    fs.mkdirSync(p.photos, { recursive: true });
+    fs.writeFileSync(p.products, JSON.stringify({ p1: { photo: "https://x/1.jpg", photoKey: "k1" }, p2: { photo: "https://x/2.jpg", photoKey: "k2" } }));
+    const download = async (url, file) => fs.writeFileSync(file, "raw");
+    const downscale = (src, dest) => { fs.writeFileSync(dest, "half"); if (dest.includes("p2-")) throw new Error("sips died"); };
+    const r = await photos({ p, download, downscale });
+    expect(r).toMatchObject({ downloaded: 1, failed: 1 });
+    expect(fs.readdirSync(p.photos)).toEqual(["p1-k1.jpg"]);
   });
 });

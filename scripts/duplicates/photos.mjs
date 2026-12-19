@@ -26,16 +26,18 @@ export async function run({ p, log = () => {}, concurrency = 4, download = fetch
   const errors = {};
   await pmap(todo, concurrency, async (t) => {
     const raw = path.join(p.photos, `.dl-${t.file}`);
+    const tmpOut = path.join(p.photos, `.out-${t.file}`); // sips writes here; renamed only on success, so no half file is ever seen
     try {
       await download(t.url, raw);
-      downscale(raw, path.join(p.photos, t.file));
+      downscale(raw, tmpOut);
+      fs.renameSync(tmpOut, path.join(p.photos, t.file));
       ok++;
     } catch (e) {
       failed++; // retried next run: no file is left, so planPhotos lists it again
       const m = String(e.message || e).slice(0, 80);
       errors[m] = (errors[m] || 0) + 1;
       log(`photos: ${t.pid} failed: ${m}`);
-    } finally { fs.rmSync(raw, { force: true }); }
+    } finally { fs.rmSync(raw, { force: true }); fs.rmSync(tmpOut, { force: true }); }
   });
   const res = { wanted: todo.length, downloaded: ok, failed, removed: remove.length, errors };
   log("photos: done", res);

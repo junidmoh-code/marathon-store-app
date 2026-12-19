@@ -20,10 +20,11 @@ export function parseArgs(argv) {
     else if (a === "--limit") f.limit = Number(argv[++i]);
     else if (a === "--dino-min") f.dinoMin = Number(argv[++i]);
     else if (a === "--score-min") f.scoreMin = Number(argv[++i]);
-    else if (a === "--only-step") f.only = argv[++i];
+    else if (a === "--only-step") { f.only = argv[++i]; if (!f.only || f.only.startsWith("--")) throw new Error("--only-step needs a step name"); }
     else throw new Error(`unknown flag ${a}`);
   }
   if (f.dryRun) f.noJudge = true; // a dry run never spends the subscription
+  if (f.only === "publish" && f.noPublish) throw new Error("--only-step publish cannot be combined with --no-publish");
   if (f.only && !STEPS.includes(f.only)) throw new Error(`--only-step must be one of ${STEPS.join(", ")}`);
   for (const k of ["dinoMin", "scoreMin"]) if (f[k] != null && !(f[k] > 0 && f[k] <= 1.2)) throw new Error(`--${k === "dinoMin" ? "dino-min" : "score-min"} needs a number in (0, 1.2]`);
   for (const k of ["maxJudge", "limit"]) if (f[k] != null && !(f[k] > 0)) throw new Error(`--${k === "maxJudge" ? "max-judge" : "limit"} needs a positive number`);

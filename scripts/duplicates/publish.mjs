@@ -1,19 +1,23 @@
 // [S127-DUPLICATES] Step 6 — publish the confirmed groups. The ONLY RTDB writes this finder ever makes:
 // /config/duplicates/ready and /config/duplicates/stats. Never products, stock, barcodes.
 import { MAX_GROUPS, buildGroups, currentVerdicts, groupsMap, readyFingerprint, selectConfirmed, pmap } from "./lib.mjs";
-import { readJson, writeJsonAtomic } from "./state.mjs";
+import { readJson, readJsonStrict, writeJsonAtomic } from "./state.mjs";
 
 export const READY_PATH = "config/duplicates/ready";
 export const STATS_PATH = "config/duplicates/stats";
 
 /** The stats doc (without updatedAt). Pure. */
-export function buildStats({ products, shortlist, judged, confirmed, groups }) {
+export function buildStats({ products, shortlist, judged, confirmed, groups, failures = {} }) {
   const live = Object.values(products).filter((r) => r && !r.gone && !r.mergedInto && !r.deactivated && r.photo);
-  const judgedNow = shortlist.filter((r) => judged[r.pairId]);
+  const keysOf = (r) => [products[r.a]?.photoKey, products[r.b]?.photoKey];
+  const matches = (k, r) => Array.isArray(k) && k[0] === keysOf(r)[0] && k[1] === keysOf(r)[1];
+  const judgedNow = shortlist.filter((r) => judged[r.pairId] && matches(judged[r.pairId].photoKeys, r)); // counts only if the photos are still the ones judged
+  const judgedIds = new Set(judgedNow.map((r) => r.pairId));
+  const failedSkipped = shortlist.filter((r) => !judgedIds.has(r.pairId) && failures[r.pairId]?.fails >= 3 && matches(failures[r.pairId].photoKeys, r)).length;
   return {
     scanned: { footwear: live.filter((r) => r.footwear).length, rest: live.filter((r) => !r.footwear).length },
     shortlisted: { footwear: shortlist.filter((r) => r.footwear).length, rest: shortlist.filter((r) => !r.footwear).length },
-    judged: judgedNow.length, confirmed: confirmed.length, waiting: shortlist.length - judgedNow.length, readyGroups: groups.length,
+    judged: judgedNow.length, confirmed: confirmed.length, failedSkipped, waiting: shortlist.length - judgedNow.length - failedSkipped, readyGroups: groups.length,
   };
 }
 
@@ -21,9 +25,13 @@ export function buildStats({ products, shortlist, judged, confirmed, groups }) {
 const redact = (v) => JSON.parse(JSON.stringify(v, (k, x) => (k === "photo" && typeof x === "string" ? x.split("?")[0] : x)));
 
 export async function run({ rtdb, p, log = () => {}, dryRun = false, status = "ok", ServerValue = rtdb?.admin?.database?.ServerValue }) {
-  const products = readJson(p.products, {}) || {};
-  const shortlist = readJson(p.shortlist, []) || [];
-  const judged = readJson(p.judged, {}) || {};
+  // A read failure must never look like "nothing confirmed" and wipe `ready`: refuse (throw, no write) instead.
+  const products = readJsonStrict(p.products).value || {};
+  const shortlist = readJsonStrict(p.shortlist).value || [];
+  const jr = readJsonStrict(p.judged);
+  if (!jr.exists && shortlist.length) throw new Error("judged.json is missing but the shortlist is not empty: refusing to publish");
+  const judged = jr.value || {};
+  const failures = readJson(p.failures, {}) || {};
   const shortlistById = new Map(shortlist.map((r) => [r.pairId, r]));
   // candidates first (cheap), then fresh narrow reads for the pids that could be published
   const pre = selectConfirmed({ judged, shortlistById, products, fresh: Object.fromEntries(Object.keys(products).map((k) => [k, {}])), dismissed: null });
@@ -37,7 +45,7 @@ export async function run({ rtdb, p, log = () => {}, dryRun = false, status = "o
   const confirmed = selectConfirmed({ judged, shortlistById, products, fresh, dismissed });
   const groups = buildGroups(confirmed, products, MAX_GROUPS, currentVerdicts({ judged, shortlistById, products }));
   const groupMap = groupsMap(groups); // a MAP keyed by groupId, strongest first
-  const stats = { ...buildStats({ products, shortlist, judged, confirmed, groups }), status: String(status || "ok").slice(0, 200) };
+  const stats = { ...buildStats({ products, shortlist, judged, confirmed, groups, failures }), status: String(status || "ok").slice(0, 200) };
   const last = readJson(p.published, null);
   let changed = !last || last.fingerprint !== readyFingerprint({ v: 1, groups: groupMap });
   // the local fingerprint says "unchanged": make sure the node is still really there (one tiny read) — rewrite it if not

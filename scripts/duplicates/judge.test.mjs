@@ -243,6 +243,14 @@ describe("the loop (fake invoke)", () => {
     expect((await run({ login, p, invoke: f.invoke, usage: usageOk })).judged).toBe(1);
     expect(JSON.parse(fs.readFileSync(p.failures, "utf8")).a00__b00).toBeUndefined();
   });
+  it("transport failures record lastWhy but never count toward the permanent skip", async () => {
+    const { p } = setup(1);
+    for (let i = 0; i < 5; i++) await run({ login, p, invoke: mk(() => "").invoke, usage: usageOk });
+    const f = JSON.parse(fs.readFileSync(p.failures, "utf8")).a00__b00;
+    expect(f).toMatchObject({ fails: 0, lastWhy: "no result in the stream" });
+    const g = mk([goodOut()]);
+    expect((await run({ login, p, invoke: g.invoke, usage: usageOk })).judged).toBe(1); // still tried, not skipped
+  });
   it("login preflight failing judges nothing", async () => {
     const { p } = setup(2);
     const f = mk([goodOut()]);
