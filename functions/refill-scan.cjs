@@ -924,7 +924,7 @@ async function runScan(opts) {
     // distribution credited this session (units that may still be in boxes).
     const holdSources = liveReceive ? new Set([receivingHold.CENTRAL]) : new Set();
     // The guard must never switch itself off: an unreadable open time falls back to 12 h ago.
-    const sessionOpenedMs = liveReceive ? (Number.isFinite(Date.parse(receiving.openedAt || "")) ? Date.parse(receiving.openedAt) : nowMs - 12 * 3600e3) : null;
+    const sessionOpenedMs = liveReceive ? receivingHold.sessionOpenedMs(receiving.openedAt, nowMs) : null;
     const holdCells = liveReceive
       ? receivingHold.centralFedCells({ movements, openedAtMs: sessionOpenedMs, encodeSizeKey: engine.encodeSizeKey })
       : new Set();

@@ -221,7 +221,41 @@ test("Hub 3: no bigger replacement from a Hub 3 cell Central fed, and no pull fo
   ], openedAtMs: Date.parse("2026-12-21T08:00:00Z") })], ["s1"]);
 });
 
-test("a held Central leg is not hidden by a refusal: refused intents are neither planned nor counted as held", () => {
-  const plan = computeRefillPlan(base({ holdSources: new Set(["central"]) }));
-  assert.ok(plan.held.intents.every((i) => i.source === "central"));
+test("Hub 3 zero-size SUPERSEDE honours the hold: no bigger replacement from a Hub 3 cell Central fed, or for a product being received", () => {
+  const products = { s1: { name: "S", category: "sneakers", productType: "footwear", sizes: ["8", "9"], categoryKey: "sneakers" } };
+  const mk = (extra = {}) => ({
+    nowMs: NOW, config: { hub3Pull: { mode: "live", zeroSize: "live" } }, products,
+    stock: { central: {}, hub1: { s1: { 9: cell(3) } }, hub2: {}, hub3: { s1: { 8: cell(6) } } },
+    candidates: [],
+    refillRequests: { h1: { status: "open", requestingLocation: "hub1", productId: "s1", size: "8", qty: 1, createdAt: new Date(NOW - 3600e3).toISOString(), createdFrom: { via: "hub3_pull", source: "hub3", step: 1, target: 4 } } },
+    openIndex: {}, movements: [], reservations: {}, proven: {}, ...extra,
+  });
+  const plain = hub3.planHub3Pull(mk());
+  assert.ok(plain.intents.some((i) => i.supersedes === "h1"), "fixture: today's plan raises a bigger replacement: " + JSON.stringify(plain.intents));
+  const fed = hub3.planHub3Pull(mk({ holdCells: new Set(["hub3|s1|8"]) }));
+  assert.ok(!fed.intents.some((i) => i.supersedes === "h1"), "a Hub 3 cell Central fed this session is not pulled from");
+  const rec = hub3.planHub3Pull(mk({ holdPids: new Set(["s1"]) }));
+  assert.ok(!rec.intents.some((i) => i.supersedes === "h1"), "nor a product Central is receiving");
+});
+
+test("the streak RESET is not written when Central (the denier) is held", () => {
+  // marathon-pe was refused by hub2 (a human reject); hub2's cell now reads empty -> resetWorthy.
+  const mk = (over = {}) => base({
+    targets: { "marathon-pe": { pB: { M: { target: 4, minQty: 2 } } } },
+    stock: { hub2: { pB: { M: cell(20) } }, central: {}, "marathon-pe": { pB: { M: cell(0) } } },
+    rejectStreak: { "marathon-pe": { pB: { M: { count: 1, by: "central", lastAt: "2026-12-20T08:00:00.000Z", lastHas: 5 } } } },
+    ...over,
+  });
+  const plain = computeRefillPlan(mk());
+  const resets = (p) => p.streakOps.filter((o) => o.op === "reset" && o.dest === "marathon-pe");
+  assert.ok(resets(plain).length >= 1, "fixture: today's plan resets the streak: " + JSON.stringify(plain.streakOps));
+  assert.strictEqual(resets(computeRefillPlan(mk({ holdSources: new Set(["central"]) }))).length, 0, "no strike state moves while the denier is mid-receive");
+});
+
+test("the open time never goes missing: an unreadable openedAt falls back to 12 h ago, so the hub-cell guard stays on", () => {
+  assert.strictEqual(hold.sessionOpenedMs("2026-12-21T08:00:00.000Z", NOW), Date.parse("2026-12-21T08:00:00.000Z"));
+  assert.strictEqual(hold.sessionOpenedMs(undefined, NOW), NOW - 12 * 3600e3);
+  assert.strictEqual(hold.sessionOpenedMs("garbage", NOW), NOW - 12 * 3600e3);
+  const movements = [{ from: "central", to: "hub2", productId: "pC", size: "M", qty: 6, ts: "2026-12-21T07:00:00.000Z" }];
+  assert.strictEqual(hold.centralFedCells({ movements, openedAtMs: hold.sessionOpenedMs(undefined, NOW), encodeSizeKey }).size, 1);
 });

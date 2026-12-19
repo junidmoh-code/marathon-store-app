@@ -2382,7 +2382,7 @@ function computeRefillPlan(snapshot) {
         // Denier no longer claims stock, stock arrived after the last strike,
         // or the streak went stale — evidence changed; clear it and resume
         // normal cooldown handling below.
-        if (st.resetWorthy && !holdSources.has(denier) && !isHeldLeg(src, pid, sizeKey)) streakOps.push({ dest, pid, sizeKey, op: "reset" });
+        if (st.resetWorthy && !holdSources.has(denier) && !holdSources.has(streakOf(dest, pid, sizeKey)?.by) && !isHeldLeg(src, pid, sizeKey)) streakOps.push({ dest, pid, sizeKey, op: "reset" });
         // 24h auto-retry (owner rule 2026-07-21): a rejected cell retries
         // every 24h while the destination still needs stock and the source
         // still has inventory. It is the cooldown policy for ORDINARY

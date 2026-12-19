@@ -24,6 +24,13 @@ function centralFedCells({ movements, openedAtMs, encodeSizeKey, central = CENTR
   return out;
 }
 
+/** When the session opened, as ms. The guards must never switch themselves off: an
+ *  unreadable open time falls back to 12 h ago (the same cap the session limit uses). */
+function sessionOpenedMs(openedAt, nowMs) {
+  const t = Date.parse(openedAt || "");
+  return Number.isFinite(t) ? t : nowMs - 12 * 3600e3;
+}
+
 /** Products received INTO Central this session: Set(pid). */
 function receivedPids({ movements, openedAtMs, central = CENTRAL }) {
   const out = new Set();
@@ -74,4 +81,4 @@ function freezeCentralShadow(prevShadow, shadowNode, central = CENTRAL) {
   return n;
 }
 
-module.exports = { CENTRAL, receivedPids, centralFedCells, holdSummary, freezeCentralShadow };
+module.exports = { CENTRAL, sessionOpenedMs, receivedPids, centralFedCells, holdSummary, freezeCentralShadow };
