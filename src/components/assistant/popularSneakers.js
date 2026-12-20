@@ -39,3 +39,28 @@ export function popularFirst(list, topIds, { newestNext = false } = {}) {
   if (newestNext) rest.sort((a, b) => addedAt(b) - addedAt(a));
   return [...top, ...rest];
 }
+
+/**
+ * A typed search puts the name the person typed first (Junid, 20 Dec 2026:
+ * "Jordan 4 pink" sat below pink Jordan 1s because it was out at that shop and
+ * "unavailable last" ran after the ranking). Stable three-way split of `list`:
+ * the product named exactly what was typed, then every product whose name holds
+ * ALL the typed words, then the rest — each group keeps the order it came in
+ * (popular first, unavailable last). No query, or a product code (digits only):
+ * the list is returned untouched.
+ */
+export function nameMatchesFirst(list, query) {
+  const arr = Array.isArray(list) ? list : [];
+  const q = String(query || "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (!q || /^\d{3,}$/.test(q) || arr.length < 2) return arr;
+  const words = q.split(" ");
+  const exact = [], allWords = [], rest = [];
+  for (const p of arr) {
+    const name = String(p?.name || "").toLowerCase().replace(/\s+/g, " ").trim();
+    if (name === q) exact.push(p);
+    else if (words.every((w) => name.includes(w))) allWords.push(p);
+    else rest.push(p);
+  }
+  if (!exact.length && !allWords.length) return arr;
+  return [...exact, ...allWords, ...rest];
+}
