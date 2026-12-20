@@ -387,6 +387,29 @@ export const hubForSize = (candidate, size) => {
   return (candidate?.sizes || []).find((s) => s.sizeKey === key)?.hub ?? null;
 };
 
+/**
+ * S129 follow-up: SEARCH REACHES EVERY ACTIVE SNEAKER OF THE WALL, STOCK OR NO STOCK. The missing list is built from
+ * hub stock, so a shoe whose warehouse stock has run out (the last pair, on the wall) was unreachable. When something is
+ * typed, add the active footwear of this wall's hubs that the stock list does not hold and that has no open record here.
+ * Search-only (nothing typed → nothing), no stock is read or moved, and a registration of one books no hub.
+ */
+export function zeroStockSearchCandidates({ products, candidates = [], q = "", alsoMatch = null, hubs = [], isFootwear, isDeactivated, skipIds = null }) {
+  const needle = String(q || "").trim();
+  if (!needle) return [];
+  const have = new Set((candidates || []).map((c) => c.productId));
+  const list = [];
+  for (const p of products || []) {
+    if (!p || !p.id || have.has(p.id) || (skipIds && skipIds.has(p.id))) continue;
+    if (!isFootwear(p) || isDeactivated(p) || p.deleted || p.archived) continue;
+    // This wall's side only: a product that names its hubs (or the legacy single `hub`) must name one of this wall's.
+    const ph = Array.isArray(p.hubs) && p.hubs.length ? p.hubs : (p.hub ? [p.hub] : []);
+    if (ph.length && hubs.length && !ph.some((h) => hubs.includes(h))) continue;
+    list.push({ productId: p.id, productName: p.name || "", product: p, brand: p.brand || "", hubUnits: 0, sizes: [], zeroStock: true });
+  }
+  return filterCandidates(list, { q: needle, alsoMatch })
+    .sort((x, y) => String(x.productName).localeCompare(String(y.productName)));
+}
+
 export function filterCandidates(list, { q = "", brand = "", alsoMatch = null } = {}) {
   const needle = String(q || "").trim().toLowerCase();
   const b = String(brand || "").trim().toLowerCase();

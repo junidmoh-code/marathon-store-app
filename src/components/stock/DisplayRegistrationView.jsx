@@ -54,7 +54,7 @@
 
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  unregisteredAcrossHubs, hubForSize, filterCandidates, registeredDisplays, rowSizeText, openRowIndex,
+  unregisteredAcrossHubs, hubForSize, filterCandidates, zeroStockSearchCandidates, registeredDisplays, rowSizeText, openRowIndex,
 } from "./displayRowCore";
 import { registerDisplayRow, closeDisplayRow } from "./displayRowStore";
 import { raiseDivisionDisplayRequest } from "./displayRequestStore";
@@ -79,6 +79,7 @@ import { stockSizeKey } from "../../utils/sizeKey";
 import { SizePicker, HistoryToggle } from "./displayRowUi";
 import { FONT } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+import { primaryThumbUrl } from "../../utils/primaryPhoto";
 import { startLabelPrint } from "./productLabel";
 import { enqueueDisplayWrite, setOutboxSender, subscribeOutbox, onOutboxReject, onOutboxSent, myOutboxEntries, setOutboxUidSource, currentOutboxUid, kickOutbox } from "./displayOutbox";
 import { auth } from "../../firebase";
@@ -193,6 +194,15 @@ const sheet = {
 // "Labels" button in the header as the same screen, unchanged. The one-tap
 // "Print label" on a wall row stays as it was.
 const LabelPrintView = lazy(() => import("../LabelPrintView"));
+
+// A photo is a MODULE-LEVEL component. It used to be declared inside the screen, so every render of the screen made a new
+// component type and React unmounted and re-mounted every photo: blank, reload, again (S129 follow-up, 20 Dec 2026).
+// memo + the product's own fields: it re-renders only when its photo actually changes.
+const Thumb = React.memo(function Thumb({ p }) {
+  return p?.photoUrl
+    ? <PrimaryPhoto product={p} alt="" style={sheet.thumb} loading="lazy" decoding="async" />
+    : <div style={{ ...sheet.thumb, display: "grid", placeItems: "center", fontSize: 20 }}>👟</div>;
+}, (a, b) => a.p === b.p || (a.p?.id === b.p?.id && a.p?.photoUrl === b.p?.photoUrl && primaryThumbUrl(a.p, a.p?.id) === primaryThumbUrl(b.p, b.p?.id)));
 
 export default function DisplayRegistrationView({ products = [], orders = [], ordersScope = null, myShop = null, onExit }) {
   const [labelsOpen, setLabelsOpen] = useState(false);
@@ -354,11 +364,27 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   // of one, finds the shoe. The codes come off the product records already in
   // memory (the same match the app's product search uses) — no extra read.
   const codeHit = useCallback((p) => codeMatchesQuery(p, q), [q]);
+  // S129 follow-up: typing also reaches the active sneakers of this wall whose hub stock is ZERO (the last pair on the wall),
+  // listed after the stocked ones; they register exactly the same way and move no stock.
+  const zeroStock = useMemo(() => {
+    if (!ready || !q.trim()) return [];
+    const onRecord = new Set();
+    for (const key of openRowIndex(rows).keys()) {
+      const i = key.indexOf("::");
+      if (shops.some((sh) => key.slice(0, i) === sh)) onRecord.add(key.slice(i + 2));
+    }
+    return zeroStockSearchCandidates({ products, candidates, q, alsoMatch: codeHit, hubs: HUB_PAIR, skipIds: onRecord,
+      isFootwear: productIsFootwear, isDeactivated });
+  }, [ready, q, products, candidates, codeHit, HUB_PAIR, rows, shops]);
   const found = useMemo(
-    () => filterCandidates(candidates, { q, alsoMatch: codeHit })
-      .filter((c) => !requestedIds.has(c.productId) && !optimistic[`${store}::${c.productId}`])
-      .sort((x, y) => numberRank(y.product, q) - numberRank(x.product, q)), // the exact label number first
-    [candidates, q, codeHit, requestedIds, optimistic, store]
+    () => {
+      const keep = (c) => !requestedIds.has(c.productId) && !optimistic[`${store}::${c.productId}`];
+      const stocked = filterCandidates(candidates, { q, alsoMatch: codeHit }).filter(keep);
+      // the exact label number first, whichever list it is in; then stocked before zero-stock
+      return [...stocked, ...zeroStock.filter(keep)]
+        .map((c, i) => [c, i]).sort((a, b) => numberRank(b[0].product, q) - numberRank(a[0].product, q) || a[1] - b[1]).map((x) => x[0]);
+    },
+    [candidates, q, codeHit, requestedIds, optimistic, store, zeroStock]
   );
   const searched = useMemo(
     () => (ready
@@ -580,10 +606,6 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
     setNote({ tone: "ok", text: `Closed the size ${formatSize(rowSizeText(row))} record. No stock moved.` });
   };
 
-  const Thumb = ({ p }) => (p?.photoUrl
-    ? <PrimaryPhoto product={p} alt="" style={sheet.thumb} loading="lazy" decoding="async" />
-    : <div style={{ ...sheet.thumb, display: "grid", placeItems: "center", fontSize: 20 }}>👟</div>);
-
   // One card for a shoe already on the record — the main list and the
   // duplicates bar share it, so the buttons work the same in both.
   const recordCard = (g) => (
@@ -725,7 +747,9 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={sheet.name}>{c.productName}</div>
             <div style={sheet.meta}>
-              {noneAnywhere(c)
+              {c.zeroStock
+                ? "none in the warehouse · no display record here"
+                : noneAnywhere(c)
                 ? "none in any warehouse — nothing to send"
                 : `${c.hubUnits} in the warehouse · no display record here`}
             </div>
@@ -743,7 +767,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
             ) : (
               <div style={sheet.row}>
                 <button style={sheet.btn("primary")} disabled={!!busy} onClick={() => setActing(c.productId)}>On the wall</button>
-                <button style={sheet.btn()} disabled={!!busy || !canRequest || noneAnywhere(c)}
+                <button style={sheet.btn()} disabled={!!busy || !canRequest || noneAnywhere(c) || !!c.zeroStock}
                         title={canRequest ? "" : requestable
                           ? `Switch to ${division.label} on that device to request for this wall.`
                           : `Display requests are not switched on for ${division.label}.`}
@@ -767,9 +791,11 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
           {q
             ? "Nothing matches that here."
             : `Every shoe in the warehouse already has a display record for ${division.label}. Search to correct one.`}
-          <div style={{ marginTop: 10, color: "rgba(245,246,248,.24)" }}>
-            This list can only see shoes the warehouse still holds. A display whose warehouse stock has run out is real and is not here.
-          </div>
+          {!q && (
+            <div style={{ marginTop: 10, color: "rgba(245,246,248,.24)" }}>
+              This list can only see shoes the warehouse still holds. Search for a shoe whose warehouse stock has run out.
+            </div>
+          )}
         </div>
       )}
 
