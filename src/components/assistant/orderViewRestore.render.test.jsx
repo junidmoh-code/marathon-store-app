@@ -242,7 +242,9 @@ describe("KEEP #3 — the Confirm order panel is a fixed size", () => {
 describe("KEEP #4 — search matches brand names", () => {
   it("AssistantView's one search narrows by brand whatever the layout", () => {
     expect(APP).toContain("const brandIndex = useMemo(() => buildBrandIndex(base), [base]);");
-    expect(APP).toContain("const bq = matchBrandQuery(brandIndex, q);");
+    // the brand step lives in the shared search (assistantTextSearch.js, also used by the Display Registration card)
+    expect(readFileSync(new URL("./assistantTextSearch.js", import.meta.url), "utf8")).toContain("const bq = matchBrandQuery(brandIndex, q);");
+    expect(APP).toContain("assistantTextSearch({ base, fuse, brandIndex, q })");
     // Not gated on the preview.
     const filterBody = APP.slice(APP.indexOf("const filtered = useMemo(() => {"), APP.indexOf("}, [deferredSearch, base, browse, fuse, brandIndex]);"));
     expect(filterBody).not.toContain("wallPreview");

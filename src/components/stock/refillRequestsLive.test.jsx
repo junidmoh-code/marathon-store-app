@@ -22,7 +22,7 @@ vi.mock("firebase/database", () => ({
 vi.mock("firebase/auth", () => ({ onAuthStateChanged: (_a, cb) => { cb({ uid: "u1" }); return () => {}; } }));
 vi.mock("../../firebase", () => ({ database: {}, auth: { currentUser: { uid: "u1" } } }));
 
-const { useRefillRequests, _setNarrowRefillForTests, narrowRefillInMode } = await import("./useStock.js");
+const { useRefillRequests, useRefillRequestsState, _setNarrowRefillForTests, narrowRefillInMode } = await import("./useStock.js");
 const { _resetSharedLiveReadsForTests } = await import("../../utils/sharedLiveRead.js");
 
 let seen;
@@ -128,5 +128,19 @@ describe("useRefillRequests on a device the mirror is not serving", () => {
     expect(subs["refill_requests"]).toBeUndefined();
     expect(recentKey()).toBeUndefined();
     warn.mockRestore();
+  });
+});
+
+describe("useRefillRequestsState (Missing Products): the same two narrow queries, never the whole node", () => {
+  it("opens open + recent, settles on both, and subscribes to nothing else", () => {
+    let st;
+    function P() { st = useRefillRequestsState(); return null; }
+    act(() => { TestRenderer.create(<P />); });
+    expect(Object.keys(subs).every((k) => k !== "refill_requests")).toBe(true);
+    expect(openKey()).toBeTruthy();
+    expect(recentKey()).toBeTruthy();
+    act(() => { subs[openKey()].cb(snap({ a: { status: "open" } })); subs[recentKey()].cb(snap({ b: { status: "fulfilled" } })); });
+    expect(Object.keys(st.value).sort()).toEqual(["a", "b"]);
+    expect(st.settled).toBe(true);
   });
 });

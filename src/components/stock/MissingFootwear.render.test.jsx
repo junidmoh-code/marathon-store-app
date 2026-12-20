@@ -20,12 +20,28 @@ const paths = {};
 const gets = {};
 let hangGets = false;   // when true, get() never settles → solveBusy stays set
 
+const wholeNodeReads = [];
 vi.mock("firebase/database", () => ({
   ref: (_db, path) => ({ path: path ?? "" }),
   onValue: (r, cb) => { cb({ val: () => paths[r.path] ?? null }); return () => {}; },
   update: vi.fn(() => Promise.resolve()),
   push: () => ({ key: "req1" }),
-  get: (r) => (hangGets ? new Promise(() => {}) : Promise.resolve({ val: () => gets[r.path] ?? null })),
+  // query(): the productId index read of /refill_requests (never the whole node)
+  query: (r, ...c) => ({ ...r, constraints: c }),
+  orderByChild: (k) => ({ orderBy: k }),
+  equalTo: (v) => ({ equalTo: v }),
+  get: (r) => {
+    if (hangGets) return new Promise(() => {});
+    if (r.constraints) {
+      wholeNodeReads.push(r.path);
+      const eq = r.constraints.find((c) => "equalTo" in c)?.equalTo;
+      const all = gets[r.path] || {};
+      const hit = Object.fromEntries(Object.entries(all).filter(([, v]) => v && v.productId === eq));
+      return Promise.resolve({ val: () => (Object.keys(hit).length ? hit : null) });
+    }
+    if (r.path === "refill_requests") wholeNodeReads.push("WHOLE");
+    return Promise.resolve({ val: () => gets[r.path] ?? null });
+  },
 }));
 vi.mock("firebase/auth", () => ({ onAuthStateChanged: (_a, cb) => { cb({ uid: "u1" }); return () => {}; } }));
 vi.mock("../../firebase", () => ({ database: {}, functions: {}, auth: { currentUser: { uid: "u1" } } }));
@@ -59,6 +75,7 @@ const mount = () => {
 
 beforeEach(() => {
   hangGets = false;
+  wholeNodeReads.length = 0;
   for (const k of Object.keys(paths)) delete paths[k];
   for (const k of Object.keys(gets)) delete gets[k];
   paths["stock"] = { central: { shoeA: { 8: cell(5), 9: cell(5) }, shoeB: { 8: cell(5), 9: cell(5) } } };
@@ -166,6 +183,13 @@ describe("Hub 1 and Hub 2 never share a sneaker, across separate Solves", () => 
     const tree = mount();
     expect(await confirmAndText(tree)).toMatch(/seated at Hub 2/);
     expect(update).not.toHaveBeenCalled();
+  });
+  it("Solve reads this product's requests by the productId index, never the whole /refill_requests node", async () => {
+    gets["refill_requests"] = { r1: { status: "open", requestingLocation: "hub1", productId: "other", size: "8", qty: 1 } };
+    const tree = mount();
+    await confirmAndText(tree);
+    expect(wholeNodeReads).toContain("refill_requests");
+    expect(wholeNodeReads).not.toContain("WHOLE");
   });
   it("a switched-off row at Hub 2 is no seat: Hub 1's Solve goes through", async () => {
     const { update } = await import("firebase/database");
