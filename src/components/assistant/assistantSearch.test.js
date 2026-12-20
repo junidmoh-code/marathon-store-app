@@ -45,9 +45,35 @@ describe("the assistant's search, moved to one shared file", () => {
     for (const q of QUERIES) {
       const want = reference(CATALOGUE, q).map((p) => p.id);
       const got = assistantTextSearch({ base: CATALOGUE, fuse: makeAssistantFuse(CATALOGUE), brandIndex: buildBrandIndex(CATALOGUE) }, q).map((p) => p.id);
-      expect(got, q).toEqual(want);
-      expect(searchLikeAssistant(CATALOGUE, q).map((p) => p.id), q).toEqual(want);
+      const viaCard = searchLikeAssistant(CATALOGUE, q).map((p) => p.id);
+      // Anything the original search found is returned unchanged, same ids, same order. Only a query the original
+      // answered with NOTHING may now get the typo-tolerant answer (S129 part 2).
+      if (want.length) { expect(got, q).toEqual(want); expect(viaCard, q).toEqual(want); }
+      else expect(viaCard, q).toEqual(got);
     }
+  });
+  it("the typo-tolerant step answers only where the original found nothing, and finds the right shoe", () => {
+    const empties = QUERIES.filter((q) => !reference(CATALOGUE, q).length);
+    expect(empties).toContain("green campus");
+    expect(searchLikeAssistant(CATALOGUE, "green campus")[0].name).toBe("Adidas Campus Dark Green Cream");
+    expect(searchLikeAssistant(CATALOGUE, "xyzzy")).toEqual([]);
+  });
+  const POOL = ["Nike Air Force 1 Low White", "Nike Ari Force 1 Low Black", "Nike Airforce 1 Mid Grey", "Nike Dunk Low Panda", "Adidas Gazelle Indoor Grey", "Nike Blazer Low Platform White", "Adidas Samba White", "Nike Air Jordan 4 Retro Black"]
+    .map((name, i) => ({ id: "t" + i, name, category: "Footwear", brand: name.split(" ")[0] }));
+  it.each([
+    ["air force", ["Nike Air Force 1 Low White", "Nike Ari Force 1 Low Black", "Nike Airforce 1 Mid Grey"]],
+    ["ari force", ["Nike Air Force 1 Low White", "Nike Ari Force 1 Low Black", "Nike Airforce 1 Mid Grey"]],
+    ["airforce", ["Nike Air Force 1 Low White", "Nike Ari Force 1 Low Black", "Nike Airforce 1 Mid Grey"]],
+    ["air frce", ["Nike Air Force 1 Low White"]],          // a missing letter
+    ["airfroce", ["Nike Airforce 1 Mid Grey"]],            // swapped letters, one word
+    ["dnuk", ["Nike Dunk Low Panda"]],                     // swapped letters, short word: the case Fuse missed
+    ["dunk lwo", ["Nike Dunk Low Panda"]],
+    ["gazelel", ["Adidas Gazelle Indoor Grey"]],
+    ["blzaer", ["Nike Blazer Low Platform White"]],
+    ["jorand", ["Nike Air Jordan 4 Retro Black"]],
+  ])("typed %s finds the shoe whether the name on file or the typing is the misspelled one", (q, names) => {
+    const got = searchLikeAssistant(POOL, q).map((p) => p.name);
+    for (const n of names) expect(got, q).toContain(n);
   });
   it("nothing typed finds nothing (the card's own default list is untouched)", () => {
     expect(searchLikeAssistant(CATALOGUE, "   ")).toEqual([]);

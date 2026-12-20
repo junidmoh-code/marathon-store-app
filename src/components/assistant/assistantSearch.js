@@ -20,7 +20,7 @@ export const makeAssistantFuse = (base) => new Fuse(base, {
 
 /** The results for a NON-EMPTY, trimmed query over `base`, in the assistant's order.
  *  `fuse` and `brandIndex` are the memoised makeAssistantFuse(base) / buildBrandIndex(base). */
-export function assistantTextSearch({ base, fuse, brandIndex }, q) {
+function primarySearch({ base, fuse, brandIndex }, q) {
   const codeHits = assistantCodeHits(base, q);
   const merge = (rest) => {
     if (!codeHits.length) return rest;
@@ -46,6 +46,56 @@ export function assistantTextSearch({ base, fuse, brandIndex }, q) {
       p.name.toLowerCase().includes(lc) || (p.category || "").toLowerCase().includes(lc)));
   }
   return merge(fuse.search(q).map(r => r.item));
+}
+
+// ─── S129 PART 2: THE SEARCH KNOWS THE MISTAKE ───────────────────────────────
+// Fuse already forgives longer words ("ari force" / "airforce" / "air frce" / "sambrose" all match). What it misses is a
+// SWAPPED-LETTER typo in a short word ("dnuk", "nkie"): too few characters for its 0.4 threshold. This runs ONLY when
+// the original search found nothing, so every query that returned something before returns exactly the same list
+// (proved in assistantSearch.test.js); it can only turn an empty answer into a useful one. Every query word must be
+// within one edit (insert, delete, substitute or ADJACENT SWAP; two edits from 7 letters) of a word in the name or
+// category, or start it; words under 3 letters must appear as written. Pure, in memory, no reads.
+const words = (s) => String(s || "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+function editDistance(a, b, max) {            // optimal string alignment (Damerau), early exit above max
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  const d = [];
+  for (let i = 0; i <= a.length; i++) { d[i] = [i]; }
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    const c = a[i - 1] === b[j - 1] ? 0 : 1;
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length];
+}
+function tolerantSearch(base, q) {
+  const qw = words(q);
+  if (!qw.length) return [];
+  const scored = [];
+  for (const p of base) {
+    const nw = [...words(p.name), ...words(p.category)];
+    let total = 0, ok = true;
+    for (const t of qw) {
+      if (t.length < 3) { if (nw.some(w => w.includes(t))) continue; ok = false; break; }
+      const max = t.length >= 7 ? 2 : 1;
+      let best = Infinity;
+      for (const w of nw) {
+        if (w.startsWith(t)) { best = 0; break; }
+        const d = editDistance(t, w, max);
+        if (d < best) best = d;
+      }
+      if (best > max) { ok = false; break; }
+      total += best;
+    }
+    if (ok) scored.push({ p, total });
+  }
+  return scored.sort((x, y) => x.total - y.total).map(x => x.p);
+}
+
+export function assistantTextSearch(ctx, q) {
+  const hits = primarySearch(ctx, q);
+  if (hits.length || q.length < 3) return hits;
+  return tolerantSearch(ctx.base, q);
 }
 
 /** Convenience for a caller with no memo of its own (the Display Registration card builds the pool per query). */
