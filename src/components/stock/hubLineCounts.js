@@ -26,3 +26,14 @@ export function hubLineCounts(requests, productOf, shopLocs = new Set()) {
   }
   return out;
 }
+
+/**
+ * Which half of the toggle a hub opens on when nobody has tapped it yet:
+ * Sneakers (the long-standing default) unless it is empty and Clothing is not.
+ * counts = { sneakers, clothing } for that hub.
+ */
+export function defaultHubLine(counts) {
+  const s = Number(counts?.sneakers) || 0;
+  const c = Number(counts?.clothing) || 0;
+  return s === 0 && c > 0 ? "clothing" : "sneakers";
+}

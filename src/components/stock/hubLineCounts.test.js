@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { hubLineCounts } from "./hubLineCounts";
+import { hubLineCounts, defaultHubLine } from "./hubLineCounts";
 
 const products = {
   shoe: { id: "shoe", category: "Footwear", categoryKey: "sneakers", sizes: ["8"] },
@@ -35,5 +35,16 @@ describe("Source hub toggle counts (Junid, 24 Nov 2026)", () => {
 
   it("tolerates no list at all", () => {
     expect(hubLineCounts(undefined, of).hub2).toEqual({ sneakers: 0, clothing: 0 });
+  });
+});
+
+describe("defaultHubLine — the toggle opens where the work is (20 Dec 2026)", () => {
+  it("stays on Sneakers when it has requests, or when both are empty", () => {
+    expect(defaultHubLine({ sneakers: 3, clothing: 40 })).toBe("sneakers");
+    expect(defaultHubLine({ sneakers: 0, clothing: 0 })).toBe("sneakers");
+    expect(defaultHubLine(undefined)).toBe("sneakers");
+  });
+  it("opens on Clothing when Sneakers is empty and Clothing is not (Hub 3: 0 / 18)", () => {
+    expect(defaultHubLine({ sneakers: 0, clothing: 18 })).toBe("clothing");
   });
 });
