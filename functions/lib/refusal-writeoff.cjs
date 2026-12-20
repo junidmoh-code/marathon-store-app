@@ -114,6 +114,11 @@ const MIN_REJECTS = 3;
 // tap on "Out of Stock", or one search that refused two requests for the same
 // size (Marathon PE's and Trophy's line) at once. One look is one reject.
 const SAME_REJECT_MS = 10 * 60e3;
+// RECEIVE GRACE (S125, Junid 20 Dec 2026, replaces the manual receiving session):
+// stock just credited to a cell may still be in boxes, so a reject of THAT cell in
+// the next 24 h says nothing about the count. Such a refusal is ignored (it neither
+// counts nor resets). Per cell, not per product: a reject of another size is real.
+const RECEIVE_GRACE_MS = 24 * 3600e3;
 // Kept for older callers: what the threshold was in days until 5 Dec 2026.
 const MIN_DISTINCT_DAYS = 2;
 const MOVEMENT_TYPE = "refusal_writeoff";
@@ -198,7 +203,7 @@ function planRefusalWriteoffs(snapshot) {
     config = {}, stock = {}, products = {}, refillRequests = {}, movements = [],
     cursors = {}, windowStartMs = 0, network = null,
   } = snapshot || {};
-  const out = { writeoffs: [], deferred: [] };
+  const out = { writeoffs: [], deferred: [], graced: [] };
   if (config?.refusalWriteoff?.enabled === false) return out;   // live kill switch
   const routes = config?.routes || {};
   const allowed = new Set(writeoffLocations(network));
@@ -256,6 +261,33 @@ function planRefusalWriteoffs(snapshot) {
     for (const l of new Set([m.from, m.to].filter(Boolean))) {
       const g = groups.get(`${l}|${m.productId}|${ck}`);
       if (g) g.events.push({ id: `ledger:${m.type || "?"}:${m.ts}`, ts, fulfilled: true, movement: m.type || null, dest: m.to || null, byUid: null, byDeviceId: null, byRole: null, byLoc: l });
+    }
+  }
+
+  // RECEIVE GRACE: credits of a cell = a receive INTO the location, or a send from
+  // Central to it. A refusal of that cell inside [credit, credit + 24 h) is dropped.
+  {
+    const credits = new Map();   // "loc|pid|cellKey" -> [ms]
+    for (const m of movements || []) {
+      if (!m || m.type === MOVEMENT_TYPE || !m.productId || m.size == null || !m.to) continue;
+      const credit = m.type === "received" || (m.from === CENTRAL_LOCATION && m.to !== CENTRAL_LOCATION);
+      if (!credit || !(num(m.qty) > 0)) continue;
+      const ts = msOf(m.ts);
+      if (!ts) continue;
+      const k = `${m.to}|${m.productId}|${stockCellKey(m.size)}`;
+      if (!credits.has(k)) credits.set(k, []);
+      credits.get(k).push(ts);
+    }
+    if (credits.size) {
+      for (const [k, g] of groups) {
+        const cs = credits.get(k);
+        if (!cs) continue;
+        g.events = g.events.filter((e) => {
+          if (e.fulfilled || e.movement) return true;
+          if (cs.some((c) => e.ts >= c && e.ts < c + RECEIVE_GRACE_MS)) { out.graced.push({ loc: g.loc, pid: g.pid, cellKey: g.cellKey, ts: e.ts }); return false; }
+          return true;
+        });
+      }
     }
   }
 

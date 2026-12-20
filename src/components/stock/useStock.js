@@ -505,9 +505,3 @@ export function useHiddenMissingProducts() {
   return usePath(HIDDEN_ROOT);
 }
 
-// /receiving_session → { active, openedAt, closedAt } — while active the
-// engine is fully paused (no requests, no balancing, no exception recompute)
-// so supplier receiving at Central is never interrupted by automation.
-export function useReceivingSession() {
-  return usePath("receiving_session");
-}

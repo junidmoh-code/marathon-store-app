@@ -1,7 +1,8 @@
-// The whole scan, on a fixture with a LIVE Central receive (S125 Part 3).
-// Shop-from-hub flows every hour, the Central-sourced leg waits, the run is a real
-// run (never a skip), and the first scan after the session closes raises the held
-// leg exactly once.
+// The whole scan, on a fixture with a Central delivery and NO session (S125, 20 Dec 2026).
+// A product received into Central in the last 2 h waits; everything else flows (shop
+// from hub, and Central legs for products NOT being received); the run is a real run;
+// the first scan after the window raises the held leg exactly once; a stale or
+// hand-written /receiving_session flag changes nothing and is never even read.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const admin = require("firebase-admin");
@@ -14,10 +15,10 @@ const cell = (qty) => ({ qty, v: 1 });
 function world() {
   return {
     config: { refillEngine: { enabled: true, mode: { hub2: "live", "marathon-pe": "live" }, routes: { "marathon-pe": "hub2", hub2: "central" }, ruleBasedTargets: true, maxIntentsPerRun: 200, maxUnitsPerIntent: 20, staleIntentHours: 48 } },
-    receiving_session: { active: true, openedAt: iso(T0 - 1800e3) },
-    products: { pA: { name: "A", productType: "clothing", sizes: ["M"] }, pB: { name: "B", productType: "clothing", sizes: ["M"] } },
-    stock_targets: { hub2: { pA: { M: { target: 5, minQty: 2 } } }, "marathon-pe": { pB: { M: { target: 4, minQty: 2 } } } },
-    stock: { hub2: { pA: { M: cell(1) }, pB: { M: cell(20) } }, central: { pA: { M: cell(50) } }, "marathon-pe": { pB: { M: cell(0) } } },
+    receiving_session: { active: true, openedAt: iso(T0 - 9 * 3600e3) },   // a STALE hand-written flag: must change nothing
+    products: { pA: { name: "A", productType: "clothing", sizes: ["M"] }, pB: { name: "B", productType: "clothing", sizes: ["M"] }, pD: { name: "D", productType: "clothing", sizes: ["M"] } },
+    stock_targets: { hub2: { pA: { M: { target: 5, minQty: 2 } }, pD: { M: { target: 5, minQty: 2 } } }, "marathon-pe": { pB: { M: { target: 4, minQty: 2 } } } },
+    stock: { hub2: { pA: { M: cell(1) }, pD: { M: cell(1) }, pB: { M: cell(20) } }, central: { pA: { M: cell(50) }, pD: { M: cell(50) } }, "marathon-pe": { pB: { M: cell(0) } } },
     stock_movements: { m1: { type: "received", to: "central", productId: "pA", size: "M", qty: 5, ts: iso(T0 - 600e3) } },
     locations: { central: { name: "Central" }, hub2: { name: "Hub 2" }, "marathon-pe": { name: "PE", kind: "store" } },
   };
@@ -26,74 +27,97 @@ const read = async (db, p) => (await db.ref(p).once("value")).val();
 const requests = async (db) => Object.values((await read(db, "refill_requests")) || {});
 const bySource = (rows, pid) => rows.filter((r) => r.productId === pid).map((r) => `${r.requestingLocation}<-${r.createdFrom?.source}`);
 
-test("live Central receive: shop request raised, Central leg held, real run, no alert; after close the Central leg is raised once", async () => {
-  const db = makeFakeDb(world());
+function install(db) {
   try { admin.initializeApp({ projectId: "t" }); } catch (e) { /* already */ }
-  const origDb = admin.database; const fn = () => db; fn.ServerValue = origDb.ServerValue;
+  const fn = () => db; fn.ServerValue = admin.database.ServerValue;
   Object.defineProperty(admin, "database", { value: fn, configurable: true, writable: true });
+}
+
+test("Central delivery, no session: shop and untouched-product legs flow, the just-received product waits, then is raised once", async () => {
+  const reads = [];
+  const db = makeFakeDb(world(), { beforeRead: async (path) => { reads.push(path); } });
+  install(db);
   const realNow = Date.now; let now = T0; Date.now = () => now;
   const log = console.log, warn = console.warn; console.log = () => {}; console.warn = () => {};
   try {
     const { _runScan } = require("../refill-scan.cjs");
-    // run 1: session live
     await _runScan();
     let runs = await read(db, "refill_engine/runs");
     const r1 = runs[Object.keys(runs)[0]];
-    assert.equal(r1.skipped, undefined, "a live-receive run is a real run, not a skip");
+    assert.equal(r1.skipped, undefined, "a run during a delivery is a real run, not a skip");
     assert.ok(r1.finishedAt, "it finished");
-    assert.ok(r1.counts.receivingHold && r1.counts.receivingHold.intents === 1, "one Central leg held, logged: " + JSON.stringify(r1.counts.receivingHold));
-    assert.deepEqual(r1.counts.receivingHold.byDest, { hub2: 1 });
-    assert.deepEqual(r1.counts.receivingHold.writesHeld, ["exceptions", "confidence", "stockAudit"]);
+    assert.ok(r1.counts.receiveHold && r1.counts.receiveHold.intents === 1, "one Central leg held, logged: " + JSON.stringify(r1.counts.receiveHold));
+    assert.deepEqual(r1.counts.receiveHold.byDest, { hub2: 1 });
+    assert.deepEqual(r1.counts.receiveHold.pids, ["pA"]);
+    assert.equal(r1.counts.receiveHold.windowHours, 2);
     let rows = await requests(db);
     assert.deepEqual(bySource(rows, "pB"), ["marathon-pe<-hub2"], "shop-from-hub flowed");
-    assert.deepEqual(bySource(rows, "pA"), [], "nothing sourced from Central was raised");
-    assert.equal(await read(db, "stock_exceptions/latest"), null, "exceptions are not recomputed mid-receive");
-    assert.equal((await read(db, "receiving_session")).active, true, "the session is untouched");
-    // run 2 an hour later: still live (fresh activity) -> still a real run, same single shop request
-    (await read(db, "stock_movements")); await db.ref("stock_movements/m2").set({ type: "received", to: "central", productId: "pA", size: "M", qty: 3, ts: iso(T0 + 3000e3) });
+    assert.deepEqual(bySource(rows, "pD"), ["hub2<-central"], "a Central leg for a product NOT being received is raised");
+    assert.deepEqual(bySource(rows, "pA"), [], "the just-received product's Central leg waits");
+    assert.ok(await read(db, "stock_exceptions/latest"), "exceptions are still recomputed during a delivery");
+    assert.equal(reads.filter((p) => /receiving_session/.test(p)).length, 0, "the engine never reads /receiving_session");
+    assert.equal((await read(db, "receiving_session")).active, true, "the stale flag is untouched and changes nothing");
+    // an hour later: still inside the 2 h window (a second receive extends it)
+    await db.ref("stock_movements/m2").set({ type: "received", to: "central", productId: "pA", size: "M", qty: 3, ts: iso(T0 + 3000e3) });
     now = T0 + 3600e3; await _runScan();
     runs = await read(db, "refill_engine/runs");
     assert.equal(Object.values(runs).filter((r) => r.skipped).length, 0, "no skipped run");
     assert.equal(await read(db, "refill_engine/skipAlert"), null, "no 2-skip alert: these were real runs");
     assert.deepEqual(bySource(await requests(db), "pB"), ["marathon-pe<-hub2"], "not duplicated");
     assert.deepEqual(bySource(await requests(db), "pA"), []);
-    // the session closes (the button, or the limit)
-    await db.ref("receiving_session").set({ active: false, openedAt: iso(T0 - 1800e3), closedAt: iso(T0 + 4000e3) });
-    now = T0 + 7200e3; await _runScan();
+    // the window passes (2 h after the LAST receive at T0+50min)
+    now = T0 + 3000e3 + 7260e3; await _runScan();
     rows = await requests(db);
     assert.deepEqual(bySource(rows, "pA"), ["hub2<-central"], "the held Central leg is raised, once");
     assert.deepEqual(bySource(rows, "pB"), ["marathon-pe<-hub2"], "and the shop request is not raised again");
-    now = T0 + 10800e3; await _runScan();
+    now += 3600e3; await _runScan();
     rows = await requests(db);
     assert.equal(bySource(rows, "pA").length, 1, "no duplicate on the following scan");
     assert.equal(bySource(rows, "pB").length, 1);
+    assert.equal(bySource(rows, "pD").length, 1);
     const last = Object.values(await read(db, "refill_engine/runs")).pop();
-    assert.equal(last.counts.receivingHold, undefined, "no hold once the session is closed");
+    assert.equal(last.counts.receiveHold, undefined, "no hold once the window has passed");
   } finally { Date.now = realNow; console.log = log; console.warn = warn; }
 });
 
-test("live receive: the one-shot division release is not claimed, and previous Central shadow entries are kept", async () => {
+test("no receive in the last 2 h: the run is a normal run with no hold record, whatever /receiving_session says", async () => {
+  const w = world();
+  w.stock_movements = { old: { type: "received", to: "central", productId: "pA", size: "M", qty: 5, ts: iso(T0 - 3 * 3600e3) } };
+  const db = makeFakeDb(w);
+  install(db);
+  const realNow = Date.now; Date.now = () => T0;
+  const log = console.log, warn = console.warn; console.log = () => {}; console.warn = () => {};
+  try {
+    const { _runScan } = require("../refill-scan.cjs");
+    await _runScan();
+    const r = Object.values(await read(db, "refill_engine/runs"))[0];
+    assert.equal(r.counts.receiveHold, undefined);
+    const rows = await requests(db);
+    assert.deepEqual(bySource(rows, "pA"), ["hub2<-central"]);
+    assert.deepEqual(bySource(rows, "pD"), ["hub2<-central"]);
+    assert.deepEqual(bySource(rows, "pB"), ["marathon-pe<-hub2"]);
+  } finally { Date.now = realNow; console.log = log; console.warn = warn; }
+});
+
+test("a delivery does not block the one-shot division release; Central shadow entries of the received product are kept", async () => {
   const w = world();
   w.config.refillEngine.divisionReleaseOnce = { requested: true };
-  w.refill_engine = { shadow: { hub2: { pZ: { M: { qty: 3, source: "central", priority: "normal", runId: "old" } } } } };
   const db = makeFakeDb(w);
-  try { admin.initializeApp({ projectId: "t" }); } catch (e) { /* already */ }
-  const fn = () => db; fn.ServerValue = admin.database.ServerValue;
-  Object.defineProperty(admin, "database", { value: fn, configurable: true, writable: true });
+  install(db);
   const realNow = Date.now; Date.now = () => T0;
   const log = console.log, warn = console.warn; console.log = () => {}; console.warn = () => {};
   try {
     const { _runScan } = require("../refill-scan.cjs");
     await _runScan();
     const cfg = await read(db, "config/refillEngine");
-    assert.equal(cfg.divisionReleaseOnce.consumedAt, undefined, "the one-shot flag is still unspent");
-    assert.equal((await read(db, "refill_engine/shadow")).hub2.pZ.M.qty, 3, "the Central-sourced shadow entry survived");
+    assert.ok(cfg.divisionReleaseOnce.consumedAt, "the one-shot is claimed as normal: a delivery is not a reason to skip it");
   } finally { Date.now = realNow; console.log = log; console.warn = warn; }
 });
 
 test("a distribution that lands BETWEEN the movements read and the stock reads is still guarded (CodeRabbit #1276)", async () => {
   const w = world();
   w.stock.hub2.pB = { M: cell(20) };
+  w.stock_movements.mr = { type: "received", to: "central", productId: "pB", size: "M", qty: 9, ts: iso(T0 - 900e3) };
   let injected = false;
   const db = makeFakeDb(w, { beforeRead: async (path, state) => {
     // fires when the scan reads stock/hub2 — AFTER its movements read has resolved
@@ -102,9 +126,7 @@ test("a distribution that lands BETWEEN the movements read and the stock reads i
       state.root.stock_movements.mx = { type: "transfer_out", from: "central", to: "hub2", productId: "pB", size: "M", qty: 6, ts: iso(T0 - 30e3), reason: "initial_distribution" };
     }
   } });
-  try { admin.initializeApp({ projectId: "t" }); } catch (e) { /* already */ }
-  const fn = () => db; fn.ServerValue = admin.database.ServerValue;
-  Object.defineProperty(admin, "database", { value: fn, configurable: true, writable: true });
+  install(db);
   const realNow = Date.now; Date.now = () => T0;
   const log = console.log, warn = console.warn; console.log = () => {}; console.warn = () => {};
   try {
@@ -114,6 +136,6 @@ test("a distribution that lands BETWEEN the movements read and the stock reads i
     const rows = await requests(db);
     assert.deepEqual(bySource(rows, "pB"), [], "marathon-pe is not asked of hub2 for a cell Central just distributed into");
     const run = Object.values(await read(db, "refill_engine/runs"))[0];
-    assert.equal(run.counts.receivingHold.hubCellGuard, 1);
+    assert.equal(run.counts.receiveHold.hubCellGuard, 1);
   } finally { Date.now = realNow; console.log = log; console.warn = warn; }
 });

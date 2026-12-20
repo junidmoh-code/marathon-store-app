@@ -161,7 +161,10 @@ test("1,000 generated worlds: the write-off keeps every hard constraint", async 
     for (const tr of w.truth) {
       const lastReset = Math.max(0, ...tr.events.filter((e) => e.kind === "fulfil" || e.kind === "partial").map((e) => e.t),
         ...Object.values(w.movements).filter((m) => m.productId === tr.pid).map((m) => Date.parse(m.ts)));
-      const rejects = tr.events.filter((e) => e.kind === "refuse" && e.t > lastReset && e.dest !== "marathon-pine");
+      // RECEIVE GRACE (S125, 20 Dec 2026): a reject inside 24 h after the cell was credited says nothing.
+      const arrivals = tr.events.filter((e) => e.kind === "arrive").map((e) => e.t);
+      const graced = (e) => arrivals.some((c) => e.t >= c && e.t < c + 24 * 3600e3);
+      const rejects = tr.events.filter((e) => e.kind === "refuse" && e.t > lastReset && e.dest !== "marathon-pine" && !graced(e));
       const allRejects = tr.events.filter((e) => e.kind === "refuse" && e.dest !== "marathon-pine").length;
       const open = tr.events.some((e) => e.kind === "open");
       const key = `${tr.loc}|${tr.pid}|${tr.ck}`;
