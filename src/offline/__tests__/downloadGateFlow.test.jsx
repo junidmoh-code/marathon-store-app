@@ -172,6 +172,7 @@ describe("a device that has never downloaded", () => {
     // Every mirrored node is rules-gated on one; the TV shell or somebody on
     // the PIN screen cannot download, and must not be recorded as agreeing.
     authUser = null;
+    markScreenReady();   // the products wait is not what holds it back here
     runtime = fakeRuntime({ setupDone: false, consented: false });
     const tree = await mount();
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });

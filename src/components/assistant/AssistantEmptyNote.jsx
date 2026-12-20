@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 
 export const NOTE_LOADING = "Loading products…";
-export const NOTE_RETRYING = "Could not load the products yet. Trying again…";
+export const NOTE_RETRYING = "Still loading the products — the connection looks slow. Reconnecting…";
 export const SLOW_AFTER_MS = 20000;
 
 export function assistantEmptyText({ poolEmpty, slow, stockLoading, splitOn, searchTyped, wantsClothing }) {

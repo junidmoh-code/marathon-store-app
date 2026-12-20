@@ -51,7 +51,7 @@ export const RETURN_CHECK_MS = 10 * 1000;
 
 // The one-time copy waits for the screen's own products (or 45 s) so it never
 // competes with them for the connection (screenReady.js).
-const autoConsent = (rt) => whenScreenReady().then(() => rt.consentAndDownload()).catch((err) => {
+const autoConsent = (rt) => whenScreenReady().then(() => (offlineMirrorEnabled() ? rt.consentAndDownload() : null)).catch((err) => {
   console.warn("offline mirror: could not start the download —", err);
 });
 
