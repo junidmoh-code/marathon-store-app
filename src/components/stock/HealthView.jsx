@@ -886,8 +886,9 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
         {detail || (
           <>
             {/* Receiving session — inventory SETUP mode: engine fully paused */}
-            <div style={{ ...GLASS, padding: "11px 14px", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, border: session?.active ? "1px solid rgba(251,191,36,.45)" : undefined }}>
-              <div>
+            <div style={{ ...GLASS, padding: "11px 14px", marginBottom: 12, display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, border: session?.active ? "1px solid rgba(251,191,36,.45)" : undefined }}>
+              {/* wraps on a small phone: the text keeps a readable width and the button drops below it (look only) */}
+              <div style={{ flex: "1 1 220px", minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 800, color: session?.active ? AMBER : "#fff" }}>
                   Receiving session {session?.active ? "OPEN — Central refills paused" : "closed"}
                 </div>
