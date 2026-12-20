@@ -8,7 +8,6 @@ import { signInAnonymously, signInWithPopup, signOut, onAuthStateChanged } from 
 import { httpsCallable } from "firebase/functions";
 import { database, storage, auth, googleProvider, functions, functionsUS } from "./firebase";
 import FindBox, { UploadBox, hasBoxTools, boxKindOf } from "./components/shared/FindBox";
-import Fuse from "fuse.js";
 import { labelNumberFirst, numberRank } from "./utils/productSearch";
 import { adminListFilter, missingPricesFilter, reviewCategoriesFilter, reviewPhotosPick } from "./components/admin/adminSearch";
 import { isDeactivated, orderSizeOut, browsableProducts, REACTIVATED_EVENT } from "./utils/deactivation";
@@ -183,7 +182,7 @@ import MissingProductsScreen from "./components/stock/MissingProductsScreen";
 import { isMissingProductsHash } from "./utils/missingProductsRoute";
 import NetworkTotals from "./components/stock/NetworkTotals";
 import StockLocator from "./components/stockLocator/StockLocator";
-import { assistantCodeHits } from "./components/assistant/assistantCodeLookup";
+import { assistantTextSearch, buildAssistantFuse } from "./components/assistant/assistantTextSearch";
 import AttentionView from "./components/stock/AttentionView";
 import { hasStockAccess } from "./components/stock/stockAccess";
 import AssistantLabelFinder from "./components/assistant/AssistantLabelFinder";
@@ -11199,12 +11198,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
   //   threshold 0.4  → moderate fuzziness
   //   ignoreLocation → match anywhere in the string (partial matches)
   //   minMatchCharLength 2 → ignore 1-char noise (1-char queries handled below)
-  const fuse = useMemo(() => new Fuse(base, {
-    keys: [{ name: "name", weight: 0.85 }, { name: "category", weight: 0.15 }],
-    threshold: 0.4,
-    ignoreLocation: true,
-    minMatchCharLength: 2,
-  }), [base]);
+  const fuse = useMemo(() => buildAssistantFuse(base), [base]);
 
   // Searching runs against a DEFERRED copy of the query: React paints the
   // keystroke in the input first, then re-runs this filter at lower priority.
@@ -11223,38 +11217,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
   const textFiltered = useMemo(() => {
     const q = deferredSearch.trim();
     if (!q) return browse;   // no query = browsing: deactivated products are not on offer
-    // BARCODE / SKU match — typing or SCANNING a product code finds the product
-    // directly, not just its name. Matches the product-level barcode + sku and any
-    // per-size code (products/{id}/barcodes/{sizeKey}, carried on the product). Exact
-    // match for a full scan; 3+ digit substring for partial typing. Code hits come
-    // first so a scan jumps straight to the product.
-    // The number on a posted photo (41487 = label 00041487) is first of all (Junid, 17 Dec 2026).
-    // (the lookup itself lives in components/assistant/assistantCodeLookup.js, shared with Stock Locator)
-    const codeHits = assistantCodeHits(base, q);
-    const merge = (rest) => {
-      if (!codeHits.length) return rest;
-      const seen = new Set(codeHits.map(p => p.id));
-      return [...codeHits, ...rest.filter(p => !seen.has(p.id))];
-    };
-    // BRAND — a query that starts with a brand name ("nike", "new balance 550")
-    // narrows to that brand; whatever follows the brand searches within it.
-    const bq = matchBrandQuery(brandIndex, q);
-    if (bq) {
-      const pool = brandResults(base, bq.key);
-      if (!bq.rest) return merge(pool);
-      const inPool = new Set(pool.map(p => p.id));
-      if (bq.rest.length < 2)
-        return merge(pool.filter(p => String(p.name || "").toLowerCase().includes(bq.rest)));
-      return merge(fuse.search(bq.rest).map(r => r.item).filter(p => inPool.has(p.id)));
-    }
-    // 1-char queries: Fuse's minMatchCharLength would return nothing, so fall
-    // back to a plain case-insensitive substring match for the first letter.
-    if (q.length < 2) {
-      const lc = q.toLowerCase();
-      return merge(base.filter(p =>
-        String(p.name || "").toLowerCase().includes(lc) || (p.category || "").toLowerCase().includes(lc)));
-    }
-    return merge(fuse.search(q).map(r => r.item));
+    // Code hits first (barcode / SKU / per-size code / label number), then brand, then the fuzzy name match: all of it in
+    // components/assistant/assistantTextSearch.js, shared with the Display Registration card (20 Dec 2026).
+    return assistantTextSearch({ base, fuse, brandIndex, q });
   }, [deferredSearch, base, browse, fuse, brandIndex]);
 
   // Compute the hub an order placed right now should land in. Single source
