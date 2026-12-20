@@ -17,11 +17,11 @@
 // + healthWidgets.jsx — the existing design language, no new system.
 
 import React, { useMemo, useState, useEffect } from "react";
-import { ref, update, set } from "firebase/database";
+import { ref, set } from "firebase/database";
 import { database } from "../../firebase";
 import {
   useStockExceptions, useStrandedTransit, useEngineShadow, useEngineOpen, useEngineRuns,
-  useEngineConfig, useRefillRequests, useReceivingSession, useStockCells,
+  useEngineConfig, useRefillRequests, useStockCells,
   useStockTargetsState,
   useStockTargets, useTransfers, useRetryState,
   useRefusalWriteoffs, useRefusalWriteoffDigestStatus,
@@ -47,9 +47,8 @@ import { nameOf, isStore, solveHubFor } from "./sectionRouting";
 import { isLive } from "../../utils/networkRegistry";
 import { currentNetwork } from "../../utils/networkStore";
 import NoTargetQueue from "./NoTargetQueue";
-import { serverNowIso, serverNowMs } from "../../utils/serverTime";
+import { serverNowMs } from "../../utils/serverTime";
 import { sizeRank } from "./hubSizeRank";
-import { sessionClock, fmtDuration } from "./receivingSessionLimit";
 
 const LOC_LABEL = { "marathon-pe": "Marathon PE", trophy: "Trophy", hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3", "marathon-pine": "Pine", central: "Central" };
 // A location this map does not name (Concrete, the Concrete Stockroom, any
@@ -289,7 +288,6 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
   const runs = useEngineRuns(8);
   const config = useEngineConfig();
   const openRequests = useRefillRequests("open");
-  const session = useReceivingSession();
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const allStock = useStockCells();   // live — drives Negative Inventory truthfully
   // Value AND load/error state: NetworkTransfer gates Solve on the targets read,
@@ -347,33 +345,13 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
     ? (digestStatus.error ? { tone: "fail", text: "Could not read how the daily email went." } : digestStatusLine(digestStatus.value, digestNowMs))
     : null;
   const writeoffList = useMemo(() => writeoffRows(writeoffState.value), [writeoffState.value]);
-  const canRunSession = ["store", "warehouse", "admin"].includes(actorRole);
-  // Receiving session clock — the minute tick above re-renders it.
-  const [sessionNowMs, setSessionNowMs] = useState(() => serverNowMs());
-  useEffect(() => {
-    if (!session?.active) return undefined;
-    setSessionNowMs(serverNowMs());
-    const id = setInterval(() => setSessionNowMs(serverNowMs()), 60_000);
-    return () => clearInterval(id);
-  }, [session?.active]);
-  const sessionTime = sessionClock(session, sessionNowMs);
-
-  const toggleSession = async () => {
-    if (!canRunSession) return;
-    const now = serverNowIso();
-    await update(ref(database), {
-      receiving_session: session?.active
-        ? { active: false, openedAt: session.openedAt || null, closedAt: now }
-        : { active: true, openedAt: now, closedAt: null },
-    }).catch(() => {});
-  };
-
   const nameOf = (pid) => byId.get(pid)?.name || pid || "—";
 
   const ex = exceptions || {};
   const items = (k) => ex[k]?.items || [];
   const count = (k) => ex[k]?.count || 0;
   const lastRun = runs[0];
+  const heldForReceive = Number(lastRun?.counts?.receiveHold?.intents) || 0;
 
   const managed = ex.stats?.managedCells || 0;
   const score = managed ? Math.max(0, Math.round(100 * (1 - count("belowTarget") / managed))) : null;
@@ -885,37 +863,12 @@ export default function HealthView({ products = [], onExit, onOpenMissingProduct
       <div style={{ padding: "4px 12px 40px" }}>
         {detail || (
           <>
-            {/* Receiving session — inventory SETUP mode: engine fully paused */}
-            <div style={{ ...GLASS, padding: "11px 14px", marginBottom: 12, display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, border: session?.active ? "1px solid rgba(251,191,36,.45)" : undefined }}>
-              {/* wraps on a small phone: the text keeps a readable width and the button drops below it (look only) */}
-              <div style={{ flex: "1 1 220px", minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: session?.active ? AMBER : "#fff" }}>
-                  Receiving session {session?.active ? "OPEN — Central refills paused" : "closed"}
-                </div>
-                <div style={{ color: GRAY, fontSize: 11, marginTop: 2 }}>
-                  {session?.active
-                    ? `Central receiving: shop and hub refills still running, Central refills resume when receiving ends. Since ${fmtTs(session.openedAt)} — receive · count · QC · distribute, then close`
-                    : "Open when a supplier shipment arrives at Central — pauses only Central's own automatic refills until it closes"}
-                </div>
-                {sessionTime && (
-                  <div style={{ color: sessionTime.overdue ? AMBER : GRAY, fontSize: 11, marginTop: 2, fontWeight: 700 }}>
-                    {`Open for ${fmtDuration(sessionTime.openForMs)} · `}
-                    {sessionTime.overdue
-                      ? "closes itself at the next scan unless receiving has just resumed"
-                      : `closes itself at ${fmtTs(new Date(sessionTime.closesAtMs).toISOString())} if no more is received (earliest)`}
-                  </div>
-                )}
+            {/* Only when something is actually held: the automatic per-product hold for stock just received into Central. */}
+            {heldForReceive > 0 && (
+              <div style={{ ...GLASS, padding: "9px 14px", marginBottom: 12, border: "1px solid rgba(251,191,36,.45)", color: AMBER, fontSize: 12, fontWeight: 700 }}>
+                {`${heldForReceive} Central refill${heldForReceive === 1 ? "" : "s"} held for stock received in the last 2 hours`}
               </div>
-              {canRunSession && (
-                <button onClick={toggleSession}
-                        style={{ flexShrink: 0, padding: "9px 14px", borderRadius: 10, fontWeight: 700, fontSize: 12, cursor: "pointer", fontFamily: FONT,
-                                 border: session?.active ? "1px solid rgba(0,150,70,.5)" : "1px solid rgba(251,191,36,.45)",
-                                 background: session?.active ? "rgba(0,150,70,.15)" : "rgba(251,191,36,.1)",
-                                 color: session?.active ? GREEN : AMBER }}>
-                  {session?.active ? "Close session — resume Central refills" : "Open session"}
-                </button>
-              )}
-            </div>
+            )}
 
             {/* Hero: score + engine state */}
             <div style={{ ...GLASS, padding: "16px 16px", marginBottom: 12, display: "flex", alignItems: "center", gap: 16 }}>

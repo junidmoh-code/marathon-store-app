@@ -172,12 +172,14 @@ const touches = (m, loc) => m && (m.from === loc || m.to === loc);
  */
 function planHub3Pull(snapshot) {
   const { nowMs, config, products = {}, stock = {}, candidates = [], refillRequests = {}, openIndex = {}, movements = [], reservations = {}, proven = {}, ledgerDays = 45, idle = false,
-    // CENTRAL RECEIVE HOLD (S125 Part 3): while Central is mid-receive its cells are
-    // temporarily high. holdCentralFirst stops the central_has_stock WITHDRAWAL of open
-    // Hub 3 rows (they stay inbound; the normal withdrawal happens after the session
-    // closes). holdCells = Set of "source|pid|sizeKey" cells Central's distribution
-    // credited this session: a Hub 3 cell in it is not pulled from. Defaults: no change.
-    holdCentralFirst = false, holdCells = new Set(), holdPids = new Set() } = snapshot;
+    // CENTRAL RECEIVE HOLD (S125, automatic and per product): a product received into
+    // Central in the last 2 h has a temporarily high Central cell. holdPids = those
+    // products: the central_has_stock WITHDRAWAL of an open Hub 3 row for one stays off
+    // (the row stays inbound; the normal withdrawal happens once the window passes) and
+    // Hub 3 does not pull it. holdCells = Set of "source|pid|sizeKey" cells Central's
+    // distribution credited for such a product: a Hub 3 cell in it is not pulled from.
+    // Defaults: no change.
+    holdCells = new Set(), holdPids = new Set() } = snapshot;
   const cfg = hub3PullConfig(config, ledgerDays);
   const staleMs = (num(config?.staleIntentHours) || 48) * 3600e3;
   const nowIso = new Date(nowMs).toISOString();
@@ -330,7 +332,7 @@ function planHub3Pull(snapshot) {
     const asked = Math.max(Math.floor(num(r.qty)), 1);
     let why = null;
     if (guard.pineTouched.has(pid)) why = PINE_REASON;
-    else if (!holdCentralFirst && centralAvail(pid, sk) > 0) why = CENTRAL_FIRST_REASON;
+    else if (!holdPids.has(pid) && centralAvail(pid, sk) > 0) why = CENTRAL_FIRST_REASON;
     else if ((cf.target != null && destNow >= num(cf.target)) || destNow - Math.max(num(cf.destHave), 0) >= asked) why = "no_longer_needed";
     else if (cellQ(stock, HUB3, pid, sk) <= 0) why = "hub3_empty";
     else if (nowMs - tsMs(r.createdAt) > staleMs) why = "hub3_unanswered";
