@@ -26,15 +26,16 @@ describe("Source → Hub 3 refill screen", () => {
     expect(screen).toContain('[["sneakers", "Sneakers"], ["clothing", "Clothing"]]');
     expect(screen).toContain("onClick={() => setLineOf(h)(val)}");
     expect(screen).toContain("<RefillQueue products={products} dest={h} lineFilter={lineFilter}");
-    expect(APP).toContain('const lineOf = (h) => (h === "hub2" ? hub2Line : h === "hub3" ? hub3Line : null);');
+    expect(APP).toContain('const chosen = h === "hub2" ? hub2Line : hub3Line;');
+    expect(APP).toContain('return chosen || defaultHubLine(hubLineCounts[h]);');
     expect(APP).toContain('const setLineOf = (h) => (h === "hub3" ? setHub3Line : setHub2Line);');
   });
 
   it("Hub 2 is unchanged: same tab key, same mount, its own state; Hub 1 stays footwear-only (no toggle)", () => {
     expect(content).toContain('{tab==="clothing" && hubTabContent("hub2")}');
     expect(content).toContain('{tab==="hub1refill" && hubTabContent("hub1")}');
-    expect(APP).toContain('const [hub2Line, setHub2Line] = useState("sneakers");');
-    expect(APP).toContain('const [hub3Line, setHub3Line] = useState("sneakers");');
+    expect(APP).toContain('const [hub2Line, setHub2Line] = useState(null);');
+    expect(APP).toContain('const [hub3Line, setHub3Line] = useState(null);');
   });
 
   it("Hub 3 lists request rows only: no sale-driven rows unless it is a reactive hub", () => {

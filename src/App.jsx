@@ -154,7 +154,7 @@ import { countByDest } from "./components/stock/hub3PullCore";
 import PineDesignerTab from "./components/stock/PineDesignerTab";
 import { concreteCount, isPineDesignerRow } from "./components/stock/pineDesignerCore";
 import { countsTowardSourceQueue, isHub3PullRow } from "./components/stock/firstBatchCore";
-import { hubLineCounts as countHubLines } from "./components/stock/hubLineCounts";
+import { hubLineCounts as countHubLines, defaultHubLine } from "./components/stock/hubLineCounts";
 import NotificationSettingsRow from "./push/NotificationSettingsRow";
 import PushBanner from "./push/PushBanner";
 import { usePushRegistration } from "./push/usePush";
@@ -18448,12 +18448,20 @@ function SourceView({ onExit, orders, returnsLog, products }) {
   const tab = viewTabs.some(([k]) => k === rawTab) ? rawTab : viewTabs[0][0];
   // Hub 2's SNEAKERS / CLOTHING toggle. "Clothing" = everything that is not
   // footwear per the isFootwearLine classifier — never a category-name match.
-  const [hub2Line, setHub2Line] = useState("sneakers");
+  // null = nobody has tapped the toggle: it opens on the half that HAS requests
+  // (20 Dec 2026: Hub 3 opened on an empty Sneakers half — "Nothing to pick" —
+  // while its 18 pickable lines sat behind Clothing, and staff read it as no
+  // work). Once someone taps, their choice stands.
+  const [hub2Line, setHub2Line] = useState(null);
   // Hub 3's own SNEAKERS / CLOTHING toggle (Junid, 10 Nov 2026): Hub 3 gets
   // Hub 2's refill screen with the location passed in. Its own state, so the
   // Hub 2 screen is exactly what it was.
-  const [hub3Line, setHub3Line] = useState("sneakers");
-  const lineOf = (h) => (h === "hub2" ? hub2Line : h === "hub3" ? hub3Line : null);
+  const [hub3Line, setHub3Line] = useState(null);
+  const lineOf = (h) => {
+    if (h !== "hub2" && h !== "hub3") return null;
+    const chosen = h === "hub2" ? hub2Line : hub3Line;
+    return chosen || defaultHubLine(hubLineCounts[h]);
+  };
   const setLineOf = (h) => (h === "hub3" ? setHub3Line : setHub2Line);
   const todayDate   = getSADateString();
   // Desktop workspace gate (>=1024px). Mobile keeps the single-column layout.
