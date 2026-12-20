@@ -46,7 +46,7 @@ import { primePhotoCachePass, isPhotoCacheApiAvailable, openPhotoCache, heldPhot
 import { readWholeLeg, MISS } from "./localReads";
 import { setServingLegs, notifyServingChanged, isLegServing } from "./serving";
 import { legVerdict, getLegHealth, vouchingRecord } from "./health";
-import { decideServing, feedIsStale, withoutBehindLegs, readBehindFlag, writeBehindFlag } from "./servingDecision";
+import { decideServing, feedIsStale, withoutBehindLegs, readBehindFlag, writeBehindFlag, SETTLED_PASSES, LIVE_HOLD_MS, BEHIND_GRACE_MS } from "./servingDecision";
 import { createScopedAdapter, servingName, validScopeValue, SCOPED_READ_REFUSED } from "./legScope";
 import { setForcedUpdateMode, setUpdateBusy } from "../update/updateChecker";
 import {
@@ -200,6 +200,8 @@ export async function startOfflineMirror({
     caughtUpAt: null,
     behind: false,
     behindSince: null,   // when this session first saw the copy behind the end of the feed
+    caughtStreak: 0,     // consecutive feed passes that reached the end of the log
+    liveHoldUntil: 0,    // once legs go live they stay live until then (no flapping)
   };
 
   // The setup screen listens here. The engine takes ONE onProgress at
@@ -289,9 +291,16 @@ export async function startOfflineMirror({
     // A copy that is behind the end of the feed does not answer the product list (servingDecision.js).
     const serving = withoutBehindLegs(decided, {
       behind: state.behind, behindSince: state.behindSince, now: now(), connected: connection.isConnected(),
-      sticky: readBehindFlag(), caughtUpThisSession: state.caughtUpAt != null,
+      sticky: readBehindFlag(), caughtUpThisSession: state.caughtStreak >= SETTLED_PASSES, holdUntil: state.liveHoldUntil,
     });
-    if (decided.includes("products") && !serving.includes("products")) writeBehindFlag(true);
+    if (serving.length < decided.length) {
+      // Remembered across opens ONLY for a copy that is genuinely behind: not because the remembered flag or the hold dropped the legs
+      // (that would re-write the flag every pass and keep a phone live for good).
+      if (state.behind && state.behindSince != null && now() - state.behindSince > BEHIND_GRACE_MS) writeBehindFlag(true);
+      if (now() >= state.liveHoldUntil) state.liveHoldUntil = now() + LIVE_HOLD_MS;
+    } else if (state.caughtStreak >= SETTLED_PASSES && now() >= state.liveHoldUntil) {
+      state.liveHoldUntil = 0;
+    }
     lastServing = serving;
     // Legs this account COULD read that are not served locally — each one is
     // a live subscription some screen may be holding. A leg the account may
@@ -368,12 +377,13 @@ export async function startOfflineMirror({
         state.feedOkAt = now();
         state.behind = feed.caughtUp === false;
         state.behindSince = state.behind ? (state.behindSince ?? now()) : null;
+        state.caughtStreak = state.behind ? 0 : state.caughtStreak + 1;
         if (state.behind) markMirrorFeedProgress(state.feedOkAt);
-        else { state.caughtUpAt = state.feedOkAt; markMirrorFeedOk(state.feedOkAt); writeBehindFlag(false); }
+        else { state.caughtUpAt = state.feedOkAt; markMirrorFeedOk(state.feedOkAt); if (state.caughtStreak >= SETTLED_PASSES) writeBehindFlag(false); }
       } else {
         // Pages that did land before one failed are progress: the copy is still
         // being kept (servingDecision), it is just not current.
-        if (feed?.skipped === "failed") { state.feedOkAt = now(); state.behind = true; state.behindSince = state.behindSince ?? now(); }
+        if (feed?.skipped === "failed") { state.feedOkAt = now(); state.behind = true; state.behindSince = state.behindSince ?? now(); state.caughtStreak = 0; }
         markMirrorFeedFailed(now());
       }
     };
@@ -506,6 +516,8 @@ export async function startOfflineMirror({
   // it.
   const unwatchConnection = connection.subscribe(() => {
     if (connection.isConnected() && !stopped) schedule(0);
+    // Offline there is no live source: legs dropped for being behind go back to the saved copy now, not at the next pass.
+    else if (!connection.isConnected() && !stopped) refreshServing().catch(() => {});
   });
 
   // ── THE LIVE SIGNAL ───────────────────────────────────────────────────────
