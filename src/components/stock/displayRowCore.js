@@ -66,6 +66,7 @@
 // testable claim rather than a promise in a comment.
 
 import { stockSizeKey, decodeSizeKey } from "../../utils/sizeKey";
+import { productIsFootwear } from "../../utils/footwearLine";
 import { GATED_SNEAKER_HUBS, gatedSneakerHubs } from "./availabilityCore";
 import { sectionOf, listLocations } from "../../utils/networkRegistry";
 
@@ -386,6 +387,19 @@ export const hubForSize = (candidate, size) => {
   const key = stockSizeKey(String(size));
   return (candidate?.sizes || []).find((s) => s.sizeKey === key)?.hub ?? null;
 };
+
+/**
+ * S129: IS THIS A SHOE FOR THE DISPLAY CARD? The assistant view decides "sneaker" by productType (anything not clothing,
+ * a record with no productType is a sneaker) and the card used to decide by catalogue category only, so a shoe the
+ * assistant sells but whose category key is missing or odd ("designer-shoes") could not be found here. A shoe is: the
+ * catalogue says footwear, OR the product is explicitly typed "sneaker". A record with no productType and no footwear
+ * category (a perfume, a phone) is NOT a shoe here, though the assistant also lists it. Never edits product data.
+ */
+// The card offers exactly what the display system can run: every server display function (divisionSend, displayOnArrival,
+// displayOnSale, displayOnSoldRow, displaySend) decides "shoe" with productIsFootwear and skips anything else, so a hand
+// registration of a shoe outside it would never close on sale. Narrower than the assistant's productType test on purpose.
+export const isWallShoe = (p) => !!p && (p.productType || "sneaker") !== "clothing" && productIsFootwear(p);
+
 
 /**
  * S129 follow-up: SEARCH REACHES EVERY ACTIVE SNEAKER OF THE WALL, STOCK OR NO STOCK. The missing list is built from

@@ -54,7 +54,7 @@
 
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  unregisteredAcrossHubs, hubForSize, zeroStockCandidates, registeredDisplays, rowSizeText, openRowIndex,
+  unregisteredAcrossHubs, hubForSize, zeroStockCandidates, isWallShoe, registeredDisplays, rowSizeText, openRowIndex,
 } from "./displayRowCore";
 import { registerDisplayRow, closeDisplayRow } from "./displayRowStore";
 import { raiseDivisionDisplayRequest } from "./displayRequestStore";
@@ -74,6 +74,7 @@ import { displayStores, displayHubsForStore } from "./hubCleanupCore";
 import { useMySections } from "../../utils/useMySections";
 import { sectionOf } from "../../utils/networkRegistry";
 import { isDeactivated } from "../../utils/deactivation";
+import { assistantCatalogue } from "../assistant/assistantCatalogue";
 import { labelFor } from "./locations";
 import { formatSize } from "../../utils/sizeLabel";
 import { stockSizeKey } from "../../utils/sizeKey";
@@ -350,7 +351,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
           cellsByHub: Object.fromEntries([[HUB_PAIR[0], hub1.cells], [HUB_PAIR[1], hub2.cells]].filter(([h]) => !!h)),
           rows, store: sh, productsById, hubs: HUB_PAIR,
           // A DEACTIVATED line is never offered a new display; SNEAKERS ONLY (productIsFootwear).
-          predicate: (p) => productIsFootwear(p) && !isDeactivated(p),
+          predicate: (p) => isWallShoe(p) && !isDeactivated(p),
         })))
       : []),
     [ready, hub1.cells, hub2.cells, rows, shops, productsById, HUB_PAIR]
@@ -365,6 +366,15 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   // of one, finds the shoe. The codes come off the product records already in
   // memory (the same match the app's product search uses) — no extra read.
   const codeHit = useCallback((p) => codeMatchesQuery(p, q), [q]);
+  // S129: THE CARD'S POOL IS THE ASSISTANT'S. Every product the assistant view would offer at this wall (the same
+  // assistantCatalogue: not deactivated, a sneaker not clothing, tagged for this wall's hubs or for none), whatever its
+  // warehouse stock. Marathon PE / Trophy keep the hub1/hub2 tag rule (servedHubs null); Concrete / Pine use their hubs.
+  const wallProducts = useMemo(() => assistantCatalogue({
+    products, wantsClothing: false, storeMode: "central", showDeactivated: false, isDeactivated,
+    servedHubs: HUB_PAIR.some((h) => h === "hub1" || h === "hub2") ? null : HUB_PAIR,
+    // Concrete / Pine: a shoe one of the wall's hubs holds a CELL for (even at zero) is theirs whatever its tag says.
+    stockedHere: (p) => [hub1.cells, hub2.cells].some((c) => c && c[p.id] && Object.values(c[p.id]).some((x) => x != null)),
+  }), [products, HUB_PAIR, hub1.cells, hub2.cells]);
   // S129 (20 Dec 2026): THE SEARCH IS THE ASSISTANT VIEW'S — one implementation (components/assistant/assistantSearch.js):
   // typos, partial words, any word order, case, hyphens, with or without the brand, product codes and barcodes. It runs
   // in memory over every shoe this card can show (the missing list, the Requested list, the registered shoes, and every
@@ -380,10 +390,10 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
       if (shops.some((sh) => key.slice(0, i) === sh)) { const pid = key.slice(i + 2); onRecordIds.add(pid); add(productsById.get(pid)); }
     }
     for (const c of candidates) add(c.product);
-    for (const c of zeroStockCandidates({ products, candidates, hubs: HUB_PAIR, skipIds: onRecordIds, isFootwear: productIsFootwear, isDeactivated })) add(c.product);
+    for (const c of zeroStockCandidates({ products: wallProducts, candidates, hubs: [], skipIds: onRecordIds, isFootwear: isWallShoe, isDeactivated })) add(c.product);
     for (const r of requests) add(productsById.get(r.productId));
     return new Map(searchLikeAssistant([...pool.values()], q).map((p, i) => [p.id, i]));
-  }, [ready, q, rows, shops, productsById, candidates, products, HUB_PAIR, requests]);
+  }, [ready, q, rows, shops, productsById, candidates, wallProducts, requests]);
   const rankOf = (id) => (rank.has(id) ? rank.get(id) : Infinity);
   const byRank = (idOf) => (x, y) => (rankOf(idOf(x)) === rankOf(idOf(y)) ? 0 : rankOf(idOf(x)) - rankOf(idOf(y)));
   // Active sneakers with ZERO hub stock (the last pair on the wall) join the stocked ones; they register the same way and
@@ -395,9 +405,9 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
       const i = key.indexOf("::");
       if (shops.some((sh) => key.slice(0, i) === sh)) onRec.add(key.slice(i + 2));
     }
-    return zeroStockCandidates({ products, candidates, hubs: HUB_PAIR, skipIds: onRec, isFootwear: productIsFootwear, isDeactivated })
+    return zeroStockCandidates({ products: wallProducts, candidates, hubs: [], skipIds: onRec, isFootwear: isWallShoe, isDeactivated })
       .filter((c) => rank.has(c.productId));
-  }, [rank, products, candidates, HUB_PAIR, rows, shops]);
+  }, [rank, wallProducts, candidates, rows, shops]);
   const found = useMemo(
     () => {
       const keep = (c) => !requestedIds.has(c.productId) && !optimistic[`${store}::${c.productId}`];
@@ -409,7 +419,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   const searched = useMemo(
     () => (ready && rank
       ? mergeRegistered(shops.map((sh) => registeredDisplays({ rows, store: sh, productsById, q, alsoMatch: codeHit, matcher: (p) => rank.has(p.id) })
-          .filter((g) => !g.product || productIsFootwear(g.product))), shops).sort(byRank((g) => g.productId))
+          .filter((g) => !g.product || isWallShoe(g.product))), shops).sort(byRank((g) => g.productId))
       : []),
     [ready, rows, shops, productsById, q, codeHit, rank]
   );
@@ -813,7 +823,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
             : `Every shoe in the warehouse already has a display record for ${division.label}. Search to correct one.`}
           {!q && (
             <div style={{ marginTop: 10, color: "rgba(245,246,248,.24)" }}>
-              This list can only see shoes the warehouse still holds. Search for a shoe whose warehouse stock has run out.
+              This list shows the shoes the warehouse holds. Type a name or the barcode to find any other sneaker, even one with no warehouse stock.
             </div>
           )}
         </div>
