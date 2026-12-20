@@ -296,8 +296,8 @@ export function wallRequestsFor(orders, store, nowMs, { windowMs = 24 * 60 * 60 
  * (the shop's own, or its division's) is returned, newest first, as { id, createdAt, destShop }.
  * `orders` is what the screen streams plus the open-request mirror (withIndexedRequests).
  */
-export function openRequestsToClose(orders, { store, productId, network = null }) {
-  const keys = new Set(requestClashKeys({ store }, network));
+export function openRequestsToClose(orders, { division, productId, network = null }) {
+  const keys = new Set(requestClashKeys({ division }, network));
   return (orders || [])
     .filter((o) => o && o.id != null && o.productId === productId && o.requestDisplayPartner === true
       && isOpenDisplayRequest(o) && keys.has(requestKeyFor(o)))
