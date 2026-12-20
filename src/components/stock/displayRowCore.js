@@ -400,9 +400,10 @@ export function zeroStockSearchCandidates({ products, candidates = [], q = "", a
   const list = [];
   for (const p of products || []) {
     if (!p || !p.id || have.has(p.id) || (skipIds && skipIds.has(p.id))) continue;
-    if (!isFootwear(p) || isDeactivated(p)) continue;
-    // This wall's side only: a product that names its hubs must name one of this wall's (Concrete/Pine stock is theirs).
-    if (Array.isArray(p.hubs) && p.hubs.length && hubs.length && !p.hubs.some((h) => hubs.includes(h))) continue;
+    if (!isFootwear(p) || isDeactivated(p) || p.deleted || p.archived) continue;
+    // This wall's side only: a product that names its hubs (or the legacy single `hub`) must name one of this wall's.
+    const ph = Array.isArray(p.hubs) && p.hubs.length ? p.hubs : (p.hub ? [p.hub] : []);
+    if (ph.length && hubs.length && !ph.some((h) => hubs.includes(h))) continue;
     list.push({ productId: p.id, productName: p.name || "", product: p, brand: p.brand || "", hubUnits: 0, sizes: [], zeroStock: true });
   }
   return filterCandidates(list, { q: needle, alsoMatch })

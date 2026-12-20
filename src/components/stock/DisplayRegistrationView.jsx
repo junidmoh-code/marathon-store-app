@@ -79,7 +79,7 @@ import { stockSizeKey } from "../../utils/sizeKey";
 import { SizePicker, HistoryToggle } from "./displayRowUi";
 import { FONT } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
-import { primaryPhotoUrl } from "../../utils/primaryPhoto";
+import { primaryThumbUrl } from "../../utils/primaryPhoto";
 import { startLabelPrint } from "./productLabel";
 import { enqueueDisplayWrite, setOutboxSender, subscribeOutbox, onOutboxReject, onOutboxSent, myOutboxEntries, setOutboxUidSource, currentOutboxUid, kickOutbox } from "./displayOutbox";
 import { auth } from "../../firebase";
@@ -202,7 +202,7 @@ const Thumb = React.memo(function Thumb({ p }) {
   return p?.photoUrl
     ? <PrimaryPhoto product={p} alt="" style={sheet.thumb} loading="lazy" decoding="async" />
     : <div style={{ ...sheet.thumb, display: "grid", placeItems: "center", fontSize: 20 }}>👟</div>;
-}, (a, b) => a.p === b.p || (a.p?.id === b.p?.id && a.p?.photoUrl === b.p?.photoUrl && primaryPhotoUrl(a.p) === primaryPhotoUrl(b.p)));
+}, (a, b) => a.p === b.p || (a.p?.id === b.p?.id && a.p?.photoUrl === b.p?.photoUrl && primaryThumbUrl(a.p, a.p?.id) === primaryThumbUrl(b.p, b.p?.id)));
 
 export default function DisplayRegistrationView({ products = [], orders = [], ordersScope = null, myShop = null, onExit }) {
   const [labelsOpen, setLabelsOpen] = useState(false);
@@ -377,11 +377,13 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
       isFootwear: productIsFootwear, isDeactivated });
   }, [ready, q, products, candidates, codeHit, HUB_PAIR, rows, shops]);
   const found = useMemo(
-    () => [...filterCandidates(candidates, { q, alsoMatch: codeHit })
-      .filter((c) => !requestedIds.has(c.productId) && !optimistic[`${store}::${c.productId}`])
-      .sort((x, y) => numberRank(y.product, q) - numberRank(x.product, q)), // the exact label number first
-      ...zeroStock.filter((c) => !requestedIds.has(c.productId) && !optimistic[`${store}::${c.productId}`])
-        .sort((x, y) => numberRank(y.product, q) - numberRank(x.product, q))],
+    () => {
+      const keep = (c) => !requestedIds.has(c.productId) && !optimistic[`${store}::${c.productId}`];
+      const stocked = filterCandidates(candidates, { q, alsoMatch: codeHit }).filter(keep);
+      // the exact label number first, whichever list it is in; then stocked before zero-stock
+      return [...stocked, ...zeroStock.filter(keep)]
+        .map((c, i) => [c, i]).sort((a, b) => numberRank(b[0].product, q) - numberRank(a[0].product, q) || a[1] - b[1]).map((x) => x[0]);
+    },
     [candidates, q, codeHit, requestedIds, optimistic, store, zeroStock]
   );
   const searched = useMemo(
@@ -789,9 +791,11 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
           {q
             ? "Nothing matches that here."
             : `Every shoe in the warehouse already has a display record for ${division.label}. Search to correct one.`}
-          <div style={{ marginTop: 10, color: "rgba(245,246,248,.24)" }}>
-            This list can only see shoes the warehouse still holds. A display whose warehouse stock has run out is real and is not here.
-          </div>
+          {!q && (
+            <div style={{ marginTop: 10, color: "rgba(245,246,248,.24)" }}>
+              This list can only see shoes the warehouse still holds. Search for a shoe whose warehouse stock has run out.
+            </div>
+          )}
         </div>
       )}
 
