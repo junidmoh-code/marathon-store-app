@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import "./appShell.css";
 import App from "./App.jsx";
 import { startUpdateChecker } from "./update/updateChecker.js";
+import { installChunkSelfHeal } from "./update/chunkSelfHeal.js";
 import { applyPushDeepLink } from "./push/deepLink.js";
 import { consumePairingHash } from "./btHandoff/handoff.js";
 import { MirrorGate } from "./offline/MirrorGate.jsx";
@@ -72,6 +73,8 @@ consumeAssignHash();
 // their own (banner + idle auto-reload; never mid-count — see updateChecker.js).
 // Deliberately NOT a service worker — see the SW rollback note below.
 startUpdateChecker();
+// A phone on an old build that cannot fetch a renamed file reloads itself ONCE onto the current release (chunkSelfHeal.js).
+installChunkSelfHeal();
 
 // ─── THE OFFLINE MIRROR ──────────────────────────────────────────────────────
 // Whether a device mirrors is ONE value in the database — /mirror_switch/

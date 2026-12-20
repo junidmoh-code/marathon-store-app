@@ -194,6 +194,13 @@ export function MirrorGate({ auth, storage, children }) {
       // dot and every reader see a pending promise rather than "not yet
       // decided".
       setOfflineMirrorRuntime(startPromiseRef.current);
+      // The mirror could not START (typically: this page is an old build and the bootstrap file was replaced by a deploy).
+      // Never leave the screens believing a half-built saved copy is being served: drop the serving hint so every
+      // reader reads live, and let the stale-build healer reload the page once onto the current release.
+      startPromiseRef.current.catch((err) => {
+        import("./serving").then((m) => m.clearServing()).catch(() => {});
+        import("../update/chunkSelfHeal").then((m) => m.healIfStale(err)).catch(() => {});
+      });
     }
     const promise = startPromiseRef.current;
 
