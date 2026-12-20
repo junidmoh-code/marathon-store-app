@@ -201,7 +201,7 @@ import { buildBrandIndex, matchBrandQuery, brandResults } from "./components/ass
 import { useAssistantOrderModel, quickAddSizeState, sizeOrderState, sneakerBlockNoteText, sizesOf, fmtR, AD_PAGE } from "./components/assistant/assistantOrderModel";
 import { retailPriceOf } from "./utils/retailPrice";
 import { usePriceRecheck } from "./components/assistant/usePriceRecheck";
-import { popularTopIds, popularFirst } from "./components/assistant/popularSneakers";
+import { popularTopIds, popularFirst, nameMatchesFirst } from "./components/assistant/popularSneakers";
 import { StudioPhoto, withStudioFirst } from "./components/assistant/StudioPhoto.jsx";
 import { usePopularSneakers } from "./components/assistant/usePopularSneakers";
 import { answerStyleCodeSibling, recordLabelCodes } from "./components/stock/hubCleanupStore";
@@ -11769,7 +11769,9 @@ export function AssistantView({ products, onExit, orders = [] }) {
     [mode, filtered, topKey, deferredSearch, splitShown.priceOrder]);
   // A price in the second bar means "nearest price first": that order is kept (no
   // popular-first, no unavailable-last re-sort on top of it).
-  const photoGrid = useMemo(() => (splitShown.priceOrder ? filtered : unavailableLast(ordered, unavailableIds)), [ordered, unavailableIds, splitShown.priceOrder, filtered]);
+  const photoGridBase = useMemo(() => (splitShown.priceOrder ? filtered : unavailableLast(ordered, unavailableIds)), [ordered, unavailableIds, splitShown.priceOrder, filtered]);
+  // What was typed leads: the exact name, then every name holding all the words (popularSneakers.nameMatchesFirst).
+  const photoGrid = useMemo(() => (splitShown.priceOrder ? photoGridBase : nameMatchesFirst(photoGridBase, deferredSearch)), [photoGridBase, splitShown.priceOrder, deferredSearch]);
   const unavailableHintFor = (p) => unavailableHint(
     shopShelfAnswers(p) ? shopHeldLabels() : sectionHubIds.map((h) => HUB_LABELS[h] || h),
     { similar: !shopShelfAnswers(p) && (p?.productType || "sneaker") !== "clothing" });

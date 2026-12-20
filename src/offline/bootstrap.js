@@ -46,7 +46,7 @@ import { primePhotoCachePass, isPhotoCacheApiAvailable, openPhotoCache, heldPhot
 import { readWholeLeg, MISS } from "./localReads";
 import { setServingLegs, notifyServingChanged, isLegServing } from "./serving";
 import { legVerdict, getLegHealth, vouchingRecord } from "./health";
-import { decideServing, feedIsStale } from "./servingDecision";
+import { decideServing, feedIsStale, withoutBehindLegs, readBehindFlag, writeBehindFlag } from "./servingDecision";
 import { createScopedAdapter, servingName, validScopeValue, SCOPED_READ_REFUSED } from "./legScope";
 import { setForcedUpdateMode, setUpdateBusy } from "../update/updateChecker";
 import {
@@ -199,6 +199,7 @@ export async function startOfflineMirror({
     feedOkAt: null,
     caughtUpAt: null,
     behind: false,
+    behindSince: null,   // when this session first saw the copy behind the end of the feed
   };
 
   // The setup screen listens here. The engine takes ONE onProgress at
@@ -276,7 +277,7 @@ export async function startOfflineMirror({
       catch { verdicts[leg.name] = "unknown"; }
       servedAs[leg.name] = servingName(leg.name, held);
     }
-    const serving = decideServing({
+    const decided = decideServing({
       verdicts,
       wasServing: (name) => isLegServing(servedAs[name] ?? name),
       unknownSince: unknownVerdictSince,
@@ -285,6 +286,12 @@ export async function startOfflineMirror({
       }),
       now: now(),
     });
+    // A copy that is behind the end of the feed does not answer the product list (servingDecision.js).
+    const serving = withoutBehindLegs(decided, {
+      behind: state.behind, behindSince: state.behindSince, now: now(), connected: connection.isConnected(),
+      sticky: readBehindFlag(), caughtUpThisSession: state.caughtUpAt != null,
+    });
+    if (decided.includes("products") && !serving.includes("products")) writeBehindFlag(true);
     lastServing = serving;
     // Legs this account COULD read that are not served locally — each one is
     // a live subscription some screen may be holding. A leg the account may
@@ -360,12 +367,13 @@ export async function startOfflineMirror({
         // is CURRENT, which is true only at the end of the log.
         state.feedOkAt = now();
         state.behind = feed.caughtUp === false;
+        state.behindSince = state.behind ? (state.behindSince ?? now()) : null;
         if (state.behind) markMirrorFeedProgress(state.feedOkAt);
-        else { state.caughtUpAt = state.feedOkAt; markMirrorFeedOk(state.feedOkAt); }
+        else { state.caughtUpAt = state.feedOkAt; markMirrorFeedOk(state.feedOkAt); writeBehindFlag(false); }
       } else {
         // Pages that did land before one failed are progress: the copy is still
         // being kept (servingDecision), it is just not current.
-        if (feed?.skipped === "failed") { state.feedOkAt = now(); state.behind = true; }
+        if (feed?.skipped === "failed") { state.feedOkAt = now(); state.behind = true; state.behindSince = state.behindSince ?? now(); }
         markMirrorFeedFailed(now());
       }
     };
