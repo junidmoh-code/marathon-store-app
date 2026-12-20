@@ -103,6 +103,71 @@ export class CursorExpiredError extends Error {
   }
 }
 
+// ─── A PHONE TOO FAR BEHIND REBUILDS INSTEAD OF WALKING THE LOG (20 Dec 2026) ─
+// WHY PHONES GET STUCK (measured on mirror_devices, 20 Dec): the log grows by
+// ~25,000 records a day (peaks of 3,700 in half an hour) and a phone drains it
+// only while the app is in the foreground. A desktop drained 16 hours in 160 s
+// (125 records/s); Junid's installed iPhone moved 30 Nov -> 2 Dec in about half
+// an hour open. 20 days is ~500,000 records: hours of FOREGROUND time a phone in
+// a pocket never gets, while the log grows on. Some phones also time out on the
+// 500-record key page (Ayob's iPhone: OfflineTimeoutError, 8 s) and then retry
+// the same page.
+// THE RULE (last resort, never for a healthy phone):
+//   - the first record waiting is older than 3 days: walking it costs more
+//     foreground time than a rebuild takes in the background -> rebuild;
+//   - older than 1 day AND the last 10 passes moved the position by less than
+//     2 hours of log time (no progress) -> rebuild.
+// A rebuild raises the same wall as an expired cursor (sync.js): every
+// change-fed leg downloads again (about 100 MB, once) and the feed restarts at
+// the head of the log. Meanwhile the screens read live (servingDecision.js).
+// At most once a day per phone, so it can never loop; on mobile data (where the
+// browser says so) only past 7 days.
+export const REBUILD_FAR_MS = 3 * 24 * 60 * 60 * 1000;
+export const REBUILD_WATCH_FROM_MS = 24 * 60 * 60 * 1000;
+export const REBUILD_NO_PROGRESS_PASSES = 10;
+export const REBUILD_NO_PROGRESS_MS = 2 * 60 * 60 * 1000;
+export const REBUILD_CELLULAR_ONLY_PAST_MS = 7 * 24 * 60 * 60 * 1000;
+export const REBUILD_GUARD_KEY = "marathon-store.offlineMirror.farBehindRebuildAt";
+export const REBUILD_WATCH_KEY = "marathon-store.offlineMirror.farBehindWatch";
+export const REBUILD_GUARD_MS = 24 * 60 * 60 * 1000;
+
+export class FeedFarBehindError extends CursorExpiredError {
+  constructor(cursor, firstMs, nowMs, why = "far") {
+    super(cursor, firstMs, nowMs);
+    this.name = "FeedFarBehindError";
+    this.why = why;
+    this.message = `offline mirror: this copy is ${Math.round((nowMs - firstMs) / 3600000)} hours behind the change feed (${why}); ` +
+      "it is rebuilt from the server instead of walking the whole backlog.";
+  }
+}
+
+const ls = () => { try { return typeof localStorage !== "undefined" ? localStorage : null; } catch { return null; } };
+const onMobileData = () => { try { return typeof navigator !== "undefined" && navigator.connection?.type === "cellular"; } catch { return false; } };
+
+/** Pure: should this phone rebuild? `watch` = {ms, passes} from the previous passes; returns { rebuild, watch }. */
+export function farBehindDecision({ firstMs, nowMs, watch, cellular = false }) {
+  const age = nowMs - firstMs;
+  if (!(age > REBUILD_WATCH_FROM_MS)) return { rebuild: false, why: null, watch: null };
+  if (age > REBUILD_FAR_MS) {
+    return { rebuild: !cellular || age > REBUILD_CELLULAR_ONLY_PAST_MS, why: "far", watch: null };
+  }
+  let w = watch && Number.isFinite(watch.ms) && firstMs >= watch.ms ? { ms: watch.ms, passes: (watch.passes || 0) + 1 } : { ms: firstMs, passes: 1 };
+  if (firstMs - w.ms >= REBUILD_NO_PROGRESS_MS) w = { ms: firstMs, passes: 1 };      // it is moving: start counting again
+  if (w.passes >= REBUILD_NO_PROGRESS_PASSES) return { rebuild: !cellular, why: "no-progress", watch: null };
+  return { rebuild: false, why: null, watch: w };
+}
+
+const defaultRebuildGuard = {
+  allowed: (nowMs) => {
+    const st = ls(); if (!st) return false;
+    try { return nowMs - (Number(st.getItem(REBUILD_GUARD_KEY)) || 0) > REBUILD_GUARD_MS; } catch { return false; }
+  },
+  mark: (nowMs) => { try { ls()?.setItem(REBUILD_GUARD_KEY, String(nowMs)); } catch { /* no storage: never rebuilds */ } },
+  readWatch: () => { try { return JSON.parse(ls()?.getItem(REBUILD_WATCH_KEY) || "null"); } catch { return null; } },
+  writeWatch: (w) => { try { if (w) ls()?.setItem(REBUILD_WATCH_KEY, JSON.stringify(w)); else ls()?.removeItem(REBUILD_WATCH_KEY); } catch { /* ignore */ } },
+  cellular: onMobileData,
+};
+
 /**
  * Is a stored cursor still inside the window the server retains?
  *
@@ -257,6 +322,7 @@ export async function runChangeFeedPage({
   screenRow = (leg, value) => value,
   mayCommit = () => true,
   writeGuard = () => null,
+  rebuildGuard = defaultRebuildGuard,
 }) {
   const cursor = (await db.getMeta(FEED_CURSOR_META)) ?? null;
   const nowMs = now();
@@ -278,6 +344,20 @@ export async function runChangeFeedPage({
   // page by RTDB ordering, and that is a property to establish rather than
   // inherit — "the last entry" is how the #624 fleet loop happened. See
   // rtdbOrder.js.
+  // The first record waiting is more than a day old: this phone may be too far
+  // behind to walk. Decide (once a day at most, see REBUILD_* above).
+  {
+    const firstMs = Math.min(...changeKeys.map((k) => msFromPushKey(k)).filter(Number.isFinite));
+    if (Number.isFinite(firstMs)) {
+      const d = farBehindDecision({ firstMs, nowMs, watch: rebuildGuard.readWatch?.() ?? null, cellular: rebuildGuard.cellular?.() ?? false });
+      rebuildGuard.writeWatch?.(d.watch);
+      if (d.rebuild && rebuildGuard.allowed(nowMs)) {
+        rebuildGuard.mark(nowMs);
+        rebuildGuard.writeWatch?.(null);
+        throw new FeedFarBehindError(cursor, firstMs, nowMs, d.why);
+      }
+    }
+  }
   const lastKey = maxKey(changeKeys);
   // A page that does not move the cursor forward would be read again on every
   // pass, four times a pass, for ever. Thrown, and sync.js backs the feed off

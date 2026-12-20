@@ -384,6 +384,13 @@ export async function startOfflineMirror({
         // Pages that did land before one failed are progress: the copy is still
         // being kept (servingDecision), it is just not current.
         if (feed?.skipped === "failed") { state.feedOkAt = now(); state.behind = true; state.behindSince = state.behindSince ?? now(); state.caughtStreak = 0; }
+        // A feed that FAILS on its first page applied nothing, so it never said "behind"
+        // (Ayob's iPhone: a key page that times out every pass, still serving its
+        // stale copy as current). Failing for longer than the grace since it was
+        // last at the end of the log IS behind.
+        if (failed && !state.behind && now() - (state.caughtUpAt ?? startedAt) > BEHIND_GRACE_MS) {
+          state.behind = true; state.behindSince = state.behindSince ?? now(); state.caughtStreak = 0;
+        } else if (failed) { state.caughtStreak = 0; }
         markMirrorFeedFailed(now());
       }
     };
