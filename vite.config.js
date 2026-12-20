@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { execSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { retainPreviousAssets } from "./scripts/retainPreviousAssets.mjs";
 
 // Build identity for the auto-update checker: the git sha names the code, the
 // timestamp distinguishes rebuilds of the same sha. The SAME value is baked
@@ -27,8 +28,21 @@ function emitVersionJson() {
   };
 }
 
+// CI only: carry the previous releases' hashed files into this build so a phone on an older page is not stranded.
+function retainAssets() {
+  return {
+    name: "retain-previous-assets",
+    apply: "build",
+    async writeBundle(options) {
+      if (!process.env.CI) return;
+      const r = await retainPreviousAssets({ dist: options.dir ?? "dist", log: (m) => console.warn("[retain]", m) });
+      console.log("[retain] kept", r.kept, "older files", r.reason || "");
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), emitVersionJson()],
+  plugins: [react(), emitVersionJson(), retainAssets()],
   define: {
     __BUILD_VERSION__: JSON.stringify(buildVersion),
     // NO API KEY IS BAKED INTO THIS BUNDLE, and none may be added. The photo
