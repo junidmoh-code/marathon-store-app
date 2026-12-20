@@ -237,6 +237,58 @@ describe("the two answers the walk needs", () => {
     });
   });
 
+
+  // ── S129 follow-up: search reaches zero-stock sneakers; photos do not remount ──────────────────
+  const typeQ = async (t, v) => {
+    act(() => { t.root.findAll((n) => n.type === "input")[0].props.onChange({ target: { value: v } }); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 250)); });
+  };
+  const withZero = [...PRODUCTS,
+    { id: "p9", name: "Adidas Sambarose White Black Pink", brand: "Adidas", category: "Footwear", productType: "sneaker", sizes: ["3", "4", "5"],
+      hubs: ["hub3", "hub2"], barcode: "00000615", barcodes: { _: "00017400" } },
+    { id: "p10", name: "Adidas Sambarose Concrete Only", brand: "Adidas", category: "Footwear", productType: "sneaker", sizes: ["5"], hubs: ["hub3"] }];
+
+  it("S129b: a sneaker with ZERO hub stock is found by name and registers with no hub and no request", async () => {
+    CELLS1 = {}; CELLS2 = {};
+    const t = render({ products: withZero });
+    await typeQ(t, "sambarose");
+    const s = text(t);
+    expect(s).toMatch(/Adidas Sambarose White Black Pink/);
+    expect(s).toMatch(/none in the warehouse · no display record here/);
+    expect(s).not.toMatch(/Concrete Only/);                          // another side's stock is not this wall's
+    expect(btn(t, "Not on the wall").props.disabled).toBe(true);     // nothing to send: no request can be raised
+    act(() => { btn(t, "On the wall").props.onClick(); });
+    act(() => { btn(t, "4").props.onClick(); });
+    await act(async () => { btn(t, "Register — size").props.onClick(); });
+    const a = registerDisplayRow.mock.calls[0][0];
+    expect(a.productId).toBe("p9"); expect(a.size).toBe("4"); expect(a.bookedHub).toBe(null);
+    expect(raiseDisplayRequest).not.toHaveBeenCalled();
+  });
+
+  it("S129b: the label barcode 00017400 lands on that shoe", async () => {
+    CELLS1 = {}; CELLS2 = {};
+    const t = render({ products: withZero });
+    await typeQ(t, "00017400");
+    expect(text(t)).toMatch(/Adidas Sambarose White Black Pink/);
+  });
+
+  it("S129b: nothing typed -> the zero-stock shoe is NOT listed (the missing list is unchanged)", () => {
+    CELLS1 = {}; CELLS2 = {};
+    expect(text(render({ products: withZero }))).not.toMatch(/Sambarose/);
+  });
+
+  it("S129b: a re-render of the screen does not re-mount the photos", async () => {
+    CELLS1 = { p1: { 6: { qty: 2 } } }; CELLS2 = {};
+    const prods = PRODUCTS.map((p) => (p.id === "p1" ? { ...p, photoUrl: "https://example.test/p1.jpg" } : p));
+    const t = render({ products: prods });
+    const img1 = t.root.findAll((n) => n.type === "img")[0];
+    expect(img1).toBeTruthy();
+    act(() => { t.update(<View products={prods} onExit={() => {}} orders={[{ id: "900", productId: "p2", status: "ready" }]} />); });
+    act(() => { t.update(<View products={prods.map((p) => ({ ...p }))} onExit={() => {}} orders={[]} />); });
+    const img2 = t.root.findAll((n) => n.type === "img")[0];
+    expect(img2).toBe(img1);                                         // same instance: not unmounted and rebuilt
+  });
+
   it("two open requests for one wall are BOTH named, not hidden by the newer", () => {
     const base = { productId: "p1", destShop: "marathon-pe", requestDisplayPartner: true, displayRefillHub: "hub1",
       displayRefillStatus: null, displayRefillScheduledAt: "2026-09-24T09:00:00.000Z" };
