@@ -42,6 +42,8 @@ vi.mock("./useStock", () => ({
 }));
 
 const { default: View } = await import("./DisplayRegistrationView.jsx");
+import CATALOGUE from "../assistant/__fixtures__/displaySearchCatalogue.json";
+import { searchLikeAssistant } from "../assistant/assistantSearch";
 const { _resetOutboxForTests } = await import("./displayOutbox.js");
 
 const PRODUCTS = [
@@ -288,6 +290,28 @@ describe("the two answers the walk needs", () => {
     const img2 = t.root.findAll((n) => n.type === "img")[0];
     expect(img2).toBe(img1);                                         // same instance: not unmounted and rebuilt
   });
+
+
+  // ── S129c: the card's search IS the assistant's: same top results on real searches ──────────────
+  const cardNames = (t) => t.root.findAll((n) => n.props && n.props.style && n.props.style.fontSize === 15 && n.props.style.fontWeight === 600 && typeof n.children[0] === "string").map((n) => n.children[0]);
+  const SEARCHES = ["adidas sambarose", "sambarose", "sambrose", "samba rose pink", "white black pink samba", "00017400", "00000615", "campus drak green",
+    "campus dark gren cream", "green campus", "CAMPUS  GRAY", "off-white samba", "offwhite", "blazr platform", "hello kity", "stussy", "kith", "gazelle indoor",
+    "dunk low grey", "adidas samba pink white"];
+  it("S129c: 20 real searches give the card the same results, in the same order, as the assistant's search", async () => {
+    CELLS1 = {}; CELLS2 = {};
+    const prods = CATALOGUE.map((p) => ({ ...p, hubs: ["hub1", "hub2"], deactivated: undefined }));   // the whole catalogue is this wall's, no stock
+    const rows = [];
+    for (const q of SEARCHES) {
+      const want = searchLikeAssistant(prods.filter((p) => p.categoryKey === "sneakers" || p.category === "Footwear"), q).map((p) => p.name);
+      const t = render({ products: prods });
+      await typeQ(t, q);
+      const got = cardNames(t).filter((n) => want.includes(n));
+      rows.push(`${q.padEnd(26)} | assistant top: ${String(want[0]).padEnd(38)} | card top: ${String(got[0]).padEnd(38)} | ${want.length} / ${got.length}`);
+      expect(got.slice(0, 30), q).toEqual(want.slice(0, 30));
+      t.unmount();
+    }
+    console.log("\n" + rows.join("\n"));
+  }, 30000);
 
   it("two open requests for one wall are BOTH named, not hidden by the newer", () => {
     const base = { productId: "p1", destShop: "marathon-pe", requestDisplayPartner: true, displayRefillHub: "hub1",

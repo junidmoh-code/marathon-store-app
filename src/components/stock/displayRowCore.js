@@ -396,6 +396,12 @@ export const hubForSize = (candidate, size) => {
 export function zeroStockSearchCandidates({ products, candidates = [], q = "", alsoMatch = null, hubs = [], isFootwear, isDeactivated, skipIds = null }) {
   const needle = String(q || "").trim();
   if (!needle) return [];
+  return filterCandidates(zeroStockCandidates({ products, candidates, hubs, isFootwear, isDeactivated, skipIds }), { q: needle, alsoMatch })
+    .sort((x, y) => String(x.productName).localeCompare(String(y.productName)));
+}
+
+/** The same eligible shoes with NO query applied (the card ranks them with the assistant's own search). */
+export function zeroStockCandidates({ products, candidates = [], hubs = [], isFootwear, isDeactivated, skipIds = null }) {
   const have = new Set((candidates || []).map((c) => c.productId));
   const list = [];
   for (const p of products || []) {
@@ -406,8 +412,7 @@ export function zeroStockSearchCandidates({ products, candidates = [], q = "", a
     if (ph.length && hubs.length && !ph.some((h) => hubs.includes(h))) continue;
     list.push({ productId: p.id, productName: p.name || "", product: p, brand: p.brand || "", hubUnits: 0, sizes: [], zeroStock: true });
   }
-  return filterCandidates(list, { q: needle, alsoMatch })
-    .sort((x, y) => String(x.productName).localeCompare(String(y.productName)));
+  return list;
 }
 
 export function filterCandidates(list, { q = "", brand = "", alsoMatch = null } = {}) {
@@ -443,7 +448,7 @@ export function filterCandidates(list, { q = "", brand = "", alsoMatch = null } 
  *
  * → [{ productId, product, productName, brand, rows }]
  */
-export function registeredDisplays({ rows, store, productsById, q = "", brand = "", alsoMatch = null }) {
+export function registeredDisplays({ rows, store, productsById, q = "", brand = "", alsoMatch = null, matcher = null }) {
   const needle = String(q || "").trim().toLowerCase();
   if (!needle) return [];
   const get = (pid) =>
@@ -459,7 +464,10 @@ export function registeredDisplays({ rows, store, productsById, q = "", brand = 
     const brandOf = product?.brand || "";
     if (b && String(brandOf).toLowerCase() !== b) continue;
     const hay = `${productName} ${productId} ${brandOf}`.toLowerCase();
-    if (!hay.includes(needle) && !(alsoMatch && product && alsoMatch(product))) continue;
+    // `matcher` (S129): the card's one search (the assistant's) decides for a product on file; the plain test stays for a
+    // row whose product is not on file.
+    if (matcher && product) { if (!matcher(product)) continue; }
+    else if (!hay.includes(needle) && !(alsoMatch && product && alsoMatch(product))) continue;
     out.push({ productId, product, productName, brand: brandOf, rows: list });
   }
   out.sort((a, b2) => String(a.productName).localeCompare(String(b2.productName)));
