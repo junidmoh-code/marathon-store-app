@@ -119,9 +119,11 @@ test("a distribution that lands BETWEEN the movements read and the stock reads i
   w.stock.hub2.pB = { M: cell(20) };
   w.stock_movements.mr = { type: "received", to: "central", productId: "pB", size: "M", qty: 9, ts: iso(T0 - 900e3) };
   let injected = false;
+  let movReads = 0;
   const db = makeFakeDb(w, { beforeRead: async (path, state) => {
-    // fires when the scan reads stock/hub2 — AFTER its movements read has resolved
-    if (path === "stock/hub2" && !injected) {
+    // fires on the scan's SECOND stock_movements read (the guard's re-read, after every stock read);
+    // the first read has already resolved by then, so only a re-read can see this row
+    if (path === "stock_movements" && ++movReads === 2 && !injected) {
       injected = true;
       state.root.stock_movements.mx = { type: "transfer_out", from: "central", to: "hub2", productId: "pB", size: "M", qty: 6, ts: iso(T0 - 30e3), reason: "initial_distribution" };
     }
@@ -132,10 +134,32 @@ test("a distribution that lands BETWEEN the movements read and the stock reads i
   try {
     const { _runScan } = require("../refill-scan.cjs");
     await _runScan();
-    assert.ok(injected, "fixture: the late movement was injected during the stock reads");
+    assert.ok(injected, "fixture: the late movement was injected before the re-read");
     const rows = await requests(db);
     assert.deepEqual(bySource(rows, "pB"), [], "marathon-pe is not asked of hub2 for a cell Central just distributed into");
     const run = Object.values(await read(db, "refill_engine/runs"))[0];
     assert.equal(run.counts.receiveHold.hubCellGuard, 1);
+  } finally { Date.now = realNow; console.log = log; console.warn = warn; }
+});
+
+test("a Central cell of a product being received is not written off (per product), and is once the window has passed", async () => {
+  const w = world();
+  w.products.pA.sizes = ["M", "L"];
+  w.stock.central.pA = { M: cell(50), L: cell(9) };
+  // three engine-sourced refusals BY Central of size L, spread over days, before the delivery
+  w.refill_requests = Object.fromEntries([3, 2, 1].map((d, i) => [`r${i}`, { productId: "pA", size: "L", qty: 2, requestingLocation: "hub2", status: "cancelled",
+    createdAt: iso(T0 - d * 864e5 - 3600e3), resolvedAt: iso(T0 - d * 864e5), rejectedBy: "warehouse", createdFrom: { engine: true, source: "central" } }]));
+  const db = makeFakeDb(w);
+  install(db);
+  const realNow = Date.now; let now = T0; Date.now = () => now;
+  const log = console.log, warn = console.warn; console.log = () => {}; console.warn = () => {};
+  try {
+    const { _runScan } = require("../refill-scan.cjs");
+    await _runScan();
+    const r1 = Object.values(await read(db, "refill_engine/runs"))[0];
+    assert.equal(r1.counts.writeoffsHeldForReceive, 1, "the Central L write-off is held while pA is being received: " + JSON.stringify(r1.counts));
+    assert.equal((await read(db, "stock/central/pA/L")).qty, 9, "the count is untouched");
+    now = T0 + 3 * 3600e3; await _runScan();
+    assert.equal((await read(db, "stock/central/pA/L")).qty, 0, "after the window the same refusals write the cell off");
   } finally { Date.now = realNow; console.log = log; console.warn = warn; }
 });
