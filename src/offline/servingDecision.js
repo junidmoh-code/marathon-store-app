@@ -84,3 +84,23 @@ export function decideServing({ verdicts, wasServing, unknownSince, feedStale, n
   }
   return serving;
 }
+
+// ─── A COPY THAT IS BEHIND DOES NOT ANSWER THE PRODUCT LIST (20 Dec 2026) ─────
+// Junid's iPhone served all 21 legs from a copy whose change-feed cursor was 20
+// days old (mirror_devices: behind=true, cursorAt 30 Nov, a pass every minute
+// that never reached the end of the log). "Jordan 4 pink" was missing and a
+// price read R500 for R750. Every feed page that lands counts as "the feed is
+// answering", so the copy kept being served as current while it walked a very
+// long backlog. The catalogue the assistant searches is the one leg a person
+// reads whole and compares against the shelf, so while this device is behind
+// for more than BEHIND_GRACE_MS the products leg is read live (what every
+// device did before the mirror); the copy keeps catching up in the background
+// and the leg is served again the moment it reaches the end of the log.
+export const BEHIND_GRACE_MS = 2 * 60 * 1000;
+export const LIVE_WHILE_BEHIND = ["products"];
+
+/** `serving` minus the legs that must read live while the copy is behind. */
+export function withoutBehindLegs(serving, { behind, behindSince, now }) {
+  if (!behind || behindSince == null || now - behindSince <= BEHIND_GRACE_MS) return serving;
+  return serving.filter((leg) => !LIVE_WHILE_BEHIND.includes(leg));
+}
