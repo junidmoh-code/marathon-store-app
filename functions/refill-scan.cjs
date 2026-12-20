@@ -875,7 +875,7 @@ async function runScan(opts) {
       // being counted; no write-off erases it now (per product; other cells unaffected).
       if (holdPids.size || holdCells.size) {
         const before = wo.writeoffs.length;
-        wo.writeoffs = wo.writeoffs.filter((w) => !(w.loc === routing.central && holdPids.has(w.pid)) && !holdCells.has(`${w.loc}|${w.pid}|${w.cellKey}`));
+        wo.writeoffs = wo.writeoffs.filter((w) => !(w.loc === routing.central && holdPids.has(w.pid)) && !holdCells.has(`${w.loc}|${w.pid}|${w.cellKey}`) && !holdCells.has(`${w.loc}|${w.pid}|${engine.encodeSizeKey(w.size)}`));
         if (before !== wo.writeoffs.length) counts.writeoffsHeldForReceive = before - wo.writeoffs.length;
       }
       if (wo.writeoffs.length) {

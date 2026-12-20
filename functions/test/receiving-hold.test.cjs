@@ -302,3 +302,13 @@ test("Hub 3 withdraws a Hub 3 row as central_has_stock for an UNTOUCHED product,
   assert.ok(p.withdrawals.some((w) => w.refillId === "h2" && w.cancelReason === "central_has_stock"), "the untouched product is withdrawn as normal");
   assert.ok(!p.withdrawals.some((w) => w.refillId === "h1"), "the received product's row stays");
 });
+
+test("IDENTITY: a send from Central 1 h ago of a product received 2.5 h ago holds nothing (no receive inside the window)", () => {
+  const at = (ms) => new Date(ms).toISOString();
+  const movements = [
+    { type: "received", to: "central", productId: "pC", size: "M", qty: 9, ts: at(NOW - 2.5 * 3600e3) },
+    { type: "transfer_out", from: "central", to: "hub2", productId: "pC", size: "M", qty: 3, ts: at(NOW - 3600e3) },
+  ];
+  assert.strictEqual(hold.centralFedCells({ movements, nowMs: NOW, encodeSizeKey }).size, 0);
+  assert.strictEqual(hold.receivedPids({ movements, nowMs: NOW }).size, 0);
+});

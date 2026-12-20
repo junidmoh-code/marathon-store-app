@@ -62,3 +62,13 @@ test("only rejects inside the window are dropped: one reject before the credit s
   assert.equal(out.graced.length, 2);
   assert.equal(out.writeoffs.length, 0, "1 counted reject is not 3 in a row");
 });
+
+test("a graced refusal still matches ORPHAN REPAIR by id (graced events are marked, not removed)", () => {
+  const w = world(THREE_AFTER, [credit(NOW - 5 * H)]);
+  const out = planRefusalWriteoffs(w);
+  assert.equal(out.writeoffs.length, 0);
+  assert.equal(out.graced.length, 3);
+  // the cursor already past the first two: only the newest is "new this run"
+  const w2 = { ...w, cursors: { hub2: { [PID]: { M: { throughMs: THREE_AFTER[1] } } } } };
+  assert.equal(planRefusalWriteoffs(w2).graced.length, 1);
+});

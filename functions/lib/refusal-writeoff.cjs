@@ -282,11 +282,14 @@ function planRefusalWriteoffs(snapshot) {
       for (const [k, g] of groups) {
         const cs = credits.get(k);
         if (!cs) continue;
-        g.events = g.events.filter((e) => {
-          if (e.fulfilled || e.movement) return true;
-          if (cs.some((c) => e.ts >= c && e.ts < c + RECEIVE_GRACE_MS)) { out.graced.push({ loc: g.loc, pid: g.pid, cellKey: g.cellKey, ts: e.ts }); return false; }
-          return true;
-        });
+        // Marked, not removed: ORPHAN REPAIR below still finds a pre-deploy write-off's refusals by id.
+        for (const e of g.events) {
+          if (e.fulfilled || e.movement) continue;
+          if (cs.some((c) => e.ts >= c && e.ts < c + RECEIVE_GRACE_MS)) {
+            e.graced = true;
+            if (e.ts > num(cursors?.[g.loc]?.[g.pid]?.[g.cellKey]?.throughMs)) out.graced.push({ loc: g.loc, pid: g.pid, cellKey: g.cellKey, ts: e.ts });
+          }
+        }
       }
     }
   }
@@ -314,7 +317,7 @@ function planRefusalWriteoffs(snapshot) {
   for (const [key, g] of groups) {
     const { loc, pid, cellKey } = g;
     const through = num(cursors?.[loc]?.[pid]?.[cellKey]?.throughMs);
-    const evs = g.events.filter((e) => e.ts > through).sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
+    const evs = g.events.filter((e) => e.ts > through && !e.graced).sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
     if (!products?.[pid]) {   // a deleted product has nothing to erase — say so (only when it would have qualified)
       let r = [];
       for (const e of evs) { if (e.fulfilled) r = []; else r.push(e); }

@@ -46,7 +46,7 @@ function centralFedCells({ movements, nowMs, encodeSizeKey, central = CENTRAL, w
     const t = Date.parse(m.ts || "");
     if (!Number.isFinite(t) || t < nowMs - windowMs) continue;
     const rt = recvTimes.get(m.productId);
-    if (rt && rt.some((r) => r >= t - windowMs && r <= t)) out.add(`${m.to}|${m.productId}|${encodeSizeKey(m.size)}`);
+    if (rt && rt.some((r) => r >= nowMs - windowMs && r >= t - windowMs && r <= t)) out.add(`${m.to}|${m.productId}|${encodeSizeKey(m.size)}`);
   }
   return out;
 }
