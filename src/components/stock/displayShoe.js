@@ -17,7 +17,7 @@ export function buildDisplayAssistant({ products, hubPair = [], isDeactivated })
   const pool = assistantCatalogue({
     products, wantsClothing: false, storeMode: "central", showDeactivated: false, isDeactivated,
     servedHubs: hubPair.includes("hub1") || hubPair.includes("hub2") ? null : hubPair,
-  }).filter(productIsDisplayShoe);
+  });   // the WHOLE Sneakers-tab pool: the assistant's search is run over exactly what it runs over (brand and fuzzy results depend on the pool); shoes are picked from its answer
   return { pool, fuse: buildAssistantFuse(pool), brandIndex: buildBrandIndex(pool) };
 }
 
@@ -25,6 +25,6 @@ export function buildDisplayAssistant({ products, hubPair = [], isDeactivated })
 export function displayAssistantIds(ctx, q) {
   const t = String(q || "").trim();
   if (!t) return null;
-  try { return new Set(assistantTextSearch({ base: ctx.pool, fuse: ctx.fuse, brandIndex: ctx.brandIndex, q: t }).map((p) => p.id)); }
+  try { return new Set(assistantTextSearch({ base: ctx.pool, fuse: ctx.fuse, brandIndex: ctx.brandIndex, q: t }).filter(productIsDisplayShoe).map((p) => p.id)); }
   catch { return null; }
 }

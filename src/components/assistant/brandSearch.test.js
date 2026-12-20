@@ -66,8 +66,10 @@ describe("brandResults — the brand first, then names that carry it", () => {
 describe("AssistantView's search uses it", () => {
   const app = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
   it("the one search path consults the brand index before Fuse", () => {
-    const i = app.indexOf("const bq = matchBrandQuery(brandIndex, q);");
-    const j = app.indexOf("return merge(fuse.search(q).map(r => r.item));");
+    const shared = readFileSync(new URL("./assistantTextSearch.js", import.meta.url), "utf8");   // shared with the Display Registration card
+    expect(app).toContain("assistantTextSearch({ base, fuse, brandIndex, q })");
+    const i = shared.indexOf("const bq = matchBrandQuery(brandIndex, q);");
+    const j = shared.indexOf("return merge(fuse.search(q).map((r) => r.item));");
     expect(i).toBeGreaterThan(-1);
     expect(j).toBeGreaterThan(i);
   });
@@ -79,6 +81,7 @@ describe("assistant search is safe on a product with no name", () => {
   const src = fs.readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
   it("the 1-character and brand-rest filters never call .toLowerCase() on a bare p.name", () => {
     expect(src).not.toMatch(/\bp\.name\.toLowerCase\(\)/);
+    expect(readFileSync(new URL("./assistantTextSearch.js", import.meta.url), "utf8")).not.toMatch(/\bp\.name\.toLowerCase\(\)/);
   });
   it("buildBrandIndex / brandResults / code lookup run over nameless products without throwing", async () => {
     const { assistantCodeHits } = await import("./assistantCodeLookup");
