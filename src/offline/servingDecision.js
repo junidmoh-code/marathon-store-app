@@ -98,9 +98,30 @@ export function decideServing({ verdicts, wasServing, unknownSince, feedStale, n
 // and the leg is served again the moment it reaches the end of the log.
 export const BEHIND_GRACE_MS = 2 * 60 * 1000;
 export const LIVE_WHILE_BEHIND = ["products"];
+// Remembered across opens, so a stuck device does not show its stale copy for
+// the first two minutes of every session: set when products was dropped for
+// being behind, cleared the moment a feed pass reaches the end of the log.
+export const BEHIND_FLAG_KEY = "marathon-store.offlineMirror.productsBehind";
 
-/** `serving` minus the legs that must read live while the copy is behind. */
-export function withoutBehindLegs(serving, { behind, behindSince, now }) {
-  if (!behind || behindSince == null || now - behindSince <= BEHIND_GRACE_MS) return serving;
+export function readBehindFlag() {
+  try { return typeof localStorage !== "undefined" && localStorage.getItem(BEHIND_FLAG_KEY) === "1"; } catch { return false; }
+}
+export function writeBehindFlag(on) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    if (on) localStorage.setItem(BEHIND_FLAG_KEY, "1"); else localStorage.removeItem(BEHIND_FLAG_KEY);
+  } catch { /* private mode: per-session only */ }
+}
+
+/**
+ * `serving` minus the legs that must read live while the copy is behind.
+ * Offline there is no live source, so nothing is dropped. `sticky` = the flag
+ * above (found behind last time); it holds until a pass reaches the end of the log.
+ */
+export function withoutBehindLegs(serving, { behind, behindSince, now, connected = true, sticky = false, caughtUpThisSession = false }) {
+  if (!connected) return serving;
+  const lagging = !!behind && behindSince != null && now - behindSince > BEHIND_GRACE_MS;
+  const stillBehindFromLastTime = !!sticky && !caughtUpThisSession;
+  if (!lagging && !stillBehindFromLastTime) return serving;
   return serving.filter((leg) => !LIVE_WHILE_BEHIND.includes(leg));
 }

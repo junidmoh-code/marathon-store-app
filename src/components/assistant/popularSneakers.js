@@ -57,8 +57,12 @@ export function nameMatchesFirst(list, query) {
   const exact = [], allWords = [], rest = [];
   for (const p of arr) {
     const name = String(p?.name || "").toLowerCase().replace(/\s+/g, " ").trim();
+    // Whole words, so "4" is the Jordan 4, not a 14 or a 2024; the last word may
+    // still be half typed ("pin" for "pink").
+    const tokens = name.split(/[^a-z0-9]+/).filter(Boolean);
+    const holds = (w, last) => tokens.some((t) => (last ? t.startsWith(w) : t === w));
     if (name === q) exact.push(p);
-    else if (words.every((w) => name.includes(w))) allWords.push(p);
+    else if (words.every((w, i) => holds(w, i === words.length - 1))) allWords.push(p);
     else rest.push(p);
   }
   if (!exact.length && !allWords.length) return arr;

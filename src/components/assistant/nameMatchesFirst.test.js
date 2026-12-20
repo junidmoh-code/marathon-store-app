@@ -10,6 +10,12 @@ describe("nameMatchesFirst", () => {
   it("a shorter query: its exact name leads, longer names holding it follow", () => {
     expect(nameMatchesFirst(list, "jordan 4").map((p) => p.id).slice(0, 3)).toEqual([5, 3, 4]);
   });
+  it("matches whole words: 4 is not 14 or 2024, and the last word may be half typed", () => {
+    const l = [P(1, "Air Jordan 14 Retro"), P(2, "Jordan 4 pink"), P(3, "Jordan 2024 pink"), P(4, "Jordan 4 Retro")];
+    expect(nameMatchesFirst(l, "jordan 4 pin").map((p) => p.id)[0]).toBe(2);
+    const r = nameMatchesFirst(l, "jordan 4").map((p) => p.id);
+    expect(r.slice(0, 2).sort()).toEqual([2, 4]);
+  });
   it("no query, a code, or nothing matching leaves the list alone", () => {
     expect(nameMatchesFirst(list, "")).toBe(list);
     expect(nameMatchesFirst(list, "00041624")).toBe(list);
