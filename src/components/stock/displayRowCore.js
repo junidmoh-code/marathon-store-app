@@ -395,15 +395,11 @@ export const hubForSize = (candidate, size) => {
  * catalogue says footwear, OR the product is explicitly typed "sneaker". A record with no productType and no footwear
  * category (a perfume, a phone) is NOT a shoe here, though the assistant also lists it. Never edits product data.
  */
-const WALL_SHOE_EXTRA_KEYS = ["designer-shoes"];
-const NOT_SHOE_CATEGORIES = ["Clothing", "Accessories", "Perfume"];
-export const isWallShoe = (p) => {
-  if (!p || (p.productType || "sneaker") === "clothing") return false;
-  if (productIsFootwear(p)) return true;
-  const key = typeof p.categoryKey === "string" ? p.categoryKey.trim() : "";
-  if (key) return WALL_SHOE_EXTRA_KEYS.includes(key);                 // a catalogue key that is not footwear is not a shoe
-  return p.productType === "sneaker" && !NOT_SHOE_CATEGORIES.includes(p.category);   // typed sneaker, no key: a shoe unless its category says otherwise
-};
+// The card offers exactly what the display system can run: every server display function (divisionSend, displayOnArrival,
+// displayOnSale, displayOnSoldRow, displaySend) decides "shoe" with productIsFootwear and skips anything else, so a hand
+// registration of a shoe outside it would never close on sale. Narrower than the assistant's productType test on purpose.
+export const isWallShoe = (p) => !!p && (p.productType || "sneaker") !== "clothing" && productIsFootwear(p);
+
 
 /**
  * S129 follow-up: SEARCH REACHES EVERY ACTIVE SNEAKER OF THE WALL, STOCK OR NO STOCK. The missing list is built from

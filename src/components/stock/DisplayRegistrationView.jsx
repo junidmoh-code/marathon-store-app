@@ -372,7 +372,9 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   const wallProducts = useMemo(() => assistantCatalogue({
     products, wantsClothing: false, storeMode: "central", showDeactivated: false, isDeactivated,
     servedHubs: HUB_PAIR.some((h) => h === "hub1" || h === "hub2") ? null : HUB_PAIR,
-  }), [products, HUB_PAIR]);
+    // Concrete / Pine: a shoe one of the wall's hubs holds a CELL for (even at zero) is theirs whatever its tag says.
+    stockedHere: (p) => [hub1.cells, hub2.cells].some((c) => c && c[p.id] && Object.values(c[p.id]).some((x) => x != null)),
+  }), [products, HUB_PAIR, hub1.cells, hub2.cells]);
   // S129 (20 Dec 2026): THE SEARCH IS THE ASSISTANT VIEW'S — one implementation (components/assistant/assistantSearch.js):
   // typos, partial words, any word order, case, hyphens, with or without the brand, product codes and barcodes. It runs
   // in memory over every shoe this card can show (the missing list, the Requested list, the registered shoes, and every

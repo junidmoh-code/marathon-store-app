@@ -328,12 +328,12 @@ describe("the two answers the walk needs", () => {
     await act(async () => { btn(t, "Register — size").props.onClick(); });
     expect(registerDisplayRow.mock.calls.at(-1)[0].productId).toBe("pn");
   });
-  it("S129d: a sneaker the assistant sells with an odd or missing category key is reachable; clothing, perfume and the other side's are not", async () => {
+  it("S129d: only what the display system can run is offered: clothing, perfume, designer shoes, mistyped items and the other side's are not", async () => {
     CELLS1 = {}; CELLS2 = {};
     const base = { brand: "Zed", sizes: ["5"] };
     const prods = [
-      { ...base, id: "d1", name: "Zed Designer Loafer Gold", category: "Designer", categoryKey: "designer-shoes", productType: "sneaker" },
-      { ...base, id: "d2", name: "Zed Plain Trainer Gold", productType: "sneaker" },
+      { ...base, id: "d0", name: "Zed Gold Runner", category: "Footwear", categoryKey: "sneakers", productType: "sneaker" },
+      { ...base, id: "d1", name: "Zed Designer Loafer Gold", category: "Footwear", categoryKey: "designer-shoes", productType: "sneaker" },
       { ...base, id: "d3", name: "Zed Gold Tracksuit", category: "Clothing", categoryKey: "tracksuits", productType: "clothing" },
       { ...base, id: "d4", name: "Zed Gold Perfume", category: "Perfume", categoryKey: "perfumes" },
       { ...base, id: "d6", name: "Zed Gold Jacket Mistyped", category: "Clothing", categoryKey: "jackets", productType: "sneaker" },
@@ -342,8 +342,8 @@ describe("the two answers the walk needs", () => {
     const t = render({ products: prods });
     await typeQ(t, "zed gold");
     const s = text(t);
-    expect(s).toMatch(/Designer Loafer Gold/); expect(s).toMatch(/Plain Trainer Gold/);
-    expect(s).not.toMatch(/Tracksuit/); expect(s).not.toMatch(/Mistyped/); expect(s).not.toMatch(/Perfume/); expect(s).not.toMatch(/Pine Only/);
+    expect(s).toMatch(/Zed Gold Runner/);
+    for (const n of [/Designer Loafer/, /Tracksuit/, /Perfume/, /Mistyped/, /Pine Only/]) expect(s).not.toMatch(n);
   });
 
   it("two open requests for one wall are BOTH named, not hidden by the newer", () => {
