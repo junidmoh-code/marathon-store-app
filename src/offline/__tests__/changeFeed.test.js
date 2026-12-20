@@ -4,7 +4,7 @@ import { createFakeRtdb, pushKeyForMs } from "./fakeAdapter";
 import {
   runChangeFeedPage, rowsFromChangePage, cursorIsResumable, msFromPushKey,
   changeCursorAtSetupStart, CursorExpiredError, FEED_CURSOR_META,
-  CHANGE_RETENTION_MS, CHANGES_ROOT,
+  CHANGE_RETENTION_MS, CHANGES_ROOT, FeedFarBehindError, farBehindDecision,
 } from "../changeFeed";
 
 const T0 = 1_780_000_000_000;
@@ -467,5 +467,65 @@ describe("the feed's own deletes lower what the leg claims to hold", () => {
     db.putPage = real;
     expect(await db.count("products")).toBe(10);
     expect((await getLegHealth(db, "products")).rows).toBe(10);
+  });
+});
+
+describe("a phone too far behind rebuilds instead of walking the log", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const HOUR = 3600_000;
+  const mk = () => { const g = { at: 0, watch: null, allowed: (n) => n - g.at > DAY, mark: (n) => { g.at = n; }, readWatch: () => g.watch, writeWatch: (w) => { g.watch = w; }, cellular: () => false }; return g; };
+
+  test("more than 3 days behind: raises the rebuild wall, once, then walks", async () => {
+    const db = await freshMirrorDb();
+    const w = world([change(0, "products", "p1", T0)], { products: { p1: { id: "p1" } } });
+    const g = mk();
+    const now = T0 + 3 * DAY + 60_000;
+    const err = await runChangeFeedPage({ db, adapter: w.adapter, now: () => now, rebuildGuard: g }).catch((e) => e);
+    expect(err).toBeInstanceOf(FeedFarBehindError);
+    expect(err).toBeInstanceOf(CursorExpiredError);   // the wall sync.js already handles
+    const res = await runChangeFeedPage({ db, adapter: w.adapter, now: () => now + 1000, rebuildGuard: g });
+    expect(res.applied).toBe(1);                      // inside the day: it never loops
+  });
+
+  test("a day or two behind and moving: just walks. Under a day, or a quiet log: just walks", async () => {
+    const db = await freshMirrorDb();
+    const w = world([change(0, "products", "p1", T0)], { products: { p1: { id: "p1" } } });
+    const res = await runChangeFeedPage({ db, adapter: w.adapter, now: () => T0 + 2 * DAY, rebuildGuard: mk() });
+    expect(res.applied).toBe(1);
+    const db2 = await freshMirrorDb();
+    const quiet = await runChangeFeedPage({ db: db2, adapter: createFakeRtdb({ [CHANGES_ROOT]: {} }).adapter, now: () => T0 + 10 * DAY, rebuildGuard: mk() });
+    expect(quiet.done).toBe(true);
+  });
+
+  test("the decision: losing ground for 10 passes / 10 minutes rebuilds; catching up does not", () => {
+    const min = 60_000;
+    // stuck: position never moves while the clock runs
+    let watch = null; let out;
+    for (let i = 0; i <= 12; i += 1) {
+      out = farBehindDecision({ firstMs: T0, nowMs: T0 + 2 * DAY + i * min, watch });
+      watch = out.watch;
+      if (out.rebuild) break;
+    }
+    expect(out).toMatchObject({ rebuild: true, why: "no-progress" });
+    // healthy but dense log: walks 3 h of log per minute, so it is gaining on the clock
+    watch = null;
+    for (let i = 0; i <= 14; i += 1) {
+      out = farBehindDecision({ firstMs: T0 + i * 3 * HOUR, nowMs: T0 + 2 * DAY + i * min, watch });
+      expect(out.rebuild).toBe(false); watch = out.watch;
+    }
+  });
+
+  test("four pages in one pass count as one pass; a pause restarts the count", () => {
+    let w = farBehindDecision({ firstMs: T0, nowMs: T0 + 2 * DAY, watch: null }).watch;
+    for (let page = 0; page < 3; page += 1) w = farBehindDecision({ firstMs: T0, nowMs: T0 + 2 * DAY + 1000 * (page + 1), watch: w }).watch;
+    expect(w.passes).toBe(1);
+    const after = farBehindDecision({ firstMs: T0, nowMs: T0 + 2 * DAY + 3 * HOUR, watch: w });
+    expect(after.watch.passes).toBe(1);   // 3 h asleep: a fresh watch, not a verdict
+    expect(after.rebuild).toBe(false);
+  });
+
+  test("on mobile data only past 7 days", () => {
+    expect(farBehindDecision({ firstMs: T0, nowMs: T0 + 4 * DAY, watch: null, cellular: true }).rebuild).toBe(false);
+    expect(farBehindDecision({ firstMs: T0, nowMs: T0 + 8 * DAY, watch: null, cellular: true }).rebuild).toBe(true);
   });
 });
