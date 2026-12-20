@@ -62,7 +62,7 @@ import { GRAY, GREEN, RED, AMBER, BLUE, FONT, bGreen } from "./ui";
 import { serverNowIso, serverNowMs } from "../../utils/serverTime";
 import { formatDuration, refillAgeTone } from "../../utils/duration";
 import { partitionSatisfied, lockedRefillIds } from "./refillSatisfied";
-import { parseReleaseTimes, partitionReleased, nextReleaseMs, saTimeLabel, releaseEarlyPatch } from "./releaseWindows";
+import { parseReleaseTimes, releaseWindowsRawFor, partitionReleased, nextReleaseMs, saTimeLabel, releaseEarlyPatch } from "./releaseWindows";
 import { queueStatusLine, sortQueueRows, groupRowsByProduct } from "./refillQueueCore";
 import { warehouseLocations, wallAllowedLocations, labelFor, IN_TRANSIT } from "./locations";
 import { stockCellPath, stockSizeKey } from "../../utils/sizeKey";
@@ -407,7 +407,8 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
   const now = useNowMinute();
   const engineConfig = useEngineConfig();
   const rawReleaseWindows = engineConfig?.releaseWindows;
-  const windows = useMemo(() => parseReleaseTimes(rawReleaseWindows), [rawReleaseWindows]);
+  const releaseAllUntil = engineConfig?.releaseAllUntil;
+  const windows = useMemo(() => parseReleaseTimes(releaseWindowsRawFor(rawReleaseWindows, releaseAllUntil, now)), [rawReleaseWindows, releaseAllUntil, now]);
   // The held-credit switch (stockHoldCore.holdActive: RTDB enabled + windows
   // live + the leg crosses buildings). Read live so flipping the kill switch
   // takes effect on the NEXT fulfil, no reload.
