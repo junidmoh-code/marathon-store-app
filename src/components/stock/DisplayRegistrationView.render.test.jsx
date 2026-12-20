@@ -313,6 +313,38 @@ describe("the two answers the walk needs", () => {
     console.log("\n" + rows.join("\n"));
   }, 30000);
 
+
+  // ── S129d: the card's pool is the assistant's pool; "shoe" is the assistant's rule ──────────────
+  it("S129d: Nike Air force nocta (zero stock everywhere, tagged hub1+hub3) is found by its exact name and registers", async () => {
+    CELLS1 = {}; CELLS2 = {};
+    const prods = [...PRODUCTS, { id: "pn", name: "Nike Air force nocta", brand: "Nike", category: "Footwear", categoryKey: "sneakers", productType: "sneaker",
+      hubs: ["hub1", "hub3"], sizes: ["3", "4", "5"], barcode: "00014882", barcodes: { _: "00029948" } }];
+    const t = render({ products: prods });
+    await typeQ(t, "Nike Air force nocta");
+    expect(text(t)).toMatch(/Nike Air force nocta/);
+    expect(text(t)).not.toMatch(/Nothing matches that here/);
+    act(() => { btn(t, "On the wall").props.onClick(); });
+    act(() => { btn(t, "5").props.onClick(); });
+    await act(async () => { btn(t, "Register — size").props.onClick(); });
+    expect(registerDisplayRow.mock.calls.at(-1)[0].productId).toBe("pn");
+  });
+  it("S129d: a sneaker the assistant sells with an odd or missing category key is reachable; clothing, perfume and the other side's are not", async () => {
+    CELLS1 = {}; CELLS2 = {};
+    const base = { brand: "Zed", sizes: ["5"] };
+    const prods = [
+      { ...base, id: "d1", name: "Zed Designer Loafer Gold", category: "Designer", categoryKey: "designer-shoes", productType: "sneaker" },
+      { ...base, id: "d2", name: "Zed Plain Trainer Gold", productType: "sneaker" },
+      { ...base, id: "d3", name: "Zed Gold Tracksuit", category: "Clothing", categoryKey: "tracksuits", productType: "clothing" },
+      { ...base, id: "d4", name: "Zed Gold Perfume", category: "Perfume", categoryKey: "perfumes" },
+      { ...base, id: "d5", name: "Zed Gold Pine Only", category: "Footwear", categoryKey: "sneakers", productType: "sneaker", hubs: ["hub3"] },
+    ];
+    const t = render({ products: prods });
+    await typeQ(t, "zed gold");
+    const s = text(t);
+    expect(s).toMatch(/Designer Loafer Gold/); expect(s).toMatch(/Plain Trainer Gold/);
+    expect(s).not.toMatch(/Tracksuit/); expect(s).not.toMatch(/Perfume/); expect(s).not.toMatch(/Pine Only/);
+  });
+
   it("two open requests for one wall are BOTH named, not hidden by the newer", () => {
     const base = { productId: "p1", destShop: "marathon-pe", requestDisplayPartner: true, displayRefillHub: "hub1",
       displayRefillStatus: null, displayRefillScheduledAt: "2026-09-24T09:00:00.000Z" };
