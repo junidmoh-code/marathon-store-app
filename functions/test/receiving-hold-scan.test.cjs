@@ -163,3 +163,22 @@ test("a Central cell of a product being received is not written off (per product
     assert.equal((await read(db, "stock/central/pA/L")).qty, 0, "after the window the same refusals write the cell off");
   } finally { Date.now = realNow; console.log = log; console.warn = warn; }
 });
+
+test("Central shadow entries are kept only for the product being received; any other is recomputed as normal", async () => {
+  const w = world();
+  w.refill_engine = { shadow: { hub2: {
+    pA: { M: { qty: 3, source: "central", priority: "normal", runId: "old" } },
+    pQ: { M: { qty: 4, source: "central", priority: "normal", runId: "old" } },
+  } } };
+  const db = makeFakeDb(w);
+  install(db);
+  const realNow = Date.now; Date.now = () => T0;
+  const log = console.log, warn = console.warn; console.log = () => {}; console.warn = () => {};
+  try {
+    const { _runScan } = require("../refill-scan.cjs");
+    await _runScan();
+    const sh = (await read(db, "refill_engine/shadow")) || {};
+    assert.equal(sh.hub2?.pA?.M?.qty, 3, "the received product's previous Central shadow entry survived");
+    assert.equal(sh.hub2?.pQ, undefined, "an untouched product's stale entry is recomputed away");
+  } finally { Date.now = realNow; console.log = log; console.warn = warn; }
+});
