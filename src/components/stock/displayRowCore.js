@@ -66,7 +66,6 @@
 // testable claim rather than a promise in a comment.
 
 import { stockSizeKey, decodeSizeKey } from "../../utils/sizeKey";
-import { productIsFootwear } from "../../utils/footwearLine";
 import { GATED_SNEAKER_HUBS, gatedSneakerHubs } from "./availabilityCore";
 import { sectionOf, listLocations } from "../../utils/networkRegistry";
 
@@ -389,19 +388,6 @@ export const hubForSize = (candidate, size) => {
 };
 
 /**
- * S129: IS THIS A SHOE FOR THE DISPLAY CARD? The assistant view decides "sneaker" by productType (anything not clothing,
- * a record with no productType is a sneaker) and the card used to decide by catalogue category only, so a shoe the
- * assistant sells but whose category key is missing or odd ("designer-shoes") could not be found here. A shoe is: the
- * catalogue says footwear, OR the product is explicitly typed "sneaker". A record with no productType and no footwear
- * category (a perfume, a phone) is NOT a shoe here, though the assistant also lists it. Never edits product data.
- */
-// The card offers exactly what the display system can run: every server display function (divisionSend, displayOnArrival,
-// displayOnSale, displayOnSoldRow, displaySend) decides "shoe" with productIsFootwear and skips anything else, so a hand
-// registration of a shoe outside it would never close on sale. Narrower than the assistant's productType test on purpose.
-export const isWallShoe = (p) => !!p && (p.productType || "sneaker") !== "clothing" && productIsFootwear(p);
-
-
-/**
  * S129 follow-up: SEARCH REACHES EVERY ACTIVE SNEAKER OF THE WALL, STOCK OR NO STOCK. The missing list is built from
  * hub stock, so a shoe whose warehouse stock has run out (the last pair, on the wall) was unreachable. When something is
  * typed, add the active footwear of this wall's hubs that the stock list does not hold and that has no open record here.
@@ -410,12 +396,6 @@ export const isWallShoe = (p) => !!p && (p.productType || "sneaker") !== "clothi
 export function zeroStockSearchCandidates({ products, candidates = [], q = "", alsoMatch = null, hubs = [], isFootwear, isDeactivated, skipIds = null }) {
   const needle = String(q || "").trim();
   if (!needle) return [];
-  return filterCandidates(zeroStockCandidates({ products, candidates, hubs, isFootwear, isDeactivated, skipIds }), { q: needle, alsoMatch })
-    .sort((x, y) => String(x.productName).localeCompare(String(y.productName)));
-}
-
-/** The same eligible shoes with NO query applied (the card ranks them with the assistant's own search). */
-export function zeroStockCandidates({ products, candidates = [], hubs = [], isFootwear, isDeactivated, skipIds = null }) {
   const have = new Set((candidates || []).map((c) => c.productId));
   const list = [];
   for (const p of products || []) {
@@ -426,7 +406,8 @@ export function zeroStockCandidates({ products, candidates = [], hubs = [], isFo
     if (ph.length && hubs.length && !ph.some((h) => hubs.includes(h))) continue;
     list.push({ productId: p.id, productName: p.name || "", product: p, brand: p.brand || "", hubUnits: 0, sizes: [], zeroStock: true });
   }
-  return list;
+  return filterCandidates(list, { q: needle, alsoMatch })
+    .sort((x, y) => String(x.productName).localeCompare(String(y.productName)));
 }
 
 export function filterCandidates(list, { q = "", brand = "", alsoMatch = null } = {}) {
@@ -462,7 +443,7 @@ export function filterCandidates(list, { q = "", brand = "", alsoMatch = null } 
  *
  * → [{ productId, product, productName, brand, rows }]
  */
-export function registeredDisplays({ rows, store, productsById, q = "", brand = "", alsoMatch = null, matcher = null }) {
+export function registeredDisplays({ rows, store, productsById, q = "", brand = "", alsoMatch = null }) {
   const needle = String(q || "").trim().toLowerCase();
   if (!needle) return [];
   const get = (pid) =>
@@ -478,10 +459,7 @@ export function registeredDisplays({ rows, store, productsById, q = "", brand = 
     const brandOf = product?.brand || "";
     if (b && String(brandOf).toLowerCase() !== b) continue;
     const hay = `${productName} ${productId} ${brandOf}`.toLowerCase();
-    // `matcher` (S129): the card's one search (the assistant's) decides for a product on file; the plain test stays for a
-    // row whose product is not on file.
-    if (matcher && product) { if (!matcher(product)) continue; }
-    else if (!hay.includes(needle) && !(alsoMatch && product && alsoMatch(product))) continue;
+    if (!hay.includes(needle) && !(alsoMatch && product && alsoMatch(product))) continue;
     out.push({ productId, product, productName, brand: brandOf, rows: list });
   }
   out.sort((a, b2) => String(a.productName).localeCompare(String(b2.productName)));

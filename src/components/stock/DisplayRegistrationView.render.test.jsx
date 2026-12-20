@@ -42,8 +42,6 @@ vi.mock("./useStock", () => ({
 }));
 
 const { default: View } = await import("./DisplayRegistrationView.jsx");
-import CATALOGUE from "../assistant/__fixtures__/displaySearchCatalogue.json";
-import { searchLikeAssistant } from "../assistant/assistantSearch";
 const { _resetOutboxForTests } = await import("./displayOutbox.js");
 
 const PRODUCTS = [
@@ -289,61 +287,6 @@ describe("the two answers the walk needs", () => {
     act(() => { t.update(<View products={prods.map((p) => ({ ...p }))} onExit={() => {}} orders={[]} />); });
     const img2 = t.root.findAll((n) => n.type === "img")[0];
     expect(img2).toBe(img1);                                         // same instance: not unmounted and rebuilt
-  });
-
-
-  // ── S129c: the card's search IS the assistant's: same top results on real searches ──────────────
-  const cardNames = (t) => t.root.findAll((n) => n.props && n.props.style && n.props.style.fontSize === 15 && n.props.style.fontWeight === 600 && typeof n.children[0] === "string").map((n) => n.children[0]);
-  const SEARCHES = ["adidas sambarose", "sambarose", "sambrose", "samba rose pink", "white black pink samba", "00017400", "00000615", "campus drak green",
-    "campus dark gren cream", "green campus", "CAMPUS  GRAY", "off-white samba", "offwhite", "blazr platform", "hello kity", "stussy", "kith", "gazelle indoor",
-    "dunk low grey", "adidas samba pink white"];
-  it("S129c: 20 real searches give the card the same results, in the same order, as the assistant's search", async () => {
-    CELLS1 = {}; CELLS2 = {};
-    const prods = CATALOGUE.map((p) => ({ ...p, hubs: ["hub1", "hub2"], deactivated: undefined }));   // the whole catalogue is this wall's, no stock
-    const rows = [];
-    for (const q of SEARCHES) {
-      const want = searchLikeAssistant(prods.filter((p) => p.categoryKey === "sneakers" || p.category === "Footwear"), q).map((p) => p.name);
-      const t = render({ products: prods });
-      await typeQ(t, q);
-      const got = cardNames(t).filter((n) => want.includes(n));
-      rows.push(`${q.padEnd(26)} | assistant top: ${String(want[0]).padEnd(38)} | card top: ${String(got[0]).padEnd(38)} | ${want.length} / ${got.length}`);
-      expect(got.slice(0, 30), q).toEqual(want.slice(0, 30));
-      t.unmount();
-    }
-    console.log("\n" + rows.join("\n"));
-  }, 30000);
-
-
-  // ── S129d: the card's pool is the assistant's pool; "shoe" is the assistant's rule ──────────────
-  it("S129d: Nike Air force nocta (zero stock everywhere, tagged hub1+hub3) is found by its exact name and registers", async () => {
-    CELLS1 = {}; CELLS2 = {};
-    const prods = [...PRODUCTS, { id: "pn", name: "Nike Air force nocta", brand: "Nike", category: "Footwear", categoryKey: "sneakers", productType: "sneaker",
-      hubs: ["hub1", "hub3"], sizes: ["3", "4", "5"], barcode: "00014882", barcodes: { _: "00029948" } }];
-    const t = render({ products: prods });
-    await typeQ(t, "Nike Air force nocta");
-    expect(text(t)).toMatch(/Nike Air force nocta/);
-    expect(text(t)).not.toMatch(/Nothing matches that here/);
-    act(() => { btn(t, "On the wall").props.onClick(); });
-    act(() => { btn(t, "5").props.onClick(); });
-    await act(async () => { btn(t, "Register — size").props.onClick(); });
-    expect(registerDisplayRow.mock.calls.at(-1)[0].productId).toBe("pn");
-  });
-  it("S129d: only what the display system can run is offered: clothing, perfume, designer shoes, mistyped items and the other side's are not", async () => {
-    CELLS1 = {}; CELLS2 = {};
-    const base = { brand: "Zed", sizes: ["5"] };
-    const prods = [
-      { ...base, id: "d0", name: "Zed Gold Runner", category: "Footwear", categoryKey: "sneakers", productType: "sneaker" },
-      { ...base, id: "d1", name: "Zed Designer Loafer Gold", category: "Footwear", categoryKey: "designer-shoes", productType: "sneaker" },
-      { ...base, id: "d3", name: "Zed Gold Tracksuit", category: "Clothing", categoryKey: "tracksuits", productType: "clothing" },
-      { ...base, id: "d4", name: "Zed Gold Perfume", category: "Perfume", categoryKey: "perfumes" },
-      { ...base, id: "d6", name: "Zed Gold Jacket Mistyped", category: "Clothing", categoryKey: "jackets", productType: "sneaker" },
-      { ...base, id: "d5", name: "Zed Gold Pine Only", category: "Footwear", categoryKey: "sneakers", productType: "sneaker", hubs: ["hub3"] },
-    ];
-    const t = render({ products: prods });
-    await typeQ(t, "zed gold");
-    const s = text(t);
-    expect(s).toMatch(/Zed Gold Runner/);
-    for (const n of [/Designer Loafer/, /Tracksuit/, /Perfume/, /Mistyped/, /Pine Only/]) expect(s).not.toMatch(n);
   });
 
   it("two open requests for one wall are BOTH named, not hidden by the newer", () => {
