@@ -27,6 +27,7 @@ import {
   offlineMirrorEnabled, subscribeMirrorSwitch, watchMirrorSwitchLive,
 } from "./killSwitch";
 import { setOfflineMirrorRuntime } from "./mirrorRuntime";
+import { whenScreenReady } from "./screenReady";
 import { mirrorFeedOkAt, registerUpdateRetry } from "./resumeFreshness";
 
 // PR #618 raced the start against an 8-second bound, because a start that
@@ -48,7 +49,9 @@ export const PROFILE_WAIT_MS = 20000;
 // Back in the app with a copy last confirmed longer ago than this: check now.
 export const RETURN_CHECK_MS = 10 * 1000;
 
-const autoConsent = (rt) => rt.consentAndDownload().catch((err) => {
+// The one-time copy waits for the screen's own products (or 45 s) so it never
+// competes with them for the connection (screenReady.js).
+const autoConsent = (rt) => whenScreenReady().then(() => rt.consentAndDownload()).catch((err) => {
   console.warn("offline mirror: could not start the download —", err);
 });
 

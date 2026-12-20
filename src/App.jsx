@@ -37,6 +37,8 @@ import { setServerTimeOffsetMs, serverNowMs, serverNowIso, saDateString, saHour 
 import { getTodayKey, getNextOrderNumber, getNextRefillNumber } from "./utils/orderCounter";
 import { getDeviceId } from "./device/deviceId";
 import { InsightsLogContext } from "./insights/InsightsLogContext";
+import { markScreenReady } from "./offline/screenReady";
+import { AssistantEmptyNote } from "./components/assistant/AssistantEmptyNote";
 import { useMirroredPath, useMirrorLeg } from "./offline/useMirroredPath";
 import { MirrorDot } from "./offline/MirrorDot.jsx";
 import { ResumeUpdatingMarker } from "./offline/ResumeUpdatingMarker.jsx";
@@ -767,6 +769,7 @@ function useProducts() {
       const all = Object.values(data).filter(v => v && typeof v === "object" && v.id && v.name);
       ALL_PRODUCTS_BY_ID = Object.fromEntries(all.map(p => [p.id, p]));
       setProducts(filterMergedProducts(all));
+      if (all.length) markScreenReady();   // the saved-copy download waits for this (screenReady.js)
   }, []);
 
   useEffect(() => {
@@ -13164,12 +13167,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
           render for both. */}
       {isDesktop ? null : filtered.length === 0 ? (
         <div style={{ textAlign:"center", color:"#444", padding:"3rem 1rem", fontSize:14 }}>
-          {splitShown.loading
-            ? "Checking stock…"
-            : splitOn ? "No products match this search."
-            : wantsClothing
-            ? "No clothing products yet. Add one from Admin."
-            : "No products match your search."}
+          <AssistantEmptyNote poolEmpty={products.length === 0} stockLoading={!!splitShown.loading} splitOn={splitOn}
+            searchTyped={!!deferredSearch.trim()} wantsClothing={wantsClothing} />
         </div>
       ) : isRefillMode ? (
         // Responsive: 1 column on a phone, 2 on iPad (see .mc-grid-refill above).

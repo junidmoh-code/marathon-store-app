@@ -12,6 +12,7 @@
 //
 // The gate is rendered through react-test-renderer, like every other component
 // test here, against a fake runtime with the same surface bootstrap.js returns.
+import { markScreenReady, resetScreenReadyForTests } from "../screenReady";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -151,6 +152,7 @@ afterEach(() => { _resetMirrorSwitchForTests(); _resetServingForTests(); });
 // on. The one-button gate is gone; what must still hold is that the app is
 // never covered, nothing starts before a real sign-in, and the switch rules.
 describe("a device that has never downloaded", () => {
+  beforeEach(() => resetScreenReadyForTests());
   it("starts its download by itself, with the app on screen and nothing over it", async () => {
     runtime = fakeRuntime({ setupDone: false, consented: false });
     const tree = await mount();
@@ -158,6 +160,9 @@ describe("a device that has never downloaded", () => {
     expect(text(tree)).not.toContain(GATE_TEXT);
     expect(text(tree)).toContain(APP_TEXT);
     expect(tree.root.findAllByType("button")).toHaveLength(0);
+    // The one-time copy waits for the screen's own products (screenReady.js).
+    expect(runtime.calls.consent).toBe(0);
+    await act(async () => { markScreenReady(); await new Promise((r) => setTimeout(r, 0)); });
     expect(runtime.calls.consent).toBe(1);
     expect(runtime.calls.background).toBe(1);
     tree.unmount();
