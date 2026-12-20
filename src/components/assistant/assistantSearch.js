@@ -73,7 +73,7 @@ function tolerantSearch(base, q) {
   if (!qw.length) return [];
   const scored = [];
   for (const p of base) {
-    const nw = [...words(p.name), ...words(p.category)];
+    const nw = [...words(p.name), ...words(p.brand), ...words(p.category)];
     let total = 0, ok = true;
     for (const t of qw) {
       if (t.length < 3) { if (nw.some(w => w.includes(t))) continue; ok = false; break; }
