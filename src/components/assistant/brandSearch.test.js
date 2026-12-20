@@ -64,7 +64,8 @@ describe("brandResults — the brand first, then names that carry it", () => {
 });
 
 describe("AssistantView's search uses it", () => {
-  const app = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+  // S129: the search body moved, unchanged, out of App.jsx into assistantSearch.js (shared with the Display Registration card).
+  const app = readFileSync(new URL("./assistantSearch.js", import.meta.url), "utf8");
   it("the one search path consults the brand index before Fuse", () => {
     const i = app.indexOf("const bq = matchBrandQuery(brandIndex, q);");
     const j = app.indexOf("return merge(fuse.search(q).map(r => r.item));");
