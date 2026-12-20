@@ -336,13 +336,14 @@ describe("the two answers the walk needs", () => {
       { ...base, id: "d2", name: "Zed Plain Trainer Gold", productType: "sneaker" },
       { ...base, id: "d3", name: "Zed Gold Tracksuit", category: "Clothing", categoryKey: "tracksuits", productType: "clothing" },
       { ...base, id: "d4", name: "Zed Gold Perfume", category: "Perfume", categoryKey: "perfumes" },
+      { ...base, id: "d6", name: "Zed Gold Jacket Mistyped", category: "Clothing", categoryKey: "jackets", productType: "sneaker" },
       { ...base, id: "d5", name: "Zed Gold Pine Only", category: "Footwear", categoryKey: "sneakers", productType: "sneaker", hubs: ["hub3"] },
     ];
     const t = render({ products: prods });
     await typeQ(t, "zed gold");
     const s = text(t);
     expect(s).toMatch(/Designer Loafer Gold/); expect(s).toMatch(/Plain Trainer Gold/);
-    expect(s).not.toMatch(/Tracksuit/); expect(s).not.toMatch(/Perfume/); expect(s).not.toMatch(/Pine Only/);
+    expect(s).not.toMatch(/Tracksuit/); expect(s).not.toMatch(/Mistyped/); expect(s).not.toMatch(/Perfume/); expect(s).not.toMatch(/Pine Only/);
   });
 
   it("two open requests for one wall are BOTH named, not hidden by the newer", () => {
