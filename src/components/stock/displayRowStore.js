@@ -40,6 +40,7 @@ import { stockSizeKey } from "../../utils/sizeKey";
 import { setDisplaySlot, clearDisplaySlot } from "./displaySlots";
 import { notePendingUpdate } from "../../offline/pendingWrites";
 import { stampAt } from "../../device/deviceStamp";
+import { registerClosePatch } from "./displayRequestCore";
 
 /** One row id per transition instant. A retried tap in the same millisecond
  *  rewrites the same row instead of minting a second one; a genuine second
@@ -210,7 +211,7 @@ export async function sendDisplayRow({ rows, store, productId, productName, size
  * to judge.
  */
 export async function registerDisplayRow({ rows, store, productId, productName, size, bookedHub,
-                                           via = "wall_walk", keepOpen = false, at = null }) {
+                                           via = "wall_walk", keepOpen = false, at = null, requests = [] }) {
   try {
     // keepOpen deliberately closes nothing, so it needs no re-read; the
     // replacement path does. See rowsNow.
@@ -221,9 +222,20 @@ export async function registerDisplayRow({ rows, store, productId, productName, 
       live = fresh.rows;
     }
     const when = at || serverNowIso();   // after the read — see sendDisplayRow
+    // S129: every open display request for this shoe at this wall is resolved in the SAME atomic update
+    // as the row, so the warehouse never sends a pair for a display that is already on the wall.
+    const reqs = (Array.isArray(requests) ? requests : []).filter((r) => r && r.id != null);
+    let orderPatch = null;
+    if (reqs.length) {
+      orderPatch = {};
+      for (const r of reqs) {
+        Object.assign(orderPatch, registerClosePatch(r, { size, now: when }), stampAt(`orders/${r.id}`, "display-registered"));
+      }
+    }
     const plan = openRowPlan({
       rows: live, store, productId, productName, size, bookedHub,
       rowId: rowIdFor(when), at: when, by: uid(), via, keepOpen,
+      orderId: reqs.length ? String(reqs[0].id) : null, requestedAt: reqs.length ? reqs[0].createdAt || null : null, orderPatch,
     });
     if (!plan.ok) return { ok: false, message: plan.message };
     await apply(plan.updates);

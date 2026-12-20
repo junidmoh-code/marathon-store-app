@@ -58,7 +58,7 @@ import {
 } from "./displayRowCore";
 import { registerDisplayRow, closeDisplayRow } from "./displayRowStore";
 import { raiseDivisionDisplayRequest } from "./displayRequestStore";
-import { wallRequestsFor, pickDisplaySourceHub, withIndexedRequests } from "./displayRequestCore";
+import { wallRequestsFor, pickDisplaySourceHub, withIndexedRequests, openRequestsToClose } from "./displayRequestCore";
 import { useOpenDisplayKeysFor } from "./displayOpenIndexStore";
 import { requestClashKeys, divisionRequestKey } from "./displayRowCore";
 import { displayDivisions, divisionHubs, mergeMissing, mergeRegistered, mergeRequests, registerShopFor, sameShopDuplicates } from "./displayDivisions";
@@ -101,6 +101,14 @@ const hhmm = (v) => {
     : "";
 };
 
+// "19 Dec 13:48": the DATE a request line was raised/sent, as well as the time (Junid's standing rule, 18 Oct).
+const dmhm = (v) => {
+  const t = typeof v === "number" ? v : Date.parse(v || "");
+  if (!Number.isFinite(t)) return "";
+  const d = new Date(t).toLocaleDateString("en-ZA", { day: "numeric", month: "short", timeZone: "Africa/Johannesburg" }).replace(/\./g, "");
+  return `${d} ${hhmm(t)}`;
+};
+
 /** The one line a request prints, from requested → sent → on the wall. */
 export function requestLine(r) {
   const hub = r.order?.displayRefillHub || r.hub || null;
@@ -108,16 +116,17 @@ export function requestLine(r) {
   if (r.state === "sent") {
     // S94: a division send registers itself at the picked size, so there is nothing left to confirm.
     const after = r.order?.displayDivision != null ? "registered on the wall at this size (use Different size or Not on the wall any more to correct it)" : "on the wall";
-    return `Sent · size ${formatSize(String(r.size ?? "?"))} · ${hhmm(r.at)}${from} — ${after}`;
+    const sz = r.size ? `size ${formatSize(String(r.size))}` : "registered";
+    return `Sent · ${sz} · ${dmhm(r.at)}${from} — ${after}`;
   }
-  if (r.state === "depleted") return `Stock depleted${from} · ${hhmm(r.at)} — nothing was sent`;
-  const at = hhmm(r.order?.raisedAt || r.order?.createdAt || r.at);
+  if (r.state === "depleted") return `Stock depleted${from} · ${dmhm(r.at)} — nothing was sent`;
+  const at = dmhm(r.order?.raisedAt || r.order?.createdAt || r.at);
   // A request from before 2026-09-24 was an `incoming` order with no refill
   // schedule: it is in the order queue, NOT on the Display Refill card yet.
   if (r.order && r.order.status === "incoming" && !r.order.displayRefillScheduledAt && r.order.createdAt) {
     return `Display requested${at ? ` · ${at}` : ""}${from} — waiting in the order queue`;
   }
-  const due = r.dueAtMs && r.dueAtMs > serverNowMs() ? ` — on its Display Refill card from ${hhmm(r.dueAtMs)}` : " — on its Display Refill card";
+  const due = r.dueAtMs && r.dueAtMs > serverNowMs() ? ` — on its Display Refill card from ${dmhm(r.dueAtMs)}` : " — on its Display Refill card";
   return `Display requested${at ? ` · ${at}` : ""}${from}${due}`;
 }
 
@@ -451,7 +460,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
     : e.kind === "close"
     ? closeDisplayRow({ rows: rowsRef.current, row: e.row, reason: e.reason, via: "wall_walk", detail: { reason: e.reason, store: e.store } })
     : registerDisplayRow({ rows: rowsRef.current, store: e.store, productId: e.productId, productName: e.productName,
-                           size: e.size, bookedHub: e.bookedHub ?? null, via: "wall_walk" }))), []);
+                           size: e.size, bookedHub: e.bookedHub ?? null, via: "wall_walk", requests: e.requests || [] }))), []);
   // Products with a write still in the outbox: their record buttons wait, so a
   // close cannot target the row a queued correction is about to replace.
   const [pendingKeys, setPendingKeys] = useState(() => new Set());
@@ -494,7 +503,12 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
     // The record keeps a shop (the tills and sale triggers read it): the shop that has had a record for
     // this shoe, else the division's first. A correction keeps its own row's shop.
     const shop = registerShopFor(division, rowsRef.current, candidate.productId, existingRow);
-    const e = enqueueDisplayWrite({ kind: "register", store: shop, wallKey: store, productId: candidate.productId, productName, size, bookedHub });
+    // S129: registering closes every open display request for the shoe at this wall (the warehouse must not send a pair
+    // for a display that is already there) — the stream's, the open-request mirror's, and a tap it has not delivered yet.
+    const toClose = openRequestsToClose(requestOrders, { store, productId: candidate.productId, network });
+    const tp = tapped[`${store}::${candidate.productId}`];
+    if (tp?.orderId && !toClose.some((r) => r.id === String(tp.orderId))) toClose.push({ id: String(tp.orderId), createdAt: tp.at || null, destShop: null });
+    const e = enqueueDisplayWrite({ kind: "register", store: shop, wallKey: store, productId: candidate.productId, productName, size, bookedHub, requests: toClose });
     if (!existingRow) setOptimistic((o) => ({ ...o, [`${store}::${candidate.productId}`]: { size, entryId: e.id } }));
     setNote({ tone: "ok", text: `${productName} · size ${formatSize(size)} is on ${division.label}'s record. No stock moved.` });
     return true;
@@ -658,12 +672,12 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
 
       {/* ── REQUESTED — in flight to this wall, and sent in the last day ───── */}
       {ready && requestList.length > 0 && (
-        <button type="button" style={sheet.bar} aria-expanded={reqOpen} onClick={() => setReqOpen((o) => !o)}>
+        <button type="button" style={sheet.bar} aria-expanded={reqOpen || !!q.trim()} onClick={() => setReqOpen((o) => !o)}>
           <span>{`Requested for ${division.label} · ${requestList.length}`}</span>
-          <span style={{ color: DIM }}>{reqOpen ? "▾" : "▸"}</span>
+          <span style={{ color: DIM }}>{reqOpen || q.trim() ? "▾" : "▸"}</span>
         </button>
       )}
-      {ready && reqOpen && requestList.map((r) => {
+      {ready && (reqOpen || !!q.trim()) && requestList.map((r) => {
         const p = productsById.get(r.productId);
         return (
           <div key={`q-${r.productId}`} style={sheet.card}>
@@ -678,6 +692,20 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
                   {`${r.openIds.length} open requests for this wall (${r.openIds.map((id) => `#${id}`).join(", ")}) — send one; mark the others Stock Depleted.`}
                 </div>
               )}
+              {/* S129: a shoe with a request in flight can still be on the wall. Same size pick and same write as the
+                  missing list; registering also closes this shoe's open request(s). */}
+              {isAdmin && r.state === "requested" && (acting === `req-${r.productId}` ? (
+                <SizePicker sizes={sizesOf(p)} busy={busy === r.productId}
+                            title="Which size is on the wall?"
+                            note="Nothing is chosen for you — pick the size you are looking at. No stock moves. This also closes its open display request."
+                            confirmLabel="Register"
+                            onPick={(sz) => onWall({ productId: r.productId, productName: p?.name || r.order?.productName || "", product: p, sizes: candidates.find((c) => c.productId === r.productId)?.sizes || [] }, sz)}
+                            onCancel={() => setActing(null)} />
+              ) : (
+                <div style={sheet.row}>
+                  <button style={sheet.btn("primary")} disabled={!!busy} onClick={() => setActing(`req-${r.productId}`)}>On the wall</button>
+                </div>
+              ))}
             </div>
           </div>
         );
@@ -730,7 +758,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
         </button>
       )}
 
-      {ready && !shown.length && !onRecord.length && (
+      {ready && !shown.length && !onRecord.length && !(q.trim() && requestList.length) && (
         <div style={sheet.empty}>
           {q
             ? "Nothing matches that here."

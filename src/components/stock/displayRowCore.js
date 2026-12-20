@@ -622,9 +622,12 @@ export function closeRowPlan({ row, at, by = null, reason, via = "manual", detai
  * to decide which of them stays.
  */
 export function openRowPlan({ rows, store, productId, productName = "", size, bookedHub,
-                             rowId, at, by = null, via = "wall_walk", keepOpen = false }) {
+                             rowId, at, by = null, via = "wall_walk", keepOpen = false,
+                             orderId = null, requestedAt = null, orderPatch = null }) {
+  // S129: a registration may CLOSE the open display request(s) for the shoe in the same atomic update
+  // (orderId = the request the row is tied to, orderPatch = the paths that resolve every open request).
   const plan = sendPlan({ rows: keepOpen ? {} : rows, store, productId, productName,
-                          size, bookedHub, rowId, at, by, orderId: null, via });
+                          size, bookedHub, rowId, at, by, orderId, requestedAt, orderPatch, via });
   if (!plan.ok) return plan;
   if (via === "seed") {
     // The seed's one event is a seed, not a send: it records where the row came
