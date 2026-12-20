@@ -40,7 +40,7 @@
 // button moves stock any more, so neither retires a card on its own — the card
 // clears once Central actually picks the request and the units land.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ref, get, push, update } from "firebase/database";
+import { ref, get, push, update, query, orderByChild, equalTo } from "firebase/database";
 import { database, auth } from "../../firebase";
 import { useStockCells, useStockHeld } from "./useStock";
 import { usePermissions } from "../PermissionsContext";
@@ -66,7 +66,6 @@ import { sneakerDestinations, destinationProblem } from "./divisionDestinations"
 import { isDeactivated } from "../../utils/deactivation";
 import { FOOTWEAR_OWN_NUMBERS_KEYS } from "../../utils/footwearLine.js";
 import { useRefillRequests } from "./useStock";
-import { readPathOnce } from "../../offline/localReads";
 import { stampRecord } from "../../device/deviceStamp";
 import { useMySections } from "../../utils/useMySections";
 import { hubIds, liveSections, centralId, nameOf } from "./sectionRouting";
@@ -248,6 +247,10 @@ export function useSneakerRequest({ products = [], section: sectionProp = null, 
   const openAtHub = (requests, hub, pid) => (requests || []).some((r) => r && r.status === "open" && !r.shadow && r.requestingLocation === hub && r.productId === pid);
   // Hub 1 and Hub 2 never share a sneaker, across separate Solves too: the live
   // cells and target rows of the OTHER hub, read when the Solve is tapped.
+  // THIS product's requests by the productId index — never the whole
+  // /refill_requests node (30 MB, per tap; S125, 20 Dec 2026). Every consumer of
+  // the answer (seatRefusal, openSizes, reservedFor) filters by this pid.
+  const readProductRequests = async (pid) => Object.values((await get(query(ref(database, "refill_requests"), orderByChild("productId"), equalTo(pid)))).val() || {});
   const seatRefusal = async (pid, hubs, requests) => {
     for (const h of hubs) {
       const other = otherMarathonHub(h);
@@ -416,8 +419,7 @@ export function useSneakerRequest({ products = [], section: sectionProp = null, 
       // not raised twice; the plan is recomputed against it rather than trusted.
       // (the one-tap screen hands in this product's requests, read live by
       // the productId index a moment ago — no whole-node read then)
-      const liveRequests = Array.isArray(opts.liveRequests) ? opts.liveRequests : Object.values((await readPathOnce("refill_requests",
-        async () => (await get(ref(database, "refill_requests"))).val())) || {});
+      const liveRequests = Array.isArray(opts.liveRequests) ? opts.liveRequests : await readProductRequests(card.pid);
       const refused = await seatRefusal(card.pid, [hub], liveRequests);
       if (refused) {
         setSolved((d) => ({ ...d, [card.pid]: { ok: false, msg: refused } }));
@@ -495,8 +497,7 @@ export function useSneakerRequest({ products = [], section: sectionProp = null, 
     let seat = null, seated = false;
     let outcome;
     try {
-      const liveRequests = Array.isArray(opts.liveRequests) ? opts.liveRequests : Object.values((await readPathOnce("refill_requests",
-        async () => (await get(ref(database, "refill_requests"))).val())) || {});
+      const liveRequests = Array.isArray(opts.liveRequests) ? opts.liveRequests : await readProductRequests(card.pid);
       const refused = await seatRefusal(card.pid, hubs, liveRequests);
       if (refused) {
         setSolved((d) => ({ ...d, [card.pid]: { ok: false, msg: refused } }));

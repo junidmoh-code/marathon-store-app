@@ -60,7 +60,7 @@
 // mirror-backed hooks (one listener per path for the whole app). Nothing new.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BG, FONT, GRAY, GREEN, RED, AMBER, BLUE_L } from "./ui";
-import { useStockCells, useStockTargetsState, useHiddenMissingProducts, usePathState, useStockHeld, useEngineConfigState } from "./useStock";
+import { useStockCells, useStockTargetsState, useHiddenMissingProducts, usePathState, useRefillRequestsState, useStockHeld, useEngineConfigState } from "./useStock";
 import { useMySections } from "../../utils/useMySections";
 import { sectionName } from "../../utils/networkRegistry";
 import { hubIds, storeIds, centralId, nameOf } from "./sectionRouting";
@@ -185,7 +185,7 @@ export default function MissingProductsScreen({ products: rawProducts = [], onEx
   const hiddenMap = useHiddenMissingProducts();
   // RESTOCKS AT THE TOP (Junid, 5 Dec 2026): products received again at Central in the window.
   const restocks = useRestocks();
-  const reqState = usePathState("refill_requests");
+  const reqState = useRefillRequestsState();
   // WHO OWNS A PINE / CONCRETE PRODUCT includes where it is SEATED (Junid, 22
   // Nov 2026). The two shops' seat nodes only — never the whole seats tree.
   // (read only while a one-or-the-other division is open to this viewer — a

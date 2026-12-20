@@ -323,6 +323,13 @@ function refillNarrowLive() {
   };
 }
 
+// The same narrow read, as the {value, settled, error} state a screen gates on
+// (Missing Products). Open + recent only, never the whole node when the mirror
+// is not serving the leg (S125, 20 Dec 2026).
+export function useRefillRequestsState() {
+  return usePathState("refill_requests", true, refillNarrowLive());
+}
+
 export function useRefillRequests(status) {
   const val = usePathState("refill_requests", true, refillNarrowLive()).value;
   const arr = val ? Object.entries(val).map(([id, r]) => ({ id, ...r })) : [];
