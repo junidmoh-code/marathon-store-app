@@ -5,7 +5,7 @@
 // ONCE onto the current release when — and only when — the failure is a missing file AND /version.json says a newer
 // release exists. The guards: online only (a dropped line is not a stale build), never over something busy, one
 // attempt per HEAL_GAP_MS (a lying CDN cannot make it loop), and a failed version check does nothing.
-import { CURRENT_VERSION, isNewVersion, isUpdateBusy, reloadIo } from "./updateChecker";
+import { CURRENT_VERSION, isNewVersion, isUpdateBusy, hasUnsavedInput, reloadIo } from "./updateChecker";
 
 export const HEAL_KEY = "marathon.chunkHeal.at";
 export const HEAL_GAP_MS = 10 * 60 * 1000;
@@ -38,7 +38,7 @@ export async function healIfStale(err, io = {}) {
   const reload = io.reload ?? (() => reloadIo.reload());
   if (!isStaleChunkError(err)) return false;
   if (nav && nav.onLine === false) return false;
-  if ((io.busy ?? isUpdateBusy)()) return false;
+  if ((io.busy ?? (() => isUpdateBusy() || hasUnsavedInput()))()) return false;
   if (!healAllowed(now, ls) || !doFetch) return false;
   let fetched;
   try {
@@ -60,7 +60,10 @@ export function installChunkSelfHeal(win = typeof window !== "undefined" ? windo
   const onError = (e) => {
     // A <script type=module> or <link> that could not be loaded raises a plain "error" event on the element.
     const t = e?.target;
-    if (t && (t.tagName === "SCRIPT" || t.tagName === "LINK")) healIfStale(new Error("Failed to load module script"));
+    // Only this site's own built files (/assets/...); an icon, a font or a third-party script failing is not a stale build.
+    const url = String(t?.src || t?.href || "");
+    if (t && (t.tagName === "SCRIPT" || t.tagName === "LINK") && /^https?:\/\/[^/]+\/assets\//.test(url) && url.startsWith(win.location?.origin || "\0"))
+      healIfStale(new Error("Failed to load module script"));
     else healIfStale(e?.error || e?.message);
   };
   win.addEventListener("vite:preloadError", onPreload);

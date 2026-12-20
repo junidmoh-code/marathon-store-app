@@ -7,7 +7,7 @@ import { assetNamesIn, nextGenerations, retainPreviousAssets } from "./retainPre
 const resp = (body, type) => ({ ok: true, headers: { get: () => type }, text: async () => body, json: async () => JSON.parse(body), arrayBuffer: async () => Buffer.from(body) });
 describe("keeping the previous releases' files", () => {
   it("finds hashed names and keeps three generations, newest first", () => {
-    expect(assetNamesIn('<script src="/assets/index-AAA.js"></script> import("./assets/bootstrap-BBB.js") assets/x-C_1.css')).toEqual(["assets/index-AAA.js", "assets/bootstrap-BBB.js", "assets/x-C_1.css"]);
+    expect(assetNamesIn('<script src="/assets/index-AAA.js"></script> import("./assets/bootstrap-BBB.js") import("./deep-DDD.js") assets/x-C_1.css')).toEqual(["assets/index-AAA.js", "assets/bootstrap-BBB.js", "assets/deep-DDD.js", "assets/x-C_1.css"]);
     expect(nextGenerations(["a"], [["b"], ["c"], ["d"]])).toEqual([["a"], ["b"], ["c"]]);
   });
   it("copies the live release's files into dist, skips what is already there or already gone, and never throws", async () => {

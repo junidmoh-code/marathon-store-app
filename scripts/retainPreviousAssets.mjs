@@ -8,9 +8,9 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const GENERATIONS = 3;
-const ASSET_RE = /assets\/[A-Za-z0-9_.\-]+\.(?:js|css)/g;
+const ASSET_RE = /(?:assets\/|\.\/)([A-Za-z0-9_.\-]+\.(?:js|css))/g;
 /** The hashed file names (relative, "assets/x.js") a page or script mentions. */
-export function assetNamesIn(text) { return [...new Set(String(text || "").match(ASSET_RE) || [])]; }
+export function assetNamesIn(text) { return [...new Set([...String(text || "").matchAll(ASSET_RE)].map((m) => `assets/${m[1]}`))]; }
 /** Newest generation first, capped. */
 export function nextGenerations(live, prev, n = GENERATIONS) {
   return [live, ...(Array.isArray(prev) ? prev : [])].filter((g) => Array.isArray(g) && g.length).slice(0, n);
@@ -27,10 +27,15 @@ export async function retainPreviousAssets({ dist, origin = "https://marathon-cl
     if (!idx.ok) return { kept: 0, reason: "index not served" };
     const html = await idx.res.text();
     const live = new Set(assetNamesIn(html));
-    for (const f of [...live]) {   // the entry bundle names the lazy files
-      if (!f.endsWith(".js")) continue;
-      const r = await get(f);
-      if (r.ok && /javascript/.test(r.type)) for (const n of assetNamesIn(await r.res.text())) live.add(n);
+    const scanned = new Set();       // every script names the files it imports: follow them until nothing new turns up
+    for (let again = true; again && scanned.size < 400;) {
+      again = false;
+      for (const f of [...live]) {
+        if (!f.endsWith(".js") || scanned.has(f)) continue;
+        scanned.add(f); again = true;
+        const r = await get(f);
+        if (r.ok && /javascript/.test(r.type)) for (const n of assetNamesIn(await r.res.text())) live.add(n);
+      }
     }
     let prev = [];
     try { const r = await get("retained.json"); if (r.ok && /json/.test(r.type)) prev = (await r.res.json()).generations || []; } catch { /* first run */ }
