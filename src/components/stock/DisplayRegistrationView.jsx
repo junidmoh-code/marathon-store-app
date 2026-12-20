@@ -68,6 +68,7 @@ import { useDisplayRowsState, useStockCellsState } from "./useStock";
 import { usePermissions } from "../PermissionsContext";
 import { gatedSneakerHubs } from "./availabilityCore";
 import { productIsDisplayShoe, buildDisplayAssistant, displayAssistantIds } from "./displayShoe";
+import { productIsFootwear } from "../../utils/footwearLine";
 import { codeMatchesQuery, numberRank } from "../../utils/productSearch";
 import { displayStores, displayHubsForStore } from "./hubCleanupCore";
 import { useMySections } from "../../utils/useMySections";
@@ -772,7 +773,8 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
             ) : (
               <div style={sheet.row}>
                 <button style={sheet.btn("primary")} disabled={!!busy} onClick={() => setActing(c.productId)}>On the wall</button>
-                <button style={sheet.btn()} disabled={!!busy || !canRequest || noneAnywhere(c) || !!c.zeroStock}
+                {/* A designer-shoes line can be registered but not requested: raising display requests stays on the refill engine's own shoe test (20 Dec 2026). */}
+                <button style={sheet.btn()} disabled={!!busy || !canRequest || noneAnywhere(c) || !!c.zeroStock || (!!c.product && !productIsFootwear(c.product))}
                         title={canRequest ? "" : requestable
                           ? `Switch to ${division.label} on that device to request for this wall.`
                           : `Display requests are not switched on for ${division.label}.`}
