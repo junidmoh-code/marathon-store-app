@@ -300,7 +300,10 @@ export function openRequestsToClose(orders, { division, productId, network = nul
   const keys = new Set(requestClashKeys({ division }, network));
   return (orders || [])
     .filter((o) => o && o.id != null && o.productId === productId && o.requestDisplayPartner === true
-      && isOpenDisplayRequest(o) && keys.has(requestKeyFor(o)))
+      && isOpenDisplayRequest(o) && keys.has(requestKeyFor(o))
+      // an unsold CUSTOMER partner order (not scheduled, not a wall request) is the customer's, not the wall's:
+      // resolving it would stop the replacement request the sale raises
+      && !(!o.displayRefillScheduledAt && (o.displayDivision === null || o.displayDivision === undefined) && o.status !== WALL_WALK_STATUS))
     .map((o) => ({ id: String(o.id), createdAt: o.createdAt || null, destShop: o.destShop || null }))
     .sort((a, b) => (Date.parse(b.createdAt || "") || 0) - (Date.parse(a.createdAt || "") || 0));
 }
@@ -322,5 +325,8 @@ export function registerClosePatch(req, { size, now, by = "display_registration"
     [`${base}/updatedAt`]: now,
   };
   if (withSize && req.destShop && size) out[`${base}/displayRefillSize`] = String(size);
+  // A division request carries NO size from us, and a stale one (left by a warehouse undo) is cleared, so
+  // displayRegisterOnSend can never re-register at an old size.
+  else if (!req.destShop) out[`${base}/displayRefillSize`] = null;
   return out;
 }

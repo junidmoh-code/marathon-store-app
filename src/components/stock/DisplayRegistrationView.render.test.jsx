@@ -204,7 +204,7 @@ describe("the two answers the walk needs", () => {
 
   // ── S129-DISPLAYREQUESTED: a shoe with an open request can still be registered ──────────────────
   const open853 = () => [{ id: "853", productId: "p1", destShop: "marathon-pe", requestDisplayPartner: true,
-    status: "ready", displayRefillScheduledAt: "2026-12-19T11:50:00.000Z", displayRefillHub: "hub2",
+    status: "display_request", displayRefillScheduledAt: "2026-12-19T11:50:00.000Z", displayRefillHub: "hub2",
     displayRefillStatus: null, createdAt: "2026-12-19T11:48:41.733Z" }];
 
   it("S129: a requested shoe offers On the wall, asks the size, registers it and closes its open request", async () => {

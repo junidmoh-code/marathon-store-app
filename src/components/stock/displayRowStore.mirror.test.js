@@ -368,10 +368,15 @@ describe("an abort is not always a lost race", () => {
 describe("registering as on the wall resolves the shoe's open display requests", () => {
   it("one atomic update: the row (tied to the request) AND the order's resolution — no stock, no new request", async () => {
     DB[ROWS] = {};
+    DB["orders/853"] = { id: "853", productId: "p1", destShop: "trophy", requestDisplayPartner: true, displayRefillScheduledAt: "x", createdAt: "2026-12-19T11:48:41.733Z" };
+    DB["orders/860"] = { id: "860", productId: "p1", displayDivision: 2, requestDisplayPartner: true, status: "display_request", displayRefillSize: "9", createdAt: "2026-12-19T12:00:00.000Z" };
+    DB["orders/861"] = { id: "861", productId: "p1", destShop: "trophy", requestDisplayPartner: true, displayRefillStatus: "stockDepleted", createdAt: "2026-12-19T12:01:00.000Z" };
     const res = await registerDisplayRow({
       rows: {}, store: "trophy", productId: "p1", productName: "AF1", size: "5", bookedHub: null,
       requests: [{ id: "853", createdAt: "2026-12-19T11:48:41.733Z", destShop: "trophy" },
-                 { id: "860", createdAt: "2026-12-19T12:00:00.000Z", destShop: null }],
+                 { id: "860", createdAt: "2026-12-19T12:00:00.000Z", destShop: null },
+                 { id: "861", createdAt: "2026-12-19T12:01:00.000Z", destShop: "trophy" },     // already resolved: left alone
+                 { id: "999", createdAt: "x", destShop: "trophy" }],                           // gone: left alone
     });
     expect(res.message).toBeUndefined();
     expect(res.ok).toBe(true);
@@ -380,7 +385,8 @@ describe("registering as on the wall resolves the shoe's open display requests",
     expect(u["orders/853/displayRefillStatus"]).toBe("refilled");
     expect(u["orders/860/displayRefillStatus"]).toBe("refilled");
     expect(u["orders/853/displayRefillSize"]).toBe("5");              // a shop request: nothing else reacts to the size
-    expect(u["orders/860/displayRefillSize"]).toBeUndefined();        // a division request: the size would make the trigger register a second row
+    expect(u["orders/860/displayRefillSize"]).toBeNull();             // a division request: no size (a stale one is cleared), so the trigger cannot register a second row
+    expect(Object.keys(u).some((k) => k.startsWith("orders/861/") || k.startsWith("orders/999/"))).toBe(false);
     expect(u["orders/853/displayRefilledAt"]).toBe("2026-09-08T12:00:00.000Z");
     const rowKey = Object.keys(u).find((k) => k.startsWith(`${ROWS}/r`));
     expect(u[rowKey].requestOrderId).toBe("853");

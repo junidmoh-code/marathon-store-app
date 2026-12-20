@@ -75,6 +75,7 @@ import { sectionOf } from "../../utils/networkRegistry";
 import { isDeactivated } from "../../utils/deactivation";
 import { labelFor } from "./locations";
 import { formatSize } from "../../utils/sizeLabel";
+import { stockSizeKey } from "../../utils/sizeKey";
 import { SizePicker, HistoryToggle } from "./displayRowUi";
 import { FONT } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
@@ -509,7 +510,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
     // for a display that is already there) — the stream's, the open-request mirror's, and a tap it has not delivered yet.
     const toClose = openRequestsToClose(requestOrders, { division: division.n, productId: candidate.productId, network });
     const tp = tapped[`${store}::${candidate.productId}`];
-    if (tp?.orderId && !toClose.some((r) => r.id === String(tp.orderId))) toClose.push({ id: String(tp.orderId), createdAt: tp.at || null, destShop: null });
+    if (tp?.orderId && !toClose.some((r) => r.id === String(tp.orderId)) && !requestOrders.some((o) => String(o.id) === String(tp.orderId))) toClose.push({ id: String(tp.orderId), createdAt: tp.at || null, destShop: null });
     const e = enqueueDisplayWrite({ kind: "register", store: shop, wallKey: store, productId: candidate.productId, productName, size, bookedHub, requests: toClose });
     if (!existingRow) setOptimistic((o) => ({ ...o, [`${store}::${candidate.productId}`]: { size, entryId: e.id } }));
     setNote({ tone: "ok", text: `${productName} · size ${formatSize(size)} is on ${division.label}'s record. No stock moved.` });
@@ -701,11 +702,12 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
                             title="Which size is on the wall?"
                             note="Nothing is chosen for you — pick the size you are looking at. No stock moves. This also closes its open display request."
                             confirmLabel="Register"
-                            onPick={(sz) => onWall({ productId: r.productId, productName: p?.name || r.order?.productName || "", product: p, sizes: candidates.find((c) => c.productId === r.productId)?.sizes || [] }, sz)}
+                            onPick={(sz) => onWall({ productId: r.productId, productName: p?.name || r.order?.productName || "", product: p, sizes: candidates.find((c) => c.productId === r.productId)?.sizes
+                              || (r.order?.displayRefillHub ? sizesOf(p).map((x) => ({ sizeKey: stockSizeKey(x), hub: r.order.displayRefillHub })) : []) }, sz)}
                             onCancel={() => setActing(null)} />
               ) : (
                 <div style={sheet.row}>
-                  <button style={sheet.btn("primary")} disabled={!!busy} onClick={() => setActing(`req-${r.productId}`)}>On the wall</button>
+                  <button style={sheet.btn("primary")} disabled={!!busy || pendingKeys.has(`${store}::${r.productId}`)} onClick={() => setActing(`req-${r.productId}`)}>On the wall</button>
                 </div>
               ))}
             </div>

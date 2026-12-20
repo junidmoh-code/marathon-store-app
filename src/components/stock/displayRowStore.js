@@ -34,7 +34,7 @@ import { database, auth } from "../../firebase";
 import { serverNowIso } from "../../utils/serverTime";
 import {
   DISPLAY_ROWS_ROOT, storeRowsPath, sendPlan, openRowPlan, closeRowPlan, openRowsFor, rowSegment, rowSizeText,
-  rowPath, rowIsOpen, CLOSE_REASON_TEXT, evId, rowsToSettle,
+  rowPath, rowIsOpen, CLOSE_REASON_TEXT, evId, rowsToSettle, isOpenDisplayRequest,
 } from "./displayRowCore";
 import { stockSizeKey } from "../../utils/sizeKey";
 import { setDisplaySlot, clearDisplaySlot } from "./displaySlots";
@@ -224,7 +224,18 @@ export async function registerDisplayRow({ rows, store, productId, productName, 
     const when = at || serverNowIso();   // after the read — see sendDisplayRow
     // S129: every open display request for this shoe at this wall is resolved in the SAME atomic update
     // as the row, so the warehouse never sends a pair for a display that is already on the wall.
-    const reqs = (Array.isArray(requests) ? requests : []).filter((r) => r && r.id != null);
+    // M1 (Opus): a queued registration may replay later — re-read each order and keep only those that still exist, are
+    // the same request (productId, createdAt) and are still open. Anything else is left alone.
+    const reqs = [];
+    for (const r of (Array.isArray(requests) ? requests : [])) {
+      if (!r || r.id == null || !/^[A-Za-z0-9_-]+$/.test(String(r.id))) continue;
+      try {
+        const snap = await get(ref(database, `orders/${r.id}`));
+        const o = snap.val();
+        if (o && o.productId === productId && o.requestDisplayPartner === true && isOpenDisplayRequest(o)
+            && (!r.createdAt || o.createdAt === r.createdAt)) reqs.push({ ...r, destShop: o.destShop || null });
+      } catch { /* unreadable: leave that order alone */ }
+    }
     let orderPatch = null;
     if (reqs.length) {
       orderPatch = {};

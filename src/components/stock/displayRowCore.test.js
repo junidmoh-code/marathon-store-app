@@ -769,6 +769,7 @@ describe("S129 openRequestsToClose / registerClosePatch", () => {
   const o = (id, extra = {}) => ({ id, productId: "p1", destShop: "marathon-pe", requestDisplayPartner: true, status: "ready",
     displayRefillScheduledAt: "2026-12-19T11:50:00.000Z", displayRefillStatus: null, createdAt: `2026-12-19T1${id}:00:00.000Z`, ...extra });
   it("returns only OPEN requests for the shoe in the division", () => {
+    expect(_otc([o("5", { displayRefillScheduledAt: null, status: "ready" })], { division: 2, productId: "p1" })).toEqual([]);   // an unsold customer partner order is not the wall's
     const orders = [o("1"), o("2", { displayRefillStatus: "refilled" }), o("3", { productId: "p2" }), o("4", { destShop: "concrete" })];
     expect(_otc(orders, { division: 2, productId: "p1" }).map((r) => r.id)).toEqual(["1"]);
   });
@@ -776,6 +777,6 @@ describe("S129 openRequestsToClose / registerClosePatch", () => {
     const p = _rcp({ id: "853", destShop: "marathon-pe" }, { size: "5", now: "N" });
     expect(p["orders/853/displayRefillStatus"]).toBe("refilled");
     expect(p["orders/853/displayRefillSize"]).toBe("5");
-    expect(_rcp({ id: "9", destShop: null }, { size: "5", now: "N" })["orders/9/displayRefillSize"]).toBeUndefined();
+    expect(_rcp({ id: "9", destShop: null }, { size: "5", now: "N" })["orders/9/displayRefillSize"]).toBeNull();
   });
 });
