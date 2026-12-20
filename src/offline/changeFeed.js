@@ -115,8 +115,8 @@ export class CursorExpiredError extends Error {
 // THE RULE (last resort, never for a healthy phone):
 //   - the first record waiting is older than 3 days: walking it costs more
 //     foreground time than a rebuild takes in the background -> rebuild;
-//   - older than 1 day AND the last 10 passes moved the position by less than
-//     2 hours of log time (no progress) -> rebuild.
+//   - older than 1 day AND losing ground: over 10 passes / 10 minutes open the
+//     position gained less than an hour on the clock (no progress) -> rebuild.
 // A rebuild raises the same wall as an expired cursor (sync.js): every
 // change-fed leg downloads again (about 100 MB, once) and the feed restarts at
 // the head of the log. Meanwhile the screens read live (servingDecision.js).
@@ -125,7 +125,6 @@ export class CursorExpiredError extends Error {
 export const REBUILD_FAR_MS = 3 * 24 * 60 * 60 * 1000;
 export const REBUILD_WATCH_FROM_MS = 24 * 60 * 60 * 1000;
 export const REBUILD_NO_PROGRESS_PASSES = 10;
-export const REBUILD_NO_PROGRESS_MS = 2 * 60 * 60 * 1000;
 export const REBUILD_CELLULAR_ONLY_PAST_MS = 7 * 24 * 60 * 60 * 1000;
 export const REBUILD_GUARD_KEY = "marathon-store.offlineMirror.farBehindRebuildAt";
 export const REBUILD_WATCH_KEY = "marathon-store.offlineMirror.farBehindWatch";
@@ -144,17 +143,41 @@ export class FeedFarBehindError extends CursorExpiredError {
 const ls = () => { try { return typeof localStorage !== "undefined" ? localStorage : null; } catch { return null; } };
 const onMobileData = () => { try { return typeof navigator !== "undefined" && navigator.connection?.type === "cellular"; } catch { return false; } };
 
-/** Pure: should this phone rebuild? `watch` = {ms, passes} from the previous passes; returns { rebuild, watch }. */
+/**
+ * Pure: should this phone rebuild? `watch` = what the previous passes left
+ * ({ ms, at, lastAt, passes }); returns { rebuild, why, watch }.
+ *
+ * "No progress" means the phone is LOSING GROUND: over at least 10 distinct
+ * passes and 10 minutes of the app being open, the position in the log moved
+ * less than an hour more than the clock did. (A healthy phone walks 100x
+ * faster than the log grows.) A pause of more than 30 minutes between passes
+ * (app closed, phone asleep) restarts the count: time the app was not running
+ * is not time it failed to progress.
+ */
+export const REBUILD_WATCH_PASS_GAP_MS = 45 * 1000;
+export const REBUILD_WATCH_PAUSE_MS = 30 * 60 * 1000;
+export const REBUILD_WATCH_MIN_MS = 10 * 60 * 1000;
+export const REBUILD_WATCH_MIN_GAIN_MS = 60 * 60 * 1000;
 export function farBehindDecision({ firstMs, nowMs, watch, cellular = false }) {
   const age = nowMs - firstMs;
   if (!(age > REBUILD_WATCH_FROM_MS)) return { rebuild: false, why: null, watch: null };
   if (age > REBUILD_FAR_MS) {
     return { rebuild: !cellular || age > REBUILD_CELLULAR_ONLY_PAST_MS, why: "far", watch: null };
   }
-  let w = watch && Number.isFinite(watch.ms) && firstMs >= watch.ms ? { ms: watch.ms, passes: (watch.passes || 0) + 1 } : { ms: firstMs, passes: 1 };
-  if (firstMs - w.ms >= REBUILD_NO_PROGRESS_MS) w = { ms: firstMs, passes: 1 };      // it is moving: start counting again
-  if (w.passes >= REBUILD_NO_PROGRESS_PASSES) return { rebuild: !cellular, why: "no-progress", watch: null };
-  return { rebuild: false, why: null, watch: w };
+  const fresh = { ms: firstMs, at: nowMs, lastAt: nowMs, passes: 1 };
+  const w = watch && Number.isFinite(watch.ms) && Number.isFinite(watch.at) && firstMs >= watch.ms
+    && nowMs - watch.lastAt <= REBUILD_WATCH_PAUSE_MS ? watch : null;
+  if (!w) return { rebuild: false, why: null, watch: fresh };
+  // The page loop calls this once per PAGE; a pass is up to 4 pages, so count a pass only when time has moved on.
+  const passes = w.passes + (nowMs - w.lastAt >= REBUILD_WATCH_PASS_GAP_MS ? 1 : 0);
+  const lastAt = passes > w.passes ? nowMs : w.lastAt;
+  const next = { ms: w.ms, at: w.at, lastAt, passes };
+  if (passes >= REBUILD_NO_PROGRESS_PASSES && nowMs - w.at >= REBUILD_WATCH_MIN_MS) {
+    const gained = (firstMs - w.ms) - (nowMs - w.at);   // log time walked, beyond what the clock added
+    if (gained < REBUILD_WATCH_MIN_GAIN_MS) return { rebuild: !cellular, why: "no-progress", watch: null };
+    return { rebuild: false, why: null, watch: fresh };   // it is catching up: start counting again
+  }
+  return { rebuild: false, why: null, watch: next };
 }
 
 const defaultRebuildGuard = {

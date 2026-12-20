@@ -497,20 +497,31 @@ describe("a phone too far behind rebuilds instead of walking the log", () => {
     expect(quiet.done).toBe(true);
   });
 
-  test("the decision: no progress across 10 passes rebuilds; progress resets the count", () => {
-    const base = T0; const cell = false;
-    let watch = null;
-    for (let i = 1; i < 10; i += 1) {
-      const d = farBehindDecision({ firstMs: base, nowMs: base + 2 * DAY, watch, cellular: cell });
-      expect(d.rebuild).toBe(false); watch = d.watch;
+  test("the decision: losing ground for 10 passes / 10 minutes rebuilds; catching up does not", () => {
+    const min = 60_000;
+    // stuck: position never moves while the clock runs
+    let watch = null; let out;
+    for (let i = 0; i <= 12; i += 1) {
+      out = farBehindDecision({ firstMs: T0, nowMs: T0 + 2 * DAY + i * min, watch });
+      watch = out.watch;
+      if (out.rebuild) break;
     }
-    expect(farBehindDecision({ firstMs: base, nowMs: base + 2 * DAY, watch, cellular: cell })).toMatchObject({ rebuild: true, why: "no-progress" });
-    // a phone that keeps moving (3 h of log per pass) is left to walk
+    expect(out).toMatchObject({ rebuild: true, why: "no-progress" });
+    // healthy but dense log: walks 3 h of log per minute, so it is gaining on the clock
     watch = null;
-    for (let i = 0; i < 20; i += 1) {
-      const d = farBehindDecision({ firstMs: base + i * 3 * HOUR, nowMs: base + 2.9 * DAY, watch, cellular: cell });
-      expect(d.rebuild).toBe(false); watch = d.watch;
+    for (let i = 0; i <= 14; i += 1) {
+      out = farBehindDecision({ firstMs: T0 + i * 3 * HOUR, nowMs: T0 + 2 * DAY + i * min, watch });
+      expect(out.rebuild).toBe(false); watch = out.watch;
     }
+  });
+
+  test("four pages in one pass count as one pass; a pause restarts the count", () => {
+    let w = farBehindDecision({ firstMs: T0, nowMs: T0 + 2 * DAY, watch: null }).watch;
+    for (let page = 0; page < 3; page += 1) w = farBehindDecision({ firstMs: T0, nowMs: T0 + 2 * DAY + 1000 * (page + 1), watch: w }).watch;
+    expect(w.passes).toBe(1);
+    const after = farBehindDecision({ firstMs: T0, nowMs: T0 + 2 * DAY + 3 * HOUR, watch: w });
+    expect(after.watch.passes).toBe(1);   // 3 h asleep: a fresh watch, not a verdict
+    expect(after.rebuild).toBe(false);
   });
 
   test("on mobile data only past 7 days", () => {
