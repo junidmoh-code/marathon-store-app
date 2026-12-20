@@ -288,3 +288,45 @@ export function wallRequestsFor(orders, store, nowMs, { windowMs = 24 * 60 * 60 
   const when = (e) => Date.parse(e.at || e.order.createdAt || "") || 0;
   return out.sort((a, b) => when(b) - when(a));
 }
+
+
+/**
+ * S129: THE OPEN DISPLAY REQUESTS A REGISTRATION CLOSES. A shoe registered as on the wall is on the
+ * wall, so the warehouse must not send a pair for it. Every open request for this shoe at this wall
+ * (the shop's own, or its division's) is returned, newest first, as { id, createdAt, destShop }.
+ * `orders` is what the screen streams plus the open-request mirror (withIndexedRequests).
+ */
+export function openRequestsToClose(orders, { division, productId, network = null }) {
+  const keys = new Set(requestClashKeys({ division }, network));
+  return (orders || [])
+    .filter((o) => o && o.id != null && o.productId === productId && o.requestDisplayPartner === true
+      && isOpenDisplayRequest(o) && keys.has(requestKeyFor(o))
+      // an unsold CUSTOMER partner order (not scheduled, not a wall request) is the customer's, not the wall's:
+      // resolving it would stop the replacement request the sale raises
+      && !(!o.displayRefillScheduledAt && (o.displayDivision === null || o.displayDivision === undefined) && o.status !== WALL_WALK_STATUS))
+    .map((o) => ({ id: String(o.id), createdAt: o.createdAt || null, destShop: o.destShop || null }))
+    .sort((a, b) => (Date.parse(b.createdAt || "") || 0) - (Date.parse(a.createdAt || "") || 0));
+}
+
+/**
+ * The /orders patch that resolves ONE open request because its shoe was registered as on the wall.
+ * Same fields the warehouse's Refilled tap writes, so every screen already reads it as resolved
+ * (not open, off the refill card, shown as sent). The size is written only where nothing else reacts
+ * to it: a division request (no shop) with a size would make displayRegisterOnSend register a second
+ * row, so there the row itself carries requestOrderId and the size stays off the order.
+ */
+export function registerClosePatch(req, { size, now, by = "display_registration", withSize = true }) {
+  const base = `orders/${req.id}`;
+  const out = {
+    [`${base}/displayRefillStatus`]: "refilled",
+    [`${base}/displayRefilledAt`]: now,
+    [`${base}/displayRefillStockDepletedAt`]: null,
+    [`${base}/displayRefilledBy`]: by,
+    [`${base}/updatedAt`]: now,
+  };
+  if (withSize && req.destShop && size) out[`${base}/displayRefillSize`] = String(size);
+  // A division request carries NO size from us, and a stale one (left by a warehouse undo) is cleared, so
+  // displayRegisterOnSend can never re-register at an old size.
+  else if (!req.destShop) out[`${base}/displayRefillSize`] = null;
+  return out;
+}

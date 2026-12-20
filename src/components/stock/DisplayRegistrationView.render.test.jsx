@@ -180,7 +180,7 @@ describe("the two answers the walk needs", () => {
     const t = render();
     await act(async () => { btn(t, "Not on the wall").props.onClick(); });
     const s = text(t);
-    expect(s).toMatch(/Display requested · 11:42 · Hub 1/);
+    expect(s).toMatch(/Display requested · 24 Sep 11:42 · Hub 1/);
     expect(btn(t, "Not on the wall")).toBeUndefined();         // out of the to-do list
   });
 
@@ -198,7 +198,43 @@ describe("the two answers the walk needs", () => {
       status: "display_request", displayRefillScheduledAt: "2026-09-24T09:00:00.000Z", displayRefillHub: "hub2",
       displayRefillStatus: "refilled", displayRefillSize: "8", displayRefilledAt: new Date().toISOString(),
       createdAt: "2026-09-24T08:50:00.000Z" }];
-    expect(text(render({ orders }))).toMatch(/Sent · size 8 · \d\d:\d\d · Hub 2 — on the wall/);
+    expect(text(render({ orders }))).toMatch(/Sent · size 8 · \d{1,2} [A-Z][a-z]{2} \d\d:\d\d · Hub 2 — on the wall/);
+  });
+
+
+  // ── S129-DISPLAYREQUESTED: a shoe with an open request can still be registered ──────────────────
+  const open853 = () => [{ id: "853", productId: "p1", destShop: "marathon-pe", requestDisplayPartner: true,
+    status: "display_request", displayRefillScheduledAt: "2026-12-19T11:50:00.000Z", displayRefillHub: "hub2",
+    displayRefillStatus: null, createdAt: "2026-12-19T11:48:41.733Z" }];
+
+  it("S129: a requested shoe offers On the wall, asks the size, registers it and closes its open request", async () => {
+    const t = render({ orders: open853() });
+    expect(btn(t, "Not on the wall")).toBeUndefined();               // it is under Requested, not the to-do list
+    act(() => { btn(t, "On the wall").props.onClick(); });
+    act(() => { btn(t, "7").props.onClick(); });
+    await act(async () => { btn(t, "Register — size").props.onClick(); });
+    expect(registerDisplayRow).toHaveBeenCalledTimes(1);
+    const a = registerDisplayRow.mock.calls[0][0];
+    expect(a.productId).toBe("p1");
+    expect(a.size).toBe("7");
+    expect(a.requests).toEqual([{ id: "853", createdAt: "2026-12-19T11:48:41.733Z", destShop: "marathon-pe" }]);
+    expect(raiseDisplayRequest).not.toHaveBeenCalled();              // registering raises nothing
+  });
+
+  it("S129: every request line carries the DATE as well as the time", () => {
+    expect(text(render({ orders: open853() }))).toMatch(/Display requested · 19 Dec 13:48 · Hub 2/);
+  });
+
+  it("S129: searching for a requested shoe finds it, and never says 'Nothing matches that here'", () => {
+    const t = render({ orders: open853() });
+    act(() => { t.root.findAll((n) => n.type === "input")[0].props.onChange({ target: { value: "dunk low" } }); });
+    return new Promise((r) => setTimeout(r, 250)).then(() => {
+      const s = text(t);
+      expect(s).toMatch(/Nike Dunk Low Panda/);
+      expect(s).toMatch(/Display requested/);
+      expect(s).not.toMatch(/Nothing matches that here/);
+      expect(btn(t, "On the wall")).toBeTruthy();
+    });
   });
 
   it("two open requests for one wall are BOTH named, not hidden by the newer", () => {
@@ -249,7 +285,7 @@ describe("the two answers the walk needs", () => {
     const t = render({ orders: old });
     await act(async () => { btn(t, "Not on the wall").props.onClick(); });
     expect(btn(t, "Not on the wall")).toBeUndefined();         // still requested
-    expect(text(t)).toMatch(/Display requested · 11:42/);
+    expect(text(t)).toMatch(/Display requested · 24 Sep 11:42/);
     expect(text(t)).not.toMatch(/Stock depleted/);             // one row per shoe
   });
 
