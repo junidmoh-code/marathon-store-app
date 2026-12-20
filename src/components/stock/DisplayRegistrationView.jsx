@@ -67,7 +67,7 @@ import { serverNowMs } from "../../utils/serverTime";
 import { useDisplayRowsState, useStockCellsState } from "./useStock";
 import { usePermissions } from "../PermissionsContext";
 import { gatedSneakerHubs } from "./availabilityCore";
-import { productIsFootwear } from "../../utils/footwearLine";
+import { productIsDisplayShoe, buildDisplayAssistant, displayAssistantIds } from "./displayShoe";
 import { codeMatchesQuery, numberRank } from "../../utils/productSearch";
 import { displayStores, displayHubsForStore } from "./hubCleanupCore";
 import { useMySections } from "../../utils/useMySections";
@@ -348,8 +348,8 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
       ? mergeMissing(shops.map((sh) => unregisteredAcrossHubs({
           cellsByHub: Object.fromEntries([[HUB_PAIR[0], hub1.cells], [HUB_PAIR[1], hub2.cells]].filter(([h]) => !!h)),
           rows, store: sh, productsById, hubs: HUB_PAIR,
-          // A DEACTIVATED line is never offered a new display; SNEAKERS ONLY (productIsFootwear).
-          predicate: (p) => productIsFootwear(p) && !isDeactivated(p),
+          // A DEACTIVATED line is never offered a new display; SHOES ONLY (productIsDisplayShoe).
+          predicate: (p) => productIsDisplayShoe(p) && !isDeactivated(p),
         })))
       : []),
     [ready, hub1.cells, hub2.cells, rows, shops, productsById, HUB_PAIR]
@@ -363,7 +363,12 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   // NAME OR BARCODE (Junid, 8 Dec 2026): a code typed in full, or 3+ digits
   // of one, finds the shoe. The codes come off the product records already in
   // memory (the same match the app's product search uses) — no extra read.
-  const codeHit = useCallback((p) => codeMatchesQuery(p, q), [q]);
+  // SAME QUERY, SAME SHOES AS THE ASSISTANT'S SNEAKERS TAB (Junid, 20 Dec 2026): the typed search is the assistant's own
+  // (assistantTextSearch) run over the assistant's own pool for this wall; whatever it finds, the card finds. The card's
+  // own name/code match above stays first; the assistant's extra hits (a typo, a fuzzy name, a brand) follow.
+  const assistantCtx = useMemo(() => buildDisplayAssistant({ products, hubPair: HUB_PAIR, isDeactivated }), [products, HUB_PAIR]);
+  const assistantIds = useMemo(() => displayAssistantIds(assistantCtx, q), [assistantCtx, q]);
+  const codeHit = useCallback((p) => codeMatchesQuery(p, q) || !!(assistantIds && assistantIds.has(p.id)), [q, assistantIds]);
   // S129 follow-up: typing also reaches the active sneakers of this wall whose hub stock is ZERO (the last pair on the wall),
   // listed after the stocked ones; they register exactly the same way and move no stock.
   const zeroStock = useMemo(() => {
@@ -374,7 +379,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
       if (shops.some((sh) => key.slice(0, i) === sh)) onRecord.add(key.slice(i + 2));
     }
     return zeroStockSearchCandidates({ products, candidates, q, alsoMatch: codeHit, hubs: HUB_PAIR, skipIds: onRecord,
-      isFootwear: productIsFootwear, isDeactivated });
+      isFootwear: productIsDisplayShoe, isDeactivated });
   }, [ready, q, products, candidates, codeHit, HUB_PAIR, rows, shops]);
   const found = useMemo(
     () => {
@@ -389,7 +394,7 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
   const searched = useMemo(
     () => (ready
       ? mergeRegistered(shops.map((sh) => registeredDisplays({ rows, store: sh, productsById, q, alsoMatch: codeHit })
-          .filter((g) => !g.product || productIsFootwear(g.product))), shops)
+          .filter((g) => !g.product || productIsDisplayShoe(g.product))), shops)
       : []),
     [ready, rows, shops, productsById, q, codeHit]
   );
