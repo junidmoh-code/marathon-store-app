@@ -11241,7 +11241,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
       if (!bq.rest) return merge(pool);
       const inPool = new Set(pool.map(p => p.id));
       if (bq.rest.length < 2)
-        return merge(pool.filter(p => p.name.toLowerCase().includes(bq.rest)));
+        return merge(pool.filter(p => String(p.name || "").toLowerCase().includes(bq.rest)));
       return merge(fuse.search(bq.rest).map(r => r.item).filter(p => inPool.has(p.id)));
     }
     // 1-char queries: Fuse's minMatchCharLength would return nothing, so fall
@@ -11249,7 +11249,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
     if (q.length < 2) {
       const lc = q.toLowerCase();
       return merge(base.filter(p =>
-        p.name.toLowerCase().includes(lc) || (p.category || "").toLowerCase().includes(lc)));
+        String(p.name || "").toLowerCase().includes(lc) || (p.category || "").toLowerCase().includes(lc)));
     }
     return merge(fuse.search(q).map(r => r.item));
   }, [deferredSearch, base, browse, fuse, brandIndex]);
