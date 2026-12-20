@@ -384,7 +384,8 @@ function DisplayRegistrationWall({ products = [], orders = [], ordersScope = nul
     for (const r of requests) add(productsById.get(r.productId));
     return new Map(searchLikeAssistant([...pool.values()], q).map((p, i) => [p.id, i]));
   }, [ready, q, rows, shops, productsById, candidates, products, HUB_PAIR, requests]);
-  const byRank = (idOf) => (x, y) => rank.get(idOf(x)) - rank.get(idOf(y));
+  const rankOf = (id) => (rank.has(id) ? rank.get(id) : Infinity);
+  const byRank = (idOf) => (x, y) => (rankOf(idOf(x)) === rankOf(idOf(y)) ? 0 : rankOf(idOf(x)) - rankOf(idOf(y)));
   // Active sneakers with ZERO hub stock (the last pair on the wall) join the stocked ones; they register the same way and
   // move no stock.
   const zeroStock = useMemo(() => {
