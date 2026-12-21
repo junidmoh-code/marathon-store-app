@@ -211,16 +211,27 @@ export function liveKeysForTyped(typed) {
 }
 
 /**
- * Lay live-read records over a list. A record wins over the same id in the
- * list; a key the database says is empty (null) or cancelled is removed — the
- * live answer is the truth, the copy may be stale. `live` is Map id → order|null.
+ * Lay live-read records over a list. The copy WINS when it holds the same
+ * order (same id and createdAt): it is live and newer than a one-off read, so
+ * later status changes are never masked. A live record replaces a different
+ * order under the same key (yesterday's copy of a daily number), or fills a
+ * key the copy lacks. Empty / cancelled answers are ignored. `live` is
+ * Map id → order|null.
  */
 export function overlayLiveOrders(orders, live) {
   const list = Array.isArray(orders) ? orders : [];
   if (!live || !live.size) return list;
-  const out = list.filter((o) => !live.has(o?.id));
+  const out = [];
+  const keep = new Set();
+  for (const o of list) {
+    const l = live.get(o?.id);
+    if (l && typeof l === "object" && l.status !== "cancelled" && l.createdAt !== o.createdAt) continue; // replaced
+    out.push(o);
+    keep.add(o?.id);
+  }
   for (const [id, v] of live) {
-    if (v && typeof v === "object" && v.status !== "cancelled") out.push({ ...v, id: v.id ?? id });
+    if (!v || typeof v !== "object" || v.status === "cancelled" || keep.has(id)) continue;
+    out.push({ ...v, id: v.id ?? id });
   }
   return out;
 }

@@ -48,10 +48,18 @@ describe("live read for a typed number (S130)", () => {
     const list = trackableOrders(overlayLiveOrders([], live), NOW);
     expect(list.find((o) => o.id === "YSR")).toBeTruthy();
   });
-  it("a key the database says is empty or cancelled removes a stale copy", () => {
+  it("the live copy wins for the same order, so later status changes are not masked", () => {
+    const copy = [mk("357", "2026-12-21T09:24:41Z", { status: "collected" })];
+    const live = new Map([["357", mk("357", "2026-12-21T09:24:41Z", { status: "ready" })]]);
+    expect(overlayLiveOrders(copy, live)[0].status).toBe("collected");
+  });
+  it("an empty or cancelled answer is ignored", () => {
     const copy = [mk("357", "2026-12-21T09:24:41Z")];
-    expect(overlayLiveOrders(copy, new Map([["357", null]]))).toEqual([]);
-    expect(overlayLiveOrders(copy, new Map([["357", { status: "cancelled" }]]))).toEqual([]);
+    expect(overlayLiveOrders(copy, new Map([["357", null]]))).toEqual(copy);
+    expect(overlayLiveOrders([], new Map([["357", { status: "cancelled" }]]))).toEqual([]);
+  });
+  it("typed values that could be paths are refused; long input too", () => {
+    for (const bad of ["a/b", "a.b", "a#b", "a$b", "a[b", "a b", "x".repeat(41)]) expect(liveKeysForTyped(bad)).toEqual([]);
   });
   it("a refill line never answers", () => {
     const live = new Map([["R357-1", mk("R357-1", "2026-12-21T09:24:41Z", { customerName: "Shop Refill" })]]);

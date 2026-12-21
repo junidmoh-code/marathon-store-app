@@ -16784,6 +16784,9 @@ function CustomerView({ orders, shop = null, onExit }) {
   const [liveRead, setLiveRead] = useState(() => new Map());
   const [checking, setChecking] = useState(false);
   const searchSeq = useRef(0);
+  const liveReadRef = useRef(liveRead);
+  const ordersRef = useRef(orders);
+  ordersRef.current = orders;
   const heldOrders = useMemo(() => trackableOrders(overlayLiveOrders(orders, liveRead), revealClock).map(o => holdHub2Ready(o, revealClock)), [orders, liveRead, revealClock]);
   // Keep an open detail pane live: re-sync `found` from heldOrders as the reveal
   // clock ticks and as orders update — else a held order never flips to Ready at
@@ -16816,35 +16819,43 @@ function CustomerView({ orders, shop = null, onExit }) {
     const raw = (idOverride ?? orderId).toString();
     const clean = raw.trim().replace(/^#/, "");
     if (!clean) return;
+    const seq = ++searchSeq.current;     // a newer search or a tapped row retires any read in flight
+    setChecking(false);
     setOrderId(clean);
     setSearched(true);
     // Answer from the list at once, then ask the database for the one typed key
     // (S130): the saved copy may not hold today's order yet, or may still hold
     // yesterday's record under the same daily key.
     runLookup(clean, heldOrders);
-    const keys = liveKeysForTyped(clean);
+    const keys = liveKeysForTyped(clean).filter((k) => !/^R/.test(k));
     if (!keys.length) return;
-    const seq = ++searchSeq.current;
     setChecking(true);
     const timeout = new Promise((res) => setTimeout(() => res("timeout"), 6000));
-    Promise.all(keys.map((k) => Promise.race([
-      get(ref(database, `orders/${k}`)).then((snap) => [k, snap.val()]).catch(() => null),
-      timeout,
-    ]))).then((pairs) => {
+    let reads;
+    try {
+      reads = keys.map((k) => Promise.race([
+        get(ref(database, `orders/${k}`)).then((snap) => [k, snap.val()]).catch(() => null),
+        timeout,
+      ]));
+    } catch { setChecking(false); return; }
+    Promise.all(reads).then((pairs) => {
       if (seq !== searchSeq.current) return;
       const m = new Map();
-      for (const pr of pairs) if (Array.isArray(pr)) m.set(pr[0], pr[1]);
+      for (const pr of pairs) if (Array.isArray(pr) && pr[1] && typeof pr[1] === "object") m.set(pr[0], pr[1]);
       if (m.size) {
-        setLiveRead((prev) => new Map([...prev, ...m]));
-        const merged = trackableOrders(overlayLiveOrders(orders, new Map([...liveRead, ...m])), revealClock).map(o => holdHub2Ready(o, revealClock));
+        liveReadRef.current = new Map([...liveReadRef.current, ...m]);
+        if (liveReadRef.current.size > 20) liveReadRef.current = new Map([...liveReadRef.current].slice(-20));
+        setLiveRead(liveReadRef.current);
+        const now = serverNowMs();
+        const merged = trackableOrders(overlayLiveOrders(ordersRef.current, liveReadRef.current), now).map(o => holdHub2Ready(o, now));
         runLookup(clean, merged);
       }
-    }).finally(() => { if (seq === searchSeq.current) setChecking(false); });
+    }).catch(() => {}).finally(() => { if (seq === searchSeq.current) setChecking(false); });
   };
   // A row tapped in a list (picker, rail, recent orders) IS the order — never
   // re-resolved from its number, which another order may share.
-  const pickOrder = (o) => { setOrderId(o.id); setFound(o); setPicks(null); setSearched(true); };
-  const reset = () => { searchSeq.current += 1; setChecking(false); setFound(null); setSearched(false); setOrderId(""); setPicks(null); };
+  const pickOrder = (o) => { searchSeq.current += 1; setChecking(false); setOrderId(o.id); setFound(o); setPicks(null); setSearched(true); };
+  const reset = () => { liveReadRef.current = new Map(); setLiveRead(liveReadRef.current); searchSeq.current += 1; setChecking(false); setFound(null); setSearched(false); setOrderId(""); setPicks(null); };
 
   // An order from an EARLIER day is always shown with its date, so a recycled
   // number can never pass for today's order.
