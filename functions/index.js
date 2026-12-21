@@ -905,6 +905,24 @@ exports.intakeAutoSolveConfirm = onCall(
   },
 );
 
+// S131: staff cancel one location's step of the pop-up (X + "Are you sure?").
+exports.intakeAutoSolveCancel = onCall(
+  { region: "europe-west1", timeoutSeconds: 30, memory: "256MiB" },
+  async (request) => {
+    const { cancelIntakeStep, IntakeError } = require("./lib/intake-autosolve.cjs");
+    const provider = request.auth?.token?.firebase?.sign_in_provider;
+    if (!request.auth?.uid || provider === "anonymous") throw new HttpsError("unauthenticated", "Sign in first.");
+    try {
+      return await cancelIntakeStep({
+        db: admin.database(), uid: request.auth.uid, isSuper: isSuperAdminToken(request.auth.token), data: request.data, nowMs: Date.now(),
+      });
+    } catch (e) {
+      if (e instanceof IntakeError) throw new HttpsError(e.code, e.message);
+      throw e;
+    }
+  },
+);
+
 // Clothing with no certain pattern: staff tap Marathon or Trophy (twice).
 exports.intakeAutoSolveChoose = onCall(
   { region: "europe-west1", timeoutSeconds: 30, memory: "256MiB" },

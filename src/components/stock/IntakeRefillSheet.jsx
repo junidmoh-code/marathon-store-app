@@ -24,7 +24,7 @@
 //
 // READS: the newest 60 intake records by key (pids are "p" + server ms, so
 // key order is time order) — never the whole node — filtered to this device.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ref, onValue, query, orderByKey, limitToLast, update } from "firebase/database";
 import { httpsCallable } from "firebase/functions";
 import { database, functions, auth } from "../../firebase";
@@ -106,7 +106,7 @@ export function putBackNotices(recs, { deviceId, uid, nowMs }) {
       for (const [key, l] of Object.entries(st.lines || {})) {
         const planned = Number(l?.qty) || 0;
         const d = rec.done?.[st.loc]?.[key];
-        if (!d || d.claiming || planned <= 0) continue;
+        if (!d || d.claiming || d.cancelled || planned <= 0) continue;
         const moved = Number(d.qty) || 0;
         const at = Number(d.at) || 0;
         if (moved >= planned || at < PUT_BACK_SINCE || nowMs - at > PUT_BACK_WINDOW) continue;
@@ -118,6 +118,11 @@ export function putBackNotices(recs, { deviceId, uid, nowMs }) {
   }
   return out.sort((a, b) => a.at - b.at);
 }
+// S131: a location cancelled with the X leaves the screen at once (the server
+// write follows); `hidden` holds "pid/stepId" for cancels still on their way.
+export const visibleSteps = (rec, pid, hidden) => sheetSteps(rec).filter((st) => !hidden?.[`${pid}/${st.id}`]);
+/** Can this step still be cancelled? Only while no size of it has been taken. */
+export const canCancelStep = (st) => st.lines.every((l) => !l.done);
 /** Is this record this device's, and still waiting? */
 export function mineAndPending(rec, { deviceId, uid }) {
   if (!rec || rec.left) return false;
@@ -133,6 +138,9 @@ export default function IntakeRefillSheet() {
   const [stuck, setStuck] = useState(false);
   const [armed, setArmed] = useState(null);     // the shop tapped once, waiting for its confirm tap
   const [quiet, setQuiet] = useState(0);        // taps answered "already" while the size stays open
+  const [hidden, setHidden] = useState({});       // S131: cancels on their way to the server
+  const [askCancel, setAskCancel] = useState(null); // S131: the step whose X was tapped once
+  const cancelChain = useRef(Promise.resolve());
   const [acked, setAcked] = useState({});        // put-back notices OK'd on this screen (the record write may lag)
   const [uid, setUid] = useState(auth.currentUser?.uid || null);
   useEffect(() => auth.onAuthStateChanged((u) => setUid(u?.uid || null)), []);
@@ -164,8 +172,8 @@ export default function IntakeRefillSheet() {
   // closing on the server and never hides a newer one behind it.
   const pending = useMemo(() => Object.entries(allRecs)
     .filter(([, r]) => mineAndPending(r, { deviceId, uid }))
-    .filter(([, r]) => r.status === "ask" || noticeWaiting(r) || needsHubChoice(r) || sheetSteps(r).some((st) => !stepDone(st)))
-    .sort(newestFirst), [allRecs, deviceId, uid]);
+    .filter(([k, r]) => r.status === "ask" || noticeWaiting(r) || needsHubChoice(r) || visibleSteps(r, k, hidden).some((st) => !stepDone(st)))
+    .sort(newestFirst), [allRecs, deviceId, uid, hidden]);
   const putBack = putBackNotices(allRecs, { deviceId, uid, nowMs: serverNowMs() }).find((n) => !acked[`${n.pid}/${n.ack}`]) || null;
   const ackPutBack = async (n) => {
     setAcked((cur) => ({ ...cur, [`${n.pid}/${n.ack}`]: true }));
@@ -187,7 +195,7 @@ export default function IntakeRefillSheet() {
   }
   if (!pending.length) return null;
   const [pid, rec] = pending[0];
-  const steps = sheetSteps(rec);
+  const steps = visibleSteps(rec, pid, hidden);
   const askHub = rec.status !== "ask" && needsHubChoice(rec);
   const current = rec.status === "ask" || askHub ? null : steps.find((st) => !stepDone(st)) || null;
   if (rec.status !== "ask" && !askHub && !current) return null;   // the server closes the record a moment later
@@ -227,6 +235,7 @@ export default function IntakeRefillSheet() {
     if (busy) return;
     setBusy(line.key); setErr(null);
     try {
+      await cancelChain.current;   // an earlier cancel lands first (the server takes steps in order)
       const res = await httpsCallable(functions, "intakeAutoSolveConfirm", { timeout: 30000 })({ pid, step: current.id, key: line.key });
       // "Already" while the size still shows open twice running: someone else
       // holds it — offer the way out rather than a dead button.
@@ -237,6 +246,28 @@ export default function IntakeRefillSheet() {
       if (/permission-denied|failed-precondition|not-found/.test(code)) setStuck(true);
     }
     setBusy(null);
+  };
+  // S131: the X. First tap asks "Are you sure?"; the second (Yes) hides the
+  // location AT ONCE and sends the cancel in the background, retrying; if it
+  // never lands the location comes back with the reason — never a silent loss.
+  const doCancel = (st) => {
+    const hk = `${pid}/${st.id}`;
+    setAskCancel(null); setErr(null);
+    setHidden((cur) => ({ ...cur, [hk]: true }));
+    const send = async () => {
+      let lastErr = null;
+      for (let i = 0; i < 4; i++) {
+        try { await httpsCallable(functions, "intakeAutoSolveCancel", { timeout: 30000 })({ pid, step: st.id }); return; }
+        catch (e) {
+          lastErr = e;
+          if (/permission-denied|failed-precondition|not-found|invalid-argument|unauthenticated/.test(String(e?.code || ""))) break;
+          await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+        }
+      }
+      setHidden((cur) => { const n = { ...cur }; delete n[hk]; return n; });
+      setErr(`Couldn't cancel ${HUB_NAME[st.loc] || st.loc}: ${lastErr?.message || "no connection"} — it is back on screen.`);
+    };
+    cancelChain.current = cancelChain.current.then(send, send);
   };
   const leave = async () => {
     try { await update(ref(database, `${INTAKE_ROOT}/${pid}`), { left: { at: serverNowMs(), by: uid || null } }); } catch { /* stays up; retry */ }
@@ -329,6 +360,19 @@ export default function IntakeRefillSheet() {
           <div style={{ position: "absolute", left: 12, top: 12, background: "#111", color: "#fff", borderRadius: 999, padding: "6px 12px", fontSize: 13 }}>
             Step {stepNo} of {steps.length}
           </div>
+          {canCancelStep(current) ? (
+            <button data-cancel-x={current.loc} aria-label={`Cancel ${HUB_NAME[current.loc] || current.loc}`} onClick={() => setAskCancel(`${pid}/${current.id}`)}
+              style={{ position: "absolute", right: 10, top: 10, width: 40, height: 40, borderRadius: 999, border: "none", background: "rgba(17,17,17,.85)", color: "#fff", fontSize: 22, fontWeight: 900, lineHeight: "40px", padding: 0 }}>×</button>
+          ) : null}
+          {askCancel === `${pid}/${current.id}` && canCancelStep(current) ? (
+            <div data-cancel-confirm style={{ position: "absolute", inset: 0, background: "rgba(13,17,23,.96)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, padding: 12, zIndex: 2 }}>
+              <div style={{ color: "#fff", fontSize: 18, fontWeight: 900, textAlign: "center" }}>Are you sure you want to cancel {HUB_NAME[current.loc] || current.loc}?</div>
+              <div style={{ display: "flex", gap: 10, width: "100%" }}>
+                <button data-cancel-back onClick={() => setAskCancel(null)} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "2px solid rgba(255,255,255,.3)", background: "transparent", color: "#fff", fontSize: 16, fontWeight: 900 }}>Back</button>
+                <button data-cancel-yes onClick={() => doCancel(current)} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "none", background: "#ff6b6b", color: "#1a0505", fontSize: 16, fontWeight: 900 }}>Yes, cancel {HUB_NAME[current.loc] || current.loc}</button>
+              </div>
+            </div>
+          ) : null}
         </div>
         <div style={{ padding: "14px 18px 6px" }}>
           <div style={{ fontSize: 15, color: "rgba(255,255,255,.7)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{rec.name}</div>
@@ -347,12 +391,12 @@ export default function IntakeRefillSheet() {
                   <div style={{ fontSize: 30 }}>{l.size}</div>
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>{ok ? "MOVED" : "TAKE NOW"}</div>
+                  <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>{ok ? (l.done.cancelled ? "CANCELLED" : "MOVED") : "TAKE NOW"}</div>
                   <div style={{ fontSize: 30 }}>× {sent}</div>
                   {ok && l.done.none ? <div style={{ fontSize: 12, color: "#ffb020" }}>{l.done.none}</div> : null}
                   {/* S68 (CodeRabbit): the server moves what policy and Central allow at the tap.
                       Fewer than shown → say exactly how many go back to Central. */}
-                  {ok && sent < l.qty ? <div data-put-back={l.size} style={{ fontSize: 14, color: "#ff6b6b", fontWeight: 900 }}>Only {sent} moved — put {l.qty - sent} back at Central</div> : null}
+                  {ok && !l.done.cancelled && sent < l.qty ? <div data-put-back={l.size} style={{ fontSize: 14, color: "#ff6b6b", fontWeight: 900 }}>Only {sent} moved — put {l.qty - sent} back at Central</div> : null}
                 </div>
                 {ok ? (
                   <div style={{ fontSize: 22, color: "#3ddc84" }}>✓ Done</div>
