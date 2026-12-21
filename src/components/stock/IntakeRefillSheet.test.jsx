@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 vi.mock("../../firebase", () => ({ database: {}, functions: {}, auth: { currentUser: null, onAuthStateChanged: () => () => {} } }));
 vi.mock("../../device/deviceStamp", () => ({ deviceStamp: () => ({ deviceId: "d1" }) }));
-import { sheetSteps, mineAndPending, newestFirst, newestRestocks, putBackNotices, putBackKey, needsHubChoice } from "./IntakeRefillSheet";
+import { sheetSteps, mineAndPending, newestFirst, newestRestocks, putBackNotices, putBackKey, needsHubChoice, visibleSteps, canCancelStep } from "./IntakeRefillSheet";
 
 const rec = {
   kind: "sneaker", status: "pending", by: { uid: "u1", deviceId: "d1" },
@@ -108,5 +108,24 @@ describe("S70 division pop-up", () => {
   it("step 4 (Hub 3) is listed after the chosen hub", () => {
     const r = { ...base, status: "pending", steps: { s3: { loc: "hub2", lines: { 6: { size: "6", qty: 3 } } }, s4: { loc: "hub3", lines: { 6: { size: "6", qty: 2 } } } } };
     expect(sheetSteps(r).map((s) => s.loc)).toEqual(["hub2", "hub3"]);
+  });
+});
+
+describe("S131 the X on a location", () => {
+  const r = { kind: "clothing", status: "pending", by: { uid: "u1" }, round: 1, steps: { s1: { loc: "marathon-pe", lines: { S: { size: "S", qty: 2 } } }, s2: { loc: "concrete", lines: { S: { size: "S", qty: 2 } } } }, done: {} };
+  it("a cancelled location leaves the screen at once; the others stay", () => {
+    expect(visibleSteps(r, "p1", {}).map((s) => s.loc)).toEqual(["marathon-pe", "concrete"]);
+    expect(visibleSteps(r, "p1", { "p1/s1": true }).map((s) => s.loc)).toEqual(["concrete"]);
+    expect(visibleSteps(r, "p1", { "p1/s1": true, "p1/s2": true })).toEqual([]);
+  });
+  it("the X is offered only while no size of the step was taken", () => {
+    expect(canCancelStep(sheetSteps(r)[0])).toBe(true);
+    expect(canCancelStep(sheetSteps({ ...r, done: { "marathon-pe": { S: { qty: 2 } } } })[0])).toBe(false);
+  });
+  it("a cancelled size is never a 'put back at Central' notice", () => {
+    const c = { ...r, done: { "marathon-pe": { S: { qty: 0, cancelled: true, at: Date.parse("2026-12-21T10:00:00Z") } } } };
+    expect(putBackNotices({ p1: c }, { uid: "u1", nowMs: Date.parse("2026-12-21T10:01:00Z") })).toEqual([]);
+    const moved = { ...r, done: { "marathon-pe": { S: { qty: 1, at: Date.parse("2026-12-21T10:00:00Z") } } } };
+    expect(putBackNotices({ p1: moved }, { uid: "u1", nowMs: Date.parse("2026-12-21T10:01:00Z") })).toHaveLength(1);
   });
 });

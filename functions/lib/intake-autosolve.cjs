@@ -1469,6 +1469,41 @@ async function confirmIntakeSize({ db, uid, isSuper = false, data, nowMs }) {
   return { ok: true, qty, movementId, ...(none ? { none } : {}) };
 }
 
+/**
+ * S131 (Junid 21 Dec 2026): staff cancel ONE location's step of the pop-up
+ * (the X + "Are you sure?"). Nothing is raised or pulled for it: since S68 a
+ * size only moves on its own tap, so every size of the step not yet taken is
+ * simply answered "cancelled, 0" — the same shape as a size with nothing to
+ * send — and the stock stays at Central. A size already taken stays taken
+ * (never pretended otherwise). It is NOT a hub reject: no request, no reject
+ * row, nothing the 3-rejects rule counts. Who/when is kept at cancelled/{loc}.
+ * Idempotent: a repeat finds every size answered and changes nothing.
+ */
+async function cancelIntakeStep({ db, uid, isSuper = false, data, nowMs }) {
+  await assertMayConfirm(db, uid, isSuper);
+  const pid = typeof data?.pid === "string" ? data.pid : "";
+  const stepId = STEP_IDS.includes(data?.step) ? data.step : null;
+  if (!/^[-A-Za-z0-9_]{1,64}$/.test(pid) || !stepId) throw new IntakeError("invalid-argument", "Which product and location?");
+  const rec = await val(db, `${INTAKE}/${pid}`);
+  if (!rec || (rec.kind !== "sneaker" && rec.kind !== "clothing") || rec.status !== "pending") throw new IntakeError("failed-precondition", "This product is not waiting for a refill.");
+  const step = rec.steps?.[stepId];
+  if (!step || !step.loc) throw new IntakeError("failed-precondition", "That location is not on the refill.");
+  const loc = step.loc;
+  let cancelled = 0, kept = 0;
+  for (const key of Object.keys(step.lines || {})) {
+    // eslint-disable-next-line no-await-in-loop
+    const r = await db.ref(`${INTAKE}/${pid}/done/${loc}/${key}`).transaction((cur) => {
+      if (!cur) return { qty: 0, at: nowMs, by: uid, cancelled: true, none: "cancelled by staff" };
+      return undefined;   // a size being taken at this moment, or already taken, is left alone
+    });
+    if (r.committed) cancelled++; else kept++;
+  }
+  const user = await val(db, `users/${uid}`);
+  await db.ref(`${INTAKE}/${pid}/cancelled/${loc}`).update({ at: nowMs, by: uid, ...(user?.name || user?.displayName ? { byName: String(user.name || user.displayName).slice(0, 60) } : {}), sizes: cancelled, ...(kept ? { alreadyTaken: kept } : {}) });
+  try { await finishIntake({ db, pid, uid, nowMs }); } catch (e) { console.warn("intake close after cancel failed", pid, e?.message); }
+  return { ok: true, cancelled, kept };
+}
+
 // Mark any shop step now fully confirmed (or whose marker claim went stale),
 // then close the record if everything is in. Safe to run again and again.
 async function finishIntake({ db, pid, uid, nowMs }) {
@@ -1540,7 +1575,7 @@ function historyRow(pid, rec, nowMs) {
     // pattern; stock that was physically carried stays where it went.
     requestIds: ids, movementIds: moves, seedPaths,
     seat: !clothing && units[HUB3] > 0 ? { location: HUB3, pid, solveId: `in_${pid}` } : null,
-    msg: `${rec.reason}. ${moves.length ? "Moved on the spot" : "Sent"}: ${where}.`,
+    msg: `${rec.reason}. ${moves.length ? "Moved on the spot" : "Sent"}: ${where}.${Object.keys(rec.cancelled || {}).length ? ` Cancelled by staff: ${Object.keys(rec.cancelled).map(locName).join(", ")}.` : ""}`,
   };
 }
 
@@ -1753,6 +1788,6 @@ module.exports = {
   sneakerDecision, splitTwo, sneakerPolicies, freeAtCentral, planSneaker, intakeComplete, stepsComplete, raiseShopBatch, finishIntake, hubLegLines, hubOwnWants, planHubLeg, receivedAtCentral, capToBudget, budgetLeft, restockIntake, lessOnHand, runLessOnHand, moveNow, intakeMovementId, MOVE_REASON,
   clothingWantsForTest: (a) => clothingWants(a),
   oneSizeOfPerSizePolicy, ONE_SIZE_POLICY_LOCS, reraiseIntake, reraiseSweep, reraiseBlock, RERAISE, noPolicyNotice, openRequestsOf, FULL_NOTICE, NOTHING_FREE_NOTICE, everyPlaceFull, followUpSweep, FOLLOWUP,
-  decideIntake, confirmIntakeSize, IntakeError, writeHistory, closeIntake, loadSneakerPolicy, chooseClothingShop, chooseSneakerHub, planHubThenHub3, DIVISION_FLOW, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
+  decideIntake, confirmIntakeSize, cancelIntakeStep, IntakeError, writeHistory, closeIntake, loadSneakerPolicy, chooseClothingShop, chooseSneakerHub, planHubThenHub3, DIVISION_FLOW, clothingDecision, clothingPatternKey, planClothing, isClothingProduct, CLOTHING_SHOPS, SIDE_OF,
   buildSneakerPatterns, manualSneakerSolves, qualifies, refreshSneakerPatterns, buildClothingPatterns, refreshClothingPatterns,
 };

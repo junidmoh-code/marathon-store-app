@@ -1259,3 +1259,61 @@ test("RECEIVE: a genuine second receive 30 s after the first is counted (movemen
   await ia.restockIntake({ db, uid: "u1", data: { pid: "rd2", deviceId: "phone-123456" }, nowMs: NOW + 39e3 });   // the phone's retry
   assert.deepEqual(readAt(db.state.root, "settings/autosolve/intake/rd2").budget, { _: 60 });
 });
+
+// ─── S131 (Junid 21 Dec 2026): cancel one location's step with the X ─────────
+test("S131 cancel: a location's step is answered 0, no stock moves, no request, the next step carries on; not a reject", async () => {
+  const p = shoe();
+  const db = world({ products: { x1: p }, stock: { central: { x1: cells({ 6: 5, 7: 4 }) } } });
+  await ia.decideIntake({ db, pid: "x1", product: p, nowMs: NOW });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/x1");
+  const before = JSON.stringify(readAt(db.state.root, "stock"));
+  await assert.rejects(ia.cancelIntakeStep({ db, uid: "nobody", data: { pid: "x1", step: "s1" }, nowMs: NOW }), /access/);
+  await assert.rejects(ia.cancelIntakeStep({ db, uid: "u1", data: { pid: "x1", step: "zz" }, nowMs: NOW }), /Which product/);
+  const r = await ia.cancelIntakeStep({ db, uid: "u1", data: { pid: "x1", step: "s1" }, nowMs: NOW });
+  assert.equal(r.cancelled, Object.keys(rec.steps.s1.lines).length);
+  assert.equal(JSON.stringify(readAt(db.state.root, "stock")), before, "cancel moved stock");
+  assert.equal(readAt(db.state.root, "stock_movements") ?? null, null);
+  noRequests(db);
+  assert.equal(readAt(db.state.root, "refill_rejects") ?? null, null);   // never the reject path
+  const now = readAt(db.state.root, "settings/autosolve/intake/x1");
+  for (const k of Object.keys(rec.steps.s1.lines)) { const d = now.done.hub1[k]; assert.equal(d.qty, 0); assert.equal(d.cancelled, true); }
+  assert.equal(now.cancelled.hub1.by, "u1");
+  assert.equal(now.status, "pending");
+  // again: nothing changes
+  const again = await ia.cancelIntakeStep({ db, uid: "u1", data: { pid: "x1", step: "s1" }, nowMs: NOW + 5 });
+  assert.equal(again.cancelled, 0);
+  // the next step (Hub 3) is not blocked by the cancelled one and moves as before
+  const k2 = Object.keys(rec.steps.s2.lines)[0];
+  const c = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "x1", step: "s2", key: k2 }, nowMs: NOW });
+  assert.ok(c.qty >= 0);
+});
+
+test("S131 cancel: every location cancelled closes the record cleanly, everything stays at Central, history says who", async () => {
+  const p = shoe();
+  const db = world({ products: { x2: p }, stock: { central: { x2: cells({ 6: 5, 7: 4 }) } } });
+  await ia.decideIntake({ db, pid: "x2", product: p, nowMs: NOW });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/x2");
+  const before = JSON.stringify(readAt(db.state.root, "stock"));
+  for (const id of Object.keys(rec.steps)) await ia.cancelIntakeStep({ db, uid: "u1", data: { pid: "x2", step: id }, nowMs: NOW });
+  const fin = readAt(db.state.root, "settings/autosolve/intake/x2");
+  assert.equal(fin.status, "done");
+  assert.equal(JSON.stringify(readAt(db.state.root, "stock")), before);
+  const hist = readAt(db.state.root, `settings/missingProductsSolved/${fin.historyKey}`);
+  assert.match(hist.msg, /Cancelled by staff: Hub 1/);
+  noRequests(db);
+});
+
+test("S131 cancel: a size already taken stays taken and is not cancelled", async () => {
+  const p = shoe();
+  const db = world({ products: { x3: p }, stock: { central: { x3: cells({ 6: 5, 7: 4, 9: 4 }) } } });
+  await ia.decideIntake({ db, pid: "x3", product: p, nowMs: NOW });
+  const rec = readAt(db.state.root, "settings/autosolve/intake/x3");
+  const k = Object.keys(rec.steps.s1.lines)[0];
+  const t = await ia.confirmIntakeSize({ db, uid: "u1", data: { pid: "x3", step: "s1", key: k }, nowMs: NOW });
+  assert.ok(t.qty > 0);
+  const r = await ia.cancelIntakeStep({ db, uid: "u1", data: { pid: "x3", step: "s1" }, nowMs: NOW });
+  assert.equal(r.kept, 1);
+  const now = readAt(db.state.root, "settings/autosolve/intake/x3");
+  assert.equal(now.done.hub1[k].qty, t.qty); assert.ok(!now.done.hub1[k].cancelled);
+  assert.equal(readAt(db.state.root, `stock/hub1/x3/${k}`).qty, t.qty);
+});
