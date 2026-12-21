@@ -361,10 +361,10 @@ export default function IntakeRefillSheet() {
             Step {stepNo} of {steps.length}
           </div>
           {canCancelStep(current) ? (
-            <button data-cancel-x={current.loc} aria-label={`Cancel ${HUB_NAME[current.loc] || current.loc}`} onClick={() => setAskCancel(current.id)}
+            <button data-cancel-x={current.loc} aria-label={`Cancel ${HUB_NAME[current.loc] || current.loc}`} onClick={() => setAskCancel(`${pid}/${current.id}`)}
               style={{ position: "absolute", right: 10, top: 10, width: 40, height: 40, borderRadius: 999, border: "none", background: "rgba(17,17,17,.85)", color: "#fff", fontSize: 22, fontWeight: 900, lineHeight: "40px", padding: 0 }}>×</button>
           ) : null}
-          {askCancel === current.id ? (
+          {askCancel === `${pid}/${current.id}` && canCancelStep(current) ? (
             <div data-cancel-confirm style={{ position: "absolute", inset: 0, background: "rgba(13,17,23,.96)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, padding: 12, zIndex: 2 }}>
               <div style={{ color: "#fff", fontSize: 18, fontWeight: 900, textAlign: "center" }}>Are you sure you want to cancel {HUB_NAME[current.loc] || current.loc}?</div>
               <div style={{ display: "flex", gap: 10, width: "100%" }}>

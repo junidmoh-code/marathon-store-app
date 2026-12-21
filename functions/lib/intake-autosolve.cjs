@@ -1489,6 +1489,11 @@ async function cancelIntakeStep({ db, uid, isSuper = false, data, nowMs }) {
   const step = rec.steps?.[stepId];
   if (!step || !step.loc) throw new IntakeError("failed-precondition", "That location is not on the refill.");
   const loc = step.loc;
+  // Who/when first, only once (a retry never overwrites it), so a record that
+  // closes on the last cancel always carries it into History.
+  const user = await val(db, `users/${uid}`);
+  const who = { at: nowMs, by: uid, ...(user?.name || user?.displayName ? { byName: String(user.name || user.displayName).slice(0, 60) } : {}) };
+  await db.ref(`${INTAKE}/${pid}/cancelled/${loc}`).transaction((cur) => (cur ? undefined : who));
   let cancelled = 0, kept = 0;
   for (const key of Object.keys(step.lines || {})) {
     // eslint-disable-next-line no-await-in-loop
@@ -1498,8 +1503,6 @@ async function cancelIntakeStep({ db, uid, isSuper = false, data, nowMs }) {
     });
     if (r.committed) cancelled++; else kept++;
   }
-  const user = await val(db, `users/${uid}`);
-  await db.ref(`${INTAKE}/${pid}/cancelled/${loc}`).update({ at: nowMs, by: uid, ...(user?.name || user?.displayName ? { byName: String(user.name || user.displayName).slice(0, 60) } : {}), sizes: cancelled, ...(kept ? { alreadyTaken: kept } : {}) });
   try { await finishIntake({ db, pid, uid, nowMs }); } catch (e) { console.warn("intake close after cancel failed", pid, e?.message); }
   return { ok: true, cancelled, kept };
 }
@@ -1561,7 +1564,7 @@ function historyRow(pid, rec, nowMs) {
       units[loc] = (units[loc] || 0) + num(d?.qty);
     }
   }
-  const where = Object.entries(units).filter(([, n]) => n > 0).map(([l, n]) => `${n} to ${locName(l)}`).join(", ") || "nothing free at Central";
+  const where = Object.entries(units).filter(([, n]) => n > 0).map(([l, n]) => `${n} to ${locName(l)}`).join(", ") || (Object.keys(rec.cancelled || {}).length ? "nothing" : "nothing free at Central");
   const seedPaths = [];
   for (const [where2, keys] of Object.entries(rec.seeds || {})) for (const k of Object.keys(keys || {})) seedPaths.push(`stock/${where2}/${pid}/${k}`);
   const clothing = rec.kind === "clothing";
