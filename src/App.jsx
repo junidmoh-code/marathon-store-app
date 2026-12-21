@@ -233,7 +233,7 @@ import {
   insightsStoreOptions, insightsBucketKey, insightsStoreMatcher,
 } from "./utils/sectionRouting";
 import { tvOrderKeyRanges, keyInOrderRanges, tvSectionFromSearch, isSharedSequenceOrderKey } from "./utils/orderNumbering";
-import { lookupOrderByNumber, rankOrdersForNumber, parseTypedOrderNumber, saDayOf, orderWhenLabel, shortCustomerName, trackableOrders } from "./utils/orderNumberLookup";
+import { lookupOrderByNumber, rankOrdersForNumber, parseTypedOrderNumber, saDayOf, orderWhenLabel, shortCustomerName, trackableOrders, liveKeysForTyped, overlayLiveOrders } from "./utils/orderNumberLookup";
 import { siblingOrderShop, mergeSharedOrders, withSharedRange, boardShowsOrder, tvSectionForShop } from "./utils/sharedOrders";
 import { useStockCells, useStockCellsState, useDisplaySlots, useDisplaySlotsState, useDisplayRowsState, useLocations, useRefillRequests, useEngineConfig, usePathState } from "./components/stock/useStock";
 import { policyKeepFor } from "./components/stock/saleRowPolicyCap";
@@ -16780,7 +16780,14 @@ function CustomerView({ orders, shop = null, onExit }) {
   // holds today's store orders (South African day, server clock) and website
   // orders from any day — never a refill line (utils/orderNumberLookup.js
   // trackableOrders). Search, the rail and Recent Orders all read this list.
-  const heldOrders = useMemo(() => trackableOrders(orders, revealClock).map(o => holdHub2Ready(o, revealClock)), [orders, revealClock]);
+  // S130: records read live for a typed number are laid over the saved copy.
+  const [liveRead, setLiveRead] = useState(() => new Map());
+  const [checking, setChecking] = useState(false);
+  const searchSeq = useRef(0);
+  const liveReadRef = useRef(liveRead);
+  const ordersRef = useRef(orders);
+  ordersRef.current = orders;
+  const heldOrders = useMemo(() => trackableOrders(overlayLiveOrders(orders, liveRead), revealClock).map(o => holdHub2Ready(o, revealClock)), [orders, liveRead, revealClock]);
   // Keep an open detail pane live: re-sync `found` from heldOrders as the reveal
   // clock ticks and as orders update — else a held order never flips to Ready at
   // its reveal, and later live status changes (Ready→Collected/OOS) stay hidden
@@ -16797,12 +16804,7 @@ function CustomerView({ orders, shop = null, onExit }) {
   // this shop first, open before finished, today's first; several open → a
   // picker; an earlier day's order only when nothing else matched, and dated.
   // Anything else typed (a full key) must match an order's key exactly.
-  const doSearch = (idOverride) => {
-    const raw = (idOverride ?? orderId).toString();
-    const clean = raw.trim().replace(/^#/, "");
-    if (!clean) return;
-    setOrderId(clean);
-    setSearched(true);
+  const runLookup = (clean, heldOrders) => {
     if (parseTypedOrderNumber(clean)) {
       const res = lookupOrderByNumber(heldOrders, clean, { shop, nowMs: serverNowMs() });
       setFound(res.kind === "one" ? res.options[0].order : null);
@@ -16813,10 +16815,47 @@ function CustomerView({ orders, shop = null, onExit }) {
     setPicks(null);
     setFound(heldOrders.find(o => o.id === clean || o.id === clean.toUpperCase()) || null);
   };
+  const doSearch = (idOverride) => {
+    const raw = (idOverride ?? orderId).toString();
+    const clean = raw.trim().replace(/^#/, "");
+    if (!clean) return;
+    const seq = ++searchSeq.current;     // a newer search or a tapped row retires any read in flight
+    setChecking(false);
+    setOrderId(clean);
+    setSearched(true);
+    // Answer from the list at once, then ask the database for the one typed key
+    // (S130): the saved copy may not hold today's order yet, or may still hold
+    // yesterday's record under the same daily key.
+    runLookup(clean, heldOrders);
+    const keys = liveKeysForTyped(clean).filter((k) => !/^R/.test(k));
+    if (!keys.length) return;
+    setChecking(true);
+    const timeout = new Promise((res) => setTimeout(() => res("timeout"), 6000));
+    let reads;
+    try {
+      reads = keys.map((k) => Promise.race([
+        get(ref(database, `orders/${k}`)).then((snap) => [k, snap.val()]).catch(() => null),
+        timeout,
+      ]));
+    } catch { setChecking(false); return; }
+    Promise.all(reads).then((pairs) => {
+      if (seq !== searchSeq.current) return;
+      const m = new Map();
+      for (const pr of pairs) if (Array.isArray(pr) && pr[1] && typeof pr[1] === "object") m.set(pr[0], pr[1]);
+      if (m.size) {
+        liveReadRef.current = new Map([...liveReadRef.current, ...m]);
+        if (liveReadRef.current.size > 20) liveReadRef.current = new Map([...liveReadRef.current].slice(-20));
+        setLiveRead(liveReadRef.current);
+        const now = serverNowMs();
+        const merged = trackableOrders(overlayLiveOrders(ordersRef.current, liveReadRef.current), now).map(o => holdHub2Ready(o, now));
+        runLookup(clean, merged);
+      }
+    }).catch(() => {}).finally(() => { if (seq === searchSeq.current) setChecking(false); });
+  };
   // A row tapped in a list (picker, rail, recent orders) IS the order — never
   // re-resolved from its number, which another order may share.
-  const pickOrder = (o) => { setOrderId(o.id); setFound(o); setPicks(null); setSearched(true); };
-  const reset = () => { setFound(null); setSearched(false); setOrderId(""); setPicks(null); };
+  const pickOrder = (o) => { searchSeq.current += 1; setChecking(false); setOrderId(o.id); setFound(o); setPicks(null); setSearched(true); };
+  const reset = () => { liveReadRef.current = new Map(); setLiveRead(liveReadRef.current); searchSeq.current += 1; setChecking(false); setFound(null); setSearched(false); setOrderId(""); setPicks(null); };
 
   // An order from an EARLIER day is always shown with its date, so a recycled
   // number can never pass for today's order.
@@ -17086,7 +17125,11 @@ function CustomerView({ orders, shop = null, onExit }) {
 
       {!found && pickerList}
 
-      {searched && !found && !picks && (
+      {searched && !found && !picks && checking && (
+        <div role="status" style={{ marginTop: 16, color: "rgba(233,238,255,.6)", fontSize: 13.5 }}>Checking…</div>
+      )}
+
+      {searched && !found && !picks && !checking && (
         <div style={{ maxWidth: isWide ? 460 : "100%", marginTop: 16, color: "#F87171", background: "rgba(248,113,113,.1)", border: "1px solid rgba(248,113,113,.35)", borderRadius: 14, padding: "14px 16px", fontSize: 13.5, textAlign: "center" }}>
           No order <b>#{orderId}</b> found. Double-check the number on your slip.
         </div>

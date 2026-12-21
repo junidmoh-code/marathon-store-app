@@ -192,3 +192,46 @@ export function trackableOrders(orders, nowMs) {
     return saDayOf(createdMs(o)) === today;
   });
 }
+
+// ─── A LIVE READ FOR THE TYPED NUMBER (S130, 21 Dec 2026) ────────────────────
+// Order Tracking answered "No order #357 found" for a store order placed 24
+// minutes earlier: the list it searches is the device's saved copy (plus a gap
+// reader that only runs while the copy is >90 s behind), so any order the copy
+// has not caught up with, or a copy still holding YESTERDAY's record under the
+// same daily key, is invisible to a search. The fix is to ask the database for
+// the ONE key typed: a single-child read, no whole-node read, no new index.
+
+/** The /orders keys a typed value can mean: "357" → ["357"], "p7" → ["P007"], "FBQ" → ["FBQ"]. */
+export function liveKeysForTyped(typed) {
+  const clean = String(typed ?? "").trim().replace(/^#/, "");
+  if (!clean || /[./#$\[\]\s]/.test(clean) || clean.length > 40) return [];
+  const want = parseTypedOrderNumber(clean);
+  if (want) return [`${want.prefix || ""}${String(want.number).padStart(3, "0")}`];
+  return [...new Set([clean, clean.toUpperCase()])];
+}
+
+/**
+ * Lay live-read records over a list. The copy WINS when it holds the same
+ * order (same id and createdAt): it is live and newer than a one-off read, so
+ * later status changes are never masked. A live record replaces a different
+ * order under the same key (yesterday's copy of a daily number), or fills a
+ * key the copy lacks. Empty / cancelled answers are ignored. `live` is
+ * Map id → order|null.
+ */
+export function overlayLiveOrders(orders, live) {
+  const list = Array.isArray(orders) ? orders : [];
+  if (!live || !live.size) return list;
+  const out = [];
+  const keep = new Set();
+  for (const o of list) {
+    const l = live.get(o?.id);
+    if (l && typeof l === "object" && l.status !== "cancelled" && l.createdAt !== o.createdAt) continue; // replaced
+    out.push(o);
+    keep.add(o?.id);
+  }
+  for (const [id, v] of live) {
+    if (!v || typeof v !== "object" || v.status === "cancelled" || keep.has(id)) continue;
+    out.push({ ...v, id: v.id ?? id });
+  }
+  return out;
+}
