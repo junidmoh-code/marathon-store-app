@@ -7,22 +7,19 @@
 // It covers the whole screen and has no Close, as today: it leaves by itself once the last size is
 // confirmed. The kit's Cover always has a Close, so this one is made from the kit's classes.
 //
-// Two states are special, because the lifter cannot move their handler out of the drawing:
+// Two states are drawn specially:
 //   - the put-back notice ("Size 8: only 1 moved"): the lifted piece stops early and returns today's
 //     drawing (IntakeRefillSheet.jsx lines 182-195). Its words and its OK handler (ackPutBack, the very
 //     function) are read from that returned drawing and shown with the kit's parts; nothing is copied.
-//   - the "nothing to move" notice: its OK (ackNotice, IntakeRefillSheet.jsx lines 293-295) is declared
-//     inside the drawing, after the furthest point the lifter can move (leaveButton, line 291). The
-//     notice is drawn here; OK opens today's app, where the same pop-up shows it and writes noticeAck.
-//     Asked of the lead in the hand-in.
+//   - the "nothing to move" notice: drawn here; its OK is makeAckNotice (lifted by S145L-LIFT from
+//     IntakeRefillSheet.jsx, the same noticeAck write as today).
 import React, { Children, isValidElement, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { canCancelStep } from "../../components/stock/IntakeRefillSheet.jsx";
-import { HUB_NAME, HUBS, SHOPS, needsBatch, noticeWaiting, sizesDone, useIntakeEngine } from "../../components/stock/IntakeRefillSheet.engine.jsx";
+import { HUB_NAME, HUBS, SHOPS, needsBatch, noticeWaiting, sizesDone, useIntakeEngine, makeAckNotice } from "../../components/stock/IntakeRefillSheet.engine.jsx";
 import { divisionNeverKeeps } from "../../components/stock/concreteDivision";
 import { Alert, Button, Group, Icon, IconButton, Photo, Row, Warn } from "../kit";
 import { useOverlay } from "../overlays";
-import { openOldApp } from "../registry";
 import { mayWrite } from "./P09-intake-tested";
 
 /** A write job behind the one write switch: the handler does nothing while its key is off. */
@@ -108,13 +105,13 @@ export function IntakeSheet() {
   const E = useIntakeEngine();
   if (E == null) return null;   // nothing waiting on this device
   if (E.engineReady !== true) return <PutBack drawing={E} />;   // the put-back notice (see the top)
-  const { busy, err, stuck, armed, askCancel, setAskCancel, pid, rec, steps, askHub, current, choose, chooseHub, confirm, doCancel, leave } = E;
+  const { busy, err, stuck, armed, askCancel, setAskCancel, pid, rec, steps, askHub, current, choose, chooseHub, confirm, doCancel, leave, uid } = E;
   const errLine = err ? <Warn text={err} /> : null;   // today's own words, as the server or the tap gave them
   const leaveButton = stuck ? <><Button kind="red" disabled={!mayWrite("leave")} onClick={gate("leave", leave)}>Can't Finish, Leave It for the Owner</Button><Off k="leave" /></> : null;
 
   if (noticeWaiting(rec)) {
     return (
-      <Fixed title="Nothing to Move" footer={<Button onClick={() => openOldApp("")}>OK in the Current App</Button>}>
+      <Fixed title="Nothing to Move" footer={<><Button data-notice-ok="" disabled={!mayWrite("notice-ok")} onClick={gate("notice-ok", makeAckNotice({ pid, uid }))}>OK</Button><Off k="notice-ok" /></>}>
         <Head rec={rec} title={rec.notice} text="Nothing to move now. The stock stays at Central." />
       </Fixed>
     );

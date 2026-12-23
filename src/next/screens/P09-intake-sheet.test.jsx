@@ -111,6 +111,10 @@ describe("the new intake pop-up calls and writes what today's does", () => {
       await S.done();
     }
   });
+  it("the nothing-to-move notice's OK writes the same noticeAck", async () => {
+    const a = await same({ ...REC.notice, steps: REC.take.steps }, [/^OK$/], [["data-notice-ok"]]);
+    expect(a).toEqual([{ path: `settings/autosolve/intake/${PID}`, keys: ["noticeAck"] }]);
+  });
   it("draws nothing when nothing waits", async () => {
     F.data = {};
     const S = await draw(<IntakeSheet />);
