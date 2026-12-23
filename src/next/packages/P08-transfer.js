@@ -14,6 +14,8 @@ export function stockWho(app) {
 /** The one write switch (src/next/writes.js). One key per write job of this package:
  *    setqty-save, adjust-apply, transfer-confirm, transfer-retry, print-barcodes (opening the print sheet reserves codes).
  *  A key goes into PASSED only with a named passed same-writes test and review. */
+// transfer-confirm and transfer-retry both run doTransfer, whose copied movement carries manual: true (P08-transfer-engine.jsx:437,
+// word for word Transfer.jsx). manualFlagAllowlist.test.js flags it and the allowlist is Junid's: neither key goes in here until he says yes.
 const PASSED = {};
 export const mayWrite = writeSwitch(PASSED);
 export const WRITE_JOBS = ["setqty-save", "adjust-apply", "transfer-confirm", "transfer-retry", "print-barcodes"];

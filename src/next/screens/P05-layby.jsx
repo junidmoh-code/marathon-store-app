@@ -11,8 +11,10 @@ import { useHub } from "../engine";
 import { writeSwitch } from "../writes";
 import { Button, Cover, Warn, Group, Icon, Page, Row, Segmented, Sheet, SkeletonRows, State, Stepper, ToastView } from "../kit";
 import { useNav, useScreen } from "../nav";
+import { CurrentAppRow } from "../parts";
 import { useConcrete, useLayby, usePulls } from "../hosts/P05-layby.jsx";
 import { HubLists } from "./hub";
+import { useHubGate } from "./hubgate";
 import { ProductPic, useGrow } from "./shared";
 
 // A button that writes stays off, with "Not tested yet" beside it, until its same-writes test AND its review have passed
@@ -20,14 +22,14 @@ import { ProductPic, useGrow } from "./shared";
 const PASSED = {};   // job: true only with a named passed same-writes test and review
 const mayWrite = writeSwitch(PASSED);
 const NOT_YET = "Not tested yet. This button is switched off here until it is tested; use the current app for now.";
-const hasTab = (H, k) => !!H?.tabDefs?.some(([key]) => key === k);
+const LAYBY_AT = "Layby parcels are kept at the hubs that store them.";
 const items = (n) => (typeof n === "number" ? `${n} item${n === 1 ? "" : "s"}` : "—");
 
 // ── Layby ──────────────────────────────────────────────────────────────────────
 export function Layby() {
-  const H = useHub(), E = useLayby();
-  if (!H || (hasTab(H, "layby") && !E)) return <Page title="Layby"><SkeletonRows n={5} photo={0} /></Page>;
-  if (!hasTab(H, "layby")) return <Page title="Layby"><State icon="parcel" title="No Layby at This Hub" text="Layby parcels are kept at the hubs that store them." /></Page>;
+  const H = useHub(), E = useLayby(), gate = useHubGate("layby", "Layby", LAYBY_AT, { photo: 0 });
+  if (gate) return gate;
+  if (!E) return <Page title="Layby"><SkeletonRows n={5} photo={0} /></Page>;
   return <LaybyList H={H} E={E} />;
 }
 function LaybyList({ H, E }) {
@@ -39,7 +41,9 @@ function LaybyList({ H, E }) {
     <>
       <Page title="Layby" stick={62} under={seg}>
         <HubLists here="layby" />
-        {E.sub === "receiving" ? <>
+        <CurrentAppRow screen="orders.layby" may={["receive", "scan"].map(mayWrite)} />
+        {/* Each segment is drawn anew (key), so nothing of one is moved into the other. */}
+        <div key={E.sub}>{E.sub === "receiving" ? <>
           <Group footer={off ? <Warn text={NOT_YET} /> : "Scan the code on the parcel label, or type its invoice number."}>
             <Row icon="scan" title="Scan Layby" sub={noScan ? "Not tested yet" : null} button chevron disabled={noScan} onClick={scan} data-act="scan" />
           </Group>
@@ -56,7 +60,7 @@ function LaybyList({ H, E }) {
           : <>
             <p className="nx-t-fn nx-red" style={{ margin: "4px var(--m-side) 6px" }}>Dispatched but never scanned in past the deadline. Find {E.exceptions.length > 1 ? "these" : "this"} today.</p>
             <div data-testid="layby-exceptions">{E.exceptions.map((l) => <Exception key={l.key} l={l} H={H} />)}</div>
-          </>}
+          </>}</div>
       </Page>
       {scr.active && <ToastView t={E.flash ? { bad: !E.flash.ok, text: E.flash.text } : null} onClose={() => E.setFlash(null)} />}
     </>
@@ -92,19 +96,19 @@ function Exception({ l, H }) {
 
 // ── Scan a Parcel: the old camera reader, over the whole screen ───────────────
 export function LaybyScan() {
-  const H = useHub(), E = useLayby(), nav = useNav(), scr = useScreen();
+  const E = useLayby(), nav = useNav(), scr = useScreen(), gate = useHubGate("layby", "Scan a Parcel", LAYBY_AT, { photo: 0, large: false });
   // Opened from the search too: the camera is only there where the Receive buttons would be on.
-  const may = hasTab(H, "layby") && mayWrite("scan");
+  const may = !gate && mayWrite("scan");
   const done = useRef(null);
   done.current = (raw) => { if (!mayWrite("scan")) return; E?.onScan(raw); if (scr.top) nav.pop(); };
   // The reader restarts when onScan changes, so it is given one that never does.
   const onScan = useCallback((raw) => done.current(raw), []);
   const close = () => { E?.setScanning(false); if (scr.top) nav.pop(); };
+  if (gate) return gate;
   return (
     <>
-      <Page title="Scan a Parcel" large={false}>{!H ? <SkeletonRows n={2} photo={0} /> : !hasTab(H, "layby") ? <State icon="parcel" title="No Layby at This Hub" text="Layby parcels are kept at the hubs that store them." />
-          : !mayWrite("scan") ? <State icon="warning" title="Not Tested Yet" text={NOT_YET} /> : <State icon="scan" title="Scan a Parcel" text="Point the camera at the QR code on the parcel label." />}</Page>
-      <Cover open={may && !!E && scr.top} onClose={close} title="Scan a Parcel">{may && E && <div data-testid="layby-scanner" style={{ position: "relative", minHeight: "100%" }}><QrScanner onScan={onScan} onClose={close} /></div>}</Cover>
+      <Page title="Scan a Parcel" large={false}>{!mayWrite("scan") ? <><State icon="warning" title="Not Tested Yet" text={NOT_YET} /><CurrentAppRow screen="orders.layby" may={[mayWrite("scan")]} /></> : <State icon="scan" title="Scan a Parcel" text="Point the camera at the QR code on the parcel label." />}</Page>
+      <Cover open={may && !!E && scr.top} onClose={close} title="Scan a Parcel">{may && E && <div data-testid="layby-scanner" style={{ position: "relative", minHeight: "100%" }}>{/* the old reader's Close, given a 44px reach */}<style>{"[data-testid=layby-scanner] button{min-width:44px;min-height:44px}"}</style><QrScanner onScan={onScan} onClose={close} /></div>}</Cover>
     </>
   );
 }
@@ -118,20 +122,21 @@ export function Concrete() {
   const H = useHub(), E = useConcrete();
   return <PullList H={H} E={E} tab="concrete" title="Concrete Requests" intro="Older designer shoes that have not sold here. Send them to Hub 3 for Pine, keep what is not listed." only="Concrete requests are answered at Hub 1 and Hub 2." testId="pine-designer" sendKey="pineSend" />;
 }
-function PullList({ H, E, tab, title, intro, only, testId, sendKey }) {
-  const ok = hasTab(H, tab);
+function PullList({ H, E, tab, title, intro, only: where, testId, sendKey }) {
+  const gate = useHubGate(tab, title, where, { photo: 56 });
   const [n, end] = useGrow(E?.cards?.length || 0, E?.sub);
-  if (!H || (ok && !E)) return <Page title={title}><SkeletonRows n={5} photo={56} /></Page>;
-  if (!ok) return <Page title={title}><State icon="send" title="Not at This Hub" text={only} /></Page>;
+  if (gate) return gate;
+  if (!E) return <Page title={title}><SkeletonRows n={5} photo={56} /></Page>;
   const segs = E.subTabs ? <Segmented label="Asked by" value={E.sub} onChange={E.setTapped} options={E.subTabs.map((d) => [d, DEST_LABEL[d], E.counts[d]])} /> : null;
   return (
     <>
       <Page title={title} stick={segs ? 62 : 0} under={segs} data-testid={testId}>
         <HubLists here={tab} />
+        {tab === "marathon" ? <CurrentAppRow screen="orders.pulls" may={[mayWrite(sendKey)]} /> : <CurrentAppRow screen="orders.concrete" may={[mayWrite(sendKey)]} />}
         <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 10px" }}>{intro}</p>
         <Group>{E.notes.map((x, i) => <Row key={`${i}${x.text}`} title={<span className={x.tone === "err" ? "nx-red" : "nx-green"} style={{ whiteSpace: "normal" }}>{x.text}</span>} right={<Icon name="close" size={14} className="nx-l3" />} aria-label={`Dismiss: ${x.text}`} onClick={() => E.setNotes((all) => all.filter((_, j) => j !== i))} />)}</Group>
         {!E.settled ? <SkeletonRows n={5} photo={56} /> : E.error ? <State icon="warning" title="This List Did Not Load" text="Check the connection. It comes back by itself." />
-          : !E.cards.length ? <State icon="check" title="Nothing Asked" text={E.sub ? `Nothing asked of ${E.fromLabel} for ${DEST_LABEL[E.sub]} right now.` : `Nothing asked of ${E.fromLabel} right now.`} />
+          : !E.cards.length ? <State icon="check" title="Nothing Asked" text={<span className="nx-num">{E.sub ? `Nothing asked of ${E.fromLabel} for ${DEST_LABEL[E.sub]} right now.` : `Nothing asked of ${E.fromLabel} right now.`}</span>} />
           : <div data-testid={`${testId}-list`}>{E.cards.slice(0, n).map((c) => (
             <div key={c.key} className="nx-item" style={{ "--nx-ph": "56px", minHeight: 72 }} data-card={c.key}>
               <button type="button" className="nx-item__tap" aria-label={`${E.nameOf(c.productId)} to ${DEST_LABEL[c.dest]}`} data-act="open-card" onClick={() => E.open(c)} />
@@ -168,7 +173,7 @@ function SendSheet({ H, E, sendKey }) {
               <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <Stepper label={`size ${l.size || "one size"}`} minusOff={v <= 0} plusOff={v >= top}
                   onMinus={() => E.setChoice((x) => stepChoice(x, l, -1))} onPlus={() => E.setChoice((x) => stepChoice(x, l, +1, has))} />
-                <b className={`nx-num ${rejected ? "nx-red nx-t-sub" : "nx-green nx-t-h"}`} style={{ width: 64, textAlign: "center" }} aria-live="polite">{rejected ? "Reject" : v}</b>
+                <b className={`nx-num nx-t-h ${rejected ? "nx-red" : "nx-green"}`} style={{ width: 64, height: 22, lineHeight: "22px", textAlign: "center", flex: "none" }} aria-live="polite">{rejected ? "Reject" : v}</b>
                 <span style={{ flex: 1 }} />
                 <button type="button" className={`nx-cap ${rejected ? "nx-cap--grey" : "nx-cap--tint"}`} style={{ minWidth: 80 }} data-act={rejected ? "undo" : "reject-size"}
                   onClick={() => E.setChoice((x) => ({ ...x, [l.requestId]: rejected ? Math.max(0, Math.min(l.qty, has)) : 0 }))}>{rejected ? "Undo" : "Reject"}</button>

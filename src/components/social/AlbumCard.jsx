@@ -25,67 +25,17 @@ import { FONT, GRAY, GREEN, RED, AMBER, BLUE_L, GLASS, tabOn, tabOff, bGray } fr
 import RowBoundary from "./RowBoundary";
 import { loadAlbum } from "./socialStore";
 import { albumList, isFit, resolveFit, formatRand, albumEmptyState } from "./socialAlbum";
+/*@engine*/
+import {
+  FILTERS, useAlbumEngine,
+} from "./AlbumCard.engine.jsx";
+/*@engine end*/
+/*@lifted core1: FILTERS (AlbumCard.engine.jsx)*/
 
-const FILTERS = [
-  { key: "all", label: "Everything" },
-  { key: "fits", label: "Full fits" },
-  { key: "reels", label: "Reels" },
-];
-
-export default function AlbumCard({ products = [], onNotice }) {
-  const [raw, setRaw] = useState(null);
-  const [busy, setBusy] = useState(true);
-  // Held locally as well as pushed to the parent: the notice banner lives
-  // inside Queue, so a notice raised from this tab has nowhere to appear.
-  const [error, setError] = useState(null);
-  const [filter, setFilter] = useState("all");
-  const [openId, setOpenId] = useState(null);
-
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const res = await loadAlbum();
-      if (!alive) return;
-      if (!res.ok) {
-        // `kind`, not `tone` — that is the shape every other notice in this
-        // screen uses, and the banner colours off notice.kind === "err".
-        const text = res.message || "Could not read the album. If the /social_library rule has not been added in the Firebase console yet, that is why.";
-        setError(text);
-        onNotice?.({ kind: "err", text });
-      }
-      setRaw(res.raw || {});
-      setBusy(false);
-    })();
-    return () => { alive = false; };
-  }, [onNotice]);
-
-  // One lookup for the whole grid rather than a scan per tile.
-  const lookup = useMemo(() => {
-    const byId = new Map();
-    for (const p of products) {
-      if (p && p.id) byId.set(p.id, { name: p.name, price: Number(p.retailPrice), available: true });
-    }
-    return (pid) => byId.get(pid) || null;
-  }, [products]);
-
-  const all = useMemo(() => albumList(raw), [raw]);
-  const shown = useMemo(() => {
-    if (filter === "fits") return all.filter(isFit);
-    if (filter === "reels") return all.filter((e) => e.format === "reel" || e.videoPath);
-    return all;
-  }, [all, filter]);
-
-  const open = useMemo(() => all.find((e) => e.id === openId) || null, [all, openId]);
-  const fit = useMemo(() => (open ? resolveFit(open, lookup) : null), [open, lookup]);
-
-  const copy = async (text, what) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      onNotice?.({ kind: "ok", text: `${what} copied.` });
-    } catch {
-      onNotice?.({ kind: "err", text: "Could not copy — long-press the image instead." });
-    }
-  };
+export default function AlbumCard({ products = [], onNotice }) {/*@lifted useAlbumEngine (AlbumCard.engine.jsx)*/
+  const {
+    busy, error, filter, setFilter, openId, setOpenId, all, shown, open, fit, copy,
+  } = useAlbumEngine({ products, onNotice });/*@back*/
 
   return (
     <RowBoundary>

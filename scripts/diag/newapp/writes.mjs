@@ -35,6 +35,7 @@
 //   p.type(css, text)              tap a box and type
 //   p.sees(text)                   stop unless this text is on the screen
 //   p.wait(ms), p.text(css), and everything a puppeteer page has
+// A job with printer: true (phone sizes) gets a made-up Bluetooth label printer: every label it is sent is compared.
 //
 // WHAT IS MADE EQUAL BEFORE COMPARING, and why. Nothing else is.
 //   - Times (ISO, milliseconds, base 36): the two runs tap at slightly different moments. A time from the start of the
@@ -71,18 +72,25 @@ export function normaliser() {
     .replace(/\d{4}-\d\d-\d\dT\d\d[:_-]\d\d[:_-]\d\d(?:[._-]\d+)?Z/g, (m) => { const t = Date.parse(m.replace(/T(\d\d)[:_-](\d\d)[:_-](\d\d)(?:[._-](\d+))?Z/, (_, h, i, x, f) => `T${h}:${i}:${x}.${(f || "0").slice(0, 3)}Z`)); return isTime(t) ? when(t) : m; })
     .replace(/(?<![0-9A-Za-z])r(20\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d{3})(?!\d)/g, (m, y, mo, d, h, i, x, f) => { const t = Date.parse(`${y}-${mo}-${d}T${h}:${i}:${x}.${f}Z`); return isTime(t) ? `r${when(t)}#${id(m)}` : m; })
     .replace(/(?<![0-9A-Za-z_-])([-0-9A-Z_a-z]{8})qa(\d{10})(?!\d)/g, (m, k, n) => { const t = [...k].reduce((a, c) => a * 64 + PUSH.indexOf(c), 0); return isTime(t) ? `<seed ${when(t)} ${n}>` : m; })
+    .replace(/(?<=(?:start|end)At\()[-0-9A-Z_a-z]{8}(?=\))/g, (m) => { const t = [...m].reduce((a, c) => a * 64 + PUSH.indexOf(c), 0); return isTime(t) ? `key of ${when(t)}` : m; })   // a time written as the start of a push key
     .replace(/(?<!\d)\d{13}(?!\d)/g, (m) => (isTime(+m) ? when(+m) : m))
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, id)
     .replace(/(?<![0-9a-z])m[0-9a-z]{7}(?![0-9a-z])/g, (m) => { const t = parseInt(m, 36); return t >= T0 && t < T0 + STEP * 12 ? when(t) : m; })
     .replace(/(<now(?:\+\d+m)?>_)([0-9a-f]{8})(?![0-9a-z])/g, (_, t, d) => t + id(d))
     .replace(/http:\/\/127\.0\.0\.1:\d+/g, "<host>").replace(/\/assets\/[\w.-]+/g, "/assets/<file>").replace(/blob:[^\s"')]+/g, "blob:<x>");
+  // A kept scroll place ({ scrollY, anchor: { pid, top }, heights }): pixels differ in two layouts and are not compared. Which row it holds on to, that it holds one
+  // at all, and whether any heights are kept are compared, each field on its own line, so a job can agree to one field by name and to nothing else.
+  const place = (s) => {
+    if (!s.startsWith("{") || !s.includes('"scrollY":')) return null; let o; try { o = JSON.parse(s); } catch { return null; }
+    if ("scrollY" in o) o.scrollY = "<px>"; if (o.anchor && "top" in o.anchor) o.anchor.top = "<px>"; if (o.heights && typeof o.heights === "object") o.heights = Object.keys(o.heights).length ? "<some>" : "<none>"; return o;
+  };
   const norm = (v, key = "") => {
     if (Array.isArray(v)) return v.map((x) => norm(x));
     if (v && typeof v === "object") {   // two keys that differ only in their time must both stay: the second becomes "key (2)"
       const seen = new Map(); return Object.fromEntries(Object.keys(v).sort().map((k) => { const n = str(k), c = (seen.get(n) || 0) + 1; seen.set(n, c); return [c > 1 ? `${n} (${c})` : n, norm(v[k], k)]; }));
     }
     if (typeof v === "number") return /(Ms|duration|elapsed|latency)$/i.test(key) && v >= 0 && v < 120000 ? "<dur>" : isTime(v) ? when(v) : v;
-    return typeof v === "string" ? str(v) : v;
+    if (typeof v !== "string") return v; const o = place(v); return o ? norm(o) : str(v);
   };
   return norm;
 }
@@ -133,6 +141,15 @@ function checkMyself() {
   const ev = (ms, n = 1) => [w("rows/1", Object.fromEntries(Array.from({ length: n }, (_, i) => [`sent_2026-12-23T08-00-0${i + 2}-${ms}Z`, { size: "8" }])))];
   if (!same(ev(624), ev(692))) bad.push("a time written with dashes was not made equal");
   if (same(ev(624, 2), ev(624, 1))) bad.push("missed one of two events of the same minute");
+  const spot = (scrollY, anchor, heights = { a: 90 }) => [w("kept", JSON.stringify({ tab: "review", scrollY, anchor, heights }))];
+  if (!same(spot(0, { pid: "a", top: 203 }), spot(125, { pid: "a", top: 60 }, { a: 72, b: 72 }))) bad.push("pixels of a kept scroll place were not made equal");
+  if (same(spot(0, { pid: "a", top: 1 }), spot(0, { pid: "b", top: 1 }))) bad.push("missed another row in a kept scroll place");
+  if (same(spot(0, { pid: "a", top: 1 }), spot(0, null)) || same(spot(0, null), spot(0, null, {}))) bad.push("missed a kept scroll place without its row or heights");
+  const cursor = (ms) => [w(`insights_log orderByKey() startAt(${key(ms, 0).slice(0, 8)})`, 1)];
+  if (!same(cursor(100), cursor(900))) bad.push("a push key used as a time was not made equal");
+  if (same(cursor(100), cursor(100 - 864e5))) bad.push("missed a read that starts a day earlier");
+  const print = (h, n = 1) => Array.from({ length: n }, () => ({ k: "print", op: "label", bytes: 9727, picture: `fingerprint ${[...String(h)].join(".")}` }));
+  if (!same(print(3735928559), print(3735928559)) || same(print(3735928559), print(3735928558)) || same(print(1), print(1, 2))) bad.push("missed another label or another number of copies");
   const two = (last) => [w("rows/r20261223080003100", 1), w("rows/r20261223080003200", 2), { k: "write", op: "remove", path: `rows/${last}` }], A1 = "r20261223080003100", A2 = "r20261223080003200";
   if (!same(two(A1), two(A1)) || same(two(A1), two(A2))) bad.push("missed the wrong one of two record keys made in the same minute");
   if (bad.length) { console.error(`writes: the comparison itself is broken: ${bad.join("; ")}`); process.exit(2); }
@@ -147,13 +164,26 @@ export async function openPage(browser, base, at, job) {
   p.on("pageerror", (e) => p.errors.push(String(e.message || e).slice(0, 300))); p.on("dialog", (d) => d.accept().catch(() => {}));
   await p.setRequestInterception(true); p.on("request", (r) => (r.url().startsWith(base) || /^(data|blob):/.test(r.url()) ? r.continue() : r.abort()).catch(() => {}));
   await p.evaluateOnNewDocument(boot, T0, job.role || null, job.store || {});
-  // No printer can be chosen here: both apps are told the person closed the list, and that they asked is compared.
-  await p.evaluateOnNewDocument(() => {
-    for (const [k, ask] of [["bluetooth", "requestDevice"], ["usb", "requestDevice"], ["serial", "requestPort"]]) {
+  // No real printer can be reached here: both apps are told the person closed the list, and that they asked is compared. A job with printer: true
+  // gets a made-up Phomemo label printer instead (components/stock/printers/phomemo.js: service ff00, characteristic ff02). It prints nothing; each
+  // label is one line in the comparison, its size and a fingerprint of its bytes, so another product, size, code or number of copies is a difference.
+  await p.evaluateOnNewDocument((printer) => {
+    const uuid = (x) => `0000${x}-0000-1000-8000-00805f9b34fb`; let label = null;
+    const take = async (v) => {
+      const b = new Uint8Array(v.buffer || v, v.byteOffset || 0, v.byteLength); if (!label) { label = { k: "print", op: "label", bytes: 0, picture: "" }; label.h = 2166136261; Object.defineProperty(label, "h", { enumerable: false }); label.end = []; Object.defineProperty(label, "end", { enumerable: false }); (window.__log = window.__log || []).push(label); }
+      for (const x of b) { label.h = Math.imul(label.h ^ x, 16777619) >>> 0; label.end = [...label.end.slice(-3), x]; }
+      label.bytes += b.length; label.picture = `fingerprint ${[...String(label.h)].join(".")}`; if (label.end.join() === "31,240,5,0") label = null;   // 1F F0 05 00 ends a label
+    };
+    const phomemo = () => { const char = { uuid: uuid("ff02"), properties: { write: true, writeWithoutResponse: true, notify: false }, writeValue: take, writeValueWithResponse: take, writeValueWithoutResponse: take };
+      const server = { connected: true, getPrimaryServices: async () => [{ uuid: uuid("ff00"), getCharacteristics: async () => [char] }], disconnect() { server.connected = false; } }; server.connect = async () => { server.connected = true; return server; };
+      return { id: "qa-phomemo", name: "Made-up M110", gatt: server, addEventListener() {}, removeEventListener() {} }; };
+    if (printer) { const api = { requestDevice: async (o) => { (window.__log = window.__log || []).push({ k: "printer", op: "bluetooth" }); if (o?.acceptAllDevices) return phomemo(); throw new DOMException("User cancelled", "NotFoundError"); }, getDevices: async () => [], getAvailability: async () => true, addEventListener() {}, removeEventListener() {} };
+      try { Object.defineProperty(navigator, "bluetooth", { value: api, configurable: true }); } catch { /* not in this browser */ } }
+    for (const [k, ask] of [["bluetooth", "requestDevice"], ["usb", "requestDevice"], ["serial", "requestPort"]].slice(printer ? 1 : 0)) {
       const api = { [ask]: async () => { (window.__log = window.__log || []).push({ k: "printer", op: k }); throw new DOMException("User cancelled", "NotFoundError"); }, getDevices: async () => [], getPorts: async () => [], getAvailability: async () => true, addEventListener() {}, removeEventListener() {} };
       try { Object.defineProperty(navigator, k, { value: api, configurable: true }); } catch { /* not in this browser */ }
     }
-  });
+  }, job.printer === true);
   await p.goto(`${base}${at}?as=${job.as || "super"}${job.hash || ""}`, { waitUntil: "load", timeout: 30000 });
 
   p.wait = sleep;
@@ -198,7 +228,18 @@ export async function openPage(browser, base, at, job) {
     if (!at) throw new Error(`quick ${sel}: not found`);
     await p.mouse.click(...at);
   };
-  p.type = async (sel, text) => { await p.tap(sel); await p.keyboard.type(text, { delay: 15 }); await p.settle(); };
+  // A tap puts the cursor where the finger lands, and the two apps draw a field at different widths: typing always goes on at the end.
+  const toEnd = () => p.evaluate(() => { const e = document.activeElement; if (!e || !/^(INPUT|TEXTAREA)$/.test(e.tagName) || !e.value || /^(date|time|datetime-local|month|week|file|checkbox|radio|range|color)$/.test(e.type)) return false; e.select(); return true; });
+  p.type = async (sel, text) => { await p.tap(sel); if (await toEnd()) await p.keyboard.press("ArrowRight"); await p.keyboard.type(text, { delay: 15 }); await p.settle(); };
+  /** Empties the nth box that fits with the keys, types the new value and makes sure the box holds it. Three clicks do not select a number box's text. */
+  p.refill = async (sel, text, n = 0) => {
+    const h = (await p.$$(sel))[n]; if (!h) throw new Error(`refill ${sel}: not found`);
+    const long = await h.evaluate((e) => { e.scrollIntoView({ block: "center" }); e.focus(); return e.value.length; }); await sleep(200);
+    for (let i = 0; i < long + 2; i++) { await p.keyboard.press("Backspace"); await p.keyboard.press("Delete"); }
+    await p.keyboard.type(text, { delay: 15 }); await p.settle(); const has = await h.evaluate((e) => e.value); if (has !== text) throw new Error(`refill ${sel}: the box holds "${has}", not "${text}"`);
+  };
+  // Is the new app already on this screen (a saved role opens one by itself)? Going there again would open it twice, and every call it makes would count twice.
+  p.at = async (title) => { for (let i = 0; i < 12; i++) { if (await p.evaluate((t) => [...document.querySelectorAll(".nx-tabpane[data-on] .nx-screen[data-pos=top] h1")].some((h) => h.textContent.trim() === t), title)) return true; await sleep(250); } return false; };
   p.text = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent).join("\n"), sel);
   p.sees = async (text) => { for (let i = 0; i < 12; i++) { if (await p.evaluate((t) => document.body.innerText.replace(/\s+/g, " ").toLowerCase().includes(t.toLowerCase()), text)) return; await sleep(250); } throw new Error(`"${text}" is not on the screen`); };
   await p.settle(700, 15000);
@@ -256,16 +297,19 @@ async function main() {
     const allow = new Set(job.allowReads || []), extraOnes = [...b.reads].filter(([k]) => !a.reads.has(k) && !allow.has(k)), more = extraOnes.filter(([k]) => !home.has(k)), byHome = extraOnes.filter(([k]) => home.has(k)), often = [...b.reads].filter(([k, n]) => a.reads.has(k) && n > a.reads.get(k));
     const agreed = job.expected, beyond = agreed ? [...diff.filter((d) => !agreed.differences?.test(d)), ...more.filter(([k]) => !(agreed.reads || []).includes(k)).map(([k]) => `EXTRA READ ${k}`)] : [];
     if (agreed && !a.stopped && !b.stopped) {
-      const gone = !diff.length && !more.length, good = !gone && !beyond.length; if (!good) bad++;
+      const nothing = !a.writes.length && !b.writes.length && !job.quiet;   // an agreed difference does not excuse a job that does nothing
+      const gone = !diff.length && !more.length, good = !gone && !beyond.length && !nothing; if (!good) bad++;
       console.log(`${good ? "EXPECTED " : "DIFFERENT"} ${job.id}  (${a.writes.length} writes old, ${b.writes.length} new, ${more.length} extra reads)`);
-      console.log(`    agreed difference: ${agreed.why}`); if (gone) console.log("    the agreed difference is no longer there: take `expected` away"); for (const x of beyond) console.log(`    BEYOND WHAT WAS AGREED ${x}`);
+      console.log(`    agreed difference: ${agreed.why}`); if (gone) console.log("    the agreed difference is no longer there: take `expected` away"); if (nothing) console.log("    NOTHING WRITTEN by either app: this proves nothing"); for (const x of beyond) console.log(`    BEYOND WHAT WAS AGREED ${x}`);
       continue;
     }
     for (const [k] of more) extra.set(k, [...(extra.get(k) || []), job.id]);
     if (byHome.length) say.push(`note: ${byHome.length} reads that today's home screen makes for this same person (a job started past the home there): ${byHome.map(([k]) => k).join(", ").slice(0, 400)}`);
     const empty = !a.writes.length && !b.writes.length && !job.quiet;
     let ok;
-    if (job.expect === "different") { ok = !a.stopped && !b.stopped && diff.length > 0; say.push(ok ? `caught, as it must be: ${diff.slice(0, 3).join(" | ").replace(/\s+/g, " ").slice(0, 300)}` : "SELF-CHECK FAILED: a planted difference was not caught"); }
+    if (job.expect === "different") { // A screen that only reads has no write to differ in: its planted job names the one read that must show (plantedRead). Any other extra read does not count.
+      const seen = diff.length ? diff : job.quiet && job.plantedRead ? more.filter(([k]) => k === job.plantedRead).map(([k]) => `EXTRA READ ${k}`) : [];
+      ok = !a.stopped && !b.stopped && seen.length > 0; say.push(ok ? `caught, as it must be: ${seen.slice(0, 3).join(" | ").replace(/\s+/g, " ").slice(0, 300)}` : "SELF-CHECK FAILED: a planted difference was not caught"); }
     else { ok = !a.stopped && !b.stopped && !diff.length && !more.length && !empty; say.push(...(a.stopped || b.stopped ? [] : diff)); if (empty) say.push("NOTHING WRITTEN by either app: this proves nothing"); }
     if (!ok || job.expect !== "different") { for (const [k, n] of more) say.push(`EXTRA READ ${k}${n > 1 ? ` (${n} times)` : ""}`); for (const [k, n] of often) say.push(`note: read more often, ${a.reads.get(k)} → ${n}: ${k}`); }
     for (const [who, r] of [["old", a], ["new", b]]) if (r.errors.length) say.push(`note: page errors in the ${who} app: ${r.errors.slice(0, 3).join(" / ")}`);

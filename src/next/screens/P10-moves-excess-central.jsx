@@ -5,6 +5,7 @@
 // time, a stepper per size starting at the full excess, one Transfer that names where the stock goes, Undo.
 import React, { useEffect } from "react";
 import { Group, Page, Row, Segmented, SkeletonRows, State, Stepper, showToast } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { useExcessCentral } from "../hosts/P10-moves.jsx";
 import { writeSwitch } from "../writes";
 
@@ -49,6 +50,7 @@ export function ExcessCentralScreen() {
   const hubs = E.hubs.length > 1 ? <Segmented label="Hub" value={E.hub} onChange={(h) => { E.setHub(h); E.setOpenKey(null); }} options={E.hubs.map((h) => [h, E.hubLabel(h)])} /> : null;
   return (
     <Page title="Excess to Central" under={hubs} stick={hubs ? 1 : 0}>
+      {E.cards.length > 0 && <CurrentAppRow screen="stock.health" may={[mayWrite("excess-central-send"), mayWrite("excess-central-undo")]} />}
       <Group footer="Send fewer than the excess if you like, never more: the shop's Keep number is protected.">
         <Row title={`${E.hubLabel(E.hub)} → ${E.DEST_LABEL}`} sub={`${E.cards.length} product${E.cards.length === 1 ? "" : "s"} · ${E.unitTotal} unit${E.unitTotal === 1 ? "" : "s"}`} />
       </Group>
