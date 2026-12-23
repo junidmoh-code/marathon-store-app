@@ -13,7 +13,6 @@ export default {
   },
   hosts: [
     { for: /^you\.cards(\.terminals)?$/, Host: screen(() => import("../hosts/P29-cards.jsx"), "CardsHost") },
-    { for: /^you\.cards\.terminals$/, Host: screen(() => import("../hosts/P29-cards.jsx"), "TerminalsHost") },
     { for: /^you\.cost$/, Host: screen(() => import("../hosts/P29-cards.jsx"), "CostHost") },
   ],
 };

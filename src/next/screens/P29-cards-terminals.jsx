@@ -17,7 +17,7 @@ import {
 } from "../../components/cardrecon/TerminalSettings.engine.jsx";
 import { captureMode, isPhotoPrimary, isPortalRecordTerminal, isRetiredTerminal, terminalBank } from "../../components/cardrecon/terminalRegistry";
 import { tillNow } from "../../components/cardrecon/slipScope";
-import { useCards, useTerminals } from "../hosts/P29-cards.jsx";
+import { NotTested, useCards, useTerminals, writesOn } from "../hosts/P29-cards.jsx";
 import { Alert, Button, Group, Page, Row, Segmented, Sheet, SkeletonRows, State, Warn } from "../kit";
 import { DateField, Field, PickerRow } from "../parts";
 
@@ -30,7 +30,7 @@ function TerminalForm({ mode, base, prefill, stores, groups, today, busy, onSubm
   const storeOptions = groups.flatMap((g) => g.stores.map((s) => ({ value: s.storeId, label: s.label, sub: g.name })));
   const tillOptions = F.tills.map((t) => ({ value: t.tillId, label: t.name }));
   return (
-    <form id="ts-form" onSubmit={F.submit} data-testid={`ts-form-${mode}`}>
+    <form id="ts-form" onSubmit={(e) => { if (!writesOn()) { e.preventDefault(); return; } F.submit(e); }} data-testid={`ts-form-${mode}`}>
       <Group>
         {mode !== "edit" ? (
           <Field label={mode === "replace" ? "New TID" : "TID"} value={F.tid} autoCapitalize="characters" autoComplete="off" spellCheck={false}
@@ -68,7 +68,8 @@ function TerminalForm({ mode, base, prefill, stores, groups, today, busy, onSubm
         <div style={SEG}><Segmented label="Capture" options={["email", "photo", "typed", "both"].map((m) => [m, CAPTURE_LABEL[m]])} value={F.capture} onChange={F.setCapture} /></div>
       </Group>
       <div style={{ ...PAD, marginBottom: 24 }}>
-        <Button type="submit" busy={busy} disabled={!F.ready} data-act="ts-submit">{mode === "add" ? "Add Terminal" : mode === "edit" ? "Save" : "Replace TID"}</Button>
+        <Button type="submit" busy={busy} disabled={!writesOn() || !F.ready} data-act="ts-submit">{mode === "add" ? "Add Terminal" : mode === "edit" ? "Save" : "Replace TID"}</Button>
+        {!writesOn() && <NotTested />}
         {busy && <span className="nx-sr" role="status">Saving…</span>}
       </div>
     </form>
@@ -79,7 +80,7 @@ function TerminalForm({ mode, base, prefill, stores, groups, today, busy, onSubm
 function MoveForm({ base, stores, busy, onSubmit }) {
   const M = useMoveFormEngine({ base, stores, busy, onSubmit, onCancel: () => {} });
   // Today's submit, word for word (it sits in the old drawing).
-  const submit = (e) => { e.preventDefault(); if (M.ready && !busy) onSubmit({ tid: base.tid, storeId: M.storeId, tillId: M.tillId, label: M.label.trim(), effectiveFrom: M.atMs }); };
+  const submit = (e) => { e.preventDefault(); if (!writesOn()) return; if (M.ready && !busy) onSubmit({ tid: base.tid, storeId: M.storeId, tillId: M.tillId, label: M.label.trim(), effectiveFrom: M.atMs }); };
   return (
     <form id="ts-move" onSubmit={submit} data-testid="ts-form-move">
       <Group footer="The machine itself went to another till. Its batches stay filed where they are; card recon puts each transaction on the till it was on at that moment.">
@@ -92,7 +93,8 @@ function MoveForm({ base, stores, busy, onSubmit }) {
           onChange={(v) => { M.setLabel(v); M.setLabelTyped(true); }} />
       </Group>
       <div style={{ ...PAD, marginBottom: 24 }}>
-        <Button type="submit" busy={busy} disabled={!M.ready} data-act="ts-submit">Save the Move</Button>
+        <Button type="submit" busy={busy} disabled={!writesOn() || !M.ready} data-act="ts-submit">Save the Move</Button>
+        {!writesOn() && <NotTested />}
         {busy && <span className="nx-sr" role="status">Saving…</span>}
       </div>
     </form>
@@ -175,7 +177,7 @@ export function CardTerminals() {
               <Row red title="Retire" disabled={busy} data-act="ts-retire" onClick={() => setConfirmRetire(r.tid)} />
             </>}
             {!form && retired && !r.replacedBy && (
-              <Row button title="Reinstate" disabled={busy} data-act="ts-reinstate"
+              <Row button title="Reinstate" disabled={busy || !writesOn()} sub={writesOn() ? null : <NotTested />} data-act="ts-reinstate"
                 onClick={() => call({ action: "reinstate", terminal: { tid: r.tid } }, `${r.tid} reinstated.`)} />
             )}
           </Group>
@@ -184,10 +186,10 @@ export function CardTerminals() {
 
       {/* Retire asks first, as today: Keep It, or Yes. */}
       <Alert open={!!retiring && !form} title={retiring ? `Retire ${retiring.label || retiring.tid}?` : ""}
-        message={msg && !msg.ok ? msg.text : undefined}
+        message={msg && !msg.ok ? msg.text : writesOn() ? undefined : "Not tested yet"}
         buttons={[
           { text: "Keep It", disabled: busy, onClick: () => setConfirmRetire(null) },
-          { text: busy ? "Retiring…" : `Yes, Retire ${retiring ? retiring.tid : ""}`, red: true, bold: true, disabled: busy,
+          { text: busy ? "Retiring…" : `Yes, Retire ${retiring ? retiring.tid : ""}`, red: true, bold: true, disabled: busy || !writesOn(),
             onClick: () => call({ action: "retire", terminal: { tid: retiring.tid } }, `${retiring.tid} retired. Its history stays.`) },
         ]} />
 

@@ -18,7 +18,11 @@ vi.mock("firebase/functions", () => ({ httpsCallable: () => async () => { throw 
 vi.mock("../../components/shopify/imageDecode", () => ({ decodeImageFile: async () => ({}), isAcceptedImageFile: () => true, describePickedFile: () => "" }));
 vi.mock("../../utils/useMySections", () => ({ useMySections: () => ({ sections: [2], registry: {} }) }));
 vi.mock("../../utils/useNetwork", () => ({ useNetwork: () => ({ registry: {} }) }));
-vi.mock("../hosts/P29-cards.jsx", () => ({ useCards: () => host.cards, useTerminals: () => host.terms, useCost: () => host.cost }));
+vi.mock("../hosts/P29-cards.jsx", async () => {
+  const R = await import("react");
+  return { useCards: () => host.cards, useTerminals: () => host.terms, useCost: () => host.cost, writesOn: () => host.on !== false,
+    NotTested: () => R.createElement("span", { "data-testid": "not-tested" }, "Not tested yet") };
+});
 vi.mock("../nav", () => ({ useNav: () => ({ push: nav.push }), useScreen: () => ({ top: true }) }));
 vi.mock("../kit", async () => {
   const R = await import("react");
@@ -55,7 +59,30 @@ const render = (el) => { let t; act(() => { t = TestRenderer.create(el); }); mou
 const byAct = (t, a) => t.root.findAll((n) => n.props?.["data-act"] === a && typeof n.type === "string");
 const byLabel = (t, l) => t.root.find((n) => n.props?.["data-label"] === l && typeof n.type === "string");
 const files = (t) => t.root.findAll((n) => n.type === "input" && n.props.type === "file");
-afterEach(() => { act(() => { while (mounted.length) mounted.pop().unmount(); }); });
+afterEach(() => { host.on = true; act(() => { while (mounted.length) mounted.pop().unmount(); }); });
+
+describe("buttons that write, while not tested yet", () => {
+  it("are drawn, switched off, with Not tested yet beside them; nothing is sent", () => {
+    host.on = false;
+    host.cards = cards({ isOwner: true, chooserFor: CAM.tid });
+    let t = render(<CardMachines />);
+    expect(files(t).every((i) => i.props.disabled === true)).toBe(true);
+    expect(t.root.findAll((n) => n.props?.["data-testid"] === "not-tested").length).toBeGreaterThan(0);
+    host.cards = cards({ isOwner: true, typed: { tid: TYPED.tid, photo: null, text: "5" } });
+    t = render(<CardMachines />);
+    expect(byAct(t, "typed-submit")[0].props.disabled).toBe(true);
+    host.cards = cards({ isOwner: true }); host.terms = terms({ form: { mode: "move", tid: ROW.tid }, base: ROW });
+    t = render(<CardTerminals />);
+    expect(byAct(t, "ts-submit")[0].props.disabled).toBe(true);
+    submitForm(t);
+    expect(host.terms.call).not.toHaveBeenCalled();
+    expect(byAct(t, "ts-reinstate")).toHaveLength(0);
+    host.terms = terms({ confirmRetire: ROW.tid });
+    t = render(<CardTerminals />);
+    expect(t.root.find((n) => n.props?.["data-alert"] === `Yes, Retire ${ROW.tid}`).props.disabled).toBe(true);
+    expect(byAct(t, "ts-reinstate")[0].props.disabled).toBe(true);
+  });
+});
 
 // ── Card Machines ────────────────────────────────────────────────────────────
 const CAM = { tid: "90000001", storeId: "pe", tillId: "t1", label: "Shop A Till 1" };
@@ -266,7 +293,7 @@ describe("Card Terminals", () => {
       "`${t.tid} is on ${storeName(stores, t.storeId)} ${tillName(stores, t.storeId, t.tillId)} from ${sastWhen(t.effectiveFrom)} SAST.`)}",
       'call({ action: "reinstate", terminal: { tid: r.tid } }, `${r.tid} reinstated.`)',
       'setForm({ mode: "add", prefill: { tid: assignTid, bank: "standard-bank", mid: u?.merchantNo || "" } });',
-      "const u = open.find((x) => x.tid === assignTid);",
+      "open.find((x) => x.tid === assignTid);",
       '.toUpperCase().replace(/[^A-Z0-9]/g, "")',
       '.replace(/[^\\d ]/g, "")',
     ]) {
@@ -302,8 +329,8 @@ describe("Cost Watch", () => {
     const r = render(<CostWatch />);
     const s = all(r);
     expect(s).toMatch(/\$4\.00/);
-    expect(s).toMatch(/50% of the day measured · 2h missing/);
-    expect(s).toMatch(/Up \$1\.00 on yesterday/);
+    expect(s).toMatch(/50%\s+of the day measured\s+· 2h missing/);
+    expect(s).toMatch(/Up\s+\$1\.00\s+on yesterday/);
     expect(s).toMatch(/not like for like/);
     expect(s).toMatch(/Unattributed — no known device or cause/);
     expect(s).toMatch(/No full day has been measured yet/);
