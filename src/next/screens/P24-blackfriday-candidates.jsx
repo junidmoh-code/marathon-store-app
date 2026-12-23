@@ -63,7 +63,7 @@ export function BfCandidates() {
         )}
         {view && view.more && <Group><Row title={`Show more (${(view.total || 0) - rows.length} more)`} button onClick={C.more} /></Group>}
         {view && view.meta && view.meta.builtAt && <p className="nx-t-fn nx-l2" style={{ textAlign: "center" }}>List built {when(view.meta.builtAt, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>}
-        <Group><Row title={`Removed (${counts.removed || 0})`} chevron onClick={C.openRemoved} /></Group>
+        <Group><Row title={`Removed (${counts.removed || 0})`} chevron onClick={C.openRemoved} data-testid="cand-removed" /></Group>
       </Page>
       <input ref={C.fileRef} aria-label="Replace photo file" type="file" accept="image/*" hidden onChange={(e) => C.uploadPicked(e.target.files && e.target.files[0])} />
       <Confirm C={C} />

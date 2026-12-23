@@ -396,7 +396,7 @@ function SelectBar({ E }) {
           ? <Act act="bulk" disabled={busy} onClick={E.bulkRemove} data-testid="bulk-remove">Remove</Act>
           : <>
             {tab === "posted"
-              ? <Act act="bulk" kind="fill" disabled={busy} onClick={E.bulkRepost} data-testid="bulk-repost">Repost</Act>
+              ? <Act act="repost" kind="fill" disabled={busy} onClick={E.bulkRepost} data-testid="bulk-repost">Repost</Act>
               : <Act act="bulk" kind="fill" disabled={busy} onClick={E.bulkApprove} data-testid="bulk-approve">{E.selLabel ? "Approve all" : "Approve"}</Act>}
             <Act act="generate" kind="tint" disabled={busy || !E.picked.some((r) => !E.gens[r.pid] && !r.generating)} onClick={E.bulkGenerate} data-testid="bulk-generate">Generate</Act>
             <Act act="bulk" red disabled={busy} onClick={E.bulkReject} data-testid="bulk-reject">Reject</Act>
