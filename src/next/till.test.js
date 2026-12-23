@@ -23,4 +23,8 @@ describe("the new app and the till", () => {
     const shop = read("./screens/shop.jsx");
     expect(shop).toContain('{mayPair() && <BtHandoffStatus />}'); expect(shop.match(/<BtHandoffStatus/g)).toHaveLength(1);
   });
+  it("a tablet paired in today's app is still told that an order did not arrive: one note, never two", () => {
+    const app = read("./App.jsx");
+    expect(app.match(/<BtHandoffStatus/g)).toHaveLength(1); expect(app).toMatch(/\{!mayPair\(\) && [^{}]*<BtHandoffStatus \/>\}/);
+  });
 });

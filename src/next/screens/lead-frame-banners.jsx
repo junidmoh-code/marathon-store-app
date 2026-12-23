@@ -109,13 +109,14 @@ function SwitchQuestion({ from, to }) {
 // ── Orders not yet on the till (btHandoff/BtHandoffStatus.jsx) ──
 // Today's note also starts sending what was left in the queue as it opens. That is a send, so it is behind the switch;
 // while it is off the note still says what is waiting (listening to the state sends nothing).
-// NOT USED YET: shop.jsx keeps today's note until btSend has passed on a paired tablet, which must never lose the resend.
+// App.jsx shows it while btTill (till.js) is off: a tablet paired in today's app still hands its new orders to the till
+// from in here, so it must be told when one did not arrive. Once btTill is on, shop.jsx draws today's own note instead.
 export function BtHandoffStatus() {
   const [s, setS] = useState(null); const front = useScreen().active, may = mayWrite("btSend");
   useEffect(() => { const h = btHandoff(); const off = h.subscribe(setS); if (mayWrite("btSend")) h.flush().catch(() => {}); return off; }, []);
   if (!s?.enabled || !s.failing || !front) return null;
   const n = `${s.pending} order${s.pending === 1 ? "" : "s"} not yet on ${s.till}`, tap = s.needsGesture && !s.needsRepair;
   const text = s.needsRepair ? `${s.till} refuses this tablet's pairing code. Scan the pairing QR on the till again.`
-    : s.needsGesture ? `${n}. Tap Connect and pick the till.` : `${n}, still trying (${s.lastError || "no answer"}). Online sales are not affected.`;
+    : s.needsGesture ? (may ? `${n}. Tap Connect and pick the till.` : `${n}.`) : `${n}, still trying (${s.lastError || "no answer"}). Online sales are not affected.`;
   return <Float><div className="nx-fnote" role="status" data-testid="bt-note"><Icon name="warning" size={20} className="nx-yellow" /><span>{text}{!may && <small className="nx-yellow" style={{ display: "block" }}>Not tested yet. Use the current app to send them.</small>}</span>{tap && <button type="button" className="nx-cap" data-act="bt-connect" aria-label={`Connect to ${s.till}`} disabled={!may} onClick={() => { if (!mayWrite("btSend")) return; btHandoff().prepareFromGesture(); }}>Connect</button>}</div></Float>;
 }

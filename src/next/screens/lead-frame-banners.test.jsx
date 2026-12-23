@@ -127,7 +127,7 @@ describe("orders not yet on the till (C256, A069)", () => {
   });
   it("on live data, until tested: says what waits, sends nothing by opening or by a tap", () => {
     h.st.bt = s({ needsGesture: true }); draw(<off.StoreNotes />); const t = draw(<off.BtHandoffStatus />);
-    expect(words(t)).toContain("2 orders not yet on Till 1"); expect(words(t)).toContain("Not tested yet"); const b = act1(t, "bt-connect"); expect(b.props.disabled).toBe(true);
+    expect(words(t)).toContain("2 orders not yet on Till 1"); expect(words(t)).toContain("Not tested yet"); expect(words(t)).not.toContain("Tap Connect"); const b = act1(t, "bt-connect"); expect(b.props.disabled).toBe(true);
     tap(b); expect([h.st.flush, h.st.connect]).toEqual([0, 0]);
   });
 });
