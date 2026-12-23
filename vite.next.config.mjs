@@ -13,4 +13,8 @@ const twoDoors = { name: "two-doors", enforce: "post", generateBundle(_, bundle)
 // The before/after pictures (made-up data, no sign-in): /before-after/index.html, on the preview only.
 const PICS = "docs/newapp/before-after";
 const pictures = { name: "before-after", generateBundle() { if (fs.existsSync(PICS)) for (const f of fs.readdirSync(PICS, { recursive: true })) if (/\.(html|webp)$/.test(f)) this.emitFile({ type: "asset", fileName: `before-after/${f}`, source: fs.readFileSync(`${PICS}/${f}`) }); } };
-export default mergeConfig(base, { plugins: [twoDoors, pictures], build: { outDir: process.env.NEXT_OUT || "dist-next", emptyOutDir: true, rollupOptions: { input: { index: "index.html", next: "new.html" } } } });
+// The test switch must never reach the shop's live data (src/next/writes.js): a preview build that holds it does not finish.
+const noTestSwitch = { name: "no-test-switch", enforce: "post", generateBundle(_, bundle) {
+  for (const f of Object.values(bundle)) if (String(f.code ?? "").includes("S145-MADE-UP-DATA-BUILD")) throw new Error("the made-up-data switch is in the preview files: " + f.fileName);
+} };
+export default mergeConfig(base, { define: { __MADE_UP_DATA__: "false" }, plugins: [twoDoors, pictures, noTestSwitch], build: { outDir: process.env.NEXT_OUT || "dist-next", emptyOutDir: true, rollupOptions: { input: { index: "index.html", next: "new.html" } } } });

@@ -5,29 +5,28 @@ import React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ app: null, A: null, D: null, N: null, nav: null, saving: [] }));
+const m = vi.hoisted(() => ({ app: null, A: null, D: null, N: null, nav: null, saving: [], E: null, nameCall: undefined, copied: [], priceWhy: null, codes: [] }));
 vi.mock("../hosts/P19-catalogue.jsx", () => ({ useAdmin: () => m.A, useProductDetail: () => m.D, useNameReview: () => m.N }));
 vi.mock("../engine", () => ({ useRoot: () => m.app }));
 vi.mock("../nav", () => ({ useNav: () => m.nav, useScreen: () => ({ id: "s1", top: true, active: true, canBack: true }) }));
 vi.mock("../overlays", () => ({ useOverlay: () => {} }));
 vi.mock("../parts/osk.jsx", () => ({ oskWanted: () => false, useOsk: (t, o = {}) => ({ props: { inputMode: o.inputMode }, focus() {}, blur() {}, node: null }) }));
 vi.mock("./shared", () => ({ ProductPic: () => null, OrderPic: () => null, Photos: () => null, useGrow: (n) => [n, null] }));
-vi.mock("../../engine/core", () => ({ HUB_LABELS: { hub1: "Hub 1", hub2: "Hub 2" }, getProductHubs: (p) => p.hubs || [], NAME_HIGH_CONFIDENCE: 0.85, seedSearchIdentityFrom: () => {} }));
+vi.mock("../../engine/core", () => ({ HUB_LABELS: { hub1: "Hub 1", hub2: "Hub 2" }, getProductHubs: (p) => p.hubs || [], NAME_HIGH_CONFIDENCE: 0.85, seedSearchIdentityFrom: () => {}, get setProductNameCall() { return m.nameCall; } }));
 vi.mock("../../createProduct/outboxBrowser", () => ({ useSavingProducts: () => m.saving }));
 vi.mock("../../firebase", () => ({ functions: {} }));
 vi.mock("firebase/functions", () => ({ httpsCallable: () => () => { throw new Error("no server calls in tests"); } }));
-vi.mock("../../components/admin/ProductNameEditor.jsx", () => ({ ProductNameEditor: ({ product }) => <span data-testid="name-editor">{product.name}</span> }));
+vi.mock("../../components/admin/ProductNameEditor.engine.jsx", () => ({ useProductNameEditorEngine: () => m.E }));
+vi.mock("../../components/shared/IdentityLine.engine.jsx", () => ({ copyText: async (t) => { m.copied.push(t); return true; }, useIdentityChipEngine: () => ({ state: null, setState: () => {}, timer: { current: null } }) }));
+vi.mock("../../components/admin/PriceFlag.engine.jsx", () => ({ usePriceFlagEngine: () => ({ why: m.priceWhy }) }));
+vi.mock("../../utils/styleCode", () => ({ formatStyleCodeForDisplay: (c) => c }));
 vi.mock("../../components/admin/PrintedBarcodeCapture", () => ({ default: () => <span data-testid="printed-capture" /> }));
-vi.mock("../../components/admin/PriceFlag", () => ({ default: () => null }));
 vi.mock("../../components/shared/FindBox", () => ({ default: () => <span data-testid="findbox" />, UploadBox: () => <span data-testid="uploadbox" />, hasBoxTools: (p) => p.productType !== "clothing", boxKindOf: () => "shoe" }));
-vi.mock("../../components/shared/IdentityLine.jsx", () => ({ default: ({ emptyText }) => <span data-testid="identity">{emptyText}</span> }));
-vi.mock("../../components/stock/BarcodePrint", () => ({ default: () => null }));
-vi.mock("../../components/stock/InitialDistributionWizard", () => ({ default: () => null }));
 vi.mock("../../components/stock/printedBarcodeStore", () => ({ labelIsRedundant: () => false }));
 vi.mock("../../components/stock/locations", () => ({ labelFor: (id) => (id === "central" ? "Central" : id), transferTargets: () => [{ id: "central" }, { id: "hub1" }] }));
 vi.mock("../../components/SizeTag", () => ({ SizeTag: ({ size }) => <>{size}</> }));
 vi.mock("../../device/deviceId", () => ({ getDeviceId: () => "device-test" }));
-vi.mock("../../utils/labelIdentity", () => ({ identityFor: () => ({ codes: [], aliases: [] }) }));
+vi.mock("../../utils/labelIdentity", () => ({ identityFor: () => ({ codes: m.codes, aliases: [] }) }));
 vi.mock("../../utils/productCategory", () => ({ isPerfume: (p) => p.category === "Perfume" }));
 vi.mock("../../utils/sectionRouting", () => ({ TRIAL_HUB: "hubC", warehouseHubGroups: () => [{ items: [{ id: "hub1", label: "Hub 1" }, { id: "hub2", label: "Hub 2" }, { id: "hubC", label: "Trial" }] }] }));
 vi.mock("../../utils/networkStore", () => ({ currentNetwork: () => ({}) }));
@@ -36,7 +35,10 @@ vi.mock("../lazy", () => ({ screen: (load, name) => ({ load, name }) }));
 // The long list measures the page; here it simply draws every row.
 vi.mock("../parts", async (orig) => ({ ...(await orig()), LongList: ({ items, keyOf = (x) => x.id, Row, props = (x) => x, on }) => <>{items.map((x) => <Row key={keyOf(x)} rowKey={keyOf(x)} {...props(x)} on={on} />)}</> }));
 
-const { ProductList, rowMeta } = await import("./P19-catalogue.jsx");
+const listMod = await import("./P19-catalogue.jsx");
+const { ProductList, rowMeta, PASSED, tested } = listMod;
+const ALL = ["photo", "box-photo", "name", "type", "sizes", "receive", "prices", "shoebox", "printed-barcode", "hubs", "delete", "names-decide", "names-bulk", "names-run"];
+const allOn = () => { for (const k of ALL) PASSED[k] = true; };
 const detailMod = await import("./P19-catalogue-detail.jsx");
 const namesMod = await import("./P19-catalogue-names.jsx");
 const pkg = (await import("../packages/P19-catalogue.js")).default;
@@ -62,7 +64,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   m.nav = { tab: "products", stacks: { products: [{ key: "products.home", params: {}, id: 1 }, { key: "products.list", params: {}, id: 2 }] }, scrollers: new Map(), push: vi.fn(), pop: vi.fn() };
   m.app = { products: [SHOE, SHIRT], isSuperAdmin: true, access: { canOpen: () => true } };
-  m.saving = []; detailMod.writes.on = false; namesMod.writes.on = false;
+  m.saving = []; for (const k of Object.keys(PASSED)) delete PASSED[k]; m.E = null; m.nameCall = undefined; m.copied = []; m.priceWhy = null; m.codes = [];
   for (const [k, x] of Object.entries(pkg.more)) SCREENS[k] = SCREENS[k] || x;   // as packages.js does in the app
 });
 afterEach(async () => { if (r) await act(async () => { r.unmount(); }); r = null; });
@@ -137,12 +139,13 @@ describe("products.detail", () => {
   });
   it("a product that is gone says so", async () => {
     m.D = null; await draw(<ProductDetail productId="gone" />);
-    expect(text()).toContain("This product is no longer here");
+    expect(text()).toContain("This Product Is No Longer Here");
   });
   it("draws every section of today's page", async () => {
     m.D = detail(); await draw(<ProductDetail productId="p1" />);
     for (const t of ["Never sold · 0 orders all-time", "Replace Photo", "Box Photo", "Name", "Style Code", "Type", "Available Sizes", "Receive Stock", "Pricing (ZAR)", "Shoebox Option", "Identifiers", "Hubs", "Delete Product", "Add Box Photo"]) expect(text(), t).toContain(t);
-    by("data-testid", "name-editor"); by("data-testid", "findbox");
+    expect(text()).toContain("Not ready yet");   // Find Box, Upload Box and the rename wait for the helper lift
+    expect(by("data-act", "find-box").props["data-act"]).toBe("find-box");
     expect(all((x) => x.props["data-hub"] === "hubC")).toHaveLength(0);
     expect(by("data-size", "7").props["aria-pressed"]).toBe(true);
     expect(by("data-size", "6").props["aria-pressed"]).toBe(false);
@@ -156,11 +159,13 @@ describe("products.detail", () => {
     expect(by("data-act", "receive").props.disabled).toBe(true);
     expect(one((x) => x.type === "input" && x.props["data-testid"] === "retail-price", "retail").props.disabled).toBe(true);
     // the old parts that write sit in an inert box
-    for (const id of ["name-editor", "findbox"]) { let n = by("data-testid", id).parent; while (n && n.props["data-writes-off"] === undefined) n = n.parent; expect(n, id).toBeTruthy(); }
+    expect(by("data-type", "clothing").props.disabled).toBe(true);
+    expect(by("data-hub", "hub2").props.disabled).toBe(true);
+    expect(one((x) => x.props.role === "switch", "shoebox").props.disabled).toBe(true);
     expect(text()).toContain("Size 7"); expect(text()).not.toContain("Size 6");
   });
   it("with writes on, each tap calls the engine", async () => {
-    detailMod.writes.on = true;
+    allOn();
     m.D = detail(); await draw(<ProductDetail productId="p1" />);
     expect(text()).not.toContain("Not tested yet");
     await press(by("data-size", "6")); expect(m.D.toggleSize).toHaveBeenCalledWith("6");
@@ -172,17 +177,51 @@ describe("products.detail", () => {
     expect(m.D.doReceive).toHaveBeenCalled(); expect(text()).toContain("Received 2 sizes into Central.");
   });
   it("clothing: no box photo, no shoebox, and the clothing note under the hubs", async () => {
-    detailMod.writes.on = true;
+    allOn();
     m.D = detail({ product: SHIRT, isClothing: true, isSneakerForBox: false, productHubs: ["hub2"], productSizes: ["S"], sizeChoices: ["S", "M"] });
     await draw(<ProductDetail productId="p2" />);
     expect(text()).not.toContain("Box Photo"); expect(text()).not.toContain("Shoebox Option");
     expect(text()).toContain("Clothing cannot be stocked at Hub 1.");
   });
+  it("the gate: the one write switch (../writes.js); nothing has passed, so every write is off and its handler does nothing", async () => {
+    expect(Object.keys(PASSED)).toEqual([]);
+    expect(ALL.some((k) => tested(k))).toBe(false);
+    expect(tested("delete")).toBe(false);
+    m.D = detail(); await draw(<ProductDetail productId="p1" />);
+    await act(async () => { by("data-act", "delete-product").props.onClick(); by("data-size", "6").props.onClick(); });   // even when pressed anyway
+    expect(m.D.handleDelete).not.toHaveBeenCalled(); expect(m.D.toggleSize).not.toHaveBeenCalled();
+  });
+  it("rename: today's editor logic (lifted), drawn with rows; Save is off until tested", async () => {
+    const E = { editing: false, draft: "Test Runner One", setDraft: vi.fn(), status: null, setStatus: vi.fn(), saving: false, canSave: true, start: vi.fn(), cancel: vi.fn(), save: vi.fn(), message: null, bad: false };
+    m.nameCall = () => {}; m.E = E; m.D = detail(); await draw(<ProductDetail productId="p1" />);
+    expect(by("data-act", "name-edit").props.disabled).toBe(true);
+    allOn(); await draw(<ProductDetail productId="p1" />);
+    await press(by("data-act", "name-edit")); expect(E.start).toHaveBeenCalled();
+    m.E = { ...E, editing: true, message: "That name is already used by another product.", bad: true }; await draw(<ProductDetail productId="p1" />);
+    expect(text()).toContain("That name is already used by another product.");
+    await press(by("data-act", "name-save")); expect(m.E.save).toHaveBeenCalled();
+    await press(by("data-act", "name-cancel")); expect(m.E.cancel).toHaveBeenCalled();
+  });
+  it("style code: each code copies (today's copyText); a price that looks wrong says so", async () => {
+    m.codes = ["QA1000-100"]; m.priceWhy = "the retail price is above the ceiling"; m.D = detail(); await draw(<ProductDetail productId="p1" />);
+    await press(one((x) => x.props["data-copy"] === "QA1000-100", "copy")); expect(m.copied).toEqual(["QA1000-100"]);
+    expect(text()).toContain("The retail price is above the ceiling."); expect(text()).toContain("It can’t be approved, posted or put on the website");
+  });
+  it("after a receive: the first distribution and the labels are the other packages' screens", async () => {
+    SCREENS["products.distribute"] = SCREENS["products.distribute"] || { title: "Send First Stock Out" };
+    m.D = detail({ distribOpen: true, printOpen: false, lastReceived: { productId: "p1", items: [{ size: "7", added: 2 }] } }); await draw(<ProductDetail productId="p1" />);
+    // opened by itself, as today's wizard
+    expect(m.D.setDistribOpen).toHaveBeenCalledWith(false); expect(m.D.setPrintOpen).toHaveBeenCalledWith(true);
+    expect(m.nav.push).toHaveBeenCalledWith("products.distribute", { productId: "p1", from: "detail" });
+    m.D = detail({ printOpen: true, lastReceived: { productId: "p1", items: [{ size: "7", added: 2 }] } }); await draw(<ProductDetail productId="p1" />);
+    await press(by("data-act", "print-labels"));
+    expect(m.nav.push).toHaveBeenCalledWith("stock.barcodes", { productId: "p1", items: [{ size: "7", added: 2 }] });
+  });
   it("a save that did not land is shown until dismissed", async () => {
     m.D = detail({ saveError: "Could not save the hubs." }); await draw(<ProductDetail productId="p1" />);
     const box = by("data-product-save-error", "");
     expect(text()).toContain("Could not save the hubs.");
-    await press(box.find((x) => x.type === "button" && x.props["aria-label"] === "Dismiss")); expect(m.D.setSaveError).toHaveBeenCalledWith(null);
+    await press(box); expect(m.D.setSaveError).toHaveBeenCalledWith(null);
   });
 });
 
@@ -207,7 +246,7 @@ describe("products.names", () => {
     expect(m.N.runAI).not.toHaveBeenCalled();
   });
   it("with writes on, each button calls the engine (the AI run is a spy)", async () => {
-    namesMod.writes.on = true;
+    allOn();
     m.N = names(); await draw(<NameCleanup />);
     await press(by("data-act", "approve-name")); expect(m.N.approve).toHaveBeenCalledWith(m.N.pending[0]);
     await press(by("data-act", "reject-name")); expect(m.N.reject).toHaveBeenCalledWith(m.N.pending[0]);
