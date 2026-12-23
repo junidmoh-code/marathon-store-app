@@ -70,6 +70,12 @@ export const DATA = {
     (r.concrete_house_style ||= {})[hoodie] = { status: "awaiting_approval", requestedAt: at + d.HOUR, requestedBy: "qa-super", attempts: 1, estimateUsd: 0.16, url: file("hoodie-studio"), path: "qa-made-up/hoodie-studio.jpg", model: "made-up-model", costUsd: 0.157, generatedAt: at + 2 * d.HOUR, subjectUrl: file("hoodie") };
     (r.shopify_publish_concrete ||= {})[hoodie] = { state: "awaiting", cleanName: "Concrete Hoodie Plain", cleanNameSource: "manual", condition: "Excellent — no visible wear", updatedAt: at };
   },
+  // Catalogue (P19): one shoe with two extra angles, and two shoes saved without a style code, each with its reason (src/config/styleCode.js).
+  "catalogue-more": (r, d) => {
+    const more = (p, x) => { r.products[p.id] = { ...r.products[p.id], ...x }; }, exempt = (reason) => ({ styleCodeExempt: true, styleCodeExemptReason: reason, styleCodeExemptBy: "qa-super", styleCodeExemptAt: d.NOW - d.DAY });
+    more(d.SHOES[2], { gallery: [d.SHOES[9].photoUrl, d.SHOES[10].photoUrl] });
+    more(d.SHOES[12], exempt("no_code_exists")); more(d.SHOES[13], exempt("label_missing"));
+  },
   // Concrete (P05): two asks to Hub 2, for shoes it holds.
   "hub2-concrete": (r, d) => Object.assign(r.refill_engine.pineDesigner.open, Object.fromEntries([[0, "4", 2], [6, "5", 1]].map(([i, size, qty], n) => [`qa-pd2-${n}`,
     { productId: d.SHOES[i].id, size, qty, source: "hub2", hub: "hub2", requestingLocation: "hub3", status: "open", createdAt: new Date(d.NOW - (3 - n) * d.HOUR).toISOString() }]))),
@@ -144,6 +150,12 @@ export const ANSWERS = {
     else if (x.action === "test") { const test = plateTest(d, d.NOW); cur.draft = { ...cur.draft, test }; return { ok: true, which, test, kept: true, plate: view(which) }; }
     return { ok: true, which, plate: view(which) };
   } },
+  // Catalogue (P19): the words of a label filed against that shoe (functions/lib/label-identity.cjs buildIdentityMap), and a box that is
+  // found while the brand has others to choose from (functions/boxFinder/core.cjs viewOf).
+  "catalogue-more": {
+    productIdentity: (x, d) => { const a = d.usual(x), map = a?.map || {}, id = d.SHOES[2].id; return { map: { ...map, [id]: { c: map[id]?.c || [], a: [["VELO", "TESTING", "WORDS"]] } } }; },
+    boxFind: (x, d) => (x?.action === "find" && x.again !== true ? { ...d.usual(x), choices: d.usual({ ...x, again: true }).choices } : undefined),
+  },
   // Central's website orders (P10): two to pull and one to put back (functions/webShelf/index.js listFor). An answered one is
   // gone from the next list, as the real record is no longer open (functions/displayChecks/completeCheck.js).
   "web-shelf": {
