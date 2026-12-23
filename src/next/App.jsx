@@ -25,6 +25,7 @@ import { CopyWatch, HubHost, HomeHost, ShopHost, useHub, useRootHost } from "./e
 import { Icon, Toasts, showToast } from "./kit";
 import { NavProvider, Stack, useNavState } from "./nav";
 import { LeaveAlert } from "./parts/leaveguard";
+import { JobPill } from "./parts/progress";
 import { writeSwitch } from "./writes";
 import { SCREENS, areaOf, oldAppPath, tabKey } from "./registry";
 import { NotBuilt } from "./screens/notbuilt";
@@ -147,6 +148,7 @@ function Shell() {
         ))}
       </main>
       <Tabs areas={areas} label={label} nav={nav} incoming={access.canOpen("orders.queue") ? incomingHere : 0} />
+      <JobPill />
       <PushBanner banner={app.foregroundPush.banner} onOpen={app.foregroundPush.open} onDismiss={app.foregroundPush.dismiss} />
       <ClockWarningBanner />
     </NavProvider>
