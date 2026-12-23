@@ -117,7 +117,7 @@ function Placed({ S }) {
       <Note icon="check" tone="nx-green" onClose={() => S.setLastOrders([])}>
         <div className="nx-t-h">{refill ? `Refill request placed, ${plural(o.length, "line")}` : `${plural(o.length, "order")} placed for ${o[0].customerName}`}</div>
         {o.map((x) => <div key={x.id} className="nx-l2 nx-t-fn" style={{ paddingTop: 2 }}><b style={{ color: "var(--m-l1)" }}>{x.id}</b>  {x.productName}{x.size ? `, size ${formatSize(x.size, x)}` : ""}{x.qty > 1 ? ` × ${x.qty}` : ""}</div>)}
-        {S.isDesktop && !refill && mayWrite("slipAgain") && <button type="button" className="nx-amber" style={{ minHeight: 44, font: "inherit", background: "none", border: 0, padding: 0, cursor: "pointer" }} onClick={() => printOrderSlips(o).catch((e) => console.warn("reprint slip failed:", e))}>Print the Slip Again</button>}
+        {S.isDesktop && !refill && mayWrite("slipAgain") && <button type="button" className="nx-amber" style={{ minHeight: 44, font: "inherit", background: "none", border: 0, padding: 0, cursor: "pointer" }} onClick={() => { if (mayWrite("slipAgain")) printOrderSlips(o).catch((e) => console.warn("reprint slip failed:", e)); }}>Print the Slip Again</button>}
       </Note>
     </div>
   );
@@ -325,7 +325,7 @@ function ShopAlerts({ S }) {
         buttons={d ? [
           { text: d.outSize && d.openRequest ? "OK" : "Close", onClick: close },
           d.outSize && d.showAlternatives && { text: "Show Alternatives", onClick: () => { close(); d.showAlternatives(); } },
-          !sellOff && !(d.outSize && d.openRequest) && { text: d.outSize ? "Request Display" : d.lastPair ? "Request Display Partner" : "Order Display Pair", bold: true, onClick: S.orderDisplayPair },
+          !sellOff && !(d.outSize && d.openRequest) && { text: d.outSize ? "Request Display" : d.lastPair ? "Request Display Partner" : "Order Display Pair", bold: true, onClick: () => { if (!sellOff) S.orderDisplayPair(); } },
         ].filter(Boolean) : []} />
     </>
   );
