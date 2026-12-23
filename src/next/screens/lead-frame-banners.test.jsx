@@ -108,11 +108,9 @@ describe("another shop (C257, C258)", () => {
     const mine = await go(() => tap(act1(t, "back-home"))), theirs = await go(() => tap(old(o, "store-back-home")));
     expect(mine.length).toBeGreaterThan(0); expect(mine).toEqual(theirs); expect(words(t)).toBe("");
   });
-  it("on live data too: the new question and strip are drawn, work, and today's two are named as replaced", () => {
-    const t = draw(<off.StoreNotes />); act(() => S.requestSwitch("concrete")); expect(words(t)).toContain("Yes, switch to CONCRETE");
-    tap(act1(t, "switch-yes")); expect(S.getActiveStore().activeShop).toBe("concrete"); expect(words(t)).toContain("Working in CONCRETE");
-    tap(act1(t, "back-home")); expect(S.getActiveStore().activeShop).toBe("marathon-pe"); expect(words(t)).toBe("");
-    const own = (x) => x.root.findAll((n) => n.type === "i")[0].props["data-nx-own"]; expect(own(t)).toBe("back ask"); expect(own(draw(<N.StoreNotes />))).toBe("back ask");
+  it("on live data, until tested: nothing new is drawn and today's is not hidden", () => {
+    const t = draw(<off.StoreNotes />); act(() => S.requestSwitch("concrete")); expect(words(t)).toBe("");
+    const own = (x) => x.root.findAll((n) => n.type === "i")[0].props["data-nx-own"]; expect(own(t)).toBe(""); expect(own(draw(<N.StoreNotes />))).toBe("back ask");
   });
 });
 

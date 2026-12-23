@@ -20,10 +20,8 @@ import { writeSwitch } from "../writes";
 
 // What writes or sends here: switchStore and backHome (a line in the shop-switch log), and btSend (orders to the till,
 // by its button and by the note being opened). Each stays off until it is in PASSED, with a named passed same-writes
-// test and review. Where one of the first two is off, today's own banner or question (mounted by AuthGate) is on screen.
-// Tests: writes/lead-frame.mjs, all ten jobs, on fd0ea1ca, 24 Dec; review a59a, 24 Dec. btSend cannot be run on made-up
-// data (no Bluetooth there) and stays off.
-const PASSED = { switchStore: true, backHome: true };
+// test and review. For the first two, today's banner (mounted by AuthGate, not from here) stays on screen until then.
+const PASSED = {};
 const mayWrite = writeSwitch(PASSED);
 
 /** A banner that has only just appeared does not take the tap that was meant for what is under it. */

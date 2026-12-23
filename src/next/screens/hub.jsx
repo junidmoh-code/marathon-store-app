@@ -35,7 +35,7 @@ import { writeSwitch } from "../writes";
 // row and the layby buttons have no key: they are tested in scripts/diag/newapp/writes/slice.mjs.
 // These three: slice-off.mjs, 24 Dec; review a0b2, 24 Dec. A second quick tap is stopped by ../doubletap.js.
 // retry is off: it has not had its own review since once() and doubletap.js were added.
-const PASSED = { sendFromOrder: true, sendNoSize: true, reprintFromOrder: true };
+const PASSED = {};
 const mayWrite = writeSwitch(PASSED);
 export const HUB_LISTS = { queue: ["orders.queue", "tray"], clothing: ["orders.refills", "shirt"], refills: ["orders.display", "swap"], layby: ["orders.layby", "parcel"], marathon: ["orders.pulls", "send"], concrete: ["orders.concrete", "building"] };
 const hubName = (h) => HUB_LABELS[h] || labelFor(h) || h || "Hub";
