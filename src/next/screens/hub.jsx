@@ -243,8 +243,8 @@ function LaybyRow({ H, o, onReject }) {
         {open && <span className="nx-t-fn" style={{ display: "grid", gap: 3, padding: "4px 0" }}>{items.map((i) => <span key={i.lineId}>{i.name || "—"}, size {i.size || "—"}{i.qty > 1 ? ` × ${i.qty}` : ""}</span>)}{facts.map(([k, v]) => <span key={k}><span className="nx-l2">{k}</span>  {v || "—"}</span>)}{done && pullStatusOf(p) === PULL_STATUS.REJECTED && p.rejectionReason && <span>“{p.rejectionReason}”</span>}</span>}
         <span className="nx-order__f nx-live"><span className="nx-tag">{first?.size ? <SizeTag size={first.size} /> : "Parcel"}</span><span style={{ flex: 1 }} />
           {done ? <span className="nx-dot nx-t-fn" style={{ color: look.color }}>{tidy(look.label)}{look.by && p[look.by] ? ` by ${labelFor(p[look.by])}` : ""}</span> : act.refused ? null
-            : back ? <button type="button" className="nx-cap" disabled={act.busy} onClick={act.back}>Return to Stock</button>
-              : <><button type="button" className="nx-cap nx-cap--grey" data-act="reject" disabled={act.busy} onClick={onReject}>Reject…</button><button type="button" className="nx-cap" data-act="layby-sent" disabled={act.busy} onClick={act.send}>Sent</button></>}
+            : back ? <button type="button" className="nx-cap" disabled={act.busy} onClick={once(act.back)}>Return to Stock</button>
+              : <><button type="button" className="nx-cap nx-cap--grey" data-act="reject" disabled={act.busy} onClick={onReject}>Reject…</button><button type="button" className="nx-cap" data-act="layby-sent" disabled={act.busy} onClick={once(act.send)}>Sent</button></>}
         </span>
       </span>
     </div>
