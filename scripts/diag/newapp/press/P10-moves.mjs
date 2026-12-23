@@ -13,8 +13,13 @@ export const screens = [
     { name: "place menu opens", do: (p) => p.tap('[aria-haspopup=menu][aria-label="Place"]') },
     { name: "typing a search", do: (p) => p.type("input[type=search]", "Tee") },
   ] },
+  { name: "p10-excess-central", as: "super", go: async (p) => { await stock("stock.excess")(p); await p.tap("[data-to='stock.excess.central']"); }, steps: [
+    { name: "a card opens", do: (p) => p.tap("[data-act=card]"), may: "[data-card]" },
+    { name: "one fewer", do: (p) => p.tap("[data-card] button[aria-label^=Less]") },
+  ] },
   { name: "p10-shipment", as: "super", go: stock("stock.shipment"), steps: [
-    { name: "the lines open", do: (p) => p.say(".nx-row", "Check the Lines"), may: "[data-shipment] ~ *, [data-shipment]" },
+    { name: "the lines open", do: (p) => p.tap("[data-act=lines]"), may: "[data-shipment] ~ *, [data-shipment]" },
+    { name: "a line not arrived", do: (p) => p.tap("[data-act=not-arrived]") },
   ] },
   { name: "p10-movements", as: "super", go: stock("stock.movements"), steps: [
     { name: "typing a search", do: (p) => p.type("input[type=search]", "Velo") },

@@ -5,6 +5,7 @@ import { useMoveExcessEngine } from "../../components/stock/MoveExcess.engine.js
 import { useMovementHistoryEngine } from "../../components/stock/MovementHistory.engine.jsx";
 import { useShelfChecksEngine } from "../../components/online/ShelfChecksPanel.engine.jsx";
 import { useLocations } from "../../components/stock/useStock";
+import { useExcessToCentralEngine } from "./P10-moves-excess-central.jsx";
 import { createHost } from "../engine";
 
 const NONE = [];
@@ -30,6 +31,16 @@ const excess = createHost(({ app, onHeld }) => {
 });
 export function ExcessHost(props) { return stockActorRole(props.app) === "admin" ? <excess.Host {...props} /> : null; }
 export const useExcess = excess.use;
+
+// Excess to Central: HealthView mounts it with products and the same actorRole (HealthView.jsx 330, 429).
+// Its engine is a word-for-word copy of the guarded component (hosts/P10-moves-excess-central.jsx).
+const excessCentral = createHost(({ app, onHeld }) => {
+  const v = useExcessToCentralEngine({ products: app.products || NONE, actorRole: stockActorRole(app) });
+  const busy = !!v.busyKey || !!v.undo;
+  useEffect(() => { onHeld(busy); }, [busy, onHeld]);
+  return v;
+});
+export const ExcessCentralHost = excessCentral.Host, useExcessCentral = excessCentral.use;
 
 // Movement History: StockView hands it the same registry (useLocations).
 const movements = createHost(({ app }) => {

@@ -1,48 +1,44 @@
 // ─── SHIPMENT RELEASE (stock.shipment, C159) ─────────────────────────────────
-// Today: src/components/stock/StockHoldRelease.jsx, a GUARDED file. Only what its store and core EXPORT is
-// called here, with the arguments the old screen gives them:
-//   loadHoldConfig + loadHeld (one-shot reads, on open and on Refresh), groupShipments / shipmentTitle /
-//   oldestPendingMs (pure), releaseShipment (the movements and bookkeeping), setHoldEnabled (owner switch),
-//   canReleaseStockHold / isStockHoldSuperAdmin (who).
-// Two parts stay inside the guarded component and open in the current app instead:
-//   • "Not arrived" on a line (StockHoldRelease.jsx 68-83 and 90-100: it reads the release windows and carries
-//     the line to the next shipment before releasing the rest);
-//   • the delegate list (StockHoldRelease.jsx 115-137 and 263-281: it reads every account).
-// A release from here therefore carries nothing forward: skipLineIds is empty, as in the old screen when no
-// line is marked.
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { canReleaseStockHold, isStockHoldSuperAdmin } from "../../config/stockHold";
-import { loadHeld, loadHoldConfig, releaseShipment, setHoldEnabled } from "../../components/stock/stockHoldStore";
-import { groupShipments, oldestPendingMs, shipmentTitle } from "../../components/stock/stockHoldCore";
-import { nameOf } from "../../components/stock/sectionRouting";
+// Today: src/components/stock/StockHoldRelease.jsx, a GUARDED file. Everything it reads, decides and writes runs
+// here through hosts/P10-moves-shipment.jsx: its own words, copied letter for letter (Junid, 23 Dec 2026), on the
+// exported stock-hold store and core. This file only draws.
+import React, { useEffect, useMemo } from "react";
+import { shipmentTitle } from "../../components/stock/stockHoldCore";
 import { formatSize } from "../../utils/sizeLabel";
 import { formatDuration } from "../../utils/duration";
-import { serverNowMs } from "../../utils/serverTime";
 import { useRoot } from "../engine";
 import { Button, Group, IconButton, Page, Row, SkeletonRows, State, Switch, Warn, showToast } from "../kit";
-import { openOldApp } from "../registry";
+import { hubLabelOf, useShipmentReleaseEngine } from "../hosts/P10-moves-shipment.jsx";
+import { Untested, tested } from "../hosts/P10-moves-tested.js";
 
-const HUBS = { hub1: "Hub 1", hub2: "Hub 2", hub3: "Hub 3" };
-const hubLabelOf = (d) => HUBS[d] || nameOf(d);
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const DAY = 24 * 3600e3;
 
-function ShipmentGroup({ ship, busyKey, onRelease }) {
-  const [open, setOpen] = useState(false);
-  const busy = busyKey === ship.key;
-  const carried = ship.lines.some((l) => l.carriedFrom);
-  const when = ship.overdueMs > 0 ? `Window passed ${formatDuration(ship.overdueMs)} ago.` : "Window not reached yet. Release when the box is open.";
+function ShipmentGroup({ E, ship }) {
+  const skip = E.notArrived[ship.key] || new Set(), isOpen = E.open === ship.key;
+  const releasable = ship.lines.length - skip.size, busy = E.busyKey === ship.key;
+  const carried = ship.lines.some((l) => l.carriedFrom) ? " Includes lines carried from an earlier shipment." : "";
+  const when = ship.overdueMs > 0 ? `Window passed ${formatDuration(ship.overdueMs)} ago.${carried}` : `Window not reached yet. Release when the box is open.${carried}`;
   return (
     <div data-shipment={ship.key}>
-      <Group header={shipmentTitle(ship, hubLabelOf)} footer={ship.overdueMs > 0 ? <Warn text={`${when}${carried ? " Includes lines carried from an earlier shipment." : ""}`} /> : `${when}${carried ? " Includes lines carried from an earlier shipment." : ""}`}>
-        <Row icon="box" title={open ? "Hide the Lines" : "Check the Lines"} sub={open ? undefined : "Only if something is missing"} chevron onClick={() => setOpen((x) => !x)} aria-expanded={open} />
-        {open && ship.lines.map((l) => (
-          <Row key={l.lineId} title={<span className="nx-clip">{l.productName || l.productId}</span>}
-            sub={`Size ${formatSize(l.size)} · ${plural(l.qty, "unit")}${l.uncounted ? " · sent uncounted" : ""}${l.carriedFrom ? ` · missed the ${String(l.carriedFrom).slice(11, 13)}:${String(l.carriedFrom).slice(13)} box on ${String(l.carriedFrom).slice(0, 10)}` : ""}`} />
-        ))}
-        {open && <Row icon="open" title="Something Missing? Mark It in the Current App" sub="The line stays held and joins the next shipment" chevron onClick={() => openOldApp("stock.shipment")} />}
+      <Group header={shipmentTitle(ship, hubLabelOf)} footer={ship.overdueMs > 0 ? <Warn text={when} /> : when}>
+        <Row icon="box" title={isOpen ? "Hide the Lines" : "Check the Lines"} sub={isOpen ? "Tap Not Arrived on anything missing from the box: it stays held and joins the next shipment." : "Only if something is missing"}
+          onClick={() => E.setOpen(isOpen ? "" : ship.key)} aria-expanded={isOpen} data-act="lines" />
+        {isOpen && ship.lines.map((l) => {
+          const skipped = skip.has(l.lineId);
+          return (
+            <Row key={l.lineId} title={<span className="nx-clip">{l.productName || l.productId}</span>}
+              sub={<>Size {formatSize(l.size)} · {plural(l.qty, "unit")}{l.uncounted ? " · sent uncounted" : ""}{l.carriedFrom && <span className="nx-amber"> · missed the {String(l.carriedFrom).slice(11, 13)}:{String(l.carriedFrom).slice(13)} box on {String(l.carriedFrom).slice(0, 10)}</span>}</>}
+              right={<button type="button" className={`nx-cap ${skipped ? "nx-cap--tint" : "nx-cap--grey"}`} data-act="not-arrived" aria-pressed={skipped} disabled={!!E.busyKey}
+                onClick={() => E.toggleNotArrived(ship.key, l.lineId)}>{skipped ? "It Is Here" : "Not Arrived"}</button>} />
+          );
+        })}
       </Group>
       <div style={{ padding: "0 var(--m-side)", margin: "-14px 0 26px" }}>
-        <Button busy={busy} disabled={!!busyKey} data-act="release" onClick={() => onRelease(ship)}>Box Arrived: Release</Button>
+        <Button busy={busy} disabled={!!E.busyKey || releasable === 0 || !tested("shipment.release")} data-act="release" onClick={() => E.doRelease(ship)}>
+          {`Box Arrived: Release${skip.size ? ` ${releasable} of ${ship.lines.length} Lines` : ""}`}
+        </Button>
+        <Untested name="shipment.release" />
       </div>
     </div>
   );
@@ -51,64 +47,40 @@ function ShipmentGroup({ ship, busyKey, onRelease }) {
 export function ShipmentScreen() {
   const app = useRoot();
   const viewer = useMemo(() => ({ email: app?.authUser?.email, uid: app?.authUser?.uid }), [app?.authUser?.email, app?.authUser?.uid]);
-  const actorRole = app?.stockRole;   // App.jsx passes the widened stockRole: the release writes are transfer_in movements
-  const [config, setConfig] = useState(null), [held, setHeld] = useState(null);
-  const [loading, setLoading] = useState(true), [loadError, setLoadError] = useState("");
-  const [busyKey, setBusyKey] = useState(""), [result, setResult] = useState(null), [busyCfg, setBusyCfg] = useState(false);
+  // App.jsx gives the old screen the widened stockRole: the release writes are transfer_in movements.
+  const E = useShipmentReleaseEngine({ viewer, actorRole: app?.stockRole });
+  useEffect(() => { if (E.toast) showToast({ text: E.toast.text, bad: E.toast.kind === "err", icon: E.toast.kind === "err" ? "warning" : "check" }, E.toast.kind === "err" ? 8000 : 6000); }, [E.toast]);
 
-  // The same two one-shot reads as the old screen, on open and on Refresh.
-  const reload = useCallback(async () => {
-    setLoading(true); setLoadError("");
-    try { const [cfg, lines] = await Promise.all([loadHoldConfig(), loadHeld()]); setConfig(cfg); setHeld(lines); }
-    catch (err) { setLoadError(String(err?.message || err)); }
-    finally { setLoading(false); }
-  }, []);
-  useEffect(() => { reload(); }, [reload]);
-
-  const now = serverNowMs();
-  const shipments = useMemo(() => groupShipments(held || {}, now), [held, now]);
-  const oldestMs = oldestPendingMs(shipments, now);
-  const allowed = canReleaseStockHold(viewer, config), isOwner = isStockHoldSuperAdmin(viewer);
-
-  const release = async (ship) => {
-    if (busyKey) return;                       // the old screen's double-tap guard; the movement ids are the second
-    setBusyKey(ship.key); setResult(null);
-    try {
-      const out = await releaseShipment({ dest: ship.dest, shipment: ship, skipLineIds: new Set(), actorRole: actorRole || "admin" });
-      setResult(out);
-      await reload();
-      if (out.failures.length === 0) showToast({ icon: "check", text: `${plural(out.releasedUnits, "unit")} landed at ${hubLabelOf(ship.dest)}${out.staledCells ? `. ${plural(out.staledCells, "counted cell")} flagged for a recount` : ""}.` }, 7000);
-      else showToast({ bad: true, text: `${plural(out.released, "line")} released. ${out.failures.length} failed and stay held: see the list.` }, 9000);
-    } finally { setBusyKey(""); }
-  };
-  const flipEnabled = async () => {
-    setBusyCfg(true);
-    const next = !(config?.enabled === true);
-    const res = await setHoldEnabled(next);
-    if (res.ok) { setConfig((c) => ({ ...(c || {}), enabled: next })); showToast({ icon: "check", text: next ? "Holding on. Fulfils now wait for your release." : "Holding off. Fulfils credit hubs at once again." }, 5000); }
-    else showToast({ bad: true, text: res.message || "Could not change the switch." }, 5000);
-    setBusyCfg(false);
-  };
-
-  const refresh = <IconButton icon="restock" label="Refresh" onClick={reload} disabled={loading} />;
-  const page = (body) => <Page title="Shipment Release" trail={refresh}>{body}</Page>;
-  if (loading && !held) return page(<SkeletonRows n={3} photo={0} />);
-  if (loadError) return page(<State icon="warning" title="Did Not Load" text={loadError} action={{ text: "Try Again", onClick: reload }} />);
-  if (!allowed) return page(<State icon="person" title="Owner Only" text="Releasing shipments is the owner's action, or a named delegate's. This account is neither." />);
+  const page = (body) => <Page title="Shipment Release" trail={<IconButton icon="restock" label="Refresh" onClick={E.reload} disabled={E.loading} />}>{body}</Page>;
+  if (E.loading && !E.held && !E.loadError) return page(<SkeletonRows n={3} photo={0} />);
+  if (E.loadError) return page(<State icon="warning" title="Did Not Load" text={E.loadError} action={{ text: "Try Again", onClick: E.reload }} />);
+  if (!E.allowed) return page(<State icon="person" title="Owner Only" text="Releasing shipments is the owner's action, or a named delegate's. This account is neither." />);
+  const r = E.result;
   return page(<>
-    {oldestMs > 0 && <Group footer={<Warn text={`The oldest pending shipment is ${formatDuration(oldestMs)} past its window. While it waits, its hub's counts are too low and sales there can run the books negative. If you are away, name a delegate.`} />}><Row icon="clock" title="Waiting Too Long" value={formatDuration(oldestMs)} /></Group>}
-    {!shipments.length && <State icon="truck" title="Nothing Pending" text={`Fulfilled boxes show here, grouped by their release window.${config?.enabled !== true ? " Holding is off: fulfils credit the hubs at once." : ""}`} />}
-    {shipments.map((s) => <ShipmentGroup key={s.key} ship={s} busyKey={busyKey} onRelease={release} />)}
-    {result && result.failures.length > 0 && (
-      <Group header={`${plural(result.failures.length, "line")} did not release and stay held`} footer="Release the shipment again to retry. Nothing is credited twice.">
-        {result.failures.map((f) => <Row key={f.lineId} red title={f.productName || f.lineId} sub={f.reason} />)}
+    {E.oldestMs > 0 && (
+      <Group footer={<Warn text={`The oldest pending shipment is ${formatDuration(E.oldestMs)} past its window. While it waits, its hub's counts are too low and sales there can run the books negative. If you are away, name a delegate below.`} />}>
+        <Row icon="clock" title="Waiting Past Its Window" value={formatDuration(E.oldestMs)} red={E.oldestMs > DAY} />
       </Group>
     )}
-    {isOwner && (
-      <Group header="Owner Controls" footer="Off means today's instant credit (the kill switch).">
-        <Row title="Holding" value={config?.enabled === true ? "On" : "Off"} right={<Switch on={config?.enabled === true} onChange={flipEnabled} disabled={busyCfg} label="Holding" />} />
-        <Row icon="people" title="Delegates" sub="May release shipments while you travel. Opens in the current app." chevron onClick={() => openOldApp("stock.shipment")} />
+    {!E.shipments.length && <State icon="truck" title="Nothing Pending" text={`Fulfilled boxes show here, grouped by their release window.${E.config?.enabled !== true ? " Holding is off: fulfils credit the hubs at once." : ""}`} />}
+    {E.shipments.map((s) => <ShipmentGroup key={s.key} E={E} ship={s} />)}
+    {r && r.failures.length > 0 && (
+      <Group header={`${plural(r.failures.length, "line")} did not release and stay held`} footer="Release the shipment again to retry. Nothing is credited twice.">
+        {r.failures.map((f) => <Row key={f.lineId} red title={f.productName || f.lineId} sub={f.reason} />)}
       </Group>
     )}
+    {E.isOwner && <>
+      <Group header="Owner Controls" footer="Off means today's instant credit (the kill switch: settings/stockHold/config/enabled).">
+        <Row title="Holding" sub={<Untested name="shipment.holding" />} value={E.config?.enabled === true ? "On" : "Off"} right={<Switch on={E.config?.enabled === true} onChange={E.flipEnabled} disabled={E.busyCfg || !tested("shipment.holding")} label="Holding" />} />
+      </Group>
+      <Group header="Delegates" footer="Delegates may release shipments while you travel. They see this screen too.">
+        {E.users == null ? <Row title="Loading accounts…" />
+          : !Object.keys(E.users).length ? <Row title="Could not read the accounts list." red />
+            : Object.entries(E.users).map(([uid, u]) => {
+              const on = !!(E.config?.delegates && E.config.delegates[uid]), name = u?.username || uid.slice(0, 6);
+              return <Row key={uid} title={name} sub={<Untested name="shipment.delegate" />} check={on} disabled={E.busyCfg || !tested("shipment.delegate")} onClick={() => E.flipDelegate(uid, name, !on)} data-act="delegate" aria-pressed={on} />;
+            })}
+      </Group>
+    </>}
   </>);
 }

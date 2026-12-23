@@ -2,7 +2,7 @@
 // Today: src/components/stock/InTransit.jsx. Every read and write is its engine's (InTransit.engine.jsx):
 // receive() lands each line through applyMovement and records it on the transfer; flipTransit() is the
 // admin's switch. The one write left in the old drawing, "Adjustment booked — close record (admin)"
-// (InTransit.jsx, the inline handler after the short-received note), opens in the current app.
+// (InTransit.jsx, the inline handler after the short-received note), is copied word for word (hosts/P10-moves-drawn.jsx).
 import React, { useEffect } from "react";
 import { flatLines, receivedQtyOf } from "../../components/stock/InTransit.engine.jsx";
 import { labelFor } from "../../components/stock/locations";
@@ -10,7 +10,8 @@ import { STALE_TRANSIT_HOURS } from "../../components/stock/transitLanes";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { serverNowMs } from "../../utils/serverTime";
 import { Button, Group, Page, Row, SkeletonRows, State, Stepper, Switch, Warn, showToast } from "../kit";
-import { openOldApp } from "../registry";
+import { closeShortRecord } from "../hosts/P10-moves-drawn.jsx";
+import { Untested, tested } from "../hosts/P10-moves-tested.js";
 import { useTransit } from "../hosts/P10-moves.jsx";
 
 const sizeText = (sizeKey) => { const s = decodeSizeKey(sizeKey); return s === "_" || s == null || s === "" ? "One Size" : `Size ${s}`; };
@@ -53,12 +54,13 @@ function TransferGroup({ E, t }) {
         })}
       </Group>
       <div style={pad}>
-        {!allSettled && <Button kind="tint" busy={busy} data-act="receive" onClick={() => E.receive(t)}>Receive into {to}</Button>}
+        {!allSettled && <Button kind="tint" busy={busy} disabled={!tested("transit.receive")} data-act="receive" onClick={() => E.receive(t)}>Receive into {to}</Button>}
         {/* Every line landed but the record's status did not: the same receive() only stamps it. */}
-        {allSettled && (t.status === "dispatched" || t.status === "partially_received") && <Button kind="tint" busy={busy} data-act="finalize" onClick={() => E.receive(t)}>Finalize Record</Button>}
+        {allSettled && (t.status === "dispatched" || t.status === "partially_received") && <Button kind="tint" busy={busy} disabled={!tested("transit.receive")} data-act="finalize" onClick={() => E.receive(t)}>Finalize Record</Button>}
+        <Untested name="transit.receive" />
         {allSettled && t.status === "discrepancy" && <>
           <Warn text="Short received. The missing units are still held In Transit. Book the correcting adjustment first (Stock, Adjust, location In Transit). Closing the record does not move stock." />
-          {admin && <Button kind="grey" data-act="close-short" onClick={() => openOldApp("stock.transit")}>Adjustment Booked: Close in the Current App</Button>}
+          {admin && <><Button kind="grey" disabled={!tested("transit.closeShort")} data-act="close-short" onClick={() => closeShortRecord(t, E.flash)}>Adjustment Booked: Close Record</Button><Untested name="transit.closeShort" /></>}
         </>}
       </div>
     </div>
@@ -74,7 +76,7 @@ export function InTransitScreen() {
     <Page title="In Transit">
       {admin && (
         <Group footer={E.transitOn ? "Cross-building sends from Central travel in transit until received." : "Paused. Cross-building sends move at once, as before. Anything already in transit below still needs receiving."}>
-          <Row title="Transit Lanes" right={<Switch on={E.transitOn} onChange={E.flipTransit} disabled={E.switching} label="Transit Lanes" />} />
+          <Row title="Transit Lanes" sub={<Untested name="transit.switch" />} right={<Switch on={E.transitOn} onChange={E.flipTransit} disabled={E.switching || !tested("transit.switch")} label="Transit Lanes" />} />
         </Group>
       )}
       {!E.open.length

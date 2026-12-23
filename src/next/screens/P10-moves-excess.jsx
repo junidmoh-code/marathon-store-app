@@ -3,11 +3,12 @@
 // Every number, list, clamp and write is its engine's (MoveExcess.engine.jsx): the cards, the two destination
 // views, the location filter, the search, the pick lists, transferTo() with its tap-time stock re-reads.
 // Excess to Central (hub sneakers back to Central) is ExcessHubToCentral.jsx, a guarded file whose state,
-// clamp and moves live inside the component (lines 78-389): it opens in the current app, from Inventory Health.
+// clamp and moves are copied word for word into hosts/P10-moves-excess-central.jsx: its own screen, stock.excess.central.
 import React from "react";
 import { useRoot } from "../engine";
-import { Group, Menu, Page, Row, Search, Segmented, SkeletonRows, State, Stepper, Warn } from "../kit";
-import { openOldApp } from "../registry";
+import { accessFor } from "../access";
+import { Untested, tested } from "../hosts/P10-moves-tested.js";
+import { Group, Menu, NavRow, Page, Row, Search, Segmented, SkeletonRows, State, Stepper, Warn } from "../kit";
 import { stockActorRole, useExcess } from "../hosts/P10-moves.jsx";
 import { ProductPic, useGrow } from "./shared";
 
@@ -38,7 +39,7 @@ function Card({ E, c, header }) {
           <span className="nx-row__t"><span className="nx-clip2">{c.name}</span><span className="nx-t-fn nx-l2">{E.label(c.loc)} · {c.totalExcess} above target</span></span>
         </div>
         {sizes.map((s) => <SizeLine key={s.size} E={E} c={c} s={s} which={hubView ? "hub" : "central"} busy={busy} />)}
-        <Row button title={busy ? "Transferring…" : `Transfer ${total} to ${hubView ? E.label(dest) : "Central"}`} disabled={busy || total === 0 || E.busy !== false}
+        <Row button title={busy ? "Transferring…" : `Transfer ${total} to ${hubView ? E.label(dest) : "Central"}`} sub={<Untested name="excess.transfer" />} disabled={busy || total === 0 || E.busy !== false || !tested("excess.transfer")}
           onClick={() => E.transferTo(c, hubView ? "hub" : "central")} data-act="transfer" />
       </Group>
     </div>
@@ -68,9 +69,11 @@ export function ExcessScreen() {
   const r = E.lastResult;
   return (
     <Page title="Excess Stock" trail={trail} stick={56 + 52} under={<>{view}<Search value={E.search} onChange={E.setSearch} placeholder="Search products" /></>}>
-      <Group header="Hubs" footer="Hub sneakers over target, back to Central. Opens Inventory Health, Excess Inventory, in the current app.">
-        <Row icon="parcel" title="Excess to Central" chevron onClick={() => openOldApp("stock.health")} data-act="excess-central" />
-      </Group>
+      {accessFor(app).canOpen("stock.excess.central") && (
+        <Group header="Hubs" footer="Hub stock over target, back to Central. Also under Inventory Health.">
+          <NavRow to="stock.excess.central" icon="parcel" />
+        </Group>
+      )}
       <Group footer={`Above approved targets${E.movedTotal > 0 ? `. ${E.movedTotal} units moved this session` : ""}. Printing a pick list moves nothing: confirm here after.${E.locFilter !== "all" ? ` Showing ${E.label(E.locFilter)} only.` : ""}`}>
         <Row title="Excess Rebalance" value={`${shown.length} product${shown.length === 1 ? "" : "s"}`} />
         {r && <Row icon="check" title={`${r.name}: ${r.moved} units to ${String(r.dest).split(" + ").map((d) => E.label(d)).join(" + ")}`} />}

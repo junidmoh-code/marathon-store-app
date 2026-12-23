@@ -19,6 +19,22 @@ const excessSetUp = (p) => p.evaluate(() => {
 });
 const excess = { as: "super", size: "iphone", ...stock("excess") };
 
+// Excess to Central has nothing over target in the made-up data either. The same set-up in both apps: Hub 2's
+// footwear default switched on with a run of 1 for every size Hub 2 holds 3 or more of, so those cells show
+// excess. A made-up config value in the fake database only, before anything is tapped; the app writes nothing here.
+const centralSetUp = (p) => p.evaluate(() => {
+  const st = window.__qa.get("stock/hub2") || {}, run = {};
+  for (const pid of Object.keys(st)) for (const k of Object.keys(st[pid] || {})) if ((st[pid][k]?.qty || 0) >= 3) run[k] = 1;
+  window.__qa.set("config/refillEngine/footwearTargets", { hub2: true });
+  window.__qa.set("config/refillEngine/footwearRunByLocation/hub2", run);
+  return Object.keys(run).length;
+});
+// The old app opens it from Inventory Health (HealthView "Excess Inventory"); the new one from Excess Stock
+// (an admin's row to stock.excess.central). Both then pick Hub 2 and open the first card.
+const central = { as: "super", size: "iphone" };
+const oldCentral = async (p) => { await centralSetUp(p); await p.settle(); await p.say("Excess Inventory"); await p.say("Hub 2"); await p.tap('[role=button][aria-expanded="false"]'); };
+const newCentral = async (p) => { await centralSetUp(p); await p.settle(); await p.tap("[data-to='stock.excess.central']"); if (await p.$('[aria-label="Hub"]')) await p.say("Hub 2", { in: '[aria-label="Hub"]' }); await p.tap("[data-act=card]"); };
+
 export const jobs = [
   // ── In Transit (C101) ──
   { ...transit, name: "transit: receive a transfer in full",
@@ -42,10 +58,26 @@ export const jobs = [
     old: async (p) => { await excessSetUp(p); await p.settle(); await p.say("→ Central"); await p.say("−"); await p.say("Transfer ", { in: "body" }); },
     new: async (p) => { await excessSetUp(p); await p.settle(); await p.say("To Central"); await p.tap("[data-card] button[aria-label^=Less]"); await p.tap("[data-act=transfer]"); } },
 
+  // ── Excess to Central (C052, C053): a guarded screen, its logic copied word for word ──
+  { ...central, role: "health", name: "excess to central: send a card's whole excess",
+    // The new app opens on Excess Stock first: its Move Excess listeners are the old Stock tab's, not Health's.
+    old: async (p) => { await oldCentral(p); await p.say("Transfer ", { in: "body" }); },
+    new: async (p) => { await newCentral(p); await p.tap("[data-act=transfer]"); } },
+  { ...central, role: "health", name: "excess to central: send one fewer, then undo",
+    old: async (p) => { await oldCentral(p); await p.say("−"); await p.say("Transfer ", { in: "body" }); await p.say("Undo"); },
+    new: async (p) => { await newCentral(p); await p.tap("[data-card] button[aria-label^=Less]"); await p.tap("[data-act=transfer]"); await p.say("Undo"); } },
+
   // ── Shipment Release (C159): the owner, and the switch ──
   { as: "super", size: "iphone", role: "stock_hold", name: "shipment: the box arrived, release it",
     old: (p) => p.say("📦 Box arrived — release"),
     new: (p) => p.tap("[data-act=release]") },
+  { as: "super", size: "iphone", role: "stock_hold", name: "shipment: one line did not arrive; it is carried, the rest released",
+    old: async (p) => { await p.say("Check the lines"); await p.say("Not arrived"); await p.say("📦 Box arrived — release"); },
+    new: async (p) => { await p.tap("[data-act=lines]"); await p.tap("[data-act=not-arrived]"); await p.tap("[data-act=release]"); } },
+  { as: "super", size: "iphone", role: "stock_hold", name: "shipment: the owner names a delegate",
+    // The first account in the list, as both apps list them (Object.entries of the one users read).
+    old: async (p) => { const n = await p.evaluate(() => { const [uid, u] = Object.entries(window.__qa.get("users") || {})[0] || []; return u?.username || String(uid).slice(0, 6); }); await p.say(n, { in: "div[style*='flex-wrap']" }); },
+    new: (p) => p.tap("[data-act=delegate]") },
   { as: "super", size: "iphone", role: "stock_hold", name: "shipment: the owner turns holding off",
     old: (p) => p.say("Turn OFF"),
     new: (p) => p.tap('[role=switch][aria-label="Holding"]') },
