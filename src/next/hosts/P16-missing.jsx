@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { createHost } from "../engine";
 import { showToast } from "../kit";
-import { NOT_TESTED, writesOn } from "../packages/P16-missing.js";
+import { NOT_TESTED, mayWrite, undoJob } from "../packages/P16-missing.js";
 import { useNav } from "../nav";
 import { SCREENS, openOldApp } from "../registry";
 import { enginePolicyVisibleForViewer } from "../../config/enginePolicy";
@@ -25,10 +25,13 @@ const body = createHost(({ props, onHeld }) => {
   const t = v.toast;
   useEffect(() => {
     if (!t) { showToast(null); return; }
-    const undoOn = !!t.undo && writesOn("undo");
+    // Which Undo this is: a card's by its done label; the Unmark of Not Listed has no card. Unknown: every card Undo must be on.
+    const label = t.key ? latest.current.done[t.key]?.label : null;
+    const allowed = () => (t.key && label == null ? ["undoSolve", "undoDivision", "undoHide"].every(mayWrite) : mayWrite(undoJob(label)));
+    const undoOn = !!t.undo && allowed();
     showToast({
       text: `${t.text}${t.undo && !undoOn ? ` (Undo: ${NOT_TESTED})` : ""}`, bad: !t.ok, icon: "check",
-      action: undoOn ? { text: "Undo", onClick: () => { const L = latest.current; if (t.key && L.done[t.key]?.busy) return; L.runUndo(t.key, t.undo); } } : undefined,
+      action: undoOn ? { text: "Undo", onClick: () => { if (!allowed()) return; const L = latest.current; if (t.key && L.done[t.key]?.busy) return; L.runUndo(t.key, t.undo); } } : undefined,
     }, 0);
   }, [t]);
   useEffect(() => () => { if (latest.current.toast) showToast(null); }, []);

@@ -6,12 +6,22 @@
 import { createElement } from "react";
 import { screen } from "../lazy";
 
-/** Buttons that write stay off on the preview (live data) until their same-writes test AND review have passed
- *  (Junid, 22:55, S145-LANES). The test build runs on made-up data (window.__qa is its fake database), so the
- *  buttons work there and writes/P16-missing.mjs can prove them. Set a job to true only after both have passed. */
-export const TESTED = { solve: false, division: false, hide: false, undo: false, unhide: false, unmark: false, history: false };
-export const writesOn = (job) => TESTED[job] === true || (typeof window !== "undefined" && !!window.__qa);
+import { writeSwitch } from "../writes";
+
+/** THE ONE WRITE SWITCH (S145-ANSWERS 1): a job is true here only with a named passed same-writes test AND review.
+ *  One key per write job:
+ *    solve         Solve (takes and gives back the solve claim, then the hook's writes)   [list card and Send to Shops]
+ *    division      the division mark (second tap of the division button)
+ *    hide          Hide a restock until it is received again
+ *    undoSolve, undoDivision, undoHide, undoUnmark   the Undo of each of those (card or message)
+ *    unhide        Unhide, in Hidden and in Not Listed (the same update)
+ *    unmark        Unmark, in Not Listed
+ *    historyUndo   Undo of an auto-solve in History */
+const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
 export const NOT_TESTED = "Not tested yet";
+// Which Undo a settled card or a message carries, by today's own done label (MissingProductsScreen.jsx: settle()).
+export const undoJob = (label) => (label == null ? "undoUnmark" : /^Sent /.test(label) ? "undoSolve" : /^Hidden /.test(label) ? "undoHide" : "undoDivision");
 
 const file = () => import("../screens/P16-missing.jsx");
 export default {

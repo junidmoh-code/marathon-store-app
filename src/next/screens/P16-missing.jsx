@@ -13,13 +13,10 @@ import { Button, Cover, Group, IconButton, Menu, Page, Row, Search, Segmented, S
 import { useNav } from "../nav";
 import { Photos, ProductPic } from "./shared";
 import { useMissing } from "../hosts/P16-missing.jsx";
-import { NOT_TESTED, writesOn } from "../packages/P16-missing.js";
+import { AutoSolveHistory, HiddenProducts, NotListed } from "./P16-missing-more.jsx";
+import { NOT_TESTED, mayWrite, undoJob } from "../packages/P16-missing.js";
 import { KINDS, NO_PICK, PAGE } from "../../components/stock/MissingProductsScreen.engine.jsx";
 import { useMissingRowEngine } from "../../components/stock/MissingRow.engine.jsx";
-import { fmtAt, useHiddenProductsEngine } from "../../components/stock/HiddenProducts.engine.jsx";
-import { useAutoSolveHistoryEngine, when } from "../../components/stock/AutoSolveHistory.engine.jsx";
-import { HIDE_REASONS, reasonLabel } from "../../components/stock/hiddenProductsCore";
-import { actionFor } from "../../components/stock/NotListed";
 import { sectionName } from "../../utils/networkRegistry";
 import { formatSize } from "../../utils/sizeLabel";
 
@@ -48,9 +45,11 @@ function useCard(B, d) {
   return {
     E, row, product, busy, selected, divisionLabel, onHide, onUndo,
     pick: (id) => { if (E.armed) E.disarm(); if (!busy) B.onPick(row, id); },                       // MissingRow.jsx 233
-    solve: () => { if (E.armed) E.disarm(); if (E.ready) B.onSolve(row); },                          // MissingRow.jsx 243
-    hide: () => { if (E.armed) E.disarm(); if (!busy) onHide(row); },                                // MissingRow.jsx 205
-    undo: () => { if (!d.undoBusy) onUndo(row); },                                                   // MissingRow.jsx 262
+    solve: () => { if (!mayWrite("solve")) return; if (E.armed) E.disarm(); if (E.ready) B.onSolve(row); },        // MissingRow.jsx 243
+    hide: () => { if (!mayWrite("hide")) return; if (E.armed) E.disarm(); if (!busy) onHide(row); },              // MissingRow.jsx 205
+    undo: () => { if (!mayWrite(undoJob(d.label))) return; if (!d.undoBusy) onUndo(row); },                       // MissingRow.jsx 262
+    // the division button: its first tap only arms (no write); the guard keeps the second from marking
+    division: () => { if (!mayWrite("division")) return; E.tapDivision(); },
   };
 }
 
@@ -80,10 +79,10 @@ function Card({ B, d, nav }) {
               <ProductPic product={B.byId.get(row.twin) || { id: row.twin }} size={32} />
             </button>
           )}
-          {C.onHide && <button type="button" className="nx-cap nx-cap--grey" data-act="hide" disabled={!writesOn("hide")} onClick={C.hide} style={{ minWidth: 0, padding: "0 10px" }}>Hide</button>}
+          {C.onHide && <button type="button" className="nx-cap nx-cap--grey" data-act="hide" disabled={!mayWrite("hide")} onClick={C.hide} style={{ minWidth: 0, padding: "0 10px" }}>Hide</button>}
           {C.divisionLabel && (
-            <button type="button" className={E.armed ? "nx-cap" : "nx-cap nx-cap--grey"} data-act="division" data-armed={E.armed || undefined} disabled={!writesOn("division")}
-              aria-label={E.armed ? `Tap again to move to ${C.divisionLabel}` : `Belongs to ${C.divisionLabel} only`} onClick={E.tapDivision} style={{ minWidth: 0, padding: "0 10px" }}>{C.divisionLabel}</button>
+            <button type="button" className={E.armed ? "nx-cap" : "nx-cap nx-cap--grey"} data-act="division" data-armed={E.armed || undefined} disabled={!mayWrite("division")}
+              aria-label={E.armed ? `Tap again to move to ${C.divisionLabel}` : `Belongs to ${C.divisionLabel} only`} onClick={C.division} style={{ minWidth: 0, padding: "0 10px" }}>{C.divisionLabel}</button>
           )}
         </span>
       )}
@@ -91,7 +90,7 @@ function Card({ B, d, nav }) {
         {settled ? (
           <>
             <span className="nx-t-sub nx-l2 nx-clip" data-done-label style={{ flex: 1 }}>{d.undoBusy ? "Undoing…" : d.label}</span>
-            {C.onUndo && <button type="button" className="nx-cap nx-cap--tint" data-act="card-undo" disabled={d.undoBusy || !writesOn("undo")} onClick={C.undo}>Undo</button>}
+            {C.onUndo && <button type="button" className="nx-cap nx-cap--tint" data-act="card-undo" disabled={d.undoBusy || !mayWrite(undoJob(d.label))} onClick={C.undo}>Undo</button>}
           </>
         ) : d.state === "off" ? (
           <span className="nx-t-sub nx-l3" style={{ flex: 1 }}>Off the list</span>
@@ -102,7 +101,7 @@ function Card({ B, d, nav }) {
               : <button key={x.id} type="button" className={C.selected.includes(x.id) ? "nx-cap nx-cap--tint" : "nx-cap nx-cap--grey"} data-dest={x.id} aria-pressed={C.selected.includes(x.id)} onClick={() => C.pick(x.id)}
                 style={{ flex: "1 1 0", minWidth: 0, padding: "0 8px", overflow: "hidden", textOverflow: "ellipsis" }}>{x.name}</button>))}
             <button type="button" className={E.ready ? "nx-cap" : "nx-cap nx-cap--grey"} data-act="solve" aria-disabled={!E.ready} aria-busy={C.busy || undefined}
-              disabled={!writesOn("solve")} onClick={C.solve} style={{ opacity: E.ready || C.busy ? 1 : 0.5 }}>Solve</button>
+              disabled={!mayWrite("solve")} onClick={C.solve} style={{ opacity: E.ready || C.busy ? 1 : 0.5 }}>Solve</button>
           </>
         ) : null}
       </span>
@@ -139,7 +138,7 @@ export function Missing() {
       )}
     </div>
   ) : null;
-  const anyWrites = ["solve", "division", "hide"].some((j) => !writesOn(j));
+  const anyWrites = ["solve", "division", "hide"].some((j) => !mayWrite(j));
   let body;
   if (!divisions.length) body = <State icon="question" title="No Division" text="No division is open to this account." />;
   else if (B.requestsError) body = <State icon="warning" title="Couldn't Read the Refill Queue" text="Nothing is listed while the queue cannot be read." action={{ text: "Retry", onClick: () => window.location.reload() }} />;
@@ -161,10 +160,10 @@ export function Missing() {
       {B.notListed && B.shown.length <= B.limit && !(B.terms.length && !B.notListed.length) && (
         <Group><Row title="Not Listed" count={B.notListed.length || "0"} chevron data-act="not-listed" onClick={() => B.setView("notlisted")} /></Group>
       )}
-      <Cover open={view === "hidden"} onClose={toList} title={`Hidden (${B.hiddenCount})`}>{view === "hidden" && <Hidden B={B} />}</Cover>
-      <Cover open={view === "history"} onClose={toList} title="History">{view === "history" && <History />}</Cover>
+      <Cover open={view === "hidden"} onClose={toList} title={`Hidden (${B.hiddenCount})`}>{view === "hidden" && <HiddenProducts B={B} />}</Cover>
+      <Cover open={view === "history"} onClose={toList} title="History">{view === "history" && <AutoSolveHistory />}</Cover>
       <Cover open={view === "notlisted"} onClose={toList} title={`Not Listed${section != null ? ` · ${sectionName(network, section)}` : ""}${B.notListed ? ` (${B.notListed.length})` : ""}`}>
-        {view === "notlisted" && <NotListedList B={B} />}
+        {view === "notlisted" && <NotListed B={B} />}
       </Cover>
       <Photos photos={B.lightbox ? [B.lightbox] : null} onClose={() => B.setLightbox(null)} />
     </Page>
@@ -188,12 +187,12 @@ function SolveBody({ B, d }) {
       {settled ? (
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <span className="nx-t-h" style={{ flex: 1 }} data-done-label>{d.undoBusy ? "Undoing…" : d.label}</span>
-          {C.onUndo && <Button kind="tint" disabled={d.undoBusy || !writesOn("undo")} onClick={C.undo} data-act="card-undo">Undo</Button>}
+          {C.onUndo && <Button kind="tint" disabled={d.undoBusy || !mayWrite(undoJob(d.label))} onClick={C.undo} data-act="card-undo">Undo</Button>}
         </div>
       ) : d.state === "off" ? <span className="nx-t-sub nx-l2">Off the list</span> : B.canAct ? (
         <>
-          {!writesOn("solve") && <div className="nx-t-fn nx-yellow">{NOT_TESTED}</div>}
-          <Button busy={C.busy} disabled={!E.ready || !writesOn("solve")} onClick={C.solve} data-act="solve">
+          {!mayWrite("solve") && <div className="nx-t-fn nx-yellow">{NOT_TESTED}</div>}
+          <Button busy={C.busy} disabled={!E.ready || !mayWrite("solve")} onClick={C.solve} data-act="solve">
             {C.selected.length ? `Solve to ${C.selected.map(B.label).join(" + ")}` : "Choose Where"}
           </Button>
         </>
@@ -221,114 +220,12 @@ function SolveBody({ B, d }) {
         </Group>
       )}
       {!settled && live && (C.onHide || C.divisionLabel) && (
-        <Group footer={!writesOn("division") || !writesOn("hide") ? <Warn text={`${NOT_TESTED}.`} /> : undefined}>
-          {C.onHide && <Row title="Hide Until Received Again" button disabled={!writesOn("hide")} onClick={C.hide} data-act="hide" />}
-          {C.divisionLabel && <Row title={E.armed ? `Tap Again to Move to ${C.divisionLabel}` : `Belongs to ${C.divisionLabel} Only`} button disabled={!writesOn("division")} onClick={E.tapDivision} data-act="division" data-armed={E.armed || undefined} />}
+        <Group footer={!mayWrite("division") || !mayWrite("hide") ? <Warn text={`${NOT_TESTED}.`} /> : undefined}>
+          {C.onHide && <Row title="Hide Until Received Again" button disabled={!mayWrite("hide")} onClick={C.hide} data-act="hide" />}
+          {C.divisionLabel && <Row title={E.armed ? `Tap Again to Move to ${C.divisionLabel}` : `Belongs to ${C.divisionLabel} Only`} button disabled={!mayWrite("division")} onClick={C.division} data-act="division" data-armed={E.armed || undefined} />}
         </Group>
       )}
       <Photos photos={B.lightbox ? [B.lightbox] : null} onClose={() => B.setLightbox(null)} />
     </Page>
-  );
-}
-
-// ── Hidden (HiddenProducts.jsx, lifted) ──
-function Hidden({ B }) {
-  const H = useHiddenProductsEngine({ products: B.products, cards: B.hiddenCards, hiddenMap: B.hiddenMap });
-  const filters = [["all", "All"], ...HIDE_REASONS.map((r) => [r.key, r.label]), ["none", "No reason"]];
-  const banner = !H.canAct && <div className="nx-note nx-t-fn"><Warn text="You need a stock role to unhide. Viewing only." /></div>;
-  if (!H.rows.length) return <>{banner}<State icon="check" title="Nothing Hidden" text="Every stranded product is showing in the main list." /></>;
-  return (
-    <>
-      {banner}
-      <Group>
-        <Row title="Show" value={filters.find(([k]) => k === H.reasonFilter)?.[1]} right={<Menu label="Reason" icon="sliders" items={filters.map(([k, label]) => ({ text: label, icon: H.reasonFilter === k ? "check" : undefined, onClick: () => H.setReasonFilter(k) }))} />} />
-        <Row title={H.sort === "newest" ? "Newest First" : "Oldest First"} button onClick={() => H.setSort(H.sort === "newest" ? "oldest" : "newest")} data-act="sort" />
-      </Group>
-      {H.shown.map((r) => {
-        const p = H.byId.get(r.pid);
-        return (
-          <div key={r.pid} className="nx-item" data-hidden-row={r.pid} style={{ "--nx-ph": "56px" }}>
-            <ProductPic product={p || { id: r.pid, photoUrl: r.card?.photo }} size={56} />
-            <span className="nx-row__t" style={{ flex: 1, minWidth: 0 }}>
-              <span className="nx-clip2">{r.card?.name || p?.name || r.pid}</span>
-              <span className="nx-t-fn">{r.resolved ? <span className="nx-green">No longer missing</span> : <span className="nx-amber">Still missing · {r.card.units} units at source</span>}</span>
-              <span className="nx-t-fn nx-l2 nx-clip">{reasonLabel(r.reason)} · hidden {fmtAt(r.at)}</span>
-              {H.errPid[r.pid] && <span className="nx-t-fn nx-red">{H.errPid[r.pid]}</span>}
-            </span>
-            {H.canAct && <button type="button" className="nx-cap nx-cap--tint" data-act="unhide" disabled={H.busyPid === r.pid || !writesOn("unhide")} onClick={() => H.unhide(r.pid)}>{H.busyPid === r.pid ? "…" : "Unhide"}</button>}
-          </div>
-        );
-      })}
-      {!H.shown.length && <State icon="search" title="No Match" text="Nothing hidden matches this filter." />}
-      {H.canAct && !writesOn("unhide") && <div className="nx-note nx-t-fn"><Warn text={`${NOT_TESTED}. Unhide is switched off until its same-writes test and review pass.`} /></div>}
-    </>
-  );
-}
-
-// ── History (AutoSolveHistory.jsx, lifted; today's screen gives it no canUndo, so the default, true) ──
-function History() {
-  const canUndo = true;
-  const H = useAutoSolveHistoryEngine({ canUndo });
-  if (!H.rows.length) return H.log.settled ? <State icon="clock" title="Nothing Solved Yet" /> : <SkeletonRows n={5} photo={44} />;
-  return (
-    <div data-history>
-      {H.rows.map((u) => {
-        const auto = u.kind === "autosolve";
-        const undone = u.status === "undone" || H.ui[u.key]?.done;
-        return (
-          <div key={u.key} className="nx-item" data-history-row={u.key} style={{ "--nx-ph": "44px", minHeight: 72, opacity: undone ? 0.55 : 1 }}>
-            <ProductPic product={{ id: u.pid, photoUrl: u.photo }} size={44} />
-            <span className="nx-row__t" style={{ flex: 1, minWidth: 0 }}>
-              <span className="nx-clip">{auto ? "Auto-solved: " : u.kind === "concrete" ? "Concrete: " : "Solved: "}{u.name}</span>
-              <span className="nx-t-fn nx-l2">{auto ? u.msg || u.reason : u.msg || ""}</span>
-              <span className="nx-t-c1 nx-l3">{[u.byName, when(u.at)].filter(Boolean).join(" · ")}{undone ? " · Undone" : ""}</span>
-              {H.ui[u.key]?.err ? <span className="nx-t-fn nx-red">{H.ui[u.key].err}</span> : null}
-            </span>
-            {auto && !undone && canUndo ? (
-              <button type="button" className="nx-cap nx-cap--tint" data-undo={u.key} disabled={!!H.ui[u.key]?.busy || !writesOn("history")} onClick={() => H.onUndo(u)}>{H.ui[u.key]?.busy ? "…" : "Undo"}</button>
-            ) : null}
-          </div>
-        );
-      })}
-      {H.log.hasMore ? <Group><Row title="Show Older" button onClick={H.log.loadMore} data-act="older" /></Group> : null}
-      {!writesOn("history") && <div className="nx-note nx-t-fn"><Warn text={`${NOT_TESTED}. Undo is switched off until its same-writes test and review pass.`} /></div>}
-    </div>
-  );
-}
-
-// ── Not Listed (NotListed.jsx's rows, drawn again) ──
-function NotListedList({ B }) {
-  const rows = B.notListed;
-  const search = <div className="nx-under"><Search value={B.query} onChange={B.setQuery} placeholder="Search" /></div>;
-  if (B.requestsError) return <State icon="warning" title="Couldn't Read the Refill Queue" />;
-  if (!rows) return <>{search}<SkeletonRows n={6} photo={44} /></>;
-  if (!rows.length) return <>{search}<State icon={B.terms.length ? "search" : "check"} title={B.terms.length ? "Nothing Found" : "All Listed"} text={B.terms.length ? undefined : "Every product Central holds for this division is on the list."} /></>;
-  return (
-    <>
-      {search}
-      <div data-not-listed>
-        {rows.slice(0, B.nlLimit).map((r) => {
-          const act = actionFor(r.reason), allowed = act && B.nlCan[act], job = act && ACTION_JOB[act];
-          const busy = !!B.nlBusy[r.pid];
-          return (
-            <div key={r.pid} className="nx-item" data-not-listed-row={r.pid} data-reason={r.reason} style={{ "--nx-ph": "44px", minHeight: 68 }}>
-              <ProductPic product={B.byId.get(r.pid) || { id: r.pid, photoUrl: r.photo }} size={44} />
-              <span className="nx-row__t" style={{ flex: 1, minWidth: 0 }}>
-                <span className="nx-clip">{r.name}</span>
-                <span className="nx-t-fn nx-l2 nx-clip">
-                  <span className="nx-num" data-central-free={r.centralFree ?? r.centralUnits}>Central {r.centralFree ?? r.centralUnits} free{r.centralOwed > 0 ? ` · ${r.centralOwed} promised` : ""}</span>
-                  {" · "}<span className={r.group === "chosen" ? undefined : "nx-amber"}>{r.text}</span>
-                </span>
-              </span>
-              {allowed && (
-                <button type="button" className="nx-cap nx-cap--tint" data-act={`not-listed-${act}`} disabled={busy || (job && !writesOn(job))} onClick={() => B.onNotListed(act, r)}>{busy ? "…" : ACTION_LABEL[act]}</button>
-              )}
-            </div>
-          );
-        })}
-        {rows.length > B.nlLimit && <Group><Row title="More" button onClick={() => B.setNlLimit((n) => n + 200)} data-act="not-listed-more" /></Group>}
-        {(!writesOn("unhide") || !writesOn("unmark")) && <div className="nx-note nx-t-fn"><Warn text={`${NOT_TESTED}. Unhide and Unmark are switched off until their same-writes test and review pass.`} /></div>}
-      </div>
-    </>
   );
 }
