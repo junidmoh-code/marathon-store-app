@@ -24,7 +24,6 @@ vi.mock("../../engine/names", () => ({ useNameReviewEngine: () => ({ pending: []
 vi.mock("../../components/admin/duplicateGate", () => ({ prefillIsFresh: () => false }));
 vi.mock("../../utils/serverTime", async (orig) => ({ ...(await orig()), serverNowMs: () => 0 }));
 
-import fs from "node:fs";
 const { AdminHost, useAdmin, useProductDetail, useSaveIssues } = await import("../hosts/P19-catalogue.jsx");
 
 const app = { products: [{ id: "p1", name: "Test Runner One" }], orders: [] };
@@ -83,15 +82,5 @@ describe("Needs a Person (productSaveIssues)", () => {
     expect(a).toEqual(m.issues); expect(b).toBe(a);
     await act(async () => { r.update(<><AdminHost app={app} onExit={() => {}} onHeld={() => {}} /><ListReader /><OtherReader /></>); });
     expect(m.calls).toHaveLength(1);
-  });
-  it("the read is a word-for-word copy of SaveIssuesList.jsx", () => {
-    const mine = fs.readFileSync(new URL("../hosts/P19-catalogue.jsx", import.meta.url), "utf8");
-    const old = fs.readFileSync(new URL("../../createProduct/SaveIssuesList.jsx", import.meta.url), "utf8");
-    const from = mine.indexOf("  const [issues, setIssues] = useState([]);"), to = mine.indexOf("  }, []);\n", from) + "  }, []);\n".length;
-    expect(from).toBeGreaterThan(0);
-    const copy = mine.slice(from, to);
-    expect(copy.split("\n").length).toBeGreaterThan(14);
-    expect(old).toContain(copy);
-    expect(old).toContain("const REFRESH_MS = 10 * 60 * 1000;"); expect(mine).toContain("const REFRESH_MS = 10 * 60 * 1000;");
   });
 });

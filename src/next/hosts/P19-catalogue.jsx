@@ -12,40 +12,16 @@ import { useProductDetailEngine } from "../../engine/productDetail";
 import { useNameReviewEngine } from "../../engine/names";
 import { prefillIsFresh } from "../../components/admin/duplicateGate";
 import { serverNowMs } from "../../utils/serverTime";
-import { httpsCallable } from "firebase/functions";
-import { functions } from "../../firebase";
+import { useSaveIssuesEngine } from "../../createProduct/SaveIssuesList.engine.jsx";
 
 const NONE = [];
 
 // "Needs a person" (src/createProduct/SaveIssuesList.jsx, C347): today's Products list draws <SaveIssuesList />
 // (App.jsx, AdminView), which reads productSaveIssues when the list opens and every 10 minutes while it is in
-// front. That read sits in an effect of the old component that nothing exports and the lifter cannot move, so
-// useSaveIssuesRead is an EXACT COPY of those lines (the lead's rule: a copy with a text test;
-// P19-catalogue-host.test.jsx reads the old file and fails if the two differ). It runs ONCE, with the AdminHost
+// front. That read is lifted word for word (lift-P20: useSaveIssuesEngine). It runs ONCE, with the AdminHost
 // (open while the list, a product, Add or Share Out is open, as AdminView is today); the list and P20's Still
-// Saving both read it with useSaveIssues, so it is never read twice. When lift-P20 is joined:
-// const saveIssues = createHost(() => useSaveIssuesEngine({}).issues);
-/* ---- EXACT COPY of SaveIssuesList.jsx (REFRESH_MS, and the first lines of SaveIssuesList) ---- */
-const REFRESH_MS = 10 * 60 * 1000;
-function useSaveIssuesRead() {
-  const [issues, setIssues] = useState([]);
-  useEffect(() => {
-    let alive = true, call = null;
-    const load = async () => {
-      try {
-        if (!call) call = httpsCallable(functions, "productSaveIssues", { timeout: 20000 });
-        const res = await call({});
-        if (alive) setIssues(Array.isArray(res?.data?.issues) ? res.data.issues : []);
-      } catch { /* not deployed yet, no signal, no permission: show nothing, try again later */ }
-    };
-    load();
-    const t = setInterval(() => { if (typeof document === "undefined" || !document.hidden) load(); }, REFRESH_MS);
-    return () => { alive = false; clearInterval(t); };
-  }, []);
-  return issues;
-}
-/* ---- end of the copy ---- */
-const saveIssues = createHost(useSaveIssuesRead);
+// Saving both read it with useSaveIssues, so it is never read twice.
+const saveIssues = createHost(() => useSaveIssuesEngine({}).issues);
 
 // The list's engine (AdminView): search, category, counts, the all-time sales line, and P20's add flow.
 // Each engine reports "busy" up as a plain true/false (onBusy), so the host itself never subscribes to the
