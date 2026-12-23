@@ -1,18 +1,17 @@
-// @vitest-environment jsdom
 // The frame rests when nothing happens. (23 Dec 2026: it drew itself again without end, which used the battery and broke the edge swipe.)
-import React, { act, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { expect, it } from "vitest";
+import React, { useState } from "react";
+import { act, create } from "react-test-renderer";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useNavState } from "./nav";
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const SHOP = { key: "shop", root: "shop.browse" }, YOU = { key: "you", root: "you.home" };
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {}, history: { pushState() {} } }); });
+afterEach(() => vi.unstubAllGlobals());
 
 it("does not draw again by itself, also after tabs arrive", async () => {
-  let draws = 0, nav, addTab;
+  let draws = 0, nav, addTab, root;
   function Frame() { const [tabs, setTabs] = useState([SHOP]); addTab = () => setTabs([SHOP, YOU]); nav = useNavState(tabs, { tab: "shop", keys: [] }); draws += 1; return null; }
-  const root = createRoot(document.createElement("div"));
-  await act(async () => { root.render(<Frame />); });
+  await act(async () => { root = create(<Frame />); });
   await act(async () => { addTab(); });
   expect(nav.stacks.you[0].key).toBe("you.home");
   const before = draws;
