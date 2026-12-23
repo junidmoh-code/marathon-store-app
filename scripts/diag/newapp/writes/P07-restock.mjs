@@ -47,12 +47,17 @@ export const jobs = [
   // Writes nothing to the database; the remembered line is a device value, compared all the same.
   { ...src, name: "Hub 2: switch to Clothing", quiet: true,
     old: async (p) => { await p.say("Hub 2 Refill"); await p.say("Clothing"); await p.wait(2500); },
-    new: async (p) => { await go(p); await p.say("Hub 2", { in: "[aria-label=List]" }); await p.say("Clothing", { in: "[aria-label=Line]" }); await p.wait(2500); } },
+    // The new list chooser is a Menu (screens/P07-restock.jsx ListMenu: button "Choose a list", items in [role=menu]).
+    new: async (p) => { await go(p); await p.say("Choose a list"); await p.say("Hub 2 Refill", { in: "[role=menu]" }); await p.say("Clothing", { in: "[aria-label=Line]" }); await p.wait(2500); } },
 
   // Self-checks: a planted difference on a request row must be CAUGHT.
   { ...src, name: "self-check: fulfilling another line is caught", expect: "different",
     old: async (p) => { await p.say("Fulfil"); await p.say("Central"); await p.say("Transfer & Fulfil"); await p.wait(4000); },
     new: async (p) => { await openSheet(p, 1); await p.tap("[data-act=from-central]"); await p.tap("[data-act=transfer]"); await p.wait(4000); } },
+  // Same line, a different quantity: the old app sends all of it, the new one one less (needs a first line asking 2+).
+  { ...src, name: "self-check: sending a different quantity is caught", expect: "different",
+    old: async (p) => { await p.say("Fulfil"); await p.say("Central"); await p.say("Transfer & Fulfil"); await p.wait(4000); },
+    new: async (p) => { await openSheet(p); await p.tap("[data-act=from-central]"); await p.tap("[aria-label='Less quantity']"); await p.tap("[data-act=transfer]"); await p.wait(4000); } },
   { ...src, name: "self-check: Out of Stock on another line is caught", expect: "different",
     old: async (p) => { await p.say("Out of Stock"); await p.wait(3000); },
     new: async (p) => { await go(p); await p.tap("[data-act=out]", 1); await p.wait(3000); } },
