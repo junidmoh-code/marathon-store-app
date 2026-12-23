@@ -11,12 +11,17 @@ import { labelFor } from "../../components/stock/locations";
 import { PrimaryPhoto } from "../../components/shared/PrimaryPhoto.jsx";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { useHub } from "../engine";
-import { Button, Cover, Group, Icon, Page, Row, Segmented, Sheet, SkeletonRows, State, Stepper, ToastView } from "../kit";
+import { Button, Cover, Warn, Group, Icon, Page, Row, Segmented, Sheet, SkeletonRows, State, Stepper, ToastView } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { useConcrete, useLayby, usePulls } from "../hosts/P05-layby.jsx";
 import { HubLists } from "./hub";
 import { ProductPic, useGrow } from "./shared";
 
+// Junid, 22:55: on the live preview a button that writes stays switched off, with "Not tested yet" beside it, until its
+// same-writes test and its review have passed. The made-up test build (window.__qa) keeps them on so that test can run.
+const PASSED = { receive: false, send: false };
+const untested = (k) => !PASSED[k] && !(typeof window !== "undefined" && window.__qa);
+const NOT_YET = "Not tested yet. This button is switched off here until it is tested; use the current app for now.";
 const hasTab = (H, k) => !!H?.tabDefs?.some(([key]) => key === k);
 const items = (n) => (typeof n === "number" ? `${n} item${n === 1 ? "" : "s"}` : "—");
 
@@ -31,24 +36,24 @@ function LaybyList({ H, E }) {
   const nav = useNav(), scr = useScreen();
   const seg = <Segmented label="Which parcels" value={E.sub} onChange={E.setSub} options={[["receiving", "Receiving", E.receiving.length || null], ["exceptions", "Exceptions", E.exceptions.length || null]]} />;
   const scan = () => { E.setFlash(null); E.setScanning(true); nav.push("orders.layby.scan"); };
-  const [n, end] = useGrow(E.receiving.length, E.sub);
+  const [n, end] = useGrow(E.receiving.length, E.sub); const off = untested("receive");
   return (
     <>
       <Page title="Layby" stick={62} under={seg}>
         <HubLists here="layby" />
         {E.sub === "receiving" ? <>
-          <Group footer="Scan the code on the parcel label, or type its invoice number.">
-            <Row icon="scan" title="Scan Layby" button chevron onClick={scan} data-act="scan" />
+          <Group footer={off ? <Warn text={NOT_YET} /> : "Scan the code on the parcel label, or type its invoice number."}>
+            <Row icon="scan" title="Scan Layby" button chevron disabled={off} onClick={scan} data-act="scan" />
           </Group>
           <div className="nx-form" style={{ margin: "0 var(--m-side) 22px", maxWidth: 680 }}>
             <div className="nx-field">
               <input aria-label="Invoice number" placeholder="Invoice number, e.g. L-00045" value={E.manual} autoCapitalize="characters" autoComplete="off" enterKeyHint="go"
-                onChange={(e) => E.setManual(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") E.onManual(); }} data-testid="layby-manual" />
-              <button type="button" className="nx-cap nx-cap--tint" data-act="receive-typed" disabled={!E.manual.trim() || E.busy} onClick={E.onManual}>Receive</button>
+                onChange={(e) => E.setManual(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !off) E.onManual(); }} data-testid="layby-manual" />
+              <button type="button" className="nx-cap nx-cap--tint" data-act="receive-typed" disabled={!E.manual.trim() || E.busy || off} onClick={E.onManual}>Receive</button>
             </div>
           </div>
           {E.receiving.length === 0 ? <State icon="parcel" title="No Parcels Waiting" text="No parcels awaiting receipt at this hub." />
-            : <div data-testid="layby-receiving">{E.receiving.slice(0, n).map((l) => <Receiving key={l.key} l={l} H={H} E={E} />)}{end}</div>}
+            : <div data-testid="layby-receiving">{E.receiving.slice(0, n).map((l) => <Receiving key={l.key} l={l} H={H} E={E} off={off} />)}{end}</div>}
         </> : E.exceptions.length === 0 ? <State icon="check" title="No Exceptions" text="Every dispatched parcel is accounted for." />
           : <>
             <p className="nx-t-fn nx-red" style={{ margin: "4px var(--m-side) 6px" }}>Dispatched but never scanned in past the deadline. Find {E.exceptions.length > 1 ? "these" : "this"} today.</p>
@@ -59,7 +64,7 @@ function LaybyList({ H, E }) {
     </>
   );
 }
-function Receiving({ l, H, E }) {
+function Receiving({ l, H, E, off }) {
   const late = isLaybyException(l, H.nowTick);
   return (
     <div className="nx-item" style={{ "--nx-ph": "0px", minHeight: 64 }} data-layby={l.key}>
@@ -67,7 +72,7 @@ function Receiving({ l, H, E }) {
         <span style={{ display: "flex", alignItems: "center", gap: 8 }}><b className="nx-t-h nx-num">{l.invoiceNo || "—"}</b>{late && <span className="nx-t-c1 nx-red" style={{ fontWeight: 700 }}>OVERDUE</span>}</span>
         <span className="nx-t-fn nx-l2 nx-clip2">{l.customerName || "—"} · {items(l.itemCount)} · from {labelFor(l.originStore)}</span>
       </span>
-      <button type="button" className="nx-cap" data-act="receive" aria-label={`Receive ${l.invoiceNo || "parcel"}`} disabled={E.busy}
+      <button type="button" className="nx-cap" data-act="receive" aria-label={`Receive ${l.invoiceNo || "parcel"}`} disabled={E.busy || off}
         onClick={() => E.tryReceive({ laybyId: l.laybyId || l.key, invoiceNo: normalizeInvoiceNo(l.invoiceNo) })}>Receive</button>
     </div>
   );
@@ -147,7 +152,7 @@ function SendSheet({ H, E }) {
   return (
     <Sheet open={!!c} onClose={E.close} detent="content" title={c ? E.nameOf(c.productId) : " "} label="Send"
       lead={c ? <ProductPic product={H.whProductsById?.[c.productId]} size={44} /> : null}
-      footer={c && <Button kind={total > 0 ? "fill" : "red"} data-act="send" onClick={() => E.send(c)}>{total > 0 ? `Send ${total} to ${to}` : "Reject All"}</Button>}>
+      footer={c && <>{untested("send") && <p className="nx-t-fn nx-yellow" style={{ margin: "0 0 8px" }}>{NOT_YET}</p>}<Button kind={total > 0 ? "fill" : "red"} data-act="send" disabled={untested("send")} onClick={() => E.send(c)}>{total > 0 ? `Send ${total} to ${to}` : "Reject All"}</Button></>}>
       {c && <>
         <p className="nx-t-sub nx-amber" style={{ margin: "0 0 8px", fontWeight: 600 }}>Send to {to}</p>
         <Group>{c.lines.map((l) => {
