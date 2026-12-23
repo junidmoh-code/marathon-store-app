@@ -329,7 +329,7 @@ export default function PrintedBarcodeCapture({
         <input value={typed} onChange={(e) => setTyped(e.target.value)}
                aria-label="Printed barcode number from the box"
                inputMode="numeric" placeholder="…or type the number, e.g. 6291106065114"
-               style={{ ...input, ...sg.field, flex: 1, minWidth: 0, minHeight: 48, fontSize: 16, fontVariantNumeric: "tabular-nums" }} />
+               style={{ ...input, ...sg.field, boxSizing: "border-box", flex: 1, minWidth: 0, minHeight: 48, fontSize: 16, fontVariantNumeric: "tabular-nums" }} />
         <button type="submit" disabled={!typed.trim() || !!working || busy}
                 style={{ ...bGray, minHeight: 48, padding: "0 20px", borderRadius: R.pill }}>Set</button>
       </form>

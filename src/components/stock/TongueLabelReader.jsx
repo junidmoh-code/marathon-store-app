@@ -392,7 +392,7 @@ export function TongueLabelReader({ busy, big = false, onCode, onTokens = null, 
               style={{ display: "flex", gap: 8, marginTop: 10 }}>
           <input value={typed} onChange={(e) => setTyped(e.target.value)}
                  placeholder="…or type the style number, e.g. CT8527-016"
-                 style={{ ...input, ...sg.field, flex: 1, minWidth: 0, minHeight: 48, fontSize: 15 }} />
+                 style={{ ...input, ...sg.field, boxSizing: "border-box", flex: 1, minWidth: 0, minHeight: 48, fontSize: 15 }} />
           <button type="submit" disabled={!typed.trim() || reading || busy} style={{ ...bGray, ...sg.quiet, borderRadius: R.sm, minHeight: 48, padding: "0 20px" }}>Set</button>
         </form>
       )}

@@ -149,7 +149,7 @@ function Tile({ entry, onOpen, onEdit, onDelete, busy }) {
         value={draftTags !== null ? draftTags : (entry.tags || []).join(", ")}
         placeholder="tags, comma separated"
         onChange={(e) => setDraftTags(e.target.value)}
-        style={{ ...inputStyle, ...sg.field, fontSize: 12, minHeight: 40, padding: "6px 9px" }}
+        style={{ ...inputStyle, ...sg.field, boxSizing: "border-box", fontSize: 12, minHeight: 40, padding: "6px 9px" }}
       />
 
       <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>

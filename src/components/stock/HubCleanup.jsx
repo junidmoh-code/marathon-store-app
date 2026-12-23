@@ -1457,7 +1457,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                       style={{ display: "flex", gap: 6, flex: 1 }}>
                   <input value={manual} onChange={(e) => setManual(e.target.value)}
                          placeholder="…or type its digits"
-                         style={{ ...input, background: T.card, flex: 1, minWidth: 0, minHeight: 44, fontSize: 13 }} />
+                         style={{ ...input, boxSizing: "border-box", background: T.card, flex: 1, minWidth: 0, minHeight: 44, fontSize: 13 }} />
                   <button type="submit" style={{ ...bGhost, background: T.card, minHeight: 44, minWidth: 48, padding: "0 12px", fontSize: 12.5 }}>Go</button>
                 </form>
               </div>
@@ -1542,7 +1542,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                       style={{ display: "flex", gap: 6, flex: 1 }}>
                   <input value={manual} onChange={(e) => setManual(e.target.value)}
                          placeholder="…or type its digits"
-                         style={{ ...input, background: T.card, flex: 1, minWidth: 0, minHeight: 44, fontSize: 13 }} />
+                         style={{ ...input, boxSizing: "border-box", background: T.card, flex: 1, minWidth: 0, minHeight: 44, fontSize: 13 }} />
                   <button type="submit" style={{ ...bGhost, background: T.card, minHeight: 44, minWidth: 48, padding: "0 12px", fontSize: 12.5 }}>Go</button>
                 </form>
               </div>
@@ -3026,7 +3026,7 @@ function CountPanel({ panel, hub, hubStock, counted, busy, canAdjust, offSources
               <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
                 <input inputMode="numeric" pattern="[0-9]*" value={actual} placeholder="Different? Enter the real count"
                        onChange={(e) => setActual(e.target.value.replace(/\D/g, ""))}
-                       style={{ ...input, flex: 1, minWidth: 0, minHeight: 56, fontSize: 17, textAlign: "center" }} />
+                       style={{ ...input, boxSizing: "border-box", flex: 1, minWidth: 0, minHeight: 56, fontSize: 17, textAlign: "center" }} />
                 <button type="button" disabled={busy || actual === ""}
                   onClick={() => record_({ actualCount: Number(actual) })}
                   style={{ ...bGreen, minHeight: 56, minWidth: 92, borderRadius: R.sm, padding: "0 20px", fontSize: 15, opacity: actual === "" ? 0.4 : 1 }}>

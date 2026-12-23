@@ -289,7 +289,7 @@ export default function AttentionView({ products, onExit }) {
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search…"
           aria-label="Search products"
-          style={{ ...input, ...sg.field, padding: "7px 14px", minHeight: 44, fontSize: 13, borderRadius: R.pill, maxWidth: 320, minWidth: 0 }}
+          style={{ ...input, ...sg.field, boxSizing: "border-box", padding: "7px 14px", minHeight: 44, fontSize: 13, borderRadius: R.pill, maxWidth: 320, minWidth: 0 }}
         />
       </div>
 

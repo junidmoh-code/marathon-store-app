@@ -37,7 +37,7 @@ import { T, R, sg } from "../../theme/tokens";
 const count = (n) => new Intl.NumberFormat("en-ZA").format(n || 0);
 const fmt = (v) => (typeof v === "number" ? `R${v.toLocaleString("en-ZA", { maximumFractionDigits: 2 })}` : "—");
 
-const INPUT = { ...sg.field, padding: "8px 12px", minHeight: 44, fontSize: 13, fontFamily: FONT };
+const INPUT = { ...sg.field, boxSizing: "border-box", padding: "8px 12px", minHeight: 44, fontSize: 13, fontFamily: FONT };
 const BTN = (on) => ({ ...(on ? sg.tinted : sg.quiet), borderRadius: R.pill, padding: "8px 14px", minHeight: 44, fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: FONT });
 
 export default function MarketingView({ products, onExit }) {
@@ -229,10 +229,10 @@ export default function MarketingView({ products, onExit }) {
           <button onClick={() => setMode("percent")} style={BTN(mode === "percent")}>% change</button>
           <button onClick={() => setMode("absolute")} style={BTN(mode === "absolute")}>Set price</button>
           {mode === "percent"
-            ? <input value={percentDraft} onChange={(e) => setPercentDraft(e.target.value)} placeholder="% e.g. -20" aria-label="Percentage change" inputMode="decimal" style={{ ...INPUT, width: 92 }} />
+            ? <input value={percentDraft} onChange={(e) => setPercentDraft(e.target.value)} placeholder="% e.g. -20" aria-label="Percentage change" inputMode="decimal" style={{ ...INPUT, width: 118 }} />
             : <>
-                <input value={stockDraft} onChange={(e) => setStockDraft(e.target.value)} placeholder="Stock (R)" aria-label="New stock price" inputMode="decimal" style={{ ...INPUT, width: 90 }} />
-                <input value={retailDraft} onChange={(e) => setRetailDraft(e.target.value)} placeholder="Retail (R)" aria-label="New retail price" inputMode="decimal" style={{ ...INPUT, width: 90 }} />
+                <input value={stockDraft} onChange={(e) => setStockDraft(e.target.value)} placeholder="Stock (R)" aria-label="New stock price" inputMode="decimal" style={{ ...INPUT, width: 116 }} />
+                <input value={retailDraft} onChange={(e) => setRetailDraft(e.target.value)} placeholder="Retail (R)" aria-label="New retail price" inputMode="decimal" style={{ ...INPUT, width: 116 }} />
               </>}
           <button onClick={openPreview} style={{ ...BTN(true), ...sg.primary }}>Preview…</button>
           <button onClick={() => setSelected(new Set())} style={{ background: "none", border: "none", color: T.label2, fontSize: 13, minHeight: 44, padding: "0 8px", cursor: "pointer", fontFamily: FONT }}>Clear</button>

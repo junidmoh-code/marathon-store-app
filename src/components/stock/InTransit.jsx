@@ -279,7 +279,7 @@ export default function InTransit({ products = [], registry: registryProp, actor
                       value={edits[t.id]?.[r.rowId] ?? r.qty}
                       onChange={(e) => setEdit(t.id, r.rowId, e.target.value, r.qty)}
                       disabled={busy}
-                      style={{ ...input, width: 64, minHeight: 44, textAlign: "center", padding: "7px 6px", fontSize: "1.1rem", fontWeight: 800, fontVariantNumeric: "tabular-nums" }}
+                      style={{ ...input, boxSizing: "border-box", width: 78, minHeight: 44, textAlign: "center", padding: "7px 6px", fontSize: "1.1rem", fontWeight: 800, fontVariantNumeric: "tabular-nums" }}
                     />
                   )}
                 </div>

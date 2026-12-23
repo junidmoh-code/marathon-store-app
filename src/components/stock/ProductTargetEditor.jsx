@@ -222,7 +222,7 @@ export default function ProductTargetEditor({ seat, ctx, label, onDone, onFail, 
                 // nothing, and never as zero.
                 placeholder={inh ? String(inh.target) : "—"}
                 aria-label={`${label} ${row.label} keep`} disabled={!canWrite}
-                style={{ ...input, textAlign: "center", padding: "6px 4px", minWidth: 0, width: "100%", fontSize: ".85rem", minHeight: 44, fontWeight: 700, fontVariantNumeric: "tabular-nums",
+                style={{ ...input, boxSizing: "border-box", textAlign: "center", padding: "6px 4px", minWidth: 0, width: "100%", fontSize: ".85rem", minHeight: 44, fontWeight: 700, fontVariantNumeric: "tabular-nums",
                   border: errors[k] ? "1px solid rgba(248,113,113,.6)" : input.border }} />
               <div style={{ fontSize: ".72rem", color: GRAY, textAlign: "center" }}>
                 {numOrNull(row.target) !== null ? "own row" : nowLabel(ctx, loc, pid, k, inh, row.onHand)}
@@ -239,7 +239,7 @@ export default function ProductTargetEditor({ seat, ctx, label, onDone, onFail, 
         <input inputMode="numeric" value={draft.reorderPoint} onChange={(e) => setRp(e.target.value)}
           placeholder={rpInherited ? String(rpInherited.reorderPoint) : "—"}
           aria-label={`${label} ask at`} disabled={!canWrite}
-          style={{ ...input, width: 64, textAlign: "center", padding: "6px 4px", fontSize: ".82rem", minHeight: 44, fontVariantNumeric: "tabular-nums" }} />
+          style={{ ...input, boxSizing: "border-box", width: 74, textAlign: "center", padding: "6px 4px", fontSize: ".82rem", minHeight: 44, fontVariantNumeric: "tabular-nums" }} />
         <span style={{ fontSize: ".72rem" }}>blank follows the category</span>
       </label>
       {errors.reorderPoint && <div style={{ color: RED, fontSize: ".72rem", marginTop: 4 }}>{errors.reorderPoint}</div>}
