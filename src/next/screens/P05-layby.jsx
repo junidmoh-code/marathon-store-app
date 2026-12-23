@@ -20,7 +20,7 @@ import { ProductPic, useGrow } from "./shared";
 // Junid, 22:55: on the live preview a button that writes stays switched off, with "Not tested yet" beside it, until its
 // same-writes test and its review have passed. The made-up test build (window.__qa) keeps them on so that test can run.
 const PASSED = { receive: false, send: false };
-const untested = (k) => !PASSED[k] && !(typeof window !== "undefined" && window.__qa);
+const untested = (k) => !PASSED[k] && !(typeof window !== "undefined" && typeof window.__qa?.set === "function");
 const NOT_YET = "Not tested yet. This button is switched off here until it is tested; use the current app for now.";
 const hasTab = (H, k) => !!H?.tabDefs?.some(([key]) => key === k);
 const items = (n) => (typeof n === "number" ? `${n} item${n === 1 ? "" : "s"}` : "—");
@@ -94,7 +94,9 @@ function Exception({ l, H }) {
 
 // ── Scan a Parcel: the old camera reader, over the whole screen ───────────────
 export function LaybyScan() {
-  const E = useLayby(), nav = useNav(), scr = useScreen();
+  const H = useHub(), E = useLayby(), nav = useNav(), scr = useScreen();
+  // Opened from the search too: the camera is only there where the Receive buttons would be on.
+  const may = hasTab(H, "layby") && !untested("receive");
   const done = useRef(null);
   done.current = (raw) => { E?.onScan(raw); if (scr.top) nav.pop(); };
   // The reader restarts when onScan changes, so it is given one that never does.
@@ -102,8 +104,9 @@ export function LaybyScan() {
   const close = () => { E?.setScanning(false); if (scr.top) nav.pop(); };
   return (
     <>
-      <Page title="Scan a Parcel" large={false}><State icon="scan" title="Scan a Parcel" text="Point the camera at the QR code on the parcel label." /></Page>
-      <Cover open={!!E && scr.top} onClose={close} title="Scan a Parcel">{E && <div data-testid="layby-scanner" style={{ position: "relative", minHeight: "100%" }}><QrScanner onScan={onScan} onClose={close} /></div>}</Cover>
+      <Page title="Scan a Parcel" large={false}>{!H ? <SkeletonRows n={2} photo={0} /> : !hasTab(H, "layby") ? <State icon="parcel" title="No Layby at This Hub" text="Layby parcels are kept at the hubs that store them." />
+        : untested("receive") ? <State icon="warning" title="Not Tested Yet" text={NOT_YET} /> : <State icon="scan" title="Scan a Parcel" text="Point the camera at the QR code on the parcel label." />}</Page>
+      <Cover open={may && !!E && scr.top} onClose={close} title="Scan a Parcel">{may && E && <div data-testid="layby-scanner" style={{ position: "relative", minHeight: "100%" }}><QrScanner onScan={onScan} onClose={close} /></div>}</Cover>
     </>
   );
 }

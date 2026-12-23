@@ -19,7 +19,7 @@ const layby = createHost(({ H }) => useLaybyTabEngine({ selectedHub: H.selectedH
 /** Keyed as the old tab was (key={`layby-${laybySub}`}), and on the hub. */
 export function LaybyHost() {
   const H = useHub();
-  return H?.selectedHub ? <layby.Host key={`${H.selectedHub}:layby-${H.laybySub}`} H={H} /> : null;
+  return H?.selectedHub && H.tabDefs?.some(([k]) => k === "layby") ? <layby.Host key={`${H.selectedHub}:layby-${H.laybySub}`} H={H} /> : null;
 }
 export const useLayby = layby.use;
 
