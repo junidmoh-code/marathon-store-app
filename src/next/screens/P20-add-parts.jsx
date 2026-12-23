@@ -61,17 +61,19 @@ export function useDistributeWhenAsked(H, how = "push") {
   useEffect(() => {
     if (!p) { asked.current = null; return; }
     if (!scr.top || asked.current === p) return;
-    asked.current = p; nav[how]("products.distribute");
+    asked.current = p; nav[how]("products.distribute", { productId: p.id, from: "add" });
   }, [p, scr.top, nav, how]);
 }
 
 /** Writing buttons stay off on the preview until their same-writes test and review have passed (Junid, 22:55).
- *  The one switch is src/next/writes.js. A job goes in PASSED ("product.save": true) only with the passed
+ *  The one switch is src/next/writes.js. A job goes in PASSED ("add.save": true) only with the passed
  *  same-writes run and the review named in the commit. P20's jobs, one per button that writes:
- *    product.save       Save Product (products.add)
+ *    add.save           Save Product (createProduct, uploads)
+ *    add.lookup         the style code lookup (resolveStyleCode, labelAlias)
+ *    add.readlabel      the billed label reader (readStyleCodeLabel): tongue label and box barcode photos
+ *    add.exempt         "Add Without a Style Code" (the exemption is written with the product)
  *    print.open         opening the print sheet (it reserves barcodes)
- *    saving.trynow      Try Now (products.add.saving)
- *    distribute.resume / distribute.create / distribute.retry   Share Out's transfer buttons */
+ *    (Still Saving and Share Out keep their own keys, in their own files) */
 const PASSED = {};
 export const mayWrite = writeSwitch(PASSED);
 export const NOT_TESTED = "Not tested yet";

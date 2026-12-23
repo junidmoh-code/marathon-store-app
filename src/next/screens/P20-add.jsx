@@ -47,7 +47,7 @@ import { Button, Cover, Group, Icon, NavRow, Page, Photo, Row, Sheet, SkeletonRo
 import { CheckRow, Field, NumberField, PickerRow } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { ProductPic } from "./shared";
-import { CandidateRows, Lead, Note, NotTested, PrintStep, mayWrite, useDistributeWhenAsked, useOpenProduct } from "./P20-add-parts.jsx";
+import { CandidateRows, Lead, Note, NOT_TESTED, NotTested, PrintStep, mayWrite, useDistributeWhenAsked, useOpenProduct } from "./P20-add-parts.jsx";
 import { BARCODE_TYPED, DUP_ADD_CTA, HubsFooter, NEW_COLOURWAY, PickMark, PoseThumb, photoHeader } from "./P20-add-more.jsx";
 
 const Step = ({ children }) => <span className="nx-t-fn nx-l2">{children}</span>;
@@ -101,7 +101,7 @@ function categoryOptions(registry, value) {
   return out;
 }
 function CategoryPicker({ H, error }) {
-  return <PickerRow label="Category" title="Category" placeholder="Select a category…" options={categoryOptions(H.taxonomy, H.form.categoryKey)} value={H.form.categoryKey || null} onChange={H.selectCategory} search error={error} />;
+  return <div data-act="category" style={{ display: "contents" }}><PickerRow label="Category" title="Category" placeholder="Select a category…" options={categoryOptions(H.taxonomy, H.form.categoryKey)} value={H.form.categoryKey || null} onChange={H.selectCategory} search error={error} /></div>;
 }
 const Fallback = ({ long }) => <Note tone="warn">{`Using the built-in category list. The live registry could not be read.${long ? " Any category added or changed in the console recently may be missing or out of date here." : ""} Reload before adding products if you are not sure.`}</Note>;
 
@@ -162,7 +162,7 @@ function GateStep({ H, products, onCancel, onAddStock }) {
   </>); }
 
   if (G.step === "unavailable") return page(<>
-    <Button data-act="retry" disabled={!!G.busy} onClick={G.lookup}>{G.busy === "resolving" ? "Checking…" : "Try the Lookup Again"}</Button>
+    <Button data-act="retry" disabled={!!G.busy || !mayWrite("add.lookup")} onClick={() => { if (!mayWrite("add.lookup")) return; G.lookup(); }}>{G.busy === "resolving" ? "Checking…" : "Try the Lookup Again"}</Button><NotTested job="add.lookup" />
     {!G.result?.claimOrphaned && <Button kind="grey" data-act="anyway" onClick={G.rejectFetched}>Add It Anyway — Enter the Details</Button>}
     {back("Back", () => { G.setStep("enter"); G.setResult(null); })}
   </>, <>
@@ -184,19 +184,20 @@ function GateStep({ H, products, onCancel, onAddStock }) {
   return (
     <>
       {page(<>
-        <Button data-act="lookup" disabled={!G.canSubmit} onClick={G.lookup}>{G.busy === "resolving" ? "Checking…" : STYLE_CODE_LOOKUP_ENABLED ? "Continue" : "Save This Code and Continue"}</Button>
+        <Button data-act="lookup" disabled={!G.canSubmit || !mayWrite("add.lookup")} onClick={() => { if (!mayWrite("add.lookup")) return; G.lookup(); }}>{G.busy === "resolving" ? "Checking…" : STYLE_CODE_LOOKUP_ENABLED ? "Continue" : "Save This Code and Continue"}</Button><NotTested job="add.lookup" />
         <Button kind="plain" data-act="cancel" onClick={onCancel}>Cancel</Button>
       </>, <>
         <Note>Sneakers arrive without boxes, so there's no barcode. Use the style code on the inside-tongue label — it's how we tell one colourway from another.{!STYLE_CODE_LOOKUP_ENABLED && " The code is saved with the product. We're not looking it up against the catalogue yet, so you go straight to the details."}</Note>
         <Group header="Photograph the Tongue Label">
-          <div style={{ padding: 12 }}><TongueLabelReader busy={!!G.busy} typed={false} onCode={G.takeLabelRead} onTokens={G.takeLabelTokens} /></div>
+          {mayWrite("add.readlabel") ? <div style={{ padding: 12 }}><TongueLabelReader busy={!!G.busy} typed={false} onCode={(...a) => { if (mayWrite("add.readlabel")) G.takeLabelRead(...a); }} onTokens={(...a) => { if (mayWrite("add.readlabel")) G.takeLabelTokens(...a); }} /></div>
+            : <Row icon="camera" title={<span className="nx-l2">Photograph the Tongue Label</span>} sub={NOT_TESTED} data-act="read-label" />}
           {G.labelPhoto && <Row title={G.photoMatchesCode ? "Label photo kept with the code" : "Label photo not kept"} sub={G.photoMatchesCode ? null : "The code was changed after this photo, so it is no longer kept as evidence for it. Retake it to attach a label photo."}
             right={G.labelPhoto.dataUrl ? <Photo src={G.labelPhoto.dataUrl} size={56} style={{ opacity: G.photoMatchesCode ? 1 : 0.4 }} /> : null} />}
         </Group>
         {G.readNote && <Note tone={G.readNote.tone}>{G.readNote.text}</Note>}
         <Group header="Or Type It In" footer={G.normalised ? `Will be saved as ${G.normalised}${isKnownStyleCodeFormat(G.normalised) ? "" : " · unusual format, but we'll still look it up"}` : "\u00a0"}>
-          <Field label="Style Code" placeholder="CT8527-016" value={G.typed} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
-            onChange={(t) => { G.setTyped(t); G.setPhotoForCode(null); }} onEnter={() => { if (G.canSubmit) G.lookup(); }} />
+          <Field label="Style Code" data-testid="style-code" placeholder="CT8527-016" value={G.typed} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
+            onChange={(t) => { G.setTyped(t); G.setPhotoForCode(null); }} onEnter={() => { if (G.canSubmit && mayWrite("add.lookup")) G.lookup(); }} />
         </Group>
         {G.error && <Note tone="bad">{G.error}</Note>}
         {/* A subordinate link, as today: the bypass must not look as easy as doing the job properly. */}
@@ -268,7 +269,7 @@ function BypassBody({ products, onCancel, onConfirm }) {
   return (
     <>
       <p className="nx-t-sub nx-l2" style={{ margin: "0 0 14px" }}>This product won't be protected against duplicates the way coded products are, so the name check below is the only thing standing between this and a second copy of a shoe we already have.</p>
-      <Group header="1 · What is it called?"><Field label="Name" placeholder="e.g. Gucci Ace Leather Sneaker" value={B.name} onChange={B.setName} onEnter={() => B.runSearch()} enterKeyHint="search" /></Group>
+      <Group header="1 · What is it called?"><Field label="Name" data-testid="bypass-name" placeholder="e.g. Gucci Ace Leather Sneaker" value={B.name} onChange={B.setName} onEnter={() => B.runSearch()} enterKeyHint="search" /></Group>
       <Group header="2 · Check we don't already have it" footer={B.duplicatesShown ? (B.matches.length === 0 ? <span className="nx-green">{`No existing product matches “${B.searchedName}”.`}</span>
         : <span className="nx-yellow">{`${B.matches.length} similar product${B.matches.length === 1 ? "" : "s"} already exist. If one of these is the shoe in your hand, cancel and add stock to it instead.`}</span>) : null}>
         <Row button title={B.duplicatesShown ? "Search Again" : "Search Existing Products"} icon="search" disabled={short} onClick={B.runSearch} data-act="dup-search" />
@@ -277,8 +278,8 @@ function BypassBody({ products, onCancel, onConfirm }) {
       <Group header="3 · Why is there no code?">{EXEMPT_REASONS.map((r) => <CheckRow key={r.key} title={r.label} sub={r.hint} on={B.reason === r.key} onChange={() => B.setReason(r.key)} />)}</Group>
       <p className="nx-t-fn nx-red" role="status" style={{ minHeight: 18, margin: "0 var(--m-side) 12px" }}>{B.ready ? "" : B.readiness === BYPASS_NEEDS_NAME ? "Enter the product name first." : B.readiness === BYPASS_NEEDS_DUPLICATE_CHECK ? "Run the duplicate search for this name before continuing." : B.readiness === BYPASS_NEEDS_REASON ? "Choose a reason." : ""}</p>
       <div style={{ display: "grid", gap: 8, paddingBottom: "var(--m-bot)" }}>
-        <Button data-act="bypass" disabled={!B.ready} onClick={B.ready ? () => onConfirm({ name: B.trimmed, reason: B.reason }) : undefined}>Add Without a Style Code</Button>
-        <Button kind="plain" onClick={onCancel}>Back to the Style Code</Button>
+        <Button data-act="bypass" disabled={!B.ready || !mayWrite("add.exempt")} onClick={() => { if (!B.ready || !mayWrite("add.exempt")) return; onConfirm({ name: B.trimmed, reason: B.reason }); }}>Add Without a Style Code</Button><NotTested job="add.exempt" />
+        <Button kind="plain" data-act="bypass-back" onClick={onCancel}>Back to the Style Code</Button>
       </div>
     </>
   );
@@ -301,12 +302,12 @@ function FormStep({ H, app, onPicked }) {
   const headwear = F.catOk && headwearCategoryKeyFor(form.name, form.categoryKey);
   return (
     <Page title="New Product" context={intake.styleCode ? <Step>Step 2 of 2</Step> : null}
-      footer={<Foot><Button data-act="save" busy={H.saving} disabled={!F.canSave || !mayWrite("product.save")} onClick={() => { if (!mayWrite("product.save")) return; H.addProduct(); }}>Save Product</Button><NotTested job="product.save" /></Foot>}>
+      footer={<Foot><Button data-act="save" busy={H.saving} disabled={!F.canSave || !mayWrite("add.save")} onClick={() => { if (!mayWrite("add.save")) return; H.addProduct(); }}>Save Product</Button><NotTested job="add.save" /></Foot>}>
       {intake.styleCode && <Group><Row title="Style Code" sub={<span className="nx-num">{intake.styleCode}</span>} icon={intake.suggestedImageUrl ? undefined : "barcode"}
         right={<>{intake.suggestedImageUrl && <Photo src={intake.suggestedImageUrl} size={44} />}<button type="button" className="nx-cap nx-cap--grey" data-act="change-code" onClick={() => H.setIntake(null)}>Change</button></>} /></Group>}
       {H.taxonomySource === "fallback" && <Fallback long />}
 
-      <Group header="Name · Required"><Field label="Name" placeholder="e.g. Nike Air Force 1 Triple White" value={form.name} onChange={(t) => setForm((f) => ({ ...f, name: t }))} error={tried && !F.nameOk ? "Enter the product name." : null} /></Group>
+      <Group header="Name · Required"><Field label="Name" data-testid="product-name" placeholder="e.g. Nike Air Force 1 Triple White" value={form.name} onChange={(t) => setForm((f) => ({ ...f, name: t }))} error={tried && !F.nameOk ? "Enter the product name." : null} /></Group>
       <Duplicates typed={form.name} products={products} locationIds={H.dupLocationIds} onPick={onPicked} />
 
       <Group header="Category · Required" footer={headwear ? <span className="nx-yellow">{H.formOneSize ? "This will be saved as Caps & Beanies, one size — caps, beanies and bucket hats always are." : "Caps, beanies and bucket hats are Caps & Beanies, one size — you will be asked to switch when you save."}</span> : null}>
@@ -318,7 +319,7 @@ function FormStep({ H, app, onPicked }) {
       <Photos H={H} F={F} />
 
       <Group header={`Opening Stock · Required${H.selectedCat ? ` · ${H.selectedCat.label}, ${H.formOneSize ? "one size" : `${F.sizeCount} sizes`}` : ""}`}>
-        <PickerRow label="Receive Into" title="Receive Into" placeholder="— location —" options={locations} value={H.recvLoc || null} onChange={H.setRecvLoc} error={tried && !F.locOk ? "Pick where this stock is landing." : null} />
+        <div data-act="receive-into" style={{ display: "contents" }}><PickerRow label="Receive Into" title="Receive Into" placeholder="— location —" options={locations} value={H.recvLoc || null} onChange={H.setRecvLoc} error={tried && !F.locOk ? "Pick where this stock is landing." : null} /></div>
       </Group>
       {!H.selectedCat ? <Lead>Pick a category above and its size breakdown appears here.</Lead> : <>
         {!H.formOneSize && <Group header="Which sizes does this product come in? · Required" footer={tried && !F.sizesOk ? <span className="nx-red">Tap the sizes this product actually comes in.</span> : "Only the sizes you select exist on this product — they alone get stock cells and barcodes."}>
@@ -336,8 +337,8 @@ function FormStep({ H, app, onPicked }) {
       </Group>
 
       <Group header="Pricing (ZAR) · Optional" footer={<PriceFlag categoryKey={form.categoryKey} stockPrice={form.stockPrice} retailPrice={form.retailPrice} />}>
-        <NumberField label="Stock Price" money value={price("stockPrice")} onChange={setPrice("stockPrice")} />
-        <NumberField label="Retail Price" money value={price("retailPrice")} onChange={setPrice("retailPrice")} />
+        <NumberField label="Stock Price" data-testid="stock-price" money value={price("stockPrice")} onChange={setPrice("stockPrice")} />
+        <NumberField label="Retail Price" data-testid="retail-price" money value={price("retailPrice")} onChange={setPrice("retailPrice")} />
       </Group>
 
       {!H.formIsClothing && <Group><SwitchRow title="Shoebox Option" sub="Auto-checked for footwear" on={!!form.hasShoeBoxOption} onChange={H.toggleShoebox} /></Group>}
@@ -439,8 +440,8 @@ function Printed({ H, products, error }) {
   return (
     <>
       <Group header="Barcode · The code already printed on the box" footer={foot}>
-        <input ref={P.fileRef} type="file" accept="image/*" capture="environment" onChange={P.handlePhoto} hidden />
-        <Row button icon="camera" title={busyText || "Photograph the Barcode"} sub="The barcode already printed on the box — not a label you stick on." disabled={H.saving || !!P.working} data-act="barcode-photo" onClick={() => P.setCameraOpen(true)} />
+        <input ref={P.fileRef} type="file" accept="image/*" capture="environment" onChange={(e) => { if (mayWrite("add.readlabel")) P.handlePhoto(e); else e.target.value = ""; }} hidden />
+        <Row button icon="camera" title={busyText || "Photograph the Barcode"} sub="The barcode already printed on the box — not a label you stick on." disabled={H.saving || !!P.working || !mayWrite("add.readlabel")} data-act="barcode-photo" onClick={() => { if (mayWrite("add.readlabel")) P.setCameraOpen(true); }} />{!mayWrite("add.readlabel") && <Row title={<span className="nx-l2">{NOT_TESTED}</span>} />}
         <Field label="Number" inputMode="numeric" {...BARCODE_TYPED} value={P.typed} onChange={P.setTyped} onEnter={() => P.applyTyped()}
           suffix={<button type="button" className="nx-cap nx-cap--grey" disabled={!P.typed.trim() || !!P.working || H.saving} onClick={() => P.applyTyped()}>Set</button>} />
         <Row button title={form.printedBarcodeAuto ? "Using a shop-generated barcode — tap to undo" : "Barcode unreadable — generate a shop barcode instead"} check={!!form.printedBarcodeAuto} disabled={H.saving || !!P.working} data-act="barcode-auto" onClick={H.useAutoBarcode} />
@@ -449,7 +450,7 @@ function Printed({ H, products, error }) {
       {form.printedBarcodeAuto && <Note tone="warn">A shop barcode will be generated on save, and you will need to print and stick a label on the box.</Note>}
       <Cover open={P.cameraOpen} onClose={() => P.setCameraOpen(false)} title="Barcode">
         {P.cameraOpen && <LabelCamera title="The barcode on the box" hint="Fill the frame with the barcode itself, straight on. One press takes three quick frames." shootLabel="◉ Capture the barcode"
-          onFrames={(frames) => { P.setCameraOpen(false); P.processFrames(frames); }} onFallback={() => { P.setCameraOpen(false); P.fileRef.current && P.fileRef.current.click(); }} onClose={() => P.setCameraOpen(false)} />}
+          onFrames={(frames) => { P.setCameraOpen(false); if (mayWrite("add.readlabel")) P.processFrames(frames); }} onFallback={() => { P.setCameraOpen(false); P.fileRef.current && P.fileRef.current.click(); }} onClose={() => P.setCameraOpen(false)} />}
       </Cover>
     </>
   );

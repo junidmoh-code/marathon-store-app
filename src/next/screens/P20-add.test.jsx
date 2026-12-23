@@ -48,6 +48,9 @@ vi.mock("../../utils/useNetwork", async () => {
 // The AdminView engine is P19's host (useAdmin): here a made-up one, every handler a mock.
 let H = null, APP = null, NAV = null;
 vi.mock("../hosts/P19-catalogue.jsx", () => ({ useAdmin: () => H }));
+// The one write switch, src/next/writes.js, as it is (nothing passed: off). ON = true is the made-up-data build.
+let ON = false;
+vi.mock("../writes", async (orig) => { const real = await orig(); return { ...real, writeSwitch: (passed) => { const r = real.writeSwitch(passed); return (job) => ON || r(job); } }; });
 vi.mock("../engine", () => ({ useRoot: () => APP, useCopy: () => null }));
 vi.mock("../nav", async (orig) => ({ ...(await orig()), useNav: () => NAV, useScreen: () => ({ id: 1, top: true, active: true, canBack: true }) }));
 
@@ -90,7 +93,7 @@ const text = () => textOf(root.root);
 const byData = (k, v) => root.root.find((n) => typeof n.type === "string" && n.props[k] === v);
 
 beforeEach(() => {
-  root = null; NAV = makeNav(); APP = { products: [], access: { canOpen: () => true } }; calls.length = 0;
+  ON = false; root = null; NAV = makeNav(); APP = { products: [], access: { canOpen: () => true } }; calls.length = 0;
   for (const f of Object.values(callables)) f.mockClear();
 });
 afterEach(async () => { if (root) await act(async () => { root.unmount(); }); root = null; });
@@ -140,7 +143,7 @@ describe("Add Product · step 1, what is it", () => {
 
 describe("Add Product · the style code gate", () => {
   it("looks the typed code up through the same callable (mocked)", async () => {
-    H = makeH({ form: form({ categoryKey: "sneakers" }), categoryChosen: true }); await draw(<AddProduct />);
+    ON = true; H = makeH({ form: form({ categoryKey: "sneakers" }), categoryChosen: true }); await draw(<AddProduct />);
     expect(btn("Continue").disabled).toBe(true);
     await type(input("CT8527-016"), "CT8527-016");
     expect(text()).toContain("Will be saved as CT8527016");
@@ -150,7 +153,7 @@ describe("Add Product · the style code gate", () => {
     expect(calls.every((n) => n in callables)).toBe(true);
   });
   it("no style code: the name must be searched and a reason chosen; the exemption is recorded as StyleCodeGate records it", async () => {
-    H = makeH({ form: form({ categoryKey: "sneakers" }), categoryChosen: true }); await draw(<AddProduct />);
+    ON = true; H = makeH({ form: form({ categoryKey: "sneakers" }), categoryChosen: true }); await draw(<AddProduct />);
     await press("This shoe has no style code");
     expect(btn("Add Without a Style Code").disabled).toBe(true);
     expect(text()).toContain("Enter the product name first.");
@@ -204,42 +207,60 @@ describe("Add Product · the form", () => {
     H = { ...H, printOpen: true, lastReceived: { productId: "p1", productName: "Made Up One", items: [{ size: "9", added: 2 }] } }; await draw(<AddProduct />);
     expect(text()).toContain("9×2"); await press("Not Now"); expect(H.setPrintOpen).toHaveBeenCalledWith(false);
     H = { ...H, printOpen: false, distribProduct: { id: "p1", name: "Made Up One" } }; await draw(<AddProduct />);
-    expect(NAV.replace).toHaveBeenCalledWith("products.distribute");
+    expect(NAV.replace).toHaveBeenCalledWith("products.distribute", { productId: "p1", from: "add" });
+    const { productIdOf, productFor } = await import("../hosts/P20-add-distribute.jsx");   // Share Out finds it by that id
+    const params = NAV.replace.mock.calls.at(-1)[1]; expect(productFor(productIdOf(params), [], H.distribProduct)).toBe(H.distribProduct);
     await press("Add Another Product"); expect(H.setShowAdd).toHaveBeenCalledWith(true);
   });
 });
 
-// The one switch, src/next/writes.js. Above it is the real one: nothing has passed, so Save Product and Print Labels
-// are off and say so. Here it is switched on, as in the made-up-data build: the same buttons call the same handlers.
+// Every button that calls a server function or writes: off with "Not tested yet" while its job has not passed,
+// its handler refusing too; on in the made-up-data build (ON), calling the same code.
 describe("writing buttons, through src/next/writes.js", () => {
+  const gate = () => makeH({ form: form({ categoryKey: "sneakers" }), categoryChosen: true });
   const perfume = () => makeH({ categoryChosen: true, intake: { styleCode: "" }, selectedCat: TAXONOMY_SEED.cats.perfumes, formSizes: ["_"], formOneSize: true, formIsPerfume: true,
     form: form({ name: "Made Up Scent", categoryKey: "perfumes", printedBarcode: "6291106065114" }), recvQtys: { _: "1" } });
-  const printing = () => makeH({ showAdd: false, printOpen: true, lastReceived: { productId: "p1", productName: "Made Up One", items: [{ size: "_", added: 1 }] } });
-  it("off without a passed test: no save, no print sheet", async () => {
-    const parts = await import("./P20-add-parts.jsx");
-    for (const job of ["product.save", "print.open"]) expect(parts.mayWrite(job), job).toBe(false);
+  const printing = () => makeH({ printOpen: true, lastReceived: { productId: "p1", productName: "Made Up One", items: [{ size: "_", added: 1 }] } });
+  it("nothing has passed: every P20-add job is off in the real switch", async () => {
+    const { mayWrite } = await import("./P20-add-parts.jsx");
+    for (const job of ["add.save", "add.lookup", "add.readlabel", "add.exempt", "print.open"]) expect(mayWrite(job), job).toBe(false);
+  });
+  it("lookup off: Continue and Enter call no server function; the tongue-label reader is not there", async () => {
+    H = gate(); await draw(<AddProduct />);
+    await type(input("CT8527-016"), "CT8527-016");
+    expect(btn("Continue").disabled).toBe(true); expect(text()).toContain("Not tested yet");
+    await act(async () => { btn("Continue").click(); input("CT8527-016").props.onKeyDown({ key: "Enter", nativeEvent: { isComposing: false }, preventDefault() {}, target: { value: "CT8527-016" } }); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(calls).toEqual([]); expect(callables.resolveStyleCode).not.toHaveBeenCalled();
+    expect(root.root.findAll((n) => n.props && n.props.onCode).length).toBe(0);
+  });
+  it("exemption off: Add Without a Style Code stays off and records nothing", async () => {
+    H = gate(); await draw(<AddProduct />);
+    await press("This shoe has no style code");
+    await type(input("e.g. Gucci Ace Leather Sneaker"), "Made Up Leather Runner");
+    await press("Search Existing Products"); await press("This shoe has no style code at all");
+    expect(btn("Add Without a Style Code").disabled).toBe(true);
+    await act(async () => { btn("Add Without a Style Code").click(); }); expect(H.setIntake).not.toHaveBeenCalled();
+  });
+  it("save off: Save Product calls nothing; on: the same addProduct", async () => {
     H = perfume(); await draw(<AddProduct />);
+    expect(btn("Save Product").disabled).toBe(true);
     await act(async () => { btn("Save Product").click(); }); expect(H.addProduct).not.toHaveBeenCalled();
-  });
-  it("on in the made-up-data build: Save Product calls the same addProduct, Print Labels opens the print step", async () => {
-    vi.resetModules();
-    vi.doMock("../writes", () => ({ MADE_UP: true, writeSwitch: () => () => true }));
-    const { AddProduct: On } = await import("./P20-add.jsx");
-    H = perfume(); await draw(<On />);
+    ON = true; H = perfume(); await draw(<AddProduct />);
     expect(text()).not.toContain("Not tested yet");
-    expect(btn("Save Product").disabled).toBe(false);
     await press("Save Product"); expect(H.addProduct).toHaveBeenCalledTimes(1);
-    await act(async () => { root.unmount(); }); root = null;
-    const { PrintStep } = await import("./P20-add-parts.jsx");
-    H = printing(); await draw(<PrintStep H={H} app={APP} />);
-    await press("Print Labels"); expect(H.setPrintOpen).toHaveBeenCalledWith(false); expect(NAV.push).toHaveBeenCalledWith("stock.barcodes", { productId: "p1", items: H.lastReceived.items });
-    vi.doUnmock("../writes");
   });
-  it("Print Labels is off with “Not tested yet” while print.open has not passed", async () => {
-    vi.resetModules();
+  it("box barcode photo off while the label reader is off (it reads with readStyleCodeLabel)", async () => {
+    H = makeH({ ...perfume(), form: form({ name: "Made Up Scent", categoryKey: "perfumes" }) }); await draw(<AddProduct />);
+    expect(byData("data-act", "barcode-photo").props.disabled).toBe(true);
+  });
+  it("print step: off opens nothing; on opens the print screen with the received items", async () => {
     const { PrintStep } = await import("./P20-add-parts.jsx");
     H = printing(); await draw(<PrintStep H={H} app={APP} />);
     expect(btn("Print Labels").disabled).toBe(true); expect(text()).toContain("Not tested yet");
     await act(async () => { btn("Print Labels").click(); }); expect(H.setPrintOpen).not.toHaveBeenCalled();
+    ON = true; await draw(<PrintStep H={H} app={APP} />);
+    await press("Print Labels"); expect(H.setPrintOpen).toHaveBeenCalledWith(false);
+    expect(NAV.push).toHaveBeenCalledWith("stock.barcodes", { productId: "p1", items: H.lastReceived.items });
   });
 });
