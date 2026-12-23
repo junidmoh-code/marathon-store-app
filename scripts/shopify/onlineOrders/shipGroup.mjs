@@ -4,9 +4,9 @@
 // sale (stock per line, from where it was picked). Here: nothing is booked until every live member is packed, ONE member
 // (the booker) books with every member's packed lines, and the others get its waybill in shipping/sharedParcel and are
 // fulfilled with it. An order with no shipGroup never comes through this file.
-import { ONLINE_ORDERS_PATH, ORDER_STATUS } from "../../../src/utils/onlineOrders.js";
+import { ONLINE_ORDERS_PATH, ORDER_STATUS, ATTENTION_KIND } from "../../../src/utils/onlineOrders.js";
 import { linesOf } from "./orderModel.mjs";
-import { partShipBlockers } from "./partialFulfil.mjs";
+import { partShipBlockers, partShipReason } from "./partialFulfil.mjs";
 import { isHeld, COURIER_HOLD } from "./courierHold.mjs";
 
 const DEAD_STATUSES = new Set(["cancelled", "closed", "fulfilled_elsewhere", "release_requested"]);
@@ -80,10 +80,17 @@ export async function shipGroup({ db, log = () => {} }, id, shipOne) {
     for (const m of held) if (m.order.fulfilState === "pending") await db.ref(`${ONLINE_ORDERS_PATH}/${m.id}/fulfilState`).set(COURIER_HOLD);
     return "group_held";
   }
-  // NO PART-SHIPPING, for EVERY member before anything is booked: shipOne refuses that one and says why.
+  // NO PART-SHIPPING, for EVERY member before anything is booked. Written here, never through shipOne: it must not be
+  // able to book that one order alone if its pack completes a moment later.
   const short = live.find((m) => partShipBlockers(m.id, m.order).length);
   if (short) {
-    if (short.order.fulfilState === "pending") await shipOne(short.id, short.order);
+    if (short.order.fulfilState === "pending") {
+      const why = partShipReason(partShipBlockers(short.id, short.order));
+      await db.ref(`${ONLINE_ORDERS_PATH}/${short.id}`).update({
+        fulfilState: "courier_failed", "fulfil/state": "courier_failed", courierError: why,
+        attention: { kind: ATTENTION_KIND.COURIER_FAILED, reason: `Packed, but not shipped: ${why}`, at: Date.now() }, attentionOpen: true,
+      });
+    }
     return "group_held";
   }
   const booker = pickBooker(members);

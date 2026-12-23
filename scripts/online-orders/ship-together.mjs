@@ -29,7 +29,7 @@ const read = () => Promise.all(entries.map(async (e) => ({ id: e.id, order: (awa
 const problems = (list) => (clear
   ? list.flatMap((e) => (!e.order?.shipGroup ? [`#${e.order?.orderNumber ?? e.id} is not marked`]
     : groupIds(e.order).some((id) => !list.some((x) => x.id === id)) ? [`name every order of its group (#${Object.values(e.order.shipGroup.members).join(", #")})`]
-      : e.order.shipping?.waybill || hasBooking(e.order) ? [`#${e.order.orderNumber} already has a courier booking`] : []))
+      : e.order.shipping?.waybill || e.order.shipping?.partial || hasBooking(e.order) ? [`#${e.order.orderNumber} already has a courier booking`] : []))
   : groupProblems(list, { differentAddressOk: args.includes("--different-address-ok") }));
 let wrong = problems(entries);
 if (wrong.length) { console.error(`NOT ${clear ? "PARTED" : "MARKED"}: ${wrong.join("; ")}`); process.exit(1); }
