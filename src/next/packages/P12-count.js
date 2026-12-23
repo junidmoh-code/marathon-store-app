@@ -1,6 +1,13 @@
 // P12-count: the hub count (stock.count), and the stock take and counted stock review of today's Stock console.
 import { screen } from "../lazy";
 
+/** Buttons that write stay off on the preview (live data) until their same-writes test AND review pass (Junid, 22:55).
+ *  The test build runs on made-up data (window.__qa is its fake database), so there they work and the tests can prove them.
+ *  Set a job to true only after both have passed. */
+export const TESTED = { hubcount: false, session: false, review: false };
+export const writesOn = (job) => TESTED[job] === true || (typeof window !== "undefined" && !!window.__qa);
+export const NOT_TESTED = "Not tested yet";
+
 export default {
   screens: {
     "stock.count": screen(() => import("../screens/P12-count.jsx"), "HubCount"),

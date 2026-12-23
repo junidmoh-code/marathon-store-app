@@ -8,9 +8,10 @@ import { labelFor, transferTargets, wallAllowedLocations } from "../../component
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
 import { ChoiceList, Field } from "../parts";
-import { Alert, Button, Group, Icon, Menu, Page, Row, Search, Sheet, SkeletonRows, State, ToastView, cx } from "../kit";
+import { Alert, Button, Group, Icon, Menu, Page, Row, Search, Sheet, SkeletonRows, State, ToastView, Warn, cx } from "../kit";
 import { useScreen } from "../nav";
 import { useCountedReview } from "../hosts/P12-count.jsx";
+import { NOT_TESTED, writesOn } from "../packages/P12-count.js";
 import { Photos, ProductPic } from "./shared";
 
 export function CountedReviewScreen() {
@@ -37,6 +38,7 @@ export function CountedReviewScreen() {
     <>
       <Page title="Counted Stock" under={<><Search value={E.q} onChange={E.setQ} placeholder="Search product or barcode" />{filters}</>}>
         <div className="nx-note nx-t-fn nx-l2" style={{ padding: "0 var(--m-side) 8px" }}>Every size that holds a quantity now. Clear sets a size to 0 (an adjustment that can be undone) and marks it uncounted, ready to count again. Only quantities change, never the product or its barcode.</div>
+        {!writesOn("review") && <Group footer={<Warn text={`${NOT_TESTED}. Save, Move and Clear stay off until their same-writes test and review have passed.`} />}><Row icon="warning" title={NOT_TESTED} data-testid="not-tested" /></Group>}
         {E.filtered.length === 0
           ? <State icon="count" title={E.groups.length === 0 ? "No Counted Stock" : "No Results"} text={E.groups.length === 0 ? "Nothing has a quantity yet." : "No products match the filter."} />
           : <>
@@ -64,8 +66,8 @@ function Product({ E, g, counted }) {
         {g.photoUrl ? <button type="button" className="nx-live" aria-label={`Photo of ${g.name}`} onClick={() => E.setLightbox(g.photoUrl)}><ProductPic product={g.product} size={56} /></button> : <ProductPic product={g.product} size={56} />}
         <span className="nx-row__t"><span className="nx-clip2">{g.name}</span><span className="nx-t-fn nx-l2"><span className="nx-amber">{labelFor(g.loc, E.registry)}</span> · {counted} counted · {units} units</span></span>
         <span className="nx-live" style={{ display: "flex", gap: 8, flex: "none" }}>
-          <button type="button" className="nx-cap nx-cap--grey" data-act="move" disabled={!!E.busyKey} onClick={() => { E.setMoveGroup(g); E.setMoveLoc(""); }}>Move</button>
-          <button type="button" className="nx-cap nx-cap--grey nx-red" data-act="clear" disabled={!!E.busyKey} onClick={() => E.setConfirmClear(g)}>Clear</button>
+          <button type="button" className="nx-cap nx-cap--grey" data-act="move" disabled={!!E.busyKey || !writesOn("review")} onClick={() => { E.setMoveGroup(g); E.setMoveLoc(""); }}>Move</button>
+          <button type="button" className="nx-cap nx-cap--grey nx-red" data-act="clear" disabled={!!E.busyKey || !writesOn("review")} onClick={() => E.setConfirmClear(g)}>Clear</button>
         </span>
         <Icon name="chevron" size={15} className="nx-row__c" style={{ transform: open ? "rotate(90deg)" : "none" }} />
       </div>
@@ -80,7 +82,7 @@ function SizeLine({ E, g, s }) {
   if (E.editKey === k) {
     return <Field label={label} value={E.editVal} onChange={E.setEditVal} inputMode="numeric" clear={false} autoFocus data-size={s.size} hint={s.barcode || undefined}
       onEnter={() => E.saveEdit(g, s)} onKeyDown={(e) => { if (e.key === "Escape") E.cancelEdit(); }}
-      suffix={<span style={{ display: "flex", gap: 6 }}><button type="button" className="nx-cap" data-act="save" disabled={busy} onClick={() => E.saveEdit(g, s)}>Save</button><button type="button" className="nx-cap nx-cap--grey" data-act="cancel" onClick={E.cancelEdit}>Cancel</button></span>} />;
+      suffix={<span style={{ display: "flex", gap: 6 }}><button type="button" className="nx-cap" data-act="save" disabled={busy || !writesOn("review")} onClick={() => E.saveEdit(g, s)}>Save</button><button type="button" className="nx-cap nx-cap--grey" data-act="cancel" onClick={E.cancelEdit}>Cancel</button></span>} />;
   }
   return <Row title={label} sub={s.barcode || (s.qty === 0 ? "Not counted, tap to add" : undefined)} data-size={s.size} data-act="edit" disabled={!!E.busyKey}
     onClick={() => E.startEdit(g.loc, g.pid, s.size, s.qty)}

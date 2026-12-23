@@ -14,7 +14,9 @@ import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { Field } from "../parts";
 import { Group, Icon, IconButton, Menu, Page, Row, Search, Segmented, SkeletonRows, State, Switch, ToastView, Warn, cx } from "../kit";
 import { useScreen } from "../nav";
+import { openOldApp } from "../registry";
 import { useHubCount } from "../hosts/P12-count.jsx";
+import { NOT_TESTED, writesOn } from "../packages/P12-count.js";
 import { Photos, ProductPic } from "./shared";
 
 export function HubCount() {
@@ -25,8 +27,10 @@ export function HubCount() {
     <>
       <Page title="Hub Count" under={<HubPicker H={H} />}
         trail={ready ? <IconButton icon="restock" label="Refresh" data-act="refresh" onClick={H.refreshRecorded} /> : null}>
+        {!writesOn("hubcount") && <Group footer={<Warn text={`${NOT_TESTED}. Confirm, Adjust, Record, Apply and the two switches stay off until their same-writes test and review have passed. Opening a hub starts a count session in today's data, so the hub list stays closed too. Count in the current app meanwhile.`} />}><Row icon="warning" title={NOT_TESTED} data-testid="not-tested" /></Group>}
         <Head H={H} />
         {!H.hub ? <State icon="building" title="Pick a Hub" text="The count list loads once and stays put. Nothing changes by itself while you count." />
+          : !writesOn("hubcount") ? <State icon="warning" title={NOT_TESTED} text="This hub's list opens once its same-writes test and review have passed." action={{ text: "Open in the Current App", onClick: () => openOldApp("stock.count") }} />
           : H.loadError ? <State icon="warning" title="This Hub Did Not Load" text={H.loadError} />
           : !ready ? <SkeletonRows n={6} photo={56} />
           : <Body H={H} />}
@@ -65,14 +69,14 @@ function CountMode({ hub }) {
   const E = useCountModeEngine({ hub });
   const text = E.msg ? E.msg : !E.state ? "Reading…" : E.mixed ? "Mixed: one is on, one is off. Switch on to set both." : E.on ? "On. Switch off when the count is finished." : "Off";
   return <Row icon="pulse" title="Hub 3 Counting" sub={<span className={E.msg ? "nx-red" : E.on ? "nx-amber" : undefined}>{text}</span>} data-testid="count-mode-toggle"
-    right={<Switch on={E.on} onChange={E.flip} label="Hub 3 counting: engine paused, uncounted sales not deducted" disabled={E.busy || !E.state} />} />;
+    right={<Switch on={E.on} onChange={E.flip} label="Hub 3 counting: engine paused, uncounted sales not deducted" disabled={E.busy || !E.state || !writesOn("hubcount")} />} />;
 }
 /** C036: the same switch for the Pine shop (EnginePauseToggle.engine.jsx). On means PAUSED, as today. */
 function EnginePause({ loc, label }) {
   const E = useEnginePauseEngine({ loc, label });
   const text = E.msg ? E.msg : !E.state ? "Reading…" : E.on ? "Paused: no new refill requests for the Pine shop. Switch off when the count is finished." : "Engine on for the Pine shop";
   return <Row icon="clock" title={`${label} Counting`} sub={<span className={E.msg ? "nx-red" : E.on ? "nx-amber" : undefined}>{text}</span>} data-testid="engine-pause-toggle"
-    right={<Switch on={E.on} onChange={E.flip} label={`${label} counting: refill requests paused`} disabled={E.busy || !E.state} />} />;
+    right={<Switch on={E.on} onChange={E.flip} label={`${label} counting: refill requests paused`} disabled={E.busy || !E.state || !writesOn("hubcount")} />} />;
 }
 
 function Body({ H }) {
@@ -168,7 +172,7 @@ function SizeRow({ H, row, size }) {
     <div data-size={size.sizeKey}>
       <Field label={`Size ${size.label}`} value={value} onChange={(v) => H.setInputs((i) => ({ ...i, [key]: v }))} inputMode="numeric" clear={false}
         placeholder={E.stale ? "Recount" : "On shelf"} autoFocus={H.recounting.has(key)} hint={`${E.expDisp} on shelf${needsCount ? ". Type a real count, 0 counts" : ""}`}
-        suffix={<button type="button" className={cx("nx-cap", E.isMismatch ? "nx-cap--tint" : undefined)} data-act={act.toLowerCase()} disabled={busy || notNumber || needsCount} style={{ minWidth: 86 }} onClick={go}>{act}</button>} />
+        suffix={<button type="button" className={cx("nx-cap", E.isMismatch ? "nx-cap--tint" : undefined)} data-act={act.toLowerCase()} disabled={busy || notNumber || needsCount || !writesOn("hubcount")} style={{ minWidth: 86 }} onClick={go}>{act}</button>} />
       {notes.map((n) => <div key={n} className="nx-t-fn nx-amber" style={{ padding: "0 16px 10px" }}>{n}</div>)}
     </div>
   );
@@ -190,7 +194,7 @@ function History({ H }) {
           <Row key={r.key} icon={r.unsettled ? "warning" : r.pending ? "clock" : "check"} title={<span className="nx-clip">{r.name}</span>} sub={sub} data-history={r.key}
             right={<>
               {changed && <span className={cx("nx-t-h nx-num", r.delta > 0 ? "nx-green" : "nx-red")}>{r.delta > 0 ? "+" : ""}{r.delta}</span>}
-              {r.pending && H.canAdjust && <button type="button" className="nx-cap" data-act="apply" disabled={H.busyVariance === r.key} onClick={() => H.applyVariance(r)}>Apply</button>}
+              {r.pending && H.canAdjust && <button type="button" className="nx-cap" data-act="apply" disabled={H.busyVariance === r.key || !writesOn("hubcount")} onClick={() => H.applyVariance(r)}>Apply</button>}
             </>} />
         );
       })}
