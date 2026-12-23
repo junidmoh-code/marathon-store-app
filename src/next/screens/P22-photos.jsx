@@ -262,7 +262,7 @@ function StageBody(props) {
           );
         })}
       </div>
-      {photoroom && S.connected === false && <div className="nx-t-fn nx-l2" data-why="photoroom" style={{ padding: "6px var(--m-side) 0" }}>Photoroom tiles cannot be chosen: no Photoroom key is connected.</div>}
+      {photoroom && S.connected === false && <div className="nx-note nx-t-fn nx-l2" data-why="photoroom">Photoroom tiles cannot be chosen: no Photoroom key is connected.</div>}
       <Group header={`${TILE_LABEL[STAGE_GEMINI]}: House Style`}
         footer={S.noPlates ? "Concrete has no approved plate yet. Upload Concrete references first on House Styles." : S.needBlock || null}>
         <div style={{ padding: "8px var(--m-side)" }}>
