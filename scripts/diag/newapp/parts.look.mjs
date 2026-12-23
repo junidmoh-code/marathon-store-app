@@ -1,0 +1,69 @@
+// parts.look.mjs <build dir> <new pictures dir> <sizes, e.g. small,iphone,iphoneMax,tablet> [steps...]
+// Pictures of the shared parts, and checks of what a picture cannot show. Made-up data only.
+import fs from "node:fs"; import path from "node:path"; import puppeteer from "puppeteer";
+import { open, serve } from "../signal-studio/drive.mjs";
+const [dir, out, sizes = "iphone", ...only] = process.argv.slice(2);
+if (fs.existsSync(out)) { console.error("choose a new pictures folder"); process.exit(2); }
+fs.mkdirSync(out, { recursive: true });
+const S = await serve(dir), B = await puppeteer.launch({ headless: "shell", args: ["--no-sandbox", "--disable-gpu", "--mute-audio", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0;
+const TOP = ".nx-tabpane[data-on] .nx-screen[data-pos=top]";
+const ok = (name, yes, more = "") => { if (!yes) bad++; console.log(yes ? "   ok  " : "   FAIL", name, more); };
+const tap = async (p, sel, n = 0, ms = 650) => { const at = await p.evaluate((sel, n) => { const v = [...document.querySelectorAll(sel)].filter((e) => !e.closest("[inert]") && e.getBoundingClientRect().width); const e = v[n]; if (!e) return null; const q = e.getBoundingClientRect(); if (e.closest(".nx-scroll") && (q.top < 60 || q.bottom > innerHeight - 60)) e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel, n); if (!at) { ok(`find ${sel}`, false); return; } await p.touchscreen.tap(...at); await wait(ms); };
+const text = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => !e.closest("[inert]")).map((e) => e.textContent).join("|"), sel);
+const push = async (p, key, params = {}) => { await p.evaluate((k, x) => window.__nav.push(k, x), key, params); await wait(700); };
+const alertOpen = (p) => p.evaluate(() => !!document.querySelector("#nx-alerts .nx-hold[data-open]"));
+const answer = async (p, word) => { await p.evaluate((w) => [...document.querySelectorAll("#nx-alerts button")].find((b) => b.textContent === w)?.click(), word); await wait(600); };
+const depth = (p) => p.evaluate(() => window.__nav.stacks[window.__nav.tab].length);
+
+const steps = {
+  home: async (p, pic) => { await pic("home"); },
+  list: async (p, pic) => {
+    await push(p, "parts.list", { title: "Long List" }); await pic("list");
+    const box = `${TOP} .nx-scroll`; const rows = () => p.evaluate(() => document.querySelectorAll(".nx-ll__row").length);
+    ok("few rows are drawn", (await rows()) < 60, await rows());
+    // Every row on the glass must follow the finger exactly: sample two rows over many small scrolls.
+    const jump = (step, n) => p.evaluate(async (q, step, n) => { const s = document.querySelector(q); let worst = 0, blank = 0; const at = () => new Map([...s.querySelectorAll(".nx-ll__row")].map((r) => [r.dataset.key, r.getBoundingClientRect().top]).filter(([, t]) => t > 100 && t < s.clientHeight)); for (let i = 0; i < n; i++) { const a = at(), y = s.scrollTop; s.scrollTop = y + step; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const b = at(); let seen = 0; for (const [k, t] of a) if (b.has(k)) { seen++; worst = Math.max(worst, Math.abs(b.get(k) - t + step)); } if (!seen) blank++; } return { worst: +worst.toFixed(2), blank }; }, box, step, n);
+    const d = await jump(180, 40); ok("no jump going down", d.worst <= 1.1 && !d.blank, JSON.stringify(d));
+    await p.evaluate(() => window.__list.show("p3003")); await wait(500); const r = await p.evaluate(() => { const e = document.querySelector('[data-key="p3003"]')?.getBoundingClientRect(); return e && [e.top, innerHeight]; }); ok("scrolls to a key", r && r[0] > 100 && r[0] < r[1] * 0.6, JSON.stringify(r)); await pic("list-middle");
+    const u = await jump(-180, 40); ok("no jump going up through rows never measured", u.worst <= 1.1 && !u.blank, JSON.stringify(u));
+    await wait(400); const still = await p.evaluate(async () => { const q = () => [...document.querySelectorAll(".nx-ll__row")].find((r) => r.getBoundingClientRect().top > 260); const a = q(), t = a.getBoundingClientRect().top, k = a.dataset.key; window.__list.add(); await new Promise((r) => setTimeout(r, 300)); return document.querySelector(`[data-key="${k}"]`).getBoundingClientRect().top - t; }); ok("a row added above moves nothing", Math.abs(still) <= 1.1, still);
+    await push(p, "parts.fields", {}); const y0 = await p.evaluate(() => document.querySelector(".nx-screen[data-pos=under] .nx-ll").closest(".nx-scroll").scrollTop); await p.evaluate(() => window.__nav.pop()); await wait(700); ok("keeps its place when coming back", Math.abs((await p.evaluate((q) => document.querySelector(q).scrollTop, box)) - y0) < 1);
+    const n0 = await p.evaluate(() => window.__draws); await p.evaluate(() => window.__nav.push("other.home")); await wait(300); await p.evaluate(() => window.__nav.pop()); await wait(600); ok("rows are not drawn again for nothing", (await p.evaluate(() => window.__draws)) - n0 === 0, (await p.evaluate(() => window.__draws)) - n0);
+    await tap(p, `${TOP} .nx-seg__b`, 2); ok("a new look starts at the top", (await p.evaluate((q) => document.querySelector(q).scrollTop, box)) < 80); await pic("list-block");
+  },
+  fields: async (p, pic) => {
+    await push(p, "parts.fields", { title: "Form Fields" }); await pic("fields");
+    const inp = (n) => `${TOP} .nx-fld input`; const val = (n) => p.evaluate((q, n) => document.querySelectorAll(q)[n].value, inp(), n);
+    await tap(p, inp(), 1); await p.keyboard.type("ab12"); ok("cleaned as typed", (await val(1)) === "AB12", await val(1)); await pic("fields-error");
+    await p.evaluate((q) => document.querySelectorAll(q)[1].setSelectionRange(1, 1), inp()); await p.keyboard.type("x"); await p.evaluate(() => window.__again()); await p.keyboard.type("y"); ok("the caret stays in the middle", (await val(1)) === "AXYB12", await val(1));
+    const same = await p.evaluate((q) => { const e = document.activeElement; window.__again(); return new Promise((r) => setTimeout(() => r(document.activeElement === e && e === document.querySelectorAll(q)[1]), 100)); }, inp()); ok("the focus stays when the parent draws again", same);
+    await tap(p, inp(), 4); await p.keyboard.type("1.5"); ok("a point in a whole number is refused", (await val(4)) === "15", await val(4)); await p.keyboard.press("Backspace"); await p.keyboard.press("Backspace"); ok("empty is null", (await p.evaluate(() => window.__form.qty)) === null); await p.keyboard.type("45"); await pic("fields-number");
+    await tap(p, inp(), 5); await p.keyboard.type("1234,567"); ok("money keeps two decimals", (await val(5)) === "1234.56" && (await p.evaluate(() => window.__form.price)) === 1234.56, await val(5));
+    await tap(p, `${TOP} .nx-row[aria-haspopup=dialog]`, 0); await pic("picker-one"); await tap(p, "#nx-sheets [role=radio]", 2); ok("one choice closes", (await p.evaluate(() => window.__form.shop)) === "Gateway");
+    await tap(p, `${TOP} .nx-row[aria-haspopup=dialog]`, 1); await tap(p, "#nx-sheets [role=checkbox]", 1); await tap(p, "#nx-sheets [role=checkbox]", 3); await pic("picker-many"); await tap(p, "#nx-sheets input"); await p.keyboard.type("velo 2"); await wait(300); await pic("picker-search"); await tap(p, "#nx-sheets .nx-btn");
+    await p.evaluate((q) => { const s = document.querySelector(q); s.scrollTop = s.scrollHeight; }, `${TOP} .nx-scroll`); await wait(300); await tap(p, `${TOP} textarea`); await p.keyboard.type("The left shoe has a mark on the heel. It came like this from the hub, and the box was open when it arrived here at the shop. Ask the hub."); await wait(200); await pic("fields-bottom");
+  },
+  leave: async (p, pic) => {
+    await push(p, "parts.fields", { title: "Form Fields" }); await tap(p, `${TOP} .nx-back`); ok("clean: back goes", (await depth(p)) === 1);
+    await push(p, "parts.fields"); await tap(p, `${TOP} .nx-fld input`); await p.keyboard.type("Shoe"); await tap(p, `${TOP} .nx-back`); ok("back button asks", (await alertOpen(p)) && (await depth(p)) === 2); await pic("leave"); await answer(p, "Keep Editing"); ok("what was typed is still there", (await p.evaluate(() => window.__form.name)) === "Shoe" && !(await alertOpen(p)));
+    const w = (await p.viewport()).width; const t = await p.touchscreen.touchStart(6, 400); for (let x = 6; x < w * 0.7; x += 20) await t.move(x, 402); await t.end(); await wait(600); ok("edge swipe asks", (await alertOpen(p)) && (await depth(p)) === 2); await answer(p, "Keep Editing");
+    await p.evaluate(() => window.history.back()); await wait(600); ok("Android back asks", await alertOpen(p)); await p.evaluate(() => window.history.back()); await wait(700); ok("Android back again is Keep Editing", !(await alertOpen(p)) && (await depth(p)) === 2);
+    await tap(p, "[data-tab=other]:not(.nx-side__i), .nx-side__i[data-tab=other]"); ok("a tab change asks", (await alertOpen(p)) && (await p.evaluate(() => window.__nav.tab)) === "parts"); await answer(p, "Discard"); ok("Discard goes to the tab, and the form is closed", await p.evaluate(() => window.__nav.tab === "other" && window.__nav.stacks.parts.length === 1));
+    await p.evaluate(() => window.__nav.setTab("parts")); await wait(400); await push(p, "parts.fields"); await tap(p, "[data-act=sheet]"); await tap(p, "#nx-sheets textarea"); await p.keyboard.type("Hi"); await tap(p, "#nx-sheets .nx-x"); ok("closing the sheet asks", await alertOpen(p)); await answer(p, "Discard"); ok("then it closes", !(await p.evaluate(() => document.querySelector("#nx-sheets .nx-hold[data-open]"))));
+    await tap(p, `${TOP} .nx-fld input`); await p.keyboard.type("A"); await tap(p, `${TOP} .nx-nav__trail button`); ok("after saving it goes without asking", (await depth(p)) === 1 && !(await alertOpen(p)));
+  },
+  keyboard: async (p, pic) => {
+    await p.evaluate(() => localStorage.setItem("nx.osk", "1")); await push(p, "parts.fields"); await tap(p, `${TOP} .nx-fld input`); await pic("osk");
+    const key = (l) => p.evaluate((l) => { const b = document.querySelector(`.nx-osk button[aria-label="${l}"]`); b.click(); }, l); for (const k of ["a", "b", "Space", "c", "Backspace", "d"]) await key(k); await wait(200); ok("the app's own keyboard types, with a space", (await p.evaluate(() => window.__form.name)) === "ab d", await p.evaluate(() => window.__form.name));
+    await key("Done"); await wait(200); ok("Done closes it", !(await p.evaluate(() => document.querySelector(".nx-osk")))); await p.evaluate(() => localStorage.removeItem("nx.osk"));
+  },
+};
+for (const size of sizes.split(",")) for (const [name, run] of Object.entries(steps)) {
+  if (only.length && !only.includes(name)) continue; console.log(size, name);
+  const p = await open(B, S.url, { size, path: "/scripts/diag/newapp/parts.html", wait: 700 });
+  const pic = async (n) => { await wait(250); await p.screenshot({ path: path.join(out, `${size}-${n}.png`) }); const w = await p.evaluate(() => [...document.querySelectorAll(".nx-scroll, .nx-sheet__b")].filter((b) => !b.closest("[inert]")).map((b) => b.scrollWidth - b.clientWidth).find((x) => x > 1) || 0); if (w) ok(`${n} scrolls sideways`, false, w); };
+  try { await run(p, pic, size); } catch (e) { ok(`${name} ran to its end`, false, e.message); }
+  if (p.errors.length) ok("no page errors", false, [...new Set(p.errors)].slice(0, 4).join(" / ")); await p.done();
+}
+await B.close(); S.close(); console.log(bad ? `${bad} FAILED` : "all ok"); process.exit(bad ? 1 : 0);
