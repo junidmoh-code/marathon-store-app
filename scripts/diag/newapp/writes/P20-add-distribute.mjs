@@ -31,23 +31,27 @@ const addOld = async (p, name = NAME) => {
   await p.type('input[aria-label="Quantity received"]', "1");
   await p.say("Save Product");
 };
+// A picker's sheet with more than 12 choices draws only the rows near the top until something is typed in its
+// Search box (parts/fields.jsx ChoiceList, LongList): type the label there first, then tap it in the sheet.
+const pick = async (p, label) => { if (await p.$(".nx-sheet__b .nx-choice__q input")) await p.type(".nx-sheet__b .nx-choice__q input", label); await p.say(label, { in: ".nx-sheet__b" }); };
 const addNew = async (p, name = NAME) => {
   await p.tap(".nx-tab[data-tab=products]");
   await p.tap("[data-to='products.add']");
   await p.say("Category");
-  await p.say("Perfumes");
+  await pick(p, "Perfumes");
   await p.say("Continue");
   await p.type('input[placeholder="e.g. Nike Air Force 1 Triple White"]', name);
   await p.tap("[data-act=barcode-auto]");
   await p.say("Receive Into");
-  await p.say("Central");
+  await pick(p, "Central");
   await p.type('input[data-qty="_"]', "1");
   await p.tap("[data-act=save]");
 };
 // AdminView opens the wizard by itself after a direct save (admin.jsx :930), and through the saved row's
 // "Distribute / print labels" after a quick save (openReceivedFollowUp, :351). Not yet seen which one runs: both covered.
 const shown = (p, words) => p.evaluate((w) => document.body.innerText.includes(w), words);
-const toWizardOld = async (p) => { await p.wait(1500); if (!(await shown(p, "Start Distribution"))) await p.say("Distribute / print labels"); };
+const until = async (p, ...words) => { for (let t = 0; t < 10000; t += 500) { for (const w of words) if (await shown(p, w)) return w; await p.wait(500); } return null; };
+const toWizardOld = async (p) => { if ((await until(p, "Start Distribution", "Distribute / print labels")) !== "Start Distribution") await p.say("Distribute / print labels"); };
 const toWizardNew = async (p) => { await p.wait(1500); if (!(await p.$("[data-act=start]"))) await p.tap("[data-act=received]"); };
 
 export const jobs = [

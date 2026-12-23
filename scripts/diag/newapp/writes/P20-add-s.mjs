@@ -16,10 +16,16 @@ const O = {
   receive: async (p) => { await p.say("Add re-order quantities"); await p.select("select", "hub1"); await p.type('input[type=number][placeholder="0"]', "2"); await p.say("Receive into Hub 1"); await p.sees("Received 1 size"); },
   cap: async (p) => { await O.start(p, "caps-beanies"); await p.type(NAME, "Testing Cap Plain Rust"); await O.into(p, "hub2"); await p.type('input[aria-label="Quantity received"]', "4"); await p.say("Save Product"); },
 };
+// A picker's sheet with more than 12 choices draws only the rows near the top until something is typed in its
+// Search box (parts/fields.jsx ChoiceList, LongList): type the label there first, then tap it in the sheet.
+const pick = async (p, label) => { if (await p.$(".nx-sheet__b .nx-choice__q input")) await p.type(".nx-sheet__b .nx-choice__q input", label); await p.say(label, { in: ".nx-sheet__b" }); };
+/** Waits (up to 10 s) until one of these words is on the screen; says which, or null. */
+const shown = (p, words) => p.evaluate((w) => document.body.innerText.includes(w), words);
+const until = async (p, ...words) => { for (let t = 0; t < 10000; t += 500) { for (const w of words) if (await shown(p, w)) return w; await p.wait(500); } return null; };
 const N = {
-  start: async (p, label) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.add']"); await p.say("Category"); await p.say(label, { in: ".nx-sheet__b" }); await p.tap("[data-act=continue]"); },
+  start: async (p, label) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.add']"); await p.say("Category"); await pick(p, label); await p.tap("[data-act=continue]"); },
   look: async (p) => { await N.start(p, "Sneakers"); await p.type(CODE, TYPED); await p.tap("[data-act=lookup]"); await p.wait(900); },
-  into: async (p, label) => { await p.say("Receive Into"); await p.say(label, { in: ".nx-sheet__b" }); },
+  into: async (p, label) => { await p.say("Receive Into"); await pick(p, label); },
   finish: async (p, name) => { if (name) await p.type(NAME, name); await p.tap("[data-act=choose-photo]"); await give(p); await N.into(p, "Hub 1"); await p.tap('.nx-sz[data-size="8"]'); await p.type('input[data-qty="8"]', "3"); await p.tap("[data-act=save]"); await p.wait(2500); },
   receive: async (p) => { await p.say("Receive Stock"); await N.into(p, "Hub 1"); await p.type(".nx-fld--n input", "2"); await p.tap("[data-act=receive]"); await p.sees("Received 1 size"); },
   cap: async (p) => { await N.start(p, "Caps & Beanies"); await p.type(NAME, "Testing Cap Plain Rust"); await N.into(p, "Hub 2"); await p.type('input[data-qty="_"]', "4"); await p.tap("[data-act=save]"); },
@@ -71,7 +77,8 @@ export const jobs = [
     old: async (p) => { await O.cap(p); await p.wait(1000); await p.say("Open in the form"); await p.say("Save Product"); await p.wait(2000); },
     new: async (p) => { await N.cap(p); await N.saving(p); await p.tap("[data-act=fix]"); await p.tap("[data-act=save]"); await p.wait(2000); } },
   { ...more("save-received"), name: "still saving: received at Hub 2, on to its labels",
-    old: async (p) => { await O.cap(p); await p.wait(1500); await p.say("Print labels"); await p.wait(1000); },
+    // Today a save that received stock elsewhere may open the print sheet by itself: then there is nothing to tap.
+    old: async (p) => { await O.cap(p); if ((await until(p, "Print barcodes", "Print labels")) !== "Print barcodes") await p.say("Print labels"); await p.wait(1000); },
     new: async (p) => { await N.cap(p); await N.saving(p); await p.tap("[data-act=received]"); await p.wait(1000); } },
 
   // ── Share Out ──
