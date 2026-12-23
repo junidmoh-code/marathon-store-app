@@ -7,7 +7,7 @@ import { KEEP_OFF, guard, tested } from "./P24-blackfriday-parts.jsx";
 
 describe("the write switch in the made-up-data build", () => {
   it("the jobs' writes are on and their handlers run", () => {
-    for (const a of ["approve", "reject", "reset", "use", "bulk", "undo", "approveBig", "notForSale", "undoRemove", "extend", "endSale"]) expect(tested(a)).toBe(true);
+    for (const a of ["bf.open", "bfc.open", "bf.select", "approve", "reject", "reset", "use", "bulk", "undo", "approveBig", "notForSale", "undoRemove", "extend", "endSale"]) expect(tested(a)).toBe(true);
     const fn = vi.fn(); guard("approve", fn)(1); expect(fn).toHaveBeenCalledWith(1);
   });
   it("Generate, Find online, Repost, Done approving, the schedule, a sale price and Replace stay off", () => {

@@ -11,7 +11,7 @@ import { DateField, PickerRow } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useBfCandidates } from "../hosts/P24-blackfriday.jsx";
-import { Act, NOT_TESTED, NotTestedNote, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
+import { Act, NOT_TESTED, NotOpened, NotTestedNote, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
 import { price, TAB_LABEL, CUTOFFS, MAX_PICK, useBfCandidateRowEngine, useBfExtendEngine } from "../../components/bfCandidates/BfCandidatesScreen.engine.jsx";
 
 const WRITES = ["sale", "extend", "endSale", "notForSale", "undoRemove", "generate", "replace", "use"];
@@ -22,6 +22,7 @@ export function BfCandidates() {
   const C = useBfCandidates();
   const nav = useNav();
   useWindowIsPage(!!C);
+  if (C && C.off) return <NotOpened title="BF Candidates" screenKey="products.bf.candidates" />;
   if (!C) return <Page title="BF Candidates"><SkeletonRows n={5} photo={76} /></Page>;
   const { view, tab, list, counts, rows, selecting, error, loading } = C;
   // "Store re-tag lists" is P01's screen (C285): the link shows only where that screen is in the app.
@@ -65,7 +66,7 @@ export function BfCandidates() {
         {view && view.meta && view.meta.builtAt && <p className="nx-t-fn nx-l2" style={{ textAlign: "center" }}>List built {when(view.meta.builtAt, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>}
         <Group><Row title={`Removed (${counts.removed || 0})`} chevron onClick={C.openRemoved} data-testid="cand-removed" /></Group>
       </Page>
-      <input ref={C.fileRef} aria-label="Replace photo file" type="file" accept="image/*" hidden onChange={(e) => C.uploadPicked(e.target.files && e.target.files[0])} />
+      <input ref={C.fileRef} aria-label="Replace photo file" type="file" accept="image/*" hidden onChange={guard("replace", (e) => C.uploadPicked(e.target.files && e.target.files[0]))} />
       <Confirm C={C} />
       {C.dialog && C.dialog.type === "extend" && <Extend key="extend" C={C} />}
       <Removed C={C} />
