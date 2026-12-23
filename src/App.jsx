@@ -337,6 +337,8 @@ import { useHomeEngine } from "./engine/home";
 import { useAssistantEngine } from "./engine/assistant";
 import { useWarehouseEngine } from "./engine/warehouse";
 import { useAppEngine } from "./engine/root";
+import { makeCategoryContinue } from "./engine/adminCategoryContinue";
+import { makeGateProceed } from "./engine/adminGateProceed";
 import { useClothingRefillsEngine } from "./engine/clothingRefills";
 import { useCRFulfillEngine } from "./engine/crFulfil";
 import { useCRUndoEngine } from "./engine/crUndo";
@@ -3773,15 +3775,7 @@ function AdminView({ products, orders, onExit }) {/*@lifted useAdminEngine (engi
           enforced={styleCodeConfig.enforced}
           configReady={styleCodeConfig.ready}
           onCancel={() => { setShowAdd(false); setCategoryChosen(false); }}
-          onContinue={() => {
-            setCategoryChosen(true);
-            // NOT ENFORCED → straight to the product form, no gate and no
-            // style-code fields, exactly as before this feature existed.
-            if (!isCategoryEnforced(form.categoryKey, styleCodeConfig.enforced)) {
-              setIntake({ styleCode: "", styleCodeNormalised: "", exempt: null,
-                          suggestedName: "", suggestedBrand: null, suggestedImageUrl: null, model: null });
-            }
-          }}
+          onContinue={/*@lifted makeCategoryContinue (engine/adminCategoryContinue.jsx)*/makeCategoryContinue({ setCategoryChosen, form, styleCodeConfig, setIntake })/*@back*/}
         />
       )}
 
@@ -3798,10 +3792,7 @@ function AdminView({ products, orders, onExit }) {/*@lifted useAdminEngine (engi
             setShowAdd(false); setIntake(null); setCategoryChosen(false);
             if (productId) window.location.hash = "product/" + productId;
           }}
-          onProceed={(payload) => {
-            setIntake(payload);
-            if (payload.suggestedName) setForm((f) => ({ ...f, name: payload.suggestedName }));
-          }}
+          onProceed={/*@lifted makeGateProceed (engine/adminGateProceed.jsx)*/makeGateProceed({ setIntake, setForm })/*@back*/}
         />
       )}
 
