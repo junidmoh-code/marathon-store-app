@@ -136,11 +136,11 @@ export const jobs = [
   { ...adjust, as: "super", name: "adjust: minus one at Hub 1 with a reason",
     old: async (p) => { await O.select(p, 0, "hub1"); await O.find(p, SHOE); await O.select(p, 1, "8"); await O.delta(p, "-1"); await O.reason(p, "damaged"); await O.apply(p); await p.sees("Adjusted -1"); },
     new: async (p) => { await go(p, "adjust"); await N.location(p, "Hub 1"); await N.find(p, SHOE); await N.size(p, "8"); await N.delta(p, "-1"); await N.reason(p, "damaged"); await N.apply(p); await p.sees("Adjusted -1"); } },
-  // A device last left on Adjust (tabState:stock "adjust"): today's Stock opens on Adjust; the new app opens Set Quantity in
-  // Adjust mode (stock.setqty answers to "adjust", lead-shell 96f4ff60), with no tap to get there and no Transfer read.
-  { ...adjust, as: "super", name: "adjust: last left on Adjust, Set Quantity opens in Adjust mode, minus one at Hub 1",
+  // A device last left on Adjust (tabState:stock "adjust"): today's Stock opens on Adjust. The new app opens Set Quantity on
+  // the Set Qty half, a deliberate difference (S145-REDESIGN, 24 Dec: Adjust only from the Adjust row), so one tap more.
+  { ...adjust, as: "super", name: "adjust: last left on Adjust, Set Quantity opens on Set Qty (deliberate), Adjust tapped, minus one at Hub 1",
     old: async (p) => { await O.select(p, 0, "hub1"); await O.find(p, SHOE); await O.select(p, 1, "8"); await O.delta(p, "-1"); await O.reason(p, "damaged"); await O.apply(p); await p.sees("Adjusted -1"); },
-    new: async (p) => { if (!(await onSetQty(p)) || !(await p.evaluate(() => !!document.querySelector("[data-act=adjust]")))) throw new Error("did not open on Set Quantity in Adjust mode"); await N.location(p, "Hub 1"); await N.find(p, SHOE); await N.size(p, "8"); await N.delta(p, "-1"); await N.reason(p, "damaged"); await N.apply(p); await p.sees("Adjusted -1"); } },
+    new: async (p) => { if (!(await onSetQty(p)) || (await p.evaluate(() => !!document.querySelector("[data-act=adjust]")))) throw new Error("did not open on the Set Qty half of Set Quantity"); await p.say("Adjust", { in: ".nx-seg" }); await N.location(p, "Hub 1"); await N.find(p, SHOE); await N.size(p, "8"); await N.delta(p, "-1"); await N.reason(p, "damaged"); await N.apply(p); await p.sees("Adjusted -1"); } },
   { ...adjust, as: "super", name: "adjust: plus three at Central",
     old: async (p) => { await O.select(p, 0, "central"); await O.find(p, SHOE); await O.select(p, 1, "3"); await O.delta(p, "3"); await O.reason(p, "found in back"); await O.apply(p); await p.sees("Adjusted +3"); },
     new: async (p) => { await go(p, "adjust"); await N.location(p, "Central"); await N.find(p, SHOE); await N.size(p, "3"); await N.delta(p, "3"); await N.reason(p, "found in back"); await N.apply(p); await p.sees("Adjusted +3"); } },
