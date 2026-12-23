@@ -12,37 +12,33 @@ import { useSetQuantityEngine } from "../../components/stock/SetQuantity.engine.
 import { useAdjustEngine } from "../../components/stock/Adjust.engine.jsx";
 import { stockWho } from "../packages/P08-transfer.js";
 
-// Which half is open: "setqty" or "adjust". Today's Stock screen keeps its tab in localStorage "tabState:stock"
-// (components/stock/hooks.js usePersistedTab), written on every tab tap; the new frame saves that key when any other
-// Stock screen opens and leaves Set Quantity to this package. The rule (Junid's safety point via S145M, 24 Dec):
-//   a way in called Set Quantity always opens the Set Qty half, and the Adjust row always opens the Adjust half;
-//   only a restart of a device left on Adjust may open Adjust by itself.
-// So Set Quantity opens on Adjust only when (a) the Adjust row asked for it just before opening (setStockMode while
-// the screen is closed), or (b) it is the first opening since the page loaded and the device says "adjust" (the
-// restart). Every other way in (the Set Quantity row, a search result, an address link) opens Set Qty. This needs no
-// change in any way in: they cannot forget it. Adjust is for an admin only; anyone else opens on, and saves, "setqty".
-// The half that opens is saved at once, and every tap on the other half is saved, as today's tab tap is.
+// Which half is open: "setqty" or "adjust". The rule (Junid's safety point via S145M, 24 Dec): a way in called Set
+// Quantity always opens the Set Qty half; the Adjust half opens only when the Adjust row asks for it just before
+// opening, with setStockMode("adjust") while the screen is closed (lead-frame-stock.jsx openAdjust). Nothing here
+// reads the device on opening, so every other way in (the Set Quantity row, a search result, an address link, and a
+// restart, even of a device left on Adjust: a deliberate difference from today, S145-REDESIGN 24 Dec) opens Set Qty,
+// the safe side: a count typed into Adjust would be taken as a difference. Adjust is for an admin only; anyone else opens on, and saves, "setqty".
+// The half that opens is saved in "tabState:stock" at once, and every tap on the other half is saved, as today's
+// tab tap is (components/stock/hooks.js usePersistedTab), since the frame saves that key for every other Stock screen.
 const TAB_KEY = "tabState:stock";
 const save = (m) => { try { localStorage.setItem(TAB_KEY, m); } catch { /* ignored, as today */ } };
-let mode = "setqty", asked = null, opened = false, isOpen = false; const subs = new Set();
+let mode = "setqty", asked = null, isOpen = false; const subs = new Set();
 const tell = () => subs.forEach((f) => f());
-/** Set Quantity opens: choose the half by the rule above, save it. Returns the half. */
+/** Set Quantity opens: the half asked for just before, else Set Qty; saved. Returns the half. */
 export function openStockMode(isAdmin) {
   if (isOpen) return mode;   // already open (React may ask twice for one opening)
-  let was = null; try { was = localStorage.getItem(TAB_KEY); } catch { was = null; }
-  const want = asked ?? (opened ? "setqty" : was);
-  asked = null; opened = true; isOpen = true;
+  const want = asked ?? "setqty";
+  asked = null; isOpen = true;
   mode = isAdmin && want === "adjust" ? "adjust" : "setqty";
   save(mode);
   return mode;
 }
 /** Set Quantity closes (its host unmounts). */
 export function closeStockMode() { isOpen = false; }
-// Saved first, always: the frame may have saved another Stock screen since this module last chose. While the screen
-// is closed, a call is a way in asking for that half (the Adjust row): kept for the next opening.
+// Saved first, always. While the screen is closed, a call is a way in asking for that half: kept for the next opening.
 export function setStockMode(m) { save(m); if (!isOpen) asked = m; if (m === mode) return; mode = m; tell(); }
 /** For tests: as after a page load. */
-export function pageLoadForTests() { mode = "setqty"; asked = null; opened = false; isOpen = false; }
+export function pageLoadForTests() { mode = "setqty"; asked = null; isOpen = false; }
 export const useStockMode = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => mode);
 
 

@@ -1,6 +1,6 @@
-// P08-transfer: which half Set Quantity opens on (localStorage "tabState:stock", today's Stock tab memory).
-// The rule: a way in called Set Quantity opens Set Qty; the Adjust row opens Adjust; only a restart of a device left on
-// Adjust opens Adjust by itself. The frame saves the key when any other Stock screen opens.
+// P08-transfer: which half Set Quantity opens on. A way in called Set Quantity opens Set Qty; Adjust opens only when the
+// Adjust row asked for it just now. A restart, even of a device left on Adjust, opens Set Qty. Nothing reads
+// the device on opening; the half that opens is saved in localStorage "tabState:stock", as today's tab is.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../engine", () => ({ createHost: () => ({ Host: () => null, use: () => null }) }));
 vi.mock("../../components/stock/useStock", () => ({ useLocations: () => ({}) }));
@@ -19,21 +19,32 @@ const KEY = "tabState:stock";
 const open = (admin = true) => openStockMode(admin);
 const back = () => closeStockMode();
 const adjustRow = (admin = true) => { setStockMode("adjust"); return open(admin); };   // lead-frame-stock.jsx openAdjust
-const setQtyRow = (admin = true) => open(admin);                                       // homes.jsx: plain nav.push
-const searchResult = (admin = true) => open(admin);                                    // find.jsx: plain nav.push
+const setQtyRow = (admin = true) => open(admin);                                       // homes.jsx: a plain nav.push
+const searchResult = (admin = true) => open(admin);                                    // find.jsx, links: a plain open
 const tapHalf = (m) => setStockMode(m);                                                // the Set Qty / Adjust switch, while open
 
 describe("which half Set Quantity opens on", () => {
   beforeEach(() => { store.clear(); pageLoadForTests(); });
 
+  it("boot on home with adjust saved, then the Set Quantity row: Set Qty, with setqty saved", () => {
+    store.set(KEY, "adjust");
+    expect(setQtyRow()).toBe("setqty");
+    expect([useStockMode(), store.get(KEY)]).toEqual(["setqty", "setqty"]);
+  });
+  it("boot straight into stock.setqty with adjust saved: Set Qty (a deliberate difference from today, S145-REDESIGN)", () => {
+    store.set(KEY, "adjust");
+    expect(open()).toBe("setqty");
+  });
+  it("the Adjust row opens Adjust, saved", () => {
+    expect(adjustRow()).toBe("adjust");
+    expect(store.get(KEY)).toBe("adjust");
+  });
   it("Adjust row, Back, Set Quantity row: Set Qty, with setqty saved", () => {
-    open(); back();                                // something opened it before, so this is no restart
-    expect(adjustRow()).toBe("adjust"); expect(store.get(KEY)).toBe("adjust"); back();
+    adjustRow(); back();
     expect(setQtyRow()).toBe("setqty");
     expect([useStockMode(), store.get(KEY)]).toEqual(["setqty", "setqty"]);
   });
   it("Adjust row, Back, a search result for Set Quantity: Set Qty, with setqty saved", () => {
-    open(); back();
     adjustRow(); back();
     expect(searchResult()).toBe("setqty");
     expect(store.get(KEY)).toBe("setqty");
@@ -42,20 +53,7 @@ describe("which half Set Quantity opens on", () => {
     open(); tapHalf("adjust"); expect(store.get(KEY)).toBe("adjust"); back();
     expect(setQtyRow()).toBe("setqty");
   });
-  it("a restart of a device left on Adjust opens Adjust by itself", () => {
-    store.set(KEY, "adjust");
-    expect(open()).toBe("adjust");
-    expect(store.get(KEY)).toBe("adjust");
-  });
-  it("a restart of a device left on another Stock screen, or nothing saved: Set Qty, saved", () => {
-    store.set(KEY, "transfer"); expect(open()).toBe("setqty"); expect(store.get(KEY)).toBe("setqty");
-    store.clear(); pageLoadForTests(); expect(open()).toBe("setqty"); expect(store.get(KEY)).toBe("setqty");
-  });
-  it("the Adjust row as the very first way in: Adjust", () => {
-    expect(adjustRow()).toBe("adjust");
-  });
   it("Adjust, Back, Transfer (the frame saves transfer), Back, Adjust row: Adjust again, saved", () => {
-    open(); back();
     adjustRow(); back();
     store.set(KEY, "transfer");
     expect(adjustRow()).toBe("adjust");
@@ -66,7 +64,7 @@ describe("which half Set Quantity opens on", () => {
     expect(open(false)).toBe("setqty"); expect(store.get(KEY)).toBe("setqty"); back();
     expect(adjustRow(false)).toBe("setqty"); expect(store.get(KEY)).toBe("setqty");
   });
-  it("asked twice for one opening (React's double call): the same half, not a second choice", () => {
+  it("asked twice for one opening (React's double call): the same half", () => {
     expect(adjustRow()).toBe("adjust");
     expect(open()).toBe("adjust");
   });

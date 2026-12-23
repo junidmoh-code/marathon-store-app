@@ -134,7 +134,7 @@ function useAdjustPart() {
       <Group footer="Recorded as a signed adjustment movement with your reason.">
         <PickerRow label="Size" value={size || null} onChange={(v) => E.setSize(v || "")} options={sizes} placeholder="Choose" disabled={!product} />
         {curQty != null && <Row title={`On hand at ${labelFor(loc, registry)}, size ${size}`} value={<span className={curQty < 0 ? "nx-red" : "nx-green"}>{curQty}</span>} />}
-        <NumberField label="Adjustment" value={asNumber(E.delta)} onChange={(v) => E.setDelta(asText(v))} min={-1e9} stepper={false} placeholder="-2 or 3" data-act="delta"
+        <NumberField label="Adjustment (+ or −)" value={asNumber(E.delta)} onChange={(v) => E.setDelta(asText(v))} min={-1e9} stepper={false} placeholder="-2 or 3" data-act="delta"
           hint={preview || "Minus takes away, plus adds."} error={after != null && after < 0 ? `${preview}. Can't go below 0` : null} />
         <Field label="Reason" value={E.reason} onChange={E.setReason} placeholder="Miscount, damaged, found" data-act="reason" />
       </Group>
