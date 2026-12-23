@@ -12,7 +12,7 @@ export default {
   },
   more: {
     "stock.health.detail": { title: "Health Check", job: "One check and its lines.", card: "health", role: "health" },
-    "stock.decisions": { title: "Decisions", job: "Products the engine has no target for.", card: "health", role: "health" },
+    "stock.decisions": { title: "Decision Queue", job: "Products the engine has no target for.", card: "health", role: "health" },
   },
   hosts: [
     { for: /^stock\.health/, Host: screen(() => import("../hosts/P15-health.jsx"), "HealthHost") },

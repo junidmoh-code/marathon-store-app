@@ -8,7 +8,7 @@ const decide = (p) => p.say("[data-act=open]", "Decide");
 const CARD = "[data-card]";   // a card that opens makes room for its actions
 
 const CHECKS = ["Missing Sizes", "Short but Not Requested", "Retry Queue", "Auto Refill Status", "Waiting for Hub 2", "Written Off After Refusal", "Stranded in Transit", "Waiting for Stock", "Awaiting Transfer", "Waiting for Supplier",
-  "Shoes the Engine Never Restocks", "Shoes Off the Shared Rules", "Concrete Division Policy", "Unorderable Footwear", "Sale Shortfalls", "Negative Inventory"];
+  "Unarmed Footwear", "Footwear Policy Drift", "Concrete Division Policy", "Unorderable Footwear", "Sale Shortfalls", "Negative Inventory"];
 export const screens = [
   ...CHECKS.map((title) => ({ name: `health-t-${title.toLowerCase().replace(/\W+/g, "-")}`, as: "super", go: check(title) })),
   { name: "health-t-recount-needed", as: "warehouse", go: check("Recount Needed") },

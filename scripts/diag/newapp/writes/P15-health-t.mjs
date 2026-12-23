@@ -21,8 +21,8 @@ const CHECKS = [
   ["Awaiting Previous Transfer", "Awaiting Transfer", "Awaiting Transfer", "These legs are created by the scan"],
   ["Waiting for Supplier", "Waiting for Supplier", "Waiting for Supplier", "Nothing upstream can fill these"],
   ["Short but Not Requested", "Short but not requested", "Short but Not Requested", "Shop sizes below their keep"],
-  ["Unarmed Footwear", "Unarmed Footwear", "Shoes the Engine Never Restocks", "Shoe sizes with units at a hub"],
-  ["Footwear Policy Drift", "Footwear Policy Drift", "Shoes Off the Shared Rules", "Every kind of shoe at Hub 1 and Hub 2"],
+  ["Unarmed Footwear", "Unarmed Footwear", "Unarmed Footwear", "Sizes holding units at a hub where no policy"],
+  ["Footwear Policy Drift", "Footwear Policy Drift", "Footwear Policy Drift", "Every footwear category at Hub 1 and Hub 2"],
   ["Concrete Division Policy", "Concrete Division Policy", "Concrete Division Policy", "Every product seated at Pine"],
   ["Unorderable Footwear", "Unorderable Footwear", "Unorderable Footwear", "Shoes with units in the network"],
   ["Sale Shortfalls", "Sale Shortfalls", "Sale Shortfalls", "rang more units than the place held"],
@@ -33,7 +33,11 @@ const checks = CHECKS.map(([what, was, is, words, as = "super"]) => ({ ...base, 
   old: async (p) => { await p.say(was); await p.sees("← Dashboard"); },
   new: async (p) => { await health(p); await p.say(is); await p.sees(words); } }));
 // Cards that are another screen of the new app.
-const doors = [["Waiting for Central", "Waiting for Central", "stock.restock"], ["In Transit", "In Transit", "stock.transit"], ["Excess Inventory", "Excess Inventory", "stock.excess"]].map(([was, is, to]) => ({
+// Waiting for Central: the new row opens today's Health in today's app (38f3d9f1), and the Hub 2 queue is one tap further there.
+const central = { ...base, role: "health", name: "health door: Waiting for Central", quiet: true,
+  old: async (p) => { await p.say("Waiting for Central"); await p.sees("← Dashboard"); },
+  new: async (p) => { await health(p); await p.tap("[data-act=old-central]"); await p.say("Waiting for Central"); await p.sees("← Dashboard"); } };
+const doors = [["In Transit", "In Transit", "stock.transit"], ["Excess Inventory", "Excess Inventory", "stock.excess"]].map(([was, is, to]) => ({
   ...base, role: "health", name: `health door: ${was}`, quiet: true,
   old: async (p) => { await p.say(was); await p.sees("← Dashboard"); },
   new: async (p) => { await health(p); await p.say(is, { in: `[data-to='${to}']` }); } }));
@@ -62,20 +66,17 @@ const decisions = [
 // ── Attention ──
 const A = {
   pick: async (p, label, choice) => { await p.say(label, { in: ".atn-bar" }); await p.say(choice, { in: ".atn-bar" }); },
-  add: (p) => p.tap(".atn-grid button[aria-expanded]", 0),
-  // Today's list menu closes on any scroll or resize (useAddToListEngine). Typing the search shrinks the grid and can
-  // scroll the page just as the menu opens, so the search lets go of the focus and the page settles first (both sides).
-  still: async (p) => { await p.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0); }); await p.wait(600); },
+  add: async (p) => { await p.wait(800); await p.tap('.atn-grid button[title^="Add to Marketing"], .atn-grid button[title^="Picked"]', 0); },
 };
 const B = {
   pick: async (p, id, choice) => { await p.tap(`[data-pick=${id}]`); await p.say(choice, { in: "#nx-menus" }); },
-  add: (p) => p.tap(".nx-prow .nx-live [aria-haspopup=menu]", 0),
+  add: async (p) => { await p.wait(800); await p.tap(".nx-prow .nx-live [aria-haspopup=menu]", 0); },
   marketing: (p) => p.tap(".nx-mi", 0), display: (p) => p.tap(".nx-mi", 1),
 };
 const attentions = [
   { ...base, role: "attention", name: "attention: take a product off the Display list",
-    old: async (p) => { await p.say("Overstock"); await p.wait(400); await p.type(".atn-search", "Poolside Slide"); await A.still(p); await A.add(p); await p.say("Display"); },
-    new: async (p) => { await attention(p); await p.say("Overstock"); await p.wait(400); await p.type(".nx-search input", "Poolside Slide"); await A.still(p); await B.add(p); await B.display(p); } },
+    old: async (p) => { await p.say("Overstock"); await p.wait(400); await p.type(".atn-search", "Poolside Slide"); await A.add(p); await p.say("Display"); },
+    new: async (p) => { await attention(p); await p.say("Overstock"); await p.wait(400); await p.type(".nx-search input", "Poolside Slide"); await B.add(p); await B.display(p); } },
   // The filters change which product is first; filing the first one proves both apps then show the same one.
   { ...base, role: "attention", name: "attention: Under 20, Clothing, by name, then the first into Marketing",
     old: async (p) => { await A.pick(p, "Qty", "Under 20"); await A.pick(p, "Category", "Clothing"); await A.pick(p, "Sort", "Name A–Z"); await A.add(p); await p.say("Marketing"); },
@@ -88,9 +89,9 @@ const attentions = [
     new: async (p) => { await attention(p); await p.tap(".nx-prow [data-act=places]"); await p.waitForSelector("#nx-sheets .nx-group", { timeout: 3000 }); } },
 ];
 
-export const jobs = [...decisions, ...attentions, ...checks, ...doors,
+export const jobs = [...decisions, ...attentions, ...checks, central, ...doors,
   // Self-check: the old side takes the product off Display, the new side files it into Marketing. It must be caught.
   { ...base, role: "attention", name: "self-check: another list for the same product is caught", expect: "different",
-    old: async (p) => { await p.say("Overstock"); await p.wait(400); await p.type(".atn-search", "Poolside Slide"); await A.still(p); await A.add(p); await p.say("Display"); },
-    new: async (p) => { await attention(p); await p.say("Overstock"); await p.wait(400); await p.type(".nx-search input", "Poolside Slide"); await A.still(p); await B.add(p); await B.marketing(p); } },
+    old: async (p) => { await p.say("Overstock"); await p.wait(400); await p.type(".atn-search", "Poolside Slide"); await A.add(p); await p.say("Display"); },
+    new: async (p) => { await attention(p); await p.say("Overstock"); await p.wait(400); await p.type(".nx-search input", "Poolside Slide"); await B.add(p); await B.marketing(p); } },
 ];
