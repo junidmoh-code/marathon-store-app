@@ -77,6 +77,14 @@ describe("the new intake pop-up calls and writes what today's does", () => {
     const a = await same(REC.putBack, [["data-put-back-ok"]]);
     expect(a[0].path).toBe(`settings/autosolve/intake/${PID}/putBackAck`);
   });
+  it("the put-back notice is drawn with the kit, with today's words", async () => {
+    F.data = { settings: { autosolve: { intake: { [PID]: REC.putBack } } } };
+    const S = await draw(<IntakeSheet />);
+    const t = S.text();
+    for (const w of ["Shoe", "Size 8: only 1 moved", "Put 1 back at Central", "OK, 1 back at Central"]) expect(t).toContain(w);
+    expect(S.find((p) => typeof p.style === "object" && p.style?.zIndex !== undefined)).toBeNull();
+    await S.done();
+  });
   it("leaving a product the server refuses", async () => {
     F.fail = "permission-denied";
     const a = await run(OldSheet, REC.take, [["data-confirm", "8"], /^Can't finish/]);

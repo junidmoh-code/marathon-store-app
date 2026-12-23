@@ -57,4 +57,21 @@ export const jobs = [
   { ...owner, role: "health", name: "introduce: apply the standard targets",
     old: async (p) => { await openOld(p); await p.say("Introduce "); await p.sees("products introduced"); },
     new: async (p) => { await openNew(p); await p.tap("[data-act=introduce]"); await p.sees("products introduced"); } },
+  // The check must catch a migration that was not made.
+  { ...owner, role: "health", name: "introduce: self-check, not applied", expect: "different",
+    old: async (p) => { await openOld(p); await p.say("Introduce "); await p.sees("products introduced"); },
+    new: openNew },
+
+  // Hub staff: the pop-up is per device and person, not per role.
+  { as: "warehouse", size: "iphone", role: "warehouse", store: { warehouseHub: "hub1" }, name: "intake, hub staff: size taken",
+    ...both({ ...REC.take, by: { uid: "qa-warehouse" } }, async (p) => { await p.tap('[data-confirm="8"]'); }) },
+  { as: "warehouse", size: "iphone", role: "warehouse", store: { warehouseHub: "hub1" }, name: "intake, hub staff: someone else's record is not shown", quiet: true,
+    ...both(REC.take, async (p) => { if (await p.$("[data-confirm]")) throw new Error("another person's pop-up is shown"); }) },
+  // C107: KNOWN DIFFERENCE until the lead answers: today's OK writes noticeAck; the new OK opens today's app
+  // (ackNotice, IntakeRefillSheet.jsx 293-295, is beyond what the lifter can move). Expected to fail.
+  { ...owner, name: "intake: nothing-to-move notice OK (known difference)",
+    old: async (p) => { await give({ ...REC.take, kind: "clothing", status: "nothing", notice: "No number for this category at Trophy." })(p); await p.say("OK"); },
+    new: async (p) => { await give({ ...REC.take, kind: "clothing", status: "nothing", notice: "No number for this category at Trophy." })(p); await p.sees("No number for this category"); } },
+  // "Can't finish, leave it for the owner" needs a refusal from the server; the fake callables always say yes,
+  // so it is proved in src/next/screens/P09-intake-sheet.test.jsx ("leaving a product the server refuses").
 ];

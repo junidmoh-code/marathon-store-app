@@ -7,13 +7,15 @@
 // It covers the whole screen and has no Close, as today: it leaves by itself once the last size is
 // confirmed. The kit's Cover always has a Close, so this one is made from the kit's classes.
 //
-// Two states keep today's drawing or today's app, because what they save is not reachable from here:
-//   - the put-back notice ("Size 8: only 1 moved"): the lifted piece stops early with today's drawing
-//     (IntakeRefillSheet.jsx lines 182-195), and its OK lives inside that drawing;
-//   - the "nothing to move" notice: its OK (ackNotice, lines 293-295) is declared inside the drawing,
-//     after the furthest point the lifter can move. The notice is drawn here; OK opens today's app,
-//     where the same pop-up shows it.
-import React, { useEffect, useState } from "react";
+// Two states are special, because the lifter cannot move their handler out of the drawing:
+//   - the put-back notice ("Size 8: only 1 moved"): the lifted piece stops early and returns today's
+//     drawing (IntakeRefillSheet.jsx lines 182-195). Its words and its OK handler (ackPutBack, the very
+//     function) are read from that returned drawing and shown with the kit's parts; nothing is copied.
+//   - the "nothing to move" notice: its OK (ackNotice, IntakeRefillSheet.jsx lines 293-295) is declared
+//     inside the drawing, after the furthest point the lifter can move (leaveButton, line 291). The
+//     notice is drawn here; OK opens today's app, where the same pop-up shows it and writes noticeAck.
+//     Asked of the lead in the hand-in.
+import React, { Children, isValidElement, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { canCancelStep } from "../../components/stock/IntakeRefillSheet.jsx";
 import { HUB_NAME, HUBS, SHOPS, needsBatch, noticeWaiting, sizesDone, useIntakeEngine } from "../../components/stock/IntakeRefillSheet.engine.jsx";
@@ -24,28 +26,63 @@ import { openOldApp } from "../registry";
 
 const placeName = (loc) => HUB_NAME[loc] || loc;
 
+function Inner({ title, lead, trail, footer, children }) {
+  return (
+    <>
+      <header className="nx-nav" data-inline="" style={{ flex: "none" }}>
+        <div className="nx-nav__lead" style={{ paddingLeft: 16 }}>{lead}</div>
+        <div className="nx-nav__title nx-clip">{title}</div>
+        <div className="nx-nav__trail">{trail}</div>
+      </header>
+      <div className="nx-sheet__b" style={{ paddingInline: 0 }}>{children}</div>
+      {footer && <div className="nx-sheet__f">{footer}</div>}
+    </>
+  );
+}
+
 /** A full-screen cover with no Close, in the covers layer, made from the kit's classes. */
 function Fixed({ title, lead, trail, children, footer }) {
   const [live, setLive] = useState(false);
   useEffect(() => { const a = requestAnimationFrame(() => setLive(true)); return () => cancelAnimationFrame(a); }, []);
   useOverlay(true, () => {});   // the phone's Back does not close it, as today
+  const inner = <Inner title={title} lead={lead} trail={trail} footer={footer}>{children}</Inner>;
   const layer = document.getElementById("nx-covers");
-  if (!layer) return null;
+  // Today's pop-up shows on every page. Without the frame's covers layer (the owner's sign-in page) it goes on the page itself.
+  if (!layer) return createPortal(<div role="dialog" aria-modal="true" aria-label={title} data-intake-sheet="" style={{ position: "fixed", inset: 0 }}><div className="nx-cover" style={{ transform: "none" }}>{inner}</div></div>, document.body);
   return createPortal(
     <div className="nx-hold" data-open={live ? "" : undefined} role="dialog" aria-modal="true" aria-label={title} data-intake-sheet="">
-      <div className="nx-cover">
-        <header className="nx-nav" data-inline="" style={{ flex: "none" }}>
-          <div className="nx-nav__lead" style={{ paddingLeft: 16 }}>{lead}</div>
-          <div className="nx-nav__title nx-clip">{title}</div>
-          <div className="nx-nav__trail">{trail}</div>
-        </header>
-        <div className="nx-sheet__b" style={{ paddingInline: 0 }}>{children}</div>
-        {footer && <div className="nx-sheet__f">{footer}</div>}
-      </div>
+      <div className="nx-cover">{inner}</div>
     </div>,
     layer,
   );
 }
+
+/** The words of a drawn element, and the element that carries `attr`. Reads; changes nothing. */
+const wordsOf = (node) => (node == null || typeof node === "boolean" ? "" : typeof node !== "object" ? String(node) : Array.isArray(node) ? node.map(wordsOf).join("") : wordsOf(node.props?.children));
+function partsOf(node, out = { lines: [], ok: null }) {
+  if (!isValidElement(node)) return out;
+  if (node.props["data-put-back-ok"] !== undefined) { out.ok = node; return out; }
+  const kids = Children.toArray(node.props.children);
+  if (kids.every((k) => !isValidElement(k))) { const w = wordsOf(kids).trim(); if (w) out.lines.push(w); return out; }
+  kids.forEach((k) => partsOf(k, out));
+  return out;
+}
+
+/** "Size 8: only 1 moved. Put 1 back at Central." Today's words and today's OK, drawn with the kit. */
+function PutBack({ drawing }) {
+  const { lines: [name, head, put], ok } = partsOf(drawing);
+  if (!ok) return drawing;   // not the notice this was written for: today's drawing, rather than nothing
+  return (
+    <Fixed title="Put Back at Central" footer={<Button kind="red" data-put-back-ok="" onClick={ok.props.onClick}>{wordsOf(ok.props.children).replace(" — ", ", ").trim()}</Button>}>
+      <div style={{ padding: "20px var(--m-side)", display: "grid", gap: 6 }} data-put-back-notice="">
+        <span className="nx-t-sub nx-l2">{name}</span>
+        <span className="nx-t-t2 nx-red">{head}</span>
+        <span className="nx-t-t3">{put}</span>
+      </div>
+    </Fixed>
+  );
+}
+
 
 function Head({ rec, title, text, notice }) {
   return (
@@ -64,7 +101,7 @@ function Head({ rec, title, text, notice }) {
 export function IntakeSheet() {
   const E = useIntakeEngine();
   if (E == null) return null;   // nothing waiting on this device
-  if (E.engineReady !== true) return E;   // the put-back notice: today's drawing, from the lifted piece (see the top)
+  if (E.engineReady !== true) return <PutBack drawing={E} />;   // the put-back notice (see the top)
   const { busy, err, stuck, armed, askCancel, setAskCancel, pid, rec, steps, askHub, current, choose, chooseHub, confirm, doCancel, leave } = E;
   const errLine = err ? <Warn text={err} /> : null;   // today's own words, as the server or the tap gave them
   const leaveButton = stuck ? <Button kind="red" onClick={leave}>Can't Finish, Leave It for the Owner</Button> : null;
