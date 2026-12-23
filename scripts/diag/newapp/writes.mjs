@@ -283,7 +283,9 @@ async function main() {
     if (byHome.length) say.push(`note: ${byHome.length} reads that today's home screen makes for this same person (a job started past the home there): ${byHome.map(([k]) => k).join(", ").slice(0, 400)}`);
     const empty = !a.writes.length && !b.writes.length && !job.quiet;
     let ok;
-    if (job.expect === "different") { ok = !a.stopped && !b.stopped && diff.length > 0; say.push(ok ? `caught, as it must be: ${diff.slice(0, 3).join(" | ").replace(/\s+/g, " ").slice(0, 300)}` : "SELF-CHECK FAILED: a planted difference was not caught"); }
+    if (job.expect === "different") { // A screen that only reads has no write to differ in: its planted job names the one read that must show (plantedRead). Any other extra read does not count.
+      const seen = diff.length ? diff : job.quiet && job.plantedRead ? more.filter(([k]) => k === job.plantedRead).map(([k]) => `EXTRA READ ${k}`) : [];
+      ok = !a.stopped && !b.stopped && seen.length > 0; say.push(ok ? `caught, as it must be: ${seen.slice(0, 3).join(" | ").replace(/\s+/g, " ").slice(0, 300)}` : "SELF-CHECK FAILED: a planted difference was not caught"); }
     else { ok = !a.stopped && !b.stopped && !diff.length && !more.length && !empty; say.push(...(a.stopped || b.stopped ? [] : diff)); if (empty) say.push("NOTHING WRITTEN by either app: this proves nothing"); }
     if (!ok || job.expect !== "different") { for (const [k, n] of more) say.push(`EXTRA READ ${k}${n > 1 ? ` (${n} times)` : ""}`); for (const [k, n] of often) say.push(`note: read more often, ${a.reads.get(k)} → ${n}: ${k}`); }
     for (const [who, r] of [["old", a], ["new", b]]) if (r.errors.length) say.push(`note: page errors in the ${who} app: ${r.errors.slice(0, 3).join(" / ")}`);
