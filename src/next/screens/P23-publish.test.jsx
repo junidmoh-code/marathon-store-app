@@ -49,7 +49,7 @@ vi.mock("../engine", async () => {
     let value = null; const subs = new Set(); const set = (v) => { value = v; subs.forEach((f) => f()); };
     return { Host: (props) => { const v = useEngine(props); R.useLayoutEffect(() => { set(v); }); R.useLayoutEffect(() => () => set(null), []); return null; },
       use: () => R.useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => value) };
-  } };
+  }, useRoot: () => null };
 });
 vi.mock("../nav", () => ({ useNav: () => ({ push: (k, p) => S.nav.push(["push", k, p]), pop: () => S.nav.push(["pop"]) }) }));
 vi.mock("../registry", () => ({ SCREENS: {}, openOldApp: (k, h) => S.old.push([k, h]) }));
@@ -57,7 +57,8 @@ vi.mock("./shared", async () => { const R = await import("react"); return { Prod
 vi.mock("../parts/parts.css", () => ({}));
 vi.mock("../parts", async () => {
   const R = await import("react");
-  return { Field: ({ onChange, onEnter, error, ...p }) => R.createElement("input", { ...p, "data-error": error || "", onChange: (e) => onChange(e.target.value), onKeyDown: (e) => { if (e.key === "Enter") onEnter?.(e.target.value); } }) };
+  return { TextArea: ({ label, value, onChange, max, rows, disabled, placeholder }) => R.createElement("textarea", { "aria-label": label, value, disabled, placeholder, onChange: (e) => onChange(e.target.value) }),
+    Field: ({ onChange, onEnter, error, ...p }) => R.createElement("input", { ...p, "data-error": error || "", onChange: (e) => onChange(e.target.value), onKeyDown: (e) => { if (e.key === "Enter") onEnter?.(e.target.value); } }) };
 });
 vi.mock("../kit", async () => {
   const R = await import("react");
@@ -211,7 +212,7 @@ describe("Online Product (C323-C326, C331)", () => {
     expect(S.calls.filter((c) => c[0] === "publishProduct")).toEqual([]);
   });
 
-  it("photos: select, move, remove behind Keep/Remove; AI Studio only with the grant, and it opens today's app", async () => {
+  it("photos: select, move, remove behind Keep/Remove; AI Studio only with the grant, and its paid Generate stays off", async () => {
     S.bodies.p1 = AWAIT("Runner Grey Sneaker", { photos: ["https://example.test/a.jpg", "https://example.test/b.jpg"] });
     let t = await render(<App><PublishDetail pid="p1" /></App>);
     expect(byAct(t, "move-left")).toHaveLength(0);
@@ -227,7 +228,38 @@ describe("Online Product (C323-C326, C331)", () => {
     t = await render(<App><PublishDetail pid="p2" /></App>);
     await press(find(t, (p) => p["data-thumb"] && /Photo 1/.test(p["aria-label"]))[0]);
     await press(byAct(t, "ai-studio")[0]);
-    expect(S.old).toEqual([["products.publish", "#shopify/p2"]]);
+    // The card is open (P23-publish-studio.jsx). Generate is paid: on the never-on list, so it is off even with every
+    // write switched on here, and a press reaches no server call.
+    const gen = byAct(t, "ai-generate")[0];
+    expect(gen.props.disabled).toBe(true);
+    expect(text(gen)).toContain("Not tested yet");
+    await act(async () => { await gen.props.onClick(); });
+    expect(S.paid).toEqual([]);
+    expect(S.old).toEqual([]);
+  });
+
+  it("a video Shopify refuses: the tile's accessible name says the full words, Not on Shopify", async () => {
+    S.bodies.p1 = AWAIT("Runner Grey Sneaker", { media: [{ id: "m1", type: "photo", url: "https://example.test/a.jpg" }, { id: "m2", type: "video", url: "https://example.test/v.mp4", bytes: 2_000_000_000 }] });
+    const t = await render(<App><PublishDetail pid="p1" /></App>);
+    const tile = find(t, (p) => p["data-thumb"] === "m2")[0];
+    expect(tile.props["aria-label"]).toMatch(/not on Shopify/i);
+  });
+
+  it("opened from a stale #shopify/<pid>: the product page with its not-found words is on top, nothing pops, the address is not touched", async () => {
+    // Why App.jsx must take the address away first: left in it, today's stale-hash guard clears it (popstate = Back).
+    loc.hash = "#shopify/gone";
+    await render(<App><PublishList /></App>);
+    expect(loc.hash).toBe("");
+    // As the new app opens it: products.publish carries hash "#shopify", App.jsx drops the address and hands it on.
+    loc.hash = ""; S.nav = [];
+    await render(<App><PublishList hash="#shopify/gone" /></App>);
+    expect(S.nav).toEqual([["push", "products.publish.detail", { pid: "gone", title: "Online Shop" }]]);
+    const d = await render(<App><PublishDetail pid="gone" /></App>);
+    expect(all(d)).toMatch(/This Product Is No Longer Here/);
+    expect(S.nav.filter((x) => x[0] === "pop")).toEqual([]);
+    expect(loc.hash).toBe("");
+    const { shopifyPidOf } = await import("./P23-publish.jsx");
+    expect([shopifyPidOf("#shopify/p9"), shopifyPidOf("#shopify"), shopifyPidOf(undefined)]).toEqual(["p9", null, null]);
   });
 });
 
