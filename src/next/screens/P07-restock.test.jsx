@@ -87,6 +87,16 @@ describe("Restock screen", () => {
     expect(h.S.setTab).toHaveBeenCalledWith("hub1refill");
   });
 
+  it("keeps the Sneakers / Clothing row's space on a list without it, so switching list moves nothing", () => {
+    h.Q = makeQ({ tab: "clothing", mode: null });
+    const r = draw();
+    expect(r.root.findAll((n) => n.props["data-seg"] === "Line").length).toBe(0);
+    expect(r.root.findAll((n) => n.props["data-lines-room"] !== undefined).length).toBe(1);
+    h.Q = makeQ();   // a list with the row: the row itself, no spare space
+    const r2 = draw();
+    expect(r2.root.findAll((n) => n.props["data-lines-room"] !== undefined).length).toBe(0);
+  });
+
   it("uses a wrapping row of one-tap chips for more than four lists", () => {
     h.S.sourceTabs = [...h.S.sourceTabs, { key: "loc:hub3", label: "Hub 3" }, { key: "loc:marathon-pine", label: "Pine" }];
     const r = draw();
@@ -108,6 +118,12 @@ describe("Restock screen", () => {
     expect(r.root.findAll((n) => n.type === "section" && n.findAll((x) => x.type === "button" && x.props["data-act"] === "show-new").length)).toHaveLength(0);
     act(() => { act_(r, "show-new").props.onClick(); }); expect(showNew).not.toHaveBeenCalled();
     vi.advanceTimersByTime(700); act(() => { act_(r, "show-new").props.onClick(); }); expect(showNew).toHaveBeenCalledTimes(1); vi.useRealTimers();
+  });
+
+  it("puts the waiting time under the product name, not beside it", () => {
+    const r = draw();
+    const col = r.root.find((n) => n.props.className === "nx-row__t" && n.findAll((c) => c.props.className === "nx-clip2").length === 1);
+    expect(col.findAll((c) => typeof c.type === "function" && c.type.name === "Age").length).toBe(1);
   });
 
   it("never draws the list of the tab just left", () => {

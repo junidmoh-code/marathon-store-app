@@ -27,6 +27,8 @@ import { SENDING_MSG, fmtSaDateTime, isProblemMsg, useSupplyPanel } from "../hos
 import { ProductPic, useGrow } from "./shared";
 
 const HISTORY = "refillhistory";
+/** "Size M-32", item-aware as today's SizeTag; nothing at all for an empty size, as SizeTag draws nothing. */
+const sizeText = (r) => (r?.size == null || r.size === "" ? "" : `Size ${formatSize(r.size, r)}`);
 
 // THE ONE WRITE SWITCH (src/next/writes.js). A button that writes stays off, with "Not tested yet" beside it, until
 // its same-writes job AND its review have passed; then its key goes into PASSED with the test named. One key per job
@@ -65,16 +67,18 @@ function ListBar({ S }) {
     <div role="group" aria-label="List" style={{ display: "flex", flexWrap: "wrap", gap: 8 }} data-chips="">
       {tabs.map((t) => (
         <button key={t.key} type="button" aria-pressed={t.key === S.tab} onClick={() => pick(t.key)} data-tab-key={t.key}
-          className={`nx-cap nx-live ${t.key === S.tab ? "nx-cap--tint" : "nx-cap--grey"}`}>{short(t)}{count(t) ? <small className="nx-num" style={{ marginLeft: 5 }}>{count(t)}</small> : null}</button>
+          // 44 px to tap (press, 24 Dec); the count has its room from the first draw, so a badge arriving moves nothing.
+          className={`nx-cap nx-live ${t.key === S.tab ? "nx-cap--tint" : "nx-cap--grey"}`} style={{ height: 44, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+          {short(t)}{t.key !== HISTORY && <small className="nx-num" style={{ marginLeft: 5, display: "inline-block", minWidth: "2ch", textAlign: "left", fontVariantNumeric: "tabular-nums" }}>{count(t) || ""}</small>}</button>
       ))}
     </div>
   );
 }
 
-function Age({ fromMs, now }) {
+function Age({ fromMs, now, pre = "", style }) {
   if (!Number.isFinite(fromMs) || fromMs === Infinity) return null;
   const ms = now - fromMs, tone = refillAgeTone(ms);
-  return <span className={`nx-t-fn nx-num ${tone === "red" ? "nx-red" : tone === "amber" ? "nx-yellow" : "nx-l2"}`} style={{ flexShrink: 0 }}>waiting {formatDuration(ms)}</span>;
+  return <span className={`nx-num ${tone === "red" ? "nx-red" : tone === "amber" ? "nx-yellow" : "nx-l2"}`} style={style}>{pre}waiting {formatDuration(ms)}</span>;
 }
 
 /** The supply sheet (today: the panel under a line). Reads the supply counts when it opens, as today. */
@@ -118,7 +122,7 @@ function Line({ Q, row, gone }) {
     const undo = Q.goneUndo(row);
     return (
       <div className="nx-item" data-row={row.rowKey} data-gone="" style={{ opacity: 0.55 }}>
-        <span className="nx-row__t"><span>Size {formatSize(row.size, row)}</span><span className="nx-t-fn nx-l2">{Q.goneLabel(row) || "No longer open"}</span></span>
+        <span className="nx-row__t"><span>{sizeText(row)}</span><span className="nx-t-fn nx-l2">{Q.goneLabel(row) || "No longer open"}</span></span>
         {undo && <button type="button" className="nx-cap nx-cap--grey nx-live" data-act="undo" disabled={!mayWrite("undo")} onClick={guard("undo", undo.onClick)}>Undo</button>}{undo && !mayWrite("undo") && <NotYet />}
       </div>
     );
@@ -127,7 +131,7 @@ function Line({ Q, row, gone }) {
     <div className="nx-item" data-row={row.rowKey} data-origin={row.origin} style={{ opacity: L.busy ? 0.6 : 1, flexWrap: "wrap" }}>
       {/* Never narrower than the size and its count (320 px, 24 Dec): with no room, Fulfil and Out of Stock drop below. */}
       <span className="nx-row__t" style={{ minWidth: 112, flex: "1 1 112px" }}>
-        <span className="nx-clip"><b>Size {formatSize(row.size, row)}</b> <span className="nx-amber nx-num">×{L.remaining}</span></span>
+        <span className="nx-clip"><b>{sizeText(row)}</b> <span className="nx-amber nx-num">×{L.remaining}</span></span>
         <span className="nx-t-fn nx-l2 nx-clip">
           {[L.sent > 0 && `${L.sent} sent`, row.policyCap && `keeps ${row.policyCap.keep}`, row.webRef && `Website ${row.webRef}`].filter(Boolean).join(" · ") || " "}
         </span>
@@ -160,18 +164,18 @@ function QueueBody({ S, Q }) {
       {Q.detailOpen && Q.hasDetail && <>
         {Q.groupedWaiting.map((g) => (
           <Group key={`wait-${g.key}`} header={undefined}>
-            <Row title={g.productName} icon={undefined} right={<Age fromMs={g.oldestMs} now={Q.now} />} />
+            <Row title={g.productName} icon={undefined} right={<Age fromMs={g.oldestMs} now={Q.now} style={{ flexShrink: 0, fontSize: ".8125rem" }} />} />
             {g.rows.map((row) => (
-              <Row key={row.rowKey} title={`Size ${formatSize(row.size)} ×${row.qty || 1}`} sub={`Raised ${fmtSaDateTime(row.createdAt)}${row.webRef ? ` · Website ${row.webRef}` : ""}`}
+              <Row key={row.rowKey} title={`${sizeText(row)} ×${row.qty || 1}`} sub={`Raised ${fmtSaDateTime(row.createdAt)}${row.webRef ? ` · Website ${row.webRef}` : ""}`}
                 right={Q.canRelease(row) ? <>{!mayWrite("release-now") && <NotYet />}<button type="button" className="nx-cap nx-cap--tint nx-live" disabled={Q.releasingId !== null || !mayWrite("release-now")} onClick={guard("release-now", () => Q.releaseNow(row))} data-act="release">{Q.releasingId === row.id ? "Releasing…" : "Release Now"}</button></> : null} />
             ))}
           </Group>
         ))}
         <Group header="Already Covered">
-          {Q.covered.map((r) => <Row key={`cov-${r.id}`} title={Q.byId.get(r.productId)?.name || r.productId} sub={`Size ${formatSize(r.size)}: asked ×${r.qty || 1}, ${r.onHand} on the shelf at ${Q.destLabel}. The engine withdraws it on its next scan.`} />)}
+          {Q.covered.map((r) => <Row key={`cov-${r.id}`} title={Q.byId.get(r.productId)?.name || r.productId} sub={`${sizeText(r)}: asked ×${r.qty || 1}, ${r.onHand} on the shelf at ${Q.destLabel}. The engine withdraws it on its next scan.`} />)}
           {Q.cappedSale.covered.map((r) => (
             <Row key={`cov-${r.rowKey}`} title={Q.byId.get(r.productId)?.name || r.productName || r.productId}
-              sub={`Size ${formatSize(r.size)}: ${r.policyCap.keep == null
+              sub={`${sizeText(r)}: ${r.policyCap.keep == null
                 ? `sold ×${r.policyCap.asked}; no policy at ${Q.destLabel}, and only the scan raises requests. Nothing to send from here.`
                 : `${Q.destLabel} keeps ${r.policyCap.keep}, has ${r.policyCap.onHand} on the shelf${r.policyCap.inbound > 0 ? ` and ${r.policyCap.inbound} on the way` : ""}.${r.policyCap.scan ? " The hourly scan asks for this size by policy. Nothing to send from here." : " Nothing to send."}`}`} />
           ))}
@@ -185,8 +189,8 @@ function QueueBody({ S, Q }) {
           <Group key={card.drawKey}>
             <div className="nx-item" style={{ "--nx-ph": "56px" }}>
               <ProductPic product={product(first.productId) || { name: card.productName }} size={56} />
-              <span className="nx-row__t"><span className="nx-clip2">{card.productName}</span><span className="nx-t-fn nx-l2">{card.lines.length} size{card.lines.length === 1 ? "" : "s"}</span></span>
-              <Age fromMs={card.oldestMs} now={Q.now} />
+              {/* The name has the width (two lines), the waiting time goes under it (320 px, 24 Dec). */}
+              <span className="nx-row__t"><span className="nx-clip2">{card.productName}</span><span className="nx-t-fn nx-l2">{card.lines.length} size{card.lines.length === 1 ? "" : "s"}<Age pre=" · " fromMs={card.oldestMs} now={Q.now} /></span></span>
             </div>
             {card.lines.map(({ item, key, gone }) => <Line key={key} Q={Q} row={item.row} gone={gone} />)}
           </Group>
@@ -195,7 +199,7 @@ function QueueBody({ S, Q }) {
       {end}
 
       <Group header={Q.shadows.length ? "Shadow Preview" : undefined} footer={Q.shadows.length ? "The engine would raise these in Live Mode. Nothing to do." : undefined}>
-        {Q.shadows.map((row) => <Row key={row.rowKey} title={row.productName} sub={`Size ${formatSize(row.size)} ×${row.qty || 1}`} />)}
+        {Q.shadows.map((row) => <Row key={row.rowKey} title={row.productName} sub={`${sizeText(row)} ×${row.qty || 1}`} />)}
       </Group>
 
       {Q.completedSale.length > 0 && (
@@ -203,7 +207,7 @@ function QueueBody({ S, Q }) {
           <Row title="Completed Today" count={Q.completedSale.length} chevron onClick={() => Q.setCompletedOpen((v) => !v)} aria-expanded={Q.completedOpen} data-act="completed" />
           {Q.completedOpen && Q.completedSale.map((c) => (
             <Row key={`done:${c.date}:${c.key}:${c.size}`} title={c.productName}
-              sub={`Size ${formatSize(c.size)}${c.qty > 1 ? ` ×${c.qty}` : ""} · ${c.response === "available" ? "Fulfilled" : "Out of Stock"}`}
+              sub={`${sizeText(c)}${c.qty > 1 ? ` ×${c.qty}` : ""} · ${c.response === "available" ? "Fulfilled" : "Out of Stock"}`}
               right={<>{!mayWrite("undo-completed") && <NotYet />}<button type="button" className="nx-cap nx-cap--grey nx-live" disabled={!mayWrite("undo-completed")} onClick={guard("undo-completed", () => Q.undoCompleted(c))} data-act="undo-completed">Undo</button></>} />
           ))}
         </Group>
@@ -226,10 +230,16 @@ export function Restock() {
       options={[["sneakers", "Sneakers", S.hubLineCounts[h]?.sneakers || undefined], ["clothing", "Clothing", S.hubLineCounts[h]?.clothing || undefined]]}
       onChange={(val) => chooseLine(S, h, val)} />
   ) : null;
+  // The Sneakers / Clothing row keeps its space whenever one of this person's lists can show it (Hub 2, Hub 3), so
+  // switching list never moves the list below (press, 24 Dec). The space is exactly a Segmented's: 32 px + 6 px above and below (.nx-seg).
+  const canLines = S.sourceTabs.some((t) => t.key === "clothing" || S.sectionTabLoc[t.key] === "hub3");
+  const linesRoom = lines || (canLines ? (
+    <div aria-hidden="true" style={{ height: 44 }} data-lines-room="" />
+  ) : null);
   const bar = <ListBar S={S} />, many = S.sourceTabs.length > 4;
-  const under = S.sourceTabs.length >= 2 || lines ? <>{bar}{lines}</> : null;
+  const under = S.sourceTabs.length >= 2 || linesRoom ? <>{bar}{linesRoom}</> : null;
   return (
-    <Page title="Restock" under={under} stick={(many ? Math.ceil(S.sourceTabs.length / 3) * 52 : S.sourceTabs.length >= 2 ? 56 : 0) + (lines ? 56 : 0)}>
+    <Page title="Restock" under={under} stick={(many ? Math.ceil(S.sourceTabs.length / 3) * 52 : S.sourceTabs.length >= 2 ? 56 : 0) + (linesRoom ? 56 : 0)}>
       <ShelfChecksRow />
       {!history && S.canTransfer && <CurrentAppRow screen="stock.restock" may={jobsFor(S).map((j) => mayWrite(j))} />}
       {history ? (
