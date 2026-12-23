@@ -43,8 +43,8 @@ export function inPage() {
     const el = K.els[i]; if (!el?.isConnected) return null;
     let r = el.getBoundingClientRect();
     const spot = () => { r = el.getBoundingClientRect(); for (const [fx, fy] of [[.5, .5], [.3, .5], [.7, .5], [.5, .25], [.5, .75], [.12, .5], [.88, .5], [.1, .12], [.9, .88]]) { const x = r.x + r.width * fx, y = r.y + r.height * fy; if (x > 0 && y > 0 && x < innerWidth && y < innerHeight && owns(el, document.elementFromPoint(x, y))) return { x, y }; } return null; };
-    const away = r.top < 100 || r.bottom > innerHeight - 110;
-    if (away || !spot()) { el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }); await K.frame(); await K.frame(); }
+    const out = r.width < innerWidth && (r.left < 0 || r.right > innerWidth); const away = out || r.top < 100 || r.bottom > innerHeight - 110;
+    if (away || !spot()) { el.scrollIntoView({ block: "center", inline: out ? "center" : "nearest", behavior: "instant" }); await K.frame(); await K.frame(); }
     return spot();
   };
 

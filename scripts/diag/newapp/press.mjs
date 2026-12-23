@@ -47,7 +47,7 @@ const phone = size !== "desktop", [WIDTH, HEIGHT] = SIZES[size];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PER_SHAPE = 6, HOLD = 170, SLOW = 100;
 const LEAVES = /Sign Out|Current App|Google|Change shop/i;               // these leave the new app or sign out: held, never tapped
-const ROWS = "[data-glide],.nx-prow";                                    // list rows make room for a new one
+const ROWS = "[data-glide],.nx-prow,.nx-split";                          // list rows make room for a new one, and a bar chart follows its numbers
 
 /** Gives a page the finger, the small helpers of `go`, and the in-page half. */
 async function equip(p) {
@@ -91,12 +91,13 @@ async function check(s, fresh, seenShapes, tell) {
       const per = {}; let held = 0, covered = 0;
       for (const c of list) {
         if ((per[c.shape] = (per[c.shape] || 0) + 1) > PER_SHAPE) continue;
+        if (!(await K((i) => window.__k.els[i]?.isConnected, c.i)) && (await find()).length !== list.length) { await again(); await find(); }   // drawn anew since
         if (on("target") && phone && !c.drag) { const r = await K((i) => window.__k.reach(i), c.i); if (r && (r.w < 44 || r.h < 44)) fail("target", c.name, `answers over ${r.w}x${r.h} (its box is ${r.box})`); }
         if (!on("press") || c.off) continue;
         const at = await K((i) => window.__k.aim(i), c.i); if (!at) { covered++; continue; }
         if (!phone && c.early) continue;                                  // acts as soon as the mouse goes down
-        await K(() => window.__k.watch()); await p.hold(at, !c.early);
-        const m = await K(() => window.__k.moved({ words: true })); if (!c.early) await p.letGo(); await wait(30); held++;
+        await K(() => window.__k.watch()); const mouse = !c.early && !(phone && c.field); await p.hold(at, mouse);   // a mouse would put the cursor in a field, a held finger does not
+        const m = await K(() => window.__k.moved({ words: true })); if (mouse) await p.letGo(); await wait(30); held++;
         for (const x of m) fail("press", c.name, x.el === c.name ? `itself ${x.what}` : `${x.el} ${x.what}`);
         if (await K((i) => !window.__k.els[i]?.isConnected, c.i)) { fail("press", c.name, "acted although it was let go without a tap"); await again(); list = await find(); }
       }

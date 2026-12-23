@@ -23,7 +23,7 @@ export const screens = [
   { name: "shop-menu", as: "assistant", go: (p) => p.tap("[aria-haspopup=menu]") },
   { name: "shop-settings", as: "assistant", go: settings },
   { name: "shop-pick", as: "assistant", go: async (p) => { await settings(p); await p.tap("[data-to='shop.pick']"); } },
-  { name: "order-queue", ...hub, steps: [
+  { name: "order-queue", ...hub, allow: [{ check: "answer", el: "[data-act=out]", why: "the made-up database answers a plain write after 250 ms; the real one shows it on the phone at once" }], steps: [
     { name: "substitute sheet opens", do: (p) => p.tap("[data-act=sub]") },
     { name: "an order is sent", do: (p) => p.tap("[data-act=sent]"), may: "[data-glide]" },
   ] },
@@ -32,5 +32,5 @@ export const screens = [
   { name: "hub-home", ...hub, go: (p) => p.tap(".nx-back") },
   area("home-orders", "orders"), area("home-stock", "stock"), area("home-products", "products"), area("home-you", "you"),
   { name: "not-built", as: "super", go: async (p) => { await area("", "stock").go(p); await p.tap("[data-to='stock.locator']"); } },
-  { name: "sign-in", as: null },
+  { name: "sign-in", as: null, steps: [{ name: "the PIN field is tapped", do: (p) => p.tap(".nx-field input", 1) }] },
 ];
