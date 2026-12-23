@@ -14,6 +14,13 @@ const clothingDue = async (p) => {
   await p.settle();
 };
 
+/** Two taps at one place with nothing between them, as a hurried hand does (as writes/lead-settings.mjs). */
+const twice = async (p, sel) => {
+  const at = await p.evaluate((sel) => { const e = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length && !x.closest("[inert]")); if (!e || e.disabled) return null; e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+  if (!at) throw new Error(`double tap ${sel}: not there or switched off`);
+  await p.mouse.click(...at); await p.mouse.click(...at); await p.settle();
+};
+
 export const jobs = [
   { ...cr, name: "clothing refill: no stock role, reject the first size",
     // p.sees stops the job when the words are not there: the account really has no stock role in both apps.
@@ -45,6 +52,10 @@ export const jobs = [
   { ...disp, name: "display refill: refilled, size chosen",
     old: async (p) => { await p.say("Refilled"); await p.tap('button[style*="min-width: 56px"]'); await p.say("is on the display"); },
     new: async (p) => { await p.tap("[data-act=refilled]"); await p.tap(".nx-sz"); await p.tap("[data-act=display-size-send]"); } },
+  // One tap in the old app, two fast taps in the new: the second must write nothing (one refill, the same writes).
+  { ...disp, name: "display refill: size chosen, Send tapped twice fast",
+    old: async (p) => { await p.say("Refilled"); await p.tap('button[style*="min-width: 56px"]'); await p.say("is on the display"); },
+    new: async (p) => { await p.tap("[data-act=refilled]"); await p.tap(".nx-sz"); await twice(p, "[data-act=display-size-send]"); } },
   { ...disp, name: "display refill: stock depleted",
     old: (p) => p.say("Stock Depleted"), new: (p) => p.tap("[data-act=depleted]") },
   { ...disp, name: "display refill: undo a completed one",

@@ -74,6 +74,11 @@ const CLOTHING_AT = "Clothing refills are answered at the hubs that send clothin
 function useMainTab(H, tab) { const asks = useRef(0); useEffect(() => { if (H && H.mainTab !== tab && asks.current++ < 3) H.setMainTab(tab); }, [H?.mainTab]); }   // eslint-disable-line react-hooks/exhaustive-deps
 const loadState = (H) => ({ failed: H.liveOrders?.error === true, loading: H.liveOrders?.settled === false && H.liveOrders?.error !== true });
 
+// A size as P04 prints it. The one-size cell "_" (and no size) reads "One Size", as the other new screens do;
+// today's app prints the bare "_" here. Display only: the stored size is passed on unchanged.
+const realSize = (sz) => sz != null && String(sz).trim() !== "" && String(sz).trim() !== "_";
+const SizeOf = ({ size, item }) => (realSize(size) ? <SizeTag size={size} item={item} /> : "One Size");
+const sizeWords = (size, item) => (realSize(size) ? formatSize(size, item) : "One Size");
 /** A087: the size chips of one refill. Sent (with how many), refused, or still asked for. */
 export function SizeChips({ items }) {
   return (
@@ -81,7 +86,7 @@ export function SizeChips({ items }) {
       {items.map((it) => {
         const done = it.status === "available", rej = it.status === "rejected" || it.status === "outOfStock";
         const word = done ? `✓ ${it.refilledQty ?? it.qty}${it.refilledQty != null && it.refilledQty < it.qty ? `/${it.qty}` : ""}` : rej ? "rejected" : `× ${it.qty}`;
-        return <span key={it.orderId} className="nx-tag" style={{ gap: 6, color: "var(--m-l1)" }}><SizeTag size={it.size} item={it} /><span style={{ color: done ? "var(--m-green)" : rej ? "var(--m-red)" : "var(--m-l2)" }}>{word}</span></span>;
+        return <span key={it.orderId} className="nx-tag" style={{ gap: 6, color: "var(--m-l1)" }}><SizeOf size={it.size} item={it} /><span style={{ color: done ? "var(--m-green)" : rej ? "var(--m-red)" : "var(--m-l2)" }}>{word}</span></span>;
       })}
     </span>
   );
@@ -121,7 +126,7 @@ function Refills({ H }) {
         <CurrentAppRow screen="orders.refills" may={[mayWrite("crSend"), mayWrite("crUndo")]} />
         <div data-testid="cr-list" style={{ minHeight: "60vh" }}>{open ? (H.clothingActiveBatches.length > 0 || C.crList.rows.length > 0
           ? <div data-testid="cr-open">{C.crList.rows.map(({ item: batch, ...row }) => <OpenRow key={batch.batchKey} H={H} batch={batch} row={row} left={row.gone ? C.leftAs(batch) : null} products={products} hubLabel={hubLabel} fmtTime={C.fmtTime}
-            onOpen={() => nav.push("orders.refills.detail", { batchKey: batch.batchKey, title: batch.productName })} />)}
+            onOpen={() => nav.push("orders.refills.detail", { batchKey: batch.batchKey, title: "Refill" })} />)}
             {!C.crList.rows.length && <State icon="shirt" title="None for This Shop" text="No open requests for the shop you chose." />}</div>
           : empty || <State icon="check" title="No Open Requests" text="Shop refill requests appear here. Resolved ones move to History." />)
           : H.clothingCompletedBatches.length === 0 ? empty || <State icon="clock" title="Nothing Resolved Recently" />
@@ -143,7 +148,7 @@ function OpenRow({ H, batch, row, left, products, hubLabel, fmtTime, onOpen }) {
       {E.hasPhotos && !label ? <button type="button" className="nx-live" style={{ borderRadius: 10 }} aria-label="View photo" onClick={() => H.setCrPhoto(E.photos)}>{pic}</button> : <span style={{ opacity: label ? .4 : 1 }}>{pic}</span>}
       <span className="nx-order__t">
         <span className="nx-t-sub nx-clip2" style={{ fontWeight: 600, opacity: label ? .4 : 1 }}>{batch.productName}</span>
-        <span className="nx-t-fn nx-l2" style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", opacity: label ? .4 : 1 }}>{batch.destShop ? `${shopName(batch.destShop)} · ` : ""}{ago(batch.createdAt) || fmtTime(batch.createdAt)}<Tags batch={batch} /></span>
+        <span className="nx-t-fn nx-l2" style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", opacity: label ? .4 : 1 }}>{batch.destShop ? `${shopName(batch.destShop)} · ` : ""}{ago(batch.createdAt) || clock(batch.createdAt)}<Tags batch={batch} /></span>
         <span className="nx-order__f nx-live">
           {label ? <><span className="nx-t-fn" role="status" data-testid="row-left" style={{ fontWeight: 600 }}>{label}</span><span style={{ flex: 1 }} />{(left?.recs || []).map((rec) => <UndoCap key={rec.batchKey} H={H} batch={rec} />)}</>
             : <><span className="nx-t-fn nx-l2 nx-num">{plural(E.pending.length, "size")} · {plural(units, "unit")}{E.resolved.length ? ` · ${E.resolved.length} done` : ""}</span><span style={{ flex: 1 }} /><Icon name="chevron" size={15} className="nx-l3" /></>}
@@ -164,7 +169,7 @@ function DoneRow({ H, batch, products, fmtTime }) {
       <span><ProductPic product={product || { productType: "clothing", photoUrl: batch.productPhotoUrl }} size={60} /></span>
       <span className="nx-order__t">
         <span className="nx-order__h"><span className="nx-t-sub nx-clip" style={{ fontWeight: 600 }}>{batch.productName}</span></span>
-        <span className="nx-t-fn nx-l2">Submitted {fmtTime(batch.createdAt)}{batch.destShop ? ` · to ${shopName(batch.destShop)}` : ""}</span>
+        <span className="nx-t-fn nx-l2">Submitted {clock(batch.createdAt) || "—"}{batch.destShop ? ` · to ${shopName(batch.destShop)}` : ""}</span>
         <SizeChips items={batch.items} />
         <span className="nx-order__f nx-live"><span className={`nx-dot nx-t-fn ${look[1]}`}>{look[0]}</span><span style={{ flex: 1 }} /><UndoCap H={H} batch={batch} /></span>
       </span>
@@ -196,9 +201,9 @@ function Fulfil({ H, batch, gone }) {
   const pic = <ProductPic product={E.product || { productType: "clothing", photoUrl: batch.productPhotoUrl }} size={76} />;
   return (
     <>
-      <Page title={batch.productName} back="Clothing Refills" large={false}
+      <Page title="Refill" back="Clothing Refills" large={false}
         footer={!batch.shadow && <div className="nx-foot"><div className="nx-t-fn nx-l2" data-testid="cr-note">{note} <Untested job="crSend" /></div><Button data-act="cr-send" disabled={gone || E.busy || !E.canSend || !mayWrite("crSend")} onClick={() => { if (!mayWrite("crSend") || gone) return; E.send(); }}>{E.busy ? "Sending…" : gone ? "No Longer Open" : say}</Button></div>}>
-        <div style={{ display: "flex", gap: 14, alignItems: "center", padding: "12px var(--m-side) 16px" }} data-order-card={E.focusKeys}>
+        <div style={{ display: "flex", gap: 12, alignItems: "center", padding: "12px var(--m-side) 16px" }} data-order-card={E.focusKeys}>
           {E.hasPhotos ? <button type="button" className="nx-live" style={{ borderRadius: 10 }} aria-label="View photo" onClick={() => H.setCrPhoto(E.photos)}>{pic}</button> : pic}
           <span style={{ display: "grid", gap: 4, minWidth: 0 }}>
             <span className="nx-t-t3" style={{ fontWeight: 600 }}>{batch.productName}</span>
@@ -209,7 +214,7 @@ function Fulfil({ H, batch, gone }) {
         {!batch.shadow && <CurrentAppRow screen="orders.refills" may={[mayWrite("crSend")]} />}
         {gone && <div className="nx-t-fn nx-yellow" role="status" data-testid="cr-gone" style={{ padding: "0 var(--m-side) 12px", fontWeight: 600 }}>No longer open. Nothing more can be sent from here.</div>}
         {batch.shadow ? <Group header="Sizes" footer="Shadow preview. The engine would create this request for real in Live Mode. Nothing to do yet.">
-          {E.pending.map((it) => <Row key={it.orderId} title={<SizeTag size={it.size} item={it} />} value={`× ${it.qty}`} />)}
+          {E.pending.map((it) => <Row key={it.orderId} title={<SizeOf size={it.size} item={it} />} value={`× ${it.qty}`} />)}
         </Group> : <>
           {E.resolved.length > 0 && <Group header="Done"><div style={{ padding: "12px 16px" }}><SizeChips items={E.resolved} /></div></Group>}
           <Group header="Sizes" footer={E.msg ? <Warn text={E.msg} /> : null}>
@@ -222,9 +227,9 @@ function Fulfil({ H, batch, gone }) {
   );
 }
 function SizeLine({ H, E, it, off }) {
-  const cap = E.capOf(it), q = E.displayQ(it), rejected = !!E.rejects[it.orderId], size = formatSize(it.size, it);
+  const cap = E.capOf(it), q = E.displayQ(it), rejected = !!E.rejects[it.orderId], size = sizeWords(it.size, it);
   return (
-    <Row title={<span style={{ display: "flex", gap: 6, alignItems: "center" }}><b><SizeTag size={it.size} item={it} /></b>{it.webRef && <span className="nx-t-fn" data-web-ref style={{ color: "var(--m-green)" }}>{it.webRef}</span>}</span>} sub={`${it.qty} asked`} data-line={it.orderId}
+    <Row title={<span style={{ display: "flex", gap: 6, alignItems: "center" }}><b><SizeOf size={it.size} item={it} /></b>{it.webRef && <span className="nx-t-fn" data-web-ref style={{ color: "var(--m-green)" }}>{it.webRef}</span>}</span>} sub={`${it.qty} asked`} data-line={it.orderId}
       right={<span style={{ display: "flex", alignItems: "center", gap: 6, flex: "none" }}>
         <span style={{ display: "flex", alignItems: "center", gap: 6, width: 156, justifyContent: "flex-end" }}>
           {rejected ? <span className="nx-red nx-t-sub" style={{ fontWeight: 600 }}>Rejected</span> : <>
@@ -276,14 +281,14 @@ function Display({ H }) {
   );
 }
 const waiting = (iso, now) => { const m = Math.floor((now - new Date(iso).getTime()) / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`; };
-const sizeText = (o) => (o.size || o.sentSize ? ` · Size ${formatSize(o.sentSize || o.size, o)}` : "");
+const SizeChip = ({ o }) => { const sz = o.sentSize || o.size; return sz ? <span className="nx-tag" data-testid="display-size">{realSize(sz) ? <>Size <SizeTag size={sz} item={o} /></> : "One Size"}</span> : null; };
 function DueRow({ H, o, onRefilled, onDepleted }) {
   return (
     <div className="nx-item nx-order" data-glide={o.id} data-refill={o.id}>
       <span><OrderPic order={o} product={H.whProductsById[o.productId]} size={60} /></span>
       <span className="nx-order__t">
-        <span className="nx-order__h" style={{ flexWrap: "wrap" }}><b className="nx-num">{o.id}</b><span className="nx-tag">Partner</span>{o.wallWalk === true && <span className="nx-tag" style={{ color: "var(--m-accent-text)" }}>{displayRequestBadge(o, labelFor)}</span>}<span style={{ flex: 1 }} /><span className="nx-t-fn nx-l2 nx-num" style={{ whiteSpace: "nowrap" }}>waiting {waiting(o.displayRefillScheduledAt, H.nowTick)}</span></span>
-        <span className="nx-t-sub nx-clip2">{o.productName}{sizeText(o)}</span>
+        <span className="nx-order__h" style={{ flexWrap: "wrap" }}><b className="nx-num">{o.id}</b><span className="nx-tag">Partner</span><SizeChip o={o} />{o.wallWalk === true && <span className="nx-tag" style={{ color: "var(--m-accent-text)" }}>{displayRequestBadge(o, labelFor)}</span>}<span style={{ flex: 1 }} /><span className="nx-t-fn nx-l2 nx-num" style={{ whiteSpace: "nowrap" }}>waiting {waiting(o.displayRefillScheduledAt, H.nowTick)}</span></span>
+        <span className="nx-t-sub nx-clip2">{o.productName}</span>
         {o._revivedDepleted && <span className="nx-t-fn nx-green" style={{ fontWeight: 600 }}>Stock has arrived. This display was waiting on stock. Put a pair on the display and tap Refilled.</span>}
         {o.displayPairRequest === true && o.displayPairStore && o.displayPairStore !== o.destShop && <span className="nx-t-fn nx-yellow" style={{ fontWeight: 600 }}>The display this refill replaces is on {labelFor(o.displayPairStore)}'s floor. The new pair goes there.</span>}
         <span className="nx-order__f nx-live"><span style={{ flex: 1 }} /><Untested job="displayDepleted" />
@@ -300,8 +305,8 @@ function DoneDisplayRow({ H, o }) {
     <div className="nx-item nx-order" data-done={o.id}>
       <span><OrderPic order={o} product={H.whProductsById[o.productId]} size={60} /></span>
       <span className="nx-order__t">
-        <span className="nx-order__h"><b className="nx-num">{o.id}</b><span className={`nx-dot nx-t-fn ${dep ? "nx-red" : "nx-green"}`}>{dep ? "Stock Depleted" : "Refilled"}</span></span>
-        <span className="nx-t-sub nx-clip2">{o.productName}{o.size || o.sentSize ? ` · Size ${formatSize(o.sentSize || o.size)}` : ""}</span>
+        <span className="nx-order__h"><b className="nx-num">{o.id}</b><span className={`nx-dot nx-t-fn ${dep ? "nx-red" : "nx-green"}`}>{dep ? "Stock Depleted" : "Refilled"}</span><SizeChip o={o} /></span>
+        <span className="nx-t-sub nx-clip2">{o.productName}</span>
         <span className="nx-order__f nx-live"><span style={{ flex: 1 }} /><Untested job="displayUndo" /><button type="button" className="nx-cap nx-cap--grey" data-act="display-undo" disabled={!mayWrite("displayUndo")} onClick={() => { if (!mayWrite("displayUndo")) return; H.undoDisplayRefill(o); }}>Undo</button></span>
       </span>
     </div>
@@ -311,7 +316,7 @@ function DoneDisplayRow({ H, o }) {
 function SizeSheet({ sheet, setSheet, onSend }) {
   const s = sheet; const picked = s?.picked;
   return (
-    <Sheet open={!!s} onClose={() => setSheet(null)} title="Which Size Is on the Display?" detent="medium"
+    <Sheet open={!!s} onClose={() => setSheet(null)} title="Size on the Display" detent="medium"
       footer={<div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: 8 }}><Button kind="grey" onClick={() => setSheet(null)}>Cancel</Button><Button data-act="display-size-send" disabled={!picked || !mayWrite("displayRefilled")} onClick={() => { if (!mayWrite("displayRefilled")) return; onSend(s.order, picked); }}>{picked ? `Size ${formatSize(picked)} Is on the Display` : "Pick a Size"}</Button></div>}>
       {s && <>
         <p className="nx-t-sub nx-l2" style={{ margin: "0 0 14px" }}>{s.order.id} · {s.order.productName}. The size of the pair you are putting out now, not the one that was sent. It goes on the display register, and the till uses it to take the sale off the right hub.</p>
