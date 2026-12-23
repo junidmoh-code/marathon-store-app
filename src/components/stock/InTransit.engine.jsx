@@ -3,6 +3,7 @@
 // Made by the lifter: do not edit. The old screen and the new app both run THIS code. The text
 // between "@lift" and "@end" is the original; src/engine/lift.test.js proves nothing changed.
 // useInTransitEngine: receiving cross-building transfers and the transit switch
+// makeCloseShort: Adjustment booked, close record (admin)
 import { useMemo, useState } from "react";
 import { ref, update, get, child } from "firebase/database";
 import { database, auth } from "../../firebase";
@@ -169,4 +170,19 @@ export function useInTransitEngine({ products = [], registry: registryProp, acto
     transfers, registryHook, registry, byId, permRecord, isSuperAdmin, actorRole, busyId, setBusyId, toast, setToast, edits, setEdits, flash, open,
     setEdit, receive, transitCfg, transitOn, switching, setSwitching, flipTransit,
   };
+}
+
+export function makeCloseShort({ t, flash }) {
+  return /*@lift makeCloseShort*/async () => {
+                      // Deliberately labelled as a claim, not a dismissal: the
+                      // admin asserts the adjustment is booked. The doc keeps
+                      // the received map + this marker as the audit trail.
+                      await update(ref(database), {
+                        [`transfers/${t.id}/status`]: "received",
+                        [`transfers/${t.id}/resolvedShort`]: true,
+                        [`transfers/${t.id}/receivedAt`]: serverNowIso(),
+                        [`transfers/${t.id}/receivedBy`]: auth.currentUser?.uid || null,
+                        ...stampAt(`transfers/${t.id}`, "close-short"),
+                      }).catch(() => flash("err", "Couldn't close the record — retry."));
+                    }/*@end makeCloseShort*/;
 }
