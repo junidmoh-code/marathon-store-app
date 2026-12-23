@@ -8,6 +8,7 @@
 //                  more than a third of the screen's height (at 320x568: 189 px).
 //   p21-preview-*  do a price change up to its save button and fail unless "Check Before Saving" is on screen before
 //                  anything is written (window.__writes, the made-up database's own list, read only).
+//   p21-preview-one-*  one product's own price sheet: same as today, it saves at once with no preview (lead, 23 Dec).
 //
 // Nothing here switches writes on: no stored flags, no window.__qa. A save button that is still "Not tested yet" cannot
 // be pressed, so p21-preview-one-* then prints NOT PROVEN instead of passing.
@@ -46,10 +47,18 @@ async function measureBar(p, name) {
 
 const writes = (p) => p.evaluate(() => (window.__writes || []).length);
 const previewShown = (p) => p.evaluate(() => [...document.querySelectorAll(".nx-sheet")].some((s) => { const r = s.getBoundingClientRect(); return r.height > 0 && r.top < innerHeight && s.textContent.includes("Check Before Saving"); }));
-/** Press `save` and prove that the preview sheet is up before anything is written. */
-async function previewFirst(p, name, save, button) {
+/** One product's own price sheet saves at once today (App.jsx Missing Prices "Save & Next", MarketingView.jsx
+    PriceEditModal "Save"): no preview, and the new one must do the same. Pressing save writes, and no preview appears. */
+async function savesAsToday(p, name, save, button) {
+  if (await p.evaluate((b) => { const e = document.querySelector(b); return !e || e.disabled; }, button)) { once(`${name}off`, `   NOT PROVEN ${name}: ${button} is off (Not tested yet), so it cannot be pressed.`); return; }
   const before = await writes(p);
-  if (button && await p.evaluate((b) => { const e = document.querySelector(b); return !e || e.disabled; }, button)) { once(`${name}off`, `   NOT PROVEN ${name}: ${button} is off (Not tested yet), so no save can be pressed. The code saves straight away, with no preview.`); return; }
+  await save(); await wait(700);
+  if (await previewShown(p)) throw new Error(`${name}: a "Check Before Saving" sheet appeared; today this saves at once, with no preview`);
+  if ((await writes(p)) - before === 0) throw new Error(`${name}: pressing it wrote nothing; today it saves at once`);
+}
+/** Press `save` and prove that the preview sheet is up before anything is written. */
+async function previewFirst(p, name, save) {
+  const before = await writes(p);
   await save(); await wait(700);
   const shown = await previewShown(p), wrote = (await writes(p)) - before;
   if (!shown && wrote > 0) throw new Error(`${name}: ${wrote} writes and no "Check Before Saving" sheet before them`);
@@ -107,7 +116,7 @@ export const screens = [
   } },
   { name: "p21-preview-one-price", ...owner, ...only, go: async (p) => {
     await priceSheet(p); await p.type("[data-testid=cost],[data-testid=retail]", "250");
-    await previewFirst(p, "Missing Prices: one product, Save and Next", () => p.tap("[data-act=save-next]"), "[data-act=save-next]");
+    await savesAsToday(p, "Missing Prices: one product, Save and Next", () => p.tap("[data-act=save-next]"), "[data-act=save-next]");
   } },
 
   // Bulk Pricing
@@ -199,7 +208,7 @@ export const screens = [
   } },
   { name: "p21-preview-one-marketing", ...owner, ...only, go: async (p) => {
     await marketing(p); await p.tap("[data-act=edit-price]"); await p.type("[data-testid=retail-price]", "9");
-    await previewFirst(p, "Marketing: one product, Save", () => p.tap("[data-act=save-price]"), "[data-act=save-price]");
+    await savesAsToday(p, "Marketing: one product, Save", () => p.tap("[data-act=save-price]"), "[data-act=save-price]");
   } },
 
   // Categories and Sizes
