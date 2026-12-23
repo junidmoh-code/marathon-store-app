@@ -146,6 +146,7 @@ function SelectBar({ C }) {
   const onSale = picked.filter((r) => r.sale);
   return (
     <div className="nx-foot" data-testid="cand-select-bar">
+      <FloatItems C={C} />
       <div className="nx-t-sub" style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span className="nx-t-h" style={{ flex: 1 }}>{picked.length} selected</span>
         <button type="button" className="nx-cap nx-cap--grey" onClick={() => C.setTicks(new Set(rows.slice(0, MAX_PICK).map((r) => r.pid)))}>Select all {Math.min(rows.length, MAX_PICK)}</button>
@@ -208,17 +209,34 @@ function Removed({ C }) {
   );
 }
 
-/** Over the list at the bottom: new rows held back, the error, "showing the last list", the message. */
+/** Anything to say at the bottom: new rows held back, "showing the last list", the error, the message. Pure. */
+export function hasFloat(C) {
+  const stale = C.stale && C.loading && C.rows.length > 0, err = C.error && C.rows.length > 0;
+  return !!(C.list.newCount > 0 || stale || err || C.toast);
+}
+
+/**
+ * Over the list at the bottom: new rows held back, the error, "showing the last list", the message. Shown in Select
+ * mode too, as today: there it is drawn inside the Select bar, above its buttons (FloatItems in SelectBar), so it
+ * never lies over Put on sale / Extend / Not for sale.
+ */
 function Float({ C }) {
   const scr = useScreen();
   const el = typeof document !== "undefined" ? document.getElementById("nx-float") : null;
+  if (!el || !scr.active || C.selecting || !hasFloat(C)) return null;
+  return createPortal(<div className="nx-float"><FloatItems C={C} /></div>, el);
+}
+
+/** The bottom messages themselves, for the float layer or the Select bar. */
+export function FloatItems({ C }) {
   const stale = C.stale && C.loading && C.rows.length > 0, err = C.error && C.rows.length > 0;
-  if (!el || !scr.active || !(C.list.newCount > 0 || stale || err || C.toast)) return null;   // shown in Select mode too, as today
-  return createPortal(
-    <div className="nx-float" style={{ display: "grid", gap: 6 }}>
+  if (!hasFloat(C)) return null;
+  return (
+    <div style={{ display: "grid", gap: 6 }} data-testid="cand-float">
       {C.list.newCount > 0 && <Button kind="tint" onClick={C.list.showNew} data-testid="new-rows-bar">{C.list.newCount} new, tap to show</Button>}
       {stale && <p className="nx-note nx-t-fn nx-l2" role="status" style={{ margin: 0 }}>Showing the last list; checking for changes…</p>}
       {err && <div className="nx-note" role="alert" style={{ margin: 0 }}><span className="nx-t-sub nx-red" style={{ flex: 1 }}>{C.error}</span><button type="button" className="nx-cap nx-cap--grey" onClick={() => C.load()}>Try again</button></div>}
       {C.toast && <p className="nx-note nx-t-sub" role="status" style={{ margin: 0 }}>{C.toast}</p>}
-    </div>, el);
+    </div>
+  );
 }
