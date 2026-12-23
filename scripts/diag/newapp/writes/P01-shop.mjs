@@ -13,6 +13,8 @@ const printed = async (p) => {
   for (let i = 0; i < 20; i++) { if (await p.evaluate(() => (window.__log || []).some((e) => e.k === "print"))) return; await p.wait(250); }
   throw new Error("no slip print was recorded after placing: writes.mjs cannot see this print (it is not a pass)");
 };
+/** An alert's link tapped while the app is open: the address changes under the open page. */
+const alert = async (p, hash) => { await p.settle(); await p.evaluate((h) => { window.location.hash = h; }, hash); await p.wait(1200); await p.settle(); };
 const typed = async (p, A, code) => { await A.open(p); await p.type(TYPED, code); await p.say("Set"); await p.wait(1500); };
 
 export const jobs = [
@@ -24,11 +26,15 @@ export const jobs = [
   { ...shop, name: "find by label: show me everything",
     old: async (p) => { await typed(p, O, "QA1000-100"); await p.say("It's not one of these"); },
     new: async (p) => { await typed(p, N, "QA1000-100"); await p.tap("[data-act=show-all]"); } },
-  { ...shop, name: "re-tag list: opened by the alert for a shop, then another shop", hash: "#bf-sale-list/marathon-pe",
-    old: async (p) => { await p.sees("re-tag list"); await p.say("Trophy"); },
-    new: async (p) => { await p.sees("Sale Re-tag List"); await p.say("Trophy", { in: ".nx-seg" }); } },
-  { ...shop, name: "re-tag list: its address with no shop", hash: "#bf-sale-list",
-    old: (p) => p.sees("re-tag list"), new: (p) => p.sees("Sale Re-tag List") },
+  // A shop assistant gets the alert while the app is open on the order screen (both apps then run the order screen's
+  // own engine, as at the till). Opened cold from the address, the new app also starts the order engine, because every
+  // screen of the Shop tab does (src/next/App.jsx, inShop): that is the frame's, named in the hand-in, not this list's.
+  { ...shop, name: "re-tag list: the alert for a shop, tapped on the order screen, then another shop",
+    old: async (p) => { await alert(p, "#bf-sale-list/marathon-pe"); await p.sees("re-tag list"); await p.say("Trophy"); },
+    new: async (p) => { await alert(p, "#bf-sale-list/marathon-pe"); await p.sees("Sale Re-tag List"); await p.say("Trophy", { in: ".nx-seg" }); } },
+  { ...shop, name: "re-tag list: its address with no shop, tapped on the order screen",
+    old: async (p) => { await alert(p, "#bf-sale-list"); await p.sees("re-tag list"); },
+    new: async (p) => { await alert(p, "#bf-sale-list"); await p.sees("Sale Re-tag List"); } },
   { as: "warehouse", size: "iphone", quiet: true, name: "re-tag list: someone with no Shop area", hash: "#bf-sale-list",
     old: (p) => p.sees("re-tag list"), new: (p) => p.sees("Sale Re-tag List") },
 
