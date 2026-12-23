@@ -8,5 +8,6 @@
  { "source": "components/admin/DuplicateSuggestPanel.jsx", "helpers": ["rowReasons"] },
  { "source": "components/admin/PrintedBarcodeCapture.jsx", "component": "PrintedBarcodeCapture", "hook": "usePrintedBarcodeEngine", "last": "label", "what": "reading and checking the barcode printed on a perfume box" },
  { "source": "components/stock/InitialDistributionWizard.jsx", "component": "InitialDistributionWizard", "hook": "useInitialDistributionEngine", "last": "retryLines", "what": "sending the first stock from Central to the shops and hubs, resumable" },
- { "source": "createProduct/SavingProductsList.jsx", "component": "Row", "hook": "useSavingRowEngine", "last": "status", "what": "what one product on its way to the server says" }
+ { "source": "createProduct/SavingProductsList.jsx", "component": "Row", "hook": "useSavingRowEngine", "last": "status", "what": "what one product on its way to the server says" },
+ { "source": "createProduct/SaveIssuesList.jsx", "component": "SaveIssuesList", "hook": "useSaveIssuesEngine", "last": "setIssues", "effects": 1, "what": "saved products that need a person: asked on opening and every 10 minutes while in front" }
 ]

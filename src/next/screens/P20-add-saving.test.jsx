@@ -6,8 +6,8 @@ import React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ drafts: [], A: null, nav: null, screen: { id: 1, top: true, active: true, canBack: true }, retryNow: null, dismiss: null, issuesCall: null }));
-vi.mock("../hosts/P19-catalogue.jsx", () => ({ useAdmin: () => m.A }));
+const m = vi.hoisted(() => ({ drafts: [], A: null, nav: null, screen: { id: 1, top: true, active: true, canBack: true }, retryNow: null, dismiss: null, issuesCall: null, issues: null }));
+vi.mock("../hosts/P19-catalogue.jsx", () => ({ useAdmin: () => m.A, useSaveIssues: () => m.issues }));
 vi.mock("../nav", () => ({ useNav: () => m.nav, useScreen: () => m.screen }));
 vi.mock("../registry", () => ({ SCREENS: { "products.add": { title: "Add Product" }, "products.distribute": { title: "Share Out" } } }));
 vi.mock("../../createProduct/outboxBrowser", () => ({ useSavingProducts: () => m.drafts, outbox: { retryNow: (...a) => m.retryNow(...a), dismiss: (...a) => m.dismiss(...a) }, startProductOutbox: () => {} }));
@@ -23,7 +23,6 @@ vi.mock("../kit", () => {
   return { Page, Group, Row, State };
 });
 
-import fs from "node:fs";
 import { SavingScreen, mayWrite } from "./P20-add-saving.jsx";
 
 let root;
@@ -31,7 +30,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   m.nav = { tab: "products", stacks: { products: [{ key: "products.home", params: {}, id: 1 }, { key: "products.add", params: {}, id: 2 }, { key: "products.add.saving", params: {}, id: 3 }] }, push: vi.fn(), pop: vi.fn() };
   m.A = { distribProduct: null, onFixDraft: vi.fn(), onDraftReceived: vi.fn() };
-  m.retryNow = vi.fn(); m.dismiss = vi.fn(); m.drafts = []; m.issuesCall = vi.fn(async () => ({ data: { issues: [] } })); m.screen = { id: 1, top: true, active: true, canBack: true }; root = null;
+  m.retryNow = vi.fn(); m.dismiss = vi.fn(); m.drafts = []; m.issuesCall = vi.fn(); m.issues = null; m.screen = { id: 1, top: true, active: true, canBack: true }; root = null;
 });
 afterEach(async () => { if (root) await act(async () => { root.unmount(); }); vi.unstubAllGlobals(); });
 const draw = async () => { await act(async () => { if (root) root.update(<SavingScreen />); else root = create(<SavingScreen />); }); };
@@ -118,30 +117,18 @@ describe("products.add.saving", () => {
     expect(words(one("photo-queue").children)).toContain("1 photo uploading");
     expect(text()).toContain("Waiting for signal");
   });
-  it("needs a person: today's productSaveIssues answer, in today's words, only while the Products tab is in front", async () => {
-    m.issuesCall = vi.fn(async () => ({ data: { issues: [{ productId: "p7", name: "Test Tee", sku: "SKU-7", savedAt: 0, missing: ["photo", "barcode"] }] } }));
+  it("needs a person: P19's shared list, in today's words, only while the Products tab is in front; no read of its own", async () => {
+    m.issues = [{ productId: "p7", name: "Test Tee", sku: "SKU-7", savedAt: 0, missing: ["photo", "barcode"] }];
     await draw();
-    await act(async () => { await Promise.resolve(); });
-    expect(m.issuesCall).toHaveBeenCalledTimes(1); expect(m.issuesCall).toHaveBeenCalledWith({});
+    expect(m.issuesCall).not.toHaveBeenCalled();
     expect(text()).toContain("Needs a Person · 1"); expect(text()).toContain("SKU SKU-7 · saved");
     expect(text()).toContain("Saved, but no photo arrived"); expect(text()).toContain("no barcode — open it from Stock → Barcodes and print a label.");
     m.nav = { ...m.nav, tab: "stock" }; await draw();
     expect(text()).not.toContain("Needs a Person");
   });
-  it("needs a person: a failed or empty answer shows nothing", async () => {
-    m.issuesCall = vi.fn(async () => { throw new Error("no signal"); });
-    await draw(); await act(async () => { await Promise.resolve(); });
-    expect(text()).not.toContain("Needs a Person");
-  });
-  it("the productSaveIssues read is a word-for-word copy of SaveIssuesList.jsx", () => {
-    const mine = fs.readFileSync(new URL("./P20-add-saving.jsx", import.meta.url), "utf8");
-    const old = fs.readFileSync(new URL("../../createProduct/SaveIssuesList.jsx", import.meta.url), "utf8");
-    const from = mine.indexOf("  const [issues, setIssues] = useState([]);"), to = mine.indexOf("  }, []);\n", from) + "  }, []);\n".length;
-    expect(from).toBeGreaterThan(0);
-    const copy = mine.slice(from, to);
-    expect(copy.split("\n").length).toBeGreaterThan(14);
-    expect(old).toContain(copy);
-    expect(old).toContain("const REFRESH_MS = 10 * 60 * 1000;"); expect(mine).toContain("const REFRESH_MS = 10 * 60 * 1000;");
+  it("needs a person: before the host is up (null) or an empty list shows nothing", async () => {
+    m.issues = null; await draw(); expect(text()).not.toContain("Needs a Person");
+    m.issues = []; await draw(); expect(text()).not.toContain("Needs a Person");
   });
   it("stock at Central goes on to Share Out once, only from the screen on top", async () => {
     const p = { id: "p1", name: "Test Runner One", sizes: ["8"] };
