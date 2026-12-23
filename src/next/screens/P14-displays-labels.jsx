@@ -38,6 +38,7 @@ export function DisplayLabels() {
     </Menu>}
   </div>;
 
+  // LabelPrintView.jsx lines 100-104: drawing only, no write (for a later lift, gaps/P14.md).
   const empty = E.query.trim() ? `No products match “${E.query}”.`
     : E.storeId !== "all" ? `No ${E.cat !== "all" ? `${E.cat.toLowerCase()} ` : ""}products with stock at ${labelFor(E.storeId, E.registry)}.`
     : E.cat !== "all" ? `No ${E.cat} products.` : "No products yet.";

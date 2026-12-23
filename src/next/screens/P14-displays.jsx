@@ -110,6 +110,7 @@ export function DisplayWall() {
 // ── a shoe with no record on this wall: the walk ──
 function MissingRow({ E, c }) {
   const busy = !!E.busy, none = E.noneAnywhere(c);
+  // DisplayRegistrationView.jsx lines 363-367: drawing only, no write (for a later lift, gaps/P14.md).
   const meta = c.zeroStock ? "none in the warehouse · no display record here" : none ? "none in any warehouse — nothing to send" : `${c.hubUnits} in the warehouse · no display record here`;
   return (
     <div className="nx-item nx-order" data-wall-row={c.productId} style={{ "--nx-ph": "60px" }}>
@@ -133,6 +134,7 @@ function RecordRow({ E, g, off }) {
   const [hist, setHist] = useState(false);
   const shops = new Set(g.rows.map((r) => r.store));
   const first = g.rows[0];
+  // DisplayRegistrationView.jsx lines 230-237: drawing only, no write (for a later lift, gaps/P14.md).
   const meta = g.rows.length > 1 && shops.size > 1 ? `registered at ${[...new Set(g.rows.map((r) => labelFor(r.store)))].join(" and ")} — close the one that is not there`
     : g.rows.length > 1 ? "more than one record — close the ones that are not there"
     : first.openedVia === "send" ? `on the record · sent${first.bookedHub ? ` from ${labelFor(first.bookedHub)}` : ""} at ${hhmm(first.openedAt)}`
