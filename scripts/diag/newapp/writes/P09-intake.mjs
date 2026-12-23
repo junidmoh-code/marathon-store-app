@@ -30,7 +30,12 @@ const REC = {
 };
 const PID = `p${T0 - 5 * MIN}`;
 const give = (rec) => async (p) => { const v = typeof rec === "function" ? rec(await p.evaluate(() => Date.now())) : rec; await p.evaluate((path, x) => window.__qa.set(path, x), `${ROOT}/${PID}`, v); await p.settle(); };
-const both = (rec, f) => ({ old: async (p) => { await give(rec)(p); await f(p, "old"); }, new: async (p) => { await give(rec)(p); await f(p, "new"); } });
+// The new side must be P09's pop-up (data-intake-next, which today's does not carry): without the App.jsx swap in the
+// build, both sides would draw today's pop-up and SAME would prove nothing, so the job stops instead.
+const ours = async (p) => { if (!(await p.$("[data-intake-next]"))) throw new Error("not P09's pop-up: this build still draws today's IntakeRefillSheet (src/next/App.jsx swap missing)"); };
+const giveNew = (rec) => async (p) => { await give(rec)(p); await ours(p); };
+const both = (rec, f) => ({ old: async (p) => { await give(rec)(p); await f(p, "old"); }, new: async (p) => { await giveNew(rec)(p); await f(p, "new"); } });
+const bothNone = (rec, f) => ({ old: async (p) => { await give(rec)(p); await f(p, "old"); }, new: async (p) => { await giveNew(rec)(p); await f(p, "new"); } });   // where no pop-up may show
 const owner = { as: "super", size: "iphone" };
 
 // Introduce Products: the screen waits for /stock_targets to answer with something, as today (IntroduceExisting.jsx line 30).
@@ -82,10 +87,10 @@ export const jobs = [
   { ...hubstaff, name: "intake, hub staff: choose Trophy", ...both(mine(REC.ask, "qa-hubstaff"), chooseTrophy) },
   { ...owner, name: "intake: self-check, another shop", expect: "different",
     old: async (p) => { await give(REC.ask)(p); await p.tap("[data-shop=marathon-pe]"); await p.tap("[data-shop=marathon-pe]"); },
-    new: async (p) => { await give(REC.ask)(p); await chooseTrophy(p); } },
+    new: async (p) => { await giveNew(REC.ask)(p); await chooseTrophy(p); } },
   { ...owner, name: "intake: self-check, another hub", expect: "different",
     old: async (p) => { await give(REC.hub)(p); await p.tap("[data-hub=hub1]"); await p.tap("[data-hub=hub1]"); },
-    new: async (p) => { await give(REC.hub)(p); await p.tap("[data-hub=hub2]"); await p.tap("[data-hub=hub2]"); } },
+    new: async (p) => { await giveNew(REC.hub)(p); await p.tap("[data-hub=hub2]"); await p.tap("[data-hub=hub2]"); } },
 
   // ── confirm (C110): Taken and Finish ──
   { ...owner, name: "intake: size taken", ...both(REC.take, async (p) => { await p.tap('[data-confirm="8"]'); }) },
@@ -95,7 +100,7 @@ export const jobs = [
   { ...warehouse, name: "intake, warehouse: finish a shop step", ...both(mine(REC.finish, "qa-warehouse"), async (p) => { await p.tap("[data-finish]"); }) },
   { ...hubstaff, name: "intake, hub staff: finish a shop step", ...both(mine(REC.finish, "qa-hubstaff"), async (p) => { await p.tap("[data-finish]"); }) },
   { ...owner, name: "intake: self-check, another size taken", expect: "different",
-    old: async (p) => { await give(REC.take)(p); await p.tap('[data-confirm="8"]'); }, new: async (p) => { await give(REC.take)(p); await p.tap('[data-confirm="9"]'); } },
+    old: async (p) => { await give(REC.take)(p); await p.tap('[data-confirm="8"]'); }, new: async (p) => { await giveNew(REC.take)(p); await p.tap('[data-confirm="9"]'); } },
 
   // ── cancel (C111) ──
   { ...owner, name: "intake: cancel a step, yes", ...both(REC.take, cancelYes("Hub 1")) },
@@ -104,14 +109,14 @@ export const jobs = [
   { ...warehouse, name: "intake, warehouse: cancel a step, yes", ...both(mine(REC.take, "qa-warehouse"), cancelYes("Hub 1")) },
   { ...owner, name: "intake: self-check, the other step cancelled", expect: "different",
     old: async (p) => { await give(REC.take)(p); await cancelYes("Hub 1")(p, "old"); },
-    new: async (p) => { await give(takeSecond)(p); await cancelYes("Hub 3")(p, "new"); } },
+    new: async (p) => { await giveNew(takeSecond)(p); await cancelYes("Hub 3")(p, "new"); } },
 
   // ── putback-ok (C106) ──
   { ...owner, name: "intake: put-back notice OK", ...both(REC.putBack, async (p) => { await p.tap("[data-put-back-ok]"); }) },
   { ...warehouse, name: "intake, warehouse: put-back notice OK", ...both(mine(REC.putBack, "qa-warehouse"), async (p) => { await p.tap("[data-put-back-ok]"); }) },
   { ...hubstaff, name: "intake, hub staff: put-back notice OK", ...both(mine(REC.putBack, "qa-hubstaff"), async (p) => { await p.tap("[data-put-back-ok]"); }) },
   { ...owner, name: "intake: self-check, put-back notice not acknowledged", expect: "different",
-    old: async (p) => { await give(REC.putBack)(p); await p.tap("[data-put-back-ok]"); }, new: async (p) => { await give(REC.putBack)(p); await p.sees("back at Central"); } },
+    old: async (p) => { await give(REC.putBack)(p); await p.tap("[data-put-back-ok]"); }, new: async (p) => { await giveNew(REC.putBack)(p); await p.sees("back at Central"); } },
 
   // ── notice-ok (C107): "Nothing to Move" (a step still open, so today's sheet shows it: line 201 returns null otherwise) ──
   { ...owner, name: "intake: nothing-to-move notice OK", ...both(REC.nothing, okNotice) },
@@ -119,11 +124,11 @@ export const jobs = [
   { ...hubstaff, name: "intake, hub staff: nothing-to-move notice OK", ...both(mine(REC.nothing, "qa-hubstaff"), okNotice) },
   { ...admin, name: "intake, stock admin: nothing-to-move notice OK", ...both(mine(REC.nothing, "qa-admin"), okNotice) },
   { ...owner, name: "intake: self-check, nothing-to-move notice not acknowledged", expect: "different",
-    old: async (p) => { await give(REC.nothing)(p); await p.say("OK"); }, new: async (p) => { await give(REC.nothing)(p); await p.sees("No number for this category"); } },
+    old: async (p) => { await give(REC.nothing)(p); await p.say("OK"); }, new: async (p) => { await giveNew(REC.nothing)(p); await p.sees("No number for this category"); } },
 
   // ── who sees whose pop-up ──
   { ...warehouse, name: "intake, warehouse: someone else's record is not shown", quiet: true,
-    ...both(REC.take, async (p) => { if (await p.$("[data-confirm]")) throw new Error("another person's pop-up is shown"); }) },
+    ...bothNone(REC.take, async (p) => { if (await p.$("[data-confirm]")) throw new Error("another person's pop-up is shown"); }) },
 
   // ── introduce (C064, C112) ──
   { ...owner, role: "health", name: "introduce: open the list", quiet: true, ...STOCK_HOME, old: openOld, new: openNew },
