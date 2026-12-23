@@ -1,0 +1,442 @@
+role	tab	sub-tab	where it is now	reachable yes/no	built yes/no
+Owner (Google sign-in)	Store Assistant	-	Shop > Order: drawn by the new app	yes	yes
+Admin preset (PIN)	Store Assistant	-	Shop > Order: drawn by the new app	yes	yes
+Store assistant preset (PIN)	Store Assistant	-	Shop > Order: drawn by the new app	yes	yes
+Owner (Google sign-in)	Warehouse	-	Orders: drawn by the new app	yes	yes
+Admin preset (PIN)	Warehouse	-	Orders: drawn by the new app	yes	yes
+Warehouse preset (PIN)	Warehouse	-	Orders: drawn by the new app	yes	yes
+Owner (Google sign-in)	Source	-	Stock > Restock: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Source	-	Stock > Restock: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Source	-	Stock > Restock: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Stock Locator	-	Stock > Stock Locator: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Stock Locator	-	Stock > Stock Locator: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Stock Locator	-	Stock > Stock Locator: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Stock Locator	-	Stock > Stock Locator: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Barcodes	-	Stock > Barcodes: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Barcodes	-	Stock > Barcodes: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Barcodes	-	Stock > Barcodes: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Barcodes	-	Stock > Barcodes: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Price Labels	-	Stock > Price Labels: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Price Labels	-	Stock > Price Labels: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Price Labels	-	Stock > Price Labels: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Price Labels	-	Stock > Price Labels: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Photo Replacement	-	Products > Photo Replacement: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Photo Replacement	-	Products > Photo Replacement: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Photo Replacement	-	Products > Photo Replacement: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Photo Replacement	-	Products > Photo Replacement: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Stock Audit	-	Stock > Stock Audit: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Stock Audit	-	Stock > Stock Audit: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Stock Audit	-	Stock > Stock Audit: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Stock Audit	-	Stock > Stock Audit: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Display Checks	-	Shop > Display Checks: not built; its button opens it in today's app	yes	no
+Account with grant (PIN)	Display Checks	-	Shop > Display Checks: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Hub Count & Displays (home card)	-	Stock > Hub Count: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Hub Count & Displays (home card)	-	Stock > Hub Count: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Hub Count & Displays (home card)	-	Stock > Hub Count: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Hub Count & Displays (home card)	-	Stock > Hub Count: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Shipment Release (home card)	-	Stock > Shipment Release: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Shipment Release (home card)	-	Stock > Shipment Release: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Shipment Release (home card)	-	Stock > Shipment Release: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Shipment Release (home card)	-	Stock > Shipment Release: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Display Registration (home card)	-	Stock > Display Registration: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Display Registration (home card)	-	Stock > Display Registration: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Display Registration (home card)	-	Stock > Display Registration: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Display Registration (home card)	-	Stock > Display Registration: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Internal Insights	-	You > Insights: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Internal Insights	-	You > Insights: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	TV Display	-	Orders > Customer TV: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	TV Display	-	Orders > Customer TV: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Track Order	-	Orders > Track an Order: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Track Order	-	Orders > Track an Order: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Customers	-	You > Customers: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Customers	-	You > Customers: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Admin	-	Products: its jobs are rows here; each is its own line	yes	no
+Admin preset (PIN)	Admin	-	Products: its jobs are rows here; each is its own line	yes	no
+Owner (Google sign-in)	Stock	-	Stock: its jobs are rows here; each is its own line	yes	no
+Admin preset (PIN)	Stock	-	Stock: its jobs are rows here; each is its own line	yes	no
+Warehouse preset (PIN)	Stock	-	Stock: its jobs are rows here; each is its own line	yes	no
+Store assistant preset (PIN)	Stock	-	Stock: its jobs are rows here; each is its own line	yes	no
+Owner (Google sign-in)	Inventory Health	-	Stock > Inventory Health: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Inventory Health	-	Stock > Inventory Health: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Inventory Health	-	Stock > Inventory Health: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Inventory Health	-	Stock > Inventory Health: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Missing Products	-	Stock > Missing Products: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Missing Products	-	Stock > Missing Products: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Missing Products	-	Stock > Missing Products: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Missing Products	-	Stock > Missing Products: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Attention	-	Stock > Attention: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Attention	-	Stock > Attention: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Attention	-	Stock > Attention: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Attention	-	Stock > Attention: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Total Stock	-	Stock > Total Stock: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Total Stock	-	Stock > Total Stock: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Total Stock	-	Stock > Total Stock: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Total Stock	-	Stock > Total Stock: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Marketing	-	Products > Marketing Lists: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Marketing	-	Products > Marketing Lists: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Marketing	-	Products > Marketing Lists: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Marketing	-	Products > Marketing Lists: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	New Arrivals	-	Products > New Arrivals: not built; its button opens it in today's app	yes	no
+Account with grant (PIN)	New Arrivals	-	Products > New Arrivals: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Concrete Products	-	Products > Concrete Products: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Concrete Products	-	Products > Concrete Products: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Concrete Products	-	Products > Concrete Products: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Concrete Products	-	Products > Concrete Products: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Black Friday	-	Products > Black Friday: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	BF Candidates	-	Products > Sale Candidates: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Shopify Publishing	-	Products > Online Shop: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Shopify Publishing	-	Products > Online Shop: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Shopify Publishing	-	Products > Online Shop: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Shopify Publishing	-	Products > Online Shop: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Social	-	You > Social: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Social	-	You > Social: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	Social	-	You > Social: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	Social	-	You > Social: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Group Broadcast	-	You > Group Broadcast: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	Group Broadcast	-	You > Group Broadcast: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	User Management	-	You > Team: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Order Alerts	-	You > Order Alerts: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Cost Watch	-	You > Cost Watch: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Mirror Fleet	-	You > Offline Copies: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Online Orders	-	Orders > Website Orders: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Shipping	-	You > Shipping: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Network	-	You > Network: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Device Codes	-	You > Device Codes: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Card Recon	-	You > Card Machines: not built; its button opens it in today's app	yes	no
+Any account granted card_recon (PIN)	Card Recon	-	You > Card Machines: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Card Slip	-	Shop > Card Slip: not built; its button opens it in today's app	yes	no
+Account with grant (PIN)	Card Slip	-	Shop > Card Slip: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	TV Ad	-	You > TV Ads: not built; its button opens it in today's app	yes	no
+Admin preset (PIN)	TV Ad	-	You > TV Ads: not built; its button opens it in today's app	yes	no
+Warehouse preset (PIN)	TV Ad	-	You > TV Ads: not built; its button opens it in today's app	yes	no
+Store assistant preset (PIN)	TV Ad	-	You > TV Ads: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	AI Studio	-	Products > AI Studio: not built; its button opens it in today's app	yes	no
+Account with grant (PIN)	AI Studio	-	Products > AI Studio: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Engine Policy	-	Stock > Stock Settings: not built; its button opens it in today's app	yes	no
+Account with grant (PIN)	Engine Policy	-	Stock > Stock Settings: not built; its button opens it in today's app	yes	no
+Owner (Google sign-in)	Admin	Products	Products > All Products: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Admin	Products	Products > All Products: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Admin	All products	Products > All Products: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Admin	All products	Products > All Products: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Admin	Assign Categories	Products > Categories: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Admin	Assign Categories	Products > Categories: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Admin	Categories	Products > Categories: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Admin	Categories	Products > Categories: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Admin	Missing Prices	Products > Missing Prices: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Admin	Missing Prices	Products > Missing Prices: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Admin	Bulk Pricing	Products > Bulk Pricing: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Admin	Bulk Pricing	Products > Bulk Pricing: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Admin	Specials	Products > Specials: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Admin	Specials	Products > Specials: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Admin	Taxonomy	Products > Product Settings: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Admin	Taxonomy	Products > Product Settings: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Admin	Brand Check	Products > Concrete Products. Not on the live app: BRAND_CHECK_TAB is false (src/config/temporaryCards.js).	not on live	no
+Admin preset (PIN)	Admin	Brand Check	Products > Concrete Products. Not on the live app: BRAND_CHECK_TAB is false (src/config/temporaryCards.js).	not on live	no
+Owner (Google sign-in)	Admin	Taxonomy > Size runs	Products > Product Settings: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Admin	Taxonomy > Size runs	Products > Product Settings: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Admin	Taxonomy > Categories	Products > Product Settings: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Admin	Taxonomy > Categories	Products > Product Settings: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	AI Studio	Photo Studio	Products > AI Studio: not built; its button opens today's app, with this tab on the screen	yes	no
+Account with grant (PIN)	AI Studio	Photo Studio	Products > AI Studio: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	AI Studio	Style Kit	Products > AI Studio: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	AI Studio	Name Cleanup	Products > AI Studio: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	AI Studio	Reorder	Products > AI Studio: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	AI Studio	Spend	Products > AI Studio: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Stock	Transfer	Stock > Transfer: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Stock	Transfer	Stock > Transfer: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Stock	Transfer	Stock > Transfer: not built; its button opens today's app on this tab	yes	no
+Store assistant preset (PIN)	Stock	Transfer	Stock > Transfer: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Stock	In Transit	Stock > In Transit: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Stock	In Transit	Stock > In Transit: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Stock	In Transit	Stock > In Transit: not built; its button opens today's app on this tab	yes	no
+Store assistant preset (PIN)	Stock	In Transit	Stock > In Transit: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Stock	Set Qty	Stock > Set Quantity: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Stock	Set Qty	Stock > Set Quantity: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Stock	Set Qty	Stock > Set Quantity: not built; its button opens today's app on this tab	yes	no
+Store assistant preset (PIN)	Stock	Set Qty	Stock > Set Quantity: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Stock	History	Stock > Movement History: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Stock	History	Stock > Movement History: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Stock	History	Stock > Movement History: not built; its button opens today's app on this tab	yes	no
+Store assistant preset (PIN)	Stock	History	Stock > Movement History: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Stock	Adjust	Stock > Set Quantity: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Stock	Adjust	Stock > Set Quantity: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Stock	Adjust	Stock > Set Quantity: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Stock	Adjust	Stock > Set Quantity: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Stock	Count	Stock > Stock Take: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Stock	Count	Stock > Stock Take: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Stock	Count	Stock > Stock Take: not built; its button opens today's app on this tab	yes	no
+Store assistant preset (PIN)	Stock	Count	Stock > Stock Take: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Stock	Counted	Stock > Counted Stock: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Stock	Counted	Stock > Counted Stock: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Stock	Counted	Stock > Counted Stock: not built; its button opens today's app on this tab	yes	no
+Store assistant preset (PIN)	Stock	Counted	Stock > Counted Stock: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Stock	Move Excess	Stock > Excess Stock: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Stock	Move Excess	Stock > Excess Stock: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Stock	Move Excess	Stock > Excess Stock: not built; its button opens today's app on this tab	yes	no
+Store assistant preset (PIN)	Stock	Move Excess	Stock > Excess Stock: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Stock	Duplicates	Stock > Duplicates: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Stock	Duplicates	Stock > Duplicates: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Stock	Duplicates	Stock > Duplicates: not built; its button opens today's app on this tab	yes	no
+Store assistant preset (PIN)	Stock	Duplicates	Stock > Duplicates: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Stock	Display Records	Stock > Display Records: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Stock	Display Records	Stock > Display Records: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Stock	Display Records	Stock > Display Records: not built; its button opens today's app on this tab	yes	no
+Store assistant preset (PIN)	Stock	Display Records	Stock > Display Records: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Warehouse	Hub 1 > Order Queue	Orders > Order Queue, Hub 1: drawn by the new app	yes	yes
+Admin preset (PIN)	Warehouse	Hub 1 > Order Queue	Orders > Order Queue, Hub 1: drawn by the new app	yes	yes
+Warehouse preset (PIN)	Warehouse	Hub 1 > Order Queue	Orders > Order Queue, Hub 1: drawn by the new app	yes	yes
+Owner (Google sign-in)	Warehouse	Hub 1 > Display Refills	Orders > Display Refills, Hub 1: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Warehouse	Hub 1 > Display Refills	Orders > Display Refills, Hub 1: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Warehouse	Hub 1 > Display Refills	Orders > Display Refills, Hub 1: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Warehouse	Hub 1 > Layby	Orders > Layby, Hub 1: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Warehouse	Hub 1 > Layby	Orders > Layby, Hub 1: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Warehouse	Hub 1 > Layby	Orders > Layby, Hub 1: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Warehouse	Hub 1 > Concrete	Orders > Concrete Requests, Hub 1: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Warehouse	Hub 1 > Concrete	Orders > Concrete Requests, Hub 1: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Warehouse	Hub 1 > Concrete	Orders > Concrete Requests, Hub 1: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Warehouse	Hub 2 > Order Queue	Orders > Order Queue, Hub 2: drawn by the new app	yes	yes
+Admin preset (PIN)	Warehouse	Hub 2 > Order Queue	Orders > Order Queue, Hub 2: drawn by the new app	yes	yes
+Warehouse preset (PIN)	Warehouse	Hub 2 > Order Queue	Orders > Order Queue, Hub 2: drawn by the new app	yes	yes
+Owner (Google sign-in)	Warehouse	Hub 2 > CR Orders	Orders > Clothing Refills, Hub 2: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Warehouse	Hub 2 > CR Orders	Orders > Clothing Refills, Hub 2: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Warehouse	Hub 2 > CR Orders	Orders > Clothing Refills, Hub 2: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Warehouse	Hub 2 > Display Refills	Orders > Display Refills, Hub 2: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Warehouse	Hub 2 > Display Refills	Orders > Display Refills, Hub 2: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Warehouse	Hub 2 > Display Refills	Orders > Display Refills, Hub 2: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Warehouse	Hub 2 > Layby	Orders > Layby, Hub 2: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Warehouse	Hub 2 > Layby	Orders > Layby, Hub 2: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Warehouse	Hub 2 > Layby	Orders > Layby, Hub 2: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Warehouse	Hub 2 > Concrete	Orders > Concrete Requests, Hub 2: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Warehouse	Hub 2 > Concrete	Orders > Concrete Requests, Hub 2: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Warehouse	Hub 2 > Concrete	Orders > Concrete Requests, Hub 2: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Warehouse	Hub 3 > Order Queue	Orders > Order Queue, Hub 3: drawn by the new app	yes	yes
+Admin preset (PIN)	Warehouse	Hub 3 > Order Queue	Orders > Order Queue, Hub 3: drawn by the new app	yes	yes
+Warehouse preset (PIN)	Warehouse	Hub 3 > Order Queue	Orders > Order Queue, Hub 3: drawn by the new app	yes	yes
+Owner (Google sign-in)	Warehouse	Hub 3 > CR Orders	Orders > Clothing Refills, Hub 3: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Warehouse	Hub 3 > CR Orders	Orders > Clothing Refills, Hub 3: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Warehouse	Hub 3 > CR Orders	Orders > Clothing Refills, Hub 3: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Warehouse	Hub 3 > Display Refills	Orders > Display Refills, Hub 3: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Warehouse	Hub 3 > Display Refills	Orders > Display Refills, Hub 3: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Warehouse	Hub 3 > Display Refills	Orders > Display Refills, Hub 3: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Warehouse	Hub 3 > Layby	Orders > Layby, Hub 3: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Warehouse	Hub 3 > Layby	Orders > Layby, Hub 3: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Warehouse	Hub 3 > Layby	Orders > Layby, Hub 3: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Warehouse	Hub 3 > Marathon	Orders > Marathon Pulls, Hub 3: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Warehouse	Hub 3 > Marathon	Orders > Marathon Pulls, Hub 3: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Warehouse	Hub 3 > Marathon	Orders > Marathon Pulls, Hub 3: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Warehouse	Concrete Stockroom > Order Queue	Orders > Order Queue. Not on the live app: Concrete Stockroom is not a location any more (REMOVED_LOCATION_IDS, src/utils/networkRegistry.js:137). Concrete's hub is Hub 3.	not on live	no
+Admin preset (PIN)	Warehouse	Concrete Stockroom > Order Queue	Orders > Order Queue. Not on the live app: Concrete Stockroom is not a location any more (REMOVED_LOCATION_IDS, src/utils/networkRegistry.js:137). Concrete's hub is Hub 3.	not on live	no
+Warehouse preset (PIN)	Warehouse	Concrete Stockroom > Order Queue	Orders > Order Queue. Not on the live app: Concrete Stockroom is not a location any more (REMOVED_LOCATION_IDS, src/utils/networkRegistry.js:137). Concrete's hub is Hub 3.	not on live	no
+Owner (Google sign-in)	Warehouse	Concrete Stockroom > CR Orders	Orders > Clothing Refills. Not on the live app: Concrete Stockroom is not a location any more (REMOVED_LOCATION_IDS, src/utils/networkRegistry.js:137). Concrete's hub is Hub 3.	not on live	no
+Admin preset (PIN)	Warehouse	Concrete Stockroom > CR Orders	Orders > Clothing Refills. Not on the live app: Concrete Stockroom is not a location any more (REMOVED_LOCATION_IDS, src/utils/networkRegistry.js:137). Concrete's hub is Hub 3.	not on live	no
+Warehouse preset (PIN)	Warehouse	Concrete Stockroom > CR Orders	Orders > Clothing Refills. Not on the live app: Concrete Stockroom is not a location any more (REMOVED_LOCATION_IDS, src/utils/networkRegistry.js:137). Concrete's hub is Hub 3.	not on live	no
+Owner (Google sign-in)	Warehouse	Concrete Stockroom > Display Refills	Orders > Display Refills. Not on the live app: Concrete Stockroom is not a location any more (REMOVED_LOCATION_IDS, src/utils/networkRegistry.js:137). Concrete's hub is Hub 3.	not on live	no
+Admin preset (PIN)	Warehouse	Concrete Stockroom > Display Refills	Orders > Display Refills. Not on the live app: Concrete Stockroom is not a location any more (REMOVED_LOCATION_IDS, src/utils/networkRegistry.js:137). Concrete's hub is Hub 3.	not on live	no
+Warehouse preset (PIN)	Warehouse	Concrete Stockroom > Display Refills	Orders > Display Refills. Not on the live app: Concrete Stockroom is not a location any more (REMOVED_LOCATION_IDS, src/utils/networkRegistry.js:137). Concrete's hub is Hub 3.	not on live	no
+Owner (Google sign-in)	Warehouse	Concrete Stockroom > Layby	Orders > Layby. Not on the live app: Concrete Stockroom is not a location any more (REMOVED_LOCATION_IDS, src/utils/networkRegistry.js:137). Concrete's hub is Hub 3.	not on live	no
+Admin preset (PIN)	Warehouse	Concrete Stockroom > Layby	Orders > Layby. Not on the live app: Concrete Stockroom is not a location any more (REMOVED_LOCATION_IDS, src/utils/networkRegistry.js:137). Concrete's hub is Hub 3.	not on live	no
+Warehouse preset (PIN)	Warehouse	Concrete Stockroom > Layby	Orders > Layby. Not on the live app: Concrete Stockroom is not a location any more (REMOVED_LOCATION_IDS, src/utils/networkRegistry.js:137). Concrete's hub is Hub 3.	not on live	no
+Owner (Google sign-in)	Warehouse	Trial hub C > Order Queue	Orders > Order Queue, Hub C: drawn by the new app	yes	yes
+Admin preset (PIN)	Warehouse	Trial hub C > Order Queue	Orders > Order Queue, Hub C: drawn by the new app	yes	yes
+Warehouse preset (PIN)	Warehouse	Trial hub C > Order Queue	Orders > Order Queue, Hub C: drawn by the new app	yes	yes
+Owner (Google sign-in)	Warehouse	CR Orders > Open	Orders > Clothing Refills, Hub 2: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Warehouse	CR Orders > Open	Orders > Clothing Refills, Hub 2: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Warehouse	CR Orders > Open	Orders > Clothing Refills, Hub 2: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Warehouse	CR Orders > History	Orders > Clothing Refills, Hub 2: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Warehouse	CR Orders > History	Orders > Clothing Refills, Hub 2: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Warehouse	CR Orders > History	Orders > Clothing Refills, Hub 2: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Warehouse	Hub 3 > Marathon > Hub 1	Orders > Marathon Pulls, Hub 3: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Warehouse	Hub 3 > Marathon > Hub 1	Orders > Marathon Pulls, Hub 3: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Warehouse	Hub 3 > Marathon > Hub 1	Orders > Marathon Pulls, Hub 3: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Warehouse	Hub 3 > Marathon > Hub 2	Orders > Marathon Pulls, Hub 3: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Warehouse	Hub 3 > Marathon > Hub 2	Orders > Marathon Pulls, Hub 3: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Warehouse	Hub 3 > Marathon > Hub 2	Orders > Marathon Pulls, Hub 3: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Source	Hub 1 Refill	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Source	Hub 1 Refill	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Source	Hub 1 Refill	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Source	Hub 2 Refill	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Source	Hub 2 Refill	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Source	Hub 2 Refill	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Source	Hub 3 Refill	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Source	Hub 3 Refill	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Source	Hub 3 Refill	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Source	Pine	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Source	Pine	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Source	Pine	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Source	Concrete (stockroom / shop tabs)	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Source	Concrete (stockroom / shop tabs)	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Source	Concrete (stockroom / shop tabs)	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Source	Other shop tabs from the registry	Stock > Restock. Not on the live app today: every other shop (Marathon PE, Trophy) is in SOURCE_TABS_REMOVED (src/utils/sectionRouting.js:301). A shop added to the registry later gets a tab by itself.	not on live	no
+Admin preset (PIN)	Source	Other shop tabs from the registry	Stock > Restock. Not on the live app today: every other shop (Marathon PE, Trophy) is in SOURCE_TABS_REMOVED (src/utils/sectionRouting.js:301). A shop added to the registry later gets a tab by itself.	not on live	no
+Warehouse preset (PIN)	Source	Other shop tabs from the registry	Stock > Restock. Not on the live app today: every other shop (Marathon PE, Trophy) is in SOURCE_TABS_REMOVED (src/utils/sectionRouting.js:301). A shop added to the registry later gets a tab by itself.	not on live	no
+Owner (Google sign-in)	Source	Refill History	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Source	Refill History	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Source	Refill History	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Source	line switch > Sneakers	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Source	line switch > Sneakers	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Source	line switch > Sneakers	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Source	line switch > Clothing	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Source	line switch > Clothing	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Source	line switch > Clothing	Stock > Restock: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Source	Clothing Sold view	Stock. Not on the live app: ClothingSoldView (src/App.jsx:18114) is in the code but no screen draws it.	not on live	no
+Admin preset (PIN)	Source	Clothing Sold view	Stock. Not on the live app: ClothingSoldView (src/App.jsx:18114) is in the code but no screen draws it.	not on live	no
+Warehouse preset (PIN)	Source	Clothing Sold view	Stock. Not on the live app: ClothingSoldView (src/App.jsx:18114) is in the code but no screen draws it.	not on live	no
+Owner (Google sign-in)	Source	Refill History > requested	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Source	Refill History > requested	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Source	Refill History > requested	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Source	Refill History > queued	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Source	Refill History > queued	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Source	Refill History > queued	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Source	Refill History > fulfilled	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Source	Refill History > fulfilled	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Source	Refill History > fulfilled	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Source	Refill History > rejected	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Source	Refill History > rejected	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Source	Refill History > rejected	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Source	Refill History > withdrawn	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Source	Refill History > withdrawn	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Source	Refill History > withdrawn	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Source	Refill History > parked	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Admin preset (PIN)	Source	Refill History > parked	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Warehouse preset (PIN)	Source	Refill History > parked	Stock > Refill History: not built; its button opens today's app on this tab	yes	no
+Owner (Google sign-in)	Source	Refill History > display_in (only when counted)	Stock > Refill History: opens today's Refill History; "Display → hub" shows there only when there is one (none in the made-up data)	yes	no
+Admin preset (PIN)	Source	Refill History > display_in (only when counted)	Stock > Refill History: opens today's Refill History; "Display → hub" shows there only when there is one (none in the made-up data)	yes	no
+Warehouse preset (PIN)	Source	Refill History > display_in (only when counted)	Stock > Refill History: opens today's Refill History; "Display → hub" shows there only when there is one (none in the made-up data)	yes	no
+Owner (Google sign-in)	Source	Refill History > display_out (only when counted)	Stock > Refill History: opens today's Refill History; "Sent out" shows there only when there is one (none in the made-up data)	yes	no
+Admin preset (PIN)	Source	Refill History > display_out (only when counted)	Stock > Refill History: opens today's Refill History; "Sent out" shows there only when there is one (none in the made-up data)	yes	no
+Warehouse preset (PIN)	Source	Refill History > display_out (only when counted)	Stock > Refill History: opens today's Refill History; "Sent out" shows there only when there is one (none in the made-up data)	yes	no
+Owner (Google sign-in)	Store Assistant	Sneaker order	Shop > Order: drawn by the new app	yes	yes
+Admin preset (PIN)	Store Assistant	Sneaker order	Shop > Order: drawn by the new app	yes	yes
+Store assistant preset (PIN)	Store Assistant	Sneaker order	Shop > Order: drawn by the new app	yes	yes
+Owner (Google sign-in)	Store Assistant	Clothing order	Shop > Order: drawn by the new app	yes	yes
+Admin preset (PIN)	Store Assistant	Clothing order	Shop > Order: drawn by the new app	yes	yes
+Store assistant preset (PIN)	Store Assistant	Clothing order	Shop > Order: drawn by the new app	yes	yes
+Owner (Google sign-in)	Internal Insights	Overview	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Internal Insights	Overview	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Internal Insights	Sales Summary	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Internal Insights	Sales Summary	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Internal Insights	Product Search	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Internal Insights	Product Search	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Internal Insights	Out of Stock	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Internal Insights	Out of Stock	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Internal Insights	Size Popularity	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Internal Insights	Size Popularity	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Internal Insights	Busiest Times	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Internal Insights	Busiest Times	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Internal Insights	Returns	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Internal Insights	Returns	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Internal Insights	Clothing Refills	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Internal Insights	Clothing Refills	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Internal Insights	Stock Depleted	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Internal Insights	Stock Depleted	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Internal Insights	AI Reorder	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Internal Insights	AI Reorder	You > Insights: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Customers	Insights	You > Customers: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Customers	Insights	You > Customers: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Customers	Customer List	You > Customers: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Customers	Customer List	You > Customers: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Customers	Broadcast	You > Customers: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Customers	Broadcast	You > Customers: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Display Checks	Today	Shop > Display Checks: not built; its button opens today's app, with this tab on the screen	yes	no
+Account with grant (PIN)	Display Checks	Today	Shop > Display Checks: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Display Checks	Availability	Shop > Display Checks: not built; its button opens today's app, with this tab on the screen	yes	no
+Account with grant (PIN)	Display Checks	Availability	Shop > Display Checks: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Display Checks	Analytics	Shop > Display Checks: not built; its button opens today's app, with this tab on the screen	yes	no
+Account with grant (PIN)	Display Checks	Analytics	Shop > Display Checks: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Display Checks	Settings	Shop > Display Checks: not built; its button opens today's app, with this tab on the screen	yes	no
+Account with grant (PIN)	Display Checks	Settings	Shop > Display Checks: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Social	Queue	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Social	Queue	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Social	Queue	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Social	Queue	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Social	Album	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Social	Album	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Social	Album	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Social	Album	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Social	Style library	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Social	Style library	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Social	Style library	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Social	Style library	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Social	Generate	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Social	Generate	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Social	Generate	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Social	Generate	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Social	Policy	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Social	Policy	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Social	Policy	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Social	Policy	You > Social: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	New Arrivals	New	Products > New Arrivals: not built; its button opens today's app, with this tab on the screen	yes	no
+Account with grant (PIN)	New Arrivals	New	Products > New Arrivals: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	New Arrivals	Approved	Products > New Arrivals: not built; its button opens today's app, with this tab on the screen	yes	no
+Account with grant (PIN)	New Arrivals	Approved	Products > New Arrivals: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	New Arrivals	Done	Products > New Arrivals: not built; its button opens today's app, with this tab on the screen	yes	no
+Account with grant (PIN)	New Arrivals	Done	Products > New Arrivals: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Shopify Publishing	Marathon	Products > Online Shop: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Shopify Publishing	Marathon	Products > Online Shop: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Shopify Publishing	Marathon	Products > Online Shop: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Shopify Publishing	Marathon	Products > Online Shop: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Shopify Publishing	Concrete	Products > Online Shop: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Shopify Publishing	Concrete	Products > Online Shop: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Shopify Publishing	Concrete	Products > Online Shop: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Shopify Publishing	Concrete	Products > Online Shop: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Black Friday	New arrivals	Products > Black Friday: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Black Friday	Review	Products > Black Friday: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Black Friday	Approved	Products > Black Friday: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Black Friday	Posted	Products > Black Friday: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	BF Candidates	Clothing	Products > Sale Candidates: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	BF Candidates	Sneakers	Products > Sale Candidates: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	BF Candidates	On sale	Products > Sale Candidates: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Engine Policy	Categories	Stock > Stock Settings: not built; its button opens today's app, with this tab on the screen	yes	no
+Account with grant (PIN)	Engine Policy	Categories	Stock > Stock Settings: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Engine Policy	Seating	Stock > Stock Settings: not built; its button opens today's app, with this tab on the screen	yes	no
+Account with grant (PIN)	Engine Policy	Seating	Stock > Stock Settings: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Engine Policy	Arming	Stock > Stock Settings: not built; its button opens today's app, with this tab on the screen	yes	no
+Account with grant (PIN)	Engine Policy	Arming	Stock > Stock Settings: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Attention	Low Stock	Stock > Attention: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Attention	Low Stock	Stock > Attention: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Attention	Low Stock	Stock > Attention: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Attention	Low Stock	Stock > Attention: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Attention	Overstock	Stock > Attention: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Attention	Overstock	Stock > Attention: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Attention	Overstock	Stock > Attention: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Attention	Overstock	Stock > Attention: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Attention	Dead Stock	Stock > Attention: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Attention	Dead Stock	Stock > Attention: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Attention	Dead Stock	Stock > Attention: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Attention	Dead Stock	Stock > Attention: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Marketing	Marketing	Products > Marketing Lists: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Marketing	Marketing	Products > Marketing Lists: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Marketing	Marketing	Products > Marketing Lists: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Marketing	Marketing	Products > Marketing Lists: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Marketing	Display	Products > Marketing Lists: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Marketing	Display	Products > Marketing Lists: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Marketing	Display	Products > Marketing Lists: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Marketing	Display	Products > Marketing Lists: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Missing Products	Sneakers	Stock > Missing Products: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Missing Products	Sneakers	Stock > Missing Products: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Missing Products	Sneakers	Stock > Missing Products: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Missing Products	Sneakers	Stock > Missing Products: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Missing Products	Clothing	Stock > Missing Products: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Missing Products	Clothing	Stock > Missing Products: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Missing Products	Clothing	Stock > Missing Products: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Missing Products	Clothing	Stock > Missing Products: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Hub Count & Displays	Register	Stock > Hub Count: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Hub Count & Displays	Register	Stock > Hub Count: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Hub Count & Displays	Register	Stock > Hub Count: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Hub Count & Displays	Register	Stock > Hub Count: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Hub Count & Displays	Count	Stock > Hub Count: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Hub Count & Displays	Count	Stock > Hub Count: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Hub Count & Displays	Count	Stock > Hub Count: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Hub Count & Displays	Count	Stock > Hub Count: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Hub Count & Displays	Leftovers	Stock > Hub Count: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Hub Count & Displays	Leftovers	Stock > Hub Count: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Hub Count & Displays	Leftovers	Stock > Hub Count: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Hub Count & Displays	Leftovers	Stock > Hub Count: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Stock Audit	Out of Stock	Stock > Stock Audit: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Stock Audit	Out of Stock	Stock > Stock Audit: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Stock Audit	Out of Stock	Stock > Stock Audit: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Stock Audit	Out of Stock	Stock > Stock Audit: not built; its button opens today's app, with this tab on the screen	yes	no
+Owner (Google sign-in)	Stock Audit	Audit	Stock > Stock Audit: not built; its button opens today's app, with this tab on the screen	yes	no
+Admin preset (PIN)	Stock Audit	Audit	Stock > Stock Audit: not built; its button opens today's app, with this tab on the screen	yes	no
+Warehouse preset (PIN)	Stock Audit	Audit	Stock > Stock Audit: not built; its button opens today's app, with this tab on the screen	yes	no
+Store assistant preset (PIN)	Stock Audit	Audit	Stock > Stock Audit: not built; its button opens today's app, with this tab on the screen	yes	no
