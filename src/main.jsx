@@ -2,6 +2,7 @@ import { isFirebaseArgumentError } from "./utils/withoutUndefined";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./appShell.css";
+import "./theme/signal.css";
 import App from "./App.jsx";
 import { startUpdateChecker } from "./update/updateChecker.js";
 import { installChunkSelfHeal } from "./update/chunkSelfHeal.js";

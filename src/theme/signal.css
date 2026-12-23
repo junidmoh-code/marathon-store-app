@@ -1,0 +1,94 @@
+/* ─── SIGNAL STUDIO LOOK, APP-WIDE (S145-REDESIGN, 23 Dec 2026) ──────────────
+   Tokens, the backdrop, press feedback, motion and the few shared classes.
+   Rules this file keeps:
+     - a press never changes a control's size or position (no scale, no border,
+       no font-weight change): only its brightness changes;
+     - only opacity and transform animate, and every animation ends at the
+       element's own resting style;
+     - a whole-screen entrance is opacity only: a transform on an ancestor would
+       re-anchor position:fixed children while it runs;
+     - blur is only on the few fixed bars and sheets, never on list rows. */
+
+:root {
+  color-scheme: dark;
+  --sg-bg: #000000; --sg-elev-1: #0A0C10; --sg-elev-2: #0D1016; --sg-elev-3: #1A1E27;
+  --sg-label: #FFFFFF; --sg-label-2: #D3D8E2; --sg-label-3: #A7AFBD;
+  --sg-accent: #E8730A; --sg-accent-text: #FF9A3D; --sg-accent-pale: #FFC58F; --sg-accent-ink: #160A00;
+  --sg-accent-soft: rgba(232,115,10,.18); --sg-accent-line: rgba(232,115,10,.5); --sg-accent-glow: rgba(232,115,10,.45);
+  --sg-green: #30D158; --sg-green-text: #6FE08C; --sg-amber: #FBBF24; --sg-amber-text: #FFD15C; --sg-red: #FF453A; --sg-red-text: #FF8078;
+  --sg-card: rgba(8,10,15,.78); --sg-card-rim: rgba(255,255,255,.14);
+  --sg-fill: rgba(140,155,180,.22); --sg-fill-2: rgba(140,155,180,.12); --sg-separator: rgba(160,175,200,.16);
+  --sg-press: 120ms; --sg-fade: 180ms; --sg-snappy: 220ms; --sg-smooth: 320ms;
+  --sg-ease: cubic-bezier(.2,.8,.2,1);
+}
+
+/* ── The backdrop: mountain at the top, stones at the foot, black between.
+   Fixed behind everything, painted once, never scrolled or animated. The dark
+   wash on each plate keeps text readable where a screen has no card. */
+#root::before, #root::after {
+  content: ""; position: fixed; left: 0; right: 0; z-index: -1; pointer-events: none;
+  background-repeat: no-repeat; background-size: cover;
+}
+#root::before {
+  top: 0; height: min(46vh, 420px); background-position: top center;
+  background-image: linear-gradient(180deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,.5) 55%, #000 100%), url("./img/bg-night-top.webp");
+}
+#root::after {
+  bottom: 0; height: min(30vh, 280px); background-position: bottom center;
+  background-image: linear-gradient(0deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,.62) 50%, #000 100%), url("./img/bg-night-bottom.webp");
+}
+@media print { #root::before, #root::after { display: none !important; } }
+
+/* ── Type rendering ── */
+body { color: var(--sg-label); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+/* ── Press, hover and focus. Brightness only, so nothing moves. ── */
+button, [role="button"], a, label, select, summary { -webkit-tap-highlight-color: transparent; }
+button, [role="button"], summary { touch-action: manipulation; }
+button:not(:disabled):active, [role="button"]:not([aria-disabled="true"]):active { filter: brightness(1.28); }
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):hover, [role="button"]:not([aria-disabled="true"]):hover { filter: brightness(1.12); }
+  button:not(:disabled):active, [role="button"]:not([aria-disabled="true"]):active { filter: brightness(1.28); }
+}
+:where(button, a, [role="button"], input, select, textarea, summary):focus-visible { outline: 2px solid var(--sg-accent-text); outline-offset: 2px; }
+::selection { background: rgba(232,115,10,.4); color: #fff; }
+input, textarea { caret-color: var(--sg-accent-text); }
+input::placeholder, textarea::placeholder { color: var(--sg-label-3); opacity: .8; }
+input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--sg-accent); }
+@media (pointer: fine) {
+  * { scrollbar-width: thin; scrollbar-color: rgba(160,175,200,.28) transparent; }
+}
+
+/* ── Shared classes ── */
+.sg-screen { animation: sg-fade var(--sg-fade) linear; }
+.sg-scrim  { animation: sg-fade var(--sg-fade) linear; }
+.sg-dialog { animation: sg-rise var(--sg-snappy) var(--sg-ease); }
+.sg-sheet  { animation: sg-sheet var(--sg-smooth) var(--sg-ease); }
+.sg-pop    { animation: sg-pop var(--sg-snappy) var(--sg-ease); }
+.sg-enter  { animation: sg-rise var(--sg-snappy) var(--sg-ease); }
+
+/* The line of orange light along a card's lower edge. For one or two hero cards
+   on a screen, not for list rows. The host needs position:relative. */
+.sg-edge::after {
+  content: ""; position: absolute; left: 34%; right: 6%; bottom: 0; height: 2px; border-radius: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--sg-accent) 45%, #F79A3A 62%, transparent); box-shadow: 0 0 14px 2px var(--sg-accent-glow);
+}
+.sg-blur { -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%); }
+
+/* Loading: hold the space with the shape of what is coming. */
+.sg-skel { position: relative; overflow: hidden; background: var(--sg-fill-2); border-radius: 10px; }
+.sg-skel::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.09), transparent); animation: sg-shimmer 1.4s linear infinite; }
+.sg-spin { animation: sg-spin .8s linear infinite; }
+
+@keyframes sg-fade { from { opacity: 0; } }
+@keyframes sg-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes sg-pop { from { opacity: 0; transform: scale(.97); } }
+@keyframes sg-sheet { from { opacity: .4; transform: translateY(36px); } }
+@keyframes sg-shimmer { to { transform: translateX(100%); } }
+@keyframes sg-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sg-dialog, .sg-sheet, .sg-pop, .sg-enter { animation: sg-fade 120ms linear; }
+  .sg-skel::after { animation: none; }
+}
+@media (prefers-reduced-transparency: reduce) { .sg-blur { -webkit-backdrop-filter: none; backdrop-filter: none; } }
