@@ -7,7 +7,7 @@ import React from "react";
 import { nameOf } from "../../components/stock/sectionRouting";
 import { useIntroduce } from "../hosts/P09-intake-introduce.jsx";
 import { Button, Group, Page, Row, SkeletonRows, State, Warn } from "../kit";
-import { TESTED } from "./P09-intake-tested";
+import { writesOn } from "./P09-intake-tested";
 import { ProductPic } from "./shared";
 
 const SHOWN = 60;   // today's list shows the first 60, and says how many more
@@ -46,15 +46,16 @@ export function IntroduceProducts() {
     );
   }
 
+  const on = writesOn("introduce");
   const footer = (
     <div className="nx-foot">
       {isAdmin
         ? migratable.length > 0 && (
           <>
-            <Button data-act="introduce" disabled={busy || !TESTED.introduce} onClick={TESTED.introduce ? apply : undefined}>
+            <Button data-act="introduce" disabled={busy || !on} onClick={on ? apply : undefined}>
               {busy ? `Introducing ${progress ? `${progress.done} of ${progress.total}` : ""}` : `Introduce ${migratable.length} Products to the Engine`}
             </Button>
-            {!TESTED.introduce && <div className="nx-t-fn nx-l2" style={{ textAlign: "center" }} data-testid="not-tested">Not tested yet</div>}
+            {!on && <div className="nx-t-fn nx-l2" style={{ textAlign: "center" }} data-testid="not-tested">Not tested yet</div>}
           </>)
         : <div className="nx-t-fn nx-l2" style={{ textAlign: "center", padding: "8px 0" }}>Admin only. Ask an admin to run the migration.</div>}
     </div>
