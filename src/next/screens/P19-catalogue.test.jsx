@@ -77,7 +77,7 @@ describe("the package file", () => {
     for (const k of ["products.list", "products.detail", "products.names", "products.add", "products.add.saving", "products.distribute"]) expect(pkg.hosts.filter((h) => h.for.test(k)), k).toHaveLength(1);
     expect(pkg.hosts.find((h) => h.for.test("products.add")).Host.name).toBe("AdminHost");
     expect(pkg.hosts.find((h) => h.for.test("products.detail")).Host.name).toBe("AdminHost");
-    for (const k of Object.keys(SCREENS)) if (!/^products\.(list|detail|names|add|distribute)/.test(k)) expect(pkg.hosts.some((h) => h.for.test(k)), k).toBe(false);
+    for (const k of Object.keys(SCREENS)) if (!/^products\.(home|list|detail|names|add|distribute)/.test(k))   /* home: the host mounts there but starts nothing (P20-add-tabtap.test.jsx) */ expect(pkg.hosts.some((h) => h.for.test(k)), k).toBe(false);
   });
 });
 

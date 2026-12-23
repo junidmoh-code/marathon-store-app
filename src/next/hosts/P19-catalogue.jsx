@@ -3,8 +3,8 @@
 // sums and saves in src/engine/ (lifted word for word). Here each runs ONCE, only
 // while one of its screens is open in the Products tab, and hands what it returns to
 // the screens. Nothing here reads or writes by itself.
-import React, { useEffect, useState } from "react";
-import { createHost } from "../engine";
+import React, { useEffect, useRef, useState } from "react";
+import { createHost, useRoot } from "../engine";
 import { writeSwitch } from "../writes";
 import { useNav } from "../nav";
 import { useAdminEngine } from "../../engine/admin";
@@ -74,12 +74,30 @@ export function AdminHost({ app, onExit, onHeld }) {
   const [busyA, setBusyA] = useState(false), [busyD, setBusyD] = useState(false);
   useEffect(() => { onHeld(busyA || busyD); }, [busyA, busyD, onHeld]);
   useEffect(() => { if (!product) setBusyD(false); }, [product]);
+  // The host answers for the Products home too (packages/P19-catalogue.js), so tapping the Products tab while in
+  // Products does not restart the engine. But the home is under every Products screen, and today nothing starts
+  // until Admin opens on its list. So the engines (and their reads and saves) START only with the list, a product,
+  // Add Product (Still Saving included) or Share Out on top, for a person who may open the list; the home only
+  // KEEPS engines already up, and only while Products is the open tab. Never under AI Studio, Marketing or Photo
+  // Replacement. Work in flight is never dropped. Another person or another role signed in: a fresh start (key).
+  const top = stack[stack.length - 1]?.key || "";
+  const whoOf = (a) => `${a?.authUser?.uid || ""}|${a?.permRecord?.stockRole || ""}|${a?.isSuperAdmin ? 1 : 0}|${JSON.stringify(a?.permRecord?.permissions || null)}`;
+  const who = whoOf(app);
+  // Access comes from the root (useRoot, as the screens read it): App.jsx hands hosts the app engine without it.
+  // The root is set after this draw (a layout effect), so for one draw after a sign-in change it is still the
+  // last person's: only a root for THIS person counts.
+  const root = useRoot();
+  const starts = /^products\.(list|detail|add|distribute)/.test(top) && whoOf(root) === who && !!root?.access?.canOpen("products.list");
+  const up = useRef(false), seen = useRef(who);
+  if (seen.current !== who) { seen.current = who; up.current = false; }
+  up.current = starts || (up.current && top === "products.home" && nav.tab === "products") || busyA || busyD;
+  if (!up.current) return null;
   return (
-    <>
+    <React.Fragment key={who}>
       <admin.Host app={app} onExit={onExit} onBusy={setBusyA} />
       <saveIssues.Host />
       {product && <detail.Host key={product.id} app={app} product={product} onBack={() => nav.pop()} onBusy={setBusyD} />}
-    </>
+    </React.Fragment>
   );
 }
 
