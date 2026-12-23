@@ -36,6 +36,8 @@ const INTAKE = "settings/autosolve/intake/p1798000000000", MINE = { name: "North
 const TAKE = { s1: { loc: "hub1", title: "Hub 1 refill required", lines: { 6: { size: "6", qty: 3 }, 10: { size: "10", qty: 2 } } } };
 const SOLVED = { pid: "p1", name: "Northpeak Trail", msg: "2 pairs to Hub 1", byName: "Thandi M.", at: 1798000000000, status: "done" };
 const PHOTO = { id: "m1", type: "photo", url: "https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/shopify_publish%2Fqa%2Fone.jpg?alt=media", path: "shopify_publish/qa/one.jpg", source: "upload" };
+// The seed's whole record of a product that is live, with a first photo at an address the store accepts (its own is a drawing, and adding is refused).
+const LIVE = { state: "live", liveState: "live", cleanName: "Court Classic White", condition: "new", updatedAt: Date.now(), nominatedAt: Date.now(), media: [PHOTO] };
 const MORE = [
   { name: "source-hub2-clothing-tab", role: "source", store: { "tabState:source": "clothing" } },
   { name: "display_checks-style-code", role: "display_checks", steps: ["Check Display", "+ ADD STYLE CODE"] },
@@ -51,7 +53,7 @@ const MORE = [
   { name: "missing_products-hidden", role: "missing_products", quiet: true, data: { "settings/missingProductsHidden": { p1: { reason: "seasonal", at: 1798000000000 }, p9: { reason: null, at: 1797000000000 } } }, steps: [{ hold: "min-width: 44px" }] },
   { name: "missing_products-history-rows", role: "missing_products", quiet: true, data: { "settings/missingProductsSolved": { "1798000000000_a": { ...SOLVED, kind: "autosolve", requestIds: ["r1"], blockPath: "settings/autosolve/blocked/sneakers/x" }, "1798000000001_b": SOLVED, "1798000000002_c": { ...SOLVED, kind: "autosolve", status: "undone" } } }, steps: [{ press: "History", tag: "button" }] },
   // A product that is in publishing (another one refuses a new photo), its photo strip: a photo chosen, the AI card open, and what the strip hands to that card called as the card does.
-  ...[["photo"], ["ai", {}], ["ai-replace", { call: "onReplace" }], ["ai-add", { call: "onAdd" }]].map(([n, c]) => ({ name: `shopify_publish-strip-${n}`, role: "shopify_publish", ...(c?.call === "onAdd" ? { quiet: true, data: { "shopify_publish/p1700000043728/media": [PHOTO] } } : {}), steps: ["Live", "Northpeak Court Classic White", { label: "Photo 1" },
+  ...[["photo"], ["ai", {}], ["ai-replace", { call: "onReplace" }], ["ai-add", { call: "onAdd" }]].map(([n, c]) => ({ name: `shopify_publish-strip-${n}`, role: "shopify_publish", ...(c?.call === "onAdd" ? { quiet: true, data: { "shopify_publish/p1700000043728": LIVE } } : {}), steps: ["Live", "Northpeak Court Classic White", { label: "Photo 1" },
     ...(c ? [{ press: "✦ AI Studio", tag: "button" }] : []), ...(c?.call ? [{ call: c.call, card: "Close AI Studio" }] : [])] })),
   { name: "admin-add-open", role: "admin", steps: [{ press: "Add Product", tag: "button" }] },
   { name: "ai-studio-regenerate", role: "ai_studio", steps: [{ label: "Open regenerate options" }] },
