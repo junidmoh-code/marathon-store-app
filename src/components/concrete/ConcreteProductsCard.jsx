@@ -147,9 +147,9 @@ export default function ConcreteProductsCard({ products = [], ProductPhoto = nul
 
   return (
     <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", paddingBottom: 90 }}>
-      <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 5, background: "#0B0B0B", padding: "14px 14px 8px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
+      <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 5, background: "rgba(0,0,0,.94)", padding: "14px 14px 8px", borderBottom: "1px solid rgba(255,255,255,.14)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          {onExit && <button onClick={onExit} style={{ ...chip(false), padding: "6px 10px" }}>← Home</button>}
+          {onExit && <button onClick={onExit} style={{ ...chip(false), padding: "10px 14px" }}>← Home</button>}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 16, fontWeight: 800, letterSpacing: ".04em" }}>CONCRETE PRODUCTS</div>
             <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.634)" }}>Temporary · switch ON = Concrete-only (sold on the Concrete website only)</div>
@@ -157,7 +157,7 @@ export default function ConcreteProductsCard({ products = [], ProductPhoto = nul
           <span style={{ fontSize: 12, color: "rgba(255,255,255,.646)", whiteSpace: "nowrap" }}>{onCount} on</span>
         </div>
         <input value={q} onChange={(e) => { setQ(e.target.value); resetPage(); }} placeholder="Search name, code, barcode…" aria-label="Search"
-          style={{ width: "100%", boxSizing: "border-box", marginTop: 10, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.12)", color: "#fff", borderRadius: 10, padding: "10px 12px", fontSize: 14 }} />
+          style={{ width: "100%", boxSizing: "border-box", marginTop: 10, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.12)", color: "#fff", borderRadius: 12, padding: "12px 14px", fontSize: 14 }} />
         <div style={{ display: "flex", gap: 6, marginTop: 8, overflowX: "auto" }}>
           {[["all", "All"], ["on", "On"], ["off", "Off"]].map(([k, l]) => (
             <button key={k} style={chip(mode === k)} onClick={() => { setMode(k); resetPage(); }}>{l}</button>
@@ -178,7 +178,7 @@ export default function ConcreteProductsCard({ products = [], ProductPhoto = nul
           const unconfirmed = on && isConcreteProduct(p) && needsBrandCheck(p, p.id);
           return (
             <div key={p.id} data-pid={p.id}
-              style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, background: on ? "rgba(229,229,229,.07)" : "rgba(255,255,255,.025)", border: "1px solid " + (on ? "rgba(229,229,229,.25)" : "rgba(255,255,255,.06)") }}>
+              style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, background: on ? "rgba(36,38,42,.92)" : "rgba(8,10,15,.78)", border: "1px solid " + (on ? "rgba(229,229,229,.45)" : "rgba(255,255,255,.12)") }}>
               {ProductPhoto ? <ProductPhoto product={p} productId={p.id} size={56} /> : null}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{p.name || p.id}</div>
@@ -203,7 +203,7 @@ export default function ConcreteProductsCard({ products = [], ProductPhoto = nul
       </div>
 
       {toast && (
-        <div role="status" style={{ position: "fixed", left: 12, right: 12, bottom: "calc(16px + env(safe-area-inset-bottom, 0px))", zIndex: 20, display: "flex", alignItems: "center", gap: 10, background: "#1C1C1C", border: "1px solid rgba(255,255,255,.18)", borderRadius: 12, padding: "10px 12px", boxShadow: "0 8px 30px rgba(0,0,0,.5)" }}>
+        <div role="status" style={{ position: "fixed", left: 12, right: 12, bottom: "calc(16px + env(safe-area-inset-bottom, 0px))", zIndex: 20, display: "flex", alignItems: "center", gap: 10, background: "#1A1E27", border: "1px solid rgba(255,255,255,.2)", borderRadius: 16, padding: "10px 12px", boxShadow: "0 8px 30px rgba(0,0,0,.5)" }}>
           <span style={{ flex: 1, fontSize: 12.5, lineHeight: 1.35 }}>
             <b>{toast.name}</b> {toast.on ? "is now Concrete-only." : "is back on Marathon."}
           </span>

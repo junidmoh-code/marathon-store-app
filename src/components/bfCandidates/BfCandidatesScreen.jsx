@@ -33,7 +33,17 @@ import FindBox, { UploadBox, isShoeRow, hasBoxTools, boxKindOf, useAutoBoxes } f
 import { useStableList } from "../shared/useStableList";
 import { StableRow, NewRowsBar } from "../shared/StableRow";
 import { FONT, BG, GLASS, GLASS_SOLID, GREEN, GRAY, AMBER, RED, BLUE_L, bGreen, bGray, bBlue, bRed, tabOn, tabOff, input } from "../stock/ui";
+import { T, R, TYPE, sg } from "../../theme/tokens";
+import { StateBlock } from "../../theme/ui";
 
+// Looks only: each keeps a 1px border and one weight, so choosing or disabling never moves a thing.
+const QUIET = { ...bGray, ...sg.quiet, fontWeight: 700, borderRadius: R.pill, minHeight: 40 };
+const OK = { ...bGreen, ...sg.ok, borderRadius: R.pill, minHeight: 40 };
+const TINT = { ...bBlue, ...sg.tinted, borderRadius: R.pill, minHeight: 40 };
+const DANGER = { ...bRed, ...sg.danger, borderRadius: R.pill, minHeight: 40 };
+const TAB = { ...tabOff, ...sg.quiet, color: T.label2, fontWeight: 700, minHeight: 40 };
+const TAB_ON = { ...tabOn, ...sg.tinted, minHeight: 40 };
+const FIELD = { ...input, ...sg.field };
 const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number(p).toFixed(2)}`);
 const TAB_LABEL = { clothing: "Clothing", sneakers: "Sneakers", onsale: "On sale" };
 const CUTOFFS = [{ key: "may", label: "May" }, { key: "june", label: "June" }, { key: "july", label: "July" }, { key: "august", label: "August" }];
@@ -110,16 +120,16 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
   const typed = readPrice(text);
   const put = () => { if (typed.price) onSale([r], typed.price, () => setText("")); };
   return (
-    <div data-pid={r.pid} style={{ ...GLASS, borderRadius: 16, padding: 12, display: "flex", gap: 12, alignItems: "flex-start", opacity: busy ? 0.55 : 1 }}>
+    <div data-pid={r.pid} style={{ ...sg.card, padding: 12, display: "flex", gap: 12, alignItems: "flex-start", opacity: busy ? 0.55 : 1 }}>
       {selecting && (
         <input type="checkbox" aria-label={`Select ${r.name}`} checked={ticked} onChange={() => onTick(r.pid)} style={{ width: 22, height: 22, marginTop: 4, flex: "0 0 auto" }} />
       )}
-      <div style={{ width: 76, height: 76, borderRadius: 12, overflow: "hidden", background: "rgba(255,255,255,.05)", flex: "0 0 auto" }}>
+      <div style={{ width: 76, height: 76, borderRadius: R.sm, overflow: "hidden", background: T.elev3, flex: "0 0 auto" }}>
         {r.photo ? <img src={thumb(r.photo)} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ color: GRAY, fontSize: "0.7rem", padding: 8 }}>No photo: it won't post</div>}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 700, color: "#fff", fontSize: "0.92rem", overflowWrap: "anywhere" }}>{r.name}</div>
-        <div style={{ color: "#F0F2F7", fontSize: "0.82rem", marginTop: 3 }}>
+        <div style={{ fontWeight: 800, letterSpacing: "-0.01em", color: T.label, fontSize: 15, overflowWrap: "anywhere" }}>{r.name}</div>
+        <div style={{ color: T.label2, fontSize: 13, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
           {r.qty === null ? "Not on the candidates list any more" : <><b>{r.qty}</b> on hand</>}{r.arrivedOn ? (r.lastReceivedOn
             ? <> · in since {r.arrivedOn} · sold {r.sold} of {r.received}</>
             : <> · arrived {r.arrivedOn} · received {r.received} · sold {r.sold}</>) : null}
@@ -139,39 +149,39 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
         </div>
         {locs && <div style={{ color: GRAY, fontSize: "0.76rem", marginTop: 2, overflowWrap: "anywhere" }}>{locs}</div>}
         {r.sale && (
-          <div style={{ marginTop: 6, color: AMBER, fontWeight: 700, fontSize: "0.84rem" }}>
+          <div style={{ marginTop: 8, padding: "6px 10px", borderRadius: R.sm, background: T.amberSoft, color: T.amberText, fontWeight: 700, fontSize: 13, fontVariantNumeric: "tabular-nums" }}>
             🔥 {price(r.sale.price)} · On sale until {r.sale.until}
             <span style={{ color: r.posted ? GREEN : GRAY, fontWeight: 600 }}> · {r.posted ? "Posted to the groups" : !r.photo ? "No photo: not posting" : waiting || "Queued to post"}</span>
           </div>
         )}
         {!selecting && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 9, alignItems: "center" }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10, alignItems: "center" }}>
             <input aria-label={`Sale price for ${r.name}`} inputMode="decimal" value={text} disabled={busy} placeholder={r.sale ? "New price" : "Sale price"}
               onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") put(); }}
-              style={{ ...input, width: 104, padding: "8px 10px", fontSize: "0.95rem" }} />
-            <button type="button" style={{ ...(r.sale ? bBlue : bGreen), opacity: typed.price ? 1 : 0.45 }} disabled={busy || !typed.price} onClick={put}>{r.sale ? "Edit price" : "Put on sale"}</button>
-            {r.sale && <button type="button" style={bGray} disabled={busy} onClick={() => onExtend([r.pid])}>Extend</button>}
-            {r.sale && <button type="button" style={bRed} disabled={busy} onClick={() => onEnd([r.pid])}>Remove from sale</button>}
-            <button type="button" style={bGray} disabled={busy} onClick={() => onRemove([r.pid])}>Not for sale</button>
+              style={{ ...FIELD, width: 104, padding: "8px 10px", fontSize: "0.95rem" }} />
+            <button type="button" style={{ ...(r.sale ? TINT : OK), opacity: typed.price ? 1 : 0.45 }} disabled={busy || !typed.price} onClick={put}>{r.sale ? "Edit price" : "Put on sale"}</button>
+            {r.sale && <button type="button" style={QUIET} disabled={busy} onClick={() => onExtend([r.pid])}>Extend</button>}
+            {r.sale && <button type="button" style={DANGER} disabled={busy} onClick={() => onEnd([r.pid])}>Remove from sale</button>}
+            <button type="button" style={QUIET} disabled={busy} onClick={() => onRemove([r.pid])}>Not for sale</button>
           </div>
         )}
         {!selecting && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center", minHeight: 32 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center", minHeight: 36 }}>
             {making ? <span role="status" style={{ color: BLUE_L, fontSize: "0.78rem" }}>{making}</span> : failed ? (
               <>
                 <span role="alert" style={{ color: RED, fontSize: "0.78rem", fontWeight: 600, overflowWrap: "anywhere" }}>Failed: {failed.reason}</span>
-                <button type="button" style={{ ...bBlue, padding: "6px 10px", fontSize: "0.76rem" }} onClick={() => onGenerate(r)}>Retry</button>
-                <button type="button" style={{ ...bGray, padding: "6px 10px", fontSize: "0.76rem" }} onClick={() => onReplace(r)}>Replace photo</button>
+                <button type="button" style={{ ...TINT, padding: "6px 12px", fontSize: 12, minHeight: 36 }} onClick={() => onGenerate(r)}>Retry</button>
+                <button type="button" style={{ ...QUIET, padding: "6px 12px", fontSize: 12, minHeight: 36 }} onClick={() => onReplace(r)}>Replace photo</button>
               </>
             ) : (
               <>
-                {chosen && r.ownPhoto && <button type="button" style={{ ...bGray, padding: "6px 10px", fontSize: "0.76rem" }} onClick={() => onUseCurrent(r)}>Use current photo</button>}
-                <button type="button" style={{ ...bBlue, padding: "6px 10px", fontSize: "0.76rem" }} onClick={() => onGenerate(r)}>{chosen ? "Regenerate" : "Generate"}</button>
+                {chosen && r.ownPhoto && <button type="button" style={{ ...QUIET, padding: "6px 12px", fontSize: 12, minHeight: 36 }} onClick={() => onUseCurrent(r)}>Use current photo</button>}
+                <button type="button" style={{ ...TINT, padding: "6px 12px", fontSize: 12, minHeight: 36 }} onClick={() => onGenerate(r)}>{chosen ? "Regenerate" : "Generate"}</button>
                 {/* FIND BOX (Junid, 5 Dec 2026): the brand's box found online; the one he taps replaces the plain/brown box. */}
                 {/* Every product that is not clothing (Junid, 7 Dec 2026); Generate with this box: shoes only, as before. */}
-                {boxApi && hasBoxTools(r) && <FindBox r={r} kind={boxKindOf(r)} api={boxApi} offer={isShoeRow(r) ? boxOffer : null} onGenerate={isShoeRow(r) ? (row, boxKey) => onGenerate(row, null, boxKey) : null} style={{ ...bGray, padding: "6px 10px", fontSize: "0.76rem" }} />}
-                {boxApi && hasBoxTools(r) && <UploadBox pid={r.pid} kind={boxKindOf(r)} api={boxApi} style={{ ...bGray, padding: "6px 10px", fontSize: "0.76rem" }} />}
-                <button type="button" style={{ ...bGray, padding: "6px 10px", fontSize: "0.76rem" }} onClick={() => onReplace(r)}>Replace photo</button>
+                {boxApi && hasBoxTools(r) && <FindBox r={r} kind={boxKindOf(r)} api={boxApi} offer={isShoeRow(r) ? boxOffer : null} onGenerate={isShoeRow(r) ? (row, boxKey) => onGenerate(row, null, boxKey) : null} style={{ ...QUIET, padding: "6px 12px", fontSize: 12, minHeight: 36 }} />}
+                {boxApi && hasBoxTools(r) && <UploadBox pid={r.pid} kind={boxKindOf(r)} api={boxApi} style={{ ...QUIET, padding: "6px 12px", fontSize: 12, minHeight: 36 }} />}
+                <button type="button" style={{ ...QUIET, padding: "6px 12px", fontSize: 12, minHeight: 36 }} onClick={() => onReplace(r)}>Replace photo</button>
                 {chosen && <span style={{ color: GRAY, fontSize: "0.72rem" }}>{r.posted ? "Already posted; this photo goes with the next post" : "Posting with the photo shown"}</span>}
               </>
             )}
@@ -184,9 +194,9 @@ function Row({ r, names, thumb, waiting, selecting, ticked, onTick, onSale, onEx
 
 function Sheet({ title, children, onClose }) {
   return (
-    <div role="dialog" aria-label={title} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)", zIndex: 50, display: "flex", alignItems: "flex-end", justifyContent: "center" }} onClick={onClose}>
-      <div style={{ ...GLASS_SOLID, borderRadius: "20px 20px 0 0", padding: 18, width: "100%", maxWidth: 560, maxHeight: "86vh", overflowY: "auto", paddingBottom: "calc(18px + env(safe-area-inset-bottom))" }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ fontWeight: 800, color: "#fff", fontSize: "1.02rem", marginBottom: 10 }}>{title}</div>
+    <div role="dialog" aria-label={title} className="sg-scrim" style={{ position: "fixed", inset: 0, background: T.scrim, zIndex: 50, display: "flex", alignItems: "flex-end", justifyContent: "center" }} onClick={onClose}>
+      <div className="sg-sheet" style={{ ...sg.sheet, borderRadius: `${R.xl}px ${R.xl}px 0 0`, padding: 18, width: "100%", maxWidth: 560, maxHeight: "86vh", overflowY: "auto", paddingBottom: "calc(18px + env(safe-area-inset-bottom))" }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ ...TYPE.title2, color: T.label, marginBottom: 12 }}>{title}</div>
         {children}
       </div>
     </div>
@@ -536,39 +546,39 @@ export default function BfCandidatesScreen({ api, onExit }) {
 
   return (
     <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, paddingBottom: selecting ? 150 : 60 }}>
-      <div data-sticky-header="" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, background: "rgba(0,0,0,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", padding: "10px 14px", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
+      <div data-sticky-header="" className="sg-blur" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, ...sg.bar, padding: "10px 14px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <button type="button" style={{ ...bGray, padding: "8px 12px" }} onClick={onExit}>Back</button>
+          <button type="button" style={{ ...QUIET, padding: "8px 12px" }} onClick={onExit}>Back</button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 800, fontSize: "1.05rem" }}>BF Candidates</div>
+            <div style={{ ...TYPE.title2, fontWeight: 800 }}>BF Candidates</div>
             <div style={{ color: GRAY, fontSize: "0.74rem" }}>Old stock that isn't selling · in-store sale only</div>
           </div>
-          <button type="button" style={{ ...bGray, opacity: refreshing ? 0.5 : 1 }} disabled={refreshing} onClick={refreshNow}>Refresh</button>
-          <button type="button" style={selecting ? bBlue : bGray} onClick={() => { setSelecting((s) => !s); setTicks(new Set()); }}>{selecting ? "Cancel" : "Select"}</button>
+          <button type="button" style={{ ...QUIET, opacity: refreshing ? 0.5 : 1 }} disabled={refreshing} onClick={refreshNow}>Refresh</button>
+          <button type="button" style={selecting ? TINT : QUIET} onClick={() => { setSelecting((s) => !s); setTicks(new Set()); }}>{selecting ? "Cancel" : "Select"}</button>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
-          <span style={{ color: AMBER, fontWeight: 800, fontSize: "0.86rem" }}>🔥 {endsLine}</span>
-          <button type="button" style={{ ...bBlue, padding: "6px 12px", fontSize: "0.8rem", opacity: counts.onSale > 0 ? 1 : 0.45 }} disabled={!(counts.onSale > 0)} onClick={() => setDialog({ type: "extend", pids: null, n: counts.onSale })}>Extend</button>
+          <span style={{ color: T.amberText, fontWeight: 800, fontSize: 14 }}>🔥 {endsLine}</span>
+          <button type="button" style={{ ...TINT, padding: "6px 12px", fontSize: "0.8rem", opacity: counts.onSale > 0 ? 1 : 0.45 }} disabled={!(counts.onSale > 0)} onClick={() => setDialog({ type: "extend", pids: null, n: counts.onSale })}>Extend</button>
           <span style={{ color: GRAY, fontSize: "0.76rem" }}>{counts.onSale > 0 ? `${counts.onSale} on sale` : "nothing on sale yet"}</span>
-          <a href="#bf-sale-list" style={{ color: BLUE_L, fontSize: "0.78rem", fontWeight: 700, marginLeft: "auto" }}>Store re-tag lists</a>
+          <a href="#bf-sale-list" style={{ color: T.accentText, fontSize: 13, fontWeight: 700, marginLeft: "auto", padding: "6px 0" }}>Store re-tag lists</a>
         </div>
         {view && view.posting && view.posting.banner && (
-          <div role="status" style={{ color: "#F0F2F7", fontSize: "0.8rem", marginTop: 8 }}>{view.posting.banner}</div>
+          <div role="status" style={{ color: T.label2, fontSize: "0.8rem", marginTop: 8 }}>{view.posting.banner}</div>
         )}
         {view && view.endPassed && (
-          <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8, color: "#F0F2F7", fontSize: "0.8rem", flexWrap: "wrap" }}>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8, color: T.label2, fontSize: "0.8rem", flexWrap: "wrap" }}>
             That date has passed. New sales end at 23:59 on
-            <input aria-label="End date for new sales" type="date" value={newEnd} min={view.today || undefined} onChange={(e) => setNewEnd(e.target.value)} style={{ ...input, padding: "6px 8px", fontSize: "0.8rem" }} />
+            <input aria-label="End date for new sales" type="date" value={newEnd} min={view.today || undefined} onChange={(e) => setNewEnd(e.target.value)} style={{ ...FIELD, padding: "6px 8px", fontSize: "0.8rem" }} />
           </label>
         )}
         <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>
           {Object.keys(TAB_LABEL).map((t) => (
-            <button key={t} type="button" style={tab === t ? tabOn : tabOff} onClick={() => { setTab(t); setTicks(new Set()); }}>{TAB_LABEL[t]} ({(t === "onsale" ? counts.onSale : counts[t]) ?? 0})</button>
+            <button key={t} type="button" style={tab === t ? TAB_ON : TAB} onClick={() => { setTab(t); setTicks(new Set()); }}>{TAB_LABEL[t]} ({(t === "onsale" ? counts.onSale : counts[t]) ?? 0})</button>
           ))}
           {tab !== "onsale" && (
             <label style={{ marginLeft: "auto", color: GRAY, fontSize: "0.78rem", display: "flex", alignItems: "center", gap: 6 }}>
               In store since
-              <select aria-label="In store since" value={cutoff} onChange={(e) => setCutoff(e.target.value)} style={{ ...input, padding: "6px 8px", fontSize: "0.8rem" }}>
+              <select aria-label="In store since" value={cutoff} onChange={(e) => setCutoff(e.target.value)} style={{ ...FIELD, padding: "6px 8px", fontSize: "0.8rem" }}>
                 {((view && view.cutoffs) || CUTOFFS).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
               </select>
             </label>
@@ -577,15 +587,15 @@ export default function BfCandidatesScreen({ api, onExit }) {
       </div>
 
       <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10, maxWidth: 760, margin: "0 auto" }}>
-        {error && <div role="alert" style={rows.length ? { position: "fixed", left: 14, right: 14, top: "calc(env(safe-area-inset-top, 0px) + 12px)", zIndex: 60, ...GLASS_SOLID, borderRadius: 14, padding: "10px 14px", color: RED, fontSize: "0.86rem" } : { color: RED, fontSize: "0.86rem" }}>{error} <button type="button" style={{ ...bGray, padding: "4px 10px" }} onClick={() => load()}>Try again</button></div>}
-        {loading && !list.rows.length && <div style={{ color: GRAY }}>Loading…</div>}
-        {stale && loading && rows.length > 0 && <div role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: selecting ? 270 : 160, zIndex: 55, ...GLASS_SOLID, borderRadius: 999, padding: "6px 14px", color: GRAY, fontSize: "0.74rem", whiteSpace: "nowrap", pointerEvents: "none" }}>Showing the last list; checking for changes…</div>}
+        {error && <div role="alert" style={rows.length ? { position: "fixed", left: 14, right: 14, top: "calc(env(safe-area-inset-top, 0px) + 12px)", zIndex: 60, ...sg.sheet, borderRadius: R.md, padding: "10px 14px", color: T.redText, fontSize: 13 } : { ...sg.card, padding: 16, color: T.redText, fontSize: 13 }}>{error} <button type="button" style={{ ...QUIET, padding: "4px 10px" }} onClick={() => load()}>Try again</button></div>}
+        {loading && !list.rows.length && <div style={{ color: T.label2, textAlign: "center", padding: "32px 0" }}>Loading…</div>}
+        {stale && loading && rows.length > 0 && <div role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: selecting ? 270 : 160, zIndex: 55, ...sg.sheet, borderRadius: 999, padding: "6px 14px", color: GRAY, fontSize: "0.74rem", whiteSpace: "nowrap", pointerEvents: "none" }}>Showing the last list; checking for changes…</div>}
         {!loading && !error && !list.rows.length && (
-          <div style={{ color: GRAY, fontSize: "0.9rem" }}>
+          <StateBlock style={{ ...sg.card }}>
             {tab === "onsale" ? "Nothing is on sale. Type a price on a row and tap Put on sale."
               : view && view.meta ? `Nothing in ${TAB_LABEL[tab]} has stock on hand that arrived by the end of ${cutoffLabel}, has been on a shop or hub shelf for 30 days and has sold under 10% of it.${view.meta.ledgerFirst ? ` The stock records start on ${new Date(view.meta.ledgerFirst).toLocaleDateString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", year: "numeric" })}.` : ""}`
                 : "The list has not been built yet. It is built every night; the first one is on its way."}
-          </div>
+          </StateBlock>
         )}
         {list.rows.map(({ item: r, ...lr }) => (
           <StableRow key={r.pid} row={lr} goneText="Off this list" undo={lr.done === "Not for sale ✓" ? { onClick: () => undoRemove(r.pid, listRef.current), busy: restoring.has(r.pid) } : null}>
@@ -593,30 +603,30 @@ export default function BfCandidatesScreen({ api, onExit }) {
             onSale={(rs, p, after) => saveSale(rs.map((x) => x.pid), p, null, after)} onExtend={(pids) => setDialog({ type: "extend", pids, n: pids.length })} onEnd={doEnd} onRemove={doRemove} />
           </StableRow>
         ))}
-        {view && view.more && <button type="button" style={bGray} onClick={more}>Show more ({(view.total || 0) - rows.length} more)</button>}
+        {view && view.more && <button type="button" style={QUIET} onClick={more}>Show more ({(view.total || 0) - rows.length} more)</button>}
         {view && view.meta && view.meta.builtAt && <div style={{ color: GRAY, fontSize: "0.72rem", textAlign: "center", marginTop: 6 }}>List built {new Date(view.meta.builtAt).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div>}
-        <button type="button" onClick={openRemoved} style={{ background: "none", border: "none", color: GRAY, textDecoration: "underline", fontSize: "0.8rem", cursor: "pointer", fontFamily: FONT, padding: 10 }}>Removed ({counts.removed || 0})</button>
+        <button type="button" onClick={openRemoved} style={{ background: "none", border: "none", color: GRAY, textDecoration: "underline", fontSize: 13, cursor: "pointer", fontFamily: FONT, padding: 12, minHeight: 44 }}>Removed ({counts.removed || 0})</button>
       </div>
 
       <input ref={fileRef} aria-label="Replace photo file" type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => uploadPicked(e.target.files && e.target.files[0])} />
       {selecting && (
-        <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 30, background: "rgba(10,12,16,.97)", borderTop: "1px solid rgba(255,255,255,.12)", padding: "10px 14px calc(10px + env(safe-area-inset-bottom))" }}>
+        <div className="sg-blur" style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 30, background: sg.bar.background, borderTop: `1px solid ${T.cardRim}`, padding: "10px 14px calc(10px + env(safe-area-inset-bottom))" }}>
           <div style={{ color: GRAY, fontSize: "0.78rem", marginBottom: 8 }}>
             {picked.length} selected
-            <button type="button" style={{ background: "none", border: "none", color: BLUE_L, fontWeight: 700, marginLeft: 10, cursor: "pointer", fontFamily: FONT }} onClick={() => setTicks(new Set(rows.slice(0, MAX_PICK).map((r) => r.pid)))}>Select all {Math.min(rows.length, MAX_PICK)}</button>
+            <button type="button" style={{ background: "none", border: "none", color: T.accentText, fontWeight: 700, padding: "4px 0", marginLeft: 10, cursor: "pointer", fontFamily: FONT }} onClick={() => setTicks(new Set(rows.slice(0, MAX_PICK).map((r) => r.pid)))}>Select all {Math.min(rows.length, MAX_PICK)}</button>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input aria-label="Sale price for every ticked item" inputMode="decimal" value={bulkText} placeholder="One price for all" onChange={(e) => setBulkText(e.target.value)} style={{ ...input, width: 140, padding: "8px 10px", fontSize: "0.95rem" }} />
-            <button type="button" style={{ ...bGreen, opacity: picked.length && bulk.price ? 1 : 0.45 }} disabled={!picked.length || !bulk.price || !!working} onClick={() => saveSale(picked.map((r) => r.pid), bulk.price, null, () => setBulkText(""))}>Put {picked.length || ""} on sale</button>
-            <button type="button" style={bGray} disabled={!picked.some((r) => r.sale)} onClick={() => setDialog({ type: "extend", pids: picked.filter((r) => r.sale).map((r) => r.pid), n: picked.filter((r) => r.sale).length })}>Extend</button>
-            <button type="button" style={bGray} disabled={!picked.length} onClick={() => doRemove(picked.map((r) => r.pid))}>Not for sale</button>
+            <input aria-label="Sale price for every ticked item" inputMode="decimal" value={bulkText} placeholder="One price for all" onChange={(e) => setBulkText(e.target.value)} style={{ ...FIELD, width: 140, padding: "8px 10px", fontSize: "0.95rem" }} />
+            <button type="button" style={{ ...OK, opacity: picked.length && bulk.price ? 1 : 0.45 }} disabled={!picked.length || !bulk.price || !!working} onClick={() => saveSale(picked.map((r) => r.pid), bulk.price, null, () => setBulkText(""))}>Put {picked.length || ""} on sale</button>
+            <button type="button" style={QUIET} disabled={!picked.some((r) => r.sale)} onClick={() => setDialog({ type: "extend", pids: picked.filter((r) => r.sale).map((r) => r.pid), n: picked.filter((r) => r.sale).length })}>Extend</button>
+            <button type="button" style={QUIET} disabled={!picked.length} onClick={() => doRemove(picked.map((r) => r.pid))}>Not for sale</button>
           </div>
         </div>
       )}
 
       {dialog && dialog.type === "confirm" && (
         <Sheet title="This price is not lower than the stock price" onClose={() => setDialog(null)}>
-          <div style={{ color: "#F0F2F7", fontSize: "0.88rem", lineHeight: 1.45 }}>
+          <div style={{ color: T.label2, fontSize: "0.88rem", lineHeight: 1.45 }}>
             At {price(dialog.price)}, resellers would pay the same or MORE than they do now for:
             <ul style={{ margin: "8px 0", paddingLeft: 18 }}>
               {dialog.need.slice(0, 12).map((n) => <li key={n.pid}>{n.name} ({n.stockPrice ? `stock price ${price(n.stockPrice)}` : `no stock price set; retail ${price(n.retailPrice)}`})</li>)}
@@ -626,8 +636,8 @@ export default function BfCandidatesScreen({ api, onExit }) {
             Nothing has been saved yet.
           </div>
           <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-            <button type="button" style={bGray} onClick={() => setDialog(null)}>Go back</button>
-            <button type="button" style={bRed} disabled={!!working} onClick={() => saveSale(dialog.pids, dialog.price, dialog.need.map((n) => n.pid), dialog.after)}>{working || `Save at ${price(dialog.price)} anyway`}</button>
+            <button type="button" style={QUIET} onClick={() => setDialog(null)}>Go back</button>
+            <button type="button" style={DANGER} disabled={!!working} onClick={() => saveSale(dialog.pids, dialog.price, dialog.need.map((n) => n.pid), dialog.after)}>{working || `Save at ${price(dialog.price)} anyway`}</button>
           </div>
         </Sheet>
       )}
@@ -635,17 +645,17 @@ export default function BfCandidatesScreen({ api, onExit }) {
       {dialog && dialog.type === "removed" && (
         <Sheet title="Removed: Not for sale" onClose={() => setDialog(null)}>
           {!dialog.list ? <div style={{ color: GRAY }}>Loading…</div> : !dialog.list.length ? <div style={{ color: GRAY }}>Nothing removed.</div> : dialog.list.map((x) => (
-            <div key={x.pid} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,.07)" }}>
+            <div key={x.pid} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderBottom: `1px solid ${T.separator}` }}>
               <div style={{ flex: 1, minWidth: 0, fontSize: "0.86rem", overflowWrap: "anywhere" }}>{x.name}</div>
-              <button type="button" style={{ ...bBlue, padding: "6px 12px" }} onClick={() => undoRemove(x.pid)}>Undo</button>
+              <button type="button" style={{ ...TINT, padding: "6px 12px" }} onClick={() => undoRemove(x.pid)}>Undo</button>
             </div>
           ))}
-          <button type="button" style={{ ...bGray, marginTop: 14 }} onClick={() => setDialog(null)}>Close</button>
+          <button type="button" style={{ ...QUIET, marginTop: 14 }} onClick={() => setDialog(null)}>Close</button>
         </Sheet>
       )}
       {/* Floats at the bottom, above the toast and the Select bar: over the list, never pushing it, never over the header. */}
       <NewRowsBar count={list.newCount} onShow={list.showNew} style={{ bottom: selecting ? 220 : 110 }} />
-      {toast && <div role="status" style={{ position: "fixed", left: 14, right: 14, bottom: selecting ? 130 : 20, zIndex: 60, ...GLASS_SOLID, borderRadius: 14, padding: "12px 14px", fontSize: "0.86rem", color: "#fff" }}>{toast}</div>}
+      {toast && <div role="status" style={{ position: "fixed", left: 14, right: 14, bottom: selecting ? 130 : 20, zIndex: 60, ...sg.sheet, borderRadius: R.md, padding: "12px 14px", fontSize: 13, color: T.label }}>{toast}</div>}
       {lookSheet}
     </div>
   );
@@ -655,12 +665,12 @@ function ExtendSheet({ n, view, working, onClose, onSave }) {
   const [endDay, setEndDay] = useState("");
   return (
     <Sheet title={`Extend ${n === 1 ? "this sale" : `all ${n} sales`}`} onClose={onClose}>
-      <label style={{ display: "block", color: "#F0F2F7", fontSize: "0.8rem", fontWeight: 700 }}>New end date (23:59 that day)
-        <input aria-label="New end date" type="date" value={endDay} min={(view && view.today) || undefined} onChange={(e) => setEndDay(e.target.value)} style={{ ...input, display: "block", width: "100%", boxSizing: "border-box", marginTop: 6 }} />
+      <label style={{ display: "block", color: T.label2, fontSize: "0.8rem", fontWeight: 700 }}>New end date (23:59 that day)
+        <input aria-label="New end date" type="date" value={endDay} min={(view && view.today) || undefined} onChange={(e) => setEndDay(e.target.value)} style={{ ...FIELD, display: "block", width: "100%", boxSizing: "border-box", marginTop: 6 }} />
       </label>
       <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
-        <button type="button" style={bGray} onClick={onClose}>Cancel</button>
-        <button type="button" style={bGreen} disabled={!endDay || !!working} onClick={() => onSave(endDay)}>{working || "Extend"}</button>
+        <button type="button" style={QUIET} onClick={onClose}>Cancel</button>
+        <button type="button" style={OK} disabled={!endDay || !!working} onClick={() => onSave(endDay)}>{working || "Extend"}</button>
       </div>
     </Sheet>
   );
