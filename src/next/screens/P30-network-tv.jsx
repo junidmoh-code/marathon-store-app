@@ -120,7 +120,7 @@ function Backgrounds() {
             </div>
             {dayFilter === null && <Row button title="Move Earlier" value={G.move.note} disabled={G.move.off || idx <= 0} data-act="move-earlier" onClick={only("tv.bg.move", () => B.move(p, -1))} />}
             {dayFilter === null && <Row button title="Move Later" value={G.move.note} disabled={G.move.off || idx >= cfg.photos.length - 1} data-act="move-later" onClick={only("tv.bg.move", () => B.move(p, 1))} />}
-            <Row button={!isDefault} title={isDefault ? "Default" : "Make Default"} check={isDefault} value={isDefault ? null : G.def.note} disabled={G.def.off || isDefault} data-act="make-default" onClick={only("tv.bg.default", () => B.save({ defaultId: p.id }))} />
+            <Row button={!isDefault} title={isDefault ? "Default" : "Make Default"} check={isDefault || undefined} value={isDefault ? null : G.def.note} disabled={G.def.off || isDefault} data-act="make-default" onClick={only("tv.bg.default", () => B.save({ defaultId: p.id }))} />
             <Row red title="Remove Photo" value={G.rm.note} disabled={G.rm.off} data-act="remove-photo" onClick={only("tv.bg.remove", () => B.removePhoto(p))} />
           </Group>
         );

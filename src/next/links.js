@@ -16,3 +16,9 @@ export function screenForRole(role, tab) {
   const all = Object.keys(SCREENS).filter((k) => SCREENS[k].role === role);
   return (tab && all.find((k) => SCREENS[k].tab === tab || SCREENS[k].also === tab)) || all.find((k) => !SCREENS[k].tab) || all[0] || null;
 }
+/** The tab a device was last left on. Today's Stock screen shows Transfer to anyone but a stock admin who was left on
+ *  Adjust (StockView ADMIN_ONLY_TABS), so a second old tab counts only for them. */
+export const tabFor = (role, tab, stockAdmin) => (role === "stock" && tab === "adjust" && !stockAdmin ? "transfer" : tab);
+/** What opening a screen leaves behind as the last Stock tab, as tapping that tab does today. Set Quantity holds two old
+ *  tabs and saves its own. */
+export const stockTabOf = (key) => { const x = SCREENS[key]; return x?.role === "stock" && x.tab && !x.also ? x.tab : null; };

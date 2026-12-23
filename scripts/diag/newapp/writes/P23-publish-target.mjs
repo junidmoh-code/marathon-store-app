@@ -11,7 +11,7 @@
 // House Styles in the Products stack instead of the online shop; the P23 engine stays mounted only while it HOLDS
 // (a batch on its way, App.jsx `held`), which is exactly the batch job below.
 // Never pressed: Generate, Regenerate, Approve (house style), plates, test photos (paid generations).
-const pub = { as: "super", role: "shopify_publish", size: "iphone" };
+const pub = { as: "super", role: "shopify_publish", size: "iphone", store: { "qa.more": "concrete-more" } };   // the made-up Concrete tee and hoodie
 const BUSY = "A publish is still running";               // publishTarget.js TargetBusyError, the old words
 
 const go = async (p, hash) => { await p.evaluate((h) => { window.location.hash = h; }, hash); await p.wait(400); await p.settle(); };
@@ -59,10 +59,11 @@ export const jobs = [
     old: async (p) => { await p.say("Select all shown"); await p.say("Publish selected…"); await hurry(p, "Put "); await boxGone(p); await hurry(p, "Concrete"); await p.sees(BUSY); },
     new: async (p) => { await p.tap("[data-act=select-all]"); await p.tap("[data-act=batch]"); await p.quick("[data-act=batch-live]"); await go(p, "#house-styles"); await N.panel(p); await p.sees(BUSY); } },
 
-  // Self-check: the same path, but the new app writes the condition on ANOTHER product. Must be caught.
-  // (A write planted in Concrete's store cannot be reached from the screen: the made-up data has no Concrete product,
-  // none with concreteProduct / listOnConcrete in signal-studio/seed.js, so the Concrete list has no row to open.)
-  { ...pub, hash: "#house-styles", name: "self-check: a condition written on another product must be caught", expect: "different",
-    old: async (p) => { await go(p, ""); await O.concretePanel(p); await O.open(p); await O.grade(p); },
-    new: async (p) => { await N.panel(p); await back(p); await N.shop(p); await p.tap(".nx-item__tap", 1); await N.grade(p); } },
+  // Self-check: the same condition, but the new app writes it in the Concrete store, on the made-up Concrete hoodie
+  // (qa.more concrete-more, signal-studio/more.js: listed on Concrete, state awaiting). Must be caught, with the
+  // write under shopify_publish_concrete. Both apps offer one condition only (OFFERED_CONDITIONS), the hoodie's own;
+  // choosing it again is still a write (setCondition → decide, a node transaction).
+  { ...pub, name: "self-check: a condition written in Concrete's store must be caught", expect: "different",
+    old: async (p) => { await O.concretePanel(p); await O.open(p); await O.grade(p); },
+    new: async (p) => { await p.say("Concrete", { in: '[aria-label="Which online shop"]' }); await p.say("Hoodie"); await N.grade(p); } },
 ];
