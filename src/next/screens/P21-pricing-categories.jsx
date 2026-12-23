@@ -8,7 +8,7 @@ import React, { useMemo, useState } from "react";
 import { isAssignable, labelForKey } from "../../utils/productTaxonomy.js";
 import { CATEGORY_TREE, UNCATEGORIZED } from "../../utils/productCategory";
 import { Alert, Button, Cover, Group, Page, Row, Search, Segmented, Sheet, SkeletonRows, SplitBar, State } from "../kit";
-import { ChoiceList, PickerRow } from "../parts";
+import { ChoiceList, CurrentAppRow, PickerRow } from "../parts";
 import { useCategoriesEngines } from "../hosts/P21-pricing.jsx";
 import { ProductPic, useGrow } from "./shared";
 import { NOT_TESTED, Note, Picked, ProductRow, Tick, gate, mayWrite, plural } from "./P21-pricing-shared.jsx";
@@ -48,6 +48,7 @@ export function Categories() {
   );
   return (
     <Page title="Categories" under={under} footer={half === "assign" ? assignFoot : sortFoot}>
+      <CurrentAppRow screen="products.categories" may={["categories.assign", "categories.sort"].map(mayWrite)} />
       {half === "assign" ? <AssignBody A={A} registry={registry} catOptions={catOptions} /> : <SortBody R={R} />}
     </Page>
   );
