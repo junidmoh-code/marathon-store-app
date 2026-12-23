@@ -12,7 +12,7 @@ import { labelFor } from "../../components/stock/locations";
 import { formatDuration, refillAgeTone } from "../../utils/duration";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
-import { Button, Group, Icon, Menu, NavRow, Page, Row, Segmented, Sheet, SkeletonRows, State, Stepper, Warn } from "../kit";
+import { Button, Group, NavRow, Page, Row, Segmented, Sheet, SkeletonRows, State, Stepper, Warn } from "../kit";
 // A104, Shelf checks, is P10's: its row sits first on Restock, as the strip sits above Source today. It draws nothing
 // for an account that may not see shelf checks. P10-moves.jsx comes with P10 in the combined build.
 import { ShelfChecksRow } from "./P10-moves.jsx";
@@ -27,8 +27,12 @@ import { ProductPic, useGrow } from "./shared";
 const HISTORY = "refillhistory";
 
 // THE ONE WRITE SWITCH (src/next/writes.js). A button that writes stays off, with "Not tested yet" beside it, until
-// its same-writes job AND its review have passed; then its key goes into PASSED with the test named. One key per job.
-// Release now stays out of PASSED: no same-writes job can answer its window.prompt.
+// its same-writes job AND its review have passed; then its key goes into PASSED with the test named. One key per job
+// shape, so a pass on one shape cannot switch on another: fulfil-request, fulfil-partial, fulfil-sale,
+// out-of-stock-request, out-of-stock-sale, available, complete-no-transfer, undo, undo-completed, release-now.
+// Kept out of PASSED for good: release-now (no job can answer its window.prompt); available, complete-no-transfer,
+// fulfil-sale, out-of-stock-sale (no sale line exists today: SALE_RAISED_REQUESTS is false, so every sale row is
+// "covered"); undo (only a sale line that left has it) and undo-completed (Completed Today holds sale rows only).
 const PASSED = {};
 export const mayWrite = writeSwitch(PASSED);
 /** The handler itself refuses too, whatever the button shows. */
@@ -41,18 +45,25 @@ function badgeOf(S, key) {
   return /*<< App.jsx */key === "hub1refill" ? (hubBadges.hub1 || 0) : key === "clothing" ? (hubBadges.hub2 || 0) : sectionTabLoc[key] ? (hubBadges[sectionTabLoc[key]] || 0) : 0/*>>*/;
 }
 
-/** The list chooser above the title: today's Source tabs. */
-function ListMenu({ S }) {
+/** Today's Source tab bar, one tap per list as today: a Segmented for 2 to 4 tabs, a wrapping chip row for more
+ *  (until the shared chip row lands). Same tabs and same remembered tab (usePersistedTab("source")). Refill History is
+ *  its own screen now: choosing it remembers the tab, as today, and opens that screen. Short labels: "Hub 1", not
+ *  "Hub 1 Refill", so four fit on a phone. */
+function ListBar({ S }) {
   const nav = useNav();
-  const cur = S.sourceTabs.find((t) => t.key === S.tab);
-  const items = S.sourceTabs.map((t) => {
-    const n = t.kind === "history" ? 0 : badgeOf(S, t.key);
-    return { key: t.key, text: `${t.label}${n ? ` · ${n}` : ""}`, gap: t.kind === "history", icon: t.key === S.tab ? "check" : undefined, onClick: () => { S.setTab(t.key); if (t.key === HISTORY && SCREENS["stock.restock.history"]) nav.push("stock.restock.history"); } };
-  });
+  const tabs = S.sourceTabs;
+  if (tabs.length < 2) return null;
+  const short = (t) => (t.key === HISTORY ? "History" : t.label.replace(/ Refill$/, ""));
+  const pick = (key) => { S.setTab(key); if (key === HISTORY && SCREENS["stock.restock.history"]) nav.push("stock.restock.history"); };
+  const count = (t) => (t.key === HISTORY ? undefined : badgeOf(S, t.key) || undefined);
+  if (tabs.length <= 4) return <Segmented label="List" value={S.tab} options={tabs.map((t) => [t.key, short(t), count(t)])} onChange={pick} />;
   return (
-    <Menu items={items} label="Choose a list" className="nx-context">
-      {cur?.label || "Choose a List"}<Icon name="down" size={15} />
-    </Menu>
+    <div role="group" aria-label="List" style={{ display: "flex", flexWrap: "wrap", gap: 8 }} data-chips="">
+      {tabs.map((t) => (
+        <button key={t.key} type="button" aria-pressed={t.key === S.tab} onClick={() => pick(t.key)} data-tab-key={t.key}
+          className={`nx-cap nx-live ${t.key === S.tab ? "nx-cap--tint" : "nx-cap--grey"}`}>{short(t)}{count(t) ? <small className="nx-num" style={{ marginLeft: 5 }}>{count(t)}</small> : null}</button>
+      ))}
+    </div>
   );
 }
 
@@ -63,13 +74,16 @@ function Age({ fromMs, now }) {
 }
 
 /** The supply sheet (today: the panel under a line). Reads the supply counts when it opens, as today. */
-function SupplySheet({ supply, onClose }) {
+/** The key of a send: a request sent whole, a request sent in part, or a sale line. */
+const fulfilKey = (isReq, q, cap) => (!isReq ? "fulfil-sale" : q < cap ? "fulfil-partial" : "fulfil-request");
+
+function SupplySheet({ supply, isReq, onClose }) {
   const P = useSupplyPanel(supply);
   const label = (l) => l.label || labelFor(l.id, P.locationsReg);
   return (
     <Sheet open onClose={onClose} sticky={P.busy} title="Supply From" detent="content"
       footer={<>
-        <Button busy={P.busy} disabled={!P.pick || !mayWrite("fulfil")} onClick={guard("fulfil", P.confirm)} data-act="transfer">Transfer &amp; Fulfil</Button>{!mayWrite("fulfil") && <NotYet />}
+        <Button busy={P.busy} disabled={!P.pick || !mayWrite(fulfilKey(isReq, P.q, P.cap))} onClick={guard(fulfilKey(isReq, P.q, P.cap), P.confirm)} data-act="transfer">Transfer &amp; Fulfil</Button>{!mayWrite(fulfilKey(isReq, P.q, P.cap)) && <NotYet />}
         {P.onWithoutTransfer && <Button kind="plain" disabled={P.busy || !mayWrite("complete-no-transfer")} onClick={guard("complete-no-transfer", P.onWithoutTransfer)} data-act="without-transfer">Complete Without Stock Transfer</Button>}
         {P.onWithoutTransfer && !mayWrite("complete-no-transfer") && <NotYet />}
       </>}>
@@ -112,8 +126,8 @@ function Line({ Q, row, gone }) {
         </span>
       </span>
       <button type="button" className="nx-cap nx-cap--tint nx-live" disabled={L.busy || (!L.canAct && !mayWrite("available"))} onClick={L.canAct ? L.onToggleFulfil : guard("available", L.onToggleFulfil)} data-act="fulfil">{L.canAct ? "Fulfil" : "Available"}</button>
-      <button type="button" className="nx-cap nx-cap--grey nx-live" disabled={L.busy || !mayWrite("out-of-stock")} onClick={guard("out-of-stock", L.onOutOfStock)} data-act="out">Out of Stock</button>
-      <span className={`nx-t-fn ${isProblemMsg(msg) ? "nx-red" : msg === SENDING_MSG ? "nx-l2" : "nx-green"}`} data-line-msg style={{ flexBasis: "100%", minHeight: 18 }}>{msg || (["out-of-stock", "fulfil", ...(L.canAct ? [] : ["available"])].every(mayWrite) ? null : "Not tested yet")}</span>
+      <button type="button" className="nx-cap nx-cap--grey nx-live" disabled={L.busy || !mayWrite(L.isReq ? "out-of-stock-request" : "out-of-stock-sale")} onClick={guard(L.isReq ? "out-of-stock-request" : "out-of-stock-sale", L.onOutOfStock)} data-act="out">Out of Stock</button>
+      <span className={`nx-t-fn ${isProblemMsg(msg) ? "nx-red" : msg === SENDING_MSG ? "nx-l2" : "nx-green"}`} data-line-msg style={{ flexBasis: "100%", minHeight: 18 }}>{msg || ([L.isReq ? "out-of-stock-request" : "out-of-stock-sale", L.isReq ? "fulfil-request" : "fulfil-sale", ...(L.canAct ? [] : ["available"])].every(mayWrite) ? null : "Not tested yet")}</span>
     </div>
   );
 }
@@ -186,7 +200,7 @@ function QueueBody({ S, Q }) {
         </Group>
       )}
 
-      {openLine && openLine.fulfilOpen && <SupplySheet key={Q.openRow} supply={openLine.supply} onClose={openLine.supply.onCancel} />}
+      {openLine && openLine.fulfilOpen && <SupplySheet key={Q.openRow} supply={openLine.supply} isReq={openLine.isReq} onClose={openLine.supply.onCancel} />}
     </>
   );
 }
@@ -197,13 +211,15 @@ export function Restock() {
   const Q = Q0 && Q0.tab === S.tab ? Q0 : null;   // the list of the tab just left is never drawn under the new one
   const history = S.tab === HISTORY;
   const h = Q?.mode ? Q.dest : null;
-  const under = h ? (
+  const lines = h ? (
     <Segmented label="Line" value={Q.mode}
       options={[["sneakers", "Sneakers", S.hubLineCounts[h]?.sneakers || undefined], ["clothing", "Clothing", S.hubLineCounts[h]?.clothing || undefined]]}
       onChange={(val) => chooseLine(S, h, val)} />
   ) : null;
+  const bar = <ListBar S={S} />, many = S.sourceTabs.length > 4;
+  const under = S.sourceTabs.length >= 2 || lines ? <>{bar}{lines}</> : null;
   return (
-    <Page title="Restock" context={<ListMenu S={S} />} under={under} stick={under ? 56 : 0}>
+    <Page title="Restock" under={under} stick={many ? 0 : (S.sourceTabs.length >= 2 ? 56 : 0) + (lines ? 56 : 0)}>
       <ShelfChecksRow />
       {history ? (
         // Refill History was the tab open last. It is its own screen here.

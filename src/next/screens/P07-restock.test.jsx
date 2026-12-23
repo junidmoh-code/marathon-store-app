@@ -68,17 +68,26 @@ describe("Restock screen", () => {
     expect(draw().root.findAll((n) => n.props["data-loading"] !== undefined).length).toBe(1);
   });
 
-  it("lists the Source tabs with today's badges, and chooses one", () => {
+  it("switches list in ONE tap, as today's tab bar: a Segmented with today's badges", () => {
     const r = draw();
-    expect(text(r)).toContain("Hub 1 Refill · 3");
-    act(() => { r.root.find((n) => n.props["data-item"] === "hub1refill").props.onClick(); });
+    const seg = r.root.find((n) => n.props["data-seg"] === "List");
+    expect(JSON.stringify(seg.findAll((n) => n.type === "button").map((b) => b.children))).toContain("Hub 1");
+    act(() => { seg.find((n) => n.props["data-seg-item"] === "hub1refill").props.onClick(); });
     expect(h.S.setTab).toHaveBeenCalledWith("hub1refill");
+  });
+
+  it("uses a wrapping row of one-tap chips for more than four lists", () => {
+    h.S.sourceTabs = [...h.S.sourceTabs, { key: "loc:hub3", label: "Hub 3" }, { key: "loc:marathon-pine", label: "Pine" }];
+    const r = draw();
+    expect(r.root.findAll((n) => n.props["data-seg"] === "List").length).toBe(0);
+    act(() => { r.root.find((n) => n.props["data-tab-key"] === "loc:hub3").props.onClick(); });
+    expect(h.S.setTab).toHaveBeenCalledWith("loc:hub3");
   });
 
   it("shows the open list, its card, and the line choice with counts", () => {
     const r = draw();
     expect(text(r)).toContain("Made-up Shoe");
-    act(() => { r.root.find((n) => n.props["data-seg-item"] === "clothing").props.onClick(); });
+    act(() => { r.root.find((n) => n.props["data-seg"] === "Line").find((n) => n.props["data-seg-item"] === "clothing").props.onClick(); });
     expect(h.chosen).toEqual([["hub2", "clothing"]]);
   });
 
@@ -90,7 +99,7 @@ describe("Restock screen", () => {
   it("the real switch is off for every Restock job on live data", async () => {
     const { writeSwitch } = await vi.importActual("../writes");
     const mayWrite = writeSwitch({});
-    for (const job of ["fulfil", "complete-no-transfer", "out-of-stock", "available", "undo", "undo-completed", "release-now"]) expect(mayWrite(job), job).toBe(false);
+    for (const job of ["fulfil-request", "fulfil-partial", "fulfil-sale", "out-of-stock-request", "out-of-stock-sale", "available", "complete-no-transfer", "undo", "undo-completed", "release-now"]) expect(mayWrite(job), job).toBe(false);
   });
 
   it("writing buttons are off, with Not tested yet, while their job has not passed", () => {
