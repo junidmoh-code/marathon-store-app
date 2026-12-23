@@ -116,6 +116,89 @@ const retryTwice = (no, send, taps) => async (p) => {
   if (n !== 1) throw new Error(`two taps on Retry sent ${n} times, not once`);
 };
 
+/* ── a second tap must not go through a closing window ──
+   In today's app the question is in the card itself, no window lies over another order. So today's app does the action
+   with ONE tap, and the new app has to write the same after TWO. The two are real taps (touch on a phone, the mouse on
+   a desktop) at one fixed point, 120 or 250 ms apart. Before them the list is put where another order's button lies
+   exactly under that point, and the job stops if it does not, so it can never pass because nothing was there. */
+const TWICE = "031";   // orders stand above it in the queue; those do not move when it leaves
+/** Order `no` gets the shoe and the size of order 001, so every size used below exists. */
+const like001 = async (p, no) => { await p.evaluate((no) => { const q = window.__qa, a = q.get("orders/001"), o = q.get(`orders/${no}`); q.set(`orders/${no}`, { ...o, productId: a.productId, productName: a.productName, productPhotoUrl: a.productPhotoUrl, size: a.size }); }, no); await p.settle(); };
+const like001NoSize = async (p, no) => { await like001(p, no); await noSize(p, no); };
+/** Puts a button of another order (the first of `acts` that can be) under a point of the button `sel`+`text` in the open window. */
+async function under(p, sel, text, no, acts) {
+  const at = await p.evaluate((sel, text, no, acts) => {
+    const seen = (e) => e.getClientRects().length > 0, target = [...document.querySelectorAll(sel)].find((e) => seen(e) && !e.closest("[inert]") && e.textContent.trim().startsWith(text)); if (!target) return `"${text}" is not there`;
+    const holds = [...document.querySelectorAll(".nx-hold")], shut = [...document.querySelectorAll(".nx-stage, .nx-tabbar, .nx-side")].filter((e) => e.hasAttribute("inert"));
+    // What a tap at this point meets once the window is gone. Everything is put back before the page draws.
+    const behind = (x, y) => { holds.forEach((e) => { e.style.visibility = "hidden"; }); shut.forEach((e) => e.removeAttribute("inert")); const e = document.elementFromPoint(x, y); holds.forEach((h) => { h.style.visibility = ""; }); shut.forEach((s) => s.setAttribute("inert", "")); return e; };
+    const cards = [...document.querySelectorAll("[data-order-card]")].filter(seen), mine = cards.findIndex((c) => c.dataset.orderCard.startsWith(no)); if (mine < 1) return `order ${no} is not in the list, or is the first`;
+    let box = cards[mine].parentElement; while (box && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement; box = box || document.scrollingElement;
+    const t = target.getBoundingClientRect();
+    for (const act of acts) for (const c of cards.slice(0, mine).reverse()) {
+      const b = act === "row" ? c.querySelector(".nx-item__tap") : c.querySelector(`[data-act=${act}]`); if (!b || b.disabled || (act !== "row" && b.textContent.includes("…"))) continue;
+      for (const fy of [.5, .3, .7]) for (const fx of [.5, .4, .6, .3, .7, .2, .8, .1, .9]) {
+        const x = t.left + t.width * fx, y = t.top + t.height * fy; let r = b.getBoundingClientRect(); if (x < r.left + 3 || x > r.right - 3) continue;
+        box.scrollBy({ top: r.top + r.height / 2 - y, behavior: "instant" }); const e = behind(x, y); if (e && (e === b || b.contains(e)) && target.contains(document.elementFromPoint(x, y))) return { x, y, act, over: c.dataset.orderCard };
+      }
+    }
+    return `no button of another order (${acts.join(", ")}) can lie under "${text}"`;
+  }, sel, text, no, acts);
+  if (typeof at === "string") throw new Error(`the double tap: ${at}`);
+  await p.wait(300); return at;
+}
+const size = (p) => p.viewport().width >= 1000 ? "desktop" : "phone";
+async function twice(p, at, gap, most = 400) {
+  const tap = () => (size(p) === "desktop" ? p.mouse.click(at.x, at.y) : p.touchscreen.tap(at.x, at.y));
+  const t = Date.now(); await tap(); const left = gap - (Date.now() - t); if (left > 0) await p.wait(left);
+  const real = Date.now() - t; await tap(); await p.settle();
+  if (real > most) throw new Error(`the two taps were ${real} ms apart, not ${gap}: the Mac was too busy, run this job again`);
+}
+const opened = (p) => p.evaluate(() => [document.querySelectorAll(".nx-screen").length, ...[...document.querySelectorAll(".nx-hold[data-open]:not([role=status])")].map((e) => e.getAttribute("role"))].join());
+/** Stops when anything but order `no` was written, or another screen or window opened. */
+async function onlyThis(p, from, no, at, before) {
+  await p.wait(600); await p.settle();
+  const others = await p.evaluate((from, no) => window.__log.slice(from).filter((e) => e.k === "write" && /^\/?orders\//.test(e.path) && !e.path.includes(`orders/${no}`)).map((e) => `${e.path} ${e.value?.status || ""}`), from, no);
+  if (others.length) throw new Error(`the second tap went through to order ${at.over.slice(0, 3)} (${at.act}): ${others.join(", ")}`);
+  const now = await opened(p); if (now !== before) throw new Error(`the second tap opened something on order ${at.over.slice(0, 3)} (${at.act}): ${before} became ${now}`);
+}
+const phoneHub = hub, deskHub = { ...hub, size: "desktop" };
+const outTwice = (gap, acts) => async (p) => { const no = TWICE; await like001NoSize(p, no); const before = await opened(p), from = await mark(p); await p.tap(`${card(no)} [data-act=out]`); const at = await under(p, "#nx-alerts button", "Out of Stock", no, acts); await twice(p, at, gap); await wrote(p, from, "out of stock", OUT(no)); await onlyThis(p, from, no, at, before); };
+const confirmTwice = (gap) => async (p) => { const no = TWICE; await like001NoSize(p, no); const before = await opened(p), from = await mark(p); await p.tap(`${card(no)} [data-act=sent]`); await p.tap('.nx-sz[data-size="8"]'); const at = await under(p, "[data-testid=confirm-send]", "Confirm Send", no, ["sent", "out", "sub", "row"]); await twice(p, at, gap); await wrote(p, from, "the send", [...READY(no), '"sentSize":"8"']); await onlyThis(p, from, no, at, before); };
+const cancelTwice = (gap) => async (p) => { const no = TWICE; await like001NoSize(p, no); const before = await opened(p), from = await mark(p); await p.tap(`${card(no)} [data-act=out]`); const at = await under(p, "#nx-alerts button", "Cancel", no, ["sent", "out", "sub", "row"]); await twice(p, at, gap); await onlyThis(p, from, "none", at, before); };
+const otherSizeTwice = (gap, acts) => async (p) => { const no = TWICE; await like001(p, no); const before = await opened(p), from = await mark(p); await p.tap(`${card(no)} [data-act=sub]`); const at = await under(p, '.nx-sz[data-size="6"]', "", no, acts); await twice(p, at, gap); await wrote(p, from, "the send", [...READY(no), '"sentSize":"6"']); await onlyThis(p, from, no, at, before); };
+/** The question opens in the middle of the screen, so its red button can come up under the finger that is still tapping. */
+const askTwice = (gap) => async (p) => {
+  const no = TWICE; await like001NoSize(p, no); const out = `${card(no)} [data-act=out]`; await p.tap(out);
+  const red = await p.evaluate(() => { const r = [...document.querySelectorAll("#nx-alerts button")].find((b) => b.textContent.trim() === "Out of Stock").getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
+  await p.say("Cancel", { in: "#nx-alerts" }); await p.wait(500);
+  const at = await p.evaluate((out, [l, t, r, b]) => {
+    const e = document.querySelector(out); let box = e.parentElement; while (box && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement; box = box || document.scrollingElement;
+    let q = e.getBoundingClientRect(); box.scrollBy({ top: q.top + q.height / 2 - (t + b) / 2, behavior: "instant" }); q = e.getBoundingClientRect(); const x = (Math.max(l, q.left) + Math.min(r, q.right)) / 2, y = (t + b) / 2;
+    return x > l && x < r && x > q.left && x < q.right && e.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+  }, out, red);
+  if (!at) throw new Error("the double tap: Out… cannot lie where the question's red button comes");
+  await p.wait(500); const from = await mark(p); await twice(p, at, gap); await p.wait(600);
+  const wrotes = await p.evaluate((from) => window.__log.slice(from).filter((e) => ["write", "tx", "call"].includes(e.k)).map((e) => `${e.path || e.name} ${e.value?.status || ""}`), from);
+  if (wrotes.length) throw new Error(`the second tap answered the question: ${wrotes.join(", ")}`);
+  const open = await opened(p); if (!open.endsWith(",alertdialog")) throw new Error(`the question is not open: ${open}`);
+};
+const askOld = (then) => async (p) => { await like001NoSize(p, TWICE); await p.say("Out of Stock…", { in: card(TWICE) }); await p.sees("as Out of Stock?"); if (then) await p.say(then, { in: card(TWICE) }); };
+const subOld = async (p) => { await like001(p, TWICE); const from = await mark(p); await p.say("Substitute Size", { in: card(TWICE) }); await p.say("Size 6", { in: card(TWICE) }); await wrote(p, from, "the send", [...READY(TWICE), '"sentSize":"6"']); };
+
+/** A layby that is sent leaves the list and the order below it moves up under the finger. That takes the database's
+    answer, so the second tap comes later here. The job stops if no order with its own Sent stands right below. */
+const laybyTwice = (gap) => async (p) => {
+  const at = await p.evaluate(() => {
+    const b = [...document.querySelectorAll("[data-act=layby-sent]")].find((e) => e.getClientRects().length); if (!b) return "no layby to send"; b.scrollIntoView({ block: "center", behavior: "instant" });
+    const row = b.closest("[data-layby]"), next = row.nextElementSibling, s = next?.querySelector?.("[data-act=sent]"); if (!s || !next.dataset.orderCard || s.textContent.includes("…")) return "no order with its own Sent right below the layby";
+    const r = b.getBoundingClientRect(), q = s.getBoundingClientRect(), up = next.getBoundingClientRect().top - row.getBoundingClientRect().top, top = Math.max(r.top, q.top - up), bottom = Math.min(r.bottom, q.bottom - up), x = (Math.max(r.left, q.left) + Math.min(r.right, q.right)) / 2;
+    return bottom - top < 6 ? "the order's Sent does not come where the layby's Sent was" : { x, y: (top + bottom) / 2, act: "sent", over: next.dataset.orderCard };
+  });
+  if (typeof at === "string") throw new Error(`the double tap: ${at}`);
+  await p.wait(500); const before = await opened(p), from = await mark(p); await twice(p, at, gap, 440); await onlyThis(p, from, "none", at, before);
+};
+
 /* ── the pair is not on the wall after all ── */
 /** Order `no` becomes an order for THE pair on the wall, with the records such an order leaves (the job "Order Display
     Pair" shows them): the wall's place is empty, and the day counts one display sold. */
@@ -208,6 +291,21 @@ export const jobs = [
   { ...hub, name: "sendNoSize: a shoe without a size, sent from the order's own screen (today: from its card)", old: sizedOld("001", "8", noSize), new: sizedNew("001", "8", "order", noSize) },
   { ...hub, name: "sendNoSize: a shoe without a size, out of stock from the order's own screen (today: from its card)", old: outOld("001", noSize), new: outNew("001", "order", noSize) },
   { ...hub, name: "sendNoSize self-check: another size is sent", expect: "different", old: sizedOld("001", "8", noSize), new: sizedNew("001", "9", "row", noSize) },
+
+  // A quick second tap, for the actions above and for "Send Another Size" (one tap in today's app, two in the new one).
+  ...[120, 250].flatMap((ms) => [
+    { ...phoneHub, name: `second tap, ${ms} ms: Out of Stock on a shoe without a size, another order's ${ms === 120 ? "Sent" : "Out"} under it`,
+      old: outOld(TWICE, like001NoSize), new: outTwice(ms, ms === 120 ? ["sent"] : ["out"]) },
+    { ...deskHub, name: `second tap, ${ms} ms: Confirm Send on a shoe without a size, on a desktop, another order under it`,
+      old: sizedOld(TWICE, "8", like001NoSize), new: confirmTwice(ms) },
+    { ...phoneHub, name: `second tap, ${ms} ms: Cancel in the Out of Stock question, another order under it`, quiet: true,
+      old: askOld("Cancel"), new: cancelTwice(ms) },
+    { ...phoneHub, name: `second tap, ${ms} ms: Send Another Size, another order's ${ms === 120 ? "Sent" : "Out"} under it`,
+      old: subOld, new: otherSizeTwice(ms, ms === 120 ? ["sent", "out"] : ["out", "sent"]) },
+    { ...phoneHub, name: `second tap, ${ms} ms: Out… in the middle of the screen only asks`, quiet: true,
+      old: askOld(), new: askTwice(ms) },
+  ]),
+  { ...phoneHub, name: "second tap, 380 ms: Sent on a layby, the order below moves up under it", old: (p) => p.say("Sent"), new: laybyTwice(380) },
 
   // 4. retry
   { ...hub, name: "retry: a send that did not save, then Retry",
