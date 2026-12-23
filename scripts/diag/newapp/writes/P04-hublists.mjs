@@ -25,9 +25,10 @@ export const jobs = [
   { ...cr, name: "clothing refill: send as filled in",
     old: async (p) => { await openOld(p); await p.say("Send", { in: CARD }); },
     new: async (p) => { await openNew(p); await p.tap("[data-act=cr-send]"); } },
-  { ...cr, name: "clothing refill: one less of the first size, then send",
-    old: async (p) => { await openOld(p); await p.say("−", { in: CARD }); await p.say("Send", { in: CARD }); },
-    new: async (p) => { await openNew(p); await p.tap('[aria-label^="Less size"]'); await p.tap("[data-act=cr-send]"); } },
+  // The first size starts at 1 in the made-up data, so one less alone switches Send off in both apps: less, then more.
+  { ...cr, name: "clothing refill: one less and one more of the first size, then send",
+    old: async (p) => { await openOld(p); await p.say("−", { in: CARD }); await p.say("+", { in: CARD }); await p.say("Send", { in: CARD }); },
+    new: async (p) => { await openNew(p); await p.tap('[aria-label^="Less size"]'); await p.tap('[aria-label^="More size"]'); await p.tap("[data-act=cr-send]"); } },
   { ...cr, name: "clothing refill: reject the first size, send the rest",
     old: async (p) => { await openOld(p); await p.say("✕", { in: CARD }); await p.say("Send", { in: CARD }); },
     new: async (p) => { await openNew(p); await p.tap("[data-act=cr-reject]"); await p.tap("[data-act=cr-send]"); } },
