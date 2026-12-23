@@ -7,7 +7,7 @@ import { activeLocations, labelFor } from "../../components/stock/locations";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
 import { Field, PickerRow } from "../parts";
-import { Button, Group, Page, Row, Search, SkeletonRows, State, ToastView } from "../kit";
+import { Button, Group, Page, Search, SkeletonRows, State, ToastView } from "../kit";
 import { useScreen } from "../nav";
 import { useCountSession } from "../hosts/P12-count.jsx";
 import { NOT_TESTED, mayWrite } from "../packages/P12-count.js";
@@ -25,8 +25,11 @@ export function CountSessionScreen() {
       <Page title="Stock Take" footer={ready ? <div className="nx-foot"><Button busy={E.busy} disabled={!mayWrite("sessionCommit")} data-act="commit" onClick={() => { if (!mayWrite("sessionCommit")) return; E.commit(); }}>{mayWrite("sessionCommit") ? "Commit Counts" : `Commit Counts: ${NOT_TESTED}`}</Button></div> : null}>
         <Group>
           <PickerRow label="Location" icon="building" value={E.loc || null} onChange={(v) => E.setLoc(v || "")} options={options} placeholder="Choose" />
-          {E.product && <Row title={<span className="nx-clip">{E.product.name}</span>} sub="Product"
-            right={<button type="button" className="nx-cap nx-cap--grey" data-act="change" onClick={() => { E.setProductId(""); E.setCounts({}); E.setQ(""); }}>Change</button>} />}
+          {E.product && <div className="nx-item" style={{ "--nx-ph": "44px", minHeight: 60 }} data-testid="chosen-product">
+            <ProductPic product={E.product} size={44} />
+            <span className="nx-row__t"><span className="nx-clip">{E.product.name}</span><span className="nx-t-fn nx-l2">Product</span></span>
+            <button type="button" className="nx-cap nx-cap--grey nx-live" data-act="change" onClick={() => { E.setProductId(""); E.setCounts({}); E.setQ(""); }}>Change</button>
+          </div>}
         </Group>
         {!E.product && (
           <>

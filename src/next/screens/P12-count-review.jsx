@@ -70,8 +70,8 @@ function Product({ E, g, counted }) {
         {g.photoUrl ? <button type="button" className="nx-live" aria-label={`Photo of ${g.name}`} onClick={() => E.setLightbox(g.photoUrl)}><ProductPic product={g.product} size={56} /></button> : <ProductPic product={g.product} size={56} />}
         <span className="nx-row__t"><span className="nx-clip2">{g.name}</span><span className="nx-t-fn nx-l2"><span className="nx-amber">{labelFor(g.loc, E.registry)}</span> · {counted} counted · {units} units</span></span>
         <span className="nx-live" style={{ display: "flex", gap: 8, flex: "none" }}>
-          <button type="button" className="nx-cap nx-cap--grey" data-act="move" disabled={!!E.busyKey || !mayWrite("countedMove")} onClick={() => { if (!mayWrite("countedMove")) return; E.setMoveGroup(g); E.setMoveLoc(""); }}>Move</button>
-          <button type="button" className="nx-cap nx-cap--grey nx-red" data-act="clear" disabled={!!E.busyKey || !mayWrite("countedClear")} onClick={() => { if (!mayWrite("countedClear")) return; E.setConfirmClear(g); }}>Clear</button>
+          <button type="button" className="nx-cap nx-cap--grey" data-act="move" disabled={!!E.busyKey || !mayWrite("countedMove")} onClick={() => { if (!mayWrite("countedMove")) return; E.setMoveGroup(g); E.setMoveLoc(""); }}>{E.busyKey === `move:${gk}` ? "Moving…" : "Move"}</button>
+          <button type="button" className="nx-cap nx-cap--grey nx-red" data-act="clear" disabled={!!E.busyKey || !mayWrite("countedClear")} onClick={() => { if (!mayWrite("countedClear")) return; E.setConfirmClear(g); }}>{E.busyKey === `prod:${gk}` ? "Clearing…" : "Clear"}</button>
         </span>
         <Icon name="chevron" size={15} className="nx-row__c" style={{ transform: open ? "rotate(90deg)" : "none" }} />
       </div>
