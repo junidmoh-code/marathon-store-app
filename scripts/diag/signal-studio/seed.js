@@ -2,6 +2,7 @@
 import { JUNID_EMAIL } from "../../../src/config/superAdmins.js";
 import { photo } from "./photos.js";
 import { addMore, moreAnswer } from "./more.js";
+import { policyAnswer } from "./policy.js";
 import { TAXONOMY_SEED } from "../../../src/utils/productTaxonomy.js";
 import { ROLE_DEFAULT_PERMS, permFlagsFor } from "../../../src/components/permissionCatalog.js";
 import { SEED_REGISTRY } from "../../../src/utils/networkRegistry.js";
@@ -444,7 +445,7 @@ export const CALLABLES = {
     people: [["qa-p1", "Thandi M.", "person", 2, 1, 2], ["qa-p2", "Hub tablet", "shared", 1, 1, 1]].map(([personId, name, kind, section, devices, maxDevices]) => ({ personId, name, kind, section, devices, maxDevices, status: "active", canManageCodes: false, createdAtMs: NOW - 9 * DAY, createdBy: "Owner" })),
     devices: [["qa-d1", "Thandi M.", "person", 2, "iPhone", "active"], ["qa-d2", "Hub tablet", "shared", 1, "iPad", "active"], ["qa-d3", "Thandi M.", "person", 2, "Android phone", "revoked"]].map(([deviceId, personName, kind, section, deviceType, status], i) => ({ deviceId, personName, kind, section, deviceType, status, enrolledAtMs: NOW - (8 - i) * DAY, lastSeenAtMs: NOW - (i + 1) * HOUR, rejectCount: 0, ...(status === "revoked" ? { revokedAtMs: NOW - DAY } : {}) })) }
     : d?.action === "createCode" ? { ok: true, code: "00000000", person: { personId: "qa-p3", name: d.name, kind: d.kind || "person", section: d.section ?? 2, status: "active", devices: 0, maxDevices: d.kind === "shared" ? 1 : 2, canManageCodes: false, createdAtMs: NOW, createdBy: "Owner" } } : { ok: true }),
-  setCategoryPolicy: (d) => (d?.action === "census" ? census() : { ok: true, preview: { create: 4, close: 1, rows: [] } }),
+  setCategoryPolicy: (d) => policyAnswer(d, census, { PRODUCTS, NOW, DAY }),   // policy.js (P17)
   getBroadcastGroups: { groups: ["VIP customers", "Sneaker drop list", "Staff announcements", "Pine locals and regulars with a very long group name"].map((name, i) => ({ id: `g${i}`, name, participantCount: 180 * (i + 1), isAdmin: true })) },
   houseStyles: () => ({ ok: true, groups: ["clothing", "bags", "caps", "accessories", "footwear"], styles: Object.fromEntries(["marathon", "concrete"].map((h, k) => [h, Object.fromEntries(["clothing", "bags", "caps", "accessories", "footwear"].map((g, i) => [g, { refs: i < 3 ? REFS(k * 5 + i * 3) : [], note: i ? "" : "Soft window light, plain plinth." }]))])) }),
   bfCampaignList: () => ({ section: "main", newArrivals: [], review: POOL().slice(0, 7).map((p, i) => bfRow(p, i, "review")), approved: POOL().slice(7, 10).map((p, i) => bfRow(p, i, "approved")), posted: [], rejected: [], totals: { review: 7, approved: 3, rejected: 0, spentZar: 12.5 }, styles: {}, schedule: null, plan: [], postingPaused: false, meta: { main: 10, big: 5, under: 22 } }),
