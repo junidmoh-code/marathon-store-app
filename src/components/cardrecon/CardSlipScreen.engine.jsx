@@ -86,7 +86,8 @@ export function useCardSlipEngine({ onExit }) {/*@lift useCardSlipEngine*/
   }, [serverTills, answerIsToday]);
   const day = tradingDayMs(nowMs);
   const recheck = () => { if (uid) fetchServerTills(uid, { force: true }); };
-  const stale = serverTills?.live === true && !!serverTills.dayYmd && serverTills.dayYmd !== todayYmd;/*@end useCardSlipEngine*/
+  const stale = serverTills?.live === true && !!serverTills.dayYmd && serverTills.dayYmd !== todayYmd;
+  useEffect(() => { if (stale && uid) fetchServerTills(uid, { force: true }); }, [stale, uid]);/*@end useCardSlipEngine*/
   return {
     permRecord, user, uid, terminals, setTerminals, live, setLive, serverTills, setServerTills, setTick, nowMs, fromRegistry, tills, confirmed, todayYmd,
     answerIsToday, sentByTid, day, recheck, stale,

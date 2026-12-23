@@ -13,7 +13,7 @@ import React from "react";
 import { SB_MAX_PHOTOS, clockOf, dayLabel, useTillSlipEngine } from "../../components/cardrecon/CardSlipScreen.engine.jsx";
 import { useCardSlip } from "../hosts/P03-cardslip.jsx";
 import { Button, Group, Icon, Page, Row, SkeletonRows, State, Warn } from "../kit";
-import { Field } from "../parts";
+import { CurrentAppRow, Field } from "../parts";
 import { writeSwitch } from "../writes";
 
 // A phone browser opens a file input only when its label can see it: the input
@@ -31,13 +31,12 @@ function PickRow({ icon, title, act, inputProps, disabled }) {
   );
 }
 
-// ── Buttons that write: src/next/writes.js, the one switch for the whole new app ──
-// One key per write job. A job goes in PASSED only with its same-writes test AND its review passed, both named beside it.
-// The button is off while mayWrite(job) is false, and the handler asks again (only), so Enter, a scan or a double tap cannot get round it.
-// Here there is one: "slip", Submit (cardBatchCapture "slip").
+// SWITCHED OFF UNTIL TESTED (Junid, 23 Dec 22:55): the preview runs on the shop's live data, so Submit (the one
+// button that writes: cardBatchCapture "slip") stays off, with "Not tested yet" beside it, until its same-writes
+// test AND its review have passed (the one switch, ../writes.js). Only Submit writes: Send It Again and the
+// SimplyBLU backup only open the form again. "submit": true goes in PASSED once its test and review have passed.
 const PASSED = {};
 const mayWrite = writeSwitch(PASSED);
-const only = (job, fn) => (...a) => (mayWrite(job) ? fn(...a) : undefined);
 
 const PAD = { padding: "0 16px" };   // the same side margin as a Group
 /** The till's name, over its groups. */
@@ -111,8 +110,8 @@ function TillSlip({ till, live, sent, onSent }) {
         </Group>
       )}
       <div style={{ ...PAD, display: "grid", gap: 8, marginBottom: 24 }}>
-        <Button busy={phase === "sending"} disabled={!canSend || !mayWrite("slip")} onClick={only("slip", () => T.submit())} data-act="submit">Submit</Button>
-        {!mayWrite("slip") && <div className="nx-t-fn nx-yellow" data-testid="not-tested" style={{ textAlign: "center" }}>Not tested yet: sending is switched off on this preview.</div>}
+        <Button busy={phase === "sending"} disabled={!canSend || !mayWrite("submit")} onClick={() => (mayWrite("submit") ? T.submit() : undefined)} data-act="submit">Submit</Button>
+        {!mayWrite("submit") && <div className="nx-t-fn nx-yellow" data-testid="not-tested" style={{ textAlign: "center" }}>Not tested yet: sending is switched off on this preview.</div>}
         {phase === "sending" && <span className="nx-sr" role="status">Sending…</span>}
         <div className="nx-t-fn nx-l2" role="status" style={{ minHeight: 18, textAlign: "center" }}>{waiting}</div>
         {error && (
@@ -132,7 +131,7 @@ export function CardSlip() {
     <Page title="Card Slip" context={<div className="nx-t-sub nx-l2" style={{ minHeight: 20 }}>{E ? dayLabel(E.day) : ""}</div>}>
       {tills === null ? <SkeletonRows n={3} photo={29} />
         : tills.length === 0 ? <State icon="card" title="Not Set Up Yet" text="Your till's card machine isn't set up here yet. Tell Junid." />
-        : tills.map((t) => <TillSlip key={t.tid} till={t} live={E.confirmed} sent={E.sentByTid[t.tid]} onSent={E.recheck} />)}
+        : <><CurrentAppRow screen="shop.cardslip" may={[mayWrite("submit")]} />{tills.map((t) => <TillSlip key={t.tid} till={t} live={E.confirmed} sent={E.sentByTid[t.tid]} onSent={E.recheck} />)}</>}
     </Page>
   );
 }
