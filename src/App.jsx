@@ -12879,7 +12879,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
         <div onClick={onExit}
              className="sg-press"
              style={{ background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:999, padding:"8px 14px", minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", gap:6, cursor:"pointer" }}>
-          <span style={{ fontSize:13, fontWeight:600, color:T.label }}>← Switch View</span>
+          <span style={{ fontSize:13, fontWeight:600, color:T.label, whiteSpace:"nowrap" }}>← Switch View</span>
         </div>
         <div style={{ textAlign:"center", background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:RADIUS_IN, padding:"4px 14px" }}>
           <div style={{ fontSize:11, color:T.label2, letterSpacing:"0.5px" }}>Viewing as:</div>
@@ -12928,7 +12928,7 @@ export function AssistantView({ products, onExit, orders = [] }) {
             const on = effectiveShop === s.id;
             return (
               <button key={s.id} onClick={() => requestShopSwitch(s.id)}
-                style={{ minHeight:40, padding:"6px 14px", borderRadius:12, border:"none", cursor:"pointer", fontSize:12, fontWeight:700,
+                style={{ minHeight:40, padding:"6px clamp(9px, 3.2vw, 14px)", borderRadius:12, border:"none", cursor:"pointer", fontSize:12, fontWeight:700,
                          background: on ? T.accentSoft : "transparent",
                          color: on ? "#fff" : T.label3,
                          boxShadow: on ? `inset 0 0 0 1px ${T.accentLine}` : "none" }}>
@@ -13118,8 +13118,8 @@ export function AssistantView({ products, onExit, orders = [] }) {
       {/* SEARCH BAR — desktop has its own in the workspace top bar. */}
       <div style={{ paddingBottom:14, display: isDesktop ? "none" : undefined }}>
         <div style={{ background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:22, padding:"12px 16px", display:"flex", alignItems:"center", gap:10 }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" stroke={T.label3} fill="none" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products..." style={{ background:"transparent", border:"none", outline:"none", color:"#fff", fontSize:14, flex:1 }}/>
+          <svg width="16" height="16" viewBox="0 0 24 24" stroke={T.label3} fill="none" strokeWidth="2" strokeLinecap="round" style={{ flexShrink:0 }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products..." style={{ background:"transparent", border:"none", outline:"none", color:"#fff", fontSize:14, flex:1, minWidth:0 }}/>
           {isRefillMode ? (
             // Clothing Refill keeps its camera button exactly as it was.
             <button type="button" onClick={() => setLabelFinderOpen(true)} title="Find by the tongue label"
