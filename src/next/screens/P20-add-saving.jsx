@@ -1,67 +1,136 @@
-// ─── STILL SAVING (S145-REDESIGN, P20-add) ────────────────────────────────────
-// Today's "NEW PRODUCTS" list (createProduct/SavingProductsList.jsx): every
-// product the Add Product form has handed to the outbox, until it has landed.
-// Same rows, same words, same buttons; each row's logic is the lifted
-// useSavingRowEngine, the list is the same useSavingProducts() store, and the
-// buttons call the same outbox and the same AdminView handlers.
+// ─── STILL SAVING (P20-add, products.add.saving) ─────────────────────────────
+// Today's "NEW PRODUCTS" list on the Admin products screen (SavingProductsList.jsx)
+// and the photo queue's count (PhotoQueuePill.jsx), as one grouped list.
+// What each product says is the lifted row engine's (SavingProductsList.engine.jsx:
+// useSavingRowEngine, warningText); the list is the outbox on this device
+// (useSavingProducts, no read); the buttons call what AdminView passes today:
+// onFixDraft and onDraftReceived (engine/admin.jsx, run by hosts/P19-catalogue.jsx),
+// and outbox.retryNow / outbox.dismiss.
 //
-// NOT HERE YET, told to the lead:
-// - "Needs a person" (SaveIssuesList, C347): its productSaveIssues read sits in
-//   an effect the lifter cannot move, so it cannot be redrawn without a lift
-//   of its own.
-// - Find Box / Upload Box on a just-added shoe: FindBox.jsx is P19's lift.
-// - Print labels after receiving (BarcodePrint) is P18's; the moment the old
-//   screen opens it is shown below with a way on.
-import React, { useEffect } from "react";
+// "Needs a person" (SaveIssuesList.jsx, C347): the productSaveIssues read is P19's shared
+// one (hosts/P19-catalogue.jsx: useSaveIssues), drawn here by S145F's NeedsPerson. The old
+// one's "Open" button is not drawn, because AdminView gives it no onOpen today.
+import React, { useEffect, useRef } from "react";
+import { httpsCallable } from "firebase/functions";
+import { functions } from "../../firebase";
 import { useSavingProducts, outbox } from "../../createProduct/outboxBrowser";
-import { CREATED, DONE, QUEUED } from "../../createProduct/outboxCore";
+import { QUEUED, CREATED, DONE, photosPending } from "../../createProduct/outboxCore";
 import { useSavingRowEngine } from "../../createProduct/SavingProductsList.engine.jsx";
-import { useRoot } from "../engine";
-import { useAdmin as useAddEngine } from "../hosts/P19-catalogue.jsx";   // the one AdminView engine, P19's host
-import { Group, NavRow, Page, Row, State, cx } from "../kit";
+import { photoQueueLabel } from "../../createProduct/PhotoQueuePill.jsx";
+import { FindBoxPanel, UploadBoxPanel, hasBoxTools, boxKindOf } from "./P19-catalogue-box.jsx";
+import { Group, Page, Row, State } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { Note, NotTested, PrintStep, WRITES_TESTED, useDistributeWhenAsked } from "./P20-add-parts.jsx";
+import { SCREENS } from "../registry";
+import { useAdmin, useSaveIssues } from "../hosts/P19-catalogue.jsx";
+import { NeedsPerson } from "./P20-add-issues.jsx";
+import { writeSwitch } from "../writes";
 
-export function SavingScreen() {
-  const H = useAddEngine(), app = useRoot(), nav = useNav(), scr = useScreen();
-  const drafts = useSavingProducts();
-  useDistributeWhenAsked(H);
-  // "Open in the form" puts the refused product back in the form (fixDraft): go to it.
-  const formOpen = !!H?.showAdd;
-  useEffect(() => { if (formOpen && scr.top) nav.push("products.add"); }, [formOpen]);   // eslint-disable-line react-hooks/exhaustive-deps
+/** Jobs that write, each off until its same-writes test (writes/P20-add-distribute.mjs) AND review have passed:
+ *  "saving.trynow" (sends the product), "print.open" (the follow-up: Share Out or the print step, which reserves
+ *  barcodes as it opens). Find Box and Upload Box carry their own gates (P19-catalogue-box.jsx: box.find, box.upload…).
+ *  The one switch, src/next/writes.js. A job goes in PASSED only with both named in the commit. */
+const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
+const NOT_TESTED = "Not tested yet";
+const tryNow = (key) => { if (!mayWrite("saving.trynow")) return; outbox.retryNow(key); };
+
+/** Saved products whose background steps are overdue: today's NEEDS A PERSON block, drawn by S145F's NeedsPerson.
+ *  The read is P19's shared one (hosts/P19-catalogue.jsx: useSaveIssues, run once with the AdminHost; null before
+ *  the host is up), so the Products list and Still Saving never read it twice. No onOpen: AdminView gives none. */
+export function SaveIssues() {
+  return <NeedsPerson issues={useSaveIssues() || []} />;
+}
+
+// The same callable the old list gives FindBox and UploadBox (SavingProductsList.jsx: boxApi). It is not exported there.
+const boxApi = { boxFind: async (data) => (await httpsCallable(functions, "boxFind", { timeout: 30_000 })(data)).data };
+
+/** The tone of today's status capsule, as a word colour. */
+function tone(d, rejected) {
+  if (rejected) return "nx-red";
+  if (d.status === QUEUED && !d.onDisk) return "nx-yellow";
+  if (d.status === DONE) return "nx-green";
+  return "nx-l2";
+}
+
+function unsavedText(d) {
+  return d.status === QUEUED ? "This phone could not keep a copy. Keep the app open until it says Saved."
+    : d.status === CREATED ? "This phone could not keep a copy. Keep the app open until the photo has gone."
+      : "This phone could not keep a copy. Tap Fix before closing the app, or what was typed is lost.";
+}
+
+function receivedText(res) {
+  return res.recvLoc === "central" ? "Distribute / print labels" : res.printedBarcode ? "Received" : "Print labels";
+}
+
+export function SavingItem({ d, onFix, onReceived }) {
+  const { res, warnings, rejected, waiting, status } = useSavingRowEngine({ d, onFix, onReceived });
+  const form = d.payload && d.payload.form;
+  const box = !!(d.payload && d.payload.productId && form && hasBoxTools({ categoryKey: form.categoryKey, category: form.category, name: d.name }));
+  const kind = box ? boxKindOf({ categoryKey: form.categoryKey, category: form.category, name: d.name }) : null;
+  const done = res && (d.status === CREATED || d.status === DONE);
+  // The follow-up opens Share Out or the print step, and the print step reserves barcodes as it opens: gated.
+  const received = (x) => { if (!mayWrite("print.open")) return; onReceived(x); };
   return (
-    <Page title="Still Saving">
-      <PrintStep H={H} app={app} />
-      {drafts.map((d) => <SavingRow key={d.key} d={d} onFix={H ? H.onFixDraft : () => {}} onReceived={H ? H.onDraftReceived : () => {}} />)}
-      {!drafts.length && <State icon="check" title="Nothing on its way" text="Every product added has reached the server." />}
-      <Group><NavRow to="products.add" icon="plus" /></Group>
-    </Page>
+    <>
+    <Group>
+      <Row data-saving-product={d.status} title={<span className="nx-clip">{d.name}</span>}
+        sub={res ? `SKU ${res.sku}${res.received && res.received.length ? ` · received ${res.received.map((r) => `${r.size}×${r.added}`).join(", ")}` : ""}` : undefined}
+        right={<span className={`nx-t-fn ${tone(d, rejected)}`} data-testid="status">{status[0]}</span>} />
+      {d.unsaved && d.status !== DONE && <Row title={<span className="nx-yellow nx-t-sub">{unsavedText(d)}</span>} />}
+      {waiting && <Row title={<span className="nx-l2 nx-t-sub">No connection to the server yet. It keeps trying by itself. Nothing is lost.</span>} />}
+      {waiting && <Row button data-act="try-now" title="Try Now" sub={mayWrite("saving.trynow") ? undefined : NOT_TESTED} disabled={!mayWrite("saving.trynow")} onClick={() => tryNow(d.key)} />}
+      {rejected && <Row red title={<span className="nx-t-sub">{d.error && d.error.featureMissing ? "The quick save is not available right now. Open it in the form and save again. Everything you entered is kept." : (d.error && d.error.message) || "The server refused this product."}</span>} />}
+      {rejected && <Row button data-act="fix" title="Open in the Form" sub="Everything is kept" onClick={() => onFix(d.key)} />}
+      {d.status === CREATED && d.followError && <Row title={<span className="nx-yellow nx-t-sub">The product is saved. Its photo is still being sent. It keeps trying by itself.</span>} />}
+      {warnings.map((w, i) => <Row key={`w${i}`} red title={<span className="nx-t-sub">{w}</span>} />)}
+      {(d.notes || []).map((n, i) => <Row key={`n${i}`} title={<span className="nx-l2 nx-t-sub">{n}</span>} />)}
+      {done && res.received && res.received.length > 0 && <Row button data-act="received" title={receivedText(res)} sub={mayWrite("print.open") ? undefined : NOT_TESTED} disabled={!mayWrite("print.open")} onClick={() => received(d)} />}
+      {done && d.status === DONE && <Row button data-act="dismiss" title={warnings.length ? "Understood" : "Hide"} onClick={() => outbox.dismiss(d.key)} />}
+    </Group>
+    {done && box && <>
+      <FindBoxPanel r={{ pid: d.payload.productId, name: d.name }} kind={kind} api={boxApi} />
+      <Group><UploadBoxPanel pid={d.payload.productId} kind={kind} api={boxApi} /></Group>
+    </>}
+    </>
   );
 }
 
-function SavingRow({ d, onFix, onReceived }) {
-  const { res, warnings, rejected, waiting, status } = useSavingRowEngine({ d, onFix, onReceived });
-  const done = res && (d.status === CREATED || d.status === DONE);
-  const received = done && res.received && res.received.length > 0;
+export function SavingScreen() {
+  const drafts = useSavingProducts();
+  const A = useAdmin(), nav = useNav(), scr = useScreen();
+  const n = photosPending(drafts), photos = photoQueueLabel(n);
+  const photoWaiting = drafts.some((d) => d.error && d.error.retrying);
+
+  // The add flow's follow-ups, opened from here as today they open over the list:
+  // stock at Central (not a sneaker or clothing item) goes on to Share Out.
+  const distrib = A?.distribProduct || null, pushed = useRef(null);
+  useEffect(() => {
+    if (!distrib || !scr.top || !SCREENS["products.distribute"] || pushed.current === distrib) return;
+    pushed.current = distrib;   // once per product handed over, never again on the way back
+    nav.push("products.distribute", { productId: distrib.id, from: "add", title: "Still Saving" });
+  }, [distrib, scr.top]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A refused product goes back into the form (AdminView's fixDraft, its own question included).
+  const onFix = (key) => {
+    if (!A) return;
+    A.onFixDraft(key);
+    const list = nav.stacks[nav.tab] || [];
+    if (list[list.length - 2]?.key === "products.add") nav.pop();
+    else if (SCREENS["products.add"]) nav.push("products.add");
+  };
+  const onReceived = (d) => { if (A) A.onDraftReceived(d); };
+
   return (
-    <section className="nx-group" data-saving-product={d.status}>
-      <div className="nx-group__b">
-        <Row title={<span className="nx-clip">{d.name}</span>} sub={res ? `SKU ${res.sku}${res.received && res.received.length ? ` · received ${res.received.map((r) => `${r.size}×${r.added}`).join(", ")}` : ""}` : null}
-          value={<span className={cx(rejected ? "nx-red" : d.status === DONE ? "nx-green" : "nx-l2")}>{status[0]}</span>} />
-        {/* Try Now sends the product to the server again: a write, off until tested. */}
-        {waiting && <Row button title="Try Now" value={WRITES_TESTED ? null : <NotTested />} disabled={!WRITES_TESTED} data-act="retry" onClick={() => outbox.retryNow(d.key)} />}
-        {rejected && <Row button red title="Open in the Form — Everything Is Kept" data-act="fix" onClick={() => onFix(d.key)} />}
-        {received && <Row button title={res.recvLoc === "central" ? "Distribute / Print Labels" : res.printedBarcode ? "Received" : "Print Labels"} data-act="received" onClick={() => onReceived(d)} />}
-        {d.status === DONE && <Row button title={warnings.length ? "Understood" : "Hide"} data-act="dismiss" onClick={() => outbox.dismiss(d.key)} />}
-      </div>
-      {d.unsaved && d.status !== DONE && <Note tone="warn">{d.status === QUEUED ? "This phone could not keep a copy. Keep the app open until it says Saved."
-        : d.status === CREATED ? "This phone could not keep a copy. Keep the app open until the photo has gone."
-        : "This phone could not keep a copy. Tap Fix before closing the app, or what was typed is lost."}</Note>}
-      {waiting && <Note>No connection to the server yet. It keeps trying by itself — nothing is lost.</Note>}
-      {rejected && <Note tone="bad">{d.error && d.error.featureMissing ? "The quick save is not available right now. Open it in the form and save again — everything you entered is kept." : (d.error && d.error.message) || "The server refused this product."}</Note>}
-      {d.status === CREATED && d.followError && <Note tone="warn">The product is saved. Its photo is still being sent — it keeps trying by itself.</Note>}
-      {warnings.map((w, i) => <Note key={i} tone="bad">{w}</Note>)}
-      {(d.notes || []).map((n, i) => <Note key={`n${i}`}>{n}</Note>)}
-    </section>
+    <Page title="Still Saving">
+      {photos && <Group footer="Photos follow from this phone, one at a time. They keep trying by themselves.">
+        <Row icon="photos" title={photos} sub={photoWaiting ? "Waiting for signal" : undefined} data-testid="photo-queue" />
+      </Group>}
+      {!drafts.length ? <State icon="check" title="Nothing Saving" text="New products appear here until the server has them." />
+        : <>
+          <div className="nx-group__h nx-t-fn" style={{ paddingInline: "calc(var(--m-side) + 16px)" }}>New Products</div>
+          {drafts.map((d) => <SavingItem key={d.key} d={d} onFix={onFix} onReceived={onReceived} />)}
+        </>}
+      {nav.tab === "products" && <SaveIssues />}
+    </Page>
   );
 }

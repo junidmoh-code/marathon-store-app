@@ -51,7 +51,7 @@ import CandidateCards from "../shared/CandidateCards";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 /*@engine*/
 import {
-  useStyleCodeGateEngine, makeConfirmBypass, makeNewColourway,
+  useStyleCodeGateEngine, makeBypassConfirm, makeNewColourway,
 } from "./StyleCodeGate.engine.jsx";
 /*@engine end*/
 /*@lifted core1: resolveStyleCodeFn, labelAliasFn (StyleCodeGate.engine.jsx)*/
@@ -220,7 +220,7 @@ export default function StyleCodeGate({ onCancel, onProceed, onAddStock, product
             <StyleCodeBypass
               products={products}
               onCancel={() => setBypassOpen(false)}
-              onConfirm={/*@lifted makeConfirmBypass (StyleCodeGate.engine.jsx)*/makeConfirmBypass({ onProceed })/*@back*/}
+              onConfirm={/*@lifted makeBypassConfirm (StyleCodeGate.engine.jsx)*/makeBypassConfirm({ onProceed })/*@back*/}
             />
           )}
 
