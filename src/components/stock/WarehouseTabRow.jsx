@@ -25,16 +25,17 @@ const ICON = {
 export default function WarehouseTabRow({ tabs, active, onPick }) {
   const { cols, spans, rows } = tabGrid(tabs.length);
   const corner = rows > 1;
+  const four = !corner && tabs.length > 3;   // four in a row: the count sits on the corner so the last tab stays on screen
   return (
     <div data-testid="warehouse-tab-row" style={corner
       ? { display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 6, padding: "6px 13px 10px" }
-      : { display: "flex", gap: 6, padding: "0 13px 10px" }}>
+      : { display: "flex", gap: 6, padding: four ? "6px 13px 10px" : "0 13px 10px" }}>
       {tabs.map(([key, label, badge], i) => {
         const on = active === key;
         const showBadge = badge != null && badge > 0;
         return (
           <div key={key} role="tab" aria-selected={on} data-testid={`wh-tab-${key}`} onClick={() => onPick(key)}
-            style={{ ...(corner ? { gridColumn: `span ${spans[i]}`, position: "relative", minWidth: 0 } : { flex: 1 }), padding: "10px 6px", minHeight: 44, boxSizing: "border-box", borderRadius: 12, fontSize: 12, fontWeight: 700, textAlign: "center", cursor: "pointer",
+            style={{ ...(corner ? { gridColumn: `span ${spans[i]}`, position: "relative", minWidth: 0 } : { flex: 1, ...(four ? { position: "relative", minWidth: 0 } : null) }), padding: "10px 6px", minHeight: 44, boxSizing: "border-box", borderRadius: 12, fontSize: 12, fontWeight: 700, textAlign: "center", cursor: "pointer",
               display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
               background: on ? "#2A1705" : T.elev2,
               border: on ? sg.tinted.border : sg.quiet.border,
@@ -44,7 +45,7 @@ export default function WarehouseTabRow({ tabs, active, onPick }) {
             {showBadge && (
               <span style={{ background: on ? "#F59E0B" : "rgba(245,158,11,.85)", color: "#000", fontSize: 11, fontWeight: 800, fontVariantNumeric: "tabular-nums", minWidth: 18, height: 18, padding: "0 5px",
                 display: "inline-flex", alignItems: "center", justifyContent: "center",
-                ...(corner ? { borderRadius: 999, flexShrink: 0, position: "absolute", top: -7, right: -4, boxShadow: "0 0 0 2px #04060A" } : { borderRadius: "50%" }) }}>{badge}</span>
+                ...(corner || four ? { borderRadius: 999, flexShrink: 0, position: "absolute", top: -7, right: -4, boxShadow: "0 0 0 2px #04060A" } : { borderRadius: "50%" }) }}>{badge}</span>
             )}
           </div>
         );
