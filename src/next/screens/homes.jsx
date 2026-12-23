@@ -69,8 +69,8 @@ export function ProductsHome() {
 const StockJobs = () => (
   <>
     <Rows header="Find" rows={[["stock.locator", "search"], ["stock.totals", "sum"], ["stock.movements", "clock"]]} />
-    <Rows header="Send" rows={[["stock.restock", "restock"], ["stock.restock.history", "clock"], ["stock.transfer", "swap"], ["stock.sendhub", "send"], ["stock.transit", "truck"], ["stock.excess", "parcel"]]} />
-    <Rows header="Receive" rows={[["stock.intake", "box"], ["stock.shipment", "truck"]]} />
+    <Rows header="Send" rows={[["stock.restock", "restock"], ["stock.restock.history", "clock"], ["stock.transfer", "swap"], ["stock.transit", "truck"], ["stock.excess", "parcel"]]} />
+    <Rows header="Receive" rows={[["stock.shipment", "truck"]]} />
     <Rows header="Count" rows={[["stock.count", "count"], ["stock.audit", "check"], ["stock.setqty", "plus"], ["stock.displays", "shoe"]]} />
     <Rows header="Labels" rows={[["stock.barcodes", "barcode"], ["stock.labels", "tag"]]} />
     <Rows header="Watch" rows={[["stock.health", "pulse"], ["stock.missing", "question"], ["stock.attention", "warning"]]} />
