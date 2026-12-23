@@ -15,30 +15,41 @@ const shop = { as: "assistant", role: "assistant", size: "iphone" };
 // ── productActions ──
 const SHEET = '[style*="z-index: 1400"]';   // today's own sheet, the same piece in both apps
 const O = {
-  open: (p, name = SHOE) => p.tap(`[aria-label="Actions for ${name}"]`),
+  /** Today's "⋯" is on the card; the new app's row is inside the size sheet. So that the sizes are read in both, the old side
+   *  looks at the sizes first. The job "straight from the card" does not, and shows what the new app reads more. */
+  open: async (p, name = SHOE) => { await p.say(name); await p.say("✕"); await O.direct(p, name); },
+  direct: (p, name = SHOE) => p.tap(`[aria-label="Actions for ${name}"]`),
   leave: (p) => p.say("Close", { in: SHEET }),
 };
 const N = {
   open: async (p, name = SHOE) => { await p.say(name); await p.say("Product Actions"); },
   leave: async (p) => { await p.say("Close", { in: SHEET }); await p.tap("#nx-sheets .nx-x"); },
 };
+const OD = { open: O.direct, leave: O.leave };   // today's app on a computer: the "⋯" on the card, as the new app has it on the row
 const D = { open: (p, name = SHOE) => p.tap(`[aria-label="Product actions, ${name}"]`), leave: O.leave };   // the new app on a computer
-const deactivate = async (p) => { await p.say("Deactivate — retire", { in: SHEET }); await p.sees("Deactivated"); };
+// After deactivating at a store that hides retired products, today's card goes and takes the sheet along: no note to wait for.
+const deactivate = async (p) => { await p.say("Deactivate — retire", { in: SHEET }); await p.wait(1200); };
 const reactivate = async (p) => { await p.say("Reactivate — put it back", { in: SHEET }); await p.sees("Reactivated"); };
+/** Marathon Pine's rule (config/assistantVisibility.js) for this store: retired products stay on the wall. Made-up data only. */
+const keepsRetired = (p) => p.evaluate(() => window.__qa.set("config/assistantView", { showDeactivatedShops: { "marathon-pe": true } }));
 /** The first big button, whatever it says: what a finger does that taps the same place again. */
-const sameButton = async (p) => {
+const sameButton = async (p, must = true) => {
   const ok = await p.evaluate((s) => { const b = [...document.querySelectorAll(`${s} button`)].find((x) => /^(Deactivate|Reactivate) —/.test(x.textContent.trim())); b?.setAttribute("data-qa-toggle", ""); return !!b; }, SHEET);
-  if (!ok) throw new Error("the sheet has no Deactivate or Reactivate button");
-  await p.tap("[data-qa-toggle]");
+  if (ok) return p.tap("[data-qa-toggle]");
+  if (must) throw new Error("the sheet has no Deactivate or Reactivate button");
 };
-const zero = async (p) => { await p.say("Zero its", { in: SHEET }); await p.say("Yes, zero them", { in: SHEET }); await p.sees("every one is a movement in the ledger"); };
+/** Twice; the second time only if the sheet is still there. */
+const twice = async (p) => { await sameButton(p); await p.wait(1200); await sameButton(p, false); };
+/** Every cell is its own write, so this takes longer than sees() waits. */
+const zeroed = async (p) => { for (let i = 0; i < 20; i++) if (await p.sees("every one is a movement in the ledger").then(() => true, () => false)) return; throw new Error("the zeroing did not finish"); };
+const zero = async (p) => { await p.say("Zero its", { in: SHEET }); await p.say("Yes, zero them", { in: SHEET }); await zeroed(p); };
 const merge = async (p, into, { swap = false } = {}) => {
   await p.say("Merge into another product", { in: SHEET }); await p.sees("WHICH PRODUCT IS IT REALLY?");
   await p.type('input[placeholder="…or search by name"]', into); await p.say(into, { in: "button" }).catch(() => p.say(into));
   await p.sees("WHAT WILL HAPPEN"); if (swap) await p.say("⇄ Swap direction");
   await p.sees("MERGE — one product remains"); await p.say("MERGE — one product remains"); await p.sees("Merged."); await p.say("Done");
 };
-const act = (f, B = N) => ({ old: (p) => f(p, O), new: (p) => f(p, B) });
+const act = (f, B = N, A = O) => ({ old: (p) => f(p, A), new: (p) => f(p, B) });
 
 // ── labelRead ──
 const LABEL = photo("slicekeys-label-a", [226, 224, 210]), OTHER = photo("slicekeys-label-b", [188, 204, 236]);
@@ -72,17 +83,19 @@ export const jobs = [
   // productActions, on a phone: product, Product Actions, then today's own sheet
   { ...owner, name: "productActions: deactivate", ...act(async (p, A) => { await A.open(p); await deactivate(p); }) },
   { ...owner, name: "productActions: deactivate, a shop person with stock rights", as: "shopstaff-plus", ...act(async (p, A) => { await A.open(p); await deactivate(p); }) },
-  { ...owner, name: "productActions: deactivate, close, open again, reactivate", ...act(async (p, A) => { await A.open(p); await deactivate(p); await A.leave(p); await A.open(p); await reactivate(p); }) },
-  { ...owner, name: "productActions: the same button twice without closing", ...act(async (p, A) => { await A.open(p); await sameButton(p); await p.wait(600); await sameButton(p); }) },
+  { ...owner, name: "productActions: deactivate, straight from the card", ...act(async (p, A) => { await A.open(p); await deactivate(p); }, N, OD) },
+  { ...owner, name: "productActions: the same button twice", ...act(async (p, A) => { await A.open(p); await twice(p); }) },
+  { ...owner, name: "productActions: the same button twice, store that keeps retired products", ...act(async (p, A) => { await keepsRetired(p); await A.open(p); await twice(p); }) },
+  { ...owner, name: "productActions: deactivate, close, open again, reactivate, store that keeps retired products", ...act(async (p, A) => { await keepsRetired(p); await A.open(p); await deactivate(p); await A.leave(p); await A.open(p); await reactivate(p); }) },
   { ...owner, name: "productActions: zero its remaining units", ...act(async (p, A) => { await A.open(p); await zero(p); }) },
-  { ...owner, name: "productActions: deactivate, then zero", ...act(async (p, A) => { await A.open(p); await deactivate(p); await zero(p); }) },
+  { ...owner, name: "productActions: deactivate, then zero, store that keeps retired products", ...act(async (p, A) => { await keepsRetired(p); await A.open(p); await deactivate(p); await zero(p); }) },
   { ...owner, name: "productActions: merge into another product", ...act(async (p, A) => { await A.open(p); await merge(p, SHOE2); }) },
   { ...owner, name: "productActions: merge the other way round", ...act(async (p, A) => { await A.open(p); await merge(p, SHOE2, { swap: true }); }) },
   // On a computer: the "⋯" on the row (only seen there once "orderWide" is on too)
-  { ...desk, name: "productActions, computer: deactivate", ...act(async (p, A) => { await A.open(p); await deactivate(p); }, D) },
-  { ...desk, name: "productActions, computer: the same button twice without closing", ...act(async (p, A) => { await A.open(p); await sameButton(p); await p.wait(600); await sameButton(p); }, D) },
-  { ...desk, name: "productActions, computer: zero its remaining units", ...act(async (p, A) => { await A.open(p); await zero(p); }, D) },
-  { ...desk, name: "productActions, computer: merge into another product", ...act(async (p, A) => { await A.open(p); await merge(p, SHOE2); }, D) },
+  { ...desk, name: "productActions, computer: deactivate", ...act(async (p, A) => { await A.open(p); await deactivate(p); }, D, OD) },
+  { ...desk, name: "productActions, computer: the same button twice", ...act(async (p, A) => { await A.open(p); await twice(p); }, D, OD) },
+  { ...desk, name: "productActions, computer: zero its remaining units", ...act(async (p, A) => { await A.open(p); await zero(p); }, D, OD) },
+  { ...desk, name: "productActions, computer: merge into another product", ...act(async (p, A) => { await A.open(p); await merge(p, SHOE2); }, D, OD) },
   // Planted: the new app does it wrong, and the comparison has to say so
   { ...owner, name: "productActions self-check: another shoe is deactivated", expect: "different", old: async (p) => { await O.open(p); await deactivate(p); }, new: async (p) => { await N.open(p, SHOE2); await deactivate(p); } },
   { ...owner, name: "productActions self-check: another shoe is zeroed", expect: "different", old: async (p) => { await O.open(p); await zero(p); }, new: async (p) => { await N.open(p, SHOE2); await zero(p); } },
