@@ -158,6 +158,7 @@ export function PublishList() {
     <>
       <Page title={T.tab === "concrete" ? "Concrete Online Shop" : "Online Shop"} under={under} footer={footer}>
         {chips}
+        {!tested("grade") && <Note icon="info" testid="not-tested">{NOT_TESTED}: the condition grade and publishing are off on this screen until they are proven to save exactly what today's screen saves.</Note>}
         {awaiting && V.hiddenInReview > 0 && <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 8px" }}>{V.hiddenInReview === 1 ? "1 product with no stock online is hidden. It comes back when stock arrives." : `${V.hiddenInReview} products with no stock online are hidden. They come back when stock arrives.`}</p>}
         {V.batchNotice && <Note icon="info" testid="batch-notice" onClose={() => V.setBatchNotice(null)}>{V.batchNotice}</Note>}
         {V.sectionError && <Note icon="warning" tone="nx-red" testid="section-error">{V.sectionError}{V.failedBodies.size > 0 && <div><Button kind="plain" onClick={V.retryBodies} style={{ marginTop: 0, paddingInline: 0 }}>Try Again</Button></div>}</Note>}

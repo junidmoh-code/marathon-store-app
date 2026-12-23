@@ -30,7 +30,7 @@ export function PublishDetail({ pid }) {
   const ready = !!V && !!V.keys && !!p && (!V.keys.has(pid) || V.nodes[pid] !== undefined);
   if (!ready) {
     const problem = V?.loadError ? `The online shop list did not load: ${V.loadError}` : V?.sectionError;
-    const gone = V?.keys && !p;
+    const gone = V?.keys && V.productById.size > 0 && !p;   // as today: only once the catalogue is in hand
     return (
       <Page title="Online Product" large={false}>
         {gone ? <State icon="box" title="This Product Is No Longer Here" text="It may have been removed in another place." action={{ text: "Back to the List", onClick: () => nav.pop() }} />
