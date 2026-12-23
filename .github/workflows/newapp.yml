@@ -1,6 +1,11 @@
 # The new app: build and test every push in the cloud (Junid, 23 Dec 2026, 23:31).
-# Made-up data only: every firebase entry point in this build is a fake.
+# Made-up data only: every firebase entry point in this build is a fake (docs/newapp/TESTING.md).
 # This workflow must never gain a deploy step, a secret or a live address.
+#
+# What runs where (the account may run 20 jobs at once, so a package branch only gets its own jobs):
+#   newapp/Pnn-...                      build, unit tests, that package's same-writes and press jobs
+#   redesign/newapp, newapp/T-joined    all of it: every package, the access test, the whole npm test
+#   any other newapp/ branch            build and unit tests
 name: newapp
 on:
   push:
@@ -8,14 +13,65 @@ on:
 permissions:
   contents: read
 concurrency:
-  # A newer push replaces the older run of the same package branch, never one of redesign/newapp.
+  # A newer push replaces the older run of the same newapp/ branch, never one of redesign/newapp.
   group: newapp-${{ github.ref == 'refs/heads/redesign/newapp' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/redesign/newapp' }}
 env:
   # Any test that reaches for the database emulator gets a dead port, not the live project.
   FIREBASE_DATABASE_EMULATOR_HOST: 127.0.0.1:9
+  TZ: Africa/Johannesburg
+  PUPPETEER_SKIP_DOWNLOAD: "true"
+defaults:
+  run:
+    shell: bash   # with pipefail, so a failing test behind "| tee" still fails the step
 jobs:
   build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      browser: ${{ steps.plan.outputs.browser }}
+      suite: ${{ steps.plan.outputs.suite }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build on made-up data
+        run: npx vite build --config scripts/diag/newapp/vite.qa.mjs
+        env:
+          QA_OUT: ${{ runner.temp }}/newapp-build
+          QA_MIN: "1"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: newapp-build
+          path: ${{ runner.temp }}/newapp-build
+          retention-days: 2
+          compression-level: 1
+      - name: Decide which tests this branch gets
+        id: plan
+        run: |
+          cat > "$RUNNER_TEMP/plan.mjs" <<'JS'
+          import fs from "node:fs"; import { execFileSync } from "node:child_process";
+          const ref = process.env.GITHUB_REF.replace("refs/heads/", ""), pkg = /^newapp\/(P\d\d)-/.exec(ref)?.[1], full = ["redesign/newapp", "newapp/T-joined"].includes(ref);
+          const count = (kind) => {   // how many jobs there are; 1 when this branch has no testpart.mjs yet (the test step then says so)
+            if (!fs.existsSync("scripts/diag/newapp/testpart.mjs")) return 1;
+            return +/^(\d+)/.exec(execFileSync("node", ["scripts/diag/newapp/testpart.mjs", "list", kind, pkg || "."], { encoding: "utf8" }))[1];
+          };
+          const out = [], add = (kind, size, perRunner, side) => {
+            const n = count(kind), runners = Math.max(1, Math.ceil(n / perRunner)), of = runners * side;
+            for (let r = 0; r < runners; r++) out.push({ name: [kind, size, pkg || "all", `${r + 1}of${runners}`].filter(Boolean).join("-"), kind, size, pkg: pkg || ".", of, parts: Array.from({ length: side }, (_, i) => r * side + i + 1).join(" ") });
+          };
+          if (pkg || full) { add("writes", "", 65, 3); for (const s of ["small", "iphone", "iphoneMax"]) add("press", s, full ? 110 : 60, 3); }
+          console.log(out);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `browser=${JSON.stringify(out)}\nsuite=${JSON.stringify(full ? [1, 2, 3, 4] : [])}\n`);
+          JS
+          node "$RUNNER_TEMP/plan.mjs"
+
+  unit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,12 +83,101 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-        env:
-          PUPPETEER_SKIP_DOWNLOAD: "true"
-      - name: Build on made-up data
-        run: npx vite build --config scripts/diag/newapp/vite.qa.mjs
-        env:
-          QA_OUT: ${{ runner.temp }}/newapp-build
       - name: Unit tests of src/next (with boot.test) and lift.test
+        run: npx vitest run src/next src/engine/lift.test.js --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/out/unit.json" 2>&1 | tee "$RUNNER_TEMP/unit.log"
+      - name: Who may open what (access test)
         if: ${{ !cancelled() }}
-        run: npx vitest run src/next src/engine/lift.test.js
+        run: node scripts/diag/newapp/access.mjs 2>&1 | tee "$RUNNER_TEMP/access.log"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: result-unit
+          path: |
+            ${{ runner.temp }}/out
+            ${{ runner.temp }}/*.log
+          retention-days: 5
+
+  browser:
+    needs: build
+    if: ${{ needs.build.outputs.browser != '[]' }}
+    name: ${{ matrix.t.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        t: ${{ fromJSON(needs.build.outputs.browser) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Browser and fonts
+        run: |
+          npx puppeteer browsers install chrome-headless-shell
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-color-emoji fonts-liberation
+      - uses: actions/download-artifact@v4
+        with:
+          name: newapp-build
+          path: ${{ runner.temp }}/newapp-build
+      - name: ${{ matrix.t.name }}
+        env:
+          KIND: ${{ matrix.t.kind }}
+          SIZE: ${{ matrix.t.size }}
+          PKG: ${{ matrix.t.pkg }}
+          OF: ${{ matrix.t.of }}
+          PARTS: ${{ matrix.t.parts }}
+          NAME: ${{ matrix.t.name }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          if [ ! -f scripts/diag/newapp/testpart.mjs ]; then echo "NOT RUN: scripts/diag/newapp/testpart.mjs is not on this branch yet. Merge redesign/newapp and push again."; exit 1; fi
+          pids=(); for p in $PARTS; do
+            node scripts/diag/newapp/testpart.mjs "$KIND" "$RUNNER_TEMP/newapp-build" "$p/$OF" "$PKG" $SIZE > "$RUNNER_TEMP/out/$NAME.part$p.log" 2>&1 & pids+=($!)
+          done
+          bad=0; for i in "${pids[@]}"; do wait "$i" || bad=1; done
+          cat "$RUNNER_TEMP"/out/*.log; exit $bad
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: result-${{ matrix.t.name }}
+          path: ${{ runner.temp }}/out
+          retention-days: 5
+
+  suite:
+    needs: build
+    if: ${{ needs.build.outputs.suite != '[]' }}
+    name: npm-test-${{ matrix.part }}of4
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.build.outputs.suite) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Some tests of the old app load the server functions' own code.
+      - run: npm ci
+        working-directory: functions
+      - name: npm test, part ${{ matrix.part }} of 4
+        env:
+          PART: ${{ matrix.part }}
+        run: npm test -- --shard="$PART/4" --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/out/suite-$PART.json" 2>&1 | tee "$RUNNER_TEMP/suite-$PART.log"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: result-npm-test-${{ matrix.part }}
+          path: |
+            ${{ runner.temp }}/out
+            ${{ runner.temp }}/*.log
+          retention-days: 5
