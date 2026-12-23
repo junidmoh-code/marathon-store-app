@@ -62,7 +62,7 @@ input[class*="nx-"]:focus { outline: none; }
 .nx-ib { width: 44px; height: 44px; display: grid !important; place-items: center; color: var(--m-accent-text); flex: none; position: relative; }
 .nx-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--m-s3); color: var(--m-l1); display: grid; place-items: center; font: 600 .75rem/1 var(--m-font); letter-spacing: 0; }
 .nx-large { padding: 2px var(--m-side) 6px; min-height: 52px; } .nx-large h1 { margin: 0; overflow-wrap: anywhere; }
-.nx-context { display: inline-flex; align-items: center; gap: 3px; color: var(--m-accent-text); min-height: 30px; font: 600 .9375rem/1.25rem var(--m-font) !important; } button.nx-context { position: relative; } button.nx-context::after { content: ""; position: absolute; inset: -7px 0; }
+.nx-context { display: inline-flex; align-items: center; gap: 3px; color: var(--m-accent-text); min-height: 30px; font: 600 .9375rem/1.25rem var(--m-font) !important; } button.nx-context { position: relative; } button.nx-context::after { content: ""; position: absolute; inset: -2px 0 -12px; }
 .nx-under { padding: 4px var(--m-side) 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .nx-stickybar { position: sticky; top: calc(44px + var(--m-top)); z-index: 19; background: var(--m-bg); }
 
