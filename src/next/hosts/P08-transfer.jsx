@@ -30,7 +30,9 @@ export function openStockMode(isAdmin) {
   save(mode);
   return mode;
 }
-export function setStockMode(m) { if (m === mode) return; mode = m; save(m); tell(); }
+// Saved first, always: the frame may have saved another Stock screen since this module last chose (Adjust > Back >
+// Transfer > Back > Adjust), so "already adjust here" does not mean "adjust on the device".
+export function setStockMode(m) { save(m); if (m === mode) return; mode = m; tell(); }
 export const useStockMode = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => mode);
 
 
