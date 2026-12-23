@@ -29,16 +29,14 @@ import { usePathState, useStockCells } from "./useStock";
 import { FONT, BLUE, GREEN, RED, AMBER } from "./ui";
 import { groupHub3Cards, initialChoice, stepChoice, sendLines, DEST_LABEL, HUB3_SUBTABS, countByDest, pickSubTab } from "./hub3PullCore";
 import { stockSizeKey } from "../../utils/sizeKey";
+/*@engine*/
+import {
+  HUB3_INTRO, useHub3PullViewEngine,
+} from "./Hub3PullTab.engine.jsx";
+/*@engine end*/
 
 const sendCall = () => httpsCallable(functions, "hub3PullSend");
-
-const errorText = (from) => ({
-  insufficient_stock: `${from}'s count shows none free`,
-  count_low: `${from}'s count is lower than that`,
-  being_sent: "another phone is sending it",
-  already_answered: "already answered",
-  permission_denied: "this account cannot send stock",
-});
+/*@lifted core1: errorText (Hub3PullTab.engine.jsx)*/
 
 export default function Hub3PullTab({ productsById = {}, renderPhoto }) {
   const { value: mirror, settled } = usePathState("refill_engine/hub3Pull/open");
@@ -50,51 +48,12 @@ export default function Hub3PullTab({ productsById = {}, renderPhoto }) {
   return <Hub3PullView mirror={mirror} settled={settled} hub3Has={hub3Has} productsById={productsById} renderPhoto={renderPhoto}
     callSend={(lines) => sendCall()({ lines })} />;
 }
-
-// The same view serves the CONCRETE tab at Hub 1 / Hub 2 (Pine designer move,
-// Junid 5 Dec 2026 — PineDesignerTab.jsx): no sub-tabs, cards go to Hub 3,
-// the count shown is the sending hub's. Every default below is the Hub 3 tab
-// exactly as it was.
-const HUB3_INTRO = "Hub 1 and Hub 2 have sold out of these and Central has none. Send what you can.";
+/*@lifted core2: HUB3_INTRO (Hub3PullTab.engine.jsx)*/
 export function Hub3PullView({ mirror, settled, hub3Has, productsById = {}, renderPhoto, callSend,
-  subTabs = HUB3_SUBTABS, dests = HUB3_SUBTABS, intro = HUB3_INTRO, countLabel = "Hub 3 count", fromLabel = "Hub 3", testId = "hub3-pull" }) {
-  const [hidden, setHidden] = useState(() => new Set());
-  const [tapped, setTapped] = useState(null);
-  const [openKey, setOpenKey] = useState(null);
-  const [choice, setChoice] = useState({});
-  const [notes, setNotes] = useState([]);   // [{ text, tone }]
-
-  const allCards = useMemo(() => groupHub3Cards(mirror || {}, hidden, dests), [mirror, hidden, dests]);
-  const counts = useMemo(() => countByDest(mirror || {}, hidden), [mirror, hidden]);
-  const sub = subTabs ? pickSubTab(tapped, counts) : null;
-  const cards = sub ? allCards.filter((c) => c.dest === sub) : allCards;
-  const nameOf = (pid) => productsById?.[pid]?.name || "Product";
-
-  const open = (card) => { setTapped(card.dest); setOpenKey(card.key); setChoice(initialChoice(card, (l) => hub3Has(card.productId, l.size))); };
-  const close = () => { setOpenKey(null); setChoice({}); };
-
-  const send = (card) => {
-    const lines = sendLines(card, choice);
-    const ids = lines.map((l) => l.requestId);
-    const units = lines.reduce((t, l) => t + l.send, 0);
-    // Gone from this phone at once.
-    setHidden((h) => new Set([...h, ...ids]));
-    close();
-    setNotes((n) => [{ text: units > 0 ? `Sending ${units} to ${DEST_LABEL[card.dest]}: ${nameOf(card.productId)}` : `Rejected: ${nameOf(card.productId)}`, tone: "ok" }, ...n].slice(0, 4));
-    Promise.resolve().then(() => callSend(lines)).then((res) => {
-      const failed = (res?.data?.results || []).filter((r) => !r.ok);
-      if (!failed.length) return;
-      // Put the refused lines back so they can be answered again.
-      setHidden((h) => { const n = new Set(h); for (const f of failed) n.delete(f.requestId); return n; });
-      const size = (id) => card.lines.find((l) => l.requestId === id)?.size || "";
-      setNotes((n) => [{ tone: "err", text: `${nameOf(card.productId)} — not sent: ${failed.map((f) => `size ${size(f.requestId)} (${errorText(fromLabel)[f.error] || f.error})`).join(", ")}` }, ...n].slice(0, 4));
-    }).catch((e) => {
-      setHidden((h) => { const n = new Set(h); for (const id of ids) n.delete(id); return n; });
-      setNotes((n) => [{ tone: "err", text: `${nameOf(card.productId)} — not sent, check the connection and try again (${e?.message || "error"})` }, ...n].slice(0, 4));
-    });
-  };
-
-  const openCard = allCards.find((c) => c.key === openKey) || null;
+  subTabs = HUB3_SUBTABS, dests = HUB3_SUBTABS, intro = HUB3_INTRO, countLabel = "Hub 3 count", fromLabel = "Hub 3", testId = "hub3-pull" }) {/*@lifted useHub3PullViewEngine (Hub3PullTab.engine.jsx)*/
+  const {
+    setTapped, choice, setChoice, notes, setNotes, counts, sub, cards, nameOf, open, close, send, openCard,
+  } = useHub3PullViewEngine({ mirror, settled, hub3Has, productsById, renderPhoto, callSend, subTabs, dests, intro, countLabel, fromLabel, testId });/*@back*/
 
   return (
     <div data-testid={testId} style={{ fontFamily: FONT, margin: "0 -13px" }}>
