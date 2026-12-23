@@ -49,15 +49,6 @@ export default function BulkPricingTab({ products = [] }) {/*@lifted useBulkPric
     pageItems, toggleSelect, pageAllSelected, togglePage, canSpecial, special, plan, openPreview, applyPlan, openRestore, doRestore,
   } = useBulkPricingEngine({ products });/*@back*/
 
-  // If live product changes invalidate the open plan, close the modal WITH a
-  // message instead of letting it vanish silently (CodeRabbit, PR #355).
-  useEffect(() => {
-    if (previewOpen && plan && !plan.ok) {
-      setPreviewOpen(false);
-      setNotice({ kind: "err", text: "The selection changed and the plan is no longer valid: " + plan.error });
-    }
-  }, [previewOpen, plan]);
-
   return (
     <div style={{ padding: "0 14px 30px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0 8px" }}>
