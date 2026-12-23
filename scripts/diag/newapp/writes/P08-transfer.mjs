@@ -137,7 +137,7 @@ export const jobs = [
     old: async (p) => { await O.select(p, 0, "hub1"); await O.find(p, SHOE); await O.select(p, 1, "8"); await O.delta(p, "-1"); await O.reason(p, "damaged"); await O.apply(p); await p.sees("Adjusted -1"); },
     new: async (p) => { await go(p, "adjust"); await N.location(p, "Hub 1"); await N.find(p, SHOE); await N.size(p, "8"); await N.delta(p, "-1"); await N.reason(p, "damaged"); await N.apply(p); await p.sees("Adjusted -1"); } },
   // A device last left on Adjust (tabState:stock "adjust"): today's Stock opens on Adjust; the new app opens Set Quantity in
-  // Adjust mode (stock.setqty answers to "adjust", lead-shell baf9f3e2), with no tap to get there and no Transfer read.
+  // Adjust mode (stock.setqty answers to "adjust", lead-shell 96f4ff60), with no tap to get there and no Transfer read.
   { ...adjust, as: "super", name: "adjust: last left on Adjust, Set Quantity opens in Adjust mode, minus one at Hub 1",
     old: async (p) => { await O.select(p, 0, "hub1"); await O.find(p, SHOE); await O.select(p, 1, "8"); await O.delta(p, "-1"); await O.reason(p, "damaged"); await O.apply(p); await p.sees("Adjusted -1"); },
     new: async (p) => { if (!(await onSetQty(p)) || !(await p.evaluate(() => !!document.querySelector("[data-act=adjust]")))) throw new Error("did not open on Set Quantity in Adjust mode"); await N.location(p, "Hub 1"); await N.find(p, SHOE); await N.size(p, "8"); await N.delta(p, "-1"); await N.reason(p, "damaged"); await N.apply(p); await p.sees("Adjusted -1"); } },
