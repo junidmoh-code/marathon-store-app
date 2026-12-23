@@ -5,6 +5,7 @@
 //   press what to press in today's app, once its screen is open, to come to this tab (" *": more words may follow)
 //   own   the new screen is for this one tab: its button must open today's app ON it, whatever tab that device had open last
 //   gone  not on the live app: why. Settled from commit 340fe2d7.
+import { SCREENS } from "../../../src/next/registry.js";
 import fs from "node:fs";
 export const LIVE_TABS = new URL("../../../docs/newapp/live-tabs.tsv", import.meta.url);
 export function liveLines(file = LIVE_TABS) {
@@ -46,10 +47,9 @@ PLACE["Stock|-"] = at("stock.home", "C161");
 for (const [name, key, cap] of [["Transfer", "stock.transfer", "C164"], ["In Transit", "stock.transit", "C101"], ["Set Qty", "stock.setqty", "C154"], ["History", "stock.movements", "C130"], ["Move Excess", "stock.excess", "C129"]]) PLACE[`Stock|${name}`] = at(key, cap, { press: [name], ...OWN });
 PLACE["Stock|Adjust"] = at("stock.setqty", "C001", { press: ["Adjust"] });   // its home is Set Quantity; the tab is beside it
 const none = (cap, why) => ({ at: null, cap, why });
-PLACE["Stock|Count"] = none("C020", "no row for it in the new app (Hub Count opens another screen, Hub Stock Cleanup)");
-PLACE["Stock|Counted"] = none("C021", "no row for it in the new app");
-PLACE["Stock|Duplicates"] = none("C035", "no row for it in the new app");
-PLACE["Stock|Display Records"] = none("C027", "no row for it in the new app (Display Registration opens the wall, not the records)");
+// Admin tabs with no row yet: checked like the others from the day the registry has them.
+for (const [name, key, cap, why] of [["Count", "stock.count.session", "C020", " (Hub Count opens another screen, Hub Stock Cleanup)"], ["Counted", "stock.count.review", "C021", ""], ["Duplicates", "stock.duplicates", "C035", ""], ["Display Records", "stock.displays.records", "C027", " (Display Registration opens the wall, not the records)"]])
+  PLACE[`Stock|${name}`] = SCREENS[key] ? at(key, cap, { press: [name], ...OWN }) : none(cap, `no row for it in the new app${why}`);
 tab("Stock Locator", "stock.locator", "C341"); tab("Barcodes", "stock.barcodes", "C014"); tab("Price Labels", "stock.labels", "C144");
 tab("Stock Audit", "stock.audit", "C156", [["Out of Stock", "C156"], ["Audit", "C156"]]);
 tab("Hub Count & Displays (home card)", "stock.count", "C095"); for (const [n, c] of [["Register", "C084"], ["Count", "C085"], ["Leftovers", "C086"]]) PLACE[`Hub Count & Displays|${n}`] = at("stock.count", c, { press: ["Hub count & displays", "Hub 1", n] });
