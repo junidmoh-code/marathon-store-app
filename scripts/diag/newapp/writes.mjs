@@ -40,6 +40,10 @@
 //   - Times (ISO, milliseconds, base 36): the two runs tap at slightly different moments. A time from the start of the
 //     run on becomes <now>, <now+5m>, <now+10m>... in steps of 5 minutes, so "in two hours" and "now" still differ.
 //     An earlier time (in the made-up data) loses only its seconds, which move with the page's loading time.
+//     The same for a time inside a key: a display record's "r20261223080003870", and the 8 time letters of the made-up
+//     data's own keys ("-P9PB77f" + "qa" + counter). The counter is compared, so another record is still another record. "r2026..." keys also get
+//     their order of first appearance (<id1>, <id2>), so two of them made in one minute stay apart. The made-up data itself
+//     holds no such key (looked up 23 Dec): if it ever does, a job on ONE wrong old record of the same minute is not seen.
 //   - Random keys (UUIDs, and the 8 letters of this device's random code after a time): become <id1>, <id2>... in the order they first appear, so the same key used
 //     twice must still be used twice. Keys from push() are a plain counter in the fakes and are compared as they are.
 //     Any other random text is compared as it is: both runs draw the same random numbers. If a job ever shows a
@@ -60,10 +64,13 @@ const J = (v) => JSON.stringify(v);
 /* ── making two runs comparable ── */
 const when = (ms) => { if (ms < T0) return `<${new Date(Math.floor(ms / 60000) * 60000).toISOString().slice(0, 16)}>`; const m = Math.floor((ms - T0) / STEP) * 5; return m ? `<now+${m}m>` : "<now>"; };
 const isTime = (n) => n > T0 - YEAR && n < T0 + YEAR;
+const PUSH = "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
 export function normaliser() {
   const ids = new Map(); const id = (s) => { if (!ids.has(s)) ids.set(s, `<id${ids.size + 1}>`); return ids.get(s); };
   const str = (s) => String(s)
     .replace(/\d{4}-\d\d-\d\dT\d\d[:_]\d\d[:_]\d\d(?:[._]\d+)?Z/g, (m) => { const t = Date.parse(m.replace(/T(\d\d)[:_](\d\d)[:_](\d\d)(?:[._](\d+))?Z/, (_, h, i, x, f) => `T${h}:${i}:${x}.${(f || "0").slice(0, 3)}Z`)); return isTime(t) ? when(t) : m; })
+    .replace(/(?<![0-9A-Za-z])r(20\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d{3})(?!\d)/g, (m, y, mo, d, h, i, x, f) => { const t = Date.parse(`${y}-${mo}-${d}T${h}:${i}:${x}.${f}Z`); return isTime(t) ? `r${when(t)}#${id(m)}` : m; })
+    .replace(/(?<![0-9A-Za-z_-])([-0-9A-Z_a-z]{8})qa(\d{10})(?!\d)/g, (m, k, n) => { const t = [...k].reduce((a, c) => a * 64 + PUSH.indexOf(c), 0); return isTime(t) ? `<seed ${when(t)} ${n}>` : m; })
     .replace(/(?<!\d)\d{13}(?!\d)/g, (m) => (isTime(+m) ? when(+m) : m))
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, id)
     .replace(/(?<![0-9a-z])m[0-9a-z]{7}(?![0-9a-z])/g, (m) => { const t = parseInt(m, 36); return t >= T0 && t < T0 + STEP * 12 ? when(t) : m; })
@@ -115,6 +122,14 @@ function checkMyself() {
   const edit = (f) => { const c = JSON.parse(J(base)); f(c); return c; };
   for (const [what, f] of [["a changed value", (c) => { c[0].value.size = "9"; }], ["a number turned into text", (c) => { c[0].value.size = 8; }], ["a lost write", (c) => c.pop()], ["an extra write", (c) => c.push(w("x", 1))], ["a swapped order", (c) => c.reverse()],
     ["another path", (c) => { c[0].path = "orders/2"; }], ["set instead of update", (c) => { c[0].op = "update"; }], ["a missing field", (c) => { delete c[0].value.uid; }], ["a time two hours off", (c) => { c[0].value.due -= 72e5; }], ["a key used once instead of twice", (c) => { c[1].path = `log/${u}9`; }]]) if (!cmp(edit(f))) bad.push(`missed ${what}`);
+  // times inside keys: another moment is the same, another record, another day or a second record is not
+  const key = (ms, n) => { let k = "", t = T0 - 9e6 + ms; for (let i = 0; i < 8; i++) { k = PUSH[t % 64] + k; t = Math.floor(t / 64); } return `${k}qa${String(n).padStart(10, "0")}`; };
+  const row = (ms, n, d = "23") => [w(`rows/${key(ms, n)}`, 1), w(`rows/r202612${d}080003${String(ms).padStart(3, "0")}`, 1)], same = (a, b) => !compareWrites(normaliser()(a), normaliser()(b)).length;
+  if (!same(row(100, 7), row(900, 7))) bad.push("times inside keys were not made equal");
+  if (same(row(100, 7), row(100, 8))) bad.push("missed another record of the made-up data");
+  if (same(row(100, 7), row(100, 7, "22"))) bad.push("missed a record key of another day");
+  const two = (last) => [w("rows/r20261223080003100", 1), w("rows/r20261223080003200", 2), { k: "write", op: "remove", path: `rows/${last}` }], A1 = "r20261223080003100", A2 = "r20261223080003200";
+  if (!same(two(A1), two(A1)) || same(two(A1), two(A2))) bad.push("missed the wrong one of two record keys made in the same minute");
   if (bad.length) { console.error(`writes: the comparison itself is broken: ${bad.join("; ")}`); process.exit(2); }
 }
 
@@ -204,6 +219,16 @@ async function once(browser, base, side, job, minAge) {
   return { stopped, age, writes, reads, kept, errors: [...new Set(p.errors)] };
 }
 
+/** --home: what today's app reads on its own home screen, for the same person on the same device. Measured, never written down.
+    A person passes the first screen in both apps, and it closes when a job opens (App.jsx mounts HomeHost only while a first
+    screen is on top; homeleft.mjs proves it). A job that starts today's app past its home (`role`) lacks those reads. Agreed: S145-REDESIGN, 23 Dec. */
+const homes = new Map();
+async function homeReads(browser, base, job) {
+  const store = Object.fromEntries(Object.entries(job.store || {}).filter(([k]) => k !== "marathon_role")), k = J([job.as || "super", job.size || "iphone", store]);
+  if (!homes.has(k)) { const r = await run(browser, base, "old", { as: job.as, size: job.size, store, id: "home", wait: 6000, old: async () => {} }); if (r.stopped || !r.reads.size) throw new Error(`today's home could not be measured: ${r.stopped || "no reads"}`); homes.set(k, new Set(r.reads.keys())); }
+  return homes.get(k);
+}
+
 /* ── the run ── */
 async function main() {
   const argv = process.argv.slice(2), show = argv.includes("--show"), o = argv.indexOf("--old"), oldDir = o >= 0 ? argv[o + 1] : null;
@@ -216,13 +241,14 @@ async function main() {
   const S = await serve(dir), O = oldDir ? await serve(oldDir) : S, B = await launch(); let bad = 0; const extra = new Map();
   for (const job of todo) {
     let a = await run(B, O.url, "old", job), b = await run(B, S.url, "new", job); const say = [];
+    const home = argv.includes("--home") ? await homeReads(B, O.url, job) : new Set();
     // Some reads start on a timer, so the page that was open longer has more of them. Any difference is looked at
     // once more with both pages kept open equally long; that second look decides, and the first is still told.
     const odd = () => [...compareWrites(a.writes, b.writes).map((x) => x.trim()), ...[...b.reads.keys()].filter((k) => !a.reads.has(k)).map((k) => `read ${k}`)];
     if (job.expect !== "different" && !a.stopped && !b.stopped && odd().length) { const first = odd(), hold = Math.max(a.age, b.age) + 2000; a = await run(B, O.url, "old", job, hold); b = await run(B, S.url, "new", job, hold); if (J(first) !== J(odd())) say.push(`note: the first look differed (pages open for different times?): ${first.slice(0, 4).join(" | ").slice(0, 400)}`); }
     if (a.stopped) say.push(`STOPPED in the old app: ${a.stopped}`); if (b.stopped) say.push(`STOPPED in the new app: ${b.stopped}`);
     const diff = [...compareWrites(a.writes, b.writes), ...deep(a.kept, b.kept).map((d) => `DEVICE  ${d}`)];
-    const allow = new Set(job.allowReads || []), more = [...b.reads].filter(([k]) => !a.reads.has(k) && !allow.has(k)), often = [...b.reads].filter(([k, n]) => a.reads.has(k) && n > a.reads.get(k));
+    const allow = new Set(job.allowReads || []), extraOnes = [...b.reads].filter(([k]) => !a.reads.has(k) && !allow.has(k)), more = extraOnes.filter(([k]) => !home.has(k)), byHome = extraOnes.filter(([k]) => home.has(k)), often = [...b.reads].filter(([k, n]) => a.reads.has(k) && n > a.reads.get(k));
     const agreed = job.expected, beyond = agreed ? [...diff.filter((d) => !agreed.differences?.test(d)), ...more.filter(([k]) => !(agreed.reads || []).includes(k)).map(([k]) => `EXTRA READ ${k}`)] : [];
     if (agreed && !a.stopped && !b.stopped) {
       const gone = !diff.length && !more.length, good = !gone && !beyond.length; if (!good) bad++;
@@ -231,6 +257,7 @@ async function main() {
       continue;
     }
     for (const [k] of more) extra.set(k, [...(extra.get(k) || []), job.id]);
+    if (byHome.length) say.push(`note: ${byHome.length} reads that today's home screen makes for this same person (a job started past the home there): ${byHome.map(([k]) => k).join(", ").slice(0, 400)}`);
     const empty = !a.writes.length && !b.writes.length && !job.quiet;
     let ok;
     if (job.expect === "different") { ok = !a.stopped && !b.stopped && diff.length > 0; say.push(ok ? `caught, as it must be: ${diff.slice(0, 3).join(" | ").replace(/\s+/g, " ").slice(0, 300)}` : "SELF-CHECK FAILED: a planted difference was not caught"); }
