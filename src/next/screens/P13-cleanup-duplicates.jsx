@@ -50,7 +50,7 @@ export function DuplicatesReviewScreen() {
         {E.loadError && <Group footer={<Warn text={`Could not read the list. ${E.loadError}`} />}><div /></Group>}
         {E.ready === undefined ? <SkeletonRows n={3} photo={COL} />
           : E.groups.length === 0 ? (
-            <State icon="check" title="No Possible Duplicates Right Now" text={<>The Mac mini checks new products every night.{E.stats && <span data-testid="dup-stats" style={{ display: "block", marginTop: 8 }}>Scanned {(E.stats.scanned?.footwear || 0) + (E.stats.scanned?.rest || 0)} · waiting {E.stats.waiting || 0}</span>}</>} />
+            <State icon="check" title="No Possible Duplicates Right Now" text={<>New products are checked for duplicates every night.{E.stats && <span data-testid="dup-stats" style={{ display: "block", marginTop: 8 }}>Scanned {(E.stats.scanned?.footwear || 0) + (E.stats.scanned?.rest || 0)} · waiting {E.stats.waiting || 0}</span>}</>} />
           ) : (
             <>
               {E.shown.map((g) => <ReviewGroup key={g.id} g={g} E={E} products={products} onNotSame={() => setAsking(g)} />)}
@@ -147,9 +147,9 @@ export function DuplicateRecordsScreen() {
   const shown = groups ? groups.slice(0, E.limit) : [];
   return (
     <Page title="Duplicates" context={groups ? <span className="nx-t-fn nx-l2">{groups.length} groups</span> : null}>
-      {/* Today the Mac mini's list (Possible Duplicates) and Hub Clean-up are on the Duplicates card, a door this tab
+      {/* Today the nightly check's list (Possible Duplicates) and Hub Clean-up are on the Duplicates card, a door this tab
           never had. Until the Stock home has rows for them, they are one tap away from here, for those with that card. */}
-      {SCREENS["stock.duplicates.review"] && app?.access?.canOpen("stock.duplicates.review") && <Group><NavRow to="stock.duplicates.review" icon="swap" title="Possible Duplicates" sub="The Mac mini's list, to merge or dismiss" />{SCREENS["stock.cleanup"] && app?.access?.canOpen("stock.cleanup") && <NavRow to="stock.cleanup" icon="count" title="Hub Clean-up" />}</Group>}
+      {SCREENS["stock.duplicates.review"] && app?.access?.canOpen("stock.duplicates.review") && <Group><NavRow to="stock.duplicates.review" icon="swap" title="Possible Duplicates" sub="The nightly check's list, to merge or dismiss" />{SCREENS["stock.cleanup"] && app?.access?.canOpen("stock.cleanup") && <NavRow to="stock.cleanup" icon="count" title="Hub Clean-up" />}</Group>}
       {groups === null ? (
         <>
           {E.error && <Group footer={<Warn text={`Could not read stock. ${E.error}`} />}><div /></Group>}
