@@ -284,7 +284,7 @@ function Checkout({ S }) {
       <div className="nx-group"><div className="nx-group__h nx-t-fn">Customer</div><div className="nx-form">
         <Field S={S} mode="name" label="Name" value={S.customerName} open={S.nameDropdownOpen} setOpen={S.setNameDropdownOpen} onText={S.setCustomerName} placeholder="Required" autoCapitalize="words" />
         <Field S={S} mode="phone" label="Phone" value={S.customerPhone} open={S.phoneDropdownOpen} setOpen={S.setPhoneDropdownOpen} onText={(v) => S.setCustomerPhone(v.replace(/\D/g, "").slice(0, 10))} placeholder="0712345678" inputMode="numeric" maxLength={10} />
-      </div><div className="nx-group__f nx-t-fn" style={{ minHeight: 24 }}>{S.customerPhone && !phoneOk ? <span className="nx-red">Enter a 10-digit number starting with 0 (e.g. 0712345678).</span> : null}</div></div>
+      </div><div className="nx-group__f nx-t-fn" style={{ minHeight: 42 }}>{S.customerPhone && !phoneOk ? <span className="nx-red">Enter a 10-digit number starting with 0 (e.g. 0712345678).</span> : null}</div></div>
       <div className="nx-group"><div className="nx-group__b"><Row title="Send Marathon Club Deals" sub="The customer wants to receive them" right={<Switch label="Customer wants to receive Marathon Club deals" on={S.marketingOptIn} onChange={S.setMarketingOptIn} />} /></div></div>
     </Sheet>
   );
@@ -297,7 +297,7 @@ function Field({ S, mode, label, value, open, setOpen, onText, ...p }) {
     <div className="nx-field">
       <span>{label}</span>
       <input value={value} aria-label={`Customer ${label.toLowerCase()}`} data-testid={`customer-${mode}`} autoComplete="off" onChange={(e) => { onText(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)} {...p} />
-      {offer && <div className="nx-suggest" data-testid="suggestions">
+      {offer && <div className="nx-suggest" data-past={mode === "name" ? "" : undefined} data-testid="suggestions">
         {hits.map((c) => <button type="button" key={c.phone} tabIndex={-1} onMouseDown={(e) => { e.preventDefault(); S.pickCustomer(c); }}><span className="nx-clip">{c.name}</span><span className="nx-l2 nx-t-fn nx-num">{c.phone} · {plural(c.orderCount, "order")}</span></button>)}
         <button type="button" tabIndex={-1} className="nx-amber" onMouseDown={(e) => { e.preventDefault(); setOpen(false); }}><span className="nx-clip">Add new customer “{q}”</span></button>
       </div>}

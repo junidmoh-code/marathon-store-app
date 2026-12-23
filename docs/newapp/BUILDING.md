@@ -38,9 +38,15 @@ Some old screens keep reads and writes in the component that draws them. You may
 
 `node scripts/diag/newapp/stmts.mjs src/App.jsx ReturnsView` lists the top-level pieces of a component, so you can choose `last`. (`submitReturn` above is only an example of the form; use a name that is really there.)
 
-Read the top of `scripts/diag/newapp/lift.mjs` before you start: it is the authority on the format. If your checkout's lifter reads only `lift.json`, support for the folder has not arrived: fetch `redesign/newapp` again, or commit the entry and ask the lead to run it. App.jsx and the engine files are made again by the lead when packages are joined, because two lifts change the same file. So commit your entry; never edit App.jsx or `src/engine/` by hand.
+Commit your entry only. App.jsx and `src/engine/` are made again by the lead when packages are joined, because every lift changes the same file; never edit them by hand.
 
-**In any other old file:** the lifter does not do those yet. In this order: (1) look once more for a store or core file with the same job, there often is one; (2) if the old component takes its data and actions as props, see what its parent passes, and call the same; (3) write down which file and which lines, build the rest, and put it in your hand-in as a question. Do not copy it.
+**In any other old file:** the same tool, with a `source`. The logic moves to `X.engine.jsx` beside the old file, and you commit the result yourself:
+```
+node scripts/diag/newapp/lift.mjs --look components/stock/CountSession.jsx
+```
+says what can be moved and which `last` to use. **LIFTING.md** has the steps, a real example, what is refused and why, and a table of all old files. First look once more for a store or core file with the same job; there often is one. If the old component takes its data and actions as props, call what its parent passes.
+
+Guarded files (LIFTING.md) are not lifted without the owner's word: write down the file and lines, build the rest, and ask in your hand-in. Do not copy.
 
 ### 4. The package file
 `src/next/packages/P11-locator.js` is picked up by itself.
@@ -57,7 +63,7 @@ export default {
   hosts: [],
 };
 ```
-The app stops with a clear message if two packages draw the same key, or if `more` repeats a key of the registry. `card` decides who may open the screen: use the one in PACKAGES.md.
+A package with a mistake (a key drawn twice, a key that is in no list, a missing component) is left out and named in the console; `src/next/packages.test.js` fails on it. `card` decides who may open the screen: use the one in PACKAGES.md. `icons: { name: <path …/> }` adds icon names that are not in `icons.jsx` yet (the file is then `.jsx`). A screen opened by an address is given it as `hash`.
 
 ### 5. Reads: only while the job is open
 In today's app a screen that is left is gone, and its reads stop. In the new app a screen stays alive while the person is in another tab. So a read must be tied to your tab being in front:
@@ -68,21 +74,22 @@ In today's app a screen that is left is gone, and its reads stop. In the new app
 A **host** is an unseen component that calls a hook. The app mounts it only while a screen whose key matches `for` is open in the tab in front. You also need one when several screens (a list, its detail) must share one engine hook. Do not call an engine hook in two screens: that reads twice.
 ```jsx
 // src/next/hosts/P06-track.jsx
-import { useLayoutEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
+import { createHost } from "../engine";
 import { useReturnsEngine } from "../../engine/returns";
-let value = null; const subs = new Set();
-const put = (v) => { value = v; subs.forEach((f) => f()); };
-export const useReturns = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => value);
-export function ReturnsHost({ app, onExit }) {
+const returns = createHost(({ app, onExit, onHeld }) => {
   const v = useReturnsEngine({ orders: app.orders, products: app.products, onExit });
-  useLayoutEffect(() => { put(v); }); useLayoutEffect(() => () => put(null), []);
-  return null;
-}
+  const busy = v.saving; useEffect(() => { onHeld(busy); }, [busy, onHeld]);
+  return v;
+});
+export const ReturnsHost = returns.Host, useReturns = returns.use;
 ```
 ```js
 hosts: [{ for: /^orders\.returns/, Host: screen(() => import("../hosts/P06-track.jsx"), "ReturnsHost") }],
 ```
-The screen calls `useReturns()`, which is `null` until the host is ready. A host is given `{ app, onExit }`: `app` is the same as `useRoot()`.
+The screen calls `useReturns()`, which is `null` until the host is ready. A host is given `{ app, onExit, onHeld }`: `app` is the same as `useRoot()`. Call `onHeld(true)` while leaving would lose something (a half-scanned transfer, a send on its way): the host then stays alive whatever tab is in front. Call `onHeld(false)` when it is done.
+
+If a lifted hook can stop early with a drawing, test it with `isDrawing` (LIFTING.md) before you use its values.
 
 ### 6. Draw it, then test it (TESTING.md)
 
@@ -164,8 +171,16 @@ Notice: no new path, no new write, no calculation; the photo comes from the prod
 ## The on-screen keyboard
 The app makes room for the keyboard by itself inside Page and Sheet. Use normal `<input>` with the right `inputMode` (`numeric`, `tel`, `decimal`), text 16px or larger (the classes are), and `nx-form` / `nx-field`. Do not take the focus when a screen opens unless the old one does.
 
-## Never
+## Long lists, forms, unsaved work
+`src/next/parts` has `LongList` (hundreds of rows and more), `Field`, `NumberField`, `TextArea`, `DateField`, `PickerRow`, `ChoiceList`, `CheckRow`, and `useLeaveGuard(dirty, …)` that asks before unsaved work is lost. The comment above each says how to call it; more parts arrive in the same folder. Use them, do not make your own. Something missing? Write it in your hand-in and go on with the rest.
 
+## Guarded files
+Some old files decide what is ordered, refilled or moved, and only the owner may let them change (`.github/scripts/junid-approved-guard.sh` has the list; LIFTING.md marks them). For those:
+- never change or lift the file, and never add code that raises, changes or closes a refill request in a way of its own;
+- a function the file or its store already EXPORTS may be called, with the same arguments, for the same people;
+- logic buried in the component stays there: build the rest of the screen, and for that part open today's app with `openOldApp("the.key")`. Name the lines in your hand-in. The lead takes the question to the owner.
+
+## Never
 - Write to the database, call a server function or read a path that the old screen does not, or in another moment than it does.
 - Change a file outside your own list, `package.json`, or anything under `src/` outside `src/next/`.
 - Import `src/App.jsx`, or an old drawn component to show it in a new screen (the camera readers are the exception).

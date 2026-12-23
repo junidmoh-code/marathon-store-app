@@ -13,7 +13,7 @@ One package = one builder = one branch, `newapp/<package>` (for example `newapp/
 | Package file: names your screens | `src/next/packages/<package>.js` |
 | Screens | `src/next/screens/<package>.jsx`, or several: `src/next/screens/<package>-<name>.jsx` |
 | Hosts, if you need one | `src/next/hosts/<package>.jsx` |
-| Lift entries, if you need one | `scripts/diag/newapp/lift/<package>.json` |
+| Lift entries, if you need one (LIFTING.md) | `scripts/diag/newapp/lift/<package>.json`, and for an old file other than App.jsx what the lifter writes: that file, its `.engine.jsx`, `lift/<package>.sha.json`. One old file is lifted by one package only |
 | Same-writes jobs | `scripts/diag/newapp/writes/<package>.mjs` |
 | Press jobs | `scripts/diag/newapp/press/<package>.mjs` |
 

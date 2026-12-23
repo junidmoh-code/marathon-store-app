@@ -11,7 +11,7 @@ You need nothing but this repository and Node 22 or 24. No access to the shop's 
 3. **structure.md** Areas, screens, how people move around.
 4. **flagship.md** The screens that exist, as the model for yours. Then read their code in `src/next/screens/`.
 5. **components.md** The parts you build with.
-6. **BUILDING.md** Step by step, with a worked example.
+6. **BUILDING.md** Step by step, with a worked example. **LIFTING.md** when the logic you need is inside an old screen.
 7. **TESTING.md** The commands.
 
 To look things up: **capability-map.tsv** says what every part of today's app does (561 lines: also its new screen, whether it is built, and whether a test runs it), **homes.tsv** says where each goes in the new one. `node docs/newapp/check.mjs` proves that none is lost.
