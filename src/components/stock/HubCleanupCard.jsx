@@ -11,12 +11,13 @@
 // never /stock.
 
 import React, { useEffect, useState } from "react";
-import { CARD, BORDER, GRAY, GREEN, BLUE_L, tabOn, tabOff } from "./ui";
+import { GREEN, BLUE_L, tabOn, tabOff } from "./ui";
 import { cleanupHubs, cleanupHubLabel } from "./hubCleanupCore";
 import { loadCardSummary, rememberHub } from "./hubCountStore";
 import { loadRegisterForCard } from "./hubCleanupStore";
 import { requestScreen } from "./duplicatesScreenStore";
 import { loadStats } from "./duplicatesReviewStore";
+import { T, R, TYPE, sg } from "../../theme/tokens";
 
 export default function HubCleanupCard({ onOpen }) {
   const [hub, setHub] = useState(() => cleanupHubs()[0]);
@@ -52,38 +53,38 @@ export default function HubCleanupCard({ onOpen }) {
   const complete = total > 0 && done >= total;
 
   return (
-    <div style={{ background: CARD, border: BORDER, borderRadius: 14, padding: "12px 13px", marginBottom: 12 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 9 }}>
-        <span style={{ fontSize: 17 }}>🔁</span>
+    <div style={{ ...sg.card, padding: 15, marginBottom: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+        <span style={{ fontSize: 17, width: 40, height: 40, borderRadius: R.sm, background: T.fill2, display: "grid", placeItems: "center", flexShrink: 0 }}>🔁</span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 700, color: "#fff" }}>Duplicates</div>
-          <div style={{ fontSize: 10.5, color: GRAY }}>Possible duplicate products to merge</div>
+          <div style={{ ...TYPE.headline, color: T.label }}>Duplicates</div>
+          <div style={{ fontSize: 12, color: T.label3 }}>Possible duplicate products to merge</div>
         </div>
       </div>
 
-      <div data-testid="dup-count" style={{ fontSize: 13, color: GRAY, marginBottom: 10 }}>
+      <div data-testid="dup-count" style={{ fontSize: 13, color: T.label3, marginBottom: 12, minHeight: 28, lineHeight: "28px", fontVariantNumeric: "tabular-nums" }}>
         {dupCount === undefined ? "Checking…"
           : dupCount === null ? "—"
           : dupCount === 0 ? "No duplicates waiting"
-          : <><strong style={{ color: BLUE_L, fontSize: 20 }}>{dupCount}</strong> possible duplicate{dupCount === 1 ? "" : "s"}</>}
+          : <><strong style={{ color: BLUE_L, fontSize: 24, fontWeight: 800 }}>{dupCount}</strong> possible duplicate{dupCount === 1 ? "" : "s"}</>}
       </div>
       <button onClick={() => { requestScreen("duplicates"); onOpen("duplicates"); }}
-        style={{ ...tabOn, width: "100%", borderRadius: 11, padding: "11px 12px", fontSize: "0.86rem", marginBottom: 12 }}>
+        style={{ ...tabOn, width: "100%", minHeight: 46, borderRadius: R.sm, padding: "11px 12px", fontSize: "0.86rem", marginBottom: 16 }}>
         Review duplicates →
       </button>
 
-      <div style={{ borderTop: BORDER, paddingTop: 10, marginBottom: 9, fontSize: 11, color: GRAY, fontWeight: 700 }}>Hub count &amp; displays</div>
+      <div style={{ ...sg.groupLabel, borderTop: `1px solid ${T.separator}`, paddingTop: 14, marginBottom: 10 }}>Hub count &amp; displays</div>
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 9 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
         {cleanupHubs().map((h) => (
           <button key={h} onClick={() => setHub(h)}
-            style={{ ...(hub === h ? tabOn : tabOff), padding: "5px 11px", fontSize: "0.74rem" }}>
+            style={{ ...(hub === h ? tabOn : tabOff), minHeight: 44, padding: "5px 14px", fontSize: "0.8rem" }}>
             {cleanupHubLabel(h)}
           </button>
         ))}
       </div>
 
-      <div style={{ fontSize: 12, color: GRAY, marginBottom: 10, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 12.5, color: T.label3, marginBottom: 12, lineHeight: "20px", minHeight: 40, fontVariantNumeric: "tabular-nums" }}>
         {loading ? "Checking progress…" : (
           <>
             {regUnits != null && <><strong style={{ color: BLUE_L, fontSize: 13 }}>{regUnits}</strong> display unit{regUnits === 1 ? "" : "s"} registered · </>}
@@ -96,7 +97,7 @@ export default function HubCleanupCard({ onOpen }) {
       </div>
 
       <button onClick={() => { rememberHub(hub); requestScreen("hub"); onOpen("hub"); }}
-        style={{ ...tabOff, width: "100%", borderRadius: 11, padding: "10px 12px", fontSize: "0.82rem" }}>
+        style={{ ...tabOff, color: T.label, width: "100%", minHeight: 46, borderRadius: R.sm, padding: "10px 12px", fontSize: "0.82rem" }}>
         Open hub count →
       </button>
     </div>

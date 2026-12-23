@@ -37,6 +37,7 @@ import AiStudioCard from "./AiStudioCard";
 import { moveItem, makePrimary, removeItem, replaceItem } from "./mediaEdits";
 import { usePermissions } from "../PermissionsContext";
 import { auth } from "../../firebase";
+import { T, R, sg } from "../../theme/tokens";
 
 // What the reconciler last said about an item on Shopify, in Junid's words.
 const SHOPIFY_STATE = {
@@ -73,8 +74,8 @@ function Thumb({ item, index, selected, dim, line, onSelect, fallbackPoster = nu
   return (
     <div style={{ position: "relative" }}>
       <button type="button" onClick={onSelect} aria-label={`${video ? "Video" : "Photo"} ${index + 1}${index === 0 ? ", primary" : ""}`}
-        style={{ width: 84, height: 84, padding: 0, borderRadius: 9, overflow: "hidden", cursor: "pointer",
-                 background: "rgba(255,255,255,.08)", border: selected ? "2px solid #fff" : "2px solid transparent",
+        style={{ width: "100%", aspectRatio: "1 / 1", padding: 0, borderRadius: R.sm, overflow: "hidden", cursor: "pointer",
+                 background: T.elev1, border: selected ? `2px solid ${T.accent}` : `2px solid ${T.cardRim}`,
                  opacity: dim ? 0.55 : 1, display: "block" }}>
         {video && !poster ? (
           <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center",
@@ -85,20 +86,20 @@ function Thumb({ item, index, selected, dim, line, onSelect, fallbackPoster = nu
         )}
       </button>
       {index === 0 && (
-        <div style={{ position: "absolute", left: 3, bottom: 3, fontSize: 8, fontWeight: 800, color: GREEN,
-                      background: "rgba(0,0,0,.62)", borderRadius: 5, padding: "1px 4px", pointerEvents: "none" }}>
+        <div style={{ position: "absolute", left: 6, bottom: 6, fontSize: 11, fontWeight: 800, color: T.greenText,
+                      background: "rgba(0,0,0,.72)", borderRadius: R.pill, padding: "1px 7px", pointerEvents: "none" }}>
           PRIMARY
         </div>
       )}
       {video && (
-        <div style={{ position: "absolute", left: 3, top: 3, fontSize: 8, fontWeight: 800, color: "#fff",
-                      background: "rgba(0,0,0,.62)", borderRadius: 5, padding: "1px 4px", pointerEvents: "none" }}>
+        <div style={{ position: "absolute", left: 6, top: 6, fontSize: 11, fontWeight: 800, color: T.label,
+                      background: "rgba(0,0,0,.72)", borderRadius: R.pill, padding: "1px 7px", pointerEvents: "none" }}>
           ▶ VIDEO{item.durationMs ? ` ${fmtDuration(item.durationMs)}` : ""}
         </div>
       )}
       {line?.tooBig && (
-        <div style={{ position: "absolute", right: 3, bottom: 3, fontSize: 8, fontWeight: 800, color: AMBER,
-                      background: "rgba(0,0,0,.7)", borderRadius: 5, padding: "1px 4px", pointerEvents: "none" }}>
+        <div style={{ position: "absolute", right: 6, bottom: 6, fontSize: 11, fontWeight: 800, color: T.amberText,
+                      background: "rgba(0,0,0,.78)", borderRadius: R.sm, padding: "1px 6px", pointerEvents: "none" }}>
           NOT ON SHOPIFY
         </div>
       )}
@@ -228,7 +229,7 @@ export default function MediaStrip({ product, node, onChanged }) {
 
   const chip = (label, onClick, enabled = true, style = {}) => (
     <button key={label} type="button" disabled={busy || !enabled} onClick={onClick}
-      style={{ ...tabOff, padding: "6px 11px", fontSize: "0.7rem", opacity: busy || !enabled ? 0.45 : 1, ...style }}>
+      style={{ ...tabOff, color: T.label2, minHeight: 40, padding: "0 14px", fontSize: "0.76rem", opacity: busy || !enabled ? 0.45 : 1, ...style }}>
       {label}
     </button>
   );
@@ -243,7 +244,7 @@ export default function MediaStrip({ product, node, onChanged }) {
 
   return (
     <div style={{ fontFamily: FONT }}>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-start" }}>
+      <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", alignItems: "start" }}>
         {items.map((m, k) => (
           <Thumb key={m.id} item={m} index={k} selected={sel === k} dim={sel !== null && sel !== k}
             line={m.type === "video" ? shopifyLine(m, node) : null}
@@ -259,14 +260,14 @@ export default function MediaStrip({ product, node, onChanged }) {
       <input ref={galleryRef} type="file" accept="image/*,video/*" multiple onChange={onPicked} style={{ display: "none" }} />
       <input ref={photoCamRef} type="file" accept="image/*" capture="environment" onChange={onPicked} style={{ display: "none" }} />
       <input ref={videoCamRef} type="file" accept="video/*" capture="environment" onChange={onPicked} style={{ display: "none" }} />
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 9 }}>
-        <button type="button" disabled={busy} onClick={() => galleryRef.current?.click()} style={{ ...bGray, padding: "8px 12px", fontSize: "0.74rem" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+        <button type="button" disabled={busy} onClick={() => galleryRef.current?.click()} style={{ ...bGray, borderRadius: R.sm, flex: "1 1 auto", minHeight: 44, padding: "0 12px", fontSize: "0.8rem" }}>
           ＋ From gallery
         </button>
-        <button type="button" disabled={busy} onClick={() => photoCamRef.current?.click()} style={{ ...bGray, padding: "8px 12px", fontSize: "0.74rem" }}>
+        <button type="button" disabled={busy} onClick={() => photoCamRef.current?.click()} style={{ ...bGray, borderRadius: R.sm, flex: "1 1 auto", minHeight: 44, padding: "0 12px", fontSize: "0.8rem" }}>
           📷 Take photo
         </button>
-        <button type="button" disabled={busy} onClick={() => videoCamRef.current?.click()} style={{ ...bGray, padding: "8px 12px", fontSize: "0.74rem" }}>
+        <button type="button" disabled={busy} onClick={() => videoCamRef.current?.click()} style={{ ...bGray, borderRadius: R.sm, flex: "1 1 auto", minHeight: 44, padding: "0 12px", fontSize: "0.8rem" }}>
           🎥 Record video
         </button>
       </div>
@@ -276,19 +277,19 @@ export default function MediaStrip({ product, node, onChanged }) {
           {queue.map((r) => {
             const pct = r.total ? Math.floor((100 * (r.done || 0)) / r.total) : null;
             return (
-              <div key={r.key} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11,
-                                        color: r.phase === "failed" ? RED : r.phase === "done" ? GREEN : GRAY }}>
-                <span style={{ fontWeight: 700, color: "#F0F2F7" }}>{r.label}</span>
+              <div key={r.key} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12,
+                                        color: r.phase === "failed" ? T.redText : r.phase === "done" ? T.greenText : T.label3 }}>
+                <span style={{ fontWeight: 700, color: T.label }}>{r.label}</span>
                 <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
                   {r.phase === "failed" ? r.error : PHASE_TEXT[r.phase] || r.phase}
                   {["uploading", "hashing", "paused"].includes(r.phase) && pct != null ? ` ${pct}%` : ""}
                 </span>
                 {r.cancel && r.phase !== "done" && (
-                  <button type="button" onClick={() => r.cancel()} style={{ ...tabOff, padding: "3px 8px", fontSize: "0.62rem" }}>Cancel</button>
+                  <button type="button" onClick={() => r.cancel()} style={{ ...tabOff, minHeight: 36, padding: "0 12px", fontSize: "0.72rem" }}>Cancel</button>
                 )}
                 {r.phase === "failed" && (
                   <button type="button" onClick={() => setQueue((q) => q.filter((x) => x.key !== r.key))}
-                    style={{ ...tabOff, padding: "3px 8px", fontSize: "0.62rem" }}>OK</button>
+                    style={{ ...tabOff, minHeight: 36, minWidth: 44, padding: "0 12px", fontSize: "0.72rem" }}>OK</button>
                 )}
               </div>
             );
@@ -296,7 +297,7 @@ export default function MediaStrip({ product, node, onChanged }) {
         </div>
       )}
 
-      <div style={{ fontSize: 10, color: GRAY, marginTop: 6, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 11, color: T.label3, marginTop: 8, lineHeight: 1.5, fontVariantNumeric: "tabular-nums" }}>
         {items.length} item{items.length === 1 ? "" : "s"} · {photoCount} photo{photoCount === 1 ? "" : "s"} · {items.length - photoCount} video{items.length - photoCount === 1 ? "" : "s"}.{" "}
         {live
           ? "Live on the shop — changes reach Shopify by themselves at the next sync, within a few minutes."
@@ -305,7 +306,7 @@ export default function MediaStrip({ product, node, onChanged }) {
       </div>
 
       {selected && (
-        <div style={{ marginTop: 9, border: "1px solid rgba(255,255,255,.08)", borderRadius: 10, padding: "10px 11px" }}>
+        <div style={{ ...sg.well, marginTop: 10, padding: 11 }}>
           {selected.type === "video" && (
             // Plays ONLY on a tap: preload="none" with the poster, so nothing
             // of the original is fetched until then. playsInline for iPhone.
@@ -313,7 +314,7 @@ export default function MediaStrip({ product, node, onChanged }) {
               preload="none" controls playsInline
               style={{ width: "100%", maxHeight: 360, borderRadius: 8, background: "#000", display: "block", marginBottom: 8 }} />
           )}
-          <div style={{ fontSize: 11, color: GRAY, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 12, color: T.label2, lineHeight: 1.5 }}>
             {selected.type === "video" ? "Video" : "Photo"} {i + 1} of {items.length}
             {i === 0 ? " — the primary photo (the grid tile and the app photo)" : ""}
             {selected.type === "video" && selected.bytes ? ` · ${fmtBytes(selected.bytes)}` : ""}
@@ -321,7 +322,7 @@ export default function MediaStrip({ product, node, onChanged }) {
             {selected.type === "video" && selected.durationMs ? ` · ${fmtDuration(selected.durationMs)}` : ""}
             {line && <div style={{ color: line.color, fontWeight: 700 }}>Shopify: {line.text}</div>}
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 8 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
             {chip("‹ Move", () => write(back, () => setSel(i - 1)), !!back)}
             {chip("Move ›", () => write(fwd, () => setSel(i + 1)), !!fwd)}
             {selected.type === "photo" && chip("Make primary", () => write(prim, () => setSel(0)), !!prim)}
@@ -329,17 +330,17 @@ export default function MediaStrip({ product, node, onChanged }) {
               ? chip("Remove…", () => setConfirmRemove(true), !!rem)
               : (
                 <>
-                  <span style={{ fontSize: 11, color: "#F0F2F7", alignSelf: "center" }}>
+                  <span style={{ fontSize: 12, color: T.label, alignSelf: "center" }}>
                     Remove this {selected.type} from the shop{i === 0 ? " (the next photo becomes primary)" : ""}?
                   </span>
                   <button type="button" disabled={busy} onClick={() => write(rem, () => setSel(null))}
-                    style={{ ...bRed, padding: "6px 11px", fontSize: "0.7rem" }}>Remove</button>
+                    style={{ ...bRed, borderRadius: R.pill, minHeight: 40, padding: "0 14px", fontSize: "0.76rem" }}>Remove</button>
                   {chip("Keep", () => setConfirmRemove(false))}
                 </>
               )}
           </div>
           {!rem && items.length > 0 && (
-            <div style={{ fontSize: 10, color: GRAY, marginTop: 5 }}>
+            <div style={{ fontSize: 11, color: T.label3, marginTop: 6 }}>
               {photoCount <= 1 && selected.type === "photo"
                 ? "This is the only photo — add another before removing it. A product always has a photo first."
                 : ""}
@@ -371,8 +372,8 @@ export default function MediaStrip({ product, node, onChanged }) {
           )}
         </div>
       )}
-      {note && <div style={{ fontSize: 11, color: GREEN, fontWeight: 700, marginTop: 6 }}>{note}</div>}
-      {err && <div style={{ fontSize: 11, color: RED, fontWeight: 700, marginTop: 6 }}>{err}</div>}
+      {note && <div style={{ fontSize: 12, color: T.greenText, fontWeight: 700, marginTop: 6 }}>{note}</div>}
+      {err && <div style={{ fontSize: 12, color: T.redText, fontWeight: 700, marginTop: 6 }}>{err}</div>}
     </div>
   );
 }

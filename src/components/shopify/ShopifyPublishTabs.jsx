@@ -13,6 +13,7 @@ import ShopifyPublishView from "./ShopifyPublishView";
 import { setPublishTarget, targetBusy } from "./publishTarget.js";
 import { isConcreteProduct } from "../../utils/concreteListing";
 import HouseStylePanel from "../concrete/HouseStylePanel";
+import { T, R } from "../../theme/tokens";
 
 const TAB_KEY = "marathon_shopify_tab";
 const readTab = () => { try { return sessionStorage.getItem(TAB_KEY) === "concrete" ? "concrete" : "marathon"; } catch { return "marathon"; } };
@@ -36,20 +37,20 @@ export default function ShopifyPublishTabs({ products = [], onExit }) {
   };
   const btn = (t, label, count) => (
     <button key={t} type="button" onClick={() => choose(t)}
-      style={{ flex: 1, padding: "10px 8px", borderRadius: 10, fontWeight: 800, fontSize: 13, cursor: "pointer",
-               background: tab === t ? (t === "concrete" ? "#E5E5E5" : "#E8730A") : "rgba(255,255,255,.05)",
-               color: tab === t ? (t === "concrete" ? "#000" : "#fff") : "rgba(255,255,255,.6)",
-               border: "1px solid " + (tab === t ? "transparent" : "rgba(255,255,255,.1)") }}>
+      style={{ flex: 1, minHeight: 44, padding: "0 8px", borderRadius: R.sm, fontWeight: 800, fontSize: 14, cursor: "pointer", fontVariantNumeric: "tabular-nums",
+               background: tab === t ? (t === "concrete" ? "#E5E5E5" : T.accentSoft) : T.fill2,
+               color: tab === t ? (t === "concrete" ? "#000" : T.accentText) : T.label2,
+               border: "1px solid " + (tab === t ? (t === "concrete" ? "transparent" : T.accentLine) : T.separator) }}>
       {label}{count != null ? ` · ${count}` : ""}
     </button>
   );
   const tabs = (
     <div>
-      <div style={{ display: "flex", gap: 8, padding: "0 14px 10px" }}>
+      <div style={{ display: "flex", gap: 8, padding: "0 16px 12px" }}>
         {btn("marathon", "Marathon")}
         {btn("concrete", "Concrete", concreteProducts.length)}
       </div>
-      {busyNote && <div style={{ padding: "0 14px 8px", fontSize: 12.5, color: "#FBBF24" }}>{busyNote}</div>}
+      {busyNote && <div style={{ padding: "0 16px 8px", fontSize: 13, color: T.amberText }}>{busyNote}</div>}
       {tab === "concrete" && <HouseStylePanel products={concreteProducts} />}
     </div>
   );

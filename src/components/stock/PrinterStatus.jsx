@@ -10,8 +10,9 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { getPrinterStatus, subscribePrinterStatus, printerStatusText, startUsbPrinterWatch, chooseUsbPrinter } from "./printers";
 import { FONT } from "./ui";
+import { T, R, sg } from "../../theme/tokens";
 
-const DOT = { usb: "#4ADE80", os: "#D3D8E2", none: "#F87171", checking: "#F5A623", idle: "rgba(240,242,247,.35)" };
+const DOT = { usb: "#30D158", os: "#D3D8E2", none: "#FF453A", checking: "#FBBF24", idle: "rgba(167,175,189,.6)" };
 
 export default function PrinterStatus({ style }) {
   const s = useSyncExternalStore(subscribePrinterStatus, getPrinterStatus, getPrinterStatus);
@@ -36,33 +37,33 @@ export default function PrinterStatus({ style }) {
   };
 
   return (
-    <div style={{ fontFamily: FONT, fontSize: 11.5, color: "rgba(240,242,247,.7)", ...style }}>
+    <div style={{ fontFamily: FONT, fontSize: 12, lineHeight: "17px", color: T.label2, ...style }}>
       <div onClick={() => lines.length && setOpen(o => !o)}
         style={{ display: "flex", alignItems: "flex-start", gap: 7, cursor: lines.length ? "pointer" : "default" }}>
         <span style={{ width: 7, height: 7, borderRadius: 7, background: DOT[s.state] || DOT.idle, marginTop: 4, flexShrink: 0 }} />
         <span style={{ minWidth: 0, wordBreak: "break-word" }}>
-          <span style={{ fontWeight: 700, color: "#F0F2F7" }}>{head}</span>
-          {(sub || printedNote) && <span style={{ color: "rgba(240,242,247,.64)" }}> — {sub}{printedNote}</span>}
-          {lines.length > 0 && <span style={{ color: "rgba(240,242,247,.628)" }}> {open ? "▾" : "▸"} {lines.length} USB attempt{lines.length === 1 ? "" : "s"}</span>}
+          <span style={{ fontWeight: 700, color: T.label }}>{head}</span>
+          {(sub || printedNote) && <span style={{ color: T.label2 }}> — {sub}{printedNote}</span>}
+          {lines.length > 0 && <span style={{ color: T.label3 }}> {open ? "▾" : "▸"} {lines.length} USB attempt{lines.length === 1 ? "" : "s"}</span>}
         </span>
       </div>
       {open && lines.length > 0 && (
-        <div style={{ marginTop: 6, padding: "7px 9px", borderRadius: 8, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)" }}>
-          <pre style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word", fontSize: 10.5, color: "#fff", fontFamily: "monospace" }}>{lines.join("\n")}</pre>
-          <button onClick={copy} style={{ marginTop: 6, background: "none", border: "1px solid rgba(255,255,255,.2)", color: "rgba(240,242,247,.8)", borderRadius: 7, padding: "3px 8px", fontSize: 10.5, cursor: "pointer", fontFamily: FONT }}>
+        <div style={{ marginTop: 6, padding: "7px 9px", borderRadius: R.sm, background: T.fill2, border: `1px solid ${T.separator}` }}>
+          <pre style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word", fontSize: 11, color: T.label, fontFamily: "monospace" }}>{lines.join("\n")}</pre>
+          <button onClick={copy} style={{ ...sg.quiet, marginTop: 8, borderRadius: R.pill, minHeight: 44, padding: "0 16px", fontSize: 12, cursor: "pointer", fontFamily: FONT }}>
             {copied ? "Copied" : "Copy details"}
           </button>
         </div>
       )}
       {noneAllowed && (
         <button onClick={() => chooseUsbPrinter()}
-          style={{ marginTop: 6, background: "none", border: "1px solid rgba(232,115,10,.4)", color: "#FFD6AD", borderRadius: 7, padding: "3px 8px", fontSize: 10.5, cursor: "pointer", fontFamily: FONT }}>
+          style={{ ...sg.tinted, marginTop: 8, borderRadius: R.pill, minHeight: 44, padding: "0 16px", fontSize: 12, cursor: "pointer", fontFamily: FONT }}>
           Choose USB printer…
         </button>
       )}
       {noneAllowed && (
         <button onClick={() => chooseUsbPrinter({ showAll: true })}
-          style={{ marginTop: 6, marginLeft: 6, background: "none", border: "none", color: "rgba(240,242,247,.65)", padding: "3px 4px", fontSize: 10.5, cursor: "pointer", fontFamily: FONT, textDecoration: "underline" }}>
+          style={{ marginTop: 8, marginLeft: 8, minHeight: 44, background: "none", border: "none", color: T.label3, padding: "3px 4px", fontSize: 12, cursor: "pointer", fontFamily: FONT, textDecoration: "underline" }}>
           Not listed? Show every USB device
         </button>
       )}

@@ -31,7 +31,8 @@ import { labelFor, IN_TRANSIT } from "./locations";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { STALE_TRANSIT_HOURS } from "./transitLanes";
 import { usePermissions } from "../PermissionsContext";
-import { GLASS, GRAY, GREEN, AMBER, RED, BLUE_L, FONT, input, bGreen } from "./ui";
+import { GLASS, GRAY, GREEN, AMBER, RED, BLUE_L, FONT, input, bGreen, bBlue } from "./ui";
+import { T } from "../../theme/tokens";
 import { Toast, Empty } from "./widgets";
 import { serverNowIso, serverNowMs } from "../../utils/serverTime";
 import { stampAt } from "../../device/deviceStamp";
@@ -223,7 +224,7 @@ export default function InTransit({ products = [], registry: registryProp, actor
             <div style={{ fontSize: 13, fontWeight: 800, color: "#fff" }}>
               Transit lanes {transitOn ? "ON" : "OFF"}
             </div>
-            <div style={{ fontSize: 11, color: GRAY }}>
+            <div style={{ fontSize: 12, color: GRAY, lineHeight: 1.4 }}>
               {transitOn
                 ? "Cross-building sends from Central travel in transit until received."
                 : "Paused — cross-building sends move instantly (old behaviour). Anything already in transit below still needs receiving."}
@@ -247,12 +248,12 @@ export default function InTransit({ products = [], registry: registryProp, actor
         return (
           <div key={t.id} style={{ ...GLASS, padding: 14, marginBottom: 12 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 2 }}>
-              <div style={{ fontSize: 14, fontWeight: 800, color: "#fff" }}>
+              <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: "-0.02em", color: "#fff" }}>
                 {labelFor(t.from, registry)} → {labelFor(t.to, registry)}
               </div>
-              <span style={{ fontSize: 10.5, fontWeight: 800, color: meta.tone, whiteSpace: "nowrap" }}>{meta.label}</span>
+              <span style={{ fontSize: 11, fontWeight: 800, color: meta.tone, whiteSpace: "nowrap", padding: "4px 10px", borderRadius: 999, background: T.fill2 }}>{meta.label}</span>
             </div>
-            <div style={{ fontSize: 11, color: stale ? AMBER : GRAY, marginBottom: 10 }}>
+            <div style={{ fontSize: 12, color: stale ? AMBER : GRAY, marginTop: 2, marginBottom: 10, fontVariantNumeric: "tabular-nums" }}>
               {age != null ? (age < 1 ? "Sent under an hour ago" : `Sent ${Math.floor(age)}h ago`) : "Sent —"}
               {stale ? ` · over ${STALE_TRANSIT_HOURS}h in transit — chase it` : ""}
             </div>
@@ -263,13 +264,13 @@ export default function InTransit({ products = [], registry: registryProp, actor
               const done = got != null;
               const gotQty = Number(got) || 0;
               return (
-                <div key={r.rowId} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0", borderTop: "1px solid rgba(255,255,255,.06)" }}>
+                <div key={r.rowId} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: `1px solid ${T.separator}` }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 12.5, fontWeight: 600, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</div>
-                    <div style={{ fontSize: 11, color: GRAY }}>{sizeText(r.sizeKey)} · sent {r.qty}</div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</div>
+                    <div style={{ fontSize: 12, color: T.label2, fontVariantNumeric: "tabular-nums" }}>{sizeText(r.sizeKey)} · sent {r.qty}</div>
                   </div>
                   {done ? (
-                    <span style={{ fontSize: 11.5, fontWeight: 700, color: gotQty < r.qty ? RED : GREEN, whiteSpace: "nowrap" }}>
+                    <span style={{ fontSize: 13, fontWeight: 800, color: gotQty < r.qty ? RED : GREEN, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
                       {gotQty < r.qty ? `got ${gotQty} of ${r.qty}` : `received ${gotQty} ✓`}
                     </span>
                   ) : (
@@ -278,7 +279,7 @@ export default function InTransit({ products = [], registry: registryProp, actor
                       value={edits[t.id]?.[r.rowId] ?? r.qty}
                       onChange={(e) => setEdit(t.id, r.rowId, e.target.value, r.qty)}
                       disabled={busy}
-                      style={{ ...input, width: 64, textAlign: "center", padding: "7px 6px" }}
+                      style={{ ...input, width: 64, minHeight: 44, textAlign: "center", padding: "7px 6px", fontSize: "1.1rem", fontWeight: 800, fontVariantNumeric: "tabular-nums" }}
                     />
                   )}
                 </div>
@@ -286,7 +287,7 @@ export default function InTransit({ products = [], registry: registryProp, actor
             })}
 
             {!allSettled && (
-              <button onClick={() => receive(t)} disabled={busy} style={{ ...bGreen, width: "100%", marginTop: 10, opacity: busy ? 0.5 : 1 }}>
+              <button onClick={() => receive(t)} disabled={busy} style={{ ...bBlue, width: "100%", minHeight: 48, fontSize: "0.95rem", marginTop: 12, opacity: busy ? 0.5 : 1 }}>
                 {busy ? "Receiving…" : `Receive into ${labelFor(t.to, registry)}`}
               </button>
             )}
@@ -294,7 +295,7 @@ export default function InTransit({ products = [], registry: registryProp, actor
                 landed (offline blip / rules race) — without this the card
                 would sit "dispatched" forever with no button at all. */}
             {allSettled && (t.status === "dispatched" || t.status === "partially_received") && (
-              <button onClick={() => receive(t)} disabled={busy} style={{ ...bGreen, width: "100%", marginTop: 10, opacity: busy ? 0.5 : 1 }}>
+              <button onClick={() => receive(t)} disabled={busy} style={{ ...bBlue, width: "100%", minHeight: 48, fontSize: "0.95rem", marginTop: 12, opacity: busy ? 0.5 : 1 }}>
                 {busy ? "Finalizing…" : "Finalize record"}
               </button>
             )}
@@ -316,7 +317,7 @@ export default function InTransit({ products = [], registry: registryProp, actor
                         ...stampAt(`transfers/${t.id}`, "close-short"),
                       }).catch(() => flash("err", "Couldn't close the record — retry."));
                     }}
-                    style={{ ...bGreen, display: "block", width: "100%", marginTop: 8, padding: "8px 12px" }}
+                    style={{ ...bGreen, display: "block", width: "100%", minHeight: 44, marginTop: 8, padding: "8px 12px" }}
                   >
                     Adjustment booked — close record (admin)
                   </button>

@@ -12,6 +12,7 @@ import { database, storage, auth } from "../firebase";
 import { useTvAdSettings } from "../utils/tvAdSettings";
 import TvBackgroundsSection from "./TvBackgroundsSection";
 import TvPromoSection from "./TvPromoSection";
+import { T, R, sg } from "../theme/tokens";
 
 const FONT = "-apple-system, BlinkMacSystemFont, sans-serif";
 
@@ -109,25 +110,25 @@ export default function TvAdSettingsCard({ onExit }) {
   const loaded = !!settings;
 
   return (
-    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, padding: "24px 20px 60px" }}>
+    <div className="sg-screen" style={{ minHeight: "100vh", background: "transparent", color: T.label, fontFamily: FONT, padding: "24px 16px 60px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>TV Ad</h1>
+        <h1 style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", margin: 0 }}>TV Ad</h1>
         {onExit && (
-          <button type="button" onClick={onExit} style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", borderRadius: 8, padding: "8px 14px", cursor: "pointer" }}>
+          <button type="button" onClick={onExit} style={{ ...sg.quiet, borderRadius: R.pill, minHeight: 44, padding: "0 18px", fontSize: 14, cursor: "pointer" }}>
             Close
           </button>
         )}
       </div>
 
       {!loaded ? (
-        <div style={{ color: "rgba(255,255,255,.64)" }}>Loading…</div>
+        <div style={{ color: T.label2 }}>Loading…</div>
       ) : (
         <div style={{ maxWidth: 480, display: "flex", flexDirection: "column", gap: 20 }}>
 
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: "14px 16px" }}>
+          <div style={{ ...sg.card, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "13px 15px" }}>
             <div>
-              <div style={{ fontWeight: 700 }}>Show on TV</div>
-              <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.64)" }}>
+              <div style={{ fontWeight: 700, fontSize: 16 }}>Show on TV</div>
+              <div style={{ fontSize: 13, color: T.label3, marginTop: 2 }}>
                 {settings.enabled ? "The overlay will pop up on the queue screen." : "Off — the TV never shows the overlay."}
               </div>
             </div>
@@ -137,7 +138,7 @@ export default function TvAdSettingsCard({ onExit }) {
               aria-label="Toggle TV ad"
               style={{
                 width: 52, height: 30, borderRadius: 15, border: "none", cursor: "pointer",
-                background: settings.enabled ? "#22C55E" : "rgba(255,255,255,0.2)",
+                background: settings.enabled ? T.green : T.fill,
                 position: "relative", flexShrink: 0,
               }}
             >
@@ -149,8 +150,8 @@ export default function TvAdSettingsCard({ onExit }) {
             </button>
           </div>
 
-          <div style={{ background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: 16 }}>
-            <div style={{ fontWeight: 700, marginBottom: 10 }}>Ad creative</div>
+          <div style={{ ...sg.card, padding: 15 }}>
+            <div style={{ ...sg.groupLabel, marginBottom: 12 }}>Ad creative</div>
             {settings.mediaUrl ? (
               settings.mediaType === "video" ? (
                 <video src={settings.mediaUrl} muted loop autoPlay playsInline style={{ width: "100%", borderRadius: 8, maxHeight: 220, objectFit: "contain", background: "#000" }} />
@@ -158,15 +159,14 @@ export default function TvAdSettingsCard({ onExit }) {
                 <img src={settings.mediaUrl} alt="Current TV ad" style={{ width: "100%", borderRadius: 8, maxHeight: 220, objectFit: "contain", background: "#000" }} />
               )
             ) : (
-              <div style={{ fontSize: 13, color: "rgba(255,255,255,.64)" }}>No ad uploaded yet.</div>
+              <div style={{ fontSize: 13, color: T.label2 }}>No ad uploaded yet.</div>
             )}
-            <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.628)", marginTop: 8 }}>
+            <div style={{ fontSize: 12, color: T.label3, marginTop: 8, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }}>
               {settings.updatedAt ? `Last changed ${new Date(settings.updatedAt).toLocaleString()}${settings.updatedBy ? ` by ${settings.updatedBy}` : ""}` : "Never changed."}
             </div>
             <div style={{ display: "flex", gap: 10, marginTop: 12, flexWrap: "wrap" }}>
               <label style={{
-                display: "inline-block", padding: "9px 16px", borderRadius: 8, cursor: "pointer",
-                background: "#E8730A", color: "#160A00", fontWeight: 700, fontSize: 13.5,
+                ...sg.primary, display: "inline-flex", alignItems: "center", boxSizing: "border-box", minHeight: 46, padding: "9px 16px", borderRadius: R.sm, cursor: "pointer", fontSize: 14,
                 opacity: uploading ? 0.6 : 1, pointerEvents: uploading ? "none" : "auto",
               }}>
                 {uploading ? "Uploading…" : "Upload image or video"}
@@ -178,10 +178,9 @@ export default function TvAdSettingsCard({ onExit }) {
                   onClick={removeAd}
                   disabled={removing}
                   style={{
-                    padding: "9px 16px", borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 13.5,
-                    background: confirmRemove ? "#EF4444" : "rgba(239,68,68,0.12)",
-                    color: confirmRemove ? "#fff" : "#F87171",
-                    border: confirmRemove ? "none" : "1px solid rgba(239,68,68,0.3)",
+                    ...sg.danger, minHeight: 46, padding: "9px 16px", borderRadius: R.sm, cursor: "pointer", fontSize: 14,
+                    background: confirmRemove ? T.red : T.redSoft,
+                    color: confirmRemove ? "#fff" : T.redText,
                     opacity: removing ? 0.6 : 1,
                   }}
                 >
@@ -189,46 +188,46 @@ export default function TvAdSettingsCard({ onExit }) {
                 </button>
               )}
             </div>
-            {error && <div style={{ color: "#F87171", fontSize: 12.5, marginTop: 8 }}>{error}</div>}
+            {error && <div style={{ color: T.redText, fontSize: 13, marginTop: 8 }}>{error}</div>}
           </div>
 
-          <div style={{ background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: 16, display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ ...sg.card, padding: 15, display: "flex", flexDirection: "column", gap: 16 }}>
             <div>
-              <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.6)", marginBottom: 6 }}>Every</div>
+              <div style={{ ...sg.groupLabel, marginBottom: 8 }}>Every</div>
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                 <input
                   type="number" min="0" value={intervalMinInput} aria-label="Interval minutes"
                   onChange={(e) => setIntervalMinInput(e.target.value)}
                   onBlur={commitInterval}
-                  style={{ width: 70, boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(0,0,0,0.3)", color: "#fff" }}
+                  style={{ ...sg.field, width: 76, minHeight: 46, boxSizing: "border-box", padding: "8px 12px", fontSize: 18, fontWeight: 700, fontVariantNumeric: "tabular-nums", textAlign: "right" }}
                 />
-                <span style={{ fontSize: 12.5, color: "rgba(255,255,255,.64)" }}>min</span>
+                <span style={{ fontSize: 13, color: T.label3 }}>min</span>
                 <input
                   type="number" min="0" max="59" value={intervalSecInput} aria-label="Interval seconds"
                   onChange={(e) => setIntervalSecInput(e.target.value)}
                   onBlur={commitInterval}
-                  style={{ width: 70, boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(0,0,0,0.3)", color: "#fff" }}
+                  style={{ ...sg.field, width: 76, minHeight: 46, boxSizing: "border-box", padding: "8px 12px", fontSize: 18, fontWeight: 700, fontVariantNumeric: "tabular-nums", textAlign: "right" }}
                 />
-                <span style={{ fontSize: 12.5, color: "rgba(255,255,255,.64)" }}>sec</span>
+                <span style={{ fontSize: 13, color: T.label3 }}>sec</span>
               </div>
             </div>
             <div>
-              <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.6)", marginBottom: 6 }}>For</div>
+              <div style={{ ...sg.groupLabel, marginBottom: 8 }}>For</div>
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                 <input
                   type="number" min="0" value={durationMinInput} aria-label="Duration minutes"
                   onChange={(e) => setDurationMinInput(e.target.value)}
                   onBlur={commitDuration}
-                  style={{ width: 70, boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(0,0,0,0.3)", color: "#fff" }}
+                  style={{ ...sg.field, width: 76, minHeight: 46, boxSizing: "border-box", padding: "8px 12px", fontSize: 18, fontWeight: 700, fontVariantNumeric: "tabular-nums", textAlign: "right" }}
                 />
-                <span style={{ fontSize: 12.5, color: "rgba(255,255,255,.64)" }}>min</span>
+                <span style={{ fontSize: 13, color: T.label3 }}>min</span>
                 <input
                   type="number" min="0" max="59" value={durationSecInput} aria-label="Duration seconds"
                   onChange={(e) => setDurationSecInput(e.target.value)}
                   onBlur={commitDuration}
-                  style={{ width: 70, boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(0,0,0,0.3)", color: "#fff" }}
+                  style={{ ...sg.field, width: 76, minHeight: 46, boxSizing: "border-box", padding: "8px 12px", fontSize: 18, fontWeight: 700, fontVariantNumeric: "tabular-nums", textAlign: "right" }}
                 />
-                <span style={{ fontSize: 12.5, color: "rgba(255,255,255,.64)" }}>sec</span>
+                <span style={{ fontSize: 13, color: T.label3 }}>sec</span>
               </div>
             </div>
           </div>

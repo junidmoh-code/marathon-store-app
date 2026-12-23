@@ -24,6 +24,7 @@ import { useStockCells } from "./useStock";
 import { transferTargets, RECEIVING_DEFAULT } from "./locations";
 import { Card, Field, LocationPicker, NumberInput, TextInput, Toast, Empty } from "./widgets";
 import { GRAY, GREEN, RED, BLUE_L, BORDER, CARD, bGreen, bGhost, tabOn, tabOff, input } from "./ui";
+import { T, sg } from "../../theme/tokens";
 import { searchProducts } from "../../utils/productSearch";
 import { formatSize } from "../../utils/sizeLabel";
 import { SizeTag } from "../SizeTag";
@@ -37,8 +38,8 @@ import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 function Thumb({ product }) {
   const url = primaryPhotoUrl(product);
   if (url) return <PrimaryPhoto product={product} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }}
-    style={{ width: 34, height: 34, objectFit: "cover", borderRadius: 7, flexShrink: 0 }} />;
-  return <div style={{ width: 34, height: 34, borderRadius: 7, background: "rgba(255,197,143,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}>👟</div>;
+    style={{ width: 34, height: 34, objectFit: "cover", background: T.elev3, borderRadius: 7, flexShrink: 0 }} />;
+  return <div style={{ width: 34, height: 34, borderRadius: 7, background: T.elev3, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}>👟</div>;
 }
 
 // The chip IS the movement type + the ledger reason. `additive` types may only
@@ -169,11 +170,11 @@ export default function SetQuantity({ products, registry, actorRole, isAdmin, ca
       <Card>
         <Field label="Product">
           {product ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, background: CARD, border: BORDER, borderRadius: 9, padding: "7px 10px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, background: sg.well.background, border: sg.well.border, borderRadius: 14, padding: "8px 10px" }}>
               <Thumb product={product} />
               <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{product.name}</div>
               <button onClick={() => { setProductId(""); setTargets({}); setLastSaved(null); setQ(""); }}
-                style={{ background: "transparent", border: "1px solid rgba(232,115,10,.3)", borderRadius: 8, padding: "5px 10px", color: BLUE_L, fontSize: 11.5, cursor: "pointer" }}>Change</button>
+                style={{ background: sg.quiet.background, border: sg.quiet.border, borderRadius: 999, padding: "10px 14px", color: BLUE_L, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Change</button>
             </div>
           ) : (
             <>
@@ -185,11 +186,11 @@ export default function SetQuantity({ products, registry, actorRole, isAdmin, ca
                     <div style={{ fontSize: 12, color: GRAY, padding: "6px 2px" }}>No products match “{q.trim()}”.</div>
                   ) : matches.map(p => (
                     <button key={p.id} onClick={() => { setProductId(p.id); setTargets({}); setLastSaved(null); setQ(""); }}
-                      style={{ display: "flex", alignItems: "center", gap: 9, textAlign: "left", background: CARD, border: BORDER, borderRadius: 9, padding: "6px 9px", cursor: "pointer" }}>
+                      style={{ display: "flex", alignItems: "center", gap: 9, textAlign: "left", background: sg.well.background, border: sg.well.border, borderRadius: 12, padding: "8px 10px", minHeight: 48, flexShrink: 0, cursor: "pointer" }}>
                       <Thumb product={p} />
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 12.5, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
-                        {p.category && <div style={{ fontSize: 10, color: GRAY }}>{p.category}</div>}
+                        {p.category && <div style={{ fontSize: 11, color: GRAY }}>{p.category}</div>}
                       </div>
                     </button>
                   ))}
@@ -212,19 +213,19 @@ export default function SetQuantity({ products, registry, actorRole, isAdmin, ca
           <Field label="How is this change recorded?">
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {intents.map(i => (
-                <button key={i.key} type="button" onClick={() => setIntentKey(i.key)} style={intentKey === i.key ? tabOn : tabOff}>
+                <button key={i.key} type="button" onClick={() => setIntentKey(i.key)} style={{ ...(intentKey === i.key ? tabOn : tabOff), minHeight: 40 }}>
                   {i.label}
                 </button>
               ))}
             </div>
-            <div style={{ fontSize: 10, color: GRAY, marginTop: 5 }}>
+            <div style={{ fontSize: 11, color: GRAY, marginTop: 6 }}>
               {intent.additive
                 ? `Logged as “${intent.reason}” — adds to the current count (can't reduce it).`
                 : `Logged as “${intent.reason}” — sets the count to the entered value (up or down).`}
             </div>
           </Field>
 
-          <div style={{ fontSize: 11, color: GRAY, margin: "10px 0 8px", textTransform: "uppercase", letterSpacing: ".04em" }}>
+          <div style={{ ...sg.groupLabel, fontSize: 11, margin: "14px 0 10px" }}>
             New count per size
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(82px, 1fr))", gap: 8 }}>
@@ -236,10 +237,10 @@ export default function SetQuantity({ products, registry, actorRole, isAdmin, ca
               const badDir = touched && intent.additive && delta < 0;   // receipt/opening can't reduce
               return (
                 <div key={s}>
-                  <div style={{ fontSize: 12, color: "#fff", marginBottom: 2, textAlign: "center" }}><SizeTag size={s} item={product} /></div>
-                  <div style={{ fontSize: 9, color: GRAY, textAlign: "center", marginBottom: 2 }}>now {cur}</div>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: "#fff", marginBottom: 2, textAlign: "center", fontVariantNumeric: "tabular-nums" }}><SizeTag size={s} item={product} /></div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: T.label2, textAlign: "center", marginBottom: 4, fontVariantNumeric: "tabular-nums" }}>now {cur}</div>
                   <NumberInput value={raw ?? ""} onChange={(v) => setTargets(t => ({ ...t, [s]: v }))} placeholder="set to" />
-                  <div style={{ fontSize: 9, textAlign: "center", marginTop: 2, height: 12,
+                  <div style={{ fontSize: 12, fontWeight: 800, textAlign: "center", marginTop: 2, height: 15, lineHeight: "15px", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums",
                     color: !touched || delta === 0 ? "transparent" : badDir ? RED : delta > 0 ? GREEN : RED }}>
                     {badDir ? "can't reduce" : delta > 0 ? `+${delta}` : delta}
                   </div>
@@ -252,7 +253,7 @@ export default function SetQuantity({ products, registry, actorRole, isAdmin, ca
             <TextInput value={note} onChange={setNote} placeholder="PO #, found in back, damaged …" />
           </Field>
 
-          <button onClick={commit} disabled={busy || !pendingChanges.length} style={{ ...bGreen, width: "100%", marginTop: 6, opacity: (busy || !pendingChanges.length) ? 0.55 : 1 }}>
+          <button onClick={commit} disabled={busy || !pendingChanges.length} style={{ ...bGreen, ...sg.primary, width: "100%", minHeight: 48, fontSize: "0.95rem", marginTop: 6, opacity: (busy || !pendingChanges.length) ? 0.55 : 1 }}>
             {busy ? "Saving…" : pendingChanges.length ? `${intent.label} — ${pendingChanges.length} size${pendingChanges.length > 1 ? "s" : ""}` : "Enter a new count"}
           </button>
 

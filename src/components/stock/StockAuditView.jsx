@@ -26,6 +26,8 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { FONT } from "./ui";
+import { T, R, TYPE, sg } from "../../theme/tokens";
+import { StateBlock } from "../../theme/ui";
 import { usePathState } from "./useStock";
 import { formatSize } from "../../utils/sizeLabel";
 import {
@@ -41,13 +43,12 @@ import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 // White carries the content, one grey carries everything secondary, and the
 // only colour is the single accent the app already uses. A screen that reaches
 // for a third hue to say "look here" is a screen that has stopped ranking.
-const INK = "#fff";
-const DIM = "rgba(240,242,247,.635)";
-const FAINT = "rgba(240,242,247,.3)";
-const LINE = "1px solid rgba(255,255,255,.07)";
-const ACCENT = "#E8730A";
-const ACCENT_SOFT = "#FFC58F";
-const ALERT = "#F87171";
+const INK = T.label;
+const DIM = T.label2;
+const FAINT = T.label3;
+const LINE = `1px solid ${T.separator}`;
+const ACCENT_SOFT = T.accentText;
+const ALERT = T.redText;
 
 const shell = {
   minHeight: "100vh", background: "transparent", color: INK, fontFamily: FONT,
@@ -56,27 +57,27 @@ const shell = {
 };
 
 const seg = (on) => ({
-  flex: 1, padding: "9px 0", borderRadius: 8, border: "none", cursor: "pointer",
-  fontFamily: "inherit", fontSize: 13.5, fontWeight: on ? 700 : 500,
+  flex: 1, padding: "9px 0", minHeight: 44, borderRadius: R.sm, border: `1px solid ${on ? T.accentLine : "transparent"}`, cursor: "pointer",
+  fontFamily: "inherit", fontSize: 14, fontWeight: 700,
   letterSpacing: "-.01em",
-  background: on ? "rgba(255,255,255,.10)" : "transparent",
-  color: on ? INK : DIM,
+  background: on ? T.accentSoft : "transparent",
+  color: on ? T.accentText : DIM,
   transition: "background .15s ease, color .15s ease",
 });
 
 const chip = (on) => ({
-  padding: "6px 13px", borderRadius: 999, cursor: "pointer", fontFamily: "inherit",
-  fontSize: 12.5, fontWeight: on ? 700 : 500, letterSpacing: "-.01em",
-  border: `1px solid ${on ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.09)"}`,
-  background: on ? "rgba(255,255,255,.08)" : "transparent",
-  color: on ? INK : DIM,
+  padding: "6px 16px", minHeight: 44, borderRadius: 999, cursor: "pointer", fontFamily: "inherit",
+  fontSize: 13, fontWeight: 600, letterSpacing: "-.01em",
+  border: `1px solid ${on ? T.accentLine : T.cardRim}`,
+  background: on ? T.accentSoft : T.card,
+  color: on ? T.accentText : DIM,
 });
 
 const fixBtn = (busy) => ({
-  padding: "7px 15px", borderRadius: 999, cursor: busy ? "default" : "pointer",
-  fontFamily: "inherit", fontSize: 12.5, fontWeight: 700, letterSpacing: "-.01em",
-  border: `1px solid ${busy ? "rgba(255,255,255,.12)" : "rgba(232,115,10,.42)"}`,
-  background: busy ? "transparent" : "rgba(232,115,10,.13)",
+  padding: "7px 12px", minHeight: 44, borderRadius: 999, cursor: busy ? "default" : "pointer",
+  fontFamily: "inherit", fontSize: 13, fontWeight: 700, letterSpacing: "-.01em",
+  border: `1px solid ${busy ? T.separator : T.accentLine}`,
+  background: busy ? "transparent" : T.accentSoft,
   color: busy ? FAINT : ACCENT_SOFT,
   whiteSpace: "nowrap",
 });
@@ -92,8 +93,8 @@ const ANSWER = { out_of_stock: "Sold out", coming_tomorrow: "Tomorrow" };
 function Photo({ url, productId }) {
   return (
     <div style={{
-      width: 38, height: 46, flexShrink: 0, borderRadius: 7, overflow: "hidden",
-      background: "rgba(255,255,255,.045)",
+      width: 38, height: 46, flexShrink: 0, borderRadius: R.xs, overflow: "hidden",
+      background: T.elev3,
     }}>
       {url ? <PrimaryPhoto product={{ id: productId, photoUrl: url }} alt=""
         style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : null}
@@ -102,7 +103,7 @@ function Photo({ url, productId }) {
 }
 
 function Empty({ text }) {
-  return <div style={{ padding: "44px 0", textAlign: "center", color: FAINT, fontSize: 13 }}>{text}</div>;
+  return <div style={sg.card}><StateBlock title={text} /></div>;
 }
 
 // myShop: the viewer's /users/{uid}/destShop. A one-shop account sees only its
@@ -179,33 +180,33 @@ export default function StockAuditView({ onExit, products = [], myShop = null })
   return (
     <div style={shell}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-        <div style={{ fontSize: 21, fontWeight: 700, letterSpacing: "-.02em" }}>Stock Audit</div>
+        <div style={{ ...TYPE.title1 }}>Stock Audit</div>
         <button onClick={onExit}
-          style={{ background: "transparent", border: "none", color: DIM, fontSize: 14, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>
+          style={{ background: "transparent", border: "none", color: DIM, fontSize: 15, cursor: "pointer", fontFamily: "inherit", padding: "12px 0 12px 20px", margin: "-12px 0" }}>
           Done
         </button>
       </div>
 
       {/* One segmented control, full width — the iOS shape, not a row of pills
           competing with the chips below it. */}
-      <div style={{ display: "flex", gap: 2, padding: 2, borderRadius: 10, background: "rgba(255,255,255,.045)", marginBottom: 16 }}>
+      <div style={{ display: "flex", gap: 2, padding: 3, ...sg.card, borderRadius: R.md, marginBottom: 16 }}>
         <button onClick={() => setTab("oos")} style={seg(onHubs)}>Out of Stock</button>
         <button onClick={() => setTab("rot")} style={seg(!onHubs)}>Audit</button>
       </div>
 
-      <div style={{ display: "flex", gap: 7, marginBottom: 18 }}>
+      <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
         {chips.map((x) => (
           <button key={x.id} onClick={() => (onHubs ? setHub(x.id) : setStore(x.id))} style={chip(scope === x.id)}>
             {x.label}
           </button>
         ))}
-        <div style={{ marginLeft: "auto", alignSelf: "center", fontSize: 12, color: FAINT }}>
+        <div style={{ marginLeft: "auto", alignSelf: "center", fontSize: 12, color: DIM, fontVariantNumeric: "tabular-nums" }}>
           {snap.settled && data ? `${rows.length}` : ""}
         </div>
       </div>
 
       {!onHubs && !store && (
-        <div style={{ color: DIM, fontSize: 14, padding: "28px 0", textAlign: "center" }}>
+        <div style={{ ...sg.card, color: DIM, fontSize: 14, padding: "28px 16px", textAlign: "center", marginBottom: 12 }}>
           There is no Audit list for your shop.
         </div>
       )}
@@ -214,7 +215,7 @@ export default function StockAuditView({ onExit, products = [], myShop = null })
           the refill engine is off or Central is receiving — so a list can be
           days old, and silence about that is the lie. */}
       {stale && (
-        <div style={{ fontSize: 12, color: FAINT, marginBottom: 12 }}>{`Built ${data.saDate}`}</div>
+        <div style={{ fontSize: 12, color: DIM, marginBottom: 12 }}>{`Built ${data.saDate}`}</div>
       )}
       {results.settled && results.error && (
         <div style={{ fontSize: 12, color: ALERT, marginBottom: 12 }}>
@@ -233,7 +234,7 @@ export default function StockAuditView({ onExit, products = [], myShop = null })
                 : data.rotation?.rows?.length ? "All checked." : "Nothing to check."} />
           )
         : (
-          <div>
+          <div style={{ ...sg.card, padding: "0 10px" }}>
             {rows.map((r) => (
               <Row key={onHubs ? r.k : r.p}
                 photo={photoById.get(r.p)}
@@ -272,9 +273,9 @@ function Row({ photo, productId, name, detail, busy, onFix }) {
     <div style={{ display: "flex", gap: 13, alignItems: "center", padding: "13px 0", borderBottom: LINE }}>
       <Photo url={photo} productId={productId} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14.5, fontWeight: 600, letterSpacing: "-.01em", color: INK,
+        <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: "-.01em", color: INK,
                       overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</div>
-        <div style={{ fontSize: 12.5, color: DIM, marginTop: 3,
+        <div style={{ fontSize: 13, color: FAINT, fontVariantNumeric: "tabular-nums", marginTop: 3,
                       overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{detail}</div>
       </div>
       <button onClick={onFix} disabled={busy} style={fixBtn(busy)}>Fixed</button>

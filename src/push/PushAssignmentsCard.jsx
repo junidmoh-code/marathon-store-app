@@ -126,6 +126,7 @@ import { useNetwork } from "../utils/useNetwork";
 import { accountSections, sectionRecord, sectionName } from "../components/sectionAccess";
 // The one super-admin identity the rest of the admin surface uses.
 import { isSuperAdmin as isSuperAdminEmail } from "../config/superAdmins";
+import { T, R, TYPE, sg } from "../theme/tokens";
 
 // ── THE HUBS, GROUPED BY SECTION ─────────────────────────────────────────────
 // Every hub in the network registry, under the section it belongs to. Section 2
@@ -150,11 +151,11 @@ export function hubGroups(registry) {
 export const cardHubsFor = (registry) => [...pushHubsFor(registry), ...PUSH_SHOPS.filter((h) => !pushHubsFor(registry).includes(h))];
 
 const FONT    = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
-const CARD    = "#1c1c1e";
-const DIVIDER = "rgba(84,84,88,.5)";
+const CARD    = "rgba(8,10,15,.78)";
+const DIVIDER = "rgba(160,175,200,.16)";
 const BLUE    = "#E8730A";
-const GREEN   = "#34C759";
-const AMBER   = "#F5A623";
+const GREEN   = "#6FE08C";
+const AMBER   = "#FFD15C";
 const TEXT_2  = "#A7AFBD";
 
 export default function PushAssignmentsCard({ authUser, onExit }) {
@@ -167,7 +168,7 @@ export default function PushAssignmentsCard({ authUser, onExit }) {
         <div>
           <div style={{ fontSize: 15, color: "#fff", fontWeight: 700, marginBottom: 8 }}>Not authorised</div>
           <div style={{ fontSize: 13, lineHeight: 1.5 }}>Order alerts are assigned by the account owner.</div>
-          <button onClick={onExit} style={{ marginTop: 18, background: "transparent", border: 0, color: BLUE, fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>Back</button>
+          <button onClick={onExit} style={{ marginTop: 16, ...sg.quiet, borderRadius: R.pill, minHeight: 44, padding: "8px 20px", fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>Back</button>
         </div>
       </div>
     );
@@ -502,13 +503,13 @@ function PushAssignmentsAuthed({ onExit }) {
 
   return (
     <div style={{ minHeight: "100vh", background: "transparent", fontFamily: FONT, color: "#fff", paddingBottom: 60 }}>
-      <div style={{ maxWidth: 760, margin: "0 auto", padding: "44px 14px 0" }}>
-        <button onClick={onExit} style={{ background: "transparent", border: 0, color: BLUE, fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", padding: "6px 0", marginBottom: 10 }}>
+      <div style={{ maxWidth: 760, margin: "0 auto", padding: "44px 16px 0" }}>
+        <button onClick={onExit} style={{ background: "transparent", border: 0, color: T.accentText, fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", padding: "12px 0", marginBottom: 4 }}>
           ‹ Back
         </button>
 
-        <h1 style={{ fontSize: 26, fontWeight: 800, margin: "0 0 6px", letterSpacing: "-.02em" }}>Order alerts</h1>
-        <p style={{ fontSize: 13, lineHeight: 1.55, color: TEXT_2, margin: "0 0 18px" }}>
+        <h1 style={{ ...TYPE.largeTitle, margin: "0 0 8px" }}>Order alerts</h1>
+        <p style={{ fontSize: 13, lineHeight: 1.55, color: T.label2, margin: "0 0 20px" }}>
           Choose who is alerted when a shop places an order, and for which hub — and, under Website picks, which shop staff are nudged about a website pick waiting on their floor.
           Nobody is alerted unless you switch a hub on here — staff have no
           setting of their own. Someone on more than one hub hears about each of
@@ -516,14 +517,14 @@ function PushAssignmentsAuthed({ onExit }) {
         </p>
 
         {loadError && (
-          <div style={{ margin: "0 0 14px", padding: "11px 13px", borderRadius: 11, background: "rgba(245,166,35,.1)", border: "1px solid rgba(245,166,35,.3)", color: AMBER, fontSize: 12.5, lineHeight: 1.5 }}>
+          <div style={{ margin: "0 0 14px", padding: "12px 14px", borderRadius: R.md, background: T.elev1, border: "1px solid rgba(251,191,36,.45)", color: AMBER, fontSize: 13, lineHeight: 1.5 }}>
             Could not read the staff list, so this screen may be showing nothing
             rather than nobody. {loadError}
           </div>
         )}
 
         {assignError && (
-          <div style={{ margin: "0 0 14px", padding: "11px 13px", borderRadius: 11, background: "rgba(245,166,35,.1)", border: "1px solid rgba(245,166,35,.3)", color: AMBER, fontSize: 12.5, lineHeight: 1.5 }}>
+          <div style={{ margin: "0 0 14px", padding: "12px 14px", borderRadius: R.md, background: T.elev1, border: "1px solid rgba(251,191,36,.45)", color: AMBER, fontSize: 13, lineHeight: 1.5 }}>
             These are the real staff accounts, but who is already assigned could
             not be read — the switches below show nothing known, not nobody
             assigned. They are locked until it can be read, because switching
@@ -533,7 +534,7 @@ function PushAssignmentsAuthed({ onExit }) {
         )}
 
         {tokensError && (
-          <div style={{ margin: "0 0 14px", padding: "11px 13px", borderRadius: 11, background: "rgba(245,166,35,.1)", border: "1px solid rgba(245,166,35,.3)", color: AMBER, fontSize: 12.5, lineHeight: 1.5 }}>
+          <div style={{ margin: "0 0 14px", padding: "12px 14px", borderRadius: R.md, background: T.elev1, border: "1px solid rgba(251,191,36,.45)", color: AMBER, fontSize: 13, lineHeight: 1.5 }}>
             Assignments work, but this screen cannot see whose device can
             actually be reached, so every row says “device unknown”.
             {" "}{tokensError} (PUSH-TOKENS-ADMIN-READ-RULE.md)
@@ -541,7 +542,7 @@ function PushAssignmentsAuthed({ onExit }) {
         )}
 
         {mutesError && (
-          <div style={{ margin: "0 0 14px", padding: "11px 13px", borderRadius: 11, background: "rgba(245,166,35,.1)", border: "1px solid rgba(245,166,35,.3)", color: AMBER, fontSize: 12.5, lineHeight: 1.5 }}>
+          <div style={{ margin: "0 0 14px", padding: "12px 14px", borderRadius: R.md, background: T.elev1, border: "1px solid rgba(251,191,36,.45)", color: AMBER, fontSize: 13, lineHeight: 1.5 }}>
             Assignments work, but this screen cannot see who has muted their own
             alerts, so no row can say. Somebody assigned here may be silencing
             it at their end without this screen showing it.
@@ -550,7 +551,7 @@ function PushAssignmentsAuthed({ onExit }) {
         )}
 
         {rosterTruncated && (
-          <div style={{ margin: "0 0 14px", padding: "11px 13px", borderRadius: 11, background: "rgba(245,166,35,.1)", border: "1px solid rgba(245,166,35,.3)", color: AMBER, fontSize: 12.5, lineHeight: 1.5 }}>
+          <div style={{ margin: "0 0 14px", padding: "12px 14px", borderRadius: R.md, background: T.elev1, border: "1px solid rgba(251,191,36,.45)", color: AMBER, fontSize: 13, lineHeight: 1.5 }}>
             There are more staff accounts than this screen reads in one go, so
             this is not the whole list and somebody may be missing from it.
             Nobody has been assigned or unassigned by that. This needs a change
@@ -559,7 +560,7 @@ function PushAssignmentsAuthed({ onExit }) {
         )}
 
         {failedNames.length > 0 && (
-          <div style={{ margin: "0 0 14px", padding: "11px 13px", borderRadius: 11, background: "rgba(245,166,35,.1)", border: "1px solid rgba(245,166,35,.3)", color: AMBER, fontSize: 12.5, lineHeight: 1.5 }}>
+          <div style={{ margin: "0 0 14px", padding: "12px 14px", borderRadius: R.md, background: T.elev1, border: "1px solid rgba(251,191,36,.45)", color: AMBER, fontSize: 13, lineHeight: 1.5 }}>
             {failedNames.join(", ")} did not save, and {failedNames.length > 1 ? "those rows have" : "that row has"} been
             put back. If this is the first time, the RTDB rules for
             /push_assignments and /push_hub_audience have not been published yet
@@ -568,7 +569,7 @@ function PushAssignmentsAuthed({ onExit }) {
         )}
 
         {rows !== null && (
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", margin: "0 0 14px", fontSize: 12, color: TEXT_2 }}>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", margin: "0 0 12px", fontSize: 13, color: T.label2, fontVariantNumeric: "tabular-nums" }}>
             {assignedCount === null ? (
               <span style={{ color: AMBER }}>{rows.length} accounts · assignments could not be read</span>
             ) : (
@@ -605,26 +606,26 @@ function PushAssignmentsAuthed({ onExit }) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search staff"
-          style={{ width: "100%", boxSizing: "border-box", marginBottom: 14, padding: "11px 13px", borderRadius: 11, border: `1px solid ${DIVIDER}`, background: CARD, color: "#fff", fontSize: 14, fontFamily: "inherit", outline: "none" }}
+          style={{ width: "100%", boxSizing: "border-box", marginBottom: 14, padding: "12px 16px", minHeight: 48, ...sg.field, background: CARD, borderRadius: R.pill, fontSize: 16, fontFamily: "inherit", outline: "none" }}
         />
         )}
 
         {rows === null && loadError ? (
           // NOT an empty list. "No staff accounts match that" over a failed
           // read is the screen asserting something it does not know.
-          <div style={{ color: AMBER, fontSize: 13, lineHeight: 1.6, padding: "26px 4px" }}>
+          <div style={{ ...sg.card, color: AMBER, fontSize: 13, lineHeight: 1.6, padding: "24px 16px" }}>
             The staff list could not be read, so there is nothing to show here —
             this is not an empty roster.
-            <button onClick={load} disabled={loading} style={{ display: "block", marginTop: 12, background: "transparent", border: 0, color: BLUE, fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer", padding: 0 }}>
+            <button onClick={load} disabled={loading} style={{ display: "block", marginTop: 12, ...sg.quiet, borderRadius: R.pill, minHeight: 44, fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer", padding: "8px 20px" }}>
               Try again
             </button>
           </div>
         ) : rows === null ? (
-          <div style={{ color: TEXT_2, fontSize: 13, padding: "26px 4px" }}>Loading staff accounts…</div>
+          <div style={{ ...sg.card, color: T.label2, fontSize: 14, textAlign: "center", padding: "32px 16px" }}>Loading staff accounts…</div>
         ) : filtered.length === 0 ? (
-          <div style={{ color: TEXT_2, fontSize: 13, padding: "26px 4px" }}>No staff accounts match that.</div>
+          <div style={{ ...sg.card, color: T.label2, fontSize: 14, textAlign: "center", padding: "32px 16px" }}>No staff accounts match that.</div>
         ) : (
-          <div style={{ borderRadius: 14, overflow: "hidden", background: CARD, border: `1px solid ${DIVIDER}` }}>
+          <div style={{ ...sg.card, overflow: "hidden" }}>
             {filtered.map((row, i) => (
               <StaffRow
                 key={row.uid}
@@ -641,7 +642,7 @@ function PushAssignmentsAuthed({ onExit }) {
           </div>
         )}
 
-        <p style={{ fontSize: 11.5, lineHeight: 1.6, color: "rgba(240,242,247,.621)", margin: "18px 2px 0" }}>
+        <p style={{ fontSize: 12, lineHeight: 1.6, color: T.label2, margin: "20px 4px 0" }}>
           “No device” means that person’s browser has never been given permission
           to show alerts, so nothing can reach them yet — assigning them stores
           the decision but sends nothing until they open the app and switch
@@ -681,16 +682,16 @@ function StaffRow({ row, last, busy, saved, locked, groups, registry, onToggle }
 
   return (
     <div style={{
-      display: "flex", alignItems: "center", gap: 12, padding: "12px 14px",
+      display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, padding: "14px 16px",
       borderBottom: last ? "none" : `1px solid ${DIVIDER}`,
       opacity: busy ? 0.55 : 1, transition: "opacity .15s",
     }}>
-      <span style={{ minWidth: 0, flex: 1 }}>
-        <span style={{ display: "block", fontSize: 14, fontWeight: 650, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+      <span style={{ minWidth: 0, flex: "1 1 180px" }}>
+        <span style={{ display: "block", fontSize: 15, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {row.name}
           {saved && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: GREEN }}>Saved ✓</span>}
         </span>
-        <span style={{ display: "block", fontSize: 11.5, color: TEXT_2, marginTop: 2 }}>
+        <span style={{ display: "block", fontSize: 12, color: TEXT_2, marginTop: 2 }}>
           {bits.join(" · ")}
           {" · "}
           {/* THREE STATES, NOT TWO. `null` is "the read did not come back",
@@ -735,11 +736,11 @@ function StaffRow({ row, last, busy, saved, locked, groups, registry, onToggle }
 
       {/* ONE SWITCH PER HUB, UNDER ITS SECTION. The section caption is drawn
           only when there is more than one group to tell apart. */}
-      <span style={{ display: "flex", flexDirection: "column", gap: 6, flex: "0 1 auto", alignItems: "flex-end" }}>
+      <span style={{ display: "flex", flexDirection: "column", gap: 8, flex: "0 1 auto", alignItems: "flex-start" }}>
         {groups.map((group) => (
-          <span key={group.section} data-hub-group={group.section} style={{ display: "flex", gap: 7, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <span key={group.section} data-hub-group={group.section} style={{ display: "flex", gap: 7, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-start" }}>
             {groups.length > 1 && (
-              <span style={{ fontSize: 10.5, fontWeight: 700, color: TEXT_2, letterSpacing: ".04em", textTransform: "uppercase" }}>{group.name}</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: TEXT_2, letterSpacing: ".04em", textTransform: "uppercase" }}>{group.name}</span>
             )}
             {group.hubs.map(({ id: hub, label }) => {
               const on = row.hubs.includes(hub);
@@ -758,12 +759,12 @@ function StaffRow({ row, last, busy, saved, locked, groups, registry, onToggle }
                   disabled={busy || off}
                   onClick={() => onToggle(hub)}
                   style={{
-                    minWidth: 62, padding: "8px 10px", borderRadius: 10, cursor: busy ? "wait" : (off ? "not-allowed" : "pointer"),
+                    minWidth: 62, minHeight: 40, padding: "8px 12px", borderRadius: R.pill, cursor: busy ? "wait" : (off ? "not-allowed" : "pointer"),
                     opacity: off ? 0.45 : 1,
                     fontFamily: "inherit", fontSize: 12.5, fontWeight: 700,
-                    color: on ? "#fff" : "rgba(240,242,247,.634)",
-                    background: on ? "rgba(232,115,10,.3)" : "rgba(255,255,255,.045)",
-                    border: `1px solid ${on ? "rgba(232,115,10,.62)" : "rgba(255,255,255,.1)"}`,
+                    color: on ? T.accentPale : T.label2,
+                    background: on ? T.accentSoft : T.fill2,
+                    border: `1px solid ${on ? T.accent : T.separator}`,
                     transition: "background .15s, border-color .15s, color .15s",
                   }}>
                   {label}

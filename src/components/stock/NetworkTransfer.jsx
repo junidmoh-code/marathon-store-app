@@ -32,6 +32,7 @@ import { usePermissions } from "../PermissionsContext";
 import { applyMovement } from "./applyMovement";
 import { encodeSizeKey, stockCellPath, decodedCellKey, stockSizeKey } from "../../utils/sizeKey";
 import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, bGreen, FONT } from "./ui";
+import { T, sg } from "../../theme/tokens";
 import { SizeStepperChip, CHIP_GRID } from "./healthWidgets";
 import MissingCard, { primaryBtn } from "./MissingCard";
 import { whyProduct, brandOf, categoryLabelOf } from "./missingScreenCore";
@@ -96,15 +97,15 @@ const STD_FALLBACK = {
 // A destination pill: a full-size tap target that plainly reads on or off.
 const bigPill = (on) => ({
   minHeight: 46, padding: "10px 20px", borderRadius: 999, fontSize: 14.5, fontWeight: 800, cursor: "pointer", fontFamily: FONT,
-  border: on ? "1px solid rgba(232,115,10,.7)" : "1px solid rgba(255,255,255,.16)",
-  background: on ? "rgba(232,115,10,.24)" : "rgba(255,255,255,.03)",
-  color: on ? "#fff" : "rgba(255,255,255,.646)",
+  border: on ? sg.tinted.border : sg.quiet.border,
+  background: on ? T.accentSoft : T.fill2,
+  color: on ? T.accentText : T.label2,
 });
 const destChip = (on) => ({
   padding: "8px 13px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
-  border: on ? "1px solid rgba(232,115,10,.55)" : "1px solid rgba(255,255,255,.1)",
-  background: on ? "rgba(232,115,10,.15)" : "rgba(255,255,255,.03)",
-  color: on ? BLUE_L : "rgba(255,255,255,.64)",
+  border: on ? sg.tinted.border : sg.quiet.border,
+  background: on ? T.accentSoft : T.fill2,
+  color: on ? T.accentText : T.label2, minHeight: 40,
 });
 
 // `allStock` is passed IN by HealthView rather than subscribed here. Two
@@ -1412,7 +1413,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
       <div key={u.key} data-solved-key={u.key} style={{ ...GLASS, padding: "9px 12px", marginBottom: 8, fontSize: 12.5, opacity: undone ? 0.55 : 1 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {!compact && (
-            <div style={{ width: 44, height: 44, borderRadius: 9, overflow: "hidden", flexShrink: 0, background: "rgba(232,115,10,.1)" }}>
+            <div style={{ width: 44, height: 44, borderRadius: 9, overflow: "hidden", flexShrink: 0, background: T.elev3 }}>
               {(p || u.photo) && <PrimaryPhoto product={p || { id: u.pid, photoUrl: u.photo }} productId={u.pid} snapshot={u.photo || null} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
             </div>
           )}
@@ -1422,7 +1423,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
           </span>
           {!undone && canUndo(u) && (
             <button onClick={() => undoEntry(u)} disabled={!!ui.busy}
-                    style={{ background: "rgba(251,191,36,.08)", border: "1px solid rgba(251,191,36,.4)", color: AMBER, borderRadius: 10, padding: "7px 12px", fontWeight: 700, fontSize: 12, cursor: "pointer", fontFamily: FONT, flexShrink: 0 }}>
+                    style={{ background: "rgba(251,191,36,.08)", border: "1px solid rgba(251,191,36,.4)", color: AMBER, borderRadius: 999, minHeight: 40, padding: "7px 14px", fontWeight: 700, fontSize: 12, cursor: "pointer", fontFamily: FONT, flexShrink: 0 }}>
               {ui.busy ? "…" : "Undo"}
             </button>
           )}
@@ -1490,7 +1491,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
   const viewOnly = !canAct ? <div style={{ color: AMBER, fontSize: 12.5, marginBottom: 10 }}>You need a stock role to solve or move — viewing only.</div> : null;
 
   // MARK & HIDE — the bar that turns the list into checkboxes.
-  const smallBtn = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.12)", color: "rgba(255,255,255,.6)", borderRadius: 10, padding: "9px 12px", minHeight: 40, fontWeight: 600, fontSize: 12.5, cursor: "pointer", fontFamily: FONT };
+  const smallBtn = { background: sg.quiet.background, border: sg.quiet.border, color: T.label2, borderRadius: 999, padding: "9px 12px", minHeight: 40, fontWeight: 600, fontSize: 12.5, cursor: "pointer", fontFamily: FONT };
   // Shown while marking even if the last card has just gone (another device
   // solved it) — its Cancel is the way out of the mode.
   const selectBar = canAct && (cards.length > 0 || selectMode) ? (
@@ -1655,12 +1656,12 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
                     should be carried at — any in either or both sections —
                     and confirm once. A store that cannot be routed to is
                     listed with its reason and cannot be ticked. */}
-                <div style={{ fontSize: 10.5, color: GRAY, textTransform: "uppercase", letterSpacing: ".05em", margin: "2px 0 6px" }}>
+                <div style={{ ...sg.groupLabel, fontSize: 11, margin: "4px 0 8px" }}>
                   Carry at
                 </div>
                 {blocks.map((b) => (
                   <div key={b.section} style={{ marginBottom: 8 }}>
-                    <div style={{ fontSize: 10.5, color: "rgba(255,255,255,.628)", margin: "0 0 5px" }}>{b.name}</div>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: T.label2, margin: "0 0 6px" }}>{b.name}</div>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {b.stores.map((st) => {
                         const on = ticks.includes(st.id);
@@ -1797,7 +1798,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
                 </button>
 </>}
         {panel === "move" && <>
-                <div style={{ fontSize: 10.5, color: GRAY, textTransform: "uppercase", letterSpacing: ".05em", margin: "2px 0 6px" }}>
+                <div style={{ ...sg.groupLabel, fontSize: 11, margin: "4px 0 8px" }}>
                   Missing from: {card.missing.map((l) => LOC_LABEL[l]).join(" · ")}
                 </div>
                 <div style={CHIP_GRID}>
@@ -1822,7 +1823,7 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
                 )}
                 <button data-action="confirm-move" onClick={() => transfer(card)} disabled={!!moveBlocked}
                         title={moveBlocked || undefined}
-                        style={{ ...bGreen, width: "100%", marginTop: 10, padding: "12px", opacity: moveBlocked ? 0.5 : 1 }}>
+                        style={{ ...bGreen, ...sg.primary, width: "100%", minHeight: 48, fontVariantNumeric: "tabular-nums", marginTop: 12, padding: "12px", opacity: moveBlocked ? 0.5 : 1 }}>
                   {busyPid === card.pid ? "Transferring…" : `Transfer ${total} unit${total === 1 ? "" : "s"} to ${LOC_LABEL[dest]}`}
                 </button>
 </>}
@@ -1833,12 +1834,12 @@ export function useProductSolve({ products = [], category = "all", allStock = {}
   const bulkBar = (
     <>
       {selectMode && selectedPids.length > 0 && (
-        <div style={{ ...GLASS, position: "sticky", bottom: 8, padding: "10px 12px", marginTop: 10, background: "rgba(13,16,22,.97)" }}>
+        <div style={{ ...GLASS, position: "sticky", bottom: 8, padding: "10px 12px", marginTop: 10, background: T.elev1 }}>
           {/* ONE primary action: hide everything marked, no reason attached —
               the owner's stated flow (2026-08-13). The two reason tags stay
               as secondary chips for the batches that want one. */}
           <button onClick={() => bulkHide()} disabled={bulkBusy}
-                  style={{ ...bGreen, width: "100%", padding: "12px", fontSize: 13 }}>
+                  style={{ ...bGreen, ...sg.primary, width: "100%", minHeight: 48, padding: "12px", fontSize: 14 }}>
             {bulkBusy ? "Hiding…" : `Hide ${selectedPids.length} marked`}
           </button>
           <div style={{ fontSize: 11, color: GRAY, margin: "8px 0 6px" }}>

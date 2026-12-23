@@ -34,7 +34,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { setUpdateBusy } from "../../update/updateChecker";
 import { searchProducts } from "../../utils/productSearch";
 import { SizeTag } from "../SizeTag.jsx";
-import { FONT, BG, CARD, BORDER, GRAY, GREEN, RED, AMBER, BLUE_L, bGreen, bBlue, bGray, bGhost, input, tabOn, tabOff } from "./ui";
+import { T, R, SHADOW, sg } from "../../theme/tokens";
+import { FONT, BG, CARD, BORDER, GREEN, RED, AMBER, BLUE_L, bGreen, bBlue, bGray, bGhost, input, tabOn, tabOff } from "./ui";
 import { Toast } from "./widgets";
 import { labelFor } from "./locations";
 import { installBarcodeListener, subscribeBarcode } from "./barcodeListener";
@@ -107,12 +108,12 @@ function shopCodesOf(product) {
 // ─── Shared bits ─────────────────────────────────────────────────────────────
 
 function Photo({ product, size = 96, radius = 14, full = false }) {
-  const empty = <div style={{ width: size, height: size, borderRadius: radius, background: "rgba(255,197,143,.08)",
+  const empty = <div style={{ width: size, height: size, borderRadius: radius, background: T.elev3,
                          display: "flex", alignItems: "center", justifyContent: "center", fontSize: size / 3, flexShrink: 0 }}>👟</div>;
   return <PrimaryPhoto product={product} fallback={empty} size={full ? "full" : "thumb"}
               onError={(e) => { e.currentTarget.style.display = "none"; }}
               style={{ width: size, height: size, objectFit: "cover", borderRadius: radius, flexShrink: 0,
-                       border: "1px solid rgba(255,255,255,.1)" }} />;
+                       background: T.elev3, border: `1px solid ${T.separator}` }} />;
 }
 
 // The DOMINANT size picker — the one control the operator must never miss.
@@ -126,12 +127,13 @@ function SizeGrid({ sizes, chosen, onPick, marks = {}, disabled }) {
           <button key={s} type="button" disabled={disabled} onClick={() => onPick(s)}
             style={{ minHeight: 64, borderRadius: 14, cursor: "pointer", position: "relative",
                      fontSize: 22, fontWeight: 900, fontFamily: FONT, letterSpacing: "-0.01em",
-                     background: active ? "rgba(74,222,128,.22)" : "rgba(232,115,10,.13)",
-                     border: active ? "2px solid rgba(74,222,128,.9)" : "2px solid rgba(232,115,10,.45)",
-                     color: active ? "#B7F0CC" : "#F0F2F7" }}>
+                     fontVariantNumeric: "tabular-nums",
+                     background: active ? T.greenSoft : T.fill2,
+                     border: active ? `2px solid ${T.green}` : `2px solid ${T.cardRim}`,
+                     color: active ? T.greenText : T.label }}>
             <SizeTag size={s} />
             {mark != null && (
-              <span style={{ position: "absolute", top: 5, right: 7, fontSize: 10.5, fontWeight: 800, color: GREEN }}>{mark}</span>
+              <span style={{ position: "absolute", top: 5, right: 7, fontSize: 11, fontWeight: 800, color: T.greenText }}>{mark}</span>
             )}
           </button>
         );
@@ -145,10 +147,10 @@ function SizeGrid({ sizes, chosen, onPick, marks = {}, disabled }) {
 
 function BigButton({ children, onClick, tone = "blue", disabled, style }) {
   const tones = {
-    blue: { background: "rgba(232,115,10,.18)", border: "2px solid rgba(232,115,10,.55)", color: "#F0F2F7" },
-    green: { background: "rgba(74,222,128,.18)", border: "2px solid rgba(74,222,128,.6)", color: "#B7F0CC" },
-    ghost: { background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.16)", color: "rgba(240,242,247,.75)" },
-    red: { background: "rgba(248,113,113,.14)", border: "2px solid rgba(248,113,113,.5)", color: "#FFC9C9" },
+    blue: { background: T.accentSoft, border: `2px solid ${T.accentLine}`, color: T.label },
+    green: { background: T.greenSoft, border: `2px solid ${T.green}`, color: T.greenText },
+    ghost: { background: T.fill2, border: `1px solid ${T.separator}`, color: T.label2 },
+    red: { background: T.redSoft, border: `2px solid ${T.red}`, color: T.redText },
   };
   return (
     <button type="button" disabled={disabled} onClick={onClick}
@@ -189,8 +191,8 @@ function LeftoverExits({ product, twin, busy, onMerge, onDeactivate }) {
         <button type="button" disabled={busy} onClick={() => onMerge(product, twin.product)}
           style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left",
                    padding: 10, borderRadius: 15, fontFamily: FONT, cursor: busy ? "not-allowed" : "pointer",
-                   opacity: busy ? 0.45 : 1, background: "rgba(232,115,10,.13)",
-                   border: "2px solid rgba(232,115,10,.55)", color: "#F0F2F7" }}>
+                   opacity: busy ? 0.45 : 1, background: T.accentSoft,
+                   border: `2px solid ${T.accentLine}`, color: T.label }}>
           <Photo product={twin.product} size={56} radius={12} />
           <span style={{ minWidth: 0, flex: 1 }}>
             <span style={{ display: "block", fontSize: 12, fontWeight: 800, letterSpacing: ".04em", color: BLUE_L }}>
@@ -199,7 +201,7 @@ function LeftoverExits({ product, twin, busy, onMerge, onDeactivate }) {
             <span style={{ display: "block", fontSize: 15, fontWeight: 800, color: "#fff", lineHeight: 1.25, marginTop: 2 }}>
               {twin.product.name}
             </span>
-            <span style={{ display: "block", fontSize: 11.5, color: GRAY, marginTop: 2 }}>
+            <span style={{ display: "block", fontSize: 11.5, color: T.label3, marginTop: 2 }}>
               {twin.units > 0 ? `holds ${twin.units} unit${twin.units === 1 ? "" : "s"} · ` : "holds no stock · "}
               {twin.reason}
             </span>
@@ -223,13 +225,13 @@ function LeftoverExits({ product, twin, busy, onMerge, onDeactivate }) {
 // of the screen (the defect this rebuild removes).
 function Panel({ title, onClose, children }) {
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#04060A", overflowY: "auto",
+    <div className="sg-cover" style={{ position: "fixed", inset: 0, zIndex: 60, overflowY: "auto",
                   fontFamily: FONT, color: "#fff", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "14px 16px 60px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 0 14px" }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: BLUE_L, letterSpacing: ".02em" }}>{title}</div>
+          <div style={{ fontSize: 17, fontWeight: 800, color: BLUE_L, letterSpacing: "-0.01em", minWidth: 0, paddingRight: 12 }}>{title}</div>
           <button type="button" onClick={onClose}
-            style={{ ...bGhost, padding: "10px 18px", fontSize: 14, borderRadius: 12 }}>✕ Close</button>
+            style={{ ...bGhost, padding: "10px 18px", minHeight: 44, fontSize: 14, borderRadius: R.sm, flexShrink: 0 }}>✕ Close</button>
         </div>
         {children}
       </div>
@@ -1305,14 +1307,14 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
 
   const header = (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "50px 16px 10px" }}>
-      <div onClick={() => (hub ? setHub("") : onExit && onExit())}
-           style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)",
-                    borderRadius: 10, padding: "9px 15px", fontSize: 13, color: "rgba(255,255,255,.7)", cursor: "pointer" }}>
+      <div onClick={() => (hub ? setHub("") : onExit && onExit())} className="sg-press"
+           style={{ ...sg.quiet, background: T.card, color: T.label2, borderRadius: R.sm, padding: "0 15px", minHeight: 44,
+                    display: "flex", alignItems: "center", boxSizing: "border-box", fontSize: 13, cursor: "pointer" }}>
         ← {hub ? "Hubs" : "Back"}
       </div>
       <div style={{ textAlign: "center" }}>
-        <div style={{ fontSize: 10, color: "rgba(255,255,255,.628)", letterSpacing: ".5px" }}>Hub Stock Cleanup</div>
-        <div style={{ fontSize: 15, fontWeight: 800, color: BLUE_L }}>{hub ? cleanupHubLabel(hub) : "Choose hub"}</div>
+        <div style={{ ...sg.groupLabel, fontSize: 11, color: T.label2 }}>Hub Stock Cleanup</div>
+        <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: "-0.02em", color: T.label }}>{hub ? cleanupHubLabel(hub) : "Choose hub"}</div>
       </div>
       <div style={{ width: 78 }} />
     </div>
@@ -1326,12 +1328,12 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
         <div style={{ maxWidth: 560, margin: "0 auto", padding: "20px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
           {countCardHubs().map((h) => (
             <button key={h} type="button" onClick={() => setHub(h)}
-              style={{ minHeight: 96, borderRadius: 18, fontSize: 26, fontWeight: 900, fontFamily: FONT, cursor: "pointer",
-                       background: "rgba(232,115,10,.14)", border: "2px solid rgba(232,115,10,.5)", color: "#F0F2F7" }}>
+              style={{ minHeight: 96, borderRadius: R.lg, fontSize: 26, fontWeight: 800, fontFamily: FONT, cursor: "pointer",
+                       letterSpacing: "-0.02em", background: T.card, border: `2px solid ${T.cardRim}`, boxShadow: SHADOW.card, color: T.label }}>
               {cleanupHubLabel(h)}
             </button>
           ))}
-          <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.55, padding: "4px 2px" }}>
+          <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.55, padding: "4px 2px" }}>
             Displays on the shop floor ARE hub stock. Register them here, then count the hub.
           </div>
         </div>
@@ -1348,12 +1350,12 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
         <div style={{ display: "flex", gap: 8, margin: "8px 0 6px" }}>
           {[["register", "Register"], ["count", "Count"], ["leftovers", `Leftovers${hubStock && !leftoversUnknown ? ` · ${leftovers.length}` : ""}`]].map(([id, label]) => (
             <button key={id} type="button" onClick={() => setTab(id)}
-              style={{ ...(tab === id ? tabOn : tabOff), flex: 1, minHeight: 46, fontSize: 14, borderRadius: 12 }}>
+              style={{ ...(tab === id ? tabOn : tabOff), flex: 1, minHeight: 46, fontSize: 14, borderRadius: 12, padding: "7px 6px", fontVariantNumeric: "tabular-nums" }}>
               {label}
             </button>
           ))}
         </div>
-        <div style={{ fontSize: 12.5, color: GRAY, margin: "0 2px 14px", fontVariantNumeric: "tabular-nums" }}>
+        <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.45, margin: "0 2px 14px", fontVariantNumeric: "tabular-nums" }}>
           {tab === "register" && <>Scanned <strong style={{ color: progress.seen >= progress.expected && progress.expected > 0 ? GREEN : BLUE_L }}>{progress.seen}</strong> of {progress.expected} products holding stock here · {progress.units} display units added</>}
           {tab === "count" && <>Counted <strong style={{ color: countDone >= countTotal && countTotal > 0 ? GREEN : BLUE_L }}>{countDone}</strong> of {Math.max(countTotal, countDone)} size cells</>}
           {tab === "leftovers" && (leftoversUnknown
@@ -1366,7 +1368,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
           <div style={{ margin: "0 0 14px" }}><CountModeToggle hub={hub} /></div>
         )}
 
-        {loading && <div style={{ color: GRAY, fontSize: 13, padding: "18px 2px" }}>Loading {cleanupHubLabel(hub)}…</div>}
+        {loading && <div style={{ color: T.label2, fontSize: 13, padding: "18px 2px" }}>Loading {cleanupHubLabel(hub)}…</div>}
         {loadError && <div style={{ color: RED, fontSize: 13, padding: "10px 2px" }}>Could not load: {loadError}</div>}
 
         {/* ── REGISTER — find the shoe FIRST (owner correction 2026-08-06) ──
@@ -1379,18 +1381,18 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
             <input value={query} onChange={(e) => setQuery(e.target.value)}
                    placeholder="Search the catalogue by name…"
                    autoFocus={false}
-                   style={{ ...input, width: "100%", boxSizing: "border-box", minHeight: 58, fontSize: 17, fontWeight: 600 }} />
+                   style={{ ...input, background: T.card, borderRadius: R.md, width: "100%", boxSizing: "border-box", minHeight: 58, fontSize: 17, fontWeight: 600 }} />
             {searchHits.length > 0 && (
               <div style={{ display: "flex", flexDirection: "column", gap: 7, marginTop: 10 }}>
                 {searchHits.slice(0, searchShown).map((p) => (
                   <button key={p.id} type="button"
                     onClick={() => { setPanel(registerPanelFor(p)); setQuery(""); ensureAllStock().catch(() => {}); }}
                     style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 12px", textAlign: "left", cursor: "pointer",
-                             background: CARD, border: BORDER, borderRadius: 13 }}>
+                             background: T.card, border: `1px solid ${T.cardRim}`, borderRadius: R.md }}>
                     <Photo product={p} size={52} radius={10} />
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
-                      <div style={{ fontSize: 11.5, color: GRAY }}>
+                      <div style={{ fontSize: 11.5, color: T.label3 }}>
                         {p.styleCodeNormalised ? `style № on file · ` : ""}{realSizes(p).length} sizes
                       </div>
                     </div>
@@ -1398,7 +1400,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                 ))}
                 {searchHits.length > searchShown && (
                   <button type="button" onClick={() => setSearchShown((n) => n + SEARCH_PAGE)}
-                    style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.14)", color: "rgba(240,242,247,.75)",
+                    style={{ ...sg.quiet, background: T.card, color: T.label2,
                              borderRadius: 12, minHeight: 46, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
                     Show more — {searchHits.length - searchShown} of {searchHits.length} matches below
                   </button>
@@ -1410,8 +1412,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                 registered yet. Tap a shoe you are holding. */}
             {!query.trim() && (
               <div style={{ marginTop: 18 }}>
-                <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase",
-                              color: "rgba(240,242,247,.646)", marginBottom: 8 }}>
+                <div style={{ ...sg.groupLabel, color: T.label2, marginBottom: 8 }}>
                   Not yet registered — holds stock at {cleanupHubLabel(hub)}
                 </div>
                 {leftoversUnknown && (
@@ -1420,7 +1421,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                   </div>
                 )}
                 {!leftoversUnknown && leftovers.length === 0 && (
-                  <div style={{ fontSize: 13, color: GRAY, padding: "8px 2px" }}>
+                  <div style={{ fontSize: 13, color: T.label2, padding: "8px 2px" }}>
                     Everything holding stock here has been registered. Search above for anything else on the floor.
                   </div>
                 )}
@@ -1429,13 +1430,13 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                     <button key={product.id} type="button"
                       onClick={() => { setPanel(registerPanelFor(product)); ensureAllStock().catch(() => {}); }}
                       style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 12px", textAlign: "left", cursor: "pointer",
-                               background: "rgba(13,16,22,.7)", border: "1px solid rgba(255,197,143,.22)", borderRadius: 13 }}>
+                               background: T.card, border: `1px solid ${T.cardRim}`, borderRadius: R.md }}>
                       <Photo product={product} size={52} radius={10} />
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{product.name}</div>
-                        <div style={{ fontSize: 11.5, color: GRAY }}>{hubQty} in stock here · not seen on the floor yet</div>
+                        <div style={{ fontSize: 11.5, color: T.label3 }}>{hubQty} in stock here · not seen on the floor yet</div>
                       </div>
-                      <span style={{ fontSize: 12, fontWeight: 800, color: BLUE_L }}>Register →</span>
+                      <span style={{ fontSize: 12, fontWeight: 800, color: BLUE_L, whiteSpace: "nowrap", flexShrink: 0 }}>Register →</span>
                     </button>
                   ))}
                 </div>
@@ -1443,21 +1444,21 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
             )}
 
             {/* Optional shortcut only — never the default, never required. */}
-            <div style={{ marginTop: 22, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,.07)" }}>
-              <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.634)", marginBottom: 8 }}>
+            <div style={{ marginTop: 22, paddingTop: 14, borderTop: `1px solid ${T.separator}` }}>
+              <div style={{ fontSize: 12, color: T.label2, marginBottom: 8 }}>
                 Shortcut, if this shoe happens to carry one of our shop barcode stickers:
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button type="button" disabled={busy} onClick={() => setCameraOpen(true)}
-                  style={{ ...bGhost, fontSize: 12.5, minHeight: 42, padding: "0 14px" }}>
+                  style={{ ...bGhost, background: T.card, fontSize: 12.5, minHeight: 44, padding: "0 14px" }}>
                   Scan a shop barcode
                 </button>
                 <form onSubmit={(e) => { e.preventDefault(); const v = manual.trim(); setManual(""); if (v) handleCode(v); }}
                       style={{ display: "flex", gap: 6, flex: 1 }}>
                   <input value={manual} onChange={(e) => setManual(e.target.value)}
                          placeholder="…or type its digits"
-                         style={{ ...input, flex: 1, minHeight: 42, fontSize: 12.5, opacity: 0.85 }} />
-                  <button type="submit" style={{ ...bGhost, minHeight: 42, padding: "0 12px", fontSize: 12.5 }}>Go</button>
+                         style={{ ...input, background: T.card, flex: 1, minWidth: 0, minHeight: 44, fontSize: 13 }} />
+                  <button type="submit" style={{ ...bGhost, background: T.card, minHeight: 44, minWidth: 48, padding: "0 12px", fontSize: 12.5 }}>Go</button>
                 </form>
               </div>
             </div>
@@ -1472,14 +1473,14 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
         {!loading && tab === "count" && (
           <>
             {countsAllCategories(hub) ? (
-              <div data-testid="all-category-help" style={{ fontSize: 12.5, color: "#F0F2F7", margin: "0 2px 10px", lineHeight: 1.55,
-                            background: "rgba(232,115,10,.08)", border: "1px solid rgba(232,115,10,.3)", borderRadius: 11, padding: "9px 11px" }}>
+              <div data-testid="all-category-help" style={{ fontSize: 13, color: T.label2, margin: "0 0 10px", lineHeight: 1.55,
+                            background: T.card, border: `1px solid ${T.cardRim}`, borderRadius: R.md, padding: "11px 13px" }}>
                 <strong>{cleanupHubLabel(hub)} counts everything — shoes, clothing, one-size.</strong> Scan an item's shop
                 barcode: each scan of the same item and size adds one. When that shelf is done, tap{" "}
                 {canAdjust ? "Adjust" : "Flag"} (or Shelf matches). Shoes without a barcode: photograph the tongue label.
               </div>
             ) : (
-              <div style={{ fontSize: 12, color: GRAY, margin: "0 2px 10px" }}>
+              <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.5, margin: "0 2px 10px" }}>
                 Pick up a shoe and photograph the label <u>inside the tongue</u> — the style number
                 brings up its count. Not the shop barcode sticker, not the box.
               </div>
@@ -1488,9 +1489,9 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                 pulls carry no product or size, so no cell's shelf number can
                 ever include them (offShelf.js header). */}
             {offSources && offSources.laybyItems > 0 && (
-              <div style={{ fontSize: 11.5, color: AMBER, margin: "0 2px 10px", lineHeight: 1.5,
-                            background: "rgba(251,191,36,.06)", border: "1px solid rgba(251,191,36,.22)",
-                            borderRadius: 10, padding: "8px 11px" }}>
+              <div style={{ fontSize: 12, color: T.amberText, margin: "0 0 10px", lineHeight: 1.5,
+                            background: `linear-gradient(${T.amberSoft}, ${T.amberSoft}), ${T.card}`, border: "1px solid rgba(251,191,36,.3)",
+                            borderRadius: R.sm, padding: "9px 12px" }}>
                 {offSources.laybyItems} layby unit{offSources.laybyItems === 1 ? "" : "s"} pulled to shops are
                 still booked at this hub, and the layby records carry no product or size — a shelf here can be
                 short by units this screen cannot name. If a shortfall looks layby-shaped, flag it rather than
@@ -1502,24 +1503,24 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
             {/* Fallback 2 — search by name, small on purpose. */}
             <input value={query} onChange={(e) => setQuery(e.target.value)}
                    placeholder="…or search by name"
-                   style={{ ...input, width: "100%", boxSizing: "border-box", marginTop: 10, fontSize: 13.5, opacity: 0.85 }} />
+                   style={{ ...input, background: T.card, width: "100%", boxSizing: "border-box", marginTop: 10, minHeight: 46, fontSize: 14 }} />
             {searchHits.length > 0 && (
               <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
                 {searchHits.slice(0, searchShown).map((p) => (
                   <button key={p.id} type="button"
                     onClick={() => { setPanel(countPanelFor(p)); setQuery(""); }}
                     style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 11px", textAlign: "left", cursor: "pointer",
-                             background: CARD, border: BORDER, borderRadius: 12 }}>
+                             background: T.card, border: `1px solid ${T.cardRim}`, borderRadius: R.md }}>
                     <Photo product={p} size={40} radius={9} />
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ fontSize: 13.5, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
-                      <div style={{ fontSize: 11, color: GRAY }}>{realSizes(p).length} sizes</div>
+                      <div style={{ fontSize: 11, color: T.label3 }}>{realSizes(p).length} sizes</div>
                     </div>
                   </button>
                 ))}
                 {searchHits.length > searchShown && (
                   <button type="button" onClick={() => setSearchShown((n) => n + SEARCH_PAGE)}
-                    style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.14)", color: "rgba(240,242,247,.75)",
+                    style={{ ...sg.quiet, background: T.card, color: T.label2,
                              borderRadius: 12, minHeight: 46, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
                     Show more — {searchHits.length - searchShown} of {searchHits.length} matches below
                   </button>
@@ -1528,42 +1529,42 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
             )}
 
             {/* Fallback 3 — the shop-barcode shortcut. Optional, never the default. */}
-            <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,.07)" }}>
-              <div style={{ fontSize: 11.5, color: "rgba(240,242,247,.634)", marginBottom: 8 }}>
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: `1px solid ${T.separator}` }}>
+              <div style={{ fontSize: 12, color: T.label2, marginBottom: 8 }}>
                 Shortcut, if this shoe happens to carry one of our shop barcode stickers:
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button type="button" disabled={busy} onClick={() => setCameraOpen(true)}
-                  style={{ ...bGhost, fontSize: 12.5, minHeight: 42, padding: "0 14px" }}>
+                  style={{ ...bGhost, background: T.card, fontSize: 12.5, minHeight: 44, padding: "0 14px" }}>
                   Scan a shop barcode
                 </button>
                 <form onSubmit={(e) => { e.preventDefault(); const v = manual.trim(); setManual(""); if (v) handleCode(v); }}
                       style={{ display: "flex", gap: 6, flex: 1 }}>
                   <input value={manual} onChange={(e) => setManual(e.target.value)}
                          placeholder="…or type its digits"
-                         style={{ ...input, flex: 1, minHeight: 42, fontSize: 12.5, opacity: 0.85 }} />
-                  <button type="submit" style={{ ...bGhost, minHeight: 42, padding: "0 12px", fontSize: 12.5 }}>Go</button>
+                         style={{ ...input, background: T.card, flex: 1, minWidth: 0, minHeight: 44, fontSize: 13 }} />
+                  <button type="submit" style={{ ...bGhost, background: T.card, minHeight: 44, minWidth: 48, padding: "0 12px", fontSize: 12.5 }}>Go</button>
                 </form>
               </div>
             </div>
 
             <button type="button" onClick={() => setFullList(true)}
-              style={{ ...bGhost, width: "100%", marginTop: 14, minHeight: 46, borderRadius: 12, fontSize: 13 }}>
+              style={{ ...bGhost, background: T.card, width: "100%", marginTop: 14, minHeight: 46, borderRadius: 12, fontSize: 13 }}>
               Full list &amp; variance (browse every cell) →
             </button>
 
             {/* The calm "never registered" list — the point of pass two's misses. */}
             {Object.keys(unresolved).length > 0 && (
               <div style={{ marginTop: 22 }}>
-                <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase", color: "rgba(240,242,247,.64)", marginBottom: 8 }}>
+                <div style={{ ...sg.groupLabel, color: T.label2, marginBottom: 8 }}>
                   Scans nothing owns — never registered
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   {Object.entries(unresolved).map(([k, row]) => (
                     <div key={k} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px",
-                                          background: "rgba(251,191,36,.06)", border: "1px solid rgba(251,191,36,.22)", borderRadius: 11 }}>
+                                          background: `linear-gradient(${T.amberSoft}, ${T.amberSoft}), ${T.card}`, border: "1px solid rgba(251,191,36,.3)", borderRadius: R.sm }}>
                       <span style={{ fontSize: 13, fontWeight: 700, color: "#FDE9B0", flex: 1, overflowWrap: "anywhere" }}>{row?.code || k}</span>
-                      <span style={{ fontSize: 10.5, color: GRAY }}>{row?.context || ""}</span>
+                      <span style={{ fontSize: 11, color: T.label3 }}>{row?.context || ""}</span>
                     </div>
                   ))}
                 </div>
@@ -1575,15 +1576,15 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
         {/* ── LEFTOVERS ───────────────────────────────────────────────────── */}
         {!loading && tab === "leftovers" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {!allStock && <div style={{ color: GRAY, fontSize: 13 }}>Loading every location…</div>}
+            {!allStock && <div style={{ color: T.label2, fontSize: 13 }}>Loading every location…</div>}
             {leftoversUnknown && (
               <div style={{ color: AMBER, fontSize: 13 }}>Checking which products are registered…</div>
             )}
             {identity.refreshing && !leftoversUnknown && (
-              <div style={{ color: GRAY, fontSize: 12 }}>Refreshing registrations…</div>
+              <div style={{ color: T.label2, fontSize: 12 }}>Refreshing registrations…</div>
             )}
             {allStock && !leftoversUnknown && leftovers.length === 0 && (
-              <div style={{ textAlign: "center", padding: "40px 16px", color: "rgba(240,242,247,.64)" }}>
+              <div style={{ ...sg.card, textAlign: "center", padding: "39px 15px", color: T.label2 }}>
                 <div style={{ fontSize: 30, marginBottom: 10 }}>✅</div>
                 <div style={{ fontSize: 15, fontWeight: 700 }}>Nothing left over.</div>
                 <div style={{ fontSize: 13, marginTop: 6 }}>Every product holding stock at {cleanupHubLabel(hub)} was seen on the floor.</div>
@@ -1591,12 +1592,12 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
             )}
             {leftovers.map(({ product, hubQty, locations }) => (
               <div key={product.id}
-                   style={{ background: "rgba(13,16,22,.75)", border: "1px solid rgba(255,197,143,.28)", borderRadius: 18, padding: 16 }}>
+                   style={{ background: T.card, border: `1px solid ${T.cardRim}`, borderRadius: R.lg, padding: 16 }}>
                 <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
                   <Photo product={product} size={92} radius={14} />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontSize: 17, fontWeight: 800, color: "#fff", lineHeight: 1.25 }}>{product.name}</div>
-                    <div style={{ fontSize: 12.5, color: GRAY, marginTop: 4 }}>
+                    <div style={{ fontSize: 12.5, color: T.label3, marginTop: 4 }}>
                       Holds <strong style={{ color: AMBER }}>{hubQty}</strong> at {cleanupHubLabel(hub)}, and carries no
                       style code, claim or label alias
                     </div>
@@ -1619,9 +1620,9 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                   {(locations || locationsHolding(product.id, allStock || {})).map(({ loc, qty }) => (
                     <span key={loc} style={{ fontSize: 13, fontWeight: 800, padding: "7px 12px", borderRadius: 10,
                                              fontVariantNumeric: "tabular-nums",
-                                             background: qty < 0 ? "rgba(248,113,113,.12)" : "rgba(232,115,10,.12)",
-                                             border: qty < 0 ? "1px solid rgba(248,113,113,.4)" : "1px solid rgba(232,115,10,.35)",
-                                             color: qty < 0 ? "#FFC9C9" : "#F0F2F7" }}>
+                                             background: qty < 0 ? T.redSoft : T.fill2,
+                                             border: qty < 0 ? "1px solid rgba(255,69,58,.45)" : `1px solid ${T.separator}`,
+                                             color: qty < 0 ? T.redText : T.label }}>
                       {labelFor(loc, registry)} · {qty}
                     </span>
                   ))}
@@ -1647,18 +1648,18 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                 <div style={{ marginTop: 18, fontSize: 14, fontWeight: 800, color: AMBER }}>
                   Finished lines · {finishedLines.length}
                 </div>
-                <div style={{ fontSize: 12.5, color: GRAY, marginTop: -6 }}>
+                <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.45, marginTop: -6 }}>
                   No stock at any location, never registered — network-wide, wherever their empty cells sit.
                   The engine still watches those cells. Deactivate the ones that are done.
                 </div>
                 {finishedLines.map(({ product, cellLocs }) => (
                   <div key={product.id}
-                       style={{ background: "rgba(13,16,22,.75)", border: "1px dashed rgba(255,196,107,.4)", borderRadius: 18, padding: 16 }}>
+                       style={{ background: T.card, border: "1px dashed rgba(251,191,36,.4)", borderRadius: R.lg, padding: 16 }}>
                     <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
                       <Photo product={product} size={64} radius={12} />
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 15.5, fontWeight: 800, color: "#fff", lineHeight: 1.25 }}>{product.name}</div>
-                        <div style={{ fontSize: 12.5, color: GRAY, marginTop: 3 }}>
+                        <div style={{ fontSize: 12.5, color: T.label3, marginTop: 3 }}>
                           Zero stock everywhere · cells at {(cellLocs || []).map((l) => labelFor(l, registry)).join(", ")}
                         </div>
                       </div>
@@ -1685,18 +1686,18 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                 <div style={{ marginTop: 18, fontSize: 14, fontWeight: 800, color: BLUE_L }}>
                   Unregistered, not held here · {unregisteredElsewhere.length}
                 </div>
-                <div style={{ fontSize: 12.5, color: GRAY, marginTop: -6 }}>
+                <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.45, marginTop: -6 }}>
                   No style code, no claim, no label alias — and nothing on this hub's floor, so the
                   list above cannot show them. Their stock sits elsewhere, or they hold none at all.
                 </div>
                 {unregisteredElsewhere.map(({ product, net, cellLocs, locations }) => (
                   <div key={product.id}
-                       style={{ background: "rgba(13,16,22,.6)", border: "1px dashed rgba(255,197,143,.35)", borderRadius: 18, padding: 16 }}>
+                       style={{ background: T.card, border: `1px dashed ${T.cardRim}`, borderRadius: R.lg, padding: 16 }}>
                     <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
                       <Photo product={product} size={64} radius={12} />
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 15.5, fontWeight: 800, color: "#fff", lineHeight: 1.25 }}>{product.name}</div>
-                        <div style={{ fontSize: 12.5, color: GRAY, marginTop: 3 }}>
+                        <div style={{ fontSize: 12.5, color: T.label3, marginTop: 3 }}>
                           {net > 0
                             ? `${net} unit${net === 1 ? "" : "s"} — none of it here`
                             : cellLocs.length
@@ -1710,7 +1711,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                         {locations.map(({ loc, qty }) => (
                           <span key={loc} style={{ fontSize: 12.5, fontWeight: 800, padding: "6px 10px", borderRadius: 10,
                                                    fontVariantNumeric: "tabular-nums",
-                                                   background: "rgba(232,115,10,.1)", border: "1px solid rgba(232,115,10,.32)", color: BLUE_L }}>
+                                                   background: T.fill2, border: `1px solid ${T.separator}`, color: T.label }}>
                             {labelFor(loc, registry)} · {qty}
                           </span>
                         ))}
@@ -1732,21 +1733,21 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                 empty, the exact impression this section exists to prevent. */}
             {allStock && deactivatedRows.length > 0 && (
               <>
-                <div style={{ marginTop: 18, fontSize: 14, fontWeight: 800, color: GRAY }}>
+                <div style={{ marginTop: 18, fontSize: 14, fontWeight: 800, color: T.label }}>
                   Deactivated · {deactivatedRows.length}
                 </div>
-                <div style={{ fontSize: 12.5, color: GRAY, marginTop: -6 }}>
+                <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.45, marginTop: -6 }}>
                   No refills, sizes not orderable. Receiving stock into one reactivates it automatically
                   (a merge does not — tap Reactivate).
                 </div>
                 {deactivatedRows.map(({ product, units, locations }) => (
                   <div key={product.id}
-                       style={{ background: "rgba(13,16,22,.55)", border: "1px solid rgba(232,115,10,.25)", borderRadius: 18, padding: 16, opacity: .92 }}>
+                       style={{ background: T.card, border: `1px solid ${T.separator}`, borderRadius: R.lg, padding: 16, opacity: .92 }}>
                     <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
                       <Photo product={product} size={64} radius={12} />
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 15.5, fontWeight: 800, color: "#F0F2F7", lineHeight: 1.25 }}>{product.name}</div>
-                        <div style={{ fontSize: 12.5, color: GRAY, marginTop: 3 }}>{deactivationLine(product)}</div>
+                        <div style={{ fontSize: 12.5, color: T.label3, marginTop: 3 }}>{deactivationLine(product)}</div>
                         {units > 0 && (
                           <div style={{ fontSize: 12.5, fontWeight: 700, color: AMBER, marginTop: 3 }}>
                             Still holds {units} unit{units !== 1 ? "s" : ""} — reactivate or move it
@@ -1759,7 +1760,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
                         {locations.map(({ loc, qty }) => (
                           <span key={loc} style={{ fontSize: 12.5, fontWeight: 800, padding: "6px 10px", borderRadius: 10,
                                                    fontVariantNumeric: "tabular-nums",
-                                                   background: "rgba(255,196,107,.1)", border: "1px solid rgba(255,196,107,.35)", color: "#FFD9A0" }}>
+                                                   background: T.amberSoft, border: "1px solid rgba(251,191,36,.35)", color: T.amberText }}>
                             {labelFor(loc, registry)} · {qty}
                           </span>
                         ))}
@@ -1905,7 +1906,7 @@ export default function HubCleanup({ products = [], actorRole, viewer, onExit })
             <div style={{ textAlign: "center" }}>
               <Photo product={cand} size={220} radius={20} full />
               <div style={{ fontSize: 22, fontWeight: 900, margin: "16px 0 6px", lineHeight: 1.3 }}>{cand.name}</div>
-              <div style={{ fontSize: 12.5, color: GRAY, marginBottom: 20 }}>
+              <div style={{ fontSize: 12.5, color: T.label3, marginBottom: 20 }}>
                 Matched by this label's wording — confirm it and this reading files itself for next time.
               </div>
               <BigButton tone="green" disabled={busy} style={{ minHeight: 68, fontSize: 19 }}
@@ -2067,7 +2068,7 @@ function LinkPanel({ panel, products, busy, onPick, onNote, onClose }) {
           : shown ? <>“{shown}” reads cleanly but isn't registered to any product.</>
                   : <>This label's wording doesn't match anything registered.</>}
       </div>
-      <div style={{ fontSize: 12.5, color: GRAY, lineHeight: 1.55, marginBottom: 14 }}>
+      <div style={{ fontSize: 12.5, color: T.label3, lineHeight: 1.55, marginBottom: 14 }}>
         Some brands print a different code on every size of the same shoe. If this is a shoe
         we already have, link it — the next scan of this label will resolve by itself.
       </div>
@@ -2091,8 +2092,8 @@ function LinkPanel({ panel, products, busy, onPick, onNote, onClose }) {
           </div>
           {suggestions.length > suggestShown && (
             <button type="button" onClick={() => setSuggestShown((n) => n + SUGGEST_PAGE)}
-              style={{ width: "100%", marginTop: 8, background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.14)",
-                       color: "rgba(240,242,247,.75)", borderRadius: 12, minHeight: 44, fontSize: 13, fontWeight: 700,
+              style={{ ...sg.quiet, width: "100%", marginTop: 8,
+                       color: T.label2, borderRadius: 12, minHeight: 44, fontSize: 13, fontWeight: 700,
                        cursor: "pointer", fontFamily: FONT }}>
               Show {suggestions.length - suggestShown} more suggestion{suggestions.length - suggestShown === 1 ? "" : "s"}
             </button>
@@ -2121,20 +2122,20 @@ function LinkPanel({ panel, products, busy, onPick, onNote, onClose }) {
           {hits.slice(0, linkShown).map((p) => (
             <button key={p.id} type="button" disabled={busy} onClick={() => onPick(p)}
               style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 12px", textAlign: "left",
-                       cursor: "pointer", background: CARD, border: BORDER, borderRadius: 13 }}>
+                       cursor: "pointer", background: T.card, border: `1px solid ${T.cardRim}`, borderRadius: R.md }}>
               <Photo product={p} size={52} radius={10} />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
-                <div style={{ fontSize: 11.5, color: GRAY }}>
+                <div style={{ fontSize: 11.5, color: T.label3 }}>
                   {p.styleCodeNormalised ? `${formatStyleCodeForDisplay(p.styleCodeNormalised)} · ` : ""}{realSizes(p).length} sizes
                 </div>
               </div>
-              <span style={{ fontSize: 12, fontWeight: 800, color: BLUE_L }}>Link →</span>
+              <span style={{ fontSize: 12, fontWeight: 800, color: BLUE_L, whiteSpace: "nowrap", flexShrink: 0 }}>Link →</span>
             </button>
           ))}
           {hits.length > linkShown && (
             <button type="button" onClick={() => setLinkShown((n) => n + LINK_PAGE)}
-              style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.14)", color: "rgba(240,242,247,.75)",
+              style={{ ...sg.quiet, color: T.label2,
                        borderRadius: 12, minHeight: 46, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>
               Show more — {hits.length - linkShown} of {hits.length} matches below
             </button>
@@ -2142,9 +2143,9 @@ function LinkPanel({ panel, products, busy, onPick, onNote, onClose }) {
         </div>
       )}
       {q.trim() && hits.length === 0 && (
-        <div style={{ fontSize: 13, color: GRAY, padding: "10px 2px" }}>No product matches “{q}”.</div>
+        <div style={{ fontSize: 13, color: T.label3, padding: "10px 2px" }}>No product matches “{q}”.</div>
       )}
-      <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,.07)" }}>
+      <div style={{ marginTop: 18, paddingTop: 14, borderTop: `1px solid ${T.separator}` }}>
         <BigButton tone="ghost" disabled={busy} onClick={onNote} style={{ minHeight: 52, fontSize: 14 }}>
           It's genuinely not in the catalogue — note as never registered
         </BigButton>
@@ -2528,22 +2529,22 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
         <Photo product={product} size={84} />
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.25 }}>{product.name}</div>
-          <div style={{ fontSize: 12.5, color: GRAY, marginTop: 3 }}>Adds to {cleanupHubLabel(hub)} stock for the size you pick</div>
+          <div style={{ fontSize: 12.5, color: T.label3, marginTop: 3 }}>Adds to {cleanupHubLabel(hub)} stock for the size you pick</div>
           {/* THE CODE, ON THE REGISTER PANEL (owner spec 2026-08-23) — what
               this product ALREADY answers to, before anything new is captured
               below. Copyable in one tap. */}
           <IdentityLine {...identityFor(product, identityMap)} />
         </div>
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 16 }}>
-        {stockLocs === null && <span style={{ fontSize: 11.5, color: GRAY }}>Loading stock by location…</span>}
-        {stockLocs && stockLocs.length === 0 && <span style={{ fontSize: 11.5, color: GRAY }}>No stock recorded anywhere yet.</span>}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 16, minHeight: 28, alignContent: "flex-start", alignItems: "center" }}>
+        {stockLocs === null && <span style={{ fontSize: 11.5, color: T.label3 }}>Loading stock by location…</span>}
+        {stockLocs && stockLocs.length === 0 && <span style={{ fontSize: 11.5, color: T.label3 }}>No stock recorded anywhere yet.</span>}
         {(stockLocs || []).map(({ loc, qty: q }) => (
           <span key={loc} style={{ fontSize: 12, fontWeight: 800, padding: "5px 10px", borderRadius: 9,
                                    fontVariantNumeric: "tabular-nums",
-                                   background: q < 0 ? "rgba(248,113,113,.12)" : "rgba(232,115,10,.1)",
-                                   border: q < 0 ? "1px solid rgba(248,113,113,.35)" : "1px solid rgba(232,115,10,.28)",
-                                   color: q < 0 ? "#FFC9C9" : "#F0F2F7" }}>
+                                   background: q < 0 ? T.redSoft : T.fill2,
+                                   border: q < 0 ? "1px solid rgba(255,69,58,.45)" : `1px solid ${T.separator}`,
+                                   color: q < 0 ? T.redText : T.label }}>
             {labelFor(loc, registry)} · {q}
           </span>
         ))}
@@ -2567,7 +2568,7 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
       <div style={{ fontSize: 14, fontWeight: 800, letterSpacing: ".05em", margin: "0 0 4px" }}>
         1 · STYLE NUMBER — the label <u>inside the tongue</u>
       </div>
-      <div style={{ fontSize: 12, color: GRAY, marginBottom: 10 }}>
+      <div style={{ fontSize: 12, color: T.label3, marginBottom: 10 }}>
         Fold the tongue forward: the small printed label with a code like CT8527-016.
         Not the shop barcode sticker, not the box.
       </div>
@@ -2577,7 +2578,7 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
           <div style={{ background: "rgba(74,222,128,.08)", border: "1px solid rgba(74,222,128,.3)", borderRadius: 13,
                         padding: "12px 14px", fontSize: 14, color: "#B7F0CC" }}>
             ✓ Style number already on file: <strong>{product.styleCode || formatStyleCodeForDisplay(codeOnFile)}</strong>
-            <div style={{ fontSize: 11.5, color: GRAY, marginTop: 4 }}>
+            <div style={{ fontSize: 11.5, color: T.label3, marginTop: 4 }}>
               Nothing to capture — check it matches the tongue label of the shoe in your hand.
             </div>
           </div>
@@ -2593,7 +2594,7 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
             </div>
           ) : !onFileReaderOpen ? (
             <button type="button" onClick={() => setOnFileReaderOpen(true)}
-              style={{ background: "none", border: "none", color: "rgba(240,242,247,.63)", textDecoration: "underline",
+              style={{ background: "none", border: "none", color: T.label3, textDecoration: "underline", minHeight: 44, padding: "0 4px",
                        fontSize: 12, marginTop: 8, cursor: "pointer", fontFamily: FONT }}>
               Also capture the label wording (optional)
             </button>
@@ -2608,7 +2609,7 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
           <div style={{ background: "rgba(74,222,128,.08)", border: "1px solid rgba(74,222,128,.3)", borderRadius: 13,
                         padding: "12px 14px", fontSize: 14, color: "#B7F0CC",
                         display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ flex: 1 }}>✓ Style number: <strong>{chosenCode}</strong> <span style={{ color: GRAY, fontSize: 11.5 }}>({codeSource === "label" ? "read off the tongue label" : "typed"})</span></span>
+            <span style={{ flex: 1 }}>✓ Style number: <strong>{chosenCode}</strong> <span style={{ color: T.label3, fontSize: 11.5 }}>({codeSource === "label" ? "read off the tongue label" : "typed"})</span></span>
             <button type="button" onClick={() => { setChosenCode(null); setCodeSource(null); }}
               style={{ ...bGhost, fontSize: 12, minHeight: 38, padding: "0 12px" }}>✎ Change</button>
           </div>
@@ -2645,11 +2646,11 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 12 }}>
             {[...conflictOwners, product].map((p, i) => (
               <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: 12,
-                                       background: CARD, border: BORDER, borderRadius: 14 }}>
+                                       background: T.elev2, border: `1px solid ${T.cardRim}`, borderRadius: R.md }}>
                 <Photo product={p} size={110} radius={12} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 15.5, fontWeight: 800, lineHeight: 1.3 }}>{p.name}</div>
-                  <div style={{ fontSize: 11.5, color: GRAY, marginTop: 3 }}>
+                  <div style={{ fontSize: 11.5, color: T.label3, marginTop: 3 }}>
                     {i < conflictOwners.length ? "Already carries this code" : "The product you selected"}
                   </div>
                 </div>
@@ -2735,7 +2736,7 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
           <TongueLabelReader busy={busy} onCode={takeCode} onTokens={takeTokens} />
           {!skipOpen ? (
             <button type="button" onClick={() => setSkipOpen(true)}
-              style={{ background: "none", border: "none", color: "rgba(240,242,247,.63)", textDecoration: "underline",
+              style={{ background: "none", border: "none", color: T.label3, textDecoration: "underline", minHeight: 44, padding: "0 4px",
                        fontSize: 12, marginTop: 10, cursor: "pointer", fontFamily: FONT }}>
               This shoe has no readable style number
             </button>
@@ -2771,9 +2772,9 @@ function RegisterPanel({ panel, hub, registered, duplicates, products, busy, all
             {displayStoresForHub(hub).map((s) => (
               <button key={s} type="button" disabled={busy} onClick={() => setDispStore(s)}
                 style={{ flex: 1, minHeight: 56, borderRadius: 14, cursor: "pointer", fontSize: 16, fontWeight: 800, fontFamily: FONT,
-                         background: dispStore === s ? "rgba(74,222,128,.22)" : "rgba(232,115,10,.13)",
-                         border: dispStore === s ? "2px solid rgba(74,222,128,.9)" : "2px solid rgba(232,115,10,.45)",
-                         color: dispStore === s ? "#B7F0CC" : "#F0F2F7" }}>
+                         background: dispStore === s ? T.greenSoft : T.fill2,
+                         border: dispStore === s ? `2px solid ${T.green}` : `2px solid ${T.cardRim}`,
+                         color: dispStore === s ? T.greenText : T.label }}>
                 {displayStoreLabel(s)}
               </button>
             ))}
@@ -2930,7 +2931,7 @@ function CountPanel({ panel, hub, hubStock, counted, busy, canAdjust, offSources
         <Photo product={product} size={84} />
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.25 }}>{product.name}</div>
-          <div style={{ fontSize: 12.5, color: GRAY, marginTop: 3 }}>{cleanupHubLabel(hub)} · scan, confirm, continue</div>
+          <div style={{ fontSize: 12.5, color: T.label3, marginTop: 3 }}>{cleanupHubLabel(hub)} · scan, confirm, continue</div>
           {/* THE CODE, ON THE COUNT PAGE (owner spec 2026-08-23). Without it
               there is no way to read a number off the screen and go find this
               shoe's twin. Every code it answers to, every label wording filed
@@ -2985,9 +2986,9 @@ function CountPanel({ panel, hub, hubStock, counted, busy, canAdjust, offSources
           {!record && sources && (
             <>
               <div style={{ textAlign: "center", margin: "6px 0 16px" }}>
-                <div style={{ fontSize: 13, color: GRAY }}>Expect on this shelf</div>
-                <div style={{ fontSize: 44, fontWeight: 900, fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }}>{shelfExpected}</div>
-                <div style={{ fontSize: 13, color: GRAY }}>{unitWord} of size {sizeLabelOf(sizeKey)}</div>
+                <div style={{ fontSize: 13, color: T.label3 }}>Expect on this shelf</div>
+                <div style={{ fontSize: 52, fontWeight: 800, letterSpacing: "-0.03em", color: T.label, fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }}>{shelfExpected}</div>
+                <div style={{ fontSize: 13, color: T.label3 }}>{unitWord} of size {sizeLabelOf(sizeKey)}</div>
                 {panel.tally > 0 && sizeKey === scannedKey && (
                   <div data-testid="scan-tally" style={{ fontSize: 13, color: BLUE_L, marginTop: 8 }}>
                     Scanned {panel.tally} — scan the next one, or tap {canAdjust ? "Adjust" : "Flag"} when the shelf is done.
@@ -3025,15 +3026,15 @@ function CountPanel({ panel, hub, hubStock, counted, busy, canAdjust, offSources
               <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
                 <input inputMode="numeric" pattern="[0-9]*" value={actual} placeholder="Different? Enter the real count"
                        onChange={(e) => setActual(e.target.value.replace(/\D/g, ""))}
-                       style={{ ...input, flex: 1, minHeight: 56, fontSize: 17, textAlign: "center" }} />
+                       style={{ ...input, flex: 1, minWidth: 0, minHeight: 56, fontSize: 17, textAlign: "center" }} />
                 <button type="button" disabled={busy || actual === ""}
                   onClick={() => record_({ actualCount: Number(actual) })}
-                  style={{ ...bGreen, minHeight: 56, padding: "0 20px", fontSize: 15, opacity: actual === "" ? 0.4 : 1 }}>
+                  style={{ ...bGreen, minHeight: 56, minWidth: 92, borderRadius: R.sm, padding: "0 20px", fontSize: 15, opacity: actual === "" ? 0.4 : 1 }}>
                   {canAdjust ? "Adjust" : "Flag"}
                 </button>
               </div>
               {!canAdjust && (
-                <div style={{ fontSize: 11.5, color: GRAY, marginTop: 8 }}>
+                <div style={{ fontSize: 11.5, color: T.label3, marginTop: 8 }}>
                   Mismatches are flagged for an admin to apply — your count is never lost.
                 </div>
               )}

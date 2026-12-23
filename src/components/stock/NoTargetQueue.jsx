@@ -36,7 +36,8 @@ import { usePermissions } from "../PermissionsContext";
 import { isDeactivated } from "../../utils/deactivation";
 import { applyMovement } from "./applyMovement";
 import { encodeSizeKey } from "../../utils/sizeKey";
-import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, bGreen, FONT } from "./ui";
+import { GRAY, GREEN, RED, AMBER, BLUE_L, FONT } from "./ui";
+import { T, R, sg } from "../../theme/tokens";
 import { ProductCard, Badge, SizeStepperChip, SizeFactChip, CHIP_GRID } from "./healthWidgets";
 import { computeUnintroduced, stockedStandardSizes, destsFrom, effectiveRun, isBufferLike } from "./introduceExistingCore";
 import { currentNetwork } from "../../utils/networkStore";
@@ -98,11 +99,12 @@ function stockFingerprint(allStock, pid) {
 }
 
 const pill = (on) => ({
-  padding: "7px 13px", borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
-  border: on ? "1px solid rgba(232,115,10,.5)" : "1px solid rgba(255,255,255,.1)",
-  background: on ? "rgba(232,115,10,.14)" : "rgba(255,255,255,.03)",
-  color: on ? BLUE_L : "rgba(255,255,255,.634)",
+  minHeight: 44, padding: "8px 14px", borderRadius: R.pill, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
+  border: on ? `1px solid ${T.accentLine}` : `1px solid ${T.separator}`,
+  background: on ? T.accentSoft : T.fill2,
+  color: on ? T.accentPale : T.label2,
 });
+const GROUP = { ...sg.groupLabel, lineHeight: 1.4 };
 
 export default function NoTargetQueue({ products = [] }) {
   const allStock = useStockCells();
@@ -260,8 +262,8 @@ export default function NoTargetQueue({ products = [] }) {
 
   if (loading) {
     return (
-      <div style={{ ...GLASS, padding: 24, textAlign: "center" }}>
-        <div style={{ fontSize: 13.5, color: GRAY }}>Loading live stock and targets…</div>
+      <div style={{ ...sg.card, padding: "32px 20px", textAlign: "center" }}>
+        <div style={{ fontSize: 14, color: T.label3 }}>Loading live stock and targets…</div>
       </div>
     );
   }
@@ -403,9 +405,9 @@ export default function NoTargetQueue({ products = [] }) {
 
   if (!cards.length) {
     return (
-      <div style={{ ...GLASS, padding: 24, textAlign: "center" }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: GREEN }}>Queue clear 🎉</div>
-        <div style={{ color: GRAY, fontSize: 12.5, marginTop: 6 }}>
+      <div style={{ ...sg.card, padding: "32px 20px", textAlign: "center" }}>
+        <div style={{ fontSize: 20, fontWeight: 800, color: GREEN }}>Queue clear 🎉</div>
+        <div style={{ color: T.label3, fontSize: 13, lineHeight: 1.5, marginTop: 8 }}>
           Every product is introduced, excluded, or deliberately postponed.
           {migratableCount > 0 && <> {migratableCount} existing product{migratableCount === 1 ? "" : "s"} await engine onboarding under <b>Introduce Existing</b> on Health — not decisions, one tap.</>}
         </div>
@@ -418,19 +420,19 @@ export default function NoTargetQueue({ products = [] }) {
   return (
     <div>
       {doneMsg && (
-        <div style={{ ...GLASS, padding: "10px 13px", marginBottom: 12, fontSize: 12.5 }}>
+        <div style={{ ...sg.card, borderRadius: R.md, padding: "12px 14px", marginBottom: 12, fontSize: 13 }}>
           <span style={{ color: doneMsg.text.includes("failed") ? RED : GREEN, fontWeight: 700 }}>{doneMsg.name}</span>
           <span style={{ color: GRAY }}> — {doneMsg.text}</span>
         </div>
       )}
       {migratableCount > 0 && (
-        <div style={{ ...GLASS, padding: "10px 13px", marginBottom: 12, fontSize: 12.5, color: GRAY }}>
+        <div style={{ ...sg.card, borderRadius: R.md, padding: "12px 14px", marginBottom: 12, fontSize: 13, lineHeight: 1.5, color: T.label2 }}>
           {migratableCount} existing product{migratableCount === 1 ? "" : "s"} are waiting for engine onboarding — those are
           <b> not decisions</b>: use <b>Introduce Existing</b> on the Health screen to migrate them in one tap.
         </div>
       )}
       {newCount > 0 && (
-        <div style={{ fontSize: 10.5, color: GRAY, textTransform: "uppercase", letterSpacing: ".05em", margin: "2px 2px 8px" }}>
+        <div style={{ ...GROUP, margin: "4px 2px 10px" }}>
           New products at Central ({newCount}) — introduce into the network
         </div>
       )}
@@ -442,7 +444,7 @@ export default function NoTargetQueue({ products = [] }) {
         return (
           <React.Fragment key={card.key}>
             {showUnconfHeader && (
-              <div style={{ fontSize: 10.5, color: GRAY, textTransform: "uppercase", letterSpacing: ".05em", margin: "10px 2px 8px" }}>
+              <div style={{ ...GROUP, margin: "20px 2px 10px" }}>
                 Unconfigured stock at locations
               </div>
             )}
@@ -457,7 +459,7 @@ export default function NoTargetQueue({ products = [] }) {
               sub={card.network.filter((n) => n.units > 0).map((n) => `${locLabel(n.loc)} ${n.units}`).join(" · ")}
               right={
                 <button onClick={() => { setOpenKey(open ? null : card.key); setAction((a) => ({ ...a, [card.key]: card.isNew ? "wizard" : null })); }}
-                        style={{ background: "rgba(232,115,10,.08)", border: "1px solid rgba(232,115,10,.3)", color: BLUE_L, borderRadius: 10, padding: "7px 12px", fontWeight: 700, fontSize: 12, cursor: "pointer", fontFamily: FONT }}>
+                        style={{ ...sg.tinted, flexShrink: 0, minHeight: 44, borderRadius: R.sm, padding: "7px 14px", fontSize: 13, cursor: "pointer", fontFamily: FONT }}>
                   {open ? "Close" : card.isNew ? "Introduce" : "Decide"}
                 </button>
               }
@@ -473,7 +475,7 @@ export default function NoTargetQueue({ products = [] }) {
                       ? <button onClick={() => setAction((a) => ({ ...a, [card.key]: "wizard" }))} style={pill(mode === "wizard")} disabled={!isAdmin} title={isAdmin ? "" : "Admin only"}>Targets & distribution{!isAdmin ? " 🔒" : ""}</button>
                       : <button onClick={() => setAction((a) => ({ ...a, [card.key]: "targets" }))} style={pill(mode === "targets")} disabled={!isAdmin} title={isAdmin ? "" : "Admin only"}>Set targets{!isAdmin ? " 🔒" : ""}</button>}
                     <button onClick={() => setAction((a) => ({ ...a, [card.key]: "transfer" }))} style={pill(mode === "transfer")} disabled={!canTransfer}>Transfer</button>
-                    <button onClick={() => excludeHere(card)} style={pill(false)} disabled={!isAdmin || busyKey === card.key}
+                    <button onClick={() => excludeHere(card)} style={{ ...pill(false), background: "transparent", color: T.redText }} disabled={!isAdmin || busyKey === card.key}
                             title={isAdmin ? "Deliberate business decision: target 0" : "Admin only"}>Exclude{!isAdmin ? " 🔒" : ""}</button>
                     <button onClick={() => setAction((a) => ({ ...a, [card.key]: "later" }))} style={pill(mode === "later")}>Later…</button>
                   </div>
@@ -499,7 +501,7 @@ export default function NoTargetQueue({ products = [] }) {
                           ))}
                         </div>
                       )}
-                      <div style={{ color: GRAY, fontSize: 11, margin: "8px 0 4px" }}>
+                      <div style={{ color: T.label3, fontSize: 12, lineHeight: 1.45, margin: "10px 0 8px" }}>
                         Target per size{card.isNew ? " (applied to every ticked shop — Hub 2 automatically gets its deeper buffer run)" : ` at ${locLabel(card.loc)}`} — prefilled with the standard run:
                       </div>
                       <div style={CHIP_GRID}>
@@ -514,11 +516,11 @@ export default function NoTargetQueue({ products = [] }) {
                       </div>
 
                       {card.isNew && dist && (
-                        <div style={{ ...GLASS, padding: "10px 12px", marginTop: 10 }}>
-                          <div style={{ fontSize: 10.5, color: GRAY, textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 6 }}>Suggested initial distribution</div>
+                        <div style={{ ...sg.well, padding: "12px", marginTop: 12 }}>
+                          <div style={{ ...GROUP, marginBottom: 8 }}>Suggested initial distribution</div>
                           {dist.perLoc.map(({ loc, lines }) => (
                             <div key={loc} style={{ fontSize: 12.5, padding: "3px 0" }}>
-                              <span style={{ color: BLUE_L, fontWeight: 700 }}>{locLabel(loc)}: </span>
+                              <span style={{ color: T.label, fontWeight: 800 }}>{locLabel(loc)}: </span>
                               <span>{lines.map((l) => `${l.size}×${l.qty}`).join(" · ")}</span>
                             </div>
                           ))}
@@ -534,7 +536,7 @@ export default function NoTargetQueue({ products = [] }) {
                                 style={{ ...pill(false), flex: 1, padding: "12px", textAlign: "center" }}>Targets only</button>
                         {card.isNew && (
                           <button onClick={() => saveTargets(card, { distribute: true })} disabled={busyKey === card.key || !dist?.perLoc.length}
-                                  style={{ ...bGreen, flex: 2, padding: "12px", opacity: busyKey === card.key ? 0.6 : 1 }}>
+                                  style={{ ...sg.primary, flex: 2, minHeight: 48, borderRadius: R.sm, padding: "12px", fontSize: 14, cursor: "pointer", fontFamily: FONT, opacity: busyKey === card.key ? 0.6 : 1 }}>
                             {busyKey === card.key ? "Working…" : "Save targets & distribute"}
                           </button>
                         )}
@@ -563,7 +565,7 @@ export default function NoTargetQueue({ products = [] }) {
                         ))}
                       </div>
                       <button onClick={() => transfer(card)} disabled={busyKey === card.key}
-                              style={{ ...bGreen, width: "100%", marginTop: 10, padding: "12px", opacity: busyKey === card.key ? 0.6 : 1 }}>
+                              style={{ ...sg.primary, width: "100%", minHeight: 48, borderRadius: R.sm, marginTop: 12, padding: "12px", fontSize: 14, cursor: "pointer", fontFamily: FONT, opacity: busyKey === card.key ? 0.6 : 1 }}>
                         {busyKey === card.key ? "Transferring…" : "Transfer"}
                       </button>
                     </>

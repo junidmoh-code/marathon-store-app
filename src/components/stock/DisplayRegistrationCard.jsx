@@ -12,19 +12,18 @@
 // whole ~172 KB register node for its stat — a second identical read for a
 // cosmetic count doubled that bill on every admin home mount.
 import React from "react";
-import { CARD, BORDER } from "./ui";
+import { T, R, TYPE, sg } from "../../theme/tokens";
 
 export default function DisplayRegistrationCard({ onOpen }) {
   return (
-    <div style={{ background: CARD, border: BORDER, borderRadius: 15, padding: "16px 17px" }}>
+    <div style={{ ...sg.card, padding: 16, marginBottom: 12 }}>
       {/* Title only — owner asked for no description line (2026-08-26). */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" strokeWidth="2.2"><rect x="3" y="5" width="18" height="12" rx="2"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
-        <div style={{ fontWeight: 800, color: "#fff", fontSize: 15 }}>Display Registration</div>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="2.2"><rect x="3" y="5" width="18" height="12" rx="2"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
+        <div style={{ ...TYPE.headline, color: T.label }}>Display Registration</div>
       </div>
       <button onClick={onOpen}
-        style={{ width: "100%", padding: "10px 12px", borderRadius: 10, border: "1px solid rgba(251,191,36,.4)",
-                 background: "rgba(251,191,36,.1)", color: "#FBBF24", fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
+        style={{ ...sg.tinted, width: "100%", padding: "10px 12px", minHeight: 44, borderRadius: R.sm, fontSize: 14, cursor: "pointer" }}>
         Open →
       </button>
     </div>

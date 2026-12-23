@@ -16,8 +16,8 @@ import { resetPlateStatus } from "../../utils/concretePlateStatus";
 
 const call = (data) => httpsCallable(functions, "concretePlates", { timeout: 540000 })(data).then((r) => r.data);
 const callHS = (data) => httpsCallable(functions, "houseStyles", { timeout: 120000 })(data).then((r) => r.data);
-const box = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 14, padding: 12 };
-const btn = (primary) => ({ background: primary ? "#E5E5E5" : "rgba(255,255,255,.06)", color: primary ? "#000" : "rgba(255,255,255,.8)", border: "1px solid " + (primary ? "#E5E5E5" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
+const box = { background: "rgba(8,10,15,.78)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 22, padding: 14 };
+const btn = (primary) => ({ background: primary ? "#E5E5E5" : "rgba(255,255,255,.06)", color: primary ? "#000" : "rgba(255,255,255,.8)", border: "1px solid " + (primary ? "#E5E5E5" : "rgba(255,255,255,.14)"), borderRadius: 999, padding: "8px 14px", minHeight: 40, fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
 const PLATE_COST = "about R4 (one Gemini call)";
 const zar = (v) => (Number.isFinite(Number(v)) && v !== null ? `R${Number(v).toFixed(2)}` : null);
 
@@ -150,8 +150,8 @@ function PlateCard({ which, p, busy, onAct }) {
         {p.draft && <button style={btn(false)} disabled={!!busy || making} onClick={() => onAct({ action: "discard", which, version: p.draft.version })}>Discard</button>}
       </div>
       {confirm && (
-        <div role="dialog" onClick={() => setConfirm(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: "#141414", border: "1px solid rgba(255,255,255,.15)", borderRadius: 16, padding: 20, maxWidth: 380, width: "100%" }}>
+        <div role="dialog" className="sg-scrim" onClick={() => setConfirm(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div className="sg-dialog" onClick={(e) => e.stopPropagation()} style={{ background: "#0A0C10", border: "1px solid rgba(255,255,255,.2)", borderRadius: 22, padding: 20, maxWidth: 380, width: "100%" }}>
             <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 8 }}>Remake {p.label}?</div>
             <div style={{ fontSize: 13, color: "rgba(255,255,255,.7)", marginBottom: 14 }}>
               Gemini makes the plate again from the same photo — {PLATE_COST} — and then one test photo on it (one more call, about R4). The new plate waits here for your approval; {p.approved ? "the approved plate stays in use until then." : "nothing uses it until you approve it."}

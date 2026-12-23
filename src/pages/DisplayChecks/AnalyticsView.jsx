@@ -9,7 +9,8 @@
 // lands. Everything here needs no backend: it's derived from the live feed.
 
 import { useMemo } from "react";
-import { FONT, MONO, BLUE, BLUE_SOFT, AMBER, INK, GLASS_BG, GLASS_BORDER, PANEL, META } from "./tokens";
+import { FONT, MONO, INK, PANEL, META } from "./tokens";
+import { T } from "../../theme/tokens";
 import { deriveFeed, complianceOnly } from "./feedModel";
 import { SHOP_LABELS } from "../../utils/stores";
 
@@ -27,10 +28,10 @@ function humanDuration(ms) {
 
 function Kpi({ label, value, tint, sub }) {
   return (
-    <div style={{ ...PANEL, padding: "15px 16px" }}>
-      <div style={{ ...META, color: "rgba(240,242,247,.628)" }}>{label}</div>
-      <div style={{ fontFamily: MONO, fontSize: 26, fontWeight: 700, color: tint || INK, fontVariantNumeric: "tabular-nums", marginTop: 6 }}>{value}</div>
-      {sub != null && <div style={{ ...META, color: "rgba(240,242,247,.622)", marginTop: 3 }}>{sub}</div>}
+    <div style={{ ...PANEL, padding: 16 }}>
+      <div style={{ ...META }}>{label}</div>
+      <div style={{ fontFamily: MONO, fontSize: 26, fontWeight: 800, color: tint || INK, fontVariantNumeric: "tabular-nums", marginTop: 6 }}>{value}</div>
+      {sub != null && <div style={{ ...META, marginTop: 4 }}>{sub}</div>}
     </div>
   );
 }
@@ -38,7 +39,7 @@ function Kpi({ label, value, tint, sub }) {
 function Section({ title, children }) {
   return (
     <div style={{ ...PANEL, overflow: "hidden" }}>
-      <div style={{ padding: "13px 16px 11px", borderBottom: "1px solid rgba(255,255,255,.06)", ...META, color: BLUE_SOFT }}>{title}</div>
+      <div style={{ padding: "13px 16px 11px", borderBottom: `1px solid ${T.separator}`, ...META, fontSize: 12, color: T.label2 }}>{title}</div>
       <div>{children}</div>
     </div>
   );
@@ -84,16 +85,16 @@ export default function AnalyticsView({ store, wide, activeItems, completedItems
     return Object.entries(by).sort((a, b) => b[1] - a[1]);
   }, [waiting]);
 
-  if (!ready) return <div style={{ ...META, color: "rgba(240,242,247,.628)", padding: "20px 0" }}>READING TODAY…</div>;
+  if (!ready) return <div style={{ ...META, color: T.label2, padding: "20px 0" }}>READING TODAY…</div>;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div style={{ ...META, color: "rgba(240,242,247,.64)" }}>TODAY · {SHOP_LABELS[store]?.toUpperCase() || "—"}</div>
+      <div style={{ ...META, color: T.label2 }}>TODAY · {SHOP_LABELS[store]?.toUpperCase() || "—"}</div>
 
       <div style={{ display: "grid", gridTemplateColumns: wide ? "repeat(5,1fr)" : "repeat(2,1fr)", gap: 12 }}>
         <Kpi label="ASSIGNED" value={stats.assigned} />
-        <Kpi label="COMPLETED" value={stats.done} tint="#4ADE80" sub={`${stats.completionPct}%`} />
-        <Kpi label="OUTSTANDING" value={stats.outstanding} tint={stats.outstanding > 0 ? AMBER : INK} />
+        <Kpi label="COMPLETED" value={stats.done} tint={T.greenText} sub={`${stats.completionPct}%`} />
+        <Kpi label="OUTSTANDING" value={stats.outstanding} tint={stats.outstanding > 0 ? T.amberText : INK} />
         <Kpi label="HELD" value={stats.waiting} sub="waiting on stock" />
         <Kpi label="AVG TIME" value={humanDuration(avgMs)} sub="open → done" />
       </div>
@@ -101,25 +102,25 @@ export default function AnalyticsView({ store, wide, activeItems, completedItems
       <div style={{ display: "grid", gridTemplateColumns: wide ? "1fr 1fr" : "1fr", gap: 16 }}>
         <Section title="RESULTS">
           <div style={{ display: "flex" }}>
-            <div style={{ flex: 1, padding: "16px", borderRight: "1px solid rgba(255,255,255,.06)" }}>
-              <div style={{ fontFamily: MONO, fontSize: 24, fontWeight: 700, color: "#4ADE80", fontVariantNumeric: "tabular-nums" }}>{stats.confirmed}</div>
-              <div style={{ ...META, color: "rgba(240,242,247,.64)", marginTop: 4 }}>DISPLAY CONFIRMED</div>
+            <div style={{ flex: 1, padding: "16px", borderRight: `1px solid ${T.separator}` }}>
+              <div style={{ fontFamily: MONO, fontSize: 24, fontWeight: 700, color: T.greenText, fontVariantNumeric: "tabular-nums" }}>{stats.confirmed}</div>
+              <div style={{ ...META, marginTop: 4 }}>DISPLAY CONFIRMED</div>
             </div>
             <div style={{ flex: 1, padding: "16px" }}>
-              <div style={{ fontFamily: MONO, fontSize: 24, fontWeight: 700, color: stats.noStock > 0 ? "rgba(255,120,120,.9)" : INK, fontVariantNumeric: "tabular-nums" }}>{stats.noStock}</div>
-              <div style={{ ...META, color: "rgba(240,242,247,.64)", marginTop: 4 }}>NO STOCK</div>
+              <div style={{ fontFamily: MONO, fontSize: 24, fontWeight: 700, color: stats.noStock > 0 ? T.redText : INK, fontVariantNumeric: "tabular-nums" }}>{stats.noStock}</div>
+              <div style={{ ...META, marginTop: 4 }}>NO STOCK</div>
             </div>
           </div>
         </Section>
 
         <Section title="BY STAFF">
           {staff.length === 0 ? (
-            <div style={{ ...META, color: "rgba(240,242,247,.622)", padding: "18px 16px", textAlign: "center" }}>NO COMPLETIONS YET TODAY</div>
+            <div style={{ ...META, padding: "18px 16px", textAlign: "center" }}>NO COMPLETIONS YET TODAY</div>
           ) : staff.map(([who, s], i) => (
-            <div key={who} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "11px 16px", borderTop: i > 0 ? "1px solid rgba(255,255,255,.05)" : "none" }}>
+            <div key={who} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "11px 16px", borderTop: i > 0 ? `1px solid ${T.separator}` : "none" }}>
               <span style={{ fontFamily: FONT, fontSize: 13.5, fontWeight: 600, color: INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{who}</span>
-              <span style={{ fontFamily: MONO, fontSize: 13, color: "rgba(240,242,247,.7)", fontVariantNumeric: "tabular-nums" }}>
-                {s.done}{s.noStock > 0 && <span style={{ color: "rgba(255,120,120,.8)" }}> · {s.noStock} no-stock</span>}
+              <span style={{ fontFamily: MONO, fontSize: 13, color: T.label2, fontVariantNumeric: "tabular-nums" }}>
+                {s.done}{s.noStock > 0 && <span style={{ color: T.redText }}> · {s.noStock} no-stock</span>}
               </span>
             </div>
           ))}
@@ -128,16 +129,16 @@ export default function AnalyticsView({ store, wide, activeItems, completedItems
 
       <Section title="WAITING ON STOCK · BUYING SIGNAL">
         {heldProducts.length === 0 ? (
-          <div style={{ ...META, color: "rgba(240,242,247,.622)", padding: "18px 16px", textAlign: "center" }}>NOTHING HELD — EVERY SOLD SIZE HAD STOCK TO RESTOCK FROM</div>
+          <div style={{ ...META, padding: "18px 16px", textAlign: "center" }}>NOTHING HELD — EVERY SOLD SIZE HAD STOCK TO RESTOCK FROM</div>
         ) : heldProducts.map(([name, n], i) => (
-          <div key={name} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "11px 16px", borderTop: i > 0 ? "1px solid rgba(255,255,255,.05)" : "none" }}>
+          <div key={name} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "11px 16px", borderTop: i > 0 ? `1px solid ${T.separator}` : "none" }}>
             <span style={{ fontFamily: FONT, fontSize: 13.5, fontWeight: 600, color: INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
-            <span style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, color: AMBER, fontVariantNumeric: "tabular-nums" }}>{n}× held</span>
+            <span style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, color: T.amberText, fontVariantNumeric: "tabular-nums" }}>{n}× held</span>
           </div>
         ))}
       </Section>
 
-      <div style={{ ...META, color: "rgba(240,242,247,.614)", textAlign: "center", marginTop: 4 }}>
+      <div style={{ ...META, color: T.label2, textAlign: "center", marginTop: 4 }}>
         TODAY ONLY · MONTH-OVER-MONTH TRENDS ARRIVE WITH THE STATS FUNCTION
       </div>
     </div>

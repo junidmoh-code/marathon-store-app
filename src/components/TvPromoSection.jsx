@@ -14,6 +14,7 @@ import { ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "fi
 import { database, storage, auth } from "../firebase";
 import { useTvPromo, tvPromoMode, TV_PROMO_PATH, TV_PROMO_STORAGE_DIR } from "../utils/tvPromo";
 import { serverNowMs } from "../utils/serverTime";
+import { T, R, sg } from "../theme/tokens";
 
 const MAX_W = 1920;
 
@@ -30,8 +31,8 @@ async function toBannerWebp(file) {
 }
 
 const who = () => auth.currentUser?.email || auth.currentUser?.uid || "unknown";
-const card = { background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: 16 };
-const muted = { fontSize: 12.5, color: "rgba(255,255,255,.64)" };
+const card = { ...sg.card, padding: 15 };
+const muted = { fontSize: 13, color: T.label3 };
 
 export default function TvPromoSection() {
   const cfg = useTvPromo();
@@ -68,9 +69,9 @@ export default function TvPromoSection() {
   const styleBtn = (style, label) => (
     <button type="button" onClick={() => save({ style })} aria-pressed={cfg.style === style}
       style={{
-        flex: 1, padding: "9px 12px", borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 13.5,
-        border: "1px solid rgba(255,255,255,0.15)",
-        background: cfg.style === style ? "#E8730A" : "rgba(0,0,0,0.3)", color: cfg.style === style ? "#160A00" : "#fff",
+        ...sg.quiet, flex: 1, minHeight: 46, padding: "9px 12px", borderRadius: R.sm, cursor: "pointer", fontSize: 14,
+        border: cfg.style === style ? `1px solid ${T.accentLine}` : `1px solid ${T.separator}`,
+        background: cfg.style === style ? T.accentSoft : T.fill2, color: cfg.style === style ? T.accentText : T.label2,
       }}>{label}</button>
   );
 
@@ -78,7 +79,7 @@ export default function TvPromoSection() {
     <div style={{ ...card, display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <div>
-          <div style={{ fontWeight: 700 }}>TV promo banner</div>
+          <div style={{ fontWeight: 700, fontSize: 16 }}>TV promo banner</div>
           <div style={muted}>
             {!cfg.enabled ? "Off — the TV shows its normal footer."
               : showing === "photo" ? "Showing your photo across the bottom of the TV."
@@ -88,7 +89,7 @@ export default function TvPromoSection() {
         </div>
         <button type="button" onClick={() => save({ enabled: !cfg.enabled })} aria-label="Toggle TV promo banner"
           style={{ width: 52, height: 30, borderRadius: 15, border: "none", cursor: "pointer", position: "relative", flexShrink: 0,
-            background: cfg.enabled ? "#22C55E" : "rgba(255,255,255,0.2)" }}>
+            background: cfg.enabled ? T.green : T.fill }}>
           <span style={{ position: "absolute", top: 3, left: cfg.enabled ? 25 : 3, width: 24, height: 24, borderRadius: 12,
             background: "#fff", transition: "left .15s" }} />
         </button>
@@ -109,20 +110,19 @@ export default function TvPromoSection() {
             <div style={muted}>No photo yet — until you add one, the tape shows.</div>
           )}
           <label style={{
-            alignSelf: "flex-start", padding: "9px 16px", borderRadius: 8, cursor: "pointer",
-            background: "#E8730A", color: "#160A00", fontWeight: 700, fontSize: 13.5,
+            ...sg.tinted, alignSelf: "flex-start", display: "inline-flex", alignItems: "center", boxSizing: "border-box", minHeight: 46, padding: "9px 16px", borderRadius: R.sm, cursor: "pointer", fontSize: 14,
             opacity: uploading ? 0.6 : 1, pointerEvents: uploading ? "none" : "auto",
           }}>
             {uploading ? "Uploading…" : cfg.photoUrl ? "Replace photo" : "Add photo"}
             <input type="file" accept="image/*" onChange={onFile} disabled={uploading} style={{ display: "none" }} />
           </label>
-          <div style={{ fontSize: 11.5, color: "rgba(255,255,255,.628)" }}>
+          <div style={{ fontSize: 12, color: T.label3, lineHeight: 1.5 }}>
             Fills the strip under the fifth row. A wide banner (about 1920 × 300) fits edge to edge;
             a transparent PNG keeps its see-through parts.
           </div>
         </>
       )}
-      {error && <div style={{ color: "#F87171", fontSize: 12.5 }}>{error}</div>}
+      {error && <div style={{ color: T.redText, fontSize: 13 }}>{error}</div>}
     </div>
   );
 }

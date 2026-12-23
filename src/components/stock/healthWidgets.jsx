@@ -11,9 +11,10 @@
 //                      − / qty / + stepper, optional reject ✕ corner toggle
 
 import React from "react";
-import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, FONT } from "./ui";
+import { GRAY, GREEN, RED, AMBER, BLUE_L, FONT } from "./ui";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
+import { T, R, sg } from "../../theme/tokens";
 
 export function StatCard({ label, value, sub, tone = BLUE_L, onClick, wide }) {
   return (
@@ -21,16 +22,16 @@ export function StatCard({ label, value, sub, tone = BLUE_L, onClick, wide }) {
       onClick={onClick}
       disabled={!onClick}
       style={{
-        ...GLASS, fontFamily: FONT, textAlign: "left", cursor: onClick ? "pointer" : "default",
-        padding: "14px 15px", display: "flex", flexDirection: "column", gap: 4,
-        gridColumn: wide ? "1 / -1" : undefined, color: "#fff",
+        ...sg.card, fontFamily: FONT, textAlign: "left", cursor: onClick ? "pointer" : "default",
+        padding: 16, display: "flex", flexDirection: "column", gap: 4,
+        gridColumn: wide ? "1 / -1" : undefined, color: T.label,
         transition: "border-color 120ms ease",
       }}
     >
-      <div style={{ fontSize: 26, fontWeight: 800, color: tone, lineHeight: 1 }}>{value}</div>
-      <div style={{ fontSize: 12, fontWeight: 700, color: "#fff" }}>{label}</div>
-      {sub && <div style={{ fontSize: 10.5, color: GRAY, lineHeight: 1.35 }}>{sub}</div>}
-      {onClick && <div style={{ fontSize: 10, color: BLUE_L, marginTop: 2 }}>View →</div>}
+      <div style={{ fontSize: 34, fontWeight: 800, letterSpacing: "-.02em", fontVariantNumeric: "tabular-nums", color: tone === BLUE_L ? T.label : tone, lineHeight: 1.05, marginBottom: 4 }}>{value}</div>
+      <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3, color: T.label }}>{label}</div>
+      {sub && <div style={{ fontSize: 11, color: T.label3, lineHeight: 1.4 }}>{sub}</div>}
+      {onClick && <div style={{ fontSize: 11, fontWeight: 700, color: T.accentText, marginTop: "auto", paddingTop: 6 }}>View →</div>}
     </button>
   );
 }
@@ -38,14 +39,14 @@ export function StatCard({ label, value, sub, tone = BLUE_L, onClick, wide }) {
 export function DetailShell({ title, count, onBack, children, sub }) {
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "2px 0 12px" }}>
-        <button onClick={onBack} style={{ background: "rgba(232,115,10,.08)", border: "1px solid rgba(232,115,10,.25)", color: BLUE_L, borderRadius: 10, padding: "8px 12px", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: FONT }}>← Back</button>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "0 0 16px" }}>
+        <button onClick={onBack} style={{ ...sg.quiet, borderRadius: R.pill, padding: "0 14px", minHeight: 44, flexShrink: 0, fontSize: 13, cursor: "pointer", fontFamily: FONT }}>← Back</button>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 15, fontWeight: 800 }}>{title}</div>
-          {sub && <div style={{ fontSize: 11, color: GRAY, marginTop: 1 }}>{sub}</div>}
+          <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: "-.02em" }}>{title}</div>
+          {sub && <div style={{ fontSize: 11, color: T.label2, lineHeight: 1.45, marginTop: 2 }}>{sub}</div>}
         </div>
         {count != null && (
-          <span style={{ fontSize: 11.5, fontWeight: 700, color: BLUE_L, background: "rgba(232,115,10,.1)", border: "1px solid rgba(232,115,10,.3)", borderRadius: 999, padding: "4px 11px" }}>{count}</span>
+          <span style={{ ...sg.quiet, fontSize: 13, fontWeight: 800, fontVariantNumeric: "tabular-nums", borderRadius: R.pill, padding: "4px 12px" }}>{count}</span>
         )}
       </div>
       {children}
@@ -54,15 +55,15 @@ export function DetailShell({ title, count, onBack, children, sub }) {
 }
 
 const TONE_BG = {
-  [GREEN]: "rgba(0,150,70,.12)",
-  [RED]: "rgba(150,20,20,.12)",
-  [AMBER]: "rgba(245,158,11,.12)",
+  [GREEN]: T.greenSoft,
+  [RED]: T.redSoft,
+  [AMBER]: T.amberSoft,
   [BLUE_L]: "rgba(232,115,10,.12)",
 };
 
 export function Badge({ children, tone = BLUE_L }) {
   return (
-    <span style={{ fontSize: 10, fontWeight: 700, color: tone, background: TONE_BG[tone] || "rgba(232,115,10,.12)", border: `1px solid ${tone}55`, borderRadius: 6, padding: "2px 7px", whiteSpace: "nowrap" }}>
+    <span style={{ fontSize: 11, fontWeight: 700, color: tone, background: TONE_BG[tone] || "rgba(232,115,10,.12)", border: `1px solid ${tone}55`, borderRadius: R.pill, padding: "2px 8px", whiteSpace: "nowrap" }}>
       {children}
     </span>
   );
@@ -97,14 +98,14 @@ export function PhotoThumb({ url, product, productId, onOpen, size = 44, alt = "
         // rather than collapsed and the layout does not jump.
         onError={(e) => { e.currentTarget.style.visibility = "hidden"; }}
         style={{ width: size, height: size, objectFit: "cover", borderRadius: 10, flexShrink: 0,
-                 cursor: onOpen ? "zoom-in" : "default", border: "1px solid rgba(255,255,255,.08)",
-                 background: "rgba(232,115,10,.1)" }}
+                 cursor: onOpen ? "zoom-in" : "default", border: `1px solid ${T.separator}`,
+                 background: T.elev3 }}
       />
     );
   }
   return (
     <div aria-hidden="true"
-      style={{ width: size, height: size, borderRadius: 10, flexShrink: 0, background: "rgba(255,197,143,.08)",
+      style={{ width: size, height: size, borderRadius: 10, flexShrink: 0, background: T.elev3,
                display: "flex", alignItems: "center", justifyContent: "center", fontSize: Math.round(size / 2.4) }}>
       {fallback}
     </div>
@@ -116,7 +117,7 @@ export function PhotoThumb({ url, product, productId, onOpen, size = 44, alt = "
 export function PhotoLightbox({ url, onClose }) {
   if (!url) return null;
   return (
-    <div onClick={onClose} role="dialog" aria-modal="true" aria-label="Product photo"
+    <div className="sg-scrim" onClick={onClose} role="dialog" aria-modal="true" aria-label="Product photo"
       style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.9)",
                display: "flex", alignItems: "center", justifyContent: "center", padding: 18, cursor: "zoom-out" }}>
       <img src={url} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 14 }} />
@@ -128,26 +129,26 @@ export function ProductCard({ photo, photos, product, productId, onPhotoTap, nam
   const src = photo || (photos && photos[0]) || null;
   const live = product || (productId ? { id: productId, photoUrl: src } : null);
   return (
-    <div style={{ ...GLASS, marginBottom: 10, overflow: "hidden" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 13px" }}>
+    <div style={{ ...sg.card, marginBottom: 12, overflow: "hidden" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 12px" }}>
         <div
           onClick={onPhotoTap}
-          style={{ width: 54, height: 54, borderRadius: 11, flexShrink: 0, overflow: "hidden", background: "rgba(232,115,10,.1)", cursor: onPhotoTap ? "zoom-in" : "default" }}
+          style={{ width: 54, height: 54, borderRadius: R.sm, flexShrink: 0, overflow: "hidden", background: T.elev3, cursor: onPhotoTap ? "zoom-in" : "default" }}
         >
           {live
             ? <PrimaryPhoto product={live} productId={productId ?? live.id} snapshot={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             : src && <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 13.5, color: "#fff", lineHeight: 1.25, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{name}</div>
+          <div style={{ fontWeight: 700, fontSize: 14, color: T.label, lineHeight: 1.3, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{name}</div>
           <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
             {badges}
-            {sub && <span style={{ fontSize: 10.5, color: GRAY }}>{sub}</span>}
+            {sub && <span style={{ fontSize: 11, color: T.label3 }}>{sub}</span>}
           </div>
         </div>
         {right}
       </div>
-      {children && <div style={{ padding: "0 13px 13px" }}>{children}</div>}
+      {children && <div style={{ padding: "0 12px 12px" }}>{children}</div>}
     </div>
   );
 }
@@ -159,20 +160,20 @@ export function ProductCard({ photo, photos, product, productId, onPhotoTap, nam
 export function SizeStepperChip({ size, qty, max, onChange, rejected, onReject, hint, disabled }) {
   const off = rejected || disabled;
   const btn = {
-    width: 26, height: 26, borderRadius: 8, border: "1px solid rgba(232,115,10,.3)",
-    background: "rgba(232,115,10,.08)", color: BLUE_L, fontWeight: 800, fontSize: 14,
+    width: 26, height: 26, borderRadius: 8, border: `1px solid ${T.cardRim}`,
+    background: T.fill2, color: T.label, fontWeight: 800, fontSize: 14,
     cursor: off ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center",
     opacity: off ? 0.35 : 1, fontFamily: FONT,
   };
   return (
     <div style={{
-      position: "relative", border: rejected ? "1px solid rgba(150,20,20,.45)" : "1px solid rgba(232,115,10,.22)",
-      background: rejected ? "rgba(150,20,20,.07)" : "rgba(232,115,10,.05)",
+      position: "relative", border: rejected ? `1px solid ${RED}73` : `1px solid ${T.separator}`,
+      background: rejected ? T.redSoft : T.fill2,
       borderRadius: 12, padding: "8px 8px 7px", textAlign: "center", opacity: disabled ? 0.5 : 1,
     }}>
       {onReject && (
         <button onClick={onReject} title={rejected ? "Include size" : "Reject size (not found)"}
-          style={{ position: "absolute", top: 4, right: 4, width: 18, height: 18, borderRadius: 9, border: "none", cursor: "pointer", background: rejected ? "rgba(150,20,20,.35)" : "rgba(255,255,255,.07)", color: rejected ? "#fff" : GRAY, fontSize: 10, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FONT }}>
+          style={{ position: "absolute", top: 4, right: 4, width: 18, height: 18, borderRadius: 9, border: "none", cursor: "pointer", background: rejected ? "rgba(255,69,58,.35)" : T.fill, color: rejected ? "#fff" : T.label3, fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: FONT }}>
           ✕
         </button>
       )}
@@ -182,7 +183,7 @@ export function SizeStepperChip({ size, qty, max, onChange, rejected, onReject, 
         <span style={{ minWidth: 22, fontSize: 15, fontWeight: 800, color: rejected ? RED : qty > 0 ? "#fff" : GRAY }}>{rejected ? 0 : qty}</span>
         <button style={btn} onClick={() => !off && onChange(Math.min(max, qty + 1))}>+</button>
       </div>
-      {hint && <div style={{ fontSize: 9.5, color: GRAY, marginTop: 5 }}>{hint}</div>}
+      {hint && <div style={{ fontSize: 11, color: T.label3, marginTop: 5 }}>{hint}</div>}
     </div>
   );
 }

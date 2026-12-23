@@ -30,20 +30,21 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { usePathState } from "./useStock";
 import { DEFAULT_LOCATIONS, labelFor } from "./locations";
 import { Empty } from "./widgets";
-import { FONT, BG, BLUE_L, GRAY, BORDER, input, bGray, tabOn, tabOff } from "./ui";
+import { FONT, input, bGray, tabOn, tabOff } from "./ui";
 import { searchProducts } from "../../utils/productSearch";
 import { sortRows, visibleProducts, countedLocations } from "./networkTotalsCore";
 import { loadTotals, cachedTotals, totalsFailed, totalsReadAt, forgetTotals } from "./networkTotalsStore";
 import { onlineUnits } from "../../utils/onlinePool";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
+import { T, R, sg } from "../../theme/tokens";
 
 const PAGE = 25;
 
 function Thumb({ product, size = 44 }) {
   const url = primaryPhotoUrl(product);
-  if (url) return <PrimaryPhoto product={product} alt="" style={{ width: size, height: size, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />;
-  return <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(255,197,143,.08)", flexShrink: 0 }} />;
+  if (url) return <PrimaryPhoto product={product} alt="" style={{ width: size, height: size, objectFit: "cover", borderRadius: 12, flexShrink: 0, background: T.elev3 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />;
+  return <div style={{ width: size, height: size, borderRadius: 12, background: T.elev3, flexShrink: 0 }} />;
 }
 
 export default function NetworkTotals({ products = [], registry, onExit }) {
@@ -148,44 +149,44 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
   }, [hasObserver, more, loading, pageSize, query]);
 
   return (
-    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT }}>
+    <div className="sg-screen" style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT }}>
       <style>{`
         .ts-row{transition:border-color .15s,background .15s}
         .ts-row:hover{border-color:rgba(232,115,10,.4);background:rgba(232,115,10,.05)}
       `}</style>
 
       <div style={{ padding: "14px 16px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <button onClick={onExit} style={{ background: "none", border: "none", padding: 0, color: BLUE_L, fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: FONT }}>← Exit</button>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>Total Stock</div>
+        <button onClick={onExit} style={{ background: "none", border: "none", padding: "14px 8px", margin: "-14px -8px", color: T.accentText, fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>← Exit</button>
+        <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: "-.02em" }}>Total Stock</div>
         <div style={{ minWidth: 40 }} />
       </div>
 
-      <div style={{ maxWidth: 780, margin: "0 auto", padding: "4px 12px 40px" }}>
+      <div style={{ maxWidth: 780, margin: "0 auto", padding: "4px 16px 40px" }}>
         <div style={{ position: "relative", marginBottom: 8 }}>
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", opacity: .4 }}><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.3-4.3" /></svg>
           <input value={query} onChange={e => { setQuery(e.target.value); setPageSize(PAGE); }} placeholder="Search a product…"
-                 style={{ ...input, width: "100%", boxSizing: "border-box", paddingLeft: 40, borderRadius: 13 }} />
+                 style={{ ...input, ...sg.field, width: "100%", minHeight: 48, boxSizing: "border-box", paddingLeft: 40, borderRadius: 14 }} />
         </div>
 
         {/* The scope of the number, in one line. Not a panel, not a warning — but
             never absent: a total whose scope is invisible gets misread. */}
-        <div style={{ fontSize: 11, color: "rgba(240,242,247,.621)", marginBottom: 12, lineHeight: 1.5 }}>
-          All sizes at {counted}. <span style={{ color: "rgba(240,242,247,.64)" }}>Online</span> is what the
+        <div style={{ fontSize: 11, color: T.label2, marginBottom: 12, lineHeight: 1.5 }}>
+          All sizes at {counted}. <span style={{ color: T.label, fontWeight: 700 }}>Online</span> is what the
           website may sell — the exact number sent to Shopify: the sizes the product lists, never In Transit.
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-          <button onClick={() => setDirection("desc")} style={direction === "desc" ? tabOn : tabOff}>Most first</button>
-          <button onClick={() => setDirection("asc")} style={direction === "asc" ? tabOn : tabOff}>Least first</button>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
+          <button onClick={() => setDirection("desc")} style={{ ...(direction === "desc" ? tabOn : tabOff), minHeight: 44, padding: "7px 10px", whiteSpace: "nowrap" }}>Most first</button>
+          <button onClick={() => setDirection("asc")} style={{ ...(direction === "asc" ? tabOn : tabOff), minHeight: 44, padding: "7px 10px", whiteSpace: "nowrap" }}>Least first</button>
           <div style={{ flex: 1 }} />
           {/* When it was counted. Six characters, and the difference between a
               number he can act on and a number an hour old that looks current. */}
           {readAt && !loading && (
-            <span style={{ fontSize: 11, color: "rgba(240,242,247,.616)", fontVariantNumeric: "tabular-nums" }}>
+            <span style={{ fontSize: 11, color: T.label2, fontVariantNumeric: "tabular-nums" }}>
               {readAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
             </span>
           )}
-          <button onClick={refresh} disabled={loading} style={{ ...tabOff, opacity: loading ? .5 : 1 }}>Refresh</button>
+          <button onClick={refresh} disabled={loading} style={{ ...tabOff, ...sg.quiet, minHeight: 44, padding: "7px 10px", opacity: loading ? .5 : 1 }}>Refresh</button>
         </div>
 
         {rows.length === 0 ? (
@@ -199,11 +200,11 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
         {more && (
           <div ref={sentinel} style={{ marginTop: 12 }}>
             {hasObserver ? (
-              <div style={{ textAlign: "center", fontSize: 11.5, color: "rgba(240,242,247,.616)", padding: "10px 0" }}>
+              <div style={{ textAlign: "center", fontSize: 12, color: T.label3, padding: "10px 0" }}>
                 {shown.length} of {pool}
               </div>
             ) : (
-              <button onClick={() => setPageSize(n => n + PAGE)} style={{ ...bGray, width: "100%" }}>
+              <button onClick={() => setPageSize(n => n + PAGE)} style={{ ...bGray, width: "100%", minHeight: 44, borderRadius: R.pill }}>
                 Show more · {shown.length} of {pool}
               </button>
             )}
@@ -222,7 +223,7 @@ function Row({ row, onRetry }) {
   const online = t?.cells ? onlineUnits(t.cells, row.product?.sizes) : null;
 
   return (
-    <div className="ts-row" style={{ background: "rgba(255,255,255,.022)", border: BORDER, borderRadius: 13, padding: 11, display: "flex", alignItems: "center", gap: 12 }}>
+    <div className="ts-row" style={{ ...sg.card, borderRadius: R.md, padding: 11, display: "flex", alignItems: "center", gap: 12 }}>
       <Thumb product={row.product} />
       <div style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
         {row.name}
@@ -231,14 +232,14 @@ function Row({ row, onRetry }) {
         {/* A read that FAILED must never render as 0 — that is a wrong number in
             front of a reorder decision. It gets a dash and a way to try again. */}
         {row.failed && total == null ? (
-          <button onClick={() => onRetry(row.id)} style={{ ...bGray, padding: "6px 11px", fontSize: 11.5 }}>Retry</button>
+          <button onClick={() => onRetry(row.id)} style={{ ...bGray, padding: "0 14px", minHeight: 44, borderRadius: R.pill, fontSize: 12 }}>Retry</button>
         ) : (
-          <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1, fontVariantNumeric: "tabular-nums", color: total === 0 ? GRAY : "#fff" }}>
+          <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1, fontVariantNumeric: "tabular-nums", color: total === 0 ? T.label3 : T.label }}>
             {total == null ? "·" : total}
           </div>
         )}
         {online != null && (
-          <div data-online style={{ fontSize: 10.5, marginTop: 3, color: online === 0 ? GRAY : "rgba(240,242,247,.646)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+          <div data-online style={{ fontSize: 11, marginTop: 3, color: online === 0 ? T.label3 : T.label2, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
             online {online}
           </div>
         )}

@@ -18,7 +18,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ref, child, get } from "firebase/database";
 import { database } from "../../firebase";
-import { FONT, BG, CARD, BORDER, GRAY, GREEN, RED, AMBER, BLUE_L, bGreen, bGray, bGhost, tabOn, tabOff } from "./ui";
+import { FONT, BG, GRAY, GREEN, RED, AMBER, BLUE_L, bGray, bGhost, tabOn, tabOff } from "./ui";
+import { T, R, TYPE, sg } from "../../theme/tokens";
+import { StateBlock } from "../../theme/ui";
 import { Toast } from "./widgets";
 import { SizeTag } from "../SizeTag.jsx";
 import { canReleaseStockHold, isStockHoldSuperAdmin } from "../../config/stockHold";
@@ -140,19 +142,19 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
     <div style={{ minHeight: "100vh", background: "transparent", fontFamily: FONT, color: "#fff", padding: "14px 12px 60px" }}>
       <div style={{ maxWidth: 640, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, paddingTop: 36 }}>
-          <button onClick={onExit} style={{ ...bGray, padding: "8px 13px" }}>← Back</button>
+          <button onClick={onExit} style={{ ...bGray, padding: "8px 13px", minHeight: 44 }}>← Back</button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 15.5, fontWeight: 800 }}>Shipment Release</div>
-            <div style={{ fontSize: 11, color: GRAY }}>The box arrived → one tap lands its stock at the hub</div>
+            <div style={{ ...TYPE.headline }}>Shipment Release</div>
+            <div style={{ fontSize: 12, color: T.label2 }}>The box arrived → one tap lands its stock at the hub</div>
           </div>
-          <button onClick={reload} style={{ ...bGhost, padding: "8px 12px", fontSize: 12 }}>↻</button>
+          <button onClick={reload} style={{ ...bGhost, padding: "8px 12px", fontSize: 12, minWidth: 44, minHeight: 44 }}>↻</button>
         </div>
 
-        {loading && <div style={{ color: GRAY, fontSize: 13 }}>Loading…</div>}
+        {loading && <div style={{ color: T.label2, fontSize: 13 }}>Loading…</div>}
         {loadError && <div style={{ color: RED, fontSize: 13 }}>Could not load: {loadError}</div>}
 
         {!loading && !allowed && (
-          <div style={{ background: CARD, border: BORDER, borderRadius: 14, padding: 16, fontSize: 13.5, color: AMBER, lineHeight: 1.6 }}>
+          <div style={{ ...sg.card, padding: 16, fontSize: 14, color: AMBER, lineHeight: 1.6 }}>
             Releasing shipments is the owner's action (or a named delegate's). This account is neither.
           </div>
         )}
@@ -162,10 +164,10 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
             {/* THE AGE, LOUDLY. A pending shipment past its window means hub
                 cells understate right now. */}
             {oldestMs > 0 && (
-              <div style={{ background: oldestMs > 24 * 3600e3 ? "rgba(248,113,113,.1)" : "rgba(251,191,36,.08)",
+              <div style={{ background: oldestMs > 24 * 3600e3 ? `linear-gradient(${T.redSoft}, ${T.redSoft}), ${T.elev1}` : `linear-gradient(${T.amberSoft}, ${T.amberSoft}), ${T.elev1}`,
                             border: `1px solid ${oldestMs > 24 * 3600e3 ? "rgba(248,113,113,.5)" : "rgba(251,191,36,.35)"}`,
-                            borderRadius: 12, padding: "10px 13px", marginBottom: 12,
-                            fontSize: 12.5, color: oldestMs > 24 * 3600e3 ? "#FFC9C9" : "#FDE9B0", lineHeight: 1.55 }}>
+                            borderRadius: R.md, padding: "12px 14px", marginBottom: 16,
+                            fontSize: 13, color: oldestMs > 24 * 3600e3 ? "#FFC9C9" : "#FDE9B0", lineHeight: 1.55 }}>
                 The oldest pending shipment is <strong>{formatDuration(oldestMs)}</strong> past its window.
                 While it waits, its hub's cells understate and sales there can run the books negative.
                 If you are away, name a delegate below.
@@ -173,9 +175,11 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
             )}
 
             {shipments.length === 0 && (
-              <div style={{ background: CARD, border: BORDER, borderRadius: 14, padding: 22, textAlign: "center", color: GRAY, fontSize: 13.5 }}>
-                Nothing pending. Fulfilled boxes appear here grouped by their release window
-                {config?.enabled !== true && <div style={{ color: AMBER, marginTop: 8, fontSize: 12 }}>Holding is OFF — fulfils are crediting hubs instantly.</div>}
+              <div style={{ ...sg.card }}>
+                <StateBlock>
+                  Nothing pending. Fulfilled boxes appear here grouped by their release window
+                  {config?.enabled !== true && <div style={{ color: AMBER, marginTop: 8, fontSize: 12 }}>Holding is OFF — fulfils are crediting hubs instantly.</div>}
+                </StateBlock>
               </div>
             )}
 
@@ -184,46 +188,46 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
               const isOpen = open === ship.key;
               const releasable = ship.lines.length - skip.size;
               return (
-                <div key={ship.key} style={{ background: CARD, border: ship.overdueMs > 0 ? "1px solid rgba(251,191,36,.45)" : BORDER, borderRadius: 14, padding: 14, marginBottom: 12 }}>
-                  <div style={{ fontSize: 14.5, fontWeight: 800, marginBottom: 3 }}>{shipmentTitle(ship, hubLabelOf)}</div>
-                  <div style={{ fontSize: 11.5, color: ship.overdueMs > 0 ? AMBER : GRAY, marginBottom: 11 }}>
+                <div key={ship.key} style={{ ...sg.card, border: ship.overdueMs > 0 ? "1px solid rgba(251,191,36,.45)" : `1px solid ${T.cardRim}`, padding: 16, marginBottom: 12 }}>
+                  <div style={{ ...TYPE.headline, marginBottom: 4 }}>{shipmentTitle(ship, hubLabelOf)}</div>
+                  <div style={{ fontSize: 12, color: ship.overdueMs > 0 ? AMBER : GRAY, marginBottom: 12 }}>
                     {ship.overdueMs > 0 ? `window passed ${formatDuration(ship.overdueMs)} ago` : "window not reached yet — release when the box is open"}
                     {ship.lines.some((l) => l.carriedFrom) && " · includes lines carried from an earlier shipment"}
                   </div>
 
                   {/* ONE action. Releasing never requires opening the list. */}
                   <button disabled={!!busyKey || releasable === 0} onClick={() => doRelease(ship)}
-                    style={{ ...bGreen, width: "100%", minHeight: 54, borderRadius: 12, fontSize: 15.5, fontWeight: 800,
+                    style={{ ...sg.primary, fontFamily: FONT, cursor: "pointer", padding: "10px 14px", width: "100%", minHeight: 54, borderRadius: R.sm, fontSize: 16, fontWeight: 800,
                              opacity: busyKey === ship.key ? 0.6 : releasable === 0 ? 0.4 : 1 }}>
                     {busyKey === ship.key ? "Releasing…" : `📦 Box arrived — release${skip.size ? ` ${releasable} of ${ship.lines.length} lines` : ""}`}
                   </button>
 
                   <button onClick={() => setOpen(isOpen ? "" : ship.key)}
-                    style={{ ...bGhost, width: "100%", marginTop: 8, minHeight: 38, fontSize: 12, borderRadius: 10 }}>
+                    style={{ ...bGhost, width: "100%", marginTop: 8, minHeight: 44, fontSize: 12, borderRadius: R.sm }}>
                     {isOpen ? "Hide the lines" : `Check the lines (only if something is missing) ↓`}
                   </button>
 
                   {isOpen && (
                     <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 5 }}>
-                      <div style={{ fontSize: 10.5, color: GRAY, lineHeight: 1.5 }}>
+                      <div style={{ fontSize: 12, color: GRAY, lineHeight: 1.5 }}>
                         Tap “Not arrived” on anything missing from the box — it stays held and joins the next shipment.
                       </div>
                       {ship.lines.map((l) => {
                         const skipped = skip.has(l.lineId);
                         return (
                           <div key={l.lineId} style={{ display: "flex", alignItems: "center", gap: 9, padding: "7px 9px",
-                                                       borderRadius: 10, background: skipped ? "rgba(251,191,36,.08)" : "rgba(255,255,255,.025)",
-                                                       border: skipped ? "1px solid rgba(251,191,36,.35)" : "1px solid transparent" }}>
+                                                       borderRadius: R.sm, background: skipped ? T.amberSoft : T.fill2,
+                                                       border: skipped ? "1px solid rgba(251,191,36,.45)" : "1px solid transparent" }}>
                             <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.productName || l.productId}</div>
-                              <div style={{ fontSize: 10.5, color: GRAY }}>
+                              <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.productName || l.productId}</div>
+                              <div style={{ fontSize: 11, color: GRAY, fontVariantNumeric: "tabular-nums" }}>
                                 Size <SizeTag size={l.size} item={l} /> · {l.qty} unit{l.qty === 1 ? "" : "s"}
                                 {l.uncounted && " · sent uncounted"}
                                 {l.carriedFrom && <span style={{ color: AMBER }}> · missed the {String(l.carriedFrom).slice(11, 13)}:{String(l.carriedFrom).slice(13)} box on {String(l.carriedFrom).slice(0, 10)}</span>}
                               </div>
                             </div>
                             <button disabled={!!busyKey} onClick={() => toggleNotArrived(ship.key, l.lineId)}
-                              style={{ ...(skipped ? tabOn : tabOff), fontSize: 11, padding: "6px 10px", borderRadius: 9, flexShrink: 0 }}>
+                              style={{ ...(skipped ? tabOn : tabOff), fontSize: 11, padding: "6px 10px", minHeight: 44, borderRadius: R.sm, flexShrink: 0 }}>
                               {skipped ? "↩ It IS here" : "Not arrived"}
                             </button>
                           </div>
@@ -236,7 +240,7 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
             })}
 
             {result && result.failures.length > 0 && (
-              <div style={{ background: "rgba(248,113,113,.08)", border: "1px solid rgba(248,113,113,.4)", borderRadius: 12, padding: "11px 13px", marginBottom: 12, fontSize: 12, color: "#FFC9C9", lineHeight: 1.6 }}>
+              <div style={{ background: `linear-gradient(${T.redSoft}, ${T.redSoft}), ${T.elev1}`, border: "1px solid rgba(255,69,58,.45)", borderRadius: R.md, padding: "12px 14px", marginBottom: 12, fontSize: 12, color: "#FFC9C9", lineHeight: 1.6 }}>
                 <strong>{result.failures.length} line{result.failures.length === 1 ? "" : "s"} did not release and stay held:</strong>
                 {result.failures.map((f) => (
                   <div key={f.lineId}>· {f.productName || f.lineId} — {f.reason}</div>
@@ -247,20 +251,20 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
 
             {/* ── Owner controls ──────────────────────────────────────────── */}
             {isOwner && (
-              <div style={{ background: CARD, border: BORDER, borderRadius: 14, padding: 14, marginTop: 18 }}>
+              <div style={{ ...sg.card, padding: 16, marginTop: 20 }}>
                 <div style={{ fontSize: 12.5, fontWeight: 800, marginBottom: 9, color: BLUE_L }}>Owner controls</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
                   <div style={{ flex: 1, fontSize: 12.5, lineHeight: 1.5 }}>
                     Holding is <strong style={{ color: config?.enabled === true ? GREEN : AMBER }}>{config?.enabled === true ? "ON" : "OFF"}</strong>
-                    <div style={{ fontSize: 10.5, color: GRAY }}>
+                    <div style={{ fontSize: 11, color: GRAY }}>
                       OFF = today's instant credit (the kill switch — key: settings/stockHold/config/enabled)
                     </div>
                   </div>
-                  <button disabled={busyCfg} onClick={flipEnabled} style={{ ...bGray, padding: "8px 14px", fontSize: 12 }}>
+                  <button disabled={busyCfg} onClick={flipEnabled} style={{ ...bGray, padding: "8px 14px", fontSize: 12, minHeight: 44 }}>
                     Turn {config?.enabled === true ? "OFF" : "ON"}
                   </button>
                 </div>
-                <div style={{ borderTop: "1px solid rgba(255,255,255,.07)", paddingTop: 10, marginTop: 8 }}>
+                <div style={{ borderTop: `1px solid ${T.separator}`, paddingTop: 10, marginTop: 8 }}>
                   <div style={{ fontSize: 11.5, color: GRAY, marginBottom: 7, lineHeight: 1.5 }}>
                     Delegates may release shipments while you travel (they see this card too):
                   </div>
@@ -272,7 +276,7 @@ export default function StockHoldRelease({ viewer, actorRole, onExit }) {
                       const name = u?.username || uid.slice(0, 6);
                       return (
                         <button key={uid} disabled={busyCfg} onClick={() => flipDelegate(uid, name, !on)}
-                          style={{ ...(on ? tabOn : tabOff), fontSize: 11.5, padding: "6px 11px", borderRadius: 9 }}>
+                          style={{ ...(on ? tabOn : tabOff), fontSize: 12, padding: "6px 12px", minHeight: 44, borderRadius: 999 }}>
                           {on ? "✓ " : ""}{name}
                         </button>
                       );

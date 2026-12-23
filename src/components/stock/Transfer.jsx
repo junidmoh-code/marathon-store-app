@@ -33,7 +33,8 @@ import { transferTargets, manualTransferLocations, labelFor, IN_TRANSIT, withSee
 import { isTransitLane } from "./transitLanes";
 import { stockSizeKey } from "../../utils/sizeKey";
 import { Toast, Empty } from "./widgets";
-import { GLASS, GLASS_SOLID, CARD, BLUE_L, GREEN, GRAY, AMBER, BORDER, FONT, input, bGreen, bGhost } from "./ui";
+import { GLASS, GLASS_SOLID, CARD, BLUE_L, GREEN, GRAY, AMBER, BORDER, FONT, input, bGreen, bBlue, bGhost } from "./ui";
+import { T, sg } from "../../theme/tokens";
 import { labelNumberFirst, searchProducts } from "../../utils/productSearch";
 import { SizeTag } from "../SizeTag";
 import { resolveScan, realSizesOf, forgivingBarcodeCandidates } from "./scanResolve";
@@ -73,15 +74,15 @@ function sizeRank(s) {
 // Compact filter chip (destination row).
 const chip = (on) => ({
   padding: "7px 14px", borderRadius: 999, cursor: "pointer", fontSize: 12.5, fontWeight: 700, fontFamily: FONT, whiteSpace: "nowrap",
-  border: on ? "1px solid #E8730A" : "1px solid rgba(232,115,10,.22)",
-  background: on ? "rgba(232,115,10,.22)" : "rgba(255,255,255,.03)",
-  color: on ? "#fff" : "rgba(255,255,255,.64)",
+  border: on ? sg.tinted.border : sg.quiet.border,
+  background: on ? T.accentSoft : T.fill2,
+  color: on ? T.accentText : T.label2, minHeight: 44,
 });
 
 function Thumb({ product, size = 44 }) {
   const url = product?.photoUrl;
-  if (url) return <img src={url} alt="" style={{ width: size, height: size, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />;
-  return <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(255,197,143,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.5, flexShrink: 0 }}>👟</div>;
+  if (url) return <img src={url} alt="" style={{ width: size, height: size, objectFit: "cover", background: T.elev3, borderRadius: 10, flexShrink: 0 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />;
+  return <div style={{ width: size, height: size, borderRadius: 10, background: T.elev3, display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.5, flexShrink: 0 }}>👟</div>;
 }
 
 // SizeTag, or a plain "One size" pill for the "_" cell.
@@ -577,7 +578,7 @@ export default function Transfer({ products, registry, actorRole }) {
               {draftToRestore.from ? <> from <span style={{ color: "#fff" }}>{labelFor(draftToRestore.from, registry)}</span></> : null}
             </div>
             <div style={{ display: "flex", gap: 8 }}>
-              <button onClick={restoreDraft} style={{ ...bGreen, flex: 2, padding: "8px 12px" }}>Restore cart</button>
+              <button onClick={restoreDraft} style={{ ...bBlue, flex: 2, padding: "8px 12px" }}>Restore cart</button>
               <button onClick={discardDraft} style={{ ...bGhost, flex: 1, padding: "8px 12px" }}>Discard</button>
             </div>
           </div>
@@ -601,9 +602,9 @@ export default function Transfer({ products, registry, actorRole }) {
                onKeyDown={(e) => { if (e.key === "Enter") { onScanCode(e.currentTarget.value, { forgiving: true }); setScan(""); requestAnimationFrame(() => scanRef.current?.focus()); } }}
                placeholder="Scan or type a barcode… ↵"
                style={{ ...input, flex: 1, boxSizing: "border-box", borderColor: "rgba(74,222,128,.4)" }} />
-        <button onClick={() => { onScanCode(scan, { forgiving: true }); setScan(""); scanRef.current?.focus(); }} style={{ ...bGreen, padding: "0 16px", whiteSpace: "nowrap" }}>Add</button>
+        <button onClick={() => { onScanCode(scan, { forgiving: true }); setScan(""); scanRef.current?.focus(); }} style={{ ...bGhost, padding: "0 20px", whiteSpace: "nowrap" }}>Add</button>
       </div>
-      <div style={{ fontSize: 10.5, color: GRAY, marginBottom: 10 }}>Scanner armed — scan any item and it drops into the cart. Same product + size stacks.</div>
+      <div style={{ fontSize: 11, color: T.label2, marginTop: 4, marginBottom: 12, lineHeight: 1.4 }}>Scanner armed — scan any item and it drops into the cart. Same product + size stacks.</div>
 
       {/* Transfer-incomplete banner — moved lines are gone from the cart; the
           failed/unsent lines remain here for a targeted, idempotent retry. */}
@@ -618,7 +619,7 @@ export default function Transfer({ products, registry, actorRole }) {
           {deniedFails > 0 && <div style={{ fontSize: 12, color: "#FFB4B4", marginBottom: 4 }}>{deniedFails} refused by the database (permission){deniedHint({ code: "PERMISSION_DENIED" }, actorRole)} — retrying won’t help until that is fixed.</div>}
           {networkFails > 0 && <div style={{ fontSize: 12, color: "#FFB4B4", marginBottom: 4 }}>{networkFails} didn’t send (network) — tap Retry.</div>}
           {stockFails > 0 && <div style={{ fontSize: 12, color: AMBER, marginBottom: 4 }}>{stockFails} exceed stock at {labelFor(from, registry)} — lower the qty, then retry.</div>}
-          <button onClick={doTransfer} disabled={busy || !to} style={{ ...bGreen, marginTop: 6, padding: "8px 14px", opacity: to ? 1 : 0.5 }}>
+          <button onClick={doTransfer} disabled={busy || !to} style={{ ...bBlue, marginTop: 6, minHeight: 44, padding: "8px 16px", opacity: to ? 1 : 0.5 }}>
             Retry {failedLines.length} line{failedLines.length === 1 ? "" : "s"}
           </button>
         </div>
@@ -629,7 +630,7 @@ export default function Transfer({ products, registry, actorRole }) {
           cell exactly. Over-source sizes are flagged (floor blocks them at commit). */}
       {cartGroups.length > 0 && (
         <div style={{ marginBottom: 12 }}>
-          <div style={{ fontSize: 11, color: GRAY, textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 8 }}>
+          <div style={{ ...sg.groupLabel, fontSize: 11, marginBottom: 8, fontVariantNumeric: "tabular-nums" }}>
             Cart · {cartGroups.length} product{cartGroups.length !== 1 ? "s" : ""} · {totalUnits} unit(s){overCount > 0 ? ` · ${overCount} over source` : ""}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -638,8 +639,8 @@ export default function Transfer({ products, registry, actorRole }) {
                 <div style={{ display: "flex", alignItems: "center", gap: 11, marginBottom: 8 }}>
                   <Thumb product={productsById[g.productId]} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{g.productName}</div>
-                    <div style={{ fontSize: 11, color: g.over ? AMBER : GRAY }}>{g.total} unit{g.total !== 1 ? "s" : ""} · {g.sizes.length} size{g.sizes.length !== 1 ? "s" : ""}{g.over ? " · over source" : ""}</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{g.productName}</div>
+                    <div style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: g.over ? AMBER : T.label2 }}>{g.total} unit{g.total !== 1 ? "s" : ""} · {g.sizes.length} size{g.sizes.length !== 1 ? "s" : ""}{g.over ? " · over source" : ""}</div>
                   </div>
                   <button onClick={() => removeProduct(g.productId)} title="Remove product" style={{ ...bGhost, padding: "6px 10px", fontSize: 13, lineHeight: 1 }}>Remove</button>
                 </div>
@@ -651,7 +652,7 @@ export default function Transfer({ products, registry, actorRole }) {
                     return (
                       <div key={s.size} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 0", borderTop: BORDER }}>
                         <div style={{ minWidth: 62 }}><SizeChip size={s.size} /></div>
-                        <div style={{ flex: 1, fontSize: 10.5, color: failedLine ? (lr.kind === "stock" ? AMBER : "#FF8B8B") : (s.over ? AMBER : GRAY) }}>
+                        <div style={{ flex: 1, fontSize: 11, fontVariantNumeric: "tabular-nums", color: failedLine ? (lr.kind === "stock" ? AMBER : "#FF8B8B") : (s.over ? AMBER : GRAY) }}>
                           {failedLine
                             ? (lr.kind === "stock" ? "not enough stock — lower qty" : lr.kind === "denied" ? "refused (permission)" : lr.kind === "network" ? "didn’t send — retry" : "failed — retry")
                             : <>{s.here} at source{s.over ? " · over!" : ""}</>}
@@ -660,7 +661,7 @@ export default function Transfer({ products, registry, actorRole }) {
                           <button onClick={() => setLineQty(k, s.qty - 1)} style={stepBtn}>−</button>
                           <input type="number" inputMode="numeric" min="0" value={s.qty}
                                  onChange={(e) => setLineQty(k, e.target.value)}
-                                 style={{ ...input, width: 44, minWidth: 0, boxSizing: "border-box", textAlign: "center", padding: "6px 2px", borderColor: s.over ? "rgba(245,158,11,.5)" : undefined }} />
+                                 style={{ ...input, width: 46, minWidth: 0, minHeight: 36, boxSizing: "border-box", textAlign: "center", padding: "6px 2px", fontSize: "1.05rem", fontWeight: 800, fontVariantNumeric: "tabular-nums", borderColor: s.over ? "rgba(245,158,11,.5)" : undefined }} />
                           <button onClick={() => setLineQty(k, s.qty + 1)} style={stepBtn}>+</button>
                         </div>
                         <button onClick={() => removeLine(k)} title="Remove size" style={{ ...bGhost, padding: "5px 8px", fontSize: 13, lineHeight: 1 }}>×</button>
@@ -700,28 +701,28 @@ export default function Transfer({ products, registry, actorRole }) {
                 <div onClick={() => setOpenId(expanded ? null : p.id)} style={{ display: "flex", alignItems: "center", gap: 11, padding: 11, cursor: "pointer" }}>
                   <Thumb product={p} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
-                    <div style={{ fontSize: 11, color: GRAY }}>{srcTotal(p.id)} in stock · {sizes.length} size{sizes.length === 1 ? "" : "s"}</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
+                    <div style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: T.label2 }}>{srcTotal(p.id)} in stock · {sizes.length} size{sizes.length === 1 ? "" : "s"}</div>
                   </div>
-                  {inBasket > 0 && <span style={{ background: "rgba(74,222,128,.16)", color: GREEN, border: "1px solid rgba(74,222,128,.4)", borderRadius: 20, padding: "2px 9px", fontSize: 12, fontWeight: 700 }}>{inBasket}</span>}
+                  {inBasket > 0 && <span style={{ background: "rgba(74,222,128,.16)", color: GREEN, border: "1px solid rgba(74,222,128,.4)", borderRadius: 999, padding: "3px 11px", fontSize: 14, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{inBasket}</span>}
                   <span style={{ color: BLUE_L, transform: expanded ? "rotate(90deg)" : "none", transition: "transform .15s" }}>▸</span>
                 </div>
                 {expanded && (
-                  <div style={{ padding: "0 11px 12px", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(112px, 1fr))", gap: 8 }}>
+                  <div style={{ padding: "0 11px 12px", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(132px, 1fr))", gap: 8 }}>
                     {sizes.map((sz) => {
                       const max = avail(p.id, sz);
                       const qty = basket[keyOf(p.id, sz)]?.qty || 0;
                       return (
-                        <div key={sz} style={{ background: CARD, border: qty ? "1px solid rgba(74,222,128,.4)" : BORDER, borderRadius: 10, padding: "7px 8px" }}>
+                        <div key={sz} style={{ background: T.fill2, border: qty ? "1px solid rgba(74,222,128,.4)" : sg.well.border, borderRadius: 12, padding: "8px 8px" }}>
                           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 5 }}>
                             <span style={{ fontSize: 12, color: BLUE_L, fontWeight: 700 }}><SizeChip size={sz} /></span>
-                            <span style={{ fontSize: 9, color: GRAY }}>{max} here</span>
+                            <span style={{ fontSize: 11, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: T.label2 }}>{max} here</span>
                           </div>
                           <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                             <button onClick={() => bump(p, sz, -1)} style={stepBtn}>−</button>
                             <input type="number" inputMode="numeric" min="0" max={max} value={qty || ""} placeholder="0"
                                    onChange={(e) => setQty(p, sz, e.target.value)}
-                                   style={{ ...input, width: "100%", minWidth: 0, boxSizing: "border-box", textAlign: "center", padding: "6px 2px" }} />
+                                   style={{ ...input, width: "100%", minWidth: 0, minHeight: 36, boxSizing: "border-box", textAlign: "center", padding: "6px 2px", fontSize: "1.05rem", fontWeight: 800, fontVariantNumeric: "tabular-nums" }} />
                             <button onClick={() => bump(p, sz, +1)} style={{ ...stepBtn, opacity: qty >= max ? 0.4 : 1 }}>+</button>
                           </div>
                         </div>
@@ -739,22 +740,22 @@ export default function Transfer({ products, registry, actorRole }) {
 
       {/* Sticky action bar */}
       {lines.length > 0 && (
-        <div style={{ position: "fixed", left: 12, right: 12, bottom: 14, zIndex: 40, ...GLASS, padding: 10, display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ position: "fixed", left: 12, right: 12, bottom: 14, zIndex: 40, ...GLASS, background: T.elev1, padding: 10, display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: "#fff" }}>{lines.length} line(s) · {totalUnits} unit(s)</div>
+            <div style={{ fontSize: 15, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: "#fff" }}>{lines.length} line(s) · {totalUnits} unit(s)</div>
             <div style={{ fontSize: 11, color: overCount ? AMBER : GRAY }}>from {labelFor(from, registry)}{overCount ? ` · ${overCount} over source` : ""}</div>
           </div>
           <button onClick={clearBasket} style={{ ...bGhost, padding: "8px 12px", fontSize: 12 }}>Clear</button>
-          <button onClick={() => setPicking(true)} style={{ ...bGreen, padding: "10px 18px" }}>Destination →</button>
+          <button onClick={() => setPicking(true)} style={{ ...bGreen, ...sg.primary, minHeight: 44, padding: "10px 18px" }}>Destination →</button>
         </div>
       )}
 
       {/* Size prompt — a sized-clothing scan whose barcode carried no size. */}
       {sizePrompt && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}
+        <div className="sg-scrim" style={{ position: "fixed", inset: 0, zIndex: 60, background: T.scrim, display: "flex", alignItems: "flex-end", justifyContent: "center" }}
              onClick={() => setSizePrompt(null)}>
-          <div onClick={(e) => e.stopPropagation()} style={{ ...GLASS_SOLID, width: "100%", maxWidth: 520, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, padding: 16, maxHeight: "80vh", overflowY: "auto" }}>
-            <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", marginBottom: 4 }}>Which size?</div>
+          <div className="sg-sheet" onClick={(e) => e.stopPropagation()} style={{ ...GLASS_SOLID, borderRadius: 26, width: "100%", maxWidth: 520, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, padding: 16, maxHeight: "80vh", overflowY: "auto" }}>
+            <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.018em", color: "#fff", marginBottom: 4 }}>Which size?</div>
             <div style={{ fontSize: 12.5, color: GRAY, marginBottom: 14 }}>{sizePrompt.product.name} — the barcode didn't carry a size. Pick the one you scanned.</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))", gap: 8, marginBottom: 12 }}>
               {realSizesOf(sizePrompt.product).map((sz) => {
@@ -763,7 +764,7 @@ export default function Transfer({ products, registry, actorRole }) {
                   <button key={sz} onClick={() => { scanAdd(sizePrompt.product, sz); setSizePrompt(null); scanRef.current?.focus(); }}
                           style={{ ...chip(false), padding: "10px 8px", display: "flex", flexDirection: "column", gap: 2, alignItems: "center" }}>
                     <SizeTag size={sz} item={sizePrompt.product} />
-                    <span style={{ fontSize: 9, color: GRAY }}>{here} here</span>
+                    <span style={{ fontSize: 11, fontVariantNumeric: "tabular-nums", color: T.label2 }}>{here} here</span>
                   </button>
                 );
               })}
@@ -775,10 +776,10 @@ export default function Transfer({ products, registry, actorRole }) {
 
       {/* Destination sheet — source is already set, so this only picks TO. */}
       {picking && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}
+        <div className="sg-scrim" style={{ position: "fixed", inset: 0, zIndex: 60, background: T.scrim, display: "flex", alignItems: "flex-end", justifyContent: "center" }}
              onClick={() => !busy && setPicking(false)}>
-          <div onClick={(e) => e.stopPropagation()} style={{ ...GLASS_SOLID, width: "100%", maxWidth: 520, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, padding: 16, maxHeight: "80vh", overflowY: "auto" }}>
-            <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", marginBottom: 4 }}>Send {totalUnits} unit(s)</div>
+          <div className="sg-sheet" onClick={(e) => e.stopPropagation()} style={{ ...GLASS_SOLID, borderRadius: 26, width: "100%", maxWidth: 520, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, padding: 16, maxHeight: "80vh", overflowY: "auto" }}>
+            <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.018em", color: "#fff", marginBottom: 4 }}>Send {totalUnits} unit(s)</div>
             <div style={{ fontSize: 12.5, color: GRAY, marginBottom: 14 }}>from <span style={{ color: "#fff", fontWeight: 600 }}>{labelFor(from, registry)}</span> to…</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 8, marginBottom: 16 }}>
               {/* A person's transfer may go to ANY location (owner, 31 Oct 2026) —
@@ -789,7 +790,7 @@ export default function Transfer({ products, registry, actorRole }) {
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <button onClick={() => setPicking(false)} disabled={busy} style={{ ...bGhost, flex: 1 }}>Back</button>
-              <button onClick={doTransfer} disabled={busy || !to} style={{ ...bGreen, flex: 2, opacity: (busy || !to) ? 0.5 : 1 }}>
+              <button onClick={doTransfer} disabled={busy || !to} style={{ ...bGreen, ...sg.primary, flex: 2, minHeight: 48, opacity: (busy || !to) ? 0.5 : 1 }}>
                 {busy ? "Transferring…" : `Confirm → ${to ? labelFor(to, registry) : "…"}`}
               </button>
             </div>
@@ -809,7 +810,7 @@ export default function Transfer({ products, registry, actorRole }) {
 }
 
 const stepBtn = {
-  width: 26, height: 30, flexShrink: 0, borderRadius: 8, border: "1px solid rgba(232,115,10,.3)",
-  background: "rgba(232,115,10,.1)", color: "#FFD6AD", fontSize: 16, fontWeight: 700, cursor: "pointer",
+  width: 34, height: 36, flexShrink: 0, borderRadius: 10, border: sg.quiet.border,
+  background: T.fill, color: T.label, fontSize: 18, fontWeight: 700, cursor: "pointer",
   fontFamily: FONT, lineHeight: 1, display: "flex", alignItems: "center", justifyContent: "center",
 };
