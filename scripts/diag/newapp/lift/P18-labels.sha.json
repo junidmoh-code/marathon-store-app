@@ -1,0 +1,6 @@
+{
+ "components/stock/BarcodeCatalog.jsx": "0f57ed557fe47dd73011efdfd457c43e84ded58b6e62ec169cc3b7b003fdf477",
+ "components/stock/BarcodePrint.jsx": "421f356b9edfe16bc45c1f588b29e74c4c39db4dc21a72f5aa148545e93a4e11",
+ "components/stock/PriceLabels.jsx": "a405f2c59ce2e4cb19f5d770563210bcf57dd45a00a78346747ff396ebba6197",
+ "components/stock/PrinterStatus.jsx": "0df57fe8711ce8083c20c69e370f3b19d13953c360a837e286377b0c69b8a53e"
+}
