@@ -1,26 +1,24 @@
 // P17-policy gap (S145A help): "Merge into another product…" on the product actions (C147, ProductActions.jsx:174-177).
-// Today it opens MergeProducts for the same people who see the actions (useCanRetireProducts). The new app has no
-// merge screen yet, so the row must not be a dead button: while stock.duplicates.merge is not drawn, it opens today's
-// app on Duplicates, where the same merge is done, as other packages do for a way not yet built
-// ("Open in the Current App"). Drawing and navigation only: no read, no write, no new key.
+// Today a product's own Merge lives only in its "⋯" actions (ProductActionsButton), and today's app draws that button
+// only on the shop's product cards: App.jsx ClothingCard (7608), AssistantDesktop (8431, 8583) and AssistantView
+// (9389), all on the Order screen (registry key shop.browse, role assistant). No address in today's app opens one
+// product's actions (the only product address, #product/<id>, is Admin's detail, which has no Merge). So the row
+// ALWAYS opens today's app on that Order screen, where this product's "⋯" then gives Merge with THIS product as the one
+// that goes away, as today. It never opens the new app's duplicates screens (stock.duplicates.merge drops a passed
+// product and needs another card). This file reads nothing, writes nothing and creates no request.
 import React from "react";
 import { Row } from "../kit";
-import { useNav } from "../nav";
-import { SCREENS, openOldApp } from "../registry";
+import { openOldApp } from "../registry";
 
-export const MERGE_KEY = "stock.duplicates.merge";
-export const OLD_MERGE_KEY = "stock.duplicates";
+export const OLD_PRODUCT_ACTIONS_KEY = "shop.browse";
 
 export function MergeRow({ product, busy, onClose }) {
-  const nav = useNav();
-  const here = !!SCREENS[MERGE_KEY];
   const go = () => {
     onClose && onClose();
-    if (here) nav.push(MERGE_KEY, { productId: product.id, title: product.name });
-    else openOldApp(OLD_MERGE_KEY);
+    openOldApp(OLD_PRODUCT_ACTIONS_KEY);
   };
   return (
-    <Row title="Merge Into Another Product…" button disabled={!!busy} data-act="merge"
-      sub={here ? undefined : "Open in the Current App"} onClick={go} />
+    <Row title="Merge Into Another Product…" button disabled={!!busy} data-act="merge" data-product={product?.id}
+      sub={`Open in the Current App: find it in Order, then ⋯`} onClick={go} />
   );
 }
