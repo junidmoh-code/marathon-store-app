@@ -8,7 +8,6 @@ import { requestLine } from "../../components/stock/DisplayRegistrationView.jsx"
 import { PAGE } from "../../components/stock/DisplayRegistrationView.engine.jsx";
 import { rowSizeText, rowTimeline } from "../../components/stock/displayRowCore";
 import { labelFor } from "../../components/stock/locations";
-import { productIsFootwear } from "../../utils/footwearLine";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
 import { useWall } from "../hosts/P14-displays.jsx";
@@ -112,9 +111,6 @@ export function DisplayWall() {
 function MissingRow({ E, c }) {
   const busy = !!E.busy, none = E.noneAnywhere(c);
   const meta = c.zeroStock ? "none in the warehouse · no display record here" : none ? "none in any warehouse — nothing to send" : `${c.hubUnits} in the warehouse · no display record here`;
-  // COPY of the old button's disabled test (DisplayRegistrationView.jsx line 384, inside its JSX, so lift.mjs cannot move it):
-  // every term is an engine value or an exported function (productIsFootwear). Asked of S145L-LIFT in gaps/P14.md.
-  const noRequest = busy || !E.canRequest || none || !!c.zeroStock || (!!c.product && !productIsFootwear(c.product));
   return (
     <div className="nx-item nx-order" data-wall-row={c.productId} style={{ "--nx-ph": "60px" }}>
       <ProductPic product={c.product} size={60} />
@@ -123,8 +119,8 @@ function MissingRow({ E, c }) {
           <IconButton icon="printer" size={20} label={`Print label, ${c.productName}`} data-act="print" disabled={busy || !c.product} onClick={() => E.setActing(`print-${c.productId}`)} /></span>
         <span className="nx-t-fn nx-l2">{meta}</span>
         <span className="nx-order__f nx-live" style={caps}>
-          <Untested job="request" />
-          <button type="button" className="nx-cap nx-cap--grey" data-act="not-on-wall" disabled={noRequest || !mayWrite("request")} aria-busy={E.busy === c.productId || undefined} onClick={() => { if (!mayWrite("request")) return; E.notOnWall(c); }}>Not on the wall</button>
+          {/* Its rule (DisplayRegistrationView.jsx line 384, in the old JSX) cannot be lifted, so the request is raised in today's app. */}
+          <button type="button" className="nx-cap nx-cap--grey" data-act="not-on-wall" onClick={() => openOldApp("stock.displays")}>Not on the wall: Open in the Current App</button>
           <button type="button" className="nx-cap" data-act="on-wall" disabled={busy} onClick={() => E.setActing(c.productId)}>On the wall</button>
         </span>
       </span>
@@ -154,7 +150,8 @@ function RecordRow({ E, g, off }) {
         <span className="nx-order__f nx-live" style={caps}>
           <button type="button" className="nx-cap nx-cap--grey" data-act="history" aria-expanded={hist} onClick={() => setHist((v) => !v)}>{hist ? "Hide History" : "History"}</button>
           <Untested job="close" />
-          <button type="button" className="nx-cap nx-cap--grey" data-act="different-size" disabled={off} onClick={() => E.setActing(`fix-${g.productId}`)}>Different size</button>
+          {/* Its picker's argument (DisplayRegistrationView.jsx lines 245-246, in the old JSX) cannot be lifted: today's app does it. */}
+          <button type="button" className="nx-cap nx-cap--grey" data-act="different-size" onClick={() => openOldApp("stock.displays")}>Different size: Open in the Current App</button>
           {g.rows.map((r) => <button key={r.rowId} type="button" className="nx-cap nx-cap--grey" data-act="close-row" disabled={off || !mayWrite("close")} onClick={() => { if (!mayWrite("close")) return; E.closeRow(r, "returned"); }}>
             {g.rows.length > 1 ? `Not there — size ${sz(r)}${shops.size > 1 ? ` (${labelFor(r.store)})` : ""}` : "Not on the wall any more"}
           </button>)}
@@ -198,16 +195,6 @@ function SizeSheet({ E }) {
     const pid = a.slice(6);
     const product = E.productsById.get(pid) || E.shown.find((c) => c.productId === pid)?.product;
     if (product) s = { pid, product, title: "Which size is on the wall?", note: "Confirm the size, then the label prints. Nothing is recorded.", job: "print", label: "Print label", pick: () => E.printNow(product) };
-  } else if (typeof a === "string" && a.startsWith("fix-")) {
-    const pid = a.slice(4);
-    const g = E.onRecord.find((x) => x.productId === pid) || E.duplicates.find((x) => x.productId === pid);
-    if (g) {
-      // COPY of the argument the old picker passes (DisplayRegistrationView.jsx lines 245-246, inside its JSX); the calls
-      // themselves are the engine's own onWall and confirmAndPrint. Asked of S145L-LIFT in gaps/P14.md.
-      const cand = { productId: g.productId, productName: g.productName, product: g.product, sizes: [] };
-      s = { pid, product: g.product, title: "Which size is actually on the wall?", note: `The record says ${g.rows.map(sz).join(", ")}. Picking replaces it. No stock moves.`,
-        label: "Register", pick: (x) => E.onWall(cand, x, g.rows[0]), alt: g.product ? (x) => E.confirmAndPrint(cand, x, g.rows[0]) : null };
-    }
   } else if (a != null) {
     const c = E.shown.find((x) => x.productId === a);
     if (c) s = { pid: a, product: c.product, title: "Which size is on the wall?", note: "Nothing is chosen for you — pick the size you are looking at. No stock moves.",
