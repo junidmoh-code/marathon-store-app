@@ -15937,16 +15937,16 @@ function WarehouseView({ products = [], onExit }) {
         </div>
       )}
       {/* TOP BAR */}
-      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"50px 14px 10px" }}>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:4, padding:"50px 12px 10px" }}>
         <div onClick={onExit} className="sg-press"
-             style={{ ...sg.quiet, minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", borderRadius:R.pill, padding:"0 14px", fontSize:13, color:T.label2, cursor:"pointer" }}>
+             style={{ ...sg.quiet, minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", borderRadius:R.pill, padding:"0 10px", fontSize:12, whiteSpace:"nowrap", color:T.label2, cursor:"pointer" }}>
           ← Switch View
         </div>
         <div style={{ textAlign:"center" }}>
           <div style={{ fontSize:11, color:T.label3, letterSpacing:"0.04em" }}>Viewing as:</div>
-          <div style={{ fontSize:16, fontWeight:800, color:T.label, letterSpacing:"0.04em" }}>WAREHOUSE</div>
+          <div style={{ fontSize:14, fontWeight:800, color:T.label, letterSpacing:"0.02em" }}>WAREHOUSE</div>
         </div>
-        <div style={{ background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:R.md, padding:"7px 12px", minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", gap:7, cursor:"pointer" }}>
+        <div style={{ background:T.card, border:`1px solid ${T.cardRim}`, borderRadius:R.md, padding:"7px 9px", minHeight:44, boxSizing:"border-box", display:"flex", alignItems:"center", gap:5, cursor:"pointer" }}>
           <div style={{ width:7, height:7, background:T.accent, borderRadius:"50%", boxShadow:`0 0 6px ${T.accentGlow}` }}/>
           <div>
             <div style={{ fontSize:16, fontWeight:800, color:T.label, lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{incomingCount}</div>
@@ -15969,7 +15969,7 @@ function WarehouseView({ products = [], onExit }) {
 
       {/* WAREHOUSE QUEUE HERO IMAGE */}
       <div style={{ position:"relative", width:"100%", height:130, overflow:"hidden", margin:"4px 0 0" }}>
-        <img src="/hero/warehouse.jpg" alt="Warehouse Queue" style={{ position:"absolute", top:0, left:0, width:"100%", height:"100%", objectFit:"cover", objectPosition:"center", filter:"hue-rotate(172deg)", mixBlendMode:"lighten", WebkitMaskImage:"radial-gradient(ellipse 62% 62% at center, #000 62%, transparent)", maskImage:"radial-gradient(ellipse 62% 62% at center, #000 62%, transparent)" }}/>
+        <img src="/hero/warehouse.jpg" alt="Warehouse Queue" style={{ position:"absolute", top:0, left:0, width:"100%", height:"100%", objectFit:"cover", objectPosition:"center", mixBlendMode:"lighten", WebkitMaskImage:"radial-gradient(ellipse 62% 62% at center, #000 62%, transparent)", maskImage:"radial-gradient(ellipse 62% 62% at center, #000 62%, transparent)" }}/>
       </div>
 
       {/* HUB ROW */}
@@ -16894,14 +16894,14 @@ function CustomerView({ orders, shop = null, onExit }) {
           const c = STATUS_CONFIG[o.status];
           return (
             <button key={`${o.id}:${o.createdAt || i}`} onClick={() => pickOrder(o)} className="ot-press"
-                    style={{ width: "100%", background: T.card, border: `1px solid ${T.cardRim}`, color: T.label, borderRadius: R.md, padding: 12, cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: 11, fontFamily: FONT }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
+                    style={{ width: "100%", background: T.card, border: `1px solid ${T.cardRim}`, color: T.label, borderRadius: R.md, padding: 12, cursor: "pointer", textAlign: "left", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 11, fontFamily: FONT }}>
+              <div style={{ flex: "1 1 150px", minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 800, color: earlier ? T.amberText : "#fff" }}>{orderWhenLabel(o)}</div>
                 <div style={{ fontSize: 12, color: T.label3, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {orderShopLabel(o) || "—"} · {shortCustomerName(o.customerName)} · {o.productName}
                 </div>
               </div>
-              {c && <span style={{ flexShrink: 0, maxWidth: 112, textAlign: "center", lineHeight: "14px", background: c.bg, color: c.color, border: `1px solid ${c.border}`, borderRadius: 999, padding: "3px 10px", fontSize: 11, fontWeight: 700 }}>{c.label}</span>}
+              {c && <span style={{ flexShrink: 0, marginLeft: "auto", background: c.bg, color: c.color, border: `1px solid ${c.border}`, borderRadius: 999, padding: "3px 10px", fontSize: 11, fontWeight: 700 }}>{c.label}</span>}
             </button>
           );
         })}
@@ -17240,13 +17240,13 @@ function CustomerView({ orders, shop = null, onExit }) {
               const c = STATUS_CONFIG[o.status];
               return (
                 <button key={`${o.id}:${o.createdAt || ""}`} onClick={() => pickOrder(o)} className="ot-press"
-                        style={{ width: "100%", minWidth: 0, background: T.card, border: `1px solid ${T.cardRim}`, color: T.label, borderRadius: R.md, padding: 10, cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: 11, fontFamily: FONT }}>
+                        style={{ width: "100%", minWidth: 0, background: T.card, border: `1px solid ${T.cardRim}`, color: T.label, borderRadius: R.md, padding: 10, cursor: "pointer", textAlign: "left", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 11, fontFamily: FONT }}>
                   <ProductPhoto productId={o.productId} url={o.productPhotoUrl} photo={o.productPhoto} size={44} radius={10} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>#{o.id} · {o.productName}</div>
+                  <div style={{ flex: "1 1 150px", minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: T.label, lineHeight: 1.3, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>#{o.id} · {o.productName}</div>
                     <div style={{ fontSize: 12, color: T.label3, marginTop: 2, overflowWrap: "anywhere" }}>{o.customerName || "—"}{orderShopLabel(o) ? ` · ${orderShopLabel(o)}` : ""}</div>
                   </div>
-                  {c && <span style={{ flexShrink: 0, maxWidth: 112, textAlign: "center", lineHeight: "14px", background: c.bg, color: c.color, border: `1px solid ${c.border}`, borderRadius: 999, padding: "3px 10px", fontSize: 11, fontWeight: 700 }}>{c.label}</span>}
+                  {c && <span style={{ flexShrink: 0, marginLeft: "auto", background: c.bg, color: c.color, border: `1px solid ${c.border}`, borderRadius: 999, padding: "3px 10px", fontSize: 11, fontWeight: 700 }}>{c.label}</span>}
                 </button>
               );
             })}
