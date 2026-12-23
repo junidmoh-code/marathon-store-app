@@ -1,5 +1,7 @@
 [
  { "source": "components/admin/StyleCodeGate.jsx", "component": "StyleCodeGate", "hook": "useStyleCodeGateEngine", "last": "claimedProduct", "what": "the style code gate: read or type the code, look it up, and decide add stock or a new product" },
+ { "source": "components/admin/StyleCodeGate.jsx", "component": "StyleCodeGate", "hook": "makeBypassConfirm", "inner": { "prop": "onConfirm", "has": "exempt:" }, "what": "Add Product: a shoe added without a style code, its exemption recorded" },
+ { "source": "components/admin/StyleCodeGate.jsx", "component": "StyleCodeGate", "hook": "makeNewColourway", "inner": { "prop": "onClick", "has": "sibling:" }, "what": "Add Product: a new colourway of a style code another product holds" },
  { "source": "components/admin/StyleCodeBypass.jsx", "component": "StyleCodeBypass", "hook": "useStyleCodeBypassEngine", "last": "runSearch", "what": "adding a shoe without a style code: name, duplicate search, reason" },
  { "source": "components/admin/NewProductForm.jsx", "component": "NewProductForm", "hook": "useNewProductFormEngine", "last": "sizeCount", "what": "what the new product form still needs before it can be saved" },
  { "source": "components/admin/DuplicateSuggestPanel.jsx", "component": "DuplicateSuggestPanel", "hook": "useDuplicateSuggestEngine", "last": "choice", "what": "products that may already be the one being typed" },

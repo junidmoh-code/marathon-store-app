@@ -6,16 +6,14 @@
 // beside its old file (StyleCodeGate.engine.jsx and the rest). This file only
 // draws, and passes on the same handlers AdminView passes today.
 //
-// FOR THE LEAD, written out because they are not in any engine: AdminView's
-// drawing hands each step a few one-line handlers (Continue after the category,
-// onProceed / onAddStock / onPick, the printed barcode's onCapture / onClear),
-// and StyleCodeGate's drawing builds two intake payloads inline (the no-code
-// bypass, "a new colourway of this code") and works out the "already have it"
-// target inline. They are repeated below word for word, each marked "as AdminView"
-// or "as StyleCodeGate". If the lifter could take a drawing's handlers along,
-// they would be imported instead.
+// Lifted handlers, used as they are: AdminView's Continue after the category and the
+// gate's onProceed (makeCategoryContinue, makeGateProceed), StyleCodeGate's no-code
+// bypass and "a new colourway of this code" (makeBypassConfirm, makeNewColourway).
+// FOR THE LEAD, still written out here until S145L lifts them: AdminView's one-line
+// onAddStock / onPick / Cancel and the printed barcode's onCapture / onClear (marked
+// "as AdminView"), and StyleCodeGate's "already have it" target, worked out inline
+// in its drawing (a sum, which the lifter cannot move; marked "as StyleCodeGate").
 import React, { useEffect, useRef, useState } from "react";
-import { auth } from "../../firebase";
 import { EXEMPT_REASONS, STYLE_CODE_LOOKUP_ENABLED } from "../../config/styleCode";
 import { formatStyleCodeForDisplay, isKnownStyleCodeFormat } from "../../utils/styleCode";
 import { serverNowMs } from "../../utils/serverTime";
@@ -33,7 +31,7 @@ import {
 } from "../../components/admin/styleCodeGateLogic";
 import { makeCategoryContinue } from "../../engine/adminCategoryContinue";
 import { makeGateProceed } from "../../engine/adminGateProceed";
-import { useStyleCodeGateEngine } from "../../components/admin/StyleCodeGate.engine.jsx";
+import { makeBypassConfirm, makeNewColourway, useStyleCodeGateEngine } from "../../components/admin/StyleCodeGate.engine.jsx";
 import { useStyleCodeBypassEngine } from "../../components/admin/StyleCodeBypass.engine.jsx";
 import { useNewProductFormEngine } from "../../components/admin/NewProductForm.engine.jsx";
 import { rowReasons, useDuplicateSuggestEngine } from "../../components/admin/DuplicateSuggestPanel.engine.jsx";
@@ -203,13 +201,8 @@ function GateStep({ H, products, onCancel, onAddStock }) {
         <Group><Row title={<span className="nx-l2">This shoe has no style code</span>} chevron data-act="no-code" onClick={() => G.setBypassOpen(true)} /></Group>
       </>)}
       <Bypass open={G.bypassOpen} products={products} onCancel={() => G.setBypassOpen(false)}
-        // as StyleCodeGate: the exemption is recorded so the bypass rate is countable.
-        onConfirm={({ name, reason }) => onProceed({
-          styleCode: "", styleCodeNormalised: "", styleCodeSource: "manual",
-          styleCodeFetchedAt: serverNowMs(), labelPhoto: null,
-          exempt: { reason, by: auth.currentUser?.uid ?? null, at: serverNowMs() },
-          suggestedName: name, suggestedBrand: null, suggestedImageUrl: null, model: null,
-        })} />
+        // StyleCodeGate's own onConfirm (lifted): the exemption is recorded so the bypass rate is countable.
+        onConfirm={makeBypassConfirm({ onProceed })} />
     </>
   );
 }
@@ -225,13 +218,7 @@ function Existing({ G, products, onAddStock, onProceed, page, back }) {
   return page(<>
     <Button data-act="add-stock" disabled={!ready} onClick={ready ? () => onAddStock(target.productId) : undefined}>{mustChoose ? "Select a Product First" : "Add Stock to This Product"}</Button>
     <div style={{ display: "grid", gap: 8 }}>
-      {result.claim?.productId && <Button kind="plain" data-act="new-colourway" onClick={() => onProceed({
-        // as StyleCodeGate: a new colourway of a claimed code is registered as a sibling, not a duplicate.
-        ...G.provenance("manual"),
-        sibling: { primaryId: result.claim.productId },
-        suggestedName: [(labelExtras && photoMatchesCode && labelExtras.modelName) || "", (labelExtras && photoMatchesCode && labelExtras.colorway) || ""].filter(Boolean).join(" ").trim(),
-        suggestedBrand: null, suggestedImageUrl: null, model: null,
-      })}>{NEW_COLOURWAY}</Button>}
+      {result.claim?.productId && <Button kind="plain" data-act="new-colourway" onClick={makeNewColourway({ onProceed, provenance: G.provenance, result, labelExtras, photoMatchesCode })}>{NEW_COLOURWAY}</Button>}
       {back("Different Code", () => { G.setStep("enter"); G.setResult(null); G.setSelectedProductId(null); })}
     </div>
   </>, <>

@@ -51,7 +51,7 @@ vi.mock("../hosts/P19-catalogue.jsx", () => ({ useAdmin: () => H }));
 // The one write switch, src/next/writes.js, as it is (nothing passed: off). ON = true is the made-up-data build.
 let ON = false;
 vi.mock("../writes", async (orig) => { const real = await orig(); return { ...real, writeSwitch: (passed) => { const r = real.writeSwitch(passed); return (job) => ON || r(job); } }; });
-vi.mock("../engine", () => ({ useRoot: () => APP, useCopy: () => null }));
+vi.mock("../engine", () => ({ useRoot: () => APP, useCopy: () => null, createHost: () => ({ Host: () => null, use: () => null }) }));
 vi.mock("../nav", async (orig) => ({ ...(await orig()), useNav: () => NAV, useScreen: () => ({ id: 1, top: true, active: true, canBack: true }) }));
 
 const { TAXONOMY_SEED } = await import("../../utils/productTaxonomy.js");
