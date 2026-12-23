@@ -1,5 +1,5 @@
 // ─── IS EVERY TAB OF TODAY'S APP REACHABLE IN THE NEW ONE? (S145-REDESIGN) ────
-// tabs.mjs <build dir> [--only "Owner,Admin preset"] [--area orders,stock] [--out <file>] [--say]
+// tabs.mjs <build dir> [--only "Owner,Admin preset"] [--area orders,stock] [--tab "Card Slip"] [--out <file>] [--say]
 // Run before every preview refresh. For each line of the live tab list it signs in as that kind of
 // (made-up) person, presses its way to the tab in the new app, and on a "not built yet" page presses
 // "Open in the Current App" and looks whether today's app really shows that tab. It presses; it does
@@ -10,7 +10,7 @@ import { launch, open, serve } from "../signal-studio/drive.mjs";
 import { SCREENS } from "../../../src/next/registry.js";
 import { PLACE, liveLines } from "./live-tabs.mjs";
 const args = process.argv.slice(2), dir = args[0]; const opt = (n) => { const i = args.indexOf(n); return i < 0 ? null : args[i + 1]; };
-const only = opt("--only")?.split(","), areas = opt("--area")?.split(","), say = args.includes("--say");
+const only = opt("--only")?.split(","), tabs = opt("--tab")?.split(","), areas = opt("--area")?.split(","), say = args.includes("--say");
 const OUT = opt("--out") || fileURLToPath(new URL("../../../docs/newapp/tab-check.tsv", import.meta.url));
 if (!dir || !fs.existsSync(dir)) { console.error("tabs.mjs <build dir> [--only roles] [--area areas] [--out file]"); process.exit(2); }
 
@@ -53,14 +53,18 @@ async function go(p, key, place) {
   if (!(await until(() => inTop(p, `[data-to="${key}"]`, true), area === "shop" ? 1200 : 5000)) && !(await inMenu(p, SCREENS[key].title))) return "no row or menu line for it";
   await wait(450); return null;
 }
+/** Gives the made-up owner a till, on every page this tab opens: Card Slip is only for an account that has one. */
+const withTill = async (p) => { await p.evaluateOnNewDocument(() => { let q; Object.defineProperty(window, "__qa", { configurable: true, get: () => q, set: (v) => { q = v; queueMicrotask(() => v.set("users/qa-super/cardSlipTills", { "marathon-pe": { "till-1": true } })); } }); }); await p.reload({ waitUntil: "load" }); await wait(300); };
 /** One tab as one person. { ok, built, how } */
-async function check(as, place) {
+async function check(as, place, till) {
   const key = place.at; if (!key) return { ok: false, built: false, how: place.why };
   const labels = place.press || [], last = {};
   for (const [k, [a, b]] of Object.entries(LAST)) { const mine = { stock: { Transfer: "transfer", Duplicates: "duplicates" }, source: { Concrete: "loc:concrete" }, warehouse: { Layby: "layby" }, admin: { Specials: "specials" } }[k][labels[0]]; const v = mine === a ? b : a; last[k === "admin" ? "marathon_admin_section" : `tabState:${k}`] = v; }
+  if (place.saved) last["tabState:warehouse"] = "queue";   // a phone left on the queue itself
   if (place.hub) last.warehouseHub = place.saved ? place.hub : "hub1";
   const p = await open(B, S.url, { as, role: place.saved ? "warehouse" : null, store: last, path: "/new.html", wait: 300 });
   try {
+    if (till) await withTill(p);
     if (!(await until(() => p.evaluate(() => !!document.querySelector(".nx-screen[data-pos=top]"))))) return { ok: false, built: false, how: `the new app did not open: ${JSON.stringify((await text(p)).slice(0, 80))}` };
     const why = await go(p, key, place); if (why) return { ok: false, built: false, how: why };
     await until(() => p.evaluate(() => (document.querySelector(".nx-tabpane[data-on] .nx-screen[data-pos=top]")?.innerText || "").length > 5));
@@ -94,11 +98,11 @@ async function check(as, place) {
 const titleOf = (key) => { const a = { shop: "Shop", orders: "Orders", stock: "Stock", products: "Products", you: "You" }[key.split(".")[0]], t = SCREENS[key]?.title; return !t || /\.home$/.test(key) ? a : `${a} > ${t}`; };
 const HEAD = ["role", "tab", "sub-tab", "where it is now", "reachable yes/no", "built yes/no"]; const id = (r) => r.slice(0, 3).join("\t");
 const kept = new Map(fs.existsSync(OUT) ? fs.readFileSync(OUT, "utf8").trim().split("\n").slice(1).map((l) => { const r = l.split("\t"); return [id(r), r]; }) : []);
-const mine = (l) => { const area = PLACE[`${l.tab}|${l.sub}`]?.at?.split(".")[0] || "stock"; return !((only && !only.some((o) => l.role.startsWith(o))) || (areas && !areas.includes(area))); };
+const mine = (l) => { const area = PLACE[`${l.tab}|${l.sub}`]?.at?.split(".")[0] || "stock"; return !((only && !only.some((o) => l.role.startsWith(o))) || (areas && !areas.includes(area)) || (tabs && !tabs.some((t) => `${l.tab} > ${l.sub}`.startsWith(t)))); };
 // Three pages of the one browser side by side; each tab once per account.
 const seen = new Map(), rows = [], jobs = []; let checked = 0;
 for (const l of liveLines().filter(mine)) { const place = PLACE[`${l.tab}|${l.sub}`], as = accountFor(l), k = `${as}|${l.tab}|${l.sub}`; if (!place || place.gone || seen.has(k)) continue; seen.set(k, null); jobs.push({ l, place, as, k }); }
-const worker = async () => { for (let j = jobs.shift(); j; j = jobs.shift()) { const r = await check(j.as, j.place); seen.set(j.k, r); console.log(r.ok ? (r.built ? "built" : "ok   ") : "NO   ", `${j.as}: ${j.l.tab}${j.l.sub === "-" ? "" : ` > ${j.l.sub}`}`, "|", r.how); } };
+const worker = async () => { for (let j = jobs.shift(); j; j = jobs.shift()) { const r = await check(j.as, j.place, j.as === "super" && /has a till/.test(j.l.when)); seen.set(j.k, r); console.log(r.ok ? (r.built ? "built" : "ok   ") : "NO   ", `${j.as}: ${j.l.tab}${j.l.sub === "-" ? "" : ` > ${j.l.sub}`}`, "|", r.how); } };
 await Promise.all([worker(), worker(), worker()]);
 for (const l of liveLines()) {
   const place = PLACE[`${l.tab}|${l.sub}`], me = [l.role, l.tab, l.sub]; 
