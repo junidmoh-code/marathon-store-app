@@ -86,7 +86,7 @@ describe("Card Slip, the new screen", () => {
     expect(byAct(t, "retake")).toHaveLength(1);
     expect(submit(t).props.disabled).toBe(false);
     await press(submit(t));
-    expect(calls, JSON.stringify(calls)).toEqual([{ action: "slip", pickedTid: "67000001", photos: [{ base64: "QUJDRA==" }] }]);
+    expect([...calls]).toEqual([{ action: "slip", pickedTid: "67000001", photos: [{ base64: "QUJDRA==" }] }]);
     expect(all(t)).toMatch(/Sent — thank you/);
     expect(all(t)).toMatch(/Received at 18:01/);
     await press(byAct(t, "again")[0]);
