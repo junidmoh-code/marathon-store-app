@@ -100,7 +100,7 @@ function parameters(A, fn, sc, who, inCut) {
       if (v.type !== "Identifier") no(`"${A.src.slice(q.start, q.end)}" is taken apart further`);
       // The default is written in both places. The second one never acts, unless the first gave
       // undefined; then it is worked out twice, so it may not DO anything.
-      if (q.value.type === "AssignmentPattern" && !ALWAYS_SOMETHING.test(q.value.right.type) && !callThatGivesSomething(A, q.value.right) && has(q.value.right, (x) => !PURE.test(x.type), innerFn)) no(`the default of "${v.name}" runs something`);
+      if (q.value.type === "AssignmentPattern" && !ALWAYS_SOMETHING.test(q.value.right.type) && !(callThatGivesSomething(A, q.value.right) && !sc[q.value.right.callee.name]) && has(q.value.right, (x) => !PURE.test(x.type), innerFn)) no(`the default of "${v.name}" runs something`);
       const key = A.src.slice(q.key.start, q.key.end);
       return key === v.name ? key : `${key}: ${v.name}`;
     }).join(", ") + " }";
@@ -130,6 +130,7 @@ function cutHook(A, h) {
   let last = list.findLastIndex((t) => /^(Variable|Function)Declaration$/.test(t.type) && declares(t).includes(h.last));
   if (last < 0) refuse(`there is no "${h.last}" at the top level of ${h.component} (that is its "last")`);
   // "effects": 1 also takes the effect that stands right after "last": an effect has no name to point at.
+  if (h.effects != null && !(Number.isInteger(h.effects) && h.effects >= 0)) refuse('"effects" must be a whole number');
   for (let k = 0; k < (h.effects || 0); k += 1) {
     const e = list[last + 1]; const c = e?.type === "ExpressionStatement" && e.expression.type === "CallExpression" && src.slice(e.expression.callee.start, e.expression.callee.end);
     if (!/^(React\.)?use(Layout)?Effect$/.test(c || "")) refuse(`"effects" asks for ${h.effects}, but what follows (line ${e?.loc.start.line ?? "none"}) is not an effect`);
@@ -174,7 +175,7 @@ function cutInner(A, h) {
   } });
   if (found.length !== 1) refuse(`${found.length ? `${found.length} places have` : "there is no"} ${say} in it`);
   const F = found[0], { start, end } = F.node; const line = F.node.loc.start.line;
-  if (has(F.node, (n) => n.type === "ThisExpression" || n.type === "Super" || n.type === "MetaProperty" || (n.type === "Identifier" && n.name === "arguments"), ownThis)) refuse(`the handler at line ${line} uses this, arguments or import.meta`);
+  if (has(F.node, (n) => n.type === "ThisExpression" || n.type === "Super" || (n.type === "Identifier" && n.name === "arguments"), ownThis) || has(F.node, (n) => n.type === "MetaProperty")) refuse(`the handler at line ${line} uses this, arguments or import.meta`);
   const names = new Set(); walk(F.node, (n) => { if (n.type === "Identifier" || n.type === "JSXIdentifier") names.add(n.name); });
   const takes = [];
   for (const n of names) {
@@ -185,6 +186,11 @@ function cutInner(A, h) {
     // It gets what is around it when it is made, not when it is tapped. That is the same only for a value that is there by then and never changes.
     if (bad) refuse(`the handler at line ${line} uses "${n}", which is given a new value at line ${bad.node.loc.start.line}`);
     if (b.kind !== "hoisted" && (b.identifier.start > start || (b.path.isVariableDeclarator() && b.path.node.start <= start && b.path.node.end >= end))) refuse(`the handler at line ${line} uses "${n}", which has no value yet when the handler is made`);
+    // A "function draw() {}" around the handler can be called above the line that gives n its value; another case of a switch may never have run.
+    if (b.kind !== "hoisted" && b.kind !== "param") {
+      for (let p = F.parentPath; p && p !== b.scope.path; p = p.parentPath) if (p.isFunctionDeclaration()) refuse(`the handler at line ${line} lies in function ${p.node.id?.name}, which could run before "${n}" has a value`);
+      if (b.scope.path.isSwitchStatement() && !b.scope.path.node.cases.some((c) => b.identifier.start >= c.start && b.identifier.end <= c.end && start >= c.start && end <= c.end)) refuse(`the handler at line ${line} uses "${n}" of another case, which may have no value`);
+    }
     takes.push(n);
   }
   if (A.B[h.hook] || A.globals.has(h.hook) || F.scope.hasBinding(h.hook)) refuse(`the name ${h.hook} is already used in this file`);
