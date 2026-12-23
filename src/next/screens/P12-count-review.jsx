@@ -49,7 +49,7 @@ export function CountedReviewScreen() {
         message={E.confirmClear ? `This wipes all ${clearN} counted ${clearN === 1 ? "quantity" : "quantities"} for ${E.confirmClear.name} at ${labelFor(E.confirmClear.loc, E.registry)} and marks them uncounted. Barcodes are kept: you only count the size again, no reprint. You have 30 seconds to undo.` : ""}
         buttons={[{ text: "Cancel", onClick: () => { if (!E.busyKey) E.setConfirmClear(null); } }, { text: `Clear ${clearN}`, red: true, bold: true, disabled: !!E.busyKey, onClick: () => E.clearProduct(E.confirmClear) }]} />
       <Photos photos={E.lightbox ? [E.lightbox] : null} onClose={() => E.setLightbox(null)} />
-      {scr.id != null && <ToastView t={toast} onClose={() => { E.setToast(null); E.setUndo(null); }} />}
+      {scr.id != null && <ToastView t={toast} onClose={() => E.setToast(null)} />}
     </>
   );
 }
