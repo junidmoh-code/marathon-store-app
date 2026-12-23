@@ -37,6 +37,16 @@ export const DATA = {
   // (src/device/deviceRejects.js: device_rejects/{South African day}/{device}/{key}).
   "network-bare": (r) => { delete r.network.sections; },
   "phone-unlisted": (r, d) => { const day = new Date(d.NOW + 2 * d.HOUR).toISOString().slice(0, 10); ((r.device_rejects ||= {})[day] ||= {})["qa-phone-x"] = Object.fromEntries([1, 2].map((n) => [`qa-reject-${n}`, { at: d.NOW - n * d.HOUR / 2, uid: "qa-u4", kind: "sold", ref: null, hub: "hub1", pid: d.SHOES[0].id, size: "7" }])); },
+  // Online shop (P23), three products on fixed ids: a name suggested from the photo and not decided yet (src/utils/visionNaming.js
+  // buildNameProposal); three photos at the shop's own storage address (made-up names, there is no such file); and one that is on
+  // Shopify but switched off yesterday (publishAudit.js buildOffRecord), with nothing waiting for the reconciler.
+  "publish-more": (r, d) => {
+    const at = d.NOW - d.DAY, good = { condition: "Excellent — no visible wear" }, set = (id, more) => { const { nameProposal, ...n } = r.shopify_publish[id]; r.shopify_publish[id] = { ...n, ...good, ...more }; };
+    set("p1700000039173", { nameProposal: { name: "Black Low-Top with Flat Sole", source: "vision", previousName: "Dune Low Triple Black", identity: { brand: "Kairo", model: "Dune Low", colourway: "Triple Black", confidence: 0.82, text: "Kairo Dune Low Triple Black" }, refusedFor: null, attempts: 1, visionModel: "made-up-model", proposedAt: at, status: "pending" } });
+    set("p1700000038262", { media: [1, 2, 3].map((n) => ({ id: `qa-photo-${n}`, type: "photo", url: `https://firebasestorage.googleapis.com/v0/b/marathon-club.firebasestorage.app/o/qa-made-up%2F${n}.jpg?alt=media`, path: `qa-made-up/${n}.jpg`, source: "upload", addedAt: at + n })) });
+    const off = { at, actor: "qa-super", reasonCode: "switched_off", detail: "switched off with the On/Off control on the product page" };
+    set("p1700000037351", { state: "live", liveState: "off", desiredState: "off", nameApprovedAt: at - d.DAY, cleanNameSource: "manual", lastOff: off, offLog: { [at]: off } });
+  },
   // Concrete (P05): two asks to Hub 2, for shoes it holds.
   "hub2-concrete": (r, d) => Object.assign(r.refill_engine.pineDesigner.open, Object.fromEntries([[0, "4", 2], [6, "5", 1]].map(([i, size, qty], n) => [`qa-pd2-${n}`,
     { productId: d.SHOES[i].id, size, qty, source: "hub2", hub: "hub2", requestingLocation: "hub3", status: "open", createdAt: new Date(d.NOW - (3 - n) * d.HOUR).toISOString() }]))),
@@ -51,7 +61,7 @@ const claimOf = (d, ...ps) => ({ claim: { productId: ps[0].id, claimedAt: d.NOW 
 // createProduct's answer (src/createProduct/createProductCore.js normaliseResult; functions/createProduct returns the same).
 const created = (x, more) => ({ ok: true, productId: x?.productId ?? null, name: x?.form?.name ?? "", sku: "1049", barcode: "00020048", sizes: ["_"], recvLoc: x?.recvLoc ?? null, received: [], seeded: [], printedBarcode: null, barcodes: null, styleCodeNormalised: null, styleCode: null, warnings: [], createdAt: "2026-12-23T08:00:00.000Z", ...more });
 let saves = 0;
-const said = new Set();
+const said = new Set(), answered = new Set();
 const once = (key, code, words) => { if (!said.has(key)) { said.add(key); throw refuse(code, words); } };
 const madePhoto = (at, url, code, more) => ({ code, url, path: `new_arrivals/${code}.jpg`, at, model: "made-up-model", promptVersion: "qa", method: "full", provider: "gemini", houseStyle: "marathon", layers: {}, how: { code, draftCount: 0 }, plate: "junid-shoe", kind: "shoe", costUsd: 0.1, costZar: 1.9, costEstimated: false, usdZar: 19, ...more });
 const withPhotos = (it, i, d) => {
@@ -84,6 +94,17 @@ export const ANSWERS = {
   "groups-down": { getBroadcastGroups: () => { once("groups", "unavailable", "Broadcast service unreachable."); return undefined; } },
   "send-down": { sendBroadcast: () => { once("send", "unavailable", "Broadcast service unreachable."); return undefined; } },
   "pin-refused": { updateStaffPassword: () => { once("pin", "internal", "Could not update PIN."); return { success: true }; } },
+  // Central's website orders (P10): two to pull and one to put back (functions/webShelf/index.js listFor). An answered one is
+  // gone from the next list, as the real record is no longer open (functions/displayChecks/completeCheck.js).
+  "web-shelf": {
+    webShelfList: (x, d) => {
+      if (x?.loc !== "central") return undefined;
+      const row = (n, kind, more) => ({ key: `qa-web-${n}`, checkId: `qa-check-${n}`, kind, productId: d.CLOTHES[n].id, productName: d.CLOTHES[n].name, size: "M", qty: 1, orderNumber: 1070 + n, ref: `#${1070 + n}`, photoUrl: d.CLOTHES[n].photoUrl, checkProperly: false, createdAt: d.NOW - (5 - n) * d.HOUR, ...more });
+      const webRows = [row(1, "online_pick"), row(2, "online_pick", { qty: 2, checkProperly: true }), row(3, "online_return")].filter((w) => !answered.has(w.key));
+      return { ok: true, loc: "central", saDate: "2026-12-23", on: false, webRows, checks: [], today: { found: 0, notFound: 0, counted: 0, corrected: 0, listed: 0, units: 0 }, left: 0 };
+    },
+    completeDisplayCheck: (x, d) => { if (!String(x?.key).startsWith("qa-web-")) return undefined; answered.add(x.key); return { ok: true, result: x.result, completedAt: d.NOW, overridden: false }; },
+  },
   // Add Product's gate (P20): the code belongs to a shoe we have; to two colourways; the catalogue knows it; the lookup is down.
   "code-owned": { resolveStyleCode: (x, d) => resolved(x, claimOf(d, d.SHOES[0])) },
   "code-two": { resolveStyleCode: (x, d) => resolved(x, claimOf(d, d.SHOES[0], d.SHOES[1])) },
