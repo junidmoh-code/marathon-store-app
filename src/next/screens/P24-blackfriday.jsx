@@ -15,7 +15,7 @@ import { BfBoxTools } from "./P24-blackfriday-box.jsx";
 import { BfStageSheet } from "./P24-blackfriday-generate.jsx";
 import { ApproveAll30 } from "./P24-blackfriday-approveall.jsx";
 import { BfFailedLine, BfMaxPerWindow } from "./P24-blackfriday-more.jsx";
-import { useBfRowEngine, useBfViewerEngine, useBfViewImgEngine, useBfZoomEngine, useBfPostNowEngine, useBfSchedulingEngine, isApprovedRow, rowsOf } from "../../components/blackFriday/BlackFridayScreen.engine.jsx";
+import { useBfRowEngine, useBfViewerEngine, useBfViewImgEngine, useBfZoomEngine, useBfPostNowEngine, useBfSchedulingEngine, isApprovedRow, rowsOf, makeApproveBig, makeMoveSlot, makeSaveAlbumMax } from "../../components/blackFriday/BlackFridayScreen.engine.jsx";
 import { SENDING_STALE_MS, naTitle } from "../../components/blackFriday/BlackFridayScreen.jsx";
 import { totalText } from "../../components/blackFriday/stockTotal";
 import { receiveText } from "../../components/newArrivals/newArrivalsView";
@@ -101,7 +101,7 @@ function TabTop({ E }) {
       {tab === "review" && (
         <Group>
           <SwitchRow title={`Show under 13${E.t.underReview != null ? ` (${E.t.underReview} to review)` : d.meta.under ? ` (${d.meta.under})` : ""}`} on={E.showUnder} onChange={(v) => { E.setShowUnder(v); guard("bf.select", E.clearSel)(); }} />
-          <ApproveAll30 E={E} />
+          <ApproveAll30 E={E} lift={makeApproveBig} />
         </Group>
       )}
       {/* An empty tab is only ever called empty on the SERVER's word (S89). */}
@@ -210,6 +210,28 @@ function PostNow({ E }) {
   );
 }
 
+/**
+ * One posting time, as the old SchedulingPanel drew it: same-day pace → just the time; otherwise a tap opens a time
+ * box (not on a sent one) and leaving the box moves the time (makeMoveSlot, made for this row's sl). Off with
+ * "schedule" (KEEP_OFF): the box never opens and the move is guarded.
+ */
+export function SlotRow({ S, sl, E, sameDay, ok }) {
+  const k = `${S.today[0]}|${sl.i}`;
+  const move = makeMoveSlot({ setEditing: S.setEditing, sl, run: E.run, api: E.api, today: S.today });
+  const value = `${sl.size} photos${sl.status === "done" ? " ✓ sent" : ""}`;
+  if (ok && S.editing === k) {
+    return (
+      <label className="nx-field">
+        <span>{value}</span>
+        <input data-testid={`sched-time-${k}`} aria-label="Posting time" type="time" min="08:00" max="19:45" step="900" defaultValue={sl.at} onBlur={guard("schedule", move)} />
+      </label>
+    );
+  }
+  if (sameDay) return <Row title={sl.at} value={value} data-testid={`sched-slot-${k}`} />;
+  return <Row title={sl.at} value={value} sub={ok ? null : NOT_TESTED} button disabled={!ok || !!E.busy || sl.status === "done"}
+    onClick={guard("schedule", () => S.setEditing(k))} data-testid={`sched-slot-${k}`} data-act="schedule" />;
+}
+
 /** Scheduling: posting on or off, today's posting times, the most photos per album. Shown; its saves are off until tested. */
 function Scheduling({ E }) {
   const brain = E.d.brain;
@@ -225,10 +247,10 @@ function Scheduling({ E }) {
             <Row title="Today" value={`posted ${brain.posted ?? 0} · remaining ${brain.remaining ?? 0} · ${brain.todayPhotos ?? 0} photos`} />
           </Group>
           <Group header={`Posting times${brain.sameDay ? " · set by the same-day pace" : ""}`}>
-            {!S.today || !S.today[1] || !S.today[1].length ? <Row title="No posting windows left today." data-testid="scheduling-no-times" /> : S.today[1].map((sl) => <Row key={`${S.today[0]}|${sl.i}`} title={sl.at} value={`${sl.size} photos${sl.status === "done" ? " ✓ sent" : ""}`} sub={!brain.sameDay && !ok ? NOT_TESTED : null} data-testid={`sched-slot-${S.today[0]}|${sl.i}`} />)}
+            {!S.today || !S.today[1] || !S.today[1].length ? <Row title="No posting windows left today." data-testid="scheduling-no-times" /> : S.today[1].map((sl) => <SlotRow key={`${S.today[0]}|${sl.i}`} S={S} sl={sl} E={E} sameDay={!!brain.sameDay} ok={ok} />)}
           </Group>
           <Group header="Max per window" footer="5–30. The poster also lowers it by itself if a big album has trouble sending.">
-            <BfMaxPerWindow S={S} busy={E.busy} />
+            <BfMaxPerWindow S={S} busy={E.busy} onSave={makeSaveAlbumMax({ maxDraft: S.maxDraft, setMaxDraft: S.setMaxDraft, run: E.run, api: E.api })} />
           </Group>
         </>
       )}

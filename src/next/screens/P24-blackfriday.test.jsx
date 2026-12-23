@@ -8,7 +8,10 @@ const host = { value: null };
 vi.mock("../hosts/P24-blackfriday.jsx", () => ({ useBlackFriday: () => host.value }));
 // LongList measures the page (a browser's layout): here every row of every section is simply drawn.
 vi.mock("../parts", () => ({ LongList: ({ sections, Row, props, keyOf }) => sections.map((s) => <div key={s.key}><b>{s.label} ({s.count})</b>{s.items.map((x) => <Row key={keyOf(x)} {...props(x)} />)}</div>) }));
-import { BlackFriday, BfRow } from "./P24-blackfriday.jsx";
+import { BlackFriday, BfRow, SlotRow } from "./P24-blackfriday.jsx";
+import { ApproveAll30 } from "./P24-blackfriday-approveall.jsx";
+import { BfMaxPerWindow, maxDraftOk } from "./P24-blackfriday-more.jsx";
+import { makeApproveBig, makeSaveAlbumMax } from "../../components/blackFriday/BlackFridayScreen.engine.jsx";
 import { NavProvider, ScreenCtx } from "../nav";
 import { tested } from "./P24-blackfriday-parts.jsx";
 
@@ -93,5 +96,29 @@ describe("products.bf", () => {
     const r = draw(<BfRow r={row("a")} gen={null} picked={false} />);
     act(() => { byId(r, "sel-a").props.onClick(); });
     expect(E.on.toggle).not.toHaveBeenCalled(); expect(calls()).toBe(0);
+  });
+
+  it("S145L's lifts are wired but off: Approve all 30+, a posting time and the album size reach no api", async () => {
+    const run = vi.fn((fn) => fn());
+    const E = fake({ run, d: { ...fake().d, brain: { albumMax: 30, days: { "2026-12-24": [{ i: 0, at: "09:00", size: 10 }] } } } });
+    const S = { today: ["2026-12-24", [{ i: 0, at: "09:00", size: 10 }]], editing: "2026-12-24|0", setEditing: vi.fn(), maxDraft: "12", setMaxDraft: vi.fn(), albumMax: 30 };
+    // Approve all 30+, with the real makeApproveBig handed in
+    let r = draw(<ApproveAll30 E={E} lift={makeApproveBig} />);
+    expect(byId(r, "approve-big").props.disabled).toBe(true);
+    await act(async () => { await byId(r, "approve-big").props.onClick(); });
+    // a posting time: even with the row marked editing, no time box while "schedule" is off; the row's tap opens nothing
+    r = draw(<SlotRow S={S} sl={S.today[1][0]} E={E} sameDay={false} ok={tested("schedule")} />);
+    expect(r.root.findAll((n) => n.props["data-testid"] === "sched-time-2026-12-24|0").length).toBe(0);
+    const slot = byId(r, "sched-slot-2026-12-24|0");
+    expect(slot.props.disabled).toBe(true);
+    act(() => { slot.props.onClick(); });
+    expect(S.setEditing).not.toHaveBeenCalled();
+    // the album size, with the real makeSaveAlbumMax: the copied rule would allow "12", the switch keeps it off
+    expect(maxDraftOk("12", 30)).toBe(true); expect(maxDraftOk("30", 30)).toBe(false); expect(maxDraftOk("4", 30)).toBe(false); expect(maxDraftOk("31", 30)).toBe(false); expect(maxDraftOk("", 30)).toBe(false);
+    r = draw(<BfMaxPerWindow S={S} busy={false} onSave={makeSaveAlbumMax({ maxDraft: S.maxDraft, setMaxDraft: S.setMaxDraft, run, api })} />);
+    expect(byId(r, "scheduling-max-save").props.disabled).toBe(true);
+    act(() => { byId(r, "scheduling-max-save").props.onClick(); });
+    expect(S.setMaxDraft).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled(); expect(E.ensureAll).not.toHaveBeenCalled(); expect(calls()).toBe(0);
   });
 });

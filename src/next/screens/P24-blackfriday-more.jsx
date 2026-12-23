@@ -30,9 +30,13 @@ export function BfFailedLine({ r, gen, still, onRetry }) {
   );
 }
 
-/** The old Save's rule for the album size (SchedulingPanel): a whole new number from 5 to 30. Pure. */
-export function maxDraftOk(draft, albumMax) {
-  return !!draft && Number(draft) !== albumMax && Number(draft) >= 5 && Number(draft) <= 30;
+/**
+ * The old Save's rule for the album size (SchedulingPanel in BlackFridayScreen.jsx), copied exactly: its disabled is
+ * `busy || !maxDraft || Number(maxDraft) === albumMax || !(Number(maxDraft) >= 5 && Number(maxDraft) <= 30)`;
+ * busy is checked by the button. Pure.
+ */
+export function maxDraftOk(maxDraft, albumMax) {
+  return !(!maxDraft || Number(maxDraft) === albumMax || !(Number(maxDraft) >= 5 && Number(maxDraft) <= 30));
 }
 
 /**
