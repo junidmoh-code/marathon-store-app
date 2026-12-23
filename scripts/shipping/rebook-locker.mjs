@@ -46,6 +46,7 @@ export async function rebookLocker(key, { db, client, lockerId = null, parcels =
   const at = `online_orders/${key}`;
   const order = { ...((await db.ref(at).get()).val() ?? {}), key };
   const s = order.shipping ?? {};
+  if (order.shipGroup) return { ok: false, reason: "it ships with other orders in one parcel; this script rebooks one order only" };
   // A REBOOK LEFT HALF DONE: the old booking was cancelled and cleared, and the new one was not made (Courier Guy
   // refused it, the machine stopped). Only the booking is left to do; run again to do it.
   const last = Object.values(s.rebooks ?? {}).sort((a, b) => (b?.cancelledAt ?? 0) - (a?.cancelledAt ?? 0))[0];
