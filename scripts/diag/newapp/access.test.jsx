@@ -62,13 +62,13 @@ async function look(p, withStock) {
   const shown = new Map(now.home.groups.flatMap((g) => g.cards).map((c) => [c.key, c.onClick]));
   for (const s of side) shown.set(s.props.id, now.home[{ hub_count: "hubCountCard", stock_hold: "stockHoldCard", display_registration: "displayRegCard" }[s.props.id]].props.onOpen);
   // Press each card: a role the old app will not keep (hidden, not allowed) is a card that does not open.
-  const refused = [];
+  const refused = [], target = {};
   for (const [key, press] of shown) {
-    now.pressed.current = null; const before = location.hash; press(); location.hash = before; const role = now.pressed.current; if (!role) continue;
+    now.pressed.current = null; const before = location.hash; press(); const hash = location.hash; location.hash = before; const role = now.pressed.current; target[key] = role || hash; if (!role) continue;
     act(() => { now.app.setRole(role); }); if (now.app.role !== role) refused.push(key); act(() => { now.app.setRole(null); });
   }
   const tabs = withStock ? tree.root.findAll((x) => x.type === "old-stock")[0].findAll((x) => x.type === "button").map(text) : null;
-  const out = { old: new Set(shown.keys()), refused, cards: now.access.cards, canOpen: now.access.canOpen, areas: now.access.areas.map((a) => a.key), tabs };
+  const out = { old: new Set(shown.keys()), refused, target, cards: now.access.cards, canOpen: now.access.canOpen, areas: now.access.areas.map((a) => a.key), tabs };
   await act(async () => { tree.unmount(); });
   return out;
 }
@@ -93,6 +93,11 @@ describe("the new app opens exactly the cards today's home shows", () => {
   });
   it("nobody is given a card the old home does not give them", () => { expect(more).toEqual({}); });
   it("nobody loses a card the old home gives them", () => { expect(fewer).toEqual({}); });
+  it("the button of a screen that is not built opens the same place as that card", () => {
+    const old = Object.assign({}, ...Object.values(all).map((r) => r.target)); const wrong = [];
+    for (const [key, x] of Object.entries(SCREENS)) if (x.card && old[x.card] && (x.hash || x.role) !== old[x.card]) wrong.push(`${key}: opens ${x.hash || x.role}, the card opens ${old[x.card]}`);
+    expect(wrong).toEqual(["shop.retag: opens #bf-sale-list, the card opens assistant"]);   // no card today: it is only ever opened by a link
+  });
   it("every card of the old home has a screen in the new app", () => {
     const has = new Set(Object.values(SCREENS).map((x) => x.card));
     expect([...new Set(Object.values(all).flatMap((r) => [...r.old]))].filter((k) => !has.has(k))).toEqual([]);
