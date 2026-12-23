@@ -3,7 +3,8 @@
 // Opens the order screen again and again, writes down the place of every shoe in sight after every painted frame, and
 // holds one kind of the database's answers back at a time. `browser` lines are the browser's own layout-shift entries:
 // the second witness. Shoes out of sight are not counted (their height is a guess until they are near).
-// Ends with 1 when a shoe moved after the list was first drawn. The 3 s case is known to move and is only told.
+// Ends with 1 when a shoe moved after the list was first drawn. With stock 3 s late the list must
+// still show after about a second, and stay as it is when the stock lands.
 import { launch, open, serve } from "../signal-studio/drive.mjs";
 const [dir, times = "8"] = process.argv.slice(2);
 
@@ -35,17 +36,17 @@ function hook(rule) {
 }
 
 const S = await serve(dir), B = await launch(); let bad = 0, told = false;
-const once = async (name, rule, known) => {
+const once = async (name, rule, slow) => {
   const browser = { createBrowserContext: async () => { const c = await B.createBrowserContext(), make = c.newPage.bind(c); c.newPage = async () => { const p = await make(); await p.evaluateOnNewDocument(hook, rule); return p; }; return c; } };
-  const p = await open(browser, S.url, { as: "assistant", path: "/new.html", wait: known ? 5500 : 2600 });
+  const p = await open(browser, S.url, { as: "assistant", path: "/new.html", wait: slow ? 5500 : 2600 });
   const r = await p.evaluate(() => ({ ...window.__seen, asked: window.__asked })); await p.done();
   if (!told) { told = true; console.log(`the screen reads: ${[...new Set(r.asked.map((a) => a[0]))].join(", ")}`); }
   const stock = r.asked.filter((a) => /^stock\//.test(a[0])).map((a) => a[2]);
   console.log(`${name.padEnd(34)} list drawn ${r.drawn - r.screen} ms after the screen, last stock answer ${stock.length ? Math.max(...stock) - r.screen : "?"} ms${r.waiting ? "" : ", never showed placeholders"}${r.moves.length ? "" : "  still"}`);
-  for (const [at, what] of r.moves) console.log(`      ${known ? "known" : "MOVED"} at ${at - r.screen} ms: ${what}`);
+  for (const [at, what] of r.moves) console.log(`      MOVED at ${at - r.screen} ms: ${what}`);
   for (const [at, what] of r.browser) console.log(`      browser at ${at - r.screen} ms: ${what}`);
-  if (!r.drawn) { bad++; console.log("      the list was never drawn"); } else if (r.moves.length && !known) bad++;
-  if (known && r.drawn - r.screen > 1400) { bad++; console.log("      TOO LATE: the list should show after about 1 s"); }
+  if (!r.drawn) { bad++; console.log("      the list was never drawn"); } else if (r.moves.length || r.browser.length) bad++;
+  if (slow && r.drawn - r.screen > 1400) { bad++; console.log("      TOO LATE: the list should show after about 1 s"); }
 };
 for (let i = 1; i <= +times; i++) await once(`as it comes, ${i}`, {});
 for (const ms of [120, 300, 600, 850]) await once(`stock ${ms} ms late`, { late: "^stock/", ms });
