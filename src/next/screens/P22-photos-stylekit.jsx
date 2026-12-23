@@ -6,7 +6,7 @@ import { useAiTool } from "./P22-photos-tab.js";
 import { CATEGORY_KIT as SK_CATEGORY_KIT, BASE_KITS as skBaseKits, coveringKit as skCoveringKit } from "../../../functions/lib/style-kit-catalogue.mjs";
 import { STYLE_KIT_KINDS, STYLE_KIT_MAX_SENT } from "../../engine/core";
 import { useRoot } from "../engine";
-import { PickerRow, TextArea } from "../parts";
+import { CurrentAppRow, PickerRow, TextArea } from "../parts";
 import { Button, Group, IconButton, Page, Photo, Row, Search, SkeletonRows, State, Switch, SwitchRow, Warn } from "../kit";
 import { ProductPic } from "./shared";
 import { Chips } from "./P22-photos-chips";
@@ -28,6 +28,7 @@ export function StyleKit() {
   return (
     <Page title="Style Kit" context={<div className="nx-t-sub nx-l2">Drives House Style</div>}>
       {off && <div style={{ padding: "0 var(--m-side) 10px" }}><Warn text={`${NOT_TESTED}. Changes stay off here until this screen's same-writes test passes.`} /></div>}
+      <CurrentAppRow screen="products.photos" may={[!off]} />
       <Group header="Catalogue" footer={`One kit per catalogue category. Every Generate (Photo Studio, Shopify, New Arrivals, Black Friday, Regenerate) uses the kit for the product's category: its own kit first, then the parent kit, then the house-style default. A kit with no enabled photos is skipped. Each generation sends the product photo (and the box photo for sneakers) plus the first ${STYLE_KIT_MAX_SENT} enabled references, then checks the result against the original photo.`}>
         {tree.map(([d, depth]) => (
           <Row key={d.key} title={`${depth ? "› ".repeat(depth) : ""}${d.label}`} value={`${K.liveOf(d.key)} live · ${K.coverTotal(d.key)}`} sub={kitSub(K.liveOf(d.key), K.fallbackFor(d.key))} check={sel === d.key}

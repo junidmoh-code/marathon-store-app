@@ -12,7 +12,7 @@ import { useRegenerateEngine } from "../../engine/aiRegenerate";
 import { useRoot } from "../engine";
 import { useNav } from "../nav";
 import { SCREENS } from "../registry";
-import { CheckRow, PickerRow, TextArea } from "../parts";
+import { CheckRow, CurrentAppRow, PickerRow, TextArea } from "../parts";
 import { Button, Group, IconButton, NavRow, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, SwitchRow, Warn, Icon, Photo } from "../kit";
 import { Photos, ProductPic, useGrow } from "./shared";
 import { useReview } from "../hosts/P22-photos.jsx";
@@ -50,6 +50,7 @@ export function PhotoStudio() {
   return (
     <Page title="AI Studio" footer={footer} context={<StudioLine n={E.pending.length} owner={owner} />}>
       {anyOff("photos.generate", "photos.approve", "photos.reject", "photos.keep-angle") && offNote}
+      <CurrentAppRow screen="products.photos" may={["photos.generate", "photos.approve", "photos.reject", "photos.keep-angle"].map((j) => mayWrite(j))} />
       {owner && <Group>
         {can("products.settings.stylekit") && <NavRow to="products.settings.stylekit" icon="grid" />}
         {can("products.names") && <NavRow to="products.names" icon="sparkle" />}

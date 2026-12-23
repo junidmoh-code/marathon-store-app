@@ -22,6 +22,10 @@ export const PASSED = {};
 export const mayWrite = writeSwitch(PASSED);
 /** For P08 / P20: open BarcodePrintSheet only when this is true (opening it is a write). */
 export const printSheetMayOpen = () => mayWrite("printSheetOpen");
+/** The USB printer watch (startUsbPrinterWatch, via usePrinterStatusEngine) claims the allowed USB label printer, so a till
+ *  in another tab can be refused it. Nothing that runs that engine may even mount, and Choose USB Printer stays shut, until
+ *  this key is passed with its own test. */
+export const printerWatchMayStart = () => mayWrite("printerWatch");
 export const NOT_TESTED = "Not tested yet";
 
 /** The props today's App.jsx gives <BarcodeCatalog products canMint myShop /> (src/App.jsx, role BARCODES):

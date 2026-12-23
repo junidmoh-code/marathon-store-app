@@ -5,6 +5,7 @@ import { PrimaryPhoto } from "../../components/shared/PrimaryPhoto.jsx";
 import { productCreatedAtMs } from "../../utils/photoReplacement";
 import { UP_NEXT_PAGE } from "../../components/photoReplacement/PhotoReplacementScreen.engine.jsx";
 import { Button, Group, Page, SkeletonRows, State, Warn, showToast } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { ProductPic } from "./shared";
 import { useReplace } from "../hosts/P22-photos.jsx";
 import { NOT_TESTED, Untested, anyOff, gate, mayWrite } from "./P22-photos-live";
@@ -53,6 +54,7 @@ export function PhotoReplacement() {
               <Button kind="grey" data-act="skip" data-testid="pr-skip" disabled={busy || E.queue.length < 2} onClick={E.skip}>Skip for Now</Button>
             </div>
           </div>
+          <CurrentAppRow screen="products.photos.replace" may={[!off]} />
           {/* capture="environment": the phone opens its back camera, as today. */}
           <input ref={E.cameraRef} data-testid="pr-camera-input" type="file" accept="image/*" capture="environment" hidden onChange={gate("replace.photo", E.onFile)} />
           <input ref={E.libraryRef} data-testid="pr-library-input" type="file" accept="image/*" hidden onChange={gate("replace.photo", E.onFile)} />
