@@ -2947,7 +2947,7 @@ function CustomersView({ onExit }) {
               <button
                 onClick={sendBroadcast}
                 disabled={!broadcastMsg.trim() || !optedInList.length || sending}
-                style={{
+                style={{ fontFamily:"inherit", 
                   marginTop:12, width:"100%", minHeight:48, padding:"12px",
                   ...(broadcastMsg.trim() && optedInList.length && !sending ? bPrimary : bGray),
                   fontSize:"1rem",
@@ -17863,15 +17863,15 @@ function ClothingRefillSheet({ group, fromLoc, fromLabel, availAt, storeQtyAt, a
               </div>
               {avail > 0 ? (
                 <div style={{ display:"flex", alignItems:"center", gap:0, border:`1px solid ${T.separator}`, borderRadius:R.sm, overflow:"hidden", flexShrink:0 }}>
-                  <button onClick={() => setQ(s.size, q - 1, avail)} disabled={q <= 0} style={{ width:36, height:44, border:"none", background:T.fill2, color:T.label, cursor: q<=0?"default":"pointer", fontSize:18 }}>−</button>
+                  <button onClick={() => setQ(s.size, q - 1, avail)} disabled={q <= 0} style={{ fontFamily:"inherit", width:36, height:44, border:"none", background:T.fill2, color:T.label, cursor: q<=0?"default":"pointer", fontSize:18 }}>−</button>
                   <input value={q} onChange={e => setQ(s.size, e.target.value, avail)} inputMode="numeric"
-                         style={{ width:40, height:44, textAlign:"center", border:"none", background:"rgba(0,0,0,.3)", color: q>avail?T.redText:T.label, fontSize:15, fontWeight:700, outline:"none" }} />
-                  <button onClick={() => setQ(s.size, q + 1, avail)} disabled={q >= avail} style={{ width:36, height:44, border:"none", background:T.fill2, color:T.label, cursor: q>=avail?"default":"pointer", fontSize:18 }}>+</button>
+                         style={{ fontFamily:"inherit", width:40, height:44, textAlign:"center", border:"none", background:"rgba(0,0,0,.3)", color: q>avail?T.redText:T.label, fontSize:15, fontWeight:700, outline:"none" }} />
+                  <button onClick={() => setQ(s.size, q + 1, avail)} disabled={q >= avail} style={{ fontFamily:"inherit", width:36, height:44, border:"none", background:T.fill2, color:T.label, cursor: q>=avail?"default":"pointer", fontSize:18 }}>+</button>
                 </div>
               ) : (
                 <button onClick={() => onMarkOut(group.store, group.productId, s.size)}
                         title={`${fromLabel} has none — flag this size out at ${fromLabel}`}
-                        style={{ ...sg.warn, minHeight:44, flexShrink:0, padding:"6px 12px", borderRadius:R.sm, fontSize:12, cursor:"pointer" }}>
+                        style={{ fontFamily:"inherit", ...sg.warn, minHeight:44, flexShrink:0, padding:"6px 12px", borderRadius:R.sm, fontSize:12, cursor:"pointer" }}>
                   Out here
                 </button>
               )}
@@ -17881,9 +17881,9 @@ function ClothingRefillSheet({ group, fromLoc, fromLabel, availAt, storeQtyAt, a
       </div>
       {msg && <div style={{ marginTop:10, fontSize:12, color:T.amberText, fontWeight:600, overflowWrap:"anywhere" }}>{msg}</div>}
       <div style={{ display:"flex", gap:8, marginTop:12 }}>
-        <button onClick={onClose} style={{ ...sg.quiet, minHeight:44, padding:"9px 14px", borderRadius:R.sm, color:T.label2, fontSize:13, cursor:"pointer" }}>Cancel</button>
+        <button onClick={onClose} style={{ fontFamily:"inherit", ...sg.quiet, minHeight:44, padding:"9px 14px", borderRadius:R.sm, color:T.label2, fontSize:13, cursor:"pointer" }}>Cancel</button>
         <button onClick={confirm} disabled={busy || movingTotal <= 0}
-                style={{ ...(movingTotal>0 ? sg.primary : sg.quiet), color: movingTotal>0?T.accentInk:T.label3, fontWeight:700, flex:1, minWidth:0, minHeight:44, padding:"9px 12px", borderRadius:R.sm, fontSize:13, cursor: (busy||movingTotal<=0)?"default":"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
+                style={{ fontFamily:"inherit", ...(movingTotal>0 ? sg.primary : sg.quiet), color: movingTotal>0?T.accentInk:T.label3, fontWeight:700, flex:1, minWidth:0, minHeight:44, padding:"9px 12px", borderRadius:R.sm, fontSize:13, cursor: (busy||movingTotal<=0)?"default":"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           {busy ? "Transferring…" : `Transfer ${movingTotal} → ${SHOP_LABELS[group.store] || group.store}`}
         </button>
@@ -17987,7 +17987,7 @@ function ClothingSoldCard({ group, showStore, onViewPhoto, allCells, registry, a
             </div>
           ) : (
             <button onClick={() => setOpenSheet(true)}
-                    style={{ ...sg.tinted, flex:1, minHeight:44, padding:"11px 12px", borderRadius:RADIUS_IN, cursor:"pointer", fontSize:14, display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
+                    style={{ fontFamily:"inherit", ...sg.tinted, flex:1, minHeight:44, padding:"11px 12px", borderRadius:RADIUS_IN, cursor:"pointer", fontSize:14, display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
               Refill from {hubLabel}
             </button>
@@ -18007,7 +18007,7 @@ function ClothingSoldCard({ group, showStore, onViewPhoto, allCells, registry, a
           {group.sizes.filter(s => s.outHub).map(s => (
             <button key={s.size} onClick={() => onClearOut(group.store, group.productId, s.size)}
                     title={`Out at ${labelFor(s.outHub, registry)} — tap to clear`}
-                    style={{ display:"inline-flex", alignItems:"center", gap:4, minHeight:44, padding:"3px 14px", borderRadius:999, border:"1px solid rgba(251,191,36,.45)", background:T.amberSoft, color:T.amberText, fontSize:12, fontWeight:700, cursor:"pointer" }}>
+                    style={{ fontFamily:"inherit", display:"inline-flex", alignItems:"center", gap:4, minHeight:44, padding:"3px 14px", borderRadius:999, border:"1px solid rgba(251,191,36,.45)", background:T.amberSoft, color:T.amberText, fontSize:12, fontWeight:700, cursor:"pointer" }}>
               <SizeTag size={s.size} item={group} /> @{labelFor(s.outHub, registry)} ✕
             </button>
           ))}
@@ -18088,7 +18088,7 @@ function ClothingSoldScopePanel({ events, isBacklog, onViewPhoto, allCells, regi
           <div style={{ color:T.label, fontSize:16, fontWeight:700, marginTop:10 }}>All caught up</div>
           <div style={{ color:T.label3, fontSize:13, marginTop:4 }}>{completed.length} product{completed.length !== 1 ? "s" : ""} refilled.</div>
           <button onClick={() => setShowCompleted(true)}
-                  style={{ ...sg.tinted, marginTop:14, minHeight:44, padding:"8px 18px", borderRadius:999, fontSize:13, cursor:"pointer" }}>
+                  style={{ fontFamily:"inherit", ...sg.tinted, marginTop:14, minHeight:44, padding:"8px 18px", borderRadius:999, fontSize:13, cursor:"pointer" }}>
             Show Refilled
           </button>
         </div>
@@ -18289,7 +18289,7 @@ function ClothingSoldView({ products }) {
           const badge = pendingUnits(eventsByScope[key] || []);
           return (
             <button key={key} onClick={() => setScope(key)}
-                    style={{
+                    style={{ fontFamily:"inherit", 
                       flex:"1 0 auto",
                       minHeight:44, padding:"10px 12px",
                       borderRadius:RADIUS_IN,
@@ -18322,7 +18322,7 @@ function ClothingSoldView({ products }) {
               const on = refillFrom === o.id;
               return (
                 <button key={o.id} onClick={() => setRefillFrom(o.id)}
-                        style={{ minHeight:44, padding:"7px 16px", borderRadius:999, cursor:"pointer", fontSize:13, fontWeight:700,
+                        style={{ fontFamily:"inherit", minHeight:44, padding:"7px 16px", borderRadius:999, cursor:"pointer", fontSize:13, fontWeight:700,
                                  border: on ? sg.tinted.border : sg.quiet.border,
                                  background: on ? T.accentSoft : T.fill2, color: on ? T.accentText : T.label2 }}>
                   {o.label}
@@ -18342,10 +18342,10 @@ function ClothingSoldView({ products }) {
                  style={{ position:"absolute", left:11, top:"50%", transform:"translateY(-50%)" }}><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
             <input value={search} onChange={e => setSearch(e.target.value)}
                    placeholder={`Search ${backlogTotal} products by name or category…`}
-                   style={{ ...sg.field, width:"100%", minHeight:44, boxSizing:"border-box", padding:"10px 44px 10px 34px", fontSize:14, outline:"none" }} />
+                   style={{ fontFamily:"inherit", ...sg.field, width:"100%", minHeight:44, boxSizing:"border-box", padding:"10px 44px 10px 34px", fontSize:14, outline:"none" }} />
             {search && (
               <button onClick={() => setSearch("")} aria-label="Clear search"
-                      style={{ position:"absolute", right:0, top:"50%", transform:"translateY(-50%)", width:44, height:44, borderRadius:"50%", border:"none", background:"transparent", color:T.label2, cursor:"pointer", fontSize:20, lineHeight:1 }}>×</button>
+                      style={{ fontFamily:"inherit", position:"absolute", right:0, top:"50%", transform:"translateY(-50%)", width:44, height:44, borderRadius:"50%", border:"none", background:"transparent", color:T.label2, cursor:"pointer", fontSize:20, lineHeight:1 }}>×</button>
             )}
           </div>
           {/* Date range — bounded ts window, capped at 90 days */}
@@ -18358,7 +18358,7 @@ function ClothingSoldView({ products }) {
                    onChange={e => e.target.value && setTo(e.target.value)} style={dateInput} />
             {!(isDefaultWindow && !search) && (
               <button onClick={resetWindow}
-                      style={{ ...sg.quiet, minHeight:44, padding:"6px 14px", borderRadius:R.sm, color:T.label2, fontSize:12, cursor:"pointer" }}>Reset</button>
+                      style={{ fontFamily:"inherit", ...sg.quiet, minHeight:44, padding:"6px 14px", borderRadius:R.sm, color:T.label2, fontSize:12, cursor:"pointer" }}>Reset</button>
             )}
           </div>
           <div style={{ fontSize:12, color:T.label3, lineHeight:1.4, overflowWrap:"anywhere" }}>
@@ -18397,7 +18397,7 @@ function ClothingSoldView({ products }) {
             <div style={{ color:T.label3, fontSize:12, marginTop:2, overflowWrap:"anywhere" }}>{undo.productName} · from {labelFor(undo.from, registry)}</div>
           </div>
           <button onClick={runUndo}
-                  style={{ ...sg.danger, minHeight:44, padding:"8px 14px", borderRadius:R.sm, fontWeight:800, fontSize:13, cursor:"pointer", whiteSpace:"nowrap", fontVariantNumeric:"tabular-nums" }}>
+                  style={{ fontFamily:"inherit", ...sg.danger, minHeight:44, padding:"8px 14px", borderRadius:R.sm, fontWeight:800, fontSize:13, cursor:"pointer", whiteSpace:"nowrap", fontVariantNumeric:"tabular-nums" }}>
             Undo ({undoLeft}s)
           </button>
         </div>
@@ -18923,7 +18923,7 @@ function SourceView({ onExit, orders, returnsLog, products }) {
               const active = mode === val;
               return (
                 <button key={val} onClick={() => setLineOf(h)(val)} aria-pressed={active} data-hub-line={val}
-                        style={{ flex: 1, minHeight: 44, padding: "10px 12px", borderRadius: RADIUS_IN, cursor: "pointer",
+                        style={{ fontFamily:"inherit", flex: 1, minHeight: 44, padding: "10px 12px", borderRadius: RADIUS_IN, cursor: "pointer",
                                  border: active ? sg.tinted.border : sg.quiet.border,
                                  background: active ? T.accentSoft : T.fill2,
                                  color: active ? T.accentText : T.label2, fontWeight: 700, fontSize: 14 }}>
@@ -19248,7 +19248,7 @@ function ReturnsView({ orders, products = [], onExit }) {
     <div style={{ position:"relative", width:"100%", maxWidth: isWide ? 300 : 560 }}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color:T.label3 }}><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
       <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search order # or customer…"
-        style={{ ...sg.field, width:"100%", minHeight:44, boxSizing:"border-box", fontSize:14, padding:"10px 12px 10px 36px", outline:"none" }}/>
+        style={{ fontFamily:"inherit", ...sg.field, width:"100%", minHeight:44, boxSizing:"border-box", fontSize:14, padding:"10px 12px 10px 36px", outline:"none" }}/>
     </div>
   );
 
@@ -19259,7 +19259,7 @@ function ReturnsView({ orders, products = [], onExit }) {
         const on = retFilter === key;
         return (
           <button key={key} onClick={() => setRetFilter(key)}
-            style={{ display:"inline-flex", alignItems:"center", gap:8, minHeight:44, padding:"7px 14px", borderRadius:999, fontSize:13, fontWeight:700, cursor:"pointer",
+            style={{ fontFamily:"inherit", display:"inline-flex", alignItems:"center", gap:8, minHeight:44, padding:"7px 14px", borderRadius:999, fontSize:13, fontWeight:700, cursor:"pointer",
                      background: on ? T.accentSoft : T.card,
                      border: on ? sg.tinted.border : sg.quiet.border,
                      color: on ? T.accentText : T.label2 }}>
