@@ -45,7 +45,7 @@ export function ShopBrowse() {
 function Browse({ S }) {
   const app = useRoot(), nav = useNav(), scr = useScreen();
   // Card Slip: today's home starts its small read before the tap; so does this one, for the same people.
-  usePrefetchSlipTerminals(!!app?.access.canOpen("shop.cardslip") && hasSlipScope(app.permRecord), app?.user?.uid);
+  usePrefetchSlipTerminals(!!app?.access.canOpen("shop.cardslip") && hasSlipScope(app.permRecord), app?.authUser?.uid);
   const [shops, setShops] = useState(false);
   const shopName = labelFor(S.effectiveShop, S.shopRegistry);
   const answered = useOrderAnswered(S), list = useHeldOrder(S, answered, scr.active);
