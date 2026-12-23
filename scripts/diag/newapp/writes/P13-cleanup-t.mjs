@@ -2,7 +2,7 @@
 // the new app offers today (the search on the Stock area's first screen: that screen has no row for it).
 // Merging another product, the typed label code, "Not this one", "Show more" and the photo need groups in the seed: see map/P13.tsv.
 const base = { as: "super", size: "iphone" };
-const openNew = async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.type('input[placeholder="Search stock and jobs"]', "Possible Dup"); await p.tap("[data-to='stock.duplicates.review']"); await p.sees("No possible duplicates right now"); };
+const openNew = async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates']"); await p.tap("[data-to='stock.duplicates.review']"); await p.sees("No possible duplicates right now"); };
 const openOld = async (p) => { await p.say("Review duplicates →"); await p.sees("No possible duplicates right now"); };
 
 export const jobs = [
