@@ -15,6 +15,7 @@
 // rebook-locker.mjs), it is left alone.
 // An order not shipped yet whose money has all gone back is taken off the pack list (refundedAway).
 import { holdOrder, liftHold } from "../shopify/onlineOrders/courierHold.mjs";
+import { groupIds, isOutOfParcel } from "../shopify/onlineOrders/shipGroup.mjs";
 import { cancelShipment, readLive } from "./bookShipment.mjs";
 
 export const MAX_TRIES = 5;
@@ -156,7 +157,10 @@ export function waybillState(s, askedAt = 0) {
   return Date.parse(s.shipment_collected_date) < askedAt ? "over" : "moving"; // a refund asked for once it was on its way is an ordinary return
 }
 
-const mailFor = (order, stop) => stop.state === "cancelled"
+const mailFor = (order, stop) => stop.state === "shared"
+  ? { subject: `#${order.orderNumber}: cancelled, but it is in one parcel with #${(stop.others || []).join(", #")}`,
+    text: `Order #${order.orderNumber} must not go out (${stop.why}), but it is packed in ONE parcel with #${(stop.others || []).join(", #")} (waybill ${(stop.waybills || []).join(", ") || "none"}).\n\nThe courier booking was NOT cancelled, because the other order still ships. Take #${order.orderNumber}'s items out of the parcel before it goes.` }
+  : stop.state === "cancelled"
   ? { subject: `#${order.orderNumber}: courier booking cancelled, the customer cancelled the order`,
     text: `The customer of order #${order.orderNumber} cancelled the whole order in the chat, so its courier booking (${stop.waybills.join(", ")}) was cancelled before collection.\n\nWhat was on that booking is on hold: keep it away from the courier. This did not refund anything or message the customer.` }
   : stop.state === "review"
@@ -193,6 +197,13 @@ async function workOne({ db, get, client, send, now, log, cancel }, id, entry, f
     if (now - Number(entry.pausedAt) < PAUSE_MS) return false;
     if (!String(order.courierHold?.note || "").startsWith("Cancelled: ")) return true; // it was never held: it ships as usual
     return done({ state: "review", waybills: liveWaybills(order), mail: true });
+  }
+  // ORDERS SHIPPING TOGETHER (shipGroup.mjs): the booking carries the others' goods too, so it is never cancelled or
+  // held for one of them. Junid is told to take this order's items out.
+  if (order.shipGroup && (liveWaybills(order).length || order.shipping?.sharedParcel)) {
+    const others = [];
+    for (const oid of groupIds(order)) if (oid !== String(id)) { const o = await get(`online_orders/${oid}`); if (o && !isOutOfParcel(o)) others.push(o.orderNumber); }
+    if (others.length) return done({ state: "shared", waybills: [order.shipping.waybill].filter(Boolean), others, mail: true });
   }
   const refs = liveWaybills(order), where = {};
   for (const w of refs) {
