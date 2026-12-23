@@ -5,7 +5,6 @@
  { "source": "components/stock/MergeProducts.jsx", "component": "MergeProducts", "hook": "useMergeProductsEngine", "last": "commit", "what": "merging two products: the target, the plan and the one merge call" },
  { "source": "components/stock/HubCleanup.jsx", "component": "HubCleanup", "hook": "useHubCleanupEngine", "last": "doLinkNote", "what": "hub clean-up: the hub's frozen stock, register, count and leftovers, every write" },
  { "source": "components/stock/HubCleanup.jsx", "helpers": ["countCardHubs", "shopCodesOf"] },
- { "source": "components/shared/IdentityLine.jsx", "helpers": ["copyText"], "what": "tap to copy. IdentityLine.jsx is P19's (LIFTING.md:211, Chip): P13 lifted copyText first (IdentityLine.engine.jsx), and P19's lift of Chip builds on it" },
  { "source": "components/stock/HubCleanup.jsx", "component": "LinkPanel", "hook": "useLinkPanelEngine", "last": "everything", "what": "linking a label nothing owns" },
  { "source": "components/stock/HubCleanup.jsx", "component": "ChoosePanel", "hook": "useChoosePanelEngine", "last": "rows", "what": "choosing between the products a code is on" },
  { "source": "components/stock/HubCleanup.jsx", "component": "RegisterPanel", "hook": "useRegisterPanelEngine", "last": "SKIP_LABELS", "what": "registering one display: style number, size, shop, quantity" },
