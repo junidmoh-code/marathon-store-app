@@ -1,0 +1,61 @@
+// ─── P18-labels: PRINTERS (S145-REDESIGN) ────────────────────────────────────
+// stock.settings.printers: which label printer this device uses, and how the USB
+// label printer is doing. Also the two printer rows that Barcodes, Price Labels and
+// the print sheet show, exported for them (and for P14's label screen).
+// What is kept is today's: the transport id in this device's storage
+// (rememberTransport / defaultTransportId of components/stock/printers), and the
+// status of PrinterStatus.jsx, whose logic is lifted (PrinterStatus.engine.jsx).
+import React, { useEffect, useRef, useState } from "react";
+import { TRANSPORTS, chooseUsbPrinter, defaultTransportId, rememberTransport } from "../../components/stock/printers";
+import { usePrinterStatusEngine } from "../../components/stock/PrinterStatus.engine.jsx";
+import { Group, Menu, Page, Row } from "../kit";
+import { useNav, useScreen } from "../nav";
+import { PickerRow } from "../parts";
+
+const TONE = { usb: "nx-green", os: "nx-green", none: "nx-red", checking: "nx-yellow" };
+
+/** Today's printer buttons as one row with its choices. An unsupported printer is shown and cannot be chosen, as today ("· n/a"). */
+export function PrinterRow({ value, onPick }) {
+  const options = TRANSPORTS.map((t) => ({ value: t.id, label: t.label, disabled: !t.supported(), sub: t.supported() ? undefined : "Not available on this device" }));
+  return <PickerRow icon="printer" label="Printer" title="Label Printer" value={value} options={options} onChange={(id) => onPick(TRANSPORTS.find((t) => t.id === id))} />;
+}
+
+/** Today's PrinterStatus strip, as rows. Mounting it starts the USB watch, as today. */
+export function PrinterStatusRows() {
+  const P = usePrinterStatusEngine({});
+  const n = P.lines.length;
+  return (
+    <>
+      <Row title={<span className={`nx-dot ${TONE[P.s.state] || "nx-l2"}`} data-testid="printer-state">{P.head}</span>}
+        sub={P.sub || P.printedNote ? `${P.sub}${P.printedNote}`.replace(/^ · /, "") : undefined}
+        value={n ? `${n} USB attempt${n === 1 ? "" : "s"}` : undefined} chevron={n > 0 || undefined}
+        aria-expanded={n ? P.open : undefined} onClick={n ? () => P.setOpen((o) => !o) : undefined} />
+      {P.open && n > 0 && <Row title={<pre className="nx-t-fn" style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word", fontFamily: "ui-monospace, monospace" }}>{P.lines.join("\n")}</pre>} />}
+      {P.open && n > 0 && <Row button title={P.copied ? "Copied" : "Copy Details"} onClick={P.copy} data-act="copy-printer" />}
+      {P.noneAllowed && <Row button title="Choose USB Printer…" onClick={() => chooseUsbPrinter()} data-act="choose-usb" />}
+      {P.noneAllowed && <Row button title="Not Listed? Show Every USB Device" onClick={() => chooseUsbPrinter({ showAll: true })} data-act="choose-usb-all" />}
+    </>
+  );
+}
+
+/** "Printers" in the menu of Barcodes and Price Labels (same card, so the same people). setTransportState: the screen's own
+ *  engine state; coming back from Printers it shows the printer this device now keeps, as today's screens read it on opening. */
+export function PrintersMenu({ setTransportState }) {
+  const nav = useNav(), { active } = useScreen(), was = useRef(active);
+  useEffect(() => { if (active && !was.current && setTransportState) setTransportState(defaultTransportId()); was.current = active; }, [active, setTransportState]);
+  return <Menu label="More" items={[{ text: "Printers", icon: "printer", onClick: () => nav.push("stock.settings.printers") }]} />;
+}
+
+export function Printers() {
+  // Which printer is shown as chosen; what is kept is today's own value on this device.
+  const [transport, setTransport] = useState(defaultTransportId);
+  const pick = (t) => { if (!t?.supported()) return; rememberTransport(t.id); setTransport(t.id); };
+  return (
+    <Page title="Printers">
+      <Group header="This Device" footer="Barcodes, Price Labels and the print sheet start with this printer. Choosing another one there changes it here too.">
+        <PrinterRow value={transport} onPick={pick} />
+      </Group>
+      {transport === "xprinter" && <Group header="USB Label Printer"><PrinterStatusRows /></Group>}
+    </Page>
+  );
+}

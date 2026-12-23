@@ -16,8 +16,8 @@ import { mayWrite as mayWriteSettings } from "./P02-displaychecks-settings.jsx";
 // No mock of ../writes here: in a normal build every write job of the package is off.
 describe("Display Checks write switch", () => {
   it("keeps every write job off until it has passed", () => {
-    for (const job of ["check", "nostock", "override", "web-handed", "web-notfound", "web-putback", "stylecode"]) expect(mayWrite(job)).toBe(false);
-    for (const job of ["switch", "scope", "config", "roster"]) expect(mayWriteSettings(job)).toBe(false);
+    for (const job of ["confirmed", "noStock", "noStockAnyway", "webHanded", "webNotFound", "webPutBack", "styleCode"]) expect(mayWrite(job)).toBe(false);
+    for (const job of ["shopSwitch", "scope", "config", "roster"]) expect(mayWriteSettings(job)).toBe(false);
   });
 });
 

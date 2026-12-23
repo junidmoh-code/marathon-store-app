@@ -31,19 +31,15 @@ import { useNetwork } from "../utils/useNetwork";
 import { sectionOf } from "../utils/networkRegistry";
 import { sectionName } from "../components/sectionAccess";
 import { deviceGatesOn } from "./deviceGatesSwitch";
-
-// The section a new code starts on. The code-maker's own device section if it
-// has one (MC on a Section 1 tablet makes Section 1 codes), else the section of
-// the shop their account is locked to, else Section 2 — which is every device
-// there is today, so making a code is the same taps it always was.
-export function defaultCodeSection(registry, { deviceSection, destShop } = {}) {
-  if (deviceSection === 1 || deviceSection === 2) return deviceSection;
-  const shop = destShop ? sectionOf(registry, destShop) : null;
-  return shop === 1 || shop === 2 ? shop : 2;
-}
-
-const adminCall = httpsCallable(functions, "deviceEnrolmentAdmin");
-const defaultCall = async (data) => (await adminCall(data)).data;
+/*@engine*/
+import {
+  defaultCall, useDeviceCodesEngine,
+} from "./DeviceCodesCard.engine.jsx";
+export {
+  defaultCodeSection,
+} from "./DeviceCodesCard.engine.jsx";
+/*@engine end*/
+/*@lifted core1: defaultCodeSection, adminCall, defaultCall (DeviceCodesCard.engine.jsx)*/
 
 const SAST_OFFSET_MS = 2 * 3600e3;
 export function when(ms, now = Date.now()) {
@@ -58,10 +54,7 @@ export function when(ms, now = Date.now()) {
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`;
 }
-
-function errText(e) {
-  return String(e?.message || e || "That did not work.").replace(/^.*?:\s*/, "");
-}
+/*@lifted core2: errText (DeviceCodesCard.engine.jsx)*/
 
 const btn = {
   background: "#2c2c2e", color: "#f2f2f7", border: "none", borderRadius: 8,
@@ -71,66 +64,11 @@ const danger = { ...btn, background: "#3a1414", color: "#ff6961" };
 const box = { border: "1px solid #2c2c2e", borderRadius: 10, padding: 14, background: "#1c1c1e", marginTop: 16 };
 const label = { fontSize: 12, color: "#8e8e93", textTransform: "uppercase", letterSpacing: 0.6 };
 
-export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall }) {
-  const [list, setList] = useState({ loading: true, people: [], devices: [], email: null, error: null });
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState("person");
-  const [maker, setMaker] = useState(false);
-  // The section is PICKED, never typed, and always sent: the server refuses
-  // anything but 1 or 2. null = "not touched yet", which shows the default.
-  const { registry } = useNetwork();
-  const { permRecord, deviceIdentity } = usePermissions();
-  const startSection = defaultCodeSection(registry, { deviceSection: deviceIdentity?.section, destShop: permRecord?.destShop });
-  const [pickedSection, setPickedSection] = useState(null);
-  const section = pickedSection || startSection;
-  const sectionLabel = (n) => (n === 1 || n === 2 ? sectionName(registry, n) : "Both divisions");
-  const [busy, setBusy] = useState(null);
-  const [made, setMade] = useState(null);
-  const [err, setErr] = useState(null);
-
-  const load = useCallback(async () => {
-    setList((l) => ({ ...l, loading: true, error: null }));
-    try {
-      const r = await call({ action: "list" });
-      setList({ loading: false, people: r.people || [], devices: r.devices || [], email: r.email || null, error: null });
-    } catch (e) {
-      setList({ loading: false, people: [], devices: [], email: null, error: errText(e) });
-    }
-  }, [call]);
-  useEffect(() => { load(); }, [load]);
-
-  const create = async (e) => {
-    e?.preventDefault?.();
-    if (!name.trim() || busy) return;
-    setBusy("create"); setErr(null); setMade(null);
-    try {
-      const r = await call({ action: "createCode", name, kind, canManageCodes: isOwner && kind === "person" && maker, section });
-      setMade({ code: r.code, name: r.person?.name || name.trim(), kind, section: r.person?.section || section });
-      setName(""); setMaker(false);
-      load();
-    } catch (e2) {
-      setErr(errText(e2));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const revoke = async (action, id) => {
-    if (busy) return;
-    setBusy(`${action}:${id}`); setErr(null);
-    try {
-      await call(action === "device" ? { action: "revokeDevice", deviceId: id } : { action: "revokePerson", personId: id });
-      await load();
-    } catch (e) {
-      setErr(errText(e));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const now = Date.now();
-  const activeDevices = list.devices.filter((d) => d.status === "active");
-  const oldDevices = list.devices.filter((d) => d.status !== "active");
+export default function DeviceCodesCard({ isOwner, onExit, call = defaultCall }) {/*@lifted useDeviceCodesEngine (DeviceCodesCard.engine.jsx)*/
+  const {
+    list, name, setName, kind, setKind, maker, setMaker, setPickedSection, section, sectionLabel, busy, made, setMade, err, load, create, revoke, now,
+    activeDevices, oldDevices,
+  } = useDeviceCodesEngine({ isOwner, onExit, call });/*@back*/
 
   return (
     <div data-device-codes="" style={{ background: "#000", minHeight: "100vh", color: "#f2f2f7", padding: "16px 16px 60px", boxSizing: "border-box" }}>
