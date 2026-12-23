@@ -64,8 +64,11 @@ export function useDistributeWhenAsked(H, how = "push") {
   }, [p, scr.top, nav, how]);
 }
 
-/** Writing buttons stay off on the preview until their same-writes test and review have passed (Junid, 22:55). */
-export const WRITES_TESTED = false;
+/** Writing buttons stay off on the preview until their same-writes test and review have passed (Junid, 22:55).
+ *  TESTED: flip to true when both have passed. The made-up database of the test builds (signal-studio, window.__qa)
+ *  switches them on, so the same-writes test itself can press them; the live database never has it. */
+const TESTED = false;
+export const WRITES_TESTED = TESTED || (typeof window !== "undefined" && !!window.__qa);
 export const NotTested = () => (WRITES_TESTED ? null : <p className="nx-t-fn nx-amber" role="note" style={{ margin: 0, textAlign: "center" }}>Not tested yet</p>);
 
 /** The print step the old screen opened after stock was received (BarcodePrint, P18's): a way on to it, or not now. */

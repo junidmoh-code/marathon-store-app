@@ -324,8 +324,8 @@ function FormStep({ H, app, onPicked }) {
           <div className="nx-sizes" style={{ padding: 12 }}>{H.formSizes.map((sz) => <button type="button" key={sz} className="nx-sz" data-size={sz} aria-pressed={F.sizeRun.includes(String(sz))} onClick={() => F.toggleRunSize(String(sz))}><b>{sz}</b></button>)}</div>
         </Group>}
         {(H.formOneSize || F.chosenSizes.length > 0) && <Group header="Quantity Received" footer={H.formOneSize ? "One-size product — a single stock line, no size breakdown." : null}>
-          {H.formOneSize ? <NumberField label="Quantity" placeholder="0" value={qty(ONE_SIZE_SENTINEL)} onChange={setQty(ONE_SIZE_SENTINEL)} />
-            : F.chosenSizes.map((s) => <NumberField key={s} label={`Size ${s}`} placeholder="0" value={qty(s)} onChange={setQty(s)} />)}
+          {H.formOneSize ? <NumberField label="Quantity" placeholder="0" data-qty={ONE_SIZE_SENTINEL} value={qty(ONE_SIZE_SENTINEL)} onChange={setQty(ONE_SIZE_SENTINEL)} />
+            : F.chosenSizes.map((s) => <NumberField key={s} label={`Size ${s}`} placeholder="0" data-qty={s} value={qty(s)} onChange={setQty(s)} />)}
         </Group>}
         <Lead>Enter <b>0</b> for a size you did not receive — it still saves. <span className={F.units > 0 ? "nx-green nx-num" : "nx-num"} style={{ fontWeight: 600 }}>{F.units} unit{F.units === 1 ? "" : "s"} → {labelFor(H.recvLoc, H.recvRegistry) || "—"}</span></Lead>
       </>}
