@@ -2,7 +2,7 @@
 // Today: src/components/stock/InTransit.jsx. Every read and write is its engine's (InTransit.engine.jsx):
 // receive() lands each line through applyMovement and records it on the transfer; flipTransit() is the
 // admin's switch. The one write left in the old drawing, "Adjustment booked — close record (admin)"
-// (InTransit.jsx, the inline handler after the short-received note), is copied word for word (hosts/P10-moves-drawn.jsx).
+// (InTransit.jsx, the inline handler after the short-received note), opens in the current app until that file is lifted.
 import React, { useEffect } from "react";
 import { flatLines, receivedQtyOf } from "../../components/stock/InTransit.engine.jsx";
 import { labelFor } from "../../components/stock/locations";
@@ -11,9 +11,14 @@ import { decodeSizeKey } from "../../utils/sizeKey";
 import { serverNowMs } from "../../utils/serverTime";
 import { Button, Group, Page, Row, SkeletonRows, State, Switch, Warn, showToast } from "../kit";
 import { NumberField } from "../parts/fields";
-import { closeShortRecord } from "../hosts/P10-moves-drawn.jsx";
-import { Untested, tested } from "../hosts/P10-moves-tested.js";
+import { openOldApp } from "../registry";
+import { writeSwitch } from "../writes";
 import { useTransit } from "../hosts/P10-moves.jsx";
+
+// The one write switch (src/next/writes.js): a key goes true here only with its passed same-writes job and review.
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
+const NotTested = ({ k }) => (mayWrite(k) ? null : <span className="nx-t-fn nx-l2" data-untested={k}>Not tested yet</span>);
 
 const sizeText = (sizeKey) => { const s = decodeSizeKey(sizeKey); return s === "_" || s == null || s === "" ? "One Size" : `Size ${s}`; };
 const STATUS = { dispatched: ["In Transit", "nx-l2"], partially_received: ["Partly Received, Try Again", "nx-amber"], discrepancy: ["Short Received", "nx-red"] };
@@ -54,13 +59,14 @@ function TransferGroup({ E, t }) {
         })}
       </Group>
       <div style={pad}>
-        {!allSettled && <Button kind="tint" busy={busy} disabled={!tested("transit.receive")} data-act="receive" onClick={() => E.receive(t)}>Receive into {to}</Button>}
+        {!allSettled && <Button kind="tint" busy={busy} disabled={!mayWrite("receive")} data-act="receive" onClick={() => { if (!mayWrite("receive")) return; E.receive(t); }}>Receive into {to}</Button>}
         {/* Every line landed but the record's status did not: the same receive() only stamps it. */}
-        {allSettled && (t.status === "dispatched" || t.status === "partially_received") && <Button kind="tint" busy={busy} disabled={!tested("transit.receive")} data-act="finalize" onClick={() => E.receive(t)}>Finalize Record</Button>}
-        <Untested name="transit.receive" />
+        {allSettled && (t.status === "dispatched" || t.status === "partially_received") && <Button kind="tint" busy={busy} disabled={!mayWrite("finalize")} data-act="finalize" onClick={() => { if (!mayWrite("finalize")) return; E.receive(t); }}>Finalize Record</Button>}
+        {!allSettled ? <NotTested k="receive" /> : (t.status === "dispatched" || t.status === "partially_received") && <NotTested k="finalize" />}
         {allSettled && t.status === "discrepancy" && <>
           <Warn text="Short received. The missing units are still held In Transit. Book the correcting adjustment first (Stock, Adjust, location In Transit). Closing the record does not move stock." />
-          {admin && <><Button kind="grey" disabled={!tested("transit.closeShort")} data-act="close-short" onClick={() => closeShortRecord(t, E.flash)}>Adjustment Booked: Close Record</Button><Untested name="transit.closeShort" /></>}
+          {/* The close-record write sits in the old drawing (InTransit.jsx, the inline onClick after the short note): it opens there until InTransit.jsx is lifted further. */}
+          {admin && <Button kind="grey" data-act="close-short" onClick={() => openOldApp("stock.transit")}>Adjustment Booked: Close in the Current App</Button>}
         </>}
       </div>
     </div>
@@ -76,7 +82,7 @@ export function InTransitScreen() {
     <Page title="In Transit">
       {admin && (
         <Group footer={E.transitOn ? "Cross-building sends from Central travel in transit until received." : "Paused. Cross-building sends move at once, as before. Anything already in transit below still needs receiving."}>
-          <Row title="Transit Lanes" sub={<Untested name="transit.switch" />} right={<Switch on={E.transitOn} onChange={E.flipTransit} disabled={E.switching || !tested("transit.switch")} label="Transit Lanes" />} />
+          <Row title="Transit Lanes" sub={<NotTested k="switch" />} right={<Switch on={E.transitOn} onChange={() => { if (!mayWrite("switch")) return; E.flipTransit(); }} disabled={E.switching || !mayWrite("switch")} label="Transit Lanes" />} />
         </Group>
       )}
       {!E.open.length

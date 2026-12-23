@@ -9,7 +9,12 @@ import { formatDuration } from "../../utils/duration";
 import { useRoot } from "../engine";
 import { Button, Group, IconButton, Page, Row, SkeletonRows, State, Switch, Warn, showToast } from "../kit";
 import { hubLabelOf, useShipmentReleaseEngine } from "../hosts/P10-moves-shipment.jsx";
-import { Untested, tested } from "../hosts/P10-moves-tested.js";
+import { writeSwitch } from "../writes";
+
+// The one write switch (src/next/writes.js): a key goes true here only with its passed same-writes job and review.
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
+const NotTested = ({ k }) => (mayWrite(k) ? null : <span className="nx-t-fn nx-l2" data-untested={k}>Not tested yet</span>);
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const DAY = 24 * 3600e3;
@@ -35,10 +40,10 @@ function ShipmentGroup({ E, ship }) {
         })}
       </Group>
       <div style={{ padding: "0 var(--m-side)", margin: "-14px 0 26px" }}>
-        <Button busy={busy} disabled={!!E.busyKey || releasable === 0 || !tested("shipment.release")} data-act="release" onClick={() => E.doRelease(ship)}>
+        <Button busy={busy} disabled={!!E.busyKey || releasable === 0 || !mayWrite("shipment-release")} data-act="release" onClick={() => { if (!mayWrite("shipment-release")) return; E.doRelease(ship); }}>
           {`Box Arrived: Release${skip.size ? ` ${releasable} of ${ship.lines.length} Lines` : ""}`}
         </Button>
-        <Untested name="shipment.release" />
+        <NotTested k="shipment-release" />
       </div>
     </div>
   );
@@ -72,14 +77,14 @@ export function ShipmentScreen() {
     )}
     {E.isOwner && <>
       <Group header="Owner Controls" footer="Off means today's instant credit (the kill switch: settings/stockHold/config/enabled).">
-        <Row title="Holding" sub={<Untested name="shipment.holding" />} value={E.config?.enabled === true ? "On" : "Off"} right={<Switch on={E.config?.enabled === true} onChange={E.flipEnabled} disabled={E.busyCfg || !tested("shipment.holding")} label="Holding" />} />
+        <Row title="Holding" sub={<NotTested k="holding" />} value={E.config?.enabled === true ? "On" : "Off"} right={<Switch on={E.config?.enabled === true} onChange={() => { if (!mayWrite("holding")) return; E.flipEnabled(); }} disabled={E.busyCfg || !mayWrite("holding")} label="Holding" />} />
       </Group>
       <Group header="Delegates" footer="Delegates may release shipments while you travel. They see this screen too.">
         {E.users == null ? <Row title="Loading accounts…" />
           : !Object.keys(E.users).length ? <Row title="Could not read the accounts list." red />
             : Object.entries(E.users).map(([uid, u]) => {
               const on = !!(E.config?.delegates && E.config.delegates[uid]), name = u?.username || uid.slice(0, 6);
-              return <Row key={uid} title={name} sub={<Untested name="shipment.delegate" />} check={on} disabled={E.busyCfg || !tested("shipment.delegate")} onClick={() => E.flipDelegate(uid, name, !on)} data-act="delegate" aria-pressed={on} />;
+              return <Row key={uid} title={name} sub={<NotTested k="delegate" />} check={on} disabled={E.busyCfg || !mayWrite("delegate")} onClick={() => { if (!mayWrite("delegate")) return; E.flipDelegate(uid, name, !on); }} data-act="delegate" aria-pressed={on} />;
             })}
       </Group>
     </>}

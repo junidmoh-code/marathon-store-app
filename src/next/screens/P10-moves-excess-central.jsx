@@ -6,7 +6,12 @@
 import React, { useEffect } from "react";
 import { Group, Page, Row, Segmented, SkeletonRows, State, Stepper, showToast } from "../kit";
 import { useExcessCentral } from "../hosts/P10-moves.jsx";
-import { Untested, tested } from "../hosts/P10-moves-tested.js";
+import { writeSwitch } from "../writes";
+
+// The one write switch (src/next/writes.js): a key goes true here only with its passed same-writes job and review.
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
+const NotTested = ({ k }) => (mayWrite(k) ? null : <span className="nx-t-fn nx-l2" data-untested={k}>Not tested yet</span>);
 import { ProductPic, useGrow } from "./shared";
 
 function Card({ E, c, products }) {
@@ -28,7 +33,7 @@ function Card({ E, c, products }) {
             right={<><b className="nx-num nx-t-h" style={{ minWidth: "2ch", textAlign: "right" }}>{q}</b>
               <Stepper label={`size ${s.size}`} minusOff={busy || q <= 0} plusOff={busy || q >= s.excess} onMinus={() => set(q - 1)} onPlus={() => set(q + 1)} /></>} />;
         })}
-        {open && <Row button data-act="transfer" sub={<Untested name="central.transfer" />} disabled={busy || locked || chosen <= 0 || !tested("central.transfer")} onClick={() => E.transfer(c)}
+        {open && <Row button data-act="transfer" sub={<NotTested k="excess-central-send" />} disabled={busy || locked || chosen <= 0 || !mayWrite("excess-central-send")} onClick={() => { if (!mayWrite("excess-central-send")) return; E.transfer(c); }}
           title={busy ? `Transferring ${chosen} to ${E.DEST_LABEL}…` : `Transfer ${chosen} ${chosen === 1 ? "unit" : "units"}: ${E.hubLabel(c.loc)} to ${E.DEST_LABEL}`} />}
       </Group>
     </div>
@@ -39,7 +44,7 @@ export function ExcessCentralScreen() {
   const E = useExcessCentral();
   const [n, end] = useGrow(E?.cards.length || 0, E?.hub, 20);
   // The old bar at the bottom, "Sent 4 to Central  Undo", for as long as the old screen keeps it (UNDO_MS).
-  useEffect(() => { if (E?.undo) showToast({ icon: "check", text: `Sent ${E.undo.total} to ${E.DEST_LABEL}`, action: { text: "Undo", onClick: E.undoNow } }, E.UNDO_MS); }, [E?.undo]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (E?.undo) showToast({ icon: "check", text: `Sent ${E.undo.total} to ${E.DEST_LABEL}`, action: mayWrite("excess-central-undo") ? { text: "Undo", onClick: () => { if (!mayWrite("excess-central-undo")) return; E.undoNow(); } } : undefined }, E.UNDO_MS); }, [E?.undo]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!E) return <Page title="Excess to Central"><SkeletonRows n={6} photo={44} /></Page>;
   const hubs = E.hubs.length > 1 ? <Segmented label="Hub" value={E.hub} onChange={(h) => { E.setHub(h); E.setOpenKey(null); }} options={E.hubs.map((h) => [h, E.hubLabel(h)])} /> : null;
   return (
