@@ -47,6 +47,7 @@ import { readWholeLeg, MISS } from "./localReads";
 import { setServingLegs, notifyServingChanged, isLegServing } from "./serving";
 import { legVerdict, getLegHealth, vouchingRecord } from "./health";
 import { decideServing, feedIsStale, withoutBehindLegs, readBehindFlag, writeBehindFlag, SETTLED_PASSES, LIVE_HOLD_MS, BEHIND_GRACE_MS } from "./servingDecision";
+import { lastBounceTime } from "./resumeReconnect";
 import { createScopedAdapter, servingName, validScopeValue, SCOPED_READ_REFUSED } from "./legScope";
 import { setForcedUpdateMode, setUpdateBusy } from "../update/updateChecker";
 import {
@@ -67,6 +68,13 @@ export const PASS_BACKOFF_MS = 5 * 60 * 1000;
 // A change-log read that TIMED OUT is tried again sooner than that, each time
 // a little later: nothing is wrong with the copy, only with the line (S89).
 export const FEED_RETRY_MS = [15 * 1000, 30 * 1000, 60 * 1000];
+// Closing and reopening the socket throws away whatever is half-way down it,
+// and the SDK asks for all of it again. Done on EVERY timed-out page (once a
+// minute) it kept a slow phone from ever finishing its live reads, and the
+// feed waits behind those: on a 1 Mbps line the first page never arrived
+// (S147, 23 Dec 2026). So: once when a run of timeouts starts, and after that
+// only this often.
+export const SOCKET_REOPEN_EVERY_MS = 5 * 60 * 1000;
 const PHOTO_YIELD_MS = 1000;
 // The photo leg runs LAST and only once the data legs are complete: a picture
 // must never be downloading while a number is missing.
@@ -233,6 +241,7 @@ export async function startOfflineMirror({
     rewalkJitterMs: deviceJitterMs(SCOPED_REWALK_JITTER_MS),
     // An empty answer to a scoped read is believed only on a live connection.
     isOnline: () => connection.isConnected(),
+    startOffSocket: readBehindFlag,
     inUse: () => {
       try { return typeof document === "undefined" || document.visibilityState !== "hidden"; }
       catch { return true; }
@@ -460,6 +469,10 @@ export async function startOfflineMirror({
   // runs as soon as the pass in flight has finished.
   let passRunning = false;
   let feedTimeouts = 0; // in a row
+  let reopenedAt = null; // when a pass last reopened the socket
+  // …by a pass, or by anything else that does it (coming back to the page).
+  const mayReopen = () => now() - Math.max(reopenedAt ?? -Infinity, lastBounceTime() || -Infinity) >= SOCKET_REOPEN_EVERY_MS;
+  const reopenSocket = () => { if (autoRetryUpdate(now())) reopenedAt = now(); };
   let passAgain = false;
   async function tick() {
     if (stopped) return;
@@ -490,17 +503,26 @@ export async function startOfflineMirror({
       const report = await runOnePass();
       const feedError = report.errors.find((e) => e.where === "feed");
       if (!feedError) feedTimeouts = 0;
+      // The feed is getting through beside the socket. Is the socket slow, or
+      // dead? A slow one answers in the end; one that has left a page
+      // unanswered this long is reopened, for the screens reading live on it.
+      if (!feedError && report.feed?.offSocket && mayReopen()) {
+        const since = adapter.socketWaitingSince?.() ?? null;
+        if (since !== null && now() - since >= SOCKET_REOPEN_EVERY_MS) reopenSocket();
+      }
       if (report.feed && !report.feed.skipped && report.feed.caughtUp === false) {
         // READ ON AT ONCE. The cursor moved, so this always ends.
         signalled = true;
         ms = 0;
-      } else if (feedError && (feedError.reason === "OfflineTimeoutError" || isLostTransaction(feedError))) {
+      } else if (feedError && (feedError.reason === "OfflineTimeoutError" || feedError.reason === "FeedRestError" || isLostTransaction(feedError))) {
         ms = FEED_RETRY_MS[Math.min(feedTimeouts, FEED_RETRY_MS.length - 1)];
+        const first = feedTimeouts === 0;
         feedTimeouts += 1;
         signalled = true;
-        // The log itself did not answer: the line is dead, not slow (a phone
-        // that slept). Reopen it now; the retry also asks for a pass.
-        if (/key page/.test(feedError.message ?? "")) autoRetryUpdate(now());
+        // The log itself did not answer, either way: the line is dead (a phone
+        // that slept). Reopen it now; the retry also asks for a pass. Not on
+        // every timeout after that — see SOCKET_REOPEN_EVERY_MS.
+        if (/key page/.test(feedError.message ?? "") && (first || mayReopen())) reopenSocket();
       } else {
         feedTimeouts = 0;
         if (report.errors.length) ms = PASS_BACKOFF_MS;
@@ -919,6 +941,7 @@ export async function startOfflineMirror({
         storage: await storageSnapshot({ now }).catch(() => null),
         cursorAt: msFromPushKey(await db.getMeta(FEED_CURSOR_META).catch(() => null)),
         caughtUpAt: state.caughtUpAt, behind: state.behind,
+        feedOffSocket: state.lastPass?.feed?.offSocket === true,
       });
       const written = await reportDeviceHealth({
         write: (path, value) => adapter.writePath(path, value),

@@ -109,7 +109,9 @@ export function createScopedAdapter(adapter, scopeValueFor = () => null) {
       // The whole node: there is no permitted read of it. Passed through so
       // the refusal is the database's own, and loud.
       if (sc.rest.length === 0) return adapter.readPath(path, plain(opts));
-      const row = await adapter.readScopedRow(sc.root, sc.field, sc.value, sc.rest[0]);
+      const row = await (opts?.big
+        ? adapter.readScopedRow(sc.root, sc.field, sc.value, sc.rest[0], { big: true })
+        : adapter.readScopedRow(sc.root, sc.field, sc.value, sc.rest[0]));
       let v = row;
       for (const seg of sc.rest.slice(1)) {
         if (v === null || v === undefined || typeof v !== "object") return null;

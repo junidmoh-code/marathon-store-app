@@ -130,6 +130,14 @@ export const FEED_PAGES_PER_PASS = 4;
 // After a page timed out, pages this size until the end of the log is reached:
 // on a slow line a small page gets through and is kept, a big one is lost whole.
 export const FEED_SMALL_PAGE = 100;
+// …and this size when that timed out as well: every further timeout asks for
+// less, down to a page the weakest line can carry.
+export const FEED_TINY_PAGE = 25;
+// After the shared socket failed to answer, the feed stays off it this long
+// once it is level again; and after the second way in failed for any reason
+// but time, it is not tried again for this long (feedRest.js).
+export const FEED_REST_HOLD_MS = 10 * 60 * 1000;
+export const FEED_REST_OFF_MS = 60 * 1000;
 // Append-only pages per leg per pass, in the steady state. Setup ignores this
 // and walks to the end.
 export const RANGE_PAGES_PER_PASS = 2;
@@ -471,6 +479,9 @@ export function createSyncEngine({
   // "Is the database connection up?" An EMPTY answer to a scoped read is only
   // believed while it is: the SDK answers a get() from nothing when offline.
   isOnline = () => true,
+  // "Was this device behind when it was last open?" Then its screens are about
+  // to read live, on the socket the feed would wait behind: start off it.
+  startOffSocket = () => false,
 } = {}) {
   let setupRunning = null;
 
@@ -1400,6 +1411,63 @@ export function createSyncEngine({
   // came back with the one row the cursor already named. The floor-cadence
   // pass (no signal) walks them every time, as before.
   let feedPageSize = CHANGE_PAGE_SIZE;
+  // ── WHICH WAY THE FEED IS READ (feedRest.js has the measurements) ─────────
+  // On the socket, always, until the socket fails to answer in time. Then over
+  // its own request, from that same moment, until FEED_REST_HOLD_MS after the
+  // feed is level again.
+  let offSocket = false;
+  let offSocketAt = 0;        // when the socket last failed to answer
+  let restOffUntil = 0;
+  let startAsked = false;
+  const restReady = () => !!adapter.feedRest && now() >= restOffUntil;
+  const leaveSocket = () => { offSocket = true; offSocketAt = now(); };
+  const shrinkFeedPage = () => { feedPageSize = feedPageSize > FEED_SMALL_PAGE ? FEED_SMALL_PAGE : FEED_TINY_PAGE; };
+
+  // One page of the feed, whichever way it is being read. A page is applied by
+  // the same code either way, so the cursor, the order and the "all of it or
+  // none of it" rule are the same.
+  async function feedPage(opts, scopeOf) {
+    const socketRow = (leg, key, more = {}) => adapter.readPath(rowPath(leg, key), { ...scopeOf(leg), ...more });
+    if (!offSocket || !restReady()) {
+      try {
+        return await runChangeFeedPage({ ...opts, pageSize: feedPageSize, readRow: (leg, key) => {
+          const o = scopeOf(leg);
+          return o ? adapter.readPath(rowPath(leg, key), o) : adapter.readPath(rowPath(leg, key));
+        } });
+      } catch (err) {
+        if (err?.name !== "OfflineTimeoutError") throw err;
+        shrinkFeedPage();
+        if (!restReady()) throw err;
+        leaveSocket();        // …and the same page is asked for again, now
+      }
+    }
+    try {
+      return await runChangeFeedPage({
+        ...opts, pageSize: feedPageSize,
+        readPage: (path, o) => adapter.feedRest.readKeyPage(path, o),
+        readRow: async (leg, key) => {
+          // A shop's own part of a node can only be asked for on the socket:
+          // waited for as long as it takes to reach the front of the queue.
+          if (scopeOf(leg)?.scope) return socketRow(leg, key, { big: true });
+          try { return await adapter.feedRest.readPath(rowPath(leg, key)); }
+          catch (err) {
+            // Refused here is not yet refused: only the socket's own answer
+            // may take a leg away from this account.
+            if (err?.name === "FeedRestError" && err.refused) return socketRow(leg, key, { big: true });
+            throw err;
+          }
+        },
+      });
+    } catch (err) {
+      if (err?.name === "OfflineTimeoutError") {
+        shrinkFeedPage();
+        // Neither way answered: the next pass starts with the socket again, so
+        // a phone is never left on a way in that does not work for it.
+        if (/key page/.test(err.message ?? "")) offSocket = false;
+      } else if (err?.name === "FeedRestError") restOffUntil = now() + FEED_REST_OFF_MS;   // back to the socket meanwhile
+      throw err;
+    }
+  }
   async function runPass({ signal = false, onFeed = null } = {}) {
     const report = { feed: null, range: [], census: null, errors: [] };
     // Counted outside the try: pages already applied when a later one fails
@@ -1418,6 +1486,10 @@ export function createSyncEngine({
     if (!feedGate.ok) {
       report.feed = { applied: 0, deleted: 0, paths: [], skipped: feedGate.benched ? "benched" : "backing-off" };
     } else try {
+      if (!startAsked) {
+        startAsked = true;
+        try { if (startOffSocket()) leaveSocket(); } catch { /* on the socket, as ever */ }
+      }
       // NO CURSOR AT ALL is not "start from the beginning". It means the
       // cursor was lost (an older build dropped it on expiry; a browser emptied
       // the database under a running tab), and reading the log from its first
@@ -1441,11 +1513,8 @@ export function createSyncEngine({
         const pageFences = new Map();
         for (const name of pageScopes.keys()) pageFences.set(name, await captureFence(LEG_BY_NAME[name]));
         for (const [name, f] of pageFences) lastFences.set(name, f);
-        const res = await runChangeFeedPage({
-          db, adapter, now, pageSize: feedPageSize,
-          readRow: (leg, key) => (pageScopes.has(leg.name)
-            ? adapter.readPath(rowPath(leg, key), { scope: pageScopes.get(leg.name) })
-            : adapter.readPath(rowPath(leg, key))),
+        const res = await feedPage({
+          db, adapter, now,
           screenRow: (leg, value) => {
             const sc = pageScopes.get(leg.name);
             if (!sc || value === null || value === undefined) return value;
@@ -1459,7 +1528,7 @@ export function createSyncEngine({
             if (!f) return null;
             return f.value === pageScopes.get(leg.name) ? f.guard : { key: f.guard.key, test: () => false };
           },
-        });
+        }, (leg) => (pageScopes.has(leg.name) ? { scope: pageScopes.get(leg.name) } : null));
         applied += res.applied;
         deleted += res.deleted;
         paths.push(...res.paths);
@@ -1481,6 +1550,10 @@ export function createSyncEngine({
       }
       // `caughtUp`: read to the END of the log, not merely "this pass worked".
       report.feed = { applied, deleted, paths, caughtUp };
+      if (offSocket) {
+        report.feed.offSocket = true;
+        if (caughtUp && now() - offSocketAt >= FEED_REST_HOLD_MS) offSocket = false;
+      }
       feedPageSize = CHANGE_PAGE_SIZE; // a whole pass got through: full pages again
       failures.delete(FEED_LEDGER);
       // A row this account was refused means the leg's copy can no longer be
@@ -1529,7 +1602,8 @@ export function createSyncEngine({
         if (!legGate(FEED_LEDGER).ok && legGate(FEED_LEDGER).benched) await unserveChangeFedLegs(err);
         report.errors.push({ where: "feed", reason: err.name, message: err.message });
       } else {
-        if (err?.name === "OfflineTimeoutError") { feedPageSize = FEED_SMALL_PAGE; lineDown = true; }
+        // (feedPage has already made the next page smaller.)
+        if (err?.name === "OfflineTimeoutError" || err?.name === "FeedRestError") lineDown = true;
         if (applied + deleted > 0) report.feed = { applied, deleted, paths, skipped: "failed" };
         report.errors.push({ where: "feed", reason: err.name, message: err.message });
       }

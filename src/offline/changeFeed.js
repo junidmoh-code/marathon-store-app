@@ -346,6 +346,8 @@ export async function runChangeFeedPage({
   mayCommit = () => true,
   writeGuard = () => null,
   rebuildGuard = defaultRebuildGuard,
+  // Where the page of records comes from: the shared socket, or feedRest.js.
+  readPage = (path, opts) => adapter.readKeyPage(path, opts),
 }) {
   const cursor = (await db.getMeta(FEED_CURSOR_META)) ?? null;
   const nowMs = now();
@@ -353,7 +355,7 @@ export async function runChangeFeedPage({
     throw new CursorExpiredError(cursor, msFromPushKey(cursor), nowMs);
   }
 
-  const page = await adapter.readKeyPage(CHANGES_ROOT, { after: cursor, limit: pageSize });
+  const page = await readPage(CHANGES_ROOT, { after: cursor, limit: pageSize });
   const changeKeys = pageEntries(page).map(([k]) => k);
   if (changeKeys.length === 0) {
     // `paths` on EVERY return, including this one. It is the commonest return
