@@ -33,67 +33,23 @@ import { CheckProperlyBanner } from "./CheckCard";
 import { isOnlineReturn } from "./feedModel";
 import { PrimaryPhoto } from "../../components/shared/PrimaryPhoto.jsx";
 import { WebWaitChip, WebOrderCode, useNowTick } from "../../components/online/WebOrderBadge.jsx";
-
-export const CENTRAL_HANDOVER_TEXT = "Put it on the morning stock run to Marathon PE";
-
-export const DEFAULT_HANDOVER_TEXT = "Give to Till 2";
+/*@engine*/
+import {
+  useWebsiteOrderRowEngine, useWebsiteOrdersEngine,
+} from "./WebsiteOrdersStrip.engine.jsx";
+export {
+  CENTRAL_HANDOVER_TEXT, DEFAULT_HANDOVER_TEXT, useHandoverText, rowCode,
+} from "./WebsiteOrdersStrip.engine.jsx";
+/*@engine end*/
+/*@lifted core1: CENTRAL_HANDOVER_TEXT, DEFAULT_HANDOVER_TEXT (WebsiteOrdersStrip.engine.jsx)*/
 const RED = "#FF453A";
 const GREEN = "#4ACA7A";
-const completeDisplayCheck = httpsCallable(functions, "completeDisplayCheck");
+/*@lifted core2: completeDisplayCheck, useHandoverText, rowCode (WebsiteOrdersStrip.engine.jsx)*/
 
-/** The handover words, one exact-path read; the default when unset or unreadable. */
-export function useHandoverText() {
-  const [text, setText] = useState(DEFAULT_HANDOVER_TEXT);
-  useEffect(() => {
-    let live = true;
-    get(ref(getDatabase(), `${ONLINE_ORDERS_CONFIG_PATH}/handoverText`))
-      .then((s) => { const v = s.val(); if (live && typeof v === "string" && v.trim()) setText(v.trim()); })
-      .catch(() => { /* the default stands */ });
-    return () => { live = false; };
-  }, []);
-  return text;
-}
-
-/**
- * A row's headline code and the small words around it. PURE. The poller names a shop's line by its Shopify
- * number (`orderNumber`; three-letter codes belong only to hub order units), so "#1768" is the headline and
- * anything else orderLabel added ("Concrete", "(follow-up)", "(second parcel)") stays small beside it.
- */
-export function rowCode(row) {
-  const ref = typeof row?.ref === "string" ? row.ref.trim() : "";
-  const num = row?.orderNumber == null ? "" : String(row.orderNumber).trim();
-  if (num) {
-    const code = `#${num}`;
-    // orderLabel's spelling holds "#N": what is around it stays small. Any other ref text is kept as the note.
-    const note = ref.includes(code) ? ref.replace(code, " ").replace(/\s+/g, " ").trim() : (ref === num ? "" : ref);
-    return { code, note };
-  }
-  // An order pulled in before Shopify numbers: its old three-letter code is the headline, any added words stay small.
-  const [code = "—", ...rest] = ref ? ref.split(/\s+/) : [];
-  return { code, note: rest.join(" ") };
-}
-
-function Row({ store, row, handover, now, central = false, onDone = null }) {
-  const [busy, setBusy] = useState(false);
-  const [confirmNotFound, setConfirmNotFound] = useState(false);
-  const [error, setError] = useState(null);
-  const size = row.size && row.size !== "_" ? String(row.size) : null;
-  const isReturn = isOnlineReturn(row);
-
-  async function complete(result) {
-    setBusy(true); setError(null);
-    try {
-      await completeDisplayCheck({ store, key: row.key, checkId: row.checkId, result, override: false });
-      // Committed — the live feed moves the row out on its own. A list that is not live (Central's) is told to re-read.
-      if (onDone) { await onDone(); setBusy(false); }
-    } catch (err) {
-      setError((err && (err.message || err.code)) || "Couldn't save. Try again.");
-      setBusy(false);
-    }
-  }
-
-  const btn = { fontFamily: FONT, fontWeight: 750, borderRadius: 12, cursor: busy ? "default" : "pointer", border: "none" };
-  const { code, note } = rowCode(row);
+function Row({ store, row, handover, now, central = false, onDone = null }) {/*@lifted useWebsiteOrderRowEngine (WebsiteOrdersStrip.engine.jsx)*/
+  const {
+    busy, confirmNotFound, setConfirmNotFound, error, size, isReturn, complete, btn, code, note,
+  } = useWebsiteOrderRowEngine({ store, row, handover, now, central, onDone });/*@back*/
   return (
     <div data-testid="web-row" style={{ padding: "10px 0", borderTop: "1px solid rgba(255,255,255,.06)" }}>
     {/* The headline spans the whole row, so a long code never wraps or is cut beside the photo and buttons. */}
@@ -143,13 +99,12 @@ function Row({ store, row, handover, now, central = false, onDone = null }) {
   );
 }
 
-export default function WebsiteOrdersStrip({ store, rows, central = false, onDone = null }) {
-  const shopHandover = useHandoverText();
-  const now = useNowTick();
-  if (!store || !Array.isArray(rows) || rows.length === 0) return null;
-  const handover = central ? CENTRAL_HANDOVER_TEXT : shopHandover;
-  // Longest-waiting first: the top row is the one to pull now.
-  const ordered = [...rows].sort((a, b) => (Number(a.createdAt || a.activatedAt) || 0) - (Number(b.createdAt || b.activatedAt) || 0));
+export default function WebsiteOrdersStrip({ store, rows, central = false, onDone = null }) {/*@lifted useWebsiteOrdersEngine (WebsiteOrdersStrip.engine.jsx)*/
+  const engine_ = useWebsiteOrdersEngine({ store, rows, central, onDone });
+  if (engine_?.engineReady !== true) return engine_;   // the piece drew something itself and stopped, as it did here
+  const {
+    now, handover, ordered,
+  } = engine_;/*@back*/
   return (
     <div data-testid="web-strip" style={{ ...PANEL, padding: 0, marginBottom: 18, border: `2px solid ${RED}`, background: "rgba(255,69,58,.07)", overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 16px", background: RED }}>
