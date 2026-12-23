@@ -277,9 +277,9 @@ function DueRow({ H, o, onRefilled, onDepleted }) {
         <span className="nx-t-sub nx-clip2">{o.productName}{sizeText(o)}</span>
         {o._revivedDepleted && <span className="nx-t-fn nx-green" style={{ fontWeight: 600 }}>Stock has arrived. This display was waiting on stock. Put a pair on the display and tap Refilled.</span>}
         {o.displayPairRequest === true && o.displayPairStore && o.displayPairStore !== o.destShop && <span className="nx-t-fn nx-yellow" style={{ fontWeight: 600 }}>The display this refill replaces is on {labelFor(o.displayPairStore)}'s floor. The new pair goes there.</span>}
-        <span className="nx-order__f nx-live"><span style={{ flex: 1 }} /><Untested job="displayRefilled" />
+        <span className="nx-order__f nx-live"><span style={{ flex: 1 }} /><Untested job="displayDepleted" />
           <button type="button" className="nx-cap nx-cap--grey" data-act="depleted" aria-label={`${o.id}: stock depleted`} disabled={!mayWrite("displayDepleted")} onClick={() => { if (!mayWrite("displayDepleted")) return; onDepleted(); }}>Stock Depleted</button>
-          <button type="button" className="nx-cap" data-act="refilled" aria-label={`${o.id}: refilled`} disabled={!mayWrite("displayRefilled")} onClick={() => { if (!mayWrite("displayRefilled")) return; onRefilled(); }}>Refilled</button>
+          <Untested job="displayRefilled" /><button type="button" className="nx-cap" data-act="refilled" aria-label={`${o.id}: refilled`} disabled={!mayWrite("displayRefilled")} onClick={() => { if (!mayWrite("displayRefilled")) return; onRefilled(); }}>Refilled</button>
         </span>
       </span>
     </div>
