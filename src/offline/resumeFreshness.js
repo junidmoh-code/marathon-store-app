@@ -154,7 +154,10 @@ export function setFeedBesideSocket(on) { besideSocket = !!on; }
 export function isFeedBesideSocket() { return besideSocket; }
 
 export function autoRetryUpdate(nowMs = Date.now(), { reopen = false } = {}) {
-  if (nowMs - lastAutoRetryAt < AUTO_RETRY_EVERY_MS) return false;
+  const reopenDue = reopen && mayReopenSocket(nowMs);
+  // A reopening that is due is not made to wait for the minute: the once-a-
+  // minute retry above it would take the turn every time.
+  if (!reopenDue && nowMs - lastAutoRetryAt < AUTO_RETRY_EVERY_MS) return false;
   lastAutoRetryAt = nowMs;
   const reopening = (reopen || !besideSocket) && mayReopenSocket(nowMs);
   if (reopening) {

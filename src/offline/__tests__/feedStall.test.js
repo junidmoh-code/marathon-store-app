@@ -19,7 +19,7 @@ import { readWholeLeg } from "../localReads";
 import { setMirrorSwitchValue, _resetMirrorSwitchForTests } from "../killSwitch";
 import { _resetServingForTests } from "../serving";
 import { writeBehindFlag } from "../servingDecision";
-import { registerUpdateRetry, autoRetryUpdate, isFeedBesideSocket, SOCKET_REOPEN_EVERY_MS, _resetResumeFreshnessForTests } from "../resumeFreshness";
+import { registerUpdateRetry, autoRetryUpdate, isFeedBesideSocket, setFeedBesideSocket, SOCKET_REOPEN_EVERY_MS, _resetResumeFreshnessForTests } from "../resumeFreshness";
 import { _resetBounceForTests } from "../resumeReconnect";
 
 const T0 = 1_796_000_000_000;
@@ -46,6 +46,7 @@ async function phone({ changes = 1500, rest = true, socketDead = true } = {}) {
     ...w.adapter,
     readKeyPage: async (path, o) => {
       if (path === CHANGES_ROOT) { if (o.limit === 1) asked.probes += 1; else asked.socketPages += 1; if (line.socketDead) throw pageTimeout(); }
+      if (line.failAfter === path && o.after) throw timeout(path);
       if (line.stale?.[path]) return o.after ? null : line.stale[path];
       return real.page(path, o);
     },
@@ -260,6 +261,38 @@ describe("the feed ahead of the socket", () => {
     expect((await p.db.get("products", "p1")).price).toBe(2);
     p.rt.stop();
   }, 60_000);
+
+  test("a download finished later does not put back a row the feed has changed since its first page", async () => {
+    const p = await phone({ changes: 1, socketDead: false });
+    const all = customers(1200, "old");
+    for (const [k, v] of Object.entries(all)) p.w.write(`customers/${k}`, v);
+    await p.db.setMetaMany({}, { deleteKeys: ["setup.customers"] });
+    p.line.failAfter = "customers";                                      // page two does not come
+    await p.rt.tickOnce();
+    expect(await p.db.getMeta("setup.customers")).toBeFalsy();
+    p.w.write("customers/c0", { id: "c0", name: "NEW" });
+    p.w.write("customers/c1", null);
+    ["c0", "c1"].forEach((k, i) => p.w.write(`${CHANGES_ROOT}/${lastKeyOf(11 + i)}`, { n: "customers", k }));
+    await p.next();
+    expect(await p.cursor()).toBe(lastKeyOf(12));
+    p.line.failAfter = null;
+    for (let i = 0; i < 20 && !(await p.db.getMeta("setup.customers")); i += 1) await p.next();
+    expect(await p.db.getMeta("setup.customers")).toBeTruthy();
+    expect((await p.db.get("customers", "c0")).name).toBe("NEW");
+    expect(await p.db.get("customers", "c1")).toBeUndefined();
+    p.rt.stop();
+  }, 60_000);
+
+  test("a reopening that is due is not lost to the once-a-minute retry", () => {
+    const bounced = vi.fn();
+    registerUpdateRetry(({ manual }) => { if (manual) bounced(); });
+    setFeedBesideSocket(true);
+    autoRetryUpdate(T0);                                                 // takes the minute, may not reopen
+    expect(bounced).not.toHaveBeenCalled();
+    expect(autoRetryUpdate(T0 + 1000, { reopen: true })).toBe(true);
+    expect(bounced).toHaveBeenCalledTimes(1);
+    expect(autoRetryUpdate(T0 + 2000, { reopen: true })).toBe(false);    // still never twice in five minutes
+  });
 
   test("the app-wide retry does not reopen the socket under it", async () => {
     const p = await phone({ changes: 10 });

@@ -261,6 +261,9 @@ export const SCOPED_DROP_ROWS = 2;
 export const SCOPED_DROP_SHARE = 0.10;
 // How much of the change log a re-walk reads again after its swap.
 export const REWALK_REPLAY_PAGES = 4;
+// How much of the change log a download reads again before its swap: a day of
+// it (the longest a part-finished download is kept) at twice today's rate.
+export const DOWNLOAD_REPLAY_PAGES = 120;
 export const REWALK_FAILED = "rewalk-failed";
 // "The same count twice" for a shrink, give or take what a busy shop adds or
 // ships between two walks: within 3 rows or 2%, whichever is larger.
@@ -880,6 +883,45 @@ export function createSyncEngine({
   }
 
   // ── one leg's snapshot download ───────────────────────────────────────────
+  // ROWS THE FEED CHANGED WHILE THE DOWNLOAD WAS UNDER WAY. A download is kept
+  // part-finished for up to a day, and the feed runs on meanwhile: swapping the
+  // early pages in as they were read would put an old row back over the newer
+  // one, with the cursor already past the change. So every row of this leg the
+  // log names between the cursor the walk began at and the cursor now is read
+  // again and laid over the pages. A cursor that has not moved reads nothing.
+  // null: the gap cannot be covered, and the pages are not to be used.
+  async function withChangesSince(leg, records, from, scopeValue) {
+    const rows = new Map(records.map((r) => [String(r.key), r]));
+    let after = from;
+    let pages = 0;
+    for (;;) {
+      const to = await db.getMeta(FEED_CURSOR_META);
+      if (to === after || to === undefined || to === null) return [...rows.values()];
+      if (after === undefined) return null;
+      const named = new Set();
+      while (after === null || compareKeys(after, to) < 0) {
+        if (pages >= DOWNLOAD_REPLAY_PAGES) return null;
+        pages += 1;
+        const page = await adapter.readKeyPage(CHANGES_ROOT, { after, limit: CHANGE_PAGE_SIZE, big: true });
+        const keys = pageEntries(page).map(([k]) => k);
+        if (keys.length === 0) break;
+        for (const row of rowsFromChangePage(page).rows) if (row.leg.name === leg.name) named.add(row.key);
+        const last = maxKey(keys);
+        if (after !== null && compareKeys(last, after) <= 0) return null;
+        after = last;
+      }
+      const list = [...named];
+      const values = await mapWithLimit(list, ROW_CONCURRENCY, (key) => adapter.readPath(rowPath(leg, key),
+        { big: true, ...(SCOPABLE_LEGS[leg.name] ? { scope: scopeValue } : {}) }));
+      list.forEach((key, i) => {
+        const k = storeKey(leg, key);
+        if (values[i] === null || values[i] === undefined) rows.delete(String(k));
+        else rows.set(String(k), { key: k, value: values[i] });
+      });
+      after = to;          // …and once more, if the feed moved while these were read
+    }
+  }
+
   async function downloadSnapshotLeg(leg, { onPage = () => {} } = {}) {
     await socketLevel(leg.name);
     const at = now();
@@ -906,6 +948,8 @@ export function createSyncEngine({
     // download. A walk with pages staged is the same download carrying on.
     let fromPageOne = (manifest.chunks ?? 0) === 0
       && (manifest.afterKey === null || manifest.afterKey === undefined);
+    // Where the feed stood before the first page was read (withChangesSince).
+    if (fromPageOne) manifest = { ...manifest, feedCursor: await db.getMeta(FEED_CURSOR_META) };
     // A SCOPED WALK NEEDS THE LINE UP FOR EVERY PAGE (the re-walk's rule, and
     // for its reason): offline, the SDK answers a get() with nothing, and an
     // empty page ENDS a walk — so a line that dropped after page one would
@@ -966,7 +1010,12 @@ export function createSyncEngine({
       if (keys.length < leg.pageSize) break;
     }
 
-    const records = await loadStagingRecords(db, leg.name, manifest);
+    const staged = await loadStagingRecords(db, leg.name, manifest);
+    const records = leg.depth === 0 ? staged : await withChangesSince(leg, staged, manifest.feedCursor, scopeValue);
+    if (records === null) {
+      await clearStaging(db, leg.name, manifest);
+      throw new Error(`offline mirror: the part-finished "${leg.name}" download is too old to finish. It starts again.`);
+    }
 
     // EMPTY IS NOT SUCCESS. Checked before anything is written, so a leg that
     // reads nothing from a node that cannot be empty never touches the copy
