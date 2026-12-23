@@ -15,6 +15,7 @@
 // rebook-locker.mjs), it is left alone.
 // An order not shipped yet whose money has all gone back is taken off the pack list (refundedAway).
 import { holdOrder, liftHold } from "../shopify/onlineOrders/courierHold.mjs";
+import { groupIds, isOutOfParcel } from "../shopify/onlineOrders/shipGroup.mjs";
 import { cancelShipment, readLive } from "./bookShipment.mjs";
 
 export const MAX_TRIES = 5;
@@ -134,7 +135,7 @@ export async function refundStops({ db, get, path, cases, now }) {
     const packedLines = await get(`online_orders/${id}/packedLines`);
     if (packedLines && !refundCoversParcel({ packedLines }, mine)) continue;
     const order = await get(`online_orders/${id}`);
-    if (order?.status !== "packed" || order.shipping?.stop || !liveWaybills(order).length || !refundCoversParcel(order, mine)) continue;
+    if (order?.status !== "packed" || order.shipping?.stop || !(liveWaybills(order).length || order.shipping?.sharedParcel) || !refundCoversParcel(order, mine)) continue;
     if (!(Number(order.shipping.bookedAt) >= REFUND_RULE_FROM)) continue;
     wanted.add(id);
     await requestStop(db, path, id, "everything in its parcel has been refunded", now, { askedAt: Math.max(...mine.map((c) => Number(c.askedAt) || 0)), refund: true, keep: !!cases.partial, paid: mine.every((c) => c.state !== "EXECUTING") });
@@ -156,7 +157,10 @@ export function waybillState(s, askedAt = 0) {
   return Date.parse(s.shipment_collected_date) < askedAt ? "over" : "moving"; // a refund asked for once it was on its way is an ordinary return
 }
 
-const mailFor = (order, stop) => stop.state === "cancelled"
+const mailFor = (order, stop) => stop.state === "shared"
+  ? { subject: `#${order.orderNumber}: cancelled, but it is in one parcel with #${(stop.others || []).join(", #")}`,
+    text: `Order #${order.orderNumber} must not go out (${stop.why}), but it is packed in ONE parcel with #${(stop.others || []).join(", #")} (waybill ${(stop.waybills || []).join(", ") || "none"}).\n\nNo courier booking was cancelled, because the other order still ships. ${stop.moving ? `Courier Guy has ALREADY COLLECTED the parcel: ask them to stop it, or get #${order.orderNumber}'s items back from the customer.` : `Take #${order.orderNumber}'s items out of the parcel before it goes.`}` }
+  : stop.state === "cancelled"
   ? { subject: `#${order.orderNumber}: courier booking cancelled, the customer cancelled the order`,
     text: `The customer of order #${order.orderNumber} cancelled the whole order in the chat, so its courier booking (${stop.waybills.join(", ")}) was cancelled before collection.\n\nWhat was on that booking is on hold: keep it away from the courier. This did not refund anything or message the customer.` }
   : stop.state === "review"
@@ -169,7 +173,7 @@ const mailFor = (order, stop) => stop.state === "cancelled"
     text: `Order #${order.orderNumber} must not go out (${stop.why}), but its courier booking ${stop.waybills.join(", ")} could not be cancelled after ${MAX_TRIES} tries.\n\nKeep the parcel away from the courier.\n\nLast answer: ${stop.error}` };
 
 /** One order on the queue. → true when it needs nothing more. */
-async function workOne({ db, get, client, send, now, log, cancel }, id, entry, fail) {
+async function workOne({ db, get, path, client, send, now, log, cancel }, id, entry, fail) {
   const at = `online_orders/${id}`;
   let order = await get(at);
   if (!order || order.status !== "packed") return true; // not packed: the cancel itself released it, and nothing was booked
@@ -193,6 +197,28 @@ async function workOne({ db, get, client, send, now, log, cancel }, id, entry, f
     if (now - Number(entry.pausedAt) < PAUSE_MS) return false;
     if (!String(order.courierHold?.note || "").startsWith("Cancelled: ")) return true; // it was never held: it ships as usual
     return done({ state: "review", waybills: liveWaybills(order), mail: true });
+  }
+  // ORDERS SHIPPING TOGETHER (shipGroup.mjs): the parcel carries the others' goods too, so their booking is never
+  // cancelled or held for one of them. "shared" takes this order out of the parcel and Junid is told to take its items out.
+  if (groupIds(order).length) {
+    const rest = [];
+    for (const oid of groupIds(order)) if (oid !== String(id)) { const o = await get(`online_orders/${oid}`); if (o) rest.push({ id: oid, order: o }); }
+    const others = rest.filter((m) => !isOutOfParcel(m.order)).map((m) => m.order.orderNumber);
+    if (others.length) {
+      if (!liveWaybills(order).length && !order.shipping?.sharedParcel) await hold();
+      const waybill = order.shipping?.waybill;
+      let where = "unknown";
+      if (waybill) { try { where = waybillState(((await client.trackShipment(waybill))?.shipments || [])[0], Number(entry.askedAt) || 0); } catch { /* not said: the ordinary warning */ } }
+      if (where === "over") return done({ state: "over" }); // delivered or back: an ordinary refund
+      return done({ state: "shared", waybills: [waybill].filter(Boolean), others, mail: true, ...(where === "moving" ? { moving: true } : {}) });
+    }
+    // The last one out, and another order holds the booking: that order goes back on the queue and it is cancelled there.
+    const booker = liveWaybills(order).length ? null : rest.find((m) => liveWaybills(m.order).length);
+    if (booker) {
+      await db.ref(`online_orders/${booker.id}/shipping/stop`).set(null);
+      await requestStop(db, path, booker.id, entry.why, now, { askedAt: entry.askedAt, tell: true });
+      return done({ state: "shared", others: [] }); // out of the parcel, so the holder sees nobody left
+    }
   }
   const refs = liveWaybills(order), where = {};
   for (const w of refs) {
@@ -247,7 +273,7 @@ export async function workStops({ db, get, path, client, lock, unlock, send, now
     try {
       token = await lock(id);
       if (!token) continue;
-      const fin = await workOne({ db, get, client, send, now, log, cancel }, id, entry, (p) => db.ref(`${path}/${id}`).update(p));
+      const fin = await workOne({ db, get, path, client, send, now, log, cancel }, id, entry, (p) => db.ref(`${path}/${id}`).update(p));
       if (fin) await db.ref(`${path}/${id}`).set(null);
     } catch (e) {
       log(`  ✗ stop ${id}: ${String(e?.message || e)}, tried again next tick`);
