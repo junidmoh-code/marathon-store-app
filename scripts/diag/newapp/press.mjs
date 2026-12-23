@@ -21,7 +21,7 @@
 //   trapped   nothing that floats sits inside something with transform, filter, backdrop-filter or will-change.
 //   lands     what a step makes appear (its `lands`) is in its final place, and takes a tap there, on its first frame.
 //   keyboard  with the phone's keyboard up the field you type in stays in sight, and the tab bar, cart and Message step aside.
-//             The bar with the screen's own button (.nx-foot: Save, Send) stays, right above the keyboard: no part of it under the
+//             The bar with the screen's own button (.nx-foot: Save, Send) stays, right above the keyboard: not gone, no part of it under the
 //             keyboard, not over the field, and at least 100 px of the page in sight above it.
 //
 // ADD YOUR SCREENS: make scripts/diag/newapp/press/<your package>.mjs. It is picked up by itself; touch nothing else.
@@ -135,7 +135,7 @@ async function check(s, fresh, seenShapes, tell) {
       for (const c of list.filter((x) => x.field && !x.off)) {
         if (await K((i) => { const e = window.__k.els[i]; return e.inputMode === "none" || !/^(text|search|tel|number|password|email|url|textarea)$/.test(e.type); }, c.i)) continue;
         const at = await K((i) => window.__k.aim(i), c.i); if (!at) continue;
-        await p.finger(at); await wait(150); await K((up) => window.__k.keyboard(up), up); await wait(400); all("keyboard", await K((up) => window.__k.typing(up), up)); n++;
+        await K(() => window.__k.feet()); await p.finger(at); await wait(150); await K((up) => window.__k.keyboard(up), up); await wait(400); all("keyboard", await K((up) => window.__k.typing(up), up)); n++;
         await K(() => window.__k.keyboard(0)); await wait(100);
       }
       await K(() => document.activeElement?.blur?.()); did.keyboard = n;
@@ -208,16 +208,16 @@ const demo2 = (bad) => `<!doctype html><meta name="viewport" content="width=devi
 const MUST2 = [["target", "q-tap", "34x"], ["shift", "q-list", "near button: moves 0 across, 30 down"], ["shift", "q-list", "far button: moves 0 across, 60 down"], ["shift", "q-list", "jump while the test scrolls: moves 0 across, 25 down"]];
 const STEPS2 = [{ name: "near button", do: (p) => p.tap(".q-near") }, { name: "far button", do: (p) => p.tap(".q-far") }, { name: "jump while the test scrolls", do: async (p) => { await p.evaluate(() => { window.jump = true; }); await p.tap(".q-deep"); } }];
 // A third page: a field, and the bar with the screen's own button, which goes to its place above the keyboard when that comes up. [field's top, bar's top, bar's height, lid].
-// Four bad places and the right one. "over": the bar's box is below the field, but something in it hangs over the field.
-const GLASS = HEIGHT - Math.round(HEIGHT * 0.42), FOOT = { good: [120, GLASS - 60, 60], under: [120, GLASS - 30, 60], edge: [GLASS - 110, GLASS - 76, 76], over: [GLASS - 130, GLASS - 60, 60, true], tight: [20, 90, GLASS - 90] };
-const demo3 = ([field, top, high, lid]) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;font:16px sans-serif}.nx-foot{position:absolute;left:0;right:0;background:#ccc}.f-lid{position:absolute;left:0;right:0;top:-70px;height:64px;background:#999}</style>
-<input type="text" class="f-field" style="position:absolute;left:16px;top:${field}px;width:200px;height:44px"><div class="nx-foot" id="foot"><button style="height:44px;width:120px">Save</button>${lid ? '<div class="f-lid" id="lid">lid</div>' : ""}</div>
-<script>const place=()=>{const up=visualViewport.height<innerHeight-120;foot.style.top=(up?${top}:innerHeight-60)+'px';foot.style.height=(up?${high}:60)+'px';${lid ? "lid.style.display=up?'':'none';" : ""}};place();visualViewport.addEventListener('resize',place);</script>`;
+// Bad: four wrong places, and a bar that goes away. Good: the right place, and a bar that lies behind the open sheet you type in. "over": the bar's box is below the field, but something in it hangs over the field.
+const GLASS = HEIGHT - Math.round(HEIGHT * 0.42), FOOT = { good: [120, GLASS - 60, 60], under: [120, GLASS - 30, 60], edge: [GLASS - 110, GLASS - 76, 76], over: [GLASS - 130, GLASS - 60, 60, true], tight: [20, 90, GLASS - 90], gone: [120, GLASS - 60, 60, false, "gone"], sheet: [GLASS - 110, GLASS - 76, 76, false, "sheet"] };
+const demo3 = ([field, top, high, lid, how]) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;font:16px sans-serif}.nx-foot{position:absolute;left:0;right:0;background:#ccc}.f-lid{position:absolute;left:0;right:0;top:-70px;height:64px;background:#999}</style>
+${how === "sheet" ? '<div class="nx-sheet" style="position:absolute;inset:0;z-index:5;background:#fff">' : "<div>"}<input type="text" class="f-field" style="position:absolute;left:16px;top:${field}px;width:200px;height:44px"></div><div class="nx-foot" id="foot"><button style="height:44px;width:120px">Save</button>${lid ? '<div class="f-lid" id="lid">lid</div>' : ""}</div>
+<script>const place=()=>{const up=visualViewport.height<innerHeight-120;foot.style.top=(up?${top}:innerHeight-60)+'px';foot.style.height=(up?${high}:60)+'px';${lid ? "lid.style.display=up?'':'none';" : ""}${how === "gone" ? "foot.style.visibility=up?'hidden':'';" : ""}};place();visualViewport.addEventListener('resize',place);</script>`;
 const PART2 = { steps: STEPS2, skip: ["press", "select", "wide", "cut", "answer", "trapped", "keyboard"] }, PART3 = { skip: ["press", "select", "wide", "cut", "answer", "trapped", "target", "shift"] };
 const STEPS = [{ name: "add", do: (p) => p.tap(".d-add"), lands: ".d-bar", may: ".d-late" }];
 const PAGES = [   // without `must` it is a good page: nothing at all may be called wrong on it
-  { html: demo(true), must: MUST, steps: STEPS }, { html: demo(false), steps: STEPS }, { html: demo2(true), must: MUST2, ...PART2 }, { html: demo2(false), ...PART2 }, { html: demo3(FOOT.good), ...PART3 },
-  ...[["under", "30 px below the top of the keyboard"], ["edge", "covers 10 px of the field"], ["over", "over the middle of the field"], ["tight", "leaves 90 px of the page"]].map(([k, w]) => ({ html: demo3(FOOT[k]), must: [["keyboard", "nx-foot", w]], ...PART3 })),
+  { html: demo(true), must: MUST, steps: STEPS }, { html: demo(false), steps: STEPS }, { html: demo2(true), must: MUST2, ...PART2 }, { html: demo2(false), ...PART2 }, { html: demo3(FOOT.good), ...PART3 }, { html: demo3(FOOT.sheet), ...PART3 },
+  ...[["under", "30 px below the top of the keyboard"], ["edge", "covers 10 px of the field"], ["over", "over the middle of the field"], ["tight", "leaves 90 px of the page"], ["gone", "disappears while you type"]].map(([k, w]) => ({ html: demo3(FOOT[k]), must: [["keyboard", "nx-foot", w]], ...PART3 })),
 ];
 async function selfCheck(B) {
   const problems = []; const saved = only;

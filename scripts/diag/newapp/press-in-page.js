@@ -184,14 +184,19 @@ export function inPage() {
 
   // ── the phone's keyboard: the glass gets shorter, the page does not ──
   K.keyboard = (up) => { const v = window.visualViewport; if (up) Object.defineProperty(v, "height", { configurable: true, get: () => innerHeight - up }); else delete v.height; v.dispatchEvent(new Event("resize")); };
+  const FEET = () => [...document.querySelectorAll(".nx-foot")].filter((b) => shown(b) && clear(b) && inside(b.getBoundingClientRect()));
+  let feet = []; K.feet = () => { feet = FEET(); };                         // the bars that stand there before the field is tapped
   K.typing = (up) => {
     const out = [], a = document.activeElement, glass = innerHeight - up; if (!a || !a.matches("input,textarea")) return [{ el: "the field", what: "lost the cursor when the keyboard came up" }];
     const r = a.getBoundingClientRect(); if (r.top < -1 || r.bottom > glass + 1) out.push({ el: K.name(a), what: `is at ${round(r.top)} to ${round(r.bottom)}, the glass above the keyboard ends at ${glass}` });
     else { const h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); if (h && h !== a && !a.contains(h) && !h.closest("label")?.contains(a)) out.push({ el: K.name(a), what: `is covered by ${K.name(h)}` }); }
     // The bar with the screen's own button (Save, Send) stays, right above the keyboard: hiding it would cost a tap. It may not lie under the keyboard,
     // may not cover the field, and has to leave 100 px of the page in sight between the screen's top bar and itself. Only .nx-foot: everything else steps aside.
-    for (const b of document.querySelectorAll(".nx-foot")) if (shown(b) && clear(b)) {
-      const q = b.getBoundingClientRect(), bar = K.name(b).replace(/ ".*/, ""); if (q.bottom <= 0) continue;
+    // A bar of the screen behind the open sheet you type in is not the bar of what you are doing: left out.
+    const layer = a.closest(".nx-sheet,.nx-cover,.nx-as,.nx-al,.nx-menu"), behind = (b) => !!layer && !layer.contains(b), now = FEET();
+    for (const b of feet) if (!behind(b) && !now.includes(b) && (b.isConnected || !now.length)) out.push({ el: K.name(b).replace(/ ".*/, ""), what: "disappears while you type: it has to stay, right above the keyboard" });
+    for (const b of now) if (!behind(b)) {
+      const q = b.getBoundingClientRect(), bar = K.name(b).replace(/ ".*/, "");
       if (q.bottom > glass + 1) out.push({ el: bar, what: `lies ${round(q.bottom - glass)} px below the top of the keyboard (${round(q.top)} to ${round(q.bottom)}, glass ends at ${glass})` });
       const x = Math.min(q.right, r.right) - Math.max(q.left, r.left), y = Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top); if (x > 1 && y > 1) out.push({ el: bar, what: `covers ${round(y)} px of the field you type in, ${K.name(a)}` });
       if (b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) out.push({ el: bar, what: `lies over the middle of the field you type in, ${K.name(a)}` });
