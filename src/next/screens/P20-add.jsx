@@ -86,7 +86,7 @@ function AfterSave({ H, app }) {
     <Page title="Add Product" footer={<Foot><Button data-act="add-another" onClick={() => H.setShowAdd(true)}>Add Another Product</Button></Foot>}>
       <PrintStep H={H} app={app} />
       <Note tone="good">Saved. It goes to the server by itself — nothing is lost if the connection drops. If stock arrived at Central, Share Out opens here when it lands.</Note>
-      <Group><NavRow to="products.add.saving" icon="clock" /></Group>
+      <Group><NavRow to="products.add.saving" title="Still Saving" icon="clock" /></Group>
     </Page>
   );
 }

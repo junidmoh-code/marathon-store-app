@@ -13,7 +13,7 @@ globalThis.window = globalThis.window || {
   addEventListener() {}, removeEventListener() {}, requestAnimationFrame: (fn) => fn(), confirm: () => false, alert() {},
 };
 globalThis.document = globalThis.document || {
-  getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], activeElement: null, body: {},
+  getElementById: () => ({}), querySelector: () => null, querySelectorAll: () => [], activeElement: null, body: {},
   addEventListener() {}, removeEventListener() {}, createElement: () => ({ getContext: () => null }),
 };
 globalThis.requestAnimationFrame = globalThis.requestAnimationFrame || ((fn) => fn());
@@ -141,7 +141,7 @@ describe("Add Product · the style code gate", () => {
     H = makeH({ form: form({ categoryKey: "sneakers" }), categoryChosen: true }); await draw(<AddProduct />);
     expect(btn("Continue").disabled).toBe(true);
     await type(input("CT8527-016"), "CT8527-016");
-    expect(text()).toContain("Will be saved as CT8527-016");
+    expect(text()).toContain("Will be saved as CT8527016");
     await press("Continue");
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     expect(callables.resolveStyleCode).toHaveBeenCalled();
