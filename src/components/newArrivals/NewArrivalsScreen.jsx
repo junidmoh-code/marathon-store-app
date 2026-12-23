@@ -1074,9 +1074,9 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
       <div style={{ maxWidth: 560, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
           <button onClick={onExit} style={{ ...bGray, borderRadius: R.sm, minHeight: 44, minWidth: 44, padding: "0 12px" }} aria-label="Back">←</button>
-          <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.02em", flex: "1 0 auto", whiteSpace: "nowrap" }}>New Arrivals</div>
-          <div data-testid="spent" style={{ color: T.label2, fontSize: 11, fontVariantNumeric: "tabular-nums", textAlign: "right", minWidth: 0 }}>{spentText(stats)}</div>
-          <button data-testid="refresh" onClick={refreshNow} disabled={refreshing} style={{ ...bGray, borderRadius: R.sm, minHeight: 44, padding: "0 12px", fontSize: 13, opacity: refreshing ? 0.5 : 1 }}>Refresh</button>
+          <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.02em", flex: 1, minWidth: 0 }}>New Arrivals</div>
+          <div data-testid="spent" style={{ color: T.label2, fontSize: 11, fontVariantNumeric: "tabular-nums", textAlign: "right", minWidth: 64, maxWidth: 110 }}>{spentText(stats)}</div>
+          <button data-testid="refresh" onClick={refreshNow} disabled={refreshing} style={{ ...bGray, borderRadius: R.sm, minHeight: 44, padding: "0 10px", fontSize: 13, opacity: refreshing ? 0.5 : 1 }}>Refresh</button>
         </div>
         {/* THE PAUSE SWITCHES (Junid only): New Arrivals generation and WhatsApp posting. Paused = this card's Generate is
             refused on the server (newArrivalsStudio) and the Mac mini poster sends nothing. Marathon Social and the
