@@ -11,7 +11,11 @@ import { SHOP_IDS, SHOP_LABELS } from "../../utils/stores";
 import { listLocations } from "../../utils/networkRegistry";
 import { PRESETS, ROLES, STOCK_WORK, useAddStaffEngine, useResetPinEngine, useStaffDetailEngine } from "../../components/UserManagement.engine.jsx";
 import { useRoot } from "../engine";
-import { NOT_TESTED, NotTested, ownerByEmail, useTeam, writesOn } from "../hosts/P25-team.jsx";
+import { NOT_TESTED, NotTested, mayWrite, ownerByEmail, useTeam } from "../hosts/P25-team.jsx";
+
+/** The write job's own check at the start of its handler too, so Enter, a blur or a double tap cannot get round it. */
+const guard = (job, fn) => (...a) => { if (!mayWrite(job)) return undefined; return fn(...a); };
+const offNote = (job) => (mayWrite(job) ? undefined : NOT_TESTED);
 import { Alert, Button, Group, Icon, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Switch, showToast } from "../kit";
 import { useNav } from "../nav";
 import { Field } from "../parts";
@@ -60,7 +64,7 @@ export function Team({ hash }) {
     <Page title="Team" trail={add}>
       {T?.selfNeedsStock && (
         <Group footer="You have no stock role, so receiving and transfers are refused for your account.">
-          <Row button title={T.granting ? "Granting…" : "Grant Yourself Admin Stock Access"} value={writesOn("team") ? undefined : NOT_TESTED} disabled={T.granting || !writesOn("team")} data-act="grant-self" onClick={T.grantSelfStock} />
+          <Row button title={T.granting ? "Granting…" : "Grant Yourself Admin Stock Access"} value={offNote("grant-admin")} disabled={T.granting || !mayWrite("grant-admin")} data-act="grant-self" onClick={guard("grant-admin", T.grantSelfStock)} />
         </Group>
       )}
       {!T || T.loading ? <SkeletonRows n={8} photo={36} />
@@ -97,7 +101,7 @@ function AddStaffSheet({ open, onClose, onCreated }) {
   const A = useAddStaffEngine({ onClose, onCreated });
   useErrorToast(A.error, A.setError);
   return (
-    <Sheet open={open} onClose={onClose} title="Add Staff" footer={<><Button busy={A.busy} disabled={!A.canSubmit || !writesOn("team")} data-act="create-staff" onClick={A.submit}>Create Staff</Button>{!writesOn("team") && <NotTested />}</>}>
+    <Sheet open={open} onClose={onClose} title="Add Staff" footer={<><Button busy={A.busy} disabled={!A.canSubmit || !mayWrite("create-staff")} data-act="create-staff" onClick={guard("create-staff", A.submit)}>Create Staff</Button>{!mayWrite("create-staff") && <NotTested />}</>}>
       <Group>
         <Field label="Name" value={A.displayName} onChange={A.setDisplayName} clean={NAME} maxLength={50} placeholder="e.g. Sam Example" autoFocus hint="What others see in lists" data-testid="add-name" />
         <Field label="Username" value={A.username} onChange={A.setUsername} clean={USERNAME} placeholder="e.g. sam" autoCapitalize="none" autoCorrect="off" spellCheck={false} error={A.fieldErr.username || null} hint="Lowercase letters, numbers and _. Used to sign in." data-testid="add-username" />
@@ -148,7 +152,8 @@ function PersonDetail({ user }) {
   // "Stock set to … so this works": today a line that turns green for 3 seconds; here a message, so nothing moves.
   useEffect(() => { if (D.stockHint) showToast({ icon: "check", text: D.stockHint }); }, [D.stockHint]);
   const name = user.displayName || "";
-  const on = writesOn("person"), off = !on;
+  const PERSON_JOBS = ["name", "quick-setup", "permission", "stock-level", "store-access", "division", "reset-pin", "delete"];
+  const anyOff = PERSON_JOBS.some((j) => !mayWrite(j));
   const saved = (k) => D.savedKeys.has(k);
   const permsSaved = saved("permissions") || PERMISSION_GROUPS.some((g) => g.perms.some((p) => saved(p.key)));
   const permsSaving = PERMISSION_GROUPS.some((g) => g.perms.some((p) => D.savingKey === p.key)) || D.savingKey === "role";
@@ -159,31 +164,31 @@ function PersonDetail({ user }) {
 
   return (
     <Page title={name || "(no name)"} large={false}>
-      {off && <div className="nx-note" data-testid="not-tested"><span className="nx-t-fn nx-l2">{NOT_TESTED}: every change on this page is switched off until its same-writes test and review have passed.</span></div>}
-      <Group header={<Head text="Name" saving={D.savingKey === "displayName"} saved={saved("displayName")} />} footer={`Signs in as @${user.username || "?"}`}>
-        <NameField value={name} onSave={D.setDisplayName} disabled={off} />
+      {anyOff && <div className="nx-note" data-testid="not-tested"><span className="nx-t-fn nx-l2">{NOT_TESTED}: a change marked so is switched off until its same-writes test and review have passed.</span></div>}
+      <Group header={<Head text="Name" saving={D.savingKey === "displayName"} saved={saved("displayName")} />} footer={mayWrite("name") ? `Signs in as @${user.username || "?"}` : `Signs in as @${user.username || "?"}. Name: ${NOT_TESTED}.`}>
+        <NameField value={name} onSave={guard("name", D.setDisplayName)} disabled={!mayWrite("name")} />
       </Group>
 
-      <Group header={<Head text="Quick Setup" saving={D.savingKey === "role"} saved={saved("role")} />} footer="Fills the switches and stock below with a typical set. It grants nothing by itself.">
-        <div className="nx-row" aria-disabled={off || undefined} style={off ? { opacity: 0.4, pointerEvents: "none" } : undefined}><Segmented label="Quick Setup" options={PRESETS.map((r) => [r.key, r.label])} value={D.localRole} onChange={(k) => { if (on) D.onTapRole(k); }} /></div>
+      <Group header={<Head text="Quick Setup" saving={D.savingKey === "role"} saved={saved("role")} />} footer={mayWrite("quick-setup") ? "Fills the switches and stock below with a typical set. It grants nothing by itself." : `Fills the switches and stock below with a typical set. ${NOT_TESTED}.`}>
+        <div className="nx-row" aria-disabled={!mayWrite("quick-setup") || undefined} style={mayWrite("quick-setup") ? undefined : { opacity: 0.4, pointerEvents: "none" }}><Segmented label="Quick Setup" options={PRESETS.map((r) => [r.key, r.label])} value={D.localRole} onChange={guard("quick-setup", D.onTapRole)} /></div>
       </Group>
 
       {PERMISSION_GROUPS.map((g, i) => (
         <Group key={g.title} header={i ? g.title : <Head text={`Permissions: ${g.title}`} saving={permsSaving} saved={permsSaved} />}
-          footer={i === PERMISSION_GROUPS.length - 1 ? "Staff management is for the account owner only and cannot be granted here." : undefined}>
-          {g.perms.map((p) => <PermRow key={p.key} p={p} on={D.permSet.has(p.key)} saved={saved(p.key)} off={off} onChange={(next) => D.togglePermission(p.key, next)} />)}
+          footer={i === PERMISSION_GROUPS.length - 1 ? "Staff management is for the account owner only and cannot be granted here." : i === 0 && !mayWrite("permission") ? `Switches: ${NOT_TESTED}.` : undefined}>
+          {g.perms.map((p) => <PermRow key={p.key} p={p} on={D.permSet.has(p.key)} saved={saved(p.key)} off={!mayWrite("permission")} onChange={guard("permission", (next) => D.togglePermission(p.key, next))} />)}
         </Group>
       ))}
 
       <Group header={<Head text="Stock: What They Can Change" saving={D.savingKey === "stockRole"} saved={saved("stockRole")} />}
         footer="Pick one level: the till and the database enforce it as one. It is set for you when you switch on a Stock permission above.">
-        {STOCK_WORK.map((o) => <Row key={o.key || "none"} title={o.label} sub={o.desc} check={(D.localStockRole || "") === (o.key || "")} role="radio" aria-checked={(D.localStockRole || "") === (o.key || "")} data-stock={o.key || "none"} disabled={off} onClick={() => D.setStockRole(o.key)} />)}
+        {STOCK_WORK.map((o) => <Row key={o.key || "none"} title={o.label} sub={o.desc} check={(D.localStockRole || "") === (o.key || "")} role="radio" aria-checked={(D.localStockRole || "") === (o.key || "")} data-stock={o.key || "none"} value={offNote("stock-level")} disabled={!mayWrite("stock-level")} onClick={guard("stock-level", () => D.setStockRole(o.key))} />)}
       </Group>
 
       <Group header={<Head text="Store Access" saving={D.savingKey === "destShop"} saved={saved("destShop")} />}
         footer={destLabel ? `Sees and acts on ${destLabel} orders only, enforced at the database. Keep warehouse and admin on All Stores.` : "All stores, no restriction (right for warehouse and admin). Pick a shop to lock a store assistant to one store."}>
         {[{ id: "", label: "All Stores (No Restriction)" }, ...SHOP_IDS.map((id) => ({ id, label: SHOP_LABELS[id] }))].map((o) => (
-          <Row key={o.id || "none"} title={o.label} check={(D.localDestShop || "") === o.id} role="radio" aria-checked={(D.localDestShop || "") === o.id} data-shop={o.id || "all"} disabled={off} onClick={() => D.chooseDestShop(o.id)} />
+          <Row key={o.id || "none"} title={o.label} check={(D.localDestShop || "") === o.id} role="radio" aria-checked={(D.localDestShop || "") === o.id} data-shop={o.id || "all"} value={offNote("store-access")} disabled={!mayWrite("store-access")} onClick={guard("store-access", () => D.chooseDestShop(o.id))} />
         ))}
       </Group>
 
@@ -191,22 +196,22 @@ function PersonDetail({ user }) {
         footer={D.localSection
           ? `Sees and works in ${D.localSection === "both" ? "both divisions" : sectionName(D.registry, Number(D.localSection))}. Central is always visible.`
           : now.length === 1 ? `Not set: follows Store Access above, so ${sectionName(D.registry, now[0])} only.` : "Not set: sees both divisions, as every account did before divisions. Pick one to limit this account."}>
-        {divisions.map((o) => <Row key={o.key} title={o.label} sub={o.desc || undefined} check={(D.localSection || "") === o.key} role="radio" aria-checked={(D.localSection || "") === o.key} data-division={o.key} disabled={off} onClick={() => D.chooseSection(o.key)} />)}
+        {divisions.map((o) => <Row key={o.key} title={o.label} sub={o.desc || undefined} check={(D.localSection || "") === o.key} role="radio" aria-checked={(D.localSection || "") === o.key} data-division={o.key} value={offNote("division")} disabled={!mayWrite("division")} onClick={guard("division", () => D.chooseSection(o.key))} />)}
       </Group>
 
       <Group header="Security">
-        <Row button title="Reset PIN" chevron value={off ? NOT_TESTED : undefined} disabled={off} data-act="reset-pin" onClick={() => { setPinKey((k) => k + 1); D.setShowResetPin(true); }} />
+        <Row button title="Reset PIN" chevron value={offNote("reset-pin")} disabled={!mayWrite("reset-pin")} data-act="reset-pin" onClick={guard("reset-pin", () => { setPinKey((k) => k + 1); D.setShowResetPin(true); })} />
       </Group>
       <Group>
-        <Row red title="Delete User" value={off ? NOT_TESTED : undefined} disabled={off} data-act="delete-user" onClick={() => D.setShowConfirmDelete(true)} />
+        <Row red title="Delete User" value={offNote("delete")} disabled={!mayWrite("delete")} data-act="delete-user" onClick={guard("delete", () => D.setShowConfirmDelete(true))} />
       </Group>
 
       <Alert open={!!D.pendingRole} title={`Apply the ${roleLabel(D.pendingRole)} preset?`}
         message="This replaces the current permissions and stock role with the ones for that role. You can still fine-tune afterwards."
-        buttons={[{ text: "Cancel", onClick: () => D.setPendingRole(null) }, { text: "Apply Preset", bold: true, onClick: () => D.applyRolePreset(D.pendingRole) }]} />
+        buttons={[{ text: "Cancel", onClick: () => D.setPendingRole(null) }, { text: "Apply Preset", bold: true, disabled: !mayWrite("quick-setup"), onClick: guard("quick-setup", () => D.applyRolePreset(D.pendingRole)) }]} />
       <Alert open={D.showConfirmDelete} title={`Delete ${name}?`} message="This cannot be undone. They will lose access immediately."
-        buttons={[{ text: "Cancel", disabled: D.busy, onClick: () => { if (!D.busy) D.setShowConfirmDelete(false); } }, { text: D.busy ? "Deleting…" : "Delete", red: true, bold: true, disabled: D.busy, onClick: D.handleDelete }]} />
-      <ResetPinSheet key={pinKey} open={D.showResetPin} userName={name} busy={D.busy} onClose={() => D.setShowResetPin(false)} onSave={D.handleResetPin} />
+        buttons={[{ text: "Cancel", disabled: D.busy, onClick: () => { if (!D.busy) D.setShowConfirmDelete(false); } }, { text: D.busy ? "Deleting…" : "Delete", red: true, bold: true, disabled: D.busy || !mayWrite("delete"), onClick: guard("delete", D.handleDelete) }]} />
+      <ResetPinSheet key={pinKey} open={D.showResetPin} userName={name} busy={D.busy} onClose={() => D.setShowResetPin(false)} onSave={guard("reset-pin", D.handleResetPin)} />
     </Page>
   );
 }
@@ -226,7 +231,7 @@ function NameField({ value, onSave, disabled }) {
 function ResetPinSheet({ open, userName, busy, onClose, onSave }) {
   const R = useResetPinEngine({ userName, busy, onClose, onSave });
   return (
-    <Sheet open={open} onClose={onClose} title="Reset PIN" detent="content" footer={<Button busy={busy} disabled={!R.canSave} data-act="save-pin" onClick={R.submit}>Save PIN</Button>}>
+    <Sheet open={open} onClose={onClose} title="Reset PIN" detent="content" footer={<><Button busy={busy} disabled={!R.canSave || !mayWrite("reset-pin")} data-act="save-pin" onClick={R.submit}>Save PIN</Button>{!mayWrite("reset-pin") && <NotTested />}</>}>
       <Group footer={`Enter a new 4-digit PIN for ${userName || "this person"}. They sign in with it at once.`}>
         <Field label="New PIN" type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} value={R.pin} onChange={R.setPin} clean={PIN} placeholder="••••" autoFocus error={R.error || null} onEnter={() => R.submit()} data-testid="new-pin" />
       </Group>

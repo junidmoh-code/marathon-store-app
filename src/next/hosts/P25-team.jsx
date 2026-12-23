@@ -7,13 +7,12 @@ import { useStaffListEngine } from "../../components/UserManagement.engine.jsx";
 import { useDeviceCodesEngine } from "../../device/DeviceCodesCard.engine.jsx";
 import { usePushAssignmentsEngine } from "../../push/PushAssignmentsCard.engine.jsx";
 import { createHost } from "../engine";
+import { writeSwitch } from "../writes";
 
-// ── BUTTONS THAT WRITE (owner's rule, 23 Dec 22:55): switched off, with "Not tested yet" beside them, until that
-// part's same-writes test AND its review have passed. Then its line here becomes true. Only the made-up database
-// (window.__qa, the test builds' fake) turns them on, read once when this file loads; never a device setting.
-const TESTED = { team: false, person: false, devices: false, alerts: false };
-const FAKE_DB = typeof window !== "undefined" && typeof window.__qa?.set === "function";
-export const writesOn = (part) => TESTED[part] || FAKE_DB;
+// ── BUTTONS THAT WRITE: the one write switch (src/next/writes.js). Each job stays off, with "Not tested yet" beside
+// it, until ITS same-writes test AND review have passed; then, and only then, its key goes in PASSED as true.
+const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
 export const NOT_TESTED = "Not tested yet";
 export const NotTested = () => <span className="nx-t-fn nx-l2" data-testid="not-tested">{NOT_TESTED}</span>;
 
