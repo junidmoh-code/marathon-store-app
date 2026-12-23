@@ -11,7 +11,7 @@
 // So while "arrivals.open" has not passed, the engine is not mounted at all and the screen offers today's
 // screen instead ("Open in the Current App"), as before.
 import React, { useEffect, useMemo, useState } from "react";
-import { Button, Cover, Group, IconButton, Page, Photo, Row, Segmented, Shelf, SkeletonRows, State, Switch, ToastView } from "../kit";
+import { Button, Cover, Group, IconButton, Page, Photo, Row, Segmented, Shelf, SkeletonRows, State, ToastView } from "../kit";
 import { Field } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { openOldApp } from "../registry";
@@ -92,8 +92,8 @@ function Arrivals({ api: raw, initialTab, storage }) {
           {data.pause && PAUSE_SWITCHES.map((sw) => {
             const paused = data.pause[sw.key] === true;
             return data.canPause
-              ? <Row key={sw.key} title={sw.label} sub={off("arrivals.pause") || (paused ? "Paused" : "On")} data-act={`pause-${sw.key}`}
-                right={<Switch on={!paused} label={`${sw.label}: ${paused ? "resume" : "pause"}`} disabled={pauseBusy === sw.key || !mayWrite("arrivals.pause")} onChange={guard("arrivals.pause", () => onPause(sw.key, !paused))} />} />
+              ? <Row key={sw.key} title={`${sw.label}: ${paused ? "Paused" : "On"}`} sub={off("arrivals.pause")} button role="switch" aria-checked={!paused} aria-label={`${sw.label}: ${paused ? "resume" : "pause"}`}
+                value={paused ? "Switch On" : "Pause"} data-act={`pause-${sw.key}`} disabled={pauseBusy === sw.key || !mayWrite("arrivals.pause")} onClick={guard("arrivals.pause", () => onPause(sw.key, !paused))} />
               : <Row key={sw.key} title={sw.label} value={paused ? "Paused" : "On"} />;
           })}
         </Group>
@@ -191,7 +191,7 @@ function Prices({ item, onSave }) {
   const changed = Object.keys(drafts).length > 0;
   return (
     <Group header="Prices" footer="Stock price posts to the WhatsApp groups · retail is for the shops and the website">
-      <Field label="Stock Price (R)" inputMode="decimal" value={stock} onChange={setStock} data-testid="stock-price" />
+      <div data-act="stock-price"><Field label="Stock Price (R)" inputMode="decimal" value={stock} onChange={setStock} data-testid="stock-price" /></div>
       <Field label="Retail Price (R)" inputMode="decimal" value={retail} onChange={setRetail} data-testid="retail-price" />
       <Row title="Save Prices" sub={off("arrivals.prices")} button data-act="save-prices" disabled={!changed || !mayWrite("arrivals.prices")} onClick={guard("arrivals.prices", () => onSave(item, drafts))} />
     </Group>
@@ -290,7 +290,7 @@ function Card({ item, row, tab, live, h, stats, onView, undo }) {
               const on = effectiveChoice(item, h.defaultMethod) === m.key;
               return <Row key={m.key} title={m.label} check={on} role="radio" aria-checked={on} data-act="method" disabled={working || !mayWrite("arrivals.method")} onClick={guard("arrivals.method", () => { if (!working && !on) h.onMethod(item, m.key); })} />;
             })}
-            {hasPhotoNow && !working && h.onReject && <Row title="Not Right?" button aria-expanded={feedback} data-act="feedback" onClick={() => setFeedback((v) => !v)} />}
+            {hasPhotoNow && !working && h.onReject && <Row title="Not Right?" button aria-expanded={feedback} data-act="not-right" onClick={() => setFeedback((v) => !v)} />}
             {feedback && hasPhotoNow && !working && REJECT_CHIPS.map((r) => <Row key={r} title={r} sub={off("arrivals.reject")} button data-act="reject" disabled={!mayWrite("arrivals.reject")} onClick={guard("arrivals.reject", () => { setFeedback(false); h.onReject(item, r); })} />)}
           </Group>
         )}
