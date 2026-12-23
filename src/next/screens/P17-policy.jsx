@@ -13,17 +13,17 @@ import {
 } from "../../components/stock/enginePolicyCore";
 import { divisionHistoryLine, divisionRevertRetired, policyFollowHistoryLine } from "../../components/stock/EnginePolicyCard.jsx";
 import {
-  useEnginePolicyHost, locLabel, fmtWhen, rowSeed, categoryChips, carriedCount, headlineNumber, whoLabel, ownNumbers, SHORT_LOC,
+  useEnginePolicyHost, mayWrite, JOBS, locLabel, fmtWhen, rowSeed, categoryChips, carriedCount, headlineNumber, whoLabel, ownNumbers, SHORT_LOC,
 } from "../hosts/P17-policy-engine.jsx";
 import { useRoot } from "../engine";
 import { Button, Group, IconButton, Menu, NavRow, Page, Photo, Row, Search, Sheet, SkeletonRows, State, Warn, showToast } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useGrow } from "./shared";
-import { NOT_TESTED, viewerOf, writesOn } from "../packages/P17-policy.js";
-import { NumBox, Tags, plural } from "./P17-policy-parts.jsx";
+import { NOT_TESTED, viewerOf } from "../packages/P17-policy.js";
+import { NumBox, Tags, plural, historyFor } from "./P17-policy-parts.jsx";
 
-const policyOn = () => writesOn("policy");
+// THE ONE WRITE SWITCH: one key per write job, kept with the handlers in the host (JOBS, mayWrite).
 const TONE = { gray: undefined, green: "nx-green", amber: "nx-yellow", blue: "nx-amber", red: "nx-red" };
 const chipTags = (c) => categoryChips(c).map((ch) => ({ text: ch.text, tone: TONE[ch.tone] }));
 
@@ -144,7 +144,7 @@ function PolicyFollow({ location, follows, options = [], busy, onSave }) {
   const leader = follows || options[0] || null;
   if (!leader) return null;
 /*@end components/stock/EnginePolicyCard.jsx:1903-1905*/
-  const on = policyOn();
+  const on = mayWrite(JOBS.follow);
   return (
     <Group header={follows ? `${name} follows ${locLabel(follows)}` : `${name} does not follow ${locLabel(leader)}`}
       footer={follows
@@ -167,7 +167,7 @@ function CentralFed({ location, perSize, busy, onSave }) {
   const valid = Number.isInteger(n) && n >= 1 && n <= 99;
   const name = location === "concrete" ? "Concrete" : location;
 /*@end components/stock/EnginePolicyCard.jsx:1956-1960*/
-  const on = policyOn();
+  const on = mayWrite(JOBS.centralFed);
   return (
     <Group header={`${name} — Clothing Kept in the Shop`} footer={(perSize === null ? `Off. ${name}'s clothing follows the normal route.` : `${perSize} of every size, refilled straight from Central. Nothing goes to Hub 3 for ${name} clothing.`) + (on ? "" : ` ${NOT_TESTED}.`)}>
       {/* The old box keeps digits only, two at most (EnginePolicyCard.jsx:1971). */}
@@ -184,7 +184,7 @@ function History({ entries, onRevert, busy, header = "Change History" }) {
   const list = (entries || []).slice(0, 20);
   if (!list.length) return null;
 /*@end components/stock/EnginePolicyCard.jsx:1820-1821*/
-  const on = policyOn();
+  const on = mayWrite(JOBS.revert);
   return (
     <Group header={header} footer={on ? null : `Revert: ${NOT_TESTED}`}>
       {list.map((h) => {
@@ -246,7 +246,7 @@ function CategoryDetail({ E, c }) {
     ? armed.map((l) => `${locLabel(l)} ${headlineNumber(c.effectiveEntry?.[l])}`).join(" · ")
     : "No policy";
 /*@end components/stock/EnginePolicyCard.jsx:1216-1222*/
-  const on = policyOn();
+  const on = mayWrite(JOBS.save), rowsOn = mayWrite(JOBS.rows);
   const back = () => nav.pop();   // the old Back: to the group it was opened from, or to the list
   return (
     <>
@@ -264,8 +264,11 @@ function CategoryDetail({ E, c }) {
             {/* The "N old rows" chip opens those rows, as the old card's chip does (EnginePolicyCard.jsx:1235-1238). */}
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {categoryChips(c).map((ch, i) => ch.rows
-                ? <button key={i} type="button" className={`nx-tag ${TONE[ch.tone] || ""}`} data-act="old-rows-chip" title="Open these rows and edit them"
-                    style={{ border: 0, textDecoration: "underline", textUnderlineOffset: 2, cursor: "pointer" }} onClick={() => E.openRows(c.key, null)}>{ch.text}</button>
+                // The tag is drawn 24px high; the button around it is the 44px target.
+                ? <button key={i} type="button" data-act="old-rows-chip" title="Open these rows and edit them" aria-label={`${ch.text}: open these rows and edit them`}
+                    style={{ background: "none", border: 0, padding: 0, margin: "-10px 0", minHeight: 44, minWidth: 44, display: "inline-flex", alignItems: "center", cursor: "pointer", font: "inherit", color: "inherit" }}
+                    onClick={() => E.openRows(c.key, null)}>
+                    <span className={`nx-tag ${TONE[ch.tone] || ""}`} style={{ textDecoration: "underline", textUnderlineOffset: 2 }}>{ch.text}</span></button>
                 : <span key={i} className={`nx-tag ${TONE[ch.tone] || ""}`}>{ch.text}</span>)}
             </div>
             <span className="nx-t-fn nx-l2">{headline}</span>
@@ -309,13 +312,11 @@ function CategoryDetail({ E, c }) {
       <Sheet open={panel === "history"} onClose={() => E.setPanel("")} title="Policy History" detent="large">
         {panel === "history" && (
           // Which entries belong to this screen: EnginePolicyCard.jsx:1289-1291, the same test.
-          <History header="" busy={busy} onRevert={E.revert} entries={(census?.history || []).filter((h) => (c.isGroup
-            ? (h.groupKey === c.groupKey || (c.memberCategoryKeys || []).includes(h.categoryKey))
-            : (!h.categoryKey || h.categoryKey === c.key)))} />
+          <History header="" busy={busy} onRevert={E.revert} entries={historyFor(census, c)} />
         )}
       </Sheet>
       <Sheet open={panel === "rows"} onClose={() => E.setPanel("")} title="Old Rows" detent="large"
-        footer={Object.keys(E.rowDraft).length > 0 ? <>{!on && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}<Button data-act="save-rows" busy={busy === "rows-save"} disabled={!!busy || !on} onClick={E.saveRows}>{`Save ${plural(Object.keys(E.rowDraft).length, "Row")}`}</Button></> : null}>
+        footer={Object.keys(E.rowDraft).length > 0 ? <>{!rowsOn && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}<Button data-act="save-rows" busy={busy === "rows-save"} disabled={!!busy || !rowsOn} onClick={E.saveRows}>{`Save ${plural(Object.keys(E.rowDraft).length, "Row")}`}</Button></> : null}>
         {panel === "rows" && <RowsPanel E={E} c={c} />}
       </Sheet>
     </>
@@ -360,7 +361,7 @@ function MemberList({ g, E }) {
   const candidates = groupable.filter((c) => !(g.memberCategoryKeys || []).includes(c.key));
   const sorted = [...candidates].sort((a, b) => (overlaps(b) - overlaps(a)) || a.label.localeCompare(b.label));
 /*@end components/stock/EnginePolicyCard.jsx:1343-1354*/
-  const on = policyOn();
+  const on = mayWrite(JOBS.group);
   return (
     <>
       <Group header="Categories in This Group" footer={`A category's own numbers beat the group's.${on ? "" : ` ${NOT_TESTED}.`}`}>

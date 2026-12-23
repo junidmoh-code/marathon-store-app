@@ -30,6 +30,21 @@ import { effectiveCategoryKey } from "../../utils/productTaxonomy.js";
 import { isDeactivated } from "../../utils/deactivation.js";
 import { createHost } from "../engine";
 import { viewerOf } from "../packages/P17-policy.js";
+import { writeSwitch } from "../writes";
+
+/** THE ONE WRITE SWITCH (S145-ANSWERS.txt 1). One key per write job. A job goes into PASSED only with a named,
+ *  passed same-writes test AND its review; until then its button is off with "Not tested yet" beside it. */
+export const JOBS = {
+  save: "policy-save",              // Save policy (setCategoryPolicy, or setGroup for a group)
+  group: "policy-group",            // Arm / turn off a group, add or take out a member (setGroup)
+  revert: "policy-revert",          // Revert in Change History (category, group, product targets, central-fed, division)
+  division: "policy-division",      // setConcreteDivision (reached only through a revert today)
+  follow: "policy-follow",          // Make X follow Y / Stop following (setPolicyFollow)
+  centralFed: "policy-clothing",    // Central-fed clothing Save / Switch off (setCentralFed)
+  rows: "policy-rows-save",            // Save N rows in Old Rows (setProductTargets rows)
+};
+const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
 
 // May this category be given numbers of its own although it is footwear?
 /*@copy components/stock/EnginePolicyCard.jsx:82-82 (guarded: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
@@ -713,13 +728,23 @@ export function useEnginePolicy({ viewer, products, onExit }) {
   const governed = allCats.filter((c) => armedInTruth(c).real.length).length;
   const oldRows = (census?.categories || []).reduce((n, c) => n + (c.ownRowCells || 0), 0);
 /*@end components/stock/EnginePolicyCard.jsx:229-882*/
+  // Every handler that writes is handed back behind THE ONE WRITE SWITCH (src/next/writes.js): it does nothing
+  // until its job is in PASSED. The copied handlers above are not touched; only what leaves this hook is wrapped.
+  // census, rows and the preview (dryRun: true) only read, as today, and stay open.
+  const guard = (job, fn) => (...a) => { if (!mayWrite(job)) return undefined; return fn(...a); };
   return {
     census, setCensus, loading, setLoading, error, setError, openKey, setOpenKey, parentKey, setParentKey, draft, setDraft, preview, setPreview,
     busy, setBusy, note, setNote, panel, setPanel, tab, setTab, rows, setRows, rowsMeta, setRowsMeta, rowDraft, setRowDraft, reopenAfterLoad,
     flashTimer, flash, load, categories, find, setFind, shownCategories, outside, allEntries, open, parent, destinations, errors, perSize, keyNow,
     proposed, banner, saveable, scan, stamp, openCategory, closeCategory, closeAll, setField, quickFill, setAllSizes, armStore, dropStore,
-    switchShape, saveGroup, addMember, removeMember, toggleArmed, groupFor, runPreview, save, revertTargets, revert, saveConcreteDivision,
-    savePolicyFollow, saveCentralFed, revertCentralFed, openRows, saveRows, groupable, allCats, governed, oldRows,
+    switchShape, groupFor, runPreview, openRows, groupable, allCats, governed, oldRows,
+    save: guard(JOBS.save, save),
+    saveGroup: guard(JOBS.group, saveGroup), addMember: guard(JOBS.group, addMember), removeMember: guard(JOBS.group, removeMember), toggleArmed: guard(JOBS.group, toggleArmed),
+    revert: guard(JOBS.revert, revert), revertTargets: guard(JOBS.revert, revertTargets), revertCentralFed: guard(JOBS.revert, revertCentralFed),
+    saveConcreteDivision: guard(JOBS.division, saveConcreteDivision),
+    savePolicyFollow: guard(JOBS.follow, savePolicyFollow),
+    saveCentralFed: guard(JOBS.centralFed, saveCentralFed),
+    saveRows: guard(JOBS.rows, saveRows),
   };
 }
 
