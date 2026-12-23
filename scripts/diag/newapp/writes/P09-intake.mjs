@@ -74,6 +74,11 @@ export const jobs = [
   { ...owner, name: "intake: nothing-to-move notice OK", ...both(REC.nothing, async (p, side) => { if (side === "old") await p.say("OK"); else await p.tap("[data-notice-ok]"); }) },
   { ...owner, name: "intake: self-check, nothing-to-move notice not acknowledged", expect: "different",
     old: async (p) => { await give(REC.nothing)(p); await p.say("OK"); }, new: async (p) => { await give(REC.nothing)(p); await p.sees("No number for this category"); } },
+  // The notice shows to whoever made the record (by.uid), so each account below is the maker of its own.
+  { as: "warehouse", size: "iphone", role: "warehouse", store: { warehouseHub: "hub1" }, name: "intake, warehouse: nothing-to-move notice OK",
+    ...both({ ...REC.nothing, by: { uid: "qa-warehouse" } }, async (p, side) => { if (side === "old") await p.say("OK"); else await p.tap("[data-notice-ok]"); }) },
+  { as: "hubstaff", size: "iphone", store: { warehouseHub: "hub1" }, name: "intake, hub staff: nothing-to-move notice OK",
+    ...both({ ...REC.nothing, by: { uid: "qa-hubstaff" } }, async (p, side) => { if (side === "old") await p.say("OK"); else await p.tap("[data-notice-ok]"); }) },
   // "Can't finish, leave it for the owner" needs a refusal from the server; the fake callables always say yes,
   // so it is proved in src/next/screens/P09-intake-sheet.test.jsx ("leaving a product the server refuses").
 ];
