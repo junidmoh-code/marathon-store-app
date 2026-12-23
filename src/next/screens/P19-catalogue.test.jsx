@@ -37,7 +37,7 @@ vi.mock("../parts", async (orig) => ({ ...(await orig()), LongList: ({ items, ke
 
 const listMod = await import("./P19-catalogue.jsx");
 const { ProductList, rowMeta, PASSED, tested } = listMod;
-const ALL = ["photo", "box-photo", "name.save", "type", "sizes", "receive", "prices", "shoebox", "printed-barcode", "hubs", "delete", "names-decide", "names-bulk", "names-run", "issues.open"];
+const ALL = ["photo", "box-photo", "name.save", "type", "sizes", "receive", "prices", "shoebox", "printed-barcode", "hubs", "delete", "names-decide", "names-bulk", "names-run"];
 const allOn = () => { for (const k of ALL) PASSED[k] = true; };
 const detailMod = await import("./P19-catalogue-detail.jsx");
 const namesMod = await import("./P19-catalogue-names.jsx");
@@ -129,7 +129,7 @@ describe("products.list", () => {
     m.A = admin({ filteredProducts: [] }); await draw(<ProductList />);
     expect(text()).toContain("No Footwear products yet.");
   });
-  it("Needs a Person: today's rows from the host's one read; Open is off until tested; the saving link only while one is on its way", async () => {
+  it("Needs a Person: today's rows from the host's one read, no Open as today; the saving link only while one is on its way", async () => {
     SCREENS["products.add.saving"] = SCREENS["products.add.saving"] || { title: "Still Saving" };
     m.A = admin(); await draw(<ProductList />);
     expect(text()).not.toContain("Needs a Person");
@@ -140,11 +140,7 @@ describe("products.list", () => {
     expect(text()).toContain("Needs a Person · 1"); expect(text()).toContain("Test Trainer Nine"); expect(text()).toContain("SKU TT-9 · saved ");
     expect(text()).toContain("Saved, but no photo arrived — search for it below and add the photo (the phone that saved it may have been cleared); no barcode — open it from Stock → Barcodes and print a label.");
     expect(all((x) => x.props["data-to"] === "products.add.saving")).toHaveLength(1);
-    const open = by("data-act", "issue-open");
-    expect(open.props.disabled).toBe(true); expect(textOf(open)).toContain("Not tested yet");
-    await press(open); expect(m.nav.push).not.toHaveBeenCalled();
-    allOn(); await draw(<ProductList />);
-    await press(by("data-act", "issue-open")); expect(m.nav.push).toHaveBeenCalledWith("products.detail", { productId: "p9" });
+    expect(all((x) => x.props["data-act"] === "issue-open")).toHaveLength(0);   // no Open, as today
   });
   it("rowMeta is today's AdminProductRow line", () => {
     expect(rowMeta(SHIRT)).toBe("Clothing · Hub 2 · 1 size");
@@ -167,6 +163,17 @@ describe("products.detail", () => {
   it("a product that is gone says so", async () => {
     m.D = null; await draw(<ProductDetail productId="gone" />);
     expect(text()).toContain("This Product Is No Longer Here");
+    expect(m.nav.pop).not.toHaveBeenCalled();
+  });
+  it("as today: when the open product disappears, it goes back by itself, once", async () => {
+    m.D = detail(); await draw(<ProductDetail productId="p1" />);
+    expect(m.nav.pop).not.toHaveBeenCalled();
+    m.app = { ...m.app, products: [SHIRT] };
+    await act(async () => { r.update(<ProductDetail productId="p1" />); });
+    expect(m.nav.pop).toHaveBeenCalledTimes(1);
+    m.app = { ...m.app, products: [SHIRT, { ...SHIRT, id: "p3" }] };
+    await act(async () => { r.update(<ProductDetail productId="p1" />); });
+    expect(m.nav.pop).toHaveBeenCalledTimes(1);
   });
   it("draws every section of today's page", async () => {
     m.D = detail(); await draw(<ProductDetail productId="p1" />);
