@@ -1,8 +1,19 @@
 // P28-social: the Social screens (src/next/packages/P28-social.js). Made-up data only (signal-studio seed:
-// qa-post-0..2 are drafts, 3..4 approved, 7 failed). Nothing here can reach a real queue or a real account.
+// qa-post-0..2 are drafts, 3..4 approved, 7 failed, 8 discarded). Nothing here can reach a real queue or a real account.
 // Generate is PAID: no job presses it, in either app. Approve and Post now write to the made-up queue only.
+//
+// KNOWN TO STOP, waiting on the made-up data (S145T's first cloud run, 24 Dec): "social: approve a draft" and the
+// self-check "social: a different action is caught" stop in BOTH apps, because Approve is switched off on every draft.
+// Both apps switch it off when postReadiness(post) gives a reason (SocialView.jsx `disabled={busy || !!notReady}`,
+// P28-social.jsx `disabled={... || !!E.notReady}`), and every seeded post has the caption "Fresh in this week. Clean
+// lines, easy colours. Come and see them in store.", whose "in store" the shop rule refuses (socialCore.js
+// SHOP_PHRASES /\bin[-\s]?store\b/: "online only, never the physical stores"). What the seed lacks: at least one
+// social_posts draft (status "draft") whose caption mentions no shop, e.g. "Fresh in this week. Clean lines, easy
+// colours." (12+ characters, 1-10 images, at least one platform on). The jobs are left as they are until it has one.
 const base = { as: "super", size: "iphone", role: "social" };
-const social = async (p) => { await p.tap(".nx-tab[data-tab=you]"); await p.tap("[data-to='you.social']"); };
+// The saved role "social" already opens Social, so going there again opened it twice (an extra socialPublisher read
+// in every job). p.at arrives in writes.mjs with S145T's next push: until then `p.at &&` keeps the old way working.
+const social = async (p) => { if (p.at && await p.at("Social")) return; await p.tap(".nx-tab[data-tab=you]"); await p.tap("[data-to='you.social']"); };
 const settings = async (p) => { await social(p); await p.tap("[data-to='you.social.settings']"); };
 const CAP = "Fresh in this week";
 const openOld = (p, n = 0) => p.say(CAP, { n });                     // today's row opens in place
@@ -23,9 +34,12 @@ export const jobs = [
   { ...base, name: "social: post an approved post now (made-up queue)",
     old: async (p) => { await p.say("Approved"); await openOld(p); await p.say("Post now"); },
     new: async (p) => { await social(p); await filterNew(p, "Approved"); await openNew(p); await p.tap("[data-act=post-now]"); } },
+  // Failed posts are shown under "Discarded" in both apps (socialCore.js QUEUE_FILTERS), newest first
+  // (loadPostsByStatuses sorts by createdAt): the failed qa-post-7 is the FIRST row, the discarded qa-post-8 the
+  // second. The second row has no "Put back in the queue", which is why the job stopped in both apps.
   { ...base, name: "social: put a failed post back in the queue",
-    old: async (p) => { await p.say("Discarded"); await openOld(p, 1); await p.say("Put back in the queue"); },
-    new: async (p) => { await social(p); await filterNew(p, "Discarded"); await openNew(p, 1); await p.tap("[data-act=retry]"); } },
+    old: async (p) => { await p.say("Discarded"); await openOld(p, 0); await p.say("Put back in the queue"); },
+    new: async (p) => { await social(p); await filterNew(p, "Discarded"); await openNew(p, 0); await p.tap("[data-act=retry]"); } },
   { ...base, name: "social: revive the publisher", old: async (p) => { await p.say("Revive publisher"); }, new: async (p) => { await social(p); await p.tap("[data-act=revive]"); } },
   { ...base, name: "social: open the album (reads only)", quiet: true, old: async (p) => { await p.say("Album"); await p.wait(800); }, new: async (p) => { await social(p); await p.say("Album", { in: ".nx-seg" }); await p.wait(800); } },
   { ...base, name: "social: switch a style reference off",
