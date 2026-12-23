@@ -2,7 +2,7 @@
 // Product, size, Add, Checkout, name and phone, Place: the same taps as today.
 // Every rule and every write is the engine's (engine/assistant.jsx); this file
 // only draws it and calls the same functions the old screen calls.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { matchCustomers, productPhotos } from "../../engine/core";
 import { DISPLAY_SELL_TARGET } from "../../components/stock/displaySellCore";
@@ -30,7 +30,7 @@ import { useNav, useScreen } from "../nav";
 import { canTogglePreview, setWallPreview } from "../../components/assistant/orderViewPreview";
 import { openOldApp } from "../registry";
 import { Avatar, Photos, ProductPic, useGrow } from "./shared";
-import { OrderSide, PhotoWall, ShopChoice, WideList, altPlace, isWide, onWall, useWideKeys } from "./shop-wide";
+import { OrderSide, PhotoWall, ShopChoice, WideList, altPlace, isWide, onWall, useWideKeys, viewList } from "./shop-wide";
 import { useHeldOrder, useOrderAnswered } from "./shoplist";
 import { mayPair } from "../till";
 import { writeSwitch } from "../writes";
@@ -63,6 +63,8 @@ function Browse({ S }) {
   const top = useRef(null);
   useEffect(() => { top.current?.closest(".nx-scroll")?.scrollTo(0, 0); }, [S.deferredSearch, S.mode, S.lastOrders]);
   const open = S.split?.open, splitOn = open || isSplitActive(S.split);
+  // Which of the open photos is the product's own: the viewer then says Studio or Original, as today's pair does.
+  const original = useMemo(() => S.fullPhoto?.find((u) => (app?.products || []).some((p) => p.photoUrl === u)) || null, [S.fullPhoto]);   // eslint-disable-line react-hooks/exhaustive-deps
   const wide = isWide(S), searchBox = useRef(null); useWideKeys(wide && scr.active, searchBox);
   return (
     <>
@@ -111,7 +113,7 @@ function Browse({ S }) {
       <SizeSheet S={S} products={app?.products || []} />
       <Checkout S={S} />
       <ShopAlerts S={S} />
-      <Photos photos={S.fullPhoto} onClose={() => S.setFullPhoto(null)} />
+      <Photos photos={S.fullPhoto} original={original} onClose={() => S.setFullPhoto(null)} />
       {scr.active && !(wide && !S.refillCount) && <CartBar S={S} shopName={shopName} />}
     </>
   );
@@ -190,7 +192,7 @@ function SizeSheet({ S, products }) {
   return (
     <>
       <Sheet open={!!p} onClose={S.resetSheet} scrimCloses={false} detent="content" label={p?.name} title=" " footer={p && <SizeFooter S={S} p={p} />}
-        lead={p && <><button type="button" className="nx-ph" style={{ width: 64, height: 64, padding: 0, border: 0 }} aria-label="View full photo" disabled={!p.photoUrl} onClick={() => S.setFullPhoto(withStudioFirst(p, productPhotos(p)))}><ProductPic product={p} size={64} /></button>
+        lead={p && <><button type="button" className="nx-ph" style={{ width: 64, height: 64, padding: 0, border: 0 }} aria-label="View full photo" disabled={!viewList(S, p).length} onClick={() => S.setFullPhoto(viewList(S, p))}><ProductPic product={p} size={64} /></button>
           <span style={{ flex: "1 1 60%", minWidth: 0, display: "grid", gap: 1 }}><span className="nx-t-h nx-clip2">{p.name}</span><span className="nx-t-sub nx-l2 nx-num">{[retailPriceOf(p) !== null ? money(retailPriceOf(p)) : "No price set", isDeactivated(p) ? "Deactivated" : p.category].filter(Boolean).join(" · ")}</span></span></>}>
         {p && <SizeBody S={S} p={p} admin={canRetire ? () => setAdmin(p) : null} />}
       </Sheet>

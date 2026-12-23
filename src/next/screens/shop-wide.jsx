@@ -7,8 +7,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { productPhotos } from "../../engine/core";
-import { HiResPhoto } from "../../components/assistant/HiResPhoto.jsx";
-import { StudioPhoto, withStudioFirst } from "../../components/assistant/StudioPhoto.jsx";
+import { TilePhoto } from "../../components/assistant/SneakerWall.jsx";
+import { withStudioFirst } from "../../components/assistant/StudioPhoto.jsx";
+import { wallPhotoList } from "../../components/assistant/wallTiles.js";
 import { groupOrderLines, quickAddSizeState, sizesOf } from "../../components/assistant/assistantOrderModel";
 import { ProductActionSheet, useCanRetireProducts } from "../../components/stock/ProductActions.jsx";
 import { labelFor } from "../../components/stock/locations";
@@ -107,11 +108,13 @@ function WideRow({ p, S, gate, cart, onAdmin }) {
     </div>
   );
 }
-/** Today's photo wall: the photo and nothing else; a tap opens the sizes. */
+/** What the viewer shows, the studio photo first: on the wall the wall's own tile, elsewhere the approved photo, as today. */
+export const viewList = (S, p) => (onWall(S) ? wallPhotoList(p, productPhotos(p)) : withStudioFirst(p, productPhotos(p)));
+/** Today's photo wall: the photo and nothing else (today's TilePhoto: studio tile, else the full photo, else the name); a tap opens the sizes. */
 export const PhotoWall = ({ S, list }) => (
   <div className="nx-wall" onClickCapture={useAfterWindow()}>{list.map((p) => (
     <button type="button" key={p.id} className="nx-wall__b" data-product={p.id} aria-label={p.name} onClick={() => { S.resetSheet(); S.setSelected(p); }}>
-      <StudioPhoto product={p} alt="" fallback={<HiResPhoto key={p.photoUrl || ""} p={p} fallback={<span className="nx-t-fn nx-l2">{p.name}</span>} />} />
+      <TilePhoto p={p} />
     </button>))}</div>
 );
 

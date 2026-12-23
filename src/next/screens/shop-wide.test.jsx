@@ -10,14 +10,15 @@ vi.mock("../overlays", async (real) => ({ ...(await real()), useOverlayCount: ()
 vi.mock("../../engine/core", () => ({ productPhotos: (p) => p.photos || [], isStudioTile: () => false, STUDIO_GROUND: {} }));
 vi.mock("../../components/stock/ProductActions.jsx", () => ({ useCanRetireProducts: () => h.retire, ProductActionSheet: () => null }));
 vi.mock("../../components/stock/locations", () => ({ labelFor: (x) => x }));
-vi.mock("../../components/assistant/HiResPhoto.jsx", () => ({ HiResPhoto: () => null }));
+vi.mock("../../components/assistant/HiResPhoto.jsx", () => ({ HiResPhoto: ({ p, fallback }) => (p.photoUrl ? <img src={p.photoUrl} alt="" /> : fallback), tilePhotoSrc: (p) => p.photoUrl }));
 vi.mock("../../components/assistant/StudioPhoto.jsx", () => ({ StudioPhoto: () => null, withStudioFirst: (_, l) => l }));
 vi.mock("./shared", () => ({ ProductPic: () => null }));
 vi.mock("../kit", async (real) => ({ ...(await real()), showToast: (t) => h.toast(t), Cover: ({ open, title, children }) => (open ? <section title={title}>{children}</section> : null) }));
 
 import { groupOrderLines, quickAddSizeState } from "../../components/assistant/assistantOrderModel";
 import { Photos, turnTo } from "./lead-settings-photos";
-import { OrderSide, REST, SETTLE, ShopChoice, WideList, altPlace, inOrder, isWide, keepLines, onWall, sizeGate, tapToAdd } from "./shop-wide";
+import { __setWallManifestForTest } from "../../components/assistant/wallTiles.js";
+import { OrderSide, PhotoWall, REST, SETTLE, ShopChoice, WideList, viewList, altPlace, inOrder, isWide, keepLines, onWall, sizeGate, tapToAdd } from "./shop-wide";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const shoe = { id: "p1", name: "Test Shoe", sizes: ["6", "7", "8"], retailPrice: 100 };
@@ -105,7 +106,31 @@ describe("the order beside the list", () => {
   });
 });
 
+describe("the photo wall", () => {
+  const wall = (over) => shop({ wallPreview: true, ...over }), own = { ...shoe, photoUrl: "own.jpg", photos: ["own.jpg", "side.jpg"] };
+  beforeEach(() => vi.stubGlobal("fetch", () => Promise.resolve({ ok: false })));
+  afterEach(() => act(() => __setWallManifestForTest(null)));
+  it("the studio tile, the product's own photo when that does not load, the name when there is none; a tap opens the sizes", () => {
+    __setWallManifestForTest({ tiles: { p1: { v: 3 } } }); const S = wall(), root = draw(<PhotoWall S={S} list={[own, { id: "p2", name: "No Photo Shoe" }]} />), first = () => root.findAll((x) => x.type === "button")[0];
+    expect(first().findByType("img").props.src).toMatch(/p1%2Fstudio-wall\.png\?alt=media&v=3$/); act(() => first().findByType("img").props.onError()); expect(first().findByType("img").props.src).toBe("own.jpg");
+    expect(root.findAll((x) => x.props.className === "sw-noimg")[0].children).toEqual(["No Photo Shoe"]); act(() => first().props.onClick()); expect(S.setSelected).toHaveBeenCalledWith(own);
+  });
+  it("the viewer opens on the wall's tile there, and on the approved photo elsewhere", () => {
+    __setWallManifestForTest({ tiles: { p1: {} } }); expect(viewList(wall(), own)).toEqual([expect.stringContaining("studio-wall.png"), "own.jpg", "side.jpg"]); expect(viewList(shop(), own)).toEqual(["own.jpg", "side.jpg"]);
+  });
+});
+
 describe("the photo viewer", () => {
+  const studio = "https://firebasestorage.googleapis.com/v0/b/x/o/products%2Fp1%2Fstudio-wall.png?alt=media", press = (root, l) => act(() => root.find((x) => x.type === "button" && x.props["aria-label"] === l).props.onClick());
+  it("says Studio or Original when there is a studio photo, and only then", () => {
+    const list = [studio, "own", "side"], root = draw(<Photos photos={list} original="own" onClose={() => {}} />); expect(title(root)).toBe("1 of 3 · Studio"); press(root, "Next"); expect(title(root)).toBe("2 of 3 · Original"); press(root, "Next"); expect(title(root)).toBe("3 of 3");
+    act(() => r.update(<Photos photos={["own", "side"]} original="own" onClose={() => {}} />)); expect(title(root)).toBe("1 of 2");
+  });
+  it("a studio photo that does not load is left out and the one on screen stays; an own photo is never left out", () => {
+    const list = [studio, "own", "side"], root = draw(<Photos photos={list} original="own" onClose={() => {}} />), big = () => root.findAll((x) => x.type === "div" && x.props.className === "nx-pv__one").map((x) => x.findByType("img"));
+    act(() => big()[1].props.onError()); expect(big()).toHaveLength(3); press(root, "Next"); act(() => big()[0].props.onError()); expect(big().map((x) => x.props.src)).toEqual(["own", "side"]); expect(title(root)).toBe("1 of 2");
+    const again = [studio, "own"]; act(() => r.update(<Photos photos={again} original="own" onClose={() => {}} />)); expect(big()).toHaveLength(2);
+  });
   beforeEach(() => vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {} }));
   const title = (root) => root.findByType("section").props.title;
   it("previous, next and the small photos, round the end", () => {
@@ -117,6 +142,10 @@ describe("the photo viewer", () => {
     act(() => r.update(<Photos photos={["c", "d"]} onClose={() => {}} />)); expect(title(root)).toBe("1 of 2");
     act(() => r.update(<Photos photos={["e"]} onClose={() => {}} />)); expect(title(root)).toBe("Photo"); expect(root.findAllByType("button")).toHaveLength(0);
     act(() => r.update(<Photos photos={null} onClose={() => {}} />)); expect(root.findAllByType("section")).toHaveLength(0);
+  });
+  it("two studio photos that fail together are both left out, and the one on screen stays", () => {
+    const list = [studio, studio.replace("p1", "p2"), "own", "side"], root = draw(<Photos photos={list} original="own" onClose={() => {}} />), big = () => root.findAll((x) => x.type === "div" && x.props.className === "nx-pv__one").map((x) => x.findByType("img"));
+    press(root, "Photo 4"); const [one, two] = big(); act(() => { one.props.onError(); two.props.onError(); }); expect(big().map((x) => x.props.src)).toEqual(["own", "side"]); expect(title(root)).toBe("2 of 2");
   });
   it("a tap beside the photo closes, a tap on it does not", () => {
     const close = vi.fn(); const root = draw(<Photos photos={["a"]} onClose={close} />); const one = root.find((x) => x.type === "div" && x.props.className === "nx-pv__one"); const el = {};

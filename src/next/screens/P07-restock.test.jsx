@@ -11,7 +11,8 @@ vi.mock("../hosts/P07-restock-queue", () => ({
   useSupplyPanel: () => ({ sources: [], avail: {}, busy: false, pick: null, setPick() {}, q: 1, cap: 1, wantQty: 1, destLabel: "Hub 2", confirm() {}, setQty() {}, err: null, willNotDeduct: false, locationsReg: [] }),
 }));
 vi.mock("../../components/stock/locations", () => ({ labelFor: (id) => id }));
-vi.mock("../nav", async (real) => ({ ...(await real()), useNav: () => ({ push: vi.fn() }) }));
+vi.mock("react-dom", async (real) => ({ ...(await real()), createPortal: (x) => x }));
+vi.mock("../nav", async (real) => ({ ...(await real()), useNav: () => ({ push: vi.fn() }), useScreen: () => ({ top: true, active: true }) }));
 vi.mock("../registry", () => ({ SCREENS: {} }));
 // The one write switch, mocked: h.on stands for a passed job (or the made-up build). The real one is checked below.
 vi.mock("../writes", () => ({ MADE_UP: true, writeSwitch: () => () => h.on }));
@@ -99,6 +100,14 @@ describe("Restock screen", () => {
     expect(text(r)).toContain("Made-up Shoe");
     act(() => { r.root.find((n) => n.props["data-seg"] === "Line").find((n) => n.props["data-seg-item"] === "clothing").props.onClick(); });
     expect(h.chosen).toEqual([["hub2", "clothing"]]);
+  });
+
+  it("new rows wait behind a bar that floats over the list; it is not in the list's own rows", () => {
+    vi.stubGlobal("document", { getElementById: () => ({}) }); vi.useFakeTimers();
+    const showNew = vi.fn(); h.Q = makeQ({ stable: { newCount: 2, showNew } }); const r = draw();
+    expect(r.root.findAll((n) => n.type === "section" && n.findAll((x) => x.type === "button" && x.props["data-act"] === "show-new").length)).toHaveLength(0);
+    act(() => { act_(r, "show-new").props.onClick(); }); expect(showNew).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(700); act(() => { act_(r, "show-new").props.onClick(); }); expect(showNew).toHaveBeenCalledTimes(1); vi.useRealTimers();
   });
 
   it("never draws the list of the tab just left", () => {

@@ -19,14 +19,13 @@ import { productIsFootwear } from "../../utils/footwearLine";
 import { shopsOfHub } from "../../utils/sectionRouting";
 import { serverNowMs } from "../../utils/serverTime";
 import { formatSize } from "../../utils/sizeLabel";
-import { createPortal } from "react-dom";
 import { useHub, useRoot } from "../engine";
 import { writeSwitch } from "../writes";
 import { Button, DayHeader, Group, Icon, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Stepper, Warn, showToast } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { HubLists, orderRules } from "./hub";
 import { useHubGate } from "./hubgate";
-import { CurrentAppRow } from "../parts";
+import { CurrentAppRow, NewRows } from "../parts";
 import { OrderPic, Photos, ProductPic, clock, useGlide, useGrow } from "./shared";
 
 // BUTTONS THAT WRITE (Junid, 23 Dec 22:55): switched off with "Not tested yet" beside them on the live preview until their
@@ -90,12 +89,6 @@ const Tags = ({ batch }) => <>
   {batch.autoRefill && <span className="nx-tag" style={{ color: "var(--m-yellow)" }}>{batch.shadow ? "Auto (Shadow)" : "Auto"}</span>}
   {[...new Set((batch.items || []).map((it) => it.webRef).filter(Boolean))].map((r) => <span key={r} className="nx-tag" data-web-ref style={{ color: "var(--m-green)" }}>Website · {r}</span>)}
 </>;
-/** The "N new, tap to show" bar of today's list, floating above the tabs. Taps in its first 700 ms are ignored, as today. */
-function NewBar({ count, onShow }) {
-  const at = useRef(0), was = useRef(0); if (count > 0 && !(was.current > 0)) at.current = Date.now(); was.current = count;
-  const el = document.getElementById("nx-float"); if (!el || !(count > 0)) return null;
-  return createPortal(<div className="nx-float"><button type="button" className="nx-cart" data-testid="new-rows-bar" style={{ justifyContent: "center" }} onClick={() => { if (Date.now() - at.current >= 700) onShow(); }}>{count} new, tap to show</button></div>, el);
-}
 
 // ─── orders.refills ───────────────────────────────────────────────────────────
 export function ClothingRefills() {
@@ -128,7 +121,7 @@ function Refills({ H }) {
             : C.shownCompleted.length === 0 ? <State icon="shirt" title="None for This Shop" text="No completed clothing refills for the shop you chose." />
               : <div data-testid="cr-history"><Days section="clothing-done" items={C.shownCompleted} dateOf={(b) => b.resolvedAt || b.createdAt} render={(b) => <DoneRow key={b.batchKey} H={H} batch={b} products={products} fmtTime={C.fmtTime} />} /></div>}</div>
       </Page>
-      {open && scr.top && scr.active && <NewBar count={C.crList.newCount} onShow={C.crList.showNew} />}
+      {open && <NewRows count={C.crList.newCount} onShow={C.crList.showNew} />}
       {scr.top && <Photos photos={H.crPhoto} onClose={() => H.setCrPhoto(null)} />}
     </>
   );
