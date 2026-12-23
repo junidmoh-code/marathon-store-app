@@ -11,7 +11,7 @@ const OLD_PIN = 'input[placeholder="••••"]';
 
 export const jobs = [
   // ── one person ──
-  { ...owner, name: "person: lock to another store, Marathon Pine", ...staff("qa-u4", (p) => p.say("Marathon Pine"), (p) => p.tap("[data-shop=marathon-pine]")) },
+  { ...owner, name: "person: lock to another store, Marathon Pine", ...staff("qa-u4", (p) => p.say("Pine"), (p) => p.tap("[data-shop=marathon-pine]")) },
   { ...owner, name: "person: one division, Marathon", ...staff("qa-u7", (p) => p.say("Marathon"), (p) => p.tap('[data-division="2"]')) },
   { ...owner, name: "person: an added permission is taken away again",
     ...staff("qa-u7", async (p) => { await p.tap("[role=switch]", 10); await p.wait(800); await p.tap("[role=switch]", 10); },
@@ -43,7 +43,8 @@ export const jobs = [
     new: async (p) => { await go("#admin/users")(p); await p.wait(1500); if (await p.$("[data-act=add-staff], [data-person]")) throw new Error("the staff list opened for somebody who is not the owner"); } },
 
   // ── order alerts and device codes ──
-  { ...owner, name: "alerts: the second person's third hub", ...both(go("#admin/notifications"), (p) => you(p, "you.alerts"), ...same((p) => p.tap('[role=switch][aria-label$=" alerts for Lerato N."]', 2))) },
+  // Their third hub is locked in both apps, rightly: it is outside this person's section.
+  { ...owner, name: "alerts: the second person's second hub", ...both(go("#admin/notifications"), (p) => you(p, "you.alerts"), ...same((p) => p.tap('[role=switch][aria-label$=" alerts for Lerato N."]', 1))) },
   { ...owner, name: "codes: a shop device's code made with Return", ...both(go("#admin/devices"), (p) => you(p, "you.devices"),
     async (p) => { await p.say("A shop device"); await p.type('input[aria-label="Device name"]', "Test tablet"); await p.keyboard.press("Enter"); await p.settle(); },
     async (p) => { await p.say("A Shop Device"); await p.type('input[aria-label="Device name"]', "Test tablet"); await p.keyboard.press("Enter"); await p.settle(); }) },

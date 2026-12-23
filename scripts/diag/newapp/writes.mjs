@@ -71,18 +71,25 @@ export function normaliser() {
     .replace(/\d{4}-\d\d-\d\dT\d\d[:_-]\d\d[:_-]\d\d(?:[._-]\d+)?Z/g, (m) => { const t = Date.parse(m.replace(/T(\d\d)[:_-](\d\d)[:_-](\d\d)(?:[._-](\d+))?Z/, (_, h, i, x, f) => `T${h}:${i}:${x}.${(f || "0").slice(0, 3)}Z`)); return isTime(t) ? when(t) : m; })
     .replace(/(?<![0-9A-Za-z])r(20\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d{3})(?!\d)/g, (m, y, mo, d, h, i, x, f) => { const t = Date.parse(`${y}-${mo}-${d}T${h}:${i}:${x}.${f}Z`); return isTime(t) ? `r${when(t)}#${id(m)}` : m; })
     .replace(/(?<![0-9A-Za-z_-])([-0-9A-Z_a-z]{8})qa(\d{10})(?!\d)/g, (m, k, n) => { const t = [...k].reduce((a, c) => a * 64 + PUSH.indexOf(c), 0); return isTime(t) ? `<seed ${when(t)} ${n}>` : m; })
+    .replace(/(?<=(?:start|end)At\()[-0-9A-Z_a-z]{8}(?=\))/g, (m) => { const t = [...m].reduce((a, c) => a * 64 + PUSH.indexOf(c), 0); return isTime(t) ? `key of ${when(t)}` : m; })   // a time written as the start of a push key
     .replace(/(?<!\d)\d{13}(?!\d)/g, (m) => (isTime(+m) ? when(+m) : m))
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, id)
     .replace(/(?<![0-9a-z])m[0-9a-z]{7}(?![0-9a-z])/g, (m) => { const t = parseInt(m, 36); return t >= T0 && t < T0 + STEP * 12 ? when(t) : m; })
     .replace(/(<now(?:\+\d+m)?>_)([0-9a-f]{8})(?![0-9a-z])/g, (_, t, d) => t + id(d))
     .replace(/http:\/\/127\.0\.0\.1:\d+/g, "<host>").replace(/\/assets\/[\w.-]+/g, "/assets/<file>").replace(/blob:[^\s"')]+/g, "blob:<x>");
+  // A kept scroll place ({ scrollY, anchor: { pid, top }, heights }): pixels differ in two layouts and are not compared. Which row it holds on to, that it holds one
+  // at all, and whether any heights are kept are compared, each field on its own line, so a job can agree to one field by name and to nothing else.
+  const place = (s) => {
+    if (!s.startsWith("{") || !s.includes('"scrollY":')) return null; let o; try { o = JSON.parse(s); } catch { return null; }
+    if ("scrollY" in o) o.scrollY = "<px>"; if (o.anchor && "top" in o.anchor) o.anchor.top = "<px>"; if (o.heights && typeof o.heights === "object") o.heights = Object.keys(o.heights).length ? "<some>" : "<none>"; return o;
+  };
   const norm = (v, key = "") => {
     if (Array.isArray(v)) return v.map((x) => norm(x));
     if (v && typeof v === "object") {   // two keys that differ only in their time must both stay: the second becomes "key (2)"
       const seen = new Map(); return Object.fromEntries(Object.keys(v).sort().map((k) => { const n = str(k), c = (seen.get(n) || 0) + 1; seen.set(n, c); return [c > 1 ? `${n} (${c})` : n, norm(v[k], k)]; }));
     }
     if (typeof v === "number") return /(Ms|duration|elapsed|latency)$/i.test(key) && v >= 0 && v < 120000 ? "<dur>" : isTime(v) ? when(v) : v;
-    return typeof v === "string" ? str(v) : v;
+    if (typeof v !== "string") return v; const o = place(v); return o ? norm(o) : str(v);
   };
   return norm;
 }
@@ -133,6 +140,13 @@ function checkMyself() {
   const ev = (ms, n = 1) => [w("rows/1", Object.fromEntries(Array.from({ length: n }, (_, i) => [`sent_2026-12-23T08-00-0${i + 2}-${ms}Z`, { size: "8" }])))];
   if (!same(ev(624), ev(692))) bad.push("a time written with dashes was not made equal");
   if (same(ev(624, 2), ev(624, 1))) bad.push("missed one of two events of the same minute");
+  const spot = (scrollY, anchor, heights = { a: 90 }) => [w("kept", JSON.stringify({ tab: "review", scrollY, anchor, heights }))];
+  if (!same(spot(0, { pid: "a", top: 203 }), spot(125, { pid: "a", top: 60 }, { a: 72, b: 72 }))) bad.push("pixels of a kept scroll place were not made equal");
+  if (same(spot(0, { pid: "a", top: 1 }), spot(0, { pid: "b", top: 1 }))) bad.push("missed another row in a kept scroll place");
+  if (same(spot(0, { pid: "a", top: 1 }), spot(0, null)) || same(spot(0, null), spot(0, null, {}))) bad.push("missed a kept scroll place without its row or heights");
+  const cursor = (ms) => [w(`insights_log orderByKey() startAt(${key(ms, 0).slice(0, 8)})`, 1)];
+  if (!same(cursor(100), cursor(900))) bad.push("a push key used as a time was not made equal");
+  if (same(cursor(100), cursor(100 - 864e5))) bad.push("missed a read that starts a day earlier");
   const two = (last) => [w("rows/r20261223080003100", 1), w("rows/r20261223080003200", 2), { k: "write", op: "remove", path: `rows/${last}` }], A1 = "r20261223080003100", A2 = "r20261223080003200";
   if (!same(two(A1), two(A1)) || same(two(A1), two(A2))) bad.push("missed the wrong one of two record keys made in the same minute");
   if (bad.length) { console.error(`writes: the comparison itself is broken: ${bad.join("; ")}`); process.exit(2); }
@@ -198,7 +212,11 @@ export async function openPage(browser, base, at, job) {
     if (!at) throw new Error(`quick ${sel}: not found`);
     await p.mouse.click(...at);
   };
-  p.type = async (sel, text) => { await p.tap(sel); await p.keyboard.type(text, { delay: 15 }); await p.settle(); };
+  // A tap puts the cursor where the finger lands, and the two apps draw a field at different widths: typing always goes on at the end.
+  const toEnd = () => p.evaluate(() => { const e = document.activeElement; if (!e || !/^(INPUT|TEXTAREA)$/.test(e.tagName) || !e.value || /^(date|time|datetime-local|month|week|file|checkbox|radio|range|color)$/.test(e.type)) return false; e.select(); return true; });
+  p.type = async (sel, text) => { await p.tap(sel); if (await toEnd()) await p.keyboard.press("ArrowRight"); await p.keyboard.type(text, { delay: 15 }); await p.settle(); };
+  // Is the new app already on this screen (a saved role opens one by itself)? Going there again would open it twice, and every call it makes would count twice.
+  p.at = async (title) => { for (let i = 0; i < 12; i++) { if (await p.evaluate((t) => [...document.querySelectorAll(".nx-tabpane[data-on] .nx-screen[data-pos=top] h1")].some((h) => h.textContent.trim() === t), title)) return true; await sleep(250); } return false; };
   p.text = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent).join("\n"), sel);
   p.sees = async (text) => { for (let i = 0; i < 12; i++) { if (await p.evaluate((t) => document.body.innerText.replace(/\s+/g, " ").toLowerCase().includes(t.toLowerCase()), text)) return; await sleep(250); } throw new Error(`"${text}" is not on the screen`); };
   await p.settle(700, 15000);
@@ -265,7 +283,9 @@ async function main() {
     if (byHome.length) say.push(`note: ${byHome.length} reads that today's home screen makes for this same person (a job started past the home there): ${byHome.map(([k]) => k).join(", ").slice(0, 400)}`);
     const empty = !a.writes.length && !b.writes.length && !job.quiet;
     let ok;
-    if (job.expect === "different") { ok = !a.stopped && !b.stopped && diff.length > 0; say.push(ok ? `caught, as it must be: ${diff.slice(0, 3).join(" | ").replace(/\s+/g, " ").slice(0, 300)}` : "SELF-CHECK FAILED: a planted difference was not caught"); }
+    if (job.expect === "different") { // A screen that only reads has no write to differ in: its planted job names the one read that must show (plantedRead). Any other extra read does not count.
+      const seen = diff.length ? diff : job.quiet && job.plantedRead ? more.filter(([k]) => k === job.plantedRead).map(([k]) => `EXTRA READ ${k}`) : [];
+      ok = !a.stopped && !b.stopped && seen.length > 0; say.push(ok ? `caught, as it must be: ${seen.slice(0, 3).join(" | ").replace(/\s+/g, " ").slice(0, 300)}` : "SELF-CHECK FAILED: a planted difference was not caught"); }
     else { ok = !a.stopped && !b.stopped && !diff.length && !more.length && !empty; say.push(...(a.stopped || b.stopped ? [] : diff)); if (empty) say.push("NOTHING WRITTEN by either app: this proves nothing"); }
     if (!ok || job.expect !== "different") { for (const [k, n] of more) say.push(`EXTRA READ ${k}${n > 1 ? ` (${n} times)` : ""}`); for (const [k, n] of often) say.push(`note: read more often, ${a.reads.get(k)} → ${n}: ${k}`); }
     for (const [who, r] of [["old", a], ["new", b]]) if (r.errors.length) say.push(`note: page errors in the ${who} app: ${r.errors.slice(0, 3).join(" / ")}`);

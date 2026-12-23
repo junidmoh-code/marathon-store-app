@@ -4,7 +4,12 @@
 // for 4 and Central holds 10; Hub 3 has open lines; requests raised after 06:00 today wait for the 14:00 release.
 const src = { as: "warehouse", role: "source", size: "iphone" };
 const owner = { ...src, as: "super" };
-const go = async (p) => { await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap("[data-to='stock.restock']"); };
+// Role "source" opens the new app on Restock itself, as today's opens on Source: going there again would open it twice (P07-restock.mjs, S145B).
+const onRestock = (p) => p.evaluate(() => {
+  const seen = (sel) => [...document.querySelectorAll(sel)].some((e) => e.getClientRects().length && !e.closest("[inert]"));
+  return (seen("[aria-label=List]") || seen("[data-act=fulfil]")) && !seen("[data-to='stock.restock']");
+});
+const go = async (p) => { if (await onRestock(p)) return; await p.tap(".nx-tab[data-tab=stock],.nx-side__i[data-tab=stock]"); await p.tap("[data-to='stock.restock']"); };
 // The list chooser is a menu on some builds and a bar on others (the lead changed it on 23 Dec); both are the real control.
 const list = async (p, name) => {
   await p.waitForSelector("[aria-label='Choose a list'],[aria-label=List]", { visible: true, timeout: 5000 });
