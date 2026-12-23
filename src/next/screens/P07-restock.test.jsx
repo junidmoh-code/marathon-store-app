@@ -15,6 +15,7 @@ vi.mock("../nav", () => ({ useNav: () => ({ push: vi.fn() }) }));
 vi.mock("../registry", () => ({ SCREENS: {} }));
 vi.mock("../engine", () => ({ useRoot: () => ({ products: [] }) }));
 vi.mock("./shared", () => ({ ProductPic: () => null, useGrow: (n) => [n, null] }));
+vi.mock("./P10-moves.jsx", () => ({ ShelfChecksRow: () => null }));
 vi.mock("../kit", () => {
   const Pass = ({ children }) => <>{children}</>;
   return {
@@ -24,7 +25,7 @@ vi.mock("../kit", () => {
     Menu: ({ items, label, children }) => <div data-menu={label}>{children}{items.map((i) => <button key={i.key} data-item={i.key} onClick={i.onClick}>{i.text}</button>)}</div>,
     Segmented: ({ options, onChange, label }) => <div data-seg={label}>{options.map(([v, t, n]) => <button key={v} data-seg-item={v} onClick={() => onChange(v)}>{t}{n}</button>)}</div>,
     SkeletonRows: () => <div data-loading="" />, State: ({ title }) => <div>{title}</div>, Warn: ({ text }) => <span>{text}</span>,
-    Icon: () => null, Button: Pass, Sheet: Pass, Stepper: () => null,
+    Icon: () => null, Button: Pass, Sheet: Pass, Stepper: () => null, NavRow: ({ title }) => <div>{title}</div>,
   };
 });
 

@@ -12,7 +12,10 @@ import { labelFor } from "../../components/stock/locations";
 import { formatDuration, refillAgeTone } from "../../utils/duration";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
-import { Button, Group, Icon, Menu, Page, Row, Segmented, Sheet, SkeletonRows, State, Stepper, Warn } from "../kit";
+import { Button, Group, Icon, Menu, NavRow, Page, Row, Segmented, Sheet, SkeletonRows, State, Stepper, Warn } from "../kit";
+// A104, Shelf checks, is P10's: its row sits first on Restock, as the strip sits above Source today. It draws nothing
+// for an account that may not see shelf checks. P10-moves.jsx comes with P10 in the combined build.
+import { ShelfChecksRow } from "./P10-moves.jsx";
 import { useNav } from "../nav";
 import { SCREENS } from "../registry";
 import { useQueue, useSource } from "../hosts/P07-restock";
@@ -37,10 +40,11 @@ function badgeOf(S, key) {
 
 /** The list chooser above the title: today's Source tabs. */
 function ListMenu({ S }) {
+  const nav = useNav();
   const cur = S.sourceTabs.find((t) => t.key === S.tab);
   const items = S.sourceTabs.map((t) => {
     const n = t.kind === "history" ? 0 : badgeOf(S, t.key);
-    return { key: t.key, text: `${t.label}${n ? ` · ${n}` : ""}`, gap: t.kind === "history", icon: t.key === S.tab ? "check" : undefined, onClick: () => S.setTab(t.key) };
+    return { key: t.key, text: `${t.label}${n ? ` · ${n}` : ""}`, gap: t.kind === "history", icon: t.key === S.tab ? "check" : undefined, onClick: () => { S.setTab(t.key); if (t.key === HISTORY && SCREENS["stock.restock.history"]) nav.push("stock.restock.history"); } };
   });
   return (
     <Menu items={items} label="Choose a list" className="nx-context">
@@ -184,7 +188,7 @@ function QueueBody({ S, Q }) {
 }
 
 export function Restock() {
-  const S = useSource(), Q0 = useQueue(), nav = useNav();
+  const S = useSource(), Q0 = useQueue();
   if (!S) return <Page title="Restock"><SkeletonRows n={5} /></Page>;
   const Q = Q0 && Q0.tab === S.tab ? Q0 : null;   // the list of the tab just left is never drawn under the new one
   const history = S.tab === HISTORY;
@@ -196,10 +200,10 @@ export function Restock() {
   ) : null;
   return (
     <Page title="Restock" context={<ListMenu S={S} />} under={under} stick={under ? 56 : 0}>
+      <ShelfChecksRow />
       {history ? (
         // Refill History was the tab open last. It is its own screen here.
-        <State icon="clock" title="Refill History" text="Choose a list above, or open Refill History."
-          action={SCREENS["stock.restock.history"] ? { text: "Open Refill History", onClick: () => nav.push("stock.restock.history") } : undefined} />
+        <Group footer="Choose a list above to work it.">{SCREENS["stock.restock.history"] ? <NavRow to="stock.restock.history" title="Refill History" icon="clock" /> : <Row title="Refill History" />}</Group>
       ) : Q ? <QueueBody S={S} Q={Q} /> : <SkeletonRows n={5} />}
     </Page>
   );

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { wholeSource } from "../../engine/appSource";
 
-const FILES = ["P07-restock-queue.jsx", "P07-restock-glue.js", "../screens/P07-restock.jsx"];
+const FILES = ["P07-restock-source.jsx", "P07-restock-queue.jsx", "P07-restock-glue.js", "../screens/P07-restock.jsx"];
 const own = (f) => readFileSync(fileURLToPath(new URL(`./${f}`, import.meta.url)), "utf8");
 const MARK = /\/\*<< ([\w/.]+) \*\/([\s\S]*?)\/\*>>\*\//g;
 
