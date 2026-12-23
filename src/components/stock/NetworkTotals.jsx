@@ -175,9 +175,9 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
           website may sell — the exact number sent to Shopify: the sizes the product lists, never In Transit.
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-          <button onClick={() => setDirection("desc")} style={{ ...(direction === "desc" ? tabOn : tabOff), minHeight: 44 }}>Most first</button>
-          <button onClick={() => setDirection("asc")} style={{ ...(direction === "asc" ? tabOn : tabOff), minHeight: 44 }}>Least first</button>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
+          <button onClick={() => setDirection("desc")} style={{ ...(direction === "desc" ? tabOn : tabOff), minHeight: 44, padding: "7px 10px", whiteSpace: "nowrap" }}>Most first</button>
+          <button onClick={() => setDirection("asc")} style={{ ...(direction === "asc" ? tabOn : tabOff), minHeight: 44, padding: "7px 10px", whiteSpace: "nowrap" }}>Least first</button>
           <div style={{ flex: 1 }} />
           {/* When it was counted. Six characters, and the difference between a
               number he can act on and a number an hour old that looks current. */}
@@ -186,7 +186,7 @@ export default function NetworkTotals({ products = [], registry, onExit }) {
               {readAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
             </span>
           )}
-          <button onClick={refresh} disabled={loading} style={{ ...tabOff, ...sg.quiet, minHeight: 44, opacity: loading ? .5 : 1 }}>Refresh</button>
+          <button onClick={refresh} disabled={loading} style={{ ...tabOff, ...sg.quiet, minHeight: 44, padding: "7px 10px", opacity: loading ? .5 : 1 }}>Refresh</button>
         </div>
 
         {rows.length === 0 ? (

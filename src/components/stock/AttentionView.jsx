@@ -205,7 +205,7 @@ export default function AttentionView({ products, onExit }) {
 
       {/* Header */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-        <button onClick={onExit} style={{ ...sg.quiet, borderRadius: R.pill, padding: "0 14px", minHeight: 44, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: FONT }}>← Back</button>
+        <button onClick={onExit} style={{ ...sg.quiet, borderRadius: R.pill, padding: "0 14px", minHeight: 44, flexShrink: 0, whiteSpace: "nowrap", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: FONT }}>← Back</button>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-.02em" }}>Attention</div>
           <div style={{ fontSize: 13, color: T.label2, marginTop: 2 }}>{activeView?.blurb}</div>

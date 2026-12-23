@@ -187,7 +187,7 @@ export default function MarketingView({ products, onExit }) {
               onClick={() => { setOpenListId(l.id); setSelected(new Set()); }}
               aria-pressed={on}
               style={{
-                ...sg.card, borderRadius: R.md, fontFamily: FONT, cursor: "pointer", textAlign: "left", padding: "12px 16px", minWidth: 148, color: T.label,
+                ...sg.card, borderRadius: R.md, fontFamily: FONT, cursor: "pointer", textAlign: "left", padding: "12px 16px", flex: "1 1 0", minWidth: 0, maxWidth: 240, color: T.label,
                 border: `1px solid ${on ? T.accentLine : T.cardRim}`,
                 background: on ? T.accentSoft : T.card,
               }}
