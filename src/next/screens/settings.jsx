@@ -9,8 +9,9 @@ import { notificationSetting } from "../../push/NotificationSettingsRow.jsx";
 import { useRoot, useShop } from "../engine";
 import { Group, NavRow, Page, Row, SkeletonRows, SwitchRow, Warn } from "../kit";
 import { useNav } from "../nav";
-import { openOldApp } from "../registry";
+import { OldAppRow, PrintersGroup, maySetChecks } from "./lead-settings";
 import { initials, personName } from "./shared";
+import { isWide } from "./shop-wide";
 
 /** New Order Alerts: the same switch, words and taps as the row at the bottom of today's home. */
 export function AlertsGroup() {
@@ -46,9 +47,10 @@ export function ShopSettings() {
       <Group header="Shop" footer="Orders placed on this device are for this shop, and ship to it.">
         {S.singleShop ? <Row icon="shop" title="Shop on This Device" value={labelFor(S.effectiveShop, S.shopRegistry)} /> : <NavRow to="shop.pick" icon="shop" title="Shop on This Device" value={labelFor(S.effectiveShop, S.shopRegistry)} />}
       </Group>
+      {S.isDesktop && !isWide(S) && <Group header="This Computer" footer="Until then a computer shows the same screen as a phone."><Row icon="screen" title="Wide Screen" value="Not tested yet" /></Group>}
       <AlertsGroup />
       <OfflineGroup />
-      {app?.access.canOpen("shop.checks") && <Group header="Display Checks"><NavRow to="shop.checks" icon="check" title="Display Checks" />{app.access.canOpen("shop.checks.settings") && <NavRow to="shop.checks.settings" icon="gear" title="Display Check Settings" />}</Group>}
+      {app?.access.canOpen("shop.checks") && <Group header="Display Checks" inset={58}><NavRow to="shop.checks" icon="check" title="Display Checks" />{maySetChecks(app) && <NavRow to="shop.checks.settings" icon="gear" title="Display Check Settings" />}</Group>}
     </Page>
   );
 }
@@ -65,7 +67,7 @@ export function ShopPick() {
 }
 
 export function YouDevice() {
-  return <Page title="This Device"><AlertsGroup /><OfflineGroup /><Group header="Current App" footer="The app staff use today. Same sign-in, same data."><Row icon="open" title="Open the Current App" chevron onClick={() => openOldApp("")} /></Group></Page>;
+  return <Page title="This Device"><AlertsGroup /><PrintersGroup /><OfflineGroup /><Group header="Current App" footer="The app staff use today. Same sign-in, same data."><OldAppRow icon="open" title="Open the Current App" /></Group></Page>;
 }
 export function YouAccount() {
   const app = useRoot(); if (!app) return null; const p = app.permRecord || {};

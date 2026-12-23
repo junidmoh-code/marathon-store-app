@@ -4,9 +4,9 @@
 import React, { useState } from "react";
 import { typeOf } from "../../utils/missingPrices";
 import { ActionSheet, Button, Group, IconButton, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Warn } from "../kit";
-import { CheckRow, Field } from "../parts";
+import { CheckRow, CurrentAppRow, Field } from "../parts";
 import { useBulkPricing } from "../hosts/P21-pricing.jsx";
-import { Note, Pager, Picked, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, fmt, plural } from "./P21-pricing-shared.jsx";
+import { Note, Pager, Picked, PreviewSheet, PriceFlagLine, ProductRow, Tick, WriteButton, fmt, mayWrite, plural } from "./P21-pricing-shared.jsx";
 
 // The names today's history list gives each kind of batch.
 const KIND = { single_edit: "Single Edit", bulk_fill: "Bulk Fill", bulk_change: "Bulk Change", special_start: "Special Started", special_end: "Special Ended", restore: "Restore" };
@@ -48,6 +48,7 @@ export function BulkPricing() {
 
   return (
     <Page title="Bulk Pricing" under={search} stick={64} footer={foot}>
+      <CurrentAppRow screen="products.pricing" may={["pricing.apply", "pricing.restore"].map(mayWrite)} />
       {B.guardDown && <Note tone="warn" action={{ text: "Try Again", act: "retry-guard", onClick: B.reloadSpecials }}>The on-special guard cannot read the specials list. Products on special are not marked and writes are not checked against them.</Note>}
       {B.notice && <Note tone={B.notice.kind === "ok" ? "ok" : "bad"} onClose={() => B.setNotice(null)} testid="notice">{B.notice.text}</Note>}
 

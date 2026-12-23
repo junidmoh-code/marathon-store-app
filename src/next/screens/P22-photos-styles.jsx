@@ -8,7 +8,7 @@ import { PLATE_UPLOAD, PLATE_COST, zar, useConcretePlatesEngine } from "../../co
 import { PLATE_LABEL } from "../../utils/genLook";
 import { useRoot } from "../engine";
 import { useNav } from "../nav";
-import { CheckRow, TextArea } from "../parts";
+import { CheckRow, CurrentAppRow, TextArea } from "../parts";
 import { Alert, Button, Cover, Group, IconButton, Page, Row, Segmented, SkeletonRows, State, Warn } from "../kit";
 import { useStyles } from "../hosts/P22-photos.jsx";
 import { useHouseStyle, savePrompt, addRefs, deleteRef, queueGeneration, approveImage, rejectImage } from "../../components/concrete/houseStyleStore";
@@ -35,6 +35,7 @@ export function HouseStyles({ house: asked }) {
   return (
     <Page title="House Styles" under={under}>
       {off && <div style={{ padding: "0 var(--m-side) 10px" }}><Warn text={`${NOT_TESTED}. Uploads, notes and plates stay off here until this screen's same-writes test passes.`} /></div>}
+      <CurrentAppRow screen="products.settings.styles" may={[!off]} />
       <Group footer={E.house === "marathon"
         ? "Marathon's house style is exactly as it is now. The photos here are kept for reference and do not change how Marathon photos are made."
         : "Concrete never generates a background: every Concrete photo is a fixed plate made once from your photo, and only the product changes. Clothing: tap \"Single piece (pink pants on the post)\" and \"Two-piece set (black tracksuit on the T-bar)\". Bags: tap \"Bag on the plinth\". Caps, beanies and other accessories stand on that plinth too until they have their own. Each upload makes the plate and one test photo straight away; approve the plate when it looks right."}>
