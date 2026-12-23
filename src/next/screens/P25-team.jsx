@@ -64,7 +64,7 @@ export function Team({ hash }) {
         </Group>
       )}
       {!T || T.loading ? <SkeletonRows n={8} photo={36} />
-        : !users.length ? <State icon="people" title="No Staff Yet" text="Tap + to create the first account." />
+        : !users.length ? <State icon="people" title="No Staff Accounts Shown" text="If you expected some, check the connection. Tap + to create an account." />
         : (
           <Group header={plural(users.length, "Member")} inset={64}>
             {users.slice(0, n).map((u) => <Person key={u.uid} u={u} onOpen={() => nav.push("you.team.person", { uid: u.uid })} />)}
@@ -216,7 +216,7 @@ function NameField({ value, onSave, disabled }) {
   const [draft, setDraft] = useState(value), el = useRef(null), undo = useRef(false);
   useEffect(() => { setDraft(value); }, [value]);
   return (
-    <Field label="Name" value={draft} onChange={setDraft} clean={NAME} placeholder="Display name" inputRef={el} data-testid="staff-name" disabled={disabled}
+    <Field label="Name" value={draft} onChange={setDraft} clean={NAME} placeholder="Display name" inputRef={el} data-testid="staff-name" disabled={disabled} clear={false}
       onEnter={() => el.current?.blur()}
       onKeyDown={(e) => { if (e.key === "Escape") { undo.current = true; setDraft(value); e.currentTarget.blur(); } }}
       onBlur={() => { if (undo.current) { undo.current = false; return; } onSave(draft); }} />

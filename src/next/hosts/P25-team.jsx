@@ -9,13 +9,11 @@ import { usePushAssignmentsEngine } from "../../push/PushAssignmentsCard.engine.
 import { createHost } from "../engine";
 
 // ── BUTTONS THAT WRITE (owner's rule, 23 Dec 22:55): switched off, with "Not tested yet" beside them, until that
-// part's same-writes test AND its review have passed. Then its line here becomes true. The made-up test builds turn
-// them on with the device value qa.p25.writes = "1" (writes/P25-team.mjs), so the same-writes test can press them.
+// part's same-writes test AND its review have passed. Then its line here becomes true. Only the made-up database
+// (window.__qa, the test builds' fake) turns them on, read once when this file loads; never a device setting.
 const TESTED = { team: false, person: false, devices: false, alerts: false };
-export function writesOn(part) {
-  if (TESTED[part]) return true;
-  try { return localStorage.getItem("qa.p25.writes") === "1"; } catch { return false; }
-}
+const FAKE_DB = typeof window !== "undefined" && typeof window.__qa?.set === "function";
+export const writesOn = (part) => TESTED[part] || FAKE_DB;
 export const NOT_TESTED = "Not tested yet";
 export const NotTested = () => <span className="nx-t-fn nx-l2" data-testid="not-tested">{NOT_TESTED}</span>;
 

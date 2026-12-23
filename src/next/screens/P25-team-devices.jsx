@@ -55,7 +55,7 @@ export function DeviceCodes() {
               <Row key={d.deviceId} data-device-row={d.deviceId}
                 title={`${d.personName || "—"}${d.kind === "shared" ? " (shop device)" : ""}`}
                 sub={<>{d.deviceType || "Unknown device"} · {C.sectionLabel(d.section)}<br />Enrolled {when(d.enrolledAtMs, now)} · Last seen {when(d.lastSeenAtMs, now)} · {s(d.rejectCount, "reject")}</>}
-                right={<button type="button" className="nx-cap nx-cap--grey nx-red" data-act="revoke-device" aria-label={`Revoke ${d.personName || "this"} device${on ? "" : `. ${NOT_TESTED}`}`} title={on ? undefined : NOT_TESTED} disabled={busy || !on} onClick={() => C.revoke("device", d.deviceId)}>Revoke</button>} />
+                right={<button type="button" className="nx-cap nx-cap--grey nx-red" data-act="revoke-device" aria-label={`Revoke ${d.personName || "this"} device${on ? "" : `. ${NOT_TESTED}`}`} title={on ? undefined : NOT_TESTED} disabled={busy || !on} aria-busy={C.busy === `device:${d.deviceId}` || undefined} style={{ position: "relative" }} onClick={() => C.revoke("device", d.deviceId)}><RevokeText busy={C.busy === `device:${d.deviceId}`} /></button>} />
             ))}
           </Group>
           <Group header="People and Shop Devices" footer={on ? undefined : `Revoke: ${NOT_TESTED}.`}>
@@ -66,7 +66,7 @@ export function DeviceCodes() {
                 sub={p.status === "active"
                   ? `Code on ${p.devices} of ${s(p.maxDevices, "device")} · made ${when(p.createdAtMs, now)}${p.createdBy ? ` by ${p.createdBy}` : ""}`
                   : `Revoked ${when(p.revokedAtMs, now)}`}
-                right={p.status === "active" ? <button type="button" className="nx-cap nx-cap--grey nx-red" data-act="revoke-person" aria-label={`Revoke ${p.name}${on ? "" : `. ${NOT_TESTED}`}`} title={on ? undefined : NOT_TESTED} disabled={busy || !on} onClick={() => C.revoke("person", p.personId)}>Revoke</button> : null} />
+                right={p.status === "active" ? <button type="button" className="nx-cap nx-cap--grey nx-red" data-act="revoke-person" aria-label={`Revoke ${p.name}${on ? "" : `. ${NOT_TESTED}`}`} title={on ? undefined : NOT_TESTED} disabled={busy || !on} aria-busy={C.busy === `person:${p.personId}` || undefined} style={{ position: "relative" }} onClick={() => C.revoke("person", p.personId)}><RevokeText busy={C.busy === `person:${p.personId}`} /></button> : null} />
             ))}
           </Group>
           <Group header={`Revoked Devices (${C.oldDevices.length})`}>
@@ -90,3 +90,8 @@ export function DeviceCodes() {
     </Page>
   );
 }
+
+/** "Revoke", or while that one is being revoked a spinner over the same word kept invisible, so the capsule keeps its width. */
+const RevokeText = ({ busy }) => (busy
+  ? <><span aria-hidden="true" style={{ visibility: "hidden" }}>Revoke</span><span className="nx-spin" role="status" aria-label="Revoking" style={{ position: "absolute", inset: 0, margin: "auto" }} /></>
+  : "Revoke");
