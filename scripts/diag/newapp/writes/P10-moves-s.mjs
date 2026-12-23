@@ -9,8 +9,8 @@ const landed = async (p, short = 0) => { await p.evaluate((short) => { const at 
 const hubNeed = async (p, need = 40) => { const ok = await p.evaluate((need) => {
   const st = window.__qa.get("stock/marathon-pe") || {}, hub = window.__qa.get("stock/hub2") || {}, prods = window.__qa.get("products") || {};
   for (const pid of Object.keys(st).sort()) { if (prods[pid]?.productType !== "clothing") continue;
-    for (const k of Object.keys(st[pid]).sort()) if ((st[pid][k]?.qty || 0) >= 4) { window.__qa.set(`stock_targets/marathon-pe/${pid}/${k}`, { target: 1 }); window.__qa.set(`stock_targets/hub2/${pid}/${k}`, { target: Math.max(hub[pid]?.[k]?.qty || 0, 0) + need }); return true; } }
-  return false; }, need); if (!ok) throw new Error("no clothing size with 4 units at Marathon PE"); await p.wait(700); };
+    for (const k of Object.keys(st[pid]).sort()) if ((st[pid][k]?.qty || 0) >= 3) { window.__qa.set(`stock_targets/marathon-pe/${pid}/${k}`, { target: 1 }); window.__qa.set(`stock_targets/hub2/${pid}/${k}`, { target: Math.max(hub[pid]?.[k]?.qty || 0, 0) + need }); return true; } }
+  return false; }, need); if (!ok) throw new Error("no clothing size with 3 units at Marathon PE"); await p.wait(700); };
 
 // Central's website orders ("qa.more": "web-shelf", three rows, the longest waiting first; the third is one to put back). The new
 // screen shows them and hands the answer over to Source in today's app, so that is where both sides answer.

@@ -191,6 +191,8 @@ export const ANSWERS = {
   // New Arrivals (P22): every item with a photo has two made ones (functions/newArrivals/studio/record.mjs generationEntry, as
   // core.cardItem lets it through). The newer is the item's own; of the first item the earlier one is already loved.
   "arrivals-photos": { newArrivalsList: (x, d) => { const a = d.usual(x); return { ...a, items: a.items.map((it, i) => (it.status === "new" ? it : withPhotos(it, i, d))) }; }, newArrivalsHow: (x) => ({ code: x?.genId ? `G-${String(x.genId).slice(-4)}` : null, none: true }) },
+  // Card Slip (P03): the server says ok but gives no receipt; the slip is then not "Sent" in either app.
+  "slip-not-kept": { cardBatchCapture: (x) => (x?.action === "slip" ? { ok: true } : undefined) },
   // Card Machines (P29): today's batch is already in, by photo and by hand; a replacement is taken. functions/cardBatchCapture.
   "card-again": {
     cardBatchCapture: (x) => {
