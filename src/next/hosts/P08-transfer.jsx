@@ -12,27 +12,33 @@ import { useSetQuantityEngine } from "../../components/stock/SetQuantity.engine.
 import { useAdjustEngine } from "../../components/stock/Adjust.engine.jsx";
 import { stockWho } from "../packages/P08-transfer.js";
 
-// Which segment is open: "setqty" or "adjust". Today's Stock screen keeps its tab in localStorage "tabState:stock"
-// (components/stock/hooks.js usePersistedTab): read each time the screen mounts, written on every tab tap. The new
-// frame saves that key when any other Stock screen opens and leaves Set Quantity to this package, so here:
-//   - each time Set Quantity opens, the key is read again (the frame may have changed it since) and the tool that
-//     opens is saved at once, so a device that went Transfer, then Set Quantity, comes back to Set Quantity;
-//   - "adjust" only for an admin (Adjust is an admin-only tab today); anyone else opens on, and saves, "setqty";
-//   - every tap on the other tool is saved, as today's tab tap is.
+// Which half is open: "setqty" or "adjust". The rule (a finding of S145M's review, 24 Dec): a way in called Set
+// Quantity always opens the Set Qty half; the Adjust half opens only when the Adjust row asks for it just before
+// opening, with setStockMode("adjust") while the screen is closed (lead-frame-stock.jsx openAdjust). Nothing here
+// reads the device on opening, so every other way in (the Set Quantity row, a search result, an address link, and a
+// restart, even of a device left on Adjust: a deliberate difference from today, S145-REDESIGN 24 Dec) opens Set Qty,
+// the safe side: a count typed into Adjust would be taken as a difference. Adjust is for an admin only; anyone else opens on, and saves, "setqty".
+// The half that opens is saved in "tabState:stock" at once, and every tap on the other half is saved, as today's
+// tab tap is (components/stock/hooks.js usePersistedTab), since the frame saves that key for every other Stock screen.
 const TAB_KEY = "tabState:stock";
 const save = (m) => { try { localStorage.setItem(TAB_KEY, m); } catch { /* ignored, as today */ } };
-let mode = "setqty"; const subs = new Set();
+let mode = "setqty", asked = null, isOpen = false; const subs = new Set();
 const tell = () => subs.forEach((f) => f());
-/** Set Quantity opens: read the device, choose the tool, save it. Returns the tool. */
+/** Set Quantity opens: the half asked for just before, else Set Qty; saved. Returns the half. */
 export function openStockMode(isAdmin) {
-  let was = null; try { was = localStorage.getItem(TAB_KEY); } catch { was = null; }
-  mode = isAdmin && was === "adjust" ? "adjust" : "setqty";
+  if (isOpen) return mode;   // already open (React may ask twice for one opening)
+  const want = asked ?? "setqty";
+  asked = null; isOpen = true;
+  mode = isAdmin && want === "adjust" ? "adjust" : "setqty";
   save(mode);
   return mode;
 }
-// Saved first, always: the frame may have saved another Stock screen since this module last chose (Adjust > Back >
-// Transfer > Back > Adjust), so "already adjust here" does not mean "adjust on the device".
-export function setStockMode(m) { save(m); if (m === mode) return; mode = m; tell(); }
+/** Set Quantity closes (its host unmounts). */
+export function closeStockMode() { isOpen = false; }
+// Saved first, always. While the screen is closed, a call is a way in asking for that half: kept for the next opening.
+export function setStockMode(m) { save(m); if (!isOpen) asked = m; if (m === mode) return; mode = m; tell(); }
+/** For tests: as after a page load. */
+export function pageLoadForTests() { mode = "setqty"; asked = null; isOpen = false; }
 export const useStockMode = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => mode);
 
 
@@ -54,7 +60,8 @@ export function SetQtyHost({ app, onHeld }) {
   const registry = useLocations();
   const who = stockWho(app);
   useState(() => openStockMode(who.isAdmin));   // once per opening, before the first draw (today: usePersistedTab's initial read)
-  useEffect(() => { tell(); }, []);             // the screen may have drawn before this host: let it see the tool chosen
+  // Open while mounted; the screen may have drawn before this host, so let it see the half chosen.
+  useEffect(() => { isOpen = true; tell(); return closeStockMode; }, []);
   const raw = useStockMode(), m = who.isAdmin ? raw : "setqty";
   // StockView draws Set Qty only for canStock, and Adjust is in the tab list only for an admin.
   return (
