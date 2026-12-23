@@ -203,9 +203,9 @@ function Frame({ children }) {
     const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|file|button)$/.test(a.type); };
     const n = el.current; if (!n) return;
     const up = !!vv && window.innerHeight - vv.height > 120 && typing(), seen = up ? vv.offsetTop : 0;
-    const over = measureOver(seen), top = Math.max(seen, over);   // below what lies above the app (lead-frame-over.js)
+    const over = measureOver(seen, up), top = Math.max(seen, over);   // below what lies above the app (lead-frame-over.js)
     // Everything has just moved: a tap already on its way was meant for what stood there before.
-    if (!up) { if (was.current !== null && was.current !== over) { n.style.pointerEvents = "none"; clearTimeout(rest.current); rest.current = setTimeout(() => { n.style.pointerEvents = ""; }, 400); } was.current = over; }
+    if (!up) { if (was.current !== null && was.current !== over) { n.toggleAttribute("data-moving", true); clearTimeout(rest.current); rest.current = setTimeout(() => n.toggleAttribute("data-moving", false), 400); } was.current = over; }
     n.toggleAttribute("data-kb", up); n.toggleAttribute("data-over", over > 0);
     n.style.top = up || over ? `${top}px` : ""; n.style.bottom = up ? "auto" : ""; n.style.height = up ? `${seen + vv.height - top}px` : "";
     n.style.setProperty("--m-bot", up ? "0px" : "");
