@@ -9,8 +9,7 @@ import { notificationSetting } from "../../push/NotificationSettingsRow.jsx";
 import { useRoot, useShop } from "../engine";
 import { Group, NavRow, Page, Row, SkeletonRows, SwitchRow, Warn } from "../kit";
 import { useNav } from "../nav";
-import { openOldApp } from "../registry";
-import { PrintersGroup, maySetChecks } from "./lead-settings";
+import { OldAppRow, PrintersGroup, maySetChecks } from "./lead-settings";
 import { initials, personName } from "./shared";
 
 /** New Order Alerts: the same switch, words and taps as the row at the bottom of today's home. */
@@ -66,7 +65,7 @@ export function ShopPick() {
 }
 
 export function YouDevice() {
-  return <Page title="This Device"><AlertsGroup /><PrintersGroup /><OfflineGroup /><Group header="Current App" footer="The app staff use today. Same sign-in, same data."><Row icon="open" title="Open the Current App" chevron onClick={() => openOldApp("")} /></Group></Page>;
+  return <Page title="This Device"><AlertsGroup /><PrintersGroup /><OfflineGroup /><Group header="Current App" footer="The app staff use today. Same sign-in, same data."><OldAppRow icon="open" title="Open the Current App" /></Group></Page>;
 }
 export function YouAccount() {
   const app = useRoot(); if (!app) return null; const p = app.permRecord || {};
