@@ -54,9 +54,15 @@ vi.mock("../writes", async (orig) => { const real = await orig(); return { ...re
 vi.mock("../engine", () => ({ useRoot: () => APP, useCopy: () => null, createHost: () => ({ Host: () => null, use: () => null }) }));
 vi.mock("../nav", async (orig) => ({ ...(await orig()), useNav: () => NAV, useScreen: () => ({ id: 1, top: true, active: true, canBack: true }) }));
 
+// The handlers the screen gives today's engines, caught on their way in (the engines themselves run as they are).
+const GIVEN = { gate: null, dup: null };
+vi.mock("../../components/admin/StyleCodeGate.engine.jsx", async (orig) => { const real = await orig(); return { ...real, useStyleCodeGateEngine: (a) => { GIVEN.gate = a; return real.useStyleCodeGateEngine(a); } }; });
+vi.mock("../../components/admin/DuplicateSuggestPanel.engine.jsx", async (orig) => { const real = await orig(); return { ...real, useDuplicateSuggestEngine: (a) => { GIVEN.dup = a; return real.useDuplicateSuggestEngine(a); } }; });
+
 const { TAXONOMY_SEED } = await import("../../utils/productTaxonomy.js");
 const { AddProduct } = await import("./P20-add.jsx");
 const pkg = (await import("../packages/P20-add.js")).default;
+await import("../packages");   // the packages add their own screens (P19's products.detail) to the registry, as in the app
 const { SCREENS } = await import("../registry");
 
 const form = (over) => ({ name: "", categoryKey: null, hubs: ["hub1"], photoUrl: null, stockPrice: "", retailPrice: "", hasShoeBoxOption: false, sizeRun: [], printedBarcode: null, printedBarcodeAuto: false, ...over });
@@ -262,5 +268,42 @@ describe("writing buttons, through src/next/writes.js", () => {
     ON = true; await draw(<PrintStep H={H} app={APP} />);
     await press("Print Labels"); expect(H.setPrintOpen).toHaveBeenCalledWith(false);
     expect(NAV.push).toHaveBeenCalledWith("stock.barcodes", { productId: "p1", items: H.lastReceived.items });
+  });
+});
+
+describe("Add Product · going to a product we already have", () => {
+  const between = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`no ${a}…${b}`); return src.slice(i + a.length, j); };
+  const lines = (s) => s.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("//"));
+  it("onPick is today's whole handler (makePickExisting) word for word, but for its window.location.hash line", async () => {
+    const fs = await vi.importActual("node:fs");
+    const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+    const today = lines(between(read("../../engine/adminPickExisting.jsx"), "/*@lift makePickExisting*/", "/*@end makePickExisting*/"));
+    const ours = lines(between(read("./P20-add.jsx"), "/*@copy makePickExisting*/", "/*@end makePickExisting*/").replace(/\bH\./g, ""));
+    expect(today.some((l) => l.includes("setReceivePrefill({ productId: p.id, loc: recvLoc, qtys: recvQtys, at: serverNowMs() });"))).toBe(true);
+    expect(today.filter((l) => !l.includes("window.location.hash"))).toEqual(ours.filter((l) => l !== "open(app, p.id);"));
+    expect(today.filter((l) => l.includes("window.location.hash"))).toHaveLength(1);
+    expect(ours.filter((l) => l === "open(app, p.id);")).toHaveLength(1);
+  });
+  it("picking a product carries what was typed (receivePrefill) and opens its page through nav, never by the address", async () => {
+    H = makeH({ categoryChosen: true, intake: { styleCode: "" }, selectedCat: TAXONOMY_SEED.cats.perfumes, formSizes: ["_"], formOneSize: true, formIsPerfume: true,
+      form: form({ name: "Made Up Scent", categoryKey: "perfumes" }), recvQtys: { _: "2" }, recvLoc: "central" });
+    await draw(<AddProduct />);
+    const hash = window.location.hash;
+    await act(async () => { GIVEN.dup.onPick({}); });
+    expect(H.setReceivePrefill).not.toHaveBeenCalled();
+    await act(async () => { GIVEN.dup.onPick({ id: "p-made-up-8" }); });
+    expect(H.setReceivePrefill).toHaveBeenCalledWith({ productId: "p-made-up-8", loc: "central", qtys: { _: "2" }, at: expect.any(Number) });
+    expect(H.setShowAdd).toHaveBeenCalledWith(false); expect(H.setIntake).toHaveBeenCalledWith(null); expect(H.setCategoryChosen).toHaveBeenCalledWith(false);
+    expect(NAV.replace).toHaveBeenCalledWith("products.detail", { productId: "p-made-up-8", prefill: null });
+    expect(window.location.hash).toBe(hash);
+  });
+  it("the gate's Add Stock: AdminView's lifted handler closes the form, and the product's page opens through nav", async () => {
+    expect(SCREENS["products.detail"]).toBeTruthy();   // P19's package is registered
+    H = makeH({ form: form({ categoryKey: "sneakers" }), categoryChosen: true }); await draw(<AddProduct />);
+    const hash = window.location.hash;
+    await act(async () => { GIVEN.gate.onAddStock("p-made-up-9"); });
+    expect(H.setShowAdd).toHaveBeenCalledWith(false); expect(H.setIntake).toHaveBeenCalledWith(null); expect(H.setCategoryChosen).toHaveBeenCalledWith(false);
+    expect(NAV.replace).toHaveBeenCalledWith("products.detail", { productId: "p-made-up-9", prefill: null });
+    expect(window.location.hash).toBe(hash);
   });
 });

@@ -81,13 +81,15 @@ export function AddProduct() {
   });
   if (!H.categoryChosen) return <CategoryStep H={H} onCancel={cancel} />;
   if (!H.intake) return <GateStep H={H} products={app?.products || []} onCancel={cancel} onAddStock={onAddStock} />;
-  return <FormStep H={H} app={app} onPicked={leave((p) => {
-    // as AdminView (makePickExisting, by hand): everything already typed travels with them (receivePrefill). The
-    // lifted makePickExisting is not called: it always sets "#product/<id>", which the new app's nav takes as Back.
-    const prefill = { productId: p.id, loc: H.recvLoc, qtys: H.recvQtys, at: serverNowMs() };
-    H.setReceivePrefill(prefill); H.setShowAdd(false); H.setIntake(null); H.setCategoryChosen(false);
-    open(app, p.id, prefill);
-  })} />;
+  // as AdminView: today's onPick (makePickExisting) word for word but for its last line, window.location.hash =
+  // "product/" + p.id, which the new app's nav would take as Back; the product's page is opened by nav instead.
+  // The detail engine takes the prefill from AdminView's receivePrefill, as today. Checked by P20-add.test.jsx.
+  return <FormStep H={H} app={app} onPicked={leave(/*@copy makePickExisting*/(p) => {
+                if (!p?.id) return;
+                H.setReceivePrefill({ productId: p.id, loc: H.recvLoc, qtys: H.recvQtys, at: serverNowMs() });
+                H.setShowAdd(false); H.setIntake(null); H.setCategoryChosen(false);
+                open(app, p.id);
+              }/*@end makePickExisting*/)} />;
 }
 
 /** Saved: the product is on its way (the outbox). Today's list under the form is Still Saving. */
