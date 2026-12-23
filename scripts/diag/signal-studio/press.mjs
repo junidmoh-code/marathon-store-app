@@ -85,6 +85,7 @@ const normStr = (s) => String(s)
   .replace(/(?<!\d)\d{13}(?!\d)/g, (m) => (+m >= T0 && +m < T0 + 36e5 ? "<now>" : m))
   .replace(/2026-12-23T(\d\d):(\d\d):\d\d(\.\d+)?Z/g, (m) => (Date.parse(m) >= T0 ? "<now>" : m))
   .replace(new RegExp(`\\b${P36}[0-9a-z]{4}(?![0-9])`, "g"), "<t36>")
+  .replace(/(\d{4}-\d\d-\d\dT\d\d:\d\d):\d\d\.\d{3}Z/g, "$1Z") // "seven days ago" carries the page's own milliseconds
   .replace(/-P[\w-]{4,8}qa(?=\d{6,})/g, "-P<t>qa") // made-up push ids start with the time
   .replace(/\b\d{1,2}(s| sec)( ago)?\b/g, "<sec>")
   .replace(/blob:[^\s"')]+/g, "blob:<x>")
