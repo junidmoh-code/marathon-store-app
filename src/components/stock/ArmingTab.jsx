@@ -49,6 +49,7 @@ import { SeatRow } from "./SeatingTab";
 import { PhotoThumb, PhotoLightbox, Badge } from "./healthWidgets";
 import { GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, bGhost, input, tabOn, tabOff } from "./ui";
 import { sectionName } from "../../utils/networkRegistry";
+import { T, R, sg } from "../../theme/tokens";
 
 // Hub 2 alone holds over three thousand armed products. Rendering them is ~30
 // DOM nodes each and a locked phone.
@@ -270,7 +271,7 @@ export default function ArmingTab({ products, viewer, flash }) {
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: ".6rem" }}>
           {pairSections.map((s) => (
             <button key={s} onClick={() => { setSectionPick(s); setCtx(null); setOpenPid(""); }} aria-pressed={section === s}
-                    style={section === s ? tabOn : tabOff}>
+                    style={{ ...(section === s ? tabOn : tabOff), minHeight: 44 }}>
               {sectionName(network, s)}
             </button>
           ))}
@@ -283,7 +284,7 @@ export default function ArmingTab({ products, viewer, flash }) {
             key={b}
             onClick={() => setTab(b)}
             aria-pressed={tab === b}
-            style={{ ...(tab === b ? tabOn : tabOff),
+            style={{ ...(tab === b ? tabOn : tabOff), minHeight: 44, fontVariantNumeric: "tabular-nums",
               ...(b === BUCKET.BOTH_HUBS && index?.counts[b] ? { borderColor: "rgba(248,113,113,.55)" } : null) }}
           >
             {`${titles[b] || BUCKET_TITLE[b]} ${index ? index.counts[b] : "…"}`}
@@ -305,7 +306,7 @@ export default function ArmingTab({ products, viewer, flash }) {
       </div>
 
       {error && (
-        <div style={{ ...GLASS, padding: ".7rem .9rem", marginBottom: ".8rem",
+        <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: ".7rem .9rem", marginBottom: ".8rem",
           border: "1px solid rgba(248,113,113,.45)", color: RED, fontSize: ".85rem" }}>{error}</div>
       )}
 
@@ -320,7 +321,7 @@ export default function ArmingTab({ products, viewer, flash }) {
       {/* An unreadable policy node is not a quiet one — every target here
           resolves from it, so saying so is the only honest answer. */}
       {configError && (
-        <div style={{ ...GLASS, padding: ".7rem .9rem", marginBottom: ".8rem",
+        <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: ".7rem .9rem", marginBottom: ".8rem",
           border: "1px solid rgba(251,191,36,.35)", color: AMBER, fontSize: ".85rem" }}>
           The engine policy could not be read — every count above is against an empty policy.
         </div>
@@ -328,7 +329,7 @@ export default function ArmingTab({ products, viewer, flash }) {
 
       {index && (
         <>
-          <div style={{ fontSize: 11, color: GRAY, marginBottom: ".8rem" }}>
+          <div style={{ fontSize: 11, color: T.label2, marginBottom: ".8rem", fontVariantNumeric: "tabular-nums" }}>
             {`${rows.length} shown · ${ctx.readCount} scoped reads · ≈${mb(ctx.bytes)}`
               + (settling ? ` · checking ${settling.done}/${settling.total}` : "")
               + (index.deactivatedSkipped > 0 ? ` · ${index.deactivatedSkipped} deactivated` : "")}
@@ -360,7 +361,7 @@ export default function ArmingTab({ products, viewer, flash }) {
           ))}
 
           {rows.length > page.length && (
-            <button onClick={() => setShown((n) => n + PAGE)} style={{ ...bGhost, width: "100%", marginTop: 6 }}>
+            <button onClick={() => setShown((n) => n + PAGE)} style={{ ...bGhost, width: "100%", marginTop: 6, minHeight: 44, fontVariantNumeric: "tabular-nums" }}>
               {`${rows.length - page.length} more`}
             </button>
           )}
@@ -376,7 +377,7 @@ export default function ArmingTab({ products, viewer, flash }) {
 // `hubNames` are the names of the pair's first and second hub, for the badges.
 export function ArmRow({ row, product, registry, locations, destinations, config, viewer, open, onToggle, onPhoto, onChanged, flash, hubNames = ["Hub 1", "Hub 2"] }) {
   return (
-    <div style={{ ...GLASS, padding: "10px 12px", marginBottom: 8 }}>
+    <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: "10px 12px", marginBottom: 8, borderRadius: R.md }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         {/* Looking is not choosing — the thumb opens full screen without
             expanding the row, exactly as the Seating tab's list does. */}
@@ -385,7 +386,7 @@ export function ArmRow({ row, product, registry, locations, destinations, config
           onClick={onToggle}
           aria-expanded={open}
           style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", color: "inherit",
-            font: "inherit", padding: 0, cursor: "pointer", textAlign: "left" }}
+            font: "inherit", padding: 0, minHeight: 44, cursor: "pointer", textAlign: "left" }}
         >
           <div style={{ fontWeight: 700, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {row.name}
@@ -394,13 +395,13 @@ export function ArmRow({ row, product, registry, locations, destinations, config
             {`${row.category || "No category"}${row.categoryKey ? ` · ${row.categoryKey}` : ""}`}
           </div>
         </button>
-        <div style={{ display: "flex", gap: 5, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: 5, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", maxWidth: "46%", fontVariantNumeric: "tabular-nums" }}>
           {/* WHERE, in two words. The tab already says which list this is, so
               the badge earns its place only by naming the units behind it. */}
           {row.hub1.armed && <Badge tone={GREEN}>{`${hubNames[0]} · ${row.hub1.units}`}</Badge>}
           {row.hub2.armed && <Badge tone={GREEN}>{`${hubNames[1]} · ${row.hub2.units}`}</Badge>}
           {row.flags.map((f) => <Badge key={f} tone={FLAG_TONE[f] || GRAY}>{FLAG_LABEL[f]}</Badge>)}
-          <span style={{ color: GRAY, fontSize: 12 }}>{open ? "Close" : "Open"}</span>
+          <span style={{ color: GRAY, fontSize: 12, fontWeight: 600, minWidth: 34, textAlign: "right" }}>{open ? "Close" : "Open"}</span>
         </div>
       </div>
 
@@ -480,7 +481,7 @@ export function ProductSeating({ product, registry, locations, destinations, con
   if (!product) return null;
 
   return (
-    <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid rgba(255,255,255,.07)" }}>
+    <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${T.separator}` }}>
       {loading && !ctx && <div style={{ color: GRAY, fontSize: ".82rem", padding: ".4rem 0" }}>Reading every location…</div>}
       {error && (
         <div style={{ color: RED, fontSize: ".82rem", padding: ".4rem 0" }}>{error}</div>

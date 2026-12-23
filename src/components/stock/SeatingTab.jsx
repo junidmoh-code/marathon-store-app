@@ -42,6 +42,7 @@ import CameraScanner from "./CameraScanner";
 import { FONT, GLASS, GRAY, GREEN, RED, AMBER, BLUE_L, bGhost, bGray, input } from "./ui";
 import SeatingActions from "./SeatingActions";
 import { readSeatingContext } from "./seatingStore";
+import { T, R, sg } from "../../theme/tokens";
 
 // RTDB keys can't contain . # $ [ ] / — guard so a junk code is "not found",
 // not a mis-pathed read. (Mirrors Transfer.jsx's lookupBarcode.)
@@ -219,7 +220,7 @@ export default function SeatingTab({ products, viewer, flash }) {
       </div>
 
       {error && (
-        <div style={{ ...GLASS, padding: ".7rem .9rem", marginBottom: ".8rem",
+        <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: ".7rem .9rem", marginBottom: ".8rem",
           border: "1px solid rgba(248,113,113,.45)", color: RED, fontSize: ".85rem" }}>{error}</div>
       )}
 
@@ -325,12 +326,12 @@ export function SeatRow({ seat, product, label, registry, locations, destination
   const held = seat.sizes.filter((s) => s.hasCell);
 
   return (
-    <div style={{ ...GLASS, padding: "12px 13px", marginBottom: 10 }}>
+    <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: "12px 14px", marginBottom: 10, borderRadius: R.md, fontVariantNumeric: "tabular-nums" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <div style={{ fontWeight: 700, fontSize: 13.5, flex: 1, minWidth: 120 }}>{label}</div>
+        <div style={{ fontWeight: 800, fontSize: 15, letterSpacing: "-0.01em", flex: 1, minWidth: 120 }}>{label}</div>
         <Badge tone={tone}>{seat.label}</Badge>
         <Badge tone={seat.units > 0 ? BLUE_L : GRAY}>{seat.units} on hand</Badge>
-        <button onClick={onToggle} style={bGhost} aria-expanded={expanded}>
+        <button onClick={onToggle} style={{ ...bGhost, minHeight: 44, minWidth: 80 }} aria-expanded={expanded}>
           {expanded ? "Close" : "Change"}
         </button>
       </div>
@@ -340,11 +341,11 @@ export function SeatRow({ seat, product, label, registry, locations, destination
           precedence order. A location with one size overridden and the rest on
           the category policy is the normal state once this screen is used, and
           naming only the strongest source would hide the others. */}
-      <div style={{ marginTop: 6, fontSize: 11, color: GRAY }}>
+      <div style={{ marginTop: 8, fontSize: 12, color: T.label2 }}>
         {whyLine(seat)}
       </div>
 
-      <div style={{ marginTop: 2, fontSize: 11, color: GRAY }}>
+      <div style={{ marginTop: 2, fontSize: 11, color: T.label3 }}>
         {touch
           ? `${touch.sold ? "Last sold" : `Last ${String(touch.type || "moved")}`} ${fmtDay(touch.at)}`
           : "No movement recorded here"}

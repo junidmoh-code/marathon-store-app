@@ -69,6 +69,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
 import { FONT, BG, BORDER, GLASS, RADIUS, GRAY, GREEN, RED, AMBER, BLUE_L, bGreen, bGray, bGhost, bRed, input, tabOn, tabOff } from "./ui";
+import { T, TYPE, sg } from "../../theme/tokens";
 import {
   COLUMN_LABELS, FIELD_ORDER, editorRows, draftFromEntry, seedLocation,
   onTargetChanged, policyFromDraft, validateDraft, previewKey, canSave, changedFields,
@@ -165,8 +166,8 @@ const CSS = `
 .ep-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 @media (min-width:720px){ .ep-stats { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 
-.ep-box { border:1px solid rgba(255,255,255,.14); border-radius:14px; padding:10px 12px; margin-bottom:10px;
-          background:rgba(255,255,255,.02); display:flex; flex-direction:column; gap:8px; }
+.ep-box { border:1px solid rgba(255,255,255,.14); border-radius:22px; padding:12px; margin-bottom:12px;
+          background:rgba(8,10,15,.78); display:flex; flex-direction:column; gap:8px; }
 .ep-box-head { display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap; }
 .ep-loc-name { display:flex; align-items:center; gap:8px; min-width:0; flex:1 1 auto; }
 .ep-loc-name > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -178,10 +179,12 @@ const CSS = `
   .ep-cols, .ep-nums { grid-template-columns:repeat(3,96px); }
 }
 .ep-size { display:grid; grid-template-columns:minmax(0,54px) 1fr; gap:8px; align-items:center; }
-.ep-err { color:#F87171; font-size:.78rem; line-height:1.4; }
+.ep-size + .ep-size { border-top:1px solid rgba(160,175,200,.16); padding-top:8px; }
+.ep-nums, .ep-size { font-variant-numeric:tabular-nums; }
+.ep-err { color:#FF8078; font-size:.78rem; line-height:1.4; }
 
 .ep-loc { display:grid; grid-template-columns:minmax(0,1fr); gap:6px 10px; align-items:center;
-          padding:10px 0; border-bottom:1px solid rgba(255,255,255,.05); }
+          padding:12px 0; border-top:1px solid rgba(160,175,200,.16); }
 @media (min-width:560px){ .ep-loc { grid-template-columns:minmax(0,1fr) 300px; } .ep-loc .ep-nums { justify-content:end; } }
 .ep-num-head { display:none; }
 @media (min-width:560px){ .ep-num-head { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:10px; } }
@@ -210,7 +213,7 @@ export default function EnginePolicyCard({ viewer, products, onExit }) {
 function Refused({ onExit }) {
   return (
     <div style={{ minHeight: "100vh", background: "transparent", fontFamily: FONT, color: "#fff", padding: "2rem 1rem" }}>
-      <div style={{ ...GLASS, maxWidth: 420, margin: "12vh auto", padding: "1.5rem" }}>
+      <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", maxWidth: 420, margin: "12vh auto", padding: "1.5rem" }}>
         <div style={{ fontSize: "1.05rem", fontWeight: 700 }}>You don't have access to Engine Policy</div>
         {/* The same voice the rest of this folder uses for a refusal — Adjust,
             In Transit and Introduce all say "ask an admin". It names no person:
@@ -887,7 +890,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
       <div style={{ maxWidth: 900, margin: "0 auto" }}>
 
         {note && (
-          <div style={{ ...GLASS, padding: ".8rem 1rem", marginBottom: "1rem",
+          <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: ".8rem 1rem", marginBottom: "1rem",
             border: `1px solid ${note.kind === "ok" ? "rgba(74,222,128,.45)" : "rgba(248,113,113,.45)"}`,
             color: note.kind === "ok" ? GREEN : RED, fontSize: ".9rem", lineHeight: 1.5 }}>{note.text}</div>
         )}
@@ -898,13 +901,13 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
             unsaved draft with no warning. */}
         {!open && (
           <div style={{ display: "flex", gap: 8, marginBottom: "1rem" }}>
-            <button onClick={() => setTab("categories")} style={tab === "categories" ? tabOn : tabOff}>Categories</button>
-            <button onClick={() => setTab("seating")} style={tab === "seating" ? tabOn : tabOff}>Seating</button>
+            <button onClick={() => setTab("categories")} style={{ ...(tab === "categories" ? tabOn : tabOff), minHeight: 44, padding: "8px 16px" }}>Categories</button>
+            <button onClick={() => setTab("seating")} style={{ ...(tab === "seating" ? tabOn : tabOff), minHeight: 44, padding: "8px 16px" }}>Seating</button>
             {/* ARMING — the same policy question asked of the whole catalogue at
                 once: which products is each hub holding, where do the two
                 answers overlap when they must not, and what is armed nowhere.
                 It edits through the Seating tab's own rows, inline. */}
-            <button onClick={() => setTab("arming")} style={tab === "arming" ? tabOn : tabOff}>Arming</button>
+            <button onClick={() => setTab("arming")} style={{ ...(tab === "arming" ? tabOn : tabOff), minHeight: 44, padding: "8px 16px" }}>Arming</button>
           </div>
         )}
 
@@ -918,8 +921,8 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
             <>
               <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: "1rem" }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <h1 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700 }}>Seating</h1>
-                  <div style={{ marginTop: 6, color: "#6b7280", fontSize: ".8rem" }}>Where a product sits</div>
+                  <h1 style={{ margin: 0, ...TYPE.title2, fontSize: 22 }}>Seating</h1>
+                  <div style={{ marginTop: 6, color: T.label3, fontSize: ".8rem" }}>Where a product sits</div>
                 </div>
                 <button onClick={onExit} style={bGhost}>Back</button>
               </div>
@@ -936,8 +939,8 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
             <>
               <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: "1rem" }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <h1 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700 }}>Arming</h1>
-                  <div style={{ marginTop: 6, color: "#6b7280", fontSize: ".8rem" }}>What each hub is holding</div>
+                  <h1 style={{ margin: 0, ...TYPE.title2, fontSize: 22 }}>Arming</h1>
+                  <div style={{ marginTop: 6, color: T.label3, fontSize: ".8rem" }}>What each hub is holding</div>
                 </div>
                 <button onClick={onExit} style={bGhost}>Back</button>
               </div>
@@ -961,8 +964,8 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
           <>
             <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: "1rem" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <h1 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700 }}>Engine Policy</h1>
-                <div style={{ marginTop: 6, color: "#6b7280", fontSize: ".8rem" }}>
+                <h1 style={{ margin: 0, ...TYPE.title2, fontSize: 22 }}>Engine Policy</h1>
+                <div style={{ marginTop: 6, color: T.label3, fontSize: ".8rem" }}>
                   {stamp ? `Last changed ${fmtWhen(stamp.at)}` : "No changes recorded yet"}
                 </div>
               </div>
@@ -986,7 +989,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
               // A failed read must not hide the list with no way back except
               // leaving the screen — on a shop network a dropped call is the
               // common case.
-              <div style={{ ...GLASS, padding: "1rem", border: "1px solid rgba(248,113,113,.45)" }}>
+              <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: "1rem", border: "1px solid rgba(248,113,113,.45)" }}>
                 <div style={{ color: RED, fontSize: ".9rem" }}>Could not read the policy: {error}</div>
                 <button onClick={() => load(true)} style={{ ...bGray, marginTop: ".8rem" }}>Try again</button>
               </div>
@@ -1020,7 +1023,7 @@ function EnginePolicyAuthed({ viewer, products, onExit }) {
                 onOpen={() => openCategory(c, c.underGroup ? allEntries.find((e) => e.key === c.underGroup) || null : null)} />
             ))}
             {!loading && !error && find.trim() && !shownCategories.length && (
-              <div style={{ ...GLASS, padding: "1rem", color: GRAY, fontSize: ".85rem" }}>
+              <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: "1rem", color: GRAY, fontSize: ".85rem" }}>
                 No category called “{find.trim()}”. A new category is added in Admin → Categories; it then appears here as “no policy”.
               </div>
             )}
@@ -1044,9 +1047,9 @@ const rowSeed = (rows, id) => {
 // A stat card: label and number. Nothing under it.
 function Tile({ label, value }) {
   return (
-    <div style={{ ...GLASS, padding: ".85rem .9rem", minWidth: 0 }}>
-      <div style={{ color: GRAY, fontSize: ".7rem", textTransform: "uppercase", letterSpacing: ".04em" }}>{label}</div>
-      <div style={{ fontSize: "1.4rem", fontWeight: 700, marginTop: 4 }}>{value}</div>
+    <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: "12px 14px", minWidth: 0, borderRadius: 14 }}>
+      <div style={{ ...sg.groupLabel, fontSize: 11 }}>{label}</div>
+      <div style={{ ...TYPE.title1, fontVariantNumeric: "tabular-nums", marginTop: 4 }}>{value}</div>
     </div>
   );
 }
@@ -1055,7 +1058,7 @@ function Tile({ label, value }) {
 // The whole state of a category in one line of small pills.
 function Chip({ tone = "gray", children, onClick, title }) {
   const tones = {
-    gray:  { bg: "rgba(255,255,255,.05)", bd: "rgba(255,255,255,.14)", fg: "#c9d3e6" },
+    gray:  { bg: "rgba(140,155,180,.12)", bd: "rgba(160,175,200,.16)", fg: "#D3D8E2" },
     green: { bg: "rgba(74,222,128,.12)",  bd: "rgba(74,222,128,.4)",   fg: GREEN },
     amber: { bg: "rgba(251,191,36,.1)",   bd: "rgba(251,191,36,.35)",  fg: AMBER },
     blue:  { bg: "rgba(211,216,226,.1)",  bd: "rgba(211,216,226,.35)", fg: "#D3D8E2" },
@@ -1151,7 +1154,7 @@ function SizeGaps({ category: c, whose }) {
 function OutsideTheList({ outside }) {
   if (!outside || (!outside.noCategory && !outside.unlisted.length)) return null;
   return (
-    <div data-outside-list style={{ ...GLASS, marginBottom: 8, padding: ".8rem .9rem", border: "1px solid rgba(251,191,36,.3)" }}>
+    <div data-outside-list style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", marginBottom: 8, padding: ".8rem .9rem", border: "1px solid rgba(251,191,36,.3)" }}>
       {outside.noCategory > 0 && (
         <>
           <div style={{ fontWeight: 700, fontSize: "1rem" }}>No category</div>
@@ -1167,7 +1170,7 @@ function OutsideTheList({ outside }) {
         </>
       )}
       {outside.unlisted.map((u) => (
-        <div key={u.key} data-unlisted={u.key} style={{ marginTop: outside.noCategory > 0 ? 12 : 0 }}>
+        <div key={u.key} data-unlisted={u.key} style={{ marginTop: outside.noCategory > 0 ? 12 : 0, padding: "6px 0" }}>
           <div style={{ fontWeight: 700, fontSize: "1rem" }}>{u.key}</div>
           <div style={{ color: GRAY, fontSize: ".78rem", marginTop: 2 }}>
             {u.products} {u.products === 1 ? "product carries" : "products carry"} this category, and it is not in the category list. Add it in Admin → Categories and it appears above, ready to arm.
@@ -1183,7 +1186,7 @@ function OutsideTheList({ outside }) {
 function CategoryRow({ category: c, onOpen }) {
   return (
     <div data-category-row={c.key} data-under-group={c.underGroup || undefined}
-      style={{ ...GLASS, marginBottom: 8, padding: ".8rem .9rem", ...(c.underGroup ? { marginLeft: 18, borderLeft: "2px solid rgba(232,115,10,.45)" } : null) }}>
+      style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", marginBottom: 8, padding: ".8rem .9rem", ...(c.underGroup ? { marginLeft: 18, borderLeft: "2px solid rgba(232,115,10,.45)" } : null) }}>
       <button type="button" className="ep-cat" onClick={onOpen}
         aria-label={`Open ${c.label}`}>
         <CategoryImage category={c} size={44} />
@@ -1198,7 +1201,7 @@ function CategoryRow({ category: c, onOpen }) {
             {categoryChips(c).map((ch, i) => <Chip key={i} tone={ch.tone}>{ch.text}</Chip>)}
           </div>
         </div>
-        <div style={{ color: "#4b5563", fontSize: "1.2rem", flex: "0 0 auto" }} aria-hidden="true">›</div>
+        <div style={{ color: T.label3, fontSize: "1.2rem", flex: "0 0 auto" }} aria-hidden="true">›</div>
       </button>
     </div>
   );
@@ -1226,7 +1229,7 @@ function CategoryDetail({
       <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: "1rem" }}>
         <CategoryImage category={c} size={64} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700 }}>{c.label}</h1>
+          <h1 style={{ margin: 0, ...TYPE.title2 }}>{c.label}</h1>
           <div className="ep-chips" style={{ marginTop: 8 }}>
             {categoryChips(c).map((ch, i) => (
               <Chip key={i} tone={ch.tone} onClick={ch.rows ? () => onOpenRows(null) : undefined}
@@ -1323,7 +1326,7 @@ function CategoryDetail({
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: "1rem" }}>
             <button onClick={onSave} disabled={!saveable}
-              style={{ ...bGreen, opacity: saveable ? 1 : .35, cursor: saveable ? "pointer" : "default" }}>
+              style={{ ...bGreen, ...sg.primary, minHeight: 44, opacity: saveable ? 1 : .35, cursor: saveable ? "pointer" : "default" }}>
               {busy === "save" ? "Saving…" : "Save policy"}
             </button>
             <button onClick={() => onPanel("history")} style={bGray}>Policy history</button>
@@ -1353,20 +1356,20 @@ function MemberList({ group: g, onOpen, groupable = [], busy, onAdd, onRemove, o
   const candidates = groupable.filter((c) => !(g.memberCategoryKeys || []).includes(c.key));
   const sorted = [...candidates].sort((a, b) => (overlaps(b) - overlaps(a)) || a.label.localeCompare(b.label));
   return (
-    <div style={{ ...GLASS, padding: ".6rem .9rem", marginBottom: "1.2rem" }}>
+    <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: ".6rem .9rem", marginBottom: "1.2rem" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "2px 0 6px" }}>
         <div style={{ color: GRAY, fontSize: ".78rem", flex: 1, minWidth: 140 }}>
           A category's own numbers beat the group's.
         </div>
         <button onClick={onToggleArmed} disabled={!!busy}
-          style={{ ...(g.armed ? bGray : bGreen), padding: "5px 10px", fontSize: ".73rem", opacity: busy ? .5 : 1 }}>
+          style={{ ...(g.armed ? bGray : bGreen), background: g.armed ? T.fill2 : T.amberSoft, borderColor: g.armed ? T.separator : "rgba(251,191,36,.6)", color: g.armed ? T.label : T.amberText, minHeight: 44, padding: "8px 16px", fontSize: ".8rem", opacity: busy ? .5 : 1 }}>
           {g.armed ? "Turn off" : "Arm this group"}
         </button>
       </div>
       {members.map((m) => (
         <button key={m.key} type="button" className="ep-cat" onClick={() => onOpen(m)}
           aria-label={`Open member ${m.label}`}
-          style={{ padding: "6px 0", borderTop: "1px solid rgba(255,255,255,.05)" }}>
+          style={{ padding: "8px 0", minHeight: 44, borderTop: `1px solid ${T.separator}` }}>
           <CategoryImage category={m} size={28} />
           <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontWeight: 600, fontSize: ".88rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.label}</span>
@@ -1375,7 +1378,7 @@ function MemberList({ group: g, onOpen, groupable = [], busy, onAdd, onRemove, o
             </span>
             {m.ownPolicy && <Chip tone="green">own numbers</Chip>}
           </div>
-          <div style={{ color: "#4b5563", fontSize: "1.1rem", flex: "0 0 auto" }} aria-hidden="true">›</div>
+          <div style={{ color: T.label3, fontSize: "1.1rem", flex: "0 0 auto" }} aria-hidden="true">›</div>
         </button>
       ))}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", paddingTop: 8 }}>
@@ -1448,7 +1451,7 @@ function NumInputs({ row, err, onChange, ariaPrefix, small = false }) {
           placeholder={f === "reorderPoint" ? "—" : ""}
           aria-label={`${ariaPrefix} ${COLUMN_LABELS[f]}`}
           style={{ ...input, textAlign: "center", padding: small ? "7px 4px" : "9px 4px", minWidth: 0, width: "100%",
-            fontSize: small ? ".85rem" : input.fontSize,
+            fontSize: small ? ".85rem" : input.fontSize, minHeight: 44, fontWeight: 700, fontVariantNumeric: "tabular-nums",
             border: err ? "1px solid rgba(248,113,113,.6)" : input.border,
             borderLeft: `3px solid ${COL_TONE[f]}` }} />
       ))}
@@ -1462,7 +1465,7 @@ function LocationBoxes({ category: c, rows, draft, errors, onField, onArm, onDro
   // arm soccer jerseys per size at all; the category's own run is the condition
   // that means what it says. See perSizeMode in enginePolicyCore.
   const canPerSize = sizeRun.length > 0;
-  const smallBtn = { padding: "5px 10px", fontSize: ".73rem" };
+  const smallBtn = { padding: "8px 12px", fontSize: ".73rem" };
   return (
     <div>
       {rows.map((r) => {
@@ -1481,7 +1484,7 @@ function LocationBoxes({ category: c, rows, draft, errors, onField, onArm, onDro
                   <span data-follows={r.follows} title={linkedTo?.[r.loc] === r.follows
                     ? `${locLabel(r.loc)} follows ${locLabel(r.follows)}: the products ${locLabel(r.loc)} carries keep ${locLabel(r.follows)}'s numbers. Change ${locLabel(r.follows)}'s and ${locLabel(r.loc)} follows.`
                     : `${locLabel(r.loc)} has no numbers of its own for this category, so it uses ${locLabel(r.follows)}'s. Change ${locLabel(r.follows)}'s and it follows. Give it numbers here only if it should differ.`}
-                    style={{ fontSize: ".72rem", color: "rgba(240,242,247,.6)" }}>
+                    style={{ fontSize: ".72rem", color: T.label3 }}>
                     follows {locLabel(r.follows)}
                   </span>
                 )}
@@ -1509,7 +1512,7 @@ function LocationBoxes({ category: c, rows, draft, errors, onField, onArm, onDro
                   </button>
                 )}
                 {inDraft && (
-                  <button onClick={() => onDrop(r.loc)} style={{ ...bGhost, ...smallBtn }}>Stop stocking here</button>
+                  <button onClick={() => onDrop(r.loc)} style={{ ...bGhost, ...smallBtn, color: T.redText, borderColor: "rgba(255,69,58,.35)" }}>Stop stocking here</button>
                 )}
                 {!inDraft && (
                   <button onClick={() => onArm(r.loc, r.carries)} style={{ ...(r.carries ? bGray : bRed), ...smallBtn }}>
@@ -1538,10 +1541,10 @@ function LocationBoxes({ category: c, rows, draft, errors, onField, onArm, onDro
               <>
                 <div className="ep-nums">
                   {FIELD_ORDER.map((f) => (
-                    <div key={f} style={{ textAlign: "center", color: "#4b5563", fontSize: "1rem" }}>—</div>
+                    <div key={f} style={{ textAlign: "center", color: T.label3, fontSize: "1rem" }}>—</div>
                   ))}
                 </div>
-                <div style={{ color: r.carries ? "#6b7280" : AMBER, fontSize: ".76rem" }}>
+                <div style={{ color: r.carries ? T.label3 : AMBER, fontSize: ".76rem" }}>
                   {r.carries ? `${r.productsCarried} carried · ${r.unitsHeld} units` : "not carried here"}
                 </div>
               </>
@@ -1598,7 +1601,7 @@ function SizeRows({ loc, row, sizeRun, partial, extra, memberCount, errors, onFi
         return (
           <React.Fragment key={k}>
             <div className="ep-size">
-              <div style={{ color: GRAY, fontSize: ".8rem", fontWeight: 600, whiteSpace: "nowrap" }}>
+              <div style={{ color: T.label2, fontSize: ".82rem", fontWeight: 700, whiteSpace: "nowrap" }}>
                 {sizeLabel(k)}{partialSet.has(k) && <span title="only some categories carry this size" aria-label="only some categories carry this size"> ◐</span>}
               </div>
               <NumInputs row={sr} err={!!err} small ariaPrefix={`${locLabel(loc)} ${sizeLabel(k)}`}
@@ -1626,14 +1629,14 @@ function SizeRows({ loc, row, sizeRun, partial, extra, memberCount, errors, onFi
           </button>
         )}
         {anyPartial && (
-          <span style={{ color: "#6b7280", fontSize: ".72rem" }}>{`◐ only some of the ${memberCount} categories carry this size`}</span>
+          <span style={{ color: T.label3, fontSize: ".72rem" }}>{`◐ only some of the ${memberCount} categories carry this size`}</span>
         )}
       </div>
       {/* Sizes OUTSIDE the run cannot be named here and fall through to the
           engine's rules — said once, because "same for every size" does not
           reach them. */}
       {(extra || []).length > 0 && (
-        <div style={{ color: "#6b7280", fontSize: ".72rem" }}>
+        <div style={{ color: T.label3, fontSize: ".72rem" }}>
           {`${extra.length} ${extra.length === 1 ? "size" : "sizes"} outside the run (${extra.slice(0, 6).map(sizeLabel).join(", ")}${extra.length > 6 ? "…" : ""}) not set here — they follow the engine's rules`}
         </div>
       )}
@@ -1709,9 +1712,9 @@ function PreviewPanel({ preview, keyNow, cap, busy, category, errors, onRun }) {
 function Stat({ label, value, of, warn }) {
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: "1.35rem", fontWeight: 700, color: warn ? AMBER : "#fff" }}>{value}</div>
+      <div style={{ ...TYPE.title2, fontVariantNumeric: "tabular-nums", color: warn ? AMBER : "#fff" }}>{value}</div>
       <div style={{ color: GRAY, fontSize: ".74rem" }}>{label}</div>
-      {of && <div style={{ color: "#4b5563", fontSize: ".7rem", lineHeight: 1.35 }}>{of}</div>}
+      {of && <div style={{ color: T.label3, fontSize: ".7rem", lineHeight: 1.35 }}>{of}</div>}
     </div>
   );
 }
@@ -1730,7 +1733,7 @@ function RowsPanel({ category: c, rows, meta, rowDraft, busy, onRowField, onSave
         <div style={{ flex: 1 }} />
         {dirty > 0 && (
           <button onClick={onSave} disabled={!!busy}
-            style={{ ...bGreen, opacity: busy ? .5 : 1 }}>
+            style={{ ...bGreen, ...sg.primary, opacity: busy ? .5 : 1 }}>
             {busy === "rows-save" ? "Saving…" : `Save ${dirty} ${dirty === 1 ? "row" : "rows"}`}
           </button>
         )}
@@ -1739,7 +1742,7 @@ function RowsPanel({ category: c, rows, meta, rowDraft, busy, onRowField, onSave
       {/* THE LIST IS CAPPED, AND IT SAYS SO, in one line. t-shirts has 1,870
           rows; a prefix shown silently would be worse than one shown honestly. */}
       {rows && meta?.truncated && (
-        <div style={{ ...GLASS, padding: ".7rem 1rem", marginBottom: ".8rem",
+        <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: ".7rem 1rem", marginBottom: ".8rem",
           border: "1px solid rgba(251,191,36,.35)", color: AMBER, fontSize: ".82rem" }}>
           Showing {rows.length} of {meta.matching} rows{meta.loc ? ` at ${locLabel(meta.loc)}` : ""}{meta.narrowingHelps ? " — narrow to one location for the rest" : ""}
         </div>
@@ -1764,7 +1767,7 @@ function RowsPanel({ category: c, rows, meta, rowDraft, busy, onRowField, onSave
       {rows && !rows.length && <div style={{ color: GRAY, padding: "1rem 0" }}>No rows on {c.label}.</div>}
 
       {rows && rows.length > 0 && (
-        <div style={{ ...GLASS, padding: ".6rem .9rem" }}>
+        <div style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: ".6rem .9rem" }}>
           <div className="ep-num-head" style={{ padding: "4px 0 6px" }}>
             <div style={{ color: GRAY, fontSize: ".68rem", textTransform: "uppercase", letterSpacing: ".05em" }}>Product</div>
             <ColumnHeads />
@@ -1825,7 +1828,7 @@ function History({ entries, onRevert, busy }) {
         Change history
       </div>
       {list.map((h) => (
-        <div key={h.id} style={{ ...GLASS, padding: ".7rem 1rem", marginBottom: 6, display: "flex", alignItems: "center", gap: 10 }}>
+        <div key={h.id} style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: ".7rem 1rem", marginBottom: 6, display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: ".86rem", fontWeight: 600 }}>
               {h.kind === "targets" ? (h.productName || h.pid) : h.kind === "centralFed" ? `${locLabel(h.location)} clothing per size` : h.kind === "policyFollow" ? `${locLabel(h.location)} follows` : (h.categoryKey || h.groupKey || "rows")}
@@ -1841,7 +1844,7 @@ function History({ entries, onRevert, busy }) {
                 </span>
               )}
             </div>
-            <div style={{ color: "#6b7280", fontSize: ".74rem", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <div style={{ color: T.label3, fontSize: ".74rem", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {/* WHO, not just when. One writer needed no byline; two do — and
                   the server has always stamped `by`, so this is the reader
                   catching up with the record. An old entry with no `by` says
@@ -1904,7 +1907,7 @@ export function PolicyFollowPanel({ location, follows, options = [], busy, onSav
   const leader = follows || options[0] || null;
   if (!leader) return null;
   return (
-    <div data-policy-follow-panel={location} data-follows={follows || ""} style={{ ...GLASS, padding: ".9rem 1rem", marginBottom: "1rem", border: follows ? "1px solid rgba(74,222,128,.4)" : GLASS.border }}>
+    <div data-policy-follow-panel={location} data-follows={follows || ""} style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: ".9rem 1rem", marginBottom: "1rem", border: follows ? "1px solid rgba(74,222,128,.4)" : GLASS.border }}>
       <div style={{ fontWeight: 700, color: "#fff", marginBottom: ".3rem" }}>
         {follows ? `${name} follows ${locLabel(follows)}` : `${name} does not follow ${locLabel(leader)}`}
       </div>
@@ -1915,8 +1918,8 @@ export function PolicyFollowPanel({ location, follows, options = [], busy, onSav
       </div>
       <div style={{ marginTop: ".6rem" }}>
         {follows
-          ? <button data-action="policy-follow-off" disabled={!!busy} onClick={() => onSave(null)} style={{ ...bGhost, opacity: busy ? .5 : 1 }}>Stop following {locLabel(follows)}</button>
-          : <button data-action="policy-follow-on" disabled={!!busy} onClick={() => onSave(leader)} style={{ ...bGray, opacity: busy ? .5 : 1 }}>Make {name} follow {locLabel(leader)}</button>}
+          ? <button data-action="policy-follow-off" disabled={!!busy} onClick={() => onSave(null)} style={{ ...bGhost, ...sg.warn, minHeight: 44, opacity: busy ? .5 : 1 }}>Stop following {locLabel(follows)}</button>
+          : <button data-action="policy-follow-on" disabled={!!busy} onClick={() => onSave(leader)} style={{ ...bGray, ...sg.warn, minHeight: 44, opacity: busy ? .5 : 1 }}>Make {name} follow {locLabel(leader)}</button>}
       </div>
     </div>
   );
@@ -1929,7 +1932,7 @@ export function PolicyFollowPanel({ location, follows, options = [], busy, onSav
 export function ConcreteDivisionPanel({ policy, keeps = null }) {
   const shop = policy?.shopOnly || {};
   return (
-    <div data-concrete-division-panel style={{ ...GLASS, padding: ".9rem 1rem", marginBottom: "1rem" }}>
+    <div data-concrete-division-panel style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: ".9rem 1rem", marginBottom: "1rem" }}>
       <div style={{ fontWeight: 700, color: "#fff", marginBottom: ".3rem" }}>Concrete division — everything except footwear</div>
       <div style={{ color: GRAY, fontSize: ".85rem", marginTop: ".25rem" }}>
         <b style={{ color: "#fff" }}>Kept in the shop, from Central:</b> {shop.perSize ?? "—"} per size, {shop.oneSize ?? "—"} per design with no size. Pine and Concrete. Perfume at Concrete: its own perfume number.
@@ -1959,7 +1962,7 @@ export function CentralFedPanel({ location, perSize, busy, onSave }) {
   const valid = Number.isInteger(n) && n >= 1 && n <= 99;
   const name = location === "concrete" ? "Concrete" : location;
   return (
-    <div data-central-fed-panel={location} style={{ ...GLASS, padding: ".9rem 1rem", marginBottom: "1rem" }}>
+    <div data-central-fed-panel={location} style={{ ...GLASS, ...sg.card, backdropFilter: "none", WebkitBackdropFilter: "none", padding: ".9rem 1rem", marginBottom: "1rem" }}>
       <div style={{ fontWeight: 700, color: "#fff", marginBottom: ".3rem" }}>{name} — clothing kept in the shop</div>
       <div style={{ color: GRAY, fontSize: ".85rem", marginBottom: ".6rem" }}>
         {perSize === null
@@ -1971,10 +1974,10 @@ export function CentralFedPanel({ location, perSize, busy, onSave }) {
           Per size{" "}
           <input aria-label={`${name} clothing per size`} inputMode="numeric" value={draft}
             onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, "").slice(0, 2))}
-            style={{ width: 56, padding: "6px 8px", borderRadius: 8, border: "1px solid rgba(255,255,255,.2)", background: "transparent", color: "#fff" }} />
+            style={{ width: 64, minHeight: 44, padding: "7px 8px", textAlign: "center", fontVariantNumeric: "tabular-nums", borderRadius: 12, border: `1px solid ${T.cardRim}`, background: T.fill2, color: "#fff" }} />
         </label>
         <button disabled={!!busy || !valid || n === perSize} onClick={() => onSave(n)} style={{ ...bGray, opacity: !busy && valid && n !== perSize ? 1 : .5 }}>Save</button>
-        {perSize !== null && <button disabled={!!busy} onClick={() => onSave(null)} style={bGhost}>Switch off</button>}
+        {perSize !== null && <button disabled={!!busy} onClick={() => onSave(null)} style={{ ...bGhost, ...sg.danger }}>Switch off</button>}
       </div>
     </div>
   );

@@ -5,6 +5,7 @@
 // else; Pine's sales still deduct exactly as before (no countMode).
 import React, { useEffect, useState } from "react";
 import { BORDER, GRAY, RED, AMBER, bGreen, bGray } from "./ui";
+import { T, R } from "../../theme/tokens";
 import { loadEnginePause, setEnginePause } from "./hubCountStore";
 
 export function EnginePauseToggle({ loc = "marathon-pine", label = "Pine shop" }) {
@@ -27,17 +28,17 @@ export function EnginePauseToggle({ loc = "marathon-pine", label = "Pine shop" }
     setBusy(false);
   };
   return (
-    <div data-testid="engine-pause-toggle" style={{ marginTop: 10, padding: "10px 11px", borderRadius: 11,
-      border: on ? "1px solid rgba(251,191,36,.5)" : BORDER, background: on ? "rgba(251,191,36,.08)" : "transparent" }}>
+    <div data-testid="engine-pause-toggle" style={{ marginTop: 10, padding: "12px 14px", borderRadius: 14,
+      border: BORDER, borderColor: on ? "rgba(251,191,36,.75)" : "rgba(251,191,36,.3)", background: on ? T.amberSoft : T.card }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: "#fff", lineHeight: 1.4 }}>
           <strong>{label} counting — refill requests paused</strong>
-          <div style={{ fontSize: 11, color: on ? AMBER : GRAY }}>
+          <div style={{ fontSize: 11, marginTop: 2, color: on ? T.amberText : GRAY }}>
             {!state ? "Reading…" : on ? "PAUSED — no new refill requests for the Pine shop. Tap when the count is finished to switch the engine back on." : "Engine ON for the Pine shop"}
           </div>
         </div>
         <button onClick={flip} disabled={busy || !state} aria-pressed={on}
-          style={{ ...(on ? bGreen : bGray), padding: "8px 14px", opacity: busy || !state ? 0.6 : 1 }}>
+          style={{ ...(on ? bGreen : bGray), background: on ? T.amber : T.fill2, borderColor: on ? "transparent" : "rgba(251,191,36,.45)", color: on ? T.accentInk : T.label, borderRadius: R.pill, minHeight: 44, minWidth: 92, padding: "8px 14px", opacity: busy || !state ? 0.6 : 1 }}>
           {busy ? "…" : on ? "PAUSED" : "ON"}
         </button>
       </div>
