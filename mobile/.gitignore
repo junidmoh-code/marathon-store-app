@@ -1,0 +1,12 @@
+ios/*.xcodeproj/
+build/
+.gradle/
+local.properties
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+*.ipa
+*.aab
+*.apk
