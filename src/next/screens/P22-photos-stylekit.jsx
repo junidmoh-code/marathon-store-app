@@ -2,6 +2,7 @@
 // Reads and writes (aiAssistant/styleKit, its photos in storage) are the old code's, lifted word for word into
 // src/engine/styleKit.jsx; this file only draws. The old screen's questions (window.prompt / window.confirm) are asked by that code, as today.
 import React from "react";
+import { useAiTool } from "./P22-photos-tab.js";
 import { CATEGORY_KIT as SK_CATEGORY_KIT, BASE_KITS as skBaseKits, coveringKit as skCoveringKit } from "../../../functions/lib/style-kit-catalogue.mjs";
 import { STYLE_KIT_KINDS, STYLE_KIT_MAX_SENT } from "../../engine/core";
 import { useRoot } from "../engine";
@@ -16,6 +17,7 @@ const no = (job) => !mayWrite(job);
 
 export function StyleKit() {
   const app = useRoot(), K = useStyleKit();
+  useAiTool("stylekit", !!app?.isSuperAdmin);   // today: only the owner has the Style Kit tool to tap
   if (app && !app.isSuperAdmin) return <Page title="Style Kit"><State icon="warning" title="Owner Only" text="Only the owner can change the Style Kit." /></Page>;
   if (!K) return <Page title="Style Kit"><SkeletonRows n={6} photo={0} /></Page>;
   const { sel, selDef, defs } = K; const off = anyOff(...JOBS.filter((j) => j.startsWith("stylekit.")));
