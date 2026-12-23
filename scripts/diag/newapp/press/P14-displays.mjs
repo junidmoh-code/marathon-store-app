@@ -24,5 +24,5 @@ export const screens = [
     { name: "typing in search", do: (p) => p.type("[data-testid=labels-search]", "Velo"), may: "[data-label-product],.nx-item,.nx-state" },
   ] },
   { name: "displays-records", as: "super", go: async (p) => { await openWall(p); await p.tap("[aria-haspopup=menu]"); await p.say(".nx-mi", "Display Records"); }, may: "[data-records-class],.nx-item,.nx-state" },
-  { name: "displays-assistant", as: "assistant", go: openWall, may: rows },
+  { name: "displays-warehouse", as: "warehouse", go: openWall, may: rows },   // not an admin: "Registering is admin-only."
 ];

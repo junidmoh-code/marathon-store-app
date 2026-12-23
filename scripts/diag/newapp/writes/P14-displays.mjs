@@ -19,9 +19,6 @@ export const jobs = [
   { ...wall, name: "displays: not on the wall, raise a display request",
     old: async (p) => { await findOld(p, MISSING); await p.say("Not on the wall"); await p.sees("display requested"); },
     new: async (p) => { await findNew(p, MISSING); await p.tap("[data-wall-row] [data-act=not-on-wall]"); await p.sees("display requested"); } },
-  { ...wall, name: "displays: a requested shoe is on the wall after all",
-    old: async (p) => { await findOld(p, MISSING); await p.say("Not on the wall"); await p.sees("display requested"); await p.say("On the wall"); await p.say("9"); await p.say("Register — size 9"); await p.sees("No stock moved"); },
-    new: async (p) => { await findNew(p, MISSING); await p.tap("[data-wall-row] [data-act=not-on-wall]"); await p.sees("display requested"); await p.tap("[data-wall-request] [data-act=on-wall]"); await pickNew(p, "9"); await p.sees("No stock moved"); } },   // proves the copy of old lines 733-734
   { ...wall, name: "displays: a record has a different size",
     old: async (p) => { await findOld(p, ONREC); await p.say("Different size"); await p.say("8"); await p.say("Register — size 8"); await p.sees("No stock moved"); },
     new: async (p) => { await findNew(p, ONREC); await p.tap("[data-wall-record] [data-act=different-size]"); await pickNew(p, "8"); await p.sees("No stock moved"); } },

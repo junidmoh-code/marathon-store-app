@@ -1,10 +1,12 @@
 // P14-displays: Display Registration (the wall walk), its Labels page, and Display Records (admins).
 import { screen } from "../lazy";
 
-// BUTTONS THAT WRITE (Junid, 22:55): off, with "Not tested yet" beside them, until the same-writes job AND the review
-// have passed; then that job is set to true here. window.__qa exists only in the made-up test build (signal-studio).
-export const TESTED = { register: false, request: false, close: false, print: false, retire: false, labels: false };
-export const writesOn = (job) => TESTED[job] === true || (typeof window !== "undefined" && !!window.__qa);
+import { writeSwitch } from "../writes";
+
+// BUTTONS THAT WRITE (the one switch, src/next/writes.js): off with "Not tested yet" until the job's same-writes test AND
+// review have passed. Jobs: register, request, close, print, retire, labels. Nothing has passed yet.
+const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
 export const NOT_TESTED = "Not tested yet";
 
 const host =(name) => screen(() => import("../hosts/P14-displays.jsx"), name);

@@ -3,56 +3,22 @@
 // the queue and the batch print are that file's own code, lifted word for word into LabelPrintView.engine.jsx and
 // run by LabelsHost. "Print" calls the same printBatch, from the tap itself (Bluetooth needs the gesture), so what
 // the printer gets is byte for byte today's: connectTransport, ensureBarcode, productLabelItem, printLabels.
-import React, { useEffect, useState, useSyncExternalStore } from "react";
+import React, { useEffect } from "react";
 import { labelFor } from "../../components/stock/locations";
 import { RANDS } from "../../components/stock/productLabel";
-import { chooseUsbPrinter, getPrinterStatus, printerStatusText, startUsbPrinterWatch, subscribePrinterStatus } from "../../components/stock/printers";
+
 import { useRoot } from "../engine";
 import { useLabels } from "../hosts/P14-displays.jsx";
-import { NOT_TESTED, writesOn } from "../packages/P14-displays.js";
+import { NOT_TESTED, mayWrite } from "../packages/P14-displays.js";
 import { Button, Group, Icon, Menu, Page, Row, Search, SkeletonRows, State, Stepper, showToast } from "../kit";
 import { ProductPic, useGrow } from "./shared";
 
 const TITLE = "Display Labels";
 const plural = (n, w) => `${n} ${w}${n !== 1 ? "s" : ""}`;
-
-// The USB label printer's one status line, as src/components/stock/PrinterStatus.jsx (P18's file) draws it. It reads
-// only what that component reads (the printers module's exported status store) and starts the same USB watch on mount
-// (old line 20). The words are put together as in old lines 22-29; `noneAllowed` is a WORD-FOR-WORD COPY of old line 28.
-function PrinterStatusLine() {
-  const s = useSyncExternalStore(subscribePrinterStatus, getPrinterStatus, getPrinterStatus);
-  const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => { startUsbPrinterWatch(); }, []);
-  const head = s.state === "usb" ? `USB → ${s.name}`
-    : s.state === "os" ? "System print → default printer"
-    : s.state === "checking" ? "Looking for the label printer…"
-    : s.state === "none" ? "No label printer reachable"
-    : "Label printer";
-  const sub = s.detail || "";
-  const lines = s.lines || [];
-  const noneAllowed = s.state === "os" && !!s.noPrinter && typeof navigator !== "undefined" && !!navigator.usb;
-  const printedNote = s.printed ? ` · last label: ${s.printed === "usb" ? "USB" : "system print"}` : "";
-  const tone = { usb: "nx-green", os: "nx-amber", none: "nx-red", checking: "nx-yellow" }[s.state] || "nx-l3";
-  const copy = async () => {
-    const text = printerStatusText(s);
-    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); }
-    catch { /* clipboard blocked — the text is on screen to photograph */ }
-  };
-  return (
-    <span style={{ display: "grid", gap: 6 }} data-testid="printer-status">
-      <span className="nx-t-fn"><span className={`nx-dot ${tone}`} /> <b>{head}</b>{(sub || printedNote) && <span className="nx-l2"> — {sub}{printedNote}</span>}</span>
-      {lines.length > 0 && <button type="button" className="nx-amber nx-t-fn" aria-expanded={open} style={{ minHeight: 44, background: "none", border: 0, padding: 0, textAlign: "left", cursor: "pointer" }} onClick={() => setOpen((o) => !o)}>
-        {open ? "Hide" : "Show"} {lines.length} USB attempt{lines.length === 1 ? "" : "s"}</button>}
-      {open && lines.length > 0 && <>
-        <pre className="nx-t-c1" style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{lines.join("\n")}</pre>
-        <button type="button" className="nx-amber nx-t-fn" style={{ minHeight: 44, background: "none", border: 0, padding: 0, textAlign: "left", cursor: "pointer" }} onClick={copy}>{copied ? "Copied" : "Copy Details"}</button>
-      </>}
-      {noneAllowed && <button type="button" className="nx-amber nx-t-fn" style={{ minHeight: 44, background: "none", border: 0, padding: 0, textAlign: "left", cursor: "pointer" }} onClick={() => chooseUsbPrinter()}>Choose USB Printer…</button>}
-      {noneAllowed && <button type="button" className="nx-l2 nx-t-fn" style={{ minHeight: 44, background: "none", border: 0, padding: 0, textAlign: "left", cursor: "pointer", textDecoration: "underline" }} onClick={() => chooseUsbPrinter({ showAll: true })}>Not listed? Show every USB device</button>}
-    </span>
-  );
-}
+// TODO(P18 join): today's USB printer status (PrinterStatus.jsx, shown when transport === "xprinter", old LabelPrintView
+// line 286) is P18's: import { PrinterStatusRows } from "./P18-labels-printers.jsx" here once newapp/P18-labels is joined.
+// Until then nothing is drawn in its place (S145-ANSWERS answer 3).
+const PrinterStatusLine = () => null;
 
 export function DisplayLabels() {
   const app = useRoot(), E = useLabels();
@@ -78,8 +44,8 @@ export function DisplayLabels() {
     : E.cat !== "all" ? `No ${E.cat} products.` : "No products yet.";
 
   const footer = <div className="nx-foot">
-    {!writesOn("labels") && <span className="nx-t-fn nx-l3" data-testid="not-tested" style={{ textAlign: "center" }}>{NOT_TESTED}</span>}
-    <Button busy={E.busy} disabled={E.totalLabels === 0 || !writesOn("labels")} data-act="print-batch" onClick={E.printBatch}>
+    {!mayWrite("labels") && <span className="nx-t-fn nx-l3" data-testid="not-tested" style={{ textAlign: "center" }}>{NOT_TESTED}</span>}
+    <Button busy={E.busy} disabled={E.totalLabels === 0 || !mayWrite("labels")} data-act="print-batch" onClick={() => { if (!mayWrite("labels")) return; E.printBatch(); }}>
       {E.totalLabels === 0 ? "Queue Is Empty" : `Print ${plural(E.totalLabels, "Label")}`}
     </Button>
   </div>;
