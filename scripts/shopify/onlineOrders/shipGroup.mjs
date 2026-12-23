@@ -122,7 +122,7 @@ export async function shipGroup({ db, log = () => {} }, id, shipOne) {
 }
 
 const norm = (v) => String(v ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); // "1/23" is not "123"
-const addressKey = (o) => { const a = o?.shipping?.address ?? {}; return norm(`${a.address1 ?? a.street ?? ""}|${a.address2 ?? ""}|${a.zip ?? a.code ?? a.postalCode ?? ""}`); };
+const addressKey = (o) => { const a = o?.shipping?.address ?? {}; return [a.address1 ?? a.street, a.address2, a.city, a.province, a.country, a.zip ?? a.code ?? a.postalCode].map(norm).join("|"); };
 const OPEN = new Set(["new", "picking", "ready", "needs_attention"]);
 export const addressesDiffer = (orders) => new Set(orders.map(addressKey)).size > 1;
 
