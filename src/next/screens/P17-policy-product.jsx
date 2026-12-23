@@ -21,7 +21,12 @@ import { useRoot } from "../engine";
 import { Alert, Group, Page, Row, Sheet, SkeletonRows, State, Warn, showToast } from "../kit";
 import { useNav } from "../nav";
 import { SCREENS } from "../registry";
-import { NOT_TESTED, viewerOf, writesOn } from "../packages/P17-policy.js";
+import { NOT_TESTED, viewerOf } from "../packages/P17-policy.js";
+import { writeSwitch } from "../writes";
+
+// THE ONE WRITE SWITCH (src/next/writes.js): one key per write job, true only with a named passed test and review.
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
 import { ProductPic } from "./shared";
 import { SeatLine, SeatSheet, plural } from "./P17-policy-parts.jsx";
 
@@ -91,7 +96,8 @@ function ProductActions({ product, products, onClose }) {
   const nav = useNav();
   const E = useProductActionSheetEngine({ product, products, onChanged: undefined, onClose });
   const { held, busy, note, confirmZero, deactivated, totalHeld, registry } = E;
-  const on = writesOn("product");
+  const toggleJob = deactivated ? "product-reactivate" : "product-deactivate";
+  const on = mayWrite(toggleJob) && mayWrite("product-zero"); // the note under the buttons
   const merge = SCREENS["stock.duplicates.merge"];
   return (
     <>
@@ -103,14 +109,14 @@ function ProductActions({ product, products, onClose }) {
       </Group>
       <Group footer={note ? (note.tone === "err" ? <Warn text={note.text} /> : note.text) : (!on ? NOT_TESTED : null)}>
         <Row title={deactivated ? "Reactivate" : "Deactivate"} sub={deactivated ? "Put it back on the lists" : "Retire this finished line"} button red={!deactivated}
-          disabled={busy || !on} onClick={E.doToggle} data-act="deactivate" />
-        <Row title="Merge Into Another Product…" button disabled={busy || !on || !merge}
+          disabled={busy || !mayWrite(toggleJob)} onClick={(...a) => { if (!mayWrite(toggleJob)) return; E.doToggle(...a); }} data-act="deactivate" />
+        <Row title="Merge Into Another Product…" button disabled={busy || !merge}
           sub={merge ? undefined : "Not in the new app yet"} onClick={merge ? () => { onClose(); nav.push("stock.duplicates.merge", { productId: product.id, title: product.name }); } : undefined} data-act="merge" />
-        {totalHeld > 0 && <Row title={`Zero Its ${plural(totalHeld, "Remaining Unit")}`} sub="Separate action" button red disabled={busy || !on} onClick={() => E.setConfirmZero(true)} data-act="zero" />}
+        {totalHeld > 0 && <Row title={`Zero Its ${plural(totalHeld, "Remaining Unit")}`} sub="Separate action" button red disabled={busy || !mayWrite("product-zero")} onClick={() => E.setConfirmZero(true)} data-act="zero" />}
       </Group>
       <Alert open={confirmZero} title={`Zero ${plural(totalHeld, "unit")}?`}
         message={`Across ${plural((held || []).length, "location")}. Each cell is written as a negative adjustment with a reason. It lands in the ledger and can be adjusted back.`}
-        buttons={[{ text: "Cancel", onClick: () => E.setConfirmZero(false) }, { text: busy ? "Zeroing…" : "Yes, Zero Them", bold: true, onClick: E.doZero }]} />
+        buttons={[{ text: "Cancel", onClick: () => E.setConfirmZero(false) }, { text: busy ? "Zeroing…" : "Yes, Zero Them", bold: true, onClick: (...a) => { if (!mayWrite("product-zero")) return; E.doZero(...a); } }]} />
     </>
   );
 }

@@ -13,7 +13,14 @@ import { useSeatingActions } from "../hosts/P17-policy-seating.jsx";
 import { switchOff, reseat, moveAndSwitchOff } from "../../components/stock/seatingStore";
 import { Button, Group, Row, Sheet, SwitchRow, Warn, cx } from "../kit";
 import { CheckRow } from "../parts";
-import { NOT_TESTED, writesOn } from "../packages/P17-policy.js";
+import { NOT_TESTED } from "../packages/P17-policy.js";
+import { writeSwitch } from "../writes";
+
+// THE ONE WRITE SWITCH (src/next/writes.js). One key per write job; a key goes true here only with a named passed
+// same-writes test AND review. Every button is off while !mayWrite(job), and every handler checks it first.
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
+const SEAT_JOB = { move: "seat-move", off: "seat-switch-off", reseat: "seat-reseat" };
 
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -53,8 +60,10 @@ export function SeatSheet({ open, onClose, ...p }) {
 function SeatActions(props) {
   const { seat, label, registry, destinations, viewer, ctx, locations } = props;
   const A = useSeatingActions(props);
-  const { busy, confirm, dest, alsoOff, blockers, plan, undo, scan, lines, destBlocked, destOff, run, canUndo, canSwitchOff, canMove, offToo, FAILURES, ARMED_REASONS } = A;
-  const seatOn = writesOn("seating");
+  const { busy, confirm, dest, alsoOff, blockers, plan, undo, scan, lines, destBlocked, destOff, canUndo, canSwitchOff, canMove, offToo, FAILURES, ARMED_REASONS } = A;
+  // The copied onClick handlers below call run(job, …) word for word; this run checks the switch first, so each
+  // handler stops before any write when its job is not switched on.
+  const run = (job, ...rest) => { if (!mayWrite(SEAT_JOB[job])) return undefined; return A.run(job, ...rest); };
   if (!canSwitchOff && !canMove) {
     return <Group footer={<Warn text="These write stock records straight to the database. Moving stock needs the Store, Warehouse or Full stock role; switching a shop off needs Full. Everything else on this screen still works." />}><Row title={label} value={seat.label} /></Group>;
   }
@@ -68,7 +77,10 @@ function SeatActions(props) {
           <Group header={`${plural(lines.length, "size")} out of ${label}`}>
             <div style={{ padding: "12px 16px" }}><Tags items={lines.map((l) => ({ text: `${l.size === "_" || l.size === "" ? "One size" : l.size} ×${l.qty}`, tone: l.qty < 0 ? "nx-red" : undefined }))} /></div>
           </Group>
-          <Group header="To" footer={destBlocked ? <Warn text={destBlocked} /> : destOff ? <Warn text={`${labelFor(dest, registry)} is switched off. Re-seat it, or it holds stock the engine ignores.`} /> : negative ? "A negative travels with the line: its sign is kept." : null}>
+          <Group header="To" footer={(destBlocked || destOff || negative) ? <>
+            {destBlocked ? <Warn text={destBlocked} /> : destOff ? <Warn text={`${labelFor(dest, registry)} is switched off. Re-seat it, or it holds stock the engine ignores.`} /> : null}
+            {negative && <div>A negative travels with the line: its sign is kept.</div>}
+          </> : null}>
             {(destinations || []).filter((l) => l !== seat.loc).map((l) => (
               <CheckRow key={l} title={labelFor(l, registry)} on={dest === l} disabled={!!busy} onChange={() => A.setDest(l)} data-dest={l} />
             ))}
@@ -77,8 +89,8 @@ function SeatActions(props) {
             {canSwitchOff && <SwitchRow title={`Switch off ${label}`} on={alsoOff} onChange={A.setAlsoOff} />}
           </Group>
           <div style={{ display: "grid", gap: 8, padding: "0 var(--m-side) 16px" }}>
-            {!seatOn && <div className="nx-t-fn nx-yellow">{NOT_TESTED}</div>}
-            <Button data-act="move" busy={busy === "move"} disabled={!!busy || !!destBlocked || !dest || !seatOn}
+            {!mayWrite("seat-move") && <div className="nx-t-fn nx-yellow">{NOT_TESTED}</div>}
+            <Button data-act="move" busy={busy === "move"} disabled={!!busy || !!destBlocked || !mayWrite("seat-move")}
 /*@copy components/stock/SeatingActions.jsx:243-250 (guarded: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
               onClick={() => run("move",
                 () => moveAndSwitchOff({ seat, ctx, viewer, dest, alsoSwitchOff: offToo, locations }),
@@ -101,8 +113,8 @@ function SeatActions(props) {
         <>
           <Group footer={`Open refills retract themselves at ${scan.label}.`}><Row title={`${plural(plan.length, "size")} set to 0 at ${label}`} /></Group>
           <div style={{ display: "grid", gap: 8, padding: "0 var(--m-side) 16px" }}>
-            {!seatOn && <div className="nx-t-fn nx-yellow">{NOT_TESTED}</div>}
-            <Button kind="red" data-act="switch-off-confirm" busy={busy === "off"} disabled={!!busy || !seatOn}
+            {!mayWrite("seat-switch-off") && <div className="nx-t-fn nx-yellow">{NOT_TESTED}</div>}
+            <Button kind="red" data-act="switch-off-confirm" busy={busy === "off"} disabled={!!busy || !mayWrite("seat-switch-off")}
 /*@copy components/stock/SeatingActions.jsx:272-273 (guarded: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
               onClick={() => run("off", () => switchOff({ seat, ctx, viewer, locations }),
                 (r) => `${label} switched off — ${r.rowCount} ${r.rowCount === 1 ? "size" : "sizes"} at 0.`)}
@@ -114,13 +126,13 @@ function SeatActions(props) {
       )}
 
       {!confirm && (
-        <Group header="Where It Sits" footer={undo.stuck.length > 0 ? `${undo.stuck.length} ${undo.stuck.length === 1 ? "row has" : "rows have"} no record to restore. Left as they are.` : null}>
+        <Group header="Where It Sits">
           {canSwitchOff && <Row title="Switch Off" sub={blockers ? "Move the stock out first" : "This shop does not carry this line"} button data-act="switch-off"
             disabled={!!busy || !!blockers || seat.reason === SEAT_REASON.SWITCHED_OFF} onClick={() => A.setConfirm("off")} />}
           {canMove && <Row title={canSwitchOff ? "Move and Switch Off" : "Move Stock"} button data-act="move-open"
             sub={!lines.length ? "Nothing here to move" : canSwitchOff ? "Move the stock, and switch this shop off" : "Move the stock only. Switching off needs the Full stock role"}
             disabled={!!busy || !lines.length} onClick={() => A.setConfirm("move")} />}
-          {canUndo && canSwitchOff && <Row title="Re-seat" button data-act="reseat" sub={seatOn ? undefined : NOT_TESTED} disabled={!!busy || !seatOn}
+          {canUndo && canSwitchOff && <Row title="Re-seat" button data-act="reseat" sub={mayWrite("seat-reseat") ? undefined : NOT_TESTED} disabled={!!busy || !mayWrite("seat-reseat")}
 /*@copy components/stock/SeatingActions.jsx:306-307 (guarded: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
               onClick={() => run("reseat", () => reseat({ seat, ctx, locations }),
                 (r) => `${label} re-seated — ${r.rowCount} ${r.rowCount === 1 ? "row" : "rows"} restored.`)}
@@ -128,6 +140,8 @@ function SeatActions(props) {
             />}
         </Group>
       )}
+
+      {undo.stuck.length > 0 && <Group footer={<Warn text={`${undo.stuck.length} ${undo.stuck.length === 1 ? "row has" : "rows have"} no record to restore. Left as they are.`} />} />}
 
       {!confirm && canSwitchOff && (
         <TargetEditor seat={seat} ctx={props.ctx} label={label} canWrite={canSwitchOff} onDone={props.onDone} onFail={props.onFail} />
@@ -140,7 +154,7 @@ function SeatActions(props) {
 export function TargetEditor({ seat, ctx, label, onDone, onFail, canWrite = false }) {
   const E = useProductTargetEditorEngine({ seat, ctx, label, onDone, onFail, canWrite });
   const { loc, pid, draft, everySize, preview, busy, errors, plan, stale, saveable, inherited, keys, oneSize, rpInherited } = E;
-  const tOn = writesOn("targets");
+  const tOn = mayWrite("target-save") && mayWrite("target-clear"); // the note under Next Scan
   // Save and Clear ask with window.confirm inside the lifted code, word for word as today.
   const anyErr = Object.keys(errors).length > 0;
   return (
@@ -170,8 +184,10 @@ export function TargetEditor({ seat, ctx, label, onDone, onFail, canWrite = fals
             sub={(preview.model.sizes || []).filter((s) => s.changed).map((s) => `${s.sizeKey === "_" ? "One size" : s.sizeKey.replace("_", ".")} ${s.before === null ? "—" : s.before} → ${s.after === null ? "—" : s.after}`).join("   ")} />
         )}
         <Row title={busy === "preview" ? "Working…" : preview && !stale ? "Preview Again" : "Preview"} button data-act="targets-preview" disabled={!!busy || anyErr || !plan.dirty} onClick={E.runPreview} />
-        <Row title={busy === "save" ? "Saving…" : "Save Targets"} button data-act="targets-save" disabled={!saveable || !tOn} onClick={E.save} />
-        <Row title={busy === "clear" ? "Clearing…" : "Clear Override"} button red data-act="targets-clear" disabled={!!busy || !canWrite || !tOn} onClick={E.clear} />
+        <Row title={busy === "save" ? "Saving…" : "Save Targets"} sub={mayWrite("target-save") ? undefined : NOT_TESTED} button data-act="targets-save" disabled={!saveable || !mayWrite("target-save")}
+          onClick={(...a) => { if (!mayWrite("target-save")) return; E.save(...a); }} />
+        <Row title={busy === "clear" ? "Clearing…" : "Clear Override"} sub={mayWrite("target-clear") ? undefined : NOT_TESTED} button red data-act="targets-clear" disabled={!!busy || !canWrite || !mayWrite("target-clear")}
+          onClick={(...a) => { if (!mayWrite("target-clear")) return; E.clear(...a); }} />
       </Group>
     </>
   );

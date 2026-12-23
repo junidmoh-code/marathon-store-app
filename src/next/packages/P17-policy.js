@@ -3,12 +3,12 @@
 // every value, plan and write comes from today's code, imported, lifted, or (for the guarded files) copied word
 // for word and proven by src/next/hosts/P17-policy.copy.test.js.
 import { screen } from "../lazy";
+import { writeSwitch } from "../writes";
 
-/** Buttons that write stay off on the preview (live data) until their same-writes test and review pass
- *  (Junid's all-out brief, 23 Dec). The test build runs on made-up data (window.__qa is its fake database),
- *  so the buttons work there and the tests can prove them. Set a job to true only after both have passed. */
-export const TESTED = { product: false, seating: false, targets: false, policy: false };
-export const writesOn = (job) => TESTED[job] === true || (typeof window !== "undefined" && !!window.__qa);
+/** Buttons that write stay off until their same-writes test and review pass. Each screen file uses THE ONE WRITE
+ *  SWITCH (src/next/writes.js) itself: const PASSED = {}; const mayWrite = writeSwitch(PASSED), one key per job.
+ *  writesOn is that same switch with nothing passed, kept only until P17-policy.jsx has its own; remove it then. */
+export const writesOn = writeSwitch({});
 export const NOT_TESTED = "Not tested yet";
 
 /** The viewer today's app hands Engine Policy (App.jsx, the ENGINE_POLICY route): the Auth email, the permission
