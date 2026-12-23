@@ -7,7 +7,7 @@ import React, { useEffect } from "react";
 import { when } from "../../device/DeviceCodesCard";
 import { deviceGatesOn } from "../../device/deviceGatesSwitch";
 import { useRoot } from "../engine";
-import { mayMakeCodes, useDeviceCodes } from "../hosts/P25-team.jsx";
+import { NOT_TESTED, NotTested, mayMakeCodes, useDeviceCodes, writesOn } from "../hosts/P25-team.jsx";
 import { Button, Group, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Warn, showToast } from "../kit";
 import { CheckRow, Field } from "../parts";
 
@@ -22,8 +22,8 @@ export function DeviceCodes() {
 
   const { list, now } = C, busy = !!C.busy;
   const refresh = <IconButton icon="restock" label="Refresh" data-act="refresh" disabled={list.loading} onClick={C.load} />;
-  const shared = C.kind === "shared";
-  const make = <div className="nx-foot"><Button busy={C.busy === "create"} disabled={!C.name.trim() || busy} data-act="make-code" onClick={() => C.create()}>Make Code</Button></div>;
+  const shared = C.kind === "shared", on = writesOn("devices");
+  const make = <div className="nx-foot"><Button busy={C.busy === "create"} disabled={!C.name.trim() || busy || !on} data-act="make-code" onClick={() => C.create()}>Make Code</Button>{!on && <NotTested />}</div>;
   const none = (text) => <Row title={<span className="nx-l2">{text}</span>} />;
   return (
     <Page title="Device Codes" trail={refresh} footer={make}>
@@ -37,7 +37,7 @@ export function DeviceCodes() {
       <Group header="Make a Code" footer="Every phone on the shared login needs its own code. A person's code works on up to 2 devices; a shop device's code on 1.">
         <div className="nx-row"><Segmented label="Code for" options={[["person", "A Person"], ["shared", "A Shop Device"]]} value={C.kind} onChange={C.setKind} /></div>
         <Field label={shared ? "Device" : "Name"} value={C.name} onChange={C.setName} maxLength={40} placeholder={shared ? "e.g. Hub 2 tablet" : "Person's name"}
-          aria-label={shared ? "Device name" : "Person's name"} onEnter={() => C.create()} data-testid="code-name" />
+          aria-label={shared ? "Device name" : "Person's name"} onEnter={() => { if (on) C.create(); }} data-testid="code-name" />
       </Group>
       <Group header="Division This Device Works In">
         <div className="nx-row" role="radiogroup" aria-label="Section"><Segmented label="Section" options={[1, 2].map((n) => [n, C.sectionLabel(n)])} value={C.section} onChange={C.setPickedSection} /></div>
@@ -49,16 +49,16 @@ export function DeviceCodes() {
         <State icon="warning" title="The List Did Not Load" text={list.error} action={{ text: "Try Again", onClick: C.load }} />
       ) : list.loading && !list.devices.length ? <SkeletonRows n={4} photo={29} /> : (
         <>
-          <Group header={`Devices (${C.activeDevices.length})`}>
+          <Group header={`Devices (${C.activeDevices.length})`} footer={on ? undefined : `Revoke: ${NOT_TESTED}.`}>
             {!list.loading && !C.activeDevices.length && none("No devices enrolled yet.")}
             {C.activeDevices.map((d) => (
               <Row key={d.deviceId} data-device-row={d.deviceId}
                 title={`${d.personName || "—"}${d.kind === "shared" ? " (shop device)" : ""}`}
                 sub={<>{d.deviceType || "Unknown device"} · {C.sectionLabel(d.section)}<br />Enrolled {when(d.enrolledAtMs, now)} · Last seen {when(d.lastSeenAtMs, now)} · {s(d.rejectCount, "reject")}</>}
-                right={<button type="button" className="nx-cap nx-cap--grey nx-red" data-act="revoke-device" aria-label={`Revoke ${d.personName || "this"} device`} disabled={busy} onClick={() => C.revoke("device", d.deviceId)}>Revoke</button>} />
+                right={<button type="button" className="nx-cap nx-cap--grey nx-red" data-act="revoke-device" aria-label={`Revoke ${d.personName || "this"} device${on ? "" : `. ${NOT_TESTED}`}`} title={on ? undefined : NOT_TESTED} disabled={busy || !on} onClick={() => C.revoke("device", d.deviceId)}>Revoke</button>} />
             ))}
           </Group>
-          <Group header="People and Shop Devices">
+          <Group header="People and Shop Devices" footer={on ? undefined : `Revoke: ${NOT_TESTED}.`}>
             {!list.loading && !list.people.length && none("No codes made yet.")}
             {list.people.map((p) => (
               <Row key={p.personId} data-person-row={p.personId}
@@ -66,7 +66,7 @@ export function DeviceCodes() {
                 sub={p.status === "active"
                   ? `Code on ${p.devices} of ${s(p.maxDevices, "device")} · made ${when(p.createdAtMs, now)}${p.createdBy ? ` by ${p.createdBy}` : ""}`
                   : `Revoked ${when(p.revokedAtMs, now)}`}
-                right={p.status === "active" ? <button type="button" className="nx-cap nx-cap--grey nx-red" data-act="revoke-person" aria-label={`Revoke ${p.name}`} disabled={busy} onClick={() => C.revoke("person", p.personId)}>Revoke</button> : null} />
+                right={p.status === "active" ? <button type="button" className="nx-cap nx-cap--grey nx-red" data-act="revoke-person" aria-label={`Revoke ${p.name}${on ? "" : `. ${NOT_TESTED}`}`} title={on ? undefined : NOT_TESTED} disabled={busy || !on} onClick={() => C.revoke("person", p.personId)}>Revoke</button> : null} />
             ))}
           </Group>
           <Group header={`Revoked Devices (${C.oldDevices.length})`}>

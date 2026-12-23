@@ -1,7 +1,8 @@
 // P25-team: staff accounts (you.team, you.team.person), device codes (you.devices), order alerts (you.alerts).
 // One job per action. The old app is opened at its address (#admin/...), the new one through the You tab.
 // Made-up people only (seed.js): qa-u7 has no permissions and no stock role, qa-u4 a few permissions, qa-u8 a short name.
-const owner = { as: "super", size: "iphone" };
+// qa.p25.writes turns on the buttons that ship switched off ("Not tested yet", hosts/P25-team.jsx); the old app ignores it.
+const owner = { as: "super", size: "iphone", store: { "qa.p25.writes": "1" } };
 const go = (hash) => async (p) => { await p.evaluate((h) => { window.location.hash = h; }, hash); await p.settle(); };
 const you = async (p, key) => { await p.tap(".nx-tab[data-tab=you]"); await p.tap(`[data-to='${key}']`); };
 const team = (p) => you(p, "you.team");
