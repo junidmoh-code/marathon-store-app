@@ -23,7 +23,7 @@ import { LIST_SEARCH, ListContext } from "./P19-catalogue-more.jsx";
 // SAME-WRITES GATE (Junid, 23 Dec 22:55): on the preview (live data) a control that writes stays off and says
 // "Not tested yet" until its same-writes job (scripts/diag/newapp/writes/P19-catalogue.mjs) AND its review have
 // passed; then its key goes in here. Keys: photo, box-photo, name.save, type, sizes, receive, prices, shoebox,
-// printed-barcode, hubs, delete, names-decide, names-bulk, names-run, issues.open.
+// printed-barcode, hubs, delete, names-decide, names-bulk, names-run.
 export const PASSED = {};   // "delete": true only with a named passed same-writes job AND review
 export const tested = writeSwitch(PASSED);   // the one switch (../writes.js): on in the made-up-data build only
 /** A handler that does nothing while its write is switched off (the button is off too). */
@@ -58,20 +58,15 @@ const hhmm = (ms) => { try { return new Date(ms).toLocaleTimeString([], { hour: 
 
 /** Today's NEEDS A PERSON block (SaveIssuesList, drawn on the list by AdminView): products saved with the instant
  *  Save whose background steps are still missing 30 minutes later, in today's words. The list is read once, by the
- *  host (useSaveIssues). "Open" stays off ("Not tested yet", key issues.open) until its job and review pass. */
-export function NeedsPerson({ issues, onOpen }) {
+ *  host (useSaveIssues). No "Open": AdminView gives the old list no onOpen, so today shows none. */
+export function NeedsPerson({ issues }) {
   const list = Array.isArray(issues) ? issues : [];
   if (!list.length) return null;
-  const off = !tested("issues.open");
   return (
     <Group header={`Needs a Person · ${list.length}`}>
       {list.map((x) => (
-        <React.Fragment key={x.productId}>
-          <Row data-save-issue={x.productId} title={<span className="nx-clip">{x.name}</span>}
-            sub={<>{x.sku ? `SKU ${x.sku} · ` : ""}saved {hhmm(x.savedAt)}<br /><span className="nx-yellow">Saved, but {issueText(x.missing)}.</span></>} />
-          <Row button data-act="issue-open" data-product={x.productId} title="Open" sub={off ? NOT_TESTED : undefined}
-            disabled={off} onClick={guard("issues.open", () => onOpen(x.productId))} />
-        </React.Fragment>
+        <Row key={x.productId} data-save-issue={x.productId} title={<span className="nx-clip">{x.name}</span>}
+          sub={<>{x.sku ? `SKU ${x.sku} · ` : ""}saved {hhmm(x.savedAt)}<br /><span className="nx-yellow">Saved, but {issueText(x.missing)}.</span></>} />
       ))}
     </Group>
   );
@@ -130,7 +125,7 @@ export function ProductList() {
               P20's Still Saving, shown only while one is on its way. */}
           {saving.length > 0 && can("products.add.saving") && <NavRow to="products.add.saving" icon="clock" count={saving.length} sub="On the way" />}
         </Group>
-        <NeedsPerson issues={issues} onOpen={(id) => nav.push("products.detail", { productId: id })} />
+        <NeedsPerson issues={issues} />
         {list.length === 0
           ? <State icon={A.productSearch.trim() ? "search" : "tag"} title={A.productSearch.trim() ? "No Results" : "No Products Here Yet"}
             text={A.productSearch.trim() ? "No products match your search." : `No ${A.typeFilter} products yet.`}
