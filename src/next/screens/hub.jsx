@@ -33,7 +33,8 @@ import { writeSwitch } from "../writes";
 // What the queue can do that no same-writes test covers yet. Off on live data; Sent, Out, another size, display pairs
 // from the row, the label from the row and the layby buttons are tested (scripts/diag/newapp/writes/slice.mjs).
 // Tests: slice-off.mjs (n11 and J-8eae8cb8, 24 Dec); review a0b2, 24 Dec.
-const PASSED = { sendFromOrder: true, sendNoSize: true, reprintFromOrder: true, retry: true };
+// Not retry: when its message closes, a second tap can land on the button that was under it.
+const PASSED = { sendFromOrder: true, sendNoSize: true, reprintFromOrder: true };
 const mayWrite = writeSwitch(PASSED);
 export const HUB_LISTS = { queue: ["orders.queue", "tray"], clothing: ["orders.refills", "shirt"], refills: ["orders.display", "swap"], layby: ["orders.layby", "parcel"], marathon: ["orders.pulls", "send"], concrete: ["orders.concrete", "building"] };
 const hubName = (h) => HUB_LABELS[h] || labelFor(h) || h || "Hub";

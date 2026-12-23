@@ -35,7 +35,7 @@ describe("a button that writes", () => {
   it("the slice's untested actions ask the switch where they act, not only on the button", () => {
     const shop = fs.readFileSync("src/next/screens/shop.jsx", "utf8"), hub = fs.readFileSync("src/next/screens/hub.jsx", "utf8");
     // Only these have a passed test and review (slice-off.mjs, 24 Dec); a new name here needs both.
-    expect(shop).toContain("const PASSED = { displayPairSell: true };"); expect(hub).toContain("const PASSED = { sendFromOrder: true, sendNoSize: true, reprintFromOrder: true, retry: true };");
+    expect(shop).toContain("const PASSED = { displayPairSell: true };"); expect(hub).toContain("const PASSED = { sendFromOrder: true, sendNoSize: true, reprintFromOrder: true };");
     expect(hub).toContain("onClick: once(p.retry)");
     expect(shop).toContain(`{admin && mayWrite("productActions") && createPortal(<ProductActionSheet`);
     // Find by Label is its own screen (P01): the photo reader is mounted only when "labelRead" may write.
