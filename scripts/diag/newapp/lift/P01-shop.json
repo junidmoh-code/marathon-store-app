@@ -1,0 +1,4 @@
+[
+  { "source": "components/assistant/AssistantLabelFinder.jsx", "component": "AssistantLabelFinder", "hook": "useLabelFinderEngine", "last": "searchRows", "what": "finding a product by its tongue label" },
+  { "source": "components/bfCandidates/BfSaleStoreList.jsx", "component": "BfSaleStoreList", "hook": "useBfSaleStoreListEngine", "last": "shown", "what": "the sale re-tag list of each shop" }
+]

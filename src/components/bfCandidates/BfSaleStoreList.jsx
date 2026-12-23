@@ -7,22 +7,18 @@
 // Read only.
 import React, { useEffect, useState } from "react";
 import { FONT, BG, GLASS, GRAY, AMBER, RED, bGray, tabOn, tabOff } from "../stock/ui";
+/*@engine*/
+import {
+  useBfSaleStoreListEngine,
+} from "./BfSaleStoreList.engine.jsx";
+/*@engine end*/
 
 const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number(p).toFixed(2)}`);
 
-export default function BfSaleStoreList({ api, store = null, onExit }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-  const [at, setAt] = useState(store);
-  // An alert for another store, tapped while this list is open, moves the list to that store.
-  useEffect(() => { setAt(store); }, [store]);
-  useEffect(() => {
-    let live = true;
-    api.storeList().then((d) => { if (live) setData(d); }).catch((e) => { if (live) setError(String((e && e.message) || e)); });
-    return () => { live = false; };
-  }, [api]);
-  const stores = (data && data.stores) || [];
-  const shown = stores.find((s) => s.loc === at) || stores[0] || null;
+export default function BfSaleStoreList({ api, store = null, onExit }) {/*@lifted useBfSaleStoreListEngine (BfSaleStoreList.engine.jsx)*/
+  const {
+    data, error, setAt, stores, shown,
+  } = useBfSaleStoreListEngine({ api, store, onExit });/*@back*/
   return (
     <div style={{ minHeight: "100vh", background: BG, color: "#fff", fontFamily: FONT, padding: "12px 14px 40px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, maxWidth: 760, margin: "0 auto" }}>
