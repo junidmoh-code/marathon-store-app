@@ -12,7 +12,7 @@ import { useProductNameEditorEngine } from "../../components/admin/ProductNameEd
 import { copyText, useIdentityChipEngine } from "../../components/shared/IdentityLine.engine.jsx";
 import { usePriceFlagEngine } from "../../components/admin/PriceFlag.engine.jsx";
 import PrintedBarcodeCapture from "../../components/admin/PrintedBarcodeCapture";
-import { hasBoxTools } from "../../components/shared/FindBox";
+import { FindBoxPanel, UploadBoxPanel, boxKindOf, hasBoxTools } from "./P19-catalogue-box.jsx";
 import { labelIsRedundant } from "../../components/stock/printedBarcodeStore";
 import { labelFor, transferTargets } from "../../components/stock/locations";
 import { SizeTag } from "../../components/SizeTag";
@@ -97,10 +97,12 @@ function Detail({ D, app, nav }) {
             {p.photoBoxUrl && <Row red title="Remove Box Photo" sub={why("box-photo")} disabled={!can("box-photo") || D.boxUploading} onClick={guard("box-photo", D.removeBoxPhoto)} data-act="remove-box-photo" />}
           </Group>
         </>}
-        {hasBoxTools(p) && <Group header="Find the Box" footer="Find the brand's box online or upload a photo of it, for the house-style photos.">
-          <Row button title="Find Box" sub={NOT_READY} disabled data-act="find-box" />
-          <Row button title="Upload Box" sub={NOT_READY} disabled data-act="upload-box" />
-        </Group>}
+        {/* FIND BOX / UPLOAD BOX (C313/C314): drawn by P19-catalogue-box.jsx on the lifted engines; "Not ready yet" until
+            productBoxApi is a shared helper in engine/core. */}
+        {hasBoxTools(p) && <>
+          <FindBoxPanel r={{ pid: p.id, name: p.name }} kind={boxKindOf(p)} api={core.productBoxApi} header="Find the Box" />
+          <Group><UploadBoxPanel pid={p.id} kind={boxKindOf(p)} api={core.productBoxApi} /></Group>
+        </>}
 
         {/* NAME, STYLE CODE */}
         {nameCall() ? <NameSection p={p} allProducts={allProducts} D={D} /> : <Group header="Name" footer={NOT_READY}><Row title={p.name} data-testid="name-text" /></Group>}
@@ -159,14 +161,14 @@ function Detail({ D, app, nav }) {
 /** Today's ProductNameEditor, its logic lifted word for word (useProductNameEditorEngine). */
 function NameSection({ p, allProducts, D }) {
   const E = useProductNameEditorEngine({ product: p, allProducts, call: nameCall(), deviceId: getDeviceId(), buildExtras: D.nameExtras, beforeSave: () => core.seedSearchIdentityFrom(p) });
-  const off = !can("name");
+  const off = !can("name.save");
   const foot = <>{E.message && <span role={E.bad ? "alert" : "status"} data-testid="name-status" className={E.bad ? "nx-red" : E.status?.kind === "saved" ? "nx-green" : undefined}>{E.message} </span>}
-    {why("name") || "A product with stock or sales can only be renamed by the owners. Every rename is logged."}</>;
-  if (!E.editing) return <Group header="Name" footer={foot}><Row title={p.name} data-testid="name-text" value="Edit" chevron disabled={off} onClick={guard("name", E.start)} data-act="name-edit" /></Group>;
+    {why("name.save") || "A product with stock or sales can only be renamed by the owners. Every rename is logged."}</>;
+  if (!E.editing) return <Group header="Name" footer={foot}><Row title={p.name} data-testid="name-text" value="Edit" chevron disabled={off} onClick={guard("name.save", E.start)} data-act="name-edit" /></Group>;
   return (
     <Group header="Name" footer={foot}>
-      <Field label="Name" value={E.draft} disabled={E.saving} data-testid="name-input" onChange={(t) => { E.setDraft(t); if (E.status?.kind === "error") E.setStatus(null); }} onKeyDown={(e) => { if (e.key === "Escape") E.cancel(); }} onEnter={guard("name", E.save)} />
-      <Row button title={E.saving ? "Saving…" : "Save Name"} disabled={off || !E.canSave} onClick={guard("name", E.save)} data-act="name-save" />
+      <Field label="Name" value={E.draft} disabled={E.saving} data-testid="name-input" onChange={(t) => { E.setDraft(t); if (E.status?.kind === "error") E.setStatus(null); }} onKeyDown={(e) => { if (e.key === "Escape") E.cancel(); }} onEnter={guard("name.save", E.save)} />
+      <Row button title={E.saving ? "Saving…" : "Save Name"} disabled={off || !E.canSave} onClick={guard("name.save", E.save)} data-act="name-save" />
       <Row button title="Cancel" disabled={E.saving} onClick={E.cancel} data-act="name-cancel" />
     </Group>
   );

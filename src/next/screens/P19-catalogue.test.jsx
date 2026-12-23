@@ -12,7 +12,7 @@ vi.mock("../nav", async (real) => ({ ...(await real()), useNav: () => m.nav, use
 vi.mock("../overlays", () => ({ useOverlay: () => {} }));
 vi.mock("../parts/osk.jsx", () => ({ oskWanted: () => false, useOsk: (t, o = {}) => ({ props: { inputMode: o.inputMode }, focus() {}, blur() {}, node: null }) }));
 vi.mock("./shared", () => ({ ProductPic: () => null, OrderPic: () => null, Photos: () => null, useGrow: (n) => [n, null] }));
-vi.mock("../../engine/core", () => ({ HUB_LABELS: { hub1: "Hub 1", hub2: "Hub 2" }, getProductHubs: (p) => p.hubs || [], NAME_HIGH_CONFIDENCE: 0.85, seedSearchIdentityFrom: () => {}, get setProductNameCall() { return m.nameCall; } }));
+vi.mock("../../engine/core", () => ({ HUB_LABELS: { hub1: "Hub 1", hub2: "Hub 2" }, getProductHubs: (p) => p.hubs || [], NAME_HIGH_CONFIDENCE: 0.85, seedSearchIdentityFrom: () => {}, get setProductNameCall() { return m.nameCall; }, get productBoxApi() { return m.boxApi; } }));
 vi.mock("../../createProduct/outboxBrowser", () => ({ useSavingProducts: () => m.saving }));
 vi.mock("../../firebase", () => ({ functions: {} }));
 vi.mock("firebase/functions", () => ({ httpsCallable: () => () => { throw new Error("no server calls in tests"); } }));
@@ -21,7 +21,7 @@ vi.mock("../../components/shared/IdentityLine.engine.jsx", () => ({ copyText: as
 vi.mock("../../components/admin/PriceFlag.engine.jsx", () => ({ usePriceFlagEngine: () => ({ why: m.priceWhy }) }));
 vi.mock("../../utils/styleCode", () => ({ formatStyleCodeForDisplay: (c) => c }));
 vi.mock("../../components/admin/PrintedBarcodeCapture", () => ({ default: () => <span data-testid="printed-capture" /> }));
-vi.mock("../../components/shared/FindBox", () => ({ default: () => <span data-testid="findbox" />, UploadBox: () => <span data-testid="uploadbox" />, hasBoxTools: (p) => p.productType !== "clothing", boxKindOf: () => "shoe" }));
+vi.mock("./P19-catalogue-box.jsx", () => ({ FindBoxPanel: ({ api }) => <span data-act="find-box" data-api={api ? "yes" : "no"} />, UploadBoxPanel: ({ api }) => <span data-act="upload-box" data-api={api ? "yes" : "no"} />, hasBoxTools: (p) => p.productType !== "clothing", boxKindOf: () => "shoe" }));
 vi.mock("../../components/stock/printedBarcodeStore", () => ({ labelIsRedundant: () => false }));
 vi.mock("../../components/stock/locations", () => ({ labelFor: (id) => (id === "central" ? "Central" : id), transferTargets: () => [{ id: "central" }, { id: "hub1" }] }));
 vi.mock("../../components/SizeTag", () => ({ SizeTag: ({ size }) => <>{size}</> }));
@@ -37,7 +37,7 @@ vi.mock("../parts", async (orig) => ({ ...(await orig()), LongList: ({ items, ke
 
 const listMod = await import("./P19-catalogue.jsx");
 const { ProductList, rowMeta, PASSED, tested } = listMod;
-const ALL = ["photo", "box-photo", "name", "type", "sizes", "receive", "prices", "shoebox", "printed-barcode", "hubs", "delete", "names-decide", "names-bulk", "names-run"];
+const ALL = ["photo", "box-photo", "name.save", "type", "sizes", "receive", "prices", "shoebox", "printed-barcode", "hubs", "delete", "names-decide", "names-bulk", "names-run"];
 const allOn = () => { for (const k of ALL) PASSED[k] = true; };
 const detailMod = await import("./P19-catalogue-detail.jsx");
 const namesMod = await import("./P19-catalogue-names.jsx");
@@ -64,7 +64,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   m.nav = { tab: "products", stacks: { products: [{ key: "products.home", params: {}, id: 1 }, { key: "products.list", params: {}, id: 2 }] }, scrollers: new Map(), push: vi.fn(), pop: vi.fn() };
   m.app = { products: [SHOE, SHIRT], isSuperAdmin: true, access: { canOpen: () => true } };
-  m.saving = []; for (const k of Object.keys(PASSED)) delete PASSED[k]; m.E = null; m.nameCall = undefined; m.copied = []; m.priceWhy = null; m.codes = [];
+  m.saving = []; for (const k of Object.keys(PASSED)) delete PASSED[k]; m.E = null; m.nameCall = undefined; m.copied = []; m.priceWhy = null; m.codes = []; m.boxApi = undefined;
   for (const [k, x] of Object.entries(pkg.more)) SCREENS[k] = SCREENS[k] || x;   // as packages.js does in the app
 });
 afterEach(async () => { if (r) await act(async () => { r.unmount(); }); r = null; });
@@ -103,13 +103,22 @@ describe("products.list", () => {
     m.app = { ...m.app, access: { canOpen: (k) => k !== "products.add" } }; await draw(<ProductList />);
     expect(all((x) => x.props["data-act"] === "add-product")).toHaveLength(0);
   });
-  it("the category is chosen from today's buckets, with their counts", async () => {
+  it("the category is one tap, as today: a wrapping row of today's buckets with their counts", async () => {
     m.A = admin(); await draw(<ProductList />);
-    const sheet = r.root.find((x) => x.props.title === "Which products?" && Array.isArray(x.props.items));
-    const clothing = sheet.props.items.find((i) => String(i.text).startsWith("Clothing"));
-    expect(clothing.text).toContain("1");
-    await act(async () => { clothing.onClick(); });
+    expect(by("data-cat", "Footwear").props["aria-checked"]).toBe(true);
+    expect(textOf(by("data-cat", "Clothing"))).toBe("Clothing (1)");
+    await press(by("data-cat", "Clothing"));
     expect(m.A.setTypeFilter).toHaveBeenCalledWith("Clothing");
+  });
+  it("the \"…\" menu: Assign Categories goes to P21's products.categories, only for whom it opens", async () => {
+    SCREENS["products.categories"] = SCREENS["products.categories"] || { title: "Categories" };
+    m.A = admin({ assignCategoryCount: 5 }); await draw(<ProductList />);
+    const menu = () => r.root.find((x) => x.props.label === "Other product lists" && Array.isArray(x.props.items));
+    const assign = menu().props.items.find((i) => i && i.key === "assign");
+    expect(assign.text).toBe("Assign Categories (5)");
+    await act(async () => { assign.onClick(); }); expect(m.nav.push).toHaveBeenCalledWith("products.categories");
+    m.app = { ...m.app, access: { canOpen: (k) => k !== "products.categories" } }; await draw(<ProductList />);
+    expect(menu().props.items.some((i) => i && i.key === "assign")).toBe(false);
   });
   it("an empty search result says so and offers to clear it; an empty category says so", async () => {
     m.A = admin({ productSearch: "zzz", filteredProducts: [] }); await draw(<ProductList />);
@@ -144,7 +153,10 @@ describe("products.detail", () => {
   it("draws every section of today's page", async () => {
     m.D = detail(); await draw(<ProductDetail productId="p1" />);
     for (const t of ["Never sold · 0 orders all-time", "Replace Photo", "Box Photo", "Name", "Style Code", "Type", "Available Sizes", "Receive Stock", "Pricing (ZAR)", "Shoebox Option", "Identifiers", "Hubs", "Delete Product", "Add Box Photo"]) expect(text(), t).toContain(t);
-    expect(text()).toContain("Not ready yet");   // Find Box, Upload Box and the rename wait for the helper lift
+    expect(text()).toContain("Not ready yet");   // here the fake core has no rename callable
+    expect(by("data-act", "find-box").props["data-api"]).toBe("no");
+    m.boxApi = { boxFind: () => {} }; await draw(<ProductDetail productId="p1" />);
+    expect(by("data-act", "find-box").props["data-api"]).toBe("yes"); expect(by("data-act", "upload-box").props["data-api"]).toBe("yes");
     expect(by("data-act", "find-box").props["data-act"]).toBe("find-box");
     expect(all((x) => x.props["data-hub"] === "hubC")).toHaveLength(0);
     expect(by("data-size", "7").props["aria-pressed"]).toBe(true);

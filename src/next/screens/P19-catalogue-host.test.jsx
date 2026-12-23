@@ -4,10 +4,10 @@ import React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ adminCalls: 0, detailCalls: 0, adminBusy: false, nav: null }));
+const m = vi.hoisted(() => ({ adminCalls: 0, detailCalls: 0, adminBusy: false, nav: null, log: [], detailArgs: null }));
 vi.mock("../nav", () => ({ useNav: () => m.nav }));
-vi.mock("../../engine/admin", () => ({ useAdminEngine: () => { m.adminCalls += 1; return { addFormBusy: m.adminBusy, saving: false, insightsLog: [], receivePrefill: null, setReceivePrefill() {} }; } }));
-vi.mock("../../engine/productDetail", () => ({ useProductDetailEngine: ({ product }) => { m.detailCalls += 1; return { product, recvBusy: false }; } }));
+vi.mock("../../engine/admin", () => ({ useAdminEngine: () => { m.adminCalls += 1; return { addFormBusy: m.adminBusy, saving: false, insightsLog: m.log, receivePrefill: null, setReceivePrefill() {} }; } }));
+vi.mock("../../engine/productDetail", () => ({ useProductDetailEngine: (args) => { m.detailCalls += 1; m.detailArgs = args; return { product: args.product, recvBusy: false }; } }));
 vi.mock("../../engine/names", () => ({ useNameReviewEngine: () => ({ pending: [] }) }));
 vi.mock("../../components/admin/duplicateGate", () => ({ prefillIsFresh: () => false }));
 vi.mock("../../utils/serverTime", async (orig) => ({ ...(await orig()), serverNowMs: () => 0 }));
@@ -32,6 +32,13 @@ describe("AdminHost", () => {
     expect(m.adminCalls).toBeLessThan(6); expect(m.detailCalls).toBeLessThan(10);
     expect(seen.A).toBeTruthy(); expect(seen.D.product.id).toBe("p1");
     expect(onHeld).toHaveBeenLastCalledWith(false);
+  });
+  it("the activity line's sales: the admin engine's all-time log (useInsightsWindow, not the provider) reaches the product's engine", async () => {
+    m.log = [{ action: "collected", productId: "p1", timestamp: "2026-12-22T10:00:00Z" }];
+    await act(async () => { r = create(<AdminHost app={app} onExit={() => {}} onHeld={() => {}} />); });
+    expect(m.detailArgs.insightsLog).toBe(m.log);
+    expect(m.detailArgs.allProducts).toBe(app.products);
+    m.log = [];
   });
   it("holds the tab while P20's add form is busy", async () => {
     m.adminBusy = true; const onHeld = vi.fn();
