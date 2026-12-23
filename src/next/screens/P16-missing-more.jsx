@@ -5,7 +5,7 @@
 //   AutoSolveHistory.engine.jsx     the solve history, Show older and its Undo (lifted word for word);
 //   MissingProductsScreen.engine.jsx  the Not Listed rows, who may do what (nlCan), their busy marks and the
 //                                   one action function (act.current.notListed), reached through useMissing();
-//   NotListed.jsx                   actionFor (exported), which button a reason gets.
+//   NotListed.engine.jsx            useNotListedRowEngine (Row, lifted): which button a reason gets, and who may.
 // Each view comes two ways:
 //   HiddenProducts / AutoSolveHistory / NotListed   the body alone, for a Cover inside Missing (as today's
 //                                                   screen swaps its list for them);
@@ -19,21 +19,17 @@ import React, { useEffect } from "react";
 import { Group, Menu, Page, Row, Search, SkeletonRows, State, Warn } from "../kit";
 import { ProductPic } from "./shared";
 import { useMissing } from "../hosts/P16-missing.jsx";
-import { writeSwitch } from "../writes";
+import { NOT_TESTED, mayWrite } from "../packages/P16-missing.js";
+import { useNotListedRowEngine } from "../../components/stock/NotListed.engine.jsx";
 import { fmtAt, useHiddenProductsEngine } from "../../components/stock/HiddenProducts.engine.jsx";
 import { useAutoSolveHistoryEngine, when } from "../../components/stock/AutoSolveHistory.engine.jsx";
 import { HIDE_REASONS, reasonLabel } from "../../components/stock/hiddenProductsCore";
-import { actionFor } from "../../components/stock/NotListed";
 import { sectionName } from "../../utils/networkRegistry";
 
-// Jobs whose same-writes test AND review have passed (name the test beside each). None yet.
-const PASSED = {};
-const mayWrite = writeSwitch(PASSED);
-const NOT_TESTED = "Not tested yet";
 
 // The words on the Not Listed buttons (NotListed.jsx line 45, ACTION_LABEL; a constant, not exported).
 const ACTION_LABEL = { unhide: "Unhide", unmark: "Unmark", policy: "Engine Policy" };
-// Which TESTED switch a Not Listed action waits for. "policy" only opens Engine Policy: it writes nothing.
+// Which write-switch key a Not Listed action waits for. "policy" only opens Engine Policy: it writes nothing.
 const ACTION_JOB = { unhide: "unhide", unmark: "unmark", policy: null };
 // Show more on Not Listed: today's drawing adds 200 (MissingProductsScreen.jsx line 226, the onMore it passes).
 const NL_STEP = 200;
@@ -86,7 +82,7 @@ export function HiddenProducts({ B }) {
 export function AutoSolveHistory({ canUndo = true }) {
   const H = useAutoSolveHistoryEngine({ canUndo });
   if (!H.rows.length) return H.log.settled ? <State icon="clock" title="Nothing Solved Yet" /> : <SkeletonRows n={5} photo={44} />;
-  const undoOn = mayWrite("history");
+  const undoOn = mayWrite("historyUndo");
   let anyUndo = false;
   return (
     <div data-history>
@@ -107,7 +103,7 @@ export function AutoSolveHistory({ canUndo = true }) {
             </span>
             {canRow ? (
               <button type="button" className="nx-cap nx-cap--tint" data-undo={u.key} aria-busy={busy || undefined}
-                disabled={busy || !undoOn} onClick={() => { if (!mayWrite("history")) return; H.onUndo(u); }}>{busy ? "…" : "Undo"}</button>
+                disabled={busy || !undoOn} onClick={() => { if (!mayWrite("historyUndo")) return; H.onUndo(u); }}>{busy ? "…" : "Undo"}</button>
             ) : null}
           </div>
         );
@@ -131,9 +127,9 @@ export function NotListed({ B }) {
   }
   let offShown = false;
   const list = rows.slice(0, B.nlLimit).map((r) => {
-    // NotListed.jsx lines 48-49 (Row): which action, and whether this viewer may do it.
-    const act = actionFor(r.reason);
-    const allowed = act && B.nlCan[act];
+    // NotListed.jsx Row, lifted (NotListed.engine.jsx useNotListedRowEngine): which action, and whether this viewer
+    // may do it. It holds no React hook (two plain lines), so it is safe to call per row.
+    const { act, allowed } = useNotListedRowEngine({ row: r, can: B.nlCan });
     const job = act && ACTION_JOB[act];
     const busy = !!B.nlBusy[r.pid];
     const untested = !!job && !mayWrite(job);

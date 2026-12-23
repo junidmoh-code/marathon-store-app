@@ -17,10 +17,11 @@
 const job = { as: "super", role: "missing_products", size: "iphone" };
 const LIVE = "[data-slot-state=live]";
 
-// Old: press and hold the unlabelled spot between the title and History (HiddenProducts.jsx HoldSpot, 600 ms).
-const hold = async (p) => {
-  await p.waitForSelector("[data-title] + div", { visible: true });
-  const r = await p.$eval("[data-title] + div", (e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+// Both apps: press and hold the unlabelled HoldSpot (HiddenProducts.jsx, 600 ms). Old: between the title and History;
+// new: the empty strip above the large title ([data-hold], the same HoldSpot).
+const hold = (sel) => async (p) => {
+  await p.waitForSelector(sel, { visible: true });
+  const r = await p.$eval(sel, (e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
   await p.mouse.move(r.x, r.y); await p.mouse.down(); await p.wait(900); await p.mouse.up(); await p.wait(400);
 };
 
@@ -54,7 +55,7 @@ const O = {
   refresh: (p) => p.tap("[data-action=refresh]"),
   hide: (p) => p.tap(`${LIVE} [data-action=hide]`),
   search: (p, t) => p.type("[data-search-input]", t),
-  hidden: hold,
+  hidden: hold("[data-title] + div"),
   unhide: (p) => p.say("Unhide"),
   sortHidden: (p) => p.say("Newest first"),
   nlUnhide: (p) => p.tap("[data-action=not-listed-unhide]"),
@@ -74,7 +75,7 @@ const N = {
   refresh: (p) => p.tap("[data-act=refresh]"),
   hide: (p) => p.tap(`${LIVE} [data-act=hide]`),
   search: (p, t) => p.type(".nx-search input", t),
-  hidden: async (p) => { await p.tap("[aria-label=More][aria-haspopup=menu]"); await p.say("Hidden", { in: ".nx-menu" }); },
+  hidden: hold("[data-hold] > div"),
   unhide: (p) => p.tap("[data-act=unhide]"),
   sortHidden: (p) => p.tap("[data-act=sort]"),
   nlUnhide: (p) => p.tap("[data-act=not-listed-unhide]"),
