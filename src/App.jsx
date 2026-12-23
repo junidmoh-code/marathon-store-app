@@ -4159,7 +4159,7 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       {/* MARATHON HERO */}
       <div style={{ position:"relative", height:260, overflow:"hidden" }}>
         <img src="/hero/marathon.jpg" alt="Marathon" style={{ position:"absolute", top:0, left:0, width:"100%", height:"100%", objectFit:"contain", objectPosition:"center", mixBlendMode:"lighten", WebkitMaskImage:"radial-gradient(ellipse 72% 42% at center, #000 58%, transparent)", maskImage:"radial-gradient(ellipse 72% 42% at center, #000 58%, transparent)", zIndex:0 }}/>
-        <div style={{ position:"absolute", bottom:0, left:0, right:0, height:100, background:"linear-gradient(transparent,rgba(0,0,0,.45) 60%,transparent)", zIndex:1 }}/>
+        <div style={{ position:"absolute", bottom:0, left:0, right:0, height:100, background:"radial-gradient(ellipse 50% 50% at 50% 70%,rgba(0,0,0,.5),transparent)", zIndex:1 }}/>
         {/* The bare signed-in name, under the Marathon logo — the one who-am-I
             signal now that the floating "Signed in:" pill is gone. Name only:
             no wrapper text, no pill chrome, no sign-out (that's the red row at
