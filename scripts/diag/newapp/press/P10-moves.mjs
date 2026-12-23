@@ -59,7 +59,10 @@ export const screens = [
   { name: "p10-transit", as: "super", go: stock("stock.transit"), steps: [
     { name: "one fewer arrived", do: (p) => p.tap("[data-transfer] button[aria-label^=Less]") },
     { name: "transit lanes switched", do: (p) => p.tap('[role=switch][aria-label="Transit Lanes"]') },
-    { name: "a transfer is received", do: (p) => p.tap("[data-act=receive]"), may: "[data-transfer]" },
+    // A transfer received in full leaves the list, as in today's In Transit (the same engine list `open`,
+    // InTransit.engine.jsx 53-55: status !== "received"). The page gets shorter, and the scroll the tap needed
+    // goes back up, so the large title moves with it. That is meant.
+    { name: "a transfer is received", do: (p) => p.tap("[data-act=receive]"), may: "[data-transfer], .nx-large" },
   ] },
   { name: "p10-transit-warehouse", as: "warehouse", go: stock("stock.transit") },
   { name: "p10-excess", as: "super", go: stock("stock.excess"), may: ".nx-state, [data-card]", steps: [
