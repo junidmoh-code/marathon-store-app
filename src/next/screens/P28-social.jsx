@@ -27,7 +27,7 @@ import { MAX_GENERATIONS_PER_DAY, MAX_PER_FORMAT, MAX_TOTAL_PER_DAY, SECTIONS, f
 import { useRoot } from "../engine";
 import { Button, Group, IconButton, Menu, Page, Photo, Row, Segmented, Sheet, Shelf, SkeletonRows, State, Switch, SwitchRow, Warn, cx, showToast } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { CheckRow, DateField, Field, TextArea } from "../parts";
+import { CheckRow, CurrentAppRow, DateField, Field, TextArea } from "../parts";
 import { writeSwitch } from "../writes";
 import { useGrow } from "./shared";
 
@@ -52,6 +52,11 @@ const NOT_TESTED = "Not tested yet";
 const Untested = ({ jobs }) => (jobs.every((j) => mayWrite(j)) ? null : <span className="nx-t-fn nx-l2" data-testid="not-tested">{NOT_TESTED}</span>);
 
 const SEGMENTS = [["queue", "Queue"], ["album", "Album"], ["generate", "Generate"], ["styles", "Styles"]];
+/** The writing buttons of each segment. Revive Publisher sits above all of them; the album has none of its own. */
+const SEGMENT_JOBS = {
+  queue: ["approve", "unapprove", "post-now", "put-back", "throw-away", "save-caption", "platforms", "schedule", "yes-posted", "not-posted", "discard-broken"],
+  album: [], generate: ["generate"], styles: ["add-refs", "style-on", "style-save", "style-delete", "delete-broken"],
+};
 const STATUS_TONE = { draft: "nx-amber", approved: "nx-green", posting: "nx-amber", posted: "nx-green", failed: "nx-red" };
 const title1 = (s) => String(s || "").replace(/^./, (c) => c.toUpperCase());
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -376,6 +381,7 @@ export function SocialScreen() {
   const settings = app?.access?.canOpen("you.social.settings") && <IconButton icon="gear" label="Social Settings" data-to="you.social.settings" onClick={() => nav.push("you.social.settings")} />;
   return (
     <Page title="Social" trail={settings} under={<Segmented label="Social" options={SEGMENTS} value={seg} onChange={setSeg} />} stick={56}>
+      <CurrentAppRow screen="you.social" may={["revive", ...SEGMENT_JOBS[seg]].map((j) => mayWrite(j))} />
       <PublisherGroup />
       {seg === "queue" && (front ? <QueueBody /> : <SkeletonRows n={5} photo={56} />)}
       {seg === "album" && <AlbumBody products={app?.products || []} />}
@@ -403,9 +409,10 @@ export function SocialSettings() {
   const P = usePolicyEngine({ onNotice: notify, notice: null });
   if (P.error) return <Page title="Social Settings"><State icon="warning" title="The Policy Did Not Load" text={String(P.error)} /></Page>;
   if (!P.loaded) return <Page title="Social Settings"><SkeletonRows n={6} photo={29} /></Page>;
-  const footer = <><Untested jobs={["policy-save"]} /><Button busy={P.busy} disabled={P.overTotal || !mayWrite("policy-save")} data-act="policy-save" data-write="policy-save" onClick={gate("policy-save", P.save)}>Save</Button></>;
+  const footer = <div className="nx-foot"><Untested jobs={["policy-save"]} /><Button busy={P.busy} disabled={P.overTotal || !mayWrite("policy-save")} data-act="policy-save" data-write="policy-save" onClick={gate("policy-save", P.save)}>Save</Button></div>;   // Page draws footer as given: nx-foot gives it its place at the bottom
   return (
     <Page title="Social Settings" footer={footer}>
+      <CurrentAppRow screen="you.social" may={[mayWrite("policy-save")]} />
       <Group header="Today's Timeline" footer="This runs on its own every morning at 06:00 SAST, with no approval needed: the same automated run the queue already fills up from.">
         {P.timeline.length === 0 ? <Row title={<span className="nx-l2">Nothing scheduled. Add a time below.</span>} />
           : P.timeline.map((row, i) => <Row key={i} title={<span className="nx-num nx-amber">{formatTime12h(row.time)}</span>} value={row.label} />)}

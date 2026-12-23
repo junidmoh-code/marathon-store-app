@@ -5,7 +5,7 @@
 // GATE: the card is engine_policy; each segment asks enginePolicyVisibleForViewer again, as the old tabs did (Gate 2c,
 // Gate 2d). Each segment's reads start when it is drawn and stop when it is left, as the old tabs' did.
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { enginePolicyVisibleForViewer } from "../../config/enginePolicy";
+import { enginePolicySeatingMovable, enginePolicySeatingWritable, enginePolicyVisibleForViewer } from "../../config/enginePolicy";
 import { BUCKET, BUCKET_ORDER, BUCKET_TITLE, FLAG, FLAG_LABEL } from "../../components/stock/armingCore";
 import { labelFor } from "../../components/stock/locations";
 import { useSeatingTabEngine } from "../../components/stock/SeatingTab.engine.jsx";
@@ -15,12 +15,17 @@ import CameraScanner from "../../components/stock/CameraScanner";
 import { sectionName } from "../../utils/networkRegistry";
 import { useRoot } from "../engine";
 import { Button, Cover, Group, IconButton, NavRow, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Warn } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { Photos, ProductPic } from "./shared";
 import { viewerOf } from "../packages/P17-policy.js";
-import { SeatLine, SeatSheet, Tags, plural, useArmingListEffects } from "./P17-policy-parts.jsx";
+import { SeatLine, SeatSheet, Tags, maySeat, plural, useArmingListEffects } from "./P17-policy-parts.jsx";
 import { flashToast } from "./P17-policy-product.jsx";
+
+/** The seat sheet's jobs this person has (as useSeatingActions asks): moving, and what writes a target row. */
+const seatJobs = (viewer) => [...(enginePolicySeatingMovable(viewer) ? ["seat-move"] : []), ...(enginePolicySeatingWritable(viewer) ? ["seat-switch-off", "seat-reseat", "target-save", "target-clear"] : [])];
+const SeatsInCurrentApp = ({ viewer }) => <CurrentAppRow screen="stock.settings" may={seatJobs(viewer).map((j) => maySeat(j))} />;
 
 export function SeatingArming({ seg: first, productId }) {
   // Draws while this screen is in front, on whichever tab it was opened (as stock.product, b9848e72).
@@ -57,6 +62,7 @@ function SeatingPane({ segs, app, viewer, productId, picked }) {
           <Search value={query} onChange={(t) => { setQuery(t); E.setError(""); }} placeholder="Search a product, or scan" aria-label="Search a product">
             <IconButton icon="scan" label="Scan" onClick={() => E.setCamera(true)} data-act="scan" />
           </Search></div>}>
+        <SeatsInCurrentApp viewer={viewer} />
         {error && <Group footer={<Warn text={error} />}><Row title="Search or Scan Again" /></Group>}
         {query.trim() && !matches.length && <State icon="search" title="No Product Matches That" />}
         {query.trim() && matches.length > 0 && (
@@ -127,6 +133,7 @@ function ArmingPane({ segs, app, viewer }) {
   return (
     <>
       <Page title="Seating and Arming" under={under} trail={<IconButton icon="returns" label="Refresh" disabled={loading} onClick={E.load} data-act="refresh" />}>
+        <SeatsInCurrentApp viewer={viewer} />
         {error && <Group footer={<Warn text={error} />}><Row title="Refresh to Try Again" /></Group>}
         {configError && <Group footer={<Warn text="The engine policy could not be read. Every count above is against an empty policy." />}><Row title="Policy Not Read" /></Group>}
         {!index && (loading || !configSettled) && <><div className="nx-note nx-t-fn">{loading ? "Reading both hubs…" : "Reading the policy…"}</div><SkeletonRows n={6} photo={56} /></>}

@@ -3,7 +3,7 @@
 import { PHOTO, give } from "./P27-customers-t.mjs";
 const base = { as: "super", size: "iphone", role: "social" };
 // The saved role opens Social by itself, in both apps. Going there again would open it twice, and read the publisher twice.
-const social = async (p) => { for (let i = 0; i < 12; i++) { if (await p.$("[data-testid=publisher]")) return; await p.wait(250); } await p.tap(".nx-tab[data-tab=you],.nx-side__i[data-tab=you]"); await p.tap("[data-to='you.social']"); };
+const social = async (p) => { if (await p.at("Social")) return; await p.tap(".nx-tab[data-tab=you],.nx-side__i[data-tab=you]"); await p.tap("[data-to='you.social']"); };
 const part = async (p, words) => { await social(p); await p.say(words, { in: ".nx-seg" }); };
 const settings = async (p) => { await social(p); await p.tap("[data-to='you.social.settings']"); };
 const CAP = "Fresh in this week";

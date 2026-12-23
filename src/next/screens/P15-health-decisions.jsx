@@ -7,12 +7,15 @@
 import React from "react";
 import { useRoot } from "../engine";
 import { Button, Group, Page, Row, SkeletonRows, State, Stepper } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { ProductPic } from "./shared";
 import { NotTested, mayWrite } from "./P15-health.jsx";
 
 const DQ = ["dq-targets", "dq-distribute", "dq-exclude", "dq-later30", "dq-later60", "dq-later90", "dq-ignore", "dq-transfer"];
 /** The handler starts with the switch (src/next/writes.js), then runs the copied writer. */
 const guarded = (job, run) => () => { if (!mayWrite(job)) return; run(); };
+/** The jobs this person has: later and ignore for all, transfer for those who may, the rest for an admin. */
+const jobsOf = (Q) => DQ.filter((j) => Q.isAdmin || /^dq-(later|ignore)/.test(j) || (j === "dq-transfer" && Q.canTransfer));
 import { allLocsFor, defaultDestFor, locLabel, useDecisionQueue } from "./P15-health-decisions-copied.jsx";
 
 const Pill = ({ on, act, children, ...p }) => <button type="button" className={`nx-cap ${on ? "nx-cap--tint" : "nx-cap--grey"}`} data-act={act} {...p}>{children}</button>;
@@ -80,6 +83,7 @@ export function Decisions() {
   const more = Q.migratableCount > 0 ? `${Q.migratableCount} existing product${Q.migratableCount === 1 ? "" : "s"} wait for engine onboarding. Those are not decisions: use Introduce Existing on Inventory Health, one tap.` : null;
   return (
     <Page title="Decision Queue">
+      {Q.cards.length > 0 && <CurrentAppRow screen="stock.health" may={jobsOf(Q).map((j) => mayWrite(j))} />}
       {Q.doneMsg && <Group><Row title={Q.doneMsg.name} sub={Q.doneMsg.text} red={Q.doneMsg.text.includes("failed")} data-testid="decision-done" /></Group>}
       {!Q.cards.length ? <State icon="check" title="Queue Clear" text={`Every product is introduced, excluded or deliberately postponed.${more ? ` ${more}` : ""}`} /> : <>
         {more && <p className="nx-t-sub nx-l2" style={{ margin: 0, padding: "0 var(--m-side) 12px" }}>{more}</p>}

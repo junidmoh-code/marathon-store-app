@@ -6,7 +6,7 @@ import React from "react";
 import { activeLocations, labelFor } from "../../components/stock/locations";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
-import { Field, PickerRow } from "../parts";
+import { CurrentAppRow, Field, PickerRow } from "../parts";
 import { Button, Group, Page, Search, SkeletonRows, State, ToastView } from "../kit";
 import { useScreen } from "../nav";
 import { useCountSession } from "../hosts/P12-count.jsx";
@@ -23,6 +23,7 @@ export function CountSessionScreen() {
   return (
     <>
       <Page title="Stock Take" footer={ready ? <div className="nx-foot"><Button busy={E.busy} disabled={!mayWrite("sessionCommit")} data-act="commit" onClick={() => { if (!mayWrite("sessionCommit")) return; E.commit(); }}>{mayWrite("sessionCommit") ? "Commit Counts" : `Commit Counts: ${NOT_TESTED}`}</Button></div> : null}>
+        <CurrentAppRow screen="stock.count.session" may={[mayWrite("sessionCommit")]} />
         <Group>
           <PickerRow label="Location" icon="building" value={E.loc || null} onChange={(v) => E.setLoc(v || "")} options={options} placeholder="Choose" />
           {E.product && <div className="nx-item" style={{ "--nx-ph": "44px", minHeight: 60 }} data-testid="chosen-product">
@@ -44,7 +45,7 @@ export function CountSessionScreen() {
                 </div>))}</Group>)}
           </>
         )}
-        {!ready ? <State icon="count" title="Pick a Location and Product" text="Counting is per size: count what you have, leave the rest." />
+        {!ready ? (E.q.trim() && !E.product ? null : <State icon="count" title="Pick a Location and Product" text="Counting is per size: count what you have, leave the rest." />)
           : <Group header="Counted Quantity per Size" footer="System is what the stock holds now. The difference is recorded as an adjustment, and the size becomes live.">
             {E.sizes.map((s) => {
               const st = E.curState(s), live = st === "live";

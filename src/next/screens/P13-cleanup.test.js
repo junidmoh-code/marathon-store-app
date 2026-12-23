@@ -36,9 +36,9 @@ describe("P13-cleanup", () => {
   });
   it("drops no option of today: what could not be lifted opens the current app", () => {
     const merge = readFileSync(new URL("./P13-cleanup-merge.jsx", import.meta.url), "utf8");
-    expect(merge).toContain("data-act=\"before-after\" onClick={() => openOldApp(P.door || \"stock.duplicates.merge\")}");
-    expect(merge).toContain("act=\"show-all\" onClick={() => openOldApp(P.door || \"stock.duplicates.merge\")}");
-    expect(merge).toContain("data-act=\"merge-current\" onClick={() => openOldApp(P.door || \"stock.duplicates.merge\")}");
+    expect(merge).toContain("disabled={held} data-act=\"before-after\" onClick={() => leave(P.door || \"stock.duplicates.merge\")}");
+    expect(merge).toContain("act=\"show-all\" disabled={held} onClick={() => leave(P.door || \"stock.duplicates.merge\")}");
+    expect(merge).toContain("data-act=\"merge-current\" disabled={held} onClick={() => leave(P.door || \"stock.duplicates.merge\")}");
     const shared = readFileSync(new URL("./P13-cleanup-shared.jsx", import.meta.url), "utf8");
     expect(shared).toContain("import { copyText } from \"../../components/shared/IdentityLine.engine.jsx\";");   // tap to copy, as today
   });

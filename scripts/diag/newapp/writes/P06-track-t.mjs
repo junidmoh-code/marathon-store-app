@@ -11,6 +11,6 @@ export const jobs = [
   { ...track, name: "track on a computer: find by customer, open from the list", ...both(async (p, A) => { await p.type(A.input, "Zanele"); await A.row(p); await p.sees("Progress"); await p.sees("Zanele H."); }) },
   { ...track, name: "track on a computer: a number two orders share, pick one", ...both(async (p, A) => { await search(p, A, "1"); await p.sees("orders have #1"); await A.pick(p); await p.sees("Progress"); }) },
   { ...track, name: "track on a computer: nothing matches", ...both(async (p, A) => { await search(p, A, "999"); await p.sees("No order #999 found"); }) },
-  { ...track, name: "self-check: another number on a computer", expect: "different",
+  { ...track, name: "self-check: another number on a computer", expect: "different", quiet: true, plantedRead: "orders/092",
     old: (p) => search(p, O, "091"), new: (p) => search(p, N, "092") },
 ];

@@ -7,7 +7,8 @@ import { shipmentTitle } from "../../components/stock/stockHoldCore";
 import { formatSize } from "../../utils/sizeLabel";
 import { formatDuration } from "../../utils/duration";
 import { useRoot } from "../engine";
-import { Button, Group, IconButton, Page, Row, SkeletonRows, State, Switch, Warn, showToast } from "../kit";
+import { Button, Group, Icon, IconButton, Page, Row, SkeletonRows, State, Switch, Warn, showToast } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { hubLabelOf, useShipmentReleaseEngine } from "../hosts/P10-moves-shipment.jsx";
 import { writeSwitch } from "../writes";
 
@@ -32,7 +33,7 @@ function ShipmentGroup({ E, ship }) {
         {isOpen && ship.lines.map((l) => {
           const skipped = skip.has(l.lineId);
           return (
-            <Row key={l.lineId} title={<span className="nx-clip">{l.productName || l.productId}</span>}
+            <Row key={l.lineId} title={<span className="nx-clip2">{l.productName || l.productId}</span>}
               sub={<>Size {formatSize(l.size)} · {plural(l.qty, "unit")}{l.uncounted ? " · sent uncounted" : ""}{l.carriedFrom && <span className="nx-amber"> · missed the {String(l.carriedFrom).slice(11, 13)}:{String(l.carriedFrom).slice(13)} box on {String(l.carriedFrom).slice(0, 10)}</span>}</>}
               right={<button type="button" className={`nx-cap ${skipped ? "nx-cap--tint" : "nx-cap--grey"}`} data-act="not-arrived" aria-pressed={skipped} disabled={!!E.busyKey}
                 onClick={() => E.toggleNotArrived(ship.key, l.lineId)}>{skipped ? "It Is Here" : "Not Arrived"}</button>} />
@@ -63,6 +64,7 @@ export function ShipmentScreen() {
   if (!E.allowed) return page(<State icon="person" title="Owner Only" text="Releasing shipments is the owner's action, or a named delegate's. This account is neither." />);
   const r = E.result;
   return page(<>
+    {(E.isOwner || E.shipments.length > 0) && <CurrentAppRow screen="stock.shipment" may={["shipment-release", ...(E.isOwner ? ["holding", "delegate"] : [])].map((j) => mayWrite(j))} />}
     {E.oldestMs > 0 && (
       <Group footer={<Warn text={`The oldest pending shipment is ${formatDuration(E.oldestMs)} past its window. While it waits, its hub's counts are too low and sales there can run the books negative. If you are away, name a delegate below.`} />}>
         <Row icon="clock" title="Waiting Past Its Window" value={formatDuration(E.oldestMs)} red={E.oldestMs > DAY} />
@@ -77,14 +79,14 @@ export function ShipmentScreen() {
     )}
     {E.isOwner && <>
       <Group header="Owner Controls" footer="Off means today's instant credit (the kill switch: settings/stockHold/config/enabled).">
-        <Row title="Holding" sub={<NotTested k="holding" />} value={E.config?.enabled === true ? "On" : "Off"} right={<Switch on={E.config?.enabled === true} onChange={() => { if (!mayWrite("holding")) return; E.flipEnabled(); }} disabled={E.busyCfg || !mayWrite("holding")} label="Holding" />} />
+        <Row title="Holding" sub={<NotTested k="holding" />} right={<><span className="nx-l2" style={{ display: "inline-block", minWidth: "3ch", textAlign: "right" }}>{E.config?.enabled === true ? "On" : "Off"}</span><Switch on={E.config?.enabled === true} onChange={() => { if (!mayWrite("holding")) return; E.flipEnabled(); }} disabled={E.busyCfg || !mayWrite("holding")} label="Holding" /></>} />
       </Group>
       <Group header="Delegates" footer="Delegates may release shipments while you travel. They see this screen too.">
         {E.users == null ? <Row title="Loading accounts…" />
           : !Object.keys(E.users).length ? <Row title="Could not read the accounts list." red />
             : Object.entries(E.users).map(([uid, u]) => {
               const on = !!(E.config?.delegates && E.config.delegates[uid]), name = u?.username || uid.slice(0, 6);
-              return <Row key={uid} title={name} sub={<NotTested k="delegate" />} check={on} disabled={E.busyCfg || !mayWrite("delegate")} onClick={() => { if (!mayWrite("delegate")) return; E.flipDelegate(uid, name, !on); }} data-act="delegate" aria-pressed={on} />;
+              return <Row key={uid} title={name} sub={<NotTested k="delegate" />} right={<span style={{ width: 20, height: 20, display: "inline-flex", flexShrink: 0 }}>{on && <Icon name="check" size={20} className="nx-amber" />}</span>} disabled={E.busyCfg || !mayWrite("delegate")} onClick={() => { if (!mayWrite("delegate")) return; E.flipDelegate(uid, name, !on); }} data-act="delegate" aria-pressed={on} />;
             })}
       </Group>
     </>}
