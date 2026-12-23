@@ -113,7 +113,7 @@ export function Health() {
         <Elsewhere to="stock.transit" id="intransit" title="In Transit" count={String(H.transitOpen.length)} sub={H.transitStale ? `${H.transitStale} stale or short. Chase the box` : "Sends between buildings awaiting receive"} />
         <Elsewhere to="stock.excess" id="excess" title="Excess Inventory" count={String(count("excess"))} sub="Hub 2 and shops above target" />
         <Elsewhere to="stock.missing" id="missing" title="Missing Products" sub="At Central but not in the shops" />
-        <Elsewhere to="stock.introduce" id="introduce" title="Introduce Existing" count={String(migratableLive ?? count("unintroduced"))} sub="Existing stock into engine management, one tap" />
+        <Elsewhere to="stock.introduce" id="introduce" title="Introduce Existing" count={String(migratableLive ?? count("unintroduced"))} sub="Existing stock → engine management, one tap" />
       </Group>
 
       <Group header="Footwear and Policy">
