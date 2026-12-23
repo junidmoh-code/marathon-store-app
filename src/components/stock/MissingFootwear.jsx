@@ -175,7 +175,8 @@ export function useSneakerRequest({ products = [], section: sectionProp = null, 
   // card may give numbers of its own. One small node per such category.
   const [ownPolicy, setOwnPolicy] = useState({});
   const [ownPolicyErr, setOwnPolicyErr] = useState(false);   // a failed read is not "no policy"
-  const allRequests = useRefillRequests();
+  // Never the whole 30 MB node, not even when a small query is cancelled (S147).
+  const allRequests = useRefillRequests(undefined, { onlyNarrow: true });
   useEffect(() => {
     let alive = true;
     get(ref(database, "config/refillEngine/footwearRunByLocation"))
