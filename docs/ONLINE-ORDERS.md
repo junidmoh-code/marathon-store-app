@@ -910,3 +910,19 @@ Deploy: `firebase deploy --only functions:onlineReservationRelease`. Holds alrea
 `scripts/online/release-stale-reservations.mjs` (dry run by default; `--apply --log <file>` writes a rollback file first;
 `--undo <file>` restores).
 
+
+## Orders that ship together (S135, Junid 21 Dec 2026)
+
+Mark them (dry run without `--commit`; `--clear` undoes; web order numbers, never names):
+
+    node scripts/online-orders/ship-together.mjs 3320 3335 --commit
+
+Do this instead of a "ships with #N" courier-hold note: a held order can't be packed. The mark is `online_orders/{id}/shipGroup`.
+
+- The packing screen shows ONE entry with every item and order number; "Pack — one parcel" packs each order (stock per line, from where it was picked).
+- The mini books nothing until every live order is packed, then ONE Courier Guy shipment for all the lines. Every order gets the same waybill and its own Shopify fulfilment.
+- A cancelled, refunded or collected order is left out. If it was already booked, the shared booking is never cancelled for one order; Junid is told to take those items out.
+
+## Collected in person
+
+"Collected in person" on a web order (or on the shared entry): stock comes off once through the Pack's sale (none if already packed), no courier, Shopify marked fulfilled with no customer notice. Jamie stays silent (`shipping/ownCourier.collected`). Refused if a courier is booked, the money was refunded, or a piece has not been picked.
