@@ -82,8 +82,9 @@ It writes nothing unless everything is accepted. It says which line, and why:
 
 | It says | Why | What to do |
 |---|---|---|
-| its parameters cannot be passed on unchanged | More than one; taken apart twice; given a new value inside; a default that calls something; `...rest` used by the piece. Accepted: `{ a, b }`, `{ a: b }`, plain defaults, `props`, and `...rest` that only the drawing uses | An earlier `last` if the `...rest` is the reason. Else ask the lead |
+| its parameters cannot be passed on unchanged | More than one; taken apart twice; given a new value inside; a default that calls something (allowed: a function of the same file that always gives something back, and that no other parameter is named like); `...rest` used by the piece. Accepted: `{ a, b }`, `{ a: b }`, plain defaults, `props`, and `...rest` that only the drawing uses | An earlier `last` if the `...rest` is the reason. Else ask the lead |
 | the handler uses "x", which has no value yet, or is given a new value | It gets its values when it is made, not when it is tapped | That button opens today's app |
+| the handler sits in a function that is called before the names it needs, or in another `case` of a `switch` | The names would have no value there | That button opens today's app |
 | returns something that is not a drawing | A hook inside another one, or a plain function | It is probably a hook already: import it, or use `helpers` |
 | is given a new value after the cut, or inside a function | The drawing would keep an old value | Another `last` |
 | uses "x", which comes only after the cut | The handler needs something declared later | A later `last` |
