@@ -26,7 +26,7 @@ export function useNavState(tabs, start) {
   const st = useRef(); st.current = { tab, stacks, first: tabs[0].key };
   const scrollers = useRef(new Map());                    // screen id → its scroll box
   // Tabs can change when permissions arrive: every tab always has a root.
-  const full = useMemo(() => { const o = { ...stacks }; for (const t of tabs) if (!o[t.key]) o[t.key] = [entry(t.root)]; return o; }, [stacks, tabs]);
+  const full = useMemo(() => { if (tabs.every((t) => stacks[t.key])) return stacks; const o = { ...stacks }; for (const t of tabs) if (!o[t.key]) o[t.key] = [entry(t.root)]; return o; }, [stacks, tabs]);
   useEffect(() => { if (full !== stacks) setStacks((s) => ({ ...full, ...s })); }, [full]);   // eslint-disable-line react-hooks/exhaustive-deps
   const moved = useRef(false);                            // nothing slides while the app is opening
   const push = useCallback((key, params) => { moved.current = true; const t = st.current.tab; setStacks((s) => ({ ...s, [t]: [...(s[t] || []), entry(key, params)] })); }, []);
