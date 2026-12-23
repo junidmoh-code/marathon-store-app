@@ -11,6 +11,28 @@
 // NEVER PRESSED here, in either app: Generate / Regenerate / Retry, Find online, Repost, Done approving, the posting
 // schedule, Put on sale / Edit price, Replace photo, Approve or Reject. Nothing that pays or posts.
 // The other P24 jobs (the buttons) are in P24-blackfriday.mjs; this file adds the opening ones only.
+//
+// STARTING STATES (reviewer, S145F lead): each screen is also opened from a state that makes it write, waited on, LEFT,
+// and compared. What the made-up seed (scripts/diag/signal-studio/seed.js CALLABLES, answers fixed in the page bundle,
+// so a job cannot change them) can and cannot hold today:
+//   HELD   ticks saved on the DEVICE ("bf.card.ui" sel, put in by job.store): the card pushes them up on opening (selSave).
+//   HELD   a photo job kept on the device ("bfCandidates.photoJobs.qa-super", job.store): photoLanded on opening.
+//   HELD   Black Friday shoe rows with no box: bfCampaignList's review rows are kind "footwear" with no box, so the
+//          mount-time boxFind "auto" is called (boxFind has no seed answer: it gets { ok: true }).
+//   NOT HELD  ticks saved on the SERVER: bfCampaignList has no `selection`. Needed in seed.js bfCampaignList:
+//          selection: { sigs: { <first review pid>: "current" }, at: NOW - HOUR }   (and a second job with at newer than
+//          the device's, to see the server's copy win).
+//   NOT HELD  finished photo-queue entries: bfGenQueue has no seed answer, so status gets { ok: true } (nothing queued,
+//          nothing finished). Needed: bfGenQueue: (d) => (d?.action === "status" ? { queued: [], review: [{ pid: <first
+//          review pid>, at: NOW - 60000, costZar: 1.2, row: <that review row with use "generated"> }] } : { ok: true }).
+//          The clean-up itself (functions/blackFriday/genQueue.js :185, :189) runs on the server and has no fake:
+//          only the status call and what the card does with the answer can be compared.
+//   NOT HELD  BF Candidates shoe rows with no box: bfSaleList rows carry no kind/category, so isShoeRow
+//          (src/components/shared/FindBox.jsx :36) is false for every row and boxFind "auto" is never called there.
+//          Needed in seed.js bfSaleList: kind: d?.tab === "sneakers" ? "sneakers" : "clothing" on each row (and the
+//          job then opens the Sneakers tab).
+// The jobs below run with the states that are held; they will start covering the others once seed.js has those answers.
+import { CALLABLES } from "../../signal-studio/seed.js";
 const owner = { as: "super", size: "iphone" };
 // THE SHARED DEVICE KEYS (S145B review): the new screens run the old engines, which keep things in the same
 // localStorage keys today's cards read (a kept tick can be pushed to the server or hide the server's ticks):
@@ -63,7 +85,26 @@ const KEPT_JOB = { "bfCandidates.photoJobs.qa-super": JSON.stringify({ "qa-kept-
 // A photo job that is long over (an hour old): the card must only forget it, in both apps.
 const OLD_JOB = { "bfCandidates.photoJobs.qa-super": JSON.stringify({ "qa-old-photo": { since: T0 - 60 * 60000, name: "Made-up Old Tee" } }) };
 
+// Ticks saved on the device 10 minutes before the run's clock, on the first product to review (taken from the seed
+// itself, so the key follows the made-up data); its sig is "current" (sigOfRow: no sig, use "current").
+const FIRST = (() => { try { return CALLABLES.bfCampaignList().review[0].pid; } catch { return "qa-first-review"; } })();
+const DEVICE_TICKS = { "bf.card.ui": JSON.stringify({ at: T0 - 10 * 60000, tab: "review", selectMode: true, sel: { at: T0 - 10 * 60000, sigs: { [FIRST]: "current" } } }) };
+const ALL_STATES = { ...DEVICE_TICKS, ...KEPT_JOB };
+
 export const jobs = [
+  // ── Starting states: open, wait, LEAVE, compare (writes, calls and the device keys) ──
+  { ...owner, name: "bf state: ticks saved on the device, a kept photo job, footwear rows without a box: open, wait, leave", store: ALL_STATES,
+    old: async (p) => { await ui(p, "before opening"); await p.say("Black Friday"); await p.wait(4000); await ui(p, "opened"); await oldBfLeave(p); },
+    new: async (p) => { await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(4000); await ui(p, "opened"); await newLeave(p); } },
+  { ...owner, name: "bfc state: a kept photo job, ticks saved for Black Friday on the device: open, wait, leave", store: ALL_STATES,
+    old: async (p) => { await oldCand(p); await p.wait(4000); await ui(p, "waited"); await oldCandLeave(p); },
+    new: async (p) => { await newCand(p); await p.wait(4000); await ui(p, "waited"); await newLeave(p); } },
+  // Self-check of a starting state: the device ticks are taken away in the new app only, before the card opens.
+  // The old card pushes them up and keeps them; the new one has none. Must be caught.
+  { ...owner, name: "self-check bf state: device ticks gone in the new app only", expect: "different", store: DEVICE_TICKS,
+    old: async (p) => { await ui(p, "before opening"); await p.say("Black Friday"); await p.wait(4000); await oldBfLeave(p); },
+    new: async (p) => { await p.evaluate(() => localStorage.removeItem("bf.card.ui")); await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(4000); await newLeave(p); } },
+
   // ── Black Friday (bf.open) ──
   { ...owner, name: "bf open: open on To review, wait for the box work and the photo queue, leave",
     old: async (p) => { await oldBf(p); await p.wait(3000); await oldBfLeave(p); },
