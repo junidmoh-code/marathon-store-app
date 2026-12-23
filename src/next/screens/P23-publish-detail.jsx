@@ -1,0 +1,169 @@
+// ─── ONE PRODUCT AS THE ONLINE SHOP SHOWS IT (S145-REDESIGN, P23, lines C323-C326, C331) ───
+// Today: ShopifyProductPage with its MediaStrip, opened from the publishing list (#shopify/{pid}).
+// The page's state and every gate before a write (useShopifyProductPageEngine) and the photo set's
+// uploads and edits (useMediaStripEngine) are the old code, lifted word for word. The node and the
+// fold-back of every committed write (applyWrite) come from the list's engine in the host, as today.
+// The writes named here are the same calls with the same arguments the old page's buttons make.
+import React from "react";
+import { OFFERED_CONDITIONS, pendingProposal, proposalApplyBlocker } from "../../components/shopify/shopifyPublishCore";
+import { applyNameProposal, dismissNameProposal, setCondition, setDesiredState, setRrpDiscount } from "../../components/shopify/shopifyPublishStore";
+import { publicFacts, useShopifyProductPageEngine } from "../../components/shopify/ShopifyProductPage.engine.jsx";
+import { PHASE_TEXT, fmtBytes, fmtDuration, shopifyLine, useMediaStripEngine } from "../../components/shopify/MediaStrip.engine.jsx";
+import { RRP_DISCOUNT_CHOICES, rrpDiscountPctOf, rrpPreview } from "../../utils/shopifyRrp";
+import { Alert, Button, Group, Page, Photo, Row, Shelf, SkeletonRows, State, SwitchRow } from "../kit";
+import { useNav } from "../nav";
+import { openOldApp } from "../registry";
+import { Field } from "../parts";
+import { usePublishView } from "../hosts/P23-publish.jsx";
+
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const money = (price) => (price > 0 ? `R ${price.toFixed(2)}` : "No price set");
+
+/** C331: before the product's publishing record is in hand. */
+export function PublishDetail({ pid }) {
+  const V = usePublishView(), nav = useNav();
+  const p = V?.productById.get(pid);
+  // Today's readiness gate (ShopifyPublishView, "nodeReady"): the record, or knowing there is none.
+  const ready = !!V && !!V.keys && !!p && (!V.keys.has(pid) || V.nodes[pid] !== undefined);
+  if (!ready) {
+    const problem = V?.loadError ? `The online shop list did not load: ${V.loadError}` : V?.sectionError;
+    const gone = V?.keys && !p;
+    return (
+      <Page title="Online Product" large={false}>
+        {gone ? <State icon="box" title="This Product Is No Longer Here" text="It may have been removed in another place." action={{ text: "Back to the List", onClick: () => nav.pop() }} />
+          : problem ? <State icon="warning" title="This Product Did Not Load" text={problem} action={{ text: "Back to the List", onClick: () => nav.pop() }} />
+          : <SkeletonRows n={6} photo={84} />}
+      </Page>
+    );
+  }
+  return <Product key={pid} V={V} p={p} node={V.nodes[pid] || null} onBack={() => nav.pop()} />;
+}
+
+function Product({ V, p, node, onBack }) {
+  const P = useShopifyProductPageEngine({ product: p, node, onBack, onChanged: V.applyWrite });
+  const M = useMediaStripEngine({ product: p, node, onChanged: V.applyWrite });
+  const done = (res) => V.applyWrite(p.id, res.node);
+  const proposal = pendingProposal(node), gate = proposal ? proposalApplyBlocker(node) : null, conf = Number(proposal?.identity?.confidence);
+  const facts = P.confirming ? publicFacts(p, node, P.dialogName) : null;
+  const sel = M.selected, i = M.i, isVideo = sel?.type === "video";
+
+  const error = P.error && <div className="nx-t-fn nx-red" role="alert" data-testid="page-error" style={{ fontWeight: 600 }}>{P.error}</div>;
+  const footer = !P.isLive && (
+    <div className="nx-foot">
+      {error}
+      {P.pending
+        ? <><div className="nx-t-fn nx-amber">Saved. Waiting for the reconciler run to send it to Shopify.</div>
+          <Button kind="grey" data-act="cancel-publish" disabled={P.busy} onClick={() => P.run(() => setDesiredState(p.id, node, "off", { reasonCode: "publish_cancelled", detail: "the pending publish was cancelled from the product page" }), done)}>Cancel Publish</Button></>
+        : <Button data-act="publish" busy={P.busy} disabled={!P.verdict.ok} onClick={P.requestPublish}>Publish</Button>}
+    </div>
+  );
+
+  return (
+    <>
+      <Page title="Online Product" large={false} footer={footer}>
+        <div style={{ padding: "8px var(--m-side) 16px", display: "grid", gap: 4 }}>
+          <h1 className="nx-t-t2" style={{ margin: 0, overflowWrap: "anywhere" }}>{node?.cleanName || P.effective.name || p.name}</h1>
+          <span className="nx-t-fn nx-l2">In the shop system: {p.name}</span>
+          <span className="nx-t-fn nx-l2 nx-num">{money(P.price)} · {plural(P.photoList.photos.length, "photo")}{P.videoCount > 0 ? ` · ${plural(P.videoCount, "video")}` : ""}</span>
+        </div>
+
+        {/* C323: photos and videos, first = what customers see */}
+        <Group header="Photos and Videos" footer={<>{plural(M.items.length, "item")} · {plural(M.photoCount, "photo")} · {plural(M.items.length - M.photoCount, "video")}. {M.live ? "Live on the shop: changes reach Shopify by themselves at the next sync, within a few minutes." : "Goes to Shopify, in this order, when the product is published."}{M.uploading ? " Keep this page open until uploads finish." : ""}</>}>
+          {M.items.length > 0 && <div style={{ padding: "12px 0" }}><Shelf size={84} items={M.items.map((m, k) => {
+            const video = m.type === "video", src = video ? (m.posterUrl || node?.mediaShopify?.[m.id]?.previewUrl || null) : m.url, tooBig = video && shopifyLine(m, node).tooBig;
+            return { key: m.id, label: `${video ? "Video" : "Photo"} ${k + 1}${k === 0 ? ", primary" : ""}${tooBig ? ", not on Shopify" : ""}${M.sel === k ? ", selected" : ""}`,
+              onClick: () => M.setSel(M.sel === k ? null : k),
+              node: <span style={{ display: "block", opacity: M.sel !== null && M.sel !== k ? 0.45 : 1 }}><Photo src={src} size={84} icon={video ? "camera" : "photos"} /></span> };
+          })} /></div>}
+          <Row icon="photos" title="Add From Gallery" button disabled={M.busy} data-act="gallery" onClick={() => M.galleryRef.current?.click()} />
+          <Row icon="camera" title="Take Photo" button disabled={M.busy} onClick={() => M.photoCamRef.current?.click()} />
+          <Row icon="camera" title="Record Video" button disabled={M.busy} onClick={() => M.videoCamRef.current?.click()} />
+          {M.queue.map((r) => {
+            const pct = r.total ? Math.floor((100 * (r.done || 0)) / r.total) : null;
+            return <Row key={r.key} title={r.label} sub={<span className={r.phase === "failed" ? "nx-red" : r.phase === "done" ? "nx-green" : undefined}>{r.phase === "failed" ? r.error : PHASE_TEXT[r.phase] || r.phase}{["uploading", "hashing", "paused"].includes(r.phase) && pct != null ? ` ${pct}%` : ""}</span>}
+              right={r.cancel && r.phase !== "done" ? <button type="button" className="nx-cap nx-cap--grey" onClick={() => r.cancel()}>Cancel</button>
+                : r.phase === "failed" ? <button type="button" className="nx-cap nx-cap--grey" onClick={() => M.setQueue((q) => q.filter((x) => x.key !== r.key))}>OK</button> : null} />;
+          })}
+        </Group>
+        <input ref={M.galleryRef} type="file" accept="image/*,video/*" multiple onChange={M.onPicked} hidden />
+        <input ref={M.photoCamRef} type="file" accept="image/*" capture="environment" onChange={M.onPicked} hidden />
+        <input ref={M.videoCamRef} type="file" accept="video/*" capture="environment" onChange={M.onPicked} hidden />
+        {(M.note || M.err) && <p className={`nx-t-fn ${M.err ? "nx-red" : "nx-green"}`} role="status" style={{ margin: "-16px var(--m-side) 20px", fontWeight: 600 }}>{M.err || M.note}</p>}
+
+        {sel && (
+          <Group header={`${isVideo ? "Video" : "Photo"} ${i + 1} of ${M.items.length}${i === 0 ? ", the Primary Photo" : ""}`}
+            footer={[i === 0 ? "The grid tile and the app photo." : "", M.line ? `Shopify: ${M.line.text}.` : "", !M.rem && M.photoCount <= 1 && !isVideo ? "This is the only photo: add another before removing it. A product always has a photo first." : ""].filter(Boolean).join(" ")}>
+            {isVideo && <video key={sel.id} className="nx-hero" src={sel.url} poster={sel.posterUrl || node?.mediaShopify?.[sel.id]?.previewUrl || undefined} preload="none" controls playsInline />}
+            {isVideo && (sel.bytes || sel.width || sel.durationMs) ? <Row title="Video" value={[sel.bytes ? fmtBytes(sel.bytes) : "", sel.width ? `${sel.width}×${sel.height}` : "", sel.durationMs ? fmtDuration(sel.durationMs) : ""].filter(Boolean).join(" · ")} /> : null}
+            <Row title="Move Left" button data-act="move-left" disabled={M.busy || !M.back} onClick={() => M.write(M.back, () => M.setSel(i - 1))} />
+            <Row title="Move Right" button data-act="move-right" disabled={M.busy || !M.fwd} onClick={() => M.write(M.fwd, () => M.setSel(i + 1))} />
+            {!isVideo && <Row title="Make Primary" button data-act="primary" disabled={M.busy || !M.prim} onClick={() => M.write(M.prim, () => M.setSel(0))} />}
+            <Row title="Remove…" red data-act="remove" disabled={M.busy || !M.rem} onClick={() => M.setConfirmRemove(true)} />
+            {/* C321/C322 belong to P22. Until its card is drawn here, it opens on this product in today's app. */}
+            {!isVideo && M.canGenerate && <Row icon="sparkle" title="AI Studio" sub="Opens this product in the current app" chevron data-act="ai-studio" disabled={M.busy || M.uploading} onClick={() => openOldApp("products.publish", `#shopify/${p.id}`)} />}
+          </Group>
+        )}
+
+        {/* C324, C325: the listing name */}
+        <Group header="Listing Name" footer={P.nameLocked ? "The listing is on. It has to come off the shop to be renamed. The reconciler sends the name again at the next turn-on." : P.nameSaved ? "Name saved. This is what the online shop shows." : "What the online shop shows."}>
+          <Field value={P.draft} disabled={P.busy || P.nameLocked} data-testid="listing-name"
+            placeholder={P.effective.needsAI ? `Needs a name: ${P.effective.reason}` : "Cleaned listing name"}
+            onChange={(t) => { P.setDraft(t); if (P.error) P.setError(null); }} onEnter={() => P.approve()}
+            error={!P.verdict.ok && P.draft !== "" ? P.verdict.problems.join(" · ") : null} />
+          {P.nameLocked
+            ? <Row title="Take It Off the Shop to Rename" button data-act="off-to-rename" disabled={P.busy} onClick={() => P.run(() => setDesiredState(p.id, node, "off", { reasonCode: "off_to_rename", detail: "switched off from the product page so its listing name could be changed" }), done)} />
+            : P.needsSave && P.verdict.ok ? <Row title="Save Name" button data-act="save-name" disabled={P.busy} onClick={P.approve} /> : null}
+        </Group>
+        {proposal && (
+          <Group header="Suggested From the Photo" footer={proposal.identity?.text ? `The model thinks this is ${proposal.identity.text}${Number.isFinite(conf) ? `, ${Math.round(conf * 100)}% sure` : ""}. That is a guess for searching in the shop only; it never goes on the online shop.` : undefined}>
+            <Row title={<span style={{ overflowWrap: "anywhere" }}>{proposal.name}</span>} sub={`Now: ${proposal.previousName ? `“${proposal.previousName}”` : "no listing name yet"}`} />
+            {!gate.ok && <Row title={<span className="nx-red nx-t-sub">{gate.reason}</span>} />}
+            <Row title="Use This Name" button data-act="use-name" disabled={P.busy || !gate.ok} onClick={() => P.run(() => applyNameProposal(p.id, node, proposal.proposedAt), (res) => { P.setDraft(res.node?.cleanName || P.draft); done(res); })} />
+            <Row title="Keep the Old One" button data-act="keep-name" disabled={P.busy} onClick={() => P.run(() => dismissNameProposal(p.id, node, proposal.proposedAt), done)} />
+          </Group>
+        )}
+
+        <Group header="Condition" footer={P.nameLocked ? "The listing is on. Switch it off to change the condition." : "Sets the grade in the description."}>
+          {OFFERED_CONDITIONS.map((c) => <Row key={c} title={c} check={node?.condition === c} data-act="condition" disabled={P.busy || P.nameLocked} onClick={() => P.run(() => setCondition(p.id, node, c), done)} />)}
+        </Group>
+
+        <Group header="RRP on the Website" footer={P.price > 0 ? (node?.state ? "Struck through above the price. Shown on Shopify only: the till price never changes. The website updates within a few minutes." : "Available once the product is in publishing.") : undefined}>
+          {P.price > 0
+            ? <>{RRP_DISCOUNT_CHOICES.map((pct) => <Row key={pct} title={`${pct}% Off`} check={rrpDiscountPctOf(node) === pct} data-act={`rrp-${pct}`} disabled={P.busy || !node?.state} onClick={() => P.run(() => setRrpDiscount(p.id, node, pct), done)} />)}
+              <Row title="Shown as" value={rrpPreview(P.price, rrpDiscountPctOf(node))?.label} /></>
+            : <Row title="No price set" sub="No RRP is shown on the website." />}
+        </Group>
+
+        <Group header="Description" footer="Exactly as it will appear on Shopify.">
+          {P.descriptionHtml
+            // The template the reconciler pushes (publishShared.js): fixed words and the escaped condition, no typed html.
+            ? <div className="nx-t-sub nx-l2" style={{ padding: "12px 16px" }} dangerouslySetInnerHTML={{ __html: P.descriptionHtml }} />
+            : <Row title={<span className="nx-l2 nx-t-sub">Pick a condition grade. The description is made from it, and there is no default.</span>} />}
+        </Group>
+
+        <Group header="On the Shop" footer={P.isLive ? error : undefined}>
+          {P.blocked && <Row title={<span className="nx-red" style={{ fontWeight: 600 }}>Blocked: {P.blocked}</span>} sub="Fix the reason above, then publish again. Publishing clears the block, and the reconciler checks everything again before anything goes public." />}
+          {P.staleNote && <Row title={<span className="nx-t-sub nx-l2">{P.staleNote}</span>} />}
+          {P.isLive && <Row title={P.on ? (node?.liveAt ? `Went live ${new Date(node.liveAt).toLocaleDateString()}` : "Live") : (P.offStory?.text || "On Shopify, not published")} />}
+          {P.isLive && !P.on && P.offStory?.renamedSince && <Row title={<span className="nx-green" style={{ fontWeight: 600 }}>The new name is saved. This is ready to go back on the shop.</span>} />}
+          {P.isLive && <SwitchRow title="On the Online Shop" sub={P.pending ? "Saved. Waiting for the reconciler run to update Shopify." : undefined} on={P.on} disabled={P.busy || P.pending}
+            onChange={(v) => (v ? P.requestSwitchOn() : P.run(() => setDesiredState(p.id, node, "off", { reasonCode: "switched_off", detail: "switched off with the On/Off control on the product page" }), done))} />}
+          {!P.isLive && <Row title="State" value={P.pending ? "Publishing…" : P.state === "blocked" ? "Blocked" : P.state === "approved" ? "Approved" : "Awaiting Review"} />}
+          {node?.adminUrl && <Row title="Shopify Admin" icon="open" chevron onClick={() => window.open(node.adminUrl, "_blank", "noreferrer")} />}
+        </Group>
+      </Page>
+
+      {/* C326: the one confirmation, as today: Cancel first, nothing goes public without a deliberate tap */}
+      <Alert open={!!P.confirming} title="Put on the Public Online Shop?"
+        message={facts && <span style={{ display: "grid", gap: 6 }} data-testid="publish-facts">
+          <b className="nx-t-h" style={{ overflowWrap: "anywhere" }}>{facts.name}</b>
+          <span>{facts.condition || "No condition set"}</span>
+          <span className="nx-num">{facts.price} · {plural(facts.photoCount, "photo")}</span>
+          <span>This makes the product publicly visible on the online store, under exactly the name above. Check the name once more: it is what the compliance rules protect.</span>
+        </span>}
+        buttons={[{ text: "Cancel", onClick: () => P.setConfirming(null), disabled: P.busy }, { text: P.busy ? "Saving…" : "Put It Live", bold: true, disabled: P.busy, onClick: P.confirmGoLive }]} />
+      <Alert open={!!(M.confirmRemove && sel)} title={`Remove This ${isVideo ? "Video" : "Photo"} From the Shop?`} message={i === 0 ? "The next photo becomes the primary photo." : undefined}
+        buttons={[{ text: "Keep", onClick: () => M.setConfirmRemove(false) }, { text: "Remove", red: true, disabled: M.busy, onClick: () => M.write(M.rem, () => M.setSel(null)) }]} />
+    </>
+  );
+}

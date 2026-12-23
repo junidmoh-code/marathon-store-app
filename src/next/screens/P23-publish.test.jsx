@@ -1,0 +1,222 @@
+// ─── P23-publish: THE NEW ONLINE SHOP SCREENS DRAW EVERY STATE AND WRITE WHAT TODAY'S WRITE ──
+// The real host runs the real lifted engines (ShopifyPublishTabs / ShopifyPublishView / ShopifyProductPage /
+// MediaStrip .engine.jsx) over a FAKE shopifyPublishStore: nothing here can publish, and the paid photo call
+// (generateProductPhotos, any httpsCallable) is a spy that must never be called. The kit is drawn as plain
+// elements: what is checked is what the screens put in it. Made-up products only.
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import React from "react";
+import TestRenderer, { act } from "react-test-renderer";
+
+const S = vi.hoisted(() => ({ calls: [], keys: [], pipeline: {}, bodies: {}, hidden: new Set(), perms: new Set(), nav: [], old: [], paid: [] }));
+
+vi.mock("../../firebase", () => ({ database: {}, functions: {}, storage: {}, auth: { currentUser: { uid: "u-test" } } }));
+vi.mock("firebase/database", () => ({ ref: () => ({}), child: () => ({}), get: async () => ({ exists: () => false, val: () => null }), set: async () => {}, update: async () => {}, runTransaction: async () => ({}), query: () => ({}), orderByChild: () => ({}), equalTo: () => ({}), startAt: () => ({}), endAt: () => ({}), limitToFirst: () => ({}), onValue: () => () => {} }));
+vi.mock("firebase/storage", () => ({ ref: () => ({}), uploadBytes: async () => ({}), uploadBytesResumable: () => ({}), getDownloadURL: async () => "", getBlob: async () => null, getMetadata: async () => ({}), deleteObject: async () => {} }));
+vi.mock("firebase/functions", () => ({ httpsCallable: (_f, name) => async (payload) => { S.paid.push([name, payload]); throw new Error("never call the server in a test"); } }));
+vi.mock("../../components/PermissionsContext", () => ({ usePermissions: () => ({ hasPermission: (k) => S.perms.has(k), isSuperAdmin: false }) }));
+vi.mock("../../components/shopify/shopifyPublishStore", () => {
+  const w = (name, make) => async (pid, node, ...rest) => { S.calls.push([name, pid, ...rest]); return { ok: true, node: make(node || {}, ...rest) }; };
+  return {
+    APP_STORAGE_PREFIX: "https://example.test/",
+    loadPublishKeys: async () => S.keys,
+    loadPipelineNodes: async () => ({ ...S.pipeline }),
+    loadReviewHidden: async () => S.hidden,
+    loadNodesFor: async (pids) => { S.calls.push(["loadNodesFor", ...pids]); const nodes = {}; for (const p of pids) if (S.bodies[p] || S.pipeline[p]) nodes[p] = S.bodies[p] || S.pipeline[p]; return { nodes, failed: [] }; },
+    publishProduct: w("publishProduct", (n) => ({ ...n, state: n.state || "awaiting", condition: n.condition || "Excellent — no visible wear", desiredState: "on" })),
+    setCondition: w("setCondition", (n, c) => ({ ...n, state: n.state || "awaiting", condition: c })),
+    setDesiredState: w("setDesiredState", (n, want) => ({ ...n, desiredState: want })),
+    setRrpDiscount: w("setRrpDiscount", (n, pct) => ({ ...n, rrpDiscountPct: pct })),
+    approveName: w("approveName", (n, name) => ({ ...n, state: n.state || "awaiting", cleanName: name, nameApprovedAt: 1 })),
+    applyNameProposal: w("applyNameProposal", (n) => ({ ...n, cleanName: "Proposed Runner" })),
+    dismissNameProposal: w("dismissNameProposal", (n) => n),
+    setPublishMedia: w("setPublishMedia", (n, list) => ({ ...n, media: list })),
+    appendPublishMedia: w("appendPublishMedia", (n, list) => ({ ...n, media: list })),
+  };
+});
+vi.mock("../../components/shopify/publishMediaCommit", () => ({
+  commitPublishMedia: async (product, node0, op, list) => { S.calls.push(["commitPublishMedia", product.id, op, list.map((m) => m.url)]); return { res: { ok: true, node: { ...(node0 || {}), media: list } }, app: null }; },
+}));
+vi.mock("../../components/shopify/mediaUpload", () => ({ prepareMediaItem: async () => { throw new Error("no uploads in tests"); }, pickedKind: () => "photo", pickedFileProblem: () => null, newMediaId: () => "m-new" }));
+vi.mock("../../components/shopify/appPhoto", () => ({ browserPrimaryPhotoDeps: {} }));
+vi.mock("../engine", async () => {
+  const R = await import("react");
+  return { createHost: (useEngine) => {
+    let value = null; const subs = new Set(); const set = (v) => { value = v; subs.forEach((f) => f()); };
+    return { Host: (props) => { const v = useEngine(props); R.useLayoutEffect(() => { set(v); }); R.useLayoutEffect(() => () => set(null), []); return null; },
+      use: () => R.useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => value) };
+  } };
+});
+vi.mock("../nav", () => ({ useNav: () => ({ push: (k, p) => S.nav.push(["push", k, p]), pop: () => S.nav.push(["pop"]) }) }));
+vi.mock("../registry", () => ({ SCREENS: {}, openOldApp: (k, h) => S.old.push([k, h]) }));
+vi.mock("./shared", async () => { const R = await import("react"); return { ProductPic: () => R.createElement("span", { "data-part": "Pic" }) }; });
+vi.mock("../parts/parts.css", () => ({}));
+vi.mock("../parts", async () => {
+  const R = await import("react");
+  return { Field: ({ onChange, onEnter, error, ...p }) => R.createElement("input", { ...p, "data-error": error || "", onChange: (e) => onChange(e.target.value), onKeyDown: (e) => { if (e.key === "Enter") onEnter?.(e.target.value); } }) };
+});
+vi.mock("../kit", async () => {
+  const R = await import("react");
+  const box = (name) => ({ children, title, sub, value, header, footer, context, text, button, icon, right, check, busy, kind, red, chevron, large, back, trail, under, stick, label, detent, lead, scrimCloses, ...p }) =>
+    R.createElement(p.onClick ? "button" : "div", { ...p, "data-part": name, "data-check": check ? "" : undefined, "data-busy": busy ? "" : undefined },
+      header, under, title, sub, value, text, right, children, footer);
+  return {
+    Page: box("Page"), Group: box("Group"), Row: box("Row"), Button: box("Button"), State: ({ title, text, action }) => R.createElement("div", { "data-part": "State" }, title, " ", text, action && R.createElement("button", { onClick: action.onClick, "data-act": "state-action" }, action.text)),
+    SkeletonRows: () => R.createElement("div", { "data-part": "Skeleton" }), Icon: () => null, IconButton: ({ label, onClick }) => R.createElement("button", { onClick, "aria-label": label }),
+    Photo: ({ src }) => R.createElement("img", { src }),
+    Search: ({ value, onChange, placeholder }) => R.createElement("input", { "data-part": "Search", value, placeholder, onChange: (e) => onChange(e.target.value) }),
+    Segmented: ({ options, value, onChange, label }) => R.createElement("div", { "data-seg": label }, options.map(([v, t, n]) => R.createElement("button", { key: v, "data-v": v, "aria-pressed": v === value, onClick: () => onChange(v) }, t, n != null ? ` ${n}` : ""))),
+    Sheet: ({ open, title, footer, children }) => (open ? R.createElement("div", { "data-part": "Sheet" }, title, children, footer) : null),
+    Alert: ({ open, title, message, buttons }) => (open ? R.createElement("div", { "data-part": "Alert" }, title, message, buttons.map((b) => R.createElement("button", { key: b.text, "data-alert": b.text, disabled: b.disabled, onClick: b.onClick }, b.text))) : null),
+    Shelf: ({ items }) => R.createElement("div", null, items.map((i) => R.createElement("button", { key: i.key, "aria-label": i.label, "data-thumb": i.key, onClick: i.onClick }, i.node))),
+    SwitchRow: ({ title, on, onChange, disabled }) => R.createElement("button", { role: "switch", "aria-checked": !!on, disabled, "data-act": "switch", onClick: () => onChange(!on) }, title),
+  };
+});
+
+const { PublishHost } = await import("../hosts/P23-publish.jsx");
+const { PublishList } = await import("./P23-publish.jsx");
+const { PublishDetail } = await import("./P23-publish-detail.jsx");
+
+const EXC = "Excellent — no visible wear";
+const PRODUCTS = [
+  { id: "p1", name: "Sneaker Runner Grey", retailPrice: 900, category: "Footwear" },
+  { id: "p2", name: "Sneaker Court White", retailPrice: 1200, category: "Footwear" },
+  { id: "p3", name: "Tee Plain Black", retailPrice: 300, category: "Clothing", concreteProduct: true },
+  { id: "p4", name: "Sneaker Trail Olive", retailPrice: 1500, category: "Footwear" },
+];
+const AWAIT = (name, extra = {}) => ({ state: "awaiting", cleanName: name, cleanNameSource: "manual", photos: ["https://example.test/a.jpg"], ...extra });
+const LIVE = { state: "live", liveState: "on", cleanName: "Trail Olive Sneaker", cleanNameSource: "manual", condition: EXC, photos: ["https://example.test/t.jpg"], liveAt: 1766400000000, adminUrl: "https://admin.example.test/p4" };
+
+const text = (n) => (typeof n === "string" ? n : (n?.children || []).map(text).join(""));
+const all = (t) => [].concat(t.toJSON() || []).map(text).join(" ");
+const find = (t, f) => t.root.findAll((n) => typeof n.type === "string" && f(n.props || {}, n));
+const byAct = (t, a) => find(t, (p) => p["data-act"] === a);
+const press = async (n) => { await act(async () => { await n.props.onClick(); }); await settle(); };
+const settle = async () => { for (let i = 0; i < 6; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
+const mounted = [];
+async function render(el) { let t; await act(async () => { t = TestRenderer.create(el); }); mounted.push(t); await settle(); return t; }
+const App = ({ children }) => <><PublishHost app={{ products: PRODUCTS }} onExit={() => {}} onHeld={() => {}} />{children}</>;
+
+const loc = { hash: "" };
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {}, location: loc, history: { back() {} }, scrollY: 0, scrollTo() {}, open: vi.fn() });
+  vi.stubGlobal("sessionStorage", { getItem: () => null, setItem() {} });
+  vi.stubGlobal("requestAnimationFrame", (f) => f());
+  Object.assign(S, { calls: [], keys: ["p1", "p2", "p4"], pipeline: { p4: LIVE }, bodies: { p1: AWAIT("Runner Grey Sneaker"), p2: AWAIT("Court White Sneaker", { condition: EXC }) }, hidden: new Set(), perms: new Set(), nav: [], old: [], paid: [] });
+});
+afterEach(() => { act(() => { while (mounted.length) mounted.pop().unmount(); }); vi.unstubAllGlobals(); expect(S.paid).toEqual([]); });
+
+describe("Online Shop list (C327-C330)", () => {
+  it("loads, shows awaiting products of the Marathon store only, and reads bodies only for the rows shown", async () => {
+    const t = await render(<App><PublishList /></App>);
+    const out = all(t);
+    expect(out).toMatch(/Runner Grey Sneaker/); expect(out).toMatch(/Court White Sneaker/);
+    expect(out).not.toMatch(/Tee Plain Black/);            // Concrete-only: not Marathon's
+    expect(out).not.toMatch(/Trail Olive Sneaker/);        // live: under Live, not Awaiting
+    expect(out).toMatch(/Concrete 1/);                     // the Concrete tab's count
+    expect(S.calls.filter((c) => c[0] === "loadNodesFor").flat().sort()).toEqual(["loadNodesFor", "p1", "p2"]);
+    await press(find(t, (p) => p["data-v"] === "live")[0]);
+    expect(all(t)).toMatch(/Trail Olive Sneaker/); expect(all(t)).toMatch(/Shopify Admin/);
+  });
+
+  it("the grade on a row writes setCondition(pid, node, grade), as today", async () => {
+    const t = await render(<App><PublishList /></App>);
+    await press(byAct(t, "grade")[0]);
+    expect(S.calls.filter((c) => c[0] === "setCondition")).toEqual([["setCondition", "p2", EXC]]);   // rows sort by catalogue name: Court White first
+  });
+
+  it("batch: select, Publish Selected, then the going-live list, then one publishProduct per product in order", async () => {
+    const t = await render(<App><PublishList /></App>);
+    expect(find(t, (p) => p["data-testid"] === "batch-bar")).toHaveLength(0);
+    await press(byAct(t, "select-all")[0]);
+    expect(all(t)).toMatch(/2 of 25 selected/);
+    await press(byAct(t, "batch")[0]);
+    expect(all(t)).toMatch(/Put 2 Products Live\?/);
+    expect(S.calls.filter((c) => c[0] === "publishProduct")).toEqual([]);   // nothing before the confirm
+    await press(byAct(t, "batch-live")[0]);
+    const pubs = S.calls.filter((c) => c[0] === "publishProduct");
+    expect(pubs.map((c) => c.slice(1))).toEqual([["p2", "Court White Sneaker", "manual"], ["p1", "Runner Grey Sneaker", "manual"]]);
+    expect(all(t)).toMatch(/2 publish intents saved/);
+  });
+
+  it("switching to Concrete starts the list afresh on the Concrete store", async () => {
+    const t = await render(<App><PublishList /></App>);
+    S.keys = ["p3"]; S.bodies = { p3: AWAIT("Plain Black Tee") }; S.pipeline = {};
+    await press(find(t, (p) => p["data-v"] === "concrete")[0]);
+    expect(all(t)).toMatch(/Plain Black Tee/); expect(all(t)).not.toMatch(/Runner Grey Sneaker/);
+  });
+
+  it("a row opens its product", async () => {
+    const t = await render(<App><PublishList /></App>);
+    await press(find(t, (p) => p["aria-label"] === "Open Runner Grey Sneaker")[0]);
+    expect(S.nav).toEqual([["push", "products.publish.detail", { pid: "p1", title: "Online Shop" }]]);
+  });
+});
+
+describe("Online Product (C323-C326, C331)", () => {
+  it("shows loading until the list engine has the record", async () => {
+    const t = await render(<PublishDetail pid="p1" />);
+    expect(find(t, (p) => p["data-part"] === "Skeleton")).toHaveLength(1);
+  });
+
+  it("Publish without a grade says so and writes nothing; with a grade it asks, then publishProduct", async () => {
+    let t = await render(<App><PublishDetail pid="p1" /></App>);
+    await press(byAct(t, "publish")[0]);
+    expect(all(t)).toMatch(/Pick a condition grade first/);
+    expect(find(t, (p) => p["data-part"] === "Alert")).toHaveLength(0);
+    await press(byAct(t, "condition")[0]);
+    expect(S.calls.filter((c) => c[0] === "setCondition")).toEqual([["setCondition", "p1", EXC]]);
+    await press(byAct(t, "publish")[0]);
+    expect(all(t)).toMatch(/Put on the Public Online Shop\?/); expect(all(t)).toMatch(/Runner Grey Sneaker/);
+    await press(find(t, (p) => p["data-alert"] === "Cancel")[0]);
+    expect(S.calls.filter((c) => c[0] === "publishProduct")).toEqual([]);
+    await press(byAct(t, "publish")[0]);
+    await press(find(t, (p) => p["data-alert"] === "Put It Live")[0]);
+    expect(S.calls.filter((c) => c[0] === "publishProduct")).toEqual([["publishProduct", "p1", "Runner Grey Sneaker", "manual"]]);
+    expect(all(t)).toMatch(/Waiting for the reconciler run to send it to Shopify/);
+    await press(byAct(t, "cancel-publish")[0]);
+    expect(S.calls.filter((c) => c[0] === "setDesiredState")).toEqual([["setDesiredState", "p1", "off", { reasonCode: "publish_cancelled", detail: "the pending publish was cancelled from the product page" }]]);
+    t = null;
+  });
+
+  it("a live product: the name is locked, Off writes switched_off, rename writes off_to_rename, RRP writes setRrpDiscount", async () => {
+    const t = await render(<App><PublishDetail pid="p4" /></App>);
+    expect(find(t, (p) => p["data-testid"] === "listing-name")[0].props.disabled).toBe(true);
+    await press(byAct(t, "rrp-70")[0]);
+    expect(S.calls.filter((c) => c[0] === "setRrpDiscount")).toEqual([["setRrpDiscount", "p4", 70]]);
+    await press(byAct(t, "switch")[0]);
+    expect(S.calls.filter((c) => c[0] === "setDesiredState")[0]).toEqual(["setDesiredState", "p4", "off", { reasonCode: "switched_off", detail: "switched off with the On/Off control on the product page" }]);
+  });
+
+  it("take it off to rename, and the name saves with Enter (approveName), never publishing", async () => {
+    const t = await render(<App><PublishDetail pid="p4" /></App>);
+    await press(byAct(t, "off-to-rename")[0]);
+    expect(S.calls.filter((c) => c[0] === "setDesiredState")).toEqual([["setDesiredState", "p4", "off", { reasonCode: "off_to_rename", detail: "switched off from the product page so its listing name could be changed" }]]);
+    const t2 = await render(<App><PublishDetail pid="p1" /></App>);
+    const input = find(t2, (p) => p["data-testid"] === "listing-name")[0];
+    await act(async () => { input.props.onChange({ target: { value: "Runner Grey Trainer" } }); });
+    await act(async () => { find(t2, (p) => p["data-testid"] === "listing-name")[0].props.onKeyDown({ key: "Enter", target: { value: "Runner Grey Trainer" } }); });
+    await settle();
+    expect(S.calls.filter((c) => c[0] === "approveName")).toEqual([["approveName", "p1", "Runner Grey Trainer", "manual"]]);
+    expect(S.calls.filter((c) => c[0] === "publishProduct")).toEqual([]);
+  });
+
+  it("photos: select, move, remove behind Keep/Remove; AI Studio only with the grant, and it opens today's app", async () => {
+    S.bodies.p1 = AWAIT("Runner Grey Sneaker", { photos: ["https://example.test/a.jpg", "https://example.test/b.jpg"] });
+    let t = await render(<App><PublishDetail pid="p1" /></App>);
+    expect(byAct(t, "move-left")).toHaveLength(0);
+    await press(find(t, (p) => p["data-thumb"] && /Photo 2/.test(p["aria-label"]))[0]);
+    expect(byAct(t, "ai-studio")).toHaveLength(0);           // no photo_generation grant
+    await press(byAct(t, "move-left")[0]);
+    expect(S.calls.filter((c) => c[0] === "commitPublishMedia")).toEqual([["commitPublishMedia", "p1", "set", ["https://example.test/b.jpg", "https://example.test/a.jpg"]]]);
+    await press(byAct(t, "remove")[0]);
+    expect(all(t)).toMatch(/Remove This Photo From the Shop\?/);
+    await press(find(t, (p) => p["data-alert"] === "Keep")[0]);
+    expect(S.calls.filter((c) => c[0] === "commitPublishMedia")).toHaveLength(1);
+    S.perms = new Set(["photo_generation"]);
+    t = await render(<App><PublishDetail pid="p2" /></App>);
+    await press(find(t, (p) => p["data-thumb"] && /Photo 1/.test(p["aria-label"]))[0]);
+    await press(byAct(t, "ai-studio")[0]);
+    expect(S.old).toEqual([["products.publish", "#shopify/p2"]]);
+  });
+});

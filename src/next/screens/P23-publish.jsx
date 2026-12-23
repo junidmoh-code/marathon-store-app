@@ -1,0 +1,176 @@
+// ─── THE ONLINE SHOP: WHAT IS ON IT, AND WHAT WAITS (S145-REDESIGN, P23, lines C327-C330) ───
+// Today: ShopifyPublishTabs over ShopifyPublishView. Every read, filter, selection rule and write is
+// the old code, lifted word for word and run once by the host (hosts/P23-publish.jsx). This file
+// only draws it. Nothing here writes: grades go through setCondition (useProductListRowEngine),
+// publishing through publishProduct (runBatch), both in shopifyPublishStore.js, which writes an
+// INTENT only; the reconciler, outside the app, is what talks to Shopify.
+import React from "react";
+import "../parts/parts.css";
+import { OFFERED_CONDITIONS, STATE_FILTERS, effectivePhotoList } from "../../components/shopify/shopifyPublishCore";
+import { RECONCILE_MAX_APPLY } from "../../components/shopify/publishShared";
+import { PAGE_SIZE, chipFor, useProductListRowEngine } from "../../components/shopify/ShopifyPublishView.engine.jsx";
+import { primaryPhotoUrl } from "../../utils/primaryPhoto";
+import { Button, Group, Icon, IconButton, Page, Photo, Row, Search, Segmented, Sheet, SkeletonRows, State } from "../kit";
+import { useNav } from "../nav";
+import { usePublishTabs, usePublishView } from "../hosts/P23-publish.jsx";
+import { ProductPic } from "./shared";
+
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+// The row's state, in words (today's chip: STATE_BADGE in ShopifyPublishView.jsx).
+const CHIP = {
+  awaiting: ["Awaiting Review", "nx-l2"], approved: ["Approved", "nx-l2"], publishing: ["Publishing…", "nx-amber"], switching: ["Switching…", "nx-amber"],
+  on: ["On the Shop", "nx-green"], off: ["Off", "nx-l2"], blocked: ["Blocked", "nx-red"],
+};
+const FILTER_TEXT = { live: "Live", awaiting: "Awaiting Review" };
+const live = { pointerEvents: "auto" };
+
+const Note = ({ icon, tone, onClose, children, testid }) => (
+  <div className="nx-note" role="status" data-testid={testid}>
+    <Icon name={icon} size={20} className={tone || "nx-l2"} />
+    <div className="nx-t-sub" style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{children}</div>
+    {onClose && <IconButton icon="close" size={16} label="Dismiss" onClick={onClose} style={{ margin: "-12px -12px -12px 0" }} />}
+  </div>
+);
+
+/** The publisher's primary photo; the first of the publishing set when the product has none (today's Thumb). */
+function Thumb({ p, node }) {
+  if (primaryPhotoUrl(p)) return <ProductPic product={p} size={56} />;
+  return <Photo src={effectivePhotoList(p, node).photos[0]} size={56} icon={p?.productType === "clothing" ? "shirt" : "shoe"} />;
+}
+
+/** One product. The whole row opens it; the tick (batch) and the grade stay on the row, as today. */
+function PublishRow({ V, p, onOpen }) {
+  const node = V.nodes[p.id] || null;
+  const selection = V.selectionFor(p);
+  const R = useProductListRowEngine({ product: p, node, onOpen, onChanged: V.applyWrite, selection });
+  const [word, tone] = CHIP[chipFor(R.state, node)] || CHIP.awaiting;
+  const tickOff = R.busy || !!selection?.blocker || (selection?.atCap && !selection?.selected);
+  return (
+    <div className="nx-item" data-publish-row={p.id} style={{ "--nx-ph": "56px", alignItems: "flex-start" }}>
+      <button type="button" className="nx-item__tap" aria-label={`Open ${R.effective.name || p.name || p.id}`} onClick={() => onOpen(p.id)} />
+      {selection && (
+        <button type="button" role="checkbox" aria-checked={!!selection.selected} data-act="select" disabled={tickOff}
+          aria-label={`Select ${p.name || p.id} for batch publish`} onClick={selection.onToggle}
+          style={{ width: 44, height: 44, margin: "6px -12px 0 -10px", display: "grid", placeItems: "center", flex: "none", opacity: selection.blocker ? 0.4 : 1 }}>
+          <span className="nx-tick" data-on={selection.selected ? "" : undefined}><Icon name="check" size={16} /></span>
+        </button>
+      )}
+      <span style={{ marginTop: 6 }}><Thumb p={p} node={node} /></span>
+      <span className="nx-row__t" style={{ gap: 3, padding: "4px 0" }}>
+        <span className="nx-t-fn nx-l3 nx-clip">{p.name}</span>
+        {R.effective.name
+          ? <span className="nx-t-h" style={{ overflowWrap: "anywhere" }}>{R.effective.name}{!R.nameVerdict.ok && <span className="nx-t-fn nx-red"> {R.nameVerdict.problems.join(" · ")}</span>}</span>
+          : <span className="nx-t-sub nx-l2">Needs a name{R.effective.reason ? `: ${R.effective.reason}` : ""}. Tap to fix.</span>}
+        <span className="nx-t-fn nx-l2" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><span className={`nx-dot ${tone}`}>{word}</span><span>{plural(R.photoCount, "photo")}</span></span>
+        {R.pending && <span className="nx-t-fn nx-amber">Saved. Waiting for the reconciler run to {R.state === "live" ? "update Shopify" : "send it to Shopify"}.</span>}
+        {selection?.blocker && <span className="nx-t-fn nx-l2">Can't batch-select: {selection.blocker}.</span>}
+        {node?.condition && R.state === "live" && R.on && <span className="nx-t-fn nx-l2">{node.condition}</span>}
+        {R.state === "live" && (
+          <span className="nx-t-fn nx-l2">
+            {R.on ? (node?.liveAt ? `Went live ${new Date(node.liveAt).toLocaleDateString()}` : "Live") : (R.offStory?.text || "On Shopify, not published")}
+            {node?.adminUrl && <> · <a href={node.adminUrl} target="_blank" rel="noreferrer" className="nx-amber" style={{ ...live, display: "inline-block", padding: "12px 0", margin: "-12px 0" }}>Shopify Admin</a></>}
+          </span>
+        )}
+        {R.blocked && <span className="nx-t-fn nx-red" style={{ fontWeight: 600 }}>Blocked: {R.blocked}</span>}
+        {R.staleNote && <span className="nx-t-fn nx-l2">{R.staleNote}</span>}
+        {R.error && <span className="nx-t-fn nx-red" role="alert" style={{ fontWeight: 600 }}>{R.error}</span>}
+      </span>
+      {!(R.state === "live" && R.on) && (
+        <span style={{ ...live, display: "grid", gap: 8, marginTop: 18, flex: "none" }}>
+          {OFFERED_CONDITIONS.map((c) => (
+            <button key={c} type="button" className={`nx-cap ${node?.condition === c ? "" : "nx-cap--grey"}`} data-act="grade" disabled={R.busy}
+              aria-pressed={node?.condition === c} aria-label={`Condition ${c}`} onClick={() => R.setGrade(c)}>{c.split(" — ")[0]}</button>
+          ))}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** The going-live list for a batch: every name once more, as today's BatchPublishConfirmDialog. */
+function BatchConfirm({ V }) {
+  const n = V.batchItems.length, close = () => { if (!V.batchBusy) V.setBatchConfirm(false); };
+  return (
+    <Sheet open={!!V.batchConfirm} onClose={close} title={`Put ${plural(n, "Product")} Live?`} detent="large" label="Put products on the public storefront?"
+      footer={<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        <Button kind="grey" disabled={V.batchBusy} onClick={close}>Cancel</Button>
+        <Button data-act="batch-live" busy={V.batchBusy} onClick={V.runBatch}>{`Put ${n} Live`}</Button>
+      </div>}>
+      <Group footer="Every product above goes on the public online shop, under exactly the name shown. Check each name once more: the names are what the compliance rules protect.">
+        {V.batchItems.map((it) => <Row key={it.pid} title={it.name || it.pid} sub={`${it.condition} · ${it.price}`} />)}
+      </Group>
+    </Sheet>
+  );
+}
+
+export function PublishList() {
+  const V = usePublishView(), T = usePublishTabs(), nav = useNav();
+  const open = (pid) => nav.push("products.publish.detail", { pid, title: "Online Shop" });
+  const store = T && (
+    <>
+      <Segmented label="Which online shop" value={T.tab} onChange={T.choose} options={[["marathon", "Marathon"], ["concrete", "Concrete", T.concreteProducts.length]]} />
+      {T.busyNote && <div className="nx-t-fn nx-yellow" role="status">{T.busyNote}</div>}
+    </>
+  );
+  const under = (
+    <>
+      {store}
+      <Search value={V?.query || ""} onChange={(t) => V?.setQuery(t)} placeholder="Original name, as on the label" />
+      {V && <Segmented label="Which products" value={V.filter} onChange={V.setFilter} options={STATE_FILTERS.map(({ key, label }) => [key, FILTER_TEXT[key] || label])} />}
+    </>
+  );
+  if (!V || !T) return <Page title="Online Shop" under={under}><SkeletonRows n={8} photo={56} /></Page>;
+
+  const awaiting = V.filter === "awaiting";
+  const chips = awaiting && V.catalogueTops && V.catalogueTops.length > 0 && (
+    <div style={{ display: "grid", gap: 10, padding: "0 var(--m-side) 8px" }}>
+      <div role="group" aria-label="Department" style={{ display: "flex", gap: 8, overflowX: "auto", scrollbarWidth: "none", padding: "8px 2px" }}>
+        <button type="button" className={`nx-cap ${V.catTop === "all" ? "" : "nx-cap--grey"}`} aria-pressed={V.catTop === "all"} onClick={() => V.pickTop("all")}>All Departments</button>
+        {V.catalogueTops.map(([top, n]) => <button type="button" key={top} className={`nx-cap ${V.catTop === top ? "" : "nx-cap--grey"}`} aria-pressed={V.catTop === top} onClick={() => V.pickTop(top)}>{top} <span className="nx-num" style={{ opacity: 0.65 }}>{n}</span></button>)}
+      </div>
+      {V.catalogueSubs && V.catalogueSubs.length > 1 && (
+        <div role="group" aria-label="Shelf" style={{ display: "flex", gap: 8, overflowX: "auto", scrollbarWidth: "none", padding: "8px 2px" }}>
+          <button type="button" className={`nx-cap ${V.catSub === "all" ? "" : "nx-cap--grey"}`} aria-pressed={V.catSub === "all"} onClick={() => V.setCatSub("all")}>All {V.catTop.toLowerCase()}</button>
+          {V.catalogueSubs.map(([sub, n]) => <button type="button" key={sub} className={`nx-cap ${V.catSub === sub ? "" : "nx-cap--grey"}`} aria-pressed={V.catSub === sub} onClick={() => V.setCatSub(sub)}>{sub} <span className="nx-num" style={{ opacity: 0.65 }}>{n}</span></button>)}
+        </div>
+      )}
+    </div>
+  );
+  const loading = !V.loadError && (!V.keys || !V.pipeline);
+  const list = V.fullList;
+  const footer = V.selected.size > 0 && (
+    <div className="nx-foot" data-testid="batch-bar">
+      <div className="nx-t-fn nx-l2" style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b className="nx-num" style={{ color: "var(--m-l1)" }}>{V.selected.size} of {RECONCILE_MAX_APPLY} selected</b><span>At most {RECONCILE_MAX_APPLY}, as one reconciler run</span></div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 8 }}>
+        <Button kind="grey" disabled={V.batchBusy} onClick={() => V.setSelected(new Set())}>Clear</Button>
+        <Button data-act="batch" disabled={V.batchBusy || V.batchItems.length === 0} onClick={() => V.setBatchConfirm(true)}>Publish Selected…</Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <Page title={T.tab === "concrete" ? "Concrete Online Shop" : "Online Shop"} under={under} footer={footer}>
+        {chips}
+        {awaiting && V.hiddenInReview > 0 && <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 8px" }}>{V.hiddenInReview === 1 ? "1 product with no stock online is hidden. It comes back when stock arrives." : `${V.hiddenInReview} products with no stock online are hidden. They come back when stock arrives.`}</p>}
+        {V.batchNotice && <Note icon="info" testid="batch-notice" onClose={() => V.setBatchNotice(null)}>{V.batchNotice}</Note>}
+        {V.sectionError && <Note icon="warning" tone="nx-red" testid="section-error">{V.sectionError}{V.failedBodies.size > 0 && <div><Button kind="plain" onClick={V.retryBodies} style={{ marginTop: 0, paddingInline: 0 }}>Try Again</Button></div>}</Note>}
+        {V.loadError ? <State icon="warning" title="The Online Shop List Did Not Load" text={`Check the connection, then open it again. ${V.loadError}`} />
+          : loading || !V.visible ? <SkeletonRows n={8} photo={56} />
+          : list.length === 0 ? <State icon={V.q || (awaiting && V.catTop !== "all") ? "search" : "check"}
+            title={V.q || (awaiting && V.catTop !== "all") ? "No Results" : V.filter === "live" ? "Nothing on the Shop Yet" : "Nothing Waiting"}
+            text={V.q || (awaiting && V.catTop !== "all") ? "Nothing matches that search or department." : V.filter === "live" ? undefined : "Every product is on the shop."} />
+          : V.pendingBodies !== 0 ? <SkeletonRows n={8} photo={56} />
+          : <>
+            <div className="nx-t-fn nx-l2" style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, padding: "0 var(--m-side)" }}>
+              <span style={{ flex: 1 }} className="nx-num">{plural(list.length, "product")}{V.visible.length < list.length ? ` · showing ${V.visible.length}` : ""}</span>
+              {V.selectableShown.length > 0 && <Button kind="plain" data-act="select-all" onClick={() => V.selectAllIn(V.selectableShown.map((p) => p.id))} style={{ marginTop: 0, paddingInline: 0, width: "auto" }}>Select All Shown</Button>}
+            </div>
+            <div role="list">{V.visible.map((p) => <PublishRow key={p.id} V={V} p={p} onOpen={open} />)}</div>
+            {V.visible.length < list.length && <div style={{ padding: "16px var(--m-side)" }}><Button kind="grey" data-act="more" onClick={() => V.setShown((n) => n + PAGE_SIZE)}>Show {Math.min(PAGE_SIZE, list.length - V.visible.length)} More</Button></div>}
+          </>}
+      </Page>
+      <BatchConfirm V={V} />
+    </>
+  );
+}
