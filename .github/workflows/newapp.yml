@@ -1,0 +1,46 @@
+# Baseline only (S145G-CLOUD): npm test on today's live code, made-up data. No secret, no deploy step. Never merged.
+name: newapp-baseline
+on:
+  push:
+    branches: ["newapp/ci-main"]
+permissions:
+  contents: read
+env:
+  FIREBASE_DATABASE_EMULATOR_HOST: 127.0.0.1:9
+  TZ: Africa/Johannesburg
+  PUPPETEER_SKIP_DOWNLOAD: "true"
+  NODE_OPTIONS: --max-old-space-size=6144
+defaults:
+  run:
+    shell: bash
+jobs:
+  suite:
+    name: npm-test-${{ matrix.part }}of4
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: functions
+      - env:
+          PART: ${{ matrix.part }}
+        run: npm test -- --shard="$PART/4" --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/out/suite-$PART.json" 2>&1 | tee "$RUNNER_TEMP/suite-$PART.log"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: result-npm-test-${{ matrix.part }}
+          path: |
+            ${{ runner.temp }}/out
+            ${{ runner.temp }}/*.log
+          retention-days: 5
