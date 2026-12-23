@@ -86,8 +86,12 @@ export async function renameOne(db, row, { by, uid, store, now = Date.now, newId
 export async function undoOne(db, row, before, { by, uid, now = Date.now, newId = randomUUID }) {
   let clash = false;
   const txn = await db.ref(`products/${row.k}/name`).transaction((c) => { if (c === null) return null; if (c !== row.to) { clash = true; return undefined; } clash = false; return before.name; });
-  if (clash && txn.snapshot.val() === before.name) return { ok: true, already: true }; // undone in an earlier run
-  if (!txn.committed || clash || txn.snapshot.val() !== before.name) return { ok: false, why: "renamed again since; left alone" };
+  if (clash && txn.snapshot.val() === before.name) { // the name is back already: finished earlier, or cut off before the rest was restored
+    const p = (await db.ref(`products/${row.k}`).once("value")).val() || {};
+    if (JSON.stringify(p.previousNames ?? null) === JSON.stringify(before.previousNames ?? null) && (p.nameChangedAt ?? null) === (before.nameChangedAt ?? null)) return { ok: true, already: true };
+    if ((p.previousNames || []).at(-1) !== row.from) return { ok: false, why: "renamed again since; left alone" };
+    clash = false;
+  } else if (!txn.committed || clash || txn.snapshot.val() !== before.name) return { ok: false, why: "renamed again since; left alone" };
   const at = now();
   try { await db.ref().update({
     [`products/${row.k}/name`]: before.name, [`products/${row.k}/nameChangedAt`]: before.nameChangedAt, [`products/${row.k}/previousNames`]: before.previousNames,

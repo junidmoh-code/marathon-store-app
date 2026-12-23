@@ -27,6 +27,7 @@ describe("proposeName", () => {
     ["Cream Nike SB-Dunks low", "Nike Cream SB-Dunks low"],
     ["White Nike Air Forces", "Nike White Air Forces"],
     ["Shoes Nike-Air-Max 90", "Nike Shoes Air-Max 90"],
+    ["Shoes Nike Air Maxes", "Nike Shoes Air Maxes"],
     ["SB Nike Dunk Low cream", "Nike SB Dunk Low cream"],
     ["Sport Nike Air tracksuit black", "Nike Air sport tracksuit black"],
   ])("%s → %s", (a, b) => { expect(to(a)).toBe(b); expect(to(b)).toBe(null); });
@@ -111,6 +112,10 @@ describe("renameOne / undoOne", () => {
     expect((await undoOne(fakeDb(r, { failUpdate: true }), row, before, W)).ok).toBe(false); expect(r.products.p1.name).toBe("Lacoste golf");
     expect((await undoOne(fakeDb(r), row, before, W)).ok).toBe(true); expect(r.products.p1.previousNames).toBeUndefined();
     expect(await undoOne(fakeDb(r), row, before, W)).toEqual({ ok: true, already: true });
+  });
+  it("an undo cut off after the name still restores the old-names list on the next run", async () => {
+    const r = root(); Object.assign(r.products.p1, { previousNames: ["Golf lacoster"], nameChangedAt: 5 }); const before = { name: "Golf lacoster", nameChangedAt: null, previousNames: null };
+    expect(await undoOne(fakeDb(r), row, before, W)).toEqual({ ok: true }); expect(r.products.p1.previousNames).toBeUndefined(); expect(r.products.p1.nameChangedAt).toBeUndefined();
   });
   it("undo leaves a product a person renamed since", async () => { const r = root(); r.products.p1.name = "By hand"; expect((await undoOne(fakeDb(r), row, { name: "Golf lacoster", nameChangedAt: null, previousNames: null }, W)).ok).toBe(false); expect(r.products.p1.name).toBe("By hand"); });
 });

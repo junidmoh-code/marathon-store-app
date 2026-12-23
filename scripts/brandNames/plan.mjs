@@ -89,7 +89,7 @@ const COLLAB = /\sx\s/i;
 // Words that make "jordan"/"nike"… part of something else than the maker's name.
 const NOT_BRAND = [/\bmichael jordan\b/i, /\bfly emirates\b/i];
 
-const MODEL_AFTER_AIR = /^[\s-]*(max|forces?|jordan|zoom|vapormax|presto|huarache|foamposite|flightposite|more|griffey|pegasus|dn|structure|humara|rift|snax|monarch|tuned|span|kukini|penny|swoopes)\b/i;
+const MODEL_AFTER_AIR = /^[\s-]*(max|force|jordan|zoom|vapormax|presto|huarache|foamposite|flightposite|more|griffey|pegasus|dn|structure|humara|rift|snax|monarch|tuned|span|kukini|penny|swoopes)(?:es|s)?\b/i;
 
 /** Every known brand written in the name, longest form first, without overlaps: [{ brand, misspelt, at, len, text }] in name order. */
 export function brandsIn(name) {
