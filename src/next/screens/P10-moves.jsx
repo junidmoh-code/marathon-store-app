@@ -21,6 +21,7 @@ import { useWebRowEngine } from "../hosts/P10-moves-drawn.jsx";
 import { Untested, tested } from "../hosts/P10-moves-tested.js";
 import { SHELF_PROPS, useShelf } from "../hosts/P10-moves.jsx";
 
+const WAIT_MS = 4000;
 const byWait = (rows) => [...rows].sort((a, b) => (Number(a.createdAt || a.activatedAt) || 0) - (Number(b.createdAt || b.activatedAt) || 0));
 const pull = `Pull it and ${CENTRAL_HANDOVER_TEXT.charAt(0).toLowerCase()}${CENTRAL_HANDOVER_TEXT.slice(1)}.`;
 
@@ -52,7 +53,13 @@ function WebRow({ row, now, onDone }) {
 
 export function ShelfChecksScreen() {
   const E = useShelf(), now = useNowTick();
-  if (!E || !E.engineReady) return <Page title="Shelf Checks"><SkeletonRows n={4} photo={60} /></Page>;
+  // The engine gives nothing both while the first list is on its way and when this account may not read it (or
+  // Central's list is off): today the strip then draws nothing. Here: loading for a moment, then a plain answer.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => { const id = setTimeout(() => setWaited(true), WAIT_MS); return () => clearTimeout(id); }, []);
+  if (!E || !E.engineReady) return <Page title="Shelf Checks">{waited
+    ? <State icon="globe" title="Nothing to Show" text="No website orders have reached Central, or this account does not see them. The list is read again every minute." />
+    : <SkeletonRows n={4} photo={60} />}</Page>;
   const rows = byWait(E.webRows);
   return (
     <Page title="Shelf Checks">

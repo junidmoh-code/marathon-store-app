@@ -8,11 +8,12 @@ import React from "react";
 import { useRoot } from "../engine";
 import { accessFor } from "../access";
 import { Untested, tested } from "../hosts/P10-moves-tested.js";
-import { Group, Menu, NavRow, Page, Row, Search, Segmented, SkeletonRows, State, Stepper, Warn } from "../kit";
+import { Group, Menu, NavRow, Page, Row, Search, Segmented, SkeletonRows, State, Warn } from "../kit";
+import { NumberField } from "../parts/fields";
 import { stockActorRole, useExcess } from "../hosts/P10-moves.jsx";
 import { ProductPic, useGrow } from "./shared";
 
-/** One size's stepper: the same bounds the old chips were given; the engine clamps again on read. */
+/** One size's number, typed or stepped: the same bounds the old chips were given; the engine clamps again on read. */
 function SizeLine({ E, c, s, which, busy }) {
   const hub = which === "hub";
   const qty = hub ? E.hubQtyOf(c, s) : E.centralQtyOf(c, s);
@@ -20,8 +21,7 @@ function SizeLine({ E, c, s, which, busy }) {
   const set = (v) => E.setEdits((prev) => ({ ...prev, [`${c.key}|${s.size}|${which}`]: Math.max(0, Math.min(max, v)) }));
   return (
     <Row title={`Size ${s.size}`} sub={`Has ${s.have}, target ${s.target} · recommended ${hub ? s.toHub : (s.toCentral || 0)}`}
-      right={<><b className="nx-num nx-t-h" style={{ minWidth: "2ch", textAlign: "right" }}>{qty}</b>
-        <Stepper label={`size ${s.size}`} minusOff={busy || qty <= 0} plusOff={busy || qty >= max} onMinus={() => set(qty - 1)} onPlus={() => set(qty + 1)} /></>} />
+      right={<NumberField label={`Size ${s.size}`} value={qty} min={0} max={max} disabled={busy} onChange={(v) => set(Number(v) || 0)} />} />
   );
 }
 
@@ -31,6 +31,9 @@ function Card({ E, c, header }) {
   const total = c.sizes.reduce((t, s) => t + (hubView ? E.hubQtyOf(c, s) : E.centralQtyOf(c, s)), 0);
   const recommended = c.sizes.reduce((t, s) => t + ((hubView ? s.toHub : s.toCentral) || 0), 0);
   const busy = E.busy === c.key;
+  // As MoveExcess.jsx draws it: the hub section only for a store that is not a buffer hub and has a hub
+  // recommendation; the Central section always. The card itself shows either way.
+  const section = !hubView || (!E.bufferHub(c.loc) && recommended > 0);
   return (
     <div data-card={c.key}>
       <Group header={header} footer={`Recommended ${recommended}: ${hubView ? "covers its refill need" : "the true surplus"}.`}>
@@ -38,9 +41,9 @@ function Card({ E, c, header }) {
           <ProductPic product={E.byId.get(c.pid)} size={44} />
           <span className="nx-row__t"><span className="nx-clip2">{c.name}</span><span className="nx-t-fn nx-l2">{E.label(c.loc)} · {c.totalExcess} above target</span></span>
         </div>
-        {sizes.map((s) => <SizeLine key={s.size} E={E} c={c} s={s} which={hubView ? "hub" : "central"} busy={busy} />)}
-        <Row button title={busy ? "Transferring…" : `Transfer ${total} to ${hubView ? E.label(dest) : "Central"}`} sub={<Untested name="excess.transfer" />} disabled={busy || total === 0 || E.busy !== false || !tested("excess.transfer")}
-          onClick={() => E.transferTo(c, hubView ? "hub" : "central")} data-act="transfer" />
+        {section && sizes.map((s) => <SizeLine key={s.size} E={E} c={c} s={s} which={hubView ? "hub" : "central"} busy={busy} />)}
+        {section && <Row button title={busy ? "Transferring…" : `Transfer ${total} to ${hubView ? E.label(dest) : "Central"}`} sub={<Untested name="excess.transfer" />} disabled={busy || total === 0 || !tested("excess.transfer")}
+          onClick={() => E.transferTo(c, hubView ? "hub" : "central")} data-act="transfer" />}
       </Group>
     </div>
   );

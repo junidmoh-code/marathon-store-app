@@ -25,7 +25,14 @@ vi.mock("../kit", async () => {
     Warn: ({ text }) => h("span", null, text), showToast: vi.fn(),
   };
 });
-vi.mock("./shared", async () => ({ ProductPic: () => null, useGrow: (n) => [n, null] }));
+vi.mock("../parts/fields", async () => {
+  const h = (await import("react")).createElement;
+  return { NumberField: ({ label, value, onChange, min = 0, max, disabled }) => h("span", null,
+    h("input", { "aria-label": label, value: String(value), disabled, onChange: (e) => onChange(Number(e.target.value)) }),
+    h("button", { type: "button", "aria-label": `Less ${label}`, disabled: disabled || value <= min, onClick: () => onChange(value - 1) }),
+    h("button", { type: "button", "aria-label": `More ${label}`, disabled: disabled || (max != null && value >= max), onClick: () => onChange(value + 1) })) };
+});
+vi.mock("./shared",async () => ({ ProductPic: () => null, useGrow: (n) => [n, null] }));
 vi.mock("../access", () => ({ accessFor: () => ({ canOpen: () => true }) }));
 vi.mock("../../components/online/WebOrderBadge", async () => {
   const h = (await import("react")).createElement;
@@ -132,6 +139,17 @@ describe("Excess Stock", () => {
   it("transfers through the engine's transferTo() for an admin", async () => {
     S.app = { isSuperAdmin: false, permRecord: { stockRole: "admin" } }; S.excess = engine(); await show(<ExcessScreen />);
     await tap(q("[data-act=transfer]")); expect(S.excess.transferTo).toHaveBeenCalledWith(card, "central");
+  });
+  it("draws the hub section only where MoveExcess does (no buffer hub, a hub recommendation)", async () => {
+    S.app = { isSuperAdmin: true }; S.excess = { ...engine(), destView: "hub" }; await show(<ExcessScreen />);
+    expect(box.textContent).toContain("Tee"); expect(q("[data-act=transfer]")).toBeNull();   // toHub 0: nothing to send
+    await act(async () => root.unmount());
+    const hubCard = { ...card, sizes: [{ ...card.sizes[0], toHub: 2 }] };
+    S.excess = { ...engine(), destView: "hub", hubQtyOf: () => 2, shown: [hubCard], groups: [{ label: "T", items: [hubCard], units: 3 }] }; await show(<ExcessScreen />);
+    await tap(q("[data-act=transfer]")); expect(S.excess.transferTo).toHaveBeenCalledWith(hubCard, "hub");
+    await act(async () => root.unmount());
+    S.excess = { ...engine(), destView: "hub", bufferHub: () => true, shown: [hubCard], groups: [{ label: "T", items: [hubCard], units: 3 }] }; await show(<ExcessScreen />);
+    expect(q("[data-act=transfer]")).toBeNull();
   });
 });
 

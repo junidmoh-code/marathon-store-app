@@ -9,7 +9,8 @@ import { labelFor } from "../../components/stock/locations";
 import { STALE_TRANSIT_HOURS } from "../../components/stock/transitLanes";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { serverNowMs } from "../../utils/serverTime";
-import { Button, Group, Page, Row, SkeletonRows, State, Stepper, Switch, Warn, showToast } from "../kit";
+import { Button, Group, Page, Row, SkeletonRows, State, Switch, Warn, showToast } from "../kit";
+import { NumberField } from "../parts/fields";
 import { closeShortRecord } from "../hosts/P10-moves-drawn.jsx";
 import { Untested, tested } from "../hosts/P10-moves-tested.js";
 import { useTransit } from "../hosts/P10-moves.jsx";
@@ -48,9 +49,8 @@ function TransferGroup({ E, t }) {
           }
           const want = Math.max(0, Math.min(Number(E.edits[t.id]?.[r.rowId] ?? r.qty), r.qty));
           return <Row key={r.rowId} title={<span className="nx-clip">{name}</span>} sub={`${sizeText(r.sizeKey)} · sent ${r.qty}`}
-            right={<><b className="nx-num nx-t-h" aria-label={`${want} arrived`} style={{ minWidth: "2ch", textAlign: "right" }}>{want}</b>
-              <Stepper label={`${name}, ${sizeText(r.sizeKey)}`} minusOff={busy || want <= 0} plusOff={busy || want >= r.qty}
-                onMinus={() => E.setEdit(t.id, r.rowId, want - 1, r.qty)} onPlus={() => E.setEdit(t.id, r.rowId, want + 1, r.qty)} /></>} />;
+            right={<NumberField label="Arrived" value={want} min={0} max={r.qty} disabled={busy} aria-label={`${name}, ${sizeText(r.sizeKey)}: arrived`}
+              onChange={(v) => E.setEdit(t.id, r.rowId, v, r.qty)} />} />;   // typed as today (the old number box), or stepped
         })}
       </Group>
       <div style={pad}>
