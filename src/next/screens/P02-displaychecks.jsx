@@ -27,7 +27,7 @@ import { ProductPic, useGlide, useGrow } from "./shared";
 // The preview runs on the shop's live data, so every button that writes ships switched off, with "Not tested yet"
 // beside it, until its same-writes test and its review have passed. The lead says when to switch each one on (true).
 // On made-up data (the test builds, where window.__qa exists) they work, so the same-writes tests can run.
-const WRITES_ON = { check: false, website: false, styleCode: false };
+const WRITES_ON = { check: false, override: false, website: false, styleCode: false };   // override: "Still Not There, Record No Stock", on its own
 const writes = (k) => WRITES_ON[k] === true || (typeof window !== "undefined" && !!window.__qa);
 const NotTested = () => <span className="nx-t-fn nx-yellow" data-testid="not-tested">Not tested yet</span>;
 
@@ -41,6 +41,8 @@ const Head = ({ children }) => <div className="nx-t-fn nx-l2" style={{ padding: 
 export function ShopContext({ E }) {
   const [open, setOpen] = useState(false);
   if (E.PICKER_STORES.length < 2) return <span className="nx-context" style={{ color: "var(--m-l2)" }}>{E.storeLabel}</span>;
+  // Two to four shops: one tap, as today's shop buttons; the confirmation that follows is the same app-wide one.
+  if (E.PICKER_STORES.length <= 4) return <div data-testid="dc-shops" style={{ paddingBottom: 6 }}><Segmented label="Shop" options={E.PICKER_STORES.map((s) => [s.id, s.label])} value={E.store} onChange={(id) => requestSwitch(id)} /></div>;
   return (
     <>
       <button type="button" className="nx-context" data-testid="dc-shop" aria-label={`Display checks for ${E.storeLabel}. Change shop`} onClick={() => setOpen(true)}>{E.storeLabel}<Icon name="down" size={15} /></button>
@@ -213,7 +215,7 @@ function CheckSheetSlot({ E, check, onClose, progress, products }) {
 function CheckSheet({ open, store, check, onClose, progress, product }) {
   const C = useCheckSheetEngine({ store, check, onClose, styleCodeProgress: progress, product });
   const close = () => { if (!C.busy) onClose(); };
-  const off = !writes(C.online ? "website" : "check");
+  const off = !writes(C.online ? "website" : C.override ? "override" : "check");
   const footer = <>
     {off && <NotTested />}
     {C.online ? <>
@@ -222,7 +224,7 @@ function CheckSheet({ open, store, check, onClose, progress, product }) {
       <Button kind="plain" disabled={C.busy} onClick={onClose}>Cancel</Button>
     </> : C.override ? <>
       <Button data-act="check-again" disabled={C.busy} onClick={() => C.setOverride(null)}>Check Again</Button>
-      <Button kind="plain" data-act="record-no-stock" busy={C.busy} disabled={off} onClick={() => C.complete("no_stock", true)}>Still Not There, Record No Stock</Button>
+      <Button kind="plain" data-act="record-no-stock" busy={C.busy} disabled={!writes("override")} onClick={() => C.complete("no_stock", true)}>Still Not There, Record No Stock</Button>
     </> : <>
       <Button data-act="confirmed" busy={C.busy} disabled={off} onClick={() => C.complete("confirmed")}>Display Confirmed</Button>
       <Button kind="grey" data-act="no-stock" disabled={C.busy || off} onClick={() => C.complete("no_stock")}>No Stock Available</Button>
@@ -273,14 +275,18 @@ function StyleCode({ productId, productName, existingCode, progress }) {
 const progressText = (p) => (p && p.total ? `${p.confirmed}/${p.total} sneakers coded (${p.pct}%)${p.needsReview > 0 ? `, ${p.needsReview} awaiting review` : ""}` : undefined);
 
 // ── Availability ──
+/** The onKeyDown of the first <input> in a React element tree (the old search box), or nothing. */
+export function keyHandlerOf(el) {
+  if (!el || typeof el !== "object") return undefined;
+  if (Array.isArray(el)) { for (const x of el) { const f = keyHandlerOf(x); if (f) return f; } return undefined; }
+  if (el.type === "input") return el.props?.onKeyDown;
+  return keyHandlerOf(el.props?.children);
+}
 function Availability({ store, products, active }) {
   const A = useAvailabilityEngine({ store, products, wide: false, active });
-  const onEnter = (e) => {
-    if (e.key !== "Enter" || !A.trimmed) return;
-    // Enter acts on what is typed, as today: the top match, else a code lookup only when it looks like a code.
-    if (A.results.length > 0) A.pick(A.results[0]);
-    else if (A.looksBarcode || /^[0-9A-Za-z][0-9A-Za-z-]{5,}$/.test(A.trimmed)) A.resolveCode(A.trimmed);
-  };
+  // Enter acts on what is typed with today's own handler (the top match, else a code lookup only when it looks like a
+  // code). It lives inside the old search box, which the lifter moved whole (inputPanel); it is taken from there, not copied.
+  const onEnter = keyHandlerOf(A.inputPanel);
   return (
     <>
       <Search value={A.query} onChange={(v) => { A.setQuery(v); A.setNotFound(null); }} placeholder="Search a name, or key a barcode" inputMode={A.looksBarcode ? "numeric" : "text"} onKeyDown={onEnter} data-testid="dc-search">

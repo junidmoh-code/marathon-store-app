@@ -14,8 +14,9 @@ import { shopIdsOf } from "../../utils/stores";
 import { sectionOf } from "../../utils/networkRegistry";
 import { currentNetwork } from "../../utils/networkStore";
 import { installBarcodeListener, subscribeBarcode } from "../../components/stock/barcodeListener";
-import { FONT } from "./tokens";
+import { FONT, MONO, BLUE, BLUE_SOFT, INK, GLASS_BG, GLASS_BORDER, META } from "./tokens";
 import { dcSession } from "./session";
+import { PrimaryPhoto } from "../../components/shared/PrimaryPhoto.jsx";
 
 /*@lift core1*/ // a zero is an answer too (§6) — muted red, never hidden
 const CLOTHING_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "2XL", "XXXL", "3XL", "4XL", "5XL"];
@@ -243,9 +244,67 @@ export function useAvailabilityEngine({ store, products, wide, active }) {/*@lif
 
   // Camera scan resolves directly (a scanned code may be shorter/alphanumeric than
   // the auto-detect threshold); no setQuery, so it never double-fires.
-  const onScanDetected = useCallback((text) => { setScanning(false); resolveCode(text); }, [resolveCode]);/*@end useAvailabilityEngine*/
+  const onScanDetected = useCallback((text) => { setScanning(false); resolveCode(text); }, [resolveCode]);
+
+  // ── ONE unified search bar: type a name OR a barcode; camera icon to scan ──
+  const inputPanel = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ position: "relative" }}>
+        <input
+          value={query}
+          inputMode={looksBarcode ? "numeric" : "text"}
+          onChange={(e) => { setQuery(e.target.value); setNotFound(null); }}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || !trimmed) return;
+            // Enter = act on what's typed. A name with results picks the top match.
+            // A code lookup fires only when the text looks like a code (digits, or a
+            // scanner-style alnum string) — never on a plain name with no matches,
+            // which would waste a /barcodes read on a word.
+            if (results.length > 0) pick(results[0]);
+            else if (looksBarcode || /^[0-9A-Za-z][0-9A-Za-z-]{5,}$/.test(trimmed)) resolveCode(trimmed);
+          }}
+          placeholder="Search a name, or scan / key a barcode…"
+          style={{ fontFamily: looksBarcode ? MONO : FONT, fontSize: 15, letterSpacing: looksBarcode ? ".04em" : "normal",
+                   color: INK, background: GLASS_BG, border: GLASS_BORDER, borderRadius: 12,
+                   padding: "13px 48px 13px 15px", outline: "none", width: "100%", boxSizing: "border-box" }}
+        />
+        <button type="button" onClick={() => setScanning(true)} title="Scan barcode" aria-label="Scan barcode"
+                style={{ position: "absolute", right: 7, top: "50%", transform: "translateY(-50%)", background: "transparent", border: "none", cursor: "pointer", color: BLUE_SOFT, display: "grid", placeItems: "center", padding: 5 }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>
+        </button>
+      </div>
+
+      {results.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 2, maxHeight: wide ? 520 : 320, overflow: "auto" }}>
+          {results.map((p) => (
+            <button key={p.id} onClick={() => pick(p)}
+                    style={{ display: "flex", alignItems: "center", gap: 11, textAlign: "left", cursor: "pointer", background: selectedId === p.id ? "rgba(74,127,255,.12)" : "transparent", border: "1px solid " + (selectedId === p.id ? BLUE : "transparent"), borderRadius: 11, padding: "9px 10px", fontFamily: FONT }}>
+              <span style={{ width: 38, height: 38, flexShrink: 0, borderRadius: 9, overflow: "hidden", background: "rgba(255,255,255,.05)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                {(p.photoUrl || p.photo) ? <PrimaryPhoto product={p} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
+              </span>
+              <span style={{ fontSize: 13.5, fontWeight: 600, color: INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {trimmed && !looksBarcode && results.length === 0 && (
+        <div style={{ ...META, color: "rgba(233,238,255,.4)" }}>NO MATCHES "{trimmed.toUpperCase()}"</div>
+      )}
+
+      {recent.length > 0 && (
+        <div>
+          <div style={{ ...META, color: "rgba(233,238,255,.35)", marginBottom: 8 }}>RECENT</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+            {recent.map((p) => (
+              <button key={p.id} onClick={() => pick(p)} style={{ ...META, cursor: "pointer", background: GLASS_BG, border: GLASS_BORDER, borderRadius: 999, padding: "6px 11px", color: "rgba(233,238,255,.7)", maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );/*@end useAvailabilityEngine*/
   return {
     clothing, query, setQueryState, setQuery, selectedId, setSelectedIdState, setSelectedId, scanning, setScanning, notFound, setNotFound, recent,
-    setRecent, selected, trimmed, looksBarcode, results, pick, resolveCode, onScanDetected,
+    setRecent, selected, trimmed, looksBarcode, results, pick, resolveCode, onScanDetected, inputPanel,
   };
 }

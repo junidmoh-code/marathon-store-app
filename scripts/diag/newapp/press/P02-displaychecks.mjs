@@ -7,7 +7,7 @@ export const screens = [
   { name: "checks-today", ...dc, may: "[data-glide]", steps: [
     { name: "waiting on stock opens", do: (p) => p.say(".nx-day", "Waiting on Stock"), may: "[data-variant=waiting]" },
     { name: "completed opens", do: (p) => p.say(".nx-day", "Completed"), may: "[data-variant=completed]" },
-    { name: "shop list opens", do: (p) => p.tap("[data-testid=dc-shop]") },
+    { name: "another shop is chosen", do: (p) => p.tap("[data-testid=dc-shops] .nx-seg__b", 1), may: "[data-glide],.nx-state,[data-testid=dc-stats]" },
   ] },
   { name: "checks-sheet", ...dc, go: (p) => p.tap("[data-check] .nx-item__tap"), steps: [
     { name: "style code opens", do: (p) => p.tap("[data-act=add-style-code]") },

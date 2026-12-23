@@ -4,7 +4,7 @@
  { "source": "pages/DisplayChecks/TodayView.jsx", "component": "TodayView", "hook": "useTodayViewEngine", "last": "codeProgress", "what": "the Today feed split into its sections, and the open check" },
  { "source": "pages/DisplayChecks/AvailabilityView.jsx", "component": "SizeTable", "hook": "useSizeTableEngine", "last": "keys", "what": "the sizes of one product in their order" },
  { "source": "pages/DisplayChecks/AvailabilityView.jsx", "component": "ResultCard", "hook": "useResultCardEngine", "last": "img", "what": "live stock of one product here and in the other shops" },
- { "source": "pages/DisplayChecks/AvailabilityView.jsx", "component": "AvailabilityView", "hook": "useAvailabilityEngine", "last": "onScanDetected", "what": "search, barcode, scan and the chosen product" },
+ { "source": "pages/DisplayChecks/AvailabilityView.jsx", "component": "AvailabilityView", "hook": "useAvailabilityEngine", "last": "inputPanel", "what": "search, barcode, scan and the chosen product" },
  { "source": "pages/DisplayChecks/AvailabilityView.jsx", "helpers": ["ScanCamera"] },
  { "source": "pages/DisplayChecks/AnalyticsView.jsx", "component": "AnalyticsView", "hook": "useAnalyticsEngine", "last": "heldProducts", "what": "today's figures from the feed" },
  { "source": "pages/DisplayChecks/AnalyticsView.jsx", "helpers": ["humanDuration"] },
