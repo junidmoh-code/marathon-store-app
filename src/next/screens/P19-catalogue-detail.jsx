@@ -31,6 +31,7 @@ import { SCREENS } from "../registry";
 import { useProductDetail } from "../hosts/P19-catalogue.jsx";
 import { NOT_READY, NOT_TESTED, guard, tested } from "./P19-catalogue.jsx";
 import { OrderPic, Photos } from "./shared";
+import { NAME_FIELD, Summary } from "./P19-catalogue-more.jsx";
 
 // Today's callable for a rename (App.jsx: setProductNameCall), asked of the lead as a shared helper in engine/core
 // (with productBoxApi, for Find Box / Upload Box). Until that lift lands it is undefined: "Not ready yet".
@@ -74,6 +75,7 @@ function Detail({ D, app, nav }) {
         </button>
         <Group footer={<span data-testid="activity">{D.activity}</span>}>
           <Row title={<span className="nx-t-h">{p.name}</span>} />
+          <Summary type={p.productType} sizes={D.productSizes.length} hubs={D.productHubs.length} />
         </Group>
         {D.saveError && <Group><Row icon="warning" red title={D.saveError} sub="Tap to dismiss" role="alert" data-product-save-error="" onClick={() => D.setSaveError(null)} /></Group>}
 
@@ -167,7 +169,7 @@ function NameSection({ p, allProducts, D }) {
   if (!E.editing) return <Group header="Name" footer={foot}><Row title={p.name} data-testid="name-text" value="Edit" chevron disabled={off} onClick={guard("name.save", E.start)} data-act="name-edit" /></Group>;
   return (
     <Group header="Name" footer={foot}>
-      <Field label="Name" value={E.draft} disabled={E.saving} data-testid="name-input" onChange={(t) => { E.setDraft(t); if (E.status?.kind === "error") E.setStatus(null); }} onKeyDown={(e) => { if (e.key === "Escape") E.cancel(); }} onEnter={guard("name.save", E.save)} />
+      <Field label="Name" {...NAME_FIELD} value={E.draft} disabled={E.saving} data-testid="name-input" onChange={(t) => { E.setDraft(t); if (E.status?.kind === "error") E.setStatus(null); }} onKeyDown={(e) => { if (e.key === "Escape") E.cancel(); }} onEnter={guard("name.save", E.save)} />
       <Row button title={E.saving ? "Saving…" : "Save Name"} disabled={off || !E.canSave} onClick={guard("name.save", E.save)} data-act="name-save" />
       <Row button title="Cancel" disabled={E.saving} onClick={E.cancel} data-act="name-cancel" />
     </Group>
