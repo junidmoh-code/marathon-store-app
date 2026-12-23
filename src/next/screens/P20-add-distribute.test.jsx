@@ -42,7 +42,7 @@ vi.mock("../../components/stock/InitialDistributionWizard.engine.jsx", () => ({
   useInitialDistributionEngine: (args) => { m.engineArgs.push(args); return m.V; },
 }));
 
-import { DistributeScreen, TRANSFERS_TESTED } from "./P20-add-distribute.jsx";
+import { DistributeScreen, mayWrite } from "./P20-add-distribute.jsx";
 import { DistributeHost, productFor, productIdOf } from "../hosts/P20-add-distribute.jsx";
 import { clearDistDraft } from "../../components/stock/InitialDistributionWizard.engine.jsx";
 
@@ -76,19 +76,9 @@ const act$ = (name) => find((p) => p["data-act"] === name, name);
 const tap = async (node) => { await act(async () => { node.props.onClick(); }); };
 const stepper = (attr, val, dir) => find((p) => p[attr] === val, `${attr}=${val}`).findAll((n) => n.type === "button" && String(n.props["aria-label"]).startsWith(dir))[0];
 
-describe("the transfer buttons' switch (decided when the app is built)", () => {
-  const load = async (version) => {
-    vi.resetModules();
-    if (version === undefined) delete globalThis.__BUILD_VERSION__; else globalThis.__BUILD_VERSION__ = version;
-    try { return (await import("./P20-add-distribute.jsx")).TRANSFERS_TESTED; } finally { delete globalThis.__BUILD_VERSION__; }
-  };
-  it.each([undefined, "", "qa", "qa.1", "QA.0", " qa.0", "3f9a1c2.1766476800000", 0, null])("off when the build version is %j", async (v) => {
-    expect(await load(v)).toBe(false);
-  });
-  it("on only in the made-up-data build", async () => { expect(await load("qa.0")).toBe(true); });
-  it("never through window.__qa", async () => {
-    vi.stubGlobal("window", { __qa: {} });
-    expect(await load(undefined)).toBe(false);
+describe("the one write switch (src/next/writes.js, not mocked here)", () => {
+  it("every transfer job is off: nothing has passed, and this is not the made-up build", () => {
+    for (const job of ["distribute.resume", "distribute.create", "distribute.retry"]) expect(mayWrite(job), job).toBe(false);
   });
 });
 
@@ -124,7 +114,7 @@ describe("products.distribute", () => {
     m.V = engine(); await draw();
     await tap(act$("start")); expect(m.V.start).toHaveBeenCalled();
     await tap(act$("skip"));
-    expect(m.A.setDistribProduct).toHaveBeenCalledWith(null); expect(m.A.setPrintOpen).toHaveBeenCalledWith(true); expect(m.nav.pop).toHaveBeenCalled();
+    expect(m.A.setDistribProduct).toHaveBeenCalledWith(null); expect(m.A.setPrintOpen).not.toHaveBeenCalled(); /* print step gated: print.open */ expect(m.nav.pop).toHaveBeenCalled();
   });
   it("a box with its own printed barcode gets no print sheet", async () => {
     m.A.distribUsesPrintedBarcode = true; await draw();
@@ -135,8 +125,9 @@ describe("products.distribute", () => {
     m.V = engine({ step: "resume", draft: { pending: [{ dest: "hub1", size: "7", qty: 2 }], moved: 3, batchId: "b1" } }); await draw();
     expect(text()).toContain("1 line · 2 units were not confirmed sent"); expect(text()).toContain("3 units already landed");
     expect(text()).toContain("Hub 1"); expect(text()).toContain("Size 7 × 2");
-    expect(TRANSFERS_TESTED).toBe(false);
+    expect(mayWrite("distribute.resume")).toBe(false);
     expect(act$("resume").props.disabled).toBe(true); expect(text()).toContain("Not tested yet");
+    await tap(act$("resume"));   // the handler itself checks too (Enter, a double tap)
     await tap(act$("discard")); expect(clearDistDraft).toHaveBeenCalledWith("p1"); expect(m.nav.pop).toHaveBeenCalled();
     expect(m.V.runTransfers).not.toHaveBeenCalled();
   });
@@ -149,7 +140,7 @@ describe("products.distribute", () => {
     expect(stepper("data-line", "marathon-pe:8", "More").props.disabled).toBe(true);   // 1 + 0 remaining = its max
     await tap(stepper("data-line", "marathon-pe:8", "Less")); expect(m.V.setQty).toHaveBeenCalledWith("marathon-pe", "8", 0);
     expect(words(act$("create").children)).toBe("Create 2 Transfer Lines");
-    expect(act$("create").props.disabled).toBe(true); expect(text()).toContain("Not tested yet");
+    expect(act$("create").props.disabled).toBe(true); expect(text()).toContain("Not tested yet"); await tap(act$("create")); expect(m.V.runTransfers).not.toHaveBeenCalled();   // off: the handler returns first
     expect(m.guard.dirty).toBe(false);
     await tap(act$("cancel")); expect(m.nav.pop).toHaveBeenCalled();
   });
@@ -174,9 +165,9 @@ describe("products.distribute", () => {
     expect(text()).toContain("Storage is blocked on this device.");
     await tap(stepper("data-failed", 0, "Less")); expect(m.V.setFailedQty).toHaveBeenCalledWith(0, 1);
     await tap(stepper("data-failed", 0, "More")); expect(m.V.setFailedQty).toHaveBeenCalledWith(0, 3);
-    expect(act$("retry").props.disabled).toBe(true);
+    expect(act$("retry").props.disabled).toBe(true); await tap(act$("retry")); expect(m.V.runTransfers).not.toHaveBeenCalled();   // off: the handler returns first
     await tap(act$("keep"));
-    expect(m.D.setDistribOpen).toHaveBeenCalledWith(false); expect(m.D.setPrintOpen).toHaveBeenCalledWith(true); expect(m.A.setDistribProduct).not.toHaveBeenCalled();
+    expect(m.D.setDistribOpen).toHaveBeenCalledWith(false); expect(m.D.setPrintOpen).not.toHaveBeenCalled(); /* gated: print.open */ expect(m.A.setDistribProduct).not.toHaveBeenCalled();
   });
   it("a printed label that makes the shop label redundant: no print sheet after a product's receive", async () => {
     m.redundant = true; m.D = { product: SHOE, setDistribOpen: vi.fn(), setPrintOpen: vi.fn() };
@@ -188,7 +179,7 @@ describe("products.distribute", () => {
     await draw();
     await act(async () => { root.update(<DistributeHost app={app} onHeld={held} />); });
     await act(async () => { await Promise.resolve(); });
-    expect(m.A.setDistribProduct).toHaveBeenCalledTimes(1); expect(m.A.setPrintOpen).toHaveBeenCalledTimes(1);
+    expect(m.A.setDistribProduct).toHaveBeenCalledTimes(1); expect(m.A.setPrintOpen).not.toHaveBeenCalled();
   });
   it("opened bare by products.add when the engine asks: the add flow's product, closed as AdminView does", async () => {
     m.nav.stacks.products[2].params = {};
@@ -196,7 +187,7 @@ describe("products.distribute", () => {
     expect(m.engineArgs.every((a) => a.product === SHOE)).toBe(true);
     expect(text()).toContain("This product has been received successfully.");
     await tap(act$("skip"));
-    expect(m.A.setDistribProduct).toHaveBeenCalledWith(null); expect(m.A.setPrintOpen).toHaveBeenCalledWith(true);
+    expect(m.A.setDistribProduct).toHaveBeenCalledWith(null); expect(m.A.setPrintOpen).not.toHaveBeenCalled();
   });
   it("loading, and opened with no product", async () => {
     m.V = null; await draw();

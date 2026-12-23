@@ -21,20 +21,22 @@ import { useSavingProducts, outbox } from "../../createProduct/outboxBrowser";
 import { QUEUED, CREATED, DONE, photosPending } from "../../createProduct/outboxCore";
 import { useSavingRowEngine } from "../../createProduct/SavingProductsList.engine.jsx";
 import { photoQueueLabel } from "../../createProduct/PhotoQueuePill.jsx";
-import FindBox, { UploadBox, hasBoxTools, boxKindOf } from "../../components/shared/FindBox";
+import { FindBoxPanel, UploadBoxPanel, hasBoxTools, boxKindOf } from "./P19-catalogue-box.jsx";
 import { Group, Page, Row, State } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useAdmin } from "../hosts/P19-catalogue.jsx";
-import { issueText } from "../../createProduct/SaveIssuesList.jsx";
+import { NeedsPerson } from "./P20-add-issues.jsx";
+import { writeSwitch } from "../writes";
 
-/** "Try now" sends a product the outbox holds: off until its same-writes test and review have passed (Junid, 22:55).
- *  Decided at build time: on also in the made-up-data build (version "qa.0", only the fake firebase) so the
- *  same-writes test can press it; the preview and the real app keep it off. */
-const TESTED = false;
-const QA = typeof __BUILD_VERSION__ === "string" && __BUILD_VERSION__ === "qa.0";
-export const TRY_NOW_TESTED = TESTED || QA;
+/** Jobs that write, each off until its same-writes test (writes/P20-add-distribute.mjs) AND review have passed:
+ *  "saving.trynow" (sends the product), "print.open" (the follow-up: Share Out or the print step, which reserves
+ *  barcodes as it opens). Find Box and Upload Box carry their own gates (P19-catalogue-box.jsx: box.find, box.upload…).
+ *  The one switch, src/next/writes.js. A job goes in PASSED only with both named in the commit. */
+const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
 const NOT_TESTED = "Not tested yet";
+const tryNow = (key) => { if (!mayWrite("saving.trynow")) return; outbox.retryNow(key); };
 
 /* ---- EXACT COPY of SaveIssuesList.jsx (REFRESH_MS, and the first lines of SaveIssuesList) ---- */
 const REFRESH_MS = 10 * 60 * 1000;
@@ -57,20 +59,11 @@ export function useSaveIssues() {
 }
 /* ---- end of the copy ---- */
 
-const hhmm = (ms) => { try { return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
-
-/** Saved products whose background steps are overdue: today's NEEDS A PERSON block. */
+/** Saved products whose background steps are overdue: today's NEEDS A PERSON block, drawn by S145F's NeedsPerson.
+ *  Its own component so the read runs only while it is drawn (the Products tab in front), as today.
+ *  When lift-P20 is joined: <NeedsPerson issues={useSaveIssuesEngine({}).issues} />. No onOpen: AdminView gives none. */
 export function SaveIssues() {
-  const issues = useSaveIssues();
-  if (!issues.length) return null;
-  return (
-    <Group header={`Needs a Person · ${issues.length}`}>
-      {issues.map((x) => (
-        <Row key={x.productId} data-save-issue={x.productId} title={<span className="nx-clip">{x.name}</span>}
-          sub={<>{x.sku ? `SKU ${x.sku} · ` : ""}saved {hhmm(x.savedAt)}<br /><span className="nx-yellow">Saved, but {issueText(x.missing)}.</span></>} />
-      ))}
-    </Group>
-  );
+  return <NeedsPerson issues={useSaveIssues()} />;
 }
 
 // The same callable the old list gives FindBox and UploadBox (SavingProductsList.jsx: boxApi). It is not exported there.
@@ -100,28 +93,30 @@ export function SavingItem({ d, onFix, onReceived }) {
   const box = !!(d.payload && d.payload.productId && form && hasBoxTools({ categoryKey: form.categoryKey, category: form.category, name: d.name }));
   const kind = box ? boxKindOf({ categoryKey: form.categoryKey, category: form.category, name: d.name }) : null;
   const done = res && (d.status === CREATED || d.status === DONE);
+  // The follow-up opens Share Out or the print step, and the print step reserves barcodes as it opens: gated.
+  const received = (x) => { if (!mayWrite("print.open")) return; onReceived(x); };
   return (
+    <>
     <Group>
       <Row data-saving-product={d.status} title={<span className="nx-clip">{d.name}</span>}
         sub={res ? `SKU ${res.sku}${res.received && res.received.length ? ` · received ${res.received.map((r) => `${r.size}×${r.added}`).join(", ")}` : ""}` : undefined}
         right={<span className={`nx-t-fn ${tone(d, rejected)}`} data-testid="status">{status[0]}</span>} />
       {d.unsaved && d.status !== DONE && <Row title={<span className="nx-yellow nx-t-sub">{unsavedText(d)}</span>} />}
       {waiting && <Row title={<span className="nx-l2 nx-t-sub">No connection to the server yet. It keeps trying by itself. Nothing is lost.</span>} />}
-      {waiting && <Row button data-act="try-now" title="Try Now" sub={TRY_NOW_TESTED ? undefined : NOT_TESTED} disabled={!TRY_NOW_TESTED} onClick={() => outbox.retryNow(d.key)} />}
+      {waiting && <Row button data-act="try-now" title="Try Now" sub={mayWrite("saving.trynow") ? undefined : NOT_TESTED} disabled={!mayWrite("saving.trynow")} onClick={() => tryNow(d.key)} />}
       {rejected && <Row red title={<span className="nx-t-sub">{d.error && d.error.featureMissing ? "The quick save is not available right now. Open it in the form and save again. Everything you entered is kept." : (d.error && d.error.message) || "The server refused this product."}</span>} />}
       {rejected && <Row button data-act="fix" title="Open in the Form" sub="Everything is kept" onClick={() => onFix(d.key)} />}
       {d.status === CREATED && d.followError && <Row title={<span className="nx-yellow nx-t-sub">The product is saved. Its photo is still being sent. It keeps trying by itself.</span>} />}
       {warnings.map((w, i) => <Row key={`w${i}`} red title={<span className="nx-t-sub">{w}</span>} />)}
       {(d.notes || []).map((n, i) => <Row key={`n${i}`} title={<span className="nx-l2 nx-t-sub">{n}</span>} />)}
-      {done && res.received && res.received.length > 0 && <Row button data-act="received" title={receivedText(res)} onClick={() => onReceived(d)} />}
-      {done && box && (
-        <div className="nx-row" data-testid="box-tools" style={{ gap: 8, flexWrap: "wrap" }}>
-          <FindBox r={{ pid: d.payload.productId, name: d.name }} kind={kind} api={boxApi} />
-          <UploadBox pid={d.payload.productId} kind={kind} api={boxApi} />
-        </div>
-      )}
+      {done && res.received && res.received.length > 0 && <Row button data-act="received" title={receivedText(res)} sub={mayWrite("print.open") ? undefined : NOT_TESTED} disabled={!mayWrite("print.open")} onClick={() => received(d)} />}
       {done && d.status === DONE && <Row button data-act="dismiss" title={warnings.length ? "Understood" : "Hide"} onClick={() => outbox.dismiss(d.key)} />}
     </Group>
+    {done && box && <>
+      <FindBoxPanel r={{ pid: d.payload.productId, name: d.name }} kind={kind} api={boxApi} />
+      <Group><UploadBoxPanel pid={d.payload.productId} kind={kind} api={boxApi} /></Group>
+    </>}
+    </>
   );
 }
 
