@@ -9,7 +9,7 @@ export const _raw = { read: readFileSync };   // the real reader, kept from befo
 const at = (f) => _raw.read(fileURLToPath(new URL(f, import.meta.url)), "utf8");
 export function appSource() {
   const parts = {};
-  for (const f of ["core.jsx", "assistant.jsx", "warehouse.jsx", "root.jsx"]) {
+  for (const f of ["core.jsx", "home.jsx", "assistant.jsx", "warehouse.jsx", "root.jsx"]) {
     for (const m of at(`./${f}`).matchAll(/\/\*@lift (\w+)\*\/([\s\S]*?)\/\*@end \1\*\//g)) parts[m[1]] = m[2];
   }
   return at("../App.jsx")

@@ -325,9 +325,11 @@ import { isCategoryEnforced } from "./components/admin/styleCodeGateLogic";
 import { styleCodeProgress } from "./utils/styleCodeCapture";
 /*@engine*/
 import {
-  ROLES, ROLE_TO_PERMISSION, STATUS, FONT, BG, CARD, BLUE, BORDER, RADIUS, GLOW, usePersistedTab, useAuthReady, resolveProductById, useProducts,
-  HUB_LABELS, SHOP_LABELS, getProductHubs, useOrders, logInsight, tsMs, useReturnsLog, useCustomersDb, useIsNarrow,
+  ProductIcon, ProductPhoto, productPhotos, isStudioTile, STUDIO_GROUND, ROLES, ROLE_TO_PERMISSION, STATUS, subSizeOptions, FONT, BG, CARD, BLUE,
+  BLUE_L, BORDER, RADIUS, GLOW, STATUS_CONFIG, usePersistedTab, useAuthReady, resolveProductById, useProducts, HUB_LABELS, SHOP_LABELS, getProductHubs,
+  useOrders, logInsight, getSADateString, useRestockLogRaw, tsMs, useReturnsLog, useCustomersDb, RoleIcons, useIsNarrow,
 } from "./engine/core";
+import { useHomeEngine } from "./engine/home";
 import { useAssistantEngine } from "./engine/assistant";
 import { useWarehouseEngine } from "./engine/warehouse";
 import { useAppEngine } from "./engine/root";
@@ -399,18 +401,7 @@ async function uploadBoxPhoto(productId, file) {
   await update(ref(database, `products/${productId}`), { photoBoxUrl: url, boxPhotoUpdatedAt: serverNowMs(), boxSkipped: null });
   return url;
 }
-
-// Clean product placeholder icon — replaces 👟 emoji
-function ProductIcon({ size = 28, color = "#4A7FFF", opacity = 0.6 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeOpacity={opacity} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0 }}>
-      <path d="M2 17h13a4 4 0 003-1.4l3-3.4a2 2 0 00-1.5-3.3l-5.4-.1a2 2 0 01-1.5-.7l-1.7-2A3 3 0 008.4 5H4a2 2 0 00-2 2v10z"/>
-      <line x1="2" y1="14" x2="20" y2="14"/>
-      <line x1="6" y1="9" x2="6" y2="14"/>
-      <line x1="10" y1="9" x2="10" y2="14"/>
-    </svg>
-  );
-}
+/*@lifted core2: ProductIcon (engine/core.jsx)*/
 
 // Renders a product photo thumbnail (img for URLs, clean SVG fallback otherwise).
 // Returns "" for non-string inputs so downstream callers (e.g. InsightReorderTab)
@@ -452,26 +443,7 @@ function ProductThumb({ name, photoMap, size = 40, product = null, productId = n
     </div>
   );
 }
-
-// Helper to render product photo or icon — replaces inline `{p.photoUrl ? <img> : "👟"}` patterns
-//
-// `productId` is optional and is the offline mirror's hook: given one, this
-// serves the device's own 300px thumbnail instead of fetching the ~109 KB
-// original from Storage. Without one it behaves exactly as it always has, so
-// a call site that has no id is not a bug — it is simply not mirrored.
-//
-// `product` (the live one, when the caller has it) wins over `url`, which is
-// then only the snapshot saved on an order/line; `full` is for a detail view.
-function ProductPhoto({ productId = null, product = null, url, photo, size = 60, radius = 10, bg = "rgba(255,255,255,.08)", full = false }) {
-  const src = url || (photo && (photo.startsWith("data:") || photo.startsWith("http")) ? photo : null);
-  return (
-    <div style={{ width:size, height:size, borderRadius:radius, background:bg, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, overflow:"hidden" }}>
-      <PrimaryPhoto product={product || { id: productId, photoUrl: src }} productId={productId ?? product?.id} snapshot={src}
-        size={full ? "full" : "thumb"} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }} onError={e => { e.currentTarget.style.display = "none"; }}
-        fallback={<ProductIcon size={Math.round(size * 0.5)} />}/>
-    </div>
-  );
-}
+/*@lifted core3: ProductPhoto (engine/core.jsx)*/
 
 // The live product for an id, from a products array (one Map per array, cached).
 const _liveProductMaps = new WeakMap();
@@ -481,19 +453,7 @@ function liveProductOf(products, id) {
   if (!m) { m = new Map(products.filter(p => p && p.id).map(p => [p.id, p])); _liveProductMaps.set(products, m); }
   return m.get(id) || null;
 }
-
-// All of a product's photos for the viewer: primary photoUrl first, then any kept
-// extra angles (products/{id}.gallery), deduped. Used everywhere a gallery shows.
-function productPhotos(p) {
-  const out = [];
-  if (p?.photoUrl) out.push(p.photoUrl);
-  if (Array.isArray(p?.gallery)) for (const u of p.gallery) if (u && !out.includes(u)) out.push(u);
-  return out;
-}
-
-// Generated sneaker-wall tiles (marathon-photo-studio) are transparent PNGs at products/<id>/studio-wall.png.
-const isStudioTile = (u) => typeof u === "string" && /products%2F[A-Za-z0-9_-]+%2Fstudio-wall\.png/.test(u);
-const STUDIO_GROUND = { background: "radial-gradient(120% 100% at 50% 40%,#fff 0%,#eef0f3 70%,#e3e6eb 100%)" };
+/*@lifted core4: productPhotos, isStudioTile, STUDIO_GROUND (engine/core.jsx)*/
 
 // Full-screen photo viewer: shows a product's photos (primary + extra angles) with
 // prev/next arrows, swipe, dots + a thumbnail strip. Accepts an array of URLs (or a
@@ -532,33 +492,7 @@ function GalleryLightbox({ photos, onClose }) {
     </div>
   );
 }
-/*@lifted core2: ROLES, ROLE_TO_PERMISSION, STATUS (engine/core.jsx)*/
-
-// ─── SIZE RANGE + SUBSTITUTE HELPERS ──────────────────────────────────────────
-// Canonical numeric range used to decide whether a ±1 substitute is in bounds.
-// Matches the spread of SNEAKER_SIZES / SIZES_FOOTWEAR ([3..13] since
-// 2026-08-08); kept here so the Warehouse picker doesn't have to import it.
-const SIZE_MIN = 3;
-const SIZE_MAX = 13;   // run extended to 12/13 (2026-08-08) — substitutes may now offer them
-
-// Given a requested size string, returns { below, above } as size strings
-// representing one FULL size down / up (delta ±1.0). Either side is null when
-// out of [SIZE_MIN, SIZE_MAX] range. Half-size in → half-size out:
-//   "5"   → { below: "4",   above: "6" }
-//   "5.5" → { below: "4.5", above: "6.5" }
-//   "3"   → { below: null,  above: "4" }
-//   "11"  → { below: "10",  above: null }
-function subSizeOptions(requestedSize) {
-  const n = Number(requestedSize);
-  if (!isFinite(n)) return { below: null, above: null };
-  const fmt = v => (v % 1 === 0 ? String(v) : v.toFixed(1));
-  const lo = n - 1;
-  const hi = n + 1;
-  return {
-    below: lo >= SIZE_MIN ? fmt(lo) : null,
-    above: hi <= SIZE_MAX ? fmt(hi) : null,
-  };
-}
+/*@lifted core5: ROLES, ROLE_TO_PERMISSION, STATUS, SIZE_MIN, SIZE_MAX, subSizeOptions (engine/core.jsx)*/
 
 // Source view displays sentSize when present, falling back to the requested
 // size. Everywhere else still reads order.size directly so the audit/UX trail
@@ -566,19 +500,9 @@ function subSizeOptions(requestedSize) {
 function sourceDisplaySize(order) {
   return order.sentSize || order.size || null;
 }
-/*@lifted core3: FONT, BG, CARD, BLUE (engine/core.jsx)*/
-const BLUE_L = "#6A9FFF";
-/*@lifted core4: BORDER (engine/core.jsx)*/
+/*@lifted core6: FONT, BG, CARD, BLUE, BLUE_L, BORDER (engine/core.jsx)*/
 const BORDER_BRIGHT = "1px solid rgba(60,110,255,.6)";
-/*@lifted core5: RADIUS, GLOW (engine/core.jsx)*/
-
-const STATUS_CONFIG = {
-  incoming:         { label: "Incoming",             color: "#4A7FFF", bg: "rgba(60,110,255,.15)",   border: "rgba(60,110,255,.35)",  icon: "" },
-  ready:            { label: "Ready for Collection", color: "#4ADE80", bg: "rgba(74,222,128,.15)",   border: "rgba(74,222,128,.35)",  icon: "" },
-  out_of_stock:     { label: "Out of Stock",          color: "#F87171", bg: "rgba(248,113,113,.15)",  border: "rgba(248,113,113,.35)", icon: "" },
-  collected:        { label: "Collected",             color: "#9CA3AF", bg: "rgba(156,163,175,.15)",  border: "rgba(156,163,175,.35)", icon: "" },
-  coming_tomorrow:  { label: "Coming Tomorrow",       color: BLUE_L,    bg: "rgba(74,130,255,.15)",   border: "rgba(74,130,255,.35)",  icon: "" },
-};
+/*@lifted core7: RADIUS, GLOW, STATUS_CONFIG (engine/core.jsx)*/
 
 // Button style presets
 const bGreen    = { background:"rgba(0,150,70,.2)",    border:"1px solid rgba(0,150,70,.5)",    color:"#4ADE80",  borderRadius:RADIUS, fontWeight:"600", cursor:"pointer", fontSize:"0.85rem" };
@@ -620,7 +544,7 @@ const inputStyle = {
   padding: "0.65rem 1rem", color: "#fff", fontSize: "0.95rem", outline: "none",
   width: "100%", boxSizing: "border-box",
 };
-/*@lifted core6: usePersistedTab, useAuthReady, ALL_PRODUCTS_BY_ID, resolveProductById, useProducts (engine/core.jsx)*/
+/*@lifted core8: usePersistedTab, useAuthReady, ALL_PRODUCTS_BY_ID, resolveProductById, useProducts (engine/core.jsx)*/
 
 // ─── SKU + BARCODE AUTO-GENERATION (POS Phase 2) ─────────────────────────────
 // Reserves the next sequential SKU + barcode for a new product. Both counters
@@ -817,12 +741,12 @@ const isWaistSizeSet = (sizes) =>
 const KIDS_SIZES = ["26", "27", "28", "29", "30", "31", "32", "33", "34", "35"];
 const isKidsSizeSet = (sizes) =>
   Array.isArray(sizes) && sizes.length > 0 && sizes.some(s => Number(s) >= 20);
-/*@lifted core7: HUB_LABELS, SHOP_LABELS, CR_HUB_BY_UNIVERSE, NO_UNAVAILABLE, NO_LAST_PAIR (engine/core.jsx)*/
+/*@lifted core9: HUB_LABELS, SHOP_LABELS, CR_HUB_BY_UNIVERSE, NO_UNAVAILABLE, NO_LAST_PAIR (engine/core.jsx)*/
 
 // The submit-time stock guard's refusal on the checkout sheet — the same red
 // family as the sheet's other blocking notes.
 const SUBMIT_REFUSAL_STYLE = { background: "rgba(255,80,80,.1)", border: "1px solid rgba(255,80,80,.4)", color: "#FF8A8A", borderRadius: 10, padding: "9px 12px", fontSize: 12.5, fontWeight: 600, marginBottom: 10 };
-/*@lifted core8: crHubsNow, getProductHubs (engine/core.jsx)*/
+/*@lifted core10: crHubsNow, getProductHubs (engine/core.jsx)*/
 
 // Hubs that hold sellable stock (hubC is a clothing-trial destination, NOT a
 // stock location). Used to validate a return's origin hub before any reversal.
@@ -872,7 +796,7 @@ function updateProductHubs(id, hubs) {
   return update(ref(database, `products/${id}`), { hubs })
     .catch(err => console.warn("updateProductHubs failed:", err));
 }
-/*@lifted core9: useOrders, useHubOrders (engine/core.jsx)*/
+/*@lifted core11: useOrders, useHubOrders (engine/core.jsx)*/
 
 // ─── TV ORDERS (BANDWIDTH-SCOPED) ────────────────────────────────────────────
 // The always-on TV kiosk's variant of useOrders: an orderByKey range that
@@ -1013,7 +937,7 @@ function useSectionTvOrders(section) {
   }, [authReady, live, shape, ranges]);
   return orders;
 }
-/*@lifted core10: writeOrder, updateOrder, logInsight (engine/core.jsx)*/
+/*@lifted core12: writeOrder, updateOrder, logInsight (engine/core.jsx)*/
 
 // Whole-node readers share ONE subscription via InsightsLogProvider — this hook
 // only registers interest in it. Same signature and same newest-first ordering
@@ -1122,13 +1046,7 @@ function useSaDayTick() {
   }, []);
   return day;
 }
-
-// ─── SOUTH AFRICA TIME HELPERS ────────────────────────────────────────────────
-// Server-anchored (see src/utils/serverTime.js). These are load-bearing in BOTH
-// directions: getSADateString() stamps the restock log's `date` AND decides what
-// counts as "today" in the queues. A device whose date was a day behind wrote
-// orders into yesterday and the warehouse queue never showed them.
-const getSADateString = saDateString;
+/*@lifted core13: getSADateString (engine/core.jsx)*/
 const getSAHour = saHour;
 
 // Parses "YYYY-MM-DD" as a local-time Date (avoids UTC-parse gotcha).
@@ -1545,7 +1463,7 @@ async function reverseClothingRefill({ store, productId, size, qty, hub, batchId
     movementId: `clthundo_${batchId}_${encodeSizeKey(size)}`,
   });
 }
-/*@lifted core11: CLOTHING_CR_REASON, CLOTHING_CR_UNDO_REASON, CLOTHING_CR_UNCOUNTED_REASON, CLOTHING_CR_UNCOUNTED_UNDO_REASON, fireCRRefill and 6 more (engine/core.jsx)*/
+/*@lifted core14: CLOTHING_CR_REASON, CLOTHING_CR_UNDO_REASON, CLOTHING_CR_UNCOUNTED_REASON, CLOTHING_CR_UNCOUNTED_UNDO_REASON, fireCRRefill and 6 more (engine/core.jsx)*/
 
 // Bounded read of /stock_movements: a ts-windowed query over the last
 // CLOTHING_SOLD_BACKLOG_DAYS days — NEVER an unbounded whole-ledger subscription.
@@ -1621,40 +1539,7 @@ function relativeTimeFromIso(iso) {
   const days = Math.floor(hrs / 24);
   return `${days}d ago`;
 }
-
-// Raw OOS log for today — real-time stream, no compilation needed.
-function useRestockLogRaw(date) {
-  const authReady = useAuthReady();
-  const [entries, setEntries] = useState(null);   // { date, rows }
-  // One day of /restock_log. Small on its own, but the whole node is 8.0 MB
-  // and already mirrored, so reading one day from the local copy costs
-  // nothing at all rather than a subscription per day viewed.
-  const mirrored = useMirroredPath(date ? `restock_log/${date}` : null, authReady && !!date);
-  const live = mirrored.verdict === "fallback";
-  // Entries are stamped with the date they were read for: across SA midnight
-  // the date moves before the new day's snapshot lands, and the old day's rows
-  // must not be served under the new date meanwhile (Sonnet architect, #784).
-  const stamp = (rows) => setEntries({ date, rows });
-
-  useEffect(() => {
-    if (live || !mirrored.settled) return;
-    const data = mirrored.value;
-    stamp(data ? Object.values(data).filter(Boolean) : []);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, mirrored.settled, mirrored.value]);
-
-  useEffect(() => {
-    if (!authReady || !date || !live) return undefined;
-    const unsub = onValue(ref(database, `restock_log/${date}`), snap => {
-      const data = snap.val();
-      stamp(data ? Object.values(data).filter(Boolean) : []);
-    });
-    return () => unsub();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authReady, date, live]);
-  return entries && entries.date === date ? entries.rows : EMPTY_RESTOCK_ROWS;
-}
-const EMPTY_RESTOCK_ROWS = Object.freeze([]);
+/*@lifted core15: useRestockLogRaw, EMPTY_RESTOCK_ROWS (engine/core.jsx)*/
 
 // computeRestockCounts (today's-sales group builder) lives in utils/insights.js
 // beside restockCountsFromLog — the two feeds meet at the same
@@ -1678,7 +1563,7 @@ function orderReadyDate(order) {
   if (!order.readyAt) return null;
   return new Date(new Date(order.readyAt).getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
-/*@lifted core12: tsMs (engine/core.jsx)*/
+/*@lifted core16: tsMs (engine/core.jsx)*/
 
 function orderSaleDate(order) {
   const r = order.readyAt     ? new Date(order.readyAt).getTime()     : null;
@@ -1754,7 +1639,7 @@ function logReturn(entry) {
   push(ref(database, "returns_log"), entry)
     .catch(err => console.warn("logReturn failed:", err));
 }
-/*@lifted core13: useReturnsLog (engine/core.jsx)*/
+/*@lifted core17: useReturnsLog (engine/core.jsx)*/
 
 // ─── CUSTOMER DATABASE ────────────────────────────────────────────────────────
 // New customer records are keyed by the canonical local phone form
@@ -1776,7 +1661,7 @@ function setCustomerOptIn(phone, optedIn) {
     update(ref(database, `customers/${key}`), { optedIn, phone: existing?.phone || phone });
   }).catch(err => console.warn("setCustomerOptIn failed:", err));
 }
-/*@lifted core14: useCustomersDb, useCustomerIndex (engine/core.jsx)*/
+/*@lifted core18: useCustomersDb, useCustomerIndex (engine/core.jsx)*/
 
 // Match against the customer index. `mode` picks the field to prefix-match.
 // Returns up to 5 hits, newest first. Empty query → empty list.
@@ -1897,7 +1782,7 @@ function useGroupBroadcastHistory() {
 // lands the offset is 0, i.e. the old device-clock behaviour, never a blocked
 // sale. `database` is imported above, so this cannot run before init.
 onValue(ref(database, ".info/serverTimeOffset"), (snap) => setServerTimeOffsetMs(snap.val()));
-/*@lifted core15: HUB2_DISPATCH_HOLD_MS, HELD_DISPATCH_HUBS (engine/core.jsx)*/
+/*@lifted core19: HUB2_DISPATCH_HOLD_MS, HELD_DISPATCH_HUBS (engine/core.jsx)*/
 
 // Customer-facing view of an order under the dispatch hold. Only a held hub's
 // "Ready" orders carry notifyReadyAt (written by updateStatus), so this no-ops for
@@ -2496,356 +2381,7 @@ function CustomerDrillModal({ drill, detail, onClose, fmt }) {
     </div>
   );
 }
-
-// ─── ROLE SELECTOR ────────────────────────────────────────────────────────────
-// ── Role icon SVGs (match HTML design exactly) ─────────────────────────────
-const RoleIcons = {
-  photo_replacement: (
-    // A camera — the card re-photographs new products.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/>
-      <circle cx="12" cy="13" r="3.5"/>
-    </svg>
-  ),
-  stock_audit: (
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/><path d="M9 11l3 3 7-7"/>
-    </svg>
-  ),
-  stock: (
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 9h18M3 15h18"/><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/>
-    </svg>
-  ),
-  assistant: (
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/>
-    </svg>
-  ),
-  warehouse: (
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>
-    </svg>
-  ),
-  source: (
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/>
-    </svg>
-  ),
-  returns: (
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/>
-    </svg>
-  ),
-  display_checks: (
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M9 3h6a1 1 0 011 1v1a1 1 0 01-1 1H9a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M8 4H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-2"/><polyline points="9 14 11 16 15 12"/>
-    </svg>
-  ),
-  insights: (
-    <svg viewBox="0 0 24 24" width="30" height="30" fill="#4A7FFF" stroke="none">
-      <rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="6" width="4" height="15" rx="1"/><rect x="17" y="9" width="4" height="12" rx="1"/>
-    </svg>
-  ),
-  display: (
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2" y="3" width="20" height="13" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="16" x2="12" y2="21"/>
-    </svg>
-  ),
-  customer: (
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="7" r="4"/><path d="M5 21c0-3.866 3.134-7 7-7s7 3.134 7 7"/>
-    </svg>
-  ),
-  customers_db: (
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>
-    </svg>
-  ),
-  admin: (
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
-    </svg>
-  ),
-  broadcast_groups: (
-    // A paper plane — a message going out to the groups. It used to be a horn,
-    // which was fine until the Social tile arrived carrying a speaker-and-waves:
-    // two right-pointing horns on one screen. Send is the more precise idea for
-    // this tile anyway, and it leaves the horn unambiguously Social's.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m22 2-7 20-4-9-9-4Z"/>
-      <path d="M22 2 11 13"/>
-    </svg>
-  ),
-  concrete_products: (
-    // A plain block — Concrete. TEMPORARY card (src/config/temporaryCards.js).
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#E5E5E5" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 8 12 3l9 5v8l-9 5-9-5z"/>
-      <path d="M3 8l9 5 9-5"/>
-      <path d="M12 13v8"/>
-    </svg>
-  ),
-  bf_candidates: (
-    // A falling price — BF Candidates drops slow stock to one sale price.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#FBBF24" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 6l6 6 4-4 8 8"/>
-      <path d="M15 16h6v-6"/>
-    </svg>
-  ),
-  black_friday: (
-    // A price tag — the Black Friday card groups everything by its stock price.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/>
-      <circle cx="7.5" cy="7.5" r="1.2"/>
-    </svg>
-  ),
-  cost_watch: (
-    // lucide-style "trending line in a frame": a cost chart, not a currency
-    // symbol — the card is about where the money goes, not about money.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 3v16a2 2 0 0 0 2 2h16"/>
-      <path d="m7 15 3.5-4 3 2.5L20 7"/>
-      <path d="M20 11V7h-4"/>
-    </svg>
-  ),
-  shipping: (
-    // A parcel box, lid flaps and centre seam: the Courier Guy parcel card.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21 8 12 3 3 8v8l9 5 9-5Z"/>
-      <path d="m3 8 9 5 9-5"/>
-      <path d="M12 13v8"/>
-      <path d="m7.5 5.5 9 5"/>
-    </svg>
-  ),
-  network: (
-    // One node feeding two branches: Central above, a section on each side.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="9" y="2.5" width="6" height="5" rx="1"/>
-      <rect x="2.5" y="16.5" width="6" height="5" rx="1"/>
-      <rect x="15.5" y="16.5" width="6" height="5" rx="1"/>
-      <path d="M12 7.5V12"/>
-      <path d="M5.5 16.5V12h13v4.5"/>
-    </svg>
-  ),
-  online_orders: (
-    // A shopping bag with a cursor arrow on it: an order placed on the website.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M5 7h14l-1.2 13a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9z"/>
-      <path d="M9 7V5.5a3 3 0 0 1 6 0V7"/>
-      <path d="m10.5 11.5 4.5 2-2 .7-.7 2z"/>
-    </svg>
-  ),
-  mirror_fleet: (
-    // lucide-style "tablet + arrow down": a device with a copy coming into it.
-    // Deliberately NOT a cloud — the point of this screen is the devices, not
-    // the database.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="4" y="2" width="16" height="20" rx="2"/>
-      <path d="M12 7v7"/>
-      <path d="m9 11 3 3 3-3"/>
-      <path d="M10 18.5h4"/>
-    </svg>
-  ),
-  device_codes: (
-    // lucide-style "key + phone": a phone with a key beside it — a code that
-    // lets one device in. Not a padlock (that reads as "locked out").
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2" y="3" width="11" height="18" rx="2"/>
-      <path d="M6.5 17.5h2"/>
-      <circle cx="17.5" cy="9" r="2.5"/>
-      <path d="M17.5 11.5V19"/>
-      <path d="M17.5 15.5h2"/>
-      <path d="M17.5 18h1.5"/>
-    </svg>
-  ),
-  push_alerts: (
-    // lucide-style "bell + check": the alert bell with a small tick, so it
-    // reads as "who is signed up for alerts" rather than as an alert itself.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h14"/>
-      <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-      <path d="m16 17 2 2 4-4"/>
-    </svg>
-  ),
-  user_management: (
-    // lucide-style "user + cog": person silhouette with a small adjust-mark to
-    // distinguish from the customers_db two-people icon. Same stroke/weight.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="9" cy="7" r="4"/>
-      <path d="M3 21v-2a4 4 0 0 1 4-4h4"/>
-      <circle cx="18" cy="17" r="3"/>
-      <path d="m15.5 14.5-1-1"/>
-      <path d="m21.5 19.5-1-1"/>
-    </svg>
-  ),
-  ai_studio: (
-    // lucide-style "sparkles": one large four-point star + two small accents.
-    // Reads as AI / magic / something-generated — the AI Studio tile.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5L12 3z"/>
-      <path d="M19 14l.75 2.25L22 17l-2.25.75L19 20l-.75-2.25L16 17l2.25-.75L19 14z"/>
-      <path d="M5 14l.6 1.9L7.5 16.5l-1.9.6L5 19l-.6-1.9L2.5 16.5l1.9-.6L5 14z"/>
-    </svg>
-  ),
-  new_arrivals: (
-    // A box with a sparkle: something that has just come in.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 9.5 12 5l9 4.5v9L12 23l-9-4.5z"/>
-      <path d="M3 9.5 12 14l9-4.5M12 14v9"/>
-      <path d="M18.5 1.5v3M17 3h3"/>
-    </svg>
-  ),
-  shopify_publish: (
-    // Cloud with an up-arrow — pushing the catalogue OUT to the online store.
-    // It was drawing the shopping bag, which is not merely similar to the Store
-    // Assistant tile's icon but byte-for-byte the same path data: two tiles, one
-    // picture. "Publish" is also the truer verb here — the bag says shop, and
-    // the physical shop is what the other tile is for.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 21v-8"/>
-      <path d="m8.5 16.5 3.5-3.5 3.5 3.5"/>
-      <path d="M20.9 18.1A5 5 0 0 0 18 9h-1.3A8 8 0 1 0 3 16.3"/>
-    </svg>
-  ),
-  attention: (
-    // A pennant on a staff — "this one is flagged". Deliberately unlike every
-    // other tile: nothing else in this set is a diagonal silhouette on a
-    // vertical, so Attention is recognisable by outline alone at 30px, before
-    // any of the detail resolves. It used to share the Stock grid, which made
-    // the two indistinguishable at a glance on the same screen.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="5" y1="3" x2="5" y2="21"/>
-      <path d="M5 4h12l-2.5 4L17 12H5z"/>
-    </svg>
-  ),
-  stock_locator: (
-    // A map pin over a box: find a product, and where it sits.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 2a4 4 0 0 1 4 4c0 2.6-4 6-4 6s-4-3.4-4-6a4 4 0 0 1 4-4z"/><circle cx="12" cy="6" r="1.2"/><path d="M4 15l8-3 8 3v6l-8 2-8-2z"/><path d="M4 15l8 3 8-3M12 18v5"/>
-    </svg>
-  ),
-  total_stock: (
-    // Three boxes stacked — units of goods piled up, which is the one thing this
-    // screen reports. Checked against the tiles it sits nearest before choosing:
-    // the Warehouse cube is a single hexagonal solid and the Stock grid is one
-    // framed rectangle, so a cluster of three separate squares shares an outline
-    // with neither. A cylinder stack was drawn and rejected — it renders as the
-    // universal database symbol, which is the wrong language for a shop screen.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="8" y="3" width="8" height="8" rx="1"/>
-      <rect x="3" y="13" width="8" height="8" rx="1"/>
-      <rect x="13" y="13" width="8" height="8" rx="1"/>
-    </svg>
-  ),
-  social: (
-    // lucide-style "megaphone" — content going out. Same stroke/weight as
-    // every other tile icon.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1z"/>
-      <path d="M17 8a5 5 0 0 1 0 8"/>
-      <path d="M20 5a9 9 0 0 1 0 14"/>
-    </svg>
-  ),
-  health: (
-    // A pulse trace — the reading that tells you whether something is well.
-    // Inventory Health shared the Insights bar chart with three other tiles;
-    // this is the only zigzag in the set, so it separates at a glance.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-    </svg>
-  ),
-  missing_products: (
-    // An empty shelf slot — a dashed outline where a product should be, with
-    // the plus that fills it. The only dashed shape in the set.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3.5" y="5.5" width="17" height="13" rx="3" strokeDasharray="3.2 3"/>
-      <path d="M12 9.2v5.6M9.2 12h5.6"/>
-    </svg>
-  ),
-  marketing: (
-    // Concentric rings — the shortlist of products picked to push. Checked
-    // against the Admin gear, the other round icon: a gear reads as a toothed
-    // outline and this reads as clean nested circles, which hold apart at 30px.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="9"/>
-      <circle cx="12" cy="12" r="5"/>
-      <circle cx="12" cy="12" r="1.4"/>
-    </svg>
-  ),
-  engine_policy: (
-    // Sliders — what each shop keeps and when to reorder, which is a screen of
-    // thresholds and nothing else. Three tracks rather than the Stock section's
-    // two-track Adjust glyph, and that one lives in a different icon set anyway.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="3" y1="6" x2="21" y2="6"/>
-      <line x1="3" y1="12" x2="21" y2="12"/>
-      <line x1="3" y1="18" x2="21" y2="18"/>
-      <circle cx="8" cy="6" r="2"/>
-      <circle cx="16" cy="12" r="2"/>
-      <circle cx="10" cy="18" r="2"/>
-    </svg>
-  ),
-  card_slip: (
-    // A torn-off till slip: a paper strip with a zigzag tear at the foot and
-    // three printed lines — the one thing this tile asks for.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6 2.5h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z"/>
-      <line x1="9" y1="7.5" x2="15" y2="7.5"/>
-      <line x1="9" y1="11" x2="15" y2="11"/>
-      <line x1="9" y1="14.5" x2="12.5" y2="14.5"/>
-    </svg>
-  ),
-  card_recon: (
-    // A payment card: rounded rectangle with its magstripe band. The only
-    // rounded-rect-with-a-bar in the set — checked against Display (screen on a
-    // stand) and Barcodes (six free-standing rules, no frame).
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/>
-      <line x1="2.5" y1="10" x2="21.5" y2="10"/>
-      <line x1="6" y1="15" x2="11" y2="15"/>
-    </svg>
-  ),
-  tv_ad: (
-    // A TV screen with a play triangle: the queue board's monitor shape (see
-    // Display's screen-on-a-stand) with a play glyph inside, standing in for
-    // the ad creative it pops up over the board.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2" y="4" width="20" height="14" rx="2"/>
-      <path d="M8 22h8M12 18v4"/>
-      <path d="M10.5 8.5l5 3-5 3z" fill="#4A7FFF" stroke="none"/>
-    </svg>
-  ),
-  barcodes: (
-    // A barcode. Six thin full-height rules at uneven spacing — deliberately not
-    // the Insights chart's three fat bottom-aligned bars, which is the only
-    // other striped icon in the set.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="4" y1="5" x2="4" y2="19"/>
-      <line x1="8" y1="5" x2="8" y2="19"/>
-      <line x1="11" y1="5" x2="11" y2="19"/>
-      <line x1="15" y1="5" x2="15" y2="19"/>
-      <line x1="17.5" y1="5" x2="17.5" y2="19"/>
-      <line x1="20.5" y1="5" x2="20.5" y2="19"/>
-    </svg>
-  ),
-  label_print: (
-    // A printer with a sheet coming out. Both this and Barcodes were drawing the
-    // Stock grid, so the two printing tiles and the Stock tile were one picture
-    // three times over.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M7 9V3h10v6"/>
-      <path d="M7 18H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/>
-      <rect x="7" y="15" width="10" height="6" rx="1"/>
-    </svg>
-  ),
-  price_labels: (
-    // A swing tag with its string hole.
-    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#4A7FFF" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20 13.5 13.5 20a2 2 0 0 1-2.8 0L3 12.3V3h9.3L20 10.7a2 2 0 0 1 0 2.8z"/>
-      <circle cx="7.8" cy="7.8" r="1.4"/>
-    </svg>
-  ),
-};
+/*@lifted core20: RoleIcons (engine/core.jsx)*/
 
 // Section header svg icons
 const GroupIcons = {
@@ -2963,304 +2499,10 @@ function MiniTile({ icon, name, desc, badge, onClick }) {
   );
 }
 
-function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, canAccessStock, isSuperAdmin, push, mute }) {
-  const isDesktop = !useIsNarrow(1024);
-  const { user: homeUser, permRecord: homePerm, signOut: homeSignOut, deviceIdentity: homeDevice } = usePermissions();
-  // Engine Policy's tile gate reads the FIREBASE AUTH email and the permFlags
-  // MIRROR — not hasPermission, not the permissions array, not stockRole. The
-  // flag is the same scalar the server callable checks, so the two can never
-  // disagree about a grant. See src/config/enginePolicy.js.
-  const enginePolicyViewer = { email: homeUser?.email, permFlags: homePerm?.permFlags };
-  // Who-am-I, home only (owner directive 2026-08-08): the global "Signed in:"
-  // pill is gone, so the bare name in the hero of BOTH home branches is the one
-  // identity signal in the app. Hoisted above the isDesktop split — it used to
-  // live inside the desktop branch, so the mobile HomeSignOutRow's `name` was
-  // silently resolving to the global window.name (empty string).
-  const name = homePerm?.displayName || homePerm?.username || homeUser?.email?.split("@")[0] || "there";
-  const today = getSADateString();
-  const incoming = orders ? orders.filter(o => o.status === STATUS.INCOMING).length : 0;
-  // Source badge = today's restock requests (sale-driven, 2026-07-30: counts
-  // restock_log, which the POS writes on a real sale). On-holds are no longer
-  // added here — a hold is an ordinary refill request in the hub queue now
-  // (owner spec 2026-08-08), not a separate class of Source work.
-  const restockToday = useRestockLogRaw(today);
-  // Card Slip: start its ~2 KB registry read now, so the screen is ready at the tap.
-  usePrefetchSlipTerminals(hasSlipScope(homePerm), homeUser?.uid);
-  // "To restock" counted today's POS sale rows — every sale read as a restock
-  // request. With sale-raised requests OFF (config/saleRaisedRequests.js) only
-  // the scan raises requests, so the badge counts the open requests themselves
-  // (mirrored node — no extra download).
-  const openRefillRequests = useRefillRequests("open");
-  const sourceBadge = SALE_RAISED_REQUESTS
-    ? (restockToday || []).length
-    // A Hub 3 → Hub 1 / Hub 2 sneaker ask is Hub 3's work, not Source's (5 Dec 2026).
-    // An old-designer row to Hub 3 is the hub's work, on its Concrete tab (5 Dec 2026).
-    : (openRefillRequests || []).filter((r) => r && !r.shadow && !isHub3PullRow(r) && !isPineDesignerRow(r)).length;
-  // assistant badge = today's placed orders. A wall-walk display request
-  // (displayRequestCore.js) is a warehouse task, not a placed order.
-  const assistantBadge = orders ? orders.filter(o =>
-    o.createdAt && o.createdAt.slice(0,10) === today && o.wallWalk !== true
-  ).length : 0;
-
-  // The per-store display-check switches (/displayChecks_settings/{store}/enabled)
-  // are read once here, so a store switched on by the owner (Concrete) shows its
-  // tile without anyone opening the module first. Re-renders when they land.
-  const [, setDcPrimed] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    primeDisplayCheckSwitches().then(() => { if (alive) setDcPrimed((n) => n + 1); }).catch(() => {});
-    return () => { alive = false; };
-  }, []);
-
-  // Display Checks card — behind the master flag + the module's own access gate
-  // (super-admin, or a store-scoped display_checks grant). Dark by default. The
-  // badge slot is intentionally omitted (wired to nothing yet — a later PR feeds
-  // it the store's outstanding count).
-  const dcVisible = displayChecksVisibleForViewer(
-    { email: homeUser?.email, permissions: homePerm?.permissions, destShop: homePerm?.destShop }
-  );
-
-  // TEMPORARY — Hub Sneaker Count card. Its own card rather than a role tile
-  // because it carries live state (hub picker + N-of-M progress) that a tile
-  // cannot show. Admin-only, matching the rule that gates its writes; goes dark
-  // with the whole feature when HUB_SNEAKER_COUNT_ENABLED is flipped off.
-  const hubCountVisible = hubSneakerCountVisibleForViewer({
-    email: homeUser?.email,
-    stockRole: isSuperAdmin ? "admin" : (homePerm?.stockRole || null),
-  });
-  // ONE card for the merged Display Register + Hub Sneaker Count feature
-  // (owner spec 2026-08-06): displays are hub stock now, and registering,
-  // counting and leftovers live behind a single entry point.
-  const hubCountCard = hubCountVisible
-    ? <HubCleanupCard onOpen={() => onSelect(ROLES.HUB_SNEAKER_COUNT)} />
-    : null;
-  // TEMPORARY — the Shipment Release card (count-integrity hold lane), beside
-  // the count card. The card gates ITSELF (owner email or a named delegate in
-  // /settings/stockHold/config) and renders null for everyone else, so no
-  // per-viewer wiring is needed here beyond the identity.
-  const stockHoldCard = STOCK_HOLD_ENABLED
-    ? <StockHoldCard viewer={{ email: homeUser?.email, uid: homeUser?.uid }}
-                     onOpen={() => onSelect(ROLES.STOCK_HOLD)} />
-    : null;
-  // Display Registration (2026-08-26): the daily display-wall lane — register
-  // what went on display when new stock arrives, fix a wrong size after a
-  // recheck. Stock-capable staff only; records facts, never movements.
-  const displayRegCard = (canAccessStock || isSuperAdmin)
-    ? <DisplayRegistrationCard onOpen={() => onSelect(ROLES.DISPLAY_REGISTRATION)} />
-    : null;
-  // Shopify Publishing — the online-store push pipeline (clean names,
-  // condition grades, nominations). An ordinary row in the Administration
-  // group now (owner spec 2026-08-14 — the oversized home card is gone),
-  // opening the full-page review tab. Gated super-admin or stockRole admin,
-  // mirroring the console write rule on /shopify_publish; the route below
-  // re-checks the same gate. The badge is how many products have never been
-  // reviewed — a session-cached shallow key read, no node bodies.
-  // `shopify_publish` (User Management → Online & Content) is a way in ON ITS
-  // OWN. stockRole "admin" stays accepted so nobody loses the card today, but it
-  // is no longer the ONLY way to have it: that was the over-grant — a stock
-  // WRITE level that also opens the refill-engine kill switch, /stock_targets,
-  // /locations, /reports and every /config branch. The console rule on
-  // /shopify_publish accepts the same three identities, so the tile, the route
-  // and the database agree.
-  const shopifyVisible = isSuperAdmin || homePerm?.stockRole === "admin" || hasPermission("shopify_publish");
-  const shopifyBadge = useShopifyAwaitingCount(products, shopifyVisible);
-
-  // Social — the content engine's one screen (queue, style library, generator).
-  // Same identities as Shopify Publishing, and for the same reason: it reads
-  // and writes /social_posts and /social_style_refs, whose console rules name
-  // Junid or a stockRole admin. The route below re-checks the same gate.
-  const socialVisible = isSuperAdmin || homePerm?.stockRole === "admin";
-  // Brand Check's waiting count on the Admin tile — Junid or a stockRole admin.
-  // Hidden with the tab (src/config/temporaryCards.js BRAND_CHECK_TAB).
-  const brandCheckBadge = useBrandCheckCount(products, BRAND_CHECK_TAB && canVerifyBrand(homeUser, homePerm));
-
-  // TV Ad — writes /settings/tvAd, which the TV screen overlay reads live.
-  // Same identity as Social/Shopify: super-admin or stockRole admin, matching
-  // the console write rule on /settings/tvAd.
-  const tvAdVisible = isSuperAdmin || homePerm?.stockRole === "admin";
-  // Photo Replacement's to-do count, from the catalogue already held (no read).
-  const photoQueueCount = useMemo(() => photoReplacementQueue(products).length, [products]);
-
-  // Shared, permission-gated role data — rendered as a desktop tile grid or the
-  // mobile RoleCard list.
-  const stockLocatorVisible = canAccessStock && !isCardHidden("stock", homePerm, isSuperAdmin);
-  const groups = [
-    { label: "Operations", cards: [
-      hasPermission(ROLE_TO_PERMISSION[ROLES.ASSISTANT]) && { key:"assistant", icon:RoleIcons.assistant, name:"Store Assistant", desc:"Place customer orders", badge:assistantBadge, onClick:()=>onSelect(ROLES.ASSISTANT) },
-      hasPermission(ROLE_TO_PERMISSION[ROLES.WAREHOUSE]) && { key:"warehouse", icon:RoleIcons.warehouse, name:"Warehouse", desc:"Manage order queue", badge:incoming, onClick:()=>onSelect(ROLES.WAREHOUSE) },
-      hasPermission(ROLE_TO_PERMISSION[ROLES.SOURCE])    && { key:"source", icon:RoleIcons.source, name:"Source", desc:"Restock requests", badge:sourceBadge, onClick:()=>onSelect(ROLES.SOURCE) },
-      stockLocatorVisible && { key:"stock_locator", icon:RoleIcons.stock_locator, name: STOCK_LOCATOR_NAME, desc:"Find any product in every location", onClick:()=>onSelect(ROLES.STOCK_LOCATOR) },
-      // ── RETURNS TILE REMOVED (2026-07-29, owner) ─────────────────────────
-      // Nothing goes back to a hub any more, so there is nothing to log:
-      // sneakers were never transferred off their hub, and clothing that reaches
-      // the shop stays there as shop stock. A tile called "Log returned items"
-      // that can only tell you there is nothing to do is a daily dead end.
-      //
-      // The MODULE IS NOT DELETED — ReturnsView, submitReturn, the date-scoped
-      // disp_ reversal, logReturn and the returns_log feed are all intact, and
-      // the route below still resolves. Only the way in from the home screen is
-      // gone. Restoring it is this one line.
-      { key:"barcodes", icon:RoleIcons.barcodes, name:"Barcodes", desc:"Print product barcodes", onClick:()=>onSelect(ROLES.BARCODES) },
-      { key:"price_labels", icon:RoleIcons.price_labels, name:"Price Labels", desc:"Print name & price labels", onClick:()=>onSelect(ROLES.PRICE_LABELS) },
-      // PRINT LABELS CARD REMOVED (Junid, 9 Dec 2026, S46): Display Registration
-      // and Label Print were merged. The whole Print Labels screen (batch queue,
-      // quantities, any product, printer choice) now opens from inside Display
-      // Registration — its "Labels" button — so this card was a duplicate.
-      // Photo Replacement (Junid, 29 Nov 2026) — re-photograph every new product
-      // with a good camera; the photo changes everywhere and a full-resolution
-      // master is kept. UNGATED, like Stock Audit: every signed-in staff member
-      // sees it (the live rules let any staff account write /products children
-      // and products/** in Storage). In the MIDDLE of the grid on purpose.
-      { key:"photo_replacement", icon:RoleIcons.photo_replacement, name:"Photo Replacement", desc:"Re-photograph new products", badge: photoQueueCount || undefined, onClick:()=>(window.location.hash = "#photo-replacement") },
-      // Stock Audit — the two daily shelf-walk lists. UNGATED, beside the other
-      // two tiles everyone already has: it is a list of shelves to look at, and
-      // the people who walk them are not the people with stock permissions.
-      // (Owner, 2026-09-09.) It writes only /settings/stockAudit, which the
-      // live rules already open to every signed-in account.
-      { key:"stock_audit", icon:RoleIcons.stock_audit, name:"Stock Audit", desc:"Out of stock checks & audit", onClick:()=>onSelect(ROLES.STOCK_AUDIT) },
-      dcVisible && { key:"display_checks", icon:RoleIcons.display_checks, name:"Display Checks", desc:"Clothing display checks", onClick:()=>onSelect(ROLES.DISPLAY_CHECKS) },
-    ].filter(Boolean) },
-    { label: "Insights & Display", cards: [
-      hasPermission(ROLE_TO_PERMISSION[ROLES.INSIGHTS]) && { key:"insights", icon:RoleIcons.insights, name:"Internal Insights", desc:"Business analytics", onClick:()=>onSelect(ROLES.INSIGHTS) },
-      hasPermission(ROLE_TO_PERMISSION[ROLES.DISPLAY])  && { key:"display", icon:RoleIcons.display, name:"TV Display", desc:"Customer queue screen", onClick:()=>onSelect(ROLES.DISPLAY) },
-      hasPermission(ROLE_TO_PERMISSION[ROLES.CUSTOMER]) && { key:"customer", icon:RoleIcons.customer, name:"Track Order", desc:"Live order status & timeline", onClick:()=>onSelect(ROLES.CUSTOMER) },
-    ].filter(Boolean) },
-    { label: "Administration", cards: [
-      hasPermission(ROLE_TO_PERMISSION[ROLES.CUSTOMERS_DB])     && { key:"customers", icon:RoleIcons.customers_db, name:"Customers", desc:"Customer database", onClick:()=>onSelect(ROLES.CUSTOMERS_DB) },
-      hasPermission(ROLE_TO_PERMISSION[ROLES.ADMIN])            && { key:"admin", icon:RoleIcons.admin, name:"Admin", desc:"Manage products", badge: brandCheckBadge || undefined, onClick:()=>onSelect(ROLES.ADMIN) },
-      canAccessStock                                           && { key:"stock", icon:RoleIcons.stock, name:"Stock", desc:"Inventory & transfers", onClick:()=>onSelect(ROLES.STOCK) },
-      // Inventory Health — the AI refill engine's control centre, promoted to its
-      // own primary card (owner decision 2026-07-12). Same access as Stock.
-      canAccessStock                                           && { key:"health", icon:RoleIcons.health, name:"Inventory Health", desc:"Refill engine & exceptions", onClick:()=>onSelect(ROLES.HEALTH) },
-      // Missing Products — its own destination since 22 Nov 2026 (it was a tab
-      // inside Inventory Health). Same access as Inventory Health.
-      canAccessStock                                           && { key:"missing_products", icon:RoleIcons.missing_products, name:"Missing Products", desc:"At Central, not in the shops — solve or request", onClick:()=>onSelect(ROLES.MISSING_PRODUCTS) },
-      // Attention — the BUYING read of the same stock: what to reorder, what's
-      // piled up, what isn't selling. Deliberately separate from Inventory
-      // Health, which is the refill engine's operational control centre.
-      canAccessStock                                           && { key:"attention", icon:RoleIcons.attention, name:"Attention", desc:"Low stock, overstock & non-movers", onClick:()=>onSelect(ROLES.ATTENTION) },
-      // Total Stock — the pre-order research read: one number per product, every
-      // size, everywhere except Pine and Hub 3. Its own card rather than a Stock
-      // tab because it answers a BUYING question, not a warehouse one (owner
-      // decision 2026-08-22). Same access as Stock; read-only end to end.
-      canAccessStock                                           && { key:"total_stock", icon:RoleIcons.total_stock, name:"Total Stock", desc:"One total per product", onClick:()=>onSelect(ROLES.TOTAL_STOCK) },
-      // Marketing — the products picked out of Attention, in two fixed lists
-      // (Marketing / Display). Picking happens on the Attention grid; this card
-      // is where you review what was picked.
-      canAccessStock                                           && { key:"marketing", icon:RoleIcons.marketing, name:"Marketing", desc:"Picked for advertising & display", onClick:()=>onSelect(ROLES.MARKETING) },
-      // Shopify Publishing — the online-store review queue. Badge = products
-      // whose names have never been reviewed (null while loading → no badge).
-      // New Arrivals — every upload, its generated photo, and Junid's one
-      // Approve. Junid or the Shopify Publishing grant (Approve ends in a
-      // Shopify publish); the callables re-check the same grant server-side.
-      (isSuperAdmin || hasPermission("shopify_publish"))      && { key:"new_arrivals", icon:RoleIcons.new_arrivals, name:"New Arrivals", desc:"New uploads · generated photo · approve", onClick:()=>(window.location.hash = "#new-arrivals") },
-      // Black Friday 2026 — Junid approves each stock-price group; the Mac mini posts
-      // the approved ones to the 14 WhatsApp groups. Super-admin only (the
-      // bfCampaign* callables re-check it server-side).
-      // CONCRETE PRODUCTS — TEMPORARY (Junid, 20 Nov 2026): mark which clothing
-      // is Concrete-only. Junid or a stockRole admin (canVerifyBrand — the
-      // mark IS the brand check). One flag removes tile and route:
-      // src/config/temporaryCards.js CONCRETE_PRODUCTS_CARD.
-      CONCRETE_PRODUCTS_CARD && canVerifyBrand(homeUser, homePerm) && { key:"concrete_products", icon:RoleIcons.concrete_products, name:"Concrete Products", desc:"Temporary · mark clothing Concrete-only", onClick:()=>(window.location.hash = "#concrete-products") },
-      isSuperAdmin                                             && { key:"black_friday", icon:RoleIcons.black_friday, name:"Black Friday", desc:"Price groups · approve · WhatsApp", onClick:()=>(window.location.hash = "#black-friday") },
-      // BF Candidates (Junid, 23 Nov 2026): stock that isn't moving → ONE in-store sale price until Mon 30 Nov.
-      isSuperAdmin                                             && { key:"bf_candidates", icon:RoleIcons.bf_candidates, name:"BF Candidates", desc:"Slow stock · one sale price · stores + WhatsApp", onClick:()=>(window.location.hash = "#bf-candidates") },
-      shopifyVisible                                           && { key:"shopify_publish", icon:RoleIcons.shopify_publish, name:"Shopify Publishing", desc:"Clean names · condition · publish", badge:shopifyBadge, onClick:()=>onSelect(ROLES.SHOPIFY_PUBLISH) },
-      // Social — generated posts waiting for approval, the style reference
-      // library, and the generator. Nothing goes out without approval, so
-      // there is deliberately no badge that could read as "something is
-      // happening without you".
-      socialVisible                                            && { key:"social", icon:RoleIcons.social, name:"Social", desc:"Posts · style library · generate", onClick:()=>onSelect(ROLES.SOCIAL) },
-      // The Display Register tile is GONE (owner spec 2026-08-06): displays are
-      // hub stock now, and the register merged into the Hub Count & Displays
-      // card above (HubCleanupCard). We no longer track what is on display.
-      hasPermission(ROLE_TO_PERMISSION[ROLES.BROADCAST_GROUPS]) && { key:"broadcast", icon:RoleIcons.broadcast_groups, name:"Group Broadcast", desc:"Send to WhatsApp groups", onClick:()=>onSelect(ROLES.BROADCAST_GROUPS) },
-      hasPermission(ROLE_TO_PERMISSION[ROLES.USER_MANAGEMENT]) && { key:"user_mgmt", icon:RoleIcons.user_management, name:"User Management", desc:"Manage staff accounts", onClick:()=>(window.location.hash = "#admin/users") },
-      // Order alerts — WHO is told when a shop places an order, and for which
-      // hub. Super-admin ONLY, on the email, exactly like the route below it:
-      // this is a decision about other people's phones, and Junid's /users
-      // record carries no permissions array, so a permission-keyed gate would
-      // lock out the one person the card exists for. GATE 1 of 3; the RTDB rule
-      // on /push_assignments is the one that actually enforces it.
-      isSuperAdmin && { key:"push_alerts", icon:RoleIcons.push_alerts, name:"Order Alerts", desc:"Who is alerted, and for which hub", onClick:()=>(window.location.hash = "#admin/notifications") },
-      // Cost Watch — what Firebase costs, by device and by cause, measured
-      // continuously by marathon-cost-watch on the Mac mini. Super-admin ONLY,
-      // on the email, for the same reason as the tile above: the breakdown
-      // names individual staff devices, and Junid's /users record carries no
-      // permissions array, so a permission-keyed gate would lock out the one
-      // person the card is for. GATE 1 of 2; the route gate below is the twin.
-      isSuperAdmin && { key:"cost_watch", icon:RoleIcons.cost_watch, name:"Cost Watch", desc:"What Firebase costs, and who is spending it", onClick:()=>(window.location.hash = "#admin/cost") },
-      // Mirror Fleet — every device's own report of its offline copy, and the
-      // one switch that drops the whole fleet back to live reads. Super-admin
-      // ONLY, on the email, for the same reason as the two tiles above: the
-      // list names individual staff devices. GATE 1 of 3; the route gate and
-      // the card's own check are the others, and the RTDB rules on
-      // /mirror_devices and /mirror_switch are what actually enforce it.
-      isSuperAdmin && { key:"mirror_fleet", icon:RoleIcons.mirror_fleet, name:"Mirror Fleet", desc:"Every device's offline copy, and the kill switch", onClick:()=>(window.location.hash = "#admin/mirror") },
-      // Network — sections, the per-location live switches, Concrete's back
-      // stock and the credit scope. Super-admin ONLY. GATE 1 of 3; the route
-      // gate and the card's own check are the others, and the RTDB rule on
-      // /network is what actually refuses the write.
-      // Online orders — the staff-feed switch for website orders, the order
-      // prefix, and every order that needs a person. Super-admin ONLY. GATE 1
-      // of 3; the route gate and the card's own check are the others, and the
-      // RTDB rules on /config/onlineOrders and /online_orders refuse the writes.
-      isSuperAdmin && { key:"online_orders", icon:RoleIcons.online_orders, name:"Online Orders", desc:"Website orders · staff switch · needs attention", onClick:()=>(window.location.hash = "#admin/online-orders") },
-      // Shipping — the numbers a Courier Guy parcel is computed from, a "test an
-      // order" panel with live quotes, and the (disabled) live-booking switch.
-      // Super-admin ONLY. GATE 1 of 3; the route gate and the card's own check
-      // are the others, and the RTDB rule on /config/shipping refuses the write.
-      isSuperAdmin && { key:"shipping", icon:RoleIcons.shipping, name:"Shipping", desc:"Courier Guy parcel sizes, boxes, drop-box rule · test an order", onClick:()=>(window.location.hash = "#admin/shipping") },
-      isSuperAdmin && { key:"network", icon:RoleIcons.network, name:"Network", desc:"Sections · Solve and Auto-refill per location · Concrete's back stock · credit scope", onClick:()=>(window.location.hash = "#admin/network") },
-      // Device codes — the 4-digit code every phone on MC's login needs
-      // (src/device/enrolment.js). Junid, or an enrolled device whose person may
-      // make codes (MC). GATE 1 of 3; the route below and the deviceEnrolmentAdmin
-      // callable (which re-checks the person on every call) are the others.
-      (isSuperAdmin || homeDevice?.canManageCodes === true) && { key:"device_codes", icon:RoleIcons.device_codes, name:"Device Codes", desc:"A code for each staff phone · who is on which device", onClick:()=>(window.location.hash = "#admin/devices") },
-      // Card Recon — capture the card machine's batch slip, see the variance
-      // against the POS tender ledger. Dedicated per-user permission; the
-      // figure is OCR'd from the slip, never typed.
-      hasPermission(ROLE_TO_PERMISSION[ROLES.CARD_RECON]) && { key:"card_recon", icon:RoleIcons.card_recon, name:"Card Recon", desc:"Batch slip capture · variance", onClick:()=>onSelect(ROLES.CARD_RECON) },
-      // Card Slip — ONE till's daily slip (photo + the card total it prints),
-      // for an account Junid has given that till (/users/{uid}/cardSlipTills).
-      // Not a permission in the catalogue: the scope is a list of tills, and
-      // the cardBatchCapture callable refuses every till outside it. GATE 1 of
-      // 2; the route gate below is the twin.
-      hasSlipScope(homePerm) && { key:"card_slip", icon:RoleIcons.card_slip, name:"Card Slip", desc:"Send today's card slip for your till", onClick:()=>onSelect(ROLES.CARD_SLIP) },
-      tvAdVisible && { key:"tv_ad", icon:RoleIcons.tv_ad, name:"TV Ad", desc:"Overlay creative · schedule", onClick:()=>onSelect(ROLES.TV_AD) },
-      // AI Studio — super-admin sees every tool; `photo_generation` sees the
-      // Photo Studio and NOTHING else (the view filters its own tool list, and
-      // the description below changes to match so the card never promises a tab
-      // that will not be there). Name Cleanup, Reorder and Style Kit stay
-      // super-admin, so this grant buys exactly one capability.
-      (isSuperAdmin || hasPermission("photo_generation")) && { key:"ai_studio", icon:RoleIcons.ai_studio, name:"AI Studio", desc: isSuperAdmin ? "Photos · Names · Reorder · Voice" : "Regenerate product photos", onClick:()=>onSelect(ROLES.AI_STUDIO) },
-      // ── ENGINE POLICY — GATE 1 OF 3 ──────────────────────────────────────
-      // The tile does not render for anyone else. It calls the SAME function
-      // the route gate calls (src/config/enginePolicy.js) so the two can never
-      // disagree about who is allowed — but it is a real, independent check:
-      // deleting it leaves the route gate working, and deleting the route gate
-      // leaves this one working. Both are mutation-proven.
-      //
-      // `enginePolicyViewer` carries the Firebase Auth email and the permFlags
-      // mirror, and the predicate admits the owner on the EMAIL ALONE: Junid's
-      // /users record has no permissions array at all, so a gate that only
-      // asked about a permission would lock out the one person it exists for.
-      // The `engine_policy` grant (owner request 2026-08-27) sits beside that
-      // clause, never in place of it.
-      enginePolicyVisibleForViewer(enginePolicyViewer) && { key:"engine_policy", icon:RoleIcons.engine_policy, name:"Engine Policy", desc:"What each shop keeps, and when to reorder", onClick:()=>onSelect(ROLES.ENGINE_POLICY) },
-    ].filter(Boolean) },
-  ]
-    // ── HIDDEN CARDS — GATE 1 OF 2: THE TILE ─────────────────────────────────
-    // Applied to every group at once, AFTER they are assembled, so a card added
-    // later is covered without anyone having to remember. See
-    // src/components/hiddenCards.js for why this is a subtractive per-user list
-    // rather than another permission.
-    //
-    // This is presentation. The route gate below is the twin, and the database
-    // rules are what actually stop a write — hiding a tile is tidying, never
-    // protection.
-    .map((g) => ({ ...g, cards: g.cards.filter((c) => !isCardHidden(c.key, homePerm, isSuperAdmin)) }));
-  const anyCards = groups.some(g => g.cards.length > 0);
+function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, canAccessStock, isSuperAdmin, push, mute }) {/*@lifted useHomeEngine (engine/home.jsx)*/
+  const {
+    isDesktop, homePerm, homeSignOut, name, incoming, sourceBadge, assistantBadge, hubCountCard, stockHoldCard, displayRegCard, groups, anyCards,
+  } = useHomeEngine({ onSelect, orders, returnsLog, products, hasPermission, canAccessStock, isSuperAdmin, push, mute });/*@back*/
 
   // ── DESKTOP HOME (≥1024px) — a live retail-ops dashboard: greeting, today's
   //    numbers, and a BENTO of workspaces (featured primary + weighted rest).
@@ -5692,7 +4934,7 @@ const AI_TOOLS = [
   { id: "reorder",  label: "Reorder",      desc: "Plan + slow movers" },
   { id: "spend",    label: "Spend",        desc: "What AI is costing, and who spent it" },
 ];
-/*@lifted core16: useIsNarrow (engine/core.jsx)*/
+/*@lifted core21: useIsNarrow (engine/core.jsx)*/
 
 // Tolerant epoch-ms parse for status timestamps that may be ISO strings or ms.
 const aiTsMs = (v) => (typeof v === "number" ? v : Date.parse(v) || 0);
@@ -10717,7 +9959,7 @@ function TomorrowActionButton({ order, product, onOutcome, hideWhenOOS = false }
     </button>
   );
 }
-/*@lifted core17: SEND_CONFIRM_MS (engine/core.jsx)*/
+/*@lifted core22: SEND_CONFIRM_MS (engine/core.jsx)*/
 function WarehouseView({ products = [], onExit }) {/*@lifted useWarehouseEngine (engine/warehouse.jsx)*/
   const {
     mainTab, setMainTab, filter, setFilter, onHoldExpanded, setOnHoldExpanded, whNet, setSelectedHub, selectedHub, liveOrders, pickerOpenId,
