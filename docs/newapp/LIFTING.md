@@ -21,6 +21,11 @@ For each component it says where the drawing starts, which name to use as `last`
 - Several components of one file: several entries with the same `source`.
 - Only an unexported function or constant? `{ "source": "...", "helpers": ["thatName"] }`, no component needed.
 
+- **A handler inside the drawing** (S145L-LIFT, 23 Dec): `{ "source": "...", "component": "InTransit", "hook": "makeCloseShort", "inner": { "prop": "onClick", "has": "close-short" } }`. `inner` is the handler's own name (`"ackNotice"`), or the prop it is written in plus words that stand only in that one. It becomes `makeCloseShort({ t, flash })`, which gives back the old handler itself; hand it the values the engine file lists. `component` may be there more than once. In `App.jsx` it needs its own `"file"`.
+- **The effect right after `last`** has no name: add `"effects": 1` (or 2) to the entry and it moves too. Then take your own copy of it out.
+
+Do not copy such a handler or effect by hand. A sum inside the drawing cannot be lifted this way.
+
 **3. Try it, then do it.**
 ```
 node scripts/diag/newapp/lift.mjs --only <package> --dry
@@ -78,6 +83,7 @@ It writes nothing unless everything is accepted. It says which line, and why:
 | It says | Why | What to do |
 |---|---|---|
 | its parameters cannot be passed on unchanged | More than one; taken apart twice; given a new value inside; a default that calls something; `...rest` used by the piece. Accepted: `{ a, b }`, `{ a: b }`, plain defaults, `props`, and `...rest` that only the drawing uses | An earlier `last` if the `...rest` is the reason. Else ask the lead |
+| the handler uses "x", which has no value yet, or is given a new value | It gets its values when it is made, not when it is tapped | That button opens today's app |
 | returns something that is not a drawing | A hook inside another one, or a plain function | It is probably a hook already: import it, or use `helpers` |
 | is given a new value after the cut, or inside a function | The drawing would keep an old value | Another `last` |
 | uses "x", which comes only after the cut | The handler needs something declared later | A later `last` |
