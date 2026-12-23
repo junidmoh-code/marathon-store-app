@@ -68,7 +68,7 @@ function EnginePolicyList() {
         <Row title="Old Rows" value={loading ? "…" : String(E.oldRows)} />
       </Group>
       {SCREENS["stock.settings.seating"] && <Group><NavRow to="stock.settings.seating" icon="pin" /></Group>}
-      {loading && <SkeletonRows n={8} photo={44} />}
+      {loading && <><div className="nx-note nx-t-fn nx-l2" role="status">Reading the policy…</div><SkeletonRows n={8} photo={44} /></>}
       {!loading && error && <State icon="warning" title="Could Not Read the Policy" text={error} action={{ text: "Try Again", onClick: () => E.load(true) }} />}
 
       {ready && census?.concreteDivision && <ConcreteDivision policy={census.concreteDivision} keeps={census.divisionKeeps} />}
@@ -108,10 +108,16 @@ const allLabel = (E, key) => E.allEntries.find((x) => x.key === key)?.label || k
 function OutsideTheList({ outside }) {
   if (!outside || (!outside.noCategory && !outside.unlisted.length)) return null;
   return (
+    // The old card's words (EnginePolicyCard.jsx:1157-1179), drawn as rows.
     <Group header="Outside the List" footer="A category is given in Admin → Categories; the products then follow that category's row here.">
-      {outside.noCategory > 0 && <Row title="No Category" value={plural(outside.noCategory, "product")}
-        sub={outside.noCategoryBy.slice(0, 8).map((b) => `${b.products} · ${b.label}`).join("   ") + (outside.noCategoryBy.length > 8 ? `   +${outside.noCategoryBy.length - 8} more` : "")} />}
-      {outside.unlisted.map((u) => <Row key={u.key} data-unlisted={u.key} title={u.key} value={plural(u.products, "product")} sub="Not in the category list · no policy" />)}
+      {outside.noCategory > 0 && <Row title="No Category" value={plural(outside.noCategory, "product")} data-outside-list
+        sub={<>
+          {`${outside.noCategory} ${outside.noCategory === 1 ? "product has" : "products have"} no category, so no policy on this card can reach ${outside.noCategory === 1 ? "it" : "them"}. Give ${outside.noCategory === 1 ? "it" : "them"} a category in Admin → Categories → Assign; ${outside.noCategory === 1 ? "it" : "they"} then follow${outside.noCategory === 1 ? "s" : ""} that category's row here.`}
+          <Tags items={[{ text: "no policy" }, ...outside.noCategoryBy.slice(0, 8).map((b) => ({ text: `${b.products} · ${b.label}` })), ...(outside.noCategoryBy.length > 8 ? [{ text: `+${outside.noCategoryBy.length - 8} more` }] : [])]} />
+        </>} />}
+      {outside.unlisted.map((u) => <Row key={u.key} data-unlisted={u.key} title={u.key} value={plural(u.products, "product")}
+        sub={<>{`${u.products} ${u.products === 1 ? "product carries" : "products carry"} this category, and it is not in the category list. Add it in Admin → Categories and it appears above, ready to arm.`}
+          <Tags items={[{ text: "no policy" }, { text: "not in the category list" }]} /></>} />)}
     </Group>
   );
 }
@@ -142,7 +148,8 @@ function PolicyFollow({ location, follows, options = [], busy, onSave }) {
   return (
     <Group header={follows ? `${name} follows ${locLabel(follows)}` : `${name} does not follow ${locLabel(leader)}`}
       footer={follows
-        ? `Every product ${name} already carries keeps what ${locLabel(follows)}'s policy says for it, by category, by size and by product. Change ${locLabel(follows)}'s numbers and ${name} follows at the next scan. Nothing is added to ${name}, a product switched off there stays off, and its stock still comes from Central (sneakers from Hub 3).`
+        // The old card's words, whole (EnginePolicyCard.jsx:1915).
+        ? `Every product ${name} already carries keeps what ${locLabel(follows)}'s policy says for it: the same keep, minimum and ask-at, by category, by size and by product. Change ${locLabel(follows)}'s numbers and ${name} follows at the next scan. Nothing is added to ${name}, a product switched off at ${name} stays off, and its stock still comes from Central (sneakers from Hub 3). Where ${locLabel(follows)} has no policy for a category, Marathon PE's applies; where neither has one, ${name} keeps the Concrete division numbers.${location === "concrete" ? " Perfume is the exception: Concrete keeps every perfume at its own perfume number." : ""}`
         : `${name} is on its own numbers. Switch this on and every product ${name} already carries keeps what ${locLabel(leader)}'s policy says for it.`}>
       {follows
         ? <Row title={`Stop Following ${locLabel(follows)}`} sub={on ? undefined : NOT_TESTED} button data-action="policy-follow-off" disabled={!!busy || !on} onClick={() => onSave(null)} />
@@ -254,7 +261,13 @@ function CategoryDetail({ E, c }) {
           <Photo src={c.imageUrl} size={64} icon="tag" radius={14} />
           <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
             <h1 className="nx-t-t3" style={{ margin: 0 }}>{c.label}</h1>
-            <Tags items={chipTags(c)} />
+            {/* The "N old rows" chip opens those rows, as the old card's chip does (EnginePolicyCard.jsx:1235-1238). */}
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {categoryChips(c).map((ch, i) => ch.rows
+                ? <button key={i} type="button" className={`nx-tag ${TONE[ch.tone] || ""}`} data-act="old-rows-chip" title="Open these rows and edit them"
+                    style={{ border: 0, textDecoration: "underline", textUnderlineOffset: 2, cursor: "pointer" }} onClick={() => E.openRows(c.key, null)}>{ch.text}</button>
+                : <span key={i} className={`nx-tag ${TONE[ch.tone] || ""}`}>{ch.text}</span>)}
+            </div>
             <span className="nx-t-fn nx-l2">{headline}</span>
           </div>
         </div>
@@ -405,7 +418,10 @@ function LocationBoxes({ E, c, rows, linkedTo }) {
           : null;
         return (
           <Group key={r.loc} header={locLabel(r.loc)} footer={errors[r.loc] ? <Warn text={errors[r.loc]} /> : follows}>
-            {inDraft && <Row title="Reaches" value="Carried only" />}
+            {/* The old chip's explanation (EnginePolicyCard.jsx:1500-1508), said under it. */}
+            {inDraft && <Row title="Reaches" value="Carried only" data-scope-fixed
+              sub={r.armed ? "These numbers reach only the products this location already stocks. A new product gets them once it is Solved here."
+                : `Arming sets how many to keep, not where to keep it. These numbers reach the ${r.productsCarried} product${r.productsCarried === 1 ? "" : "s"} ${locLabel(r.loc)} already stocks in this category, including any that have sold out, and no others.`} />}
             {inDraft && !perSize && (
               <>
                 <Row title="" right={<Heads />} />
@@ -501,7 +517,7 @@ function PreviewPanel({ preview, keyNow, cap, busy, errors, onRun }) {
 function RowsPanel({ E, c }) {
   const { rows, rowsMeta: meta, rowDraft } = E;
   const narrow = (l) => E.openRows(c.key, l || null);
-  if (!rows) return <SkeletonRows n={6} photo={0} />;
+  if (!rows) return <><div className="nx-note nx-t-fn nx-l2" role="status">Reading the rows…</div><SkeletonRows n={6} photo={0} /></>;
   if (!rows.length) return <State icon="stack" title={`No Rows on ${c.label}`} />;
   return (
     <>
