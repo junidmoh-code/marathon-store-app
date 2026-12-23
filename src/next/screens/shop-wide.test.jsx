@@ -17,7 +17,7 @@ vi.mock("../kit", async (real) => ({ ...(await real()), showToast: (t) => h.toas
 
 import { groupOrderLines, quickAddSizeState } from "../../components/assistant/assistantOrderModel";
 import { Photos, turnTo } from "./lead-settings-photos";
-import { OrderSide, REST, SETTLE, ShopChoice, WideList, addFromWindow, altPlace, inOrder, isWide, keepLines, onWall, sizeGate, tapToAdd } from "./shop-wide";
+import { OrderSide, REST, SETTLE, ShopChoice, WideList, addFromWindow, altPlace, inOrder, isWide, keepLines, onWall, once, sizeGate, tapToAdd } from "./shop-wide";
 import { arrange, brandsOf, useWideList } from "./shop-wide-list";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -30,7 +30,7 @@ const shop = (over = {}) => ({
   resetSheet: vi.fn(), setSelected: vi.fn(), setNaNote: vi.fn(), setFullPhoto: vi.fn(), unavailableIds: new Set(), splitShown: { lastPairIds: new Set() }, ...over });
 const line = (p, size, over) => ({ product: p, size, ...over });
 let r; const draw = (el) => { act(() => { r = create(el); }); return r.root; };
-beforeEach(() => { h.toast = vi.fn(); h.retire = false; h.off = new Set(); h.windows = 0; vi.useFakeTimers(); });
+beforeEach(() => { h.toast = vi.fn(); h.retire = false; h.off = new Set(); h.windows = 0; vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance"] }); });
 afterEach(() => { act(() => r?.unmount()); r = null; vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("a tap on a size", () => {
@@ -96,6 +96,22 @@ describe("Add in the product's own window", () => {
   });
 });
 
+describe("a second Enter on a window that is closing", () => {
+  it("Add adds once, and a new state of the order can add again", () => {
+    const over = { selected: shoe, pendingSize: "8", pendingQty: 1 }, S = shop(over); addFromWindow(S, []); addFromWindow(S, []); expect(S.quickAdd).toHaveBeenCalledTimes(1); expect(S.resetSheet).toHaveBeenCalledTimes(1);
+    const next = shop(over); addFromWindow(next, []); expect(next.quickAdd).toHaveBeenCalledTimes(1);
+  });
+  it("the ships-to question is answered once", () => {
+    const S = shop(), f = vi.fn(); once(S, f); once(S, f); expect(f).toHaveBeenCalledTimes(1); once(shop(), f); expect(f).toHaveBeenCalledTimes(2);
+    expect(fs.readFileSync("src/next/screens/shop.jsx", "utf8")).toContain("onClick: () => once(S, S.runDestConfirm)");
+  });
+  it("the click guard does not depend on the clock of the device", () => {
+    const S = shop(), el = () => <WideList S={S} list={[shoe]} products={[]} />; h.windows = 1; draw(el()); h.windows = 0; act(() => r.update(el()));
+    vi.advanceTimersByTime(SETTLE); vi.setSystemTime(Date.now() - 3600000); const e = { preventDefault: vi.fn(), stopPropagation: vi.fn() };
+    r.root.find((x) => x.type === "div" && x.props.role === "list").props.onClickCapture(e); expect(e.stopPropagation).not.toHaveBeenCalled();
+  });
+});
+
 describe("brand and sort", () => {
   const P = (id, name, brand, retailPrice, over) => ({ id, name, brand, retailPrice, ...over });
   const list = [P("a", "Cee", "Velo", 300), P("b", "Bee", "Kairo", 100), P("c", "Dee", "Velo", null), P("d", "Aye", null, 200), P("e", "Eee", null, 50, { brandFlag: "unrecognised" }), P("f", "Eff", "Atelier", 60)];
@@ -135,6 +151,11 @@ describe("the order beside the list", () => {
     const a = line(shoe, "8"), b = line(shoe, "7"); const root = draw(<OrderSide S={shop({ cart: [a, b] })} />); const keys = () => root.findAll((x) => x.props["data-line"]).map((x) => x.props["data-line"]);
     const all = keys(); act(() => btn(root, "Less Test Shoe, size 8").props.onClick()); act(() => r.update(<OrderSide S={shop({ cart: [b] })} />));
     expect(keys()).toEqual(all); act(() => vi.advanceTimersByTime(REST)); expect(keys()).toEqual([all[1]]);
+  });
+  it("a click just after a window closed is not for the plus or minus behind it", () => {
+    const S = shop({ cart: [line(shoe, "8")] }), box = () => r.root.findByType("aside"), ev = () => ({ preventDefault: vi.fn(), stopPropagation: vi.fn() });
+    h.windows = 1; draw(<OrderSide S={S} />); h.windows = 0; act(() => r.update(<OrderSide S={S} />)); let e = ev(); box().props.onClickCapture(e); expect(e.stopPropagation).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(SETTLE); e = ev(); box().props.onClickCapture(e); expect(e.stopPropagation).not.toHaveBeenCalled();
   });
   it("nothing in it: no checkout", () => { const root = draw(<OrderSide S={shop()} />); expect(root.find((x) => x.type === "button" && x.props["data-testid"] === "wide-checkout").props.disabled).toBe(true); });
   it("lines keep their place when the first of two equal pairs is taken away", () => {

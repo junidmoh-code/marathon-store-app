@@ -31,7 +31,7 @@ import { canTogglePreview, isWallPreviewFromUrl, setWallPreview } from "../../co
 import { useWallManifest, wallPhotoList } from "../../components/assistant/wallTiles.js";
 import { alternativeSelection } from "../../components/stock/alternativesCore";
 import { Avatar, Photos, ProductPic, useGrow } from "./shared";
-import { OrderSide, PhotoWall, ShopChoice, WideList, addFromWindow, altPlace, isWide, onWall, useWideKeys } from "./shop-wide";
+import { OrderSide, PhotoWall, ShopChoice, WideList, addFromWindow, altPlace, isWide, onWall, once, useWideKeys } from "./shop-wide";
 import { BrandAndSort, useWideList } from "./shop-wide-list";
 import { useHeldOrder, useOrderAnswered } from "./shoplist";
 import { mayPair } from "../till";
@@ -343,7 +343,7 @@ function ShopAlerts({ S }) {
       <Alert open={!!to} title={`Switch from ${name(from)} to ${name(to)}?`} message={`Every order you place will now go to ${name(to)}. If this is the wrong store, the stock ships to the wrong branch.${c ? ` You have ${plural(c, "item")} in the cart. Switching empties it.` : ""}`}
         buttons={[{ text: "Cancel", onClick: () => S.setPendingShopSwitch(null) }, { text: `Switch to ${name(to)}`, bold: true, onClick: S.confirmShopSwitch }]} />
       <Alert open={!!S.destConfirm} title={`This order ships to ${name(from)}`} message="If the customer is at a different branch, tap Wrong Store and switch stores first."
-        buttons={[{ text: "Wrong Store", onClick: () => { S.setDestConfirm(null); S.setCheckoutOpen(false); } }, { text: `Send to ${name(from)}`, bold: true, onClick: S.runDestConfirm }]} />
+        buttons={[{ text: "Wrong Store", onClick: () => { S.setDestConfirm(null); S.setCheckoutOpen(false); } }, { text: `Send to ${name(from)}`, bold: true, onClick: () => once(S, S.runDestConfirm) }]} />
       <Alert open={!!d} title={d && (d.lastPair ? "Display is the last pair. Tell the customer." : `Display is the last size ${formatSize(d.size)} available`)}
         message={d && (d.lastPair ? `${what}size ${formatSize(d.size)}.${d.outSize && d.stores?.length ? ` On display at ${d.stores.join(" and ")}.` : ""} ${d.outSize && d.openRequest ? "A display partner request for this shoe is already open." : sellOff ? "" : "It goes to the warehouse as a display partner request."}` : `${what}on display ${d.days} days.`) + (sellOff ? " Not tested yet here: order this one in the current app." : "")}
         buttons={d ? [
