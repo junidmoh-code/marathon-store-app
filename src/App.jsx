@@ -8734,8 +8734,8 @@ function AdminProductDetail({ product: listProduct, allProducts = [], insightsLo
             its box (saved here and, if ticked, for every shoe of the brand). Never the product's own photo. */}
         {hasBoxTools(product) && product.id && (
           <div data-testid="product-boxtools" style={{ ...cardInner, display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", paddingTop:0 }}>
-            <FindBox r={{ pid: product.id, name: product.name }} kind={boxKindOf(product)} api={productBoxApi} style={{ background:"rgba(232,115,10,.12)", border:"1px solid rgba(232,115,10,.3)", color:"#FF9A3D", fontSize:12, fontWeight:600, padding:"8px 12px", borderRadius:9, cursor:"pointer" }} />
-            <UploadBox pid={product.id} kind={boxKindOf(product)} api={productBoxApi} style={{ background:"rgba(232,115,10,.12)", border:"1px solid rgba(232,115,10,.3)", color:"#FF9A3D", fontSize:12, fontWeight:600, padding:"8px 12px", borderRadius:9, cursor:"pointer" }} />
+            <FindBox r={{ pid: product.id, name: product.name }} kind={boxKindOf(product)} api={productBoxApi} style={{ ...AD.tinted, fontSize:12 }} />
+            <UploadBox pid={product.id} kind={boxKindOf(product)} api={productBoxApi} style={{ ...AD.tinted, fontSize:12 }} />
           </div>
         )}
       </div>
@@ -9482,7 +9482,7 @@ function RefillTrackingCard({ orders = [], shop, registry, products = [], onView
 // cards. Sits under the GalleryLightbox (z 2000) so photo taps still enlarge.
 function RefillTrackingPage({ orders, shop, registry, products, onViewPhoto, onClose }) {
   return (
-    <div style={{ position:"fixed", inset:0, zIndex:1500, background:BG, overflowY:"auto", fontFamily:FONT, paddingTop:"env(safe-area-inset-top, 0px)", paddingBottom:"env(safe-area-inset-bottom, 0px)" }}>
+    <div className="sg-cover" style={{ position:"fixed", inset:0, zIndex:1500, overflowY:"auto", fontFamily:FONT, paddingTop:"env(safe-area-inset-top, 0px)", paddingBottom:"env(safe-area-inset-bottom, 0px)" }}>
       <div style={{ position:"sticky", top:"env(safe-area-inset-top, 0px)", zIndex:1, background:sg.bar.background, backdropFilter:"blur(14px)", WebkitBackdropFilter:"blur(14px)", borderBottom:sg.bar.borderBottom, display:"flex", alignItems:"center", gap:10, padding:"14px 14px" }}>
         <button onClick={onClose} aria-label="Back"
                 style={{ ...sg.quiet, width:40, height:40, borderRadius:12, fontSize:16, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
