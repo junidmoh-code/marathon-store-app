@@ -6,7 +6,21 @@ const CARD = "[data-order-card]";
 const openOld = (p) => p.tap(`${CARD} [role=button][aria-expanded]`);
 const openNew = (p) => p.tap("[data-act=open-refill]");
 
+// Made-up data changed in the page before the job, the same in both apps (__qa.set records no write):
+// the signed-in hub worker without a stock role, and the due display refills made clothing (no size question).
+const noStockRole = async (p) => { await p.evaluate(() => window.__qa.set("users/qa-warehouse/stockRole", null)); await p.settle(); };
+const clothingDue = async (p) => {
+  await p.evaluate(() => { const os = window.__qa.get("orders") || {}; for (const o of Object.values(os)) if (o && o.requestDisplayPartner && o.displayRefillHub === "hub1" && !o.displayRefillStatus && o.productId) { window.__qa.set(`products/${o.productId}/categoryKey`, "t-shirts"); window.__qa.set(`products/${o.productId}/category`, "Clothing"); } });
+  await p.settle();
+};
+
 export const jobs = [
+  { ...cr, name: "clothing refill: no stock role, reject the first size",
+    old: async (p) => { await noStockRole(p); await openOld(p); await p.say("✕", { in: CARD }); await p.say("Send", { in: CARD }); },
+    new: async (p) => { await noStockRole(p); await openNew(p); await p.tap("[data-act=cr-reject]"); await p.tap("[data-act=cr-send]"); } },
+  { ...disp, name: "display refill: refilled, clothing (no size question)",
+    old: async (p) => { await clothingDue(p); await p.say("Refilled"); },
+    new: async (p) => { await clothingDue(p); await p.tap("[data-act=refilled]"); } },
   { ...cr, name: "clothing refill: send as filled in",
     old: async (p) => { await openOld(p); await p.say("Send", { in: CARD }); },
     new: async (p) => { await openNew(p); await p.tap("[data-act=cr-send]"); } },
