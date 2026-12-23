@@ -354,21 +354,21 @@ function SizeLine({ row, remaining, canAct, busy, msg, fulfilOpen, onToggleFulfi
           shrinks (and truncates) instead, so Out of Stock can never fall to a
           line of its own under Fulfil on a phone. */}
       <div data-line-actions style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap" }}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 7, minWidth: 0, flex: "1 1 auto", overflow: "hidden", whiteSpace: "nowrap" }}>
-          <span style={{ ...sg.well, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, minWidth: 40, height: 34, padding: "0 8px", boxSizing: "border-box", fontSize: 17, fontWeight: 800, color: T.label, fontVariantNumeric: "tabular-nums" }}><SizeTag size={row.size} item={row} /></span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, flex: "1 1 auto", overflow: "hidden", whiteSpace: "nowrap" }}>
+          <span style={{ ...sg.well, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, minWidth: 36, height: 34, padding: "0 6px", boxSizing: "border-box", fontSize: 17, fontWeight: 800, color: T.label, fontVariantNumeric: "tabular-nums" }}><SizeTag size={row.size} item={row} /></span>
           <span style={{ fontSize: 15, fontWeight: 800, color: T.accentText, fontVariantNumeric: "tabular-nums" }}>×{remaining}</span>
           {sent > 0 && <span style={{ fontSize: 11, color: GRAY }}>· {sent} sent</span>}
           {row.policyCap && <span data-policy-cap style={{ fontSize: 11, color: GRAY }}>· keeps {row.policyCap.keep}</span>}
           {row.webRef && <span data-web-ref style={{ fontSize: 10, fontWeight: 800, letterSpacing: ".08em", color: T.greenText, border: "1px solid rgba(48,209,88,.45)", borderRadius: 999, padding: "1px 7px" }}>WEBSITE · {row.webRef}</span>}
         </span>
         <button disabled={busy} onClick={onToggleFulfil}
-                style={{ ...BTN, ...SHRINKABLE, padding: "10px 18px",
+                style={{ ...BTN, ...SHRINKABLE, padding: "10px clamp(10px, 3.4vw, 18px)",
                          border: fulfilOpen ? "1px solid rgba(48,209,88,.45)" : `1px solid ${T.accentLine}`,
                          background: fulfilOpen ? T.greenSoft : T.accentSoft,
                          color: fulfilOpen ? T.greenText : T.accentText }}>
           {canAct ? "Fulfil" : "Available"}
         </button>
-        <button disabled={busy} onClick={onOutOfStock} style={{ ...BTN_NEUTRAL, ...SHRINKABLE, padding: "10px 10px", background: "transparent", color: T.redText }}>
+        <button disabled={busy} onClick={onOutOfStock} style={{ ...BTN_NEUTRAL, ...SHRINKABLE, padding: "10px clamp(6px, 2.2vw, 12px)", background: "transparent", color: T.redText }}>
           Out of Stock
         </button>
       </div>
@@ -1112,10 +1112,11 @@ export default function RefillQueue({ products = [], dest = "hub2", lineFilter =
   };
 
   const cardEls = drawCards.map((card) => (
-    <div key={card.drawKey} style={{ ...CARD, paddingBottom: 6 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+    <div key={card.drawKey} style={{ ...CARD, padding: "14px 12px 6px" }}>
+      {/* On a very narrow phone the age pill drops to its own line so the product name stays readable. */}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, rowGap: 8, flexWrap: "wrap" }}>
         <Photo url={card.photoUrl} photo={card.photo} />
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ flex: "1 1 110px", minWidth: 0 }}>
           <div style={{ fontWeight: 800, color: T.label, fontSize: 16, lineHeight: "20px", letterSpacing: "-0.015em", overflow: "hidden", overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{card.productName}</div>
           <div style={{ fontSize: 12, color: T.label3, marginTop: 2 }}>
             {card.lines.length} size{card.lines.length === 1 ? "" : "s"}
