@@ -14,11 +14,14 @@ const SENT_MAY = "section[aria-label^='Card slip'], section[aria-label^='Card sl
 export const screens = [
   { name: "cardslip", ...who, go: open, may: SECTION, steps: [
     { name: "a photo is attached", do: (p) => attach(p, PHOTOS.a), may: SECTION },
-    { name: "submit, sent", do: async (p) => { await attach(p, PHOTOS.a); await p.tap("[data-act=submit]"); await p.wait(900); }, may: SENT_MAY },
+    // The photo is attached in `from`, before the step is watched: only the Submit tap runs under SENT_MAY.
+    { name: "submit, sent", from: (p) => attach(p, PHOTOS.a), do: async (p) => { await p.tap("[data-act=submit]"); await p.wait(900); }, may: SENT_MAY },
   ] },
   { name: "cardslip-typed", ...who, go: till("trophy", "till-2"), may: SECTION, steps: [
     { name: "typing the total", do: (p) => p.type("[data-act=total]", "1234.50") },
-    { name: "photo then submit", do: async (p) => { await attach(p, PHOTOS.a); await p.type("[data-act=total]", "0"); await p.tap("[data-act=submit]"); await p.wait(900); }, may: SENT_MAY },
+    { name: "a photo is attached", do: (p) => attach(p, PHOTOS.a), may: SECTION },
+    // Photo and total in `from`, before the step is watched: only the Submit tap runs under SENT_MAY.
+    { name: "photo then submit", from: async (p) => { await attach(p, PHOTOS.a); await p.type("[data-act=total]", "0"); }, do: async (p) => { await p.tap("[data-act=submit]"); await p.wait(900); }, may: SENT_MAY },
   ] },
   { name: "cardslip-report", ...who, go: till("marathon-pe", "till-3"), may: SECTION, steps: [
     { name: "two photos of the report", do: async (p) => { await attach(p, PHOTOS.a); await attach(p, PHOTOS.b); }, may: SECTION },
