@@ -18,7 +18,8 @@ import { ProductPic } from "./shared";
 // SAME-WRITES GATE (lead, 23 Dec 22:55): a button that writes stays off and says "Not tested yet" until its
 // same-writes job (scripts/diag/newapp/writes/P23-publish.mjs) has passed on a build. A key is added here only then.
 export const TESTED = new Set([]);
-export const tested = (k) => TESTED.has(k);
+// On a test build (made-up data, scripts/diag/signal-studio sets window.__qa) every button works, so the same-writes jobs can run.
+export const tested = (k) => TESTED.has(k) || (typeof window !== "undefined" && !!window.__qa);
 export const NOT_TESTED = "Not tested yet";
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 // The row's state, in words (today's chip: STATE_BADGE in ShopifyPublishView.jsx).
