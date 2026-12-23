@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const S = vi.hoisted(() => ({ passed: new Set(), old: [], pops: 0 }));
 vi.mock("../writes", () => ({ writeSwitch: () => (job) => S.passed.has(job), MADE_UP: false }));
-vi.mock("../nav", () => { const nav = { tab: "products", stacks: { products: [] }, scrollers: new Map(), push() {}, pop: () => { S.pops += 1; } }; return { useNav: () => nav, useScreen: () => ({ id: "s1", top: true, active: true, canBack: true }) }; });
+vi.mock("../nav", async (real) => { const nav = { tab: "products", stacks: { products: [] }, scrollers: new Map(), push() {}, pop: () => { S.pops += 1; } }; return { ...(await real()), useNav: () => nav, useScreen: () => ({ id: "s1", top: true, active: true, canBack: true }) }; });
 vi.mock("../overlays", () => ({ useOverlay: () => {} }));
 // The toast layer is a portal on the page; here it is drawn in place.
 vi.mock("../kit", async (orig) => ({ ...(await orig()), ToastView: ({ t }) => (t ? <div data-toast="">{t.text}{t.action && <button type="button" data-act="toast-action" onClick={t.action.onClick}>{t.action.text}</button>}</div> : null) }));
