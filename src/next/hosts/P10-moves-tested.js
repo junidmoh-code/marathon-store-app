@@ -14,9 +14,12 @@ export const TESTED = {
 };
 import { createElement } from "react";
 
-// The made-up-data build (scripts/diag/signal-studio: fake firebase, whose database sets window.__qa) is where the
-// same-writes and press jobs run: there the buttons are on, so they can be tested at all. Never on live data.
-const madeUpData = () => typeof window !== "undefined" && !!window.__qa;
+// The made-up-data build (scripts/diag/newapp/vite.qa.mjs on signal-studio's config, fake firebase) is where the
+// same-writes and press jobs run: there the buttons are on, so they can be tested at all. Decided when the app is
+// BUILT: that config alone defines __BUILD_VERSION__ as "qa.0" (vite.config.js gives "<sha>.<time>"), so nothing
+// on a page (an element named __qa, the console) can switch a button on over live data.
+// eslint-disable-next-line no-undef
+const madeUpData = () => typeof __BUILD_VERSION__ !== "undefined" && __BUILD_VERSION__ === "qa.0";
 export const tested = (name) => TESTED[name] === true || madeUpData();
 export const NOT_TESTED = "Not tested yet";
 /** The words beside a switched-off button; nothing once it is tested. */
