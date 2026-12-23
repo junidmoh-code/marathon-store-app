@@ -1,0 +1,11 @@
+[
+ { "source": "components/UserManagement.jsx", "component": "UserManagementAuthed", "hook": "useStaffListEngine", "last": "grantSelfStock", "what": "the staff list: its one subscription to /users, and the owner's own stock role" },
+ { "source": "components/UserManagement.jsx", "component": "UserDetailView", "hook": "useStaffDetailEngine", "last": "permSet", "what": "one person: name, quick setup, permissions, stock, shop, division, PIN and delete" },
+ { "source": "components/UserManagement.jsx", "component": "ResetPinModal", "hook": "useResetPinEngine", "last": "submit", "what": "a new PIN for one person" },
+ { "source": "components/UserManagement.jsx", "component": "AddStaffModal", "hook": "useAddStaffEngine", "last": "submit", "what": "a new staff account" },
+ { "source": "components/UserManagement.jsx", "helpers": ["PRESETS", "ROLES"] },
+ { "source": "device/DeviceCodesCard.jsx", "component": "DeviceCodesCard", "hook": "useDeviceCodesEngine", "last": "oldDevices", "what": "device codes: the list, making a code, revoking" },
+ { "source": "push/PushAssignmentsCard.jsx", "component": "PushAssignmentsAuthed", "hook": "usePushAssignmentsEngine", "last": "silenced", "what": "who is alerted for which hub: the reads and the one write" },
+ { "source": "push/PushAssignmentsCard.jsx", "component": "StaffRow", "hook": "useAlertRowEngine", "last": "scopeText", "what": "the line under one person's name" },
+ { "source": "push/PushAssignmentsCard.jsx", "helpers": ["hubInSections"] }
+]

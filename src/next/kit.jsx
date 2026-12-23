@@ -65,9 +65,10 @@ export function SplitBar({ parts, thin }) { const list = parts.filter(([n]) => n
 export const Shelf = ({ items, size = 64, bleed }) => <div className="nx-shelf" data-bleed={bleed ? "" : undefined}>{items.map((i) => <button type="button" key={i.key} className="nx-shelfb" aria-label={i.label} style={{ width: size, height: size }} onClick={i.onClick}>{i.node}</button>)}</div>;
 
 // ── Controls ──
+/** options: [[value, text, count]]. In place of the count also { count, disabled }: a disabled one is grey and cannot be chosen. */
 export function Segmented({ options, value, onChange, label }) {
   const i = options.findIndex((o) => o[0] === value);
-  return <div className="nx-seg" role="group" aria-label={label}><span aria-hidden="true" className="nx-seg__th" style={{ width: `calc((100% - 4px) / ${options.length})`, transform: `translateX(${Math.max(0, i) * 100}%)`, opacity: i < 0 ? 0 : 1 }} />{options.map(([v, text, count]) => <button type="button" key={v} className="nx-seg__b" aria-pressed={v === value} onClick={() => onChange(v)}>{text}{count != null && <small>{count}</small>}</button>)}</div>;
+  return <div className="nx-seg" role="group" aria-label={label}><span aria-hidden="true" className="nx-seg__th" style={{ width: `calc((100% - 4px) / ${options.length})`, transform: `translateX(${Math.max(0, i) * 100}%)`, opacity: i < 0 ? 0 : 1 }} />{options.map(([v, text, more]) => { const { count, disabled } = more && typeof more === "object" && !React.isValidElement(more) ? more : { count: more }; return <button type="button" key={v} className="nx-seg__b" aria-pressed={v === value} disabled={disabled || undefined} onClick={() => onChange(v)}>{text}{count != null && <small>{count}</small>}</button>; })}</div>;
 }
 export function Search({ value, onChange, placeholder, children, inputRef, ...p }) {
   return <div className="nx-search"><label className="nx-search__f"><Icon name="search" size={18} /><input ref={inputRef} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={value} placeholder={placeholder} aria-label={placeholder} onChange={(e) => onChange(e.target.value)} {...p} /><IconButton icon="clear" size={18} label="Clear search" style={{ visibility: value ? "visible" : "hidden" }} onMouseDown={(e) => e.preventDefault()} onClick={() => onChange("")} />{children}</label></div>;
@@ -124,10 +125,22 @@ export function ActionSheet({ open, onClose, title, message, items = [], cancel 
   useOverlay(open, onClose);
   return <Over id="nx-menus" open={open} onScrim={onClose} label={title}><div className="nx-as"><div className="nx-as__b">{(title || message) && <div className="nx-as__t nx-t-fn">{title && <b style={{ display: "block" }}>{title}</b>}{message}</div>}{items.filter(Boolean).map((i) => <button type="button" key={i.key || i.text} className="nx-as__i" data-red={i.red ? "" : undefined} disabled={i.disabled} onClick={() => { onClose(); i.onClick(); }}>{i.text}{i.check ? "  ✓" : ""}</button>)}</div><div className="nx-as__b"><button type="button" className="nx-as__i nx-as__c" onClick={onClose}>{cancel}</button></div></div></Over>;
 }
-/** buttons: [{ text, onClick, red, bold }]. The first is what the back button does. */
-export function Alert({ open, title, message, buttons = [] }) {
-  useOverlay(open, () => buttons[0]?.onClick());
-  return <Over id="nx-alerts" open={open} ms={200} role="alertdialog" label={title}><div className="nx-al"><div className="nx-al__t"><span className="nx-t-h">{title}</span>{message && <span className="nx-t-fn">{message}</span>}</div><div className="nx-al__b" data-stack={buttons.length > 2 || buttons.some((b) => b.text.length > 15) ? "" : undefined}>{buttons.map((b) => <button type="button" key={b.text} className={cx("nx-alb", b.red && "nx-red")} style={{ fontWeight: b.bold ? 600 : 400 }} disabled={b.disabled} onClick={b.onClick}>{b.text}</button>)}</div></div></Over>;
+/** Escape is the alert's Cancel: the button called "Cancel", or the one marked cancel: true. Without one it does nothing. */
+const alerts = [];
+function useEscape(open, buttons) {
+  const now = useRef(buttons); now.current = buttons;
+  useEffect(() => {
+    if (!open) return undefined; const me = {}; alerts.push(me);
+    const key = (e) => { if (e.key !== "Escape" || e.repeat || e.isComposing || alerts[alerts.length - 1] !== me) return; const c = now.current.find((b) => b.cancel) || now.current.find((b) => b.text === "Cancel"); if (!c || c.disabled) return; e.preventDefault(); e.stopImmediatePropagation(); c.onClick(); };
+    window.addEventListener("keydown", key, true); return () => { alerts.splice(alerts.indexOf(me), 1); window.removeEventListener("keydown", key, true); };
+  }, [open]);
+}
+/** Its place keeps one height: before the picture is there, and empty when it does not come. */
+function AlertPicture({ src }) { const [bad, setBad] = useState(null); return <div className="nx-al__p">{src && bad !== src && <img key={src} src={src} alt="" decoding="async" onError={() => setBad(src)} />}</div>; }
+/** buttons: [{ text, onClick, red, bold, cancel }]. The first is what the back button does. picture: an address, shown above the title; "" keeps its place empty. */
+export function Alert({ open, title, message, picture, buttons = [] }) {
+  useOverlay(open, () => buttons[0]?.onClick()); useEscape(open, buttons);
+  return <Over id="nx-alerts" open={open} ms={200} role="alertdialog" label={title}><div className="nx-al">{picture != null && <AlertPicture src={picture} />}<div className="nx-al__t"><span className="nx-t-h">{title}</span>{message && <span className="nx-t-fn">{message}</span>}</div><div className="nx-al__b" data-stack={buttons.length > 2 || buttons.some((b) => b.text.length > 15) ? "" : undefined}>{buttons.map((b) => <button type="button" key={b.text} className={cx("nx-alb", b.red && "nx-red")} style={{ fontWeight: b.bold ? 600 : 400 }} disabled={b.disabled} onClick={b.onClick}>{b.text}</button>)}</div></div></Over>;
 }
 /** A menu that opens from its own button. items: [{ text, icon, onClick, red, gap }]. button(open) draws the trigger. */
 export function Menu({ items, label = "More", icon = "more", open: held, onOpenChange, children, className }) {

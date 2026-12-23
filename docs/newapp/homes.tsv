@@ -280,8 +280,8 @@ C116	P13-cleanup	stock	stock.duplicates.merge	Merge products: pick the real prod
 C117	P13-cleanup	stock	stock.duplicates.merge	Merge products: confirm outcome
 C118	P13-cleanup	stock	stock.duplicates.merge	Merge done
 C119	P13-cleanup	stock	stock.scan	Camera scan inside merge
-C120	P16-missing	stock	stock.missing	row
-C121	P16-missing	stock	stock.missing.solve	Stranded segment with request sheet
+C120	P16-missing	stock	retired	only the older stand-alone lists draw this; nothing opens them today: nothing to build
+C121	P16-missing	stock	retired	only the older stand-alone lists draw this; nothing opens them today: nothing to build
 C122	P16-missing	stock	stock.missing	Missing Products
 C123	P16-missing	stock	stock.missing	Missing Products > Hidden
 C124	P16-missing	stock	stock.missing	Missing Products > History
@@ -292,14 +292,14 @@ C128	P16-missing	stock	stock.missing	row and loading skeleton
 C129	P10-moves	stock	stock.excess	Move excess segment
 C130	P10-moves	stock	stock.movements	Movement history
 C131	P11-locator	stock	stock.totals	Total Stock
-C132	P16-missing	stock	stock.missing.solve	Missing product solve (network transfer list)
-C133	P16-missing	stock	stock.missing.solve	Undo strip and solved rows
-C134	P16-missing	stock	stock.missing	History segment
-C135	P16-missing	stock	stock.missing	edit mode toolbar
-C136	P16-missing	stock	stock.missing	row menu items
-C137	P16-missing	stock	stock.missing	row menu items
-C138	P16-missing	stock	stock.missing	row menu items
-C139	P16-missing	stock	stock.missing.solve	empty state
+C132	P16-missing	stock	retired	only the older stand-alone lists draw this; nothing opens them today: nothing to build
+C133	P16-missing	stock	retired	only the older stand-alone lists draw this; nothing opens them today: nothing to build
+C134	P16-missing	stock	retired	only the older stand-alone lists draw this; nothing opens them today: nothing to build
+C135	P16-missing	stock	retired	only the older stand-alone lists draw this; nothing opens them today: nothing to build
+C136	P16-missing	stock	retired	only the older stand-alone lists draw this; nothing opens them today: nothing to build
+C137	P16-missing	stock	retired	only the older stand-alone lists draw this; nothing opens them today: nothing to build
+C138	P16-missing	stock	retired	only the older stand-alone lists draw this; nothing opens them today: nothing to build
+C139	P16-missing	stock	retired	only the older stand-alone lists draw this; nothing opens them today: nothing to build
 C140	P15-health	stock	stock.decisions	Decision queue
 C141	P15-health	stock	stock.decisions	Decision card expanded actions
 C142	P16-missing	stock	stock.missing	Not listed segment

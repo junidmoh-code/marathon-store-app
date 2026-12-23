@@ -1,0 +1,7 @@
+[
+ { "source": "components/stockLocator/StockLocator.jsx", "component": "StockLocator", "hook": "useStockLocatorEngine", "last": "q", "what": "the Stock Locator search: query, results, recent list, which product is open" },
+ { "source": "components/stockLocator/StockLocator.jsx", "component": "ProductResult", "hook": "useLocatorResultEngine", "last": "list", "what": "one product in every location: reads, rows, sizes, the chosen size" },
+ { "source": "components/stock/NetworkTotals.jsx", "component": "NetworkTotals", "hook": "useNetworkTotalsEngine", "last": "hasObserver", "what": "Total Stock: counted locations, search, page, the totals reads, retry and refresh" },
+ { "source": "components/stock/NetworkTotals.jsx", "component": "Row", "hook": "useTotalsRowEngine", "last": "online", "what": "one Total Stock row: its total and online figure" },
+ { "source": "components/stock/StockAuditView.jsx", "component": "StockAuditView", "hook": "useStockAuditEngine", "last": "stale", "what": "Stock Audit: scope, the day, the two reads, the rows and the Fixed action" }
+]

@@ -32,7 +32,11 @@ describe("a button that writes", () => {
     const shop = fs.readFileSync("src/next/screens/shop.jsx", "utf8"), hub = fs.readFileSync("src/next/screens/hub.jsx", "utf8");
     for (const s of [shop, hub]) expect(s).toContain("const PASSED = {};");
     expect(shop).toContain(`{admin && mayWrite("productActions") && createPortal(<ProductActionSheet`);
-    expect(shop).toContain(`{S.labelFinderOpen && mayWrite("labelRead") && <LabelFinder`);
+    // Find by Label is its own screen (P01): the photo reader is mounted only when "labelRead" may write.
+    expect(shop).toContain(`nav.push("shop.label")`); expect(shop).not.toContain("setLabelFinderOpen(true)");
+    const label = fs.readFileSync("src/next/screens/P01-shop.jsx", "utf8");
+    expect(label).toContain("const PASSED = {};"); expect(label.match(/<TongueLabelReader/g)).toHaveLength(1); expect(label).toContain(`{mayWrite("labelRead") ? <TongueLabelReader`);
+    expect(shop).not.toContain("LabelFinder");   // the finder is the shop.label screen now (P01-shop.jsx)
     expect(shop.match(/S\.placeRefillRequests\(\)/g)).toHaveLength(2);
     expect(shop.match(/if \(mayWrite\("refillRequest"\)\) S\.placeRefillRequests\(\)/g)).toHaveLength(2);
     expect(shop).toContain(`!d.outSize && !mayWrite("displayPairSell")`);
