@@ -1,102 +1,188 @@
-// ─── SHARE OUT (S145-REDESIGN, P20-add) ───────────────────────────────────────
-// Today's Initial Distribution (components/stock/InitialDistributionWizard.jsx):
-// after new stock lands at Central, send the first units to the shops and hubs.
-// Every rule and write is the lifted useInitialDistributionEngine; the steps,
-// words and buttons are the old card's. Opened by the add flow when the engine
-// asks for it (distribProduct), exactly when the old screen opened the card.
+// ─── SHARE OUT (P20-add, products.distribute) ────────────────────────────────
+// Today's Initial Distribution wizard (InitialDistributionWizard.jsx), drawn as a
+// screen of steps: resume an unfinished batch, ask, choose, done or retry.
+// Every read, sum, draft and transfer is the lifted engine's
+// (InitialDistributionWizard.engine.jsx, run once by hosts/P20-add-distribute.jsx):
+// runTransfers is called with exactly the arguments the old buttons give it,
+// and its own `if (busy) return` is the double-tap guard, as today.
+//
+// Opened with { productId, from }:
+//   from "add"    after a new product was saved with stock at Central (A036).
+//                 Closing does what AdminView's onClose does: distribProduct
+//                 cleared, then the print sheet unless the box carries its own barcode.
+//   from "detail" after a receive on one product (A043). Closing does what
+//                 AdminProductDetail's onClose does: distribOpen cleared, then the
+//                 print sheet unless the printed label makes it redundant.
+// The print sheet itself is drawn by the screen underneath (products.add, products.detail).
 import React, { useEffect, useRef } from "react";
 import { destLabel } from "../../components/stock/distributionSuggest";
-import { useInitialDistributionEngine, clearDistDraft } from "../../components/stock/InitialDistributionWizard.engine.jsx";
-import { useAdmin as useAddEngine } from "../hosts/P19-catalogue.jsx";   // the one AdminView engine, P19's host
-import { Button, Group, Page, Row, State, Stepper, cx } from "../kit";
-import { CheckRow } from "../parts";
+import { clearDistDraft } from "../../components/stock/InitialDistributionWizard.engine.jsx";
+import { labelIsRedundant } from "../../components/stock/printedBarcodeStore";
+import { Button, Group, Page, Row, SkeletonRows, State, Stepper, Warn } from "../kit";
+import { CheckRow, useLeaveGuard } from "../parts";
 import { useNav } from "../nav";
+import { useAdmin, useProductDetail } from "../hosts/P19-catalogue.jsx";
+import { useDistribution, productIdOf } from "../hosts/P20-add-distribute.jsx";
 import { ProductPic } from "./shared";
-import { Lead, Note, NotTested, WRITES_TESTED } from "./P20-add-parts.jsx";
 
-const Foot = ({ children }) => <div className="nx-foot">{children}</div>;
+/** Buttons that create transfers stay off until their same-writes test and review have passed (Junid, 22:55).
+ *  TESTED becomes true only with the run and the review that proved it named in the commit. Decided at build
+ *  time (Junid's order): on also in the made-up-data build (version "qa.0", only the fake firebase), so the
+ *  same-writes test can press them; the preview and the real app have a real version and keep them off. */
+const TESTED = false;
+const QA = typeof __BUILD_VERSION__ === "string" && __BUILD_VERSION__ === "qa.0";
+export const TRANSFERS_TESTED = TESTED || QA;
+const NOT_TESTED = "Not tested yet";
 
-export function DistributeScreen() {
-  const H = useAddEngine(), nav = useNav();
-  const product = H?.distribProduct || null;
-  const left = useRef(false), hRef = useRef(H); hRef.current = H;
-  // as AdminView: closing the wizard clears it and, unless the box's own barcode is used, opens Print Labels.
-  const close = () => {
-    const h = hRef.current; if (left.current || !h || !h.distribProduct) return; left.current = true;
-    h.setDistribProduct(null); if (!h.distribUsesPrintedBarcode) h.setPrintOpen(true);
+const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many);
+
+/** What closing does, for the screen that opened this one. Runs once. */
+function useClose({ from, productId }) {
+  const A = useAdmin(), D = useProductDetail();
+  const ctx = useRef(); ctx.current = { A, D };
+  const done = useRef(false), alive = useRef(false);
+  const run = () => {
+    if (done.current) return; done.current = true;
+    const { A: a, D: d } = ctx.current;
+    if (from === "add" && a) {
+      a.setDistribProduct(null);
+      if (!a.distribUsesPrintedBarcode) a.setPrintOpen(true);
+    } else if (from === "detail" && d && d.product?.id === productId) {
+      d.setDistribOpen(false);
+      if (!labelIsRedundant(d.printedCode, d.indexCheck)) d.setPrintOpen(true);
+    }
   };
-  const onClose = () => { close(); nav.pop(); };
-  // Back is the old card's ✕: the same close.
-  useEffect(() => close, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  if (!H) return <Page title="Share Out" />;
-  if (!product) return <Page title="Share Out"><State icon="send" title="Nothing to share out" text="When new stock is received at Central, its first share-out to the shops and hubs opens here." /></Page>;
-  return <Wizard key={product.id} product={product} onClose={onClose} />;
+  // Back arrow, edge swipe or the phone's back: the screen goes, and closing happens as with ✕ today.
+  // (A microtask later, so a development double mount is not taken for a close.)
+  useEffect(() => { alive.current = true; return () => { alive.current = false; queueMicrotask(() => { if (!alive.current) run(); }); }; }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  return run;
 }
 
-function Wizard({ product, onClose }) {
-  const W = useInitialDistributionEngine({ product, onClose });
-  const { network, draft, step, central, dests, alloc, locsOn, setLocsOn, busy, draftWarn, result, sizes, start, remaining, overAllocated, enabledLines,
-    setQty, runTransfers, setFailedQty, destTotals, totalUnits, centralLeft, retryLines } = W;
-  const head = (
-    <Group><Row title={<span className="nx-clip2">{product.name}</span>} sub="Initial distribution" right={<ProductPic product={product} size={44} />} /></Group>
+export function DistributeScreen(props) {
+  const nav = useNav(), V = useDistribution(), A = useAdmin();
+  // products.add opens this bare when the engine asks (distribProduct): that is the add flow.
+  const given = productIdOf(props), first = useRef(null);
+  if (!first.current) first.current = given || A?.distribProduct?.id || null;   // kept: closing clears distribProduct
+  const productId = first.current;
+  const from = props.from || (!given && productId ? "add" : null);
+  const close = useClose({ from, productId });
+  // Today ✕ and a tap outside do nothing while transfers are on their way: here Back asks first.
+  const guard = useLeaveGuard(!!V?.busy, { title: "Still Sending", message: "Transfers are being created. Leave and they carry on; the result is not shown.", leaveText: "Leave" });
+  const leave = () => { close(); guard.done(); nav.pop(); };
+  const title = "Share Out";
+  if (!productId) return <Page title={title} large={false}><State icon="warning" title="No Product" text="Open Share Out from a product." action={{ text: "Back", onClick: () => nav.pop() }} /></Page>;
+  if (!V || V.productId !== productId) return <Page title={title} large={false}><SkeletonRows n={4} photo={56} /></Page>;
+  return <Steps V={V} leave={leave} title={title} />;
+}
+
+function Head({ product }) {
+  return (
+    <div className="nx-item" style={{ "--nx-ph": "56px" }}>
+      <ProductPic product={product} size={56} />
+      <span className="nx-row__t"><span className="nx-clip2">{product.name}</span><span className="nx-t-fn nx-l2">Initial distribution</span></span>
+    </div>
   );
-  const page = (footer, body) => <Page title="Share Out" footer={footer ? <Foot>{footer}</Foot> : null}>{head}{body}</Page>;
+}
 
-  if (step === "resume") return page(<>
-    <Button data-act="resume" busy={busy} disabled={!WRITES_TESTED} onClick={() => runTransfers(draft.pending, draft.moved || 0)}>Resume Distribution</Button><NotTested />
-    <Button kind="plain" data-act="discard" disabled={busy} onClick={() => { clearDistDraft(product.id); onClose(); }}>Discard Distribution</Button>
-  </>, <>
-    <Note tone="warn">{`Unfinished distribution found. ${draft.pending.length} line${draft.pending.length === 1 ? "" : "s"} · ${draft.pending.reduce((n, l) => n + l.qty, 0)} units were not confirmed sent${draft.moved > 0 ? ` (${draft.moved} units already landed and will never be re-sent)` : ""}.`}</Note>
-    <Group>{draft.pending.map((l, i) => <Row key={i} title={destLabel(l.dest, network)} value={<span className="nx-num">{`size ${l.size} × ${l.qty}`}</span>} />)}</Group>
-    <Lead>Resume finishes exactly this batch — lines that already landed are recognised and never sent twice. Discard abandons the pending lines and closes; anything already sent stays in Movement History.</Lead>
-  </>);
+function Steps({ V, leave, title }) {
+  const { product, network, step, busy } = V;
+  const foot = (...kids) => <div className="nx-foot">{kids}</div>;
+  const untested = !TRANSFERS_TESTED && <div className="nx-t-fn nx-l2" data-testid="not-tested" style={{ textAlign: "center" }}>{NOT_TESTED}</div>;
 
-  if (step === "ask") return page(<>
-    <Button data-act="start" disabled={central == null} onClick={start}>Start Distribution</Button>
-    <Button kind="plain" data-act="skip" onClick={onClose}>Skip for Now</Button>
-  </>, <>
-    <Lead>This product has been received successfully.</Lead>
-    <Lead>Would you like to distribute it now? Skip keeps everything at Central — nothing is created.</Lead>
-  </>);
-
-  if (step === "edit") { const off = busy || overAllocated.length > 0 || enabledLines.length === 0; return page(<>
-    <Button kind="fill" data-act="create" busy={busy} disabled={off || !WRITES_TESTED} onClick={() => runTransfers(enabledLines)}>{`Create ${enabledLines.length} transfer line${enabledLines.length === 1 ? "" : "s"}`}</Button><NotTested />
-    <Button kind="plain" data-act="cancel" disabled={busy} onClick={() => !busy && onClose()}>Cancel</Button>
-  </>, <>
-    <Group header="Send To">{dests.map((dest) => <CheckRow key={dest} title={destLabel(dest, network)} on={!!locsOn[dest]} disabled={busy} data-dest={dest} onChange={() => !busy && setLocsOn((l) => ({ ...l, [dest]: !l[dest] }))} />)}</Group>
-    {dests.filter((d) => locsOn[d]).map((dest) => (
-      <Group key={dest} header={`${destLabel(dest, network)} · ${sizes.reduce((n, s) => n + (alloc[dest]?.[s] || 0), 0)} units`}>
-        {sizes.map((s) => { const q = alloc[dest]?.[s] || 0, max = q + Math.max(0, remaining[s]); return (
-          <Row key={s} title={`Size ${s}`} right={<><span className="nx-num" style={{ minWidth: 24, textAlign: "center", fontWeight: 600 }}>{q}</span>
-            <Stepper label={`size ${s} to ${destLabel(dest, network)}`} minusOff={busy || q <= 0} plusOff={busy || q >= max} onMinus={() => setQty(dest, s, q - 1)} onPlus={() => setQty(dest, s, q + 1)} /></>} />
-        ); })}
-      </Group>
-    ))}
-    <Group header="Remaining at Central" footer={overAllocated.length > 0 ? <span className="nx-red">{`More allocated than Central holds for size${overAllocated.length > 1 ? "s" : ""} ${overAllocated.join(", ")} — reduce before confirming.`}</span> : null}>
-      <div className="nx-sizes" style={{ padding: 12 }}>{sizes.map((s) => (
-        <span key={s} className="nx-sz" data-out={remaining[s] === 0 ? "" : undefined}><b className={cx("nx-num", remaining[s] < 0 ? "nx-red" : remaining[s] > 0 && "nx-green")}>{remaining[s]}</b><small>{s}</small></span>
-      ))}</div>
-    </Group>
-    <Lead>{destTotals.length ? `Sending ${totalUnits} units — ${destTotals.map((d) => `${destLabel(d.dest, network)} ${d.units}`).join(" · ")}. ${centralLeft} stay at Central.` : "Nothing allocated yet — everything stays at Central."}</Lead>
-  </>); }
-
-  if (step === "done" && result) {
-    const failed = result.failed.length > 0;
-    return page(failed ? <>
-      <Button data-act="retry" busy={busy} disabled={busy || retryLines.length === 0 || !WRITES_TESTED} onClick={() => runTransfers(retryLines, result.moved)}>Retry Failed Lines</Button><NotTested />
-      <Button kind="plain" data-act="close" disabled={busy} onClick={() => !busy && onClose()}>Close (Keep for Later)</Button>
-    </> : <Button data-act="done" onClick={onClose}>Done</Button>, <>
-      <Note tone={failed ? "warn" : "good"}>{`${result.moved} units distributed${failed ? ` — ${result.failed.length} line(s) failed` : " — done"}`}</Note>
-      {failed && <>
-        {draftWarn && <Note tone="warn">Storage is blocked on this device, so the recovery draft could NOT be saved — note these failed lines before closing.</Note>}
-        <Lead>Failed lines are kept safe — closing now saves them, and this product offers Resume next time. Lower a quantity (or set it to 0 to drop the line) and retry:</Lead>
-        <Group>{result.failed.map((f, i) => (
-          <Row key={i} title={`${destLabel(f.dest, network)} · size ${f.size}`} sub={<span className="nx-red">{f.reason}</span>}
-            right={<><span className={cx("nx-num", f.qty > 0 ? undefined : "nx-l2")} style={{ minWidth: 24, textAlign: "center", fontWeight: 600 }}>{f.qty}</span>
-              <Stepper label={`size ${f.size}`} minusOff={busy} plusOff={busy} onMinus={() => setFailedQty(i, f.qty - 1)} onPlus={() => setFailedQty(i, f.qty + 1)} /></>} />
-        ))}</Group>
-      </>}
-    </>);
+  if (step === "resume") {
+    const d = V.draft, units = d.pending.reduce((n, l) => n + l.qty, 0);
+    return (
+      <Page title={title} large={false} footer={foot(
+        <Button key="r" data-act="resume" busy={busy} disabled={!TRANSFERS_TESTED} onClick={() => V.runTransfers(d.pending, d.moved || 0)}>{busy ? "Resuming…" : "Resume Distribution"}</Button>,
+        <React.Fragment key="n">{untested}</React.Fragment>,
+        <Button key="d" kind="grey" data-act="discard" disabled={busy} onClick={() => { clearDistDraft(product.id); leave(); }}>Discard Distribution</Button>,
+      )}>
+        <Head product={product} />
+        <Group header="Unfinished Distribution Found" footer="Resume finishes exactly this batch. Lines that already landed are recognised and never sent twice. Discard abandons the pending lines and closes; anything already sent stays in Movement History.">
+          <Row title={`${d.pending.length} ${plural(d.pending.length, "line")} · ${units} units were not confirmed sent`} sub={d.moved > 0 ? `${d.moved} units already landed and will never be re-sent` : undefined} />
+          {d.pending.map((l, i) => <Row key={i} title={destLabel(l.dest, network)} value={`Size ${l.size} × ${l.qty}`} />)}
+        </Group>
+      </Page>
+    );
   }
-  return page(null, <Lead>{"\u00a0"}</Lead>);
+
+  if (step === "ask") {
+    return (
+      <Page title={title} large={false} footer={foot(
+        <Button key="s" data-act="start" disabled={V.central == null} onClick={V.start}>Start Distribution</Button>,
+        <Button key="k" kind="plain" data-act="skip" onClick={leave}>Skip for Now</Button>,
+      )}>
+        <Head product={product} />
+        <Group footer="Skip keeps everything at Central. Nothing is created.">
+          <Row title="This product has been received successfully." sub="Would you like to distribute it now?" />
+        </Group>
+      </Page>
+    );
+  }
+
+  if (step === "edit") {
+    const { dests, locsOn, alloc, sizes, remaining, overAllocated, enabledLines, destTotals, totalUnits, centralLeft } = V;
+    const n = enabledLines.length;
+    const off = busy || overAllocated.length > 0 || n === 0;
+    return (
+      <Page title={title} large={false} footer={foot(
+        <Button key="c" kind="fill" data-act="create" busy={busy} disabled={off || !TRANSFERS_TESTED} onClick={() => V.runTransfers(enabledLines)}>{busy ? "Creating transfers…" : `Create ${n} Transfer ${plural(n, "Line")}`}</Button>,
+        <React.Fragment key="n">{untested}</React.Fragment>,
+        <Button key="x" kind="plain" data-act="cancel" disabled={busy} onClick={leave}>Cancel</Button>,
+      )}>
+        <Head product={product} />
+        <Group header="Send To">
+          {dests.map((dest) => <CheckRow key={dest} data-dest={dest} title={destLabel(dest, network)} on={!!locsOn[dest]} disabled={busy} onChange={() => !busy && V.setLocsOn((l) => ({ ...l, [dest]: !l[dest] }))} />)}
+        </Group>
+        {dests.filter((d) => locsOn[d]).map((dest) => (
+          <Group key={dest} header={`${destLabel(dest, network)} · ${sizes.reduce((t, s) => t + (alloc[dest]?.[s] || 0), 0)} units`}>
+            {sizes.map((s) => {
+              const q = alloc[dest]?.[s] || 0, max = q + Math.max(0, remaining[s]);
+              return <Row key={s} data-line={`${dest}:${s}`} title={`Size ${s}`} right={<><span className="nx-num nx-t-h" style={{ minWidth: 28, textAlign: "center" }}>{q}</span><Stepper label={`${destLabel(dest, network)} size ${s}`} minusOff={busy || q <= 0} plusOff={busy || q >= max} onMinus={() => V.setQty(dest, s, Math.max(0, q - 1))} onPlus={() => V.setQty(dest, s, Math.min(max, q + 1))} /></>} />;
+            })}
+          </Group>
+        ))}
+        <Group header="Remaining at Central" footer={overAllocated.length > 0 ? <Warn text={`More allocated than Central holds for ${plural(overAllocated.length, "size")} ${overAllocated.join(", ")}. Reduce before confirming.`} /> : undefined}>
+          {sizes.map((s) => <Row key={s} data-remaining={s} title={`Size ${s}`} value={<span className={remaining[s] < 0 ? "nx-red nx-num" : remaining[s] === 0 ? "nx-l3 nx-num" : "nx-green nx-num"}>{remaining[s]}</span>} />)}
+        </Group>
+        <div className="nx-t-fn nx-l2" data-testid="summary" style={{ padding: "0 var(--m-side) 24px" }}>
+          {destTotals.length
+            ? `Sending ${totalUnits} units: ${destTotals.map((d) => `${destLabel(d.dest, network)} ${d.units}`).join(" · ")}. ${centralLeft} stay at Central.`
+            : "Nothing allocated yet. Everything stays at Central."}
+        </div>
+      </Page>
+    );
+  }
+
+  if (step === "done" && V.result) {
+    const { result, draftWarn, retryLines } = V;
+    const failed = result.failed;
+    if (!failed.length) {
+      return (
+        <Page title={title} large={false} footer={foot(<Button key="d" data-act="done" onClick={leave}>Done</Button>)}>
+          <Head product={product} />
+          <State icon="check" title={`${result.moved} Units Distributed`} text="Done." />
+        </Page>
+      );
+    }
+    return (
+      <Page title={title} large={false} footer={foot(
+        <Button key="r" data-act="retry" busy={busy} disabled={busy || retryLines.length === 0 || !TRANSFERS_TESTED} onClick={() => V.runTransfers(retryLines, result.moved)}>{busy ? "Retrying…" : "Retry Failed Lines"}</Button>,
+        <React.Fragment key="n">{untested}</React.Fragment>,
+        <Button key="k" kind="grey" data-act="keep" disabled={busy} onClick={() => !busy && leave()}>Close (Keep for Later)</Button>,
+      )}>
+        <Head product={product} />
+        <Group header={`${result.moved} units distributed · ${failed.length} ${plural(failed.length, "line")} failed`}
+          footer={<>{draftWarn && <Warn text="Storage is blocked on this device. The recovery draft could NOT be saved: note these failed lines before closing." />}
+            Failed lines are kept safe. Closing now saves them, and this product offers Resume next time. Lower a quantity (or set it to 0 to drop the line) and retry.</>}>
+          {failed.map((f, i) => (
+            <Row key={i} data-failed={i} title={`${destLabel(f.dest, network)} · Size ${f.size}`} sub={<span className="nx-red">{f.reason}</span>}
+              right={<><span className={f.qty > 0 ? "nx-num nx-t-h" : "nx-num nx-t-h nx-l3"} style={{ minWidth: 28, textAlign: "center" }}>{f.qty}</span><Stepper label={`${destLabel(f.dest, network)} size ${f.size}`} minusOff={busy} plusOff={busy} onMinus={() => V.setFailedQty(i, f.qty - 1)} onPlus={() => V.setFailedQty(i, f.qty + 1)} /></>} />
+          ))}
+        </Group>
+      </Page>
+    );
+  }
+
+  return <Page title={title} large={false}><SkeletonRows n={4} photo={56} /></Page>;
 }
