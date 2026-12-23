@@ -1,0 +1,16 @@
+[
+ { "component": "MissingPricesTab", "hook": "useMissingPricesEngine", "file": "missingPrices.jsx", "last": "undoLastBatch", "what": "products with no price, setting them in a batch, and undoing the last batch" },
+ { "component": "AdminReviewCategoriesTab", "hook": "useCategoryReviewEngine", "file": "categoryReview.jsx", "last": "doUndo", "what": "suggested categories to approve or reject, and undo" },
+ { "source": "components/admin/BulkPricingTab.jsx", "component": "BulkPricingTab", "hook": "useBulkPricingEngine", "last": "doRestore", "effects": 1, "what": "repricing many products, with preview, history and restore" },
+ { "source": "components/admin/SpecialsTab.jsx", "component": "SpecialsTab", "hook": "useSpecialsEngine", "last": "doEnd", "what": "starting and ending specials, each with a preview" },
+ { "source": "components/admin/AssignCategoriesTab.jsx", "component": "AssignCategoriesTab", "hook": "useAssignCategoriesEngine", "last": "pickerStyle", "what": "the new-category backlog: assign, stamp sneakers, undo" },
+ { "source": "components/stock/MarketingView.jsx", "component": "MarketingView", "hook": "useMarketingEngine", "last": "undoLastBatch", "what": "the Marketing and Display lists, and repricing from them" },
+ { "source": "components/stock/MarketingView.jsx", "component": "PriceEditModal", "hook": "useMarketingPriceEditEngine", "last": "save", "what": "one product's prices from a Marketing list" },
+ { "source": "components/admin/TaxonomyTab.jsx", "component": "TaxonomyTab", "hook": "useTaxonomyTabEngine", "last": "setPanel", "what": "who may change sizes and categories, and which panel is open" },
+ { "source": "components/admin/TaxonomyTab.jsx", "component": "SizesPanel", "hook": "useSizesPanelEngine", "last": "usedBy", "what": "the size runs and which categories use each" },
+ { "source": "components/admin/TaxonomyTab.jsx", "component": "RunCard", "hook": "useRunCardEngine", "last": "add", "what": "adding one size to a size run" },
+ { "source": "components/admin/TaxonomyCategoriesPanel.jsx", "component": "CategoriesPanel", "hook": "useCategoriesPanelEngine", "last": "cats", "what": "the categories in the registry, in order" },
+ { "source": "components/admin/TaxonomyCategoriesPanel.jsx", "component": "CreateCard", "hook": "useCreateCategoryEngine", "last": "create", "what": "creating a category" },
+ { "source": "components/admin/TaxonomyCategoriesPanel.jsx", "component": "CatRow", "hook": "useCatRowEngine", "last": "save", "what": "renaming a category or moving it to another size run" },
+ { "source": "components/admin/PriceFlag.jsx", "component": "PriceFlag", "hook": "usePriceFlagEngine", "last": "why", "what": "whether a price looks wrong against the ceilings" }
+]
