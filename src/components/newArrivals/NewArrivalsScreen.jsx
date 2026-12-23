@@ -46,6 +46,7 @@ import PriceFlag from "../admin/PriceFlag";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FONT, BG, GLASS, BLUE_L, GREEN, GRAY, AMBER, bGreen, bGray, bBlue, tabOn, tabOff } from "../stock/ui";
+import { T, R, sg } from "../../theme/tokens";
 import { useStageAsk } from "../shared/StageAsk";
 import FindBox, { UploadBox, hasBoxTools, boxKindOf } from "../shared/FindBox";
 import { useStableList } from "../shared/useStableList";
@@ -72,6 +73,7 @@ const TOASTS_MAX = 3;
 const WRITES_WAIT_MS = 10_000;
 const FULL_LOAD_ROUNDS = 4;
 const INK = "#F0F2F7";
+const FRAME = { background: T.elev1, border: `1px solid ${T.cardRim}`, boxSizing: "border-box" };
 
 // ── small pieces ─────────────────────────────────────────────────────────────
 function GenCode({ gen, small = false }) {
@@ -82,13 +84,13 @@ function GenCode({ gen, small = false }) {
 function Tile({ url, label, children = null, testid = null, onOpen = null }) {
   return (
     <figure data-testid={testid} style={{ margin: 0, flex: 1, minWidth: 0 }}>
-      <div style={{ position: "relative", width: "100%", aspectRatio: "3 / 4", borderRadius: 14, overflow: "hidden", background: "#0A0C10" }}>
+      <div style={{ ...FRAME, position: "relative", width: "100%", aspectRatio: "3 / 4", borderRadius: 14, overflow: "hidden" }}>
         {url
           ? <a href={url} target="_blank" rel="noreferrer" onClick={onOpen ? (e) => { e.preventDefault(); onOpen(); } : undefined}><img src={url} alt={label} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /></a>
           : children || <div style={{ position: "absolute", inset: 0, color: GRAY, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12 }}>No photo yet</div>}
         {url && children}
       </div>
-      <figcaption style={{ color: GRAY, fontSize: 11, marginTop: 4, textAlign: "center" }}>{label}</figcaption>
+      <figcaption style={{ color: T.label3, fontSize: 11, fontWeight: 600, marginTop: 6, textAlign: "center" }}>{label}</figcaption>
     </figure>
   );
 }
@@ -166,8 +168,8 @@ function StageStrip({ photos, testid, caption = null, onOpen = null }) {
       <div style={{ display: "flex", gap: 8, overflowX: "auto", scrollSnapType: "x mandatory", WebkitOverflowScrolling: "touch", paddingBottom: 2 }}>
         {photos.map((s, i) => (
           <a key={`${s.stage}-${i}`} data-stage={s.stage} href={s.url} target="_blank" rel="noreferrer" onClick={onOpen ? (e) => { e.preventDefault(); onOpen(i); } : undefined} style={{ flex: "0 0 84px", scrollSnapAlign: "start", textDecoration: "none" }}>
-            <img src={s.url} alt={`After ${STAGE_SHORT[s.stage] || s.stage}`} loading="lazy" style={{ width: 84, height: 112, objectFit: "cover", borderRadius: 10, display: "block", background: "#111", border: s.final ? "2px solid #E8730A" : "2px solid transparent", boxSizing: "border-box" }} />
-            <div style={{ color: s.final ? INK : GRAY, fontSize: 10.5, fontWeight: s.final ? 700 : 500, marginTop: 3, textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{i + 1}. {STAGE_SHORT[s.stage] || s.stage}{s.final ? " · final" : ""}</div>
+            <img src={s.url} alt={`After ${STAGE_SHORT[s.stage] || s.stage}`} loading="lazy" style={{ width: 84, height: 112, objectFit: "cover", borderRadius: 10, display: "block", background: T.elev1, border: s.final ? `2px solid ${T.accent}` : `2px solid ${T.cardRim}`, boxSizing: "border-box" }} />
+            <div style={{ color: s.final ? INK : GRAY, fontSize: 11, fontWeight: s.final ? 700 : 500, marginTop: 3, textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{i + 1}. {STAGE_SHORT[s.stage] || s.stage}{s.final ? " · final" : ""}</div>
           </a>
         ))}
       </div>
@@ -237,12 +239,12 @@ function HowPanel({ pid, gen, loadHow }) {
             <div data-testid="how-drafts" style={{ display: "flex", gap: 6, overflowX: "auto", marginTop: 8 }}>
               {drafts.map((d, i) => (
                 <a key={d.url} href={d.url} target="_blank" rel="noreferrer">
-                  <img src={d.url} alt={`Draft ${i + 1}`} loading="lazy" style={{ width: 66, height: 88, objectFit: "cover", borderRadius: 8, display: "block", background: "#111" }} />
+                  <img src={d.url} alt={`Draft ${i + 1}`} loading="lazy" style={{ ...FRAME, width: 66, height: 88, objectFit: "cover", borderRadius: 8, display: "block" }} />
                 </a>
               ))}
             </div>
           )}
-          {(data.method || data.model) && <div style={{ color: GRAY, fontSize: 10, marginTop: 6 }}>{[methodMadeText(data), data.model].filter(Boolean).join(" · ")}</div>}
+          {(data.method || data.model) && <div style={{ color: T.label3, fontSize: 11, marginTop: 6 }}>{[methodMadeText(data), data.model].filter(Boolean).join(" · ")}</div>}
         </>
       )}
     </div>
@@ -250,7 +252,7 @@ function HowPanel({ pid, gen, loadHow }) {
 }
 
 // Small buttons are still finger-sized: 40 px tall at least.
-const mini = { ...bGray, padding: "0 10px", minHeight: 40, fontSize: 12, borderRadius: 10 };
+const mini = { ...bGray, padding: "0 10px", minHeight: 40, fontSize: 12, borderRadius: R.sm };
 
 function LoveButton({ item, gen, onLove, disabled = false }) {
   const loved = isLoved(gen);
@@ -270,17 +272,17 @@ function PriceFields({ item, onSavePrices, needNote }) {
   useEffect(() => { setRetail(priceField(p.retailPrice)); }, [p.retailPrice]);
   const drafts = changedPrices(p, stock, retail);
   const changed = Object.keys(drafts).length > 0;
-  const field = { width: "100%", padding: "10px 10px", borderRadius: 11, border: "1px solid rgba(255,255,255,.16)", background: "rgba(255,255,255,.05)", color: "#fff", fontSize: 16, boxSizing: "border-box", marginTop: 3, fontFamily: FONT };
+  const field = { ...sg.field, width: "100%", padding: "10px 10px", fontSize: 16, fontWeight: 700, fontVariantNumeric: "tabular-nums", boxSizing: "border-box", marginTop: 4, fontFamily: FONT };
   return (
     <div data-testid="price-fields" style={{ marginTop: 12 }}>
       <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
-        <label style={{ flex: 1, color: GRAY, fontSize: 11 }}>Stock price (R)
+        <label style={{ flex: 1, minWidth: 0, color: T.label3, fontSize: 11, fontWeight: 600 }}>Stock price (R)
           <input aria-label="Stock price (R)" inputMode="decimal" value={stock} onChange={(e) => setStock(e.target.value)} style={field} /></label>
-        <label style={{ flex: 1, color: GRAY, fontSize: 11 }}>Retail price (R)
+        <label style={{ flex: 1, minWidth: 0, color: T.label3, fontSize: 11, fontWeight: 600 }}>Retail price (R)
           <input aria-label="Retail price (R)" inputMode="decimal" value={retail} onChange={(e) => setRetail(e.target.value)} style={field} /></label>
-        <button disabled={!changed} onClick={() => onSavePrices(item, drafts)} style={{ ...bBlue, padding: "12px 16px", opacity: changed ? 1 : 0.4 }}>Save</button>
+        <button disabled={!changed} onClick={() => onSavePrices(item, drafts)} style={{ ...bBlue, borderRadius: R.sm, minHeight: 44, padding: "0 16px", opacity: changed ? 1 : 0.4 }}>Save</button>
       </div>
-      <div style={{ color: GRAY, fontSize: 10, marginTop: 4 }}>Stock price posts to the WhatsApp groups · retail is for the shops and the website</div>
+      <div style={{ color: T.label3, fontSize: 11, marginTop: 6 }}>Stock price posts to the WhatsApp groups · retail is for the shops and the website</div>
       <PriceFlag pid={item.pid} categoryKey={p.categoryKey} stockPrice={stock} retailPrice={retail} />
       {needNote && <div data-testid="approve-note" style={{ color: INK, fontSize: 12, marginTop: 4 }}>add stock price first</div>}
     </div>
@@ -343,7 +345,7 @@ function Photos({ item, tab, stats, live, busy, h }) {
       {/* Footwear placed on the fixed backdrop by code: Gemini's own photo, before that, as a thumbnail. */}
       {!live && main?.uncorrected?.url && (
         <a data-testid="uncorrected" href={main.uncorrected.url} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, color: GRAY, fontSize: 11, textDecoration: "none" }}>
-          <img src={main.uncorrected.url} alt="Before it was placed on your backdrop" loading="lazy" style={{ width: 54, height: 72, objectFit: "cover", borderRadius: 8, background: "#1c1c1e" }} />
+          <img src={main.uncorrected.url} alt="Before it was placed on your backdrop" loading="lazy" style={{ ...FRAME, width: 54, height: 72, objectFit: "cover", borderRadius: 8 }} />
           <span>Shoe and box placed on your fixed backdrop. This is {main.provider === "openai" ? "OpenAI" : "Gemini"}'s photo before that.</span>
         </a>
       )}
@@ -355,16 +357,16 @@ function Photos({ item, tab, stats, live, busy, h }) {
           {strip.map((g) => (
             <div key={g.genId} data-gen={g.genId} style={{ flex: "0 0 112px" }}>
               <button type="button" data-testid="gen-thumb" aria-label={`Open photo ${genCode(g) || whenText(g.at)} full screen`} onClick={() => openGen(g)} style={thumbBtn}>
-                <img src={g.url} alt={`Earlier photo ${genCode(g) || whenText(g.at)}`} loading="lazy" style={{ width: 112, height: 149, objectFit: "cover", borderRadius: 10, display: "block", background: "#111" }} />
+                <img src={g.url} alt={`Earlier photo ${genCode(g) || whenText(g.at)}`} loading="lazy" style={{ ...FRAME, width: 112, height: 149, objectFit: "cover", borderRadius: 10, display: "block" }} />
               </button>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4, minHeight: 40 }}>
                 <GenCode gen={g} small />
                 {h.onLove && canLove(tab, g) && <LoveButton item={item} gen={g} onLove={h.onLove} disabled={busy} />}
               </div>
               {/* What it cost — on every photo, always (Junid, 3 Dec 2026). */}
-              <div data-testid="gen-cost" style={{ color: GRAY, fontSize: 10.5 }}>{[g.pipeline || null, costText(g, stats)].filter(Boolean).join(" · ")}</div>
+              <div data-testid="gen-cost" style={{ color: T.label3, fontSize: 11, fontVariantNumeric: "tabular-nums" }}>{[g.pipeline || null, costText(g, stats)].filter(Boolean).join(" · ")}</div>
               {tab === "new" && (item.staleGens || []).includes(g.genId) && (
-                <div data-testid="stale-gen" style={{ color: GRAY, fontSize: 10, marginTop: 2 }}>made from the old product photo</div>
+                <div data-testid="stale-gen" style={{ color: T.label3, fontSize: 11, marginTop: 2 }}>made from the old product photo</div>
               )}
               {tab === "new" && h.onPick && canPick(item, g) && (
                 <button disabled={busy} onClick={() => h.onPick(item, g.genId)} style={{ ...bBlue, width: "100%", minHeight: 40, padding: "0 4px", fontSize: 12, marginTop: 4, opacity: busy ? 0.4 : 1 }}>Use this one</button>
@@ -389,7 +391,7 @@ function ItemCard({ item, tab, live, h, stats }) {
   const p = item.product || {};
   const acts = actionsFor(item);
   const [feedback, setFeedback] = useState(false);
-  const big = { minHeight: 48, padding: "0 10px", fontSize: 15, flex: 1 };
+  const big = { minHeight: 48, padding: "0 10px", fontSize: 15, flex: 1, borderRadius: R.sm };
   const hasPhotoNow = acts.approve;
   // A photo is being made for it but not from this screen (the page was
   // reloaded mid-way, or it was started on another device): said in words.
@@ -400,18 +402,18 @@ function ItemCard({ item, tab, live, h, stats }) {
   const useCurrentOn = acts.useCurrentEnabled;
   const uploaded = uploadedText(item.uploadedAt);
   return (
-    <div data-pid={item.pid} style={{ ...GLASS, padding: 12, marginBottom: 14 }}>
+    <div data-pid={item.pid} style={{ ...sg.card, boxShadow: "none", padding: 12, marginBottom: 16 }}>
       {uploaded && <div data-testid="uploaded" style={{ color: INK, fontSize: 13, fontWeight: 700, marginBottom: item.receive ? 2 : 8 }}>{uploaded}</div>}
       {receiveText(item.receive) && <div data-testid="received" style={{ color: item.receive.restock ? AMBER : INK, fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{receiveText(item.receive)}</div>}
       <Photos item={item} tab={tab} stats={stats} live={live} busy={working} h={h} />
-      <div style={{ marginTop: 10, color: "#fff", fontWeight: 700, fontSize: 15 }}>{p.name || item.name}</div>
+      <div style={{ marginTop: 12, color: T.label, fontWeight: 800, fontSize: 17, lineHeight: 1.3, letterSpacing: "-0.015em" }}>{p.name || item.name}</div>
       {shopifyNameLine(item) && tab === "done" && <div style={{ color: BLUE_L, fontSize: 13, marginTop: 2 }}>{shopifyNameLine(item)}</div>}
-      <div data-testid="stock" style={{ color: GRAY, fontSize: 12, marginTop: 3 }}>Sizes {sizesText(p.sizes)} · {stockText(item)}</div>
+      <div data-testid="stock" style={{ color: T.label3, fontSize: 12, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>Sizes {sizesText(p.sizes)} · {stockText(item)}</div>
       {tab === "approved" && (
         <>
-          <div data-testid="approved-price" style={{ color: "#fff", fontSize: 14, marginTop: 6 }}>{needsStockPrice(p) ? "No stock price" : `${priceText(p.stockPrice)} for the groups`}</div>
+          <div data-testid="approved-price" style={{ color: T.label, fontSize: 17, fontWeight: 800, marginTop: 8, fontVariantNumeric: "tabular-nums" }}>{needsStockPrice(p) ? "No stock price" : `${priceText(p.stockPrice)} for the groups`}</div>
           {h.onUnapprove && (
-            <button data-testid="unapprove" onClick={() => h.onUnapprove(item)} style={{ ...bGray, minHeight: 44, padding: "0 14px", marginTop: 10, fontSize: 13 }}>Un-approve — back to New</button>
+            <button data-testid="unapprove" onClick={() => h.onUnapprove(item)} style={{ ...bGray, borderRadius: R.sm, minHeight: 44, padding: "0 14px", marginTop: 10, fontSize: 13 }}>Un-approve — back to New</button>
           )}
         </>
       )}
@@ -486,8 +488,8 @@ function GroupSwitcher({ group, count, onStep }) {
   const canPrev = stepGroup(group, -1) !== null;
   const canNext = stepGroup(group, 1) !== null;
   const circle = (on) => ({
-    width: 42, height: 42, flex: "0 0 42px", borderRadius: "50%", border: "1px solid rgba(255,255,255,.18)",
-    background: "rgba(255,255,255,.08)", color: "#fff", fontSize: 22, lineHeight: "38px", padding: 0, fontFamily: FONT,
+    width: 44, height: 44, flex: "0 0 44px", borderRadius: "50%", border: `1px solid ${T.cardRim}`,
+    background: T.fill2, color: T.label, fontSize: 22, lineHeight: "40px", padding: 0, fontFamily: FONT,
     cursor: on ? "pointer" : "default", opacity: on ? 1 : 0.25,
   });
   return (
@@ -499,10 +501,10 @@ function GroupSwitcher({ group, count, onStep }) {
         if (x0 == null || x1 == null) return;
         if (x1 - x0 <= -SWIPE_PX) onStep(1); else if (x1 - x0 >= SWIPE_PX) onStep(-1);
       }}
-      style={{ ...GLASS, borderRadius: 999, display: "flex", alignItems: "center", gap: 8, width: "100%", boxSizing: "border-box",
+      style={{ ...sg.card, borderRadius: R.pill, display: "flex", alignItems: "center", gap: 8, width: "100%", boxSizing: "border-box",
         padding: 6, marginBottom: 14, touchAction: "pan-y", userSelect: "none" }}>
       <button aria-label="Previous group" disabled={!canPrev} onClick={() => onStep(-1)} style={circle(canPrev)}>‹</button>
-      <div data-testid="group-name" aria-live="polite" style={{ flex: 1, textAlign: "center", color: "#fff", fontWeight: 800, fontSize: 16 }}>
+      <div data-testid="group-name" aria-live="polite" style={{ flex: 1, textAlign: "center", color: T.label, fontWeight: 800, fontSize: 17, fontVariantNumeric: "tabular-nums" }}>
         {`${groupLabel(group)} · ${Number.isFinite(count) ? count : "…"}`}
       </div>
       <button aria-label="Next group" disabled={!canNext} onClick={() => onStep(1)} style={circle(canNext)}>›</button>
@@ -1071,20 +1073,20 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
     <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, padding: "14px 14px 230px" }}>
       <div style={{ maxWidth: 560, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-          <button onClick={onExit} style={{ ...bGray, minHeight: 40, padding: "0 12px" }} aria-label="Back">←</button>
-          <div style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>New Arrivals</div>
-          <div data-testid="spent" style={{ color: GRAY, fontSize: 11 }}>{spentText(stats)}</div>
-          <button data-testid="refresh" onClick={refreshNow} disabled={refreshing} style={{ ...bGray, minHeight: 40, padding: "0 12px", fontSize: 13, opacity: refreshing ? 0.5 : 1 }}>Refresh</button>
+          <button onClick={onExit} style={{ ...bGray, borderRadius: R.sm, minHeight: 44, minWidth: 44, padding: "0 12px" }} aria-label="Back">←</button>
+          <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.02em", flex: "1 0 auto", whiteSpace: "nowrap" }}>New Arrivals</div>
+          <div data-testid="spent" style={{ color: T.label2, fontSize: 11, fontVariantNumeric: "tabular-nums", textAlign: "right", minWidth: 0 }}>{spentText(stats)}</div>
+          <button data-testid="refresh" onClick={refreshNow} disabled={refreshing} style={{ ...bGray, borderRadius: R.sm, minHeight: 44, padding: "0 12px", fontSize: 13, opacity: refreshing ? 0.5 : 1 }}>Refresh</button>
         </div>
         {/* THE PAUSE SWITCHES (Junid only): New Arrivals generation and WhatsApp posting. Paused = this card's Generate is
             refused on the server (newArrivalsStudio) and the Mac mini poster sends nothing. Marathon Social and the
             Shopify Publisher's AI Studio are NOT on this switch (12 Oct). Everyone else sees the state as a line. */}
         {data.pause && (
-          <div data-testid="pause" style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 12 }}>
+          <div data-testid="pause" style={{ ...sg.card, boxShadow: "none", borderRadius: R.md, padding: "8px 12px", display: "flex", flexDirection: "column", gap: 6, marginBottom: 12 }}>
             {PAUSE_SWITCHES.map((sw) => {
               const paused = data.pause[sw.key] === true;
               return (
-                <div key={sw.key} data-testid={`pause-${sw.key}`} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
+                <div key={sw.key} data-testid={`pause-${sw.key}`} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: T.label2 }}>
                   <span style={{ flex: 1 }}>{sw.label}: <b data-testid={`pause-${sw.key}-state`}>{paused ? "Paused" : "On"}</b></span>
                   {data.canPause && (
                     <button role="switch" aria-checked={!paused} aria-label={`${sw.label}: ${paused ? "resume" : "pause"}`} disabled={pauseBusy === sw.key}
@@ -1100,7 +1102,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
         )}
         <div role="tablist" style={{ display: "flex", gap: 8, marginBottom: 12 }}>
           {TABS.map((t) => (
-            <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} style={{ ...(tab === t.key ? tabOn : tabOff), flex: 1, minHeight: 40, padding: "0 14px" }}>
+            <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} style={{ ...(tab === t.key ? tabOn : tabOff), flex: 1, minHeight: 44, padding: "0 8px", fontVariantNumeric: "tabular-nums" }}>
               {t.label}{Number.isFinite(data.tabCounts[t.key]) ? ` ${data.tabCounts[t.key]}` : ""}
             </button>
           ))}
@@ -1109,16 +1111,16 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
           <GroupSwitcher group={group} onStep={onStepGroup} count={data.groupCounts ? data.groupCounts[group] : (data.items ? data.total : null)} />
         )}
         {tab === "new" && data.windowDays && (
-          <div data-testid="window-line" style={{ color: GRAY, fontSize: 11, marginBottom: 10 }}>
+          <div data-testid="window-line" style={{ color: T.label2, fontSize: 11, lineHeight: 1.45, marginBottom: 10 }}>
             Uploaded in the last {data.windowDays} days{data.receiveWindowDays ? `, or received at Central in the last ${data.receiveWindowDays} days` : ""} (plus older items with a photo waiting for you), in stock, newest first{data.noStockPrice ? ` · ${data.noStockPrice[group] || 0} with no stock price` : ""}
           </div>
         )}
         {tab === "approved" && (
-          <div data-testid="post-all" style={{ ...GLASS, padding: 12, marginBottom: 14 }}>
+          <div data-testid="post-all" style={{ ...sg.card, padding: 12, marginBottom: 16 }}>
             <div style={{ display: "flex", gap: 8 }}>
               <button data-testid="post-all-button" disabled={!!data.postAll?.block || planBusy || !data.canPause} onClick={onPostAll}
-                style={{ ...bGreen, flex: 1, minHeight: 48, fontSize: 15, opacity: data.postAll?.block || planBusy || !data.canPause ? 0.45 : 1 }}>Post all approved</button>
-              <button data-testid="post-preview" disabled={planBusy} onClick={onPreview} style={{ ...bGray, minHeight: 48, padding: "0 14px", fontSize: 13 }}>Preview posts</button>
+                style={{ ...bGreen, ...sg.primary, borderRadius: R.sm, flex: 1, minHeight: 48, fontSize: 15, opacity: data.postAll?.block || planBusy || !data.canPause ? 0.45 : 1 }}>Post all approved</button>
+              <button data-testid="post-preview" disabled={planBusy} onClick={onPreview} style={{ ...bGray, borderRadius: R.sm, minHeight: 48, padding: "0 14px", fontSize: 13 }}>Preview posts</button>
             </div>
             {data.postAll?.block && <div data-testid="post-all-block" style={{ color: INK, fontSize: 12, marginTop: 8 }}>{data.postAll.block}</div>}
             {plan && (
@@ -1130,8 +1132,8 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
             )}
           </div>
         )}
-        {items === null && <div style={{ color: GRAY }}>Loading…</div>}
-        {items && list.rows.length === 0 && <div data-testid="list-empty" style={{ color: GRAY }}>{data.loadFailed ? "Could not load the list. Trying again…" : "Nothing here."}</div>}
+        {items === null && <div style={{ color: T.label2, padding: "32px 16px", textAlign: "center" }}>Loading…</div>}
+        {items && list.rows.length === 0 && <div data-testid="list-empty" style={{ color: T.label2, padding: "32px 16px", textAlign: "center" }}>{data.loadFailed ? "Could not load the list. Trying again…" : "Nothing here."}</div>}
         {items && list.rows.map(({ item: it, ...row }) => (
           <StableRow key={it.pid} row={row} goneText="Moved on"
             undo={row.done === "Skipped ✓" && undo?.entries?.some((e) => e.item.pid === it.pid) ? { onClick: () => undoOne(it.pid) } : null}>
@@ -1139,7 +1141,7 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
           </StableRow>
         ))}
         {items && data.nextCursor && (
-          <button disabled={loadingMore} onClick={loadMore} style={{ ...bGray, width: "100%", minHeight: 44, opacity: loadingMore ? 0.5 : 1 }}>
+          <button disabled={loadingMore} onClick={loadMore} style={{ ...bGray, borderRadius: R.sm, width: "100%", minHeight: 48, opacity: loadingMore ? 0.5 : 1 }}>
             {loadingMore ? "Loading…" : `Load more (${items.length} of ${data.total ?? "?"} shown)`}
           </button>
         )}
@@ -1149,12 +1151,12 @@ export default function NewArrivalsScreen({ api, onExit, initialTab = "new", sto
       {floating && (
         <div style={{ position: "fixed", left: 14, right: 14, bottom: "calc(14px + env(safe-area-inset-bottom, 0px))", zIndex: 50, display: "flex", flexDirection: "column", gap: 8, alignItems: "center", pointerEvents: "none" }}>
           {toasts.map((t) => (
-            <div key={t.id} data-testid="toast" role="status" style={{ ...GLASS, background: "#0A0C10", maxWidth: 532, width: "100%", boxSizing: "border-box", padding: "11px 12px", fontSize: 14, color: "#fff" }}>{t.text}</div>
+            <div key={t.id} data-testid="toast" role="status" style={{ ...GLASS, ...sg.sheet, borderRadius: R.md, maxWidth: 532, width: "100%", boxSizing: "border-box", padding: "11px 12px", fontSize: 14, color: "#fff" }}>{t.text}</div>
           ))}
           {undo && (
-            <div data-testid="undo-toast" role="status" style={{ ...GLASS, background: "#0A0C10", maxWidth: 532, width: "100%", boxSizing: "border-box", padding: "8px 12px", display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: "#fff", pointerEvents: "auto" }}>
+            <div data-testid="undo-toast" role="status" style={{ ...GLASS, ...sg.sheet, borderRadius: R.md, maxWidth: 532, width: "100%", boxSizing: "border-box", padding: "8px 12px", display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: "#fff", pointerEvents: "auto" }}>
               <div style={{ flex: 1 }}>{undo.text}</div>
-              <button onClick={onUndo} style={{ ...bBlue, minHeight: 44, padding: "0 18px" }}>Undo</button>
+              <button onClick={onUndo} style={{ ...bBlue, borderRadius: R.sm, minHeight: 44, padding: "0 18px" }}>Undo</button>
             </div>
           )}
         </div>
