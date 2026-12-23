@@ -24,9 +24,12 @@ import { useNav } from "../nav";
 import { useAdmin, useProductDetail } from "../hosts/P19-catalogue.jsx";
 import { useDistribution, productIdOf } from "../hosts/P20-add-distribute.jsx";
 import { ProductPic } from "./shared";
+import { WRITES_TESTED } from "./P20-add-parts.jsx";
 
-/** Buttons that create transfers stay off until their same-writes test and review have passed (Junid, 22:55). */
-export const TRANSFERS_TESTED = false;
+/** Buttons that create transfers stay off until their same-writes test and review have passed (Junid, 22:55).
+ *  The package's one switch (P20-add-parts.jsx): on only in the made-up test database (window.__qa), so that the
+ *  same-writes test can press them; the live database never has it. */
+export const TRANSFERS_TESTED = WRITES_TESTED;
 const NOT_TESTED = "Not tested yet";
 
 const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many);
@@ -54,9 +57,13 @@ function useClose({ from, productId }) {
 }
 
 export function DistributeScreen(props) {
-  const nav = useNav(), V = useDistribution();
-  const productId = productIdOf(props);
-  const close = useClose({ from: props.from, productId });
+  const nav = useNav(), V = useDistribution(), A = useAdmin();
+  // products.add opens this bare when the engine asks (distribProduct): that is the add flow.
+  const given = productIdOf(props), first = useRef(null);
+  if (!first.current) first.current = given || A?.distribProduct?.id || null;   // kept: closing clears distribProduct
+  const productId = first.current;
+  const from = props.from || (!given && productId ? "add" : null);
+  const close = useClose({ from, productId });
   // Today ✕ and a tap outside do nothing while transfers are on their way: here Back asks first.
   const guard = useLeaveGuard(!!V?.busy, { title: "Still Sending", message: "Transfers are being created. Leave and they carry on; the result is not shown.", leaveText: "Leave" });
   const leave = () => { close(); guard.done(); nav.pop(); };

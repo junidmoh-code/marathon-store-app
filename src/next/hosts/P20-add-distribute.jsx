@@ -49,7 +49,8 @@ export function productFor(id, products, distribProduct) {
 export function DistributeHost({ app, onHeld }) {
   const nav = useNav(), A = useAdmin();
   const open = (nav.stacks.products || []).filter((s) => s.key === "products.distribute").pop();
-  const found = productFor(productIdOf(open?.params), app.products, A?.distribProduct);
+  // Opened with no product (products.add pushes it bare when the engine asks): the add flow's own.
+  const found = open ? productFor(productIdOf(open.params) || A?.distribProduct?.id, app.products, A?.distribProduct) : null;
   // Not dist.use() here: this host would draw again each time its own engine answers, without end.
   const [held, setHeld] = useState(false);
   const hold = useCallback((on) => { setHeld(on); onHeld(on); }, [onHeld]);

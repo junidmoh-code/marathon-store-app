@@ -20,6 +20,7 @@ vi.mock("../engine", async () => {
 });
 vi.mock("../nav", () => ({ useNav: () => m.nav, useScreen: () => m.screen }));
 vi.mock("./shared", () => ({ ProductPic: () => null }));
+vi.mock("./P20-add-parts.jsx", () => ({ WRITES_TESTED: false }));
 vi.mock("../kit", () => {
   const Page = ({ title, children, footer }) => <div data-page={title}>{children}{footer}</div>;
   const Group = ({ header, footer, children }) => <section>{header}{children}{footer}</section>;
@@ -174,9 +175,19 @@ describe("products.distribute", () => {
     await act(async () => { await Promise.resolve(); });
     expect(m.A.setDistribProduct).toHaveBeenCalledTimes(1); expect(m.A.setPrintOpen).toHaveBeenCalledTimes(1);
   });
+  it("opened bare by products.add when the engine asks: the add flow's product, closed as AdminView does", async () => {
+    m.nav.stacks.products[2].params = {};
+    await draw({});
+    expect(m.engineArgs.every((a) => a.product === SHOE)).toBe(true);
+    expect(text()).toContain("This product has been received successfully.");
+    await tap(act$("skip"));
+    expect(m.A.setDistribProduct).toHaveBeenCalledWith(null); expect(m.A.setPrintOpen).toHaveBeenCalledWith(true);
+  });
   it("loading, and opened with no product", async () => {
     m.V = null; await draw();
     expect(find((p) => p["aria-label"] === "Loading", "loading")).toBeTruthy();
+    await act(async () => { root.unmount(); }); root = null;
+    m.A.distribProduct = null; m.nav.stacks.products[2].params = {};
     await draw({});
     expect(text()).toContain("No Product");
   });

@@ -19,7 +19,13 @@ export function NameCleanup() {
   return <Names N={N} app={app} />;
 }
 
+// Junid, 22:55: every button that writes (or starts the paid AI run) is OFF, with "Not tested yet" beside it,
+// until its same-writes test AND its review have passed. Switched on here, in one place.
+export const writes = { on: false };
+const Untested = () => <span className="nx-t-fn nx-l2" data-not-tested="">Not tested yet</span>;
+
 function Names({ N, app }) {
+  const off = !writes.on;
   const [n, end] = useGrow(N.pending.length, "names", 20);
   const byId = new Map((app?.products || []).map((p) => [p.id, p]));
   return (
@@ -27,24 +33,25 @@ function Names({ N, app }) {
       <Group header="Suggestions" footer={<>
         {N.runMsg && <span role="status" style={{ display: "block" }} data-testid="run-msg">{N.runMsg}</span>}
         {N.decidedCount > 0 && <span style={{ display: "block" }}>{N.decidedCount} already decided (hidden).</span>}
+        {off && <span style={{ display: "block" }}><Untested /></span>}
       </>}>
         <NumberField label="Run AI on Next" value={N.runN === "" || N.runN == null ? null : Number(N.runN)} onChange={(v) => N.setRunN(v == null ? "" : v)} min={1} max={500} suffix="products" />
-        <Row button title={N.runBusy ? "Running…" : "Generate Suggestions"} disabled={N.runBusy} onClick={N.runAI} data-act="generate-names" />
-        {N.highCount > 0 && <Row button title={N.bulkBusy ? "Approving…" : `Approve ${N.highCount} High-Confidence (85% or More)`} disabled={N.bulkBusy} onClick={N.approveAllHigh} data-act="approve-high" />}
-        {N.pending.length > 0 && <Row button title={N.bulkBusy ? "Approving…" : `Approve All (${N.pending.length})`} disabled={N.bulkBusy} onClick={N.approveAll} data-act="approve-all" />}
+        <Row button title={N.runBusy ? "Running…" : "Generate Suggestions"} value={off ? <Untested /> : undefined} disabled={off || N.runBusy} onClick={N.runAI} data-act="generate-names" />
+        {N.highCount > 0 && <Row button title={N.bulkBusy ? "Approving…" : `Approve ${N.highCount} High-Confidence (85% or More)`} value={off ? <Untested /> : undefined} disabled={off || N.bulkBusy} onClick={N.approveAllHigh} data-act="approve-high" />}
+        {N.pending.length > 0 && <Row button title={N.bulkBusy ? "Approving…" : `Approve All (${N.pending.length})`} value={off ? <Untested /> : undefined} disabled={off || N.bulkBusy} onClick={N.approveAll} data-act="approve-all" />}
       </Group>
       {N.pending.length === 0
         ? <State icon="sparkle" title="No Name Suggestions" text="No name suggestions to review. Use Generate Suggestions to run the AI over products that do not have a proposal yet." />
-        : <>{N.pending.slice(0, n).map((row) => <Suggestion key={row.id} N={N} row={row} product={byId.get(row.id)} />)}{end}</>}
+        : <>{N.pending.slice(0, n).map((row) => <Suggestion key={row.id} N={N} row={row} product={byId.get(row.id)} off={off} />)}{end}</>}
     </Page>
   );
 }
 
-function Suggestion({ N, row, product }) {
+function Suggestion({ N, row, product, off }) {
   const busy = N.busyId === row.id, c = row.confidence || 0, pct = Math.round(c * 100);
   const changed = (row.suggested || "") !== (row.current || "");
   return (
-    <Group footer={changed ? undefined : "No change suggested."}>
+    <Group footer={<>{changed ? null : "No change suggested. "}{off && <Untested />}</>}>
       <div className="nx-item" style={{ "--nx-ph": "56px", minHeight: 72 }} data-suggestion={row.id}>
         <ProductPic product={product || { id: row.id, photoUrl: row.photoUrl }} size={56} />
         <span className="nx-row__t">
@@ -54,8 +61,8 @@ function Suggestion({ N, row, product }) {
       </div>
       <Field label="New Name" value={N.edits[row.id] ?? row.suggested ?? ""} onChange={(t) => N.setEdits((s) => ({ ...s, [row.id]: t }))} disabled={busy} data-testid="suggested-name" title="Suggested name (editable)" />
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, padding: "10px 16px 12px" }}>
-        <Button kind="tint" busy={busy} disabled={!N.finalName(row)} data-act="approve-name" onClick={() => N.approve(row)}>Approve</Button>
-        <Button kind="grey" disabled={busy} data-act="reject-name" onClick={() => N.reject(row)}>Reject</Button>
+        <Button kind="tint" busy={busy} disabled={off || !N.finalName(row)} data-act="approve-name" onClick={() => N.approve(row)}>Approve</Button>
+        <Button kind="grey" disabled={off || busy} data-act="reject-name" onClick={() => N.reject(row)}>Reject</Button>
       </div>
     </Group>
   );

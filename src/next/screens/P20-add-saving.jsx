@@ -7,9 +7,14 @@
 // onFixDraft and onDraftReceived (engine/admin.jsx, run by hosts/P19-catalogue.jsx),
 // and outbox.retryNow / outbox.dismiss.
 //
-// "Needs a person" (SaveIssuesList.jsx, C347) keeps its callable inside the old
-// component: it is not drawn here until that read is lifted (see the hand-in).
-import React, { useEffect, useRef } from "react";
+// "Needs a person" (SaveIssuesList.jsx, C347): its productSaveIssues read sits in an
+// effect of the old component that the lifter cannot move, and nothing exports it.
+// So useSaveIssues below is an EXACT COPY of those lines (the lead's rule: a copy with
+// a text test). P20-add-saving.test.jsx reads the old file and fails if the two differ.
+// It runs only while the Products tab is in front, as the old one ran only while the
+// Admin screen was open; the old one's "Open" button is not drawn, because AdminView
+// gives it no onOpen today (App.jsx: <SaveIssuesList />), so nobody sees it.
+import React, { useEffect, useRef, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
 import { useSavingProducts, outbox } from "../../createProduct/outboxBrowser";
@@ -21,10 +26,50 @@ import { Group, Page, Row, State } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useAdmin } from "../hosts/P19-catalogue.jsx";
+import { issueText } from "../../createProduct/SaveIssuesList.jsx";
+import { WRITES_TESTED } from "./P20-add-parts.jsx";
 
-/** "Try now" sends a product the outbox holds: off until its same-writes test and review have passed (Junid, 22:55). */
-export const TRY_NOW_TESTED = false;
+/** "Try now" sends a product the outbox holds: off until its same-writes test and review have passed (Junid, 22:55).
+ *  The package's one switch (P20-add-parts.jsx): on only in the made-up test database (window.__qa). */
+export const TRY_NOW_TESTED = WRITES_TESTED;
 const NOT_TESTED = "Not tested yet";
+
+/* ---- EXACT COPY of SaveIssuesList.jsx (REFRESH_MS, and the first lines of SaveIssuesList) ---- */
+const REFRESH_MS = 10 * 60 * 1000;
+export function useSaveIssues() {
+  const [issues, setIssues] = useState([]);
+  useEffect(() => {
+    let alive = true, call = null;
+    const load = async () => {
+      try {
+        if (!call) call = httpsCallable(functions, "productSaveIssues", { timeout: 20000 });
+        const res = await call({});
+        if (alive) setIssues(Array.isArray(res?.data?.issues) ? res.data.issues : []);
+      } catch { /* not deployed yet, no signal, no permission: show nothing, try again later */ }
+    };
+    load();
+    const t = setInterval(() => { if (typeof document === "undefined" || !document.hidden) load(); }, REFRESH_MS);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  return issues;
+}
+/* ---- end of the copy ---- */
+
+const hhmm = (ms) => { try { return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
+
+/** Saved products whose background steps are overdue: today's NEEDS A PERSON block. */
+export function SaveIssues() {
+  const issues = useSaveIssues();
+  if (!issues.length) return null;
+  return (
+    <Group header={`Needs a Person · ${issues.length}`}>
+      {issues.map((x) => (
+        <Row key={x.productId} data-save-issue={x.productId} title={<span className="nx-clip">{x.name}</span>}
+          sub={<>{x.sku ? `SKU ${x.sku} · ` : ""}saved {hhmm(x.savedAt)}<br /><span className="nx-yellow">Saved, but {issueText(x.missing)}.</span></>} />
+      ))}
+    </Group>
+  );
+}
 
 // The same callable the old list gives FindBox and UploadBox (SavingProductsList.jsx: boxApi). It is not exported there.
 const boxApi = { boxFind: async (data) => (await httpsCallable(functions, "boxFind", { timeout: 30_000 })(data)).data };
@@ -113,6 +158,7 @@ export function SavingScreen() {
           <div className="nx-group__h nx-t-fn" style={{ paddingInline: "calc(var(--m-side) + 16px)" }}>New Products</div>
           {drafts.map((d) => <SavingItem key={d.key} d={d} onFix={onFix} onReceived={onReceived} />)}
         </>}
+      {nav.tab === "products" && <SaveIssues />}
     </Page>
   );
 }
