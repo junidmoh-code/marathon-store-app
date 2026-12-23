@@ -7,7 +7,7 @@ const h = vi.hoisted(() => ({ shop: null, old: null, subs: new Set() }));
 vi.mock("../engine", async () => {
   const { useSyncExternalStore } = await import("react");
   const app = { access: { canOpen: () => false, cards: new Set() }, permRecord: {} };
-  return { useRoot: () => app, useHome: () => null, useShop: () => useSyncExternalStore((f) => { h.subs.add(f); return () => h.subs.delete(f); }, () => h.shop) };
+  return { useRoot: () => app, useHome: () => null, useShop: () => useSyncExternalStore((f) => { h.subs.add(f); return () => h.subs.delete(f); }, () => h.shop), shopNow: () => h.shop };
 });
 vi.mock("../nav", () => ({ useNav: () => ({ push() {}, pop() {} }), useScreen: () => ({ id: "1", active: true, canBack: true }) }));
 vi.mock("../kit", async (real) => ({ ...(await real()), Page: ({ children }) => <main>{children}</main> }));
@@ -42,6 +42,7 @@ describe.each([
     h.shop = S; draw(el()); expect(out().props.disabled).toBe(true); expect(text()).toContain(FIRST);
     act(() => out().props.onClick()); expect(h.old).not.toHaveBeenCalled();
   });
+  it("a cart that fills between drawing and tapping is not lost", () => { h.shop = { cart: [], submitting: false }; draw(el()); const b = out(); h.shop = { cart: [{}], submitting: false }; act(() => b.props.onClick()); expect(h.old).not.toHaveBeenCalled(); });
   it("follows the cart while it is open", () => {
     draw(el()); shop({ cart: [{}], submitting: false }); expect(out().props.disabled).toBe(true); act(() => out().props.onClick()); expect(h.old).not.toHaveBeenCalled();
     shop({ cart: [], submitting: false }); expect(out().props.disabled).toBeFalsy(); expect(text()).not.toContain(FIRST); act(() => out().props.onClick()); expect(h.old).toHaveBeenCalledTimes(1);
