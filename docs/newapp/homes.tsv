@@ -1,0 +1,554 @@
+id	package	area	screen	note
+A001	slice	components	cmp.lightbox	shared piece: photo viewer cover used by every photo tap
+A002	slice	components	cmp.productcell	shared piece: thumbnail with placeholder inside the product cell
+A003	slice	components	cmp.daysections	shared piece: day section headers, open state remembered
+A004	slice	shop	shop.checkout	suggestion list under the customer name field, incl. add new customer
+A005	P27-customers	you	you.customers	old shells replaced by one list with segments List, Insights, Broadcast
+A006	P27-customers	you	you.customers	old shells replaced by one list with segments List, Insights, Broadcast
+A007	P27-customers	you	you.customers	Insights segment
+A008	P27-customers	you	you.customers.detail	sheet large
+A009	P27-customers	you	you.customers	List segment
+A010	P27-customers	you	you.customers	Broadcast segment
+A011	slice	shell	shell.tabbar	old Home launcher is replaced by the tab bar and last place restore; no tile home
+A012	slice	shell	shell.tabbar	old Home launcher is replaced by the tab bar and last place restore; no tile home
+A013	slice	you	you.home	Sign Out row, last group
+A014	P22-photos	products	products.photos	review queue
+A015	P22-photos	products	products.photos	product picker as sheet large
+A016	P22-photos	components	cmp.lightbox	zoom in photo review
+A017	P22-photos	products	products.photos	regenerate options as sheet medium
+A018	P22-photos	products	products.settings.stylekit	Style Kit
+A019	P21-pricing	products	products.categories	Uncategorised segment
+A020	P21-pricing	products	products.categories	confirm as alert
+A021	P21-pricing	products	products.prices	Missing Prices
+A022	P21-pricing	products	products.price.edit	sheet medium, Save and Next
+A023	P21-pricing	components	cmp.lightbox	Expanded photo (price popup)
+A024	P21-pricing	products	products.pricing	preview sheet
+A025	P19-catalogue	products	products.names	AI Name Cleanup
+A026	P19-catalogue	components	cmp.sizepicker	shared piece: quantity grid variant of the size picker
+A027	P22-photos	products	products.photos	old AI Studio shell dissolved: review here, Style kit and Spend in products.settings, Names in products.names, Reorder in insights
+A028	P22-photos	products	products.settings.spend	Spend (AiSpendTab, external)
+A029	P26-insights	you	you.insights.report	Reorder report
+A030	P19-catalogue	products	products.list	old Admin shells replaced by products.home
+A031	P19-catalogue	products	products.list	old Admin shells replaced by products.home
+A032	P19-catalogue	products	products.list	filter menu on the product list; Brand Check also at products.concrete, Pricing at products.pricing, Specials at products.specials
+A033	P19-catalogue	products	products.list	the product list
+A034	P19-catalogue	products	products.list	row variant used in products.home
+A035	P20-add	products	products.add	cover flow
+A036	P20-add	products	products.distribute	cover, ends in barcode print sheet
+A037	P19-catalogue	products	products.detail	Product detail - desktop (left rail + sections)
+A038	P19-catalogue	products	products.detail	Product detail - mobile
+A039	P19-catalogue	products	products.detail	a grouped section of the detail screen
+A040	P19-catalogue	products	products.detail	a grouped section of the detail screen
+A041	P19-catalogue	products	products.detail	a grouped section of the detail screen
+A042	P19-catalogue	products	products.detail	a grouped section of the detail screen
+A043	P20-add	products	products.distribute	opened from products.detail
+A044	slice	shop	shop.size	clothing variant: one stepper per size
+A045	P01-shop	shop	retired	the shop stock panel is switched off; nobody can reach it today (see P01)
+A046	P01-shop	shop	retired	refill tracking; nobody can reach it today (see P01)
+A047	P01-shop	shop	retired	refill tracking; nobody can reach it today (see P01)
+A048	slice	shop	shop.browse	tablet and desktop split view of the same screen
+A049	slice	shop	shop.browse	becomes the Photos layout chosen in shop.settings
+A050	slice	shop	shop.checkout	right order pane on tablet
+A051	P01-shop	shop	retired	refill mode; nobody can reach it today (see P01)
+A052	slice	shop	shop.size	Desktop quick view - order flow (sneaker/clothing)
+A053	P01-shop	shop	retired	refill mode; nobody can reach it today (see P01)
+A054	slice	shop	shop.checkout	Desktop confirm order (checkout)
+A055	slice	shop	shop.shopswitch	alert
+A056	slice	shop	shop.browse	empty state: no shop assigned
+A057	slice	shop	shop.browse	Assistant phone view - Sneakers / Clothing photo grid
+A058	P01-shop	shop	retired	refill mode; nobody can reach it today (see P01)
+A059	slice	shop	shop.size	Phone size bottom sheet
+A060	slice	shop	shop.checkout	Phone checkout sheet
+A061	slice	shop	shop.browse	toast "Order placed"
+A062	slice	shop	shop.browse	toast "Cart cleared, shop changed"
+A063	slice	shop	shop.shopswitch	alert
+A064	slice	shop	shop.shopswitch	alert
+A065	slice	shop	shop.size	display partner prompt is a switch row and follow-up alert in the size sheet
+A066	P01-shop	shop	shop.label	Tongue label finder (AssistantLabelFinder, external)
+A067	slice	shop	shop.browse	cart bar
+A068	slice	shop	shop.browse	replaced by tap on active tab or status bar to scroll to top; no floating button
+A069	slice	shell	shell.banners	Bluetooth handoff status
+A070	slice	orders	orders.home	Hubs group is the hub picker
+A071	slice	orders	orders.hub	old Warehouse shells replaced by the hub list
+A072	slice	orders	orders.hub	old Warehouse shells replaced by the hub list
+A073	slice	orders	orders.queue	toast after Sent, with slip or transfer print state
+A074	slice	orders	orders.hub	Layby row shows a red exceptions badge; banner state inside orders.layby
+A075	P04-hublists	orders	retired	always empty in today's app (see P04)
+A076	slice	orders	orders.queue	Order Queue
+A077	slice	orders	orders.oos	action sheet: Out of stock or Send display pair
+A078	slice	orders	orders.queue	layby pull is a row variant in the queue
+A079	P05-layby	orders	orders.pulls	Marathon (Hub3PullTab, external)
+A080	P05-layby	orders	orders.concrete	Concrete (PineDesignerTab, external)
+A081	P05-layby	orders	orders.layby	Layby (LaybyTab, external)
+A082	P04-hublists	orders	orders.display	Display Refills
+A083	P04-hublists	orders	orders.displaysize	sheet medium
+A084	P04-hublists	orders	orders.refills	Open segment
+A085	P04-hublists	orders	orders.refills.detail	CR fulfil card (expand)
+A086	P04-hublists	orders	orders.refills	History segment
+A087	P04-hublists	components	cmp.badge	shared piece: size status chips
+A088	P06-track	orders	orders.track	Track Order desktop (order rail + detail)
+A089	P06-track	orders	orders.track	Track Order mobile (lookup form)
+A090	P06-track	orders	orders.track	result state and same-number picker
+A091	P06-track	orders	orders.track	result state and same-number picker
+A092	slice	shell	shell.tv	stays as it is
+A093	slice	shell	shell.tv	stays as it is
+A094	slice	shell	shell.tv	stays as it is
+A095	P07-restock	stock	stock.restock	Completed filter in the nav menu
+A096	P07-restock	stock	stock.restock.sold	Clothing Sold view
+A097	P07-restock	stock	stock.restock.sold	Clothing sold scope list
+A098	P07-restock	stock	stock.restock.sold	Clothing sold card
+A099	P07-restock	stock	stock.restock.sold	inline transfer becomes sheet medium
+A100	P07-restock	stock	stock.restock.sold	toast with Undo
+A101	P07-restock	stock	stock.restock	old Source shells replaced
+A102	P07-restock	stock	stock.restock	old Source shells replaced
+A103	P07-restock	stock	stock.restock	Hub refill queue (sneakers/clothing line)
+A104	P10-moves	stock	stock.shelfchecks	strip becomes a row with count at the top of stock.restock
+A105	P07-restock	stock	stock.restock.history	Refill history
+A106	P06-track	orders	orders.returns	Returns desktop
+A107	P06-track	orders	orders.returns	Returns mobile
+A108	P06-track	orders	orders.returns	Return card list
+A109	P06-track	orders	orders.returns	failure rows pinned on top plus alert
+A110	P26-insights	you	you.insights.report	shared chart and stat pieces of the report template
+A111	P26-insights	you	you.insights	period menu in the nav bar
+A112	P26-insights	you	you.insights.report	one report in the list
+A113	P26-insights	you	you.insights.report	one report in the list
+A114	P26-insights	you	you.insights.report	one report in the list
+A115	P26-insights	you	you.insights.report	one report in the list
+A116	P26-insights	you	you.insights.report	one report in the list
+A117	P26-insights	you	you.insights.report	one report in the list
+A118	P26-insights	you	you.insights.report	one report in the list
+A119	P26-insights	you	you.insights.report	one report in the list
+A120	P26-insights	you	you.insights.report	one report in the list
+A121	P26-insights	you	you.insights.report	one report in the list
+A122	P26-insights	you	you.insights	old shells replaced by a list of reports
+A123	P26-insights	you	you.insights	old shells replaced by a list of reports
+A124	P26-insights	you	you.insights.audit	Order Audit
+A125	slice	shell	shell.privacy	also linked from you.about
+A126	slice	shell	shell.banners	system banner slot
+A127	slice	shell	shell.banners	system banner slot
+A128	slice	shell	shell.banners	system banner slot
+A129	slice	shell	shell.banners	system banner slot
+A130	P27-customers	you	you.broadcast	Group Broadcast screen
+A131	P27-customers	you	you.broadcast	Group row / media thumbnail / history row / error block
+A132	P27-customers	you	you.broadcast	confirm alert and sent state
+A133	slice	shell	shell.root	App root (privacy path / AuthGate / TV shells)
+A134	slice	shell	shell.tv	stays as it is
+A135	slice	shell	shell.tv	stays as it is
+A136	slice	shell	shell.tv	stays as it is
+A137	slice	shell	shell.banners	Global banners mounted by AppInner
+A138	slice	shell	shell.signin	admin sign in variant
+A139	slice	shell	shell.tabbar	Home route replaced by tabs and last place restore
+A140	P25-team	you	you.devices	#admin/devices
+A141	P22-photos	products	products.concrete	#concrete-products
+A142	P24-blackfriday	products	products.bf.candidates	#bf-candidates
+A143	P22-photos	products	products.photos.replace	#photo-replacement
+A144	P01-shop	shop	shop.retag	#bf-sale-list/{store}
+A145	P22-photos	products	products.settings.styles	#house-styles
+A146	P24-blackfriday	products	products.bf	#black-friday
+A147	P22-photos	products	products.arrivals	#new-arrivals
+A148	P30-network	orders	orders.online	#admin/online-orders
+A149	P30-network	you	you.network	#admin/network
+A150	P30-network	you	you.shipping	#admin/shipping
+A151	P30-network	you	you.mirror	#admin/mirror
+A152	P29-cards	you	you.cost	#admin/cost
+A153	P25-team	you	you.alerts	#admin/notifications
+A154	P25-team	you	you.team	#admin/users
+A155	slice	shell	shell.root	route guard, not a screen: the router keeps the same permission checks and decides which tabs and rows are drawn
+A156	slice	shell	shell.root	route guard, not a screen: the router keeps the same permission checks and decides which tabs and rows are drawn
+A157	slice	shell	shell.root	route guard, not a screen: the router keeps the same permission checks and decides which tabs and rows are drawn
+A158	slice	shell	shell.root	route guard, not a screen: the router keeps the same permission checks and decides which tabs and rows are drawn
+A159	slice	shell	shell.root	route guard, not a screen: the router keeps the same permission checks and decides which tabs and rows are drawn
+A160	slice	shell	shell.root	route guard, not a screen: the router keeps the same permission checks and decides which tabs and rows are drawn
+A161	slice	shell	shell.root	route guard, not a screen: the router keeps the same permission checks and decides which tabs and rows are drawn
+A162	slice	shell	shell.root	route guard, not a screen: the router keeps the same permission checks and decides which tabs and rows are drawn
+C001	P08-transfer	stock	stock.setqty	Adjust section
+C002	slice	shop	shop.size	shared piece: alternatives strip under the size picker; also on stock.locator.product (unsure which callers use it today)
+C003	P17-policy	stock	stock.settings.seating	Arming segment
+C004	P17-policy	stock	stock.settings.seating	Arming segment
+C005	P17-policy	stock	stock.settings.seating	Arming segment
+C006	P15-health	stock	stock.attention	Attention grid (low/over/dead)
+C007	P15-health	stock	stock.attention	Attention filter picker
+C008	P15-health	stock	stock.attention	Attention KPI and empty
+C009	P15-health	stock	stock.attention	Attention product card
+C010	P15-health	stock	stock.attention	pull-down menu on the row
+C011	P15-health	stock	stock.attention	size popover becomes sheet medium
+C012	P16-missing	stock	stock.missing	History segment
+C013	P18-labels	stock	stock.barcodes	Barcode Studio (>=1024px)
+C014	P18-labels	stock	stock.barcodes	Barcode catalogue (narrow)
+C015	P18-labels	components	cmp.lightbox	Photo lightbox (barcode catalogue)
+C016	P18-labels	stock	stock.barcodes.print	sheet
+C017	P18-labels	stock	stock.barcodes	shared piece: barcode drawing
+C018	P13-cleanup	stock	stock.scan	cover
+C019	P12-count	stock	stock.count	a switch on the count screen, shown to those who may adjust
+C020	P12-count	stock	stock.count.session	cover
+C021	P12-count	stock	stock.count.review	edit inline, move as sheet, clear as destructive alert
+C022	P12-count	stock	stock.count.review	edit inline, move as sheet, clear as destructive alert
+C023	P12-count	stock	stock.count.review	edit inline, move as sheet, clear as destructive alert
+C024	P12-count	stock	stock.count.review	edit inline, move as sheet, clear as destructive alert
+C025	P12-count	components	cmp.lightbox	Photo lightbox (counted)
+C026	P14-displays	stock	stock.displays.records	Displays with no record
+C027	P14-displays	stock	stock.displays.records	Display records review by hub
+C028	slice	stock	stock.home	row in Displays group
+C029	P14-displays	stock	stock.displays	Display Registration wall
+C030	P14-displays	stock	stock.displays.labels	Labels printing sub-page
+C031	P14-displays	stock	stock.displays	size picker sheet
+C032	P14-displays	stock	stock.displays	toast
+C033	P13-cleanup	stock	stock.duplicates	Duplicates home
+C034	P13-cleanup	stock	stock.duplicates	Possible duplicates review
+C035	P13-cleanup	stock	stock.duplicates	Duplicate record groups
+C036	P12-count	stock	stock.count	a switch on the count screen, shown to those who may adjust
+C037	P17-policy	stock	stock.settings.engine	refused is the no-access state; Seating and Arming are segments
+C038	P17-policy	stock	stock.settings.engine	refused is the no-access state; Seating and Arming are segments
+C039	P17-policy	stock	stock.settings.engine	refused is the no-access state; Seating and Arming are segments
+C040	P17-policy	stock	stock.settings.engine	refused is the no-access state; Seating and Arming are segments
+C041	P17-policy	stock	stock.settings.engine.category	section of the category detail
+C042	P17-policy	stock	stock.settings.engine.category	section of the category detail
+C043	P17-policy	stock	stock.settings.engine.category	section of the category detail
+C044	P17-policy	stock	stock.settings.engine.category	section of the category detail
+C045	P17-policy	stock	stock.settings.engine.category	section of the category detail
+C046	P17-policy	stock	stock.settings.engine.category	section of the category detail
+C047	P17-policy	stock	stock.settings.engine.category	section of the category detail
+C048	P17-policy	stock	stock.settings.engine.category	section of the category detail
+C049	P17-policy	stock	stock.settings.engine.category	section of the category detail
+C050	P17-policy	stock	stock.settings.engine.category	section of the category detail
+C051	P17-policy	stock	stock.settings.engine.category	section of the category detail
+C052	P10-moves	stock	stock.excess	Excess to Central
+C053	P10-moves	stock	stock.excess	Excess card
+C054	P18-labels	stock	stock.barcodes	filter picker of the barcode list; Transfer (P08) uses it too
+C055	P15-health	stock	stock.health	Inventory Health dashboard
+C056	P15-health	stock	stock.health.detail	one check, list template
+C057	P15-health	stock	stock.health.detail	one check, list template
+C058	P15-health	stock	stock.health.detail	one check, list template
+C059	P15-health	stock	stock.health.detail	one check, list template
+C060	P15-health	stock	stock.health.detail	one check, list template
+C061	P15-health	stock	stock.health.detail	one check, list template
+C062	P15-health	stock	stock.health.detail	one check, list template
+C063	P15-health	stock	stock.health.detail	one check, list template
+C064	P09-intake	stock	stock.introduce	Health > Introduce Existing
+C065	P15-health	stock	stock.health.detail	Health > Awaiting Previous Transfer
+C066	P15-health	stock	stock.health.detail	Health > Waiting for Supplier
+C067	P15-health	stock	stock.health.detail	Health > Recount Needed
+C068	P15-health	stock	stock.decisions	Health > Decision Queue
+C069	P15-health	stock	stock.health.detail	Health > Written off after refusal
+C070	P15-health	stock	stock.health.detail	Health > Short but not requested
+C071	P15-health	stock	stock.health.detail	Health > Unarmed Footwear
+C072	P15-health	stock	stock.health.detail	Health > Footwear Policy Drift
+C073	P15-health	stock	stock.health.detail	Health > Concrete Division Policy
+C074	P15-health	stock	stock.health.detail	Health > Unorderable Footwear
+C075	P15-health	stock	stock.health.detail	Health > Sale Shortfalls
+C076	P15-health	stock	stock.health.detail	Health > Stranded In Transit
+C077	P15-health	stock	stock.health.detail	Health > Negative Inventory
+C078	P15-health	stock	stock.health.detail	Health > Engine Activity
+C079	P16-missing	stock	stock.missing	Hidden segment
+C080	P16-missing	components	cmp.contextmenu	shared piece: long press
+C081	P05-layby	orders	orders.pulls	Hub pull requests (Hub 3 send)
+C082	P05-layby	orders	orders.pulls	Send-to-hub sheet
+C083	P13-cleanup	stock	stock.cleanup	Hub Stock Cleanup: choose hub
+C084	P13-cleanup	stock	stock.cleanup	Cleanup: Register tab
+C085	P13-cleanup	stock	stock.cleanup	Cleanup: Count tab
+C086	P13-cleanup	stock	stock.cleanup	Cleanup: Leftovers tab
+C087	P13-cleanup	stock	stock.cleanup	Cleanup photo, size grid, big button, leftover exits
+C088	P13-cleanup	stock	stock.cleanup	cover panel
+C089	P13-cleanup	stock	stock.cleanup	cover panel
+C090	P13-cleanup	stock	stock.scan	Camera scan from cleanup
+C091	P13-cleanup	stock	stock.cleanup	cover panel
+C092	P13-cleanup	stock	stock.cleanup	cover panel
+C093	P13-cleanup	stock	stock.cleanup	cover panel
+C094	P13-cleanup	stock	stock.cleanup	cover panel
+C095	slice	stock	stock.home	rows in Count and Health groups
+C096	P12-count	stock	stock.count	Hub count (full list)
+C097	P12-count	stock	stock.count	Hub count list
+C098	P12-count	stock	stock.count	Hub count size row
+C099	P12-count	stock	stock.count	Hub count history
+C100	P12-count	components	cmp.lightbox	Hub count photo lightbox
+C101	P10-moves	stock	stock.transit	In transit transfers
+C102	P20-add	products	products.distribute	step of the cover
+C103	P20-add	products	products.distribute	step of the cover
+C104	P20-add	products	products.distribute	step of the cover
+C105	P20-add	products	products.distribute	step of the cover
+C106	P09-intake	stock	stock.intake	banner in the system banner slot
+C107	P09-intake	stock	stock.intake	step of the cover; cancel as alert
+C108	P09-intake	stock	stock.intake	step of the cover; cancel as alert
+C109	P09-intake	stock	stock.intake	step of the cover; cancel as alert
+C110	P09-intake	stock	stock.intake	step of the cover; cancel as alert
+C111	P09-intake	stock	stock.intake	step of the cover; cancel as alert
+C112	P09-intake	stock	stock.introduce	Introduce existing products
+C113	P21-pricing	products	products.marketing	Marketing (specials and repricing from lists)
+C114	P21-pricing	products	products.pricing	preview sheet
+C115	P21-pricing	products	products.price.edit	Edit price dialog
+C116	P13-cleanup	stock	stock.duplicates.merge	Merge products: pick the real product
+C117	P13-cleanup	stock	stock.duplicates.merge	Merge products: confirm outcome
+C118	P13-cleanup	stock	stock.duplicates.merge	Merge done
+C119	P13-cleanup	stock	stock.scan	Camera scan inside merge
+C120	P16-missing	stock	stock.missing	row
+C121	P16-missing	stock	stock.missing.solve	Stranded segment with request sheet
+C122	P16-missing	stock	stock.missing	Missing Products
+C123	P16-missing	stock	stock.missing	Missing Products > Hidden
+C124	P16-missing	stock	stock.missing	Missing Products > History
+C125	P16-missing	stock	stock.missing	Missing Products > Not listed
+C126	P16-missing	stock	stock.missing	toast with Undo
+C127	P16-missing	components	cmp.lightbox	Photo lightbox (missing products)
+C128	P16-missing	stock	stock.missing	row and loading skeleton
+C129	P10-moves	stock	stock.excess	Move excess segment
+C130	P10-moves	stock	stock.movements	Movement history
+C131	P11-locator	stock	stock.totals	Total Stock
+C132	P16-missing	stock	stock.missing.solve	Missing product solve (network transfer list)
+C133	P16-missing	stock	stock.missing.solve	Undo strip and solved rows
+C134	P16-missing	stock	stock.missing	History segment
+C135	P16-missing	stock	stock.missing	edit mode toolbar
+C136	P16-missing	stock	stock.missing	row menu items
+C137	P16-missing	stock	stock.missing	row menu items
+C138	P16-missing	stock	stock.missing	row menu items
+C139	P16-missing	stock	stock.missing.solve	empty state
+C140	P15-health	stock	stock.decisions	Decision queue
+C141	P15-health	stock	stock.decisions	Decision card expanded actions
+C142	P16-missing	stock	stock.missing	Not listed segment
+C143	P05-layby	orders	orders.concrete	Pine designer requests
+C144	P18-labels	stock	stock.labels	Price segment
+C145	P18-labels	stock	stock.settings.printers	shared piece: printer status row, also shown on label screens
+C146	P17-policy	stock	stock.product	Product ⋯ actions button and DEACTIVATED chip
+C147	P17-policy	stock	stock.product	Product action sheet
+C148	P17-policy	stock	retired	no file imports it today, so nobody can reach it: nothing to build
+C149	P17-policy	stock	stock.product	Targets editor (per size keep)
+C150	P07-restock	stock	stock.restock.history	Refill history
+C151	P17-policy	stock	stock.settings.seating	Seating segment
+C152	P17-policy	stock	stock.settings.seating	Seating segment
+C153	P17-policy	stock	stock.settings.seating	Seating segment
+C154	P08-transfer	stock	stock.setqty	Set quantity
+C155	P08-transfer	stock	stock.setqty	Set quantity follow-ups
+C156	P11-locator	stock	stock.audit	Stock Audit (Out of Stock / Audit)
+C157	slice	shell	shell.error	Stock tool error
+C158	slice	stock	stock.home	row in Move group
+C159	P10-moves	stock	stock.shipment	Shipment Release
+C160	slice	stock	stock.home	old Stock shells replaced by the grouped root list
+C161	slice	stock	stock.home	old Stock shells replaced by the grouped root list
+C162	P13-cleanup	stock	stock.scan	label camera and tongue label reader, also used by shop.label
+C163	P13-cleanup	stock	stock.scan	label camera and tongue label reader, also used by shop.label
+C164	P08-transfer	stock	stock.transfer	Transfer (scan and cart)
+C165	P08-transfer	stock	stock.transfer	Unsent transfer draft
+C166	P08-transfer	stock	stock.transfer	Failed lines panel
+C167	P08-transfer	stock	stock.transfer	Which size? prompt
+C168	P08-transfer	stock	stock.transfer	Destination confirm
+C169	slice	orders	orders.hub	old tab row replaced by the hub list rows
+C170	P14-displays	stock	stock.displays	shared row pieces
+C171	slice	components	cmp.widgets	shared pieces mapped to list rows, badges, product cell, lightbox
+C172	slice	components	cmp.widgets	shared form pieces mapped to grouped list rows, text field, stepper, toast, empty state
+C173	slice	shop	shop.browse	empty and loading state
+C174	P01-shop	shop	shop.label	Find by the tongue label
+C175	slice	shop	shop.size	display partner prompt
+C176	slice	shop	shop.browse	caption line under the segmented control
+C177	slice	components	cmp.productcell	Hi-res tile photo with fallback
+C178	slice	shop	shop.checkout	order lines
+C179	slice	shop	shop.browse	Photos layout
+C180	slice	shop	shop.checkout	Order drawer (wall)
+C181	slice	components	cmp.productcell	Photos layout cell
+C182	slice	shop	shop.browse	search bar with size and price filter button
+C183	slice	components	cmp.productcell	Studio thumbnail photo
+C184	slice	shop	shop.size	alternatives strip
+C185	slice	components	cmp.lightbox	studio and original photo pair, swipe
+C186	P21-pricing	products	products.categories	Assign Categories
+C187	P21-pricing	products	products.categories	Assign category chooser
+C188	P21-pricing	products	products.categories	Product photo and pick category
+C189	P21-pricing	products	products.categories	Assign confirm
+C190	P21-pricing	products	products.pricing	Bulk price change preview
+C191	P21-pricing	products	products.pricing	Bulk Pricing
+C192	P21-pricing	products	products.pricing	Price change history
+C193	P21-pricing	products	products.pricing	Restore batch confirm
+C194	P20-add	products	products.add	Add Product step 1: category
+C195	P20-add	products	products.add	Category select (native)
+C196	P29-cards	you	you.cost	Cost Watch
+C197	P29-cards	you	you.cost	Cost ranking and suggestion
+C198	P20-add	products	products.add	Duplicate suggestions while typing new product
+C199	P20-add	products	products.add	Guided product photo camera
+C200	P20-add	products	products.add	Guided photo step tile
+C201	P30-network	you	you.mirror	Mirror Fleet
+C202	P30-network	you	you.network	Network settings
+C203	P20-add	products	products.add	New Product form
+C204	P30-network	orders	orders.online	Online orders settings
+C205	P21-pricing	products	products.price.edit	inline warning row
+C206	P20-add	products	products.add	Printed barcode capture
+C207	P19-catalogue	products	products.detail	Product name inline editor
+C208	P30-network	you	you.shipping	Shipping settings
+C209	P30-network	you	you.shipping	Shipping: Test an order
+C210	P20-add	components	cmp.sizepicker	quantity variant
+C211	P21-pricing	products	products.specials	Specials
+C212	P21-pricing	products	products.specials	Specials start/end preview
+C213	P20-add	products	products.add	style code gate state
+C214	P20-add	products	products.add	style code gate state
+C215	P20-add	products	products.add	style code gate state
+C216	P20-add	products	products.add	style code gate state
+C217	P20-add	products	products.add	style code gate state
+C218	P20-add	products	products.add	style code gate state
+C219	P20-add	products	products.add	style code gate state
+C220	P21-pricing	products	products.settings.taxonomy	Taxonomy > Categories: create
+C221	P21-pricing	products	products.settings.taxonomy	Taxonomy category rows
+C222	P21-pricing	products	products.settings.taxonomy	Taxonomy shell and Sizes panel
+C223	P29-cards	you	you.cards	Card machines capture
+C224	P29-cards	you	you.cards	Capture chooser
+C225	P29-cards	you	you.cards	Typed-only total
+C226	P29-cards	you	you.cards	Typed total with photo
+C227	P03-cardslip	shop	shop.cardslip	Card slip (till staff)
+C228	P03-cardslip	shop	shop.cardslip	Till slip card: form / sent / portal
+C229	P29-cards	you	you.cards.terminals	Terminals settings list
+C230	P29-cards	you	you.cards.terminals	Add/edit/replace terminal form
+C231	P29-cards	you	you.cards.terminals	Move terminal form
+C232	P05-layby	orders	orders.layby	Layby item photos
+C233	slice	orders	orders.hub	badge on the Layby row
+C234	P05-layby	orders	orders.layby	segment
+C235	P05-layby	orders	orders.layby	segment
+C236	slice	orders	orders.queue	layby row variant
+C237	P05-layby	orders	orders.layby.scan	Layby QR scanner
+C238	P10-moves	stock	stock.shelfchecks	Shelf checks panel
+C239	P10-moves	stock	stock.shelfchecks	Shelf check row
+C240	P30-network	orders	orders.online	Shelf checks progress table
+C241	slice	orders	orders.queue	row accessories for website orders
+C242	P02-displaychecks	shop	shop.checks	segment
+C243	P02-displaychecks	shop	shop.checks	segment
+C244	P02-displaychecks	shop	shop.checks.scan	Availability barcode camera
+C245	P02-displaychecks	shop	shop.checks	Availability result card and size table
+C246	P02-displaychecks	shop	shop.checks	Display check card
+C247	P02-displaychecks	shop	shop.checks.sheet	Check sheet: display
+C248	P02-displaychecks	shop	shop.checks.sheet	Check sheet: website order
+C249	P02-displaychecks	shop	shop.checks.sheet	Check sheet: stock override
+C250	P02-displaychecks	shop	shop.checks.settings	Display checks group
+C251	P02-displaychecks	shop	shop.checks.sheet	Capture style code in check sheet
+C252	P02-displaychecks	shop	shop.checks	Display Checks: Today
+C253	P02-displaychecks	shop	shop.checks	Website orders strip
+C254	P02-displaychecks	shop	shop.checks	Display Checks shell
+C255	slice	shell	shell.error	Screen error fallback
+C256	slice	shell	shell.banners	Bluetooth handoff status
+C257	slice	shop	shop.shopswitch	Switching store confirm
+C258	slice	shell	shell.banners	Away-from-home store banner
+C259	P22-photos	products	products.settings.spend	AI spend log
+C260	slice	shell	shell.loading	Auth loading screen
+C261	slice	orders	orders.online	Website orders POS redirect
+C262	slice	shell	shell.banners	Device clock wrong
+C263	P14-displays	stock	stock.displays.labels	Product segment
+C264	slice	shell	shell.signin	Staff sign-in (username + PIN)
+C265	slice	components	cmp.keyboard	On-screen keyboard
+C266	slice	components	cmp.badge	size label tag
+C267	slice	shell	shell.tv	stays as it is
+C268	P30-network	you	you.screens	TV Ad settings
+C269	P30-network	you	you.screens	TV backgrounds per division
+C270	P30-network	you	you.screens	TV promo banner settings
+C271	slice	shell	shell.tv	stays as it is
+C272	slice	shell	shell.tv	stays as it is
+C273	slice	shell	shell.tv	stays as it is
+C274	P25-team	you	you.team	Staff list
+C275	P25-team	you	you.team	Staff: not authorized / user not found
+C276	P25-team	you	you.team.person	Staff detail
+C277	P25-team	components	cmp.list	shared piece: switch row, pick list, inline field row
+C278	P25-team	you	you.team.person	alert
+C279	P25-team	you	you.team.person	alert
+C280	P25-team	you	you.team	add staff sheet
+C281	P25-team	you	you.team	Staff error banner
+C282	P24-blackfriday	products	products.bf.candidates	BF Candidates
+C283	P24-blackfriday	products	products.bf.candidates	BF candidate row
+C284	P24-blackfriday	products	products.bf.candidates	BF candidates sheets (Extend / Removed)
+C285	P01-shop	shop	shop.retag	BF sale re-tag list
+C286	P24-blackfriday	products	products.bf	Black Friday card
+C287	P24-blackfriday	products	products.bf	BF product row
+C288	P24-blackfriday	products	products.bf	BF float stack
+C289	P24-blackfriday	products	products.bf	BF selection bar
+C290	P24-blackfriday	products	products.bf	BF quick actions
+C291	P24-blackfriday	products	products.bf	BF photo viewer
+C292	P24-blackfriday	products	products.bf	BF zoom viewer
+C293	P24-blackfriday	products	products.bf	BF find online results
+C294	P24-blackfriday	products	products.bf	BF scheduling panel
+C295	P24-blackfriday	products	products.bf	BF Done approving button
+C296	P22-photos	products	products.concrete	Concrete all products list
+C297	P22-photos	products	products.concrete	Concrete add/remove confirm
+C298	P22-photos	products	retired	the Brand Check tab is switched off (src/config/temporaryCards.js BRAND_CHECK_TAB): build nothing
+C299	P22-photos	products	products.concrete	Concrete plates
+C300	P22-photos	products	products.concrete	Remake plate confirm
+C301	P22-photos	products	products.concrete	Concrete Products (temporary)
+C302	P22-photos	products	products.settings.styles	House Style panel
+C303	P22-photos	products	products.settings.styles	Generate image spend confirm
+C304	P22-photos	products	products.settings.styles	House style awaiting approval list
+C305	P22-photos	products	products.settings.styles	House Styles
+C306	P22-photos	products	products.settings.styles	House style reference viewer and plate confirm
+C307	P22-photos	products	products.arrivals	New Arrivals
+C308	P22-photos	products	products.arrivals	New Arrivals item card
+C309	P22-photos	products	products.arrivals	New Arrivals live generation tile
+C310	P22-photos	products	products.arrivals	New Arrivals photo viewer
+C311	P22-photos	products	products.photos.replace	Photo Replacement queue
+C312	P20-add	components	cmp.productcell	candidate row variant
+C313	P19-catalogue	products	products.detail	box photo tools
+C314	P19-catalogue	products	products.detail	box photo tools
+C315	P19-catalogue	components	cmp.badge	Style code / label alias chips
+C316	slice	shell	shell.root	each tab stack stays mounted
+C317	P22-photos	products	retired	no file imports it today, so nobody can reach it: nothing to build
+C318	slice	components	cmp.productcell	Primary product photo
+C319	slice	components	cmp.list	new rows bar and settled rows
+C320	P22-photos	products	products.photos	sheet
+C321	P22-photos	products	products.photos	opened from products.detail
+C322	P22-photos	products	products.photos	opened from products.detail
+C323	P23-publish	products	products.publish.detail	Product media strip
+C324	P23-publish	products	products.publish.detail	Shopify product page
+C325	P23-publish	products	products.publish.detail	Name suggested from photo
+C326	P23-publish	products	products.publish.detail	Put on the storefront confirm
+C327	P23-publish	products	products.publish	Publishing Marathon/Concrete tabs
+C328	P23-publish	products	products.publish	Publishing list
+C329	P23-publish	products	products.publish	Publishing row
+C330	P23-publish	products	products.publish	Batch publish confirm
+C331	P23-publish	products	products.publish.detail	loading state
+C332	P28-social	you	you.social	segment
+C333	P28-social	you	you.social	segment
+C334	P28-social	you	you.social.settings	Social: Policy/schedule
+C335	P28-social	you	you.social	Broken row fallback
+C336	P28-social	you	you.social	Social shell
+C337	P28-social	you	you.social	Publisher strip
+C338	P28-social	you	you.social	Social: Queue
+C339	P28-social	you	you.social	Social post row
+C340	P28-social	you	you.social	Social: Style library
+C341	P11-locator	stock	stock.locator	the Stock tab search bar
+C342	P11-locator	stock	stock.locator.product	Stock Locator product result
+C343	P11-locator	components	cmp.icons	Locator icons
+C344	slice	shell	shell.tv	stays as it is
+C345	slice	shell	shell.tv	stays as it is
+C346	P20-add	products	products.add.saving	pill in the system banner slot, opens the list
+C347	P20-add	products	products.add.saving	Saves needing a person
+C348	P20-add	products	products.add.saving	New products saving list
+C349	P25-team	you	you.devices	Device codes
+C350	slice	shell	shell.device	Device paused (quarantine)
+C351	slice	shell	shell.device	Enter device code
+C352	slice	shell	shell.banners	Printer pairing alert / DOM overlay
+C353	slice	components	cmp.states	Empty list text while mirror loads
+C354	slice	you	you.device	status row; a small dot on the nav avatar
+C355	slice	you	you.device.offline	sheet
+C356	slice	shell	shell.root	Mirror gate (wrapper, hosts download gate)
+C357	slice	components	cmp.productcell	Mirrored image
+C358	slice	you	you.device	switch row, mirrored in shop.settings and orders.settings
+C359	P25-team	you	you.alerts	Order alerts assignments
+C360	slice	shell	shell.banners	In-app push banner
+C361	slice	shell	shell.banners	Update ready banner
+C362	slice	shell	shell.loading	Lazy screen loading / failed
+C363	P07-restock	stock	stock.restock	Refill queue (per destination hub/shop)
+C364	P07-restock	stock	stock.restock	Refill size line
+C365	P07-restock	stock	stock.restock.supply	Refill supply panel (transfer and fulfil)
+C366	P07-restock	stock	stock.restock	Refill engine status / waiting / covered detail
+C367	P07-restock	stock	stock.restock	Refill completed today block and shadow preview
+C368	slice	components	cmp.tokens	styling replaced by the new tokens, not a capability
+C369	slice	components	cmp.tokens	styling replaced by the new tokens, not a capability
+C370	slice	components	cmp.tokens	styling replaced by the new tokens, not a capability
+C371	slice	components	cmp.tokens	styling replaced by the new tokens, not a capability
+C372	slice	components	cmp.tokens	styling replaced by the new tokens, not a capability
+C373	slice	components	cmp.tokens	styling replaced by the new tokens, not a capability
+C374	slice	components	cmp.tokens	styling replaced by the new tokens, not a capability
+C375	slice	components	cmp.tokens	styling replaced by the new tokens, not a capability
+C376	slice	components	cmp.tokens	styling replaced by the new tokens, not a capability
+C377	slice	components	cmp.print	engine piece kept as is, called by orders.queue Sent and pick list
+C378	slice	components	cmp.print	engine piece kept as is, called by orders.queue Sent and pick list
+C379	slice	components	cmp.print	engine piece kept as is, called by orders.queue Sent and pick list
+C380	slice	components	cmp.print	engine piece kept as is, called by label and barcode screens
+C381	slice	components	cmp.print	engine piece kept as is, called by label and barcode screens
+C382	slice	components	cmp.print	engine piece kept as is, called by label and barcode screens
+C383	slice	components	cmp.print	engine piece kept as is, called by label and barcode screens
+C384	slice	components	cmp.print	engine piece kept as is, called by label and barcode screens
+C385	slice	components	cmp.print	engine piece kept as is, called by label and barcode screens
+C386	slice	components	cmp.print	engine piece kept as is, called by label and barcode screens
+C387	slice	components	cmp.print	engine piece kept as is, called by label and barcode screens
+C388	slice	you	you.about	dev only row
+C389	P20-add	products	products.add	guided photo camera
+C390	slice	shell	shell.tv	stays as it is
+C391	slice	shell	shell.tv	stays as it is
