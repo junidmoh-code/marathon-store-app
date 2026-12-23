@@ -29,7 +29,7 @@ vi.mock("./shared", () => ({ ProductPic: () => null }));
 // The host runs inside the screen here: the same hook, given today's products.
 vi.mock("../engine", () => ({ createHost: (f) => ({ Host: () => null, use: () => f({ app: { products: D.products }, onHeld: () => {} }) }) }));
 
-vi.mock("./P09-intake-tested", () => ({ TESTED: { introduce: true }, writesOn: () => true }));   // the switch is on here; its off state has its own test below
+vi.mock("../writes", () => ({ MADE_UP: true, writeSwitch: () => () => true }));   // the switch is on here; its off state: P09-intake-off.test.jsx
 
 fakePage();
 const { default: IntroduceExisting } = await import("../../components/stock/IntroduceExisting.jsx");

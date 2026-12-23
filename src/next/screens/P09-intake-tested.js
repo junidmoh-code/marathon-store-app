@@ -1,13 +1,14 @@
-// P09-intake: which buttons that write are switched on (Junid, 23 Dec 22:55). On the preview (live data) a
-// button goes on only after its same-writes test (scripts/diag/newapp/writes/P09-intake.mjs) AND its review have
-// passed: then its flag here is set true. Until then it shows switched off with "Not tested yet". The test build
-// runs on made-up data and is told apart at BUILD time: scripts/diag/signal-studio/vite.config.mjs (used by
-// scripts/diag/newapp/vite.qa.mjs) defines __BUILD_VERSION__ as "qa.0"; the preview and production builds
-// (vite.config.js, vite.next.config.mjs) define it as "<git sha>.<time>". Nothing on the page can switch it.
-// The intake pop-up has no flag here: it is shown only once src/next/App.jsx swaps it in, which is that same gate.
-export const TESTED = {
-  introduce: false,   // "Introduce N Products to the Engine": writes target rows through migrateToEngine
-};
-/* global __BUILD_VERSION__ */
-const QA_BUILD = typeof __BUILD_VERSION__ !== "undefined" && __BUILD_VERSION__ === "qa.0";
-export const writesOn = (job) => TESTED[job] === true || QA_BUILD;
+// P09-intake: which write jobs may write (the one write switch, src/next/writes.js). On the preview (live data)
+// a job goes on only with a named passed same-writes test (scripts/diag/newapp/writes/P09-intake.mjs) AND its
+// review: then its key is set true here. Until then its button is off, with "Not tested yet" beside it, and its
+// handler returns at once. One key per write job:
+//   introduce   Introduce Products: "Introduce N Products to the Engine" (migrateToEngine)
+//   choose      intake pop-up: Marathon / Trophy, Hub 1 / Hub 2 (intakeAutoSolveChoose)
+//   confirm     intake pop-up: Taken, Finish <place> (intakeAutoSolveConfirm)
+//   cancel      intake pop-up: Yes, Cancel <place> (intakeAutoSolveCancel)
+//   leave       intake pop-up: Can't Finish, Leave It for the Owner (record write "left")
+//   putback-ok  intake pop-up: OK on the put-back notice (record write "putBackAck")
+import { writeSwitch } from "../writes";
+
+export const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);

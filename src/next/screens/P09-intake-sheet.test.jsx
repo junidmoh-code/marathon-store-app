@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { draw, fakePage } from "./P09-intake-testkit";
 
 const F = vi.hoisted(() => ({ data: {}, log: [], fail: null }));
+vi.mock("../writes", () => ({ MADE_UP: true, writeSwitch: () => () => true }));   // on here; off: P09-intake-off.test.jsx
 vi.mock("react-dom", async (orig) => ({ ...(await orig()), createPortal: (node) => node }));
 vi.mock("../../firebase", () => ({ database: {}, functions: {}, auth: { currentUser: { uid: "u1" }, onAuthStateChanged: (cb) => { cb({ uid: "u1" }); return () => {}; } } }));
 vi.mock("../../device/deviceStamp", () => ({ deviceStamp: () => ({ deviceId: "d1" }) }));

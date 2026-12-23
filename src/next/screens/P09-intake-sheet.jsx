@@ -23,6 +23,12 @@ import { divisionNeverKeeps } from "../../components/stock/concreteDivision";
 import { Alert, Button, Group, Icon, IconButton, Photo, Row, Warn } from "../kit";
 import { useOverlay } from "../overlays";
 import { openOldApp } from "../registry";
+import { mayWrite } from "./P09-intake-tested";
+
+/** A write job behind the one write switch: the handler does nothing while its key is off. */
+const gate = (key, fn) => (...a) => { if (!mayWrite(key)) return undefined; return fn(...a); };
+/** "Not tested yet" beside a button whose write job is still off. */
+const Off = ({ k }) => (mayWrite(k) ? null : <span className="nx-t-fn nx-l2" data-not-tested={k}>Not tested yet</span>);
 
 const placeName = (loc) => HUB_NAME[loc] || loc;
 
@@ -73,7 +79,7 @@ function PutBack({ drawing }) {
   const { lines: [name, head, put], ok } = partsOf(drawing);
   if (!ok) return drawing;   // not the notice this was written for: today's drawing, rather than nothing
   return (
-    <Fixed title="Put Back at Central" footer={<Button kind="red" data-put-back-ok="" onClick={ok.props.onClick}>{wordsOf(ok.props.children).replace(" — ", ", ").trim()}</Button>}>
+    <Fixed title="Put Back at Central" footer={<><Button kind="red" data-put-back-ok="" disabled={!mayWrite("putback-ok")} onClick={gate("putback-ok", ok.props.onClick)}>{wordsOf(ok.props.children).replace(" — ", ", ").trim()}</Button><Off k="putback-ok" /></>}>
       <div style={{ padding: "20px var(--m-side)", display: "grid", gap: 6 }} data-put-back-notice="">
         <span className="nx-t-sub nx-l2">{name}</span>
         <span className="nx-t-t2 nx-red">{head}</span>
@@ -104,7 +110,7 @@ export function IntakeSheet() {
   if (E.engineReady !== true) return <PutBack drawing={E} />;   // the put-back notice (see the top)
   const { busy, err, stuck, armed, askCancel, setAskCancel, pid, rec, steps, askHub, current, choose, chooseHub, confirm, doCancel, leave } = E;
   const errLine = err ? <Warn text={err} /> : null;   // today's own words, as the server or the tap gave them
-  const leaveButton = stuck ? <Button kind="red" onClick={leave}>Can't Finish, Leave It for the Owner</Button> : null;
+  const leaveButton = stuck ? <><Button kind="red" disabled={!mayWrite("leave")} onClick={gate("leave", leave)}>Can't Finish, Leave It for the Owner</Button><Off k="leave" /></> : null;
 
   if (noticeWaiting(rec)) {
     return (
@@ -118,9 +124,9 @@ export function IntakeSheet() {
     return (
       <Fixed title="Which Store" footer={leaveButton}>
         <Head rec={rec} title={rec.flow === "division" ? "Marathon or Trophy?" : "Which store does this product belong to?"} text="Not sure? Take a screenshot and ask the owner, then tap the answer. Tap a store twice to choose it." />
-        <Group footer={errLine}>
+        <Group footer={<>{errLine}<Off k="choose" /></>}>
           {SHOPS.map((sh) => (
-            <Row key={sh.id} data-shop={sh.id} disabled={!!busy} onClick={() => choose(sh.id)} check={armed === sh.id && busy !== sh.id}
+            <Row key={sh.id} data-shop={sh.id} disabled={!!busy || !mayWrite("choose")} onClick={gate("choose", () => choose(sh.id))} check={armed === sh.id && busy !== sh.id}
               title={armed === sh.id ? `Tap Again: ${sh.label}` : sh.label}
               sub={`then ${divisionNeverKeeps(sh.sideId, { categoryKey: rec.categoryKey }) ? "Hub 2" : sh.side}`}
               right={busy === sh.id ? <span className="nx-spin" role="status" aria-label="Saving" /> : null} />
@@ -134,9 +140,9 @@ export function IntakeSheet() {
     return (
       <Fixed title="Which Hub" footer={leaveButton}>
         <Head rec={rec} title="Hub 1 or Hub 2?" text="Choose the hub for this sneaker. Hub 3 comes after. Tap a hub twice to choose it." />
-        <Group footer={errLine}>
+        <Group footer={<>{errLine}<Off k="choose" /></>}>
           {HUBS.map((h) => (
-            <Row key={h.id} data-hub={h.id} disabled={!!busy} onClick={() => chooseHub(h.id)} check={armed === h.id && busy !== h.id}
+            <Row key={h.id} data-hub={h.id} disabled={!!busy || !mayWrite("choose")} onClick={gate("choose", () => chooseHub(h.id))} check={armed === h.id && busy !== h.id}
               title={armed === h.id ? `Tap Again: ${h.label}` : h.label}
               right={busy === h.id ? <span className="nx-spin" role="status" aria-label="Saving" /> : null} />
           ))}
@@ -154,9 +160,9 @@ export function IntakeSheet() {
   return (
     <Fixed title={`Step ${stepNo} of ${steps.length}`}
       trail={cancelable ? <IconButton icon="close" label={`Cancel ${place}`} data-cancel-x={current.loc} onClick={() => setAskCancel(`${pid}/${current.id}`)} /> : null}
-      footer={finish || leaveButton ? <>{finish && <Button data-finish="" busy={!!busy} onClick={() => confirm(current.lines[0])}>Finish {place}</Button>}{leaveButton}</> : null}>
+      footer={finish || leaveButton ? <>{finish && <><Button data-finish="" busy={!!busy} disabled={!mayWrite("confirm")} onClick={gate("confirm", () => confirm(current.lines[0]))}>Finish {place}</Button><Off k="confirm" /></>}{leaveButton}</> : null}>
       <Head rec={rec} title={current.title} text={`${rec.reason ? `${rec.reason}. ` : ""}${units} ${unitWord}. Take each size there now, then confirm it.`} notice={rec.notice} />
-      <Group footer={errLine}>
+      <Group footer={<>{errLine}<Off k="confirm" />{cancelable && !mayWrite("cancel") ? <span className="nx-t-fn nx-l2" style={{ display: "block" }}>Cancelling a step: not tested yet</span> : null}</>}>
         {current.lines.map((l) => {
           const ok = l.done && !l.done.claiming;
           const sent = ok ? Number(l.done.qty) || 0 : l.qty;
@@ -168,12 +174,12 @@ export function IntakeSheet() {
                 {ok && !l.done.cancelled && sent < l.qty ? <span className="nx-red" data-put-back={l.size} style={{ display: "block" }}>Only {sent} moved. Put {l.qty - sent} back at Central.</span> : null}</>}
               right={ok
                 ? <span className="nx-green" style={{ display: "flex", alignItems: "center", gap: 4 }}><Icon name="check" size={18} />Done</span>
-                : <button type="button" className="nx-cap" data-confirm={l.size} disabled={!!busy} onClick={() => confirm(l)} style={{ minWidth: 88 }}>{busy === l.key ? <span className="nx-spin" role="status" aria-label="Saving" /> : "Taken"}</button>} />
+                : <button type="button" className="nx-cap" data-confirm={l.size} disabled={!!busy || !mayWrite("confirm")} onClick={gate("confirm", () => confirm(l))} style={{ minWidth: 88 }}>{busy === l.key ? <span className="nx-spin" role="status" aria-label="Saving" /> : "Taken"}</button>} />
           );
         })}
       </Group>
       <Alert open={askCancel === `${pid}/${current.id}` && cancelable} title={`Cancel ${place}?`} message={`Are you sure you want to cancel ${place}?`}
-        buttons={[{ text: "Back", onClick: () => setAskCancel(null) }, { text: `Yes, Cancel ${place}`, red: true, onClick: () => doCancel(current) }]} />
+        buttons={[{ text: "Back", onClick: () => setAskCancel(null) }, { text: `Yes, Cancel ${place}`, red: true, disabled: !mayWrite("cancel"), onClick: gate("cancel", () => doCancel(current)) }]} />
     </Fixed>
   );
 }
