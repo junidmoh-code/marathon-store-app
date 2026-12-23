@@ -4,7 +4,7 @@ const admin = { as: "super", role: "admin", size: "iphone", store: { "qa.more": 
 const SHOE = "Velo Airstride 90 Sail Orange", WORDS = "VELO TESTING WORDS";
 const O = async (p) => { await p.type('input[placeholder="Search name, code or photo number…"]', SHOE); await p.say(SHOE); await p.wait(800); };
 const list = async (p) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.list']"); };
-const N = async (p) => { await list(p); await p.type('input[placeholder="Name, code or photo number"]', SHOE); await p.tap(`[data-act=open-product][aria-label="${SHOE}"]`); await p.wait(800); };
+const N = async (p) => { await list(p); await p.type('input[placeholder="Search name, code or photo number…"]', SHOE); await p.tap(`[data-act=open-product][aria-label="${SHOE}"]`); await p.wait(800); };
 const oldBoxes = async (p, n) => { await O(p); await p.say("Find box"); await p.wait(1500); await p.say("Other boxes"); await p.tap('[data-testid^="box-"][data-testid*="-qa-box-"]', n); await p.wait(1000); };
 const newBoxes = async (p, n) => { await N(p); await p.tap("[data-act=findbox]"); await p.wait(1500); await p.tap("[data-act=findbox-others]"); await p.tap('.nx-shelfb[aria-label*=" box"]', n); await p.wait(1000); };
 

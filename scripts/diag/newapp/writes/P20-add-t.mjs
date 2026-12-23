@@ -32,9 +32,11 @@ const O = {   // today: Admin > Products > Add Product
   photo: async (p) => { await p.say("Choose from photos"); await give(p); },
   save: async (p, name) => { await p.say("Save Product"); await p.sees(name); },
 };
+/** A picker with more than 12 choices draws only the rows near the top until something is typed in its search box. */
+const pick = async (p, label) => { if (await p.$(".nx-sheet__b .nx-choice__q input")) await p.type(".nx-sheet__b .nx-choice__q input", label); await p.say(label, { in: ".nx-sheet__b" }); };
 const N = {   // new: Products > Add Product
-  start: async (p, label) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.add']"); await p.say("Category"); await p.say(label, { in: ".nx-sheet__b" }); await p.tap("[data-act=continue]"); },
-  into: async (p, label) => { await p.say("Receive Into"); await p.say(label, { in: ".nx-sheet__b" }); },
+  start: async (p, label) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.add']"); await p.say("Category"); await pick(p, label); await p.tap("[data-act=continue]"); },
+  into: async (p, label) => { await p.say("Receive Into"); await pick(p, label); },
   size: (p, s) => p.tap(`.nx-sz[data-size="${s}"]`),
   qty: (p, s, n) => p.type(`input[data-qty="${s}"]`, n),
   photo: async (p) => { await p.tap("[data-act=choose-photo]"); await give(p); },

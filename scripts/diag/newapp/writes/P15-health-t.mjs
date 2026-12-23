@@ -41,7 +41,7 @@ const checks = CHECKS.map(([what, was, is, words, as = "super"]) => ({ ...base, 
 const central = { ...base, role: "health", name: "health door: Waiting for Central", quiet: true,
   old: async (p) => { await p.say("Waiting for Central"); await p.sees("← Dashboard"); },
   new: async (p) => { await health(p); await p.tap("[data-act=old-central]"); await p.say("Waiting for Central"); await p.sees("← Dashboard"); } };
-const doors = [["In Transit", "In Transit", "stock.transit"], ["Excess Inventory", "Excess Inventory", "stock.excess"]].map(([was, is, to]) => ({
+const doors = [["In Transit", "In Transit", "stock.transit"], ["Excess Inventory", "Excess Inventory", "stock.excess.central"]].map(([was, is, to]) => ({
   ...base, role: "health", name: `health door: ${was}`, quiet: true,
   old: async (p) => { await p.say(was); await p.sees("← Dashboard"); },
   new: async (p) => { await health(p); await p.say(is, { in: `[data-to='${to}']` }); } }));
