@@ -9,6 +9,7 @@ import { PAGE, useAddToListEngine } from "../../components/stock/AttentionView.e
 import { TOP_CATEGORIES, UNCATEGORIZED_TOP } from "../../utils/productCategory";
 import { useAttention } from "../hosts/P15-health.jsx";
 import { Button, Group, Icon, IconButton, Menu, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, showToast } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { ProductPic } from "./shared";
 import { NotTested, mayWrite } from "./P15-health.jsx";
 
@@ -54,6 +55,7 @@ export function Attention() {
 
   return (
     <Page title="Attention" trail={refresh} under={under}>
+      <CurrentAppRow screen="stock.attention" may={E.lists.map((l) => mayWrite(`list-${l.id}`))} />
       <div ref={E.resultsRef} style={{ scrollMarginTop: 120 }} />
       <div className="nx-t-fn nx-l2 nx-num" style={{ padding: "0 var(--m-side) 6px" }} data-testid="attention-totals">{E.activeView?.blurb}: {busy ? "…" : `${fmt(stats.styles)} styles, ${fmt(stats.units)} units`}</div>
       {E.movementsError && dead ? <State icon="warning" title="Sales Did Not Load" text={`Couldn\u2019t load the movement history${E.movementsError.message ? `: ${E.movementsError.message}` : ""}.`} action={{ text: "Try Again", onClick: () => E.setReloadToken((n) => n + 1) }} />

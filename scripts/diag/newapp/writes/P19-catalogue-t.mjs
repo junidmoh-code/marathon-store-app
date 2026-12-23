@@ -21,14 +21,14 @@ const give = async (p) => { const h = (await p.evaluateHandle(() => window.__fil
 /* ── the same steps in both apps ── */
 const admin = { as: "super", role: "admin", size: "iphone", wait: 3000 };
 const SHOE = "Velo Airstride 90 Sail Orange", PERFUME = "Atelier Nine Cedar Rain 50ml";   // seed.js NAMES; the shoe is held at Hub 1 only
-const OLD_FIND = 'input[placeholder="Search name, code or photo number…"]', NEW_FIND = 'input[placeholder="Name, code or photo number"]';
+const OLD_FIND = 'input[placeholder="Search name, code or photo number…"]', NEW_FIND = 'input[placeholder="Search name, code or photo number…"]';   // today's words since P19-catalogue-more.jsx
 const O = {   // today: Admin > Products, the category's tab, the search box, the row
   open: async (p, name = SHOE, tab = null) => { if (tab) await p.say(`${tab} (`); await p.type(OLD_FIND, name); await p.say(name); },
 };
 const N = {   // new: Products > All Products, the same three
   list: async (p) => { await p.tap(".nx-tab[data-tab=products],.nx-side__i[data-tab=products]"); await p.tap("[data-to='products.list']"); },
   open: async (p, name = SHOE, tab = null) => {
-    await N.list(p); if (tab) { await p.tap("[data-act=category]"); await p.say(tab, { in: ".nx-as" }); }
+    await N.list(p); if (tab) await p.say(`${tab} (`);   // the category chips, "Perfume (n)", as today's pills
     await p.type(NEW_FIND, name); await p.tap(`[data-act=open-product][aria-label="${name}"]`);
   },
 };
@@ -112,9 +112,7 @@ export const jobs = [
   { ...studio, wait: 12000, name: "names: approve all (after the confirmation)",
     old: async (p) => { await oldNames(p); await p.say("Approve all ("); },
     new: async (p) => { await newNames(p); await p.tap("[data-act=approve-all]"); } },
-  { ...studio, name: "names: generate suggestions (reaches the fake only)",
-    old: async (p) => { await oldNames(p); await p.say("Generate suggestions"); },
-    new: async (p) => { await newNames(p); await p.tap("[data-act=generate-names]"); } },
+  // "Generate suggestions" (names-run, a paid AI run) is never pressed, not even against the fake (lead S145E, 24 Dec).
 
   // ── reading ──
   { ...admin, name: "product: copy the style code",
@@ -122,7 +120,7 @@ export const jobs = [
     new: async (p) => { await N.open(p); await p.tap("[data-copy]"); } },
   { ...admin, quiet: true, name: "list: another category, then a search that finds nothing",
     old: async (p) => { await p.say("Clothing ("); await p.type(OLD_FIND, "Essential Tee White"); await p.sees("Marathon Club Essential Tee White"); await over(p, OLD_FIND, "zzqx nothing"); await p.sees("No products match your search."); },
-    new: async (p) => { await N.list(p); await p.tap("[data-act=category]"); await p.say("Clothing", { in: ".nx-as" }); await p.type(NEW_FIND, "Essential Tee White"); await p.sees("Marathon Club Essential Tee White"); await over(p, NEW_FIND, "zzqx nothing"); await p.sees("No products match your search."); } },
+    new: async (p) => { await N.list(p); await p.say("Clothing ("); await p.type(NEW_FIND, "Essential Tee White"); await p.sees("Marathon Club Essential Tee White"); await over(p, NEW_FIND, "zzqx nothing"); await p.sees("No products match your search."); } },
 
   // Self-check: Hub 2 in the old app, Hub 3 in the new one. This must be caught.
   { ...admin, name: "self-check: another hub is caught", expect: "different",

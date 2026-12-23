@@ -13,9 +13,10 @@ import { MAX_PHOTOS, MAX_VIDEOS, bcastRelTime, setCustomerOptIn } from "../../en
 import { useCustomerDrillEngine } from "../../engine/customerDrill";
 import { useBroadcast, useCustomers } from "../hosts/P27-customers";
 import { Page, Segmented, Sheet, SkeletonRows, State } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { useNav } from "../nav";
 import {
-  ConfirmBody, ConfirmFooter, CustomerBroadcast, CustomerDetailView, CustomerInsights, CustomerList, CustomerSearch, GroupBroadcastView, GroupSendBar,
+  ConfirmBody, ConfirmFooter, CustomerBroadcast, CustomerDetailView, CustomerInsights, CustomerList, CustomerSearch, GroupBroadcastView, GroupSendBar, mayWrite,
 } from "./P27-customers-draw";
 
 const TABS = [["list", "List"], ["insights", "Insights"], ["broadcast", "Broadcast"]];
@@ -39,6 +40,7 @@ export function Customers() {
   </>;
   return (
     <Page title="Customers" under={under} context={listReady ? <div className="nx-t-fn nx-l2 nx-num" data-testid="counts">{E.customerList.length} · {E.optedInList.length} opt-in</div> : <div className="nx-t-fn">&nbsp;</div>}>
+      {tab !== "insights" && <CurrentAppRow screen="you.customers" may={[mayWrite(tab === "list" ? "opt-in" : "send-customers")]} />}
       {tab === "list" && <CustomerList E={E} ready={listReady} late={late} onOptIn={setCustomerOptIn} />}
       {tab === "insights" && <CustomerInsights E={E} ready={a.insightsLog && a.returnsLog} late={late} onDrill={drill} />}
       {tab === "broadcast" && <CustomerBroadcast E={E} ready={listReady} historyReady={a.broadcasts} late={late} />}
@@ -68,6 +70,7 @@ export function GroupBroadcast() {
   if (!E) return <Page title="Group Broadcast"><SkeletonRows n={6} photo={0} /></Page>;
   return (
     <Page title="Group Broadcast" footer={<GroupSendBar E={E} />}>
+      <CurrentAppRow screen="you.broadcast" may={[mayWrite("add-media"), mayWrite("send-broadcast"), mayWrite("confirm-send")]} />
       <GroupBroadcastView E={E} rel={bcastRelTime} maxPhotos={MAX_PHOTOS} maxVideos={MAX_VIDEOS} historyReady={E.answered.history} late={late} />
       <Sheet open={E.showConfirm} onClose={E.closeModal} title={E.sendSuccess ? "Broadcast Sent" : "Confirm Broadcast"} detent="content" scrimCloses={false} footer={<ConfirmFooter E={E} />}>
         <ConfirmBody E={E} />

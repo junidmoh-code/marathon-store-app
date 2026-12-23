@@ -11,7 +11,7 @@ import React from "react";
 import { WEEK_DAYS, photoShowsOn, photosForDay } from "../../utils/tvBackgrounds";
 import { useTvAd, useTvBackgrounds, useTvChoice, useTvPromo } from "../hosts/P30-network.jsx";
 import { Alert, Group, Page, Row, Segmented, SkeletonRows, SwitchRow, Warn, showToast } from "../kit";
-import { Lines, mayWrite, NOT_TESTED, only, PickRow, withNote, writeGate } from "./P30-network-bits.jsx";
+import { Lines, mayWrite, NOT_TESTED, only, PickRow, useAllAnswered, withNote, writeGate } from "./P30-network-bits.jsx";
 import { openOldApp } from "../registry";
 
 const TITLE = "TV Ads";
@@ -44,8 +44,8 @@ function Ad() {
         {s.mediaUrl ? (
           <div className="nx-row" style={{ paddingBlock: 10 }}>
             {s.mediaType === "video"
-              ? <video src={s.mediaUrl} muted loop autoPlay playsInline style={{ width: "100%", maxHeight: 220, objectFit: "contain", background: "#000", borderRadius: 8 }} />
-              : <img src={s.mediaUrl} alt="Current TV ad" style={{ width: "100%", maxHeight: 220, objectFit: "contain", background: "#000", borderRadius: 8 }} />}
+              ? <video src={s.mediaUrl} muted loop autoPlay playsInline style={{ width: "100%", height: 220, objectFit: "contain", background: "#000", borderRadius: 8 }} />
+              : <img src={s.mediaUrl} alt="Current TV ad" style={{ width: "100%", height: 220, objectFit: "contain", background: "#000", borderRadius: 8 }} />}{/* a fixed height: the picture arriving moves nothing */}
           </div>
         ) : <Row title="No ad uploaded yet." />}
         <PickRow icon="photos" title={withNote(A.uploading ? "Uploading…" : "Upload Image or Video", G.up.note)} act="upload-ad" accept="image/*,video/*" disabled={G.up.off || A.uploading} onChange={only("tv.ad.upload", A.onFile)} />
@@ -155,7 +155,7 @@ function Promo() {
           : "On, but nothing to show: the tape ends on Black Friday. Upload a photo to use instead.", G.sw.note)} />
       <div className="nx-row"><Segmented label="Banner" options={[["tape", "Black Friday Tape"], ["photo", "My Photo"]]} value={cfg.style} onChange={only("tv.promo.style", (style) => P.save({ style }))} /></div>{G.style.note && <Lines><span data-testid="not-tested">{G.style.note}</span></Lines>}
       {cfg.style === "photo" && (cfg.photoUrl
-        ? <div className="nx-row" style={{ paddingBlock: 10 }}><img src={cfg.photoUrl} alt={cfg.name || "Promo banner"} style={{ width: "100%", maxHeight: 160, objectFit: "contain", borderRadius: 8 }} /></div>
+        ? <div className="nx-row" style={{ paddingBlock: 10 }}><img src={cfg.photoUrl} alt={cfg.name || "Promo banner"} style={{ width: "100%", height: 160, objectFit: "contain", borderRadius: 8 }} /></div>
         : <Lines>No photo yet: until you add one, the tape shows.</Lines>)}
       {cfg.style === "photo" && <PickRow icon="photos" title={withNote(uploading ? "Uploading…" : cfg.photoUrl ? "Replace Photo" : "Add Photo", G.photo.note)} act="promo-photo" accept="image/*" disabled={G.photo.off || uploading} onChange={only("tv.promo.photo", P.onFile)} />}
     </Group>
@@ -163,5 +163,10 @@ function Promo() {
 }
 
 export function TvScreens() {
+  // Drawn once the ad, the TV chosen, its backgrounds (only while they may be opened at all) and the banner have answered:
+  // each part loading on its own pushed the parts under it about. The skeleton is the ad's own.
+  const A = useTvAd(), C = useTvChoice(), B = useTvBackgrounds(), P = useTvPromo();
+  const answered = useAllAnswered(!!A?.loaded && !!C && (!mayWrite("tv-backgrounds") || B?.engineReady === true) && P?.engineReady === true);
+  if (!answered) return <Page title={TITLE}><SkeletonRows n={4} photo={29} /></Page>;
   return <Page title={TITLE}><Ad /><Backgrounds /><Promo /></Page>;
 }

@@ -14,7 +14,7 @@ const O = {
   into: async (p, id) => { const all = await p.$$("select"); await all[all.length - 1].select(id); await p.settle(); },
   finish: async (p, name) => { if (name) await p.type(NAME, name); await p.say("Choose from photos"); await give(p); await O.into(p, "hub1"); await p.say("8"); await p.type('input[aria-label="Quantity received, size 8"]', "3"); await p.say("Save Product"); await p.wait(2500); },
   receive: async (p) => { await p.say("Add re-order quantities"); await p.select("select", "hub1"); await p.type('input[type=number][placeholder="0"]', "2"); await p.say("Receive into Hub 1"); await p.sees("Received 1 size"); },
-  cap: async (p) => { await O.start(p, "caps-beanies"); await p.type(NAME, "Testing Cap Plain Rust"); await O.into(p, "hub2"); await p.type('input[aria-label="Quantity received, size Quantity"]', "4"); await p.say("Save Product"); },
+  cap: async (p) => { await O.start(p, "caps-beanies"); await p.type(NAME, "Testing Cap Plain Rust"); await O.into(p, "hub2"); await p.type('input[aria-label="Quantity received"]', "4"); await p.say("Save Product"); },
 };
 const N = {
   start: async (p, label) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap("[data-to='products.add']"); await p.say("Category"); await p.say(label, { in: ".nx-sheet__b" }); await p.tap("[data-act=continue]"); },
@@ -34,8 +34,8 @@ const share = more("uncategorised"), left = { ...share, store: { ...share.store,
 /** One unit received into Central on the product's page: that is what opens Share Out. */
 const oldShare = async (p) => { await p.say("Uncategorized ("); await p.type('input[placeholder="Search name, code or photo number…"]', LOOSE); await p.say(LOOSE); await p.say("Add re-order quantities"); await p.select("select", "central"); await p.type('input[type=number][placeholder="0"]', "1"); await p.say("Receive into Central"); await p.wait(1200); };
 const newShare = async (p) => {
-  await p.tap(".nx-tab[data-tab=products],.nx-side__i[data-tab=products]"); await p.tap("[data-to='products.list']"); await p.tap("[data-act=category]"); await p.say("Uncategorized", { in: ".nx-as" });
-  await p.type('input[placeholder="Name, code or photo number"]', LOOSE); await p.tap(`[data-act=open-product][aria-label="${LOOSE}"]`);
+  await p.tap(".nx-tab[data-tab=products],.nx-side__i[data-tab=products]"); await p.tap("[data-to='products.list']"); await p.say("Uncategorized (");   // the category chips, as today's pills
+  await p.type('input[placeholder="Search name, code or photo number…"]', LOOSE); await p.tap(`[data-act=open-product][aria-label="${LOOSE}"]`);
   await p.say("Receive Stock"); await N.into(p, "Central"); await p.type(".nx-fld--n input", "1"); await p.tap("[data-act=receive]"); await p.wait(1200); await p.tap("[data-act=distribute]");
 };
 /** Central runs short of M the moment the next button is tapped, after the screen took its numbers: those lines are refused. */

@@ -20,6 +20,7 @@ import { formatStyleCodeForDisplay } from "../../utils/styleCode";
 import { useRoot } from "../engine";
 import { useRecords, useReview } from "../hosts/P13-cleanup.jsx";
 import { Alert, Button, Group, NavRow, Page, Photo, SkeletonRows, State, Warn } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { SCREENS } from "../registry";
 import { Photos, ProductPic } from "./shared";
 import { MoreButton, mayWrite, Untested, useOfferMerge } from "./P13-cleanup-shared";
@@ -45,6 +46,7 @@ export function DuplicatesReviewScreen() {
   return (
     <>
       <Page title="Possible Duplicates" context={<span className="nx-t-fn nx-l2" data-testid="dup-head">{head}</span>}>
+        {E.groups?.length > 0 && <CurrentAppRow screen="stock.count" may={[mayWrite("notSame"), mayWrite("notThisOne")]} />}
         {/* Today's other segment of this card, "Hub count & displays", stays one tap away. */}
         {SCREENS["stock.cleanup"] && app?.access?.canOpen("stock.cleanup") && <Group><NavRow to="stock.cleanup" icon="count" title="Hub Count & Displays" /></Group>}
         {E.loadError && <Group footer={<Warn text={`Could not read the list. ${E.loadError}`} />}><div /></Group>}
@@ -147,6 +149,9 @@ export function DuplicateRecordsScreen() {
   const shown = groups ? groups.slice(0, E.limit) : [];
   return (
     <Page title="Duplicates" context={groups ? <span className="nx-t-fn nx-l2">{groups.length} groups</span> : null}>
+      {/* Today the Mac mini's list (Possible Duplicates) and Hub Clean-up are on the Duplicates card, a door this tab
+          never had. Until the Stock home has rows for them, they are one tap away from here, for those with that card. */}
+      {SCREENS["stock.duplicates.review"] && app?.access?.canOpen("stock.duplicates.review") && <Group><NavRow to="stock.duplicates.review" icon="swap" title="Possible Duplicates" sub="The Mac mini's list, to merge or dismiss" />{SCREENS["stock.cleanup"] && app?.access?.canOpen("stock.cleanup") && <NavRow to="stock.cleanup" icon="count" title="Hub Clean-up" />}</Group>}
       {groups === null ? (
         <>
           {E.error && <Group footer={<Warn text={`Could not read stock. ${E.error}`} />}><div /></Group>}

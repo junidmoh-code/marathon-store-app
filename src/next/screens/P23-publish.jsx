@@ -11,10 +11,14 @@ import { RECONCILE_MAX_APPLY } from "../../components/shopify/publishShared";
 import { PAGE_SIZE, chipFor, useProductListRowEngine } from "../../components/shopify/ShopifyPublishView.engine.jsx";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { Button, Group, Icon, IconButton, Page, Photo, Row, Search, Segmented, Sheet, SkeletonRows, State } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { useNav } from "../nav";
+import { useRoot } from "../engine";
+import { SCREENS } from "../registry";
 import { writeSwitch } from "../writes";
 import { useFront, usePublishTabs, usePublishView } from "../hosts/P23-publish.jsx";
 import { ProductPic } from "./shared";
+import { tickTitle } from "./P23-publish-more.jsx";
 
 // THE ONE WRITE SWITCH (src/next/writes.js): a button that writes stays off and says "Not tested yet" until its
 // same-writes job (scripts/diag/newapp/writes/P23-publish.mjs) AND its review have passed. Only then does its key go
@@ -24,6 +28,8 @@ export const mayWrite = writeSwitch(PASSED);
 /** A handler that writes: does nothing while its job may not write, so Enter or a double tap cannot get round it. */
 export const gate = (k, fn) => (...a) => { if (!mayWrite(k)) return undefined; return fn(...a); };
 export const NOT_TESTED = "Not tested yet";
+/** The product of a #shopify/<pid> address (today's parseShopifyHash pattern), or null. */
+export const shopifyPidOf = (hash) => { const m = String(hash || "").match(/^#shopify\/(.+)$/); return m ? m[1] : null; };
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 // The row's state, in words (today's chip: STATE_BADGE in ShopifyPublishView.jsx).
 const CHIP = {
@@ -58,7 +64,7 @@ function PublishRow({ V, p, onOpen, go }) {
     <div className="nx-item" data-publish-row={p.id} style={{ "--nx-ph": "56px", alignItems: "flex-start" }}>
       <button type="button" className="nx-item__tap" aria-label={`Open ${R.effective.name || p.name || p.id}`} onClick={() => onOpen(p.id)} />
       {selection && (
-        <button type="button" role="checkbox" aria-checked={!!selection.selected} data-act="select" disabled={tickOff}
+        <button type="button" role="checkbox" aria-checked={!!selection.selected} data-act="select" disabled={tickOff} title={tickTitle(selection)}
           aria-label={`Select ${p.name || p.id} for batch publish`} onClick={selection.onToggle}
           style={{ width: 44, height: 44, margin: "6px -12px 0 -10px", display: "grid", placeItems: "center", flex: "none", opacity: selection.blocker ? 0.4 : 1 }}>
           <span className="nx-tick" data-on={selection.selected ? "" : undefined}><Icon name="check" size={16} /></span>
@@ -112,9 +118,12 @@ function BatchConfirm({ V, go }) {
   );
 }
 
-export function PublishList() {
-  const V = usePublishView(), T = usePublishTabs(), nav = useNav();
+export function PublishList({ hash } = {}) {
+  const V = usePublishView(), T = usePublishTabs(), nav = useNav(), app = useRoot();
   const open = (pid) => nav.push("products.publish.detail", { pid, title: "Online Shop" });
+  // Opened from #shopify/<pid>: App.jsx took it out of the address before this mounted (so the engine's stale-hash guard
+  // never clears the address and pops the screen) and hands it on here. The product page shows "no longer here" itself.
+  useEffect(() => { const pid = shopifyPidOf(hash); if (pid) open(pid); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   // Every write first points the browser's one publish target at THIS screen's store (hosts/P23-publish.jsx, aimAt);
   // refused while other work holds it: the old words under the store switch, nothing written.
   const go = (fn) => (...a) => { const no = T?.aim(); if (no) { T.setBusyNote(no); return undefined; } return fn(...a); };
@@ -167,7 +176,12 @@ export function PublishList() {
   return (
     <>
       <Page title={T.tab === "concrete" ? "Concrete Online Shop" : "Online Shop"} under={under} footer={footer}>
+        <CurrentAppRow screen="products.publish" may={[mayWrite("grade"), mayWrite("batch")]} />
         {chips}
+        {/* As today: the Concrete tab's House Styles (P22's screen), only where that screen exists and may be opened. */}
+        {T.tab === "concrete" && SCREENS["products.settings.styles"] && app?.access?.canOpen("products.settings.styles") && (
+          <Group><Row title="House Styles" icon="photos" chevron data-act="house-styles" onClick={() => nav.push("products.settings.styles", { house: "concrete" })} /></Group>
+        )}
         {!mayWrite("grade") && <Note icon="info" testid="not-tested">{NOT_TESTED}: the condition grade and publishing are off on this screen until they are proven to save exactly what today's screen saves.</Note>}
         {awaiting && V.hiddenInReview > 0 && <p className="nx-t-fn nx-l2" style={{ margin: "0 var(--m-side) 8px" }}>{V.hiddenInReview === 1 ? "1 product with no stock online is hidden. It comes back when stock arrives." : `${V.hiddenInReview} products with no stock online are hidden. They come back when stock arrives.`}</p>}
         {V.batchNotice && <Note icon="info" testid="batch-notice" onClose={() => V.setBatchNotice(null)}>{V.batchNotice}</Note>}

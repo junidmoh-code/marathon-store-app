@@ -1819,6 +1819,17 @@ const MISSING_PRICE_FILTERS = [
   [UNCATEGORIZED_TOP, "Uncategorized"],
 ];/*@end core23*/
 /*@lift core24*/
+// `photoPerm: true` = a tool a `photo_generation` holder may also see. Exactly
+// one tool carries it. Everything else is super-admin only, so granting photo
+// generation opens the Photo Studio and nothing beside it — including Spend,
+// which is the owner's own view of the bill and not a staff surface.
+const AI_TOOLS = [
+  { id: "photos",   label: "Photo Studio", desc: "White-bg + house-style shots", photoPerm: true },
+  { id: "stylekit", label: "Style Kit",    desc: "House-style references" },
+  { id: "names",    label: "Name Cleanup", desc: "Tidy product names" },
+  { id: "reorder",  label: "Reorder",      desc: "Plan + slow movers" },
+  { id: "spend",    label: "Spend",        desc: "What AI is costing, and who spent it" },
+];
 
 // Matches the sidebar breakpoint: true below `px` wide (tablet and down).
 //
@@ -1857,7 +1868,10 @@ function useIsNarrow(px = 980) {
     };
   }, [effectivePx]);
   return narrow;
-}/*@end core24*/
+}
+
+// Tolerant epoch-ms parse for status timestamps that may be ISO strings or ms.
+const aiTsMs = (v) => (typeof v === "number" ? v : Date.parse(v) || 0);/*@end core24*/
 /*@lift core25*/
 
 // ─── ADMIN PRODUCT ROW ───────────────────────────────────────────────────────
@@ -2026,7 +2040,7 @@ export {
   fireCRUncounted, reverseCRUncounted, ORDER_SETTLE_MS, settleOrderWrite, runCRLeg, useRestockLogRaw, EMPTY_RESTOCK_ROWS, tsMs, useReturnsLog,
   phoneToKey, setCustomerOptIn, useCustomersDb, useCustomerIndex, matchCustomers, saveBroadcast, useGroupBroadcastHistory, HUB2_DISPATCH_HOLD_MS,
   HELD_DISPATCH_HUBS, holdHub2Ready, RoleIcons, SNEAKER_SIZES, parseProductHash, RECENT_DAYS, RECENT_CAP, uploadTs, saDay, STYLE_KIT_KINDS,
-  STYLE_KIT_MAX_SENT, NAME_HIGH_CONFIDENCE, MISSING_PRICE_FILTERS, useIsNarrow, AdminProductRow, setProductTypeCall, setProductNameCall,
-  SEND_CONFIRM_MS, crSendsInFlight, noteCrSend, orderShopLabel, relTime, absTime, getSAPastDateString, groupCount, INSIGHT_ACTION, _MONTHS, MAX_PHOTOS,
-  MAX_VIDEOS, bcastRelTime,
+  STYLE_KIT_MAX_SENT, NAME_HIGH_CONFIDENCE, MISSING_PRICE_FILTERS, AI_TOOLS, useIsNarrow, aiTsMs, AdminProductRow, setProductTypeCall,
+  setProductNameCall, SEND_CONFIRM_MS, crSendsInFlight, noteCrSend, orderShopLabel, relTime, absTime, getSAPastDateString, groupCount, INSIGHT_ACTION,
+  _MONTHS, MAX_PHOTOS, MAX_VIDEOS, bcastRelTime,
 };

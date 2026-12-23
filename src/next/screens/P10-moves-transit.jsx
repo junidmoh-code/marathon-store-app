@@ -10,6 +10,7 @@ import { STALE_TRANSIT_HOURS } from "../../components/stock/transitLanes";
 import { decodeSizeKey } from "../../utils/sizeKey";
 import { serverNowMs } from "../../utils/serverTime";
 import { Button, Group, Page, Row, SkeletonRows, State, Switch, Warn, showToast } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { NumberField } from "../parts/fields";
 import { writeSwitch } from "../writes";
 import { useTransit } from "../hosts/P10-moves.jsx";
@@ -48,11 +49,11 @@ function TransferGroup({ E, t }) {
           const name = E.byId.get(r.pid)?.name || r.pid, got = receivedQtyOf(t, r);
           if (got != null) {
             const n = Number(got) || 0, short = n < r.qty;
-            return <Row key={r.rowId} title={<span className="nx-clip">{name}</span>} sub={`${sizeText(r.sizeKey)} · sent ${r.qty}`}
+            return <Row key={r.rowId} title={<span className="nx-clip2">{name}</span>} sub={`${sizeText(r.sizeKey)} · sent ${r.qty}`}
               right={<span className={`nx-t-sub nx-num ${short ? "nx-red" : "nx-green"}`}>{short ? `Got ${n} of ${r.qty}` : `Received ${n}`}</span>} />;
           }
           const want = Math.max(0, Math.min(Number(E.edits[t.id]?.[r.rowId] ?? r.qty), r.qty));
-          return <Row key={r.rowId} title={<span className="nx-clip">{name}</span>} sub={`${sizeText(r.sizeKey)} · sent ${r.qty}`}
+          return <Row key={r.rowId} title={<span className="nx-clip2">{name}</span>} sub={`${sizeText(r.sizeKey)} · sent ${r.qty}`}
             right={<NumberField label="Arrived" value={want} min={0} max={r.qty} disabled={busy} aria-label={`${name}, ${sizeText(r.sizeKey)}: arrived`}
               onChange={(v) => E.setEdit(t.id, r.rowId, v, r.qty)} />} />;   // typed as today (the old number box), or stepped
         })}
@@ -78,8 +79,9 @@ export function InTransitScreen() {
   const admin = E.actorRole === "admin";
   return (
     <Page title="In Transit">
+      {(admin || E.open.length > 0) && <CurrentAppRow screen="stock.transit" may={["receive", "finalize", ...(admin ? ["close-short", "switch"] : [])].map((j) => mayWrite(j))} />}
       {admin && (
-        <Group footer={E.transitOn ? "Cross-building sends from Central travel in transit until received." : "Paused. Cross-building sends move at once, as before. Anything already in transit below still needs receiving."}>
+        <Group footer={E.transitOn ? "Cross-building sends from Central travel in transit until received." : "Paused: cross-building sends move at once. Anything below still needs receiving."}>
           <Row title="Transit Lanes" sub={<NotTested k="switch" />} right={<Switch on={E.transitOn} onChange={() => { if (!mayWrite("switch")) return; E.flipTransit(); }} disabled={E.switching || !mayWrite("switch")} label="Transit Lanes" />} />
         </Group>
       )}

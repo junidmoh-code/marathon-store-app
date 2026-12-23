@@ -144,6 +144,6 @@ Add to each file: `import { AdminLinkRow, MediaBadges, ShopifyLineRow, tickTitle
 Nothing read or written changes in any of the four.
 
 ## Count
-5 gaps found. 4 fixed as parts in src/next/screens/P23-publish-more.jsx (wiring above, not done: P23 files are being moved).
-1 needs the lead: the Concrete tab's House Styles panel (P22 C302) has no way in from the new list.
+5 gaps found. 4 fixed as parts in src/next/screens/P23-publish-more.jsx, wired as above (badge and bold styles moved to kit classes: .nx-mtag in next.css, nx-t-h).
+1 fixed in the list: the Concrete tab has a "House Styles" row opening products.settings.styles (P22), shown only where that screen exists and may be opened.
 Open, not checkable from code: the three badges on an 84px tile and the Alert/Sheet focus need one look in a browser (S145T).

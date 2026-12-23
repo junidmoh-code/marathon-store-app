@@ -17,6 +17,7 @@ import {
 } from "../hosts/P17-policy-engine.jsx";
 import { useRoot } from "../engine";
 import { Button, Group, IconButton, Menu, NavRow, Page, Photo, Row, Search, Sheet, SkeletonRows, State, Warn, showToast } from "../kit";
+import { CurrentAppRow } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useGrow } from "./shared";
@@ -61,6 +62,7 @@ function EnginePolicyList() {
     <Page title="Engine Policy" context={<div className="nx-t-fn nx-l2">{E.stamp ? `Last changed ${fmtWhen(E.stamp.at)}` : "No changes recorded yet"}</div>}
       trail={<IconButton icon="returns" label="Refresh" disabled={loading} onClick={() => E.load(true)} data-act="refresh" />}
       under={ready ? <Search value={find} onChange={E.setFind} placeholder="Find a category" /> : null} stick={ready ? 56 : 0}>
+      <CurrentAppRow screen="stock.settings" may={[mayWrite(JOBS.follow), mayWrite(JOBS.centralFed), mayWrite(JOBS.revert)]} />
       <Group>
         <Row title="Governed" value={loading ? "…" : `${E.governed} of ${E.allCats.length}`} />
         <Row title="Next Scan" value={E.scan.label} />
@@ -257,6 +259,7 @@ function CategoryDetail({ E, c }) {
         ]} />}
         footer={<div className="nx-foot">{!on && <div className="nx-t-fn nx-yellow">{NOT_TESTED}</div>}
           <Button data-act="save-policy" busy={busy === "save"} disabled={!saveable || !on} onClick={E.save}>Save Policy</Button></div>}>
+        <CurrentAppRow screen="stock.settings" may={[on, rowsOn, mayWrite(JOBS.revert), ...(c.isGroup ? [mayWrite(JOBS.group)] : [])]} />
         <div style={{ display: "flex", gap: 14, alignItems: "flex-start", padding: "12px var(--m-side) 16px" }}>
           <Photo src={c.imageUrl} size={64} icon="tag" radius={14} />
           <div style={{ display: "grid", gap: 6, minWidth: 0 }}>

@@ -15,7 +15,7 @@ import { BfBoxTools } from "./P24-blackfriday-box.jsx";
 import { BfStageSheet } from "./P24-blackfriday-generate.jsx";
 import { ApproveAll30 } from "./P24-blackfriday-approveall.jsx";
 import { BfFailedLine, BfMaxPerWindow } from "./P24-blackfriday-more.jsx";
-import { useBfRowEngine, useBfViewerEngine, useBfViewImgEngine, useBfZoomEngine, useBfPostNowEngine, useBfSchedulingEngine, isApprovedRow, rowsOf } from "../../components/blackFriday/BlackFridayScreen.engine.jsx";
+import { useBfRowEngine, useBfViewerEngine, useBfViewImgEngine, useBfZoomEngine, useBfPostNowEngine, useBfSchedulingEngine, isApprovedRow, rowsOf, makeApproveBig, makeMoveSlot, makeSaveAlbumMax } from "../../components/blackFriday/BlackFridayScreen.engine.jsx";
 import { SENDING_STALE_MS, naTitle } from "../../components/blackFriday/BlackFridayScreen.jsx";
 import { totalText } from "../../components/blackFriday/stockTotal";
 import { receiveText } from "../../components/newArrivals/newArrivalsView";
@@ -101,7 +101,7 @@ function TabTop({ E }) {
       {tab === "review" && (
         <Group>
           <SwitchRow title={`Show under 13${E.t.underReview != null ? ` (${E.t.underReview} to review)` : d.meta.under ? ` (${d.meta.under})` : ""}`} on={E.showUnder} onChange={(v) => { E.setShowUnder(v); guard("bf.select", E.clearSel)(); }} />
-          <ApproveAll30 E={E} />
+          <ApproveAll30 E={E} lift={makeApproveBig} />
         </Group>
       )}
       {/* An empty tab is only ever called empty on the SERVER's word (S89). */}
@@ -143,13 +143,13 @@ export function BfRow({ r, gen: working, picked }) {
   const badge = r.use === "generated" ? [SOURCE_BADGE[r.shownFrom] || "AI", r.houseStyle ? LOOK_LABEL[r.houseStyle] || r.houseStyle : null, r.blurred ? "Blurred bottom" : null].filter(Boolean).join(" · ") : null;
   const n = (r.gallery || []).length;
   return (
-    <div role="listitem" className="nx-item nx-order" data-testid={`row-${r.pid}`} data-settled={done ? "1" : undefined} data-focus={sm && picked ? "" : undefined} style={{ "--nx-ph": "72px" }} {...(still ? {} : press)}>
+    <div role="listitem" className="nx-item nx-order" data-testid={`row-${r.pid}`} data-row-pid={r.pid} data-settled={done ? "1" : undefined} data-focus={sm && picked ? "" : undefined} style={{ "--nx-ph": "72px" }} {...(still ? {} : press)}>
       {sm && !still && <button type="button" className="nx-item__tap" role="checkbox" aria-checked={!!picked} aria-label={tested("bf.select") ? r.name : `${r.name}, ${NOT_TESTED}`} data-testid={`sel-${r.pid}`} disabled={!tested("bf.select")} onClick={guard("bf.select", () => { if (!wasLong()) E.on.toggle(r); })} />}
       <button type="button" className="nx-ph" style={{ width: 72, height: 96, padding: 0 }} data-testid={`thumb-${r.pid}`} aria-label={`Photos of ${r.name}`} disabled={!!still || sm} onClick={() => E.on.gallery(r)}>
         {r.shown && <img src={E.on.thumb ? E.on.thumb(r.shown) : r.shown} alt="" loading="lazy" decoding="async" draggable={false} onError={(e) => { if (e.currentTarget.src !== r.shown) e.currentTarget.src = r.shown; }} />}
       </button>
       <div className="nx-order__t">
-        <span className={cx("nx-clip", still && "nx-l3")} style={{ fontWeight: 600 }}>{r.name}</span>
+        <span className={cx("nx-clip nx-t-h", still && "nx-l3")}>{r.name}</span>
         <span className="nx-t-fn nx-num nx-clip">{price(r.price)} · <span data-testid={`total-${r.pid}`}>{E.on.totals ? totalText(R.total) : totalText(r.qty)}</span>{r.na && !r.uploadedAt ? " · New" : ""}</span>
         {r.uploadedAt && <span className="nx-t-fn nx-l2" data-testid={`uploaded-${r.pid}`}>Uploaded {dayLabel(r.uploadedAt)}</span>}
         {receiveText(r.receive) && <span className={cx("nx-t-fn nx-clip", r.receive.restock && "nx-yellow")} data-testid={`received-${r.pid}`}>{receiveText(r.receive, { central: false })}</span>}
@@ -168,11 +168,12 @@ export function BfRow({ r, gen: working, picked }) {
         {r.repostQueued && <span className="nx-t-fn nx-amber" data-testid={`repost-queued-${r.pid}`}>Repost queued — posts today</span>}
         {still ? (
           <div className="nx-live nx-order__f" data-testid={`settled-${r.pid}`}>
-            <span className={cx("nx-t-sub", done ? (/Rejected/.test(done.label) ? "nx-red" : "nx-green") : "nx-l2")} style={{ fontWeight: 600 }}>{done ? done.label : "Changed — tap the bar at the top to update"}</span>
+            <span className={cx("nx-t-sub", done ? (/Rejected/.test(done.label) ? "nx-red" : "nx-green") : "nx-l2")}><span className="nx-t-h">{done ? done.label : "Changed — tap the bar at the top to update"}</span></span>
             {done && done.undo && <Act act="undo" kind="tint" disabled={busy || !!done.undoing} onClick={done.undo} data-testid={`settled-undo-${r.pid}`}>{done.undoing ? "Undoing…" : "Undo"}</Act>}
           </div>
         ) : !sm && (
           <div className="nx-live nx-order__f" style={{ flexWrap: "wrap", gap: 8, padding: "6px 0" }} data-testid={`strip-${r.pid}`}>
+            {/* style: until the kit has a wrapping action row (asked of S145-REDESIGN) */}
             {a.approve && <Act act="approve" kind="fill" disabled={busy || a.approveDisabled} onClick={() => E.on.approve(r)} data-testid={`approve-${r.pid}`}>Approve</Act>}
             {a.noPrice && <span className="nx-t-fn nx-yellow" data-testid={`noprice-${r.pid}`}>No price, set price first</span>}
             {a.backToReview && <Act act="reset" disabled={busy} onClick={() => E.on.reset(r)} data-testid={`back-${r.pid}`}>Back to review</Act>}
@@ -182,12 +183,12 @@ export function BfRow({ r, gen: working, picked }) {
             {a.useCurrent && <Act act="use" kind={a.useCurrentPrimary ? "tint" : "grey"} disabled={busy} onClick={() => E.on.use(r, "current")} data-testid={`use-current-${r.pid}`}>Use current photo</Act>}
             {a.useAi && <Act act="use" disabled={busy} onClick={() => E.on.use(r, "generated")} data-testid={`use-ai-${r.pid}`}>Use AI photo</Act>}
             {(a.generate || a.regenerate) && <Act act="generate" kind={a.generate ? "tint" : "grey"} disabled={!!gen || r.generating} onClick={() => E.on.generate(r)} data-testid={`generate-${r.pid}`}>{a.regenerate ? "Regenerate" : "Generate"}{r.srcId ? " from your photo" : ""}</Act>}
-            <BfBoxTools r={r} a={a} tools={R.tools} busy={busy} gen={gen} on={E.on} />
             {a.replace && <Act act="replace" disabled={!!gen} onClick={() => E.on.replace(r)} data-testid={`replace-${r.pid}`}>Replace photo</Act>}
             {a.findOnline && <Act act="findOnline" disabled={!!gen} onClick={() => E.on.findOnline(r)} data-testid={`find-${r.pid}`}>Find online</Act>}
             {WRITES.some((w) => !tested(w)) && <span className="nx-t-fn nx-l3">{NOT_TESTED}</span>}
           </div>
         )}
+        {!still && !sm && <BfBoxTools r={r} a={a} tools={R.tools} busy={busy} gen={gen} on={E.on} />}
       </div>
     </div>
   );
@@ -209,6 +210,28 @@ function PostNow({ E }) {
   );
 }
 
+/**
+ * One posting time, as the old SchedulingPanel drew it: same-day pace → just the time; otherwise a tap opens a time
+ * box (not on a sent one) and leaving the box moves the time (makeMoveSlot, made for this row's sl). Off with
+ * "schedule" (KEEP_OFF): the box never opens and the move is guarded.
+ */
+export function SlotRow({ S, sl, E, sameDay, ok }) {
+  const k = `${S.today[0]}|${sl.i}`;
+  const move = makeMoveSlot({ setEditing: S.setEditing, sl, run: E.run, api: E.api, today: S.today });
+  const value = `${sl.size} photos${sl.status === "done" ? " ✓ sent" : ""}`;
+  if (ok && S.editing === k) {
+    return (
+      <label className="nx-field">
+        <span>{value}</span>
+        <input data-testid={`sched-time-${k}`} aria-label="Posting time" type="time" min="08:00" max="19:45" step="900" defaultValue={sl.at} onBlur={guard("schedule", move)} />
+      </label>
+    );
+  }
+  if (sameDay) return <Row title={sl.at} value={value} data-testid={`sched-slot-${k}`} />;
+  return <Row title={sl.at} value={value} sub={ok ? null : NOT_TESTED} button disabled={!ok || !!E.busy || sl.status === "done"}
+    onClick={guard("schedule", () => S.setEditing(k))} data-testid={`sched-slot-${k}`} data-act="schedule" />;
+}
+
 /** Scheduling: posting on or off, today's posting times, the most photos per album. Shown; its saves are off until tested. */
 function Scheduling({ E }) {
   const brain = E.d.brain;
@@ -224,10 +247,10 @@ function Scheduling({ E }) {
             <Row title="Today" value={`posted ${brain.posted ?? 0} · remaining ${brain.remaining ?? 0} · ${brain.todayPhotos ?? 0} photos`} />
           </Group>
           <Group header={`Posting times${brain.sameDay ? " · set by the same-day pace" : ""}`}>
-            {!S.today || !S.today[1] || !S.today[1].length ? <Row title="No posting windows left today." data-testid="scheduling-no-times" /> : S.today[1].map((sl) => <Row key={`${S.today[0]}|${sl.i}`} title={sl.at} value={`${sl.size} photos${sl.status === "done" ? " ✓ sent" : ""}`} sub={!brain.sameDay && !ok ? NOT_TESTED : null} data-testid={`sched-slot-${S.today[0]}|${sl.i}`} />)}
+            {!S.today || !S.today[1] || !S.today[1].length ? <Row title="No posting windows left today." data-testid="scheduling-no-times" /> : S.today[1].map((sl) => <SlotRow key={`${S.today[0]}|${sl.i}`} S={S} sl={sl} E={E} sameDay={!!brain.sameDay} ok={ok} />)}
           </Group>
           <Group header="Max per window" footer="5–30. The poster also lowers it by itself if a big album has trouble sending.">
-            <BfMaxPerWindow S={S} busy={E.busy} />
+            <BfMaxPerWindow S={S} busy={E.busy} onSave={makeSaveAlbumMax({ maxDraft: S.maxDraft, setMaxDraft: S.setMaxDraft, run: E.run, api: E.api })} />
           </Group>
         </>
       )}
@@ -305,7 +328,7 @@ function Viewer({ E }) {
             {r.noPrice && <p className="nx-t-fn nx-yellow" style={{ margin: 0, textAlign: "center" }}>No price, set price first</p>}
             {canRegen && <Button kind="tint" disabled={!tested("generate") || busy || !!r.generating} onClick={guard("generate", () => E.regenerateInViewer(r))} data-testid="viewer-regenerate">{r.generating ? "Queued…" : a.generate ? "Generate" : "Regenerate"}{tested("generate") ? "" : ` (${NOT_TESTED})`}</Button>}
             {kind ? <Button disabled={!tested("approve") || busy || !!r.generating} onClick={guard("approve", () => E.approveInViewer(r, g, kind))} data-testid="viewer-approve">Approve{tested("approve") ? "" : ` (${NOT_TESTED})`}</Button>
-              : isApprovedRow(r) ? <p className="nx-t-sub nx-green" style={{ margin: 0, textAlign: "center", fontWeight: 600 }} data-testid="viewer-approved">Approved ✓</p> : null}
+              : isApprovedRow(r) ? <p className="nx-t-sub nx-green" style={{ margin: 0, textAlign: "center" }} data-testid="viewer-approved"><span className="nx-t-h">Approved ✓</span></p> : null}
             <div style={{ display: "flex", gap: 8 }}>
               <Button kind="grey" disabled={E.viewerIx <= 0} onClick={() => E.stepViewer(-1)} data-testid="viewer-back-product">Previous</Button>
               <Button kind="grey" disabled={!(E.viewerIx >= 0 && E.viewerIx < E.viewerList.length - 1)} onClick={() => E.stepViewer(1)} data-testid="viewer-next-product">Next product</Button>
@@ -349,7 +372,7 @@ function FindOnline({ E }) {
           {result.candidates.map((c, k) => (
             <button type="button" key={c.imageUrl} data-testid={`cand-${k}`} disabled={!ok || !!picking} onClick={guard("findOnline", () => E.pickOnline(f.r, c))} style={{ display: "grid", gap: 4, textAlign: "left", padding: 0 }}>
               <span className="nx-ph" style={{ width: "100%", aspectRatio: "1 / 1" }}><img src={c.thumb || c.imageUrl} alt={`From ${c.site}`} referrerPolicy="no-referrer" style={{ objectFit: "contain" }} /></span>
-              <span className="nx-t-fn nx-clip" style={{ fontWeight: 600 }} data-testid={`cand-site-${k}`}>{c.site}</span>
+              <span className="nx-t-fn nx-clip" data-testid={`cand-site-${k}`}><span className="nx-t-h">{c.site}</span></span>
               <span className="nx-t-fn nx-l2">{picking === c.imageUrl ? "Saving at full size…" : `${c.width}×${c.height}`}</span>
             </button>
           ))}
@@ -388,7 +411,7 @@ function SelectBar({ E }) {
   return (
     <div className="nx-foot" data-testid="select-bar">
       <div className="nx-t-sub" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ flex: 1, fontWeight: 600 }} data-testid="select-count">{E.progress || `${E.selected.size} selected`}{!E.progress && !E.selSaved && <span className="nx-t-fn nx-l2" data-testid="sel-saving"> · saving…</span>}</span>
+        <span className="nx-t-h" style={{ flex: 1 }} data-testid="select-count">{E.progress || `${E.selected.size} selected`}{!E.progress && !E.selSaved && <span className="nx-t-fn nx-l2" data-testid="sel-saving"> · saving…</span>}</span>
         {!ok && <span className="nx-t-fn nx-l3">{NOT_TESTED}</span>}
         <button type="button" className="nx-cap nx-cap--grey" disabled={!tested("bf.select")} onClick={guard("bf.select", E.clearSel)} data-testid="bulk-clear">Clear</button>
       </div>
