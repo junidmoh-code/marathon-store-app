@@ -57,7 +57,8 @@ vi.mock("./shared", async () => { const R = await import("react"); return { Prod
 vi.mock("../parts/parts.css", () => ({}));
 vi.mock("../parts", async () => {
   const R = await import("react");
-  return { Field: ({ onChange, onEnter, error, ...p }) => R.createElement("input", { ...p, "data-error": error || "", onChange: (e) => onChange(e.target.value), onKeyDown: (e) => { if (e.key === "Enter") onEnter?.(e.target.value); } }) };
+  return { TextArea: ({ label, value, onChange, max, rows, disabled, placeholder }) => R.createElement("textarea", { "aria-label": label, value, disabled, placeholder, onChange: (e) => onChange(e.target.value) }),
+    Field: ({ onChange, onEnter, error, ...p }) => R.createElement("input", { ...p, "data-error": error || "", onChange: (e) => onChange(e.target.value), onKeyDown: (e) => { if (e.key === "Enter") onEnter?.(e.target.value); } }) };
 });
 vi.mock("../kit", async () => {
   const R = await import("react");
@@ -211,7 +212,7 @@ describe("Online Product (C323-C326, C331)", () => {
     expect(S.calls.filter((c) => c[0] === "publishProduct")).toEqual([]);
   });
 
-  it("photos: select, move, remove behind Keep/Remove; AI Studio only with the grant, and it opens today's app", async () => {
+  it("photos: select, move, remove behind Keep/Remove; AI Studio only with the grant, and its paid Generate stays off", async () => {
     S.bodies.p1 = AWAIT("Runner Grey Sneaker", { photos: ["https://example.test/a.jpg", "https://example.test/b.jpg"] });
     let t = await render(<App><PublishDetail pid="p1" /></App>);
     expect(byAct(t, "move-left")).toHaveLength(0);
@@ -227,7 +228,14 @@ describe("Online Product (C323-C326, C331)", () => {
     t = await render(<App><PublishDetail pid="p2" /></App>);
     await press(find(t, (p) => p["data-thumb"] && /Photo 1/.test(p["aria-label"]))[0]);
     await press(byAct(t, "ai-studio")[0]);
-    expect(S.old).toEqual([["products.publish", "#shopify/p2"]]);
+    // The card is open (P23-publish-studio.jsx). Generate is paid: on the never-on list, so it is off even with every
+    // write switched on here, and a press reaches no server call.
+    const gen = byAct(t, "ai-generate")[0];
+    expect(gen.props.disabled).toBe(true);
+    expect(text(gen)).toBe("Not tested yet");
+    await act(async () => { await gen.props.onClick(); });
+    expect(S.paid).toEqual([]);
+    expect(S.old).toEqual([]);
   });
 });
 
