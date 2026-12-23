@@ -47,6 +47,18 @@ export const DATA = {
     const off = { at, actor: "qa-super", reasonCode: "switched_off", detail: "switched off with the On/Off control on the product page" };
     set("p1700000037351", { state: "live", liveState: "off", desiredState: "off", nameApprovedAt: at - d.DAY, cleanNameSource: "manual", lastOff: off, offLog: { [at]: off } });
   },
+  // Layby parcels (P05): two more requests at Hub 1 whose sale is there, so the parcel's photo and size show: one item, and two items
+  // (src/components/layby/laybyItems.js reads pos/sales/{saleId}/lineItems; the pull is as src/components/layby/SCHEMA.md has it).
+  "layby-parcels": (r, d) => {
+    const line = (p, size) => ({ productId: p.id, size, name: p.name, brand: p.brand, qty: 1, refundedQty: 0 });
+    for (const [n, name, lines] of [["one", "Testing Parcel One", { L1: line(d.SHOES[5], "8") }], ["two", "Testing Parcel Two", { L1: line(d.SHOES[7], "5.5"), L2: line(d.SHOES[8], "11") }]]) {
+      const id = `qa-layby-${n}`, invoiceNo = n === "one" ? "L-00091" : "L-00092", itemCount = Object.keys(lines).length, at = new Date(d.NOW - (n === "one" ? 2 : 3) * d.HOUR).toISOString(), dueDate = new Date(d.NOW + 20 * d.DAY).toISOString().slice(0, 10);
+      const both = { laybyId: id, saleId: `qa-sale-${n}`, invoiceNo, storageHub: "hub1", customerName: name, customerPhone: "0710000000", itemCount, balanceRemaining: 129900, dueDate };
+      r.laybys[id] = { ...both, status: "pullRequested", originStore: "marathon-pe", createdAt: at };
+      r.laybyPulls[`qa-pull-${n}`] = { ...both, pullId: `qa-pull-${n}`, status: "pending", disposition: "collect", requestingStore: "marathon-pe", requestedAt: at };
+      ((r.pos ||= {}).sales ||= {})[`qa-sale-${n}`] = { lineItems: lines };
+    }
+  },
   // Concrete (P05): two asks to Hub 2, for shoes it holds.
   "hub2-concrete": (r, d) => Object.assign(r.refill_engine.pineDesigner.open, Object.fromEntries([[0, "4", 2], [6, "5", 1]].map(([i, size, qty], n) => [`qa-pd2-${n}`,
     { productId: d.SHOES[i].id, size, qty, source: "hub2", hub: "hub2", requestingLocation: "hub3", status: "open", createdAt: new Date(d.NOW - (3 - n) * d.HOUR).toISOString() }]))),
