@@ -187,8 +187,8 @@ function CountTab({ E }) {
       ) : <Note>Pick up a shoe and photograph the label inside the tongue: the style number brings up its count. Not the shop barcode sticker, not the box.</Note>}
       {off && off.laybyItems > 0 && <Group footer={<Warn text={`${off.laybyItems} layby unit${off.laybyItems === 1 ? "" : "s"} pulled to shops are still booked at this hub. The layby records carry no product or size, so a shelf here can be short by units this screen cannot name. If a shortfall looks layby-shaped, flag it rather than adjusting.`} />}><div /></Group>}
       <div style={{ ...pad, marginBottom: 12 }} data-testid="count-reader">
-        <TongueLabelReader big busy={E.busy || !mayWrite("link") || !mayWrite("labelRead")} onCode={(code, meta) => { if (!mayWrite("link") || !mayWrite("labelRead")) return; E.handleStyleNumber(code, meta); }}
-          onTokens={(tokens, meta) => { if (!mayWrite("link") || !mayWrite("labelRead")) return; E.handleAliasTokens(tokens, meta); }} />
+        <TongueLabelReader big busy={E.busy || !mayWrite("link") || !mayWrite("labelRead")} onCode={(code, meta) => { if (!mayWrite("labelRead")) return; if (!mayWrite("link")) return; E.handleStyleNumber(code, meta); }}
+          onTokens={(tokens, meta) => { if (!mayWrite("labelRead")) return; if (!mayWrite("link")) return; E.handleAliasTokens(tokens, meta); }} />
         {(!mayWrite("link") || !mayWrite("labelRead")) && <Untested />}
       </div>
       <Search value={E.query} onChange={E.setQuery} placeholder="Or search by name" />
