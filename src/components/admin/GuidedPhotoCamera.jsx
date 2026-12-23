@@ -74,8 +74,8 @@ export function GuideOutline({ step, frameW, frameH, strokeWidth = 2.5 }) {
 }
 
 const ghostBtn = {
-  background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.2)", borderRadius: 12,
-  color: "rgba(255,255,255,.85)", fontSize: 13, fontWeight: 700, padding: "10px 16px", cursor: "pointer",
+  background: "rgba(140,155,180,.22)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 999,
+  color: "#FFFFFF", fontSize: 14, fontWeight: 600, padding: "10px 18px", minHeight: 44, cursor: "pointer",
 };
 
 export default function GuidedPhotoCamera({ step, onCapture, onFallback, onClose }) {
@@ -175,15 +175,15 @@ export default function GuidedPhotoCamera({ step, onCapture, onFallback, onClose
       {error ? (
         <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
           <div style={{ textAlign: "center", maxWidth: 320 }}>
-            <div style={{ color: "#FF9B9B", fontSize: 14, lineHeight: 1.5, marginBottom: 10 }}>
+            <div style={{ color: "#FF8078", fontSize: 14, lineHeight: 1.5, marginBottom: 10 }}>
               Camera unavailable on this device — choose the photo instead.
             </div>
-            <div style={{ color: "rgba(255,255,255,.6)", fontSize: 12.5, lineHeight: 1.5, marginBottom: 14 }}>
+            <div style={{ color: "#A7AFBD", fontSize: 13, lineHeight: 1.5, marginBottom: 14 }}>
               {step.instruction}
             </div>
             <button type="button" onClick={onFallback}
-              style={{ background: "rgba(232,115,10,.2)", border: "2px solid rgba(232,115,10,.6)", borderRadius: 12,
-                       color: "#F0F2F7", minHeight: 50, padding: "0 20px", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>
+              style={{ background: "#E8730A", border: "1px solid transparent", borderRadius: 999,
+                       color: "#160A00", minHeight: 50, padding: "0 24px", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>
               Choose from photos
             </button>
           </div>
@@ -202,12 +202,12 @@ export default function GuidedPhotoCamera({ step, onCapture, onFallback, onClose
             </svg>
           </div>
           <div style={{ padding: "14px 18px 30px" }}>
-            <div style={{ color: "rgba(255,255,255,.75)", fontSize: 13.5, fontWeight: 600, textAlign: "center", marginBottom: 12 }}>
+            <div style={{ color: "#D3D8E2", fontSize: 14, fontWeight: 600, textAlign: "center", marginBottom: 12 }}>
               {step.instruction}
             </div>
             <button type="button" onClick={shoot} disabled={shooting}
-              style={{ width: "100%", minHeight: 62, borderRadius: 15, fontSize: 17, fontWeight: 800, cursor: "pointer",
-                       background: "rgba(232,115,10,.2)", border: "2px solid rgba(232,115,10,.6)", color: "#F0F2F7",
+              style={{ width: "100%", minHeight: 62, borderRadius: 999, fontSize: 17, fontWeight: 800, cursor: "pointer",
+                       background: "#E8730A", border: "1px solid transparent", color: "#160A00",
                        opacity: shooting ? 0.6 : 1 }}>
               {shooting ? "Taking photo…" : "◉ Take photo"}
             </button>
@@ -228,13 +228,13 @@ export function GuidedPhotoStep({ step, filled, previewUrl, onFile, invalid, dis
   const fileRef = useRef(null);
   const pick = () => { if (fileRef.current) fileRef.current.click(); };
   const take = () => { if (cameraStreamAvailable()) setCameraOpen(true); else pick(); };
-  const borderColor = invalid ? "#F87171" : filled ? "rgba(74,222,128,.55)" : "rgba(232,115,10,.28)";
+  const borderColor = invalid ? "#FF453A" : filled ? "rgba(48,209,88,.45)" : "rgba(255,255,255,.14)";
 
   return (
-    <div style={{ display: "flex", gap: 12, alignItems: "stretch", background: "rgba(232,115,10,.05)",
-                  border: `2px ${filled ? "solid" : "dashed"} ${borderColor}`, borderRadius: 12, padding: 12 }}>
+    <div style={{ display: "flex", gap: 12, alignItems: "stretch", background: "rgba(140,155,180,.08)",
+                  border: `1px ${filled ? "solid" : "dashed"} ${borderColor}`, borderRadius: 14, padding: 12 }}>
       <div style={{ width: 72, height: 72, flexShrink: 0, borderRadius: 10, overflow: "hidden",
-                    background: "rgba(255,255,255,.04)", border: "1px solid rgba(232,115,10,.2)" }}>
+                    background: "#1A1E27", border: "1px solid rgba(160,175,200,.16)" }}>
         {previewUrl
           ? <img src={previewUrl} alt={step.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           : (
@@ -245,20 +245,20 @@ export function GuidedPhotoStep({ step, filled, previewUrl, onFile, invalid, dis
       </div>
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 14, fontWeight: 800, color: "#fff" }}>{step.title}</span>
-          {filled && <span style={{ fontSize: 11, fontWeight: 800, color: "#4ADE80" }}>✓ TAKEN</span>}
-          {!filled && step.required && <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".06em", color: "#F87171" }}>REQUIRED</span>}
+          <span style={{ fontSize: 15, fontWeight: 700, color: "#FFFFFF" }}>{step.title}</span>
+          {filled && <span style={{ fontSize: 11, fontWeight: 800, color: "#6FE08C" }}>✓ TAKEN</span>}
+          {!filled && step.required && <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".06em", color: "#FF8078" }}>REQUIRED</span>}
         </div>
-        <div style={{ fontSize: 12, color: "rgba(240,242,247,.646)", lineHeight: 1.4 }}>{step.instruction}</div>
+        <div style={{ fontSize: 12, color: "#A7AFBD", lineHeight: 1.4 }}>{step.instruction}</div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 2 }}>
           <button type="button" onClick={take} disabled={disabled}
-            style={{ background: "rgba(232,115,10,.18)", border: "1px solid rgba(232,115,10,.55)", borderRadius: 10,
-                     color: "#F0F2F7", fontSize: 13, fontWeight: 800, padding: "9px 14px", minHeight: 40, cursor: "pointer" }}>
+            style={{ background: "rgba(232,115,10,.18)", border: "1px solid rgba(232,115,10,.5)", borderRadius: 999,
+                     color: "#FF9A3D", fontSize: 13, fontWeight: 800, padding: "9px 16px", minHeight: 44, cursor: "pointer" }}>
             {filled ? "Retake" : `Take ${step.title.toLowerCase()}`}
           </button>
           <button type="button" onClick={pick} disabled={disabled}
-            style={{ background: "transparent", border: "1px solid rgba(255,255,255,.16)", borderRadius: 10,
-                     color: "rgba(240,242,247,.65)", fontSize: 12.5, fontWeight: 700, padding: "9px 12px", minHeight: 40, cursor: "pointer" }}>
+            style={{ background: "rgba(140,155,180,.12)", border: "1px solid rgba(160,175,200,.16)", borderRadius: 999,
+                     color: "#D3D8E2", fontSize: 13, fontWeight: 600, padding: "9px 14px", minHeight: 44, cursor: "pointer" }}>
             Choose from photos
           </button>
         </div>

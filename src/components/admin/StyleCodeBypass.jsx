@@ -24,12 +24,13 @@ import {
 } from "./styleCodeGateLogic";
 import { searchProducts } from "../../utils/productSearch";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+import { T, R, sg } from "../../theme/tokens";
 
 const BLUE = "#E8730A";
-const AMBER = "#FBBF24";
-const RED = "#F87171";
+const AMBER = "#FFD15C";
+const RED = "#FF8078";
 
-const meta = { fontSize: 12, color: "rgba(240,242,247,.634)", lineHeight: 1.5 };
+const meta = { fontSize: 12, color: "#A7AFBD", lineHeight: 1.5 };
 
 export default function StyleCodeBypass({ products, onCancel, onConfirm }) {
   const [name, setName] = useState("");
@@ -66,19 +67,19 @@ export default function StyleCodeBypass({ products, onCancel, onConfirm }) {
   }
 
   return (
-    <div style={{ border: `1px solid ${AMBER}55`, background: "rgba(251,191,36,.06)",
-                  borderRadius: 14, padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={{ border: `1px solid ${AMBER}55`, background: "rgba(251,191,36,.07)",
+                  borderRadius: R.md, padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ fontSize: 14.5, fontWeight: 800, color: AMBER }}>Adding without a style code</div>
       <div style={{ ...meta, lineHeight: 1.6 }}>
         This product won't be protected against duplicates the way coded products are, so the
-        name check below is the <b style={{ color: "rgba(240,242,247,.7)" }}>only</b> thing standing
+        name check below is the <b style={{ color: T.label }}>only</b> thing standing
         between this and a second copy of a shoe we already have.
       </div>
 
       {/* 1 — the name */}
       <div>
         <div style={{ ...meta, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase",
-                      color: "rgba(240,242,247,.646)", marginBottom: 7 }}>
+                      color: T.label2, marginBottom: 8 }}>
           1 · What is it called?
         </div>
         <input
@@ -86,8 +87,8 @@ export default function StyleCodeBypass({ products, onCancel, onConfirm }) {
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); runSearch(); } }}
-          style={{ background: "#04060A", border: "2px solid rgba(232,115,10,.28)", borderRadius: 10,
-                   padding: "13px 14px", color: "#fff", fontSize: 15, fontWeight: 600, outline: "none",
+          style={{ ...sg.field,
+                   padding: "13px 14px", fontSize: 16, fontWeight: 600, outline: "none",
                    width: "100%", boxSizing: "border-box", minHeight: 48 }}
         />
       </div>
@@ -95,14 +96,14 @@ export default function StyleCodeBypass({ products, onCancel, onConfirm }) {
       {/* 2 — the duplicate check, mandatory */}
       <div>
         <div style={{ ...meta, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase",
-                      color: "rgba(240,242,247,.646)", marginBottom: 7 }}>
+                      color: T.label2, marginBottom: 8 }}>
           2 · Check we don't already have it
         </div>
         <button type="button" disabled={trimmed.length < 3} onClick={runSearch}
-          style={{ background: trimmed.length < 3 ? "rgba(232,115,10,.12)" : "rgba(232,115,10,.18)",
-                   border: `1px solid ${trimmed.length < 3 ? "rgba(232,115,10,.2)" : BLUE}`,
-                   color: trimmed.length < 3 ? "rgba(240,242,247,.622)" : "#fff",
-                   borderRadius: 10, padding: "12px 14px", fontSize: 13.5, fontWeight: 700,
+          style={{ background: trimmed.length < 3 ? T.fill2 : T.accentSoft,
+                   border: `1px solid ${trimmed.length < 3 ? T.separator : BLUE}`,
+                   color: trimmed.length < 3 ? T.label3 : T.accentText,
+                   borderRadius: R.pill, padding: "12px 14px", fontSize: 13.5, fontWeight: 700,
                    cursor: trimmed.length < 3 ? "not-allowed" : "pointer", width: "100%", minHeight: 46 }}>
           {duplicatesShown ? "Search again" : "Search existing products"}
         </button>
@@ -110,7 +111,7 @@ export default function StyleCodeBypass({ products, onCancel, onConfirm }) {
         {duplicatesShown && (
           <div style={{ marginTop: 10 }}>
             {matches.length === 0 ? (
-              <div style={{ ...meta, color: "#4ADE80" }}>
+              <div style={{ ...meta, color: T.greenText }}>
                 ✓ No existing product matches “{searchedName}”.
               </div>
             ) : (
@@ -122,13 +123,13 @@ export default function StyleCodeBypass({ products, onCancel, onConfirm }) {
                 <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 220, overflowY: "auto" }}>
                   {matches.map((m) => (
                     <div key={m.id} style={{ display: "flex", gap: 10, alignItems: "center",
-                                             background: "rgba(255,255,255,.04)", borderRadius: 10, padding: 8 }}>
+                                             background: T.fill2, borderRadius: R.sm, padding: 8 }}>
                       <div style={{ width: 40, height: 40, borderRadius: 8, overflow: "hidden", flexShrink: 0,
-                                    background: "rgba(255,255,255,.05)" }}>
+                                    background: T.elev3 }}>
                         {m.photoUrl && <PrimaryPhoto product={m} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
                       </div>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 13, color: "#fff", fontWeight: 600 }}>{m.name || "Unnamed"}</div>
+                        <div style={{ fontSize: 13, color: T.label, fontWeight: 600 }}>{m.name || "Unnamed"}</div>
                         <div style={{ ...meta, fontSize: 11 }}>{m.category || ""}</div>
                       </div>
                     </div>
@@ -143,7 +144,7 @@ export default function StyleCodeBypass({ products, onCancel, onConfirm }) {
       {/* 3 — the reason */}
       <div>
         <div style={{ ...meta, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase",
-                      color: "rgba(240,242,247,.646)", marginBottom: 7 }}>
+                      color: T.label2, marginBottom: 8 }}>
           3 · Why is there no code?
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -151,10 +152,11 @@ export default function StyleCodeBypass({ products, onCancel, onConfirm }) {
             const on = reason === r.key;
             return (
               <button key={r.key} type="button" onClick={() => setReason(r.key)}
-                style={{ textAlign: "left", background: on ? "rgba(232,115,10,.14)" : "rgba(255,255,255,.03)",
-                         border: `${on ? 2 : 1}px solid ${on ? BLUE : "rgba(255,197,143,.16)"}`,
-                         borderRadius: 10, padding: "11px 13px", cursor: "pointer", minHeight: 46 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700, color: on ? "#fff" : "rgba(240,242,247,.8)" }}>{r.label}</div>
+                style={{ textAlign: "left", background: on ? T.accentSoft : T.fill2,
+                         border: `1px solid ${on ? BLUE : T.separator}`,
+                         boxShadow: on ? `inset 0 0 0 1px ${T.accent}` : "none",
+                         borderRadius: R.sm, padding: "11px 13px", cursor: "pointer", minHeight: 46 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: on ? T.label : T.label2 }}>{r.label}</div>
                 <div style={{ ...meta, fontSize: 11.5, marginTop: 2 }}>{r.hint}</div>
               </button>
             );
@@ -173,14 +175,14 @@ export default function StyleCodeBypass({ products, onCancel, onConfirm }) {
 
       <button type="button" disabled={!ready}
         onClick={ready ? () => onConfirm({ name: trimmed, reason }) : undefined}
-        style={{ background: ready ? AMBER : "rgba(251,191,36,.14)", border: "none",
-                 color: ready ? "#3b2c00" : "rgba(240,242,247,.622)", borderRadius: 12,
+        style={{ background: ready ? AMBER : T.fill2, border: "none",
+                 color: ready ? "#3b2c00" : T.label3, borderRadius: R.pill,
                  padding: "14px 20px", fontSize: 14.5, fontWeight: 800,
                  cursor: ready ? "pointer" : "not-allowed", minHeight: 50 }}>
         Add without a style code
       </button>
       <button type="button" onClick={onCancel}
-        style={{ ...meta, background: "none", border: "none", cursor: "pointer", padding: 6 }}>
+        style={{ ...meta, fontSize: 14, fontWeight: 600, color: T.label2, background: "none", border: "none", cursor: "pointer", padding: 6, minHeight: 44 }}>
         ← Back to the style code
       </button>
     </div>

@@ -47,6 +47,7 @@ import { rankCandidates, TIER_EXACT_CODE } from "../../utils/productDupMatch.js"
 import { resolveDuplicateChoice, totalsKnowable, DUP_RESOLVED } from "./duplicateGate.js";
 import { topCategory } from "../../utils/productCategory.js";
 import { loadTotals, cachedTotals, totalsFailed } from "../stock/networkTotalsStore.js";
+import { T, R, sg } from "../../theme/tokens";
 
 // ── THE TWO NUMBERS, NAMED ───────────────────────────────────────────────────
 // 250ms is long enough that a typed article code is matched once rather than
@@ -201,9 +202,8 @@ export default function DuplicateSuggestPanel({
   // (Fable spec review, PR #594: C2.11.)
   const createNew = (
     <button type="button" onClick={() => { setDismissedFor(query); if (onCreateNew) onCreateNew(); }}
-      style={{ alignSelf: "flex-start", background: "transparent", border: "1px solid rgba(255,197,143,.28)",
-               color: "rgba(240,242,247,.72)", borderRadius: 10, padding: "9px 14px",
-               fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>
+      style={{ ...sg.quiet, alignSelf: "flex-start", borderRadius: R.pill, padding: "9px 16px",
+               fontSize: 13, minHeight: 44, cursor: "pointer" }}>
       None of these — create new
     </button>
   );
@@ -212,15 +212,15 @@ export default function DuplicateSuggestPanel({
   if (choice.kind === DUP_RESOLVED && !overridden) {
     return (
       <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 10 }}>
-        <div style={{ ...HEAD, color: "#FBBF24", marginBottom: 0 }}>Already in the catalogue</div>
-        <div style={{ fontSize: 12.5, color: "rgba(240,242,247,.62)", lineHeight: 1.5 }}>
-          This code is already <b style={{ color: "#fff" }}>{choice.row.product.name || "a product"}</b>. Add
+        <div style={{ ...HEAD, color: T.amberText, marginBottom: 0 }}>Already in the catalogue</div>
+        <div style={{ fontSize: 13, color: T.label2, lineHeight: 1.5 }}>
+          This code is already <b style={{ color: T.label }}>{choice.row.product.name || "a product"}</b>. Add
           the stock you have typed to it — you do not need to create it again.
         </div>
         {cards([choice.row], "ADD STOCK TO IT →")}
         <button type="button" onClick={() => setOverrideFor(query)}
-          style={{ alignSelf: "flex-start", background: "transparent", border: "none", padding: 0,
-                   color: "#FF9A3D", fontSize: 12.5, fontWeight: 700, cursor: "pointer",
+          style={{ alignSelf: "flex-start", background: "transparent", border: "none", padding: "8px 0", minHeight: 44,
+                   color: T.accentText, fontSize: 13, fontWeight: 700, cursor: "pointer",
                    textDecoration: "underline" }}>
           Not this one?
         </button>
@@ -233,13 +233,13 @@ export default function DuplicateSuggestPanel({
     <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 16 }}>
       {exact.length > 0 && (
         <div>
-          <div style={{ ...HEAD, color: "#FBBF24" }}>Already in the catalogue</div>
+          <div style={{ ...HEAD, color: T.amberText }}>Already in the catalogue</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{cards(exact, "USE THIS →")}</div>
         </div>
       )}
       {similar.length > 0 && (
         <div>
-          <div style={{ ...HEAD, color: "rgba(240,242,247,.646)" }}>Possibly the same</div>
+          <div style={{ ...HEAD, color: T.label3 }}>Possibly the same</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{cards(similar, "USE THIS →")}</div>
         </div>
       )}
