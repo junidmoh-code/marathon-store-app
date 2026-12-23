@@ -16,7 +16,8 @@ globalThis.document = globalThis.document || {
   getElementById: () => ({}), querySelector: () => null, querySelectorAll: () => [], activeElement: null, body: {},
   addEventListener() {}, removeEventListener() {}, createElement: () => ({ getContext: () => null }),
 };
-globalThis.requestAnimationFrame = globalThis.requestAnimationFrame || ((fn) => fn());
+globalThis.requestAnimationFrame = globalThis.requestAnimationFrame || ((fn) => { fn(); return 0; });
+globalThis.cancelAnimationFrame = globalThis.cancelAnimationFrame || (() => {});
 vi.mock("react-dom", async (orig) => ({ ...(await orig()), createPortal: (c) => c }));
 
 // ── every way out of this process, shut ──
