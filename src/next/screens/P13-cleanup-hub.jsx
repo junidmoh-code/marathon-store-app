@@ -84,6 +84,8 @@ export function HubCleanupScreen() {
               onClick={() => { if (off) return; E.setHub(h); }} />;
           })}
         </Group>
+        {/* Today this card's other segment, "Duplicates" (DuplicatesHome.jsx), is one tap away. */}
+        {SCREENS["stock.duplicates.review"] && <Group><NavRow to="stock.duplicates.review" icon="swap" title="Possible Duplicates" /></Group>}
       </Page>
     );
   }

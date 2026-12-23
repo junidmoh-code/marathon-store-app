@@ -28,7 +28,7 @@ export const useMergeOffer = () => useSyncExternalStore((f) => { subs.add(f); re
 export function useOfferMerge(props, backTitle, key = "stock.duplicates.merge") {
   const nav = useNav(), scr = useScreen(); const open = !!props; const id = useRef(0); const mine = useRef(null);
   useLayoutEffect(() => {
-    if (open) { if (!mine.current) mine.current = { n: ++id.current }; setOffer({ ...props, from: scr.id, n: mine.current.n }); }
+    if (open) { if (!mine.current) mine.current = { n: ++id.current }; setOffer({ ...props, from: scr.id, n: mine.current.n, door: key }); }
     else { mine.current = null; if (offer && offer.from === scr.id) setOffer(null); }
   });
   useEffect(() => { if (open) nav.push(key, { title: backTitle }); }, [open]);   // eslint-disable-line react-hooks/exhaustive-deps
