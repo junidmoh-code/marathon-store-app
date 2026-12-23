@@ -60,7 +60,9 @@ function LocatorSearch() {
     <div role="list">{search.items.map((p) => <ProductRow key={p.id} product={p} onOpen={L.open} />)}</div>
     {search.total > search.items.length && <p className="nx-t-fn nx-l2 nx-num" style={{ textAlign: "center", margin: "12px var(--m-side) 24px" }}>Showing {search.items.length} of {search.total}. Keep typing to narrow.</p>}
   </>;
-  return <NavProvider nav={navHere}><Page title={STOCK_LOCATOR_NAME} trail={<Live online={L.online} />} under={field}>{body}</Page></NavProvider>;
+  // Today's line under the name (StockLocator.jsx header), over the large title as the shop's name is on Order.
+  const sub = <span className="nx-context nx-l2" style={{ color: "var(--m-l2)" }}>Find and track stock across all locations</span>;
+  return <NavProvider nav={navHere}><Page title={STOCK_LOCATOR_NAME} context={sub} trail={<Live online={L.online} />} under={field}>{body}</Page></NavProvider>;
 }
 
 function ProductRow({ product: p, onOpen }) {
