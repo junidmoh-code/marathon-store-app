@@ -17,47 +17,16 @@ import { GLASS_SOLID, bGreen, bGhost, GRAY, GREEN, AMBER, BLUE_L, input } from "
 import { formatSize } from "../../utils/sizeLabel";
 import { SizeTag } from "../SizeTag";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
+/*@engine*/
+import {
+  useBarcodePrintEngine,
+} from "./BarcodePrint.engine.jsx";
+/*@engine end*/
 
-export default function BarcodePrint({ product, items, onClose }) {
-  // items: [{ size, added }] — the sizes just saved, and units added per size.
-  const [codes, setCodes] = useState(null);     // { size: { code, reused } } | null
-  const [err, setErr] = useState(null);
-  const [sel, setSel] = useState(() => Object.fromEntries(items.map(it => [it.size, true])));
-  const [counts, setCounts] = useState(() => Object.fromEntries(items.map(it => [it.size, String(Math.max(0, it.added || 0))])));
-  const [transport, setTransportState] = useState(defaultTransportId);
-  const setTransport = (id) => { rememberTransport(id); setTransportState(id); };
-  const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState(null);
-  const [lightbox, setLightbox] = useState(false);   // full-screen product photo
-  const flash = (kind, text) => { setToast({ kind, text }); setTimeout(() => setToast(null), 3800); };
-
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const res = await ensureBarcodes(product.id, items.map(it => it.size));
-        if (alive) setCodes(res);
-      } catch (e) {
-        if (alive) setErr(String(e?.message || e));
-      }
-    })();
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [product.id]);
-
-  const doPrint = async () => {
-    if (!codes) return;
-    const toPrint = items
-      .filter(it => sel[it.size])
-      .map(it => ({ code: codes[it.size]?.code, productName: product.name, size: it.size, count: parseInt(counts[it.size], 10) || 0 }))
-      .filter(it => it.code && it.count > 0);
-    if (!toPrint.length) return flash("err", "Select at least one size with a count above 0.");
-    setBusy(true);
-    const res = await printLabels({ items: toPrint, transport });
-    setBusy(false);
-    if (res.ok) flash("ok", `Sent ${res.printed} label(s) to ${res.routeLabel || TRANSPORTS.find(t => t.id === transport)?.label}.`);
-    else flash("err", `Print failed: ${res.error} — codes are saved; you can retry or scan on screen.`);
-  };
+export default function BarcodePrint({ product, items, onClose }) {/*@lifted useBarcodePrintEngine (BarcodePrint.engine.jsx)*/
+  const {
+    codes, err, sel, setSel, counts, setCounts, transport, setTransport, busy, toast, lightbox, setLightbox, doPrint,
+  } = useBarcodePrintEngine({ product, items, onClose });/*@back*/
 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}
