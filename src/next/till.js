@@ -10,7 +10,7 @@ export const mayPair = () => writeSwitch(PASSED)("btTill");
 
 export function refusePairing(win = globalThis.window, may = mayPair()) {
   if (may || !win?.location?.hash?.startsWith("#bt-pair=")) return false;
-  win.history.replaceState(null, "", win.location.pathname + win.location.search);
+  try { win.history.replaceState(null, "", win.location.pathname + win.location.search); } catch { win.location.hash = ""; }   // it must never stop the app from starting
   win.setTimeout(() => win.alert("Pairing with a till is not tested yet in the new app. This tablet was not paired. Use the current app."), 0);
   return true;
 }
