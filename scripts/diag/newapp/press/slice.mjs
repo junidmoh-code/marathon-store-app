@@ -10,7 +10,7 @@ const area = (name, key) => ({ name, as: "super", go: (p) => p.tap(`.nx-tab[data
 
 export const screens = [
   // On purpose: the brand and price fields open UNDER the segments, so the list below them, with its "Display pairs today" line, makes room.
-  { name: "shop-order", as: "assistant", may: LIST, allow: [{ check: "select", el: "div.nx-stickybar", why: UNDER }, { check: "shift", el: "div.nx-stickybar", why: UNDER }], steps: [
+  { name: "shop-order", as: "assistant", may: LIST, found: "[role=list]", allow: [{ check: "select", el: "div.nx-stickybar", why: UNDER }, { check: "shift", el: "div.nx-stickybar", why: UNDER }], steps: [
     { name: "size sheet opens", do: product },
     { name: "menu opens", do: (p) => p.tap("[aria-haspopup=menu]") },
     { name: "cart bar appears", do: cart, lands: "[data-testid=cart-bar]" },

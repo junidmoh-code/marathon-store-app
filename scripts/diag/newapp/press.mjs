@@ -30,7 +30,9 @@
 //     go: async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.say(".nx-row", "Stock Locator"); },
 //     // all optional:
 //     steps: [{ name: "filter sheet opens", do: async (p) => { await p.tap("[data-testid=filter]"); }, may: ".nx-prow" }],
-//     may: "[data-list-row]",                // rows that are meant to make room when an order arrives or a search is typed
+//     may: "[data-list-row]",                // rows that are meant to make room when an order arrives
+//     found: "[data-found-row]",             // rows a search finds, if they are not .nx-prow, .nx-item or [data-glide]: they may change place
+//                                           // only within half a second of a key press in the search field, never by themselves or under a finger
 //     allow: [{ check: "cut", el: "nx-alt", why: "product names are cut at two lines on purpose" }],   // `el`: part of the printed element
 //     skip: ["answer"],                      // checks that make no sense here
 //   }];
@@ -48,6 +50,7 @@ if (!dir || !SIZES[size]) { console.error(`press.mjs <build dir> [${Object.keys(
 const phone = size !== "desktop", [WIDTH, HEIGHT] = SIZES[size];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const PER_SHAPE = 6, HOLD = 170, SLOW = 100;
+const FOUND = ".nx-prow,.nx-item,[data-glide]", KEY = 500;               // what a search finds may change place for this long after a key press
 const LEAVES = /Sign Out|Current App|Google|Change shop/i;               // these leave the new app or sign out: held, never tapped
 const ROWS = "[data-glide],.nx-prow,.nx-split";                          // list rows make room for a new one, and a bar chart follows its numbers
 
@@ -81,7 +84,7 @@ async function check(s, fresh, seenShapes, tell) {
   const all = (c, list, before = "") => { for (const x of list) fail(c, x.el, before + x.what); };
   const did = {}; let p = await fresh(); const again = async () => { await p.done(); p = await fresh(); };
   const K = (fn, ...a) => p.evaluate(fn, ...a); const find = () => K(() => window.__k.find());
-  const rows = [ROWS, s.may].filter(Boolean).join(",");
+  const rows = [ROWS, s.may].filter(Boolean).join(","), found = [FOUND, s.found].filter(Boolean).join(",");
   try {
     if (on("shift")) all("shift", await K((t) => window.__k.shifts(t), p.landed), "opening the screen: ");
     let list = await find();
@@ -137,10 +140,10 @@ async function check(s, fresh, seenShapes, tell) {
 
     if (on("shift")) {
       await again(); let n = 1;
-      const during = async (name, act, may) => {
+      const during = async (name, act, may, after) => {
         const t = await K(() => { window.__k.take(); return window.__k.now(); }); await act(); await wait(500); n++;
         const m = await K((may) => window.__k.moved({ last: true, words: true, inner: 4, may }), may); all("shift", m, `${name}: `);
-        if (!m.length) all("shift", await K((t, may) => window.__k.shifts(t, may), t, may), `${name}: `);
+        if (!m.length) all("shift", await K((t, may, after) => window.__k.shifts(t, may, after), t, may, after), `${name}: `);
         // what is open now has to be right as well
         await find(); if (on("wide")) all("wide", await K((w) => window.__k.wide(w), WIDTH), `after ${name}: `); if (on("trapped")) all("trapped", await K(() => window.__k.trapped()), `after ${name}: `); if (on("cut")) all("cut", await K(() => window.__k.cut()), `after ${name}: `);
       };
@@ -150,7 +153,13 @@ async function check(s, fresh, seenShapes, tell) {
         if (await K(() => !window.__qa.get(`orders/${window.__arrived}`))) fail("shift", "the made-up order", "did not arrive, so this proves nothing");
       }
       const search = await K(() => { const e = [...document.querySelectorAll("input[type=search]")].find((x) => window.__k.shown(x)); return !!e; });
-      if (search) await during("typing in search", async () => { await p.type("input[type=search]", "ni"); }, rows);
+      if (search) await during("typing in search", async () => { await p.type("input[type=search]", "ni"); }, found, KEY);
+      if (search) {
+        // The found rows may only answer a key. No key now, so nothing at all may move: first by itself, then under a finger.
+        await K(() => window.__k.watch()); await wait(1500); all("shift", await K(() => window.__k.moved({ words: true })), "after the search, no key pressed: ");
+        const at = await K((found) => { const K = window.__k; K.els = [...document.querySelectorAll(found)].filter(K.shown).slice(0, 1).map((r) => r.querySelector("button") || r); return K.els.length ? K.aim(0) : null; }, FOUND);
+        if (at) { await K(() => window.__k.watch()); await p.hold(at, true); await wait(400); const m = await K(() => window.__k.moved({ words: true })); await p.letGo(); all("shift", m, "a finger held on a found row: "); }
+      }
       const scrolls = await K(() => [...document.querySelectorAll(".nx-scroll")].some((e) => window.__k.shown(e) && e.scrollHeight > e.clientHeight + 200));
       if (scrolls) { await again(); const t = await K(() => window.__k.now()); await K(async () => { const b = [...document.querySelectorAll(".nx-scroll")].find((e) => window.__k.shown(e)); for (const way of [1, -1]) for (let i = 0; i < 14; i++) { b.scrollTop += way * 170; await new Promise(requestAnimationFrame); } }); await wait(200); n++; all("shift", await K((t) => window.__k.shifts(t), t), "scrolling down and up: "); }
       for (const st of s.steps || []) { await again(); if (st.from) await st.from(p); if (st.lands) await K((sel) => window.__k.lands(sel), st.lands); await during(st.name, () => st.do(p), st.may); if (st.lands) all("lands", await K(() => window.__k.landed()), `${st.name}: `); }
@@ -179,14 +188,14 @@ async function check(s, fresh, seenShapes, tell) {
 
 // ── the self-check: a small page where every rule is broken once, and the same page where none is ──
 const BAD = `<style>#b1:active{transform:scale(.94)} #b2:active{padding:0 40px} #b3[aria-pressed=true]{width:140px} #bar{animation:up .3s} @keyframes up{from{transform:translateY(90px)}}</style>`;
-const demo = (bad) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;font:16px sans-serif}button{height:48px;min-width:90px;border:0;overflow:hidden;white-space:nowrap}button:active{opacity:.6}.r{display:flex;gap:8px;padding:8px}.nx-foot{position:absolute;left:0;right:0;top:400px;height:60px}</style>${bad ? BAD : ""}
+const demo = (bad) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;font:16px sans-serif}button{height:48px;min-width:90px;border:0;overflow:hidden;white-space:nowrap}button:active{opacity:.6}.r{display:flex;gap:8px;padding:8px}.nx-foot{position:absolute;left:0;right:0;top:322px;height:30px}.r button{flex:none}</style>${bad ? BAD : ""}
 <div class="r"><button id="b1" class="d-scale" onclick="note()">Scales</button><button class="d-next" onclick="note()">Next to it</button></div><div class="r"><button id="b2" class="d-pads" onclick="note()">Pads</button><button class="d-pushed" onclick="note()">Pushed</button></div>
 <div class="r"><button id="b3" class="d-sel" aria-pressed="false" onclick="this.setAttribute('aria-pressed',this.getAttribute('aria-pressed')!=='true')">Select</button><button class="d-sel" aria-pressed="false" onclick="this.setAttribute('aria-pressed',this.getAttribute('aria-pressed')!=='true')">Other</button></div>
-<div class="r"><button class="d-small" onclick="note()" style="${bad ? "height:30px;min-width:30px;width:30px" : ""}">x</button><button class="d-cut" onclick="note()" style="${bad ? "width:90px" : ""}">Words that are long</button><button class="d-slow" onclick="${bad ? "setTimeout(note,220)" : "note()"}">Slow</button></div>
-<div style="${bad ? "transform:translateY(0)" : ""}"><div style="position:fixed;right:4px;top:300px" class="d-fixed">floats</div></div><div class="nx-scroll" style="overflow-x:hidden"><div class="d-wide" style="height:10px;width:${bad ? 700 : 100}px"></div></div>
-<div class="r"><button class="d-add" onclick="bar.style.display='block'">Add</button></div><button id="bar" class="d-bar" onclick="note()" style="display:none;position:fixed;left:150px;bottom:20px;width:200px">Cart</button><div id="late"></div><div class="d-late" style="height:60px">Under the late notice</div><input type="text" class="d-field" style="position:absolute;top:${bad ? "80%" : "40%"};left:8px;height:44px;width:200px"><div class="nx-foot" id="foot" style="visibility:hidden">bar</div><p id="n" style="position:absolute;top:340px">0</p>
+<div class="r"><button class="d-small" onclick="note()" style="${bad ? "height:30px;min-width:30px;width:30px" : "min-width:48px"}">x</button><button class="d-cut" onclick="note()" style="${bad ? "width:90px" : "width:136px"}">Words that are long</button><button class="d-slow" onclick="${bad ? "setTimeout(note,220)" : "note()"}">Slow</button></div>
+<div style="${bad ? "transform:translateY(0)" : ""}"><div style="position:fixed;right:4px;top:360px" class="d-fixed">floats</div></div><div class="nx-scroll" style="overflow-x:hidden"><div class="d-wide" style="height:10px;width:${bad ? 700 : 100}px"></div></div>
+<div class="r"><button class="d-add" onclick="bar.style.display='block'">Add</button></div><button id="bar" class="d-bar" onclick="note()" style="display:none;position:fixed;left:150px;bottom:20px;width:200px">Cart</button><div id="late"></div><div class="d-late" style="height:60px">Under the late notice</div><input type="text" class="d-field" style="position:absolute;top:${bad ? "80%" : "274px"};left:110px;height:44px;width:96px"><input type="search" class="d-search" oninput="${bad ? "setTimeout(()=>{hit.style.top='430px'},1600)" : "hit.style.top='430px'"}" style="position:absolute;top:274px;left:212px;height:44px;width:100px"><div id="hit" class="nx-item d-hit" style="position:absolute;left:8px;top:400px;width:120px;height:24px">found</div><div class="nx-foot" id="foot" style="visibility:hidden">bar</div><p id="n" style="position:absolute;top:340px">0</p>
 <script>const note=()=>{n.textContent=+n.textContent+1};${bad ? "foot.style.visibility='';setTimeout(()=>{late.style.height='40px'},500);" : "visualViewport.addEventListener('resize',()=>{});"}</script>`;
-const MUST = [["press", "d-scale", "scale"], ["press", "d-pads", "size"], ["press", "d-pads", "d-pushed"], ["select", "d-sel", "size"], ["shift", "d-late", "jump"], ["wide", "nx-scroll", "700"], ["cut", "d-cut", ""], ["target", "d-small", ""], ["answer", "d-slow", ""], ["trapped", "d-fixed", "transform"], ["lands", "d-bar", "90"], ["keyboard", "d-field", "glass"], ["keyboard", "nx-foot", "stays"]];
+const MUST = [["press", "d-scale", "scale"], ["press", "d-pads", "size"], ["press", "d-pads", "d-pushed"], ["select", "d-sel", "size"], ["shift", "d-late", "jump"], ["shift", "d-hit", "no key pressed"], ["wide", "nx-scroll", "700"], ["cut", "d-cut", ""], ["target", "d-small", ""], ["answer", "d-slow", ""], ["trapped", "d-fixed", "transform"], ["lands", "d-bar", "90"], ["keyboard", "d-field", "glass"], ["keyboard", "nx-foot", "stays"]];
 async function selfCheck(B) {
   const problems = []; const saved = only;
   for (const bad of [true, false]) {
