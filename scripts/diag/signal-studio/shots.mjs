@@ -1,0 +1,19 @@
+// node shots.mjs <build dir> <out dir> <size,size> [name filter] : one screenshot per screen in screens.json
+import fs from "node:fs"; import { serve, launch, open } from "./drive.mjs";
+const [dir, out, sizes = "iphone", filter = ""] = process.argv.slice(2);
+const list = JSON.parse(fs.readFileSync(new URL("./screens.json", import.meta.url))).filter((s) => new RegExp(filter).test(s.name));
+fs.mkdirSync(out, { recursive: true }); const s = await serve(dir); const b = await launch(); const rep = [];
+const jobs = sizes.split(",").flatMap((size) => list.map((sc) => ({ size, sc })));
+const work = async () => { for (let j; (j = jobs.shift()); ) await one(j.size, j.sc); };
+async function one(size, sc) {
+  const p = await open(b, s.url, { ...sc, size });
+  try {
+    for (const c of sc.click || []) { await p.evaluate((t) => { const el = [...document.querySelectorAll("button,[role=button],[role=tab],a,div,span,label")].filter((e) => e.textContent.trim().startsWith(t) && e.getClientRects().length).sort((a, b) => a.textContent.length - b.textContent.length)[0]; if (!el) throw new Error("not found: " + t); el.click(); }, c); await new Promise((r) => setTimeout(r, 600)); }
+  } catch (e) { p.errors.push(String(e.message)); }
+  const m = await p.evaluate(() => ({ overflowX: document.documentElement.scrollWidth - innerWidth, text: document.body.innerText.length, missing: Object.entries(window.__reads || {}).filter(([, v]) => !v).map(([k]) => k), writes: (window.__writes || []).length }));
+  await p.screenshot({ path: `${out}/${sc.name}.${size}.png` }); rep.push({ name: sc.name, size, ...m, errors: p.errors }); await p.done();
+}
+await Promise.all([work(), work(), work(), work()]);
+await b.close(); s.close(); fs.writeFileSync(`${out}/report.${sizes.replace(/,/g, "-")}.json`, JSON.stringify(rep, null, 1));
+for (const r of rep.sort((x, y) => x.name.localeCompare(y.name)).filter((r) => r.overflowX > 0 || r.errors.length)) console.log(r.name, r.size, "overflow", r.overflowX, "text", r.text, "errors", r.errors.length ? r.errors.slice(0, 2).join(" | ").slice(0, 260) : 0);
+console.log(`${rep.length} screenshots, ${rep.filter((r) => r.errors.length).length} with errors, ${rep.filter((r) => r.overflowX > 0).length} with sideways overflow`);

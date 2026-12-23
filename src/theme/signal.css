@@ -40,6 +40,9 @@
 @media print { #root::before, #root::after { display: none !important; } }
 
 /* ── Type rendering ── */
+/* index.html paints the body near-black before this file loads; from here the
+   html element carries the black and the backdrop sits between the two. */
+html body { background: transparent !important; }
 body { color: var(--sg-label); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 
 /* ── Press, hover and focus. Brightness only, so nothing moves. ── */

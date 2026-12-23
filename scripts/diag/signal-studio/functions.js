@@ -1,0 +1,8 @@
+// Fake callables: answers come from seed.js, every call is recorded in window.__calls.
+import { CALLABLES } from "./seed.js";
+export const getFunctions = () => ({});
+export const httpsCallable = (_f, name) => async (data) => {
+  (window.__calls = window.__calls || []).push({ name, data });
+  await new Promise((r) => setTimeout(r, 250));
+  const a = CALLABLES[name]; return { data: typeof a === "function" ? a(data) : a ?? { ok: true } };
+};

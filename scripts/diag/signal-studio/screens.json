@@ -1,0 +1,207 @@
+[
+{
+"name": "home"
+},
+{
+"name": "login",
+"as": "none"
+},
+{
+"name": "home-assistant",
+"as": "assistant"
+},
+{
+"name": "assistant",
+"role": "assistant"
+},
+{
+"name": "warehouse",
+"role": "warehouse"
+},
+{
+"name": "customer",
+"role": "customer"
+},
+{
+"name": "display",
+"role": "display"
+},
+{
+"name": "insights",
+"role": "insights"
+},
+{
+"name": "source",
+"role": "source"
+},
+{
+"name": "returns",
+"role": "returns"
+},
+{
+"name": "customers_db",
+"role": "customers_db"
+},
+{
+"name": "admin",
+"role": "admin"
+},
+{
+"name": "broadcast_groups",
+"role": "broadcast_groups"
+},
+{
+"name": "stock",
+"role": "stock"
+},
+{
+"name": "health",
+"role": "health"
+},
+{
+"name": "attention",
+"role": "attention"
+},
+{
+"name": "marketing",
+"role": "marketing"
+},
+{
+"name": "barcodes",
+"role": "barcodes"
+},
+{
+"name": "ai_studio",
+"role": "ai_studio"
+},
+{
+"name": "display_checks",
+"role": "display_checks"
+},
+{
+"name": "hub_sneaker_count",
+"role": "hub_sneaker_count"
+},
+{
+"name": "stock_hold",
+"role": "stock_hold"
+},
+{
+"name": "display_registration",
+"role": "display_registration"
+},
+{
+"name": "shopify_publish",
+"role": "shopify_publish"
+},
+{
+"name": "engine_policy",
+"role": "engine_policy"
+},
+{
+"name": "missing_products",
+"role": "missing_products"
+},
+{
+"name": "total_stock",
+"role": "total_stock"
+},
+{
+"name": "stock_locator",
+"role": "stock_locator"
+},
+{
+"name": "social",
+"role": "social"
+},
+{
+"name": "card_recon",
+"role": "card_recon"
+},
+{
+"name": "card_slip",
+"role": "card_slip"
+},
+{
+"name": "tv_ad",
+"role": "tv_ad"
+},
+{
+"name": "stock_audit",
+"role": "stock_audit"
+},
+{
+"name": "price_labels",
+"role": "price_labels"
+},
+{
+"name": "admin-users",
+"hash": "#admin/users"
+},
+{
+"name": "admin-notifications",
+"hash": "#admin/notifications"
+},
+{
+"name": "admin-cost",
+"hash": "#admin/cost"
+},
+{
+"name": "admin-mirror",
+"hash": "#admin/mirror"
+},
+{
+"name": "admin-network",
+"hash": "#admin/network"
+},
+{
+"name": "admin-online-orders",
+"hash": "#admin/online-orders"
+},
+{
+"name": "admin-shipping",
+"hash": "#admin/shipping"
+},
+{
+"name": "admin-devices",
+"hash": "#admin/devices"
+},
+{
+"name": "new-arrivals",
+"hash": "#new-arrivals"
+},
+{
+"name": "black-friday",
+"hash": "#black-friday"
+},
+{
+"name": "house-styles",
+"hash": "#house-styles"
+},
+{
+"name": "bf-candidates",
+"hash": "#bf-candidates"
+},
+{
+"name": "bf-sale-list",
+"hash": "#bf-sale-list"
+},
+{
+"name": "photo-replacement",
+"hash": "#photo-replacement"
+},
+{
+"name": "concrete-products",
+"hash": "#concrete-products"
+},
+{
+"name": "admin-signin",
+"hash": "#admin",
+"as": "assistant"
+},
+{
+"name": "tv",
+"hash": "#tv",
+"as": "tv"
+}
+]
