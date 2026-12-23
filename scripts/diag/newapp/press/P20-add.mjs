@@ -1,4 +1,4 @@
-// P20-add: Add Product (what is it, the style code gate, the form), Still Saving, Share Out.
+// P20-add: Add Product (what is it, the style code gate, the form) and Still Saving. Share Out: see the end.
 //
 // Run at the three phone widths (the press tool also checks: no sideways scroll, 44 px targets, the keyboard
 // leaving the typed-in field in sight, nothing moving on a press):
@@ -38,7 +38,6 @@ const saved = async (p, where) => {
   await hub2(p);
   await p.tap("[data-act=save]"); await p.wait(1500);
 };
-const shareOut = (p) => saved(p, "Central");                       // stock landing at Central opens Share Out
 
 export const screens = [
   // ── STEP 1 · WHAT IS IT? ──
@@ -110,12 +109,10 @@ export const screens = [
   // no connection: the row waits, with Try Now and the "keeps trying" note
   { name: "add-saving-offline", ...ME, store: { "qa.offline": "1" }, go: async (p) => { await saved(p, "Hub 2"); await p.tap("[data-to='products.add.saving']"); } },
 
-  // ── SHARE OUT ──
-  { name: "add-share-out", ...ME, go: shareOut, steps: [
-    { name: "start distribution", do: (p) => p.tap("[data-act=start]") },
-  ] },
-  { name: "add-share-out-edit", ...ME, go: async (p) => { await shareOut(p); await p.tap("[data-act=start]"); }, steps: [
-    { name: "a shop is ticked: its sizes appear", do: (p) => p.tap("[data-dest]"), may: ".nx-group" },
-    { name: "one more unit to a shop", do: async (p) => { if (!(await p.$("[data-dest][aria-checked=true]"))) await p.tap("[data-dest]"); await p.tap("button.nx-stepb[aria-label^='More']"); } },
-  ] },
+  // ── SHARE OUT (products.distribute) ──
+  // Not here yet: it cannot be reached on made-up data. The add flow asks for it (distribProduct) only when stock
+  // lands at Central and the product is neither a sneaker nor clothing (engine/admin.jsx with intakeKinds.js), and
+  // every category the form offers has a category name, so it always counts as clothing. products.distribute has no
+  // address (hash) either. When it gets one, add here: go to it, then steps "start distribution" ([data-act=start]),
+  // "a shop is ticked" ([data-dest], may ".nx-group"), "one more unit" (button.nx-stepb[aria-label^='More']).
 ];
