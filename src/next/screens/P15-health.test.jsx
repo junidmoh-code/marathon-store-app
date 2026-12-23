@@ -101,10 +101,10 @@ describe("Inventory Health", () => {
     expect(t).toContain("\"17\""); expect(t).not.toContain("Written Off After Refusal");
   });
   it("the owner also sees the write-offs", async () => { S.health = health({ isSuperAdmin: true }); expect(text(await draw(<Health />))).toContain("Written Off After Refusal"); });
-  it("Waiting for Central opens the current app for a person who cannot open Restock, and Restock for one who can", async () => {
+  it("Waiting for Central opens today's Hub 2 queue in the current app, for everyone, never the whole Source screen", async () => {
     let r = await draw(<Health />); await act(async () => { hb(r, "data-act", "old-central").props.onClick(); }); expect(S.old).toEqual(["stock.health"]);
-    S.root = root({ access: { canOpen: () => true } }); r = await draw(<Health />);
-    await act(async () => { hb(r, "data-to", "stock.restock").props.onClick(); }); expect(S.pushed[0][0]).toBe("stock.restock");
+    S.root = root({ access: { canOpen: () => true } }); r = await draw(<Health />); expect(hb(r, "data-to", "stock.restock")).toBeUndefined();
+    await act(async () => { hb(r, "data-act", "old-central").props.onClick(); }); expect(S.old).toEqual(["stock.health", "stock.health"]);
   });
   it("loads quietly before the reads answer", async () => { S.health = null; expect(text(await draw(<Health />))).toContain("Loading"); });
 });

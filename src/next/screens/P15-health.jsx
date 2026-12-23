@@ -97,7 +97,10 @@ export function Health() {
 
       <Group header="Refills">
         <Check check="autorefills" title="Waiting for Hub 2" n={H.storeWaiting} sub="Store refills, in Warehouse, Clothing" />
-        <Elsewhere to="stock.restock" params={{ dest: "hub2", title: "Restock" }} id="central" title="Waiting for Central" count={String(H.centralQueue)} sub="Hub 2 restock, in Source, Hub 2 Refill" />
+        {/* Today this card opens the Hub 2 queue alone, in place (HealthView 420-424, RefillQueue dest="hub2", guarded, it
+            writes). stock.restock is the whole Source screen, which also asks for Central's website orders (webShelfList)
+            and the locations list on opening; today Health does neither. So this opens today's app until a queue-only screen exists. */}
+        <OldRow id="central" title="Waiting for Central" count={String(H.centralQueue)} sub="Hub 2 restock. Opens in the current app" />
         <Check check="autorefills" title="Rejected / Failed" n={count("failedRefills")} red={!!count("failedRefills")} sub="Declined by the warehouse (48h)" />
         <Check check="retryQueue" title="Retry Queue" n={retry} sub="Rejected, retried every 24h" />
         <Check check="waitingForStock" n={count("waitingForStock")} sub="Rejected demand, reopens on arrival" />
