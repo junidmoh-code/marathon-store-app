@@ -31,4 +31,11 @@ export const jobs = [
   { ...wide, name: "computer: switch, then back home",
     old: async (p) => { await p.say("Trophy"); await O.yes(p); await p.sees("Working in TROPHY"); await O.home(p); },
     new: async (p) => { await p.say("Trophy"); await N.yes(p); await p.sees("Working in TROPHY"); await N.home(p); } },
+  // One planted fault per key: the test must see it, for this reason and no other.
+  { ...shop, name: "self-check switchStore: another shop than today's is caught", expect: "different",
+    old: async (p) => { await O.ask(p); await O.yes(p); await p.sees("Working in TROPHY"); },
+    new: async (p) => { await N.ask(p, "Pine"); await N.yes(p); await p.sees("Working in PINE"); } },
+  { ...shop, name: "self-check backHome: staying away is caught", expect: "different",
+    old: async (p) => { await O.ask(p); await O.yes(p); await p.sees("Working in TROPHY"); await O.home(p); },
+    new: async (p) => { await N.ask(p); await N.yes(p); await p.sees("Working in TROPHY"); } },
 ];
