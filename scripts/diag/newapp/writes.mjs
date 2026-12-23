@@ -41,7 +41,9 @@
 //     run on becomes <now>, <now+5m>, <now+10m>... in steps of 5 minutes, so "in two hours" and "now" still differ.
 //     An earlier time (in the made-up data) loses only its seconds, which move with the page's loading time.
 //     The same for a time inside a key: a display record's "r20261223080003870", and the 8 time letters of the made-up
-//     data's own keys ("-P9PB77f" + "qa" + counter). The counter is compared, so another record is still another record.
+//     data's own keys ("-P9PB77f" + "qa" + counter). The counter is compared, so another record is still another record. "r2026..." keys also get
+//     their order of first appearance (<id1>, <id2>), so two of them made in one minute stay apart. The made-up data itself
+//     holds no such key (looked up 23 Dec): if it ever does, a job on ONE wrong old record of the same minute is not seen.
 //   - Random keys (UUIDs, and the 8 letters of this device's random code after a time): become <id1>, <id2>... in the order they first appear, so the same key used
 //     twice must still be used twice. Keys from push() are a plain counter in the fakes and are compared as they are.
 //     Any other random text is compared as it is: both runs draw the same random numbers. If a job ever shows a
@@ -67,7 +69,7 @@ export function normaliser() {
   const ids = new Map(); const id = (s) => { if (!ids.has(s)) ids.set(s, `<id${ids.size + 1}>`); return ids.get(s); };
   const str = (s) => String(s)
     .replace(/\d{4}-\d\d-\d\dT\d\d[:_]\d\d[:_]\d\d(?:[._]\d+)?Z/g, (m) => { const t = Date.parse(m.replace(/T(\d\d)[:_](\d\d)[:_](\d\d)(?:[._](\d+))?Z/, (_, h, i, x, f) => `T${h}:${i}:${x}.${(f || "0").slice(0, 3)}Z`)); return isTime(t) ? when(t) : m; })
-    .replace(/(?<![0-9A-Za-z])r(20\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d{3})(?!\d)/g, (m, y, mo, d, h, i, x, f) => { const t = Date.parse(`${y}-${mo}-${d}T${h}:${i}:${x}.${f}Z`); return isTime(t) ? `r${when(t)}` : m; })
+    .replace(/(?<![0-9A-Za-z])r(20\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d{3})(?!\d)/g, (m, y, mo, d, h, i, x, f) => { const t = Date.parse(`${y}-${mo}-${d}T${h}:${i}:${x}.${f}Z`); return isTime(t) ? `r${when(t)}#${id(m)}` : m; })
     .replace(/(?<![0-9A-Za-z_-])([-0-9A-Z_a-z]{8})qa(\d{10})(?!\d)/g, (m, k, n) => { const t = [...k].reduce((a, c) => a * 64 + PUSH.indexOf(c), 0); return isTime(t) ? `<seed ${when(t)} ${n}>` : m; })
     .replace(/(?<!\d)\d{13}(?!\d)/g, (m) => (isTime(+m) ? when(+m) : m))
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, id)
@@ -126,6 +128,8 @@ function checkMyself() {
   if (!same(row(100, 7), row(900, 7))) bad.push("times inside keys were not made equal");
   if (same(row(100, 7), row(100, 8))) bad.push("missed another record of the made-up data");
   if (same(row(100, 7), row(100, 7, "22"))) bad.push("missed a record key of another day");
+  const two = (last) => [w("rows/r20261223080003100", 1), w("rows/r20261223080003200", 2), { k: "write", op: "remove", path: `rows/${last}` }], A1 = "r20261223080003100", A2 = "r20261223080003200";
+  if (!same(two(A1), two(A1)) || same(two(A1), two(A2))) bad.push("missed the wrong one of two record keys made in the same minute");
   if (bad.length) { console.error(`writes: the comparison itself is broken: ${bad.join("; ")}`); process.exit(2); }
 }
 
@@ -216,7 +220,8 @@ async function once(browser, base, side, job, minAge) {
 }
 
 /** --home: what today's app reads on its own home screen, for the same person on the same device. Measured, never written down.
-    The new app always starts on its home and keeps it; a job that starts today's app past its home (`role`) lacks those reads. */
+    A person passes the first screen in both apps, and it closes when a job opens (App.jsx mounts HomeHost only while a first
+    screen is on top; homeleft.mjs proves it). A job that starts today's app past its home (`role`) lacks those reads. Agreed: S145-REDESIGN, 23 Dec. */
 const homes = new Map();
 async function homeReads(browser, base, job) {
   const store = Object.fromEntries(Object.entries(job.store || {}).filter(([k]) => k !== "marathon_role")), k = J([job.as || "super", job.size || "iphone", store]);
