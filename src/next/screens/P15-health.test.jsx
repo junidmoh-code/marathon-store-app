@@ -1,10 +1,23 @@
-// P15-health: the screens draw what the reads hold, for the right people, and send the guarded parts to the current app.
+// P15-health: the copies of HealthView are word for word; the screens draw what the copies hold, for the right
+// people; buttons that write stay off until tested; the guarded Decision Queue opens the current app.
+import fs from "node:fs";
+import path from "node:path";
 import React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const S = vi.hoisted(() => ({ health: null, attention: null, root: null, pushed: [], old: [] }));
-vi.mock("../hosts/P15-health.jsx", () => ({ useHealth: () => S.health, useAttention: () => S.attention }));
+const S = vi.hoisted(() => ({ health: null, attention: null, root: null, pushed: [], old: [], fixed: [] }));
+vi.mock("../hosts/P15-health.jsx", () => ({
+  useHealth: () => S.health, useAttention: () => S.attention,
+  locLabel: (l) => ({ hub2: "Hub 2", trophy: "Trophy", hub1: "Hub 1", central: "Central" }[l] || l), fmtTs: (v) => (v ? String(v).slice(11, 16) : "—"),
+  groupByProduct: (items) => { const m = new Map(); for (const it of items || []) { if (!m.has(it.pid)) m.set(it.pid, []); m.get(it.pid).push(it); } return [...m.entries()]; },
+  bufferDest: (d) => d === "hub2", feederOf: () => "hub2",
+}));
+vi.mock("./P15-health-copied.jsx", () => ({
+  useAutoRefillRows: () => ({ destFilter: "all", setDestFilter() {}, rows: [], dests: [], shown: [], storeRows: [], hubRows: [] }), autoRefillRoute: () => ({ route: "", queue: "" }),
+  useNegativeFix: ({ row }) => ({ state: null, fix: () => S.fixed.push(["neg", row.loc]) }), useRecount: ({ actorRole }) => ({ state: null, canClear: actorRole === "admin" || actorRole === "warehouse", clear: () => S.fixed.push(["recount"]), routed: null }),
+  retryRowsOf: () => [{ dest: "hub2", pid: "p1", sizeKey: "M", retryCount: 2, source: "central" }], retryCountOf: () => 1, decodeSizeKey: (k) => k,
+}));
 vi.mock("../engine", () => ({ useRoot: () => S.root }));
 vi.mock("../nav", () => ({
   useNav: () => ({ tab: "stock", stacks: { stock: [] }, scrollers: new Map(), push: (k, p) => S.pushed.push([k, p]), pop() {} }),
@@ -12,31 +25,32 @@ vi.mock("../nav", () => ({
 }));
 vi.mock("./shared", () => ({ ProductPic: () => null, useGrow: (n) => [n, null], clock: (iso) => String(iso).slice(11, 16) }));
 vi.mock("../registry", async (orig) => { const m = await orig(); return { ...m, openOldApp: (k) => S.old.push(k) }; });
-vi.mock("../../components/stock/AttentionView.engine.jsx", () => ({ useAddToListEngine: ({ productId, lists }) => {
+vi.mock("../../components/stock/AttentionView.engine.jsx", () => ({ PAGE: 48, useAddToListEngine: ({ productId, lists }) => {
   const holding = new Set(lists.filter((l) => l.productIds.includes(productId)).map((l) => l.id)); return { holding, inAny: holding.size > 0, busy: false, error: null, toggle: (id) => S.pushed.push(["toggle", id, productId]) }; } }));
 
-const { Health, HealthDetail, Decisions, CHECKS } = await import("./P15-health.jsx");
+const { Health, HealthDetail, Decisions, CHECKS, WRITES_ON } = await import("./P15-health.jsx");
 const { Attention } = await import("./P15-health-attention.jsx");
 const pkg = (await import("../packages/P15-health.js")).default;
 const { SCREENS } = await import("../registry");
 for (const [k, x] of Object.entries(pkg.more)) SCREENS[k] = SCREENS[k] || x;   // as packages.js does in the app
 
 const rows = (n, f) => ({ count: n, items: Array.from({ length: Math.min(n, 3) }, (_, i) => ({ pid: `p${i}`, loc: "hub2", size: "M", ...f(i) })) });
-const exceptions = {
-  stats: { managedCells: 400 }, belowTarget: rows(40, () => ({})), shortNotRequested: rows(2, () => ({ have: 0, keep: 2, hub: "hub2", hubHas: 3, upstream: "central", upHas: 9, reason: "cooldown" })),
+const ex = {
+  shortNotRequested: rows(2, () => ({ have: 0, keep: 2, hub: "hub2", hubHas: 3, upstream: "central", upHas: 9, reason: "cooldown" })),
   missingSizes: rows(5, () => ({ wanted: 3 })), recountNeeded: rows(1, () => ({ source: "hub2", showing: 2, rejections: 3 })), noTarget: { count: 17, items: [] },
-  failedRefills: rows(2, () => ({ dest: "trophy", orderId: "R100" })), excess: { count: 64 }, stuckRefills: { count: 0 },
+  failedRefills: rows(2, () => ({ dest: "trophy", orderId: "R100" })), excess: { count: 64 }, stuckRefills: { count: 0 }, footwearPolicyDrift: { count: 0, items: [] },
 };
 const health = (over = {}) => ({
-  exceptions, runs: [{ id: "r1", startedAt: "2026-12-23T08:00:00Z", finishedAt: "2026-12-23T08:01:00Z", counts: { intents: 4, shadow: 1, closes: 2 } }],
-  config: { enabled: true, mode: { hub2: "live", "marathon-pe": "shadow" } }, retry: { hub2: { p1: { M: { retryCount: 2, nextRetryAt: "2026-12-23T12:00:00Z", source: "central" } } } },
-  stranded: { settled: true, error: false, value: { refusals: [{ productId: "p1", lineId: "l1", size: "8", qty: 1, dest: "hub1", why: "no product" }], failures: [], pending: [] } },
-  writeoffs: { settled: true, error: false, value: {} }, digest: { settled: true, error: false, value: null }, owner: false, ...over,
+  ex, items: (k) => ex[k]?.items || [], count: (k) => ex[k]?.count || 0, byId: new Map([["p0", { id: "p0", name: "Shoe Zero" }]]), nameOf: (pid) => (pid === "p0" ? "Shoe Zero" : pid),
+  runs: [{ id: "r1", finishedAt: "2026-12-23T08:01:00Z", counts: { intents: 4, shadow: 1, closes: 2 } }], lastRun: { finishedAt: "2026-12-23T08:01:00Z", counts: { intents: 4, shadow: 1 } },
+  config: { enabled: true, mode: { hub2: "live" } }, managed: 400, score: 90, modeSummary: "LIVE", heldForReceive: 0,
+  liveNegatives: [{ loc: "hub2", pid: "p0", size: "M", qty: -2 }], migratableLive: 3, storeWaiting: 5, centralQueue: 2, transitOpen: [], transitStale: 0, retryState: {},
+  strandedKnown: true, strandedRows: [], strandedNeedsHuman: 0, strandedState: { settled: true, error: false }, strandedTransit: { computedAt: null },
+  writeoffState: { settled: true, error: false }, writeoffList: [], digestLine: null, digestNowMs: 0, isSuperAdmin: false, actorRole: "warehouse", shadow: {}, openEngine: {}, ...over,
 });
-const root = (over = {}) => ({ products: [{ id: "p0", name: "Shoe Zero" }, { id: "p1", name: "Shoe One", brand: "Velo", productType: "clothing" }], stockRole: "warehouse", isSuperAdmin: false,
-  access: { canOpen: (k) => k !== "stock.excess" && k !== "stock.restock" }, ...over });
+const root = (over = {}) => ({ products: [], isSuperAdmin: false, access: { canOpen: (k) => k !== "stock.excess" && k !== "stock.restock" }, ...over });
 const text = (r) => JSON.stringify(r.toJSON());
-const btns = (r, act) => r.root.findAll((x) => x.type === "button" && x.props["data-act"] === act).length;
+const btns = (r, act) => r.root.findAll((x) => x.type === "button" && x.props["data-act"] === act);
 const hb = (r, k, v) => r.root.findAll((x) => x.type === "button" && x.props[k] === v)[0];
 const mock = () => ({ createNodeMock: () => ({ addEventListener() {}, removeEventListener() {}, toggleAttribute() {}, closest: () => null, scrollTop: 0 }) });
 async function draw(el) { let r; await act(async () => { r = create(el, mock()); }); return r; }
@@ -44,9 +58,26 @@ async function draw(el) { let r; await act(async () => { r = create(el, mock());
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("window", { innerWidth: 390, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false }) });
-  S.pushed = []; S.old = []; S.health = health(); S.root = root(); S.attention = null;
+  S.pushed = []; S.old = []; S.fixed = []; S.health = health(); S.root = root(); S.attention = null;
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe("the copies of HealthView.jsx (guarded) are word for word", () => {
+  const src = (f) => fs.readFileSync(path.resolve(__dirname, f), "utf8").split("\n");
+  const old = src("../../components/stock/HealthView.jsx");
+  for (const f of ["../hosts/P15-health.jsx", "./P15-health-copied.jsx"]) {
+    it(f, () => {
+      const lines = src(f); let blocks = 0;
+      lines.forEach((l, i) => {
+        const m = /COPIED from src\/components\/stock\/HealthView\.jsx lines (\d+)-(\d+), word for word/.exec(l); if (!m) return;
+        const end = lines.findIndex((x, j) => j > i && /── end of the copy/.test(x));
+        expect(lines.slice(i + 1, end), `${f} lines ${m[1]}-${m[2]}`).toEqual(old.slice(Number(m[1]) - 1, Number(m[2]))); blocks += 1;
+      });
+      expect(blocks).toBeGreaterThan(0);
+      if (f.includes("copied")) { const i = lines.findIndex((l) => /line 921, the value/.test(l)); expect(old[920]).toContain(`value={${lines[i + 1]}}`); }
+    });
+  }
+});
 
 describe("package", () => {
   it("draws its four screens, adds the two new keys with the health card, and reads through two hosts", () => {
@@ -55,47 +86,42 @@ describe("package", () => {
     expect(pkg.hosts[0].for.test("stock.health.detail")).toBe(true); expect(pkg.hosts[0].for.test("stock.decisions")).toBe(true); expect(pkg.hosts[0].for.test("stock.attention")).toBe(false);
     expect(pkg.hosts[1].for.test("stock.attention")).toBe(true);
   });
+  it("every button that writes is off until tested and reviewed", () => { expect(Object.values(WRITES_ON).every((v) => v === false)).toBe(true); });
 });
 
 describe("Inventory Health", () => {
-  it("shows the scan's own counts and every location's mode", async () => {
-    const r = await draw(<Health />); const t = text(r);
-    for (const w of ["Short but Not Requested", "Missing Sizes", "Decision Queue", "Live", "Shadow", "400 managed sizes, 40 below target", "Waiting for Central", "Negative Inventory"]) expect(t).toContain(w);
-    expect(t).toContain("\"17\"");
-    expect(t).not.toContain("Written Off After Refusal");   // owner only
+  it("shows today's numbers: score, mode, counts", async () => {
+    const t = text(await draw(<Health />));
+    for (const w of ["90%", "LIVE", "Short but Not Requested", "Missing Sizes", "Decision Queue", "Waiting for Hub 2", "Negative Inventory", "Introduce Existing", "400 managed sizes"]) expect(t).toContain(w);
+    expect(t).toContain("\"17\""); expect(t).not.toContain("Written Off After Refusal");
   });
-  it("the owner also sees the write-offs", async () => {
-    S.health = health({ owner: true }); S.root = root({ isSuperAdmin: true, stockRole: "admin" });
-    expect(text(await draw(<Health />))).toContain("Written Off After Refusal");
-  });
-  it("Waiting for Central opens the current app for a person who cannot open Restock", async () => {
-    const r = await draw(<Health />);
-    await act(async () => { hb(r, "data-act", "old-central").props.onClick(); });
-    expect(S.old).toEqual(["stock.health"]);
-  });
-  it("and Restock for a person who can", async () => {
-    S.root = root({ access: { canOpen: () => true } });
-    const r = await draw(<Health />);
-    await act(async () => { hb(r, "data-to", "stock.restock").props.onClick(); });
-    expect(S.pushed[0][0]).toBe("stock.restock");
+  it("the owner also sees the write-offs", async () => { S.health = health({ isSuperAdmin: true }); expect(text(await draw(<Health />))).toContain("Written Off After Refusal"); });
+  it("Waiting for Central opens the current app for a person who cannot open Restock, and Restock for one who can", async () => {
+    let r = await draw(<Health />); await act(async () => { hb(r, "data-act", "old-central").props.onClick(); }); expect(S.old).toEqual(["stock.health"]);
+    S.root = root({ access: { canOpen: () => true } }); r = await draw(<Health />);
+    await act(async () => { hb(r, "data-to", "stock.restock").props.onClick(); }); expect(S.pushed[0][0]).toBe("stock.restock");
   });
   it("loads quietly before the reads answer", async () => { S.health = null; expect(text(await draw(<Health />))).toContain("Loading"); });
 });
 
 describe("one check", () => {
   it("draws every check without failing", async () => {
-    for (const check of Object.keys(CHECKS)) { S.health = health({ owner: true }); S.root = root({ isSuperAdmin: true }); const t = text(await draw(<HealthDetail check={check} />)); expect(t, check).toContain(CHECKS[check].title); }
+    for (const check of Object.keys(CHECKS)) { S.health = health({ isSuperAdmin: true, actorRole: "admin" }); S.root = root({ isSuperAdmin: true }); expect(text(await draw(<HealthDetail check={check} />)), check).toContain(CHECKS[check].title); }
   });
-  it("lines are the scan's values in words", async () => {
-    const t = text(await draw(<HealthDetail check="missingSizes" />));
-    expect(t).toContain("Size M: need 3 at Hub 2"); expect(t).toContain("Shoe Zero");
+  it("lines are the scan's values in words", async () => { const t = text(await draw(<HealthDetail check="missingSizes" />)); expect(t).toContain("Size M: need 3 · Hub 2"); expect(t).toContain("Shoe Zero"); });
+  it("Fix to 0 is only for an admin, and switched off with Not tested yet", async () => {
+    expect(btns(await draw(<HealthDetail check="negative" />), "negfix").length).toBe(0);
+    S.health = health({ actorRole: "admin" }); const r = await draw(<HealthDetail check="negative" />);
+    expect(btns(r, "negfix")[0].props.disabled).toBe(true); expect(text(r)).toContain("Not tested yet");
   });
-  it("the retry queue reads the retry list", async () => { expect(text(await draw(<HealthDetail check="retryQueue" />))).toContain("2 tries"); });
-  it("the recount button is for admin and warehouse, and opens the current app", async () => {
-    let r = await draw(<HealthDetail check="recountNeeded" />);
-    expect(btns(r, "old-recount")).toBe(1);
-    S.root = root({ stockRole: "store" }); r = await draw(<HealthDetail check="recountNeeded" />);
-    expect(btns(r, "old-recount")).toBe(0);
+  it("on a test build the button works and runs the copied fix", async () => {
+    vi.stubGlobal("window", { innerWidth: 390, __qa: {}, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false }) });
+    S.health = health({ actorRole: "admin" }); const r = await draw(<HealthDetail check="negative" />);
+    await act(async () => { btns(r, "negfix")[0].props.onClick(); }); expect(S.fixed).toEqual([["neg", "hub2"]]);
+  });
+  it("Recounted is for admin and warehouse only", async () => {
+    expect(btns(await draw(<HealthDetail check="recountNeeded" />), "recount").length).toBe(1);
+    S.health = health({ actorRole: "store" }); expect(btns(await draw(<HealthDetail check="recountNeeded" />), "recount").length).toBe(0);
   });
   it("the write-offs are the owner's only", async () => { expect(text(await draw(<HealthDetail check="refusalWriteoffs" />))).toContain("Not Here"); });
 });
@@ -103,11 +129,9 @@ describe("one check", () => {
 describe("Decisions", () => {
   it("says how many wait and opens the queue in the current app", async () => {
     const r = await draw(<Decisions />); expect(text(r)).toContain("17 Products Waiting");
-    await act(async () => { hb(r, "data-act", "old-decisions").props.onClick(); });
-    expect(S.old).toEqual(["stock.decisions"]);
+    await act(async () => { hb(r, "data-act", "old-decisions").props.onClick(); }); expect(S.old).toEqual(["stock.decisions"]);
   });
 });
-
 
 describe("Attention", () => {
   const row = (id, name, total) => ({ id, name, total, product: { id, name }, brand: "Velo", category: "Sneakers", entry: { byLocation: new Map([["hub2", { qty: total, sizes: new Map([["8", total]]) }]]) } });
@@ -115,9 +139,9 @@ describe("Attention", () => {
   const engine = (over = {}) => ({ view: "low", dead: false, busy: false, rows: [row("p0", "Shoe Zero", 2), row("p1", "Shoe One", 3)], shown: [row("p0", "Shoe Zero", 2)], stats: { styles: 2, units: 5 },
     search: "", lowStepId: "3", overStepId: "50", deadMinId: "5", days: 30, category: "all", effectiveSort: "qtyAsc", hideJustArrived: false, lists, activeView: { blurb: "Below reorder level" },
     setSearch() {}, setView() {}, setSortId() {}, setLimit: (f) => S.pushed.push(["limit", f(48)]), setReloadToken() {}, resultsRef: { current: null }, ...over });
-  it("draws the engine's rows, totals and paging", async () => {
+  it("draws the engine's rows, totals and paging; the list buttons are off until tested", async () => {
     S.attention = engine(); const r = await draw(<Attention />); const t = text(r);
-    expect(t).toContain("Shoe Zero"); expect(t).not.toContain("Shoe One"); expect(t).toContain("2 styles, 5 units"); expect(t).toContain("Show More, 1 Left");
+    expect(t).toContain("Shoe Zero"); expect(t).not.toContain("Shoe One"); expect(t).toContain("2 styles, 5 units"); expect(t).toContain("Show More, 1 Left"); expect(t).toContain("Not tested yet");
     await act(async () => { hb(r, "data-act", "more").props.onClick(); }); expect(S.pushed).toContainEqual(["limit", 96]);
   });
   it("Dead Stock has its own filters, and says when the sales did not load", async () => {

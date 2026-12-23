@@ -5,11 +5,12 @@
 // Marketing or Display is useAddToListEngine, lifted from AddToList in the same way. This file only draws.
 import React, { useEffect } from "react";
 import { DEAD_MIN_STEPS, DEAD_WINDOWS, DEFAULT_DEAD_MIN, DEFAULT_LOW_STEP, DEFAULT_OVER_STEP, LOW_STEPS, OVER_STEPS, SORTS, VIEW_DEAD, VIEW_LOW, VIEW_OVER, findSort, findStep, locationBreakdown } from "../../components/stock/attentionCore";
-import { useAddToListEngine } from "../../components/stock/AttentionView.engine.jsx";
+import { PAGE, useAddToListEngine } from "../../components/stock/AttentionView.engine.jsx";
 import { TOP_CATEGORIES, UNCATEGORIZED_TOP } from "../../utils/productCategory";
 import { useAttention } from "../hosts/P15-health.jsx";
 import { Button, Group, Icon, IconButton, Menu, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, showToast } from "../kit";
 import { ProductPic } from "./shared";
+import { NotTested, writeOn } from "./P15-health.jsx";
 
 const fmt = (n) => new Intl.NumberFormat("en-ZA").format(n || 0);
 const CATS = [{ id: "all", label: "All categories" }, ...[...TOP_CATEGORIES, UNCATEGORIZED_TOP].map((c) => ({ id: c, label: c }))];
@@ -61,7 +62,7 @@ export function Attention() {
           text={search.trim() ? `Nothing matches \u201c${search.trim()}\u201d.` : dead ? `Nothing with ${deadMin} has sat unsold for ${E.days} days.` : "Nothing in this range. Try a different quantity."} />
         : <>
           <div role="list">{shown.map((r) => <AttentionRow key={r.id} r={r} view={view} lists={E.lists} onAdd={E.addToList} onRemove={E.removeFromList} onOpen={() => setOpen(r)} />)}</div>
-          {rows.length > shown.length && <div style={{ padding: "16px var(--m-side)" }}><Button kind="tint" data-act="more" onClick={() => E.setLimit((n) => n + 48)}>Show More, {fmt(rows.length - shown.length)} Left</Button></div>}
+          {rows.length > shown.length && <div style={{ padding: "16px var(--m-side)" }}><Button kind="tint" data-act="more" onClick={() => E.setLimit((n) => n + PAGE)}>{`Show More, ${fmt(rows.length - shown.length)} Left`}</Button></div>}
         </>}
       <Places row={open} onClose={() => setOpen(null)} />
     </Page>
@@ -83,9 +84,10 @@ function AttentionRow({ r, view, lists, onAdd, onRemove, onOpen }) {
         <span className="nx-t-fn nx-l2 nx-clip">{[r.brand, r.subcategory || r.category].filter(Boolean).join(" · ")}{r.justArrived ? " · New" : ""}</span>
         <span className="nx-t-fn nx-clip nx-num"><b className={tone}>{fmt(r.total)} {r.total === 1 ? "unit" : "units"}</b><span className="nx-l2">{locations.length ? `  ${locations.slice(0, 3).map((l) => `${l.qty} ${l.label}`).join(", ")}${locations.length > 3 ? ", …" : ""}` : ""}</span></span>
       </span>
+      {!writeOn("attentionLists") && <NotTested />}
       <span className="nx-live" style={{ marginRight: -12 }}>
         <Menu label={L.inAny ? "Picked. Tap to change" : "Add to Marketing or Display"} icon={L.inAny ? "check" : "plus"}
-          items={lists.map((l) => ({ key: l.id, text: `${l.label} (${l.count})`, icon: L.holding.has(l.id) ? "check" : undefined, disabled: L.busy, onClick: () => L.toggle(l.id) }))} />
+          items={lists.map((l) => ({ key: l.id, text: `${l.label} (${l.count})`, icon: L.holding.has(l.id) ? "check" : undefined, disabled: L.busy || !writeOn("attentionLists"), onClick: () => L.toggle(l.id) }))} />
       </span>
     </div>
   );
