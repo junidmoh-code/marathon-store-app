@@ -92,21 +92,22 @@ export function CandRow({ r, lr, C }) {
       {C.selecting && !label && <button type="button" className="nx-item__tap" role="checkbox" aria-checked={ticked} aria-label={`Select ${r.name}`} onClick={() => C.tick(r.pid)} />}
       <span className="nx-ph" style={{ width: 76, height: 76 }}>{r.photo ? <img src={C.api.thumb(r.photo)} alt="" loading="lazy" /> : <span className="nx-t-fn" style={{ padding: 6 }}>No photo: it won't post</span>}</span>
       <div className="nx-order__t">
-        <span className={cx("nx-clip2", label && "nx-l3")} style={{ fontWeight: 600 }}>{r.name}</span>
+        <span className={cx("nx-clip2 nx-t-h", label && "nx-l3")}>{r.name}</span>
         <span className="nx-t-fn nx-num">{r.qty === null ? "Not on the candidates list any more" : <><b>{r.qty}</b> on hand</>}{r.arrivedOn ? (r.lastReceivedOn ? ` · in since ${r.arrivedOn} · sold ${r.sold} of ${r.received}` : ` · arrived ${r.arrivedOn} · received ${r.received} · sold ${r.sold}`) : null}</span>
         {r.lastReceivedOn && <span className="nx-t-fn nx-l2">Last received {r.lastReceivedOn}{r.firstArrivedOn && r.firstArrivedOn !== r.arrivedOn ? ` · first arrived ${r.firstArrivedOn}` : ""}</span>}
         {r.freshQty > 0 && <span className="nx-t-fn nx-yellow" data-mixed="">Judged on the {r.oldQty} older unit{r.oldQty === 1 ? "" : "s"}; {r.freshQty} more arrived {r.freshFromOn || "since"}.</span>}
         <span className="nx-t-fn nx-l2 nx-num">Stock {r.stockPrice ? price(r.stockPrice) : "not set"} · Retail {r.retailPrice ? price(r.retailPrice) : "not set"}</span>
         {R.locs && <span className="nx-t-fn nx-l2 nx-clip2">{R.locs}</span>}
-        {r.sale && <span className="nx-t-fn nx-amber nx-num" style={{ fontWeight: 600 }}>{price(r.sale.price)} · On sale until {r.sale.until}<span className={r.posted ? "nx-green" : "nx-l2"}> · {r.posted ? "Posted to the groups" : !r.photo ? "No photo: not posting" : waiting || "Queued to post"}</span></span>}
+        {r.sale && <span className="nx-t-fn nx-amber nx-num"><span className="nx-t-h">{price(r.sale.price)} · On sale until {r.sale.until}<span className={r.posted ? "nx-green" : "nx-l2"}> · {r.posted ? "Posted to the groups" : !r.photo ? "No photo: not posting" : waiting || "Queued to post"}</span></span></span>}
         {label ? (
           <div className="nx-live nx-order__f">
-            <span className={cx("nx-t-sub", lr.done ? "nx-green" : "nx-l2")} style={{ fontWeight: 600 }}>{label}</span>
+            <span className={cx("nx-t-sub", lr.done ? "nx-green" : "nx-l2")}><span className="nx-t-h">{label}</span></span>
             {lr.done === "Not for sale ✓" && <Act act="undoRemove" kind="tint" disabled={C.restoring.has(r.pid)} onClick={() => C.undoRemove(r.pid, C.listRef.current)}>{C.restoring.has(r.pid) ? "Undoing…" : "Undo"}</Act>}
           </div>
         ) : !C.selecting && (
           <>
             <div className="nx-live nx-order__f" style={{ flexWrap: "wrap", gap: 8, padding: "6px 0" }}>
+              {/* style: until the kit has a wrapping action row (asked of S145-REDESIGN) */}
               <span className="nx-search__f" style={{ flex: "0 1 120px", margin: 0 }}><input aria-label={`Sale price for ${r.name}`} inputMode="decimal" value={R.text} disabled={busy || !tested("sale")} placeholder={r.sale ? "New price" : "Sale price"} onChange={(e) => R.setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") guard("sale", R.put)(); }} /></span>
               <Act act="sale" kind={r.sale ? "tint" : "fill"} disabled={busy || !R.typed.price} onClick={R.put}>{r.sale ? "Edit price" : "Put on sale"}</Act>
               {r.sale && <Act act="extend" disabled={busy} onClick={() => C.setDialog({ type: "extend", pids: [r.pid], n: 1 })}>Extend</Act>}
@@ -114,6 +115,7 @@ export function CandRow({ r, lr, C }) {
               <Act act="notForSale" disabled={busy} onClick={() => C.doRemove([r.pid])}>Not for sale</Act>
             </div>
             <div className="nx-live nx-order__f" style={{ flexWrap: "wrap", gap: 8 }}>
+              {/* style: until the kit has a wrapping action row (asked of S145-REDESIGN) */}
               {making ? <span role="status" className="nx-t-fn nx-amber">{making}</span> : failed ? (
                 <>
                   <span role="alert" className="nx-t-fn nx-red">Failed: {failed.reason}</span>
@@ -145,7 +147,7 @@ function SelectBar({ C }) {
   return (
     <div className="nx-foot" data-testid="cand-select-bar">
       <div className="nx-t-sub" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ flex: 1, fontWeight: 600 }}>{picked.length} selected</span>
+        <span className="nx-t-h" style={{ flex: 1 }}>{picked.length} selected</span>
         <button type="button" className="nx-cap nx-cap--grey" onClick={() => C.setTicks(new Set(rows.slice(0, MAX_PICK).map((r) => r.pid)))}>Select all {Math.min(rows.length, MAX_PICK)}</button>
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
