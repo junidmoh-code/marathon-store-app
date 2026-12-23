@@ -419,14 +419,19 @@ function census() {
   });
   return { ok: true, destinations: DEST, cap: 75, history: [{ at: NOW - 2 * DAY, by: "Owner", categoryKey: "sneakers" }], groups: {}, groupEntries: [], categories };
 }
-// Which card slip has gone out since the page opened, so "today's slip is in" can be seen.
-let slipAt = null;
+// Which till's card slip has gone out since the page opened, so "today's slip is in" can be seen on that till only.
+// The slip's day is the trading day, which changes at 06:00, as in the app and on the server.
+const slipAt = {};
+const slipDay = (ms) => saDate(new Date(ms + SA).getUTCHours() < 6 ? ms - 7 * HOUR : ms);
+const SLIP_TILLS = [["67000001", "marathon-pe", 1], ["67000002", "marathon-pe", 2], ["67000003", "marathon-pe", 3], ["67000004", "trophy", 1], ["67000005", "trophy", 2], ["67000006", "marathon-pine", 1]];
+// Only this person's own tills, as the server answers: read from the made-up record, so it follows a job that changes it.
+const myTills = () => { const mine = globalThis.window?.__qa?.get?.("users/qa-grants/cardSlipTills") ?? { "marathon-pe": { "till-1": true } }; return SLIP_TILLS.filter(([, store, n]) => mine?.[store]?.[`till-${n}`] === true); };
 const NEEDS_OVERRIDE = "qa-dc-3";
 export const CALLABLES = {
   // Card Slip (P03): one till for the person with a till, "Sent" with a receipt. Everything else answers as before.
   cardBatchCapture: (d) => {
-    if (d?.action === "slipTills") return { ok: true, dayYmd: saDate(NOW), tills: [{ tid: "67000001", storeId: "marathon-pe", tillId: "till-1", label: "Till 1", typed: false, photoFirst: false, portal: false, sent: slipAt ? { at: slipAt } : null }] };
-    if (d?.action === "slip") { slipAt = Date.now(); return { ok: true, received: true, receipt: { at: slipAt, dayYmd: saDate(slipAt) } }; }
+    if (d?.action === "slipTills") return { ok: true, dayYmd: slipDay(Date.now()), tills: myTills().map(([tid, storeId, n]) => ({ tid, storeId, tillId: `till-${n}`, label: `Till ${n}`, typed: tid === "67000005", photoFirst: ["67000003", "67000006"].includes(tid), portal: false, sent: slipAt[tid] ? { at: slipAt[tid] } : null })) };
+    if (d?.action === "slip") { const at = (slipAt[d.pickedTid] = Date.now()); return { ok: true, received: true, receipt: { at, dayYmd: slipDay(at) } }; }
     return { ok: true };
   },
   // Display Checks (P02): one check (qa-dc-3) says stock is still counted, until the person insists.
@@ -434,7 +439,7 @@ export const CALLABLES = {
   // Card Terminals (P29): the shops and tills to choose from.
   cardTerminalAdmin: (d) => (d?.action === "options" ? { ok: true, unassigned: {}, stores: [["marathon-pe", "Marathon PE", 2, 3], ["trophy", "Trophy", 2, 2], ["marathon-pine", "Pine", 1, 1]].map(([storeId, label, section, n]) => ({ storeId, label, section, tills: Array.from({ length: n }, (_, i) => ({ tillId: `till-${i + 1}`, name: `Till ${i + 1}` })) })) } : { ok: true }),
   // Device Codes (P25): two people, a shop device, one device revoked. No real code.
-  deviceEnrolmentAdmin: (d) => (d?.action === "list" ? { ok: true, email: "mc@example.invalid",
+  deviceEnrolmentAdmin: (d) => (d?.action === "list" ? { ok: true, email: { lastSentAtMs: NOW - 2 * HOUR, queued: 2 },
     people: [["qa-p1", "Thandi M.", "person", 2, 1, 2], ["qa-p2", "Hub tablet", "shared", 1, 1, 1]].map(([personId, name, kind, section, devices, maxDevices]) => ({ personId, name, kind, section, devices, maxDevices, status: "active", canManageCodes: false, createdAtMs: NOW - 9 * DAY, createdBy: "Owner" })),
     devices: [["qa-d1", "Thandi M.", "person", 2, "iPhone", "active"], ["qa-d2", "Hub tablet", "shared", 1, "iPad", "active"], ["qa-d3", "Thandi M.", "person", 2, "Android phone", "revoked"]].map(([deviceId, personName, kind, section, deviceType, status], i) => ({ deviceId, personName, kind, section, deviceType, status, enrolledAtMs: NOW - (8 - i) * DAY, lastSeenAtMs: NOW - (i + 1) * HOUR, rejectCount: 0, ...(status === "revoked" ? { revokedAtMs: NOW - DAY } : {}) })) }
     : d?.action === "createCode" ? { ok: true, code: "00000000", person: { personId: "qa-p3", name: d.name, kind: d.kind || "person", section: d.section ?? 2, status: "active", devices: 0, maxDevices: d.kind === "shared" ? 1 : 2, canManageCodes: false, createdAtMs: NOW, createdBy: "Owner" } } : { ok: true }),

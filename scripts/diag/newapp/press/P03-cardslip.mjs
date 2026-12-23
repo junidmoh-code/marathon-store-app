@@ -6,13 +6,13 @@ const who = { as: "grants", role: "card_slip" };
 const open = async (p) => { if (!(await p.$("[data-act=take-photo], [data-testid=slip-portal], .nx-state"))) { await p.tap(".nx-tab[data-tab=shop],.nx-side__i[data-tab=shop]"); await p.tap("[data-to='shop.cardslip']"); } };
 const till = (store, id) => async (p) => { await p.fake("users/qa-grants/cardSlipTills", { [store]: { [id]: true } }); await p.wait(600); await open(p); };
 const attach = async (p, file, css = "input[type=file][capture]") => { const h = await p.$(css); if (!h) throw new Error(`no ${css} on the screen`); await h.uploadFile(file); await p.wait(1200); };
-// What comes and goes inside one till's section when a photo lands or a send fails.
+// What comes and goes inside one till's section when a photo lands or a slip is sent.
 const SECTION = "[data-testid=slip-form] .nx-group, [data-testid=slip-form] .nx-row, [data-testid=slip-not-sent]";
 
 export const screens = [
   { name: "cardslip", ...who, go: open, may: SECTION, steps: [
     { name: "a photo is attached", do: (p) => attach(p, PHOTOS.a), may: SECTION },
-    { name: "submit, not kept", do: async (p) => { await attach(p, PHOTOS.a); await p.tap("[data-act=submit]"); await p.wait(900); }, may: SECTION },
+    { name: "submit, sent", do: async (p) => { await attach(p, PHOTOS.a); await p.tap("[data-act=submit]"); await p.wait(900); }, may: SECTION },
   ] },
   { name: "cardslip-typed", ...who, go: till("trophy", "till-2"), may: SECTION, steps: [
     { name: "typing the total", do: (p) => p.type("[data-act=total]", "1234.50") },

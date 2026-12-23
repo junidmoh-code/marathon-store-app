@@ -1,7 +1,7 @@
 // P03-cardslip: Card Slip (shop.cardslip; today's CardSlipScreen.jsx). Same writes, one job per action.
 // The only thing the screen sends is cardBatchCapture: "slipTills" when it opens, "slip" on Submit. Both are the
-// fakes of scripts/diag/signal-studio/functions.js, which answer { ok: true } without a receipt, so both apps end on
-// "Not sent — try again" (the server did not confirm it kept the slip). What is compared is what was sent.
+// made-up answers in scripts/diag/signal-studio/seed.js, which give a receipt, so both apps end on
+// "Sent — thank you". What is compared is what was sent.
 //
 // Who: "grants" in seed.js, whose /users record gives Marathon PE till 1 (an ABSA till: photo only). The other
 // kinds of till are made by changing that record, or the registry, in the made-up data before the job starts.
@@ -34,35 +34,35 @@ const open = async (p) => { if (!(await p.$("[data-act=take-photo], [data-testid
 const set = (p, at, v) => p.evaluate((a, x) => window.__qa.set(a, x), at, v);
 const tillOnly = (p, store, till) => set(p, "users/qa-grants/cardSlipTills", { [store]: { [till]: true } });
 const submit = { old: (p) => p.say("Submit"), new: (p) => p.tap("[data-act=submit]") };
-const NOT_KEPT = "The server did not confirm it kept the slip";
+const SENT = "Sent — thank you";
 
 export const jobs = [
   { ...who, name: "card slip: photo only, then submit",
-    old: async (p) => { await attach(p, PHOTOS.a); await p.sees("Photo attached"); await submit.old(p); await p.sees(NOT_KEPT); },
-    new: async (p) => { await open(p); await attach(p, PHOTOS.a); await p.sees("Photo attached"); await submit.new(p); await p.sees(NOT_KEPT); } },
+    old: async (p) => { await attach(p, PHOTOS.a); await p.sees("Photo attached"); await submit.old(p); await p.sees(SENT); },
+    new: async (p) => { await open(p); await attach(p, PHOTOS.a); await p.sees("Photo attached"); await submit.new(p); await p.sees(SENT); } },
 
   { ...who, name: "card slip: choose from the library, retake, then submit (the second photo is sent)",
-    old: async (p) => { await attach(p, PHOTOS.a, LIBRARY); await p.sees("Photo attached"); await attach(p, PHOTOS.b, LIBRARY); await submit.old(p); await p.sees(NOT_KEPT); },
-    new: async (p) => { await open(p); await attach(p, PHOTOS.a, LIBRARY); await p.sees("Photo attached"); await attach(p, PHOTOS.b, LIBRARY); await submit.new(p); await p.sees(NOT_KEPT); } },
+    old: async (p) => { await attach(p, PHOTOS.a, LIBRARY); await p.sees("Photo attached"); await attach(p, PHOTOS.b, LIBRARY); await submit.old(p); await p.sees(SENT); },
+    new: async (p) => { await open(p); await attach(p, PHOTOS.a, LIBRARY); await p.sees("Photo attached"); await attach(p, PHOTOS.b, LIBRARY); await submit.new(p); await p.sees(SENT); } },
 
   { ...who, name: "card slip: typed-total till, photo and total",
-    old: async (p) => { await tillOnly(p, "trophy", "till-2"); await p.wait(600); await attach(p, PHOTOS.a); await p.type("#slip-total-67000005", "1234.50"); await submit.old(p); await p.sees(NOT_KEPT); },
-    new: async (p) => { await tillOnly(p, "trophy", "till-2"); await p.wait(600); await open(p); await attach(p, PHOTOS.a); await p.type("#slip-total-67000005", "1234.50"); await submit.new(p); await p.sees(NOT_KEPT); } },
+    old: async (p) => { await tillOnly(p, "trophy", "till-2"); await p.wait(600); await attach(p, PHOTOS.a); await p.type("#slip-total-67000005", "1234.50"); await submit.old(p); await p.sees(SENT); },
+    new: async (p) => { await tillOnly(p, "trophy", "till-2"); await p.wait(600); await open(p); await attach(p, PHOTOS.a); await p.type("#slip-total-67000005", "1234.50"); await submit.new(p); await p.sees(SENT); } },
 
   { ...who, name: "card slip: Standard Bank report in two photos, total 0",
-    old: async (p) => { await tillOnly(p, "marathon-pe", "till-3"); await p.wait(600); await attach(p, PHOTOS.a); await attach(p, PHOTOS.b); await p.sees("2 photos attached"); await p.type("#slip-total-67000003", "0"); await submit.old(p); await p.sees(NOT_KEPT); },
-    new: async (p) => { await tillOnly(p, "marathon-pe", "till-3"); await p.wait(600); await open(p); await attach(p, PHOTOS.a); await attach(p, PHOTOS.b); await p.sees("2 photos attached"); await p.type("#slip-total-67000003", "0"); await submit.new(p); await p.sees(NOT_KEPT); } },
+    old: async (p) => { await tillOnly(p, "marathon-pe", "till-3"); await p.wait(600); await attach(p, PHOTOS.a); await attach(p, PHOTOS.b); await p.sees("2 photos attached"); await p.type("#slip-total-67000003", "0"); await submit.old(p); await p.sees(SENT); },
+    new: async (p) => { await tillOnly(p, "marathon-pe", "till-3"); await p.wait(600); await open(p); await attach(p, PHOTOS.a); await attach(p, PHOTOS.b); await p.sees("2 photos attached"); await p.type("#slip-total-67000003", "0"); await submit.new(p); await p.sees(SENT); } },
 
   { ...who, name: "card slip: Standard Bank report, start again from the library",
-    old: async (p) => { await tillOnly(p, "marathon-pe", "till-3"); await p.wait(600); await attach(p, PHOTOS.a); await attach(p, PHOTOS.b); await attach(p, PHOTOS.c, LIBRARY); await p.sees("Photo attached"); await submit.old(p); await p.sees(NOT_KEPT); },
-    new: async (p) => { await tillOnly(p, "marathon-pe", "till-3"); await p.wait(600); await open(p); await attach(p, PHOTOS.a); await attach(p, PHOTOS.b); await attach(p, PHOTOS.c, LIBRARY); await p.sees("Photo attached"); await submit.new(p); await p.sees(NOT_KEPT); } },
+    old: async (p) => { await tillOnly(p, "marathon-pe", "till-3"); await p.wait(600); await attach(p, PHOTOS.a); await attach(p, PHOTOS.b); await attach(p, PHOTOS.c, LIBRARY); await p.sees("Photo attached"); await submit.old(p); await p.sees(SENT); },
+    new: async (p) => { await tillOnly(p, "marathon-pe", "till-3"); await p.wait(600); await open(p); await attach(p, PHOTOS.a); await attach(p, PHOTOS.b); await attach(p, PHOTOS.c, LIBRARY); await p.sees("Photo attached"); await submit.new(p); await p.sees(SENT); } },
 
   { ...who, name: "card slip: SimplyBLU till, optional backup slip with a total",
-    old: async (p) => { await set(p, "config/cardTerminals/67000003/source", "portal"); await tillOnly(p, "marathon-pe", "till-3"); await p.wait(600); await p.sees("comes automatically from SimplyBLU"); await p.say("Add a slip anyway (optional backup)"); await attach(p, PHOTOS.a); await p.type("#slip-total-67000003", "88"); await submit.old(p); await p.sees(NOT_KEPT); },
-    new: async (p) => { await set(p, "config/cardTerminals/67000003/source", "portal"); await tillOnly(p, "marathon-pe", "till-3"); await p.wait(600); await open(p); await p.sees("comes automatically from SimplyBLU"); await p.tap("[data-act=backup]"); await attach(p, PHOTOS.a); await p.type("#slip-total-67000003", "88"); await submit.new(p); await p.sees(NOT_KEPT); } },
+    old: async (p) => { await set(p, "config/cardTerminals/67000003/source", "portal"); await tillOnly(p, "marathon-pe", "till-3"); await p.wait(600); await p.sees("comes automatically from SimplyBLU"); await p.say("Add a slip anyway (optional backup)"); await attach(p, PHOTOS.a); await p.type("#slip-total-67000003", "88"); await submit.old(p); await p.sees(SENT); },
+    new: async (p) => { await set(p, "config/cardTerminals/67000003/source", "portal"); await tillOnly(p, "marathon-pe", "till-3"); await p.wait(600); await open(p); await p.sees("comes automatically from SimplyBLU"); await p.tap("[data-act=backup]"); await attach(p, PHOTOS.a); await p.type("#slip-total-67000003", "88"); await submit.new(p); await p.sees(SENT); } },
 
   // Self-check: the new app types another total. The test must catch it.
   { ...who, name: "card slip: a different total is caught", expect: "different",
-    old: async (p) => { await tillOnly(p, "trophy", "till-2"); await p.wait(600); await attach(p, PHOTOS.a); await p.type("#slip-total-67000005", "1234.50"); await submit.old(p); await p.sees(NOT_KEPT); },
-    new: async (p) => { await tillOnly(p, "trophy", "till-2"); await p.wait(600); await open(p); await attach(p, PHOTOS.a); await p.type("#slip-total-67000005", "99"); await submit.new(p); await p.sees(NOT_KEPT); } },
+    old: async (p) => { await tillOnly(p, "trophy", "till-2"); await p.wait(600); await attach(p, PHOTOS.a); await p.type("#slip-total-67000005", "1234.50"); await submit.old(p); await p.sees(SENT); },
+    new: async (p) => { await tillOnly(p, "trophy", "till-2"); await p.wait(600); await open(p); await attach(p, PHOTOS.a); await p.type("#slip-total-67000005", "99"); await submit.new(p); await p.sees(SENT); } },
 ];
