@@ -1,6 +1,7 @@
 // ─── P24: PIECES BOTH SALE SCREENS USE (S145-REDESIGN) ───────────────────────
 import React, { useEffect } from "react";
-import { Warn, cx } from "../kit";
+import { Page, State, Warn, cx } from "../kit";
+import { openOldApp } from "../registry";
 import { useNav, useScreen } from "../nav";
 import { writeSwitch } from "../writes";
 
@@ -18,6 +19,16 @@ export const tested = (job) => !KEEP_OFF.has(job) && mayWrite(job);
 /** The handler, only when its job may write: `if (!tested(job)) return;` first, always. */
 export const guard = (job, fn) => (...a) => { if (!tested(job)) return undefined; return fn(...a); };
 export const NOT_TESTED = "Not tested yet";
+
+/** The card saves things just by opening, and that is not tested yet: nothing runs here, today's app opens instead. */
+export function NotOpened({ title, screenKey }) {
+  return (
+    <Page title={title}>
+      <State icon="warning" title={NOT_TESTED} text="This card saves things as soon as it opens. Until that is checked on made-up data, use it in the current app."
+        action={{ text: "Open in the Current App", kind: "fill", onClick: () => openOldApp(screenKey) }} />
+    </Page>
+  );
+}
 /** One line at the top of a screen while any of its saving buttons is off. */
 export const NotTestedNote = ({ actions }) => (actions.every(tested) ? null
   : <div className="nx-note" role="note" data-testid="not-tested"><Warn text="Not tested yet. The buttons that save, post or make photos are off until each is checked on made-up data." /></div>);

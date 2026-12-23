@@ -10,7 +10,7 @@ import { LongList } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useBlackFriday } from "../hosts/P24-blackfriday.jsx";
-import { Act, NOT_TESTED, NotTestedNote, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
+import { Act, NOT_TESTED, NotOpened, NotTestedNote, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
 import { BfBoxTools } from "./P24-blackfriday-box.jsx";
 import { BfStageSheet } from "./P24-blackfriday-generate.jsx";
 import { useBfRowEngine, useBfViewerEngine, useBfViewImgEngine, useBfZoomEngine, useBfPostNowEngine, useBfSchedulingEngine, isApprovedRow, rowsOf } from "../../components/blackFriday/BlackFridayScreen.engine.jsx";
@@ -34,6 +34,7 @@ export function BlackFriday() {
   const E = useBlackFriday();
   const nav = useNav();
   useWindowIsPage(!!(E && E.d));
+  if (E && E.off) return <NotOpened title="Black Friday" screenKey="products.bf" />;
   if (!E || !E.d) {
     return (
       <Page title="Black Friday">
@@ -49,7 +50,7 @@ export function BlackFriday() {
         trail={<>
           {styles && <IconButton icon="sparkle" label="House Styles" onClick={styles} data-testid="house-styles-link" />}
           <IconButton icon="returns" label="Refresh" disabled={E.busy} onClick={E.refreshAll} data-testid="refresh" />
-          <button type="button" className="nx-ib" style={{ width: "auto", padding: "0 8px" }} aria-pressed={E.selectMode} data-testid="select-toggle" onClick={() => { E.setSelectMode(!E.selectMode); E.clearSel(); }}>{E.selectMode ? "Done" : "Select"}</button>
+          <button type="button" className="nx-ib" style={{ width: "auto", padding: "0 8px" }} aria-pressed={E.selectMode} data-testid="select-toggle" disabled={!tested("bf.select")} onClick={guard("bf.select", () => { E.setSelectMode(!E.selectMode); E.clearSel(); })}>{E.selectMode ? "Done" : "Select"}</button>
         </>}
         under={<>
           {E.pull > 0 && <div className="nx-t-fn nx-l2" data-testid="pull" role="status" style={{ textAlign: "center" }}>{E.pull >= 1 ? "Release to refresh" : "Pull to refresh"}</div>}
@@ -64,7 +65,7 @@ export function BlackFriday() {
         {!E.tabDone && <div ref={E.moreRef} data-testid="more" className="nx-t-fn nx-l2" style={{ textAlign: "center", padding: "14px 0" }}>Loading more… ({rowsOf(d, tab).length} of {E.cn ? E.cn[tab] : "…"})</div>}
         {d.rejected.length > 0 && <Rejected E={E} />}
       </Page>
-      <input ref={E.fileRef} data-testid="replace-input" type="file" accept="image/*" hidden onChange={(e) => E.uploadPicked(e.target.files && e.target.files[0])} />
+      <input ref={E.fileRef} data-testid="replace-input" type="file" accept="image/*" hidden onChange={guard("replace", (e) => E.uploadPicked(e.target.files && e.target.files[0]))} />
       <Quick E={E} />
       {E.viewer && E.viewerRow && <Viewer key={E.viewer.pid} E={E} />}
       <FindOnline E={E} />
@@ -103,7 +104,7 @@ function TabTop({ E }) {
       {E.sched && <Scheduling E={E} />}
       {tab === "review" && (
         <Group>
-          <SwitchRow title={`Show under 13${E.t.underReview != null ? ` (${E.t.underReview} to review)` : d.meta.under ? ` (${d.meta.under})` : ""}`} on={E.showUnder} onChange={(v) => { E.setShowUnder(v); E.clearSel(); }} />
+          <SwitchRow title={`Show under 13${E.t.underReview != null ? ` (${E.t.underReview} to review)` : d.meta.under ? ` (${d.meta.under})` : ""}`} on={E.showUnder} onChange={(v) => { E.setShowUnder(v); guard("bf.select", E.clearSel)(); }} />
           {tab === "review" && E.bigToReview > 0 && <Row title={`Approve all 30+ (${E.bigToReview})`} sub={tested("approveBig") ? null : NOT_TESTED} button disabled={!tested("approveBig") || E.busy} onClick={guard("approveBig", () => approveBig(E))} data-testid="approve-big" />}
         </Group>
       )}
@@ -147,7 +148,7 @@ export function BfRow({ r, gen: working, picked }) {
   const n = (r.gallery || []).length;
   return (
     <div role="listitem" className="nx-item nx-order" data-testid={`row-${r.pid}`} data-settled={done ? "1" : undefined} data-focus={sm && picked ? "" : undefined} style={{ "--nx-ph": "72px" }} {...(still ? {} : press)}>
-      {sm && !still && <button type="button" className="nx-item__tap" role="checkbox" aria-checked={!!picked} aria-label={r.name} data-testid={`sel-${r.pid}`} onClick={() => { if (!wasLong()) E.on.toggle(r); }} />}
+      {sm && !still && <button type="button" className="nx-item__tap" role="checkbox" aria-checked={!!picked} aria-label={r.name} data-testid={`sel-${r.pid}`} disabled={!tested("bf.select")} onClick={guard("bf.select", () => { if (!wasLong()) E.on.toggle(r); })} />}
       <button type="button" className="nx-ph" style={{ width: 72, height: 96, padding: 0 }} data-testid={`thumb-${r.pid}`} aria-label={`Photos of ${r.name}`} disabled={!!still || sm} onClick={() => E.on.gallery(r)}>
         {r.shown && <img src={E.on.thumb ? E.on.thumb(r.shown) : r.shown} alt="" loading="lazy" decoding="async" draggable={false} onError={(e) => { if (e.currentTarget.src !== r.shown) e.currentTarget.src = r.shown; }} />}
       </button>
@@ -393,7 +394,7 @@ function SelectBar({ E }) {
       <div className="nx-t-sub" style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span style={{ flex: 1, fontWeight: 600 }} data-testid="select-count">{E.progress || `${E.selected.size} selected`}{!E.progress && !E.selSaved && <span className="nx-t-fn nx-l2" data-testid="sel-saving"> · saving…</span>}</span>
         {!ok && <span className="nx-t-fn nx-l3">{NOT_TESTED}</span>}
-        <button type="button" className="nx-cap nx-cap--grey" onClick={E.clearSel} data-testid="bulk-clear">Clear</button>
+        <button type="button" className="nx-cap nx-cap--grey" disabled={!tested("bf.select")} onClick={guard("bf.select", E.clearSel)} data-testid="bulk-clear">Clear</button>
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {tab === "approved"

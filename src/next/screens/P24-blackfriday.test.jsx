@@ -47,11 +47,17 @@ describe("products.bf", () => {
     for (const w of ["New", "To review", "Approved", "Posted", "Not tested yet", "Approve all 30+ (2)", "Rejected (1)", "Show under 13"]) expect(t).toContain(w);
   });
 
-  it("tabs and Select work; they are not writes", () => {
+  it("opening not tested yet: Not tested yet, and the way to today's card", () => {
+    host.value = { off: true };
+    const t = text(draw(<BlackFriday />));
+    expect(t).toContain("Not tested yet"); expect(t).toContain("Open in the Current App"); expect(t).not.toContain("To review");
+  });
+
+  it("the tabs work; Select is off until bf.select is tested (it saves the selection)", () => {
     const E = host.value = fake();
     const r = draw(<BlackFriday />);
-    act(() => { byId(r, "select-toggle").props.onClick(); });
-    expect(E.setSelectMode).toHaveBeenCalledWith(true); expect(E.clearSel).toHaveBeenCalled();
+    const sel = byId(r, "select-toggle"); expect(sel.props.disabled).toBe(true); act(() => { sel.props.onClick(); });
+    expect(E.setSelectMode).not.toHaveBeenCalled(); expect(E.clearSel).not.toHaveBeenCalled();
     const seg = r.root.find((n) => n.props.label === "Black Friday lists" && typeof n.props.onChange === "function");
     act(() => { seg.props.onChange("posted"); });
     expect(E.goTab).toHaveBeenCalledWith("posted");
@@ -81,10 +87,10 @@ describe("products.bf", () => {
     expect(calls()).toBe(0);
   });
 
-  it("a row in Select mode ticks through the engine (no write)", () => {
+  it("a row in Select mode: the tick is off until bf.select is tested", () => {
     const E = host.value = fake({ selectMode: true });
     const r = draw(<BfRow r={row("a")} gen={null} picked={false} />);
     act(() => { byId(r, "sel-a").props.onClick(); });
-    expect(E.on.toggle).toHaveBeenCalledTimes(1); expect(calls()).toBe(0);
+    expect(E.on.toggle).not.toHaveBeenCalled(); expect(calls()).toBe(0);
   });
 });
