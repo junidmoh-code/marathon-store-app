@@ -1,0 +1,10 @@
+[
+  { "source": "components/shopify/ShopifyPublishTabs.jsx", "component": "ShopifyPublishTabs", "hook": "useShopifyPublishTabsEngine", "last": "choose", "what": "which store is being published to, Marathon or Concrete" },
+  { "source": "components/shopify/ShopifyPublishView.jsx", "component": "ShopifyPublishView", "hook": "useShopifyPublishViewEngine", "last": "runBatch", "what": "the publishing list: reads, filters, selection and the batch publish" },
+  { "source": "components/shopify/ShopifyPublishView.jsx", "component": "ProductListRow", "hook": "useProductListRowEngine", "last": "setGrade", "what": "one publishing row and its condition grade" },
+  { "source": "components/shopify/ShopifyPublishView.jsx", "helpers": ["chipFor"] },
+  { "source": "components/shopify/ShopifyProductPage.jsx", "component": "ShopifyProductPage", "hook": "useShopifyProductPageEngine", "last": "price", "what": "one product's publishing page: name, condition, RRP, publish, on and off" },
+  { "source": "components/shopify/ShopifyProductPage.jsx", "helpers": ["publicFacts"] },
+  { "source": "components/shopify/MediaStrip.jsx", "component": "MediaStrip", "hook": "useMediaStripEngine", "last": "photoCount", "what": "the publishing photos and videos: add, move, primary, remove" },
+  { "source": "components/shopify/MediaStrip.jsx", "helpers": ["fmtDuration", "PHASE_TEXT"] }
+]

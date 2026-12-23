@@ -13,6 +13,11 @@ import { GRAY, GREEN, RED, BLUE_L, BORDER, CARD, bGreen, input } from "./ui";
 import { searchProducts } from "../../utils/productSearch";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
+/*@engine*/
+import {
+  useAdjustEngine,
+} from "./Adjust.engine.jsx";
+/*@engine end*/
 
 function Thumb({ product }) {
   const url = primaryPhotoUrl(product);
@@ -21,59 +26,12 @@ function Thumb({ product }) {
   return <div style={{ width: 32, height: 32, borderRadius: 7, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, flexShrink: 0 }}>👟</div>;
 }
 
-export default function Adjust({ products, registry, actorRole, isAdmin }) {
-  const [loc, setLoc] = useState("");
-  const [productId, setProductId] = useState("");
-  const [size, setSize] = useState("");
-  const [delta, setDelta] = useState("");        // signed: e.g. "-2" or "3"
-  const [reason, setReason] = useState("");
-  const [q, setQ] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState(null);
-
-  const product = useMemo(() => products.find(p => p.id === productId), [products, productId]);
-  const flash = (kind, text) => { setToast({ kind, text }); setTimeout(() => setToast(null), 2600); };
-
-  // Live on-hand at the chosen location for the chosen product+size, so the adjustment
-  // starts from what's actually there.
-  const cells = useStockCells(loc || undefined);   // { pid: { size: cell } } for this loc
-  const curQty = useMemo(() => {
-    if (!loc || !product || !size) return null;
-    const c = cells?.[product.id]?.[size];
-    return c && typeof c.qty === "number" ? c.qty : 0;
-  }, [cells, loc, product, size]);
-  const deltaN = /^-?\d+$/.test(String(delta).trim()) ? parseInt(delta, 10) : null;
-
-  // Search products by name OR any code (barcode / sku / per-size); capped for speed.
-  // Forgiving search: fuzzy name + barcode/sku/per-size codes (see productSearch.js).
-  const matches = useMemo(
-    () => searchProducts(products, q, { limit: 20, predicate: (p) => Array.isArray(p.sizes) && p.sizes.length }),
-    [products, q]
-  );
-
-  if (!isAdmin) return <Empty>Adjustments are admin-only. Ask an admin to correct a count.</Empty>;
-
-  const submit = async () => {
-    if (!loc || !product || !size) return flash("err", "Pick location, product and size.");
-    if (!/^-?\d+$/.test(String(delta).trim())) return flash("err", "Enter a whole number (e.g. -2 or 3).");
-    const n = parseInt(delta, 10);
-    if (n === 0) return flash("err", "Enter a non-zero adjustment.");
-    if (!reason.trim()) return flash("err", "A reason is required for every adjustment.");
-    setBusy(true);
-    // Positive → credit `to`; negative → debit `from`. applyMovement takes a positive
-    // magnitude + a side, so we map the sign onto from/to here.
-    const res = await applyMovement({
-      type: "adjustment",
-      productId: product.id, size, qty: Math.abs(n),
-      to: n > 0 ? loc : null,
-      from: n < 0 ? loc : null,
-      reason: reason.trim(),
-      actorRole,
-    });
-    setBusy(false);
-    if (res.ok) { setDelta(""); setReason(""); flash("ok", `Adjusted ${n > 0 ? "+" : ""}${n}`); }
-    else flash("err", res.reason === "insufficient_stock" ? `Only ${res.available} on hand` : `Failed: ${res.reason}`);
-  };
+export default function Adjust({ products, registry, actorRole, isAdmin }) {/*@lifted useAdjustEngine (Adjust.engine.jsx)*/
+  const engine_ = useAdjustEngine({ products, registry, actorRole, isAdmin });
+  if (engine_?.engineReady !== true) return engine_;   // the piece drew something itself and stopped, as it did here
+  const {
+    loc, setLoc, setProductId, size, setSize, delta, setDelta, reason, setReason, q, setQ, busy, toast, product, curQty, deltaN, matches, submit,
+  } = engine_;/*@back*/
 
   return (
     <div>

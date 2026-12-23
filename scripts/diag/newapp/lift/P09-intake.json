@@ -1,0 +1,5 @@
+[
+  { "source": "components/stock/IntakeRefillSheet.jsx", "component": "IntakeRefillSheet", "hook": "useIntakeEngine", "last": "leave", "what": "the intake pop-up: its records, taps and answers" },
+  { "source": "components/stock/IntakeRefillSheet.jsx", "helpers": ["SHOPS", "HUBS"] },
+  { "source": "components/stock/IntakeRefillSheet.jsx", "component": "IntakeRefillSheet", "hook": "makeAckNotice", "inner": "ackNotice", "what": "OK on \"Nothing to move\": the notice is marked as seen" }
+]

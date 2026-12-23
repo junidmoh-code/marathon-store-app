@@ -25,7 +25,7 @@ const run = async () => { const w = async () => { for (let j = jobs.shift(); j; 
 const START = 60;   // how much of the two screens is compared: further down, pictures and counts may still be loading
 /** key: the screen it must open, or null when this person may not have it. */
 async function tryLink(name, { as, hash = "", role = null, store = {}, key, live = false }) {
-  const o = await open(B, S.url, { as, role, store, hash, wait: 300 }); await until(async () => (await text(o)).length > 40); const old = await settled(o); await o.done();
+  const o = await open(B, S.url, { as, role, store, hash, wait: 300 }); await until(async () => (await text(o)).length > 40); await until(async () => !/Loading…/.test(await text(o)), 4000); const old = await settled(o); await o.done();
   const p = await open(B, S.url, { as, role: live ? null : role, store: live ? {} : store, hash: live ? "" : hash, path: "/new.html", wait: 300 });
   try {
     await until(() => top(p)); if (live) { await wait(600); await p.evaluate((h) => { location.hash = h; }, hash); }
@@ -35,7 +35,9 @@ async function tryLink(name, { as, hash = "", role = null, store = {}, key, live
     if (!t.notBuilt) return say(true, name, `opens "${title}", drawn by the new app`);
     await p.evaluate(() => document.querySelector(".nx-tabpane[data-on] .nx-screen[data-pos=top] [data-testid=not-built] button").click());
     if (!(await until(() => isOld(p), 9000))) return say(false, name, "its button did not open today's app");
-    const got = await settled(p); const same = got.slice(0, START) === old.slice(0, START); return say(same, name, same ? `opens "${title}"; its button shows the same as this link in today's app` : `opens "${title}", but its button shows ${JSON.stringify(got.slice(0, 70))}, this link in today's app shows ${JSON.stringify(old.slice(0, 70))}`);
+    let got = await settled(p); const alike = () => got.slice(0, START) === old.slice(0, START);
+    for (let i = 0; i < 12 && !alike(); i++) { await wait(400); got = plain(await text(p)); }   // one of the two was still loading
+    const same = alike(); return say(same, name, same ? `opens "${title}"; its button shows the same as this link in today's app` : `opens "${title}", but its button shows ${JSON.stringify(got.slice(0, 70))}, this link in today's app shows ${JSON.stringify(old.slice(0, 70))}`);
   } catch (e) { say(false, name, `stopped: ${e.message.slice(0, 120)}`); } finally { await p.done(); }
 }
 
@@ -63,9 +65,8 @@ if (want("signin")) {
   const type = async (p, i, words) => { const box = (await p.$$(".nx-signin input"))[i]; await box.click(); await box.type(words); };
   const asks = async (name, p, re) => say(!!(await shows(p, re)), name, JSON.stringify(plain(await text(p)).slice(0, 110)));
   { const p = await open(B, S.url, { as: "none", path: "/new.html" }); await asks("signed out: the sign-in screen", p, /Sign in with your username/);
-    await type(p, 0, "thandi"); await type(p, 1, "0000"); await click(p, "^Sign In$"); await asks("a wrong PIN says so", p, /Wrong username or PIN/);
-    await p.evaluate(() => { const e = document.querySelectorAll(".nx-signin input")[1]; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, ""); e.dispatchEvent(new Event("input", { bubbles: true })); });
-    await type(p, 1, "2468"); await click(p, "^Sign In$"); say(!!(await until(() => top(p))), "the right PIN opens the app", JSON.stringify((await top(p))?.title)); await p.done(); }
+    await type(p, 0, "thandi"); await type(p, 1, "2468"); await click(p, "^Sign In$"); say(!!(await until(() => top(p))), "username and PIN open the app", JSON.stringify((await top(p))?.title)); await p.done(); }
+  { const p = await open(B, S.url, { as: "none", path: "/new.html" }); await until(() => p.$(".nx-signin")); await type(p, 0, "thandi"); await type(p, 1, "0000"); await click(p, "^Sign In$"); await asks("a wrong PIN (0000 in the made-up data) says so", p, /Wrong username or PIN/); await p.done(); }
   { const p = await open(B, S.url, { as: "none", hash: "#admin", path: "/new.html" }); await asks("signed out, #admin: the owner's sign-in", p, /Owner Sign In/); await click(p, "^Cancel$"); await asks("Cancel goes back to the sign-in screen", p, /Sign in with your username/);
     await click(p, "Owner: Sign In"); await asks("its own button opens the owner's sign-in", p, /Owner Sign In/); await click(p, "Sign In with Google"); say(!!(await until(() => top(p))), "Google sign-in opens the app", `${JSON.stringify((await top(p))?.title)}, address now ${JSON.stringify(await p.evaluate(() => location.hash))}`); await p.done(); }
   { const p = await open(B, S.url, { as: "hubstaff", hash: "#admin", path: "/new.html" }); await asks("staff signed in, #admin: the owner's sign-in", p, /Owner Sign In/); await click(p, "^Cancel$"); say(!!(await until(() => top(p))), "Cancel gives the staff member their app back", JSON.stringify((await top(p))?.title));

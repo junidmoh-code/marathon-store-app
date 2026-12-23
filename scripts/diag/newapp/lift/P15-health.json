@@ -1,0 +1,4 @@
+[
+  { "source": "components/stock/AttentionView.jsx", "component": "AttentionView", "hook": "useAttentionEngine", "last": "activeView", "what": "the Attention lists: reads, filters, rows and totals" },
+  { "source": "components/stock/AttentionView.jsx", "component": "AddToList", "hook": "useAddToListEngine", "last": "toggle", "what": "filing one product into the Marketing or Display list" }
+]

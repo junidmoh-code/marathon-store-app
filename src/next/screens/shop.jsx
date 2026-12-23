@@ -10,8 +10,9 @@ import { MAX_ALTERNATIVES_SHOWN } from "../../components/stock/alternativesCore"
 import { ProductActionSheet, useCanRetireProducts } from "../../components/stock/ProductActions.jsx";
 import { labelFor } from "../../components/stock/locations";
 import { AssistantEmptyNote } from "../../components/assistant/AssistantEmptyNote";
-import AssistantLabelFinder from "../../components/assistant/AssistantLabelFinder";
 import { emptySplit, isSplitActive } from "../../components/assistant/splitSearchCore";
+import { hasSlipScope } from "../../components/cardrecon/slipScope";
+import { usePrefetchSlipTerminals } from "../../components/cardrecon/slipTerminals";
 import { nameSuggestionsAllowed } from "../../components/assistant/nameSuggestionRule";
 import { sneakerBlockNoteText } from "../../components/assistant/assistantOrderModel";
 import { withStudioFirst } from "../../components/assistant/StudioPhoto.jsx";
@@ -24,17 +25,20 @@ import { isValidLocalSAPhone } from "../../utils/phone";
 import { retailPriceOf } from "../../utils/retailPrice";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot, useShop } from "../engine";
-import { ActionSheet, Alert, Button, Icon, IconButton, Menu, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Stepper, Switch, cx, showToast } from "../kit";
+import { ActionSheet, Alert, Button, Icon, IconButton, Menu, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, Stepper, Switch, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
-import { useOverlay } from "../overlays";
+import { canTogglePreview, setWallPreview } from "../../components/assistant/orderViewPreview";
+import { openOldApp } from "../registry";
 import { Avatar, Photos, ProductPic, useGrow } from "./shared";
+import { OrderSide, PhotoWall, ShopChoice, WideList, altPlace, isWide, onWall, useWideKeys } from "./shop-wide";
 import { useHeldOrder, useOrderAnswered } from "./shoplist";
+import { mayPair } from "../till";
 import { writeSwitch } from "../writes";
 
 // What this screen can do that no same-writes test covers yet. Off on live data; the rest of order taking is tested
 // (scripts/diag/newapp/writes/slice.mjs).
 const PASSED = {};
-const mayWrite = writeSwitch(PASSED);
+export const mayWrite = writeSwitch(PASSED);   // shop-wide.jsx asks it too: "orderWide" is the whole wide screen
 
 const isClothing = (p) => (p?.productType || "sneaker") === "clothing";
 const money = (n) => `R${n.toLocaleString("en-ZA", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -50,6 +54,8 @@ export function ShopBrowse() {
 
 function Browse({ S }) {
   const app = useRoot(), nav = useNav(), scr = useScreen();
+  // Card Slip: today's home starts its small read before the tap; so does this one, for the same people.
+  usePrefetchSlipTerminals(scr.active && !!app?.access.canOpen("shop.cardslip") && hasSlipScope(app.permRecord), app?.authUser?.uid);
   const [shops, setShops] = useState(false);
   const shopName = labelFor(S.effectiveShop, S.shopRegistry);
   const answered = useOrderAnswered(S), list = useHeldOrder(S, answered, scr.active);
@@ -57,23 +63,28 @@ function Browse({ S }) {
   const top = useRef(null);
   useEffect(() => { top.current?.closest(".nx-scroll")?.scrollTo(0, 0); }, [S.deferredSearch, S.mode, S.lastOrders]);
   const open = S.split?.open, splitOn = open || isSplitActive(S.split);
+  const wide = isWide(S), searchBox = useRef(null); useWideKeys(wide && scr.active, searchBox);
   return (
     <>
-      <Page title="Order" stick={1}
-        context={S.singleShop ? <span className="nx-context nx-l2" style={{ color: "var(--m-l2)" }}>{shopName}</span>
+      <Page title="Order" stick={1} footer={wide && <OrderSide S={S} />}
+        context={S.singleShop || wide ? <span className="nx-context nx-l2" style={{ color: "var(--m-l2)" }}>{shopName}</span>
           : <button type="button" className="nx-context" onClick={() => setShops(true)} aria-label={`Ordering for ${shopName}. Change shop`}>{shopName}<Icon name="down" size={15} /></button>}
         trail={<>
-          <IconButton icon="camera" label="Find by the tongue label" onClick={() => (mayWrite("labelRead") ? S.setLabelFinderOpen(true) : showToast({ icon: "camera", text: "Find by label: Not tested yet. Search by name instead." }))} />
+          <IconButton icon="camera" label="Find by the tongue label" onClick={() => nav.push("shop.label")} />
           <Menu items={[
             { text: "Sale Re-tag List", icon: "tag", onClick: () => nav.push("shop.retag") },
             app?.access.canOpen("shop.checks") && { text: "Display Checks", icon: "check", onClick: () => nav.push("shop.checks") },
             app?.access.canOpen("shop.cardslip") && { text: "Card Slip", icon: "card", onClick: () => nav.push("shop.cardslip") },
+            // The brand list and the sort order still live inside today's wide screen. Leaving empties the cart, so not with one.
+            wide && { text: "Brand and Sort in the Current App", icon: "open", disabled: S.cart.length > 0, onClick: () => openOldApp("shop.browse") },
+            wide && canTogglePreview(S.assistantUser?.email) && { text: S.wallPreview ? "Back to the List" : "Photo Wall", icon: "grid", disabled: S.cart.length > 0, onClick: () => setWallPreview(!S.wallPreview) },
             { text: "Shop Settings", icon: "gear", gap: true, onClick: () => nav.push("shop.settings") },
           ]} />
           <Avatar />
         </>}
         under={<>
-          <Search value={S.search} onChange={S.setSearch} placeholder={S.wantsClothing ? "Search clothing" : "Search sneakers"}>
+          {wide && <ShopChoice S={S} />}
+          <Search inputRef={searchBox} value={S.search} onChange={S.setSearch} placeholder={S.wantsClothing ? "Search clothing" : "Search sneakers"}>
             <IconButton icon="sliders" size={20} label={open ? "Hide the brand, size and price search" : "Show the brand, size and price search"} aria-pressed={open} data-on={splitOn ? "" : undefined} data-testid="filter-button" onClick={() => S.setSplit(open ? emptySplit() : { ...emptySplit(), open: true })} />
           </Search>
           <Segmented label="What to show" value={S.mode} onChange={(v) => { S.setMode(v); S.resetSheet(); }} options={[["sneaker", "Sneakers"], ["clothing", "Clothing"]]} />
@@ -83,7 +94,7 @@ function Browse({ S }) {
           </div>}
         </>}>
         <div ref={top} />
-        <BtHandoffStatus />
+        {mayPair() && <BtHandoffStatus />}
         {S.cartClearedNote && <Note icon="info" onClose={() => S.setCartClearedNote(null)}>Shop changed to {labelFor(S.cartClearedNote.to, S.shopRegistry)}. The {plural(S.cartClearedNote.n, "item")} in the cart for {labelFor(S.cartClearedNote.from, S.shopRegistry)} were removed. Add them again if they are for {labelFor(S.cartClearedNote.to, S.shopRegistry)}.</Note>}
         <Placed S={S} />
         {/* its height is there before the number is, so the list never steps down */}
@@ -92,6 +103,8 @@ function Browse({ S }) {
           ? (S.products?.length === 0 || app?.products?.length === 0 || S.splitShown.loading ? <><SkeletonRows n={8} photo={76} /><p className="nx-t-fn nx-l2" style={{ textAlign: "center" }}><EmptyNote S={S} app={app} /></p></>
             : <State icon="search" title={<EmptyNote S={S} app={app} />} action={S.search || splitOn ? { text: "Clear Search", onClick: () => { S.setSearch(""); S.setSplit(emptySplit()); } } : null} />)
           : !answered ? <SkeletonRows n={8} photo={76} />
+          : onWall(S) ? <><PhotoWall S={S} list={list.slice(0, n)} />{end}</>
+          : wide ? <><WideList S={S} list={list.slice(0, n)} products={app?.products || []} />{end}</>
           : <div role="list">{list.slice(0, n).map((p) => <ProductRow key={p.id} p={p} S={S} />)}{end}</div>}
       </Page>
       <ActionSheet open={shops} onClose={() => setShops(false)} title="Which shop is this order for?" items={S.availableShops.map((s) => ({ key: s.id, text: labelFor(s.id, S.shopRegistry), check: s.id === S.effectiveShop, onClick: () => S.requestShopSwitch(s.id) }))} />
@@ -99,8 +112,7 @@ function Browse({ S }) {
       <Checkout S={S} />
       <ShopAlerts S={S} />
       <Photos photos={S.fullPhoto} onClose={() => S.setFullPhoto(null)} />
-      {S.labelFinderOpen && mayWrite("labelRead") && <LabelFinder S={S} />}
-      {scr.active && <CartBar S={S} shopName={shopName} />}
+      {scr.active && !(wide && !S.refillCount) && <CartBar S={S} shopName={shopName} />}
     </>
   );
 }
@@ -116,7 +128,7 @@ function Placed({ S }) {
       <Note icon="check" tone="nx-green" onClose={() => S.setLastOrders([])}>
         <div className="nx-t-h">{refill ? `Refill request placed, ${plural(o.length, "line")}` : `${plural(o.length, "order")} placed for ${o[0].customerName}`}</div>
         {o.map((x) => <div key={x.id} className="nx-l2 nx-t-fn" style={{ paddingTop: 2 }}><b style={{ color: "var(--m-l1)" }}>{x.id}</b>  {x.productName}{x.size ? `, size ${formatSize(x.size, x)}` : ""}{x.qty > 1 ? ` × ${x.qty}` : ""}</div>)}
-        {S.isDesktop && !refill && mayWrite("slipAgain") && <button type="button" className="nx-amber" style={{ minHeight: 44, font: "inherit", background: "none", border: 0, padding: 0, cursor: "pointer" }} onClick={() => printOrderSlips(o).catch((e) => console.warn("reprint slip failed:", e))}>Print the Slip Again</button>}
+        {S.isDesktop && !refill && mayWrite("slipAgain") && <button type="button" className="nx-amber" style={{ minHeight: 44, font: "inherit", background: "none", border: 0, padding: 0, cursor: "pointer" }} onClick={() => { if (mayWrite("slipAgain")) printOrderSlips(o).catch((e) => console.warn("reprint slip failed:", e)); }}>Print the Slip Again</button>}
       </Note>
     </div>
   );
@@ -151,11 +163,6 @@ function CartBar({ S, shopName }) {
       <span className="nx-num" style={{ minWidth: 28, height: 28, borderRadius: 14, background: "rgba(23,11,0,.16)", textAlign: "center", lineHeight: "28px", padding: "0 6px" }}>{count}</span>
       <Icon name="chevron" size={15} />
     </button></div>, el);
-}
-
-function LabelFinder({ S }) {
-  useOverlay(true, () => S.setLabelFinderOpen(false));
-  return createPortal(<AssistantLabelFinder products={S.base} onFound={(p) => { S.setLabelFinderOpen(false); S.resetSheet(); S.setSelected(p); }} onClose={() => S.setLabelFinderOpen(false)} />, document.body);
 }
 
 // ── Choosing a size ──
@@ -228,7 +235,7 @@ function SizeNote({ S, p }) {
     if (note.snk && !dead) {
       if (!S.pendingDisplayPartner && S.sneakerOut(p, note.size)) {
         text = sneakerBlockNoteText(note.size, S.sneakerOutWhy(p, note.size));
-        const full = S.alternativesFor(p, note.size); const alt = full && { ...full, rows: full.rows.slice(0, MAX_ALTERNATIVES_SHOWN) };
+        const full = S.alternativesFor(p, note.size); const alt = full && (onWall(S) ? full : { ...full, rows: full.rows.slice(0, MAX_ALTERNATIVES_SHOWN) });
         extra = <Alternatives key={`${p.id}|${note.size}`} S={S} p={p} size={note.size} alt={alt} />;
       }
     } else {
@@ -244,15 +251,15 @@ function SizeNote({ S, p }) {
 }
 
 function Alternatives({ S, p, size, alt }) {
-  const told = useRef(false), rows = alt?.rows;
-  useEffect(() => { if (rows && !told.current) { told.current = true; S.logAlternativesShown("sheet", p, size, alt); } });
+  const [place, most] = altPlace(S), told = useRef(false), rows = alt?.rows && (most ? alt.rows.slice(0, most) : alt.rows);
+  useEffect(() => { if (rows && !told.current) { told.current = true; S.logAlternativesShown(place, p, size, alt); } });
   if (!rows) return null;
   if (!rows.length) return <div className="nx-t-fn nx-l2" style={{ paddingTop: 6 }}>Nothing in size {formatSize(size)} is available anywhere right now</div>;
   return (
     <>
       <div className="nx-t-fn nx-l2" style={{ padding: "8px 0 6px" }}>AVAILABLE NOW INSTEAD</div>
       <div style={{ display: "flex", gap: 8, overflowX: "auto", margin: "0 -20px", padding: "0 20px 2px", scrollbarWidth: "none" }}>
-        {rows.map((r) => <button type="button" key={r.product.id} className="nx-alt" onClick={() => { S.logAlternativePicked("sheet", p, size, r); S.pickAlternative(r); }}>
+        {rows.map((r) => <button type="button" key={r.product.id} className="nx-alt" onClick={() => { S.logAlternativePicked(place, p, size, r); S.pickAlternative(r); }}>
           <ProductPic product={r.product} size={72} /><span className="nx-clip">{r.product.name}</span><span className="nx-num">{retailPriceOf(r.product) !== null ? money(retailPriceOf(r.product)) : ""}</span></button>)}
       </div>
     </>
@@ -280,7 +287,8 @@ function Checkout({ S }) {
   const text = S.submitting ? "Placing orders…" : !S.customerName ? "Enter customer name" : !phoneOk ? "Enter a valid phone number"
     : one && first.size ? `Place order${at}, size ${formatSize(first.size, first.product)}${n > 1 ? ` × ${n}` : ""}` : `Place ${plural(n, "Order")}${at}`;
   return (
-    <Sheet open={S.checkoutOpen} onClose={S.closeCheckout} scrimCloses={false} sticky title="Checkout" footer={<>
+    // On a computer it stays while the order is being placed, as today: the end of placing empties the cart, also of a line added meanwhile.
+    <Sheet open={S.checkoutOpen} onClose={() => { if (!(S.isDesktop && S.submitting)) S.closeCheckout(); }} scrimCloses={false} sticky title="Checkout" footer={<>
       {S.submitRefusal && <div role="alert" className="nx-t-sub nx-red">{S.submitRefusal}</div>}
       <Button data-testid="place-order" disabled={!can} onClick={() => S.placeOrders()}>{text}</Button></>}>
       <div className="nx-group"><div className="nx-group__h nx-t-fn">Customer</div><div className="nx-form">
@@ -292,7 +300,7 @@ function Checkout({ S }) {
           <ProductPic product={item.product} size={44} radius={8} />
           <span className="nx-clip2 nx-t-sub" style={{ flex: 1, minWidth: 0 }}>{item.product.name}</span>
           <span className="nx-size">{item.size ? <>{kidsBothLabel(item.size, item.product) ?? item.size}</> : "Display"}{item.qty > 1 ? ` × ${item.qty}` : ""}</span>
-          <IconButton icon="clear" size={20} label={`Remove ${item.product.name}`} style={{ color: "var(--m-l3)" }} onClick={() => S.removeFromCart(idx)} /></div>)}
+          <IconButton icon="clear" size={20} label={`Remove ${item.product.name}`} style={{ color: "var(--m-l3)" }} disabled={S.isDesktop && S.submitting} onClick={() => S.removeFromCart(idx)} /></div>)}
       </div></div>
       <div className="nx-group"><div className="nx-group__b"><Row title="Send Marathon Club Deals" sub="The customer wants to receive them" right={<Switch label="Customer wants to receive Marathon Club deals" on={S.marketingOptIn} onChange={S.setMarketingOptIn} />} /></div></div>
     </Sheet>
@@ -329,7 +337,7 @@ function ShopAlerts({ S }) {
         buttons={d ? [
           { text: d.outSize && d.openRequest ? "OK" : "Close", onClick: close },
           d.outSize && d.showAlternatives && { text: "Show Alternatives", onClick: () => { close(); d.showAlternatives(); } },
-          !sellOff && !(d.outSize && d.openRequest) && { text: d.outSize ? "Request Display" : d.lastPair ? "Request Display Partner" : "Order Display Pair", bold: true, onClick: S.orderDisplayPair },
+          !sellOff && !(d.outSize && d.openRequest) && { text: d.outSize ? "Request Display" : d.lastPair ? "Request Display Partner" : "Order Display Pair", bold: true, onClick: () => { if (!sellOff) S.orderDisplayPair(); } },
         ].filter(Boolean) : []} />
     </>
   );
