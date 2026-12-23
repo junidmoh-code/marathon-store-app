@@ -22,11 +22,12 @@ const REC = {
   finish: { kind: "clothing", status: "pending", name: TEE, by, at: T0 - 5 * MIN, reason: "New stock",
     steps: { s1: { loc: "marathon-pe", lines: { M: { size: "M", qty: 1 } } } }, done: { "marathon-pe": { M: { qty: 1, at: T0 - 4 * MIN } } } },
   // C106: only 1 of 2 moved ten minutes ago
-  putBack: { kind: "sneaker", status: "done", name: SHOE, by, at: T0 - 30 * MIN,
-    steps: { s1: { loc: "hub1", lines: { 8: { size: "8", qty: 2 } } } }, done: { hub1: { 8: { qty: 1, at: T0 - 10 * MIN } } } },
+  // (built from the page's own clock in give(): the notice shows only for 6 h after the tap, PUT_BACK_WINDOW)
+  putBack: (now) => ({ kind: "sneaker", status: "done", name: SHOE, by, at: now - 30 * MIN,
+    steps: { s1: { loc: "hub1", lines: { 8: { size: "8", qty: 2 } } } }, done: { hub1: { 8: { qty: 1, at: now - 10 * MIN } } } }),
 };
 const PID = `p${T0 - 5 * MIN}`;
-const give = (rec) => async (p) => { await p.evaluate((path, v) => window.__qa.set(path, v), `${ROOT}/${PID}`, rec); await p.settle(); };
+const give = (rec) => async (p) => { const v = typeof rec === "function" ? rec(await p.evaluate(() => Date.now())) : rec; await p.evaluate((path, x) => window.__qa.set(path, x), `${ROOT}/${PID}`, v); await p.settle(); };
 const both = (rec, f) => ({ old: async (p) => { await give(rec)(p); await f(p, "old"); }, new: async (p) => { await give(rec)(p); await f(p, "new"); } });
 const owner = { as: "super", size: "iphone" };
 
