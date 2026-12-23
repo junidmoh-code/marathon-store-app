@@ -38,7 +38,7 @@ export function orderRules(H, order) {
 // Rows close up when one leaves, so a second quick tap would land on the next
 // order. For a moment after an action the buttons do not answer.
 let lastAct = 0;
-const once = (fn) => () => { const t = Date.now(); if (t - lastAct < 450) return; lastAct = t; fn(); };
+const once = (fn) => () => { const t = Date.now(); if (t - lastAct < 450) return false; lastAct = t; fn(); return true; };
 export const actions = (H, order) => {
   const r = orderRules(H, order);
   return {
@@ -54,7 +54,7 @@ export function HubLists({ here }) {
   const late = H.selectedHub === "hubC" ? 0 : (H.laybys || []).filter((l) => storageHubOf(l) === H.selectedHub && isLaybyException(l, H.nowTick)).length;
   const rows = H.tabDefs.filter(([k]) => k !== here && HUB_LISTS[k]);
   if (!rows.length) return null;
-  return <Group inset={57}>{rows.map(([k, , badge]) => <Row key={k} icon={HUB_LISTS[k][1]} title={k === "queue" ? "Order Queue" : { clothing: "Clothing Refills", refills: "Display Refills", layby: "Layby", marathon: "Marathon Pulls", concrete: "Concrete Requests" }[k]} chevron
+  return <Group inset={58}>{rows.map(([k, , badge]) => <Row key={k} icon={HUB_LISTS[k][1]} title={k === "queue" ? "Order Queue" : { clothing: "Clothing Refills", refills: "Display Refills", layby: "Layby", marathon: "Marathon Pulls", concrete: "Concrete Requests" }[k]} chevron
     sub={k === "layby" && late ? <span className="nx-red">{late} parcel{late > 1 ? "s" : ""} missing in transit, find {late > 1 ? "them" : "it"} today</span> : null} value={badge || (k === "queue" && H.incomingCount) || null} onClick={() => nav.replace(HUB_LISTS[k][0])} data-to={HUB_LISTS[k][0]} />)}</Group>;
 }
 
@@ -63,7 +63,7 @@ export function HubHome() {
   if (!H) return <Page title={hubName(hub)}><SkeletonRows n={4} photo={29} /></Page>;
   return (
     <Page title={hubName(H.selectedHub)} trail={<Avatar />}>
-      <Group inset={57}>{H.tabDefs.filter(([k]) => HUB_LISTS[k]).map(([k, , badge]) => <Row key={k} icon={HUB_LISTS[k][1]} title={{ queue: "Order Queue", clothing: "Clothing Refills", refills: "Display Refills", layby: "Layby", marathon: "Marathon Pulls", concrete: "Concrete Requests" }[k]} value={k === "queue" ? (H.incomingCount ? `${H.incomingCount} incoming` : "Clear") : null} badge={k === "queue" ? null : badge} chevron onClick={() => nav.push(HUB_LISTS[k][0])} data-to={HUB_LISTS[k][0]} />)}</Group>
+      <Group inset={58}>{H.tabDefs.filter(([k]) => HUB_LISTS[k]).map(([k, , badge]) => <Row key={k} icon={HUB_LISTS[k][1]} title={{ queue: "Order Queue", clothing: "Clothing Refills", refills: "Display Refills", layby: "Layby", marathon: "Marathon Pulls", concrete: "Concrete Requests" }[k]} value={k === "queue" ? (H.incomingCount ? `${H.incomingCount} incoming` : "Clear") : null} count={k === "queue" ? null : badge} chevron onClick={() => nav.push(HUB_LISTS[k][0])} data-to={HUB_LISTS[k][0]} />)}</Group>
     </Page>
   );
 }
@@ -93,6 +93,8 @@ function Queue({ H }) {
   const [open, toggle] = useDays(H.filter); const box = useGlide(); const [sub, setSub] = useState(null), [reject, setReject] = useState(null);
   const now = serverNowIso();
   const days = byDay(H.filtered, (o) => hubQueueDay(o, (x) => leadsInToday(x, H.webWaitingPick, H.queueDateOf, serverNowIso()), H.queueDateOf, now));
+  // The order an alert is about: its day is open and the list reaches it, so it can be scrolled to.
+  const isWanted = (o) => !!H.focusOrderKey && orderCardKey(o.id, o.createdAt) === H.focusOrderKey; const wanted = H.focusOrderKey ? days.find((d) => d.items.some(isWanted)) : null;
   const short = { incoming: "Incoming", ready: "Ready", out_of_stock: "No Stock", all: "All" };
   const failed = H.liveOrders.error === true, loading = H.liveOrders.settled === false && !failed;
   return (
@@ -101,7 +103,7 @@ function Queue({ H }) {
         under={<Segmented label="Which orders" value={H.filter} onChange={H.setFilter} options={H.queueFilters.map((f) => [f.key, short[f.key] || f.label, f.count || null])} />}>
         <HubLists here="queue" />
         <div ref={box} data-testid="queue" style={{ position: "relative" }}>
-          {days.map((d) => <Day key={`${H.filter}${d.key}`} d={d} open={!!open[d.key]} onToggle={() => toggle(d.key)} render={(o) => o.isLayby
+          {days.map((d) => <Day key={`${H.filter}${d.key}`} d={d} open={!!open[d.key] || (!!H.focusOrderKey && d === wanted)} want={d === wanted ? d.items.findIndex(isWanted) : -1} onToggle={() => toggle(d.key)} render={(o) => o.isLayby
             ? <LaybyRow key={`layby:${o._pull?.pullId || o._pull?.key || o.id}`} H={H} o={o} onReject={() => setReject(o)} />
             : <OrderRow key={`${H.queueDateOf(o) || ""}:${o.id}`} H={H} o={o} onSub={() => setSub(o)} onOpen={() => nav.push("orders.detail", { orderKey: orderCardKey(o.id, o.createdAt), title: `${o.id}` })} />} />)}
         </div>
@@ -116,8 +118,8 @@ function Queue({ H }) {
     </>
   );
 }
-function Day({ d, open, onToggle, render }) {
-  const [n, end] = useGrow(d.items.length, d.key);
+function Day({ d, open, want = -1, onToggle, render }) {
+  const [n, end] = useGrow(d.items.length, d.key, 40, want + 1);
   return <section><DayHeader label={d.label} count={d.items.length} open={open} onToggle={onToggle} />{open && <>{d.items.slice(0, n).map(render)}{end}</>}</section>;
 }
 /** The engine's own messages, with its own clock and its own Retry. */
@@ -146,7 +148,7 @@ function OrderRow({ H, o, onOpen, onSub }) {
         <span className="nx-t-sub nx-clip2" style={web ? { fontWeight: 700 } : undefined}>{o.productName}{o.requestDisplay ? " · Display" : ""}{o.requestDisplayPartner ? " · Display partner" : ""}</span>
         <Flags o={o} />
         <span className="nx-order__f nx-live">
-          {incoming && a.canSub ? <button type="button" className="nx-size" aria-label={`Size ${o.size}. Send another size`} data-act="sub" onClick={onSub}><SizeText o={o} /><Icon name="down" size={12} className="nx-l2" /></button> : <span className="nx-size"><SizeText o={o} /></span>}
+          {incoming && a.canSub ? <button type="button" className="nx-size" aria-label={`Size ${o.size}. Send another size`} data-act="sub" onClick={onSub}><SizeText o={o} /><Icon name="down" size={12} className="nx-l2" /></button> : <span className="nx-tag"><SizeText o={o} /></span>}
           <span style={{ flex: 1 }} />
           {incoming ? <><button type="button" className="nx-cap nx-cap--grey" data-act="out" aria-label={`${o.id} is out of stock`} onClick={a.out}>{a.needsSize ? "Out…" : "Out"}</button><button type="button" className="nx-cap" data-act="sent" aria-label={`Mark ${o.id} as sent`} onClick={a.send}>{a.needsSize ? "Send…" : "Sent"}</button></>
             : <><Status status={o.status} />{o.status === STATUS.READY && <Menu label="Order actions" className="nx-ib nx-order__m" items={[{ text: "Reprint Label", icon: "printer", onClick: () => H.reprintDispatchLabel(o) }]} />}</>}
@@ -226,7 +228,7 @@ function LaybyRow({ H, o, onReject }) {
         {back && !done && <span className="nx-t-fn nx-yellow">Cancelled at the store. Pull it, remove the label, return the units to stock.</span>}
         {act.refused && <span className="nx-t-fn nx-yellow">Already {resolvedLookOf(act.refused).label.toLowerCase()} on another device. Nothing changed.</span>}
         {open && <span className="nx-t-fn" style={{ display: "grid", gap: 3, padding: "4px 0" }}>{items.map((i) => <span key={i.lineId}>{i.name || "—"}, size {i.size || "—"}{i.qty > 1 ? ` × ${i.qty}` : ""}</span>)}{facts.map(([k, v]) => <span key={k}><span className="nx-l2">{k}</span>  {v || "—"}</span>)}{done && pullStatusOf(p) === PULL_STATUS.REJECTED && p.rejectionReason && <span>“{p.rejectionReason}”</span>}</span>}
-        <span className="nx-order__f nx-live"><span className="nx-size">{first?.size ? <SizeTag size={first.size} /> : "Parcel"}</span><span style={{ flex: 1 }} />
+        <span className="nx-order__f nx-live"><span className="nx-tag">{first?.size ? <SizeTag size={first.size} /> : "Parcel"}</span><span style={{ flex: 1 }} />
           {done ? <span className="nx-dot nx-t-fn" style={{ color: look.color }}>{tidy(look.label)}{look.by && p[look.by] ? ` by ${labelFor(p[look.by])}` : ""}</span> : act.refused ? null
             : back ? <button type="button" className="nx-cap" disabled={act.busy} onClick={act.back}>Return to Stock</button>
               : <><button type="button" className="nx-cap nx-cap--grey" data-act="reject" disabled={act.busy} onClick={onReject}>Reject…</button><button type="button" className="nx-cap" data-act="layby-sent" disabled={act.busy} onClick={act.send}>Sent</button></>}
@@ -253,7 +255,7 @@ export function OrderDetail({ orderKey }) {
   if (!H || !o) return <Page title="Order" large={false}><State icon="tray" title="This order is no longer here" /></Page>;
   const a = actions(H, o), product = H.whProductsById[o.productId], incoming = o.status === STATUS.INCOMING; const url = product?.photoUrl || o.productPhotoUrl;
   // Sending goes back to the queue at once; a display pair first asks for its size, over this screen.
-  const leave = (fn) => () => { fn(); if (!a.needsSize && scr.top) nav.pop(); };
+  const leave = (fn) => () => { if (fn() && !a.needsSize && scr.top) nav.pop(); };
   return (
     <>
       <Page title={o.id} back="Order Queue" large={false} trail={o.status === STATUS.READY ? <Menu label="Order actions" items={[{ text: "Reprint Label", icon: "printer", onClick: () => H.reprintDispatchLabel(o) }]} /> : null}

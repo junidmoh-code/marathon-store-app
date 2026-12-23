@@ -15,19 +15,22 @@ import PhotoQueuePill from "../createProduct/PhotoQueuePill.jsx";
 import IntakeRefillSheet from "../components/stock/IntakeRefillSheet.jsx";
 import PushBanner from "../push/PushBanner";
 import ClockWarningBanner from "../components/ClockWarningBanner";
+import { InsightsLogProvider } from "../insights/InsightsLogProvider";
 import { useAppEngine } from "../engine/root";
 import { ROLES, STATUS, resolveProductById } from "../engine/core";
-import { accessFor } from "./access";
-import { HubHost, HomeHost, ShopHost, useHub, useRootHost, useShop } from "./engine";
+import { accessFor, useHoldAccess } from "./access";
+import { Boundary } from "./boundary";
+import { screenForHash, screenForRole } from "./links";
+import { CopyWatch, HubHost, HomeHost, ShopHost, useHub, useRootHost } from "./engine";
 import { Icon, Toasts, showToast } from "./kit";
 import { NavProvider, Stack, useNavState } from "./nav";
-import { SCREENS, oldAppPath } from "./registry";
+import { SCREENS, areaOf, oldAppPath } from "./registry";
 import { NotBuilt } from "./screens/notbuilt";
 import { OwnerSignIn, SignIn } from "./screens/signin";
 import { SCREEN_COMPONENTS, SCREEN_HOSTS } from "./screens";
 
 const PLACE = "nx.place";
-const HUB_KEYS = /^orders\.(hub|queue|detail|refills|display|layby|pulls|concrete)$/;
+const isHub = (key) => SCREENS[key]?.card === "warehouse";   // the screens the hub's engine runs
 const OldApp = lazy(() => import("../App.jsx"));
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
@@ -37,15 +40,24 @@ function ToTv() {
   return null;
 }
 
+/** Take the address away without leaving the page, so Back does not open the link again. */
+const dropHash = () => window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+
 /** Where to open: the job this device was last in (a push alert sets the same value), else the person's own first screen. */
 function startPlace(access) {
   const has = (a) => access.areas.some((x) => x.key === a);
+  const over = (key, params) => { const a = access.areas.find((x) => x.key === areaOf(key)); return { tab: a.key, keys: a.root === key ? [] : [key], params }; };
+  const hash = window.location.hash, linked = screenForHash(hash);
+  if (linked && access.canOpen(linked)) { dropHash(); return over(linked, { hash }); }
   const role = read("marathon_role");
   // An alert for one of the hub's other lists opens that list, once it is built.
   const list = Object.keys(SCREENS).find((k) => SCREENS[k].tab && SCREENS[k].tab === read("tabState:warehouse"));
   const queue = { tab: "orders", keys: read("warehouseHub") ? ["orders.hub", list && SCREEN_COMPONENTS[list] ? list : "orders.queue"] : [] };
   if (role === ROLES.WAREHOUSE && access.canOpen("orders.queue")) return queue;
   if (role === ROLES.ASSISTANT && access.canOpen("shop.browse")) return { tab: "shop", keys: [] };
+  // Any other job this device was last in, or that an alert saved.
+  const saved = screenForRole(role, read(`tabState:${role}`));
+  if (saved && access.canOpen(saved)) return over(saved);
   const last = read(PLACE);
   if (last && has(last)) return { tab: last, keys: [] };
   if (access.canOpen("shop.browse") && !access.canOpen("orders.queue")) return { tab: "shop", keys: [] };
@@ -54,9 +66,11 @@ function startPlace(access) {
 }
 
 function Shell() {
-  const app = useAppEngine();
+  const engine = useAppEngine();
+  const stockHoldAllowed = useHoldAccess(engine);
+  const app = { ...engine, stockHoldAllowed };
   const access = accessFor(app);
-  const areaKeys = access.areas.map((a) => a.key).join(",");
+  const areaKeys = access.areas.map((a) => a.root).join(",");
   const areas = useMemo(() => access.areas, [areaKeys]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [start] = useState(() => startPlace(access));
   const nav = useNavState(areas, start);
@@ -64,21 +78,36 @@ function Shell() {
   // The same saved value the old hub picker writes.
   const pickHub = useCallback((h) => { try { localStorage.setItem("warehouseHub", h); } catch { /* not remembered */ } setHub(h); }, []);
 
+  // A permission taken away closes its screens at once.
+  const cardKeys = [...access.cards].sort().join(",");
+  useLayoutEffect(() => { nav.prune(access.canOpen); }, [cardKeys, areas]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // An address tapped while the app is open (an alert, an email).
+  const may = useRef(access.canOpen); may.current = access.canOpen;
+  useEffect(() => { const on = () => { const h = window.location.hash, key = screenForHash(h); if (!key || !may.current(key)) return; dropHash(); nav.open(key, { hash: h }); }; window.addEventListener("hashchange", on); return () => window.removeEventListener("hashchange", on); }, [nav]);
+
   const loseHub = useCallback(() => { setHub(null); nav.popToRoot("orders"); }, [nav]);
 
   const stack = nav.stacks[nav.tab] || [];
   const top = stack[stack.length - 1]?.key || "";
-  const inHub = nav.tab === "orders" && !!hub && stack.some((s) => HUB_KEYS.test(s.key));
+  const inHub = nav.tab === "orders" && !!hub && stack.some((s) => isHub(s.key));
   const inShop = nav.tab === "shop" && access.canOpen("shop.browse");
-  const role = inHub ? ROLES.WAREHOUSE : inShop ? ROLES.ASSISTANT : null;
+  // What must stay while another tab is in front: { shop, hub, <a package's host> }.
+  const [held, setHeld] = useState({});
+  const hold = useCallback((id, on) => setHeld((h) => (!!h[id] === !!on ? h : { ...h, [id]: !!on })), []);
+  const holdShop = useCallback((on) => hold("shop", on), [hold]), holdHub = useCallback((on) => hold("hub", on), [hold]);
+  const hubOn = !!hub && (inHub || held.hub);
+  const role = inHub ? ROLES.WAREHOUSE : inShop ? ROLES.ASSISTANT : hubOn ? ROLES.WAREHOUSE : null;
   const { setRole } = app;
-  useLayoutEffect(() => { setRole(role); }, [role, setRole]);
+  // The engine can also change the role itself (a Missing Products link): that opens the screen, then the role is ours again.
+  const ours = useRef(app.role);
+  useLayoutEffect(() => {
+    const theirs = app.role !== ours.current && app.role !== role ? screenForRole(app.role) : null;
+    ours.current = role; if (app.role !== role) setRole(role);
+    if (theirs && access.canOpen(theirs)) nav.open(theirs);
+  }, [app.role, role, setRole]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { try { localStorage.setItem(PLACE, nav.tab); } catch { /* not remembered */ } }, [nav.tab]);
   useEffect(() => { if (!areas.some((a) => a.key === nav.tab)) nav.setTab(areas[0].key, {}); }, [areas, nav]);
 
-  // A cart belongs to the open order screen. It is kept while someone looks at
-  // another tab; with an empty cart the order data is let go, as leaving does today.
-  const [cartHeld, setCartHeld] = useState(false);
   const goHome = useCallback(() => nav.popToRoot(), [nav]);
   const incomingHere = useMemo(() => {
     if (!app.orders || !app.orderNetwork) return 0;
@@ -90,12 +119,13 @@ function Shell() {
   const label = (a) => (a.key === "you" && manage ? "Manage" : a.label);
 
   return (
+    <InsightsLogProvider authReady={app.insightsAuthReady}>
     <NavProvider nav={nav}>
-      {(inShop || cartHeld) && access.canOpen("shop.browse") && <ShopHost products={app.products} orders={app.sharedOrders} onExit={goHome} />}
-      {inHub && <HubHost key={hub} products={app.products} onExit={goHome} onLost={loseHub} />}
+      <CopyWatch />
+      {(inShop || held.shop) && access.canOpen("shop.browse") && <ShopHost products={app.products} orders={app.sharedOrders} onExit={goHome} onHeld={holdShop} />}
+      {hubOn && access.canOpen("orders.queue") && <HubHost key={hub} products={app.products} onExit={goHome} onLost={loseHub} onHeld={holdHub} />}
       {/^(orders|stock|products|you)\.home$/.test(top) && <HomeHost app={app} />}
-      {SCREEN_HOSTS.filter((h) => stack.some((s) => h.for.test(s.key))).map((h) => <Suspense key={h.id} fallback={null}><h.Host app={app} onExit={goHome} /></Suspense>)}
-      <CartWatch onHeld={setCartHeld} />
+      {SCREEN_HOSTS.filter((h) => held[h.id] || stack.some((s) => h.for.test(s.key))).map((h) => <HostSlot key={h.id} h={h} app={app} onExit={goHome} hold={hold} />)}
       <main className="nx-stage">
         {areas.map((a) => (
           <div key={a.key} className="nx-tabpane" data-on={nav.tab === a.key ? "" : undefined} inert={nav.tab === a.key ? undefined : ""}>
@@ -107,6 +137,7 @@ function Shell() {
       <PushBanner banner={app.foregroundPush.banner} onOpen={app.foregroundPush.open} onDismiss={app.foregroundPush.dismiss} />
       <ClockWarningBanner />
     </NavProvider>
+    </InsightsLogProvider>
   );
 }
 
@@ -120,10 +151,10 @@ function Notices() {
   }, []);
   return null;
 }
-function CartWatch({ onHeld }) {
-  const n = useShop()?.cart?.length || 0;
-  useEffect(() => { onHeld(n > 0); }, [n, onHeld]);
-  return null;
+function HostSlot({ h, app, onExit, hold }) {
+  const onHeld = useCallback((on) => hold(h.id, on), [hold, h.id]);
+  useEffect(() => () => hold(h.id, false), [hold, h.id]);
+  return <Boundary quiet name={h.id}><Suspense fallback={null}><h.Host app={app} onExit={onExit} onHeld={onHeld} /></Suspense></Boundary>;
 }
 
 function Tabs({ areas, label, nav, incoming }) {

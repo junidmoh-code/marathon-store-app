@@ -4,12 +4,24 @@
 // a "@lifted <id>" line where each piece was, and src/engine/appSource.js can put
 // every piece back. src/engine/lift.test.js proves the result is the original
 // file byte for byte.
-//   node scripts/diag/newapp/lift.mjs <App.jsx in> <src dir out> [--dry]
+//   node scripts/diag/newapp/lift.mjs                     from the repo's root: puts App.jsx back together, then lifts again
+//   node scripts/diag/newapp/lift.mjs --dry               the same, only saying what would move
+//   node scripts/diag/newapp/lift.mjs --from <App.jsx>    from a newer live file (after taking in main; then update lift.test.js)
+// WHAT to lift: lift.json (the first ones) and every lift/<package>.json, same shape. Commit only your own
+// lift/<package>.json: App.jsx and src/engine/* are generated, and whoever merges runs this again instead of
+// merging them by hand.
 import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
 const rq = createRequire(import.meta.url); const { parse } = rq("@babel/parser"); const traverse = rq("@babel/traverse").default;
-const [inFile, outDir, dry] = process.argv.slice(2);
-const src = fs.readFileSync(inFile, "utf8");
-const { HOOKS, CORE_ROOTS } = JSON.parse(fs.readFileSync(new URL("./lift.json", import.meta.url), "utf8"));
+const args = process.argv.slice(2); const dry = args.includes("--dry"); const from_ = args[args.indexOf("--from") + 1]; const outDir = path.resolve("src");
+const { appSource } = await import(new URL("../../../src/engine/appSource.js", import.meta.url).href);
+const src = args.includes("--from") ? fs.readFileSync(from_, "utf8") : appSource();
+if (!args.includes("--from")) { const want = /LIVE_APP_SHA256 = "(\w+)"/.exec(fs.readFileSync(path.join(outDir, "engine/lift.test.js"), "utf8"))[1]; const got = (await import("node:crypto")).createHash("sha256").update(src).digest("hex"); if (got !== want) throw new Error("App.jsx put back together is not the live file: " + got); }
+const HOOKS = [], CORE_ROOTS = []; const LIFT = new URL("./lift/", import.meta.url);
+for (const f of ["../lift.json", ...(fs.existsSync(LIFT) ? fs.readdirSync(LIFT).filter((x) => x.endsWith(".json")).sort() : [])]) {
+  const j = JSON.parse(fs.readFileSync(new URL(f, LIFT), "utf8"));
+  for (const h of j.HOOKS || []) { const twin = HOOKS.find((x) => x.component === h.component || x.hook === h.hook || x.file === h.file); if (twin) throw new Error(`${f}: ${h.hook} shares its component, name or file with ${twin.hook}`); HOOKS.push(h); }
+  for (const n of j.CORE_ROOTS || []) if (!CORE_ROOTS.includes(n)) CORE_ROOTS.push(n);
+}
 const ast = parse(src, { sourceType: "module", plugins: ["jsx"] });
 let prog; traverse(ast, { Program(p) { prog = p; p.stop(); } });
 const body = prog.get("body");
@@ -26,10 +38,15 @@ const hooks = HOOKS.map((h) => {
   const find = (nm) => { const i = list.findIndex((t) => src.slice(t.start, t.end).includes(nm) && (t.type !== "VariableDeclaration" || Object.keys(rq("@babel/types").getBindingIdentifiers(t)).includes(nm) || true)); if (i < 0) throw new Error("no " + nm); return i; };
   const last = list.findLastIndex((t) => t.type === "VariableDeclaration" && Object.keys(rq("@babel/types").getBindingIdentifiers(t)).includes(h.last) || (t.type === "FunctionDeclaration" && t.id.name === h.last)); if (last < 0) throw new Error("no last " + h.last);
   const start = fn.body.start + 1, end = list[last].end;
+  // The call is written back as useX({ a, b }): that is only the same for a plain { a, b } parameter.
+  if (fn.params.length > 1 || (fn.params[0] && (fn.params[0].type !== "ObjectPattern" || fn.params[0].properties.some((p) => p.type !== "ObjectProperty" || !p.shorthand)))) throw new Error(h.component + ": its parameters cannot be passed on unchanged");
+  // An early "return <...>" inside the piece leaves the hook, so the old drawing must leave with it (it checks isValidElement).
+  let early = 0; const seek = (n) => { if (!n || typeof n !== "object") return; if (Array.isArray(n)) { n.forEach(seek); return; } if (/Function|ObjectMethod|ClassMethod/.test(n.type || "")) return; if (n.type === "ReturnStatement") { if (!/^JSX/.test(n.argument?.type || "")) throw new Error(h.component + ": a return of something other than a drawing, at line " + n.loc.start.line); early += 1; return; } for (const k of Object.keys(n)) if (k !== "loc" && !/omments$/.test(k)) seek(n[k]); };
+  list.slice(0, last + 1).forEach(seek);
   const fnPath = st.isExportNamedDeclaration() || st.isExportDefaultDeclaration() ? st.get("declaration") : st; const sc = fnPath.scope.bindings;
   const declared = []; for (const t of list.slice(0, last + 1)) if (/Declaration$/.test(t.type)) declared.push(...Object.keys(rq("@babel/types").getBindingIdentifiers(t.type === "FunctionDeclaration" ? { ...t, params: [], body: { type: "BlockStatement", body: [] } } : t)).filter((n) => sc[n]));
   const usedAfter = declared.filter((n) => sc[n].referencePaths.some((r) => r.node.start > end)); const bad = declared.filter((n) => sc[n].constantViolations.some((r) => r.node.start > end)); if (bad.length) throw new Error("reassigned after the cut: " + bad);
-  return { ...h, i: stmtOf[h.component], start, end, declared: [...new Set(declared)], usedAfter: [...new Set(usedAfter)], params: src.slice(fn.params[0]?.start ?? 0, fn.params.at(-1)?.end ?? 0), paramNames: fn.params[0] ? Object.keys(rq("@babel/types").getBindingIdentifiers(fn.params[0])) : [], text: src.slice(start, end) };
+  return { ...h, early, i: stmtOf[h.component], start, end, declared: [...new Set(declared)], usedAfter: [...new Set(usedAfter)], params: src.slice(fn.params[0]?.start ?? 0, fn.params.at(-1)?.end ?? 0), paramNames: fn.params[0] ? Object.keys(rq("@babel/types").getBindingIdentifiers(fn.params[0])) : [], text: src.slice(start, end) };
 });
 const inHook = (at) => hooks.find((h) => at >= h.start && at < h.end);
 // ── the core: every top-level piece the hooks need, and what those need ──
@@ -60,9 +77,9 @@ for (const h of hooks) { const ok = (at) => at >= h.start && at < h.end; const n
   fs.writeFileSync(path.join(outDir, `engine/${h.file}`), HEAD(h.what) + importsFor(ok, need.length ? [`import {\n${wrap(need)}\n} from "./core";`] : []) + `\n\nexport function ${h.hook}(${h.params}) {${block(h.hook, h.text)}\n  return {\n${wrap(h.declared).replace(/^/gm, "  ")}\n  };\n}\n`); }
 // ── App.jsx without them ──
 const cuts = [...pieces.map((p) => ({ ...p, by: `\n/*@lifted ${p.id}: ${p.names.length > 6 ? p.names.slice(0, 5).join(", ") + ` and ${p.names.length - 5} more` : p.names.join(", ")} (engine/core.jsx)*/` })),
-  ...hooks.map((h) => ({ id: h.hook, start: h.start, end: h.end, by: `/*@lifted ${h.hook} (engine/${h.file})*/\n  const {\n${wrap(h.usedAfter).replace(/^/gm, "  ")}\n  } = ${h.hook}(${h.params ? `{ ${h.paramNames.join(", ")} }` : ""});/*@back*/` }))].sort((a, b) => a.start - b.start);
+  ...hooks.map((h) => ({ id: h.hook, start: h.start, end: h.end, by: ((call) => (h.early ? `/*@lifted ${h.hook} (engine/${h.file})*/\n  const engine_ = ${call};\n  if (isDrawing(engine_)) return engine_;   // the piece drew something itself and stopped, as it did here\n  const {\n${wrap(h.usedAfter).replace(/^/gm, "  ")}\n  } = engine_;/*@back*/` : `/*@lifted ${h.hook} (engine/${h.file})*/\n  const {\n${wrap(h.usedAfter).replace(/^/gm, "  ")}\n  } = ${call};/*@back*/`))(`${h.hook}(${h.params ? `{ ${h.paramNames.join(", ")} }` : ""})`) }))].sort((a, b) => a.start - b.start);
 let out = "", at = 0; for (const c of cuts) { out += src.slice(at, c.start) + c.by; at = c.end; } out += src.slice(at);
 const outside = (a) => !inCore(a) && !inHook(a); const need = coreNames.filter((n) => uses[n].some((u) => outside(u.at)) && !coreExported.includes(n)); const needEx = coreExported.filter((n) => uses[n].some((u) => outside(u.at)));
-const lastImport = body.filter((s) => s.isImportDeclaration() && s.node.end < cuts[0].start).at(-1).node.end; const add = `\n/*@engine*/\nimport {\n${wrap([...need, ...needEx])}\n} from "./engine/core";\n${hooks.map((h) => `import { ${h.hook} } from "./engine/${h.file.replace(/\.jsx?$/, "")}";`).join("\n")}\n${coreExported.length ? `export {\n${wrap(coreExported)}\n} from "./engine/core";\n` : ""}/*@engine end*/`;
+const lastImport = body.filter((s) => s.isImportDeclaration() && s.node.end < cuts[0].start).at(-1).node.end; const add = `\n/*@engine*/${hooks.some((h) => h.early) ? '\nimport { isValidElement as isDrawing } from "react";' : ""}\nimport {\n${wrap([...need, ...needEx])}\n} from "./engine/core";\n${hooks.map((h) => `import { ${h.hook} } from "./engine/${h.file.replace(/\.jsx?$/, "")}";`).join("\n")}\n${coreExported.length ? `export {\n${wrap(coreExported)}\n} from "./engine/core";\n` : ""}/*@engine end*/`;
 out = out.slice(0, lastImport) + add + out.slice(lastImport);
 fs.writeFileSync(path.join(outDir, "App.jsx"), out); console.log("App.jsx", src.split("\n").length, "->", out.split("\n").length);

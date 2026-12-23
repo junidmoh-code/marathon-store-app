@@ -6,6 +6,7 @@
 // Only transform and opacity move. At rest no screen has a transform, so sheets
 // and fixed things inside it are safe.
 import React, { Suspense, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Boundary } from "./boundary";
 import { overlaysOpen, topOverlay, useOverlayCount } from "./overlays";
 
 const NavCtx = createContext(null);
@@ -19,7 +20,7 @@ const entry = (key, params) => ({ key, params: params || {}, id: ++seq });
 /** tabs: [{ key, root }] this person has; start: { tab, keys } the place to open on. Returns the nav object for <NavProvider>. */
 export function useNavState(tabs, start) {
   const [tab, setTabRaw] = useState(start.tab);
-  const [stacks, setStacks] = useState(() => Object.fromEntries(tabs.map((t) => [t.key, t.key === start.tab ? [entry(t.root), ...start.keys.map((k) => entry(k))] : [entry(t.root)]])));
+  const [stacks, setStacks] = useState(() => Object.fromEntries(tabs.map((t) => [t.key, t.key === start.tab ? [entry(t.root), ...start.keys.map((k) => entry(k, start.params))] : [entry(t.root)]])));
   const [leaving, setLeaving] = useState(null);           // { tab, item } sliding out
   const st = useRef(); st.current = { tab, stacks, first: tabs[0].key };
   const scrollers = useRef(new Map());                    // screen id → its scroll box
@@ -47,6 +48,10 @@ export function useNavState(tabs, start) {
     if (open) setStacks((s) => ({ ...s, [t]: [(s[t] || [entry(open.root || open.key)])[0], ...(open.key ? [entry(open.key, open.params)] : [])] }));
     return undefined;
   }, [popToRoot]);
+  /** Open a screen from outside its stack (an alert, a link): its tab, then the screen over that tab's first one. */
+  const open = useCallback((key, params) => { const t = key.split(".")[0]; const root = tabs.find((x) => x.key === t); if (!root) return; setTab(t, root.root === key ? {} : { key, params }); }, [setTab, tabs]);
+  /** Close what this person may no longer open, and put a tab's right first screen under it. */
+  const prune = useCallback((may) => setStacks((s) => { let same = true; const o = { ...s }; for (const t of tabs) { const l = s[t.key]; if (!l) continue; const n = l.filter((x, i) => i === 0 || may(x.key)); if (n[0].key !== t.root) n[0] = entry(t.root); if (n.length !== l.length || n[0] !== l[0]) { o[t.key] = n; same = false; } } return same ? s : o; }), [tabs]);
   // ── Android's back and the browser's ──
   // One spare history entry stands in front of the real one. Back uses it up: that
   // closes what is on top (alert, sheet), or goes one screen back, or to the first
@@ -63,7 +68,7 @@ export function useNavState(tabs, start) {
     };
     window.addEventListener("popstate", on); return () => window.removeEventListener("popstate", on);
   }, [popNow, arm]);
-  return useMemo(() => ({ tab, stacks: full, leaving, clearLeaving: () => setLeaving(null), push, replace, pop: popNow, popToRoot, setTab, moved, scrollers: scrollers.current }), [tab, full, leaving, push, replace, popNow, popToRoot, setTab]);
+  return useMemo(() => ({ tab, stacks: full, leaving, clearLeaving: () => setLeaving(null), push, replace, pop: popNow, popToRoot, setTab, open, prune, moved, scrollers: scrollers.current }), [tab, full, leaving, push, replace, popNow, popToRoot, setTab, open, prune]);
 }
 export const NavProvider = ({ nav, children }) => <NavCtx.Provider value={nav}>{children}</NavCtx.Provider>;
 
@@ -74,11 +79,11 @@ export function Stack({ tab, screens, missing: Missing }) {
   const shown = gone && !list.some((i) => i.id === gone.id) ? [...list, gone] : list;
   return shown.map((it, i) => {
     const C = screens[it.key] || Missing; const out = it === gone; const top = i === list.length - 1;
-    return <Screen key={it.id} id={it.id} depth={i} state={out ? "out" : top ? "top" : "under"} active={active} first={i === 0}><C {...it.params} screenKey={it.key} /></Screen>;
+    return <Screen key={it.id} id={it.id} name={it.key} depth={i} state={out ? "out" : top ? "top" : "under"} active={active} first={i === 0}><C {...it.params} screenKey={it.key} /></Screen>;
   });
 }
 
-function Screen({ id, depth, state, active, first, children }) {
+function Screen({ id, name, depth, state, active, first, children }) {
   const nav = useNav(); const el = useRef(null); const [pos, setPos] = useState(first || !nav.moved.current ? "top" : "right"); const [rest, setRest] = useState(false);
   useLayoutEffect(() => {
     if (state === "top" && pos === "right") { el.current.getBoundingClientRect(); setPos("top"); return; }   // measured once, so the slide has a start
@@ -101,7 +106,7 @@ function Screen({ id, depth, state, active, first, children }) {
   const ctx = useMemo(() => ({ id, top: state === "top", active: active && state === "top", canBack: !first }), [id, state, active, first]);
   return (
     <div ref={el} className="nx-screen" data-pos={pos} data-rest={rest ? "1" : undefined} style={{ zIndex: depth + 1 }} aria-hidden={state !== "top" || undefined} inert={state !== "top" ? "" : undefined}>
-      <ScreenCtx.Provider value={ctx}><Suspense fallback={<div className="nx-state"><span className="nx-spin" role="status" aria-label="Opening" /></div>}>{children}</Suspense></ScreenCtx.Provider>
+      <ScreenCtx.Provider value={ctx}><Boundary name={name} onBack={first ? null : () => nav.pop()}><Suspense fallback={<div className="nx-state"><span className="nx-spin" role="status" aria-label="Opening" /></div>}>{children}</Suspense></Boundary></ScreenCtx.Provider>
     </div>
   );
 }

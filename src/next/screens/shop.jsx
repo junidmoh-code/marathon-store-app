@@ -173,7 +173,7 @@ function SizeSheet({ S, products }) {
   const p = S.selected; const canRetire = useCanRetireProducts(); const [admin, setAdmin] = useState(null);
   return (
     <>
-      <Sheet open={!!p} onClose={S.resetSheet} scrimCloses={false} detent="tall" label={p?.name} title=" " footer={p && <SizeFooter S={S} p={p} />}
+      <Sheet open={!!p} onClose={S.resetSheet} scrimCloses={false} detent="content" label={p?.name} title=" " footer={p && <SizeFooter S={S} p={p} />}
         lead={p && <><button type="button" className="nx-ph" style={{ width: 64, height: 64, padding: 0, border: 0 }} aria-label="View full photo" disabled={!p.photoUrl} onClick={() => S.setFullPhoto(withStudioFirst(p, productPhotos(p)))}><ProductPic product={p} size={64} /></button>
           <span style={{ flex: "1 1 60%", minWidth: 0, display: "grid", gap: 1 }}><span className="nx-t-h nx-clip2">{p.name}</span><span className="nx-t-sub nx-l2 nx-num">{[retailPriceOf(p) !== null ? money(retailPriceOf(p)) : "No price set", isDeactivated(p) ? "Deactivated" : p.category].filter(Boolean).join(" · ")}</span></span></>}>
         {p && <SizeBody S={S} p={p} admin={canRetire ? () => setAdmin(p) : null} />}
@@ -271,7 +271,7 @@ function Checkout({ S }) {
   const text = S.submitting ? "Placing orders…" : !S.customerName ? "Enter customer name" : !phoneOk ? "Enter a valid phone number"
     : one && first.size ? `Place order${at}, size ${formatSize(first.size, first.product)}${n > 1 ? ` × ${n}` : ""}` : `Place ${plural(n, "Order")}${at}`;
   return (
-    <Sheet open={S.checkoutOpen} onClose={S.closeCheckout} scrimCloses={false} title="Checkout" footer={<>
+    <Sheet open={S.checkoutOpen} onClose={S.closeCheckout} scrimCloses={false} sticky title="Checkout" footer={<>
       {S.submitRefusal && <div role="alert" className="nx-t-sub nx-red">{S.submitRefusal}</div>}
       <Button data-testid="place-order" disabled={!can} onClick={() => S.placeOrders()}>{text}</Button></>}>
       <div className="nx-group"><div className="nx-group__h nx-t-fn">Order</div><div className="nx-group__b" style={{ "--nx-inset": "72px" }}>
