@@ -41,8 +41,8 @@ const QUIET = { ...bGray, ...sg.quiet, fontWeight: 700, borderRadius: R.pill, mi
 const OK = { ...bGreen, ...sg.ok, borderRadius: R.pill, minHeight: 40 };
 const TINT = { ...bBlue, ...sg.tinted, borderRadius: R.pill, minHeight: 40 };
 const DANGER = { ...bRed, ...sg.danger, borderRadius: R.pill, minHeight: 40 };
-const TAB = { ...tabOff, ...sg.quiet, color: T.label2, fontWeight: 700, minHeight: 40 };
-const TAB_ON = { ...tabOn, ...sg.tinted, minHeight: 40 };
+const TAB = { ...tabOff, ...sg.quiet, color: T.label2, fontWeight: 700, minHeight: 40, padding: "7px 10px" };
+const TAB_ON = { ...tabOn, ...sg.tinted, minHeight: 40, padding: "7px 10px" };
 const FIELD = { ...input, ...sg.field };
 const price = (p) => (Number.isInteger(Number(p)) ? `R${Number(p)}` : `R${Number(p).toFixed(2)}`);
 const TAB_LABEL = { clothing: "Clothing", sneakers: "Sneakers", onsale: "On sale" };
@@ -547,14 +547,14 @@ export default function BfCandidatesScreen({ api, onExit }) {
   return (
     <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, paddingBottom: selecting ? 150 : 60 }}>
       <div data-sticky-header="" className="sg-blur" style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 20, ...sg.bar, padding: "10px 14px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <button type="button" style={{ ...QUIET, padding: "8px 12px" }} onClick={onExit}>Back</button>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ ...TYPE.title2, fontWeight: 800 }}>BF Candidates</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <button type="button" style={{ ...QUIET, padding: "8px 10px" }} onClick={onExit}>Back</button>
+          <div style={{ flex: "1 1 120px", minWidth: 0 }}>
+            <div style={{ ...TYPE.headline, fontWeight: 800 }}>BF Candidates</div>
             <div style={{ color: GRAY, fontSize: "0.74rem" }}>Old stock that isn't selling · in-store sale only</div>
           </div>
-          <button type="button" style={{ ...QUIET, opacity: refreshing ? 0.5 : 1 }} disabled={refreshing} onClick={refreshNow}>Refresh</button>
-          <button type="button" style={selecting ? TINT : QUIET} onClick={() => { setSelecting((s) => !s); setTicks(new Set()); }}>{selecting ? "Cancel" : "Select"}</button>
+          <button type="button" style={{ ...QUIET, padding: "8px 12px", opacity: refreshing ? 0.5 : 1 }} disabled={refreshing} onClick={refreshNow}>Refresh</button>
+          <button type="button" style={{ ...(selecting ? TINT : QUIET), padding: "8px 12px", marginLeft: "auto" }} onClick={() => { setSelecting((s) => !s); setTicks(new Set()); }}>{selecting ? "Cancel" : "Select"}</button>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
           <span style={{ color: T.amberText, fontWeight: 800, fontSize: 14 }}>🔥 {endsLine}</span>

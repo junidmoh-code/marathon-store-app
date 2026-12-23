@@ -1923,10 +1923,10 @@ export default function BlackFridayScreen({ api, onExit }) {
     // page that came in pushed the screen down by its own height, and loaded the next one).
     <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT, padding: `14px 14px ${BOTTOM_ROOM}px`, paddingBottom: `calc(${BOTTOM_ROOM}px + env(safe-area-inset-bottom))`, overflowAnchor: "none" }}>
       <div style={{ maxWidth: 680, margin: "0 auto" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
           <button onClick={onExit} style={{ ...QUIET, minHeight: 44, minWidth: 44, padding: "0 12px" }} aria-label="Back">←</button>
-          <div style={{ ...TYPE.title2, fontWeight: 800, flex: 1 }}>Black Friday 🔥</div>
-          <a data-testid="house-styles-link" href="#house-styles" style={{ ...QUIET, minHeight: 44, boxSizing: "border-box", padding: "0 14px", display: "inline-flex", alignItems: "center", fontSize: 12, fontWeight: 700, color: T.label, textDecoration: "none" }}>House Styles</a>
+          <div style={{ ...TYPE.title2, fontSize: "clamp(16px, 5.2vw, 20px)", lineHeight: 1.2, fontWeight: 800, flex: 1, minWidth: 0 }}>Black Friday 🔥</div>
+          <a data-testid="house-styles-link" href="#house-styles" style={{ ...QUIET, minHeight: 44, boxSizing: "border-box", padding: "0 8px", display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", fontSize: 12, fontWeight: 700, color: T.label, textDecoration: "none" }}>House Styles</a>
           <button data-testid="refresh" disabled={busy} onClick={refreshAll} style={{ ...QUIET, minHeight: 44, minWidth: 44, padding: "0 12px", fontSize: 18 }} aria-label="Refresh">↻</button>
         </div>
         {/* Pulling: a small floating sign at the top (it takes no taps). */}
@@ -1939,10 +1939,10 @@ export default function BlackFridayScreen({ api, onExit }) {
               <button data-testid="select-toggle" aria-pressed={selectMode} onClick={() => { setSelectMode(!selectMode); clearSel(); }} style={{ ...(selectMode ? TINT : QUIET), padding: "10px 16px", fontSize: 13 }}>{selectMode ? "Done" : "Select"}</button>
             </div>
             <div style={{ display: "flex", gap: 6, marginBottom: 12, fontVariantNumeric: "tabular-nums" }}>
-              <button data-testid="tab-new" aria-pressed={tab === "newArrivals"} onClick={() => goTab("newArrivals")} style={{ ...(tab === "newArrivals" ? TINT : QUIET), flex: 1, padding: "8px 4px", fontSize: 13, borderRadius: R.sm, minHeight: 48 }}>New Arrivals ({nNew})</button>
-              <button data-testid="tab-review" aria-pressed={tab === "review"} onClick={() => goTab("review")} style={{ ...(tab === "review" ? TINT : QUIET), flex: 1, padding: "8px 4px", fontSize: 13, borderRadius: R.sm, minHeight: 48 }}>To review ({nReview})</button>
-              <button data-testid="tab-approved" aria-pressed={tab === "approved"} onClick={() => goTab("approved")} style={{ ...(tab === "approved" ? TINT : QUIET), flex: 1, padding: "8px 4px", fontSize: 13, borderRadius: R.sm, minHeight: 48 }}>Approved ({nApproved})</button>
-              <button data-testid="tab-posted" aria-pressed={tab === "posted"} onClick={() => goTab("posted")} style={{ ...(tab === "posted" ? TINT : QUIET), flex: 1, padding: "8px 4px", fontSize: 13, borderRadius: R.sm, minHeight: 48 }}>Posted ({nPosted})</button>
+              <button data-testid="tab-new" aria-pressed={tab === "newArrivals"} onClick={() => goTab("newArrivals")} style={{ ...(tab === "newArrivals" ? TINT : QUIET), flex: 1, padding: "8px 2px", fontSize: 12, borderRadius: R.sm, minHeight: 48 }}>New Arrivals ({nNew})</button>
+              <button data-testid="tab-review" aria-pressed={tab === "review"} onClick={() => goTab("review")} style={{ ...(tab === "review" ? TINT : QUIET), flex: 1, padding: "8px 2px", fontSize: 12, borderRadius: R.sm, minHeight: 48 }}>To review ({nReview})</button>
+              <button data-testid="tab-approved" aria-pressed={tab === "approved"} onClick={() => goTab("approved")} style={{ ...(tab === "approved" ? TINT : QUIET), flex: 1, padding: "8px 2px", fontSize: 12, borderRadius: R.sm, minHeight: 48 }}>Approved ({nApproved})</button>
+              <button data-testid="tab-posted" aria-pressed={tab === "posted"} onClick={() => goTab("posted")} style={{ ...(tab === "posted" ? TINT : QUIET), flex: 1, padding: "8px 2px", fontSize: 12, borderRadius: R.sm, minHeight: 48 }}>Posted ({nPosted})</button>
             </div>
             {selLabel && selected.size > 0 && (tab === "review" || tab === "newArrivals") && (
               <div data-testid="recovered" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10, padding: "8px 10px", borderRadius: R.md, background: T.accentSoft, border: `1px solid ${T.accentLine}` }}>

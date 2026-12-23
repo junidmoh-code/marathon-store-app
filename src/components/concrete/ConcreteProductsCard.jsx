@@ -30,6 +30,7 @@ import { isConcreteProduct, needsBrandCheck } from "../../utils/concreteListing"
 import { inFootwearGroup, isPerfume } from "../stock/missingProductsCore";
 import { markConcreteProduct, confirmBrand } from "./concreteStore";
 import { ConcreteSwitch } from "./AllProductsList";
+import { FONT_SG } from "../../theme/tokens";
 
 export const CARD_PAGE = 50;
 export const UNDO_MS = 6000;
@@ -69,7 +70,7 @@ export function cardList(products, { q = "", category = "all", sub = "all", mode
 const chip = (sel) => ({
   background: sel ? "#E5E5E5" : "rgba(255,255,255,.05)", color: sel ? "#000" : "rgba(255,255,255,.65)",
   border: "1px solid " + (sel ? "#E5E5E5" : "rgba(255,255,255,.1)"), borderRadius: 999, padding: "6px 12px",
-  fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap",
+  fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap", fontFamily: FONT_SG, minHeight: 36, flexShrink: 0,
 });
 
 export default function ConcreteProductsCard({ products = [], ProductPhoto = null, registry = TAXONOMY_SEED, liveOnConcrete = null, onExit }) {
@@ -146,7 +147,7 @@ export default function ConcreteProductsCard({ products = [], ProductPhoto = nul
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", paddingBottom: 90 }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT_SG, paddingBottom: 90 }}>
       <div style={{ position: "sticky", top: "env(safe-area-inset-top, 0px)", zIndex: 5, background: "rgba(0,0,0,.94)", padding: "14px 14px 8px", borderBottom: "1px solid rgba(255,255,255,.14)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {onExit && <button onClick={onExit} style={{ ...chip(false), padding: "10px 14px" }}>← Home</button>}

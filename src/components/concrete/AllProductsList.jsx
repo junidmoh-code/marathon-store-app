@@ -42,7 +42,7 @@ export function ConcreteSwitch({ on, onChange, disabled }) {
       title={on ? "Concrete-only — tap to return it to Marathon" : "Marathon — tap to make it Concrete-only"}
       style={{ display: "flex", alignItems: "center", gap: 6, background: on ? "#E5E5E5" : "transparent",
                border: "1px solid " + (on ? "#E5E5E5" : "rgba(255,255,255,.24)"), color: on ? "#000" : "#A7AFBD",
-               borderRadius: 999, padding: "5px 12px", minHeight: 44, flexShrink: 0, fontSize: 11, fontWeight: 800, letterSpacing: ".06em", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1 }}>
+               borderRadius: 999, padding: "5px 8px", minHeight: 44, flexShrink: 0, fontFamily: "inherit", fontSize: 11, fontWeight: 800, letterSpacing: ".02em", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1 }}>
       <span style={{ width: 8, height: 8, boxSizing: "border-box", borderRadius: 2, background: on ? "#000" : "transparent", border: "1px solid " + (on ? "#000" : "#A7AFBD") }} />
       CONCRETE
     </button>
