@@ -28,6 +28,7 @@ import { httpsCallable } from "firebase/functions";
 import { getDatabase, ref, get } from "firebase/database";
 import { functions } from "../../firebase";
 import { FONT, MONO, INK, PANEL, META } from "./tokens";
+import { T, R } from "../../theme/tokens";
 import { ONLINE_ORDERS_CONFIG_PATH } from "../../utils/onlineOrders";
 import { CheckProperlyBanner } from "./CheckCard";
 import { isOnlineReturn } from "./feedModel";
@@ -37,8 +38,8 @@ import { WebWaitChip, WebOrderCode, useNowTick } from "../../components/online/W
 export const CENTRAL_HANDOVER_TEXT = "Put it on the morning stock run to Marathon PE";
 
 export const DEFAULT_HANDOVER_TEXT = "Give to Till 2";
-const RED = "#FF453A";
-const GREEN = "#4ACA7A";
+const RED = T.red;
+const GREEN = T.green;
 const completeDisplayCheck = httpsCallable(functions, "completeDisplayCheck");
 
 /** The handover words, one exact-path read; the default when unset or unreadable. */
@@ -92,48 +93,48 @@ function Row({ store, row, handover, now, central = false, onDone = null }) {
     }
   }
 
-  const btn = { fontFamily: FONT, fontWeight: 750, borderRadius: 12, cursor: busy ? "default" : "pointer", border: "none" };
+  const btn = { fontFamily: FONT, fontWeight: 700, borderRadius: R.sm, cursor: busy ? "default" : "pointer", border: "none" };
   const { code, note } = rowCode(row);
   return (
-    <div data-testid="web-row" style={{ padding: "10px 0", borderTop: "1px solid rgba(255,255,255,.06)" }}>
+    <div data-testid="web-row" style={{ padding: "10px 0", borderTop: `1px solid ${T.separator}` }}>
     {/* The headline spans the whole row, so a long code never wraps or is cut beside the photo and buttons. */}
     <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
       <WebOrderCode code={code} size={26} />
-      {note && <span data-testid="web-code-note" style={{ fontFamily: FONT, fontSize: 12, fontWeight: 700, color: "rgba(240,242,247,.75)", whiteSpace: "nowrap" }}>{note}</span>}
+      {note && <span data-testid="web-code-note" style={{ fontFamily: FONT, fontSize: 12, fontWeight: 700, color: T.label2, whiteSpace: "nowrap" }}>{note}</span>}
       {!isReturn && <WebWaitChip since={row.createdAt || row.activatedAt} now={now} />}
     </div>
     <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
       {row.photoUrl
-        ? <PrimaryPhoto product={{ id: row.productId, photoUrl: row.photoUrl }} alt="" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 10, flex: "0 0 56px" }} />
-        : <div style={{ width: 56, height: 56, borderRadius: 10, background: "rgba(255,255,255,.05)", flex: "0 0 56px" }} />}
+        ? <PrimaryPhoto product={{ id: row.productId, photoUrl: row.photoUrl }} alt="" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: R.sm, flex: "0 0 56px", background: T.elev3 }} />
+        : <div style={{ width: 56, height: 56, borderRadius: R.sm, background: T.elev3, flex: "0 0 56px" }} />}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontFamily: FONT, fontSize: 17, fontWeight: 800, color: INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.productName || "Item"}</div>
-        <div style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, color: "rgba(240,242,247,.85)", marginTop: 3 }}>
+        <div style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, color: T.label2, marginTop: 3, fontVariantNumeric: "tabular-nums" }}>
           {size ? `SIZE ${size} · ` : ""}QTY {row.qty || 1}
         </div>
         {/* Moved here by the system from another place (Junid, 26 Nov 2026). */}
-        {row.movedNote && <div data-testid="web-moved-note" style={{ fontFamily: FONT, display: "inline-block", marginTop: 6, padding: "3px 9px", borderRadius: 8, fontSize: 12, fontWeight: 800, color: "#FBBF24", background: "rgba(251,191,36,.12)", border: "1px solid rgba(251,191,36,.35)" }}>{row.movedNote}</div>}
+        {row.movedNote && <div data-testid="web-moved-note" style={{ fontFamily: FONT, display: "inline-block", marginTop: 6, padding: "3px 9px", borderRadius: 8, fontSize: 12, fontWeight: 800, color: T.amberText, background: T.amberSoft, border: "1px solid rgba(251,191,36,.45)" }}>{row.movedNote}</div>}
         {/* Escalation round 2: this shop answered Not found once already. */}
         {row.checkProperly === true && <div role="alert" data-testid="web-check-properly" style={{ marginTop: 6 }}><CheckProperlyBanner /></div>}
         <div style={{ fontFamily: FONT, fontSize: 13, color: isReturn ? GREEN : INK, fontWeight: isReturn ? 700 : 400, marginTop: 4 }} data-testid={isReturn ? "web-return-text" : undefined}>
           {isReturn ? "RETURN TO SHELF — the customer swapped it. Put it back on the floor." : `Pull and ${handover.charAt(0).toLowerCase()}${handover.slice(1)}`}
         </div>
-        {error && <div style={{ fontFamily: FONT, fontSize: 12, color: RED, marginTop: 4 }}>{error}</div>}
+        {error && <div style={{ fontFamily: FONT, fontSize: 12, color: T.redText, marginTop: 4 }}>{error}</div>}
       </div>
       {isReturn ? (
         <button type="button" disabled={busy} onClick={() => complete("put_back")} data-testid="web-put-back"
-                style={{ ...btn, background: GREEN, color: "#04140a", fontSize: 15, padding: "12px 16px", minHeight: 44, flex: "0 0 auto" }}>
+                style={{ ...btn, background: GREEN, color: T.greenInk, fontSize: 15, padding: "12px 16px", minHeight: 44, flex: "0 0 auto" }}>
           Put back
         </button>
       ) : (
       <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "stretch", flex: "0 0 auto" }}>
         <button type="button" disabled={busy} onClick={() => complete("handed")} data-testid="web-handed"
-                style={{ ...btn, background: GREEN, color: "#04140a", fontSize: 15, padding: "12px 16px", minHeight: 44 }}>
+                style={{ ...btn, background: GREEN, color: T.greenInk, fontSize: 15, padding: "12px 16px", minHeight: 44 }}>
           {central ? "Found" : "Handed over"}
         </button>
         <button type="button" disabled={busy} data-testid="web-notfound"
                 onClick={() => (confirmNotFound ? complete("not_found") : setConfirmNotFound(true))}
-                style={{ ...btn, background: "rgba(255,255,255,.06)", color: confirmNotFound ? RED : "rgba(240,242,247,.7)", fontSize: 12, padding: "6px 10px" }}>
+                style={{ ...btn, background: T.fill, color: confirmNotFound ? T.redText : T.label2, fontSize: 12, padding: "6px 10px", minHeight: 44 }}>
           {confirmNotFound ? "Tap again: not found" : "Not found"}
         </button>
       </div>
@@ -151,7 +152,7 @@ export default function WebsiteOrdersStrip({ store, rows, central = false, onDon
   // Longest-waiting first: the top row is the one to pull now.
   const ordered = [...rows].sort((a, b) => (Number(a.createdAt || a.activatedAt) || 0) - (Number(b.createdAt || b.activatedAt) || 0));
   return (
-    <div data-testid="web-strip" style={{ ...PANEL, padding: 0, marginBottom: 18, border: `2px solid ${RED}`, background: "rgba(255,69,58,.07)", overflow: "hidden" }}>
+    <div data-testid="web-strip" style={{ ...PANEL, padding: 0, marginBottom: 16, border: `2px solid ${RED}`, background: `linear-gradient(${T.redSoft}, ${T.redSoft}), ${T.elev1}`, overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 16px", background: RED }}>
         <div style={{ ...META, fontSize: 14, fontWeight: 900, color: "#fff", letterSpacing: "0.1em" }}>Website orders</div>
         <span data-testid="web-count" style={{ marginLeft: "auto", background: "#fff", color: RED, fontFamily: MONO, fontWeight: 900, fontSize: 14, borderRadius: 999, padding: "2px 10px" }}>{rows.length}</span>
