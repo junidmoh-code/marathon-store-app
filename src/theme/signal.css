@@ -48,7 +48,7 @@ body { color: var(--sg-label); -webkit-font-smoothing: antialiased; -moz-osx-fon
 /* ── Press, hover and focus. Brightness only, so nothing moves. ── */
 button, [role="button"], a, label, select, summary { -webkit-tap-highlight-color: transparent; }
 button, [role="button"], summary { touch-action: manipulation; }
-button:not(:disabled):active, [role="button"]:not([aria-disabled="true"]):active { filter: brightness(1.28); }
+button:not(:disabled):active, [role="button"]:not([aria-disabled="true"]):active, .sg-press:active { filter: brightness(1.28); }
 @media (hover: hover) and (pointer: fine) {
   button:not(:disabled):hover, [role="button"]:not([aria-disabled="true"]):hover { filter: brightness(1.12); }
   button:not(:disabled):active, [role="button"]:not([aria-disabled="true"]):active { filter: brightness(1.28); }
@@ -63,6 +63,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 }
 
 /* ── Shared classes ── */
+.sg-press { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .sg-screen { animation: sg-fade var(--sg-fade) linear; }
 .sg-scrim  { animation: sg-fade var(--sg-fade) linear; }
 .sg-dialog { animation: sg-rise var(--sg-snappy) var(--sg-ease); }
