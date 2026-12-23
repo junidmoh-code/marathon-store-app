@@ -22,7 +22,7 @@ function Good({ name, code, left, note, rowKey, on }) {
 }
 const goodProps = (g) => ({ name: g.name, code: g.code, left: g.left, note: g.note });
 
-const PAGES = [["parts.list", "Long List", "stack"], ["parts.fields", "Form Fields", "sliders"], ["parts.table", "Table", "grid"], ["parts.progress", "Progress", "restock"], ["parts.chart", "Bars and Period", "chart"], ["parts.split", "List and Detail", "tray"], ["parts.rows", "Swipe and Scan", "scan"], ["parts.camera", "Camera", "camera"]];
+const PAGES = [["parts.list", "Long List", "stack"], ["parts.fields", "Form Fields", "sliders"], ["parts.table", "Table", "grid"], ["parts.progress", "Progress", "restock"], ["parts.chart", "Bars and Period", "chart"], ["parts.chips", "Chips", "tag"], ["parts.split", "List and Detail", "tray"], ["parts.rows", "Swipe and Scan", "scan"], ["parts.camera", "Camera", "camera"]];
 function Home() {
   const nav = useNav();
   return <Page title="Parts"><Group inset={58}>{PAGES.map(([k, t, i]) => <Row key={k} icon={i} title={t} chevron data-to={k} onClick={() => nav.push(k, { title: t })} />)}</Group></Page>;
@@ -104,7 +104,13 @@ function ChartPage() {
     <Group header="Top Products" inset={68}><P.BarRows items={GOODS.slice(0, 6).map((g, i) => ({ key: g.id, label: g.name, sub: g.code, value: 60 - i * 9, pic: <span className="nx-ph" style={{ width: 40, height: 40 }}><Icon name="shoe" size={20} /></span>, onClick: () => { window.__bar = g.id; } }))} /></Group>
     <Group header="Returns"><P.BarRows items={[]} empty="No returns in this period" /></Group></Page>;
 }
-const SCREENS = { "parts.home": Home, "parts.chart": ChartPage, "parts.table": TablePage, "parts.progress": ProgressPage, "parts.split": SplitPage, "parts.detail": Detail, "parts.rows": RowsPage, "parts.camera": CameraPage, "parts.list": ListPage, "parts.fields": FieldsPage, "other.home": () => <Page title="Other Tab"><Group><Row title="Nothing here" /></Group></Page> };
+const CATS = ["All", "Sneakers", "Slides", "Soccer Boots", "T-Shirts", "Tracksuits", "Caps", "Bags", "Kids"].map((x) => [x, x]);
+function ChipsPage() {
+  const [c, setC] = useState("All"), [t, setT] = useState(null), [m, setM] = useState(["ig"]); window.__chips = { c, t, m };
+  return <Page title="Chips" under={<P.ChipRow label="Category" options={CATS} value={c} onChange={setC} />}><Group header="Tags" footer="A second tap takes the choice away"><P.ChipRow label="Tag" clearable options={[["launch", "Launch", 12], ["sale", "Sale", 0], ["long", "Behind the Counter at the Gateway Store on a Saturday", 3]]} value={t} onChange={setT} /></Group>
+    <Group header="Where It Goes"><P.ChipRow label="Where" multiple options={[{ value: "ig", label: "Instagram" }, { value: "fb", label: "Facebook" }, { value: "tt", label: "TikTok", disabled: true }]} value={m} onChange={setM} /></Group></Page>;
+}
+const SCREENS = { "parts.home": Home, "parts.chips": ChipsPage, "parts.chart": ChartPage, "parts.table": TablePage, "parts.progress": ProgressPage, "parts.split": SplitPage, "parts.detail": Detail, "parts.rows": RowsPage, "parts.camera": CameraPage, "parts.list": ListPage, "parts.fields": FieldsPage, "other.home": () => <Page title="Other Tab"><Group><Row title="Nothing here" /></Group></Page> };
 const TABS = [{ key: "parts", root: "parts.home", icon: "grid", label: "Parts" }, { key: "other", root: "other.home", icon: "bag", label: "Other" }];
 function App() {
   const nav = useNavState(TABS, { tab: "parts", keys: [] }); window.__nav = nav; const el = useRef(null); useLayoutEffect(() => { document.documentElement.classList.add("nx"); }, []);

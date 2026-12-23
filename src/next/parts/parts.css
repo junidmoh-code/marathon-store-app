@@ -58,6 +58,11 @@
 .nx-period__s { display: flex; align-items: center; height: 44px; } .nx-period__s [data-hide] { visibility: hidden; } .nx-period__s .nx-ib:disabled { color: var(--m-l3); }
 .nx-period__m { position: relative; flex: 1; min-width: 0; height: 44px; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; text-align: center; border-radius: 10px; } .nx-period__m input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; } .nx-period__m:has(input:focus-visible) { box-shadow: inset 0 0 0 2px var(--m-accent-text); } .nx-period__m:has(input:active) { background: var(--m-s3); }
 
+/* ── ChipRow: 34px high with 10px between the rows, so each has its own 44px to tap ── */
+.nx-chips { display: flex; flex-wrap: wrap; gap: 10px 8px; padding: 10px var(--m-side); } .nx-under > .nx-chips { padding: 5px 0; } .nx-sheet .nx-chips { padding-inline: 0; } .nx-group__b > .nx-chips, .nx-form > .nx-chips { padding: 12px 16px; }
+.nx-chip { position: relative; min-height: 34px; min-width: 44px; max-width: 100%; border-radius: 17px !important; padding: 7px 14px !important; background: var(--m-f2) !important; color: var(--m-l1); font: 600 .9375rem/1.25rem var(--m-font) !important; text-align: center !important; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; } .nx-chip::after { content: ""; position: absolute; inset: -5px -4px; }
+.nx-chip[aria-pressed="true"] { background: var(--m-accent-soft) !important; color: var(--m-accent-text); } .nx-chip small { font: inherit; opacity: .65; margin-left: 6px; } .nx-chip:disabled { opacity: .4; }
+
 /* ── SplitView ── */
 .nx-sv, .nx-sv__l { position: absolute; inset: 0; } .nx-sv[data-wide] .nx-sv__l { right: auto; width: 360px; overflow: hidden; } .nx-sv__r { position: absolute; inset: 0 0 0 360px; overflow: hidden; box-shadow: inset var(--m-hair) 0 0 var(--m-sep); } .nx-sv__r > .nx-state { min-height: 100%; }
 .nx-pane { left: var(--m-hair); animation: nx-in 140ms linear; } @keyframes nx-in { from { opacity: 0; } }
