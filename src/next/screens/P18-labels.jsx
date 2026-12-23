@@ -19,6 +19,7 @@ import { TRANSPORTS } from "../../components/stock/printers";
 import { SizeTag } from "../../components/SizeTag";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
+import { openOldApp } from "../registry";
 import { useBarcodes } from "../hosts/P18-labels.jsx";
 import { Button, Group, Icon, IconButton, Page, Row, Search, Sheet, SkeletonRows, State, showToast } from "../kit";
 import { CheckRow, NumberField, PickerRow } from "../parts";
@@ -71,7 +72,7 @@ const ProductRow = ({ p, E, onOpen, onPhoto }) => {
       <ProductPic product={p} size={56} />
       <span className="nx-row__t" style={{ flex: 1, minWidth: 0 }}>
         <span className="nx-clip2">{p.name}</span>
-        <span className="nx-t-fn nx-l2 nx-num">{plural(p.sizes.length, "size")}{chosen ? <span className="nx-amber">{`  ${chosen} chosen`}</span> : null}</span>
+        <span className="nx-t-fn nx-l2 nx-num">{plural(p.sizes.length, "size")}{E.wide && p.category ? ` · ${p.category}` : ""}{E.wide && typeof p.retailPrice === "number" && p.retailPrice > 0 ? ` · R${p.retailPrice.toLocaleString("en-ZA")}` : ""}{chosen ? <span className="nx-amber">{`  ${chosen} chosen`}</span> : null}</span>
       </span>
       {p.photoUrl && <button type="button" className="nx-ib nx-live" style={{ color: "var(--m-l3)", marginRight: -12 }} aria-label="View full photo" onClick={onPhoto}><Icon name="expand" size={20} /></button>}
     </div>
@@ -134,7 +135,7 @@ function SizesSheet({ E, p, canMint, onClose, onPhoto }) {
         <div className="nx-sizes" style={{ padding: "4px var(--m-side) 16px" }} role="group" aria-label="Sizes">
           {p.sizes.map((s) => {
             const k = `${p.id}|${s}`, on = !!E.sel[k], oh = E.onHand(p.id, s);
-            return <button type="button" key={s} className="nx-sz" data-size={s} aria-pressed={on} onClick={() => tapSize(E, p, s)}><b><SizeTag size={s} item={p} /></b><small className="nx-num">{oh} on hand</small></button>;
+            return <button type="button" key={s} className="nx-sz" data-size={s} aria-pressed={on} onClick={() => tapSize(E, p, s)}><b><SizeTag size={s} item={p} /></b><small className={`nx-num${E.wide ? (oh === 0 ? " nx-red" : oh <= 2 ? " nx-yellow" : " nx-green") : ""}`}>{oh} on hand</small></button>;
           })}
         </div>
         <LabelPreview E={E} p={p} canMint={canMint} />
@@ -158,6 +159,10 @@ export function Barcodes() {
   const canMint = !!app?.canMint;
   const search = <Search value={E?.search || ""} onChange={(t) => E?.setSearch(t)} placeholder="Search products" />;
   if (!E || !app?.products) return <Page title="Barcodes" under={search}><SkeletonRows n={8} photo={56} /></Page>;
+  // Today's Barcode Studio (>= 1024) shows "N labels queued" and turns Print off at 0 copies. That total is summed in the old
+  // drawing, inside its `if (wide)` branch, which the lifter cannot reach and which may not be copied (review r3): so on a screen
+  // this wide Barcodes opens today's app, as notbuilt.jsx does. The phone layout below is the whole of today's phone screen.
+  if (E.wide) return <Page title="Barcodes"><State icon="barcode" title="Barcode Studio" text="On a screen this wide, Barcodes opens as the Barcode Studio in the current app." action={{ kind: "fill", text: "Open in the Current App", onClick: () => openOldApp("stock.barcodes") }} /></Page>;
 
   const p = openId ? (app.products || []).find((x) => x.id === openId) : null;
   const filtered = E.loc !== "all" || E.cat !== "all" || !!E.search.trim();
