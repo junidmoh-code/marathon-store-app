@@ -5,7 +5,7 @@ export const SIZES = {
   small: [320, 568], iphone: [390, 844], iphoneMax: [440, 956], android: [360, 800], androidMax: [412, 915], tablet: [820, 1180], desktop: [1440, 900],
 };
 export async function serve(dir) {
-  const s = http.createServer((q, r) => { const p = path.join(dir, decodeURIComponent(q.url.split("?")[0])); const f = fs.existsSync(p) && fs.statSync(p).isFile() ? p : path.extname(p) ? null : path.join(dir, "index.html"); if (!f) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": MIME[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r); });
+  const s = http.createServer((q, r) => { const p = path.join(dir, path.normalize("/" + decodeURIComponent(q.url.split("?")[0]))); const f = fs.existsSync(p) && fs.statSync(p).isFile() ? p : path.extname(p) ? null : path.join(dir, "index.html"); if (!f) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": MIME[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r); });
   await new Promise((ok) => s.listen(0, "127.0.0.1", ok)); return { url: `http://127.0.0.1:${s.address().port}`, close: () => s.close() };
 }
 export const launch = () => puppeteer.launch({ headless: "shell", args: ["--no-sandbox", "--disable-gpu", "--mute-audio"] });

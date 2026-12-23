@@ -100,6 +100,7 @@ table is read from the code.
 | Printing (order slip, pick list, labels, price tags) | **No** | The web page's print call does nothing. The pick list also needs a second window and shows the page's "blocked" hint. |
 | Bluetooth to the till, Bluetooth and USB label printers | **No** | Not available in Safari on iPhone either. |
 | Vibration | **No** | Same as Safari on iPhone. |
+| Saving a product photo | Through the share sheet only | If sharing fails, the page says "Downloaded" but the app saves nothing. Read from the code, not tried. |
 | Opening with no signal | **No** | The app shows its own offline screen with Try again, and opens by itself when the network returns. |
 | Online packer login | Leaves the app | The website sends this login to the POS, which opens in Safari. |
 

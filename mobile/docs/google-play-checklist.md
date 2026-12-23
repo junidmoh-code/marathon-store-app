@@ -63,8 +63,8 @@ This proves that the app and the site belong together. The live site answers tha
 2. Try it on a Firebase preview address first. Hosting makes its own empty version of this file, and we have not proved
    that ours replaces it.
 3. Deploy the website with Junid's approval.
-4. After the first Play upload, copy the fingerprint from Play Console > App integrity > App signing, add it as a second
-   line and deploy again. Copies from Play are signed with Google's key, so until then they show the browser bar.
+4. After the first Play upload, copy **every** app signing fingerprint shown under Play Console > App integrity >
+   App signing (there can be more than one), add each as its own line, keep ours, and deploy again. Copies from Play are signed with Google's key, so until then they show the browser bar.
 
 ## Data safety answers (draft)
 
@@ -109,7 +109,7 @@ new device code.
 2. Back up `~/.marathon-store-app/release/` somewhere safe.
 3. Approve putting the address file on the live site.
 4. Create the app in Play Console and upload the .aab to internal testing.
-5. Add Google's signing fingerprint to the address file and deploy again.
+5. Add every one of Google's signing fingerprints to the address file and deploy again.
 6. For anything beyond internal testing: privacy policy changes, demo login, data safety form.
 
 ## Sources (read 23 December 2026)

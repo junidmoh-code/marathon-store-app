@@ -6,7 +6,7 @@
 set -euo pipefail
 set +x
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="${1:?output folder}"; mkdir -p "$OUT"
+OUT="${1:?output folder}"; mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 REL="$HOME/.marathon-store-app/release"; KS="$REL/upload.keystore"; ALIAS=marathonstore
 [ -f "$KS" ] || { echo "No upload key at $KS. Stop: once Play has seen a key, a new one is refused." >&2; exit 1; }
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home}"

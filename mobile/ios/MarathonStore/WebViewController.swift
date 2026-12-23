@@ -117,6 +117,7 @@ extension WebViewController: WKNavigationDelegate {
         if action.targetFrame == nil { return decisionHandler(.allow) } // a new window: createWebViewWith decides
         if isStoreApp(url) || url.scheme == "about" { return decisionHandler(.allow) }
         decisionHandler(.cancel)
+        offline.busy = false                                       // a retry that leads outside must not leave Try again stuck
         openOutside(url)
     }
 

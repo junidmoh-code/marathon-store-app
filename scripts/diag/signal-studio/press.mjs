@@ -16,6 +16,11 @@ const SIZE_LIST = opt("sizes", "iphone").split(",");
 const FILTER = new RegExp(opt("filter", ""));
 const JOBS = +opt("jobs", 4);
 const BUDGET = +opt("budget", 1e9) * 1000;
+// one result folder belongs to one pair of builds
+const tag = [LIVE, NEW].map((d) => { try { return `${d} ${fs.statSync(`${d}/index.html`).mtimeMs}`; } catch { throw new Error(`no build in ${d}`); } }).join("\n");
+fs.mkdirSync(OUT, { recursive: true });
+if (fs.existsSync(`${OUT}/builds.txt`) && fs.readFileSync(`${OUT}/builds.txt`, "utf8") !== tag) throw new Error(`${OUT} holds results of other builds: choose a new folder`);
+fs.writeFileSync(`${OUT}/builds.txt`, tag);
 const T0 = Date.parse("2026-12-23T08:00:00Z"); // 10:00 in South Africa
 const started = performance.now();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -272,10 +277,17 @@ function choose(controls) {
   return pick;
 }
 
+/** Both pages, or neither: one that opened is closed again if the other failed. */
+async function openBoth(size, sc, opts) {
+  const r = await Promise.allSettled(["live", "new"].map((b) => open(b, size, sc, opts))); const bad = r.find((x) => x.status === "rejected");
+  if (bad) { await Promise.all(r.filter((x) => x.value).map((x) => x.value.done())); throw bad.reason; }
+  return r.map((x) => x.value);
+}
+
 /* ── press on both, compare ── */
 async function pair(size, sc, path, opts = {}) {
   // path = [{live,new}] control indexes, one per level
-  const pages = await Promise.all(["live", "new"].map((b) => open(b, size, sc, opts)));
+  const pages = await openBoth(size, sc, opts);
   try {
     if (opts.offline) for (const p of pages) await goOffline(p);
     for (const p of pages) await p.evaluate(() => window.__q.controls());
@@ -352,7 +364,7 @@ const spent = () => performance.now() - started > BUDGET;
 
 /** The screen as it opens, both builds side by side. */
 async function screenState(size, sc, opts = {}) {
-  const pages = await Promise.all(["live", "new"].map((b) => open(b, size, sc, opts)));
+  const pages = await openBoth(size, sc, opts);
   try {
     if (opts.offline) for (const p of pages) await goOffline(p);
     const [a, b] = await Promise.all(pages.map(snapshot));
@@ -428,7 +440,8 @@ async function perScreen(phaseDir, fn, width = 2) {
     const dir = `${OUT}/${size}/${phaseDir}`; fs.mkdirSync(dir, { recursive: true });
     layerSeen.clear(); everywhere.clear();
     if (phaseDir === "press") for (const f of fs.readdirSync(dir)) { const r = readJson(`${dir}/${f}`, {}); for (const p of r.layerSigs || []) layerSeen.set(p[0], p[1]); for (const p of r.presses || []) if (p.key) everywhere.set(p.key, (everywhere.get(p.key) || 0) + 1); }
-    const todo = SCREENS.filter((s) => !fs.existsSync(`${dir}/${s.name}.json`));
+    const todo = SCREENS.filter((s) => readJson(`${dir}/${s.name}.json`, { error: 1 }).error);
+    if (/^(rapid|offline|reduced)$/.test(phaseDir)) { const no = todo.filter((s) => !readJson(`${OUT}/${size}/press/${s.name}.json`, {}).presses); if (no.length) throw new Error(`run the press phase first: ${size} ${no.map((s) => s.name).join(" ")}`); }
     const worker = async () => { for (let sc; !spent() && (sc = todo.shift()); ) { try { await fn(size, sc, dir); } catch (e) { writeJson(`${dir}/${sc.name}.json`, { screen: sc.name, size, error: String(e.stack || e).slice(0, 600) }); console.log(size, sc.name, "ERROR", String(e.message).slice(0, 200)); } } };
     await Promise.all(Array.from({ length: width }, worker));
     left += todo.length;

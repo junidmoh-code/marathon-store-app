@@ -146,7 +146,7 @@ export default function NetworkSettingsCard({ authUser, products = [], onExit, w
               onSubmit={(e) => { e.preventDefault(); const nm = naming.text; send(sectionNameUpdate(section, nm, now(), uid), `Division named ${nm.trim()}.`); setNaming(null); }}>
               <input aria-label={`Name of division ${section}`} value={naming.text} maxLength={SECTION_NAME_MAX} autoFocus
                 onChange={(e) => setNaming({ section, text: e.target.value })}
-                style={{ ...btn, ...sg.field, flex: 1, minWidth: 0, fontSize: 16, cursor: "text" }} />
+                style={{ ...btn, ...sg.field, boxSizing: "border-box", flex: 1, minWidth: 0, fontSize: 16, cursor: "text" }} />
               <button type="submit" style={on} disabled={busy || !naming.text.trim()}>Save</button>
               <button type="button" style={btn} onClick={() => setNaming(null)}>Cancel</button>
             </form>
