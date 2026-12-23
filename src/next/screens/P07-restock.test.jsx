@@ -31,7 +31,7 @@ vi.mock("../kit", () => {
   };
 });
 
-import { Restock } from "./P07-restock";
+import { Restock, fulfilKey } from "./P07-restock";
 
 const row = { rowKey: "r1", productId: "p1", size: "9", origin: "request" };
 let line;
@@ -61,6 +61,16 @@ beforeEach(() => {
   h.Q = makeQ();
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe("which write key a send is", () => {
+  it("a request for 5 with 3 at Central, sending 3, is a PART send (fulfilRequest writes the part-send shape)", () => {
+    expect(fulfilKey(true, 3, 5)).toBe("fulfil-partial");   // q = cap = 3, wantQty = 5
+  });
+  it("sending all that is asked is a whole send; a sale line is its own key", () => {
+    expect(fulfilKey(true, 5, 5)).toBe("fulfil-request");
+    expect(fulfilKey(false, 1, 3)).toBe("fulfil-sale");
+  });
+});
 
 describe("Restock screen", () => {
   it("waits for the host", () => {

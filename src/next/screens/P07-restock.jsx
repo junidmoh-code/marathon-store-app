@@ -74,8 +74,10 @@ function Age({ fromMs, now }) {
 }
 
 /** The supply sheet (today: the panel under a line). Reads the supply counts when it opens, as today. */
-/** The key of a send: a request sent whole, a request sent in part, or a sale line. */
-const fulfilKey = (isReq, q, cap) => (!isReq ? "fulfil-sale" : q < cap ? "fulfil-partial" : "fulfil-request");
+/** The key of a send: a request sent whole, a request sent in part, or a sale line. "In part" is measured against
+ *  what the request ASKS (wantQty = remaining), not against cap, which is also held down by Central's count: a
+ *  request for 5 with 3 at Central sends 3 of 5, and fulfilRequest writes the part-send shape for it. */
+export const fulfilKey = (isReq, q, wantQty) => (!isReq ? "fulfil-sale" : q < wantQty ? "fulfil-partial" : "fulfil-request");
 
 function SupplySheet({ supply, isReq, onClose }) {
   const P = useSupplyPanel(supply);
@@ -83,7 +85,7 @@ function SupplySheet({ supply, isReq, onClose }) {
   return (
     <Sheet open onClose={onClose} sticky={P.busy} title="Supply From" detent="content"
       footer={<>
-        <Button busy={P.busy} disabled={!P.pick || !mayWrite(fulfilKey(isReq, P.q, P.cap))} onClick={guard(fulfilKey(isReq, P.q, P.cap), P.confirm)} data-act="transfer">Transfer &amp; Fulfil</Button>{!mayWrite(fulfilKey(isReq, P.q, P.cap)) && <NotYet />}
+        <Button busy={P.busy} disabled={!P.pick || !mayWrite(fulfilKey(isReq, P.q, P.wantQty))} onClick={guard(fulfilKey(isReq, P.q, P.wantQty), P.confirm)} data-act="transfer">Transfer &amp; Fulfil</Button>{!mayWrite(fulfilKey(isReq, P.q, P.wantQty)) && <NotYet />}
         {P.onWithoutTransfer && <Button kind="plain" disabled={P.busy || !mayWrite("complete-no-transfer")} onClick={guard("complete-no-transfer", P.onWithoutTransfer)} data-act="without-transfer">Complete Without Stock Transfer</Button>}
         {P.onWithoutTransfer && !mayWrite("complete-no-transfer") && <NotYet />}
       </>}>
@@ -219,7 +221,7 @@ export function Restock() {
   const bar = <ListBar S={S} />, many = S.sourceTabs.length > 4;
   const under = S.sourceTabs.length >= 2 || lines ? <>{bar}{lines}</> : null;
   return (
-    <Page title="Restock" under={under} stick={many ? 0 : (S.sourceTabs.length >= 2 ? 56 : 0) + (lines ? 56 : 0)}>
+    <Page title="Restock" under={under} stick={(many ? Math.ceil(S.sourceTabs.length / 3) * 52 : S.sourceTabs.length >= 2 ? 56 : 0) + (lines ? 56 : 0)}>
       <ShelfChecksRow />
       {history ? (
         // Refill History was the tab open last. It is its own screen here.
