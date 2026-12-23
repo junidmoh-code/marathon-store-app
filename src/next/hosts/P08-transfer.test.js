@@ -40,6 +40,14 @@ describe("which tool stock.setqty opens on, and what it saves", () => {
     expect(openStockMode(false)).toBe("setqty");
     expect(store.get(KEY)).toBe("setqty");
   });
+  it("Adjust, Back, Transfer (the frame saves transfer), Back, Adjust: Adjust is saved again and Set Quantity opens on it", () => {
+    store.set(KEY, "adjust"); openStockMode(true);          // Stock > Adjust: opens on Adjust
+    expect(useStockMode()).toBe("adjust");
+    store.set(KEY, "transfer");                              // Back > Transfer: the frame saves "transfer"; this module still says adjust
+    setStockMode("adjust");                                  // Back > Adjust: the row asks for Adjust
+    expect(store.get(KEY)).toBe("adjust");
+    expect(openStockMode(true)).toBe("adjust");              // Set Quantity opens: on Adjust, as tapped
+  });
   it("a tap on the other tool is saved, as today's tab tap is", () => {
     openStockMode(true);
     setStockMode("adjust");
