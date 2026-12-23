@@ -11,7 +11,7 @@ import BarcodePrint from "../../components/stock/BarcodePrint";                 
 import InitialDistributionWizard from "../../components/stock/InitialDistributionWizard"; // bridge until P20
 import { useRoot } from "../engine";
 import { Button, Group, Page, Row, Search, Segmented, SkeletonRows, State, showToast } from "../kit";
-import { Field, NumberField, PickerRow } from "../parts";
+import { CurrentAppRow, Field, NumberField, PickerRow } from "../parts";
 import { ProductPic } from "./shared";
 import { setStockMode, useAdjust, useSetQty, useStockMode } from "../hosts/P08-transfer.jsx";
 import { NOT_TESTED, mayWrite, stockWho } from "../packages/P08-transfer.js";
@@ -154,5 +154,5 @@ export function StockSetQty() {
     return <Page title="Set Quantity"><State icon="warning" title="Needs a Stock Role" text="Setting on-hand quantity needs a stock role (warehouse or admin)." /></Page>;
   }
   const { body, footer } = mode === "adjust" ? adj : sq;
-  return <Page title="Set Quantity" under={under} footer={footer}>{body}</Page>;
+  return <Page title="Set Quantity" under={under} footer={footer}><CurrentAppRow screen="stock.setqty" may={(mode === "adjust" ? ["adjust-apply"] : ["setqty-save", "print-barcodes"]).map(mayWrite)} />{body}</Page>;
 }

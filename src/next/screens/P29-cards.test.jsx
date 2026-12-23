@@ -20,7 +20,7 @@ vi.mock("../../utils/useMySections", () => ({ useMySections: () => ({ sections: 
 vi.mock("../../utils/useNetwork", () => ({ useNetwork: () => ({ registry: {} }) }));
 vi.mock("../hosts/P29-cards.jsx", async () => {
   const R = await import("react");
-  return { useCards: () => host.cards, useTerminals: () => host.terms, useCost: () => host.cost, mayWrite: (job) => { host.jobs.add(job); return host.on !== false; },
+  return { useCards: () => host.cards, useTerminals: () => host.terms, useCost: () => host.cost, mayWrite: (job, i) => { if (i === undefined) host.jobs.add(job); return host.on !== false; },   // i: from .map, the row to the current app, not a button asking
     NotTested: () => R.createElement("span", { "data-testid": "not-tested" }, "Not tested yet") };
 });
 vi.mock("../nav", () => ({ useNav: () => ({ push: nav.push }), useScreen: () => ({ top: true }) }));
@@ -42,6 +42,7 @@ vi.mock("../kit", async () => {
 vi.mock("../parts", async () => {
   const R = await import("react");
   return {
+    CurrentAppRow: () => null,
     Field: ({ label, onChange, clean = (t) => t, error, hint, ...p }) => R.createElement("input", { ...p, "data-label": label, onChange: (e) => onChange(clean(e.target.value)) }),
     PickerRow: ({ label, options, value, onChange, disabled }) => R.createElement("select", { "data-label": label, value: value ?? "", disabled, onChange: (e) => onChange(e.target.value) }, options.map((o) => R.createElement("option", { key: o.value, value: o.value }, o.label))),
     DateField: ({ label, value, onChange }) => R.createElement("input", { "data-label": label, value, onChange: (e) => onChange(e.target.value) }),

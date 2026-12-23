@@ -32,7 +32,7 @@ vi.mock("../kit", async () => {
 });
 vi.mock("../parts", async () => {
   const R = await import("react");
-  return { Field: ({ label, prefix, onChange, ...p }) => R.createElement("input", { ...p, "aria-label": label, onChange: (e) => onChange(e.target.value) }) };
+  return { CurrentAppRow: () => null, Field: ({ label, prefix, onChange, ...p }) => R.createElement("input", { ...p, "aria-label": label, onChange: (e) => onChange(e.target.value) }) };
 });
 
 const SENT = { ok: true, received: true, receipt: { at: Date.parse("2026-12-23T18:01:00+02:00"), dayYmd: "2026-12-23" } };
