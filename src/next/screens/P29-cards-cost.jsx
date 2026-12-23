@@ -54,7 +54,7 @@ function Suggestion({ item }) {
 
 export function CostWatch() {
   const E = useCost();
-  const note = <div className="nx-t-sub nx-l2">Firebase Realtime Database download, measured continuously on the Mac mini.</div>;
+  const note = <div className="nx-t-sub nx-l2">How much the app downloads from its database, measured around the clock on the office computer.</div>;
 
   if (!E) return <Page title="Cost Watch" context={note}><SkeletonRows n={4} photo={29} /></Page>;
   // The card's own gate, as today: anyone else gets this sentence and nothing is read.
