@@ -71,7 +71,10 @@ export const WRITES_TESTED = Object.freeze({
 });
 export const NOT_TESTED = "Not tested yet";
 /** For a screen key: { off, note }. off: its writing controls are switched off. note: the words beside them. */
-export const writeGate = (key) => (WRITES_TESTED[key] === true ? { off: false, note: null } : { off: true, note: NOT_TESTED });
+// On a test build (made-up data: the fake database puts window.__qa there, the preview and the live app never
+// have it) the controls are on, so that the same-writes test can press them.
+const madeUpData = () => typeof window !== "undefined" && !!window.__qa;
+export const writeGate = (key) => (WRITES_TESTED[key] === true || madeUpData() ? { off: false, note: null } : { off: true, note: NOT_TESTED });
 export const NotTested = ({ note }) => (note ? <span className="nx-t-c1 nx-l3" data-testid="not-tested">{note}</span> : null);
 /** "words · Not tested yet" for a row's second line. */
 export const withNote = (text, note) => (note ? (text ? `${text} · ${note}` : note) : text);
