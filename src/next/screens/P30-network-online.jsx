@@ -15,7 +15,7 @@ import { OPEN_STATUSES, resolveLabel } from "../../components/onlineOrders/atten
 import { useOnlineOrders } from "../hosts/P30-network.jsx";
 import { Alert, Group, Page, Row, SkeletonRows, Switch, Warn } from "../kit";
 import { CurrentAppRow } from "../parts";
-import { Lines, mayWrite, NotTested, only, Stopped, useMsgToast, withNote, writeGate } from "./P30-network-bits.jsx";
+import { Lines, mayWrite, NotTested, only, Stopped, useAllAnswered, useMsgToast, Waiting, withNote, writeGate } from "./P30-network-bits.jsx";
 
 const TITLE = "Website Orders";
 const count = (s) => (s.settled && !s.error ? s.rows.length : null);
@@ -59,7 +59,12 @@ export function WebsiteOrders() {
   const E = useOnlineOrders();
   const [lastEsc, setLastEsc] = useState(null);   // the line whose hatch asks "are you sure"
   useMsgToast(E?.engineReady ? E.msg : null);
+  // Drawn once the switch and the three lists have answered: "Reading…" turning "On", and two skeleton rows turning
+  // into the list, each pushed everything under them about.
+  const answered = useAllAnswered(E?.engineReady === true && !!E.cfg?.settled && !!E.att?.settled && !!E.esc?.settled
+    && OPEN_STATUSES.every((st) => st in (E.open || {})));
   if (E?.engineReady !== true) return <Stopped title={TITLE} v={E} />;
+  if (!answered) return <Waiting title={TITLE} />;
   const { cfg, att, esc, busy, confirmEsc, openRows, releasing } = E;
   const lineBusy = (r) => typeof busy === "string" && busy.startsWith(`${r.key}|`);
   const hatch = (r, kind) => { setLastEsc(r); E.escHatch(r, kind); };

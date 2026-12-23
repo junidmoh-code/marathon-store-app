@@ -15,7 +15,7 @@ import { useMirrorFleet } from "../hosts/P30-network.jsx";
 import { Alert, Group, Page, Row, State, Warn } from "../kit";
 import { CurrentAppRow } from "../parts";
 import { RULE_TEXT } from "../hosts/P30-network-mirror-rules.jsx";
-import { Lines, mayWrite, only, Stopped, withNote, writeGate } from "./P30-network-bits.jsx";
+import { Lines, mayWrite, only, Stopped, useAllAnswered, Waiting, withNote, writeGate } from "./P30-network-bits.jsx";
 
 const Pre = ({ children }) => <pre className="nx-t-c1 nx-l2" style={{ margin: 0, padding: "10px 16px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{children}</pre>;
 
@@ -61,7 +61,12 @@ function Device({ d, now, mirrorOff, onToggleOff, busy, quarantined, onQuarantin
 
 export function MirrorFleet() {
   const E = useMirrorFleet();
+  // Drawn once the switch, the quarantine flags, the device list and its rejects have answered: the switch's button
+  // (known only then) pushed Refresh and everything under it down.
+  const answered = useAllAnswered(E?.engineReady === true && (E.switchOn !== null || !!E.denied) && E.flagsReady !== null
+    && !E.state?.loading && (!!E.state?.error || E.rejects?.ready !== null));
   if (E?.engineReady !== true) return <Stopped title={TITLE} v={E} />;
+  if (!answered) return <Waiting title={TITLE} />;
   const { state, switchOn, denied, confirming, flipping, flipError, offError, flagsReady, flagError, flagBusy, rejects, everyDevice, devices, inactive,
     serving, bytes, tripped, evicting, isFlagged, flaggedUnknown, rowProps, offMap, offBusy, now } = E;
   // One switch per write (P30-network-bits.jsx): each stays off, with "Not tested yet", until its own same-writes job and review pass.

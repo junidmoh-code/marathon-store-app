@@ -49,11 +49,17 @@ const sw = (t, title) => t.root.find((n) => n.props?.["data-title"] === title);
 afterEach(() => { act(() => { while (mounted.length) mounted.pop().unmount(); }); gate.off = true; toasts.length = 0; });
 
 describe("TV Ads, the new screen", () => {
-  it("loads each part on its own", () => {
-    gate.off = false;
-    const t = render({ ad: null, choice: { division: "marathon", setDivision: fn(), busy: false }, bg: React.createElement("div"), promo: React.createElement("div") });
-    expect(t.root.findAll((n) => n.props?.["data-part"] === "Skeleton")).toHaveLength(1);
-    has(t, "Loading backgrounds…"); has(t, "Loading promo banner…");
+  it("waits for every part (nothing jumps); a part that does not answer is drawn with its own placeholder after a moment", () => {
+    vi.useFakeTimers();
+    try {
+      gate.off = false;
+      const t = render({ ad: null, choice: { division: "marathon", setDivision: fn(), busy: false }, bg: React.createElement("div"), promo: React.createElement("div") });
+      expect(t.root.findAll((n) => n.props?.["data-part"] === "Skeleton")).toHaveLength(1);
+      expect(squash(t)).not.toContain("Loadingbackgrounds…");
+      act(() => { vi.advanceTimersByTime(1600); });
+      expect(t.root.findAll((n) => n.props?.["data-part"] === "Skeleton")).toHaveLength(1);   // the ad's own
+      has(t, "Loading backgrounds…"); has(t, "Loading promo banner…");
+    } finally { vi.useRealTimers(); }
   });
 
   it("draws the ad, every photo with its days, the mode and the banner", () => {

@@ -45,7 +45,7 @@ afterEach(() => { act(() => { while (mounted.length) mounted.pop().unmount(); })
 
 describe("Network", () => {
   const registry = SEED_REGISTRY;
-  const E = { engineReady: true, msg: null, busy: false, error: false, registry, raw: {}, stockLocs: { value: {} }, uid: "u1", needsSeed: true,
+  const E = { engineReady: true, msg: null, busy: false, error: false, registry, settled: true, raw: {}, stockLocs: { value: {}, settled: true }, uid: "u1", needsSeed: true,
     pos: { flags: { cashRecon: false, cashierPriceEdit: false }, recyclerTill: null, tills: [] }, confirmSwitch: null, naming: null,
     send: vi.fn(), setConfirmSwitch: vi.fn(), setNaming: vi.fn() };
   it("refuses someone who is not the owner", () => { has(render(NetworkSettings, { net: React.createElement("div") }), "This screen is for Junid only."); });
