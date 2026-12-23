@@ -1,7 +1,7 @@
 // ─── P24 BLACK FRIDAY (products.bf): Junid's Black Friday card, in the new app (S145-REDESIGN) ──────────────
 // Everything it knows and does is the old card's own engine (BlackFridayScreen.engine.jsx, run by the P24 host):
 // the same lists, counts, taps, undo, queue and saved place. This file only draws it with the kit.
-// BUTTONS THAT WRITE are off, each with "Not tested yet", until its same-writes job and review pass (TESTED in
+// BUTTONS THAT WRITE are off, each with "Not tested yet", until its same-writes job and review pass (PASSED in
 // P24-blackfriday-parts.jsx). Reading, the tabs, Select and ticking, the photos and the Scheduling view work.
 import React from "react";
 import { createPortal } from "react-dom";
@@ -10,7 +10,7 @@ import { LongList } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useBlackFriday } from "../hosts/P24-blackfriday.jsx";
-import { Act, NOT_TESTED, NotTestedNote, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
+import { Act, NOT_TESTED, NotTestedNote, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
 import { useBfRowEngine, useBfViewerEngine, useBfViewImgEngine, useBfZoomEngine, useBfPostNowEngine, useBfSchedulingEngine, isApprovedRow, rowsOf } from "../../components/blackFriday/BlackFridayScreen.engine.jsx";
 import { SENDING_STALE_MS, naTitle } from "../../components/blackFriday/BlackFridayScreen.jsx";
 import { totalText } from "../../components/blackFriday/stockTotal";
@@ -101,7 +101,7 @@ function TabTop({ E }) {
       {tab === "review" && (
         <Group>
           <SwitchRow title={`Show under 13${E.t.underReview != null ? ` (${E.t.underReview} to review)` : d.meta.under ? ` (${d.meta.under})` : ""}`} on={E.showUnder} onChange={(v) => { E.setShowUnder(v); E.clearSel(); }} />
-          {tab === "review" && E.bigToReview > 0 && <Row title={`Approve all 30+ (${E.bigToReview})`} sub={tested("approveBig") ? null : NOT_TESTED} button disabled={!tested("approveBig") || E.busy} onClick={() => approveBig(E)} data-testid="approve-big" />}
+          {tab === "review" && E.bigToReview > 0 && <Row title={`Approve all 30+ (${E.bigToReview})`} sub={tested("approveBig") ? null : NOT_TESTED} button disabled={!tested("approveBig") || E.busy} onClick={guard("approveBig", () => approveBig(E))} data-testid="approve-big" />}
         </Group>
       )}
       {/* An empty tab is only ever called empty on the SERVER's word (S89). */}
@@ -203,7 +203,7 @@ function PostNow({ E }) {
       {P.when && P.mode === "post" ? <span data-testid="post-now-last">Last pressed {P.when}. Anything approved after that waits for the next press. </span> : null}
       {!ok && <span>{NOT_TESTED}.</span>}
     </>}>
-      <div style={{ padding: 12 }}><Button kind={P.mode === "post" ? "fill" : "tint"} data-testid="post-now" data-mode={P.mode} aria-pressed={P.armed} disabled={!ok || E.busy} onClick={ok ? P.tap : undefined}>{P.label}</Button></div>
+      <div style={{ padding: 12 }}><Button kind={P.mode === "post" ? "fill" : "tint"} data-testid="post-now" data-mode={P.mode} aria-pressed={P.armed} disabled={!ok || E.busy} onClick={guard("postNow", P.tap)}>{P.label}</Button></div>
     </Group>
   );
 }
@@ -219,7 +219,7 @@ function Scheduling({ E }) {
       {!brain ? <State icon="clock" title="The posting brain has not reported yet" /> : (
         <>
           <Group footer={brain.sameDay ? `Everything you approve is posted the same day, 08:00–20:00${brain.sameDay.pending ? ` · ${brain.sameDay.pending} to go, expected finish ${brain.sameDay.finishAt}` : " · nothing waiting"}.` : "Posts approved photos 08:00–20:00."}>
-            <SwitchRow title="Posting" sub={ok ? null : NOT_TESTED} on={S.on} disabled={!ok || E.busy} onChange={() => E.run(() => E.api.brainPause(S.on), { reload: true })} />
+            <SwitchRow title="Posting" sub={ok ? null : NOT_TESTED} on={S.on} disabled={!ok || E.busy} onChange={guard("schedule", () => E.run(() => E.api.brainPause(S.on), { reload: true }))} />
             <Row title="Today" value={`posted ${brain.posted ?? 0} · remaining ${brain.remaining ?? 0} · ${brain.todayPhotos ?? 0} photos`} />
           </Group>
           <Group header={`Posting times${brain.sameDay ? " · set by the same-day pace" : ""}`}>
@@ -249,8 +249,8 @@ function Rejected({ E }) {
 function Quick({ E }) {
   const q = E.quick;
   const items = !q ? [] : [
-    q.tab !== "approved" && { text: `${q.generations ? "Regenerate" : "Generate"}${tested("generate") ? "" : ` (${NOT_TESTED})`}`, disabled: !tested("generate") || !!E.gens[q.pid] || q.generating, onClick: () => { E.setQuick(null); E.on.generate(q); } },
-    (q.tab === "review" || q.tab === "newArrivals") && !q.noPrice && { text: `Approve${tested("approve") ? "" : ` (${NOT_TESTED})`}`, disabled: !tested("approve") || E.busy || q.generating, onClick: () => { E.setQuick(null); E.on.approve(q); } },
+    q.tab !== "approved" && { text: `${q.generations ? "Regenerate" : "Generate"}${tested("generate") ? "" : ` (${NOT_TESTED})`}`, disabled: !tested("generate") || !!E.gens[q.pid] || q.generating, onClick: guard("generate", () => { E.setQuick(null); E.on.generate(q); }) },
+    (q.tab === "review" || q.tab === "newArrivals") && !q.noPrice && { text: `Approve${tested("approve") ? "" : ` (${NOT_TESTED})`}`, disabled: !tested("approve") || E.busy || q.generating, onClick: guard("approve", () => { E.setQuick(null); E.on.approve(q); }) },
   ].filter(Boolean);
   return <ActionSheet open={!!q} onClose={() => E.setQuick(null)} title={q?.name} items={items} />;
 }
@@ -300,10 +300,10 @@ function Viewer({ E }) {
           </div>
           <div style={{ display: "grid", gap: 8, padding: "0 16px 16px" }}>
             {E.note && <p className="nx-t-fn nx-yellow" style={{ margin: 0, textAlign: "center" }} data-testid="viewer-message">{E.note}</p>}
-            {showUse && <Button kind="grey" disabled={!tested("use") || busy} onClick={() => E.useFromViewer(r, g, use.kind)} data-testid="viewer-use">{use.label}{tested("use") ? "" : ` (${NOT_TESTED})`}</Button>}
+            {showUse && <Button kind="grey" disabled={!tested("use") || busy} onClick={guard("use", () => E.useFromViewer(r, g, use.kind))} data-testid="viewer-use">{use.label}{tested("use") ? "" : ` (${NOT_TESTED})`}</Button>}
             {r.noPrice && <p className="nx-t-fn nx-yellow" style={{ margin: 0, textAlign: "center" }}>No price, set price first</p>}
-            {canRegen && <Button kind="tint" disabled={!tested("generate") || busy || !!r.generating} onClick={() => E.regenerateInViewer(r)} data-testid="viewer-regenerate">{r.generating ? "Queued…" : a.generate ? "Generate" : "Regenerate"}{tested("generate") ? "" : ` (${NOT_TESTED})`}</Button>}
-            {kind ? <Button disabled={!tested("approve") || busy || !!r.generating} onClick={() => E.approveInViewer(r, g, kind)} data-testid="viewer-approve">Approve{tested("approve") ? "" : ` (${NOT_TESTED})`}</Button>
+            {canRegen && <Button kind="tint" disabled={!tested("generate") || busy || !!r.generating} onClick={guard("generate", () => E.regenerateInViewer(r))} data-testid="viewer-regenerate">{r.generating ? "Queued…" : a.generate ? "Generate" : "Regenerate"}{tested("generate") ? "" : ` (${NOT_TESTED})`}</Button>}
+            {kind ? <Button disabled={!tested("approve") || busy || !!r.generating} onClick={guard("approve", () => E.approveInViewer(r, g, kind))} data-testid="viewer-approve">Approve{tested("approve") ? "" : ` (${NOT_TESTED})`}</Button>
               : isApprovedRow(r) ? <p className="nx-t-sub nx-green" style={{ margin: 0, textAlign: "center", fontWeight: 600 }} data-testid="viewer-approved">Approved ✓</p> : null}
             <div style={{ display: "flex", gap: 8 }}>
               <Button kind="grey" disabled={E.viewerIx <= 0} onClick={() => E.stepViewer(-1)} data-testid="viewer-back-product">Previous</Button>
@@ -346,7 +346,7 @@ function FindOnline({ E }) {
       {result && result.candidates.length > 0 && (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           {result.candidates.map((c, k) => (
-            <button type="button" key={c.imageUrl} data-testid={`cand-${k}`} disabled={!ok || !!picking} onClick={ok ? () => E.pickOnline(f.r, c) : undefined} style={{ display: "grid", gap: 4, textAlign: "left", padding: 0 }}>
+            <button type="button" key={c.imageUrl} data-testid={`cand-${k}`} disabled={!ok || !!picking} onClick={guard("findOnline", () => E.pickOnline(f.r, c))} style={{ display: "grid", gap: 4, textAlign: "left", padding: 0 }}>
               <span className="nx-ph" style={{ width: "100%", aspectRatio: "1 / 1" }}><img src={c.thumb || c.imageUrl} alt={`From ${c.site}`} referrerPolicy="no-referrer" style={{ objectFit: "contain" }} /></span>
               <span className="nx-t-fn nx-clip" style={{ fontWeight: 600 }} data-testid={`cand-site-${k}`}>{c.site}</span>
               <span className="nx-t-fn nx-l2">{picking === c.imageUrl ? "Saving at full size…" : `${c.width}×${c.height}`}</span>

@@ -1,12 +1,12 @@
 // P24-blackfriday same writes (S145-REDESIGN): Junid's Black Friday card and BF Candidates, done in today's cards and in
 // the new Products screens, on the made-up data only (scripts/diag/signal-studio/seed.js: bfCampaignList, bfSaleList).
-// Every new write button is off with "Not tested yet" until its job here has passed and been reviewed; `qa.p24.writes`
-// switches them on ONLY where window.__qa exists (the QA build's made-up database), so these jobs can press them.
-// NEVER PRESSED, not even here, and switched off in the new screens even with the setting (NEVER_QA in
+// Every new write button is off with "Not tested yet" until its job here has passed and been reviewed; the made-up-data
+// build (scripts/diag/newapp/vite.qa.mjs, __MADE_UP_DATA__, src/next/writes.js) switches them on, so these jobs can press them.
+// NEVER PRESSED, not even here, and switched off in the new screens even in the made-up-data build (KEEP_OFF in
 // src/next/screens/P24-blackfriday-parts.jsx): Generate / Regenerate / Retry (paid photos), Find online (paid search),
 // Repost, Done approving and the posting schedule (they post to WhatsApp), Put on sale / Edit price (queues the WhatsApp
 // post), Replace photo (the phone's photo picker).
-const owner = { as: "super", size: "iphone", store: { "qa.p24.writes": "1" } };
+const owner = { as: "super", size: "iphone" };
 const open = async (p, key) => { await p.tap(".nx-tab[data-tab=products]"); await p.tap(`[data-to='${key}']`); };
 // The Black Friday card: the To review tab (seed: 7 to review, the first 5 with 30+ on hand; 3 approved).
 const oldBf = async (p, tab = "review") => { await p.say("Black Friday"); await p.tap(`[data-testid=tab-${tab}]`); await p.wait(600); };

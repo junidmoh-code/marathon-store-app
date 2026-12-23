@@ -2,7 +2,7 @@
 // Everything it knows and does is the old card's own engine (BfCandidatesScreen.engine.jsx, run by the P24 host): the
 // same tabs, cut-off, lists kept in place, prices, extend, Not for sale and undo. This file only draws it with the kit.
 // BUTTONS THAT WRITE (a sale price, extend, end, Not for sale, photos) are off with "Not tested yet" until each one's
-// same-writes job and review pass (TESTED in P24-blackfriday-parts.jsx). Reading, tabs, cut-off, Select and the
+// same-writes job and review pass (PASSED in P24-blackfriday-parts.jsx, the one switch src/next/writes.js). Reading, tabs, cut-off, Select and the
 // Removed list work.
 import React from "react";
 import { createPortal } from "react-dom";
@@ -11,7 +11,7 @@ import { DateField, PickerRow } from "../parts";
 import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useBfCandidates } from "../hosts/P24-blackfriday.jsx";
-import { Act, NOT_TESTED, NotTestedNote, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
+import { Act, NOT_TESTED, NotTestedNote, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
 import { price, TAB_LABEL, CUTOFFS, MAX_PICK, useBfCandidateRowEngine, useBfExtendEngine } from "../../components/bfCandidates/BfCandidatesScreen.engine.jsx";
 
 const WRITES = ["sale", "extend", "endSale", "notForSale", "undoRemove", "generate", "replace", "use"];
@@ -105,7 +105,7 @@ export function CandRow({ r, lr, C }) {
         ) : !C.selecting && (
           <>
             <div className="nx-live nx-order__f" style={{ flexWrap: "wrap", gap: 8, padding: "6px 0" }}>
-              <span className="nx-search__f" style={{ flex: "0 1 120px", margin: 0 }}><input aria-label={`Sale price for ${r.name}`} inputMode="decimal" value={R.text} disabled={busy || !tested("sale")} placeholder={r.sale ? "New price" : "Sale price"} onChange={(e) => R.setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && tested("sale")) R.put(); }} /></span>
+              <span className="nx-search__f" style={{ flex: "0 1 120px", margin: 0 }}><input aria-label={`Sale price for ${r.name}`} inputMode="decimal" value={R.text} disabled={busy || !tested("sale")} placeholder={r.sale ? "New price" : "Sale price"} onChange={(e) => R.setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") guard("sale", R.put)(); }} /></span>
               <Act act="sale" kind={r.sale ? "tint" : "fill"} disabled={busy || !R.typed.price} onClick={R.put}>{r.sale ? "Edit price" : "Put on sale"}</Act>
               {r.sale && <Act act="extend" disabled={busy} onClick={() => C.setDialog({ type: "extend", pids: [r.pid], n: 1 })}>Extend</Act>}
               {r.sale && <Act act="endSale" red disabled={busy} onClick={() => C.doEnd([r.pid])}>Remove from sale</Act>}
@@ -162,7 +162,7 @@ function Confirm({ C }) {
   return (
     <Sheet open={!!d} onClose={() => C.setDialog(null)} title="Not Lower Than the Stock Price" detent="content"
       footer={d && <>
-        <Button kind="red" disabled={!tested("sale") || !!C.working} onClick={() => C.saveSale(d.pids, d.price, d.need.map((n) => n.pid), d.after)}>{C.working || `Save at ${price(d.price)} anyway`}{tested("sale") ? "" : ` (${NOT_TESTED})`}</Button>
+        <Button kind="red" disabled={!tested("sale") || !!C.working} onClick={guard("sale", () => C.saveSale(d.pids, d.price, d.need.map((n) => n.pid), d.after))}>{C.working || `Save at ${price(d.price)} anyway`}{tested("sale") ? "" : ` (${NOT_TESTED})`}</Button>
         <Button kind="grey" onClick={() => C.setDialog(null)}>Go back</Button>
       </>}>
       {d && (
@@ -183,7 +183,7 @@ function Extend({ C }) {
   const X = useBfExtendEngine({ n: d.n, view: C.view, working: C.working, onClose: () => C.setDialog(null), onSave: (day) => C.doExtend(d.pids, day) });
   return (
     <Sheet open onClose={() => C.setDialog(null)} title={`Extend ${d.n === 1 ? "This Sale" : `All ${d.n} Sales`}`} detent="content"
-      footer={<Button disabled={!tested("extend") || !X.endDay || !!C.working} onClick={() => C.doExtend(d.pids, X.endDay)}>{C.working || "Extend"}{tested("extend") ? "" : ` (${NOT_TESTED})`}</Button>}>
+      footer={<Button disabled={!tested("extend") || !X.endDay || !!C.working} onClick={guard("extend", () => C.doExtend(d.pids, X.endDay))}>{C.working || "Extend"}{tested("extend") ? "" : ` (${NOT_TESTED})`}</Button>}>
       <Group footer="The sale ends at 23:59 that day."><DateField label="New end date" value={X.endDay} min={(C.view && C.view.today) || undefined} onChange={X.setEndDay} /></Group>
     </Sheet>
   );

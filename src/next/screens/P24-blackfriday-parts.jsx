@@ -2,18 +2,21 @@
 import React, { useEffect } from "react";
 import { Warn, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
+import { writeSwitch } from "../writes";
 
-// BUTTONS THAT WRITE (Junid, 23 Dec 2026, 22:55): off, with "Not tested yet", until the action's same-writes job AND
-// its review have passed. An action is named here only then. Nothing else in these screens decides it.
-// The photo stages sheet asked at Generate is P22's (C320, StageAsk.jsx): Generate stays off here until P22 gives it.
-export const TESTED = new Set([]);
-// THE SAME-WRITES JOBS (scripts/diag/newapp/writes/P24-blackfriday.mjs) must press them on made-up data: `qa.p24.writes`
-// switches them on ONLY where window.__qa exists (the made-up database of the QA build, scripts/diag/signal-studio),
-// never on the preview or live. What posts, pays or starts a photo is never switched on this way, not even there:
-// Generate, Find online, Repost, Done approving, the posting schedule, a sale price (it queues the WhatsApp post), Replace.
-export const NEVER_QA = new Set(["generate", "findOnline", "repost", "postNow", "schedule", "sale", "replace"]);
-export const qaWrites = () => { try { return typeof window !== "undefined" && !!window.__qa && window.localStorage.getItem("qa.p24.writes") === "1"; } catch { return false; } };
-export const tested = (action) => TESTED.has(action) || (!NEVER_QA.has(action) && qaWrites());
+// BUTTONS THAT WRITE (Junid, 23 Dec 2026, 22:55): off, with "Not tested yet", until the job's same-writes test
+// (scripts/diag/newapp/writes/P24-blackfriday.mjs) AND its review have passed. One key per write job; a key goes in
+// PASSED only with the run and the review that proved it named in the commit. The one switch is src/next/writes.js.
+const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
+// What posts, pays or starts a photo stays off here even in the made-up-data build, where every other write is on:
+// Generate (paid photos; it also needs P22's stage sheet), Find online (paid search), Repost, Done approving and the
+// posting schedule (WhatsApp posts), a sale price (it queues the WhatsApp post), Replace photo (the phone's picker).
+export const KEEP_OFF = new Set(["generate", "findOnline", "repost", "postNow", "schedule", "sale", "replace"]);
+/** May this write job's button be pressed? */
+export const tested = (job) => !KEEP_OFF.has(job) && mayWrite(job);
+/** The handler, only when its job may write: `if (!tested(job)) return;` first, always. */
+export const guard = (job, fn) => (...a) => { if (!tested(job)) return undefined; return fn(...a); };
 export const NOT_TESTED = "Not tested yet";
 /** One line at the top of a screen while any of its saving buttons is off. */
 export const NotTestedNote = ({ actions }) => (actions.every(tested) ? null
@@ -22,7 +25,7 @@ export const NotTestedNote = ({ actions }) => (actions.every(tested) ? null
 /** A button that saves: off until tested, and then the old card's own tap. */
 export function Act({ act, kind = "grey", red, disabled, onClick, children, ...p }) {
   const ok = tested(act);
-  return <button type="button" className={cx("nx-cap", kind === "grey" && "nx-cap--grey", kind === "tint" && "nx-cap--tint", red && "nx-red")} disabled={!ok || disabled} onClick={ok ? onClick : undefined} data-act={act} {...p}>{children}</button>;
+  return <button type="button" className={cx("nx-cap", kind === "grey" && "nx-cap--grey", kind === "tint" && "nx-cap--tint", red && "nx-red")} disabled={!ok || disabled} onClick={ok && onClick ? guard(act, onClick) : undefined} data-act={act} {...p}>{children}</button>;
 }
 
 /**
@@ -34,7 +37,7 @@ export function Act({ act, kind = "grey", red, disabled, onClick, children, ...p
  */
 export function useWindowIsPage(ready) {
   const nav = useNav(), scr = useScreen();
-  const on = scr.active !== false && scr.top !== false;
+  const on = !!scr.active;   // the nav says active only for the screen on top in the tab in front
   useEffect(() => {
     const el = on && nav.scrollers.get(scr.id);
     if (!el || typeof window === "undefined") return undefined;
