@@ -103,9 +103,14 @@ function useFocusIn(box, on) {
     return () => { cover(-1); if (from && from !== document.body && from.isConnected && !/^(INPUT|TEXTAREA)$/.test(from.tagName)) from.focus({ preventScroll: true }); };
   }, [box, on]);
 }
+// While it slides away it still shows its last buttons, and those know nothing of what the first tap began: inert keeps a second
+// Enter from pressing them (next.css already keeps the finger and the mouse away). That Enter placed an order twice.
+// deaf: the same, whatever the browser does with the focus meanwhile. Only for its own buttons: a window opened from inside this
+// one hangs under it in React, not on the page, and must stay alive.
+const deaf = (e) => { if (e.currentTarget.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } };
 function Over({ id, open, onScrim, scrim = true, ms = 480, role = "dialog", label, children }) {
   const [mounted, live] = useHeld(open, ms); const kids = useLast(open, children); const box = useRef(null); useFocusIn(box, open && live && role !== "status"); if (!mounted || !layer(id)) return null;
-  return createPortal(<div ref={box} tabIndex={role === "status" ? undefined : -1} className="nx-hold" data-open={live ? "" : undefined} role={role} aria-modal={role === "status" ? undefined : "true"} aria-label={label}>{scrim && <div className="nx-scrim" onClick={onScrim} />}{kids}</div>, layer(id));
+  return createPortal(<div ref={box} tabIndex={role === "status" ? undefined : -1} className="nx-hold" data-open={live ? "" : undefined} inert={open ? undefined : ""} onClickCapture={open ? undefined : deaf} role={role} aria-modal={role === "status" ? undefined : "true"} aria-label={label}>{scrim && <div className="nx-scrim" onClick={onScrim} />}{kids}</div>, layer(id));
 }
 /** detent: "medium" | "tall" | "large" | "fit" (as tall as its content) | "content" (the same, at least half the screen, and it
  *  keeps the height it opened with plus 48px of room, so a line that appears later never moves what is under a finger). scrimCloses=false where today a tap outside does nothing. */
