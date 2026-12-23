@@ -22,7 +22,7 @@ function Good({ name, code, left, note, rowKey, on }) {
 }
 const goodProps = (g) => ({ name: g.name, code: g.code, left: g.left, note: g.note });
 
-const PAGES = [["parts.list", "Long List", "stack"], ["parts.fields", "Form Fields", "sliders"], ["parts.table", "Table", "grid"], ["parts.progress", "Progress", "restock"], ["parts.split", "List and Detail", "tray"], ["parts.rows", "Swipe and Scan", "scan"], ["parts.camera", "Camera", "camera"]];
+const PAGES = [["parts.list", "Long List", "stack"], ["parts.fields", "Form Fields", "sliders"], ["parts.table", "Table", "grid"], ["parts.progress", "Progress", "restock"], ["parts.chart", "Bars and Period", "chart"], ["parts.split", "List and Detail", "tray"], ["parts.rows", "Swipe and Scan", "scan"], ["parts.camera", "Camera", "camera"]];
 function Home() {
   const nav = useNav();
   return <Page title="Parts"><Group inset={58}>{PAGES.map(([k, t, i]) => <Row key={k} icon={i} title={t} chevron data-to={k} onClick={() => nav.push(k, { title: t })} />)}</Group></Page>;
@@ -95,7 +95,16 @@ function CameraPage() {
     <P.CameraCover open={k === "code"} onClose={off} onRead={off} onType={off} /><P.CameraCover open={k === "label"} reader="label" title="Tongue Label" onClose={off} onRead={off} onTokens={off} onType={off} /><P.CameraCover open={k === "own"} title="Count Shelf" onClose={off} hint="Your own words"><OwnVideo /></P.CameraCover></Page>;
 }
 function OwnVideo() { const v = useRef(null); useLayoutEffect(() => { let s = null, gone = false; navigator.mediaDevices.getUserMedia({ video: true }).then((x) => { s = x; if (gone) x.getTracks().forEach((t) => t.stop()); else { v.current.srcObject = x; v.current.play().catch(() => {}); } }).catch(() => {}); return () => { gone = true; s?.getTracks().forEach((t) => t.stop()); }; }, []); return <video ref={v} muted playsInline />; }
-const SCREENS = { "parts.home": Home, "parts.table": TablePage, "parts.progress": ProgressPage, "parts.split": SplitPage, "parts.detail": Detail, "parts.rows": RowsPage, "parts.camera": CameraPage, "parts.list": ListPage, "parts.fields": FieldsPage, "other.home": () => <Page title="Other Tab"><Group><Row title="Nothing here" /></Group></Page> };
+const HOURS = [3, 9, 21, 34, 55, 48, 0, 1, 420].map((v, i) => ({ key: i, label: `${i + 9}:00`, value: v }));
+function ChartPage() {
+  const [mode, setMode] = useState("week"), [date, setDate] = useState("2026-12-23"), [n, setN] = useState(0); window.__period = { mode, n, date };
+  const words = { week: "28 Dec 2026 – 3 Jan 2027", month: "September 2026", year: "2026" };
+  return <Page title="Bars and Period" under={<P.PeriodControl mode={mode} onMode={setMode} text={words[mode]} date={date} onDate={setDate} onStep={(d) => setN((x) => x + d)} noNext={n >= 1} />}>
+    <Group header="Busiest Hours" footer="Peak hour: 17:00"><P.BarRows items={HOURS.map((h) => ({ ...h, lit: h.value === 420 }))} /></Group>
+    <Group header="Top Products" inset={68}><P.BarRows items={GOODS.slice(0, 6).map((g, i) => ({ key: g.id, label: g.name, sub: g.code, value: 60 - i * 9, pic: <span className="nx-ph" style={{ width: 40, height: 40 }}><Icon name="shoe" size={20} /></span>, onClick: () => { window.__bar = g.id; } }))} /></Group>
+    <Group header="Returns"><P.BarRows items={[]} empty="No returns in this period" /></Group></Page>;
+}
+const SCREENS = { "parts.home": Home, "parts.chart": ChartPage, "parts.table": TablePage, "parts.progress": ProgressPage, "parts.split": SplitPage, "parts.detail": Detail, "parts.rows": RowsPage, "parts.camera": CameraPage, "parts.list": ListPage, "parts.fields": FieldsPage, "other.home": () => <Page title="Other Tab"><Group><Row title="Nothing here" /></Group></Page> };
 const TABS = [{ key: "parts", root: "parts.home", icon: "grid", label: "Parts" }, { key: "other", root: "other.home", icon: "bag", label: "Other" }];
 function App() {
   const nav = useNavState(TABS, { tab: "parts", keys: [] }); window.__nav = nav; const el = useRef(null); useLayoutEffect(() => { document.documentElement.classList.add("nx"); }, []);

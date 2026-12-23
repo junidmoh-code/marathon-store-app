@@ -4,6 +4,7 @@ export { CheckRow, ChoiceList, DateField, Field, NumberField, PickerRow, TextAre
 export { LeaveAlert, useLeaveGuard } from "./leaveguard";
 export { Table } from "./table";
 export { JobPill, Progress, Steps, startJob, useJobs } from "./progress";
+export { BarRows, PERIODS, PeriodControl } from "./chart";
 export { SplitView, useSplit } from "./splitview";
 export { CameraCover } from "./camera";
 export { ScanField, SwipeRow } from "./rows";

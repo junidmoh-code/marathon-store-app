@@ -8,12 +8,12 @@ import { currentAsk, hostAsk } from "./leave";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const had = { window: globalThis.window, document: globalThis.document };
-let NavProvider, ScreenCtx, useNav, useLeaveGuard, Steps, startJob, useJobs, ScanField, SwipeRow, SplitView, useSplit, Table;
+let NavProvider, ScreenCtx, useNav, useLeaveGuard, Steps, startJob, useJobs, ScanField, SwipeRow, SplitView, useSplit, Table, BarRows, PeriodControl;
 beforeAll(async () => {
   const w = new EventTarget(); w.matchMedia = (q) => ({ matches: q.includes("1100"), addEventListener() {}, removeEventListener() {} });
   globalThis.window = w; globalThis.document = { activeElement: null, getElementById: () => null, querySelectorAll: () => [] };
   ({ NavProvider, ScreenCtx, useNav } = await import("../nav")); ({ useLeaveGuard } = await import("./leaveguard")); ({ Steps, startJob, useJobs } = await import("./progress"));
-  ({ ScanField, SwipeRow } = await import("./rows")); ({ SplitView, useSplit } = await import("./splitview")); ({ Table } = await import("./table"));
+  ({ ScanField, SwipeRow } = await import("./rows")); ({ SplitView, useSplit } = await import("./splitview")); ({ Table } = await import("./table")); ({ BarRows, PeriodControl } = await import("./chart"));
 });
 afterAll(() => { globalThis.window = had.window; globalThis.document = had.document; });
 
@@ -32,6 +32,21 @@ it("Table: an empty value is a dash, 0 stays 0, a row opens, the total does not"
   const open = vi.fn(); await draw(<Table columns={[{ key: "n", label: "Shop" }, { key: "a", label: "6" }, { key: "b", label: "7" }]} rows={[{ id: "x", n: "Pine", a: 0, b: null }]} total={{ n: "All", a: 1234, b: 5 }} onRow={open} />);
   const [, row, sum] = all("nx-tb__r"); expect(row.children.map(text)).toEqual(["Pine", "0", "–"]); expect(text(sum.children[1])).toBe("1\u2009234");
   expect(sum.props.onClick).toBe(undefined); expect(sum.props.tabIndex).toBe(undefined); row.props.onClick(); expect(open.mock.calls[0][0].id).toBe("x");
+});
+
+it("BarRows: the largest fills the row, 0 and less have no bar, a sliver is the least, max can be given", async () => {
+  const bars = () => all("nx-bar").map((b) => b.children[0].props.style.transform); const items = [["a", 200], ["b", 50], ["c", 1], ["d", 0], ["e", -4]].map(([label, value]) => ({ label, value }));
+  await draw(<BarRows items={items} />); expect(bars()).toEqual(["scaleX(1)", "scaleX(0.25)", "scaleX(0.012)", "scaleX(0)", "scaleX(0)"]);
+  await draw(<BarRows items={[{ label: "a", value: 200, text: "R 200" }]} max={400} />); expect(bars()).toEqual(["scaleX(0.5)"]); expect(text(tree.root)).toBe("aR 200");
+  await draw(<BarRows items={[{ label: "a", value: 0 }]} />); expect(bars()).toEqual(["scaleX(0)"]); await draw(<BarRows items={[]} empty="No sales" />); expect(text(tree.root)).toBe("No sales");
+});
+
+it("PeriodControl: five ways, steps, a day is never emptied, no steps on All Time", async () => {
+  const onMode = vi.fn(), onStep = vi.fn(), onDate = vi.fn(); const see = (p) => draw(<PeriodControl onMode={onMode} onStep={onStep} onDate={onDate} date="2026-12-23" text="29 Dec – 4 Jan" {...p} />); const act1 = (n) => tree.root.findByProps({ "data-act": n, type: "button" });
+  await see({ mode: "week" }); const seg = all("nx-seg__b"); expect(seg.map(text)).toEqual(["Day", "Week", "Month", "Year", "All Time"]); seg[3].props.onClick(); expect(onMode).toHaveBeenCalledWith("year"); expect(text(all("nx-period__m")[0])).toBe("29 Dec – 4 Jan");
+  act1("period-back").props.onClick(); act1("period-next").props.onClick(); expect(onStep.mock.calls).toEqual([[-1], [1]]); expect(act1("period-back").props["aria-label"]).toBe("Previous Week");
+  await see({ mode: "day" }); expect(text(all("nx-period__m")[0])).toBe("Wed 23 Dec 2026"); const i = tree.root.findByType("input"); i.props.onChange({ target: { value: "" } }); expect(onDate).not.toHaveBeenCalled(); i.props.onChange({ target: { value: "2026-12-24" } }); expect(onDate).toHaveBeenCalledWith("2026-12-24");
+  await see({ mode: "all" }); expect(text(all("nx-period__m")[0])).toBe("All Time"); expect(act1("period-next").props["data-hide"]).toBe(""); expect(tree.root.findAllByType("input")).toHaveLength(0);
 });
 
 it("Steps: Retry can be seen only on the failed step, and names it", async () => {

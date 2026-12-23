@@ -19,6 +19,8 @@ See them on made-up data: build with `scripts/diag/newapp/vite.qa.mjs`, open `/s
 | `SwitchRow` | the kit's own | `<SwitchRow title="On the Website" on={x} onChange={setX} />` |
 | `useLeaveGuard` | `(dirty, { title, message, leaveText, onDiscard })` gives `leave` | `const leave = useLeaveGuard(changed, { title: "Discard This Product?" });` |
 | `Table` | `{ columns: [{ key, label, text(row), tone(row), width }], rows, rowKey, onRow, total, label, first }` | `<Table label="Pairs by size" columns={cols} rows={rows} total={sum} onRow={open} />` |
+| `BarRows` | `{ items: [{ key, label, value, text, sub, pic, lit, onClick }], max, empty }` | `<Group header="Busiest Hours"><BarRows items={hours} empty="No sales yet" /></Group>` |
+| `PeriodControl` | `{ mode: "day", "week", "month", "year" or "all", onMode, text, onStep(-1 or 1), date, onDate, noNext, modes }` | `<Page title="Insights" under={<PeriodControl mode={m} onMode={setM} text={words} onStep={step} date={d} onDate={setD} />}>` |
 | `Progress` | `{ done, total, label, unit, tone }` | `<Progress label="Checked" done={12} total={40} />` |
 | `Steps` | `{ steps: [{ key, title, state: "wait", "work", "done" or "fail", text }], onRetry(key) }` | `<Group inset={52}><Steps steps={steps} onRetry={again} /></Group>` |
 | `startJob` | `(id, { title, total, onOpen })` gives `{ step, set, done, fail, end }` | `const job = startJob("photos", { title: "Sending photos", total: 40 });` |
@@ -57,6 +59,8 @@ See them on made-up data: build with `scripts/diag/newapp/vite.qa.mjs`, open `/s
 **Jobs.** `job.step(13)`, then `job.done("40 photos sent")` or `job.fail("3 did not go", retry)`. The job itself must live outside the screen, or it stops when the screen goes. An app update waits while it works. `retry` should call `startJob` again with the same id: the new run takes the place of the failed one.
 
 **Table** is for numbers, up to about 200 rows. The first column names the row and stays in place. An empty value shows as a dash, 0 as 0. For a longer list of things use `LongList`.
+
+**BarRows, PeriodControl** only draw. Which row is `lit`, what the period is called and where a step goes come from the lifted code. With pictures of 40 in the rows use `<Group inset={68}>`.
 
 **SplitView.** To opt in:
 1. Wrap the list where the package file names it: the screen of the list key returns `<SplitView list={…} detail={{ key: Component }} />`.
