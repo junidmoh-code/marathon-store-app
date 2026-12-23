@@ -326,97 +326,55 @@ import { styleCodeProgress } from "./utils/styleCodeCapture";
 /*@engine*/
 import { isValidElement as isDrawing } from "react";
 import {
-  ProductIcon, ProductPhoto, productPhotos, isStudioTile, STUDIO_GROUND, ROLES, ROLE_TO_PERMISSION, STATUS, subSizeOptions, FONT, BG, CARD, BLUE,
-  BLUE_L, BORDER, RADIUS, GLOW, STATUS_CONFIG, usePersistedTab, useAuthReady, resolveProductById, useProducts, HUB_LABELS, SHOP_LABELS, getProductHubs,
-  useOrders, logInsight, getSADateString, useRestockLogRaw, tsMs, useReturnsLog, useCustomersDb, matchCustomers, RoleIcons, useIsNarrow,
-  getSAPastDateString,
+  ProductIcon, _normPhotoKey, PHOTO_MAP_BY_ID, ProductPhoto, productPhotos, isStudioTile, STUDIO_GROUND, ROLES, ROLE_TO_PERMISSION, STATUS,
+  subSizeOptions, sourceDisplaySize, FONT, BG, CARD, BLUE, BLUE_L, BORDER, RADIUS, GLOW, STATUS_CONFIG, usePersistedTab, useAuthReady,
+  resolveProductById, seedSearchIdentityFrom, HUB_LABELS, SHOP_LABELS, getSADateString, dateStrToLocal, useRestockLogRaw, tsMs, useReturnsLog,
+  setCustomerOptIn, matchCustomers, holdHub2Ready, RoleIcons, RECENT_DAYS, RECENT_CAP, saDay, STYLE_KIT_KINDS, STYLE_KIT_MAX_SENT,
+  NAME_HIGH_CONFIDENCE, useIsNarrow, orderShopLabel, relTime, absTime, getSAPastDateString, INSIGHT_ACTION, _MONTHS, MAX_PHOTOS, MAX_VIDEOS,
+  bcastRelTime, useNameProposals, usePhotoProposals,
 } from "./engine/core";
 import { useHomeEngine } from "./engine/home";
 import { useAssistantEngine } from "./engine/assistant";
 import { useWarehouseEngine } from "./engine/warehouse";
 import { useAppEngine } from "./engine/root";
+import { useClothingRefillsEngine } from "./engine/clothingRefills";
+import { useCRFulfillEngine } from "./engine/crFulfil";
+import { useCRUndoEngine } from "./engine/crUndo";
+import { useTrackEngine } from "./engine/track";
+import { useSourceEngine } from "./engine/source";
+import { useAdminEngine } from "./engine/admin";
+import { useProductDetailEngine } from "./engine/productDetail";
+import { useNameReviewEngine } from "./engine/names";
+import { useMissingPricesEngine } from "./engine/missingPrices";
+import { useCategoryReviewEngine } from "./engine/categoryReview";
+import { useReviewPhotosEngine } from "./engine/aiPhotos";
+import { useRegenerateEngine } from "./engine/aiRegenerate";
+import { useStyleKitEngine } from "./engine/styleKit";
+import { useInsightsEngine } from "./engine/insights";
+import { useInsightsDateEngine } from "./engine/insightsDate";
+import { useInsightOverviewEngine } from "./engine/insightsOverview";
+import { useInsightSalesEngine } from "./engine/insightsSales";
+import { useInsightSearchEngine } from "./engine/insightsSearch";
+import { useInsightOosEngine } from "./engine/insightsOos";
+import { useInsightSizesEngine } from "./engine/insightsSizes";
+import { useInsightTimesEngine } from "./engine/insightsTimes";
+import { useInsightReturnsEngine } from "./engine/insightsReturns";
+import { useInsightClothingEngine } from "./engine/insightsClothing";
+import { useInsightDepletedEngine } from "./engine/insightsDepleted";
+import { useInsightReorderEngine } from "./engine/insightsReorder";
+import { useCustomersEngine } from "./engine/customers";
+import { useCustomerDrillEngine } from "./engine/customerDrill";
+import { useBroadcastGroupsEngine } from "./engine/broadcastGroups";
+export {
+  useBroadcastHistory, useNameProposals, usePhotoProposals,
+} from "./engine/core";
 /*@engine end*/
 import { claimStyleCode, claimFailureMessage, writeProductThenClaim, CLAIM_OK, CLAIM_TAKEN } from "./utils/styleCodeClaim";
-/*@lifted core1: sendWhatsAppTemplate (engine/core.jsx)*/
-
-// Compress an image File in-browser to maxDim / maxBytes and return a JPEG
-// blob — the same scale-then-step-quality-down pipeline the product photo
-// uploads use, promisified for the Style Kit / box-photo upload paths (which
-// need bigger targets than the 800px/200KB product thumbnails: references
-// drive scene fidelity, so they keep more detail). The loop itself now lives
-// ONCE in utils/productPhotoEncode.js (dataURLToBlob too) — it was copied here
-// and in handleImageUpload, and the guided-photo work needed it a third time.
-async function compressImageFile(file, maxDim, maxBytes) {
-  const img = await loadImageFile(file);
-  return encodeCompressed(img, img.width, img.height, maxDim, maxBytes).blob;
-}
-
-// ── OFFLINE-MIRROR THUMBNAIL: the Storage leg ────────────────────────────────
-// The POS tills cache products/{id}/thumb_300.webp so till search shows
-// pictures with no network. Nothing generated one for a NEW photo until now —
-// see src/utils/productThumb.js for why this is a browser encode and not a
-// Storage trigger (the functions project is shared with marathon-pos-app).
-// writeProductThumb owns the path, the encode and the never-throw contract;
-// this is only "put these bytes there", bound to this app's Storage handle.
-const uploadThumbObject = (path, blob, metadata) =>
-  uploadBytes(storageRef(storage, path), blob, metadata);
-// The repair leg. A thumbnail that could NOT be replaced is deleted rather than
-// left standing: the photo it depicts has just been replaced, so it is wrong,
-// and a wrong thumbnail under a marker the till believes is current is never
-// revisited — where a missing one is retried every 6h and regenerated by the
-// POS repo's generate.mjs. See writeProductThumb.
-const removeThumbObject = (path) => deleteObject(storageRef(storage, path));
-
-// ── THE APPROVED AI PHOTO NEEDS ITS OWN THUMBNAIL ────────────────────────────
-// Approving an AI re-shoot points products/{id}/photoUrl at the proposal object
-// and deliberately leaves photo.jpg alone. The offline thumbnail lives at ONE
-// deterministic path per product and was generated from photo.jpg — so before
-// this, an approval left the shop showing the clean white-background photo
-// while every till showed the ORIGINAL, for ever. The logic lives in
-// productThumb.js (testable, no Firebase imports); this binds it to this app's
-// Storage handle.
-//
-// getBlob, not fetch(). The proposal URL carries a Firebase download token,
-// which is a bearer credential that works without reference to the rules;
-// getBlob goes through the SDK and is gated by them. (The bucket's CORS allows
-// both — verified live, 2026-09-04.)
-const downloadByUrl = (url) => getBlob(storageRef(storage, url));
-const writeApprovedProposalThumb = (productId, proposedUrl) =>
-  writeApprovedThumbFromUrl(productId, proposedUrl, {
-    download: downloadByUrl, upload: uploadThumbObject, remove: removeThumbObject,
-  });
+/*@lifted core1: sendWhatsAppTemplate, compressImageFile, uploadThumbObject, removeThumbObject, downloadByUrl, writeApprovedProposalThumb (engine/core.jsx)*/
 
 // FIND BOX / UPLOAD BOX (S38-BOXFIX): the boxFind callable (functions/boxFinder) for the product page.
 const productBoxApi = { boxFind: async (data) => (await httpsCallable(functions, "boxFind", { timeout: 30_000 })(data)).data };
-
-// Upload a sneaker's box photo → products/{id}/source_box.jpg + photoBoxUrl.
-// House-style sneaker generations attach it automatically so the AI reproduces
-// the REAL box instead of guessing. Used by the Regenerate popup + product page.
-async function uploadBoxPhoto(productId, file) {
-  const blob = await compressImageFile(file, 1200, 400 * 1024);
-  const sRef = storageRef(storage, `products/${productId}/source_box.jpg`);
-  // Bounded cache (NOT immutable): this path is reused when the box photo is
-  // replaced, so cap staleness at 7 days rather than risk a year-stale copy.
-  await uploadBytes(sRef, blob, { contentType: "image/jpeg", cacheControl: "public, max-age=604800" });
-  const url = await getDownloadURL(sRef);
-  // (boxSkipped: a marker from the short-lived "No box" option — cleared here.)
-  await update(ref(database, `products/${productId}`), { photoBoxUrl: url, boxPhotoUpdatedAt: serverNowMs(), boxSkipped: null });
-  return url;
-}
-/*@lifted core2: ProductIcon (engine/core.jsx)*/
-
-// Renders a product photo thumbnail (img for URLs, clean SVG fallback otherwise).
-// Returns "" for non-string inputs so downstream callers (e.g. InsightReorderTab)
-// that occasionally pass a falsy productName don't crash on render.
-const _normPhotoKey = s => typeof s === "string"
-  ? s.trim().replace(/\s+/g, ' ').toLowerCase().replace(/\s*-\s*/g, '-')
-  : "";
-
-// photoMap shape: { [productName]: { id, photoUrl, photo }, [PHOTO_MAP_BY_ID]: { [id]: entry } }
-// By id first when the caller has one (a product or productId); then exact name;
-// then normalized key (trim, collapse spaces, lowercase, remove spaces around
-// hyphens) to handle old order names that drifted from catalog.
-const PHOTO_MAP_BY_ID = Symbol("photoMapById");
+/*@lifted core2: uploadBoxPhoto, ProductIcon, _normPhotoKey, PHOTO_MAP_BY_ID (engine/core.jsx)*/
 function ProductThumb({ name, photoMap, size = 40, product = null, productId = null }) {
   const normName = _normPhotoKey(name);
   const byId = product || (productId != null ? photoMap?.[PHOTO_MAP_BY_ID]?.[productId] : undefined);
@@ -494,17 +452,9 @@ function GalleryLightbox({ photos, onClose }) {
     </div>
   );
 }
-/*@lifted core5: ROLES, ROLE_TO_PERMISSION, STATUS, SIZE_MIN, SIZE_MAX, subSizeOptions (engine/core.jsx)*/
-
-// Source view displays sentSize when present, falling back to the requested
-// size. Everywhere else still reads order.size directly so the audit/UX trail
-// upstream remains unchanged.
-function sourceDisplaySize(order) {
-  return order.sentSize || order.size || null;
-}
-/*@lifted core6: FONT, BG, CARD, BLUE, BLUE_L, BORDER (engine/core.jsx)*/
+/*@lifted core5: ROLES, ROLE_TO_PERMISSION, STATUS, SIZE_MIN, SIZE_MAX and 8 more (engine/core.jsx)*/
 const BORDER_BRIGHT = "1px solid rgba(60,110,255,.6)";
-/*@lifted core7: RADIUS, GLOW, STATUS_CONFIG (engine/core.jsx)*/
+/*@lifted core6: RADIUS, GLOW, STATUS_CONFIG (engine/core.jsx)*/
 
 // Button style presets
 const bGreen    = { background:"rgba(0,150,70,.2)",    border:"1px solid rgba(0,150,70,.5)",    color:"#4ADE80",  borderRadius:RADIUS, fontWeight:"600", cursor:"pointer", fontSize:"0.85rem" };
@@ -546,209 +496,19 @@ const inputStyle = {
   padding: "0.65rem 1rem", color: "#fff", fontSize: "0.95rem", outline: "none",
   width: "100%", boxSizing: "border-box",
 };
-/*@lifted core8: usePersistedTab, useAuthReady, ALL_PRODUCTS_BY_ID, resolveProductById, useProducts (engine/core.jsx)*/
-
-// ─── SKU + BARCODE AUTO-GENERATION (POS Phase 2) ─────────────────────────────
-// Reserves the next sequential SKU + barcode for a new product. Both counters
-// live at /products_meta and are advanced together inside a single
-// runTransaction so two concurrent add-product calls can't collide on the
-// same number. Today they march in lockstep (product 0001 → barcode 00000001).
-// A future size-level barcode feature will advance the barcode counter per
-// (product, size) while SKU continues advancing per product, so the two
-// counters are tracked independently even though they currently increment
-// together. See SCHEMA.md for the /products_meta layout.
-//
-// Atomicity caveat: the transaction reserves the number atomically, but the
-// subsequent /products/{id} write is a separate operation. If that write
-// fails (network drop after the transaction commits) the counter has already
-// advanced and the SKU/barcode pair is "burned" — i.e. there'll be a gap in
-// the sequence. Gaps are acceptable; the alternative (decrementing the
-// counter on failure) is racy and worse. Burns are logged for visibility.
-const SKU_MAX     =     9999; // 4-digit zero-padded ceiling
-const BARCODE_MAX = 99999999; // 8-digit zero-padded ceiling
-
-async function reserveNextSkuAndBarcode() {
-  const metaRef = ref(database, "products_meta");
-  let reserved = null;
-  const tx = await runTransaction(metaRef, (current) => {
-    const lastSku     = (current && typeof current.lastSku     === "number") ? current.lastSku     : 0;
-    const lastBarcode = (current && typeof current.lastBarcode === "number") ? current.lastBarcode : 0;
-    const nextSku     = lastSku     + 1;
-    const nextBarcode = lastBarcode + 1;
-    if (nextSku     > SKU_MAX)     { reserved = { error: "SKU counter exhausted (max 9999). Contact admin to expand width." };       return; /* abort */ }
-    if (nextBarcode > BARCODE_MAX) { reserved = { error: "Barcode counter exhausted (max 99999999). Contact admin to expand width." }; return; /* abort */ }
-    reserved = {
-      sku:     String(nextSku).padStart(4, "0"),
-      barcode: String(nextBarcode).padStart(8, "0"),
-    };
-    // Preserve any other fields someone has added to /products_meta in the
-    // future — only overwrite the two counter keys we own.
-    return { ...(current || {}), lastSku: nextSku, lastBarcode: nextBarcode };
-  });
-  if (!tx.committed) {
-    // Transaction was aborted by `return;` (exhaustion) — an operator-facing
-    // failure ("contact admin to expand width"), so flag it as one instead of
-    // relying on the catch block to recognise the prose.
-    throw operatorError(reserved?.error || "SKU/barcode reservation aborted.");
-  }
-  return reserved; // { sku, barcode }
-}
-
-// Mint a shop barcode as the fallback AND PROVE IT RESOLVES.
-//
-// ensureBarcodes deliberately swallows its own reverse-index errors (a failed
-// index write costs only POS resolvability and self-heals on the next mint), so
-// its resolving is NOT implied by its returning. Telling an operator "a shop
-// barcode has been generated" on that basis is how a product ends up scannable
-// nowhere while everyone believes it is fine. This returns the code only when
-// /barcodes actually names this product. (Codex review, PR #340.)
-async function mintAndVerifyFallbackBarcode(productId, sizes) {
-  try {
-    const minted = await ensureBarcodes(productId, sizes.length ? sizes : [null]);
-    const code = Object.values(minted || {})[0]?.code;
-    if (!code) return null;
-    const owners = await readBarcodeOwners([code]);
-    return owners[0] && owners[0].productId === productId ? code : null;
-  } catch (err) {
-    console.warn("fallback shop barcode could not be minted or verified:", err);
-    return null;
-  }
-}
-
-// ─── AN ERROR THE OPERATOR IS MEANT TO READ ──────────────────────────────────
-// addProduct's catch block shows a generic "please try again" for anything it
-// does not recognise, because raw failures are noise on a shop floor. Some
-// failures, though, ARE the instruction — "this code is already on another
-// product, add stock to that one instead". Those must survive the filter.
-//
-// It used to decide that by pattern-matching the message text, which silently
-// swallowed every style-code claim message and left the operator retrying an
-// action that could never succeed. Intent is now flagged, not inferred: if the
-// message is written FOR a person, say so here. (CodeRabbit, PR #312.)
-function operatorError(message) {
-  const err = new Error(message);
-  err.showToOperator = true;
-  return err;
-}
-
-function addProductToFirebase(product) {
-  if (!product || !product.id || !product.name) {
-    console.warn("addProductToFirebase: refusing to write invalid product", product);
-    return Promise.reject(new Error("Invalid product payload"));
-  }
-  // Errors must propagate to the caller — addProduct relies on this rejecting
-  // when the /products/{id} write fails so the catch block runs (otherwise
-  // a failed write would silently burn the reserved sku/barcode pair AND
-  // clear the form as if save succeeded).
-  return set(ref(database, `products/${product.id}`), product)
-    // Identity from birth. The rename guard protects a product that ALREADY
-    // has an identity, but a product created after the migration ran would
-    // have none until someone renamed it — the index would fall back to
-    // `name`, which is exactly the field a later rename rewrites. Seeding here
-    // closes that window. After the write, and best-effort: a failed seed must
-    // not fail the save (the caller relies on this promise to know the product
-    // was created), and the index falls back to `name` in the meantime anyway.
-    .then((r) => seedSearchIdentityFrom(product).then(() => r, () => r))
-    .catch(err => { console.warn("Add product failed:", err); throw err; });
-}
-
-function deleteProductFromFirebase(id) {
-  return remove(ref(database, `products/${id}`))
-    .catch(err => console.warn("Delete product failed:", err));
-}
-
-// ─── THE ONE PLACE A PRODUCT IS RENAMED ──────────────────────────────────────
-// Both renaming paths come through here — the Review-Names approve button and
-// the admin product page's name field — so this is where the searchable
-// identity is protected, once, for every caller present and future.
-//
-// The problem it solves: `name` is brand-first ("Lacoste Gripshot Lace Boot"),
-// and that brand is the ONLY thing the storefront search can match on, because
-// none of those words are allowed to exist on Shopify. Renaming a product to a
-// compliant public name therefore destroys its searchability — silently, with
-// no copy left anywhere.
-//
-// So before the new name lands, the OUTGOING one is seeded into
-// /product_identity/{pid} as source "record". Seeding is a no-op when an
-// identity already exists (shouldReplaceIdentity refuses a same-rank write with
-// no new information is not the case here — a "record" write DOES outrank a
-// "vision" guess, which is correct: the name the product was received under
-// beats anything read off a photo).
-//
-// Best effort by design: a rename must not fail because the identity write did.
-// Losing one seed costs a rebuild; refusing the rename costs Junid his edit.
-async function seedSearchIdentityFrom(product) {
-  if (!product?.id) return;
-  const incoming = buildRecordIdentity(product, { at: Date.now(), by: "rename-guard" });
-  if (!incoming) return;
-  try {
-    // A TRANSACTION, not read-then-write. Two renames of the same product fired
-    // close together (a double-submit before the re-render) would otherwise both
-    // read the same "existing" and both decide to write — last one wins, and
-    // which one that is depends on network timing. The precedence rule is the
-    // whole value of this field; it has to be evaluated against what is actually
-    // stored at the moment of the write.
-    const idRef = ref(database, `${SEARCH_IDENTITY_PATH}/${product.id}`);
-    await runTransaction(idRef, (existing) => {
-      if (!shouldReplaceIdentity(existing, incoming)) return undefined; // abort, keep what is there
-      return { ...incoming, ...(existing?.text ? { supersededText: existing.text } : {}) };
-    });
-  } catch (err) {
-    console.warn("search identity seed failed (the rename still applies):", err);
-  }
-}
-
-function updateProductName(id, newName, product = null) {
-  if (!id || !newName.trim()) return Promise.resolve();
-  // Seed FIRST, then rename. The other order would race: a rebuild landing
-  // between the two would read the new public name as the identity.
-  return seedSearchIdentityFrom(product && product.id === id ? product : { id, name: null })
-    .then(() => {
-      // A product with no brand (or a flagged one) gets its brand re-derived
-      // from the new name; a set brand is never touched (brands.js brandOnRename).
-      const b = product && product.id === id ? brandOnRename(product, newName.trim()) : null;
-      // A rename to a cap / beanie / bucket hat name re-files a one-size
-      // product under Caps & Beanies in the same write (utils/headwearCategory.js).
-      // Read by key, fresh: the caller may hold only the outgoing name.
-      return get(ref(database, `products/${id}`)).then((snap) => {
-        const hw = headwearRenamePatch(snap.val(), newName.trim());
-        return update(ref(database, `products/${id}`), { name: newName.trim(), ...(b || {}), ...(hw || {}) });
-      });
-    })
-    .catch(err => console.warn("updateProductName failed:", err));
-}
+/*@lifted core7: usePersistedTab, useAuthReady, ALL_PRODUCTS_BY_ID, resolveProductById, useProducts and 9 more (engine/core.jsx)*/
 
 function updateProductSizes(id, sizes) {
   if (!id) return Promise.resolve();
   return update(ref(database, `products/${id}`), { sizes })
     .catch(err => console.warn("updateProductSizes failed:", err));
 }
-
-// Canonical clothing size order. Clothing products use the same `sizes`
-// array shape as sneakers — letter sizes for tops, numeric WAIST sizes for bottoms.
-const CLOTHING_SIZES = ["S", "M", "L", "XL", "XXL", "XXXL", "4XL"];
-// Bottoms/pants breakdown — numeric waist sizes. A SECOND clothing size set: bottoms
-// are still productType "clothing" (same routing/hubs/no-shoebox), they just use this
-// waist breakdown instead of letters. The two sets are DISJOINT, so a product's size
-// family is inferable from its stored sizes (see clothingChoicesFor).
-const BOTTOMS_SIZES = ["28", "30", "32", "34", "36", "38", "40"];
-// True when every stored size is a waist size → this clothing product is bottoms.
-// (The letters-vs-bottoms choice itself lives in AdminProductDetail, which
-// resolves the letter list through the taxonomy registry's apparel run.)
-const isWaistSizeSet = (sizes) =>
-  Array.isArray(sizes) && sizes.length > 0 && sizes.every(s => BOTTOMS_SIZES.includes(String(s)));
-// Kids sneaker breakdown — EU kids sizes. A sneaker-type product (same routing/
-// hubs/shoebox as adult sneakers) that uses this set instead of 3–11. Adult
-// sneakers top out at 11, so a sneaker whose sizes are ≥20 is a kids product.
-const KIDS_SIZES = ["26", "27", "28", "29", "30", "31", "32", "33", "34", "35"];
-const isKidsSizeSet = (sizes) =>
-  Array.isArray(sizes) && sizes.length > 0 && sizes.some(s => Number(s) >= 20);
-/*@lifted core9: HUB_LABELS, SHOP_LABELS, CR_HUB_BY_UNIVERSE, NO_UNAVAILABLE, NO_LAST_PAIR (engine/core.jsx)*/
+/*@lifted core8: CLOTHING_SIZES, BOTTOMS_SIZES, isWaistSizeSet, KIDS_SIZES, isKidsSizeSet and 5 more (engine/core.jsx)*/
 
 // The submit-time stock guard's refusal on the checkout sheet — the same red
 // family as the sheet's other blocking notes.
 const SUBMIT_REFUSAL_STYLE = { background: "rgba(255,80,80,.1)", border: "1px solid rgba(255,80,80,.4)", color: "#FF8A8A", borderRadius: 10, padding: "9px 12px", fontSize: 12.5, fontWeight: 600, marginBottom: 10 };
-/*@lifted core10: crHubsNow, getProductHubs (engine/core.jsx)*/
+/*@lifted core9: crHubsNow, getProductHubs (engine/core.jsx)*/
 
 // Hubs that hold sellable stock (hubC is a clothing-trial destination, NOT a
 // stock location). Used to validate a return's origin hub before any reversal.
@@ -798,7 +558,7 @@ function updateProductHubs(id, hubs) {
   return update(ref(database, `products/${id}`), { hubs })
     .catch(err => console.warn("updateProductHubs failed:", err));
 }
-/*@lifted core11: useOrders, useHubOrders (engine/core.jsx)*/
+/*@lifted core10: useOrders, useHubOrders (engine/core.jsx)*/
 
 // ─── TV ORDERS (BANDWIDTH-SCOPED) ────────────────────────────────────────────
 // The always-on TV kiosk's variant of useOrders: an orderByKey range that
@@ -939,7 +699,7 @@ function useSectionTvOrders(section) {
   }, [authReady, live, shape, ranges]);
   return orders;
 }
-/*@lifted core12: writeOrder, updateOrder, logInsight (engine/core.jsx)*/
+/*@lifted core11: writeOrder, updateOrder, logInsight (engine/core.jsx)*/
 
 // Whole-node readers share ONE subscription via InsightsLogProvider — this hook
 // only registers interest in it. Same signature and same newest-first ordering
@@ -1030,32 +790,9 @@ function useInsightsLogRecentDays(days) {
   }, [authReady, days, saDay, liveInsights]);
   return log;
 }
-
-// The sentinels InsightsView already uses for its All Time period, hoisted so
-// the two all-time screens ask for the same window in the same words.
-const ALL_TIME_START = "0000-01-01T00:00:00.000Z";
-const ALL_TIME_END   = "9999-12-31T23:59:59.999Z";
-
-// The SA date, re-stamped on a slow tick. A window read is an effect, and a
-// millisecond clock as its dependency would re-run it on every render; a till
-// is also left open across midnight, so the boundary still has to move. Same
-// pattern as useInsightsLogRecentDays.
-function useSaDayTick() {
-  const [day, setDay] = useState(() => saDateString());
-  useEffect(() => {
-    const t = setInterval(() => setDay(saDateString()), 60_000);
-    return () => clearInterval(t);
-  }, []);
-  return day;
-}
-/*@lifted core13: getSADateString (engine/core.jsx)*/
+/*@lifted core12: ALL_TIME_START, ALL_TIME_END, useSaDayTick, getSADateString (engine/core.jsx)*/
 const getSAHour = saHour;
-
-// Parses "YYYY-MM-DD" as a local-time Date (avoids UTC-parse gotcha).
-function dateStrToLocal(s) {
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
+/*@lifted core13: dateStrToLocal (engine/core.jsx)*/
 
 // (toKey, the old name→RTDB-key sanitizer, moved to utils/insights.js as
 // sourceNameKey — it now only labels LEGACY pre-cutover cells; Source group
@@ -1641,29 +1378,7 @@ function logReturn(entry) {
   push(ref(database, "returns_log"), entry)
     .catch(err => console.warn("logReturn failed:", err));
 }
-/*@lifted core17: useReturnsLog (engine/core.jsx)*/
-
-// ─── CUSTOMER DATABASE ────────────────────────────────────────────────────────
-// New customer records are keyed by the canonical local phone form
-// ("0XXXXXXXXX", see customerWriteKey in utils/phone) — the same shape the POS
-// mints at the till, so one person = one record across both apps. Records
-// created before this change may still live under the international "27…" key;
-// every read probes all shapes (phoneKeyVariants) and updates in place.
-// resolveCustomerKey + the order-time identity flow (C-number claim, order
-// bookkeeping upsert) live in utils/orderCustomer.js.
-function phoneToKey(phone) {
-  return (phone || "").replace(/\D/g, "") || "unknown";
-}
-
-function setCustomerOptIn(phone, optedIn) {
-  if (phoneToKey(phone) === "unknown") return;
-  // Same variant resolution — opting in must not create a stub twin at the
-  // other key shape when the customer already exists.
-  resolveCustomerKey(phone).then(({ key, existing }) => {
-    update(ref(database, `customers/${key}`), { optedIn, phone: existing?.phone || phone });
-  }).catch(err => console.warn("setCustomerOptIn failed:", err));
-}
-/*@lifted core18: useCustomersDb, useCustomerIndex, matchCustomers (engine/core.jsx)*/
+/*@lifted core17: useReturnsLog, phoneToKey, setCustomerOptIn, useCustomersDb, useCustomerIndex, matchCustomers (engine/core.jsx)*/
 
 // Floating dropdown rendered absolutely under an input. `onPick` receives
 // the chosen customer; `onAddNew` is the manual-entry escape hatch.
@@ -1704,50 +1419,7 @@ export function CustomerSuggestionDropdown({ query, mode, customers, onPick, onA
     </div>
   );
 }
-
-export function useBroadcastHistory() {
-  const authReady = useAuthReady();
-  const [broadcasts, setBroadcasts] = useState([]);
-  useEffect(() => {
-    if (!authReady) return;
-    // Shared and held through a short hide (utils/sharedLiveRead.js).
-    const unsub = subscribeLivePath("broadcasts", snap => {
-      const data = snap.val();
-      if (!data) { setBroadcasts([]); return; }
-      setBroadcasts(Object.values(data).filter(Boolean)
-        .sort((a, b) => tsMs(b.sentAt) - tsMs(a.sentAt)));
-    }, (err) => console.warn("/broadcasts read failed:", err?.message ?? err));
-    return () => unsub();
-  }, [authReady]);
-  return broadcasts;
-}
-
-function saveBroadcast(record) {
-  push(ref(database, "broadcasts"), record)
-    .catch(err => console.warn("saveBroadcast failed:", err));
-}
-
-// Phase 3 (Group Broadcast). Distinct from useBroadcastHistory above, which
-// tracks per-customer template sends. This one reads /broadcastHistory and
-// powers the Recent Broadcasts list in BroadcastGroupsView. Returns up to 10
-// most recent records sorted by timestamp desc.
-function useGroupBroadcastHistory() {
-  const authReady = useAuthReady();
-  const [items, setItems] = useState([]);
-  useEffect(() => {
-    if (!authReady) return;
-    const unsub = onValue(ref(database, "broadcastHistory"), snap => {
-      const data = snap.val();
-      if (!data) { setItems([]); return; }
-      setItems(Object.entries(data)
-        .map(([id, v]) => ({ id, ...(v || {}) }))
-        .sort((a, b) => tsMs(b.timestamp) - tsMs(a.timestamp))
-        .slice(0, 10));
-    });
-    return () => unsub();
-  }, [authReady]);
-  return items;
-}
+/*@lifted core18: useBroadcastHistory, saveBroadcast, useGroupBroadcastHistory (engine/core.jsx)*/
 
 // ─── SERVER TIME BINDING ──────────────────────────────────────────────────────
 // The ONE place /.info/serverTimeOffset is read. Everything that writes a
@@ -1757,217 +1429,16 @@ function useGroupBroadcastHistory() {
 // lands the offset is 0, i.e. the old device-clock behaviour, never a blocked
 // sale. `database` is imported above, so this cannot run before init.
 onValue(ref(database, ".info/serverTimeOffset"), (snap) => setServerTimeOffsetMs(snap.val()));
-/*@lifted core19: HUB2_DISPATCH_HOLD_MS, HELD_DISPATCH_HUBS (engine/core.jsx)*/
-
-// Customer-facing view of an order under the dispatch hold. Only a held hub's
-// "Ready" orders carry notifyReadyAt (written by updateStatus), so this no-ops for
-// everything else. While held it reads as INCOMING ("being prepared") — not
-// announced, not on the ready timer; at reveal it becomes READY with readyAt moved
-// to the reveal instant, so the 8-min board window and the voice freshness check
-// both count from reveal, not from the earlier warehouse Sent.
-function holdHub2Ready(o, nowMs) {
-  if (!o || o.status !== STATUS.READY || !o.notifyReadyAt) return o;
-  const revealMs = Date.parse(o.notifyReadyAt);
-  if (isNaN(revealMs)) return o;                       // malformed → don't hold (fail open, customer still told)
-  if (nowMs < revealMs) return { ...o, status: STATUS.INCOMING };
-  return { ...o, readyAt: o.notifyReadyAt };
-}
+/*@lifted core19: HUB2_DISPATCH_HOLD_MS, HELD_DISPATCH_HUBS, holdHub2Ready (engine/core.jsx)*/
 
 // ─── CUSTOMERS VIEW ───────────────────────────────────────────────────────────
 const CUSTOMERS_SESSION_KEY = "customersAuth";
 
-function CustomersView({ onExit }) {
-  const [tab, setTab] = usePersistedTab("customers", "insights");
-  // ALL-TIME, and it has to be: the customer list is every `placed` event ever,
-  // deduplicated by phone, and the stats walk the same set. What changes is
-  // where it comes from — rollup day nodes plus a bounded read for today,
-  // rather than 35.99 MB of /insights_log on every mount.
-  const customersSaDay = useSaDayTick();
-  const customersAuthReady = useAuthReady();
-  const { log: insightsLog } = useInsightsWindow({
-    startIso: ALL_TIME_START,
-    endIso: ALL_TIME_END,
-    allTime: true,
-    enabled: customersAuthReady,
-    saDay: customersSaDay,
-  });
-  const customersDb  = useCustomersDb();
-  const broadcasts   = useBroadcastHistory();
-  const returnsLog   = useReturnsLog();
-  const isWide       = !useIsNarrow(1024);
-  const [period, setPeriod] = useState("all");    // insights window: all | month
-  const [drill,  setDrill]  = useState(null);     // customer being dug into (or null)
-
-  // ── Customer list: deduplicate by phone from insights_log ──
-  const customerList = useMemo(() => {
-    const byPhone = {};
-    insightsLog.filter(e => e.action === "placed").forEach(e => {
-      const phone = e.customerPhone || "";
-      // Group by canonical identity (phoneGroupKey), not raw digits — the log
-      // holds the same person as "0813…", "27813…" and "+27813…" across eras,
-      // and raw-digit grouping shows them as three customers.
-      const key   = phoneGroupKey(phone);
-      if (!byPhone[key]) {
-        byPhone[key] = { phone, name: e.customerName || "Unknown", firstOrderAt: e.timestamp, lastOrderAt: e.timestamp, orderCount: 0 };
-      } else {
-        if (e.timestamp < byPhone[key].firstOrderAt) byPhone[key].firstOrderAt = e.timestamp;
-        if (e.timestamp > byPhone[key].lastOrderAt)  byPhone[key].lastOrderAt  = e.timestamp;
-      }
-      byPhone[key].orderCount++;
-    });
-    // Merge Firebase opt-in status. Records may live under the local "0…" key
-    // (new canonical form) or the legacy international "27…" key — probe every
-    // shape, same as resolveCustomerKey, so opt-in follows the record. Merge
-    // tombstones are skipped: a later survivor-side opt-in never reaches the
-    // tombstone, so reading it would silently drop the customer from the
-    // broadcast list.
-    return Object.values(byPhone)
-      .map(c => {
-        const fb = phoneKeyVariants(c.phone).map(k => customersDb[k]).find(v => v && !v.mergedInto) || {};
-        return { ...c, optedIn: fb.optedIn || false };
-      })
-      .sort((a, b) => tsMs(b.lastOrderAt) - tsMs(a.lastOrderAt));
-  }, [insightsLog, customersDb]);
-
-  const optedInList = useMemo(() => customerList.filter(c => c.optedIn), [customerList]);
-
-  // ── Broadcast state ──
-  const [broadcastMsg, setBroadcastMsg] = useState("");
-  const [sending, setSending]           = useState(false);
-  const [sendResult, setSendResult]     = useState(null);
-
-  const sendBroadcast = async () => {
-    if (!broadcastMsg.trim() || !optedInList.length || sending) return;
-    setSending(true);
-    setSendResult(null);
-    let sent = 0;
-    for (const c of optedInList) {
-      if (!c.phone) continue;
-      try {
-        // Routed through the authenticated sendWhatsApp callable (no longer the
-        // raw HTTP URL). NOTE: "marathon_broadcast" is not a known template in
-        // the function, so this legacy path is rejected server-side — real
-        // broadcasts go through the sendBroadcast callable. Left wired to the
-        // callable only so no code references the retired open endpoint.
-        await httpsCallable(functions, "sendWhatsApp")({
-          templateName: "marathon_broadcast",
-          recipientPhone: c.phone,
-          templateParams: [broadcastMsg.trim()],
-        });
-        sent++;
-      } catch (e) {
-        console.warn("Broadcast send failed for", c.phone, e);
-      }
-    }
-    saveBroadcast({ message: broadcastMsg.trim(), sentAt: serverNowIso(), recipientCount: sent });
-    setSendResult(`Sent to ${sent} customer${sent !== 1 ? "s" : ""}`);
-    setBroadcastMsg("");
-    setSending(false);
-  };
-
-  // ── Search ──
-  const [search, setSearch] = useState("");
-  // Phone matching is on national significant digits (filterCustomerList), so
-  // "081…", "27 81…" and "+2781…" all find a record stored in any dialect.
-  const displayList = useMemo(() => filterCustomerList(customerList, search), [customerList, search]);
-
-  const fmt = iso => iso ? new Date(iso).toLocaleDateString([], { day:"numeric", month:"short", year:"numeric" }) : "—";
-  const handleExit = () => onExit();
-
-  // ── Customer insights ─────────────────────────────────────────────────────
-  // All derived from insights_log "placed" events (the durable per-order feed).
-  const stats = useMemo(() => {
-    const monthStart = new Date(serverNowMs()); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
-    const startMs = period === "month" ? monthStart.getTime() : 0;
-    // Canonical grouping (phoneGroupKey) so one person's 0/27/+27 dialects
-    // aggregate as one customer in every stat below.
-    const custKeyOf = (phone, name) => phoneGroupKey(phone) !== "unknown" ? phoneGroupKey(phone) : `name:${(name || "").trim().toLowerCase()}`;
-
-    // Aggregate orders per customer, DEDUPED by order identity (date::orderNumber)
-    // so a double-fire checkout can't inflate a customer's count. Build an order
-    // map at the same time so returns attribute back to the exact customer.
-    const seen = new Set();
-    const orderByKey = {};  // `${date}::${orderNumber}` -> customer key
-    const byKey = {};
-    insightsLog.filter(e => e.action === "placed" && (e.customerPhone || e.customerName)).forEach(e => {
-      const d = (e.timestamp || "").slice(0, 10);
-      const ck = custKeyOf(e.customerPhone, e.customerName);
-      if (e.orderNumber != null) {
-        const ordKey = `${d}::${e.orderNumber}`;
-        if (seen.has(ordKey)) return;          // duplicate placed for the same order/day
-        seen.add(ordKey);
-        orderByKey[ordKey] = ck;
-      }
-      if (!byKey[ck]) byKey[ck] = { key: ck, phone: e.customerPhone || "", name: e.customerName || "Unknown", first: e.timestamp, last: e.timestamp, all: 0, inPeriod: 0, returns: 0 };
-      const c = byKey[ck];
-      if (e.timestamp < c.first) c.first = e.timestamp;
-      if (e.timestamp > c.last)  c.last  = e.timestamp;
-      if (e.customerName && (!c.name || c.name === "Unknown")) c.name = e.customerName;
-      if (e.customerPhone && !c.phone) c.phone = e.customerPhone;
-      c.all++;
-      if (tsMs(e.timestamp) >= startMs) c.inPeriod++;
-    });
-
-    // Returns → attributed to the customer who owned the order (date::orderNumber),
-    // falling back to name. Deduped by order identity so a re-fire counts once.
-    const retSeen = new Set();
-    returnsLog.forEach(r => {
-      if (period === "month" && !(tsMs(r.timestamp) >= startMs)) return;
-      const d = r.date || (r.timestamp || "").slice(0, 10);
-      if (r.orderNumber != null) { const rk = `${d}::${r.orderNumber}`; if (retSeen.has(rk)) return; retSeen.add(rk); }
-      const mappedCk = (r.orderNumber != null && orderByKey[`${d}::${r.orderNumber}`]) || `name:${(r.customerName || "").trim().toLowerCase()}`;
-      if (!byKey[mappedCk]) byKey[mappedCk] = { key: mappedCk, phone: "", name: r.customerName || "Unknown", first: r.timestamp, last: r.timestamp, all: 0, inPeriod: 0, returns: 0 };
-      byKey[mappedCk].returns++;
-    });
-
-    const arr = Object.values(byKey).filter(c => c.all > 0);
-    const newInPeriod = arr.filter(c => tsMs(c.first) >= startMs);
-    const repeat = arr.filter(c => c.all > 1);
-    const dow = [0, 0, 0, 0, 0, 0, 0];
-    newInPeriod.forEach(c => { dow[new Date(c.first).getDay()]++; });
-    const dowMax = Math.max(...dow, 1);
-    const peakDow = newInPeriod.length ? dow.indexOf(Math.max(...dow)) : -1;
-    const firstEver = arr.length ? Math.min(...arr.map(c => tsMs(c.first))) : serverNowMs();
-    const spanDays = period === "month" ? Math.max(1, new Date(serverNowMs()).getDate()) : Math.max(1, Math.ceil((serverNowMs() - firstEver) / 86400000));
-    const avgNewPerDay = newInPeriod.length / spanDays;
-    const orderKey = period === "month" ? "inPeriod" : "all";
-    const mostOrders  = [...arr].filter(c => c[orderKey] > 0).sort((a, b) => b[orderKey] - a[orderKey]).slice(0, 12);
-    const mostReturns = [...arr].filter(c => c.returns > 0).sort((a, b) => b.returns - a.returns).slice(0, 12);
-    const newest      = [...newInPeriod].sort((a, b) => tsMs(b.first) - tsMs(a.first)).slice(0, 12);
-    const recentActive = [...arr].sort((a, b) => tsMs(b.last) - tsMs(a.last)).slice(0, 12);
-    const totalReturns = arr.reduce((n, c) => n + c.returns, 0);
-
-    // New-customer trend — day buckets (this month) or the last 12 months (all time).
-    const trend = [];
-    if (period === "month") {
-      const days = new Date(serverNowMs()).getDate();
-      const counts = {};
-      newInPeriod.forEach(c => { const dd = new Date(c.first).getDate(); counts[dd] = (counts[dd] || 0) + 1; });
-      for (let dd = 1; dd <= days; dd++) trend.push({ label: String(dd), value: counts[dd] || 0 });
-    } else {
-      const counts = {};
-      arr.forEach(c => { const m = (c.first || "").slice(0, 7); counts[m] = (counts[m] || 0) + 1; });
-      const now = new Date(serverNowMs());
-      for (let i = 11; i >= 0; i--) {
-        const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
-        trend.push({ label: dt.toLocaleDateString([], { month: "short" }), value: counts[key] || 0 });
-      }
-    }
-    return { arr, total: arr.length, newInPeriod, repeat, dow, dowMax, peakDow, avgNewPerDay, mostOrders, mostReturns, newest, recentActive, totalReturns, orderKey, trend };
-  }, [insightsLog, returnsLog, period]);
-
-  const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  // Orders + returns for the drilled-in customer.
-  const drillDetail = useMemo(() => {
-    if (!drill) return null;
-    const key = drill.key;
-    const orders = insightsLog.filter(e => e.action === "placed" &&
-      (phoneGroupKey(e.customerPhone) === key || `name:${(e.customerName || "").trim().toLowerCase()}` === key))
-      .sort((a, b) => tsMs(b.timestamp) - tsMs(a.timestamp));
-    const rets = returnsLog.filter(r => (r.customerName || "").trim().toLowerCase() === (drill.name || "").trim().toLowerCase());
-    return { orders, rets };
-  }, [drill, insightsLog, returnsLog]);
+function CustomersView({ onExit }) {/*@lifted useCustomersEngine (engine/customers.jsx)*/
+  const {
+    tab, setTab, broadcasts, isWide, period, setPeriod, drill, setDrill, customerList, optedInList, broadcastMsg, setBroadcastMsg, sending, sendResult,
+    sendBroadcast, search, setSearch, displayList, fmt, handleExit, stats, DOW, drillDetail,
+  } = useCustomersEngine({ onExit });/*@back*/
 
   const content = (
     <>
@@ -2296,9 +1767,10 @@ function CustomerInsights({ stats, period, setPeriod, isWide, DOW, onDrill, fmt 
 }
 
 // Drill-in sheet for a single customer — their orders + returns.
-function CustomerDrillModal({ drill, detail, onClose, fmt }) {
-  const orders = detail?.orders || [];
-  const rets = detail?.rets || [];
+function CustomerDrillModal({ drill, detail, onClose, fmt }) {/*@lifted useCustomerDrillEngine (engine/customerDrill.jsx)*/
+  const {
+    orders, rets,
+  } = useCustomerDrillEngine({ drill, detail, onClose, fmt });/*@back*/
   const chip = (label, value) => (
     <div style={{ flex: 1, background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 12, padding: "10px 12px", minWidth: 0 }}>
       <div style={{ fontSize: 18, fontWeight: 800, color: "#fff", lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{value}</div>
@@ -2699,80 +2171,7 @@ function HomeSignOutRow({ name, onSignOut }) {
     </div>
   );
 }
-
-// ─── ADMIN VIEW ───────────────────────────────────────────────────────────────
-// Sneaker size options (clothing uses CLOTHING_SIZES). Hoisted to module
-// scope so both AdminView's Add Product form and AdminProductDetail's size
-// editor share the same source of truth.
-const SNEAKER_SIZES = ["3","4","5","5.5","6","7","8","9","10","11","12","13"];
-
-// `#product/{id}` is the detail-page route. Returns null when the hash is
-// anything else (empty, #admin, etc.).
-function parseProductHash() {
-  const m = (window.location.hash || "").match(/^#product\/(.+)$/);
-  return m ? m[1] : null;
-}
-
-// ─── AI NAME CLEANUP — REVIEW & APPROVE ───────────────────────────────────────
-// Live view of /aiAssistant/nameProposals (written by the cleanProductNames Cloud
-// Function — a vision + typed-name merge). The catalogue name changes ONLY when an
-// admin approves a row here; nothing auto-applies. Approve writes the (optionally
-// edited) suggested name to /products/{id}.name and marks the proposal approved;
-// Reject marks it rejected; both decisions stop the row reappearing on a re-run.
-export function useNameProposals() {
-  const [proposals, setProposals] = useState({});
-  // Shared and held (utils/sharedLiveRead.js): AI Studio opened this list once
-  // per mount — and the photo list twice, from two tabs — and a trip to
-  // another app cost it again. Measured 27 Nov 2026: names 873,650 B, photos
-  // 592,901 B. One listener now, kept through a short hide.
-  useEffect(() => {
-    const unsub = subscribeLivePath("aiAssistant/nameProposals", snap => setProposals(snap.val() || {}),
-      (err) => console.warn("/aiAssistant/nameProposals read failed:", err?.message ?? err));
-    return () => unsub();
-  }, []);
-  return proposals;
-}
-
-// ─── AI PHOTO CLEANUP — REVIEW & APPROVE ──────────────────────────────────────
-// Side-by-side original vs AI white-background re-shoot (written by the
-// generateProductPhotos function to /aiAssistant/photoProposals). Approve swaps the
-// product's photoUrl to the white-bg version but KEEPS the original (stored in
-// photoUrlOriginal; the original file at products/{id}/photo.jpg is never touched).
-// Reject discards. Nothing auto-applies.
-export function usePhotoProposals() {
-  const [proposals, setProposals] = useState({});
-  // Shared and held (utils/sharedLiveRead.js): AI Studio opened this list once
-  // per mount — and the photo list twice, from two tabs — and a trip to
-  // another app cost it again. Measured 27 Nov 2026: names 873,650 B, photos
-  // 592,901 B. One listener now, kept through a short hide.
-  useEffect(() => {
-    const unsub = subscribeLivePath("aiAssistant/photoProposals", snap => setProposals(snap.val() || {}),
-      (err) => console.warn("/aiAssistant/photoProposals read failed:", err?.message ?? err));
-    return () => unsub();
-  }, []);
-  return proposals;
-}
-
-// FIX_PRESETS, costByEngineStr and photoFailureSuffix moved to
-// components/shopify/aiStudioCore.js when the Shopify product page gained the
-// same regenerator — one definition, imported by both surfaces.
-
-// ─── "RECENT" PICKER CATEGORY ─────────────────────────────────────────────────
-// Newest photo uploads across ALL categories. Upload time = photoUpdatedAt
-// (stamped on every admin photo upload/replace since 2026-07); fallback is the
-// creation time encoded in the product id ("p" + serverNowMs() — every product id
-// in the DB conforms), so legacy products sort correctly too. AI-studio
-// approvals deliberately do NOT stamp photoUpdatedAt: an approved re-shoot
-// isn't a new upload.
-const RECENT_DAYS = 14; // ~20 uploads/day currently → a fortnight is plenty of lookback…
-const RECENT_CAP  = 100; // …but render only the newest 100 (thumbnails are lazy-loaded, so a bigger grid than PICK_RENDER_CAP stays cheap)
-const uploadTs = (p) => {
-  if (typeof p?.photoUpdatedAt === "number" && p.photoUpdatedAt > 0) return p.photoUpdatedAt;
-  const n = Number(String(p?.id || "").slice(1));
-  return Number.isFinite(n) && n > 0 ? n : 0;
-};
-// SA-time (UTC+2, no DST) day bucket → header label "Today" / "Yesterday" / "3 Jul".
-const saDay = (ms) => new Date(ms + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
+/*@lifted core21: SNEAKER_SIZES, parseProductHash, useNameProposals, usePhotoProposals, RECENT_DAYS and 3 more (engine/core.jsx)*/
 const RECENT_MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const recentDayLabel = (day) => {
   if (day === saDay(serverNowMs())) return "Today";
@@ -2819,295 +2218,13 @@ function RecentPickCard({ p, selected, onToggle }) {
   );
 }
 
-function AdminReviewPhotosTab({ products = [] }) {
-  const proposals = usePhotoProposals();
-  const [busyId, setBusyId]   = useState(null);
-  const [regenIds, setRegenIds] = useState(() => new Set()); // ids currently re-generating (per-row lock)
-  const [dlIds, setDlIds]     = useState(() => new Set()); // ids currently downloading (per-row lock, UI)
-  const dlBusyRef = useRef(new Set()); // synchronous double-click guard (state lags a fast second tap)
-  // The product whose Regenerate popup is open (null = closed). The popup carries
-  // its own AI + fix + comment choices and resets every time it opens, so nothing
-  // stays selected after a send.
-  const [regenFor, setRegenFor] = useState(null);
-  const [bulkBusy, setBulkBusy] = useState(false);
-  const [quality, setQuality] = useState("medium");
-  // Engine: "auto" = route by category (Footwear→Gemini, else OpenAI); or force one
-  // to compare. Only sent when not "auto"; the function auto-routes otherwise.
-  const [engine, setEngine] = useState("auto");
-  const engineArg = engine !== "auto" ? { engine } : {};
-  // Style: "white" = classic white-bg re-shoot (default, unchanged behavior).
-  // "house" = Marathon house-style scene — Style Kit references + Nano Banana
-  // Pro (engine choice doesn't apply; the function forces NB Pro).
-  const [style, setStyle] = useState("white");
-  const house = style === "house";
-  const styleArg = house ? { style: "house" } : {};
-  // THE HOUSE STYLE, ASKED AT THE TAP (Junid, 30 Nov 2026): Marathon (the white / house choice above) or Concrete
-  // (the fixed plate). A batch asks once.
-  const { ask: askStages, sheet: lookSheet } = useStageAsk({ plateStatus: concretePlateStatus });
-  // THE STAGE SHEET on this screen too (3 Dec 2026): this Generate's photo service runs Gemini alone, so Photoroom's tiles say so.
-  const askLook = async (o) => (await askStages({ ...o, photoroom: false }))?.look || null;
-  const [runBusy, setRunBusy] = useState(false);
-  const [runMsg, setRunMsg]   = useState(null);
-  const [lightbox, setLightbox] = useState(null);
-  // Product picker: choose specific products to generate (multi-select).
-  const [picking, setPicking]   = useState(false);
-  const [pickSearch, setPickSearch] = useState("");
-  // One filter value: "recent" = newest uploads (the default view) · "" = all ·
-  // "cat:Footwear" = a whole top-level · "sub:Caps & Hats" = one subcategory.
-  // Non-recent values come from a single grouped dropdown so subcategories are
-  // directly pickable.
-  const [pickFilter, setPickFilter] = useState("recent");
-  const [selectedIds, setSelectedIds] = useState(() => new Set());
-  // Re-run a product that already has a proposal (e.g. to redo earlier batches
-  // through the improved engine). Off by default so the normal flow still hides
-  // done products.
-  const [includeDone, setIncludeDone] = useState(false);
-
-  // Products already generated (pending/approved) are excluded so you don't re-pick
-  // them; rejected ones stay available to retry.
-  const handledIds = useMemo(() => new Set(
-    Object.entries(proposals || {}).filter(([, v]) => v && v.status !== "rejected").map(([id]) => id)
-  ), [proposals]);
-  const pickList = useMemo(() => {
-    let avail = (products || []).filter(p => p && p.id && p.name && p.photoUrl && (includeDone || !handledIds.has(p.id)));
-    if (pickFilter.startsWith("cat:")) { const c = pickFilter.slice(4); avail = avail.filter(p => p.category === c); }
-    else if (pickFilter.startsWith("sub:")) { const s = pickFilter.slice(4); avail = avail.filter(p => p.subcategory === s); }
-    // Newest uploads across all categories (recent): last RECENT_DAYS days, newest
-    // first, capped at RECENT_CAP for the grid. Label-number product ranks first.
-    return reviewPhotosPick(avail, pickSearch, {
-      recent: pickFilter === "recent", cutoff: serverNowMs() - RECENT_DAYS * 864e5, uploadTs, cap: RECENT_CAP,
-    });
-  }, [products, pickSearch, pickFilter, handledIds, includeDone]);
-  // Day-grouped view of the Recent list: [{ day:"2026-07-06", items:[…] }, …].
-  // pickList is already newest-first, so groups come out in display order.
-  const recentGroups = useMemo(() => {
-    if (pickFilter !== "recent") return [];
-    const groups = [];
-    for (const p of pickList) {
-      const day = saDay(uploadTs(p));
-      if (!groups.length || groups[groups.length - 1].day !== day) groups.push({ day, items: [] });
-      groups[groups.length - 1].items.push(p);
-    }
-    return groups;
-  }, [pickFilter, pickList]);
-  // Per-category / per-subcategory count of products that are STILL pickable
-  // (have a source photo + not already generated). Shown next to each dropdown
-  // option so you can see at a glance which categories have work left — without
-  // this, picking a fully-done category just shows "0 products" with no clue why.
-  const availBuckets = useMemo(() => {
-    const cat = {}, sub = {};
-    for (const p of (products || [])) {
-      if (!p || !p.id || !p.name || !p.photoUrl) continue;
-      if (!includeDone && handledIds.has(p.id)) continue;
-      if (p.category)    cat[p.category]    = (cat[p.category]    || 0) + 1;
-      if (p.subcategory) sub[p.subcategory] = (sub[p.subcategory] || 0) + 1;
-    }
-    return { cat, sub };
-  }, [products, handledIds, includeDone]);
-  const toggleSel = (id) => setSelectedIds(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  // Add the products currently shown (after the category/search filters) to the
-  // selection — e.g. "select all Jerseys" in one tap. Capped at the 200/batch
-  // limit the generate flow enforces server-side, so the UI never promises more
-  // than one run can process.
-  const PICK_CAP = 200;
-  const PICK_RENDER_CAP = 60; // only render this many rows (a category can be 1000+ → don't DOM/fetch 1000 full-res source photos). Narrow with a subcategory; counts in the dropdown show where the work is.
-  const selectAllShown = () => setSelectedIds(s => {
-    const n = new Set(s);
-    for (const p of pickList) { if (n.size >= PICK_CAP) break; n.add(p.id); }
-    return n;
-  });
-  const generateSelected = async () => {
-    const ids = [...selectedIds];
-    if (!ids.length) return;
-    const byId = new Map((products || []).map((p) => [p && p.id, p]));
-    // Concrete is clothing only: one question for the batch when it has clothing; the rest go to Marathon.
-    const clothIds = ids.filter((id) => concreteCapable(byId.get(id)));
-    const look = await askLook({ defaultLook: clothIds.length ? defaultLookForAll(clothIds.map((id) => byId.get(id) || {})) : "marathon", count: ids.length, concrete: clothIds.length > 0 });
-    if (!look) return;
-    const concrete = look === "concrete";
-    const concreteIds = concrete ? clothIds : [];
-    const marathonIds = ids.filter((id) => !concreteIds.includes(id));
-    setRunBusy(true); setRunMsg(`Generating ${ids.length} selected — ${concreteIds.length ? `Concrete ${concreteIds.length}` : ""}${concreteIds.length && marathonIds.length ? ", " : ""}${marathonIds.length ? `Marathon ${marathonIds.length}${house ? " house style" : ""}` : ""} at ${quality}… (slow — image generation)${concrete && marathonIds.length ? ` · ${MARATHON_ONLY_NOTE} for the non-clothing ones` : ""}`);
-    try {
-      const call = httpsCallable(functions, "generateProductPhotos");
-      // Each house's batch reports on its own: one failing never hides the other's (paid) results.
-      const settled = await Promise.allSettled([
-        concreteIds.length ? call({ productIds: concreteIds, reprocess: true, quality, style: "concrete" }) : null,
-        marathonIds.length ? call({ productIds: marathonIds, reprocess: true, quality, ...engineArg, ...styleArg }) : null,
-      ]);
-      const parts = settled.map((x, i) => (x.status === "fulfilled" ? x.value : { data: { processed: 0, failed: (i === 0 ? concreteIds : marathonIds).length, failures: [{ id: "batch", reason: `${i === 0 ? "Concrete" : "Marathon"} batch: ${String(x.reason?.message || x.reason)}` }] } }));
-      const sum = (k) => parts.reduce((n, p) => n + (Number(p?.data?.[k]) || 0), 0);
-      const res = { data: { processed: sum("processed"), failed: sum("failed"), estCostUSD: sum("estCostUSD"), costByEngine: Object.assign({}, ...parts.map((p) => p?.data?.costByEngine || {})), failures: parts.flatMap((p) => p?.data?.failures || []) } };
-      const d = res?.data || {};
-      setRunMsg(`Done — ${d.processed} generated, ${d.failed} failed (≈ $${Number(d.estCostUSD || 0).toFixed(4)} est)${costByEngineStr(d.costByEngine)}${photoFailureSuffix(d.failures)}.`);
-      setSelectedIds(new Set()); setPicking(false);
-    } catch (e) {
-      const m = String(e?.message || e);
-      setRunMsg(`Couldn't run: ${m}${m.toLowerCase().includes("internal") || m.toLowerCase().includes("not-found") ? " — is generateProductPhotos deployed?" : ""}`);
-    } finally { setRunBusy(false); }
-  };
-
-  const pending = useMemo(() => Object.entries(proposals || {})
-    .filter(([, v]) => v && v.status !== "approved" && v.status !== "rejected")
-    .map(([id, v]) => ({ id, ...v })), [proposals]);
-  const decidedCount = useMemo(() => Object.values(proposals || {}).filter(v => v && (v.status === "approved" || v.status === "rejected")).length, [proposals]);
-
-  const approve = async (row) => {
-    setBusyId(row.id);
-    try {
-      // THE ONE WRITE (setPrimaryPhoto): the replaced photo goes to history
-      // (Undo photo brings it back), and the till thumbnail is rebuilt from
-      // the approved proposal BEFORE photoUrl moves.
-      const res = await setPrimaryPhotoInApp(row.id, {
-        product: products.find((x) => x.id === row.id) || {}, newUrl: row.proposedUrl, source: "ai_studio",
-        // Approve = the approved photo is the display photo everywhere (Junid, 10 Dec 2026 — S65).
-        approved: true,
-        // The kept original is never replaced: set only when none is kept and the proposal's is a real original.
-        by: auth.currentUser?.uid || null, extra: await (async () => {
-          // The kept original as STORED now (not the render snapshot): never replaced once kept.
-          const pr = products.find((x) => x.id === row.id) || {};
-          if ((await get(ref(database, `products/${row.id}/photoUrlOriginal`))).val()) return {};
-          const o = [row.originalUrl, pr.photoUrl].find((u) => typeof u === "string" && u && !isAiPhotoUrl(u));
-          return o ? { photoUrlOriginal: o } : {};
-        })(),
-      }, { rebuildThumb: writeApprovedProposalThumb });
-      if (!res.ok) throw new Error(res.message);
-      await update(ref(database, `aiAssistant/photoProposals/${row.id}`), { status: "approved", decidedAt: serverNowMs() });
-      return true;
-    } catch (e) { setRunMsg(`Approve failed for “${row.name || row.id}”: ${e?.message || e}`); return false; }
-    finally { setBusyId(null); }
-  };
-  // Save the CURRENT proposed photo onto the product as an extra angle, so a later
-  // Regenerate (which re-shoots in place) doesn't throw away a good angle Gemini
-  // already produced — at NO extra generation cost. Each generation has a unique,
-  // permanent storage URL, so we just append that URL to products/{id}/gallery.
-  const galleryOf = (id) => { const p = products.find(x => x.id === id); return Array.isArray(p?.gallery) ? p.gallery.filter(Boolean) : []; };
-  const keepExtra = async (row) => {
-    const url = row.proposedUrl;
-    if (!url) return false;
-    const gallery = galleryOf(row.id);
-    if (gallery.includes(url)) { setRunMsg(`That photo is already kept for “${row.name || row.id}”.`); return true; }
-    try {
-      await update(ref(database, `products/${row.id}`), { gallery: [...gallery, url] });
-      setRunMsg(`Kept as an extra angle for “${row.name || row.id}” — ${gallery.length + 1} extra${gallery.length ? "s" : ""} saved.`);
-      return true;
-    } catch (e) { setRunMsg(`Couldn't keep photo: ${e?.message || e}`); return false; }
-  };
-  const removeExtra = async (row, url) => {
-    const gallery = galleryOf(row.id).filter(u => u !== url);
-    try { await update(ref(database, `products/${row.id}`), { gallery }); setRunMsg(`Removed an extra angle from “${row.name || row.id}”.`); }
-    catch (e) { setRunMsg(`Couldn't remove: ${e?.message || e}`); }
-  };
-  // Download the AI-generated (proposed) photo to the device. Storage URLs are
-  // cross-origin, so a bare <a download> would just navigate — fetch → blob →
-  // object-URL keeps the save-as behaviour (Firebase Storage sends CORS on GET).
-  // On Safari/iOS the file-share sheet is used instead: a web page can't write
-  // into the Photos library directly, but sharing the image FILE puts "Save
-  // Image" one tap away — straight into Photos, never via the Downloads folder.
-  // Falls back to opening the photo in a new tab if the fetch is blocked.
-  const downloadPhoto = async (row) => {
-    const url = row.proposedUrl;
-    // Ref guard is synchronous — a double-click's second tap lands before React
-    // re-renders the disabled state, so a state-only check would race.
-    if (!url || dlBusyRef.current.has(row.id)) return;
-    dlBusyRef.current.add(row.id);
-    setDlIds(s => new Set(s).add(row.id));
-    try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const blob = await res.blob();
-      const ext = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
-      const base = String(row.name || row.id).toLowerCase().replace(/[^\w]+/g, "-").replace(/^-+|-+$/g, "") || row.id;
-      const file = new File([blob], `${base}-ai.${ext}`, { type: blob.type || "image/jpeg" });
-      // Share sheet where supported (Safari/iOS/iPadOS): "Save Image" → Photos.
-      if (typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], title: row.name || "Product photo" });
-          setRunMsg(`Shared “${row.name || row.id}” — tap "Save Image" to add it to Photos.`);
-          return;
-        } catch (e) {
-          // User closed the sheet — not an error, and don't ALSO download.
-          if (e?.name === "AbortError") return;
-          // Share failed for real (e.g. gesture expired) → fall through to download.
-        }
-      }
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = file.name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      setRunMsg(`Downloaded “${row.name || row.id}” photo.`);
-    } catch {
-      window.open(url, "_blank", "noopener");
-      setRunMsg("Direct download blocked — opened the photo in a new tab (right-click / long-press to save).");
-    } finally {
-      dlBusyRef.current.delete(row.id);
-      setDlIds(s => { const n = new Set(s); n.delete(row.id); return n; });
-    }
-  };
-  const reject = async (row) => {
-    setBusyId(row.id);
-    try { await update(ref(database, `aiAssistant/photoProposals/${row.id}`), { status: "rejected", decidedAt: serverNowMs() }); }
-    catch (e) { setRunMsg(`Reject failed for “${row.name || row.id}”: ${e?.message || e}`); }
-    finally { setBusyId(null); }
-  };
-  const approveAll = async () => {
-    // A photo flagged "blurred bottom" is never approved in bulk (11 Dec 2026): it stays here to look at.
-    const clear = pending.filter((r) => r.qualityFlag !== "blurred_bottom");
-    const blurredN = pending.length - clear.length;
-    if (!clear.length) { if (blurredN) setRunMsg(`Nothing approved: ${blurredN} with a blurred bottom — approve those one at a time, or Regenerate.`); return; }
-    // The wear rule is a prompt, and a prompt is a request: the model can still
-    // quietly tidy a scuff. On the Shopify product page a reviewer sees one
-    // photo at a time beside its original; here one tap accepts everything, so
-    // the dialog has to say what that means (owner ruling 2026-08-20).
-    if (!window.confirm(
-      `Approve ALL ${clear.length} photos?\n\n` +
-      (blurredN ? `${blurredN} with a blurred bottom are left out.\n\n` : "") +
-      `This swaps those products to the generated version. Originals are kept.\n\n` +
-      `Wear is part of the goods: the AI is told to leave every scuff, scratch and worn edge exactly ` +
-      `as photographed, but that is an instruction, not a guarantee. Approving all ${clear.length} ` +
-      `without looking accepts any it tidied away.`
-    )) return;
-    setBulkBusy(true);
-    let okN = 0, failN = 0;
-    try { for (const r of clear) { (await approve(r)) ? okN++ : failN++; } }
-    finally { setBulkBusy(false); setRunMsg(`Approved ${okN}${failN ? `, ${failN} failed (see above)` : ""}${blurredN ? `, ${blurredN} left out (blurred bottom)` : ""}.`); }
-  };
-  // Re-shoot THIS one product. opts from the Regenerate popup: { note, engine }.
-  // The popup's choices win; "auto"/empty fall back to the studio-level engine.
-  const regenerate = async (row, opts = {}) => {
-    const prod = (products || []).find((p) => p && p.id === row.id) || row;
-    // Regenerate starts on the house this proposal was made in; non-clothing goes straight to Marathon.
-    const clothing = concreteCapable(prod);
-    const look = await askLook({ defaultLook: clothing ? startLookFor({ ...prod, houseStyle: row.houseStyle || (row.style === "concrete" ? "concrete" : null) }) : "marathon", name: row.name || row.id, need: concretePlateNeed(prod), concrete: clothing });
-    if (!look) return;
-    if (!clothing) setRunMsg(`“${row.name || row.id}”: ${MARATHON_ONLY_NOTE}.`);
-    setRegenIds(s => new Set(s).add(row.id));
-    const note = String(opts.note || "").trim();
-    const engine = opts.engine;
-    setRunMsg(`Regenerating “${row.name || row.id}” — ${LOOK_LABEL[look]}${look !== "concrete" && house ? " house style" : ""} at ${quality}${!house && engine && engine !== "auto" ? ` via ${engine}` : ""}${note ? ` — “${note}”` : ""}…`);
-    try {
-      // The SAME request shape the Shopify product page sends (aiStudioCore) —
-      // one builder, so a change to how the function is called can never reach
-      // one surface and miss the other. `engineArg` is the studio-level engine
-      // this popup fell back to when its own choice was "auto".
-      const res = await httpsCallable(functions, "generateProductPhotos")(buildGenerateRequest({
-        productId: row.id,
-        style: house ? "house" : "white",
-        note,
-        engine: (engine === "gemini" || engine === "openai") ? engine : (engineArg.engine || "auto"),
-        quality,
-        look,
-      }));
-      const d = res?.data || {};
-      setRunMsg(d.processed ? `Regenerated “${row.name || row.id}” (${quality}, ≈ $${Number(d.estCostUSD || 0).toFixed(4)})${costByEngineStr(d.costByEngine)}.` : `Regenerate failed for “${row.name || row.id}”${photoFailureSuffix(d.failures)}.`);
-    } catch (e) { setRunMsg(`Regenerate failed for “${row.name || row.id}”: ${e?.message || e}`); }
-    finally { setRegenIds(s => { const n = new Set(s); n.delete(row.id); return n; }); }
-  };
-
-  const imgBox = { width:"100%", aspectRatio:"1", objectFit:"contain", background:"rgba(255,255,255,.05)", borderRadius:12, border:"1px solid rgba(255,255,255,.08)", cursor:"zoom-in", display:"block" };
+function AdminReviewPhotosTab({ products = [] }) {/*@lifted useReviewPhotosEngine (engine/aiPhotos.jsx)*/
+  const {
+    busyId, regenIds, dlIds, regenFor, setRegenFor, bulkBusy, quality, setQuality, engine, setEngine, style, setStyle, house, lookSheet, runBusy, runMsg,
+    lightbox, setLightbox, picking, setPicking, pickSearch, setPickSearch, pickFilter, setPickFilter, selectedIds, setSelectedIds, includeDone,
+    setIncludeDone, handledIds, pickList, recentGroups, availBuckets, toggleSel, PICK_CAP, PICK_RENDER_CAP, selectAllShown, generateSelected, pending,
+    decidedCount, approve, galleryOf, keepExtra, removeExtra, downloadPhoto, reject, approveAll, regenerate, imgBox,
+  } = useReviewPhotosEngine({ products });/*@back*/
 
   return (
     <div style={{ padding:"0 14px 30px" }}>
@@ -3398,35 +2515,10 @@ function AdminReviewPhotosTab({ products = [] }) {
 // In house mode the engine picker is hidden (the function forces Nano Banana Pro)
 // and sneakers get a box-photo slot: the product's real box shot is attached to
 // every house generation so the AI reproduces the actual box, not a guess.
-function RegenerateModal({ row, quality, house = false, product = null, extraCount = 0, onClose, onSubmit }) {
-  const [engine, setEngine] = useState("gemini"); // default to Gemini for regenerates
-  const [note, setNote] = useState("");
-  const [keepFirst, setKeepFirst] = useState(true); // keep the current photo before re-shooting (no extra cost)
-  // Box-photo slot state (house + sneaker only). boxUrl mirrors the product's
-  // photoBoxUrl and updates optimistically after an upload. Mirror the backend's
-  // clothing test EXACTLY (category === "Clothing" || productType === "clothing")
-  // so we never show a box slot for something the function treats as clothing —
-  // otherwise the uploaded box would be silently ignored in house generation.
-  const isSneaker = !((product?.category || row.category) === "Clothing" || (product?.productType || row.productType) === "clothing");
-  const [boxUrl, setBoxUrl] = useState(product?.photoBoxUrl || null);
-  const [boxBusy, setBoxBusy] = useState(false);
-  const [boxErr, setBoxErr] = useState(null);
-  const boxFileRef = useRef(null);
-  const handleBoxFile = async (e) => {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file || !product?.id) return;
-    setBoxBusy(true); setBoxErr(null);
-    try { setBoxUrl(await uploadBoxPhoto(product.id, file)); }
-    catch (err) { setBoxErr(String(err?.message || err)); }
-    finally { setBoxBusy(false); }
-  };
-  // The SHARED toggle — this modal used to carry a byte-equivalent copy with
-  // the 240 cap hardcoded. Two copies of one rule is how the two surfaces
-  // start disagreeing, which is the whole reason aiStudioCore exists.
-  const toggle = (instr) => setNote(n => toggleFix(n, instr));
-  const lbl = { fontSize:11, fontWeight:700, color:"rgba(255,255,255,.5)", marginBottom:7, letterSpacing:.4 };
-  const ENGINES = PHOTO_ENGINES;  // shared — the local copy had already drifted
+function RegenerateModal({ row, quality, house = false, product = null, extraCount = 0, onClose, onSubmit }) {/*@lifted useRegenerateEngine (engine/aiRegenerate.jsx)*/
+  const {
+    engine, setEngine, note, setNote, keepFirst, setKeepFirst, isSneaker, boxUrl, boxBusy, boxErr, boxFileRef, handleBoxFile, toggle, lbl, ENGINES,
+  } = useRegenerateEngine({ row, quality, onClose, onSubmit, house, product, extraCount });/*@back*/  // shared — the local copy had already drifted
   return (
     <div onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(4,6,12,.72)", backdropFilter:"blur(6px)", WebkitBackdropFilter:"blur(6px)", zIndex:10000, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
       <div onClick={e => e.stopPropagation()} style={{ width:"100%", maxWidth:440, maxHeight:"90vh", overflowY:"auto", background:"linear-gradient(180deg, rgba(18,22,38,.98), rgba(10,13,24,.98))", border:"1px solid rgba(74,127,255,.28)", borderRadius:18, boxShadow:"0 24px 80px rgba(0,0,0,.6)", padding:18 }}>
@@ -3533,206 +2625,15 @@ function RegenerateModal({ row, quality, house = false, product = null, extraCou
     </div>
   );
 }
+/*@lifted core22: STYLE_KIT_KINDS, STYLE_KIT_MAX_SENT (engine/core.jsx)*/ // the generators' "first 6 sent" (lib/style-kit-catalogue.mjs)
 
-// ─── STYLE KIT — HOUSE-STYLE REFERENCE MANAGER + CATALOGUE ────────────────────
-// Super-admin panel (inside AI Studio) for the reference images + locked prompts
-// that drive house-style generations. Since 20 Nov 2026 (Junid) it is a
-// CATALOGUE: one kit per catalogue category (Sneakers, Clothing, Caps, Beanies,
-// Sunglasses, Perfumes, Bags, Belts, Jerseys, Slides, Tracksuits, Accessories …),
-// sub-categories Junid makes himself (Caps > Trucker), and one-tap assignment of
-// any category or product to a kit. Which kit a product uses is decided by ONE
-// shared module — functions/lib/style-kit-catalogue.mjs — imported here, by the
-// Shopify / AI Studio publisher and by the New Arrivals / Black Friday generator.
-// Everything lives at /aiAssistant/styleKit/{kit} = { label?, parent?, prompt?, refs }
-// (+ _routes/categories, _routes/products) and Storage aiStudio/styleKit/{kit}/{refId}.jpg;
-// every generator re-reads it per call — changes apply to the NEXT generation.
-// Cosmetic garment-type labels for CLOTHING refs — organisation only, so the
-// spread across types is visible at a glance. The generator ignores them and
-// sends the first enabled clothing refs regardless of label.
-const STYLE_KIT_KINDS = ["cap", "tee", "jeans", "jacket", "tracksuit", "other"];
-const STYLE_KIT_MAX_SENT = SK_MAX_REFS_SENT; // the generators' "first 6 sent" (lib/style-kit-catalogue.mjs)
-
-function StyleKitPanel({ products = [] }) {
-  const { user } = usePermissions();
-  const [kit, setKit] = useState({});
-  useEffect(() => {
-    const unsub = onValue(ref(database, "aiAssistant/styleKit"), snap => setKit(snap.val() || {}));
-    return () => unsub();
-  }, []);
-  const { registry: taxonomy } = useTaxonomy();
-  const [template, setTemplate] = useState("sneaker");
-  const [uploadKind, setUploadKind] = useState("other");
-  const [uploading, setUploading] = useState(false);
-  const [msg, setMsg] = useState(null);
-  const fileRef = useRef(null);
-  // Prompt draft: null = showing the saved (or default) text; a string = edited.
-  const [draft, setDraft] = useState(null);
-  const [savingPrompt, setSavingPrompt] = useState(false);
-  const [showCats, setShowCats] = useState(false);
-  const [prodQ, setProdQ] = useState("");
-  useEffect(() => { setDraft(null); setMsg(null); setProdQ(""); }, [template]);
-
-  // ── The Catalogue: every kit, what it covers, what it sends ──
-  const defs = useMemo(() => skKitDefs(kit), [kit]);
-  const counts = useMemo(() => skKitCounts(products, kit), [products, kit]);
-  const liveOf = (k) => skEnabledRefs(kit, k).length;
-  const children = (parent) => Object.values(defs).filter(d => (d.parent || null) === parent);
-  // Top-level kits in the built-in order, Junid's own after.
-  const topKits = [...children(null)].sort((a, b) => (a.custom - b.custom));
-  // A kit's products include its sub-kits' (Caps covers Caps > Trucker too).
-  const coverTotal = (k, seen = new Set()) => {
-    if (seen.has(k)) return 0; seen.add(k);
-    return (counts[k] || 0) + children(k).reduce((n, c) => n + coverTotal(c.key, seen), 0);
-  };
-  const sel = defs[template] ? template : "sneaker";
-  const selDef = defs[sel];
-
-  const t = kit[sel] || {};
-  const refsArr = useMemo(() => Object.entries(t.refs || {})
-    .map(([id, r]) => ({ id, ...r }))
-    .sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0)), [t.refs]);
-  const enabled = refsArr.filter(r => r.enabled !== false);
-  // The generator sends the FIRST STYLE_KIT_MAX_SENT enabled refs (oldest first)
-  // — badge exactly those so what's "live" is never a guess.
-  const sentIds = new Set(enabled.slice(0, STYLE_KIT_MAX_SENT).map(r => r.id));
-  // Where this kit's products go while it has no enabled photos.
-  const fallbackFor = (k) => { let cur = defs[k]?.parent; while (cur && !liveOf(cur)) cur = defs[cur]?.parent; return cur ? defs[cur].label : "the house-style default (Sneakers / Clothing)"; };
-
-  const isCustomPrompt = typeof t.prompt === "string" && t.prompt.trim().length > 0;
-  const effectivePrompt = skPromptFor(kit, sel).prompt;
-  const shownPrompt = draft !== null ? draft : effectivePrompt;
-  const promptDirty = draft !== null && draft.trim() !== effectivePrompt.trim();
-
-  const handleFiles = async (e) => {
-    const files = [...(e.target.files || [])];
-    e.target.value = "";
-    if (!files.length) return;
-    const target = sel; // the kit the files were picked for, even if Junid taps another kit mid-upload
-    setUploading(true); setMsg(`Uploading ${files.length} reference${files.length === 1 ? "" : "s"} to ${defs[target]?.label || target}…`);
-    // A new app version never reloads this tab under an upload (the updater's busy registry).
-    setUpdateBusy("stylekit-upload", true);
-    try {
-    let ok = 0, fail = 0;
-    for (const file of files) {
-      try {
-        // References drive scene fidelity — keep more detail than product thumbs.
-        const blob = await compressImageFile(file, 1600, 800 * 1024);
-        const refId = `r${serverNowMs()}_${Math.random().toString(36).slice(2, 7)}`;
-        const path = `aiStudio/styleKit/${target}/${refId}.jpg`;
-        const sRef = storageRef(storage, path);
-        await uploadBytes(sRef, blob, { contentType: "image/jpeg", cacheControl: "public, max-age=31536000, immutable" });
-        const url = await getDownloadURL(sRef);
-        await set(ref(database, `aiAssistant/styleKit/${target}/refs/${refId}`), {
-          url, path, enabled: true, addedAt: serverNowMs(), by: user?.email || "",
-          ...(target === "clothing" ? { kind: uploadKind } : {}),
-        });
-        ok++;
-      } catch (err) { fail++; console.warn("styleKit ref upload failed:", err); }
-    }
-    setMsg(`Added ${ok} reference${ok === 1 ? "" : "s"} to ${defs[target]?.label || target}${fail ? ` · ${fail} failed` : ""}.`);
-    } finally { setUpdateBusy("stylekit-upload", false); setUploading(false); }
-  };
-  const toggleRef = (r) => update(ref(database, `aiAssistant/styleKit/${sel}/refs/${r.id}`), { enabled: r.enabled === false });
-  const setRefKind = (r, kind) => update(ref(database, `aiAssistant/styleKit/${sel}/refs/${r.id}`), { kind });
-  const deleteRef = async (r) => {
-    if (!window.confirm("Delete this reference image?")) return;
-    try {
-      await remove(ref(database, `aiAssistant/styleKit/${sel}/refs/${r.id}`));
-      if (r.path) deleteObject(storageRef(storage, r.path)).catch(() => {}); // best-effort; the RTDB entry is the source of truth
-      setMsg("Reference deleted.");
-    } catch (err) { setMsg(`Couldn't delete: ${err?.message || err}`); }
-  };
-  // Move a photo to another kit in one write: the same file, its entry re-homed (added time kept, so its
-  // place in "first 6 sent" order is its own). One multi-path update — never in two kits, never in none.
-  const moveRef = async (r, to) => {
-    if (!to || to === sel) return;
-    const { id, ...entry } = r;
-    try {
-      await update(ref(database, "aiAssistant/styleKit"), {
-        [`${to}/refs/${id}`]: { ...entry, movedFrom: sel, movedAt: serverNowMs() },
-        [`${sel}/refs/${id}`]: null,
-      });
-      setMsg(`Moved to ${defs[to]?.label || to}.`);
-    } catch (err) { setMsg(`Couldn't move: ${err?.message || err}`); }
-  };
-  const savePrompt = async () => {
-    const text = shownPrompt.trim();
-    if (!text) { setMsg("Prompt can't be empty — use Reset to go back to the default."); return; }
-    setSavingPrompt(true);
-    try { await set(ref(database, `aiAssistant/styleKit/${sel}/prompt`), text); setDraft(null); setMsg("Prompt saved — applies from the next generation."); }
-    catch (err) { setMsg(`Couldn't save: ${err?.message || err}`); }
-    finally { setSavingPrompt(false); }
-  };
-  const resetPrompt = async () => {
-    if (!window.confirm("Reset this kit's prompt to the built-in default?")) return;
-    setSavingPrompt(true);
-    try { await set(ref(database, `aiAssistant/styleKit/${sel}/prompt`), null); setDraft(null); setMsg("Reset to the built-in default prompt."); }
-    catch (err) { setMsg(`Couldn't reset: ${err?.message || err}`); }
-    finally { setSavingPrompt(false); }
-  };
-  // ── Sub-categories (Caps > Trucker) ──
-  const addSubKit = async () => {
-    const name = (window.prompt(`New sub-category under ${selDef.label} (e.g. Trucker):`) || "").trim();
-    if (!name) return;
-    let key = skSlugKitKey(`${sel}-${name}`);
-    if (!key || defs[key] || key.startsWith("_")) key = `${key || "kit"}-${Math.random().toString(36).slice(2, 5)}`;
-    try {
-      await update(ref(database, `aiAssistant/styleKit/${key}`), { label: name, parent: sel, createdAt: serverNowMs(), by: user?.email || "" });
-      setTemplate(key); setMsg(`Made ${selDef.label} › ${name}. Add its photos, then assign products or categories to it.`);
-    } catch (err) { setMsg(`Couldn't make it: ${err?.message || err}`); }
-  };
-  const deleteSubKit = async () => {
-    if (!selDef.custom) return;
-    if (refsArr.length) { setMsg("Remove or move its photos first."); return; }
-    if (children(sel).length) { setMsg("Delete or move its own sub-categories first."); return; }
-    if (!window.confirm(`Delete the sub-category ${selDef.label}? Its products go back to ${defs[selDef.parent]?.label || "their category kit"}.`)) return;
-    // Its own fields only — never the whole node, so a photo moved in from another tab meanwhile is not wiped.
-    const updates = { [`${sel}/label`]: null, [`${sel}/parent`]: null, [`${sel}/prompt`]: null, [`${sel}/createdAt`]: null, [`${sel}/by`]: null };
-    for (const [pid, k] of Object.entries(kit._routes?.products || {})) if (k === sel) updates[`_routes/products/${pid}`] = null;
-    for (const [c, k] of Object.entries(kit._routes?.categories || {})) if (k === sel) updates[`_routes/categories/${c}`] = null;
-    try { await update(ref(database, "aiAssistant/styleKit"), updates); setTemplate(selDef.parent || "sneaker"); }
-    catch (err) { setMsg(`Couldn't delete: ${err?.message || err}`); }
-  };
-  // ── One-tap assignment ──
-  const assignCategory = async (catKey, kitKey) => {
-    // An explicit pick is stored as picked; "automatic" (empty) clears it back to the default map.
-    try { await set(ref(database, `aiAssistant/styleKit/_routes/categories/${catKey}`), kitKey || null); }
-    catch (err) { setMsg(`Couldn't assign: ${err?.message || err}`); }
-  };
-  const assignProduct = async (pid, kitKey) => {
-    try { await set(ref(database, `aiAssistant/styleKit/_routes/products/${pid}`), kitKey || null); }
-    catch (err) { setMsg(`Couldn't assign: ${err?.message || err}`); }
-  };
-  const productRoutes = kit._routes?.products || {};
-  const assignedHere = useMemo(() => products.filter(p => p && productRoutes[p.id] === sel), [products, productRoutes, sel]);
-  const prodHits = useMemo(() => {
-    const q = prodQ.trim().toLowerCase();
-    if (q.length < 2) return [];
-    const words = q.split(/\s+/);
-    return labelNumberFirst(products.filter(p => p && p.id && !p.deleted && (numberRank(p, q) || words.every(w => `${p.name || ""} ${p.sku || ""} ${p.barcode || ""}`.toLowerCase().includes(w)))), q).slice(0, 12);
-  }, [products, prodQ]);
-  const catRows = useMemo(() => {
-    const byCat = {};
-    for (const p of products) { if (!p || p.deleted || p.archived) continue; const k = p.categoryKey || ""; byCat[k] = (byCat[k] || 0) + 1; }
-    const cats = Object.values(taxonomy?.cats || {}).filter(c => c && c.key && c.active !== false);
-    const known = new Set(cats.map(c => c.key));
-    const extra = Object.keys(byCat).filter(k => k && !known.has(k)).map(k => ({ key: k, label: k }));
-    return [...cats, ...extra].map(c => ({ key: c.key, label: c.label || c.key, n: byCat[c.key] || 0, kit: skCategoryKitOf(kit, c.key) }))
-      .sort((a, b) => String(a.label).localeCompare(String(b.label)));
-  }, [products, taxonomy, kit]);
-  const kitOptions = Object.values(defs).map(d => ({ key: d.key, label: d.parent ? `${defs[d.parent]?.label || d.parent} › ${d.label}` : d.label }));
-
-  // Clothing kit: group by cosmetic garment-type label so the spread across
-  // types is visible. Every other kit: one flat group.
-  const groups = sel === "clothing"
-    ? STYLE_KIT_KINDS.map(k => ({ kind: k, items: refsArr.filter(r => (r.kind || "other") === k) })).filter(g => g.items.length)
-    : [{ kind: null, items: refsArr }];
-
-  const chip = (on, tint = "#4A7FFF") => ({
-    background: on ? `${tint}38` : "rgba(255,255,255,.05)", color: on ? "#C9D9FF" : "rgba(255,255,255,.55)",
-    border: "1px solid " + (on ? `${tint}90` : "rgba(255,255,255,.13)"),
-    borderRadius: 999, padding: "7px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer",
-  });
+function StyleKitPanel({ products = [] }) {/*@lifted useStyleKitEngine (engine/styleKit.jsx)*/
+  const {
+    kit, setTemplate, uploadKind, setUploadKind, uploading, msg, fileRef, draft, setDraft, savingPrompt, showCats, setShowCats, prodQ, setProdQ, defs,
+    liveOf, children, topKits, coverTotal, sel, selDef, refsArr, enabled, sentIds, fallbackFor, isCustomPrompt, shownPrompt, promptDirty, handleFiles,
+    toggleRef, setRefKind, deleteRef, moveRef, savePrompt, resetPrompt, addSubKit, deleteSubKit, assignCategory, assignProduct, productRoutes,
+    assignedHere, prodHits, catRows, kitOptions, groups, chip,
+  } = useStyleKitEngine({ products });/*@back*/
   const kitChip = (d, depth = 0) => {
     const on = sel === d.key;
     const live = liveOf(d.key);
@@ -3956,8 +2857,7 @@ function StyleKitPanel({ products = [] }) {
     </div>
   );
 }
-
-const NAME_HIGH_CONFIDENCE = 0.85;
+/*@lifted core23: NAME_HIGH_CONFIDENCE (engine/core.jsx)*/
 const confColor = (c) => (c >= NAME_HIGH_CONFIDENCE ? "#4ACA7A" : c >= 0.6 ? "#F59E0B" : "#FF6B6B");
 
 // ── REVIEW UNCATEGORIZED ───────────────────────────────────────────────────────
@@ -3972,130 +2872,11 @@ const confColor = (c) => (c >= NAME_HIGH_CONFIDENCE ? "#4ACA7A" : c >= 0.6 ? "#F
 // display-checks key off productType, so leaving it untouched keeps every product's
 // refill + display-check behaviour exactly as it was). Reuses the existing
 // `products` prop — no new RTDB listeners.
-function AdminReviewCategoriesTab({ products = [] }) {
-  const [q, setQ] = useState("");
-  const [sel, setSel] = useState(() => new Set()); // selected product ids
-  const [bulkSub, setBulkSub] = useState("");       // chosen target subcategory for the bulk assign
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [savingId, setSavingId] = useState(null);   // per-row single assign
-  const [undo, setUndo] = useState(null);           // { items:[{id,prevSub,prevCat}], sub } — last action, reversible
-  const [baseline, setBaseline] = useState(null);   // initial backlog size for the progress bar
-
-  const SELECT_CAP = 2000; // safety cap on select-all (backlog is a few hundred; never mass-select the whole catalog)
-
-  const subToTop = useMemo(() => {
-    const m = {};
-    for (const [top, subs] of Object.entries(CATEGORY_TREE)) for (const s of subs) m[s] = top;
-    return m;
-  }, []);
-
-  // Full backlog (unfiltered) — drives progress + the confirm counts. Catches
-  // both the "Clothing — Uncategorized" subcategory AND products with no real
-  // top-level category at all, so a category-less product can actually be sorted
-  // here rather than silently never appearing.
-  const allUncat = useMemo(
-    () => (products || []).filter(p => p && p.id && (p.subcategory === UNCATEGORIZED || topCategory(p) === UNCATEGORIZED_TOP)),
-    [products]);
-  const remaining = allUncat.length;
-
-  // Capture the starting backlog once (first time data is present) so the progress
-  // denominator stays stable as the list empties. Bump it up if the backlog ever
-  // grows past the baseline (new imports) so "organised" can't go negative.
-  useEffect(() => {
-    // Re-baseline to null once the backlog fully clears, so a later import starts
-    // a fresh "organised N of M" rather than inheriting the previous run's total.
-    setBaseline(b => (remaining > 0 ? (b == null ? remaining : Math.max(b, remaining)) : null));
-  }, [remaining]);
-
-  // Prune ids that have left the backlog (e.g. sorted by another admin via live
-  // RTDB) so sel only ever holds in-backlog products — keeps every selection
-  // indicator (toolbar visibility, Clear count) consistent with what will be
-  // assigned. Returns the same Set when nothing changed to avoid a render loop.
-  useEffect(() => {
-    const valid = new Set(allUncat.map(p => p.id));
-    setSel(s => {
-      let changed = false; const n = new Set();
-      for (const id of s) { if (valid.has(id)) n.add(id); else changed = true; }
-      return changed ? n : s;
-    });
-  }, [allUncat]);
-  const organised = baseline == null ? 0 : Math.max(0, baseline - remaining);
-  const pct = baseline ? Math.round((organised / baseline) * 100) : 0;
-
-  // Search-filtered, name-sorted view.
-  const list = useMemo(() => {
-    return reviewCategoriesFilter(allUncat, q);
-  }, [allUncat, q]);
-
-  // Count of products currently sitting in a given subcategory (for before/after).
-  const subCount = (sub) => (products || []).filter(p => p && p.subcategory === sub).length;
-
-  const toggle = (id) => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const selectAllMatching = () => setSel(s => {
-    const n = new Set(s);
-    for (const p of list) { if (n.size >= SELECT_CAP) break; n.add(p.id); }
-    return n;
-  });
-  const clearSel = () => setSel(new Set());
-  // Derive from the FULL backlog (not the search-filtered list) so the selection —
-  // and what actually gets written — never diverges from the toolbar count when
-  // the search box is changed after selecting. Products that leave the backlog
-  // (already sorted elsewhere) simply drop out, which is correct.
-  const selectedList = useMemo(() => allUncat.filter(p => sel.has(p.id)), [allUncat, sel]);
-
-  // If a live update empties the selection while the confirm dialog is open, close
-  // it — there is nothing left to assign. (Declared AFTER selectedList to avoid a
-  // temporal-dead-zone reference.)
-  useEffect(() => {
-    if (confirmOpen && selectedList.length === 0) setConfirmOpen(false);
-  }, [confirmOpen, selectedList.length]);
-
-  // Write subcategory + category for a set of products in ONE multi-path update,
-  // recording prior values so the action can be undone.
-  const applyAssign = async (items, sub) => {
-    const top = subToTop[sub];
-    if (!items.length || !sub || sub === UNCATEGORIZED || !top) return;
-    const updates = {};
-    const undoItems = [];
-    for (const p of items) {
-      updates[`products/${p.id}/subcategory`] = sub;
-      updates[`products/${p.id}/category`] = top;
-      undoItems.push({ id: p.id, prevSub: p.subcategory ?? null, prevCat: p.category ?? null });
-    }
-    setBusy(true);
-    try {
-      await update(ref(database), updates);
-      setUndo({ items: undoItems, sub });
-      // Deselect only what we just assigned — so a per-row quick assign doesn't
-      // wipe an in-progress multi-selection (bulk assigns everything selected, so
-      // this empties the set for that path anyway).
-      setSel(s => { const n = new Set(s); for (const it of undoItems) n.delete(it.id); return n; });
-      setConfirmOpen(false);
-    } catch (e) { alert("Save failed: " + (e?.message || e)); }
-    finally { setBusy(false); }
-  };
-
-  // Per-row single assign (instant, still reversible via undo).
-  const assignOne = async (p, sub) => {
-    if (!sub) return;
-    setSavingId(p.id);
-    try { await applyAssign([p], sub); }
-    finally { setSavingId(null); }
-  };
-
-  const doUndo = async () => {
-    if (!undo) return;
-    const updates = {};
-    for (const it of undo.items) {
-      updates[`products/${it.id}/subcategory`] = it.prevSub;
-      updates[`products/${it.id}/category`] = it.prevCat;
-    }
-    setBusy(true);
-    try { await update(ref(database), updates); setUndo(null); }
-    catch (e) { alert("Undo failed: " + (e?.message || e)); }
-    finally { setBusy(false); }
-  };
+function AdminReviewCategoriesTab({ products = [] }) {/*@lifted useCategoryReviewEngine (engine/categoryReview.jsx)*/
+  const {
+    q, setQ, sel, bulkSub, setBulkSub, confirmOpen, setConfirmOpen, busy, savingId, undo, setUndo, baseline, SELECT_CAP, subToTop, remaining, organised,
+    pct, list, subCount, toggle, selectAllMatching, clearSel, selectedList, applyAssign, assignOne, doUndo,
+  } = useCategoryReviewEngine({ products });/*@back*/
 
   const catOptions = Object.entries(CATEGORY_TREE).map(([top, subs]) => (
     <optgroup key={top} label={top}>
@@ -4290,188 +3071,15 @@ const SocialView = lazyScreen(() => import("./components/social/SocialView"), "S
 const MarketingView = lazyScreen(() => import("./components/stock/MarketingView"), "MarketingView");
 const BarcodeCatalog = lazyScreen(() => import("./components/stock/BarcodeCatalog"), "BarcodeCatalog");
 const PriceLabels = lazyScreen(() => import("./components/stock/PriceLabels"), "PriceLabels");
+/*@lifted core24: MISSING_PRICE_FILTERS (engine/core.jsx)*/
 
-// Missing-Prices category chips: All + the real top-levels (so a new category
-// appears automatically) + an Uncategorized catch-all. Keys match typeOf()
-// outputs. Module-scope (pure, derived from constants) so it has a stable
-// identity across renders and can't become a stale-closure trap.
-const MISSING_PRICE_FILTERS = [
-  ["all", "All"],
-  ...TOP_CATEGORIES.map((c) => [c, c]),
-  [UNCATEGORIZED_TOP, "Uncategorized"],
-];
-
-function MissingPricesTab({ products = [] }) {
-  const [search, setSearch] = useState("");
-  const [sort, setSort] = useState("newest"); // "newest" | "oldest"
-  const [filter, setFilter] = useState("all"); // "all" | a TOP_CATEGORIES value | "Uncategorized"
-  const [pageWanted, setPage] = useState(1);
-  const [editProduct, setEditProduct] = useState(null); // product being priced
-  const [costDraft, setCostDraft] = useState("");
-  const [retailDraft, setRetailDraft] = useState("");
-  const [saving, setSaving] = useState(false);
-  // Photo expand toggle — holds { url, name } of the product photo being viewed
-  // large, or null. Tapping the small photo opens it; tapping the large photo
-  // (or ✕ / backdrop) closes it again.
-  const [photoView, setPhotoView] = useState(null);
-  // ── Bulk fill: select many, apply ONE stock and/or ONE retail price to all.
-  // The plan is previewed (current → new, count, skips) and only the confirmed
-  // plan is written — as one audited batch, undoable by its batchId.
-  const [selected, setSelected] = useState(() => new Set());
-  const [bulkStock, setBulkStock] = useState("");
-  const [bulkRetail, setBulkRetail] = useState("");
-  const [bulkOverwrite, setBulkOverwrite] = useState(false); // default SKIP already-priced
-  const [bulkPreviewOpen, setBulkPreviewOpen] = useState(false);
-  const [bulkBusy, setBulkBusy] = useState(false);
-  const [lastBatch, setLastBatch] = useState(null); // { batchId, count } → Undo banner
-  const PAGE_SIZE = 50;
-
-  const CATEGORY_FILTERS = MISSING_PRICE_FILTERS;
-
-  const list = useMemo(() => {
-    let items = (products || []).filter(p => p && p.id && needsAny(p));
-    if (filter !== "all") items = items.filter(p => typeOf(p) === filter);
-    return missingPricesFilter(items, search, sort);
-  }, [products, filter, search, sort]);
-
-  const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
-  const page = clampPage(pageWanted, totalPages); // a list that got shorter never leaves a blank page
-  const pageItems = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-
-  // Category summary counts (across ALL missing-price products, before filter)
-  const summary = useMemo(() => {
-    const items = (products || []).filter(p => p && p.id && needsAny(p));
-    const counts = { all: items.length };
-    for (const [k] of CATEGORY_FILTERS.slice(1)) counts[k] = items.filter(p => typeOf(p) === k).length;
-    return counts;
-  }, [products]);
-
-  const empty = emptyKind({ productCount: (products || []).length, rowCount: list.length, missingCount: summary.all });
-
-  const fmtDate = (ts) => {
-    if (!ts) return "—";
-    const d = new Date(ts);
-    return d.toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" });
-  };
-
-  const openEdit = (p) => {
-    setEditProduct(p);
-    const d = draftsFor(p);
-    setCostDraft(d.cost);
-    setRetailDraft(d.retail);
-  };
-
-  const savePrice = async () => {
-    if (saving) return;
-    // The missing-prices save (missingPriceSave.js), which writes through THE
-    // product price save (productPriceSave.js). Asks before saving a retail
-    // price below cost.
-    let confirmed = false;
-    const first = validatePrices(editProduct, costDraft, retailDraft);
-    if (!first.ok) {
-      if (first.needsConfirm) {
-        if (!window.confirm(first.error)) return;
-        confirmed = true;
-      } else {
-        alert(first.error);
-        return;
-      }
-    }
-    // Ask before saving a stock price far from the usual for its own kind.
-    if (needsCost(editProduct)) {
-      const hit = outOfLineWithKind({ product: editProduct, stockPrice: Number(costDraft), products });
-      if (hit && !window.confirm(`R${Number(costDraft)} is far from the usual R${hit.median} for the ${hit.count} other ${hit.kindLabel} from this upload. Save R${Number(costDraft)} anyway?`)) return;
-    }
-
-    setSaving(true);
-    try {
-      const res = await saveMissingPrice(editProduct, costDraft, retailDraft, { confirmed });
-      if (!res.ok) { alert("Save failed: " + res.error); return; } // finally resets saving
-      // Open the next missing-price product for continuous entry.
-      // Use openEdit so drafts are derived from the next product (preserves
-      // the retail<cost confirmation for single-missing-price products).
-      const idx = list.findIndex(p => p.id === editProduct.id);
-      let next = idx >= 0 ? list[idx + 1] || null : null;
-      // Skip products that no longer need any price (stale snapshot).
-      let nextIdx = idx + 1;
-      while (next && !needsAny(next)) {
-        nextIdx++;
-        next = list[nextIdx] || null;
-      }
-      if (next) {
-        openEdit(next);
-      } else {
-        setEditProduct(null);
-        setCostDraft("");
-        setRetailDraft("");
-        setPage(p => Math.min(p, totalPages));
-      }
-    } catch (e) {
-      alert("Save failed: " + (e?.message || e));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  // ── Bulk fill machinery ──
-  const productsById = useMemo(() => Object.fromEntries((products || []).filter(p => p && p.id).map(p => [p.id, p])), [products]);
-  // Selection survives paging but drops ids that left the missing list (priced
-  // meanwhile) so the count over the button never overstates.
-  const listIds = useMemo(() => new Set(list.map(p => p.id)), [list]);
-  const liveSelected = useMemo(() => new Set([...selected].filter(id => listIds.has(id))), [selected, listIds]);
-  const toggleSelect = (id) => setSelected(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const pageAllSelected = pageItems.length > 0 && pageItems.every(p => liveSelected.has(p.id));
-  const togglePage = () => setSelected(prev => {
-    const n = new Set(prev);
-    for (const p of pageItems) pageAllSelected ? n.delete(p.id) : n.add(p.id);
-    return n;
-  });
-
-  const bulkPlan = useMemo(() => (bulkPreviewOpen
-    ? buildBulkFillPlan({ products, selectedIds: [...liveSelected], stockDraft: bulkStock, retailDraft: bulkRetail, overwrite: bulkOverwrite })
-    : null), [bulkPreviewOpen, products, liveSelected, bulkStock, bulkRetail, bulkOverwrite]);
-
-  const openBulkPreview = () => {
-    const probe = buildBulkFillPlan({ products, selectedIds: [...liveSelected], stockDraft: bulkStock, retailDraft: bulkRetail, overwrite: bulkOverwrite });
-    if (!probe.ok) { alert(probe.error); return; }
-    setBulkPreviewOpen(true);
-  };
-
-  // try/finally so no rejection can strand the busy flag (CodeRabbit, PR #355).
-  const applyBulkFill = async () => {
-    if (!bulkPlan?.ok || bulkBusy) return;
-    setBulkBusy(true);
-    try {
-      const res = await applyPriceBatch({
-        action: "bulk_fill",
-        lines: bulkPlan.lines,
-        label: `Missing Prices bulk fill — ${bulkPlan.count} products`,
-      });
-      if (!res.ok) { alert("Nothing was written: " + res.message); return; }
-      setBulkPreviewOpen(false);
-      setSelected(new Set());
-      setBulkStock(""); setBulkRetail(""); setBulkOverwrite(false);
-      setLastBatch({ batchId: res.batchId, count: res.count });
-    } catch (e) {
-      alert("Nothing was written: " + (e?.message || e));
-    } finally {
-      setBulkBusy(false);
-    }
-  };
-
-  const undoLastBatch = async () => {
-    if (!lastBatch || bulkBusy) return;
-    setBulkBusy(true);
-    try {
-      const res = await restorePriceBatch(lastBatch.batchId, productsById);
-      if (!res.ok) { alert("Undo failed — nothing was changed: " + res.message); return; }
-      setLastBatch(null);
-    } catch (e) {
-      alert("Undo failed — nothing was changed: " + (e?.message || e));
-    } finally {
-      setBulkBusy(false);
-    }
-  };
+function MissingPricesTab({ products = [] }) {/*@lifted useMissingPricesEngine (engine/missingPrices.jsx)*/
+  const {
+    search, setSearch, sort, setSort, filter, setFilter, setPage, editProduct, setEditProduct, costDraft, setCostDraft, retailDraft, setRetailDraft,
+    saving, photoView, setPhotoView, setSelected, bulkStock, setBulkStock, bulkRetail, setBulkRetail, bulkOverwrite, setBulkOverwrite, bulkPreviewOpen,
+    setBulkPreviewOpen, bulkBusy, lastBatch, setLastBatch, CATEGORY_FILTERS, list, totalPages, page, pageItems, summary, empty, fmtDate, openEdit,
+    savePrice, liveSelected, toggleSelect, pageAllSelected, togglePage, bulkPlan, openBulkPreview, applyBulkFill, undoLastBatch,
+  } = useMissingPricesEngine({ products });/*@back*/
 
   return (
     <div style={{ padding: "0 14px 30px" }}>
@@ -4694,68 +3302,11 @@ function MissingPricesTab({ products = [] }) {
   );
 }
 
-function AdminReviewNamesTab({ products }) {
-  const proposals = useNameProposals();
-  const [edits, setEdits]   = useState({});     // id → edited name (overrides the suggestion)
-  const [busyId, setBusyId] = useState(null);
-  const [bulkBusy, setBulkBusy] = useState(false);
-  const [runN, setRunN]     = useState(20);
-  const [runBusy, setRunBusy] = useState(false);
-  const [runMsg, setRunMsg] = useState(null);
-
-  // Pending rows (undecided), highest-confidence first.
-  const pending = useMemo(() => Object.entries(proposals || {})
-    .filter(([, v]) => v && v.status !== "approved" && v.status !== "rejected")
-    .map(([id, v]) => ({ id, ...v }))
-    .sort((a, b) => (b.confidence || 0) - (a.confidence || 0)), [proposals]);
-  const decidedCount = useMemo(() => Object.values(proposals || {}).filter(v => v && (v.status === "approved" || v.status === "rejected")).length, [proposals]);
-  const highCount = pending.filter(r => (r.confidence || 0) >= NAME_HIGH_CONFIDENCE).length;
-
-  const finalName = (row) => (edits[row.id] ?? row.suggested ?? "").trim();
-
-  const approve = async (row) => {
-    const name = finalName(row);
-    if (!name) return false;
-    setBusyId(row.id);
-    try {
-      // row.current is the outgoing name the proposal was raised against.
-      await updateProductName(row.id, name, { id: row.id, name: row.current });
-      await update(ref(database, `aiAssistant/nameProposals/${row.id}`), { status: "approved", appliedName: name, decidedAt: serverNowMs() });
-      return true;
-    } catch (e) { setRunMsg(`Approve failed for “${row.current || row.id}”: ${e?.message || e}`); return false; }
-    finally { setBusyId(null); }
-  };
-  const reject = async (row) => {
-    setBusyId(row.id);
-    try { await update(ref(database, `aiAssistant/nameProposals/${row.id}`), { status: "rejected", decidedAt: serverNowMs() }); }
-    catch (e) { setRunMsg(`Reject failed for “${row.current || row.id}”: ${e?.message || e}`); }
-    finally { setBusyId(null); }
-  };
-  const approveAllHigh = async () => {
-    setBulkBusy(true);
-    let okN = 0, failN = 0;
-    try { for (const r of pending.filter(r => (r.confidence || 0) >= NAME_HIGH_CONFIDENCE)) { (await approve(r)) ? okN++ : failN++; } }
-    finally { setBulkBusy(false); setRunMsg(`Approved ${okN}${failN ? `, ${failN} failed (see above)` : ""}.`); }
-  };
-  const approveAll = async () => {
-    if (!pending.length) return;
-    if (!window.confirm(`Approve ALL ${pending.length} suggestions? This renames those products to the suggested names.`)) return;
-    setBulkBusy(true);
-    let okN = 0, failN = 0;
-    try { for (const r of pending) { (await approve(r)) ? okN++ : failN++; } }
-    finally { setBulkBusy(false); setRunMsg(`Approved ${okN}${failN ? `, ${failN} failed (see above)` : ""}.`); }
-  };
-  const runAI = async () => {
-    setRunBusy(true); setRunMsg(`Running AI on the next ${runN} products…`);
-    try {
-      const res = await httpsCallable(functions, "cleanProductNames")({ limit: Number(runN) || 20 });
-      const d = res?.data || {};
-      setRunMsg(`Done — ${d.processed} suggested, ${d.failed} failed (≈ $${Number(d.totalCostUSD || 0).toFixed(4)}).`);
-    } catch (e) {
-      const m = String(e?.message || e);
-      setRunMsg(`Couldn't run: ${m}${m.toLowerCase().includes("not-found") || m.toLowerCase().includes("internal") ? " — is cleanProductNames deployed?" : ""}`);
-    } finally { setRunBusy(false); }
-  };
+function AdminReviewNamesTab({ products }) {/*@lifted useNameReviewEngine (engine/names.jsx)*/
+  const {
+    edits, setEdits, busyId, bulkBusy, runN, setRunN, runBusy, runMsg, pending, decidedCount, highCount, finalName, approve, reject, approveAllHigh,
+    approveAll, runAI,
+  } = useNameReviewEngine({ products });/*@back*/
 
   return (
     <div style={{ padding:"0 14px 30px" }}>
@@ -4909,7 +3460,7 @@ const AI_TOOLS = [
   { id: "reorder",  label: "Reorder",      desc: "Plan + slow movers" },
   { id: "spend",    label: "Spend",        desc: "What AI is costing, and who spent it" },
 ];
-/*@lifted core21: useIsNarrow (engine/core.jsx)*/
+/*@lifted core25: useIsNarrow (engine/core.jsx)*/
 
 // Tolerant epoch-ms parse for status timestamps that may be ISO strings or ms.
 const aiTsMs = (v) => (typeof v === "number" ? v : Date.parse(v) || 0);
@@ -5095,1022 +3646,16 @@ function AiStudioView({ products, onExit }) {
   );
 }
 
-function AdminView({ products, orders, onExit }) {
-  // Concrete (second Shopify store): the All products marking list and the
-  // Brand Check queue. Brand Check is Junid or a stockRole admin only.
-  const { user: adminUser, permRecord: adminPerm } = usePermissions();
-  const canBrandCheck = canVerifyBrand(adminUser, adminPerm);
-  // The Brand Check TAB is hidden (temporaryCards.js) — canBrandCheck still
-  // gates verify on All products.
-  const showBrandCheck = BRAND_CHECK_TAB && canBrandCheck;
-  const brandCheckCount = useBrandCheckCount(products, showBrandCheck);
-  const concreteLive = useConcreteLiveSet(!!adminUser);
-  // The AI features (Claude name-cleanup, Gemini/OpenAI photo generation,
-  // pickup-board voice) moved to the super-admin-only AI Studio view — this
-  // view is pure product management now (products + category sorting).
-  // ── Add Product form state (collapsible at top of list) ─────────────────
-  const [showAdd, setShowAdd] = useState(false);
-  // ── TAXONOMY REBUILD (2026-07-26) ───────────────────────────────────────
-  // `categoryKey` is now the ONE product-type control: it replaced both the
-  // dead "Category…" text dropdown and the four-chip Product Type row, which
-  // were two spellings of the same concept. It selects a registry entry, and
-  // that entry supplies BOTH the size breakdown to render AND — via legacyFor()
-  // — the legacy category / subcategory / productType written on save, so a
-  // product created here is indistinguishable to the refill sweep, Display
-  // Checks and POS from one created by the old form. NOTHING is selected by
-  // default and a save without one is refused.
-  //
-  // `sizes` is no longer picked by hand: it IS the set of sizes with a quantity
-  // box, i.e. the whole size list of the chosen category. Opening stock is a
-  // required, always-visible section now, so "which sizes does it come in" and
-  // "how many of each did we receive" are one question, not two.
-  //
-  // POS Phase 2: stockPrice / retailPrice / hasShoeBoxOption. Prices are raw
-  // <input type="number"> strings here and parsed on save — an empty field
-  // round-trips to "not set" instead of 0. `shoeboxTouched` tracks a manual
-  // toggle; once true we stop auto-syncing it from the category.
-  // Guided photos: photoSourceBlob is the ≤2400px AI source copy of the
-  // product photo — for footwear ONE photo of the shoe with its box (3 Oct).
-  // See photoGuides.js and handleGuidedPhoto below.
-  // sku + barcode are NOT in form state — they auto-generate at save time via
-  // reserveNextSkuAndBarcode() so the sequence stays tight and gap-free.
-  const [form, setForm] = useState({ name:"", categoryKey:"", sizeRun:[], photo:"", photoUrl:null, photoBlob:null, photoSourceBlob:null, photoMasterFile:null, hubs:["hub1"], stockPrice:"", retailPrice:"", hasShoeBoxOption:true, printedBarcode:null, printedBarcodeAuto:false });
-  const [shoeboxTouched, setShoeboxTouched] = useState(false);
-  // ── STYLE CODE INTAKE (step 1) ──────────────────────────────────────────
-  // While null, "Add Product" shows the style-code gate instead of the create
-  // form. The form only opens once a code has been entered AND a human has
-  // either confirmed the fetched identity or chosen to enter it themselves.
-  // Holds { styleCode, styleCodeNormalised, styleCodeSource, styleCodeFetchedAt,
-  //         labelPhoto, suggestedName, suggestedBrand, suggestedImageUrl, model }.
-  const [intake, setIntake] = useState(null);
-  // ── STEP 0: WHAT ARE YOU ADDING? ────────────────────────────────────────
-  // The gate used to run before this was asked, so a belt, a watch or a perfume
-  // could not be created at all — the operator was asked for a manufacturer
-  // style code those products have never had. Category first; only an ENFORCED
-  // category then sees the gate.
-  const [categoryChosen, setCategoryChosen] = useState(false);
-  // The enforced set is DATA, read live from /config/styleCode, so widening the
-  // net is a console edit. Fails open — see useStyleCodeConfig.
-  const styleCodeConfig = useStyleCodeConfig();
-  // Exemption counts, split by reason. Memoised off the products array the view
-  // already holds — no extra read.
-  const styleCodeStats = useMemo(() => styleCodeProgress(products), [products]);
-  // Opening stock — REQUIRED and always visible (no longer collapsible). An
-  // explicit 0 per size is allowed so nothing forces a fake number, but the
-  // section cannot be skipped: a destination must be picked before saving.
-  const [recvQtys, setRecvQtys] = useState({}); // { size: "n" }
-  const [recvLoc, setRecvLoc] = useState(""); // destination — NO default; admin must pick each save
-  // Set true by a blocked save attempt so required fields paint their error
-  // state only AFTER the operator has tried, never on an untouched form.
-  const [saveAttempted, setSaveAttempted] = useState(false);
-  const [saving, setSaving] = useState(false);
-  // After a save with opening stock, surface the inline Print-barcodes sheet for the
-  // sizes just received (count defaults to units added). Lives at the view level so
-  // it survives the New Product form unmounting on save.
-  const [lastReceived, setLastReceived] = useState(null); // { productId, productName, items:[{size,added}] }
-  const [printOpen, setPrintOpen] = useState(false);
-  // Initial Distribution Wizard: set to the just-saved product when opening
-  // stock landed at Central. Wizard shows first; the print sheet follows on close.
-  const [distribProduct, setDistribProduct] = useState(null);
-  // Whether the product now in the wizard uses the barcode printed on its own
-  // box. Held separately because the code deliberately does NOT live on the
-  // record object here — it is committed with the index rows, not with the
-  // product — and the wizard's close handler must still know not to offer a
-  // label. (CodeRabbit, PR #340.)
-  const [distribUsesPrintedBarcode, setDistribUsesPrintedBarcode] = useState(false);
-  const recvRegistry = useLocations();
-  // ── EVERY LOCATION, for the duplicate panel's unit counts ─────────────────
-  // "How many are on hand" is the number that tells a live record from an
-  // abandoned twin, so it is summed over the WHOLE network — no exclusions.
-  // (Total Stock's EXCLUDED_LOCATIONS exist to shape a reorder figure; this is
-  // a recognition figure and a unit sitting at Pine is still a unit that exists.)
-  // A RETIRED LOCATION IS NOT DROPPED. Filtering on `active !== false` saved a
-  // read and produced a confident wrong number: a twin whose units all sit at a
-  // retired location summed to 0, and the confirm then said "already exists as X
-  // with 0 units" — which reads as "dead record, safe to replace" and pushes the
-  // operator into making the duplicate. Units at a retired location are still
-  // units that exist. (Adversarial delta review, PR #594.)
-  const dupLocationIds = useMemo(
-    () => Object.keys(recvRegistry || {}).sort(),
-    [recvRegistry],
-  );
-  // ── THE HANDOFF INTO AN EXISTING PRODUCT ─────────────────────────────────
-  // Picking a suggestion CREATES NOTHING. It carries the destination, the sizes
-  // and the quantities already typed into the receive-stock section of that
-  // product's own page — the same path a re-order has always used. Held here
-  // rather than in the URL because it is a one-shot handoff, not a place.
-  const [receivePrefill, setReceivePrefill] = useState(null); // { productId, loc, qtys }
-  const fileInputRef = useRef(null);
-  // ── List search + type filter ───────────────────────────────────────────
-  const [productSearch, setProductSearch] = useState("");
-  // Admin product list is split by top-level CATEGORY so every real category
-  // (Footwear / Clothing / Accessories / Perfume, plus an Uncategorized catch-all)
-  // is reachable — not just sneakers/clothing. Driven off topCategory (the real
-  // `category` field), so a future 5th category surfaces automatically. Defaults
-  // to Footwear.
-  const [typeFilter, setTypeFilter] = useState("Footwear");
-  // Admin section: the product list vs the AI name-cleanup review screen.
-  // Persist the active admin tab so a refresh keeps you on the same page (role is
-  // already persisted via localStorage; this keeps the section too).
-  const [adminSection, setAdminSection] = useState(() => {
-    try { return localStorage.getItem("marathon_admin_section") || "products"; } catch { return "products"; }
-  });
-  useEffect(() => { try { localStorage.setItem("marathon_admin_section", adminSection); } catch { /* storage off */ } }, [adminSection]);
-  // The AI review tabs moved to AI Studio — bounce any persisted AI section
-  // (pre-move localStorage) back to Products, for everyone.
-  useEffect(() => {
-    if (adminSection === "review-names" || adminSection === "review-photos") setAdminSection("products");
-  }, [adminSection]);
-  const pendingCategoryCount = useMemo(() => (products || []).filter(p => p && (p.subcategory === UNCATEGORIZED || topCategory(p) === UNCATEGORIZED_TOP)).length, [products]);
-  const missingPriceCount = useMemo(() => (products || []).filter(p => p && (p.retailPrice == null || p.retailPrice === "" || p.retailPrice === 0)).length, [products]);
-  // New-taxonomy backlog: products with no categoryKey, excluding legacy sneakers
-  // (auto-assigned by predicate). Badges the Assign Categories tab.
-  const assignCategoryCount = useMemo(() => (products || []).filter(needsAssignment).length, [products]);
-  // ── Detail routing (hash-driven) — #product/{id} opens the detail page,
-  //    browser back clears it. Listener stays mounted for the whole view. ──
-  const [detailId, setDetailId] = useState(() => parseProductHash());
-  useEffect(() => {
-    const onHashChange = () => setDetailId(parseProductHash());
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
-  // Insights log → fuels the detail page's "Last sold X · N orders all-time"
-  // context line. orders[] alone isn't enough — it's daily-counter-ephemeral
-  // (see project-insights-past-days-pattern memory).
-  //
-  // All-time, from the rollup: the line is a count and a most-recent timestamp
-  // over every event this product has, so the window cannot be narrowed. The
-  // 35.99 MB whole-node read it used to make can.
-  const adminSaDay = useSaDayTick();
-  const adminAuthReady = useAuthReady();
-  const { log: insightsLog } = useInsightsWindow({
-    startIso: ALL_TIME_START,
-    endIso: ALL_TIME_END,
-    allTime: true,
-    enabled: adminAuthReady,
-    saDay: adminSaDay,
-  });
-  // Desktop workspace gate (≥1024px). Mobile keeps the single column.
-  const isWide = !useIsNarrow(1024);
-
-  // ── The category registry (LIVE from /settings/productTaxonomy) ───────────
-  // Replaces the old `product_categories` node, which never worked: it has no
-  // entry in the live RTDB rules, so every "＋ Add new category…" push was
-  // silently denied and the node is empty to this day. The registry read is
-  // live, so a category added in the console appears here without a deploy.
-  const { registry: taxonomy, source: taxonomySource } = useTaxonomy();
-  // The chosen category's registry record — drives the size grid, the one-size
-  // branch, the hub rules and the legacy derivation on save.
-  // ASSIGNABLE, not merely resolvable. catByKey still returns a retired or
-  // misconfigured category, so gating the form on its mere existence would let
-  // an operator fill everything in and only discover the problem at save — and
-  // the size grid would render off a category that cannot be used. legacyFor
-  // already refuses these; this makes the FORM agree, so the refusal is visible
-  // at the point of choosing rather than at the end. (CodeRabbit, PR #280.)
-  const selectedCat = useMemo(
-    () => (isAssignable(taxonomy, form.categoryKey) ? catByKey(taxonomy, form.categoryKey) : null),
-    [taxonomy, form.categoryKey],
-  );
-  // Run-aware: the grid resolves through the category's sizeRunKey (live run →
-  // seeded run → the category's own literal sizes), so a size added to a run in
-  // the Taxonomy tab appears here immediately — no code change, no deploy.
-  const formSizes = useMemo(() => (selectedCat ? sizesForCat(taxonomy, selectedCat) : []), [taxonomy, selectedCat]);
-  const formOneSize = !!selectedCat && isOneSize(selectedCat);
-  // Legacy values this category will write. Derived here (not at save time) so
-  // the form can apply the SAME hub / shoebox rules the old productType chips
-  // applied, from the same single source of truth.
-  const formLegacy = useMemo(() => legacyFor(taxonomy, form.categoryKey), [taxonomy, form.categoryKey]);
-  const formIsClothing = formLegacy?.productType === "clothing";
-  // ── IS THIS A PERFUME? ────────────────────────────────────────────────────
-  // Answered from the LEGACY TRIPLE the chosen category will write, through the
-  // shared classifier — the same `category` field every automation reads, and
-  // the same test the Display Checks trigger uses. Not the category key, not
-  // the label: both are console-editable presentation, and a rename must never
-  // change whether a product's barcode is captured or minted.
-  const formIsPerfume = isPerfume(formLegacy);
-  // A perfume whose barcode will not read falls back to the ordinary minted
-  // shop code — but only by an explicit tap, which also clears any half-captured
-  // code so the two answers can never both be live.
-  const useAutoBarcode = () => setForm((f) => ({
-    ...f, printedBarcode: null, printedBarcodeAuto: !f.printedBarcodeAuto,
-  }));
-
-  // ── ONE TAP IS ONE PRODUCT ────────────────────────────────────────────────
-  // The Save button only disables on `saving`, and `saving` is not set until
-  // AFTER the duplicate gate has awaited its per-location stock reads. That
-  // await is real network I/O on shop-floor wifi, and through all of it the
-  // button stayed live: two taps ran two addProduct calls, both read the same
-  // still-unset gate, both raised a confirm, and an operator who
-  // answered both created TWO products for one code — precisely the failure
-  // this whole feature exists to prevent, produced by its own gate.
-  //
-  // A REF, NOT STATE. State updates are asynchronous; the second tap arrives
-  // before any re-render, so a state flag would still be false when it reads it.
-  // (Sonnet architect review, PR #594.)
-  // The ref keeps the guard STABLE across renders while still calling the
-  // CURRENT handler. A guard rebuilt every render holds a fresh, unlocked flag
-  // and therefore locks nothing at all.
-  //
-  // NOT useMemo. React documents useMemo as a performance hint it MAY discard
-  // and recompute — and a discarded memo hands back a brand-new, unlocked guard,
-  // which is precisely the failure this guard exists to prevent. A ref is the
-  // only thing React promises to keep. (Adversarial delta review, PR #594.)
-  const addProductRef = useRef();
-  const addProductGuard = useRef(null);
-  if (!addProductGuard.current) addProductGuard.current = onceAtATime((...a) => addProductRef.current(...a));
-  // The form, emptied for the next product. One function: the save below and
-  // the hand-off to the outbox must leave the form in the very same state.
-  const resetAddProductForm = () => {
-    // Any photo still being prepared belongs to the product just saved.
-    photoPrepSeq.current.photo += 1;
-    setForm({ name:"", categoryKey:"", sizeRun:[], photo:"", photoUrl:null, photoBlob:null, photoSourceBlob:null, photoMasterFile:null, hubs:["hub1"], stockPrice:"", retailPrice:"", hasShoeBoxOption:true, printedBarcode:null, printedBarcodeAuto:false });
-    setShoeboxTouched(false);
-    setRecvQtys({});
-    setSaveAttempted(false);
-    setIntake(null);
-    setCategoryChosen(false); // next Add Product starts at "what is it?" again
-    // Keep the receiving location — an admin loading a delivery adds several
-    // products into the SAME location in a row; re-picking it each time was
-    // pure friction and a mis-pick risk.
-    setShowAdd(false);
-  };
-  // Drafts THIS screen handed to the outbox (so their stock follow-up is
-  // offered here, once, the way the old save offered it).
-  const acceptedDraftKeys = useRef(new Set());
-  useEffect(() => { startProductOutbox(); }, []);
-  // ── NEVER RELOADED MID-FORM (S25-FASTSAVE) ───────────────────────────────
-  // The app now takes a new build by itself at a quiet moment. A half-typed
-  // product, a photo taken but not saved, a save running the old way, or the
-  // distribute / print-labels step after a save is never that moment.
-  const addFormTyped = showAdd && !!(String(form.name || "").trim() || form.photoBlob || form.photoUrl
-    || Object.values(recvQtys || {}).some((q) => String(q ?? "").trim()));
-  const addFormBusy = addFormTyped || saving || !!distribProduct || printOpen;
-  useEffect(() => { setUpdateBusy("add-product-form", addFormBusy); }, [addFormBusy]);
-  useEffect(() => () => setUpdateBusy("add-product-form", false), []);
-  // A refused draft goes back into the form with every field it had.
-  const fixDraft = (key) => {
-    // The form may hold ANOTHER product, half typed and saved nowhere: ask
-    // before putting this one over it. Cancel changes nothing — the rejected
-    // draft stays in the list (CodeRabbit, #1055).
-    const typing = showAdd && (String(form.name || "").trim() || form.photoBlob || form.photoUrl || Object.values(recvQtys || {}).some((q) => String(q ?? "").trim()));
-    if (typing && !window.confirm("The form has a product you have not saved yet.\n\nPut this one in the form instead? What is typed there now will be lost.")) return;
-    const d = productOutbox.takeBack(key);
-    if (!d || !d.extras) return;
-    const f = { ...d.extras.form };
-    // A preview made in an earlier visit points at nothing now: make it again.
-    if (f.photoBlob && (!f.photoUrl || /^blob:/.test(f.photoUrl))) { try { f.photoUrl = URL.createObjectURL(f.photoBlob); } catch { f.photoUrl = null; } }
-    photoPrepSeq.current.photo += 1;
-    setForm(f);
-    setRecvQtys(d.extras.recvQtys || {});
-    if (d.extras.recvLoc) setRecvLoc(d.extras.recvLoc);
-    setIntake(d.extras.intake || null);
-    setSaveAttempted(false);
-    setCategoryChosen(true);
-    setShowAdd(true);
-    try { window.scrollTo({ top: 0 }); } catch { /* no window */ }
-  };
-  // Stock that arrived with a new product: the same two follow-ups the old
-  // save opened (distribute from Central; print labels), from the saved row.
-  const openReceivedFollowUp = async (d) => {
-    const r = d && d.result;
-    if (!r || !r.received || !r.received.length) return;
-    const product = products.find((x) => x.id === r.productId) || { id: r.productId, name: r.name, sizes: r.sizes, photoUrl: null };
-    setLastReceived({ productId: r.productId, productName: r.name, photoUrl: product.photoUrl ?? null, items: r.received });
-    setDistribUsesPrintedBarcode(!!r.printedBarcode);
-    // S67 (Junid, 11 Dec 2026): a sneaker or clothing item is distributed by
-    // the intake pop-up — never the old wizard. A product not yet in the list
-    // is asked its kind with two tiny keyed reads.
-    let kind = { category: product.category, productType: product.productType };
-    if (r.recvLoc === "central" && kind.category == null && kind.productType == null) {
-      try {
-        const [c, t] = await Promise.all([get(ref(database, `products/${r.productId}/category`)), get(ref(database, `products/${r.productId}/productType`))]);
-        kind = { category: c.val(), productType: t.val() };
-      } catch { /* unknown kind: the wizard, as before */ }
-    }
-    // S69 (Junid 11 Dec 12:36): a sneaker or clothing item never gets the old
-    // Initial Distribution wizard — the intake pop-up instead (the save trigger
-    // for a new product, the restock call for an existing one). Other kinds keep it.
-    if (r.recvLoc === "central" && intakeDistributes(kind)) requestIntakePopup({ id: r.productId, ...kind });
-    if (r.recvLoc === "central" && !intakeDistributes(kind)) setDistribProduct(product);
-    else if (!r.printedBarcode) setPrintOpen(true);
-  };
-  const openReceivedRef = useRef(openReceivedFollowUp);
-  useLayoutEffect(() => { openReceivedRef.current = openReceivedFollowUp; });
-  // …and opened by itself, as before, when the product lands while nobody is
-  // in the middle of adding the next one.
-  const formBusyRef = useRef(false);
-  useLayoutEffect(() => { formBusyRef.current = showAdd || !!distribProduct || printOpen; });
-  useEffect(() => productOutbox.subscribe(() => {
-    for (const d of productOutbox.getSnapshot()) {
-      if (!d.result || !acceptedDraftKeys.current.has(d.key)) continue;
-      acceptedDraftKeys.current.delete(d.key);
-      if (!formBusyRef.current && d.result.received && d.result.received.length) openReceivedRef.current(d);
-    }
-  }), []);
-  const fixDraftRef = useRef(fixDraft);
-  useLayoutEffect(() => { fixDraftRef.current = fixDraft; });
-  const onFixDraft = useCallback((key) => fixDraftRef.current(key), []);
-  const onDraftReceived = useCallback((d) => openReceivedRef.current(d), []);
-
-  const addProduct = addProductGuard.current;
-  const addProductOnce = async () => {
-    setSaveAttempted(true);
-    // Category is REQUIRED — and it must resolve to a real registry entry with a
-    // legacy derivation. Without it we cannot write the legacy fields, and a
-    // product missing those would fall out of the refill sweep, Display Checks
-    // and POS browse. Refuse rather than half-type it.
-    if (!form.name.trim() || !form.categoryKey || !selectedCat || !formLegacy) return;
-    if (!formSizes.length) return;
-    if (form.categoryKey === "fitted-caps" && !fittedCapSizesValid(formSizes)) { alert("A fitted cap is saved with sizes 55 to 63 only."); return; }
-    // ── A CAP, BEANIE OR BUCKET HAT IS CAPS & BEANIES, ONE SIZE (Junid, 20 Nov
-    // 2026 — utils/headwearCategory.js). From another one-size category the
-    // builder re-files it silently (same "_" size, nothing typed is lost).
-    // From a SIZED category the typed quantities are keyed by sizes the product
-    // will not have, so the form offers to switch to Caps & Beanies and asks
-    // for the one quantity again rather than guess which size's number to
-    // keep. Cancel keeps the chosen category (a name the rule misreads must
-    // never block a save).
-    {
-      const fixKey = headwearCategoryKeyFor(form.name, form.categoryKey);
-      if (fixKey && !formOneSize && isAssignable(taxonomy, fixKey)
-          && window.confirm("Caps, beanies and bucket hats are Caps & Beanies, one size. Switch the category to Caps & Beanies? (You will enter the quantity once more.)\n\nCancel keeps the category you picked.")) {
-        selectCategory(fixKey);
-        return;
-      }
-    }
-    // Opening stock is required as a SECTION: the destination must be picked.
-    // The quantities themselves are not — an explicit 0 everywhere is a valid
-    // answer ("received nothing yet"), it just writes no movements.
-    if (!recvLoc) { alert("Pick the location this stock is being received into before saving."); return; }
-    // Perfume: the barcode question must be ANSWERED, one way or the other.
-    // Either the printed code was captured or the operator deliberately chose a
-    // shop-generated one. Falling through silently would mint a code for a box
-    // that already carries one — the exact waste this step exists to stop.
-    if (formIsPerfume && !form.printedBarcode && !form.printedBarcodeAuto) {
-      alert("Photograph the barcode printed on the box — or tap “generate a shop barcode instead” if it will not read.");
-      return;
-    }
-    // ── GUIDED PHOTOS: footwear needs its one photo (the shoe with its box) ──
-    // The same rule the form's Save button applies (missingPhotoSteps, pure, in
-    // photoGuides.js), re-checked here because this handler is the gate and the
-    // button is only its visible half. Clothing's garment step is optional and
-    // every other category has no guide, so neither can be stopped here.
-    const photoGuide = guideFor({ categoryKey: form.categoryKey, isClothing: formIsClothing });
-    const photoMissing = missingPhotoSteps(photoGuide, form);
-    if (photoMissing.length) {
-      alert(`Before saving: take the ${photoMissing.map((st) => st.title.toLowerCase()).join(" and ")}.`);
-      return;
-    }
-    // ── A SECOND RECORD FOR A CODE WE ALREADY HOLD IS A DELIBERATE ACT ──────
-    // Re-derived HERE, from the name actually being saved, rather than read off
-    // the panel: the panel's view is debounced and can be a keystroke behind,
-    // and a gate that can be outrun by typing quickly is not a gate. Pure and in
-    // memory against the catalogue this view already holds — no read.
-    //
-    // EXACT CODE MATCHES ONLY. A fuzzy name overlap gets the panel and nothing
-    // else; a dialog in front of a guess is how the operator learns to dismiss
-    // dialogs, including the one that mattered.
-    // EVERY ATTEMPT CONFIRMS. There was a "already confirmed for this name"
-    // flag; it was worse than useless. Cleared only on success, it stayed set
-    // after a failed save — and the product record is written EARLY, so a later
-    // step throwing (a rejected attachPrintedBarcode, say) left the form open,
-    // the name unchanged and the flag standing. The obvious retry then sailed
-    // past this gate and created a SECOND product with no dialog and no
-    // /insights_log row: the duplicate that actually landed was the one with no
-    // audit trail. Cleared on every exit instead, it could never be observed at
-    // all — set and cleared inside one call.
-    //
-    // So there is no flag. Creating a twin asks, every time, because each
-    // attempt to create one is its own deliberate act.
-    //
-    // BE HONEST ABOUT WHAT THE RETRY DIALOG BUYS. On that post-write path the
-    // twin exists but its stock movements have not run, so the count read back
-    // is a truthful 0 — and the dialog says "already exists as X with 0 units",
-    // which duplicateGate's own header calls the sentence that pushes an
-    // operator TOWARD the duplicate. The number is honest and the ask is right;
-    // it simply does not argue the case on that one path. What the removal
-    // actually fixes is the silent create with NO dialog and NO /insights_log
-    // row — the duplicate that landed with no audit trail at all.
-    // (Adversarial delta review, PR #594.)
-    const exactDupes = exactRowsOf(rankCandidates(form.name, products));
-    if (exactDupes.length) {
-      // Unit counts for the sentence. gatherExactTotals holds BOTH unknown
-      // rules — an empty location set is not read at all, and a failed read is
-      // null — so neither can degrade into a confident "0 units".
-      const totalsById = await gatherExactTotals(exactDupes, dupLocationIds, productTotals);
-      if (!window.confirm(createAnywayPrompt(form.name, exactDupes, totalsById))) return;
-      // The decision itself is the record. /insights_log is the append-only feed
-      // this app already keeps; nothing new is invented for it, and consumers
-      // filter on `action`, so an action they do not know is one they ignore.
-      logInsight({
-        // ISO, NOT MILLISECONDS — matching every other row in this node. It is
-        // still server time (serverNowIso is serverNowMs formatted), so the
-        // no-Date.now rule holds; a lone numeric timestamp in a node whose
-        // readers sort and compare ISO strings is a schema divergence waiting to
-        // be tripped over. (Fable spec review, PR #594.)
-        timestamp: serverNowIso(),
-        action: "duplicate_created_despite_match",
-        productId: null,
-        productName: form.name.trim(),
-        productCategory: formLegacy?.category || "",
-        productType: formLegacy?.productType || "",
-        matchedProductIds: exactDupes.map((r) => r.product.id),
-        matchedProductNames: exactDupes.map((r) => r.product.name || ""),
-        matchedUnits: exactDupes.map((r) => {
-          const t = totalsById[r.product.id];
-          return t && Number.isFinite(t.total) ? t.total : null;
-        }),
-        by: auth.currentUser?.uid ?? null,
-      });
-    }
-    // ── THE SERVER FINISHES IT (Junid, 1 Dec 2026) ─────────────────────────
-    // With the switch on, the product is handed to the outbox — kept on this
-    // device, sent to the createProduct function in the background, retried
-    // until it lands — and the form is free NOW. Everything above (the
-    // checks, the duplicate question) has already run exactly as before. With
-    // the switch off, or when the function is not there, the save below runs
-    // unchanged. See src/createProduct/.
-    if (serverCreateProductOn()) {
-      const accepted = acceptProductDraft({ form, recvQtys, recvLoc, intake, needsSources: photoGuide?.kind === "footwear" });
-      if (!accepted.ok) { alert(accepted.message); return; }
-      acceptedDraftKeys.current.add(accepted.key);
-      resetAddProductForm();
-      return;
-    }
-    setSaving(true);
-    try {
-      const id = "p" + serverNowMs();
-      let photoUrl = form.photoUrl; // may be null or a preview data-URL
-
-      // THE MASTER (photoMaster.js): the camera file at full resolution, beside
-      // the display copy below. Started first so it uploads alongside it;
-      // best-effort — a failed master never blocks a sale-floor save (the
-      // product then stays in the Photo Replacement queue, which retakes it).
-      const masterUpload = (form.photoBlob && form.photoMasterFile)
-        ? uploadPhotoMasterBestEffort(id, form.photoMasterFile, { by: auth.currentUser?.uid ?? null })
-        : null;
-      if (form.photoBlob) {
-        // Upload compressed image to Firebase Storage; store only the HTTPS URL in RTDB.
-        const sRef = storageRef(storage, productPhotoObjectPath(id));
-        // Bounded cache (NOT immutable): products/{id}/photo.jpg is overwritten
-        // in place when the photo is re-shot, so cap staleness at 7 days.
-        await uploadBytes(sRef, form.photoBlob, { contentType: "image/jpeg", cacheControl: "public, max-age=604800" });
-        photoUrl = await getDownloadURL(sRef);
-        // The offline-mirror thumbnail, written the instant the photo exists —
-        // otherwise this product is a blank square on every offline till until
-        // somebody re-runs the POS repo's generate.mjs by hand. Best-effort by
-        // contract: writeProductThumb never throws, so the product still saves
-        // if the encode or the write fails.
-        await writeProductThumb(id, form.photoBlob, { upload: uploadThumbObject, remove: removeThumbObject });
-      }
-
-      // ── THE AI SOURCE COPIES (guided product photos, 2026-10-02) ──────────
-      // photo.jpg above is the 800px app copy and stays exactly what it was.
-      // These are the high-resolution originals (≤2400px, q0.9) the AI Studio
-      // pipeline works from, at deterministic paths beside it:
-      //   • source_photo.jpg → photoSourceUrl — for footwear the ONE photo of
-      //     the shoe WITH its box (3 Oct); the New Arrivals generator takes both
-      //     from it. A separate box photo is only ever added from the product
-      //     page (uploadBoxPhoto → photoBoxUrl).
-      // Uploaded BEFORE the record write so all of it lands in the ONE set()
-      // below — no follow-up update that could fail and leave a shoe without
-      // the box its own form refused to save without. Bounded cache (NOT
-      // immutable): both paths are reused when a photo is replaced.
-      //
-      // Footwear: these are required, so a failed upload fails the save (no
-      // record has been written yet — a retry creates nothing twice).
-      // Clothing: the photo is optional, so its source copy is best-effort.
-      const needsSources = photoGuide?.kind === "footwear";
-      let photoSourceUrl = null;
-      if (form.photoBlob && form.photoSourceBlob) {
-        try {
-          const srcRef = storageRef(storage, `products/${id}/source_photo.jpg`);
-          // no-cache: these paths are reused, and a stale cached copy would be fed to the photo pipeline.
-          await uploadBytes(srcRef, form.photoSourceBlob, { contentType: "image/jpeg", cacheControl: "no-cache" });
-          photoSourceUrl = await getDownloadURL(srcRef);
-        } catch (srcErr) {
-          if (needsSources) throw srcErr;
-          console.warn("source photo upload failed (product save continues):", srcErr);
-        }
-      }
-
-      // ── LABEL PHOTO ─────────────────────────────────────────────────────
-      // The evidence behind the style code: the actual photo of the actual
-      // tongue label. Stored under products/ because that is the only Storage
-      // prefix staff may write to (storage.rules has no catch-all), keyed by the
-      // code so it is findable from the code alone. Best-effort — a failed
-      // upload must never block the product, the code is what matters.
-      let labelPhotoUrl = null;
-      if (intake && intake.labelPhoto && intake.labelPhoto.blob) {
-        try {
-          const lRef = storageRef(storage, `products/_intake/${intake.styleCodeNormalised}/${id}.jpg`);
-          await uploadBytes(lRef, intake.labelPhoto.blob, {
-            contentType: "image/jpeg",
-            // The evidence for a code never changes once taken — cache hard.
-            cacheControl: "public, max-age=31536000, immutable",
-          });
-          labelPhotoUrl = await getDownloadURL(lRef);
-        } catch (labelErr) {
-          console.warn("label photo upload failed (product save continues):", labelErr);
-        }
-      }
-
-      // ── THE RECORD — legacy derivation lives in buildNewProduct (pure, and
-      //    tested against the signed-off table in newProductRecord.test.js).
-      //    The chosen category supplies category / subcategory / productType so
-      //    the refill sweep, Display Checks and POS treat this product exactly
-      //    as they treat one made by the old form. Brand stays auto-parsed from
-      //    the name by the shared classifier, as before.
-      // Dominant colours off the product photo — the shoe's own palette, used
-      // to ORDER sibling-colourway candidate lists (never to select). Best-
-      // effort and browser-only; a failed extraction stores nothing.
-      let dominantColours = null;
-      if (form.photoBlob) {
-        try { dominantColours = await extractDominantColours(form.photoBlob); } catch { dominantColours = null; }
-      }
-
-      const newProduct = buildNewProduct(taxonomy, form, {
-        id,
-        photoUrl: photoUrl ?? null,
-        ...(({ brand, flag, source }) => ({ brand, brandFlag: flag, brandSource: source }))(brandInfo(form.name)),
-        // The style code carried through from the gate. Absent for any product
-        // added without one — the field is omitted, never nulled.
-        styleCode: intake ? intake.styleCode : null,
-        // Everything else the tongue label printed (colourway line, UPC, model
-        // name) — evidence fields, omitted when the label printed none. The
-        // UPC is NON-AUTHORITATIVE: this stock reuses one UPC across sizes.
-        labelColorway: intake ? intake.labelColorway : null,
-        labelUpc: intake ? intake.labelUpc : null,
-        labelModelName: intake ? intake.labelModelName : null,
-        // The manufacturer's own printed code, when one was captured (perfume).
-        // Re-validated inside buildNewProduct; omitted, never nulled.
-        printedBarcode: form.printedBarcode || null,
-        dominantColours,
-        // The bypass, when one was used. buildNewProduct refuses to record an
-        // exemption with no reason — a bypass with no reason is a gap.
-        exempt: intake ? intake.exempt : null,
-        // A real photo uploaded with the product stamps the upload time (drives
-        // the AI Photo Studio "Recent" view; legacy products fall back to the
-        // id-encoded creation time).
-        photoUploaded: !!form.photoBlob,
-        photoUpdatedAt: form.photoBlob ? serverNowMs() : null,
-      });
-      // Category vanished mid-save (retired in the console between opening the
-      // form and pressing save) — refuse rather than write a product with no
-      // legacy fields, which would silently drop out of every automation.
-      if (!newProduct) throw operatorError("That category is no longer available. Pick a category again.");
-      const sizes = newProduct.sizes;
-      // ── THE PRINTED CODE LEAVES THE INITIAL WRITE ─────────────────────────
-      // buildNewProduct is still the GATE — it is what refuses a code on a
-      // non-perfume category and re-validates the check digit — but the value
-      // it produced is lifted out of the product's own set() and committed
-      // later, in the SAME atomic multi-path update as the /barcodes rows.
-      // Writing it here would mean the record could claim a code whose
-      // registration then failed, which previously needed a compensating
-      // removal that could itself fail. Now the database enforces it: either
-      // the code resolves AND the record names it, or neither happened.
-      // (CodeRabbit, PR #340.)
-      const printedCode = newProduct.printedBarcode || null;
-      delete newProduct.printedBarcode;
-      // MERGE NOTE (2026-07-30): prices and the shoebox flag moved INTO
-      // buildNewProduct during the form rewrite — main's inline copies of those
-      // are intentionally not carried over here, they would be duplicates. The
-      // createdBy stamp below is genuinely new and is preserved verbatim.
-      //
-      // ATTRIBUTION (createdBy, #283): who + which device saved this product. Store
-      // the OPAQUE uid only — NOT the email: /products is readable by every signed-in
-      // staff member, so an email on every record would broadcast staff identity
-      // and duplicate PII catalogue-wide. The uid resolves to a name via the
-      // admin-gated /users/{uid} record at display time. deviceId is a persistent
-      // per-browser id (the store-app has no server device identity), so the same
-      // tablet is recognizable even under a shared PIN login. Purely additive,
-      // written once at creation; NEVER gates the save (every field tolerates
-      // null: signed-out/anon → null uid, private-mode browser → null deviceId).
-      // Products created before this ship carry no createdBy — readers treat it
-      // as unknown.
-      newProduct.createdBy = {
-        uid: auth.currentUser?.uid ?? null,
-        deviceId: getDeviceId(),
-        at: serverNowMs(),
-      };
-      // NEW ARRIVALS MARKER: this record came through the upload form, so it
-      // belongs in the New Arrivals card. Additive; newArrivalsEnqueue (the
-      // onValueCreated trigger) turns it into the queue entry — the client
-      // never writes /new_arrivals itself, so no rule is involved.
-      newProduct.newArrivalAt = serverNowMs();
-      // CONCRETE: the upload form no longer marks anything (Junid, 20 Nov
-      // 2026) — staff add products exactly as before; Junid marks
-      // Concrete-only products on the Concrete Products card.
-      // The AI source copies uploaded above. Set only when present — the
-      // record never carries a null for a photo it was not given.
-      if (photoSourceUrl) newProduct.photoSourceUrl = photoSourceUrl;
-      // The full-resolution master of THIS photo (forUrl ties it to photoUrl).
-      const master = masterUpload ? await masterUpload : null;
-      if (master && photoUrl && /^https:/.test(photoUrl)) newProduct.photoMaster = master.record(photoUrl);
-      // ── STYLE CODE PROVENANCE ───────────────────────────────────────────
-      // Where the suggested data came from and who accepted it. Recorded so a
-      // wrong catalogue match can be traced back later — "who confirmed this,
-      // from what, and against which photo of which label".
-      // styleCodeSource is the /products enum: cache | api | websearch | manual.
-      //
-      // Stamped ONLY when the record carries a style code — the non-enforced
-      // path (watches, clothing, perfume…) seeds a sentinel intake with no
-      // provenance keys, and copying those unconditionally put `undefined`
-      // into the record, which set() rejects client-side and the whole save
-      // failed. See stampStyleCodeProvenance.
-      stampStyleCodeProvenance(newProduct, intake, auth.currentUser?.uid ?? null);
-      if (newProduct.styleCodeNormalised && labelPhotoUrl) newProduct.styleCodeLabelPhoto = labelPhotoUrl;
-
-      // POS Phase 2: reserve the next sequential sku + barcode atomically
-      // BEFORE the product write so two concurrent adds can't collide. If
-      // reservation fails (counter exhausted or RTDB error), surface the
-      // message and abort — no half-saved product, no advanced counter.
-      const { sku, barcode } = await reserveNextSkuAndBarcode();
-      newProduct.sku     = sku;
-      newProduct.barcode = barcode;
-
-      // ── THE PRODUCT MUST EXIST BEFORE THE CODE CAN BE CLAIMED ─────────────
-      // The live rule on /style_code_index/$code validates:
-      //     root.child('products').child(newData.child('productId').val()).exists()
-      // `root` is the database before the write, so a claim for a product that
-      // has not landed yet is REJECTED, even inside one multi-location update
-      // with the product. Product first, claim second: writeProductThenClaim.
-      // A failed product write propagates with nothing reserved.
-      //
-      // A failed claim must not be reported as a failed save: the product is
-      // saved by then, and telling the operator otherwise sends them to create
-      // it a second time. A lost claim means two products can carry one code,
-      // which resolveStyleCode's collision scan and /duplicate_candidates surface.
-      const { outcome: claimOutcome, claimError: claimErr } = await writeProductThenClaim({
-        writeProduct: () => addProductToFirebase(newProduct),
-        claim: newProduct.styleCodeNormalised
-          ? () => claimStyleCode(newProduct.styleCodeNormalised, {
-              productId: id,
-              uid: auth.currentUser?.uid ?? null,
-              nowMs: serverNowMs(),
-            })
-          : null,
-      });
-      if (claimOutcome) {
-        const outcome = claimOutcome;
-        if (outcome.kind === CLAIM_TAKEN) {
-          // ── THE SIBLING PATH (owner spec 2026-08-07) ─────────────────────
-          // The gate showed the claiming product(s) LARGE and the operator
-          // answered "none of these — new colourway". Same code + different
-          // colourway is NOT a duplicate: register this product as a SIBLING
-          // owner. Both keep the code, neither is flagged, nothing lands in
-          // /duplicate_candidates. The answer is recorded server-side.
-          if (intake && intake.sibling) {
-            try {
-              const sib = await answerStyleCodeSibling({
-                action: "differentColourway",
-                code: newProduct.styleCodeNormalised,
-                productId: id,
-                otherId: intake.sibling.primaryId || outcome.productId || null,
-              });
-              console.log(`addProduct: ${newProduct.styleCodeNormalised} registered as colourway sibling`, sib);
-            } catch (sibErr) {
-              console.warn("addProduct: sibling registration failed (product already saved):", sibErr);
-              alert(
-                `Saved.\n\nBut recording it as a colourway of ${newProduct.styleCode} failed ` +
-                `(${sibErr?.message || sibErr}). Scan it again from Hub Cleanup to answer the ` +
-                `colourway question, or ask an admin.`
-              );
-            }
-          } else {
-            console.warn(`addProduct: style code ${newProduct.styleCodeNormalised} already claimed by ` +
-              `${outcome.productId || "another product"}; ${id} saved but does not own it`);
-            alert(
-              `Saved.\n\nNote: style code ${newProduct.styleCode} is already on another product` +
-              (outcome.productId ? ` (${outcome.productId})` : "") +
-              `. Both now carry it — an admin should look at whether it's the same shoe (merge) ` +
-              `or a different colourway (keep both).`
-            );
-          }
-        } else if (outcome.kind !== CLAIM_OK) {
-          console.warn(`addProduct: style code claim failed for ${id}:`, claimFailureMessage(outcome));
-        }
-      } else if (claimErr) {
-        console.warn("addProduct: style code claim threw (product already saved):", claimErr);
-        // The operator answered "new colourway" in the gate. A thrown claim
-        // (network, permission) must not silently discard that answer — try
-        // the sibling registration anyway (the callable handles both a
-        // claimed and an unclaimed code), and say so if it also fails.
-        if (intake && intake.sibling) {
-          try {
-            await answerStyleCodeSibling({
-              action: "differentColourway",
-              code: newProduct.styleCodeNormalised,
-              productId: id,
-              otherId: intake.sibling.primaryId || null,
-            });
-          } catch (sibErr) {
-            console.warn("addProduct: sibling registration after claim failure also failed:", sibErr);
-            alert(
-              `Saved.\n\nBut recording it as a colourway of ${newProduct.styleCode} failed ` +
-              `(${sibErr?.message || sibErr}). Scan it again from Hub Cleanup to answer the ` +
-              `colourway question, or ask an admin.`
-            );
-          }
-        }
-      }
-
-      // ── FILE THE LABEL'S OTHER CODE TOKENS (owner spec 2026-08-08) ─────────
-      // A multi-token label: EVERY code-shaped token identifies this shoe, so
-      // the untapped one(s) become exact code aliases of the new product — a
-      // colleague who later scans or types the OTHER token lands here, not on
-      // a second record. Server-side, a token another product already owns is
-      // flagged through the duplicate flow instead of attached. Best-effort:
-      // the product is saved either way, and the register/count surfaces retry.
-      if (newProduct.styleCodeNormalised && intake && Array.isArray(intake.labelOtherCodes) && intake.labelOtherCodes.length) {
-        recordLabelCodes({
-          productId: id,
-          chosenCode: newProduct.styleCodeNormalised,
-          otherCodes: intake.labelOtherCodes,
-        }).then((res) => {
-          if (res && res.conflicts && res.conflicts.length) {
-            console.warn(`addProduct: label token(s) ${res.conflicts.map((c) => c.code).join(",")} already owned elsewhere — flagged as possible duplicate`);
-          }
-        }).catch((err) => console.warn("addProduct: filing the label's other codes failed:", err));
-      }
-
-      // ── THE BARCODE — CAPTURED, OR MINTED ─────────────────────────────────
-      // Default (every category): mint a code for every size now so the catalog
-      // never has gaps (a sizeless/one-size product mints the "_" slot).
-      // Best-effort — a creator without stockRole still saves the product; the
-      // index heals on the next mint and the backfill covers anything missed.
-      //
-      // PERFUME WITH A CAPTURED CODE takes the other branch: the box already
-      // carries a real EAN, so that code is registered into the SAME /barcodes
-      // index the POS scans, and no shop code is minted for it. Nothing is
-      // replaced — /barcodes is many-to-one, so this is an additional entry
-      // pointing at the same product and size, and any label already printed
-      // for this product keeps scanning.
-      //
-      // Registration runs AFTER the product write, never before: the rule on
-      // /barcodes/$code validates that the referenced product exists.
-      // Whether this product ACTUALLY ends up using the code from its box —
-      // which is not the same question as whether one was captured. If
-      // registration fails we mint a shop code instead, and that code needs a
-      // printed label like any other. Deriving the no-label rule from the
-      // ATTEMPT told staff to stick a label while suppressing the only screen
-      // that prints one. (Codex review, PR #340.)
-      let printedBarcodeActive = false;
-      if (printedCode) {
-        // The field was deliberately kept OUT of the product's own set() (see
-        // above): it rides the same atomic commit as the index rows, so it can
-        // never name a code that did not register. Nothing to compensate for.
-        const attach = await attachPrintedBarcode({ productId: id, code: printedCode });
-        // ── "INDEXED" IS THE QUESTION THAT MATTERS FOR SCANNING ──────────────
-        // If the index rows landed, the box scans — even when recording the
-        // code on the product record afterwards did not. Treating that as a
-        // total failure minted a shop code the product did not need and told
-        // the operator the barcode "was NOT attached" when it demonstrably
-        // resolves. The two are reported separately. (Kimi review, PR #340.)
-        printedBarcodeActive = attach.ok || attach.indexed === true;
-        if (!attach.ok && attach.indexed) {
-          alert(
-            `Saved, and barcode ${printedCode} IS registered and scans correctly — but recording it on ` +
-            `the product record failed (${attach.reason}). No label is needed. Open the product and ` +
-            `photograph the barcode again to finish the record; it will report as already registered.`
-          );
-        }
-        // attachPrintedBarcode words every outcome — an unreachable index, a
-        // permission denial and a refusal each need a different instruction.
-        const failure = attach.ok || attach.indexed ? null : attach.reason;
-        if (failure) {
-          // Mint a shop code so the product is scannable — and VERIFY it,
-          // because ensureBarcodes swallows its own index-write errors by
-          // design. Claiming "a shop barcode has been generated" without
-          // checking is how a product ends up scannable nowhere while the
-          // operator is told it is fine. (Codex review, PR #340.)
-          const minted = await mintAndVerifyFallbackBarcode(id, sizes);
-          alert(
-            `Saved, but barcode ${printedCode} was NOT attached to this product — ${failure}.\n\n` +
-            (minted
-              ? `A shop barcode (${minted}) was generated instead — print and stick a label on the box.`
-              : `A shop barcode could NOT be generated either, so THIS PRODUCT CANNOT BE SCANNED YET. ` +
-                `Ask an admin with stock permission to open it from Stock → Barcodes and print a label.`)
-          );
-        }
-      } else {
-        ensureBarcodes(id, sizes.length ? sizes : [null]).catch(() => {});
-      }
-
-      // Opening stock: the entered quantities become `received` movements at the
-      // chosen location via applyMovement — ledger-paired, never raw. A size left
-      // blank or explicitly 0 writes NO movement (there is nothing to receive);
-      // the product still saves. The product write already succeeded, so this
-      // NEVER blocks the save; a denied movement (e.g. no stockRole) soft-warns
-      // and can be entered later from Stock.
-      try {
-        const recvEntries = receiveEntries(sizes, recvQtys);
-        // Selected sizes explicitly entered as 0 seed a qty-0 cell (the one
-        // legitimate non-movement cell write, setCellState's rules-permitted
-        // seed branch: qty 0, v 0, mv "seed"). This makes "enter 0 — it still
-        // saves" TRUE: the cell exists, declaring the size carried, without
-        // inventing a movement for stock that never arrived. setCellState
-        // RESOLVES { ok:false } on a denied write (it never throws), so the
-        // results are awaited and a failed seed is REPORTED — silently missing
-        // cells would read as "not carried" to the refill engine. The product
-        // save itself is never blocked.
-        const failedSeeds = [];
-        for (const zSize of zeroEntries(sizes, recvQtys)) {
-          const seed = await setCellState(recvLoc, id, zSize, "live").catch((e) => ({ ok: false, reason: String(e?.message || e) }));
-          if (!seed || !seed.ok) failedSeeds.push(zSize);
-        }
-        if (failedSeeds.length) {
-          alert(
-            `Product saved, but the zero-stock cells for size(s) ${failedSeeds.join(", ")} could not be created ` +
-            `(you may lack stock permission). Those sizes will read as NOT carried until seeded from Stock → Set Quantity.`
-          );
-        }
-        if (recvEntries.length) {
-          const locLabel = labelFor(recvLoc, recvRegistry);
-          let recOk = 0; const savedItems = []; const failed = [];
-          for (const [size, n] of recvEntries) {
-            const res = await applyMovement({ type: "received", productId: id, size, qty: n, to: recvLoc });
-            if (res.ok) { recOk++; savedItems.push({ size, added: n }); }
-            else failed.push(`${size}×${n}`);
-          }
-          if (failed.length) {
-            // Receiving is per-size and NOT atomic (inherited behaviour — one
-            // ledger movement per size). A partial failure must therefore name
-            // the exact sizes that did NOT land, or the operator has no way to
-            // know what to re-enter, and re-entering everything would
-            // double-receive the sizes that succeeded.
-            alert(
-              `Product saved, and ${recOk} size(s) received into ${locLabel}.\n\n` +
-              `NOT received: ${failed.join(", ")}\n\n` +
-              `You may not have stock permission (stockRole). Add exactly these sizes from Stock → Set Quantity — ` +
-              `do not re-enter the whole delivery or the sizes above will be counted twice.`
-            );
-          }
-          // Surface the inline Print-barcodes sheet for the sizes that saved.
-          //
-          // EXCEPT when the product uses the barcode printed on its own box.
-          // The print sheet calls ensureBarcodes on open, so offering it here
-          // would MINT the shop code we just went to the trouble of not
-          // minting — and hand the operator a label to stick over a barcode
-          // that already works. The distribution wizard is still offered for
-          // Central stock; only the label step is skipped.
-          if (savedItems.length) {
-            // The code that actually registered — NOT the one that was tried.
-            const usesPrintedBarcode = printedBarcodeActive;
-            // Payload always kept — the wizard-close handler decides whether to
-            // OPEN the sheet, and it cannot render one without this.
-            setLastReceived({ productId: id, productName: newProduct.name, photoUrl: newProduct.photoUrl ?? null, items: savedItems });
-            // Stock landed at Central → offer initial distribution first; the
-            // print sheet opens when the wizard closes. Other locations keep
-            // the original save → print flow.
-            setDistribUsesPrintedBarcode(usesPrintedBarcode);
-            // S67 (Junid, 11 Dec 2026): a sneaker or clothing item is
-            // distributed by the intake pop-up (IntakeRefillSheet) — the old
-            // Initial Distribution Wizard no longer opens for it; the print
-            // sheet opens straight away, under the pop-up.
-            // S69 (Junid 11 Dec 12:36): never the old wizard for a sneaker or
-            // clothing item (the save trigger plans its pop-up); other kinds keep it.
-            if (recvLoc === "central" && !intakeDistributes(newProduct)) setDistribProduct(newProduct);
-            else if (!usesPrintedBarcode) setPrintOpen(true);
-          }
-        }
-      } catch (recErr) {
-        console.warn("opening-stock receive failed:", recErr);
-      }
-
-      resetAddProductForm();
-    } catch (err) {
-      console.error("addProduct failed:", err);
-      // Never the bare "please try again" — that swallowed the real error and
-      // staff retried saves that could never succeed. saveFailureMessage shows
-      // operator-flagged messages verbatim, gives recognised failure classes
-      // their instruction, and surfaces the underlying error text for the rest.
-      alert(saveFailureMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  };
-  // ASSIGNED IN A LAYOUT EFFECT, NOT DURING RENDER. React may replay or discard
-  // a render, and a ref written during one that never commits leaks a handler
-  // closed over state the UI never showed. useLayoutEffect (not useEffect) because
-  // it runs before paint: a passive effect can be beaten by an operator tap on a
-  // painted button, which would call the previous render's handler.
-  // (CodeRabbit + React Doctor, PR #594.)
-  useLayoutEffect(() => { addProductRef.current = addProductOnce; });
-
-  // Per-product edit handlers (name/sizes/hubs/photo/delete) used to live
-  // here as inline-editor flows in the list. They've been moved into
-  // AdminProductDetail — list rows are now navigation targets only.
-
-  const toggleHub  = h => setForm(f => ({ ...f, hubs:  f.hubs.includes(h)  ? f.hubs.filter(x=>x!==h)  : [...f.hubs,  h] }));
-  // ── Picking a category is the ONE decision that reshapes the form ─────────
-  // It swaps the size grid, and it applies the two rules the removed Product
-  // Type chips used to apply, driven off the DERIVED productType so behaviour is
-  // identical:
-  //   • clothing cannot be stocked at Hub 1 (stripped, falling back to Hub 2);
-  //   • clothing never has a shoebox (forced off), footwear defaults it on —
-  //     unless the operator has manually toggled it (shoeboxTouched).
-  // Changing category also clears the entered quantities: the size set is
-  // different, so keeping numbers keyed to the old sizes would silently receive
-  // stock against sizes the product does not have.
-  const selectCategory = (nextKey) => {
-    if (nextKey === form.categoryKey) return;
-    const legacy = legacyFor(taxonomy, nextKey);
-    const clothing = legacy?.productType === "clothing";
-    setForm(f => {
-      const hubs = clothing ? f.hubs.filter(h => h !== "hub1") : f.hubs;
-      return {
-        ...f,
-        categoryKey: nextKey,
-        // The size run resets with the category — selecting it is deliberate.
-        sizeRun: [],
-        // So does the barcode answer. It was given about a SPECIFIC product in
-        // the operator's hand; carrying a perfume's EAN onto a sneaker would
-        // register a one-size code against a product whose real sizes are "9"
-        // and "10", and a POS scan would then resolve to the wrong stock cell.
-        // buildNewProduct refuses it too — this is the visible half of that
-        // guard, so the form never SHOWS a stale answer either. (Codex, #340.)
-        printedBarcode: null,
-        printedBarcodeAuto: false,
-        hubs: hubs.length ? hubs : (clothing ? ["hub2"] : ["hub1"]),
-        // Clothing forces the shoebox off even against a manual toggle (it is a
-        // shoebox — clothing does not have one). Footwear only auto-sets it
-        // while the operator has not taken manual control.
-        ...(clothing ? { hasShoeBoxOption: false } : (shoeboxTouched ? {} : { hasShoeBoxOption: true })),
-      };
-    });
-    setRecvQtys({});
-  };
-  const toggleShoebox = () => {
-    setShoeboxTouched(true);
-    setForm(f => ({ ...f, hasShoeBoxOption: !f.hasShoeBoxOption }));
-  };
-
-  // Products filtered by the active category tab + the search bar (substring,
-  // case-insensitive). Bucketed by topCategory (the real `category` field), so
-  // perfumes and accessories land in their own tabs instead of hiding under
-  // Sneakers/Clothing; products with no category fall into "Uncategorized".
-  const filteredProducts = useMemo(() => {
-    return adminListFilter(products, productSearch, typeFilter);
-  }, [products, productSearch, typeFilter]);
-
-  // THE LIST'S ROWS, BUILT ONCE PER LIST — not once per keystroke. Every tap
-  // and letter in the Add Product form is state on this component, and the
-  // list under the form is every product in the tab (1,000+): rebuilding it
-  // each time was the lag on picking a category (measured 2 Dec 2026: ~90 ms
-  // of script per tap at 4x CPU, almost all of it these rows). The same
-  // elements are handed back until the list itself changes, so React skips
-  // them outright.
-  const productRows = useMemo(
-    () => filteredProducts.map(p => <AdminProductRow key={p.id} product={p} />),
-    [filteredProducts],
-  );
-
-  // Category tabs above the list: the four real top-levels (from TOP_CATEGORIES,
-  // so a future category appears automatically), plus an "Uncategorized" tab that
-  // shows only when something actually needs it — or while it's the active tab, so
-  // the selection never becomes invalid mid-organise. Each entry carries its own
-  // count so nothing recomputes per-tab in the render.
-  const categoryTabs = useMemo(() => {
-    const counts = {};
-    for (const p of products) { const c = topCategory(p); counts[c] = (counts[c] || 0) + 1; }
-    const tabs = TOP_CATEGORIES.map(c => [c, c, counts[c] || 0]);
-    if ((counts[UNCATEGORIZED_TOP] || 0) > 0 || typeFilter === UNCATEGORIZED_TOP) {
-      tabs.push([UNCATEGORIZED_TOP, "Uncategorized", counts[UNCATEGORIZED_TOP] || 0]);
-    }
-    return tabs;
-  }, [products, typeFilter]);
-
-  // The product photo — compressed exactly as before (800px / 200 KB →
-  // photoUrl + photoBlob → photo.jpg + thumbnail), and NOW ALSO a ≤2400px q0.9
-  // source copy (photoSourceBlob → source_photo.jpg) for the AI Studio
-  // pipeline. One decode feeds both; the encode lives in productPhotoEncode.js.
-  // A picked file and a guided-camera shot both arrive here as a Blob.
-  // ONE CURRENT PREPARATION PER SLOT. Encoding a photo takes a moment; a newer
-  // pick of the same slot, or the form being saved and reset, makes an older
-  // one stale — its result must never land (it would put the last product's
-  // photo on the next one). Each slot has its own counter; a reset bumps both.
-  const photoPrepSeq = useRef({ photo: 0 });
-  const applyProductPhotoFile = (file) => {
-    if (!file) return;
-    const seq = ++photoPrepSeq.current.photo;
-    prepareProductPhoto(file)
-      // photoMasterFile: the camera's own file, kept whole — uploaded at save as
-      // the full-resolution master (photoMaster.js). Never drawn, never resized.
-      .then((p) => { if (seq === photoPrepSeq.current.photo) setForm(f => ({ ...f, photoUrl: p.photoUrl, photoBlob: p.photoBlob, photoSourceBlob: p.photoSourceBlob, photoMasterFile: file })); })
-      .catch((err) => { if (seq !== photoPrepSeq.current.photo) return; console.warn("product photo prepare failed:", err); alert(err?.message || "Could not read that photo. Try another one."); });
-  };
-  const handleImageUpload = e => applyProductPhotoFile(e.target.files[0]);
-  // A guided step's capture (photoGuides.js) fills the product photo — for
-  // footwear the one photo of the shoe with its box.
-  const handleGuidedPhoto = (step, file) => {
-    if (!file) return;
-    applyProductPhotoFile(file);
-  };
-
-  // Detail page: which product, and stale-hash guard. If the hash points
-  // at a product that no longer exists (deleted in another tab), clear it.
-  const detailProduct = detailId ? products.find(p => p.id === detailId) : null;
+function AdminView({ products, orders, onExit }) {/*@lifted useAdminEngine (engine/admin.jsx)*/
+  const {
+    canBrandCheck, showBrandCheck, brandCheckCount, concreteLive, showAdd, setShowAdd, form, setForm, intake, setIntake, categoryChosen,
+    setCategoryChosen, styleCodeConfig, styleCodeStats, recvQtys, setRecvQtys, recvLoc, setRecvLoc, saveAttempted, saving, lastReceived, printOpen,
+    setPrintOpen, distribProduct, setDistribProduct, distribUsesPrintedBarcode, recvRegistry, dupLocationIds, receivePrefill, setReceivePrefill,
+    fileInputRef, productSearch, setProductSearch, typeFilter, setTypeFilter, adminSection, setAdminSection, pendingCategoryCount, missingPriceCount,
+    assignCategoryCount, detailId, insightsLog, isWide, taxonomy, taxonomySource, selectedCat, formSizes, formOneSize, formIsClothing, formIsPerfume,
+    useAutoBarcode, onFixDraft, onDraftReceived, addProduct, toggleHub, selectCategory, toggleShoebox, filteredProducts, productRows, categoryTabs,
+    handleImageUpload, handleGuidedPhoto, detailProduct,
+  } = useAdminEngine({ products, orders, onExit });/*@back*/
   useEffect(() => {
     if (detailId && products.length > 0 && !detailProduct) {
       window.history.back();
@@ -6516,573 +4061,18 @@ function AdminView({ products, orders, onExit }) {
     </div>
   );
 }
-
-// ─── ADMIN PRODUCT ROW ───────────────────────────────────────────────────────
-// Compact tappable card in the admin list. Single-line metadata combines
-// type, hubs, and size count. Tap anywhere on the row → hash navigates to
-// #product/{id} which AdminView's hashchange listener catches.
-function AdminProductRow({ product }) {
-  const isClothing = (product.productType || "sneaker") === "clothing";
-  const hubs       = getProductHubs(product);
-  const hubLabel   = hubs.length ? hubs.map(h => HUB_LABELS[h] || h).join(", ") : "—";
-  const sizes      = Array.isArray(product.sizes) ? product.sizes : [];
-  const sizeCount  = sizes.length || (isClothing && product.stock ? Object.keys(product.stock).length : 0);
-  const meta       = `${isClothing ? "Clothing" : "Sneaker"} · ${hubLabel} · ${sizeCount} size${sizeCount === 1 ? "" : "s"}`;
-
-  return (
-    <div onClick={() => { window.location.hash = "product/" + product.id; }}
-         style={{
-           display:"flex", alignItems:"center", gap:12,
-           background:"rgba(255,255,255,.03)",
-           border:"1px solid rgba(255,255,255,.07)",
-           borderRadius:14, padding:"10px 14px", marginBottom:8, cursor:"pointer",
-         }}>
-      <ProductPhoto productId={product.id} product={product} url={product.photoUrl} photo={product.photo} size={56} radius={10}/>
-      <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ fontSize:16, fontWeight:600, color:"#fff", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{product.name}</div>
-        <div style={{ fontSize:12, color:"rgba(255,255,255,.5)", marginTop:4, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{meta}</div>
-      </div>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0 }}>
-        <polyline points="9 18 15 12 9 6"/>
-      </svg>
-    </div>
-  );
-}
-
-// ─── ADMIN PRODUCT DETAIL ────────────────────────────────────────────────────
-// Full-page edit surface reached via #product/{id}. Type/sizes/hubs save on
-// every toggle; the name is Edit → Save (ProductNameEditor, 27 Nov 2026). Photo replace runs the
-// existing compression pipeline and uploads immediately on file pick (no
-// preview step; consistent with the auto-save theme). Delete prompts for
-// confirmation then navigates back.
-const setProductTypeCall = httpsCallable(functions, "setProductType");
+/*@lifted core26: AdminProductRow, setProductTypeCall (engine/core.jsx)*/
 const setProductNameCall = httpsCallable(functions, "setProductName");
 
-function AdminProductDetail({ product: listProduct, allProducts = [], insightsLog, receivePrefill = null, onPrefillConsumed, onBack }) {
-  // What the SERVER holds, not the device's offline copy (productSave.js).
-  const product = useLiveProduct(listProduct);
-  // Every field saves through here: awaited, echoed, and a failure SHOWN.
-  const [saveError, setSaveError] = useState(null);
-  const save = async (patch, label) => {
-    const res = await saveProductPatch({ id: product.id, patch, label });
-    setSaveError(res.ok ? null : res.message);
-    return res.ok;
-  };
-  const isClothing = (product.productType || "sneaker") === "clothing";
-  const productSizes = Array.isArray(product.sizes) && product.sizes.length
-    ? product.sizes
-    : (isClothing && product.stock ? Object.keys(product.stock) : []);
-  const productHubs = getProductHubs(product);
-  // Desktop workspace gate (≥1024px). Mobile keeps the single column.
-  const isWide = !useIsNarrow(1024);
-  // Clothing products may use letters (tops) or the waist set (bottoms); a
-  // sneaker whose sizes are ≥20 is a Kids product (26–35). Infer the breakdown
-  // from the product's own sizes so editing shows the right buttons.
-  //
-  // RUN-AWARE: the letter and adult-sneaker choice lists resolve through the
-  // taxonomy registry's size runs (apparel / footwear), so a size added in the
-  // admin Taxonomy tab is offerable here too — the seeded runs are
-  // byte-identical to the old CLOTHING_SIZES / SNEAKER_SIZES constants, which
-  // remain the hard fallback. Kids (26–35) and waist sets stay constants: they
-  // are edit-surface supersets with no matching run, and pointing them at a
-  // run would REMOVE options.
-  const detailTaxonomy = useTaxonomy();
-  const detailRuns = sizeRunsOf(detailTaxonomy.registry);
-  const apparelRun = runSizes(detailRuns.apparel);
-  const footwearRun = runSizes(detailRuns.footwear);
-  // A product that carries a categoryKey resolves its choice list through ITS
-  // OWN category's run (sizesForCat — the same resolution the Add form and the
-  // save path use), so a category on a custom run offers the right sizes here
-  // too. Guarded by size FAMILY: a jeans product stored with waist sizes must
-  // keep the waist buttons even though its category's run is letters —
-  // otherwise its real sizes would become un-offerable. (CodeRabbit, PR #491.)
-  const detailCat = catByKey(detailTaxonomy.registry, product.categoryKey);
-  const detailCatSizes = detailCat ? sizesForCat(detailTaxonomy.registry, detailCat) : [];
-  const familyMatches = detailCatSizes.length > 0 &&
-    (productSizes.length === 0 || sizeFamily(detailCatSizes) === sizeFamily(productSizes));
-  const sizeChoices = isFittedCap(product) ? fittedCapChoices(productSizes)
-    : familyMatches ? detailCatSizes
-    : isClothing
-    ? (isWaistSizeSet(productSizes) ? BOTTOMS_SIZES : (apparelRun.length ? apparelRun : CLOTHING_SIZES))
-    : isKidsSizeSet(productSizes) ? KIDS_SIZES
-    : (footwearRun.length ? footwearRun : SNEAKER_SIZES);
-
-  const [galleryView, setGalleryView] = useState(null); // open the photo gallery viewer
-  const photos = productPhotos(product);
-  const extras = Array.isArray(product.gallery) ? product.gallery.filter(Boolean) : [];
-
-  // Name — local draft synced from RTDB, write on blur.
-  // Every code and label alias this product answers to — the two admin-only
-  // identity stores folded server-side (utils/labelIdentityStore).
-  const identity = useLabelIdentity();
-  // Name — read-only with Edit → Save / Cancel (ProductNameEditor): through the
-  // setProductName callable, same rule as Type, every rename logged. The two
-  // fields a rename always re-derived ride in the same write, unchanged.
-  const nameExtras = (next) => ({ ...(brandOnRename(product, next) || {}),
-    // Renamed to a cap / beanie / bucket hat while filed elsewhere: re-file it
-    // under Caps & Beanies in the same save (one-size products only).
-    ...(headwearRenamePatch(product, next, (k) => legacyFor(detailTaxonomy.registry, k)) || {}) });
-
-  // Photo — pick file → compress in-browser → upload → set photoUrl. No
-  // preview/confirm; the upload is the action. Compression pipeline is the
-  // same one used by the Add Product form (800px max-dim, step quality down
-  // until <200 KB).
-  const fileRef = useRef(null);
-  const [photoUploading, setPhotoUploading] = useState(false);
-  const handlePhotoFile = (e) => {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
-    setPhotoUploading(true);
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const img = new Image();
-      img.onload = async () => {
-        try {
-          const MAX_DIM = 800;
-          const MAX_BYTES = 200 * 1024;
-          const scale = Math.min(1, MAX_DIM / img.width, MAX_DIM / img.height);
-          const canvas = document.createElement("canvas");
-          canvas.width  = Math.round(img.width  * scale);
-          canvas.height = Math.round(img.height * scale);
-          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-          let dataUrl = canvas.toDataURL("image/jpeg", 0.05);
-          for (let q = 0.85; q > 0.05; q = Math.round((q - 0.05) * 100) / 100) {
-            const candidate = canvas.toDataURL("image/jpeg", q);
-            if (candidate.length * 0.75 <= MAX_BYTES) { dataUrl = candidate; break; }
-          }
-          const blob = dataURLToBlob(dataUrl);
-          const sRef = storageRef(storage, productPhotoObjectPath(product.id));
-          // THE ONE WRITE (setPrimaryPhoto). photo.jpg is overwritten in place,
-          // so the picture it holds now is copied into the photo history FIRST
-          // (Undo photo brings it back) — no copy, no overwrite. The thumbnail
-          // is encoded from the local blob, before photoUrl moves.
-          // photoUpdatedAt: upload-time stamp for the AI Photo Studio "Recent"
-          // view. Only human uploads stamp it — an approved AI re-shoot isn't
-          // a new upload, so approve() deliberately leaves it alone.
-          // A replaced photo makes the hi-res upload copy stale: clear it so the
-          // New Arrivals pipeline generates from the photo the product now shows.
-          // The full-resolution master of the new photo (photoMaster.js) —
-          // best-effort here, as on the Add Product form.
-          const master = await uploadPhotoMasterBestEffort(product.id, file, { by: auth.currentUser?.uid || null });
-          const res = await setPrimaryPhotoInApp(product.id, {
-            product, overwrites: productPhotoObjectPath(product.id), source: "edit",
-            historyExtra: masterHistoryExtra,
-            by: auth.currentUser?.uid || null,
-            // Bounded cache (NOT immutable): photo.jpg is overwritten in place on
-            // a re-shoot, so cap staleness at 7 days instead of a year.
-            produce: async () => {
-              await uploadBytes(sRef, blob, { contentType: "image/jpeg", cacheControl: "public, max-age=604800" });
-              // An overwrite can keep the same download token, so the URL would
-              // not change: the version tag makes every re-shoot a new photoUrl
-              // (mirror marker, Meta-ready trigger, Shopify follow all see it).
-              return `${await getDownloadURL(sRef)}&v=${Date.now()}`;
-            },
-            extra: (next) => ({ photoUpdatedAt: serverNowMs(), photoSourceUrl: null, photoMaster: master && next ? master.record(next) : null }),
-          }, { rebuildThumb: async () => await writeProductThumb(product.id, blob, { upload: uploadThumbObject, remove: removeThumbObject }) });
-          if (!res.ok) throw new Error(res.message);
-        } catch (err) {
-          console.error("photo upload failed:", err);
-          alert("Failed to save photo. Please try again.");
-        } finally {
-          setPhotoUploading(false);
-        }
-      };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
-  };
-  const removePhoto = async () => {
-    if (!product.photoUrl) return;
-    if (!window.confirm(`Remove the photo for "${product.name}"?`)) return;
-    // Through the one write: the photo goes to history, so Undo photo can bring it back.
-    const res = await setPrimaryPhotoInApp(product.id, { product, newUrl: null, source: "edit", by: auth.currentUser?.uid || null });
-    setSaveError(res.ok ? null : res.message);
-  };
-  // UNDO PHOTO — the previous primary comes back everywhere at once (and the
-  // photo it replaces goes to history, so the undo can itself be undone).
-  const canUndoPhoto = !!undoTarget(product);
-  const undoPhoto = async () => {
-    setPhotoUploading(true);
-    try {
-      const res = await undoPrimaryPhotoInApp(product.id, { product, by: auth.currentUser?.uid || null });
-      setSaveError(res.ok ? null : res.message);
-    } finally { setPhotoUploading(false); }
-  };
-
-  // ── THE PRINTED BARCODE (perfume) ─────────────────────────────────────────
-  // Attaches the manufacturer's own EAN to a product that already exists. Both
-  // paths land in ONE atomic multi-path update (attachPrintedBarcode):
-  //   • /barcodes/{code} → { productId, size:"_" }   the scan resolution
-  //   • /products/{id}/printedBarcode = code          the product's own copy
-  // There is NO ordering to get wrong: either the code resolves AND the record
-  // names it, or neither happened. /barcodes is create-only at the rules layer
-  // and needs stockRole, so without it the whole commit is refused rather than
-  // half-applied. Do not split these back into sequential writes.
-  //
-  // NOTHING IS EVER REMOVED. The auto-generated shop code this product already
-  // has stays exactly where it is, in /products/{id}/barcodes and in /barcodes,
-  // so every label already stuck on stock keeps scanning. /barcodes is
-  // many-to-one by design — both numbers resolve to this product, size "_".
-  const [recapture, setRecapture] = useState(false);
-  const [savingPrintedBarcode, setSavingPrintedBarcode] = useState(false);
-  // ── DOES THE RECORD AGREE WITH THE INDEX? ─────────────────────────────────
-  // The field is written only after a successful index write, but a code can
-  // still drift out of the index later (a merge repoint, a hand edit, an older
-  // record from before this feature). Rendering the confirmed green number
-  // straight from /products would then show a barcode no scanner resolves, and
-  // nothing on screen would say so. So it is CHECKED, once, on open — and the
-  // check is read-only and best-effort: it can warn, never block, never write.
-  // (Codex + Kimi review, PR #340.)
-  const [indexWarning, setIndexWarning] = useState(null);
-  // ── "NO WARNING" IS NOT "CONFIRMED" ───────────────────────────────────────
-  // indexWarning is null in THREE states: the check confirmed the code, the
-  // check has not resolved yet, and the check itself failed. Only the first is
-  // evidence. Treating all three as confirmation meant a failed read silently
-  // withheld the print sheet for the rest of the session — leaving stock with
-  // a code that may not be in the index at all and no label either. An
-  // explicit status makes the difference unrepresentable. (CodeRabbit, #340.)
-  // The status is BOUND TO THE CODE it was computed for. A bare status survives
-  // a product change for one render, so the gate could read the PREVIOUS
-  // product's "confirmed" against the new product's code — the one direction
-  // that is dangerous. Carrying the code makes that unrepresentable rather than
-  // relying on React flushing effects first. (Kimi review, PR #340.)
-  const [indexCheck, setIndexCheck] = useState({ code: null, status: "unknown" });
-  const printedCode = typeof product.printedBarcode === "string" ? product.printedBarcode : null;
-  // Classification is a DEPENDENCY, not just a read. The capture block below
-  // re-renders from isPerfume(product) every render, so leaving it out of the
-  // deps let the two disagree: a product that became a perfume never got its
-  // check, and one that stopped being a perfume kept a stale warning on screen.
-  // (CodeRabbit, PR #340.)
-  const productIsPerfume = isPerfume(product);
-  useEffect(() => {
-    if (!printedCode || !productIsPerfume) {
-      setIndexWarning(null);
-      setIndexCheck({ code: null, status: "unknown" });
-      return;
-    }
-    let cancelled = false;
-    // Clear the PREVIOUS code's warning as the new check starts. Leaving it up
-    // meant a warning about code A stayed on screen describing code B — and if
-    // B's read then threw, it stayed there indefinitely, wrong.
-    // (Codex review, PR #340.)
-    setIndexWarning(null);
-    setIndexCheck({ code: printedCode, status: "unknown" });
-    inspectPrintedBarcode(printedCode, product.id)
-      .then((v) => {
-        if (cancelled) return;
-        if (v.kind === PRINTED_ALREADY) {
-          setIndexWarning(null);
-          setIndexCheck({ code: printedCode, status: "confirmed" });
-          return;
-        }
-        setIndexCheck({ code: printedCode, status: "warned" });
-        setIndexWarning(
-          v.kind === PRINTED_CONFLICT
-            ? `${printedCode} is shown on this product but the barcode index resolves it to a DIFFERENT product. A scan will not reach this one.`
-            : v.kind === PRINTED_SIZE_MISMATCH
-              ? `${printedCode} resolves to this product but at size “${v.indexedSize}”, not one-size — a scan would touch the wrong stock.`
-              : `${printedCode} is shown on this product but is NOT in the barcode index, so scanning it will not find anything. Photograph it again to register it.`
-        );
-      })
-      .catch(() => { /* a failed read is not evidence of anything */ });
-    return () => { cancelled = true; };
-  }, [printedCode, product.id, productIsPerfume]);
-  const savePrintedBarcode = async (code) => {
-    setSavingPrintedBarcode(true);
-    try {
-      // ONE tested function owns both writes, and they are ONE atomic commit —
-      // the index rows and the product's copy of the code land together or not
-      // at all. There is no ordering to get wrong any more, and nothing to
-      // compensate for. (Stale comment corrected — Kimi review, PR #340.)
-      const attach = await attachPrintedBarcode({ productId: product.id, code });
-      if (attach.ok) {
-        // attach.ok is itself proof the index resolves this code to this
-        // product (a fresh atomic commit, or ALREADY). The effect will NOT
-        // re-run — its deps are unchanged when the same code is re-captured —
-        // so the status is confirmed here or it stays "warned" forever and the
-        // operator is sent to print a label they just proved unnecessary.
-        // (Kimi review, PR #340.)
-        setRecapture(false);
-        setIndexWarning(null);
-        setIndexCheck({ code, status: "confirmed" });
-        return;
-      }
-      // TELL THE TRUTH ABOUT WHAT LANDED. An index row is PERMANENT — it cannot
-      // be deleted from the client — so "nothing was changed" is false whenever
-      // `indexed` is true, and would send an operator off to register a code
-      // that is already registered. (Codex + Kimi review, PR #340.)
-      alert(attach.indexed
-        ? `${code} IS now registered to this product and scans correctly, but recording it on the ` +
-          `product record failed (${attach.reason}). Reload and try again — re-capturing the same ` +
-          `code is safe and will report it as already registered.`
-        : `${code} was not registered: ${attach.reason}.\n\nNothing was changed.`);
-    } catch (err) {
-      // attachPrintedBarcode reports its own failures rather than throwing, so
-      // reaching here means something unforeseen. Silence would leave the
-      // capture looking like it succeeded. (CodeRabbit, PR #340.)
-      console.error("printed barcode save threw:", err);
-      alert(`Could not register ${code} (${err?.message || err}). Check the product before trying again.`);
-    } finally {
-      setSavingPrintedBarcode(false);
-    }
-  };
-  // "Photograph it again" reopens the capture WITHOUT touching what is stored.
-  // A /barcodes entry cannot be deleted from the client (the rule permits a
-  // write only when the slot is empty), so an entry that has been made is
-  // permanent — capturing a different code adds another one rather than
-  // replacing it, and both keep resolving to this product.
-  const clearPrintedBarcode = () => setRecapture(true);
-
-  // Box photo (sneakers) — the shoe's own retail-box shot, attached to AI
-  // Photo Studio HOUSE-STYLE generations so the AI reproduces the real box.
-  // Gate on the SAME clothing test the backend uses (category OR productType),
-  // not the size-logic `isClothing` above (productType only), so the slot never
-  // shows for a category:"Clothing" item whose box the function would ignore.
-  const isSneakerForBox = !(product.category === "Clothing" || (product.productType || "") === "clothing");
-  const boxFileRef = useRef(null);
-  const [boxUploading, setBoxUploading] = useState(false);
-  const handleBoxFile = async (e) => {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
-    setBoxUploading(true);
-    try { await uploadBoxPhoto(product.id, file); }
-    catch (err) { console.error("box photo upload failed:", err); alert("Failed to save the box photo. Please try again."); }
-    finally { setBoxUploading(false); }
-  };
-  const removeBoxPhoto = async () => {
-    if (!product.photoBoxUrl) return;
-    if (!window.confirm(`Remove the box photo for "${product.name}"?`)) return;
-    await save({ photoBoxUrl: null }, "the box photo removal");
-  };
-
-  // Type — switching to Clothing strips Hub 1 (mirrors the Add Product
-  // form's setProductType helper). Double-writes `hub` for back-compat per
-  // the project-broadcast-api-async/14A double-write pattern.
-  // Through the setProductType callable (productSave.changeProductType): the
-  // server decides the patch (Clothing still strips Hub 1 and the shoebox;
-  // back to Sneaker restores the hubs it had), refuses a product with stock or
-  // sales unless Junid or MC is asking, and logs who, which device and when.
-  const [typeBusy, setTypeBusy] = useState(false);
-  const setType = async (nextType) => {
-    if (typeBusy || nextType === (product.productType || "sneaker")) return;
-    setTypeBusy(true);
-    const res = await changeProductType({
-      id: product.id, productType: nextType, deviceId: getDeviceId(), call: setProductTypeCall,
-    });
-    setSaveError(res.ok ? null : res.message);
-    setTypeBusy(false);
-  };
-
-  const toggleSize = (s) => {
-    // Fitted caps: a new size must be 55-63 (old letters can still be removed).
-    if (isFittedCap(product) && !productSizes.includes(s) && !canAddFittedCapSize(s)) {
-      setSaveError("A fitted cap is saved with 55 to 63 only.");
-      return;
-    }
-    const next = productSizes.includes(s)
-      ? productSizes.filter(x => x !== s)
-      : [...productSizes, s];
-    save({ sizes: next }, `size ${s}`);
-    // GUARANTEE ON EDIT: mint barcodes for the (possibly new) size set so editing
-    // a product never leaves a size without a code. Best-effort; idempotent
-    // (ensureBarcode reuses any existing slot, only newly-added sizes get a code).
-    ensureBarcodes(product.id, next.length ? next : [null])
-      .catch((err) => setSaveError(`Size ${s} saved, but its barcode could not be made (${err?.message || err}). Toggle it again to retry.`));
-  };
-
-  const toggleHub = (h) => {
-    if (isClothing && h === "hub1") return;
-    const next = productHubs.includes(h)
-      ? productHubs.filter(x => x !== h)
-      : [...productHubs, h];
-    if (next.length === 0) return; // require ≥1 hub
-    save({ hubs: next }, "the hubs");
-  };
-
-  // POS Phase 2: local drafts for the two price fields so the input still
-  // works while typing (decimals, partial values like "12."). Synced from
-  // RTDB on mount and on external change, written back on blur. Empty input
-  // → write null so the POS reader sees "not set" instead of 0.
-  const [stockPriceDraft,  setStockPriceDraft]  = useState(typeof product.stockPrice  === "number" ? String(product.stockPrice)  : "");
-  const [retailPriceDraft, setRetailPriceDraft] = useState(typeof product.retailPrice === "number" ? String(product.retailPrice) : "");
-  useEffect(() => { setStockPriceDraft( typeof product.stockPrice  === "number" ? String(product.stockPrice)  : ""); }, [product.stockPrice]);
-  useEffect(() => { setRetailPriceDraft(typeof product.retailPrice === "number" ? String(product.retailPrice) : ""); }, [product.retailPrice]);
-  const revertPriceDraft = (field) => {
-    if (field === "stockPrice")  setStockPriceDraft( typeof product.stockPrice  === "number" ? String(product.stockPrice)  : "");
-    if (field === "retailPrice") setRetailPriceDraft(typeof product.retailPrice === "number" ? String(product.retailPrice) : "");
-  };
-  // Serialized: one price save in flight at a time (CodeRabbit, PR #355) — two
-  // interleaved saves could each record a stale `from` and land out of order.
-  // Both inputs are disabled while a save runs.
-  const [priceSaving, setPriceSaving] = useState(false);
-  // THE product price save (productPriceSave.saveProductPrices) — the one
-  // copy shared with the Marketing card, Missing prices and the New Arrivals
-  // card: through the guarded batch path, audited under a batchId, refused if
-  // the product is on special (its retailPrice IS the special price; end the
-  // special first so wasPrice can't go stale). 0, negatives and junk are
-  // reverted (the POS contract: a price is unset/null, never 0). Retail below
-  // the stock price asks first.
-  const savePrice = async (field, draft) => {
-    const plan = planProductPriceEdit(product, { [field]: draft });
-    if (!plan.ok) { revertPriceDraft(field); return; }
-    if (!Object.keys(plan.to).length) return; // unchanged — nothing to write or record
-    if (priceSaving) { revertPriceDraft(field); return; } // one save at a time
-    setPriceSaving(true);
-    try {
-      const label = `Edit: ${product.name || product.id}`;
-      let res = await saveProductPrices(product, { [field]: draft }, { label });
-      if (!res.ok && res.needsConfirm) {
-        if (!window.confirm(res.error)) { revertPriceDraft(field); return; }
-        res = await saveProductPrices(product, { [field]: draft }, { label, confirmed: true });
-      }
-      if (!res.ok) {
-        revertPriceDraft(field);
-        if (res.code === "on_special") alert(res.error);
-        else setSaveError(`Could not save the ${field === "stockPrice" ? "stock price" : "retail price"}: ${res.error}`);
-      }
-    } finally { setPriceSaving(false); }
-  };
-  const toggleShoebox = () => {
-    if (isClothing) return; // clothing never has a shoebox
-    const next = !(product.hasShoeBoxOption === true);
-    save({ hasShoeBoxOption: next }, "the shoebox option");
-  };
-
-  // POS Phase 2 (scanner workflow): sku + barcode are auto-assigned at
-  // create time (reserveNextSkuAndBarcode + addProduct) and are displayed
-  // read-only here. Editing would break the sequential invariant the POS
-  // scanner workflow depends on, so there are intentionally no setters.
-  // Legacy / backfilled values appear here exactly as stored; products that
-  // pre-date the backfill render as "—" until PR B's script runs.
-
-  const handleDelete = () => {
-    if (!window.confirm(`Delete "${product.name}"? This cannot be undone.`)) return;
-    deleteProductFromFirebase(product.id);
-    onBack();
-  };
-
-  // Activity line — "Last sold X days ago · N orders all-time" from
-  // insights_log (orders/{id} is daily-counter-ephemeral so can't be trusted
-  // for historical aggregates; see project-insights-past-days-pattern memory).
-  const activity = useMemo(() => {
-    // By id, then by this name or a previous one (utils/productActivity.js).
-    const productLog = eventsForProduct(insightsLog, product, allProducts);
-    const placed     = productLog.filter(e => e.action === "placed");
-    const sold       = productLog.filter(e => e.action === "collected" || e.action === "ready");
-    let lastSoldLabel = "Never sold";
-    if (sold.length > 0) {
-      const ts = sold[0].timestamp; // log is sorted newest-first
-      if (ts) {
-        const daysAgo = Math.floor((serverNowMs() - new Date(ts).getTime()) / (24*60*60*1000));
-        if (daysAgo <= 0)    lastSoldLabel = "Last sold today";
-        else if (daysAgo === 1) lastSoldLabel = "Last sold yesterday";
-        else                 lastSoldLabel = `Last sold ${daysAgo} days ago`;
-      }
-    }
-    return `${lastSoldLabel} · ${placed.length} order${placed.length === 1 ? "" : "s"} all-time`;
-  }, [insightsLog, allProducts, product.id, product.name, product.previousNames]);
-
-  // Restock-existing (Stock rework): the same optional per-size receive as the
-  // product-add form, for a product already in the system (re-orders arrive
-  // constantly). Its own explicit action — independent of the edits above and
-  // never required. Posts `received` movements into the default receiving
-  // warehouse via applyMovement; soft-warns (no block) if the user lacks the
-  // stockRole the rules require.
-  const [recvOpen, setRecvOpen] = useState(false);
-  const [recvQtys, setRecvQtys] = useState({});
-  const [recvLoc, setRecvLoc] = useState(""); // destination — NO default; must be picked before receiving
-  // ── ARRIVING FROM THE DUPLICATE PANEL ────────────────────────────────────
-  // The operator typed a name that was already in the catalogue, tapped the
-  // product, and everything they had entered travelled with them: the
-  // destination, the sizes and the quantities. Nothing was created and nothing
-  // was received — this only OPENS the section with their work in it, so the
-  // receive is still their own deliberate tap on the same button as always.
-  //
-  // Sizes that this product does not have cannot be carried (receiving into one
-  // would invent a stock cell), so they are named on screen. A silent drop here
-  // means eleven units received against a belief of fourteen, surfacing weeks
-  // later as a shortfall nobody can explain.
-  const [prefillDropped, setPrefillDropped] = useState([]);
-  const prefillKey = receivePrefill ? `${receivePrefill.productId}:${receivePrefill.loc}:${JSON.stringify(receivePrefill.qtys || {})}` : null;
-  useEffect(() => {
-    if (!receivePrefill || receivePrefill.productId !== product.id) return;
-    const { carried, dropped } = splitPrefillSizes(receivePrefill.qtys, productSizes);
-    setRecvQtys(carried);
-    setPrefillDropped(dropped);
-    // The destination is carried VERBATIM — "stock lands at the location
-    // selected, unchanged". An empty one stays empty and the button stays
-    // disabled, exactly as it does for any other receive.
-    setRecvLoc(receivePrefill.loc || "");
-    setRecvOpen(true);
-    if (onPrefillConsumed) onPrefillConsumed();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefillKey, product.id]);
-  const [recvBusy, setRecvBusy] = useState(false);
-  const [recvMsg,  setRecvMsg]  = useState(null);
-  const [lastReceived, setLastReceived] = useState(null); // { productId, productName, items:[{size,added}] }
-  const [printOpen, setPrintOpen] = useState(false);
-  // Initial Distribution Wizard: opens after a receive into Central (every
-  // receiving event qualifies — owner decision). Print sheet follows on close.
-  const [distribOpen, setDistribOpen] = useState(false);
-  const recvRegistry = useLocations();
-  const flashRecv = (ok, text) => { setRecvMsg({ ok, text }); setTimeout(() => setRecvMsg(null), 4000); };
-  const doReceive = async () => {
-    const entries = productSizes
-      .map(s => [s, parseInt(recvQtys[s], 10)])
-      .filter(([, n]) => Number.isFinite(n) && n > 0);
-    if (!entries.length) return;
-    if (!recvLoc) return flashRecv(false, "Choose a destination location to receive into first.");
-    setRecvBusy(true);
-    let ok = 0, fail = 0; const savedItems = [];
-    // Every size is its own cell: written at the same time, not one after the
-    // other (S25-FASTSAVE — the wait is the slowest size, not their sum). Same
-    // movement, same cell, same ledger row as before.
-    // Lane = the real cell key (two spellings of one size share a lane). A
-    // deactivated product goes one size at a time, so the first receive
-    // reactivates it exactly once, as before (Sonnet stock review, #1108).
-    const results = await runPerCell(entries, ([size]) => stockSizeKey(size),
-      ([size, n]) => applyMovement({ type: "received", productId: product.id, size, qty: n, to: recvLoc }),
-      product.deactivated ? { concurrency: 1 } : undefined);
-    entries.forEach(([size, n], i) => {
-      if (results[i] && results[i].ok) { ok++; savedItems.push({ size, added: n }); }
-      else fail++;
-    });
-    setRecvBusy(false);
-    setRecvQtys({});
-    const locLabel = labelFor(recvLoc, recvRegistry);
-    if (fail) flashRecv(false, `${ok} received, ${fail} failed — you may not have stock permission (stockRole).`);
-    else flashRecv(true, `Received ${ok} size${ok > 1 ? "s" : ""} into ${locLabel}.`);
-    if (savedItems.length) {
-      // A product that uses the barcode printed on its own box gets NO label
-      // step: the print sheet mints a shop code on open (ensureBarcodes), which
-      // would both undo the capture and hand the operator a sticker to put over
-      // a working barcode. Distribution is still offered; only printing is not.
-      // Suppress the label ONLY when the index has CONFIRMED that this exact
-      // code resolves to this product. Decided by one pure, fully tested
-      // function so loading, failure, staleness and a product change cannot
-      // each be got subtly wrong at two call sites.
-      const usesPrintedBarcode = labelIsRedundant(printedCode, indexCheck);
-      // THE PAYLOAD IS ALWAYS KEPT. Discarding it here meant the decision was
-      // frozen at receive time: if the code was confirmed then, lastReceived
-      // went null, and a later close of the distribution wizard could ask for
-      // the print sheet — which cannot render without a payload. Stock that had
-      // become unscannable in the meantime would get no label at all. Keep the
-      // payload; let the gate decide when to OPEN. (Codex review, PR #340.)
-      setLastReceived({ productId: product.id, productName: product.name, photoUrl: product.photoUrl ?? null, items: savedItems });
-      // S69 (Junid 11 Dec 12:36): a sneaker or clothing item received into
-      // Central never opens the old Initial Distribution wizard — it gets the
-      // intake pop-up (restock call). Every other category keeps the wizard.
-      if (recvLoc === "central" && intakeDistributes(product)) requestIntakePopup(product);
-      if (recvLoc === "central" && !intakeDistributes(product)) setDistribOpen(true);
-      else if (!usesPrintedBarcode) setPrintOpen(true);
-    }
-  };
-
-  const sectionTitle = { fontSize:12, fontWeight:600, color:"rgba(255,255,255,.5)", textTransform:"uppercase", letterSpacing:"0.06em", padding: isWide ? "14px 2px 8px" : "24px 18px 8px" };
-  const card         = { background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.07)", borderRadius:14, margin: isWide ? 0 : "0 14px", overflow:"hidden" };
-  const cardInner    = { padding:"14px 16px" };
+function AdminProductDetail({ product: listProduct, allProducts = [], insightsLog, receivePrefill = null, onPrefillConsumed, onBack }) {/*@lifted useProductDetailEngine (engine/productDetail.jsx)*/
+  const {
+    product, saveError, setSaveError, isClothing, productSizes, productHubs, isWide, sizeChoices, galleryView, setGalleryView, photos, extras, identity,
+    nameExtras, fileRef, photoUploading, handlePhotoFile, removePhoto, canUndoPhoto, undoPhoto, recapture, savingPrintedBarcode, indexWarning,
+    indexCheck, printedCode, savePrintedBarcode, clearPrintedBarcode, isSneakerForBox, boxFileRef, boxUploading, handleBoxFile, removeBoxPhoto, typeBusy,
+    setType, toggleSize, toggleHub, stockPriceDraft, setStockPriceDraft, retailPriceDraft, setRetailPriceDraft, priceSaving, savePrice, toggleShoebox,
+    handleDelete, activity, recvOpen, setRecvOpen, recvQtys, setRecvQtys, recvLoc, setRecvLoc, prefillDropped, recvBusy, recvMsg, lastReceived,
+    printOpen, setPrintOpen, distribOpen, setDistribOpen, recvRegistry, doReceive, sectionTitle, card, cardInner,
+  } = useProductDetailEngine({ product: listProduct, allProducts, insightsLog, receivePrefill, onPrefillConsumed, onBack });/*@back*/
 
   // Section cards — shared by the mobile column and the desktop two-column flow.
   const detailSections = (
@@ -9934,7 +6924,7 @@ function TomorrowActionButton({ order, product, onOutcome, hideWhenOOS = false }
     </button>
   );
 }
-/*@lifted core22: SEND_CONFIRM_MS (engine/core.jsx)*/
+/*@lifted core27: SEND_CONFIRM_MS (engine/core.jsx)*/
 function WarehouseView({ products = [], onExit }) {/*@lifted useWarehouseEngine (engine/warehouse.jsx)*/
   const engine_ = useWarehouseEngine({ onExit, products });
   if (isDrawing(engine_)) return engine_;   // the piece drew something itself and stopped, as it did here
@@ -10979,84 +7969,12 @@ function SizeStatusChips({ items }) {
     </div>
   );
 }
-
-// ONE COMPACT card PER PRODUCT per destination shop (accordion) — the Open
-// queue arrives here already merged by mergeActiveCRBatches, so its size lines
-// may span several requests raised at different times; each line keeps its own
-// orderId/createdAt/status and its own stepper + reject. Collapsed: small photo
-// (tap → lightbox), name, destination shop, and a sizes · units summary chip —
-// many fit on screen, scannable like the Clothing-Sold list. Tap to expand THAT
-// card into the per-size fulfil/reject steppers + Send; the parent keeps one
-// card open at a time. Send fires a real hub2→store transfer per fulfilled size
-// (onFulfill → fulfillCRBatch, idempotent per line+date+generation). History
-// cards still hold exactly one request.
-// Shop Refill sends on the wire, across every card: the automatic app reload
-// waits for them (S25-FASTSAVE). Module-level, so collapsing the card or
-// leaving the tab mid-send still holds it.
-let crSendsInFlight = 0;
-const noteCrSend = (d) => { crSendsInFlight = Math.max(0, crSendsInFlight + d); setUpdateBusy("cr-send", crSendsInFlight > 0); };
-function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onViewPhoto, products, fmtTime, open, onToggle, focusOrderKey = null }) {
-  const [qtys, setQtys]       = useState({});   // { orderId: qty } (only for touched lines)
-  const [touched, setTouched] = useState({});   // { orderId: true }
-  const [rejects, setRejects] = useState({});   // { orderId: true }
-  const [busy, setBusy]       = useState(false);
-  const [msg, setMsg]         = useState(null);
-
-  const availAt = (size) => Number(hubCells?.[batch.productId]?.[size]?.qty) || 0;
-  const pending  = batch.items.filter(it => !it.status);
-  const resolved = batch.items.filter(it => it.status);
-
-  // The stepper defaults to what the hub has COUNTED for this size, but the + button /
-  // input can be raised all the way to the full requested qty — the counted stock is
-  // NOT a hard cap. If they send more than is counted, fulfillCRBatch silently books
-  // the overage as an uncounted add to the shop (received, no deduction). The warehouse
-  // UI shows nothing about this — it just looks like a normal send.
-  // Without a stock role, fulfil qtys are forced to 0 — reject stays available.
-  // A line whose split is LOCKED (a prior partial attempt is being finished) defaults to
-  // its locked total so Send stays enabled and re-tapping completes exactly that plan —
-  // fulfillCRBatch ignores the entered qty for a locked line anyway.
-  const lockedTotal = (it) => (it.planGen === it.gen && it.planCountedQty != null) ? (it.planCountedQty + it.planUncountedQty) : null;
-  const defaultQ = (it) => lockedTotal(it) ?? Math.min(it.qty, availAt(it.size));   // pre-fill = counted here (or locked total)
-  const capOf    = (it) => lockedTotal(it) ?? it.qty;                               // they can send up to the full request
-  const displayQ = (it) => (!canFulfil || rejects[it.orderId]) ? 0 : (touched[it.orderId] ? Math.min(qtys[it.orderId] || 0, capOf(it)) : defaultQ(it));
-  const setQ = (orderId, v, max) => { setTouched(t => ({ ...t, [orderId]: true })); setQtys(q => ({ ...q, [orderId]: Math.max(0, Math.min(max, Math.floor(Number(v) || 0))) })); };
-  const toggleReject = (orderId) => setRejects(r => { const n = { ...r }; if (n[orderId]) delete n[orderId]; else n[orderId] = true; return n; });
-
-  const product = (products || []).find(p => p.id === batch.productId);
-  const photos = product ? productPhotos(product) : (batch.productPhotoUrl ? [batch.productPhotoUrl] : []);
-  const hasPhotos = onViewPhoto && photos.length > 0;
-
-  const totalSend   = pending.reduce((s, it) => s + displayQ(it), 0);
-  const totalReject = pending.filter(it => rejects[it.orderId]).length;
-  const canSend = !busy && (totalSend > 0 || totalReject > 0);
-
-  const send = async () => {
-    if (!canSend) return;
-    setBusy(true); setMsg(null);
-    noteCrSend(+1);
-    try {
-      const plan = { qtys: {}, rejects };
-      pending.forEach(it => { plan.qtys[it.orderId] = displayQ(it); });
-      const res = await onFulfill(batch, plan);
-      if (res?.errors?.length) setMsg(`${res.ok} done · ${res.fail} failed — ${res.errors.join("; ")}`);
-      else { setTouched({}); setRejects({}); setQtys({}); }
-    } catch (e) {
-      setMsg("Send failed — check your connection and try again.");
-      console.warn("CR send failed:", e);
-    } finally {
-      noteCrSend(-1);
-      setBusy(false);
-    }
-  };
-
-  // A CR card is a whole request, so it stands for SEVERAL orders. The push
-  // focus marker names one of them; `data-order-card` therefore carries every
-  // line's key and the lookup matches one of the list (src/push/useFocusOrder).
-  // Without this a shop refill or an engine leg — most of what this feature
-  // notifies about — would deep-link to the tab and ring nothing.
-  const focusKeys = (batch.items || []).map((it) => orderCardKey(it.orderId, it.createdAt)).join(" ");
-  const focusedHere = !!focusOrderKey && (batch.items || [])
-    .some((it) => orderCardKey(it.orderId, it.createdAt) === focusOrderKey);
+/*@lifted core28: crSendsInFlight, noteCrSend (engine/core.jsx)*/
+function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onViewPhoto, products, fmtTime, open, onToggle, focusOrderKey = null }) {/*@lifted useCRFulfillEngine (engine/crFulfil.jsx)*/
+  const {
+    rejects, busy, msg, pending, resolved, capOf, displayQ, setQ, toggleReject, product, photos, hasPhotos, totalSend, totalReject, canSend, send,
+    focusKeys, focusedHere,
+  } = useCRFulfillEngine({ batch, hubCells, hubLabel, canFulfil, onFulfill, onViewPhoto, products, fmtTime, open, onToggle, focusOrderKey });/*@back*/
 
   return (
     <div data-order-card={focusKeys}
@@ -11190,21 +8108,10 @@ function CRFulfillCard({ batch, hubCells, hubLabel, canFulfil, onFulfill, onView
 
 // Busy-guarded Undo for completed CR batches — undo now reverses REAL stock, so
 // the button disables while in flight and surfaces refused reversals.
-function UndoCRButton({ batch, onUndo }) {
-  const [busy, setBusy] = useState(false);
-  const run = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const res = await onUndo(batch);
-      if (res?.errors?.length) alert(`Undo: ${res.ok} line(s) reversed, ${res.fail} kept — ${res.errors.join("; ")}`);
-    } catch (e) {
-      alert("Undo failed — check your connection and try again.");
-      console.warn("CR undo failed:", e);
-    } finally {
-      setBusy(false);
-    }
-  };
+function UndoCRButton({ batch, onUndo }) {/*@lifted useCRUndoEngine (engine/crUndo.jsx)*/
+  const {
+    busy, run,
+  } = useCRUndoEngine({ batch, onUndo });/*@back*/
   return (
     <button onClick={run} disabled={busy}
             style={{ padding:"7px 12px", borderRadius:10, border:"1px solid rgba(255,255,255,.12)", background:"rgba(255,255,255,.04)", color:"rgba(255,255,255,.7)", fontWeight:600, fontSize:11, cursor: busy ? "wait" : "pointer", opacity: busy ? 0.6 : 1, display:"flex", alignItems:"center", gap:5 }}>
@@ -11216,50 +8123,10 @@ function UndoCRButton({ batch, onUndo }) {
   );
 }
 
-function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo, hubCells, hubLabel, canFulfil, onViewPhoto, products, focusOrderKey = null, shops = ["marathon-pe", "trophy"] }) {
-  // Accordion — one request expanded at a time so the whole queue stays scannable.
-  const [openKey, setOpenKey] = useState(null);
-  // Open = the working queue (only unresolved requests); History = resolved ones
-  // (24h window upstream). Resolved requests LEAVE the main page entirely.
-  const [view, setView] = useState("open");
-  // Store filter — PE and Trophy requests are separate cards (grouping key
-  // includes destShop) and this filter lets staff work ONE store's pile at a
-  // time, so pickers always know exactly which store they're fulfilling.
-  const [storeFilter, setStoreFilter] = useState("all");
-  const forStore = (arr) => storeFilter === "all" ? arr : arr.filter(b => (b.destShop || "") === storeFilter);
-  const storeCount = (arr, s) => arr.filter(b => (b.destShop || "") === s).length;
-  const shownActive = forStore(activeBatches);
-  const shownCompleted = forStore(completedBatches);
-  // THE OPEN LIST DOES NOT MOVE UNDER THE FINGER (Junid, 6 Dec 2026). The order is frozen while the list is
-  // open; a card that leaves it (Send, Reject — or resolved elsewhere) stays in its place, greyed, with what
-  // happened ("Sent ✓", "Out of stock ✓") and the History card's own Undo, until the tab, the store or the
-  // Open/History switch is changed, or Refresh is tapped. A card that would land ABOVE the ones shown waits
-  // behind the floating "N new, tap to show" bar (shared/useStableList.js). Presentation only.
-  // (Recomputed from the props it is built from — shownActive is a new array every render.)
-  const sortedActive = useMemo(
-    () => [...(storeFilter === "all" ? activeBatches : activeBatches.filter(b => (b.destShop || "") === storeFilter))]
-      .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))),
-    [activeBatches, storeFilter]);
-  // Shown in a kept-alive pane and then hidden (KeepAlivePanes) = he left: the frozen order starts again.
-  const crPaneShown = usePaneShown();
-  const crList = useStableList(view === "open" ? sortedActive : [], { getKey: (b) => b.batchKey, resetKey: `${hubLabel}|${storeFilter}|${view}|${crPaneShown ? "shown" : "hidden"}` });
-  // A line's History record, by the line's own order id + request date (order ids are a daily counter).
-  const resolvedByLine = useMemo(() => {
-    const m = new Map();
-    for (const b of completedBatches || []) for (const it of b.items || []) m.set(`${it.orderId}|${it.createdAt || b.createdAt}`, b);
-    return m;
-  }, [completedBatches]);
-  const leftAs = (batch) => {
-    const recs = [...new Set((batch.items || []).map((it) => resolvedByLine.get(`${it.orderId}|${it.createdAt || batch.createdAt}`)).filter(Boolean))];
-    if (!recs.length) return { label: null, recs };
-    const sts = new Set(recs.map((r) => r.status));
-    const label = sts.size === 1 && sts.has("available") ? "Sent ✓" : sts.size === 1 && sts.has("rejected") ? "Out of stock ✓" : "Part sent ✓";
-    return { label, recs };
-  };
-  const fmtTime = (iso) => {
-    if (!iso) return "—";
-    return new Date(iso).toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" });
-  };
+function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo, hubCells, hubLabel, canFulfil, onViewPhoto, products, focusOrderKey = null, shops = ["marathon-pe", "trophy"] }) {/*@lifted useClothingRefillsEngine (engine/clothingRefills.jsx)*/
+  const {
+    openKey, setOpenKey, view, setView, storeFilter, setStoreFilter, storeCount, shownActive, shownCompleted, crList, leftAs, fmtTime,
+  } = useClothingRefillsEngine({ activeBatches, completedBatches, onFulfill, onUndo, hubCells, hubLabel, canFulfil, onViewPhoto, products, focusOrderKey, shops });/*@back*/
 
   const pill = (on) => ({
     padding:"7px 16px", borderRadius:999, fontSize:12, fontWeight:700, cursor:"pointer",
@@ -11360,215 +8227,14 @@ function ClothingRefillsTab({ activeBatches, completedBatches, onFulfill, onUndo
     </div>
   );
 }
-
-// ─── CUSTOMER VIEW ────────────────────────────────────────────────────────────
-// Shop the order was placed for. destShop is the source of truth; fall back to
-// the Pine universe for legacy orders that only carry placedAtHub.
-function orderShopLabel(o) {
-  if (o?.destShop && SHOP_LABELS[o.destShop]) return SHOP_LABELS[o.destShop];
-  // Hub 3 serves Pine AND Concrete now, so the hub no longer names the shop.
-  // Only an order with NO destShop — one from before orders carried it, when
-  // Hub 3 was Pine's alone — is still read off its hub.
-  if (!o?.destShop && o?.placedAtHub === "hub3") return SHOP_LABELS["marathon-pine"] || "Pine";
-  return null;
-}
-// "2h ago" / "just now" relative time (recomputed on render).
-function relTime(iso) {
-  if (!iso) return null;
-  const mins = Math.floor((serverNowMs() - new Date(iso).getTime()) / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  return `${days}d ago`;
-}
-function absTime(iso) {
-  if (!iso) return null;
-  return new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
-}
+/*@lifted core29: orderShopLabel, relTime, absTime (engine/core.jsx)*/
 
 
-function CustomerView({ orders, shop = null, onExit }) {
-  const [orderId, setOrderId] = useState("");
-  const [found, setFound] = useState(null);
-  const [searched, setSearched] = useState(false);
-  // More than one OPEN order with the typed number (orderNumberLookup.js):
-  // a short picker, staff tap the right one. null = no picker.
-  const [picks, setPicks] = useState(null);
-  // The number the picker answers for — not the live input, which may be
-  // edited after the search.
-  const [pickedNumber, setPickedNumber] = useState("");
-  // Use the whole screen on desktop (≥1024px); phones keep the single column.
-  const isWide = !useIsNarrow(1024);
-  // Respect the Hub-2 dispatch hold on this customer-facing page: a READY order
-  // whose reveal instant hasn't passed must read as "being prepared". Ticks every
-  // 10s so the hold releases at the reveal time (mirrors the TV board).
-  const [revealClock, setRevealClock] = useState(() => serverNowMs());
-  useEffect(() => { const id = setInterval(() => setRevealClock(serverNowMs()), 10000); return () => clearInterval(id); }, []);
-  // TODAY ONLY (Junid, 9 Dec 2026): store numbers restart daily, so the tracker
-  // holds today's store orders (South African day, server clock) and website
-  // orders from any day — never a refill line (utils/orderNumberLookup.js
-  // trackableOrders). Search, the rail and Recent Orders all read this list.
-  // S130: records read live for a typed number are laid over the saved copy.
-  const [liveRead, setLiveRead] = useState(() => new Map());
-  const [checking, setChecking] = useState(false);
-  const searchSeq = useRef(0);
-  const liveReadRef = useRef(liveRead);
-  const ordersRef = useRef(orders);
-  ordersRef.current = orders;
-  const heldOrders = useMemo(() => trackableOrders(overlayLiveOrders(orders, liveReadForShop(liveRead, shop)), revealClock).map(o => holdHub2Ready(o, revealClock)), [orders, liveRead, shop, revealClock]);
-  // Keep an open detail pane live: re-sync `found` from heldOrders as the reveal
-  // clock ticks and as orders update — else a held order never flips to Ready at
-  // its reveal, and later live status changes (Ready→Collected/OOS) stay hidden
-  // until the customer re-searches. No-op when nothing is open.
-  useEffect(() => {
-    // Same key AND same createdAt: the number is a daily counter, so a newer
-    // order written over this key is a DIFFERENT order — the pane keeps the
-    // one the person chose rather than swapping to it silently.
-    setFound(prev => (prev ? (heldOrders.find(o => o.id === prev.id && o.createdAt === prev.createdAt) || prev) : prev));
-  }, [heldOrders]);
-
-  // A typed NUMBER goes through the one lookup rule (utils/orderNumberLookup.js,
-  // Junid 26 Nov 2026): customer orders only — never a refill line "R007-22" —
-  // this shop first, open before finished, today's first; several open → a
-  // picker; an earlier day's order only when nothing else matched, and dated.
-  // Anything else typed (a full key) must match an order's key exactly.
-  const runLookup = (clean, heldOrders) => {
-    if (parseTypedOrderNumber(clean)) {
-      const res = lookupOrderByNumber(heldOrders, clean, { shop, nowMs: serverNowMs() });
-      setFound(res.kind === "one" ? res.options[0].order : null);
-      setPicks(res.kind === "pick" ? res.options : null);
-      setPickedNumber(clean);
-      return;
-    }
-    setPicks(null);
-    setFound(heldOrders.find(o => o.id === clean || o.id === clean.toUpperCase()) || null);
-  };
-  const doSearch = (idOverride) => {
-    const raw = (idOverride ?? orderId).toString();
-    const clean = raw.trim().replace(/^#/, "");
-    if (!clean) return;
-    const seq = ++searchSeq.current;     // a newer search or a tapped row retires any read in flight
-    setChecking(false);
-    setOrderId(clean);
-    setSearched(true);
-    // Answer from the list at once, then ask the database for the one typed key
-    // (S130): the saved copy may not hold today's order yet, or may still hold
-    // yesterday's record under the same daily key.
-    runLookup(clean, heldOrders);
-    const keys = liveKeysForTyped(clean).filter((k) => !/^R/.test(k));
-    if (!keys.length) return;
-    setChecking(true);
-    const timeout = new Promise((res) => setTimeout(() => res("timeout"), 6000));
-    let reads;
-    try {
-      reads = keys.map((k) => Promise.race([
-        readTypedOrder(database, k, shop).then((order) => [k, order]).catch(() => null),
-        timeout,
-      ]));
-    } catch { setChecking(false); return; }
-    Promise.all(reads).then((pairs) => {
-      if (seq !== searchSeq.current) return;
-      const m = new Map();
-      for (const pr of pairs) if (Array.isArray(pr) && pr[1] && typeof pr[1] === "object") m.set(pr[0], pr[1]);
-      if (m.size) {
-        liveReadRef.current = new Map([...liveReadRef.current, ...m]);
-        if (liveReadRef.current.size > 20) liveReadRef.current = new Map([...liveReadRef.current].slice(-20));
-        setLiveRead(liveReadRef.current);
-        const now = serverNowMs();
-        const merged = trackableOrders(overlayLiveOrders(ordersRef.current, liveReadForShop(liveReadRef.current, shop)), now).map(o => holdHub2Ready(o, now));
-        runLookup(clean, merged);
-      }
-    }).catch(() => {}).finally(() => { if (seq === searchSeq.current) setChecking(false); });
-  };
-  // A row tapped in a list (picker, rail, recent orders) IS the order — never
-  // re-resolved from its number, which another order may share.
-  const pickOrder = (o) => { searchSeq.current += 1; setChecking(false); setOrderId(o.id); setFound(o); setPicks(null); setSearched(true); };
-  const reset = () => { liveReadRef.current = new Map(); setLiveRead(liveReadRef.current); searchSeq.current += 1; setChecking(false); setFound(null); setSearched(false); setOrderId(""); setPicks(null); };
-
-  // An order from an EARLIER day is always shown with its date, so a recycled
-  // number can never pass for today's order.
-  const foundEarlier = found ? (saDayOf(Date.parse(found.createdAt || "")) ?? "") < (saDayOf(serverNowMs()) ?? "") : false;
-  // The key now holds a NEWER order (the daily number came round again): the
-  // pane keeps the order the person chose, and says plainly it has been replaced.
-  const foundReplaced = !!found && heldOrders.some(o => o.id === found.id && o.createdAt !== found.createdAt);
-  const earlierMark = foundReplaced ? (
-    <div role="note" style={{ marginBottom: 12, background: "rgba(251,191,36,.1)", border: "1px solid rgba(251,191,36,.4)", color: "#FBBF24", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 700 }}>
-      #{found.id} now belongs to a newer order — this one was placed {orderWhenLabel(found)}. Track another order to see the new one.
-    </div>
-  ) : foundEarlier ? (
-    <div role="note" style={{ marginBottom: 12, background: "rgba(251,191,36,.1)", border: "1px solid rgba(251,191,36,.4)", color: "#FBBF24", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 700 }}>
-      {found.createdAt ? `Not today's order — placed ${orderWhenLabel(found)}` : "Not today's order — date unknown"}
-    </div>
-  ) : null;
-  // Each row shows the order as it is NOW (status moves while the picker is
-  // open): the snapshot is re-found in the live list by number + createdAt.
-  const livePick = (o) => heldOrders.find(x => x.id === o.id && x.createdAt === o.createdAt) || o;
-  const pickerList = picks ? (
-    <div role="group" aria-label={`Orders with number ${pickedNumber}`} style={{ marginTop: 16 }}>
-      <div role="status" style={{ fontSize: 13, fontWeight: 700, color: "rgba(233,238,255,.75)", marginBottom: 10 }}>
-        {picks.length} orders have #{pickedNumber}. Tap the right one.
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {picks.map(({ order: snap, earlier }, i) => {
-          const o = livePick(snap);
-          const c = STATUS_CONFIG[o.status];
-          return (
-            <button key={`${o.id}:${o.createdAt || i}`} onClick={() => pickOrder(o)} className="ot-press"
-                    style={{ width: "100%", background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.12)", borderRadius: 14, padding: 12, cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: 11, fontFamily: FONT }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 800, color: earlier ? "#FBBF24" : "#fff" }}>{orderWhenLabel(o)}</div>
-                <div style={{ fontSize: 12, color: "rgba(233,238,255,.6)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {orderShopLabel(o) || "—"} · {shortCustomerName(o.customerName)} · {o.productName}
-                </div>
-              </div>
-              {c && <span style={{ flexShrink: 0, background: c.bg, color: c.color, border: `1px solid ${c.border}`, borderRadius: 999, padding: "3px 10px", fontSize: 11, fontWeight: 700 }}>{c.label}</span>}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  ) : null;
-
-  const cfg = found ? STATUS_CONFIG[found.status] : null;
-
-  // Lifecycle timeline — adapts to the order's status/branch. Each step:
-  // { label, time, state: done | current | pending | error }.
-  const steps = useMemo(() => {
-    if (!found) return [];
-    const s = found.status;
-    const out = [{ label: "Order placed", sub: "Sent to the warehouse", time: found.createdAt, state: "done" }];
-    if (s === STATUS.OUT_OF_STOCK) {
-      out.push({ label: "Out of stock", sub: "Speak to an assistant", time: found.outOfStockAt, state: "error" });
-    } else if (s === STATUS.COMING_TOMORROW) {
-      out.push({ label: "Preparing", sub: "Being picked", time: null, state: "done" });
-      out.push({ label: "Available tomorrow", sub: "Come back tomorrow to collect", time: found.comingTomorrowAt, state: "current" });
-    } else {
-      const readyDone = s === STATUS.READY || s === STATUS.COLLECTED;
-      out.push({ label: "Preparing", sub: "Being picked & checked", time: null, state: readyDone ? "done" : "current" });
-      out.push({ label: "Ready to collect", sub: "Waiting for you at the store", time: readyDone ? found.readyAt : null, state: readyDone ? (s === STATUS.COLLECTED ? "done" : "current") : "pending" });
-      out.push({ label: "Collected", sub: "Enjoy!", time: found.collectedAt, state: s === STATUS.COLLECTED ? "done" : "pending" });
-    }
-    return out;
-  }, [found]);
-
-  const STEP_C = {
-    done:    { dot: "#4ADE80", ring: "rgba(74,222,128,.25)", text: "#fff" },
-    current: { dot: "#4A7FFF", ring: "rgba(74,127,255,.3)",  text: "#fff" },
-    error:   { dot: "#F87171", ring: "rgba(248,113,113,.25)", text: "#FCA5A5" },
-    pending: { dot: "rgba(255,255,255,.18)", ring: "transparent", text: "rgba(255,255,255,.4)" },
-  };
-
-  const shopLabel = found ? orderShopLabel(found) : null;
-
-  const STATUS_MSG = {
-    [STATUS.INCOMING]:        "Your order is being prepared. We'll have it ready soon.",
-    [STATUS.READY]:           "Your order is ready. Please collect it at the store.",
-    [STATUS.OUT_OF_STOCK]:    "Sorry, this item is out of stock. Please speak to an assistant.",
-    [STATUS.COLLECTED]:       "This order has been collected. Thank you.",
-    [STATUS.COMING_TOMORROW]: "Your item will be available tomorrow. Please come back then.",
-  };
+function CustomerView({ orders, shop = null, onExit }) {/*@lifted useTrackEngine (engine/track.jsx)*/
+  const {
+    orderId, setOrderId, found, searched, picks, isWide, checking, heldOrders, doSearch, pickOrder, reset, earlierMark, pickerList, cfg, steps, STEP_C,
+    shopLabel, STATUS_MSG,
+  } = useTrackEngine({ orders, onExit, shop });/*@back*/
 
   // ── FULL-SCREEN DESKTOP WORKSPACE (≥1024px) — search/recent rail + rich pane ──
   if (isWide) {
@@ -12336,7 +9002,7 @@ const SOURCE_TRANSFER_ROLES   = ["store", "warehouse", "admin"];
 // groups — re-printing all of them per rebuild would bury every other console
 // signal, including the per-fulfil legacy-movement warning below.
 const _warnedCatalogCollisions = new Set();
-/*@lifted core23: getSAPastDateString (engine/core.jsx)*/
+/*@lifted core30: getSAPastDateString (engine/core.jsx)*/
 
 const HISTORY_RETENTION_DAYS = 5;
 
@@ -13061,26 +9727,10 @@ const SOURCE_TAB_ICON = {
 // those tabs, and they show in the "Website orders" strip above every tab
 // (ShelfChecksPanel stripOnly below).
 
-function SourceView({ onExit, orders, returnsLog, products }) {
-  const [rawTab, setTab] = usePersistedTab("source", "hub1refill");
-  // A device may carry a persisted tab key that no longer exists (today /
-  // history / onhold, removed 2026-08-08) — normalise it once so both layouts
-  // and the content switch agree instead of rendering an empty pane.
-  // SECTIONS. Central supplies both sections, so Source gets a lane for every
-  // hub and shop in the network registry — the four tabs above for Section 2,
-  // unchanged, then Section 1's (Hub 3, Concrete Stockroom, Pine, Concrete) —
-  // limited to the sections this viewer may work in. `sectionTabs` are the
-  // registry-added ones, keyed "loc:{id}": each mounts the same RefillQueue
-  // with dest = that location and no sale rows. Nothing AUTOMATIC fills them
-  // while the location is not live; a person can still work a row by hand.
-  const { canSee: canSeeSrc, registry: srcNet } = useMySections();
-  const sourceTabs = useMemo(() => sourceTabsFor(srcNet, canSeeSrc), [srcNet, canSeeSrc]);
-  const viewTabs = useMemo(() => sourceTabs.map((t) => [t.key, t.label]), [sourceTabs]);
-  const sectionTabLoc = useMemo(
-    () => Object.fromEntries(sourceTabs.filter((t) => t.key.startsWith("loc:")).map((t) => [t.key, t.loc])), [sourceTabs]);
-  const sectionShopLocs = useMemo(
-    () => new Set(sourceTabs.filter((t) => t.key.startsWith("loc:") && t.kind === "shop").map((t) => t.loc)), [sourceTabs]);
-  const tab = viewTabs.some(([k]) => k === rawTab) ? rawTab : viewTabs[0][0];
+function SourceView({ onExit, orders, returnsLog, products }) {/*@lifted useSourceEngine (engine/source.jsx)*/
+  const {
+    setTab, srcNet, viewTabs, sectionTabLoc, sectionShopLocs, tab,
+  } = useSourceEngine({ onExit, orders, returnsLog, products });/*@back*/
   // Hub 2's SNEAKERS / CLOTHING toggle. "Clothing" = everything that is not
   // footwear per the isFootwearLine classifier — never a category-name match.
   // null = nobody has tapped the toggle: it opens on the half that HAS requests
@@ -14058,19 +10708,7 @@ function periodStart(p) {
   if (p === "year")  { d.setMonth(0,1); d.setHours(0,0,0,0); }
   return d.toISOString();
 }
-
-function groupCount(arr, keyFn) {
-  const map = {};
-  arr.forEach(item => { const k = keyFn(item); map[k] = (map[k]||0)+1; });
-  return Object.entries(map).map(([label,value])=>({label,value})).sort((a,b)=>b.value-a.value);
-}
-
-const INSIGHT_ACTION = {
-  placed:       { label:"Placed",       color:"#4ADE80", bg:"rgba(74,222,128,.15)" },
-  ready:        { label:"Ready",        color:"#4A7FFF", bg:"rgba(60,110,255,.15)" },
-  out_of_stock: { label:"Out of Stock", color:"#F87171", bg:"rgba(248,113,113,.15)" },
-  tomorrow:     { label:"Tomorrow",     color:BLUE_L,   bg:"rgba(74,130,255,.15)" },
-};
+/*@lifted core31: groupCount, INSIGHT_ACTION (engine/core.jsx)*/
 
 function InsightStatCard({ icon, label, value, color=BLUE, sub, photoEl }) {
   return (
@@ -14109,25 +10747,12 @@ function InsightBarChart({ items, color=BLUE, emptyMsg="No data yet", photoMap }
     </div>
   );
 }
+/*@lifted core32: _MONTHS (engine/core.jsx)*/
 
-// ─── GLOBAL INSIGHTS DATE PICKER ─────────────────────────────────────────────
-// ─── INSIGHTS: GLOBAL DATE PICKER ────────────────────────────────────────────
-// Three modes: Day (date input + arrows), Week (Mon–Sun + arrows), Month (+ arrows).
-// Sits between the tab bar and tab content; state lives in InsightsView.
-const _MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-
-function InsightsDatePicker({ mode, setMode, dateStr, setDateStr }) {
-  const navigate = (delta) => {
-    const base = dateStrToLocal(dateStr);
-    if (mode === "day")   base.setDate(base.getDate() + delta);
-    if (mode === "week")  base.setDate(base.getDate() + delta * 7);
-    if (mode === "month") base.setMonth(base.getMonth() + delta);
-    if (mode === "year")  base.setFullYear(base.getFullYear() + delta);
-    const y  = base.getFullYear();
-    const mo = String(base.getMonth() + 1).padStart(2, "0");
-    const d  = String(base.getDate()).padStart(2, "0");
-    setDateStr(`${y}-${mo}-${d}`);
-  };
+function InsightsDatePicker({ mode, setMode, dateStr, setDateStr }) {/*@lifted useInsightsDateEngine (engine/insightsDate.jsx)*/
+  const {
+    navigate,
+  } = useInsightsDateEngine({ mode, setMode, dateStr, setDateStr });/*@back*/
 
   const base = dateStrToLocal(dateStr);
   let displayLabel = "";
@@ -14246,74 +10871,10 @@ function InsightTrendChart({ labels, series, height = 180 }) {
   );
 }
 
-function InsightOverviewTab({ log, returnsLog, productPhotoMap, filterStart, filterEnd, filterLabel, orders, filterMode, filterDate, category = "both" }) {
-  // Phase 12D: every reads-from-log path also filters by category. Live-order
-  // paths (today's day-mode branch) filter by category at point-of-use below.
-  const catMatch = (entry) => category === "both" || inferProductType(entry) === category;
-  const periodLog = useMemo(
-    () => log.filter(e => e.timestamp >= filterStart && e.timestamp < filterEnd && catMatch(e)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [log, filterStart, filterEnd, category]
-  );
-  const filteredReturns = useMemo(
-    () => returnsLog.filter(r => (r.timestamp||"") >= filterStart && (r.timestamp||"") < filterEnd && catMatch(r)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [returnsLog, filterStart, filterEnd, category]
-  );
-  const isToday = filterMode === "day" && filterDate === getSADateString();
-
-  // Net Sales + OOS both read insights_log for EVERY period (incl. today) via the
-  // shared helpers, so today reconciles with the historical days. The former
-  // live-orders "today" paths drifted: OOS undercounted (auto-collect drained
-  // status===OUT_OF_STOCK) and Net Sales OVER-counted (an auto-collected OOS
-  // order flips to COLLECTED and was wrongly counted as a sale). "ready" /
-  // "out_of_stock" log events are immutable and never cross over.
-  const netSales = useMemo(
-    () => readyEventsForPeriod({ log, returnsLog, filterStart, filterEnd, category }),
-    [log, returnsLog, filterStart, filterEnd, category]
-  );
-  const oosLog = useMemo(
-    () => oosEventsForPeriod({ log, returnsLog, filterStart, filterEnd, category }),
-    [log, returnsLog, filterStart, filterEnd, category]
-  );
-  const topProd  = useMemo(() => groupCount(netSales, e => e.productName)[0], [netSales]);
-  const hourData = useMemo(() => {
-    const counts = {};
-    netSales.forEach(e => { const h=new Date(e.timestamp).getHours(); counts[h]=(counts[h]||0)+1; });
-    return Array.from({length:24},(_,h)=>({ label:`${h%12||12}${h<12?"am":"pm"}`, value:counts[h]||0 })).filter(c=>c.value>0);
-  }, [netSales]);
-  const topHour = hourData.reduce((b,c)=>c.value>(b?.value||0)?c:b, null);
-  const topProducts = useMemo(() => groupCount(netSales, e => e.productName).slice(0, 7), [netSales]);
-  // Aligned net-sales vs out-of-stock over time (hourly today, daily otherwise) —
-  // one x-axis, one unit (order counts), so it's a legit two-series overlay.
-  const series = useMemo(() => {
-    const saDay = ts => new Date(new Date(ts).getTime() + 7200000).toISOString().slice(0, 10);
-    const keyOf = ts => isToday ? new Date(ts).getHours() : saDay(ts);
-    const labelOf = k => isToday ? `${k % 12 || 12}${k < 12 ? "a" : "p"}` : String(k).slice(5).replace("-", "/");
-    const cs = {}, co = {}, set = new Set();
-    netSales.forEach(e => { const k = keyOf(e.timestamp); set.add(k); cs[k] = (cs[k] || 0) + 1; });
-    oosLog.forEach(e => { const k = keyOf(e.timestamp); set.add(k); co[k] = (co[k] || 0) + 1; });
-    let keys = [...set];
-    if (!keys.length) return { labels: [], sales: [], oos: [] };
-    if (isToday) { const nums = keys.map(Number); const lo = Math.min(8, ...nums), hi = Math.max(18, ...nums); keys = []; for (let h = lo; h <= hi; h++) keys.push(h); }
-    else { keys.sort(); const end = new Date(keys[keys.length - 1] + "T00:00:00Z"); const minStart = new Date(end); minStart.setUTCDate(minStart.getUTCDate() - 91); let d = new Date(keys[0] + "T00:00:00Z"); if (d < minStart) d = minStart; /* cap daily bars at the most RECENT ~92 days (anchored to end) — a long Year/All-Time window shows current activity instead of silently truncating to the oldest 92 days */ const out = []; while (d <= end) { out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); } keys = out; }
-    return { labels: keys.map(labelOf), sales: keys.map(k => cs[k] || 0), oos: keys.map(k => co[k] || 0) };
-  }, [netSales, oosLog, isToday]);
-  // Period-over-period deltas vs the previous equal-length window.
-  const deltas = useMemo(() => {
-    const a = new Date(filterStart).getTime(), b = new Date(filterEnd).getTime();
-    if (!(b > a)) return null;
-    const pStart = new Date(a - (b - a)).toISOString(), pEnd = filterStart;
-    const cm = e => category === "both" || inferProductType(e) === category;
-    return {
-      net: readyEventsForPeriod({ log, returnsLog, filterStart: pStart, filterEnd: pEnd, category }).length,
-      oos: oosEventsForPeriod({ log, returnsLog, filterStart: pStart, filterEnd: pEnd, category }).length,
-      ret: returnsLog.filter(r => (r.timestamp || "") >= pStart && (r.timestamp || "") < pEnd && cm(r)).length,
-    };
-  }, [log, returnsLog, filterStart, filterEnd, category]);
-  const pct = (cur, prev) => prev > 0 ? Math.round((cur - prev) / prev * 100) : null;
-  const lostPct = (netSales.length + oosLog.length) > 0 ? Math.round(oosLog.length / (netSales.length + oosLog.length) * 100) : 0;
-  const maxHour = Math.max(1, ...hourData.map(h => h.value));
+function InsightOverviewTab({ log, returnsLog, productPhotoMap, filterStart, filterEnd, filterLabel, orders, filterMode, filterDate, category = "both" }) {/*@lifted useInsightOverviewEngine (engine/insightsOverview.jsx)*/
+  const {
+    periodLog, filteredReturns, netSales, oosLog, topProd, hourData, topHour, topProducts, series, deltas, pct, lostPct, maxHour,
+  } = useInsightOverviewEngine({ log, returnsLog, productPhotoMap, filterStart, filterEnd, filterLabel, orders, filterMode, filterDate, category });/*@back*/
   const GLASS_STOCK = { background: "rgba(255,255,255,.022)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 16 };
 
   const kpi = (color, glyph, value, label, sub, dv, goodUp) => {
@@ -14430,22 +10991,10 @@ function InsightOverviewTab({ log, returnsLog, productPhotoMap, filterStart, fil
 }
 
 // ─── INSIGHTS: PRODUCT SEARCH TAB ────────────────────────────────────────────
-function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd, category = "both" }) {
-  const [query,  setQuery]  = useState("");
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const catMatch = (e) => category === "both" || inferProductType(e) === category;
-    return log.filter(e =>
-      e.timestamp >= filterStart && e.timestamp < filterEnd &&
-      catMatch(e) &&
-      (q==="" || (e.productName||"").toLowerCase().includes(q))
-    );
-  }, [log, query, filterStart, filterEnd, category]);
-
-  const placedFiltered  = useMemo(() => filtered.filter(e=>e.action==="placed"), [filtered]);
-  const productCounts   = useMemo(() => groupCount(placedFiltered, e=>e.productName), [placedFiltered]);
-  const sizeCounts      = useMemo(() => groupCount(placedFiltered, e=>`Size ${formatSize(e.size)}`), [placedFiltered]);
+function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd, category = "both" }) {/*@lifted useInsightSearchEngine (engine/insightsSearch.jsx)*/
+  const {
+    query, setQuery, filtered, productCounts, sizeCounts,
+  } = useInsightSearchEngine({ log, productPhotoMap, filterStart, filterEnd, category });/*@back*/
 
   return (
     <div>
@@ -14500,40 +11049,10 @@ function InsightProductSearchTab({ log, productPhotoMap, filterStart, filterEnd,
 }
 
 // ─── INSIGHTS: OOS TRACKER TAB ────────────────────────────────────────────────
-function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, filterEnd, filterLabel, category = "both" }) {
-  // OOS count for EVERY period (incl. today) reads the immutable insights_log
-  // (action==="out_of_stock") within [filterStart, filterEnd).
-  //
-  // This replaces a former today-only branch that derived from LIVE orders
-  // filtered by *current* status===OUT_OF_STOCK. That undercounted today: the
-  // 8-min TV auto-collect sweep flips OOS→collected, so most of the day's OOS
-  // orders had already left OUT_OF_STOCK and dropped out of the count (e.g. 60
-  // events → 1 shown). insights_log records every OOS transition (sneaker AND
-  // clothing — clothing OOS is logged with action "out_of_stock" by
-  // setClothingRefillStatus), so today now matches the historical days exactly.
-  // dedupe-by-orderNumber (a flapped order counts once) + exclude returned
-  // orderNumbers (if ultimately returned, its OOS transitions don't count —
-  // same rule as Net Sales).
-  const oosLog = useMemo(
-    () => oosEventsForPeriod({ log, returnsLog, filterStart, filterEnd, category }),
-    [log, returnsLog, filterStart, filterEnd, category]
-  );
-  const [openProduct, setOpenProduct] = useState(null);
-
-  // Group OOS events by product, then by size
-  const byProductData = useMemo(() => {
-    const map = {};
-    oosLog.forEach(e => {
-      const name = e.productName || "Unknown";
-      if (!map[name]) map[name] = { name, total: 0, sizes: {} };
-      map[name].total += 1;
-      const sz = e.size || "—";
-      map[name].sizes[sz] = (map[name].sizes[sz] || 0) + 1;
-    });
-    return Object.values(map).sort((a, b) => b.total - a.total);
-  }, [oosLog]);
-
-  const totalOOS = oosLog.length;
+function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, filterEnd, filterLabel, category = "both" }) {/*@lifted useInsightOosEngine (engine/insightsOos.jsx)*/
+  const {
+    oosLog, openProduct, setOpenProduct, byProductData, totalOOS,
+  } = useInsightOosEngine({ log, returnsLog, productPhotoMap, filterStart, filterEnd, filterLabel, category });/*@back*/
 
   if (oosLog.length === 0) {
     return (
@@ -14597,41 +11116,10 @@ function InsightOOSTrackerTab({ log, returnsLog, productPhotoMap, filterStart, f
 // In "Both" mode, sneaker and clothing sizes render as two separate charts
 // with their own normalization — the two size systems (numeric 3..11 and
 // letters S..XXXL) don't share a meaningful axis.
-function InsightSizePopularityTab({ log, filterStart, filterEnd, filterLabel, category = "both" }) {
-  const [catFilter, setCat] = useState("all");
-  const catMatch = (e) => category === "both" || inferProductType(e) === category;
-
-  // Demand histogram, NOT fulfilment. Counts `action === "placed"` events
-  // (one per cart line at checkout). A subsequent return doesn't erase the
-  // customer's expressed intent, so we deliberately do not exclude returned
-  // orderNumbers here — but we DO dedupe by orderNumber so a duplicate
-  // `placed` write (rare but possible) doesn't inflate the histogram.
-  const placed = useMemo(
-    () => {
-      const raw = log.filter(e => e.action === "placed" && e.timestamp >= filterStart && e.timestamp < filterEnd && e.size && catMatch(e));
-      return dedupeByOrderNumber(raw);
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [log, filterStart, filterEnd, category]
-  );
-  const cats   = useMemo(() => ["all", ...new Set(placed.map(e => e.productCategory).filter(Boolean))], [placed]);
-  const subset = useMemo(() => catFilter === "all" ? placed : placed.filter(e => e.productCategory === catFilter), [placed, catFilter]);
-
-  // Split by productType so each chart bucketizes only its own size system.
-  const sneakerSizes = useMemo(() => {
-    const grouped = groupCount(subset.filter(e => inferProductType(e) === "sneaker"), e => e.size);
-    return grouped.sort((a, b) => parseFloat(a.label) - parseFloat(b.label));
-  }, [subset]);
-  const clothingSizes = useMemo(() => {
-    const grouped = groupCount(subset.filter(e => inferProductType(e) === "clothing"), e => e.size);
-    // compareSizes, not CLOTHING_SIZES.indexOf: a size added later in the
-    // Taxonomy tab (5XL, …) sorts into place instead of jumping to the front
-    // on indexOf's -1.
-    return grouped.sort((a, b) => compareSizes(a.label, b.label));
-  }, [subset]);
-
-  const showSneaker  = (category === "sneaker"  || category === "both") && sneakerSizes.length > 0;
-  const showClothing = (category === "clothing" || category === "both") && clothingSizes.length > 0;
+function InsightSizePopularityTab({ log, filterStart, filterEnd, filterLabel, category = "both" }) {/*@lifted useInsightSizesEngine (engine/insightsSizes.jsx)*/
+  const {
+    catFilter, setCat, cats, sneakerSizes, clothingSizes, showSneaker, showClothing,
+  } = useInsightSizesEngine({ log, filterStart, filterEnd, filterLabel, category });/*@back*/
 
   // One bar chart panel — shared by both sneaker and clothing renders. Each
   // panel normalizes to its own max so a small clothing group doesn't appear
@@ -14721,34 +11209,10 @@ function InsightSizePopularityTab({ log, filterStart, filterEnd, filterLabel, ca
 }
 
 // ─── INSIGHTS: BUSIEST TIMES TAB ─────────────────────────────────────────────
-function InsightBusiestTimesTab({ log, filterStart, filterEnd, filterLabel, category = "both" }) {
-  // Same dedupe rule as Size Popularity — one placed event per orderNumber,
-  // so a double-fire checkout doesn't bias the hour/day histograms.
-  const placed = useMemo(() => {
-    const catMatch = (e) => category === "both" || inferProductType(e) === category;
-    const raw = log.filter(e => e.action === "placed" && e.timestamp >= filterStart && e.timestamp < filterEnd && catMatch(e));
-    return dedupeByOrderNumber(raw);
-  }, [log, filterStart, filterEnd, category]);
-
-  // Build all 24 hours (8am-8pm shown), use full hour granularity
-  const hourData = useMemo(() => {
-    const counts = {};
-    placed.forEach(e => { const h=new Date(e.timestamp).getHours(); counts[h]=(counts[h]||0)+1; });
-    return Array.from({length:24},(_,h)=>({
-      hour: h,
-      label: `${h%12||12}${h<12?"a":"p"}`,
-      value: counts[h] || 0,
-    }));
-  }, [placed]);
-  const hourMax = Math.max(...hourData.map(d => d.value), 1);
-  const peakHour = hourData.reduce((b, c) => c.value > (b?.value || 0) ? c : b, null);
-
-  const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-  const dayData = useMemo(() =>
-    DAYS.map((label,d)=>({ label, value:placed.filter(e=>new Date(e.timestamp).getDay()===d).length })),
-  [placed]);
-  const dayMax = Math.max(...dayData.map(d => d.value), 1);
-  const peakDay = dayData.reduce((b, c) => c.value > (b?.value || 0) ? c : b, null);
+function InsightBusiestTimesTab({ log, filterStart, filterEnd, filterLabel, category = "both" }) {/*@lifted useInsightTimesEngine (engine/insightsTimes.jsx)*/
+  const {
+    placed, hourData, hourMax, peakHour, dayData, dayMax, peakDay,
+  } = useInsightTimesEngine({ log, filterStart, filterEnd, filterLabel, category });/*@back*/
 
   return (
     <div>
@@ -14830,12 +11294,10 @@ function InsightBusiestTimesTab({ log, filterStart, filterEnd, filterLabel, cate
 }
 
 // ─── INSIGHTS: RETURNS TAB ───────────────────────────────────────────────────
-function InsightReturnsTab({ returnsLog, productPhotoMap, filterStart, filterEnd, filterLabel, category = "both" }) {
-  const filtered = useMemo(() => {
-    const catMatch = (r) => category === "both" || inferProductType(r) === category;
-    return returnsLog.filter(r => (r.timestamp||"") >= filterStart && (r.timestamp||"") < filterEnd && catMatch(r));
-  }, [returnsLog, filterStart, filterEnd, category]);
-  const byProduct = useMemo(() => groupCount(filtered, r => r.productName || "Unknown"),  [filtered]);
+function InsightReturnsTab({ returnsLog, productPhotoMap, filterStart, filterEnd, filterLabel, category = "both" }) {/*@lifted useInsightReturnsEngine (engine/insightsReturns.jsx)*/
+  const {
+    filtered, byProduct,
+  } = useInsightReturnsEngine({ returnsLog, productPhotoMap, filterStart, filterEnd, filterLabel, category });/*@back*/
 
   return (
     <div>
@@ -14898,46 +11360,10 @@ function InsightReturnsTab({ returnsLog, productPhotoMap, filterStart, filterEnd
 // immutable — so historical periods aren't affected by later resolutions or
 // undos. Aggregates by (productId, productName); each row shows total units
 // requested, per-size breakdown, and last-requested timestamp.
-function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, filterEnd, filterLabel, filterMode, filterDate }) {
-  // TODAY reads live /orders (real-time, qty present); past windows read
-  // insights_log "placed" clothing events — /orders rolls over daily, so the old
-  // all-live-orders path undercounted closed windows. Both branches normalise to
-  // { productName, size, qty, timestamp } via the shared helper.
-  const isToday = filterMode === "day" && filterDate === getSADateString();
-  const refillEvents = useMemo(
-    () => clothingRefillEventsForPeriod({ isToday, orders, log, filterStart, filterEnd }),
-    [isToday, orders, log, filterStart, filterEnd]
-  );
-
-  const rows = useMemo(() => {
-    const map = {};
-    refillEvents.forEach(e => {
-      const key = e.productName || "Unknown";
-      if (!map[key]) map[key] = { productName: key, total: 0, sizes: {}, lastAt: "" };
-      map[key].total += e.qty;
-      const sz = e.size || "—";
-      map[key].sizes[sz] = (map[key].sizes[sz] || 0) + e.qty;
-      if ((e.timestamp || "") > map[key].lastAt) map[key].lastAt = e.timestamp || "";
-    });
-    return Object.values(map).sort((a, b) => b.total - a.total || b.lastAt.localeCompare(a.lastAt));
-  }, [refillEvents]);
-
-  const totalUnits     = rows.reduce((n, r) => n + r.total, 0);
-  const totalRequests  = refillEvents.length;
-  const distinctProducts = rows.length;
-
-  const fmtAgo = (iso) => {
-    if (!iso) return "—";
-    const mins = Math.floor((serverNowMs() - new Date(iso).getTime()) / 60000);
-    if (mins < 1)    return "just now";
-    if (mins < 60)   return `${mins}m ago`;
-    const hrs = Math.floor(mins / 60);
-    if (hrs < 24)    return `${hrs}h ago`;
-    const days = Math.floor(hrs / 24);
-    if (days < 30)   return `${days}d ago`;
-    const months = Math.floor(days / 30);
-    return `${months}mo ago`;
-  };
+function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, filterEnd, filterLabel, filterMode, filterDate }) {/*@lifted useInsightClothingEngine (engine/insightsClothing.jsx)*/
+  const {
+    rows, totalUnits, totalRequests, distinctProducts, fmtAgo,
+  } = useInsightClothingEngine({ orders, log, productPhotoMap, filterStart, filterEnd, filterLabel, filterMode, filterDate });/*@back*/
 
   return (
     <div>
@@ -14995,86 +11421,10 @@ function InsightClothingRefillsTab({ orders, log, productPhotoMap, filterStart, 
 // sync). Aggregates by (productName, size) so restock planning sees the most
 // frequently depleted SKUs at the top. Sort: count desc, tiebreak by most
 // recent depletion desc. Local filters: hub pills + product-name search.
-function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, filterEnd, filterLabel, filterMode, filterDate }) {
-  const [hubFilter, setHubFilter] = useState("all");
-  const [searchTerm, setSearchTerm] = useState("");
-
-  // Day-mode + today uses live orders (no log lag); every other window pulls
-  // from insights_log filtered to action="stock_depleted" so past days survive
-  // the daily orderNumber reset that overwrites /orders/{id}. Same pattern as
-  // InsightOOSTrackerTab. dedupeByOrderNumber handles re-fires from undo-redo.
-  const events = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    let raw;
-    if (filterMode === "day" && filterDate === getSADateString()) {
-      raw = (orders || [])
-        .filter(o => o.displayRefillStatus === "stockDepleted")
-        .filter(o => {
-          const ts = o.displayRefillStockDepletedAt;
-          return ts && ts >= filterStart && ts < filterEnd;
-        })
-        .map(o => ({
-          orderNumber:  o.id,
-          productName:  o.productName || "Unknown",
-          size:         sourceDisplaySize(o) || "—",
-          hub:          o.displayRefilledBy || o.displayRefillHub || "—",
-          timestamp:    o.displayRefillStockDepletedAt,
-        }));
-    } else {
-      raw = (log || [])
-        .filter(e => e.action === "stock_depleted" && e.timestamp >= filterStart && e.timestamp < filterEnd)
-        .map(e => ({
-          orderNumber:  e.orderNumber,
-          productName:  e.productName || "Unknown",
-          size:         e.size || "—",
-          hub:          e.displayRefilledBy || e.placedAtHub || "—",
-          timestamp:    e.timestamp,
-        }));
-    }
-    return dedupeByOrderNumber(raw)
-      .filter(e => hubFilter === "all" || e.hub === hubFilter)
-      .filter(e => !q || (e.productName || "").toLowerCase().includes(q));
-  }, [orders, log, filterStart, filterEnd, filterMode, filterDate, hubFilter, searchTerm]);
-
-  // Group by (product, size), keep total + lastTimestamp + hub set.
-  const rows = useMemo(() => {
-    const map = {};
-    events.forEach(e => {
-      const k = `${e.productName}__${e.size}`;
-      if (!map[k]) map[k] = { productName: e.productName, size: e.size, count: 0, lastAt: "", hubs: new Set() };
-      map[k].count += 1;
-      if (e.timestamp > map[k].lastAt) map[k].lastAt = e.timestamp;
-      if (e.hub && e.hub !== "—") map[k].hubs.add(e.hub);
-    });
-    return Object.values(map)
-      .map(r => ({ ...r, hubs: [...r.hubs] }))
-      .sort((a, b) => b.count - a.count || b.lastAt.localeCompare(a.lastAt));
-  }, [events]);
-
-  // "X ago" using the same nowTick-free approach as the other Insights tabs —
-  // good-enough relative time, recomputed on each render (parent re-renders on
-  // filter changes; absolute precision isn't needed).
-  const fmtAgo = (iso) => {
-    if (!iso) return "—";
-    const mins = Math.floor((serverNowMs() - new Date(iso).getTime()) / 60000);
-    if (mins < 1)    return "just now";
-    if (mins < 60)   return `${mins}m ago`;
-    const hrs = Math.floor(mins / 60);
-    if (hrs < 24)    return `${hrs}h ago`;
-    const days = Math.floor(hrs / 24);
-    if (days < 30)   return `${days}d ago`;
-    const months = Math.floor(days / 30);
-    return `${months}mo ago`;
-  };
-
-  const hubLabel = (h) => HUB_LABELS[h] || h;
-  // Sections: the hub pills are the registry's hubs in this viewer's sections
-  // (Hub 1, Hub 2 for a Section 2 account, as before).
-  const { canSee: canSeeDepleted, registry: depletedNet } = useMySections();
-  const depletedHubOpts = [["all", "All"], ...warehouseHubGroups(depletedNet, canSeeDepleted)
-    .flatMap((g) => g.items).filter((h) => h.id !== TRIAL_HUB).map((h) => [h.id, h.label])];
-  const totalEvents = events.length;
-  const distinctSkus = rows.length;
+function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, filterEnd, filterLabel, filterMode, filterDate }) {/*@lifted useInsightDepletedEngine (engine/insightsDepleted.jsx)*/
+  const {
+    hubFilter, setHubFilter, searchTerm, setSearchTerm, rows, fmtAgo, hubLabel, depletedHubOpts, totalEvents, distinctSkus,
+  } = useInsightDepletedEngine({ orders, log, productPhotoMap, filterStart, filterEnd, filterLabel, filterMode, filterDate });/*@back*/
 
   return (
     <div>
@@ -15144,62 +11494,10 @@ function InsightStockDepletedTab({ orders, log, productPhotoMap, filterStart, fi
 // Counts orders marked "ready" (not placed), deducts returns for the same
 // period, then ranks products by net units sold. Cards are tappable to reveal
 // a size breakdown for that product.
-function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart, filterEnd, filterLabel, orders, filterMode, filterDate, category = "both" }) {
-  const [expanded, setExpanded] = useState(new Set());
-
-  // Today (day mode anchored on today's date): derive from live orders so the
-  // headline matches Source's "Today's Request" in real time. Historical
-  // days + week/month/year/all-time read from insights_log (immutable). Both
-  // branches → dedupe by orderNumber + exclude returned orderNumbers so this
-  // tab's totals reconcile exactly with Overview · Net Sales.
-  // Net entries = "ready" log events for the period (incl. today), deduped by
-  // orderNumber with returns excluded — shared with Overview · Net Sales via
-  // readyEventsForPeriod, so the two reconcile exactly. The former live-orders
-  // "today" path over-counted auto-collected OOS orders (OUT_OF_STOCK→COLLECTED)
-  // as sales; "ready" log events never include those.
-  const readyLog = useMemo(
-    () => readyEventsForPeriod({ log, returnsLog, filterStart, filterEnd, category }),
-    [log, returnsLog, filterStart, filterEnd, category]
-  );
-
-  const netByProduct = useMemo(() => {
-    const map = {};
-    readyLog.forEach(e => {
-      const name = e.productName || "Unknown";
-      map[name] = (map[name] || 0) + 1;
-    });
-    return map;
-  }, [readyLog]);
-
-  const sizesByProduct = useMemo(() => {
-    const map = {};
-    readyLog.forEach(e => {
-      const name = e.productName || "Unknown";
-      const sz   = String(e.size || "?");
-      if (!map[name]) map[name] = {};
-      map[name][sz] = (map[name][sz] || 0) + 1;
-    });
-    return map;
-  }, [readyLog]);
-
-  const ranked = useMemo(() =>
-    Object.entries(netByProduct)
-      .map(([name, net]) => ({ name, net }))
-      .filter(p => p.net > 0)
-      .sort((a, b) => b.net - a.net),
-    [netByProduct]
-  );
-
-  const totalNet   = useMemo(() => ranked.reduce((s, p) => s + p.net, 0), [ranked]);
-  const maxNet     = ranked[0]?.net || 1;
-
-  const toggleCard = (name) => {
-    setExpanded(prev => {
-      const next = new Set(prev);
-      next.has(name) ? next.delete(name) : next.add(name);
-      return next;
-    });
-  };
+function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart, filterEnd, filterLabel, orders, filterMode, filterDate, category = "both" }) {/*@lifted useInsightSalesEngine (engine/insightsSales.jsx)*/
+  const {
+    expanded, sizesByProduct, ranked, totalNet, maxNet, toggleCard,
+  } = useInsightSalesEngine({ log, returnsLog, productPhotoMap, filterStart, filterEnd, filterLabel, orders, filterMode, filterDate, category });/*@back*/
 
   return (
     <div>
@@ -15304,101 +11602,11 @@ function InsightSalesSummaryTab({ log, returnsLog, productPhotoMap, filterStart,
 // own. Synchronous rejections (rate limit, concurrent run, permission) surface
 // as triggerError. The Run buttons are super-admin-only because the function's
 // assertAdmin only accepts a super-admin email.
-function InsightReorderTab({ productPhotoMap }) {
-  const { isSuperAdmin } = usePermissions();
-  const [status, setStatus]   = useState(null);
-  const [latest, setLatest]   = useState(null);
-  const [statusLoaded, setStatusLoaded] = useState(false);
-  const [latestLoaded, setLatestLoaded] = useState(false);
-  const [triggering,   setTriggering]   = useState(false);
-  const [triggerError, setTriggerError] = useState(null);
-
-  // ── Subscribe to both RTDB nodes for the duration of the tab's mount.
-  // Cancel callbacks (third arg to onValue) ensure statusLoaded/latestLoaded
-  // flip even when Firebase denies the read, so the tab never hangs on
-  // "Loading…" forever. CR finding #1.
-  useEffect(() => {
-    const u1 = onValue(
-      ref(database, "insights/reorderPlan/status"),
-      snap => { setStatus(snap.val()); setStatusLoaded(true); },
-      err  => { console.warn("reorderPlan/status read error:", err.message); setStatusLoaded(true); }
-    );
-    const u2 = onValue(
-      ref(database, "insights/reorderPlan/latest"),
-      snap => { setLatest(snap.val()); setLatestLoaded(true); },
-      err  => { console.warn("reorderPlan/latest read error:", err.message);  setLatestLoaded(true); }
-    );
-    return () => { u1(); u2(); };
-  }, []);
-
-  const runAnalysis = (force = false) => {
-    setTriggering(true);
-    setTriggerError(null);
-    const callable = httpsCallable(functions, "analyzeReorderNeeds");
-    callable(force ? { force: true } : {}).catch(err => {
-      const code = err.code || "";
-      // deadline-exceeded ≈ "still working" — expected for real runs.
-      if (code === "deadline-exceeded" || code === "functions/deadline-exceeded") return;
-      setTriggerError(err.message || "Failed to start analysis.");
-    });
-    // Re-enable the button after ~2 s. By then the function has either rejected
-    // at the gate (catch above fires) or written state:"running" (subscription
-    // updates the UI). Re-clicking after the lock is held just gets rejected.
-    setTimeout(() => setTriggering(false), 2000);
-  };
-
-  // ── Display helpers (scoped to this component to keep them grep-near the JSX).
-  const fmtDate = ms => {
-    if (!ms) return "—";
-    const d = new Date(ms);
-    return d.toLocaleDateString("en-ZA", { year:"numeric", month:"short", day:"numeric" })
-         + " · " + d.toLocaleTimeString("en-ZA", { hour:"2-digit", minute:"2-digit" });
-  };
-  const fmtDuration = ms => {
-    if (!ms || ms < 0) return "—";
-    const s = Math.round(ms / 1000);
-    if (s < 60) return `${s}s`;
-    return `${Math.floor(s / 60)}m ${s % 60}s`;
-  };
-
-  const allLoaded = statusLoaded && latestLoaded;
-  const state     = status?.state ?? null;
-  const running   = state === "running";
-  const errored   = state === "error";
-  const hasPlan   = !!(latest && latest.plan);
-  const canRun    = isSuperAdmin && !triggering && !running;
-
-  // ── Action / priority styling. Kept inline so the badge meaning is visible
-  // when reading the JSX below.
-  const ACTION_STYLE = {
-    reorder:    { label: "Reorder",    bg: "rgba(34,197,94,.12)",  border: "rgba(34,197,94,.5)",  color: "#86EFAC" },
-    review:     { label: "Review",     bg: "rgba(245,158,11,.12)", border: "rgba(245,158,11,.5)", color: "#FCD34D" },
-    slow_mover: { label: "Slow mover", bg: "rgba(251,146,60,.12)", border: "rgba(251,146,60,.5)", color: "#FDBA74" },
-    skip:       { label: "Skip",       bg: "rgba(255,255,255,.04)", border: "rgba(255,255,255,.18)", color: "rgba(255,255,255,.5)" },
-  };
-  const PRIORITY_COLOR = { high: "#F87171", medium: "#F59E0B", low: "rgba(255,255,255,.45)" };
-  const ACTION_ORDER   = ["reorder", "review", "slow_mover", "skip"];
-  const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 };
-
-  // ── Group + sort recommendations once per plan change.
-  const groupedRecs = useMemo(() => {
-    if (!hasPlan || !Array.isArray(latest.plan.recommendations)) return {};
-    const groups = { reorder: [], review: [], slow_mover: [], skip: [] };
-    for (const r of latest.plan.recommendations) {
-      const action = ACTION_STYLE[r.action] ? r.action : "skip";
-      groups[action].push(r);
-    }
-    for (const k of Object.keys(groups)) {
-      groups[k].sort((a, b) => {
-        const ap = PRIORITY_ORDER[a.priority] ?? 9;
-        const bp = PRIORITY_ORDER[b.priority] ?? 9;
-        if (ap !== bp) return ap - bp;
-        return (b.totalSuggested || 0) - (a.totalSuggested || 0);
-      });
-    }
-    return groups;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [latest && latest.generatedAt]);
+function InsightReorderTab({ productPhotoMap }) {/*@lifted useInsightReorderEngine (engine/insightsReorder.jsx)*/
+  const {
+    isSuperAdmin, status, latest, triggering, triggerError, setTriggerError, runAnalysis, fmtDate, fmtDuration, allLoaded, running, errored, hasPlan,
+    canRun, ACTION_STYLE, PRIORITY_COLOR, ACTION_ORDER, groupedRecs,
+  } = useInsightReorderEngine({ productPhotoMap });/*@back*/
 
   // ── Style fragments reused inside the render below.
   const cardBase = { background:"rgba(255,255,255,.024)", border:"1px solid rgba(255,255,255,.08)", borderRadius:14, padding:"14px 16px", marginBottom:10 };
@@ -15691,273 +11899,12 @@ const INSIGHT_TAB_ICON = {
   reorder:          <path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15l-1.9-4.1L5.5 9l4.6-1.4L12 3z" />,
 };
 
-function InsightsView({ onExit, ordersHeld = false }) {
-  const isDesktop = !useIsNarrow(1024);
-  const [tab,        setTab]        = usePersistedTab("insights", "overview");
-  const [filterMode, setFilterMode] = useState("day");
-  const [filterDate, setFilterDate] = useState(() => getSADateString());
-  // Phase 12D: product-type filter ("sneaker" | "clothing" | "both"). Applied
-  // in 6 of 9 tabs; hidden on tabs where it doesn't make sense (sizes,
-  // depleted, clothing-refills).
-  const category = "both";   // category toggle removed — reports show all types
-  // Phase 14C: top-level store filter — slices every Insights tab to a
-  // subset of events tagged with placedAtHub. "all" is current behavior,
-  // "central" keeps hub1/hub2 events, "pine" keeps hub3 events. Events
-  // missing placedAtHub (pre-14B history) are excluded by Central/Pine
-  // until the backfill stamps them.
-  const [storeFilter, setStoreFilter] = useState("all");
-  const [auditOpen,  setAuditOpen]  = useState(false);
-  const touchStartX = useRef(null);
-  const returnsLog = useReturnsLog();
-  const products   = useProducts();
-  // Unscoped read: held like the main feed while the record cannot vouch for
-  // "no shop pin" (a saved copy without destShop — CodeRabbit, #1027).
-  const orders     = useOrders(null, !ordersHeld);
-
-  // Compute filterStart / filterEnd (exclusive) / filterLabel from mode + anchor date.
-  const { filterStart, filterEnd, filterLabel } = useMemo(() => {
-    // All Time short-circuit — sentinel ISO strings that pass every
-    // existing `iso >= filterStart && iso < filterEnd` comparison in tabs.
-    // Day-mode special branches naturally skip because filterMode !== "day".
-    if (filterMode === "all") {
-      return {
-        filterStart: "0000-01-01T00:00:00.000Z",
-        filterEnd:   "9999-12-31T23:59:59.999Z",
-        filterLabel: "All Time",
-      };
-    }
-    const base = dateStrToLocal(filterDate);
-    let start, end, label;
-    if (filterMode === "day") {
-      start = new Date(base); start.setHours(0,0,0,0);
-      end   = new Date(base); end.setDate(end.getDate()+1); end.setHours(0,0,0,0);
-      label = filterDate === getSADateString() ? "today"
-        : base.toLocaleDateString([], { day:"numeric", month:"short", year:"numeric" });
-    } else if (filterMode === "week") {
-      const dow = (base.getDay()+6)%7;
-      start = new Date(base); start.setDate(base.getDate()-dow); start.setHours(0,0,0,0);
-      end   = new Date(start); end.setDate(start.getDate()+7);
-      const sunday = new Date(end.getTime()-1);
-      const fmt = d => `${d.getDate()} ${_MONTHS[d.getMonth()].slice(0,3)}`;
-      label = `${fmt(start)} – ${fmt(sunday)}`;
-    } else if (filterMode === "month") {
-      start = new Date(base.getFullYear(), base.getMonth(), 1);
-      end   = new Date(base.getFullYear(), base.getMonth()+1, 1);
-      label = `${_MONTHS[base.getMonth()]} ${base.getFullYear()}`;
-    } else {
-      // year
-      start = new Date(base.getFullYear(), 0, 1);
-      end   = new Date(base.getFullYear()+1, 0, 1);
-      label = `${base.getFullYear()}`;
-    }
-    return { filterStart: start.toISOString(), filterEnd: end.toISOString(), filterLabel: label };
-  }, [filterMode, filterDate]);
-
-  // ─── THE LOG, WINDOWED ────────────────────────────────────────────────────
-  // This used to be `useInsightsLog()` — all 35.99 MB of /insights_log, on
-  // every mount, whichever period was selected. It now reads the window that
-  // is actually on screen: rollup nodes for the finished days, a bounded live
-  // read for today and for a partial day at an edge. Same events, same order,
-  // same numbers (src/insights/rollupWindow.test.js proves that against a real
-  // trading day); the selectors below are untouched.
-  //
-  // saDay, not a clock: this is an effect dependency, and a till is left open
-  // across midnight, so the day boundary has to move without the read re-running
-  // on every render. Same helper the other two all-time screens use.
-  const insightsSaDay = useSaDayTick();
-  const insightsAuthReady = useAuthReady();
-  // ── THE WINDOW IS WIDER THAN THE ONE ON SCREEN, ON PURPOSE ───────────────
-  // The Overview KPIs carry a "vs previous" figure, and it is computed by
-  // running the same selectors over the PREVIOUS equal-length window
-  // (InsightOverviewTab's `deltas`). With an array holding only the selected
-  // period those chips read zero and vanish — a rendered figure quietly
-  // changing, which is the one thing this work is not allowed to do. So the
-  // read covers the period AND the period before it, and every selector still
-  // filters to its own bounds exactly as before. (Fable-vs-spec review.)
-  const logStart = useMemo(() => {
-    const a = Date.parse(filterStart);
-    const b = Date.parse(filterEnd);
-    if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return filterStart;
-    const prev = a - (b - a);
-    // The All Time sentinel is already before everything; doubling it just
-    // overflows into an unusable date.
-    if (!Number.isFinite(prev) || prev < 0) return filterStart;
-    return new Date(prev).toISOString();
-  }, [filterStart, filterEnd]);
-  const { log, totals: logTotals } = useInsightsWindow({
-    startIso: logStart,
-    endIso: filterEnd,
-    allTime: filterMode === "all",
-    enabled: insightsAuthReady,
-    saDay: insightsSaDay,
-  });
-
-  // Pre-filter the three event streams by storeFilter so every downstream
-  // tab/audit consumes an already-narrowed slice. dedupeByOrderNumber and
-  // excludeReturnedOrderNumbers continue to operate on whatever passes through.
-  // Central treats missing placedAtHub as Central — historical events
-  // pre-date Phase 14B and were all placed in the central universe, so the
-  // filter is self-healing without a backfill. Pine stays strict.
-  // Stores are now three: Marathon PE, Trophy, Pine. Events tag placedAtHub
-  // (hub1/hub2 = the central pair, hub3 = Pine) and newer ones a destShop. Pine =
-  // hub3. Trophy = events explicitly tagged trophy. Marathon PE = the main store:
-  // its own destShop OR the untagged central history (so nothing goes missing).
-  // Sections: the SHOP decides now, not the hub — Hub 3 serves Pine and
-  // Concrete. The predicate is the day rollup's own storeBucketOf (through
-  // insightsStoreMatcher), so this filter and the stored per-store counts are
-  // one definition. Untagged history still reads: hub3 → Pine, the rest →
-  // Marathon PE.
-  const matchesStore = useMemo(() => insightsStoreMatcher(storeFilter), [storeFilter]);
-  const { canSee: canSeeIns, registry: insNet } = useMySections();
-  const filteredLog        = useMemo(() => log.filter(matchesStore),         [log, matchesStore]);
-  // ─── "N EVENTS IN VIEW" IS NOT THE WINDOW'S COUNT ────────────────────────
-  // It never was: it counted every event this store has ever logged, sliced by
-  // the store filter, whatever period was selected. The log array no longer
-  // holds all of history, so the number comes from the counter the rollup
-  // sweep keeps over its own walk — the same arithmetic over the same events,
-  // and a few hundred bytes instead of 35.99 MB.
-  //
-  // THE FALLBACK COUNTS THE PERIOD, NOT THE ARRAY. Before the rollup is
-  // readable there is no all-time figure to show, so this counts what is
-  // loaded — and what is loaded is the selected period PLUS the previous one,
-  // because the Overview deltas need it. Counting `filteredLog` would show
-  // close to double. It is still not the all-time number the label promises;
-  // it is the closest honest thing available until the rule is pasted, and the
-  // rollup doc says so. (Sonnet architect re-review.)
-  const allTimeEventCount = useMemo(() => {
-    if (logTotals) {
-      if (storeFilter === "all") return logTotals.n;
-      const key = insightsBucketKey(storeFilter);
-      return Number(logTotals[key]) || 0;
-    }
-    return filteredLog.filter(
-      (e) => e && e.timestamp >= filterStart && e.timestamp < filterEnd,
-    ).length;
-  }, [logTotals, storeFilter, filteredLog, filterStart, filterEnd]);
-  const filteredReturnsLog = useMemo(() => returnsLog.filter(matchesStore),  [returnsLog, matchesStore]);
-  const filteredOrders     = useMemo(() => orders.filter(matchesStore),      [orders, matchesStore]);
-
-  // ── ORDER AUDIT — runs in-memory, renders to a modal ─────────────────────
-  // Phase 14C: respects the storeFilter via filteredOrders / filteredReturnsLog,
-  // so the audit reflects the same slice the user is viewing.
-  const audit = useMemo(() => {
-    const today = getSADateString();
-    // "display_request" = a wall-walk display refill task (displayRequestCore.js):
-    // a known state with no customer half, not a corrupt status.
-    const KNOWN = new Set(["ready","collected","out_of_stock","tomorrow","on_hold","incoming","coming_tomorrow","display_request"]);
-    const onTodayCreated = filteredOrders.filter(o => o.createdAt && o.createdAt.slice(0,10) === today);
-
-    // Status distributions
-    const byStatusAll = {};
-    const byStatusToday = {};
-    filteredOrders.forEach(o => {
-      const s = o.status === undefined ? "(undefined)" : (o.status || "(empty)");
-      byStatusAll[s] = (byStatusAll[s] || 0) + 1;
-    });
-    onTodayCreated.forEach(o => {
-      const s = o.status === undefined ? "(undefined)" : (o.status || "(empty)");
-      byStatusToday[s] = (byStatusToday[s] || 0) + 1;
-    });
-
-    // Order number gaps + duplicates. Sneaker orders only — clothing "Shop
-    // Refill" ids are R{n}-{i} (their own counter), which would digit-strip to
-    // bogus numbers (R001-1 → 11) and fake duplicates/gaps in this sneaker audit.
-    const todayNums = onTodayCreated
-      .filter(o => o.customerName !== "Shop Refill")
-      // The SHARED 001–999 sequence only. A store with its own sequence keys
-      // its orders "P001": digit-stripped that is 1, a fake duplicate of "001".
-      .filter(o => isSharedSequenceOrderKey(o.id))
-      .map(o => parseInt(String(o.id).replace(/[^0-9]/g, ""), 10))
-      .filter(n => !isNaN(n));
-    const minNum = todayNums.length ? Math.min(...todayNums) : null;
-    const maxNum = todayNums.length ? Math.max(...todayNums) : null;
-    const present = new Set(todayNums);
-    const gaps = [];
-    if (minNum !== null && maxNum !== null) {
-      for (let i = minNum; i <= maxNum; i++) if (!present.has(i)) gaps.push(i);
-    }
-    const dupCount = {};
-    todayNums.forEach(n => { dupCount[n] = (dupCount[n] || 0) + 1; });
-    const dups = Object.entries(dupCount).filter(([, c]) => c > 1).map(([n, c]) => ({ orderNumber: n, count: c }));
-
-    const ordersNoStatus = onTodayCreated.filter(o => !o.status || String(o.status).trim() === "");
-    const ordersUnknownStatus = onTodayCreated.filter(o => o.status && !KNOWN.has(o.status));
-    const softDeleted = onTodayCreated.filter(o => o.deleted === true || o.removed === true || o.archived === true);
-    const multiStamp = onTodayCreated.filter(o => {
-      const stamps = [o.readyAt, o.outOfStockAt, o.comingTomorrowAt].filter(Boolean);
-      return stamps.length > 1;
-    });
-
-    const ready     = onTodayCreated.filter(o => o.status === STATUS.READY).length;
-    const collected = onTodayCreated.filter(o => o.status === STATUS.COLLECTED).length;
-    const oos       = onTodayCreated.filter(o => o.status === STATUS.OUT_OF_STOCK).length;
-    const tomorrow  = onTodayCreated.filter(o => o.status === STATUS.COMING_TOMORROW).length;
-    const incoming  = onTodayCreated.filter(o => o.status === STATUS.INCOMING).length;
-    const sumByStatus = ready + collected + oos + tomorrow + incoming;
-
-    const accounted = new Set([STATUS.READY, STATUS.COLLECTED, STATUS.OUT_OF_STOCK, STATUS.COMING_TOMORROW, STATUS.INCOMING, "display_request"]);
-    const unaccounted = onTodayCreated.filter(o => !accounted.has(o.status));
-
-    const returnsToday = filteredReturnsLog.filter(r => (r.timestamp||"").slice(0,10) === today).length;
-
-    return {
-      today,
-      totalAll: filteredOrders.length,
-      totalToday: onTodayCreated.length,
-      byStatusAll, byStatusToday,
-      minNum, maxNum, gaps, dups,
-      ordersNoStatus, ordersUnknownStatus, softDeleted, multiStamp, unaccounted,
-      ready, collected, oos, tomorrow, incoming, sumByStatus,
-      diff: onTodayCreated.length - sumByStatus,
-      returnsToday,
-      netSales: (ready + collected) - returnsToday,
-    };
-  }, [filteredOrders, filteredReturnsLog]);
-
-
-  // Build name → { photoUrl, photo } lookup for thumbnail display in every tab.
-  // Also indexes by normalized name (lowercase, collapsed spaces, no spaces around
-  // hyphens) so old order names that drifted from the catalog still resolve.
-  const productPhotoMap = useMemo(() => {
-    const normKey = s => s.trim().replace(/\s+/g, ' ').toLowerCase().replace(/\s*-\s*/g, '-');
-    const map = {}, byId = {};
-    products.forEach(p => {
-      if (!p.name) return;
-      const entry = { id: p.id, photoUrl: p.photoUrl || null, photo: p.photo || "", photoUpdatedAt: p.photoUpdatedAt, thumbAt: p.thumbAt };
-      map[p.name] = entry;
-      map[normKey(p.name)] = entry;
-      if (p.id) byId[p.id] = entry;
-    });
-    map[PHOTO_MAP_BY_ID] = byId;
-    return map;
-  }, [products]);
-
-  // Password gate removed — access is governed by the Insights role permission.
-  const handleExit = () => { onExit(); };
-
-  const TABS = [
-    { key:"overview",         label:"Overview" },
-    { key:"sales",            label:"Sales Summary" },
-    { key:"search",           label:"Product Search" },
-    { key:"oos",              label:"Out of Stock" },
-    { key:"sizes",            label:"Size Popularity" },
-    { key:"times",            label:"Busiest Times" },
-    { key:"returns",          label:"Returns" },
-    { key:"clothing-refills", label:"Clothing Refills" },
-    { key:"depleted",         label:"Stock Depleted" },
-    { key:"reorder",          label:"AI Reorder" },
-  ];
-  const tabKeys = TABS.map(t => t.key);
-
-  const handleSwipe = (e) => {
-    if (touchStartX.current === null) return;
-    const dx = e.changedTouches[0].clientX - touchStartX.current;
-    touchStartX.current = null;
-    if (Math.abs(dx) < 50) return;
-    const idx = tabKeys.indexOf(tab);
-    if (dx < 0 && idx < tabKeys.length - 1) setTab(tabKeys[idx + 1]); // left → next
-    if (dx > 0 && idx > 0)                  setTab(tabKeys[idx - 1]); // right → prev
-  };
+function InsightsView({ onExit, ordersHeld = false }) {/*@lifted useInsightsEngine (engine/insights.jsx)*/
+  const {
+    isDesktop, tab, setTab, filterMode, setFilterMode, filterDate, setFilterDate, category, storeFilter, setStoreFilter, auditOpen, setAuditOpen,
+    touchStartX, filterStart, filterEnd, filterLabel, canSeeIns, insNet, filteredLog, allTimeEventCount, filteredReturnsLog, filteredOrders, audit,
+    productPhotoMap, handleExit, TABS, handleSwipe,
+  } = useInsightsEngine({ onExit, ordersHeld });/*@back*/
 
   // Shared tab content — rendered by both the desktop workspace and mobile.
   const content = (
@@ -16471,169 +12418,14 @@ function IOSInstallTooltip() {
     </div>
   );
 }
+/*@lifted core33: MAX_PHOTOS, MAX_VIDEOS (engine/core.jsx)*/
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Group Broadcast (Phase 3)
-// ─────────────────────────────────────────────────────────────────────────────
-// Admin-only screen for sending caption + media broadcasts to selected
-// WhatsApp groups via the broadcast service VM. Access is gated in
-// RoleSelector (the card only renders when isAdmin === true) and in the
-// App view cascade (BROADCAST_GROUPS branch checks isAdmin).
-//
-// Flow:
-//   1. Fetch groups on mount via getBroadcastGroups Cloud Function (us-central1).
-//   2. Multi-select groups, write caption, optionally attach up to 5 media
-//      (uploaded in parallel via uploadBroadcastMedia → Firebase Storage).
-//   3. Send button opens a confirmation modal showing recipient count.
-//   4. On confirm, calls sendBroadcast Cloud Function → on success, pushes
-//      history record to /broadcastHistory and resets the form.
-//   5. Recent Broadcasts section reads /broadcastHistory (top 10).
-
-const MAX_PHOTOS = 50;
-const MAX_VIDEOS = 50;
-
-function BroadcastGroupsView({ authUser, onExit }) {
-  const [groups,      setGroups]      = useState(null);     // null = loading
-  const [loadError,   setLoadError]   = useState(null);
-  const [selectedIds, setSelectedIds] = useState(() => new Set());
-  const [caption,     setCaption]     = useState("");
-  const [media,       setMedia]       = useState([]);
-  const [showConfirm, setShowConfirm] = useState(false);
-  const [sending,     setSending]     = useState(false);
-  const [sendError,   setSendError]   = useState(null);
-  const [sendSuccess, setSendSuccess] = useState(null);
-  const fileInputRef = useRef(null);
-  const history      = useGroupBroadcastHistory();
-
-  async function fetchGroups() {
-    setGroups(null);
-    setLoadError(null);
-    try {
-      const callable = httpsCallable(functionsUS, "getBroadcastGroups");
-      const result   = await callable({});
-      const list     = result.data?.groups || [];
-      list.sort((a, b) => {
-        if (a.isAdmin !== b.isAdmin) return a.isAdmin ? -1 : 1;
-        return String(a.name || "").localeCompare(String(b.name || ""));
-      });
-      setGroups(list);
-    } catch (err) {
-      console.error("getBroadcastGroups failed:", err);
-      setLoadError(err.message || "Failed to load groups.");
-      setGroups([]);
-    }
-  }
-  useEffect(() => { fetchGroups(); }, []);
-
-  const selectedGroups = useMemo(
-    () => (groups || []).filter(g => selectedIds.has(g.id)),
-    [groups, selectedIds]
-  );
-  const totalRecipients = useMemo(
-    () => selectedGroups.reduce((sum, g) => sum + (g.participantCount || 0), 0),
-    [selectedGroups]
-  );
-
-  const photoCount = media.filter(m => m.kind === "image").length;
-  const videoCount = media.filter(m => m.kind === "video").length;
-
-  const hasGroups       = selectedIds.size > 0;
-  const hasCaption      = caption.trim().length > 0;
-  const hasDoneMedia    = media.some(m => m.status === "done");
-  const anyMediaPending = media.some(m => m.status === "uploading");
-  const canSend         = hasGroups && (hasCaption || hasDoneMedia) && !anyMediaPending && !sending;
-
-  function toggleGroup(id) {
-    setSelectedIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  }
-
-  function handleAddMedia(e) {
-    const files = Array.from(e.target.files || []);
-    if (e.target) e.target.value = "";
-    let photosRoom = MAX_PHOTOS - photoCount;
-    let videosRoom = MAX_VIDEOS - videoCount;
-    const items = [];
-    for (const file of files) {
-      const kind = file.type.startsWith("video") ? "video" : "image";
-      if (kind === "image" && photosRoom > 0) {
-        items.push({ id: crypto.randomUUID(), file, previewUrl: URL.createObjectURL(file), kind, name: file.name, status: "uploading" });
-        photosRoom--;
-      } else if (kind === "video" && videosRoom > 0) {
-        items.push({ id: crypto.randomUUID(), file, previewUrl: URL.createObjectURL(file), kind, name: file.name, status: "uploading" });
-        videosRoom--;
-      }
-      // Files past their per-type limit are silently dropped — counts are visible in the UI so the user can see why.
-    }
-    if (items.length === 0) return;
-    setMedia(prev => [...prev, ...items]);
-    items.forEach(item => {
-      uploadBroadcastMedia(item.file)
-        .then(({ url, path }) => {
-          setMedia(prev => prev.map(m => m.id === item.id ? { ...m, status:"done", url, path } : m));
-        })
-        .catch(err => {
-          console.error("Broadcast media upload failed:", item.file?.name, "| type:", item.file?.type || "(empty)", "| size:", item.file?.size, "| err:", err);
-          setMedia(prev => prev.map(m => m.id === item.id ? { ...m, status:"error", error: err.message || String(err) } : m));
-        });
-    });
-  }
-
-  function removeMedia(id) {
-    setMedia(prev => {
-      const item = prev.find(m => m.id === id);
-      if (item?.previewUrl) URL.revokeObjectURL(item.previewUrl);
-      return prev.filter(m => m.id !== id);
-    });
-  }
-
-  async function handleConfirmSend() {
-    setSending(true);
-    setSendError(null);
-    setSendSuccess(null);
-    const t0 = performance.now();
-    try {
-      const mediaUrls = media.filter(m => m.status === "done").map(m => m.url);
-      const groupIds  = [...selectedIds];
-      const callable  = httpsCallable(functionsUS, "sendBroadcast");
-      const result    = await callable({ groupIds, caption: caption.trim(), mediaUrls });
-      const durationMs  = Math.round(performance.now() - t0);
-      const broadcastId = result.data?.broadcastId ?? null;
-
-      push(ref(database, "broadcastHistory"), {
-        timestamp:       serverNowIso(),
-        userEmail:       authUser?.email || null,
-        groupCount:      groupIds.length,
-        totalRecipients,
-        captionPreview:  caption.trim().slice(0, 80),
-        mediaCount:      mediaUrls.length,
-        status:          "ok",
-        broadcastId,
-        durationMs,
-      }).catch(err => console.warn("Failed to save broadcast history:", err));
-
-      setSendSuccess({ broadcastId, durationMs });
-      media.forEach(m => m.previewUrl && URL.revokeObjectURL(m.previewUrl));
-      setSelectedIds(new Set());
-      setCaption("");
-      setMedia([]);
-    } catch (err) {
-      console.error("sendBroadcast failed:", err);
-      setSendError(err.message || "Send failed.");
-    } finally {
-      setSending(false);
-    }
-  }
-
-  function closeModal() {
-    if (sending) return;
-    setShowConfirm(false);
-    setSendError(null);
-    setSendSuccess(null);
-  }
+function BroadcastGroupsView({ authUser, onExit }) {/*@lifted useBroadcastGroupsEngine (engine/broadcastGroups.jsx)*/
+  const {
+    groups, loadError, selectedIds, caption, setCaption, media, showConfirm, setShowConfirm, sending, sendError, sendSuccess, fileInputRef, history,
+    fetchGroups, selectedGroups, totalRecipients, photoCount, videoCount, hasGroups, hasCaption, hasDoneMedia, anyMediaPending, canSend, toggleGroup,
+    handleAddMedia, removeMedia, handleConfirmSend, closeModal,
+  } = useBroadcastGroupsEngine({ authUser, onExit });/*@back*/
 
   return (
     <div style={{ minHeight:"100vh", background:BG, color:"#fff", fontFamily:FONT, paddingBottom:"3rem" }}>
@@ -16839,15 +12631,7 @@ function BroadcastHistoryRow({ item }) {
     </div>
   );
 }
-
-function bcastRelTime(date) {
-  const diff = Math.floor((serverNowMs() - date.getTime()) / 1000);
-  if (diff < 60)     return "just now";
-  if (diff < 3600)   { const m = Math.floor(diff / 60);    return `${m} min${m === 1 ? "" : "s"} ago`; }
-  if (diff < 86400)  { const h = Math.floor(diff / 3600);  return `${h} hr${h === 1 ? "" : "s"} ago`; }
-  if (diff < 604800) { const d = Math.floor(diff / 86400); return `${d} day${d === 1 ? "" : "s"} ago`; }
-  return date.toLocaleDateString();
-}
+/*@lifted core34: bcastRelTime (engine/core.jsx)*/
 
 function BroadcastConfirmModal({ selectedGroups, totalRecipients, caption, donePhotoCount, doneVideoCount, sending, sendError, sendSuccess, onCancel, onConfirm }) {
   const success = !!sendSuccess;
