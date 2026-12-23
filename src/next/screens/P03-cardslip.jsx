@@ -13,7 +13,7 @@ import React from "react";
 import { SB_MAX_PHOTOS, clockOf, dayLabel, useTillSlipEngine } from "../../components/cardrecon/CardSlipScreen.engine.jsx";
 import { useCardSlip } from "../hosts/P03-cardslip.jsx";
 import { Button, Group, Icon, Page, Row, SkeletonRows, State, Warn } from "../kit";
-import { Field } from "../parts";
+import { CurrentAppRow, Field } from "../parts";
 import { writeSwitch } from "../writes";
 
 // A phone browser opens a file input only when its label can see it: the input
@@ -132,7 +132,7 @@ export function CardSlip() {
     <Page title="Card Slip" context={<div className="nx-t-sub nx-l2" style={{ minHeight: 20 }}>{E ? dayLabel(E.day) : ""}</div>}>
       {tills === null ? <SkeletonRows n={3} photo={29} />
         : tills.length === 0 ? <State icon="card" title="Not Set Up Yet" text="Your till's card machine isn't set up here yet. Tell Junid." />
-        : tills.map((t) => <TillSlip key={t.tid} till={t} live={E.confirmed} sent={E.sentByTid[t.tid]} onSent={E.recheck} />)}
+        : <><CurrentAppRow screen="shop.cardslip" may={[mayWrite("slip")]} />{tills.map((t) => <TillSlip key={t.tid} till={t} live={E.confirmed} sent={E.sentByTid[t.tid]} onSent={E.recheck} />)}</>}
     </Page>
   );
 }
