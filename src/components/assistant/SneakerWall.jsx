@@ -38,29 +38,31 @@ const WALL_CSS = `
   /* TRUE BLACK (Junid, 2026-10-19): ground #000, tile placeholder #0a0a0a,
      drawer and modal surfaces #050505 with a 1px #1c1c1c border. Every grey
      caption is at least 4.5:1 on its ground (#8b8b95 on #000 = 6.2:1). */
-  .sw-root{position:absolute;inset:0;display:flex;flex-direction:column;background:#000;color:#f2f2f2;overflow:hidden}
+  .sw-root{position:absolute;inset:0;display:flex;flex-direction:column;background:transparent;color:#f2f2f2;overflow:hidden}
   /* COMPACT TOP BAR — one 44px line, 12px above and below, so the wall shows
      three full rows at 1440×900 and at 1280×800. */
   .sw-top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;height:44px;box-sizing:content-box;padding:12px 16px}
   .sw-side{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:6px}
   .sw-side.r{flex:0 0 auto;justify-content:flex-end}
-  .sw-chip{height:32px;padding:0 14px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#a9a9b3;font-size:13.5px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap;flex:0 0 auto}
-  .sw-chip[aria-pressed="true"]{border-color:#E8730A;background:rgba(232,115,10,.18);color:#F0F2F7;font-weight:600}
+  .sw-chip{position:relative;height:32px;padding:0 14px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:rgba(8,10,15,.78);color:#D3D8E2;font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;flex:0 0 auto}
+  /* The hit area is 44px tall; the drawn chip stays 32px. */
+  .sw-chip::before,.sw-more::before{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}
+  .sw-chip[aria-pressed="true"]{border-color:#E8730A;background:rgba(232,115,10,.22);color:#fff}
   .sw-chip:focus-visible,.sw-more:focus-visible,.sw-pill:focus-visible,.sw-cam:focus-visible,.sw-tile:focus-visible,.sw-loadmore:focus-visible{outline:2px solid #FFC58F;outline-offset:2px}
   .sw-menuwrap{position:relative;flex:0 0 auto}
-  .sw-more{width:32px;height:32px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#c9c9cf;cursor:pointer;display:grid;place-items:center;padding:0}
-  .sw-menu{position:absolute;top:40px;left:0;z-index:20;min-width:220px;padding:6px;border-radius:14px;background:#050505;border:1px solid #1c1c1c;box-shadow:0 24px 60px rgba(0,0,0,.8);display:flex;flex-direction:column;gap:2px}
+  .sw-more{position:relative;width:32px;height:32px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:rgba(8,10,15,.78);color:#D3D8E2;cursor:pointer;display:grid;place-items:center;padding:0}
+  .sw-menu{position:absolute;top:40px;left:0;z-index:20;min-width:220px;padding:6px;border-radius:14px;background:#0A0C10;border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 18px 60px rgba(0,0,0,.65);display:flex;flex-direction:column;gap:2px}
   .sw-menu .who{padding:8px 12px 6px;font-size:11px;color:#A7AFBD;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sw-menu button{display:flex;align-items:center;gap:10px;text-align:left;padding:11px 12px;border-radius:10px;border:0;background:transparent;color:#F0F2F7;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
   .sw-menu button:hover,.sw-menu button:focus-visible{background:rgba(255,255,255,.07);outline:none}
   .sw-menu button[aria-current="true"]{color:#FFD6AD}
-  .sw-search{flex:1 1 auto;max-width:520px;min-width:220px;height:36px;display:flex;align-items:center;gap:10px;padding:0 4px 0 14px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);cursor:text}
+  .sw-search{flex:1 1 auto;max-width:520px;min-width:220px;height:36px;display:flex;align-items:center;gap:10px;padding:0 4px 0 14px;border-radius:18px;background:rgba(8,10,15,.78);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);cursor:text}
   .sw-search:focus-within{border-color:rgba(232,115,10,.7)}
   .sw-search input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#f2f2f2;font-size:15px;font-family:inherit}
   .sw-search input::placeholder{color:#A7AFBD}
   .sw-cam{width:28px;height:28px;flex:0 0 auto;border-radius:14px;border:0;background:rgba(255,255,255,.1);display:grid;place-items:center;cursor:pointer;padding:0}
-  .sw-pill{height:36px;padding:0 14px 0 11px;border-radius:18px;border:0;background:#E8730A;color:#fff;font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer;font-family:inherit;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .sw-badge{display:flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#fff;color:#FF9A3D;font-size:12.5px}
+  .sw-pill{height:36px;padding:0 14px 0 11px;border-radius:18px;border:0;background:#E8730A;color:#160A00;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 20px rgba(232,115,10,.32);font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer;font-family:inherit;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .sw-badge{display:flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#160A00;color:#FFC58F;font-size:12.5px}
   .sw-scroll{position:relative;flex:1;min-height:0;overflow:auto;padding:0 16px 16px}
   /* FIVE COLUMNS OF 5:4 TILES. At 1440×900: 274×219 tiles, three full rows
      in 745px. At 1280×800 five columns still (242×194, 668px) — four would
@@ -80,14 +82,14 @@ const WALL_CSS = `
   .sw-gen{position:absolute;inset:0;display:block;background:radial-gradient(120% 100% at 50% 40%,#fff 0%,#F0F2F7 70%,#F0F2F7 100%)}
   .sw-noimg{position:absolute;inset:0;display:grid;place-items:center;padding:14px;text-align:center;color:#A7AFBD;font-size:13px;font-weight:600;line-height:1.3}
   .sw-foot{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0 6px;color:#A7AFBD;font-size:12px}
-  .sw-loadmore{padding:11px 24px;border-radius:22px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#F0F2F7;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+  .sw-loadmore{min-height:44px;padding:11px 24px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(8,10,15,.78);color:#F0F2F7;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
   .sw-loadmore:hover{border-color:#E8730A;background:rgba(232,115,10,.18)}
-  .sw-empty{text-align:center;color:#A7AFBD;padding:80px 20px;font-size:15px}
+  .sw-empty{text-align:center;color:#D3D8E2;padding:80px 20px;font-size:15px}
   .sw-scrim{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.6);animation:swFade .18s ease}
-  .sw-drawer{position:fixed;top:0;right:0;bottom:0;z-index:56;width:min(420px,100vw);background:#050505;border-left:1px solid #1c1c1c;box-shadow:-30px 0 80px rgba(0,0,0,.6);display:flex;flex-direction:column;animation:swSlide .24s cubic-bezier(.2,.7,.2,1)}
-  .sw-dhead{display:flex;align-items:center;gap:10px;padding:22px 18px 14px;border-bottom:1px solid #1c1c1c}
-  .sw-dhead h2{margin:0;font-size:17px;font-weight:800}
-  .sw-dclose{margin-left:auto;width:40px;height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.07);color:#fff;font-size:16px;cursor:pointer}
+  .sw-drawer{position:fixed;top:0;right:0;bottom:0;z-index:56;width:min(420px,100vw);background:#0A0C10;border-left:1px solid rgba(255,255,255,.14);box-shadow:-30px 0 80px rgba(0,0,0,.6);display:flex;flex-direction:column;animation:swSlide .24s cubic-bezier(.2,.7,.2,1)}
+  .sw-dhead{display:flex;align-items:center;gap:10px;padding:20px 16px 12px;border-bottom:1px solid rgba(160,175,200,.16)}
+  .sw-dhead h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.018em}
+  .sw-dclose{margin-left:auto;width:44px;height:44px;border-radius:22px;border:1px solid rgba(160,175,200,.16);background:rgba(140,155,180,.12);color:#fff;font-size:16px;cursor:pointer}
   @keyframes swSlide{from{transform:translateX(100%)}to{transform:none}}
   @keyframes swFade{from{opacity:0}to{opacity:1}}
   @media(prefers-reduced-motion:reduce){.sw-drawer,.sw-scrim{animation:none}.sw-tile img,.sw-photo img{transition:none}}
@@ -95,12 +97,12 @@ const WALL_CSS = `
      checkout and shop-switch modals and the drawer's lines. Scoped to the
      wall's root so Clothing order's layout is untouched. Captions drawn at
      30–40% white measured 2.3–3.4:1 on #050505; lifted to 55% (5.5:1). */
-  .ad-root--wall{background:#000}
+  .ad-root--wall{background:transparent}
   .ad-root--wall .ad-stage{background:rgba(0,0,0,.78)}
-  .ad-root--wall .ad-sv{background:#050505;border:1px solid #1c1c1c}
+  .ad-root--wall .ad-sv{background:#0A0C10;border:1px solid rgba(255,255,255,.14)}
   .ad-root--wall .ad-svimg,.ad-root--wall .ad-li{background:#0a0a0a}
-  .ad-root--wall .ad-line{background:#0a0a0a;border-color:#1c1c1c}
-  .ad-root--wall .ad-dfoot{border-top-color:#1c1c1c}
+  .ad-root--wall .ad-line{background:rgba(140,155,180,.12);border-color:rgba(160,175,200,.16)}
+  .ad-root--wall .ad-dfoot{border-top-color:rgba(160,175,200,.16)}
   .ad-root--wall .ad-qlab,.ad-root--wall .ad-empty,.ad-root--wall .ad-lm,.ad-root--wall .ad-trow{color:rgba(240,242,247,.646)}
   .ad-root--wall .ad-noprice{color:rgba(240,242,247,.646)!important}
   /* THE POPUP OVER THE WALL keeps its normal size (820px wide, centred) and
@@ -259,7 +261,7 @@ export default function SneakerWall({
         <div className="sw-side r">
           <button type="button" ref={pillRef} className="sw-pill" onClick={() => setDrawerOpen(true)}
                   aria-label={`Order: ${units} item${units !== 1 ? "s" : ""}, ${fmtR(total)}`}>
-            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.6a1 1 0 0 0 1-.8L21 8H6"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17.5" cy="20" r="1.3"/></svg>
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.6a1 1 0 0 0 1-.8L21 8H6"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17.5" cy="20" r="1.3"/></svg>
             <span className="sw-badge" data-testid="order-count">{units}</span>
             <span data-testid="order-total">{fmtR(total)}</span>
           </button>

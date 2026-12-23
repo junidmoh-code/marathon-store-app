@@ -65,8 +65,9 @@ export default function OnScreenKeyboard({
 
   const keyBase = {
     flex: "1 1 0", minWidth: 0, height: 46,
-    background: "rgba(255,255,255,.07)", border: "1px solid rgba(255,255,255,.10)",
-    borderRadius: 8, color: "#fff", fontSize: 17, fontWeight: 600,
+    background: "linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.07))", border: "1px solid rgba(255,255,255,.12)",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,.08), 0 2px 4px rgba(0,0,0,.45)",
+    borderRadius: 10, color: "#fff", fontSize: 18, fontWeight: 600,
     fontFamily: "inherit", cursor: "pointer", padding: 0,
     touchAction: "manipulation", WebkitTapHighlightColor: "transparent",
     userSelect: "none",
@@ -93,7 +94,7 @@ export default function OnScreenKeyboard({
       style={{
         ...keyBase,
         ...(wide ? { flex: `${wide} 1 0` } : null),
-        ...(active ? { background: accent, borderColor: accent } : null),
+        ...(active ? { background: accent, borderColor: accent, color: "#160A00" } : null),
         ...(disabled ? { opacity: 0.4, cursor: "default" } : null),
       }}
     >
@@ -108,8 +109,9 @@ export default function OnScreenKeyboard({
       style={{
         width: "100%", maxWidth: layout === "numeric" ? 280 : 560,
         margin: "0 auto", padding: 10, boxSizing: "border-box",
-        background: "rgba(10,12,16,.97)", border: "1px solid rgba(255,255,255,.08)",
-        borderRadius: 14, display: "flex", flexDirection: "column", gap: 6,
+        background: "rgba(8,10,15,.94)", border: "1px solid rgba(255,255,255,.14)",
+        boxShadow: "inset 0 1px 0 rgba(255,255,255,.07), 0 10px 30px rgba(0,0,0,.35)",
+        borderRadius: 18, display: "flex", flexDirection: "column", gap: 6,
       }}
     >
       {layout === "numeric" ? (

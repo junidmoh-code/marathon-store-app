@@ -36,8 +36,8 @@ export function isShoeRow(r) {
 }
 
 const errText = (e) => String((e && e.message) || e || "Something went wrong").replace(/^.*?:\s(?=[A-Z])/, "");
-const chip = { border: "none", borderRadius: 8, padding: "4px 8px", fontSize: 11, minHeight: 28, cursor: "pointer", fontWeight: 600 };
-const small = { ...chip, background: "rgba(255,255,255,.1)", color: "#fff" };
+const chip = { border: "none", borderRadius: 999, padding: "4px 10px", fontSize: 11, minHeight: 28, cursor: "pointer", fontWeight: 600 };
+const small = { ...chip, background: "rgba(140,155,180,.22)", color: "#fff" };
 export const FROM_TEXT = { product: "used for this product", style: "used for this style code", model: "this model's box", brand: "the brand's box", picked: "the box you picked" };
 const KIND_TEXT = { upload: "uploaded", photo: "photo", generated: "drawn (no photo found yet)" };
 

@@ -25,14 +25,16 @@ import {
   LAYBY_STATUS, PULL_STATUS, storageHubOf, DISPOSITION, dispositionOf, pullStatusOf, isPullResolved,
   formatLaybyMoney, isLaybyException, isPullExpired, ageLabel, parseLaybyScan, normalizeInvoiceNo,
 } from "./contract";
+import { T, SHADOW, sg } from "../../theme/tokens";
+import { StateBlock } from "../../theme/ui";
 
 // Palette — mirrors the warehouse view constants in App.jsx.
-const CARD   = "rgba(4,6,10,1)";
+const CARD   = T.card;
 const BLUE   = "#E8730A";
-const RED    = "#FF6B6B";
-const GREEN  = "#4ACA7A";
-const AMBER  = "#F59E0B";
-const MUTED  = "rgba(255,255,255,.628)";
+const RED    = T.redText;
+const GREEN  = T.greenText;
+const AMBER  = T.amberText;
+const MUTED  = T.label3;
 
 const hubOf = (x) => storageHubOf(x);
 const invOf = (x) => x?.invoiceNo || "—";
@@ -45,20 +47,20 @@ export function LaybyExceptionsBanner({ laybys, selectedHub, nowMs, onOpen }) {
   );
   if (exceptions.length === 0) return null;
   return (
-    <div onClick={onOpen}
-         style={{ margin:"0 13px 12px", background:"rgba(150,20,20,.16)", border:"1px solid rgba(220,60,60,.5)", borderRadius:12, padding:"11px 13px", display:"flex", alignItems:"center", gap:11, cursor:"pointer" }}>
+    <div onClick={onOpen} className="sg-press"
+         style={{ margin:"0 13px 12px", background:T.redSoft, border:"1px solid rgba(255,69,58,.5)", borderRadius:14, padding:"11px 13px", display:"flex", alignItems:"center", gap:11, cursor:"pointer" }}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={RED} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0 }}>
         <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
       </svg>
       <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ fontWeight:800, fontSize:13.5, color:"#FF9B9B" }}>
+        <div style={{ fontWeight:800, fontSize:13.5, color:RED }}>
           {exceptions.length} layby parcel{exceptions.length > 1 ? "s" : ""} missing in transit
         </div>
-        <div style={{ fontSize:11.5, color:"rgba(255,255,255,.646)", marginTop:1 }}>
+        <div style={{ fontSize:11.5, color:T.label2, marginTop:1 }}>
           Never scanned in past the deadline — find {exceptions.length > 1 ? "them" : "it"} today. Tap to review.
         </div>
       </div>
-      <div style={{ fontSize:12, color:"#FF9B9B", fontWeight:700 }}>Review →</div>
+      <div style={{ fontSize:12, color:RED, fontWeight:700 }}>Review →</div>
     </div>
   );
 }
@@ -67,26 +69,26 @@ export function LaybyExceptionsBanner({ laybys, selectedHub, nowMs, onOpen }) {
 function SubPill({ active, label, count, danger, onClick }) {
   return (
     <div onClick={onClick}
-         style={{ padding:"6px 14px", borderRadius:20, fontSize:12, fontWeight:600, whiteSpace:"nowrap", cursor:"pointer", display:"flex", alignItems:"center", gap:6,
-                  background: active ? "rgba(232,115,10,.12)" : "rgba(10,12,16,1)",
-                  border:"1px solid " + (active ? "rgba(232,115,10,.4)" : "rgba(255,255,255,.07)"),
-                  color: active ? BLUE : "rgba(255,255,255,.622)" }}>
+         style={{ padding:"6px 16px", minHeight:40, boxSizing:"border-box", borderRadius:999, fontSize:13, fontWeight:700, whiteSpace:"nowrap", cursor:"pointer", display:"flex", alignItems:"center", gap:6,
+                  background: active ? T.accentSoft : T.card,
+                  border:"1px solid " + (active ? T.accentLine : T.cardRim),
+                  color: active ? T.accentText : T.label2 }}>
       {label}
       {count > 0 && (
-        <span style={{ background: danger ? RED : (active ? BLUE : "rgba(255,255,255,.15)"), color: danger ? "#000" : (active ? "#000" : "#fff"), fontSize:10, fontWeight:800, minWidth:18, height:18, borderRadius:"50%", padding:"0 5px", display:"inline-flex", alignItems:"center", justifyContent:"center" }}>{count}</span>
+        <span style={{ background: danger ? RED : (active ? BLUE : "rgba(255,255,255,.15)"), color: danger ? "#000" : (active ? T.accentInk : "#fff"), fontVariantNumeric:"tabular-nums", fontSize:11, fontWeight:800, minWidth:18, height:18, borderRadius:"50%", padding:"0 5px", display:"inline-flex", alignItems:"center", justifyContent:"center" }}>{count}</span>
       )}
     </div>
   );
 }
 
 const emptyBox = (text) => (
-  <div style={{ padding:"36px 16px", textAlign:"center", color:MUTED, fontSize:13 }}>{text}</div>
+  <StateBlock style={{ ...sg.card }}>{text}</StateBlock>
 );
 
 function Field({ label, value, strong, danger }) {
   return (
     <div style={{ minWidth:0 }}>
-      <div style={{ fontSize:10, color:MUTED, letterSpacing:".06em", textTransform:"uppercase" }}>{label}</div>
+      <div style={{ fontSize:11, fontWeight:700, color:MUTED, letterSpacing:".06em", textTransform:"uppercase" }}>{label}</div>
       <div style={{ fontSize: strong ? 14 : 13, fontWeight: strong ? 700 : 600, color: danger ? RED : "#fff", marginTop:1 }}>{value}</div>
     </div>
   );
@@ -147,8 +149,8 @@ export function PullCard({ pull, selectedHub, nowMs, onSent, onReject, onReturn,
   };
 
   return (
-    <div style={{ borderRadius:14, overflow:"hidden", position:"relative", background:CARD,
-                  border:"1px solid " + (resolved ? look.border : isReturn ? "rgba(245,158,11,.4)" : expired ? "rgba(220,60,60,.4)" : "rgba(211,216,226,.2)") }}>
+    <div style={{ borderRadius:22, overflow:"hidden", position:"relative", background:CARD, boxShadow:SHADOW.card,
+                  border:"1px solid " + (resolved ? look.border : isReturn ? "rgba(251,191,36,.45)" : expired ? "rgba(255,69,58,.45)" : T.cardRim) }}>
       <div style={{ position:"absolute", left:0, top:0, bottom:0, width:3, background: resolved ? look.color : isReturn ? AMBER : expired ? RED : "#D3D8E2" }}/>
       <div style={{ padding:"14px 14px 12px 18px" }}>
         {/* INVOICE NUMBER — huge + unmistakable */}
@@ -156,7 +158,7 @@ export function PullCard({ pull, selectedHub, nowMs, onSent, onReject, onReturn,
           <div style={{ flex:1, minWidth:0 }}>
             <span style={{ display:"inline-block", background:"rgba(232,115,10,.18)", color:BLUE, border:"1px solid rgba(232,115,10,.4)", borderRadius:8, padding:"2px 8px", fontSize:10, fontWeight:800, letterSpacing:".1em", marginBottom:6 }}>LAYBY</span>
             <div style={{ fontSize:11, fontWeight:700, color:MUTED, letterSpacing:".12em", textTransform:"uppercase" }}>Layby invoice</div>
-            <div style={{ fontSize:34, fontWeight:900, color:"#fff", lineHeight:1.05, letterSpacing:".02em", wordBreak:"break-all" }}>{invOf(pull)}</div>
+            <div style={{ fontSize:34, fontWeight:900, color:"#fff", lineHeight:1.05, letterSpacing:".02em", wordBreak:"break-all", fontVariantNumeric:"tabular-nums" }}>{invOf(pull)}</div>
           </div>
           <div style={{ textAlign:"right", flexShrink:0 }}>
             {resolved ? (
@@ -185,7 +187,7 @@ export function PullCard({ pull, selectedHub, nowMs, onSent, onReject, onReturn,
       </div>
 
       {resolved ? (
-        <div data-testid="pull-resolved" style={{ padding:"0 14px 12px 18px", fontSize:12, color:"rgba(255,255,255,.6)" }}>
+        <div data-testid="pull-resolved" style={{ padding:"0 14px 14px 18px", fontSize:12, color:T.label3 }}>
           {look.label.charAt(0) + look.label.slice(1).toLowerCase()}
           {look.by && pull[look.by] ? ` by ${labelFor(pull[look.by])}` : ""}
           {look.at && ageLabel(pull[look.at], nowMs) ? ` · ${ageLabel(pull[look.at], nowMs)} ago` : ""}
@@ -198,7 +200,7 @@ export function PullCard({ pull, selectedHub, nowMs, onSent, onReject, onReturn,
       ) : isReturn ? (
         <div style={{ padding:"0 14px 12px 18px" }}>
           <button onClick={doReturn} disabled={busy}
-                  style={{ width:"100%", padding:"12px 8px", borderRadius:10, fontSize:13, fontWeight:800, cursor: busy ? "default" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, background:"rgba(245,158,11,.16)", border:"1px solid rgba(245,158,11,.4)", color:AMBER, opacity: busy ? .6 : 1 }}>
+                  style={{ width:"100%", minHeight:46, padding:"12px 8px", borderRadius:14, fontSize:14, ...sg.warn, fontWeight:800, cursor: busy ? "default" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, opacity: busy ? .6 : 1 }}>
             <svg width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
             Return to stock
           </button>
@@ -207,30 +209,30 @@ export function PullCard({ pull, selectedHub, nowMs, onSent, onReject, onReturn,
       ) : !rejecting ? (
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, padding:"0 14px 12px 18px" }}>
           <button onClick={doSent} disabled={busy}
-                  style={{ padding:"12px 8px", borderRadius:10, fontSize:13, fontWeight:800, cursor: busy ? "default" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, background:"rgba(0,150,70,.2)", border:"1px solid rgba(0,180,80,.35)", color:GREEN, opacity: busy ? .6 : 1 }}>
+                  style={{ minHeight:46, padding:"12px 8px", borderRadius:14, fontSize:14, ...sg.ok, fontWeight:800, cursor: busy ? "default" : "pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, opacity: busy ? .6 : 1 }}>
             <svg width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
             Sent
           </button>
           <button onClick={() => setRejecting(true)} disabled={busy}
-                  style={{ padding:"12px 8px", borderRadius:10, fontSize:13, fontWeight:800, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, background:"rgba(150,20,20,.15)", border:"1px solid rgba(180,40,40,.3)", color:RED }}>
+                  style={{ minHeight:46, padding:"12px 8px", borderRadius:14, fontSize:14, ...sg.danger, fontWeight:800, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
             <svg width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             Reject
           </button>
         </div>
       ) : (
         <div style={{ padding:"0 14px 12px 18px" }}>
-          <div style={{ background:"rgba(150,20,20,.08)", border:"1px solid rgba(180,40,40,.3)", borderRadius:10, padding:"10px" }}>
+          <div style={{ background:"rgba(255,69,58,.08)", border:"1px solid rgba(255,69,58,.35)", borderRadius:14, padding:"12px" }}>
             <div style={{ fontSize:11.5, fontWeight:700, color:RED, marginBottom:7 }}>Reason for rejection (sent back to the store)</div>
             <input autoFocus value={reason} onChange={e => setReason(e.target.value)}
                    placeholder="e.g. Past due date — layby forfeited"
-                   style={{ width:"100%", boxSizing:"border-box", background:"rgba(0,0,0,.4)", border:"1px solid rgba(255,255,255,.14)", borderRadius:8, color:"#fff", padding:"9px 10px", fontSize:13, marginBottom:8 }}/>
+                   style={{ width:"100%", boxSizing:"border-box", ...sg.field, minHeight:44, padding:"9px 12px", fontSize:15, marginBottom:8 }}/>
             <div style={{ display:"flex", gap:8 }}>
               <button onClick={doReject} disabled={!reason.trim() || busy}
-                      style={{ flex:1, padding:"10px", borderRadius:8, fontSize:12.5, fontWeight:800, cursor: (!reason.trim() || busy) ? "not-allowed" : "pointer", background:"rgba(180,40,40,.25)", border:"1px solid rgba(220,60,60,.45)", color:RED, opacity: (!reason.trim() || busy) ? .5 : 1 }}>
+                      style={{ flex:1, minHeight:44, padding:"10px", borderRadius:12, fontSize:13, ...sg.danger, fontWeight:800, cursor: (!reason.trim() || busy) ? "not-allowed" : "pointer", opacity: (!reason.trim() || busy) ? .5 : 1 }}>
                 Confirm reject
               </button>
               <button onClick={() => { setRejecting(false); setReason(""); }} disabled={busy}
-                      style={{ padding:"10px 14px", borderRadius:8, fontSize:12.5, fontWeight:600, cursor:"pointer", background:"rgba(255,255,255,.04)", border:"1px solid rgba(255,255,255,.1)", color:"rgba(255,255,255,.7)" }}>
+                      style={{ minHeight:44, padding:"10px 16px", borderRadius:12, fontSize:13, ...sg.quiet, cursor:"pointer" }}>
                 Cancel
               </button>
             </div>
@@ -245,18 +247,18 @@ export function PullCard({ pull, selectedHub, nowMs, onSent, onReject, onReturn,
 function ReceivingRow({ layby, nowMs, onReceive, busy }) {
   const exception = isLaybyException(layby, nowMs);
   return (
-    <div style={{ borderRadius:12, background:CARD, border:"1px solid " + (exception ? "rgba(220,60,60,.35)" : "rgba(255,255,255,.07)"), padding:"12px 13px", display:"flex", alignItems:"center", gap:12 }}>
+    <div style={{ borderRadius:18, background:CARD, border:"1px solid " + (exception ? "rgba(255,69,58,.45)" : T.cardRim), padding:"12px 14px", display:"flex", alignItems:"center", gap:12 }}>
       <div style={{ flex:1, minWidth:0 }}>
         <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-          <span style={{ fontSize:18, fontWeight:900, color:"#fff" }}>{invOf(layby)}</span>
-          {exception && <span style={{ background:"rgba(220,60,60,.18)", color:RED, border:"1px solid rgba(220,60,60,.4)", borderRadius:8, padding:"1px 7px", fontSize:9.5, fontWeight:800 }}>OVERDUE</span>}
+          <span style={{ fontSize:18, fontWeight:900, color:"#fff", fontVariantNumeric:"tabular-nums" }}>{invOf(layby)}</span>
+          {exception && <span style={{ background:"rgba(220,60,60,.18)", color:RED, border:"1px solid rgba(220,60,60,.4)", borderRadius:8, padding:"1px 7px", fontSize:11, fontWeight:800 }}>OVERDUE</span>}
         </div>
-        <div style={{ fontSize:12, color:"rgba(255,255,255,.646)", marginTop:2 }}>
+        <div style={{ fontSize:12.5, color:T.label3, marginTop:2 }}>
           {layby.customerName || "—"} · {typeof layby.itemCount === "number" ? `${layby.itemCount} item${layby.itemCount === 1 ? "" : "s"}` : "—"} · from {labelFor(layby.originStore)}
         </div>
       </div>
       <button onClick={() => onReceive(layby)} disabled={busy}
-              style={{ padding:"9px 14px", borderRadius:9, fontSize:12, fontWeight:800, cursor: busy ? "default" : "pointer", background:"rgba(0,150,70,.18)", border:"1px solid rgba(0,180,80,.32)", color:GREEN, whiteSpace:"nowrap", opacity: busy ? .6 : 1 }}>
+              style={{ minHeight:44, padding:"9px 16px", borderRadius:999, fontSize:13, ...sg.ok, fontWeight:800, cursor: busy ? "default" : "pointer", whiteSpace:"nowrap", opacity: busy ? .6 : 1 }}>
         Receive
       </button>
     </div>
@@ -266,10 +268,10 @@ function ReceivingRow({ layby, nowMs, onReceive, busy }) {
 // ── Exception row ──────────────────────────────────────────────────────────────
 function ExceptionRow({ layby, nowMs }) {
   return (
-    <div style={{ borderRadius:12, background:"rgba(40,10,10,.4)", border:"1px solid rgba(220,60,60,.3)", padding:"12px 13px" }}>
+    <div style={{ borderRadius:18, background:"rgba(40,10,10,.82)", border:"1px solid rgba(255,69,58,.35)", padding:"12px 14px" }}>
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10 }}>
         <span style={{ fontSize:18, fontWeight:900, color:"#fff" }}>{invOf(layby)}</span>
-        <span style={{ fontSize:11.5, color:"#FF9B9B", fontWeight:700 }}>overdue {ageLabel(layby.scanDeadline, nowMs)}</span>
+        <span style={{ fontSize:11.5, color:RED, fontWeight:700 }}>overdue {ageLabel(layby.scanDeadline, nowMs)}</span>
       </div>
       <div style={{ marginTop:8, display:"flex", flexWrap:"wrap", gap:"6px 18px" }}>
         <Field label="From store" value={labelFor(layby.originStore)}/>
@@ -331,7 +333,7 @@ export default function LaybyTab({ selectedHub, laybys = [], pulls = [], nowMs, 
   const onManual = () => { if (!manual.trim()) return; tryReceive(parseLaybyScan(manual)); setManual(""); };
 
   return (
-    <div style={{ padding:"0 13px 16px" }}>
+    <div style={{ padding:"0 16px 16px" }}>
       {scanning && <QrScanner onScan={onScan} onClose={() => setScanning(false)} />}
 
       {/* Sub-queue nav */}
@@ -341,10 +343,10 @@ export default function LaybyTab({ selectedHub, laybys = [], pulls = [], nowMs, 
       </div>
 
       {flash && (
-        <div style={{ marginBottom:10, borderRadius:10, padding:"9px 12px", fontSize:12.5, fontWeight:600,
-                      background: flash.ok ? "rgba(0,150,70,.14)" : "rgba(150,20,20,.14)",
-                      border: "1px solid " + (flash.ok ? "rgba(0,180,80,.3)" : "rgba(220,60,60,.35)"),
-                      color: flash.ok ? GREEN : "#FF9B9B", display:"flex", justifyContent:"space-between", gap:10 }}>
+        <div className="sg-enter" style={{ marginBottom:10, borderRadius:14, padding:"10px 12px", fontSize:13, fontWeight:600,
+                      background: flash.ok ? "rgba(6,34,16,.9)" : "rgba(44,10,8,.9)",
+                      border: "1px solid " + (flash.ok ? "rgba(48,209,88,.45)" : "rgba(255,69,58,.45)"),
+                      color: flash.ok ? GREEN : RED, display:"flex", justifyContent:"space-between", gap:10 }}>
           <span>{flash.text}</span>
           <span onClick={() => setFlash(null)} style={{ cursor:"pointer", opacity:.7 }}>✕</span>
         </div>
@@ -353,9 +355,9 @@ export default function LaybyTab({ selectedHub, laybys = [], pulls = [], nowMs, 
       {sub === "receiving" && (
         <>
           {/* Scan + manual entry */}
-          <div style={{ background:CARD, border:"1px solid rgba(232,115,10,.2)", borderRadius:12, padding:"12px 13px", marginBottom:12 }}>
+          <div style={{ ...sg.card, padding:14, marginBottom:16 }}>
             <button onClick={() => { setFlash(null); setScanning(true); }}
-                    style={{ width:"100%", padding:"13px", borderRadius:10, fontSize:14, fontWeight:800, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:8, background:"rgba(232,115,10,.16)", border:"1px solid rgba(232,115,10,.4)", color:BLUE }}>
+                    style={{ width:"100%", minHeight:48, padding:"13px", borderRadius:14, fontSize:15, ...sg.primary, fontWeight:800, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
               Scan layby
             </button>
@@ -363,9 +365,9 @@ export default function LaybyTab({ selectedHub, laybys = [], pulls = [], nowMs, 
               <input value={manual} onChange={e => setManual(e.target.value)}
                      onKeyDown={e => { if (e.key === "Enter") onManual(); }}
                      placeholder="…or type invoice number (e.g. L-00045)"
-                     style={{ flex:1, boxSizing:"border-box", background:"rgba(0,0,0,.4)", border:"1px solid rgba(255,255,255,.14)", borderRadius:9, color:"#fff", padding:"10px 11px", fontSize:13 }}/>
+                     style={{ flex:1, minWidth:0, boxSizing:"border-box", ...sg.field, minHeight:44, padding:"10px 12px", fontSize:14 }}/>
               <button onClick={onManual} disabled={!manual.trim() || busy}
-                      style={{ padding:"10px 16px", borderRadius:9, fontSize:13, fontWeight:700, cursor: (!manual.trim() || busy) ? "not-allowed" : "pointer", background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.14)", color:"#fff", opacity:(!manual.trim() || busy) ? .5 : 1 }}>
+                      style={{ minHeight:44, padding:"10px 16px", borderRadius:12, fontSize:13, ...sg.quiet, fontWeight:700, cursor: (!manual.trim() || busy) ? "not-allowed" : "pointer", opacity:(!manual.trim() || busy) ? .5 : 1 }}>
                 Receive
               </button>
             </div>
@@ -386,7 +388,7 @@ export default function LaybyTab({ selectedHub, laybys = [], pulls = [], nowMs, 
         exceptions.length === 0
           ? emptyBox("No exceptions — every dispatched parcel is accounted for.")
           : <div style={{ display:"flex", flexDirection:"column", gap:9 }}>
-              <div style={{ fontSize:12, color:"#FF9B9B", marginBottom:2 }}>
+              <div style={{ fontSize:13, color:RED, marginBottom:2 }}>
                 Dispatched but never scanned in past the deadline. Find {exceptions.length > 1 ? "these" : "this"} today.
               </div>
               {exceptions.map(l => <ExceptionRow key={l.key} layby={l} nowMs={nowMs}/>)}

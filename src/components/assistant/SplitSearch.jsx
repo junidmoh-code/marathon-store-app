@@ -12,7 +12,7 @@ export function SplitButton({ split, onToggle, style }) {
   return (
     <button type="button" data-testid="filter-button" aria-pressed={open} onClick={onToggle}
       title="Search by size and price" aria-label={open ? "Hide the brand, size and price search" : "Show the brand, size and price search"}
-      style={{ background: on ? "rgba(232,115,10,.3)" : "rgba(232,115,10,.12)", border: "1px solid rgba(232,115,10,.45)", color: on ? "#fff" : BLUE,
+      style={{ background: on ? "rgba(232,115,10,.3)" : "rgba(140,155,180,.12)", border: on ? "1px solid #E8730A" : "1px solid rgba(255,255,255,.18)", color: on ? "#fff" : "#D3D8E2",
                borderRadius: 12, minWidth: 40, minHeight: 34, fontSize: 13, display: "inline-flex", alignItems: "center", fontWeight: 700, cursor: "pointer", flexShrink: 0, position: "relative", padding: "0 10px", ...style }}>
       {/* S105: a sliders (adjust) icon + a short label, so staff see it is a size and price search */}
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
@@ -37,7 +37,7 @@ export function SplitBar({ split, setSplit, onLabelFind, variant = "phone", styl
   const desk = variant === "desktop";
   return (
     <div data-testid="split-bar"
-      style={{ background: desk ? "rgba(255,255,255,.05)" : "rgba(255,255,255,.04)", border: desk ? "1px solid rgba(255,255,255,.12)" : "1px solid rgba(232,115,10,.3)",
+      style={{ background: "rgba(8,10,15,.78)", border: "1px solid rgba(255,255,255,.14)",
                borderRadius: desk ? 12 : 22, padding: desk ? "6px 10px 6px 14px" : "12px 16px", display: "flex", alignItems: "center", gap: 10, boxSizing: "border-box", minHeight: desk ? 40 : 60, ...style }}>
       <input data-testid="split-left" value={split.left} onChange={(e) => setSplit({ ...split, left: e.target.value })}
         placeholder="Brand, size e.g. Nike 6" autoComplete="off" autoCorrect="off" aria-label="Brand and size"

@@ -42,7 +42,7 @@ const BLUE_L = "#FFC58F";
 
 // ── The phone sheet's chips (the primary surface) ────────────────────────────
 const PHONE_BASE = {
-  padding: "10px 18px", borderRadius: "10px", fontWeight: "700", fontSize: "1rem",
+  padding: "10px 18px", borderRadius: "12px", fontWeight: "700", fontSize: "1rem",
   position: "relative", borderWidth: 2, borderStyle: "solid",
 };
 
@@ -68,8 +68,8 @@ export function phoneSizeChipStyle({ out, selected }) {
   return {
     ...PHONE_BASE,
     borderStyle: "solid",
-    borderColor: selected ? BLUE : "rgba(232,115,10,.15)",
-    background: selected ? "rgba(232,115,10,.15)" : "transparent",
+    borderColor: selected ? BLUE : "rgba(255,255,255,.36)",
+    background: selected ? "rgba(232,115,10,.22)" : "transparent",
     // ── THE AVAILABLE CHIP HAD TO MOVE TOO ────────────────────────────────
     // Raising the unavailable label to .62 INVERTED the pair: composited on
     // its own faintly-filled surface it lands at rgb(153,157,171), luminance
@@ -81,7 +81,7 @@ export function phoneSizeChipStyle({ out, selected }) {
     // day. .78 puts it at 10.3:1 and luminance .509 — comfortably the
     // brighter of the two, so the ordering says what it should: this size is
     // live, that one is not.
-    color: selected ? BLUE_L : "rgba(240,242,247,.78)",
+    color: selected ? BLUE_L : "rgba(255,255,255,.96)",
     cursor: "pointer",
   };
 }

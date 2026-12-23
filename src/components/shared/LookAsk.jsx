@@ -27,9 +27,9 @@ export function LookSheet({ defaultLook, count = 1, name = null, need = null, pl
   useEffect(() => { if (concreteBlocked && pick === "concrete") setPick("marathon"); }, [concreteBlocked, pick]);
   return (
     <div data-testid="look-ask" role="dialog" aria-label="Choose the house style" onClick={() => onPick(null)}
-      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 90 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: "#0D1016", border: "1px solid rgba(255,255,255,.12)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "16px 16px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
-        <div style={{ fontSize: 15, fontWeight: 800 }}>House style{count > 1 ? ` for ${count} photos` : ""}</div>
+      className="sg-scrim" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.62)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 90 }}>
+      <div onClick={(e) => e.stopPropagation()} className="sg-sheet" style={{ background: "#0A0C10", border: "1px solid rgba(255,255,255,.14)", width: "100%", maxWidth: 520, padding: 16, borderRadius: "22px 22px 0 0", paddingBottom: "max(16px, env(safe-area-inset-bottom))", color: "#fff", fontFamily: "inherit" }}>
+        <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: "-0.02em" }}>House style{count > 1 ? ` for ${count} photos` : ""}</div>
         {name && count <= 1 && <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>}
         <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
           {LOOKS.map((l) => {
@@ -40,10 +40,10 @@ export function LookSheet({ defaultLook, count = 1, name = null, need = null, pl
             return (
               <button key={l} type="button" data-testid={`look-ask-${l}`} aria-pressed={on} disabled={blocked}
                 onClick={() => onPick(l)}
-                style={{ flex: 1, minHeight: 64, borderRadius: 12, cursor: blocked ? "default" : "pointer", fontWeight: 800, fontSize: 16,
-                  border: on ? "2px solid #E8730A" : "1px solid rgba(255,255,255,.18)",
+                style={{ flex: 1, minHeight: 64, borderRadius: 14, cursor: blocked ? "default" : "pointer", fontWeight: 800, fontSize: 16,
+                  border: on ? "2px solid #E8730A" : "2px solid rgba(255,255,255,.16)",
                   background: blocked ? "rgba(255,255,255,.03)" : on ? (l === "concrete" ? "#E5E5E5" : "#E8730A") : "rgba(255,255,255,.06)",
-                  color: blocked ? "rgba(255,255,255,.622)" : on ? (l === "concrete" ? "#000" : "#fff") : "#fff" }}>
+                  color: blocked ? "rgba(255,255,255,.622)" : on ? (l === "concrete" ? "#000" : "#160A00") : "#fff" }}>
                 {LOOK_LABEL[l]}
                 <span style={{ display: "block", fontSize: 10.5, fontWeight: 600, opacity: 0.75 }}>{checking ? "Checking the plates…" : blocked ? (needBlock && need === "footwear" ? "No footwear plate" : needBlock ? `${PLATE_LABEL[need]} not approved yet` : "Upload Concrete references first") : LOOK_HINT[l]}</span>
               </button>
@@ -66,7 +66,7 @@ export function LookSheet({ defaultLook, count = 1, name = null, need = null, pl
           </div>
         )}
         <div style={{ fontSize: 11, color: "rgba(255,255,255,.634)", marginTop: 8 }}>Starts on the product's division ({LOOK_LABEL[lookOf(defaultLook)]}). Regenerate always starts from the original photo.</div>
-        <button type="button" data-testid="look-ask-cancel" onClick={() => onPick(null)} style={{ marginTop: 10, width: "100%", background: "transparent", color: "rgba(255,255,255,.7)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 10, padding: "8px 12px", fontWeight: 700, cursor: "pointer" }}>Cancel</button>
+        <button type="button" data-testid="look-ask-cancel" onClick={() => onPick(null)} style={{ marginTop: 12, width: "100%", minHeight: 44, background: "rgba(140,155,180,.12)", color: "#fff", border: "1px solid rgba(160,175,200,.16)", borderRadius: 999, padding: "8px 12px", fontWeight: 700, cursor: "pointer" }}>Cancel</button>
       </div>
     </div>
   );

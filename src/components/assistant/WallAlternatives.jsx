@@ -37,8 +37,8 @@ const STRIP_CSS = `
   .alt-tile .sw-noimg{font-size:10.5px;padding:8px}
   .alt-tile:focus-visible{outline:2px solid #FFC58F;outline-offset:2px}
   /* The size the customer asked for — the strip's green, on every tile. */
-  .alt-sz{position:absolute;top:5px;left:5px;z-index:2;padding:1px 6px;border-radius:999px;background:rgba(16,185,129,.92);color:#04150E;font-size:10.5px;font-weight:900;font-variant-numeric:tabular-nums}
-  .alt-none{border:1px dashed rgba(255,255,255,.16);border-radius:10px;padding:10px 12px;color:#A7AFBD;font-size:12px;font-weight:700}
+  .alt-sz{position:absolute;top:5px;left:5px;z-index:2;padding:1px 6px;border-radius:999px;background:#30D158;color:#03210B;font-size:11px;font-weight:900;font-variant-numeric:tabular-nums}
+  .alt-none{border:1px dashed rgba(255,255,255,.18);border-radius:12px;padding:10px 12px;color:#A7AFBD;font-size:12px;font-weight:700}
   @media(prefers-reduced-motion:reduce){.alt-tile img{transition:none}}
 `;
 
