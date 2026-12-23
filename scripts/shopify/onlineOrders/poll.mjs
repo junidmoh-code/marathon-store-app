@@ -1536,6 +1536,8 @@ async function shipOrder(ctx, id, order) {
       attentionOpen: true, updatedAt: now,
     });
     if (res.ok) ctx.summary.fulfilled++; else ctx.summary.fulfilFailed++;
+    // A swapped line: push both products again, as the courier path below does.
+    if (res.ok) for (const pid of new Set(linesOf(order).flatMap((l) => (l?.swappedFrom?.pid ? [l.originalPid, l.swappedFrom.pid, l.pid] : [])).filter(Boolean))) await db.ref(`${DIRTY_PATH}/${pid}`).set(ctx.increment(1));
     log(res.ok ? `  ✓ ${orderLabel(order)}: collected in person — fulfilled on Shopify, no notice, no courier` : `  ✗ ${orderLabel(order)}: collected in person, Shopify not updated (${res.error})`);
     return;
   }

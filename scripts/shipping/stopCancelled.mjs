@@ -159,7 +159,7 @@ export function waybillState(s, askedAt = 0) {
 
 const mailFor = (order, stop) => stop.state === "shared"
   ? { subject: `#${order.orderNumber}: cancelled, but it is in one parcel with #${(stop.others || []).join(", #")}`,
-    text: `Order #${order.orderNumber} must not go out (${stop.why}), but it is packed in ONE parcel with #${(stop.others || []).join(", #")} (waybill ${(stop.waybills || []).join(", ") || "none"}).\n\nNo courier booking was cancelled, because the other order still ships. Take #${order.orderNumber}'s items out of the parcel before it goes.` }
+    text: `Order #${order.orderNumber} must not go out (${stop.why}), but it is packed in ONE parcel with #${(stop.others || []).join(", #")} (waybill ${(stop.waybills || []).join(", ") || "none"}).\n\nNo courier booking was cancelled, because the other order still ships. ${stop.moving ? `Courier Guy has ALREADY COLLECTED the parcel: ask them to stop it, or get #${order.orderNumber}'s items back from the customer.` : `Take #${order.orderNumber}'s items out of the parcel before it goes.`}` }
   : stop.state === "cancelled"
   ? { subject: `#${order.orderNumber}: courier booking cancelled, the customer cancelled the order`,
     text: `The customer of order #${order.orderNumber} cancelled the whole order in the chat, so its courier booking (${stop.waybills.join(", ")}) was cancelled before collection.\n\nWhat was on that booking is on hold: keep it away from the courier. This did not refund anything or message the customer.` }
@@ -206,7 +206,11 @@ async function workOne({ db, get, path, client, send, now, log, cancel }, id, en
     const others = rest.filter((m) => !isOutOfParcel(m.order)).map((m) => m.order.orderNumber);
     if (others.length) {
       if (!liveWaybills(order).length && !order.shipping?.sharedParcel) await hold();
-      return done({ state: "shared", waybills: [order.shipping?.waybill].filter(Boolean), others, mail: true });
+      const waybill = order.shipping?.waybill;
+      let where = "unknown";
+      if (waybill) { try { where = waybillState(((await client.trackShipment(waybill))?.shipments || [])[0], Number(entry.askedAt) || 0); } catch { /* not said: the ordinary warning */ } }
+      if (where === "over") return done({ state: "over" }); // delivered or back: an ordinary refund
+      return done({ state: "shared", waybills: [waybill].filter(Boolean), others, mail: true, ...(where === "moving" ? { moving: true } : {}) });
     }
     // The last one out, and another order holds the booking: that order goes back on the queue and it is cancelled there.
     const booker = liveWaybills(order).length ? null : rest.find((m) => liveWaybills(m.order).length);

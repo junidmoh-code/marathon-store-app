@@ -6,6 +6,7 @@
 // fulfilled with it. An order with no shipGroup never comes through this file.
 import { ONLINE_ORDERS_PATH, ORDER_STATUS } from "../../../src/utils/onlineOrders.js";
 import { linesOf } from "./orderModel.mjs";
+import { partShipBlockers } from "./partialFulfil.mjs";
 import { isHeld, COURIER_HOLD } from "./courierHold.mjs";
 
 const DEAD_STATUSES = new Set(["cancelled", "closed", "fulfilled_elsewhere", "release_requested"]);
@@ -22,7 +23,7 @@ export function groupIds(order) {
 }
 
 const byNumber = (a, b) => (Number(a.order.orderNumber) || 0) - (Number(b.order.orderNumber) || 0);
-const hasBooking = (o) => !!o?.shipping?.shipmentId || (!!o?.shipping?.courierBooking && o.shipping.courierBooking.state !== "failed");
+export const hasBooking = (o) => !!o?.shipping?.shipmentId || (!!o?.shipping?.courierBooking && o.shipping.courierBooking.state !== "failed");
 
 /**
  * Who books the one parcel: the member that already has a booking (or an unconfirmed claim), even if it has since left
@@ -67,15 +68,22 @@ export async function shipGroup({ db, log = () => {} }, id, shipOne) {
     .filter((m) => m.order && m.order.shipGroup?.id === own.shipGroup.id);
   const live = members.filter((m) => !isOutOfParcel(m.order));
   // Left the parcel after being packed (cancelled, refunded): it must never book one of its own.
-  if (isOutOfParcel(own) && live.length) return "out_of_parcel";
-  if (live.length === 0) { await shipOne(id, own); return "shipped"; }
+  if (isOutOfParcel(own)) return "out_of_parcel";
   const unpacked = live.filter((m) => m.order.status !== ORDER_STATUS.PACKED);
   if (unpacked.length) {
     log(`  … #${own.orderNumber}: ships with ${unpacked.map((m) => `#${m.order.orderNumber}`).join(", ")}, not packed yet — nothing booked`);
     return "group_waiting";
   }
-  if (live.some((m) => isHeld(m.order))) {
-    for (const m of live) if (isHeld(m.order) && m.order.fulfilState === "pending") await db.ref(`${ONLINE_ORDERS_PATH}/${m.id}/fulfilState`).set(COURIER_HOLD);
+  // The others are left "pending" and looked at again each tick, so lifting the one hold is all it takes.
+  const held = live.filter((m) => isHeld(m.order));
+  if (held.length) {
+    for (const m of held) if (m.order.fulfilState === "pending") await db.ref(`${ONLINE_ORDERS_PATH}/${m.id}/fulfilState`).set(COURIER_HOLD);
+    return "group_held";
+  }
+  // NO PART-SHIPPING, for EVERY member before anything is booked: shipOne refuses that one and says why.
+  const short = live.find((m) => partShipBlockers(m.id, m.order).length);
+  if (short) {
+    if (short.order.fulfilState === "pending") await shipOne(short.id, short.order);
     return "group_held";
   }
   const booker = pickBooker(members);

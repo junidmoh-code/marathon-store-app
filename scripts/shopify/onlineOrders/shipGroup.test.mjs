@@ -164,6 +164,19 @@ describe("one parcel, one booking, the waybill on every order", () => {
     expect(await w.ship("9001")).toBe("group_held");
     expect(w.c.made).toHaveLength(0);
     expect(w.o("9002").fulfilState).toBe("courier_hold");
+    expect(w.o("9001").fulfilState).toBe("pending");
+    await w.f.db.ref("online_orders/9002").update({ courierHold: null, fulfilState: "pending" });
+    await w.ship("9002");
+    expect(w.c.made).toHaveLength(1);
+    expect(w.sh.sent).toHaveLength(2);
+  });
+
+  it("a line left out of one order's parcel books nothing for any of them", async () => {
+    const two = [{ pid: "TEE", sizeKey: "M", qty: 1, source: { status: "handed" } }, { pid: "TEE", sizeKey: "M", qty: 1, source: { status: "handed" } }];
+    const w = setup(world({}, { lines: two, packedLines: { 0: true } }));
+    expect(await w.ship("9001")).toBe("group_held");
+    expect(w.c.made).toHaveLength(0);
+    expect(w.o("9002").fulfilState).toBe("courier_failed");
   });
 
   it("a stop on one order never cancels the shared booking", async () => {
@@ -181,6 +194,7 @@ describe("one parcel, one booking, the waybill on every order", () => {
 
 describe("cancelled and refunded members of a parcel", () => {
   const stops = async (w, { sent = [], cancelled = [] } = {}) => workStops({ db: w.f.db, get: async (p) => (await w.f.db.ref(p).get()).val(), path: "online_orders_meta/waybillStops", client: w.c, lock: async () => "t", unlock: async () => {}, send: async (m) => sent.push(m), now: NOW, cancel: async (o) => cancelled.push(o.key) });
+  // Every call is kept, so a cancellation made too early shows.
   const ask = (w, id) => w.f.db.ref(`online_orders_meta/waybillStops/${id}`).set({ why: "cancelled on Shopify", at: NOW });
 
   it("every order cancelled, the booking's holder first: the shared booking is cancelled at the end", async () => {
@@ -188,7 +202,9 @@ describe("cancelled and refunded members of a parcel", () => {
       const w = setup(world());
       await w.ship("9001");
       const cancelled = [];
-      for (const id of order) { await ask(w, id); await stops(w, { cancelled }); }
+      await ask(w, order[0]); await stops(w, { cancelled });
+      expect(cancelled).toEqual([]);
+      await ask(w, order[1]); await stops(w, { cancelled });
       await stops(w, { cancelled });
       expect(cancelled).toEqual(["9001"]);
     }
