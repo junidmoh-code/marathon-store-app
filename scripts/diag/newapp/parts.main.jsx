@@ -2,7 +2,7 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../../../src/next/next.css";
-import { Button, Group, Icon, IconButton, Page, Row, Search, Segmented, Sheet, SwitchRow, Toasts, showToast } from "../../../src/next/kit";
+import { Alert, Button, Group, Icon, IconButton, Page, Row, Search, Segmented, Sheet, SwitchRow, Toasts, showToast } from "../../../src/next/kit";
 import { NavProvider, Stack, useNav, useNavState } from "../../../src/next/nav";
 import * as P from "../../../src/next/parts";
 
@@ -22,7 +22,7 @@ function Good({ name, code, left, note, rowKey, on }) {
 }
 const goodProps = (g) => ({ name: g.name, code: g.code, left: g.left, note: g.note });
 
-const PAGES = [["parts.list", "Long List", "stack"], ["parts.fields", "Form Fields", "sliders"], ["parts.table", "Table", "grid"], ["parts.progress", "Progress", "restock"], ["parts.chart", "Bars and Period", "chart"], ["parts.chips", "Chips", "tag"], ["parts.split", "List and Detail", "tray"], ["parts.rows", "Swipe and Scan", "scan"], ["parts.camera", "Camera", "camera"]];
+const PAGES = [["parts.list", "Long List", "stack"], ["parts.fields", "Form Fields", "sliders"], ["parts.table", "Table", "grid"], ["parts.progress", "Progress", "restock"], ["parts.chart", "Bars and Period", "chart"], ["parts.chips", "Chips", "tag"], ["parts.more", "Guides and Messages", "grid"], ["parts.split", "List and Detail", "tray"], ["parts.rows", "Swipe and Scan", "scan"], ["parts.camera", "Camera", "camera"]];
 function Home() {
   const nav = useNav();
   return <Page title="Parts"><Group inset={58}>{PAGES.map(([k, t, i]) => <Row key={k} icon={i} title={t} chevron data-to={k} onClick={() => nav.push(k, { title: t })} />)}</Group></Page>;
@@ -110,7 +110,17 @@ function ChipsPage() {
   return <Page title="Chips" under={<P.ChipRow label="Category" options={CATS} value={c} onChange={setC} />}><Group header="Tags" footer="A second tap takes the choice away"><P.ChipRow label="Tag" clearable options={[["launch", "Launch", 12], ["sale", "Sale", 0], ["long", "Behind the Counter at the Gateway Store on a Saturday", 3]]} value={t} onChange={setT} /></Group>
     <Group header="Where It Goes"><P.ChipRow label="Where" multiple options={[{ value: "ig", label: "Instagram" }, { value: "fb", label: "Facebook" }, { value: "tt", label: "TikTok", disabled: true }]} value={m} onChange={setM} /></Group></Page>;
 }
-const SCREENS = { "parts.home": Home, "parts.chips": ChipsPage, "parts.chart": ChartPage, "parts.table": TablePage, "parts.progress": ProgressPage, "parts.split": SplitPage, "parts.detail": Detail, "parts.rows": RowsPage, "parts.camera": CameraPage, "parts.list": ListPage, "parts.fields": FieldsPage, "other.home": () => <Page title="Other Tab"><Group><Row title="Nothing here" /></Group></Page> };
+const PLATE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="#8b8d92"/><rect y="980" width="900" height="220" fill="#5d5f64"/></svg>');
+function MorePage() {
+  const [k, setK] = useState("set"), [msg, setMsg] = useState(null), [ask, setAsk] = useState(null); window.__more = { k, setMsg, setAsk };
+  const boxes = k === "set" ? [{ label: "Top", left: .3, top: .08, right: .7, bottom: .42 }, { label: "Bottom", left: .32, top: .46, right: .68, bottom: .8 }] : [{ label: "Product (stands on the bottom line)", left: .28, top: .4, right: .72, bottom: .82, line: true }];
+  return <Page title="Guides and Messages" under={<Segmented label="Kind" value={k} onChange={setK} options={[["set", "Set"], ["one", "Garment", { disabled: true }], ["bag", "Bag", { count: 2 }]]} />} footer={<div className="nx-foot"><div className="nx-t-fn nx-l2">3 selected</div><Button onClick={() => setMsg("Saved 3 products")}>Save</Button></div>}>
+    <Group><P.GuideBoxes boxes={boxes}><img src={PLATE} alt="" width="900" height="1200" /></P.GuideBoxes></Group><Group>{GOODS.slice(0, 8).map((g) => <Row key={g.id} title={g.name} />)}<Row title="The last row" data-last="" /></Group>
+    <P.Message text={msg} action={{ text: "Undo", onClick: () => setMsg(null) }} onClose={() => setMsg(null)} />
+    <Alert open={ask != null} title="Remove Air Runner?" message="It leaves this list only." picture={ask ?? undefined} buttons={[{ text: "Cancel", onClick: () => setAsk(null) }, { text: "Remove", red: true, onClick: () => setAsk(null) }]} /></Page>;
+}
+window.__plate = PLATE;
+const SCREENS = { "parts.home": Home, "parts.more": MorePage, "parts.chips": ChipsPage, "parts.chart": ChartPage, "parts.table": TablePage, "parts.progress": ProgressPage, "parts.split": SplitPage, "parts.detail": Detail, "parts.rows": RowsPage, "parts.camera": CameraPage, "parts.list": ListPage, "parts.fields": FieldsPage, "other.home": () => <Page title="Other Tab"><Group><Row title="Nothing here" /></Group></Page> };
 const TABS = [{ key: "parts", root: "parts.home", icon: "grid", label: "Parts" }, { key: "other", root: "other.home", icon: "bag", label: "Other" }];
 function App() {
   const nav = useNavState(TABS, { tab: "parts", keys: [] }); window.__nav = nav; const el = useRef(null); useLayoutEffect(() => { document.documentElement.classList.add("nx"); }, []);
