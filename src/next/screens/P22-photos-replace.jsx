@@ -8,7 +8,7 @@ import { Button, Group, Page, SkeletonRows, State, Warn, showToast } from "../ki
 import { CurrentAppRow } from "../parts";
 import { ProductPic } from "./shared";
 import { useReplace } from "../hosts/P22-photos.jsx";
-import { NOT_TESTED, anyOff, gate, mayWrite } from "./P22-photos-live";
+import { NOT_TESTED, Untested, anyOff, gate, mayWrite } from "./P22-photos-live";
 import { upNextHeader } from "./P22-photos-more";
 
 // How a line of text is put together (the old screen's when() and sizesText(), text only).
@@ -45,9 +45,12 @@ export function PhotoReplacement() {
           </Group>
           <div style={{ display: "grid", gap: 10, padding: "0 var(--m-side) 8px" }}>
             {E.canKeep && <Button kind="tint" data-act="keep" data-testid="pr-keep" disabled={busy || !mayWrite("replace.keep")} busy={E.busy === "keep"} onClick={gate("replace.keep", E.onKeep)}>Use This One</Button>}
+            {E.canKeep && <Untested job="replace.keep" />}
             <Button data-act="camera" data-testid="pr-camera" disabled={busy || !mayWrite("replace.photo")} busy={E.busy === "replace"} onClick={gate("replace.photo", () => open(E.cameraRef))}>{E.canKeep ? "Replace" : E.reason === "no-photo" ? "Take Photo" : "Take New Photo"}</Button>
+            <Untested job="replace.photo" />
             <div style={{ display: "grid", gap: 10 }}>
               <Button kind="grey" data-act="library" data-testid="pr-library" disabled={busy || !mayWrite("replace.photo")} onClick={gate("replace.photo", () => open(E.libraryRef))}>Choose from Library</Button>
+              <Untested job="replace.photo" />
               <Button kind="grey" data-act="skip" data-testid="pr-skip" disabled={busy || E.queue.length < 2} onClick={E.skip}>Skip for Now</Button>
             </div>
           </div>

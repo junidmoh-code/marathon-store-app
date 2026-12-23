@@ -123,7 +123,7 @@ function Arrivals({ api: raw, initialTab, storage }) {
       </Page>
       <Viewer v={viewer} onClose={() => setViewer(null)} />
       <ToastView t={toast} onClose={() => (undo ? E.setUndo(null) : E.setToasts([]))} />
-      <StageSheet req={lookSheet} />
+      <StageSheet req={lookSheet} job="arrivals.generate" />
     </>
   );
 }
