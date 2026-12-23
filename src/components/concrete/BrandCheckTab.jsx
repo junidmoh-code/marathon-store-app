@@ -36,7 +36,7 @@ export default function BrandCheckTab({ products, ProductPhoto, canVerify, liveO
       {queue.slice(0, shown).map((p) => {
         const on = draft[p.id] ?? isOnConcrete(p);
         return (
-          <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.07)" }}>
+          <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderRadius: 12, background: "rgba(8,10,15,.78)", border: "1px solid rgba(255,255,255,.12)" }}>
             {ProductPhoto ? <ProductPhoto product={p} productId={p.id} size={64} /> : null}
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 700 }}>{p.name || p.id}</div>
@@ -48,13 +48,13 @@ export default function BrandCheckTab({ products, ProductPhoto, canVerify, liveO
               const r = await confirmBrand(p, on, { liveOnConcrete });
               setBusy(null);
               if (!r.ok) setErr(`${p.name}: ${r.message}`);
-            }} style={{ background: "#E8730A", color: "#160A00", border: 0, borderRadius: 10, padding: "9px 14px", fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
+            }} style={{ background: "#E8730A", color: "#160A00", border: 0, borderRadius: 999, padding: "9px 14px", minHeight: 44, fontWeight: 800, fontSize: 13, cursor: "pointer" }}>
               {busy === p.id ? "…" : "Confirm"}
             </button>
           </div>
         );
       })}
-      {shown < queue.length && <button onClick={() => setShown((n) => n + 40)} style={{ alignSelf: "center", background: "transparent", color: "#FFD6AD", border: "1px solid rgba(255,255,255,.15)", borderRadius: 999, padding: "8px 18px" }}>Show more</button>}
+      {shown < queue.length && <button onClick={() => setShown((n) => n + 40)} style={{ alignSelf: "center", background: "transparent", color: "#FFD6AD", border: "1px solid rgba(255,255,255,.15)", borderRadius: 999, padding: "8px 18px", minHeight: 44 }}>Show more</button>}
     </div>
   );
 }

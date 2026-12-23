@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase";
 import ConcretePlates, { fileToJpegBase64, makeAndTest } from "../concrete/ConcretePlates";
+import { FONT_SG, TYPE, sg } from "../../theme/tokens";
 
 export const HOUSE_LABEL = Object.freeze({ marathon: "Marathon", concrete: "Concrete" });
 export const GROUP_LABEL = Object.freeze({ clothing: "Clothing", bags: "Bags", caps: "Caps", accessories: "Accessories", footwear: "Footwear" });
@@ -22,8 +23,8 @@ const isLater = (house, group) => LATER.has(group) && !(house === "concrete" && 
 const callHS = (data) => httpsCallable(functions, "houseStyles", { timeout: 120000 })(data).then((r) => r.data);
 
 const BG = "#0A0C10";
-const box = { background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.09)", borderRadius: 14, padding: 12 };
-const btn = (primary) => ({ background: primary ? "#E5E5E5" : "rgba(255,255,255,.06)", color: primary ? "#000" : "rgba(255,255,255,.85)", border: "1px solid " + (primary ? "#E5E5E5" : "rgba(255,255,255,.14)"), borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
+const box = { background: "rgba(8,10,15,.78)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 22, padding: 14 };
+const btn = (primary) => ({ background: primary ? "#E5E5E5" : "rgba(255,255,255,.06)", color: primary ? "#000" : "rgba(255,255,255,.85)", border: "1px solid " + (primary ? "#E5E5E5" : "rgba(255,255,255,.14)"), borderRadius: 999, padding: "8px 14px", minHeight: 40, fontWeight: 800, fontSize: 12.5, cursor: "pointer" });
 
 function Slot({ house, group, slot, busy, setBusy, onChanged, onMakePlate }) {
   const fileRef = useRef(null);
@@ -72,7 +73,7 @@ function Slot({ house, group, slot, busy, setBusy, onChanged, onMakePlate }) {
       {slot.refs.length > 0 && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))", gap: 6, marginTop: 8 }}>
           {slot.refs.map((r, i) => (
-            <button key={r.id} type="button" aria-label={`Open ${GROUP_LABEL[group]} reference ${i + 1}`} onClick={() => setView(r)} style={{ padding: 0, border: 0, background: "#111", borderRadius: 8, overflow: "hidden", aspectRatio: "3/4", cursor: "pointer" }}>
+            <button key={r.id} type="button" aria-label={`Open ${GROUP_LABEL[group]} reference ${i + 1}`} onClick={() => setView(r)} style={{ padding: 0, border: 0, background: "#111", borderRadius: 12, overflow: "hidden", aspectRatio: "3/4", cursor: "pointer" }}>
               <img src={r.url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
             </button>
           ))}
@@ -85,7 +86,7 @@ function Slot({ house, group, slot, busy, setBusy, onChanged, onMakePlate }) {
           style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 3, background: "rgba(255,255,255,.05)", color: "#fff", border: "1px solid rgba(255,255,255,.14)", borderRadius: 8, padding: 8, fontSize: 13, fontFamily: "inherit" }} />
       </label>
       {view && (
-        <div role="dialog" onClick={() => setView(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.85)", zIndex: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 12, gap: 10 }}>
+        <div role="dialog" className="sg-scrim" onClick={() => setView(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.85)", zIndex: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 12, gap: 10 }}>
           <img src={view.url} alt="" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "100%", maxHeight: "72vh", borderRadius: 10 }} />
           <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
             {plates.map((w) => <button key={w} style={btn(true)} disabled={busy} data-testid={`make-plate-${w}`} onClick={() => { const r = view; setView(null); onMakePlate(w, r); }}>Make {PLATE_LABEL[w]} from this</button>)}
@@ -121,21 +122,21 @@ export default function HouseStylesPage({ onExit }) {
   };
   const groups = data?.groups || ["clothing", "bags", "caps", "accessories", "footwear"];
   return (
-    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: "Inter, system-ui, sans-serif", padding: "14px 14px calc(40px + env(safe-area-inset-bottom))" }}>
+    <div style={{ minHeight: "100vh", background: "transparent", color: "#fff", fontFamily: FONT_SG, padding: "14px 14px calc(40px + env(safe-area-inset-bottom))" }}>
       <div style={{ maxWidth: 680, margin: "0 auto", display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <button onClick={onExit} style={{ ...btn(false), minHeight: 40 }} aria-label="Back">←</button>
-          <div style={{ fontSize: 20, fontWeight: 800, flex: 1 }}>House Styles</div>
+          <button onClick={onExit} style={{ ...btn(false), minHeight: 44, minWidth: 44 }} aria-label="Back">←</button>
+          <div style={{ ...TYPE.title2, fontWeight: 800, flex: 1 }}>House Styles</div>
         </div>
         <div role="group" aria-label="House" style={{ display: "flex", gap: 6 }}>
           {["marathon", "concrete"].map((h) => (
             <button key={h} type="button" aria-pressed={house === h} data-testid={`house-${h}`} onClick={() => setHouse(h)}
-              style={{ ...btn(house === h), flex: 1, padding: "10px 8px", fontSize: 14 }}>
-              {HOUSE_LABEL[h]}<span style={{ display: "block", fontSize: 10.5, fontWeight: 600, opacity: 0.7 }}>{HOUSE_SHOPS[h]}</span>
+              style={{ ...btn(house === h), ...(house === h && h === "marathon" ? sg.tinted : {}), borderRadius: h === "marathon" ? 18 : 4, flex: 1, padding: "10px 8px", fontSize: 14 }}>
+              {HOUSE_LABEL[h]}<span style={{ display: "block", fontSize: 11, fontWeight: 600, opacity: 0.8 }}>{HOUSE_SHOPS[h]}</span>
             </button>
           ))}
         </div>
-        <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>
+        <div style={{ fontSize: 12, lineHeight: "18px", color: "#D3D8E2", padding: "0 4px" }}>
           {house === "marathon"
             ? "Marathon's house style is exactly as it is now — the photos here are kept for reference and do not change how Marathon photos are made."
             : "Concrete never generates a background: every Concrete photo is a fixed plate made once from your photo, and only the product changes. Clothing: tap \"Single piece (pink pants on the post)\" and \"Two-piece set (black tracksuit on the T-bar)\". Bags: tap \"Bag on the plinth\" — caps, beanies and other accessories stand on that plinth too until they have their own. Each upload makes the plate and one test photo straight away; approve the plate when it looks right."}
@@ -155,8 +156,8 @@ export default function HouseStylesPage({ onExit }) {
         ))}
       </div>
       {confirm && (
-        <div role="dialog" onClick={() => setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: "#141414", border: "1px solid rgba(255,255,255,.15)", borderRadius: 16, padding: 20, maxWidth: 380, width: "100%" }}>
+        <div role="dialog" className="sg-scrim" onClick={() => setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.7)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div className="sg-dialog" onClick={(e) => e.stopPropagation()} style={{ background: "#0A0C10", border: "1px solid rgba(255,255,255,.2)", borderRadius: 22, padding: 20, maxWidth: 380, width: "100%" }}>
             <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 8 }}>Make {PLATE_LABEL[confirm.which]} from this photo?</div>
             <img src={confirm.ref.url} alt="" style={{ width: 120, borderRadius: 8, display: "block", marginBottom: 10 }} />
             <div style={{ fontSize: 13, color: "rgba(255,255,255,.7)", marginBottom: 14 }}>
