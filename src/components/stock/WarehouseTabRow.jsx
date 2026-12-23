@@ -9,6 +9,7 @@
 // tabs: [[key, label, badge]] — App.jsx's tabDefs, the single source of truth.
 import React from "react";
 import { tabGrid } from "../../utils/tabGrid";
+import { T, sg } from "../../theme/tokens";
 
 const ICON = {
   // Marathon (Hub 3 → Hub 1 / Hub 2): a send arrow.
@@ -33,15 +34,15 @@ export default function WarehouseTabRow({ tabs, active, onPick }) {
         const showBadge = badge != null && badge > 0;
         return (
           <div key={key} role="tab" aria-selected={on} data-testid={`wh-tab-${key}`} onClick={() => onPick(key)}
-            style={{ ...(corner ? { gridColumn: `span ${spans[i]}`, position: "relative", minWidth: 0 } : { flex: 1 }), padding: "10px 6px", borderRadius: 10, fontSize: 11.5, fontWeight: 600, textAlign: "center", cursor: "pointer",
+            style={{ ...(corner ? { gridColumn: `span ${spans[i]}`, position: "relative", minWidth: 0 } : { flex: 1 }), padding: "10px 6px", minHeight: 44, boxSizing: "border-box", borderRadius: 12, fontSize: 12, fontWeight: 700, textAlign: "center", cursor: "pointer",
               display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
-              background: on ? "rgba(232,115,10,.12)" : "rgba(10,12,16,1)",
-              border: on ? "1px solid rgba(232,115,10,.4)" : "1px solid rgba(255,255,255,.07)",
-              color: on ? "#FF9A3D" : "rgba(255,255,255,.616)" }}>
+              background: on ? "#2A1705" : T.elev2,
+              border: on ? sg.tinted.border : sg.quiet.border,
+              color: on ? T.accentText : T.label2 }}>
             {ICON[key] && (corner ? <span style={{ display: "inline-flex", flexShrink: 0 }}>{ICON[key]}</span> : ICON[key])}
             {corner ? <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span> : <span>{label}</span>}
             {showBadge && (
-              <span style={{ background: on ? "#F59E0B" : "rgba(245,158,11,.85)", color: "#000", fontSize: 10, fontWeight: 800, minWidth: 18, height: 18, padding: "0 5px",
+              <span style={{ background: on ? "#F59E0B" : "rgba(245,158,11,.85)", color: "#000", fontSize: 11, fontWeight: 800, fontVariantNumeric: "tabular-nums", minWidth: 18, height: 18, padding: "0 5px",
                 display: "inline-flex", alignItems: "center", justifyContent: "center",
                 ...(corner ? { borderRadius: 999, flexShrink: 0, position: "absolute", top: -7, right: -4, boxShadow: "0 0 0 2px #04060A" } : { borderRadius: "50%" }) }}>{badge}</span>
             )}

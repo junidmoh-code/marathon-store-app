@@ -69,6 +69,7 @@ import { serverNowMs } from "../../utils/serverTime";
 import { sizeRank } from "./hubSizeRank";
 import { SizeStepperChip, CHIP_GRID } from "./healthWidgets";
 import { GLASS, GRAY, GREEN, BLUE_L, FONT } from "./ui";
+import { T, sg } from "../../theme/tokens";
 
 const COLLAPSED_H = 78;   // one collapsed card incl. its 8px gap
 const OVERSCAN = 4;
@@ -319,22 +320,22 @@ export default function ExcessHubToCentral({ products = [], actorRole }) {
   return (
     <div>
       <div style={{ ...GLASS, padding: "12px 14px", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-        <div style={{ fontSize: 15, fontWeight: 800 }}>{hubLabel(hub)} → {DEST_LABEL}</div>
+        <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: "-0.02em" }}>{hubLabel(hub)} → {DEST_LABEL}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ display: "flex", borderRadius: 999, border: "1px solid rgba(255,255,255,.12)", background: "rgba(255,255,255,.03)", padding: 2 }}>
+          <div style={{ display: "flex", borderRadius: 999, border: sg.quiet.border, background: T.fill2, padding: 2 }}>
             {hubs.map((h) => (
               <button key={h} onClick={() => { setHub(h); setOpenKey(null); }} aria-pressed={hub === h}
                 style={{
-                  padding: "6px 14px", borderRadius: 999, border: "none", cursor: "pointer", fontFamily: FONT,
+                  padding: "9px 14px", borderRadius: 999, border: "none", cursor: "pointer", fontFamily: FONT,
                   fontSize: 12, fontWeight: 700,
-                  background: hub === h ? "rgba(232,115,10,.18)" : "transparent",
-                  color: hub === h ? BLUE_L : GRAY,
+                  background: hub === h ? T.accentSoft : "transparent",
+                  color: hub === h ? T.accentText : T.label2,
                 }}>
                 {hubLabel(h)}
               </button>
             ))}
           </div>
-          <span style={{ fontSize: 12, fontWeight: 800, color: BLUE_L, background: "rgba(232,115,10,.1)", border: "1px solid rgba(232,115,10,.3)", borderRadius: 999, padding: "5px 12px", whiteSpace: "nowrap" }}>
+          <span style={{ fontSize: 12, fontWeight: 800, color: BLUE_L, background: "rgba(232,115,10,.1)", border: "1px solid rgba(232,115,10,.3)", borderRadius: 999, padding: "5px 12px", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
             {cards.length} product{cards.length === 1 ? "" : "s"} · {unitTotal} unit{unitTotal === 1 ? "" : "s"}
           </span>
         </div>
@@ -371,13 +372,13 @@ export default function ExcessHubToCentral({ products = [], actorRole }) {
 
       {undo && (
         <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 80, display: "flex", justifyContent: "center", padding: "0 12px 16px" }}>
-          <div style={{ ...GLASS, background: "#0A0C10", display: "flex", alignItems: "center", gap: 14, padding: "12px 16px", borderRadius: 999, boxShadow: "0 20px 50px -18px rgba(0,0,0,.8)" }}>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: "#fff" }}>
+          <div style={{ ...GLASS, background: T.elev1, display: "flex", alignItems: "center", gap: 14, padding: "12px 16px", borderRadius: 999, boxShadow: "0 20px 50px -18px rgba(0,0,0,.8)" }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: "#fff", fontVariantNumeric: "tabular-nums" }}>
               Sent {undo.total} to {DEST_LABEL}
             </span>
             <button onClick={undoNow} style={{
-              background: "rgba(232,115,10,.16)", border: "1px solid rgba(232,115,10,.45)", color: BLUE_L,
-              borderRadius: 999, padding: "8px 18px", fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: FONT,
+              background: sg.tinted.background, border: sg.tinted.border, color: sg.tinted.color,
+              borderRadius: 999, minHeight: 40, padding: "8px 18px", fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: FONT,
             }}>
               Undo
             </button>
@@ -402,19 +403,19 @@ function Card({ card, open, busy, locked, hubLabel, destLabel: DEST_LABEL, qtyFo
           }
         }}
         style={{ display: "flex", alignItems: "center", gap: 12, cursor: "pointer", height: 50 }}>
-        <div style={{ width: 50, height: 50, borderRadius: 11, flexShrink: 0, overflow: "hidden", background: "rgba(232,115,10,.1)" }}>
+        <div style={{ width: 50, height: 50, borderRadius: 11, flexShrink: 0, overflow: "hidden", background: T.elev3 }}>
           {card.photo && <img src={card.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {card.name}
           </div>
-          <div style={{ fontSize: 11, color: GRAY, marginTop: 2 }}>
+          <div style={{ fontSize: 12, color: T.label2, marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
             {card.sizes.length} size{card.sizes.length === 1 ? "" : "s"} · {card.excessTotal} over target
           </div>
         </div>
         <span style={{
-          flexShrink: 0, fontSize: 13, fontWeight: 800, color: GREEN, background: "rgba(74,222,128,.14)",
+          flexShrink: 0, fontSize: 17, lineHeight: "22px", fontWeight: 800, fontVariantNumeric: "tabular-nums", color: GREEN, background: "rgba(74,222,128,.14)",
           border: "1px solid rgba(74,222,128,.4)", borderRadius: 999, padding: "6px 12px", whiteSpace: "nowrap",
         }}>
           {card.excessTotal}
@@ -436,10 +437,10 @@ function Card({ card, open, busy, locked, hubLabel, destLabel: DEST_LABEL, qtyFo
           <button onClick={onTransfer} disabled={busy || locked || chosen <= 0}
             style={{
               marginTop: 12, width: "100%", padding: "12px 14px", borderRadius: 12, fontFamily: FONT,
-              border: `1px solid ${chosen > 0 ? "rgba(74,222,128,.5)" : "rgba(255,255,255,.12)"}`,
-              background: chosen > 0 ? "rgba(74,222,128,.16)" : "rgba(255,255,255,.04)",
-              color: chosen > 0 ? GREEN : GRAY,
-              fontSize: 13.5, fontWeight: 800,
+              border: chosen > 0 ? sg.tinted.border : sg.quiet.border,
+              background: chosen > 0 ? sg.tinted.background : sg.quiet.background,
+              color: chosen > 0 ? sg.tinted.color : GRAY,
+              fontSize: 14, fontWeight: 800, minHeight: 48, fontVariantNumeric: "tabular-nums",
               cursor: busy || chosen <= 0 ? "default" : "pointer",
               opacity: busy ? 0.6 : 1,
             }}>
