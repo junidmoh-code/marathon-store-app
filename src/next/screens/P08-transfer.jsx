@@ -11,7 +11,7 @@ import { Field, NumberField, PickerRow } from "../parts";
 import { ProductPic, useGrow } from "./shared";
 import { useTransfer } from "../hosts/P08-transfer-transfer.jsx";
 import { destinations, draftCounts, goesInTransit, keyOf, labelFor, productSizes, realSizesOf, sizeLabel } from "../hosts/P08-transfer-engine.jsx";
-import { NOT_TESTED, stockWho, writesOn } from "../packages/P08-transfer.js";
+import { NOT_TESTED, mayWrite, stockWho } from "../packages/P08-transfer.js";
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const sizeText = (size, product) => sizeLabel(size) || formatSize(size, product);
@@ -94,7 +94,7 @@ function Failed({ E, where, actorRole }) {
   return (
     <Group header={`Transfer Incomplete${lastAttempt ? `, ${lastAttempt.sent} of ${lastAttempt.total} moved` : ""}`}
       footer={<>{plural(failedLines.length, "line")} saved. Lines already moved are done and won't send again.{why.map((t) => <span key={t} style={{ display: "block" }} className="nx-yellow">{t}</span>)}</>}>
-      <Row title={`Retry ${plural(failedLines.length, "line")}`} sub={writesOn("transfer") ? undefined : NOT_TESTED} button disabled={E.busy || !E.to || !writesOn("transfer")} onClick={E.doTransfer} data-act="retry" />
+      <Row title={`Retry ${plural(failedLines.length, "line")}`} sub={mayWrite("transfer-retry") ? undefined : NOT_TESTED} button disabled={E.busy || !E.to || !mayWrite("transfer-retry")} onClick={() => { if (!mayWrite("transfer-retry")) return; E.doTransfer(); }} data-act="retry" />
     </Group>
   );
 }
@@ -183,9 +183,9 @@ function Destination({ E, where }) {
     : "Moves at once (no In Transit step)."}${overCount ? ` ${plural(overCount, "line")} exceed source stock and will be blocked.` : ""}`;
   return (
     <Sheet open={E.picking} onClose={() => { if (!busy) E.setPicking(false); }} title={`Send ${plural(totalUnits, "unit")}`} detent="large"
-      footer={<>{!writesOn("transfer") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}<div style={{ display: "flex", gap: 8 }}>
+      footer={<>{!mayWrite("transfer-confirm") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}<div style={{ display: "flex", gap: 8 }}>
         <Button kind="grey" disabled={busy} onClick={() => E.setPicking(false)} style={{ flex: 1 }}>Back</Button>
-        <Button busy={busy} disabled={!to || !writesOn("transfer")} onClick={E.doTransfer} data-act="confirm" style={{ flex: 2 }}>{to ? `Confirm to ${where(to)}` : "Choose Where"}</Button>
+        <Button busy={busy} disabled={!to || !mayWrite("transfer-confirm")} onClick={() => { if (!mayWrite("transfer-confirm")) return; E.doTransfer(); }} data-act="confirm" style={{ flex: 2 }}>{to ? `Confirm to ${where(to)}` : "Choose Where"}</Button>
       </div></>}>
       <Group header={`From ${where(from)} to`} footer={note}>
         {destinations(E.locations, from).map((l) => <Row key={l.id} title={where(l.id)} check={to === l.id} aria-pressed={to === l.id} onClick={() => E.setTo(l.id)} data-dest={l.id} />)}

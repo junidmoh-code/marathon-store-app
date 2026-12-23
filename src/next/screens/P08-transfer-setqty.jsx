@@ -14,7 +14,7 @@ import { Button, Group, Page, Row, Search, Segmented, SkeletonRows, State, showT
 import { Field, NumberField, PickerRow } from "../parts";
 import { ProductPic } from "./shared";
 import { setStockMode, useAdjust, useSetQty, useStockMode } from "../hosts/P08-transfer.jsx";
-import { NOT_TESTED, stockWho, writesOn } from "../packages/P08-transfer.js";
+import { NOT_TESTED, mayWrite, stockWho } from "../packages/P08-transfer.js";
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
@@ -87,7 +87,7 @@ function useSetQtyPart() {
             <Group><Field label="Note" value={E.note} onChange={E.setNote} placeholder="PO #, found in back, damaged" /></Group>
             {saved && (
               <Group footer="Barcodes for the sizes just saved.">
-                <Row icon="printer" title={`Print Barcodes, ${plural(saved.items.length, "size")}`} sub={writesOn("setqty") ? undefined : NOT_TESTED} disabled={!writesOn("setqty")} button onClick={() => E.setPrintOpen(true)} data-act="print" />
+                <Row icon="printer" title={`Print Barcodes, ${plural(saved.items.length, "size")}`} sub={mayWrite("print-barcodes") ? undefined : NOT_TESTED} disabled={!mayWrite("print-barcodes")} button onClick={() => { if (!mayWrite("print-barcodes")) return; E.setPrintOpen(true); }} data-act="print" />
               </Group>
             )}
           </>
@@ -110,8 +110,8 @@ function useSetQtyPart() {
       )}
     </>
   );
-  const footer = ready ? (<>{!writesOn("setqty") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}
-    <Button busy={busy} disabled={!pendingChanges.length || !writesOn("setqty")} onClick={E.commit} data-act="commit">
+  const footer = ready ? (<>{!mayWrite("setqty-save") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}
+    <Button busy={busy} disabled={!pendingChanges.length || !mayWrite("setqty-save")} onClick={() => { if (!mayWrite("setqty-save")) return; E.commit(); }} data-act="commit">
       {pendingChanges.length ? `${intent.label}, ${plural(pendingChanges.length, "size")}` : "Enter a New Count"}
     </Button></>
   ) : null;
@@ -140,7 +140,7 @@ function useAdjustPart() {
       </Group>
     </>
   );
-  const footer = <>{!writesOn("adjust") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}<Button busy={busy} disabled={!writesOn("adjust")} onClick={E.submit} data-act="adjust">Apply Adjustment</Button></>;
+  const footer = <>{!mayWrite("adjust-apply") && <div className="nx-t-fn nx-yellow" style={{ paddingBottom: 6 }}>{NOT_TESTED}</div>}<Button busy={busy} disabled={!mayWrite("adjust-apply")} onClick={() => { if (!mayWrite("adjust-apply")) return; E.submit(); }} data-act="adjust">Apply Adjustment</Button></>;
   return { body, footer };
 }
 

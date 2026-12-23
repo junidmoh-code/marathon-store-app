@@ -1,6 +1,6 @@
 // P08-transfer: who gets Set Qty and Adjust inside stock.setqty (the checks of StockView.jsx lines 96-104).
 import { describe, expect, it } from "vitest";
-import { stockWho } from "../packages/P08-transfer.js";
+import { mayWrite, stockWho, WRITE_JOBS } from "../packages/P08-transfer.js";
 import P08 from "../packages/P08-transfer.js";
 import { takeIn } from "../packages.js";
 
@@ -38,5 +38,12 @@ describe("the package", () => {
     expect(out.hosts[0].for.test("stock.transfer")).toBe(false);
     expect(out.hosts[1].for.test("stock.transfer")).toBe(true);
     expect(out.hosts[1].for.test("stock.setqty")).toBe(false);
+  });
+});
+
+describe("the write switch (no mock: the off case)", () => {
+  it("every write job of P08 is off until it has passed: Set Qty save, Adjust, Transfer confirm and retry, the print sheet", () => {
+    expect(WRITE_JOBS).toEqual(["setqty-save", "adjust-apply", "transfer-confirm", "transfer-retry", "print-barcodes"]);
+    expect(WRITE_JOBS.map((j) => mayWrite(j))).toEqual([false, false, false, false, false]);
   });
 });
