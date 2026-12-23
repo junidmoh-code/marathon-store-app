@@ -2,7 +2,8 @@
 // Re-seat and the size-by-size targets), and a small number box. Drawing only: every value, plan and write comes
 // from useSeatingActions (a word-for-word copy of the guarded SeatingActions.jsx) and from
 // useProductTargetEditorEngine (lifted out of ProductTargetEditor.jsx).
-import React from "react";
+import React, { useEffect } from "react";
+import { PAGE } from "../../components/stock/ArmingTab.engine.jsx";
 import { labelFor } from "../../components/stock/locations";
 import { SEAT_REASON, lastTouch } from "../../components/stock/seatingCore";
 import { whyLine, numOrNull, nowLabel } from "../../components/stock/targetOverride";
@@ -174,4 +175,24 @@ export function TargetEditor({ seat, ctx, label, onDone, onFail, canWrite = fals
       </Group>
     </>
   );
+}
+
+// ── Which history entries belong to one category or group's screen. The old card writes this test inside its JSX
+// (EnginePolicyCard.jsx:1289-1291), so it is copied as an expression between @part markers; the copy test proves
+// the text is the old one. Used by the category screen's Policy History.
+export const historyFor = (census, c) => /*@part components/stock/EnginePolicyCard.jsx:1289-1291*/(census?.history || []).filter((h) => c.isGroup
+            ? (h.groupKey === c.groupKey || (c.memberCategoryKeys || []).includes(h.categoryKey))
+            : (!h.categoryKey || h.categoryKey === c.key))/*@endpart*/;
+
+// ── The two effects that stay behind in the old ArmingTab after its lifted part (ArmingTab.jsx:254 and 262-264 as it was written; tests read it whole, src/engine/testSetup.js): a new
+// tab or search starts the list from the top, and an open row that leaves the list lets go. Same names as there.
+export function useArmingListEffects({ tab, query, rows, openPid, setOpenPid, setShown }) {
+/*@copy components/stock/ArmingTab.jsx:254-254 (not lifted, it stays after the lifted part: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
+  useEffect(() => { setShown(PAGE); setOpenPid(""); }, [tab, query]);
+/*@end components/stock/ArmingTab.jsx:254-254*/
+/*@copy components/stock/ArmingTab.jsx:262-264 (not lifted, it stays after the lifted part: word for word, proven by src/next/hosts/P17-policy.copy.test.js)*/
+  useEffect(() => {
+    if (openPid && !rows.some((r) => r.pid === openPid)) setOpenPid("");
+  }, [rows, openPid]);
+/*@end components/stock/ArmingTab.jsx:262-264*/
 }
