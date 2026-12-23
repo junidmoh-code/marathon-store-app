@@ -68,7 +68,7 @@ export function GroupBroadcast() {
   return (
     <Page title="Group Broadcast" footer={<GroupSendBar E={E} canSend={LIVE.groupSend} />}>
       <GroupBroadcastView E={E} rel={bcastRelTime} maxPhotos={MAX_PHOTOS} maxVideos={MAX_VIDEOS} historyReady={E.answered.history} late={late} canMedia={LIVE.groupMedia} />
-      <Sheet open={E.showConfirm} onClose={E.closeModal} title={E.sendSuccess ? "Broadcast Sent" : "Confirm Broadcast"} detent="content" scrimCloses={false} footer={<ConfirmFooter E={E} />}>
+      <Sheet open={E.showConfirm} onClose={E.closeModal} title={E.sendSuccess ? "Broadcast Sent" : "Confirm Broadcast"} detent="content" scrimCloses={false} footer={<ConfirmFooter E={E} canSend={LIVE.groupSend} />}>
         <ConfirmBody E={E} />
       </Sheet>
     </Page>

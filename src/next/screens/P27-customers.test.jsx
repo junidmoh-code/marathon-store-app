@@ -1,6 +1,7 @@
 // P27-customers drawing, on made-up values only (no real names or numbers). Nothing is ever sent: every send,
 // upload and opt-in action is a mock, and the tests prove those buttons are OFF ("Not tested yet") and call nothing.
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 
@@ -52,7 +53,7 @@ describe("Customer List (A009)", () => {
     const w = draw(<D.CustomerList E={cust({ customerList: [], displayList: [] })} ready={false} late={false} onOptIn={null} />);
     expect(loading(w)).toBe(true); expect(text(w)).not.toContain("No Customers Yet");
     const late = text(draw(<D.CustomerList E={cust({ customerList: [], displayList: [] })} ready={false} late onOptIn={null} />));
-    expect(late).toContain("Customers Did Not Load"); expect(late).not.toContain("No Customers Yet");
+    expect(late).toContain("Still Loading"); expect(late).not.toContain("No Customers Yet"); expect(late).not.toContain("Did Not Load");
   });
 });
 
@@ -138,9 +139,31 @@ describe("Group Broadcast (A130-A132): never sends", () => {
   });
   it("the confirmation: groups, caption, media counts, error with Retry; sent: ID, time, Done", () => {
     const E = grp({ selectedGroups: [{ id: "g1", name: "Made-up Group One", participantCount: 12 }], caption: " Hello made-up ", media: [{ id: "m", kind: "image", status: "done" }], sendError: "Made-up send error" });
-    const r = draw(<><D.ConfirmBody E={E} /><D.ConfirmFooter E={E} /></>); const t = text(r);
-    for (const w of ["Sending to 1 group, ~12 recipients", "Hello made-up", "1 photo, 0 videos", "Made-up send error", "Retry", "Cancel"]) expect(t).toContain(w);
-    const S = grp({ sendSuccess: { broadcastId: "made-up-id", durationMs: 1500 } }); const t2 = text(draw(<><D.ConfirmBody E={S} /><D.ConfirmFooter E={S} /></>));
+    const r = draw(<><D.ConfirmBody E={E} /><D.ConfirmFooter E={E} canSend={false} /></>); const t = text(r);
+    for (const w of ["Sending to 1 group, ~12 recipients", "Hello made-up", "1 photo, 0 videos", "Made-up send error", "Retry", "Cancel", "Not tested yet"]) expect(t).toContain(w);
+    const S = grp({ sendSuccess: { broadcastId: "made-up-id", durationMs: 1500 } }); const t2 = text(draw(<><D.ConfirmBody E={S} /><D.ConfirmFooter E={S} canSend={false} /></>));
     for (const w of ["Broadcast queued successfully.", "made-up-id", "1.5", "Done"]) expect(t2).toContain(w);
   });
+  it("Confirm & Send is off by itself too, even if the sheet were opened; on only when canSend", () => {
+    const E = grp(); const off = acts(draw(<D.ConfirmFooter E={E} canSend={false} />), "confirm-send");
+    expect(off[0].props.disabled).toBe(true); expect(off[0].props.onClick).toBeUndefined(); expect(E.handleConfirmSend).not.toHaveBeenCalled();
+    const on = acts(draw(<D.ConfirmFooter E={E} canSend />), "confirm-send");
+    expect(on[0].props.disabled).toBe(false); expect(on[0].props.onClick).toBe(E.handleConfirmSend);
+  });
+});
+
+// The two percentages are the old CustomerInsights drawing's own sums (App.jsx), written again in the new drawing.
+// These tests fail the day either side changes, so the two can never drift apart.
+describe("copied sums are still word for word the old ones", () => {
+  const oldApp = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
+  const mine = readFileSync(new URL("./P27-customers-draw.jsx", import.meta.url), "utf8");
+  for (const piece of [
+    "const repeatPct = stats.total ? Math.round(stats.repeat.length / stats.total * 100) : 0;",
+    "${Math.round(c.returns / Math.max(1, c.all) * 100)}% returned",
+  ]) {
+    it(piece.slice(0, 40), () => {
+      expect(oldApp.split(piece).length - 1).toBe(1);
+      expect(mine.split(piece).length - 1).toBe(1);
+    });
+  }
 });

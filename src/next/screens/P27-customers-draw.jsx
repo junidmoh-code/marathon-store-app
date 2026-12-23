@@ -20,10 +20,11 @@ const Head = ({ children, note }) => <div style={{ padding: "18px var(--m-side) 
 /** A bar of value against the largest, the kit's thin bar. */
 const Bar = ({ value, max }) => <SplitBar thin parts={[[value, "amber", "value"], [Math.max(0, (max || 1) - value), undefined, "rest"]]} />;
 
-/** Still waiting for a read (not an empty list), and after a while: that it has not come. */
-export function NotYet({ late, what = "Customers", photo = 40 }) {
+/** Still waiting for a read (never an empty list). After a while it says so: the all-time read is large and can be
+ *  slow; the old hooks give no error to tell a failure apart, and the log window keeps trying by itself. */
+export function NotYet({ late, photo = 40 }) {
   if (!late) return <SkeletonRows n={8} photo={photo} />;
-  return <State icon="warning" title={`${what} Did Not Load`} text="Check the connection, then leave this screen and open it again." />;
+  return <State icon="clock" title="Still Loading" text="This takes longer on a slow connection. It keeps trying by itself." />;
 }
 
 // ── A009: the customer list ──
@@ -137,7 +138,7 @@ export function CustomerBroadcast({ E, ready, historyReady, late, canSend }) {
         <span className="nx-t-fn nx-green" style={{ minHeight: 18 }} aria-live="polite">{E.sendResult || ""}</span>
       </div>
       <Head>Broadcast History</Head>
-      {!historyReady ? <NotYet late={late} what="History" photo={0} />
+      {!historyReady ? <NotYet late={late} photo={0} />
         : E.broadcasts.length === 0 ? <Group><Row title={<span className="nx-l2">No broadcasts sent yet</span>} /></Group>
         : <Group>{E.broadcasts.map((b, i) => (
           <Row key={i} title={<span className="nx-clip2">{b.message}</span>} sub={new Date(b.sentAt).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })} value={<span className="nx-num">{b.recipientCount} sent</span>} />))}</Group>}
@@ -222,7 +223,7 @@ export function GroupBroadcastView({ E, rel, maxPhotos, maxVideos, historyReady,
       </Group>
       <input ref={E.fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/3gpp,video/webm,.jpg,.jpeg,.png,.webp,.mp4,.mov,.3gp,.webm" onChange={E.handleAddMedia} style={{ display: "none" }} disabled={!canMedia} />
       <Head>Recent Broadcasts</Head>
-      {!historyReady ? <NotYet late={late} what="Recent Broadcasts" photo={0} />
+      {!historyReady ? <NotYet late={late} photo={0} />
         : E.history.length === 0 ? <Group><Row title={<span className="nx-l2">No broadcasts yet.</span>} /></Group>
         : <div className="nx-group"><div className="nx-group__b">{E.history.map((item) => <HistoryRow key={item.id} item={item} rel={rel} />)}</div></div>}
       <Alert open={!!why} title="Upload Failed" message={why || ""} buttons={[{ text: "OK", bold: true, onClick: () => setWhy(null) }]} />
@@ -264,12 +265,16 @@ export function ConfirmBody({ E }) {
     </div>
   );
 }
-export function ConfirmFooter({ E }) {
+/** canSend false = Confirm & Send (and Retry) is off with "Not tested yet", whatever opened the sheet. */
+export function ConfirmFooter({ E, canSend }) {
   if (E.sendSuccess) return <Button onClick={E.closeModal} data-act="done">Done</Button>;
   return (
-    <div style={{ display: "flex", gap: 10 }}>
-      <Button kind="grey" disabled={E.sending} onClick={E.closeModal} style={{ flex: 1 }} data-act="cancel-send">Cancel</Button>
-      <Button busy={E.sending} onClick={E.handleConfirmSend} style={{ flex: 1.4 }} data-act="confirm-send">{E.sendError ? "Retry" : "Confirm & Send"}</Button>
+    <div style={{ display: "grid", gap: 6 }}>
+      <div style={{ display: "flex", gap: 10 }}>
+        <Button kind="grey" disabled={E.sending} onClick={E.closeModal} style={{ flex: 1 }} data-act="cancel-send">Cancel</Button>
+        <Button busy={E.sending} disabled={!canSend} onClick={canSend ? E.handleConfirmSend : undefined} style={{ flex: 1.4 }} data-act="confirm-send">{E.sendError ? "Retry" : "Confirm & Send"}</Button>
+      </div>
+      {!canSend && <span style={{ textAlign: "center" }}><NotTested /></span>}
     </div>
   );
 }

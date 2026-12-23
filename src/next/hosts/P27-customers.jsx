@@ -25,7 +25,8 @@ import { useBroadcastGroupsEngine } from "../../engine/broadcastGroups";
  *  The one exception is the local test build, whose database, storage and server functions are all fakes
  *  (scripts/diag/signal-studio: it alone sets window.__qa): there they are on, so that the same-writes job
  *  can prove them. On the preview and in the real app there is no window.__qa, so they stay off. */
-const FAKES = typeof window !== "undefined" && !!window.__qa;
+// Read once, when this file loads: setting window.__qa afterwards (a console) changes nothing.
+const FAKES = typeof window !== "undefined" && typeof window.__qa?.set === "function";
 export const LIVE = {
   optIn: FAKES,        // customers/{key} optedIn (setCustomerOptIn)
   customerSend: FAKES, // sendWhatsApp per opted-in customer, then /broadcasts (the old Broadcast tab)
