@@ -21,17 +21,17 @@ import { serverNowMs } from "../../utils/serverTime";
 import { formatSize } from "../../utils/sizeLabel";
 import { createPortal } from "react-dom";
 import { useHub, useRoot } from "../engine";
+import { writeSwitch } from "../writes";
 import { Button, DayHeader, Group, Icon, IconButton, Page, Row, Segmented, Sheet, SkeletonRows, State, Stepper, Warn } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { HubLists, orderRules } from "./hub";
 import { OrderPic, Photos, ProductPic, clock, useGlide, useGrow } from "./shared";
 
 // BUTTONS THAT WRITE (Junid, 23 Dec 22:55): switched off with "Not tested yet" beside them on the live preview until their
-// same-writes test AND review have passed. On the made-up data of a test build (window.__qa) they work, so the test can run.
-// Set LIVE_OK to true once writes/P04-hublists.mjs and the review have passed.
-const LIVE_OK = false;
-const mayWrite = () => LIVE_OK || (typeof window !== "undefined" && !!window.__qa);
-const Untested = () => (mayWrite() ? null : <span className="nx-t-c1 nx-l3" data-testid="not-tested" style={{ whiteSpace: "nowrap" }}>Not tested yet</span>);
+// same-writes test AND review have passed: the one switch, src/next/writes.js. One key per write job.
+const PASSED = {};   // "crSend", "crUndo", "displayRefilled", "displayDepleted", "displayUndo": true only with a named passed same-writes test AND review
+const mayWrite = writeSwitch(PASSED);
+const Untested = ({ job }) => (mayWrite(job) ? null : <span className="nx-t-c1 nx-l3" data-testid="not-tested" style={{ whiteSpace: "nowrap" }}>Not tested yet</span>);
 const hubName = (h) => HUB_LABELS[h] || labelFor(h) || h || "Hub";
 const shopName = (s) => SHOP_LABELS[s] || labelFor(s) || s;
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -150,7 +150,7 @@ function OpenRow({ H, batch, row, left, products, hubLabel, fmtTime, onOpen }) {
 }
 function UndoCap({ H, batch }) {
   const U = useCRUndoEngine({ batch, onUndo: H.undoClothingRefill });
-  return <><Untested /><button type="button" className="nx-cap nx-cap--grey" data-act="cr-undo" disabled={U.busy || !mayWrite()} onClick={U.run}>{U.busy ? "Undoing…" : "Undo"}</button></>;
+  return <><Untested job="crUndo" /><button type="button" className="nx-cap nx-cap--grey" data-act="cr-undo" disabled={U.busy || !mayWrite("crUndo")} onClick={() => { if (!mayWrite("crUndo")) return; U.run(); }}>{U.busy ? "Undoing…" : "Undo"}</button></>;
 }
 function DoneRow({ H, batch, products, fmtTime }) {
   const st = batch.status, look = st === "rejected" ? ["Rejected", "nx-red"] : st === "partial" ? ["Partial", "nx-yellow"] : ["Fulfilled", "nx-green"];
@@ -192,7 +192,7 @@ function Fulfil({ H, batch, gone }) {
   return (
     <>
       <Page title={batch.productName} back="Clothing Refills" large={false}
-        footer={!batch.shadow && <div className="nx-foot"><div className="nx-t-fn nx-l2" data-testid="cr-note">{note} <Untested /></div><Button data-act="cr-send" disabled={gone || E.busy || !E.canSend || !mayWrite()} onClick={E.send}>{E.busy ? "Sending…" : gone ? "No Longer Open" : say}</Button></div>}>
+        footer={!batch.shadow && <div className="nx-foot"><div className="nx-t-fn nx-l2" data-testid="cr-note">{note} <Untested job="crSend" /></div><Button data-act="cr-send" disabled={gone || E.busy || !E.canSend || !mayWrite("crSend")} onClick={() => { if (!mayWrite("crSend") || gone) return; E.send(); }}>{E.busy ? "Sending…" : gone ? "No Longer Open" : say}</Button></div>}>
         <div style={{ display: "flex", gap: 14, alignItems: "center", padding: "12px var(--m-side) 16px" }} data-order-card={E.focusKeys}>
           {E.hasPhotos ? <button type="button" className="nx-live" style={{ borderRadius: 10 }} aria-label="View photo" onClick={() => H.setCrPhoto(E.photos)}>{pic}</button> : pic}
           <span style={{ display: "grid", gap: 4, minWidth: 0 }}>
@@ -277,9 +277,9 @@ function DueRow({ H, o, onRefilled, onDepleted }) {
         <span className="nx-t-sub nx-clip2">{o.productName}{sizeText(o)}</span>
         {o._revivedDepleted && <span className="nx-t-fn nx-green" style={{ fontWeight: 600 }}>Stock has arrived. This display was waiting on stock. Put a pair on the display and tap Refilled.</span>}
         {o.displayPairRequest === true && o.displayPairStore && o.displayPairStore !== o.destShop && <span className="nx-t-fn nx-yellow" style={{ fontWeight: 600 }}>The display this refill replaces is on {labelFor(o.displayPairStore)}'s floor. The new pair goes there.</span>}
-        <span className="nx-order__f nx-live"><span style={{ flex: 1 }} /><Untested />
-          <button type="button" className="nx-cap nx-cap--grey" data-act="depleted" aria-label={`${o.id}: stock depleted`} disabled={!mayWrite()} onClick={onDepleted}>Stock Depleted</button>
-          <button type="button" className="nx-cap" data-act="refilled" aria-label={`${o.id}: refilled`} disabled={!mayWrite()} onClick={onRefilled}>Refilled</button>
+        <span className="nx-order__f nx-live"><span style={{ flex: 1 }} /><Untested job="displayRefilled" />
+          <button type="button" className="nx-cap nx-cap--grey" data-act="depleted" aria-label={`${o.id}: stock depleted`} disabled={!mayWrite("displayDepleted")} onClick={() => { if (!mayWrite("displayDepleted")) return; onDepleted(); }}>Stock Depleted</button>
+          <button type="button" className="nx-cap" data-act="refilled" aria-label={`${o.id}: refilled`} disabled={!mayWrite("displayRefilled")} onClick={() => { if (!mayWrite("displayRefilled")) return; onRefilled(); }}>Refilled</button>
         </span>
       </span>
     </div>
@@ -293,7 +293,7 @@ function DoneDisplayRow({ H, o }) {
       <span className="nx-order__t">
         <span className="nx-order__h"><b className="nx-num">{o.id}</b><span className={`nx-dot nx-t-fn ${dep ? "nx-red" : "nx-green"}`}>{dep ? "Stock Depleted" : "Refilled"}</span></span>
         <span className="nx-t-sub nx-clip2">{o.productName}{o.size || o.sentSize ? ` · Size ${formatSize(o.sentSize || o.size)}` : ""}</span>
-        <span className="nx-order__f nx-live"><span style={{ flex: 1 }} /><Untested /><button type="button" className="nx-cap nx-cap--grey" data-act="display-undo" disabled={!mayWrite()} onClick={() => H.undoDisplayRefill(o)}>Undo</button></span>
+        <span className="nx-order__f nx-live"><span style={{ flex: 1 }} /><Untested job="displayUndo" /><button type="button" className="nx-cap nx-cap--grey" data-act="display-undo" disabled={!mayWrite("displayUndo")} onClick={() => { if (!mayWrite("displayUndo")) return; H.undoDisplayRefill(o); }}>Undo</button></span>
       </span>
     </div>
   );
@@ -303,7 +303,7 @@ function SizeSheet({ sheet, setSheet, onSend }) {
   const s = sheet; const picked = s?.picked;
   return (
     <Sheet open={!!s} onClose={() => setSheet(null)} title="Which Size Is on the Display?" detent="medium"
-      footer={<div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: 8 }}><Button kind="grey" onClick={() => setSheet(null)}>Cancel</Button><Button data-act="display-size-send" disabled={!picked || !mayWrite()} onClick={() => onSend(s.order, picked)}>{picked ? `Size ${formatSize(picked)} Is on the Display` : "Pick a Size"}</Button></div>}>
+      footer={<div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: 8 }}><Button kind="grey" onClick={() => setSheet(null)}>Cancel</Button><Button data-act="display-size-send" disabled={!picked || !mayWrite("displayRefilled")} onClick={() => { if (!mayWrite("displayRefilled")) return; onSend(s.order, picked); }}>{picked ? `Size ${formatSize(picked)} Is on the Display` : "Pick a Size"}</Button></div>}>
       {s && <>
         <p className="nx-t-sub nx-l2" style={{ margin: "0 0 14px" }}>{s.order.id} · {s.order.productName}. The size of the pair you are putting out now, not the one that was sent. It goes on the display register, and the till uses it to take the sale off the right hub.</p>
         {s.options.length ? <div className="nx-sizes">{s.options.map((sz) => <button type="button" key={sz} className="nx-sz" data-size={sz} aria-pressed={picked === sz} onClick={() => setSheet((v) => ({ ...v, picked: sz }))}><b><SizeTag size={sz} item={s.order} /></b></button>)}</div>
