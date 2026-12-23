@@ -1,0 +1,93 @@
+// P08-transfer: Set Qty and Adjust (stock.setqty) write exactly what today's Stock tabs write.
+// Transfer (stock.transfer) opens today's app for the transfer itself (Transfer.jsx is guarded), so it has
+// no write of its own to compare; its one job checks that opening it reads nothing new and writes nothing.
+// Made-up data (scripts/diag/signal-studio/seed.js): product 2 is a sneaker with sizes 3..11; at Central
+// size 3 holds 11 and size 4 holds 14; at Hub 1 size 8 holds 4; at Marathon PE size 3 holds 1.
+const SHOE = "Velo Airstride 90 Sail Orange", PERFUME = "Atelier Nine Amber Oud 100ml", TEE = "Marathon Club Essential Tee White";
+const setqty = { role: "stock", store: { "tabState:stock": "setqty" }, size: "iphone" };
+const adjust = { role: "stock", store: { "tabState:stock": "adjust" }, size: "iphone" };
+
+// Today's app: the Stock screen, Set Qty or Adjust tab (opened on it through tabState:stock).
+const O = {
+  find: async (p, name) => { await p.type('input[placeholder="Search product or barcode…"]', name.split(" ").slice(1, 3).join(" ")); await p.say(name); },
+  select: async (p, n, value) => { const s = await p.$$("select"); await s[n].select(value); await p.settle(); },
+  set: async (p, n, value) => { await p.tap('input[placeholder="set to"]', n); await p.keyboard.type(String(value), { delay: 15 }); await p.settle(); },
+  intent: (p, label) => p.say(label),
+  note: (p, text) => p.type('input[placeholder="PO #, found in back, damaged …"]', text),
+  commit: (p, label) => p.say(label),
+  delta: (p, v) => p.type('input[placeholder="e.g. -2 or 3"]', v),
+  reason: (p, t) => p.type('input[placeholder="miscount / damaged / found / …"]', t),
+  apply: (p) => p.say("Apply adjustment"),
+};
+// The new app: Stock tab, Set Quantity.
+const go = async (p, mode) => {
+  await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.setqty']");
+  if (mode === "adjust") await p.say("Adjust", { in: ".nx-seg" });
+};
+const N = {
+  find: async (p, name) => { await p.type('input[type=search][placeholder="Search product or barcode"]', name.split(" ").slice(1, 3).join(" ")); await p.tap(`[data-act=pick][aria-label="${name}"]`); },
+  location: async (p, label) => { await p.say("Location"); await p.say(label, { in: ".nx-choice" }); },
+  size: async (p, label) => { await p.say("Size", { in: ".nx-group" }); await p.say(label, { in: ".nx-choice" }); },
+  set: async (p, size, value) => { await p.type(`input[data-size="${size}"]`, String(value)); },
+  intent: (p, key) => p.tap(`[data-intent="${key}"]`),
+  note: (p, text) => p.type("input[placeholder^='PO #']", text),
+  commit: (p) => p.tap("[data-act=commit]"),
+  delta: (p, v) => p.type("input[data-act=delta]", v),
+  reason: (p, t) => p.type("input[data-act=reason]", t),
+  apply: (p) => p.tap("[data-act=adjust]"),
+};
+
+export const jobs = [
+  // ── Set Qty ──
+  { ...setqty, as: "super", name: "set qty: received into Central, two sizes of a sneaker (intake pop-up follows)",
+    old: async (p) => { await O.find(p, SHOE); await O.set(p, 0, 15); await O.set(p, 1, 20); await O.commit(p, "Received — 2 sizes"); await p.sees("2 sizes updated"); },
+    new: async (p) => { await go(p); await N.find(p, SHOE); await N.set(p, "3", 15); await N.set(p, "4", 20); await N.commit(p); await p.sees("2 sizes updated"); } },
+  { ...setqty, as: "super", name: "set qty: received at Hub 1, one size, with a note",
+    old: async (p) => { await O.find(p, SHOE); await O.select(p, 0, "hub1"); await O.set(p, 5, 9); await O.note(p, "PO 1234"); await O.commit(p, "Received — 1 size"); await p.sees("1 size updated"); },
+    new: async (p) => { await go(p); await N.find(p, SHOE); await N.location(p, "Hub 1"); await N.set(p, "8", 9); await N.note(p, "PO 1234"); await N.commit(p); await p.sees("1 size updated"); } },
+  { ...setqty, as: "super", name: "set qty: opening balance at Central",
+    old: async (p) => { await O.find(p, SHOE); await O.intent(p, "Opening balance"); await O.set(p, 0, 12); await O.commit(p, "Opening balance — 1 size"); await p.sees("1 size updated"); },
+    new: async (p) => { await go(p); await N.find(p, SHOE); await N.intent(p, "opening"); await N.set(p, "3", 12); await N.commit(p); await p.sees("1 size updated"); } },
+  { ...setqty, as: "super", name: "set qty: correction down to 0 at Marathon PE",
+    old: async (p) => { await O.find(p, SHOE); await O.select(p, 0, "marathon-pe"); await O.intent(p, "Correction"); await O.set(p, 0, 0); await O.commit(p, "Correction — 1 size"); await p.sees("1 size updated"); },
+    new: async (p) => { await go(p); await N.find(p, SHOE); await N.location(p, "Marathon PE"); await N.intent(p, "correction"); await N.set(p, "3", 0); await N.commit(p); await p.sees("1 size updated"); } },
+  { ...setqty, as: "super", name: "set qty: stock-take up and down at Central",
+    old: async (p) => { await O.find(p, SHOE); await O.intent(p, "Stock-take"); await O.set(p, 0, 10); await O.set(p, 1, 16); await O.commit(p, "Stock-take — 2 sizes"); await p.sees("2 sizes updated"); },
+    new: async (p) => { await go(p); await N.find(p, SHOE); await N.intent(p, "stocktake"); await N.set(p, "3", 10); await N.set(p, "4", 16); await N.commit(p); await p.sees("2 sizes updated"); } },
+  { ...setqty, as: "super", name: "set qty: received lower than now is refused, nothing written", quiet: true,
+    old: async (p) => { await O.find(p, SHOE); await O.set(p, 0, 2); await O.commit(p, "Received — 1 size"); await p.sees("can't reduce stock"); },
+    new: async (p) => { await go(p); await N.find(p, SHOE); await N.set(p, "3", 2); await N.commit(p); await p.sees("can't reduce stock"); } },
+  { ...setqty, as: "super", name: "set qty: received perfume into Central (the share-out question follows)",
+    old: async (p) => { await O.find(p, PERFUME); await O.set(p, 0, 30); await O.commit(p, "Received — 1 size"); await p.sees("1 size updated"); },
+    new: async (p) => { await go(p); await N.find(p, PERFUME); await N.set(p, "_", 30); await N.commit(p); await p.sees("1 size updated"); } },
+  { ...setqty, as: "super", name: "set qty: received clothing into Central",
+    old: async (p) => { await O.find(p, TEE); await O.set(p, 2, 25); await O.commit(p, "Received — 1 size"); await p.sees("1 size updated"); },
+    new: async (p) => { await go(p); await N.find(p, TEE); await N.set(p, "L", 25); await N.commit(p); await p.sees("1 size updated"); } },
+  { ...setqty, as: "warehouse", name: "set qty: warehouse receives at Hub 1",
+    old: async (p) => { await O.find(p, SHOE); await O.select(p, 0, "hub1"); await O.set(p, 5, 6); await O.commit(p, "Received — 1 size"); await p.sees("1 size updated"); },
+    new: async (p) => { await go(p); await N.find(p, SHOE); await N.location(p, "Hub 1"); await N.set(p, "8", 6); await N.commit(p); await p.sees("1 size updated"); } },
+
+  // ── Adjust (admin only) ──
+  { ...adjust, as: "super", name: "adjust: minus one at Hub 1 with a reason",
+    old: async (p) => { await O.select(p, 0, "hub1"); await O.find(p, SHOE); await O.select(p, 1, "8"); await O.delta(p, "-1"); await O.reason(p, "damaged"); await O.apply(p); await p.sees("Adjusted -1"); },
+    new: async (p) => { await go(p, "adjust"); await N.location(p, "Hub 1"); await N.find(p, SHOE); await N.size(p, "8"); await N.delta(p, "-1"); await N.reason(p, "damaged"); await N.apply(p); await p.sees("Adjusted -1"); } },
+  { ...adjust, as: "super", name: "adjust: plus three at Central",
+    old: async (p) => { await O.select(p, 0, "central"); await O.find(p, SHOE); await O.select(p, 1, "3"); await O.delta(p, "3"); await O.reason(p, "found in back"); await O.apply(p); await p.sees("Adjusted +3"); },
+    new: async (p) => { await go(p, "adjust"); await N.location(p, "Central"); await N.find(p, SHOE); await N.size(p, "3"); await N.delta(p, "3"); await N.reason(p, "found in back"); await N.apply(p); await p.sees("Adjusted +3"); } },
+  { ...adjust, as: "super", name: "adjust: no reason is refused, nothing written", quiet: true,
+    old: async (p) => { await O.select(p, 0, "central"); await O.find(p, SHOE); await O.select(p, 1, "3"); await O.delta(p, "3"); await O.apply(p); await p.sees("A reason is required"); },
+    new: async (p) => { await go(p, "adjust"); await N.location(p, "Central"); await N.find(p, SHOE); await N.size(p, "3"); await N.delta(p, "3"); await N.apply(p); await p.sees("A reason is required"); } },
+
+  // ── Transfer: opening it, before the hand-over to today's app ──
+  { role: "stock", store: { "tabState:stock": "transfer" }, size: "iphone", as: "super", name: "transfer: open the screen", quiet: true,
+    old: (p) => p.settle(),
+    new: async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.transfer']"); } },
+
+  // ── Self-checks: a planted difference must be caught ──
+  { ...setqty, as: "super", name: "self-check: another count is set", expect: "different",
+    old: async (p) => { await O.find(p, SHOE); await O.set(p, 0, 15); await O.commit(p, "Received — 1 size"); },
+    new: async (p) => { await go(p); await N.find(p, SHOE); await N.set(p, "3", 16); await N.commit(p); } },
+  { ...adjust, as: "super", name: "self-check: another reason", expect: "different",
+    old: async (p) => { await O.select(p, 0, "central"); await O.find(p, SHOE); await O.select(p, 1, "3"); await O.delta(p, "3"); await O.reason(p, "found in back"); await O.apply(p); },
+    new: async (p) => { await go(p, "adjust"); await N.location(p, "Central"); await N.find(p, SHOE); await N.size(p, "3"); await N.delta(p, "3"); await N.reason(p, "miscount"); await N.apply(p); } },
+];
