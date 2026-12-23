@@ -12,6 +12,7 @@ import { useNav, useScreen } from "../nav";
 import { SCREENS } from "../registry";
 import { useBfCandidates } from "../hosts/P24-blackfriday.jsx";
 import { Act, NOT_TESTED, NotOpened, NotTestedNote, guard, tested, useWindowIsPage } from "./P24-blackfriday-parts.jsx";
+import { CandBoxTools } from "./P24-blackfriday-more.jsx";
 import { price, TAB_LABEL, CUTOFFS, MAX_PICK, useBfCandidateRowEngine, useBfExtendEngine } from "../../components/bfCandidates/BfCandidatesScreen.engine.jsx";
 
 const WRITES = ["sale", "extend", "endSale", "notForSale", "undoRemove", "generate", "replace", "use"];
@@ -21,7 +22,7 @@ export default BfCandidates;
 export function BfCandidates() {
   const C = useBfCandidates();
   const nav = useNav();
-  useWindowIsPage(!!C);
+  useWindowIsPage(!!C && !C.off);
   if (C && C.off) return <NotOpened title="BF Candidates" screenKey="products.bf.candidates" />;
   if (!C) return <Page title="BF Candidates"><SkeletonRows n={5} photo={76} /></Page>;
   const { view, tab, list, counts, rows, selecting, error, loading } = C;
@@ -66,7 +67,7 @@ export function BfCandidates() {
         {view && view.meta && view.meta.builtAt && <p className="nx-t-fn nx-l2" style={{ textAlign: "center" }}>List built {when(view.meta.builtAt, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>}
         <Group><Row title={`Removed (${counts.removed || 0})`} chevron onClick={C.openRemoved} data-testid="cand-removed" /></Group>
       </Page>
-      <input ref={C.fileRef} aria-label="Replace photo file" type="file" accept="image/*" hidden onChange={guard("replace", (e) => C.uploadPicked(e.target.files && e.target.files[0]))} />
+      {tested("replace") && <input ref={C.fileRef} aria-label="Replace photo file" type="file" accept="image/*" hidden onChange={guard("replace", (e) => C.uploadPicked(e.target.files && e.target.files[0]))} />}
       <Confirm C={C} />
       {C.dialog && C.dialog.type === "extend" && <Extend key="extend" C={C} />}
       <Removed C={C} />
@@ -123,6 +124,7 @@ export function CandRow({ r, lr, C }) {
                 <>
                   {R.chosen && r.ownPhoto && <Act act="use" onClick={() => C.useCurrent(r)}>Use current photo</Act>}
                   <Act act="generate" kind="tint" onClick={() => C.generate(r)}>{R.chosen ? "Regenerate" : "Generate"}</Act>
+                  <CandBoxTools r={r} C={C} />
                   <Act act="replace" onClick={() => C.replace(r)}>Replace photo</Act>
                   {R.chosen && <span className="nx-t-fn nx-l2">{r.posted ? "Already posted; this photo goes with the next post" : "Posting with the photo shown"}</span>}
                 </>
@@ -209,7 +211,7 @@ function Float({ C }) {
   const scr = useScreen();
   const el = typeof document !== "undefined" ? document.getElementById("nx-float") : null;
   const stale = C.stale && C.loading && C.rows.length > 0, err = C.error && C.rows.length > 0;
-  if (!el || !scr.active || C.selecting || !(C.list.newCount > 0 || stale || err || C.toast)) return null;
+  if (!el || !scr.active || !(C.list.newCount > 0 || stale || err || C.toast)) return null;   // shown in Select mode too, as today
   return createPortal(
     <div className="nx-float" style={{ display: "grid", gap: 6 }}>
       {C.list.newCount > 0 && <Button kind="tint" onClick={C.list.showNew} data-testid="new-rows-bar">{C.list.newCount} new, tap to show</Button>}

@@ -33,7 +33,8 @@ afterEach(() => { vi.unstubAllGlobals(); host.value = null; });
 describe("products.bf.candidates", () => {
   it("draws the old card's words for each row, the sale line, the tabs and Removed", () => {
     host.value = fake();
-    const t = text(draw(<BfCandidates />));
+    const r = draw(<BfCandidates />), t = text(r);
+    expect(r.root.findAll((n) => n.type === "input" && n.props.type === "file")).toHaveLength(0);   // Replace photo is off: no picker drawn
     for (const w of ["Jacket a", "on hand", "Stock ", "R250", "Retail ", "R199", "On sale until ", "Sale ends 31 Dec", "1 on sale", "Removed (3)", "Not tested yet", "Clothing"]) expect(t).toContain(w);
   });
 

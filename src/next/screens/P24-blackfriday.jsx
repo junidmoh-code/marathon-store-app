@@ -14,11 +14,12 @@ import { Act, NOT_TESTED, NotOpened, NotTestedNote, guard, tested, useWindowIsPa
 import { BfBoxTools } from "./P24-blackfriday-box.jsx";
 import { BfStageSheet } from "./P24-blackfriday-generate.jsx";
 import { ApproveAll30 } from "./P24-blackfriday-approveall.jsx";
+import { BfFailedLine, BfMaxPerWindow } from "./P24-blackfriday-more.jsx";
 import { useBfRowEngine, useBfViewerEngine, useBfViewImgEngine, useBfZoomEngine, useBfPostNowEngine, useBfSchedulingEngine, isApprovedRow, rowsOf } from "../../components/blackFriday/BlackFridayScreen.engine.jsx";
 import { SENDING_STALE_MS, naTitle } from "../../components/blackFriday/BlackFridayScreen.jsx";
 import { totalText } from "../../components/blackFriday/stockTotal";
 import { receiveText } from "../../components/newArrivals/newArrivalsView";
-import { plainFailure, LOOK_LABEL } from "../../utils/genLook";
+import { LOOK_LABEL } from "../../utils/genLook";
 import { serverNowMs } from "../../utils/serverTime";
 
 // The old card's own small words (BlackFridayScreen.jsx).
@@ -52,6 +53,7 @@ export function BlackFriday() {
           {styles && <IconButton icon="sparkle" label="House Styles" onClick={styles} data-testid="house-styles-link" />}
           <IconButton icon="returns" label="Refresh" disabled={E.busy} onClick={E.refreshAll} data-testid="refresh" />
           <button type="button" className="nx-ib" style={{ width: "auto", padding: "0 8px" }} aria-pressed={E.selectMode} data-testid="select-toggle" disabled={!tested("bf.select")} onClick={guard("bf.select", () => { E.setSelectMode(!E.selectMode); E.clearSel(); })}>{E.selectMode ? "Done" : "Select"}</button>
+          {!tested("bf.select") && <span className="nx-t-fn nx-l3" data-testid="select-not-tested">{NOT_TESTED}</span>}
         </>}
         under={<>
           {E.pull > 0 && <div className="nx-t-fn nx-l2" data-testid="pull" role="status" style={{ textAlign: "center" }}>{E.pull >= 1 ? "Release to refresh" : "Pull to refresh"}</div>}
@@ -66,7 +68,7 @@ export function BlackFriday() {
         {!E.tabDone && <div ref={E.moreRef} data-testid="more" className="nx-t-fn nx-l2" style={{ textAlign: "center", padding: "14px 0" }}>Loading more… ({rowsOf(d, tab).length} of {E.cn ? E.cn[tab] : "…"})</div>}
         {d.rejected.length > 0 && <Rejected E={E} />}
       </Page>
-      <input ref={E.fileRef} data-testid="replace-input" type="file" accept="image/*" hidden onChange={guard("replace", (e) => E.uploadPicked(e.target.files && e.target.files[0]))} />
+      {tested("replace") && <input ref={E.fileRef} data-testid="replace-input" type="file" accept="image/*" hidden onChange={guard("replace", (e) => E.uploadPicked(e.target.files && e.target.files[0]))} />}
       <Quick E={E} />
       {E.viewer && E.viewerRow && <Viewer key={E.viewer.pid} E={E} />}
       <FindOnline E={E} />
@@ -142,7 +144,7 @@ export function BfRow({ r, gen: working, picked }) {
   const n = (r.gallery || []).length;
   return (
     <div role="listitem" className="nx-item nx-order" data-testid={`row-${r.pid}`} data-settled={done ? "1" : undefined} data-focus={sm && picked ? "" : undefined} style={{ "--nx-ph": "72px" }} {...(still ? {} : press)}>
-      {sm && !still && <button type="button" className="nx-item__tap" role="checkbox" aria-checked={!!picked} aria-label={r.name} data-testid={`sel-${r.pid}`} disabled={!tested("bf.select")} onClick={guard("bf.select", () => { if (!wasLong()) E.on.toggle(r); })} />}
+      {sm && !still && <button type="button" className="nx-item__tap" role="checkbox" aria-checked={!!picked} aria-label={tested("bf.select") ? r.name : `${r.name}, ${NOT_TESTED}`} data-testid={`sel-${r.pid}`} disabled={!tested("bf.select")} onClick={guard("bf.select", () => { if (!wasLong()) E.on.toggle(r); })} />}
       <button type="button" className="nx-ph" style={{ width: 72, height: 96, padding: 0 }} data-testid={`thumb-${r.pid}`} aria-label={`Photos of ${r.name}`} disabled={!!still || sm} onClick={() => E.on.gallery(r)}>
         {r.shown && <img src={E.on.thumb ? E.on.thumb(r.shown) : r.shown} alt="" loading="lazy" decoding="async" draggable={false} onError={(e) => { if (e.currentTarget.src !== r.shown) e.currentTarget.src = r.shown; }} />}
       </button>
@@ -155,7 +157,7 @@ export function BfRow({ r, gen: working, picked }) {
         {(badge || n > 1) && <span className="nx-t-fn nx-l2 nx-clip" data-testid={badge ? `badge-${r.pid}` : undefined}>{[badge, n > 1 ? `${n} photos` : null].filter(Boolean).join(" · ")}</span>}
         {gen && !still && <span className="nx-t-fn nx-yellow" data-testid={`gen-${r.pid}`}>{gen}</span>}
         {r.changedSinceApproval && <span className="nx-t-fn nx-yellow">Photo changed — approve again</span>}
-        {r.failed && r.tab !== "approved" && !gen && !r.generating && <span className="nx-t-fn nx-red nx-clip" data-testid={`failed-${r.pid}`}>{r.failed.aiRejected ? "AI photo rejected — app photo used" : `Failed: ${plainFailure(r.failed.reason)}`}</span>}
+        <BfFailedLine r={r} gen={gen} still={still} onRetry={E.on.retry} />
         {r.postedN > 0 ? <span className="nx-t-fn nx-green nx-clip" data-testid={`posted-${r.pid}`}>Posted {r.postedN}× · last {dayLabel(r.postedLast)}{r.postedGroupsN ? ` · ${r.postedGroupsN} group${r.postedGroupsN === 1 ? "" : "s"}` : ""}</span>
           : r.posted ? <span className="nx-t-fn nx-green">Posted</span> : null}
         {Array.isArray(r.postedGroups) && r.postedGroups.length > 0 && r.postedN > 0 && <span className="nx-t-fn nx-l2 nx-clip" data-testid={`posted-groups-${r.pid}`}>{r.postedGroups.join(", ")}</span>}
@@ -225,7 +227,7 @@ function Scheduling({ E }) {
             {!S.today || !S.today[1] || !S.today[1].length ? <Row title="No posting windows left today." data-testid="scheduling-no-times" /> : S.today[1].map((sl) => <Row key={`${S.today[0]}|${sl.i}`} title={sl.at} value={`${sl.size} photos${sl.status === "done" ? " ✓ sent" : ""}`} sub={!brain.sameDay && !ok ? NOT_TESTED : null} data-testid={`sched-slot-${S.today[0]}|${sl.i}`} />)}
           </Group>
           <Group header="Max per window" footer="5–30. The poster also lowers it by itself if a big album has trouble sending.">
-            <Row title={`${S.albumMax} photos per album`} sub={ok ? null : NOT_TESTED} data-testid="scheduling-max" />
+            <BfMaxPerWindow S={S} busy={E.busy} />
           </Group>
         </>
       )}
