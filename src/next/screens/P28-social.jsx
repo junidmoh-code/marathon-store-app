@@ -28,6 +28,7 @@ import { useRoot } from "../engine";
 import { Button, Group, IconButton, Menu, Page, Photo, Row, Segmented, Sheet, Shelf, SkeletonRows, State, Switch, SwitchRow, Warn, cx, showToast } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { CheckRow, DateField, Field, TextArea } from "../parts";
+import { writeSwitch } from "../writes";
 import { useGrow } from "./shared";
 
 // The old cards raise { kind: "ok" | "err", text }. An "ok" went after 4 seconds;
@@ -35,16 +36,20 @@ import { useGrow } from "./shared";
 export const notify = (n) => { if (n) showToast({ bad: n.kind === "err", icon: "check", text: n.text }, n.kind === "err" ? 0 : 4000); };
 
 // ── Buttons that write stay off until their same-writes test AND review pass (Junid, 22:55) ──
-// They are shown, switched off, with "Not tested yet" beside them; never hidden. A part goes live
-// by adding its name here, after both have passed: "queue" (every decision on a post), "revive",
-// "generate" (paid), "styles" (add, edit, switch, delete a reference), "policy" (Save).
-export const TESTED = new Set([]);
-// The local test build (made-up database, scripts/diag/signal-studio) sets window.__qa: only there are
-// they on, so that the same-writes test can press them. The real app and the preview never have it.
-const QA_BUILD = typeof window !== "undefined" && !!window.__qa;
-const live = (part) => TESTED.has(part) || QA_BUILD;
+// They are shown, switched off, with "Not tested yet" beside them; never hidden. The jobs:
+// approve, unapprove, post-now, put-back, throw-away, save-caption, platforms, schedule,
+// yes-posted, not-posted (the made-up data has no unconfirmed post: no same-writes job yet),
+// discard-broken, delete-broken (a row that could not be drawn: no job yet), revive,
+// generate (paid: never tested by pressing it), style-on, style-save, style-delete,
+// add-refs (an upload: no job yet), policy-save.
+// The one switch of the new app (src/next/writes.js). One key per write job; a key goes in PASSED
+// only with a named passed same-writes test AND review.
+const PASSED = {};
+const mayWrite = writeSwitch(PASSED);
+/** Every writing handler goes through this: it starts with the switch, so Enter or a double tap cannot get round it. */
+const gate = (job, fn) => (...a) => { if (!mayWrite(job)) return undefined; return fn(...a); };
 const NOT_TESTED = "Not tested yet";
-const Untested = ({ part }) => (live(part) ? null : <span className="nx-t-fn nx-l2" data-testid="not-tested">{NOT_TESTED}</span>);
+const Untested = ({ jobs }) => (jobs.every((j) => mayWrite(j)) ? null : <span className="nx-t-fn nx-l2" data-testid="not-tested">{NOT_TESTED}</span>);
 
 const SEGMENTS = [["queue", "Queue"], ["album", "Album"], ["generate", "Generate"], ["styles", "Styles"]];
 const STATUS_TONE = { draft: "nx-amber", approved: "nx-green", posting: "nx-amber", posted: "nx-green", failed: "nx-red" };
@@ -62,8 +67,8 @@ export class RowCatch extends Component {
   componentDidCatch(error, info) { console.error(`[social] row ${this.props.recordId || "?"} crashed:`, error, info); }
   render() {
     if (!this.state.error) return this.props.children;
-    const { recordId, label = "item", actionLabel, onAction, busy, part } = this.props;
-    const off = !!part && !live(part);
+    const { recordId, label = "item", actionLabel, onAction, busy, job } = this.props;
+    const off = !mayWrite(job);
     return (
       <div className="nx-item" role="alert" data-testid="row-broken">
         <span className="nx-row__t">
@@ -71,7 +76,7 @@ export class RowCatch extends Component {
           <span className="nx-t-fn nx-l2" style={{ overflowWrap: "anywhere" }}>{String(this.state.error?.message || this.state.error)}{recordId ? ` · ${recordId}` : ""}{off && onAction ? ` · ${actionLabel}: ${NOT_TESTED}` : ""}</span>
         </span>
         <button type="button" className="nx-cap nx-cap--grey" onClick={() => this.setState({ error: null })}>Try Again</button>
-        {onAction && actionLabel && <button type="button" className="nx-cap nx-cap--tint" disabled={busy || off} data-act="row-action" onClick={() => onAction()}>{actionLabel}</button>}
+        {onAction && actionLabel && <button type="button" className="nx-cap nx-cap--tint" disabled={busy || off} data-act="row-action" data-write={job} onClick={gate(job, () => onAction())}>{actionLabel}</button>}
       </div>
     );
   }
@@ -85,38 +90,46 @@ export function PublisherGroup() {
   return (
     <Group footer={P.said || undefined}>
       <Row title={<span className={cx("nx-dot", DOT[P.st.state] || "nx-l2")} data-testid="publisher">{P.st.text}</span>} />
-      <Row button title={P.busy ? "Asking…" : "Revive Publisher"} sub={live("revive") ? undefined : NOT_TESTED} disabled={P.busy || !live("revive")} onClick={P.revive} data-act="revive" />
+      <Row button title={P.busy ? "Asking…" : "Revive Publisher"} sub={mayWrite("revive") ? undefined : NOT_TESTED} disabled={P.busy || !mayWrite("revive")} onClick={gate("revive", P.revive)} data-act="revive" data-write="revive" />
     </Group>
   );
 }
 
 // ── The queue (C338, C339) ───────────────────────────────────────────────────
+// ── WORD FOR WORD ────────────────────────────────────────────────────────────
+// Each piece marked "@copy <its name>" ... "@copy end" is copied word for word from the
+// old drawing (it sits after the lifted part, so it could not be lifted). The writes are
+// today's store calls, unchanged. P28-social.test.jsx finds each one, unchanged, in the old file.
 function Cover({ media, size = 56 }) {
-  const first = asList(media)[0];
-  const src = first && (first.thumbUrl || (first.type === "image" ? first.url : null));   // never a video body
+  /*@copy cover-src*/const first = (media || [])[0];
+  const src = first && (first.thumbUrl || (first.type === "image" ? first.url : null));/*@copy end*/   // never a video body
   return <Photo src={src} size={size} icon={first?.type === "video" ? "screen" : "photos"} />;
 }
 
 function PostSheet({ E, post, twins, formats }) {
-  const busy = E.busy || !live("queue");      // every decision on a post writes
-  const commitSched = () => {             // today's onBlur: the date is written on commit, not per keystroke
-    if (E.schedDraft === null) return;
-    const ms = fromLocalInput(E.schedDraft);
-    E.setSchedDraft(null);
-    if (ms === null) { notify({ kind: "err", text: "That is not a valid date and time." }); return; }
-    if (ms === Number(post.scheduledAt)) return;
-    E.run(E.forAll((x) => reschedulePost(x.id, ms)), "Rescheduled.");
+  // The old row's names, so that every copied piece below reads exactly as it does there.
+  const { run, forAll, schedDraft, setSchedDraft, draftCaption, setDraftCaption } = E, onNotice = notify;
+  const off = (job) => E.busy || !mayWrite(job);   // one key per write job
+  // today's onBlur: the date is written on commit, not per keystroke. Only when focus leaves the field's box.
+  const commitSched = (e) => {
+    if (e && e.currentTarget.contains(e.relatedTarget)) return;
+    /*@copy sched-blur*/if (schedDraft === null) return;
+              const ms = fromLocalInput(schedDraft);
+              setSchedDraft(null);
+              if (ms === null) { onNotice({ kind: "err", text: "That is not a valid date and time." }); return; }
+              if (ms === Number(post.scheduledAt)) return;   // nothing changed
+              run(forAll((x) => reschedulePost(x.id, ms)), "Rescheduled.");/*@copy end*/
   };
   const media = asList(post.media), first = media[0];
   const results = post.results && Object.keys(post.results).length > 0 ? PLATFORM_KEYS.filter((k) => post.results[k]) : [];
   const footer = (
     <>
-      <Untested part="queue" />
-      {post.status === "draft" && <Button busy={E.busy} disabled={!live("queue") || !!E.notReady} data-act="approve" onClick={() => E.run(E.forAll((x) => approvePost(x.id)), "Approved — it goes out on its scheduled run.")}>Approve</Button>}
-      {post.status === "approved" && <Button busy={E.busy} disabled={!live("queue")} data-act="post-now" onClick={() => E.run(E.forAll((x) => postNow(x.id)), "Going out on the next tick — within about two minutes.")}>Post Now</Button>}
-      {post.status === "approved" && <Button kind="grey" disabled={busy} data-act="unapprove" onClick={() => E.run(E.forAll((x) => unapprovePost(x.id)), "Back in the queue — it will not be posted.")}>Un-approve</Button>}
-      {post.status === "failed" && <Button kind="tint" disabled={busy} data-act="retry" onClick={() => E.run(E.forAll((x) => (x.status === "failed" ? retryPost(x.id, x) : { ok: true })), "Back in the queue. Anything already posted stays posted.")}>Put Back in the Queue</Button>}
-      {post.status !== "discarded" && post.status !== "posted" && <Button kind="red" disabled={busy} data-act="discard" onClick={() => E.run(E.forAll((x) => discardPost(x.id)), "Discarded.")}>Throw Away</Button>}
+      <Untested jobs={["approve", "post-now", "unapprove", "put-back", "throw-away"]} />
+      {post.status === "draft" && <Button busy={E.busy} disabled={off("approve") || !!E.notReady} data-act="approve" data-write="approve" onClick={gate("approve", () => /*@copy approve*/run(forAll((x) => approvePost(x.id)), "Approved — it goes out on its scheduled run.")/*@copy end*/)}>Approve</Button>}
+      {post.status === "approved" && <Button busy={E.busy} disabled={off("post-now")} data-act="post-now" data-write="post-now" onClick={gate("post-now", () => /*@copy post-now*/run(forAll((x) => postNow(x.id)), "Going out on the next tick — within about two minutes.")/*@copy end*/)}>Post Now</Button>}
+      {post.status === "approved" && <Button kind="grey" disabled={off("unapprove")} data-act="unapprove" data-write="unapprove" onClick={gate("unapprove", () => /*@copy unapprove*/run(forAll((x) => unapprovePost(x.id)), "Back in the queue — it will not be posted.")/*@copy end*/)}>Un-approve</Button>}
+      {post.status === "failed" && <Button kind="tint" disabled={off("put-back")} data-act="retry" data-write="put-back" onClick={gate("put-back", () => /*@copy retry*/run(forAll((x) => (x.status === "failed" ? retryPost(x.id, x) : { ok: true })), "Back in the queue. Anything already posted stays posted.")/*@copy end*/)}>Put Back in the Queue</Button>}
+      {post.status !== "discarded" && post.status !== "posted" && <Button kind="red" disabled={off("throw-away")} data-act="discard" data-write="throw-away" onClick={gate("throw-away", () => /*@copy discard*/run(forAll((x) => discardPost(x.id)), "Discarded.")/*@copy end*/)}>Throw Away</Button>}
     </>
   );
   return (
@@ -130,16 +143,17 @@ function PostSheet({ E, post, twins, formats }) {
       ) : (<>
         <Group header="Caption" footer={E.captionDirty ? undefined : `${E.caption.length} of ${CAPTION_MAX}`}>
           <TextArea label="Caption" value={E.caption} max={CAPTION_MAX} rows={5} onChange={E.setDraftCaption} disabled={E.busy} />
-          {E.captionDirty && <Row button title="Save Caption" sub={live("queue") ? undefined : NOT_TESTED} disabled={busy} data-act="save-caption" onClick={() => E.run(() => editCaption(post.id, E.draftCaption).then((r) => { if (r.ok) E.setDraftCaption(null); return r; }), "Caption saved.")} />}
+          {E.captionDirty && <Row button title="Save Caption" sub={mayWrite("save-caption") ? undefined : NOT_TESTED} disabled={off("save-caption")} data-act="save-caption" data-write="save-caption" onClick={gate("save-caption", () => /*@copy save-caption*/run(() => editCaption(post.id, draftCaption).then((r) => { if (r.ok) setDraftCaption(null); return r; }), "Caption saved.")/*@copy end*/)} />}
           {E.captionDirty && <Row title="Cancel" disabled={E.busy} onClick={() => E.setDraftCaption(null)} data-act="cancel-caption" />}
         </Group>
         {post.link && <Group header="Link"><div className="nx-row nx-t-sub nx-amber" style={{ overflowWrap: "anywhere" }}>{post.link}</div></Group>}
-        <Group header={<>Going To {!live("queue") && `· ${NOT_TESTED}`}</>} footer={twins.length > 0 ? `The same picture also goes out as a ${twins.map((t) => (t.format || "feed")).join(" and ")} — one generation, published to ${formats.length} places. Every decision here applies to all of them.` : undefined}>
-          {PLATFORMS.map((p) => { const on = post.platforms?.[p.key] === true; return <SwitchRow key={p.key} title={p.label} on={on} disabled={busy} onChange={() => E.run(E.forAll((x) => setPlatforms(x.id, { ...x.platforms, [p.key]: !on })))} />; })}
+        <Group header={<>Going To {!mayWrite("platforms") && `· ${NOT_TESTED}`}</>} footer={twins.length > 0 ? `The same picture also goes out as a ${twins.map((t) => (t.format || "feed")).join(" and ")} — one generation, published to ${formats.length} places. Every decision here applies to all of them.` : undefined}>
+          {PLATFORMS.map((p) => { const on = post.platforms?.[p.key] === true; return <SwitchRow key={p.key} title={p.label} on={on} disabled={off("platforms")} data-write="platforms" onChange={gate("platforms", () => /*@copy platforms*/run(forAll((x) => setPlatforms(x.id, { ...x.platforms, [p.key]: !on })))/*@copy end*/)} />; })}
         </Group>
-        <Group header={<>Scheduled For {!live("queue") && `· ${NOT_TESTED}`}</>} footer="South African time. An approved post with no date goes out on the next run.">
-          <div onBlur={commitSched} onKeyDown={(e) => { if (e.key === "Enter") e.target.blur?.(); }}>
-            <DateField label="Date and Time" type="datetime-local" value={E.schedDraft !== null ? E.schedDraft : toLocalInput(post.scheduledAt)} onChange={E.setSchedDraft} disabled={busy} />
+        <Group header={<>Scheduled For {!mayWrite("schedule") && `· ${NOT_TESTED}`}</>} footer="South African time. An approved post with no date goes out on the next run.">
+          {/* DateField takes no onBlur or onKeyDown, so this box carries them; Enter blurs the field itself. */}
+          <div onBlur={gate("schedule", commitSched)} onKeyDown={gate("schedule", (e) => { if (e.key === "Enter") e.target.blur?.(); })} data-write="schedule" data-off={mayWrite("schedule") ? undefined : ""}>
+            <DateField label="Date and Time" type="datetime-local" value={schedDraft !== null ? schedDraft : toLocalInput(post.scheduledAt)} onChange={gate("schedule", setSchedDraft)} disabled={off("schedule")} />
           </div>
         </Group>
       </>)}
@@ -152,8 +166,8 @@ function PostSheet({ E, post, twins, formats }) {
                 <Row title={platform(k).label} sub={<span className={state === "ok" ? "nx-green" : state === "skipped" ? "nx-l2" : "nx-red"}>{resultLine(post, k)}</span>}
                   right={link ? <button type="button" className="nx-cap nx-cap--grey" onClick={() => window.open(link, "_blank", "noopener")}>Open</button> : null} />
                 {unconfirmed && <Row title={<span className="nx-yellow">Open {platform(k).label} and look. Is this post there?</span>} />}
-                {unconfirmed && <Row button title="Yes, It Posted" sub={live("queue") ? undefined : NOT_TESTED} disabled={busy} data-act="yes-posted" onClick={() => E.run(() => resolveSending(post.id, k, true), "Marked as posted — it will not be sent again.")} />}
-                {unconfirmed && <Row button title="No, It Didn't" sub={live("queue") ? undefined : NOT_TESTED} disabled={busy} data-act="not-posted" onClick={() => E.run(() => resolveSending(post.id, k, false), "Marked as not posted — it can be tried again.")} />}
+                {unconfirmed && <Row button title="Yes, It Posted" sub={mayWrite("yes-posted") ? undefined : NOT_TESTED} disabled={off("yes-posted")} data-act="yes-posted" data-write="yes-posted" onClick={gate("yes-posted", () => /*@copy yes-posted*/run(() => resolveSending(post.id, k, true), "Marked as posted — it will not be sent again.")/*@copy end*/)} />}
+                {unconfirmed && <Row button title="No, It Didn't" sub={mayWrite("not-posted") ? undefined : NOT_TESTED} disabled={off("not-posted")} data-act="not-posted" data-write="not-posted" onClick={gate("not-posted", () => /*@copy not-posted*/run(() => resolveSending(post.id, k, false), "Marked as not posted — it can be tried again.")/*@copy end*/)} />}
               </React.Fragment>
             );
           })}
@@ -190,7 +204,7 @@ function PostRow({ post, twins, formats, onChanged }) {
 }
 
 function QueueBody() {
-  const Q = useSocialQueueEngine({ notice: null, onNotice: notify });
+  const Q = useSocialQueueEngine({ notice: null, onNotice: notify }), { onChanged } = Q;
   const groups = useMemo(() => groupTwins(asList(Q.posts)), [Q.posts]);
   const [n, end] = useGrow(groups.length, Q.filter);
   const label = QUEUE_FILTERS.find((f) => f.key === Q.filter)?.label || Q.filter;
@@ -202,8 +216,8 @@ function QueueBody() {
         : Q.posts === null ? <SkeletonRows n={5} photo={56} />
         : !Q.posts.length ? <State icon={Q.filter === "draft" ? "check" : "photos"} title="Nothing Here" text={Q.filter === "sample" ? "Lookbook samples appear here once they are made." : Q.filter === "draft" ? "Generate some posts and they'll queue up for you." : undefined} />
         : <div>{groups.slice(0, n).map(({ lead: p, twins, formats }) => (
-          <RowCatch key={p.id} part="queue" recordId={p.id} label="post" resetKey={p.rowKey} actionLabel="Discard It"
-            onAction={async () => { for (const x of [p, ...twins]) await discardPost(x.id); await Q.onChanged(); }}>
+          <RowCatch key={p.id} job="discard-broken" recordId={p.id} label="post" resetKey={p.rowKey} actionLabel="Discard It"
+            onAction={async () => { /*@copy broken-discard*/for (const x of [p, ...twins]) await discardPost(x.id); await onChanged();/*@copy end*/ }}>
             <PostRow post={p} twins={twins} formats={formats} onChanged={Q.onChanged} />
           </RowCatch>))}{end}</div>}
       {Q.truncated && <Group footer={<Warn text={`Showing the most recent ${asList(Q.posts).length}. There are more in this state.`} />}><div /></Group>}
@@ -216,7 +230,7 @@ function AlbumBody({ products }) {
   const A = useAlbumEngine({ products, onNotice: notify });
   const [n, end] = useGrow(A.shown.length, A.filter);
   const st = albumEmptyState({ busy: A.busy, error: A.error, count: A.all.length });
-  const reel = (e) => e.format === "reel" || e.videoPath;          // the same test as today's tile badge
+  const reel = (e) => /*@copy reel*/e.format === "reel" || e.videoPath/*@copy end*/;   // today's tile badge and Reels filter
   return (
     <>
       <div style={{ padding: "0 var(--m-side) 8px" }}>
@@ -271,8 +285,8 @@ function GenerateBody({ onGenerated }) {
         {PLATFORMS.map((p) => { const on = G.platforms[p.key] === true; return <CheckRow key={p.key} title={p.label} on={on} disabled={G.busy} onChange={() => G.setPlatformSel((c) => ({ ...c, [p.key]: !on }))} />; })}
       </Group>
       <div style={{ padding: "4px var(--m-side) 0" }}>
-        <Button busy={G.busy} disabled={!G.picked.length || !live("generate")} data-act="generate" onClick={G.run}>Generate {plural(G.picked.length, "post")}</Button>
-        {!live("generate") && <div className="nx-t-fn nx-l2" style={{ textAlign: "center", marginTop: 6 }} data-testid="not-tested">{NOT_TESTED}</div>}
+        <Button busy={G.busy} disabled={!G.picked.length || !mayWrite("generate")} data-act="generate" data-write="generate" onClick={gate("generate", G.run)}>Generate {plural(G.picked.length, "post")}</Button>
+        {!mayWrite("generate") && <div className="nx-t-fn nx-l2" style={{ textAlign: "center", marginTop: 6 }} data-testid="not-tested">{NOT_TESTED}</div>}
         <div className={cx("nx-t-fn nx-num", G.cost > 0 ? "nx-amber" : "nx-green")} style={{ textAlign: "center", marginTop: 6 }} data-testid="generate-cost">About ${G.cost.toFixed(3)}</div>
       </div>
       {G.busy && <Group footer="Making them. A generated scene takes about a minute each. Leave this open — switching tabs is safe, the run keeps going."><div /></Group>}
@@ -294,20 +308,24 @@ function GenerateBody({ onGenerated }) {
 // ── The style library (C340) ─────────────────────────────────────────────────
 function RefSheet({ entry, open, onClose, onEdit, onDelete, busy }) {
   const T = useStyleTileEngine({ entry, onOpen: null, onEdit, onDelete, busy });
+  const { draftNote, draftTags, setDraftNote, setDraftTags } = T;
   const save = async () => {
-    await onEdit(entry.id, { ...(T.draftNote !== null ? { note: T.draftNote } : {}), ...(T.draftTags !== null ? { tags: T.draftTags } : {}) });
-    T.setDraftNote(null); T.setDraftTags(null);
+    /*@copy ref-save*/await onEdit(entry.id, {
+                      ...(draftNote !== null ? { note: draftNote } : {}),
+                      ...(draftTags !== null ? { tags: draftTags } : {}),
+                    });
+                    setDraftNote(null); setDraftTags(null);/*@copy end*/
   };
   return (
     <Sheet open={open} onClose={onClose} title={T.isVideo ? "Video" : "Photo"} label="Style reference"
-      footer={<><Untested part="styles" />{T.dirty && <Button busy={busy} disabled={!live("styles")} data-act="ref-save" onClick={save}>Save</Button>}<Button kind="red" disabled={busy || !live("styles")} data-act="ref-delete" onClick={() => onDelete(entry)}>Delete</Button></>}>
+      footer={<><Untested jobs={["style-save", "style-delete"]} />{T.dirty && <Button busy={busy} disabled={!mayWrite("style-save")} data-act="ref-save" data-write="style-save" onClick={gate("style-save", save)}>Save</Button>}<Button kind="red" disabled={busy || !mayWrite("style-delete")} data-act="ref-delete" data-write="style-delete" onClick={gate("style-delete", () => onDelete(entry))}>Delete</Button></>}>
       {T.isVideo && T.playing
         ? <video src={entry.url} controls autoPlay playsInline className="nx-hero" style={{ objectFit: "contain" }} />
         : <button type="button" className="nx-hero" aria-label={T.isVideo ? "Play" : "Open full size"} onClick={() => (T.isVideo ? T.setPlaying(true) : window.open(entry.url, "_blank", "noopener"))}><Photo src={entry.thumbUrl || entry.url} size="100%" icon={T.isVideo ? "screen" : "photos"} /></button>}
       <Group>
         <TextArea label="Note" placeholder="Note (optional)" max={REF_NOTE_MAX} rows={2} value={T.draftNote !== null ? T.draftNote : (entry.note || "")} onChange={T.setDraftNote} />
         <Field label="Tags" placeholder="comma separated" value={T.draftTags !== null ? T.draftTags : (entry.tags || []).join(", ")} onChange={T.setDraftTags} />
-        <SwitchRow title="On" sub={live("styles") ? "Off: the generator leaves it out." : NOT_TESTED} on={entry.enabled !== false} disabled={busy || !live("styles")} onChange={() => onEdit(entry.id, { enabled: entry.enabled === false })} />
+        <SwitchRow title="On" sub={mayWrite("style-on") ? "Off: the generator leaves it out." : NOT_TESTED} on={entry.enabled !== false} disabled={busy || !mayWrite("style-on")} data-write="style-on" onChange={gate("style-on", () => /*@copy ref-switch*/onEdit(entry.id, { enabled: entry.enabled === false })/*@copy end*/)} />
       </Group>
     </Sheet>
   );
@@ -322,9 +340,9 @@ function StylesBody() {
       <Group header="Add" footer={typed.length > 0 ? `Tags: ${typed.join(" · ")}` : "Photos and videos you like the look of. The generator uses these as style reference when it composes a post."}>
         <Field label="Note" placeholder="Optional" maxLength={REF_NOTE_MAX} value={L.note} onChange={L.setNote} />
         <Field label="Tags" placeholder="flat lay, outdoor, moody" value={L.tags} onChange={L.setTags} />
-        <Row button title={L.busy ? (L.progress || "Working…") : "Add Photos or Videos"} sub={live("styles") ? undefined : NOT_TESTED} disabled={L.busy || !live("styles")} data-act="add-refs" onClick={() => L.fileRef.current?.click()} />
+        <Row button title={L.busy ? (L.progress || "Working…") : "Add Photos or Videos"} sub={mayWrite("add-refs") ? undefined : NOT_TESTED} disabled={L.busy || !mayWrite("add-refs")} data-act="add-refs" data-write="add-refs" onClick={gate("add-refs", () => L.fileRef.current?.click())} />
       </Group>
-      <input ref={L.fileRef} type="file" multiple accept="image/*,video/*" onChange={L.handleFiles} hidden />
+      {mayWrite("add-refs") && <input ref={L.fileRef} type="file" multiple accept="image/*,video/*" onChange={gate("add-refs", L.handleFiles)} hidden />}   {/* uploads: not drawn at all while off */}
       {L.allTags.length > 0 && (
         <Group><Menu label="Tag" items={[{ text: "All", icon: L.tagFilter ? undefined : "check", onClick: () => L.setTagFilter(null) }, ...L.allTags.map(([t, c]) => ({ key: t, text: `${t} ${c}`, icon: L.tagFilter === t ? "check" : undefined, onClick: () => L.setTagFilter(t === L.tagFilter ? null : t) }))]} className="nx-row nx-row--button">
           <span className="nx-row__t"><span>Tag</span></span><span className="nx-row__v">{L.tagFilter || "All"}</span></Menu></Group>
@@ -333,12 +351,12 @@ function StylesBody() {
       {L.refs === null && !L.error && <SkeletonRows n={4} photo={56} />}
       {L.refs && L.refs.length === 0 && !L.error && <State icon="photos" title="Nothing Yet" text="Add the first few and the generator will start drawing on them." />}
       <div>{L.shown.map((entry) => (
-        <RowCatch key={entry.id} part="styles" recordId={entry.id} label="reference" busy={L.busy} resetKey={entry.rowKey} actionLabel="Delete It" onAction={() => L.onDelete(entry)}>
+        <RowCatch key={entry.id} job="delete-broken" recordId={entry.id} label="reference" busy={L.busy} resetKey={entry.rowKey} actionLabel="Delete It" onAction={() => L.onDelete(entry)}>
           <div className="nx-item" style={{ "--nx-ph": "56px", opacity: entry.enabled === false ? 0.45 : 1 }}>
             <button type="button" className="nx-item__tap" aria-label={entry.note || "Style reference"} data-act="ref-open" onClick={() => setOpenId(entry.id)} />
             <Photo src={entry.thumbUrl || entry.url} size={56} icon={entry.type === "video" ? "screen" : "photos"} />
             <span className="nx-row__t"><span className="nx-clip">{entry.note || (entry.type === "video" ? "Video" : "Photo")}</span><span className="nx-t-fn nx-l2 nx-clip">{(entry.tags || []).join(", ") || "No tags"}</span></span>
-            <span className="nx-live"><Switch on={entry.enabled !== false} label={entry.enabled === false ? "Off" : "On"} disabled={L.busy || !live("styles")} onChange={() => L.onEdit(entry.id, { enabled: entry.enabled === false })} /></span>
+            <span className="nx-live"><Switch on={entry.enabled !== false} label={entry.enabled === false ? "Off" : "On"} disabled={L.busy || !mayWrite("style-on")} data-write="style-on" onChange={gate("style-on", () => L.onEdit(entry.id, { enabled: entry.enabled === false }))} /></span>
             <RefSheet entry={entry} open={openId === entry.id} onClose={() => setOpenId(null)} onEdit={L.onEdit} onDelete={async (x) => { await L.onDelete(x); setOpenId(null); }} busy={L.busy} />
           </div>
         </RowCatch>))}</div>
@@ -369,11 +387,14 @@ export function SocialScreen() {
 
 // ── you.social.settings: the policy (C334) ───────────────────────────────────
 export function landsAs({ reels, photos, stories }) {
-  // The sentence under today's Save button, from the same two switches.
-  const twins = STORY_ALSO_POSTS_TO_FEED ? stories.length : 0;
-  const feedPhotos = photos.length + twins, feedPosts = feedPhotos + reels.length;
-  const reelStories = REEL_ALSO_POSTS_TO_STORY ? reels.length : 0, allStories = stories.length + reelStories;
-  return `On Instagram and Facebook that lands as ${plural(feedPosts, "feed post")}${feedPosts > 0 ? ` (${plural(feedPhotos, "photo")}, ${plural(reels.length, "reel")})` : ""}${allStories > 0 ? ` and ${plural(allStories, "story", "stories")}` : ""}.`
+  // The sentence under today's Save button, from the same two switches. The sums are today's, word for word.
+  /*@copy lands-a*/const twins = STORY_ALSO_POSTS_TO_FEED ? stories.length : 0;
+        const feedPhotos = photos.length + twins;
+        const feedPosts = feedPhotos + reels.length;/*@copy end*/
+  /*@copy lands-b*/const reelStories = REEL_ALSO_POSTS_TO_STORY ? reels.length : 0;
+        const allStories = stories.length + reelStories;
+        const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;/*@copy end*/
+  return `On Instagram and Facebook that lands as ${plural(feedPosts, "feed post", "feed posts")}${feedPosts > 0 ? ` (${plural(feedPhotos, "photo", "photos")}, ${plural(reels.length, "reel", "reels")})` : ""}${allStories > 0 ? ` and ${plural(allStories, "story", "stories")}` : ""}.`
     + (twins > 0 ? " Each story's picture goes on the feed too — one picture, both places, nothing extra made." : "")
     + (reelStories > 0 ? " Each reel goes out as a story too — the same video file, encoded once." : "");
 }
@@ -382,7 +403,7 @@ export function SocialSettings() {
   const P = usePolicyEngine({ onNotice: notify, notice: null });
   if (P.error) return <Page title="Social Settings"><State icon="warning" title="The Policy Did Not Load" text={String(P.error)} /></Page>;
   if (!P.loaded) return <Page title="Social Settings"><SkeletonRows n={6} photo={29} /></Page>;
-  const footer = <><Untested part="policy" /><Button busy={P.busy} disabled={P.overTotal || !live("policy")} data-act="policy-save" onClick={P.save}>Save</Button></>;
+  const footer = <><Untested jobs={["policy-save"]} /><Button busy={P.busy} disabled={P.overTotal || !mayWrite("policy-save")} data-act="policy-save" data-write="policy-save" onClick={gate("policy-save", P.save)}>Save</Button></>;
   return (
     <Page title="Social Settings" footer={footer}>
       <Group header="Today's Timeline" footer="This runs on its own every morning at 06:00 SAST, with no approval needed: the same automated run the queue already fills up from.">

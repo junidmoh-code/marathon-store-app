@@ -34,6 +34,13 @@ export const jobs = [
   { ...base, name: "social: delete a style reference",
     old: async (p) => { await p.say("Style library"); await p.say("Delete"); },
     new: async (p) => { await social(p); await p.say("Styles", { in: ".nx-seg" }); await p.tap("[data-act=ref-open]"); await p.tap("[data-act=ref-delete]"); } },
+  // The same keys go into the same browser's date box in both apps, so the written time is the same.
+  { ...base, name: "social: reschedule a draft",
+    old: async (p) => { await openOld(p); await p.type("input[type=datetime-local]", "01062027"); await p.keyboard.press("Enter"); },
+    new: async (p) => { await social(p); await openNew(p); await p.type(".nx-sheet input[type=datetime-local]", "01062027"); await p.keyboard.press("Enter"); } },
+  { ...base, name: "social: edit a style reference's note and save it",
+    old: async (p) => { await p.say("Style library"); await p.type("textarea[placeholder='Note (optional)']", " warm"); await p.say("Save"); },
+    new: async (p) => { await social(p); await p.say("Styles", { in: ".nx-seg" }); await p.tap("[data-act=ref-open]"); await p.type(".nx-sheet textarea", " warm"); await p.tap("[data-act=ref-save]"); } },
   { ...base, name: "social: save the policy with one more photo time",
     old: async (p) => { await p.say("Policy"); await p.say("+ Add a time", { n: 1 }); await p.say("Save"); },
     new: async (p) => { await settings(p); await p.tap("[data-act=add-photos]"); await p.tap("[data-act=policy-save]"); } },
