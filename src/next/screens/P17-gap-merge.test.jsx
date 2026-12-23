@@ -10,6 +10,9 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const openOldApp = vi.fn();
 const SCREENS = {};
 vi.mock("../registry", () => ({ SCREENS, openOldApp: (...a) => openOldApp(...a) }));
+const root = { app: null };
+const canOpenOrder = (yes) => ({ access: { canOpen: (k) => yes && k === "shop.browse" } });
+vi.mock("../engine", () => ({ useRoot: () => root.app }));
 vi.mock("../kit", () => ({ Row: ({ title, sub, onClick, disabled, button, ...p }) => <button type="button" onClick={onClick} disabled={disabled} data-sub={sub || ""} {...p}>{title}</button> }));
 
 const { MergeRow } = await import("./P17-gap-merge.jsx");
@@ -17,7 +20,7 @@ const product = { id: "p-made-up-1", name: "Made Up Runner" };
 const draw = (props) => { let r; act(() => { r = create(<MergeRow product={product} {...props} />); }); return r; };
 const btn = (r) => r.root.findByType("button");
 
-beforeEach(() => { openOldApp.mockReset(); delete SCREENS["stock.duplicates.merge"]; });
+beforeEach(() => { openOldApp.mockReset(); delete SCREENS["stock.duplicates.merge"]; root.app = canOpenOrder(true); });
 
 describe("P17 gap: Merge into another product", () => {
   it("opens today's app on the Order screen, where this product's ⋯ holds Merge", () => {
@@ -35,6 +38,17 @@ describe("P17 gap: Merge into another product", () => {
     act(() => btn(r).props.onClick());
     expect(openOldApp).toHaveBeenCalledWith("shop.browse");
     expect(openOldApp).not.toHaveBeenCalledWith("stock.duplicates");
+  });
+  it("is not drawn for someone who cannot open today's Order screen (a stock admin without Store Assistant)", () => {
+    root.app = canOpenOrder(false);
+    const r = draw({});
+    expect(r.toJSON()).toBeNull();
+    expect(r.root.findAllByType("button")).toHaveLength(0);
+    expect(openOldApp).not.toHaveBeenCalled();
+  });
+  it("is not drawn while the app is not there yet", () => {
+    root.app = null;
+    expect(draw({}).toJSON()).toBeNull();
   });
   it("is held while the sheet is busy, as today", () => {
     expect(btn(draw({ busy: true })).props.disabled).toBe(true);
