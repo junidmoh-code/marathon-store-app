@@ -10,7 +10,7 @@ import { usePermissions } from "../components/PermissionsContext";
 import { ResumeUpdatingMarker } from "../offline/ResumeUpdatingMarker.jsx";
 import { REACTIVATED_EVENT } from "../utils/deactivation";
 import PhotoQueuePill from "../createProduct/PhotoQueuePill.jsx";
-import IntakeRefillSheet from "../components/stock/IntakeRefillSheet.jsx";
+import { IntakeSheet as IntakeRefillSheet } from "./screens/P09-intake-sheet.jsx";
 import { InsightsLogProvider } from "../insights/InsightsLogProvider";
 import { useAppEngine } from "../engine/root";
 import { ROLES, STATUS, resolveProductById } from "../engine/core";
@@ -245,6 +245,7 @@ export default function App() {
         <FrameBoundary name="The app">
           <Gate><Frame><Shell /><Notices /><StoreNotes /></Frame></Gate>
           {mayWrite("productOutbox") && <PhotoQueuePill />}
+          {/* It covers everything and has no Close: this key goes on only when every key inside it has passed. */}
           {mayWrite("intakePopup") && <IntakeRefillSheet />}
         </FrameBoundary>
       </AuthGate>
