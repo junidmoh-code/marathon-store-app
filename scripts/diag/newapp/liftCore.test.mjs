@@ -165,6 +165,12 @@ describe('"given": a function the new app may leave out', () => {
   it("refuses a name it could not replace", () => {
     const no = (given, why) => expect(() => lift(src, [{ ...entry, given }])).toThrow(why);
     no(["zz"], /not at the top level/); no(["React"], /not at the top level|does not use itself/); no([], /list of names/); no("put", /list of names/); no(["put", "put"], /each once/);
+    const with_ = (a, b) => () => lift(src.replace(a, b), [{ ...entry, given: ["put"] }]);
+    expect(with_("() => put(a)", "() => a.run(put)")).toThrow(/not only called/);
+    expect(with_("export function Old", "const h = () => put(1);\nexport function Old")).not.toThrow();       // h is not used by the piece
+    expect(with_("export function Old({ id }) {", "const h = () => put(1);\nexport function Old({ id }) {\n  useState(() => h());")).toThrow(/also used by "h"/);
+    expect(with_("export function Old({ id }) {\n", "const _none = 5;\nexport function Old() {\n  const id = _none;\n")).toThrow(/"_none" is already used/);
+    expect(with_("{ id }", "{ id, today_useOldEngine }")).toThrow(/already used/);
     expect(() => lift(src.replace("{ id }", "{ id = put }").replace("() => put(a)", "0"), [{ ...entry, given: ["put"] }])).toThrow(/parameters/);
   });
 });
