@@ -4,7 +4,7 @@
 // only draws it. Nothing here writes: grades go through setCondition (useProductListRowEngine),
 // publishing through publishProduct (runBatch), both in shopifyPublishStore.js, which writes an
 // INTENT only; the reconciler, outside the app, is what talks to Shopify.
-import React from "react";
+import React, { useEffect } from "react";
 import "../parts/parts.css";
 import { OFFERED_CONDITIONS, STATE_FILTERS, effectivePhotoList } from "../../components/shopify/shopifyPublishCore";
 import { RECONCILE_MAX_APPLY } from "../../components/shopify/publishShared";
@@ -12,7 +12,7 @@ import { PAGE_SIZE, chipFor, useProductListRowEngine } from "../../components/sh
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
 import { Button, Group, Icon, IconButton, Page, Photo, Row, Search, Segmented, Sheet, SkeletonRows, State } from "../kit";
 import { useNav } from "../nav";
-import { usePublishTabs, usePublishView } from "../hosts/P23-publish.jsx";
+import { useFront, usePublishTabs, usePublishView } from "../hosts/P23-publish.jsx";
 import { ProductPic } from "./shared";
 
 // SAME-WRITES GATE (lead, 23 Dec 22:55): a button that writes stays off and says "Not tested yet" until its
@@ -45,7 +45,7 @@ function Thumb({ p, node }) {
 }
 
 /** One product. The whole row opens it; the tick (batch) and the grade stay on the row, as today. */
-function PublishRow({ V, p, onOpen }) {
+function PublishRow({ V, p, onOpen, go }) {
   const node = V.nodes[p.id] || null;
   const selection = V.selectionFor(p);
   const R = useProductListRowEngine({ product: p, node, onOpen, onChanged: V.applyWrite, selection });
@@ -85,7 +85,7 @@ function PublishRow({ V, p, onOpen }) {
         <span style={{ ...live, display: "grid", gap: 8, marginTop: 18, flex: "none" }}>
           {OFFERED_CONDITIONS.map((c) => (
             <button key={c} type="button" className={`nx-cap ${node?.condition === c ? "" : "nx-cap--grey"}`} data-act="grade" disabled={R.busy || !tested("grade")} title={tested("grade") ? undefined : NOT_TESTED}
-              aria-pressed={node?.condition === c} aria-label={`Condition ${c}`} onClick={() => R.setGrade(c)}>{c.split(" — ")[0]}</button>
+              aria-pressed={node?.condition === c} aria-label={`Condition ${c}`} onClick={() => go(R.setGrade)(c)}>{c.split(" — ")[0]}</button>
           ))}
         </span>
       )}
@@ -94,13 +94,13 @@ function PublishRow({ V, p, onOpen }) {
 }
 
 /** The going-live list for a batch: every name once more, as today's BatchPublishConfirmDialog. */
-function BatchConfirm({ V }) {
+function BatchConfirm({ V, go }) {
   const n = V.batchItems.length, close = () => { if (!V.batchBusy) V.setBatchConfirm(false); };
   return (
     <Sheet open={!!V.batchConfirm} onClose={close} title={`Put ${plural(n, "Product")} Live?`} detent="large" label="Put products on the public storefront?"
       footer={<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         <Button kind="grey" disabled={V.batchBusy} onClick={close}>Cancel</Button>
-        <Button data-act="batch-live" busy={V.batchBusy} onClick={V.runBatch}>{`Put ${n} Live`}</Button>
+        <Button data-act="batch-live" busy={V.batchBusy} onClick={go(V.runBatch)}>{`Put ${n} Live`}</Button>
       </div>}>
       <Group footer="Every product above goes on the public online shop, under exactly the name shown. Check each name once more: the names are what the compliance rules protect.">
         {V.batchItems.map((it) => <Row key={it.pid} title={it.name || it.pid} sub={`${it.condition} · ${it.price}`} />)}
@@ -112,6 +112,11 @@ function BatchConfirm({ V }) {
 export function PublishList() {
   const V = usePublishView(), T = usePublishTabs(), nav = useNav();
   const open = (pid) => nav.push("products.publish.detail", { pid, title: "Online Shop" });
+  // Every write first points the browser's one publish target at THIS screen's store (hosts/P23-publish.jsx, aimAt);
+  // refused while other work holds it: the old words under the store switch, nothing written.
+  const go = (fn) => (...a) => { const no = T?.aim(); if (no) { T.setBusyNote(no); return undefined; } return fn(...a); };
+  const front = useFront("products.publish");
+  useEffect(() => { if (front) T?.aim(); }, [front, T?.aim]);   // eslint-disable-line react-hooks/exhaustive-deps
   const store = T && (
     <>
       <Segmented label="Which online shop" value={T.tab} onChange={T.choose} options={[["marathon", "Marathon"], ["concrete", "Concrete", T.concreteProducts.length]]} />
@@ -175,11 +180,11 @@ export function PublishList() {
               <span style={{ flex: 1 }} className="nx-num">{plural(list.length, "product")}{V.visible.length < list.length ? ` · showing ${V.visible.length}` : ""}</span>
               {V.selectableShown.length > 0 && <Button kind="plain" data-act="select-all" onClick={() => V.selectAllIn(V.selectableShown.map((p) => p.id))} style={{ marginTop: 0, paddingInline: 0, width: "auto" }}>Select All Shown</Button>}
             </div>
-            <div role="list">{V.visible.map((p) => <PublishRow key={p.id} V={V} p={p} onOpen={open} />)}</div>
+            <div role="list">{V.visible.map((p) => <PublishRow key={p.id} V={V} p={p} onOpen={open} go={go} />)}</div>
             {V.visible.length < list.length && <div style={{ padding: "16px var(--m-side)" }}><Button kind="grey" data-act="more" onClick={() => V.setShown((n) => n + PAGE_SIZE)}>Show {Math.min(PAGE_SIZE, list.length - V.visible.length)} More</Button></div>}
           </>}
       </Page>
-      <BatchConfirm V={V} />
+      <BatchConfirm V={V} go={go} />
     </>
   );
 }

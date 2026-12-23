@@ -6,8 +6,10 @@
 // lifted word for word (ShopifyPublishTabs.engine.jsx, ShopifyPublishView.engine.jsx).
 import React, { useCallback, useEffect, useState } from "react";
 import { createHost } from "../engine";
+import { useNav } from "../nav";
 import { useShopifyPublishTabsEngine } from "../../components/shopify/ShopifyPublishTabs.engine.jsx";
 import { useShopifyPublishViewEngine } from "../../components/shopify/ShopifyPublishView.engine.jsx";
+import { setPublishTarget, TargetBusyError } from "../../components/shopify/publishTarget.js";
 
 const NONE = [];   // the old default ({ products = [] }), one array so nothing is worked out again on every draw
 const tabs = createHost(({ T }) => T);
@@ -22,8 +24,24 @@ const view = createHost(({ products, onExit, onHeld }) => {
   return { ...v, holdPage };
 });
 
+// publishTarget.js is ONE target for the whole browser. Today only one screen at a time used it; in the
+// new app other screens stay alive (the Concrete house style panel points it at "concrete" while open).
+// So before every write, and when the screen comes to the front, it is pointed back at THIS screen's
+// choice. Refused while another store's work holds it: the old words, and nothing is written.
+export function aimAt(tab) {
+  try { setPublishTarget(tab); return null; } catch (e) { if (e instanceof TargetBusyError) return e.message; throw e; }
+}
+
+/** True while this screen is the one in front: the top of the chosen tab's stack. */
+export function useFront(key) {
+  const nav = useNav();
+  return nav.stacks?.[nav.tab]?.at(-1)?.key === key;
+}
+
 export function PublishHost({ app, onExit, onHeld }) {
-  const T = useShopifyPublishTabsEngine({ products: app?.products || NONE, onExit });
+  const T0 = useShopifyPublishTabsEngine({ products: app?.products || NONE, onExit });
+  const tab = T0.tab, aim = useCallback(() => aimAt(tab), [tab]);
+  const T = { ...T0, aim };
   return (
     <>
       <tabs.Host T={T} />

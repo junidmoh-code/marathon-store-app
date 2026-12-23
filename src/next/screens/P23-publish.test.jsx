@@ -14,8 +14,9 @@ vi.mock("firebase/database", () => ({ ref: () => ({}), child: () => ({}), get: a
 vi.mock("firebase/storage", () => ({ ref: () => ({}), uploadBytes: async () => ({}), uploadBytesResumable: () => ({}), getDownloadURL: async () => "", getBlob: async () => null, getMetadata: async () => ({}), deleteObject: async () => {} }));
 vi.mock("firebase/functions", () => ({ httpsCallable: (_f, name) => async (payload) => { S.paid.push([name, payload]); throw new Error("never call the server in a test"); } }));
 vi.mock("../../components/PermissionsContext", () => ({ usePermissions: () => ({ hasPermission: (k) => S.perms.has(k), isSuperAdmin: false }) }));
-vi.mock("../../components/shopify/shopifyPublishStore", () => {
-  const w = (name, make) => async (pid, node, ...rest) => { S.calls.push([name, pid, ...rest]); if (S.gate) await S.gate; return { ok: true, node: make(node || {}, ...rest) }; };
+vi.mock("../../components/shopify/shopifyPublishStore", async () => {
+  const { publishTarget } = await import("../../components/shopify/publishTarget.js");
+  const w = (name, make) => async (pid, node, ...rest) => { S.calls.push([name, pid, ...rest]); S.aimed.push([name, publishTarget()]); if (S.gate) await S.gate; return { ok: true, node: make(node || {}, ...rest) }; };
   return {
     APP_STORAGE_PREFIX: "https://example.test/",
     loadPublishKeys: async () => S.keys,
@@ -76,6 +77,7 @@ const { PublishHost } = await import("../hosts/P23-publish.jsx");
 const { PublishList, TESTED } = await import("./P23-publish.jsx");
 const ALL = ["grade", "batch", "publish", "cancel-publish", "media", "off-to-rename", "save-name", "use-name", "keep-name", "condition", "rrp", "switch-on", "switch-off"];
 const { PublishDetail } = await import("./P23-publish-detail.jsx");
+const { setPublishTarget, holdTarget, publishTarget } = await import("../../components/shopify/publishTarget.js");
 
 const EXC = "Excellent — no visible wear";
 const PRODUCTS = [
@@ -104,7 +106,7 @@ beforeEach(() => {
   vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {}, location: loc, history: { back() {} }, scrollY: 0, scrollTo() {}, open: vi.fn() });
   vi.stubGlobal("sessionStorage", { getItem: () => null, setItem() {} });
   vi.stubGlobal("requestAnimationFrame", (f) => f());
-  Object.assign(S, { calls: [], keys: ["p1", "p2", "p4"], pipeline: { p4: LIVE }, bodies: { p1: AWAIT("Runner Grey Sneaker"), p2: AWAIT("Court White Sneaker", { condition: EXC }) }, hidden: new Set(), perms: new Set(), nav: [], old: [], paid: [], held: [], gate: null });
+  Object.assign(S, { calls: [], keys: ["p1", "p2", "p4"], pipeline: { p4: LIVE }, bodies: { p1: AWAIT("Runner Grey Sneaker"), p2: AWAIT("Court White Sneaker", { condition: EXC }) }, hidden: new Set(), perms: new Set(), nav: [], old: [], paid: [], held: [], gate: null, aimed: [] });
 });
 afterEach(() => { act(() => { while (mounted.length) mounted.pop().unmount(); }); vi.unstubAllGlobals(); expect(S.paid).toEqual([]); });
 
@@ -240,6 +242,34 @@ describe("the same-writes gate", () => {
     await act(async () => { find(t, (p) => p["data-testid"] === "listing-name")[0].props.onKeyDown({ key: "Enter", target: { value: "Runner Grey Trainer" } }); });
     await settle();
     expect(S.calls.filter((c) => !c[0].startsWith("load"))).toEqual([]);
+  });
+});
+
+describe("the browser's one publish target", () => {
+  it("another screen points it at Concrete: a write here still goes to this screen's store (Marathon)", async () => {
+    const t = await render(<App><PublishList /></App>);
+    setPublishTarget("concrete");                            // e.g. the Concrete house style panel, open elsewhere
+    await press(find(t, (p) => p["data-act"] === "grade" && p["aria-label"]?.startsWith("Condition"))[0]);
+    expect(S.aimed.filter((c) => c[0] === "setCondition")).toEqual([["setCondition", "marathon"]]);
+    const d = await render(<App><PublishDetail pid="p4" /></App>);
+    setPublishTarget("concrete");
+    await press(byAct(d, "rrp-70")[0]);
+    expect(S.aimed.filter((c) => c[0] === "setRrpDiscount")).toEqual([["setRrpDiscount", "marathon"]]);
+  });
+
+  it("held on the other store by work in flight: the old words, and nothing is written", async () => {
+    const d = await render(<App><PublishDetail pid="p4" /></App>);
+    setPublishTarget("concrete"); const release = holdTarget();
+    try {
+      await press(byAct(d, "rrp-70")[0]);
+      expect(S.calls.filter((c) => c[0] === "setRrpDiscount")).toEqual([]);
+      expect(all(d)).toMatch(/A publish is still running/);
+      const t = await render(<App><PublishList /></App>);
+      await press(byAct(t, "grade")[0]);
+      expect(S.calls.filter((c) => c[0] === "setCondition")).toEqual([]);
+      expect(all(t)).toMatch(/A publish is still running/);
+    } finally { release(); setPublishTarget("marathon"); }
+    expect(publishTarget()).toBe("marathon");
   });
 });
 
