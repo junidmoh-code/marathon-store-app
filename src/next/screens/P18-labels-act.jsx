@@ -11,12 +11,13 @@ import { writeSwitch } from "../writes";
 /** Junid, 23 Dec 22:55: a button that writes goes in switched off, with "Not tested yet" beside it, until its
  *  same-writes test AND its review have passed. Barcode printing reserves codes (/products_meta, /products/<id>/barcodes,
  *  /barcodes) and Test Print / a failed USB connect write printer_diag: those buttons wait for this. Price labels write
- *  nothing to the database and are not held back. Turn on only after writes/P18-labels.mjs passed and the review said yes. */
+ *  nothing to the database but print real labels, so they are held back too. Turn on only after writes/P18-labels.mjs passed and the review said yes. */
 /** One key per write job (S145-ANSWERS 1). Set a key to true only with a named passed same-writes test AND review.
  *  barcodesPrint: Print on Barcodes (reserves codes when canMint; writes printer_diag/xprinter on USB).
  *  barcodesTestPrint: Test Print (writes printer_diag/latest).
  *  printSheetOpen: OPENING the print sheet (ensureBarcodes reserves every size's code on open).
- *  printSheetPrint: Print Selected on the print sheet. */
+ *  printSheetPrint: Print Selected on the print sheet.
+ *  priceLabelsPrint: Print on Price Labels (no database write, but it prints real labels: every print goes through the switch). */
 export const PASSED = {};
 export const mayWrite = writeSwitch(PASSED);
 /** For P08 / P20: open BarcodePrintSheet only when this is true (opening it is a write). */
@@ -68,4 +69,4 @@ export const addLine = (L) => L.setLines((ls) => [...ls, newLine()]);
 export const tickAll = (L, on) => L.setLines((ls) => ls.map((l) => ({ ...l, on })));
 export const editLine = (L, id, patch) => L.edit(id, patch);
 export const onlyDigits = (t) => t.replace(/\D/g, "");
-export const printPrices = (L) => L.print();
+export function printPrices(L) { if (!mayWrite("priceLabelsPrint")) return undefined; return L.print(); }

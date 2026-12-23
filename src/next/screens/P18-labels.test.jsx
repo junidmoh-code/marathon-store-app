@@ -266,7 +266,7 @@ describe("Write switch: off until a passed same-writes test and review", () => {
   it("no P18 write job has passed yet, so on a build without made-up data each is off", async () => {
     const { writeSwitch } = await vi.importActual("../writes");
     const off = writeSwitch(A.PASSED, false);
-    for (const job of ["barcodesPrint", "barcodesTestPrint", "printSheetOpen", "printSheetPrint"]) expect(off(job)).toBe(false);
+    for (const job of ["barcodesPrint", "barcodesTestPrint", "printSheetOpen", "printSheetPrint", "priceLabelsPrint"]) expect(off(job)).toBe(false);
     expect(Object.values(A.PASSED).filter((v) => v === true)).toEqual([]);
   });
 });
