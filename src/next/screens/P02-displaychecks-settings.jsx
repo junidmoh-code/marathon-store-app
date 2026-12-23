@@ -64,7 +64,7 @@ function SettingsBody({ E, active }) {
       <Group header="What Goes on the Check" footer="Which sold items create a display check at this store.">
         {DISPLAY_SCOPES.map((sc) => (
           <Row key={sc} title={DISPLAY_SCOPE_LABELS[sc]} check={S.sw.scope === sc} aria-pressed={S.sw.scope === sc} disabled={S.savingSw || !canSwitch} data-act={`scope-${sc}`}
-            onClick={() => S.saveSwitch({ enabled: S.sw.enabled === null ? networkOn : S.sw.enabled, scope: sc })} />
+            onClick={() => { const sw = S.sw; S.saveSwitch({ enabled: sw.enabled === null ? isDisplayChecksStoreEnabled(store, undefined, {}) : sw.enabled, scope: sc }); }} />
         ))}
       </Group>
     </>}
