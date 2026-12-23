@@ -126,7 +126,12 @@ export function makeScreen({ dir = blockDir(), store = "marathon", log = () => {
     }
     if (!hit) return false;
     // A record that cannot be written throws: the poller parks the order and tries again, so it stays hidden.
-    recordHit(dir, { orderId: String(orderId), name: node.name ?? null, store, by: hit.by, customerId: hit.customerId, foundAt: Date.now() });
+    try {
+      recordHit(dir, { orderId: String(orderId), name: node.name ?? null, store, by: hit.by, customerId: hit.customerId, foundAt: Date.now() });
+    } catch (e) {
+      noteError(dir, `order ${node.name ?? orderId} matched and is kept off packing, but could not be recorded, so it is not cancelled or refunded yet: ${String(e?.code || e?.message || e)}`);
+      throw e;
+    }
     log(`  ⛔ ${node.name ?? orderId}: blocked customer (matched ${hit.by.join(", ")}) — not taken in`);
     return true;
   };

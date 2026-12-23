@@ -134,6 +134,11 @@ if (COMMIT) {
     screenOrder = makeScreen({ store: (await import("./storeConfig.mjs")).STORE.key, log: (line) => console.log(line) });
   } catch (e) {
     console.error(`⚠ blocked-customer check NOT RUNNING, every order goes through: ${String(e?.message || e)}`);
+    // Noted where blocked-orders.mjs looks, with no import that could be the broken one.
+    try {
+      const { appendFileSync } = await import("node:fs");
+      appendFileSync(join(homedir(), ".config", "marathon", "blocklist", "errors.log"), `${new Date().toISOString()} the check could not be loaded; every order goes through\n`);
+    } catch { /* orders still come in */ }
   }
 }
 

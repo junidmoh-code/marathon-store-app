@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { graphql } from "./client.mjs";
 import "./env.mjs";
 import { STORE, IS_MARATHON } from "./storeConfig.mjs";
-import { blockDir, loadList, HITS_DIR, ERRORS_FILE } from "./onlineOrders/blockList.mjs";
+import { blockDir, loadList, noteError, HITS_DIR, ERRORS_FILE } from "./onlineOrders/blockList.mjs";
 import { processHit, JUNID_TO } from "./onlineOrders/blockedOrders.mjs";
 
 const COMMIT = process.argv.includes("--commit");
@@ -47,14 +47,19 @@ async function inFolder(use, fn) {
     try { return await fn(client); } finally { lock.release(); }
   } finally { await client.logout().catch(() => {}); }
 }
-const wasSent = (messageId) => inFolder("\\Sent", async (c) => ((await c.search({ header: { "message-id": messageId } })) || []).length > 0);
+// imapflow returns false, not an error, when the server refuses a search: that is "unknown", never "not sent".
+function found(result) {
+  if (!Array.isArray(result)) throw new Error("the mailbox search failed");
+  return result;
+}
+const wasSent = (messageId) => inFolder("\\Sent", async (c) => found(await c.search({ header: { "message-id": messageId } })).length > 0);
 
 /** PayFast's answers about this order: from a PayFast domain, our order number in the subject. */
 async function replies(rec) {
   const { simpleParser } = cardrecon("mailparser");
   const wanted = new RegExp(`order ${rec.name.replace(/[^#\w-]/g, "")}(?![\\w-])`, "i");
   return inFolder("\\All", async (c) => {
-    const uids = (await c.search({ from: "payfast", since: new Date(rec.mails.refund.sentAt - 86400e3) })) || [];
+    const uids = found(await c.search({ from: "payfast", since: new Date(rec.mails.refund.sentAt - 86400e3) }));
     const out = [];
     for (const uid of uids) {
       const msg = await c.fetchOne(uid, { source: true }, { uid: false });
@@ -86,8 +91,8 @@ async function tellErrors() {
   const lines = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").slice(-10).join("\n") : "";
   await send({
     to: JUNID_TO,
-    subject: "[S134-BLOCKLIST] the blocked-customer check is failing",
-    body: `The blocked-customer check failed. Orders are NOT held: they go through as normal, including a blocked customer's.\n\n${listError ? `The list cannot be read now: ${listError}\n` : ""}${lines}`,
+    subject: "[S134-BLOCKLIST] the blocked-customer block has a fault",
+    body: `Something in the blocked-customer block failed. No other customer is affected. Where the check itself failed, the order went through as normal, a blocked customer's included.\n\n${listError ? `The list cannot be read now: ${listError}\n` : ""}${lines}`,
   });
   writeFileSync(stamp, new Date().toISOString());
 }
@@ -108,10 +113,13 @@ async function tellRefusals() {
 
 async function main() {
   mkdirSync(hitsDir, { recursive: true, mode: 0o700 });
-  const records = readdirSync(hitsDir).filter((f) => f.endsWith(".json")).map((f) => {
+  const records = [];
+  for (const f of readdirSync(hitsDir).filter((x) => x.endsWith(".json"))) {
     const path = join(hitsDir, f);
-    return { path, rec: JSON.parse(readFileSync(path, "utf8")) };
-  });
+    try { records.push({ path, rec: JSON.parse(readFileSync(path, "utf8")) }); }
+    // One unreadable record must not stop the others, or the emails that report it.
+    catch { if (COMMIT) noteError(DIR, `the record ${f} cannot be read; that order needs cancelling and refunding by hand`); }
+  }
   if (!COMMIT) {
     for (const { rec } of records) console.log(`${rec.name ?? rec.orderId} ${rec.store} ${rec.done ? "done" : "waiting"}`);
     console.log(`${records.length} hit(s). Dry run: nothing done.`);
@@ -132,6 +140,9 @@ async function main() {
     spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--commit"], { env: { ...process.env, SHOPIFY_STORE: store }, stdio: "inherit", timeout: 180000 });
   }
 }
+
+// A hung connection must not stop the job for good: launchd starts a fresh pass.
+setTimeout(() => process.exit(1), 5 * 60e3).unref();
 
 // One pass at a time: a hand run beside the launchd job must not act twice.
 mkdirSync(DIR, { recursive: true, mode: 0o700 });

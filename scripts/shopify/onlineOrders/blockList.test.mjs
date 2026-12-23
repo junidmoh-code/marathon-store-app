@@ -163,9 +163,11 @@ describe("what happens to a stopped order", () => {
   it("closes when PayFast says it is processed, and not on an unclear answer", async () => {
     const w = world();
     await w.run();
+    w.clock += 16 * 60e3;
     w.inbox = [{ id: "a", text: "Kindly note we are unable to process this refund." }];
     await w.run();
     expect(w.saved.done).toBeUndefined();
+    w.clock += 16 * 60e3;
     w.inbox.push({ id: "b", text: "Kindly be advised that the partial refund has been processed to this buyer successfully." });
     await w.run();
     expect(w.saved.done).toBe(true);
@@ -174,6 +176,10 @@ describe("what happens to a stopped order", () => {
 });
 
 describe("refund sums", () => {
+  it("counts only a plain statement that the money has gone back", () => {
+    expect(saysRefunded("Kindly be advised that the partial refund has been processed to this buyer successfully. Please note that card refunds can take 10 days.")).toBe(true);
+    for (const t of ["Your request has been processed and sent to the finance team for review.", "Once the refund has been processed we will let you know.", "Your refund request has been processed.", "The refund was not processed."]) expect(saysRefunded(t)).toBe(false);
+  });
   it("never asks for money Shopify already shows as refunded", () => {
     const o = world().order;
     o.transactions.push({ kind: "REFUND", status: "SUCCESS", gateway: "Payfast", amountSet: { shopMoney: { amount: "1650.00" } } });
