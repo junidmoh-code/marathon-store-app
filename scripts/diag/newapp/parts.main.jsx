@@ -33,7 +33,7 @@ function ListPage() {
   const sections = useMemo(() => TONES.map((t) => ({ key: t, label: t, items: found.filter((g) => g.name.endsWith(t)), open: !shut[t], onToggle: () => setShut((s) => ({ ...s, [t]: !s[t] })) })).map((s) => ({ ...s, count: s.items.length })), [found, shut]);
   window.__list = { show: setShow, add: () => setExtra((x) => x + 1) };
   return (
-    <Page title="Long List" stick={108} trail={<IconButton icon="plus" label="Add one at the top" onClick={() => setExtra((x) => x + 1)} />} under={<><Search value={q} onChange={setQ} placeholder="Name or code" /><Segmented label="Look" value={kind} onChange={setKind} options={[["days", "Sections"], ["plain", "Plain"], ["block", "Block"]]} /></>}>
+    <Page title="Long List" stick={104} trail={<IconButton icon="plus" label="Add one at the top" onClick={() => setExtra((x) => x + 1)} />} under={<><Search value={q} onChange={setQ} placeholder="Name or code" /><Segmented label="Look" value={kind} onChange={setKind} options={[["days", "Sections"], ["plain", "Plain"], ["block", "Block"]]} /></>}>
       <P.LongList {...(kind === "days" ? { sections } : { items: found })} grouped={kind === "block"} inset={84} estimate={73} reset={`${q}${kind}`} showKey={show} Row={Good} props={goodProps} on={{ open: (k) => nav.push("parts.fields", { title: k }) }} />
     </Page>
   );
@@ -94,7 +94,7 @@ function CameraPage() {
   return <Page title="Camera"><Group>{[["code", "Scan a Barcode"], ["label", "Read a Tongue Label"], ["own", "A Reader of Your Own"]].map(([v, t]) => <Row key={v} title={t} chevron data-cam={v} onClick={() => setK(v)} />)}</Group>
     <P.CameraCover open={k === "code"} onClose={off} onRead={off} onType={off} /><P.CameraCover open={k === "label"} reader="label" title="Tongue Label" onClose={off} onRead={off} onTokens={off} onType={off} /><P.CameraCover open={k === "own"} title="Count Shelf" onClose={off} hint="Your own words"><OwnVideo /></P.CameraCover></Page>;
 }
-function OwnVideo() { const v = useRef(null); useLayoutEffect(() => { let s = null, gone = false; navigator.mediaDevices.getUserMedia({ video: true }).then((x) => { s = x; if (gone) x.getTracks().forEach((t) => t.stop()); else { v.current.srcObject = x; v.current.play(); } }).catch(() => {}); return () => { gone = true; s?.getTracks().forEach((t) => t.stop()); }; }, []); return <video ref={v} muted playsInline />; }
+function OwnVideo() { const v = useRef(null); useLayoutEffect(() => { let s = null, gone = false; navigator.mediaDevices.getUserMedia({ video: true }).then((x) => { s = x; if (gone) x.getTracks().forEach((t) => t.stop()); else { v.current.srcObject = x; v.current.play().catch(() => {}); } }).catch(() => {}); return () => { gone = true; s?.getTracks().forEach((t) => t.stop()); }; }, []); return <video ref={v} muted playsInline />; }
 const SCREENS = { "parts.home": Home, "parts.table": TablePage, "parts.progress": ProgressPage, "parts.split": SplitPage, "parts.detail": Detail, "parts.rows": RowsPage, "parts.camera": CameraPage, "parts.list": ListPage, "parts.fields": FieldsPage, "other.home": () => <Page title="Other Tab"><Group><Row title="Nothing here" /></Group></Page> };
 const TABS = [{ key: "parts", root: "parts.home", icon: "grid", label: "Parts" }, { key: "other", root: "other.home", icon: "bag", label: "Other" }];
 function App() {

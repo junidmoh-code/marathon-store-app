@@ -24,6 +24,7 @@ function useTorch(box, live) {
 }
 function Body({ reader, hint, onRead, onTokens, onType, typeText, many, children }) {
   const open = useContext(OpenCtx), box = useRef(null), [turn, setTurn] = useState(0), [last, setLast] = useState(null), [torch, flip] = useTorch(box, open); const own = !!children;
+  useEffect(() => { if (open) setLast(null); }, [open]);
   const read = (text, meta) => { onRead?.(text, meta); if (many) { setLast(text); setTurn((x) => x + 1); } };
   // The label reader starts with a button: the person already asked for the camera, so it is pressed for them.
   useEffect(() => { if (!open || own || reader !== "label") return undefined; const t = setInterval(() => { const b = box.current?.querySelector(".nx-cam__pic button"); if (b) { clearInterval(t); b.click(); } }, 60); return () => clearInterval(t); }, [open, own, reader]);

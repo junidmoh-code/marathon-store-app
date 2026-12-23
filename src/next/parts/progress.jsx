@@ -26,12 +26,14 @@ export const Steps = ({ steps, onRetry }) => steps.map((s) => (
 
 let jobs = []; const subs = new Set(); const put = (l) => { jobs = l; subs.forEach((f) => f()); };
 /** A long job that goes on by itself. const job = startJob("photos", { title: "Sending photos", total: 40, onOpen });
- *  job.step(12); job.done("40 photos sent"); job.fail("3 did not go", retry); job.end(). An app update waits until it is over. */
+ *  job.step(12); job.done("40 photos sent"); job.fail("3 did not go", retry); job.end(). An app update waits until it is over.
+ *  Started again under the same id, the earlier run can no longer change anything. */
 export function startJob(id, first) {
-  const key = `nx-job-${id}`; const set = (p) => put(jobs.some((j) => j.id === id) ? jobs.map((j) => (j.id === id ? { ...j, ...p } : j)) : jobs);
-  const end = () => { setUpdateBusy(key, false); put(jobs.filter((j) => j !== jobs.find((x) => x.id === id && x.run === run))); }; const run = {};
+  const key = `nx-job-${id}`, run = {}, mine = () => jobs.some((j) => j.run === run);
+  const set = (p) => { if (!mine()) return; if (p.state) setUpdateBusy(key, p.state === "work"); put(jobs.map((j) => (j.run === run ? { ...j, ...p } : j))); };
+  const end = () => { if (!mine()) return; setUpdateBusy(key, false); put(jobs.filter((j) => j.run !== run)); };
   put([...jobs.filter((j) => j.id !== id), { id, run, done: 0, state: "work", ...first }]); setUpdateBusy(key, true);
-  return { set, step: (done, total) => set(total == null ? { done } : { done, total }), end, done(text) { setUpdateBusy(key, false); set({ state: "done", text }); setTimeout(end, 3000); }, fail(text, onRetry) { setUpdateBusy(key, false); set({ state: "fail", text, onRetry }); } };
+  return { set, step: (done, total) => set(total == null ? { done } : { done, total }), end, done(text) { set({ state: "done", text }); setTimeout(end, 3000); }, fail(text, onRetry) { set({ state: "fail", text, onRetry }); } };
 }
 export const useJobs = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => jobs);
 
@@ -40,8 +42,10 @@ export function JobPill() {
   const list = useJobs(), nav = useNav(); const j = list.find((x) => x.state === "fail") || list[list.length - 1]; const [y, setY] = useState(0); const on = !!j;
   useLayoutEffect(() => {
     if (!on) return undefined; const screens = [...document.querySelectorAll(".nx-tabpane[data-on] .nx-screen[data-pos=top]")], layer = document.getElementById("nx-float");
-    const ro = new ResizeObserver(() => look()); const look = () => { let h = 0; for (const f of document.querySelectorAll(".nx-tabpane[data-on] .nx-screen[data-pos=top] .nx-foot, #nx-float .nx-cart")) { ro.observe(f); h = Math.max(h, f.offsetHeight + (f.classList.contains("nx-cart") ? 10 : 0)); } setY(h); };
-    const mo = new MutationObserver(look); [...screens, layer].forEach((n) => n && mo.observe(n, { childList: true, subtree: n === layer })); look(); const t = setTimeout(look, 60);
+    const ro = new ResizeObserver(() => look()), seen = new Set(); const watch = (f) => { if (!seen.has(f)) { seen.add(f); ro.observe(f); } };
+    const look = () => { let h = 0; for (const r of document.querySelectorAll(".nx-sv__r")) if (!seen.has(r)) { seen.add(r); mo.observe(r, { childList: true, subtree: true }); }   // a detail beside its list brings its own buttons
+      for (const f of document.querySelectorAll(".nx-tabpane[data-on] .nx-screen[data-pos=top] .nx-foot, #nx-float .nx-cart")) { watch(f); h = Math.max(h, f.offsetHeight + (f.classList.contains("nx-cart") ? 10 : 0)); } setY(h); };
+    const mo = new MutationObserver(() => look()); [...screens, layer].forEach((n) => n && mo.observe(n, { childList: true, subtree: n === layer })); look(); const t = setTimeout(look, 60);
     return () => { clearTimeout(t); mo.disconnect(); ro.disconnect(); };
   }, [on, nav.tab, nav.stacks]);
   const [, late] = useState(0); useEffect(() => late(1), []);

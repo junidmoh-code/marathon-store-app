@@ -28,11 +28,12 @@ export function SplitView({ list, detail, empty = { icon: "tray", title: "Nothin
     const pop = () => { const l = st.current.stack; if (!l.length) return st.current.nav.pop(); const go = () => setStack((x) => x.slice(0, -1)); if (mayLeave(ids(l.slice(-1)), go)) go(); return true; };
     const push = (key, params) => (here(key) ? setStack((x) => [...x, item(key, params)]) : st.current.nav.push(key, params));
     const replace = (key, params) => { if (!here(key)) return st.current.nav.replace(key, params); const go = () => setStack((x) => [...x.slice(0, -1), item(key, params)]); if (mayLeave(ids(st.current.stack.slice(-1)), go)) go(); return undefined; };
-    return { open, pop, push, replace };
+    const popToRoot = () => { const go = () => setStack((x) => x.slice(0, 1)); if (mayLeave(ids(st.current.stack.slice(1)), go)) go(); };
+    return { open, pop, push, replace, popToRoot };
   }, [scr.id]);
   useOverlay(wide && stack.length > 1 && scr.active, fn.pop);                                // Android's back goes back inside the right side first
   const left = useMemo(() => (wide ? { ...nav, push: fn.open } : nav), [wide, nav, fn]);
-  const right = useMemo(() => ({ ...nav, stacks: { ...nav.stacks, [nav.tab]: stack }, push: fn.push, pop: fn.pop, replace: fn.replace, popToRoot: () => setStack((x) => x.slice(0, 1)) }), [nav, stack, fn]);
+  const right = useMemo(() => ({ ...nav, stacks: { ...nav.stacks, [nav.tab]: stack }, push: fn.push, pop: fn.pop, replace: fn.replace, popToRoot: fn.popToRoot }), [nav, stack, fn]);
   const info = useMemo(() => ({ wide, selected: wide ? stack[0] || null : null }), [wide, stack]);
   return (
     <SplitCtx.Provider value={info}>

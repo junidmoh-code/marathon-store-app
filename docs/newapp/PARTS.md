@@ -54,7 +54,9 @@ See them on made-up data: build with `scripts/diag/newapp/vite.qa.mjs`, open `/s
 - On an area's first screen give `onDiscard` and empty the form there: that screen stays when the tab changes.
 - An app update waits while anything is unsaved.
 
-**Jobs.** `job.step(13)`, then `job.done("40 photos sent")` or `job.fail("3 did not go", retry)`. The job itself must live outside the screen, or it stops when the screen goes. An app update waits while it works.
+**Jobs.** `job.step(13)`, then `job.done("40 photos sent")` or `job.fail("3 did not go", retry)`. The job itself must live outside the screen, or it stops when the screen goes. An app update waits while it works. `retry` should call `startJob` again with the same id: the new run takes the place of the failed one.
+
+**Table** is for numbers, up to about 200 rows. The first column names the row and stays in place. An empty value shows as a dash, 0 as 0. For a longer list of things use `LongList`.
 
 **SplitView.** To opt in:
 1. Wrap the list where the package file names it: the screen of the list key returns `<SplitView list={…} detail={{ key: Component }} />`.

@@ -25,7 +25,8 @@ export const EDITS = [
   [NAV, "Android back on a first screen with unsaved work", `(overlaysOpen() || (s[t] || []).length > 1 || t !== f)`, `(overlaysOpen() || anyDirty() || (s[t] || []).length > 1 || t !== f)`],
   [NAV, "Android back on a first screen with unsaved work", `useEffect(arm, [arm, depth, tab, overlays]);`, `useEffect(arm, [arm, depth, tab, overlays, dirty]);`],
   [NAV, "Android back on a first screen with unsaved work", `else if (!popNow(!e.hasUAVisualTransition) && st.current.tab !== st.current.first) setTabRaw(st.current.first);`, `else if (!popNow(!e.hasUAVisualTransition)) { const { tab: t, stacks: s, first: f } = st.current; const home = () => { if (t !== f) setTabRaw(f); }; if (mayLeave((s[t] || []).map((x) => x.id), home)) home(); }`],
-  [APP, "the question itself", `import { NavProvider, Stack, useNavState } from "./nav";`, `import { NavProvider, Stack, useNavState } from "./nav";\nimport { LeaveAlert } from "./parts/leaveguard";\nimport { JobPill } from "./parts/progress";`],
+  [APP, "the question itself", `import { NavProvider, Stack, useNavState } from "./nav";`, `import { NavProvider, Stack, useNavState } from "./nav";\nimport { LeaveAlert } from "./parts/leaveguard";`],
+  [APP, "the pill of a long job", `import { LeaveAlert } from "./parts/leaveguard";`, `import { LeaveAlert } from "./parts/leaveguard";\nimport { JobPill } from "./parts/progress";`],
   [APP, "the pill of a long job", `      <PushBanner banner=`, `      <JobPill />\n      <PushBanner banner=`],
   [APP, "the question itself", `      <Toasts />\n`, `      <Toasts />\n      <LeaveAlert />\n`],
 ];
