@@ -24,6 +24,7 @@ import { useHub, useRoot } from "../engine";
 import { Alert, Button, DayHeader, Group, Icon, Menu, Page, Row, Segmented, Sheet, SkeletonRows, State, ToastView, cx } from "../kit";
 import { useNav, useScreen } from "../nav";
 import { Avatar, OrderPic, Photos, clock, useGlide, useGrow } from "./shared";
+import { LaybyItems } from "./P05-layby-items";
 
 export const HUB_LISTS = { queue: ["orders.queue", "tray"], clothing: ["orders.refills", "shirt"], refills: ["orders.display", "swap"], layby: ["orders.layby", "parcel"], marathon: ["orders.pulls", "send"], concrete: ["orders.concrete", "building"] };
 const hubName = (h) => HUB_LABELS[h] || labelFor(h) || h || "Hub";
@@ -213,14 +214,15 @@ export function useLaybyActs(H, pull) {
   return { busy, refused, send: run("markPullSent", () => markPullSent(pull, H.selectedHub), `${no} marked sent to store.`), back: run("returnPullToStock", () => returnPullToStock(pull, H.selectedHub), `${no} returned to stock.`), reject: (reason) => run("rejectPull", () => rejectPull(pull, reason, H.selectedHub), `${no} rejected. Store notified.`)() };
 }
 function LaybyRow({ H, o, onReject }) {
-  const p = o._pull, act = useLaybyActs(H, p), { items, product } = useLaybyItem(p, H.whProductsById); const [open, setOpen] = useState(false);
+  const p = o._pull, act = useLaybyActs(H, p), { items, product } = useLaybyItem(p, H.whProductsById); const [open, setOpen] = useState(false), [inside, setInside] = useState(false);
   const done = isPullResolved(p), back = dispositionOf(p) === DISPOSITION.RETURN_TO_STOCK, late = !done && !back && isPullExpired(p.dueDate, H.nowTick); const look = done ? resolvedLookOf(pullStatusOf(p)) : null;
   const tidy = (s) => s.charAt(0) + s.slice(1).toLowerCase(); const first = items[0];
   const facts = [["Customer", p.customerName], ["Phone", p.customerPhone], ["Items", typeof p.itemCount === "number" ? String(p.itemCount) : null], ["Balance", formatLaybyMoney(p.balanceRemaining)], !back && ["Due", p.dueDate], ["For Store", labelFor(p.requestingStore)]].filter(Boolean);
   return (
     <div className="nx-item nx-order" data-glide={`layby:${p.pullId || p.key || o.id}`} data-layby={p.pullId || p.key}>
       <button type="button" className="nx-item__tap" aria-label={`Layby ${p.invoiceNo}`} aria-expanded={open} onClick={() => setOpen((x) => !x)} />
-      <OrderPic order={{ productId: first?.productId }} product={product} size={60} />
+      <button type="button" className="nx-live" style={{ padding: 0, borderRadius: 10 }} aria-label={`What is in ${p.invoiceNo || "the parcel"}`} data-act="layby-items" onClick={() => setInside(true)}><OrderPic order={{ productId: first?.productId }} product={product} size={60} /></button>
+      <Sheet open={inside} onClose={() => setInside(false)} title={p.invoiceNo || "Layby"} detent="content"><LaybyItems pull={p} productsById={H.whProductsById} onOpenPhoto={H.setLaybyPhoto} /></Sheet>
       <span className="nx-order__t">
         <span className="nx-order__h"><b className="nx-num" style={{ fontSize: "1.25rem" }}>{p.invoiceNo || "—"}</b><span className="nx-t-fn nx-l2 nx-clip">Layby · {ageLabel(p.requestedAt, H.nowTick)} ago</span></span>
         <span className="nx-t-sub nx-clip2">{first?.name || p.customerName || "Parcel"}{items.length > 1 ? ` and ${items.length - 1} more` : ""}</span>
