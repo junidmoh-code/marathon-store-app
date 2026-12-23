@@ -274,9 +274,10 @@ async function main() {
     const allow = new Set(job.allowReads || []), extraOnes = [...b.reads].filter(([k]) => !a.reads.has(k) && !allow.has(k)), more = extraOnes.filter(([k]) => !home.has(k)), byHome = extraOnes.filter(([k]) => home.has(k)), often = [...b.reads].filter(([k, n]) => a.reads.has(k) && n > a.reads.get(k));
     const agreed = job.expected, beyond = agreed ? [...diff.filter((d) => !agreed.differences?.test(d)), ...more.filter(([k]) => !(agreed.reads || []).includes(k)).map(([k]) => `EXTRA READ ${k}`)] : [];
     if (agreed && !a.stopped && !b.stopped) {
-      const gone = !diff.length && !more.length, good = !gone && !beyond.length; if (!good) bad++;
+      const nothing = !a.writes.length && !b.writes.length && !job.quiet;   // an agreed difference does not excuse a job that does nothing
+      const gone = !diff.length && !more.length, good = !gone && !beyond.length && !nothing; if (!good) bad++;
       console.log(`${good ? "EXPECTED " : "DIFFERENT"} ${job.id}  (${a.writes.length} writes old, ${b.writes.length} new, ${more.length} extra reads)`);
-      console.log(`    agreed difference: ${agreed.why}`); if (gone) console.log("    the agreed difference is no longer there: take `expected` away"); for (const x of beyond) console.log(`    BEYOND WHAT WAS AGREED ${x}`);
+      console.log(`    agreed difference: ${agreed.why}`); if (gone) console.log("    the agreed difference is no longer there: take `expected` away"); if (nothing) console.log("    NOTHING WRITTEN by either app: this proves nothing"); for (const x of beyond) console.log(`    BEYOND WHAT WAS AGREED ${x}`);
       continue;
     }
     for (const [k] of more) extra.set(k, [...(extra.get(k) || []), job.id]);
