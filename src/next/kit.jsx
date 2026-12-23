@@ -11,16 +11,17 @@ export const cx = (...a) => a.filter(Boolean).join(" ");
 const layer = (id) => document.getElementById(id);
 
 // ── A screen: bar, large title, scrolling content ──
-/** title; context: node over the large title; trail: bar buttons; under: search / segments that stay under the bar; large=false for a detail. */
-export function Page({ title, back, context, trail, under, stick = 0, large = true, footer, children, ...rest }) {
+/** title; context: node over the large title; trail: bar buttons; under: search / segments that stay under the bar; large=false for a detail.
+ *  footer: the buttons fixed at the bottom. side: a panel that places itself beside the content (a computer). */
+export function Page({ title, back, context, trail, under, stick = 0, large = true, footer, side, children, ...rest }) {
   const nav = useNav(), scr = useScreen(); const box = useRef(null), bar = useRef(null), foot = useRef(null);
   // The list keeps free what the bottom bar really takes, however tall it is.
   const hasFoot = !!footer;
   useLayoutEffect(() => {
     const f = foot.current, b = box.current; if (!f || !b) return undefined;
-    const fit = () => b.style.setProperty("--nx-foot", `${f.offsetHeight}px`); fit();
+    const fit = () => b.style?.setProperty?.("--nx-foot", `${f.offsetHeight}px`); fit();
     const o = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit); o?.observe(f);
-    return () => { o?.disconnect(); b.style.removeProperty("--nx-foot"); };
+    return () => { o?.disconnect(); b.style?.removeProperty?.("--nx-foot"); };
   }, [hasFoot]);
   const list = nav.stacks[nav.tab] || [], prev = list[list.length - 2];
   const longTitle = back || prev?.params?.title || SCREENS[prev?.key]?.title || "Back";
@@ -39,6 +40,7 @@ export function Page({ title, back, context, trail, under, stick = 0, large = tr
         {children}
       </div>
       {footer && <div className="nx-footslot" ref={foot}>{footer}</div>}
+      {side}
     </>
   );
 }

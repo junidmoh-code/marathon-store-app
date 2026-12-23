@@ -7,6 +7,11 @@ import { useRef } from "react";
 
 const ALONE = /^shop\.(checks|cardslip|retag)(\.|$)/;
 export const orderStarts = ({ inShop, top, held, was }) => (inShop && !!top && !ALONE.test(top)) || ((inShop || held) && was);
+/** Display Checks and Card Slip, today jobs of their own: a device that starts again in one of them opens it again. */
+const KEEP = "nx.shopjob";
+export const jobOf = (top) => /^shop\.(checks|cardslip)(?=\.|$)/.exec(top || "")?.[0] || "";
+export const saveShopJob = (top) => { try { localStorage.setItem(KEEP, jobOf(top)); } catch { /* not remembered */ } };
+export const savedShopJob = () => { try { return jobOf(localStorage.getItem(KEEP)); } catch { return ""; } };
 export function useOrderStart(inShop, top, held) {
   const was = useRef(false);
   was.current = orderStarts({ inShop, top, held, was: was.current });

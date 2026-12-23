@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ drafts: [], A: null, nav: null, screen: { id: 1, top: true, active: true, canBack: true }, retryNow: null, dismiss: null, issuesCall: null, issues: null }));
 vi.mock("../hosts/P19-catalogue.jsx", () => ({ useAdmin: () => m.A, useSaveIssues: () => m.issues }));
-vi.mock("../nav", () => ({ useNav: () => m.nav, useScreen: () => m.screen }));
+vi.mock("../nav", () => ({ NavProvider: ({ children }) => children, ScreenCtx: { Provider: ({ children }) => children }, useNav: () => m.nav, useScreen: () => m.screen }));
 vi.mock("../registry", () => ({ SCREENS: { "products.add": { title: "Add Product" }, "products.distribute": { title: "Share Out" } } }));
 vi.mock("../../createProduct/outboxBrowser", () => ({ useSavingProducts: () => m.drafts, outbox: { retryNow: (...a) => m.retryNow(...a), dismiss: (...a) => m.dismiss(...a) }, startProductOutbox: () => {} }));
 vi.mock("../../update/updateChecker.js", () => ({ setUpdateBusy: () => {} }));

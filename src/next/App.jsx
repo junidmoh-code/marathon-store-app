@@ -18,7 +18,7 @@ import { accessFor, useHoldAccess } from "./access";
 import { Boundary, FrameBoundary } from "./boundary";
 import { screenForHash, screenForRole } from "./links";
 import { CopyWatch, HubHost, HomeHost, ShopHost, useHub, useRootHost } from "./engine";
-import { useOrderStart } from "./orderstart";
+import { saveShopJob, savedShopJob, useOrderStart } from "./orderstart";
 import { Icon, Toasts, showToast } from "./kit";
 import { NavProvider, Stack, useNavState } from "./nav";
 import { LeaveAlert } from "./parts/leaveguard";
@@ -65,7 +65,7 @@ function startPlace(access) {
   const list = Object.keys(SCREENS).find((k) => SCREENS[k].role === "warehouse" && SCREENS[k].tab && SCREENS[k].tab === read("tabState:warehouse"));
   const queue = { tab: "orders", keys: read("warehouseHub") ? ["orders.hub", list || "orders.queue"] : [] };
   if (role === ROLES.WAREHOUSE && access.canOpen("orders.queue")) return queue;
-  if (role === ROLES.ASSISTANT && access.canOpen("shop.browse")) return { tab: "shop", keys: [] };
+  if (role === ROLES.ASSISTANT && access.canOpen("shop.browse")) { const job = savedShopJob(); return { tab: "shop", keys: job && access.canOpen(job) ? [job] : [] }; }
   // Any other job this device was last in, or that an alert saved.
   const saved = screenForRole(role, read(tabKey(role)));
   if (saved && access.canOpen(saved)) return over(saved);
@@ -112,6 +112,7 @@ function Shell() {
   const [held, setHeld] = useState({});
   const hold = useCallback((id, on) => setHeld((h) => (!!h[id] === !!on ? h : { ...h, [id]: !!on })), []);
   const orderOn = useOrderStart(inShop, top, !!held.shop);
+  useEffect(() => { if (inShop) saveShopJob(top); }, [inShop, top]);
   const holdShop = useCallback((on) => hold("shop", on), [hold]), holdHub = useCallback((on) => hold("hub", on), [hold]);
   const hubOn = !!hub && (inHub || held.hub);
   const role = inHub ? ROLES.WAREHOUSE : inShop ? ROLES.ASSISTANT : hubOn ? ROLES.WAREHOUSE : null;
