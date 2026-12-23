@@ -1,0 +1,211 @@
+// SAME WRITES: does a job done in the new app write exactly what it writes in the old one?
+//   node scripts/diag/newapp/writes.mjs <build dir> [filter] [--show] [--old <other build dir>]
+// filter = part of "package/job name" (a regular expression). --show prints every write.
+// --old takes the old app from another build (for example the untouched live one).
+// Exit 0: every job the same. 1: something differs, or a job could not be done. 2: used wrongly.
+//
+// Each job runs twice, each time in a fresh browser with the same made-up data, the same clock (10:00 on
+// 23 Dec 2026) and the same random numbers: once in the old app (/), once in the new one (/new.html). Compared:
+//   1. WRITES, from opening the page to the end: kind, path, value and order. Also everything else that leaves the
+//      page: transactions, server calls, uploads, sign-in, "on disconnect" writes, printing, links, clipboard; and
+//      values the real database would refuse (undefined, NaN).
+//   2. SAVED ON THIS DEVICE: the localStorage values the job changed.
+//   3. READS: every read and listener the new app opens and the old one does not is reported by path, and is a
+//      failure. A path the new app opens MORE OFTEN is printed as a note, not a failure.
+// A job in which neither app writes anything fails too (nothing was proved), unless it says `quiet: true`.
+//
+// ADDING JOBS. Make one file, scripts/diag/newapp/writes/<your package>.mjs. It is picked up by itself; do not
+// touch this file. Example:
+//   export const jobs = [{
+//     name: "mark an order as sent",
+//     as: "warehouse", size: "iphone",                          // who is signed in (seed.js PROFILES), which screen
+//     role: "warehouse", store: { warehouseHub: "hub1" },       // the area this device was last in, and saved values
+//     old: async (p) => { await p.say("Mark as Sent"); },
+//     new: async (p) => { await p.tap("[data-act=sent]"); },
+//   }];
+// Optional: hash "#admin/cost"; wait (ms to keep watching at the end, 1500); quiet; expect: "different" for a
+// self-check that must be caught; allowReads: ["path"] for an extra read that was looked at and agreed (say why).
+// What p can do (each one waits until the app is quiet, and STOPS the job when the thing is not there, is
+// switched off, or is covered by something else, so a job never passes by doing nothing):
+//   p.tap(css, n = 0)              a real tap on the n-th visible match
+//   p.say(text, { in: css, n })    a real tap on the control with this text or label, inside `in`
+//   p.type(css, text)              tap a box and type
+//   p.sees(text)                   stop unless this text is on the screen
+//   p.wait(ms), p.text(css), and everything a puppeteer page has
+//
+// WHAT IS MADE EQUAL BEFORE COMPARING, and why. Nothing else is.
+//   - Times (ISO, milliseconds, base 36): the two runs tap at slightly different moments. A time from the start of the
+//     run on becomes <now>, <now+5m>, <now+10m>... in steps of 5 minutes, so "in two hours" and "now" still differ.
+//     An earlier time (in the made-up data) loses only its seconds, which move with the page's loading time.
+//   - Random keys (UUIDs and the like): become <id1>, <id2>... in the order they first appear, so the same key used
+//     twice must still be used twice. Keys from push() are a plain counter in the fakes and are compared as they are.
+//   - The order of fields inside one value, which has no meaning in the database. The order of writes is kept.
+//   - "How long it took" numbers (fields ending in Ms, duration, elapsed, latency): <dur>.
+//   - The web address of the page, and the names of built files.
+//   - On the device: the new app's own memory (nx.*) and marathon_role (which screen is open) are left out.
+import fs from "node:fs"; import path from "node:path"; import { fileURLToPath, pathToFileURL } from "node:url";
+import { SIZES, launch, serve } from "../signal-studio/drive.mjs";
+import { boot } from "../signal-studio/press-page.js";
+
+const T0 = Date.parse("2026-12-23T08:00:00Z"), STEP = 5 * 60000, YEAR = 366 * 864e5;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const J = (v) => JSON.stringify(v);
+
+/* ── making two runs comparable ── */
+const when = (ms) => { if (ms < T0) return `<${new Date(Math.floor(ms / 60000) * 60000).toISOString().slice(0, 16)}>`; const m = Math.floor((ms - T0) / STEP) * 5; return m ? `<now+${m}m>` : "<now>"; };
+const isTime = (n) => n > T0 - YEAR && n < T0 + YEAR;
+export function normaliser() {
+  const ids = new Map(); const id = (s) => { if (!ids.has(s)) ids.set(s, `<id${ids.size + 1}>`); return ids.get(s); };
+  const str = (s) => String(s)
+    .replace(/\d{4}-\d\d-\d\dT\d\d[:_]\d\d[:_]\d\d(?:[._]\d+)?Z/g, (m) => { const t = Date.parse(m.replace(/T(\d\d)[:_](\d\d)[:_](\d\d)(?:[._](\d+))?Z/, (_, h, i, x, f) => `T${h}:${i}:${x}.${(f || "0").slice(0, 3)}Z`)); return isTime(t) ? when(t) : m; })
+    .replace(/(?<!\d)\d{13}(?!\d)/g, (m) => (isTime(+m) ? when(+m) : m))
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, id)
+    .replace(/(?<![0-9a-z])m[0-9a-z]{7}(?![0-9a-z])/g, (m) => { const t = parseInt(m, 36); return t >= T0 && t < T0 + STEP * 12 ? when(t) : m; })
+    .replace(/http:\/\/127\.0\.0\.1:\d+/g, "<host>").replace(/\/assets\/[\w.-]+/g, "/assets/<file>").replace(/blob:[^\s"')]+/g, "blob:<x>");
+  const norm = (v, key = "") => {
+    if (Array.isArray(v)) return v.map((x) => norm(x));
+    if (v && typeof v === "object") return Object.fromEntries(Object.keys(v).sort().map((k) => [str(k), norm(v[k], k)]));
+    if (typeof v === "number") return /(Ms|duration|elapsed|latency)$/i.test(key) && v >= 0 && v < 120000 ? "<dur>" : isTime(v) ? when(v) : v;
+    return typeof v === "string" ? str(v) : v;
+  };
+  return norm;
+}
+
+/* ── comparing ── */
+const READS = new Set(["read", "listen", "get", "rest"]), NOT_OUTSIDE = new Set([...READS, "unlisten", "vibrate", "goOffline", "goOnline", "downloadURL"]);
+const nameOf = (e) => [e.k === "write" ? e.op : e.k, e.k !== "write" && e.op, e.path ?? e.name].filter((x) => x != null && x !== false).join(" ");
+const cut = (v, n = 260) => { const s = v === undefined ? "(not there)" : J(v); return s.length > n ? `${s.slice(0, n)}…` : s; };
+function deep(a, b, at = "", out = []) {
+  if (J(a) === J(b)) return out;
+  const obj = (x) => x && typeof x === "object";
+  if (obj(a) && obj(b)) for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) deep(a[k], b[k], at ? `${at} › ${k}` : k, out);
+  else out.push(`${at || "value"}: old ${cut(a)}  new ${cut(b)}`);
+  return out;
+}
+/** Differences between two lists of writes, in plain words. Empty = the same. */
+export function compareWrites(a, b) {
+  const A = a.map(J), B = b.map(J), n = A.length, m = B.length, out = [];
+  const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const la = [], lb = []; let i = 0, j = 0;
+  while (i < n || j < m) { if (i < n && j < m && A[i] === B[j]) { i++; j++; } else if (j >= m || (i < n && L[i + 1][j] >= L[i][j + 1])) la.push(i++); else lb.push(j++); }
+  const take = (same, say) => { for (const x of [...la]) { const y = lb.find((q) => same(x, q)); if (y === undefined) continue; la.splice(la.indexOf(x), 1); lb.splice(lb.indexOf(y), 1); out.push(...say(x, y)); } };
+  take((x, y) => A[x] === B[y], (x, y) => [`ORDER   ${nameOf(a[x])}: old number ${x + 1}, new number ${y + 1}`]);
+  take((x, y) => nameOf(a[x]) === nameOf(b[y]), (x, y) => [`VALUE   ${nameOf(a[x])}`, ...deep(a[x], b[y]).map((d) => `          ${d}`)]);
+  for (const x of la) out.push(`MISSING ${nameOf(a[x])} (only the old app) ${cut(a[x].value)}`);
+  for (const y of lb) out.push(`ADDED   ${nameOf(b[y])} (only the new app) ${cut(b[y].value)}`);
+  return out;
+}
+
+/** Before anything else: the comparison must catch a changed value, a lost write, an extra one and a swapped pair, and forgive only times and keys. */
+function checkMyself() {
+  const w = (path, value) => ({ k: "write", op: "set", path, value });
+  const at = (ms, uid) => [w("orders/1", { size: "8", at: new Date(T0 + ms).toISOString(), due: T0 + 72e5 + ms, uid }), w(`log/${uid}`, { size: "8" })];
+  const u = "10000000-1000-4000-8000-10000000000", base = at(100, `${u}1`); const cmp = (b) => compareWrites(normaliser()(base), normaliser()(b)).length;
+  const bad = [];
+  if (cmp(at(4000, `${u}2`))) bad.push("times and keys were not made equal");
+  const edit = (f) => { const c = JSON.parse(J(base)); f(c); return c; };
+  for (const [what, f] of [["a changed value", (c) => { c[0].value.size = "9"; }], ["a number turned into text", (c) => { c[0].value.size = 8; }], ["a lost write", (c) => c.pop()], ["an extra write", (c) => c.push(w("x", 1))], ["a swapped order", (c) => c.reverse()],
+    ["another path", (c) => { c[0].path = "orders/2"; }], ["set instead of update", (c) => { c[0].op = "update"; }], ["a missing field", (c) => { delete c[0].value.uid; }], ["a time two hours off", (c) => { c[0].value.due -= 72e5; }], ["a key used once instead of twice", (c) => { c[1].path = `log/${u}9`; }]]) if (!cmp(edit(f))) bad.push(`missed ${what}`);
+  if (bad.length) { console.error(`writes: the comparison itself is broken: ${bad.join("; ")}`); process.exit(2); }
+}
+
+/* ── one page, and what a job can do on it ── */
+async function openPage(browser, base, at, job) {
+  const [width, height] = SIZES[job.size || "iphone"], phone = job.size !== "desktop";
+  const ctx = await browser.createBrowserContext(), p = await ctx.newPage(); p.done = () => ctx.close().catch(() => {}); p.errors = [];
+  await p.setViewport({ width, height, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone });
+  if (phone) await p.setUserAgent("Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36");
+  p.on("pageerror", (e) => p.errors.push(String(e.message || e).slice(0, 300))); p.on("dialog", (d) => d.accept().catch(() => {}));
+  await p.setRequestInterception(true); p.on("request", (r) => (r.url().startsWith(base) || /^(data|blob):/.test(r.url()) ? r.continue() : r.abort()).catch(() => {}));
+  await p.evaluateOnNewDocument(boot, T0, job.role || null, job.store || {});
+  await p.goto(`${base}${at}?as=${job.as || "super"}${job.hash || ""}`, { waitUntil: "load", timeout: 30000 });
+
+  p.wait = sleep;
+  /** Until the fake database, the screen and its animations have been still for a moment. */
+  p.settle = async (min = 200, max = 9000) => {
+    const t = Date.now(); let n = -1, since = t; await sleep(min);
+    while (Date.now() - t < max) {
+      const s = await p.evaluate(() => ({ p: window.__pending || 0, age: performance.now() - (window.__mut || 0), n: (window.__log || []).length, a: document.getAnimations().filter((x) => x.playState === "running" && Number.isFinite(x.effect?.getComputedTiming().endTime)).length })).catch(() => null);
+      if (s && s.n !== n) { n = s.n; since = Date.now(); }
+      if (s && !s.p && !s.a && s.age > 250 && Date.now() - since > 250) return;
+      await sleep(60);
+    }
+  };
+  const press = async (find, args, what) => {
+    let why = "not found";
+    for (let go = 0; go < 12; go++) {
+      const h = await p.evaluateHandle(find, ...args), el = h.asElement();
+      if (el) {
+        const spot = await el.evaluate((e) => {
+          if (e.disabled || e.closest("[inert]")) return { why: "switched off" };
+          e.scrollIntoView({ block: "center", inline: "center" }); const r = e.getBoundingClientRect();
+          for (const [fx, fy] of [[.5, .5], [.5, .15], [.5, .85], [.1, .5], [.9, .5]]) { const x = r.left + r.width * fx, y = r.top + r.height * fy; const top = document.elementFromPoint(x, y); if (top && (e.contains(top) || (top.contains(e) && top.closest("button,a,label,[role=button]") === e.closest("button,a,label,[role=button]") && e.closest("button,a,label,[role=button]")))) return { x, y }; }
+          const c = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { why: `covered by ${c ? `<${c.tagName.toLowerCase()} class="${c.className}"> ${c.textContent.slice(0, 40)}` : "nothing (off the screen)"}` };
+        });
+        if (!spot.why) { await p.mouse.click(spot.x, spot.y); await p.settle(); return; }
+        why = spot.why;
+      }
+      await sleep(250);
+    }
+    throw new Error(`${what}: ${why}`);
+  };
+  p.tap = (sel, n = 0) => press((sel, n) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length && !e.closest("[inert]"))[n] || null, [sel, n], `tap ${sel}${n ? ` (number ${n + 1})` : ""}`);
+  p.say = (text, { in: scope = "body", n = 0 } = {}) => press((text, scope, n) => {
+    const t = (s) => (s || "").replace(/\s+/g, " ").trim(), all = [...document.querySelectorAll(scope)].flatMap((s) => [...s.querySelectorAll("*")]).filter((e) => e.getClientRects().length && !e.closest("[inert]"));
+    const rank = (e) => { const s = t(e.textContent), l = e.getAttribute("aria-label"); return s === text || l === text ? 0 : s.startsWith(text) || l?.startsWith(text) ? 1 : s.includes(text) ? 2 : 9; };
+    const c = all.map((e) => ({ e, r: rank(e), b: e.matches("button,a,label,[role=button],[role=tab],[role=switch],[role=menuitem]") ? 0 : 1, s: t(e.textContent).length })).filter((x) => x.r < 9).sort((a, b) => a.r - b.r || a.b - b.b || a.s - b.s);
+    return c.length ? c.filter((x) => x.r === c[0].r && x.b === c[0].b && (x.b === 0 || x.s === c[0].s))[n]?.e || null : null;
+  }, [text, scope, n], `say "${text}"${scope === "body" ? "" : ` in ${scope}`}`);
+  p.enter = p.type.bind(p);
+  p.type = async (sel, text) => { await p.tap(sel); await p.keyboard.type(text, { delay: 15 }); await p.settle(); };
+  p.text = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent).join("\n"), sel);
+  p.sees = async (text) => { for (let i = 0; i < 12; i++) { if (await p.evaluate((t) => document.body.innerText.replace(/\s+/g, " ").toLowerCase().includes(t.toLowerCase()), text)) return; await sleep(250); } throw new Error(`"${text}" is not on the screen`); };
+  await p.settle(700, 15000);
+  return p;
+}
+async function run(browser, base, side, job) {
+  const p = await openPage(browser, base, side === "old" ? "/" : "/new.html", job); let stopped = null;
+  const device = () => p.evaluate(() => Object.fromEntries(Object.entries(localStorage))).catch(() => ({}));
+  const before = { ...(job.store || {}) };
+  try { await job[side](p); await sleep(job.wait ?? 1500); await p.settle(); } catch (e) { stopped = e.message; if (process.env.WRITES_PICTURES) await p.screenshot({ path: path.join(process.env.WRITES_PICTURES, `${job.id.replace(/\W+/g, "-")}-${side}.png`) }).catch(() => {}); }
+  const got = await p.evaluate(() => ({ log: window.__log || [], kids: window.__childListens || [], lost: window.__lost || [] })); const now = await device(); await p.done();
+  const norm = normaliser();
+  const writes = norm([...got.log.filter((e) => !NOT_OUTSIDE.has(e.k)), ...got.lost.map((path) => ({ k: "refused by the real database", path }))]);
+  const reads = new Map(); for (const e of [...got.log.filter((x) => READS.has(x.k)), ...got.kids.map((x) => ({ path: x.path }))]) { const k = norm(String(e.path)); reads.set(k, (reads.get(k) || 0) + 1); }
+  const kept = Object.fromEntries(Object.keys({ ...before, ...now }).filter((k) => !/^nx\.|^marathon_role$/.test(k) && before[k] !== now[k]).sort().map((k) => [k, norm(now[k] === undefined ? "(removed)" : now[k])]));
+  return { stopped, writes, reads, kept, errors: [...new Set(p.errors)] };
+}
+
+/* ── the run ── */
+async function main() {
+  const argv = process.argv.slice(2), show = argv.includes("--show"), o = argv.indexOf("--old"), oldDir = o >= 0 ? argv[o + 1] : null;
+  const [dir, filter = ""] = argv.filter((a, i) => !a.startsWith("--") && !(o >= 0 && i === o + 1));
+  if (!dir || !fs.existsSync(path.join(dir, "new.html"))) { console.error("writes.mjs <build dir with index.html and new.html> [filter] [--show] [--old <build dir>]"); process.exit(2); }
+  checkMyself(); process.env.TZ = "Africa/Johannesburg";
+  const home = fileURLToPath(new URL("./writes/", import.meta.url)), re = new RegExp(filter, "i"), jobs = [];
+  for (const f of fs.readdirSync(home).filter((x) => x.endsWith(".mjs")).sort()) for (const j of (await import(pathToFileURL(path.join(home, f)))).jobs) jobs.push({ ...j, id: `${f.slice(0, -4)}/${j.name}` });
+  const todo = jobs.filter((j) => re.test(j.id)); if (!todo.length) { console.error(`no job matches ${filter}`); process.exit(2); }
+  const S = await serve(dir), O = oldDir ? await serve(oldDir) : S, B = await launch(); let bad = 0; const extra = new Map();
+  for (const job of todo) {
+    const a = await run(B, O.url, "old", job), b = await run(B, S.url, "new", job), say = [];
+    if (a.stopped) say.push(`STOPPED in the old app: ${a.stopped}`); if (b.stopped) say.push(`STOPPED in the new app: ${b.stopped}`);
+    const diff = [...compareWrites(a.writes, b.writes), ...deep(a.kept, b.kept).map((d) => `DEVICE  ${d}`)];
+    const more = [...b.reads].filter(([k]) => !a.reads.has(k) && !(job.allowReads || []).includes(k)), often = [...b.reads].filter(([k, n]) => a.reads.has(k) && n > a.reads.get(k));
+    for (const [k] of more) extra.set(k, [...(extra.get(k) || []), job.id]);
+    const empty = !a.writes.length && !b.writes.length && !job.quiet;
+    let ok;
+    if (job.expect === "different") { ok = !a.stopped && !b.stopped && diff.length > 0; say.push(ok ? `caught, as it must be: ${diff.slice(0, 3).join(" | ").replace(/\s+/g, " ").slice(0, 300)}` : "SELF-CHECK FAILED: a planted difference was not caught"); }
+    else { ok = !a.stopped && !b.stopped && !diff.length && !more.length && !empty; say.push(...(a.stopped || b.stopped ? [] : diff)); if (empty) say.push("NOTHING WRITTEN by either app: this proves nothing"); }
+    if (!ok || job.expect !== "different") { for (const [k, n] of more) say.push(`EXTRA READ ${k}${n > 1 ? ` (${n} times)` : ""}`); for (const [k, n] of often) say.push(`note: read more often, ${a.reads.get(k)} → ${n}: ${k}`); }
+    for (const [who, r] of [["old", a], ["new", b]]) if (r.errors.length) say.push(`note: page errors in the ${who} app: ${r.errors.slice(0, 3).join(" / ")}`);
+    if (!ok) bad++;
+    console.log(`${ok ? "SAME     " : a.stopped || b.stopped ? "STOPPED  " : diff.length ? "DIFFERENT" : empty ? "EMPTY    " : job.expect ? "FAILED   " : "READS    "} ${job.id}  (${a.writes.length} writes old, ${b.writes.length} new)`.replace(/^SAME     /, job.expect === "different" ? "CAUGHT   " : "SAME     "));
+    for (const s of say) console.log(`    ${s}`);
+    if (show) for (const [who, r] of [["old", a], ["new", b]]) { console.log(`    ── ${who} app`); for (const e of r.writes) console.log(`    ${nameOf(e)}  ${cut(e.value, 1500)}`); console.log(`    device ${cut(r.kept, 1500)}`); }
+  }
+  await B.close(); S.close(); if (O !== S) O.close();
+  if (extra.size) { console.log("\nPaths only the new app reads:"); for (const [k, l] of extra) console.log(`  ${k}   in ${l.length} job${l.length > 1 ? "s" : ""}, first: ${l[0]}`); }
+  console.log(`\n${todo.length - bad} of ${todo.length} as they should be`); process.exit(bad ? 1 : 0);
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) main().catch((e) => { console.error(e); process.exit(2); });
