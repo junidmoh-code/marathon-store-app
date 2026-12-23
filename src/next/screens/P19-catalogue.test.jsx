@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ app: null, A: null, D: null, N: null, nav: null, saving: [], E: null, nameCall: undefined, copied: [], priceWhy: null, codes: [] }));
 vi.mock("../hosts/P19-catalogue.jsx", () => ({ useAdmin: () => m.A, useProductDetail: () => m.D, useNameReview: () => m.N }));
 vi.mock("../engine", () => ({ useRoot: () => m.app }));
-vi.mock("../nav", () => ({ useNav: () => m.nav, useScreen: () => ({ id: "s1", top: true, active: true, canBack: true }) }));
+vi.mock("../nav", async (real) => ({ ...(await real()), useNav: () => m.nav, useScreen: () => ({ id: "s1", top: true, active: true, canBack: true }) }));
 vi.mock("../overlays", () => ({ useOverlay: () => {} }));
 vi.mock("../parts/osk.jsx", () => ({ oskWanted: () => false, useOsk: (t, o = {}) => ({ props: { inputMode: o.inputMode }, focus() {}, blur() {}, node: null }) }));
 vi.mock("./shared", () => ({ ProductPic: () => null, OrderPic: () => null, Photos: () => null, useGrow: (n) => [n, null] }));
