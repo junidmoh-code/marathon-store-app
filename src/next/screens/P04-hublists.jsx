@@ -143,7 +143,7 @@ function OpenRow({ H, batch, row, left, products, hubLabel, fmtTime, onOpen }) {
   const label = row.gone ? (left?.label || "No longer open") : null, units = pendingUnits(E.pending);
   const pic = <ProductPic product={E.product || { productType: "clothing", photoUrl: batch.productPhotoUrl }} size={60} />;
   return (
-    <div className="nx-item nx-order" data-stable-key={row.key} data-stable-done={label ? (left?.label ? "done" : "gone") : undefined} data-order-card={E.focusKeys} data-focus={E.focusedHere ? "" : undefined}>
+    <div className="nx-item nx-order" data-glide={batch.batchKey} data-stable-key={row.key} data-stable-done={label ? (left?.label ? "done" : "gone") : undefined} data-order-card={E.focusKeys} data-focus={E.focusedHere ? "" : undefined}>
       <button type="button" className="nx-item__tap" disabled={!!label} aria-label={`${batch.productName}${batch.destShop ? ` for ${shopName(batch.destShop)}` : ""}, ${plural(E.pending.length, "size")}`} onClick={onOpen} data-act="open-refill" />
       {E.hasPhotos && !label ? <button type="button" className="nx-live" style={{ borderRadius: 10 }} aria-label="View photo" onClick={() => H.setCrPhoto(E.photos)}>{pic}</button> : <span style={{ opacity: label ? .4 : 1 }}>{pic}</span>}
       <span className="nx-order__t">

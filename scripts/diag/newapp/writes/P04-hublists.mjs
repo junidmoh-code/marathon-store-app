@@ -56,6 +56,12 @@ export const jobs = [
   { ...disp, name: "display refill: size chosen, Send tapped twice fast",
     old: async (p) => { await p.say("Refilled"); await p.tap('button[style*="min-width: 56px"]'); await p.say("is on the display"); },
     new: async (p) => { await p.tap("[data-act=refilled]"); await p.tap(".nx-sz"); await twice(p, "[data-act=display-size-send]"); } },
+  // A row that leaves after its button: a quick second tap must not act on the next row (one row changed).
+  { ...disp, name: "display refill: Stock Depleted tapped twice fast",
+    old: (p) => p.say("Stock Depleted"), new: (p) => twice(p, "[data-act=depleted]") },
+  { ...disp, name: "display refill: Refilled (no size question) tapped twice fast",
+    old: async (p) => { await clothingDue(p); await p.say("Refilled"); },
+    new: async (p) => { await clothingDue(p); await twice(p, "[data-act=refilled]"); } },
   { ...disp, name: "display refill: stock depleted",
     old: (p) => p.say("Stock Depleted"), new: (p) => p.tap("[data-act=depleted]") },
   { ...disp, name: "display refill: undo a completed one",
