@@ -78,7 +78,7 @@ Sheets, covers, action sheets and alerts are **not screens**. They have no key i
 | stock.restock.history | List with day headers | P07 |
 | stock.transfer | Scan and cart, confirm, draft kept | P08 |
 | stock.setqty | Form: set quantity; adjust for admins | P08 |
-| stock.intake | Pop-up flow today; ask the lead (see P09) | P09 |
+| (no key) | The intake pop-up: opens by itself after stock is received | P09 |
 | stock.introduce | List: products never placed | P09, add |
 | stock.transit, stock.excess, stock.shipment, stock.movements | Lists; shipment is a detail | P10 |
 | stock.shelfchecks | List: look on the shelf for website orders | P10, add |
@@ -97,7 +97,6 @@ Sheets, covers, action sheets and alerts are **not screens**. They have no key i
 | stock.product | Detail: one product's targets | P17, add |
 | stock.barcodes, stock.labels | Lists; print sheet inside | P18 |
 | stock.settings.printers | Grouped settings | P18, add |
-| stock.sendhub | Nobody. Not a Stock job today | - |
 
 ### Products
 | Key | Layout | Who builds |

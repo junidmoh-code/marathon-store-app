@@ -40,6 +40,7 @@ function Results({ area, q, app, orders, onProduct, onOrder }) {
   return (
     <>
       {jobs.length > 0 && <Group header="Jobs">{jobs.map((k) => <NavRow key={k} to={k} />)}</Group>}
+      {jobs.length > 0 && found.length > 0 && <div className="nx-group__h nx-t-fn" style={{ paddingLeft: 32 }}>{area === "orders" ? "Orders" : "Products"}</div>}
       {found.map((x) => area === "orders"
         ? <div key={`${x.id}|${x.createdAt}`} className="nx-item" style={{ "--nx-ph": "56px" }}><button type="button" className="nx-item__tap" aria-label={`Order ${x.id}`} onClick={() => onOrder(x)} /><OrderPic order={x} product={null} size={56} /><span className="nx-row__t"><span className="nx-clip"><b className="nx-num">{x.id}</b> <span className="nx-t-fn nx-l2">{clock(x.createdAt)} · {x.customerName}</span></span><span className="nx-t-sub nx-l2 nx-clip">{x.productName}</span></span></div>
         : <div key={x.id} className="nx-item" style={{ "--nx-ph": "56px" }}><button type="button" className="nx-item__tap" aria-label={x.name} onClick={() => onProduct(x)} /><ProductPic product={x} size={56} /><span className="nx-row__t"><span className="nx-clip2">{x.name}</span>{seesPrices(app) && <span className="nx-t-sub nx-l2 nx-num">{price(x)}</span>}</span></div>)}

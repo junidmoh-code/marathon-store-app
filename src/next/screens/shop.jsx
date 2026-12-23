@@ -69,11 +69,11 @@ function Browse({ S }) {
           <Search value={S.search} onChange={S.setSearch} placeholder={S.wantsClothing ? "Search clothing" : "Search sneakers"}>
             <IconButton icon="sliders" size={20} label={open ? "Hide the brand, size and price search" : "Show the brand, size and price search"} aria-pressed={open} data-on={splitOn ? "" : undefined} data-testid="filter-button" onClick={() => S.setSplit(open ? emptySplit() : { ...emptySplit(), open: true })} />
           </Search>
+          <Segmented label="What to show" value={S.mode} onChange={(v) => { S.setMode(v); S.resetSheet(); }} options={[["sneaker", "Sneakers"], ["clothing", "Clothing"]]} />
           {open && <div className="nx-search" data-testid="split-bar" style={{ gap: 8 }}>
             <label className="nx-search__f" style={{ flex: 1.5 }}><input data-testid="split-left" aria-label="Brand and size" placeholder="Brand, size" autoComplete="off" autoCorrect="off" value={S.split.left} onChange={(e) => S.setSplit({ ...S.split, left: e.target.value })} /></label>
             <label className="nx-search__f"><span className="nx-l3">R</span><input data-testid="split-right" aria-label="Price" placeholder="Price" inputMode="decimal" pattern="[0-9]*" autoComplete="off" value={S.split.right} onChange={(e) => S.setSplit({ ...S.split, right: e.target.value })} /></label>
           </div>}
-          <Segmented label="What to show" value={S.mode} onChange={(v) => { S.setMode(v); S.resetSheet(); }} options={[["sneaker", "Sneakers"], ["clothing", "Clothing"]]} />
         </>}>
         <div ref={top} />
         <BtHandoffStatus />
@@ -202,7 +202,6 @@ function SizeBody({ S, p, admin }) {
           );
         })}
       </div>
-      <SizeNote S={S} p={p} />
       <div className="nx-group nx-sheetgroup" style={{ marginTop: 16, marginBottom: 0 }}><div className="nx-group__b">
         <Row title="Quantity" right={<><span className="nx-num nx-t-h" data-testid="qty" style={{ minWidth: 24, textAlign: "right" }}>{S.pendingQty}</span><Stepper label="pairs" minusOff={S.pendingQty <= 1} plusOff={S.pendingQty >= 10} onMinus={() => S.setPendingQty((q) => Math.max(1, q - 1))} onPlus={() => S.setPendingQty((q) => Math.min(10, q + 1))} /></>} />
         {!clothing && <Row title="Ask for a Display Partner" right={<Switch label="Ask for a Display Partner" on={S.pendingDisplayPartner} onChange={() => { S.setPendingDisplayPartner((v) => !v); S.setNaNote(null); }} />} />}
@@ -212,9 +211,9 @@ function SizeBody({ S, p, admin }) {
   );
 }
 
+/** Stands on the sheet's foot: it covers what is above it and moves nothing under the thumb. */
 function SizeNote({ S, p }) {
-  const el = useRef(null); const note = S.naNote, clothing = isClothing(p), dead = S.deadForOrder(p);
-  useEffect(() => { if (note) el.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [note?.size]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const note = S.naNote, clothing = isClothing(p), dead = S.deadForOrder(p);
   let text = null, extra = null;
   if (note && (clothing || dead || note.snk)) {
     if (note.snk && !dead) {
@@ -232,7 +231,7 @@ function SizeNote({ S, p }) {
   }
   if (!note && !S.pendingDisplayPartner && S.unavailableIds.has(p.id)) text = S.unavailableHintFor(p);
   if (!text) return null;
-  return <div ref={el} style={{ paddingTop: 12 }}><div className="nx-t-sub nx-yellow" data-testid="size-note" role="status">{text}</div>{extra}</div>;
+  return <div className="nx-outnote" style={{ minWidth: 0 }}><div className="nx-t-fn nx-yellow" role="status" style={{ display: "flex", gap: 6 }}><Icon name="warning" size={14} style={{ flex: "none", marginTop: 2 }} /><span data-testid="size-note">{text}</span></div>{extra}</div>;
 }
 
 function Alternatives({ S, p, size, alt }) {
@@ -242,10 +241,10 @@ function Alternatives({ S, p, size, alt }) {
   if (!rows.length) return <div className="nx-t-fn nx-l2" style={{ paddingTop: 6 }}>Nothing in size {formatSize(size)} is available anywhere right now</div>;
   return (
     <>
-      <div className="nx-t-fn nx-l2" style={{ padding: "14px 0 6px" }}>AVAILABLE NOW INSTEAD</div>
-      <div style={{ display: "flex", gap: 12, overflowX: "auto", margin: "0 -20px", padding: "0 20px 4px", scrollbarWidth: "none" }}>
+      <div className="nx-t-fn nx-l2" style={{ padding: "8px 0 6px" }}>AVAILABLE NOW INSTEAD</div>
+      <div style={{ display: "flex", gap: 8, overflowX: "auto", margin: "0 -20px", padding: "0 20px 2px", scrollbarWidth: "none" }}>
         {rows.map((r) => <button type="button" key={r.product.id} className="nx-alt" onClick={() => { S.logAlternativePicked("sheet", p, size, r); S.pickAlternative(r); }}>
-          <ProductPic product={r.product} size={112} /><span className="nx-t-fn nx-clip2" style={{ height: 36 }}>{r.product.name}</span><span className="nx-t-fn nx-num nx-l2">{retailPriceOf(r.product) !== null ? money(retailPriceOf(r.product)) : ""}</span></button>)}
+          <ProductPic product={r.product} size={72} /><span className="nx-clip">{r.product.name}</span><span className="nx-num">{retailPriceOf(r.product) !== null ? money(retailPriceOf(r.product)) : ""}</span></button>)}
       </div>
     </>
   );
@@ -255,6 +254,7 @@ function SizeFooter({ S, p }) {
   const sz = S.pendingSize, partner = S.pendingDisplayPartner, q = S.pendingQty;
   const text = partner ? (sz ? `Add Size ${formatSize(sz, p)} + Display Partner` : "Add Display Partner Request") : sz ? (q > 1 ? `Add ${q} × Size ${formatSize(sz, p)}` : `Add Size ${formatSize(sz, p)}`) : isClothing(p) ? "Select a Size" : "Select a Size or Display Option";
   return <>
+    <SizeNote S={S} p={p} />
     <Button data-testid="add-to-cart" disabled={!(sz || partner)} onClick={S.addToCart}>{text}</Button>
     {S.cart.length > 0 && <Button kind="grey" data-testid="sheet-checkout" onClick={() => { S.resetSheet(); if (S.hasCustomerInCart) S.openCheckout(); else S.placeRefillRequests(); }}>{S.hasCustomerInCart ? `Checkout (${plural(S.customerCount, "item")})` : `Place Refill Request (${plural(S.refillCount, "item")})`}</Button>}
   </>;
