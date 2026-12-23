@@ -316,6 +316,20 @@ function Panels({ E, products }) {
 }
 const chooseTitle = (pnl) => (pnl.siblings ? "Which Colourway Is It?" : pnl.multiToken ? "More Than One Product" : "One Code, More Than One Product");
 
+/** Above buttons that open the current app: it opens on Hub Clean-up, not on this shoe, so the person is told to find
+ *  it again there, with what they just had (name, code, label wording) to type or paste. Drawing only. */
+function FindAgain({ name, names = [], codes = [], words }) {
+  const all = [name, ...names].filter(Boolean);
+  return (
+    <div className="nx-t-fn" data-testid="find-again" style={{ textAlign: "left", margin: "0 0 14px", padding: "12px 14px", borderRadius: 12, background: "var(--m-s1)" }}>
+      <b className="nx-yellow" style={{ display: "block", marginBottom: 6 }}>These buttons open the current app. It opens on Hub Clean-up, not on this shoe: find this shoe there again.</b>
+      {all.length > 0 && <span className="nx-l2" style={{ display: "block", marginBottom: 6 }}>{all.length === 1 ? all[0] : all.join(" · ")}</span>}
+      {codes.length > 0 && <IdentityText codes={codes} aliases={[]} />}
+      {words && <span className="nx-l2" style={{ display: "block", marginTop: 6, overflowWrap: "anywhere" }}>Label reads: {words}</span>}
+    </div>
+  );
+}
+
 /** C089: the mid-band confirm, the candidate large, one question. */
 function AliasConfirm({ E, cand }) {
   const ac = E.aliasConfirm;
@@ -327,9 +341,10 @@ function AliasConfirm({ E, cand }) {
       <ProductPic product={cand} size={220} radius={20} />
       <div className="nx-t-t2" style={{ margin: "16px 0 6px" }}>{cand.name}</div>
       <div className="nx-t-fn nx-l2" style={{ marginBottom: 20 }}>Matched by this label's wording. Confirm it and this reading files itself for next time.</div>
-      <Button data-act="alias-yes" disabled={E.busy} onClick={yes}>Yes — This Is the Shoe (Opens the Current App)</Button>
+      <FindAgain name={cand.name} codes={identityFor(cand, E.identity.map).codes} words={(E.aliasConfirm.tokens || []).join(" ")} />
+      <Button data-act="alias-yes" disabled={E.busy} onClick={yes}>Yes — This Is the Shoe (Opens the Current App — Find This Shoe There Again)</Button>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 }}>
-        <Button kind="grey" data-act="alias-no" disabled={E.busy} onClick={no}>No — {ac.index + 1 < ac.candidates.length ? "Show the Next Match" : "None of These"} (Current App)</Button>
+        <Button kind="grey" data-act="alias-no" disabled={E.busy} onClick={no}>No — {ac.index + 1 < ac.candidates.length ? "Show the Next Match" : "None of These"} (Current App — Find It There Again)</Button>
         <Button kind="plain" onClick={() => E.setAliasConfirm(null)}>Cancel</Button>
       </div>
     </div>
@@ -358,15 +373,16 @@ function ChoosePanel({ E }) {
         <Row icon="camera" data-act="shoe-photo" disabled={E.busy || C.shooting || !mayWrite("link")} onClick={() => { if (!mayWrite("link")) return; if (C.fileRef.current) C.fileRef.current.click(); }}
           title={C.shooting ? "Reading the colours…" : C.photoColours ? "Photo taken, likely match is first. Retake?" : C.siblings ? "Photo the shoe: a clear colour match picks it for you" : "Quick photo of the shoe (optional): puts the likely match first"} />
       </Group>
+      <FindAgain codes={panel.code ? [panel.code] : []} names={panel.claimants.map((x) => x.name)} />
       <Group footer={!mayWrite("link") ? <Untested /> : null}>
         <CandidateRows suggestions={C.rows} photo={110} disabled={pickOff} onPick={(x) => { if (!mayWrite("link")) return; C.pick(x); }} />
       </Group>
       {panel.sweepFailed && <Note tone="nx-yellow">The label-code index couldn't be reached, so a product registered only under one of this label's other numbers may be missing here. Use "show me everything" if none of these is the shoe.</Note>}
       {(panel.unloadedIds || []).length > 0 && <Note tone="nx-yellow">{panel.unloadedIds.length} more product{panel.unloadedIds.length > 1 ? "s" : ""} own this code but {panel.unloadedIds.length > 1 ? "aren't" : "isn't"} loaded on this device. Reload before trusting this list.</Note>}
       <div style={{ display: "grid", gap: 10, ...pad }}>
-        {onShowAll && <Button kind="tint" data-act="show-all" disabled={E.busy} onClick={onShowAll}>It's Not One of These — Show Me Everything (Current App)</Button>}
-        <Button kind="grey" data-act="new-colourway" disabled={E.busy} onClick={onNone}>None of These — It's a New Colourway (Current App)</Button>
-        {!C.siblings && <Button kind="plain" data-act="choose-merge" disabled={E.busy} onClick={onMerge}>These Are the Same Product Twice (Current App)</Button>}
+        {onShowAll && <Button kind="tint" data-act="show-all" disabled={E.busy} onClick={onShowAll}>It's Not One of These — Show Me Everything (Current App — Find It There Again)</Button>}
+        <Button kind="grey" data-act="new-colourway" disabled={E.busy} onClick={onNone}>None of These — It's a New Colourway (Current App — Find It There Again)</Button>
+        {!C.siblings && <Button kind="plain" data-act="choose-merge" disabled={E.busy} onClick={onMerge}>These Are the Same Product Twice (Current App — Find It There Again)</Button>}
       </div>
     </div>
   );
@@ -485,7 +501,7 @@ function RegisterPanel({ E, products }) {
             <Button kind="tint" data-act="different-colourway" disabled={busy} onClick={different}>
               {R.siblingBusy ? "Recording…" : conflictOwners.length > 1 ? "DIFFERENT Colourway to ALL of These — Keep Them All" : "DIFFERENT Colourway — Keep Both"} (Opens the Current App)
             </Button>
-            <Button kind="grey" data-act="same-shoe" disabled={busy} onClick={same}>{conflictOwners.length > 1 ? "SAME as One of These" : "SAME Shoe"} (Opens the Current App)</Button>
+            <Button kind="grey" data-act="same-shoe" disabled={busy} onClick={same}>{conflictOwners.length > 1 ? "SAME as One of These" : "SAME Shoe"} (Opens the Current App — Find This Shoe There Again)</Button>
 
             <Button kind="plain" data-act="re-enter" onClick={() => { R.setChosenCode(null); R.setCodeSource(null); R.setSiblingErr(null); }}>Re-enter the Code</Button>
           </div>
