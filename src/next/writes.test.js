@@ -50,6 +50,12 @@ describe("a button that writes", () => {
     expect(hub).toContain(`p.retry && mayWrite("retry") ?`);
     expect(hub).toContain(`mayWrite("reprintFromOrder") ? <Menu`);
   });
+  it("switching shop and going back are on; sending to the till and pairing are not", () => {
+    // Only these two have passed jobs and a review (writes/lead-frame.mjs, 24 Dec); a new name here needs both.
+    const own = fs.readFileSync("src/next/screens/lead-frame-banners.jsx", "utf8"), till = fs.readFileSync("src/next/till.js", "utf8");
+    expect(own).toContain("const PASSED = { switchStore: true, backHome: true };"); expect(till).toContain("const PASSED = {};");
+    expect(own).toContain(`if (mayWrite("switchStore")) confirmSwitch()`); expect(own).toContain(`if (mayWrite("backHome")) backToHome()`);
+  });
   it("no screen looks at the page to decide it", () => {
     const own = files("src/next").filter((f) => /__qa|__madeUpBuild|__MADE_UP_DATA__/.test(fs.readFileSync(`src/next/${f}`, "utf8")) && f !== "writes.js");
     expect(own).toEqual([]);
