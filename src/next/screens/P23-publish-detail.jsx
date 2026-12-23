@@ -12,7 +12,7 @@ import { PHASE_TEXT, fmtBytes, fmtDuration, shopifyLine, useMediaStripEngine } f
 import { RRP_DISCOUNT_CHOICES, rrpDiscountPctOf, rrpPreview } from "../../utils/shopifyRrp";
 import { Alert, Button, Group, Page, Photo, Row, Shelf, SkeletonRows, State, SwitchRow } from "../kit";
 import { useNav } from "../nav";
-import { openOldApp } from "../registry";
+import { StudioCard } from "./P23-publish-studio";
 import { Field } from "../parts";
 import { useFront, usePublishTabs, usePublishView } from "../hosts/P23-publish.jsx";
 import { holdTarget } from "../../components/shopify/publishTarget.js";
@@ -120,10 +120,9 @@ function Product({ V, p, node, onBack }) {
             <Row title="Move Right" button data-act="move-right" sub={untested("media")} disabled={M.busy || !M.fwd || !mayWrite("media")} onClick={guard("media", () => write(M.fwd, () => M.setSel(i + 1)))} />
             {!isVideo && <Row title="Make Primary" button data-act="primary" sub={untested("media")} disabled={M.busy || !M.prim || !mayWrite("media")} onClick={guard("media", () => write(M.prim, () => M.setSel(0)))} />}
             <Row title="Remove…" red data-act="remove" sub={untested("media")} disabled={M.busy || !M.rem || !mayWrite("media")} onClick={guard("media", () => M.setConfirmRemove(true))} />
-            {/* C321/C322 belong to P22. Until its card is drawn here, it opens on this product in today's app. */}
-            {!isVideo && M.canGenerate && <Row icon="sparkle" title="AI Studio" sub="Opens this product in the current app" chevron data-act="ai-studio" disabled={M.busy || M.uploading} onClick={() => openOldApp("products.publish", `#shopify/${p.id}`)} />}
           </Group>
         )}
+        {sel && !isVideo && M.canGenerate && <StudioCard key={`${p.id}-${sel.id}`} product={p} node={node} sourceUrl={sel.url} photoCount={M.items.length} isPrimary={i === 0} busy={M.busy || M.uploading} />}
 
         {/* C324, C325: the listing name */}
         <Group header="Listing Name" footer={P.nameLocked ? "The listing is on. It has to come off the shop to be renamed. The reconciler sends the name again at the next turn-on." : P.nameSaved ? "Name saved. This is what the online shop shows." : "What the online shop shows."}>
