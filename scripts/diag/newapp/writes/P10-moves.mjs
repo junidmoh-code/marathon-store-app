@@ -71,19 +71,8 @@ const central = { as: "super", size: "iphone", role: "health", store: { "tabStat
 const oldCentral = async (p) => { await centralSetUp(p); await p.settle(); await p.say("Excess Inventory"); await p.say("Hub 2"); await p.tap('[role=button][aria-expanded="false"]'); };
 const newCentral = async (p) => { await centralSetUp(p); await p.settle(); if (await p.$('[aria-label="Hub"]')) await p.say("Hub 2", { in: '[aria-label="Hub"]' }); await p.tap("[data-act=card]"); };
 
-// The made-up webShelfList answers no rows (seed.js is shared and not edited): this page-side answer gives one,
-// for the page loaded again after it is in place. Made-up data only.
-const oneWebRow = async (p) => {
-  await p.evaluateOnNewDocument(() => {
-    Object.defineProperty(Object.prototype, "webShelfList", { configurable: true, enumerable: false, writable: true,
-      value: () => ({ ok: true, on: true, checks: [], today: {}, webRows: [{ key: "qa-web-9", checkId: "qa-check-9", kind: "online_pick", orderNumber: 1790, ref: "#1790", productId: "qa-web-p9", productName: "Made-up Socks", size: "M", qty: 1, createdAt: Date.parse("2026-12-23T07:00:00Z") }] }) });
-  });
-  await p.reload({ waitUntil: "load" });
-  await p.settle(700, 15000);
-};
-
-// After the reload the new app should open on Restock again (the saved role "source", App.jsx startPlace), with
-// the Website Orders row at its top. If it does not, say where it is and what it shows, so the run tells why.
+// The new app opens on Restock (the saved role "source", App.jsx startPlace), with the Website Orders row at its
+// top. If it does not, say where it is and what it shows, so the run tells why.
 const onRestockRow = async (p) => {
   try { await p.waitForSelector(".nx-tabpane[data-on] [data-to='stock.shelfchecks']", { visible: true, timeout: 8000 }); }
   catch {
@@ -164,11 +153,16 @@ export const jobs = [
   { as: "warehouse", size: "iphone", role: "source", name: "shelf checks: open, as a warehouse account",
     old: (p) => p.settle(),
     new: (p) => p.settle() },
-  // Planted: the new side also opens Shelf Checks, whose own copy of the engine calls webShelfList a second time.
-  // One made-up website row on both sides (as writes/P10-moves-c.mjs does it), so the Restock row is there to tap.
-  { as: "super", size: "iphone", role: "source", name: "self-check: shelf checks opened on top of Restock", expect: "different",
-    old: (p) => oneWebRow(p),
-    new: async (p) => { await oneWebRow(p); await onRestockRow(p); await p.tap("[data-to='stock.shelfchecks']"); await p.settle(); } },
+  // Going on from Restock into Shelf Checks reads nothing new: today the strip is one panel above every Source tab.
+  { as: "super", size: "iphone", role: "source", store: { "qa.more": "web-shelf" }, name: "shelf checks: Restock, then Shelf Checks (no second call)",
+    old: (p) => p.settle(),
+    new: async (p) => { await p.settle(); await onRestockRow(p); await p.tap("[data-to='stock.shelfchecks']"); await p.waitForSelector("[data-web-row]", { timeout: 8000 }); await p.settle(); } },
+  // Planted: opening Shelf Checks from Restock makes no second call any more (one engine, 7dcc2502), so the planted
+  // difference is an answer: the new side opens Shelf Checks and marks the first website line found. The seed's
+  // made-up website rows on both sides ("qa.more": "web-shelf"), set before the page loads.
+  { as: "super", size: "iphone", role: "source", store: { "qa.more": "web-shelf" }, name: "self-check: shelf checks opened and a line answered", expect: "different",
+    old: (p) => p.settle(),
+    new: async (p) => { await p.settle(); await onRestockRow(p); await p.tap("[data-to='stock.shelfchecks']"); await p.waitForSelector("[data-web-row='qa-web-1']", { timeout: 8000 }); await p.tap("[data-web-row='qa-web-1'] [data-act=found]"); await p.settle(); } },
 
   // ── Self-checks: a planted difference must be caught ──
   { ...transit, name: "self-check: another transfer is received", expect: "different",
