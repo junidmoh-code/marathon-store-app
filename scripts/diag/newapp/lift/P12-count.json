@@ -1,0 +1,11 @@
+[
+ { "source": "components/stock/HubSneakerCount.jsx", "component": "HubSneakerCount", "hook": "useHubCountEngine", "last": "writesBlocked", "what": "counting one hub: the frozen snapshot, the count writes and the history" },
+ { "source": "components/stock/HubSneakerCount.jsx", "component": "ProductRow", "hook": "useHubCountRowEngine", "last": "staleCount", "what": "how far one product of the hub count is" },
+ { "source": "components/stock/HubSneakerCount.jsx", "component": "SizeRow", "hook": "useHubCountSizeEngine", "last": "doneColor", "what": "one size of the hub count: what the shelf should hold and which action the button takes" },
+ { "source": "components/stock/HubSneakerCount.jsx", "component": "HistoryList", "hook": "useHubCountHistoryEngine", "last": "unsettled", "what": "the hub count history: what waits to be applied" },
+ { "source": "components/stock/HubSneakerCount.jsx", "helpers": ["relTime"] },
+ { "source": "components/stock/CountModeToggle.jsx", "component": "CountModeToggle", "hook": "useCountModeEngine", "last": "flip", "what": "the Hub 3 counting mode switch" },
+ { "source": "components/stock/EnginePauseToggle.jsx", "component": "EnginePauseToggle", "hook": "useEnginePauseEngine", "last": "flip", "what": "the Pine shop engine pause switch" },
+ { "source": "components/stock/CountSession.jsx", "component": "CountSession", "hook": "useCountSessionEngine", "last": "commit", "what": "counting one place: the counted quantities and the commit" },
+ { "source": "components/stock/CountedStockReview.jsx", "component": "CountedStockReview", "hook": "useCountedReviewEngine", "last": "zeroCell", "what": "every counted cell: correct, move, clear and undo" }
+]

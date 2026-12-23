@@ -15,6 +15,11 @@ import { formatSize } from "../../utils/sizeLabel";
 import { SizeTag } from "../SizeTag";
 import { PrimaryPhoto } from "../shared/PrimaryPhoto.jsx";
 import { primaryPhotoUrl } from "../../utils/primaryPhoto";
+/*@engine*/
+import {
+  useMovementHistoryEngine,
+} from "./MovementHistory.engine.jsx";
+/*@engine end*/
 
 // Product thumbnail — tap target in search results / selected header.
 function Thumb({ product, size = 38 }) {
@@ -23,24 +28,7 @@ function Thumb({ product, size = 38 }) {
     style={{ width: size, height: size, objectFit: "cover", borderRadius: 8, flexShrink: 0 }} />;
   return <div style={{ width: size, height: size, borderRadius: 8, background: "rgba(120,150,255,.08)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.45, flexShrink: 0 }}>👟</div>;
 }
-
-// uid → display name map from /users, so the ledger shows WHO did each entry
-// (not a raw uid). Admin-readable; small node, read once and kept live.
-function useUserNames() {
-  const [map, setMap] = useState({});
-  useEffect(() => {
-    const off = onValue(ref(database, "users"), (snap) => {
-      const v = snap.val() || {}, m = {};
-      for (const uid of Object.keys(v)) {
-        const u = v[uid] || {};
-        m[uid] = u.displayName || u.username || u.name || uid.slice(0, 6);   // no email — avoid PII in the ledger
-      }
-      setMap(m);
-    }, () => {});
-    return () => off();
-  }, []);
-  return map;
-}
+/*@lifted core1: useUserNames (MovementHistory.engine.jsx)*/
 
 const SIGN = { received: "+", opening: "+", transfer_in: "+", return: "+", sold: "−", transfer_out: "−" };
 const COLOR = { received: GREEN, opening: GREEN, transfer_in: GREEN, return: GREEN, sold: RED, transfer_out: RED, adjustment: BLUE_L };
@@ -63,19 +51,10 @@ function oldNew(m, registry) {
     .join(" · ");
 }
 
-export default function MovementHistory({ products, registry }) {
-  const [productId, setProductId] = useState("");
-  const [q, setQ] = useState("");
-  const movements = useMovements(productId || undefined);
-  const product = useMemo(() => products.find(p => p.id === productId), [products, productId]);
-  const userNames = useUserNames();
-  const actorOf = (m) => {
-    const name = m.actor ? userNames[m.actor] : null;
-    return name || m.actorRole || (m.actor ? m.actor.slice(0, 6) : "—");
-  };
-
-  // Forgiving search: fuzzy name + barcode/sku/per-size codes (see productSearch.js).
-  const matches = useMemo(() => searchProducts(products, q, { limit: 40 }), [products, q]);
+export default function MovementHistory({ products, registry }) {/*@lifted useMovementHistoryEngine (MovementHistory.engine.jsx)*/
+  const {
+    setProductId, q, setQ, movements, product, actorOf, matches,
+  } = useMovementHistoryEngine({ products, registry });/*@back*/
 
   return (
     <div>

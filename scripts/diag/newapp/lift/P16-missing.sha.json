@@ -1,0 +1,6 @@
+{
+ "components/stock/MissingRow.jsx": "958732740c350ac52ac07a684bd664908da087908cd527a61aabd18fb3278c37",
+ "components/stock/HiddenProducts.jsx": "326b28ca832ed7e95683ffc5ae9a75e60ab065d84d8728eff3f073c236137068",
+ "components/stock/AutoSolveHistory.jsx": "1eb8b9bc3995685b255e0543a733fdf8d7b72f5c42ef5adb2cf945d9265fdd49",
+ "components/stock/NotListed.jsx": "a6f5c922f62b3763b1442d3135148692a3581a383f2bf3d0331fed45be2a0dad"
+}

@@ -13,27 +13,17 @@ import ShopifyPublishView from "./ShopifyPublishView";
 import { setPublishTarget, targetBusy } from "./publishTarget.js";
 import { isConcreteProduct } from "../../utils/concreteListing";
 import HouseStylePanel from "../concrete/HouseStylePanel";
+/*@engine*/
+import {
+  useShopifyPublishTabsEngine,
+} from "./ShopifyPublishTabs.engine.jsx";
+/*@engine end*/
+/*@lifted core1: TAB_KEY, readTab (ShopifyPublishTabs.engine.jsx)*/
 
-const TAB_KEY = "marathon_shopify_tab";
-const readTab = () => { try { return sessionStorage.getItem(TAB_KEY) === "concrete" ? "concrete" : "marathon"; } catch { return "marathon"; } };
-
-export default function ShopifyPublishTabs({ products = [], onExit }) {
-  const [tab, setTab] = useState(readTab);
-  const [busyNote, setBusyNote] = useState(null);
-  const concreteProducts = useMemo(() => products.filter(isConcreteProduct), [products]);
-  const marathonProducts = useMemo(() => products.filter((p) => !isConcreteProduct(p)), [products]);
-  try { setPublishTarget(tab); } catch { /* held by a running publish — choose() already refused the switch */ }
-  // Leaving the page puts the store back on Marathon: the home screen's
-  // awaiting badge (useShopifyAwaitingCount) reads through the same store.
-  useEffect(() => () => { try { setPublishTarget("marathon"); } catch { /* a held op finishes on its own store */ } }, []);
-  const choose = (t) => {
-    if (t === tab) return;
-    if (targetBusy()) { setBusyNote("A publish is still running — wait for it to finish before switching store."); return; }
-    setBusyNote(null);
-    try { sessionStorage.setItem(TAB_KEY, t); } catch { /* storage off */ }
-    if (typeof window !== "undefined" && /^#shopify\//.test(window.location.hash || "")) window.location.hash = "";
-    setTab(t);
-  };
+export default function ShopifyPublishTabs({ products = [], onExit }) {/*@lifted useShopifyPublishTabsEngine (ShopifyPublishTabs.engine.jsx)*/
+  const {
+    tab, busyNote, concreteProducts, marathonProducts, choose,
+  } = useShopifyPublishTabsEngine({ products, onExit });/*@back*/
   const btn = (t, label, count) => (
     <button key={t} type="button" onClick={() => choose(t)}
       style={{ flex: 1, padding: "10px 8px", borderRadius: 10, fontWeight: 800, fontSize: 13, cursor: "pointer",

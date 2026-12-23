@@ -6,6 +6,8 @@ export { Table } from "./table";
 export { JobPill, Progress, Steps, startJob, useJobs } from "./progress";
 export { BarRows, PERIODS, PeriodControl } from "./chart";
 export { ChipRow } from "./chips";
+export { GuideBoxes } from "./guideboxes";
+export { Message } from "./message";
 export { SplitView, useSplit } from "./splitview";
 export { CameraCover } from "./camera";
 export { CurrentAppRow } from "./currentapp";
