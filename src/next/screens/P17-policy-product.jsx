@@ -19,7 +19,7 @@ import { decodeSizeKey } from "../../utils/sizeKey";
 import { formatSize } from "../../utils/sizeLabel";
 import { useRoot } from "../engine";
 import { Alert, Group, Page, Row, Sheet, SkeletonRows, State, Warn, showToast } from "../kit";
-import { useNav } from "../nav";
+import { useNav, useScreen } from "../nav";
 import { NOT_TESTED, viewerOf } from "../packages/P17-policy.js";
 import { writeSwitch } from "../writes";
 
@@ -35,7 +35,8 @@ const NOTE_MS = 9000;
 export const flashToast = (kind, text) => showToast({ bad: kind !== "ok", text, icon: "check" }, NOTE_MS);
 
 export function ProductStock({ productId }) {
-  const app = useRoot(), nav = useNav(), front = nav.tab === "stock";
+  // The seating read (and its barcode listener) runs while this screen is in front, on whichever tab it was opened.
+  const app = useRoot(), front = useScreen().active;
   const canRetire = useCanRetireProducts();
   const [actions, setActions] = useState(false);
   if (!app?.products) return <Page title="Product" large={false}><SkeletonRows n={4} /></Page>;
@@ -53,7 +54,7 @@ export function ProductStock({ productId }) {
             {(product.sizes || []).length > 0 && <span className="nx-t-fn nx-l2">{plural((product.sizes || []).length, "size")}</span>}
           </div>
         </div>
-        {policy && front ? <Seating products={app.products} viewer={viewer} productId={productId} />
+        {policy ? (front && <Seating products={app.products} viewer={viewer} productId={productId} />)
           : !canRetire && <State icon="box" title="Nothing to Change Here" text="Where a product sits is set in Engine Policy." />}
         {canRetire && <Group><Row title="Deactivate, Merge or Zero" chevron onClick={() => setActions(true)} data-act="product-actions" /></Group>}
       </Page>
