@@ -6,7 +6,7 @@ import { useLocations } from "../../components/stock/useStock";
 import { useHubCountEngine } from "../../components/stock/HubSneakerCount.engine.jsx";
 import { useCountSessionEngine } from "../../components/stock/CountSession.engine.jsx";
 import { useCountedReviewEngine } from "../../components/stock/CountedStockReview.engine.jsx";
-import { writesOn } from "../packages/P12-count.js";
+import { mayWrite } from "../packages/P12-count.js";
 
 const NO_PRODUCTS = [];
 
@@ -14,8 +14,8 @@ const NO_PRODUCTS = [];
 // viewer={{ email, stockRole: permRecord?.stockRole || null }}: the STORED role decides Confirm / Record / Adjust.
 const hubCount = createHost(({ app, onExit, onHeld }) => {
   const v = useHubCountEngine({
-    // Not tested yet: no catalogue, so the engine never opens a hub (it waits for one), and so writes no session record.
-    products: writesOn("hubcount") ? app.products || NO_PRODUCTS : NO_PRODUCTS, actorRole: app.stockRole,
+    // Opening a hub writes (a count session). Until "hubSession" may write: no catalogue, so the engine never opens one.
+    products: mayWrite("hubSession") ? app.products || NO_PRODUCTS : NO_PRODUCTS, actorRole: app.stockRole,
     viewer: { email: app.authUser?.email, stockRole: app.permRecord?.stockRole || null }, onExit,
   });
   // A typed count lives only here (the old screen blocks the app update for it too); a write on its way must answer.

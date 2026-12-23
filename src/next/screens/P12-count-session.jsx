@@ -10,7 +10,7 @@ import { Field, PickerRow } from "../parts";
 import { Button, Group, Page, Row, Search, SkeletonRows, State, ToastView } from "../kit";
 import { useScreen } from "../nav";
 import { useCountSession } from "../hosts/P12-count.jsx";
-import { NOT_TESTED, writesOn } from "../packages/P12-count.js";
+import { NOT_TESTED, mayWrite } from "../packages/P12-count.js";
 import { ProductPic } from "./shared";
 
 export function CountSessionScreen() {
@@ -22,7 +22,7 @@ export function CountSessionScreen() {
   const options = activeLocations(E.registry).map((l) => ({ value: l.id, label: labelFor(l.id, E.registry) }));
   return (
     <>
-      <Page title="Stock Take" footer={ready ? <div className="nx-foot"><Button busy={E.busy} disabled={!writesOn("session")} data-act="commit" onClick={E.commit}>{writesOn("session") ? "Commit Counts" : `Commit Counts: ${NOT_TESTED}`}</Button></div> : null}>
+      <Page title="Stock Take" footer={ready ? <div className="nx-foot"><Button busy={E.busy} disabled={!mayWrite("sessionCommit")} data-act="commit" onClick={() => { if (!mayWrite("sessionCommit")) return; E.commit(); }}>{mayWrite("sessionCommit") ? "Commit Counts" : `Commit Counts: ${NOT_TESTED}`}</Button></div> : null}>
         <Group>
           <PickerRow label="Location" icon="building" value={E.loc || null} onChange={(v) => E.setLoc(v || "")} options={options} placeholder="Choose" />
           {E.product && <Row title={<span className="nx-clip">{E.product.name}</span>} sub="Product"

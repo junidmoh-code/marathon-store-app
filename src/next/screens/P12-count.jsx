@@ -16,7 +16,9 @@ import { Group, Icon, IconButton, Menu, Page, Row, Search, Segmented, SkeletonRo
 import { useScreen } from "../nav";
 import { openOldApp } from "../registry";
 import { useHubCount } from "../hosts/P12-count.jsx";
-import { NOT_TESTED, writesOn } from "../packages/P12-count.js";
+import { NOT_TESTED, mayWrite } from "../packages/P12-count.js";
+
+const HUB_JOBS = ["hubSession", "hubConfirm", "hubAdjust", "hubRecord", "hubApply", "countMode", "enginePause"];
 import { Photos, ProductPic } from "./shared";
 
 export function HubCount() {
@@ -27,10 +29,10 @@ export function HubCount() {
     <>
       <Page title="Hub Count" under={<HubPicker H={H} />}
         trail={ready ? <IconButton icon="restock" label="Refresh" data-act="refresh" onClick={H.refreshRecorded} /> : null}>
-        {!writesOn("hubcount") && <Group footer={<Warn text={`${NOT_TESTED}. Confirm, Adjust, Record, Apply and the two switches stay off until their same-writes test and review have passed. Opening a hub starts a count session in today's data, so the hub list stays closed too. Count in the current app meanwhile.`} />}><Row icon="warning" title={NOT_TESTED} data-testid="not-tested" /></Group>}
+        {HUB_JOBS.some((j) => !mayWrite(j)) && <Group footer={<Warn text={`${NOT_TESTED}. Confirm, Adjust, Record, Apply and the two switches stay off until their same-writes test and review have passed. Opening a hub starts a count session in today's data, so the hub list stays closed too. Count in the current app meanwhile.`} />}><Row icon="warning" title={NOT_TESTED} data-testid="not-tested" /></Group>}
         <Head H={H} />
         {!H.hub ? <State icon="building" title="Pick a Hub" text="The count list loads once and stays put. Nothing changes by itself while you count." />
-          : !writesOn("hubcount") ? <State icon="warning" title={NOT_TESTED} text="This hub's list opens once its same-writes test and review have passed." action={{ text: "Open in the Current App", onClick: () => openOldApp("stock.count") }} />
+          : !mayWrite("hubSession") ? <State icon="warning" title={NOT_TESTED} text="This hub's list opens once its same-writes test and review have passed." action={{ text: "Open in the Current App", onClick: () => openOldApp("stock.count") }} />
           : H.loadError ? <State icon="warning" title="This Hub Did Not Load" text={H.loadError} />
           : !ready ? <SkeletonRows n={6} photo={56} />
           : <Body H={H} />}
@@ -67,16 +69,16 @@ function Head({ H }) {
 /** C019: the same switch, the same one-shot read and write (CountModeToggle.engine.jsx). */
 function CountMode({ hub }) {
   const E = useCountModeEngine({ hub });
-  const text = E.msg ? E.msg : !E.state ? "Reading…" : E.mixed ? "Mixed: one is on, one is off. Switch on to set both." : E.on ? "On. Switch off when the count is finished." : "Off";
+  const text = !mayWrite("countMode") ? NOT_TESTED : E.msg ? E.msg : !E.state ? "Reading…" : E.mixed ? "Mixed: one is on, one is off. Switch on to set both." : E.on ? "On. Switch off when the count is finished." : "Off";
   return <Row icon="pulse" title="Hub 3 Counting" sub={<span className={E.msg ? "nx-red" : E.on ? "nx-amber" : undefined}>{text}</span>} data-testid="count-mode-toggle"
-    right={<Switch on={E.on} onChange={E.flip} label="Hub 3 counting: engine paused, uncounted sales not deducted" disabled={E.busy || !E.state || !writesOn("hubcount")} />} />;
+    right={<Switch on={E.on} onChange={() => { if (!mayWrite("countMode")) return; E.flip(); }} label="Hub 3 counting: engine paused, uncounted sales not deducted" disabled={E.busy || !E.state || !mayWrite("countMode")} />} />;
 }
 /** C036: the same switch for the Pine shop (EnginePauseToggle.engine.jsx). On means PAUSED, as today. */
 function EnginePause({ loc, label }) {
   const E = useEnginePauseEngine({ loc, label });
-  const text = E.msg ? E.msg : !E.state ? "Reading…" : E.on ? "Paused: no new refill requests for the Pine shop. Switch off when the count is finished." : "Engine on for the Pine shop";
+  const text = !mayWrite("enginePause") ? NOT_TESTED : E.msg ? E.msg : !E.state ? "Reading…" : E.on ? "Paused: no new refill requests for the Pine shop. Switch off when the count is finished." : "Engine on for the Pine shop";
   return <Row icon="clock" title={`${label} Counting`} sub={<span className={E.msg ? "nx-red" : E.on ? "nx-amber" : undefined}>{text}</span>} data-testid="engine-pause-toggle"
-    right={<Switch on={E.on} onChange={E.flip} label={`${label} counting: refill requests paused`} disabled={E.busy || !E.state || !writesOn("hubcount")} />} />;
+    right={<Switch on={E.on} onChange={() => { if (!mayWrite("enginePause")) return; E.flip(); }} label={`${label} counting: refill requests paused`} disabled={E.busy || !E.state || !mayWrite("enginePause")} />} />;
 }
 
 function Body({ H }) {
@@ -164,15 +166,16 @@ function SizeRow({ H, row, size }) {
   }
   const notNumber = E.typed !== "" && E.parsed == null, needsCount = E.negative && E.parsed == null;
   const act = E.isMismatch ? (H.canAdjust ? "Adjust" : "Record") : "Confirm";
-  const go = () => (E.isMismatch ? (H.canAdjust ? H.onAdjust(row, size, E.parsed) : H.onFlag(row, size, E.parsed)) : H.onConfirm(row, size));
+  const job = { Adjust: "hubAdjust", Record: "hubRecord", Confirm: "hubConfirm" }[act];
+  const go = () => { if (!mayWrite(job)) return undefined; return E.isMismatch ? (H.canAdjust ? H.onAdjust(row, size, E.parsed) : H.onFlag(row, size, E.parsed)) : H.onConfirm(row, size); };
   const notes = [];
   if (E.stale) notes.push(`Counted ${record.actual} on ${String(record.at || "").slice(0, 10)}, then +${Number(record.staleDelta) || 0} landed from a released shipment${record.staleAt ? ` on ${String(record.staleAt).slice(0, 10)}` : ""}. Count this shelf again.`);
   if (off.total > 0) notes.push(`${Math.max(0, Number(size.expected))} booked${off.parts.map((p) => ` · ${p.qty} ${p.label}`).join("")} · expect ${E.expDisp} here${off.parts.some((p) => !p.verified) ? " · the display's shop is not on record, count only this shelf" : ""}`);
   return (
     <div data-size={size.sizeKey}>
       <Field label={`Size ${size.label}`} value={value} onChange={(v) => H.setInputs((i) => ({ ...i, [key]: v }))} inputMode="numeric" clear={false}
-        placeholder={E.stale ? "Recount" : "On shelf"} autoFocus={H.recounting.has(key)} hint={`${E.expDisp} on shelf${needsCount ? ". Type a real count, 0 counts" : ""}`}
-        suffix={<button type="button" className={cx("nx-cap", E.isMismatch ? "nx-cap--tint" : undefined)} data-act={act.toLowerCase()} disabled={busy || notNumber || needsCount || !writesOn("hubcount")} style={{ minWidth: 86 }} onClick={go}>{act}</button>} />
+        placeholder={E.stale ? "Recount" : "On shelf"} autoFocus={H.recounting.has(key)} hint={`${E.expDisp} on shelf${needsCount ? ". Type a real count, 0 counts" : ""}${mayWrite(job) ? "" : ` · ${act}: ${NOT_TESTED}`}`}
+        suffix={<button type="button" className={cx("nx-cap", E.isMismatch ? "nx-cap--tint" : undefined)} data-act={act.toLowerCase()} disabled={busy || notNumber || needsCount || !mayWrite(job)} style={{ minWidth: 86 }} onClick={go}>{act}</button>} />
       {notes.map((n) => <div key={n} className="nx-t-fn nx-amber" style={{ padding: "0 16px 10px" }}>{n}</div>)}
     </div>
   );
@@ -194,7 +197,7 @@ function History({ H }) {
           <Row key={r.key} icon={r.unsettled ? "warning" : r.pending ? "clock" : "check"} title={<span className="nx-clip">{r.name}</span>} sub={sub} data-history={r.key}
             right={<>
               {changed && <span className={cx("nx-t-h nx-num", r.delta > 0 ? "nx-green" : "nx-red")}>{r.delta > 0 ? "+" : ""}{r.delta}</span>}
-              {r.pending && H.canAdjust && <button type="button" className="nx-cap" data-act="apply" disabled={H.busyVariance === r.key || !writesOn("hubcount")} onClick={() => H.applyVariance(r)}>Apply</button>}
+              {r.pending && H.canAdjust && <button type="button" className="nx-cap" data-act="apply" disabled={H.busyVariance === r.key || !mayWrite("hubApply")} onClick={() => { if (!mayWrite("hubApply")) return; H.applyVariance(r); }}>Apply</button>}
             </>} />
         );
       })}
