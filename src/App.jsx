@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback, useContext, useDeferredValue, useLayoutEffect, Fragment } from "react";
 import { ref, onValue, set, update, remove, push, runTransaction, get, query, orderByChild, orderByKey, equalTo, startAt, endAt } from "firebase/database";
 import AiSpendTab from "./components/AiSpendTab";
+import { T, R, TYPE, SHADOW, FONT_SG, sg } from "./theme/tokens";
 import { isAiPhotoUrl } from "./utils/aiPhoto";
 import { useActiveStore, requestSwitch as requestActiveStoreSwitch, activeStoreStamp } from "./utils/activeStore";
 import { ref as storageRef, uploadBytes, getDownloadURL, getBlob, deleteObject } from "firebase/storage";
@@ -405,7 +406,7 @@ async function uploadBoxPhoto(productId, file) {
 }
 
 // Clean product placeholder icon — replaces 👟 emoji
-function ProductIcon({ size = 28, color = "#FF9A3D", opacity = 0.6 }) {
+function ProductIcon({ size = 28, color = T.label3, opacity = 0.7 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeOpacity={opacity} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0 }}>
       <path d="M2 17h13a4 4 0 003-1.4l3-3.4a2 2 0 00-1.5-3.3l-5.4-.1a2 2 0 01-1.5-.7l-1.7-2A3 3 0 008.4 5H4a2 2 0 00-2 2v10z"/>
@@ -437,7 +438,7 @@ function ProductThumb({ name, photoMap, size = 40, product = null, productId = n
   if (url && (url.startsWith("http") || url.startsWith("data:"))) {
     return (
       <PrimaryPhoto product={p} productId={productId ?? p.id} alt={name}
-        style={{ width:size, height:size, objectFit:"cover", borderRadius:RADIUS, flexShrink:0, border:"1px solid rgba(232,115,10,.12)" }}
+        style={{ width:size, height:size, objectFit:"cover", borderRadius:RADIUS_IN, flexShrink:0, background:T.elev3, border:`1px solid ${T.separator}` }}
         onError={e => { console.warn("[ProductThumb] photoUrl load failed:", name, url); e.currentTarget.style.display = "none"; }} />
     );
   }
@@ -445,13 +446,13 @@ function ProductThumb({ name, photoMap, size = 40, product = null, productId = n
   if (emoji && (emoji.startsWith("data:") || emoji.startsWith("http"))) {
     return (
       <img src={emoji} alt={name}
-        style={{ width:size, height:size, objectFit:"cover", borderRadius:RADIUS, flexShrink:0, border:"1px solid rgba(232,115,10,.12)" }}
+        style={{ width:size, height:size, objectFit:"cover", borderRadius:RADIUS_IN, flexShrink:0, background:T.elev3, border:`1px solid ${T.separator}` }}
         onError={e => { console.warn("[ProductThumb] photo load failed:", name, emoji.slice(0, 80)); e.currentTarget.style.display = "none"; }} />
     );
   }
   if (p) console.warn("[ProductThumb] unusable photo fields for:", name, { photoUrl: url, photo: (p.photo || "").slice(0, 40) });
   return (
-    <div style={{ width:size, height:size, borderRadius:8, background:"rgba(232,115,10,.08)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, border:"1px solid rgba(232,115,10,.12)" }}>
+    <div style={{ width:size, height:size, borderRadius:RADIUS_IN, background:T.elev3, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, border:`1px solid ${T.separator}` }}>
       <ProductIcon size={Math.round(size * 0.55)} />
     </div>
   );
@@ -466,7 +467,7 @@ function ProductThumb({ name, photoMap, size = 40, product = null, productId = n
 //
 // `product` (the live one, when the caller has it) wins over `url`, which is
 // then only the snapshot saved on an order/line; `full` is for a detail view.
-function ProductPhoto({ productId = null, product = null, url, photo, size = 60, radius = 10, bg = "rgba(255,255,255,.08)", full = false }) {
+function ProductPhoto({ productId = null, product = null, url, photo, size = 60, radius = 12, bg = T.elev3, full = false }) {
   const src = url || (photo && (photo.startsWith("data:") || photo.startsWith("http")) ? photo : null);
   return (
     <div style={{ width:size, height:size, borderRadius:radius, background:bg, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, overflow:"hidden" }}>
@@ -510,14 +511,14 @@ function GalleryLightbox({ photos, onClose }) {
   const idx = Math.min(i, list.length - 1);
   const go = (d) => setI((cur) => (((cur + d) % list.length) + list.length) % list.length);
   const multi = list.length > 1;
-  const nav = (side) => ({ position:"absolute", top:"50%", [side]:10, transform:"translateY(-50%)", width:44, height:44, borderRadius:"50%", border:"none", cursor:"pointer", background:"rgba(255,255,255,.12)", color:"#fff", fontSize:26, lineHeight:1, display:"flex", alignItems:"center", justifyContent:"center" });
+  const nav = (side) => ({ position:"absolute", top:"50%", [side]:10, transform:"translateY(-50%)", width:44, height:44, borderRadius:"50%", border:`1px solid ${T.cardRim}`, cursor:"pointer", background:"rgba(13,16,22,.82)", color:T.label, fontSize:26, lineHeight:1, display:"flex", alignItems:"center", justifyContent:"center" });
   return (
-    <div onClick={onClose}
+    <div onClick={onClose} className="sg-scrim"
          onTouchStart={(e) => { touch.current = e.touches[0]?.clientX ?? null; }}
          onTouchEnd={(e) => { const s = touch.current, en = e.changedTouches[0]?.clientX; if (multi && s != null && en != null && Math.abs(en - s) > 45) go(en < s ? 1 : -1); touch.current = null; }}
          style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.93)", zIndex:2000, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:24 }}>
       {/* A generated wall tile is a transparent PNG: give it the wall's light studio ground so its soft shadow reads on the dark backdrop. */}
-      <img src={list[idx]} alt="" onClick={e => e.stopPropagation()} style={{ maxWidth:"100%", maxHeight: multi ? "74vh" : "84vh", objectFit:"contain", borderRadius:10, ...(isStudioTile(list[idx]) ? STUDIO_GROUND : null) }} />
+      <img src={list[idx]} alt="" onClick={e => e.stopPropagation()} style={{ maxWidth:"100%", maxHeight: multi ? "74vh" : "84vh", objectFit:"contain", borderRadius:16, ...(isStudioTile(list[idx]) ? STUDIO_GROUND : null) }} />
       {multi && (
         <>
           <button onClick={e => { e.stopPropagation(); go(-1); }} aria-label="Previous" style={nav("left")}>‹</button>
@@ -525,14 +526,14 @@ function GalleryLightbox({ photos, onClose }) {
           <div onClick={e => e.stopPropagation()} style={{ display:"flex", gap:8, marginTop:14, flexWrap:"wrap", justifyContent:"center", maxWidth:"100%" }}>
             {list.map((u, k) => (
               <img key={k} src={u} alt="" onClick={() => setI(k)}
-                   style={{ width:52, height:52, objectFit:"cover", borderRadius:9, cursor:"pointer", background:"#fff", border: k === idx ? "2px solid #fff" : "2px solid transparent", opacity: k === idx ? 1 : .55 }} />
+                   style={{ width:52, height:52, objectFit:"cover", borderRadius:12, cursor:"pointer", background:"#fff", border: k === idx ? `2px solid ${T.accentText}` : "2px solid transparent", opacity: k === idx ? 1 : .6 }} />
             ))}
           </div>
-          <div onClick={e => e.stopPropagation()} style={{ color:"rgba(255,255,255,.6)", fontSize:12, marginTop:10 }}>{idx + 1} / {list.length}</div>
+          <div onClick={e => e.stopPropagation()} style={{ color:T.label2, fontSize:13, fontWeight:600, fontVariantNumeric:"tabular-nums", marginTop:10 }}>{idx + 1} / {list.length}</div>
         </>
       )}
       <button onClick={e => { e.stopPropagation(); onClose(); }} aria-label="Close"
-              style={{ position:"absolute", top:"max(16px, env(safe-area-inset-top))", right:16, width:40, height:40, borderRadius:"50%", border:"none", cursor:"pointer", background:"rgba(255,255,255,.12)", color:"#fff", fontSize:20, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
+              style={{ position:"absolute", top:"max(16px, env(safe-area-inset-top))", right:16, width:44, height:44, borderRadius:"50%", border:`1px solid ${T.cardRim}`, cursor:"pointer", background:"rgba(13,16,22,.82)", color:T.label, fontSize:20, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
     </div>
   );
 }
@@ -602,41 +603,47 @@ function sourceDisplaySize(order) {
 }
 
 // ─── DESIGN TOKENS ────────────────────────────────────────────────────────────
-const FONT   = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif";
-const BG     = "#000000";
-const CARD   = "rgba(4,6,10,1)";
+const FONT   = FONT_SG;
+const BG     = T.bg;
+const CARD   = T.card;      // see-through glass: a sheet or dialog wants T.elev1 instead
 const BLUE   = "#E8730A";
 const BLUE_L = "#FF9A3D";
-const BORDER = "1px solid rgba(232,115,10,.12)";
+const BORDER = `1px solid ${T.cardRim}`;
 const BORDER_BRIGHT = "1px solid rgba(232,115,10,.6)";
-const RADIUS = "14px";
-const GLOW   = "0 0 12px rgba(232,115,10,.15)";
+const RADIUS = "22px";       // cards
+const RADIUS_IN = "14px";    // buttons, tiles and photos inside a card
+const GLOW   = SHADOW.card;
 
 const STATUS_CONFIG = {
-  incoming:         { label: "Incoming",             color: "#FF9A3D", bg: "rgba(232,115,10,.15)",   border: "rgba(232,115,10,.35)",  icon: "" },
-  ready:            { label: "Ready for Collection", color: "#4ADE80", bg: "rgba(74,222,128,.15)",   border: "rgba(74,222,128,.35)",  icon: "" },
-  out_of_stock:     { label: "Out of Stock",          color: "#F87171", bg: "rgba(248,113,113,.15)",  border: "rgba(248,113,113,.35)", icon: "" },
-  collected:        { label: "Collected",             color: "#9CA3AF", bg: "rgba(156,163,175,.15)",  border: "rgba(156,163,175,.35)", icon: "" },
-  coming_tomorrow:  { label: "Coming Tomorrow",       color: "#D3D8E2",    bg: "rgba(211,216,226,.12)",   border: "rgba(211,216,226,.35)",  icon: "" },
+  incoming:         { label: "Incoming",             color: T.accentText, bg: "rgba(232,115,10,.15)",   border: "rgba(232,115,10,.35)",  icon: "" },
+  ready:            { label: "Ready for Collection", color: T.greenText, bg: "rgba(74,222,128,.15)",   border: "rgba(74,222,128,.35)",  icon: "" },
+  out_of_stock:     { label: "Out of Stock",          color: T.redText, bg: "rgba(248,113,113,.15)",  border: "rgba(248,113,113,.35)", icon: "" },
+  collected:        { label: "Collected",             color: T.label3, bg: "rgba(156,163,175,.15)",  border: "rgba(156,163,175,.35)", icon: "" },
+  coming_tomorrow:  { label: "Coming Tomorrow",       color: T.info,    bg: "rgba(211,216,226,.12)",   border: "rgba(211,216,226,.35)",  icon: "" },
 };
 
-// Button style presets
-const bGreen    = { background:"rgba(0,150,70,.2)",    border:"1px solid rgba(0,150,70,.5)",    color:"#4ADE80",  borderRadius:RADIUS, fontWeight:"600", cursor:"pointer", fontSize:"0.85rem" };
-const bRed      = { background:"rgba(150,20,20,.15)",  border:"1px solid rgba(150,20,20,.4)",   color:"#F87171",  borderRadius:RADIUS, fontWeight:"600", cursor:"pointer", fontSize:"0.85rem" };
-const bBlue     = { background:"rgba(232,115,10,.08)", border:"1px solid rgba(232,115,10,.25)", color:BLUE,       borderRadius:RADIUS, fontWeight:"600", cursor:"pointer", fontSize:"0.85rem" };
-const bTomorrow = { background:"rgba(232,115,10,.12)", border:"1px solid rgba(232,115,10,.35)", color:BLUE_L,     borderRadius:RADIUS, fontWeight:"600", cursor:"pointer", fontSize:"0.85rem" };
-const bGray     = { background:"rgba(100,100,100,.12)",border:"1px solid rgba(100,100,100,.25)",color:"#9CA3AF",  borderRadius:RADIUS, fontWeight:"600", cursor:"pointer", fontSize:"0.85rem" };
-const bGhost    = { background:"transparent",          border:`1px solid rgba(232,115,10,.25)`, color:BLUE,       borderRadius:RADIUS, fontWeight:"600", cursor:"pointer", fontSize:"0.85rem" };
+// Button style presets: one shape and one weight, so swapping one for another
+// (enabled / disabled) changes only the colour. bPrimary is the solid orange one:
+// THE main action of a screen, one at a time.
+const btnShape  = { borderRadius:RADIUS_IN, fontWeight:700, cursor:"pointer", fontSize:"0.875rem", fontFamily:"inherit" };
+const bGreen    = { ...sg.ok,      ...btnShape };
+const bRed      = { ...sg.danger,  ...btnShape };
+const bBlue     = { ...sg.tinted,  ...btnShape };
+const bTomorrow = { ...sg.quiet,   ...btnShape, color:T.info };
+const bGray     = { ...sg.quiet,   ...btnShape, color:T.label2 };
+const bGhost    = { ...sg.quiet,   ...btnShape, background:"transparent" };
 const bDanger   = { ...bRed };
-const bPrimary  = { ...bGreen };
+const bPrimary  = { ...sg.primary, ...btnShape };
 
-// Tab presets
-const tabOn  = { background:"rgba(232,115,10,.12)", border:"2px solid rgba(232,115,10,.4)",  color:BLUE_L, borderRadius:"999px", fontWeight:"600", cursor:"pointer", padding:"0.45rem 1.1rem", fontSize:"0.85rem" };
-const tabOff = { background:CARD,                   border:"2px solid rgba(232,115,10,.08)", color:"#A7AFBD", borderRadius:"999px", fontWeight:"600", cursor:"pointer", padding:"0.45rem 1.1rem", fontSize:"0.85rem" };
+// Tab presets: on and off differ in colour only, never in size.
+const tabShape = { borderRadius:"999px", fontWeight:"600", cursor:"pointer", padding:"0.5rem 1.15rem", fontSize:"0.85rem", fontFamily:"inherit" };
+const tabOn  = { background:T.accentSoft, border:`1px solid ${T.accentLine}`, color:T.accentText, ...tabShape };
+const tabOff = { background:T.fill2,      border:`1px solid ${T.separator}`,  color:T.label2,     ...tabShape };
 
 // Underline tab presets (used in Insights, Customers, Source)
-const ulTabOn  = { background:"transparent", border:"none", borderBottom:`2px solid ${BLUE}`, color:BLUE,  padding:"0.9rem 1.1rem", cursor:"pointer", fontWeight:"600", fontSize:"0.83rem" };
-const ulTabOff = { background:"transparent", border:"none", borderBottom:"2px solid transparent", color:"#A7AFBD", padding:"0.9rem 1.1rem", cursor:"pointer", fontWeight:"600", fontSize:"0.83rem" };
+const ulTabShape = { background:"transparent", border:"none", padding:"0.9rem 1.1rem", cursor:"pointer", fontWeight:"600", fontSize:"0.875rem", fontFamily:"inherit" };
+const ulTabOn  = { ...ulTabShape, borderBottom:`2px solid ${T.accent}`,  color:T.accentText };
+const ulTabOff = { ...ulTabShape, borderBottom:"2px solid transparent", color:T.label2 };
 
 // ─── CIRCUIT LINE DECORATION ─────────────────────────────────────────────────
 function CircuitLine() {
@@ -656,8 +663,8 @@ function CircuitLine() {
 }
 
 const inputStyle = {
-  background: CARD, border: "1px solid rgba(232,115,10,.2)", borderRadius: "10px",
-  padding: "0.65rem 1rem", color: "#fff", fontSize: "0.95rem", outline: "none",
+  ...sg.field, borderRadius: "12px",
+  padding: "0.65rem 1rem", fontSize: "1rem", fontFamily: "inherit",
   width: "100%", boxSizing: "border-box",
 };
 
@@ -1734,7 +1741,7 @@ function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMessage, i
   const totalShown = sections.reduce((n, s) => n + s.items.length, 0);
   if (totalShown === 0) {
     return (
-      <div style={{ textAlign:"center", color:"#A7AFBD", padding:"3rem 1rem", fontSize:"0.95rem" }}>
+      <div style={{ textAlign:"center", color:T.label2, padding:"3rem 1rem", ...TYPE.body }}>
         <EmptyListText loading={loading} failed={failed}>{emptyMessage || "Nothing to show."}</EmptyListText>
       </div>
     );
@@ -1746,16 +1753,16 @@ function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMessage, i
         if (s.items.length === 0) return null;
         const open = !!openMap[s.key];
         return (
-          <div key={s.key} style={{ background:"rgba(232,115,10,.21)", border:"1px solid rgba(232,115,10,.3)", borderRadius:14, overflow:"hidden" }}>
-            <div onClick={() => toggle(s.key)}
-                 style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"12px 14px", cursor:"pointer" }}>
+          <div key={s.key} style={{ ...sg.card, overflow:"hidden" }}>
+            <div onClick={() => toggle(s.key)} className="sg-press"
+                 style={{ display:"flex", alignItems:"center", justifyContent:"space-between", minHeight:50, boxSizing:"border-box", padding:"10px 16px", cursor:"pointer" }}>
               <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-                <div style={{ fontSize:13, fontWeight:700, color:"#FF9A3D", letterSpacing:"0.3px" }}>{s.label}</div>
-                <div style={{ background:"rgba(232,115,10,.15)", color:"#FF9A3D", border:"1px solid rgba(232,115,10,.3)", borderRadius:999, padding:"2px 10px", fontSize:11, fontWeight:700 }}>
+                <div style={{ ...TYPE.headline, fontSize:16, color:T.label }}>{s.label}</div>
+                <div style={{ background:T.fill2, color:T.label2, border:`1px solid ${T.separator}`, borderRadius:999, padding:"2px 10px", fontSize:12, fontWeight:700, fontVariantNumeric:"tabular-nums" }}>
                   {s.items.length}
                 </div>
               </div>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.label3} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
                    style={{ transition:"transform 150ms ease", transform: open ? "rotate(180deg)" : "rotate(0deg)", flexShrink:0 }}>
                 <polyline points="6 9 12 15 18 9"/>
               </svg>
@@ -1768,7 +1775,7 @@ function DayCollapsible({ sectionKey, items, dateOf, renderItem, emptyMessage, i
                 layout and paint while off screen (content-visibility), so a long
                 list scrolls like a short one and still scrolls to its very end. */}
             {open && (
-              <div style={{ borderTop:"1px solid rgba(232,115,10,.1)", padding:"10px 8px 12px", ...(columns > 1
+              <div style={{ borderTop:`1px solid ${T.separator}`, padding:"10px 8px 12px", ...(columns > 1
                      ? { display:"grid", gridTemplateColumns:`repeat(${columns}, minmax(0,1fr))`, gap:12, alignItems:"start" }
                      : { display:"flex", flexDirection:"column", gap:10 }) }}>
                 {/* keyOf gives STATEFUL cards a stable identity — the date-index
@@ -2510,29 +2517,29 @@ export function CustomerSuggestionDropdown({ query, mode, customers, onPick, onA
   return (
     <div style={{
       position:"absolute", left:0, right:0, top:"calc(100% + 4px)",
-      background:"#0D1016", border:"1px solid rgba(232,115,10,.25)",
-      borderRadius:12, boxShadow:"0 6px 24px rgba(0,0,0,.45)",
+      background:T.elev1, border:`1px solid ${T.cardRim}`,
+      borderRadius:14, boxShadow:SHADOW.float,
       zIndex:1100, overflow:"hidden",
     }}>
       {matches.map((c, i) => (
-        <div key={c.phone}
+        <div key={c.phone} className="sg-press"
              onMouseDown={(e) => { e.preventDefault(); onPick(c); }}
              style={{
                padding:"10px 14px", cursor:"pointer",
-               borderBottom:"1px solid rgba(255,255,255,.05)",
+               borderBottom:`1px solid ${T.separator}`,
                background: "transparent",
              }}>
-          <div style={{ fontSize:14, fontWeight:500, color:"#fff" }}>{c.name}</div>
-          <div style={{ fontSize:12, color:"rgba(255,255,255,.64)", marginTop:2 }}>
+          <div style={{ fontSize:15, fontWeight:600, color:T.label }}>{c.name}</div>
+          <div style={{ fontSize:13, color:T.label3, fontVariantNumeric:"tabular-nums", marginTop:2 }}>
             {c.phone} · {c.orderCount} past order{c.orderCount === 1 ? "" : "s"}
           </div>
         </div>
       ))}
-      <div onMouseDown={(e) => { e.preventDefault(); onAddNew(); }}
+      <div className="sg-press" onMouseDown={(e) => { e.preventDefault(); onAddNew(); }}
            style={{
-             padding:"10px 14px", cursor:"pointer",
-             fontSize:13, color:"#FF9A3D", fontWeight:500,
-             background: matches.length > 0 ? "rgba(232,115,10,.04)" : "transparent",
+             padding:"13px 14px", cursor:"pointer",
+             fontSize:14, color:T.accentText, fontWeight:700,
+             background: matches.length > 0 ? T.fill2 : "transparent",
            }}>
         + Add new customer "{query.trim()}"
       </div>
@@ -3597,17 +3604,17 @@ const RoleIcons = {
 // Section header svg icons
 const GroupIcons = {
   Operations: (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round" style={{filter:"drop-shadow(0 0 4px rgba(232,115,10,.6))"}}>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round">
       <rect x="2" y="3" width="9" height="9" rx="1"/><rect x="13" y="3" width="9" height="9" rx="1"/><rect x="2" y="13" width="9" height="9" rx="1"/><rect x="13" y="13" width="9" height="9" rx="1"/>
     </svg>
   ),
   "Insights & Display": (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round" style={{filter:"drop-shadow(0 0 4px rgba(232,115,10,.6))"}}>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round">
       <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
     </svg>
   ),
   Administration: (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round" style={{filter:"drop-shadow(0 0 4px rgba(232,115,10,.6))"}}>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round">
       <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
     </svg>
   ),
@@ -3617,37 +3624,40 @@ function RoleCard({ icon, name, desc, badge, onClick, last }) {
   const [hover, setHover] = useState(false);
   return (
     <div
+      className="sg-press"
       onClick={onClick}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       style={{
-        background: hover ? "rgba(255,255,255,.055)" : "rgba(4,6,10,1)",
-        padding:"12px 13px",
+        background: hover ? T.fill2 : "transparent",
+        minHeight:76,      // room for a second line of description
+        boxSizing:"border-box",
+        padding:"10px 14px",
         display:"flex",
         alignItems:"center",
-        gap:"11px",
+        gap:"14px",
         cursor:"pointer",
-        transition:"all .15s",
-        borderBottom: last ? "none" : "1px solid rgba(255,255,255,.04)",
+        transition:"background-color .15s",
+        borderBottom: last ? "none" : `1px solid ${T.separator}`,
       }}>
-      <div style={{ width:52, height:52, borderRadius:14, background:"rgba(10,12,16,.98)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+      <div style={{ width:48, height:48, borderRadius:R.sm+2, boxSizing:"border-box", background:T.elev3, border:`1px solid ${T.separator}`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
         {icon}
       </div>
-      <div style={{ flex:1 }}>
-        <div style={{ fontSize:15, fontWeight:500, color:"rgba(255,255,255,.9)" }}>{name}</div>
-        <div style={{ fontSize:11, color:"rgba(255,255,255,.616)", marginTop:1 }}>{desc}</div>
+      <div style={{ flex:1, minWidth:0 }}>
+        <div style={{ fontSize:16, lineHeight:"20px", fontWeight:700, letterSpacing:"-.015em", color:T.label }}>{name}</div>
+        <div style={{ fontSize:13, lineHeight:"16px", fontWeight:500, color:T.label3, marginTop:2 }}>{desc}</div>
       </div>
-      <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+      {/* The count keeps its place while it is loading or zero, so the words never re-wrap. */}
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"flex-end", gap:8, flexShrink:0, minWidth: badge === undefined ? 10 : 58 }}>
         {badge != null && badge !== 0 && (
           <div style={{
-            minWidth:28, height:28, padding:"0 8px", boxSizing:"border-box", borderRadius:999,
+            minWidth:28, height:26, padding:"0 9px", boxSizing:"border-box", borderRadius:999,
             display:"flex", alignItems:"center", justifyContent:"center",
-            fontSize:11, fontWeight:600, fontVariantNumeric:"tabular-nums",
-            background:"rgba(232,115,10,.18)", color:"#FF9A3D",
-            boxShadow:"0 0 8px rgba(232,115,10,.3),inset 0 0 6px rgba(232,115,10,.15)",
+            fontSize:13, fontWeight:700, fontVariantNumeric:"tabular-nums",
+            background:T.accentSoft, color:T.accentText,
           }}>{badge}</div>
         )}
-        <span style={{ color:"rgba(255,255,255,.602)", fontSize:14 }}>›</span>
+        <span style={{ color:T.label2, fontSize:24, fontWeight:400, lineHeight:"24px", width:10, textAlign:"right", marginTop:-3 }}>›</span>
       </div>
     </div>
   );
@@ -3655,13 +3665,14 @@ function RoleCard({ icon, name, desc, badge, onClick, last }) {
 
 function GroupSection({ label, children }) {
   return (
-    <div style={{ marginBottom:22 }}>
-      <div style={{ display:"flex", alignItems:"center", gap:8, padding:"0 2px 8px" }}>
+    <div style={{ marginTop:28, marginBottom:28 }}>
+      <div style={{ display:"flex", alignItems:"center", gap:8, padding:"0 6px 10px" }}>
         {GroupIcons[label]}
-        <span style={{ fontSize:12, fontWeight:800, color:"#FF9A3D", letterSpacing:"2px", textTransform:"uppercase" }}>{label}</span>
-        <div style={{ flex:1, height:1, background:"linear-gradient(90deg,rgba(232,115,10,.3),transparent)", marginLeft:4 }}/>
+        <span style={{ ...sg.groupLabel, color:T.label2 }}>{label}</span>
+        <div style={{ flex:1, height:1, background:`linear-gradient(90deg,${T.separator},transparent)`, marginLeft:4 }}/>
       </div>
-      <div style={{ background:"rgba(10,12,16,1)", border:"1px solid rgba(232,115,10,.18)", borderRadius:16, overflow:"hidden", boxShadow:"0 0 24px rgba(232,115,10,.07),0 2px 12px rgba(0,0,0,.4)" }}>
+      {/* The line of light belongs to the first group only. */}
+      <div className={label === "Operations" ? "sg-edge" : undefined} style={{ ...sg.card, position:"relative", overflow:"hidden" }}>
         {children}
       </div>
     </div>
@@ -3673,7 +3684,7 @@ function GroupSection({ label, children }) {
 // row. Mobile keeps the hero image + RoleCard list.
 function HeroTile({ icon, name, desc, badge, onClick }) {
   return (
-    <button className="hm-tile hm-hero" onClick={onClick}>
+    <button className="hm-tile hm-hero sg-edge" onClick={onClick}>
       <span className="hm-ic">{icon}</span>
       {badge > 0 && <span className="hm-bd">{badge} today</span>}
       <span>
@@ -3704,7 +3715,7 @@ function MiniTile({ icon, name, desc, badge, onClick }) {
         <span className="hm-mds">{desc}</span>
       </span>
       {badge > 0 && (
-        <span style={{ flexShrink:0, fontSize:12, fontWeight:800, color:"#FFD6AD", background:"rgba(232,115,10,.2)", borderRadius:999, padding:"2px 10px", fontVariantNumeric:"tabular-nums" }}>{badge}</span>
+        <span style={{ flexShrink:0, fontSize:12, fontWeight:700, color:T.accentText, background:T.accentSoft, borderRadius:999, padding:"2px 10px", fontVariantNumeric:"tabular-nums" }}>{badge}</span>
       )}
     </button>
   );
@@ -4033,77 +4044,73 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
     ].filter((s) => !(s.role === ROLES.SOURCE && homePerm?.destShop && !hasPermission(ROLE_TO_PERMISSION[ROLES.SOURCE])));
     return (
       <div style={{ minHeight:"100vh", background:"transparent", color:"#F0F2F7", fontFamily:FONT, position:"relative" }}>
-        <div style={{ position:"absolute", inset:0, pointerEvents:"none", background:"radial-gradient(1200px 560px at 84% -12%, rgba(232,115,10,.12), transparent 58%), radial-gradient(900px 520px at 4% 0%, rgba(232,115,10,.09), transparent 52%)" }} />
+        <div style={{ position:"absolute", inset:0, pointerEvents:"none", background:"none" }} />
         <style>{`
-          @keyframes hmRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-          .hm-r{opacity:0;animation:hmRise .55s cubic-bezier(.2,.7,.2,1) forwards}
-          .hm-stat{position:relative;width:100%;text-align:left;font-family:inherit;color:#F0F2F7;background:rgba(255,255,255,.022);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px 15px}
-          .hm-stat.clk{cursor:pointer;transition:transform .18s cubic-bezier(.2,.7,.2,1),border-color .18s,box-shadow .18s}
-          .hm-stat.clk:hover,.hm-stat.clk:focus-visible{transform:translateY(-3px);border-color:rgba(232,115,10,.5);box-shadow:0 14px 30px -20px rgba(232,115,10,.55);outline:none}
-          .hm-sgo{position:absolute;top:13px;right:14px;color:#FF9A3D;font-size:13px;opacity:0;transform:translateX(-3px);transition:.18s}
-          .hm-stat.clk:hover .hm-sgo,.hm-stat.clk:focus-visible .hm-sgo{opacity:1;transform:none}
-          .hm-tile{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;width:100%;text-align:left;cursor:pointer;font-family:inherit;color:#F0F2F7;
-            background:linear-gradient(180deg,rgba(255,255,255,.02),transparent 60%),rgba(255,255,255,.022);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:16px;overflow:hidden;
-            transition:transform .22s cubic-bezier(.2,.7,.2,1),border-color .22s,box-shadow .22s}
-          .hm-tile:hover,.hm-tile:focus-visible{transform:translateY(-5px);border-color:rgba(232,115,10,.5);box-shadow:0 20px 46px -22px rgba(232,115,10,.6);outline:none}
-          .hm-ic{position:absolute;top:15px;left:15px;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#FFD6AD;background:rgba(232,115,10,.12);border:1px solid rgba(232,115,10,.28)}
-          .hm-ic svg{width:20px;height:20px}
-          .hm-nm{font-size:15px;font-weight:750;letter-spacing:-.01em;color:#fff}
-          .hm-ds{display:block;font-size:11.5px;color:rgba(240,242,247,.64)}
-          .hm-bd{position:absolute;top:16px;right:15px;font-size:12px;font-weight:800;color:#FFD6AD;background:rgba(232,115,10,.2);border-radius:999px;padding:2px 10px;font-variant-numeric:tabular-nums}
-          .hm-ar{position:absolute;bottom:15px;right:16px;color:#FF9A3D;font-size:15px;opacity:0;transform:translateX(-4px);transition:.2s}
-          .hm-tile:hover .hm-ar,.hm-tile:focus-visible .hm-ar{opacity:1;transform:none}
-          .hm-hero{grid-column:span 2;grid-row:span 2;justify-content:space-between;padding:22px;
-            background:radial-gradient(120% 120% at 100% 0,rgba(232,115,10,.22),transparent 55%),linear-gradient(160deg,rgba(232,115,10,.14),rgba(10,12,16,.4));border-color:rgba(232,115,10,.4)}
-          .hm-hero .hm-ic{position:static;width:52px;height:52px;border-radius:15px;background:linear-gradient(135deg,#E8730A,#E8730A);color:#fff;border:0;box-shadow:0 10px 26px -8px rgba(232,115,10,.7)}
-          .hm-hero .hm-ic svg{width:26px;height:26px}
-          .hm-hero .hm-nm{font-size:23px;font-weight:800;letter-spacing:-.02em}
-          .hm-hero .hm-ds{font-size:13px;margin-top:2px}
-          .hm-hero .hm-bd{top:22px;right:20px;background:rgba(255,255,255,.14);color:#fff}
-          .hm-cta{display:inline-flex;align-items:center;margin-top:13px;font-size:12.5px;font-weight:800;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:8px 13px}
-          .hm-mini{position:relative;display:flex;align-items:center;gap:12px;width:100%;text-align:left;cursor:pointer;font-family:inherit;color:#F0F2F7;
-            background:rgba(255,255,255,.022);border:1px solid rgba(255,255,255,.08);border-radius:15px;padding:13px 14px;transition:transform .2s,border-color .2s,box-shadow .2s}
-          .hm-mini:hover,.hm-mini:focus-visible{transform:translateY(-3px);border-color:rgba(232,115,10,.45);box-shadow:0 14px 32px -20px rgba(232,115,10,.55);outline:none}
-          .hm-mic{width:38px;height:38px;flex:0 0 auto;border-radius:11px;display:grid;place-items:center;color:#FFD6AD;background:rgba(232,115,10,.1);border:1px solid rgba(232,115,10,.24)}
-          .hm-mic svg{width:18px;height:18px}
-          .hm-mnm{display:block;font-size:13.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-          .hm-mds{display:block;font-size:11px;color:rgba(240,242,247,.64);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-          @media(prefers-reduced-motion:reduce){.hm-r{animation:none;opacity:1}.hm-tile,.hm-mini,.hm-ar,.hm-stat{transition:none}}
+          @keyframes hmRise{from{opacity:0;transform:translateY(8px)}}
+          .hm-r{animation:hmRise .42s cubic-bezier(.2,.8,.2,1) backwards}
+          .hm-stat,.hm-tile,.hm-mini{position:relative;box-sizing:border-box;width:100%;text-align:left;font-family:inherit;color:${T.label};background:${T.card};border:1px solid ${T.cardRim};box-shadow:${SHADOW.card};transition:border-color .18s,background-color .18s}
+          .hm-stat.clk,.hm-tile,.hm-mini{cursor:pointer}
+          .hm-stat.clk:hover,.hm-tile:hover,.hm-mini:hover{border-color:${T.accentLine};background-color:rgba(20,24,33,.82)}
+          .hm-stat{border-radius:${R.lg}px;padding:16px 18px}
+          .hm-sgo,.hm-ar{position:absolute;color:${T.label3};font-size:15px;line-height:18px;transition:color .18s}
+          .hm-sgo{top:15px;right:17px}
+          .hm-ar{bottom:15px;right:17px}
+          .hm-stat.clk:hover .hm-sgo,.hm-tile:hover .hm-ar{color:${T.accentText}}
+          .hm-tile{display:flex;flex-direction:column;justify-content:flex-end;gap:2px;border-radius:${R.lg}px;padding:16px 18px;overflow:hidden}
+          .hm-ic,.hm-mic{display:grid;place-items:center;color:${T.accentText};background:${T.elev3};border:1px solid ${T.separator};box-sizing:border-box}
+          .hm-ic{position:absolute;top:16px;left:17px;width:42px;height:42px;border-radius:13px}
+          .hm-ic svg{width:23px;height:23px}
+          .hm-nm{display:block;font-size:16px;line-height:20px;font-weight:700;letter-spacing:-.015em;color:${T.label}}
+          .hm-ds{display:block;font-size:12.5px;line-height:17px;color:${T.label3};padding-right:18px}
+          .hm-bd{position:absolute;top:16px;right:16px;font-size:13px;line-height:18px;font-weight:700;color:${T.accentText};background:${T.accentSoft};border-radius:999px;padding:4px 11px;font-variant-numeric:tabular-nums}
+          .hm-hero{grid-column:span 2;grid-row:span 2;justify-content:space-between;padding:24px}
+          .hm-hero .hm-ic{position:static;width:60px;height:60px;border-radius:18px}
+          .hm-hero .hm-ic svg{width:32px;height:32px}
+          .hm-hero .hm-nm{font-size:26px;line-height:32px;font-weight:800;letter-spacing:-.02em}
+          .hm-hero .hm-ds{font-size:14px;line-height:20px}
+          .hm-hero .hm-bd{top:24px;right:24px}
+          .hm-cta{display:inline-flex;align-items:center;margin-top:16px;font-size:14px;line-height:20px;font-weight:700;color:${T.accentInk};background:${T.accent};box-shadow:${SHADOW.primary};border-radius:999px;padding:10px 18px}
+          .hm-mini{display:flex;align-items:center;gap:13px;min-height:74px;border-radius:18px;padding:12px 14px}
+          .hm-mic{width:44px;height:44px;flex:0 0 auto;border-radius:13px}
+          .hm-mic svg{width:23px;height:23px}
+          .hm-mnm{display:block;font-size:15px;line-height:19px;font-weight:700;letter-spacing:-.01em;color:${T.label}}
+          .hm-mds{display:block;font-size:12.5px;line-height:16px;margin-top:2px;color:${T.label3}}
+          @media(prefers-reduced-motion:reduce){.hm-r{animation:none}.hm-tile,.hm-mini,.hm-ar,.hm-sgo,.hm-stat{transition:none}}
         `}</style>
         <div style={{ position:"relative", maxWidth:1100, margin:"0 auto", padding:"28px 30px 72px" }}>
           {/* Top bar */}
           <div className="hm-r" style={{ display:"flex", alignItems:"center", gap:14, marginBottom:38, animationDelay:".02s" }}>
             <span style={{ fontSize:20, fontWeight:800, fontStyle:"italic", letterSpacing:-.6 }}>marathon</span>
-            <span style={{ fontSize:10, fontWeight:700, letterSpacing:5, color:"#FF9A3D" }}>CLUB</span>
+            <span style={{ fontSize:11, fontWeight:700, letterSpacing:5, color:T.accentText }}>CLUB</span>
             <div style={{ flex:1 }} />
-            <span style={{ fontSize:12.5, color:"rgba(240,242,247,.64)" }}>{dateStr}</span>
+            <span style={{ fontSize:13, fontWeight:500, color:T.label2 }}>{dateStr}</span>
             {/* Identity pill only — Sign Out moved to the BOTTOM of this page
                 (owner directive 2026-08-08): the top-right control was too easy
                 to hit in passing, and one logout in one place is the rule now. */}
-            <div style={{ display:"flex", alignItems:"center", gap:9, padding:"6px 12px 6px 6px", border:"1px solid rgba(255,255,255,.08)", borderRadius:999, background:"rgba(255,255,255,.022)" }}>
-              <span style={{ width:26, height:26, borderRadius:"50%", background:"rgba(232,115,10,.2)", border:"1px solid rgba(232,115,10,.5)", color:"#FFD6AD", fontSize:11, fontWeight:800, display:"grid", placeItems:"center" }}>{(name[0] || "?").toUpperCase()}</span>
-              <span style={{ fontSize:12, fontWeight:700 }}>{name}</span>
+            <div style={{ display:"flex", alignItems:"center", gap:9, padding:"6px 12px 6px 6px", border:`1px solid ${T.cardRim}`, borderRadius:999, background:T.card }}>
+              <span style={{ width:26, height:26, borderRadius:"50%", background:T.elev3, border:`1px solid ${T.separator}`, color:T.accentText, fontSize:11, fontWeight:800, display:"grid", placeItems:"center" }}>{(name[0] || "?").toUpperCase()}</span>
+              <span style={{ fontSize:13, fontWeight:700 }}>{name}</span>
             </div>
           </div>
 
           {/* Greeting */}
           <div className="hm-r" style={{ animationDelay:".08s" }}>
-            <div style={{ fontSize:"clamp(26px,3.4vw,38px)", fontWeight:800, letterSpacing:"-.02em", lineHeight:1.05, textWrap:"balance" }}>
-              {greet}, <span style={{ background:"linear-gradient(90deg,#E8730A,#E8730A,#E8730A)", WebkitBackgroundClip:"text", backgroundClip:"text", WebkitTextFillColor:"transparent" }}>{name}</span>.
+            <div style={{ fontSize:"clamp(26px,3.4vw,38px)", fontWeight:800, letterSpacing:"-.02em", lineHeight:1.1, color:T.label2, textWrap:"balance" }}>
+              {greet}, <span style={{ color:T.label }}>{name}</span>.
             </div>
-            <div style={{ fontSize:13.5, color:"rgba(240,242,247,.64)", marginTop:9 }}>Here's what's moving at Marathon today.</div>
+            <div style={{ fontSize:15, fontWeight:500, color:T.label2, marginTop:9 }}>Here's what's moving at Marathon today.</div>
           </div>
 
           {/* Today's numbers — each jumps to its queue when you have access. */}
-          <div className="hm-r" style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:12, margin:"22px 0 34px", animationDelay:".14s" }}>
+          <div className="hm-r" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))", gap:14, margin:"24px 0 32px", animationDelay:".14s" }}>
             {stats.map(s => {
               const can = hasPermission(ROLE_TO_PERMISSION[s.role]);
               const El = can ? "button" : "div";
               return (
                 <El key={s.k} className={"hm-stat" + (can ? " clk" : "")} onClick={can ? () => onSelect(s.role) : undefined}>
                   {can && <span className="hm-sgo">→</span>}
-                  <div style={{ fontSize:10.5, letterSpacing:".14em", textTransform:"uppercase", color:"rgba(240,242,247,.616)", fontWeight:700 }}>{s.k}</div>
-                  <div style={{ fontSize:28, fontWeight:800, letterSpacing:"-.02em", fontVariantNumeric:"tabular-nums", marginTop:6, color: s.warn ? "#F5A623" : "#fff" }}>{s.v}</div>
+                  <div style={{ ...sg.groupLabel }}>{s.k}</div>
+                  <div style={{ fontSize:32, lineHeight:"38px", fontWeight:800, letterSpacing:"-.02em", fontVariantNumeric:"tabular-nums", marginTop:6, color: s.warn ? T.amberText : T.label }}>{s.v}</div>
                 </El>
               );
             })}
@@ -4114,21 +4121,21 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
           {displayRegCard && <div className="hm-r" style={{ maxWidth:430, marginBottom:26, animationDelay:".18s" }}>{displayRegCard}</div>}
 
           {!anyCards ? (
-            <div style={{ textAlign:"center", color:"#A7AFBD", padding:"4rem 1rem", fontSize:14 }}>
+            <div style={{ textAlign:"center", color:T.label2, padding:"4rem 1rem", fontSize:14 }}>
               No tools assigned to your account yet. Ask an admin to update your permissions.
             </div>
           ) : (
             <>
-              <div className="hm-r" style={{ fontSize:11, letterSpacing:".22em", textTransform:"uppercase", color:"rgba(240,242,247,.616)", fontWeight:700, margin:"0 2px 14px", animationDelay:".2s" }}>Workspaces</div>
-              <div className="hm-r" style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gridAutoRows:118, gridAutoFlow:"dense", gap:13, marginBottom:34, animationDelay:".24s" }}>
+              <div className="hm-r" style={{ ...sg.groupLabel, color:T.label2, margin:"0 6px 12px", animationDelay:".2s" }}>Workspaces</div>
+              <div className="hm-r" style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gridAutoRows:126, gridAutoFlow:"dense", gap:14, marginBottom:34, animationDelay:".24s" }}>
                 {featured && <HeroTile icon={featured.icon} name={featured.name} desc={featured.desc} badge={featured.badge} onClick={featured.onClick} />}
                 {opsRest.map(c => <HomeTile key={c.key} icon={c.icon} name={c.name} desc={c.desc} badge={c.badge} onClick={c.onClick} />)}
               </div>
 
               {others.map((g, gi) => (
                 <div key={g.label} className="hm-r" style={{ animationDelay: `${.3 + gi * .06}s` }}>
-                  <div style={{ fontSize:11, letterSpacing:".22em", textTransform:"uppercase", color:"rgba(240,242,247,.616)", fontWeight:700, margin:"0 2px 14px" }}>{g.label}</div>
-                  <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(224px, 1fr))", gap:12, marginBottom:30 }}>
+                  <div style={{ ...sg.groupLabel, color:T.label2, margin:"0 6px 12px" }}>{g.label}</div>
+                  <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(300px, 1fr))", gap:12, marginBottom:30 }}>
                     {g.cards.map(c => <MiniTile key={c.key} icon={c.icon} name={c.name} desc={c.desc} badge={c.badge} onClick={c.onClick} />)}
                   </div>
                 </div>
@@ -4151,23 +4158,23 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
     <div style={{ minHeight:"100vh", background:"transparent", fontFamily:FONT, maxWidth:430, margin:"0 auto", overflowX:"hidden" }}>
       {/* MARATHON HERO */}
       <div style={{ position:"relative", height:260, overflow:"hidden" }}>
-        <img src="/hero/marathon.jpg" alt="Marathon" style={{ position:"absolute", top:0, left:0, width:"100%", height:"100%", objectFit:"contain", objectPosition:"center", zIndex:0 }}/>
-        <div style={{ position:"absolute", bottom:0, left:0, right:0, height:100, background:"linear-gradient(transparent,#000)", zIndex:1 }}/>
+        <img src="/hero/marathon.jpg" alt="Marathon" style={{ position:"absolute", top:0, left:0, width:"100%", height:"100%", objectFit:"contain", objectPosition:"center", mixBlendMode:"lighten", WebkitMaskImage:"radial-gradient(ellipse 72% 42% at center, #000 58%, transparent)", maskImage:"radial-gradient(ellipse 72% 42% at center, #000 58%, transparent)", zIndex:0 }}/>
+        <div style={{ position:"absolute", bottom:0, left:0, right:0, height:100, background:"linear-gradient(transparent,rgba(0,0,0,.45) 60%,transparent)", zIndex:1 }}/>
         {/* The bare signed-in name, under the Marathon logo — the one who-am-I
             signal now that the floating "Signed in:" pill is gone. Name only:
             no wrapper text, no pill chrome, no sign-out (that's the red row at
             the bottom of this page). */}
-        <div style={{ position:"absolute", bottom:12, left:0, right:0, textAlign:"center", zIndex:2, color:"#F0F2F7", fontSize:15, fontWeight:700, letterSpacing:".01em", textShadow:"0 1px 8px rgba(0,0,0,.8)" }}>{name}</div>
+        <div style={{ position:"absolute", bottom:4, left:0, right:0, padding:"0 16px", textAlign:"center", zIndex:2, color:T.label, ...TYPE.title1, textShadow:"0 1px 10px rgba(0,0,0,.9)" }}>{name}</div>
         <div style={{ position:"absolute", top:0, left:0, right:0, display:"flex", alignItems:"center", justifyContent:"space-between", padding:"50px 16px 0", zIndex:5 }}>
-          <button style={{ width:34, height:34, borderRadius:"50%", background:"rgba(0,0,0,.5)", backdropFilter:"blur(10px)", border:"none", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" stroke="rgba(255,255,255,.65)" fill="none" strokeWidth="2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          <button style={{ width:34, height:34, borderRadius:"50%", background:"rgba(8,10,15,.6)", backdropFilter:"blur(10px)", border:`1px solid ${T.cardRim}`, padding:0, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" stroke={T.label2} fill="none" strokeWidth="2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
           <div style={{ display:"flex", gap:7 }}>
-            <button style={{ width:34, height:34, borderRadius:"50%", background:"rgba(0,0,0,.5)", backdropFilter:"blur(10px)", border:"none", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" stroke="rgba(255,255,255,.65)" fill="none" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+            <button style={{ width:34, height:34, borderRadius:"50%", background:"rgba(8,10,15,.6)", backdropFilter:"blur(10px)", border:`1px solid ${T.cardRim}`, padding:0, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" stroke={T.label2} fill="none" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
             </button>
-            <button style={{ width:34, height:34, borderRadius:"50%", background:"rgba(0,0,0,.5)", backdropFilter:"blur(10px)", border:"none", display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" stroke="rgba(255,255,255,.65)" fill="none" strokeWidth="2" strokeLinecap="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/></svg>
+            <button style={{ width:34, height:34, borderRadius:"50%", background:"rgba(8,10,15,.6)", backdropFilter:"blur(10px)", border:`1px solid ${T.cardRim}`, padding:0, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" stroke={T.label2} fill="none" strokeWidth="2" strokeLinecap="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/></svg>
             </button>
           </div>
         </div>
@@ -4176,7 +4183,7 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
       {/* ROLE GROUPS — each tile gated by hasPermission (shared `groups` data).
           Empty groups are hidden so staff with limited permissions don't see
           empty headings. Inventory Health lives in the Administration group above. */}
-      <div style={{ padding:"10px 14px 36px", background:"#000" }}>
+      <div style={{ padding:"14px 16px 36px", background:"transparent" }}>
         {/* [S127-DUPLICATES] Display Registration first (Junid, 19 Dec 2026);
             hub count and Shipment Release follow the groups below. */}
         {displayRegCard}
@@ -4187,7 +4194,7 @@ function RoleSelector({ onSelect, orders, returnsLog, products, hasPermission, c
             ))}
           </GroupSection>
         )) : (
-          <div style={{ textAlign:"center", color:"#A7AFBD", padding:"3rem 1rem", fontSize:14 }}>
+          <div style={{ textAlign:"center", color:T.label2, padding:"3rem 1rem", fontSize:14 }}>
             No tools assigned to your account yet. Ask an admin to update your permissions.
           </div>
         )}
@@ -4214,13 +4221,13 @@ function HomeSignOutRow({ name, onSignOut }) {
     if (window.location.hash === "#admin") window.location.hash = "";
   };
   return (
-    <div style={{ marginTop: 34, paddingTop: 18, borderTop: "1px solid rgba(255,255,255,.07)" }}>
+    <div style={{ marginTop: 34, paddingTop: 18, borderTop: `1px solid ${T.separator}` }}>
       <button
         onClick={signOut}
         style={{
-          width: "100%", minHeight: 48, borderRadius: 13, cursor: "pointer",
-          border: "1px solid rgba(248,113,113,.35)", background: "rgba(248,113,113,.07)",
-          color: "#F87171", fontSize: 14, fontWeight: 700,
+          width: "100%", minHeight: 50, borderRadius: R.md, cursor: "pointer",
+          ...sg.danger, background: "rgba(255,69,58,.08)", border: "1px solid rgba(255,69,58,.28)",
+          fontFamily: "inherit", fontSize: 15,
           display: "flex", alignItems: "center", justifyContent: "center", gap: 9,
         }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
@@ -21667,7 +21674,7 @@ function PrivacyPage() {
       <h2 style={{ fontSize: "1.1rem", fontWeight: "700", color: "#111", marginBottom: "0.5rem" }}>
         {num}. {title}
       </h2>
-      <p style={{ color: "#444", lineHeight: "1.75", margin: 0 }}>{children}</p>
+      <p style={{ color: "#3A3F48", lineHeight: "1.75", margin: 0 }}>{children}</p>
     </div>
   );
 
@@ -21685,7 +21692,7 @@ function PrivacyPage() {
         <h1 style={{ fontFamily: "'Bebas Neue'", fontSize: "2.2rem", letterSpacing: "0.04em", color: "#111", marginBottom: "0.4rem" }}>
           Privacy Policy
         </h1>
-        <p style={{ color: "#9ca3af", fontSize: "0.88rem", marginBottom: "2.5rem" }}>Last updated: May 2026</p>
+        <p style={{ color: "#5B6472", fontSize: "0.88rem", marginBottom: "2.5rem" }}>Last updated: May 2026</p>
 
         {section(1, "Introduction",
           `Marathon Club ("we", "our", "us") is committed to protecting your privacy. This policy explains how we collect and use your information.`)}
@@ -21699,18 +21706,18 @@ function PrivacyPage() {
           "By placing an order at Marathon Club, you consent to receiving WhatsApp notifications about your order. Messages are sent via the Meta WhatsApp Business API.")}
         {section(6, "Your Rights",
           <>You may contact us at any time to request removal of your data by contacting us at{" "}
-            <a href="mailto:distreda@gmail.com" style={{ color: "#FF3D00", textDecoration: "none" }}>distreda@gmail.com</a>.
+            <a href="mailto:distreda@gmail.com" style={{ color: "#B24A00", textDecoration: "none" }}>distreda@gmail.com</a>.
           </>)}
         {section(7, "Contact",
           <>For any privacy-related questions, contact us at{" "}
-            <a href="mailto:distreda@gmail.com" style={{ color: "#FF3D00", textDecoration: "none" }}>distreda@gmail.com</a>
+            <a href="mailto:distreda@gmail.com" style={{ color: "#B24A00", textDecoration: "none" }}>distreda@gmail.com</a>
             {" "}or visit us at Marathon Club, Durban, South Africa.
           </>)}
       </div>
 
       {/* Footer */}
       <div style={{ borderTop: "1px solid #F0F2F7", padding: "1.25rem 1.5rem", textAlign: "center" }}>
-        <span style={{ color: "#9ca3af", fontSize: "0.8rem" }}>© {new Date().getFullYear()} Marathon Club. All rights reserved.</span>
+        <span style={{ color: "#5B6472", fontSize: "0.8rem" }}>© {new Date().getFullYear()} Marathon Club. All rights reserved.</span>
       </div>
     </div>
   );
@@ -21743,9 +21750,9 @@ function ReactivationNotice() {
   return (
     <div onClick={() => setNotice(null)} role="status"
          style={{ position:"fixed", bottom:"calc(18px + env(safe-area-inset-bottom, 0px))", left:"50%", transform:"translateX(-50%)", zIndex:10000,
-                  maxWidth:"min(92vw, 480px)", background:"#173B2A", border:"1px solid rgba(74,222,128,.55)",
-                  color:"#C9F3D8", borderRadius:14, padding:"12px 16px", fontSize:13.5, fontWeight:600,
-                  boxShadow:"0 4px 18px rgba(0,0,0,.45)", cursor:"pointer" }}>
+                  width:"max-content", maxWidth:"min(92vw, 480px)", boxSizing:"border-box", background:"#0B1D13", border:"1px solid rgba(48,209,88,.45)",
+                  color:T.greenText, borderRadius:16, padding:"13px 16px", fontSize:14, lineHeight:"20px", fontWeight:600,
+                  boxShadow:SHADOW.float, cursor:"pointer" }}>
       ▶ {notice.name} was deactivated — receiving stock reactivated it automatically. Refills and ordering resume.
     </div>
   );
@@ -21766,8 +21773,8 @@ function PWAUpdateBanner() {
   };
   return (
     <div onClick={reload} role="button"
-         style={{ position:"fixed", top:"env(safe-area-inset-top, 0px)", left:0, right:0, zIndex:10000, background:"#E8730A", color:"#160A00",
-                  fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif", fontSize:13, fontWeight:600,
+         style={{ position:"fixed", top:"env(safe-area-inset-top, 0px)", left:0, right:0, zIndex:10000, background:T.accent, color:T.accentInk,
+                  fontFamily:FONT, fontSize:14, lineHeight:"18px", fontWeight:700,
                   padding:"10px 14px", display:"flex", alignItems:"center", justifyContent:"center", gap:8,
                   cursor:"pointer", boxShadow:"0 2px 12px rgba(0,0,0,.4)" }}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -21775,7 +21782,7 @@ function PWAUpdateBanner() {
       </svg>
       <span style={{ flex:1, textAlign:"center" }}>Update available — tap to refresh.</span>
       <span onClick={(e) => { e.stopPropagation(); setShow(false); }}
-            style={{ padding:"0 6px", fontSize:18, lineHeight:1, opacity:0.85 }}>×</span>
+            style={{ padding:"13px 16px", margin:"-13px -14px", fontSize:20, lineHeight:"18px" }}>×</span>
     </div>
   );
 }
@@ -21801,16 +21808,16 @@ function AndroidInstallChip() {
   const dismiss = () => { localStorage.setItem(DISMISS_KEY, "1"); setDismissed(true); };
   return (
     <div style={{ position:"fixed", top:10, right:10, zIndex:9999, display:"flex", alignItems:"center", gap:6,
-                  background:"rgba(232,115,10,.15)", border:"1px solid rgba(232,115,10,.5)", borderRadius:999,
+                  background:"rgba(10,12,16,.92)", border:`1px solid ${T.cardRim}`, boxShadow:SHADOW.card, borderRadius:999,
                   padding:"6px 10px", backdropFilter:"blur(8px)" }}>
       <button onClick={install}
-              style={{ background:"none", border:"none", color:"#FF9A3D", fontSize:12, fontWeight:700, cursor:"pointer", padding:0, display:"flex", alignItems:"center", gap:5 }}>
+              style={{ background:"none", border:"none", color:T.accentText, fontFamily:FONT, fontSize:13, fontWeight:700, cursor:"pointer", padding:"12px 6px", margin:"-12px -6px", display:"flex", alignItems:"center", gap:5 }}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
         </svg>
         Install Marathon
       </button>
-      <span onClick={dismiss} style={{ color:"rgba(255,255,255,.64)", fontSize:14, cursor:"pointer", lineHeight:1, padding:"0 2px" }}>×</span>
+      <span onClick={dismiss} style={{ color:T.label2, fontSize:16, cursor:"pointer", lineHeight:1, padding:"12px 10px", margin:"-12px -8px" }}>×</span>
     </div>
   );
 }
@@ -21831,17 +21838,17 @@ function IOSInstallTooltip() {
   const dismiss = () => { localStorage.setItem(DISMISS_KEY, "1"); setShow(false); };
   return (
     <div style={{ position:"fixed", left:10, right:10, bottom:"calc(14px + env(safe-area-inset-bottom, 0px))", zIndex:9999,
-                  background:"rgba(4,6,10,.95)", border:"1px solid rgba(232,115,10,.5)", borderRadius:14,
+                  background:"rgba(10,12,16,.96)", border:`1px solid ${T.cardRim}`, borderRadius:18,
                   padding:"12px 14px", display:"flex", alignItems:"center", gap:10,
-                  boxShadow:"0 4px 24px rgba(0,0,0,.6)", backdropFilter:"blur(8px)",
-                  fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif" }}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF9A3D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0 }}>
+                  boxShadow:SHADOW.float, backdropFilter:"blur(8px)",
+                  fontFamily:FONT }}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T.accentText} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0 }}>
         <path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
       </svg>
-      <div style={{ flex:1, color:"#fff", fontSize:12, lineHeight:1.4 }}>
-        Tap the share icon, then <strong style={{ color:"#FF9A3D" }}>Add to Home Screen</strong> to install Marathon.
+      <div style={{ flex:1, color:T.label, fontSize:14, lineHeight:"19px" }}>
+        Tap the share icon, then <strong style={{ color:T.accentText }}>Add to Home Screen</strong> to install Marathon.
       </div>
-      <span onClick={dismiss} style={{ color:"rgba(255,255,255,.64)", fontSize:18, cursor:"pointer", lineHeight:1, padding:"0 4px" }}>×</span>
+      <span onClick={dismiss} style={{ color:T.label2, fontSize:20, cursor:"pointer", lineHeight:1, padding:"12px 14px", margin:"-12px -10px" }}>×</span>
     </div>
   );
 }
@@ -22356,22 +22363,22 @@ function AdminSignInScreen({ onCancel }) {
 
   return (
     <div style={{ minHeight:"100vh", background:"transparent", display:"flex", alignItems:"center", justifyContent:"center", fontFamily:FONT, padding:"1rem" }}>
-      <div style={{ width:"100%", maxWidth:380, background:CARD, border:BORDER, borderRadius:RADIUS, padding:"2rem 1.5rem", boxShadow:GLOW }}>
-        <h1 style={{ margin:0, fontSize:"1.5rem", color:"#fff", fontWeight:600 }}>Admin Sign In</h1>
-        <p style={{ marginTop:"0.5rem", marginBottom:"1.5rem", color:"#A7AFBD", fontSize:"0.875rem", lineHeight:1.5 }}>
+      <div className="sg-edge" style={{ width:"100%", maxWidth:380, boxSizing:"border-box", position:"relative", overflow:"hidden", ...sg.card, padding:"28px 24px 20px" }}>
+        <h1 style={{ margin:0, ...TYPE.title1, fontSize:26, color:T.label }}>Admin Sign In</h1>
+        <p style={{ marginTop:"0.5rem", marginBottom:"1.5rem", color:T.label2, ...TYPE.body }}>
           Use an admin Google account (Junid or Jafer).
         </p>
         <button
           onClick={handleSignIn}
           disabled={busy}
-          style={{ width:"100%", padding:"0.875rem", background:BLUE, color:"#160A00", border:"none", borderRadius:"10px", fontSize:"1rem", fontWeight:600, cursor:busy ? "default" : "pointer", opacity:busy ? 0.6 : 1 }}>
+          style={{ width:"100%", minHeight:52, padding:"0.8rem", ...sg.primary, borderRadius:RADIUS_IN, fontFamily:"inherit", fontSize:16, cursor:busy ? "default" : "pointer", opacity:busy ? 0.6 : 1 }}>
           {busy ? "Signing in…" : "Sign in with Google"}
         </button>
         {error && (
-          <div style={{ marginTop:"1rem", color:"#F87171", fontSize:"0.875rem", lineHeight:1.4 }}>{error}</div>
+          <div style={{ marginTop:"1rem", color:T.redText, fontSize:14, lineHeight:"20px", overflowWrap:"anywhere" }}>{error}</div>
         )}
-        <div style={{ marginTop:"1.5rem", textAlign:"center" }}>
-          <span onClick={onCancel} style={{ color:"#A7AFBD", fontSize:"0.85rem", cursor:"pointer" }}>Cancel</span>
+        <div style={{ marginTop:12, textAlign:"center" }}>
+          <span onClick={onCancel} style={{ display:"inline-block", padding:"12px 24px", color:T.label2, fontSize:15, fontWeight:600, cursor:"pointer" }}>Cancel</span>
         </div>
       </div>
     </div>
