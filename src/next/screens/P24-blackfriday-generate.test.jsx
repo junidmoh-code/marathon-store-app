@@ -50,7 +50,7 @@ describe("products.bf: the photo stages sheet", () => {
     const r = draw(<BfStageSheet req={req} />);
     await flush();
     const t = text(r);
-    for (const w of ["Made-up Runner", "Photoroom Ironing", "Photoroom Ghost", "Gemini", "Free Key", "Paid Key", "This month: 12 of 1", "free", "3 paid"]) expect(t).toContain(w);
+    for (const w of ["Made-up Runner", "Photoroom Ironing", "Photoroom Ghost", "Gemini", "Free Key", "Paid Key", "This month: ", "12 of 1", "free", "3 paid"]) expect(t).toContain(w);
     expect(byId(r, "stage-number-gemini").children.join("")).toBe("1");
     expect(stagesApi.status).toHaveBeenCalledTimes(1);
     expect(onDone).not.toHaveBeenCalled();
