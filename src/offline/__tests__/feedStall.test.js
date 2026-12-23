@@ -327,6 +327,18 @@ describe("which way a row may be read", () => {
     const report = await engine.runPass({ signal: true });
     return { report, scoped, restRead, db, engine };
   };
+  test("HTTPS that always fails does not keep the feed from a socket that works again", async () => {
+    const p = await phone({ changes: 10 });
+    p.line.restPage = () => { throw new FeedRestError("/mirror_changes (key page)", "TypeError"); };
+    await p.rt.tickOnce();
+    for (let i = 0; i < 6; i += 1) await p.next();                       // passes a minute and more apart by now
+    p.line.socketDead = false;
+    for (let i = 0; i < 2; i += 1) await p.next();
+    expect(await p.cursor()).toBe(lastKeyOf(10));
+    await p.same();
+    p.rt.stop();
+  }, 60_000);
+
   test("a shop's own part is asked for on the socket, patiently, never over HTTPS", async () => {
     const { scoped, restRead } = await engineFor({ scope: "pine", restRow: async () => { throw new Error("must not be asked"); } });
     expect(restRead).not.toHaveBeenCalled();

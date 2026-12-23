@@ -911,8 +911,10 @@ export function createSyncEngine({
         after = last;
       }
       const list = [...named];
-      const values = await mapWithLimit(list, ROW_CONCURRENCY, (key) => adapter.readPath(rowPath(leg, key),
-        { big: true, ...(SCOPABLE_LEGS[leg.name] ? { scope: scopeValue } : {}) }));
+      const read = (key) => adapter.readPath(rowPath(leg, key),
+        { big: true, ...(SCOPABLE_LEGS[leg.name] ? { scope: scopeValue } : {}) });
+      // One slow row is asked for again before it costs the whole download.
+      const values = await mapWithLimit(list, ROW_CONCURRENCY, (key) => read(key).catch(() => read(key)));
       list.forEach((key, i) => {
         const k = storeKey(leg, key);
         if (values[i] === null || values[i] === undefined) rows.delete(String(k));
@@ -1544,7 +1546,14 @@ export function createSyncEngine({
         // Neither way answered: the next pass starts with the socket again, so
         // a phone is never left on a way in that does not work for it.
         if (/key page/.test(err.message ?? "")) { offSocket = false; tellBeside(); }
-      } else if (err?.name === "FeedRestError") restOffUntil = now() + FEED_REST_OFF_MS;   // back to the socket meanwhile
+      } else if (err?.name === "FeedRestError") {
+        // Back to the socket, and not only for the minute: passes come a minute
+        // apart, so by the next one the minute is over and it would be HTTPS
+        // again, failing, for as long as the socket was not asked.
+        restOffUntil = now() + FEED_REST_OFF_MS;
+        offSocket = false;
+        tellBeside();
+      }
       throw err;
     } finally { restPage = null; }
   }
