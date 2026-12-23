@@ -26,7 +26,7 @@ const textAfter = (p, words) => p.evaluate((w) => {
   return b ? b.textContent.trim() : null;
 }, words);
 const sayAfter = async (p, words) => { const t = await textAfter(p, words); if (!t) throw new Error(`nothing after "${words}"`); await p.say(t); };
-const oldCleanup = async (p) => { await p.say("Hub count & displays"); await sayAfter(p, "Choose hub"); await p.wait(1200); };
+const oldCleanup = async (p) => { await p.say("Hub count & displays"); await p.sees("Choose hub"); await sayAfter(p, "Choose hub"); await p.wait(1200); };
 const newCleanup = async (p) => { await p.tap(".nx-tab[data-tab=stock]"); await p.tap("[data-to='stock.duplicates']"); await p.tap("[data-to='stock.cleanup']"); await p.tap("[data-act=hub]"); await p.wait(1200); };
 export const jobs = [
   { ...base, name: "hub clean-up: register the first not-yet-registered shoe, label unreadable",
