@@ -22,11 +22,12 @@ const reorder = (over = {}) => ({
 });
 
 describe("AI Reorder report (A121, A029)", () => {
-  it("the owner can start a first analysis; the call is the lifted runAnalysis, not forced", () => {
+  it("the owner sees Run Analysis, switched off with \"Not tested yet\" beside it: it cannot call the paid code", () => {
+    expect(D.RUN_OFF).toBe(true);
     const R = reorder(); const r = draw(<D.ReorderView R={R} ui={ui} />);
-    expect(acts(r, "run")).toHaveLength(1);
-    act(() => { acts(r, "run")[0].props.onClick(); });
-    expect(R.runAnalysis).toHaveBeenCalledTimes(1); expect(R.runAnalysis).toHaveBeenCalledWith(false);
+    const b = acts(r, "run"); expect(b).toHaveLength(1);
+    expect(b[0].props.disabled).toBe(true); expect(b[0].props.onClick).toBeUndefined();
+    expect(text(r)).toContain("Not tested yet"); expect(R.runAnalysis).not.toHaveBeenCalled();
   });
   it("someone else with Insights sees the report but no button that runs it", () => {
     const R = reorder({ isSuperAdmin: false, canRun: false }); const r = draw(<D.ReorderView R={R} ui={ui} />);
@@ -37,10 +38,11 @@ describe("AI Reorder report (A121, A029)", () => {
     const r = draw(<D.ReorderView R={reorder({ canRun: false, triggering: true })} ui={ui} />);
     expect(acts(r, "run")[0].props.disabled).toBe(true); expect(text(r)).toContain("Starting…");
   });
-  it("a failed run: Retry is forced, and only for the owner", () => {
+  it("a failed run: Retry shows for the owner only, switched off like Run", () => {
     const R = reorder({ errored: true, status: { state: "error", errorMessage: "made-up failure" } }); const r = draw(<D.ReorderView R={R} ui={ui} />);
     expect(text(r)).toContain("Last Analysis Failed"); expect(text(r)).toContain("made-up failure");
-    act(() => { acts(r, "retry")[0].props.onClick(); }); expect(R.runAnalysis).toHaveBeenCalledWith(true);
+    const b = acts(r, "retry"); expect(b).toHaveLength(1); expect(b[0].props.disabled).toBe(true); expect(b[0].props.onClick).toBeUndefined();
+    expect(text(r)).toContain("Not tested yet"); expect(R.runAnalysis).not.toHaveBeenCalled();
     expect(acts(draw(<D.ReorderView R={reorder({ errored: true, isSuperAdmin: false, status: {} })} ui={ui} />), "retry")).toHaveLength(0);
   });
   it("a plan: summary, run details, the groups in the old order; Run Again only when not running", () => {
@@ -50,7 +52,7 @@ describe("AI Reorder report (A121, A029)", () => {
     const t = text(r);
     for (const w of ["Made-up summary.", "Run Details", "30 days", "$0.5000", "Reorder", "×4", "Sells well.", "Skip", "Top Sellers", "Sleepers"]) expect(t).toContain(w);
     expect(t.indexOf("Reorder")).toBeLessThan(t.indexOf("Skip"));
-    expect(acts(r, "run")).toHaveLength(1);
+    expect(acts(r, "run")).toHaveLength(1); expect(acts(r, "run")[0].props.disabled).toBe(true);
     expect(acts(draw(<D.ReorderView R={reorder({ hasPlan: true, running: true, latest, groupedRecs })} ui={ui} />), "run")).toHaveLength(0);
   });
   it("a start that was refused shows its message, and the cross clears it", () => {
@@ -78,7 +80,7 @@ describe("the period", () => {
     expect(D.periodText({ filterMode: "week", filterLabel: "29 Dec – 4 Jan", filterEnd: new Date(2027, 0, 5).toISOString() })).toBe("29 Dec – 4 Jan 2027");
     expect(D.periodText({ filterMode: "month", filterLabel: "March 2026" })).toBe("March 2026");
   });
-  it("all five periods of the old picker are there", () => { expect(D.MODES.map((m) => m[1])).toEqual(["Day", "Week", "Month", "Year", "All Time"]); });
+  it("all five periods of the old picker are there", () => { expect(D.MODES.map((m) => m[0])).toEqual(["day", "week", "month", "year", "all"]); expect(D.MODES.map((m) => m[1])).toEqual(["Day", "Week", "Month", "Year", "All"]); });
   it("back and forward use the old navigate", () => {
     const navigate = vi.fn(); const r = draw(<D.PeriodStep E={{ filterMode: "week", filterLabel: "x", filterEnd: new Date(2026, 0, 5).toISOString() }} navigate={navigate} />);
     act(() => { acts(r, "period-back")[0].props.onClick(); acts(r, "period-next")[0].props.onClick(); });
@@ -89,4 +91,35 @@ describe("the period", () => {
 describe("reports that are empty say so", () => {
   it("out of stock", () => { expect(text(draw(<D.OosView R={{ oosLog: [] }} E={{ filterLabel: "today" }} ui={ui} />))).toContain("No out-of-stock events in this period."); });
   it("returns", () => { expect(text(draw(<D.ReturnsView R={{ filtered: [] }} E={{ filterLabel: "today" }} ui={ui} />))).toContain("No returns in this period."); });
+  it("busiest times: both blocks still show, each with one row that says so", () => {
+    const R = { placed: [], hourData: [], hourMax: 0, peakHour: null, dayData: [{ label: "Mon", value: 0 }], dayMax: 0, peakDay: null };
+    const t = text(draw(<D.TimesView R={R} />));
+    expect(t).toContain("Busiest Hours"); expect(t).toContain("Busiest Days");
+    expect(t.split("No orders in this period").length - 1).toBe(2); expect(t).not.toContain("Mon");
+  });
+  it("order audit: an empty status list says None. in its block", () => {
+    const a = { totalAll: 0, totalToday: 0, ready: 0, collected: 0, oos: 0, tomorrow: 0, incoming: 0, sumByStatus: 0, diff: 0, returnsToday: 0, netSales: 0,
+      byStatusAll: {}, byStatusToday: {}, minNum: null, maxNum: null, gaps: [], dups: [], ordersNoStatus: [], ordersUnknownStatus: [], softDeleted: [], multiStamp: [], unaccounted: [] };
+    const nones = (x) => text(draw(<D.AuditView audit={x} />)).split("None.").length - 1;
+    // The two status blocks add one "None." each when empty, and none when they have counts.
+    expect(nones(a) - nones({ ...a, byStatusAll: { ready: 1 }, byStatusToday: { ready: 1 } })).toBe(2);
+  });
+});
+
+describe("bars and choices", () => {
+  it("the first three bars carry their rank, as the old chart did", () => {
+    const r = draw(<D.Bars items={[{ label: "A", value: 4 }, { label: "B", value: 3 }, { label: "C", value: 2 }, { label: "D", value: 1 }]} ui={ui} header="Top Products" />);
+    expect(r.root.findAll((n) => n.props?.["data-rank"] != null).map((n) => n.props["data-rank"])).toEqual([1, 2, 3]);
+    expect(text(r)).toContain("Top Products");
+  });
+  it("an empty bar list is one row in a block under its heading", () => {
+    const r = draw(<D.Bars items={[]} ui={ui} header="Top Products" empty="No sales yet" />);
+    expect(text(r)).toContain("No sales yet"); expect(text(r)).toContain("Top Products");
+  });
+  it("store: segments only when every old label fits at 320, else the row that opens the list", () => {
+    expect(D.storeFits([["all", "All"], ["marathon-pe", "Marathon PE"], ["trophy", "Trophy"]])).toBe(true);
+    expect(D.storeFits([["all", "All"], ["marathon-pe", "Marathon PE"], ["trophy", "Trophy"], ["pine", "Pine"]])).toBe(false);
+    expect(D.storeFits([["all", "All"], ["trophy", "Trophy"], ["pine", "Pine"], ["concrete", "Concrete"]])).toBe(true);
+    expect(D.storeFits([["all", "All"], ["marathon-pe", "Marathon PE"], ["trophy", "Trophy"], ["pine", "Pine"], ["concrete", "Concrete"]])).toBe(false);
+  });
 });

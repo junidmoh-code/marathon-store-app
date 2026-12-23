@@ -49,14 +49,22 @@ export function OneOf({ label, options, value, onChange }) {
 }
 
 // ── the period and the store (A111; the store segments of A122 / A123) ──
-export const MODES = [["day", "Day"], ["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "All Time"]];
+export const MODES = [["day", "Day"], ["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "All"]];   // five, as today (kit says 2-4: the lead's yes is asked)
 /** What the old period picker said in the middle: its week line has the year, the period label has not. */
 export const periodText = (E) => (E.filterMode === "week" ? `${E.filterLabel} ${new Date(Date.parse(E.filterEnd) - 1).getFullYear()}` : E.filterLabel);
-/** Under the title: store, then Day / Week / Month / Year / All Time. */
+/** The store, with the old labels as they are (SHOP_LABELS has no short form, and none is made up here).
+ *  Segments (one tap, as today's pills) only where every label fits a 320-wide phone: up to three stores' worth,
+ *  or four short labels. Otherwise a row that opens the list, so "Marathon PE" is never cut off. */
+export const storeFits = (options) => options.length <= 3 || (options.length === 4 && options.every(([, l]) => String(l).length <= 8));
+export function StoreChoice({ options, value, onChange }) {
+  if (storeFits(options)) return <Segmented label="Store" options={options} value={value} onChange={onChange} />;
+  return <Group><PickerRow label="Store" value={value} onChange={onChange} options={options.map(([v, l]) => ({ value: v, label: l }))} /></Group>;
+}
+/** Under the title: store, then Day / Week / Month / Year / All. */
 export function Controls({ E, storeOptions }) {
   return (
     <>
-      {storeOptions.length > 1 && <OneOf label="Store" options={storeOptions} value={E.storeFilter} onChange={E.setStoreFilter} />}
+      {storeOptions.length > 1 && <StoreChoice options={storeOptions} value={E.storeFilter} onChange={E.setStoreFilter} />}
       <Segmented label="Period" options={MODES} value={E.filterMode} onChange={E.setFilterMode} />
     </>
   );
@@ -102,12 +110,19 @@ export function TrendChart({ labels, series }) {
   );
 }
 
-/** Bars with a name and a number (the old InsightBarChart). items: [{ label, value }] */
-export function Bars({ items, ui, photos, empty = "No data yet" }) {
-  if (!items.length) return <Group><Row title={<span className="nx-l2">{empty}</span>} /></Group>;
+/** Bars with a name and a number (the old InsightBarChart), the first three ranked as it did. items: [{ label, value }].
+ *  header: the heading; an empty list is one "empty" row in a block under it. */
+export function Bars({ items, ui, photos, empty = "No data yet", header, note }) {
+  if (!items.length) return <Group header={header}><Row title={<span className="nx-l2">{empty}</span>} /></Group>;
   const max = Math.max(...items.map((i) => i.value), 1);
-  return items.map(({ label, value }) => { const name = label.includes(" — Size ") ? label.split(" — Size ")[0] : label;
-    return <Item key={label} size={photos ? 40 : 0} pic={photos ? ui.pic(name, null, 40) : null} title={label} end={value}><Bar value={value} max={max} /></Item>; });
+  return (
+    <>
+      {header && <Head note={note}>{header}</Head>}
+      {items.map(({ label, value }, idx) => { const name = label.includes(" — Size ") ? label.split(" — Size ")[0] : label;
+        const title = idx < 3 ? <><b className="nx-num nx-l3" data-rank={idx + 1} style={{ display: "inline-block", minWidth: 16 }}>{idx + 1}</b>{label}</> : label;
+        return <Item key={label} size={photos ? 40 : 0} pic={photos ? ui.pic(name, null, 40) : null} title={title} label={label} end={value}><Bar value={value} max={max} /></Item>; })}
+    </>
+  );
 }
 /** A number per hour or day, with the biggest one marked. */
 /** peak: the label the old chart lit; byMax: it lit every bar as high as the highest (Busiest Times). */
@@ -131,13 +146,11 @@ export function OverviewView({ R, E, ui }) {
       {R.oosLog.length > 0 && <Group footer={<Warn text={`Lost to out of stock. ${R.oosLog.length} ${R.oosLog.length === 1 ? "order" : "orders"} could not be filled, ${R.lostPct}% of demand this period.`} />}><Row title="Lost to Out of Stock" value={<span className="nx-num nx-red">{R.oosLog.length}</span>} /></Group>}
       <Head note={`${R.netSales.length} sold${R.topHour ? ` · peak ${R.topHour.label.toUpperCase()}` : ""}`}>Sales vs Out of Stock · {E.filterLabel}</Head>
       <TrendChart labels={R.series.labels} series={[{ name: "Net sales", tone: "amber", data: R.series.sales, fill: true }, { name: "Out of stock", tone: "red", data: R.series.oos }]} />
-      <Head>Top Products</Head>
-      <Bars items={R.topProducts} ui={ui} photos empty="No sales yet" />
-      <Head>Busiest Hours</Head>
-      {R.hourData.length === 0 ? <Group><Row title={<span className="nx-l2">No sales yet.</span>} /></Group> : <Group><Counts rows={R.hourData} max={R.maxHour} peak={R.topHour?.label} /></Group>}
-      <Head>Recent Activity · {E.filterLabel}</Head>
-      {R.periodLog.length === 0 ? <Group><Row title={<span className="nx-l2">No activity in this period.</span>} /></Group>
-        : R.periodLog.slice(0, 30).map((e, i) => <Item key={i} size={40} pic={ui.pic(e.productName, e.productId, 40)} title={e.productName} sub={`Size ${sz(e.size, e)} · ${ui.actionLabel(e.action)}`} end={<span className="nx-t-fn nx-l2">#{e.orderNumber} · {time(e.timestamp)}</span>} />)}
+      <Bars header="Top Products" items={R.topProducts} ui={ui} photos empty="No sales yet" />
+      <Group header="Busiest Hours">{R.hourData.length === 0 ? <Row title={<span className="nx-l2">No sales yet.</span>} /> : <Counts rows={R.hourData} max={R.maxHour} peak={R.topHour?.label} />}</Group>
+      {R.periodLog.length === 0 ? <Group header={`Recent Activity · ${E.filterLabel}`}><Row title={<span className="nx-l2">No activity in this period.</span>} /></Group>
+        : <Head>Recent Activity · {E.filterLabel}</Head>}
+      {R.periodLog.length > 0 && R.periodLog.slice(0, 30).map((e, i) => <Item key={i} size={40} pic={ui.pic(e.productName, e.productId, 40)} title={e.productName} sub={`Size ${sz(e.size, e)} · ${ui.actionLabel(e.action)}`} end={<span className="nx-t-fn nx-l2">#{e.orderNumber} · {time(e.timestamp)}</span>} />)}
     </>
   );
 }
@@ -166,7 +179,7 @@ export function SearchView({ R, ui }) {
   return (
     <>
       <div className="nx-under"><Search value={R.query} onChange={R.setQuery} placeholder="Search product name" /></div>
-      {q && <><Head>Orders by Product</Head><Bars items={R.productCounts} ui={ui} photos empty="No orders found" /><Head>Size Breakdown</Head><Bars items={R.sizeCounts} ui={ui} empty="No orders found" /></>}
+      {q && <><Bars header="Orders by Product" items={R.productCounts} ui={ui} photos empty="No orders found" /><Bars header="Size Breakdown" items={R.sizeCounts} ui={ui} empty="No orders found" /></>}
       <Head note={plural(R.filtered.length, "entry", "entries")}>Order History{R.query ? ` · "${R.query}"` : ""}</Head>
       {R.filtered.length === 0 ? <State icon="search" title="No Orders Found" text={q ? `Nothing in this period is called "${q}".` : "Nothing in this period."} />
         : <>{R.filtered.slice(0, n).map((e, i) => <Item key={i} size={40} pic={ui.pic(e.productName, e.productId, 40)} title={e.productName} sub={`Size ${sz(e.size, e)} · ${ui.actionLabel(e.action)}`} end={<span className="nx-t-fn nx-l2" style={{ display: "grid" }}><span>{e.customerName}</span><span>{when(e.timestamp)}</span></span>} />)}{end}</>}
@@ -211,11 +224,11 @@ export function TimesView({ R }) {
   const peakHour = R.peakHour ? `${R.peakHour.hour % 12 || 12}${R.peakHour.hour < 12 ? "AM" : "PM"}` : "—";
   return (
     <>
-      <Group header="Busiest Hours" footer={none ? "No orders in this period" : `Peak hour: ${peakHour} · ${plural(R.placed.length, "order")} total`}>
-        {!none && <Counts rows={hours} max={R.hourMax} byMax />}
+      <Group header="Busiest Hours" footer={none ? undefined : `Peak hour: ${peakHour} · ${plural(R.placed.length, "order")} total`}>
+        {none ? <Row title={<span className="nx-l2">No orders in this period</span>} /> : <Counts rows={hours} max={R.hourMax} byMax />}
       </Group>
-      <Group header="Busiest Days" footer={none ? "No orders in this period" : `Peak day: ${R.peakDay?.value > 0 ? R.peakDay.label : "—"}`}>
-        <Counts rows={R.dayData} max={R.dayMax} byMax />
+      <Group header="Busiest Days" footer={none ? undefined : `Peak day: ${R.peakDay?.value > 0 ? R.peakDay.label : "—"}`}>
+        {none ? <Row title={<span className="nx-l2">No orders in this period</span>} /> : <Counts rows={R.dayData} max={R.dayMax} byMax />}
       </Group>
     </>
   );
@@ -226,8 +239,7 @@ export function ReturnsView({ R, E, ui }) {
   return (
     <>
       <Group><Row title="Total Returns" sub={`Items logged via Returns view · ${E.filterLabel}`} value={<span className="nx-num nx-amber">{R.filtered.length}</span>} /></Group>
-      <Head>Most Returned Products</Head>
-      <Bars items={R.byProduct} ui={ui} photos />
+      <Bars header="Most Returned Products" items={R.byProduct} ui={ui} photos />
       <Head note={plural(R.filtered.length, "entry", "entries")}>Return Log</Head>
       {R.filtered.slice(0, 50).map((r, i) => <Item key={i} size={40} pic={ui.pic(r.productName, null, 40)} title={<><b className="nx-num nx-amber">#{r.orderNumber}</b> {r.productName}</>} sub={`Size ${sz(r.size, r)}`} end={<span className="nx-t-fn nx-l2" style={{ display: "grid" }}><span>{r.customerName}</span><span>{time(r.timestamp)}</span></span>} />)}
     </>
@@ -260,11 +272,21 @@ export function DepletedView({ R, E, ui }) {
   );
 }
 
+/** The owner's Run / Run Again / Retry (the PAID analyzeReorderNeeds) ship switched off. Only the lead turns this to
+ *  false, after the same-writes test and the review. */
+export const RUN_OFF = true;
 /** AI Reorder (A121, and A029 in AI Studio). R.runAnalysis is the PAID call: only a button the owner presses calls it. */
 export function ReorderView({ R, ui }) {
   if (!R.allLoaded) return <SkeletonRows n={4} photo={44} />;
   const errorRow = R.triggerError ? <Group><Row red title={R.triggerError} right={<IconButton icon="close" size={18} label="Dismiss" data-act="dismiss-error" onClick={() => R.setTriggerError(null)} />} /></Group> : null;
-  const run = (force, word, busyWord) => <Button kind="tint" data-act={force ? "retry" : "run"} disabled={!R.canRun} onClick={() => R.runAnalysis(force)}>{R.triggering ? busyWord : word}</Button>;
+  // Switched off until its same-writes test and review have passed (Junid, 22:55): shown, never hidden, with
+  // "Not tested yet" beside it, and no onClick at all while off, so the paid call cannot be reached.
+  const run = (force, word, busyWord) => (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+      <Button kind="tint" data-act={force ? "retry" : "run"} disabled={RUN_OFF || !R.canRun} onClick={RUN_OFF ? undefined : () => R.runAnalysis(force)}>{R.triggering ? busyWord : word}</Button>
+      {RUN_OFF && <span className="nx-t-fn nx-l2" data-testid="not-tested">Not tested yet</span>}
+    </span>
+  );
   if (!R.hasPlan && !R.running && !R.errored) {
     return (
       <>
@@ -340,6 +362,12 @@ function Orders({ orders }) {
     );
   });
 }
+/** A count per status, most first; "None." when there are none, so the block always shows. */
+function Statuses({ by }) {
+  const list = Object.entries(by || {}).sort((x, y) => y[1] - x[1]);
+  if (!list.length) return <Row title={<span className="nx-l2">None.</span>} />;
+  return list.map(([s, c]) => <Row key={s} title={s} value={<Num v={c} />} />);
+}
 const Num = ({ v, red }) => <span className={cx("nx-num", red && "nx-red")}>{v}</span>;
 const Sec = ({ title, count, danger, children, footer }) => <Group header={<span style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className={danger ? "nx-red" : undefined}>{title}</span>{count != null && <span className={cx("nx-num", danger && "nx-red")}>{count}</span>}</span>} footer={footer}>{children}</Group>;
 
@@ -359,8 +387,8 @@ export function AuditView({ audit: a }) {
         <Row title="Returns logged today" value={<Num v={a.returnsToday} />} />
         <Row title="Net Sales (READY+COLLECTED − returns)" value={<Num v={a.netSales} />} />
       </Sec>
-      <Sec title="Status distribution — today" count={a.totalToday}>{Object.entries(a.byStatusToday).sort((x, y) => y[1] - x[1]).map(([s, c]) => <Row key={s} title={s} value={<Num v={c} />} />)}</Sec>
-      <Sec title="Status distribution — all orders" count={a.totalAll}>{Object.entries(a.byStatusAll).sort((x, y) => y[1] - x[1]).map(([s, c]) => <Row key={s} title={s} value={<Num v={c} />} />)}</Sec>
+      <Sec title="Status distribution — today" count={a.totalToday}><Statuses by={a.byStatusToday} /></Sec>
+      <Sec title="Status distribution — all orders" count={a.totalAll}><Statuses by={a.byStatusAll} /></Sec>
       <Sec title="Order number gaps (today)" count={a.gaps.length} danger={a.gaps.length > 0} footer={a.gaps.length > 0 ? <span className="nx-red nx-num" style={{ wordBreak: "break-all" }}>{a.gaps.map((n) => `#${n.toString().padStart(3, "0")}`).join("  ")}</span> : undefined}>
         <Row title="Range" value={a.minNum != null ? `#${a.minNum} → #${a.maxNum}` : "—"} />
         <Row title="Span" value={<Num v={a.minNum != null ? (a.maxNum - a.minNum + 1) : 0} />} />

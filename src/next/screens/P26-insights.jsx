@@ -1,6 +1,6 @@
 // ─── INSIGHTS (P26-insights): you.insights, you.insights.report, you.insights.audit ──
-// Today's InsightsView (App.jsx) as three screens: the list of reports with the
-// period and store, one report, and the Order Audit. All logic is the old code,
+// Today's InsightsView (App.jsx): the remembered report with the period and store
+// (the Reports menu switches report), and the Order Audit. All logic is the old code,
 // lifted word for word (scripts/diag/newapp/lift/P26-insights.json):
 //   useInsightsEngine     InsightsView: period, store, log window, audit, photo map (in hosts/P26-insights.jsx)
 //   useInsightsDateEngine InsightsDatePicker: stepping the period
@@ -10,7 +10,7 @@
 // report opens its two listeners (insights/reorderPlan/status, /latest), while
 // it is open, as today. analyzeReorderNeeds (PAID) runs only from its Run
 // buttons, which only the owner sees (isSuperAdmin, inside the lifted code).
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { INSIGHT_ACTION, PHOTO_MAP_BY_ID, SHOP_LABELS, _normPhotoKey } from "../../engine/core";
 import { useInsightsDateEngine } from "../../engine/insightsDate";
 import { useInsightOverviewEngine } from "../../engine/insightsOverview";
@@ -26,7 +26,7 @@ import { useInsightReorderEngine } from "../../engine/insightsReorder";
 import { insightsStoreOptions } from "../../utils/sectionRouting";
 import { useRoot } from "../engine";
 import { useInsights } from "../hosts/P26-insights";
-import { Group, Menu, NavRow, Page, Row, SkeletonRows } from "../kit";
+import { Group, Menu, NavRow, Page, SkeletonRows } from "../kit";
 import { useNav } from "../nav";
 import { SCREENS } from "../registry";
 import {
@@ -60,40 +60,29 @@ function Period({ E }) {
   return <PeriodStep E={E} navigate={navigate} />;
 }
 
-// ── you.insights: the list of reports ──
-export function InsightsList() {
-  const E = useInsights(), nav = useNav(), storeOptions = useStoreOptions(E);
-  if (!E) return <Page title="Insights"><SkeletonRows n={8} photo={30} /></Page>;
-  const open = (key) => { E.setTab(key); nav.push("you.insights.report"); };
-  return (
-    <Page title="Insights" under={<Controls E={E} storeOptions={storeOptions} />}>
-      <Period E={E} />
-      <Group footer={`${E.allTimeEventCount.toLocaleString()} entries`}>
-        <NavRow to="you.insights.audit" icon="pulse" title="Order Audit" badge={E.audit.diff !== 0 ? `${E.audit.diff} unaccounted` : null} />
-      </Group>
-      <Group header="Reports" inset={58}>
-        {E.TABS.map((t) => <Row key={t.key} icon={ICON[t.key] || "chart"} title={t.label} chevron data-to="you.insights.report" data-report={t.key} onClick={() => open(t.key)} />)}
-      </Group>
-    </Page>
-  );
-}
-
-// ── you.insights.report: one report, the one the old screen would show (its remembered tab) ──
-export function InsightsReport() {
+// ── you.insights: opens straight on the report the old screen would show (its remembered tab, usePersistedTab),
+//    so opening Insights is one tap, as today. The ten reports are one tap away in the Reports menu (top right),
+//    and a sideways swipe moves to the next or previous one with the old handleSwipe, as on today's phone screen.
+// ── you.insights.report: the same screen, opened on a given report: { report: "reorder" } (a link from another
+//    screen, e.g. AI Studio's Reorder, A029). It chooses that report the old way (setTab), once.
+export function InsightsReport({ report }) {
   const E = useInsights(), nav = useNav(), storeOptions = useStoreOptions(E), ui = useUi(E);
-  if (!E) return <Page title="Report" large={false}><SkeletonRows n={6} photo={44} /></Page>;
+  const asked = useRef(false);
+  useEffect(() => { if (!E || asked.current || !report) return; asked.current = true; if (E.tab !== report && E.tabKeys.includes(report)) E.setTab(report); }, [E, report]);
+  if (!E) return <Page title="Insights"><SkeletonRows n={6} photo={44} /></Page>;
   const t = E.TABS.find((x) => x.key === E.tab) || E.TABS[0];
   const reorder = t.key === "reorder";
   const menu = <Menu label="Reports" icon="more" items={[
-    ...E.TABS.map((x) => ({ key: x.key, text: x.key === t.key ? `${x.label}  ✓` : x.label, onClick: () => E.setTab(x.key) })),
+    ...E.TABS.map((x) => ({ key: x.key, text: x.label, icon: x.key === t.key ? "check" : ICON[x.key], onClick: () => E.setTab(x.key) })),
     SCREENS["you.insights.audit"] && { key: "audit", text: "Order Audit", icon: "pulse", gap: true, onClick: () => nav.push("you.insights.audit") },
   ]} />;
-  // Swipe sideways between reports, as on today's phone screen (handleSwipe is the old one). Not from the left
-  // edge: that swipe goes back.
+  // Not from the left edge: that swipe goes back.
   const touch = { onTouchStart: (e) => { const x = e.touches[0].clientX; E.touchStartX.current = x > 26 ? x : null; }, onTouchEnd: E.handleSwipe };
   return (
-    <Page title={t.label} trail={menu} under={reorder ? undefined : <Controls E={E} storeOptions={storeOptions} />}>
+    <Page title={t.label} trail={menu} context={<div className="nx-t-fn nx-l2">Insights · {E.allTimeEventCount.toLocaleString()} entries</div>}
+      under={reorder ? undefined : <Controls E={E} storeOptions={storeOptions} />}>
       {!reorder && <Period E={E} />}
+      <Group><NavRow to="you.insights.audit" icon="pulse" title="Order Audit" badge={E.audit.diff !== 0 ? `${E.audit.diff} unaccounted` : null} /></Group>
       <div data-report={t.key} {...touch} style={{ paddingBottom: 24 }}>
         <Report key={t.key} k={t.key} E={E} ui={ui} />
       </div>

@@ -5,7 +5,9 @@ const insights = (name) => screen(() => import("../screens/P26-insights.jsx"), n
 
 export default {
   screens: {
-    "you.insights": insights("InsightsList"),
+    // Opens straight on the remembered report, as today; the Reports menu lists them all (one tap).
+    "you.insights": insights("InsightsReport"),
+    // The same screen opened on one report: { report: "reorder" } (e.g. a link from AI Studio to A029).
     "you.insights.report": insights("InsightsReport"),
     "you.insights.audit": insights("InsightsAudit"),
   },
