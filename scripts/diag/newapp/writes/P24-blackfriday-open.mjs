@@ -56,6 +56,9 @@
 // address goes back to the start, as the phone's back gesture does), which unmounts it the same way.
 import { CALLABLES } from "../../signal-studio/seed.js";
 const owner = { as: "super", size: "iphone" };
+// Agreed (lead, S145B J4): the new list measures its rows anew and keeps no heights. Only that one difference, BF jobs
+// only (never the self-checks): anything else in bf.card.ui still fails.
+const BFX = { why: "the new list measures its rows anew and keeps no heights", differences: /^DEVICE +bf\.card\.ui › heights: old "<some>" +new "<none>"$/ };
 // THE SHARED DEVICE KEYS (S145B review): the new screens run the old engines, which keep things in the same
 // localStorage keys today's cards read (a kept tick can be pushed to the server or hide the server's ticks):
 //   "bf.card.ui"                       Black Friday's place and ticks (cardState.js saveUi: sel { at, sigs }, selectMode, ...)
@@ -160,7 +163,7 @@ const newSneakers = (p) => p.say("Sneakers", { in: "[aria-label='Candidate lists
 
 export const jobs = [
   // ── Starting states: open, wait, LEAVE, compare (writes, calls and the device keys) ──
-  { ...owner, name: "bf state: ticks saved on the device, a kept photo job, footwear rows without a box: open, wait, leave", store: ALL_STATES,
+  { ...owner, expected: BFX, name: "bf state: ticks saved on the device, a kept photo job, footwear rows without a box: open, wait, leave", store: ALL_STATES,
     old: async (p) => { await ui(p, "before opening"); await p.say("Black Friday"); await p.wait(4000); await ui(p, "opened"); await oldBfLeave(p); },
     new: async (p) => { await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(4000); await ui(p, "opened"); await newLeave(p); } },
   { ...owner, name: "bfc state: a kept photo job, ticks saved for Black Friday on the device: open, wait, leave", store: ALL_STATES,
@@ -173,34 +176,34 @@ export const jobs = [
     new: async (p) => { await p.evaluate(() => localStorage.removeItem("bf.card.ui")); await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(4000); await newLeave(p); } },
 
   // ── Black Friday (bf.open) ──
-  { ...owner, name: "bf open: open on To review, wait for the box work and the photo queue, leave",
+  { ...owner, expected: BFX, name: "bf open: open on To review, wait for the box work and the photo queue, leave",
     old: async (p) => { await oldBf(p); await p.wait(3000); await oldBfLeave(p); },
     new: async (p) => { await newBf(p); await p.wait(3000); await newLeave(p); } },
-  { ...owner, name: "bf open: each tab in turn (New, Approved, Posted, To review), then leave",
+  { ...owner, expected: BFX, name: "bf open: each tab in turn (New, Approved, Posted, To review), then leave",
     old: async (p) => { await oldBf(p, "newArrivals"); for (const t of ["approved", "posted", "review"]) { await p.tap(`[data-testid=tab-${t}]`); await p.wait(1200); await ui(p, `tab ${t}`); } await oldBfLeave(p); },
     new: async (p) => { await newBf(p, "newArrivals"); for (const t of ["approved", "posted", "review"]) { await p.tap(".nx-seg__b", SEG[t]); await p.wait(1200); await ui(p, `tab ${t}`); } await newLeave(p); } },
   // A tab change with ticks: goTab clears the ticks (clearSel), and that empty selection is saved (selSave) and kept.
-  { ...owner, name: "bf open: Select, tick one, change to Approved (the tab change clears and saves the ticks)",
+  { ...owner, expected: BFX, name: "bf open: Select, tick one, change to Approved (the tab change clears and saves the ticks)",
     old: async (p) => { await oldBf(p); await p.tap("[data-testid=select-toggle]"); await oldTick(p, 0); await settled(p, "after the save"); await p.tap("[data-testid=tab-approved]"); await settled(p, "tab approved"); },
     new: async (p) => { await newBf(p); await p.tap("[data-testid=select-toggle]"); await newTick(p, 0); await settled(p, "after the save"); await p.tap(".nx-seg__b", SEG.approved); await settled(p, "tab approved"); } },
-  { ...owner, name: "bf open: Select alone (clears the saved ticks), Done",
+  { ...owner, expected: BFX, name: "bf open: Select alone (clears the saved ticks), Done",
     old: async (p) => { await oldBf(p); await p.tap("[data-testid=select-toggle]"); await settled(p, "after the save"); await p.tap("[data-testid=select-toggle]"); await settled(p, "after the save"); },
     new: async (p) => { await newBf(p); await p.tap("[data-testid=select-toggle]"); await settled(p, "after the save"); await p.tap("[data-testid=select-toggle]"); await settled(p, "after the save"); } },
-  { ...owner, name: "bf open: Select, tick two, untick one (each tick saved)",
+  { ...owner, expected: BFX, name: "bf open: Select, tick two, untick one (each tick saved)",
     old: async (p) => { await oldBf(p); await p.tap("[data-testid=select-toggle]"); await oldTick(p, 0); await settled(p, "after the save"); await oldTick(p, 1); await settled(p, "after the save"); await oldTick(p, 0); await settled(p, "after the save"); },
     new: async (p) => { await newBf(p); await p.tap("[data-testid=select-toggle]"); await newTick(p, 0); await settled(p, "after the save"); await newTick(p, 1); await settled(p, "after the save"); await newTick(p, 0); await settled(p, "after the save"); } },
-  { ...owner, name: "bf open: Select, tick two, Clear",
+  { ...owner, expected: BFX, name: "bf open: Select, tick two, Clear",
     old: async (p) => { await oldBf(p); await p.tap("[data-testid=select-toggle]"); await oldTick(p, 0); await oldTick(p, 1); await settled(p, "after the save"); await p.tap("[data-testid=bulk-clear]"); await settled(p, "after the save"); },
     new: async (p) => { await newBf(p); await p.tap("[data-testid=select-toggle]"); await newTick(p, 0); await newTick(p, 1); await settled(p, "after the save"); await p.tap("[data-testid=bulk-clear]"); await settled(p, "after the save"); } },
-  { ...owner, name: "bf open: Select, tick one, Show under 13 on (clears the ticks), then off",
+  { ...owner, expected: BFX, name: "bf open: Select, tick one, Show under 13 on (clears the ticks), then off",
     old: async (p) => { await oldBf(p); await p.tap("[data-testid=select-toggle]"); await oldTick(p, 0); await settled(p, "after the save"); await oldUnder(p); await p.wait(2000); await oldUnder(p); await settled(p, "after the save"); },
     new: async (p) => { await newBf(p); await p.tap("[data-testid=select-toggle]"); await newTick(p, 0); await settled(p, "after the save"); await newUnder(p); await p.wait(2000); await newUnder(p); await settled(p, "after the save"); } },
-  { ...owner, name: "bf open: Select, tick one and leave at once (the save on leaving)",
+  { ...owner, expected: BFX, name: "bf open: Select, tick one and leave at once (the save on leaving)",
     old: async (p) => { await oldBf(p); await p.tap("[data-testid=select-toggle]"); await oldTick(p, 0); await oldBfLeave(p); },
     new: async (p) => { await newBf(p); await p.tap("[data-testid=select-toggle]"); await newTick(p, 0); await newLeave(p); } },
   // Ticks kept on the phone, newer than the server's: tick, then the page is loaded afresh (the made-up database starts
   // again empty, the device keeps bf.card.ui), and the card is opened again: the phone's ticks go up on opening.
-  { ...owner, name: "bf open: ticks kept on the phone go up when the card opens again",
+  { ...owner, expected: BFX, name: "bf open: ticks kept on the phone go up when the card opens again",
     old: async (p) => { await oldBf(p); await p.tap("[data-testid=select-toggle]"); await oldTick(p, 0); await settled(p, "after the save"); await p.reload({ waitUntil: "load" }); await p.settle(700, 15000); await ui(p, "loaded afresh"); await p.say("Black Friday"); await p.wait(3000); await ui(p, "opened again"); },
     new: async (p) => { await newBf(p); await p.tap("[data-testid=select-toggle]"); await newTick(p, 0); await settled(p, "after the save"); await p.reload({ waitUntil: "load" }); await p.settle(700, 15000); await ui(p, "loaded afresh"); await open(p, "products.bf"); await p.wait(3000); await ui(p, "opened again"); } },
   // Self-check: the old card ticks one, the new screen only opens Select. The lost tick must be caught.
@@ -232,25 +235,25 @@ export const jobs = [
 
   // ── J1: the owner's SERVER selection, set up in the job (bf-ticks, and serverSel the same in both apps) ──
   // The server's ticks alone: the card shows them (opens in Select mode) and must not send them back.
-  { ...owner, name: "bf server ticks: open, wait, leave (shown, not sent back)", store: MORE("bf-ticks"),
+  { ...owner, expected: BFX, name: "bf server ticks: open, wait, leave (shown, not sent back)", store: MORE("bf-ticks"),
     old: async (p) => { await serverSel(p, SRV_HOUR_OLD); await ui(p, "before opening"); await p.say("Black Friday"); await p.wait(4000); await ui(p, "opened"); await oldBfLeave(p); },
     new: async (p) => { await serverSel(p, SRV_HOUR_OLD); await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(4000); await ui(p, "opened"); await newLeave(p); } },
   // "Select overwrites the server selection": the card is in Select mode with the server's ticks; Done clears them.
-  { ...owner, name: "bf server ticks: Done (Select's button) clears and saves over the server's ticks, leave", store: MORE("bf-ticks"),
+  { ...owner, expected: BFX, name: "bf server ticks: Done (Select's button) clears and saves over the server's ticks, leave", store: MORE("bf-ticks"),
     old: async (p) => { await serverSel(p, SRV_HOUR_OLD); await ui(p, "before opening"); await p.say("Black Friday"); await p.wait(3000); await ui(p, "opened"); await p.tap("[data-testid=select-toggle]"); await settled(p, "after Done"); await oldBfLeave(p); },
     new: async (p) => { await serverSel(p, SRV_HOUR_OLD); await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(3000); await ui(p, "opened"); await p.tap("[data-testid=select-toggle]"); await settled(p, "after Done"); await newLeave(p); } },
-  { ...owner, name: "bf server ticks: change to Approved (the tab change clears and saves over them), leave", store: MORE("bf-ticks"),
+  { ...owner, expected: BFX, name: "bf server ticks: change to Approved (the tab change clears and saves over them), leave", store: MORE("bf-ticks"),
     old: async (p) => { await serverSel(p, SRV_HOUR_OLD); await ui(p, "before opening"); await p.say("Black Friday"); await p.wait(3000); await ui(p, "opened"); await p.tap("[data-testid=tab-approved]"); await settled(p, "tab approved"); await oldBfLeave(p); },
     new: async (p) => { await serverSel(p, SRV_HOUR_OLD); await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(3000); await ui(p, "opened"); await p.tap(".nx-seg__b", SEG.approved); await settled(p, "tab approved"); await newLeave(p); } },
-  { ...owner, name: "bf server ticks: tick a second product on top (both saved), leave", store: MORE("bf-ticks"),
+  { ...owner, expected: BFX, name: "bf server ticks: tick a second product on top (both saved), leave", store: MORE("bf-ticks"),
     old: async (p) => { await serverSel(p, SRV_HOUR_OLD); await ui(p, "before opening"); await p.say("Black Friday"); await p.wait(3000); await ui(p, "opened"); await oldTick(p, 1); await settled(p, "after the save"); await oldBfLeave(p); },
     new: async (p) => { await serverSel(p, SRV_HOUR_OLD); await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(3000); await ui(p, "opened"); await newTick(p, 1); await settled(p, "after the save"); await newLeave(p); } },
   // The server's copy NEWER than the device's: the server's wins, nothing is sent up.
-  { ...owner, name: "bf server ticks newer than the device's: open, wait, leave (the server's win)", store: DEVICE_TICKS,
+  { ...owner, expected: BFX, name: "bf server ticks newer than the device's: open, wait, leave (the server's win)", store: DEVICE_TICKS,
     old: async (p) => { await serverSel(p, SRV_NEWER); await ui(p, "before opening"); await p.say("Black Friday"); await p.wait(4000); await ui(p, "opened"); await oldBfLeave(p); },
     new: async (p) => { await serverSel(p, SRV_NEWER); await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(4000); await ui(p, "opened"); await newLeave(p); } },
   // The server's copy OLDER than the device's: the device's ticks go up on opening, over the server's.
-  { ...owner, name: "bf server ticks older than the device's: open, wait, leave (the device's go up)", store: DEVICE_TICKS,
+  { ...owner, expected: BFX, name: "bf server ticks older than the device's: open, wait, leave (the device's go up)", store: DEVICE_TICKS,
     old: async (p) => { await serverSel(p, SRV_OLDER); await ui(p, "before opening"); await p.say("Black Friday"); await p.wait(4000); await ui(p, "opened"); await oldBfLeave(p); },
     new: async (p) => { await serverSel(p, SRV_OLDER); await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(4000); await ui(p, "opened"); await newLeave(p); } },
   // Self-check J1: the server's ticks (newer than the device's) only in the new app; the old app has the device's
@@ -260,16 +263,16 @@ export const jobs = [
     new: async (p) => { await serverSel(p, SRV_NEWER); await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(4000); await ui(p, "opened"); await newLeave(p); } },
 
   // ── J2: leaving by hiding the page and by another bottom tab, inside the 0.4 s save timer ──
-  { ...owner, name: "bf leave by hiding: Select, tick one, the page hidden at once, wait, shown again",
+  { ...owner, expected: BFX, name: "bf leave by hiding: Select, tick one, the page hidden at once, wait, shown again",
     old: async (p) => { await oldBf(p); await p.tap("[data-testid=select-toggle]"); await oldQuickTick(p); await hide(p); await gone(p, "hidden"); await show(p); await gone(p, "shown again"); },
     new: async (p) => { await newBf(p); await p.tap("[data-testid=select-toggle]"); await newQuickTick(p); await hide(p); await gone(p, "hidden"); await show(p); await gone(p, "shown again"); } },
-  { ...owner, name: "bf leave by closing: Select, tick one, pagehide at once, wait",
+  { ...owner, expected: BFX, name: "bf leave by closing: Select, tick one, pagehide at once, wait",
     old: async (p) => { await oldBf(p); await p.tap("[data-testid=select-toggle]"); await oldQuickTick(p); await pageHide(p); await gone(p, "pagehide"); },
     new: async (p) => { await newBf(p); await p.tap("[data-testid=select-toggle]"); await newQuickTick(p); await pageHide(p); await gone(p, "pagehide"); } },
-  { ...owner, name: "bf leave by another tab: Select, tick one, another bottom tab at once, wait (the timer outlives the card)",
+  { ...owner, expected: BFX, name: "bf leave by another tab: Select, tick one, another bottom tab at once, wait (the timer outlives the card)",
     old: async (p) => { await oldBf(p); await p.tap("[data-testid=select-toggle]"); await oldQuickTick(p); await oldOtherTab(p); await gone(p, "other tab"); },
     new: async (p) => { await newBf(p); await p.tap("[data-testid=select-toggle]"); await newQuickTick(p); await newOtherTab(p); await gone(p, "other tab"); } },
-  { ...owner, name: "bf leave by another tab with the server's ticks: tick one on top, another bottom tab at once, wait", store: MORE("bf-ticks"),
+  { ...owner, expected: BFX, name: "bf leave by another tab with the server's ticks: tick one on top, another bottom tab at once, wait", store: MORE("bf-ticks"),
     old: async (p) => { await serverSel(p, SRV_HOUR_OLD); await ui(p, "before opening"); await p.say("Black Friday"); await p.wait(3000); await ui(p, "opened"); await oldQuickTick(p); await oldOtherTab(p); await gone(p, "other tab"); },
     new: async (p) => { await serverSel(p, SRV_HOUR_OLD); await ui(p, "before opening"); await open(p, "products.bf"); await p.wait(3000); await ui(p, "opened"); await newQuickTick(p); await newOtherTab(p); await gone(p, "other tab"); } },
   { ...owner, name: "bfc leave by another tab: open, another bottom tab at once, wait", store: KEPT_JOB,
@@ -281,7 +284,7 @@ export const jobs = [
 
   // ── S145T's other made-up states (J3: only the CALLS are compared, see the top) ──
   // bf-made: a finished photo under review in the queue; the status call on opening, and what the card does with it.
-  { ...owner, name: "bf queue: a finished photo in the queue (bf-made): open, wait for the status call, leave", store: MORE("bf-made"),
+  { ...owner, expected: BFX, name: "bf queue: a finished photo in the queue (bf-made): open, wait for the status call, leave", store: MORE("bf-made"),
     old: async (p) => { await oldBf(p); await p.wait(4000); await ui(p, "waited"); await oldBfLeave(p); },
     new: async (p) => { await newBf(p); await p.wait(4000); await ui(p, "waited"); await newLeave(p); } },
   // bf-sneakers: shoes on BF Candidates' Sneakers tab; boxFind "auto" is called for them (0.8 s after the rows load).
