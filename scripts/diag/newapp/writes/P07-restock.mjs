@@ -47,8 +47,9 @@ export const jobs = [
   // Writes nothing to the database; the remembered line is a device value, compared all the same.
   { ...src, name: "Hub 2: switch to Clothing", quiet: true,
     old: async (p) => { await p.say("Hub 2 Refill"); await p.say("Clothing"); await p.wait(2500); },
-    // The new list chooser is a Menu (screens/P07-restock.jsx ListMenu: button "Choose a list", items in [role=menu]).
-    new: async (p) => { await go(p); await p.say("Choose a list"); await p.say("Hub 2 Refill", { in: "[role=menu]" }); await p.say("Clothing", { in: "[aria-label=Line]" }); await p.wait(2500); } },
+    // The list bar (screens/P07-restock.jsx ListBar) is a Segmented or, past 4 lists, a chip row; both are
+    // [aria-label=List] with the short label "Hub 2", so one say covers both.
+    new: async (p) => { await go(p); await p.say("Hub 2", { in: "[aria-label=List]" }); await p.say("Clothing", { in: "[aria-label=Line]" }); await p.wait(2500); } },
 
   // Self-checks: a planted difference on a request row must be CAUGHT.
   { ...src, name: "self-check: fulfilling another line is caught", expect: "different",
