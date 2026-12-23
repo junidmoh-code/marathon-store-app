@@ -28,6 +28,20 @@ describe("a button that writes", () => {
     const own = files("src/next").filter((f) => /startProductOutbox|setOutboxSender|kickOutbox/.test(fs.readFileSync(`src/next/${f}`, "utf8")));
     expect(own).toEqual([]);
   });
+  it("the slice's untested actions ask the switch where they act, not only on the button", () => {
+    const shop = fs.readFileSync("src/next/screens/shop.jsx", "utf8"), hub = fs.readFileSync("src/next/screens/hub.jsx", "utf8");
+    for (const s of [shop, hub]) expect(s).toContain("const PASSED = {};");
+    expect(shop).toContain(`{admin && mayWrite("productActions") && createPortal(<ProductActionSheet`);
+    expect(shop).toContain(`{S.labelFinderOpen && mayWrite("labelRead") && <LabelFinder`);
+    expect(shop.match(/S\.placeRefillRequests\(\)/g)).toHaveLength(2);
+    expect(shop.match(/if \(mayWrite\("refillRequest"\)\) S\.placeRefillRequests\(\)/g)).toHaveLength(2);
+    expect(shop).toContain(`!d.outSize && !mayWrite("displayPairSell")`);
+    expect(shop).toContain(`mayWrite("slipAgain") && <button`);
+    expect(hub.match(/once\(\(\) => r\.off \? null : /g)).toHaveLength(2);
+    expect(hub).toContain(`if (!off && fn()`);
+    expect(hub).toContain(`p.retry && mayWrite("retry") ?`);
+    expect(hub).toContain(`mayWrite("reprintFromOrder") ? <Menu`);
+  });
   it("no screen looks at the page to decide it", () => {
     const own = files("src/next").filter((f) => /__qa|__madeUpBuild|__MADE_UP_DATA__/.test(fs.readFileSync(`src/next/${f}`, "utf8")) && f !== "writes.js");
     expect(own).toEqual([]);
