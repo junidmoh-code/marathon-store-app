@@ -10,7 +10,7 @@ import { TOP_CATEGORIES, UNCATEGORIZED_TOP } from "../../utils/productCategory";
 import { useAttention } from "../hosts/P15-health.jsx";
 import { Button, Group, Icon, IconButton, Menu, Page, Row, Search, Segmented, Sheet, SkeletonRows, State, showToast } from "../kit";
 import { ProductPic } from "./shared";
-import { NotTested, writeOn } from "./P15-health.jsx";
+import { NotTested, mayWrite } from "./P15-health.jsx";
 
 const fmt = (n) => new Intl.NumberFormat("en-ZA").format(n || 0);
 const CATS = [{ id: "all", label: "All categories" }, ...[...TOP_CATEGORIES, UNCATEGORIZED_TOP].map((c) => ({ id: c, label: c }))];
@@ -84,10 +84,10 @@ function AttentionRow({ r, view, lists, onAdd, onRemove, onOpen }) {
         <span className="nx-t-fn nx-l2 nx-clip">{[r.brand, r.subcategory || r.category].filter(Boolean).join(" · ")}{r.justArrived ? " · New" : ""}</span>
         <span className="nx-t-fn nx-clip nx-num"><b className={tone}>{fmt(r.total)} {r.total === 1 ? "unit" : "units"}</b><span className="nx-l2">{locations.length ? `  ${locations.slice(0, 3).map((l) => `${l.qty} ${l.label}`).join(", ")}${locations.length > 3 ? ", …" : ""}` : ""}</span></span>
       </span>
-      {!writeOn("attentionLists") && <NotTested />}
+      {!lists.every((l) => mayWrite(`list-${l.id}`)) && <NotTested />}
       <span className="nx-live" style={{ marginRight: -12 }}>
         <Menu label={L.inAny ? "Picked. Tap to change" : "Add to Marketing or Display"} icon={L.inAny ? "check" : "plus"}
-          items={lists.map((l) => ({ key: l.id, text: `${l.label} (${l.count})`, icon: L.holding.has(l.id) ? "check" : undefined, disabled: L.busy || !writeOn("attentionLists"), onClick: () => L.toggle(l.id) }))} />
+          items={lists.map((l) => ({ key: l.id, text: `${l.label} (${l.count})`, icon: L.holding.has(l.id) ? "check" : undefined, disabled: L.busy || !mayWrite(`list-${l.id}`), onClick: () => { if (!mayWrite(`list-${l.id}`)) return; L.toggle(l.id); } }))} />
       </span>
     </div>
   );

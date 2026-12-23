@@ -8,7 +8,11 @@ import React from "react";
 import { useRoot } from "../engine";
 import { Button, Group, Page, Row, SkeletonRows, State, Stepper } from "../kit";
 import { ProductPic } from "./shared";
-import { NotTested, writeOn } from "./P15-health.jsx";
+import { NotTested, mayWrite } from "./P15-health.jsx";
+
+const DQ = ["dq-targets", "dq-distribute", "dq-exclude", "dq-later30", "dq-later60", "dq-later90", "dq-ignore", "dq-transfer"];
+/** The handler starts with the switch (src/next/writes.js), then runs the copied writer. */
+const guarded = (job, run) => () => { if (!mayWrite(job)) return; run(); };
 import { allLocsFor, defaultDestFor, locLabel, useDecisionQueue } from "./P15-health-decisions-copied.jsx";
 
 const Pill = ({ on, act, children, ...p }) => <button type="button" className={`nx-cap ${on ? "nx-cap--tint" : "nx-cap--grey"}`} data-act={act} {...p}>{children}</button>;
@@ -16,7 +20,7 @@ const H = ({ children }) => <div className="nx-group__h nx-t-fn">{children}</div
 
 function Card({ Q, card }) {
   const open = Q.openKey === card.key, mode = Q.action[card.key] || null, busy = Q.busyKey === card.key;
-  const dist = card.isNew ? Q.distributionOf(card) : null, on = writeOn("decisions"), lock = Q.isAdmin ? "" : " (Admin Only)";
+  const dist = card.isNew ? Q.distributionOf(card) : null, on = (job) => mayWrite(job), lock = Q.isAdmin ? "" : " (Admin Only)";
   const tag = card.isNew ? "New Product" : card.noStandard ? "No Standard Run" : locLabel(card.loc);
   const sub = card.isNew ? `Central, ${card.units} units` : card.noStandard ? "Sizes need quantities" : "Awaiting target";
   const tq = (s) => Math.max(0, Math.min(Number(Q.edits[`${card.key}|t|${s.size}`] ?? s.qty) || 0, s.qty));
@@ -34,13 +38,13 @@ function Card({ Q, card }) {
             {card.isNew ? <Pill act="wizard" on={mode === "wizard"} disabled={!Q.isAdmin} onClick={() => Q.setAction((a) => ({ ...a, [card.key]: "wizard" }))}>Targets and Distribution{lock}</Pill>
               : <Pill act="targets" on={mode === "targets"} disabled={!Q.isAdmin} onClick={() => Q.setAction((a) => ({ ...a, [card.key]: "targets" }))}>Set Targets{lock}</Pill>}
             <Pill act="transfer" on={mode === "transfer"} disabled={!Q.canTransfer} onClick={() => Q.setAction((a) => ({ ...a, [card.key]: "transfer" }))}>Transfer</Pill>
-            <Pill act="exclude" disabled={!on || !Q.isAdmin || busy} onClick={() => Q.excludeHere(card)}>Exclude{lock}</Pill>
+            <Pill act="exclude" disabled={!on("dq-exclude") || !Q.isAdmin || busy} onClick={guarded("dq-exclude", () => Q.excludeHere(card))}>Exclude{lock}</Pill>
             <Pill act="later" on={mode === "later"} onClick={() => Q.setAction((a) => ({ ...a, [card.key]: "later" }))}>Later</Pill>
-            {!on && <NotTested />}
+            {!DQ.every(on) && <NotTested />}
           </span>
           {mode === "later" && <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {[30, 60, 90].map((d) => <Pill key={d} act={`later-${d}`} disabled={!on || busy} onClick={() => Q.postpone(card, d)}>Remind in {d} Days</Pill>)}
-            <Pill act="later-0" disabled={!on || busy} onClick={() => Q.postpone(card, 0)}>Ignore Until Stock Moves</Pill>
+            {[30, 60, 90].map((d) => <Pill key={d} act={`later-${d}`} disabled={!on(`dq-later${d}`) || busy} onClick={guarded(`dq-later${d}`, () => Q.postpone(card, d))}>Remind in {d} Days</Pill>)}
+            <Pill act="later-0" disabled={!on("dq-ignore") || busy} onClick={guarded("dq-ignore", () => Q.postpone(card, 0))}>Ignore Until Stock Moves</Pill>
           </span>}
           {(mode === "wizard" || mode === "targets") && <>
             {card.isNew && <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{Q.dests.map((l) => <Pill key={l} act={`loc-${l}`} on={Q.locEnabled(card, l)} onClick={() => Q.setLocsOn((o) => ({ ...o, [`${card.key}|${l}`]: !Q.locEnabled(card, l) }))}>{locLabel(l)}</Pill>)}</span>}
@@ -52,8 +56,8 @@ function Card({ Q, card }) {
               {dist.perLoc.map(({ loc, lines }) => <span key={loc} style={{ display: "block" }}><b>{locLabel(loc)}:</b> {lines.map((l) => `${l.size}×${l.qty}`).join(" · ")}</span>)}
               <span className="nx-l2" style={{ display: "block" }}>{`Stays at Central: ${card.sizes.map((s) => `${s.size}×${Math.max(dist.remaining[s.size], 0)}`).join(" · ")}`}</span></span>}
             <span style={{ display: "flex", gap: 8 }}>
-              <Button kind="tint" data-act="targets-only" disabled={!on || busy} onClick={() => Q.saveTargets(card, { distribute: false })}>Targets Only</Button>
-              {card.isNew && <Button data-act="distribute" disabled={!on || busy || !dist?.perLoc.length} onClick={() => Q.saveTargets(card, { distribute: true })}>{busy ? "Working…" : "Save and Distribute"}</Button>}
+              <Button kind="tint" data-act="targets-only" disabled={!on("dq-targets") || busy} onClick={guarded("dq-targets", () => Q.saveTargets(card, { distribute: false }))}>Targets Only</Button>
+              {card.isNew && <Button data-act="distribute" disabled={!on("dq-distribute") || busy || !dist?.perLoc.length} onClick={guarded("dq-distribute", () => Q.saveTargets(card, { distribute: true }))}>{busy ? "Working…" : "Save and Distribute"}</Button>}
             </span>
           </>}
           {mode === "transfer" && <>
@@ -61,7 +65,7 @@ function Card({ Q, card }) {
               return <span key={s.size} style={{ display: "flex", alignItems: "center", gap: 8 }}><span className="nx-t-fn" style={{ flex: 1 }}><b>{s.size}</b> {v} <span className="nx-l3">({s.qty} here)</span></span>
                 <Stepper label={s.size} minusOff={busy || v <= 0} plusOff={busy || v >= s.qty} onMinus={() => set(v - 1)} onPlus={() => set(v + 1)} /></span>; })}
             <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{allLocsFor(card.loc, Q.canSee).filter((l) => l !== card.loc).map((d) => <Pill key={d} act={`dest-${d}`} on={(Q.destPick[card.key] || defaultDestFor(card.loc)) === d} onClick={() => Q.setDestPick((p) => ({ ...p, [card.key]: d }))}>To {locLabel(d)}</Pill>)}</span>
-            <Button data-act="do-transfer" disabled={!on || busy} onClick={() => Q.transfer(card)}>{busy ? "Transferring…" : "Transfer"}</Button>
+            <Button data-act="do-transfer" disabled={!on("dq-transfer") || busy} onClick={guarded("dq-transfer", () => Q.transfer(card))}>{busy ? "Transferring…" : "Transfer"}</Button>
           </>}
         </span>}
       </span>

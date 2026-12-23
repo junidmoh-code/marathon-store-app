@@ -5,7 +5,7 @@
 // NoTargetQueue.jsx is unchanged. Only the function line around the copy and its `return` are ours. Left out:
 // lines 100-105 (pill, a style), 261-267 (the loading drawing; `loading` is returned instead) and the drawing from
 // 404 on, except line 416 (newCount). P15-health.test.jsx compares every block with NoTargetQueue.jsx.
-// Every write here is pressed only when its button is switched on (WRITES_ON.decisions in P15-health.jsx).
+// Every write here is pressed only when its button is switched on (mayWrite, src/next/writes.js; keys dq-* in P15-health.jsx).
 import React, { useMemo, useState } from "react";
 import { ref, update } from "firebase/database";
 import { database } from "../../firebase";

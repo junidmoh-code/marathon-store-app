@@ -20,6 +20,8 @@ vi.mock("./P15-health-copied.jsx", () => ({
   SNR_REASON: { cooldown: "Refused recently" }, UNARMED_REASON: {}, DIVISION_REASON: { REASON: {}, keep: () => "keep" },
 }));
 vi.mock("../engine", () => ({ useRoot: () => S.root }));
+// The one write switch: off as on the preview, unless a test says this is the made-up build.
+vi.mock("../writes", () => ({ MADE_UP: false, writeSwitch: (passed) => (job) => S.madeUp === true || passed[job] === true }));
 vi.mock("./P15-health-decisions-copied.jsx", () => ({ useDecisionQueue: () => S.queue, locLabel: (l) => ({ hub2: "Hub 2", central: "Central" }[l] || l), allLocsFor: () => ["hub2", "central"], defaultDestFor: () => "hub2" }));
 vi.mock("../nav", () => ({
   useNav: () => ({ tab: "stock", stacks: { stock: [] }, scrollers: new Map(), push: (k, p) => S.pushed.push([k, p]), pop() {} }),
@@ -30,7 +32,7 @@ vi.mock("../registry", async (orig) => { const m = await orig(); return { ...m, 
 vi.mock("../../components/stock/AttentionView.engine.jsx", () => ({ PAGE: 48, useAddToListEngine: ({ productId, lists }) => {
   const holding = new Set(lists.filter((l) => l.productIds.includes(productId)).map((l) => l.id)); return { holding, inAny: holding.size > 0, busy: false, error: null, toggle: (id) => S.pushed.push(["toggle", id, productId]) }; } }));
 
-const { Health, HealthDetail, CHECKS, WRITES_ON } = await import("./P15-health.jsx");
+const { Health, HealthDetail, CHECKS, PASSED } = await import("./P15-health.jsx");
 const { Decisions } = await import("./P15-health-decisions.jsx");
 const { Attention } = await import("./P15-health-attention.jsx");
 const pkg = (await import("../packages/P15-health.js")).default;
@@ -61,7 +63,7 @@ async function draw(el) { let r; await act(async () => { r = create(el, mock());
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("window", { innerWidth: 390, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false }) });
-  S.pushed = []; S.old = []; S.fixed = []; S.health = health(); S.root = root(); S.attention = null; S.queue = null;
+  S.pushed = []; S.old = []; S.fixed = []; S.health = health(); S.root = root(); S.attention = null; S.queue = null; S.madeUp = false;
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -89,7 +91,7 @@ describe("package", () => {
     expect(pkg.hosts[0].for.test("stock.health.detail")).toBe(true); expect(pkg.hosts[0].for.test("stock.decisions")).toBe(false); expect(pkg.hosts[0].for.test("stock.attention")).toBe(false);
     expect(pkg.hosts[1].for.test("stock.attention")).toBe(true);
   });
-  it("every button that writes is off until tested and reviewed", () => { expect(Object.values(WRITES_ON).every((v) => v === false)).toBe(true); });
+  it("every button that writes is off until tested and reviewed", () => { expect(PASSED).toEqual({}); });
 });
 
 describe("Inventory Health", () => {
@@ -118,7 +120,7 @@ describe("one check", () => {
     expect(btns(r, "negfix")[0].props.disabled).toBe(true); expect(text(r)).toContain("Not tested yet");
   });
   it("on a test build the button works and runs the copied fix", async () => {
-    vi.stubGlobal("window", { innerWidth: 390, __qa: {}, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false }) });
+    S.madeUp = true;
     S.health = health({ actorRole: "admin" }); const r = await draw(<HealthDetail check="negative" />);
     await act(async () => { btns(r, "negfix")[0].props.onClick(); }); expect(S.fixed).toEqual([["neg", "hub2"]]);
   });
@@ -141,7 +143,7 @@ describe("Decisions", () => {
     for (const a of ["exclude", "targets-only", "distribute"]) expect(hb(r, "data-act", a).props.disabled, a).toBe(true);
   });
   it("on a test build the buttons run the copied writers", async () => {
-    vi.stubGlobal("window", { innerWidth: 390, __qa: {}, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false }) });
+    S.madeUp = true;
     S.queue = queue(); const r = await draw(<Decisions />);
     await act(async () => { hb(r, "data-act", "distribute").props.onClick(); }); expect(S.fixed).toEqual([["save", true]]);
   });

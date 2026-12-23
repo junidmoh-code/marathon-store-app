@@ -12,17 +12,18 @@
 import React from "react";
 import { REFUSAL_WRITEOFF_REJECTS, recentCount } from "../../components/stock/refusalWriteoffsCore";
 import { useRoot } from "../engine";
+import { writeSwitch } from "../writes";
 import { fmtTs, groupByProduct, locLabel, useHealth } from "../hosts/P15-health.jsx";
 import { Group, Menu, Icon, NavRow, Page, Row, SkeletonRows, State, Warn } from "../kit";
 import { SCREENS, openOldApp } from "../registry";
 import { ProductPic, useGrow } from "./shared";
 import { DIVISION_REASON, SNR_REASON, UNARMED_REASON, autoRefillRoute, decodeSizeKey, retryCountOf, retryRowsOf, useAutoRefillRows, useNegativeFix, useRecount } from "./P15-health-copied.jsx";
-
-// BUTTONS THAT WRITE (Junid, 22:55): off, with "Not tested yet" beside them, until their same-writes test AND their
-// review have passed. Then the lead switches the one that passed to true. On a test build (made-up data, the fakes
-// put window.__qa there) they are on, so writes.mjs can compare them with today's.
-export const WRITES_ON = { negativeFix: false, recount: false, attentionLists: false, decisions: false };
-export const writeOn = (k) => WRITES_ON[k] || (typeof window !== "undefined" && !!window.__qa);
+// BUTTONS THAT WRITE: the one switch (src/next/writes.js). Off, with "Not tested yet" beside them, until the same-writes
+// test AND the review of that job have passed; then its key is set true here with the test named. One key per write
+// job: fix0, recounted, list-<list id> (Attention), dq-targets, dq-distribute, dq-exclude, dq-later30/60/90,
+// dq-ignore, dq-transfer (Decision Queue). On the made-up build every key is on, so writes.mjs can compare.
+export const PASSED = {};
+export const mayWrite = writeSwitch(PASSED);
 export const NotTested = () => <span className="nx-t-fn nx-l3" data-not-tested="">Not tested yet</span>;
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -157,22 +158,22 @@ const shownOf = (shown, all, word = "") => (all > shown ? ` Showing ${word}${sho
 
 /** One negative line, with the admin's Fix to 0 (copied hook). */
 function NegativeLine({ row, actorRole }) {
-  const { state, fix } = useNegativeFix({ row, actorRole }); const on = writeOn("negativeFix");
+  const { state, fix } = useNegativeFix({ row, actorRole }); const on = mayWrite("fix0");
   return (
     <span style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44 }}>
       <span className="nx-t-fn" style={{ flex: 1 }}><b>{row.size}</b> <span className="nx-red">{row.qty} · {locLabel(row.loc)}</span></span>
-      {actorRole === "admin" && <>{!on && <NotTested />}<button type="button" className="nx-cap nx-cap--tint" data-act="negfix" disabled={!on || state === "busy"} onClick={fix}>{state === "busy" ? "…" : state === "failed" ? "Retry" : "Fix to 0"}</button></>}
+      {actorRole === "admin" && <>{!on && <NotTested />}<button type="button" className="nx-cap nx-cap--tint" data-act="negfix" disabled={!on || state === "busy"} onClick={() => { if (!mayWrite("fix0")) return; fix(); }}>{state === "busy" ? "…" : state === "failed" ? "Retry" : "Fix to 0"}</button></>}
     </span>
   );
 }
 /** One recount line, with "Recounted, ask again" for admin and warehouse (copied hook). */
 function RecountLine({ row, actorRole }) {
-  const { state, canClear, clear, routed } = useRecount({ row, actorRole }); const on = writeOn("recount");
+  const { state, canClear, clear, routed } = useRecount({ row, actorRole }); const on = mayWrite("recounted");
   return (
     <span style={{ display: "grid", gap: 2 }}>
       <span style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44 }}>
         <span className="nx-t-fn" style={{ flex: 1 }}><b>{row.size || "One size"}</b> <span className="nx-red">for {locLabel(row.loc)} · {row.countDisputed ? "count disputed" : row.rejections != null ? `${row.rejections}× no` : "both levels"} · {locLabel(row.source)} shows {row.showing}</span></span>
-        {canClear && row.rejections != null && <>{!on && <NotTested />}<button type="button" className="nx-cap nx-cap--tint" data-act="recount" disabled={!on || state === "busy" || state === "cleared"} onClick={clear}>{state === "busy" ? "…" : state === "cleared" ? "Cleared" : state === "failed" ? "Retry" : "Recounted, Ask Again"}</button></>}
+        {canClear && row.rejections != null && <>{!on && <NotTested />}<button type="button" className="nx-cap nx-cap--tint" data-act="recount" disabled={!on || state === "busy" || state === "cleared"} onClick={() => { if (!mayWrite("recounted")) return; clear(); }}>{state === "busy" ? "…" : state === "cleared" ? "Cleared" : state === "failed" ? "Retry" : "Recounted, Ask Again"}</button></>}
       </span>
       {routed && <span className="nx-t-fn nx-l2" data-routed="">{routed}</span>}
     </span>
